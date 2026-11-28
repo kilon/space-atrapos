@@ -2150,9 +2150,9 @@ func _hulls_near(w: CosmosWalker) -> Array:
 ## door), never through it. Balls up your body held out across its skin, along the ground.
 func _hull_bumps(w: CosmosWalker) -> void:
 	for e in _hulls_near(w):
+		if not is_instance_valid(e[0]):
+			continue   # (gone this frame: not typed till it's known to be there)
 		var x: Node3D = e[0]
-		if not is_instance_valid(x):
-			continue
 		var g: CosmosHullGrid = e[1]
 		var xf := x.global_transform
 		var inv := xf.affine_inverse()
@@ -2177,9 +2177,9 @@ func hull_top(p: Vector3, up: Vector3) -> Vector3:
 	var best := Vector3.INF
 	var hb := -INF
 	for e in _hulls:
+		if not is_instance_valid(e[0]):
+			continue   # (gone this frame: not typed till it's known to be there)
 		var x: Node3D = e[0]
-		if not is_instance_valid(x):
-			continue
 		var g: CosmosHullGrid = e[1]
 		var inv := x.global_transform.affine_inverse()
 		var l := inv * p
@@ -2273,6 +2273,13 @@ func _lost_aboard() -> void:
 	walker.planet = nearest_planet(at)
 	walker.global_position = at
 	walker.hurt(walker.hp + 1.0)
+
+
+## Why the port's station won't deal with you - "" if it will (no fine owed to its empire:
+## CosmosLaw.empire_fine). Docking, and its harbour office's taking the fine, aside.
+func port_refusal() -> String:
+	var st := port_station()
+	return CosmosLaw.refusal(str(st.record.get("empire", "")), "stations") if st else ""
 
 
 ## The station whose port you're in (or your ship's, docked).
@@ -3460,6 +3467,9 @@ func _port_work() -> void:
 	if pst == null:
 		_port_choices()
 		return
+	if port_refusal() != "":   # (a fine owed to its empire: no work for you here)
+		_dialogue.play([[who, port_refusal()]], _port_choices)
+		return
 	var list: Array = CosmosGame.missions.offers_for(str(pst.record.get("name", "")), str(pst.record.get("empire", "")))
 	if list.is_empty():
 		_dialogue.play([[who, "Nothing today. Ask again when the haulers come in."]], _port_choices)
@@ -3823,7 +3833,7 @@ func _town_people(t: CosmosTown, d: float) -> void:
 			k.global_position = t.to_global(t.port + (sp[1] as Vector3))
 			citizens.append(k)
 			mine.append(k)
-	mine = mine.filter(func(x): return not x.role in CosmosSandbox.ROLES and x.role != "captain")   # (its own people: not the field's, nor the pilots ashore off its pads)
+	mine = mine.filter(func(x): return not x.role in CosmosSandbox.ROLES and x.role != "captain" and x.role != "warden")   # (its own people: not the field's, nor the pilots ashore off its pads)
 	var want := 9 if str(t.site["kind"]) == "city" else 5
 	if d < 400.0 and mine.size() < want and not t.spots.is_empty():
 		# (one of its own people - the town's residents (People): out in its streets, their face their own)
@@ -4393,7 +4403,11 @@ func _enter_hangar(st: CosmosStation) -> void:
 		note_event("docked")   # (you, at the controls - not your ship brought down the lift)
 	Galaxy.visit_station(str(st.record.get("id", "")))
 	CosmosGame.missions.on_docked(str(st.record.get("name", "")))
-	hud.flash("Docked at %s - %s: get up, L / Space: undock" % [label_of(st), Keybinds.keys_text("stand_up")], 4.0)
+	var owed := CosmosLaw.empire_fine(str(st.record.get("empire", "")))
+	if owed > 0:   # (a fine owed to its empire: its services refused till it's paid)
+		hud.flash("Docked at %s - %d dr owed to the %s: no services till it's paid at the harbour office" % [label_of(st), owed, CosmosLaw.people_of(str(st.record.get("empire", "")))], 6.0)
+	else:
+		hud.flash("Docked at %s - %s: get up, L / Space: undock" % [label_of(st), Keybinds.keys_text("stand_up")], 4.0)
 	if not dry_run:
 		CosmosGame.save(self)
 
@@ -4527,6 +4541,12 @@ func use_terminal(t: Array) -> void:
 		open_cave_chest()
 	elif id.begins_with("build:"):
 		builds.use(id)
+	elif port_refusal() != "" and str(t[1]) != "6":
+		# (a fine owed to the station's empire: its services refused - the harbour office takes the fine)
+		var ch: Array = sandbox.port_choices("officer", "The harbour office") if str(t[1]) == "8" else []
+		if not ch.is_empty():
+			ch.append(["Not now", func(): _talk_end()])
+		converse([["The harbour office" if str(t[1]) == "8" else label_of(port_station()), port_refusal()]], ch)
 	elif str(t[1]) == "8" and not sandbox.port_choices("officer", "The harbour office").is_empty():
 		# (the harbour office's terminal: a package for this station, bounty vouchers - then its missions board)
 		var ch: Array = sandbox.port_choices("officer", "The harbour office")

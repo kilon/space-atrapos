@@ -10,7 +10,9 @@ extends Node
 ## scanner (Z: the deposits round you and the places - towns, caves, dungeons,
 ## pirate camps, lairs, armed foes - marked for a while); raiders' bounties as
 ## vouchers, handed in at a station's harbour office. Their state rides in the
-## save (CosmosGame.extra: "package", "bounties").
+## save (CosmosGame.extra: "package", "bounties"). A fine owed to a town's empire
+## (CosmosLaw.empire_fine): none of its people deal with you (refused_talk) - the
+## courier's office takes the fine.
 
 const ROLES := {"vendor": "ore buyer", "courier": "courier's office", "pilot": "local pilot"}
 const SCAN_TIME := 60.0          # s the scan's marks stay
@@ -47,9 +49,11 @@ func _process(delta: float) -> void:
 
 # --- Who's who by the field ------------------------------------------------------------
 
-## A city's people beside its landing field: [role, town-local spot] - where Kilon once stood.
+## A city's people beside its landing field: [role, spot from the field's middle (CosmosTown.port)] -
+## the ore buyer and the local pilot out by the field, the courier's office the clerk behind
+## the logistics house's counter (CosmosTown.LOGISTICS).
 static func spots() -> Array:
-	return [["vendor", Vector3(-30.0, 0.0, -7.0)], ["courier", Vector3(-30.0, 0.0, 7.0)], ["pilot", Vector3(-12.0, 0.0, 22.0)]]
+	return [["vendor", Vector3(-30.0, 0.0, -7.0)], ["courier", Vector3(-46.0, 0.0, 13.0)], ["pilot", Vector3(-12.0, 0.0, 22.0)]]
 
 
 func prompt_for(x: Node) -> Array:
@@ -59,6 +63,10 @@ func prompt_for(x: Node) -> Array:
 
 
 func talk(x: Node) -> void:
+	var no := refused_talk(x)
+	if not no.is_empty():   # (a fine owed to the town's empire: no dealings - the courier's office takes the fine)
+		cosmos.converse(no[0], no[1])
+		return
 	match str(x.role):
 		"vendor": _vendor(x)
 		"courier": _courier(x)
@@ -67,7 +75,38 @@ func talk(x: Node) -> void:
 
 
 func _who(x: Node) -> String:
+	if x.role == "captain":
+		return str(x.get_meta("who", "The pilot"))
 	return "The %s" % ROLES.get(x.role, "townsman")
+
+
+# --- A fine owed to the town's empire (CosmosLaw.empire_fine) ------------------------------
+
+## Town `t`'s empire.
+static func empire_of(t: Node) -> String:
+	return str(t.site.get("empire", "minoa")) if t != null and is_instance_valid(t) and t.get("site") is Dictionary else ""
+
+
+## Why town `t`'s people won't deal with you - "" if they will (no fine owed to its empire).
+static func refused_in(t: Node) -> String:
+	var emp := empire_of(t)
+	return CosmosLaw.refusal(emp, "cities") if emp != "" else ""
+
+
+## Talking to `x` (the ore buyer, the courier's office, the local pilot, a pad's pilot) while
+## a fine's owed to his town's empire: [lines, choices] - his refusal, and at the courier's
+## office the fine to pay; [] - no fine, his own talk.
+func refused_talk(x: Node) -> Array:
+	var t: Node = x.get("town")
+	var no := refused_in(t)
+	if no == "":
+		return []
+	var who := _who(x)
+	var choices: Array = []
+	if x.role == "courier":
+		choices = CosmosLaw.pay_choices(empire_of(t), func(words: String): cosmos.converse([[who, words]], []))
+	choices.append(_bye(x))
+	return [[[who, no]], choices]
 
 
 func _bye(x: Node) -> Array:
@@ -126,21 +165,25 @@ func holding(on: bool) -> void:
 		w.set_carry(on and not package().is_empty())
 
 
-## Delivery jobs from town `t`: towns on the system's other worlds and its stations, a few, each its pay.
+## Delivery jobs from town `t`'s logistics house: a parcel from its store for another
+## city's logistics house - on this world or another of the system's - or for one of its
+## stations; a few (no more than it has in store), each its pay by the distance.
 func jobs_from(t: Node) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(str(t.site.get("name", "")) + str(int(Galaxy.time / 300.0)))   # (new ones every five minutes)
 	var all: Array = []
 	for pl: CosmosPlanet in cosmos.planets:
-		if pl == t.planet:
-			continue
 		for s in pl.towns:
+			if str(s.get("kind", "")) != "city" or (pl == t.planet and s == t.site):
+				continue   # (a city's logistics house: none in a village)
+			var at: Vector3 = pl.to_global((s["dir"] as Vector3) * (pl.radius + float(s.get("h", 0.0))))
 			all.append({"kind": "town", "planet": str(pl.rec.get("name", "")), "town": str(s["name"]), "label": "%s on %s" % [s["name"], pl.rec.get("name", "")],
-				"far": pl.global_position.distance_to(t.global_position)})
+				"far": at.distance_to(t.global_position)})
 	for st: CosmosStation in cosmos.stations:
 		all.append({"kind": "station", "id": str(st.record.get("id", "")), "label": cosmos.label_of(st), "far": st.global_position.distance_to(t.global_position)})
 	var out: Array = []
-	for i in mini(3, all.size()):
+	var stock := CosmosCaravans.parcels(t.planet, CosmosCaravans.town_index(t))
+	for i in mini(mini(3, stock), all.size()):
 		var j := rng.randi_range(0, all.size() - 1)
 		var d: Dictionary = all[j]
 		all.remove_at(j)
@@ -150,10 +193,16 @@ func jobs_from(t: Node) -> Array:
 	return out
 
 
-func _courier(x: Node) -> void:
+## The courier's office - the clerk behind the logistics house's counter: what he says, what
+## you can do there - [lines, choices] (talk: converse; tests read them).
+func courier_talk(x: Node) -> Array:
+	var no := refused_talk(x)
+	if not no.is_empty():
+		return no
 	var p := package()
 	var here := str(x.town.site.get("name", ""))
 	var here_pl := str(x.town.planet.rec.get("name", ""))
+	var stock := CosmosCaravans.parcels(x.town.planet, CosmosCaravans.town_index(x.town))
 	var choices: Array = []
 	if not p.is_empty():
 		var dest: Dictionary = p["dest"]
@@ -161,25 +210,35 @@ func _courier(x: Node) -> void:
 			if cosmos.walker and cosmos.walker.carrying:
 				choices.append(["Hand over the package (%d dr)" % int(p["reward"]), func(): _deliver(x, p)])
 			else:
-				cosmos.converse([[_who(x), "That's our package? Bring it here - I'll not fetch it off the ground."]], [_bye(x)])
-				return
+				return [[[_who(x), "That's for our house? Bring it here - I'll not fetch it off the ground."]], [_bye(x)]]
 		else:
 			choices.append(["Give the package back (no pay)", func():
 				CosmosGame.extra.erase("package")
 				holding(false)
 				_clear_box()
+				CosmosLandingField.parcel_in(x.town, 1)
 				cosmos.converse([[_who(x), "Back on the shelf it goes."]], [_bye(x)])])
 		choices.append(_bye(x))
-		cosmos.converse([[_who(x), "Yours is for %s. The local pilot by the field flies there - for a fee." % dest["label"]]], choices)
-		return
+		if choices.size() > 1 and str(choices[0][0]).begins_with("Hand over"):
+			return [[[_who(x), "From %s, for our house - signed for on the spot." % str(p.get("from", "?"))]], choices]
+		var how := "the local pilot by the field flies there - for a fee" if dest["kind"] == "station" or dest.get("planet", "") != here_pl else "the main road runs there"
+		return [[[_who(x), "Yours is for %s - %s." % [dest["label"], how]]], choices]
 	for j in jobs_from(x.town):
 		var job: Dictionary = j
 		choices.append(["A package for %s - %d dr" % [job["label"], int(job["reward"])], func(): _accept(x, job)])
 	choices.append(_bye(x))
-	cosmos.converse([[_who(x), "Couriers wanted - packages for the other worlds and the stations. You carry it, the pay's on delivery."]], choices)
+	if stock <= 0:
+		return [[[_who(x), "The racks are bare - the couriers' skiffs bring more in. Come back later."]], choices]
+	return [[[_who(x), "Logistics - %d parcels in store. Couriers wanted, for the other cities' houses and the stations; you carry it, the pay's on delivery." % stock]], choices]
+
+
+func _courier(x: Node) -> void:
+	var t := courier_talk(x)
+	cosmos.converse(t[0], t[1])
 
 
 func _accept(x: Node, job: Dictionary) -> void:
+	CosmosLandingField.parcel_in(x.town, -1)   # (off its racks)
 	CosmosGame.extra["package"] = {"dest": job, "reward": int(job["reward"]), "from": job["from"]}
 	if cosmos.walker:
 		cosmos.walker.hands("pick_up", func(): holding(true))
@@ -189,6 +248,8 @@ func _accept(x: Node, job: Dictionary) -> void:
 
 func _deliver(x: Node, p: Dictionary) -> void:
 	CosmosGame.extra.erase("package")
+	if x and x.get("town"):
+		CosmosLandingField.parcel_in(x.town, 1)   # (onto its racks)
 	if cosmos.walker:
 		cosmos.walker.hands("put_down", func(): holding(false))
 	CosmosGame.data.add_credits(int(p["reward"]))
@@ -204,6 +265,9 @@ func port_choices(role: String, who: String) -> Array:
 		return out
 	var p := package()
 	var st := cosmos.port_station()
+	var emp := str(st.record.get("empire", "")) if st else ""
+	if st and CosmosLaw.empire_fine(emp) > 0:   # (a fine owed to its empire: paying it, nothing else)
+		return CosmosLaw.pay_choices(emp, func(words: String): cosmos.converse([[who, words]], []))
 	if not p.is_empty() and st and p["dest"]["kind"] == "station" and str(p["dest"]["id"]) == str(st.record.get("id", "")):
 		if cosmos.walker and cosmos.walker.carrying:
 			out.append(["Hand over the package (%d dr)" % int(p["reward"]), func(): _deliver(null, p)])
@@ -310,8 +374,8 @@ const JUMP_BASE := 60
 func ride_offers(t: Node) -> Array:
 	var dests: Array = []
 	var p := package()
-	if not p.is_empty() and str(p["dest"].get("kind", "")) in ["town", "station"]:
-		dests.append(p["dest"])
+	if not p.is_empty() and str(p["dest"].get("kind", "")) in ["town", "station"] and str(p["dest"].get("planet", "")) != str(t.planet.rec.get("name", "")):
+		dests.append(p["dest"])   # (one for a city on this world: along its roads)
 	for pl: CosmosPlanet in cosmos.planets:
 		if pl == t.planet or pl.towns.is_empty():
 			continue
@@ -394,6 +458,9 @@ func ride_to(d: Dictionary) -> Dictionary:
 
 
 func _hire(x: Node, d: Dictionary, fee: int) -> void:
+	if refused_in(x.town) != "":
+		cosmos.converse([[_who(x), refused_in(x.town)]], [])
+		return
 	if not CosmosGame.data.spend(fee):
 		cosmos.converse([[_who(x), "That's %d drachmas - come back when you have it." % fee]], [])
 		return
@@ -444,6 +511,9 @@ func _captain(x: Node) -> void:
 ## Pilot `x` hired: the fee taken, his ship yours to `d` - he walks back to it, you after him.
 func hire_captain(x: Node, d: Dictionary, fee: int) -> bool:
 	var who := str(x.get_meta("who", "The pilot"))
+	if refused_in(x.town) != "":
+		cosmos.converse([[who, refused_in(x.town)]], [])
+		return false
 	var to := ride_to(d)
 	if to.is_empty():
 		return false

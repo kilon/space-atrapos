@@ -45,6 +45,7 @@ func open(st: Node2D) -> void:
 	if not _built:
 		_build()
 	station = st
+	_paid_note = ""
 	show()
 	ship.invulnerable = true   # (docked: a safe zone - the game goes on round you)
 	ship.recharge_shields()  # free service on docking
@@ -55,8 +56,10 @@ func open(st: Node2D) -> void:
 	if not rec.is_empty():
 		var pres := Galaxy.presence_label(Galaxy.station_presence(st.station_id))
 		var hp := Galaxy.station_health(st.station_id)
-		_subtitle.text = "%s  ·  %s%s  ·  your standing: %s  ·  condition %d%%%s  ·  docked" % [Galaxy.ECONOMIES[rec["economy"]]["name"], Galaxy.empire_name(st.empire),
+		_subtitle_base = "%s  ·  %s%s  ·  your standing: %s  ·  condition %d%%%s  ·  docked" % [Galaxy.ECONOMIES[rec["economy"]]["name"], Galaxy.empire_name(st.empire),
 			(" (" + pres + ")") if pres != "" else "", Galaxy.standing(st.empire), int(hp), "  ·  BURNING" if hp < Galaxy.DAMAGED else ""]
+	else:
+		_subtitle_base = _subtitle.text
 	# The station's empire shows in the bracket corners; the rest is the theme's.
 	_title.add_theme_color_override("font_color", NeonTheme.HEAD)
 	_panel_style.set("accent", st.accent)
@@ -207,8 +210,52 @@ func refresh() -> void:
 	if not visible:
 		return
 	_credits.text = "%s drachmas" % UI.money(data.credits)
+	var owed := CosmosLaw.empire_fine(str(station.get("empire"))) if station else 0
+	_subtitle.text = _subtitle_base + (("  ·  FINE OWED: %d dr" % owed) if owed > 0 else "")
 	UI.clear(_content)
-	match current:
+	if owed > 0 and not current in FINE_OPEN:
+		_page_refused()
+	else:
+		_page(current)
+	UI.scale_fonts(self, "menu")
+	UI.scale_fonts(_bar, "menu", 1.5)
+	UI.scale_fonts(_title.get_parent().get_parent(), "menu", 1.5)  # header row
+
+
+## The pages open while a fine's owed to the station's empire (CosmosLaw.empire_fine): reputation, main quests.
+const FINE_OPEN := [6, 7]
+var _subtitle_base := ""
+
+
+## A fine owed to the station's empire: its services refused - at the missions page (the
+## harbour office's) the fine to pay.
+func _page_refused() -> void:
+	var emp: String = station.empire
+	_content.add_child(UI.section("SERVICES REFUSED"))
+	var why := UI.label(CosmosLaw.refusal(emp, "stations"), 18, UI.GOLD)
+	why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_content.add_child(why)
+	if current != 8:
+		return
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	for ch in CosmosLaw.pay_choices(emp, func(words: String): _paid_note = words):
+		var then: Callable = ch[1]
+		row.add_child(UI.button(str(ch[0]), func():
+			then.call()
+			refresh(), 18))
+	_content.add_child(row)
+	if _paid_note != "":
+		var n := UI.label(_paid_note, 16, UI.TEXT_DIM)
+		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_content.add_child(n)
+
+
+var _paid_note := ""
+
+
+func _page(i: int) -> void:
+	match i:
 		0: _page_workshop()
 		1:
 			_page_market()
@@ -223,9 +270,6 @@ func refresh() -> void:
 		6: _page_empire()
 		7: _page_main_quests()
 		8: _page_missions()
-	UI.scale_fonts(self, "menu")
-	UI.scale_fonts(_bar, "menu", 1.5)
-	UI.scale_fonts(_title.get_parent().get_parent(), "menu", 1.5)  # header row
 
 
 # --- Reputation (the station's owner, your standing with everyone) -------------------------------------------------------------
@@ -279,7 +323,10 @@ func _page_empire() -> void:
 			eff.append("prices %+d%%" % roundi((px[0] - 1.0) * 100))
 		if Galaxy.REP_BOUNTY.has(tier):
 			eff.append("bounties +%d%%" % roundi((Galaxy.REP_BOUNTY[tier] - 1.0) * 100))
-		g.add_child(UI.label("  ·  ".join(eff), 14, UI.TEXT_DIM))
+		var fine := CosmosLaw.empire_fine(who)
+		if fine > 0:   # (owed across its stations and cities: their services refused)
+			eff.push_front("FINE OWED %d dr: services refused" % fine)
+		g.add_child(UI.label("  ·  ".join(eff), 14, UI.GOLD if fine > 0 else UI.TEXT_DIM))
 		if who == e:
 			name.text = "› " + name.text
 	_content.add_child(g)

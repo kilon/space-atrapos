@@ -16,6 +16,11 @@ extends Node
 ## (Missions.on_enemy_killed) and against its fleet (Fleets.ship_lost). A
 ## station in trouble hails you as you come near (Cosmos.hail_station): its
 ## defence and repair jobs, well paid.
+## An empire's fine (empire_fine): issued across all its stations and cities at
+## once (caught trespassing aboard its ships again: CosmosLandingField), not taken
+## from your credits - owed till you pay it at one of its harbour offices or a
+## city's logistics house; till then none of its services will deal with you
+## (refusal), docking aside. Saved: CosmosGame.extra "fines" {empire: {owed, why, count}}.
 
 const NOTICE := 20000.0          # m: crimes a station sees
 const FINE_ASSAULT := 250        # dr: firing on a trader or a patrol
@@ -27,6 +32,8 @@ const GUN_DAMAGE_NPC := 14.0     # (at invaders, raiders)
 const SIEGE_HIT := 0.12          # % of a station's condition an invader's hit takes
 const INVADERS := 5              # ships of a fleet out at once
 const HAIL_NEAR := 30000.0       # m
+const FINE_TRESPASS := 250       # dr: an empire's fine for trespassing aboard its ships again (x the fines it's issued you)
+const PEOPLE := {"minoa": "Minoans", "athens": "Athenians", "sparta": "Spartans", "mycenae": "Mycenaeans", "ionia": "Ionians", "cyclades": "Islanders"}
 
 var cosmos: Node
 var _gun_cd := {}                # turret -> s
@@ -172,6 +179,102 @@ func refuses(st: CosmosStation) -> String:
 			return ""
 		return "%s refuses you - pay your fine first (%d dr)" % [cosmos.label_of(st), d]
 	return ""
+
+
+# --- An empire's fines: owed across its stations and cities ---------------------------
+
+static func _fines() -> Dictionary:
+	if not CosmosGame.extra.has("fines"):
+		CosmosGame.extra["fines"] = {}
+	return CosmosGame.extra["fines"]
+
+
+## Your record with `emp`: {owed (dr), why, count (fines issued)} - {} if it never fined you.
+static func fine_record(emp: String) -> Dictionary:
+	return (CosmosGame.extra.get("fines", {}) as Dictionary).get(emp, {})
+
+
+## What you owe `emp` (dr): 0 - nothing, its services yours.
+static func empire_fine(emp: String) -> int:
+	return int(fine_record(emp).get("owed", 0))
+
+
+## The empires you owe: [[emp, owed]...].
+static func fines_owed() -> Array:
+	var out: Array = []
+	for emp in (CosmosGame.extra.get("fines", {}) as Dictionary):
+		if empire_fine(str(emp)) > 0:
+			out.append([str(emp), empire_fine(str(emp))])
+	return out
+
+
+## The next trespass fine `emp` would issue (FINE_TRESPASS x its fines so far + 1).
+static func next_trespass_fine(emp: String) -> int:
+	return FINE_TRESPASS * (int(fine_record(emp).get("count", 0)) + 1)
+
+
+## A fine issued by `emp` across its stations and cities: owed (added to what's owed
+## already), not taken. The amount owed now.
+static func issue_empire_fine(emp: String, amount: int, why: String) -> int:
+	var all := _fines()
+	var r: Dictionary = all.get(emp, {})
+	r["owed"] = int(r.get("owed", 0)) + amount
+	r["why"] = why
+	r["count"] = int(r.get("count", 0)) + 1
+	all[emp] = r
+	GameLog.post("Fined %d dr by the %s for %s - none of their stations or cities will deal with you till it's paid (%d dr owed)" % [amount, people_of(emp), why, int(r["owed"])], "danger")
+	return int(r["owed"])
+
+
+## Paying `emp`'s fine: all of it (`amount` < 0) or `amount` of it, from your credits.
+## What was paid (0: not enough credits - nothing taken).
+static func pay_empire_fine(emp: String, amount := -1) -> int:
+	var owed := empire_fine(emp)
+	if owed <= 0:
+		return 0
+	var n := owed if amount < 0 else mini(amount, owed)
+	if n <= 0 or int(CosmosGame.data.credits) < n:
+		return 0
+	CosmosGame.data.add_credits(-n)
+	var r: Dictionary = _fines()[emp]
+	r["owed"] = owed - n
+	if int(r["owed"]) <= 0:
+		GameLog.post("Fine paid: %d dr to the %s - their stations and cities deal with you again" % [n, people_of(emp)], "mission")
+	else:
+		GameLog.post("Paid %d dr of the %s' fine - %d dr still owed" % [n, people_of(emp), int(r["owed"])], "mission")
+	return n
+
+
+static func people_of(emp: String) -> String:
+	return str(PEOPLE.get(emp, Galaxy.empire_name(emp)))
+
+
+## Why `emp`'s `where` ("stations" / "cities") won't deal with you - "" if they will.
+static func refusal(emp: String, where := "stations") -> String:
+	var owed := empire_fine(emp)
+	if owed <= 0:
+		return ""
+	var pay := "Pay it at the harbour office." if where == "stations" else "Pay it at the logistics house."
+	return "The %s' %s won't deal with you: %d dr owed for %s. %s" % [people_of(emp), where, owed, str(fine_record(emp).get("why", "your offences")), pay]
+
+
+## The choices to pay `emp`'s fine (a conversation's): [[text, Callable(paid dr)]...] -
+## all of it, or what you have of it; `then` called with the result's words.
+static func pay_choices(emp: String, then: Callable) -> Array:
+	var owed := empire_fine(emp)
+	if owed <= 0:
+		return []
+	var have := int(CosmosGame.data.credits)
+	var out: Array = [["Pay the fine (%d dr)" % owed, func():
+		if pay_empire_fine(emp) > 0:
+			then.call("Paid - %d drachmas to the treasury. You're clear with the %s." % [owed, people_of(emp)])
+		else:
+			then.call("That's %d drachmas - you have %d. Come back when you have it." % [owed, have])]]
+	if have > 0 and have < owed:
+		out.append(["Pay what I have (%d dr)" % have, func():
+			var n := pay_empire_fine(emp, have)
+			then.call("%d drachmas paid - %d still owed. Till it's paid, no dealings." % [n, empire_fine(emp)])])
+	return out
 
 
 ## Your bolt from `a` to `b`: into a station's parts? (it hit; true)

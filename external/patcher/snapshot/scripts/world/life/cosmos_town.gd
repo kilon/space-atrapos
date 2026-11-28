@@ -513,6 +513,8 @@ static func _make(kind: String, seed: int, empire: String, stop: Array = [false]
 		return {}
 	b.shrine(lay["shrine"])
 	b.storehouse(lay["store"])
+	if lay.has("logistics"):
+		b.logistics(lay["logistics"])
 	b.streets(kind)
 	if stop[0]:
 		return {}
@@ -542,19 +544,20 @@ static func _make(kind: String, seed: int, empire: String, stop: Array = [false]
 
 
 ## Where a town's parts stand (town-local, y up): its square's half-size,
-## the landing field's middle, the shrine and the storehouse (_make builds
-## them there; the planet map's town plans label them).
+## the landing field's middle, the shrine, the storehouse and a city's logistics
+## house - its warehouse of parcels, by the field (_make builds them there; the
+## planet map's town plans label them).
 static func layout(kind: String) -> Dictionary:
 	var half := 85.0 if kind == "city" else 45.0
 	if kind == "city":   # (on blocks of their own between the streets - TownStreets)
-		return {"half": half, "port": Vector3(half + 38.0, 0, 0), "shrine": Vector3(-21, 0, 52), "store": Vector3(21, 0, -50)}
+		return {"half": half, "port": Vector3(half + 38.0, 0, 0), "shrine": Vector3(-21, 0, 52), "store": Vector3(21, 0, -50), "logistics": LOGISTICS}
 	return {"half": half, "port": Vector3(half + 38.0, 0, 0), "shrine": Vector3(-15.5, 0, -19), "store": Vector3(15.5, 0, -20)}
 
 
 ## A town's points of interest for its map: [id, name, town-local position] -
 ## the palace (a city's), the shrine, the storehouse, the landing field and,
-## by a city's field, its ore buyer, courier's office and local pilot
-## (CosmosSandbox.spots).
+## by a city's field, its logistics house (named at its clerk: the courier's
+## office), its ore buyer and local pilot (CosmosSandbox.spots).
 static func places(kind: String) -> Array:
 	var lay := layout(kind)
 	var out: Array = []
@@ -563,11 +566,25 @@ static func places(kind: String) -> Array:
 	out.append(["shrine", "Shrine", lay["shrine"]])
 	out.append(["store", "Storehouse", lay["store"]])
 	out.append(["field", "Landing field", lay["port"]])
-	if kind == "city":
-		var names := {"vendor": "Ore buyer", "courier": "Courier's office", "pilot": "Local pilot"}
+	if kind == "city":   # (the logistics house named where its clerk stands: the courier's office)
+		var names := {"vendor": "Ore buyer", "courier": "Logistics - courier's office", "pilot": "Local pilot"}
 		for sp in CosmosSandbox.spots():
 			out.append([str(sp[0]), str(names.get(sp[0], sp[0])), (lay["port"] as Vector3) + (sp[1] as Vector3)])
 	return out
+
+
+## A city's logistics house (town-local): its middle; where the couriers set their
+## parcels down (on its pallet, inside its loading arch); the step outside that arch.
+const LOGISTICS := Vector3(75, 0, 19)
+const PALLET := Vector3(80.1, 0, 25.1)     # (the pallet's middle: the parcels stacked on it - CosmosLandingField)
+const DROP := Vector3(82.0, 0, 25.0)       # (where a courier stands to set one down on it)
+
+
+## Where a courier sets a parcel down in town `kind` (town-local): a city's logistics
+## house's pallet, a village's storehouse door.
+static func drop_of(kind: String) -> Vector3:
+	var lay := layout(kind)
+	return DROP if lay.has("logistics") else (lay["store"] as Vector3) + Vector3(0, 0, 9)
 
 
 ## A town's plan (for its map - on a worker): its buildings' solids (AABBs,
@@ -921,7 +938,7 @@ class Builder:
 	## partitions across its length with doorways, upper floors with stairs up to
 	## them in a corner cell, a flat roof; a low parapet, the empire's crown on it
 	## (horns, shields, a gold band...), its furniture (`kind`). Its roof's height.
-	func block(mn: Vector2, mx: Vector2, storeys: int, y0 := 0.0, door := -1, roof_horns := true, rooms := false, kind := "house", door_at := 0.5) -> float:
+	func block(mn: Vector2, mx: Vector2, storeys: int, y0 := 0.0, door := -1, roof_horns := true, rooms := false, kind := "house", door_at := 0.5, arches: Array = []) -> float:
 		var C := BuildKit.CELL
 		var nx := maxi(1, floori((mx.x - mn.x + 1.0) / C))
 		var nz := maxi(1, floori((mx.y - mn.y + 1.0) / C))
@@ -977,6 +994,8 @@ class Builder:
 					var t := "wall"
 					if st == 0 and side == door and k == dcell:
 						t = "doorway"
+					elif st == 0 and side == door and k in arches:
+						t = "arch"   # (a warehouse's loading arches)
 					elif rng.randf() < (0.4 if st > 0 else 0.25) and not (st < storeys - 1 and k == 0 and side in [0, 2]):
 						t = "window"
 					pc.call(t, e, r)
@@ -1061,6 +1080,8 @@ class Builder:
 			"shrine":
 				box(Vector3(c.x - 0.8, y0, c.y - 0.5), Vector3(c.x + 0.8, y0 + 1.0, c.y + 0.5), HORNS)
 				_sacred(Vector3(c.x, y0 + 1.0, c.y))
+			"logistics":
+				_warehouse(mn, mx, y0)
 
 	## Steps from `at` along `dir` (unit x or z), `n` of them, rising `rise`
 	## each, `w` wide - each a block you walk up onto.
@@ -1290,6 +1311,104 @@ class Builder:
 				box(Vector3(c.x - 9, 0.6 + STOREY, c.z + 1), Vector3(c.x + 9, 0.6 + STOREY + 0.4, c.z + 5), TRIM, false)
 		stairs(Vector3(c.x - 3, 0, c.z + 9.6), Vector3(0, 0, -1), 2, 6.0, 0.3, 0.8)
 		spots.append(Vector3(c.x, 0, c.z + 12))
+
+	## A city's logistics house (CosmosTown.LOGISTICS): a warehouse 16 x 24 m by the
+	## landing field - its doorway and two loading arches on the field's side (+x),
+	## the empire's sign board over the door, the couriers' parcels stored in it
+	## as a station's port stores its cargo.
+	func logistics(c: Vector3) -> void:
+		taken.append(TownStreets.logistics_rect(c))
+		var mn := Vector2(c.x - 8.0, c.z - 12.0)
+		var mx := Vector2(c.x + 8.0, c.z + 12.0)
+		var top := block(mn, mx, 1, 0.0, 1, false, false, "logistics", 0.4, [4, 5])
+		var y := FLOOR + BuildKit.WALL_H
+		box(Vector3(mx.x + 0.15, y - 0.75, c.z - 3.4), Vector3(mx.x + 0.32, y - 0.2, c.z - 0.6), TRIM, false)    # (the sign board over the door)
+		box(Vector3(mx.x + 0.3, y - 0.66, c.z - 3.2), Vector3(mx.x + 0.36, y - 0.29, c.z - 0.8), RED, false)
+		disc(Vector3(mx.x + 0.37, y - 0.475, c.z - 2.0), Vector3.RIGHT, 0.15, 0.03, TRIM, 10)
+		# Its lantern: a long raised roof along its middle, louvred (dark slits) - a warehouse's, seen from across the town.
+		var lx := 3.2
+		box(Vector3(c.x - lx, top, mn.y + 1.5), Vector3(c.x + lx, top + 1.5, mx.y - 1.5), WALL)
+		for sd in [-1.0, 1.0]:
+			var z := mn.y + 2.4
+			while z < mx.y - 2.6:
+				box(Vector3(c.x + sd * lx - 0.03, top + 0.45, z), Vector3(c.x + sd * lx + 0.03, top + 1.15, z + 1.3), DARK, false)
+				z += 1.9
+		box(Vector3(c.x - lx - 0.3, top + 1.5, mn.y + 1.2), Vector3(c.x + lx + 0.3, top + 1.75, mx.y - 1.2), ROOF)
+		ring(Vector2(c.x - lx, mn.y + 1.5), Vector2(c.x + lx, mx.y - 1.5), top + 1.3, top + 1.5, 0.04, FRESCO)
+		# The awning over its loading arches, on brackets out from the wall.
+		var a0 := c.z + 2.3
+		var a1 := mx.y - 0.4
+		box(Vector3(mx.x + 0.15, y - 0.05, a0), Vector3(mx.x + 2.2, y + 0.12, a1), WOOD, false)
+		box(Vector3(mx.x + 2.05, y - 0.35, a0), Vector3(mx.x + 2.25, y + 0.12, a1), RED, false)
+		var bz := a0 + 0.2
+		while bz < a1:
+			box(Vector3(mx.x + 0.15, y - 0.9, bz - 0.08), Vector3(mx.x + 0.35, y - 0.05, bz + 0.08), WOOD, false)
+			box(Vector3(mx.x + 0.35, y - 0.25, bz - 0.06), Vector3(mx.x + 2.05, y - 0.05, bz + 0.06), WOOD, false)
+			bz += 2.15
+		for z in [c.z + 4.0, c.z + 10.0]:   # (a stone step before each loading arch, worn by the carts)
+			box(Vector3(mx.x + 0.15, 0.0, z - 1.6), Vector3(mx.x + 1.1, FLOOR, z + 1.6), STONE)
+		spots.append(Vector3(mx.x + 1.6, 0, c.z - 2.0))   # (before its door, its first arch: the couriers' way in)
+		spots.append(Vector3(mx.x + 1.6, 0, c.z + 6.0))
+
+	## Its inside: the clerk's counter by the door (a ledger and its bronze scales on it),
+	## racks of crates and amphorae in rows, jars along the back wall, the pallet inside
+	## the loading arch where the parcels come in (CosmosLandingField stacks them), crates stacked by it.
+	func _warehouse(mn: Vector2, mx: Vector2, y0: float) -> void:
+		box(Vector3(mn.x + 10.9, y0, mn.y + 3.6), Vector3(mn.x + 11.6, y0 + 1.02, mn.y + 8.4), STONE)            # (the counter)
+		box(Vector3(mn.x + 10.8, y0 + 1.02, mn.y + 3.5), Vector3(mn.x + 11.7, y0 + 1.1, mn.y + 8.5), WOOD, false)
+		box(Vector3(mn.x + 11.0, y0 + 1.1, mn.y + 5.2), Vector3(mn.x + 11.45, y0 + 1.16, mn.y + 5.9), PALE, false)   # (the ledger)
+		box(Vector3(mn.x + 11.15, y0 + 1.1, mn.y + 6.9), Vector3(mn.x + 11.3, y0 + 1.5, mn.y + 7.05), TRIM, false)  # (the scales' post, its beam, its pans)
+		box(Vector3(mn.x + 11.1, y0 + 1.5, mn.y + 6.55), Vector3(mn.x + 11.35, y0 + 1.54, mn.y + 7.4), TRIM, false)
+		for dz in [6.6, 7.35]:
+			box(Vector3(mn.x + 11.05, y0 + 1.3, mn.y + dz - 0.14), Vector3(mn.x + 11.4, y0 + 1.33, mn.y + dz + 0.14), TRIM, false)
+		for k in 3:   # (the racks: rows along it)
+			_rack(mn.x + 1.0, mn.x + 8.5, mn.y + 12.5 + k * 4.5, y0)
+		var x := mn.x + 2.0
+		while x < mn.x + 9.0:   # (big jars along the back wall, behind the counter)
+			_jar(Vector3(x, y0, mn.y + 0.9))
+			x += 1.45
+		box(Vector3(mx.x - 4.0, y0, mn.y + 17.0), Vector3(mx.x - 1.8, y0 + 0.14, mn.y + 19.2), WOOD)   # (the pallet: PALLET)
+		for i in 2:   # (crates waiting by the far arch)
+			for j in 2:
+				var a := Vector3(mx.x - 2.5 + j * 0.85, y0 + i * 0.7, mn.y + 21.6 + (i % 2) * 0.1)
+				_crate(a, Vector3(0.75, 0.68, 0.8), false)
+		_crate(Vector3(mx.x - 2.1, y0, mn.y + 23.2), Vector3(0.8, 0.7, 0.75), true)
+
+	## A crate: its boards (wood), a dark band round its middle, its lid. Foot's middle at `at`.
+	func _crate(at: Vector3, sz: Vector3, solid: bool) -> void:
+		var h := sz * 0.5
+		var raw := rng.randf() < 0.6   # (new boards, pale - or old, dark)
+		box(at - Vector3(h.x, 0, h.z), at + Vector3(h.x, sz.y, h.z), STONE if raw else WOOD, solid)
+		box(at + Vector3(-h.x - 0.02, sz.y * 0.42, -h.z - 0.02), at + Vector3(h.x + 0.02, sz.y * 0.56, h.z + 0.02), WOOD if raw else BLACK, false, 3)
+		box(at + Vector3(-h.x + 0.05, sz.y, -h.z + 0.05), at + Vector3(h.x - 0.05, sz.y + 0.03, h.z - 0.05), TRIM, false, 2)
+
+	## An amphora: its foot, its belly, its neck and lip (the lathe) - on a shelf.
+	func _amphora(at: Vector3, h: float) -> void:
+		var R := h * 0.24
+		lathe(at, [Vector2(R * 0.25, 0.0), Vector2(R * 0.75, h * 0.2), Vector2(R, h * 0.45), Vector2(R * 0.8, h * 0.66), Vector2(R * 0.32, h * 0.8),
+			Vector2(R * 0.3, h * 0.94), Vector2(R * 0.42, h)], 8, [JAR, JAR, JAR, TRIM, JAR, JAR], false)
+
+	## A rack of shelves from x0 to x1 along z = zc (0.9 m deep, 2.6 high): posts, three
+	## shelves, crates and amphorae on them - one solid for the lot.
+	func _rack(x0: float, x1: float, zc: float, y0: float) -> void:
+		var d := 0.45
+		var xm := (x0 + x1) * 0.5
+		for px in [x0, xm, x1]:
+			for pz in [zc - d, zc + d]:
+				box(Vector3(px - 0.05, y0, pz - 0.05), Vector3(px + 0.05, y0 + 2.6, pz + 0.05), WOOD, false)
+		for sh in 3:
+			var y: float = y0 + 0.12 + sh * 0.86
+			box(Vector3(x0 - 0.05, y, zc - d), Vector3(x1 + 0.05, y + 0.05, zc + d), WOOD, false, 2 if sh == 0 else 0)
+			var x := x0 + 0.45
+			while x < x1 - 0.35:
+				var k := rng.randf()
+				if k < 0.62:
+					var sz := Vector3(rng.randf_range(0.5, 0.68), rng.randf_range(0.42, 0.62), rng.randf_range(0.55, 0.78))
+					_crate(Vector3(x, y + 0.05, zc + rng.randf_range(-0.04, 0.04)), sz, false)
+				elif k < 0.85:
+					_amphora(Vector3(x, y + 0.05, zc), rng.randf_range(0.55, 0.72))
+				x += rng.randf_range(0.72, 0.86)
+		solids.append(AABB(Vector3(x0 - 0.1, y0, zc - d - 0.1), Vector3(x1 - x0 + 0.2, 2.65, d * 2.0 + 0.2)))
 
 	## A storehouse: a long block, a loading porch, jars in rows.
 	func storehouse(c: Vector3) -> void:

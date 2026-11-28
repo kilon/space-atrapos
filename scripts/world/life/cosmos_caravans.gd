@@ -73,6 +73,49 @@ static func stock_of(pl: CosmosPlanet, i: int) -> Dictionary:
 	return w["stock"][i] if not w.is_empty() and i < (w["stock"] as Array).size() else {}
 
 
+## The parcels in town `i` of `pl`'s logistics house (a city's - a village's storehouse):
+## its stock's "parcels" (couriers' boxes, in and out: the landing pads' couriers and
+## yours - CosmosLandingField, CosmosSandbox). Before its roads' life is made, kept here;
+## a town's first count from its seed.
+static var _parcels := {}       # (planet key:town index -> parcels, while its world's stock isn't made)
+
+
+static func parcels(pl: CosmosPlanet, i: int) -> int:
+	if pl == null or i < 0:
+		return 0
+	var st := stock_of(pl, i)
+	var key := "%s:%d" % [CosmosRoads._pid(pl), i]
+	if not st.is_empty():
+		if not st.has("parcels"):
+			st["parcels"] = float(_parcels.get(key, _first_parcels(pl, i)))
+		return int(st["parcels"])
+	if not _parcels.has(key):
+		_parcels[key] = _first_parcels(pl, i)
+	return int(_parcels[key])
+
+
+static func add_parcels(pl: CosmosPlanet, i: int, n: int) -> int:
+	if pl == null or i < 0:
+		return 0
+	var now := maxi(0, parcels(pl, i) + n)
+	var st := stock_of(pl, i)
+	if not st.is_empty():
+		st["parcels"] = float(now)
+	_parcels["%s:%d" % [CosmosRoads._pid(pl), i]] = now
+	return now
+
+
+static func _first_parcels(pl: CosmosPlanet, i: int) -> int:
+	return 6 + absi(hash("%s#%d" % [str(pl.rec.get("id", "")), i])) % 12
+
+
+## Town `t`'s index among its world's (for its stock), or -1.
+static func town_index(t: Node) -> int:
+	if t == null or not is_instance_valid(t) or t.get("planet") == null:
+		return -1
+	return (t.planet.towns as Array).find(t.site)
+
+
 func _ready() -> void:
 	process_priority = -10   # (before the creatures: the donkeys and the beasts driven, then they move)
 	_rng.randomize()
@@ -284,7 +327,7 @@ func _simulate(w: Dictionary, pl: CosmosPlanet, rl: Array, dt: float) -> void:
 		for good in w["makes"][i]:
 			st[good] = minf(float(st.get(good, 0.0)) + dt / 60.0, 80.0)
 		for good in st:
-			if not good in w["makes"][i]:
+			if not good in w["makes"][i] and good != "parcels":   # (the parcels: the couriers' to move, not used up)
 				st[good] = maxf(float(st[good]) - dt / 180.0, 0.0)
 	var camps: Array = cosmos.camps_of(pl) if cosmos.has_method("camps_of") else []
 	for g in w["groups"]:

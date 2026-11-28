@@ -383,6 +383,9 @@ func _process(delta: float) -> void:
 		return   # (its deck gone under it: Cosmos sets it down - _npc_boarding)
 	if deck:
 		global_position = deck.to_global(_dl)   # (carried along with the deck)
+	if escort != null:
+		_escorted(delta)
+		return
 	if not seat.is_empty():
 		_seated()
 		return
@@ -974,6 +977,39 @@ func _seated() -> void:
 		mv = Vector2(float(Input.is_action_pressed("right")) - float(Input.is_action_pressed("left")), float(Input.is_action_pressed("forward")) - float(Input.is_action_pressed("back")))
 	if mv.length() > 0.3 or (control and drive.is_empty() and Input.is_action_pressed("up")):
 		stand_up()
+
+
+## Held by a town's warden walking you off a ship you trespassed on (CosmosNpc's
+## escort, CosmosLandingField): no control of your own - beside him, step for step
+## (his hold_point; eased to it, never jumped), down its ramp onto the ground.
+var escort: Node3D = null
+
+
+func set_escort(by: Node3D) -> void:
+	escort = by
+	velocity = Vector3.ZERO
+	if by != null and not seat.is_empty():
+		stand_up()
+
+
+func _escorted(delta: float) -> void:
+	if not is_instance_valid(escort):
+		escort = null
+		return
+	var p: Vector3 = escort.call("hold_point")
+	var to := p - global_position
+	var step := to.limit_length(3.0 * delta)
+	global_position += step
+	if deck:
+		_dl = deck.to_local(global_position)
+	velocity = Vector3.ZERO
+	var u := up()
+	var f: Vector3 = -(escort as Node3D).global_basis.z
+	f -= u * f.dot(u)
+	if f.length() > 0.1:
+		facing = f.normalized()
+		global_basis = Basis.looking_at(facing, u)
+	_play("walk" if step.length() > 0.3 * delta else "idle")
 
 
 ## Down on the ground (or a deck) at `v` m/s: a thud, dust kicked up, and from

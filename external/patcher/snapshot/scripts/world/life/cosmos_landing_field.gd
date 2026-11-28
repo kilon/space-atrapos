@@ -221,6 +221,7 @@ func tick() -> void:
 	for key in live.keys():
 		if not seen.has(key):
 			_drop(key)
+	_wardens_tick()
 	var taken: Dictionary = CosmosGame.extra.get("pads_taken", {})
 	if taken.size() > 24:   # (old rounds forgotten)
 		for k in taken.keys():
@@ -301,9 +302,17 @@ func _drop(key: String) -> void:
 func _free_pilot(r: Dictionary) -> void:
 	var x = r.get("pilot")
 	r["pilot"] = null
-	if is_instance_valid(x) and x.get("ride") == null:
+	if is_instance_valid(x) and (x.get("ride") == null or x.get("ride") == r.get("ship")):   # (not one hired off it: his own ship's - aboard it, or on his way)
 		cosmos.citizens.erase(x)
 		x.queue_free()
+	var g = r.get("warden")
+	r.erase("warden")
+	if is_instance_valid(g):
+		if g.get("ride") != null or not _seen(g):
+			cosmos.citizens.erase(g)
+			g.queue_free()   # (aboard it - or out of your sight)
+		else:
+			_wardens.append(g)   # (in the town, in your sight: taken away once he's out of it)
 
 
 ## Each tick, a pad's ship that's here: its pilot out (near, the ramp down) or back, hired off, gone.
@@ -330,7 +339,9 @@ func _watch(key: String, d: float) -> void:
 		r["state"] = "call"   # (its time up: its pilot back to it)
 		r["t"] = 0.0
 		if is_instance_valid(r["pilot"]):
+			s.make_interior()   # (his way to its seat: its insides made, on a worker, while he walks back)
 			r["pilot"].call("go_back")
+	_trespass(r, s, 1.0 / SIM_HZ)
 
 
 ## Its pilot out: down its ramp (or, it's been down a while, already in the town).
@@ -348,7 +359,11 @@ func _pilot_out(r: Dictionary, ashore: bool) -> void:
 	x.set_meta("courier", sl["kind"] == "courier")
 	x.set_meta("who", str(sl["pilot"]))
 	x.set_meta("pad", int((r["pad"] as Dictionary)["id"]))
-	x.stay_at = _stay_spot(t, int(sl["seed"]))
+	x.stops = round_of(t, int(sl["seed"]), sl["kind"] == "courier")
+	x.stay_at = x.stops[0]
+	if sl["kind"] == "courier" and not ashore:
+		x.parcel = "in"   # (a parcel for the logistics house, carried down the ramp)
+		x.set_carry(true)
 	cosmos.world.add_child(x)
 	cosmos.citizens.append(x)
 	r["pilot"] = x
@@ -360,15 +375,34 @@ func _pilot_out(r: Dictionary, ashore: bool) -> void:
 		x.leave_ship(s)
 
 
-## Where a pilot spends his time ashore (town-local): the square (open ground near its
-## middle), a house's door, the palace's colonnade.
-static func _stay_spot(t: CosmosTown, seed: int) -> Vector3:
+## A pilot's round ashore (town-local stops, in turn): a courier's first to the logistics
+## house (CosmosTown.drop_of: its pallet - a village's storehouse), then - each pilot by his
+## seed - the square (open ground near its middle), a house's door, the palace's colonnade.
+static func round_of(t: CosmosTown, seed: int, courier := false) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
-	var k := rng.randf()
-	if str(t.site.get("kind", "")) == "city" and k < 0.3:
+	var out: Array = []
+	if courier:
+		out.append(CosmosTown.drop_of(str(t.site.get("kind", ""))))
+	var kinds: Array = ["square", "door", "colonnade"] if str(t.site.get("kind", "")) == "city" else ["square", "door"]
+	for i in kinds.size():   # (shuffled, by his seed)
+		var j := rng.randi() % kinds.size()
+		var k = kinds[i]
+		kinds[i] = kinds[j]
+		kinds[j] = k
+	for k in kinds.slice(0, 2 if courier else 3):
+		var p := _spot_of(t, str(k), rng)
+		if out.all(func(q): return Vector2(q.x - p.x, q.z - p.z).length() > 6.0):
+			out.append(p)
+	if out.is_empty():
+		out.append(t.port + Vector3(-30.0, 0, 0))
+	return out
+
+
+static func _spot_of(t: CosmosTown, kind: String, rng: RandomNumberGenerator) -> Vector3:
+	if kind == "colonnade":
 		return Vector3(-16.6, 0.0, rng.randf_range(-8.0, 8.0))   # (the colonnade before the palace's west wing)
-	if k < 0.6 and not t.doors.is_empty():
+	if kind == "door" and not t.doors.is_empty():
 		var dr: Array = t.doors[rng.randi() % t.doors.size()]
 		return (dr[0] as Vector3) + (dr[1] as Vector3) * 1.4
 	if t.spots.is_empty():
@@ -377,6 +411,275 @@ static func _stay_spot(t: CosmosTown, seed: int) -> Vector3:
 	near.sort_custom(func(a, b): return Vector2(a.x, a.z).length() < Vector2(b.x, b.z).length())
 	var p: Vector3 = near[rng.randi() % mini(12, near.size())]
 	return Vector3(p.x, 0.0, p.z)
+
+
+## Its time up, called back: off once its pilot's in his seat - you not aboard. He walks
+## back however long it takes while you can see it (the lift-off waits: no pilot put
+## aboard in your sight); out of your sight - him and it - it's off at once (his walk
+## to it is only numbers there).
+func _ready_to_lift(r: Dictionary, s: CosmosNpcShip) -> bool:
+	var w: Node = cosmos.get("walker")
+	if w and s.interior and w.get("deck") == s.interior:
+		return false   # (you aboard, walking round it: it waits till you're down its ramp)
+	if r.has("warden") and is_instance_valid(r["warden"]) and r["warden"].get("ride") == s:
+		return false   # (a warden still aboard, on his way out)
+	var x = r["pilot"]
+	if not is_instance_valid(x):
+		return true
+	if x.get("ride") == s and x.call("seated"):
+		return true
+	if _seen(x) or _seen(s):
+		r["unseen"] = 0.0
+		return false
+	r["unseen"] = float(r.get("unseen", 0.0)) + 1.0 / 60.0   # (out of sight a second or so: not one frame's glimpse while the worlds are moved)
+	return float(r["unseen"]) > 1.0
+
+
+## In your sight: within the town's people's drawing range of the camera (CosmosNpc.FAR_TOWN).
+func _seen(n: Node3D) -> bool:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam and cam.global_position.distance_to(n.global_position) < CosmosNpc.FAR_TOWN:
+		return true
+	var f: Node3D = cosmos.focus() if cosmos.has_method("focus") else null
+	return f != null and f.global_position.distance_to(n.global_position) < CosmosNpc.FAR_TOWN
+
+
+# --- A trespasser aboard ---------------------------------------------------------------
+
+## You aboard a pad's ship (its insides - not a ride you've hired), its pilot aboard
+## too: he gets up from his seat, comes to you and warns you off ("leave the ship or I'll
+## call the authorities"); still aboard TRESPASS_WAIT s later, the town's warden comes
+## from the town, up its ramp to you, takes your arm and walks you out down it - warns
+## you off its empire's ships - "trespass again and you'll be fined"; your standing with
+## its empire falls (TRESPASS_REP). Caught again (CosmosGame.extra "trespass": a count an
+## empire): the same escort, the standing down further (TRESPASS_REP_AGAIN) and a fine
+## issued across the empire (CosmosLaw.issue_empire_fine: CosmosLaw.FINE_TRESPASS x its
+## fines so far) - owed, not taken; till it's paid none of its stations' or cities'
+## services deal with you. No one fires on you for it.
+const TRESPASS_WAIT := 15.0
+const TRESPASS_REP := 6.0
+const TRESPASS_REP_AGAIN := 15.0
+const HOSTILE_TIME := 150.0
+static var _hostile_until := {}  # town instance id -> Time (s) its guards fire on you till
+var _wardens: Array = []         # (wardens done, still in the town in your sight: freed once out of it)
+
+
+static func hostile_town(t: Node) -> bool:
+	return t != null and float(_hostile_until.get(t.get_instance_id(), -1.0)) > Time.get_ticks_msec() / 1000.0
+
+
+## The times you've been caught aboard `emp`'s ships.
+static func trespasses(emp: String) -> int:
+	return int((CosmosGame.extra.get("trespass", {}) as Dictionary).get(emp, 0))
+
+
+var _said := {}   # line -> when it was last said (s): the same words not twice in a row
+
+
+func _say(who: String, text: String, danger := false) -> void:
+	var line := "%s: \"%s\"" % [who, text]
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - float(_said.get(line, -99.0)) < 2.0:
+		return   # (said just now: once in the log)
+	_said[line] = now
+	if cosmos.get("hud2d"):
+		cosmos.hud2d.flash_message(line)   # (on the HUD - and once in the event log, red when it's a threat)
+	elif cosmos.get("hud"):
+		cosmos.hud.flash(line, 5.0)
+	GameLog.post(line, "danger" if danger else "info")
+
+
+func _trespass(r: Dictionary, s: CosmosNpcShip, dt: float) -> void:
+	var w: Node = cosmos.get("walker")
+	var inn: CosmosNpcInterior = s.interior
+	var aboard: bool = w != null and inn != null and inn.ok and w.get("deck") == inn and s.hire.is_empty() and str(r["state"]) in ["down", "call"]
+	var tr: Dictionary = r.get("tres", {})
+	var x: CosmosNpc = r["pilot"] if is_instance_valid(r["pilot"]) else null
+	var g: CosmosNpc = r["warden"] if r.has("warden") and is_instance_valid(r["warden"]) else null
+	var emp := str((r["slot"] as Dictionary)["empire"])
+	var who := str((r["slot"] as Dictionary)["pilot"])
+	if tr.is_empty():
+		if not aboard or x == null or x.ride != s or x._crew < 2 or w.get("escort") != null:
+			return   # (no one aboard to find you - yet)
+		tr = {"stage": "warn", "t": 0.0}
+		r["tres"] = tr
+		x.confront(w)   # (warned off - every time: no one shoots for it)
+		return
+	tr["t"] = float(tr["t"]) + dt
+	match str(tr["stage"]):
+		"warn":   # (up from his seat, to you; his warning, once he's facing you)
+			if not aboard:
+				if tr.get("said", false):
+					_say(who, "Good. Stay off my ship.")
+				r.erase("tres")
+				if x:
+					x.stand_down()
+				return
+			if x == null:
+				return
+			x.confront(w)
+			if not tr.get("said", false):
+				if x.facing_you():
+					tr["said"] = true
+					tr["t"] = 0.0
+					_say(who, "This is my ship. Leave it now, or I'll call the authorities.")
+			elif float(tr["t"]) > TRESPASS_WAIT:
+				tr["stage"] = "guard"
+				tr["t"] = 0.0
+				_say(who, "That's it - I've called the guard.", true)
+				r["warden"] = _call_warden(r, s, w, false)
+		"guard":   # (the warden on his way from the town; then his hand on your arm, out with you)
+			if g == null:
+				r.erase("tres")
+				return
+			if g.escorting != null:
+				tr["stage"] = "escort"
+				_say(str(g.label), "You're coming with me.")
+				if x:
+					x.stand_down()
+			elif not aboard:
+				r.erase("tres")   # (off it before he got to you: he goes back)
+				_dismiss(r, g)
+				if x:
+					x.stand_down()
+		"escort":   # (out with you, down its ramp: his warning, your standing)
+			if g == null or (g.escorting == null and g.ride == null):
+				tr["stage"] = "done"
+				var again := trespasses(emp) > 0
+				var by := str(g.label) if g else "The guard"
+				_caught(emp, TRESPASS_REP_AGAIN if again else TRESPASS_REP, "trespassing aboard a ship again" if again else "trespassing aboard a ship")
+				if again:   # (a fine, across the empire: owed till it's paid - CosmosLaw)
+					var fine := CosmosLaw.next_trespass_fine(emp)
+					CosmosLaw.issue_empire_fine(emp, fine, "trespassing aboard their ships")   # (the event log's line)
+					_say(by, "Again? Then it's a fine - %d drachmas, owed to every station and city of ours. Till it's paid, no one of ours will deal with you." % fine, true)   # (the HUD's)
+				else:
+					_say(by, "Keep off our ships. Trespass again and you'll be fined.", true)
+				if g:
+					_dismiss(r, g, 8.0)
+		"hostile":   # (firing on you till you're off it)
+			if x:
+				if aboard:
+					x.confront(w, true)
+				else:
+					x.stand_down()
+			if not aboard and float(tr["t"]) > 3.0:
+				r.erase("tres")
+				if g:
+					_dismiss(r, g, 4.0)
+		"done":
+			if not aboard:
+				r.erase("tres")
+
+
+## A warden's job done (or you off the ship before he got to you): out of it, back to
+## his post in the town a while - taken away once he's out of your sight (_wardens_tick).
+func _dismiss(r: Dictionary, g: CosmosNpc, wait := 0.0) -> void:
+	g.back_to_town(wait)
+	if not g in _wardens:
+		_wardens.append(g)
+	r.erase("warden")
+
+
+## Caught aboard: your standing with `emp` down, the count kept (the save).
+func _caught(emp: String, rep: float, why: String) -> void:
+	var all: Dictionary = CosmosGame.extra.get("trespass", {})
+	all[emp] = int(all.get(emp, 0)) + 1
+	CosmosGame.extra["trespass"] = all
+	Galaxy.change_reputation(emp, -rep, why)
+	GameLog.post("Your standing with the %s falls: %s" % [PEOPLE.get(emp, emp), why], "danger")
+
+
+## The town's warden called to ship `s` for you: one of its guards (in its empire's
+## colours, his rifle), from its streets - out of your sight if he can be - through the
+## town to its ramp (running), up it, to you (CosmosNpc.confront).
+func _call_warden(r: Dictionary, s: CosmosNpcShip, w: Node, hostile: bool) -> CosmosNpc:
+	var t: CosmosTown = r["town"]
+	var g := CosmosNpc.new()
+	g.cosmos = cosmos
+	g.citizen_of(t, hash("%s#warden#%d" % [str(t.site.get("name", "")), int((r["slot"] as Dictionary)["c"])]))
+	g.role = "warden"
+	g.weapon = "rifle"
+	g.name = "Warden"
+	g.label = "%s of the town's guard" % str(People.GIVEN[absi(hash(str(t.site.get("name", "")) + "warden")) % People.GIVEN.size()])
+	var foot := t.to_local(s.to_global(Vector3(0, 0, s.interior.foot.z + 2.5))) if s.interior else t.port
+	var best := Vector3.INF
+	var bd := INF
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	for p: Vector3 in t.spots:
+		var d := Vector2(p.x - foot.x, p.z - foot.z).length()
+		if d < 30.0:
+			continue
+		var seen := cam != null and cam.global_position.distance_to(t.to_global(p)) < 40.0
+		var score := d + (200.0 if seen else 0.0)
+		if score < bd:
+			bd = score
+			best = p
+	if best == Vector3.INF:
+		best = t.port + Vector3(-36, 0, 0)
+	best.y = 0.0
+	cosmos.world.add_child(g)
+	g.global_position = t.to_global(best)
+	g._tl = best
+	cosmos.citizens.append(g)
+	g.off_ship = s
+	g.stops = [best]
+	g.stay_at = best
+	g.process_priority = 4
+	g._off = 3   # (to its ramp - running)
+	g._off_hurry = true
+	g._off_goal = Vector3.INF
+	g.confront(w, hostile)
+	return g
+
+
+## The wardens done, still in the town: taken away once out of your sight.
+func _wardens_tick() -> void:
+	for g in _wardens.duplicate():
+		if not is_instance_valid(g):
+			_wardens.erase(g)
+		elif g.ride == null and not _seen(g) and float(g._stop_t) <= 0.0:
+			_wardens.erase(g)
+			cosmos.citizens.erase(g)
+			g.queue_free()
+
+
+# --- The logistics houses' parcels -------------------------------------------------------
+
+## A parcel into (`n` > 0) or out of the logistics house of town `t` (its stock: CosmosCaravans.parcels) - by `who`.
+static func parcel_in(t: Node, n: int, _who: Node = null) -> int:
+	if t == null or not is_instance_valid(t):
+		return 0
+	return CosmosCaravans.add_parcels(t.planet, CosmosCaravans.town_index(t), n)
+
+
+## Its stock, stacked on its pallet: up to 3 x 3 x 3 crates (a MultiMesh; the count only changed).
+func _parcels(town: CosmosTown) -> void:
+	if not CosmosTown.layout(str(town.site.get("kind", ""))).has("logistics"):
+		return
+	var n := mini(CosmosCaravans.parcels(town.planet, CosmosCaravans.town_index(town)), 27)
+	var mmi := town.get_node_or_null("Parcels") as MultiMeshInstance3D
+	if mmi == null:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = EmpireKit.crate_mesh(true)
+		mm.instance_count = 27
+		var k := 0
+		for lay in 3:
+			for i in 3:
+				for j in 3:
+					var at := CosmosTown.PALLET + Vector3((i - 1) * 0.68, CosmosTown.FLOOR + 0.14 + lay * 0.46, (j - 1) * 0.7)
+					var yaw := (float((i * 7 + j * 3 + lay) % 5) - 2.0) * 0.05
+					mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(0.5, 0.5, 0.5)), at))
+					k += 1
+		mm.visible_instance_count = 0
+		mmi = MultiMeshInstance3D.new()
+		mmi.name = "Parcels"
+		mmi.multimesh = mm
+		mmi.material_override = EmpireKit.mat("inside", str(town.site.get("empire", "minoa")))
+		mmi.visibility_range_end = 220.0
+		town.add_child(mmi)
+	if mmi.multimesh.visible_instance_count != n:
+		mmi.multimesh.visible_instance_count = n
 
 
 # --- Flying them --------------------------------------------------------------------------
@@ -430,16 +733,12 @@ func fly(s: CosmosNpcShip, delta: float) -> void:
 			s.global_transform = rest
 			s._gear_step(1.0, 1.0 if float(r["t"]) > 1.5 or r["state"] == "call" else 0.0, delta)
 			s._engines_glow(0.0)
-			if r["state"] == "call":
+			if r["state"] == "call" and _ready_to_lift(r, s):
 				var x = r["pilot"]
-				var aboard: bool = not is_instance_valid(x) or x.get("_off") == 5
-				var w: Node = cosmos.get("walker")
-				if w and s.interior and w.get("deck") == s.interior:
-					r["t"] = minf(float(r["t"]), 140.0)   # (you aboard, walking round it: it waits till you're down its ramp)
-				elif aboard or float(r["t"]) > 150.0:   # (back aboard - or never coming: off without him)
-					_free_pilot(r)
-					r["state"] = "up"
-					r["t"] = 0.0
+				if not (is_instance_valid(x) and x.get("ride") == s and x.call("seated")):
+					_free_pilot(r)   # (out of your sight - or gone: his walk to it resolved unseen)
+				r["state"] = "up"
+				r["t"] = 0.0
 		"up":   # (its ramp up, its legs in once it's off the deck; straight up, then away, climbing)
 			r["t"] = float(r["t"]) + delta
 			var tt: float = r["t"]
@@ -523,6 +822,7 @@ func _meshes() -> void:
 		if not town.built:
 			_jobs.erase(town)
 			continue
+		_parcels(town)
 		if town.has_node("LandingField"):
 			var lf := town.get_node("LandingField")
 			var lit := maxf(town.lit, 0.0)

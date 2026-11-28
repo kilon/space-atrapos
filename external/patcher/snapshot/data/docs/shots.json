@@ -1224,8 +1224,8 @@
      ],
      "text": "E beside them: talk - who they are, the news, work",
      "to": [
-      800,
-      520
+      907,
+      478
      ]
     },
     {
@@ -1234,10 +1234,10 @@
       1260,
       120
      ],
-     "text": "Windows out to space",
+     "text": "The bar: a stool at its counter, a seat",
      "to": [
-      1720,
-      400
+      1185,
+      612
      ]
     }
    ]
@@ -1438,7 +1438,7 @@
    ]
   },
   "town_plan3d": {
-   "caption": "A town's plan: a city you've walked into, from above, north up - its palace, its blocks of houses between the streets, shrine and storehouse, the landing field and the people by it named: the ore buyer, the courier's office and the local pilot.",
+   "caption": "A town's plan: a city you've walked into, from above, north up - its palace, its blocks of houses between the streets, shrine and storehouse, the landing field and the places by it named: the logistics house (its courier's office), the ore buyer and the local pilot.",
    "sources": [
     "scripts/ui/pages/planet_map_page.gd",
     "scripts/world/life/cosmos_town.gd",
@@ -1448,13 +1448,13 @@
     {
      "t": "label",
      "at": [
-      230,
+      150,
       900
      ],
-     "text": "The ore buyer, courier and pilot by the landing field",
+     "text": "The logistics house, ore buyer and pilot by the field",
      "to": [
-      555,
-      670
+      683,
+      698
      ]
     },
     {
@@ -1768,6 +1768,167 @@
      "text": "Ships on the pads beyond: traders, couriers",
      "to": [
       600,
+      420
+     ]
+    }
+   ]
+  },
+  "space3d_logistics": {
+   "caption": "A city's logistics house: a courier's pilot carrying his parcel in through the loading arch to the pallet where they're stacked; the clerk behind the counter is the courier's office; racks of crates and amphorae behind.",
+   "sources": [
+    "scripts/world/life/cosmos_town.gd",
+    "scripts/world/life/cosmos_landing_field.gd",
+    "scripts/world/life/cosmos_npc.gd",
+    "scripts/world/game/cosmos_sandbox.gd"
+   ],
+   "notes": [
+    {
+     "t": "label",
+     "at": [
+      1290,
+      880
+     ],
+     "text": "The pallet: the parcels in store",
+     "to": [
+      1150,
+      520
+     ]
+    },
+    {
+     "t": "label",
+     "at": [
+      1330,
+      300
+     ],
+     "text": "A courier's pilot, his parcel in",
+     "to": [
+      1225,
+      330
+     ]
+    },
+    {
+     "t": "label",
+     "at": [
+      440,
+      120
+     ],
+     "text": "The clerk: the courier's office",
+     "to": [
+      765,
+      315
+     ]
+    },
+    {
+     "t": "label",
+     "at": [
+      60,
+      560
+     ],
+     "text": "Racks of crates and amphorae",
+     "to": [
+      300,
+      420
+     ]
+    }
+   ]
+  },
+  "space3d_trespass": {
+   "caption": "Trespassing on a pad's ship: warned off by its pilot, you stayed - the town's guard has you by the arm and walks you out down its ramp.",
+   "sources": [
+    "scripts/world/life/cosmos_landing_field.gd",
+    "scripts/world/life/cosmos_npc.gd",
+    "scripts/world/player/cosmos_walker.gd"
+   ],
+   "notes": [
+    {
+     "t": "label",
+     "at": [
+      1270,
+      560
+     ],
+     "text": "The town's guard, your arm in his hand",
+     "to": [
+      1060,
+      420
+     ]
+    },
+    {
+     "t": "label",
+     "at": [
+      330,
+      300
+     ],
+     "text": "You: walked out, no control",
+     "to": [
+      935,
+      430
+     ]
+    },
+    {
+     "t": "label",
+     "at": [
+      720,
+      820
+     ],
+     "text": "Down its ramp, off the ship",
+     "to": [
+      960,
+      700
+     ]
+    }
+   ]
+  },
+  "space3d_fined": {
+   "caption": "A fine owed to the station's empire: its services refused - the harbour office's page takes the fine.",
+   "sources": [
+    "scripts/ui/station_menu.gd",
+    "scripts/world/space/cosmos_law.gd",
+    "scripts/world/space/cosmos.gd"
+   ],
+   "notes": [
+    {
+     "t": "label",
+     "at": [
+      1150,
+      200
+     ],
+     "text": "What you owe, in every station's header",
+     "to": [
+      870,
+      114
+     ]
+    },
+    {
+     "t": "label",
+     "at": [
+      560,
+      420
+     ],
+     "text": "The harbour office takes the fine - all of it, or what you have",
+     "to": [
+      170,
+      274
+     ]
+    }
+   ]
+  },
+  "space3d_fined_city": {
+   "caption": "In the empire's cities too: the logistics house's clerk won't give you work - but takes the fine.",
+   "sources": [
+    "scripts/world/game/cosmos_sandbox.gd",
+    "scripts/world/space/cosmos_law.gd",
+    "scripts/world/space/cosmos.gd"
+   ],
+   "notes": [
+    {
+     "t": "label",
+     "at": [
+      1250,
+      330
+     ],
+     "text": "The logistics house's clerk: no work - but he takes the fine",
+     "to": [
+      900,
       420
      ]
     }

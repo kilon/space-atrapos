@@ -6,7 +6,7 @@ extends SceneTree
 ##   godot --path . -s tests/doc_shots.gd -- [shot ids...] --out=DIR
 ## (no ids: every shot).
 
-const ALL := ["space3d", "space3d_ground", "space3d_foot", "space3d_sunset", "space3d_rays", "space3d_storm", "space3d_snow", "space3d_town", "space3d_town_night", "space3d_people", "space3d_inside", "space3d_climb", "space3d_road", "space3d_bridge", "space3d_dungeon", "space3d_cave", "space3d_fight", "space3d_monster", "space3d_mining", "space3d_dig", "space3d_digging", "space3d_building", "space3d_vein", "space3d_underwater", "space3d_river", "space3d_underwater_up", "space3d_pad", "space3d_hangar", "space3d_port", "space3d_trader", "map3d", "galaxy3d", "planet3d", "town_plan3d", "space3d_start", "space3d_field"]
+const ALL := ["space3d", "space3d_ground", "space3d_foot", "space3d_sunset", "space3d_rays", "space3d_storm", "space3d_snow", "space3d_town", "space3d_town_night", "space3d_people", "space3d_inside", "space3d_climb", "space3d_road", "space3d_bridge", "space3d_dungeon", "space3d_cave", "space3d_fight", "space3d_monster", "space3d_mining", "space3d_dig", "space3d_digging", "space3d_building", "space3d_vein", "space3d_underwater", "space3d_river", "space3d_underwater_up", "space3d_pad", "space3d_hangar", "space3d_port", "space3d_trader", "map3d", "galaxy3d", "planet3d", "town_plan3d", "space3d_start", "space3d_field", "space3d_logistics", "space3d_trespass", "space3d_fined", "space3d_fined_city"]
 
 var galaxy: Node
 var save: Node
@@ -44,7 +44,7 @@ func _run() -> void:
 	root.get_node("Settings").day_length = 0.0   # (the worlds held still: each shot keeps the hour it picks - not saved)
 	load("res://scripts/world/space/cosmos_planet.gd").reset_spin(0.0)
 	galaxy.new_game(false)
-	if _any(["space3d", "space3d_ground", "space3d_foot", "space3d_sunset", "space3d_rays", "space3d_storm", "space3d_snow", "space3d_town", "space3d_town_night", "space3d_people", "space3d_inside", "space3d_climb", "space3d_road", "space3d_bridge", "space3d_dungeon", "space3d_cave", "space3d_fight", "space3d_monster", "space3d_mining", "space3d_dig", "space3d_digging", "space3d_building", "space3d_vein", "space3d_underwater", "space3d_river", "space3d_underwater_up", "space3d_pad", "space3d_hangar", "space3d_port", "space3d_trader"]):
+	if _any(["space3d", "space3d_ground", "space3d_foot", "space3d_sunset", "space3d_rays", "space3d_storm", "space3d_snow", "space3d_town", "space3d_town_night", "space3d_people", "space3d_inside", "space3d_climb", "space3d_road", "space3d_bridge", "space3d_dungeon", "space3d_cave", "space3d_fight", "space3d_monster", "space3d_mining", "space3d_dig", "space3d_digging", "space3d_building", "space3d_vein", "space3d_underwater", "space3d_river", "space3d_underwater_up", "space3d_pad", "space3d_hangar", "space3d_port", "space3d_fined", "space3d_trader"]):
 		await _space3d()
 	if _any(["space3d_mining"]):
 		await _mining3d()
@@ -52,6 +52,8 @@ func _run() -> void:
 		await _start3d()
 	if _any(["space3d_field"]):
 		await _field3d()
+	if _any(["space3d_logistics", "space3d_trespass", "space3d_fined_city"]):
+		await _logistics3d()
 	if _any(["map3d", "galaxy3d"]):
 		await _maps3d()
 	if _any(["planet3d", "town_plan3d"]):
@@ -1108,14 +1110,26 @@ func _space3d() -> void:
 	# The bar: its keeper, E to talk.
 	var bt: Dictionary = h.people.filter(func(q): return q["role"] == "bartender")[0]
 	var bn: Node3D = bt["node"]
-	c.walker.global_position = h.to_global(bn.position + Vector3(-1.0, 0, 3.6))
-	c.walker.set_deck(h)
-	c.walker.heading = h.global_basis * Vector3(0.35, 0, -1).normalized()
 	c.cam.foot_zoom = 2.0
 	c.cam._pitch = 0.2
-	for i in 30:
-		await process_frame
+	for kb in 8:   # (beside the keeper, facing him - the first way round him where the camera has room: no terminal at its back)
+		var dir := Vector3(0.25, 0, 1).normalized().rotated(Vector3.UP, kb * TAU / 8.0)
+		c.walker.global_position = h.to_global(bn.position + dir * 3.6)
+		c.walker.set_deck(h)
+		c.walker.heading = h.global_basis * (-dir)
+		for i in 30:
+			await process_frame
+		if c.cam.global_position.distance_to(c.walker.global_position) > 3.0:
+			break
 	await _snap("space3d_port", 2.0)
+	if "space3d_fined" in _want:   # (a fine owed to the station's empire: its harbour office's page - services refused, the fine to pay)
+		var Law = load("res://scripts/world/space/cosmos_law.gd")
+		var femp := str(h.station.record.get("empire", ""))
+		Law.issue_empire_fine(femp, 500, "trespassing aboard their ships")
+		c.open_service(8)
+		await _snap("space3d_fined", 1.0)
+		c._station_menu.close()
+		load("res://scripts/world/game/cosmos_game.gd").extra.erase("fines")
 	# Aboard a trader down on this platform's lift: its hold, the doorway on to its quarters.
 	var NpcShip = load("res://scripts/world/space/cosmos_npc_ship.gd")
 	var st2 = h.station
@@ -1471,3 +1485,139 @@ func _field3d() -> void:
 	await _snap("space3d_field", 1.0)
 	CG.extra = keep
 
+
+## A city's logistics house (CosmosTown.LOGISTICS): inside, a courier's pilot setting his
+## parcel down on its pallet, its clerk at the counter (the courier's office), its racks;
+## then a shuttle's pilot finding you aboard his ship - the town's guard walking you out down its ramp.
+func _logistics3d() -> void:
+	var CG = load("res://scripts/world/game/cosmos_game.gd")
+	CG.ensure()
+	var keep: Dictionary = CG.extra.duplicate(true)
+	CG.start_on_foot()
+	galaxy.current_system = galaxy.HOME
+	load("res://scripts/world/space/cosmos.gd").arrive_from = ""
+	await _set_scene(load("res://scenes/world/cosmos.tscn").instantiate())
+	var c: Node = _scene
+	while not c.build_settled():
+		await process_frame
+	for i in 300:
+		await process_frame
+		if c.citizens.filter(func(x): return is_instance_valid(x) and x.role in ["vendor", "courier", "pilot"]).size() >= 3:
+			break
+	var w: Node3D = c.walker
+	var pl: Node3D = w.planet
+	var t: Node3D = null
+	for list in c._towns.values():
+		for x in list:
+			if x != null and x.planet == pl and str(x.site["kind"]) == "city" and (t == null or x.global_position.distance_to(w.global_position) < t.global_position.distance_to(w.global_position)):
+				t = x
+	if t == null:
+		CG.extra = keep
+		return
+	var gt: float = galaxy.time
+	pl.spin_phase += pl.morning_turn(t.site["dir"], gt, pl.spin_angle(gt)) - pl.spin_angle(gt) + 0.35
+	var LF = load("res://scripts/world/life/cosmos_landing_field.gd")
+	var CH = load("res://scripts/world/space/cosmos_hull.gd")
+	var CT = load("res://scripts/world/life/cosmos_town.gd")
+	var lf = LF.of(c)
+	for i in 600:
+		await process_frame
+		if t.has_node("LandingField") and CH.ready("shuttle", str(t.site["empire"])) and CH.ready("fighter", str(t.site["empire"])):
+			break
+	c.sandbox.scan_marks = []
+	c.target = null
+	var pads: Array = LF.pads_of(t.site)
+	# A courier's pilot at the pallet, his parcel in his hands - about to set it down.
+	var cp: Dictionary = pads[pads.size() - 1]
+	lf.stage(t, cp, LF.APPROACH + 30.0, "courier")
+	var ckey: String = LF.key_of(pl, t.site, cp)
+	var cx: Node3D = null
+	for i in 120:
+		await process_frame
+		var r: Dictionary = lf.live.get(ckey, {})
+		cx = r.get("pilot") if not r.is_empty() and is_instance_valid(r.get("pilot")) else null
+		if cx:
+			(r["slot"] as Dictionary)["leave"] = galaxy.time + 900.0
+			break
+	if cx:   # (in through the arch, his parcel in his hands - a step from the pallet)
+		var at: Vector3 = CT.PALLET + Vector3(1.5, 0, -1.9)
+		cx.set("parcel", "in")
+		cx.call("set_carry", true)
+		cx.set("stay_at", at)
+		cx.set("_stop_t", 30.0)   # (there a while: not set down yet - the shot)
+		cx.global_position = t.to_global(at)
+		cx.set("facing", Vector3(-0.6, 0, 0.8).normalized())
+	w.global_position = t.to_global(Vector3(77.4, 0.4, 28.6))   # (at its far end, looking down it: the pallet, the courier, the counter)
+	w.heading = (t.global_basis * Vector3(0.22, 0, -1.0)).normalized()
+	w.facing = w.heading
+	w.velocity = Vector3.ZERO
+	c.cam.foot_zoom = 1.9
+	c.cam._pitch = 0.38
+	await _snap("space3d_logistics", 2.0)
+	if "space3d_fined_city" in _want:   # (a fine owed to the city's empire: its courier's clerk won't deal with you - but takes the fine)
+		var clerk: Node3D = null
+		for x in c.citizens:
+			if is_instance_valid(x) and x.town == t and x.role == "courier":
+				clerk = x
+		if clerk:
+			load("res://scripts/world/space/cosmos_law.gd").issue_empire_fine(str(t.site["empire"]), 500, "trespassing aboard their ships")
+			var fc: Vector3 = clerk.get("facing")   # (across his counter from him)
+			var side: Vector3 = fc.cross(t.global_basis.y).normalized()
+			w.global_position = clerk.global_position + fc * 2.4 + side * 1.5   # (a step to his side: him in sight past you)
+			w.velocity = Vector3.ZERO
+			w.heading = (-fc - side * 0.8).normalized()
+			w.facing = w.heading
+			c.cam.foot_zoom = 2.0
+			c.cam._pitch = 0.4
+			for i in 20:
+				await process_frame
+			c.sandbox.talk(clerk)
+			await _snap("space3d_fined_city", 2.5)
+			c._dialogue.hide()
+			c._talk_end()
+			CG.extra.erase("fines")
+	# A shuttle's pilot back aboard, you aboard too: the warning, the guard, out down the ramp.
+	if not "space3d_trespass" in _want:
+		CG.extra = keep
+		return
+	var sp: Dictionary = pads[0]
+	var key: String = LF.key_of(pl, t.site, sp)
+	var s_down = lf.stage(t, sp, LF.APPROACH + 60.0)
+	var r0: Dictionary = {}
+	var x: Node3D = null
+	for i in 300:
+		await process_frame
+		r0 = lf.live.get(key, {})
+		x = r0.get("pilot") if not r0.is_empty() and is_instance_valid(r0.get("pilot")) else null
+		if x:
+			break
+	if x == null or s_down == null:
+		CG.extra = keep
+		return
+	var inn = s_down.make_interior()
+	for i in 600:
+		await process_frame
+		if inn.built:
+			break
+	w.global_position = inn.to_global(Vector3(0, inn.sill + 0.05, inn.z_aft - 3.5))
+	w.set_deck(inn)
+	w.velocity = Vector3.ZERO
+	(r0["slot"] as Dictionary)["leave"] = galaxy.time
+	Engine.time_scale = 6.0   # (his walk back, the warning, the guard's run: hurried along)
+	for i in 6000:
+		await process_frame
+		var tr: Dictionary = r0.get("tres", {})
+		if tr.get("said", false) and tr.get("stage", "") == "warn":
+			tr["t"] = 99.0   # (the guard called at once)
+		if w.get("escort") != null and inn.to_local(w.global_position).z > inn.z_aft + 1.6:
+			break
+	Engine.time_scale = 1.0
+	w.heading = (inn.global_basis * Vector3(0.25, 0, -1)).normalized()
+	c.cam.foot_zoom = 2.3
+	c.cam._pitch = 0.2
+	await _snap("space3d_trespass", 0.35)
+	for i in 600:
+		await process_frame
+		if w.get("escort") == null:
+			break
+	CG.extra = keep

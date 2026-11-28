@@ -58,7 +58,8 @@ static func lines(kind: String, emp: String) -> Dictionary:
 	return {"x": xs, "z": zs}
 
 
-## What stands in the streets' way (town-local Rect2s): the palace, the shrine, the storehouse.
+## What stands in the streets' way (town-local Rect2s): the palace, the shrine, the storehouse,
+## a city's logistics house (by its landing field).
 static func keep_out(kind: String) -> Array:
 	var lay := CosmosTown.layout(kind)
 	var out: Array = []
@@ -66,6 +67,8 @@ static func keep_out(kind: String) -> Array:
 		out.append(Rect2(-34.5, -26.5, 67.0, 53.0))
 	out.append(shrine_rect(lay["shrine"]))
 	out.append(store_rect(lay["store"]))
+	if lay.has("logistics"):
+		out.append(logistics_rect(lay["logistics"]))
 	return out
 
 
@@ -75,6 +78,10 @@ static func shrine_rect(c: Vector3) -> Rect2:
 
 static func store_rect(c: Vector3) -> Rect2:
 	return Rect2(c.x - 11.0, c.z - 7.5, 22.0, 15.5)   # (the long hall, its jars in front: +z)
+
+
+static func logistics_rect(c: Vector3) -> Rect2:
+	return Rect2(c.x - 9.5, c.z - 13.5, 19.5, 27.0)   # (the warehouse, its doors onto the field's side: +x - to the square's edge)
 
 
 ## The streets: [{r: Rect2 (town-local x, z), w: its width, along: 0 (runs along x) / 1 (along z), main: a ring or avenue}].

@@ -142,6 +142,8 @@ func citizen_of(t: CosmosTown, seed: int, kind := "") -> void:
 		weapon = ""
 		label = str(CosmosSandbox.ROLES[kind]).capitalize()
 		name = kind.capitalize()
+		if kind == "courier":
+			facing = Vector3.RIGHT   # (behind the logistics house's counter, facing its door)
 		return
 	role = "guard"
 	name = "Citizen"
@@ -367,13 +369,19 @@ func _citizen(delta: float) -> void:
 	var me: Node3D = cosmos.walker if cosmos else null
 	var move := Vector3.ZERO
 	var speed := 1.3
-	var near := me != null and me.global_position.distance_to(global_position) < (9.0 if role in ["vendor", "courier", "pilot"] else 3.5)
+	var near := me != null and _hands == "" and me.global_position.distance_to(global_position) < (9.0 if role in ["vendor", "courier", "pilot"] else 3.5)
 	var armed := weapon != ""
 	_scan -= delta
 	if role == "guard" and _scan <= 0.0:
 		_scan = 0.4
 		_foe = _nearest_foe(45.0)
-	if role == "guard" and _foe and is_instance_valid(_foe) and not _foe.get("dead"):
+		if CosmosLandingField.hostile_town(town) and me and me.get("deck") == null and not me.get("downed") \
+				and me.global_position.distance_to(global_position) < 45.0:
+			_foe = me   # (a trespasser come back after the warning: shot on sight)
+	if role == "warden" and _hostile and _scan <= 0.0 and _off == 2:
+		_scan = 0.4
+		_foe = me if me and me.get("deck") == null and not me.get("downed") and me.global_position.distance_to(global_position) < 45.0 else null
+	if role in ["guard", "warden"] and _foe and is_instance_valid(_foe) and not _foe.get("dead") and not _foe.get("downed"):
 		var to: Vector3 = town.to_local(_foe.global_position) - _tl
 		to.y = 0.0
 		facing = to.normalized() if to.length() > 0.1 else facing
@@ -392,37 +400,36 @@ func _citizen(delta: float) -> void:
 				_fire = (1.0 if weapon == "rifle" else 1.6) * _rng.randf_range(0.85, 1.2)
 				var muzzle := global_position + up() * 1.35 + (town.global_basis * facing) * 0.7
 				var aim: Vector3 = _foe.global_position + (_foe.up() if _foe.has_method("up") else Vector3.UP) * 0.8 - muzzle
-				var b := CosmosBolt.fire(cosmos, muzzle, aim, "player", 14.0 if weapon == "rifle" else 22.0)
+				var b := CosmosBolt.fire(cosmos, muzzle, aim, "enemy" if _foe == me else "player", (8.0 if _foe == me else 14.0) if weapon == "rifle" else 22.0)
 				if weapon == "bow":
 					b.tint = Color(0.4, 0.95, 1.0)
 				_play("fire", true)
 			elif not (_clip == "fire" and _anim and _anim.is_playing()):
 				_play("gun_idle")
-	elif role == "captain" and _off == 3 and (not is_instance_valid(off_ship) or (not (off_ship.get("hire") as Dictionary).is_empty() and off_ship.call("hire_state") != "wait")):
+	elif role in ["captain", "warden"] and _off == 3 and (not is_instance_valid(off_ship) or (not (off_ship.get("hire") as Dictionary).is_empty() and off_ship.call("hire_state") != "wait")):
 		_off = 2   # (his ship gone without him: one of the town's people a while yet)
 		off_ship = null
 		_off_goal = Vector3.INF
-	elif role == "captain" and _off == 3:   # (his time ashore up: back through the town to his ship's ramp)
-		move = _ashore_step(_ramp_foot(), delta)
-		speed = CREW_RUN if _off_hurry else CREW_SPEED
-		if move == Vector3.ZERO:
-			if is_instance_valid(off_ship) and (off_ship.get("hire") as Dictionary).is_empty():
-				_off = 4   # (up his ramp, in)
-				_dl = off_ship.to_local(global_position)
-				var e := _ramp_ends(off_ship)
-				_off_path = [e[1], e[0]]
-			_play("idle")
+	elif role in ["captain", "warden"] and _off == 3:   # (his time ashore up - a warden called: back through the town to the ship's ramp)
+		if _hands != "":
+			_hands_step(delta)
 		else:
-			_play("run" if _off_hurry else "walk")
+			move = _ashore_step(_ramp_foot(), delta)
+			speed = CREW_RUN if _off_hurry else CREW_SPEED
+			if move == Vector3.ZERO:
+				if is_instance_valid(off_ship):
+					_board_own()   # (at its ramp's foot: up it, in, along its deck - to its pilot's seat, or to the trespasser)
+				_play("carry_idle" if _box else "idle")
+			else:
+				_play("carry" if _box else ("run" if _off_hurry else "walk"))
 	elif near:
 		var to: Vector3 = town.to_local(me.global_position) - _tl
 		to.y = 0.0
 		if to.length() > 0.1:
 			facing = _turn.step(facing, to, Vector3.UP, delta)   # (round smoothly - never snapped)
 		_play("gun_idle" if armed else "idle")
-	elif role == "captain":   # (ashore: to where he spends his time - the square, a door, the colonnade - and there a while)
-		move = _ashore_step(stay_at, delta)
-		_play("walk" if move != Vector3.ZERO else "idle")
+	elif role in ["captain", "warden"]:   # (ashore: round the town's stops - the square, a door, the colonnade, the logistics house - a while at each)
+		move = _round_step(delta)
 	elif role in ["vendor", "courier", "pilot"] or _wait > 0.0:
 		_wait -= delta
 		_play("gun_idle" if armed else "idle")
@@ -449,6 +456,7 @@ func _citizen(delta: float) -> void:
 	var r: float = town.site["r"]
 	_tl.x = clampf(_tl.x, -r, r)
 	_tl.z = clampf(_tl.z, -r, r)
+	_tl.y = town.floor_top(Vector3(_tl.x, 0.0, _tl.z))   # (on what he stands on: the paving, a pad's deck, a building's floor - not sunk in it)
 	global_position = town.to_global(_tl)
 	var u := town.global_basis.y
 	var f := town.global_basis * facing
@@ -528,9 +536,12 @@ func _to_ride(delta: float) -> void:
 	if _anim and not visible:
 		visible = true
 		_anim.active = true
-	var hurry: bool = cosmos != null and cosmos.walker != null and cosmos.walker.get("deck") == inn
+	var hurry: bool = cosmos != null and cosmos.walker != null and cosmos.walker.get("deck") == inn and _crew <= 2 and _seek == null
 	var speed := CREW_RUN if hurry else CREW_SPEED
-	var clip := "run" if hurry else "walk"
+	var clip := "carry" if _box else ("run" if hurry else "walk")
+	if _crew >= 5:
+		_on_deck(inn, delta)   # (a trespasser aboard: to him, facing him, his arm taken and out down the ramp - or fired on)
+		return
 	if _crew == 1:   # (across the field, round its hull, to the foot of its ramp - in its space: carried with its world as it turns)
 		var foot: Vector3 = inn.foot if inn and inn.built else Vector3(0, -float(ride.call("rest_height")), 0)
 		if _dl == Vector3.INF:
@@ -542,7 +553,7 @@ func _to_ride(delta: float) -> void:
 			if inn and inn.ok and float(ride.get("_ramp_k")) > 0.99:   # (up the ramp: aboard from here, in its space)
 				_aboard(inn)
 				return
-			_play("idle")   # (its insides not made yet, or the ramp not down: he waits at its foot)
+			_play("carry_idle" if _box else "idle")   # (its insides not made yet, or the ramp not down: he waits at its foot)
 		elif to.length() > 0.001:
 			var step := to.normalized() * minf(speed * delta, to.length())
 			_dl += step
@@ -557,6 +568,12 @@ func _to_ride(delta: float) -> void:
 		while not _path.is_empty() and Vector2(_dl.x - _path[0].x, _dl.z - _path[0].z).length() < 0.05:
 			_path.pop_front()
 		if _path.is_empty():
+			if _seek != null:   # (in at its door, a trespasser aboard: to him)
+				_crew = 5
+				_seek_t = 0.0
+				return
+			if _box:
+				set_carry(false)   # (the parcel stowed in its hold)
 			if inn.pilot_pos == Vector3.INF:   # (no seat in a cabin this small: he stands at its controls)
 				_crew = 4
 				transform = Transform3D(Basis(), Vector3(_dl.x, inn.floor_y(_dl), _dl.z))
@@ -566,13 +583,7 @@ func _to_ride(delta: float) -> void:
 			_sit_t = 0.0
 			_from = _dl
 			return
-		var to: Vector3 = _path[0] - _dl
-		to.y = 0.0
-		var step := to.normalized() * minf(speed * delta, to.length())
-		_dl += step
-		_dl.y = inn.floor_y(_dl)
-		transform = Transform3D(Basis.looking_at(step.normalized(), Vector3.UP), _dl)
-		_play(clip)
+		_deck_walk(inn, speed, clip, delta)
 		return
 	# Into the seat: a step across into it from beside it, turning to the consoles, sitting down.
 	_sit_t = minf(_sit_t + delta / 0.8, 1.0)
@@ -615,7 +626,9 @@ func _aboard(inn: CosmosNpcInterior) -> void:
 	# (his way: in through the door at the ramp's top, along the middle of the deck - its
 	# doorways all on it - to behind the pilot's seat, round its left side, beside it)
 	_path = [Vector3(0, 0, inn.z_aft - 0.6)]
-	if inn.pilot_pos == Vector3.INF:
+	if _seek != null:
+		pass   # (to the trespasser from the door: _on_deck)
+	elif inn.pilot_pos == Vector3.INF:
 		_path.append(Vector3(0, 0, inn.z_fore + 1.2))
 	else:
 		var sz := inn.pilot_pos.z
@@ -624,6 +637,386 @@ func _aboard(inn: CosmosNpcInterior) -> void:
 	if _anim_manual and _anim:   # (aboard, near you: posed every frame)
 		_anim_manual = false
 		_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+
+
+## Back aboard his own ship from its ramp's foot (a landing field's pilot, his time
+## ashore up - or a warden called to it): the crew's walk (_to_ride) up its ramp, in
+## at its door, along its deck to its pilot's seat - he sits; it lifts off once he's
+## seated (CosmosLandingField). A warden goes to the trespasser instead (_on_deck).
+func _board_own() -> void:
+	if not is_instance_valid(off_ship):
+		return
+	_off = 6
+	off_ship.call("make_interior")
+	ride = off_ship
+	process_priority = 4
+	_crew = 1
+	_dl = Vector3.INF
+
+
+## Aboard a ship's insides: his walk along its deck (`_path`, its space) - each step
+## turned to where it goes. False once there.
+func _deck_walk(inn: CosmosNpcInterior, speed: float, clip: String, delta: float) -> bool:
+	while not _path.is_empty() and Vector2(_dl.x - _path[0].x, _dl.z - _path[0].z).length() < 0.05:
+		_path.pop_front()
+	if _path.is_empty():
+		return false
+	var to: Vector3 = _path[0] - _dl
+	to.y = 0.0
+	var step := to.normalized() * minf(speed * delta, to.length())
+	_dl += step
+	_dl.y = inn.floor_y(_dl)
+	if step.length() > 0.0001:
+		transform = Transform3D(Basis.looking_at(step.normalized(), Vector3.UP), _dl)
+	else:
+		transform.origin = _dl
+	_play(clip)
+	return true
+
+
+## A way along a ship's deck (its insides' space) from `a` to `b`: across to its
+## middle (its doorways all on it), along it, round the pilot's seat by its left
+## side where either end is forward of it, to `b`.
+static func deck_path(inn: CosmosNpcInterior, a: Vector3, b: Vector3) -> Array:
+	if inn.pilot_pos == Vector3.INF:
+		return [Vector3(0, 0, a.z), Vector3(0, 0, b.z), Vector3(b.x, 0, b.z)]
+	var front := inn.pilot_pos.z + 0.75
+	var sx := -clampf(inn._hw_at(inn.pilot_pos.z) - 1.15, 0.68, 0.95)
+	var b_fore := b.z < front
+	var out: Array = []
+	if a.z < front - 0.2:   # (forward of the seat's back: on its left)
+		out.append(Vector3(sx, 0, a.z))
+		if not b_fore:
+			out.append_array([Vector3(sx, 0, front), Vector3(0, 0, front)])
+	elif a.z > front + 0.2:   # (aft of it: the middle)
+		out.append(Vector3(0, 0, a.z))
+		if b_fore:
+			out.append_array([Vector3(0, 0, front), Vector3(sx, 0, front)])
+	else:   # (at the crossing behind it: on the way he's going - never back and forth across it)
+		out.append(Vector3(sx if b_fore else 0.0, 0, front))
+	out.append_array([Vector3(sx if b_fore else 0.0, 0, b.z), Vector3(b.x, 0, b.z)])
+	return out
+
+
+## Beside the pilot's seat (its left side: where he steps into it from), its space.
+static func beside_seat(inn: CosmosNpcInterior) -> Vector3:
+	var sz := inn.pilot_pos.z
+	return Vector3(-clampf(inn._hw_at(sz) - 1.15, 0.68, 0.95), inn.sill, sz)
+
+
+# --- A trespasser aboard (CosmosLandingField) -------------------------------------------
+
+## A landing field's ship's pilot finding you aboard - up from his seat, to you, facing
+## you (CosmosLandingField says his warning); `hostile`: you were warned before - he
+## fires on you. A town's warden (role "warden", called to the ship) the same, but takes
+## your arm and walks you out, down its ramp (hold_point: you held beside him).
+var _seek: Node3D = null         # (aboard: the trespasser he's going to)
+var _hostile := false
+var _seek_t := 0.0
+var _seek_at := Vector3.INF
+var _hold := Vector3.ZERO        # (escorting: where you're held - beside him, in the ship's space)
+var escorting: Node3D = null     # (a warden: the one he's walking out)
+var _back_after := false         # (called back while still coming down his ramp)
+var _out_t := 0.0
+
+
+func confront(who: Node3D, hostile := false) -> void:
+	_seek = who
+	if hostile and not _hostile:
+		_hostile = true
+		if weapon == "":
+			weapon = "rifle"   # (his rifle from its holster - his model carries it)
+		_fire = 0.8
+	if ride == null or _crew in [0, 1, 3]:
+		return   # (not aboard yet - or sitting down: he gets up once he's sat)
+	match _crew:
+		4:   # (up from his seat)
+			_crew = 9
+			_sit_t = 1.0
+			var inn: CosmosNpcInterior = ride.get("interior")
+			if inn and inn.pilot_seat.get("who") == self:
+				inn.pilot_seat["who"] = null
+		2:
+			_crew = 5
+			_seek_t = 0.0
+		6:
+			if _hostile:
+				_crew = 8
+
+
+## Off it, the trespasser gone (or the warden's job done): a pilot back to his seat; a warden out down its ramp.
+func stand_down() -> void:
+	_seek = null
+	_hostile = _hostile and role == "warden"
+	if ride == null or not is_instance_valid(ride):
+		return
+	var inn: CosmosNpcInterior = ride.get("interior")
+	if inn == null or not inn.ok or _crew < 2:
+		return
+	if role == "warden":
+		_crew = 7
+		_path = _out_path(inn)
+		return
+	if _crew in [5, 6, 8]:
+		_path = deck_path(inn, _dl, beside_seat(inn)) if inn.pilot_pos != Vector3.INF else deck_path(inn, _dl, Vector3(0, 0, inn.z_fore + 1.2))
+		_crew = 2
+
+
+## He's facing the trespasser, within arm's reach (or, hostile, within his rifle's).
+func facing_you() -> bool:
+	return _crew in [6, 8]
+
+
+## A warden walking you out: his hold on you (your place, the world's - beside him).
+func hold_point() -> Vector3:
+	var inn: CosmosNpcInterior = ride.get("interior") if is_instance_valid(ride) else null
+	if inn == null:
+		return global_position
+	var l := _dl + _hold
+	l.y = inn.floor_y(l)
+	return inn.to_global(l)
+
+
+## A warden's way out of the ship with you (its space): along its deck to its door,
+## down its ramp, a few steps out past its foot onto the pad.
+func _out_path(inn: CosmosNpcInterior) -> Array:
+	var p := deck_path(inn, _dl, Vector3(0, 0, inn.z_aft - 0.6))
+	var e := _ramp_ends(ride)
+	p.append_array([Vector3(0, 0, inn.z_aft + 0.3), Vector3(0, 0, (e[2] as Vector3).z), Vector3(0, 0, (e[2] as Vector3).z + 3.2)])
+	return p
+
+
+## Aboard with a trespasser (crew 5 to him, 6 facing him - a warden takes his arm -,
+## 7 out down the ramp, 8 firing on him, 9 up from the seat).
+func _on_deck(inn: CosmosNpcInterior, delta: float) -> void:
+	var me: Node3D = _seek if is_instance_valid(_seek) else null
+	var wl := inn.to_local(me.global_position) if me else Vector3.INF
+	var gun := weapon != "" and _hostile
+	match _crew:
+		9:   # (up from his seat: a step out of it, to its side)
+			_sit_t = maxf(_sit_t - delta / 0.8, 0.0)
+			var k := smoothstep(0.0, 1.0, _sit_t)
+			var side := beside_seat(inn)
+			_dl = side.lerp(inn.pilot_pos, k)
+			_dl.y = inn.floor_y(_dl)
+			transform = Transform3D(Basis.looking_at(Vector3.RIGHT, Vector3.UP).slerp(Basis(), smoothstep(0.0, 1.0, minf(k * 1.6, 1.0))), _dl)
+			_play("sit" if k > 0.35 else "idle")
+			if _sit_t <= 0.0:
+				_crew = 5 if me else 2
+				_seek_t = 0.0
+				if me == null:
+					_path = [side]
+		5:   # (to him along the deck)
+			if me == null:
+				stand_down()
+				return
+			var reach := 4.5 if _hostile else 1.15
+			var flat := Vector2(wl.x - _dl.x, wl.z - _dl.z).length()
+			if flat < reach:
+				_crew = 8 if _hostile else 6
+				_play("gun_idle" if gun else "idle")
+				return
+			if _path.is_empty() or _seek_t <= 0.0 or wl.distance_to(_seek_at) > 0.6:   # (his way to you worked out again only when you've moved)
+				_seek_t = 1.0
+				_seek_at = wl
+				_path = deck_path(inn, _dl, wl)
+			if not _deck_walk(inn, 2.1 if role == "warden" else 1.5, "gun_walk" if gun else "walk", delta):
+				_crew = 6   # (as near as he gets)
+		6, 8:   # (facing him: his warning - a warden takes hold; hostile, firing)
+			if me == null:
+				stand_down()
+				return
+			var to := Vector3(wl.x - _dl.x, 0, wl.z - _dl.z)
+			if to.length() > 0.05:
+				var f := transform.basis * Vector3.FORWARD
+				f.y = 0.0
+				transform = Transform3D(Basis.looking_at(_turn.step(f.normalized() if f.length() > 0.1 else to.normalized(), to.normalized(), Vector3.UP, delta), Vector3.UP), _dl)
+			if to.length() > (6.5 if _crew == 8 else 2.2):
+				_crew = 5
+				return
+			if _crew == 8:
+				_fire -= delta
+				if _fire <= 0.0 and to.length() > 0.5:
+					_fire = 1.1 * _rng.randf_range(0.85, 1.25)
+					var muzzle := global_position + global_basis.y * 1.35 - global_basis.z * 0.7
+					var aim: Vector3 = me.global_position + me.global_basis.y * 1.1 - muzzle
+					CosmosBolt.fire(cosmos, muzzle, aim, "enemy", 7.0)
+					_play("fire", true)
+				elif not (_clip == "fire" and _anim and _anim.is_playing()):
+					_play("gun_idle")
+			else:
+				_play("idle")
+				if role == "warden" and not _hostile:   # (his hand on your arm: out with you)
+					escorting = me
+					var side := 1.0 if wl.x >= _dl.x else -1.0
+					_hold = Vector3(side * 0.62, 0, 0.3)
+					if me.has_method("set_escort"):
+						me.call("set_escort", self)
+					_crew = 7
+					_path = _out_path(inn)
+		7:   # (out with you - or alone - down its ramp onto the pad)
+			if not _deck_walk(inn, CREW_SPEED, "walk", delta):
+				_release()
+
+
+## A warden's job done: out of the ship if he's aboard (then in the town), back to his
+## post a while (`wait` s there first).
+func back_to_town(wait := 0.0) -> void:
+	_seek = null
+	if ride != null:
+		stand_down()   # (out down its ramp first: _release)
+		return
+	_off = 2
+	_off_hurry = false
+	_off_goal = Vector3.INF
+	var post: Vector3 = stops[stops.size() - 1] if not stops.is_empty() else _tl
+	stops = [_tl, post] if wait > 0.0 else [post]   # (a while where he stands, watching you - then to his post)
+	stay_at = stops[0]
+	_stop_i = 0
+	_stop_t = -1.0
+
+
+## Off the ship's ramp on the pad: his hold let go - you on your feet on the ground, he
+## one of the town's people again (CosmosLandingField has him say his warning, takes him away later).
+func _release() -> void:
+	var w: Node3D = escorting if is_instance_valid(escorting) else null
+	escorting = null
+	if w and w.get("escort") == self:
+		w.call("set_escort", null)
+		w.call("set_deck", null)
+		w.set("planet", planet)
+		w.set("velocity", Vector3.ZERO)
+	var inn: Node = get_parent()
+	var u: Vector3 = (inn as Node3D).global_basis.y if inn is Node3D else up()
+	var f := -global_basis.z
+	if cosmos and cosmos.get("world"):
+		reparent(cosmos.world, true)
+	ride = null
+	_crew = 0
+	_off = 2
+	_seek = null
+	_off_goal = Vector3.INF
+	if is_instance_valid(town):
+		_tl = town.to_local(global_position)
+		_tl.y = 0.0
+		stay_at = _tl
+		stops = [_tl, stops[stops.size() - 1]] if not stops.is_empty() else [_tl]   # (a while here, then back to his post)
+		_stop_i = 0
+		var lf: Vector3 = town.global_basis.inverse() * (f - u * f.dot(u))
+		lf.y = 0.0
+		if lf.length() > 0.01:
+			facing = lf.normalized()
+	if cosmos and not self in cosmos.citizens:
+		cosmos.citizens.append(self)
+	_stop_t = -1.0
+	set_meta("released", Time.get_ticks_msec() / 1000.0)
+
+
+# --- His round ashore, a parcel in his hands ----------------------------------------------
+
+var stops: Array = []            # (town-local: his stops ashore in turn - the square, a door, the colonnade, the logistics house)
+var _stop_i := 0
+var _stop_t := -1.0              # (s left at this stop; -1 on his way to it)
+var parcel := ""                 # (a courier's: "in" - one for the logistics house; "out" - one from it, for his ship)
+var _hands := ""                 # ("put_down" / "pick_up": its clip playing - _hands_done at its moment)
+var _hands_t := 0.0
+var _hands_done := Callable()
+var _box: Node3D = null
+const STOP_T := [9.0, 22.0]      # s at a stop
+const LET_GO := 0.733            # (the clips' moments: as the walker's - moves.py)
+const GRIP := 0.6
+
+
+## A step of his round: on his way to his stop (a walk - with a parcel, its carry), there
+## a while (a courier's parcel set down at the logistics house first - or one picked up),
+## then the next. ZERO standing.
+func _round_step(delta: float) -> Vector3:
+	if _hands != "":
+		_hands_step(delta)
+		return Vector3.ZERO
+	var mv := _ashore_step(stay_at, delta)
+	if mv != Vector3.ZERO:
+		_stop_t = -1.0
+		_play("carry" if _box else "walk")
+		return mv
+	if _stop_t < 0.0:
+		_stop_t = _rng.randf_range(STOP_T[0], STOP_T[1])
+		_at_stop()
+	_stop_t -= delta
+	if _hands == "":
+		_play("carry_idle" if _box else ("gun_idle" if _hostile else "idle"))
+	if _stop_t <= 0.0 and stops.size() > 1:
+		_stop_i = (_stop_i + 1) % stops.size()
+		stay_at = stops[_stop_i]
+		_stop_t = -1.0
+	return Vector3.ZERO
+
+
+## At a stop: a courier at the logistics house's pallet sets his parcel down on it (into
+## its store - CosmosLandingField.parcel_in), and may take one for his ship.
+func _at_stop() -> void:
+	if not is_instance_valid(town) or role != "captain":
+		return
+	var drop := CosmosTown.drop_of(str(town.site.get("kind", "")))
+	if Vector2(_tl.x - drop.x, _tl.z - drop.z).length() > 1.5:
+		return
+	var at: Vector3 = CosmosTown.PALLET if CosmosTown.layout(str(town.site.get("kind", ""))).has("logistics") else drop + Vector3(0, 0, -3)
+	var to := Vector3(at.x - _tl.x, 0, at.z - _tl.z)
+	if to.length() > 0.1:
+		facing = to.normalized()
+	if parcel == "in" and _box:
+		_hands_go("put_down", func():
+			set_carry(false)
+			parcel = ""
+			CosmosLandingField.parcel_in(town, 1, self)
+			if _rng.randf() < 0.55 and CosmosCaravans.parcels(town.planet, CosmosCaravans.town_index(town)) > 0:
+				_stop_t = maxf(_stop_t, 3.0)
+				_next_hands = "pick_up")
+
+
+var _next_hands := ""
+
+
+func _hands_go(clip: String, done: Callable) -> void:
+	_hands = clip
+	_hands_t = 0.0
+	_hands_done = done
+
+
+func _hands_step(delta: float) -> void:
+	_hands_t += delta
+	if _hands_done.is_valid() and _hands_t >= (LET_GO if _hands == "put_down" else GRIP):
+		var d := _hands_done
+		_hands_done = Callable()
+		d.call()
+	var long := 1.4
+	if _anim and _anim.has_animation(_hands):
+		long = _anim.get_animation(_hands).length
+	_play(_hands)
+	if _hands_t >= long:
+		_hands = ""
+		if _next_hands == "pick_up":   # (one from the store for his ship)
+			_next_hands = ""
+			_hands_go("pick_up", func():
+				CosmosLandingField.parcel_in(town, -1, self)
+				parcel = "out"
+				set_carry(true))
+
+
+## A parcel in his hands (`on`) - a crate held before him, as yours is - or not.
+func set_carry(on: bool) -> void:
+	if on and _box == null:
+		var c := MeshInstance3D.new()
+		c.name = "Parcel"
+		c.mesh = EmpireKit.crate_mesh(true)
+		c.material_override = EmpireKit.mat("inside", str(town.site.get("empire", "minoa")) if is_instance_valid(town) else "minoa")
+		c.scale = Vector3(0.33, 0.36, 0.25)
+		c.position = CosmosWalker.CARRY_AT - Vector3(0, 0.88 * 0.36 * 0.5, 0)
+		add_child(c)
+		_box = c
+	elif not on and _box:
+		_box.queue_free()
+		_box = null
 
 
 ## A dungeon's dead: they come for you when you're near (in its rooms), the
@@ -824,10 +1217,8 @@ func leave_ship(s: Node3D, ashore := false) -> void:
 ## Back to his ship (his time ashore up - or hired: `hurry`, he runs).
 func go_back(hurry := false) -> void:
 	_off_hurry = _off_hurry or hurry
-	if _off == 1:   # (still on its ramp: straight back up it)
-		var e := _ramp_ends(off_ship)
-		_off = 4
-		_off_path = [e[1], e[0]]
+	if _off == 1:   # (still on its ramp coming down: off it, then straight back - round to its foot and up)
+		_back_after = true
 	elif _off == 2:
 		_off = 3
 		_off_goal = Vector3.INF
@@ -885,6 +1276,10 @@ func _walk_ramp(delta: float) -> void:
 	if _off == 1:   # (off it: one of the town's people a while)
 		_off = 2
 		_off_goal = Vector3.INF
+		if _back_after:
+			_back_after = false
+			_board_own()
+			return
 		if is_instance_valid(town):
 			var f := town.global_basis.inverse() * (off_ship.global_basis * flat)
 			f.y = 0.0
@@ -898,7 +1293,7 @@ func _walk_ramp(delta: float) -> void:
 ## A step of his walk ashore toward `goal` (town-local): the way along the town's
 ## spots, then straight to it - ZERO once he's there.
 func _ashore_step(goal: Vector3, delta: float) -> Vector3:
-	if _off_goal != goal:
+	if _off_goal == Vector3.INF or Vector2(_off_goal.x - goal.x, _off_goal.z - goal.z).length() > 0.75:   # (a new goal - not the same one a hair off: his ship's ramp foot is worked out afresh each frame from the turning world, and a way re-routed every frame walks on the spot)
 		_off_goal = goal
 		_off_path = _route(_tl, goal)
 		_off_end = goal
@@ -915,7 +1310,7 @@ func _ashore_step(goal: Vector3, delta: float) -> Vector3:
 		_off_path.pop_front()
 		return _ashore_step(goal, delta)
 	_stuck_t += delta
-	if _stuck_t > 3.0:   # (held up against a wall: on to the next spot of his way - or, its last stretch, there as near as he gets)
+	if _stuck_t > 1.5:   # (held up against a wall: on to the next spot of his way - or, its last stretch, there as near as he gets)
 		if _tl.distance_to(_stuck_at) < 0.6:
 			if not _off_path.is_empty():
 				_off_path.pop_front()
