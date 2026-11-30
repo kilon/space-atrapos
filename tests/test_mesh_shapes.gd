@@ -3,12 +3,11 @@ extends TestCase
 ## a mod), its browser, and the boolean operations between parts (union, difference,
 ## intersection, slice - undoable).
 
-const SCENE := "res://scenes/editor/mesh_editor.tscn"
+const ECurvesAt := preload("res://tests/ecurves_at.gd")   # (ECurves: Morpheas's modelling)
 
 
 func _editor() -> Control:
-	var ed: Control = load(SCENE).instantiate()
-	tree.root.add_child(ed)
+	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
 	return ed
 

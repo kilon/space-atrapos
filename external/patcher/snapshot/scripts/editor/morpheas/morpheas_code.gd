@@ -67,6 +67,30 @@ func _ready() -> void:
 func ensure_built() -> void:
 	if _tabs == null:
 		_build()
+	if not resized.is_connected(_fit):
+		resized.connect(_fit)   # (a panel built before this: fitted too)
+
+
+## Narrow (the panel squeezed beside the viewport and its panels): the outline folds away and the minimap
+## goes, so the code keeps the room - both back once it's wide again (an outline you hid stays hidden).
+const OUTLINE_FROM := 640
+const MINIMAP_FROM := 520
+var _outline_auto := false
+
+
+func _fit() -> void:
+	var w := size.x
+	if w <= 0.0 or _outline_box == null:
+		return
+	if w < OUTLINE_FROM and _outline_box.visible:
+		toggle_outline()
+		_outline_auto = true
+	elif w >= OUTLINE_FROM and _outline_auto and not _outline_box.visible:
+		toggle_outline()
+		_outline_auto = false
+	for c in _stack.get_children():
+		if c is CodeEdit:
+			(c as CodeEdit).minimap_draw = w >= MINIMAP_FROM
 
 
 func _build() -> void:
@@ -261,6 +285,7 @@ func open_file(path: String, line := -1) -> Doc:
 		docs[path] = d
 		order.append(path)
 		_stack.add_child(d.edit)
+		d.edit.minimap_draw = size.x <= 0.0 or size.x >= MINIMAP_FROM
 		d.edit.visible = false
 		_refresh_tabs()
 	show_file(path)

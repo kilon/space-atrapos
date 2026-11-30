@@ -27,9 +27,9 @@ func attach(m, box: Control, row: Control) -> void:
 	textures.name = "Textures2D"
 	textures.visible = false
 	textures.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	textures.custom_minimum_size = Vector2(320, 220)
+	textures.custom_minimum_size = Vector2(260, 200)
 	box.add_child(textures)
-	box.move_child(textures, m.view.get_index() + 1)
+	box.move_child(textures, m.model.ed.get_index() + 1)   # (in the viewport's place while it's shown)
 	textures.back_to_3d.connect(func(): show_2d(false))
 	textures.open_shader.connect(open_shader)
 	_toggle = UI.button("", func(): show_2d(not textures.visible), 14)
@@ -51,7 +51,10 @@ func attach(m, box: Control, row: Control) -> void:
 
 func show_2d(on: bool) -> void:
 	textures.visible = on
-	screen.view.visible = not on
+	var ed: Control = screen.model.ed
+	ed.visible = not on   # (the viewport - ECurves' - not drawn behind it)
+	if ed.view:
+		ed.view.set_off(on)
 	_toggle.set_pressed_no_signal(on)
 
 

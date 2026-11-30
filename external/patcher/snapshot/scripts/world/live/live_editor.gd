@@ -297,8 +297,9 @@ func apply_everywhere() -> int:
 	return n
 
 
-## A Talos tool (`id`: "mesh", "anim", "fx") in a window over the running game: the
-## tool, embedded, under a bar of `buttons` ([[label, icon, help, Callable(tool)]]).
+## A Talos tool (`id`: "mesh" - Morpheas's modelling, ECurves - "anim", "fx") in a window over the running
+## game: the tool, embedded, under a bar of `buttons` ([[label, icon, help, Callable(tool)]]). Returns the tool
+## ("mesh": Morpheas's ECurves editor).
 func open_tool(id: String, title: String, buttons: Array = []) -> Node:
 	var w := Window.new()
 	w.title = title
@@ -315,26 +316,31 @@ func open_tool(id: String, title: String, buttons: Array = []) -> Node:
 	w.add_child(box)
 	var bar := HBoxContainer.new()
 	box.add_child(bar)
-	var t: Node = load(TalosNav.SCENES[id]).instantiate()
-	t.set("embedded", true)
+	var root: Node = load(TalosNav.SCENES[TalosNav.ALIASES.get(id, id)]).instantiate()
+	root.set("embedded", true)
+	if id == "mesh":
+		root.set("start_on", "model")
+	var held := [root]   # (the tool: Morpheas's ECurves once it's built)
 	for b in buttons:
 		var cb: Callable = b[3]
-		bar.add_child(_btn(b[0], b[1], "", b[2], func(): cb.call(t)))
+		bar.add_child(_btn(b[0], b[1], "", b[2], func(): cb.call(held[0])))
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(gap)
 	var close_it := func():
-		if t.get("dirty") == true and t.has_method("guard"):
-			t.guard(w.queue_free)
+		if root.get("dirty") == true and root.has_method("guard"):
+			root.guard(w.queue_free)
 		else:
 			w.queue_free()
 	bar.add_child(_btn("Close", "close", "", "Closes the window (asks about unsaved work).", close_it))
 	w.close_requested.connect(close_it)
-	if t is Control:
-		t.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(t)
+	if root is Control:
+		root.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(root)
+	if id == "mesh" and root.get("model") != null:
+		held[0] = root.get("model").ed
 	w.popup_centered()
-	return t
+	return held[0]
 
 
 func save() -> void:

@@ -25,8 +25,9 @@ const MATERIALS := ["plain", "stone", "metal", "glow", "glass", "hull:<empire>",
 static var _mats := {}
 
 
-## Every asset listed: [{id, label, category, script, about}] (the registry as `path` has it).
-static func list(path := REGISTRY) -> Array:
+## Every asset listed: [{id, label, category, script, about}] (the registry as `path` has it);
+## `recipes`: the recipe assets and generator layers too ({id, label, recipe, layer_for}).
+static func list(path := REGISTRY, recipes := false) -> Array:
 	if not FileAccess.file_exists(path):
 		return []
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -34,13 +35,13 @@ static func list(path := REGISTRY) -> Array:
 		return []
 	var out: Array = []
 	for a in d["assets"]:
-		if a is Dictionary and str(a.get("id", "")) != "" and str(a.get("script", "")) != "":
+		if a is Dictionary and str(a.get("id", "")) != "" and (str(a.get("script", "")) != "" or (recipes and str(a.get("recipe", "")) != "")):
 			out.append(a)
 	return out
 
 
 static func info(id: String, path := REGISTRY) -> Dictionary:
-	for a in list(path):
+	for a in list(path, true):
 		if str(a["id"]) == id:
 			return a
 	return {}
@@ -106,14 +107,16 @@ static func node(made: Dictionary) -> Node3D:
 		var mi := MeshInstance3D.new()
 		mi.mesh = m
 		var mt: Variant = sf.get("material", "plain")
-		mi.material_override = (mt as Callable).call() if mt is Callable else material(str(mt))
+		mi.material_override = (mt as Callable).call() if mt is Callable else (mt if mt is Material else material(str(mt)))
+		if sf.get("xform") is Transform3D:   # (placed: a part of a recipe's build)
+			mi.transform = sf["xform"]
 		if sf.has("custom"):   # (a shader that reads its instance's data: one instance of it)
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_custom_data = true
 			mm.mesh = m
 			mm.instance_count = 1
-			mm.set_instance_transform(0, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * float(sf.get("scale", 1.0))), Vector3.ZERO))
+			mm.set_instance_transform(0, mi.transform * Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * float(sf.get("scale", 1.0))), Vector3.ZERO))
 			mm.set_instance_custom_data(0, sf["custom"])
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = mm
@@ -121,6 +124,8 @@ static func node(made: Dictionary) -> Node3D:
 			mi.free()
 			root.add_child(mmi)
 			continue
+		if float(sf.get("scale", 1.0)) != 1.0:
+			mi.scale *= float(sf.get("scale", 1.0))
 		root.add_child(mi)
 	return root
 
@@ -174,17 +179,25 @@ static func plain_materials() -> Array:
 ## meshes when the build's done). null: no such asset (or its script doesn't load).
 static func spawn(id: String, parent: Node, xf := Transform3D.IDENTITY, seed := 0, params := {}) -> Node3D:
 	var a := info(id)
-	if a.is_empty() or not ResourceLoader.exists(str(a["script"])):
-		return null
-	var s: Script = load(str(a["script"]))
-	if s == null:
+	if a.is_empty():
 		return null
 	var h := Holder.new()
 	h.name = "Asset_" + id
 	h.transform = xf
 	h.add_to_group(GROUP)
+	if str(a.get("recipe", "")) != "":   # (a recipe asset: built from its recipe - seed 0, the recipe's own)
+		parent.add_child(h)
+		h.begin_recipe(str(a["recipe"]), seed if seed != 0 else -1)
+		return h
+	if not ResourceLoader.exists(str(a.get("script", ""))):
+		h.free()
+		return null
+	var s: Script = load(str(a["script"]))
+	if s == null:
+		h.free()
+		return null
 	parent.add_child(h)
-	h.begin(s, seed, params)
+	h.begin(s, seed, params, id)
 	return h
 
 
@@ -222,9 +235,19 @@ class Holder:
 	var _task := -1
 	var _out := {}
 
-	func begin(s: Script, seed: int, params: Dictionary) -> void:
+	func begin(s: Script, seed: int, params: Dictionary, id := "") -> void:
 		var out := _out
-		_task = WorkerThreadPool.add_task(func(): out.merge(CustomAssets.make(s, seed, params)), false, "custom asset")
+		var work := func():
+			out.merge(CustomAssets.make(s, seed, params))
+			if id != "" and out.get("surfaces") is Array and Recipes.has_layers("asset:" + id):
+				out["surfaces"] = Recipes.apply("asset:" + id, out["surfaces"], seed)   # (generator layers on your asset)
+		_task = WorkerThreadPool.add_task(work, false, "custom asset")
+		set_process(true)
+
+	## A recipe asset: its model's recipe built (Recipes.build: the generator's code again, then the steps).
+	func begin_recipe(model: String, seed: int) -> void:
+		var out := _out
+		_task = WorkerThreadPool.add_task(func(): out.merge(Recipes.build(model, seed)), false, "recipe asset")
 		set_process(true)
 
 	func _process(_d: float) -> void:

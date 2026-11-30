@@ -79,6 +79,13 @@ func _set_model(root: Node3D, res_path: String) -> void:
 		if ex is Dictionary and ex.get("atrapos_curves") is Dictionary:
 			p.set_meta("curve_solid", ex["atrapos_curves"])
 			_ecurve_skin(p as MeshInstance3D)
+		if ex is Dictionary and bool(ex.get("morpheas_part", false)):
+			p.set_meta("morpheas_part", true)   # (a generator's part, saved: a plain mesh still)
+	for g in model.get_children():   # (a generator's base, saved: its collection knows the generator again)
+		var gx = g.get_meta("extras", {})
+		if gx is Dictionary and gx.get("morpheas_base") is Dictionary:
+			g.set_meta("morpheas_base", gx["morpheas_base"])
+			g.set_meta("part_group", true)
 	view.world.add_child(model)
 	for sk in model.find_children("*", "Skeleton3D", true, false):
 		(sk as Skeleton3D).reset_bone_poses()   # (the rest pose: as the mesh is stored)
@@ -110,6 +117,8 @@ func _set_model(root: Node3D, res_path: String) -> void:
 			for i in p.mesh.get_surface_count():
 				nv += p.mesh.surface_get_array_len(i)
 		_say("%s: %d solids, %d vertices." % [res_path, ps.size(), nv])
+	if host != null and host.has_method("model_opened"):
+		host.model_opened(res_path)   # (Morpheas: its recipe read - a generator's base rebuilt, the steps run)
 
 
 ## The model's parts: its MeshInstance3Ds, in tree order.
@@ -839,6 +848,7 @@ func _show_material() -> void:
 func set_surface_material(p: MeshInstance3D, s: int, mat: Material) -> void:
 	if p == null or s < 0 or s >= p.mesh.get_surface_count():
 		return
+	_own_materials(p)   # (a generated part's shader on its surfaces first: one changed, the rest kept)
 	var mesh: Mesh = p.mesh
 	var old := mesh.surface_get_material(s)
 	var put := func(m: Material):
@@ -1180,3 +1190,63 @@ func parts_from_bones(scope := "", bind := -3) -> Array:
 	_say("%d solid%s made from %s - each skinned to its bone, it moves with the animations." % [nodes.size(), "" if nodes.size() == 1 else "s",
 		str(made[0]["bone"]) if scope == "bone" else ("the bones below " + str(made[0]["bone"]) if scope == "children" else "every bone")])
 	return nodes
+
+
+# --- a generator's build in the scene (Morpheas: its base) ------------------------------------------
+
+## A part the generator made (Morpheas's base: meta "morpheas_part") - a plain mesh, replaced by a rebuild.
+static func is_base(n: Node) -> bool:
+	return n != null and is_instance_valid(n) and n.has_meta("morpheas_part")
+
+
+## The generator's parts going (a rebuild puts new ones in their place): let go of - the selection, edit
+## mode on one, a move under way, and the undo steps made on them (nothing to undo them on any more).
+func base_parts_gone(gone: Array) -> void:
+	var hit := func(n) -> bool:
+		if not is_instance_valid(n):
+			return true
+		for g in gone:
+			if is_instance_valid(g) and (n == g or (g as Node).is_ancestor_of(n)):
+				return true
+		return false
+	if mode == "edit" and part and hit.call(part):
+		_leave_edit(false)
+		_eundo.clear()
+		_eredo.clear()
+	if not xf.is_empty():
+		_cancel_xf()
+	sel_parts = sel_parts.filter(func(p): return not hit.call(p))
+	if part and hit.call(part):
+		part = null
+	if _menu_prev and hit.call(_menu_prev):
+		_menu_prev = null
+	_outlined_more = _outlined_more.filter(func(p): return not hit.call(p))
+	for p in _ghosts.keys():
+		if hit.call(p):
+			_free_ghosts(p)
+	_undo = _undo.filter(func(e): return not e.get("base", false))
+	_redo = _redo.filter(func(e): return not e.get("base", false))
+	_update_ui()
+
+
+## The generator's parts in (a build shown): the overview and the selection see them.
+func base_parts_shown() -> void:
+	_fill_parts()
+	_update_ui()
+	view.request()
+
+
+## (before a material's given to `p` on its surfaces) Its node-wide material (a generated part's: the
+## generator's shader on it) moved onto its surfaces - a mesh of its own first when it's the generator's
+## (shared with the build) - so a surface given another keeps the rest as they look.
+func _own_materials(p: MeshInstance3D) -> void:
+	if p == null or p.material_override == null or p.mesh == null:
+		return
+	var m: Material = p.material_override
+	if is_base(p) and not p.has_meta("own_mesh"):
+		p.mesh = p.mesh.duplicate()
+		p.set_meta("own_mesh", true)
+	for i in p.mesh.get_surface_count():
+		if p.mesh.surface_get_material(i) == null:
+			p.mesh.surface_set_material(i, m)
+	p.material_override = null

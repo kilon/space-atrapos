@@ -106,9 +106,10 @@ func refresh(params: Dictionary, param_defs: Array, consts: Dictionary) -> void:
 	g.set_text(0, "Generator")
 	g.set_custom_color(0, NeonTheme.HEAD)
 	g.set_metadata(0, "generator")
-	if view:
+	if view and is_instance_valid(view.root):
 		for c in view.root.get_children():
-			_add_node(r, c, 0)
+			if c.has_meta("morpheas_part"):   # (the generator's: not what you added to its collection)
+				_add_node(r, c, 0)
 	if target == null or not is_instance_valid(target):
 		g.select(0)
 	show_props()
@@ -397,8 +398,9 @@ func _node_props(r: TreeItem, n: Node) -> void:
 		var b := mesh.get_aabb()
 		_prop(ms, "bounds (size)", b.size, null, false)
 		_prop(ms, "bounds (from)", b.position, null, false)
-		if n is MultiMeshInstance3D:
-			var mm := (n as MultiMeshInstance3D).multimesh
+		var dn: Node = n.get_meta("morpheas_draw") if n.has_meta("morpheas_draw") and is_instance_valid(n.get_meta("morpheas_draw")) else n
+		if dn is MultiMeshInstance3D:   # (a part carried: its one-instance MultiMesh's data)
+			var mm := (dn as MultiMeshInstance3D).multimesh
 			_prop(ms, "instances", mm.instance_count, null, false)
 			if mm.use_custom_data and mm.instance_count > 0:
 				_prop(ms, "instance custom", mm.get_instance_custom_data(0), ["custom"])
@@ -519,8 +521,9 @@ func apply(md: Array, v: Variant) -> void:
 			elif mat:
 				mat.set(md[1], v)
 		"custom":
-			if target is MultiMeshInstance3D:
-				(target as MultiMeshInstance3D).multimesh.set_instance_custom_data(0, v)
+			var dt: Node = target.get_meta("morpheas_draw") if target is Node and target.has_meta("morpheas_draw") else target
+			if dt is MultiMeshInstance3D:
+				(dt as MultiMeshInstance3D).multimesh.set_instance_custom_data(0, v)
 		"param":
 			_params[md[1]] = v
 			param_edited.emit(str(md[1]), v)

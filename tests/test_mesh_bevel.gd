@@ -3,14 +3,13 @@ extends TestCase
 ## rounded into strips of quads - the counts of points and faces, the box still closed, its volume a
 ## little less, segments 1 a chamfer, the corners where filleted edges meet, one undo step.
 
-const SCENE := "res://scenes/editor/mesh_editor.tscn"
+const ECurvesAt := preload("res://tests/ecurves_at.gd")   # (ECurves: Morpheas's modelling)
 const MeshBevel := preload("res://scripts/editor/mesh/mesh_bevel.gd")
 const Shapes := preload("res://scripts/editor/mesh/shapes.gd")
 
 
 func _box_editor() -> Control:
-	var ed: Control = load(SCENE).instantiate()
-	tree.root.add_child(ed)
+	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
 	ed.add_primitive("box")
 	ed.enter_edit(true)
@@ -222,8 +221,7 @@ func test_interactive_and_undo() -> void:
 func test_cylinder_and_sphere() -> void:
 	# a cylinder's top rim (its cap an n-gon, its side smooth), every edge of a sphere and a torus: closed
 	for kind in ["cylinder", "sphere", "torus"]:
-		var ed: Control = load(SCENE).instantiate()
-		tree.root.add_child(ed)
+		var ed: Control = ECurvesAt.open(tree)
 		await tree.process_frame
 		ed.add_primitive(kind)
 		ed.enter_edit(true)

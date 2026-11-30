@@ -3,12 +3,11 @@ extends TestCase
 ## the plane, the other side deleted, the kept side mirrored and welded at the seam; a
 ## character's copy weighted to the twin bones; one undo step.
 
-const SCENE := "res://scenes/editor/mesh_editor.tscn"
+const ECurvesAt := preload("res://tests/ecurves_at.gd")   # (ECurves: Morpheas's modelling)
 
 
 func _editor(kind: String) -> Control:
-	var ed: Control = load(SCENE).instantiate()
-	tree.root.add_child(ed)
+	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
 	ed.add_primitive(kind)
 	ed.enter_edit(true)
@@ -99,8 +98,7 @@ func test_cuts_on_one_side_mirrored() -> void:
 
 ## A character: the copied side's vertices weighted to the twin bones (upper.L -> upper.R).
 func test_a_character_follows_its_twin_bones() -> void:
-	var ed: Control = load(SCENE).instantiate()
-	tree.root.add_child(ed)
+	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
 	check(ed.open_now("res://art/pirate_3d/pirate.glb"), "the pirate opens")
 	ed.select_part(ed.parts()[0])

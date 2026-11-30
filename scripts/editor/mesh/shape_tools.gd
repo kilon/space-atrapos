@@ -51,6 +51,8 @@ func setup(editor: Control) -> void:
 	browser.name = "ShapeBrowser"
 	browser.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	browser.setup(lib, thumbs)
+	var br := browser
+	thumbs.set("gate", func(): return is_instance_valid(br) and br.is_visible_in_tree())   # (made while the primitives are shown)
 	browser.picked.connect(pick)
 	browser.activated.connect(func(id): add_shape(id))
 	panel = ShapePanel.new()
@@ -533,6 +535,12 @@ func boolean(op: String, a: MeshInstance3D = null, b: MeshInstance3D = null, now
 		b = pr[1]
 	if busy:
 		return false
+	if a.has_meta("morpheas_part") and ed.host and ed.host.has_method("base_to_layer"):
+		var why := MeshBool.problem(a.mesh, str(a.name))
+		if why != "":
+			ed._say("%s: can't - %s." % [MeshBool.LABEL.get(op, op), why])   # (a generated shell - a hull's skin - often is)
+			return false
+		a = ed.host.base_to_layer(a)   # (a generator's part: cut a copy of it in your layer - the cut stays through a rebuild)
 	for q in [a, b]:
 		if q.skin != null or (q.mesh and q.mesh.get_surface_count() > 0 and q.mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_BONES):
 			ed._say("%s is skinned to a skeleton: a boolean would lose its weights - unbind it first (Unbind, in the PART panel)." % q.name)

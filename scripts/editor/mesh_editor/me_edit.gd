@@ -21,6 +21,8 @@ func enter_edit(now := false) -> void:
 	if part == null or part.mesh == null or _task >= 0:
 		_update_ui()
 		return
+	if part.has_meta("morpheas_part") and host and host.has_method("base_to_layer"):
+		select_part(host.base_to_layer(part))   # (a generator's part: a copy of it in your layer edited - the edit stays through a rebuild)
 	var nv := 0
 	for i in part.mesh.get_surface_count():
 		nv += part.mesh.surface_get_array_len(i)

@@ -48,28 +48,36 @@
   "taken": "2026-11-20 19:42"
  },
  "morpheas": {
-  "hash": "cf0c7b395c0b0f7ce799d383af2acb32",
-  "taken": "2026-11-30 17:46"
+  "hash": "dbdbe53b8d896ee3e8bc9956e8775c6c",
+  "taken": "2026-11-30 22:11"
  },
  "morpheas_bones": {
-  "hash": "c4247a2bdd35c4cf58b8361bec274c08",
-  "taken": "2026-11-30 17:46"
+  "hash": "3afbba082f9ee29218f7fea1f7270c99",
+  "taken": "2026-11-30 22:11"
  },
  "morpheas_debug": {
-  "hash": "bb731f0f5e40f0aa824d94fc6bcbacdc",
-  "taken": "2026-11-30 17:46"
+  "hash": "8a9e6c8a8baae43ef6987ffd37b68469",
+  "taken": "2026-11-30 22:11"
  },
  "morpheas_inspect": {
-  "hash": "08eec5dc9acf03b7be83d74d7c9af8f0",
-  "taken": "2026-11-30 17:46"
+  "hash": "17db6965b95b16d7e0f4f1fbe4fdcf9b",
+  "taken": "2026-11-30 22:11"
+ },
+ "morpheas_model": {
+  "hash": "766f7f26850c6c9b446642ef1af794da",
+  "taken": "2026-11-30 22:11"
+ },
+ "morpheas_recipe": {
+  "hash": "890220299de2ab4e29c5d2bf5af9fd99",
+  "taken": "2026-11-30 22:11"
  },
  "morpheas_shaders": {
-  "hash": "42350bb5e3caf14c61995af023c4c9b4",
-  "taken": "2026-11-30 17:46"
+  "hash": "59ec2764ca9e48890cb5306d9239d2f3",
+  "taken": "2026-11-30 20:52"
  },
  "morpheas_textures": {
-  "hash": "53d13a12137401ba69a972ba67b7b97e",
-  "taken": "2026-11-30 17:46"
+  "hash": "0a140be7845dcebc8b1dc8edb8924a3e",
+  "taken": "2026-11-30 20:53"
  },
  "nav_beacon": {
   "hash": "aa2a0bf2f9a3ebe4d2e867b176e4b241",
@@ -172,8 +180,8 @@
   "taken": "2026-11-30 18:03"
  },
  "space3d_mining": {
-  "hash": "5b58a203fae3a714586f1f56a57fa9a0",
-  "taken": "2026-11-30 15:31"
+  "hash": "328fc75e20e21aa0f3e2847c85b086a0",
+  "taken": "2026-11-30 22:11"
  },
  "space3d_monster": {
   "hash": "b405773adc650c7071e5faa1215466a5",

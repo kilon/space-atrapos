@@ -134,13 +134,21 @@ func show_tool(id: String) -> void:
 		_activate("")
 		editor.show_tab(TalosNav.DATA_PAGES.find(id))
 		return
+	var part := ""
+	if TalosNav.ALIASES.has(id):   # ("mesh": Morpheas's modelling - ECurves is a part of it)
+		part = id
+		id = TalosNav.ALIASES[id]
 	if not TalosNav.SCENES.has(id):
 		return
 	if not tools.has(id):
 		var n: Node = TalosNav.scene(TalosNav.SCENES[id]).instantiate()
+		if part == "mesh":
+			n.set("start_on", "model")
 		tools[id] = n
 		add_child(n)
 	_activate(id)
+	if part == "mesh" and tools[id].has_method("focus"):
+		tools[id].focus("model")
 
 
 func _activate(id: String) -> void:

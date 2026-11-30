@@ -5,12 +5,11 @@ extends TestCase
 ## over an edge onto the next face, mirrors with symmetry, cuts right through (Shift+K),
 ## and is one undo step.
 
-const SCENE := "res://scenes/editor/mesh_editor.tscn"
+const ECurvesAt := preload("res://tests/ecurves_at.gd")   # (ECurves: Morpheas's modelling)
 
 
 func _box_editor() -> Control:
-	var ed: Control = load(SCENE).instantiate()
-	tree.root.add_child(ed)
+	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
 	ed.add_primitive("box")
 	ed.enter_edit(true)
@@ -183,8 +182,7 @@ func test_symmetry_and_cut_through() -> void:
 ## A character's body (70,000 triangles): a cut over a few of them is quick - only the faces
 ## it crosses are made again.
 func test_a_cut_on_a_character_is_quick() -> void:
-	var ed: Control = load(SCENE).instantiate()
-	tree.root.add_child(ed)
+	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
 	check(ed.open_now("res://art/pirate_3d/pirate.glb"), "the pirate opens")
 	ed.select_part(ed.parts()[0])
@@ -264,8 +262,7 @@ func test_auto_select() -> void:
 
 ## A plane subdivided into four quads round a middle point.
 func _quads_editor() -> Control:
-	var ed: Control = load(SCENE).instantiate()
-	tree.root.add_child(ed)
+	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
 	ed.add_primitive("plane")
 	ed.enter_edit(true)
@@ -352,8 +349,7 @@ func test_dissolve() -> void:
 
 ## Dissolving a point on a character's body is quick (only the faces round it are made again).
 func test_dissolve_on_a_character_is_quick() -> void:
-	var ed: Control = load(SCENE).instantiate()
-	tree.root.add_child(ed)
+	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
 	check(ed.open_now("res://art/pirate_3d/pirate.glb"), "the pirate opens")
 	ed.select_part(ed.parts()[0])
@@ -409,8 +405,7 @@ func _sound(em) -> String:
 ## n-gons, the pole / cap triangles as they were - every face sound.
 func test_subdivide_a_quad_on_round_shapes() -> void:
 	for kind in ["sphere", "cylinder"]:
-		var ed: Control = load(SCENE).instantiate()
-		tree.root.add_child(ed)
+		var ed: Control = ECurvesAt.open(tree)
 		await tree.process_frame
 		ed.add_primitive(kind)
 		ed.enter_edit(true)
@@ -448,8 +443,7 @@ func test_subdivide_a_quad_on_round_shapes() -> void:
 
 ## Each edit on a sphere leaves its faces sound (the derived arrays as derive() makes them).
 func test_edits_keep_faces_sound() -> void:
-	var ed: Control = load(SCENE).instantiate()
-	tree.root.add_child(ed)
+	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
 	ed.add_primitive("sphere")
 	ed.enter_edit(true)

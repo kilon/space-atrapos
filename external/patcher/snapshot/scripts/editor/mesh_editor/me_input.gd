@@ -412,6 +412,9 @@ func frame_all() -> void:
 ## anywhere) draws a selection box; right click: the menu (menu()), right drag pans; middle drag
 ## turns (Shift: pans); the wheel zooms (while moving with proportional editing: its radius).
 func _view_input(e: InputEvent) -> void:
+	if host and host.has_method("viewport_input") and host.viewport_input(e):
+		view.accept_event()   # (the host's first: Morpheas - a joint of the generator's skeleton picked or dragged)
+		return
 	if mesh_ops.view_input(e):   # (the loop cut's hover and click; Alt+click: a loop)
 		view.accept_event()
 		return
@@ -537,6 +540,8 @@ func _view_input(e: InputEvent) -> void:
 			pass
 		elif _press.x >= 0:
 			click_select(mb.position, mb.shift_pressed or mb.ctrl_pressed)
+			if host and host.has_method("viewport_clicked"):
+				host.viewport_clicked(mb.position, mb.ctrl_pressed)   # (Morpheas: the generator's part and triangle under it; Ctrl - its code line)
 		_drag = ""
 		_press = Vector2(-1, -1)
 
@@ -616,6 +621,9 @@ func _panel_toggle(icon: String, name: String, keys: String, help: String, cb: C
 
 ## The left panel (models, shapes, parts) shown or collapsed (remembered).
 func set_left_panel(on: bool) -> void:
+	if host != null and host.has_method("ecurves_panel"):
+		host.ecurves_panel("left", on)   # (hosted: the browser is the host's Assets panel)
+		return
 	left_shown = on
 	_apply_panels()
 	_save_panels()
@@ -623,6 +631,9 @@ func set_left_panel(on: bool) -> void:
 
 ## The right panel (the part, edit mesh, booleans, shapes, mirror, material) shown or collapsed (remembered).
 func set_right_panel(on: bool) -> void:
+	if host != null and host.has_method("ecurves_panel"):
+		host.ecurves_panel("right", on)
+		return
 	right_shown = on
 	_apply_panels()
 	_save_panels()
@@ -631,11 +642,21 @@ func set_right_panel(on: bool) -> void:
 ## The 3D view filling the screen: both panels, the toolbar and Talos's header and rail hidden - or all back.
 func set_maximized(on: bool) -> void:
 	maximized = on
+	if host != null and host.has_method("ecurves_panel"):
+		host.ecurves_panel("max", on)   # (hosted: the viewport panel maximised)
+		return
 	_apply_panels()
 
 
 func _apply_panels() -> void:
 	if _left_panel == null:
+		return
+	if host != null:
+		for b in [_left_btn, _right_btn, _max_btn]:
+			if b:
+				(b as Control).visible = false   # (hosted: the host's panels have their own buttons)
+		if view:
+			view.request()
 		return
 	_left_panel.visible = left_shown and not maximized
 	_right_panel.visible = right_shown and not maximized

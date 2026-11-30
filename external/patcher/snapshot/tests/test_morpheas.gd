@@ -316,8 +316,8 @@ func test_screen_builds_live_and_picks() -> void:
 	check(m.view.stats()["tris"] > 100, "the preview has triangles (%s)" % str(m.view.stats()))
 	check(m.last.get("ok", false), "its build time known (%s)" % str(m.last))
 	# Picking: a ray through the middle of the view.
+	m.model.ed.view.size = Vector2(640, 480)
 	m.view.size = Vector2(640, 480)
-	m.view.vp.size = Vector2i(640, 480)
 	m.view.frame()
 	var hit: Dictionary = m.view.pick(Vector2(320, 240))
 	check(hit.has("node") and int(hit.get("face", -1)) >= 0, "a click in the middle picks a triangle (%s)" % str(hit))
@@ -369,7 +369,7 @@ func test_editor_features() -> void:
 	await _wait(func(): return m._index_task < 0, 600)
 	var code: MorpheasCode = m.code
 	var c: CodeEdit = code.edit()
-	check(c.gutters_draw_line_numbers and c.line_folding and c.auto_brace_completion_enabled and c.minimap_draw and c.caret_multiple and c.indent_automatic, "line numbers, folding, brackets, minimap, carets, indents")
+	check(c.gutters_draw_line_numbers and c.line_folding and c.auto_brace_completion_enabled and (c.minimap_draw or m.code.size.x < MorpheasCode.MINIMAP_FROM) and c.caret_multiple and c.indent_automatic, "line numbers, folding, brackets, minimap, carets, indents")
 	# Word wrap: on by default, Alt+Z / the toggle turns it off and on again for every open file.
 	check(c.wrap_mode == TextEdit.LINE_WRAPPING_BOUNDARY and c.indent_wrapped_lines, "word wrap on, wrapped lines indented")
 	code.toggle_wrap()
@@ -461,7 +461,14 @@ func test_panels_minimise_maximise_restore() -> void:
 	var m := _open()
 	await _wait(func(): return m.panels.panels.size() == 5, 60)
 	var P: MorpheasPanels = m.panels
-	check(P.order == ["code", "assets", "preview", "inspector", "dock"], "every panel framed (%s)" % str(P.order))
+	check(P.order == ["assets", "tools", "preview", "dock", "code"], "every panel framed (%s)" % str(P.order))
+	# The layout: the assets over the tools on the left, the viewport over the dock, the code on the right.
+	var x_of := func(id: String) -> float: return (P.panels[id]["wrap"] as Control).global_position.x
+	var y_of := func(id: String) -> float: return (P.panels[id]["wrap"] as Control).global_position.y
+	await tree.process_frame
+	check(x_of.call("assets") < x_of.call("preview") and x_of.call("preview") < x_of.call("code"), "the browser left, the viewport middle, the code right")
+	check(absf(x_of.call("tools") - x_of.call("assets")) < 2.0 and y_of.call("tools") > y_of.call("assets"), "the tools under the browser")
+	check(y_of.call("dock") > y_of.call("preview") and absf(x_of.call("dock") - x_of.call("preview")) < 2.0, "the dock under the viewport")
 	for id in P.order:
 		var bs: Array = P.panels[id]["buttons"]
 		check(bs.size() == 3 and (bs[0] as Button).icon != null and (bs[1] as Button).icon != null and (bs[2] as Button).icon != null, "%s: minimise, maximise, restore" % id)
@@ -485,7 +492,7 @@ func test_panels_minimise_maximise_restore() -> void:
 	P.maximize("preview")
 	await tree.process_frame
 	check(P.state("preview") == "max" and P.is_shown("preview"), "preview maximised")
-	for id in ["code", "assets", "inspector", "dock"]:
+	for id in ["code", "assets", "tools", "dock"]:
 		check(not P.is_shown(id), "%s hidden while the preview is maximised" % id)
 	P.restore("preview")
 	await tree.process_frame
@@ -497,11 +504,252 @@ func test_panels_minimise_maximise_restore() -> void:
 	sp.split_offset = d0 + 150
 	P.restore("code")
 	check(sp.split_offset == d0, "restore puts a dragged splitter back")
+	# Dragged under its least size: folded (as Minimise); dragged back out: unfolded there.
+	var csp := code_w.get_parent() as SplitContainer
+	await tree.process_frame
+	var least: float = P._least(csp, 1)
+	P._dragged(csp, csp.size.x - (least - P.FOLD_PAST - 20.0))   # (the code's side narrower than its least)
+	check(P.state("code") == "min", "the code dragged under its least width: folded")
+	P._drag_done(csp)
+	await tree.process_frame
+	await tree.process_frame
+	check(code_w.size.x <= 64, "pushed to its strip when let go (%.0f px)" % code_w.size.x)
+	P._dragged(csp, csp.size.x - (least - P.FOLD_PAST + 10.0))
+	check(P.state("code") == "min", "no flicker: still folded a little past the edge")
+	P._dragged(csp, csp.size.x - (least + P.UNFOLD_PAST + 40.0))
+	check(P.state("code") == "normal" and (P.panels["code"]["body"] as Control).visible, "dragged back out past its least: unfolded")
+	P._drag_done(csp)
+	# a column of several (the browser over the tools) folds as one, each an upright strip
+	var top := (P.panels["assets"]["wrap"] as Control).get_parent().get_parent() as SplitContainer
+	await tree.process_frame
+	P._dragged(top, 40.0)
+	check(P.state("assets") == "min" and P.state("tools") == "min", "the left column dragged narrow: the browser and the tools folded")
+	P._drag_done(top)
+	await tree.process_frame
+	await tree.process_frame
+	check((P.panels["assets"]["wrap"] as Control).get_parent().size.x <= 64, "the column to strips (%.0f px)" % (P.panels["assets"]["wrap"] as Control).get_parent().size.x)
+	P.restore("tools")
+	await tree.process_frame
+	check(P.state("assets") == "normal" and P.state("tools") == "normal", "Restore brings the column back")
 	m.toggle_assets()
 	check(not P.is_shown("assets"), "Ctrl+B hides the assets")
 	m.toggle_assets()
 	check(P.is_shown("assets"), "and shows them")
 	m.free()
+
+
+# --- Modelling: ECurves, a part of Morpheas --------------------------------------------------
+
+## One editor, one viewport: ECurves' browser is the Assets panel (the generators a tab of it), its view
+## the viewport - a generator's build shown in it as the scene's base (plain mesh parts, the generator's own
+## materials and data), its side panel a tab beside the inspector, its actions in the header; F6 (the old
+## "mesh" tool) puts modelling in focus.
+func test_modelling_is_part_of_morpheas() -> void:
+	check(not TalosNav.SCENES.has("mesh") and not "mesh" in TalosNav.TOOL_IDS and not TalosNav.TOOLS.any(func(t): return t is Array and t[0] == "mesh"), "ECurves isn't a tool of its own on the rail")
+	check(TalosNav.ALIASES.get("mesh", "") == "morpheas", "\"mesh\" (F6) names Morpheas's modelling")
+	var m := _open()
+	check(await _built(m), "the first asset built")
+	var ed: Control = m.model.ed
+	check(ed != null and ed.host == m and ed.view != null, "ECurves made inside Morpheas")
+	check(m.panels.panels["assets"]["body"] == ed._left_panel, "its browser is the Assets panel")
+	check(ed._tab_btns.has("code") and m.model.gen_list.item_count == m.adapters.size(), "the generators a tab of it (%d)" % m.model.gen_list.item_count)
+	check(m.find_child("ToolTabs", true, false).get_child(0) == ed._right_panel and m.find_child("ToolTabs", true, false).get_child(1) == m.inspect, "its side panel beside the inspector")
+	check(ed.is_visible_in_tree() and m.view.get_parent() == ed.view and m.find_child("StageCode", true, false) == null and m.find_child("Generated", true, false) == null, "one viewport: ECurves', the build in it")
+	check(ed._toolbar.get_parent().name == "PreviewBar" and ed._toolbar.visible, "ECurves' toolbar in the viewport's row")
+	# the build: plain mesh parts of ECurves' scene, the generator's materials on them, not made solids
+	var base: Array = m.model.base_parts()
+	check(not base.is_empty() and base.size() == ed.parts().size(), "the build's parts are ECurves' parts (%d)" % base.size())
+	check(m.model.base_root() != null and m.model.base_root().get_parent() == ed.model and str(m.model.base_info().get("adapter", "")) == str(m.adapter["id"]), "in its collection, the generator remembered")
+	check(base.all(func(p): return (p as MeshInstance3D).material_override == MorpheasAdapters.material(_sf_mat(m, p))), "each with the generator's own material")
+	check(not base.any(func(p): return p.has_meta("curve_solid")) and ed.curve_tools.convert_progress().is_empty(), "plain meshes: not made solids by themselves")
+	check(not ed.dirty, "a build isn't an unsaved change")
+	# the overview lists them in the generator's collection
+	ed.curve_tools._fill_tree()
+	m.free()
+
+
+## (a base part) The material name its surface was built with.
+func _sf_mat(m: Control, p: Node) -> Variant:
+	for e in m.view.parts:
+		if e["node"] == p:
+			return m._out.get("result", {}).get("surfaces", [])[int(e["surface"])].get("material", "plain")
+	return "plain"
+
+
+## A generator's build and an ECurve model in one scene: a solid of yours beside the build stays through a
+## rebuild (a reroll) - the build's parts replaced, yours not; the parts made editable solids (lossy copies
+## in your layer) stay hidden in the next rebuild; an ECurve model opened has no build in it, F6 focuses it.
+func test_rebuild_keeps_your_layer() -> void:
+	var m := _open()
+	check(await _built(m), "built")
+	m.select("rock")
+	check(await _built(m), "the asteroid built")
+	var ed: Control = m.model.ed
+	var old: Array = m.model.base_parts()
+	ed.add_primitive("box")
+	var mine: MeshInstance3D = ed.part
+	check(mine != null and not mine.has_meta("morpheas_part") and m.model.layer_parts().has(mine), "a box of yours: in your layer")
+	ed.select_part(old[0])
+	var o0: Node3D = old[0]
+	ed._do("Move", func(): o0.position.y += 1.0, func(): o0.position.y -= 1.0)   # (a step made on one of the build's parts)
+	check(ed._undo.back().get("base", false), "a step on the build's part: marked so")
+	var undo_n: int = ed._undo.size()
+	m.reroll()
+	check(await _built(m), "rebuilt (a new seed)")
+	await tree.process_frame
+	var now: Array = m.model.base_parts()
+	check(not now.is_empty() and not now.any(func(p): return p in old), "the build's parts replaced")
+	check(is_instance_valid(mine) and mine in ed.parts() and mine.get_parent() == ed.model, "your box kept")
+	check(ed._undo.size() <= undo_n and not ed._undo.any(func(e): return e.get("base", false)), "the undo steps on the old parts let go")
+	check(ed.selected_parts().all(func(p): return is_instance_valid(p)), "nothing selected that's gone")
+	# made editable: a copy in the layer, made an ECurve solid; the part hidden - and in the next rebuild
+	var target: MeshInstance3D = now[0]
+	var tname := str(m.view.root.get_path_to(target))
+	check(m.model.make_editable([target]), "Make editable solids")
+	var copy: MeshInstance3D = ed.part
+	check(copy != null and not copy.has_meta("morpheas_part") and copy.get_parent() == ed.model and not target.visible, "a copy in your layer, the part hidden")
+	check(tname in m.model.layer_info().get("taken", []), "noted in the scene")
+	await _wait(func(): return copy.has_meta("curve_solid") or copy.has_meta("ecurve_failed") or not is_instance_valid(copy), 900)
+	check(is_instance_valid(copy) and copy.has_meta("curve_solid"), "made an ECurve solid")
+	m.reroll()
+	check(await _built(m), "rebuilt again")
+	await tree.process_frame
+	var again := m.view.root.get_node_or_null(NodePath(tname)) as Node3D
+	check(again != null and not again.visible, "the part made editable stays hidden in the rebuild")
+	check(is_instance_valid(copy) and copy in ed.parts(), "the solid kept")
+	# an ECurve model opened: no build in it
+	ed.dirty = false
+	ed.open_now("res://art/pirate_3d/pirate.glb")
+	m.focus("model")
+	await tree.process_frame
+	check(m.model.base_root() == null and not m.view.placed() and m.model.stage == "model", "a model of yours: no build in it, modelling in focus")
+	check(m.panels.state("code") == "min" and m.panels.state("dock") == "min", "the code and the dock folded while modelling")
+	# the generator added to it: its build beside the model's own solids
+	var n_own: int = ed.parts().size()
+	m.model.generate_into()
+	check(await _built(m), "built into the model")
+	check(m.model.base_parts().size() > 0 and m.model.layer_parts().size() == n_own, "the build beside its own solids")
+	ed.dirty = false
+	m.free()
+
+
+## A click in the one viewport (ECurves' own: it selects the part) gives the generator's part and its triangle
+## to the inspector; Ctrl+click goes on to the code line that made it (a trace build first).
+func test_click_picks_and_traces() -> void:
+	var m := _open()
+	check(await _built(m), "built")
+	m.select("ship")
+	check(await _built(m), "the ship built")
+	var ed: Control = m.model.ed
+	ed.view.size = Vector2(800, 600)
+	m.view.size = Vector2(800, 600)
+	m.view.frame()
+	await tree.process_frame
+	var hull: MeshInstance3D = m.model.base_parts()[0]
+	var at: Vector2 = ed.view.project(hull.global_transform * hull.get_aabb().get_center())
+	var click := func(ctrl: bool) -> void:
+		for down in [true, false]:
+			var e := InputEventMouseButton.new()
+			e.button_index = MOUSE_BUTTON_LEFT
+			e.position = at
+			e.pressed = down
+			e.ctrl_pressed = ctrl
+			ed._view_input(e)
+	click.call(false)
+	var hit_part: Node = ed.part
+	check(hit_part != null and MorpheasModel.is_base(hit_part), "ECurves selected the generated part under the click")
+	check(m.inspect.target == hit_part, "the inspector shows it")
+	click.call(true)
+	await _wait(func(): return m._pending_jump.is_empty() and m._task < 0 and not m._want, 600)
+	await tree.process_frame
+	var c: CodeEdit = m.code.edit()
+	check(c != null and c.get_caret_line() > 0, "Ctrl+click: the code at the line that made it (line %d)" % (c.get_caret_line() + 1 if c else -1))
+	check(m.view._hl != null and is_instance_valid(m.view._hl), "its triangles lit")
+	m.free()
+
+
+## ECurves' tools with the generator's parts in the scene: a rectangle sketched on the ship's hull (the
+## clicks land on its surface), extruded into a solid of yours - kept through a reroll; a boolean cut of a
+## generated part: made on a copy of it in your layer (the part hidden) - so the cut stays too.
+func test_ecurves_tools_on_the_build() -> void:
+	var m := _open()
+	check(await _built(m), "built")
+	m.select("ship")
+	check(await _built(m), "the ship built")
+	var ed: Control = m.model.ed
+	var ct = ed.curve_tools
+	ed.view.size = Vector2(1000, 700)
+	m.view.size = Vector2(1000, 700)
+	ed.view.set_view("top")
+	m.view.frame()
+	await tree.process_frame
+	var hull: MeshInstance3D = m.model.base_parts()[0]
+	var c := hull.global_transform * hull.get_aabb().get_center()
+	var hit: Dictionary = m.view.pick(ed.view.project(c))
+	check(hit.get("node") == hull, "the hull under the middle of the view")
+	var top: Vector3 = hit.get("point", c)
+	ct.snap_points = false
+	ct.begin("rect")
+	var r := hull.get_aabb().size.length() * 0.03
+	check(ct.click(ed.view.project(top + Vector3(-r, 0, -r))) and ct.click(ed.view.project(top + Vector3(r, 0, r))), "a rectangle sketched on the hull")
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	ct.key(esc)
+	check(ct.curves.size() == 1, "an edge made (%d)" % ct.curves.size())
+	var mine: MeshInstance3D = null
+	if ct.curves.size() == 1:
+		var k: PackedVector3Array = ct.curves[0]["ctrl"]
+		check(absf(k[0].y - top.y) < r * 2.0, "on the hull's surface (%.3f, the hull at %.3f)" % [k[0].y, top.y])
+		ct.select(0)
+		mine = ct.make_part("extrude", r)
+	check(mine != null and not mine.has_meta("morpheas_part"), "extruded: a solid of yours")
+	m.reroll()
+	check(await _built(m), "rerolled")
+	await tree.process_frame
+	check(is_instance_valid(mine) and mine in ed.parts(), "your solid kept through the reroll")
+	# a boolean cut of a generated part: refused on the hull (an open shell - a boolean needs a solid), made on a
+	# closed one (the asteroid's) - a copy of it in your layer cut
+	var hull2: MeshInstance3D = m.model.base_parts()[0]
+	var MB: GDScript = load("res://scripts/editor/mesh/mesh_bool.gd")
+	check(MB.problem(hull2.mesh) == "" or not ed.boolean("difference", hull2, mine, true), "an open hull: refused, nothing taken")
+	check(hull2.visible, "... the hull still shown")
+	ed.dirty = false
+	m.select("rock")
+	check(await _built(m), "the asteroid built")
+	var part: MeshInstance3D = m.model.base_parts()[0]
+	var tris0: int = MorpheasModel._tris(part.mesh)
+	ed.add_primitive("box")
+	var box: MeshInstance3D = ed.part
+	box.global_position = part.global_transform * part.get_aabb().get_center()
+	box.scale = Vector3.ONE * part.get_aabb().size.length() * 0.2
+	check(ed.boolean("difference", part, box, true), "Difference: the part minus the box")
+	var cut: MeshInstance3D = ed.part
+	check(cut != null and cut != part and not cut.has_meta("morpheas_part") and not part.visible, "cut a copy in your layer, the part hidden")
+	check(cut != null and MorpheasModel._tris(cut.mesh) != tris0, "the copy cut (%d -> %d triangles)" % [tris0, MorpheasModel._tris(cut.mesh) if cut else 0])
+	check(cut != null and (cut.material_override == part.material_override or cut.mesh.surface_get_material(0) == part.material_override), "the generator.s material on it (%s, %s)" % [cut.material_override, cut.mesh.surface_get_material(0)])
+	m.reroll()
+	check(await _built(m), "rerolled again")
+	await tree.process_frame
+	check(is_instance_valid(cut) and cut in ed.parts(), "the cut kept")
+	check(not is_instance_valid(mine) or not mine in ed.parts(), "(the ship's scene left: a new one for the asteroid)")
+	check(m.model.base_parts().filter(func(p): return p.visible).size() == m.model.base_parts().size() - 1, "its part still hidden in the new build")
+	ed.dirty = false
+	m.free()
+
+
+## Talos's host takes "mesh" (F6, DevMode, the in-game preview) as Morpheas on modelling.
+func test_f6_opens_modelling() -> void:
+	var host: Node = load("res://scenes/editor/editor.tscn").instantiate()
+	tree.root.add_child(host)
+	await _wait(func(): return host.get("_editor_ready") == true, 300)
+	host.show_tool("mesh")
+	await tree.process_frame
+	var m: Node = host.tools.get("morpheas")
+	check(m != null and host.current == "morpheas", "Morpheas shown")
+	check(m != null and m.model.stage == "model" and m.model.ed.is_visible_in_tree(), "on modelling: ECurves in the viewport")
+	check(not host.tools.has("mesh"), "no separate mesh tool")
+	host.free()
 
 
 # --- Bones and motion ----------------------------------------------------------------------
@@ -516,8 +764,8 @@ func _open_on(id: String, params := {}) -> Control:
 		m.request_build(0.0)
 		await tree.process_frame
 	await _wait(func(): return m._task < 0 and not m._want and not m.view.busy() and m.view.anim._live and str(m.view.anim.owner_id) == id, 900)
+	m.model.ed.view.size = Vector2(640, 480)
 	m.view.size = Vector2(640, 480)
-	m.view.vp.size = Vector2i(640, 480)
 	m.view.frame()
 	return m
 
@@ -564,10 +812,10 @@ func test_pick_a_bone_and_its_pose() -> void:
 	press.button_index = MOUSE_BUTTON_LEFT
 	press.position = at
 	press.pressed = true
-	m.view._gui_input(press)
+	m.model.ed._view_input(press)   # (ECurves' view: its host's hook first)
 	var rel := press.duplicate()
 	rel.pressed = false
-	m.view._gui_input(rel)
+	m.model.ed._view_input(rel)
 	check(m.view.bone == int(head["bone"]), "a click on the head's joint picks it (%d)" % m.view.bone)
 	check(m.inspect.bone == int(head["bone"]) and m.inspect.target == head["sk"], "the inspector shows it")
 	var txt := []
@@ -997,7 +1245,7 @@ func test_texture_adapters_and_2d_preview() -> void:
 	var m := await _screen_on("tex_noise")
 	await _wait(func(): return m.mats.textures.visible and m.mats.textures.tex is Texture2D, 120)
 	var T: MorpheasTextures = m.mats.textures
-	check(T.visible and not m.view.visible, "shown in 2D")
+	check(T.visible and not m.model.ed.visible, "shown in 2D (in the viewport's place)")
 	check(T.tex is Texture2D and (T.tex as Texture2D).get_width() == 64, "a slice drawn (%s)" % str(T.tex))
 	check(T._slice_box.visible and int(T._slice.max_value) == 63, "a slice slider for its depth")
 	T.set_slice(5)

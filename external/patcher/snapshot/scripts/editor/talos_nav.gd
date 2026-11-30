@@ -23,9 +23,8 @@ const AT := Vector2(44, 44)
 
 ## [id, name, icon, keys, what it is]; "" separates the groups.
 const TOOLS := [
-	["morpheas", "Morpheas", "morpheas", "Ctrl+1", "Morpheas: the game's procedural assets live - ships, stations, monsters, towns, bridges, plants,\nanimals, rocks and your own - their code beside a preview that rebuilds as you type, with an inspector\nand a debugger. Saves into the game (or, in the Mod Editor, into your mod)."],
+	["morpheas", "Morpheas", "morpheas", "Ctrl+1 / F6", "Morpheas: the game's assets - its procedural generators (ships, stations, monsters, towns, plants,\nanimals, rocks and your own: their code beside a viewport that rebuilds as you type, an inspector, a\ndebugger) and its models as ECurve objects (modelled with ECurves: solids of faces, edges and vertices;\nprimitives, materials, variants - F6). Saves into the game (or, in the Mod Editor, into your mod)."],
 	"",
-	["mesh", "ECurves", "mesh", "F6", "The ECurves editor: the game's models and your own as ECurve objects - collections of solids\nmade of faces, edges and vertices; primitives, materials, variants. Saves into the game (or, in the\nMod Editor, into your mod)."],
 	["anim", "Animation", "anim", "F7", "The animation editor: a character's clips on a timeline - pose its bones, key them,\nmake new clips. Saves into the game (or, in the Mod Editor, into your mod)."],
 	"",
 	["fx", "Effects", "effects", "F4", "The effects editor: the game's particle effects (explosions, dust, sparks, impacts) - their emitters,\ncolours over life, sizes, speeds - played as you change them. Saves into the game (or your mod)."],
@@ -40,9 +39,15 @@ const TOOLS := [
 const PAGES := ["morpheas", "dialogue", "chapters", "lore", "citizens", "sprites"]
 ## The data editor's pages, in its tab order (DevMode.TABS; `page` indexes them).
 const DATA_PAGES := ["dialogue", "chapters", "lore", "citizens", "sprites"]
-const SCENES := {"morpheas": "res://scenes/editor/morpheas.tscn", "fx": "res://scenes/editor/fx_editor.tscn", "mesh": "res://scenes/editor/mesh_editor.tscn", "anim": "res://scenes/editor/anim_editor.tscn", "menu": MENU}
+const SCENES := {"morpheas": "res://scenes/editor/morpheas.tscn", "fx": "res://scenes/editor/fx_editor.tscn", "anim": "res://scenes/editor/anim_editor.tscn", "menu": MENU}
 ## The tools with scenes of their own (the host builds each the first time it's opened).
-const TOOL_IDS := ["morpheas", "fx", "mesh", "anim"]
+const TOOL_IDS := ["morpheas", "fx", "anim"]
+## Ids that name a part of a tool: "mesh" (F6, and what opened the ECurves editor before it was a part of
+## Morpheas) - Morpheas, modelling.
+const ALIASES := {"mesh": "morpheas"}
+
+## Morpheas opened (standalone) for modelling: its ECurves first (read and cleared as it starts).
+static var focus_model := false
 
 ## The data editor's page to open on (set when another tool sends you to one).
 static var page := 0
@@ -51,7 +56,7 @@ static var start := "morpheas"
 
 
 ## The rail, `current` lit; clicking a tool calls go(id) ("menu": the title screen).
-## `keys`: the rail also answers the tools' shortcuts (Ctrl+1-6, F4, F6, F7)
+## `keys`: the rail also answers the tools' shortcuts (Ctrl+1-6, F4, F6 - Morpheas, modelling - F7)
 ## - not for the data editor, which has its own.
 static func rail(current: String, go: Callable, keys := true) -> VBoxContainer:
 	_warm()
@@ -196,6 +201,9 @@ static func open(tree: SceneTree, id: String) -> void:
 	if id == "menu":
 		leave(tree)
 		return
+	if ALIASES.has(id):
+		focus_model = id == "mesh"
+		id = ALIASES[id]
 	if id in DATA_PAGES:
 		page = DATA_PAGES.find(id)
 		start = id

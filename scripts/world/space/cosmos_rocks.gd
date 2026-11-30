@@ -63,7 +63,7 @@ func setup(seed: int, noise: Texture3D, save_key := "") -> void:
 	for k in kinds:
 		var ms := rng.randi()
 		_seeds.append(ms)
-		var made := _rock_mesh(ms)
+		var made := rock_mesh(ms)
 		_shape.append([made[1], made[2]])
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -105,9 +105,17 @@ func _exit_tree() -> void:
 			_carved[i]["task"] = -1
 
 
+## A field's rock: _rock_mesh with the recipes registered as layers of "rock" applied (Recipes - none: the
+## same rock; one: its parts merged into the rock's one mesh, all drawn with the rock's shader).
+static func rock_mesh(seed: int) -> Array:
+	if not Recipes.has_layers("rock"):
+		return _rock_mesh(seed)
+	return _rock_mesh(seed, true)
+
+
 ## A lumpy unit rock: a sphere's vertices pushed in and out by noise -
 ## [mesh, its noise, its scale] (the surface's radius: _radius()).
-static func _rock_mesh(seed: int) -> Array:
+static func _rock_mesh(seed: int, layered := false) -> Array:
 	var s := SphereMesh.new()
 	s.radius = 1.0
 	s.height = 2.0
@@ -129,6 +137,12 @@ static func _rock_mesh(seed: int) -> Array:
 	var st := SurfaceTool.new()
 	st.create_from_arrays(arr)
 	st.generate_normals()
+	if layered:   # (a generator layer's steps on it: Recipes)
+		var la := Recipes.apply_merged("rock", st.commit_to_arrays(), seed, "Rock", "rock")
+		st = SurfaceTool.new()
+		st.create_from_arrays(la)
+		if la[Mesh.ARRAY_NORMAL] == null:
+			st.generate_normals()
 	return [LodKit.commit(st), n, sc]   # (with its levels of detail - LodKit)
 
 

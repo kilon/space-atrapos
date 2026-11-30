@@ -23,9 +23,10 @@ const MODELS := ["glb", "gltf"]
 const SOUNDS := ["ogg", "wav", "mp3"]
 ## The game's folders not shown (not part of the game, or Godot's own).
 const HIDDEN := [".godot", "external", "tests", "tools", "addons", ".git", "build", "export"]
-const TABS := ["FILES", "ECURVES", "ANIMATION", "EFFECTS"]
-## The tools the tabs after FILES embed (TalosNav ids), in TABS order.
-const TOOL_TABS := ["mesh", "anim", "fx"]
+const TABS := ["FILES", "MORPHEAS", "ANIMATION", "EFFECTS"]
+## The tools the tabs after FILES embed (TalosNav ids), in TABS order (Morpheas: its generators and, with
+## ECurves, its models - opened on modelling).
+const TOOL_TABS := ["morpheas", "anim", "fx"]
 
 ## The mod to open on (the Mods screen's Edit sets it before switching here).
 static var start_mod := ""
@@ -48,7 +49,7 @@ var _view: VBoxContainer        # the open file's view
 var _code: CodeEdit
 var _file_title: Label
 var _file_note: Label
-var _tools := {}                # "mesh" / "anim" / "fx" -> the embedded editor
+var _tools := {}                # "morpheas" / "anim" / "fx" -> the embedded editor
 var _dialog: FileDialog
 var _player: AudioStreamPlayer
 
@@ -99,7 +100,7 @@ func _build() -> void:
 	root.add_child(header)
 	_tab_bar = UI.tab_bar(TABS, show_tab, ACCENT, false, [
 		EditorIcons.tip("Files", "", "The game's files and your mod's: override one of the game's, add new ones, edit text, replace pictures,\nmodels and sounds."),
-		EditorIcons.tip("ECurves", "", "The ECurves editor, saving into this mod: the game's models and your own."),
+		EditorIcons.tip("Morpheas", "", "Morpheas, saving into this mod: the game's models and your own, modelled with ECurves (it opens\non them), and its procedural generators."),
 		EditorIcons.tip("Animation", "", "The animation editor, saving into this mod: the characters' clips."),
 		EditorIcons.tip("Effects", "", "The effects editor, saving into this mod: the game's particle effects.")])
 	root.add_child(_tab_bar)
@@ -204,6 +205,8 @@ func show_tab(i: int) -> void:
 				return
 			var t: Node = load(path).instantiate()
 			t.set("embedded", true)
+			if id == "morpheas":
+				t.set("start_on", "model")   # (a mod's models: ECurves first)
 			_tools[id] = t
 			_pages[i].add_child(t)
 			if t is Control:
@@ -212,8 +215,10 @@ func show_tab(i: int) -> void:
 			_tools[id].talos_shown()
 
 
-## The embedded tool `id` ("mesh" / "anim" / "fx"), built if needed.
+## The embedded tool `id` ("morpheas" - "mesh" too: its modelling - / "anim" / "fx"), built if needed.
 func tool(id: String) -> Node:
+	if id == "mesh":
+		id = "morpheas"
 	show_tab(TOOL_TABS.find(id) + 1)
 	return _tools.get(id)
 
@@ -644,8 +649,8 @@ func open_file(p: String) -> void:
 			_file_note.text = "%d x %d px" % [img.get_width(), img.get_height()]
 		h.add_child(_btn("Replace", "open", "", "Replaces the picture with an image file of yours.", func(): _replace_from_disk(p)))
 	elif ext in MODELS:
-		_file_note.text = "A 3D model: edit it in the mesh editor (it saves back here)."
-		h.add_child(_btn("Mesh editor", "mesh", "", "Opens it in the mesh editor.", func(): open_in_mesh_editor(p)))
+		_file_note.text = "A 3D model: model it in Morpheas (ECurves - it saves back here)."
+		h.add_child(_btn("Model it", "mesh", "", "Opens it in Morpheas for modelling (ECurves).", func(): open_in_mesh_editor(p)))
 		h.add_child(_btn("Replace", "open", "", "Replaces the model with a .glb / .gltf file of yours.", func(): _replace_from_disk(p)))
 	elif ext in SOUNDS:
 		_file_note.text = "A sound."
@@ -658,9 +663,9 @@ func open_file(p: String) -> void:
 
 
 func open_in_mesh_editor(p: String) -> void:
-	var t := tool("mesh")
-	if t and t.has_method("open_file"):
-		t.open_file(p)
+	var t := tool("morpheas")
+	if t and t.has_method("open_model"):
+		t.open_model(p)
 
 
 func _code_edit(ext: String) -> CodeEdit:

@@ -161,6 +161,6 @@ func test_mods_screen_and_patch_notes() -> void:
 		if t is Array:
 			ids.append(t[0])
 	check(not "svg" in ids and not "patcher" in ids, "Talos: no SVG editor, no Versions")
-	check("mesh" in ids and "anim" in ids, "Talos: the mesh and animation editors")
+	check("morpheas" in ids and "anim" in ids and not "mesh" in ids, "Talos: Morpheas (with its modelling, ECurves) and the animation editor")
 	check(not ResourceLoader.exists("res://scripts/editor/svg_editor.gd"), "the SVG editor gone")
 	_cleanup([id])

@@ -1,5 +1,5 @@
 extends "res://scripts/editor/mesh_editor/me_screen.gd"
-## Talos's mesh editor (Meshes, F6): the game's models and your own - their
+## ECurves - Morpheas's modelling (F6; hosted there by MorpheasModel, `host` set): the game's models and your own - their
 ## parts, moved, rotated, scaled, added from primitives; a part's vertices,
 ## edges and faces in edit mode (Tab) with proportional editing, symmetry and
 ## a mirror modifier; its surfaces' materials. Saves glb (GLTFDocument) where

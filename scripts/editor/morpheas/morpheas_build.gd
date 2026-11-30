@@ -22,7 +22,9 @@ static func work(out: Dictionary, path: String, src: String, debug: bool, build:
 	MorpheasCompile.keep(c["script"])
 	var t0 := Time.get_ticks_usec()
 	MorpheasDebug.build_thread = OS.get_thread_caller_id()
+	MorpheasGuides.begin(ctx.get("guides", {}))   # (the scene's curve guides: MorpheasGuides.curve(name) in the generator)
 	var r: Variant = build.call(c["script"], ctx)
+	out["asked"] = MorpheasGuides.end()
 	MorpheasDebug.build_thread = -1
 	out["build_ms"] = (Time.get_ticks_usec() - t0) / 1000.0
 	if not r is Dictionary:
@@ -32,6 +34,20 @@ static func work(out: Dictionary, path: String, src: String, debug: bool, build:
 	if res.has("error"):
 		out["result"] = res
 		return
+	var pre: Array = ctx.get("pre", [])
+	if not pre.is_empty():   # (the recipe's code steps before your layer: on the build, here)
+		if res.get("node") is Node3D:
+			out["step_errors"] = pre.map(func(j): return [int(j["index"]), "a base built as nodes (a station, an animal): put this step after your layer"])
+		else:
+			var t1 := Time.get_ticks_usec()
+			if pre.any(func(j): return bool(j.get("debug", false))):
+				MorpheasDebug.build_thread = OS.get_thread_caller_id()
+			var rp := MorpheasRecipe.run_pre(res.get("surfaces", []), pre, int(ctx.get("seed", 0)), ctx.get("guides", {}))
+			MorpheasDebug.build_thread = -1
+			res["surfaces"] = rp["surfaces"]
+			out["step_errors"] = rp["errors"]
+			out["step_scripts"] = rp["scripts"]
+			out["steps_ms"] = (Time.get_ticks_usec() - t1) / 1000.0
 	var surfaces: Array = []
 	var tris_of: Array = []
 	for sf in res.get("surfaces", []):

@@ -3,12 +3,11 @@ extends TestCase
 ## (Alt+M) and Auto merge, Inset (I), Loop cut (Ctrl+R) and Select loop / ring (Alt+click) - each
 ## one undo step, on a box (six quads) and a 10 x 10 grid of quads.
 
-const SCENE := "res://scenes/editor/mesh_editor.tscn"
+const ECurvesAt := preload("res://tests/ecurves_at.gd")   # (ECurves: Morpheas's modelling)
 
 
 func _box_editor() -> Control:
-	var ed: Control = load(SCENE).instantiate()
-	tree.root.add_child(ed)
+	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
 	ed.add_primitive("box")
 	ed.enter_edit(true)
@@ -17,8 +16,7 @@ func _box_editor() -> Control:
 
 ## A 2 m plane in a 10 x 10 grid of quads, in edit mode.
 func _grid_editor() -> Control:
-	var ed: Control = load(SCENE).instantiate()
-	tree.root.add_child(ed)
+	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
 	var mi: MeshInstance3D = ed.add_primitive("plane")
 	var pm := PlaneMesh.new()
@@ -349,10 +347,10 @@ func test_select_loop_and_ring() -> void:
 func test_menu_and_panel_have_them() -> void:
 	var ed := await _box_editor()
 	for title in ["Duplicate selection", "Inset", "Loop cut", "Select loop", "Select ring", "Merge by distance"]:
-		var b: Button = ed.find_child("Op_" + title.validate_node_name(), true, false)
+		var b: Button = ed.host.find_child("Op_" + title.validate_node_name(), true, false)
 		check(b != null and b.tooltip_text.begins_with(title), "the EDIT MESH row has %s, with its tooltip" % title)
 		check(EditorIcons.get_icon(ed.mesh_ops.items().filter(func(i): return i[1] == title)[0][0]) != null, "%s has an icon" % title)
-	check(ed.find_child("MergeDistance", true, false) != null, "the merge distance is in the panel")
+	check(ed.host.find_child("MergeDistance", true, false) != null, "the merge distance is in the panel")
 	var m: PopupPanel = ed.menu(Vector2(100, 100))
 	check(m.find_child("Menu_Inset", true, false) != null, "the right-click menu has Inset")
 	check(m.find_child("Menu_Loop cut".validate_node_name(), true, false) != null, "and Loop cut")

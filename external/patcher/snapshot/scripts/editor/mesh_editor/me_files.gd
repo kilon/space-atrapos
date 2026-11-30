@@ -305,6 +305,8 @@ func set_list_view(v: String) -> void:
 	c.set_value("mesh", "list_view", v)
 	c.save(LAYOUT)
 	_fill_files()
+	if host != null and host.has_method("ecurves_list_view"):
+		host.ecurves_list_view(v)   # (the host's lists in the browser: the same view)
 
 
 var list_view := "icons"
@@ -331,6 +333,7 @@ func _fill_files() -> void:
 		_thumbs.name = "Thumbs"
 		add_child(_thumbs)
 		_thumbs.made.connect(_thumb_made)
+		_thumbs.gate = func(): return _files != null and is_instance_valid(_files) and _files.is_visible_in_tree()   # (made while the models are shown)
 		if _files.get_node_or_null("TurntableHover") == null:
 			TurntableHover.attach(_files, func(meta): return _thumbs.frames(str(meta), EditTarget.read_path(str(meta))) if _thumbs else [])
 	_thumbs.clear_queue()
@@ -407,6 +410,10 @@ func write_to(res_path: String) -> int:
 			ex["atrapos_curves"] = p.get_meta("curve_solid")
 		else:
 			ex.erase("atrapos_curves")
+		if p.has_meta("morpheas_part"):   # (a generator's part: a plain mesh when opened again - not made a solid)
+			ex["morpheas_part"] = true
+		else:
+			ex.erase("morpheas_part")
 		if ex.is_empty():
 			p.remove_meta("extras")
 		else:
@@ -445,7 +452,15 @@ func write_to(res_path: String) -> int:
 		if p.has_meta("weapon_hidden"):
 			p.visible = true   # (a hidden weapon solid written as it is in the game: shown)
 			unhid.append(p)
+	var draws := []   # (a generated part's per-instance drawing - its MultiMesh: the part itself is written)
+	for d in model.find_children("Draw", "MultiMeshInstance3D", true, false):
+		if d.has_meta("morpheas_part"):
+			draws.append([d, d.get_parent(), d.get_index()])
+			d.get_parent().remove_child(d)
 	var err := MeshIO.write(model, file)
+	for d in draws:
+		d[1].add_child(d[0])
+		d[1].move_child(d[0], d[2])
 	for p in unhid:
 		p.visible = false
 	for e in unposed:
@@ -455,6 +470,8 @@ func write_to(res_path: String) -> int:
 	if err == OK:
 		_forget_game(res_path)
 		curve_tools.save_beside(file)   # (the model's curves: <file>.curves.json beside it)
+		if host != null and host.has_method("model_saved"):
+			host.model_saved(res_path, file)   # (Morpheas: the asset's recipe beside it - <file>.recipe.json)
 	if err == OK and MeshIO.is_character(res_path):
 		_write_material_table(res_path)
 	if err == OK:
@@ -556,7 +573,7 @@ func guard(next: Callable) -> void:
 	if not dirty:
 		next.call()
 		return
-	UI.choice(self, "Unsaved changes", "The ECurves editor has unsaved changes%s. Save them first?" % (" to " + path if path != "" else ""), [
+	UI.choice(self, "Unsaved changes", "The ECurve object has unsaved changes%s. Save them first?" % (" to " + path if path != "" else ""), [
 		["Stay", Callable()],
 		["Discard", func(): dirty = false; next.call()],
 		["Save", func(): save(next)],
@@ -597,6 +614,11 @@ func show_stats() -> void:
 			var t := 0
 			if p.mesh:
 				for i in p.mesh.get_surface_count():
+					if not p.mesh is ArrayMesh:   # (a generator's part may be a primitive mesh)
+						var st := MorpheasView.mesh_surface_stats(p.mesh, i)
+						v += int(st[1])
+						t += int(st[0])
+						continue
 					v += p.mesh.surface_get_array_len(i)
 					var ix: int = p.mesh.surface_get_array_index_len(i)
 					t += (ix if ix > 0 else p.mesh.surface_get_array_len(i)) / 3
@@ -692,12 +714,21 @@ func _sync_tree_selection() -> void:
 
 ## The left panel shows "models" (the files), "shapes" (the shape library) or "materials" (the material library).
 func set_left_tab(t: String) -> void:
+	if not _tab_btns.has(t):
+		t = "models"   # (a host's tab remembered, opened on its own)
 	left_tab = t
 	for k in _tab_btns:
 		(_tab_btns[k] as Button).set_pressed_no_signal(k == t)
 	_models_box.visible = t == "models"
+	var extra: Dictionary = get_meta("extra_tabs", {})
+	for k in extra:
+		if is_instance_valid(extra[k]):
+			(extra[k] as Control).visible = t == k   # (a host's tab: Morpheas's generators)
 	for k in _view_btns:
-		(_view_btns[k] as Button).visible = t == "models"
+		(_view_btns[k] as Button).visible = t == "models" or (extra.has(t) and (extra[t] as Node).has_meta("list_view"))
+	var vb = get_meta("variant_browser") if has_meta("variant_browser") else null
+	if vb is Control and is_instance_valid(vb):
+		(vb as Control).get_parent().visible = not extra.has(t)   # (a host's tab: no model's variants under it)
 	shape_tools.browser.visible = false   # (the old shape library: the primitives' tab shows ECurve primitives)
 	if has_meta("prims") and is_instance_valid(get_meta("prims")):
 		(get_meta("prims") as Control).visible = t == "shapes"

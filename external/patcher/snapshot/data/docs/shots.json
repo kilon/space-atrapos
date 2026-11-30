@@ -1935,68 +1935,26 @@
    ]
   },
   "morpheas": {
-   "caption": "Morpheas (Talos): the code on the left; an Athenian ship as that code builds it on the right, the generators beside it, the inspector and the dock under it.",
+   "caption": "Morpheas (Talos): the assets (the generators' tab) over the inspector on the left, an Athenian ship as its code builds it in the one viewport - ECurves' - the code on the right, the dock under the viewport.",
    "sources": [
     "scripts/editor/morpheas/morpheas.gd",
     "scripts/editor/morpheas/morpheas_view.gd",
     "scripts/editor/morpheas/morpheas_code.gd",
     "scripts/editor/morpheas/morpheas_inspect.gd",
     "scripts/editor/morpheas/morpheas_adapters.gd",
-    "scripts/world/models/empire_hulls.gd"
+    "scripts/world/models/empire_hulls.gd",
+    "scripts/editor/morpheas/morpheas_model.gd"
    ],
    "notes": [
-    {
-     "t": "label",
-     "at": [
-      1560,
-      250
-     ],
-     "text": "Seed, empire, the generator's knobs",
-     "to": [
-      1450,
-      115
-     ]
-    },
-    {
-     "t": "label",
-     "at": [
-      1560,
-      350
-     ],
-     "text": "Every generator, by category",
-     "to": [
-      1180,
-      420
-     ]
-    },
-    {
-     "t": "label",
-     "at": [
-      1560,
-      640
-     ],
-     "text": "The preview: rebuilt as you type",
-     "to": [
-      1560,
-      480
-     ]
-    },
-    {
-     "t": "label",
-     "at": [
-      640,
-      1000
-     ],
-     "text": "The code: completion, go to definition, find",
-     "to": [
-      640,
-      700
-     ]
-    }
+    {"t": "label", "at": [1150, 195], "text": "Seed, empire, the generator's knobs", "to": [530, 95]},
+    {"t": "label", "at": [1000, 330], "text": "Every generator, by category: double-click one", "to": [300, 400]},
+    {"t": "label", "at": [1000, 700], "text": "The viewport: rebuilt as you type", "to": [1000, 480]},
+    {"t": "label", "at": [760, 900], "text": "What was built", "to": [330, 720]},
+    {"t": "label", "at": [1250, 1000], "text": "The code: completion, go to definition, find", "to": [1700, 600]}
    ]
   },
   "morpheas_inspect": {
-   "caption": "The inspector: a part of the ship picked in the preview (Ctrl+click: the line of code that made it, its triangles lit), its mesh, its material's parameters and the script's constants - every value live.",
+   "caption": "The inspector: a part of the ship clicked in the viewport (Ctrl+click: the line of code that made it, its triangles lit), its mesh, its material's parameters and the script's constants - every value live.",
    "sources": [
     "scripts/editor/morpheas/morpheas.gd",
     "scripts/editor/morpheas/morpheas_view.gd",
@@ -2006,46 +1964,13 @@
     "scripts/editor/morpheas/morpheas_build.gd"
    ],
    "notes": [
-    {
-     "t": "label",
-     "at": [
-      1560,
-      260
-     ],
-     "text": "Picked: the triangles that line made",
-     "to": [
-      1560,
-      430
-     ]
-    },
-    {
-     "t": "label",
-     "at": [
-      640,
-      180
-     ],
-     "text": "The line that made it",
-     "to": [
-      700,
-      576
-     ]
-    },
-    {
-     "t": "label",
-     "at": [
-      1220,
-      1045
-     ],
-     "text": "Its mesh, material and the constants",
-     "to": [
-      1220,
-      960
-     ]
-    }
+    {"t": "label", "at": [1150, 180], "text": "Picked: the triangles that line made", "to": [915, 430]},
+    {"t": "label", "at": [1050, 330], "text": "The line that made it", "to": [1578, 561]},
+    {"t": "label", "at": [760, 920], "text": "Its mesh, material and the constants", "to": [300, 900]}
    ]
   },
   "morpheas_shaders": {
-   "caption": "A shader edited live: the ship's hull shader (empire.gdshader) opened from its material in the inspector, one line changed - the preview's copy of the material runs it a moment later; the game's shader untouched till Ctrl+S.",
+   "caption": "A shader edited live: the ship's hull shader (empire.gdshader) opened from its material in the inspector, one line changed - the viewport's copy of the material runs it a moment later; the game's shader untouched till Ctrl+S.",
    "sources": [
     "scripts/editor/morpheas/morpheas_shader.gd",
     "scripts/editor/morpheas/morpheas_materials.gd",
@@ -2054,9 +1979,9 @@
     "shaders/world/empire.gdshader"
    ],
    "notes": [
-    {"t": "label", "at": [640, 790], "text": "The shader, edited", "to": [640, 614]},
-    {"t": "label", "at": [1400, 300], "text": "The preview runs the edit", "to": [1560, 470]},
-    {"t": "label", "at": [1100, 1040], "text": "Its material: the shader, textures, write back", "to": [1120, 960]}
+    {"t": "label", "at": [1100, 330], "text": "The shader, edited", "to": [1650, 561]},
+    {"t": "label", "at": [1000, 700], "text": "The viewport runs the edit", "to": [900, 450]},
+    {"t": "label", "at": [760, 930], "text": "Its material: the shader, textures, write back", "to": [300, 922]}
    ]
   },
   "morpheas_textures": {
@@ -2068,12 +1993,43 @@
     "scripts/sim/planet_gen.gd"
    ],
    "notes": [
-    {"t": "label", "at": [1640, 200], "text": "Channels, tiling, its shader", "to": [1290, 130]},
-    {"t": "label", "at": [1300, 330], "text": "The texture, drawn live", "to": [1440, 420]}
+    {"t": "label", "at": [1150, 930], "text": "Channels, tiling, its shader", "to": [555, 128]},
+    {"t": "label", "at": [620, 1000], "text": "The texture, drawn live", "to": [950, 450]}
+   ]
+  },
+  "morpheas_model": {
+   "caption": "Modelling in Morpheas: the Athenian ship's build in ECurves' scene - its parts a collection of their own in the overview - with a solid of yours on it (a rebuild keeps it), ECurves' toolbar beside the generator's, the models in the Assets panel.",
+   "sources": [
+    "scripts/editor/morpheas/morpheas.gd",
+    "scripts/editor/morpheas/morpheas_model.gd",
+    "scripts/editor/mesh_editor/me_screen.gd",
+    "scripts/editor/mesh/curve/ct_ecurve.gd"
+   ],
+   "notes": [
+    {"t": "label", "at": [1150, 330], "text": "Your solid and the build, one scene", "to": [1257, 442]},
+    {"t": "label", "at": [1150, 200], "text": "ECurves' tools beside the generator's", "to": [1050, 95]},
+    {"t": "label", "at": [800, 880], "text": "The models, by category", "to": [360, 375]},
+    {"t": "label", "at": [800, 1000], "text": "The overview: the build's parts, your solids", "to": [300, 735]}
+   ]
+  },
+  "morpheas_recipe": {
+   "caption": "A recipe: the Athenian ship's build, a box of yours on it, studs scattered over everything and the whole bent and tapered by two code steps after your layer - its hull following the outline drawn as a guide; the Steps tab lists the base and the steps, the picked modifier's knobs under them, its code on the right.",
+   "sources": [
+    "scripts/editor/morpheas/morpheas_recipe.gd",
+    "scripts/editor/morpheas/morpheas_steps.gd",
+    "scripts/world/assets/recipes.gd",
+    "scripts/world/assets/modifiers/scatter_studs.gd",
+    "scripts/world/assets/modifiers/bend_along.gd"
+   ],
+   "notes": [
+    {"t": "label", "at": [760, 960], "text": "The steps: base, your layer, modifiers", "to": [330, 765]},
+    {"t": "label", "at": [1150, 200], "text": "Studs and a bend: code steps after your layer", "to": [930, 400]},
+    {"t": "label", "at": [1150, 660], "text": "A guide: the hull follows the outline", "to": [1000, 520]},
+    {"t": "label", "at": [1150, 1000], "text": "The picked modifier's code", "to": [1650, 800]}
    ]
   },
   "morpheas_bones": {
-   "caption": "Bones and motion: the mushroom mammoth walking in the preview, its skeleton drawn over it, its head's bone picked - the inspector shows its rest (the code's BONES row) and its pose now; under the preview, the Rig's inputs.",
+   "caption": "Bones and motion: the mushroom mammoth walking in the viewport, its skeleton drawn over it, its head's bone picked - the inspector shows its rest (the code's BONES row) and its pose now; under the viewport, the Rig's inputs.",
    "sources": [
     "scripts/editor/morpheas/morpheas.gd",
     "scripts/editor/morpheas/morpheas_view.gd",
@@ -2083,28 +2039,13 @@
     "scripts/world/life/cosmos_mammoth.gd"
    ],
    "notes": [
-    {
-     "t": "label",
-     "at": [1560, 250],
-     "text": "The skeleton over the model, a bone picked",
-     "to": [1560, 450]
-    },
-    {
-     "t": "label",
-     "at": [1650, 590],
-     "text": "Play, speed and the Rig's inputs",
-     "to": [1350, 652]
-    },
-    {
-     "t": "label",
-     "at": [1220, 1045],
-     "text": "The bone: its rest (BONES) and pose now",
-     "to": [1220, 940]
-    }
+    {"t": "label", "at": [1000, 250], "text": "The skeleton over the model, a bone picked", "to": [900, 420]},
+    {"t": "label", "at": [1000, 880], "text": "Play, speed and the Rig's inputs", "to": [780, 765]},
+    {"t": "label", "at": [760, 1000], "text": "The bone: its rest (BONES) and pose now", "to": [300, 915]}
    ]
   },
   "morpheas_debug": {
-   "caption": "The debugger: the build paused at a breakpoint in the ship's code - the line lit, the call stack and the variables, a watch; the preview shows the build so far.",
+   "caption": "The debugger: the build paused at a breakpoint in the ship's code - the line lit, the call stack and the variables, a watch; the viewport shows the build so far.",
    "sources": [
     "scripts/editor/morpheas/morpheas.gd",
     "scripts/editor/morpheas/morpheas_view.gd",
@@ -2115,42 +2056,9 @@
     "scripts/editor/morpheas/morpheas_debug_panel.gd"
    ],
    "notes": [
-    {
-     "t": "label",
-     "at": [
-      1560,
-      260
-     ],
-     "text": "The build so far, paused",
-     "to": [
-      1560,
-      440
-     ]
-    },
-    {
-     "t": "label",
-     "at": [
-      640,
-      180
-     ],
-     "text": "The paused line",
-     "to": [
-      700,
-      578
-     ]
-    },
-    {
-     "t": "label",
-     "at": [
-      1610,
-      1045
-     ],
-     "text": "Stack, variables, watches, console",
-     "to": [
-      1610,
-      920
-     ]
-    }
+    {"t": "label", "at": [1150, 180], "text": "The build so far, paused", "to": [975, 420]},
+    {"t": "label", "at": [1050, 330], "text": "The paused line", "to": [1578, 561]},
+    {"t": "label", "at": [900, 960], "text": "Stack, variables, watches, console", "to": [705, 862]}
    ]
   }
  }

@@ -255,14 +255,19 @@ func test_talos_tools() -> void:
 ## a bone picked, an effect picked, the right-click menus.
 func _deeper(id: String, t: Node, out: Dictionary) -> void:
 	match id:
-		"mesh":
+		"morpheas":   # (its modelling: ECurves - the browser's tabs, a part picked, edit mode, the menus)
+			var m: Node = t
+			m.focus("model")
+			t = m.model.ed
+			await _frames()
+			scan(m, out)
 			t.add_primitive("box")
 			await _frames()
-			scan(t, out)
+			scan(m, out)
 			t.add_primitive("sphere")
 			t.select_part(t.parts()[0], true)   # (two picked: the booleans)
 			await _frames()
-			scan(t, out)
+			scan(m, out)
 			t.select_part(t.parts()[0])
 			var pm: PopupPanel = t.menu(t.view.size * 0.5)
 			await _frames()
@@ -270,24 +275,29 @@ func _deeper(id: String, t: Node, out: Dictionary) -> void:
 			pm.hide()
 			t.set_left_tab("shapes")
 			await _frames()
-			scan(t, out)
+			scan(m, out)
 			t.set_left_tab("materials")   # (the material library; the MATERIAL panel with a full material)
 			t.mat_tools.pick("preset:Gold")
 			await _frames()
-			scan(t, out)
+			scan(m, out)
 			t.set_left_tab("models")
 			t.enter_edit(true)
 			await _frames()
-			scan(t, out)
+			scan(m, out)
 			t.select_all(true)
 			await _frames()
-			scan(t, out)
+			scan(m, out)
 			pm = t.menu(t.view.size * 0.5)
 			await _frames()
 			scan(pm, out)
 			pm.hide()
 			t.toggle_edit()
+			t.set_left_tab("code")   # (the generators' tab)
+			await _frames()
+			scan(m, out)
+			t.set_left_tab("models")
 			t.dirty = false
+			m.focus("code")
 		"anim":
 			t.select_bone(1)
 			await _frames()
@@ -481,18 +491,18 @@ func test_talos_tools_rebuild_live() -> void:
 	tree.root.add_child(host)
 	for i in 10:
 		await tree.process_frame
-	host.show_tool("mesh")
+	host.show_tool("mesh")   # (Morpheas, modelling)
 	await tree.process_frame
-	var old: Node = host.tools["mesh"]
-	old.open_now("res://art/pirate_3d/pirate.glb")
+	var old: Node = host.tools["morpheas"]
+	old.model.ed.open_now("res://art/pirate_3d/pirate.glb")
 	var kept: Array = host.rebuild_tools()
 	for i in 3:
 		await tree.process_frame
-	var fresh: Node = host.tools["mesh"]
-	check(kept.is_empty() and fresh != old and is_instance_valid(fresh), "the mesh editor made anew")
-	check(fresh.path == "res://art/pirate_3d/pirate.glb", "with the model it had open")
-	check(host.current == "mesh" and fresh.position.x == 0.0, "and shown")
-	fresh.dirty = true
-	check(host.rebuild_tools() == ["mesh"], "unsaved work: left as it is")
+	var fresh: Node = host.tools["morpheas"]
+	check(kept.is_empty() and fresh != old and is_instance_valid(fresh), "Morpheas made anew")
+	check(fresh.model.ed.path == "res://art/pirate_3d/pirate.glb" and fresh.model.stage == "model", "modelling the model it had open")
+	check(host.current == "morpheas" and fresh.position.x == 0.0, "and shown")
+	fresh.model.ed.dirty = true
+	check(host.rebuild_tools() == ["morpheas"], "unsaved work: left as it is")
 	host.queue_free()
 	await tree.process_frame

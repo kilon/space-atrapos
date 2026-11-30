@@ -65,6 +65,8 @@ var sel_pts_mi: MeshInstance3D
 var _sel_through: Array = []
 var _key: DirectionalLight3D
 var _off := false
+var grid_mi: MeshInstance3D
+var ground_mi: MeshInstance3D
 ## Edit mode shows every triangle's edges (true), or the faces' (n-gons: their diagonals left out).
 var show_tris := false
 ## The knife's cut being drawn (mesh_editor.gd fills it): its points (global), how each
@@ -158,7 +160,9 @@ func _build_world() -> void:
 	# (the points' own: a point size set draws lines and triangles as dots at their corners)
 	_points_shader = Shader.new()
 	_points_shader.code = OVERLAY_SHADER.replace("//POINTS", "POINT_SIZE = psize;")
-	sv.add_child(_grid())
+	var g := _grid()
+	sv.add_child(g)
+	grid_mi = g
 	# The hovered area's wireframe on top of the surface (lifted well clear of it), and again
 	# faintly through it (its edges behind a bulge still show).
 	wire_all_mi = _overlay(Color(WIRE, 0.6), 0.005, false, 1)   # (the whole wireframe, faint: always, in edit mode)
@@ -250,6 +254,58 @@ func _grid() -> MeshInstance3D:
 	return mi
 
 
+## The grid and the key light's shadows fitted to how far out the view is: the grid's squares grown by tens
+## (a ship's metres, a station's hundreds), the shadows reaching as far as the view sees.
+func _fit_scale() -> void:
+	if grid_mi == null or not is_instance_valid(grid_mi):
+		grid_mi = sv.get_node_or_null("Grid") as MeshInstance3D
+	var k := pow(10.0, floorf(log(maxf(dist, 4.0) / 4.0) / log(10.0)))
+	if grid_mi and grid_mi.scale.x != k:
+		grid_mi.scale = Vector3.ONE * k
+	if _key:
+		_key.directional_shadow_max_distance = clampf(dist * 3.0, 30.0, 6000.0)
+
+
+## The dark floor under the scene (shadows fall on it) - off: it floats, as in space.
+func set_ground(on: bool) -> void:
+	if ground_mi == null or not is_instance_valid(ground_mi):
+		ground_mi = MeshInstance3D.new()
+		ground_mi.name = "Ground"
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(1, 1)
+		ground_mi.mesh = pm
+		ground_mi.material_override = ground_material()
+		ground_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sv.add_child(ground_mi)
+	ground_mi.visible = on
+	request()
+
+
+## The floor under `box` (world space): just below it, wide enough for its shadow.
+func place_ground(box3: AABB) -> void:
+	if ground_mi == null or not is_instance_valid(ground_mi) or not ground_mi.visible:
+		return
+	var y := minf(box3.position.y, 0.0) - 0.02 * maxf(1.0, box3.size.length() * 0.01)
+	var w := maxf(box3.size.length() * 4.0, 20.0)
+	var pm := ground_mi.mesh as PlaneMesh
+	if absf(ground_mi.position.y - y) > 1e-4 or absf(pm.size.x - w) > 1e-3 or Vector2(ground_mi.position.x, ground_mi.position.z) != Vector2(box3.get_center().x, box3.get_center().z):
+		ground_mi.position = Vector3(box3.get_center().x, y, box3.get_center().z)
+		pm.size = Vector2.ONE * w
+		request()
+
+
+static var _ground_mat: StandardMaterial3D
+
+
+## The floor's material (the same as Morpheas's studio ground, drawn at the title by CosmosWarm).
+static func ground_material() -> StandardMaterial3D:
+	if _ground_mat == null:
+		_ground_mat = StandardMaterial3D.new()
+		_ground_mat.albedo_color = Color(0.075, 0.07, 0.065)
+		_ground_mat.roughness = 0.95
+	return _ground_mat
+
+
 ## Draw a frame (the scene changed).
 func request() -> void:
 	if not _off and sv:
@@ -286,7 +342,8 @@ func _plain_cursor() -> void:
 
 func update_camera() -> void:
 	pitch = clampf(pitch, -1.55, 1.55)
-	dist = clampf(dist, 0.05, 300.0)
+	dist = clampf(dist, 0.05, 60000.0)   # (out to a generated station's size)
+	_fit_scale()
 	var b := Basis.from_euler(Vector3(pitch, yaw, 0))
 	cam.transform = Transform3D(b, target + b.z * dist)
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL if ortho else Camera3D.PROJECTION_PERSPECTIVE

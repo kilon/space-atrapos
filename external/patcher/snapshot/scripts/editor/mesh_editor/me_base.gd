@@ -22,6 +22,10 @@ const KINDS := ["Vertex", "Edge", "Face"]
 const BIG := 6000
 
 var embedded := false
+## The editor ECurves is a part of (Morpheas: ECurves is its modelling), or null on its own. Hosted, the screen's
+## pieces - the header's actions, the browser, the toolbar, the side panel - sit in the host's panels, and the
+## panel toggles (Ctrl+[ / Ctrl+] / Ctrl+M) are the host's (ecurves_panel). Set before it enters the tree.
+var host: Node = null
 var dirty := false
 ## The open model's res:// path ("": not saved yet).
 var path := ""
@@ -144,7 +148,11 @@ func _small(text: String, tip: String, cb: Callable, toggle := false) -> Button:
 func _compact(b: Button) -> Button:
 	b.text = ""
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.custom_minimum_size = Vector2(32, 30)
+	if host != null:
+		b.custom_minimum_size = Vector2(28, 28)   # (in Morpheas: its small icons, one row)
+		EditorIcons.compact(b, 2)
+	else:
+		b.custom_minimum_size = Vector2(32, 30)
 	return b
 
 
@@ -315,7 +323,10 @@ func _do(name: String, do_it: Callable, undo_it: Callable, nodes := []) -> void:
 
 
 func _push(name: String, undo_it: Callable, redo_it: Callable, nodes := []) -> void:
-	_undo.append({"name": name, "undo": undo_it, "redo": redo_it, "nodes": nodes})
+	# ("base": made on a generator's part - dropped when a rebuild replaces those: base_parts_gone)
+	var on_base := nodes.any(func(n): return is_instance_valid(n) and n is Node and (n as Node).has_meta("morpheas_part")) \
+		or selected_parts().any(func(n): return (n as Node).has_meta("morpheas_part"))
+	_undo.append({"name": name, "undo": undo_it, "redo": redo_it, "nodes": nodes, "base": on_base})
 	if _undo.size() > UNDO_MAX:
 		_drop_entries([_undo.pop_front()])
 	_drop_entries(_redo)

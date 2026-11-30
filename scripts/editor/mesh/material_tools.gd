@@ -58,6 +58,8 @@ func setup(editor: Control) -> void:
 	browser.name = "MaterialBrowser"
 	browser.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	browser.setup(lib, thumbs)
+	var br := browser
+	thumbs.set("gate", func(): return is_instance_valid(br) and br.is_visible_in_tree())   # (made while the materials are shown)
 	browser.picked.connect(pick)
 	browser.activated.connect(func(id): assign_selected(id))
 	browser.action.connect(_action)

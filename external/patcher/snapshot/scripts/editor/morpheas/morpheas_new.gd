@@ -57,6 +57,103 @@ static func build(seed: int, params: Dictionary) -> Dictionary:
 """
 
 
+## A recipe's modifier (Morpheas's Steps: New modifier): it gets the asset's parts and gives them back.
+const MODIFIER_TEMPLATE := """extends RefCounted
+## {LABEL}: a modifier - a step of an asset's recipe (Morpheas's Steps). modify() runs on a worker with
+## the asset's parts so far: each a plain mesh's dictionary - {arrays, material, name, xform, ...} - and
+## gives them back changed, added to, or fewer. `guides`: the scene's named curves (MorpheasGuides:
+## {points, ctrl, closed, n, length}); MorpheasGuides.at(guide, t) - the point t of the way along it.
+## PARAMS are its knobs (name: [default, min, max] / a colour / a bool / [default, [options]] / [text]).
+
+const PARAMS := {
+	"amount": [0.15, 0.0, 2.0],
+	"guide": ["swell"],
+}
+
+
+static func modify(parts: Array, seed: int, params: Dictionary, guides: Dictionary) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var amount: float = params["amount"]
+	var g: Dictionary = guides.get(str(params["guide"]), {})
+	for p in parts:
+		var a: Array = p["arrays"]
+		var vs: PackedVector3Array = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
+		var ns: Variant = a[Mesh.ARRAY_NORMAL]
+		if not ns is PackedVector3Array or (ns as PackedVector3Array).size() != vs.size():
+			continue
+		var x: Transform3D = p["xform"] if p.get("xform") is Transform3D else Transform3D.IDENTITY
+		for i in vs.size():
+			# Each point pushed out along its normal - most near the guide, if there's one.
+			var k := 1.0
+			if not g.is_empty():
+				var w := x * vs[i]
+				var near := INF
+				for q: Vector3 in g["points"]:
+					near = minf(near, q.distance_to(w))
+				k = clampf(1.0 - near / maxf(float(g["length"]) * 0.25, 0.001), 0.0, 1.0)
+			vs[i] += (ns as PackedVector3Array)[i] * amount * k
+		a[Mesh.ARRAY_VERTEX] = vs
+	return parts
+"""
+
+## A recipe's guided part (Morpheas's Steps: New guided part): a part made along a guide curve - a tube
+## following the curve (quads round it, rings along it), added to the asset's parts.
+const GUIDED_TEMPLATE := """extends RefCounted
+## {LABEL}: a guided part - a step of an asset's recipe (Morpheas's Steps) that makes a part from a guide:
+## a tube along the scene's curve named `guide` (draw one in ECurves, name it). modify() runs on a worker
+## with the asset's parts so far ({arrays, material, name, xform, ...}) and gives them back with its own.
+## PARAMS are its knobs (name: [default, min, max] / a colour / a bool / [default, [options]] / [text]).
+
+const PARAMS := {
+	"guide": ["pipe"],
+	"radius": [0.3, 0.01, 20.0],
+	"sides": [10, 3, 32],
+	"material": ["metal", ["metal", "plain", "stone", "glow"]],
+	"tint": Color(0.55, 0.57, 0.6),
+}
+
+
+static func modify(parts: Array, _seed: int, params: Dictionary, guides: Dictionary) -> Array:
+	var g: Dictionary = guides.get(str(params["guide"]), {})
+	var pts: PackedVector3Array = g.get("points", PackedVector3Array())
+	if pts.size() < 2:
+		return parts   # (no such guide yet: nothing added)
+	var r: float = params["radius"]
+	var n: int = params["sides"]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_color(params["tint"])
+	var rings: Array = []
+	var up: Vector3 = g.get("n", Vector3.UP)
+	for i in pts.size():
+		var t := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
+		var side := t.cross(up)
+		if side.length_squared() < 1e-6:
+			side = t.cross(Vector3.RIGHT)
+		side = side.normalized()
+		var top := side.cross(t).normalized()
+		var ring: Array = []
+		for k in n:
+			var a := TAU * k / n
+			ring.append(pts[i] + (side * cos(a) + top * sin(a)) * r)
+		rings.append(ring)
+	for i in rings.size() - 1:
+		for k in n:
+			var k2 := (k + 1) % n
+			var q := [rings[i][k], rings[i][k2], rings[i + 1][k2], rings[i + 1][k]]
+			var mid: Vector3 = (pts[i] + pts[i + 1]) * 0.5
+			for tri in [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]:
+				var nrm: Vector3 = (tri[1] - tri[0]).cross(tri[2] - tri[0]).normalized()
+				var order := [0, 2, 1] if nrm.dot(tri[0] - mid) > 0.0 else [0, 1, 2]   # (Godot's front faces: clockwise from outside)
+				for o in order:
+					st.set_normal((tri[o] - mid).normalized())
+					st.add_vertex(tri[o])
+	parts.append({"arrays": st.commit_to_arrays(), "material": str(params["material"]), "name": "Pipe"})
+	return parts
+"""
+
+
 ## An id from a name: lower case, words joined by "_" (letters, digits).
 static func id_for(label: String) -> String:
 	var out := ""
@@ -93,6 +190,42 @@ static func create(label: String, category := "Custom") -> Dictionary:
 	if not register(entry):
 		return {"error": "couldn't write the registry (data/assets.json)"}
 	return {"id": id, "path": path}
+
+
+## A new modifier for a recipe's steps (`kind`: "modifier" - it changes the parts; "guided" - a part made
+## along a guide) in scripts/world/assets/modifiers/ (through EditTarget): {id, path} or {error}.
+static func create_modifier(label: String, kind := "modifier") -> Dictionary:
+	if not EditTarget.writable():
+		return {"error": "nowhere to save (an exported game: make a mod)"}
+	var base := id_for(label)
+	var id := base
+	var k := 2
+	while FileAccess.file_exists(EditTarget.read_path(MorpheasRecipe.DIR + id + ".gd")):
+		id = "%s_%d" % [base, k]
+		k += 1
+	var path := MorpheasRecipe.DIR + id + ".gd"
+	var text := (GUIDED_TEMPLATE if kind == "guided" else MODIFIER_TEMPLATE).replace("{LABEL}", label.strip_edges())
+	if not _write(path, text):
+		return {"error": "couldn't write " + path}
+	return {"id": id, "path": path}
+
+
+## The modifiers there are (the game's, and the mod's): their res:// paths.
+static func modifiers() -> Array:
+	var out: Array = []
+	var dirs := [MorpheasRecipe.DIR]
+	if EditTarget.is_mod():
+		dirs.append(EditTarget.root() + MorpheasRecipe.DIR.trim_prefix("res://"))
+	for d in dirs:
+		if not DirAccess.dir_exists_absolute(d):
+			continue
+		for f in DirAccess.get_files_at(d):
+			if f.get_extension() == "gd":
+				var p := MorpheasRecipe.DIR + f
+				if not p in out:
+					out.append(p)
+	out.sort()
+	return out
 
 
 ## A copy of adapter `a` (a game's generator) as an asset of your own: {id, path, kit} or {error}.

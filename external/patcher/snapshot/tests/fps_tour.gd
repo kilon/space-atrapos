@@ -538,8 +538,11 @@ func _talos() -> void:
 		mo.view.anim.put("speed", 1.6)
 		mo.view.anim.put("idle", false)
 		await _measure("talos: morpheas, the mammoth walking, its bones drawn")
-	host.show_tool("mesh")
-	await _measure("talos: mesh editor")
+	host.show_tool("mesh")   # (F6: Morpheas's modelling - ECurves in its viewport)
+	if mo:
+		mo.model.ed.add_primitive("box")
+		mo.model.ed.frame_all()
+	await _measure("talos: morpheas modelling (ECurves)")
 	host.show_tool("anim")
 	await _measure("talos: animation editor")
 	host.show_tool("fx")

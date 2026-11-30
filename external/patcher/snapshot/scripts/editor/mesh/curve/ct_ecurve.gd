@@ -17,6 +17,7 @@ const MAX_CONVERT_EDGES := 600   # (traced edges; the sharp mesh edges before tr
 ## an even mesh of quads made between them and readied for editing - then put in its place. A part with
 ## no edges to trace stays a mesh (said so).
 func convert_parts(ps: Array, batch := {}) -> void:
+	ps = ps.filter(func(x): return not (is_instance_valid(x) and x is Node and (x as Node).has_meta("morpheas_part")))   # (a generator's parts: plain meshes, made solids only when asked)
 	var q: Array = get_meta("convert_queue", [])
 	if not _converting():
 		set_meta("convert_done", 0)   # (a new batch: counted from here, for the progress bar)

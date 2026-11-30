@@ -50,7 +50,7 @@ func _row(mi: MeshInstance3D) -> Control:
 		"" if m and m.get_surface_count() == 1 else "s"], 14))
 	var h := HBoxContainer.new()
 	var edit := UI.button("Mesh editor", func(): edit_in_window(mi), 14)
-	EditorIcons.dress(edit, "mesh", EditorIcons.tip("Mesh editor", "", "Opens a copy of this mesh in the mesh editor, over the running game; \"Put in the world\" there puts it on every one of its kind."))
+	EditorIcons.dress(edit, "mesh", EditorIcons.tip("Mesh editor", "", "Opens a copy of this mesh in Morpheas's modelling (ECurves), over the running game; \"Put in the world\" there puts it on every one of its kind."))
 	edit.text = "Mesh editor"
 	h.add_child(edit)
 	if not OS.has_feature("web"):

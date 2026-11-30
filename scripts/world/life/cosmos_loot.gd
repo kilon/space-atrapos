@@ -324,7 +324,7 @@ static func contents_for(body: Node, rng: RandomNumberGenerator) -> Dictionary:
 static func mesh() -> ArrayMesh:
 	if _mesh:
 		return _mesh
-	var arr: Array = LootLook.build()["arrays"]
+	var arr: Array = Recipes.apply_merged("loot", LootLook.build()["arrays"], 0, "Pouch", "loot")   # (generator layers: Recipes - none, as built)
 	_mesh = ArrayMesh.new()
 	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	LodKit.later(_mesh, [arr])   # (its levels of detail - LodKit)

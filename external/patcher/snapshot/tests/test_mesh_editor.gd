@@ -3,12 +3,11 @@ extends TestCase
 ## mode with proportional editing, the mirror modifier, symmetrize, undo, and
 ## saving a glb into a mod (read back with its parts, skeleton and animations).
 
-const SCENE := "res://scenes/editor/mesh_editor.tscn"
+const ECurvesAt := preload("res://tests/ecurves_at.gd")   # (ECurves: Morpheas's modelling)
 
 
 func _editor() -> Control:
-	var ed: Control = load(SCENE).instantiate()
-	tree.root.add_child(ed)
+	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
 	return ed
 
@@ -21,7 +20,8 @@ func _done(ed: Control) -> void:
 func test_builds_headless() -> void:
 	var ed := await _editor()
 	check(ed.view != null and ed.view.sv.world_3d != null, "the 3D view has a world of its own")
-	check(ed.find_children("TalosNav", "", true, false).size() == 1, "the Talos rail is there")
+	check(ed.host != null and ed.host.find_children("TalosNav", "", true, false).size() == 1, "a part of Morpheas, the Talos rail beside it")
+	check(ed.host.get("model").ed == ed and ed.host.panels.is_shown("assets") and ed._left_panel.get_parent().name == "Panel_assets", "its browser Morpheas's Assets panel")
 	check(ed.model != null and ed.parts().is_empty(), "it starts with an empty model")
 	check(not ed.dirty, "nothing to save yet")
 	# a model opens in the background
@@ -50,11 +50,9 @@ func test_builds_headless() -> void:
 	check(ed._all_files.has("res://art/minoan_3d/minoan.glb"), "the characters are listed")
 	await _done(ed)
 	# embedded (the Mod Editor): no rail
-	var e2: Control = load(SCENE).instantiate()
-	e2.embedded = true
-	tree.root.add_child(e2)
+	var e2: Control = ECurvesAt.open(tree, true)
 	await tree.process_frame
-	check(e2.find_children("TalosNav", "", true, false).is_empty(), "embedded: no Talos rail")
+	check(e2.host.find_children("TalosNav", "", true, false).is_empty(), "embedded: no Talos rail")
 	await _done(e2)
 
 
@@ -389,7 +387,7 @@ func test_menu_mouse_panels_outline() -> void:
 		check(absf(float(ed.view.yaw) - yaw0) > 0.01, "the view turned")
 	check(ed.part == q, "a drag doesn't change the selection")
 	# The panels: splits to drag.
-	check(ed.find_children("Split_*", "SplitContainer", true, false).size() >= 3, "the panels resize by their dividers")
+	check(ed.host.find_children("*", "SplitContainer", true, false).size() >= 3, "the panels resize by their dividers (Morpheas's)")
 	# The models list: pictures or paths.
 	ed.set_list_view("details")
 	check(ed._files.max_columns == 1, "details: one column of paths")
@@ -820,20 +818,20 @@ func test_panels_collapse_and_view_maximises() -> void:
 	var ed := await _editor()
 	var box: Node = ed._edit_box.get_parent()
 	check_eq(box.get_child(0), ed._edit_box, "edit mesh first in the right panel")
+	var P: MorpheasPanels = ed.host.panels
+	# (a part of Morpheas: Ctrl+[ / Ctrl+] / Ctrl+M are its panels' - the assets, the tools, the viewport)
 	ed.set_left_panel(false)
-	check(not ed._left_panel.visible and ed._right_panel.visible, "the left panel alone collapsed")
+	check(not P.is_shown("assets") and P.is_shown("tools"), "the left panel (the assets) alone collapsed")
 	ed.set_right_panel(false)
-	check(not ed._right_panel.visible, "and the right one")
+	check(not P.is_shown("tools"), "and the right one (the tools)")
 	ed.set_left_panel(true)
 	ed.set_right_panel(true)
-	check(ed._left_panel.visible and ed._right_panel.visible, "both back")
+	check(P.is_shown("assets") and P.is_shown("tools"), "both back")
 	ed.set_maximized(true)
-	check(not ed._left_panel.visible and not ed._right_panel.visible and not ed._toolbar.visible and not ed._header.visible, "maximised: only the view")
-	var rail := ed.find_child("TalosNav", true, false) as Control
-	check(rail == null or not rail.visible, "Talos's rail hidden too")
-	check(ed._max_btn.is_visible_in_tree(), "its button still there, to come back")
+	check(P.maxed == "preview" and P.is_shown("preview") and not P.is_shown("assets") and not P.is_shown("tools") and not P.is_shown("code"), "maximised: only the viewport")
+	check(not ed._max_btn.visible and not ed._left_btn.visible, "the panels' own buttons (no ECurves corner buttons)")
 	ed.set_maximized(false)
-	check(ed._left_panel.visible and ed._toolbar.visible and ed._header.visible and (rail == null or rail.visible), "restored: everything back")
+	check(P.maxed == "" and P.is_shown("assets") and P.is_shown("tools"), "restored: everything back")
 	await _done(ed)
 
 
@@ -896,19 +894,18 @@ func test_grab_near_a_selected_point() -> void:
 	await _done(ed)
 
 
-## A side panel dragged well past its smallest size collapses; its toggle brings it back.
+## The browser (the Assets panel) has a smallest size; its toggle (Ctrl+[) hides it and brings it back.
 func test_panel_collapses_when_dragged_past() -> void:
 	var ed := await _editor()
 	ed.set_left_panel(true)
 	ed.set_right_panel(true)
 	await tree.process_frame
-	# (the mouse can't be moved headless: the checks are on the rule itself)
 	var lp: Control = ed._left_panel
 	check(lp.get_combined_minimum_size().x > ed.COLLAPSE_PAST, "the left panel has a smallest size")
 	ed.set_left_panel(false)
-	check(not lp.visible and not ed._left_btn.button_pressed, "collapsed: hidden, its toggle off")
+	check(not lp.is_visible_in_tree(), "collapsed: hidden")
 	ed.set_left_panel(true)
-	check(lp.visible, "its toggle brings it back")
+	check(lp.is_visible_in_tree(), "its toggle brings it back")
 	await _done(ed)
 
 

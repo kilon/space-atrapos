@@ -4,14 +4,13 @@ extends TestCase
 ## it's drawn; saved, the game merges it into the body (its look, its animation); added in
 ## the T-pose, it's saved back in the character's own pose.
 
-const SCENE := "res://scenes/editor/mesh_editor.tscn"
+const ECurvesAt := preload("res://tests/ecurves_at.gd")   # (ECurves: Morpheas's modelling)
 const TPose := preload("res://scripts/editor/mesh/tpose.gd")
 const MeshIO := preload("res://scripts/editor/mesh/mesh_io.gd")
 
 
 func _pirate() -> Control:
-	var ed: Control = load(SCENE).instantiate()
-	tree.root.add_child(ed)
+	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
 	check(ed.open_now("res://art/pirate_3d/pirate.glb"), "the pirate opens")
 	return ed

@@ -4,13 +4,12 @@ extends TestCase
 ## Materials tab, the MATERIAL panel (a character's material: only colour, metal, roughness and
 ## glow), giving materials to surfaces and to selected faces, undo, saving into a mod.
 
-const SCENE := "res://scenes/editor/mesh_editor.tscn"
+const ECurvesAt := preload("res://tests/ecurves_at.gd")   # (ECurves: Morpheas's modelling)
 const Lib := preload("res://scripts/editor/mesh/material_library.gd")
 
 
 func _editor() -> Control:
-	var ed: Control = load(SCENE).instantiate()
-	tree.root.add_child(ed)
+	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
 	return ed
 
@@ -263,8 +262,7 @@ func test_tab_builds_with_tooltips() -> void:
 ## The MATERIAL panel follows what's picked: edit mode - the selected faces' surface; object mode - the
 ## surface clicked on.
 func test_panel_follows_the_selection() -> void:
-	var ed: Control = load("res://scenes/editor/mesh_editor.tscn").instantiate()
-	tree.root.add_child(ed)
+	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
 	check(ed.open_now("res://art/pirate_3d/pirate.glb"), "the pirate opens")
 	var body: MeshInstance3D = ed.parts()[0]
@@ -304,8 +302,7 @@ func test_panel_follows_the_selection() -> void:
 
 ## Select island by material: from a face, every joined face of the same material - none of another.
 func test_select_island_by_material() -> void:
-	var ed: Control = load("res://scenes/editor/mesh_editor.tscn").instantiate()
-	tree.root.add_child(ed)
+	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
 	check(ed.open_now("res://art/pirate_3d/pirate.glb"), "the pirate opens")
 	var body: MeshInstance3D = ed.parts()[0]

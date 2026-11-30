@@ -16,7 +16,6 @@ const TRACK_FOR := {
 	"res://scenes/ui/main_menu.tscn": "menu",
 	"res://scenes/editor/editor.tscn": "menu",
 	"res://scenario_editor.tscn": "menu",
-	"res://scenes/editor/mesh_editor.tscn": "menu",
 	"res://scenes/editor/anim_editor.tscn": "menu",
 	"res://scenes/editor/mod_editor.tscn": "menu",
 	"res://scenes/editor/patcher.tscn": "menu",

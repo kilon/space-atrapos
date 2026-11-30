@@ -2,14 +2,13 @@ extends TestCase
 ## Shared by the Curve modeling tests (test_curve_*.gd): the editor opened and closed, curves and solids made
 ## the quick way, the overview's rows, the mouse.
 
-const SCENE := "res://scenes/editor/mesh_editor.tscn"
+const ECurvesAt := preload("res://tests/ecurves_at.gd")   # (ECurves: Morpheas's modelling)
 const CT := preload("res://scripts/editor/mesh/curve_tools.gd")
 const Shapes := preload("res://scripts/editor/mesh/shapes.gd")
 
 
 func _editor() -> Control:
-	var ed: Control = load(SCENE).instantiate()
-	tree.root.add_child(ed)
+	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
 	await tree.process_frame
 	return ed

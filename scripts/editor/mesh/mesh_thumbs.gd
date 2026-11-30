@@ -26,6 +26,8 @@ var _pivot: Node3D
 var _strip: Image
 var _frame := 0
 var _wait := 0
+## While it says false (the list they're for isn't shown), no new turntable is started (the queue kept).
+var gate: Callable
 
 
 func _ready() -> void:
@@ -77,7 +79,20 @@ func ask_now(key: String, maker: Callable) -> void:
 	_enqueue(key, maker, "")
 
 
+var _saves: Array = []   # (previews being written to disk: waited for)
+
+
+static func _done_task(t: int) -> bool:
+	if WorkerThreadPool.is_task_completed(t):
+		WorkerThreadPool.wait_for_task_completion(t)
+		return true
+	return false
+
+
 func _exit_tree() -> void:
+	for t in _saves:
+		WorkerThreadPool.wait_for_task_completion(t)
+	_saves.clear()
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
@@ -189,6 +204,8 @@ func _process(_dt: float) -> void:
 	if _busy == "":
 		if _queue.is_empty():
 			return
+		if gate.is_valid() and not gate.call():
+			return   # (its list not shown: none made - each new one's first picture compiles its look, a hitch)
 		var q: Array = _queue.pop_front()
 		_busy = q[0]
 		_busy_disk = q[2]
@@ -240,9 +257,12 @@ func _process(_dt: float) -> void:
 	_model = null
 	_busy = ""
 	if _busy_disk != "":
-		_strip.save_png(_busy_disk)
+		var img2 := _strip
+		var to := _busy_disk
+		_saves.append(WorkerThreadPool.add_task(func(): img2.save_png(to), false, "mesh editor: a preview saved"))   # (a PNG's encoding: tens of ms - never in the frame)
 	_mem[key] = _cut(ImageTexture.create_from_image(_strip))
 	_strip = null
+	_saves = _saves.filter(func(t): return not _done_task(t))
 	made.emit(key, _mem[key][0])
 
 

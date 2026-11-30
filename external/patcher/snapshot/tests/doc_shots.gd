@@ -6,7 +6,7 @@ extends SceneTree
 ##   godot --path . -s tests/doc_shots.gd -- [shot ids...] --out=DIR
 ## (no ids: every shot).
 
-const ALL := ["space3d", "space3d_ground", "space3d_foot", "space3d_sunset", "space3d_rays", "space3d_storm", "space3d_snow", "space3d_town", "space3d_town_night", "space3d_people", "space3d_inside", "space3d_climb", "space3d_road", "space3d_bridge", "space3d_dungeon", "space3d_cave", "space3d_fight", "space3d_monster", "space3d_mining", "space3d_dig", "space3d_digging", "space3d_building", "space3d_vein", "space3d_underwater", "space3d_river", "space3d_underwater_up", "space3d_pad", "space3d_hangar", "space3d_port", "space3d_trader", "map3d", "galaxy3d", "planet3d", "town_plan3d", "space3d_start", "space3d_field", "space3d_logistics", "space3d_trespass", "space3d_fined", "space3d_fined_city", "morpheas", "morpheas_inspect", "morpheas_debug", "morpheas_bones", "morpheas_shaders", "morpheas_textures"]
+const ALL := ["space3d", "space3d_ground", "space3d_foot", "space3d_sunset", "space3d_rays", "space3d_storm", "space3d_snow", "space3d_town", "space3d_town_night", "space3d_people", "space3d_inside", "space3d_climb", "space3d_road", "space3d_bridge", "space3d_dungeon", "space3d_cave", "space3d_fight", "space3d_monster", "space3d_mining", "space3d_dig", "space3d_digging", "space3d_building", "space3d_vein", "space3d_underwater", "space3d_river", "space3d_underwater_up", "space3d_pad", "space3d_hangar", "space3d_port", "space3d_trader", "map3d", "galaxy3d", "planet3d", "town_plan3d", "space3d_start", "space3d_field", "space3d_logistics", "space3d_trespass", "space3d_fined", "space3d_fined_city", "morpheas", "morpheas_inspect", "morpheas_debug", "morpheas_bones", "morpheas_shaders", "morpheas_textures", "morpheas_model", "morpheas_recipe"]
 
 var galaxy: Node
 var save: Node
@@ -58,7 +58,7 @@ func _run() -> void:
 		await _maps3d()
 	if _any(["planet3d", "town_plan3d"]):
 		await _planet_map3d()
-	if _any(["morpheas", "morpheas_inspect", "morpheas_debug", "morpheas_bones", "morpheas_shaders", "morpheas_textures"]):
+	if _any(["morpheas", "morpheas_inspect", "morpheas_debug", "morpheas_bones", "morpheas_shaders", "morpheas_textures", "morpheas_model", "morpheas_recipe"]):
 		await _morpheas()
 	await _set_scene(null)
 	print("DOC SHOTS: " + ",".join(_done))
@@ -1657,6 +1657,7 @@ func _morpheas() -> void:
 		if c.get_line(i).begins_with("static func _athens("):
 			at = i
 	m.code.goto_line(at + 6)
+	m.model.ed.set_left_tab("code")   # (the browser on the generators)
 	await _snap("morpheas", 1.0)
 	if "morpheas_inspect" in _want:
 		var hit: Dictionary = m.view.pick(m.view.size * Vector2(0.5, 0.52))
@@ -1757,3 +1758,90 @@ func _morpheas() -> void:
 		for i in 30:
 			await process_frame
 		await _snap("morpheas_textures", 1.0)
+	if "morpheas_model" in _want:
+		# Modelling: the Athenian ship's build in ECurves' scene, a solid of yours on it picked; the models in the browser.
+		m.mats.show_2d(false)
+		var ship_src: String = str((m.adapters.filter(func(a): return a["id"] == "ship")[0] as Dictionary)["source"])
+		for l in m.code.breakpoints_of(ship_src):
+			m.code.set_breakpoint(ship_src, l, false)   # (the debugger's shot's breakpoint gone: the build runs through)
+		m.debug_on = false
+		m.emp = "athens"
+		m.select("ship")
+		m.params["size"] = "big"
+		m.request_build(0.0)
+		for i in 10:
+			await process_frame
+		for i in 600:
+			await process_frame
+			if done.call():
+				break
+		# the build's parts in ECurves' scene (its collection in the overview), a solid of yours on the hull
+		var ed: Node = m.model.ed
+		m.focus("model")
+		ed.set_left_tab("models")   # (the models' pictures drawn meanwhile)
+		var hull: MeshInstance3D = m.model.base_parts()[0]
+		var hb: AABB = hull.global_transform * hull.get_aabb()
+		ed.add_primitive("cylinder")
+		var mine: MeshInstance3D = ed.part
+		mine.scale = Vector3(hb.size.x * 0.12, hb.size.y * 0.5, hb.size.x * 0.12)
+		mine.global_position = Vector3(hb.get_center().x, hb.end.y - hb.size.y * 0.1, hb.get_center().z - hb.size.z * 0.12)
+		mine.name = "Mast"
+		ed._fill_parts()
+		for i in 1500:
+			await process_frame   # (the models' pictures in: made while the list is shown)
+			var th: Node = ed._thumbs
+			if i > 120 and th != null and th._queue.is_empty() and str(th._busy) == "":
+				break
+		ed.view.yaw = 0.9
+		ed.view.pitch = -0.42
+		ed.frame_all()
+		ed.select_part(mine)
+		for i in 30:
+			await process_frame
+		await _snap("morpheas_model", 1.0)
+		ed.dirty = false
+	if "morpheas_recipe" in _want:
+		# A recipe: the Athenian ship, a box of yours, studs scattered over everything and the whole bent up -
+		# its hull following a hand-drawn outline (a guide); the Steps tab listing it.
+		m.mats.show_2d(false)
+		m.debug_on = false
+		m.emp = "athens"
+		m.select("ship")
+		m.params["size"] = "small"
+		m.seed = 119466
+		m._seed_box.set_value_no_signal(m.seed)
+		m.request_build(0.0)
+		for i in 10:
+			await process_frame
+		for i in 600:
+			await process_frame
+			if done.call():
+				break
+		var red: Node = m.model.ed
+		var box: MeshInstance3D = red.add_primitive("box")
+		box.scale = Vector3(2, 0.6, 3)
+		box.position = Vector3(0, 2.2, 3)
+		red.curve_tools.add_curve({"kind": "spline", "ctrl": PackedVector3Array([Vector3(0, 0, -13), Vector3(2.5, 0, -7), Vector3(5.5, 0, 0), Vector3(3.5, 0, 6), Vector3(1.8, 0, 11)]), "closed": false, "n": Vector3.UP, "name": "outline"})
+		var si: int = m.recipe.add_code("res://scripts/world/assets/modifiers/scatter_studs.gd")
+		m.recipe.set_param(si, "over", "surface")
+		m.recipe.set_param(si, "count", 160)
+		m.recipe.set_param(si, "size", 0.35)
+		var bi: int = m.recipe.add_code("res://scripts/world/assets/modifiers/bend_along.gd")
+		m.recipe.set_param(bi, "bend", 30.0)
+		m.recipe.set_param(bi, "taper", 0.7)
+		m.model.set_stage("code")
+		(m.find_child("ToolTabs", true, false) as TabContainer).current_tab = 2
+		m.steps_panel._pick(bi)
+		for i in 900:
+			await process_frame
+			if i > 30 and done.call() and not m.recipe.busy():
+				break
+		red.view.yaw = 0.9
+		red.view.pitch = -0.32
+		m.view.frame()
+		red.view.dist *= 0.62   # (the ship's length across most of the view)
+		red.view.update_camera()
+		for i in 30:
+			await process_frame
+		await _snap("morpheas_recipe", 1.0)
+		red.dirty = false

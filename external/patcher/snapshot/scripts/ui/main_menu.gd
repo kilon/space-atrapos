@@ -265,16 +265,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-## Talos's scripts and scenes loaded in the background a few seconds after the title shows (its mesh
-## editor - what Talos opens on - is thousands of lines: ~0.4 s compiled in the foreground), so the
-## first click on Talos finds them ready. Not in a browser (loading scripts on threads there stalls).
+## Talos's scripts and scenes loaded in the background a few seconds after the title shows (Morpheas - what
+## Talos opens on - with its modelling, ECurves, is thousands of lines: ~0.4 s compiled in the foreground), so
+## the first click on Talos finds them ready. Not in a browser (loading scripts on threads there stalls).
 func _warm_talos() -> void:
 	if Settings.on_web() or DisplayServer.get_name() == "headless":
 		return
 	await get_tree().create_timer(3.0).timeout
 	if not is_inside_tree():
 		return
-	for path in [EDITOR_SCENE, "res://scenes/editor/mesh_editor.tscn"]:
+	for path in [EDITOR_SCENE, TalosNav.SCENES["morpheas"]]:
 		if not ResourceLoader.has_cached(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			ResourceLoader.load_threaded_request(path, "", true)
 

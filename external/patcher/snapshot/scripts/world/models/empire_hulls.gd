@@ -21,6 +21,10 @@ extends RefCounted
 ## two variants; each is one mesh (+ its glass), made on a worker (`warm`),
 ## shared by every ship of its kind and scaled to the ship. Built in unit
 ## space - the nose at z -1, the nozzles at +1 - then to its nominal size.
+## Its hull follows a hand-drawn outline when Morpheas gives one (the guide
+## "outline": the ship seen from above, metres at its nominal size - each
+## fuselage section's half width read off it; none: as always). Recipes
+## registered as layers of "ship" (Recipes.apply) go on every design made.
 
 const SMALL := 13.0            # the nominal half length (m) a design's seams and marks are made for
 const BIG := 40.0
@@ -76,8 +80,33 @@ static func _start(emp: String, big: bool, v: int) -> Dictionary:
 	var entry := {"task": -1, "out": [], "mesh": null, "glass": null}
 	_cache[k] = entry
 	var out: Array = entry["out"]
-	entry["task"] = Jobs.add(func(): out.append_array(build(emp, big, v)), false, "ship design")
+	entry["task"] = Jobs.add(func(): out.append_array(_layered(build(emp, big, v), emp, big, v)), false, "ship design")
 	return entry
+
+
+## A design with the recipes registered as layers of "ship" applied (Recipes.apply - none: as built): the
+## hull and its glass back as they were named, the parts the layers add after them ([arrays, material]...).
+static func _layered(b: Array, emp: String, big: bool, v: int) -> Array:
+	if not Recipes.has_layers("ship"):
+		return b
+	var parts := Recipes.apply("ship", [{"arrays": b[0], "material": "hull:" + emp, "name": "Hull"}, {"arrays": b[1], "material": "glass", "name": "Glass"}],
+		v, {"emp": emp, "big": big})
+	var hull: Array = []
+	var glass: Array = []
+	var extra: Array = []
+	for p in parts:
+		match str(p.get("path", "")):
+			"Hull":
+				hull.append(p)
+			"Glass":
+				glass.append(p)
+			_:
+				extra.append([Recipes.arrays_of([p]), p.get("material", "plain")])
+	var none := []
+	none.resize(Mesh.ARRAY_MAX)
+	none[Mesh.ARRAY_VERTEX] = PackedVector3Array()
+	var h: Array = Recipes.arrays_of(hull) if not hull.is_empty() else b[0]   # (the hull hidden by a layer: kept - a ship has a body)
+	return [h, Recipes.arrays_of(glass) if not glass.is_empty() else none, extra]
 
 
 static func _meshes(emp: String, big: bool, v: int) -> Array:
@@ -87,6 +116,15 @@ static func _meshes(emp: String, big: bool, v: int) -> Array:
 		e["task"] = -1
 	if e["mesh"] == null:
 		var out: Array = e["out"]
+		if out.size() > 2:   # (a layer's parts: their meshes and materials)
+			var extra: Array = []
+			for x in out[2]:
+				if (x[0][Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+					continue
+				var xm := ArrayMesh.new()
+				xm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, x[0])
+				extra.append([xm, MorpheasAdapters.material(x[1])])
+			e["extra"] = extra
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out[0])
 		m.set_meta("verts", out[0][Mesh.ARRAY_VERTEX])   # (its shape, for the rooms inside it: CosmosNpcInterior)
@@ -97,7 +135,7 @@ static func _meshes(emp: String, big: bool, v: int) -> Array:
 			g.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out[1])
 			g.set_meta("hull_verts", out[1][Mesh.ARRAY_VERTEX])   # (its canopy solid too: CosmosHullGrid)
 			e["glass"] = g
-	return [e["mesh"], e["glass"]]
+	return [e["mesh"], e["glass"], e.get("extra", [])]
 
 
 ## True once every design a ship of `empire` and `kind` could wear is made
@@ -146,6 +184,12 @@ static func place(root: Node3D, empire: String, kind: String, reach: float, seed
 		gl.material_override = EmpireKit.glass()
 		gl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(gl)
+	for x in ms[2]:   # (the parts a generator layer added - Recipes)
+		var xi := MeshInstance3D.new()
+		xi.name = "Layer%d" % holder.get_child_count()
+		xi.mesh = x[0]
+		xi.material_override = x[1]
+		holder.add_child(xi)
 	var out: Array = []
 	for e in engines(emp, big, v):
 		out.append(Vector3(e[0], e[1], 1.02) * reach)
@@ -222,10 +266,33 @@ static func _fuselage(m: EmpireKit.Mesher, secs: Array, zones: Array, band_at :=
 
 static func _secs(big: bool, w := 1.0, h := 1.0) -> Array:
 	if big:
-		return [[-1.0, 0.03 * w, 0.02 * h, -0.03 * h, 0.015], [-0.8, 0.12 * w, 0.08 * h, -0.08 * h, 0.05], [-0.45, 0.2 * w, 0.14 * h, -0.12 * h, 0.06],
-			[0.3, 0.22 * w, 0.15 * h, -0.13 * h, 0.06], [0.62, 0.2 * w, 0.13 * h, -0.12 * h, 0.06], [0.78, 0.15 * w, 0.1 * h, -0.09 * h, 0.05]]
-	return [[-1.0, 0.012 * w, 0.008 * h, -0.016 * h, 0.006], [-0.72, 0.065 * w, 0.045 * h, -0.045 * h, 0.028], [-0.3, 0.115 * w, 0.085 * h, -0.07 * h, 0.04],
-		[0.2, 0.135 * w, 0.095 * h, -0.08 * h, 0.042], [0.58, 0.12 * w, 0.085 * h, -0.07 * h, 0.04], [0.78, 0.09 * w, 0.065 * h, -0.055 * h, 0.03]]
+		return _outlined(big, [[-1.0, 0.03 * w, 0.02 * h, -0.03 * h, 0.015], [-0.8, 0.12 * w, 0.08 * h, -0.08 * h, 0.05], [-0.45, 0.2 * w, 0.14 * h, -0.12 * h, 0.06],
+			[0.3, 0.22 * w, 0.15 * h, -0.13 * h, 0.06], [0.62, 0.2 * w, 0.13 * h, -0.12 * h, 0.06], [0.78, 0.15 * w, 0.1 * h, -0.09 * h, 0.05]])
+	return _outlined(big, [[-1.0, 0.012 * w, 0.008 * h, -0.016 * h, 0.006], [-0.72, 0.065 * w, 0.045 * h, -0.045 * h, 0.028], [-0.3, 0.115 * w, 0.085 * h, -0.07 * h, 0.04],
+		[0.2, 0.135 * w, 0.095 * h, -0.08 * h, 0.042], [0.58, 0.12 * w, 0.085 * h, -0.07 * h, 0.04], [0.78, 0.09 * w, 0.065 * h, -0.055 * h, 0.03]])
+
+
+## The sections' half widths from a hand-drawn outline (Morpheas's guide "outline": the ship from above, in
+## metres at its nominal size - the curve's widest point across at each section's z), their chamfers kept
+## inside them. No outline (the game, always): the sections as they are.
+static func _outlined(big: bool, secs: Array) -> Array:
+	var g := MorpheasGuides.curve("outline")
+	if g.is_empty():
+		return secs
+	var s := BIG if big else SMALL
+	var pts: PackedVector3Array = g.get("points", PackedVector3Array())
+	for sec: Array in secs:
+		var z := float(sec[0]) * s
+		var hw := -1.0
+		for i in range(1, pts.size()):
+			var a := pts[i - 1]
+			var b := pts[i]
+			if (a.z - z) * (b.z - z) <= 0.0 and absf(b.z - a.z) > 1e-6:
+				hw = maxf(hw, absf(lerpf(a.x, b.x, (z - a.z) / (b.z - a.z))))
+		if hw > 0.0:
+			sec[1] = maxf(hw / s, 0.002)
+			sec[4] = minf(float(sec[4]), float(sec[1]) * 0.45)
+	return secs
 
 
 ## The canopy: a blister of glass over the bow (dark under it), its frame.

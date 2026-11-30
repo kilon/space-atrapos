@@ -63,7 +63,8 @@ func _build() -> void:
 	header.add_child(_btn("Undo", "undo", "Ctrl+Z", "Takes back the last edit (in edit mode: the last edit of the solid's mesh).", undo))
 	header.add_child(_btn("Redo", "redo", "Ctrl+Y", "Does again what Undo took back.", redo))
 	header.add_child(EditorIcons.docs_button(self, "mesh"))
-	col.add_child(header)
+	if host == null:
+		col.add_child(header)   # (hosted: the host takes its actions into its own header - ecurves_take)
 	_header = header
 	_col = col
 
@@ -87,7 +88,7 @@ func _build() -> void:
 	view = MeshView.new()
 	view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	view.custom_minimum_size = Vector2(320, 240)
+	view.custom_minimum_size = Vector2(320, 240) if host == null else Vector2(240, 180)
 	view.tooltip_text = ""
 	view.clip_contents = true   # (its lines - an axis, the gizmo, the knife - kept inside the view)
 	view.gui_input.connect(_view_input)
@@ -206,17 +207,11 @@ func _build_left() -> Control:
 	lower.add_theme_constant_override("separation", 3)
 	split.add_child(lower)
 	var mh := HBoxContainer.new()
+	mh.name = "LeftTabs"
 	for t in [["models", "mesh", "Models", "The game's models (the characters, art/*_3d/, first) and every .glb, .gltf, .obj and mesh resource\nin the game (and your mod) - and yours. Double-click one to open it; hover one: its picture, big."],
 			["shapes", "m_shapes", "Primitives", "The primitive solids of ECurve objects - box, cylinder, prism, cone, sphere, torus: double-click\none to add it, or drag it into the view. Each is made of its edges: reshape them and it follows."],
 			["materials", "m_materials", "Material library", "Every material: the open model's, the characters', the game's looks and your own, as balls.\nClick one to edit it (the MATERIAL panel), double-click it to give it to the selected surface\nor faces, or drag it onto a surface in the view.", "Materials"]]:
-		var tb := UI.button("", func(): pass, 14)
-		tb.toggle_mode = true
-		tb.focus_mode = Control.FOCUS_NONE
-		EditorIcons.dress(tb, t[1], EditorIcons.tip(t[2], "", t[3]), t[4] if t.size() > 4 else t[2])
-		tb.name = "Tab_" + t[0]
-		tb.pressed.connect(func(): set_left_tab(t[0]))
-		_tab_btns[t[0]] = tb
-		mh.add_child(tb)
+		mh.add_child(_left_tab_button(t[0], t[1], t[2], t[3], t[4] if t.size() > 4 else t[2]))
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mh.add_child(gap)
@@ -310,6 +305,43 @@ func _build_left() -> Control:
 	_parts.visible = false   # (collections and solids: in the overview now - this list kept for its state)
 	lower.add_child(_parts)
 	return split
+
+
+## A tab button of the left browser: `id`'s icon (and its word, on its own - hosted: the icon only).
+func _left_tab_button(id: String, icon: String, title: String, help: String, label: String) -> Button:
+	var tb := UI.button("", func(): pass, 14)
+	tb.toggle_mode = true
+	tb.focus_mode = Control.FOCUS_NONE
+	EditorIcons.dress(tb, icon, EditorIcons.tip(title, "", help), label)
+	if host != null:
+		EditorIcons.small(tb, icon, tb.tooltip_text)
+	tb.name = "Tab_" + id
+	tb.pressed.connect(func(): set_left_tab(id))
+	_tab_btns[id] = tb
+	return tb
+
+
+## A tab of the host's in the left browser (Morpheas: its generators): its button `at` among the tabs,
+## `content` shown under them in place of the models while it's picked (set_left_tab). Again with the same
+## id (a live rebuild): the old one replaced.
+func add_left_tab(id: String, icon: String, title: String, help: String, content: Control, at := 0) -> void:
+	if _models_box == null:
+		return
+	var extra: Dictionary = get_meta("extra_tabs", {})
+	if extra.has(id) and is_instance_valid(extra[id]):
+		(extra[id] as Node).queue_free()
+	if _tab_btns.has(id) and is_instance_valid(_tab_btns[id]):
+		(_tab_btns[id] as Node).queue_free()
+	var mh := (_tab_btns["models"] as Control).get_parent()
+	var tb := _left_tab_button(id, icon, title, help, title)
+	mh.add_child(tb)
+	mh.move_child(tb, at)
+	content.visible = left_tab == id
+	var left := _models_box.get_parent()
+	left.add_child(content)
+	left.move_child(content, _models_box.get_index() + 1)
+	extra[id] = content
+	set_meta("extra_tabs", extra)
 
 
 ## The ECurve conversion's progress, at the foot of the left panel (outside the view): a bar and what's
@@ -418,13 +450,21 @@ func _wire_button() -> Button:
 
 ## The Wireframe button beside Preview in game - put in when missing (a toolbar built before it was
 ## added, by a live update: there at once, no restart).
+## A toolbar button by its name (hosted, the toolbar sits in the host's viewport panel: looked for there).
+func _tool_btn(n: String) -> Button:
+	var b: Node = _toolbar.find_child(n, true, false) if _toolbar != null and is_instance_valid(_toolbar) else null
+	if b == null:
+		b = find_child(n, true, false)
+	return b as Button
+
+
 func _ensure_wire_button() -> void:
-	var pv := find_child("PreviewInGame", true, false)
+	var pv := _tool_btn("PreviewInGame")
 	if pv == null:
 		return
 	set_meta("wire_btn_ok", true)
 	(pv as Button).text = ""   # (icons only, a live update too)
-	var wb := find_child("Wireframe", true, false)
+	var wb := _tool_btn("Wireframe")
 	if wb != null:
 		(wb as Button).text = ""
 		(wb as Button).icon = EditorIcons.get_icon("m_cv_wire")
@@ -441,7 +481,7 @@ func wire_on() -> bool:
 
 func toggle_wire() -> void:
 	set_meta("wire_on", not wire_on())
-	var b = find_child("Wireframe", true, false)
+	var b = _tool_btn("Wireframe")
 	if b is Button:
 		(b as Button).set_pressed_no_signal(wire_on())
 	set_meta("wire_sig", 0)

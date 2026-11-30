@@ -5,15 +5,14 @@ extends TestCase
 ## too (saved back in the character's own pose); saved, the game merges them into the body
 ## and they move with its animations.
 
-const SCENE := "res://scenes/editor/mesh_editor.tscn"
+const ECurvesAt := preload("res://tests/ecurves_at.gd")   # (ECurves: Morpheas's modelling)
 const TPose := preload("res://scripts/editor/mesh/tpose.gd")
 const MeshIO := preload("res://scripts/editor/mesh/mesh_io.gd")
 
 
 ## (the automaton by default: the pirate may have an override for a moment while another test runs)
 func _open(path := "res://art/player_3d/player.glb") -> Control:
-	var ed: Control = load(SCENE).instantiate()
-	tree.root.add_child(ed)
+	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
 	check(ed.open_now(path), "the character opens")
 	return ed

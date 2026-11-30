@@ -443,9 +443,9 @@
 		"fps": 2085.8,
 		"p95_ms": 0.54
 	},
-	"talos: mesh editor": {
-		"fps": 1253.0,
-		"p95_ms": 0.9
+	"talos: morpheas modelling (ECurves)": {
+		"fps": 460.0,
+		"p95_ms": 2.5
 	},
 	"talos: patch notes, infographic animating": {
 		"fps": 945.0,
