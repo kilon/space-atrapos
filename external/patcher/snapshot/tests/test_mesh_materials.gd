@@ -270,7 +270,7 @@ func test_panel_follows_the_selection() -> void:
 	var body: MeshInstance3D = ed.parts()[0]
 	ed.select_part(body)
 	ed.enter_edit(true)
-	for i in 300:
+	for i in patience(300):   # (a wait: longer under load)
 		if ed.mode == "edit":
 			break
 		await tree.process_frame
@@ -293,7 +293,7 @@ func test_panel_follows_the_selection() -> void:
 	check_eq(ed._surface_index(), gold, "a gold face selected: the panel shows the gold")
 	# object mode: the surface under the click
 	ed.toggle_edit()
-	for i in 100:
+	for i in patience(100):   # (a wait: longer under load)
 		if ed.mode == "object":
 			break
 		await tree.process_frame
@@ -311,7 +311,7 @@ func test_select_island_by_material() -> void:
 	var body: MeshInstance3D = ed.parts()[0]
 	ed.select_part(body)
 	ed.enter_edit(true)
-	for i in 300:
+	for i in patience(300):   # (a wait: longer under load)
 		if ed.mode == "edit":
 			break
 		await tree.process_frame

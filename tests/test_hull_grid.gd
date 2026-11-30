@@ -21,7 +21,7 @@ func _cosmos() -> Cosmos:
 	var c: Cosmos = load(Cosmos.SCENE).instantiate()
 	tree.root.add_child(c)
 	var t0 := Time.get_ticks_msec()
-	while not c.build_settled() and Time.get_ticks_msec() - t0 < 30000:
+	while not c.build_settled() and Time.get_ticks_msec() - t0 < patience(30000):
 		await tree.process_frame
 	c.dry_run = true
 	return c
@@ -180,7 +180,7 @@ func test_grids_of_every_design() -> void:
 			s.setup("trader", null, 3, emp, hk)
 			var g := CosmosHullGrid.of(s)
 			var t0 := Time.get_ticks_msec()
-			while g == null and Time.get_ticks_msec() - t0 < 30000:
+			while g == null and Time.get_ticks_msec() - t0 < patience(30000):
 				await tree.process_frame
 				g = CosmosHullGrid.of(s)
 			var tag := "%s %s" % [emp, hk]
@@ -355,7 +355,7 @@ func _walk_in(emp: String) -> void:
 		var tag := "%s %s" % [emp, hk]
 		var inn := x.make_interior()
 		var t0 := Time.get_ticks_msec()
-		while not inn.built and Time.get_ticks_msec() - t0 < 10000:
+		while not inn.built and Time.get_ticks_msec() - t0 < patience(10000):
 			await tree.process_frame
 		var g := CosmosHullGrid.of(x)
 		var foot := inn.to_global(inn.foot)

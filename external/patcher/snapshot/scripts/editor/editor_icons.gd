@@ -60,7 +60,7 @@ static func get_icon(name: String) -> Texture2D:
 
 
 ## Every icon's name (warm(): painted ahead, in the background).
-const NAMES := ["ui_industry", "ui_journal", "ui_cargo", "ui_tech", "ui_codex", "ui_guide", "ui_system", "ui_galaxy", "save", "reload", "undo", "redo", "paste", "gui", "back", "forward", "exit", "add", "up", "down", "delete", "play", "stop", "anim", "library", "zoo", "dialogue", "quest", "lore", "chat", "sprites", "characters", "ships", "stations", "planets", "nebulae", "suns", "buildings", "effects", "terrain", "building", "wall", "column", "npc", "prop", "erase", "enemy", "neutral", "asteroid", "tool", "buy", "sell", "sellall", "accept", "turnin", "abandon", "undock", "pledge", "repair", "remove", "apply", "paint", "close", "land", "next", "skip", "restart", "menu", "rating", "ship", "bake", "fit_all", "duplicate", "rename", "key", "keypose", "keydel", "prevkey", "nextkey", "docs", "help", "patch", "mesh", "mod", "select", "node", "rect", "ellipse", "star_tool", "pen", "pencil", "text", "picker", "export", "open", "new", "grid", "eye", "eye_off", "lock", "unlock", "snap"] + MESH_ICONS
+const NAMES := ["ui_industry", "ui_journal", "ui_cargo", "ui_tech", "ui_codex", "ui_guide", "ui_system", "ui_galaxy", "save", "reload", "undo", "redo", "paste", "gui", "back", "forward", "exit", "add", "up", "down", "delete", "play", "stop", "anim", "library", "zoo", "dialogue", "quest", "lore", "chat", "sprites", "characters", "ships", "stations", "planets", "nebulae", "suns", "buildings", "effects", "terrain", "building", "wall", "column", "npc", "prop", "erase", "enemy", "neutral", "asteroid", "tool", "buy", "sell", "sellall", "accept", "turnin", "abandon", "undock", "pledge", "repair", "remove", "apply", "paint", "close", "land", "next", "skip", "restart", "menu", "rating", "ship", "bake", "fit_all", "duplicate", "rename", "key", "keypose", "keydel", "prevkey", "nextkey", "docs", "help", "patch", "mesh", "mod", "select", "node", "rect", "ellipse", "star_tool", "pen", "pencil", "text", "picker", "export", "open", "new", "grid", "eye", "eye_off", "lock", "unlock", "snap", "morpheas"] + MESH_ICONS
 
 
 ## Paints every icon not yet on disk, on worker threads - at start-up, so no
@@ -178,6 +178,8 @@ static func layers_of(name: String) -> Array:
 		"skip": layers = [_f([[2, 4], [9, 10], [2, 16]]), _f([[10, 4], [17, 10], [10, 16]])]
 		"restart": layers = [{"pts": Icons.arc(Vector2(10, 10), 6.5, PI * 0.2, PI * 1.9, 16), "stroke": GREEN, "width": 2.2, "closed": false}, _f([[2, 2], [9, 3], [3, 9]], GREEN)]
 		"menu": layers = [_f([[3, 4], [17, 4], [17, 6.5], [3, 6.5]]), _f([[3, 9], [17, 9], [17, 11.5], [3, 11.5]]), _f([[3, 14], [17, 14], [17, 16.5], [3, 16.5]])]
+		# Word wrap: a line running to the edge, turning back under itself (an arrow), a short line below.
+		"wrap": layers = [_l([[2, 4], [18, 4]], 2.0), _l([[2, 10], [14, 10]], 2.0), {"pts": Icons.arc(Vector2(14, 13), 3.0, -PI * 0.5, PI * 0.5, 10), "stroke": W, "width": 2.0, "closed": false}, _f([[11, 16], [8, 13.2], [8, 18.8]], GOLD), _l([[2, 16], [7, 16]], 2.0)]
 		"rating": layers = [_f([[10, 2], [12.4, 7.5], [18, 8], [13.7, 11.8], [15, 17.5], [10, 14.5], [5, 17.5], [6.3, 11.8], [2, 8], [7.6, 7.5]], GOLD)]
 		"ship": layers = [_f([[10, 1], [15, 16], [10, 13], [5, 16]], BLUE)]
 		"bake": layers = [_f([[3, 8], [17, 8], [17, 18], [3, 18]], Color(0.55, 0.6, 0.7)), _f([[5, 11], [15, 11], [15, 16], [5, 16]], Color(0.12, 0.1, 0.1)),
@@ -219,6 +221,9 @@ static func layers_of(name: String) -> Array:
 		"unlock": layers = [{"pts": Icons.arc(Vector2(14, 6), 4.5, PI, TAU, 10), "stroke": Color(0.45, 0.48, 0.55), "width": 2.0, "closed": false}, _l([[18.5, 6], [18.5, 9]], 2.0, Color(0.45, 0.48, 0.55)),
 			_f([[2.5, 10], [15.5, 10], [15.5, 18], [2.5, 18]], Color(0.45, 0.48, 0.55))]
 		"snap": layers = [_l([[3, 7], [17, 7]], 1.0, BLUE), _l([[7, 3], [7, 17]], 1.0, BLUE), _l([[3, 13], [17, 13]], 1.0, BLUE), _l([[13, 3], [13, 17]], 1.0, BLUE), _ring(Vector2(13, 13), 3.0, 1.8, GOLD)]
+		# Morpheas (the procedural assets, live): a shape taking form between code's brackets.
+		"morpheas": layers = _gl([[6, 4], [1.5, 10], [6, 16]], 1.7) + _gl([[14, 4], [18.5, 10], [14, 16]], 1.7) \
+			+ [_f([[10, 4.5], [14, 7.5], [10, 10.5], [6, 7.5]], GOLD), _f([[6, 7.5], [10, 10.5], [10, 15.5], [6, 12.5]], BLUE), _f([[14, 7.5], [10, 10.5], [10, 15.5], [14, 12.5]], Color(0.75, 0.42, 0.14))]
 		_: return []
 	return layers
 
@@ -326,7 +331,7 @@ const MESH_ICONS := ["m_move", "m_rotate", "m_scale", "m_extrude", "m_subdivide"
 	"m_box", "m_cylinder", "m_cone", "m_sphere", "m_plane", "m_torus", "m_mirror_x", "m_mirror_y", "m_mirror_z",
 	"m_mirror_apply", "m_sym_x", "m_sym_y", "m_sym_z", "m_symmetrize", "m_symmetrize_back", "m_prop", "m_falloff",
 	"m_connected", "m_vertex", "m_edge", "m_face", "m_object", "m_edit", "m_frame", "m_frame_all", "m_front",
-	"m_side", "m_top", "m_ortho", "m_sel_all", "m_sel_none", "m_sel_invert", "m_icons", "m_list", "m_tpose", "m_weapons", "m_gizmo", "m_panel_left", "m_panel_right", "m_maximize", "m_restore", "m_move_smart", "m_move_persp", "m_sel_material", "m_spherize", "m_curve", "m_flatten", "m_ref_image", "m_revert",
+	"m_side", "m_top", "m_ortho", "m_sel_all", "m_sel_none", "m_sel_invert", "m_icons", "m_list", "m_tpose", "m_weapons", "m_gizmo", "m_panel_left", "m_panel_right", "m_maximize", "m_minimize", "m_restore", "m_move_smart", "m_move_persp", "m_sel_material", "m_spherize", "m_curve", "m_flatten", "m_ref_image", "m_revert",
 	"m_union", "m_difference", "m_intersect", "m_slice", "m_shapes", "m_shape_save", "m_shape_add",
 	"m_knife", "m_ngons", "m_auto_select", "m_dissolve", "m_symmetrize_topo", "m_bind_auto", "m_bind_bone", "m_bone_parts",
 	"m_materials", "m_mat_new", "m_mat_duplicate", "m_mat_rename", "m_mat_delete", "m_mat_assign",
@@ -417,6 +422,8 @@ static func _mesh_icon(name: String) -> Array:
 		"m_maximize":   # four corners pushed out
 			return [_l([[2, 7], [2, 2], [7, 2]], 1.8, W), _l([[13, 2], [18, 2], [18, 7]], 1.8, W), _l([[18, 13], [18, 18], [13, 18]], 1.8, W), _l([[7, 18], [2, 18], [2, 13]], 1.8, W),
 				_f([[6, 6], [14, 6], [14, 14], [6, 14]], Color(BLUE, 0.5))]
+		"m_minimize":   # a window folded down to its bar
+			return [_l([[2, 3], [18, 3], [18, 17], [2, 17], [2, 3]], 1.4, Color(W, 0.45)), _f([[2, 13], [18, 13], [18, 17], [2, 17]], GOLD), _l([[7, 7], [13, 7]], 2.0, W)]
 		"m_restore":   # four corners pulled in
 			return [_l([[2, 7], [7, 7], [7, 2]], 1.8, W), _l([[13, 2], [13, 7], [18, 7]], 1.8, W), _l([[18, 13], [13, 13], [13, 18]], 1.8, W), _l([[7, 18], [7, 13], [2, 13]], 1.8, W),
 				_f([[9, 9], [11, 9], [11, 11], [9, 11]], GOLD)]

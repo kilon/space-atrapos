@@ -13,38 +13,56 @@
 // scale-leaf frond - each leaf its own shade (CosmosFlora.M.card).
 // The trees' and shrubs' levels of detail (FloraLods; leaf_flora.gdshader):
 // each plant's distance over its size (INSTANCE_CUSTOM.x) picks its level -
-// a mesh draws the levels its COLOR.a names and folds the rest away; next to a
-// level's edge both draw, each its share of the screen's pixels (a dither); a
-// plant fades out (a dither too) by its reach (INSTANCE_CUSTOM.y). The
-// impostor's cards (UV2.x 7 + u) show the plant's view from the atlas.
+// a mesh draws the levels its COLOR.a names and folds the rest away; its parts
+// shrink into where they grow from before they go (no dither, nothing cut); a
+// plant shrinks away by its reach (INSTANCE_CUSTOM.y). The impostor's cards
+// (UV2.x 7 + u) show the plant's views from the atlas, lit by its baked normals.
 
 uniform float wind = 1.0;
-// The levels of detail (FloraLods): the planet's impostor atlas (each stand's
-// far mesh from the side and from above: sRGB colour, coverage) and its grid.
+// The levels of detail (FloraLods): the planet's impostor atlases (each stand as
+// it is when its impostor takes over, from VIEWS directions around and from above:
+// sRGB colour and coverage; its normals, model space) and their grid.
 uniform sampler2D impostors : filter_linear_mipmap, repeat_disable;
-uniform vec2 imp_grid = vec2(8.0, 4.0);
+uniform sampler2D imp_normals : filter_linear_mipmap, repeat_disable;
+uniform vec2 imp_grid = vec2(9.0, 4.0);
+const float VIEWS = 8.0;
+const float IMP_LIGHT = 1.07;   // (a card lacks the crown's light through its gaps and edges: as bright as the tree at the swap, measured)
 
 varying float v_leaf;
 varying vec3 v_tint;
 varying vec3 v_local;
 // (a stand's level: x the continuous level here, y..z the levels this mesh draws -
 // y < 0: not a stand's chain - w how much of its reach is left)
-varying flat vec4 v_lod;
 varying flat vec2 v_imp;    // (the impostor's atlas index, its glow)
-const float LOD_T = 0.4;   // (FloraLods.LOD_T: the blend's width, in levels)
-const float KEEP = 0.25;   // (FloraLods.KEEP: the leaf cards a thinned level keeps)
+varying flat vec4 v_view;   // (the impostor: its two views nearest the view's direction, the blend; how much the card shows)
 
-// The level at distance / size `x` (FloraLods.LOD_K: 0, 2, 3.5, 7, 16, 34 -
-// near, near thinned, mid, far, low, impostor).
-const float LK[6] = float[](0.0, 2.0, 3.5, 7.0, 16.0, 34.0);
-float lod_t(float x) {
-	for (int k = 5; k > 0; k--) {
+// A stand's detail value x (distance / size, times the Detail setting) and its
+// levels (FloraLods - the same numbers): the meshes start at LK, the impostor at
+// LK[IMP]; the parts go and come (FloraLods.X_* / W_*).
+const float LK[9] = float[](0.0, 2.5, 4.0, 6.0, 8.5, 12.0, 16.0, 22.0, 28.0);
+const float IMP = 8.0;
+const float X_C0 = 1.5;
+const float X_C1 = 12.0;
+const float W_C = 1.0;
+const float P_C = 2.0;
+const float CARD_GROW = 1.9;
+const float W_G = 2.5;
+const float X_M0 = 13.0;
+const float X_M1 = 22.0;
+const float W_M = 2.0;
+const float X_B0 = 4.0;
+const float X_B1 = 12.0;
+const float W_B = 2.0;
+// The Detail setting (Settings.detail: the error allowed on screen, px): the
+// distances divided by it - CosmosPlanet sets it, as FloraLods.detail.
+uniform float lod_detail = 1.0;
+float level_of(float x) {
+	for (int k = 8; k > 0; k--) {
 		if (x >= LK[k]) {
-			float w = k < 5 ? LK[k + 1] - LK[k] : LK[k];
-			return float(k) + (x - LK[k]) / w;
+			return float(k);
 		}
 	}
-	return x / LK[1];
+	return 0.0;
 }
 
 float hash3(vec3 p) {
@@ -146,50 +164,87 @@ void vertex() {
 	vec3 at = MODEL_MATRIX[3].xyz;
 	float ph = dot(at, vec3(0.13, 0.07, 0.11));
 	float own = hash3(normalize(MODEL_MATRIX[0].xyz) * 7.3);
-	// A stand's level of detail (FloraLods): its distance over its size picks the
-	// level - this mesh draws it if it's one of its own (COLOR.a: (thin x 64 + lo x 8 +
-	// hi + 0.5) / 128), else it's folded away; its reach: faded out by then (the main
-	// camera's distance - the same in the shadows' passes). A thinning mesh drops its
-	// leaf cards one by one over its last level, the highest ranked first (UV2.y:
-	// FloraLods._ranked), down to the KEEP the next level's mesh has.
-	v_lod = vec4(0.0, -1.0, 0.0, 1.0);
+	// A stand's level of detail (FloraLods): its distance over its size (x) picks the
+	// level - this mesh draws it if it's one of its own (COLOR.a: (lo x 16 + hi) / 255),
+	// else it's folded away (no triangles). Its parts (CUSTOM0: where each grows from,
+	// w when it comes and goes - FloraLods.part_code; 0 the body) shrink to nothing
+	// into where they grow from over a window before they go - leaves into their twig,
+	// twigs and small limbs into their branch - and the crown's clumps grow out of
+	// their centres; the leaves left grow, and the clumps swell, as others go. All at
+	// the main camera's distance: the same in the shadows' passes. Its reach: shrunk
+	// away by then.
 	v_imp = vec2(0.0, UV.x);
 	bool gone = false;
-	float q = floor(COLOR.a * 128.0 + 0.02);
-	if (q < 127.5) {
+	float shrink = 1.0;
+	vec3 anchor = vec3(0.0);
+	float q = floor(COLOR.a * 255.0 + 0.5);
+	if (q < 254.5) {
 		vec4 ic = INSTANCE_CUSTOM;
 		float dist = distance(at, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
-		bool thin = q > 63.5;
-		q -= thin ? 64.0 : 0.0;
-		float lo = floor(q / 8.0 + 0.01);
-		float hi = q - lo * 8.0;
-		float t = lod_t(dist / max(ic.x, 0.05));
+		float lo = floor(q / 16.0 + 0.01);
+		float hi = q - lo * 16.0;
+		float x = dist * lod_detail / max(ic.x, 0.05);
+		float lv = level_of(x);
 		float fade = 1.0 - smoothstep(ic.y * 0.8, ic.y, dist);
-		v_lod = vec4(t, lo, hi, fade);
-		gone = t + 0.5 * LOD_T < lo || t - 0.5 * LOD_T >= hi + 1.0 || fade <= 0.0;
-		if (thin && UV2.x > 2.5 && UV2.x < 6.5) {
-			float rank = floor((-UV2.y - 1.0) / 16.0) / 64.0;
-			gone = gone || rank >= KEEP && t > hi + 0.1 + 0.85 * (1.0 - rank) / (1.0 - KEEP);
+		gone = lv < lo || lv > hi || fade <= 0.0;
+		shrink = fade;
+		vec4 cu = CUSTOM0;
+		if (cu.w > 0.5) {
+			float w = cu.w - 1.0;
+			float bq = floor(w / 1024.0);
+			float born = bq / 8.0;
+			float out_x = w - bq * 1024.0;
+			bool card = UV2.x > 2.5 && UV2.x < 6.5;
+			bool limb = abs(out_x - X_B0) < 0.01 || abs(out_x - X_B1) < 0.01;
+			float w_out = born > 0.0 ? W_M : (!card && limb ? W_B : W_C);
+			float s = 1.0 - smoothstep(out_x - w_out, out_x, x);
+			if (born > 0.0) {
+				s *= smoothstep(born, born + W_G, x);
+			}
+			float share = 1.0 - pow(clamp((x - X_C0) / (X_C1 - X_C0), 0.0, 1.0), 1.0 / P_C);
+			s *= card ? min(inversesqrt(max(share, 0.0001)), CARD_GROW) : (born > 0.0 ? 1.0 + 0.45 * smoothstep(X_M0, X_M1, x) : 1.0);
+			anchor = cu.xyz;
+			shrink *= s;
 		}
-		if (UV2.x > 6.5) {   // (the impostor: its atlas cell, its glow; the top card at the crown's height)
+		if (UV2.x > 6.5) {
+			// The impostor: its atlas cell, its glow. Its upright card turned to the main
+			// camera (in a shadow's pass to the light: the shadow its silhouette from there),
+			// showing the two baked views nearest that direction, blended; the top card at
+			// the crown's height. Each card fades by how high the view is: the side views
+			// from the side, the top from above.
 			v_imp = vec2(floor(ic.z), ic.w);
+			vec3 eye = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
+			bool shadow = distance(INV_VIEW_MATRIX[3].xyz, eye) > 0.01;
+			vec3 look = shadow ? INV_VIEW_MATRIX[2].xyz : eye - at;
+			vec3 lm = inverse(mat3(MODEL_MATRIX)) * look;
+			vec2 hd = length(lm.xz) > 1e-6 ? normalize(lm.xz) : vec2(0.0, 1.0);
+			float el = dot(normalize(look), normalize(MODEL_MATRIX[1].xyz));
+			float vf = fract(atan(hd.x, hd.y) / 6.2831853) * VIEWS;
+			float v0 = floor(vf);
 			if (UV2.y < -21.5) {
 				VERTEX.y = fract(ic.z) / 0.98;
+				v_view = vec4(VIEWS, VIEWS, 0.0, smoothstep(0.25, 0.55, el));
+			} else {
+				float u = fract(UV2.x) - 0.5;
+				VERTEX = vec3(hd.y * u, VERTEX.y, -hd.x * u);
+				v_view = vec4(v0, mod(v0 + 1.0, VIEWS), vf - v0, 1.0 - smoothstep(0.75, 0.95, abs(el)));
 			}
 		}
 	}
-	v_local = VERTEX;
+	v_local = UV2.x > 6.5 ? VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz)) : VERTEX;   // (the impostor: in m, as a mesh's)
+	vec3 rest = VERTEX;   // (the wind's phases from where the vertex rests: no swimming as it shrinks)
+	VERTEX = anchor + (VERTEX - anchor) * shrink;
 	if (UV2.y > 0.0) {
 		float dist = distance(at, INV_VIEW_MATRIX[3].xyz);
 		float far = UV2.y * (0.55 + 0.45 * own);
 		VERTEX *= 1.0 - smoothstep(far * 0.72, far, dist);
 	}
-	float k = UV.x > 0.9 ? 0.0 : wind * 0.04 * pow(max(UV.y, 0.0), 1.3);
+	float k = UV.x > 0.9 ? 0.0 : wind * 0.04 * pow(max(UV.y, 0.0), 1.3) * min(shrink, 1.0);
 	VERTEX.x += sin(TIME * 1.7 + ph) * k;
 	VERTEX.z += cos(TIME * 1.3 + ph * 1.7) * k * 0.7;
 	if (UV2.x > 0.5 && UV.x < 0.9) {
-		float f = wind * 0.012 * min(UV.y, 3.0);
-		VERTEX += vec3(sin(TIME * 5.3 + VERTEX.y * 3.1 + ph), sin(TIME * 4.1 + VERTEX.x * 2.7), cos(TIME * 6.1 + VERTEX.z * 3.3 + ph)) * f;
+		float f = wind * 0.012 * min(UV.y, 3.0) * min(shrink, 1.0);
+		VERTEX += vec3(sin(TIME * 5.3 + rest.y * 3.1 + ph), sin(TIME * 4.1 + rest.x * 2.7), cos(TIME * 6.1 + rest.z * 3.3 + ph)) * f;
 	}
 	v_leaf = min(UV2.x, 1.0);
 	float o2 = hash3(normalize(MODEL_MATRIX[2].xyz) * 5.1);
@@ -206,44 +261,45 @@ void fragment() {
 	bool imp = UV2.x > 6.5;
 	float leaf_id = -2.0;
 	if (!imp && UV2.x > 2.5) {   // (a leaf card: which leaf this is - none: cut away)
-		float q = mod(-UV2.y - 1.0, 16.0);   // (above 16: its rank - FloraLods._ranked)
+		float q = -UV2.y - 1.0;
 		float type = floor(q * 0.5 + 0.001);
 		leaf_id = leaves(vec2(fract(UV2.x), clamp(q - type * 2.0, 0.0, 1.0)), type);
 		if (leaf_id < 0.0) {
 			discard;
 		}
 	}
-	if (v_lod.y >= 0.0) {
-		// The levels blend over a wide band: each piece of the plant - a leaf, or a
-		// patch of its crown or bark a hand across - has its own threshold (a hash
-		// of where it is on the plant: steady as you move), so the finer level's
-		// leaves and lobes drop out one by one as the coarser one's come in -
-		// no swap, no screen pattern. Past its reach, the same.
-		vec3 cell = floor(v_local * (imp ? 12.0 : 2.5)) + vec3(v_tint.x * 13.0, v_tint.z * 7.0, leaf_id * 0.37);
-		float u = hash3(cell);
-		float u2 = hash3(cell + vec3(5.3, 1.7, 9.1));
-		float l = clamp(floor(v_lod.x + (u - 0.5) * LOD_T), 0.0, 5.0);
-		if (l < v_lod.y - 0.5 || l > v_lod.z + 0.5 || u2 > v_lod.w) {
-			discard;
-		}
-	}
+	vec3 imp_n = vec3(0.0, 1.0, 0.0);
+	float imp_leafy = 0.0;
 	if (imp) {
-		// The impostor: its view (side or top) from the atlas, cut to its coverage.
+		// The impostor: its two views (or the top) from the atlas, blended, cut to their
+		// coverage (by how much the card shows); its normals from the other atlas.
 		float q2 = -UV2.y - 20.0;
 		float view = floor(q2 * 0.5 + 0.001);
-		float cell = v_imp.x * 2.0 + view;
-		vec2 cr = vec2(mod(cell, imp_grid.x), floor(cell / imp_grid.x + 0.001));
-		vec2 tuv = (cr + vec2(fract(UV2.x), 1.0 - clamp(q2 - view * 2.0, 0.0, 1.0))) / imp_grid;
-		vec4 tx = texture(impostors, tuv);
-		if (tx.a < 0.5) {
+		float tv = clamp(q2 - view * 2.0, 0.0, 1.0);
+		vec2 in_cell = clamp(vec2(fract(UV2.x), view < 0.5 ? 1.0 - tv : tv), 2.0 / 64.0, 62.0 / 64.0);   // (inside its cell of FloraLods.CELL px)
+		float c0 = v_imp.x * (VIEWS + 1.0) + v_view.x;
+		float c1 = v_imp.x * (VIEWS + 1.0) + v_view.y;
+		vec2 uv0 = (vec2(mod(c0, imp_grid.x), floor(c0 / imp_grid.x + 0.001)) + in_cell) / imp_grid;
+		vec2 uv1 = (vec2(mod(c1, imp_grid.x), floor(c1 / imp_grid.x + 0.001)) + in_cell) / imp_grid;
+		vec4 tx = mix(texture(impostors, uv0, -1.0), texture(impostors, uv1, -1.0), v_view.z);   // (a level sharper: thin limbs and crown edges kept as the tree has them)
+		if (tx.a * v_view.w < 0.5) {
 			discard;
 		}
+		vec4 nx = mix(texture(imp_normals, uv0, -1.0), texture(imp_normals, uv1, -1.0), v_view.z);
+		imp_n = nx.xyz * 2.0 - 1.0;
+		imp_leafy = smoothstep(0.6, 0.9, nx.a);
 		sc = tx.rgb * v_tint;
 	}
 #endif
 	vec3 c = mix(pow((sc + 0.055) / 1.055, vec3(2.4)), sc / 12.92, step(sc, vec3(0.04045)));
 #ifdef LEAF_CARDS
 	if (imp) {
+		// (lit as the tree is; the crown's grain as its clumps have it - their mean shade baked in)
+		float n1 = vnoise(v_local * 3.1);
+		float n2 = vnoise(v_local * 7.3 + 11.0);
+		c *= mix(1.0, (0.55 + 0.75 * (n1 * 0.6 + n2 * 0.4)) / 0.925, imp_leafy) * IMP_LIGHT;
+		imp_n += vec3(n2 - 0.5, n1 - 0.5, 0.5 - n2) * 1.2 * imp_leafy;
+		NORMAL = normalize((VIEW_MATRIX * vec4(MODEL_NORMAL_MATRIX * imp_n, 0.0)).xyz);
 	} else if (UV2.x > 2.5) {
 		// A leaf card: cut into its leaves (above), each its own shade; pale beneath (olive).
 		float id = leaf_id;
@@ -266,7 +322,11 @@ void fragment() {
 	SPECULAR = 0.35;
 	BACKLIGHT = c * 0.45 * v_leaf;
 	EMISSION = c * v_imp.y * 2.2;
+#ifdef LEAF_CARDS
+	if (!FRONT_FACING && !imp) {
+#else
 	if (!FRONT_FACING) {
+#endif
 		NORMAL = -NORMAL;     // (blades and leaves: both sides)
 	}
 }

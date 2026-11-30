@@ -27,6 +27,7 @@ var _fps_check: CheckButton
 var _graphics_pick: OptionButton
 var _terrain_check: CheckButton
 var _aa_pick: OptionButton
+var _detail_pick: OptionButton
 var _crt_switches := {}
 var _crt_sliders := {}
 
@@ -816,6 +817,24 @@ TAA: the steadiest stars and grass, with a touch of blur in motion. Applies at o
 	arow.add_child(_aa_pick)
 	rows.add_child(arow)
 	rows.move_child(arow, trow.get_index() + 1)
+	# Detail (levels of detail: LodKit, FloraLods).
+	var drow := HBoxContainer.new()
+	drow.name = "DetailRow"
+	drow.add_theme_constant_override("separation", 12)
+	var dlabel := Label.new()
+	dlabel.text = "Detail"
+	dlabel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dlabel.add_theme_font_size_override("font_size", 20)
+	drow.add_child(dlabel)
+	_detail_pick = OptionButton.new()
+	_detail_pick.tooltip_text = "How far things keep their finer shapes: the error allowed on screen, in pixels.
+Finest: the most triangles, the slowest. Fast: the fewest. Applies at once."
+	for d in Settings.DETAILS:
+		_detail_pick.add_item(d[1])
+	_detail_pick.item_selected.connect(func(i): Settings.set_detail(float(Settings.DETAILS[i][0])))
+	drow.add_child(_detail_pick)
+	rows.add_child(drow)
+	rows.move_child(drow, arow.get_index() + 1)
 
 	crt_panel = PanelContainer.new()
 	crt_panel.name = "CrtPanel"
@@ -943,6 +962,10 @@ func _sync_graphics_pick() -> void:
 		for i in Settings.ANTIALIAS.size():
 			if Settings.ANTIALIAS[i][0] == Settings.antialias:
 				_aa_pick.select(i)
+	if _detail_pick:
+		for i in Settings.DETAILS.size():
+			if is_equal_approx(float(Settings.DETAILS[i][0]), Settings.detail):
+				_detail_pick.select(i)
 	if _graphics_pick == null:
 		return
 	for i in Settings.CHARACTER_GRAPHICS.size():

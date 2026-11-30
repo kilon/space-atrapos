@@ -9,6 +9,7 @@ shader_type spatial;
 // the frescoes' running spirals between red borders, wood's grain; grime near
 // the ground.
 render_mode cull_back;
+#include "res://shaders/world/lod_morph.gdshaderinc"
 
 uniform vec4 slot_color[14];
 uniform vec4 slot_look[14];   // x roughness, y metallic (13: a town lamp's metal - TownLamps)
@@ -43,6 +44,7 @@ void vertex() {
 	}
 	v_obj = VERTEX;
 	v_n = NORMAL;
+	lod_morph(VERTEX, NORMAL, CUSTOM2, CUSTOM3, lod_select(MODEL_MATRIX, MAIN_CAM_INV_VIEW_MATRIX));   // (its level of detail sliding into the next: LodMorph)
 }
 
 vec2 hash22(vec2 p) {

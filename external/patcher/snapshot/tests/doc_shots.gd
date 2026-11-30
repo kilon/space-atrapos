@@ -6,7 +6,7 @@ extends SceneTree
 ##   godot --path . -s tests/doc_shots.gd -- [shot ids...] --out=DIR
 ## (no ids: every shot).
 
-const ALL := ["space3d", "space3d_ground", "space3d_foot", "space3d_sunset", "space3d_rays", "space3d_storm", "space3d_snow", "space3d_town", "space3d_town_night", "space3d_people", "space3d_inside", "space3d_climb", "space3d_road", "space3d_bridge", "space3d_dungeon", "space3d_cave", "space3d_fight", "space3d_monster", "space3d_mining", "space3d_dig", "space3d_digging", "space3d_building", "space3d_vein", "space3d_underwater", "space3d_river", "space3d_underwater_up", "space3d_pad", "space3d_hangar", "space3d_port", "space3d_trader", "map3d", "galaxy3d", "planet3d", "town_plan3d", "space3d_start", "space3d_field", "space3d_logistics", "space3d_trespass", "space3d_fined", "space3d_fined_city"]
+const ALL := ["space3d", "space3d_ground", "space3d_foot", "space3d_sunset", "space3d_rays", "space3d_storm", "space3d_snow", "space3d_town", "space3d_town_night", "space3d_people", "space3d_inside", "space3d_climb", "space3d_road", "space3d_bridge", "space3d_dungeon", "space3d_cave", "space3d_fight", "space3d_monster", "space3d_mining", "space3d_dig", "space3d_digging", "space3d_building", "space3d_vein", "space3d_underwater", "space3d_river", "space3d_underwater_up", "space3d_pad", "space3d_hangar", "space3d_port", "space3d_trader", "map3d", "galaxy3d", "planet3d", "town_plan3d", "space3d_start", "space3d_field", "space3d_logistics", "space3d_trespass", "space3d_fined", "space3d_fined_city", "morpheas", "morpheas_inspect", "morpheas_debug", "morpheas_bones", "morpheas_shaders", "morpheas_textures"]
 
 var galaxy: Node
 var save: Node
@@ -58,6 +58,8 @@ func _run() -> void:
 		await _maps3d()
 	if _any(["planet3d", "town_plan3d"]):
 		await _planet_map3d()
+	if _any(["morpheas", "morpheas_inspect", "morpheas_debug", "morpheas_bones", "morpheas_shaders", "morpheas_textures"]):
+		await _morpheas()
 	await _set_scene(null)
 	print("DOC SHOTS: " + ",".join(_done))
 	quit()
@@ -1621,3 +1623,137 @@ func _logistics3d() -> void:
 		if w.get("escort") == null:
 			break
 	CG.extra = keep
+
+
+## Talos's Morpheas: an Athenian ship's code and its preview; a part of it picked
+## (the inspector); the debugger paused at a breakpoint inside its build.
+func _morpheas() -> void:
+	var D = load("res://scripts/editor/morpheas/morpheas_debug.gd")
+	await _set_scene(load("res://scenes/editor/editor.tscn").instantiate())
+	var host: Node = _scene
+	var m: Node = null
+	for i in 600:
+		await process_frame
+		m = host.tools.get("morpheas")
+		if m and m._task < 0 and not m._want and not m.view.busy() and not m.view.parts.is_empty():
+			break
+	m.emp = "athens"
+	m.select("ship")
+	m.params["size"] = "big"
+	m._fill_params()
+	m._fill_empires()
+	m.request_build(0.0)
+	var done := func(): return m._task < 0 and not m._want and not m.view.busy() and not m.view.parts.is_empty()
+	for i in 600:
+		await process_frame
+		if done.call():
+			break
+	m.view.yaw = 0.9
+	m.view.pitch = 0.42
+	m.view.frame()
+	var c: CodeEdit = m.code.edit()
+	var at := 0
+	for i in c.get_line_count():
+		if c.get_line(i).begins_with("static func _athens("):
+			at = i
+	m.code.goto_line(at + 6)
+	await _snap("morpheas", 1.0)
+	if "morpheas_inspect" in _want:
+		var hit: Dictionary = m.view.pick(m.view.size * Vector2(0.5, 0.52))
+		hit["ctrl"] = true
+		m._on_picked(hit)
+		for i in 300:
+			await process_frame
+			if m._pending_jump.is_empty() and m._task < 0:
+				break
+		await _snap("morpheas_inspect", 1.0)
+	if "morpheas_debug" in _want:
+		m.view.highlight(-1)
+		var path := str(m.adapter["source"])
+		var line := 0
+		for i in c.get_line_count():
+			if i > at and c.get_line(i).contains("_wings("):
+				line = i + 1
+				break
+		m.code.set_breakpoint(path, line, true)
+		m._on_breakpoints(path)
+		m.request_build(0.0)
+		for i in 600:
+			await process_frame
+			if D.is_stopped() and m._shown_stop:
+				break
+		m.dbg.add_watch("m.n")
+		m.dbg.refresh_watches()
+		await _snap("morpheas_debug", 1.0)
+		m.debug_stop()
+		for i in 120:
+			await process_frame
+			if m._task < 0:
+				break
+	if "morpheas_bones" in _want:
+		# The mammoth walking, its skeleton over it, its head's bone picked.
+		m.select("mammoth")
+		for i in 600:
+			await process_frame
+			if m._task < 0 and not m._want and not m.view.busy() and m.view.anim._live and m.view.anim.owner_id == "mammoth":
+				break
+		m.view.anim.put("speed", 1.6)
+		m.view.anim.put("idle", false)
+		m.view.yaw = 1.2
+		m.view.pitch = 0.25
+		m.view.frame()
+		for i in 90:
+			await process_frame
+		for b in m.view.shown_bones():
+			if str(b["name"]) == "head":
+				m.view.select_bone(b["sk"], int(b["bone"]))
+				m.inspect.select_bone(b["sk"], int(b["bone"]))
+		await _snap("morpheas_bones", 1.0)
+	if "morpheas_shaders" in _want:
+		# The ship's hull shader edited live (its colour), its material in the inspector.
+		m.select("ship")
+		for i in 600:
+			await process_frame
+			if done.call():
+				break
+		m.view.yaw = 0.9
+		m.view.pitch = 0.42
+		m.view.frame()
+		var hull: Node = m.view.parts[0]["node"]
+		m.inspect.select(hull, 0)
+		m.mats.open_shader("res://shaders/world/empire.gdshader")
+		var sc: CodeEdit = m.code.edit()
+		for i in sc.get_line_count():
+			if sc.get_line(i).strip_edges() == "ALBEDO = col;":
+				sc.set_line(i, "\tALBEDO = col * vec3(0.35, 1.0, 0.55);")
+				m.code.goto_line(i + 1)
+				break
+		for i in 10:
+			await process_frame
+		for i in 600:
+			await process_frame
+			if not m.mats.live.busy():
+				break
+		for it in m.inspect.props.get_root().get_children():
+			if str(it.get_text(0)).begins_with("Node") or it.get_text(0) == "Mesh":
+				it.collapsed = true
+			if str(it.get_text(0)).begins_with("Material"):
+				m.inspect.props.scroll_to_item(it, true)
+		var ec: CodeEdit = m.code.edit()
+		for i in ec.get_line_count():
+			if ec.get_line(i).contains("ALBEDO = col * vec3"):
+				ec.set_caret_line(i)
+				ec.center_viewport_to_caret()
+		await process_frame
+		await _snap("morpheas_shaders", 1.0)
+		m.code.revert("res://shaders/world/empire.gdshader")
+	if "morpheas_textures" in _want:
+		# A procedural texture in 2D: a planet of the maps, drawn by its shader.
+		m.select("tex_planet")
+		for i in 600:
+			await process_frame
+			if done.call() and m.mats.textures.visible:
+				break
+		for i in 30:
+			await process_frame
+		await _snap("morpheas_textures", 1.0)

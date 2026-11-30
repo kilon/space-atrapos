@@ -24,6 +24,13 @@ func check_lt(a: float, limit: float, what: String) -> bool:
 	return check(a < limit, "%s: %.3f is not below %.3f" % [what, a, limit])
 
 
+## A wait's cap (ms), longer when tools/test.py runs many Godots at once (TESTS_PARALLEL):
+## a busy machine makes background work slower - a wait timing out then isn't a failure
+## of the game. (The loops still end as soon as their condition holds.)
+static func patience(ms: int) -> int:
+	return ms * (3 if OS.get_environment("TESTS_PARALLEL") != "" else 1)
+
+
 ## Before / after each test (override when needed).
 func setup() -> void:
 	pass

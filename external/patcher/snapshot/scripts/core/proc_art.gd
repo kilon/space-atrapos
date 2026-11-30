@@ -96,6 +96,7 @@ func _exit_tree() -> void:
 	PlanetMapPage.finish_tasks()
 	LodKit.finish_tasks()
 	CosmosHullGrid.finish_tasks()
+	Jobs.finish_dropped()   # (the jobs let go - a town's build, its owner gone - still running)
 
 
 ## Every sprite loaded at start-up: [key, path, label].
@@ -198,6 +199,12 @@ func _process(_delta: float) -> void:
 		if _flight.has(key) or (_tex.has(key) and not _ph.has(key)):
 			continue
 		_queue.erase(key)
+		if DisplayServer.get_name() == "headless":
+			# (No screen - the tests, exports: loaded here, on the main thread. The headless
+			# renderer's texture table isn't thread-safe: loader threads making textures at once
+			# corrupted it, and later tests failed with "already initialized RID" at random.)
+			_take(key, ResourceLoader.load(path_of(key), "Texture2D"))
+			continue
 		_flight[key] = path_of(key)
 		ResourceLoader.load_threaded_request(_flight[key], "Texture2D", false)
 	var t0 := Time.get_ticks_usec()

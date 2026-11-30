@@ -20,6 +20,7 @@
 // `zone_override` >= 0: every face that zone (other builders' meshes, no colours).
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://shaders/world/lod_morph.gdshaderinc"
 
 uniform sampler3D noise_tex : filter_linear, repeat_enable;
 uniform vec3 cream : source_color = vec3(0.80, 0.74, 0.62);     // (the main colour)
@@ -60,6 +61,7 @@ void vertex() {
 	v_obj = VERTEX;
 	v_nrm = NORMAL;
 	v_col = COLOR;
+	lod_morph(VERTEX, NORMAL, CUSTOM2, CUSTOM3, lod_select(MODEL_MATRIX, MAIN_CAM_INV_VIEW_MATRIX));   // (its level of detail sliding into the next: LodMorph)
 	if (sway > 0.0 && abs((zone_override >= 0.0 ? zone_override : COLOR.r * 16.0) - 7.0) < 0.5) {
 		float w = UV.y * UV.y;
 		VERTEX += NORMAL * sin(TIME * 0.9 + VERTEX.x * 0.031 + VERTEX.z * 0.027 + UV.x * 1.3) * w * sway;

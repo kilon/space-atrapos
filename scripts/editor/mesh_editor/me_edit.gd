@@ -1,0 +1,1407 @@
+@abstract
+extends "res://scripts/editor/mesh_editor/me_files.gd"
+## MeshEditor 4/7 - edit mode and its tools (extrude, delete, merge, symmetrize...), transforms (G / R / S), the knife,
+## dissolve, symmetrize topology.
+## MeshEditor is one class in a chain of files, each extending the one before (scripts/editor/mesh_editor/):
+## me_base < me_model < me_files < me_edit < me_input < me_screen < mesh_editor.gd - the class the scene uses.
+## A function may call any in its own file or below; one defined higher up but called lower down is declared
+## @abstract at the end of me_base.
+
+# --- edit mode -----------------------------------------------------------------
+
+func toggle_edit() -> void:
+	if mode == "edit":
+		_leave_edit(true)
+	else:
+		enter_edit()
+
+
+## Edit mode on the selected part (`now`: prepared on this thread whatever its size).
+func enter_edit(now := false) -> void:
+	if part == null or part.mesh == null or _task >= 0:
+		_update_ui()
+		return
+	var nv := 0
+	for i in part.mesh.get_surface_count():
+		nv += part.mesh.surface_get_array_len(i)
+	var m: Mesh = part.mesh
+	if now or nv <= BIG:
+		_edit_ready(EditMesh.from_mesh(m))
+		return
+	loading = true
+	_say("Preparing %s for editing (%d vertices)..." % [part.name, nv])
+	_task_out = []
+	_task_kind = "edit"
+	_task_part = part
+	_task = WorkerThreadPool.add_task(func(): _task_out = [EditMesh.from_mesh(m)], false, "ECurves editor: edit mode")
+
+
+func _edit_ready(e) -> void:
+	em = e
+	_ref_key = ""
+	_sym_ref()   # (the points as edit mode begins: the sides' pairing)
+	mode = "edit"
+	_part_mesh_before = part.mesh
+	em.update_mesh()
+	part.mesh = em.mesh
+	_em_tm = null
+	_eundo.clear()
+	_eredo.clear()
+	sel_p = PackedByteArray(); sel_p.resize(em.points.size())
+	sel_e = PackedByteArray(); sel_e.resize(em.edge_count())
+	sel_t = PackedByteArray(); sel_t.resize(em.tri_count())
+	sel_pa = PackedByteArray(); sel_pa.resize(em.points.size())   # (Auto's own points: Auto is the default)
+	_place_ghosts()
+	_overlays()
+	_update_ui()
+	_say("Editing %s: %d points, %d faces. 1 / 2 / 3: vertices, edges, faces; Tab: back to the solids." % [part.name, em.points.size(), em.poly_count()])
+
+
+## Back to object mode; the edits become one step of the model's undo.
+func _leave_edit(keep := true) -> void:
+	if em == null:
+		mode = "object"
+		return
+	_cancel_xf()
+	knife_cancel()
+	_wait_tm()
+	var p := part
+	var before := _part_mesh_before
+	if em.unused:   # (points dissolved: the vertices nothing uses dropped from the mesh kept)
+		em.compact()
+		em.update_mesh()
+	var after: Mesh = em.mesh
+	if not keep:
+		p.mesh = before
+	elif not _eundo.is_empty():
+		# (its vertices edited: a part made from a shape is a plain mesh from now on)
+		# (and one made from curves stops following them)
+		var shp: Dictionary = p.get_meta("mesh_shape", {})
+		var cso: Dictionary = p.get_meta("curve_solid", {})
+		p.remove_meta("mesh_shape")
+		p.remove_meta("curve_solid")
+		if not cso.is_empty():
+			_say("%s's mesh edited: a plain mesh now - its curves no longer change it (undo: linked again)." % p.name)
+		_push("Edit " + str(p.name), func():
+			p.mesh = before
+			if not shp.is_empty():
+				p.set_meta("mesh_shape", shp)
+			if not cso.is_empty():
+				p.set_meta("curve_solid", cso)
+			_place_ghosts(); _update_ui(); view.request(), func():
+			p.mesh = after
+			p.remove_meta("mesh_shape")
+			p.remove_meta("curve_solid")
+			_place_ghosts(); _update_ui(); view.request())
+	em = null
+	_em_tm = null
+	_eundo.clear()
+	_eredo.clear()
+	mode = "object"
+	view.show_overlays(null, Transform3D(), 0, sel_p, sel_e, sel_t)
+	_place_ghosts()
+	_update_ui()
+	_say("Object mode.")
+
+
+func set_kind(k: int) -> void:
+	if k == 3 and sel_kind != 3 and em:
+		# (into Auto: the points picked so far kept as points, edges and faces as they are)
+		sel_pa = sel_p.duplicate() if sel_kind == 0 else PackedByteArray()
+		sel_pa.resize(em.points.size())
+	sel_kind = k
+	if em:
+		_derive_sel()
+		_overlays()
+	_update_ui()
+
+
+## The selection's other two forms from the one being edited.
+func _derive_sel() -> void:
+	_material_follows_selection.call_deferred()
+	_sel_version += 1
+	var nt: int = em.tri_count()
+	var ne: int = em.edge_count()
+	if sel_kind == 3:
+		# Auto: points, edges and faces each picked as they are; the points moved are all of theirs
+		sel_pa.resize(em.points.size())
+		em.close_to_polys(sel_t)
+		sel_p = sel_pa.duplicate()
+		for e in mini(ne, sel_e.size()):
+			if sel_e[e]:
+				sel_p[em.edges[e * 2]] = 1
+				sel_p[em.edges[e * 2 + 1]] = 1
+		for t in mini(nt, sel_t.size()):
+			if sel_t[t]:
+				for k in 3:
+					sel_p[em.tris[t * 3 + k]] = 1
+		return
+	if sel_kind == 1:
+		sel_p.fill(0)
+		for e in ne:
+			if sel_e[e]:
+				sel_p[em.edges[e * 2]] = 1
+				sel_p[em.edges[e * 2 + 1]] = 1
+	elif sel_kind == 2:
+		sel_p.fill(0)
+		for t in nt:
+			if sel_t[t]:
+				for k in 3:
+					sel_p[em.tris[t * 3 + k]] = 1
+	if sel_kind != 1:
+		for e in ne:
+			sel_e[e] = 1 if sel_p[em.edges[e * 2]] and sel_p[em.edges[e * 2 + 1]] else 0
+		if sel_kind == 2:
+			# (in face mode an edge is selected only if a selected face has it)
+			sel_e.fill(0)
+			for t in nt:
+				if sel_t[t]:
+					for k in 3:
+						var ed: int = em.edge(em.tris[t * 3 + k], em.tris[t * 3 + (k + 1) % 3])
+						if ed >= 0:
+							sel_e[ed] = 1
+	if sel_kind != 2:
+		for t in nt:
+			sel_t[t] = 1 if sel_p[em.tris[t * 3]] and sel_p[em.tris[t * 3 + 1]] and sel_p[em.tris[t * 3 + 2]] else 0
+		em.close_to_polys(sel_t)   # (a face selected whole or not at all)
+
+
+func _resize_sel() -> void:
+	sel_pa.resize(em.points.size())
+	sel_p.resize(em.points.size())
+	sel_e.resize(em.edge_count())
+	sel_t.resize(em.tri_count())
+
+
+## Selects points `ids` (and what they make up), replacing the selection unless `add`.
+func select_points(ids: PackedInt32Array, add := false) -> void:
+	if not add:
+		sel_p.fill(0)
+		sel_e.fill(0)
+		sel_t.fill(0)
+	for p in ids:
+		sel_p[p] = 1
+	var keep := sel_kind
+	sel_kind = 0
+	_derive_sel()
+	sel_kind = keep
+	if keep == 3:
+		sel_pa = sel_p.duplicate()
+		sel_e.fill(0)
+		sel_t.fill(0)
+	_overlays()
+
+
+var _hovering := false   # (an overlay refresh for the hover only: the whole wireframe kept)
+
+
+func _overlays() -> void:
+	_sync_gizmo()
+	_sync_sel_coords(true)
+	if em == null or part == null:
+		return
+	view.show_overlays(em, part.global_transform, sel_kind, sel_p, sel_e, sel_t, _focus, _focus_r, _focus_seeds, not _hovering)
+	if not _hovering:
+		show_stats()
+
+
+## Records an edit-mode change (before: em.snapshot() taken before it).
+func _edit_done(name: String, before: Dictionary) -> void:
+	_sel_version += 1
+	_edit_count += 1
+	_sym_ref()   # (points added or removed - extrude, delete, subdivide: paired again as they are now)
+	before["sel"] = [before.get("sel_p", sel_p), before.get("sel_e", sel_e), before.get("sel_t", sel_t), before.get("sel_pa", sel_pa)]
+	var after: Dictionary = em.snapshot()
+	after["sel"] = [sel_p.duplicate(), sel_e.duplicate(), sel_t.duplicate(), sel_pa.duplicate()]
+	_eundo.append({"name": name, "undo": _restore.bind(before), "redo": _restore.bind(after)})
+	# (each step holds two copies of the mesh: a big one keeps fewer steps - ~200 MB at most)
+	var cap := clampi(int(UNDO_BYTES / maxf(1.0, 2.0 * em.snapshot_bytes())), 8, UNDO_MAX)
+	while _eundo.size() > cap:
+		_eundo.pop_front()
+	_eredo.clear()
+	dirty = true
+	_mesh_changed()
+
+
+func _restore(snap: Dictionary) -> void:
+	em.restore(snap)
+	var s: Array = snap["sel"]
+	sel_p = s[0].duplicate()
+	sel_e = s[1].duplicate()
+	sel_t = s[2].duplicate()
+	sel_pa = s[3].duplicate() if s.size() > 3 else sel_p.duplicate()
+	_resize_sel()
+	_mesh_changed()
+
+
+func _mesh_changed() -> void:
+	em.update_mesh()
+	_start_tm()
+	_overlays()
+
+
+# The picking mesh (a TriangleMesh of the edit mesh) is made again on a worker after each
+# edit; the next pick waits for it (by then it's usually done).
+var _tm_task := -1
+var _tm_out: Array = []
+
+
+func _start_tm() -> void:
+	_wait_tm()
+	_em_tm = null
+	var pts: PackedVector3Array = em.points.duplicate()
+	var tr: PackedInt32Array = em.tris   # (never changed in place)
+	var out: Array = []
+	_tm_out = out
+	_tm_task = WorkerThreadPool.add_task(func(): out.append(EditMesh.make_triangle_mesh(pts, tr)), false, "ECurves editor: picking")
+
+
+func _wait_tm() -> void:
+	if _tm_task < 0:
+		return
+	WorkerThreadPool.wait_for_task_completion(_tm_task)
+	_tm_task = -1
+	if not _tm_out.is_empty():
+		_em_tm = _tm_out[0]
+	_tm_out = []
+
+
+## An edit-mode operation: Extrude, Delete, Merge, Subdivide, Flip normals,
+## Recalc normals, Select all.
+func _edit_action(what: String) -> void:
+	if em == null:
+		enter_edit(true)
+		if em == null:
+			return
+	match what:
+		"Extrude": extrude()
+		"Delete": delete_selected()
+		"Merge": merge_selected()
+		"Subdivide": subdivide()
+		"Dissolve": dissolve_selected()
+		"Flip normals": flip_normals()
+		"Recalc normals": recalc_normals()
+		"Select all": select_all(true)
+		"Material island": select_material_island()
+		"Spherize": spherize()
+		"Curve deform": deform.begin_curve()
+		"Flatten": deform.begin_flatten()
+
+
+## Select island by material: from each selected face (none selected: the faces round the selected
+## points, else the face under the mouse), every face reached across shared edges whose surface has
+## the same material - stopping where another material starts. Adds to the selection.
+## Spherize (Shift+Alt+S): the selected points pushed onto a sphere round their middle - as big as
+## they are from it on average - by a strength from 0 (as they were) to 1 (a sphere): the mouse's
+## distance from the middle (twice as far as it began: all the way), or a digit typed (1-9: 10-90%,
+## 0: 100%). Click keeps it, right-click / Esc cancels; proportional editing and symmetry apply.
+func spherize() -> void:
+	if mode != "edit" or em == null:
+		_say("Spherize works on points: Tab into edit mode and select some.")
+		return
+	if selected_points().size() < 3:
+		_say("Spherize needs at least three points selected.")
+		return
+	begin_transform("SPH")
+
+
+func _spherize_step(m0: Vector2, m: Vector2, ps: Vector2) -> void:
+	var f: float = xf["sph_f"]
+	if f < 0.0:
+		f = clampf((m - ps).length() / maxf(1.0, (m0 - ps).length()) - 1.0, 0.0, 1.0)
+	var c: Vector3 = xf["sph_c"]
+	var r: float = xf["sph_r"]
+	var ids: PackedInt32Array = xf["ids"]
+	var orig: PackedVector3Array = xf["orig"]
+	var w: PackedFloat32Array = xf["w"]
+	for k in ids.size():
+		var o := orig[k]
+		var d := o - c
+		var on := c + d.normalized() * r if d.length() > 1e-7 else o
+		em.points[ids[k]] = o.lerp(on, f * w[k])
+	view.hint = "Spherize  %d%%   (mouse: further out - rounder · 1-9: 10-90%%, 0: 100%% · click: done · right-click / Esc: cancel)" % roundi(f * 100.0)
+
+
+func select_material_island() -> int:
+	if em == null or part == null:
+		return 0
+	var nt: int = em.tri_count()
+	var seeds := PackedInt32Array()
+	for t in mini(nt, sel_t.size()):
+		if sel_t[t]:
+			seeds.append(t)
+	if seeds.is_empty():
+		for t in nt:
+			for k in 3:
+				if sel_p[em.tris[t * 3 + k]]:
+					seeds.append(t)
+					break
+	if seeds.is_empty():
+		var t := _pick_tri(_mouse)
+		if t >= 0:
+			seeds.append(t)
+	if seeds.is_empty():
+		_say("Select a face (or point at one) first.")
+		return 0
+	var mat_of := func(t: int) -> Variant:
+		var sf: int = em.tri_surf[t]
+		return part.mesh.surface_get_material(sf) if sf < part.mesh.get_surface_count() else sf
+	var seen := PackedByteArray()
+	seen.resize(nt)
+	var stack: Array = []
+	for t in seeds:
+		seen[t] = 1
+		stack.append(t)
+	var n := 0
+	while not stack.is_empty():
+		var t: int = stack.pop_back()
+		n += 1
+		var m = mat_of.call(t)
+		for k in 3:
+			var e: int = em.tri_edges[t * 3 + k]
+			if e < 0:
+				continue
+			var across := [em.edge_tris[e * 2], em.edge_tris[e * 2 + 1]]
+			if em.edge_more.has(e):
+				across.append_array(Array(em.edge_more[e]))
+			for o in across:
+				if o < 0 or o >= nt or seen[o]:
+					continue
+				if mat_of.call(o) != m:
+					continue   # (another material: the island's edge)
+				seen[o] = 1
+				stack.append(o)
+	for t in nt:
+		if seen[t]:
+			sel_t[t] = 1
+	if sel_kind == 0 or sel_kind == 1:
+		set_kind(2)   # (faces picked: shown as faces)
+	_derive_sel()
+	_overlays()
+	_say("Material island: %d triangles of the same material selected." % n)
+	return n
+
+
+func _snap() -> Dictionary:
+	var s: Dictionary = em.snapshot()
+	s["sel_p"] = sel_p.duplicate()
+	s["sel_e"] = sel_e.duplicate()
+	s["sel_t"] = sel_t.duplicate()
+	s["sel_pa"] = sel_pa.duplicate()
+	return s
+
+
+## The faces the selection makes up (face mode: those picked).
+func _sel_tris() -> PackedByteArray:
+	return sel_t.duplicate()
+
+
+func select_all(on: bool) -> void:
+	if em == null:
+		return
+	sel_p.fill(1 if on else 0)
+	sel_e.fill(1 if on else 0)
+	sel_t.fill(1 if on else 0)
+	sel_pa.resize(sel_p.size())
+	sel_pa.fill(1 if on else 0)
+	_overlays()
+
+
+func extrude(then_move := true) -> PackedInt32Array:
+	var ts := _sel_tris()
+	if not ts.has(1):
+		_say("Extrude: select faces first (3: face mode).")
+		return PackedInt32Array()
+	var before := _snap()
+	# their average normal (local): the way the new faces go
+	var n := Vector3.ZERO
+	for t in ts.size():
+		if ts[t]:
+			var a: Vector3 = em.points[em.tris[t * 3]]
+			var b: Vector3 = em.points[em.tris[t * 3 + 1]]
+			var c: Vector3 = em.points[em.tris[t * 3 + 2]]
+			n += (a - c).cross(a - b)
+	var top: PackedInt32Array = em.extrude(ts)
+	_resize_sel()
+	var flag := PackedByteArray()
+	flag.resize(em.points.size())
+	for p in top:
+		flag[p] = 1
+	sel_p.fill(0)
+	sel_e.fill(0)
+	sel_t.fill(0)
+	for p in top:
+		sel_p[p] = 1
+	for t in em.tri_count():
+		sel_t[t] = 1 if flag[em.tris[t * 3]] and flag[em.tris[t * 3 + 1]] and flag[em.tris[t * 3 + 2]] else 0
+	var keep := sel_kind
+	sel_kind = 2
+	_derive_sel()
+	sel_kind = keep
+	if keep != 2:
+		sel_kind = 0
+		_derive_sel()
+		sel_kind = keep
+	if keep == 3:   # (Auto: the new faces picked)
+		sel_pa.fill(0)
+		sel_e.fill(0)
+		_derive_sel()
+	_edit_done("Extrude", before)
+	if then_move and n.length() > 1e-9:
+		begin_transform("G", (part.global_basis * n).normalized())
+	return top
+
+
+func delete_selected() -> void:
+	var ts := PackedByteArray()
+	ts.resize(em.tri_count())
+	for t in em.tri_count():
+		var a: int = em.tris[t * 3]; var b: int = em.tris[t * 3 + 1]; var c: int = em.tris[t * 3 + 2]
+		match sel_kind:
+			0: ts[t] = 1 if sel_p[a] or sel_p[b] or sel_p[c] else 0
+			1:
+				var ab: int = em.edge(a, b); var bc: int = em.edge(b, c); var ca: int = em.edge(c, a)
+				ts[t] = 1 if (ab >= 0 and sel_e[ab]) or (bc >= 0 and sel_e[bc]) or (ca >= 0 and sel_e[ca]) else 0
+			2: ts[t] = sel_t[t]
+			3:
+				var ab: int = em.edge(a, b); var bc: int = em.edge(b, c); var ca: int = em.edge(c, a)
+				ts[t] = 1 if sel_t[t] or sel_pa[a] or sel_pa[b] or sel_pa[c] or (ab >= 0 and sel_e[ab]) or (bc >= 0 and sel_e[bc]) or (ca >= 0 and sel_e[ca]) else 0
+	ts = em.grow_to_polys(ts)   # (a face goes whole)
+	if not ts.has(1):
+		_say("Nothing selected to delete.")
+		return
+	var before := _snap()
+	em.delete_tris(ts)
+	_resize_sel()
+	select_all(false)
+	_edit_done("Delete", before)
+
+
+func merge_selected() -> void:
+	var ids := selected_points()
+	if ids.size() < 2:
+		_say("Merge: select two points or more.")
+		return
+	var before := _snap()
+	var p: int = em.merge(ids)
+	_resize_sel()
+	select_all(false)
+	if p >= 0:
+		sel_p[p] = 1
+		if sel_kind == 3:
+			sel_pa[p] = 1
+		set_kind(sel_kind)
+	_edit_done("Merge", before)
+
+
+func subdivide() -> void:
+	var ts := _sel_tris()
+	if not ts.has(1):
+		_say("Subdivide: select faces first.")
+		return
+	var before := _snap()
+	var pts: PackedInt32Array = em.subdivide(ts)
+	_resize_sel()
+	select_points(pts)
+	_edit_done("Subdivide", before)
+
+
+func flip_normals() -> void:
+	var before := _snap()
+	var ts := _sel_tris()
+	em.flip(ts if ts.has(1) else PackedByteArray())
+	_edit_done("Flip normals", before)
+
+
+func recalc_normals() -> void:
+	var before := _snap()
+	em.recalc_normals()
+	_edit_done("Recalc normals", before)
+
+
+func _sym_axis() -> int:
+	for a in 3:
+		if sym[a]:
+			return a
+	return 0
+
+
+## Copies the `positive` side of `axis` onto the other (in edit mode: the part being edited).
+## Symmetrize: one side copied onto the other across `axis` - each point's twin found where
+## the two sides last matched (the points as edit mode began, or as the last symmetrize left
+## them: SymRef), so twins are still paired after one side's been moved. `auto`: from the
+## side that's been changed since then onto the other (else `positive`: + onto -).
+func symmetrize(axis := 0, positive := true, auto := false) -> void:
+	if em == null:
+		enter_edit(true)
+		if em == null:
+			return
+	_sym_ref()
+	var ref: PackedVector3Array = _ref_pts
+	var m := _mirror_map(axis)
+	var tol: float = maxf(em.aabb().size.length() * 0.0005, 0.0005)
+	if auto:
+		var moved := [0.0, 0.0]   # (how far each side's points moved since they matched: - side, + side)
+		for i in mini(ref.size(), em.points.size()):
+			if absf(ref[i][axis]) > tol:
+				moved[1 if ref[i][axis] > 0.0 else 0] += (em.points[i] as Vector3).distance_to(ref[i])
+		if moved[0] > 0.0 or moved[1] > 0.0:
+			positive = moved[1] >= moved[0]
+	var sgn := 1.0 if positive else -1.0
+	var before := _snap()
+	var pts: PackedVector3Array = em.points
+	var changed := 0
+	var unpaired := 0
+	for i in mini(ref.size(), pts.size()):
+		var side := ref[i][axis] * sgn
+		if absf(ref[i][axis]) <= tol:
+			if pts[i][axis] != 0.0:   # (on the seam: kept on it)
+				pts[i][axis] = 0.0
+				changed += 1
+			continue
+		if side < 0.0:
+			continue
+		var j: int = m[i]
+		if j < 0 or j == i:
+			unpaired += 1
+			continue
+		var want: Vector3 = em.mirrored(pts[i], axis)
+		if not pts[j].is_equal_approx(want):
+			pts[j] = want
+			changed += 1
+	if changed == 0:
+		_say("Symmetrize: the two sides already match." + (" (%d points have no twin)" % unpaired if unpaired > 0 else ""))
+		return
+	em.points = pts
+	em.sync()
+	em.recalc_normals()
+	_edit_done("Symmetrize", before)
+	_ref_key = ""
+	_sym_ref()   # (the sides match again: pairing from here on)
+	_say("Symmetrize: %d points moved (%s%s onto the other side)%s." % [changed, "+" if positive else "-", "XYZ"[axis],
+		(" - %d points have no twin" % unpaired) if unpaired > 0 else ""])
+var _ref_key := ""
+
+
+func _sym_ref() -> void:
+	var k := "%d|%d|%d" % [em.get_instance_id(), em.topo, em.points.size()]
+	if k != _ref_key:
+		_ref_key = k
+		_ref_pts = em.points.duplicate()
+		_mm.clear()
+		_tri_of.clear()
+
+
+# --- transforms -------------------------------------------------------------
+
+## Starts moving (G), rotating (R) or scaling (S) the selection - the part in
+## object mode, the points in edit mode - with the mouse; `axis`: a locked
+## direction (world) for a move.
+func begin_transform(kind: String, axis := Vector3.ZERO) -> void:
+	_cancel_xf()
+	var x := {"kind": kind, "axis": -1, "dir": axis, "m0": _mouse}
+	if mode == "object":
+		if part == null or kind in ["SPH", "CRV", "FLT"]:
+			return   # (spherize: points - edit mode)
+		x["orig"] = part.global_transform
+		x["pivot"] = part.global_position
+		# (every selected solid moves; a part - a group - whose solids are all selected moves as one)
+		var nodes := xf_nodes()
+		var origs := []
+		var mid := Vector3.ZERO
+		for n: Node3D in nodes:
+			origs.append(n.global_transform)
+			mid += n.global_position
+		x["nodes"] = nodes
+		x["origs"] = origs
+		if nodes.size() > 1 or nodes[0] != part:
+			x["pivot"] = mid / nodes.size()
+	else:
+		if em == null:
+			return
+		var sel := selected_points()
+		if sel.is_empty():
+			_say("Select something first.")
+			return
+		x["sel"] = sel
+		x["snap"] = _snap()
+		x["pivot"] = part.global_transform * em.centroid(sel)
+		_xf_influence(x)
+		if kind == "SPH":
+			# (the sphere: round the selection's middle, as big as its points are from it on average)
+			var c: Vector3 = em.centroid(sel)
+			var r := 0.0
+			for i in sel:
+				r += (em.points[i] as Vector3).distance_to(c)
+			x["sph_c"] = c
+			x["sph_r"] = r / maxf(1.0, sel.size())
+			x["sph_f"] = -1.0   # (by the mouse until a digit's typed)
+	xf = x
+	_xf_update()
+
+
+## The points a transform moves: the selection, its proportional falloff, the
+## symmetry twins and the clipping sides - and their vertices.
+func _xf_influence(x: Dictionary) -> void:
+	var r := prop_radius if prop_on else 0.0
+	var inf: Array = em.influence(x["sel"], r, prop_falloff, prop_connected)
+	var ids: PackedInt32Array = inf[0]
+	var w: PackedFloat32Array = inf[1]
+	var moving := PackedByteArray()
+	moving.resize(em.points.size())
+	for p in ids:
+		moving[p] = 1
+	# symmetry: each moved point's twin follows it (both moved: the + side leads)
+	var pairs := PackedInt32Array()
+	var lead := ids.duplicate()
+	var driven := PackedByteArray()
+	driven.resize(em.points.size())
+	for a in 3:
+		if not sym[a]:
+			continue
+		var mm: PackedInt32Array = em.mirror_map(a)
+		var now := lead.duplicate()
+		for p in now:
+			var q := mm[p]
+			if q < 0 or q == p or driven[p]:
+				continue
+			if moving[q] and em.points[p][a] < 0.0:
+				continue   # (its twin leads)
+			if not driven[q]:
+				driven[q] = 1
+				pairs.append_array(PackedInt32Array([p, q, a]))
+				if not moving[q]:
+					moving[q] = 1
+					lead.append(q)
+	# the twins led by others aren't moved by the transform themselves
+	var ids2 := PackedInt32Array()
+	var w2 := PackedFloat32Array()
+	for k in ids.size():
+		if not driven[ids[k]]:
+			ids2.append(ids[k])
+			w2.append(w[k])
+	var all := ids2.duplicate()
+	for i in range(0, pairs.size(), 3):
+		all.append(pairs[i + 1])
+	var orig := PackedVector3Array()
+	for p in ids2:
+		orig.append(em.points[p])
+	# the mirror modifier's clipping
+	var mm: Dictionary = part.get_meta("mesh_mirror", {})
+	var clip_axes := [false, false, false]
+	var side := PackedFloat32Array()
+	if not mm.is_empty() and mm.get("clip", true):
+		clip_axes = mm["axes"]
+		var tol := float(mm.get("merge", 0.001))
+		for p in all:
+			for a in 3:
+				var c: float = em.points[p][a]
+				side.append(0.0 if absf(c) <= tol else signf(c))
+	x["ids"] = ids2
+	x["w"] = w2
+	x["orig"] = orig
+	x["pairs"] = pairs
+	x["all"] = all
+	x["clip_axes"] = clip_axes
+	x["side"] = side
+	x["verts"] = em.verts_of(all)
+
+
+func _xf_update() -> void:
+	if xf.is_empty():
+		return
+	if xf.has("step"):   # (a tool's own: mesh_ops' inset and loop slide)
+		(xf["step"] as Callable).call()
+		return
+	var pivot: Vector3 = xf["pivot"]
+	var m0: Vector2 = xf["m0"]
+	var m := _mouse
+	var t := Transform3D()
+	var ax: int = xf["axis"]
+	var dir: Vector3 = xf["dir"]
+	var lock := Vector3.ZERO
+	if ax >= 0:
+		lock = Vector3.ZERO
+		lock[ax] = 1.0
+	elif dir != Vector3.ZERO:
+		lock = dir
+	var ps := view.project(pivot)
+	# The locked axis drawn through what's moving (in its colour - X red, Y green, Z blue).
+	if xf.has("plane"):
+		pass   # (a perspective move draws its own snapped axis: _perspective_step)
+	elif lock != Vector3.ZERO:
+		var ln := lock.normalized()
+		var col := Color(1, 1, 1, 0.9)
+		if xf.has("axis_k"):
+			col = MeshView.AXIS_COL[int(xf["axis_k"])]
+		else:
+			for k in 3:
+				if absf(absf(ln[k]) - 1.0) < 0.001:
+					col = MeshView.AXIS_COL[k]
+		view.axis_line = {"at": pivot, "dir": ln, "col": col}
+	else:
+		view.axis_line = {}
+	if xf.has("plane"):
+		view.hint = ""
+	match xf["kind"]:
+		"G":
+			var d: Vector3
+			if xf.has("plane"):
+				d = _perspective_step(pivot, m0, m)
+			elif lock != Vector3.ZERO:
+				d = view.on_line(m, pivot, lock) - view.on_line(m0, pivot, lock)
+			else:
+				d = view.on_view_plane(m, pivot) - view.on_view_plane(m0, pivot)
+			t = Transform3D(Basis(), d)
+			view.hint = (view.hint if xf.has("plane") else "") + "Move  %.3f, %.3f, %.3f" % [d.x, d.y, d.z]
+		"R":
+			var a0 := (m0 - ps).angle()
+			var a1 := (m - ps).angle()
+			var ang := a1 - a0
+			var vz: Vector3 = view.cam.global_basis.z
+			var axis := vz if lock == Vector3.ZERO else lock * (1.0 if lock.dot(vz) >= 0.0 else -1.0)
+			var b := Basis(axis.normalized(), -ang)
+			t = Transform3D(b, pivot - b * pivot)
+			view.hint = "Rotate  %.1f°" % rad_to_deg(-ang)
+		"S":
+			var f := (m - ps).length() / maxf(1.0, (m0 - ps).length())
+			var b := Basis.from_scale(Vector3(f, f, f))
+			if lock != Vector3.ZERO:   # (an axis - typed X / Y / Z, or the gizmo's box on one: stretched along it only)
+				var l := lock.normalized()
+				b = Basis(Vector3.RIGHT + l * ((f - 1.0) * l.x), Vector3.UP + l * ((f - 1.0) * l.y), Vector3.BACK + l * ((f - 1.0) * l.z))
+			t = Transform3D(b, pivot - b * pivot)
+			view.hint = "Scale  %.3f" % f
+	var dir_name := ""
+	if dir != Vector3.ZERO and xf.has("axis_k"):
+		dir_name = "   " + (["along its surface (X)", "across its surface (Y)", "along its normal (Z)"][int(xf["axis_k"])] if mode == "edit" else "its own " + "XYZ"[int(xf["axis_k"])])
+	elif dir != Vector3.ZERO:
+		dir_name = "   along the normal"
+		for k in 3:
+			if absf(absf(dir.normalized()[k]) - 1.0) < 0.001:
+				dir_name = "   axis " + "XYZ"[k]
+	view.hint += ("   axis " + "XYZ"[ax] if ax >= 0 else dir_name) + "   (X / Y / Z: lock an axis · click / Enter: done · right-click / Esc: cancel%s)" % (" · wheel: radius" if prop_on and mode == "edit" else "")
+	if mode == "object":
+		_set_xfs(xf, t)
+		_syncing = true
+		_show_part()
+		_syncing = false
+		_place_ghosts()
+		view.request()
+		return
+	var g := part.global_transform
+	var local := g.affine_inverse() * t * g
+	if xf["kind"] == "SPH":
+		_spherize_step(m0, m, ps)
+	elif xf["kind"] in DeformTools.KINDS:
+		deform.step(m0, m, ps)
+	else:
+		em.place(xf["ids"], xf["orig"], xf["w"], local)
+	em.follow(xf["pairs"])
+	if (xf["clip_axes"] as Array).has(true):
+		em.clip(xf["all"], xf["side"], xf["clip_axes"])
+	em.sync(xf["verts"])
+	_refill = true
+	_sync_sel_coords()
+	if prop_on:
+		view.circle_at = ps
+		var r_world := prop_radius * g.basis.get_scale().x
+		view.circle_r = (view.project(pivot + view.cam.global_basis.x * r_world) - ps).length()
+	view.request()
+
+
+## Done: the transform stays (one undo step).
+func confirm_transform() -> void:
+	if view:
+		view.axis_line = {}
+		view.queue_redraw()
+	call_deferred("_sync_gizmo")
+	if xf.is_empty():
+		return
+	var x := xf
+	xf = {}
+	view.hint = ""
+	view.circle_r = 0.0
+	if mode == "object":
+		var nodes: Array = x.get("nodes", [part])
+		var before: Array = x.get("origs", [x["orig"]])
+		var after := nodes.map(func(n: Node3D): return n.global_transform)
+		if before != after:
+			_push("Transform", _put_xfs.bind(nodes, before), _put_xfs.bind(nodes, after))
+		_transformed()
+		return
+	_refill = false
+	em.recalc_normals(x["verts"])
+	mesh_ops.after_transform(x)   # (Auto merge: what it moved onto other points welded - in the same step)
+	if x.has("name"):
+		_edit_done(x["name"], x["snap"])
+		return
+	_edit_done({"G": "Move", "R": "Rotate", "S": "Scale", "SPH": "Spherize", "CRV": "Curve deform", "FLT": "Flatten"}.get(x["kind"], "Edit"), x["snap"])
+
+
+## What an object-mode transform moves: the selected parts - each part (a group of solids) whose
+## solids are all selected as one - and nothing whose parent moves already.
+func xf_nodes() -> Array:
+	var sel := selected_parts()
+	var out: Array = []
+	for p: Node3D in sel:
+		var n: Node3D = p
+		var g := curve_tools.group_of(p)
+		while g and curve_tools.group_parts(g).all(func(q): return q in sel):
+			n = g
+			g = curve_tools.group_of(g)
+		if not n in out:
+			out.append(n)
+	out = out.filter(func(n): return not out.any(func(o): return o != n and o.is_ancestor_of(n)))
+	return out if not out.is_empty() else [part]
+
+
+func _set_xfs(x: Dictionary, t: Transform3D) -> void:
+	var nodes: Array = x.get("nodes", [part])
+	var origs: Array = x.get("origs", [x["orig"]])
+	for i in nodes.size():
+		if is_instance_valid(nodes[i]):
+			(nodes[i] as Node3D).global_transform = t * (origs[i] as Transform3D)
+
+
+func _put_xfs(nodes: Array, xfs: Array) -> void:
+	for i in nodes.size():
+		if is_instance_valid(nodes[i]):
+			(nodes[i] as Node3D).global_transform = xfs[i]
+	_transformed()
+
+
+func _cancel_xf() -> void:
+	if view:
+		view.axis_line = {}
+		view.queue_redraw()
+	if xf.is_empty():
+		return
+	var x := xf
+	xf = {}
+	view.hint = ""
+	view.circle_r = 0.0
+	if mode == "object":
+		if part:
+			_put_xfs(x.get("nodes", [part]), x.get("origs", [x["orig"]]))
+		return
+	if x.has("on_cancel"):   # (a tool's own: an inset undone, a loop slide kept in the middle)
+		(x["on_cancel"] as Callable).call(x)
+		return
+	if em:
+		_refill = false
+		em.restore(x["snap"])
+		_mesh_changed()
+
+
+## Edit-mode move by `d` (local units) of the selection, as G would (with
+## proportional editing, symmetry and clipping) - for tests and typed moves.
+func move_selection(d: Vector3) -> void:
+	if em == null:
+		return
+	var x := {"kind": "G", "axis": -1, "dir": Vector3.ZERO, "m0": _mouse}
+	x["sel"] = selected_points()
+	if (x["sel"] as PackedInt32Array).is_empty():
+		return
+	x["snap"] = _snap()
+	x["pivot"] = part.global_transform * em.centroid(x["sel"])
+	_xf_influence(x)
+	em.place(x["ids"], x["orig"], x["w"], Transform3D(Basis(), d))
+	em.follow(x["pairs"])
+	if (x["clip_axes"] as Array).has(true):
+		em.clip(x["all"], x["side"], x["clip_axes"])
+	em.sync(x["verts"])
+	xf = x
+	confirm_transform()
+var _focus := Vector3.INF          # the hovered spot (the part's space)
+var _focus_r := 0.0
+var _focus_seeds := PackedInt32Array()
+
+
+# --- Auto select (4): a click picks what's under it - a point, else an edge, else the face ---------
+
+## The points picked as points in Auto (sel_p: theirs and those of the edges and faces picked).
+var sel_pa := PackedByteArray()
+
+
+var _edit_count := 0    # (each edit: the mirror maps made again when next needed)
+var _sel_version := 0     # (each selection change or edit: the selection's frame worked out again when next needed)
+
+
+# --- the knife (K) -------------------------------------------------------------------
+# Click points on the surface: the cut runs over the faces between them (each click snaps
+# to a face's corner or the middle of a side when near - Ctrl: not); Enter or Space cuts,
+# Backspace takes the last point back, Esc or a right click stops. Shift+K cuts right
+# through the part, front and back, along the line drawn on the screen. With symmetry
+# on, the mirror images are cut too.
+
+## The cut being drawn ({} - none): "clicks" ([{o, d: the ray (part space), eye, persp,
+## pos, node}]), "through".
+var knife := {}
+var _knife_centre := Vector3.ZERO
+var _ngons_btn: Button
+const SNAP_PX := 14.0
+
+
+## The knife's toolbar button.
+func _knife_button() -> Button:
+	var b := Button.new()
+	b.name = "KnifeButton"
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(func(): begin_knife())
+	return EditorIcons.dress(b, "m_knife", EditorIcons.tip("Knife", "K / Shift+K",
+		"Edit mode: cuts the faces along a path - click points on the surface (each snaps to a corner\nor the middle of a side nearby; Ctrl: no snapping), Enter or Space cuts, Backspace takes the\nlast point back, Esc or right-click stops. Shift+K cuts right through the solid, front and back."))
+
+
+## The faces / triangles view toggle's button (pressed: every triangle's edges shown).
+func _ngons_button() -> Button:
+	var b := Button.new()
+	b.name = "NgonsButton"
+	b.focus_mode = Control.FOCUS_NONE
+	b.toggle_mode = true
+	b.button_pressed = view != null and view.show_tris
+	b.toggled.connect(set_tris_view)
+	_ngons_btn = b
+	return EditorIcons.dress(b, "m_ngons", EditorIcons.tip("N-gons / triangles", "",
+		"Edit mode shows the faces - quads and n-gons - without the diagonals of their triangles;\npressed, it shows every triangle."))
+
+
+## Edit mode's wireframe: every triangle (`on`) or the faces (n-gons).
+func set_tris_view(on: bool) -> void:
+	if view == null:
+		return
+	view.show_tris = on
+	if _ngons_btn and is_instance_valid(_ngons_btn):
+		_ngons_btn.set_pressed_no_signal(on)
+	if em:
+		_overlays()
+
+
+func begin_knife(through := false) -> void:
+	if mode != "edit" or em == null or part == null:
+		_say("Knife: select a solid and press Tab for edit mode first.")
+		return
+	_cancel_xf()
+	knife = {"clicks": [], "through": through}
+	_knife_centre = em.aabb().get_center()
+	view.knife_on = true
+	view.knife_through = through
+	_sync_gizmo()
+	_knife_show()
+	_say(("Cut through: click two points across the solid" if through else "Knife: click points on the surface") +
+		" - Enter or Space cuts, Backspace takes one back, Esc stops (Ctrl: no snapping).")
+
+
+func knife_cancel() -> void:
+	if knife.is_empty():
+		return
+	knife = {}
+	_sync_gizmo()
+	if view:
+		view.knife_on = false
+		view.knife_pts = PackedVector3Array()
+		view.knife_kinds = PackedInt32Array()
+		view.knife_next = Vector3.INF
+		view.hint = ""
+		view.queue_redraw()
+
+
+## The last point placed taken back.
+func knife_back() -> void:
+	if knife.is_empty():
+		return
+	var cl: Array = knife["clicks"]
+	if not cl.is_empty():
+		cl.pop_back()
+	_knife_show()
+
+
+## A point placed where screen point `at` meets the surface (`snap`: onto a corner or a side's
+## middle near it). False: not on the part.
+func knife_add(at: Vector2, snap := true) -> bool:
+	if knife.is_empty():
+		return false
+	var c := _knife_click(at, snap)
+	if c.is_empty():
+		return false
+	(knife["clicks"] as Array).append(c)
+	_knife_show()
+	return true
+
+
+## A point placed at `pos` (the part's space) as seen along `dir` (`snap`: onto a corner or a
+## side within a thousandth of the part's size; tests and typed cuts).
+func knife_add_local(pos: Vector3, dir: Vector3, snap := true) -> bool:
+	if knife.is_empty():
+		begin_knife()
+		if knife.is_empty():
+			return false
+	dir = dir.normalized()
+	var o := pos - dir * maxf(1.0, em.aabb().size.length() * 2.0)
+	var c := {"o": o, "d": dir, "eye": o, "persp": false, "pos": pos, "node": {}}
+	if not knife.get("through", false):
+		_tm_ready()
+		var hit := _em_tm.intersect_ray(o, dir)
+		if hit.is_empty():
+			return false
+		var tol: float = em.aabb().size.length() * 0.001 if snap else 0.0
+		c["node"] = em.knife_node(int(hit["face_index"]), hit["position"], -1, tol)
+		c["pos"] = c["node"]["pos"]
+	(knife["clicks"] as Array).append(c)
+	_knife_show()
+	return true
+
+
+func _tm_ready() -> void:
+	if _em_tm == null:
+		_wait_tm()
+	if _em_tm == null:
+		_em_tm = em.triangle_mesh()
+
+
+func _knife_click(at: Vector2, snap: bool) -> Dictionary:
+	var r := view.ray(at)
+	var g := part.global_transform
+	var inv := g.affine_inverse()
+	var c := {"o": inv * (r[0] as Vector3), "d": (inv.basis * (r[1] as Vector3)).normalized(),
+		"eye": inv * view.cam.global_position, "persp": view.cam.projection == Camera3D.PROJECTION_PERSPECTIVE, "node": {}}
+	if knife.get("through", false):
+		c["pos"] = inv * view.on_view_plane(at, g * _knife_centre)
+		return c
+	var t := _pick_tri(at)
+	if t < 0:
+		return {}
+	var node: Dictionary = em.node_face(t, _last_hit)
+	if snap:
+		var loop: PackedInt32Array = em.poly_loop(t)
+		if loop.is_empty():
+			loop = em.tris.slice(t * 3, t * 3 + 3)
+		var bd := SNAP_PX
+		for p in loop:
+			var d := _screen(p).distance_to(at)
+			if d < bd:
+				bd = d
+				node = em.node_point(p, em.points[p])
+		for i in loop.size():
+			var a := loop[i]
+			var b := loop[(i + 1) % loop.size()]
+			var mid: Vector3 = (em.points[a] + em.points[b]) * 0.5
+			var d := view.project(g * mid).distance_to(at)
+			var e: int = em.edge(a, b)
+			if d < bd and e >= 0:
+				bd = d
+				node = em.node_on_edge(e, 0.5)
+	c["node"] = node
+	c["pos"] = node["pos"]
+	return c
+
+
+## The cut drawn in the view (and the spot the mouse at `at` would add, if given).
+func _knife_show(at := Vector2(-1, -1)) -> void:
+	if knife.is_empty() or part == null:
+		return
+	var g := part.global_transform
+	var pts := PackedVector3Array()
+	var kinds := PackedInt32Array()
+	for c in knife["clicks"]:
+		pts.append(g * (c["pos"] as Vector3))
+		kinds.append(int((c["node"] as Dictionary).get("k", 2)))
+	view.knife_pts = pts
+	view.knife_kinds = kinds
+	view.knife_next = Vector3.INF
+	view.knife_mouse = at
+	if at.x >= 0.0:
+		var c := _knife_click(at, not Input.is_key_pressed(KEY_CTRL))
+		if not c.is_empty():
+			view.knife_next = g * (c["pos"] as Vector3)
+			view.knife_next_kind = int((c["node"] as Dictionary).get("k", 2))
+	view.hint = "%s  %d point%s" % ["Cut through" if knife["through"] else "Knife", pts.size(), "" if pts.size() == 1 else "s"]
+	view.request()
+
+
+## The mirror images of the cut to make too: [[axes flipped], ...] (none flipped first).
+func _knife_variants() -> Array:
+	var out := [[]]
+	for a in 3:
+		if sym[a]:
+			for v in out.duplicate():
+				out.append((v as Array) + [a])
+	return out
+
+
+static func _flip(v: Vector3, axes: Array) -> Vector3:
+	for a in axes:
+		v[a] = -v[a]
+	return v
+
+
+## The cut's chains (EditMesh.knife_walk / knife_slice) for the clicks mirrored across `axes`
+## ([] - can't follow the surface between two of them).
+func _knife_chains(clicks: Array, axes: Array) -> Array:
+	var cl := []
+	for c: Dictionary in clicks:
+		var m := {"o": _flip(c["o"], axes), "d": _flip(c["d"], axes), "eye": _flip(c["eye"], axes), "persp": c["persp"],
+			"pos": _flip(c["pos"], axes), "node": c["node"]}
+		if not knife["through"] and not axes.is_empty():
+			# (the mirror image found on the mesh: the mirrored ray, snapped as the click was)
+			_tm_ready()
+			var hit := _em_tm.intersect_ray(m["o"], m["d"])
+			if hit.is_empty():
+				return []
+			m["node"] = em.knife_node(int(hit["face_index"]), hit["position"], int((c["node"] as Dictionary).get("k", 2)))
+			m["pos"] = m["node"]["pos"]
+		cl.append(m)
+	var chains := []
+	if knife["through"]:
+		for i in cl.size() - 1:
+			var c0: Dictionary = cl[i]
+			var c1: Dictionary = cl[i + 1]
+			var o: Vector3
+			var n: Vector3
+			var sides := []
+			if c0["persp"] and c1["persp"] and (c0["eye"] as Vector3).distance_to(c1["eye"]) < 1e-5:
+				o = c0["eye"]
+				var d0: Vector3 = c0["d"]
+				var d1: Vector3 = c1["d"]
+				n = d0.cross(d1)
+				var m0 := n.cross(d0)
+				var m1 := n.cross(d1)
+				sides = [[o, m0 if m0.dot(d1) > 0.0 else -m0], [o, m1 if m1.dot(d0) > 0.0 else -m1]]
+			else:
+				var dv: Vector3 = ((c0["d"] as Vector3) + (c1["d"] as Vector3)).normalized()
+				var span: Vector3 = (c1["o"] as Vector3) - (c0["o"] as Vector3)
+				o = c0["o"]
+				n = span.cross(dv)
+				var side := span - dv * span.dot(dv)
+				sides = [[c0["o"], side], [c1["o"], -side]]
+			if n.length_squared() < 1e-20:
+				continue
+			chains += em.knife_slice(o, n, sides)
+		return chains
+	var nodes := []
+	var segs := PackedInt32Array()
+	for i in cl.size() - 1:
+		var c0: Dictionary = cl[i]
+		var c1: Dictionary = cl[i + 1]
+		var a: Vector3 = c0["pos"]
+		var b: Vector3 = c1["pos"]
+		var n: Vector3
+		if c0["persp"] and c1["persp"] and (c0["eye"] as Vector3).distance_to(c1["eye"]) < 1e-5:
+			n = (a - (c0["eye"] as Vector3)).cross(b - (c0["eye"] as Vector3))
+		else:
+			n = (b - a).cross(((c0["d"] as Vector3) + (c1["d"] as Vector3)).normalized())
+		var w: Dictionary = em.knife_walk(c0["node"], c1["node"], n, (c0["d"] as Vector3) + (c1["d"] as Vector3))
+		if w.is_empty():
+			return []
+		var wn: Array = w["nodes"]
+		nodes += wn if nodes.is_empty() else wn.slice(1)
+		segs.append_array(w["segs"])
+	return [{"nodes": nodes, "segs": segs}]
+
+
+## Makes the cut drawn (one undo step); the new edges selected. False: nothing cut (the note says why).
+func knife_confirm() -> bool:
+	if knife.is_empty() or em == null:
+		return false
+	var clicks: Array = knife["clicks"]
+	if clicks.size() < 2:
+		_say("Knife: place two points or more (Esc: stop).")
+		return false
+	var t0 := Time.get_ticks_usec()
+	var chains := []
+	var variants := _knife_variants()
+	for vi in variants.size():
+		var axes: Array = variants[vi]
+		# (a cut across the seam: its mirror image would cross it - made once)
+		if not axes.is_empty() and not chains.is_empty():
+			var across := false
+			for a in axes:
+				var sides := [false, false]
+				for c in chains[0]["nodes"]:
+					var v: float = (c["pos"] as Vector3)[a]
+					if absf(v) > 1e-5:
+						sides[0 if v < 0.0 else 1] = true
+				across = across or (sides[0] and sides[1]) or not (sides[0] or sides[1])
+			if across:
+				continue
+		var cs := _knife_chains(clicks, axes)
+		if cs.is_empty():
+			if vi == 0:
+				_say("Knife: it can't follow the surface from one point to the next (a gap or an open edge between them).")
+				return false
+			continue
+		chains += cs
+	var before := _snap()
+	var res: Dictionary = em.knife_apply(chains)
+	if not res["ok"]:
+		_say("Knife: %s - nothing cut." % res["why"])
+		return false
+	knife_cancel()
+	_resize_sel()
+	sel_p.fill(0)
+	sel_e.fill(0)
+	sel_t.fill(0)
+	sel_pa.fill(0)
+	var cut: PackedInt32Array = res["cut"]
+	for i in range(0, cut.size(), 2):
+		var e: int = em.edge(cut[i], cut[i + 1])
+		if e >= 0:
+			sel_e[e] = 1
+	var keep := 2 if sel_kind == 2 else sel_kind
+	sel_kind = 1
+	_derive_sel()
+	sel_kind = 1 if keep == 2 else keep
+	_edit_done("Knife", before)
+	_update_ui()
+	_say("Knife: %d new points, %d new edges (%.1f ms)." % [(res["points"] as PackedInt32Array).size(), cut.size() / 2, (Time.get_ticks_usec() - t0) / 1000.0])
+	return true
+
+
+# --- dissolve (Ctrl+X) -----------------------------------------------------------------
+
+## Dissolves the selection (EditMesh.dissolve): vertex mode the points, edge mode the edges,
+## face mode the faces, Auto all it has picked - and with symmetry on their mirror twins.
+## One undo step; the faces made are selected (face and Auto mode).
+func dissolve_selected() -> void:
+	if em == null:
+		return
+	knife_cancel()
+	var kinds: Array = [[0], [1], [2], [0, 1, 2]][sel_kind]
+	var pts := {}
+	var eds := {}
+	var ts := PackedByteArray()
+	ts.resize(em.tri_count())
+	for kind in kinds:
+		var arr: PackedByteArray = [sel_pa if sel_kind == 3 else sel_p, sel_e, sel_t][kind]
+		var ids := []
+		for i in arr.size():
+			if arr[i]:
+				ids.append(i)
+		for i in ids:
+			_twin_set = {i: true}
+			_twins(kind, i, 1)
+			for j in _twin_set:
+				match kind:
+					0: pts[j] = true
+					1: eds[j] = true
+					2: ts[j] = 1
+	if pts.is_empty() and eds.is_empty() and not ts.has(1):
+		_say("Dissolve: select points, edges or faces first.")
+		return
+	var t0 := Time.get_ticks_usec()
+	var before := _snap()
+	var res: Dictionary = em.dissolve(PackedInt32Array(pts.keys()), PackedInt32Array(eds.keys()), ts)
+	if not res["ok"]:
+		em.restore(before)
+		_say("Dissolve: %s - nothing changed." % res["why"])
+		return
+	_resize_sel()
+	sel_p.fill(0)
+	sel_e.fill(0)
+	sel_t.fill(0)
+	sel_pa.fill(0)
+	if sel_kind == 2 or sel_kind == 3:
+		for k in res["keep"]:
+			var e: int = em.edge(k[0], k[1])
+			if e >= 0:
+				for u in em.poly_tris(em.edge_tris[e * 2]):
+					sel_t[u] = 1
+		_derive_sel()
+	_edit_done("Dissolve", before)
+	_update_ui()
+	_say("Dissolved: %d faces made, %d points gone (%.1f ms)." % [(res["keep"] as Array).size(), int(res["points"]), (Time.get_ticks_usec() - t0) / 1000.0])
+
+
+# --- symmetrize topology (Ctrl+Shift+M) ------------------------------------------------
+
+## One side of `axis` rebuilt as the mirror of the other (EditMesh.symmetrize_topology): its
+## faces and points, not only their places. `auto`: from the side changed since the two last
+## matched (moved, or with points the other hasn't); else `positive` (+ onto -). One undo
+## step; the new half selected.
+func symmetrize_topology(axis := 0, positive := true, auto := false) -> void:
+	if em == null:
+		enter_edit(true)
+		if em == null:
+			return
+	knife_cancel()
+	_cancel_xf()
+	if auto:
+		positive = _changed_side(axis)
+	var before := _snap()
+	var t0 := Time.get_ticks_usec()
+	var res: Dictionary = em.symmetrize_topology(axis, positive, -1.0, _bones_twin())
+	if not res["ok"]:
+		em.restore(before)
+		_say("Symmetrize topology: %s." % res["why"])
+		return
+	_resize_sel()
+	select_all(false)
+	var keep := sel_kind
+	sel_kind = 0
+	for p in res["new"]:
+		sel_p[p] = 1
+	_derive_sel()
+	sel_kind = keep
+	if keep == 3:
+		sel_pa = sel_p.duplicate()
+		sel_e.fill(0)
+		sel_t.fill(0)
+		_derive_sel()
+	_edit_done("Symmetrize topology", before)
+	_ref_key = ""
+	_sym_ref()
+	_update_ui()
+	_say("Symmetrize topology: %s%s mirrored onto the other side - %d points, %d faces (%.0f ms)." % ["+" if positive else "-", "XYZ"[axis],
+		em.points.size(), em.poly_count(), (Time.get_ticks_usec() - t0) / 1000.0])
+
+
+## The side of `axis` changed since the two last matched (true: +): the one whose points moved
+## more, else the one with more points that have no twin on the other side.
+func _changed_side(axis: int) -> bool:
+	_sym_ref()
+	var tol: float = maxf(em.aabb().size.length() * 0.0005, 0.0005)
+	var moved := [0.0, 0.0]
+	for i in mini(_ref_pts.size(), em.points.size()):
+		if absf(_ref_pts[i][axis]) > tol:
+			moved[1 if _ref_pts[i][axis] > 0.0 else 0] += (em.points[i] as Vector3).distance_to(_ref_pts[i])
+	if moved[0] > 0.0 or moved[1] > 0.0:
+		return moved[1] >= moved[0]
+	var m: PackedInt32Array = em.mirror_map(axis, tol)
+	var lone := [0, 0]
+	for i in em.points.size():
+		if m[i] < 0 and absf(em.points[i][axis]) > tol:
+			lone[1 if em.points[i][axis] > 0.0 else 0] += 1
+	return lone[1] >= lone[0]
+
+
+## Each bone's twin for the mirrored half (a skinned part's binds: .L <-> .R, _L <-> _R,
+## Left <-> Right by their names; a bone in the middle its own); empty if not skinned.
+func _bones_twin() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	if part == null or part.skin == null:
+		return out
+	var sk: Skin = part.skin
+	var skel := part.get_node_or_null(part.skeleton) as Skeleton3D
+	var names := []
+	for i in sk.get_bind_count():
+		var nm := str(sk.get_bind_name(i))
+		if nm == "" and skel and sk.get_bind_bone(i) >= 0 and sk.get_bind_bone(i) < skel.get_bone_count():
+			nm = skel.get_bone_name(sk.get_bind_bone(i))
+		names.append(nm)
+	for i in names.size():
+		var tw := twin_bone_name(names[i])
+		var j: int = names.find(tw) if tw != names[i] else i
+		out.append(j if j >= 0 else i)
+	return out
+
+
+## The name of a bone's mirror twin (.L <-> .R, _L <-> _R, Left <-> Right, any place in the
+## name: "upper.L.001" too); the name itself for a bone in the middle.
+static func twin_bone_name(nm: String) -> String:
+	for pair in [[".L", ".R"], ["_L", "_R"], [".l", ".r"], ["_l", "_r"], ["Left", "Right"], ["left", "right"]]:
+		for k in 2:
+			var a: String = pair[k]
+			var b: String = pair[1 - k]
+			var at := nm.rfind(a)
+			if at >= 0 and (at + a.length() == nm.length() or nm[at + a.length()] in [".", "_"]):
+				return nm.substr(0, at) + b + nm.substr(at + a.length())
+	return nm

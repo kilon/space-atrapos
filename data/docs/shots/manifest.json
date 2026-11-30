@@ -47,6 +47,30 @@
   "hash": "8dea5e4407dfc81c0f2b5138bc5ab34d",
   "taken": "2026-11-20 19:42"
  },
+ "morpheas": {
+  "hash": "1a02d772e3bd78dd8aa538be08551600",
+  "taken": "2026-11-30 10:28"
+ },
+ "morpheas_bones": {
+  "hash": "8add924970b27f27a37544f18938ebbf",
+  "taken": "2026-11-30 16:12"
+ },
+ "morpheas_debug": {
+  "hash": "ed5283a5fe3fd69021925c434511c06b",
+  "taken": "2026-11-30 10:28"
+ },
+ "morpheas_inspect": {
+  "hash": "93396e28303db6e27dde1ea0c548553a",
+  "taken": "2026-11-30 10:28"
+ },
+ "morpheas_shaders": {
+  "hash": "7d0e76dd04cc1f19d117090fa7afd259",
+  "taken": "2026-11-30 16:12"
+ },
+ "morpheas_textures": {
+  "hash": "1bd059a7ce3d2c073717299347f45ee8",
+  "taken": "2026-11-30 16:12"
+ },
  "nav_beacon": {
   "hash": "aa2a0bf2f9a3ebe4d2e867b176e4b241",
   "taken": "2026-11-20 14:38"
@@ -80,148 +104,148 @@
   "taken": "2026-11-21 10:20"
  },
  "space3d": {
-  "hash": "90e12519620a9882afa89e3b1a3aa7fb",
-  "taken": "2026-11-28 23:42"
+  "hash": "a34239fdb8c04a5bd875362be4329a67",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_bridge": {
-  "hash": "eb0dd1cbff64191d95b21f92ab9a0acd",
-  "taken": "2026-11-28 18:17"
+  "hash": "d984b873e74d5a48998af07401e51d40",
+  "taken": "2026-11-30 15:33"
  },
  "space3d_building": {
-  "hash": "cef1169dd55427309b80bb0cec9bf9a0",
-  "taken": "2026-11-28 14:09"
+  "hash": "2547f543adcf26270e5060454eb9d877",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_cave": {
-  "hash": "42f28c67c52f9a9562cae1667f43a4fa",
-  "taken": "2026-11-28 20:08"
+  "hash": "3b9d21d8758540fe5a0fb3710202269f",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_climb": {
-  "hash": "579f402be27782bf7d1028daa54a86fc",
-  "taken": "2026-11-28 20:12"
+  "hash": "7e0bfcc2d6a9c5b72d07aaf3fdf9e2f7",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_dig": {
-  "hash": "c6586caa35053d0de4e25d423d6c8823",
-  "taken": "2026-11-28 20:09"
+  "hash": "878f8a2a03324446ddfc97f056b487b5",
+  "taken": "2026-11-30 15:33"
  },
  "space3d_digging": {
-  "hash": "cf0d0c50877a71f15b60994cba551e8a",
-  "taken": "2026-11-28 14:09"
+  "hash": "3a3b13900143fa6e2c44869eb8679baa",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_dungeon": {
-  "hash": "07195b950f4b9a8a224aa7fd2d316953",
-  "taken": "2026-11-28 20:08"
+  "hash": "ce06124c161fe73f830eac43de10c253",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_field": {
-  "hash": "61a92bd4b0e25160a1051e517b20140a",
-  "taken": "2026-11-28 23:42"
+  "hash": "a9d130b861a56b8e9f6d150979ca8709",
+  "taken": "2026-11-30 09:51"
  },
  "space3d_fight": {
-  "hash": "f110360bb9628ee10912aad221c19c37",
-  "taken": "2026-11-28 23:42"
+  "hash": "cf1332bb4846d5b35d547900661f46be",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_fined": {
-  "hash": "313f64ac54529cf2e261207451e2d4d8",
-  "taken": "2026-11-28 23:34"
+  "hash": "cae364489e17196725d4de9cd2708c92",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_fined_city": {
-  "hash": "49c2122d6695cdf0cb5db662abadb18e",
-  "taken": "2026-11-28 23:37"
+  "hash": "f7881d68114d39ce4eb528f36c3fd930",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_foot": {
-  "hash": "9286d1771422b684ad2bfffb6b7fc582",
-  "taken": "2026-11-28 23:42"
+  "hash": "436a4da97cbc4a4f8c3491b3bf025741",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_ground": {
-  "hash": "90fdd0f11fc081d3642bec05da3c0952",
-  "taken": "2026-11-28 23:42"
+  "hash": "ed8286de23122e0a94db9dcdbe6de667",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_hangar": {
-  "hash": "36a0dee0721c4d9c58f7b26bb84d8bf7",
-  "taken": "2026-11-28 23:42"
+  "hash": "4cbbec0f40602b8449d76631afacf752",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_inside": {
-  "hash": "bcce4a2afd58b8b773740a60b4fa6bdd",
-  "taken": "2026-11-28 20:12"
+  "hash": "fba51a7cf59e790f089dd0b02f519955",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_logistics": {
-  "hash": "e3cff432df03c6e9baef313b6fb01d44",
-  "taken": "2026-11-28 23:42"
+  "hash": "a1b044aad6cae809eee569db93f23a80",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_mining": {
-  "hash": "6306c7c51a739e811cdee820164e9eba",
-  "taken": "2026-11-28 14:09"
+  "hash": "5b58a203fae3a714586f1f56a57fa9a0",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_monster": {
-  "hash": "53ebb4f29588e8078cdced2fa13fc00c",
-  "taken": "2026-11-28 14:09"
+  "hash": "c7c70e27fdfc4b4936b47d892dbd4c7d",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_pad": {
-  "hash": "9000436e9f0644ca265c826f05877446",
-  "taken": "2026-11-28 23:42"
+  "hash": "dbc6ac89922e33d0ef8182539756cb6d",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_people": {
   "hash": "d0f4f158c8500e8d5384661bcffc1419",
   "taken": "2026-11-28 20:08"
  },
  "space3d_port": {
-  "hash": "36a0dee0721c4d9c58f7b26bb84d8bf7",
-  "taken": "2026-11-28 23:49"
+  "hash": "4cbbec0f40602b8449d76631afacf752",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_rays": {
-  "hash": "f6f9be4ba482c2d5d7a5d370c5cd820c",
-  "taken": "2026-11-28 23:42"
+  "hash": "3eca07f5cab5a82769218300d598acd3",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_river": {
-  "hash": "b9bae3c85e7e33e04683cdbd1a4d0cf1",
-  "taken": "2026-11-28 20:08"
+  "hash": "2b5c70b2d106ca7369097d344fdbed3b",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_road": {
-  "hash": "6c588f5aabf7a96aa9e4f44c25ad0f42",
-  "taken": "2026-11-28 20:08"
+  "hash": "2e19719d9a2f19caf1d44c926260325c",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_snow": {
-  "hash": "892e34ab468679d8895f390d64822c70",
-  "taken": "2026-11-28 18:16"
+  "hash": "e9835985f5ae088c2514329831b033ff",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_start": {
-  "hash": "c9b4e9c58835b22d93145fcaf385e41d",
-  "taken": "2026-11-28 23:42"
+  "hash": "6e714ff8dbd5207b37f39657f3cfdcf8",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_storm": {
-  "hash": "892e34ab468679d8895f390d64822c70",
-  "taken": "2026-11-28 18:16"
+  "hash": "e9835985f5ae088c2514329831b033ff",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_sunset": {
-  "hash": "68c692d16b43aca8cc98790df713be4a",
-  "taken": "2026-11-28 23:42"
+  "hash": "36e97c354aa61ae339a23945205d5f27",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_town": {
-  "hash": "c21da3b096703ebfe28f2e51b28e0d87",
-  "taken": "2026-11-28 20:12"
+  "hash": "78a24907df41980309a4ff566432cf93",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_town_night": {
-  "hash": "b23bd8df1c4eb22930526df5cb477310",
-  "taken": "2026-11-28 20:12"
+  "hash": "6525c041bd3d211420207c5c545839cc",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_trader": {
-  "hash": "1d22d23fa0116e77fd7fa977dc233dce",
-  "taken": "2026-11-28 23:42"
+  "hash": "44a729b1e89403bfd0574f58c72aa367",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_trespass": {
-  "hash": "4c0df069c3a40e2e0b588216eac894ed",
-  "taken": "2026-11-28 23:42"
+  "hash": "235b463ad523fb20ba2c7b1a211117ea",
+  "taken": "2026-11-30 09:51"
  },
  "space3d_underwater": {
-  "hash": "dece49324583f60ca7e8a3e7412f1735",
-  "taken": "2026-11-28 20:08"
+  "hash": "fd0757778aa72a6cbcdd0eb850a6fcd1",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_underwater_up": {
-  "hash": "2e0f5c81bd7c91375d215d5a8887d781",
-  "taken": "2026-11-28 18:16"
+  "hash": "fda4f8f6ae9334d8fe09cbbaee944fbe",
+  "taken": "2026-11-30 15:31"
  },
  "space3d_vein": {
-  "hash": "ab57a83b3c0a7996f57a843522b12579",
-  "taken": "2026-11-28 23:42"
+  "hash": "b64cf09d852c4cb9287b11bfcaa76b42",
+  "taken": "2026-11-30 15:31"
  },
  "space_combat": {
   "hash": "062332a8dc5ee68a2f46672087637f18",
@@ -268,7 +292,7 @@
   "taken": "2026-11-21 06:41"
  },
  "town_plan3d": {
-  "hash": "43d91190febde4c43a589d39d1842eb8",
-  "taken": "2026-11-28 23:42"
+  "hash": "c948b534fd18240ccdd0bbcc3cf4d77f",
+  "taken": "2026-11-30 15:31"
  }
 }

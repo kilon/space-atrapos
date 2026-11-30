@@ -13,6 +13,10 @@ extends RefCounted
 ## shared): the builder hands over the arrays it made the mesh from -
 ##   LodKit.later(mesh, [arrays...])          # (main thread) chain made on a worker,
 ##                                            # the mesh's surfaces swapped for ones with it, a few a frame
+##   LodKit.later(mesh, [arrays...], 0, true) # the big things (stations, ships, towns, bridges, monsters):
+##                                            # LodMorph's chain - fine steps all the way down, each
+##                                            # vertex sliding onto the one it joins (their shaders include
+##                                            # lod_morph.gdshaderinc; their nodes LodDriver.bind)
 ##   var lods := LodKit.lods(arrays)          # (worker) the chain, for add_surface_from_arrays
 ##   LodKit.reach(node, size_m)               # visibility range by size: small things stop drawing far out
 ## LodKit.pump() (each frame, Cosmos) swaps the finished ones in within the frame's budget.
@@ -20,13 +24,27 @@ extends RefCounted
 const MERGE_ANGLE := 25.0       # (normals merged under this angle: seams kept above it)
 const SPLIT_ANGLE := 60.0
 const MIN_TRIS := 64            # (smaller meshes: no chain - nothing to gain)
+const FINE := true              # (the fine chain - lods())
+const STEP := 0.15              # each targeted level this share fewer triangles than the last
+const FINE_MIN := 0.1           # (levels kept at least this share apart)
+const MIN_FLOOR := 24           # (no targeted level under this many triangles)
+const MAX_LEVELS := 28
+const HUGE_TRIS := 60000        # (meshes this big: fewer levels - their index memory)
+const MAX_LEVELS_HUGE := 14
+const STEP_HUGE := 0.2
+const BIG_TRIS := 20000         # (meshes this big: their chain's indices at most BUDGET_HUGE x theirs, else BUDGET x)
+const BUDGET := 6
+const BUDGET_HUGE := 3
 const PUMP_US := 600            # main-thread time a frame swapping chains in
+const MORPH_TASKS := 1          # LodMorph's chains (GDScript, heavy) made one at a time - the rest wait their turn
 const REACH_PER_M := 600.0      # a thing stops drawing this many of its sizes away
 
 static var _done := {}          # mesh instance id -> true (has its chain or is being given one)
 static var _lock := Mutex.new()  # (meshes are made on workers too)
 static var _jobs: Array = []    # [task id, mesh (weak), arrays per surface, out]
 static var _quitting := false
+static var _stop: Array = [false]   # (LodMorph's chains: given up when leaving)
+static var hold := false        # (Cosmos, each frame: the ground or its plants building - no morphing chain started meanwhile: theirs come first)
 static var made := 0            # (chains made: tests, the HUD's debug line)
 static var tris_in := 0         # (their full triangles / their coarsest levels' - the saving at a distance)
 static var tris_low := 0
@@ -35,17 +53,179 @@ static var tris_low := 0
 ## (Worker) The chain for `arrays` (one surface): {screen error: index array, ...}
 ## as ArrayMesh.add_surface_from_arrays takes it ({} when too small or no gain).
 ## `fmt`: the surface's extra format flags (custom channels).
-static func lods(arrays: Array, fmt := 0) -> Dictionary:
+##
+## Fine: not the halving steps of ImporterMesh.generate_lods alone (4-6 levels, each
+## about half the last - a visible step at each). Its levels (meshoptimizer, normals
+## merged under MERGE_ANGLE, nothing locked: they reach a few dozen triangles) are
+## the backbone and give the real geometric errors; between them, levels of every
+## STEP fewer triangles from the same simplifier aimed at a triangle count
+## (SurfaceTool.generate_lod on the mesh welded by position - each new triangle's
+## corners its original vertices whose normals face it best: normals, colours, skin
+## weights and custom channels kept), each given the error the backbone's curve
+## (log error over log triangles) has at its count. Where the targeted simplifier
+## stalls (open, boxy assemblies: towns, stations - their borders stay put) the
+## backbone carries on. Levels kept at least FINE_MIN fewer triangles apart, at
+## most MAX_LEVELS, errors rising. `fine` false: the backbone alone.
+static func lods(arrays: Array, fmt := 0, fine := FINE) -> Dictionary:
 	var ix = arrays[Mesh.ARRAY_INDEX]
 	if ix == null or (ix as PackedInt32Array).size() < MIN_TRIS * 3:
 		return {}
+	var full := (ix as PackedInt32Array).size() / 3
 	var im := ImporterMesh.new()
 	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, null, "", fmt)
 	im.generate_lods(MERGE_ANGLE, SPLIT_ANGLE, [])
-	var out := {}
+	var back: Array = []   # [triangles, error, indices]
 	for i in im.get_surface_lod_count(0):
-		out[im.get_surface_lod_size(0, i)] = im.get_surface_lod_indices(0, i)
+		var li := im.get_surface_lod_indices(0, i)
+		back.append([li.size() / 3, im.get_surface_lod_size(0, i), li])
+	if not fine or back.is_empty():
+		var out := {}
+		for b: Array in back:
+			out[b[1]] = b[2]
+		return out
+	var tg := _Targeted.new(arrays, full >= HUGE_TRIS)
+	var cand: Array = back.duplicate()
+	for f: Array in tg.levels(full, int(back[back.size() - 1][0])):
+		cand.append([f[0], _error_at(back, full, f[0]), f[1], true])
+	cand.sort_custom(func(a, b): return a[0] > b[0])
+	var keep: Array = []
+	var last_n := full
+	var last_e := 0.0
+	var cap := MAX_LEVELS if full < HUGE_TRIS else MAX_LEVELS_HUGE
+	for c: Array in cand:
+		var n: int = c[0]
+		var e: float = c[1]
+		if n > last_n * (1.0 - FINE_MIN) or e <= last_e * 1.0001:
+			continue
+		keep.append(c)
+		last_n = n
+		last_e = e
+	# (index memory and levels: the chain's indices at most BUDGET times the full mesh's,
+	# at most `cap` levels - targeted levels dropped where the steps round them are
+	# smallest, until it fits; the backbone always kept)
+	var budget := full * (BUDGET_HUGE if full >= BIG_TRIS else BUDGET)
+	var total := 0
+	for c: Array in keep:
+		total += int(c[0])
+	while total > budget or keep.size() > cap:
+		var bi := -1
+		var bg := INF
+		for i in keep.size():   # (the targeted level whose going leaves the smallest gap)
+			if keep[i].size() <= 3:
+				continue
+			var up := float(full) if i == 0 else float(keep[i - 1][0])
+			var dn := float(keep[i + 1][0]) if i + 1 < keep.size() else 1.0
+			if up / dn < bg:
+				bg = up / dn
+				bi = i
+		if bi < 0:
+			break
+		total -= int(keep[bi][0])
+		keep.remove_at(bi)
+	var out := {}
+	for c: Array in keep:
+		out[c[1]] = tg.indices(c[2]) if c.size() > 3 else c[2]
 	return out
+
+
+## The backbone's error at `n` triangles: its curve, log error over log triangles
+## (from 0 at the full mesh, as error ~ the first level's at its count; past the
+## coarsest, along its last slope).
+static func _error_at(back: Array, full: int, n: int) -> float:
+	var pts: Array = [[float(full), float(back[0][1]) * 0.25]]
+	for b: Array in back:
+		pts.append([float(b[0]), float(b[1])])
+	for i in range(pts.size() - 1):
+		var a: Array = pts[i]
+		var b: Array = pts[i + 1]
+		if n <= a[0] and n >= b[0]:
+			var t := log(a[0] / maxf(n, 1.0)) / maxf(log(a[0] / b[0]), 1e-6)
+			return exp(lerpf(log(a[1]), log(b[1]), t))
+	var l: Array = pts[pts.size() - 1]
+	return float(l[1]) * pow(float(l[0]) / maxf(n, 1.0), 0.75)
+
+
+## Levels aimed at triangle counts STEP apart: SurfaceTool.generate_lod (meshoptimizer)
+## on the mesh welded by position - levels() their counts and welded indices (cheap:
+## stops where it no longer simplifies), indices() one kept level's in the original
+## vertices: each corner the original vertex there whose normal faces the triangle best.
+class _Targeted:
+	extends RefCounted
+	var wv := PackedVector3Array()
+	var members: Array = []   # welded -> its original vertices
+	var ns: PackedVector3Array
+	var st := SurfaceTool.new()
+	var step := STEP
+
+	func _init(arrays: Array, huge: bool) -> void:
+		step = STEP_HUGE if huge else STEP
+		var vs: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		if arrays[Mesh.ARRAY_NORMAL] != null:
+			ns = arrays[Mesh.ARRAY_NORMAL]
+		var ix: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var lo := Vector3(INF, INF, INF)
+		var hi := -lo
+		for p in vs:
+			lo = lo.min(p)
+			hi = hi.max(p)
+		var q := maxf((hi - lo).length() * 1e-5, 1e-6)
+		var key_of := {}
+		var weld := PackedInt32Array()
+		weld.resize(vs.size())
+		for i in vs.size():
+			var k := vs[i].snapped(Vector3.ONE * q)
+			var w: int = key_of.get(k, -1)
+			if w < 0:
+				w = wv.size()
+				key_of[k] = w
+				wv.append(vs[i])
+				members.append([])
+			weld[i] = w
+			(members[w] as Array).append(i)
+		var wi := PackedInt32Array()
+		wi.resize(ix.size())
+		for i in ix.size():
+			wi[i] = weld[ix[i]]
+		var pa := []
+		pa.resize(Mesh.ARRAY_MAX)
+		pa[Mesh.ARRAY_VERTEX] = wv
+		pa[Mesh.ARRAY_INDEX] = wi
+		st.create_from_arrays(pa)
+
+	func levels(full: int, floor_n: int) -> Array:
+		var out: Array = []
+		var target := full
+		var last := full
+		while true:
+			target = int(target * (1.0 - step))
+			if target < maxi(floor_n, MIN_FLOOR):
+				break
+			var li: PackedInt32Array = st.generate_lod(1e9, target * 3)
+			var n := li.size() / 3
+			if n > last * (1.0 - step * 0.5):
+				break   # (stalled: its borders hold)
+			last = n
+			out.append([n, li])
+		return out
+
+	func indices(li: PackedInt32Array) -> PackedInt32Array:
+		var oi := PackedInt32Array()
+		oi.resize(li.size())
+		for t in range(0, li.size(), 3):
+			var a := wv[li[t]]
+			var fn := (wv[li[t + 2]] - a).cross(wv[li[t + 1]] - a)
+			for c in 3:
+				var m: Array = members[li[t + c]]
+				var best: int = m[0]
+				if m.size() > 1 and not ns.is_empty():
+					var bd := -INF
+					for o: int in m:
+						var d := ns[o].dot(fn)
+						if d > bd:
+							bd = d
+							best = o
+				oi[t + c] = best
+		return oi
 
 
 ## The coarsest level's triangles in a chain (or `full` without one).
@@ -59,7 +239,7 @@ static func coarsest(chain: Dictionary, full: int) -> int:
 ## (Main thread) Give `mesh` its chain: `surfaces` - the arrays each of its surfaces
 ## was made from (in order) - simplified on a worker, then the surfaces swapped for
 ## ones with the chain (materials kept) by pump(), a few a frame. Once per mesh.
-static func later(mesh: ArrayMesh, surfaces: Array, fmt := 0) -> void:
+static func later(mesh: ArrayMesh, surfaces: Array, fmt := 0, morph := false) -> void:
 	if mesh == null or surfaces.is_empty():
 		return
 	var id := mesh.get_instance_id()
@@ -68,9 +248,10 @@ static func later(mesh: ArrayMesh, surfaces: Array, fmt := 0) -> void:
 		_lock.unlock()
 		return
 	_done[id] = true
-	var job := [-1, weakref(mesh), surfaces, [], fmt]
-	job[0] = WorkerThreadPool.add_task(_work.bind(job), false, "lod chain")
-	_jobs.append(job)
+	var job := [-1, weakref(mesh), surfaces, [], fmt, morph]
+	if not morph:
+		job[0] = WorkerThreadPool.add_task(_work.bind(job), false, "lod chain")
+	_jobs.append(job)   # (a morphing one started by pump(), MORPH_TASKS at a time: a town's arrival not every core busy)
 	_lock.unlock()
 
 
@@ -79,7 +260,7 @@ static func _work(job: Array) -> void:
 	for arr: Array in job[2]:
 		if _quitting:
 			return   # (leaving: a task waited for before it began runs on the waiting thread - nothing to do)
-		out.append(lods(arr, int(job[4])))
+		out.append(LodMorph.cached(arr, _stop) if job[5] else lods(arr, int(job[4])))
 
 
 ## (Each frame) Chains made swapped in, within PUMP_US.
@@ -87,6 +268,18 @@ static func pump() -> void:
 	if _jobs.is_empty():
 		return
 	var until := Time.get_ticks_usec() + PUMP_US
+	_lock.lock()
+	var running := 0
+	for job: Array in _jobs:
+		if job[5] and int(job[0]) >= 0:
+			running += 1
+	for job: Array in _jobs:   # (the morphing chains waiting: started one at a time, never while the ground builds)
+		if hold or running >= MORPH_TASKS:
+			break
+		if job[5] and int(job[0]) < 0:
+			job[0] = WorkerThreadPool.add_task(_work.bind(job), false, "lod morph")
+			running += 1
+	_lock.unlock()
 	var i := 0
 	while true:
 		_lock.lock()
@@ -94,7 +287,7 @@ static func pump() -> void:
 			_lock.unlock()
 			return
 		var job: Array = _jobs[i]
-		if not WorkerThreadPool.is_task_completed(job[0]):
+		if int(job[0]) < 0 or not WorkerThreadPool.is_task_completed(job[0]):
 			_lock.unlock()
 			i += 1
 			continue
@@ -116,6 +309,9 @@ static func _swap(mesh: ArrayMesh, surfaces: Array, chains: Array, fmt: int) -> 
 	var any := false
 	for c: Dictionary in chains:
 		any = any or not c.is_empty()
+	var morph := false
+	for c: Dictionary in chains:
+		morph = morph or c.has("custom2")
 	if not any:
 		return
 	var mats: Array = []
@@ -129,13 +325,17 @@ static func _swap(mesh: ArrayMesh, surfaces: Array, chains: Array, fmt: int) -> 
 	mesh.clear_surfaces()
 	for s in surfaces.size():
 		var arr: Array = surfaces[s]
+		var c: Dictionary = chains[s]
+		if morph:   # (LodMorph's: its slides in CUSTOM2 / CUSTOM3, zero where a surface has none)
+			arr = LodMorph.with_slides(arr, c)
+			c = c.get("lods", {})
 		var full := (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if arr[Mesh.ARRAY_INDEX] != null else 0
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], chains[s], fmt)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], c, fmt | (LodMorph.FMT if morph else 0))
 		mesh.surface_set_material(s, mats[s])
 		mesh.surface_set_name(s, names[s])
 		made += 1
 		tris_in += full
-		tris_low += coarsest(chains[s], full)
+		tris_low += coarsest(c, full)
 
 
 ## A SurfaceTool's mesh (indexed), given its chain as later() does.
@@ -151,13 +351,16 @@ static func commit(st: SurfaceTool) -> ArrayMesh:
 ## Wait for every chain under way (leaving the game: no task left in the pool).
 static func finish_tasks() -> void:
 	_quitting = true
+	_stop[0] = true
 	_lock.lock()
 	var jobs := _jobs.duplicate()
 	_jobs.clear()
 	_lock.unlock()
 	for job: Array in jobs:
-		WorkerThreadPool.wait_for_task_completion(job[0])
+		if int(job[0]) >= 0:   # (one never started: nothing to wait for)
+			WorkerThreadPool.wait_for_task_completion(job[0])
 	_quitting = false
+	_stop[0] = false
 
 
 ## Chains still being made.

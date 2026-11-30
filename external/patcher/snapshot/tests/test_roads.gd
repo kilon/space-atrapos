@@ -235,7 +235,7 @@ func test_caravans_carry_goods_and_meet_raiders() -> void:
 	var c: Cosmos = load(Cosmos.SCENE).instantiate()
 	tree.root.add_child(c)
 	var t0 := Time.get_ticks_msec()
-	while not c.build_settled() and Time.get_ticks_msec() - t0 < 30000:
+	while not c.build_settled() and Time.get_ticks_msec() - t0 < patience(30000):
 		await tree.process_frame
 	var cv := CosmosCaravans.attach(c)
 	check(cv == CosmosCaravans.attach(c), "one a Cosmos")
@@ -254,7 +254,7 @@ func test_caravans_carry_goods_and_meet_raiders() -> void:
 	c.warp_to(i, 40.0, 0.0, 0.0, c.land_up(i))
 	var roads := CosmosRoads.of(c)
 	t0 = Time.get_ticks_msec()
-	while roads.roads_of(pl).is_empty() and Time.get_ticks_msec() - t0 < 20000:
+	while roads.roads_of(pl).is_empty() and Time.get_ticks_msec() - t0 < patience(20000):
 		await tree.process_frame
 	var rl: Array = roads.roads_of(pl)
 	check(not rl.is_empty(), "its roads made as you came near (%d)" % rl.size())

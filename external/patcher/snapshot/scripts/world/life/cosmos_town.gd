@@ -345,7 +345,11 @@ func want(on: bool) -> void:
 		var empire: String = site["empire"]
 		_stop = [false]
 		var stop := _stop
-		_task = Jobs.add(func(): _out = {} if stop[0] else _make(kind, seed, empire, stop), false, "town")
+		var out := {}   # (the worker's: into this, not into the town - it may be gone first: _exit_tree lets the job go)
+		_out = out
+		_task = Jobs.add(func():
+			if not stop[0]:
+				out.merge(_make(kind, seed, empire, stop)), false, "town")
 	elif not on and built:
 		for ch in get_children():
 			if not ch is OmniLight3D:
@@ -410,6 +414,7 @@ func _add_block() -> void:
 		lit = TownLamps.night_of(self)
 	mi.set_instance_shader_parameter("lamp_lit", lit)   # (its lamps' flames: lit by night)
 	add_child(mi)
+	LodDriver.bind(mi)   # (its levels' slide measured from its box)
 	_block_n += 1
 	if _blocks.is_empty() and not _pools.is_empty():
 		var pm := ArrayMesh.new()
@@ -439,9 +444,9 @@ func set_lit(v: float) -> void:
 
 
 func _exit_tree() -> void:
-	_stop[0] = true   # (leaving: its build stops where it is - a wait on a job not begun runs it on this thread: a city 0.8 s)
-	if _task >= 0:
-		Jobs.wait(_task)
+	_stop[0] = true   # (leaving: its build stops where it is - let go, not waited for: a wait on a job still queued
+	if _task >= 0:    # behind the pool's others held a gate jump's frame 360 ms; Jobs collects it once done)
+		Jobs.drop(_task)
 		_task = -1
 
 
@@ -606,6 +611,7 @@ class Builder:
 	var spots: Array = []
 	var taken: Array = []        # Rect2s (ground taken)
 	var doors: Array = []        # [threshold (town-local), out] - each building's way in
+	var morph := false           # (a town's blocks: levels of detail that morph - LodMorph)
 
 	func mesh() -> ArrayMesh:
 		var arr := []
@@ -616,7 +622,7 @@ class Builder:
 		arr[Mesh.ARRAY_INDEX] = idx
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		LodKit.later(m, [arr])   # (its levels of detail - LodKit)
+		LodKit.later(m, [arr], 0, morph)   # (its levels of detail - LodKit; a town's blocks morphing - LodMorph)
 		return m
 
 	## Its faces in blocks `size` m square (by where each quad stands): a mesh a block.
@@ -627,6 +633,7 @@ class Builder:
 			var key := Vector2i(floori(v0.x / size), floori(v0.z / size))
 			if not bins.has(key):
 				bins[key] = Builder.new()
+				(bins[key] as Builder).morph = true
 			var o: Builder = bins[key]
 			var base := o.verts.size()
 			for j in 4:

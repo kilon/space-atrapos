@@ -538,6 +538,13 @@ static func dismantle(n: Node, budget_us := 5000) -> void:
 		var piece := n.get_child(n.get_child_count() - 1)
 		while piece.get_child_count() > 0:   # (from the leaves up: no one free is big)
 			piece = piece.get_child(piece.get_child_count() - 1)
+		if piece.has_method("still_working") and piece.still_working():
+			# (a worker's task bound to it still running - a planet's ground: it can't be freed
+			# till that ends - the free fails, a script error, and this stopped there: a gate jump
+			# that never finished. Told to stop, it's looked at again next frame)
+			await tree.process_frame
+			t0 = Time.get_ticks_usec()
+			continue
 		piece.free()
 		if Time.get_ticks_usec() - t0 > budget_us:
 			await tree.process_frame

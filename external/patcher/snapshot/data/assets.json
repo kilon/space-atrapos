@@ -1,0 +1,12 @@
+{
+ "_about": "Procedural assets made in Morpheas (Talos > Morpheas): each a generator script with const PARAMS and static func build(seed, params) -> {surfaces: [{arrays, material}]}. The game reads this list (CustomAssets.list) and places one with CustomAssets.spawn / spawn_near.",
+ "assets": [
+  {
+   "id": "waystone",
+   "label": "Waystone",
+   "category": "Custom",
+   "script": "res://scripts/world/assets/waystone.gd",
+   "about": "A carved boundary stele: plinth, banded shaft, capital and lamp, in an empire's look."
+  }
+ ]
+}

@@ -1,0 +1,733 @@
+@abstract
+extends "res://scripts/world/space/cosmos/cw_orbits.gd"
+## Cosmos 3/10 - each frame (the floating origin, the LOD), what the ship and the HUD ask, the camera's clearance.
+## Cosmos is one class in a chain of files, each extending the one before (scripts/world/space/cosmos/):
+## cw_base < cw_orbits < cw_frame < cw_foot < cw_ship < cw_caves < cw_talk < cw_life < cw_traffic < cosmos.gd - the class the scene runs. A function may call any in
+## its own file or below; one defined higher up but called lower down is declared @abstract at the end of cw_base.
+
+# --- Each frame ---------------------------------------------------------------
+
+
+func _process(delta: float) -> void:
+	if not built or get_tree().paused:
+		return
+	if not _ship_parts and ship and CosmosGame.has_ship():
+		_ship_parts = ship.parts_in()   # (your ship's hull and rooms put in as their workers finish - started now if they weren't)
+	_orbit_tick(delta)
+	_shift_origin()
+	_deposits_here()
+	# (the shadows' reach: short on foot - more detail, far fewer casters - longer flying)
+	light.directional_shadow_max_distance = 140.0 if walker else (450.0 if planet_below(ship.global_position, 300.0) else 900.0)
+	var mode := DirectionalLight3D.SHADOW_ORTHOGONAL if walker else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	if light.directional_shadow_mode != mode:
+		light.directional_shadow_mode = mode
+	var ld := (focus().global_position - star.global_position).normalized()
+	var inside_ship: bool = walker != null and walker.deck == ship.interior
+	var hall := docked or in_port()   # (in a port's hall - docked, coming down its lift, aboard a trader there: its own lights, always)
+	ship.interior.set_lit(inside_ship)
+	if inside_ship:
+		ld = (-ship.global_basis.y + ship.global_basis.x * 0.2).normalized()   # (inside the ship: its ceiling's lights)
+	elif hall and hangar:
+		ld = (-hangar.global_basis.y + hangar.global_basis.x * 0.3 + hangar.global_basis.z * 0.2).normalized()   # (the hangar's lights: from overhead)
+	# (on a planet's night side the sun is behind it: the light fades out)
+	var day := 1.0
+	var lp := life_planet() if walker or ship.state != "fly" else planet_below(ship.global_position, 3000.0)
+	if lp and not hall and not inside_ship:
+		var up := (focus().global_position - lp.global_position).normalized()
+		day = smoothstep(-0.12, 0.12, up.dot(lp.sun_dir))
+	light.light_energy = lerpf(0.04, 1.0, day) if not inside_ship else 0.9
+	# (under the weather: the sun dimmed through its clouds - a storm's gloom)
+	var wnow: Dictionary = weather_fx.now if weather_fx else {}
+	var overcast := float(wnow.get("cover", 0.0)) * (1.0 - smoothstep(300.0, 1500.0, float(wnow.get("alt", 0.0))))
+	if not inside_ship and not hall:
+		light.light_energy *= 1.0 - 0.6 * overcast - 0.2 * float(wnow.get("storm", 0.0))
+	# (the sun low, seen through the air: its light golden, orange, red - dawn and dusk)
+	var dusk := 0.0
+	if lp and not hall and not inside_ship and lp.atmo_radius > lp.radius:
+		var up0 := (focus().global_position - lp.global_position)
+		var near0 := 1.0 - smoothstep(0.2, 1.0, (up0.length() - lp.radius) / (lp.atmo_radius - lp.radius))
+		dusk = (1.0 - smoothstep(0.0, 0.4, up0.normalized().dot(lp.sun_dir))) * near0
+	var sun_col := Color(1.0, 0.97, 0.93).lerp(Color(1.0, 0.52, 0.28), dusk)
+	if not light.light_color.is_equal_approx(sun_col):
+		light.light_color = sun_col
+	light.shadow_enabled = not inside_ship and not hall   # (the hull would shade it all; in a port, its roof)
+	_god_rays(lp, wnow, inside_ship or hall)
+	var below := dungeon != null
+	if light.visible == below:
+		light.visible = not below   # (in a dungeon: no sun - nor its shadow maps; the torches light it)
+		_surface_shown(not below)
+		star.visible = not below
+	var shells_on := not hall   # (in your ship too: the sky through its ramp and canopy - the air stops at its hull, the depth buffer's)
+	if shells_on != _shells_on:
+		_shells_on = shells_on   # (docked: no atmosphere or clouds drawn through the hangar)
+		for p: CosmosPlanet in planets:
+			for n in ["Atmosphere", "Clouds", "CloudsLow", "CloudsHigh"]:
+				var sh := p.get_node_or_null(n)
+				if sh:
+					sh.visible = shells_on
+	if _env:
+		var amb := AMBIENT_IN if inside_ship else (AMBIENT_HALL if hall and hangar else AMBIENT_OUT)
+		if not inside_ship and not hall and (below or _under_ground()):
+			amb = AMBIENT_UNDER
+		elif lp and not inside_ship and not hall:
+			# (near the ground by night: the stars' and moons' light, dim and cool; under a
+			# sky by day the shade is lit by it - the ambient brightens with the daylight,
+			# both fading out as you climb away)
+			var alt := (focus().global_position - lp.global_position).length() - lp.radius
+			var air := lp.atmo_radius > lp.radius
+			var near := 1.0 - smoothstep(0.2, 1.0, alt / ((lp.atmo_radius - lp.radius) if air else 1500.0))
+			var night := AMBIENT_OUT.lerp(AMBIENT_NIGHT, near * (1.0 if air else 0.6))
+			amb = night.lerp(AMBIENT_SKY, day * near) if air else night.lerp(AMBIENT_OUT, day)
+			if air:   # (twilight: the sky's light in the shade warm and rosy)
+				var e := (focus().global_position - lp.global_position).normalized().dot(lp.sun_dir)
+				amb = amb.lerp(AMBIENT_DUSK, exp(-pow((e - 0.03) / 0.16, 2.0)) * near * 0.7)
+		if overcast > 0.0 and not inside_ship and not hall and not below:   # (overcast: the light in the shade even, grey)
+			amb = amb.lerp(Color(0.3, 0.32, 0.35) * (0.5 + 0.5 * day), overcast * 0.6)
+		_weather_fog(wnow, inside_ship or hall or below)
+		if not _env.ambient_light_color.is_equal_approx(amb):
+			_env.ambient_light_color = amb
+			_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if inside_ship else Environment.REFLECTION_SOURCE_SKY
+	light.global_basis = Basis.looking_at(ld, Vector3.UP if absf(ld.y) < 0.98 else Vector3.RIGHT)
+	_lod_t += delta
+	# (the ground's refining: LOD_HZ moving fast, LOD_SLOW_HZ walking or slow -
+	# a visit of the planet underfoot is ~1 ms of script: rarer, fewer long frames)
+	var hz := LOD_HZ if ship.speed() > 60.0 and walker == null else LOD_SLOW_HZ
+	_update_lod(_lod_t >= 1.0 / hz)
+	LodKit.hold = CosmosPlanet.tasks > CosmosPlanet.MAX_TASKS / 2   # (the ground busy building: its work first - the big models' morphing chains wait; a patch or two building lets one go)
+	LodKit.pump()   # (meshes' levels of detail made on workers: swapped in)
+	LodDriver.frame(get_viewport())   # (the morphing levels' number: the main camera's - LodMorph)
+	if _lod_t >= 1.0 / hz:
+		_lod_t = 0.0
+	if target != null and not is_instance_valid(target):
+		target = null
+	_star_heat(delta)
+	_check_gates()
+	_ramp_crossing()
+	_npc_boarding()
+	_recalling(delta)
+	_docking(delta)
+	_ship_calling(delta)
+	_huds_for_menus()
+	_indoor_light()
+	_life_t += delta
+	if _life_t >= 0.5:
+		_life_t = 0.0
+		CosmosWarm.tick_loads()   # (the later background loads asked for and taken in)
+		EmpireHulls.pump()   # (a browser: the ships' designs, one at a time)
+		_life()
+		_towns_tick()
+		_lairs_tick()
+	for list in _towns.values():
+		for t in list:
+			if t != null and not t.built:
+				t.poll()
+	_traffic_t += delta
+	_pirate_cd -= delta
+	if _traffic_t >= 1.0:
+		_traffic_t = 0.0
+		_traffic()
+
+
+func _update_lod(visit: bool) -> void:
+	# (meshes from built patches: a frame's budget of them - flying fast the ground must keep up; on foot
+	# or slow it comes in a little at a time, no frame much longer than the rest)
+	var fast := ship.speed() > 60.0 and walker == null
+	CosmosPlanet.deadline_us = Time.get_ticks_usec() + (CosmosPlanet.MESH_BUDGET_US if fast else CosmosPlanet.MESH_BUDGET_SLOW_US)
+	CosmosPlanet.visit_budget_us = CosmosPlanet.VISIT_BUDGET_US if fast else CosmosPlanet.VISIT_BUDGET_SLOW_US
+	var eye := cam.global_position if cam else ship.global_position
+	for p: CosmosPlanet in planets:
+		var local := p.to_local(eye)   # (in its own frame: its quadtree turns with it)
+		# (a far planet stays as it is - a few coarse patches: only those near are visited)
+		if dungeon != null and p.settled():
+			p.collect_only()   # (in a dungeon: the ground overhead unseen - not refined meanwhile)
+		elif p.visiting() or (visit and (local.length() < p.radius * 25.0 or not p.settled() or p.deepest_hint > 1)):
+			p.update_lod(local)   # (a visit begun goes on, a slice a frame, till it's done)
+		else:
+			p.collect_only()
+
+
+## The camera in the open port's hall (its floor to its ceiling, within its rooms
+## and halls): lit by the port's own lights whether you're docked yet or not -
+## coming down the lift, aboard a trader in it, walking it.
+func in_port() -> bool:
+	if hangar == null or not is_instance_valid(hangar) or cam == null:
+		return false
+	if not _dock.is_empty() and int(_dock["phase"]) in [2, 5] and dock_station == hangar.station:
+		return true   # (your ship on the lift, down into the hall or up out of it: lit all the way)
+	var r := riding()
+	if r and r._pad_phase == 3 and r.dest == hangar.station:
+		return true   # (aboard a trader on its lift, the camera up the shaft behind it)
+	if walker and walker.deck != null and is_instance_valid(walker.deck):
+		var wp: Vector3 = hangar.to_local(walker.global_position)
+		if wp.y > -3.0 and wp.y < CosmosHangar.HALL_H - 2.0:   # (you down in its hall: lit, however high the camera's up its shafts)
+			var wc: Vector3 = hangar.inside(wp, 0.0)
+			if Vector2(wc.x - wp.x, wc.z - wp.z).length() < 6.0:
+				return true
+	var p: Vector3 = hangar.to_local(cam.global_position)
+	if p.y < -3.0 or p.y > CosmosHangar.HALL_H + 8.0:   # (the top of its lift shaft too: coming down - not the open pad over it)
+		return false
+	var c: Vector3 = hangar.inside(p, 0.0)
+	return Vector2(c.x - p.x, c.z - p.z).length() < 6.0
+
+
+## What the world centres on: you on foot, else the ship.
+func focus() -> Node3D:
+	return walker if walker else ship
+
+
+## Where the ship (you) is in the system's own frame (the world's origin moves).
+func system_position() -> Vector3:
+	if docked and dock_station:
+		return dock_station.global_position + origin
+	return ship.global_position + origin
+
+
+func _shift_origin(force := false) -> void:
+	var off := focus().global_position
+	if not force and off.length() < SHIFT_AT:
+		return
+	origin += off
+	for c in world.get_children():
+		(c as Node3D).position -= off
+	for m in monsters:
+		if is_instance_valid(m):
+			m.lair -= off
+	if ship:
+		ship._land_from.origin -= off   # (a landing or take-off under way: its ends move too)
+		ship._land_to.origin -= off
+
+
+func _check_gates() -> void:
+	if _jumping:
+		return
+	for g: CosmosGate in gates:
+		var c := g.crossing(ship.global_position)
+		var near := absf(c.x) < 300.0 and c.y < CosmosGate.RADIUS * 1.5
+		var side := signf(c.x)
+		if near and _gate_side.has(g) and _gate_side[g] != side and c.y < CosmosGate.RADIUS:
+			jump(g.to)
+			return
+		if near:
+			_gate_side[g] = side
+		else:
+			_gate_side.erase(g)
+
+
+## Through the gate: the next system (built the same way, under the veil).
+func jump(to: String) -> void:
+	if _jumping or not Galaxy.systems.has(to):
+		return
+	_jumping = true
+	jumped_to = to
+	if dry_run:
+		return
+	arrive_from = system_id
+	Galaxy.current_system = to
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	LoadVeil.change_to(SCENE, "Jumping to %s" % Galaxy.system(to).get("name", to))
+
+
+# --- What the ship and the HUD ask ------------------------------------------------
+
+## Metres from `p` to the nearest thing the Hyperion drive must slow for
+## (`skip`: the target it's flying to, counted apart).
+## `ahead`: only what lies ahead along it (the drive's way) - or very close - counts.
+func clearance(p: Vector3, skip: Node3D = null, ahead := Vector3.ZERO) -> float:
+	var best := INF
+	if star and star != skip and _ahead(p, star.global_position, star.radius, ahead):
+		best = p.distance_to(star.global_position) - star.radius * 1.3
+	for pl: CosmosPlanet in planets:
+		if pl == skip or not _ahead(p, pl.global_position, pl.radius, ahead):
+			continue
+		var d := pl.global_position.distance_to(p)
+		if d < pl.radius * 3.0:
+			d -= pl.radius + pl.ground_at(pl.to_local(p))
+		else:
+			d -= pl.radius
+		if ahead != Vector3.ZERO:
+			d -= CosmosShip.HYPER_ARRIVE - CosmosShip.CRUISE_DROP   # (the drive keeps clear of planets by more)
+		best = minf(best, d)
+	for s: CosmosStation in stations:
+		if s != skip and _ahead(p, s.global_position, s.reach, ahead):
+			best = minf(best, s.global_position.distance_to(p) - s.reach)
+	for g: CosmosGate in gates:
+		if g != skip and _ahead(p, g.global_position, CosmosGate.RADIUS, ahead):
+			best = minf(best, g.global_position.distance_to(p) - CosmosGate.RADIUS)
+	return best
+
+
+## The way to fly from `p` toward `dir` (the target `skip`) round anything
+## in between: a body ahead whose clearance zone the line would cross pushes
+## the way out sideways (the Hyperion drive's assist).
+func steer(p: Vector3, dir: Vector3, skip: Node3D) -> Vector3:
+	var out := dir
+	var obstacles: Array = []
+	for s in stations:
+		obstacles.append([s.global_position, (s as CosmosStation).reach + 900.0])
+	for g in gates:
+		obstacles.append([g.global_position, CosmosGate.RADIUS + 900.0])
+	for pl: CosmosPlanet in planets:
+		obstacles.append([pl.global_position, pl.radius + CosmosShip.HYPER_ARRIVE + 800.0, pl])
+	for o in obstacles:
+		if o.size() > 2 and o[2] == skip:
+			continue
+		var to: Vector3 = o[0] - p
+		var along := to.dot(dir)
+		if along <= 0.0 or along > float(o[1]) * 6.0:
+			continue
+		var side := to - dir * along
+		var miss := side.length()
+		if miss < float(o[1]):
+			var away := -side.normalized() if miss > 1.0 else dir.cross(Vector3.UP).normalized()
+			out += away * (float(o[1]) - miss) / maxf(along, 1.0) * 2.0
+	return out.normalized()
+
+
+## Whether a body at `at` (of radius r) is in the way along `dir` from `p`:
+## within the cone its size makes ahead, or close enough to matter anyway.
+func _ahead(p: Vector3, at: Vector3, r: float, dir: Vector3) -> bool:
+	if dir == Vector3.ZERO:
+		return true
+	var to := at - p
+	var d := to.length()
+	if d - r < 600.0:
+		return true
+	return to.dot(dir) > 0.0 and (to - dir * to.dot(dir)).length() < r * 2.5 + 2000.0
+
+
+## Metres from `p` to body `b`'s surface (a planet's ground, a station's reach...).
+func surface_distance(b: Node3D, p: Vector3) -> float:
+	var d := b.global_position.distance_to(p)
+	if b is CosmosPlanet:
+		return d - (b as CosmosPlanet).radius - maxf((b as CosmosPlanet).ground_at(b.to_local(p)), 0.0)
+	if b is CosmosStar:
+		return d - (b as CosmosStar).radius * 1.3
+	if b is CosmosStation:
+		return d - (b as CosmosStation).reach
+	if b is CosmosGate:
+		return d - CosmosGate.RADIUS
+	return d
+
+
+func gravity(p: Vector3) -> Array:
+	var best := 1.0
+	var who: Node3D = null
+	var bodies_: Array = planets.duplicate()
+	if star:
+		bodies_.append(star)
+	for b: Node3D in bodies_:
+		var r: float
+		var w: float
+		if b is CosmosStar:
+			r = (b as CosmosStar).radius
+			w = r * WELL["star"]
+		else:
+			var pl := b as CosmosPlanet
+			r = pl.radius
+			w = r * (WELL["gas"] if pl.shape.kind == "gas" else (WELL["moon"] if str(pl.rec.get("moon_of", "")) != "" else WELL["planet"]))
+		var d := b.global_position.distance_to(p)
+		if d >= w:
+			continue
+		var f := pow(clampf((d - r) / (w - r), 0.04, 1.0), 0.6)
+		if f < best:
+			best = f
+			who = b
+	return [best, who]
+
+
+## The Hyperion drive dropped out: at its target, or for something in the way.
+func hyper_dropped(at: Node3D) -> void:
+	if hud == null:
+		return
+	if at:
+		hud.flash("Arrived: %s" % label_of(at))
+	else:
+		hud.flash("Hyperion drive: dropped out - something close")
+
+
+## Keeps the ship out of the ground, stations, rocks and the star.
+func bump(s: CosmosShip) -> void:
+	if s.state != "fly":
+		return
+	var p := s.global_position
+	for pl: CosmosPlanet in planets:
+		var local := pl.to_local(p)   # (its ground in its own frame)
+		var r := local.length()
+		if r > pl.radius + pl.shape.top() + 50.0:
+			continue
+		var up := (p - pl.global_position) / r
+		var ground := pl.radius + pl.ground_at(local) + CosmosShip.HULL_R * 0.4
+		if r < ground:
+			s.global_position = pl.global_position + up * ground
+			var vn := s.velocity.dot(up)
+			if vn < 0.0:
+				s.velocity -= up * vn
+				s.velocity *= 0.985
+			if s.cruise != 0:
+				s.cruise = 0
+		# Low over the ground: the trees, the boulders and the towns' buildings are solid
+		# (the hull's nose, middle, tail and wingtips - balls of HULL_BALL m).
+		if r < pl.radius + pl.ground_at(local) + 90.0:
+			var fw := -s.global_basis.z
+			var sd := s.global_basis.x
+			var pts := [p, p + fw * 18.0, p - fw * 16.0, p + sd * 12.0, p - sd * 12.0]
+			var rocks := pl.rocks_near(local, 30.0, "ship")
+			for pt: Vector3 in pts:
+				var lp := pl.to_local(pt)
+				for rk in rocks:
+					var c: Vector3 = rk[0]
+					var v := lp - c
+					var cu := c.normalized()
+					var hgt := v.dot(cu)
+					if hgt < -1.0 or hgt > float(rk[2]) + HULL_BALL:
+						continue
+					var flat := v - cu * hgt
+					var need := float(rk[1]) + HULL_BALL
+					if flat.length() < need and flat.length() > 0.001:
+						_ship_push(s, pl.dir_world(flat / flat.length() * (need - flat.length())))
+				var t := town_at(pl, pt)
+				if t:
+					var pb := t.push_ball(t.to_local(pt), HULL_BALL)
+					if pb != Vector3.ZERO:
+						_ship_push(s, t.global_basis * pb)
+				if builds and builds.planet == pl:
+					var bb := builds.push_ball(pt, HULL_BALL)
+					if bb != Vector3.ZERO:
+						_ship_push(s, bb)
+	for st: CosmosStation in stations:
+		if p.distance_to(st.global_position) > st.reach + 1500.0:
+			continue
+		var f := -s.global_basis.z
+		for k in [-1.0, 0.0, 1.0]:
+			var push := st.push_out(s.global_position + f * (k * 18.0), 7.0)
+			if push != Vector3.ZERO:
+				_ship_push(s, push)
+	for f: CosmosRocks in fields:
+		var lp := p - f.global_position
+		if lp.length() > CosmosRocks.SPREAD * 2.5:
+			continue
+		for rk in f.rocks:
+			_push(s, f.global_position + rk[0], rk[1] * 0.9 + CosmosShip.HULL_R * 0.6)
+	if star:
+		_push(s, star.global_position, star.radius * 1.12)
+
+
+## The ship moved out of something solid by `push`: its speed into it taken
+## away - and a crash (faster than 40 m/s into it) hurts.
+func _ship_push(s: CosmosShip, push: Vector3) -> void:
+	s.global_position += push
+	var n := push.normalized()
+	var vn := s.velocity.dot(n)
+	if vn < 0.0:
+		if vn < -40.0:
+			s.hurt(-vn * 0.5)
+		s.velocity -= n * vn
+		s.velocity *= 0.98
+	if s.cruise != 0:
+		s.cruise = 0
+
+
+func _push(s: CosmosShip, at: Vector3, r: float) -> void:
+	var d := s.global_position - at
+	var l := d.length()
+	if l >= r or l < 0.001:
+		return
+	var n := d / l
+	s.global_position = at + n * r
+	var vn := s.velocity.dot(n)
+	if vn < 0.0:
+		s.velocity -= n * vn * 1.4
+	if s.cruise != 0:
+		s.cruise = 0
+		if hud:
+			hud.flash("Collision - cruise drive off")
+
+
+# --- The camera's clearance ----------------------------------------------------
+
+## The camera's place on the line from `pivot` (what it looks at) to `want`,
+## stopped short of anything solid in between - hulls, stations, a camp's
+## crates, the hangar's walls (every lit part of the nodes in the "cam_solid"
+## group, as boxes), tree trunks and big boulders, the ground. `skip`: the
+## node the camera follows from outside (its own hull doesn't block it).
+func camera_clear(pivot: Vector3, want: Vector3, skip: Node = null) -> Vector3:
+	var seg := want - pivot
+	var L := seg.length()
+	if L < 0.01:
+		return want
+	var dir := seg / L
+	var t := L
+	if walker and walker.planet and dungeon == null and walker.planet.shape.carved_near(walker.planet.to_local(pivot)):
+		# (dug ground: the camera stops short of a tunnel's or a pit's walls)
+		var pl: CosmosPlanet = walker.planet
+		var s := 0.25
+		while s < t:
+			if pl.shape.density(pl.to_local(pivot + dir * s)) < 0.25:
+				t = maxf(s - 0.3, 0.2)
+				break
+			s += 0.25
+	for n in get_tree().get_nodes_in_group("cam_solid"):
+		var n3 := n as Node3D
+		if n3 == null or n3 == skip or not n3.is_visible_in_tree():
+			continue
+		if walker and is_instance_valid(walker.deck) and walker.deck is CosmosNpcInterior and n3 == (walker.deck as CosmosNpcInterior).ship:
+			continue   # (aboard it: its rooms keep the camera in, not its hull)
+		var reach: float = float(n3.get_meta("cam_reach", 600.0))
+		if n3.global_position.distance_to(pivot) > reach + L:
+			continue
+		if n3.has_meta("hull_grid"):   # (a ship's hull, as it's shaped - CosmosHullGrid; then its legs, as parts)
+			t = minf(t, hull_ray(n3, pivot, dir, t))
+		if n3.has_method("cam_hit"):   # (its own parts: a station)
+			t = minf(t, n3.cam_hit(pivot, dir, t))
+			continue
+		if not n3.has_meta("cam_parts"):
+			var parts: Array = []
+			for mi in n3.find_children("*", "MeshInstance3D", true, false):
+				if (mi as MeshInstance3D).material_override is StandardMaterial3D and mi.mesh:
+					var box: AABB = mi.mesh.get_aabb()
+					parts.append([mi, box.get_center(), box.size.length() * 0.5])
+			n3.set_meta("cam_parts", parts)
+		for part: Array in n3.get_meta("cam_parts"):
+			if not is_instance_valid(part[0]):
+				continue   # (a part since gone - not typed until it's known to be there)
+			var mi: MeshInstance3D = part[0]
+			if not mi.is_visible_in_tree():
+				continue
+			if (mi.global_transform * (part[1] as Vector3)).distance_to(pivot) > float(part[2]) + t:
+				continue
+			var hit := _seg_box(mi, pivot, dir, t)
+			if hit < t:
+				t = hit
+	# Trunks and boulders (vertical cylinders), and the ground, sampled along.
+	var pl := planet_below(pivot, 80.0)
+	if pl:
+		var local0 := pl.to_local(pivot)   # (all in its own frame)
+		var rocks := pl.rocks_near(local0, L + 2.0, "cam")
+		var steps := clampi(ceili(L / 1.2), 3, 10)   # (a sample every ~1.2 m along it: on foot a few, not ten)
+		for i in range(1, steps + 1):
+			var d := t * i / steps
+			var p := pivot + dir * d
+			var lp := pl.to_local(p)
+			var up := lp.normalized()
+			if lp.length() < pl.radius + pl.ground_at(lp) + 0.35 and not pl.shape.carved_near(lp):   # (dug ground - a cave, a tunnel: its rock's own, above)
+				t = maxf(d - t / steps, 0.0)
+				break
+			if CosmosRoads.deck_solid(pl, lp, 0.3):   # (a bridge's deck, parapets, piers)
+				t = maxf(d - t / steps, 0.0)
+				break
+			var blocked := false
+			for rk in rocks:
+				var c: Vector3 = rk[0]
+				var v := lp - c
+				var hgt := v.dot(up)
+				if hgt > -0.5 and hgt < float(rk[2]) and (v - up * hgt).length() < float(rk[1]) + 0.25:
+					blocked = true
+					break
+			if blocked:
+				t = maxf(d - t / steps, 0.0)
+				break
+	if t >= L:
+		return want
+	return pivot + dir * maxf(t - 0.35, minf(0.6, L))
+
+
+## Where the ray pivot + dir * s (s up to `limit`) enters a mesh's box, or INF.
+static func _seg_box(mi: MeshInstance3D, o: Vector3, dir: Vector3, limit: float) -> float:
+	var inv := mi.global_transform.affine_inverse()
+	var lo := inv * o
+	var ld := inv.basis * dir
+	var box := mi.mesh.get_aabb()
+	var t0 := 0.0
+	var t1 := limit
+	for a in 3:
+		var bmin := box.position[a]
+		var bmax := box.position[a] + box.size[a]
+		if absf(ld[a]) < 1e-8:
+			if lo[a] < bmin or lo[a] > bmax:
+				return INF
+			continue
+		var ta := (bmin - lo[a]) / ld[a]
+		var tb := (bmax - lo[a]) / ld[a]
+		if ta > tb:
+			var x := ta
+			ta = tb
+			tb = x
+		t0 = maxf(t0, ta)
+		t1 = minf(t1, tb)
+		if t0 > t1:
+			return INF
+	return t0 if t0 > 0.0 else INF
+
+
+## `p` moved up to `m` metres over the ground if it's lower (the camera).
+func keep_above_ground(p: Vector3, m: float) -> Vector3:
+	if walker and is_instance_valid(walker.deck) and (walker.deck == ship.interior or walker.deck is CosmosNpcInterior) and cam and cam.walker != null:
+		var d: Node3D = walker.deck
+		var l := d.to_local(p)
+		var c: Vector3 = d.confine(l, 0.25)
+		var top := float(d.ceiling_y(c))
+		var wl: Vector3 = d.to_local(walker.global_position)
+		for k in range(1, 8):   # (the lowest ceiling between you and it: never up over a low one's top - the hull seen through from inside)
+			var q: Vector3 = wl.lerp(c, k / 8.0)
+			top = minf(top, float(d.ceiling_y(q)))
+		c.y = clampf(l.y, float(d.floor_y(c)) + 0.3, maxf(top - 0.2, float(d.floor_y(c)) + 0.5))
+		if d is CosmosNpcInterior and c.z > (d as CosmosNpcInterior).z_aft - 0.3 and (d as CosmosNpcInterior).ship.has_meta("hull_grid"):
+			# (behind you on its ramp, under its hull: down in its doorway - never up in the hull over it)
+			var s: Node3D = (d as CosmosNpcInterior).ship
+			var g: CosmosHullGrid = s.get_meta("hull_grid")
+			var door: AABB = s.door_box()
+			var lo := float(d.floor_y(c)) + 0.3
+			while c.y > lo and g.dist(c, door) < 0.2:
+				c.y -= 0.1
+		return d.to_global(c)
+	if docked and hangar:
+		return hangar.to_global(hangar.inside(hangar.to_local(p), maxf(m, 0.8)))
+	for pl: CosmosPlanet in planets:
+		var local := pl.to_local(p)   # (its ground in its own frame)
+		var r := local.length()
+		if r > pl.radius + pl.shape.top() + m + 10.0:
+			continue
+		if pl.shape.carved_near(local):
+			if dungeon != null and dungeon.planet == pl:
+				return p   # (in a dungeon: its walls and roof keep the camera in - camera_clear)
+			return pl.to_global(pl.shape.push_out(local, m))   # (dug ground: out of its walls - into a pit, a tunnel)
+		var under := walker != null and walker.diving and walker.planet == pl   # (diving: the camera goes under the sea with you - down to its floor)
+		var g := pl.radius + (pl.shape.height(local / r) if under else pl.ground_at(local)) + m
+		if r < g:
+			return pl.to_global(local / r * g)
+	return p
+
+
+func bodies() -> Array:
+	var out: Array = [star]
+	out.append_array(planets)
+	out.append_array(stations)
+	out.append_array(gates)
+	if walker and ship.visible:
+		out.append(ship)
+	for x in npc_ships:
+		if is_instance_valid(x) and not x.dead and x.global_position.distance_to(focus().global_position) < 20000.0:
+			out.append(x)
+	for lr in lairs:
+		if is_instance_valid(lr) and not is_instance_valid(lr.monster):
+			out.append(lr)
+	for m in monsters:
+		if is_instance_valid(m) and not m.dead and m.global_position.distance_to(focus().global_position) < 30000.0:
+			out.append(m)
+	if mining and is_instance_valid(mining.proxy):
+		out.append(mining.proxy)   # (the rock you're mining)
+	for list in _towns.values():   # (the towns of the planet you're near)
+		for t in list:
+			if t != null and is_instance_valid(t):
+				out.append(t)
+	return out
+
+
+func label_of(b: Node3D) -> String:
+	if b is CosmosPlanet:
+		return str(b.rec.get("name", "?"))
+	if b is CosmosStation:
+		return str(b.record.get("name", "Station"))
+	if b is CosmosGate:
+		return "Gate to %s" % Galaxy.system(b.to).get("name", b.to)
+	if b is CosmosStar:
+		return str(Galaxy.system(system_id).get("name", "Star"))
+	if b is CosmosShip:
+		return "Your ship"
+	if b is CosmosNpcShip:
+		return b.label
+	if b is CosmosTown:
+		return b.title()
+	if b is CosmosLair:
+		return b.title()
+	if b is CosmosMonster:
+		return b.label
+	return b.name
+
+
+func radius_of(b: Node3D) -> float:
+	if b is CosmosPlanet:
+		return b.radius
+	if b is CosmosStar:
+		return b.radius
+	if b is CosmosGate:
+		return 0.0
+	if b is CosmosStation:
+		return b.reach * 0.5
+	if b is CosmosNpcShip or b is CosmosMonster:
+		return b.reach
+	if b.has_meta("rock_radius"):
+		return float(b.get_meta("rock_radius"))
+	return 0.0
+
+
+func system_title() -> String:
+	var sys: Dictionary = Galaxy.system(system_id)
+	return "%s system - %s" % [sys.get("name", system_id), Galaxy.empire_name(str(sys.get("owner", "")))]
+
+
+## The nearest planet, and how high over its ground (the HUD's line).
+func where_text() -> String:
+	if walker and walker.deck == ship.interior:
+		return "Aboard your ship" + ("" if ship.state == "landed" else " - in flight")
+	if walker and dungeon:
+		return "Below %s - in %s" % [dungeon.planet.rec.get("name", ""), dungeon.site.get("name", "the dark")]
+	if walker and walker.deck is CosmosNpcInterior:
+		var inn := walker.deck as CosmosNpcInterior
+		var r: Dictionary = Galaxy.traders.get(str(inn.ship.get("rec_id")), {})
+		var who: String = ("the " + str(r["name"])) if r.has("name") else str(inn.ship.get("label")).to_lower()
+		return "Aboard %s - %s" % [who, inn.room_at(inn.to_local(walker.global_position))]
+	if walker and walker.deck and port_station():
+		return "In the hangar of %s" % label_of(port_station())
+	if walker:
+		var t0: Dictionary = Planets.TYPES.get(str(walker.planet.rec.get("type", "")), {})
+		return "On foot on %s (%s)%s" % [walker.planet.rec.get("name", ""), t0.get("label", "planet"), " - diving" if walker.diving else (" - swimming" if walker.swimming else "")]
+	var best: CosmosPlanet = null
+	var bd := INF
+	for pl: CosmosPlanet in planets:
+		var d := pl.global_position.distance_to(ship.global_position) - pl.radius
+		if d < bd:
+			bd = d
+			best = pl
+	if best == null:
+		return ""
+	var t: Dictionary = Planets.TYPES.get(str(best.rec.get("type", "")), {})
+	var kind := str(t.get("label", "planet"))
+	if bd < best.radius * 0.6:
+		var alt := ship.global_position.distance_to(best.global_position) - best.radius - best.ground_at(best.to_local(ship.global_position))
+		return "Altitude %s over %s (%s)" % [CosmosHud._dist(alt), best.rec.get("name", ""), kind]
+	return "Nearest: %s (%s) %s" % [best.rec.get("name", ""), kind, CosmosHud._dist(bd)]
+
+
+## The body nearest the middle of the view.
+func pick_target() -> void:
+	var fwd := -cam.global_basis.z
+	if walker == null and mining:   # (an asteroid under the sights: it, to mine and scan)
+		var h: Array = mining.rock_under(cam.global_position, fwd, CosmosMining.SCAN_REACH)
+		if not h.is_empty() and not (is_instance_valid(mining.proxy) and target == mining.proxy and mining.field == h[0] and mining.rock == h[1]):
+			mining.lock(h[0], h[1])
+			return
+	var best: Node3D = null
+	var bd := 0.0
+	for b: Node3D in bodies():
+		var d := (b.global_position - cam.global_position).normalized().dot(fwd)
+		if d > bd and b != target:
+			bd = d
+			best = b
+	target = best
+
+
+func _star_heat(delta: float) -> void:
+	if star == null or ship.state != "fly":
+		ship.heat = 0.0
+		return
+	var d := ship.global_position.distance_to(star.global_position) - star.radius
+	var k := clampf(1.0 - d / (star.radius * HEAT_FROM), 0.0, 1.0)
+	ship.heat = k
+	if k <= 0.0:
+		_heat_warned = false
+		return
+	if not _heat_warned and k > 0.15:
+		_heat_warned = true
+		hud.flash("Hull heating - too close to the star")
+	ship.burn(HEAT_DPS * k * k * delta)

@@ -15,8 +15,25 @@ extends Node3D
 ## buffer: the halo from space, the sky and the haze on the ground).
 
 const PATCH := 24               # quads a patch side
-const SPLIT := 2.2              # split a patch closer than this many of its sizes
-const KEEP := 1.2               # (hysteresis: merge only beyond SPLIT x KEEP)
+## Levels and the geomorph between them. A patch splits when the camera's nearer
+## than SPLIT of its sizes to its nearest point (its bounding sphere: centre, rad),
+## merges back beyond KEEP x that; the Detail setting scales SPLIT (split_k). Every
+## vertex carries where its parent level has the ground at the same point (on the
+## parent's own triangles) and the normal there; the terrain shader slides it there
+## by its distance from the camera, over morph_range of its level's size - all the
+## way where its level gives way to its parent's (a child appears exactly as its
+## parent was, a parent comes back exactly as its children were), not at all nearer
+## than its children can reach (where a finer patch meets a coarser one, the finer
+## one's rim lies on the coarser one's own edge: no cracks). ground_morph.gdshaderinc.
+const SPLIT := 2.2              # (Detail 1: split_k)
+const KEEP := 1.05              # (hysteresis: merge only beyond this x the split distance - the morph makes either invisible)
+const AHEAD := 1.3              # (its children built from this x the split distance: ready in time)
+const MORPH_RHO := 0.75         # a patch's reach from its centre, of its size (its rim's corners 0.71; a little relief)
+const MORPH_FADE := 0.5         # s: children shown late (built after the camera came near) relax from their parent's shape over this
+## The geomorph's vertex channels: CUSTOM0 offset to the parent's ground xyz + height's (floats), CUSTOM1
+## the parent's normal xyz + the level (floats too: quicker to write than halves).
+const MORPH_FMT := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+const DRAWN_FAR := 9.4          # a patch drawn at most this many of its sizes from the camera (its parent merging back, the finest Detail: _stands_draw)
 const MIN_PATCH_M := 34.0       # the finest patch (m across): ~1.4 m a quad
 const MAX_TASKS := 10           # patches building at once (all planets share this)
 const ROCKS_A_PATCH := 4        # boulders on a finest patch (up to; a few patches a field of them)
@@ -25,12 +42,12 @@ const MESH_BUDGET_US := 1500    # main-thread time a frame turning built patches
 const MESH_BUDGET_SLOW_US := 350   # (on foot, slow: less a frame, over more frames)
 const VISIT_BUDGET_SLOW_US := 200
 static var visit_budget_us := VISIT_BUDGET_US
-const TERRAIN := preload("res://shaders/world/terrain.gdshader")
-const WATER := preload("res://shaders/world/water.gdshader")
-const ATMO := preload("res://shaders/world/atmosphere.gdshader")
-const CLOUDS := preload("res://shaders/world/clouds.gdshader")
-const GAS := preload("res://shaders/world/gas_giant.gdshader")
-const RING := preload("res://shaders/world/ring.gdshader")
+const TERRAIN := PlanetLook.TERRAIN   # (its looks' shaders and materials: PlanetLook - edited in Morpheas)
+const WATER := PlanetLook.WATER
+const ATMO := PlanetLook.ATMO
+const CLOUDS := PlanetLook.CLOUDS
+const GAS := PlanetLook.GAS
+const RING := PlanetLook.RING
 
 static var tasks := 0           # building now, all planets
 static var deadline_us := 0     # (meshes made until then: Cosmos sets it each frame)
@@ -71,10 +88,11 @@ var _leaf_mat: ShaderMaterial
 ## _stand_top down carries its plants (its parent's on it and its own), built on
 ## a worker once its ground is in and its parent's plants are known; each
 ## species' chain of meshes (_flora_lods: [mesh, lo, hi]), the impostors drawn
-## from one atlas (_imp_tex).
+## from one atlas (_imp_tex) lit by another (_imp_ntex: their normals).
 var _flora_lods: Array = []
 var _imp_atlas := {}
 var _imp_tex: ImageTexture
+var _imp_ntex: ImageTexture
 var _stand_top := 0
 var _stand_wait: Array = []     # patches whose plants are to be (re)built
 var _stand_busy: Array = []     # ...being built
@@ -126,6 +144,10 @@ class Patch:
 	var stand_ok := false       # (its plants built: its parent's give way to it only then)
 	var rock_only: Array = []   # (its boulders - rocks: these and its trees' trunks)
 	var stand_solids: Array = []
+	var rad := -1.0             # its bounding sphere's radius (m; < 0 not built yet: MORPH_RHO x size round `centre`)...
+	var mid := Vector3.ZERO     # ...and middle (planet-local)
+	var rad_new := Vector4.ZERO # (the worker's: middle, radius)
+	var born := -1.0            # (lod_clock when first shown in its parent's place: the shader's late-split fade)
 
 
 var towns: Array = []           # CosmosTown.sites: where its towns stand
@@ -151,12 +173,7 @@ func setup(record: Dictionary, noise: Texture3D) -> void:
 	var atmo_col: Color = L.get("atmosphere", Color(0.5, 0.7, 1.0))
 	var atmo_k := float(L.get("atmo_strength", 0.5))
 	if shape.kind == "gas":
-		var m := ShaderMaterial.new()
-		m.shader = GAS
-		for k in ["gas_a", "gas_b", "gas_c", "gas_d", "band_count", "band_turb", "storm", "storm_pos", "storm_size", "storm_color", "seed"]:
-			if L.has(k):
-				m.set_shader_parameter(k, L[k])
-		m.set_shader_parameter("noise_tex", noise)
+		var m := PlanetLook.gas_material(L, noise)
 		material = m
 		_ball(radius, 128, 64, m, "Body")
 		var ringed := float(L.get("rings", 0.0)) > 0.0
@@ -166,18 +183,8 @@ func setup(record: Dictionary, noise: Texture3D) -> void:
 		atmo_radius = radius * 1.04
 		_add_atmosphere(atmo_col, atmo_k * 0.7)
 		return
-	material = ShaderMaterial.new()
-	material.shader = TERRAIN
-	for k in ["land_low", "land_mid", "land_high", "land_peak", "biome", "biome_color", "ice_cover", "ice_color",
-			"lava", "lava_color", "lava_hot", "water_shallow", "water_deep"]:
-		if L.has(k):
-			material.set_shader_parameter(k, L[k])
-	# (its ground close up: Greece's on the green worlds - terra rossa, limestone, dry grass; a touch of it elsewhere)
-	material.set_shader_parameter("greek", {"ocean": 1.0, "ice": 0.25, "volcanic": 0.3, "moon": 0.4}.get(str(rec.get("type", "")), 0.5))
-	material.set_shader_parameter("amp", shape.amp)
-	material.set_shader_parameter("radius", radius)
-	material.set_shader_parameter("sea", shape.sea)
-	material.set_shader_parameter("noise_tex", noise)
+	material = PlanetLook.terrain_material(L, str(rec.get("type", "")), shape, noise)
+	_detail_check()   # (the split distances and the morph: the Detail setting's)
 	_rock_mat = ShaderMaterial.new()
 	_rock_mat.shader = preload("res://shaders/world/rock.gdshader")
 	_rock_mat.set_shader_parameter("noise_tex", noise)
@@ -185,7 +192,10 @@ func setup(record: Dictionary, noise: Texture3D) -> void:
 	_rock_mat.set_shader_parameter("tone", lh.lerp(Color(0.42, 0.4, 0.38), 0.4))
 	# The towns (CosmosTown): where they stand, their ground levelled - before any ground is built.
 	_spin_setup()
-	towns = CosmosTown.sites(shape, rec, Galaxy.owner_of(str(rec.get("system", Galaxy.current_system))))
+	var emp := Galaxy.owner_of(str(rec.get("system", Galaxy.current_system)))
+	var sk := _sites_key(rec, emp)
+	towns = _sites_ahead[sk] if _sites_ahead.has(sk) else CosmosTown.sites(shape, rec, emp)   # (worked out ahead: sites_ahead)
+	_sites_ahead.erase(sk)
 	_morning_start()
 	shape.set_flats(CosmosTown.flats_of(towns, radius))
 	# (a sea world's lakes and rivers: PlanetWater, made on a worker - its towns known: kept off them - the
@@ -203,7 +213,7 @@ func setup(record: Dictionary, noise: Texture3D) -> void:
 			var stop := _stop
 			_water_task = WorkerThreadPool.add_task(func():
 				if not stop[0]:   # (its world gone before it began: a wait on it runs it here - nothing to do)
-					out["w"] = PlanetWater.make(sh, stop), true, "planet water")
+					out["w"] = PlanetWater.make(sh, stop), false, "planet water")
 	if shape.kind == "rocky" and water_ready:   # (its caves and dungeons: made on a worker - its towns known: kept clear of them - carved in when done, _caves_in)
 		_caves_start()
 	_flora_mat = ShaderMaterial.new()
@@ -212,7 +222,7 @@ func setup(record: Dictionary, noise: Texture3D) -> void:
 	_leaf_mat.shader = preload("res://shaders/world/leaf_flora.gdshader")
 	var fseed := int(rec.get("seed", 1))
 	var ftype := str(rec.get("type", "rocky"))
-	_flora_task = WorkerThreadPool.add_task(_design_flora.bind(fseed, ftype), true, "planet flora")
+	_flora_task = WorkerThreadPool.add_task(_design_flora.bind(fseed, ftype), false, "planet flora")
 	# (the coarsest level carrying trees: its plants reach as far as the furthest trees)
 	_stand_top = 0
 	for lv in range(max_level, -1, -1):
@@ -239,6 +249,35 @@ func setup(record: Dictionary, noise: Texture3D) -> void:
 		_add_clouds(L, noise)
 	weather = PlanetWeather.of(rec, shape, has_air)
 	_add_atmosphere(atmo_col, atmo_k)
+
+
+## Its towns' sites (CosmosTown.sites: a few hundred heights looked at - on a rugged world
+## ~45 ms, a gate jump's longest frame) worked out ahead for a whole system on a worker
+## (Cosmos._build starts it, polls it, takes them in: sites_ahead / sites_in), used once by setup.
+static var _sites_ahead := {}
+
+
+static func _sites_key(r: Dictionary, emp: String) -> String:
+	return "%s:%d:%s" % [str(r.get("id", r.get("name", ""))), int(r.get("seed", 0)), emp]
+
+
+## (Main) The job working out the sites of the worlds `recs` ([Jobs id, its results]):
+## their shapes made here, the looking on a worker. Poll Jobs.done(job[0]), then sites_in.
+static func sites_ahead(recs: Array) -> Array:
+	var todo: Array = []
+	for r: Dictionary in recs:
+		var emp := Galaxy.owner_of(str(r.get("system", Galaxy.current_system)))
+		todo.append([PlanetShape.of(r, false), r, emp, _sites_key(r, emp)])
+	var out := {}
+	var id := Jobs.add(func():
+		for t: Array in todo:
+			out[t[3]] = CosmosTown.sites(t[0], t[1], t[2]), true, "town sites")
+	return [id, out]
+
+
+static func sites_in(job: Array) -> void:
+	Jobs.wait(job[0])
+	_sites_ahead.merge(job[1], true)
 
 
 ## Built enough to be seen: every face's first patch is in.
@@ -273,6 +312,73 @@ func _level_size(lv: int) -> float:
 	return radius * (2.0 / pow(2.0, lv)) * 0.9
 
 
+## The split distance (of a patch's size, from its nearest point) for the Detail
+## setting (px: finer under 1 - patches split further out).
+static func split_k(detail: float) -> float:
+	return 1.6 + 0.6 / clampf(detail, 0.25, 8.0)
+
+
+## The morph window for split distance `k` (of a level's size, from the camera):
+## x where its vertices begin to slide toward their parent's ground - beyond the
+## furthest its children can be drawn (its parent merging back: KEEP x k from its
+## nearest point, plus across it) - y where they're all the way there, short of
+## where its parent can give way to it (2 k). Narrow on the coarsest Detail.
+static func morph_range(k: float) -> Vector2:
+	var b := 2.0 * k * 0.985
+	return Vector2(minf(k * KEEP + 2.0 * MORPH_RHO, b - 0.1), b)
+
+
+## How far a vertex `dist` m from the camera (its parent-level point) on a patch
+## `size` m across has slid to its parent's ground (the shader's ground_morph).
+static func morph_at(dist: float, size: float, ab: Vector2) -> float:
+	return clampf((dist - ab.x * size) / maxf((ab.y - ab.x) * size, 1e-3), 0.0, 1.0)
+
+
+## The clock the shader's late-split fade runs on (s).
+static func lod_clock() -> float:
+	return Time.get_ticks_usec() * 1e-6
+
+
+var _k := SPLIT
+var _morph_ab := morph_range(SPLIT)
+var _detail_at := -1.0
+
+
+func _set_k(k: float) -> void:
+	_k = k
+	_morph_ab = morph_range(k)
+	if material and shape and shape.kind != "gas":
+		material.set_shader_parameter("lod_ab", _morph_ab)
+		material.set_shader_parameter("lod_size0", _level_size(0))
+		material.set_shader_parameter("lod_fade", MORPH_FADE)
+
+
+## (Each visit) The Detail setting changed: the split distances and the morph with it - live.
+func _detail_check() -> void:
+	var det: float = Settings.detail
+	if det != _detail_at:
+		_detail_at = det
+		_set_k(split_k(det))
+
+
+## Patch `p` to be split (the camera nearer than its split distance - `keep` x it
+## when it's split already: the hysteresis).
+func _wants_split(p: Patch, eye: Vector3, keep: float) -> bool:
+	if p.rad < 0.0:
+		return eye.distance_to(p.centre) - p.size * MORPH_RHO < p.size * _k * keep
+	return eye.distance_to(p.mid) - p.rad < p.size * _k * keep
+
+
+## (Main) What a patch's build needs of its parent for the geomorph: [its heights (none
+## while it's being built: sampled again), a0, b0, span]; [] for a root.
+func _parent_of(p: Patch) -> Array:
+	var par := p.parent
+	if par == null:
+		return []
+	var hs := par.hs if par.task == -1 else PackedFloat32Array()
+	return [hs, par.a0, par.b0, par.span]
+
+
 func _place(p: Patch) -> void:
 	var ax := PlanetShape.face_axes(p.face)
 	p.dir = PlanetShape.face_dir(ax[0], ax[1], ax[2], p.a0 + p.span * 0.5, p.b0 + p.span * 0.5)
@@ -280,11 +386,15 @@ func _place(p: Patch) -> void:
 	p.size = radius * p.span * 0.9
 
 
+## (Its builds - ground, plants, flora, water, caves - go to the pool at LOW priority: they
+## never take every thread. Godot compiles shaders and pipelines on the same pool, high
+## priority, and the main thread waits for those when a material is first drawn: behind
+## two dozen long ground builds that was a 60-140 ms frame. tests/test_bg_jobs.gd)
 func _start(p: Patch) -> void:
 	tasks += 1
 	_busy.append(p)
 	p.digs = shape.digs_near(p.centre, p.size * 0.8, true) if p.level >= max_level - DIG_LEVELS and shape.dig_n > 0 else PackedFloat64Array()   # (those that open its face)
-	p.task = WorkerThreadPool.add_task(_build.bind(p, p.face, p.a0, p.b0, p.span, p.centre), true, "planet patch")
+	p.task = WorkerThreadPool.add_task(_build.bind(p, p.face, p.a0, p.b0, p.span, p.centre, _parent_of(p)), false, "planet patch")
 
 
 ## Its lakes and rivers (PlanetWater): made once a run a world (the same ground, the same water).
@@ -323,7 +433,7 @@ func _water_in() -> void:
 func _caves_start() -> void:
 	if _cave_task == -1 and not caves_ready and shape.kind == "rocky":
 		var sh := shape
-		_cave_task = WorkerThreadPool.add_task(func(): sh.make_caves(), true, "planet caves")
+		_cave_task = WorkerThreadPool.add_task(func(): sh.make_caves(), false, "planet caves")
 
 
 ## Its lakes' and rivers' surfaces (CosmosWaters: built on a worker, near you).
@@ -423,7 +533,9 @@ func _rebuild_near(local: Vector3, r: float) -> void:
 
 
 ## (Worker) The patch's vertices (relative to its centre), normals, heights.
-func _build(p: Patch, face: int, a0: float, b0: float, span: float, centre: Vector3) -> void:
+func _build(p: Patch, face: int, a0: float, b0: float, span: float, centre: Vector3, par: Array = []) -> void:
+	if _leaving:
+		return   # (the planet going: the builds still queued end at once - its exit waits for them)
 	var ax := PlanetShape.face_axes(face)
 	var n: Vector3 = ax[0]
 	var u: Vector3 = ax[1]
@@ -477,11 +589,32 @@ func _build(p: Patch, face: int, a0: float, b0: float, span: float, centre: Vect
 		rim.append(PATCH * V + i)
 	for j in range(PATCH - 1, 0, -1):
 		rim.append(j * V)
+	var box := AABB(verts[0], Vector3.ZERO)
+	for k in V * V:
+		box = box.expand(verts[k])
+	var mid := box.get_center()
+	var reach := 0.0
+	for k in V * V:
+		reach = maxf(reach, verts[k].distance_to(mid))
+	p.rad_new = Vector4(mid.x + centre.x, mid.y + centre.y, mid.z + centre.z, reach)
+	var mo := _morph_targets(p, n, u, v, a0, b0, span, pts, hs, norms, par)
+	var c0: PackedFloat32Array = mo[0]
+	var c1: PackedFloat32Array = mo[1]
+	c0.resize((V * V + rim.size()) * 4)
+	c1.resize((V * V + rim.size()) * 4)
 	var base := verts.size()
-	for r in rim:
+	for q in rim.size():
+		var r: int = rim[q]
 		verts.append((verts[r] + centre) * drop - centre)
 		norms.append(norms[r])
 		uvs.append(uvs[r] - Vector2(span * radius * 0.02, 0.0))
+		var w := base + q   # (hanging from the morphed rim: its offset dropped with it)
+		c0[w * 4] = c0[r * 4] * drop
+		c0[w * 4 + 1] = c0[r * 4 + 1] * drop
+		c0[w * 4 + 2] = c0[r * 4 + 2] * drop
+		c0[w * 4 + 3] = c0[r * 4 + 3]
+		for b in 4:
+			c1[w * 4 + b] = c1[r * 4 + b]
 	for q in rim.size():
 		var a: int = rim[q]
 		var b: int = rim[(q + 1) % rim.size()]
@@ -494,8 +627,99 @@ func _build(p: Patch, face: int, a0: float, b0: float, span: float, centre: Vect
 	arr[Mesh.ARRAY_VERTEX] = verts
 	arr[Mesh.ARRAY_NORMAL] = norms
 	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_CUSTOM0] = c0
+	arr[Mesh.ARRAY_CUSTOM1] = c1
 	arr[Mesh.ARRAY_INDEX] = idx
 	p.arrays = arr
+
+
+## (Worker) The geomorph's targets, a vertex each: where its parent level has the
+## ground at the same point - on the parent's own triangles: the even vertices are
+## the parent's, the odd ones halfway along the parent's edge or its quad's
+## diagonal ((0,0)-(1,1), as here) - and the parent's normal there (as the parent
+## worked it out). From the parent's heights (`par`: _parent_of - sampled again if
+## it has none). By carves (dug ground, caves' mouths: the voxels draw it there, cut
+## to the true ground) none. [CUSTOM0, CUSTOM1] (MORPH_FMT).
+func _morph_targets(p: Patch, n: Vector3, u: Vector3, v: Vector3, a0: float, b0: float, span: float,
+		pts: PackedVector3Array, hs: PackedFloat32Array, norms: PackedVector3Array, par: Array) -> Array:
+	var G := PATCH + 3
+	var V := PATCH + 1
+	var c0 := PackedFloat32Array()
+	c0.resize(V * V * 4)
+	var c1 := PackedFloat32Array()
+	c1.resize(V * V * 4)
+	var lv := float(p.level)
+	if par.is_empty():   # (a root: nothing to morph to)
+		for k in V * V:
+			c1[k * 4] = norms[k].x
+			c1[k * 4 + 1] = norms[k].y
+			c1[k * 4 + 2] = norms[k].z
+			c1[k * 4 + 3] = lv
+		return [c0, c1]
+	var ph: PackedFloat32Array = par[0]
+	var pa0: float = par[1]
+	var pb0: float = par[2]
+	var pstep: float = float(par[3]) / PATCH
+	var I0 := roundi((a0 - pa0) / pstep)
+	var J0 := roundi((b0 - pb0) / pstep)
+	var have := ph.size() == G * G
+	# (the parent's points over this quarter of it and a border: as it made them)
+	var W := PATCH / 2 + 3
+	var pp := PackedVector3Array()
+	pp.resize(W * W)
+	var phh := PackedFloat32Array()
+	phh.resize(W * W)
+	for jj in W:
+		for ii in W:
+			var I := I0 - 1 + ii
+			var J := J0 - 1 + jj
+			var d := PlanetShape.face_dir(n, u, v, pa0 + I * pstep, pb0 + J * pstep)
+			var h := ph[(J + 1) * G + I + 1] if have else shape.height(d)
+			phh[jj * W + ii] = h
+			pp[jj * W + ii] = d * (radius + h)
+	var pn := PackedVector3Array()
+	pn.resize(W * W)
+	for jj in range(1, W - 1):
+		for ii in range(1, W - 1):
+			var k := jj * W + ii
+			var nr := (pp[k + 1] - pp[k - 1]).cross(pp[k + W] - pp[k - W]).normalized()
+			if nr.dot(pp[k]) < 0.0:
+				nr = -nr
+			pn[k] = nr
+	var digs := p.digs
+	for j in V:
+		for i in V:
+			var k := j * V + i
+			var kk := ((j >> 1) + 1) * W + (i >> 1) + 1
+			var oi := i & 1
+			var oj := j & 1
+			var tp := pp[kk]
+			var tn := pn[kk]
+			var th := phh[kk]
+			if oi + oj > 0:
+				var k2 := kk + oi + oj * W
+				tp = (tp + pp[k2]) * 0.5
+				tn = (tn + pn[k2]).normalized()
+				th = (th + phh[k2]) * 0.5
+			var g := (j + 1) * G + i + 1
+			var dl := tp - pts[g]
+			if not digs.is_empty():
+				for e in range(0, digs.size(), 6):
+					var c := Vector3(digs[e], digs[e + 1], digs[e + 2]) * (radius + digs[e + 4])
+					if pts[g].distance_to(c) < digs[e + 3] + PlanetShape.CRUMBLE + 6.0:
+						dl = Vector3.ZERO
+						tn = norms[k]
+						th = hs[g]
+						break
+			c0[k * 4] = dl.x
+			c0[k * 4 + 1] = dl.y
+			c0[k * 4 + 2] = dl.z
+			c0[k * 4 + 3] = th - hs[g]
+			c1[k * 4] = tn.x
+			c1[k * 4 + 1] = tn.y
+			c1[k * 4 + 2] = tn.z
+			c1[k * 4 + 3] = lv
+	return [c0, c1]
 
 
 ## (Worker) What stands on the ground of the finest patches: boulders and
@@ -621,7 +845,7 @@ func _stands_collect() -> void:
 		var lv := p.level
 		var hi := INF if lv == _stand_top else FloraLods.LEVEL_REACH * _level_size(lv)
 		var lo := 0.0 if lv == max_level else FloraLods.LEVEL_REACH * _level_size(lv + 1)
-		p.stand_task = WorkerThreadPool.add_task(_stand_build.bind(p, inh, p.stands, lo, hi, p.hs, p.digs, shape._bare_list), true, "planet plants")
+		p.stand_task = WorkerThreadPool.add_task(_stand_build.bind(p, inh, p.stands, lo, hi, p.hs, p.digs, shape._bare_list), false, "planet plants")
 		_stand_busy.append(p)
 	i = 0
 	while i < _stand_busy.size():
@@ -658,7 +882,7 @@ func _stand_build(p: Patch, inh: Dictionary, have, lo: float, hi: float, hs: Pac
 	if have == null:
 		var ax := PlanetShape.face_axes(p.face)
 		var sd := hash([int(shape.look.get("seed", 0.0) * 100.0), p.face, snappedf(p.a0, 1e-6), snappedf(p.b0, 1e-6), p.level, 5])
-		var mine := FloraLods.own(flora, shape, radius, sd, ax[0], ax[1], ax[2], p.a0, p.b0, p.span, lo, hi)
+		var mine := FloraLods.own(flora, shape, radius, sd, ax[0], ax[1], ax[2], p.a0, p.b0, p.span, lo, hi, hs, PATCH, p.level >= max_level - 1)   # (its heights from the patch's: no noise sampled)
 		all = FloraLods.inherit(inh, p.a0, p.b0, p.span, mine)
 		fresh = all
 	else:
@@ -684,8 +908,9 @@ func _stands_draw(p: Patch, res: Dictionary) -> void:
 	var s := _level_size(p.level)
 	# (where its plants can be from the camera while it's drawn: from where it splits - nearer
 	# while its children build - to where its parent merges back)
-	var win := Vector2(0.0 if p.level == max_level else s * 1.3, INF if p.level == _stand_top else s * 7.5)
+	var win := Vector2(0.0 if p.level == max_level else s * 1.3, INF if p.level == _stand_top else s * DRAWN_FAR)
 	var band := FloraLods.band_m(FloraLods.IMP, FloraLods.IMP, float(e[2]), float(e[3]))
+	band.x /= 4.0   # (the Detail setting at its coarsest: the impostors come in nearer)
 	band.y = minf(band.y, float(e[4]))
 	if band.x >= band.y or band.y < win.x or band.x > win.y:
 		return
@@ -737,6 +962,7 @@ var _nf_busy := false
 var _nf_at: Array = [Vector3(INF, INF, INF), Vector3(INF, INF, INF)]   # (each tier's camera when last gathered)
 var _nf_t: Array = [0, 0]
 var _nf_dirty := false
+var _nf_detail := 1.0           # (the Detail setting the plants' bands are gathered for)
 var _nf_dirt: Array = [false, false]
 var _nf_tiers: Array = [false, false]   # (the tiers the gathering under way is of)
 var _nf_hash := {}              # key -> its buffer's hash (unchanged: not sent again)
@@ -754,8 +980,8 @@ func _nf_setup() -> void:
 			var bx := FloraLods.band_x(lo, hi)
 			var lx: float = bx.x
 			var hx: float = bx.y
-			var tier := 0 if lo < FloraLods.IMP - 2 else 1   # (near and mid levels / far and low)
-			if solid and lo < FloraLods.IMP - 2 and hi < FloraLods.IMP - 2:
+			var tier := 0 if lo < FloraLods.FAR else 1   # (near and mid levels / far, simplified and low)
+			if solid and hi < FloraLods.FAR:
 				_nf_groups.append([_nf_groups.size(), k, lm[0], lx, hx, true, true, false, tier])
 				_nf_groups.append([_nf_groups.size(), k, lm[0], lx, hx, false, false, true, tier])
 			else:
@@ -766,6 +992,12 @@ func _nf_setup() -> void:
 func _nf_check(cam: Vector3) -> void:
 	if not flora_ready or _flora_lods.is_empty() or _nf_task != -1 or _nf_busy:
 		return
+	var dt: float = Settings.detail
+	if dt != _nf_detail:   # (the Detail setting changed: the plants' bands with it)
+		_nf_detail = dt
+		FloraLods.detail = dt
+		_leaf_mat.set_shader_parameter("lod_detail", dt)
+		_nf_dirty = true
 	if _nf_dirty:
 		_nf_dirty = false
 		_nf_dirt = [true, true]
@@ -790,7 +1022,7 @@ func _nf_check(cam: Vector3) -> void:
 	var reach := 0.0
 	for g: Array in _nf_groups:
 		if due[g[8]]:
-			reach = maxf(reach, float(g[4]) * float(flora[g[1]]["h"]) * 1.7 + float(margin[g[8]]))
+			reach = maxf(reach, float(g[4]) * float(flora[g[1]]["h"]) * 1.7 / _nf_detail + float(margin[g[8]]))
 	# (the patches drawn round it: their plants' buffers)
 	var snap: Array = []
 	var stack := _roots.duplicate()
@@ -804,13 +1036,13 @@ func _nf_check(cam: Vector3) -> void:
 		else:
 			stack.append_array(q.kids)
 	_nf_tiers = due
-	_nf_task = WorkerThreadPool.add_task(_nf_build.bind(snap, cam, margin, due), true, "planet plants near")
+	_nf_task = WorkerThreadPool.add_task(_nf_build.bind(snap, cam, margin, due, _nf_detail), true, "planet plants near")
 
 
 ## (Worker) Each group's plants: those whose distance over size is within its band
 ## (and the margin), planet-local (a float's precision there: under a millimetre) -
 ## [buffer, AABB] each.
-func _nf_build(snap: Array, cam: Vector3, margins: Array, due: Array) -> void:
+func _nf_build(snap: Array, cam: Vector3, margins: Array, due: Array, det: float) -> void:
 	if _leaving:
 		return
 	var by_k := {}
@@ -849,11 +1081,11 @@ func _nf_build(snap: Array, cam: Vector3, margins: Array, due: Array) -> void:
 				var sec := int(floor((atan2(rel.dot(e2), rel.dot(e1)) + PI) / TAU * NF_SECTORS)) % NF_SECTORS
 				for g: Array in gs:
 					var gm: float = margins[g[8]]
-					if (d + gm) / size < float(g[3]) or (d - gm) / size > float(g[4]):
+					if (d + gm) * det / size < float(g[3]) or (d - gm) * det / size > float(g[4]):
 						continue
 					if bool(g[6]) and d > NF_CAST_M or bool(g[7]) and d <= NF_CAST_M:
 						continue   # (the near ones cast shadows, the rest not: each in one of the two)
-					var key: int = int(g[0]) * NF_SECTORS + sec
+					var key: int = int(g[0]) * NF_SECTORS + (sec if int(g[8]) == 0 else sec / 2 * 2)   # (the far tier: half as many sectors)
 					var acc: Array = out.get(key, [])   # [buffer, offset, instance] triples (an Array: appended in place)
 					if acc.is_empty():
 						out[key] = acc
@@ -946,6 +1178,9 @@ func _nf_collect() -> void:
 func update_lod(cam_local: Vector3) -> void:
 	if shape.kind == "gas":
 		return
+	_detail_check()
+	if not RenderingServer.frame_pre_draw.is_connected(_pre_draw):   # (a hot reload: as _enter_tree)
+		RenderingServer.frame_pre_draw.connect(_pre_draw)
 	if shape.dig_n > 0 and cam_local.distance_to(_cuts_at) > 30.0:
 		_cuts_at = cam_local   # (the carves nearest you, for the shader)
 		_cuts = shape.cuts_near(cam_local, 600.0, CUTS, true)   # (those that open the ground's face: the rest are under it)
@@ -1029,13 +1264,15 @@ func _collect() -> void:
 		if _imp_atlas.has("image"):   # (the impostors' atlas: FloraLods.bake)
 			_imp_tex = ImageTexture.create_from_image(_imp_atlas["image"])
 			_leaf_mat.set_shader_parameter("impostors", _imp_tex)
+			_imp_ntex = ImageTexture.create_from_image(_imp_atlas["normals"])   # (their normals: lit as the trees are)
+			_leaf_mat.set_shader_parameter("imp_normals", _imp_ntex)
 			_leaf_mat.set_shader_parameter("imp_grid", _imp_atlas["grid"])
 			_imp_atlas = {}
 	if _flora_mk >= 0 and flora[_flora_mk].has("lods"):   # (a tree's or shrub's chain of meshes, one species a frame: FloraLods)
 		var lods: Array = []
 		for e: Array in flora[_flora_mk]["lods"]:
 			var lm := ArrayMesh.new()
-			lm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, e[0])
+			lm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, e[0], [], {}, FloraLods.FMT if e[0][Mesh.ARRAY_CUSTOM0] != null else 0)
 			lods.append([lm, e[1], e[2]])
 		_flora_lods.append(lods)
 		_flora_meshes.append(null)
@@ -1070,7 +1307,9 @@ func _collect() -> void:
 		if p.arrays.is_empty():
 			continue
 		var m := ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, p.arrays)
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, p.arrays, [], {}, MORPH_FMT)
+		p.mid = Vector3(p.rad_new.x, p.rad_new.y, p.rad_new.z)
+		p.rad = p.rad_new.w
 		p.arrays = []
 		var mi := MeshInstance3D.new()
 		mi.mesh = m
@@ -1084,6 +1323,8 @@ func _collect() -> void:
 		p.rocks_new = []
 		if not COMPAT:   # (the web's renderer: none - see terrain.gdshader)
 			mi.set_instance_shader_parameter("patch_info", Vector4(p.centre.x, p.centre.y, p.centre.z, 0.0 if p.digs.is_empty() else 1.0))   # (its centre; 1: carves near - not drawn inside them)
+			if p.born >= 0.0:   # (built again: its fade as it was)
+				mi.set_instance_shader_parameter("patch_born", p.born)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if p.level >= max_level - 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		p.mi = mi
@@ -1131,17 +1372,21 @@ func _collect() -> void:
 
 
 func _visit(p: Patch) -> void:
-	var d := _cam_local.distance_to(p.centre)
-	var limit := p.size * SPLIT * (KEEP if not p.kids.is_empty() else 1.0)
-	if p.level < max_level and d < limit:
-		if p.kids.is_empty() and tasks < MAX_TASKS:
-			_split(p)
+	if p.level < max_level and p.kids.is_empty() and tasks < MAX_TASKS and (_wants_split(p, _cam_local, 1.0)
+			or visit_budget_us == VISIT_BUDGET_US and tasks < MAX_TASKS - 4 and _wants_split(p, _cam_local, AHEAD)):
+		_split(p)   # (flying fast, its children built ahead when the workers have room: ready when they're wanted, they come in wholly morphed)
+	if p.level < max_level and _wants_split(p, _cam_local, KEEP if p.sub else 1.0):
 		if not p.kids.is_empty() and _kids_ready(p):
 			_show(p, false)
 			p.sub = true
+			if not COMPAT and p.kids[0].born < 0.0:   # (shown in its place the first time: the shader's fade from its shape - if they came late)
+				var now := lod_clock()
+				for k: Patch in p.kids:
+					k.born = now
+					k.mi.set_instance_shader_parameter("patch_born", now)
 			_stack.append_array(p.kids)   # (visited in this visit's later slices)
 			return
-	elif not p.kids.is_empty() and not _subtree_busy(p):
+	elif not p.kids.is_empty() and not _wants_split(p, _cam_local, AHEAD * KEEP) and not _subtree_busy(p):
 		_drop_kids(p)
 	if p.mi:
 		_show(p, _in_sight(p))
@@ -1282,54 +1527,22 @@ func _add_sea(L: Dictionary, noise: Texture3D) -> void:
 		_sea_high = unit_sphere(384, 192)
 		_sea_mi = _ball(radius, 64, 32, CosmosWaters.sea_material(L, radius), "Sea")
 		return
-	var m := ShaderMaterial.new()
-	m.shader = WATER
-	m.set_shader_parameter("kind", shape.sea)
-	m.set_shader_parameter("shallow", L.get("water_shallow", Color(0.15, 0.45, 0.65)))
-	m.set_shader_parameter("deep", L.get("water_deep", Color(0.05, 0.1, 0.35)))
-	m.set_shader_parameter("ice", L.get("ice_color", Color(0.85, 0.92, 1.0)))
-	m.set_shader_parameter("lava", L.get("lava_color", Color(1.0, 0.4, 0.05)))
-	m.set_shader_parameter("lava_hot", L.get("lava_hot", Color(1.0, 0.9, 0.4)))
-	m.set_shader_parameter("noise_tex", noise)
-	m.set_shader_parameter("radius", radius)
+	var m := PlanetLook.sea_material(L, shape.sea, radius, noise)
 	_sea_low = unit_sphere(64, 32)
 	_sea_high = unit_sphere(384, 192)
 	_sea_mi = _ball(radius, 64, 32, m, "Sea")
 
 
-## Its cloud layers: [name, height (x its highest ground, + m), scale, speed, stretch,
-## edge softness, opacity, its share of the world's cover, how much the weather
-## thickens it, how dark a storm makes it] - low and heavy (the weather's own),
-## heaped mid, thin high streaks racing.
-const CLOUD_LAYERS := [
-	["CloudsLow", 0.85, 25.0, 1.3, 1.0, Vector3(0.6, 1.0, 0.6), 0.2, 0.88, 0.45, 1.25, 0.8],
-	["Clouds", 1.3, 40.0, 1.0, 0.65, Vector3(0.55, 1.0, 0.55), 0.14, 0.92, 1.0, 0.75, 0.5],
-	["CloudsHigh", 2.0, 120.0, 0.75, 2.6, Vector3(0.2, 1.0, 1.0), 0.3, 0.5, 0.55, 0.25, 0.15],
-]
+## Its cloud layers (PlanetLook's).
+const CLOUD_LAYERS := PlanetLook.CLOUD_LAYERS
 var weather: PlanetWeather       # (its weather: local, moving - PlanetWeather; weather_tick)
 var _cloud_mats: Array = []      # (its cloud layers' materials, low to high)
 
 
 func _add_clouds(L: Dictionary, noise: Texture3D) -> void:
-	var base := float(L.get("clouds", 0.4))
-	var span := atmo_radius - radius
-	for ly in CLOUD_LAYERS:
-		var m := ShaderMaterial.new()
-		m.shader = CLOUDS
-		m.render_priority = 1 + _cloud_mats.size()
-		m.set_shader_parameter("cover", base * float(ly[8]))
-		m.set_shader_parameter("scale", float(L.get("cloud_scale", 2.2)) * float(ly[3]))
-		m.set_shader_parameter("tint", L.get("cloud_color", Color.WHITE))
-		m.set_shader_parameter("seed", float(L.get("seed", 0.0)) + _cloud_mats.size() * 37.0)
-		m.set_shader_parameter("noise_tex", noise)
-		m.set_shader_parameter("speed", float(ly[4]))
-		m.set_shader_parameter("stretch", ly[5])
-		m.set_shader_parameter("soft", float(ly[6]))
-		m.set_shader_parameter("opacity", float(ly[7]))
-		m.set_shader_parameter("weather_k", float(ly[9]))
-		m.set_shader_parameter("storm_dark", float(ly[10]))
-		var h := minf(shape.top() * float(ly[1]) + float(ly[2]), span * 0.92)
-		_ball(radius + h, 128, 64, m, str(ly[0]))
+	for i in CLOUD_LAYERS.size():
+		var m := PlanetLook.cloud_material(L, i, noise)
+		_ball(radius + PlanetLook.cloud_height(i, shape.top(), atmo_radius - radius), 128, 64, m, str(CLOUD_LAYERS[i][0]))
 		_cloud_mats.append(m)
 
 
@@ -1354,42 +1567,16 @@ func weather_tick(t: float, eye_local: Vector3) -> void:
 
 
 func _add_atmosphere(col: Color, k: float) -> void:
-	var m := ShaderMaterial.new()
-	m.shader = ATMO
-	m.set_shader_parameter("tint", col)
-	m.set_shader_parameter("strength", k)
-	m.set_shader_parameter("r_planet", radius)
-	m.set_shader_parameter("r_atmo", atmo_radius)
+	var m := PlanetLook.atmo_material(col, k, radius, atmo_radius)
 	var mi := _ball(atmo_radius, 64, 32, m, "Atmosphere")
 	mi.extra_cull_margin = atmo_radius   # (never culled while you might be inside it)
 
 
 func _add_rings(L: Dictionary) -> void:
-	var inner := float(L.get("ring_inner", 1.4)) * radius
-	var outer := float(L.get("ring_outer", 2.2)) * radius
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := 160
-	for i in n:
-		var a0 := TAU * i / n
-		var a1 := TAU * (i + 1) / n
-		var p := [Vector3(cos(a0) * inner, 0, sin(a0) * inner), Vector3(cos(a0) * outer, 0, sin(a0) * outer),
-			Vector3(cos(a1) * outer, 0, sin(a1) * outer), Vector3(cos(a1) * inner, 0, sin(a1) * inner)]
-		var uv := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
-		for t in [0, 1, 2, 0, 2, 3]:
-			st.set_uv(uv[t])
-			st.set_normal(Vector3.UP)
-			st.add_vertex(p[t])
-	var m := ShaderMaterial.new()
-	m.shader = RING
-	m.set_shader_parameter("ring_a", L.get("ring_a", Color(0.8, 0.7, 0.6)))
-	m.set_shader_parameter("ring_b", L.get("ring_b", Color(0.5, 0.45, 0.4)))
-	m.set_shader_parameter("density", float(L.get("rings", 1.0)))
-	m.set_shader_parameter("seed", float(L.get("seed", 0.0)))
-	m.set_shader_parameter("r_planet", radius)
+	var m := PlanetLook.rings_material(L, radius)
 	var mi := MeshInstance3D.new()
 	mi.name = "Rings"
-	mi.mesh = st.commit()
+	mi.mesh = PlanetLook.rings_mesh(L, radius)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)   # (in its equator's plane: tilted with its axis - tilt_basis - turning round it, unchanged)
@@ -1609,16 +1796,42 @@ static func reset_spin(mult: float) -> void:
 func _enter_tree() -> void:
 	_leaving = false
 	_stop[0] = false
-	if COMPAT and not RenderingServer.frame_pre_draw.is_connected(_pre_draw):
+	if not RenderingServer.frame_pre_draw.is_connected(_pre_draw):
 		RenderingServer.frame_pre_draw.connect(_pre_draw)
 
 
-## (The web's renderer) The terrain's planet transform, just before each frame is drawn
-## (after everything's moved): there the shader has no instance uniforms for its patches'
+## Just before each frame is drawn (after everything's moved): the camera in its own
+## frame and the clock - the geomorph's (ground_morph.gdshaderinc); on the web's renderer
+## also the planet's transform: there the shader has no instance uniforms for its patches'
 ## centres (each instance takes 16 of 4096 slots) - it works them out from this.
 func _pre_draw() -> void:
-	if material and is_inside_tree():
+	if material == null or not is_inside_tree() or shape == null or shape.kind == "gas":
+		return
+	if COMPAT:
 		material.set_shader_parameter("planet_inv", Projection(global_transform.affine_inverse()))
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		material.set_shader_parameter("lod_eye", to_local(cam.global_position))
+	material.set_shader_parameter("lod_clock", lod_clock())
+
+
+## (UI.dismantle, before it frees this) Its builds told to stop; true while one bound to it
+## (its ground's, its plants', its flora's) still runs on a worker: a node can't be freed
+## mid-call - the free fails. Polled, not waited for: those still queued end at once.
+func still_working() -> bool:
+	_leaving = true
+	_stop[0] = true
+	if _flora_task != -1 and not WorkerThreadPool.is_task_completed(_flora_task):
+		return true
+	if _nf_task != -1 and not WorkerThreadPool.is_task_completed(_nf_task):
+		return true
+	for p: Patch in _busy:
+		if p.task != -1 and not WorkerThreadPool.is_task_completed(p.task):
+			return true
+	for p: Patch in _stand_busy:
+		if p.stand_task != -1 and not WorkerThreadPool.is_task_completed(p.stand_task):
+			return true
+	return false
 
 
 func _exit_tree() -> void:

@@ -16,7 +16,7 @@ func _creature(id: String) -> CosmosCreature:
 
 func _fox() -> CosmosCreature:
 	var a := _creature("fox")
-	for i in 60:
+	for i in patience(60):   # (a wait: longer under load)
 		if a._fox.mesh != null:
 			break
 		a._process(0.016)

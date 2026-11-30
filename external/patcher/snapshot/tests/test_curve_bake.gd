@@ -1,0 +1,944 @@
+extends "res://tests/curve_case.gd"
+## Curve modeling's bake: a solid's recipe made into edge curves of its own, its mesh following them as
+## points are dragged (smoothly, without folding), settling, lean joined curves.
+## (Shared helpers: tests/curve_case.gd.)
+
+
+func test_bake_solid() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	# a block 1 x 1 x 0.4 with a pocket in it (a circle cutting 0.2 deep from the bottom)...
+	ct.add_curve(_rect(1.0, 1.0))
+	ct.add_curve(_circle(Vector3(0.3, 0, 0.3), 0.15))
+	ct.select(0)
+	ct.select(1, true)
+	var block: MeshInstance3D = ct.make_part("extrude", 0.4)
+	var spec: Dictionary = block.get_meta("curve_solid")
+	spec["roles"] = {str(int(ct.curves[1]["id"])): "cut", str(int(ct.curves[0]["id"])): "add"}
+	spec["per"] = {str(int(ct.curves[1]["id"])): {"value": 0.2}}
+	ed.select_part(block)
+	ct.set_recipe(spec, "pocket")
+	# ...a cylinder cut right through it, and a cutter far away (not touching it)
+	ct.add_curve(_circle(Vector3(0.7, 0, 0.7), 0.1))
+	ct.select(2)
+	var cyl: MeshInstance3D = ct.make_part("extrude", 0.4)
+	ct.cut_from(cyl, block)
+	ct.add_curve(_circle(Vector3(5, 0, 5), 0.1))
+	ct.select(3)
+	var far: MeshInstance3D = ct.make_part("extrude", 0.4)
+	ct.cut_from(far, block)
+	var v0 := Shapes.volume(block.mesh)
+	var n_parts: int = ed.parts().size()
+	ed.select_part(block)
+	# the right-click menus have it: the view's (Curve modeling tab), the overview's, the Mesh tab's list
+	var in_view := false
+	for g in ct.menu_groups():
+		for it in g:
+			if str(it[1]) == "Bake solid" and bool(it[5]):
+				in_view = true
+	check(in_view, "the view's right-click menu: Bake solid")
+	var lm: PopupMenu = ct.parts_menu(block)
+	var in_list := false
+	for i in lm.item_count:
+		if lm.get_item_text(i).begins_with("Bake") and not lm.is_item_disabled(i):
+			in_list = true
+	check(in_list, "the Mesh tab's list menu: Bake")
+	check(ct.bake_solid(block), "baked")
+	var baked: Dictionary = block.get_meta("curve_solid")
+	check(str(baked.get("kind")) == "edges", "one solid, its curves its edges (%s)" % baked.get("kind"))
+	check(str(block.name).begins_with("Baked"), "named a baked solid (%s)" % block.name)
+	check(ed.parts().size() == n_parts, "the tool solids were steps - no collections left behind")
+	check(absf(Shapes.volume(block.mesh) - v0) < 0.002, "the same solid (%.4f vs %.4f)" % [Shapes.volume(block.mesh), v0])
+	# its edges: the block's 12 straight ones, the hole's rim top and bottom, the pocket's mouth and floor
+	var kinds := {}
+	for id in baked["ids"]:
+		var c: Dictionary = ct.curve_by_id(int(id))
+		kinds[c["kind"]] = int(kinds.get(c["kind"], 0)) + 1
+	check(int(kinds.get("line", 0)) == 12 and int(kinds.get("circle", 0)) == 4 and kinds.size() == 2, "12 straight edges, 4 round ones (%s)" % [kinds])
+	check(ct.curves.size() == 16, "only its edges - the old edges gone (%d)" % ct.curves.size())
+	for id in baked["ids"]:
+		check((ct.curve_by_id(int(id))["ctrl"] as PackedVector3Array).size() <= 2, "each edge a few vertices")
+	ed.select_part(block)
+	ct._refresh_panel()
+	check(not (ct._w("solid_value_row") as Control).visible, "no extrusion settings: only its edges shape it")
+	ct.update_ghosts()
+	check((ct.get_meta("ghost_nodes", []) as Array).is_empty(), "no ghosts: one solid")
+	# a corner of the top raised 0.2: the edges meeting there go with it, the mesh's corner rises, the
+	# bottom stays
+	var corner := Vector3(1, 0.4, 1)
+	var moved := 0
+	for id in baked["ids"]:
+		var ci: int = ct._curve_index(int(id))
+		var k: PackedVector3Array = ct.curves[ci]["ctrl"]
+		for m in k.size():
+			if k[m].distance_to(corner) < 1e-4 and moved == 0:
+				k[m] = corner + Vector3(0, 0.2, 0)
+				ct.curves[ci]["ctrl"] = k
+				ct._move_corner(ci, corner, corner + Vector3(0, 0.2, 0))
+				moved += 1
+	check(moved == 1, "a top corner found on an edge")
+	var at_corner := 0
+	for id in baked["ids"]:
+		for q in (ct.curve_by_id(int(id))["ctrl"] as PackedVector3Array):
+			if q.distance_to(corner + Vector3(0, 0.2, 0)) < 1e-4:
+				at_corner += 1
+	check(at_corner == 3, "the three edges at that corner all moved with it (%d)" % at_corner)
+	ct.refresh_solids()
+	var top := -INF
+	var bottom := INF
+	for vtx in (block.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		top = maxf(top, (vtx as Vector3).y)
+		bottom = minf(bottom, (vtx as Vector3).y)
+	check(absf(top - 0.6) < 1e-3 and absf(bottom) < 1e-3, "the mesh's corner rose to 0.6, the bottom stayed (%.3f, %.3f)" % [top, bottom])
+	check(Shapes.volume(block.mesh) > v0 + 0.01, "more solid under the raised corner")
+	# undo: the solid and its curves as before the bake
+	ed.undo()
+	ed.undo()
+	check(str(block.get_meta("curve_solid").get("kind")) == "bool", "undone: its recipe back")
+	await _done(ed)
+
+
+func test_bake_stacked_into_one() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	# a slab, and a smaller one stacked on it (only touching), joined to it
+	ct.add_curve(_rect(1.0, 1.0))
+	ct.select(0)
+	var low: MeshInstance3D = ct.make_part("extrude", 0.2)
+	var top := _circle(Vector3(0.5, 0.2, 0.5), 0.3)
+	ct.add_curve(top)
+	ct.select(1)
+	var high: MeshInstance3D = ct.make_part("extrude", 0.3)
+	ct.cut_from(high, low)
+	ed.select_part(low)
+	ct.set_node([], "op", "union")
+	var v0 := Shapes.volume(low.mesh)
+	check(ct.bake_solid(low), "baked")
+	var spec: Dictionary = low.get_meta("curve_solid")
+	check(str(spec.get("kind")) == "edges", "one solid, its curves its edges")
+	check(absf(Shapes.volume(low.mesh) - v0) < 0.003, "the same solid (%.4f vs %.4f)" % [Shapes.volume(low.mesh), v0])
+	await _done(ed)
+
+
+func test_bake_takes_in_touching_solids() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	# a block, a separate positive solid overlapping it (not a tool of it), and one far away
+	ct.add_curve(_rect(1.0, 1.0))
+	ct.select(0)
+	var block: MeshInstance3D = ct.make_part("extrude", 0.4)
+	ct.add_curve(_circle(Vector3(1.0, 0, 0.5), 0.3))
+	ct.select(1)
+	var knob: MeshInstance3D = ct.make_part("extrude", 0.6)
+	ct.add_curve(_circle(Vector3(6, 0, 6), 0.3))
+	ct.select(2)
+	var far: MeshInstance3D = ct.make_part("extrude", 0.6)
+	var v0 := Shapes.volume(block.mesh)
+	var vk := Shapes.volume(knob.mesh)
+	var overlap := 0.4 * PI * 0.09 * 0.5   # (half the knob's circle inside the block, 0.4 high)
+	ed.select_part(block)
+	check(ct.can_bake(block), "a plain solid with others around: Bake offered")
+	check(ct.bake_solid(block), "baked")
+	check(not knob.is_inside_tree() and far.is_inside_tree(), "the touching solid baked in (gone as a collection); the far one kept")
+	check(ed.parts().size() == 2, "the baked solid and the far one")
+	check(absf(Shapes.volume(block.mesh) - (v0 + vk - overlap)) < 0.01, "their union (%.4f vs %.4f)" % [Shapes.volume(block.mesh), v0 + vk - overlap])
+	var spec: Dictionary = block.get_meta("curve_solid")
+	check(str(spec.get("kind")) == "edges", "one baked solid: the block and the knob joined, its curves its edges")
+	ed.undo()
+	check(knob.is_inside_tree() and ed.parts().size() == 3, "undone: the knob a solid of its own again")
+	await _done(ed)
+
+
+func test_point_drag_free_and_baked_follows() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	ct.add_curve(_rect(1.0, 1.0))
+	ct.select(0)
+	ct.snap_grid = false
+	# a point dragged along Y (the axis key while dragging): lifted off the plane - free in any axis
+	var k: PackedVector3Array = ct.curves[0]["ctrl"]
+	ct._drag = {"handle": [0, 2], "before": ct._state(), "x": Transform3D(), "own": {}, "moved": false,
+		"press": ed.view.project(ed.model.global_transform * k[2]), "start": k[2], "axis": Vector3.UP}
+	var up: Vector3 = ed.model.global_transform * (k[2] + Vector3(0, 0.3, 0))
+	ct._drag_to(ed.view.project(up), false)
+	ct._drag = {}
+	var q: Vector3 = ct.curves[0]["ctrl"][2]
+	check(absf(q.y - 0.3) < 0.02 and absf(q.x - 1.0) < 0.02, "the vertex went up along Y (%s)" % q)
+	# a baked solid of it follows: its corner lifted 0.3 with the point
+	var spec := {"kind": "baked", "ids": [int(ct.curves[0]["id"])], "value": 0.2, "segs": 30, "axis": -1}
+	var m: ArrayMesh = ct.solid_of(spec)
+	var hi := -INF
+	for vtx in m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		if (vtx as Vector3).distance_to(Vector3(1, (vtx as Vector3).y, 1)) < 1e-3:
+			hi = maxf(hi, (vtx as Vector3).y)
+	check(absf(hi - (q.y + 0.2)) < 0.02, "the baked solid's corner rose with the vertex (top %.3f)" % hi)
+	await _done(ed)
+
+
+func test_edges_matched_however_drawn() -> void:
+	# a piece's top edge drawn from another corner and the other way round: its walls still run straight up
+	var bot := _rect(1.0, 1.0)
+	var top := _rect(1.0, 1.0)
+	var k: PackedVector3Array = top["ctrl"]
+	var r := PackedVector3Array()
+	for i in [2, 1, 0, 3]:
+		r.append(k[i] + Vector3(0, 0.5, 0))
+	top["ctrl"] = r
+	var m: ArrayMesh = CT.loft_piece([[bot, top]])
+	check(m != null and absf(Shapes.volume(m) - 0.5) < 1e-3, "a straight block, not twisted (%.4f)" % (Shapes.volume(m) if m else -1.0))
+
+
+func test_baked_mesh_follows_its_edges_smoothly() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	# a cylinder r 0.5, 1 high, baked: its faces - top, bottom (flat), its wall (a strip between the rims)
+	ct.add_curve(_circle(Vector3.ZERO, 0.5))
+	ct.select(0)
+	var cyl: MeshInstance3D = ct.make_part("extrude", 1.0)
+	ed.select_part(cyl)
+	check(ct.bake_solid(cyl), "baked")
+	var spec: Dictionary = cyl.get_meta("curve_solid")
+	check(spec.has("mesh") and (spec["mesh"]["t"] as Array).size() / 3 > 200, "an even mesh of its own (%d triangles)" % ((spec["mesh"]["t"] as Array).size() / 3))
+	# the top rim widened to r 0.75: the wall made again between the rims - a cone's frustum, smooth
+	var top := {}
+	for id in spec["ids"]:
+		var c: Dictionary = ct.curve_by_id(int(id))
+		if str(c["kind"]) == "circle" and (c["ctrl"][0] as Vector3).y > 0.5:
+			top = c
+	check(not top.is_empty(), "the top rim")
+	var k: PackedVector3Array = top["ctrl"]
+	k[1] = k[0] + (k[1] - k[0]) * 1.5
+	top["ctrl"] = k
+	ct.refresh_solids()
+	var want := PI * 1.0 / 3.0 * (0.25 + 0.5 * 0.75 + 0.5625)
+	check(absf(Shapes.volume(cyl.mesh) - want) < want * 0.04, "a frustum's volume (%.4f vs %.4f)" % [Shapes.volume(cyl.mesh), want])
+	# smooth: neighbouring faces on the wall meet nearly flat (no folds)
+	var a := (cyl.mesh as ArrayMesh).surface_get_arrays(0)
+	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var fn := {}
+	for i in range(0, ix.size(), 3):
+		var nn := (vs[ix[i + 2]] - vs[ix[i]]).cross(vs[ix[i + 1]] - vs[ix[i]]).normalized()
+		for j in 3:
+			var p0 := Vector3i((vs[ix[i + j]] * 1e4).round())
+			var p1 := Vector3i((vs[ix[i + (j + 1) % 3]] * 1e4).round())
+			var ek := str([p0, p1]) if str(p0) < str(p1) else str([p1, p0])
+			if not fn.has(ek):
+				fn[ek] = []
+			fn[ek].append(nn)
+	var folds := 0
+	for ek in fn:
+		var f: Array = fn[ek]
+		if f.size() == 2:
+			var d := rad_to_deg((f[0] as Vector3).angle_to(f[1]))
+			if d > 25.0 and d < 60.0:
+				folds += 1
+	check(folds == 0, "no folds - every edge inside a face nearly flat (%d)" % folds)
+	await _done(ed)
+
+
+func test_curves_hidden_behind_solids() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	ct.add_curve(_rect(1.0, 1.0))
+	ct.select(0)
+	ct.make_part("extrude", 0.4)
+	ct.add_curve(_circle(Vector3(0.5, 0, 0.5), 0.2))   # (under the block's top: on its bottom face)
+	ed.view.set_view("top")
+	ed.view.frame(AABB(Vector3(-0.5, -0.5, -0.5), Vector3(2, 2, 2)))
+	await tree.process_frame
+	ct._begin_occ(false)
+	var mx: Transform3D = ct._mx()
+	check(ct._hidden(mx * Vector3(0.7, 0, 0.5)), "an edge under the block's top is hidden from above")
+	check(not ct._hidden(mx * Vector3(0.5, 0.4, 0.0)), "the top's own edge isn't hidden by the face it bounds")
+	check(not ct._hidden(mx * Vector3(1.5, 0, 0.5)), "a vertex beside the block shows")
+	ct._end_occ()
+	# picking skips the hidden curve: a click over it picks nothing of it
+	var i: int = ct.pick(ed.view.project(mx * Vector3(0.7, 0, 0.5)))
+	check(i != 1, "the hidden circle isn't picked (%d)" % i)
+	await _done(ed)
+
+
+func test_double_click_inserts_point() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	ct.add_curve(_rect(1.0, 1.0))
+	ct.add_curve(_circle(Vector3(3, 0, 0.5), 0.5))
+	ed.view.set_view("top")
+	ed.view.frame(AABB(Vector3(-0.5, -0.5, -0.5), Vector3(4.5, 1, 2)))
+	await tree.process_frame
+	var mx: Transform3D = ct._mx()
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ev.double_click = true
+	ev.position = ed.view.project(mx * Vector3(0.5, 0, 0))
+	check(ct.view_input(ev), "the double-click was the edge tools'")
+	var k: PackedVector3Array = ct.curves[0]["ctrl"]
+	check(k.size() == 5 and k[1].distance_to(Vector3(0.5, 0, 0)) < 0.02, "a vertex put in between the first two (%s)" % k)
+	ed.undo()
+	check((ct.curves[0]["ctrl"] as PackedVector3Array).size() == 4, "undone")
+	# a circle: a path through points on it, the same shape, the new point where clicked
+	var before: PackedVector3Array = CT.sample(ct.curves[1])
+	var on := Vector3(3, 0, 0.5) + Vector3(0.5, 0, 0).rotated(Vector3.UP, 1.0)
+	check(ct.insert_point(ed.view.project(mx * on)), "a vertex put into the circle")
+	var c: Dictionary = ct.curves[1]
+	check(str(c["kind"]) == "path" and (c["ctrl"] as PackedVector3Array).size() == 9, "the circle as a path of 9 vertices (%s %d)" % [c["kind"], (c["ctrl"] as PackedVector3Array).size()])
+	var worst := 0.0
+	for q in CT.sample(c):
+		worst = maxf(worst, absf(q.distance_to(Vector3(3, 0, 0.5)) - 0.5))
+	check(worst < 0.003, "still the same circle (off by %.4f)" % worst)
+	check(CT.sample(c)[0].distance_to(before[0]) < 1e-3, "starting where it did")
+	await _done(ed)
+
+
+func test_baked_side_edge_shapes_its_walls() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	# a block 1 x 1 x 1, baked; a point put in the middle of one of its standing corner edges and pulled out
+	ct.add_curve(_rect(1.0, 1.0))
+	ct.select(0)
+	var blk: MeshInstance3D = ct.make_part("extrude", 1.0)
+	ed.select_part(blk)
+	check(ct.bake_solid(blk), "baked")
+	var spec: Dictionary = blk.get_meta("curve_solid")
+	var side := -1
+	for i in ct.curves.size():
+		var k: PackedVector3Array = ct.curves[i]["ctrl"]
+		if k.size() == 2 and absf(k[0].x - k[1].x) < 1e-4 and absf(k[0].z - k[1].z) < 1e-4 and k[0].distance_to(Vector3(1, k[0].y, 1)) < 1e-4:
+			side = i
+	check(side >= 0, "its corner edge at (1, 1) standing up")
+	if side < 0:
+		await _done(ed)
+		return
+	var c: Dictionary = ct.curves[side]
+	var k: PackedVector3Array = c["ctrl"]
+	k.insert(1, Vector3(1.3, 0.5, 1.3))   # (pulled out 0.3 each way at half height)
+	c["ctrl"] = k
+	ct.refresh_solids()
+	# the mesh's points at half height near that corner went out with it; the walls bent smoothly
+	var vs: PackedVector3Array = (blk.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var far := 0.0
+	var mid_wall := 0.0
+	for q in vs:
+		if absf(q.y - 0.5) < 0.06:
+			far = maxf(far, q.x + q.z)
+			if absf(q.z - 0.5) < 0.06:
+				mid_wall = maxf(mid_wall, q.x)   # (the x = 1 wall halfway along: bent part way)
+	check(far > 2.5, "the corner went out with its edge (x + z %.3f, want 2.6)" % far)
+	check(mid_wall > 1.03 and mid_wall < 1.2, "the wall beside it followed part way (x %.3f)" % mid_wall)
+	check((spec.get("fv", []) as Array).size() > 0 and spec.get("tied", false), "its side rows made its edge's vertices")
+	await _done(ed)
+
+
+func test_point_smooth_or_sharp_menu() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	ct.add_curve(_rect(1.0, 1.0))
+	ct.select(0)
+	ed.view.set_view("top")
+	ed.view.frame(AABB(Vector3(-0.5, -0.5, -0.5), Vector3(2, 1, 2)))
+	await tree.process_frame
+	var at: Vector2 = ct._screen(Vector3(1, 0, 0))
+	var items: Array = ct.point_items(at)
+	check(items.size() == 3 and str(items[2][1]) == "Manual vertex" and bool(items[2][5]) and str(items[0][1]) == "Smooth vertex" and bool(items[0][5]) and not bool(items[1][5]), "a line's corner: Smooth and Manual on offer, Sharp not (%s)" % [items.map(func(x): return [x[1], x[5]])])
+	var groups: Array = ct.menu_groups(at)
+	check(str(groups[0][0][1]) == "Smooth vertex", "first in the right-click menu")
+	(items[0][4] as Callable).call()
+	var c: Dictionary = ct.curves[0]
+	check(str(c["kind"]) == "path" and (c["sharp"] as PackedByteArray) == PackedByteArray([1, 0, 1, 1]), "a path now, that vertex smooth (%s %s)" % [c["kind"], c.get("sharp")])
+	var s := CT.sample(c)
+	var bent := false
+	for q in s:
+		if q.x > 1.02:
+			bent = true   # (the side round the smooth point bulges past the old corner's line)
+	check(bent and s.size() > 8, "curved through it (%d vertices)" % s.size())
+	(ct.point_items(at)[1][4] as Callable).call()
+	check((ct.curves[0]["sharp"] as PackedByteArray)[1] == 1, "sharp again")
+	check(CT.sample(ct.curves[0]).size() == 4, "straight sides again")
+	ed.undo()
+	ed.undo()
+	check(str(ct.curves[0]["kind"]) == "line", "undone to the line")
+	check(ct.point_items(Vector2(-500, -500)).is_empty(), "nothing away from a vertex")
+	await _done(ed)
+
+
+func test_double_click_dissolves_point() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	ct.add_curve(_rect(1.0, 1.0))
+	ct.select(0)
+	ed.view.set_view("top")
+	ed.view.frame(AABB(Vector3(-0.5, -0.5, -0.5), Vector3(2, 1, 2)))
+	await tree.process_frame
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ev.double_click = true
+	ev.position = ct._screen(Vector3(1, 0, 0))
+	check(ct.view_input(ev), "the double-click on the vertex was the edge tools'")
+	var k: PackedVector3Array = ct.curves[0]["ctrl"]
+	check(k.size() == 3 and not Vector3(1, 0, 0) in k, "that corner gone - a triangle (%s)" % k)
+	ev.position = ct._screen(Vector3(1, 0, 1))
+	ct.view_input(ev)
+	check((ct.curves[0]["ctrl"] as PackedVector3Array).size() == 3, "a closed edge keeps three vertices")
+	ct._drag = {}
+	ed.undo()
+	check((ct.curves[0]["ctrl"] as PackedVector3Array).size() == 4, "undone (%s, %s)" % [ct.curves[0]["ctrl"], ed._undo.map(func(e): return e.get("name") if e is Dictionary else str(e))])
+	# an arc's middle point: a straight line between its ends
+	ct.add_curve({"kind": "arc", "ctrl": PackedVector3Array([Vector3(3, 0, 0), Vector3(3.5, 0, 0.5), Vector3(4, 0, 0)]), "closed": false, "n": Vector3.UP})
+	check(ct.dissolve_point(1, 1) and str(ct.curves[1]["kind"]) == "line", "the arc made a line")
+	await _done(ed)
+
+
+func test_baked_recess_side_edge_stays_in_its_walls() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	# a block 1 x 1 x 1 with a recess cut in its x = 1 side, from the bottom to half way up
+	ct.add_curve(_rect(1.0, 1.0))
+	ct.select(0)
+	var blk: MeshInstance3D = ct.make_part("extrude", 1.0)
+	ct.add_curve({"kind": "line", "ctrl": PackedVector3Array([Vector3(0.8, 0, 0.3), Vector3(1.2, 0, 0.3), Vector3(1.2, 0, 0.7), Vector3(0.8, 0, 0.7)]), "closed": true, "n": Vector3.UP})
+	ct.select(1)
+	var cut: MeshInstance3D = ct.make_part("extrude", 0.5)
+	ct.cut_from(cut, blk)
+	ed.select_part(blk)
+	var v_before := Shapes.volume(blk.mesh)
+	check(ct.bake_solid(blk), "baked")
+	check(absf(Shapes.volume(blk.mesh) - v_before) < 1e-3, "the same solid - the recess kept (%.4f vs %.4f)" % [Shapes.volume(blk.mesh), v_before])
+	var spec: Dictionary = blk.get_meta("curve_solid")
+	# the recess's side edge on the block's face: x = 1, z = 0.3, from y 0 to 0.5
+	var side := -1
+	for i in ct.curves.size():
+		var k: PackedVector3Array = ct.curves[i]["ctrl"]
+		if k.size() == 2 and k[0].distance_to(Vector3(1, k[0].y, 0.3)) < 1e-3 and k[1].distance_to(Vector3(1, k[1].y, 0.3)) < 1e-3 and absf(k[0].y - k[1].y) > 0.4:
+			side = i
+	check(side >= 0, "the recess's side edge")
+	if side < 0:
+		await _done(ed)
+		return
+	var a := (blk.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var k: PackedVector3Array = ct.curves[side]["ctrl"]
+	ct.curves[side]["ctrl"] = PackedVector3Array([k[0], Vector3(1.1, 0.25, 0.3), k[1]])   # (a point put in its middle, pulled out - its own way round kept)
+	ct.refresh_solids()
+	var b := (blk.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	# above the recess (y > 0.55) nothing moved; the edge's middle went out with it
+	var worst := 0.0
+	var out := 0.0
+	for q in b:
+		if q.y > 0.55:
+			var near := INF
+			for p in a:
+				near = minf(near, p.distance_to(q))
+			worst = maxf(worst, near)
+		if absf(q.y - 0.25) < 0.04 and absf(q.z - 0.3) < 0.02:
+			out = maxf(out, q.x)
+	check(worst < 5e-3, "the wall above the recess stays put - a few mm at most, the bend fading past its corner (moved %.4f)" % worst)
+	var ci := -1
+	for j in spec["chains"].size():
+		if int(spec["chains"][j]["id"]) == int(ct.curves[side]["id"]):
+			ci = j
+	var n_on := 0
+	for e in spec.get("fv", []):
+		if int(e[1]) == ci:
+			n_on += 1
+	check(out > 1.08, "the edge's middle went out (x %.3f; %d vertices on it)" % [out, n_on])
+	# closed all over: every edge of its mesh has a face either side (no cracks between walls)
+	var tt: Array = spec["mesh"]["t"]
+	var ecount := {}
+	for ti in range(0, tt.size(), 3):
+		for j in 3:
+			var x: int = tt[ti + j]
+			var y: int = tt[ti + (j + 1) % 3]
+			var ek := "%d,%d" % [mini(x, y), maxi(x, y)]
+			ecount[ek] = int(ecount.get(ek, 0)) + 1
+	var open_n := 0
+	for ek in ecount:
+		if int(ecount[ek]) == 1:
+			open_n += 1
+	check(open_n == 0, "its mesh closed - no open edges (%d)" % open_n)
+	await _done(ed)
+
+
+func test_point_drag_smart_axis() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	ct.add_curve(_rect(1.0, 1.0))
+	ct.select(0)
+	ct.snap_grid = false
+	ed.view.yaw = deg_to_rad(-30.0)
+	ed.view.pitch = deg_to_rad(-25.0)
+	ed.view.frame(AABB(Vector3(-0.5, -0.5, -0.5), Vector3(2, 1, 2)))
+	await tree.process_frame
+	var mx: Transform3D = ed.model.global_transform
+	var k: PackedVector3Array = ct.curves[0]["ctrl"]
+	var press: Vector2 = ed.view.project(mx * k[2]) + Vector2(4, 3)   # (pressed a little off the point)
+	ct._drag = {"handle": [0, 2], "before": ct._state(), "x": Transform3D(), "own": {}, "press": press, "start": k[2], "moved": false}
+	# a couple of pixels: nothing moves (no jump to under the mouse)
+	ct._drag_to(press + Vector2(2, 1), false)
+	check((ct.curves[0]["ctrl"][2] as Vector3).is_equal_approx(Vector3(1, 0, 1)), "still for the first pixels")
+	# dragged straight up the screen: along Y, and only Y
+	var up_dir: Vector2 = ct._axis_on_screen(k[2], 1).normalized()
+	ct._drag_to(press + up_dir * 80.0, false)
+	var q: Vector3 = ct.curves[0]["ctrl"][2]
+	check(ct._drag.get("axis") == Vector3.UP, "Y picked from the drag's direction (%s)" % [ct._drag.get("axis")])
+	check(absf(q.x - 1.0) < 1e-5 and absf(q.z - 1.0) < 1e-5 and q.y > 0.05, "moved along Y only (%s)" % q)
+	# X while dragging: along X now, from where it started
+	var ev := InputEventKey.new()
+	ev.keycode = KEY_X
+	ev.pressed = true
+	ct.key(ev)
+	ct._drag_to(press + ct._axis_on_screen(k[2], 0).normalized() * 60.0, false)
+	q = ct.curves[0]["ctrl"][2]
+	check(absf(q.y) < 1e-5 and absf(q.z - 1.0) < 1e-5 and q.x > 1.05, "then along X only (%s)" % q)
+	# smooth - no snapping, even with the grid on; Ctrl: whole grid steps from where it started
+	ct.snap_grid = true
+	ct._drag_to(press + ct._axis_on_screen(k[2], 0).normalized() * 61.0, false)
+	q = ct.curves[0]["ctrl"][2]
+	var steps: float = (q.x - 1.0) / ct.grid_step
+	check(absf(steps - roundf(steps)) > 1e-3, "smooth, not on a grid step (%.4f)" % q.x)
+	ct._drag_to(press + ct._axis_on_screen(k[2], 0).normalized() * 61.0, true)
+	q = ct.curves[0]["ctrl"][2]
+	steps = (q.x - 1.0) / ct.grid_step
+	check(absf(steps - roundf(steps)) < 1e-4, "Ctrl: grid steps from the start (%.4f)" % q.x)
+	ct._drag = {}
+	await _done(ed)
+
+
+func test_point_drag_guides() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	ct.add_curve(_rect(1.0, 1.0))
+	ct.add_curve({"kind": "line", "ctrl": PackedVector3Array([Vector3(2, 0.3, 0), Vector3(2, 0.3, 1)]), "closed": false, "n": Vector3.UP})
+	ct.add_curve(_rect(0.5, 0.5))
+	ct.curves[2]["ctrl"] = PackedVector3Array([Vector3(3, 0, 0), Vector3(3.5, 0, 0), Vector3(3.5, 0, 0.5), Vector3(3, 0, 0.5)])
+	ct.select(2)
+	ct.make_part("extrude", 0.5)   # (a block: its top a flat face at y 0.5)
+	ct.select(0)
+	ed.view.yaw = deg_to_rad(-30.0)
+	ed.view.pitch = deg_to_rad(-20.0)
+	ed.view.frame(AABB(Vector3(-0.5, -0.5, -0.5), Vector3(4.5, 1.5, 2)))
+	await tree.process_frame
+	var mx: Transform3D = ed.model.global_transform
+	var k: PackedVector3Array = ct.curves[0]["ctrl"]
+	var press: Vector2 = ed.view.project(mx * k[2])
+	ct._drag = {"handle": [0, 2], "before": ct._state(), "x": Transform3D(), "own": {}, "press": press, "start": k[2], "moved": false, "axis": Vector3.UP}
+	# near the other line's height (0.3): snapped onto it, its guide shown
+	ct._drag_to(ed.view.project(mx * Vector3(1, 0.297, 1)), false)
+	var q: Vector3 = ct.curves[0]["ctrl"][2]
+	check(absf(q.y - 0.3) < 1e-6, "snapped to the other vertex's height (%.4f)" % q.y)
+	var gs: Array = ct._drag.get("guides", [])
+	check(gs.size() == 1 and str(gs[0]["kind"]) == "point", "a guide from that vertex (%s)" % [gs.map(func(g): return g["kind"])])
+	# well away from any level: smooth, no guide
+	ct._drag_to(ed.view.project(mx * Vector3(1, 0.4, 1)), false)
+	q = ct.curves[0]["ctrl"][2]
+	check(absf(q.y - 0.4) < 0.01, "free between (%.4f)" % q.y)
+	check((ct._drag.get("guides", []) as Array).is_empty(), "no guide there")
+	# near the block's top (y 0.5): level with that flat face
+	ct._drag_to(ed.view.project(mx * Vector3(1, 0.497, 1)), false)
+	q = ct.curves[0]["ctrl"][2]
+	check(absf(q.y - 0.5) < 1e-6, "level with the flat face (%.4f)" % q.y)
+	gs = ct._drag.get("guides", [])
+	check(gs.size() == 1 and str(gs[0]["kind"]) == "face", "a face guide")
+	# Guides off: smooth there too
+	ct.set_meta("guides_off", true)
+	ct._drag_to(ed.view.project(mx * Vector3(1, 0.497, 1)), false)
+	q = ct.curves[0]["ctrl"][2]
+	check(absf(q.y - 0.5) > 1e-4, "guides off: not snapped (%.4f)" % q.y)
+	ct.remove_meta("guides_off")
+	ct._drag = {}
+	await _done(ed)
+
+
+func test_baked_flat_face_follows_without_folding() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	# a block 1 x 1 x 0.4 with a round notch cut in its side; baked; the notch's top arc pushed well out
+	ct.add_curve(_rect(1.0, 1.0))
+	ct.select(0)
+	var blk: MeshInstance3D = ct.make_part("extrude", 0.4)
+	ct.add_curve(_circle(Vector3(1.0, 0, 0.5), 0.3))
+	ct.select(1)
+	var cut: MeshInstance3D = ct.make_part("extrude", 0.4)
+	ct.cut_from(cut, blk)
+	ed.select_part(blk)
+	check(ct.bake_solid(blk), "baked")
+	var spec: Dictionary = blk.get_meta("curve_solid")
+	var top := -1
+	for i in ct.curves.size():
+		var c: Dictionary = ct.curves[i]
+		if str(c["kind"]) == "arc" and absf((c["ctrl"][0] as Vector3).y - 0.4) < 1e-3:
+			top = i
+	check(top >= 0, "the notch's top arc")
+	if top < 0:
+		await _done(ed)
+		return
+	# the top face has points inside it now (not just its edges')
+	var tv: Array = spec["mesh"]["v"]
+	var inner := 0
+	for j in range(0, tv.size(), 3):
+		if absf(tv[j + 1] - 0.4) < 1e-4 and tv[j] > 0.1 and tv[j] < 0.6 and tv[j + 2] > 0.2 and tv[j + 2] < 0.8:
+			inner += 1
+	check(inner > 5, "vertices inside the top face (%d)" % inner)
+	var before: Array = ct._state()
+	var k: PackedVector3Array = ct.curves[top]["ctrl"]
+	k[1] = Vector3(0.55, 0.4, 0.5)   # (the arc's middle pushed 0.15 into the block)
+	ct.curves[top]["ctrl"] = k
+	ct.refresh_solids()
+	ct._changed("Move edge vertex", before)   # (let go: settled, folds untangled)
+	# no triangle of the top face turned over
+	var a := (blk.mesh as ArrayMesh).surface_get_arrays(0)
+	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var flipped := 0
+	var on_top := 0
+	var area_all := 0.0
+	var area_bad := 0.0
+	for i in range(0, ix.size(), 3):
+		var p0 := vs[ix[i]]
+		var p1 := vs[ix[i + 1]]
+		var p2 := vs[ix[i + 2]]
+		if absf(p0.y - 0.4) < 1e-3 and absf(p1.y - 0.4) < 1e-3 and absf(p2.y - 0.4) < 1e-3:
+			on_top += 1
+			var cr := (p2 - p0).cross(p1 - p0)
+			area_all += cr.length() * 0.5
+			if cr.y < -1e-9:
+				flipped += 1
+				area_bad += cr.length() * 0.5
+	# (an edge pushed this far: at most a few specks - slivers along the rim where it curves in)
+	check(on_top > 10 and area_bad < area_all * 0.015, "the top face faces up - turned over: %d of %d, %.3f%% of it" % [flipped, on_top, area_bad / maxf(area_all, 1e-9) * 100.0])
+	# quads: most of it in pairs of triangles making squares-ish quads (its columns and rows)
+	check(on_top < 1200, "a lean grid, not a fan of slivers (%d)" % on_top)
+	await _done(ed)
+
+
+func test_edit_settles_baked_mesh_and_wireframe() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	# a cylinder baked; its top rim widened as one edit (the way a drag ends): the mesh settles
+	ct.add_curve(_circle(Vector3.ZERO, 0.5))
+	ct.select(0)
+	var cyl: MeshInstance3D = ct.make_part("extrude", 1.0)
+	ed.select_part(cyl)
+	check(ct.bake_solid(cyl), "baked")
+	var spec0: Dictionary = (cyl.get_meta("curve_solid") as Dictionary).duplicate(true)
+	var n0: int = (spec0["mesh"]["t"] as Array).size() / 3
+	var top := -1
+	for i in ct.curves.size():
+		if str(ct.curves[i]["kind"]) == "circle" and (ct.curves[i]["ctrl"][0] as Vector3).y > 0.5:
+			top = i
+	var before: Array = ct._state()
+	var k: PackedVector3Array = ct.curves[top]["ctrl"]
+	k[1] = k[0] + (k[1] - k[0]) * 2.0   # (a cone's flare: the wall bends a lot - finer there)
+	ct.curves[top]["ctrl"] = k
+	ct.refresh_solids()
+	ct._changed("Move edge vertex", before)
+	var spec: Dictionary = cyl.get_meta("curve_solid")
+	var n1: int = (spec["mesh"]["t"] as Array).size() / 3
+	check(JSON.stringify(spec["c0"][str(int(ct.curves[top]["id"]))]) == JSON.stringify(ct.to_json([ct.curves[top]])[0]), "settled: its edges now its start")
+	# closed, and the same shape (a frustum r 0.5 -> 1.0, 1 high)
+	var tt: Array = spec["mesh"]["t"]
+	var ecount := {}
+	for ti in range(0, tt.size(), 3):
+		for j in 3:
+			var x: int = tt[ti + j]
+			var y: int = tt[ti + (j + 1) % 3]
+			var ek := "%d,%d" % [mini(x, y), maxi(x, y)]
+			ecount[ek] = int(ecount.get(ek, 0)) + 1
+	var open_n := 0
+	for ek in ecount:
+		if int(ecount[ek]) == 1:
+			open_n += 1
+	check(open_n == 0, "closed after settling (%d open)" % open_n)
+	var want := PI / 3.0 * (0.25 + 0.5 + 1.0)
+	check(absf(Shapes.volume(cyl.mesh) - want) < want * 0.05, "the frustum's volume (%.4f vs %.4f)" % [Shapes.volume(cyl.mesh), want])
+	check(n1 >= n0, "as fine or finer (%d -> %d triangles)" % [n0, n1])
+	# every triangle facing out (the wall away from the axis, the caps up and down): none inside out
+	var am := (cyl.mesh as ArrayMesh).surface_get_arrays(0)
+	var mvs: PackedVector3Array = am[Mesh.ARRAY_VERTEX]
+	var mix: PackedInt32Array = am[Mesh.ARRAY_INDEX]
+	var a_all := 0.0
+	var a_in := 0.0
+	for i in range(0, mix.size(), 3):
+		var q0 := mvs[mix[i]]
+		var q1 := mvs[mix[i + 1]]
+		var q2 := mvs[mix[i + 2]]
+		var nn := (q2 - q0).cross(q1 - q0)
+		var cen := (q0 + q1 + q2) / 3.0
+		var out := Vector3(cen.x, 0, cen.z)
+		if absf(cen.y - 1.0) < 1e-3:
+			out = Vector3.UP
+		elif absf(cen.y) < 1e-3:
+			out = Vector3.DOWN
+		a_all += nn.length()
+		if nn.dot(out) < 0.0:
+			a_in += nn.length()
+	check(a_in < a_all * 0.005, "facing out (inside out: %.3f%%)" % (a_in / maxf(a_all, 1e-9) * 100.0))
+	# quads: most triangles paired across their longest side into a quad (lying nearly flat together)
+	var st: Array = spec["mesh"]["t"]
+	var smv: Array = spec["mesh"]["v"]
+	var sv := PackedVector3Array()
+	for i in range(0, smv.size(), 3):
+		sv.append(Vector3(smv[i], smv[i + 1], smv[i + 2]))
+	var e_t := {}
+	var t_long := []
+	var t_n := []
+	for i in range(0, st.size(), 3):
+		var tr := [int(st[i]), int(st[i + 1]), int(st[i + 2])]
+		t_n.append((sv[tr[2]] - sv[tr[0]]).cross(sv[tr[1]] - sv[tr[0]]).normalized())
+		var lk := ""
+		var ll := -1.0
+		for j in 3:
+			var ek := "%d,%d" % [mini(tr[j], tr[(j + 1) % 3]), maxi(tr[j], tr[(j + 1) % 3])]
+			if not e_t.has(ek):
+				e_t[ek] = []
+			e_t[ek].append(i / 3)
+			var l := sv[tr[j]].distance_to(sv[tr[(j + 1) % 3]])
+			if l > ll:
+				ll = l
+				lk = ek
+		t_long.append(lk)
+	var in_quads := 0
+	for ek in e_t:
+		var ts: Array = e_t[ek]
+		if ts.size() == 2 and t_long[ts[0]] == ek and t_long[ts[1]] == ek and (t_n[ts[0]] as Vector3).dot(t_n[ts[1]]) > 0.85:
+			in_quads += 2
+	check(in_quads >= (st.size() / 3) * 0.8, "quads: %d of %d triangles in quads" % [in_quads, st.size() / 3])
+	# undo: the mesh as it was
+	ed.undo()
+	var back: Dictionary = cyl.get_meta("curve_solid")
+	check((back["mesh"]["t"] as Array).size() / 3 == n0, "undo: the mesh as it was")
+	# the wireframe: on, drawn over the part, its quads' diagonals left out
+	ed.toggle_wire()
+	ed.update_wire()
+	var wm: MeshInstance3D = ed.get_meta("wire_mi")
+	var lines: int = (wm.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_INDEX].size() / 2 if (wm.mesh as ArrayMesh).get_surface_count() > 0 else 0
+	var tris: int = (cyl.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_INDEX].size() / 3
+	check(wm.visible and lines > 0 and lines < tris * 1.4, "a wireframe of quads (%d lines for %d triangles)" % [lines, tris])
+	ed.toggle_wire()
+	check(not wm.visible, "off again")
+	await _done(ed)
+
+
+func test_settle_rebuilds_stretched_walls() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	ct.add_curve(_rect(1.0, 1.0))
+	ct.select(0)
+	var blk: MeshInstance3D = ct.make_part("extrude", 0.5)
+	ed.select_part(blk)
+	check(ct.bake_solid(blk), "baked")
+	# a top corner pulled 0.6 out (on every edge that has it): the two walls at it stretched at the top
+	var before: Array = ct._state()
+	var hit := 0
+	for i in ct.curves.size():
+		var k: PackedVector3Array = ct.curves[i]["ctrl"]
+		var ch := false
+		for j in k.size():
+			if k[j].distance_to(Vector3(1, 0.5, 1)) < 1e-3:
+				k[j] = Vector3(1.6, 0.5, 1.6)
+				ch = true
+		if ch:
+			ct.curves[i]["ctrl"] = k
+			hit += 1
+	check(hit >= 2, "the corner on its edges (%d)" % hit)
+	ct.refresh_solids()
+	ct._changed("Move edge vertex", before)
+	var spec: Dictionary = blk.get_meta("curve_solid")
+	var EN = load("res://scripts/editor/mesh/edge_net.gd")
+	check(EN._open_edges(PackedInt32Array(spec["mesh"]["t"])) == 0, "closed after settling")
+	# the stretched wall's columns: none much longer than the wall is tall (no fanning)
+	var mv: Array = spec["mesh"]["v"]
+	var t: Array = spec["mesh"]["t"]
+	var worst := 0.0
+	for i in range(0, t.size(), 3):
+		for j in 3:
+			var a := int(t[i + j])
+			var b := int(t[i + (j + 1) % 3])
+			var pa := Vector3(mv[a * 3], mv[a * 3 + 1], mv[a * 3 + 2])
+			var pb := Vector3(mv[b * 3], mv[b * 3 + 1], mv[b * 3 + 2])
+			if absf(pa.y - pb.y) > 0.4:   # (bottom to top)
+				worst = maxf(worst, Vector2(pa.x - pb.x, pa.z - pb.z).length())
+	check(worst < 0.75, "columns run across the walls, not fanned (longest lean %.3f)" % worst)
+	await _done(ed)
+
+
+func test_cut_into_baked_solid_follows_its_curve() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	ct.add_curve(_rect(1.0, 1.0))
+	ct.select(0)
+	var blk: MeshInstance3D = ct.make_part("extrude", 0.5)
+	ed.select_part(blk)
+	check(ct.bake_solid(blk), "baked")
+	# a new circle extruded and cut from the baked solid: a live boolean, its baked side kept
+	var ci: int = ct.add_curve(_circle(Vector3(0.5, 0, 0.5), 0.2))
+	ct.select(ct.curves.size() - 1)
+	var cyl: MeshInstance3D = ct.make_part("extrude", 0.5)
+	ct.cut_from(cyl, blk)
+	var spec: Dictionary = blk.get_meta("curve_solid")
+	check(str(spec.get("kind", "")) == "bool" and str(spec["a"].get("kind", "")) == "edges", "a live cut in the baked solid (%s)" % spec.get("kind"))
+	var v0 := Shapes.volume(blk.mesh)
+	# the circle moved: the hole moves with it - and grown: the solid loses more
+	var c: Dictionary = ct.curves[ct.curves.size() - 1]
+	var k: PackedVector3Array = c["ctrl"]
+	k[1] = k[0] + (k[1] - k[0]) * 1.5
+	c["ctrl"] = k
+	ct.refresh_solids()
+	var v1 := Shapes.volume(blk.mesh)
+	check(v1 < v0 - 0.02, "the cut grew with its circle (%.4f -> %.4f)" % [v0, v1])
+	await _done(ed)
+
+
+func test_view_turns_round_the_selection() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	ct.add_curve(_rect(1.0, 1.0))
+	ct.select(0)
+	var blk: MeshInstance3D = ct.make_part("extrude", 0.5)
+	ct.add_curve(_circle(Vector3(3, 0, 0), 0.2))
+	var mx: Transform3D = ed.model.global_transform
+	# a solid selected (no curve): round its middle
+	ct.select(-1)
+	ed.select_part(blk)
+	ed._drag_started += 1
+	var pv: Vector3 = ed._orbit_pivot()
+	check(pv.distance_to(blk.global_transform * blk.mesh.get_aabb().get_center()) < 1e-3, "a solid: round its middle (%s)" % pv)
+	# a curve picked: round the curve (smaller than the solid)
+	ct.select(1)
+	ed._drag_started += 1
+	pv = ed._orbit_pivot()
+	check(pv.distance_to(mx * Vector3(3, 0, 0)) < 1e-3, "an edge: round its middle (%s)" % pv)
+	# a point of it pressed: round that point
+	ct.set_meta("last_handle", [1, 1])
+	ed._drag_started += 1
+	pv = ed._orbit_pivot()
+	check(pv.distance_to(mx * Vector3(3.2, 0, 0)) < 1e-3, "a vertex: round it (%s)" % pv)
+	await _done(ed)
+
+
+func test_bake_makes_lean_joined_curves() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	# a block, baked; a round cut through its corner; baked again (creases of curved walls, junctions)
+	ct.add_curve(_rect(1.0, 1.0))
+	ct.select(0)
+	var blk: MeshInstance3D = ct.make_part("extrude", 0.5)
+	ed.select_part(blk)
+	check(ct.bake_solid(blk), "baked")
+	ct.add_curve(_circle(Vector3(1.0, 0, 1.0), 0.3))
+	ct.select(ct.curves.size() - 1)
+	var cyl: MeshInstance3D = ct.make_part("extrude", 0.5)
+	ct.cut_from(cyl, blk)
+	ed.select_part(blk)
+	check(ct.bake_solid(blk), "baked again")
+	var spec: Dictionary = blk.get_meta("curve_solid")
+	var cs := []
+	for id in spec["ids"]:
+		cs.append(ct.curve_by_id(int(id)))
+	var samples := []
+	for c in cs:
+		samples.append(CT.sample(c))
+	var loose := 0
+	var pairs := 0
+	for i in cs.size():
+		if cs[i].get("closed", false):
+			continue
+		var s: PackedVector3Array = samples[i]
+		for q in [s[0], s[s.size() - 1]]:
+			var ends := 0
+			var through := 0
+			for j in cs.size():
+				if j == i:
+					continue
+				var k: PackedVector3Array = cs[j]["ctrl"]
+				var hit := false
+				for p in k:
+					if p.distance_to(q) < 1e-4:
+						hit = true
+				if hit and not cs[j].get("closed", false) and (k[0].distance_to(q) < 1e-4 or k[k.size() - 1].distance_to(q) < 1e-4):
+					ends += 1
+				elif hit:
+					through += 1
+			if ends == 0 and through == 0:
+				loose += 1
+			elif ends == 1 and through == 0:
+				pairs += 1
+	check(loose == 0, "every edge's ends meet other edges (%d loose)" % loose)
+	check(pairs == 0, "no two edges that are one edge (%d ends meeting only one other)" % pairs)
+	var most := 0
+	for c in cs:
+		most = maxi(most, (c["ctrl"] as PackedVector3Array).size())
+	check(cs.size() <= 24 and most <= 16, "lean: %d edges, the most vertices on one %d" % [cs.size(), most])
+	await _done(ed)
+
+
+func test_far_pull_keeps_edge_points_in_their_spans() -> void:
+	var EN = load("res://scripts/editor/mesh/edge_net.gd")
+	# an edge of three stretches (a rim, down a side, along the bottom - one curve, corners sharp); its
+	# middle stretch pulled far out: the points on the other stretches stay where they were (they
+	# don't slide along it past its corners), the ones on the pulled stretch go with it
+	var k0 := PackedVector3Array([Vector3(0, 1, 0), Vector3(1, 1, 0), Vector3(1, 0, 0), Vector3(2, 0, 0)])
+	var c0 := {"kind": "path", "ctrl": k0, "sharp": PackedByteArray([0, 1, 1, 0]), "closed": false}
+	var k1 := k0.duplicate()
+	k1[1] = Vector3(1, 1, 3)
+	k1[2] = Vector3(1, 0, 3)
+	var c1 := {"kind": "path", "ctrl": k1, "sharp": PackedByteArray([0, 1, 1, 0]), "closed": false}
+	var v := PackedVector3Array([EN.at(c0, 1.0 / 6.0), EN.at(c0, 0.5), EN.at(c0, 5.0 / 6.0)])
+	var fv := [[0, 0, 1.0 / 6.0], [1, 0, 0.5], [2, 0, 5.0 / 6.0]]
+	var chains := [{"id": 7}]
+	var mv: Dictionary = EN.edge_moves(fv, chains, {7: c0}, {7: c1}, v)
+	# (the first and last stretches turned about their fixed ends - their points' moves well under the pull)
+	var p0: Vector3 = v[0] + mv[0]
+	var p2: Vector3 = v[2] + mv[2]
+	check(p0.distance_to(Vector3(0, 1, 0).lerp(Vector3(1, 1, 3), 0.5)) < 1e-3, "the rim's vertex halfway along its stretch (%s)" % p0)
+	check(p2.distance_to(Vector3(1, 0, 3).lerp(Vector3(2, 0, 0), 0.5)) < 1e-3, "the bottom's vertex halfway along its stretch (%s)" % p2)
+	check((v[1] + mv[1]).distance_to(Vector3(1, 0.5, 3)) < 1e-3, "the side's vertex halfway down it (%s)" % (v[1] + mv[1]))
+	# a different number of points: as a whole (no map)
+	var c2 := c1.duplicate()
+	c2["ctrl"] = PackedVector3Array([k1[0], k1[1], k1[3]])
+	check((EN.span_map(c0, c2) as Array).is_empty(), "vertices added or taken: the plain fraction")
+	# merges and turns in tidying never pinch the mesh (an edge with three triangles) or fold a face:
+	# a strip of quads with one point pulled across its neighbours, tidied with fairing
+	var sv := PackedVector3Array()
+	for j in 3:
+		for i in 6:
+			sv.append(Vector3(i * 0.2, 0, j * 0.2))
+	var st := PackedInt32Array()
+	for j in 2:
+		for i in 5:
+			var a := j * 6 + i
+			st.append_array(PackedInt32Array([a, a + 6, a + 1, a + 1, a + 6, a + 7]))
+	sv[8] = Vector3(0.75, 0, 0.21)   # (an inner point pushed past its neighbour)
+	var sfv := []
+	for i in 6:
+		sfv.append([i, 0, i / 5.0])
+		sfv.append([12 + i, 1, i / 5.0])
+	var td: Dictionary = EN.tidy_mesh(sv, st, sfv, [{"id": 1}, {"id": 2}], {}, 0.02, {0: true}, 20)
+	check(EN._crowded_edges(_tri_rows(td["t"])) == 0, "no edge with three triangles")
+	var tv: PackedVector3Array = td["v"]
+	var tt: PackedInt32Array = td["t"]
+	var down := 0
+	for i in range(0, tt.size(), 3):
+		if (tv[tt[i + 2]] - tv[tt[i]]).cross(tv[tt[i + 1]] - tv[tt[i]]).y > 0.0:
+			down += 1   # (they face -y, the way the strip was made)
+	check(down == 0, "every triangle facing the same way (%d turned over)" % down)

@@ -19,7 +19,7 @@ var tools := {}
 var current := ""
 ## The tooltips (PinTips) of every Talos screen; their docs link follows the tool showing.
 var tips: PinTips
-const DOCS := {"": "data-editor", "mesh": "mesh", "anim": "anim", "fx": "fx"}
+const DOCS := {"": "data-editor", "morpheas": "morpheas", "mesh": "mesh", "anim": "anim", "fx": "fx"}
 var _sky: CanvasLayer
 var _dim: ColorRect
 ## Opened over a running game (SaveGame.open_talos): in a CanvasLayer of
@@ -106,8 +106,8 @@ func _ready() -> void:
 		show_tool(_wanted)
 		_wanted = ""
 	elif TalosNav.start != "" and TalosNav.start in TalosNav.TOOL_IDS:
-		show_tool(TalosNav.start)   # (Talos opens on the mesh editor)
-	TalosNav.start = "mesh"
+		show_tool(TalosNav.start)   # (Talos opens on Morpheas)
+	TalosNav.start = "morpheas"
 
 
 ## On to the next frame (not headless); false if Talos closed meanwhile.
@@ -130,9 +130,9 @@ func show_tool(id: String) -> void:
 	if id == "menu":
 		exit()
 		return
-	if id in TalosNav.PAGES:
+	if id in TalosNav.DATA_PAGES:
 		_activate("")
-		editor.show_tab(TalosNav.PAGES.find(id))
+		editor.show_tab(TalosNav.DATA_PAGES.find(id))
 		return
 	if not TalosNav.SCENES.has(id):
 		return
@@ -258,7 +258,7 @@ func _exit_from(order: Array, i: int) -> void:
 	var n: Node = order[i]
 	var next := _exit_from.bind(order, i + 1)
 	if n.get("dirty") == true and n.has_method("guard"):   # (the Library and Versions have none)
-		show_tool(TalosNav.PAGES[TalosNav.page] if n == editor else tools.find_key(n))
+		show_tool(TalosNav.DATA_PAGES[TalosNav.page] if n == editor else tools.find_key(n))
 		n.guard(next)
 	else:
 		next.call()

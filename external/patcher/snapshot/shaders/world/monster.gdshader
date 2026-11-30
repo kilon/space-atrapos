@@ -7,8 +7,10 @@ shader_type spatial;
 // Its skin mottled and scaled by a little noise; the glow gathers before an
 // attack (charge); a flash when hit.
 render_mode cull_back;
+#include "res://shaders/world/lod_morph.gdshaderinc"
 
 uniform float speed = 1.0;
+uniform float clock = -1.0;   // (its own time when >= 0 - Morpheas's preview pauses and slows it; the game: TIME)
 uniform float wave = 1.0;
 uniform float charge = 0.0;
 uniform float flash = 0.0;
@@ -33,10 +35,11 @@ float vnoise(vec3 p) {
 void vertex() {
 	v_c = CUSTOM0;
 	v_obj = VERTEX;
+	lod_morph(VERTEX, NORMAL, CUSTOM2, CUSTOM3, lod_select(MODEL_MATRIX, MAIN_CAM_INV_VIEW_MATRIX));   // (its level of detail sliding into the next: LodMorph)
 	float ph = CUSTOM0.x;
 	float amp = CUSTOM0.y * wave;
 	int g = int(CUSTOM0.w + 0.5);
-	float t = TIME * speed;
+	float t = (clock < 0.0 ? TIME : clock) * speed;
 	float s = sin(t * 1.3 - ph);
 	if (g == 1) {
 		VERTEX.x += s * amp;

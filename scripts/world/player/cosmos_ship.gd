@@ -506,7 +506,9 @@ var _stand_in: MeshInstance3D = null
 ## The hull's real mesh (its arrays made on a worker).
 func _body() -> void:
 	var ms := MinoanShip.meshes()
-	_add(ms[0], EmpireKit.mat("hull")).name = "Body"
+	var body := _add(ms[0], EmpireKit.mat("hull"))
+	body.name = "Body"
+	LodDriver.bind(body)   # (its levels' slide measured from its box: LodMorph)
 	var gm := _add(ms[1], EmpireKit.glass())
 	gm.name = "Windows"
 	gm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

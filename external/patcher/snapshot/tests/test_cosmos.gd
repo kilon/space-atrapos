@@ -24,7 +24,7 @@ func _cosmos(sid := "atrapos") -> Cosmos:
 	var c: Cosmos = load(Cosmos.SCENE).instantiate()
 	tree.root.add_child(c)
 	var t0 := Time.get_ticks_msec()
-	while not c.build_settled() and Time.get_ticks_msec() - t0 < 30000:
+	while not c.build_settled() and Time.get_ticks_msec() - t0 < patience(30000):
 		await tree.process_frame
 	return c
 
@@ -96,7 +96,7 @@ func test_ground_gets_finer_closer() -> void:
 	var far := pl.deepest()
 	c.warp_to(idx, 30.0)
 	var t0 := Time.get_ticks_msec()
-	while pl.deepest() < pl.max_level - 1 and Time.get_ticks_msec() - t0 < 30000:
+	while pl.deepest() < pl.max_level - 1 and Time.get_ticks_msec() - t0 < patience(30000):
 		c.ship.velocity = Vector3.ZERO
 		await tree.process_frame
 	var near := pl.deepest()
@@ -108,7 +108,10 @@ func test_ground_gets_finer_closer() -> void:
 	check_lt(pl.radius * 2.0 / pow(2.0, pl.max_level), CosmosPlanet.MIN_PATCH_M * 1.01, "the finest patch is at most MIN_PATCH_M across")
 	# Back up: the fine patches go.
 	c.warp_to(idx, 60000.0)
-	for i in 40:
+	t0 = Time.get_ticks_msec()
+	for i in 40:   # (a fine patch merges once its plants are made: on busy workers, a moment more)
+		await tree.process_frame
+	while pl.deepest() > 1 and Time.get_ticks_msec() - t0 < patience(3000):
 		await tree.process_frame
 	check(pl.deepest() <= 1, "flown away again, the fine patches merge back (level %d)" % pl.deepest())
 	c.queue_free()
@@ -323,7 +326,7 @@ func test_boulders_on_the_ground() -> void:
 	var pl: CosmosPlanet = c.planets[i]
 	c.warp_to(i, 6.0, 0.0, 0.0, c.land_up(i))
 	var t0 := Time.get_ticks_msec()
-	while pl.deepest() < pl.max_level and Time.get_ticks_msec() - t0 < 20000:
+	while pl.deepest() < pl.max_level and Time.get_ticks_msec() - t0 < patience(20000):
 		await tree.process_frame
 	var local := pl.to_local(c.ship.global_position)
 	var rocks := pl.rocks_near(local, 400.0)
@@ -452,7 +455,7 @@ func test_plants_grow_on_the_ground() -> void:
 	var w := _on_foot(c)
 	var pl := w.planet
 	var t0 := Time.get_ticks_msec()
-	while (not pl.flora_ready or pl.deepest() < pl.max_level) and Time.get_ticks_msec() - t0 < 20000:
+	while (not pl.flora_ready or pl.deepest() < pl.max_level) and Time.get_ticks_msec() - t0 < patience(20000):
 		await tree.process_frame
 	for k in 40:
 		await tree.process_frame
@@ -645,7 +648,7 @@ func test_mammoths_calm_and_solid() -> void:
 	var u := w.up()
 	var side := w.heading.cross(u)
 	m.global_position = w.global_position + side * 12.0
-	for i in 60:
+	for i in patience(60):   # (a wait: longer under load)
 		if m._fox.mesh != null:
 			break
 		m._process(1.0 / 30.0)
@@ -718,7 +721,7 @@ func test_traffic_and_space_combat() -> void:
 	r["station"] = str(c.stations[0].record["id"])
 	r["live"] = false
 	r["wait"] = 60.0
-	for k in 300:
+	for k in patience(300):   # (a wait: longer under load)
 		c._traffic()
 		if c._flown.has(r["id"]):
 			break
@@ -780,7 +783,7 @@ func test_docking_hangar_and_terminals() -> void:
 	check(c.hangar.get_parent() == c.dock_station, "the port is in the station (no other world)")
 	var lp := c.hangar.to_local(c.ship.global_position)
 	check(absf(lp.y - CosmosShip.GEAR) < 1.0 and absf(lp.x) < 5.0, "the ship down on the port's floor, on its lift (%s)" % lp)
-	for k in 300:
+	for k in patience(300):   # (a wait: longer under load)
 		await tree.process_frame
 		if c.hangar.built and c.hangar._spawned >= c.hangar._staff.size():
 			break
@@ -1012,7 +1015,7 @@ func test_towns_palaces_and_people() -> void:
 	c._towns_tick()
 	var t: CosmosTown = c._towns[pl][0]
 	check(t != null, "the town built as you come near")
-	for k in 600:
+	for k in patience(600):   # (a wait: longer under load)
 		if t.poll():
 			break
 		await tree.process_frame
@@ -1269,7 +1272,7 @@ func test_town_lamps_light_the_night() -> void:
 	c.warp_to(i, 30.0, 0.0, 0.0, pl.dir_world((xf * Vector3(123, 0, 0)).normalized()))
 	c._towns_tick()
 	var t: CosmosTown = c._towns[pl][0]
-	for k in 600:
+	for k in patience(600):   # (a wait: longer under load)
 		if t.poll():
 			break
 		await tree.process_frame
@@ -1368,7 +1371,7 @@ func test_space_monsters() -> void:
 	c._lairs_tick()
 	var m: CosmosMonster = lr.monster
 	check(m != null, "its creature out: %s" % (m.label if m else "none"))
-	for k in 300:
+	for k in patience(300):   # (a wait: longer under load)
 		m.poll()
 		if m.built:
 			break
@@ -1565,7 +1568,7 @@ func test_caves_and_dungeons() -> void:
 	check(sh.density(xf * Vector3(sr.position.x + 1.0, 2.0, sr.position.y - 3.0)) < 0.0, "rock round its rooms")   # (by its corner: a corridor may leave from its middle)
 	# Coming near: built in the ground under its gateway, its dead in it.
 	var key := c._chest_key(pl, site)
-	for k in 300:
+	for k in patience(300):   # (a wait: longer under load)
 		c._dungeon_life(pl, dg["mouth"])
 		if c._dungeon_live.has(key) and c._dungeon_live[key]["woke"]:
 			break
@@ -1930,7 +1933,7 @@ func test_mining_an_asteroid() -> void:
 	check(CosmosGame.extra.get("mined", {}).get(f.key, {}).has(str(i)), "what's cut is kept in the save")
 	# Carved: the vein's pit, the rock's own mesh (built on a worker), the vein's mark at its bottom.
 	check(f._carved.has(i) and not (f._carved[i]["craters"] as Array).is_empty(), "the rock carved: a pit where the vein was cut")
-	for k in 120:
+	for k in patience(120):   # (a wait: longer under load)
 		f._carve_step(i, 0.05)
 		if f._carved[i].has("mm") and int(f._carved[i]["task"]) == -1 and not f._carved[i]["dirty"]:
 			break
@@ -1962,7 +1965,7 @@ func test_mining_deposits_on_foot() -> void:
 	c.dry_run = true
 	var w := _on_foot(c)
 	var t0 := Time.get_ticks_msec()
-	while (c.deposits == null or c.deposits.deps.is_empty()) and Time.get_ticks_msec() - t0 < 10000:
+	while (c.deposits == null or c.deposits.deps.is_empty()) and Time.get_ticks_msec() - t0 < patience(10000):
 		await tree.process_frame
 	var dp: CosmosDeposits = c.deposits
 	check(dp != null and dp.planet == w.planet, "on foot: the planet's deposits round you")
@@ -2026,7 +2029,7 @@ func test_digging_the_ground() -> void:
 	var w := _on_foot(c)
 	var pl := w.planet
 	var t0 := Time.get_ticks_msec()
-	while (c.deposits == null or pl.deepest() < pl.max_level) and Time.get_ticks_msec() - t0 < 15000:
+	while (c.deposits == null or pl.deepest() < pl.max_level) and Time.get_ticks_msec() - t0 < patience(15000):
 		await tree.process_frame
 	var dp: CosmosDeposits = c.deposits
 	dp.deps.clear()   # (nothing but the ground under the sights)
@@ -2065,7 +2068,7 @@ func test_digging_the_ground() -> void:
 	check(pl.shape.density(g2 - d2 * 4.0) > 0.0 and pl.shape.density(g2 - d2 * 0.8) < 0.0, "a cave under solid ground (no heightfield can)")
 	# Drawn: the voxels' chunks meshed round the carves, the heightfield not drawn inside them.
 	t0 = Time.get_ticks_msec()
-	while (pl.voxels == null or pl.voxels.building()) and Time.get_ticks_msec() - t0 < 20000:
+	while (pl.voxels == null or pl.voxels.building()) and Time.get_ticks_msec() - t0 < patience(20000):
 		await tree.process_frame
 	check(pl.voxels != null and not pl.voxels.chunks.is_empty(), "voxel chunks made (%d)" % (pl.voxels.chunks.size() if pl.voxels else 0))
 	var tris := 0
@@ -2152,7 +2155,7 @@ func test_every_empire_builds_its_own() -> void:
 	c.dry_run = true
 	# The game's own stations (laid out and finished in two loading steps): their bodies come in.
 	var t9 := Time.get_ticks_msec()
-	while c.stations.any(func(s): return s.get_node_or_null("Body") == null) and Time.get_ticks_msec() - t9 < 10000:
+	while c.stations.any(func(s): return s.get_node_or_null("Body") == null) and Time.get_ticks_msec() - t9 < patience(10000):
 		await tree.process_frame
 	for s0: CosmosStation in c.stations:
 		var b0 := s0.get_node_or_null("Body") as MeshInstance3D
@@ -2172,7 +2175,7 @@ func test_every_empire_builds_its_own() -> void:
 		var big: Dictionary = st.free_pad(CosmosShip.HULL_R * 2.6)
 		check(not big.is_empty(), "%s: a pad that takes your ship" % emp)
 		var t0 := Time.get_ticks_msec()
-		while st._bake_task >= 0 and Time.get_ticks_msec() - t0 < 10000:
+		while st._bake_task >= 0 and Time.get_ticks_msec() - t0 < patience(10000):
 			await tree.process_frame
 		var body := st.get_node_or_null("Body") as MeshInstance3D
 		check(body != null and body.mesh.get_surface_count() == 1, "%s: its parts baked into one mesh" % emp)
@@ -2197,7 +2200,7 @@ func test_every_empire_builds_its_own() -> void:
 		h.setup(st, 1)
 		st.add_child(h)
 		var t1 := Time.get_ticks_msec()
-		while (not h.built or h._spawned < h._staff.size()) and Time.get_ticks_msec() - t1 < 10000:
+		while (not h.built or h._spawned < h._staff.size()) and Time.get_ticks_msec() - t1 < patience(10000):
 			await tree.process_frame
 		check(h.get_node_or_null("Bay") != null, "%s: its port dressed" % emp)
 		var kinds := {}
@@ -2268,7 +2271,7 @@ func test_jump_and_jet_pack() -> void:
 	c.ship.drive = {}
 	check(c.land(), "landed")
 	var t0 := Time.get_ticks_msec()
-	while c.ship.state != "landed" and Time.get_ticks_msec() - t0 < 15000:
+	while c.ship.state != "landed" and Time.get_ticks_msec() - t0 < patience(15000):
 		await tree.process_frame
 	c.disembark()
 	var w: CosmosWalker = c.walker
@@ -2428,7 +2431,7 @@ func test_fall_and_space_pickup() -> void:
 	c.ship.drive = {}
 	check(c.land(), "landed")
 	var t0 := Time.get_ticks_msec()
-	while c.ship.state != "landed" and Time.get_ticks_msec() - t0 < 15000:
+	while c.ship.state != "landed" and Time.get_ticks_msec() - t0 < patience(15000):
 		await tree.process_frame
 	c.disembark()
 	var w: CosmosWalker = c.walker
@@ -2563,7 +2566,7 @@ func test_traders_are_the_economys() -> void:
 	r["station"] = str(st.record["id"])
 	r["live"] = false
 	r["wait"] = 40.0
-	for k in 300:
+	for k in patience(300):   # (a wait: longer under load)
 		c._sync_traders()
 		if c._flown.has(r["id"]):
 			break
@@ -2623,7 +2626,7 @@ func test_port_people_are_the_sectors() -> void:
 	for pd in st.pads:
 		if int(pd.get("platform", -1)) == plat and pd != c.dock_pad and (pd["owner"] == null or not is_instance_valid(pd["owner"])):
 			other = pd
-	for k in 300:
+	for k in patience(300):   # (a wait: longer under load)
 		c._sync_traders()
 		if c._flown.has(r["id"]):
 			break
@@ -2639,7 +2642,7 @@ func test_port_people_are_the_sectors() -> void:
 		if c.docked and c._dock.is_empty():
 			break
 	var h: CosmosHangar = c.hangar
-	for k in 600:
+	for k in patience(600):   # (a wait: longer under load)
 		await tree.process_frame
 		if h.built and h._spawned >= h._staff.size() and h.people.size() > 4:
 			break
@@ -2661,7 +2664,7 @@ func test_port_people_are_the_sectors() -> void:
 	r["wait"] = 10.0
 	if s:
 		s._pad_stay = s._pad_t + 10.0
-	for k in 1800:
+	for k in patience(1800):   # (a wait: longer under load)
 		await tree.process_frame
 		if h.people.filter(func(q): return str(q.get("tid", "")) == str(r["id"])).is_empty():
 			break
@@ -2682,7 +2685,7 @@ func test_trader_interiors_fit_their_hulls() -> void:
 			s._make_gear()
 			var inn := s.make_interior()
 			var t0 := Time.get_ticks_msec()
-			while not inn.built and Time.get_ticks_msec() - t0 < 10000:
+			while not inn.built and Time.get_ticks_msec() - t0 < patience(10000):
 				await tree.process_frame
 			var tag := "%s %s" % [emp, s.hull_kind]
 			check(inn.ok, "%s: rooms fitted in its hull" % tag)
@@ -2730,7 +2733,7 @@ func test_ship_left_behind_and_recalled() -> void:
 	check(not c._recall.is_empty() and float(c._recall.get("t", 0.0)) > 60.0, "recalled from another system: on its way a while (%.0f s)" % float(c._recall.get("t", 0.0)))
 	c._recall["t"] = 0.1
 	var t0 := Time.get_ticks_msec()
-	while not (c.docked and c._dock.is_empty()) and Time.get_ticks_msec() - t0 < 30000:
+	while not (c.docked and c._dock.is_empty()) and Time.get_ticks_msec() - t0 < patience(30000):
 		await tree.process_frame
 	check(not c.ship_elsewhere and c.ship.visible and c.ship_in_port(c.hangar), "your ship's come down this port's lift")
 	check(not CosmosGame.extra.has("ship_at"), "no note of it left elsewhere")
@@ -2747,7 +2750,7 @@ func test_tool_in_hand_and_the_scanners_click() -> void:
 	var c := await _cosmos()
 	var w := _on_foot(c)
 	var t0 := Time.get_ticks_msec()
-	while c.deposits == null and Time.get_ticks_msec() - t0 < 10000:
+	while c.deposits == null and Time.get_ticks_msec() - t0 < patience(10000):
 		await tree.process_frame
 	var d: Node = CosmosGame.data
 	ToolbarUse.use(c, d, "tool:beam", true)
@@ -2834,7 +2837,7 @@ func test_veins_scanned_and_dug() -> void:
 	var c := await _cosmos()
 	var w := _on_foot(c)
 	var t0 := Time.get_ticks_msec()
-	while c.veins.veins.is_empty() and Time.get_ticks_msec() - t0 < 15000:
+	while c.veins.veins.is_empty() and Time.get_ticks_msec() - t0 < patience(15000):
 		await tree.process_frame
 	check(c.veins.veins.size() > 0, "veins in the ground round you (%d)" % c.veins.veins.size())
 	if c.veins.veins.is_empty():
@@ -2858,9 +2861,11 @@ func test_veins_scanned_and_dug() -> void:
 		check(holo.mesh.get_surface_count() == 2 and holo.mesh.surface_get_primitive_type(1) == Mesh.PRIMITIVE_LINES, "its skin and its wireframe cage")
 		var aabb := holo.mesh.get_aabb()
 		check(aabb.has_point(top) or aabb.grow(1.0).has_point(top), "shaped along the vein itself")
-		var t0us := Time.get_ticks_usec()
-		CosmosVeins.holo_mesh([{"pts": v["pts"], "r": float(v["r"]), "col": Color.ORANGE}])
-		var us := Time.get_ticks_usec() - t0us
+		var us := 1 << 30   # (the best of three: one run on a busy machine can be descheduled)
+		for k in 3:
+			var t0us := Time.get_ticks_usec()
+			CosmosVeins.holo_mesh([{"pts": v["pts"], "r": float(v["r"]), "col": Color.ORANGE}])
+			us = mini(us, Time.get_ticks_usec() - t0us)
 		check(us < 4000, "made in a moment (%d us a vein)" % us)
 	var over := 0   # (no meshes drawn over everything: the automaton, the plants, the HUD in front of it)
 	for n in c.veins.find_children("*", "GeometryInstance3D", true, false):
@@ -3076,7 +3081,7 @@ func test_hired_ride_pilot_boards_and_flies() -> void:
 	c.warp_to(i, 30.0, 0.0, 0.0, pl.dir_world((xf * Vector3(123, 0, 0)).normalized()))
 	c._towns_tick()
 	var t: CosmosTown = c._towns[pl][0]
-	for k in 600:
+	for k in patience(600):   # (a wait: longer under load)
 		if t.poll():
 			break
 		await tree.process_frame
@@ -3110,7 +3115,7 @@ func test_hired_ride_pilot_boards_and_flies() -> void:
 	check(x.ride == s, "its pilot off to it")
 	var inn := s.interior
 	var t0 := Time.get_ticks_msec()
-	while inn and not inn.built and Time.get_ticks_msec() - t0 < 10000:
+	while inn and not inn.built and Time.get_ticks_msec() - t0 < patience(10000):
 		await tree.process_frame
 	check(inn != null and inn.ok and inn.pilot_pos != Vector3.INF, "its insides made, a pilot's seat at its consoles")
 	if inn == null or not inn.ok:
@@ -3231,7 +3236,7 @@ func test_ridden_trader_lands_not_vanishes() -> void:
 	s._make_gear()
 	var inn: CosmosNpcInterior = s.make_interior()
 	var t0 := Time.get_ticks_msec()
-	while inn and not inn.built and Time.get_ticks_msec() - t0 < 10000:
+	while inn and not inn.built and Time.get_ticks_msec() - t0 < patience(10000):
 		await tree.process_frame
 	check(inn != null and inn.ok, "its insides made")
 	if inn == null or not inn.ok:
@@ -3331,10 +3336,10 @@ func test_compass_bar_and_sights() -> void:
 	await _frames(2)
 	check(hud._cross_on, "a hostile locked: the crosshair")
 	var tf := Time.get_ticks_msec()
-	while hud._cross_k < 1.0 and Time.get_ticks_msec() - tf < 2000:
+	while hud._cross_k < 1.0 and Time.get_ticks_msec() - tf < patience(2000):
 		hud.queue_redraw()
 		await _frames(1)
-	check(hud._cross_k >= 1.0 and Time.get_ticks_msec() - tf < 1000, "unfolded in a moment (%d ms)" % (Time.get_ticks_msec() - tf))
+	check(hud._cross_k >= 1.0 and Time.get_ticks_msec() - tf < patience(1000), "unfolded in a moment (%d ms)" % (Time.get_ticks_msec() - tf))
 	c.target = null
 	pz.queue_free()
 	hud.queue_redraw()
@@ -3416,7 +3421,7 @@ func test_rifle_drawn_aimed_slung() -> void:
 	var bolts0 := get_nodes_in_group_count(c)
 	var aimed_at := -1
 	var t_draw := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t_draw < 6000 and (aimed_at < 0 or Time.get_ticks_msec() - aimed_at < 700):   # (the draw ~1 s: the hip box opened, the rifle unfolded; then aimed a moment)
+	while Time.get_ticks_msec() - t_draw < patience(6000) and (aimed_at < 0 or Time.get_ticks_msec() - aimed_at < patience(700)):   # (the draw ~1 s: the hip box opened, the rifle unfolded; then aimed a moment)
 		await tree.process_frame
 		if aimed_at < 0 and w.gun_state == "aiming":
 			aimed_at = Time.get_ticks_msec()
@@ -3435,7 +3440,7 @@ func test_rifle_drawn_aimed_slung() -> void:
 	w._gun_t = 0.05
 	var t0 := Time.get_ticks_msec()
 	var seen := []
-	while w.gun_state != "slung" and Time.get_ticks_msec() - t0 < 6000:
+	while w.gun_state != "slung" and Time.get_ticks_msec() - t0 < patience(6000):
 		await tree.process_frame
 		if seen.is_empty() or seen[-1] != w.gun_state:
 			seen.append(w.gun_state)

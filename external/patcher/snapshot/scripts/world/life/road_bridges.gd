@@ -518,7 +518,7 @@ static func piece(shape: PlanetShape, road: Dictionary, i0: int, i1: int, centre
 	for L in lamps:
 		lit.append((L[0] as Vector3) + Vector3.UP * 0.3)
 		pools.append([L[0], TownLamps.POST, (L[0] as Vector3) + Vector3.UP * 0.3, L[1]])
-	return [arr, LodKit.lods(arr), basis, lit, TownLamps._pools(pools)]
+	return [arr, {}, basis, lit, TownLamps._pools(pools)]   # (its levels of detail: LodKit.later when its mesh is made - one at a time, after the ground's work)   # (its levels of detail, morphing - LodMorph)
 
 
 ## One bridge's points a..z: the swept section row by row (its walls, deck, parapets, the

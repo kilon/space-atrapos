@@ -306,6 +306,7 @@ static func _make(dname: String, seed: int, lod: int, sp: Dictionary, L: Diction
 			return _fungus(rng, c, sp["stem"], float(sp["glow"]))
 		"cactus":
 			return _cactus(rng, c)
+	sp["parts%d" % lod] = [m.el, m.els]   # (its parts: FloraLods.organic)
 	return m.arrays()
 
 
@@ -330,8 +331,24 @@ class M:
 	var leaf := 0.0
 	var fade := 0.0
 	var glow := 0.0
+	# The tree's parts (FloraLods.organic - its levels of detail): each vertex's part
+	# (el; -1 the body: trunk, the big limbs, a spire's column), each part
+	# {kind: branch / twig / card / clump, at: where it grows from, ...}.
+	var el := PackedInt32Array()
+	var els: Array = []
+	var cur := -1
+
+	## A new part from here on (its vertices): its index.
+	func part(kind: String, at: Vector3, extra := {}) -> int:
+		var e := extra.duplicate()
+		e["kind"] = kind
+		e["at"] = at
+		els.append(e)
+		cur = els.size() - 1
+		return cur
 
 	func add(p: Vector3, n: Vector3, col: Color) -> int:
+		el.append(cur)
 		v.append(p)
 		nr.append(n)
 		c.append(col)
@@ -358,6 +375,7 @@ class M:
 		var base := v.size()
 		var ux := 5.0 if silver else 3.0
 		for k in 4:
+			el.append(cur)
 			var u := float(k == 1 or k == 2)
 			var t := float(k >= 2)
 			var pt := p + side * (u - 0.5) * w + up * t * l
@@ -440,9 +458,13 @@ static func _limb(m: M, rng: RandomNumberGenerator, at: Vector3, dir: Vector3, l
 		pts.append(cur)
 		rs.append(lerpf(r0, r0 * taper, float(s + 1) / segs))
 	var seed := rng.randi()
+	var was := m.cur
+	if depth <= 1:   # (the small limbs: parts that go with distance - the bigger ones the body)
+		m.part("branch", at, {"depth": depth, "len": length})
 	if not (m.lod >= 1 and depth == 0):   # (the twigs: only up close - inside the clumps further off)
 		_tube(m, seed, pts, rs, sides, col, float(P.get("lobe", 0.0)) * (1.0 if depth >= int(P.get("depth", 2)) else 0.4),
 			float(P.get("twist", 0.0)), float(P.get("mottle", 0.0)), P.get("patch", col))
+	m.cur = was
 	if depth <= 0:
 		tips.append([cur, d, length])
 		return
@@ -506,7 +528,10 @@ static func _clump(m: M, seed: int, c: Vector3, r: Vector3, col: Color, cc: Vect
 	var rr := RandomNumberGenerator.new()
 	rr.seed = seed
 	if m.lod == 0 and m.leaf_shape != "":
+		var was := m.cur
+		m.part("clump", c, {"r": r, "col": col, "cc": cc, "cr": cr, "seed": seed, "fleck": fleck, "fleck_col": fleck_col})
 		_leaf_cloud(m, rr, c, r, col, cc, cr, fleck, fleck_col)
+		m.cur = was
 		return
 	var ico := _ico_cached(0 if m.far or (m.leaf_shape != "" and sprays > 0) else 1)   # (a tree's crown: coarse lumps, its leaf cards make the shape)
 	var vs: Array = ico[0]
@@ -629,6 +654,8 @@ static func _leaf_cloud(m: M, rr: RandomNumberGenerator, c: Vector3, r: Vector3,
 	var twigs := 5
 	var starts: Array = []
 	var ends: Array = []
+	var twig_el: Array = []
+	var clump := m.cur
 	var out0 := ((c - cc) / cr)
 	for k in twigs:
 		var d := (_rdir(rr) + Vector3.UP * 0.3 + out0 * 0.8).normalized()
@@ -636,6 +663,7 @@ static func _leaf_cloud(m: M, rr: RandomNumberGenerator, c: Vector3, r: Vector3,
 		var e := c + d * r * 0.7
 		starts.append(a)
 		ends.append(e)
+		twig_el.append(m.part("twig", a, {"clump": clump}))
 		_tube(m, rr.randi(), PackedVector3Array([a, e]), PackedFloat32Array([0.035 * minf(r.x, 2.0), 0.012]), 3, m.bark)
 	var size: float = {CARD_LANCE: 0.6, CARD_OVAL: 0.62, CARD_BROAD: 0.4, CARD_NEEDLES: 0.62}[type]
 	var cards := int(clampf(r.x * r.z * 26.0, 20.0, 64.0 if type != CARD_NEEDLES else 40.0))
@@ -660,10 +688,12 @@ static func _leaf_cloud(m: M, rr: RandomNumberGenerator, c: Vector3, r: Vector3,
 		var side := nrm.cross(up).normalized()
 		var l := size * rr.randf_range(0.8, 1.2)
 		var p0 := at - up * l * 0.35
+		m.part("card", p0, {"twig": twig_el[k], "clump": clump, "area": l * l})
 		m.card(p0, side, up, l, l, nrm, lc, type)
-		if type == CARD_NEEDLES and s % 2 == 0:   # (a tuft: two cards crossed)
+		if type == CARD_NEEDLES and s % 2 == 0:   # (a tuft: two cards crossed - one part)
 			m.card(p0, (up.cross(side) - nrm * 0.0).normalized(), up, l, l, nrm, lc * 0.92, type)
 	m.leaf = 0.0
+	m.cur = clump
 
 
 # --- Trees -----------------------------------------------------------------------
@@ -869,7 +899,10 @@ static func _lathe(m: M, rng: RandomNumberGenerator, col: Color, at: Vector3, h:
 			var cl := col * ((0.6 + 0.5 * t) * rng.randf_range(0.9, 1.15))
 			cl.a = 1.0
 			var n := (dv + Vector3.UP * 0.4).normalized()
+			var was := m.cur
+			m.part("card", p - out * len * 0.3, {"twig": -1, "clump": -1, "area": len * len * 0.8})
 			m.card(p - out * len * 0.3, side, out, len * 0.8, len, n, cl, CARD_FAN)
+			m.cur = was
 	m.leaf = 0.0
 
 

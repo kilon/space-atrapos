@@ -22,7 +22,7 @@ func _grid(ed: Control, cuts := 2) -> void:
 	var p: MeshInstance3D = ed.add_primitive("plane")
 	ed.select_part(p)
 	ed.toggle_edit()
-	for i in 200:
+	for i in patience(200):   # (a wait: longer under load)
 		if ed.mode == "edit":
 			break
 		await tree.process_frame
@@ -382,7 +382,7 @@ func test_reference_images() -> void:
 	ri.model_opened("res://test/ref_model.glb")
 	check(ri.images.is_empty(), "a model with no reference images")
 	var i: int = ri.add_file(file)
-	for k in 200:
+	for k in patience(200):   # (a wait: longer under load)
 		if not ri.busy():
 			break
 		await tree.process_frame

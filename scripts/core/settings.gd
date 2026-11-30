@@ -137,6 +137,26 @@ func apply_antialias() -> void:
 	vp.use_taa = antialias == "taa"
 
 
+## Detail: how far each 3D thing keeps its finer levels (LodKit - every mesh's chain;
+## FloraLods - the plants'): the error allowed on screen, in pixels. Lower: more
+## triangles (towards one a pixel), higher: cheaper. Applies at once.
+const DETAILS := [[0.5, "Finest (0.5 px)"], [1.0, "Fine (1 px)"], [2.0, "Balanced (2 px)"], [4.0, "Fast (4 px)"]]
+const DETAIL_DEFAULT := 1.0
+var detail := DETAIL_DEFAULT
+
+func set_detail(px: float) -> void:
+	detail = px if DETAILS.any(func(d): return is_equal_approx(float(d[0]), px)) else DETAIL_DEFAULT
+	apply_detail()
+	_queue_save()
+
+
+func apply_detail() -> void:
+	var vp := get_tree().root if is_inside_tree() else null
+	if vp:
+		vp.mesh_lod_threshold = detail   # (the engine's pick of each mesh's level: LodKit's chains; the plants' bands
+		# follow it too - CosmosPlanet reads `detail`)
+
+
 ## The planets' ground as 3D geometry (Ground3D) - off: the 2D tiles drawn as
 ## pictures (the fallback). From the next landing.
 var terrain_3d := true
@@ -300,6 +320,8 @@ func reset_to_defaults() -> void:
 	_apply_character_graphics()
 	antialias = ANTIALIAS_DEFAULT
 	apply_antialias()
+	detail = DETAIL_DEFAULT
+	apply_detail()
 	terrain_3d = true
 	autosave_minutes = AUTOSAVE_DEFAULT
 	autosave_events = true
@@ -510,6 +532,7 @@ func save_settings() -> void:
 	cfg.set_value("display", "character_graphics", character_graphics)
 	cfg.set_value("display", "terrain_3d", terrain_3d)
 	cfg.set_value("display", "antialias", antialias)
+	cfg.set_value("display", "detail", detail)
 	cfg.set_value("game", "autosave_minutes", autosave_minutes)
 	cfg.set_value("game", "autosave_events", autosave_events)
 	cfg.set_value("game", "day_length", day_length)
@@ -543,6 +566,10 @@ func load_settings() -> void:
 	terrain_3d = bool(cfg.get_value("display", "terrain_3d", true))
 	antialias = str(cfg.get_value("display", "antialias", ANTIALIAS_DEFAULT))
 	apply_antialias.call_deferred()
+	detail = float(cfg.get_value("display", "detail", DETAIL_DEFAULT))
+	if not DETAILS.any(func(d): return is_equal_approx(float(d[0]), detail)):
+		detail = DETAIL_DEFAULT
+	apply_detail.call_deferred()
 	pass
 	autosave_minutes = int(cfg.get_value("game", "autosave_minutes", AUTOSAVE_DEFAULT))
 	if not autosave_minutes in AUTOSAVE_CHOICES:

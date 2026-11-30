@@ -98,6 +98,7 @@ func poll() -> void:
 	mi.material_override = _mat
 	mi.extra_cull_margin = length * 0.15   # (it sways out of its bounds)
 	add_child(mi)
+	LodDriver.bind(mi)   # (its levels' slide measured from its box)
 	_spheres = _out["spheres"]
 	_out = {}
 	built = true
@@ -292,7 +293,7 @@ class Body:
 		arr[Mesh.ARRAY_INDEX] = b.idx
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-		LodKit.later(m, [arr], Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)   # (its levels of detail - LodKit)
+		LodKit.later(m, [arr], Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT, true)   # (its levels of detail, morphing - LodKit, LodMorph)
 		return {"mesh": m, "spheres": b.spheres}
 
 	func _v(p: Vector3, n: Vector3, c: Color, t: float) -> int:

@@ -28,7 +28,7 @@ func _cosmos() -> Cosmos:
 	var c: Cosmos = load(Cosmos.SCENE).instantiate()
 	tree.root.add_child(c)
 	var t0 := Time.get_ticks_msec()
-	while not c.build_settled() and Time.get_ticks_msec() - t0 < 30000:
+	while not c.build_settled() and Time.get_ticks_msec() - t0 < patience(30000):
 		await tree.process_frame
 	return c
 
@@ -57,7 +57,7 @@ func _at_field(c: Cosmos, k: int, site: Dictionary) -> CosmosTown:
 	for x in c._towns[pl]:
 		if x != null and x.site == site:
 			t = x
-	for i in 600:
+	for i in patience(600):   # (a wait: longer under load)
 		if t.poll():
 			break
 		await tree.process_frame
@@ -78,7 +78,7 @@ func _clock(c: Cosmos, time: float) -> void:
 
 func _hull_ready(sl: Dictionary) -> void:
 	var t0 := Time.get_ticks_msec()
-	while not CosmosHull.ready(str(sl["hull"]), str(sl["empire"])) and Time.get_ticks_msec() - t0 < 20000:
+	while not CosmosHull.ready(str(sl["hull"]), str(sl["empire"])) and Time.get_ticks_msec() - t0 < patience(20000):
 		await tree.process_frame
 
 
@@ -115,7 +115,7 @@ func test_cities_have_pads() -> void:
 	var e := _city(c)
 	var t: CosmosTown = await _at_field(c, e[0], e[1])
 	var lf = LF.of(c)
-	for i in 200:
+	for i in patience(200):   # (a wait: longer under load)
 		lf._meshes()
 		if t.has_node("LandingField"):
 			break
@@ -359,7 +359,7 @@ func test_ride_from_a_pad_to_a_station() -> void:
 	check(s.traffic == null and s.hire_state() == "wait" and s.hire.get("pilot") == x, "his ship a hired ride, waiting on its pad")
 	var inn: CosmosNpcInterior = s.make_interior()
 	var t0 := Time.get_ticks_msec()
-	while not inn.built and Time.get_ticks_msec() - t0 < 10000:
+	while not inn.built and Time.get_ticks_msec() - t0 < patience(10000):
 		await tree.process_frame
 	check(inn.ok, "its insides made")
 	if not inn.ok:
@@ -420,7 +420,7 @@ func test_ride_from_a_pad_to_another_system() -> void:
 	c._talk_end()
 	var inn: CosmosNpcInterior = s.make_interior()
 	var t0 := Time.get_ticks_msec()
-	while not inn.built and Time.get_ticks_msec() - t0 < 10000:
+	while not inn.built and Time.get_ticks_msec() - t0 < patience(10000):
 		await tree.process_frame
 	var w := c.walker
 	w.global_position = inn.to_global(Vector3(0, inn.sill, inn.z_aft - 3.0))
@@ -595,7 +595,7 @@ func test_trespass_warned_escorted_then_fined() -> void:
 	var emp := str(sl["empire"])
 	var inn: CosmosNpcInterior = s.make_interior()
 	var t0 := Time.get_ticks_msec()
-	while not inn.built and Time.get_ticks_msec() - t0 < 10000:
+	while not inn.built and Time.get_ticks_msec() - t0 < patience(10000):
 		await tree.process_frame
 	check(inn.ok, "its insides made")
 	if not inn.ok:
@@ -661,7 +661,7 @@ func test_trespass_warned_escorted_then_fined() -> void:
 	(r2["slot"] as Dictionary)["empire"] = emp
 	var inn2: CosmosNpcInterior = s2.make_interior()
 	t0 = Time.get_ticks_msec()
-	while not inn2.built and Time.get_ticks_msec() - t0 < 10000:
+	while not inn2.built and Time.get_ticks_msec() - t0 < patience(10000):
 		await tree.process_frame
 	w.global_position = inn2.to_global(Vector3(0, inn2.sill, inn2.z_aft - 2.5))
 	w.set_deck(inn2)
@@ -793,7 +793,7 @@ func test_pilot_up_from_his_seat_to_you() -> void:
 	var lf = LF.of(c)
 	var inn: CosmosNpcInterior = s.make_interior()
 	var t0 := Time.get_ticks_msec()
-	while not inn.built and Time.get_ticks_msec() - t0 < 10000:
+	while not inn.built and Time.get_ticks_msec() - t0 < patience(10000):
 		await tree.process_frame
 	Galaxy.time = float(sl["leave"]) + 0.1
 	lf.tick()

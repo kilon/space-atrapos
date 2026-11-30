@@ -203,7 +203,7 @@ func _cosmos() -> Cosmos:
 	var c: Cosmos = load(Cosmos.SCENE).instantiate()
 	tree.root.add_child(c)
 	var t0 := Time.get_ticks_msec()
-	while not c.build_settled() and Time.get_ticks_msec() - t0 < 30000:
+	while not c.build_settled() and Time.get_ticks_msec() - t0 < patience(30000):
 		await tree.process_frame
 	return c
 
@@ -239,7 +239,7 @@ func test_rapids_carry_you_off_and_lakes_are_underwater_too() -> void:
 	var wt := pl.shape.water
 	check(pl.waters != null, "its lakes' and rivers' surfaces (CosmosWaters)")
 	var t0 := Time.get_ticks_msec()
-	while pl.waters and not pl.waters.built and Time.get_ticks_msec() - t0 < 20000:
+	while pl.waters and not pl.waters.built and Time.get_ticks_msec() - t0 < patience(20000):
 		await tree.process_frame
 	check(pl.waters.meshes.size() >= wt.lakes.size(), "a mesh for each lake and river (%d)" % pl.waters.meshes.size())
 	c.warp_to(c.planets.find(pl), 40.0, 0.0, 0.0, c.land_up(c.planets.find(pl)))

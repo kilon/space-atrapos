@@ -19,7 +19,12 @@ render_mode cull_back, specular_disabled;
 uniform mat4 planet_inv;
 #else
 instance uniform vec4 patch_info;        // xyz the patch's centre, planet-local; w 1: carves near it
+instance uniform float patch_born = -1e6; // (lod_clock) when it was first shown in its parent's place - late: relaxing from its parent's shape
 #endif
+// The geomorph between levels (ground_morph.gdshaderinc): each patch vertex's CUSTOM0 xyz the
+// offset to its parent level's ground at the same point, w its height's; CUSTOM1 xyz the parent's
+// normal there, w the patch's level (0: a root, or no patch - the carved ground's chunks).
+#include "res://shaders/world/ground_morph.gdshaderinc"
 uniform vec4 cuts[128];                  // the carves nearest you: planet-local middle, radius (out to their roughest)
 uniform int cut_n = 0;
 varying float v_cut;
@@ -65,8 +70,23 @@ varying vec2 v_wx;                       // (the weather on the ground here: how
 void vertex() {
 	v_vox = max(UV.y, 0.0);
 	v_wet = max(-UV.y, 0.0);
+	float lv = CUSTOM1.w;
+	float mf;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	v_local = (planet_inv * (MODEL_MATRIX * vec4(VERTEX, 1.0))).xyz;
+	mf = ground_morph(v_local + CUSTOM0.xyz, lv);
+#else
+	v_local = VERTEX + patch_info.xyz;
+	mf = ground_morph(v_local + CUSTOM0.xyz, lv);
+	mf = lv > 0.5 ? max(mf, ground_born(patch_born)) : 0.0;
+#endif
+	if (mf > 0.0) {   // (toward its parent level's ground: CosmosPlanet - nothing pops as it refines)
+		VERTEX += CUSTOM0.xyz * mf;
+		v_local += CUSTOM0.xyz * mf;
+		NORMAL = normalize(mix(NORMAL, CUSTOM1.xyz, mf));
+	}
+	v_h = UV.x + CUSTOM0.w * mf;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	v_cut = 0.0;
 	if (v_vox < 0.5) {
 		for (int i = 0; i < cut_n; i++) {   // (a carve near this vertex: its triangles look at the carves)
@@ -76,10 +96,8 @@ void vertex() {
 		}
 	}
 #else
-	v_local = VERTEX + patch_info.xyz;
 	v_cut = patch_info.w;
 #endif
-	v_h = UV.x;
 	vec3 wup = normalize(v_local);
 	v_wx = vec2(0.0);
 	for (int i = 0; i < 8; i++) {

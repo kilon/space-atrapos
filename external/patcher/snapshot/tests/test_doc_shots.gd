@@ -1,10 +1,10 @@
 extends TestCase
 ## The screenshots in the guide, the tutorial and the encyclopedia
 ## (data/docs/shots.json, tools/doc_shots.py): every one shown exists, every
-## one listed is shown somewhere, and none is older than the files it shows -
-## when one is, take it again:  python3 tools/doc_shots.py --stale
+## one listed is shown somewhere, and (with DOC_SHOTS_STRICT=1, at publish) none is older than
+## the files it shows - when one is, take it again:  python3 tools/doc_shots.py --stale
 
-const PAGES := ["res://data/docs/game.md", "res://data/docs/tutorial.md", "res://scripts/ui/encyclopedia.gd"]
+const PAGES := ["res://data/docs/game.md", "res://data/docs/tutorial.md", "res://scripts/ui/encyclopedia.gd", "res://data/docs/editor.md"]
 
 
 func _shots() -> Dictionary:
@@ -41,10 +41,18 @@ func test_every_shot_is_up_to_date() -> void:
 	check(m is Dictionary, "the shots' manifest is there")
 	if not m is Dictionary:
 		return
+	# Retaken at publish time only (the user's call, 2026-11-30): stale shots are a note here;
+	# DOC_SHOTS_STRICT=1 (at publish) makes them a failure.
+	var strict := OS.get_environment("DOC_SHOTS_STRICT") != ""
+	var stale: Array = []
 	for id in shots:
 		var rec: Dictionary = m.get(id, {})
-		check(rec.get("hash", "") == _hash(shots[id]["sources"]),
-			"shot '%s' is older than what it shows (%s) - take it again: python3 tools/doc_shots.py --stale" % [id, ", ".join(shots[id]["sources"])])
+		if rec.get("hash", "") != _hash(shots[id]["sources"]):
+			stale.append(id)
+			if strict:
+				check(false, "shot '%s' is older than what it shows (%s) - take it again: python3 tools/doc_shots.py --stale" % [id, ", ".join(shots[id]["sources"])])
+	if not stale.is_empty() and not strict:
+		print("  note: %d doc shots to retake at publish (python3 tools/doc_shots.py --stale): %s" % [stale.size(), ", ".join(stale)])
 
 
 func test_a_shot_becomes_a_picture() -> void:

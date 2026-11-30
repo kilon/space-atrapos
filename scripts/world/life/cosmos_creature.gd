@@ -56,9 +56,6 @@ var _rig                         # (... its Rig: CosmosFox.Rig / CosmosMammoth.R
 var _fox_wait := false
 var _pace := 1.0
 
-static var _ball: SphereMesh
-static var _limb: CapsuleMesh
-static var _cone: CylinderMesh
 
 
 func setup(k: Dictionary, pl: CosmosPlanet, seed: int) -> void:
@@ -68,33 +65,7 @@ func setup(k: Dictionary, pl: CosmosPlanet, seed: int) -> void:
 	max_hp = float(k["hp"])
 	hp = max_hp
 	name = str(k["name"])
-	if _ball == null:
-		_ball = SphereMesh.new()
-		_ball.radius = 0.5
-		_ball.height = 1.0
-		_ball.radial_segments = 14
-		_ball.rings = 8
-		_limb = CapsuleMesh.new()
-		_limb.radius = 0.5
-		_limb.height = 2.0
-		_limb.radial_segments = 8
-		_limb.rings = 2
-		_cone = CylinderMesh.new()
-		_cone.top_radius = 0.0
-		_cone.bottom_radius = 0.5
-		_cone.height = 1.0
-		_cone.radial_segments = 8
-	_mat = ShaderMaterial.new()
-	_mat.shader = SHADER
-	_mat.set_shader_parameter("c1", k["c1"])
-	_mat.set_shader_parameter("c2", k["c2"])
-	_mat.set_shader_parameter("pattern", int(k["pattern"]))
-	_mat.set_shader_parameter("noise_tex", Cosmos.noise_ready())
-	_mat.set_shader_parameter("glow", float(k.get("glow", 0.0)))
-	var eye := StandardMaterial3D.new()
-	eye.albedo_color = Color.BLACK
-	eye.emission_enabled = true
-	eye.emission = k["eyes"] * 2.5
+	_mat = CreatureLook.material(k)
 	var s: float = float(k["size"]) * float(k["scale"])
 	var root := Node3D.new()
 	root.scale = Vector3.ONE * s
@@ -125,92 +96,12 @@ func setup(k: Dictionary, pl: CosmosPlanet, seed: int) -> void:
 		reach = maxf(b.z, b.x) * 0.55 * s + 0.2
 		_new_goal()
 		return
-	_part(_ball, _body, Vector3.ZERO, b)
-	if k["crest"]:
-		_part(_cone, _body, Vector3(0, b.y * 0.5, 0), Vector3(0.12, b.y * 0.6, b.z * 0.6))
-	# Legs: pairs along the body.
-	var pairs := legs / 2
-	for i in pairs:
-		var z := 0.0 if pairs == 1 else lerpf(-b.z * 0.32, b.z * 0.32, float(i) / (pairs - 1))
-		for side in [-1.0, 1.0]:
-			var piv := Node3D.new()
-			piv.position = Vector3(side * b.x * 0.38, 0.0, z)
-			_body.add_child(piv)
-			_part(_limb, piv, Vector3(0, -ll * 0.5 - b.y * 0.1, 0), Vector3(k["leg_w"], (ll + b.y * 0.3) * 0.5, k["leg_w"]))
-			if k.get("splay", false):
-				piv.rotation.z = side * 0.75   # (an insect's legs, out to the sides)
-			_legs.append([piv, (0.0 if side < 0 else PI) + i * PI * 0.5])
-	# Neck and head (forward is -z).
-	var neck: float = k["neck"]
-	var hs: float = k["head"]
-	_head = Node3D.new()
-	_head.position = Vector3(0, b.y * 0.25 + neck * 0.7, -b.z * 0.5 - neck * 0.3)
-	_body.add_child(_head)
-	if neck > 0.15:
-		var n := _part(_limb, _body, (_head.position + Vector3(0, 0, -b.z * 0.35)) * 0.5, Vector3(hs * 0.45, neck * 0.45 + 0.1, hs * 0.45))
-		n.rotation.x = -0.5
-	_part(_ball, _head, Vector3.ZERO, Vector3(hs, hs * 0.85, hs * 1.1))
-	if float(k["snout"]) > 0.1:
-		_part(_ball, _head, Vector3(0, -hs * 0.1, -hs * 0.55), Vector3(hs * 0.6, hs * 0.5, float(k["snout"]) + hs * 0.4))
-	for side in [-1.0, 1.0]:
-		var e := MeshInstance3D.new()
-		e.mesh = _ball
-		e.material_override = eye
-		e.position = Vector3(side * hs * 0.3, hs * 0.18, -hs * 0.42)
-		e.scale = Vector3.ONE * hs * 0.22
-		e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_head.add_child(e)
-	if float(k.get("ears", 0.0)) > 0.0:
-		for side in [-1.0, 1.0]:
-			var ear := _part(_cone, _head, Vector3(side * hs * 0.25, hs * 0.5, hs * 0.15), Vector3(hs * 0.18, float(k["ears"]), hs * 0.1))
-			ear.rotation = Vector3(0.35, 0, -side * 0.25)
-	if float(k.get("antlers", 0.0)) > 0.0:
-		var a: float = k["antlers"]
-		for side in [-1.0, 1.0]:
-			var beam := _part(_limb, _head, Vector3(side * hs * 0.35, hs * 0.5 + a * 0.35, hs * 0.2), Vector3(0.05, a * 0.4, 0.05))
-			beam.rotation = Vector3(0.45, 0, -side * 0.55)
-			for t in 3:
-				var tine := _part(_cone, _head, Vector3(side * (hs * 0.35 + a * (0.12 + t * 0.12)), hs * 0.5 + a * (0.3 + t * 0.2), hs * 0.2 + a * 0.1 * t), Vector3(0.06, a * 0.3, 0.06))
-				tine.rotation = Vector3(-0.3, 0, -side * 0.2)
-	if float(k.get("shell", 0.0)) > 0.0:
-		var sh: float = k["shell"]
-		_part(_ball, _body, Vector3(0, b.y * 0.2, 0), Vector3(b.x * 1.18, b.y * (0.6 + 0.5 * sh), b.z * 1.08))
-	if float(k.get("cap", 0.0)) > 0.0:
-		var cap := MeshInstance3D.new()
-		var cm := StandardMaterial3D.new()
-		cm.albedo_color = k["c2"]
-		cm.roughness = 0.7
-		cap.mesh = _ball
-		cap.material_override = cm
-		cap.position = Vector3(0, b.y * 0.55, 0)
-		cap.scale = Vector3(b.x * 1.8, 0.35 + b.y * 0.3, b.z * 1.15) * float(k["cap"])
-		cap.visibility_range_end = 220.0
-		_body.add_child(cap)
-	if float(k.get("wings", 0.0)) > 0.0:
-		var span: float = k["wings"]
-		for side in [-1.0, 1.0]:
-			var piv := Node3D.new()
-			piv.position = Vector3(side * b.x * 0.35, b.y * 0.2, -b.z * 0.05)
-			_body.add_child(piv)
-			_part(_ball, piv, Vector3(side * span * 0.5, 0, 0), Vector3(span, 0.05, b.z * 0.75))
-			_wings.append([piv, side])
-	for i in int(k.get("tentacles", 0)):
-		var a := TAU * i / float(k["tentacles"])
-		var piv := Node3D.new()
-		piv.position = Vector3(cos(a) * b.x * 0.3, -b.y * 0.3, sin(a) * b.z * 0.3)
-		_body.add_child(piv)
-		_part(_limb, piv, Vector3(0, -0.6, 0), Vector3(0.05, 0.6, 0.05))
-		_tentacles.append([piv, a])
-	for h in int(k["horns"]):
-		var side := -1.0 if h == 0 else 1.0
-		var horn := _part(_cone, _head, Vector3(side * hs * 0.3, hs * 0.55, 0), Vector3(hs * 0.18, hs * 0.9, hs * 0.18))
-		horn.rotation.z = -side * 0.4
-	if float(k["tail"]) > 0.15:
-		_tail = Node3D.new()
-		_tail.position = Vector3(0, b.y * 0.1, b.z * 0.5)
-		_body.add_child(_tail)
-		var t := _part(_cone, _tail, Vector3(0, 0, float(k["tail"]) * 0.5), Vector3(b.x * 0.35, float(k["tail"]), b.x * 0.35))
-		t.rotation.x = PI * 0.5 + 0.3
+	var parts := CreatureLook.dress(_body, k, _mat)   # (its body, legs, head, tail... - CreatureLook's kit, edited in Morpheas)
+	_legs = parts["legs"]
+	_head = parts["head"]
+	_tail = parts["tail"]
+	_wings = parts["wings"]
+	_tentacles = parts["tentacles"]
 	reach = maxf(b.z, b.x) * 0.55 * s + 0.2
 	_new_goal()
 
@@ -365,19 +256,6 @@ func _fly_speed(delta: float, want: Vector3, speed: float) -> float:
 	if want == Vector3.ZERO:
 		return 0.0
 	return maxf(speed, 1.0) * (4.0 if _darting else 0.12)
-
-
-func _part(mesh: Mesh, parent: Node3D, at: Vector3, size: Vector3) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = _mat
-	mi.position = at
-	mi.scale = size
-	mi.visibility_range_end = 220.0
-	if size.length() < 0.5:
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mi)
-	return mi
 
 
 func up() -> Vector3:
@@ -627,8 +505,12 @@ func _process(delta: float) -> void:
 		_rig.step(delta, flat.length(), float(kind["size"]) * float(kind["scale"]), state == "idle", state == "flee" or state == "hunt")
 		_body.position.y = _rig.leap_height()
 		return
-	# The gait.
-	var v := flat.length()
+	_gait(delta, flat.length())
+
+
+## The kit's gait at speed `v` (m/s): the legs swinging on their pivots, the body bobbing, the
+## tail, the wings, the tentacles, the head - its parts' nodes turned, no skeleton.
+func _gait(delta: float, v: float) -> void:
 	_phase += delta * (2.0 + v * 2.2 / maxf(float(kind["size"]) * float(kind["scale"]), 0.5))
 	var swing := clampf(v / maxf(float(kind["walk"]), 0.5), 0.0, 1.6) * 0.45
 	for l in _legs:
@@ -643,6 +525,27 @@ func _process(delta: float) -> void:
 		(t[0] as Node3D).rotation = Vector3(sin(_phase * 0.8 + float(t[1])) * 0.3, 0, cos(_phase * 0.7 + float(t[1])) * 0.3)
 	_head.rotation.x = sin(_phase * 0.5) * 0.08 + (0.25 if state == "idle" else 0.0)
 	_head.position.z = lerpf(_head.position.z, -float(kind["body"].z) * 0.5 - float(kind["neck"]) * 0.3, delta * 4.0)
+
+
+## Its motion with no planet under it (Morpheas's preview): moving at `v` m/s along its facing,
+## standing about (`idle`) or upset (`alarm` - fleeing, hunting): a rigged model's Rig.step, the
+## dragonfly's and the aeromanta's beats, else the kit's gait.
+func animate(delta: float, v: float, idle: bool, alarm: bool) -> void:
+	state = "flee" if alarm else ("idle" if idle else "wander")
+	var flat := facing * v
+	_hover += delta
+	if _fly:
+		_alt = 1.0 if v > 0.05 or alarm else 0.0
+		_fly_motion(delta, flat, Vector3.UP)
+		return
+	if _ray:
+		_ray_motion(delta, flat, Vector3.UP)
+		return
+	if _rig:
+		_rig.step(delta, v, float(kind["size"]) * float(kind["scale"]), idle, alarm)
+		_body.position.y = _rig.leap_height()
+		return
+	_gait(delta, v)
 
 
 ## The dragonfly's wings beating (faster darting), its body pitching with how it

@@ -128,7 +128,7 @@ func test_in_the_tpose() -> void:
 	var plain_v := _drawn(ed, plain)
 	ed.undo()
 	ed.toggle_tpose()
-	for i in 600:
+	for i in patience(600):   # (a wait: longer under load)
 		if ed._tpose_task < 0 and ed.is_tposed():
 			break
 		await tree.process_frame

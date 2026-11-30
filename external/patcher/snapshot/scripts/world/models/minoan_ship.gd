@@ -144,7 +144,7 @@ static func meshes() -> Array:
 		_mesh = ArrayMesh.new()
 		_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a["hull"])
 		_mesh.set_meta("verts", a["hull"][Mesh.ARRAY_VERTEX])   # (its shape, for the rooms inside it: CosmosNpcInterior)
-		LodKit.later(_mesh, [a["hull"]])   # (its levels of detail - LodKit)
+		LodKit.later(_mesh, [a["hull"]], 0, true)   # (its levels of detail, morphing - LodKit, LodMorph)
 		_glass = ArrayMesh.new()
 		_glass.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a["glass"])
 		_glass.set_meta("hull_verts", a["glass"][Mesh.ARRAY_VERTEX])   # (its windows solid too: CosmosHullGrid)
@@ -177,6 +177,7 @@ static func place(root: Node3D, k: float) -> Array:
 	body.mesh = ms[0]
 	body.material_override = EmpireKit.mat("hull")
 	holder.add_child(body)
+	LodDriver.bind(body)   # (its levels' slide measured from its box)
 	var gl := MeshInstance3D.new()
 	gl.mesh = ms[1]
 	gl.material_override = EmpireKit.glass()

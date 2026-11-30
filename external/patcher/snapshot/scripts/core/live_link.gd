@@ -46,7 +46,7 @@ var watch_dirs := _tree_of(["res://scripts", "res://shaders"]) + ["res://data", 
 const SHEETS_DIR := "res://external/images"
 const SHEET_MATCH := "tile_sheet"
 var _cutting := {}                 # sheet -> Thread
-const WATCH_EXT := ["gd", "gdshader", "png", "jpg", "json"]
+const WATCH_EXT := ["gd", "gdshader", "gdshaderinc", "png", "jpg", "json"]
 const PICTURE_EXT := ["png", "jpg"]
 var _new_files := {}               # (files the watcher saw appear)
 var _importer: Thread              # (pictures being imported again)
@@ -423,6 +423,10 @@ func reload(paths: Array) -> Dictionary:
 		elif p.ends_with(".gdshader"):
 			var sh: Shader = load(p)
 			sh.code = FileAccess.get_file_as_string(p)
+			done.append(p)
+		elif p.ends_with(".gdshaderinc"):
+			var inc: ShaderInclude = load(p)
+			inc.code = FileAccess.get_file_as_string(p)   # (the shaders that include it compile again)
 			done.append(p)
 		else:
 			ResourceLoader.load(p, "", ResourceLoader.CACHE_MODE_REPLACE)

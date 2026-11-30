@@ -1933,6 +1933,225 @@
      ]
     }
    ]
+  },
+  "morpheas": {
+   "caption": "Morpheas (Talos): the code on the left; an Athenian ship as that code builds it on the right, the generators beside it, the inspector and the dock under it.",
+   "sources": [
+    "scripts/editor/morpheas/morpheas.gd",
+    "scripts/editor/morpheas/morpheas_view.gd",
+    "scripts/editor/morpheas/morpheas_code.gd",
+    "scripts/editor/morpheas/morpheas_inspect.gd",
+    "scripts/editor/morpheas/morpheas_adapters.gd",
+    "scripts/world/models/empire_hulls.gd"
+   ],
+   "notes": [
+    {
+     "t": "label",
+     "at": [
+      1560,
+      250
+     ],
+     "text": "Seed, empire, the generator's knobs",
+     "to": [
+      1450,
+      115
+     ]
+    },
+    {
+     "t": "label",
+     "at": [
+      1560,
+      350
+     ],
+     "text": "Every generator, by category",
+     "to": [
+      1180,
+      420
+     ]
+    },
+    {
+     "t": "label",
+     "at": [
+      1560,
+      640
+     ],
+     "text": "The preview: rebuilt as you type",
+     "to": [
+      1560,
+      480
+     ]
+    },
+    {
+     "t": "label",
+     "at": [
+      640,
+      1000
+     ],
+     "text": "The code: completion, go to definition, find",
+     "to": [
+      640,
+      700
+     ]
+    }
+   ]
+  },
+  "morpheas_inspect": {
+   "caption": "The inspector: a part of the ship picked in the preview (Ctrl+click: the line of code that made it, its triangles lit), its mesh, its material's parameters and the script's constants - every value live.",
+   "sources": [
+    "scripts/editor/morpheas/morpheas.gd",
+    "scripts/editor/morpheas/morpheas_view.gd",
+    "scripts/editor/morpheas/morpheas_code.gd",
+    "scripts/editor/morpheas/morpheas_inspect.gd",
+    "scripts/editor/morpheas/morpheas_adapters.gd",
+    "scripts/editor/morpheas/morpheas_build.gd"
+   ],
+   "notes": [
+    {
+     "t": "label",
+     "at": [
+      1560,
+      260
+     ],
+     "text": "Picked: the triangles that line made",
+     "to": [
+      1560,
+      430
+     ]
+    },
+    {
+     "t": "label",
+     "at": [
+      640,
+      180
+     ],
+     "text": "The line that made it",
+     "to": [
+      700,
+      576
+     ]
+    },
+    {
+     "t": "label",
+     "at": [
+      1220,
+      1045
+     ],
+     "text": "Its mesh, material and the constants",
+     "to": [
+      1220,
+      960
+     ]
+    }
+   ]
+  },
+  "morpheas_shaders": {
+   "caption": "A shader edited live: the ship's hull shader (empire.gdshader) opened from its material in the inspector, one line changed - the preview's copy of the material runs it a moment later; the game's shader untouched till Ctrl+S.",
+   "sources": [
+    "scripts/editor/morpheas/morpheas_shader.gd",
+    "scripts/editor/morpheas/morpheas_materials.gd",
+    "scripts/editor/morpheas/morpheas_inspect.gd",
+    "scripts/editor/morpheas/morpheas_code.gd",
+    "shaders/world/empire.gdshader"
+   ],
+   "notes": [
+    {"t": "label", "at": [640, 790], "text": "The shader, edited", "to": [640, 614]},
+    {"t": "label", "at": [1400, 300], "text": "The preview runs the edit", "to": [1560, 470]},
+    {"t": "label", "at": [1100, 1040], "text": "Its material: the shader, textures, write back", "to": [1120, 960]}
+   ]
+  },
+  "morpheas_textures": {
+   "caption": "The procedural textures (Textures): a planet of the maps drawn by its shader, in the 2D preview - its channels, tiling, a 3D texture's slices; the generator's code beside it, live.",
+   "sources": [
+    "scripts/editor/morpheas/morpheas_textures.gd",
+    "scripts/editor/morpheas/morpheas_adapters_tex.gd",
+    "scripts/editor/morpheas/morpheas_materials.gd",
+    "scripts/sim/planet_gen.gd"
+   ],
+   "notes": [
+    {"t": "label", "at": [1300, 120], "text": "Channels, tiling, its shader", "to": [1450, 190]},
+    {"t": "label", "at": [1240, 300], "text": "The texture, drawn live", "to": [1440, 420]}
+   ]
+  },
+  "morpheas_bones": {
+   "caption": "Bones and motion: the mushroom mammoth walking in the preview, its skeleton drawn over it, its head's bone picked - the inspector shows its rest (the code's BONES row) and its pose now; under the preview, the Rig's inputs.",
+   "sources": [
+    "scripts/editor/morpheas/morpheas.gd",
+    "scripts/editor/morpheas/morpheas_view.gd",
+    "scripts/editor/morpheas/morpheas_inspect.gd",
+    "scripts/editor/morpheas/morpheas_anim.gd",
+    "scripts/editor/morpheas/morpheas_adapters.gd",
+    "scripts/world/life/cosmos_mammoth.gd"
+   ],
+   "notes": [
+    {
+     "t": "label",
+     "at": [1560, 250],
+     "text": "The skeleton over the model, a bone picked",
+     "to": [1560, 450]
+    },
+    {
+     "t": "label",
+     "at": [1500, 760],
+     "text": "Play, speed and the Rig's inputs",
+     "to": [1400, 690]
+    },
+    {
+     "t": "label",
+     "at": [1220, 1045],
+     "text": "The bone: its rest (BONES) and pose now",
+     "to": [1220, 940]
+    }
+   ]
+  },
+  "morpheas_debug": {
+   "caption": "The debugger: the build paused at a breakpoint in the ship's code - the line lit, the call stack and the variables, a watch; the preview shows the build so far.",
+   "sources": [
+    "scripts/editor/morpheas/morpheas.gd",
+    "scripts/editor/morpheas/morpheas_view.gd",
+    "scripts/editor/morpheas/morpheas_code.gd",
+    "scripts/editor/morpheas/morpheas_inspect.gd",
+    "scripts/editor/morpheas/morpheas_adapters.gd",
+    "scripts/editor/morpheas/morpheas_debug.gd",
+    "scripts/editor/morpheas/morpheas_debug_panel.gd"
+   ],
+   "notes": [
+    {
+     "t": "label",
+     "at": [
+      1560,
+      260
+     ],
+     "text": "The build so far, paused",
+     "to": [
+      1560,
+      440
+     ]
+    },
+    {
+     "t": "label",
+     "at": [
+      640,
+      180
+     ],
+     "text": "The paused line",
+     "to": [
+      700,
+      578
+     ]
+    },
+    {
+     "t": "label",
+     "at": [
+      1610,
+      1045
+     ],
+     "text": "Stack, variables, watches, console",
+     "to": [
+      1610,
+      920
+     ]
+    }
+   ]
   }
  }
 }

@@ -1,8 +1,9 @@
 class_name TalosNav
 extends RefCounted
 ## Talos's navigation rail: one column down the left of every Talos screen
-## listing every tool by icon and name - the data editor's pages (Dialogue,
-## Chapters, Lore, Citizens, Sprites), then the 3D tools (Effects, Meshes, Animation) and,
+## listing every tool by icon and name - Morpheas first (the procedural assets,
+## live: their code and their preview), the 3D tools (Meshes, Animation, Effects),
+## then the data editor's pages (Dialogue, Chapters, Lore, Citizens, Sprites) and,
 ## at the foot, the way out to the title screen. (The patch notes are the title
 ## screen's own: Patch Notes; the Mod Editor - Talos's tools on a mod - too.) The tool
 ## you're in is lit. Click another and you're there - no going back to a hub
@@ -22,31 +23,35 @@ const AT := Vector2(44, 44)
 
 ## [id, name, icon, keys, what it is]; "" separates the groups.
 const TOOLS := [
+	["morpheas", "Morpheas", "morpheas", "Ctrl+1", "Morpheas: the game's procedural assets live - ships, stations, monsters, towns, bridges, plants,\nanimals, rocks and your own - their code beside a preview that rebuilds as you type, with an inspector\nand a debugger. Saves into the game (or, in the Mod Editor, into your mod)."],
+	"",
 	["mesh", "ECurves", "mesh", "F6", "The ECurves editor: the game's models and your own as ECurve objects - collections of solids\nmade of faces, edges and vertices; primitives, materials, variants. Saves into the game (or, in the\nMod Editor, into your mod)."],
 	["anim", "Animation", "anim", "F7", "The animation editor: a character's clips on a timeline - pose its bones, key them,\nmake new clips. Saves into the game (or, in the Mod Editor, into your mod)."],
 	"",
 	["fx", "Effects", "effects", "F4", "The effects editor: the game's particle effects (explosions, dust, sparks, impacts) - their emitters,\ncolours over life, sizes, speeds - played as you change them. Saves into the game (or your mod)."],
 	"",
-	["dialogue", "Dialogue", "dialogue", "Ctrl+1", "Each stage of the main quest: its objective, rewards and the dialogue\nthat plays when it starts. Preview the dialogue in the game's own box."],
-	["chapters", "Chapters", "ui_journal", "Ctrl+2", "The titles of the main quest's chapters, as shown in the Automaton."],
-	["lore", "Lore", "lore", "Ctrl+3", "The lore entries the player unlocks during the quest (titles and BBCode text)."],
-	["citizens", "Citizens", "chat", "Ctrl+4", "What Minoan citizens say when you click them: the Minoan words\nand their translation (shown in the event log)."],
-	["sprites", "Sprites", "sprites", "Ctrl+5", "Every sprite of the game by group (hover one for its key and file).\nReload them after re-cutting the reference sheets."],
+	["dialogue", "Dialogue", "dialogue", "Ctrl+2", "Each stage of the main quest: its objective, rewards and the dialogue\nthat plays when it starts. Preview the dialogue in the game's own box."],
+	["chapters", "Chapters", "ui_journal", "Ctrl+3", "The titles of the main quest's chapters, as shown in the Automaton."],
+	["lore", "Lore", "lore", "Ctrl+4", "The lore entries the player unlocks during the quest (titles and BBCode text)."],
+	["citizens", "Citizens", "chat", "Ctrl+5", "What Minoan citizens say when you click them: the Minoan words\nand their translation (shown in the event log)."],
+	["sprites", "Sprites", "sprites", "Ctrl+6", "Every sprite of the game by group (hover one for its key and file).\nReload them after re-cutting the reference sheets."],
 ]
-## The data editor's pages, in TOOLS order (DevMode.TABS).
-const PAGES := ["dialogue", "chapters", "lore", "citizens", "sprites"]
-const SCENES := {"fx": "res://scenes/editor/fx_editor.tscn", "mesh": "res://scenes/editor/mesh_editor.tscn", "anim": "res://scenes/editor/anim_editor.tscn", "menu": MENU}
+## The pages Ctrl+1... go to: Morpheas, then the data editor's pages.
+const PAGES := ["morpheas", "dialogue", "chapters", "lore", "citizens", "sprites"]
+## The data editor's pages, in its tab order (DevMode.TABS; `page` indexes them).
+const DATA_PAGES := ["dialogue", "chapters", "lore", "citizens", "sprites"]
+const SCENES := {"morpheas": "res://scenes/editor/morpheas.tscn", "fx": "res://scenes/editor/fx_editor.tscn", "mesh": "res://scenes/editor/mesh_editor.tscn", "anim": "res://scenes/editor/anim_editor.tscn", "menu": MENU}
 ## The tools with scenes of their own (the host builds each the first time it's opened).
-const TOOL_IDS := ["fx", "mesh", "anim"]
+const TOOL_IDS := ["morpheas", "fx", "mesh", "anim"]
 
 ## The data editor's page to open on (set when another tool sends you to one).
 static var page := 0
-## The tool Talos opens on (the mesh editor; a data page when another screen sends you to one).
-static var start := "mesh"
+## The tool Talos opens on (Morpheas; a data page when another screen sends you to one).
+static var start := "morpheas"
 
 
 ## The rail, `current` lit; clicking a tool calls go(id) ("menu": the title screen).
-## `keys`: the rail also answers the tools' shortcuts (Ctrl+1-5, F4, F6, F7)
+## `keys`: the rail also answers the tools' shortcuts (Ctrl+1-6, F4, F6, F7)
 ## - not for the data editor, which has its own.
 static func rail(current: String, go: Callable, keys := true) -> VBoxContainer:
 	_warm()
@@ -190,8 +195,8 @@ static func open(tree: SceneTree, id: String) -> void:
 	if id == "menu":
 		leave(tree)
 		return
-	if id in PAGES:
-		page = PAGES.find(id)
+	if id in DATA_PAGES:
+		page = DATA_PAGES.find(id)
 		start = id
 		tree.change_scene_to_file(EDITOR)
 	elif SCENES.has(id):

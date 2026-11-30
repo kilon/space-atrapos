@@ -154,7 +154,7 @@ func test_saved_and_merged_in_the_game() -> void:
 func test_added_in_the_tpose_saved_in_its_own_pose() -> void:
 	var ed := await _pirate()
 	ed.toggle_tpose()
-	for i in 600:
+	for i in patience(600):   # (a wait: longer under load)
 		if ed._tpose_task < 0 and ed.is_tposed():
 			break
 		await tree.process_frame

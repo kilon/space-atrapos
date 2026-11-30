@@ -169,7 +169,9 @@ func test_deck_floor_walls_and_mesh() -> void:
 	check(not res.is_empty(), "a piece's bridge mesh")
 	if not res.is_empty():
 		var tris := (res[0][Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
-		print("  (a bridge piece: %d triangles, %d LOD levels, made in %.1f ms)" % [tris, (res[1] as Dictionary).size(), us / 1000.0])
+		print("  (a bridge piece: %d triangles, %d LOD levels, made in %.1f ms)" % [tris, ((res[1] as Dictionary).get("lods", {}) as Dictionary).size(), us / 1000.0])
+		var lv := LodMorph.chain(res[0])   # (its levels of detail, morphing: made later, queued - LodKit.later)
+		check(((lv.get("lods", {})) as Dictionary).size() >= 8, "its levels of detail, morphing (LodMorph): many")
 		check(tris > 200 and tris < 30000, "a sensible size (%d triangles)" % tris)
 
 
@@ -178,7 +180,7 @@ func _cosmos() -> Cosmos:
 	var c: Cosmos = load(Cosmos.SCENE).instantiate()
 	tree.root.add_child(c)
 	var t0 := Time.get_ticks_msec()
-	while not c.build_settled() and Time.get_ticks_msec() - t0 < 30000:
+	while not c.build_settled() and Time.get_ticks_msec() - t0 < patience(30000):
 		await tree.process_frame
 	return c
 
@@ -200,7 +202,7 @@ func _on_amnissos() -> Array:
 	c.disembark()
 	var cr := CosmosRoads.of(c)
 	var t0 := Time.get_ticks_msec()
-	while (cr.roads_of(pl).is_empty() or not CosmosRoads._decks.has(CosmosRoads._pid(pl))) and Time.get_ticks_msec() - t0 < 40000:
+	while (cr.roads_of(pl).is_empty() or not CosmosRoads._decks.has(CosmosRoads._pid(pl))) and Time.get_ticks_msec() - t0 < patience(40000):
 		await tree.process_frame
 	var roads := cr.roads_of(pl)
 	if not check(not roads.is_empty() and CosmosRoads._decks.has(CosmosRoads._pid(pl)), "its roads and bridges made"):

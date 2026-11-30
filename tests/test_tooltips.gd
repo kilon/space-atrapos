@@ -44,6 +44,8 @@ static func _own_tip(c: Control) -> bool:
 		return true
 	if c.has_meta("tip") and str(c.get_meta("tip")) != "":
 		return true
+	if c.has_meta("no_tip"):
+		return true   # (a work area the user wants bare: Morpheas's code and preview)
 	if c.has_meta("tip_on_tab"):
 		return true   # (a browser's list: its own tooltip on its tab, each item its own)
 	if c is ItemList:
@@ -306,7 +308,7 @@ func _cosmos() -> Cosmos:
 	var c: Cosmos = load(Cosmos.SCENE).instantiate()
 	tree.root.add_child(c)
 	var t0 := Time.get_ticks_msec()
-	while not c.build_settled() and Time.get_ticks_msec() - t0 < 30000:
+	while not c.build_settled() and Time.get_ticks_msec() - t0 < patience(30000):
 		await tree.process_frame
 	return c
 

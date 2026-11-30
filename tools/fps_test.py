@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """The frame-rate test: runs tests/fps_tour.gd in a real window (vsync off,
 no frame cap) - every area and way of playing, a few seconds each - and fails
-if any scenario is under 600 FPS (average, and 95% of its frames), stutters
-(a frame over 50 ms), or has fallen to under 3/4 of its baseline frame rate
-(tests/fps_baseline.json - this machine's numbers: an RTX 2070 Super, 1920x1080;
-only scenarios under 1200 FPS are judged by it), or a loading step (a change of
-scene, a first opening) has a frame over 33 ms.
+if any scenario isn't "fast enough" (the user's bar since 2026-11-30, no 600 target):
+an average under 120 FPS, 95% of its frames slower than 16.7 ms (60 fps), a stutter
+(a frame over 50 ms), or a loading step (a change of scene, a first opening) with a
+frame over 33 ms. A scenario under 3/4 of its baseline frame rate
+(tests/fps_baseline.json - this machine's numbers: an RTX 2070 Super, 1920x1080)
+is reported as a warning, not a failure.
 Run it after anything that changes what runs each frame.
 
     python3 tools/fps_test.py                 # the whole tour (~5 min)
     python3 tools/fps_test.py surface         # scenarios whose name contains this
                                               # (title, space, site, landing, surface, thalassa, ...)
     python3 tools/fps_test.py --res 2560x1440 # another window size (default 1920x1080)
-    python3 tools/fps_test.py --target=240    # judge against another frame rate (default 600)
+    python3 tools/fps_test.py --target=240    # judge against another average frame rate (default 120)
     python3 tools/fps_test.py loading         # only the loading steps (scene changes, first openings)
     python3 tools/fps_test.py --cores 4       # as on a quad core (the game on 4 of this machine's
                                               # cores, told it has 4); judged by the same bar
@@ -28,7 +29,7 @@ Uses its own user data (a copy of the tests' base, which keeps the terrain
 tile cache): your saves and settings are never touched. Nothing else heavy
 should run meanwhile (the test suite, a build) - it shares the machine.
 Results: printed, and saved as ~/.cache/space-atrapos-tests/fps/last.json.
-Exit code 1 if anything was too slow or slower than its baseline (or the tour failed).
+Exit code 1 if anything was too slow (or the tour failed); slower than its baseline: a warning.
 """
 import os
 import shutil
@@ -125,8 +126,10 @@ def main():
     if os.path.exists(out):
         shutil.copy(out, os.path.join(DATA, "last.json"))
         # (A --cores run stands in for another machine: not judged by this one's baseline.)
-        rc = 0 if cores else compare_baseline(out, save="--save-baseline" in sys.argv[1:])
-        sys.exit(p.returncode or rc)
+        # (Slower than the baseline: a warning only - the bar is "fast enough", 2026-11-30.)
+        if not cores:
+            compare_baseline(out, save="--save-baseline" in sys.argv[1:])
+        sys.exit(p.returncode)
     sys.exit(p.returncode or 1)
 
 
@@ -165,7 +168,7 @@ def compare_baseline(results_path, save=False):
     if not base:
         print("No baseline yet: python3 tools/fps_test.py --save-baseline stores one.")
     elif worse:
-        print("\n%d slower than their baseline (under %d%% of it, and under %d fps):" % (len(worse), SLOWER * 100, HEADROOM))
+        print("\nWarning - %d slower than their baseline (under %d%% of it, and under %d fps):" % (len(worse), SLOWER * 100, HEADROOM))
         for w in worse:
             print("  - " + w)
     else:

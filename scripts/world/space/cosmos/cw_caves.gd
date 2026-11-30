@@ -1,0 +1,432 @@
+@abstract
+extends "res://scripts/world/space/cosmos/cw_ship.gd"
+## Cosmos 6/10 - caves and dungeons.
+## Cosmos is one class in a chain of files, each extending the one before (scripts/world/space/cosmos/):
+## cw_base < cw_orbits < cw_frame < cw_foot < cw_ship < cw_caves < cw_talk < cw_life < cw_traffic < cosmos.gd - the class the scene runs. A function may call any in
+## its own file or below; one defined higher up but called lower down is declared @abstract at the end of cw_base.
+
+# --- Caves and dungeons ---------------------------------------------------------------
+
+
+func dungeons_of(pl: CosmosPlanet) -> Array:
+	if _dungeons.has(pl):
+		return _dungeons[pl]
+	var out: Array = []
+	if pl.shape.kind == "rocky":
+		var di := 0
+		for dg: Dictionary in pl.shape.dungeons:
+			var m: Vector3 = dg["mouth"]
+			out.append([{"dir": m.normalized(), "kind": "dungeon", "seed": int(dg["seed"]), "dungeon": dg,
+				"name": DUNGEON_NAMES[(int(pl.rec.get("seed", 1)) + di * 2 + 1) % DUNGEON_NAMES.size()]}, null])
+			di += 1
+		var ci := 0
+		for cave: Dictionary in pl.shape.caves:
+			var under := bool(cave["under"])
+			var names: Array = ABYSS_NAMES if under else CAVE_NAMES
+			var m: Vector3 = cave["mouth"]
+			out.append([{"dir": m.normalized(), "kind": "cave", "seed": int(cave["seed"]), "cave": cave, "under": under,
+				"name": names[(int(pl.rec.get("seed", 1)) + ci) % names.size()]}, null])
+			ci += 1
+	if pl.caves_ready:   # (kept once its caves and dungeons are in)
+		_dungeons[pl] = out
+	return out
+
+
+## Their mouths, built within 600 m (freed past 900) - called with the life tick.
+func _dungeon_mouths(pl: CosmosPlanet, here: Vector3) -> void:
+	for e in dungeons_of(pl):
+		var site: Dictionary = e[0]
+		var at: Vector3 = (site["dir"] as Vector3) * (pl.radius + pl.shape.height(site["dir"]))
+		var dist := at.distance_to(here)
+		if site.get("under", false):
+			continue   # (an abyss's cave: its mouth in the abyss's wall, no arch)
+		if dist < 600.0 and e[1] == null:
+			e[1] = _build_mouth(pl, site)
+		elif dist > 900.0 and e[1] != null:
+			(e[1] as Node).queue_free()
+			e[1] = null
+
+
+func _build_mouth(pl: CosmosPlanet, site: Dictionary) -> Node3D:
+	var n := Node3D.new()
+	n.name = "CaveMouth" if site["kind"] == "cave" else "DungeonGate"
+	n.add_to_group("cam_solid")
+	n.set_meta("cam_reach", 15.0)
+	pl.add_child(n)   # (on its world: moves with it)
+	var u: Vector3 = site["dir"]
+	var f := u.cross(Vector3.UP if absf(u.y) < 0.9 else Vector3.RIGHT).normalized()
+	var at := u * (pl.radius + pl.shape.height(u))
+	var into: Dictionary = site.get("cave", site.get("dungeon", {}))
+	if not into.is_empty():   # (round its real opening: facing in along the passage)
+		var w: Vector3 = into["way"]
+		f = (w - u * w.dot(u)).normalized()
+		at = into["mouth"]
+	n.transform = Transform3D(Basis.looking_at(f, u), at)   # (planet-local: its child)
+	var stone := CosmosStation._mat(Color(0.45, 0.42, 0.38), 0.0, 0.9)
+	var dark := CosmosStation._mat(Color(0.01, 0.01, 0.01), 0.0, 1.0)
+	var red := CosmosStation._mat(Color(0.5, 0.1, 0.07), 0.0, 0.8)
+	var add := func(mesh: Mesh, mat: Material, at: Vector3, sc := Vector3.ONE) -> MeshInstance3D:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = mat
+		mi.position = at
+		mi.scale = sc
+		n.add_child(mi)
+		return mi
+	if site["kind"] == "cave":
+		var rock: Mesh = CosmosPlanet.rock_mesh()
+		var rm := CosmosStation._mat(Color(0.36, 0.32, 0.28), 0.0, 0.95)
+		for k in 7:   # (an arch of boulders round its opening)
+			var a := PI * k / 6.0
+			add.call(rock, rm, Vector3(cos(a) * 3.6, sin(a) * 3.2 - 0.6, 0.6), Vector3.ONE * (1.6 + 0.4 * sin(k * 2.0)))
+	else:
+		for sx in [-1.0, 1.0]:
+			add.call(CosmosStation._box(Vector3(1.0, 4.2, 1.0)), stone, Vector3(2.0 * sx, 2.1, 0))
+		add.call(CosmosStation._box(Vector3(5.4, 0.8, 1.2)), stone, Vector3(0, 4.6, 0))
+		for sx in [-1.0, 1.0]:   # (horns of consecration on the lintel)
+			add.call(CosmosStation._box(Vector3(0.35, 0.9, 0.35)), red, Vector3(0.7 * sx, 5.45, 0))
+		add.call(CosmosStation._box(Vector3(2.2, 0.3, 0.4)), red, Vector3(0, 5.1, 0))
+	return n
+
+
+func _cave_life(pl: CosmosPlanet, here: Vector3) -> void:
+	for e in dungeons_of(pl):
+		var site: Dictionary = e[0]
+		if not site.has("cave"):
+			continue
+		var cave: Dictionary = site["cave"]
+		var dmin := (cave["mouth"] as Vector3).distance_to(here)
+		for ch in cave["chambers"]:
+			dmin = minf(dmin, (ch[0] as Vector3).distance_to(here))
+		var key := _chest_key(pl, site)
+		if dmin < CAVE_NEAR and not _cave_live.has(key):
+			_cave_wake(pl, site, key)
+		elif dmin > CAVE_NEAR * 2.0 and _cave_live.has(key):
+			_cave_sleep(key)
+	for key in _cave_live.keys():   # (another world now)
+		if _cave_live[key]["pl"] != pl:
+			_cave_sleep(key)
+
+
+## The floor in a cave at planet-local `p` (in its air): planet-local.
+static func cave_floor(pl: CosmosPlanet, p: Vector3) -> Vector3:
+	return p.normalized() * (pl.radius + pl.shape.floor_below(p))
+
+
+## Its dead in its chambers - skeleton warriors, demons deeper in, a demon lord
+## by the chest in the deepest - and the chest.
+func _cave_wake(pl: CosmosPlanet, site: Dictionary, key: String) -> void:
+	var cave: Dictionary = site["cave"]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(site["seed"]) + 9
+	var chambers: Array = cave["chambers"]
+	var deepest := int(cave["deepest"])
+	var foes: Array = []
+	var chest_at := Vector3.ZERO
+	for k in chambers.size():
+		var c: Vector3 = chambers[k][0]
+		var cr: float = chambers[k][1]
+		var u := c.normalized()
+		var t1 := u.cross(Vector3.UP if absf(u.y) < 0.9 else Vector3.RIGHT).normalized()
+		if k == deepest:
+			chest_at = cave_floor(pl, c + t1 * cr * 0.3)
+		for j in rng.randi_range(1, 2):
+			var kind := "demon" if k == deepest and rng.randf() < 0.5 else "skeleton"
+			var at := cave_floor(pl, c + t1.rotated(u, rng.randf() * TAU) * cr * 0.4)
+			foes.append(_cave_foe(pl, at, kind, rng.randi(), false))
+	if not chambers.is_empty():
+		foes.append(_cave_foe(pl, cave_floor(pl, (chambers[deepest][0] as Vector3)), "demon", rng.randi(), true))
+	var looted: bool = key in CosmosGame.extra.get("looted", [])
+	var chest := _cave_chest(pl, chest_at, looted)
+	_cave_live[key] = {"pl": pl, "site": site, "foes": foes, "chest": chest, "at": chest_at, "open": looted}
+
+
+func _cave_sleep(key: String) -> void:
+	var e: Dictionary = _cave_live[key]
+	for x in e["foes"]:
+		if is_instance_valid(x):
+			x.queue_free()
+	if is_instance_valid(e["chest"]):
+		(e["chest"] as Node).queue_free()
+	_cave_live.erase(key)
+
+
+func _cave_foe(pl: CosmosPlanet, at: Vector3, kind: String, seed: int, boss: bool) -> CosmosNpc:
+	var npc := CosmosNpc.new()
+	npc.cosmos = self
+	npc.cave_foe(pl, seed, kind, boss)
+	world.add_child(npc)
+	npc.global_position = pl.to_global(at)
+	npcs.append(npc)
+	return npc
+
+
+## A bronze chest on a cave's floor (planet-local `at`), its lid up when it's been opened; a warm glow while it's shut.
+func _cave_chest(pl: CosmosPlanet, at: Vector3, open: bool) -> Node3D:
+	var n := Node3D.new()
+	n.name = "CaveChest"
+	pl.add_child(n)
+	var u := at.normalized()
+	var f := u.cross(Vector3.UP if absf(u.y) < 0.9 else Vector3.RIGHT).normalized()
+	n.transform = Transform3D(Basis.looking_at(f, u), at)   # (planet-local: its child)
+	var bronze := CosmosStation._mat(Color(0.55, 0.36, 0.14), 0.85, 0.35)
+	var body := MeshInstance3D.new()
+	body.mesh = CosmosStation._box(Vector3(1.1, 0.6, 0.7))
+	body.material_override = bronze
+	body.position = Vector3(0, 0.3, 0)
+	n.add_child(body)
+	var lid := MeshInstance3D.new()
+	lid.name = "Lid"
+	lid.mesh = CosmosStation._box(Vector3(1.14, 0.14, 0.74))
+	lid.material_override = bronze
+	n.add_child(lid)
+	_chest_lid(n, open)
+	return n
+
+
+func _chest_lid(n: Node3D, open: bool) -> void:
+	var lid := n.get_node("Lid") as Node3D
+	lid.transform = Transform3D(Basis(Vector3.RIGHT, -1.9), Vector3(0, 0.62, -0.35) + Basis(Vector3.RIGHT, -1.9) * Vector3(0, 0, 0.37)) if open else Transform3D(Basis(), Vector3(0, 0.67, 0))
+	var glow := n.get_node_or_null("Glow")
+	if not open and glow == null:
+		var l := OmniLight3D.new()
+		l.name = "Glow"
+		l.light_color = Color(1.0, 0.7, 0.3)
+		l.light_energy = 1.2
+		l.omni_range = 7.0
+		l.shadow_enabled = false
+		l.position = Vector3(0, 1.0, 0)
+		n.add_child(l)
+	elif open and glow:
+		glow.queue_free()
+
+
+## A shut cave chest within reach of you: its _cave_live entry, or {}.
+func cave_chest_here() -> Dictionary:
+	if walker == null or walker.deck != null:
+		return {}
+	for key in _cave_live:
+		var e: Dictionary = _cave_live[key]
+		if not e["open"] and e["pl"] == walker.planet and (e["pl"] as CosmosPlanet).to_global(e["at"] as Vector3).distance_to(walker.global_position) < 2.2:
+			return e
+	return {}
+
+
+func open_cave_chest() -> void:
+	var e := cave_chest_here()
+	if e.is_empty():
+		return
+	e["open"] = true
+	_chest_lid(e["chest"], true)
+	_loot(e["pl"], e["site"])
+
+
+func _dungeon_life(pl: CosmosPlanet, here: Vector3) -> void:
+	for e in dungeons_of(pl):
+		var site: Dictionary = e[0]
+		if not site.has("dungeon"):
+			continue
+		var dg: Dictionary = site["dungeon"]
+		var dist := minf((dg["mouth"] as Vector3).distance_to(here), (dg["centre"] as Vector3).distance_to(here))
+		var key := _chest_key(pl, site)
+		if dist < DUNGEON_NEAR and not _dungeon_live.has(key):
+			var d := CosmosDungeon.new()
+			d.setup(pl, site)
+			pl.add_child(d)   # (on its world: in its ground, under its gateway)
+			d.transform = dg["frame"]
+			_dungeon_live[key] = {"pl": pl, "site": site, "node": d, "foes": [], "woke": false}
+		elif dist > DUNGEON_NEAR * 1.7 and _dungeon_live.has(key):
+			_dungeon_sleep(key)
+	for key in _dungeon_live.keys():
+		var e: Dictionary = _dungeon_live[key]
+		if e["pl"] != pl:
+			_dungeon_sleep(key)
+		elif not e["woke"] and (e["node"] as CosmosDungeon).poll():
+			e["woke"] = true
+			_dungeon_wake(e)
+
+
+## Its dead: skeletons in the rooms, demons deeper in, the lord by the chest.
+func _dungeon_wake(e: Dictionary) -> void:
+	var d: CosmosDungeon = e["node"]
+	var site: Dictionary = e["site"]
+	d.chest_open = _chest_key(e["pl"], site) in CosmosGame.extra.get("looted", [])   # (once, ever: kept in the save)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(site["seed"]) + 9
+	var deepest := 0
+	for r in d.rooms:
+		deepest = maxi(deepest, int(r[1]))
+	for r in d.rooms:
+		var depth := int(r[1])
+		if depth == 0:
+			continue
+		var rect: Rect2 = r[0]
+		for k in rng.randi_range(1, 3):
+			var kind := "demon" if depth > deepest / 2 and rng.randf() < 0.45 else "skeleton"
+			e["foes"].append(_dungeon_foe(d, kind, Vector3(rng.randf_range(rect.position.x + 1.5, rect.end.x - 1.5), 0.0, rng.randf_range(rect.position.y + 1.5, rect.end.y - 1.5)), rng.randi(), false))
+	e["foes"].append(_dungeon_foe(d, "demon", d.chest_at + Vector3(0, 0, 2.5), rng.randi(), true))
+
+
+func _dungeon_sleep(key: String) -> void:
+	var e: Dictionary = _dungeon_live[key]
+	for x in e["foes"]:
+		if is_instance_valid(x):
+			x.queue_free()
+	if is_instance_valid(e["node"]):
+		if dungeon == e["node"]:
+			dungeon = null
+		(e["node"] as Node).queue_free()
+	_dungeon_live.erase(key)
+
+
+func _dungeon_foe(d: CosmosDungeon, kind: String, at: Vector3, seed: int, boss: bool) -> CosmosNpc:
+	var npc := CosmosNpc.new()
+	npc.cosmos = self
+	npc.foe_of(d, seed, kind, boss)
+	world.add_child(npc)
+	npc.global_position = d.to_global(at)
+	npcs.append(npc)
+	return npc
+
+
+## In a dungeon: the worlds' surfaces (their ground, seas, skies, towns, plants)
+## and the star not drawn - out of sight overhead; the dungeon and the carved
+## rock (its passage up) are.
+func _surface_shown(on: bool) -> void:
+	var door := Vector3.INF
+	if dungeon and is_instance_valid(dungeon):
+		door = dungeon.to_global(dungeon.exit_at)
+	for p: CosmosPlanet in planets:
+		for ch in p.get_children():
+			if ch is CosmosVoxels:   # (the carved rock: only by its doorway - the passage up; the rest behind its walls)
+				for mi in ch.get_children():
+					if mi is Node3D:
+						var keep: bool = on or (mi as Node3D).global_position.distance_to(door) < 24.0
+						if (mi as Node3D).visible != keep:
+							(mi as Node3D).visible = keep
+			elif ch is Node3D and not ch is CosmosDungeon and (ch as Node3D).visible != on:
+				(ch as Node3D).visible = on
+	if star:
+		star.visible = on
+
+
+## The sun's rays (CosmosGodRays): where it is on screen; how strong - in a world's air by
+## day, the sun ahead of you (on screen or near it), less under cloud, none under a storm;
+## golden low.
+func _god_rays(lp: CosmosPlanet, w: Dictionary, inside: bool) -> void:
+	if _rays == null or star == null or cam == null:
+		return
+	var k := 0.0
+	var e := 1.0
+	var sp := star.global_position
+	var to_sun := (sp - cam.global_position).normalized()
+	var facing := to_sun.dot(-cam.global_basis.z)
+	if lp and not inside and dungeon == null and facing > 0.05 and lp.atmo_radius > lp.radius:
+		var local := cam.global_position - lp.global_position
+		var near := 1.0 - smoothstep(0.3, 1.0, (local.length() - lp.radius) / (lp.atmo_radius - lp.radius))
+		e = local.normalized().dot(to_sun)
+		var uv := cam.unproject_position(sp) / get_viewport().get_visible_rect().size
+		var on := 1.0 - smoothstep(0.25, 0.7, maxf(maxf(-uv.x, uv.x - 1.0), maxf(-uv.y, uv.y - 1.0)))   # (the sun on screen, or not far off it)
+		k = 0.65 * near * smoothstep(-0.04, 0.1, e) * smoothstep(0.05, 0.45, facing) * on
+		k *= 1.0 - 0.55 * float(w.get("cover", 0.0)) - 0.4 * float(w.get("storm", 0.0)) - 0.3 * float(w.get("precip", 0.0))
+		_rays.sun_uv = uv
+	_rays.strength = maxf(k, 0.0)
+	_rays.tint = Color(1.0, 0.94, 0.82).lerp(Color(1.0, 0.6, 0.3), 1.0 - smoothstep(0.0, 0.35, e))
+
+
+## The weather's veil: rain, snow, ash falling round you close the distance in - a grey
+## wall of rain, a blizzard's whiteout, an ash storm's murk (the environment's fog).
+func _weather_fog(w: Dictionary, indoors: bool) -> void:
+	var p := 0.0 if indoors or weather_fx == null or weather_fx.sheltered else float(w.get("precip", 0.0))
+	var falls := str(w.get("falls", "rain"))
+	var storm := float(w.get("storm", 0.0))
+	var dens := p * (0.004 + 0.012 * storm) * (2.2 if falls == "snow" else (1.6 if falls == "ash" else 1.0))
+	var on := dens > 0.0004
+	if _env.fog_enabled != on:
+		_env.fog_enabled = on
+	if not on:
+		return
+	var col := Color(0.62, 0.65, 0.7) if falls == "rain" else (Color(0.85, 0.88, 0.93) if falls == "snow" else Color(0.38, 0.35, 0.32))
+	_env.fog_light_color = col * (0.35 + 0.65 * light.light_energy)
+	_env.fog_density = dens
+	_env.fog_sky_affect = 0.85
+	_env.fog_sun_scatter = 0.0
+
+
+## You on foot under the ground: down in what's carved (a cave, a tunnel, a pit) more
+## than a couple of metres under the ground's face.
+func _under_ground() -> bool:
+	if walker == null or walker.deck != null or walker.planet == null:
+		return false
+	var local := walker.planet.to_local(walker.global_position)
+	var sh := walker.planet.shape
+	return sh.carved_near(local) and sh.height(local.normalized()) - (local.length() - walker.planet.radius) > 2.0
+
+
+## The built dungeons round you (their walls: the camera's, your bolts', the sights').
+func dungeons_live() -> Array:
+	var out: Array = []
+	for key in _dungeon_live:
+		var d = _dungeon_live[key]["node"]
+		if is_instance_valid(d) and (d as CosmosDungeon).built:
+			out.append(d)
+	return out
+
+
+## The floor in a built dungeon under planet-local `local` (m above the radius),
+## or -INF if it's not in one - its own floors, walls and roof stand for the rock
+## there (the walker's floor, the camera: none of the carved ground's sums).
+func dungeon_floor(pl: CosmosPlanet, local: Vector3) -> float:
+	for d: CosmosDungeon in dungeons_live():
+		if d.planet == pl:
+			var dl: Vector3 = d.to_local(pl.to_global(local))
+			if d.inside(dl):
+				return (d.to_global(Vector3(dl.x, d.floor_top(dl), dl.z)) - pl.global_position).length() - pl.radius
+	return -INF
+
+
+## The dungeon you're in (its rooms, its corridors, its doorway), or null.
+func _dungeon_here() -> CosmosDungeon:
+	if walker == null or walker.deck != null:
+		return null
+	for d: CosmosDungeon in dungeons_live():
+		if d.planet == walker.planet and d.inside(d.to_local(walker.global_position)):
+			return d
+	return null
+
+
+## A cave's or dungeon's chest, by its world and its seed (CosmosGame.extra "looted").
+static func _chest_key(pl: CosmosPlanet, site: Dictionary) -> String:
+	return "%s:%d" % [str(pl.rec.get("name", pl.name)), int(site.get("seed", 0))]
+
+
+## The chest in its deepest room: drachmas, once.
+func open_dungeon_chest() -> void:
+	var d := dungeon_chest_here()
+	if d == null:
+		return
+	d.chest_open = true
+	_loot(d.planet, d.site)
+
+
+## The dungeon whose shut chest is within reach of you, or null.
+func dungeon_chest_here() -> CosmosDungeon:
+	if walker == null or walker.deck != null:
+		return null
+	for d: CosmosDungeon in dungeons_live():
+		var hl := d.to_local(walker.global_position)
+		if not d.chest_open and absf(hl.y - d.chest_at.y) < 2.0 and Vector2(hl.x - d.chest_at.x, hl.z - d.chest_at.z).length() < 2.2:
+			return d
+	return null
+
+
+## A chest's drachmas, once ever (its key in the save's "looted").
+func _loot(pl: CosmosPlanet, site: Dictionary) -> void:
+	var looted: Array = CosmosGame.extra.get("looted", [])
+	looted.append(_chest_key(pl, site))
+	CosmosGame.extra["looted"] = looted
+	var dr := 800 + _life_rng.randi_range(0, 1200)
+	if str(site.get("kind", "")) == "dungeon":
+		dr *= 2
+	CosmosGame.data.add_credits(dr)
+	hud.flash("The chest: %d drachmas" % dr, 4.0)

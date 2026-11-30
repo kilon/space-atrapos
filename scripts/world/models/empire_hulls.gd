@@ -90,7 +90,7 @@ static func _meshes(emp: String, big: bool, v: int) -> Array:
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out[0])
 		m.set_meta("verts", out[0][Mesh.ARRAY_VERTEX])   # (its shape, for the rooms inside it: CosmosNpcInterior)
-		LodKit.later(m, [out[0]])   # (its levels of detail - LodKit)
+		LodKit.later(m, [out[0]], 0, true)   # (its levels of detail, morphing - LodKit, LodMorph)
 		e["mesh"] = m
 		if not (out[1][Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
 			var g := ArrayMesh.new()
@@ -139,6 +139,7 @@ static func place(root: Node3D, empire: String, kind: String, reach: float, seed
 	body.mesh = ms[0]
 	body.material_override = EmpireKit.mat("hull", emp)
 	holder.add_child(body)
+	LodDriver.bind(body)   # (its levels' slide measured from its box)
 	if ms[1] != null:
 		var gl := MeshInstance3D.new()
 		gl.mesh = ms[1]

@@ -57,6 +57,27 @@ const LOOKS := {
 static var _mats := {}
 
 
+## The empires' look board (Morpheas's "Empire looks" entry; any thread): a wall of panels,
+## one a zone - paint, accent, iron, steel, gold, lamps, a screen, leather, cloth, wood, the
+## hazard band - the frieze along its top, the roundel (its emblem) and a banner on it,
+## an armoured loft and a crate before it. {arrays}.
+static func build(_seed: int, _params: Dictionary) -> Dictionary:
+	var m := Mesher.new()
+	var zones := [MAIN, ACCENT, ACCENT2, IRON, STEEL, GOLD, LAMP, SCREEN, LEATHER, CLOTH, WOOD, HAZARD]
+	var w := 1.6
+	var x0 := -w * (zones.size() - 1) * 0.5
+	m.box(Vector3(w * zones.size() + 0.6, 6.4, 0.3), Transform3D(Basis.IDENTITY, Vector3(0, 3.2, -0.25)), IRON)
+	for i in zones.size():
+		m.panel(Vector3(x0 + i * w, 1.2, -0.09), Vector3(w * 0.45, 0, 0), Vector3(0, -1.0, 0), zones[i], Vector3(0, 0, 1))
+	m.panel(Vector3(0, 5.6, -0.09), Vector3(w * zones.size() * 0.5, 0, 0), Vector3(0, -0.45, 0), FRIEZE, Vector3(0, 0, 1), 1.0)
+	m.disc(Vector3(-2.5, 3.6, -0.08), Vector3(0, 0, 1), Vector3.UP, 1.2, ROUNDEL, 40)
+	m.panel(Vector3(2.5, 3.6, -0.09), Vector3(0.8, 0, 0), Vector3(0, -1.3, 0), BANNER, Vector3(0, 0, 1))
+	m.loft([[1.0, 0.5, 1.1, 0.3, 0.15], [3.0, 0.9, 1.6, 0.2, 0.25], [5.0, 0.6, 1.2, 0.3, 0.15]], func(_k: int, f: int) -> int: return ACCENT if f == TOP else MAIN)
+	crate(m, Vector3(5.5, 0, 1.6), Vector3(1.2, 0.88, 1.3))
+	crate(m, Vector3(7.0, 0, 1.6), Vector3(1.2, 0.88, 1.3), true)
+	return {"arrays": m.arrays()}
+
+
 static func look(empire: String) -> Dictionary:
 	return LOOKS.get(empire, LOOKS[""])
 

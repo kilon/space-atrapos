@@ -787,13 +787,14 @@ func _bake_poll() -> void:
 	_bake_task = -1
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _bake_out)
-	LodKit.later(mesh, [_bake_out])   # (its levels of detail: a far station a fraction of its triangles - LodKit)
+	LodKit.later(mesh, [_bake_out], 0, true)   # (its levels of detail, morphing: a far station a fraction of its triangles - LodKit, LodMorph)
 	_bake_out = []
 	var mi := MeshInstance3D.new()
 	mi.name = "Body"
 	mi.mesh = mesh
 	mi.material_override = EmpireKit.mat("station", _emp)
 	add_child(mi)
+	LodDriver.bind(mi)   # (its levels' slide measured from its box)
 
 
 func _exit_tree() -> void:

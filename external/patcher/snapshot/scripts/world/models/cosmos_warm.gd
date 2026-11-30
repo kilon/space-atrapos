@@ -106,7 +106,7 @@ func _ready() -> void:
 		_queue.append(_text)
 		return
 	_queue.append(_sky)
-	for f in [_terrain, _water, _atmosphere, _clouds, _weather, _gas, _ring, _star, _glow, _gate, _engine, _fx, _fx_smoke, _fx_debris, _rocks, _deposit, _minoan, _flora, _creature, _veins, _underwater, _hulls, _walker, _pirate, _citizen, _town, _roads, _loot, _builds, _maps, _text]:
+	for f in [_terrain, _water, _atmosphere, _clouds, _weather, _gas, _ring, _star, _glow, _gate, _engine, _fx, _fx_smoke, _fx_debris, _rocks, _deposit, _minoan, _flora, _creature, _veins, _underwater, _hulls, _walker, _pirate, _citizen, _town, _roads, _loot, _builds, _maps, _morpheas, _text]:
 		_queue.append(f)
 
 
@@ -241,6 +241,29 @@ func _put(mesh: Mesh, mat: Material, at := Vector3.ZERO, shadow := false) -> Mes
 	return mi
 
 
+## `mesh` in the morphing levels' vertex layout (LodMorph: CUSTOM2, CUSTOM3 - zero here,
+## a level of detail too), its node bound as LodDriver binds the big models' (their
+## instance uniforms).
+func _morph_put(mesh: Mesh, mat: Material, at: Vector3, shadow := true) -> MeshInstance3D:
+	var a := mesh.surface_get_arrays(0)
+	var nv := (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var z := PackedByteArray()
+	z.resize(nv * 8)
+	a[Mesh.ARRAY_CUSTOM2] = z
+	a[Mesh.ARRAY_CUSTOM3] = z
+	var fmt := LodMorph.FMT
+	if a[Mesh.ARRAY_CUSTOM0] != null:
+		fmt |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	var lods := {}
+	if a[Mesh.ARRAY_INDEX] != null and (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() >= 6:
+		lods[0.001] = (a[Mesh.ARRAY_INDEX] as PackedInt32Array).slice(0, 3)
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], lods, fmt)
+	var mi := _put(m, mat, at, shadow)
+	LodDriver.bind(mi)
+	return mi
+
+
 func _shader(path: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load(path)
@@ -275,8 +298,25 @@ func _terrain() -> void:
 		st.set_uv(Vector2(1.0, 0.0))
 		st.add_vertex(v)
 	st.index()
-	var mi := _put(st.commit(), _shader("res://shaders/world/terrain.gdshader"), Vector3.ZERO, true)
+	var mi := _put(st.commit(), _shader("res://shaders/world/terrain.gdshader"), Vector3.ZERO, true)   # (the carved ground's chunks)
 	mi.set_instance_shader_parameter("patch_info", Vector4(0, 0, 1000, 0))
+	# (and with the geomorph's channels - CosmosPlanet.MORPH_FMT: a layout of its own)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-1, -1, 0), Vector3(1, 1, 0), Vector3(1, -1, 0)])
+	arr[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK])
+	arr[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(1, 0), Vector2(1, 0), Vector2(1, 0)])
+	var c0 := PackedFloat32Array()
+	c0.resize(12)
+	var c1 := PackedFloat32Array()
+	c1.resize(12)
+	arr[Mesh.ARRAY_CUSTOM0] = c0
+	arr[Mesh.ARRAY_CUSTOM1] = c1
+	arr[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2])
+	var pm := ArrayMesh.new()
+	pm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, CosmosPlanet.MORPH_FMT)
+	var pmi := _put(pm, _shader("res://shaders/world/terrain.gdshader"), Vector3(0.5, 0, 0), true)
+	pmi.set_instance_shader_parameter("patch_info", Vector4(0, 0, 1000, 0))
 
 
 func _water() -> void:
@@ -397,6 +437,10 @@ func _minoan() -> void:
 	_put(mesh, EmpireKit.cut_mat(EmpireKit.mat("hull")), Vector3(-0.3, 0.4, 0.3), true)   # (a trader's hull with its doorway: CosmosNpcInterior)
 	_put(mesh, EmpireKit.mat("inside"), Vector3(0.6, 0.4, 0))
 	_put(mesh, EmpireKit.mat("station"), Vector3(0, 0.4, -0.5), true)
+	# (the big models' morphing levels of detail - LodMorph: another vertex layout)
+	_morph_put(mesh, EmpireKit.mat("hull"), Vector3(-0.6, 0.1, 0))
+	_morph_put(mesh, EmpireKit.cut_mat(EmpireKit.mat("hull")), Vector3(-0.3, 0.1, 0.3))
+	_morph_put(mesh, EmpireKit.mat("station"), Vector3(0, 0.1, -0.5))
 	_put(mesh, EmpireKit.glass(), Vector3(-0.6, -0.4, 0))
 	_put(BoxMesh.new(), EmpireKit.zone_mat(EmpireKit.STEEL), Vector3(0.6, -0.4, 0))
 	_put(SphereMesh.new(), EmpireKit.holo(), Vector3(0, 0, 0.5))
@@ -452,6 +496,25 @@ func _flora() -> void:
 	imi.multimesh = im
 	imi.material_override = lmat
 	_vp.add_child(imi)
+	# (the trees' level meshes: their parts' anchors and timings in CUSTOM0 - another vertex layout)
+	var oa := CosmosFlora.warm_arrays()
+	var ocu := PackedFloat32Array()
+	ocu.resize((oa[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 4)
+	oa[Mesh.ARRAY_CUSTOM0] = ocu
+	var om := ArrayMesh.new()
+	om.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, oa, [], {}, FloraLods.FMT)
+	var omm := MultiMesh.new()
+	omm.transform_format = MultiMesh.TRANSFORM_3D
+	omm.use_custom_data = true
+	omm.mesh = om
+	omm.instance_count = 1
+	omm.set_instance_transform(0, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.4), Vector3(-0.5, 0.5, 0.5)))
+	omm.set_instance_custom_data(0, Color(1.0, 1000.0, 0.0, 0.0))
+	var ommi := MultiMeshInstance3D.new()
+	ommi.multimesh = omm
+	ommi.material_override = lmat
+	ommi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_vp.add_child(ommi)
 
 
 func _veins() -> void:
@@ -474,6 +537,16 @@ func _hulls() -> void:
 	_put(BoxMesh.new(), CosmosStation._mat(Color(0.6, 0.6, 0.65), 0.55, 0.45), Vector3(-0.5, -0.5, 0), true)
 	_put(BoxMesh.new(), CosmosStation._mat(Color(1, 0.8, 0.5), 0.0, 0.5, Color(1, 0.8, 0.5) * 3.0), Vector3(0, 0.5, 0), true)
 	_put(TorusMesh.new(), CosmosStation._mat(Color(0.5, 0.5, 0.55), 0.7, 0.4), Vector3(0, -0.5, 0), true)
+	# A space monster's (monster.gdshader: its sway in CUSTOM0; its levels morphing - LodMorph).
+	var mm := ShaderMaterial.new()
+	mm.shader = CosmosMonster.SHADER
+	var ma := BoxMesh.new().get_mesh_arrays()
+	var c0 := PackedFloat32Array()
+	c0.resize((ma[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 4)
+	ma[Mesh.ARRAY_CUSTOM0] = c0
+	var bm := ArrayMesh.new()
+	bm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ma, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	_morph_put(bm, mm, Vector3(0.5, -0.5, 0))
 
 
 func _walker() -> void:
@@ -563,6 +636,7 @@ func _citizen() -> void:
 func _town() -> void:
 	# The towns' buildings (one shader: their palette as parameters).
 	_put(BoxMesh.new(), CosmosTown.material("minoa"), Vector3(-1.5, 0, 0), true).set_instance_shader_parameter("lamp_lit", 1.0)
+	_morph_put(BoxMesh.new(), CosmosTown.material("minoa"), Vector3(-1.5, 0.5, 0)).set_instance_shader_parameter("lamp_lit", 1.0)   # (their blocks' morphing levels - LodMorph)
 	# Their lamps' glows on the ground by night (TownLamps: added on, unshaded).
 	_put(QuadMesh.new(), TownLamps.pool_material(), Vector3(1.5, 0, 0)).set_instance_shader_parameter("lamp_lit", 1.0)
 
@@ -670,3 +744,12 @@ func _roads() -> void:
 ## The loot of the dead (CosmosLoot: the pouch).
 func _loot() -> void:
 	_put(CosmosLoot.mesh(), CosmosLoot.material(), Vector3(0.8, -0.6, 0))
+
+
+## Morpheas's preview (Talos): its studio's ground, a picked part's light, the paused
+## build's partial mesh - and your own assets' plain materials (CustomAssets).
+func _morpheas() -> void:
+	var i := 0
+	for m in MorpheasView.studio_materials() + CustomAssets.plain_materials():
+		_put(BoxMesh.new(), m, Vector3(-0.8 + i * 0.25, 0.8, 0), i == 0)
+		i += 1

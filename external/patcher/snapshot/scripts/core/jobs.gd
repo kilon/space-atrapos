@@ -10,12 +10,19 @@ extends RefCounted
 ## hundreds of thousands of vertices - held the main thread back (the page's one
 ## memory allocator, its lock), the game at ~40 frames a second for ten seconds as
 ## it came in; one at a time it stays at 60. A job waited for (wait) starts at once.
+##
+## A job whose result isn't wanted any more (its owner leaving the tree) is let go with
+## drop(), not waited for: a wait on one still queued blocks till the pool reaches it
+## (a town's build: a gate jump's 360 ms frame) - it's collected once it's done. Its
+## function then writes only into what it captured (a holder Dictionary), never into
+## its owner, which may be gone.
 
 static var _n := 0
 static var _jobs := {}         # id -> {task: pool task (-1: not started), f, name}
 static var _queue: Array = []  # (a browser) ids not started yet, in order
 static var _running := -1      # (a browser) the one started from the queue
 static var _hooked := false
+static var _dropped: Array = []   # ids let go (drop): collected once done
 
 
 ## A job (as WorkerThreadPool.add_task): its id.
@@ -26,11 +33,40 @@ static func add(f: Callable, high_priority := false, description := "") -> int:
 		return _n
 	_jobs[_n] = {"task": -1, "f": f, "name": description}
 	_queue.append(_n)
+	_hook()
+	_pump()
+	return _n
+
+
+static func _hook() -> void:
 	if not _hooked:
 		_hooked = true
 		(Engine.get_main_loop() as SceneTree).process_frame.connect(_pump)
-	_pump()
-	return _n
+
+
+## Let go: its result not wanted - not waited for now (it may still be queued); collected
+## once done (each frame's _pump). One not started yet (a browser's queue) never runs.
+static func drop(id: int) -> void:
+	var j = _jobs.get(id)
+	if j == null:
+		return
+	if int(j["task"]) < 0:   # (still in a browser's queue: never started)
+		_queue.erase(id)
+		_jobs.erase(id)
+		return
+	if WorkerThreadPool.is_task_completed(int(j["task"])):
+		wait(id)
+		return
+	_dropped.append(id)
+	_hook()
+
+
+## Every job let go, waited for (leaving the game: no task left in the pool).
+static func finish_dropped() -> void:
+	var all := _dropped.duplicate()
+	_dropped.clear()
+	for id in all:
+		wait(id)
 
 
 ## Done (as WorkerThreadPool.is_task_completed) - collect it with wait().
@@ -56,8 +92,14 @@ static func wait(id: int) -> void:
 		_pump()
 
 
-## (A browser, each frame) The next job started once the last is done.
+## (Each frame) The jobs let go collected once done; (a browser) the next job started once the last is done.
 static func _pump() -> void:
+	if not _dropped.is_empty():
+		var gone: Array = _dropped.filter(func(id): return not _jobs.has(id) or WorkerThreadPool.is_task_completed(int(_jobs[id]["task"])))
+		for id in gone:
+			_dropped.erase(id)
+		for id in gone:
+			wait(id)
 	if _running >= 0:
 		var r = _jobs.get(_running)
 		if r != null and not WorkerThreadPool.is_task_completed(int(r["task"])):

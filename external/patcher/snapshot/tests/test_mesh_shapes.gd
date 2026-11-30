@@ -134,7 +134,7 @@ func test_booleans() -> void:
 	check(ed.boolean("difference"), "started on a worker")
 	check(ed.shape_tools.busy, "working")
 	var frames := 0
-	for i in 600:
+	for i in patience(600):   # (a wait: longer under load)
 		if not ed.shape_tools.busy:
 			break
 		frames += 1
@@ -260,7 +260,7 @@ func test_browser() -> void:
 	# double-click: added (on a worker)
 	var n0: int = ed.parts().size()
 	br.list.item_activated.emit(0)
-	for i in 120:
+	for i in patience(120):   # (a wait: longer under load)
 		if ed.parts().size() > n0:
 			break
 		await tree.process_frame
@@ -270,7 +270,7 @@ func test_browser() -> void:
 	var at: Vector3 = ed.shape_tools.drop_point(ed.view.size * 0.5)
 	check(at != Vector3.INF, "dropped somewhere (%s)" % at)
 	ed._drop_shape(ed.view.size * 0.5, {"mesh_shape": "cone"})
-	for i in 120:
+	for i in patience(120):   # (a wait: longer under load)
 		if ed.parts().size() > n0 + 1:
 			break
 		await tree.process_frame

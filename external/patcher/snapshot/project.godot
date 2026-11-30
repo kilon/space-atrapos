@@ -54,6 +54,13 @@ textures/vram_compression/import_etc2_astc=true
 rendering_device/driver.windows="d3d12"
 environment/defaults/default_clear_color=Color(0.02, 0.025, 0.05, 1)
 
+[shader_globals]
+
+lod_g={
+"type": "float",
+"value": 0.0
+}
+
 [threading]
 
 worker_pool/low_priority_thread_ratio=0.6

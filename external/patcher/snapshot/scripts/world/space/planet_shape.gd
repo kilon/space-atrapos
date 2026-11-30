@@ -108,98 +108,105 @@ const SHELF := 0.21         # a sea's floor: how fast it drops off away from its
 ## The shape of a planet record ({type, template, variant, size, seed}).
 static func of(rec: Dictionary, with_caves := true) -> PlanetShape:
 	var s := PlanetShape.new()
-	s.look = PlanetGen.generate(str(rec.get("template", "barren")), int(rec.get("variant", 0)))
-	_empire_tint(s.look, Galaxy.owner_of(str(rec.get("system", Galaxy.HOME))), str(rec.get("type", "moon")))
-	s.radius = float(rec.get("size", 500.0)) * SIZE_TO_R
+	s.setup(rec, with_caves)
+	return s
+
+
+## Its ground from a planet record (of): the noises seeded and tuned by its type and look
+## (Morpheas's "Planet ground" entry makes a copy's own with this).
+func setup(rec: Dictionary, with_caves := true) -> void:
+	look = PlanetGen.generate(str(rec.get("template", "barren")), int(rec.get("variant", 0)))
+	_empire_tint(look, Galaxy.owner_of(str(rec.get("system", Galaxy.HOME))), str(rec.get("type", "moon")))
+	radius = float(rec.get("size", 500.0)) * SIZE_TO_R
 	var type := str(rec.get("type", "moon"))
-	s.kind = "gas" if int(s.look.get("mode", 0)) == 1 or type == "gas_giant" else "rocky"
+	kind = "gas" if int(look.get("mode", 0)) == 1 or type == "gas_giant" else "rocky"
 	var seed := int(rec.get("seed", 1))
-	var ts := float(s.look.get("terrain_scale", 2.2))
-	s.ridges = float(s.look.get("ridges", 0.5))
-	s.craters = float(s.look.get("craters", 0.0))
-	s.amp = s.radius * (0.022 + 0.012 * s.ridges)
-	var wl := float(s.look.get("water_level", -1.0))
+	var ts := float(look.get("terrain_scale", 2.2))
+	ridges = float(look.get("ridges", 0.5))
+	craters = float(look.get("craters", 0.0))
+	amp = radius * (0.022 + 0.012 * ridges)
+	var wl := float(look.get("water_level", -1.0))
 	match type:
 		"ocean":
-			s.sea = 1
+			sea = 1
 		"ice":
-			s.sea = 2
+			sea = 2
 		"volcanic":
-			s.sea = 3
+			sea = 3
 			wl = 0.42
 		_:
-			s.sea = 1 if wl > 0.0 else 0
-	s.shift = (wl - 0.5) * 0.9 if s.sea > 0 else -0.25
+			sea = 1 if wl > 0.0 else 0
+	shift = (wl - 0.5) * 0.9 if sea > 0 else -0.25
 	var tk: Array = TERRAIN.get(type, [0.8, 0.8, 0.6])
-	s.mountains = float(tk[0]) * (0.75 + 0.5 * s.ridges)
-	s.valleys = float(tk[1])
-	s.canyons = float(tk[2])
-	for n: FastNoiseLite in [s._cont, s._ridge, s._mid, s._fine, s._crater, s._belt, s._valley, s._canyon]:
+	mountains = float(tk[0]) * (0.75 + 0.5 * ridges)
+	valleys = float(tk[1])
+	canyons = float(tk[2])
+	for n: FastNoiseLite in [_cont, _ridge, _mid, _fine, _crater, _belt, _valley, _canyon]:
 		n.seed = seed
 		seed = seed * 7919 + 13
-	s._cont.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	s._cont.frequency = ts * 0.5
-	s._cont.fractal_type = FastNoiseLite.FRACTAL_FBM
-	s._cont.fractal_octaves = 7
-	s._cont.fractal_gain = 0.45
-	s._cont.domain_warp_enabled = true
-	s._cont.domain_warp_amplitude = 0.08 + 0.18 * float(s.look.get("warp", 0.5))
-	s._cont.domain_warp_frequency = ts * 0.35
+	_cont.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_cont.frequency = ts * 0.5
+	_cont.fractal_type = FastNoiseLite.FRACTAL_FBM
+	_cont.fractal_octaves = 7
+	_cont.fractal_gain = 0.45
+	_cont.domain_warp_enabled = true
+	_cont.domain_warp_amplitude = 0.08 + 0.18 * float(look.get("warp", 0.5))
+	_cont.domain_warp_frequency = ts * 0.35
 	# (the warp's own octaves: two, doubling - its defaults, five at x6 each,
 	# warp the ground by tens of metres every 17 m: a field of needles)
-	s._cont.domain_warp_fractal_octaves = 2
-	s._cont.domain_warp_fractal_lacunarity = 2.0
-	s._cont.domain_warp_fractal_gain = 0.5
-	s._ridge.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	s._ridge.frequency = ts * 0.8
-	s._ridge.fractal_type = FastNoiseLite.FRACTAL_RIDGED
-	s._ridge.fractal_octaves = 5
-	s._ridge.fractal_gain = 0.45
-	s._mid.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	s._mid.frequency = 1.0 / 240.0          # (metres) hills between the big octaves
-	s._mid.fractal_type = FastNoiseLite.FRACTAL_FBM
-	s._mid.fractal_octaves = 3
-	s._fine.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	s._fine.frequency = 1.0 / 18.0          # (metres) the ground underfoot
-	s._fine.fractal_type = FastNoiseLite.FRACTAL_FBM
-	s._fine.fractal_octaves = 2
-	s._crater.noise_type = FastNoiseLite.TYPE_CELLULAR
-	s._crater.cellular_return_type = FastNoiseLite.RETURN_DISTANCE
-	s._crater.cellular_distance_function = FastNoiseLite.DISTANCE_EUCLIDEAN
-	s._crater.cellular_jitter = 0.85
-	s._crater.frequency = float(s.look.get("crater_scale", 2.5)) * 2.2
-	s._crater.fractal_type = FastNoiseLite.FRACTAL_NONE
-	s._crumble.seed = s._crater.seed + 7
-	s._belt.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	s._belt.frequency = ts * 0.42
-	s._belt.fractal_type = FastNoiseLite.FRACTAL_FBM
-	s._belt.fractal_octaves = 2
-	s._belt.fractal_gain = 0.35
-	s._valley.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	s._valley.frequency = 1.0 / 1500.0
-	s._valley.fractal_type = FastNoiseLite.FRACTAL_FBM
-	s._valley.fractal_octaves = 3
-	s._valley.fractal_gain = 0.4
-	s._canyon.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	s._canyon.frequency = 1.0 / 1100.0
-	s._canyon.fractal_type = FastNoiseLite.FRACTAL_FBM
-	s._canyon.fractal_octaves = 2
-	s._canyon.fractal_gain = 0.3
-	s._canyon.domain_warp_enabled = true
-	s._canyon.domain_warp_amplitude = 160.0
-	s._canyon.domain_warp_frequency = 1.0 / 700.0
-	s._canyon.domain_warp_fractal_octaves = 1
-	s._crumble.frequency = 0.55
-	s._crumble.fractal_octaves = 2
-	if s.kind == "rocky":
-		s._make_abysses(int(rec.get("seed", 1)) * 13 + 5)
-		s.cave_seed = int(rec.get("seed", 1)) * 29 + 11
-		s.dungeon_seed = int(rec.get("seed", 1)) * 17 + 3   # (the old sites' seed: Cosmos.dungeons_of's)
+	_cont.domain_warp_fractal_octaves = 2
+	_cont.domain_warp_fractal_lacunarity = 2.0
+	_cont.domain_warp_fractal_gain = 0.5
+	_ridge.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_ridge.frequency = ts * 0.8
+	_ridge.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	_ridge.fractal_octaves = 5
+	_ridge.fractal_gain = 0.45
+	_mid.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_mid.frequency = 1.0 / 240.0          # (metres) hills between the big octaves
+	_mid.fractal_type = FastNoiseLite.FRACTAL_FBM
+	_mid.fractal_octaves = 3
+	_fine.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	_fine.frequency = 1.0 / 18.0          # (metres) the ground underfoot
+	_fine.fractal_type = FastNoiseLite.FRACTAL_FBM
+	_fine.fractal_octaves = 2
+	_crater.noise_type = FastNoiseLite.TYPE_CELLULAR
+	_crater.cellular_return_type = FastNoiseLite.RETURN_DISTANCE
+	_crater.cellular_distance_function = FastNoiseLite.DISTANCE_EUCLIDEAN
+	_crater.cellular_jitter = 0.85
+	_crater.frequency = float(look.get("crater_scale", 2.5)) * 2.2
+	_crater.fractal_type = FastNoiseLite.FRACTAL_NONE
+	_crumble.seed = _crater.seed + 7
+	_belt.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_belt.frequency = ts * 0.42
+	_belt.fractal_type = FastNoiseLite.FRACTAL_FBM
+	_belt.fractal_octaves = 2
+	_belt.fractal_gain = 0.35
+	_valley.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_valley.frequency = 1.0 / 1500.0
+	_valley.fractal_type = FastNoiseLite.FRACTAL_FBM
+	_valley.fractal_octaves = 3
+	_valley.fractal_gain = 0.4
+	_canyon.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_canyon.frequency = 1.0 / 1100.0
+	_canyon.fractal_type = FastNoiseLite.FRACTAL_FBM
+	_canyon.fractal_octaves = 2
+	_canyon.fractal_gain = 0.3
+	_canyon.domain_warp_enabled = true
+	_canyon.domain_warp_amplitude = 160.0
+	_canyon.domain_warp_frequency = 1.0 / 700.0
+	_canyon.domain_warp_fractal_octaves = 1
+	_crumble.frequency = 0.55
+	_crumble.fractal_octaves = 2
+	if kind == "rocky":
+		_make_abysses(int(rec.get("seed", 1)) * 13 + 5)
+		cave_seed = int(rec.get("seed", 1)) * 29 + 11
+		dungeon_seed = int(rec.get("seed", 1)) * 17 + 3   # (the old sites' seed: Cosmos.dungeons_of's)
 		if with_caves:   # (else: make_caves on a worker - CosmosPlanet; its lakes and rivers first, PlanetWater)
-			s.water = PlanetWater.make(s)
-			s.make_caves()
-			s.merge_caves()
-	return s
+			var me: Variant = self   # (untyped: Morpheas's copy of this class isn't a PlanetShape)
+			water = PlanetWater.make(me)
+			make_caves()
+			merge_caves()
 
 
 # --- Abysses and caves --------------------------------------------------------------------

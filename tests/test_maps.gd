@@ -294,7 +294,7 @@ func test_planet_map_page() -> void:
 	check_lt((Time.get_ticks_usec() - t0) / 1000.0, 8.0, "opening it (ms: the globe made on a worker)")
 	var v: Node = page._view
 	var pid := str(rec["id"])
-	for i in 600:
+	for i in patience(600):   # (a wait: longer under load)
 		await tree.process_frame
 		if PlanetMapPage._meshes.has(pid):
 			break
@@ -334,7 +334,7 @@ func test_planet_map_page() -> void:
 	page.open_plan("town:0", true)
 	check(page.plan_shown(), "a visited town: its plan")
 	var key: String = PlanetMapPage.plan_key(pid, s)
-	for i in 600:
+	for i in patience(600):   # (a wait: longer under load)
 		await tree.process_frame
 		if PlanetMapPage.plan_texture(key) != null:
 			break
@@ -421,7 +421,7 @@ func test_planet_map_roads() -> void:
 	var v: Node = page._view
 	var pid := str(rec["id"])
 	var key := CosmosRoads.key_of(rec)
-	for i in 1200:
+	for i in patience(1200):   # (a wait: longer under load)
 		await tree.process_frame
 		if PlanetMapPage._meshes.has(pid) and not v.road_lines.is_empty():
 			break

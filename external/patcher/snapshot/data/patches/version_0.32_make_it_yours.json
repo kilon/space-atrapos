@@ -3,7 +3,7 @@
  "id": "0.32",
  "title": "Make it yours",
  "date": "2026-11-24",
- "summary": "Version 0.32 puts the game's own tools in your hands: everything in it can be changed - while it runs, in Talos, or in mods of your own - and the changes are shared as easily as they are made. Patch 0023 opened the whole game to change: mods that replace or merge into any of its files and a Mod Editor to make them; a full mesh editor in Talos (edit mode, 120 editable shapes, booleans, a knife, loop cuts, curve deform, materials, saves kept as overrides with variants, parts bound to a character's skeleton); an animation editor; particle effects as data with an Effects editor; and the Live Editor (F10), which edits anything in the world while the game runs. It also moved Patch Notes to the title screen, put a tooltip on every control, smoothed turning and animation, slung the rifle on the back and started the browser build in 6-7 seconds. Then curve modeling (patch 0024). Then ECurves (patch 0025): every model an ECurve object, fast enough for a whole character. Then quads along the edges (patch 0026): bakes in quads that follow their edges, and settings that fit. Then joined solids (patch 0027). Then clean topology (patch 0028). Then living worlds (patch 0029). Then turning worlds (patch 0030). Then pilots and the law (patch 0031).",
+ "summary": "Version 0.32 puts the game's own tools in your hands: everything in it can be changed - while it runs, in Talos, or in mods of your own - and the changes are shared as easily as they are made. Patch 0023 opened the whole game to change: mods that replace or merge into any of its files and a Mod Editor to make them; a full mesh editor in Talos (edit mode, 120 editable shapes, booleans, a knife, loop cuts, curve deform, materials, saves kept as overrides with variants, parts bound to a character's skeleton); an animation editor; particle effects as data with an Effects editor; and the Live Editor (F10), which edits anything in the world while the game runs. It also moved Patch Notes to the title screen, put a tooltip on every control, smoothed turning and animation, slung the rifle on the back and started the browser build in 6-7 seconds. Then curve modeling (patch 0024). Then ECurves (patch 0025): every model an ECurve object, fast enough for a whole character. Then quads along the edges (patch 0026): bakes in quads that follow their edges, and settings that fit. Then joined solids (patch 0027). Then clean topology (patch 0028). Then living worlds (patch 0029). Then turning worlds (patch 0030). Then pilots and the law (patch 0031). Then morpheas and finer worlds (patch 0032).",
  "patches": [
   "0023",
   "0024",
@@ -13,7 +13,8 @@
   "0028",
   "0029",
   "0030",
-  "0031"
+  "0031",
+  "0032"
  ],
  "steps": [
   {
@@ -1074,8 +1075,103 @@
   },
   {
    "patch": "0031",
-   "title": "Patch 0031 - Pilots and the law",
-   "text": "The pad ships' pilots walk a round of the town and back - up the ramp, into their captain's chair - before they lift off; no more walking on the spot or appearing aboard. Trespass aboard one and its pilot tells you to leave; stay, and the town's guard walks you out by the arm with a warning; caught again, the empire fines you, and till it's paid none of its stations or cities will deal with you - pay at a harbour office or a logistics house.",
+   "title": "Pilots and the law",
+   "text": "Pilots who walk a round of the town and back to their seats; trespassing aboard their ships - warned, walked out by the guard, then fined across the empire, its stations and cities refusing you till it's paid; and a logistics house in every city for courier crates and courier jobs.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      45
+     ],
+     "text": "PILOTS AND THE LAW",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      120,
+      290,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "pilots: a round,\nback to the seat",
+     "size": 18,
+     "delay": 0.2
+    },
+    {
+     "t": "box",
+     "rect": [
+      355,
+      120,
+      290,
+      90
+     ],
+     "stroke": "purple",
+     "label": "trespass: warned,\nwalked out",
+     "size": 18,
+     "delay": 0.4
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      120,
+      290,
+      90
+     ],
+     "stroke": "gold",
+     "label": "caught again:\na fine to pay",
+     "size": 18,
+     "delay": 0.6
+    },
+    {
+     "t": "box",
+     "rect": [
+      200,
+      260,
+      290,
+      90
+     ],
+     "stroke": "purple",
+     "label": "owed: no services\nin that empire",
+     "size": 18,
+     "delay": 0.8
+    },
+    {
+     "t": "box",
+     "rect": [
+      515,
+      260,
+      290,
+      90
+     ],
+     "stroke": "green",
+     "label": "the logistics\nhouse",
+     "size": 18,
+     "delay": 1.0
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      430
+     ],
+     "text": "pay at a harbour office or a logistics house",
+     "color": "gold",
+     "size": 18,
+     "delay": 1.3
+    }
+   ]
+  },
+  {
+   "patch": "0032",
+   "title": "Patch 0032 - Morpheas and finer worlds",
+   "text": "Levels of detail everywhere now change in small, unseen steps: models get many finer levels and a Detail setting, trees thin out organically into impostors, the ground refines with a geomorph and no steps, and stations, ships, towns and monsters morph between their levels. Morpheas, a new tool first in Talos, live-codes everything the game makes in code - 43 looks, each now in a file of its own: code on the left, the preview rebuilding as you type, bones you can drag and motions playing while you edit them, shaders, materials and textures, an inspector and a debugger.",
    "diagram": [
     {
      "t": "box",
@@ -1085,7 +1181,7 @@
       600,
       80
      ],
-     "label": "PATCH 0031\nPilots and the law",
+     "label": "PATCH 0032\nMorpheas and finer worlds",
      "size": 18,
      "stroke": "gold"
     },
@@ -1095,7 +1191,7 @@
       210,
       200
      ],
-     "text": "Pilots walk round town, back and t",
+     "text": "Finer steps of detail, and a Detai",
      "color": "cyan",
      "size": 15,
      "delay": 0.3
@@ -1106,7 +1202,7 @@
       500,
       200
      ],
-     "text": "Trespassing: warned, walked out, f",
+     "text": "Trees that thin out like trees",
      "color": "green",
      "size": 15,
      "delay": 0.44999999999999996
@@ -1117,7 +1213,7 @@
       790,
       200
      ],
-     "text": "A fine owed: no services",
+     "text": "Ground that refines without steps",
      "color": "purple",
      "size": 15,
      "delay": 0.6
@@ -1128,10 +1224,43 @@
       210,
       290
      ],
-     "text": "The logistics house",
+     "text": "Stations, ships and towns morph",
      "color": "gold",
      "size": 15,
      "delay": 0.75
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      290
+     ],
+     "text": "Morpheas: live-code the game's ass",
+     "color": "red",
+     "size": 15,
+     "delay": 0.8999999999999999
+    },
+    {
+     "t": "badge",
+     "at": [
+      790,
+      290
+     ],
+     "text": "Everything the game makes, in Morp",
+     "color": "blue",
+     "size": 15,
+     "delay": 1.05
+    },
+    {
+     "t": "text",
+     "at": [
+      500,
+      400
+     ],
+     "text": "... and 2 more steps",
+     "size": 15,
+     "color": "dim",
+     "align": "center"
     }
    ]
   }

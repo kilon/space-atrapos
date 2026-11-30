@@ -27,7 +27,7 @@ func test_builds_headless() -> void:
 	# a model opens in the background
 	ed.open("res://art/pirate_3d/pirate.glb")
 	check(ed.loading, "opening: read on a worker")
-	for i in 600:
+	for i in patience(600):   # (a wait: longer under load)
 		if not ed.loading:
 			break
 		await tree.process_frame
@@ -36,14 +36,14 @@ func test_builds_headless() -> void:
 	# and a big part's edit mode is prepared in the background too
 	ed.select_part(ed.parts()[0])
 	ed.enter_edit()
-	for i in 600:
+	for i in patience(600):   # (a wait: longer under load)
 		if ed.mode == "edit":
 			break
 		await tree.process_frame
 	check_eq(ed.mode, "edit", "edit mode on the pirate's body")
 	ed.toggle_edit()
 	# the model list (scanned on a worker)
-	for i in 600:
+	for i in patience(600):   # (a wait: longer under load)
 		if ed._scan_task < 0:
 			break
 		await tree.process_frame
@@ -356,7 +356,7 @@ func test_menu_mouse_panels_outline() -> void:
 	check_eq(tips, buttons.size(), "each with its icon and its tooltip")
 	m.hide()
 	ed.toggle_edit()
-	for i in 200:
+	for i in patience(200):   # (a wait: longer under load)
 		if ed.mode == "edit":
 			break
 		await tree.process_frame
@@ -406,7 +406,7 @@ func test_edit_mode_shows_the_hovered_area() -> void:
 	ed.select_part(p)
 	ed.view.frame(p.get_aabb())
 	ed.toggle_edit()
-	for i in 200:
+	for i in patience(200):   # (a wait: longer under load)
 		if ed.mode == "edit":
 			break
 		await tree.process_frame
@@ -436,7 +436,7 @@ func test_tpose_and_weapons() -> void:
 	var body: MeshInstance3D = ed.parts()[0]
 	var before: PackedVector3Array = body.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	ed.toggle_tpose()
-	for i in 600:
+	for i in patience(600):   # (a wait: longer under load)
 		if ed._tpose_task < 0 and ed.is_tposed():
 			break
 		await tree.process_frame
@@ -496,7 +496,7 @@ func test_tpose_and_weapons() -> void:
 	check(not body.get_meta("weapons_part") in ed.parts(), "not one of the parts to pick")
 	# saved T-posed with its weapons hidden: the file is the model as it was
 	ed.toggle_tpose()
-	for i in 600:
+	for i in patience(600):   # (a wait: longer under load)
 		if ed._tpose_task < 0 and ed.is_tposed():
 			break
 		await tree.process_frame
@@ -568,7 +568,7 @@ func test_orbit_about_the_selection() -> void:
 	ed.select_part(p)
 	ed.view.frame(AABB(Vector3(-3, -3, -3), Vector3(6, 6, 6)))
 	ed.toggle_edit()
-	for i in 200:
+	for i in patience(200):   # (a wait: longer under load)
 		if ed.mode == "edit":
 			break
 		await tree.process_frame
@@ -592,7 +592,7 @@ func test_symmetry_selects_twins() -> void:
 	var p: MeshInstance3D = ed.add_primitive("sphere")
 	ed.select_part(p)
 	ed.toggle_edit()
-	for i in 200:
+	for i in patience(200):   # (a wait: longer under load)
 		if ed.mode == "edit":
 			break
 		await tree.process_frame
@@ -665,7 +665,7 @@ func test_symmetrize_follows_a_moved_face() -> void:
 	var p: MeshInstance3D = ed.add_primitive("sphere")
 	ed.select_part(p)
 	ed.toggle_edit()
-	for i in 200:
+	for i in patience(200):   # (a wait: longer under load)
 		if ed.mode == "edit":
 			break
 		await tree.process_frame
@@ -732,7 +732,7 @@ func test_selection_coordinates() -> void:
 	var p: MeshInstance3D = ed.add_primitive("box")
 	ed.select_part(p)
 	ed.toggle_edit()
-	for i in 200:
+	for i in patience(200):   # (a wait: longer under load)
 		if ed.mode == "edit":
 			break
 		await tree.process_frame
@@ -775,7 +775,7 @@ func test_moves_along_the_selections_own_axes() -> void:
 	var p: MeshInstance3D = ed.add_primitive("box")
 	ed.select_part(p)
 	ed.toggle_edit()
-	for i in 200:
+	for i in patience(200):   # (a wait: longer under load)
 		if ed.mode == "edit":
 			break
 		await tree.process_frame
@@ -876,7 +876,7 @@ func test_grab_near_a_selected_point() -> void:
 	ed.select_part(p)
 	ed.view.frame(AABB(Vector3(-2, -2, -2), Vector3(4, 4, 4)))
 	ed.toggle_edit()
-	for i in 200:
+	for i in patience(200):   # (a wait: longer under load)
 		if ed.mode == "edit":
 			break
 		await tree.process_frame
@@ -997,7 +997,7 @@ func test_spherize() -> void:
 	var p: MeshInstance3D = ed.add_primitive("box")
 	ed.select_part(p)
 	ed.toggle_edit()
-	for i in 200:
+	for i in patience(200):   # (a wait: longer under load)
 		if ed.mode == "edit":
 			break
 		await tree.process_frame

@@ -32,7 +32,7 @@ func _town(seed := 7) -> CosmosTown:
 
 func _wait_town(t: CosmosTown) -> void:
 	var t0 := Time.get_ticks_msec()
-	while not t.poll() and Time.get_ticks_msec() - t0 < 15000:
+	while not t.poll() and Time.get_ticks_msec() - t0 < patience(15000):
 		await tree.process_frame
 
 

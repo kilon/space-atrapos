@@ -1,0 +1,760 @@
+@abstract
+extends "res://scripts/world/space/cosmos/cw_talk.gd"
+## Cosmos 8/10 - life on the planet you're on; docking at stations.
+## Cosmos is one class in a chain of files, each extending the one before (scripts/world/space/cosmos/):
+## cw_base < cw_orbits < cw_frame < cw_foot < cw_ship < cw_caves < cw_talk < cw_life < cw_traffic < cosmos.gd - the class the scene runs. A function may call any in
+## its own file or below; one defined higher up but called lower down is declared @abstract at the end of cw_base.
+
+# --- Life (stage 3) --------------------------------------------------------------
+
+## The planet whose life is about you: on foot, landed, or flying low.
+func life_planet() -> CosmosPlanet:
+	if walker:
+		return walker.planet
+	if ship and ship.state != "fly":
+		return planet_below(ship.global_position, 100.0)
+	return planet_below(ship.global_position, 600.0) if ship else null
+
+
+func fauna_of(pl: CosmosPlanet) -> Array:
+	if not _fauna.has(pl):
+		_fauna[pl] = CosmosFauna.design(pl.shape, int(pl.rec.get("seed", 1)), str(pl.rec.get("type", "rocky")))
+	return _fauna[pl]
+
+
+## A planet's pirate camps: a few, where its seed puts them, on dry and
+## gentle ground.
+func camps_of(pl: CosmosPlanet) -> Array:
+	if _camps.has(pl):
+		return _camps[pl]
+	var out: Array = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(pl.rec.get("seed", 1)) * 13 + 5
+	var want := rng.randi_range(3, 6)
+	var tries := 0
+	while out.size() < want and tries < 400:
+		tries += 1
+		var d := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
+		var h := pl.shape.height(d)
+		if pl.shape.sea > 0 and h < 2.0 or pl.shape.cleared(d):
+			continue   # (not in the sea, not in a town)
+		var t := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
+		if absf(pl.shape.height((d * pl.radius + t * 12.0).normalized()) - h) > 3.0:
+			continue
+		out.append([d * (pl.radius + h), null, 0])
+	_camps[pl] = out
+	return out
+
+
+func _life() -> void:
+	creatures = creatures.filter(func(x): return is_instance_valid(x))
+	npcs = npcs.filter(func(x): return is_instance_valid(x))
+	var pl := life_planet()
+	var f := focus()
+	for list in [creatures, npcs]:
+		for x in list:
+			if pl == null or x.get("planet") != pl or x.global_position.distance_to(f.global_position) > LIFE_GONE * 1.3:
+				x.queue_free()
+	if pl == null or pl.shape.kind == "gas":
+		return
+	var here := pl.to_local(f.global_position)   # (where you are on it: its own frame - its caves, camps, towns' sites)
+	_dungeon_mouths(pl, here)
+	_cave_life(pl, here)
+	_dungeon_life(pl, here)
+	dungeon = _dungeon_here()
+	if dungeon:
+		_surface_shown(false)   # (the ground's patches made since: not drawn either)
+		return   # (below: the surface's life waits)
+	# Animals.
+	var kinds := fauna_of(pl)
+	var cap: int = LIFE_CAP.get(str(pl.rec.get("type", "")), 4)
+	var alive := 0
+	for x: CosmosCreature in creatures:
+		if is_instance_valid(x) and not x.dead and x.global_position.distance_to(f.global_position) < LIFE_GONE:
+			alive += 1
+	if alive < cap and not kinds.is_empty():
+		var k: Dictionary = kinds[_life_rng.randi() % kinds.size()]
+		if k["temper"] == "predator" and _life_rng.randf() < (0.6 if k["monster"] else 0.35):
+			k = kinds[0]
+		var u := here.normalized()
+		var t := u.cross(Vector3.UP if absf(u.y) < 0.9 else Vector3.RIGHT).normalized().rotated(u, _life_rng.randf() * TAU)
+		var at := (here + t * _life_rng.randf_range(LIFE_NEAR, LIFE_FAR)).normalized()
+		var n := _life_rng.randi_range(2, 4) if k["herd"] else 1
+		var apart := maxf(4.0, float(k["size"]) * float(k["scale"]) * 2.6)   # (a herd of giants: room between them)
+		for i in n:
+			var d := (at * pl.radius + t.rotated(u, i * 1.7) * i * apart).normalized()
+			if pl.shape.sea > 0 and pl.shape.height(d) < 0.5:
+				continue
+			if town_keep_out(pl, d * pl.radius, 30.0 + apart) != Vector3.ZERO:
+				continue   # (animals keep out of towns)
+			var c := CosmosCreature.new()
+			c.cosmos = self
+			c.setup(k, pl, _life_rng.randi())
+			world.add_child(c)
+			c.global_position = pl.to_global(d * (pl.radius + maxf(pl.shape.height(d), 0.0)))
+			creatures.append(c)
+	# Pirate camps nearby: their props, and their guards turned out.
+	for camp in camps_of(pl):
+		var cp: Vector3 = camp[0]
+		var dist := cp.distance_to(here)
+		if dist < CAMP_NEAR * 3.0 and camp[1] == null:
+			camp[1] = _build_camp(pl, cp)
+		elif dist > CAMP_NEAR * 4.0 and camp[1] != null:
+			(camp[1] as Node3D).queue_free()
+			camp[1] = null
+		if dist < CAMP_NEAR and int(camp[2]) < 3:
+			# (its guards turn out one a tick - a model each: not all in one frame)
+			for i in [int(camp[2])]:
+				camp[2] = int(camp[2]) + 1
+				var npc := CosmosNpc.new()
+				npc.cosmos = self
+				npc.setup(pl, cp, hash([cp, i]))
+				world.add_child(npc)
+				var u := cp.normalized()
+				var off := u.cross(Vector3.UP if absf(u.y) < 0.9 else Vector3.RIGHT).normalized().rotated(u, i * 2.1) * 6.0
+				var d := (cp + off).normalized()
+				npc.global_position = pl.to_global(d * (pl.radius + maxf(pl.shape.height(d), 0.0)))
+				npcs.append(npc)
+		elif dist > CAMP_NEAR * 2.0 and int(camp[2]) > 0:
+			camp[2] = 0   # (out of range: its guards stood down; they come out again)
+
+
+## A pirate camp's props: a tent, crates, a mast with a red light, a glowing fire
+## (no light of its own: a point light is another set of shaders for everything near it).
+func _build_camp(pl: CosmosPlanet, at: Vector3) -> Node3D:
+	var n := Node3D.new()
+	n.name = "PirateCamp"
+	n.add_to_group("cam_solid")
+	n.set_meta("cam_reach", 20.0)
+	pl.add_child(n)   # (on its world: moves with it)
+	var u := at.normalized()
+	var fwd := u.cross(Vector3.UP if absf(u.y) < 0.9 else Vector3.RIGHT).normalized()
+	n.transform = Transform3D(Basis.looking_at(fwd, u), at)   # (planet-local: its child)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(at)
+	var cloth := CosmosStation._mat(Color(0.45, 0.12, 0.1), 0.0, 0.9)
+	var metal := CosmosStation._mat(Color(0.3, 0.3, 0.32), 0.6, 0.5)
+	var wood := CosmosStation._mat(Color(0.4, 0.3, 0.2), 0.0, 0.9)
+	var tent := MeshInstance3D.new()
+	var tm := CylinderMesh.new()
+	tm.top_radius = 0.05
+	tm.bottom_radius = 3.2
+	tm.height = 3.2
+	tm.radial_segments = 6
+	tent.mesh = tm
+	tent.material_override = cloth
+	tent.position = Vector3(4, 1.5, 0)
+	n.add_child(tent)
+	for i in rng.randi_range(4, 8):
+		var crate := MeshInstance3D.new()
+		var s := rng.randf_range(0.7, 1.3)
+		crate.mesh = CosmosStation._box(Vector3(s, s, s))
+		crate.material_override = wood if i % 2 else metal
+		crate.position = Vector3(rng.randf_range(-6, 0), s * 0.45, rng.randf_range(-5, 5))
+		crate.rotation.y = rng.randf() * TAU
+		n.add_child(crate)
+	var mast := MeshInstance3D.new()
+	mast.mesh = CosmosStation._cyl(0.12, 0.12, 8.0, 6)
+	mast.material_override = metal
+	mast.position = Vector3(-3, 4, -4)
+	n.add_child(mast)
+	var lamp := MeshInstance3D.new()
+	lamp.mesh = CosmosStation._sphere(0.35)
+	lamp.material_override = CosmosStation._mat(Color(1, 0.2, 0.1), 0.0, 0.5, Color(1.0, 0.15, 0.08) * 8.0)
+	lamp.position = Vector3(-3, 8.2, -4)
+	n.add_child(lamp)
+	var fire := MeshInstance3D.new()
+	fire.mesh = CosmosStation._sphere(0.6)
+	fire.material_override = CosmosStation._mat(Color(1, 0.5, 0.1), 0.0, 0.5, Color(1.0, 0.45, 0.1) * 5.0)
+	fire.position = Vector3(0, 0.2, 2)
+	n.add_child(fire)
+	return n
+
+
+## The thing under the sights (on foot), the point aimed at, and how far.
+func aim() -> Array:
+	var o := cam.global_position
+	var dir := -cam.global_basis.z
+	var best: Node3D = null
+	var bt := 400.0
+	for d: CosmosDungeon in dungeons_live():
+		bt = minf(bt, d.cam_hit(o, dir, bt))   # (a dungeon's walls)
+	for list in [creatures, npcs]:
+		for x in list:
+			if not is_instance_valid(x) or x.get("dead"):
+				continue
+			var r: float = x.get("reach")
+			var c: Vector3 = x.global_position + x.up() * maxf(r * 0.8, 0.9)
+			var t := (c - o).dot(dir)
+			if t > 0.0 and t < bt and (o + dir * t).distance_to(c) < r + 0.3:
+				bt = t
+				best = x
+	if best == null and walker and walker.planet:
+		var pl := walker.planet
+		var t := 2.0
+		while t < bt:
+			var p := o + dir * t
+			var local := pl.to_local(p)
+			if pl.shape.carved_near(local):   # (dug ground - a cave, a tunnel, a dungeon: its rock, not the face above)
+				if pl.shape.density(local) < 0.0:
+					bt = t
+					break
+				t += 0.5
+				continue
+			if local.length() < pl.radius + pl.shape.surface(local.normalized()):
+				bt = t
+				break
+			t += 2.0 + t * 0.03
+	if walker and walker.deck == null:   # (never between the camera and you: the rifle doesn't turn round to fire behind you)
+		var past := (walker.global_position - o).dot(dir) + 1.5
+		if bt < past:
+			bt = past
+			best = null
+	return [best, o + dir * bt, bt]
+
+
+## The walker's rifle: a bolt from the muzzle at what the sights are on.
+func walker_fire(w: CosmosWalker) -> void:
+	var a := aim()
+	var muzzle := w.muzzle()   # (the rifle's own muzzle, raised and aimed at where this goes)
+	CosmosBolt.fire(self, muzzle, (a[1] as Vector3) - muzzle, "player", CosmosWalker.BOLT_DAMAGE)
+
+
+func creature_died(c: CosmosCreature) -> void:
+	CosmosLoot.of(self).drop_for(c)   # (what it leaves: a pouch by the body)
+	kills += 1
+	if hud:
+		hud.flash("%s down" % c.kind["name"], 2.0)
+
+
+func npc_died(n: CosmosNpc) -> void:
+	CosmosLoot.of(self).drop_for(n)
+	kills += 1
+	if hud:
+		hud.flash("%s down" % (n.label if n.label != "" else "Pirate"), 2.0)
+
+
+## Downed on foot: the ship's drones bring you back to it, whole.
+func walker_downed() -> void:
+	if hud:
+		hud.flash("Downed! Your ship's drones are bringing you back...", 3.0)
+	get_tree().create_timer(2.5, false).timeout.connect(func():
+		if walker == null or not is_instance_valid(walker):
+			return
+		var pl := walker.planet
+		if pl == null:
+			walker.revive(walker.global_position)
+			return
+		var bed = CosmosBuilds.bed_on(pl)
+		if bed != null:   # (your bed on this world: you wake in it)
+			var bl: Vector3 = bed
+			walker.revive(pl.to_global(bl.normalized() * (pl.radius + walker.floor_at(bl) + 0.05)))
+			_shift_origin(true)
+			return
+		if ship_elsewhere:   # (no ship of yours here: back on your feet by the nearest town's field)
+			var best := pl.to_local(walker.global_position)
+			var bd := INF
+			for s in pl.towns:
+				var f := CosmosSandbox.field_of(pl, s)
+				var d := f.origin.distance_to(pl.to_local(walker.global_position))
+				if d < bd:
+					bd = d
+					best = f * Vector3(-24.0, 0.0, 4.0)
+			walker.revive(pl.to_global(best.normalized() * (pl.radius + walker.floor_at(best) + 0.05)))
+			_shift_origin(true)
+			return
+		var at := ship.interior.to_global(ship.interior.ramp_foot() + Vector3(0, 0, 3.0))   # (by the foot of your ship's ramp)
+		var local := pl.to_local(at)
+		walker.revive(pl.to_global(local.normalized() * (pl.radius + walker.floor_at(local) + 0.05)))
+		_shift_origin(true))
+
+
+# --- Docking (stage 4) ------------------------------------------------------------
+
+func station_near_to(p: Vector3, within: float) -> CosmosStation:
+	for st: CosmosStation in stations:
+		if st.global_position.distance_to(p) < within:
+			return st
+	return null
+
+
+## The station near enough to dock at, or null.
+func station_near() -> CosmosStation:
+	for st: CosmosStation in stations:
+		if st.global_position.distance_to(ship.global_position) - st.reach < DOCK_REACH:
+			return st
+	return null
+
+
+## L near a station: ask it for a pad (L again: cancel). It lights up; you fly to
+## it and set down on it yourself - the thrusters (R / F, Q / E) for
+## the last metres - slower than PAD_SPEED, level with it: its lift takes the
+## ship down into the hangar. `auto` (tests, tours): the docking computer
+## flies it there.
+func request_dock(auto := false) -> bool:
+	if not dock_pad.is_empty() and not docked and _dock.is_empty() and not auto:
+		_release_pad()
+		hud.flash("Docking request cancelled")
+		return false
+	var st := station_near()
+	if st == null or ship.state != "fly" or docked:
+		if hud:
+			hud.flash("No station near enough to dock (within %s)" % CosmosHud._dist(DOCK_REACH))
+		return false
+	var no := law.refuses(st) if law and not auto else ""
+	if no != "":
+		hud.flash(no, 4.0)
+		return false
+	var pad := st.free_pad(CosmosShip.HULL_R * 2.6, ship.global_position)
+	if pad.is_empty():
+		hud.flash("%s: no pad free - wait for one" % label_of(st))
+		return false
+	_release_pad()
+	pad["owner"] = ship
+	st.light_pad(pad, true)
+	dock_station = st
+	dock_pad = pad
+	_open_port(st, pad)   # (built as you come in: on a worker, its people a frame each)
+	if auto:
+		var xf := st.pad_transform(pad)
+		ship.state = "docking"
+		ship.velocity = Vector3.ZERO
+		ship.cruise = 0
+		var inv := st.global_transform.affine_inverse()   # (its path the station's: the floating origin moves under it)
+		_dock = {"phase": 0, "t": 0.0, "from": inv * ship.global_transform,
+			"to": inv * Transform3D(_level(pad_nose(xf), xf.basis.y), xf.origin + xf.basis.y * (CosmosShip.GEAR + 4.0))}
+	hud.flash("%s: pad %d is yours - set down on it" % [label_of(st), int(pad["id"])], 4.0)
+	return true
+
+
+
+
+## On the lift, settling onto the pad, lifting off it.
+func is_docking() -> bool:
+	return not _dock.is_empty()
+
+
+func _release_pad() -> void:
+	if not dock_pad.is_empty():
+		if dock_pad.get("owner") == ship:
+			dock_pad["owner"] = null
+		if is_instance_valid(dock_station):
+			dock_station.light_pad(dock_pad, false)
+	dock_pad = {}
+	if not docked:
+		_close_port()
+
+
+## Set down on your pad: inside its square, low, slow and level - touchdown.
+func _pad_watch() -> void:
+	if dock_pad.is_empty() or docked or not _dock.is_empty() or ship.state != "fly":
+		return
+	var st := dock_station
+	if not is_instance_valid(st) or ship.global_position.distance_to(st.global_position) > st.reach + DOCK_REACH * 2.0:
+		_release_pad()
+		hud.flash("Docking cancelled - too far from the station")
+		return
+	var xf := st.pad_transform(dock_pad)
+	var l := xf.affine_inverse() * ship.global_position
+	var half := float(dock_pad["size"]) * 0.5
+	if absf(l.x) > half or absf(l.z) > half or l.y < -1.0 or l.y > CosmosShip.GEAR + 6.0:
+		return
+	if ship.velocity.length() > PAD_SPEED or ship.global_basis.y.dot(xf.basis.y) < 0.85:
+		return
+	if pad_heading_off(xf, -ship.global_basis.z) > PAD_ALIGN:
+		return   # (square on the pad: the nose to its top)
+	ship.land_at(Transform3D(_level(pad_nose(xf), xf.basis.y), xf * Vector3(l.x, CosmosShip.GEAR, l.z)))
+	_dock = {"phase": 1, "t": 0.0}
+	hud.flash("Touchdown on pad %d" % int(dock_pad["id"]))
+
+
+func _docking(delta: float) -> void:
+	_pad_watch()
+	if _dock.is_empty():
+		return
+	_dock["t"] += delta
+	var t: float = _dock["t"]
+	var st := dock_station
+	match int(_dock["phase"]):
+		0:   # (the docking computer: over the pad)
+			var k := smoothstep(0.0, 1.0, minf(t / 5.0, 1.0))
+			ship.global_transform = st.global_transform * (_dock["from"] as Transform3D).interpolate_with(_dock["to"], k)
+			if t >= 5.0:
+				ship.state = "fly"
+				ship.velocity = Vector3.ZERO
+				ship.throttle = 0.0
+				_dock = {}
+				_pad_watch()
+		1:   # (settling onto the pad)
+			if ship.state == "landed":
+				_dock = {"phase": 2, "t": 0.0, "at": st.to_local(ship.global_position)}
+		2:   # (the lift: down its shaft into the port's hall, the shutters sliding shut over you)
+			if hangar == null or hangar.station != st:
+				_open_port(st, dock_pad)
+			var k := minf(t / LIFT_TIME, 1.0)
+			var depth := LIFT_DEPTH * smoothstep(0.0, 1.0, k)
+			st.lower_pad(dock_pad, depth)
+			ship.global_position = st.to_global(_dock["at"]) - st.global_basis.y * depth
+			if depth > 30.0 and not _dock.has("shut"):
+				_dock["shut"] = t   # (the ship below the platform's deck: the shutters close over it)
+			var h := clampf((t - float(_dock.get("shut", t))) / HATCH_TIME, 0.0, 1.0)
+			st.set_hatch(dock_pad, h)
+			if k >= 1.0 and h >= 1.0:
+				_enter_hangar(st)
+				_dock = {}
+		4:   # (undocking: the shutters slide open over you, then up the lift)
+			_leave_hangar()
+			_dock = {"phase": 5, "t": 0.0}
+		5:
+			st.set_hatch(dock_pad, 1.0 - clampf(t / HATCH_TIME, 0.0, 1.0))
+			var t0 := HATCH_TIME * 0.9
+			var k := clampf((t - t0) / LIFT_TIME, 0.0, 1.0)
+			var depth := LIFT_DEPTH * (1.0 - smoothstep(0.0, 1.0, k))
+			var xf := st.pad_transform(dock_pad)
+			st.lower_pad(dock_pad, depth)
+			ship.global_position = xf.origin + xf.basis.y * (CosmosShip.GEAR - depth)
+			if k >= 1.0:
+				st.set_hatch(dock_pad, 0.0)
+				ship.take_off()
+				_dock = {"phase": 6, "t": 0.0}
+		6:   # (lifting off: the pad free again once you're clear of it)
+			if ship.state == "fly" and (t > 6.0 or ship.global_position.distance_to(st.pad_transform(dock_pad).origin) > 150.0):
+				_release_pad()
+				_dock = {}
+
+
+## The port under the pad's platform (CosmosHangar: its hall, its rooms, its
+## people) - built as you're given the pad (on a worker; its people come in a
+## frame at a time), freed when you've flown off.
+func _open_port(st: CosmosStation, pad: Dictionary) -> void:
+	var i := int(pad.get("platform", 0))
+	if hangar and is_instance_valid(hangar) and hangar.station == st and hangar.platform == i:
+		return
+	_close_port()
+	hangar = CosmosHangar.new()
+	hangar.setup(st, i)
+	st.add_child(hangar)
+
+
+func _close_port() -> void:
+	if hangar and is_instance_valid(hangar):
+		hangar.queue_free()
+	hangar = null
+
+
+## Down the lift, in the port's hall: docked. (Its lift stays down, its
+## shutters shut, while you're in.) Without a pad (a test, a tour): onto one.
+func _enter_hangar(st: CosmosStation) -> void:
+	dock_station = st
+	if dock_pad.is_empty() or not st.pads.has(dock_pad):
+		dock_pad = st.free_pad(CosmosShip.HULL_R * 2.6, ship.global_position)
+		if dock_pad.is_empty():
+			dock_pad = st.pads[0]
+		dock_pad["owner"] = ship
+	_open_port(st, dock_pad)
+	var xf := st.pad_transform(dock_pad)
+	st.lower_pad(dock_pad, LIFT_DEPTH)
+	st.set_hatch(dock_pad, 1.0)
+	var l := xf.affine_inverse() * ship.global_position
+	if absf(l.x) > float(dock_pad["size"]) * 0.5 or absf(l.z) > float(dock_pad["size"]) * 0.5 or absf(l.y + LIFT_DEPTH - CosmosShip.GEAR) > 3.0:
+		ship.global_transform = Transform3D(_level(pad_nose(xf), xf.basis.y), xf.origin + xf.basis.y * (CosmosShip.GEAR - LIFT_DEPTH))
+	ship.state = "landed"
+	ship.set_legs(true)
+	ship.interior.ramp_end_y = -CosmosShip.GEAR
+	ship.velocity = Vector3.ZERO
+	ship.shield = ship.max_shield
+	docked = true
+	_shift_origin(true)
+	if walker == null:
+		note_event("docked")   # (you, at the controls - not your ship brought down the lift)
+	Galaxy.visit_station(str(st.record.get("id", "")))
+	CosmosGame.missions.on_docked(str(st.record.get("name", "")))
+	var owed := CosmosLaw.empire_fine(str(st.record.get("empire", "")))
+	if owed > 0:   # (a fine owed to its empire: its services refused till it's paid)
+		hud.flash("Docked at %s - %d dr owed to the %s: no services till it's paid at the harbour office" % [label_of(st), owed, CosmosLaw.people_of(str(st.record.get("empire", "")))], 6.0)
+	else:
+		hud.flash("Docked at %s - %s: get up, L / Space: undock" % [label_of(st), Keybinds.keys_text("stand_up")], 4.0)
+	if not dry_run:
+		CosmosGame.save(self)
+
+
+## L / Space in the hangar: up the lift to the pad, and off.
+func undock() -> void:
+	if not docked or walker or not _dock.is_empty():
+		return
+	_dock = {"phase": 4, "t": 0.0}
+
+
+func _leave_hangar() -> void:
+	var st := dock_station
+	docked = false
+	note_event("undocked")
+	if dock_pad.is_empty() or (dock_pad.get("owner") != null and dock_pad.get("owner") != ship and is_instance_valid(dock_pad.get("owner"))):
+		dock_pad = st.free_pad(CosmosShip.HULL_R * 2.6, ship.global_position)
+		if dock_pad.is_empty():
+			dock_pad = st.pads[0]
+	dock_pad["owner"] = ship
+	var xf := st.pad_transform(dock_pad)
+	var b := _level(pad_nose(xf), xf.basis.y)
+	st.lower_pad(dock_pad, LIFT_DEPTH)
+	st.set_hatch(dock_pad, 1.0)   # (shut over you, down the shaft)
+	var l := xf.affine_inverse() * ship.global_position
+	if absf(l.x) > float(dock_pad["size"]) * 0.5 or absf(l.z) > float(dock_pad["size"]) * 0.5:
+		ship.global_transform = Transform3D(b, xf.origin + xf.basis.y * (CosmosShip.GEAR - LIFT_DEPTH))
+	else:   # (the ship where it set down on the lift)
+		b = ship.global_basis
+		ship.global_position = xf.origin + xf.basis.y * (CosmosShip.GEAR - LIFT_DEPTH) + xf.basis * Vector3(l.x, 0, l.z)
+	ship._land_to = Transform3D(b, ship.global_position + xf.basis.y * LIFT_DEPTH)
+	ship.state = "landed"
+	ship.set_legs(true)
+	ship.velocity = Vector3.ZERO
+	_shift_origin(true)
+	cam.to_ship()
+	cam.follow(1.0)
+	hud.flash("Undocking from %s - pad %d" % [label_of(st), int(dock_pad["id"])])
+
+
+## E in the hangar by a terminal: the station's service (Stage 5: the menus).
+func terminal_here() -> Array:
+	if walker == null:
+		return []
+	if walker.deck == ship.interior:
+		var t := ship.interior.terminal_near(ship.interior.to_local(walker.global_position))
+		if t.is_empty():
+			return []
+		return [t[0], ("device:%s" % t[1]) if t[1] is String else ("computer:%d" % int(t[1]))]
+	if dungeon_chest_here() != null:
+		return ["Open the chest", "chest"]
+	if walker.deck is CosmosNpcInterior:   # (aboard a trader: the passenger seat beside its pilot's - and nothing outside its hull: not the townsfolk on the field under it)
+		var inn := walker.deck as CosmosNpcInterior
+		if not walker.seat.is_empty():
+			return ["Get up from the seat", "npc_stand"]
+		if inn.ok and inn.seat_pos != Vector3.INF and inn.seat.get("who") == null:
+			var l := inn.to_local(walker.global_position)
+			if Vector2(l.x - inn.seat_pos.x, l.z - inn.seat_pos.z).length() < 1.4:
+				return ["Sit in the passenger seat", "npc_sit"]
+		return []
+	if not cave_chest_here().is_empty():
+		return ["Open the chest", "cave_chest"]
+	var lp := CosmosLoot.prompt(self)   # (the loot of the dead in reach)
+	if not lp.is_empty():
+		return lp
+	if sandbox.box_near():
+		return ["Pick up the package", "pkg_pick"]
+	if builds and walker.deck == null:   # (a door, a gate, a chest, a bed of what you've built)
+		var bp := builds.prompt(walker)
+		if not bp.is_empty():
+			return bp
+	for x in citizens:   # (the city's ore buyer, courier's office, local pilot - and the landing pads' pilots ashore)
+		if is_instance_valid(x) and (x.role in CosmosSandbox.ROLES or x.role == "captain") and x.global_position.distance_to(walker.global_position) < 3.5:
+			return sandbox.prompt_for(x)
+	for x in citizens:   # (a town's resident: their own life)
+		if is_instance_valid(x) and x.pid != "" and not x.dead and x.global_position.distance_to(walker.global_position) < 3.0:
+			return ["Talk to %s" % People.person(x.pid).get("n", "them"), "talk:person:" + x.pid]
+	if hangar == null or walker.deck != hangar:
+		return []
+	if not walker.seat.is_empty():
+		return ["Stand up", "stand"]
+	var hl := hangar.to_local(walker.global_position)
+	var sn := hangar.seat_near(hl, 0.8)
+	if sn >= 0:
+		return ["Sit down", "sit:%d" % sn]
+	var t := hangar.terminal_near(hl)
+	if not t.is_empty():
+		return t
+	var who := hangar.person_near(hl, 3.8)   # (across a counter, a desk)
+	if who >= 0:
+		return ["Talk to the %s" % hangar.role_name(who).to_lower(), "talk:port:%d" % who]
+	sn = hangar.seat_near(hl, 1.4)
+	if sn >= 0:
+		return ["Sit down", "sit:%d" % sn]
+	return []
+
+
+func use_terminal(t: Array) -> void:
+	var id := str(t[1])
+	if id.begins_with("computer:"):
+		open_computer(int(id.trim_prefix("computer:")))
+	elif id.begins_with("device:"):
+		open_device(id.trim_prefix("device:"))
+	elif id.begins_with("svc:"):
+		var x := instance_from_id(int(id.trim_prefix("svc:")))
+		if is_instance_valid(x):
+			sandbox.talk(x)
+	elif id == "pkg_pick":
+		sandbox.drop_or_pick()
+	elif id == "loot":
+		CosmosLoot.of(self).take()
+	elif id.begins_with("sit:") and hangar and walker:
+		var st: Dictionary = hangar.seats[int(id.trim_prefix("sit:"))]
+		walker.sit(st, hangar.sit_point(st))
+	elif id == "stand" and walker:
+		walker.stand_up()
+	elif id == "npc_sit" and walker and walker.deck is CosmosNpcInterior:
+		var inn := walker.deck as CosmosNpcInterior
+		walker.sit(inn.seat, inn.seat_pos)
+		passenger_view(true)
+	elif id == "npc_stand" and walker:
+		walker.stand_up()
+		passenger_view(false)
+	elif id.begins_with("talk:person:"):
+		talk_person(id.trim_prefix("talk:person:"))
+	elif id.begins_with("talk:port:"):
+		talk_port(int(id.trim_prefix("talk:port:")))
+	elif id == "chest":
+		open_dungeon_chest()
+	elif id == "cave_chest":
+		open_cave_chest()
+	elif id.begins_with("build:"):
+		builds.use(id)
+	elif port_refusal() != "" and str(t[1]) != "6":
+		# (a fine owed to the station's empire: its services refused - the harbour office takes the fine)
+		var ch: Array = sandbox.port_choices("officer", "The harbour office") if str(t[1]) == "8" else []
+		if not ch.is_empty():
+			ch.append(["Not now", func(): _talk_end()])
+		converse([["The harbour office" if str(t[1]) == "8" else label_of(port_station()), port_refusal()]], ch)
+	elif str(t[1]) == "8" and not sandbox.port_choices("officer", "The harbour office").is_empty():
+		# (the harbour office's terminal: a package for this station, bounty vouchers - then its missions board)
+		var ch: Array = sandbox.port_choices("officer", "The harbour office")
+		ch.append(["The missions board", func():
+			_talk_end()
+			open_service(8)])
+		converse([["The harbour office", "Harbour office - deliveries, bounties, the station's work."]], ch)
+	else:
+		open_service(t[1])
+
+
+func _menus() -> CanvasLayer:
+	if _menu_layer == null:
+		_menu_layer = CanvasLayer.new()
+		_menu_layer.name = "Menus"
+		_menu_layer.layer = 5   # (over the FPS counter's 4, under the talk's 6 and the Esc menu's 50)
+		add_child(_menu_layer)
+	return _menu_layer
+
+
+## While a menu is open the HUDs step aside (nothing of them over or round it).
+func _huds_for_menus() -> void:
+	var open := (_computer != null and _computer.visible) or (_station_menu != null and _station_menu.visible) or (_device_menu != null and _device_menu.visible) \
+		or (_build_menu != null and _build_menu.visible) or (_chest_menu != null and _chest_menu.visible)
+	if hud2d:
+		hud2d.visible = not open
+	if hud:
+		hud.visible = not open
+
+
+func open_computer(tab: int) -> void:
+	_make_computer()
+	if walker:
+		walker.control = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_computer.open(tab)
+	_huds_for_menus()
+
+
+## The Automaton's screen made (hidden) - in a browser under the loading screen (its first
+## opening there was a ~0.4 s frame), else the first time it's opened.
+func _make_computer() -> void:
+	if _computer == null:
+		_computer = load("res://scenes/ui/ship_menu.tscn").instantiate()
+		_computer.data = CosmosGame.data
+		_computer.ship = _proxy
+		_computer.world = self
+		_menus().add_child(_computer)
+		_computer.visibility_changed.connect(func():
+			_huds_for_menus()
+			if not _computer.visible:
+				if walker:
+					walker.control = true
+				if _may_capture():
+					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+		_computer.visible = false
+
+
+func open_device(kind: String) -> void:
+	if _device_menu == null:
+		_device_menu = DeviceMenu.new()
+		_device_menu.data = CosmosGame.data
+		_menus().add_child(_device_menu)
+		_device_menu.visibility_changed.connect(func():
+			_huds_for_menus()
+			if not _device_menu.visible:
+				if walker:
+					walker.control = true
+				if _may_capture():
+					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+	if walker:
+		walker.control = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_device_menu.open(kind)
+	_huds_for_menus()
+
+
+func open_build_menu() -> void:
+	if _build_menu == null:
+		_build_menu = BuildMenu.new()
+		_build_menu.builds = builds
+		_menus().add_child(_build_menu)
+		_build_menu.visibility_changed.connect(_menu_closed.bind(_build_menu))
+	if _build_menu.visible:
+		_build_menu.close()
+		return
+	if walker:
+		walker.control = false
+		walker.trigger = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_build_menu.open()
+	_huds_for_menus()
+
+
+## A chest you built: what's in it and what you have, to move between them.
+func open_chest(pc: Dictionary) -> void:
+	if _chest_menu == null:
+		_chest_menu = ChestMenu.new()
+		_menus().add_child(_chest_menu)
+		_chest_menu.visibility_changed.connect(_menu_closed.bind(_chest_menu))
+	if walker:
+		walker.control = false
+		walker.trigger = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_chest_menu.open(pc)
+	_huds_for_menus()
+
+
+func _menu_closed(m: Control) -> void:
+	_huds_for_menus()
+	if not m.visible:
+		if walker:
+			walker.control = true
+		if _may_capture():
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func open_service(tab: Variant) -> void:
+	if port_station() == null:
+		return
+	if _station_menu == null:
+		_station_proxy = CosmosStationProxy.new()
+		add_child(_station_proxy)
+		_station_menu = load("res://scenes/ui/station_menu.tscn").instantiate()
+		_station_menu.data = CosmosGame.data
+		_station_menu.ship = _proxy
+		_station_menu.missions = CosmosGame.missions
+		_station_menu.quest = CosmosGame.quest
+		_menus().add_child(_station_menu)
+		_station_menu.visibility_changed.connect(func():
+			_huds_for_menus()
+			if not _station_menu.visible:
+				_bought_first_ship()
+				if walker:
+					walker.control = true
+				ship.apply_upgrades()
+				if _may_capture():
+					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+	_station_proxy.setup(port_station())
+	if walker:
+		walker.control = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_station_menu.open(_station_proxy)
+	_station_menu.show_tab(int(tab) if tab is int else 1)
+	_huds_for_menus()

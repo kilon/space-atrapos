@@ -17,16 +17,24 @@ data/docs/*.md (F1).
   economy, traders, empires, HOME_ORBITS), PlayerData, Items/Gear/Hardpoints/Shipyard/ShipDesigns/Tech/
   Upgrades/Industry/Mining, Missions, QuestData, PlanetGen/StarGen (looks), Skills, Stamina.
 - `scripts/world/` - the 3D world (the "Cosmos" classes): `space/` (Cosmos - the scene's root, floating
-  origin; PlanetShape + CosmosPlanet - procedural ground on a cube-sphere quadtree; star, stations, gates,
+  origin; one class split over a chain of themed files, space/cosmos/cw_*.gd < cosmos.gd, like the editor's below; PlanetShape + CosmosPlanet - procedural ground on a cube-sphere quadtree; star, stations, gates,
   rocks, NPC ships, hulls, bolts), `life/` (flora, fauna, creatures, NPCs), `player/` (CosmosShip + its
   walkable CosmosShipInterior, CosmosWalker, CosmosCam, CosmosHud), `station/` (CosmosHangar), `models/`
   (CosmosModels - characters merged and PBR; Stage3D - model loading; CosmosWarm - first-use warm-up;
   EmpireKit - each empire's look for ships, stations and their insides: colours, emblem, frieze, one shader
   (empire.gdshader), a Mesher; EmpireHulls - the empires' ship designs; MinoanShip - your ship's hull),
   `game/` (CosmosGame - your save in and out, CosmosQuest, proxies the 2D-made menus read).
+- Editing assets in Morpheas (Talos > Morpheas: live code, preview, inspector, debugger): every look made by code
+  has a file of its own that is an entry's `source` - `scripts/world/looks/<name>_look.gd`, class `<Name>Look`: tunables as
+  consts at the top, one static entry point (`build(seed, params)`, the game calls the same functions), helpers below; no
+  AI, placement, saving or per-frame work (the game class keeps those and calls the look). Entries: morpheas_adapters.gd,
+  morpheas_adapters_world.gd (stand-ins for what a look needs of the game: a flat or hilly PlanetShape, a ship).
 - `scripts/ui/` - HUD (hud.gd, the gauge, radar, toolbar, event log), the menus (main_menu = title + Esc
   menu, ship_menu = the Automaton (Tab), station_menu), pages, theme (NeonTheme), Archive/Encyclopedia.
-- `scripts/editor/` - Talos (data editors, the ECurves editor - mesh_editor.gd + mesh/curve_tools.gd: every model an ECurve
+- `scripts/editor/` - Talos (data editors, the ECurves editor - mesh_editor.gd + mesh/curve_tools.gd (each of these and mesh/edge_net.gd one class
+  split over a chain of themed files extending one another - mesh_editor/me_*.gd, mesh/curve/ct_*.gd, mesh/edge_net/net_*.gd;
+  the order and each file's theme in their headers, methods called below where they're defined declared @abstract in the
+  chain's base; the tests: tests/test_curve_*.gd over tests/curve_case.gd): every model an ECurve
   object of solids made of faces, edges and vertices, no mesh editing; the rules for any topology it builds: quads with a uniform layout, following the flow and shape of the edges - and the animation editor; EditTarget - where they save: the game or a mod),
   the Patcher (the title screen's Patch Notes), the Mod Editor (mod_editor.gd; standalone: `-- --mod-editor`).
 - Mods: `scripts/core/mods.gd` (the first autoload): user://mods/<id>/ (mod.json, files/ laid out like res://,
@@ -40,20 +48,20 @@ data/docs/*.md (F1).
   never under 14 px (Settings.MIN_FONT - the helpers clamp; tests/test_fonts.gd); no helper text (the tutorial's icon); walk in and out of ships
   through doors, no teleporting; the camera never clips.
 
-## Frame rate: aim for 600 FPS, nothing loads in the foreground
+## Frame rate: fast enough, nothing loads in the foreground
 
-Aim for 600 FPS everywhere - a target, not a hard limit since 2026-11-23 (the user: keep close to it, but if
-reaching it isn't easy or convenient that's fine; don't sink big effort into the last few percent). Load everything in the background and
-never freeze. `python3 tools/fps_test.py` plays the game in a real window (`3d`, `loading`, `talos`,
-`title` to filter) and fails a scenario under 600 FPS (average and 95% of frames), with a frame over 50 ms,
-or under 3/4 of its baseline (tests/fps_baseline.json; `--save-baseline` after a speed-up) - and a loading
-step with a frame over 33 ms. Run it after anything that adds per-frame work, nodes, drawing or loading.
-Measure on a quiet machine (close my own test windows first: an uncapped one halves the numbers). Habits:
-meshes and scatter built on workers (MultiMesh buffers made there too), shared meshes, few surfaces a
-model (CosmosModels merges), draw ranges on small things, shadows only near, periodic work paced by time
-not frames, LOD visits rare when slow, nothing heavy in one frame, worker tasks always waited for. The 3D
-scene builds itself a piece a frame under the loading veil (Cosmos: `await _stage()`, `build_settled()`).
-New kinds of 3D visuals go into CosmosWarm (drawn at the title).
+Since 2026-11-30 the bar is "fast enough", not 600 FPS (the user: "i dont care about the FPS limit, instead
+make sure that the game runs fast enough"). On this machine (RTX 2070 Super, 1920x1080) every scenario of
+`python3 tools/fps_test.py` (a real window; `3d`, `loading`, `talos`, `title` to filter) must average 120 FPS or
+more, with 95% of frames within 16.7 ms (60 fps), no frame over 50 ms, and no loading-step frame over 33 ms. Being under 3/4
+of the baseline (tests/fps_baseline.json) is a warning to look at, not a failure. Don't chase percentages above the
+bar. Load everything in the background and never freeze. Run the test after anything that adds per-frame work,
+nodes, drawing or loading. Measure on a quiet machine: the user's playtest window open roughly halves the numbers,
+so measure when it's closed or say so. Habits: meshes and scatter built on workers (MultiMesh buffers made there
+too), shared meshes, few surfaces a model (CosmosModels merges), draw ranges on small things, shadows only near,
+periodic work paced by time not frames, LOD visits rare when slow, nothing heavy in one frame, worker tasks always
+waited for. The 3D scene builds itself a piece a frame under the loading veil (Cosmos: `await _stage()`,
+`build_settled()`). New kinds of 3D visuals go into CosmosWarm (drawn at the title).
 
 ## Screenshots in the docs: keep them current
 
@@ -61,9 +69,11 @@ The guide (data/docs/game.md), the tutorial and the encyclopedia show screenshot
 infographic notes where their text has `![caption](shot:id)` (DocPictures). The shots are listed in
 data/docs/shots.json (caption, the files each shows, notes in 1920x1080 units); tests/doc_shots.gd sets
 each moment up and `python3 tools/doc_shots.py [ids|--stale|--notes]` takes them (a window, ~1.5 min for
-all) into data/docs/shots/. test_doc_shots fails when a shot is older than the files it shows: then run
-`python3 tools/doc_shots.py --stale` and look at the pictures (notes still pointing at the right things?).
-Do it before publishing a patch too. When a change adds a screen or a workflow, give it a shot.
+all) into data/docs/shots/. **Retake them only when publishing** (since 2026-11-30, the user's call - not after
+every change): stale shots are listed by test_doc_shots as a note, not a failure; at publish run
+`python3 tools/doc_shots.py --stale` (or `DOC_SHOTS_STRICT=1 python3 tools/test.py doc_shots` to make staleness
+fail) and look at the pictures (notes still pointing at the right things?). When a change adds a screen or a
+workflow, add its shot to shots.json (taken at publish).
 
 ## Characters from Blender: the automaton, the pirate, Kilon Alios, each empire's android
 
@@ -127,6 +137,8 @@ vector infographic, and a code review with diffs and explanations
 - Publish only when the user asks ("publish the pending changes", "make a patch
   entry"). Then:
   1. `python3 tools/patch.py status` and read `external/patcher/pending.md`.
+     Retake the stale doc shots (`python3 tools/doc_shots.py --stale`, look at them;
+     `DOC_SHOTS_STRICT=1 python3 tools/test.py doc_shots` must pass).
   2. Write `data/patches/<next id>_<name>.json`: id, title, date, a one-paragraph
      summary, and steps (title, caption, diagram on the 1000 x 560 canvas; text size 16 or more, labels inside their boxes, no texts over each other - test_editor.test_patch_diagrams_readable checks) - look at
      data/patches/0001_streamed_planets.json for the style; screenshot the steps

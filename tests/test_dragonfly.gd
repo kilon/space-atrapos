@@ -41,7 +41,7 @@ func test_mesh_anatomy_and_surfaces() -> void:
 func test_creature_uses_it_and_flies() -> void:
 	var a := _creature("dragonfly")
 	var b := _creature("dragonfly")
-	for i in 60:
+	for i in patience(60):   # (a wait: longer under load)
 		if a._fly.mesh != null and b._fly.mesh != null:
 			break
 		a._process(0.016)

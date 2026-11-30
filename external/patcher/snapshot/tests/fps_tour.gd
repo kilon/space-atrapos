@@ -6,10 +6,10 @@ extends SceneTree
 ## station); landing; every landable planet's surface (idle, a long walk that
 ## streams the world in, a fight, inside a building, the Field Computer, the
 ## transfer screen at the ship). A scenario passes when its average is at
-## least TARGET FPS (600) and 95% of its frames are too (frame time <=
-## 1000/TARGET ms), and none of its frames takes over FREEZE_MS (a stutter).
-## tools/fps_test.py also compares each with tests/fps_baseline.json (slower
-## by a quarter: flagged, even above the bar).
+## least TARGET FPS (120: "fast enough", the user's bar since 2026-11-30 - no 600 target),
+## 95% of its frames take at most 1000/SMOOTH ms (60 fps: smooth), and none of its frames
+## takes over FREEZE_MS (a stutter). tools/fps_test.py also compares each with
+## tests/fps_baseline.json (slower by a quarter: a warning, not a failure).
 ##
 ##   python3 tools/fps_test.py [filter]      (runs this in a window, your user data untouched)
 ##   godot --path . --resolution 1920x1080 -s tests/fps_tour.gd [-- <filter>]
@@ -17,7 +17,8 @@ extends SceneTree
 ## Not headless: rendering is what's measured. Not part of tools/test.py (the
 ## tests run headless, 12 Godots at once - no frame rate to speak of).
 
-var TARGET := 600.0          # --target=N to judge against another frame rate (the game's bar: 600)
+var TARGET := 120.0          # --target=N to judge against another average frame rate (the game's bar: 120)
+const SMOOTH := 60.0          # 95% of frames at least this fast (16.7 ms)
 const SECONDS := 4.0          # measured per scenario
 const WARMUP := 0.75          # s run first, not measured (art baked on first use)
 const HITCH_MS := 25.0        # a frame this long counts as a hitch
@@ -195,7 +196,7 @@ func _record(name: String, frames: Array, cost := {}) -> void:
 	var p99: float = sorted[int(sorted.size() * 0.99)]
 	var worst: float = sorted[-1]
 	var hitches := frames.filter(func(f): return f > HITCH_MS).size()
-	var ok := avg >= TARGET and p95 <= 1000.0 / TARGET and worst <= FREEZE_MS
+	var ok := avg >= TARGET and p95 <= 1000.0 / SMOOTH and worst <= FREEZE_MS
 	var r := {"name": name, "fps": avg, "p95_ms": p95, "low1_fps": 1000.0 / p99, "worst_ms": worst, "hitches": hitches,
 		"frames": frames.size(), "ok": ok,
 		"draw_calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
@@ -230,6 +231,7 @@ func _set_scene(n: Node) -> void:
 func _space3d() -> void:
 	if not _wanted("3d"):
 		return
+	await _title_warmed()
 	galaxy.current_system = galaxy.HOME
 	load("res://scripts/world/space/cosmos.gd").arrive_from = ""
 	await _set_scene(load("res://scenes/world/cosmos.tscn").instantiate())
@@ -487,6 +489,25 @@ func _title() -> void:
 		return
 	await _set_scene(load("res://scenes/ui/main_menu.tscn").instantiate())
 	await _measure("title screen")
+	await _title_warmed()
+
+
+## The title's warm-up (CosmosWarm: every 3D shader compiled, its pipelines made) done -
+## as in a game, which always passes the title: a run filtered to the 3D scenarios
+## measured them cold (each first-drawn material a 40-140 ms frame, never seen in play).
+func _title_warmed() -> void:
+	var CW: GDScript = load("res://scripts/world/models/cosmos_warm.gd")
+	var title: Node = _scene
+	if not CW.done:
+		title = load("res://scenes/ui/main_menu.tscn").instantiate()
+		await _set_scene(title)
+		for i in 30:
+			await process_frame
+	if title == null or not is_instance_valid(title):
+		return
+	var w0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - w0 < 10000 and title.get_children().any(func(n): return n.get_script() != null and str(n.get_script().resource_path).ends_with("cosmos_warm.gd")):
+		await process_frame
 
 
 # --- Talos -----------------------------------------------------------------
@@ -503,6 +524,20 @@ func _talos() -> void:
 	for id in ["dialogue", "chapters", "lore", "citizens", "sprites"]:
 		host.show_tool(id)
 		await _measure("talos: %s" % id)
+	host.show_tool("morpheas")
+	for i in 120:   # (its first build in)
+		await process_frame
+	await _measure("talos: morpheas")
+	var mo: Node = host.tools.get("morpheas")
+	if mo:   # (an animal in motion: its Rig stepped each frame, its bones drawn over it)
+		mo.select("mammoth")
+		for i in 600:
+			await process_frame
+			if mo._task < 0 and not mo._want and not mo.view.busy() and mo.view.anim._live and mo.view.anim.owner_id == "mammoth":
+				break
+		mo.view.anim.put("speed", 1.6)
+		mo.view.anim.put("idle", false)
+		await _measure("talos: morpheas, the mammoth walking, its bones drawn")
 	host.show_tool("mesh")
 	await _measure("talos: mesh editor")
 	host.show_tool("anim")
@@ -634,7 +669,7 @@ func _loading() -> void:
 
 func _report() -> void:
 	var slow := results.filter(func(r): return not r["ok"])
-	for t in [240.0, 600.0]:   # (both bars, whatever the target)
+	for t in [240.0, 600.0]:   # (for reference: how far over the bar)
 		var under := results.filter(func(r): return not r.get("load", false) and (r["fps"] < t or r["p95_ms"] > 1000.0 / t))
 		print("At %d FPS (average, and 95%% of frames): %d of %d scenarios fall short%s" % [t, under.size(), results.size(),
 			"" if under.is_empty() else " - " + ", ".join(under.map(func(r): return "%s %.0f" % [r["name"], r["fps"]]))])

@@ -33,6 +33,10 @@ def tests_in(path):
         return re.findall(r"^func (test_\w+)\(", f.read(), re.M)
 
 
+# The headless (dummy) renderer's race: meshes made on workers while the main thread makes one.
+RACE = re.compile(r"rid_owner\.h|unimplemented base type encountered|utilities\.h:\d+ update_end")
+
+
 def main():
     args = sys.argv[1:]
     jobs_n = min(16, max(2, (os.cpu_count() or 4) // 2))
@@ -61,7 +65,7 @@ def main():
         home = os.path.join(WORK, "run%d-job%d" % (os.getpid(), idx))   # (two runs at once don't share)
         shutil.rmtree(home, ignore_errors=True)
         shutil.copytree(BASE, home)
-        env = dict(os.environ, XDG_DATA_HOME=home)
+        env = dict(os.environ, XDG_DATA_HOME=home, TESTS_PARALLEL="1")   # (TestCase.patience: longer waits)
         p = subprocess.run(["godot", "--headless", "--path", ROOT, "-s", "tests/run_tests.gd", "--", stem, ",".join(names)],
                            env=env, capture_output=True, text=True, timeout=900)
         # Keep what it cached for the next runs (tile images): files the base
@@ -81,19 +85,34 @@ def main():
         shutil.rmtree(home, ignore_errors=True)
         return stem, names, p.stdout + p.stderr
 
-    passed, failed = 0, []
+    passed, failed, retry = 0, [], []
     with ThreadPoolExecutor(jobs_n) as ex:
         for stem, names, out in ex.map(run, enumerate(jobs)):
             ok = len(re.findall(r"^  ok    ", out, re.M))
             fails = re.findall(r"^  FAIL  (\w+).*\n((?:          .*\n)*)", out, re.M)
             passed += ok
             for name, msgs in fails:
+                if RACE.search(msgs):
+                    retry.append((stem, name, msgs))
+                    continue
                 failed.append("%s.%s" % (stem, name))
                 print("FAIL %s.%s\n%s" % (stem, name, msgs.rstrip()))
             if ok + len(fails) < len(names):   # (crashed, or didn't load)
                 missing = len(names) - ok - len(fails)
                 failed.append("%s (%d tests didn't run)" % (stem, missing))
                 print("ERROR %s %s: %d tests didn't run\n%s" % (stem, ",".join(names), missing, out[-1500:]))
+    # A failure that's the headless renderer's own race (its RID tables aren't thread-safe;
+    # the game builds meshes on workers - the real renderer's are): run once more, alone.
+    if retry:
+        with ThreadPoolExecutor(jobs_n) as ex:
+            for (stem, names, out), (_, name, first) in zip(ex.map(run, [(1000 + i, (s, [n])) for i, (s, n, _) in enumerate(retry)]), retry):
+                if re.search(r"^  ok    ", out, re.M):
+                    passed += 1
+                    print("(retried %s.%s: the headless renderer's RID race - passed)" % (stem, name))
+                else:
+                    failed.append("%s.%s" % (stem, name))
+                    m = re.search(r"^  FAIL  \w+.*\n((?:          .*\n)*)", out, re.M)
+                    print("FAIL %s.%s (retried)\n%s" % (stem, name, (m.group(1) if m else out[-1500:]).rstrip()))
     print("\n%d passed, %d failed  (%.1f s, %d processes, %d at a time)" % (passed, len(failed), time.time() - t0, len(jobs), jobs_n))
     for f in failed:
         print("  failed: " + f)

@@ -145,7 +145,7 @@ func test_hud_toolbar_on_foot() -> void:
 	var c: Cosmos = load(Cosmos.SCENE).instantiate()
 	tree.root.add_child(c)
 	var t0 := Time.get_ticks_msec()
-	while not c.build_settled() and Time.get_ticks_msec() - t0 < 30000:
+	while not c.build_settled() and Time.get_ticks_msec() - t0 < patience(30000):
 		await tree.process_frame
 	c.dry_run = true
 	var bar: Control = c.hud2d.toolbar
@@ -164,11 +164,11 @@ func test_hud_toolbar_on_foot() -> void:
 		c.ship._process(1.0 / 30.0)
 	c.disembark()
 	t0 = Time.get_ticks_msec()
-	while not bar.foot and Time.get_ticks_msec() - t0 < 3000:
+	while not bar.foot and Time.get_ticks_msec() - t0 < patience(3000):
 		await tree.process_frame
 	check(bar.foot and bar.bar() == data.toolbar_foot, "on foot: the automaton's bar")
 	t0 = Time.get_ticks_msec()
-	while c.deposits == null and Time.get_ticks_msec() - t0 < 15000:
+	while c.deposits == null and Time.get_ticks_msec() - t0 < patience(15000):
 		await tree.process_frame
 	data.toolbar_foot[0] = "tool:digger"
 	data.toolbar_foot[1] = Inventory.TOOL_RIFLE

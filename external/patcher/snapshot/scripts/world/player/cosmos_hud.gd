@@ -122,6 +122,8 @@ func _draw_all() -> void:
 		var p := b.global_position
 		var d := cam.global_position.distance_to(p)
 		var is_t := b == tgt
+		if not is_t and (cam.is_position_behind(p) or not Rect2(Vector2.ZERO, vs).grow(-20).has_point(cam.unproject_position(p))):
+			continue   # (off screen and not the target: nothing drawn - its ground not looked at)
 		if not b is CosmosPlanet and _behind_ground(p, b.get_instance_id()):
 			continue   # (over the hill, round the world: out of sight)
 		if cam.is_position_behind(p):
@@ -768,10 +770,10 @@ func _draw_scan(vs: Vector2, c: Vector2) -> void:
 		if cam.is_position_behind(p):
 			continue
 		var vein: bool = m[3] == "ore" and str(m[2]).contains(" down")   # (a vein: the scanner's - seen through the ground)
-		if not vein and _behind_ground(p, hash(m[0])):
-			continue
 		var s := cam.unproject_position(p)
 		if not area.has_point(s):
+			continue
+		if not vein and _behind_ground(p, hash(m[0])):
 			continue
 		var col: Color = {"ore": Color(1.0, 0.82, 0.35), "town": ACCENT, "cave": Color(0.72, 0.78, 0.95), "foe": WARN}.get(m[3], DIM)
 		var r := 6.0
@@ -986,8 +988,16 @@ func _trefoil(c: Vector2, r: float, col: Color) -> void:
 ## Whether the ground is between the camera and global `p` - a hill near, or the
 ## world's own curve (a thing past the horizon): its marker hidden. Looked at a few
 ## times a second a marker (`key`), not every frame.
+## The looks paced by time: at most OCC_BUDGET_US of them a frame (each samples the
+## ground along the line - up to ~180 heights, 1-5 ms with the workers busy: two dozen
+## markers due together held a frame 110-140 ms over a sea world). Past the budget a
+## marker keeps its last answer till a later frame; one never looked at yet stays
+## hidden for those few frames.
 var _occ := {}
 const OCC_MS := 250
+const OCC_BUDGET_US := 1000
+var _occ_frame := -1
+var _occ_spent := 0
 
 
 func _behind_ground(p: Vector3, key: int) -> bool:
@@ -995,10 +1005,18 @@ func _behind_ground(p: Vector3, key: int) -> bool:
 	var e = _occ.get(key)
 	if e != null and now - int(e[0]) < OCC_MS:
 		return e[1]
+	var f := Engine.get_process_frames()
+	if f != _occ_frame:
+		_occ_frame = f
+		_occ_spent = 0
+	if _occ_spent >= OCC_BUDGET_US:
+		return e[1] if e != null else true
+	var t0 := Time.get_ticks_usec()
 	var r := _ground_between(cam.global_position, p)
-	_occ[key] = [now, r]
+	_occ_spent += Time.get_ticks_usec() - t0
 	if _occ.size() > 400:
 		_occ.clear()
+	_occ[key] = [now, r]
 	return r
 
 
@@ -1026,9 +1044,11 @@ func _ground_between(a: Vector3, b: Vector3) -> bool:
 	L = seg.length()
 	dir = seg / L
 	var t := 2.0
+	var top := pl.radius + pl.shape.top()   # (over the highest ground anywhere: no hill there - its height not looked up)
 	while t < L - 3.0:
 		var q := la + dir * t
-		if q.length() < pl.radius + pl.shape.height(q.normalized()) - 0.5 and not pl.shape.carved_near(q):
+		var ql := q.length()
+		if ql < top and ql < pl.radius + pl.shape.height(q / ql) - 0.5 and not pl.shape.carved_near(q):
 			return true
 		t += clampf(t * 0.05, 2.0, 400.0)
 	return false

@@ -123,8 +123,10 @@ func _input(event: InputEvent) -> void:
 	if k == null or not k.pressed or k.echo:
 		return
 	var act := Callable()
-	if k.ctrl_pressed and k.keycode >= KEY_1 and k.keycode < KEY_1 + TABS.size():
-		act = show_tab.bind(k.keycode - KEY_1)
+	if k.ctrl_pressed and k.keycode == KEY_1:
+		act = _switch.bind(func(): TalosNav.go(get_tree(), "morpheas", guard))   # (Ctrl+1: Morpheas, the rail's first; then the pages)
+	elif k.ctrl_pressed and k.keycode >= KEY_2 and k.keycode < KEY_2 + TABS.size():
+		act = show_tab.bind(k.keycode - KEY_2)
 	elif k.ctrl_pressed and k.keycode == KEY_S:
 		act = _save
 	elif k.ctrl_pressed and k.keycode == KEY_R:
@@ -149,8 +151,8 @@ func _input(event: InputEvent) -> void:
 func _build() -> void:
 	_built = true
 	var go := func(id: String):
-		if id in TalosNav.PAGES:
-			show_tab(TalosNav.PAGES.find(id))
+		if id in TalosNav.DATA_PAGES:
+			show_tab(TalosNav.DATA_PAGES.find(id))
 		else:
 			TalosNav.go(get_tree(), id, guard)   # (in Talos: just shown; "menu": leaving asks)
 	var root := TalosNav.wrap(UI.modal(self, ACCENT, Vector2.ZERO, true), "dialogue", go, false)
@@ -189,7 +191,7 @@ const PAGE_NOTES := ["the main quest's stages: objective, rewards and the dialog
 func show_tab(index: int) -> void:
 	current = index
 	TalosNav.page = index
-	TalosNav.select(_nav, TalosNav.PAGES[index])
+	TalosNav.select(_nav, TalosNav.DATA_PAGES[index])
 	_title.text = TABS[index]
 	var c: Dictionary = _pages.get(index, {})
 	if c.is_empty() or int(c["edits"]) != _edits:

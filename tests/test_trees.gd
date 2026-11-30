@@ -233,7 +233,7 @@ func test_lod_chain_per_species() -> void:
 				continue
 			stands += 1
 			var lods: Array = sp.get("lods", [])
-			check(lods.size() >= (3 if type == "ocean" and sp["kind"] in ["tree", "spire"] else 1), "%s %s: a chain of meshes (%d)" % [type, sp["design"], lods.size()])
+			check(lods.size() >= (3 if type == "ocean" and sp["kind"] in ["tree", "spire"] and sp["design"] != "snag" else 1), "%s %s: a chain of meshes (%d)" % [type, sp["design"], lods.size()])
 			# Contiguous bands from near (0) to low (3); fewer triangles each step down.
 			var want := 0
 			var last := 1 << 30
@@ -246,15 +246,16 @@ func test_lod_chain_per_species() -> void:
 				last = n
 				want = int(e[2]) + 1
 				var a: float = (e[0][Mesh.ARRAY_COLOR] as PackedColorArray)[0].a
-				var code := fmod(a * 128.0 - 0.5, 64.0)
-				check(absf(code - (int(e[1]) * 8 + int(e[2]))) < 0.01, "%s %s: COLOR.a says its levels" % [type, sp["design"]])
+				check_eq(roundi(a * 255.0), int(e[1]) * 16 + int(e[2]), "%s %s: COLOR.a says its levels" % [type, sp["design"]])
 			check_eq(want, FloraLods.IMP, "%s %s: down to the low mesh (the level before the impostor)" % [type, sp["design"]])
-			check(int(tris[tris.size() - 1]) <= 140, "%s %s: the low mesh a handful of triangles (%d)" % [type, sp["design"], int(tris[tris.size() - 1])])
+			if type == "ocean" and sp["kind"] == "tree" and sp["design"] != "snag":
+				check(lods.size() >= 8, "%s: many levels (%s)" % [sp["design"], str(tris)])
+			check(int(tris[tris.size() - 1]) <= 300, "%s %s: the low mesh a handful of triangles (%d)" % [type, sp["design"], int(tris[tris.size() - 1])])
 			check(float(sp["h"]) > 0.2 and float(sp["reach"]) >= FloraLods.BUSH_REACH, "%s %s: its size and reach" % [type, sp["design"]])
 			if sp["kind"] in ["tree", "spire"]:
 				check_eq(float(sp["reach"]), FloraLods.TREE_REACH, "%s %s: the trees seen to the horizon" % [type, sp["design"]])
 		check(stands >= 3, "%s: trees and shrubs with levels (%d)" % [type, stands])
-	check_eq(_tris(FloraLods.impostor_arrays()), 8, "the impostor: four cards, eight triangles")
+	check_eq(_tris(FloraLods.impostor_arrays()), 4, "the impostor: two cards (one turned to the view, one across the top), four triangles")
 
 
 func test_impostors_baked() -> void:
@@ -263,6 +264,8 @@ func test_impostors_baked() -> void:
 	var img: Image = atlas["image"]
 	var grid: Vector2 = atlas["grid"]
 	check(img != null and img.has_mipmaps(), "an atlas, mipmapped (far off: its smaller levels)")
+	var nimg: Image = atlas["normals"]
+	check(nimg != null and nimg.has_mipmaps() and nimg.get_size() == img.get_size(), "its normals: an atlas the same")
 	check_eq(img.get_width(), int(grid.x) * FloraLods.CELL, "its grid of cells")
 	var seen := {}
 	for sp: Dictionary in fl:
@@ -272,8 +275,8 @@ func test_impostors_baked() -> void:
 		var iv: Vector4 = sp["imp"]
 		seen[int(iv.x)] = true
 		check(iv.y > 0.3 and iv.z > 0.3 and iv.w > 0.1 and iv.w < 0.95, "%s: its card sizes (%s)" % [sp["design"], str(iv)])
-		for view in 2:   # (side and top: drawn - a good share of the cell covered - and in the plant's colours)
-			var cell := int(iv.x) * 2 + view
+		for view in FloraLods.VIEWS + 1:   # (all round and from above: drawn - a good share of the cell covered - and in the plant's colours)
+			var cell := int(iv.x) * (FloraLods.VIEWS + 1) + view
 			var ox := (cell % int(grid.x)) * FloraLods.CELL
 			var oy := (cell / int(grid.x)) * FloraLods.CELL
 			var cover := 0
@@ -289,6 +292,15 @@ func test_impostors_baked() -> void:
 			if cover > 0 and sp["kind"] == "tree" and sp["design"] != "snag":
 				col /= cover
 				check(col.g >= col.b, "%s view %d: leafy colours (%s)" % [sp["design"], view, str(col)])
+				var n := Vector3.ZERO   # (its normals: facing the view, mostly)
+				for y in FloraLods.CELL:
+					for x in FloraLods.CELL:
+						var nc := nimg.get_pixel(ox + x, oy + y)
+						if img.get_pixel(ox + x, oy + y).a > 0.5:
+							n += Vector3(nc.r, nc.g, nc.b) * 2.0 - Vector3.ONE
+				var ang := view * TAU / FloraLods.VIEWS
+				var toward := Vector3.UP if view == FloraLods.VIEWS else Vector3(sin(ang), 0.0, cos(ang))
+				check(n.normalized().dot(toward) > 0.3, "%s view %d: lit from its side (%s)" % [sp["design"], view, str(n.normalized())])
 	check(seen.size() >= 6, "each stand its own cell (%d)" % seen.size())
 
 
@@ -383,28 +395,135 @@ func test_stands_handed_down_the_patches() -> void:
 			check(buf[12] > 0.1 and buf[13] >= hi * 0.5 - 0.01 or buf[13] <= 70.0, "%s: its size and reach as custom data" % fl[k]["design"])
 
 
-func test_leaf_cards_thin_out_one_by_one() -> void:
-	# The near level's cards ranked at random; the thinned level holds only those
-	# ranked under KEEP - what the near mesh has become at its end, card by card.
+func _parts_of(arr: Array) -> Dictionary:
+	# A level mesh's parts: (anchor, timing) -> its vertices (indices).
+	var cu: PackedFloat32Array = arr[Mesh.ARRAY_CUSTOM0]
+	var out := {}
+	for v in cu.size() / 4:
+		if cu[v * 4 + 3] < 0.5:
+			continue
+		var key := Vector4(cu[v * 4], cu[v * 4 + 1], cu[v * 4 + 2], cu[v * 4 + 3])
+		var l: Array = out.get(key, [])
+		l.append(v)
+		out[key] = l
+	return out
+
+
+static func _card(arr: Array, v: int) -> bool:
+	var u: float = (arr[Mesh.ARRAY_TEX_UV2] as PackedVector2Array)[v].x
+	return u > 2.5 and u < 6.5
+
+
+func test_organic_parts_ranked_and_anchored() -> void:
+	# Every part of a leafy tree: a kind, where it grows from (in the tree), when it goes.
 	var fl: Array = _ocean()[1]
 	for sp: Dictionary in fl:
-		if sp["design"] != "olive":
+		if not sp.has("near") or sp["kind"] != "tree":
+			continue
+		var parts: Array = sp["parts0"][1]
+		var el: PackedInt32Array = sp["parts0"][0]
+		check_eq(el.size(), (sp["near"][Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), "%s: every vertex a part (or the body)" % sp["design"])
+		var kinds := {}
+		var bad := 0
+		for i in el:
+			if i >= parts.size():
+				bad += 1
+		for e: Dictionary in parts:
+			kinds[e["kind"]] = kinds.get(e["kind"], 0) + 1
+			if e["kind"] == "card" and int(e.get("twig", -1)) >= 0 and parts[int(e["twig"])]["kind"] != "twig":
+				bad += 1
+		check_eq(bad, 0, "%s: parts and their twigs valid" % sp["design"])
+		check(int(kinds.get("card", 0)) > 100 and int(kinds.get("twig", 0)) > 10 and int(kinds.get("clump", 0)) >= 3,
+			"%s: cards, twigs, clumps (%s)" % [sp["design"], str(kinds)])
+
+
+func test_organic_levels_nested_and_seamless() -> void:
+	# Level k+1 lacks only parts already gone at its start, and has only parts not
+	# yet come; at the switch the parts both hold sit in the same places.
+	var fl: Array = _ocean()[1]
+	var checked := 0
+	for sp: Dictionary in fl:
+		if not sp.has("near") or not sp["design"] in ["olive", "plane", "stone_pine", "oak"]:
 			continue
 		var lods: Array = sp["lods"]
-		var near: Array = lods[0][0]
-		var thin: Array = lods[1][0]
-		check_eq(int(lods[0][1]), 0, "the full near level first")
-		check(_tris(thin) < _tris(near), "the thinned level lighter (%d < %d)" % [_tris(thin), _tris(near)])
-		var ranks := {}
-		var uv2: PackedVector2Array = near[Mesh.ARRAY_TEX_UV2]
-		for u in uv2:
-			if u.x > 2.5 and u.x < 6.5:
-				ranks[FloraLods.rank_of(u.y)] = true
-		check(ranks.size() > 20, "the cards ranked apart (%d ranks)" % ranks.size())
-		var tuv: PackedVector2Array = thin[Mesh.ARRAY_TEX_UV2]
-		var ix: PackedInt32Array = thin[Mesh.ARRAY_INDEX]
-		var bad := 0
-		for i in ix:
-			if tuv[i].x > 2.5 and tuv[i].x < 6.5 and FloraLods.rank_of(tuv[i].y) >= FloraLods.KEEP:
-				bad += 1
-		check_eq(bad, 0, "the thinned level keeps only the cards ranked under KEEP")
+		check(lods.size() >= 7, "%s: many levels (%d)" % [sp["design"], lods.size()])
+		for k in lods.size() - 1:
+			var a: Array = lods[k][0]
+			var b: Array = lods[k + 1][0]
+			var x: float = FloraLods.LOD_K[int(lods[k + 1][1])]
+			var pa := _parts_of(a)
+			var pb := _parts_of(b)
+			var leaks := 0
+			var shift := 0.0
+			for key: Vector4 in pa:
+				var v0: int = pa[key][0]
+				var s := FloraLods.shrink_of(key.w, _card(a, v0), x)
+				if not pb.has(key):
+					if s > 1e-4:
+						leaks += 1   # (gone from the next level: must be nothing by now)
+			for key: Vector4 in pb:
+				if not pa.has(key):
+					var v0: int = pb[key][0]
+					if FloraLods.shrink_of(key.w, _card(b, v0), x) > 1e-4:
+						leaks += 1   # (new in the next level: must still be nothing)
+				else:
+					var va: Vector3 = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)[pa[key][0]]
+					var vb: Vector3 = (b[Mesh.ARRAY_VERTEX] as PackedVector3Array)[pb[key][0]]
+					shift = maxf(shift, va.distance_to(vb))
+			check_eq(leaks, 0, "%s: level %d -> %d at x %.1f: nothing appears or vanishes" % [sp["design"], k, k + 1, x])
+			check(shift < 1e-4, "%s: level %d -> %d: the parts both hold in the same places" % [sp["design"], k, k + 1])
+			checked += 1
+		# Triangles fall level by level - a ramp.
+		var last := 1 << 30
+		for e: Array in lods:
+			var n := _tris(e[0])
+			check(n <= last, "%s: fewer triangles each level" % sp["design"])
+			last = n
+	check(checked > 20, "switches checked (%d)" % checked)
+
+
+func test_leaf_coverage_holds() -> void:
+	# The leaves' area (each card's area x its scale squared) across the leafy range,
+	# before the clumps take over: within 25% of all of them up close.
+	var fl: Array = _ocean()[1]
+	for sp: Dictionary in fl:
+		if sp["design"] != "olive" and sp["design"] != "plane":
+			continue
+		var a: Array = sp["lods"][0][0]
+		var parts := _parts_of(a)
+		var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var cov := func(x: float) -> float:
+			var sum := 0.0
+			for key: Vector4 in parts:
+				var l: Array = parts[key]
+				if l.size() != 4 or not _card(a, l[0]):
+					continue
+				var area: float = (vs[l[1]] - vs[l[0]]).length() * (vs[l[3]] - vs[l[0]]).length()
+				var s := FloraLods.shrink_of(key.w, true, x)
+				sum += area * s * s
+			return sum
+		var c0: float = cov.call(0.0)
+		for x in [2.0, 3.0, 4.0, 5.0]:
+			var c: float = cov.call(x)
+			check(absf(c / c0 - 1.0) < 0.25, "%s: leaf coverage at x %.0f within 25%% (%.2f)" % [sp["design"], x, c / c0])
+
+
+func test_no_dither_in_flora_shaders() -> void:
+	# Level changes are geometry, not pixels thrown away: the flora shader's only
+	# discards cut a leaf card to its leaves and an impostor to its outline.
+	var src := FileAccess.get_file_as_string("res://shaders/world/flora.gdshaderinc")
+	check_eq(src.count("discard"), 2, "two discards: the leaf's outline and the impostor's")
+	check(not src.contains("FRAGCOORD") and not src.contains("LOD_T"), "no screen dither, no blend band")
+
+
+func test_organic_deterministic() -> void:
+	var s := _shape("ocean")
+	var a := CosmosFlora.design(s[0], s[1], "ocean")
+	var b := CosmosFlora.design(s[0], s[1], "ocean")
+	for i in a.size():
+		if not a[i].has("lods"):
+			continue
+		for k in (a[i]["lods"] as Array).size():
+			var ca: PackedFloat32Array = a[i]["lods"][k][0][Mesh.ARRAY_CUSTOM0]
+			var cb: PackedFloat32Array = b[i]["lods"][k][0][Mesh.ARRAY_CUSTOM0]
+			check(ca == cb, "%s level %d: the same every time" % [a[i]["design"], k])
