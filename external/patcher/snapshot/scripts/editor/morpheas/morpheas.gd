@@ -54,11 +54,16 @@ var _list: Tree
 var _search: LineEdit
 var _seed_box: SpinBox
 var _emp_pick: OptionButton
-var _params_box: HFlowContainer
+var _params_box: GridContainer
+var _params_btn: Button
+var _params_pop: PopupPanel
+var _gap_before: Control          # (the header's gaps that keep the FPS counter's corner clear)
+var _gap_after: Control
+var _fps: FpsCounter
 var _dock: TabContainer
 var _debug_btn: Button
 var _spawn_btn: Button
-var _wire: CheckBox
+var _wire: Button
 var _find_files: LineEdit
 var _find_regex: CheckBox
 var _find_results: ItemList
@@ -115,17 +120,25 @@ func _build() -> void:
 		add_child(col)
 	else:
 		col = TalosNav.wrap(UI.modal(self, ACCENT, Vector2.ZERO, true), "morpheas", func(id): TalosNav.go(get_tree(), id, guard))
-	col.add_theme_constant_override("separation", 6)
+	col.add_theme_constant_override("separation", 4)
 	var hd: Array = TalosNav.header("MORPHEAS", "", ACCENT)
 	var header: HBoxContainer = hd[0]
+	header.name = "Header"
+	header.add_theme_constant_override("separation", 4)
 	_note = hd[1]
-	header.add_child(_btn("New asset", "new", "Ctrl+N", "A generator of your own from the template (PARAMS and build(seed, params)) in\nscripts/world/assets/, listed in data/assets.json - in your mod in the Mod Editor.", new_asset_dialog, "New"))
-	header.add_child(_btn("Duplicate as new asset", "duplicate", "", "A copy of this generator as an asset of your own: its code as a kit beside it,\nyours to change - the game's own stays as it is.", duplicate_dialog, "Duplicate"))
-	_spawn_btn = _btn("Spawn in game", "land", "", "Places this asset (as saved) in front of you in the game Talos is open over:\nby your ship in space, a few steps ahead on foot.", spawn_in_game, "Spawn")
+	# The FPS counter's corner kept clear (_keep_clear_of_fps: one of these gaps spans it).
+	_gap_before = _gap("FpsGapBefore")
+	header.add_child(_gap_before)
+	header.add_child(_icon("New asset", "new", "Ctrl+N", "A generator of your own from the template (PARAMS and build(seed, params)) in\nscripts/world/assets/, listed in data/assets.json - in your mod in the Mod Editor.", new_asset_dialog))
+	header.add_child(_icon("Duplicate as new asset", "duplicate", "", "A copy of this generator as an asset of your own: its code as a kit beside it,\nyours to change - the game's own stays as it is.", duplicate_dialog))
+	_spawn_btn = _icon("Spawn in game", "land", "", "Places this asset (as saved) in front of you in the game Talos is open over:\nby your ship in space, a few steps ahead on foot.", spawn_in_game)
 	header.add_child(_spawn_btn)
-	header.add_child(_btn("Revert", "reload", "", "Drops the unsaved edits of the file shown: back to it as saved.", func(): code.revert(); _say("reverted"), "Revert"))
+	header.add_child(_icon("Revert", "reload", "", "Drops the unsaved edits of the file shown: back to it as saved.", func(): code.revert(); _say("reverted")))
 	header.add_child(_btn("Save", "save", "Ctrl+S", "Writes the file shown - into the game, or your mod in the Mod Editor. The running game hot reloads it\n(this window's and a playtest's); until then the game runs the saved code.", save, "Save"))
-	header.add_child(EditorIcons.docs_button(self, DOCS))
+	var help := EditorIcons.docs_button(self, DOCS)
+	header.add_child(EditorIcons.small(help, "docs", help.tooltip_text))
+	_gap_after = _gap("FpsGapAfter")
+	header.add_child(_gap_after)
 	col.add_child(header)
 	# The code on the left; on the right the preview (the assets' panel beside it, folding away),
 	# the inspector and the dock (output, debugger, search) under it - every splitter draggable.
@@ -133,7 +146,7 @@ func _build() -> void:
 	split.name = "Split"
 	split.size_flags_vertical = SIZE_EXPAND_FILL
 	col.add_child(split)
-	split.add_child(panels.frame(_build_code(), "code", "Code"))
+	split.add_child(panels.frame(_build_code(), "code", "Code", code.top_row))
 	split.add_child(_build_middle())
 	panels.settle(split)
 	if not embedded:
@@ -142,10 +155,36 @@ func _build() -> void:
 	_say("")
 
 
+## A button with its icon and a short label (Save, Create...): compact.
 func _btn(title: String, icon: String, keys: String, help: String, cb: Callable, label := "") -> Button:
 	var b := UI.button("", cb, 14)
 	b.focus_mode = FOCUS_NONE
-	return EditorIcons.dress(b, icon, EditorIcons.tip(title, keys, help), label)
+	EditorIcons.dress(b, icon, EditorIcons.tip(title, keys, help), label)
+	b.custom_minimum_size = Vector2(0, 28)
+	return EditorIcons.compact(b, 6)
+
+
+## A small icon-only button: its name, keys and help in its tooltip.
+func _icon(title: String, icon: String, keys: String, help: String, cb: Callable) -> Button:
+	var b := UI.button("", cb, 14)
+	return EditorIcons.small(b, icon, EditorIcons.tip(title, keys, help))
+
+
+## A small icon-only toggle.
+func _toggle(name: String, title: String, icon: String, keys: String, help: String, on: bool, cb: Callable) -> Button:
+	var b := Button.new()
+	b.name = name
+	b.toggle_mode = true
+	b.button_pressed = on
+	b.toggled.connect(cb)
+	return EditorIcons.small(b, icon, EditorIcons.tip(title, keys, help))
+
+
+func _gap(name: String) -> Control:
+	var g := Control.new()
+	g.name = name
+	g.mouse_filter = MOUSE_FILTER_IGNORE
+	return g
 
 
 var _list_box: Control
@@ -155,19 +194,28 @@ func _build_list() -> Control:
 	var box := VBoxContainer.new()
 	_list_box = box
 	box.name = "AssetPanel"
-	box.custom_minimum_size.x = 224   # (room for its strip: the title and three buttons)
-	box.add_theme_constant_override("separation", 6)
+	box.custom_minimum_size.x = 224
+	box.add_theme_constant_override("separation", 4)
+	var top := HBoxContainer.new()   # (the search, and the panel's buttons at its end)
+	top.name = "AssetTop"
+	top.add_theme_constant_override("separation", 4)
+	box.add_child(top)
 	_search = LineEdit.new()
 	_search.placeholder_text = "Find an asset"
+	_search.size_flags_horizontal = SIZE_EXPAND_FILL
+	_search.custom_minimum_size.x = 60
 	_search.add_theme_font_size_override("font_size", 14)
+	EditorIcons.compact_field(_search)
 	_search.tooltip_text = EditorIcons.tip("Find an asset", "", "Narrows the list to the generators whose name, category or file has this in it.")
 	_search.text_changed.connect(func(_t): _fill_list())
-	box.add_child(_search)
+	top.add_child(_search)
 	_list = Tree.new()
 	_list.name = "Assets"
 	_list.hide_root = true
 	_list.size_flags_vertical = SIZE_EXPAND_FILL
 	_list.add_theme_font_size_override("font_size", 14)
+	_list.add_theme_constant_override("v_separation", 0)
+	_list.add_theme_constant_override("item_margin", 12)
 	_list.tooltip_text = EditorIcons.tip("Assets", "", "Every procedural generator of the game, by category, and your own (Custom).\nClick one: its code opens, its preview builds.")
 	_list.item_selected.connect(func():
 		var it := _list.get_selected()
@@ -183,59 +231,6 @@ func _build_middle() -> Control:
 	box.size_flags_stretch_ratio = 1.0
 	box.custom_minimum_size.x = 420
 	box.add_theme_constant_override("separation", 4)
-	var row := HFlowContainer.new()
-	row.add_theme_constant_override("h_separation", 6)
-	var tog := _btn("Assets", "library", "Ctrl+B", "Shows or hides the list of every generator beside the preview (pick one to edit).", toggle_assets, "Assets")
-	tog.name = "AssetsToggle"
-	tog.toggle_mode = true
-	tog.button_pressed = true
-	row.add_child(tog)
-	row.add_child(UI.label("Seed", 14, UI.TEXT_DIM))
-	_seed_box = SpinBox.new()
-	_seed_box.name = "Seed"
-	_seed_box.min_value = 0
-	_seed_box.max_value = 2147483647
-	_seed_box.step = 1
-	_seed_box.value = seed
-	_seed_box.custom_minimum_size.x = 96
-	_seed_box.tooltip_text = EditorIcons.tip("Seed", "", "The generator's seed: the same seed, the same asset.")
-	_seed_box.value_changed.connect(func(v): seed = int(v); request_build(0.05))
-	row.add_child(_seed_box)
-	row.add_child(_btn("Reroll", "restart", "R", "A new random seed.", reroll, "Reroll"))
-	_emp_pick = OptionButton.new()
-	_emp_pick.name = "Empire"
-	_emp_pick.focus_mode = FOCUS_NONE
-	_emp_pick.add_theme_font_size_override("font_size", 14)
-	_emp_pick.tooltip_text = EditorIcons.tip("Empire", "", "Whose look it's built in: the empire's own design, colours and emblem.")
-	_emp_pick.item_selected.connect(func(i): emp = str(_emp_pick.get_item_metadata(i)); request_build(0.05))
-	row.add_child(_emp_pick)
-	_wire = CheckBox.new()
-	_wire.text = "Wire"
-	_wire.focus_mode = FOCUS_NONE
-	_wire.tooltip_text = EditorIcons.tip("Wireframe", "W", "Shows the triangles (the build is made again with its wireframe).")
-	_wire.toggled.connect(func(on): view.set_wire(on); request_build(0.0))
-	row.add_child(_wire)
-	var gr := CheckBox.new()
-	gr.text = "Ground"
-	gr.button_pressed = true
-	gr.focus_mode = FOCUS_NONE
-	gr.tooltip_text = EditorIcons.tip("Ground", "G", "A dark floor under the asset (off: it floats, as in space).")
-	gr.toggled.connect(func(on): view.set_ground(on))
-	row.add_child(gr)
-	var bn := CheckBox.new()
-	bn.name = "Bones"
-	bn.text = "Bones"
-	bn.button_pressed = true
-	bn.focus_mode = FOCUS_NONE
-	bn.tooltip_text = EditorIcons.tip("Bones", "K", "The skeleton drawn over the model: each bone to its parent, its joints.\nClick a joint to pick its bone; drag the picked one to move it (in the code's BONES).")
-	bn.toggled.connect(func(on): view.set_bones(on))
-	row.add_child(bn)
-	row.add_child(_btn("Frame", "fit_all", "F", "Zooms to fit the asset.", func(): view.frame(), "Frame"))
-	box.add_child(row)
-	_params_box = HFlowContainer.new()
-	_params_box.name = "Params"
-	_params_box.add_theme_constant_override("h_separation", 8)
-	box.add_child(_params_box)
 	var vs := VSplitContainer.new()
 	vs.size_flags_vertical = SIZE_EXPAND_FILL
 	vs.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -245,12 +240,66 @@ func _build_middle() -> Control:
 	hs.name = "StageSplit"
 	hs.size_flags_vertical = SIZE_EXPAND_FILL
 	vs.add_child(hs)
-	hs.add_child(panels.frame(_build_list(), "assets", "Assets"))
+	var assets := _build_list()
+	hs.add_child(panels.frame(assets, "assets", "Assets", assets.get_node("AssetTop")))
 	var vbox := VBoxContainer.new()
 	vbox.size_flags_horizontal = SIZE_EXPAND_FILL
 	vbox.size_flags_vertical = SIZE_EXPAND_FILL
-	vbox.add_theme_constant_override("separation", 2)
-	hs.add_child(panels.frame(vbox, "preview", "Preview"))
+	vbox.add_theme_constant_override("separation", 4)
+	# The preview's toolbar: one row (it wraps only when the preview is narrow), the panel's buttons at its end.
+	var bar := HBoxContainer.new()
+	bar.name = "PreviewBar"
+	bar.add_theme_constant_override("separation", 4)
+	vbox.add_child(bar)
+	var row := HFlowContainer.new()
+	row.name = "PreviewTools"
+	row.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_theme_constant_override("h_separation", 4)
+	row.add_theme_constant_override("v_separation", 4)
+	bar.add_child(row)
+	row.add_child(_toggle("AssetsToggle", "Assets", "library", "Ctrl+B", "Shows or hides the list of every generator beside the preview (pick one to edit).", true, func(_on): toggle_assets()))
+	_seed_box = SpinBox.new()
+	_seed_box.name = "Seed"
+	_seed_box.min_value = 0
+	_seed_box.max_value = 2147483647
+	_seed_box.step = 1
+	_seed_box.value = seed
+	_seed_box.prefix = "Seed"
+	_seed_box.custom_minimum_size.x = 92
+	EditorIcons.compact_field(_seed_box)
+	_seed_box.tooltip_text = EditorIcons.tip("Seed", "", "The generator's seed: the same seed, the same asset.")
+	_seed_box.value_changed.connect(func(v): seed = int(v); request_build(0.05))
+	row.add_child(_seed_box)
+	row.add_child(_icon("Reroll", "restart", "R", "A new random seed.", reroll))
+	_emp_pick = OptionButton.new()
+	_emp_pick.name = "Empire"
+	_emp_pick.focus_mode = FOCUS_NONE
+	_emp_pick.add_theme_font_size_override("font_size", 14)
+	_emp_pick.custom_minimum_size = Vector2(112, 28)
+	_emp_pick.fit_to_longest_item = false   # (as wide as the empire shown: the toolbar stays one row)
+	EditorIcons.compact(_emp_pick, 6)
+	_emp_pick.tooltip_text = EditorIcons.tip("Empire", "", "Whose look it's built in: the empire's own design, colours and emblem.")
+	_emp_pick.item_selected.connect(func(i): emp = str(_emp_pick.get_item_metadata(i)); request_build(0.05))
+	row.add_child(_emp_pick)
+	_params_btn = _icon("Parameters", "knobs", "", "The generator's own knobs (a ship's size, a monster's kind, a plant's design...):\nset them here, or in the inspector's Generator section.", _show_params)
+	_params_btn.name = "ParamsButton"
+	row.add_child(_params_btn)
+	_wire = _toggle("Wire", "Wireframe", "wire", "W", "Shows the triangles (the build is made again with its wireframe).", false, func(on): view.set_wire(on); request_build(0.0))
+	row.add_child(_wire)
+	row.add_child(_toggle("Ground", "Ground", "ground", "G", "A dark floor under the asset (off: it floats, as in space).", true, func(on): view.set_ground(on)))
+	row.add_child(_toggle("Bones", "Bones", "bones", "K", "The skeleton drawn over the model: each bone to its parent, its joints.\nClick a joint to pick its bone; drag the picked one to move it (in the code's BONES).", true, func(on): view.set_bones(on)))
+	row.add_child(_icon("Frame", "fit_all", "F", "Zooms to fit the asset.", func(): view.frame()))
+	# The generator's knobs: in a popover (Parameters) - dropdowns, colour pickers, fields.
+	_params_pop = PopupPanel.new()
+	_params_pop.name = "ParamsPopup"
+	_params_box = GridContainer.new()
+	_params_box.name = "Params"
+	_params_box.columns = 2
+	_params_box.add_theme_constant_override("h_separation", 8)
+	_params_box.add_theme_constant_override("v_separation", 4)
+	_params_pop.add_child(_params_box)
+	add_child(_params_pop)
+	hs.add_child(panels.frame(vbox, "preview", "Preview", bar))
 	view = MorpheasView.new()
 	view.name = "Preview"
 	view.size_flags_vertical = SIZE_EXPAND_FILL
@@ -263,8 +312,7 @@ func _build_middle() -> Control:
 	vbox.add_child(view.anim.build_bar())
 	_stats = UI.label("", 14, UI.TEXT_DIM)
 	_stats.name = "Stats"
-	_stats.clip_text = true
-	_stats.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_stats.mouse_filter = MOUSE_FILTER_STOP   # (its tooltip: the whole breakdown)
 	vbox.add_child(_stats)
 	inspect = MorpheasInspect.new()
 	inspect.name = "Inspector"
@@ -283,8 +331,18 @@ func _build_middle() -> Control:
 	lower.custom_minimum_size.y = 300
 	vs.add_child(lower)
 	lower.add_child(panels.frame(inspect, "inspector", "Inspector"))
-	lower.add_child(panels.frame(_build_dock(), "dock", "Debugger and output"))
+	var dock := _build_dock()
+	lower.add_child(panels.frame(dock, "dock", "Debugger and output", dock.get_node("DebugRow")))
 	return box
+
+
+## The Parameters popover, under its button.
+func _show_params() -> void:
+	if _params_box.get_child_count() == 0:
+		return
+	_params_pop.reset_size()
+	var r := _params_btn.get_global_rect()
+	_params_pop.popup(Rect2i(Vector2i(int(r.position.x), int(r.end.y) + 2), Vector2i.ZERO))
 
 
 func toggle_assets() -> void:
@@ -292,13 +350,14 @@ func toggle_assets() -> void:
 	panels.set_hidden("assets", not on)
 	var t := find_child("AssetsToggle", true, false) as Button
 	if t:
-		t.set_pressed_no_signal(on)
+		t.set_pressed_no_signal(not panels.panels["assets"]["hidden"])
 
 
 func _build_code() -> Control:
 	code = MorpheasCode.new()
 	code.name = "Code"
 	code.index = index
+	code.ensure_built()
 	code.size_flags_vertical = SIZE_EXPAND_FILL
 	code.edited.connect(_on_edited)
 	code.saved.connect(_on_saved)
@@ -316,20 +375,25 @@ func _build_dock() -> Control:
 	lower.size_flags_horizontal = SIZE_EXPAND_FILL
 	lower.size_flags_stretch_ratio = 1.3
 	lower.add_theme_constant_override("separation", 4)
-	var bar := HFlowContainer.new()
+	var top := HBoxContainer.new()   # (the debugger's buttons, the panel's at its end; the tabs under it)
+	top.name = "DebugRow"
+	top.add_theme_constant_override("separation", 4)
+	var bar := HBoxContainer.new()
 	bar.name = "DebugBar"
-	bar.add_theme_constant_override("h_separation", 4)
-	_debug_btn = _btn("Debug", "tool", "", "Builds run under the debugger: breakpoints stop them (on as soon as you set one).\nOff: the plain code, full speed.", toggle_debug, "Debug")
+	bar.size_flags_horizontal = SIZE_EXPAND_FILL
+	bar.add_theme_constant_override("separation", 4)
+	top.add_child(bar)
+	_debug_btn = _icon("Debug", "debug", "", "Builds run under the debugger: breakpoints stop them (on as soon as you set one).\nOff: the plain code, full speed.", toggle_debug)
 	_debug_btn.toggle_mode = true
 	bar.add_child(_debug_btn)
-	bar.add_child(_btn("Continue", "play", "F5", "Goes on to the next breakpoint (not paused: builds now under the debugger).", debug_continue, "Go"))
-	bar.add_child(_btn("Pause", "stop", "F8", "Stops the debugged build at its next statement.", debug_pause, "Pause"))
-	bar.add_child(_btn("Step over", "next", "F10", "The next line in this function (calls run through).", func(): debug_step(MorpheasDebug.STEP_OVER), "Over"))
-	bar.add_child(_btn("Step into", "down", "F11", "Into the call on this line (or the next line).", func(): debug_step(MorpheasDebug.STEP_INTO), "Into"))
-	bar.add_child(_btn("Step out", "up", "Shift+F11", "On till this function returns to its caller.", func(): debug_step(MorpheasDebug.STEP_OUT), "Out"))
-	bar.add_child(_btn("Run to cursor", "skip", "Ctrl+F10", "On till the line the caret is on.", debug_to_cursor, "To cursor"))
-	bar.add_child(_btn("Stop debugging", "close", "Shift+F5", "Lets the paused build go with every breakpoint off (it finishes in the background).", debug_stop, "Stop"))
-	lower.add_child(bar)
+	bar.add_child(_icon("Continue", "play", "F5", "Goes on to the next breakpoint (not paused: builds now under the debugger).", debug_continue))
+	bar.add_child(_icon("Pause", "pause", "F8", "Stops the debugged build at its next statement.", debug_pause))
+	bar.add_child(_icon("Step over", "next", "F10", "The next line in this function (calls run through).", func(): debug_step(MorpheasDebug.STEP_OVER)))
+	bar.add_child(_icon("Step into", "down", "F11", "Into the call on this line (or the next line).", func(): debug_step(MorpheasDebug.STEP_INTO)))
+	bar.add_child(_icon("Step out", "up", "Shift+F11", "On till this function returns to its caller.", func(): debug_step(MorpheasDebug.STEP_OUT)))
+	bar.add_child(_icon("Run to cursor", "skip", "Ctrl+F10", "On till the line the caret is on.", debug_to_cursor))
+	bar.add_child(_icon("Stop debugging", "close", "Shift+F5", "Lets the paused build go with every breakpoint off (it finishes in the background).", debug_stop))
+	lower.add_child(top)
 	_dock = TabContainer.new()
 	_dock.name = "Dock"
 	_dock.size_flags_vertical = SIZE_EXPAND_FILL
@@ -362,6 +426,7 @@ func _build_find_files() -> Control:
 	_find_files.tooltip_text = EditorIcons.tip("Find in files", "Ctrl+Shift+F", "Searches every script and shader of the game (Enter). Click a result to open it there.")
 	_find_files.text_submitted.connect(func(t): find_in_files(t))
 	row.add_child(_find_files)
+	row.add_theme_constant_override("separation", 4)
 	_find_regex = CheckBox.new()
 	_find_regex.text = "Regex"
 	_find_regex.focus_mode = FOCUS_NONE
@@ -459,16 +524,16 @@ func _fill_empires() -> void:
 
 func _fill_params() -> void:
 	for c in _params_box.get_children():
+		_params_box.remove_child(c)
 		c.queue_free()
 	for d in adapter.get("params", []):
+		_params_box.add_child(UI.label(str(d[0]).capitalize(), 14, UI.TEXT_DIM))
 		_params_box.add_child(_param_control(d))
+	_params_btn.disabled = _params_box.get_child_count() == 0
 
 
 func _param_control(d: Array) -> Control:
 	var k := str(d[0])
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 4)
-	row.add_child(UI.label(k.capitalize(), 14, UI.TEXT_DIM))
 	var v: Variant = params.get(k, d[1])
 	var tip := EditorIcons.tip(k.capitalize(), "", "The generator's knob \"%s\" (the inspector shows them all)." % k)
 	if d.size() >= 3 and d[2] is Array:
@@ -482,37 +547,36 @@ func _param_control(d: Array) -> Control:
 				o.select(o.item_count - 1)
 		o.item_selected.connect(func(i): _set_param(k, o.get_item_metadata(i)))
 		o.tooltip_text = tip
-		row.add_child(o)
-	elif v is Color:
+		return o
+	if v is Color:
 		var cp := ColorPickerButton.new()
 		cp.color = v
 		cp.custom_minimum_size = Vector2(44, 28)
 		cp.tooltip_text = tip
 		cp.color_changed.connect(func(c): _set_param(k, c))
-		row.add_child(cp)
-	elif v is bool:
+		return cp
+	if v is bool:
 		var cb := CheckBox.new()
 		cb.button_pressed = v
 		cb.focus_mode = FOCUS_NONE
 		cb.tooltip_text = tip
 		cb.toggled.connect(func(on): _set_param(k, on))
-		row.add_child(cb)
-	elif v is float or v is int:
-		var sb := SpinBox.new()
-		sb.min_value = float(d[2]) if d.size() >= 4 else -100000.0
-		sb.max_value = float(d[3]) if d.size() >= 4 else 100000.0
-		sb.step = 1.0 if v is int else 0.01
-		sb.value = v
-		sb.custom_minimum_size.x = 96
-		sb.tooltip_text = tip
-		var as_int: bool = v is int
-		sb.value_changed.connect(func(x): _set_param(k, int(x) if as_int else x))
-		row.add_child(sb)
-	return row
+		return cb
+	var sb := SpinBox.new()
+	sb.min_value = float(d[2]) if d.size() >= 4 else -100000.0
+	sb.max_value = float(d[3]) if d.size() >= 4 else 100000.0
+	sb.step = 1.0 if v is int else 0.01
+	sb.value = float(v) if v is float or v is int else 0.0
+	sb.custom_minimum_size.x = 96
+	sb.tooltip_text = tip
+	var as_int: bool = v is int
+	sb.value_changed.connect(func(x): _set_param(k, int(x) if as_int else x))
+	return sb
 
 
 func _set_param(k: String, v: Variant) -> void:
 	params[k] = v
+	inspect.refresh(params, adapter.get("params", []), _consts)   # (its Generator section: the same knobs)
 	request_build(0.12)
 
 
@@ -640,14 +704,56 @@ func _on_shown(ms: float) -> void:
 func _show_stats() -> void:
 	if view == null or _stats == null:
 		return
+	_keep_clear_of_fps()
 	var s := view.stats()
-	var t := "%s tris · %s verts · %d surfaces" % [_num(int(s["tris"])), _num(int(s["verts"])), int(s["surfaces"])]
+	var t := "%s tris · %s verts" % [_num(int(s["tris"])), _num(int(s["verts"]))]
+	var tip := "%s triangles, %s vertices, %d surfaces" % [_num(int(s["tris"])), _num(int(s["verts"])), int(s["surfaces"])]
 	if last.get("ok", false):
 		var total := float(last.get("compile_ms", 0.0)) + float(last.get("build_ms", 0.0)) + float(last.get("mesh_ms", 0.0))
-		t += "   ·   built in %d ms (compile %d, build %d, meshes %d)" % [int(total), int(last.get("compile_ms", 0.0)), int(last.get("build_ms", 0.0)), int(last.get("mesh_ms", 0.0))]
+		t += " · %d ms" % int(total)
+		tip += "\nBuilt in %d ms: compile %d, build %d, meshes %d" % [int(total), int(last.get("compile_ms", 0.0)), int(last.get("build_ms", 0.0)), int(last.get("mesh_ms", 0.0))]
 		if str(last.get("note", "")) != "":
-			t += "   ·   " + str(last["note"])
-	_stats.text = t
+			tip += "\n" + str(last["note"])
+	if _stats.text != t:
+		_stats.text = t
+	tip = EditorIcons.tip("The build", "", tip)
+	if _stats.tooltip_text != tip:
+		_stats.tooltip_text = tip
+
+
+## Nothing under the FPS counter (a CanvasLayer over every screen, at the top right): where
+## it's over the header, the actions sit right of it if they fit there (the gap before them
+## spans it), else left of it (the gap after them does).
+func _keep_clear_of_fps() -> void:
+	if _gap_before == null or not is_visible_in_tree():
+		return
+	var before := 0.0
+	var after := 0.0
+	if Settings.fps_counter and not is_instance_valid(_fps):
+		for n in get_tree().root.get_children():
+			if n is FpsCounter:
+				_fps = n
+	var header := _gap_before.get_parent() as Control
+	if Settings.fps_counter and is_instance_valid(_fps) and _fps.label:
+		var r: Rect2 = _fps.label.get_global_rect()
+		if _fps.graph:
+			r = r.merge(_fps.graph.get_global_rect())
+		r = r.grow_individual(6, 0, 6, 0)
+		var h := header.get_global_rect()
+		var sep := 4.0
+		var acts := 0.0   # (the actions' width, their separations in)
+		for c in header.get_children().slice(_gap_before.get_index() + 1, _gap_after.get_index()):
+			if c is Control and c.visible:
+				acts += (c as Control).get_combined_minimum_size().x + sep
+		if r.position.y < h.end.y and r.end.y > h.position.y and r.end.x > h.position.x and r.position.x < h.end.x:
+			if h.end.x - r.end.x >= acts:
+				before = maxf(0.0, (h.end.x - acts) - r.position.x)
+			else:
+				after = maxf(0.0, h.end.x - r.position.x)
+	if absf(_gap_before.custom_minimum_size.x - before) > 0.5:
+		_gap_before.custom_minimum_size.x = before
+	if absf(_gap_after.custom_minimum_size.x - after) > 0.5:
+		_gap_after.custom_minimum_size.x = after
 
 
 static func _num(n: int) -> String:
@@ -1060,7 +1166,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_W:
 			_wire.button_pressed = not _wire.button_pressed
 		KEY_K:
-			var bn := find_child("Bones", true, false) as CheckBox
+			var bn := find_child("Bones", true, false) as Button
 			if bn:
 				bn.button_pressed = not bn.button_pressed
 		KEY_SPACE:

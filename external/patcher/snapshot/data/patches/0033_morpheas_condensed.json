@@ -1,0 +1,1663 @@
+{
+ "id": "0033",
+ "title": "Morpheas, condensed",
+ "date": "2026-11-30",
+ "summary": "Morpheas is compact and tidy: the panels' window buttons are small icons on rows they already have, every toolbar is one row of small icons, the generator's parameters sit in a popover, and the lists have tighter rows - the preview a third taller, the code higher, twice as many assets in view. The Talos rail's tool names fit, and the guide's pictures are retaken.",
+ "steps": [
+  {
+   "title": "Room for the code, the preview and the lists",
+   "text": "Morpheas's panels no longer spend a row each on their window buttons: minimise, maximise and restore are three small icons at the end of a row the panel already has (the code's tabs, the assets' search, the preview's toolbar, the debugger's buttons). The preview is about a third taller, the code starts higher, the asset list shows about thirty generators instead of seventeen, and the debugger's buttons fit on one row.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      45
+     ],
+     "text": "MORPHEAS: THE ROOM TO THE WORK",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      95,
+      420,
+      70
+     ],
+     "stroke": "purple",
+     "label": "before: a strip of three big\nbuttons on every panel",
+     "size": 18,
+     "delay": 0.2
+    },
+    {
+     "t": "arrow",
+     "from": [
+      470,
+      130
+     ],
+     "to": [
+      530,
+      130
+     ],
+     "color": "gold",
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      540,
+      95,
+      420,
+      70
+     ],
+     "stroke": "cyan",
+     "label": "now: three small icons on\nthe panel's own top row",
+     "size": 18,
+     "delay": 0.6
+    },
+    {
+     "t": "box",
+     "rect": [
+      60,
+      200,
+      280,
+      48
+     ],
+     "stroke": "gold",
+     "label": "the preview",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      360,
+      200,
+      260,
+      48
+     ],
+     "stroke": "purple",
+     "label": "383 px tall",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      640,
+      200,
+      300,
+      48
+     ],
+     "stroke": "cyan",
+     "label": "518 px (+35%)",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      60,
+      258,
+      280,
+      48
+     ],
+     "stroke": "gold",
+     "label": "the code",
+     "size": 18,
+     "delay": 1.02
+    },
+    {
+     "t": "box",
+     "rect": [
+      360,
+      258,
+      260,
+      48
+     ],
+     "stroke": "purple",
+     "label": "starts at y 165",
+     "size": 18,
+     "delay": 1.02
+    },
+    {
+     "t": "box",
+     "rect": [
+      640,
+      258,
+      300,
+      48
+     ],
+     "stroke": "cyan",
+     "label": "starts at y 118",
+     "size": 18,
+     "delay": 1.02
+    },
+    {
+     "t": "box",
+     "rect": [
+      60,
+      316,
+      280,
+      48
+     ],
+     "stroke": "gold",
+     "label": "the assets list",
+     "size": 18,
+     "delay": 1.1400000000000001
+    },
+    {
+     "t": "box",
+     "rect": [
+      360,
+      316,
+      260,
+      48
+     ],
+     "stroke": "purple",
+     "label": "17 shown",
+     "size": 18,
+     "delay": 1.1400000000000001
+    },
+    {
+     "t": "box",
+     "rect": [
+      640,
+      316,
+      300,
+      48
+     ],
+     "stroke": "cyan",
+     "label": "30 shown",
+     "size": 18,
+     "delay": 1.1400000000000001
+    },
+    {
+     "t": "box",
+     "rect": [
+      60,
+      374,
+      280,
+      48
+     ],
+     "stroke": "gold",
+     "label": "the debugger",
+     "size": 18,
+     "delay": 1.26
+    },
+    {
+     "t": "box",
+     "rect": [
+      360,
+      374,
+      260,
+      48
+     ],
+     "stroke": "purple",
+     "label": "2 rows of buttons",
+     "size": 18,
+     "delay": 1.26
+    },
+    {
+     "t": "box",
+     "rect": [
+      640,
+      374,
+      300,
+      48
+     ],
+     "stroke": "cyan",
+     "label": "1 row of icons",
+     "size": 18,
+     "delay": 1.26
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      500
+     ],
+     "text": "every feature and shortcut kept",
+     "color": "gold",
+     "size": 18,
+     "delay": 1.6
+    }
+   ]
+  },
+  {
+   "title": "One row each, small icons",
+   "text": "Every toolbar is one row of small icons with tooltips: the header's New, Duplicate, Spawn, Revert and Help (Save keeps its label, and nothing sits under the frame counter any more), the preview's seed, reroll, wire, ground, bones, frame and 2D, the animation bar's play, rewind and rate, the debugger's eight buttons. The generator's parameters moved into one popover, the code's outline, wrap and symbol filter into its tab row, and the stats line is short with the rest in its tooltip. The lists have tighter rows, and the Talos rail's names no longer get cut.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      45
+     ],
+     "text": "ONE ROW EACH, SMALL ICONS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      95,
+      290,
+      110
+     ],
+     "stroke": "gold",
+     "label": "HEADER\nNew, Duplicate, Spawn,\nRevert, Help: icons",
+     "size": 18,
+     "delay": 0.2
+    },
+    {
+     "t": "box",
+     "rect": [
+      355,
+      95,
+      290,
+      110
+     ],
+     "stroke": "cyan",
+     "label": "PREVIEW TOOLBAR\nseed, reroll, wire,\nground, bones, 2D",
+     "size": 18,
+     "delay": 0.35
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      95,
+      290,
+      110
+     ],
+     "stroke": "purple",
+     "label": "PARAMETERS\nin one popover:\ncolours, dropdowns",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      240,
+      290,
+      110
+     ],
+     "stroke": "cyan",
+     "label": "ANIMATION BAR\nplay, rewind, rate,\nthe rig's inputs",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      355,
+      240,
+      290,
+      110
+     ],
+     "stroke": "purple",
+     "label": "DEBUGGER\neight icons, the keys\nin their tooltips",
+     "size": 18,
+     "delay": 0.85
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      240,
+      290,
+      110
+     ],
+     "stroke": "gold",
+     "label": "CODE\noutline, wrap, filter\nin the tab row",
+     "size": 18,
+     "delay": 1.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      150,
+      390,
+      700,
+      60
+     ],
+     "stroke": "cyan",
+     "label": "stats: \"6,906 tris · 4,009 verts · 226 ms\" - the rest in its tooltip",
+     "size": 18,
+     "delay": 1.3
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      510
+     ],
+     "text": "the Talos rail's names fit: Morpheas, Animation, Chapters",
+     "color": "gold",
+     "size": 18,
+     "delay": 1.6
+    }
+   ]
+  },
+  {
+   "title": "Parameters at hand, tighter lists",
+   "text": "The row of generator parameters over the preview (the colours C1, C2 and the rest) repeated the inspector; it's now one Parameters icon whose popover keeps the colour pickers and dropdowns, and an edit there refreshes the inspector. The asset, outline and inspector lists have tighter rows, the inspector lost its Property / Value header and its section titles are no longer cut, and every tool's name fits on the Talos rail.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      45
+     ],
+     "text": "PARAMETERS, LISTS AND THE RAIL",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      95,
+      420,
+      110
+     ],
+     "stroke": "purple",
+     "label": "before: a row of colour\nfields over the preview,\nrepeating the inspector",
+     "size": 18,
+     "delay": 0.2
+    },
+    {
+     "t": "arrow",
+     "from": [
+      470,
+      150
+     ],
+     "to": [
+      530,
+      150
+     ],
+     "color": "gold",
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      540,
+      95,
+      420,
+      110
+     ],
+     "stroke": "cyan",
+     "label": "now: one Parameters icon -\nits popover keeps the colour\npickers and dropdowns",
+     "size": 18,
+     "delay": 0.6
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      290,
+      100
+     ],
+     "stroke": "gold",
+     "label": "rows 28 -> 20 px\nin the asset list",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      355,
+      250,
+      290,
+      100
+     ],
+     "stroke": "cyan",
+     "label": "no Property / Value\nheader row",
+     "size": 18,
+     "delay": 1.05
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      250,
+      290,
+      100
+     ],
+     "stroke": "purple",
+     "label": "section titles\nno longer cut",
+     "size": 18,
+     "delay": 1.2
+    },
+    {
+     "t": "box",
+     "rect": [
+      150,
+      390,
+      700,
+      70
+     ],
+     "stroke": "cyan",
+     "label": "Talos rail: Morpheas, Animation, Chapters fit their buttons",
+     "size": 18,
+     "delay": 1.4
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      510
+     ],
+     "text": "editing a parameter refreshes the inspector too",
+     "color": "gold",
+     "size": 18,
+     "delay": 1.7
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "Morpheas keeps every feature and shortcut but loses its wasted rows: EditorIcons gains small(), compact() and compact_field(), so every toolbar is built from small themed icon buttons and tight fields, and MorpheasPanels can put a panel's minimise / maximise / restore cluster at the end of a row the panel already has. The generator's knobs move into a popover, the stats line gets shorter with the details in its tooltip, and the lists drop their extra row spacing.",
+  "files": [
+   {
+    "path": "data/docs/editor.md",
+    "kind": "modified",
+    "explanation": "The Morpheas chapter of the editor guide now says where the small icons are: the preview's toolbar and its Parameters popover, the cluster on each panel's top row, the header's actions, the debugger's single row of icons, the compact animation bar and the textures view's icons.",
+    "hunks": [
+     {
+      "diff": "@@ -55,18 +55,19 @@ # morpheas-ch | Morpheas\n # morpheas-ch | Morpheas\n The game's procedural assets live (**Morpheas** at the top of the rail, **Ctrl+1** - Talos opens on it): every generator's code beside a preview of what it builds, rebuilt as you type, with an inspector of what was built and a debugger that stops inside the build. To change the game's own assets, and to make new ones.\n \n-## morpheas | Morpheas | keywords: Morpheas, Assets, Find an asset, Preview, Seed, Reroll, Empire, Wireframe, Ground, Bones, Frame\n+## morpheas | Morpheas | keywords: Morpheas, Assets, Find an asset, Preview, Seed, Reroll, Empire, Parameters, Wireframe, Ground, Bones, Frame\n ![Morpheas: the code on the left, the preview with the generators beside it on the right, the inspector and the dock under it](shot:morpheas)\n The screen is in panels:\n - **Code** (left) - the generator's code (see the code editor below).\n - **Assets** (beside the preview; **Ctrl+B** shows or hides it) - every procedural generator of the game by category: the empires' **ships** and your own ship, the **stations**, the space **monsters**, the **towns**, the roads' **bridges**, the **plants** (and their levels of detail), the **animals**, the **asteroids**, the procedural **textures** (see [Shaders, materials and textures](doc:morpheas-materials)) - and **Custom**, your own. **Find an asset** narrows the list. Click one: its code opens and its preview builds.\n-- **Preview** (right) - the asset as the code in the editor builds it, lit like a studio in the game's own look. Drag to orbit, Shift+drag or the middle button to pan, the wheel zooms, **F** frames it. **Seed** (and **Reroll**, **R**) - the same seed, the same asset; **Empire** - whose look it's built in, where it has one; the generator's own knobs follow (a ship's size, a monster's kind, a town or a city, a plant's design and world...). **Wire** (**W**) shows the triangles, **Ground** the floor, **Bones** (**K**) the skeleton (see [Bones and motion](doc:morpheas-anim)). Under it: the triangles, vertices and surfaces, and how long the build took - compiling, building, making the meshes.\n+- **Preview** (right) - the asset as the code in the editor builds it, lit like a studio in the game's own look. Drag to orbit, Shift+drag or the middle button to pan, the wheel zooms, **F** frames it. Its toolbar, one row of small icon buttons (hover one for its name and keys): **Assets** (the shelf; **Ctrl+B**), **Seed** (and **Reroll**, the turning arrow, **R**) - the same seed, the same asset; **Empire** - whose look it's built in, where it has one; **Parameters** (the sliders) - the generator's own knobs in a popover (a ship's size, a monster's kind, a town or a city, a plant's design and world...; the inspector's Generator section has them too); **Wire** (**W**) shows the triangles, **Ground** the floor, **Bones** (**K**) the skeleton (see [Bones and motion](doc:morpheas-anim)); **Frame** (**F**); **2D** (see [Shaders, materials and textures](doc:morpheas-materials)). Under it: the triangles, the vertices and how long the build took - hover it for the surfaces and the time's parts (compiling, building, making the meshes).\n - **Inspector** and **Debugger and output** (under the preview) - what was built, the output, the debugger's panels and find in files.\n-Every panel's strip has three buttons: **Minimise** folds it to a narrow strip (the panels beside it take the room), **Maximise** makes it fill Morpheas with every other panel hidden (again: they're back), **Restore** puts it back at its default size - unfolded, not maximised, its splitter where it started. Double-clicking a panel's title maximises or restores it. The splitters between the panels drag.\n+Every panel has three small buttons at the right end of its top row (the code's tabs, the assets' search, the preview's toolbar, the debugger's buttons, the inspector's title): **Minimise** folds it to a narrow strip (the panels beside it take the room), **Maximise** makes it fill Morpheas with every other panel hidden (again: they're back), **Restore** puts it back at its default size - unfolded, not maximised, its splitter where it started. Double-clicking a panel's title (or an empty part of its top row) maximises or restores it. The splitters between the panels drag.\n+The actions are small icons at the top right, each named in its tooltip: **New asset**, **Duplicate as new asset**, **Spawn in game** (your own assets), **Revert**, **Save** and **Help** (**F1**).\n The plants are drawn as the game draws them - each level of detail, picked by distance: zoom out to watch a tree simplify. The bridges are built on a stand-in ground of their own (a river between two banks), the animals move in place, no planet under them (see [Bones and motion](doc:morpheas-anim)).\n \n ## morpheas-code | The code editor | keywords: Code, Symbols, Find, Replace with, Regular expression, Match case, Whole words, Replace all, Find in files, completion, go to definition\n-Each open file is a tab (an asterisk: unsaved; hover it for its path), with its own undo history. Beside it the **outline**: the file's funcs (ƒ), constants (C), vars (v), signals (s), enums and inner classes, in order - **Symbols** filters them, a click jumps there.\n+Each open file is a tab (an asterisk: unsaved; hover it for its path), with its own undo history. Beside it the **outline** (the list icon at the row's left shows or hides it, **Ctrl+O**): the file's funcs (ƒ), constants (C), vars (v), signals (s), enums and inner classes, in order - the **Symbol** field beside the icon filters them, a click jumps there. **Wrap** (the icon at the row's right, **Alt+Z**) wraps long lines.\n - GDScript in the theme's colours (keywords amber, types and classes pale gold, numbers blue, strings green, comments dim), line numbers, **folding** (the arrows in the gutter), brackets closed as you type and lit in pairs, automatic indents, indent guides, a minimap, the current line lit.\n - **Completion** (as you type a name, or **Ctrl+Space**): the keywords, the engine's classes, this script's members and locals, the project's classes - and after a dot, what that class has: `EmpireKit.` its functions, `m.` those of the type `m` was made as (`var m := EmpireKit.Mesher.new()`), an engine class's methods and properties.\n - **Go to definition** - **Ctrl+click** a name, or **F12** on it: the function, constant, class or local it means, in this file or any script of the game (it opens there).",
+      "added": 5,
+      "removed": 4,
+      "title": "Morpheas: the toolbar, the cluster, the actions",
+      "note": "The preview's toolbar is described as one row of icons with Parameters as a popover, the panel buttons now sit on each panel's top row, and the header's icon actions are listed. The code editor's outline toggle, Symbol filter and Wrap icon are placed too."
+     },
+     {
+      "diff": "@@ -82,6 +83,7 @@ ## morpheas-debug | The debugger | keywords: Debug, Continue\n ## morpheas-debug | The debugger | keywords: Debug, Continue, Pause, Step over, Step into, Step out, Run to cursor, Stop debugging, Breakpoints, Call stack, Variables, Watches, Console, Output\n ![The debugger paused at a breakpoint inside a ship's build: the line lit, the stack, the variables, the build so far in the preview](shot:morpheas_debug)\n Click the gutter left of a line (or **F9**) for a **breakpoint**: builds now run under the debugger (**Debug** lights) and stop there - the build waits, the screen doesn't. The paused line is lit, and the preview shows the build **so far** (its mesh up to that line, in amber; the inspector lists it).\n+The debugger's buttons are one row of icons over the dock's tabs - **Debug** (the bug), **Continue**, **Pause**, **Step over**, **Step into**, **Step out**, **Run to cursor**, **Stop debugging** - each named, with its keys, in its tooltip.\n - **Continue** (**F5**) goes on to the next breakpoint; **Pause** (**F8**) stops at the next line; **Step over** (**F10**) the next line of this function, **Step into** (**F11**) into the call, **Step out** (**Shift+F11**) back to the caller; **Run to cursor** (**Ctrl+F10**) on to the caret's line; **Stop debugging** (**Shift+F5**) lets the build go, every breakpoint off. Not paused, Continue and the steps start a build under the debugger.\n - **Stack** - the calls, innermost first: click one for its variables and its line. **Variables** - the frame's locals (its parameters and the `var`s above the line) and `self`'s members: arrays, dictionaries and objects open into their contents. **Watches** - expressions evaluated at every stop (Delete removes one). **Console** - evaluate anything at the paused frame (its locals and self in scope, methods too).\n - **Breakpoints** - each one's **condition** (an expression: it stops only when it's true) and the **hit** it stops at (0: every one), with its hits so far; double-click one to go to it, Delete removes it.",
+      "added": 1,
+      "removed": 0,
+      "title": "The debugger's row of icons",
+      "note": "A new line names the debugger's eight icon buttons over the dock's tabs, each with its keys in its tooltip."
+     },
+     {
+      "diff": "@@ -93,13 +95,13 @@ ## morpheas-inspect | The inspector | keywords: What was bui\n Under the preview: **what was built** - its nodes (a station's, an animal's), each mesh and its surfaces and materials - and the **properties** of the one picked. **Click** a part in the preview to pick it (outlined).\n - Its **transform**, its **mesh** (triangles, vertices, surfaces, levels of detail, bounds) and its **material** - a shader's parameters, a standard material's colours and numbers. Double-click a value to edit it: it applies at once (on a copy of the material: the game's own stays as it is).\n - A material's **shader** row opens its file in the code editor; a texture shows a thumbnail, **Look at it** (the eye) opens it in 2D and **Swap** (the picker) puts another on it; **Write it back** (the disk) saves an edited value where it comes from - see [Shaders, materials and textures](doc:morpheas-materials).\n-- The **generator's params** (the knobs over the preview) and the **script's constants**: editing a constant rewrites it in the code - one undo step, the code stays the truth - and the asset rebuilds.\n+- The **generator's params** (the same knobs as the preview's **Parameters**) and the **script's constants**: editing a constant rewrites it in the code - one undo step, the code stays the truth - and the asset rebuilds.\n - **Ctrl+click** a part in the preview, or a node or surface here: the **line of code that made it** (the build traced, line by line, the first time) - its triangles lit.\n \n ## morpheas-anim | Bones and motion | keywords: Bones, Play, Pause, Speed, Rewind, skeleton, bone, rest position, BONES, Rig, rig, clips, Characters, Trumpet, act\n ![Bones and motion: the mushroom mammoth walking, its skeleton over it, its head's bone picked and inspected](shot:morpheas_bones)\n What moves plays in the preview, live, and a skeleton is drawn over its model.\n-- **The bar under the preview** - **Play / Pause** (**Space**), **Rewind**, the **Speed** (1 as in the game, 0.25 a quarter) and the time; then the motion's own inputs. The time and the play state stay through your edits: change the code and the asset comes back moving where it was.\n+- **The bar under the preview** - **Play / Pause** (**Space**) and **Rewind** (icons), the **rate** (1× as in the game, 0.25× a quarter) and the time; then the motion's own inputs, on the same row (under it only when the preview is narrow). The time and the play state stay through your edits: change the code and the asset comes back moving where it was.\n - **The mushroom mammoth and the fox** - their own skeletons (the code's `BONES`), moved by their `Rig`: its `step()` each frame with your inputs - **Speed** (m/s: walking, ambling or trotting, galloping), **Size** (metres a unit of the model), **Idle** (standing about: it grazes, fans its ears, sits, sniffs...), **Alarm** (fleeing, charging), the **Act** it does standing about (its own choosing, or one held) and its calls (the mammoth's **Trumpet**). Edit `Rig` - its gait's timing, the feet's IK - and it rebuilds walking. A breakpoint inside `Rig.step` stops the build (each build steps the new rig a little on its worker); the preview's own frames run on through it.\n - **The animals of the kit** (Animals) - its parts on pivots, no skeleton: **Speed**, **Idle** and **Alarm** swing its legs, its tail, its wings. **The dragonfly** and **the aeromanta** move in their shaders: the wings' **Beat** and **Flap**, the abdomen's **Bend**; the aeromanta's **Wave** and **Bend**. **The space monsters** sway on the preview's clock: they pause and slow with it.\n - **Characters (Blender)** - the characters made in Blender, drawn as the game draws them, on their skeletons: pick a **Clip** (idle, walk, run, the fighting moves...) and it plays. Their geometry, bones and moves are read-only here: they come from Blender (`external/blender/automaton`).",
+      "added": 2,
+      "removed": 2,
+      "title": "Inspector params and the animation bar",
+      "note": "The inspector's generator params now point to the Parameters popover. The animation bar is described as icons, a rate field and the inputs on one row."
+     },
+     {
+      "diff": "@@ -117,7 +119,7 @@ ## morpheas-materials | Shaders, materials and textures | ke\n \n ![The procedural textures: a planet of the maps in the 2D preview, beside its generator's code](shot:morpheas_textures)\n **Textures.** The **Textures** category lists the game's texture generators - the **shared 3D noise** most world shaders sample, the **space sky**, the trees' **impostors** (each stand from eight sides and above: colours and normals), and the **planets** and **suns** of the maps. (The empires' emblems and friezes are no textures: empire.gdshader draws them - **Ships > Empire looks** shows them; open the shader from the inspector.) Their code is editable and live like any generator's.\n-- **The 2D preview** (**2D** over the preview; a texture generator opens in it): drag to pan, the wheel zooms (close up, the pixels show as they are), **F** or a double-click fits it; **Tile** (**T**) repeats it 3 x 3 so its seams show; **RGB / R / G / B / A** show the channels (one as grey); a 3D texture's **Slice** walks its depth. Under it its size, format and mipmaps. **3D** goes back to the preview.\n+- **The 2D preview** (**2D** over the preview; a texture generator opens in it): drag to pan, the wheel zooms (close up, the pixels show as they are), **F** or a double-click fits it; **Tile** (the grid, **T**) repeats it 3 x 3 so its seams show; **RGB / R / G / B / A** show the channels (one as grey); a 3D texture's **Slice** walks its depth; **Shader** (the folder) opens the shader that draws it. Under it its size, format and mipmaps. **3D** (the ship) goes back to the preview.\n - **A material's textures** (a shader's sampler, a standard material's albedo): a thumbnail in the inspector; **Look at it** shows it in 2D; **Swap** opens a picker of the project's images (imported, anywhere in res://) and the procedural textures - on the preview's copy at once. A file's path can be written back where the code preloads it; a procedural texture is live only (it has no file).\n - Image files themselves aren't painted here: their pixels are made elsewhere - Morpheas shows them, swaps them and writes their paths.\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "Textures: which icon does what",
+      "note": "Tile is the grid icon, Shader the folder and 3D the ship, so each one can be found by its picture."
+     }
+    ],
+    "added": 9,
+    "removed": 7
+   },
+   {
+    "path": "data/docs/shots.json",
+    "kind": "modified",
+    "explanation": "Two picture notes moved so they point at the new places of the textures view's buttons and the animation bar.",
+    "hunks": [
+     {
+      "diff": "@@ -2068,8 +2068,8 @@ \n     \"scripts/sim/planet_gen.gd\"\n    ],\n    \"notes\": [\n-    {\"t\": \"label\", \"at\": [1300, 120], \"text\": \"Channels, tiling, its shader\", \"to\": [1450, 190]},\n-    {\"t\": \"label\", \"at\": [1240, 300], \"text\": \"The texture, drawn live\", \"to\": [1440, 420]}\n+    {\"t\": \"label\", \"at\": [1640, 200], \"text\": \"Channels, tiling, its shader\", \"to\": [1290, 130]},\n+    {\"t\": \"label\", \"at\": [1300, 330], \"text\": \"The texture, drawn live\", \"to\": [1440, 420]}\n    ]\n   },\n   \"morpheas_bones\": {",
+      "added": 2,
+      "removed": 2,
+      "title": "Textures shot: the notes re-aimed",
+      "note": "The note on the channels, tiling and shader buttons now points at the bar's new spot, and the texture's label moved clear of it."
+     },
+     {
+      "diff": "@@ -2091,9 +2091,9 @@ \n     },\n     {\n      \"t\": \"label\",\n-     \"at\": [1500, 760],\n+     \"at\": [1650, 590],\n      \"text\": \"Play, speed and the Rig's inputs\",\n-     \"to\": [1400, 690]\n+     \"to\": [1350, 652]\n     },\n     {\n      \"t\": \"label\",",
+      "added": 2,
+      "removed": 2,
+      "title": "Bones shot: the bar's note moved",
+      "note": "The note on play, speed and the rig's inputs points at the animation bar, which now sits higher."
+     }
+    ],
+    "added": 4,
+    "removed": 4
+   },
+   {
+    "path": "data/docs/shots/manifest.json",
+    "kind": "modified",
+    "explanation": "The record of each doc picture (its hash and when it was taken), updated for the retaken Morpheas and world pictures.",
+    "hunks": [
+     {
+      "diff": "@@ -48,28 +48,28 @@ \n   \"taken\": \"2026-11-20 19:42\"\n  },\n  \"morpheas\": {\n-  \"hash\": \"1a02d772e3bd78dd8aa538be08551600\",\n-  \"taken\": \"2026-11-30 10:28\"\n+  \"hash\": \"cf0c7b395c0b0f7ce799d383af2acb32\",\n+  \"taken\": \"2026-11-30 17:46\"\n  },\n  \"morpheas_bones\": {\n-  \"hash\": \"8add924970b27f27a37544f18938ebbf\",\n-  \"taken\": \"2026-11-30 16:12\"\n+  \"hash\": \"c4247a2bdd35c4cf58b8361bec274c08\",\n+  \"taken\": \"2026-11-30 17:46\"\n  },\n  \"morpheas_debug\": {\n-  \"hash\": \"ed5283a5fe3fd69021925c434511c06b\",\n-  \"taken\": \"2026-11-30 10:28\"\n+  \"hash\": \"bb731f0f5e40f0aa824d94fc6bcbacdc\",\n+  \"taken\": \"2026-11-30 17:46\"\n  },\n  \"morpheas_inspect\": {\n-  \"hash\": \"93396e28303db6e27dde1ea0c548553a\",\n-  \"taken\": \"2026-11-30 10:28\"\n+  \"hash\": \"08eec5dc9acf03b7be83d74d7c9af8f0\",\n+  \"taken\": \"2026-11-30 17:46\"\n  },\n  \"morpheas_shaders\": {\n-  \"hash\": \"7d0e76dd04cc1f19d117090fa7afd259\",\n-  \"taken\": \"2026-11-30 16:12\"\n+  \"hash\": \"42350bb5e3caf14c61995af023c4c9b4\",\n+  \"taken\": \"2026-11-30 17:46\"\n  },\n  \"morpheas_textures\": {\n-  \"hash\": \"1bd059a7ce3d2c073717299347f45ee8\",\n-  \"taken\": \"2026-11-30 16:12\"\n+  \"hash\": \"53d13a12137401ba69a972ba67b7b97e\",\n+  \"taken\": \"2026-11-30 17:46\"\n  },\n  \"nav_beacon\": {\n   \"hash\": \"aa2a0bf2f9a3ebe4d2e867b176e4b241\",",
+      "added": 12,
+      "removed": 12,
+      "title": "Morpheas shots: new hashes",
+      "note": "The six Morpheas pictures were retaken, so their hashes and times changed."
+     },
+     {
+      "diff": "@@ -104,40 +104,40 @@ \n   \"taken\": \"2026-11-21 10:20\"\n  },\n  \"space3d\": {\n-  \"hash\": \"a34239fdb8c04a5bd875362be4329a67\",\n-  \"taken\": \"2026-11-30 15:31\"\n+  \"hash\": \"9d1e05ccc22a654e35f16dd5834d63ee\",\n+  \"taken\": \"2026-11-30 18:03\"\n  },\n  \"space3d_bridge\": {\n-  \"hash\": \"d984b873e74d5a48998af07401e51d40\",\n-  \"taken\": \"2026-11-30 15:33\"\n+  \"hash\": \"f9d65d77d64d146e8582efb480f643cc\",\n+  \"taken\": \"2026-11-30 18:05\"\n  },\n  \"space3d_building\": {\n   \"hash\": \"2547f543adcf26270e5060454eb9d877\",\n   \"taken\": \"2026-11-30 15:31\"\n  },\n  \"space3d_cave\": {\n-  \"hash\": \"3b9d21d8758540fe5a0fb3710202269f\",\n-  \"taken\": \"2026-11-30 15:31\"\n+  \"hash\": \"1cf88d83bf4def83761d18e575c48b80\",\n+  \"taken\": \"2026-11-30 18:03\"\n  },\n  \"space3d_climb\": {\n   \"hash\": \"7e0bfcc2d6a9c5b72d07aaf3fdf9e2f7\",\n   \"taken\": \"2026-11-30 15:31\"\n  },\n  \"space3d_dig\": {\n-  \"hash\": \"878f8a2a03324446ddfc97f056b487b5\",\n-  \"taken\": \"2026-11-30 15:33\"\n+  \"hash\": \"261c05294efbc0b882a50576770a93b1\",\n+  \"taken\": \"2026-11-30 18:03\"\n  },\n  \"space3d_digging\": {\n-  \"hash\": \"3a3b13900143fa6e2c44869eb8679baa\",\n-  \"taken\": \"2026-11-30 15:31\"\n+  \"hash\": \"74852a61b7f6d97e16d30ccb31d74253\",\n+  \"taken\": \"2026-11-30 18:03\"\n  },\n  \"space3d_dungeon\": {\n-  \"hash\": \"ce06124c161fe73f830eac43de10c253\",\n-  \"taken\": \"2026-11-30 15:31\"\n+  \"hash\": \"edfd72348eb82cf92ddbaf80e5168360\",\n+  \"taken\": \"2026-11-30 18:03\"\n  },\n  \"space3d_field\": {\n-  \"hash\": \"a9d130b861a56b8e9f6d150979ca8709\",\n-  \"taken\": \"2026-11-30 09:51\"\n+  \"hash\": \"318fb1c5a275078b29a229475f6fdbd3\",\n+  \"taken\": \"2026-11-30 18:03\"\n  },\n  \"space3d_fight\": {\n   \"hash\": \"cf1332bb4846d5b35d547900661f46be\",",
+      "added": 14,
+      "removed": 14,
+      "title": "World shots: new hashes",
+      "note": "Retaken world pictures, with new hashes and times."
+     },
+     {
+      "diff": "@@ -152,32 +152,32 @@ \n   \"taken\": \"2026-11-30 15:31\"\n  },\n  \"space3d_foot\": {\n-  \"hash\": \"436a4da97cbc4a4f8c3491b3bf025741\",\n-  \"taken\": \"2026-11-30 15:31\"\n+  \"hash\": \"4364204404daef3d38104ad32fa2db9b\",\n+  \"taken\": \"2026-11-30 18:03\"\n  },\n  \"space3d_ground\": {\n-  \"hash\": \"ed8286de23122e0a94db9dcdbe6de667\",\n-  \"taken\": \"2026-11-30 15:31\"\n+  \"hash\": \"3b130637379ca139faedff48b94651d6\",\n+  \"taken\": \"2026-11-30 18:03\"\n  },\n  \"space3d_hangar\": {\n-  \"hash\": \"4cbbec0f40602b8449d76631afacf752\",\n-  \"taken\": \"2026-11-30 15:31\"\n+  \"hash\": \"2ad5718f4224a63ae8cfec517016ef99\",\n+  \"taken\": \"2026-11-30 18:03\"\n  },\n  \"space3d_inside\": {\n   \"hash\": \"fba51a7cf59e790f089dd0b02f519955\",\n   \"taken\": \"2026-11-30 15:31\"\n  },\n  \"space3d_logistics\": {\n-  \"hash\": \"a1b044aad6cae809eee569db93f23a80\",\n-  \"taken\": \"2026-11-30 15:31\"\n+  \"hash\": \"850920cc3e6b86feff3bcf7c15ffc1a2\",\n+  \"taken\": \"2026-11-30 18:03\"\n  },\n  \"space3d_mining\": {\n   \"hash\": \"5b58a203fae3a714586f1f56a57fa9a0\",\n   \"taken\": \"2026-11-30 15:31\"\n  },\n  \"space3d_monster\": {\n-  \"hash\": \"c7c70e27fdfc4b4936b47d892dbd4c7d\",\n-  \"taken\": \"2026-11-30 15:31\"\n+  \"hash\": \"b405773adc650c7071e5faa1215466a5\",\n+  \"taken\": \"2026-11-30 18:03\"\n  },\n  \"space3d_pad\": {\n   \"hash\": \"dbc6ac89922e33d0ef8182539756cb6d\",",
+      "added": 10,
+      "removed": 10,
+      "title": "World shots: new hashes",
+      "note": "More retaken world pictures, with new hashes and times."
+     },
+     {
+      "diff": "@@ -188,32 +188,32 @@ \n   \"taken\": \"2026-11-28 20:08\"\n  },\n  \"space3d_port\": {\n-  \"hash\": \"4cbbec0f40602b8449d76631afacf752\",\n-  \"taken\": \"2026-11-30 15:31\"\n+  \"hash\": \"2ad5718f4224a63ae8cfec517016ef99\",\n+  \"taken\": \"2026-11-30 18:03\"\n  },\n  \"space3d_rays\": {\n   \"hash\": \"3eca07f5cab5a82769218300d598acd3\",\n   \"taken\": \"2026-11-30 15:31\"\n  },\n  \"space3d_river\": {\n-  \"hash\": \"2b5c70b2d106ca7369097d344fdbed3b\",\n-  \"taken\": \"2026-11-30 15:31\"\n+  \"hash\": \"ac0b4aecb65b0e0627fb3ec74437739e\",\n+  \"taken\": \"2026-11-30 18:03\"\n  },\n  \"space3d_road\": {\n-  \"hash\": \"2e19719d9a2f19caf1d44c926260325c\",\n-  \"taken\": \"2026-11-30 15:31\"\n+  \"hash\": \"dcacd8c4975963ae4e686ab190ea43d2\",\n+  \"taken\": \"2026-11-30 18:03\"\n  },\n  \"space3d_snow\": {\n-  \"hash\": \"e9835985f5ae088c2514329831b033ff\",\n-  \"taken\": \"2026-11-30 15:31\"\n+  \"hash\": \"25d956733b1143c96428f638c00ca988\",\n+  \"taken\": \"2026-11-30 18:03\"\n  },\n  \"space3d_start\": {\n   \"hash\": \"6e714ff8dbd5207b37f39657f3cfdcf8\",\n   \"taken\": \"2026-11-30 15:31\"\n  },\n  \"space3d_storm\": {\n-  \"hash\": \"e9835985f5ae088c2514329831b033ff\",\n-  \"taken\": \"2026-11-30 15:31\"\n+  \"hash\": \"25d956733b1143c96428f638c00ca988\",\n+  \"taken\": \"2026-11-30 18:03\"\n  },\n  \"space3d_sunset\": {\n   \"hash\": \"36e97c354aa61ae339a23945205d5f27\",",
+      "added": 10,
+      "removed": 10,
+      "title": "World shots: new hashes",
+      "note": "More retaken world pictures, with new hashes and times."
+     },
+     {
+      "diff": "@@ -228,24 +228,24 @@ \n   \"taken\": \"2026-11-30 15:31\"\n  },\n  \"space3d_trader\": {\n-  \"hash\": \"44a729b1e89403bfd0574f58c72aa367\",\n-  \"taken\": \"2026-11-30 15:31\"\n+  \"hash\": \"eaa863129984231bb23727a7f19ab2b3\",\n+  \"taken\": \"2026-11-30 18:03\"\n  },\n  \"space3d_trespass\": {\n-  \"hash\": \"235b463ad523fb20ba2c7b1a211117ea\",\n-  \"taken\": \"2026-11-30 09:51\"\n+  \"hash\": \"3466baeddc2f633ef4eb1f543ad6a183\",\n+  \"taken\": \"2026-11-30 18:03\"\n  },\n  \"space3d_underwater\": {\n-  \"hash\": \"fd0757778aa72a6cbcdd0eb850a6fcd1\",\n-  \"taken\": \"2026-11-30 15:31\"\n+  \"hash\": \"7f21762c84803832bdf2433d7e95668e\",\n+  \"taken\": \"2026-11-30 18:03\"\n  },\n  \"space3d_underwater_up\": {\n-  \"hash\": \"fda4f8f6ae9334d8fe09cbbaee944fbe\",\n-  \"taken\": \"2026-11-30 15:31\"\n+  \"hash\": \"0fbc86b606c50b93658832900f7ea69a\",\n+  \"taken\": \"2026-11-30 18:03\"\n  },\n  \"space3d_vein\": {\n-  \"hash\": \"b64cf09d852c4cb9287b11bfcaa76b42\",\n-  \"taken\": \"2026-11-30 15:31\"\n+  \"hash\": \"17e531e42fef5791badfcc0ea6b67b64\",\n+  \"taken\": \"2026-11-30 18:03\"\n  },\n  \"space_combat\": {\n   \"hash\": \"062332a8dc5ee68a2f46672087637f18\",",
+      "added": 10,
+      "removed": 10,
+      "title": "World shots: new hashes",
+      "note": "The last retaken world pictures, with new hashes and times."
+     }
+    ],
+    "added": 56,
+    "removed": 56
+   },
+   {
+    "path": "data/docs/shots/morpheas.jpg",
+    "kind": "modified",
+    "explanation": "The guide's morpheas picture, retaken with the compact Morpheas layout.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/morpheas_bones.jpg",
+    "kind": "modified",
+    "explanation": "The guide's morpheas_bones picture, retaken with the compact Morpheas layout.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/morpheas_debug.jpg",
+    "kind": "modified",
+    "explanation": "The guide's morpheas_debug picture, retaken with the compact Morpheas layout.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/morpheas_inspect.jpg",
+    "kind": "modified",
+    "explanation": "The guide's morpheas_inspect picture, retaken with the compact Morpheas layout.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/morpheas_shaders.jpg",
+    "kind": "modified",
+    "explanation": "The guide's morpheas_shaders picture, retaken with the compact Morpheas layout.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/morpheas_textures.jpg",
+    "kind": "modified",
+    "explanation": "The guide's morpheas_textures picture, retaken with the compact Morpheas layout.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/space3d.jpg",
+    "kind": "modified",
+    "explanation": "The guide's space3d picture of the world, retaken.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/space3d_bridge.jpg",
+    "kind": "modified",
+    "explanation": "The guide's space3d_bridge picture of the world, retaken.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/space3d_cave.jpg",
+    "kind": "modified",
+    "explanation": "The guide's space3d_cave picture of the world, retaken.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/space3d_dig.jpg",
+    "kind": "modified",
+    "explanation": "The guide's space3d_dig picture of the world, retaken.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/space3d_digging.jpg",
+    "kind": "modified",
+    "explanation": "The guide's space3d_digging picture of the world, retaken.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/space3d_dungeon.jpg",
+    "kind": "modified",
+    "explanation": "The guide's space3d_dungeon picture of the world, retaken.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/space3d_field.jpg",
+    "kind": "modified",
+    "explanation": "The guide's space3d_field picture of the world, retaken.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/space3d_foot.jpg",
+    "kind": "modified",
+    "explanation": "The guide's space3d_foot picture of the world, retaken.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/space3d_ground.jpg",
+    "kind": "modified",
+    "explanation": "The guide's space3d_ground picture of the world, retaken.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/space3d_hangar.jpg",
+    "kind": "modified",
+    "explanation": "The guide's space3d_hangar picture of the world, retaken.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/space3d_logistics.jpg",
+    "kind": "modified",
+    "explanation": "The guide's space3d_logistics picture of the world, retaken.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/space3d_monster.jpg",
+    "kind": "modified",
+    "explanation": "The guide's space3d_monster picture of the world, retaken.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/space3d_port.jpg",
+    "kind": "modified",
+    "explanation": "The guide's space3d_port picture of the world, retaken.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/space3d_river.jpg",
+    "kind": "modified",
+    "explanation": "The guide's space3d_river picture of the world, retaken.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/space3d_road.jpg",
+    "kind": "modified",
+    "explanation": "The guide's space3d_road picture of the world, retaken.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/space3d_snow.jpg",
+    "kind": "modified",
+    "explanation": "The guide's space3d_snow picture of the world, retaken.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/space3d_storm.jpg",
+    "kind": "modified",
+    "explanation": "The guide's space3d_storm picture of the world, retaken.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/space3d_trader.jpg",
+    "kind": "modified",
+    "explanation": "The guide's space3d_trader picture of the world, retaken.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/space3d_trespass.jpg",
+    "kind": "modified",
+    "explanation": "The guide's space3d_trespass picture of the world, retaken.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/space3d_underwater.jpg",
+    "kind": "modified",
+    "explanation": "The guide's space3d_underwater picture of the world, retaken.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/space3d_underwater_up.jpg",
+    "kind": "modified",
+    "explanation": "The guide's space3d_underwater_up picture of the world, retaken.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/docs/shots/space3d_vein.jpg",
+    "kind": "modified",
+    "explanation": "The guide's space3d_vein picture of the world, retaken.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/patches/version_0.32_make_it_yours.json",
+    "kind": "modified",
+    "explanation": "Version 0.32's page for patch 0032 was polished after its baseline: shorter text and a real diagram in place of the placeholder.",
+    "hunks": [
+     {
+      "diff": "@@ -3,7 +3,7 @@ \n  \"id\": \"0.32\",\n  \"title\": \"Make it yours\",\n  \"date\": \"2026-11-24\",\n- \"summary\": \"Version 0.32 puts the game's own tools in your hands: everything in it can be changed - while it runs, in Talos, or in mods of your own - and the changes are shared as easily as they are made. Patch 0023 opened the whole game to change: mods that replace or merge into any of its files and a Mod Editor to make them; a full mesh editor in Talos (edit mode, 120 editable shapes, booleans, a knife, loop cuts, curve deform, materials, saves kept as overrides with variants, parts bound to a character's skeleton); an animation editor; particle effects as data with an Effects editor; and the Live Editor (F10), which edits anything in the world while the game runs. It also moved Patch Notes to the title screen, put a tooltip on every control, smoothed turning and animation, slung the rifle on the back and started the browser build in 6-7 seconds. Then curve modeling (patch 0024). Then ECurves (patch 0025): every model an ECurve object, fast enough for a whole character. Then quads along the edges (patch 0026): bakes in quads that follow their edges, and settings that fit. Then joined solids (patch 0027). Then clean topology (patch 0028). Then living worlds (patch 0029). Then turning worlds (patch 0030). Then pilots and the law (patch 0031). Then morpheas and finer worlds (patch 0032).\",\n+ \"summary\": \"Version 0.32 puts the game's own tools in your hands: everything in it can be changed - while it runs, in Talos, or in mods of your own - and the changes are shared as easily as they are made. Patch 0023 opened the whole game to change: mods that replace or merge into any of its files and a Mod Editor to make them; a full mesh editor in Talos (edit mode, 120 editable shapes, booleans, a knife, loop cuts, curve deform, materials, saves kept as overrides with variants, parts bound to a character's skeleton); an animation editor; particle effects as data with an Effects editor; and the Live Editor (F10), which edits anything in the world while the game runs. It also moved Patch Notes to the title screen, put a tooltip on every control, smoothed turning and animation, slung the rifle on the back and started the browser build in 6-7 seconds. Then curve modeling (patch 0024). Then ECurves (patch 0025): every model an ECurve object, fast enough for a whole character. Then quads along the edges (patch 0026): bakes in quads that follow their edges, and settings that fit. Then joined solids (patch 0027). Then clean topology (patch 0028). Then living worlds (patch 0029). Then turning worlds (patch 0030). Then pilots and the law (patch 0031). Then Morpheas and finer worlds (patch 0032): levels of detail in unseen steps, and every look the game makes live-coded in Talos.\",\n  \"patches\": [\n   \"0023\",\n   \"0024\",",
+      "added": 1,
+      "removed": 1,
+      "title": "Version summary: the 0032 line",
+      "note": "The version's summary line for patch 0032 was shortened to match its page."
+     },
+     {
+      "diff": "@@ -1171,96 +1171,95 @@ \n   {\n    \"patch\": \"0032\",\n    \"title\": \"Patch 0032 - Morpheas and finer worlds\",\n-   \"text\": \"Levels of detail everywhere now change in small, unseen steps: models get many finer levels and a Detail setting, trees thin out organically into impostors, the ground refines with a geomorph and no steps, and stations, ships, towns and monsters morph between their levels. Morpheas, a new tool first in Talos, live-codes everything the game makes in code - 43 looks, each now in a file of its own: code on the left, the preview rebuilding as you type, bones you can drag and motions playing while you edit them, shaders, materials and textures, an inspector and a debugger.\",\n+   \"text\": \"Levels of detail change in small, unseen steps: finer levels and a Detail setting, trees that thin out into impostors, ground that refines without steps, stations, ships and towns that morph. Morpheas, first in Talos, live-codes all 43 looks the game makes - each now in its own file - with bones, motion, shaders and textures. The long frames are gone, and the biggest files are split by theme.\",\n    \"diagram\": [\n+    {\n+     \"t\": \"text\",\n+     \"at\": [\n+      500,\n+      45\n+     ],\n+     \"text\": \"MORPHEAS AND FINER WORLDS\",\n+     \"size\": 22,\n+     \"color\": \"gold\",\n+     \"align\": \"center\",\n+     \"delay\": 0.0\n+    },\n     {\n      \"t\": \"box\",\n      \"rect\": [\n-      200,\n       40,\n-      600,\n-      80\n+      100,\n+      290,\n+      90\n      ],\n-     \"label\": \"PATCH 0032\\nMorpheas and finer worlds\",\n+     \"stroke\": \"cyan\",\n+     \"label\": \"levels of detail\\nin unseen steps\",\n      \"size\": 18,\n-     \"stroke\": \"gold\"\n+     \"delay\": 0.2\n     },\n     {\n-     \"t\": \"badge\",\n-     \"at\": [\n-      210,\n-      200\n+     \"t\": \"box\",\n+     \"rect\": [\n+      355,\n+      100,\n+      290,\n+      90\n      ],\n-     \"text\": \"Finer steps of detail, and a Detai\",\n-     \"color\": \"cyan\",\n-     \"size\": 15,\n-     \"delay\": 0.3\n+     \"stroke\": \"gold\",\n+     \"label\": \"trees thin out;\\nthe ground morphs\",\n+     \"size\": 18,\n+     \"delay\": 0.35\n+    },\n+    {\n+     \"t\": \"box\",\n+     \"rect\": [\n+      670,\n+      100,\n+      290,\n+      90\n+     ],\n+     \"stroke\": \"purple\",\n+     \"label\": \"stations, ships,\\ntowns morph\",\n+     \"size\": 18,\n+     \"delay\": 0.5\n+    },\n+    {\n+     \"t\": \"box\",\n+     \"rect\": [\n+      120,\n+      240,\n+      360,\n+      110\n+     ],\n+     \"stroke\": \"gold\",\n+     \"label\": \"MORPHEAS\\n43 looks live-coded:\\nbones, motion, shaders\",\n+     \"size\": 18,\n+     \"delay\": 0.8\n+    },\n+    {\n+     \"t\": \"box\",\n+     \"rect\": [\n+      520,\n+      240,\n+      360,\n+      110\n+     ],\n+     \"stroke\": \"cyan\",\n+     \"label\": \"fast enough:\\nthe long frames\\nfixed\",\n+     \"size\": 18,\n+     \"delay\": 1.0\n     },\n     {\n      \"t\": \"badge\",\n      \"at\": [\n       500,\n-      200\n+      430\n      ],\n-     \"text\": \"Trees that thin out like trees\",\n-     \"color\": \"green\",\n-     \"size\": 15,\n-     \"delay\": 0.44999999999999996\n-    },\n-    {\n-     \"t\": \"badge\",\n-     \"at\": [\n-      790,\n-      200\n-     ],\n-     \"text\": \"Ground that refines without steps\",\n+     \"text\": \"the biggest files split by theme\",\n      \"color\": \"purple\",\n-     \"size\": 15,\n-     \"delay\": 0.6\n-    },\n-    {\n-     \"t\": \"badge\",\n-     \"at\": [\n-      210,\n-      290\n-     ],\n-     \"text\": \"Stations, ships and towns morph\",\n-     \"color\": \"gold\",\n-     \"size\": 15,\n-     \"delay\": 0.75\n-    },\n-    {\n-     \"t\": \"badge\",\n-     \"at\": [\n-      500,\n-      290\n-     ],\n-     \"text\": \"Morpheas: live-code the game's ass\",\n-     \"color\": \"red\",\n-     \"size\": 15,\n-     \"delay\": 0.8999999999999999\n-    },\n-    {\n-     \"t\": \"badge\",\n-     \"at\": [\n-      790,\n-      290\n-     ],\n-     \"text\": \"Everything the game makes, in Morp\",\n-     \"color\": \"blue\",\n-     \"size\": 15,\n-     \"delay\": 1.05\n-    },\n-    {\n-     \"t\": \"text\",\n-     \"at\": [\n-      500,\n-      400\n-     ],\n-     \"text\": \"... and 2 more steps\",\n-     \"size\": 15,\n-     \"color\": \"dim\",\n-     \"align\": \"center\"\n+     \"size\": 18,\n+     \"delay\": 1.3\n     }\n    ]\n   }",
+      "added": 72,
+      "removed": 73,
+      "title": "Patch 0032's page: text and diagram",
+      "note": "The page's text was tightened, and its placeholder diagram was replaced with a title, five boxes (levels of detail, trees and ground, stations and ships, Morpheas, the fixed long frames) and a badge on the split files."
+     }
+    ],
+    "added": 73,
+    "removed": 74
+   },
+   {
+    "path": "external/doc_shots_raw/morpheas.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the morpheas doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/morpheas_bones.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the morpheas_bones doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/morpheas_debug.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the morpheas_debug doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/morpheas_inspect.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the morpheas_inspect doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/morpheas_shaders.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the morpheas_shaders doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/morpheas_textures.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the morpheas_textures doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/space3d.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the space3d doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/space3d_bridge.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the space3d_bridge doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/space3d_cave.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the space3d_cave doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/space3d_dig.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the space3d_dig doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/space3d_digging.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the space3d_digging doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/space3d_dungeon.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the space3d_dungeon doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/space3d_field.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the space3d_field doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/space3d_foot.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the space3d_foot doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/space3d_ground.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the space3d_ground doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/space3d_hangar.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the space3d_hangar doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/space3d_logistics.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the space3d_logistics doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/space3d_monster.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the space3d_monster doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/space3d_port.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the space3d_port doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/space3d_river.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the space3d_river doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/space3d_road.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the space3d_road doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/space3d_snow.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the space3d_snow doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/space3d_storm.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the space3d_storm doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/space3d_trader.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the space3d_trader doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/space3d_trespass.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the space3d_trespass doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/space3d_underwater.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the space3d_underwater doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/space3d_underwater_up.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the space3d_underwater_up doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "external/doc_shots_raw/space3d_vein.png",
+    "kind": "modified",
+    "explanation": "The raw capture behind the space3d_vein doc picture, before the notes are drawn on it.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/editor_icons.gd",
+    "kind": "modified",
+    "explanation": "EditorIcons gets the helpers the compact GUI is built from: small() for icon-only buttons, compact() for the theme's button boxes with tight padding, and compact_field() for tight text and number fields. It also draws six new icons for Morpheas's toolbars.",
+    "hunks": [
+     {
+      "diff": "@@ -60,7 +60,7 @@ static func get_icon\n \n \n ## Every icon's name (warm(): painted ahead, in the background).\n-const NAMES := [\"ui_industry\", \"ui_journal\", \"ui_cargo\", \"ui_tech\", \"ui_codex\", \"ui_guide\", \"ui_system\", \"ui_galaxy\", \"save\", \"reload\", \"undo\", \"redo\", \"paste\", \"gui\", \"back\", \"forward\", \"exit\", \"add\", \"up\", \"down\", \"delete\", \"play\", \"stop\", \"anim\", \"library\", \"zoo\", \"dialogue\", \"quest\", \"lore\", \"chat\", \"sprites\", \"characters\", \"ships\", \"stations\", \"planets\", \"nebulae\", \"suns\", \"buildings\", \"effects\", \"terrain\", \"building\", \"wall\", \"column\", \"npc\", \"prop\", \"erase\", \"enemy\", \"neutral\", \"asteroid\", \"tool\", \"buy\", \"sell\", \"sellall\", \"accept\", \"turnin\", \"abandon\", \"undock\", \"pledge\", \"repair\", \"remove\", \"apply\", \"paint\", \"close\", \"land\", \"next\", \"skip\", \"restart\", \"menu\", \"rating\", \"ship\", \"bake\", \"fit_all\", \"duplicate\", \"rename\", \"key\", \"keypose\", \"keydel\", \"prevkey\", \"nextkey\", \"docs\", \"help\", \"patch\", \"mesh\", \"mod\", \"select\", \"node\", \"rect\", \"ellipse\", \"star_tool\", \"pen\", \"pencil\", \"text\", \"picker\", \"export\", \"open\", \"new\", \"grid\", \"eye\", \"eye_off\", \"lock\", \"unlock\", \"snap\", \"morpheas\"] + MESH_ICONS\n+const NAMES := [\"ui_industry\", \"ui_journal\", \"ui_cargo\", \"ui_tech\", \"ui_codex\", \"ui_guide\", \"ui_system\", \"ui_galaxy\", \"save\", \"reload\", \"undo\", \"redo\", \"paste\", \"gui\", \"back\", \"forward\", \"exit\", \"add\", \"up\", \"down\", \"delete\", \"play\", \"stop\", \"anim\", \"library\", \"zoo\", \"dialogue\", \"quest\", \"lore\", \"chat\", \"sprites\", \"characters\", \"ships\", \"stations\", \"planets\", \"nebulae\", \"suns\", \"buildings\", \"effects\", \"terrain\", \"building\", \"wall\", \"column\", \"npc\", \"prop\", \"erase\", \"enemy\", \"neutral\", \"asteroid\", \"tool\", \"buy\", \"sell\", \"sellall\", \"accept\", \"turnin\", \"abandon\", \"undock\", \"pledge\", \"repair\", \"remove\", \"apply\", \"paint\", \"close\", \"land\", \"next\", \"skip\", \"restart\", \"menu\", \"rating\", \"ship\", \"bake\", \"fit_all\", \"duplicate\", \"rename\", \"key\", \"keypose\", \"keydel\", \"prevkey\", \"nextkey\", \"docs\", \"help\", \"patch\", \"mesh\", \"mod\", \"select\", \"node\", \"rect\", \"ellipse\", \"star_tool\", \"pen\", \"pencil\", \"text\", \"picker\", \"export\", \"open\", \"new\", \"grid\", \"eye\", \"eye_off\", \"lock\", \"unlock\", \"snap\", \"morpheas\", \"wrap\", \"pause\", \"wire\", \"ground\", \"bones\", \"debug\", \"knobs\"] + MESH_ICONS\n \n \n ## Paints every icon not yet on disk, on worker threads - at start-up, so no",
+      "added": 1,
+      "removed": 1,
+      "title": "Seven icons added to the warm-up list",
+      "note": "wrap, pause, wire, ground, bones, debug and knobs join NAMES, so they are painted ahead in the background."
+     },
+     {
+      "diff": "@@ -224,6 +224,24 @@ static func layers_of\n \t\t# Morpheas (the procedural assets, live): a shape taking form between code's brackets.\n \t\t\"morpheas\": layers = _gl([[6, 4], [1.5, 10], [6, 16]], 1.7) + _gl([[14, 4], [18.5, 10], [14, 16]], 1.7) \\\n \t\t\t+ [_f([[10, 4.5], [14, 7.5], [10, 10.5], [6, 7.5]], GOLD), _f([[6, 7.5], [10, 10.5], [10, 15.5], [6, 12.5]], BLUE), _f([[14, 7.5], [10, 10.5], [10, 15.5], [14, 12.5]], Color(0.75, 0.42, 0.14))]\n+\t\t# Morpheas's toolbars: pause, the wireframe, the floor, the skeleton, the debugger, the generator's knobs.\n+\t\t\"pause\": layers = [_f([[5, 3], [8.5, 3], [8.5, 17], [5, 17]], GOLD), _f([[11.5, 3], [15, 3], [15, 17], [11.5, 17]], GOLD)]\n+\t\t\"wire\":   # a triangle cut into triangles, its corners lit\n+\t\t\tlayers = _gl([[3, 16.5], [10, 3], [17, 16.5]], 1.4, BLUE, true) + _gl([[6.5, 9.75], [13.5, 9.75], [10, 16.5], [6.5, 9.75]], 1.2) \\\n+\t\t\t\t+ [_c(Vector2(10, 3), 1.5, GOLD), _c(Vector2(3, 16.5), 1.5, GOLD), _c(Vector2(17, 16.5), 1.5, GOLD)]\n+\t\t\"ground\":   # a block standing on a floor seen in perspective\n+\t\t\tlayers = [_f([[1, 17], [5, 12], [19, 12], [15, 17]], Color(BLUE, 0.5))] + _gl([[1, 17], [5, 12], [19, 12], [15, 17], [1, 17]], 1.2) \\\n+\t\t\t\t+ [_f([[7, 4], [13, 4], [13, 13.5], [7, 13.5]], W), _f([[13, 4], [15, 2.5], [15, 12], [13, 13.5]], GOLD)]\n+\t\t\"bones\":   # a bone: a shaft, two knuckles at each end\n+\t\t\tlayers = [_l([[5, 15], [15, 5]], 2.8), _c(Vector2(3.4, 14.6), 2.1), _c(Vector2(5.4, 16.6), 2.1), _c(Vector2(14.6, 3.4), 2.1), _c(Vector2(16.6, 5.4), 2.1),\n+\t\t\t\t_c(Vector2(10, 10), 1.4, GOLD)]\n+\t\t\"debug\":   # a bug: its head, its body split down the back, six legs\n+\t\t\tlayers = _gl([[3, 8], [6.5, 10]], 1.2) + _gl([[17, 8], [13.5, 10]], 1.2) + _gl([[2.5, 13], [6, 13]], 1.2) + _gl([[17.5, 13], [14, 13]], 1.2) \\\n+\t\t\t\t+ _gl([[3.5, 18], [6.5, 15.5]], 1.2) + _gl([[16.5, 18], [13.5, 15.5]], 1.2) + _gl([[8, 3.5], [6.5, 1.5]], 1.0) + _gl([[12, 3.5], [13.5, 1.5]], 1.0) \\\n+\t\t\t\t+ [_c(Vector2(10, 5.5), 2.6, GOLD), {\"pts\": Icons.arc(Vector2(10, 12.5), 5.0, 0, TAU, 24), \"fill\": BLUE}, _l([[10, 8], [10, 17.5]], 1.2, INK)]\n+\t\t\"knobs\":   # three sliders, their knobs at different settings\n+\t\t\tlayers = _gl([[2, 5], [18, 5]], 1.2) + _gl([[2, 10], [18, 10]], 1.2) + _gl([[2, 15], [18, 15]], 1.2) \\\n+\t\t\t\t+ [_c(Vector2(13, 5), 2.3, GOLD), _c(Vector2(6, 10), 2.3, GOLD), _c(Vector2(11, 15), 2.3, GOLD)]\n \t\t_: return []\n \treturn layers\n ",
+      "added": 18,
+      "removed": 0,
+      "title": "Six new icons drawn",
+      "note": "pause, wire, ground, bones, debug and knobs are drawn as vector layers in the icon set's gold and blue.",
+      "bubbles": [
+       {
+        "at": "\"debug\":   # a bug",
+        "text": "The debugger's icon is a bug: a gold head, a blue body split down the back, and six legs drawn as lines."
+       },
+       {
+        "at": "\"knobs\":   # three sliders",
+        "text": "The Parameters icon is three slider tracks with their knobs at different settings."
+       }
+      ]
+     },
+     {
+      "diff": "@@ -242,6 +260,78 @@ static func dress\n \t\tIconAnim.attach(b, icon)   # (alive while hovered)\n \tb.tooltip_text = tooltip\n \treturn b\n+\n+\n+## A small icon-only button (a toolbar's, a panel's corner): the icon centred in a\n+## `px` px square, the theme's boxes with tight insides (compact()), its name, keys and\n+## help in its tooltip. (Never flat with expand_icon: that drew no icon at all.)\n+static func small(b: Button, icon: String, tooltip: String, px := 28) -> Button:\n+\tb.text = \"\"\n+\tb.icon = get_icon(icon)\n+\tb.expand_icon = false\n+\tb.flat = false\n+\tb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER\n+\tb.custom_minimum_size = Vector2(px, px)\n+\tb.focus_mode = Control.FOCUS_NONE\n+\tb.tooltip_text = tooltip\n+\tcompact(b, 2)\n+\tif b.icon:\n+\t\tIconAnim.attach(b, icon)\n+\treturn b\n+\n+\n+static var _compact := {}\n+\n+\n+## `b` in the theme's own button boxes (the dark one with its rail, lit amber under the mouse,\n+## pale gold pressed) with only `pad` px inside them: small toolbar buttons, short labels.\n+static func compact(b: Button, pad := 4) -> Button:\n+\tvar look := [NeonTheme.CYAN, NeonTheme.PINK, NeonTheme.CUT_K, NeonTheme.BG]\n+\tif _compact.get(\"look\") != look:\n+\t\t_compact = {\"look\": look}\n+\tif not _compact.has(pad):\n+\t\tvar st := {\"normal\": NeonTheme.railed(Color(NeonTheme.CYAN, 0.6), NeonTheme.BUTTON_FILL, 5),\n+\t\t\t\"hover\": NeonTheme.lit(NeonTheme.CYAN, 1, 5), \"pressed\": NeonTheme.lit(NeonTheme.PINK, 1, 5),\n+\t\t\t\"hover_pressed\": NeonTheme.lit(NeonTheme.PINK.lightened(0.1), 1, 5),\n+\t\t\t\"disabled\": NeonTheme.railed(Color(NeonTheme.DISABLED, 0.3), Color(NeonTheme.BG, 0.6), 5)}\n+\t\tfor k in st:\n+\t\t\tvar sb: StyleBox = st[k]\n+\t\t\tsb.content_margin_left = pad + 1\n+\t\t\tsb.content_margin_right = pad\n+\t\t\tsb.content_margin_top = mini(pad, 2)\n+\t\t\tsb.content_margin_bottom = mini(pad, 2)\n+\t\tst[\"focus\"] = StyleBoxEmpty.new()\n+\t\t_compact[pad] = st\n+\tvar boxes: Dictionary = _compact[pad]\n+\tfor k in boxes:\n+\t\tb.add_theme_stylebox_override(k, boxes[k])\n+\treturn b\n+\n+\n+## A text field (a LineEdit, or a SpinBox's) in the theme's boxes with `pad` px inside them\n+## and room for as few as `chars` characters: compact toolbar fields.\n+static func compact_field(c: Control, pad := 6, chars := 2) -> Control:\n+\tvar le: LineEdit = (c as SpinBox).get_line_edit() if c is SpinBox else c as LineEdit\n+\tif le == null:\n+\t\treturn c\n+\tvar look := [NeonTheme.CYAN, NeonTheme.PINK, NeonTheme.CUT_K, NeonTheme.BG]\n+\tvar key := \"field%d\" % pad\n+\tif _compact.get(\"look\") != look:\n+\t\t_compact = {\"look\": look}\n+\tif not _compact.has(key):\n+\t\tvar n := NeonTheme.box(Color(NeonTheme.CYAN, 0.35), Color(NeonTheme.BG.darkened(0.3), 0.95), 1, 0, 6)\n+\t\tvar f := NeonTheme.box(NeonTheme.PINK, Color(NeonTheme.BG_LIGHT, 0.98), 1, 6, 6)\n+\t\tfor sb in [n, f]:\n+\t\t\tsb.content_margin_left = pad\n+\t\t\tsb.content_margin_right = pad\n+\t\t\tsb.content_margin_top = 2\n+\t\t\tsb.content_margin_bottom = 2\n+\t\t_compact[key] = {\"normal\": n, \"focus\": f, \"read_only\": n}\n+\tvar boxes: Dictionary = _compact[key]\n+\tfor k in boxes:\n+\t\tle.add_theme_stylebox_override(k, boxes[k])\n+\tle.add_theme_constant_override(\"minimum_character_width\", chars)\n+\treturn c\n \n \n ## Short labels for the long titles (the rest: the title itself if short,",
+      "added": 72,
+      "removed": 0,
+      "title": "small(), compact() and compact_field()",
+      "note": "The three helpers every compact toolbar uses: an icon-only square button, the theme's button boxes with little padding, and a tight text field.",
+      "bubbles": [
+       {
+        "at": "static func small(b: Button, icon: String, tooltip: String, px := 28)",
+        "text": "small() clears the label, centres the icon in a px-square button and moves the name, keys and help into the tooltip."
+       },
+       {
+        "at": "b.flat = false",
+        "text": "It is never flat with expand_icon on, because that combination drew no icon at all."
+       },
+       {
+        "at": "_compact[pad] = st",
+        "text": "compact() builds one set of style boxes per padding and caches it, so all toolbar buttons share the same boxes; the cache is rebuilt when the theme's colours change."
+       },
+       {
+        "at": "le.add_theme_constant_override(\"minimum_character_width\", chars)",
+        "text": "compact_field() lets a field shrink to a few characters, so a seed or rate box takes only the room it needs."
+       }
+      ]
+     }
+    ],
+    "added": 91,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas.gd",
+    "kind": "modified",
+    "explanation": "The Morpheas screen itself. The header, the preview toolbar and the debugger are now single rows of small icon buttons, and each panel's buttons sit on its own top row. The generator's parameters move into a popover, the stats line is shorter, and a gap keeps the FPS counter off the header's buttons.",
+    "hunks": [
+     {
+      "diff": "@@ -54,11 +54,16 @@ ## The last build: {ms \n var _search: LineEdit\n var _seed_box: SpinBox\n var _emp_pick: OptionButton\n-var _params_box: HFlowContainer\n+var _params_box: GridContainer\n+var _params_btn: Button\n+var _params_pop: PopupPanel\n+var _gap_before: Control          # (the header's gaps that keep the FPS counter's corner clear)\n+var _gap_after: Control\n+var _fps: FpsCounter\n var _dock: TabContainer\n var _debug_btn: Button\n var _spawn_btn: Button\n-var _wire: CheckBox\n+var _wire: Button\n var _find_files: LineEdit\n var _find_regex: CheckBox\n var _find_results: ItemList",
+      "added": 7,
+      "removed": 2,
+      "title": "New fields: popover, FPS gaps",
+      "note": "The params box becomes a grid inside a popover with its button, two gaps keep the FPS counter's corner clear, and Wire is now a button, not a checkbox."
+     },
+     {
+      "diff": "@@ -115,17 +120,25 @@ func _build\n \t\tadd_child(col)\n \telse:\n \t\tcol = TalosNav.wrap(UI.modal(self, ACCENT, Vector2.ZERO, true), \"morpheas\", func(id): TalosNav.go(get_tree(), id, guard))\n-\tcol.add_theme_constant_override(\"separation\", 6)\n+\tcol.add_theme_constant_override(\"separation\", 4)\n \tvar hd: Array = TalosNav.header(\"MORPHEAS\", \"\", ACCENT)\n \tvar header: HBoxContainer = hd[0]\n+\theader.name = \"Header\"\n+\theader.add_theme_constant_override(\"separation\", 4)\n \t_note = hd[1]\n-\theader.add_child(_btn(\"New asset\", \"new\", \"Ctrl+N\", \"A generator of your own from the template (PARAMS and build(seed, params)) in\\nscripts/world/assets/, listed in data/assets.json - in your mod in the Mod Editor.\", new_asset_dialog, \"New\"))\n-\theader.add_child(_btn(\"Duplicate as new asset\", \"duplicate\", \"\", \"A copy of this generator as an asset of your own: its code as a kit beside it,\\nyours to change - the game's own stays as it is.\", duplicate_dialog, \"Duplicate\"))\n-\t_spawn_btn = _btn(\"Spawn in game\", \"land\", \"\", \"Places this asset (as saved) in front of you in the game Talos is open over:\\nby your ship in space, a few steps ahead on foot.\", spawn_in_game, \"Spawn\")\n+\t# The FPS counter's corner kept clear (_keep_clear_of_fps: one of these gaps spans it).\n+\t_gap_before = _gap(\"FpsGapBefore\")\n+\theader.add_child(_gap_before)\n+\theader.add_child(_icon(\"New asset\", \"new\", \"Ctrl+N\", \"A generator of your own from the template (PARAMS and build(seed, params)) in\\nscripts/world/assets/, listed in data/assets.json - in your mod in the Mod Editor.\", new_asset_dialog))\n+\theader.add_child(_icon(\"Duplicate as new asset\", \"duplicate\", \"\", \"A copy of this generator as an asset of your own: its code as a kit beside it,\\nyours to change - the game's own stays as it is.\", duplicate_dialog))\n+\t_spawn_btn = _icon(\"Spawn in game\", \"land\", \"\", \"Places this asset (as saved) in front of you in the game Talos is open over:\\nby your ship in space, a few steps ahead on foot.\", spawn_in_game)\n \theader.add_child(_spawn_btn)\n-\theader.add_child(_btn(\"Revert\", \"reload\", \"\", \"Drops the unsaved edits of the file shown: back to it as saved.\", func(): code.revert(); _say(\"reverted\"), \"Revert\"))\n+\theader.add_child(_icon(\"Revert\", \"reload\", \"\", \"Drops the unsaved edits of the file shown: back to it as saved.\", func(): code.revert(); _say(\"reverted\")))\n \theader.add_child(_btn(\"Save\", \"save\", \"Ctrl+S\", \"Writes the file shown - into the game, or your mod in the Mod Editor. The running game hot reloads it\\n(this window's and a playtest's); until then the game runs the saved code.\", save, \"Save\"))\n-\theader.add_child(EditorIcons.docs_button(self, DOCS))\n+\tvar help := EditorIcons.docs_button(self, DOCS)\n+\theader.add_child(EditorIcons.small(help, \"docs\", help.tooltip_text))\n+\t_gap_after = _gap(\"FpsGapAfter\")\n+\theader.add_child(_gap_after)\n \tcol.add_child(header)\n \t# The code on the left; on the right the preview (the assets' panel beside it, folding away),\n \t# the inspector and the dock (output, debugger, search) under it - every splitter draggable.",
+      "added": 14,
+      "removed": 6,
+      "title": "The header: one row of icons",
+      "note": "New, Duplicate, Spawn, Revert and Help become small icons; only Save keeps its label. Gaps on both sides of the actions keep the FPS counter's corner clear.",
+      "bubbles": [
+       {
+        "at": "_gap_before = _gap(\"FpsGapBefore\")",
+        "text": "Empty controls on each side of the actions are sized each frame so that the FPS counter never covers a button."
+       },
+       {
+        "at": "header.add_child(EditorIcons.small(help, \"docs\", help.tooltip_text))",
+        "text": "The shared docs button is shrunk to an icon too, and keeps its tooltip."
+       }
+      ]
+     },
+     {
+      "diff": "@@ -133,7 +146,7 @@ func _build\n \tsplit.name = \"Split\"\n \tsplit.size_flags_vertical = SIZE_EXPAND_FILL\n \tcol.add_child(split)\n-\tsplit.add_child(panels.frame(_build_code(), \"code\", \"Code\"))\n+\tsplit.add_child(panels.frame(_build_code(), \"code\", \"Code\", code.top_row))\n \tsplit.add_child(_build_middle())\n \tpanels.settle(split)\n \tif not embedded:",
+      "added": 1,
+      "removed": 1,
+      "title": "The code panel's buttons on its tab row",
+      "note": "The code panel is framed with its tab row as host, so its minimise / maximise / restore sit at that row's end."
+     },
+     {
+      "diff": "@@ -142,10 +155,36 @@ func _build\n \t_say(\"\")\n \n \n+## A button with its icon and a short label (Save, Create...): compact.\n func _btn(title: String, icon: String, keys: String, help: String, cb: Callable, label := \"\") -> Button:\n \tvar b := UI.button(\"\", cb, 14)\n \tb.focus_mode = FOCUS_NONE\n-\treturn EditorIcons.dress(b, icon, EditorIcons.tip(title, keys, help), label)\n+\tEditorIcons.dress(b, icon, EditorIcons.tip(title, keys, help), label)\n+\tb.custom_minimum_size = Vector2(0, 28)\n+\treturn EditorIcons.compact(b, 6)\n+\n+\n+## A small icon-only button: its name, keys and help in its tooltip.\n+func _icon(title: String, icon: String, keys: String, help: String, cb: Callable) -> Button:\n+\tvar b := UI.button(\"\", cb, 14)\n+\treturn EditorIcons.small(b, icon, EditorIcons.tip(title, keys, help))\n+\n+\n+## A small icon-only toggle.\n+func _toggle(name: String, title: String, icon: String, keys: String, help: String, on: bool, cb: Callable) -> Button:\n+\tvar b := Button.new()\n+\tb.name = name\n+\tb.toggle_mode = true\n+\tb.button_pressed = on\n+\tb.toggled.connect(cb)\n+\treturn EditorIcons.small(b, icon, EditorIcons.tip(title, keys, help))\n+\n+\n+func _gap(name: String) -> Control:\n+\tvar g := Control.new()\n+\tg.name = name\n+\tg.mouse_filter = MOUSE_FILTER_IGNORE\n+\treturn g\n \n \n var _list_box: Control",
+      "added": 27,
+      "removed": 1,
+      "title": "_btn, _icon, _toggle and _gap",
+      "note": "The button makers: a compact labelled button, an icon-only one, an icon toggle and an empty gap.",
+      "bubbles": [
+       {
+        "at": "return EditorIcons.compact(b, 6)",
+        "text": "Labelled buttons (Save) keep their text but get 28 px high, tightly padded boxes."
+       },
+       {
+        "at": "func _toggle(name: String, title: String, icon: String, keys: String, help: String, on: bool, cb: Callable) -> Button:",
+        "text": "_toggle() replaces the old checkboxes: a toggle-mode icon button that starts in `on` and calls back on every change."
+       }
+      ]
+     },
+     {
+      "diff": "@@ -155,19 +194,28 @@ func _build_list\n \tvar box := VBoxContainer.new()\n \t_list_box = box\n \tbox.name = \"AssetPanel\"\n-\tbox.custom_minimum_size.x = 224   # (room for its strip: the title and three buttons)\n-\tbox.add_theme_constant_override(\"separation\", 6)\n+\tbox.custom_minimum_size.x = 224\n+\tbox.add_theme_constant_override(\"separation\", 4)\n+\tvar top := HBoxContainer.new()   # (the search, and the panel's buttons at its end)\n+\ttop.name = \"AssetTop\"\n+\ttop.add_theme_constant_override(\"separation\", 4)\n+\tbox.add_child(top)\n \t_search = LineEdit.new()\n \t_search.placeholder_text = \"Find an asset\"\n+\t_search.size_flags_horizontal = SIZE_EXPAND_FILL\n+\t_search.custom_minimum_size.x = 60\n \t_search.add_theme_font_size_override(\"font_size\", 14)\n+\tEditorIcons.compact_field(_search)\n \t_search.tooltip_text = EditorIcons.tip(\"Find an asset\", \"\", \"Narrows the list to the generators whose name, category or file has this in it.\")\n \t_search.text_changed.connect(func(_t): _fill_list())\n-\tbox.add_child(_search)\n+\ttop.add_child(_search)\n \t_list = Tree.new()\n \t_list.name = \"Assets\"\n \t_list.hide_root = true\n \t_list.size_flags_vertical = SIZE_EXPAND_FILL\n \t_list.add_theme_font_size_override(\"font_size\", 14)\n+\t_list.add_theme_constant_override(\"v_separation\", 0)\n+\t_list.add_theme_constant_override(\"item_margin\", 12)\n \t_list.tooltip_text = EditorIcons.tip(\"Assets\", \"\", \"Every procedural generator of the game, by category, and your own (Custom).\\nClick one: its code opens, its preview builds.\")\n \t_list.item_selected.connect(func():\n \t\tvar it := _list.get_selected()",
+      "added": 12,
+      "removed": 3,
+      "title": "The assets panel: search row as top row",
+      "note": "The search field goes into a row of its own, which hosts the panel's buttons, and the asset tree loses its extra row spacing.",
+      "bubbles": [
+       {
+        "at": "top.name = \"AssetTop\"",
+        "text": "This row holds the search field, and the panel cluster is placed at its end."
+       },
+       {
+        "at": "_list.add_theme_constant_override(\"v_separation\", 0)",
+        "text": "No gap between rows: the tree shows 30 generators where it showed 17."
+       }
+      ]
+     },
+     {
+      "diff": "@@ -183,59 +231,6 @@ func _build_middle\n \tbox.size_flags_stretch_ratio = 1.0\n \tbox.custom_minimum_size.x = 420\n \tbox.add_theme_constant_override(\"separation\", 4)\n-\tvar row := HFlowContainer.new()\n-\trow.add_theme_constant_override(\"h_separation\", 6)\n-\tvar tog := _btn(\"Assets\", \"library\", \"Ctrl+B\", \"Shows or hides the list of every generator beside the preview (pick one to edit).\", toggle_assets, \"Assets\")\n-\ttog.name = \"AssetsToggle\"\n-\ttog.toggle_mode = true\n-\ttog.button_pressed = true\n-\trow.add_child(tog)\n-\trow.add_child(UI.label(\"Seed\", 14, UI.TEXT_DIM))\n-\t_seed_box = SpinBox.new()\n-\t_seed_box.name = \"Seed\"\n-\t_seed_box.min_value = 0\n-\t_seed_box.max_value = 2147483647\n-\t_seed_box.step = 1\n-\t_seed_box.value = seed\n-\t_seed_box.custom_minimum_size.x = 96\n-\t_seed_box.tooltip_text = EditorIcons.tip(\"Seed\", \"\", \"The generator's seed: the same seed, the same asset.\")\n-\t_seed_box.value_changed.connect(func(v): seed = int(v); request_build(0.05))\n-\trow.add_child(_seed_box)\n-\trow.add_child(_btn(\"Reroll\", \"restart\", \"R\", \"A new random seed.\", reroll, \"Reroll\"))\n-\t_emp_pick = OptionButton.new()\n-\t_emp_pick.name = \"Empire\"\n-\t_emp_pick.focus_mode = FOCUS_NONE\n-\t_emp_pick.add_theme_font_size_override(\"font_size\", 14)\n-\t_emp_pick.tooltip_text = EditorIcons.tip(\"Empire\", \"\", \"Whose look it's built in: the empire's own design, colours and emblem.\")\n-\t_emp_pick.item_selected.connect(func(i): emp = str(_emp_pick.get_item_metadata(i)); request_build(0.05))\n-\trow.add_child(_emp_pick)\n-\t_wire = CheckBox.new()\n-\t_wire.text = \"Wire\"\n-\t_wire.focus_mode = FOCUS_NONE\n-\t_wire.tooltip_text = EditorIcons.tip(\"Wireframe\", \"W\", \"Shows the triangles (the build is made again with its wireframe).\")\n-\t_wire.toggled.connect(func(on): view.set_wire(on); request_build(0.0))\n-\trow.add_child(_wire)\n-\tvar gr := CheckBox.new()\n-\tgr.text = \"Ground\"\n-\tgr.button_pressed = true\n-\tgr.focus_mode = FOCUS_NONE\n-\tgr.tooltip_text = EditorIcons.tip(\"Ground\", \"G\", \"A dark floor under the asset (off: it floats, as in space).\")\n-\tgr.toggled.connect(func(on): view.set_ground(on))\n-\trow.add_child(gr)\n-\tvar bn := CheckBox.new()\n-\tbn.name = \"Bones\"\n-\tbn.text = \"Bones\"\n-\tbn.button_pressed = true\n-\tbn.focus_mode = FOCUS_NONE\n-\tbn.tooltip_text = EditorIcons.tip(\"Bones\", \"K\", \"The skeleton drawn over the model: each bone to its parent, its joints.\\nClick a joint to pick its bone; drag the picked one to move it (in the code's BONES).\")\n-\tbn.toggled.connect(func(on): view.set_bones(on))\n-\trow.add_child(bn)\n-\trow.add_child(_btn(\"Frame\", \"fit_all\", \"F\", \"Zooms to fit the asset.\", func(): view.frame(), \"Frame\"))\n-\tbox.add_child(row)\n-\t_params_box = HFlowContainer.new()\n-\t_params_box.name = \"Params\"\n-\t_params_box.add_theme_constant_override(\"h_separation\", 8)\n-\tbox.add_child(_params_box)\n \tvar vs := VSplitContainer.new()\n \tvs.size_flags_vertical = SIZE_EXPAND_FILL\n \tvs.size_flags_horizontal = SIZE_EXPAND_FILL",
+      "added": 0,
+      "removed": 53,
+      "title": "Old toolbar and params row removed",
+      "note": "The two-row toolbar of labelled buttons and checkboxes, and the params row under it, are gone; they are rebuilt more compactly below."
+     },
+     {
+      "diff": "@@ -245,12 +240,66 @@ func _build_middle\n \ths.name = \"StageSplit\"\n \ths.size_flags_vertical = SIZE_EXPAND_FILL\n \tvs.add_child(hs)\n-\ths.add_child(panels.frame(_build_list(), \"assets\", \"Assets\"))\n+\tvar assets := _build_list()\n+\ths.add_child(panels.frame(assets, \"assets\", \"Assets\", assets.get_node(\"AssetTop\")))\n \tvar vbox := VBoxContainer.new()\n \tvbox.size_flags_horizontal = SIZE_EXPAND_FILL\n \tvbox.size_flags_vertical = SIZE_EXPAND_FILL\n-\tvbox.add_theme_constant_override(\"separation\", 2)\n-\ths.add_child(panels.frame(vbox, \"preview\", \"Preview\"))\n+\tvbox.add_theme_constant_override(\"separation\", 4)\n+\t# The preview's toolbar: one row (it wraps only when the preview is narrow), the panel's buttons at its end.\n+\tvar bar := HBoxContainer.new()\n+\tbar.name = \"PreviewBar\"\n+\tbar.add_theme_constant_override(\"separation\", 4)\n+\tvbox.add_child(bar)\n+\tvar row := HFlowContainer.new()\n+\trow.name = \"PreviewTools\"\n+\trow.size_flags_horizontal = SIZE_EXPAND_FILL\n+\trow.add_theme_constant_override(\"h_separation\", 4)\n+\trow.add_theme_constant_override(\"v_separation\", 4)\n+\tbar.add_child(row)\n+\trow.add_child(_toggle(\"AssetsToggle\", \"Assets\", \"library\", \"Ctrl+B\", \"Shows or hides the list of every generator beside the preview (pick one to edit).\", true, func(_on): toggle_assets()))\n+\t_seed_box = SpinBox.new()\n+\t_seed_box.name = \"Seed\"\n+\t_seed_box.min_value = 0\n+\t_seed_box.max_value = 2147483647\n+\t_seed_box.step = 1\n+\t_seed_box.value = seed\n+\t_seed_box.prefix = \"Seed\"\n+\t_seed_box.custom_minimum_size.x = 92\n+\tEditorIcons.compact_field(_seed_box)\n+\t_seed_box.tooltip_text = EditorIcons.tip(\"Seed\", \"\", \"The generator's seed: the same seed, the same asset.\")\n+\t_seed_box.value_changed.connect(func(v): seed = int(v); request_build(0.05))\n+\trow.add_child(_seed_box)\n+\trow.add_child(_icon(\"Reroll\", \"restart\", \"R\", \"A new random seed.\", reroll))\n+\t_emp_pick = OptionButton.new()\n+\t_emp_pick.name = \"Empire\"\n+\t_emp_pick.focus_mode = FOCUS_NONE\n+\t_emp_pick.add_theme_font_size_override(\"font_size\", 14)\n+\t_emp_pick.custom_minimum_size = Vector2(112, 28)\n+\t_emp_pick.fit_to_longest_item = false   # (as wide as the empire shown: the toolbar stays one row)\n+\tEditorIcons.compact(_emp_pick, 6)\n+\t_emp_pick.tooltip_text = EditorIcons.tip(\"Empire\", \"\", \"Whose look it's built in: the empire's own design, colours and emblem.\")\n+\t_emp_pick.item_selected.connect(func(i): emp = str(_emp_pick.get_item_metadata(i)); request_build(0.05))\n+\trow.add_child(_emp_pick)\n+\t_params_btn = _icon(\"Parameters\", \"knobs\", \"\", \"The generator's own knobs (a ship's size, a monster's kind, a plant's design...):\\nset them here, or in the inspector's Generator section.\", _show_params)\n+\t_params_btn.name = \"ParamsButton\"\n+\trow.add_child(_params_btn)\n+\t_wire = _toggle(\"Wire\", \"Wireframe\", \"wire\", \"W\", \"Shows the triangles (the build is made again with its wireframe).\", false, func(on): view.set_wire(on); request_build(0.0))\n+\trow.add_child(_wire)\n+\trow.add_child(_toggle(\"Ground\", \"Ground\", \"ground\", \"G\", \"A dark floor under the asset (off: it floats, as in space).\", true, func(on): view.set_ground(on)))\n+\trow.add_child(_toggle(\"Bones\", \"Bones\", \"bones\", \"K\", \"The skeleton drawn over the model: each bone to its parent, its joints.\\nClick a joint to pick its bone; drag the picked one to move it (in the code's BONES).\", true, func(on): view.set_bones(on)))\n+\trow.add_child(_icon(\"Frame\", \"fit_all\", \"F\", \"Zooms to fit the asset.\", func(): view.frame()))\n+\t# The generator's knobs: in a popover (Parameters) - dropdowns, colour pickers, fields.\n+\t_params_pop = PopupPanel.new()\n+\t_params_pop.name = \"ParamsPopup\"\n+\t_params_box = GridContainer.new()\n+\t_params_box.name = \"Params\"\n+\t_params_box.columns = 2\n+\t_params_box.add_theme_constant_override(\"h_separation\", 8)\n+\t_params_box.add_theme_constant_override(\"v_separation\", 4)\n+\t_params_pop.add_child(_params_box)\n+\tadd_child(_params_pop)\n+\ths.add_child(panels.frame(vbox, \"preview\", \"Preview\", bar))\n \tview = MorpheasView.new()\n \tview.name = \"Preview\"\n \tview.size_flags_vertical = SIZE_EXPAND_FILL",
+      "added": 57,
+      "removed": 3,
+      "title": "The preview toolbar: one row of icons",
+      "note": "Assets, Seed, Reroll, Empire, Parameters, Wire, Ground, Bones and Frame now share one wrapping row of small icons, and the generator's knobs live in a popover.",
+      "bubbles": [
+       {
+        "at": "_seed_box.prefix = \"Seed\"",
+        "text": "The seed box carries its own 'Seed' prefix, so it needs no label beside it."
+       },
+       {
+        "at": "_emp_pick.fit_to_longest_item = false",
+        "text": "The empire dropdown is only as wide as the empire shown, so the toolbar stays on one row."
+       },
+       {
+        "at": "_params_pop = PopupPanel.new()",
+        "text": "The generator's parameters are a two-column grid in a popup instead of a row that took room from the preview."
+       },
+       {
+        "at": "hs.add_child(panels.frame(vbox, \"preview\", \"Preview\", bar))",
+        "text": "The toolbar row hosts the preview panel's cluster, so the panel needs no title strip."
+       }
+      ]
+     },
+     {
+      "diff": "@@ -263,8 +312,7 @@ func _build_middle\n \tvbox.add_child(view.anim.build_bar())\n \t_stats = UI.label(\"\", 14, UI.TEXT_DIM)\n \t_stats.name = \"Stats\"\n-\t_stats.clip_text = true\n-\t_stats.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS\n+\t_stats.mouse_filter = MOUSE_FILTER_STOP   # (its tooltip: the whole breakdown)\n \tvbox.add_child(_stats)\n \tinspect = MorpheasInspect.new()\n \tinspect.name = \"Inspector\"",
+      "added": 1,
+      "removed": 2,
+      "title": "Stats line: tooltip instead of clipping",
+      "note": "The stats label no longer clips; it takes the mouse so its tooltip can show the full breakdown."
+     },
+     {
+      "diff": "@@ -283,8 +331,18 @@ func _build_middle\n \tlower.custom_minimum_size.y = 300\n \tvs.add_child(lower)\n \tlower.add_child(panels.frame(inspect, \"inspector\", \"Inspector\"))\n-\tlower.add_child(panels.frame(_build_dock(), \"dock\", \"Debugger and output\"))\n+\tvar dock := _build_dock()\n+\tlower.add_child(panels.frame(dock, \"dock\", \"Debugger and output\", dock.get_node(\"DebugRow\")))\n \treturn box\n+\n+\n+## The Parameters popover, under its button.\n+func _show_params() -> void:\n+\tif _params_box.get_child_count() == 0:\n+\t\treturn\n+\t_params_pop.reset_size()\n+\tvar r := _params_btn.get_global_rect()\n+\t_params_pop.popup(Rect2i(Vector2i(int(r.position.x), int(r.end.y) + 2), Vector2i.ZERO))\n \n \n func toggle_assets() -> void:",
+      "added": 11,
+      "removed": 1,
+      "title": "Dock framing and the Parameters popover",
+      "note": "The dock is framed with its debugger row as host, and _show_params opens the popover just under its button.",
+      "bubbles": [
+       {
+        "at": "_params_pop.popup(Rect2i(Vector2i(int(r.position.x), int(r.end.y) + 2), Vector2i.ZERO))",
+        "text": "The popover is sized to its content and opened 2 px below the Parameters button."
+       }
+      ]
+     },
+     {
+      "diff": "@@ -292,13 +350,14 @@ func toggle_assets\n \tpanels.set_hidden(\"assets\", not on)\n \tvar t := find_child(\"AssetsToggle\", true, false) as Button\n \tif t:\n-\t\tt.set_pressed_no_signal(on)\n+\t\tt.set_pressed_no_signal(not panels.panels[\"assets\"][\"hidden\"])\n \n \n func _build_code() -> Control:\n \tcode = MorpheasCode.new()\n \tcode.name = \"Code\"\n \tcode.index = index\n+\tcode.ensure_built()\n \tcode.size_flags_vertical = SIZE_EXPAND_FILL\n \tcode.edited.connect(_on_edited)\n \tcode.saved.connect(_on_saved)",
+      "added": 2,
+      "removed": 1,
+      "title": "Assets toggle synced; code built early",
+      "note": "The Assets toggle mirrors the panel's real hidden state. The code editor is built before framing so its top row exists to host the cluster."
+     },
+     {
+      "diff": "@@ -316,20 +375,25 @@ func _build_dock\n \tlower.size_flags_horizontal = SIZE_EXPAND_FILL\n \tlower.size_flags_stretch_ratio = 1.3\n \tlower.add_theme_constant_override(\"separation\", 4)\n-\tvar bar := HFlowContainer.new()\n+\tvar top := HBoxContainer.new()   # (the debugger's buttons, the panel's at its end; the tabs under it)\n+\ttop.name = \"DebugRow\"\n+\ttop.add_theme_constant_override(\"separation\", 4)\n+\tvar bar := HBoxContainer.new()\n \tbar.name = \"DebugBar\"\n-\tbar.add_theme_constant_override(\"h_separation\", 4)\n-\t_debug_btn = _btn(\"Debug\", \"tool\", \"\", \"Builds run under the debugger: breakpoints stop them (on as soon as you set one).\\nOff: the plain code, full speed.\", toggle_debug, \"Debug\")\n+\tbar.size_flags_horizontal = SIZE_EXPAND_FILL\n+\tbar.add_theme_constant_override(\"separation\", 4)\n+\ttop.add_child(bar)\n+\t_debug_btn = _icon(\"Debug\", \"debug\", \"\", \"Builds run under the debugger: breakpoints stop them (on as soon as you set one).\\nOff: the plain code, full speed.\", toggle_debug)\n \t_debug_btn.toggle_mode = true\n \tbar.add_child(_debug_btn)\n-\tbar.add_child(_btn(\"Continue\", \"play\", \"F5\", \"Goes on to the next breakpoint (not paused: builds now under the debugger).\", debug_continue, \"Go\"))\n-\tbar.add_child(_btn(\"Pause\", \"stop\", \"F8\", \"Stops the debugged build at its next statement.\", debug_pause, \"Pause\"))\n-\tbar.add_child(_btn(\"Step over\", \"next\", \"F10\", \"The next line in this function (calls run through).\", func(): debug_step(MorpheasDebug.STEP_OVER), \"Over\"))\n-\tbar.add_child(_btn(\"Step into\", \"down\", \"F11\", \"Into the call on this line (or the next line).\", func(): debug_step(MorpheasDebug.STEP_INTO), \"Into\"))\n-\tbar.add_child(_btn(\"Step out\", \"up\", \"Shift+F11\", \"On till this function returns to its caller.\", func(): debug_step(MorpheasDebug.STEP_OUT), \"Out\"))\n-\tbar.add_child(_btn(\"Run to cursor\", \"skip\", \"Ctrl+F10\", \"On till the line the caret is on.\", debug_to_cursor, \"To cursor\"))\n-\tbar.add_child(_btn(\"Stop debugging\", \"close\", \"Shift+F5\", \"Lets the paused build go with every breakpoint off (it finishes in the background).\", debug_stop, \"Stop\"))\n-\tlower.add_child(bar)\n+\tbar.add_child(_icon(\"Continue\", \"play\", \"F5\", \"Goes on to the next breakpoint (not paused: builds now under the debugger).\", debug_continue))\n+\tbar.add_child(_icon(\"Pause\", \"pause\", \"F8\", \"Stops the debugged build at its next statement.\", debug_pause))\n+\tbar.add_child(_icon(\"Step over\", \"next\", \"F10\", \"The next line in this function (calls run through).\", func(): debug_step(MorpheasDebug.STEP_OVER)))\n+\tbar.add_child(_icon(\"Step into\", \"down\", \"F11\", \"Into the call on this line (or the next line).\", func(): debug_step(MorpheasDebug.STEP_INTO)))\n+\tbar.add_child(_icon(\"Step out\", \"up\", \"Shift+F11\", \"On till this function returns to its caller.\", func(): debug_step(MorpheasDebug.STEP_OUT)))\n+\tbar.add_child(_icon(\"Run to cursor\", \"skip\", \"Ctrl+F10\", \"On till the line the caret is on.\", debug_to_cursor))\n+\tbar.add_child(_icon(\"Stop debugging\", \"close\", \"Shift+F5\", \"Lets the paused build go with every breakpoint off (it finishes in the background).\", debug_stop))\n+\tlower.add_child(top)\n \t_dock = TabContainer.new()\n \t_dock.name = \"Dock\"\n \t_dock.size_flags_vertical = SIZE_EXPAND_FILL",
+      "added": 16,
+      "removed": 11,
+      "title": "The debugger: one row of icons",
+      "note": "Debug, Go, Pause, Over, Into, Out, To cursor and Stop become icons on one row, with the dock panel's cluster at its end and the tabs under it.",
+      "bubbles": [
+       {
+        "at": "top.name = \"DebugRow\"",
+        "text": "The row that hosts the dock panel's cluster; the buttons fill it and the cluster sits last."
+       },
+       {
+        "at": "_debug_btn = _icon(\"Debug\", \"debug\"",
+        "text": "Debug gets the new bug icon; the keys stay in each button's tooltip."
+       },
+       {
+        "at": "bar.add_child(_icon(\"Pause\", \"pause\", \"F8\"",
+        "text": "Pause now has its own pause icon instead of reusing stop."
+       }
+      ]
+     },
+     {
+      "diff": "@@ -362,6 +426,7 @@ func _build_find_files\n \t_find_files.tooltip_text = EditorIcons.tip(\"Find in files\", \"Ctrl+Shift+F\", \"Searches every script and shader of the game (Enter). Click a result to open it there.\")\n \t_find_files.text_submitted.connect(func(t): find_in_files(t))\n \trow.add_child(_find_files)\n+\trow.add_theme_constant_override(\"separation\", 4)\n \t_find_regex = CheckBox.new()\n \t_find_regex.text = \"Regex\"\n \t_find_regex.focus_mode = FOCUS_NONE",
+      "added": 1,
+      "removed": 0,
+      "title": "Find in files: tighter spacing",
+      "note": "The find-in-files row's controls sit 4 px apart."
+     },
+     {
+      "diff": "@@ -459,16 +524,16 @@ func _fill_empires\n \n func _fill_params() -> void:\n \tfor c in _params_box.get_children():\n+\t\t_params_box.remove_child(c)\n \t\tc.queue_free()\n \tfor d in adapter.get(\"params\", []):\n+\t\t_params_box.add_child(UI.label(str(d[0]).capitalize(), 14, UI.TEXT_DIM))\n \t\t_params_box.add_child(_param_control(d))\n+\t_params_btn.disabled = _params_box.get_child_count() == 0\n \n \n func _param_control(d: Array) -> Control:\n \tvar k := str(d[0])\n-\tvar row := HBoxContainer.new()\n-\trow.add_theme_constant_override(\"separation\", 4)\n-\trow.add_child(UI.label(k.capitalize(), 14, UI.TEXT_DIM))\n \tvar v: Variant = params.get(k, d[1])\n \tvar tip := EditorIcons.tip(k.capitalize(), \"\", \"The generator's knob \\\"%s\\\" (the inspector shows them all).\" % k)\n \tif d.size() >= 3 and d[2] is Array:",
+      "added": 3,
+      "removed": 3,
+      "title": "Params grid: a label and a control a knob",
+      "note": "Each knob adds its name label and its control to the two-column grid, and the Parameters button is disabled when the generator has no knobs.",
+      "bubbles": [
+       {
+        "at": "_params_box.remove_child(c)",
+        "text": "Old controls are removed at once, not just queued for freeing, so the popover's size is right immediately."
+       },
+       {
+        "at": "_params_btn.disabled = _params_box.get_child_count() == 0",
+        "text": "A generator without knobs leaves the Parameters button disabled."
+       }
+      ]
+     },
+     {
+      "diff": "@@ -482,37 +547,36 @@ func _param_control\n \t\t\t\to.select(o.item_count - 1)\n \t\to.item_selected.connect(func(i): _set_param(k, o.get_item_metadata(i)))\n \t\to.tooltip_text = tip\n-\t\trow.add_child(o)\n-\telif v is Color:\n+\t\treturn o\n+\tif v is Color:\n \t\tvar cp := ColorPickerButton.new()\n \t\tcp.color = v\n \t\tcp.custom_minimum_size = Vector2(44, 28)\n \t\tcp.tooltip_text = tip\n \t\tcp.color_changed.connect(func(c): _set_param(k, c))\n-\t\trow.add_child(cp)\n-\telif v is bool:\n+\t\treturn cp\n+\tif v is bool:\n \t\tvar cb := CheckBox.new()\n \t\tcb.button_pressed = v\n \t\tcb.focus_mode = FOCUS_NONE\n \t\tcb.tooltip_text = tip\n \t\tcb.toggled.connect(func(on): _set_param(k, on))\n-\t\trow.add_child(cb)\n-\telif v is float or v is int:\n-\t\tvar sb := SpinBox.new()\n-\t\tsb.min_value = float(d[2]) if d.size() >= 4 else -100000.0\n-\t\tsb.max_value = float(d[3]) if d.size() >= 4 else 100000.0\n-\t\tsb.step = 1.0 if v is int else 0.01\n-\t\tsb.value = v\n-\t\tsb.custom_minimum_size.x = 96\n-\t\tsb.tooltip_text = tip\n-\t\tvar as_int: bool = v is int\n-\t\tsb.value_changed.connect(func(x): _set_param(k, int(x) if as_int else x))\n-\t\trow.add_child(sb)\n-\treturn row\n+\t\treturn cb\n+\tvar sb := SpinBox.new()\n+\tsb.min_value = float(d[2]) if d.size() >= 4 else -100000.0\n+\tsb.max_value = float(d[3]) if d.size() >= 4 else 100000.0\n+\tsb.step = 1.0 if v is int else 0.01\n+\tsb.value = float(v) if v is float or v is int else 0.0\n+\tsb.custom_minimum_size.x = 96\n+\tsb.tooltip_text = tip\n+\tvar as_int: bool = v is int\n+\tsb.value_changed.connect(func(x): _set_param(k, int(x) if as_int else x))\n+\treturn sb\n \n \n func _set_param(k: String, v: Variant) -> void:\n \tparams[k] = v\n+\tinspect.refresh(params, adapter.get(\"params\", []), _consts)   # (its Generator section: the same knobs)\n \trequest_build(0.12)\n \n ",
+      "added": 16,
+      "removed": 17,
+      "title": "_param_control returns the control itself",
+      "note": "Each kind of knob returns its own control rather than a row with a label, and editing one also refreshes the inspector's Generator section.",
+      "bubbles": [
+       {
+        "at": "sb.value = float(v) if v is float or v is int else 0.0",
+        "text": "A spin box is the fallback for any other value, so every knob gets a control."
+       },
+       {
+        "at": "inspect.refresh(params, adapter.get(\"params\", []), _consts)",
+        "text": "Setting a knob in the popover updates the same knob in the inspector."
+       }
+      ]
+     },
+     {
+      "diff": "@@ -640,14 +704,56 @@ func _show_stats\n func _show_stats() -> void:\n \tif view == null or _stats == null:\n \t\treturn\n+\t_keep_clear_of_fps()\n \tvar s := view.stats()\n-\tvar t := \"%s tris · %s verts · %d surfaces\" % [_num(int(s[\"tris\"])), _num(int(s[\"verts\"])), int(s[\"surfaces\"])]\n+\tvar t := \"%s tris · %s verts\" % [_num(int(s[\"tris\"])), _num(int(s[\"verts\"]))]\n+\tvar tip := \"%s triangles, %s vertices, %d surfaces\" % [_num(int(s[\"tris\"])), _num(int(s[\"verts\"])), int(s[\"surfaces\"])]\n \tif last.get(\"ok\", false):\n \t\tvar total := float(last.get(\"compile_ms\", 0.0)) + float(last.get(\"build_ms\", 0.0)) + float(last.get(\"mesh_ms\", 0.0))\n-\t\tt += \"   ·   built in %d ms (compile %d, build %d, meshes %d)\" % [int(total), int(last.get(\"compile_ms\", 0.0)), int(last.get(\"build_ms\", 0.0)), int(last.get(\"mesh_ms\", 0.0))]\n+\t\tt += \" · %d ms\" % int(total)\n+\t\ttip += \"\\nBuilt in %d ms: compile %d, build %d, meshes %d\" % [int(total), int(last.get(\"compile_ms\", 0.0)), int(last.get(\"build_ms\", 0.0)), int(last.get(\"mesh_ms\", 0.0))]\n \t\tif str(last.get(\"note\", \"\")) != \"\":\n-\t\t\tt += \"   ·   \" + str(last[\"note\"])\n-\t_stats.text = t\n+\t\t\ttip += \"\\n\" + str(last[\"note\"])\n+\tif _stats.text != t:\n+\t\t_stats.text = t\n+\ttip = EditorIcons.tip(\"The build\", \"\", tip)\n+\tif _stats.tooltip_text != tip:\n+\t\t_stats.tooltip_text = tip\n+\n+\n+## Nothing under the FPS counter (a CanvasLayer over every screen, at the top right): where\n+## it's over the header, the actions sit right of it if they fit there (the gap before them\n+## spans it), else left of it (the gap after them does).\n+func _keep_clear_of_fps() -> void:\n+\tif _gap_before == null or not is_visible_in_tree():\n+\t\treturn\n+\tvar before := 0.0\n+\tvar after := 0.0\n+\tif Settings.fps_counter and not is_instance_valid(_fps):\n+\t\tfor n in get_tree().root.get_children():\n+\t\t\tif n is FpsCounter:\n+\t\t\t\t_fps = n\n+\tvar header := _gap_before.get_parent() as Control\n+\tif Settings.fps_counter and is_instance_valid(_fps) and _fps.label:\n+\t\tvar r: Rect2 = _fps.label.get_global_rect()\n+\t\tif _fps.graph:\n+\t\t\tr = r.merge(_fps.graph.get_global_rect())\n+\t\tr = r.grow_individual(6, 0, 6, 0)\n+\t\tvar h := header.get_global_rect()\n+\t\tvar sep := 4.0\n+\t\tvar acts := 0.0   # (the actions' width, their separations in)\n+\t\tfor c in header.get_children().slice(_gap_before.get_index() + 1, _gap_after.get_index()):\n+\t\t\tif c is Control and c.visible:\n+\t\t\t\tacts += (c as Control).get_combined_minimum_size().x + sep\n+\t\tif r.position.y < h.end.y and r.end.y > h.position.y and r.end.x > h.position.x and r.position.x < h.end.x:\n+\t\t\tif h.end.x - r.end.x >= acts:\n+\t\t\t\tbefore = maxf(0.0, (h.end.x - acts) - r.position.x)\n+\t\t\telse:\n+\t\t\t\tafter = maxf(0.0, h.end.x - r.position.x)\n+\tif absf(_gap_before.custom_minimum_size.x - before) > 0.5:\n+\t\t_gap_before.custom_minimum_size.x = before\n+\tif absf(_gap_after.custom_minimum_size.x - after) > 0.5:\n+\t\t_gap_after.custom_minimum_size.x = after\n \n \n static func _num(n: int) -> String:",
+      "added": 46,
+      "removed": 4,
+      "title": "Short stats line; the FPS counter kept clear",
+      "note": "The stats line now reads tris, verts and the total time, with surfaces and the time's parts in its tooltip. _keep_clear_of_fps sizes the header's gaps around the FPS counter.",
+      "bubbles": [
+       {
+        "at": "t += \" · %d ms\" % int(total)",
+        "text": "Only the total build time stays on the line; compile, build and meshes move to the tooltip."
+       },
+       {
+        "at": "if _stats.text != t:",
+        "text": "Text and tooltip are set only when they change, so the label isn't re-laid out each frame."
+       },
+       {
+        "at": "if h.end.x - r.end.x >= acts:",
+        "text": "If the actions fit to the right of the counter, the gap before them spans it; otherwise the gap after them pushes them to its left."
+       }
+      ]
+     },
+     {
+      "diff": "@@ -1060,7 +1166,7 @@ func _unhandled_input\n \t\tKEY_W:\n \t\t\t_wire.button_pressed = not _wire.button_pressed\n \t\tKEY_K:\n-\t\t\tvar bn := find_child(\"Bones\", true, false) as CheckBox\n+\t\t\tvar bn := find_child(\"Bones\", true, false) as Button\n \t\t\tif bn:\n \t\t\t\tbn.button_pressed = not bn.button_pressed\n \t\tKEY_SPACE:",
+      "added": 1,
+      "removed": 1,
+      "title": "Bones shortcut finds a Button",
+      "note": "The K key's lookup casts the Bones toggle to Button now that it is no longer a checkbox."
+     }
+    ],
+    "added": 215,
+    "removed": 109
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_anim.gd",
+    "kind": "modified",
+    "explanation": "The animation bar under the preview gets compact: play/pause and rewind become icons, the rate is a small field with a × suffix, and the motion's inputs use narrower fields and dropdowns, so it fits one row.",
+    "hunks": [
+     {
+      "diff": "@@ -284,27 +284,30 @@ # --- The bar under the preview ----------------------------\n # --- The bar under the preview ------------------------------------------------------------\n \n func build_bar() -> Control:\n-\t_bar = HFlowContainer.new()\n+\t_bar = HFlowContainer.new()   # (one row; the inputs wrap under it only when the preview is narrow)\n \t_bar.name = \"AnimBar\"\n-\t_bar.add_theme_constant_override(\"h_separation\", 6)\n-\t_play = _btn(\"Play / pause\", \"play\", \"Space\", \"Plays the asset's motion in the preview, or pauses it (the time kept\\nacross edits of the code: it comes back moving where it was).\", toggle, \"Play\")\n+\t_bar.add_theme_constant_override(\"h_separation\", 4)\n+\t_bar.add_theme_constant_override(\"v_separation\", 4)\n+\t_play = _icon(\"Play / pause\", \"play\", \"Space\", \"Plays the asset's motion in the preview, or pauses it (the time kept\\nacross edits of the code: it comes back moving where it was).\", toggle)\n \t_play.name = \"Play\"\n \t_bar.add_child(_play)\n-\t_bar.add_child(_btn(\"Rewind\", \"back\", \"\", \"Back to the motion's start (a clip's first frame).\", rewind, \"Rewind\"))\n-\t_bar.add_child(UI.label(\"Rate\", 14, UI.TEXT_DIM))\n+\t_bar.add_child(_icon(\"Rewind\", \"back\", \"\", \"Back to the motion's start (a clip's first frame).\", rewind))\n \t_speed = SpinBox.new()\n \t_speed.name = \"Rate\"\n \t_speed.min_value = 0.0\n \t_speed.max_value = 4.0\n \t_speed.step = 0.05\n \t_speed.value = speed\n-\t_speed.custom_minimum_size.x = 96\n-\t_speed.tooltip_text = EditorIcons.tip(\"Rate\", \"\", \"How fast the motion plays: 1 as in the game, 0.25 a quarter.\")\n+\t_speed.suffix = \"×\"\n+\t_speed.custom_minimum_size.x = 80\n+\tEditorIcons.compact_field(_speed)\n+\t_speed.tooltip_text = EditorIcons.tip(\"Rate\", \"\", \"How fast the motion plays: 1× as in the game, 0.25× a quarter.\")\n \t_speed.value_changed.connect(func(v): speed = v)\n \t_bar.add_child(_speed)\n \t_time = UI.label(\"\", 14, UI.TEXT_DIM)\n \t_time.name = \"Time\"\n-\t_time.custom_minimum_size.x = 110\n+\t_time.custom_minimum_size.x = 64\n+\t_time.vertical_alignment = VERTICAL_ALIGNMENT_CENTER\n \t_bar.add_child(_time)\n \t_bar.visible = false\n \treturn _bar",
+      "added": 11,
+      "removed": 8,
+      "title": "The bar: icons, a compact rate field",
+      "note": "Play / pause and Rewind become icons, the Rate label is replaced by a × suffix on a narrower field, and the time label shrinks.",
+      "bubbles": [
+       {
+        "at": "_speed.suffix = \"×\"",
+        "text": "The rate reads '1.0 ×' inside its own field, so the separate 'Rate' label is gone."
+       },
+       {
+        "at": "EditorIcons.compact_field(_speed)",
+        "text": "The field uses the tight boxes and shrinks to 80 px."
+       }
+      ]
+     },
+     {
+      "diff": "@@ -313,13 +316,19 @@ func _btn\n func _btn(title: String, icon: String, keys: String, help: String, cb: Callable, label := \"\") -> Button:\n \tvar b := UI.button(\"\", cb, 14)\n \tb.focus_mode = Control.FOCUS_NONE\n-\treturn EditorIcons.dress(b, icon, EditorIcons.tip(title, keys, help), label)\n+\tEditorIcons.dress(b, icon, EditorIcons.tip(title, keys, help), label)\n+\tb.custom_minimum_size = Vector2(0, 28)\n+\treturn EditorIcons.compact(b, 5)\n+\n+\n+func _icon(title: String, icon: String, keys: String, help: String, cb: Callable) -> Button:\n+\treturn EditorIcons.small(UI.button(\"\", cb, 14), icon, EditorIcons.tip(title, keys, help))\n \n \n func _sync_bar() -> void:\n \tif _play == null:\n \t\treturn\n-\tEditorIcons.dress(_play, \"stop\" if playing else \"play\", _play.tooltip_text, \"Pause\" if playing else \"Play\")\n+\tEditorIcons.small(_play, \"pause\" if playing else \"play\", _play.tooltip_text)\n \tif _time:\n \t\t_time.text = _time_text()\n \tchanged.emit()",
+      "added": 8,
+      "removed": 2,
+      "title": "Compact buttons; the pause icon",
+      "note": "Labelled buttons get compact boxes, and _icon makes icon-only ones. Play swaps to the new pause icon while playing.",
+      "bubbles": [
+       {
+        "at": "EditorIcons.small(_play, \"pause\" if playing else \"play\", _play.tooltip_text)",
+        "text": "The play button switches between the play and pause icons; the label is gone."
+       }
+      ]
+     },
+     {
+      "diff": "@@ -348,14 +357,19 @@ func _input_control\n \tvar k := str(d[0])\n \tvar row := HBoxContainer.new()\n \trow.name = \"In_\" + k\n-\trow.add_theme_constant_override(\"separation\", 4)\n-\trow.add_child(UI.label(k.capitalize(), 14, UI.TEXT_DIM))\n+\trow.add_theme_constant_override(\"separation\", 2)\n+\tvar lb := UI.label(k.capitalize(), 14, UI.TEXT_DIM)\n+\tlb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER\n+\trow.add_child(lb)\n \tvar v: Variant = inputs.get(k, d[1])\n \tvar tip := EditorIcons.tip(k.capitalize(), \"\", str(_a.get(\"tips\", {}).get(k, \"The motion's input \\\"%s\\\".\" % k)))\n \tif d.size() >= 3 and d[2] is Array:\n \t\tvar o := OptionButton.new()\n \t\to.focus_mode = Control.FOCUS_NONE\n \t\to.add_theme_font_size_override(\"font_size\", 14)\n+\t\to.custom_minimum_size = Vector2(88, 28)\n+\t\to.fit_to_longest_item = false\n+\t\tEditorIcons.compact(o, 5)\n \t\tfor x in d[2]:\n \t\t\to.add_item(str(x))\n \t\t\to.set_item_metadata(o.item_count - 1, x)",
+      "added": 7,
+      "removed": 2,
+      "title": "Inputs: tighter rows and dropdowns",
+      "note": "An input's label is centred against its control, and dropdown inputs (the Act) get a fixed 88 px compact box.",
+      "bubbles": [
+       {
+        "at": "o.fit_to_longest_item = false",
+        "text": "The dropdown no longer grows to its longest item, so the inputs stay on the bar's row."
+       }
+      ]
+     },
+     {
+      "diff": "@@ -377,7 +391,8 @@ func _input_control\n \t\tsb.max_value = float(d[3]) if d.size() >= 4 else 100.0\n \t\tsb.step = 0.01\n \t\tsb.value = float(v)\n-\t\tsb.custom_minimum_size.x = 96\n+\t\tsb.custom_minimum_size.x = 74\n+\t\tEditorIcons.compact_field(sb)\n \t\tsb.tooltip_text = tip\n \t\tsb.value_changed.connect(func(x): set_input(k, x))\n \t\trow.add_child(sb)",
+      "added": 2,
+      "removed": 1,
+      "title": "Number inputs narrower",
+      "note": "A numeric input's field shrinks from 96 to 74 px with compact boxes."
+     }
+    ],
+    "added": 28,
+    "removed": 13
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_code.gd",
+    "kind": "modified",
+    "explanation": "The code editor's top row now holds the outline toggle, the symbol filter, the file tabs and Wrap as icons, and is exposed as top_row so Morpheas can put the panel's buttons at its end. The outline loses its own filter row, and the find bar's buttons without labels become icons.",
+    "hunks": [
+     {
+      "diff": "@@ -43,6 +43,9 @@ ## mod being made), Revert drops the edits.\n var _errors: Label\n var _hl_cache: CodeHighlighter\n var _outline_box: Control\n+## The row over the editor (the outline's toggle and filter, the files' tabs, Wrap): Morpheas\n+## puts its panel buttons at its end.\n+var top_row: HBoxContainer\n \n \n ## An open file.",
+      "added": 3,
+      "removed": 0,
+      "title": "top_row exposed",
+      "note": "The row over the editor is kept in a public field for Morpheas to host the panel cluster."
+     },
+     {
+      "diff": "@@ -57,7 +60,13 @@ class Doc:\n \n func _ready() -> void:\n \tadd_theme_constant_override(\"separation\", 4)\n-\t_build()\n+\tensure_built()\n+\n+\n+## Builds it now (before it's in the tree: Morpheas frames its top row).\n+func ensure_built() -> void:\n+\tif _tabs == null:\n+\t\t_build()\n \n \n func _build() -> void:",
+      "added": 7,
+      "removed": 1,
+      "title": "ensure_built(): build before the tree",
+      "note": "The editor can be built on demand, before it enters the tree, so Morpheas can frame its top row; _ready only builds it if that hasn't happened.",
+      "bubbles": [
+       {
+        "at": "if _tabs == null:",
+        "text": "Building is skipped if it already happened, so calling it early and _ready later is safe."
+       }
+      ]
+     },
+     {
+      "diff": "@@ -71,14 +80,26 @@ func _build\n \t_tabs.tab_close_pressed.connect(func(i): close_file(order[i]))\n \t_tabs.size_flags_horizontal = SIZE_EXPAND_FILL\n \tvar top := HBoxContainer.new()\n+\ttop.name = \"TopRow\"\n+\ttop_row = top\n \ttop.add_theme_constant_override(\"separation\", 4)\n-\tvar ot := _btn(\"Outline\", \"menu\", \"Ctrl+O\", \"Shows or hides the outline: the file's funcs, constants, vars, signals and classes.\", toggle_outline, \"Outline\")\n+\tvar ot := _icon(\"Outline\", \"menu\", \"Ctrl+O\", \"Shows or hides the outline: the file's funcs, constants, vars, signals and classes.\", toggle_outline)\n \tot.name = \"OutlineToggle\"\n \tot.toggle_mode = true\n \tot.button_pressed = true\n \ttop.add_child(ot)\n+\t# The outline's filter, in this row (no row of its own over the outline).\n+\t_outline_filter = LineEdit.new()\n+\t_outline_filter.name = \"SymbolFilter\"\n+\t_outline_filter.placeholder_text = \"Symbol\"\n+\t_outline_filter.custom_minimum_size.x = 96\n+\t_outline_filter.add_theme_font_size_override(\"font_size\", 14)\n+\tEditorIcons.compact_field(_outline_filter)\n+\t_outline_filter.tooltip_text = EditorIcons.tip(\"Find a symbol\", \"\", \"Narrows the outline to the funcs, consts, vars, signals and classes whose names contain this.\")\n+\t_outline_filter.text_changed.connect(func(_t): _fill_outline())\n+\ttop.add_child(_outline_filter)\n \ttop.add_child(_tabs)\n-\tvar wr := _btn(\"Word wrap\", \"wrap\", \"Alt+Z\", \"Wraps long lines at the editor's edge (a wrapped line keeps its indent), or lets them run on.\", toggle_wrap, \"Wrap\")\n+\tvar wr := _icon(\"Word wrap\", \"wrap\", \"Alt+Z\", \"Wraps long lines at the editor's edge (a wrapped line keeps its indent), or lets them run on.\", toggle_wrap)\n \twr.name = \"WrapToggle\"\n \twr.toggle_mode = true\n \twr.button_pressed = wrap",
+      "added": 14,
+      "removed": 2,
+      "title": "Top row: outline icon, Symbol filter, Wrap",
+      "note": "Outline and Wrap become icon toggles, and the symbol filter moves from above the outline into this row.",
+      "bubbles": [
+       {
+        "at": "top_row = top",
+        "text": "This is the row Morpheas hands to the panel frame as its host."
+       },
+       {
+        "at": "_outline_filter.placeholder_text = \"Symbol\"",
+        "text": "The filter is a compact field beside the outline toggle instead of a row of its own over the list."
+       }
+      ]
+     },
+     {
+      "diff": "@@ -90,19 +111,14 @@ func _build\n \tadd_child(split)\n \tvar ol := VBoxContainer.new()\n \t_outline_box = ol\n-\tol.custom_minimum_size.x = 130\n+\tol.custom_minimum_size.x = 160\n \tol.add_theme_constant_override(\"separation\", 4)\n \tsplit.add_child(ol)\n-\t_outline_filter = LineEdit.new()\n-\t_outline_filter.placeholder_text = \"Symbols\"\n-\t_outline_filter.add_theme_font_size_override(\"font_size\", 14)\n-\t_outline_filter.tooltip_text = EditorIcons.tip(\"Find a symbol\", \"\", \"Narrows the outline to the funcs, consts, vars, signals and classes whose names contain this.\")\n-\t_outline_filter.text_changed.connect(func(_t): _fill_outline())\n-\tol.add_child(_outline_filter)\n \t_outline = ItemList.new()\n \t_outline.name = \"Outline\"\n \t_outline.size_flags_vertical = SIZE_EXPAND_FILL\n \t_outline.add_theme_font_size_override(\"font_size\", 14)\n+\t_outline.add_theme_constant_override(\"v_separation\", 0)\n \t_outline.focus_mode = FOCUS_NONE\n \t_outline.item_clicked.connect(func(i, _at, _mb): goto_line(int(_outline.get_item_metadata(i))))\n \tol.add_child(_outline)",
+      "added": 2,
+      "removed": 7,
+      "title": "The outline: wider, no filter row",
+      "note": "The outline widens to 160 px, its old filter row is removed, and its rows lose their extra spacing."
+     },
+     {
+      "diff": "@@ -162,7 +178,7 @@ func _build_find\n \t_find_bar.add_child(_btn(\"Next match\", \"down\", \"Enter\", \"The next match after the caret.\", func(): find_next(true)))\n \t_find_bar.add_child(_btn(\"Replace\", \"apply\", \"\", \"Replaces the match selected (then finds the next).\", replace_one, \"Replace\"))\n \t_find_bar.add_child(_btn(\"Replace all\", \"duplicate\", \"\", \"Replaces every match in this file (one undo step).\", replace_all, \"All\"))\n-\t_find_bar.add_child(_btn(\"Close the find bar\", \"close\", \"Esc\", \"Hides the find bar.\", close_find, \"Close\"))\n+\t_find_bar.add_child(_btn(\"Close the find bar\", \"close\", \"Esc\", \"Hides the find bar.\", close_find))\n \treturn _find_bar\n \n ",
+      "added": 1,
+      "removed": 1,
+      "title": "Find bar: Close as an icon",
+      "note": "The find bar's Close button loses its label and becomes an icon."
+     },
+     {
+      "diff": "@@ -193,6 +209,7 @@ static func _wrap_of\n \n func toggle_outline() -> void:\n \t_outline_box.visible = not _outline_box.visible\n+\t_outline_filter.visible = _outline_box.visible\n \tvar t := find_child(\"OutlineToggle\", true, false) as Button\n \tif t:\n \t\tt.set_pressed_no_signal(_outline_box.visible)",
+      "added": 1,
+      "removed": 0,
+      "title": "Filter hides with the outline",
+      "note": "Hiding the outline also hides its filter in the top row."
+     },
+     {
+      "diff": "@@ -213,9 +230,19 @@ func _check\n \n \n func _btn(title: String, icon: String, keys: String, help: String, cb: Callable, label := \"\") -> Button:\n+\tif label == \"\":\n+\t\treturn _icon(title, icon, keys, help, cb)\n \tvar b := UI.button(\"\", cb, 14)\n \tb.focus_mode = FOCUS_NONE\n-\treturn EditorIcons.dress(b, icon, EditorIcons.tip(title, keys, help), label)\n+\tEditorIcons.dress(b, icon, EditorIcons.tip(title, keys, help), label)\n+\tb.custom_minimum_size = Vector2(0, 28)\n+\treturn EditorIcons.compact(b, 6)\n+\n+\n+## A small icon-only button (the name, keys and help in its tooltip).\n+func _icon(title: String, icon: String, keys: String, help: String, cb: Callable) -> Button:\n+\tvar b := UI.button(\"\", cb, 14)\n+\treturn EditorIcons.small(b, icon, EditorIcons.tip(title, keys, help))\n \n \n # --- Files ------------------------------------------------------------------------",
+      "added": 11,
+      "removed": 1,
+      "title": "_btn falls back to an icon",
+      "note": "_btn without a label now makes an icon-only button, and labelled ones get compact boxes.",
+      "bubbles": [
+       {
+        "at": "if label == \"\":",
+        "text": "Previous / Next / Close in the find bar pass no label, so they become small icons with no other changes at their call sites."
+       }
+      ]
+     }
+    ],
+    "added": 39,
+    "removed": 12
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_inspect.gd",
+    "kind": "modified",
+    "explanation": "The inspector's two trees lose their extra row spacing, the Property / Value header row is dropped, and section titles run across the empty value column instead of being cut off.",
+    "hunks": [
+     {
+      "diff": "@@ -58,6 +58,8 @@ func _ready\n \tnodes.hide_root = true\n \tnodes.custom_minimum_size.y = 90\n \tnodes.add_theme_font_size_override(\"font_size\", 14)\n+\tnodes.add_theme_constant_override(\"v_separation\", 0)\n+\tnodes.add_theme_constant_override(\"item_margin\", 12)\n \tnodes.tooltip_text = EditorIcons.tip(\"What was built\", \"Ctrl+click\", \"The preview's nodes, their meshes' surfaces and materials. Click one to inspect it;\\nCtrl+click: the line of code that made it.\")\n \tnodes.item_selected.connect(_on_node_selected)\n \tnodes.item_mouse_selected.connect(func(_p, _b):",
+      "added": 2,
+      "removed": 0,
+      "title": "Node tree: tight rows",
+      "note": "The 'What was built' tree gets no row spacing and a 12 px indent."
+     },
+     {
+      "diff": "@@ -68,13 +70,13 @@ func _ready\n \tprops.name = \"Properties\"\n \tprops.columns = 2\n \tprops.hide_root = true\n-\tprops.column_titles_visible = true\n-\tprops.set_column_title(0, \"Property\")\n-\tprops.set_column_title(1, \"Value\")\n+\tprops.column_titles_visible = false   # (its sections say what's what: no header row)\n \tprops.set_column_expand_ratio(0, 2)\n \tprops.set_column_expand_ratio(1, 3)\n \tprops.add_theme_font_size_override(\"font_size\", 14)\n \tprops.add_theme_font_size_override(\"title_button_font_size\", 14)\n+\tprops.add_theme_constant_override(\"v_separation\", 0)\n+\tprops.add_theme_constant_override(\"item_margin\", 12)\n \tprops.custom_minimum_size.y = 120\n \tprops.tooltip_text = EditorIcons.tip(\"Properties\", \"Enter\", \"The picked node's transform, mesh and material, and the generator's knobs and constants.\\nDouble-click a value to edit it: it applies at once (a constant is rewritten in the code).\")\n \tprops.item_edited.connect(_on_prop_edited)",
+      "added": 3,
+      "removed": 3,
+      "title": "Properties: no header row, tight rows",
+      "note": "The Property / Value titles are dropped because the sections already say what is what, and the rows tighten.",
+      "bubbles": [
+       {
+        "at": "props.column_titles_visible = false",
+        "text": "The header row was redundant with the section titles, and removing it saves a row."
+       }
+      ]
+     },
+     {
+      "diff": "@@ -335,6 +337,7 @@ func _section\n \ts.set_text(0, title)\n \ts.set_custom_color(0, NeonTheme.HEAD)\n \ts.set_selectable(1, false)\n+\ts.set_expand_right(0, true)   # (its title runs on over the empty value column)\n \treturn s\n \n ",
+      "added": 1,
+      "removed": 0,
+      "title": "Section titles span both columns",
+      "note": "A section's title cell expands into the empty value column, so 'Generator' is no longer cut off.",
+      "bubbles": [
+       {
+        "at": "s.set_expand_right(0, true)",
+        "text": "The title's text runs on over column 1, which sections leave empty."
+       }
+      ]
+     }
+    ],
+    "added": 6,
+    "removed": 3
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_materials.gd",
+    "kind": "modified",
+    "explanation": "The 2D / 3D preview toggle becomes a small icon button.",
+    "hunks": [
+     {
+      "diff": "@@ -36,7 +36,7 @@ func attach\n \t_toggle.name = \"Toggle2D\"\n \t_toggle.focus_mode = Control.FOCUS_NONE\n \t_toggle.toggle_mode = true\n-\tEditorIcons.dress(_toggle, \"sprites\", EditorIcons.tip(\"2D preview\", \"\", \"The textures in 2D (a texture generator's, or one opened from the inspector) - or back to 3D.\"), \"2D\")\n+\tEditorIcons.small(_toggle, \"sprites\", EditorIcons.tip(\"2D preview\", \"\", \"The textures in 2D (a texture generator's, or one opened from the inspector) - or back to 3D.\"))\n \trow.add_child(_toggle)\n \tlive.code = m.code\n \tlive.roots = func(): return [m.view.root] + textures.roots()",
+      "added": 1,
+      "removed": 1,
+      "title": "The 2D toggle as an icon",
+      "note": "The toggle uses small() instead of a labelled button; its tooltip still names it."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_panels.gd",
+    "kind": "modified",
+    "explanation": "Each panel's minimise / maximise / restore is now a cluster of three 24 px icons. A panel with a row of its own on top (a host) gets the cluster at that row's end and no title strip; the others keep a thin strip. When folded, the cluster moves back into the strip.",
+    "hunks": [
+     {
+      "diff": "@@ -1,21 +1,25 @@ \n class_name MorpheasPanels\n extends RefCounted\n ## Morpheas's panels (the code, the assets, the preview, the inspector, the dock):\n-## each framed with a thin title strip and three buttons - minimise (folds it to its\n-## strip, its neighbour takes the room), maximise (it fills Morpheas, every other\n-## panel hidden; again: back) and restore (back to its default size: unfolded, not\n-## maximised, its splitter where it started). Double-clicking a strip's title\n-## maximises or restores too.\n+## each with a cluster of three small buttons - minimise (folds it to its strip, its\n+## neighbour takes the room), maximise (it fills Morpheas, every other panel hidden;\n+## again: back) and restore (back to its default size: unfolded, not maximised, its\n+## splitter where it started). A panel with a row of its own on top (the code's tabs,\n+## the preview's toolbar, the dock's debugger buttons - `host`) has the cluster at that\n+## row's right end and no title strip; the others a thin strip (the title, the\n+## cluster). Folded, every panel shows its strip (the cluster moves there). Double-\n+## clicking a strip's title - or a host row's empty part - maximises or restores too.\n ##\n ##   var panels := MorpheasPanels.new()\n-##   split.add_child(panels.frame(code, \"code\", \"Code\"))\n+##   split.add_child(panels.frame(code, \"code\", \"Code\", code.top_row))\n ##   ...\n ##   panels.settle(root)   # once built: remembers every splitter's default offset\n \n-const STRIP := 34   # (px: a folded panel's strip, across)\n+const STRIP := 30   # (px: a folded panel's strip, across)\n+const BTN := 24     # (px: the cluster's buttons)\n const FAR := 100000   # (a splitter pushed all the way: the engine clamps it to the neighbour's minimum)\n \n-## id -> {wrap, body, head, title, buttons: [min, max, restore], state: \"normal\"/\"min\", hidden (by its own toggle)}\n+## id -> {wrap, body, head, title, cluster, host, buttons: [min, max, restore], state: \"normal\"/\"min\", hidden (by its own toggle)}\n var panels := {}\n var order: Array = []\n ## The maximised panel's id (\"\" none).",
+      "added": 12,
+      "removed": 8,
+      "title": "Header: clusters and host rows",
+      "note": "The class comment explains the cluster and the host row, the strip narrows to 30 px, the buttons are 24 px, and each panel's record now lists its cluster and host."
+     },
+     {
+      "diff": "@@ -25,9 +29,10 @@ ## The maximised panel's id \n var _ancestors: Array = []   # every container between a panel and the root\n \n \n-## `body` framed: a strip (its title, minimise / maximise / restore) over it. The frame\n-## takes the body's size flags, stretch ratio and minimum size (the body fills it).\n-func frame(body: Control, id: String, title: String) -> Control:\n+## `body` framed: its cluster (minimise / maximise / restore) at the end of `host` (a row\n+## inside it), or in a thin strip over it (its title, the cluster). The frame takes the\n+## body's size flags, stretch ratio and minimum size (the body fills it).\n+func frame(body: Control, id: String, title: String, host: Container = null) -> Control:\n \tvar wrap := VBoxContainer.new()\n \twrap.name = \"Panel_\" + id\n \twrap.add_theme_constant_override(\"separation\", 2)",
+      "added": 4,
+      "removed": 3,
+      "title": "frame() takes a host row",
+      "note": "frame()'s comment now describes the cluster at the host row's end, and the function takes an optional host row.",
+      "bubbles": [
+       {
+        "at": "func frame(body: Control, id: String, title: String, host: Container = null) -> Control:",
+        "text": "The new optional host is the panel's own top row; without one the panel keeps its title strip."
+       }
+      ]
+     },
+     {
+      "diff": "@@ -40,42 +45,66 @@ func frame\n \tbody.size_flags_vertical = Control.SIZE_EXPAND_FILL\n \tvar head := BoxContainer.new()\n \thead.name = \"Strip\"\n-\thead.add_theme_constant_override(\"separation\", 2)\n+\thead.add_theme_constant_override(\"separation\", 4)\n \tvar t := UI.label(title, 14, UI.TEXT_DIM)\n \tt.name = \"Title\"\n \tt.size_flags_horizontal = Control.SIZE_EXPAND_FILL\n+\tt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER\n \tt.clip_text = true\n \tt.mouse_filter = Control.MOUSE_FILTER_STOP\n \tt.tooltip_text = EditorIcons.tip(title, \"double-click\", \"This panel. Double-click its title: maximise it, or restore it.\")\n-\tt.gui_input.connect(func(e):\n-\t\tvar mb := e as InputEventMouseButton\n-\t\tif mb and mb.pressed and mb.double_click and mb.button_index == MOUSE_BUTTON_LEFT:\n-\t\t\trestore(id) if maxed == id else maximize(id))\n+\tt.gui_input.connect(func(e): _double_click(e, id))\n \thead.add_child(t)\n+\tvar cluster := BoxContainer.new()\n+\tcluster.name = \"Cluster\"\n+\tcluster.add_theme_constant_override(\"separation\", 2)\n+\tcluster.size_flags_horizontal = Control.SIZE_SHRINK_END\n+\tcluster.size_flags_vertical = Control.SIZE_SHRINK_CENTER\n \tvar bmin := _small(\"m_minimize\", EditorIcons.tip(\"Minimise \" + title, \"\", \"Folds this panel to its strip: the panels beside it take the room. Restore unfolds it.\"), func(): minimize(id))\n \tvar bmax := _small(\"m_maximize\", EditorIcons.tip(\"Maximise \" + title, \"double-click\", \"This panel fills Morpheas: every other panel hidden. Again (or Restore): they're back.\"), func(): restore(id) if maxed == id else maximize(id))\n \tvar bres := _small(\"m_restore\", EditorIcons.tip(\"Restore \" + title, \"\", \"Back to its default size: unfolded, not maximised, its splitter where it started.\"), func(): restore(id))\n \tfor b in [bmin, bmax, bres]:\n-\t\thead.add_child(b)\n+\t\tcluster.add_child(b)\n+\thead.add_child(cluster)\n \twrap.add_child(head)\n \twrap.add_child(body)\n-\tpanels[id] = {\"wrap\": wrap, \"body\": body, \"head\": head, \"title\": t, \"buttons\": [bmin, bmax, bres],\n-\t\t\"state\": \"normal\", \"hidden\": false, \"min_size\": wrap.custom_minimum_size,\n+\tif host:\n+\t\thost.gui_input.connect(func(e): _double_click(e, id))   # (its empty part: as a title)\n+\tpanels[id] = {\"wrap\": wrap, \"body\": body, \"head\": head, \"title\": t, \"cluster\": cluster, \"host\": host,\n+\t\t\"buttons\": [bmin, bmax, bres], \"state\": \"normal\", \"hidden\": false, \"min_size\": wrap.custom_minimum_size,\n \t\t\"flags\": [wrap.size_flags_horizontal, wrap.size_flags_vertical]}\n \torder.append(id)\n+\t_place_cluster(id, false)\n \treturn wrap\n+\n+\n+func _double_click(e: InputEvent, id: String) -> void:\n+\tvar mb := e as InputEventMouseButton\n+\tif mb and mb.pressed and mb.double_click and mb.button_index == MOUSE_BUTTON_LEFT:\n+\t\trestore(id) if maxed == id else maximize(id)\n+\n+\n+## The cluster at its host row's end (the strip hidden) - or, folded or with no host, in the strip.\n+func _place_cluster(id: String, folded: bool) -> void:\n+\tvar p: Dictionary = panels[id]\n+\tvar cluster: BoxContainer = p[\"cluster\"]\n+\tvar host: Container = p[\"host\"]\n+\tvar head: BoxContainer = p[\"head\"]\n+\tvar into: Container = head if host == null or folded else host\n+\tif cluster.get_parent() != into:\n+\t\tif cluster.get_parent():\n+\t\t\tcluster.get_parent().remove_child(cluster)\n+\t\tinto.add_child(cluster)\n+\telif into == host and cluster.get_index() != host.get_child_count() - 1:\n+\t\thost.move_child(cluster, -1)   # (things added to the row since: the cluster stays last)\n+\thead.visible = into == head\n \n \n func _small(icon: String, tip: String, cb: Callable) -> Button:\n \tvar b := Button.new()\n \tb.name = icon.trim_prefix(\"m_\").capitalize()\n-\tb.focus_mode = Control.FOCUS_NONE\n-\tb.icon = EditorIcons.get_icon(icon)\n-\tb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER\n-\tb.tooltip_text = tip\n \tb.pressed.connect(cb)\n-\tIconAnim.attach(b, icon)\n-\treturn b\n+\treturn EditorIcons.small(b, icon, tip, BTN)\n \n \n ## Once every panel is in the tree under `root`: remembers the splitters' default offsets",
+      "added": 38,
+      "removed": 14,
+      "title": "frame() with a host; _place_cluster",
+      "note": "The three buttons go into a Cluster box. The cluster is placed at the host row's end or in the strip, and double-clicking the host's empty part maximises like the title does.",
+      "bubbles": [
+       {
+        "at": "_place_cluster(id, false)",
+        "text": "Once the panel is recorded, its cluster is put where it belongs: the host row's end, or the strip."
+       },
+       {
+        "at": "host.gui_input.connect(func(e): _double_click(e, id))",
+        "text": "A double-click on an empty part of the host row maximises or restores, as the title does."
+       },
+       {
+        "at": "var into: Container = head if host == null or folded else host",
+        "text": "Unfolded panels with a host put the cluster in that row; folded ones or panels without a host put it in the strip."
+       },
+       {
+        "at": "host.move_child(cluster, -1)",
+        "text": "If something was added to the row later, the cluster is moved back to the end."
+       }
+      ]
+     },
+     {
+      "diff": "@@ -179,8 +208,10 @@ func _apply\n \t\t(p[\"body\"] as Control).visible = not folded\n \t\t# A folded panel in a row (a horizontal splitter): a narrow upright strip, its title hidden.\n \t\tvar across := w.get_parent() is HSplitContainer or w.get_parent() is HBoxContainer\n+\t\t_place_cluster(id, folded)\n \t\tvar head: BoxContainer = p[\"head\"]\n \t\thead.vertical = folded and across\n+\t\t(p[\"cluster\"] as BoxContainer).vertical = folded and across\n \t\t(p[\"title\"] as Control).visible = not (folded and across)\n \t\tvar fl: Array = p[\"flags\"]\n \t\tif folded:",
+      "added": 2,
+      "removed": 0,
+      "title": "Folding moves the cluster",
+      "note": "Folding or unfolding re-places the cluster, and a folded panel in a row stacks the cluster upright with its strip."
+     }
+    ],
+    "added": 56,
+    "removed": 25
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_textures.gd",
+    "kind": "modified",
+    "explanation": "The textures view's bar becomes compact: 3D, Tile and Shader are small icons, and the texture dropdown and channel buttons get tight boxes.",
+    "hunks": [
+     {
+      "diff": "@@ -33,7 +33,7 @@ ##   shader \n var _slice: HSlider\n var _slice_box: HBoxContainer\n var _shader_btn: Button\n-var _tile_btn: CheckBox\n+var _tile_btn: Button\n var _chan_btns: Array = []\n var _canvas: Control\n var _pic: Control",
+      "added": 1,
+      "removed": 1,
+      "title": "Tile is a Button",
+      "note": "The tiling switch's type changes from a checkbox to a toggle button."
+     },
+     {
+      "diff": "@@ -50,13 +50,16 @@ func _ready\n \tadd_theme_constant_override(\"separation\", 2)\n \tvar row := HFlowContainer.new()\n \trow.name = \"TextureBar\"\n-\trow.add_theme_constant_override(\"h_separation\", 6)\n+\trow.add_theme_constant_override(\"h_separation\", 4)\n+\trow.add_theme_constant_override(\"v_separation\", 4)\n \tadd_child(row)\n-\trow.add_child(_btn(\"3D preview\", \"ships\", \"\", \"Back to the 3D preview of the build.\", func(): back_to_3d.emit(), \"3D\"))\n+\trow.add_child(_btn(\"3D preview\", \"ships\", \"\", \"Back to the 3D preview of the build.\", func(): back_to_3d.emit()))\n \t_which = OptionButton.new()\n \t_which.name = \"Which\"\n \t_which.focus_mode = FOCUS_NONE\n \t_which.add_theme_font_size_override(\"font_size\", 14)\n+\t_which.custom_minimum_size.y = 28\n+\tEditorIcons.compact(_which, 6)\n \t_which.tooltip_text = EditorIcons.tip(\"Texture\", \"\", \"Which of the build's textures is shown.\")\n \t_which.item_selected.connect(func(i): show_entry(i))\n \trow.add_child(_which)",
+      "added": 5,
+      "removed": 2,
+      "title": "Tighter bar; 3D as an icon",
+      "note": "The bar's spacing tightens, the 3D button loses its label, and the texture dropdown gets a compact 28 px box."
+     },
+     {
+      "diff": "@@ -68,17 +71,18 @@ func _ready\n \t\tb.button_group = group\n \t\tb.focus_mode = FOCUS_NONE\n \t\tb.add_theme_font_size_override(\"font_size\", 14)\n+\t\tb.custom_minimum_size = Vector2(28, 28)\n+\t\tEditorIcons.compact(b, 4)\n \t\tb.button_pressed = i == 0\n \t\tb.tooltip_text = EditorIcons.tip(\"Channel \" + CHANNELS[i], \"\", \"All the colours (and alpha).\" if i == 0 else \"Only this channel, as grey.\")\n \t\tvar k := i\n \t\tb.toggled.connect(func(on): if on: set_channel(k))\n \t\trow.add_child(b)\n \t\t_chan_btns.append(b)\n-\t_tile_btn = CheckBox.new()\n-\t_tile_btn.text = \"Tile\"\n-\t_tile_btn.focus_mode = FOCUS_NONE\n-\t_tile_btn.add_theme_font_size_override(\"font_size\", 14)\n-\t_tile_btn.tooltip_text = EditorIcons.tip(\"Tiling\", \"T\", \"Repeats it 3 x 3: its seams show.\")\n+\t_tile_btn = Button.new()\n+\t_tile_btn.name = \"Tile\"\n+\t_tile_btn.toggle_mode = true\n+\tEditorIcons.small(_tile_btn, \"grid\", EditorIcons.tip(\"Tiling\", \"T\", \"Repeats it 3 x 3: its seams show.\"))\n \t_tile_btn.toggled.connect(func(on): tiling = on; _pic.queue_redraw())\n \trow.add_child(_tile_btn)\n \t_slice_box = HBoxContainer.new()",
+      "added": 6,
+      "removed": 5,
+      "title": "Channels compact; Tile as the grid icon",
+      "note": "The RGB / R / G / B / A buttons become 28 px squares, and Tile becomes a toggle with the grid icon.",
+      "bubbles": [
+       {
+        "at": "EditorIcons.small(_tile_btn, \"grid\"",
+        "text": "Tile is a small toggle with the grid icon; its T key stays in the tooltip."
+       }
+      ]
+     },
+     {
+      "diff": "@@ -96,7 +100,7 @@ func _ready\n \t\tvar e: Dictionary = entries[current] if current >= 0 and current < entries.size() else {}\n \t\tvar sp := str(e.get(\"shader\", (e.get(\"desc\", {}) as Dictionary).get(\"shader\", \"\")))\n \t\tif sp != \"\":\n-\t\t\topen_shader.emit(sp), \"Shader\")\n+\t\t\topen_shader.emit(sp))\n \t_shader_btn.visible = false\n \trow.add_child(_shader_btn)\n \t_canvas = Control.new()",
+      "added": 1,
+      "removed": 1,
+      "title": "Shader as an icon",
+      "note": "The Shader button loses its label."
+     },
+     {
+      "diff": "@@ -128,10 +132,8 @@ func _ready\n \tadd_child(_info)\n \n \n-func _btn(title: String, icon: String, keys: String, help: String, cb: Callable, label := \"\") -> Button:\n-\tvar b := UI.button(\"\", cb, 14)\n-\tb.focus_mode = FOCUS_NONE\n-\treturn EditorIcons.dress(b, icon, EditorIcons.tip(title, keys, help), label)\n+func _btn(title: String, icon: String, keys: String, help: String, cb: Callable) -> Button:\n+\treturn EditorIcons.small(UI.button(\"\", cb, 14), icon, EditorIcons.tip(title, keys, help))\n \n \n ## The channel picker's shader (CosmosWarm-style: one, shared; tiny).",
+      "added": 2,
+      "removed": 4,
+      "title": "_btn is icon-only here",
+      "note": "The textures view's _btn now always makes a small icon button."
+     }
+    ],
+    "added": 15,
+    "removed": 13
+   },
+   {
+    "path": "scripts/editor/talos_nav.gd",
+    "kind": "modified",
+    "explanation": "The Talos rail's buttons get tight insides, so every tool's name fits.",
+    "hunks": [
+     {
+      "diff": "@@ -100,6 +100,7 @@ static func _item\n \tb.clip_text = true   # (a long name can't widen the rail)\n \tb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS\n \tb.add_theme_font_size_override(\"font_size\", 14)\n+\tEditorIcons.compact(b, 3)   # (tight insides: every tool's name fits the rail)\n \tb.tooltip_text = tip\n \tb.set_meta(\"talos_nav\", id)\n \tb.pressed.connect(func():",
+      "added": 1,
+      "removed": 0,
+      "title": "Rail buttons: compact insides",
+      "note": "compact(b, 3) trims the rail buttons' padding, so 'Morpheas', 'Animation' and 'Chapters' are no longer cut off.",
+      "bubbles": [
+       {
+        "at": "EditorIcons.compact(b, 3)",
+        "text": "3 px of padding instead of the theme's default leaves room for the longest names."
+       }
+      ]
+     }
+    ],
+    "added": 1,
+    "removed": 0
+   }
+  ]
+ }
+}

@@ -43,6 +43,9 @@ var _find_count: Label
 var _errors: Label
 var _hl_cache: CodeHighlighter
 var _outline_box: Control
+## The row over the editor (the outline's toggle and filter, the files' tabs, Wrap): Morpheas
+## puts its panel buttons at its end.
+var top_row: HBoxContainer
 
 
 ## An open file.
@@ -57,7 +60,13 @@ class Doc:
 
 func _ready() -> void:
 	add_theme_constant_override("separation", 4)
-	_build()
+	ensure_built()
+
+
+## Builds it now (before it's in the tree: Morpheas frames its top row).
+func ensure_built() -> void:
+	if _tabs == null:
+		_build()
 
 
 func _build() -> void:
@@ -71,14 +80,26 @@ func _build() -> void:
 	_tabs.tab_close_pressed.connect(func(i): close_file(order[i]))
 	_tabs.size_flags_horizontal = SIZE_EXPAND_FILL
 	var top := HBoxContainer.new()
+	top.name = "TopRow"
+	top_row = top
 	top.add_theme_constant_override("separation", 4)
-	var ot := _btn("Outline", "menu", "Ctrl+O", "Shows or hides the outline: the file's funcs, constants, vars, signals and classes.", toggle_outline, "Outline")
+	var ot := _icon("Outline", "menu", "Ctrl+O", "Shows or hides the outline: the file's funcs, constants, vars, signals and classes.", toggle_outline)
 	ot.name = "OutlineToggle"
 	ot.toggle_mode = true
 	ot.button_pressed = true
 	top.add_child(ot)
+	# The outline's filter, in this row (no row of its own over the outline).
+	_outline_filter = LineEdit.new()
+	_outline_filter.name = "SymbolFilter"
+	_outline_filter.placeholder_text = "Symbol"
+	_outline_filter.custom_minimum_size.x = 96
+	_outline_filter.add_theme_font_size_override("font_size", 14)
+	EditorIcons.compact_field(_outline_filter)
+	_outline_filter.tooltip_text = EditorIcons.tip("Find a symbol", "", "Narrows the outline to the funcs, consts, vars, signals and classes whose names contain this.")
+	_outline_filter.text_changed.connect(func(_t): _fill_outline())
+	top.add_child(_outline_filter)
 	top.add_child(_tabs)
-	var wr := _btn("Word wrap", "wrap", "Alt+Z", "Wraps long lines at the editor's edge (a wrapped line keeps its indent), or lets them run on.", toggle_wrap, "Wrap")
+	var wr := _icon("Word wrap", "wrap", "Alt+Z", "Wraps long lines at the editor's edge (a wrapped line keeps its indent), or lets them run on.", toggle_wrap)
 	wr.name = "WrapToggle"
 	wr.toggle_mode = true
 	wr.button_pressed = wrap
@@ -90,19 +111,14 @@ func _build() -> void:
 	add_child(split)
 	var ol := VBoxContainer.new()
 	_outline_box = ol
-	ol.custom_minimum_size.x = 130
+	ol.custom_minimum_size.x = 160
 	ol.add_theme_constant_override("separation", 4)
 	split.add_child(ol)
-	_outline_filter = LineEdit.new()
-	_outline_filter.placeholder_text = "Symbols"
-	_outline_filter.add_theme_font_size_override("font_size", 14)
-	_outline_filter.tooltip_text = EditorIcons.tip("Find a symbol", "", "Narrows the outline to the funcs, consts, vars, signals and classes whose names contain this.")
-	_outline_filter.text_changed.connect(func(_t): _fill_outline())
-	ol.add_child(_outline_filter)
 	_outline = ItemList.new()
 	_outline.name = "Outline"
 	_outline.size_flags_vertical = SIZE_EXPAND_FILL
 	_outline.add_theme_font_size_override("font_size", 14)
+	_outline.add_theme_constant_override("v_separation", 0)
 	_outline.focus_mode = FOCUS_NONE
 	_outline.item_clicked.connect(func(i, _at, _mb): goto_line(int(_outline.get_item_metadata(i))))
 	ol.add_child(_outline)
@@ -162,7 +178,7 @@ func _build_find() -> Control:
 	_find_bar.add_child(_btn("Next match", "down", "Enter", "The next match after the caret.", func(): find_next(true)))
 	_find_bar.add_child(_btn("Replace", "apply", "", "Replaces the match selected (then finds the next).", replace_one, "Replace"))
 	_find_bar.add_child(_btn("Replace all", "duplicate", "", "Replaces every match in this file (one undo step).", replace_all, "All"))
-	_find_bar.add_child(_btn("Close the find bar", "close", "Esc", "Hides the find bar.", close_find, "Close"))
+	_find_bar.add_child(_btn("Close the find bar", "close", "Esc", "Hides the find bar.", close_find))
 	return _find_bar
 
 
@@ -193,6 +209,7 @@ static func _wrap_of(c: CodeEdit) -> void:
 
 func toggle_outline() -> void:
 	_outline_box.visible = not _outline_box.visible
+	_outline_filter.visible = _outline_box.visible
 	var t := find_child("OutlineToggle", true, false) as Button
 	if t:
 		t.set_pressed_no_signal(_outline_box.visible)
@@ -213,9 +230,19 @@ func _check(text: String, title: String, help: String) -> CheckBox:
 
 
 func _btn(title: String, icon: String, keys: String, help: String, cb: Callable, label := "") -> Button:
+	if label == "":
+		return _icon(title, icon, keys, help, cb)
 	var b := UI.button("", cb, 14)
 	b.focus_mode = FOCUS_NONE
-	return EditorIcons.dress(b, icon, EditorIcons.tip(title, keys, help), label)
+	EditorIcons.dress(b, icon, EditorIcons.tip(title, keys, help), label)
+	b.custom_minimum_size = Vector2(0, 28)
+	return EditorIcons.compact(b, 6)
+
+
+## A small icon-only button (the name, keys and help in its tooltip).
+func _icon(title: String, icon: String, keys: String, help: String, cb: Callable) -> Button:
+	var b := UI.button("", cb, 14)
+	return EditorIcons.small(b, icon, EditorIcons.tip(title, keys, help))
 
 
 # --- Files ------------------------------------------------------------------------

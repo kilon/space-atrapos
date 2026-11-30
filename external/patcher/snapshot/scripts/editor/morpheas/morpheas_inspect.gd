@@ -58,6 +58,8 @@ func _ready() -> void:
 	nodes.hide_root = true
 	nodes.custom_minimum_size.y = 90
 	nodes.add_theme_font_size_override("font_size", 14)
+	nodes.add_theme_constant_override("v_separation", 0)
+	nodes.add_theme_constant_override("item_margin", 12)
 	nodes.tooltip_text = EditorIcons.tip("What was built", "Ctrl+click", "The preview's nodes, their meshes' surfaces and materials. Click one to inspect it;\nCtrl+click: the line of code that made it.")
 	nodes.item_selected.connect(_on_node_selected)
 	nodes.item_mouse_selected.connect(func(_p, _b):
@@ -68,13 +70,13 @@ func _ready() -> void:
 	props.name = "Properties"
 	props.columns = 2
 	props.hide_root = true
-	props.column_titles_visible = true
-	props.set_column_title(0, "Property")
-	props.set_column_title(1, "Value")
+	props.column_titles_visible = false   # (its sections say what's what: no header row)
 	props.set_column_expand_ratio(0, 2)
 	props.set_column_expand_ratio(1, 3)
 	props.add_theme_font_size_override("font_size", 14)
 	props.add_theme_font_size_override("title_button_font_size", 14)
+	props.add_theme_constant_override("v_separation", 0)
+	props.add_theme_constant_override("item_margin", 12)
 	props.custom_minimum_size.y = 120
 	props.tooltip_text = EditorIcons.tip("Properties", "Enter", "The picked node's transform, mesh and material, and the generator's knobs and constants.\nDouble-click a value to edit it: it applies at once (a constant is rewritten in the code).")
 	props.item_edited.connect(_on_prop_edited)
@@ -335,6 +337,7 @@ func _section(r: TreeItem, title: String) -> TreeItem:
 	s.set_text(0, title)
 	s.set_custom_color(0, NeonTheme.HEAD)
 	s.set_selectable(1, false)
+	s.set_expand_right(0, true)   # (its title runs on over the empty value column)
 	return s
 
 

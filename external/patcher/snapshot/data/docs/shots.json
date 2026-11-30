@@ -2068,8 +2068,8 @@
     "scripts/sim/planet_gen.gd"
    ],
    "notes": [
-    {"t": "label", "at": [1300, 120], "text": "Channels, tiling, its shader", "to": [1450, 190]},
-    {"t": "label", "at": [1240, 300], "text": "The texture, drawn live", "to": [1440, 420]}
+    {"t": "label", "at": [1640, 200], "text": "Channels, tiling, its shader", "to": [1290, 130]},
+    {"t": "label", "at": [1300, 330], "text": "The texture, drawn live", "to": [1440, 420]}
    ]
   },
   "morpheas_bones": {
@@ -2091,9 +2091,9 @@
     },
     {
      "t": "label",
-     "at": [1500, 760],
+     "at": [1650, 590],
      "text": "Play, speed and the Rig's inputs",
-     "to": [1400, 690]
+     "to": [1350, 652]
     },
     {
      "t": "label",

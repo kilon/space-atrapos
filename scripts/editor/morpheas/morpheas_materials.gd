@@ -36,7 +36,7 @@ func attach(m, box: Control, row: Control) -> void:
 	_toggle.name = "Toggle2D"
 	_toggle.focus_mode = Control.FOCUS_NONE
 	_toggle.toggle_mode = true
-	EditorIcons.dress(_toggle, "sprites", EditorIcons.tip("2D preview", "", "The textures in 2D (a texture generator's, or one opened from the inspector) - or back to 3D."), "2D")
+	EditorIcons.small(_toggle, "sprites", EditorIcons.tip("2D preview", "", "The textures in 2D (a texture generator's, or one opened from the inspector) - or back to 3D."))
 	row.add_child(_toggle)
 	live.code = m.code
 	live.roots = func(): return [m.view.root] + textures.roots()

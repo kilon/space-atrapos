@@ -100,6 +100,7 @@ static func _item(id: String, name: String, icon: String, tip: String, go: Calla
 	b.clip_text = true   # (a long name can't widen the rail)
 	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	b.add_theme_font_size_override("font_size", 14)
+	EditorIcons.compact(b, 3)   # (tight insides: every tool's name fits the rail)
 	b.tooltip_text = tip
 	b.set_meta("talos_nav", id)
 	b.pressed.connect(func():

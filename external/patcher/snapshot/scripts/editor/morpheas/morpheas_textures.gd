@@ -33,7 +33,7 @@ var _info: Label
 var _slice: HSlider
 var _slice_box: HBoxContainer
 var _shader_btn: Button
-var _tile_btn: CheckBox
+var _tile_btn: Button
 var _chan_btns: Array = []
 var _canvas: Control
 var _pic: Control
@@ -50,13 +50,16 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 2)
 	var row := HFlowContainer.new()
 	row.name = "TextureBar"
-	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("h_separation", 4)
+	row.add_theme_constant_override("v_separation", 4)
 	add_child(row)
-	row.add_child(_btn("3D preview", "ships", "", "Back to the 3D preview of the build.", func(): back_to_3d.emit(), "3D"))
+	row.add_child(_btn("3D preview", "ships", "", "Back to the 3D preview of the build.", func(): back_to_3d.emit()))
 	_which = OptionButton.new()
 	_which.name = "Which"
 	_which.focus_mode = FOCUS_NONE
 	_which.add_theme_font_size_override("font_size", 14)
+	_which.custom_minimum_size.y = 28
+	EditorIcons.compact(_which, 6)
 	_which.tooltip_text = EditorIcons.tip("Texture", "", "Which of the build's textures is shown.")
 	_which.item_selected.connect(func(i): show_entry(i))
 	row.add_child(_which)
@@ -68,17 +71,18 @@ func _ready() -> void:
 		b.button_group = group
 		b.focus_mode = FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 14)
+		b.custom_minimum_size = Vector2(28, 28)
+		EditorIcons.compact(b, 4)
 		b.button_pressed = i == 0
 		b.tooltip_text = EditorIcons.tip("Channel " + CHANNELS[i], "", "All the colours (and alpha)." if i == 0 else "Only this channel, as grey.")
 		var k := i
 		b.toggled.connect(func(on): if on: set_channel(k))
 		row.add_child(b)
 		_chan_btns.append(b)
-	_tile_btn = CheckBox.new()
-	_tile_btn.text = "Tile"
-	_tile_btn.focus_mode = FOCUS_NONE
-	_tile_btn.add_theme_font_size_override("font_size", 14)
-	_tile_btn.tooltip_text = EditorIcons.tip("Tiling", "T", "Repeats it 3 x 3: its seams show.")
+	_tile_btn = Button.new()
+	_tile_btn.name = "Tile"
+	_tile_btn.toggle_mode = true
+	EditorIcons.small(_tile_btn, "grid", EditorIcons.tip("Tiling", "T", "Repeats it 3 x 3: its seams show."))
 	_tile_btn.toggled.connect(func(on): tiling = on; _pic.queue_redraw())
 	row.add_child(_tile_btn)
 	_slice_box = HBoxContainer.new()
@@ -96,7 +100,7 @@ func _ready() -> void:
 		var e: Dictionary = entries[current] if current >= 0 and current < entries.size() else {}
 		var sp := str(e.get("shader", (e.get("desc", {}) as Dictionary).get("shader", "")))
 		if sp != "":
-			open_shader.emit(sp), "Shader")
+			open_shader.emit(sp))
 	_shader_btn.visible = false
 	row.add_child(_shader_btn)
 	_canvas = Control.new()
@@ -128,10 +132,8 @@ func _ready() -> void:
 	add_child(_info)
 
 
-func _btn(title: String, icon: String, keys: String, help: String, cb: Callable, label := "") -> Button:
-	var b := UI.button("", cb, 14)
-	b.focus_mode = FOCUS_NONE
-	return EditorIcons.dress(b, icon, EditorIcons.tip(title, keys, help), label)
+func _btn(title: String, icon: String, keys: String, help: String, cb: Callable) -> Button:
+	return EditorIcons.small(UI.button("", cb, 14), icon, EditorIcons.tip(title, keys, help))
 
 
 ## The channel picker's shader (CosmosWarm-style: one, shared; tiny).

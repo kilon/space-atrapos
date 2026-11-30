@@ -284,27 +284,30 @@ func _time_text() -> String:
 # --- The bar under the preview ------------------------------------------------------------
 
 func build_bar() -> Control:
-	_bar = HFlowContainer.new()
+	_bar = HFlowContainer.new()   # (one row; the inputs wrap under it only when the preview is narrow)
 	_bar.name = "AnimBar"
-	_bar.add_theme_constant_override("h_separation", 6)
-	_play = _btn("Play / pause", "play", "Space", "Plays the asset's motion in the preview, or pauses it (the time kept\nacross edits of the code: it comes back moving where it was).", toggle, "Play")
+	_bar.add_theme_constant_override("h_separation", 4)
+	_bar.add_theme_constant_override("v_separation", 4)
+	_play = _icon("Play / pause", "play", "Space", "Plays the asset's motion in the preview, or pauses it (the time kept\nacross edits of the code: it comes back moving where it was).", toggle)
 	_play.name = "Play"
 	_bar.add_child(_play)
-	_bar.add_child(_btn("Rewind", "back", "", "Back to the motion's start (a clip's first frame).", rewind, "Rewind"))
-	_bar.add_child(UI.label("Rate", 14, UI.TEXT_DIM))
+	_bar.add_child(_icon("Rewind", "back", "", "Back to the motion's start (a clip's first frame).", rewind))
 	_speed = SpinBox.new()
 	_speed.name = "Rate"
 	_speed.min_value = 0.0
 	_speed.max_value = 4.0
 	_speed.step = 0.05
 	_speed.value = speed
-	_speed.custom_minimum_size.x = 96
-	_speed.tooltip_text = EditorIcons.tip("Rate", "", "How fast the motion plays: 1 as in the game, 0.25 a quarter.")
+	_speed.suffix = "×"
+	_speed.custom_minimum_size.x = 80
+	EditorIcons.compact_field(_speed)
+	_speed.tooltip_text = EditorIcons.tip("Rate", "", "How fast the motion plays: 1× as in the game, 0.25× a quarter.")
 	_speed.value_changed.connect(func(v): speed = v)
 	_bar.add_child(_speed)
 	_time = UI.label("", 14, UI.TEXT_DIM)
 	_time.name = "Time"
-	_time.custom_minimum_size.x = 110
+	_time.custom_minimum_size.x = 64
+	_time.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_bar.add_child(_time)
 	_bar.visible = false
 	return _bar
@@ -313,13 +316,19 @@ func build_bar() -> Control:
 func _btn(title: String, icon: String, keys: String, help: String, cb: Callable, label := "") -> Button:
 	var b := UI.button("", cb, 14)
 	b.focus_mode = Control.FOCUS_NONE
-	return EditorIcons.dress(b, icon, EditorIcons.tip(title, keys, help), label)
+	EditorIcons.dress(b, icon, EditorIcons.tip(title, keys, help), label)
+	b.custom_minimum_size = Vector2(0, 28)
+	return EditorIcons.compact(b, 5)
+
+
+func _icon(title: String, icon: String, keys: String, help: String, cb: Callable) -> Button:
+	return EditorIcons.small(UI.button("", cb, 14), icon, EditorIcons.tip(title, keys, help))
 
 
 func _sync_bar() -> void:
 	if _play == null:
 		return
-	EditorIcons.dress(_play, "stop" if playing else "play", _play.tooltip_text, "Pause" if playing else "Play")
+	EditorIcons.small(_play, "pause" if playing else "play", _play.tooltip_text)
 	if _time:
 		_time.text = _time_text()
 	changed.emit()
@@ -348,14 +357,19 @@ func _input_control(d: Array) -> Control:
 	var k := str(d[0])
 	var row := HBoxContainer.new()
 	row.name = "In_" + k
-	row.add_theme_constant_override("separation", 4)
-	row.add_child(UI.label(k.capitalize(), 14, UI.TEXT_DIM))
+	row.add_theme_constant_override("separation", 2)
+	var lb := UI.label(k.capitalize(), 14, UI.TEXT_DIM)
+	lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(lb)
 	var v: Variant = inputs.get(k, d[1])
 	var tip := EditorIcons.tip(k.capitalize(), "", str(_a.get("tips", {}).get(k, "The motion's input \"%s\"." % k)))
 	if d.size() >= 3 and d[2] is Array:
 		var o := OptionButton.new()
 		o.focus_mode = Control.FOCUS_NONE
 		o.add_theme_font_size_override("font_size", 14)
+		o.custom_minimum_size = Vector2(88, 28)
+		o.fit_to_longest_item = false
+		EditorIcons.compact(o, 5)
 		for x in d[2]:
 			o.add_item(str(x))
 			o.set_item_metadata(o.item_count - 1, x)
@@ -377,7 +391,8 @@ func _input_control(d: Array) -> Control:
 		sb.max_value = float(d[3]) if d.size() >= 4 else 100.0
 		sb.step = 0.01
 		sb.value = float(v)
-		sb.custom_minimum_size.x = 96
+		sb.custom_minimum_size.x = 74
+		EditorIcons.compact_field(sb)
 		sb.tooltip_text = tip
 		sb.value_changed.connect(func(x): set_input(k, x))
 		row.add_child(sb)

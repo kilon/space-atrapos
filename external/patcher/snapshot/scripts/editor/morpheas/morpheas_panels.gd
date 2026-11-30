@@ -1,21 +1,25 @@
 class_name MorpheasPanels
 extends RefCounted
 ## Morpheas's panels (the code, the assets, the preview, the inspector, the dock):
-## each framed with a thin title strip and three buttons - minimise (folds it to its
-## strip, its neighbour takes the room), maximise (it fills Morpheas, every other
-## panel hidden; again: back) and restore (back to its default size: unfolded, not
-## maximised, its splitter where it started). Double-clicking a strip's title
-## maximises or restores too.
+## each with a cluster of three small buttons - minimise (folds it to its strip, its
+## neighbour takes the room), maximise (it fills Morpheas, every other panel hidden;
+## again: back) and restore (back to its default size: unfolded, not maximised, its
+## splitter where it started). A panel with a row of its own on top (the code's tabs,
+## the preview's toolbar, the dock's debugger buttons - `host`) has the cluster at that
+## row's right end and no title strip; the others a thin strip (the title, the
+## cluster). Folded, every panel shows its strip (the cluster moves there). Double-
+## clicking a strip's title - or a host row's empty part - maximises or restores too.
 ##
 ##   var panels := MorpheasPanels.new()
-##   split.add_child(panels.frame(code, "code", "Code"))
+##   split.add_child(panels.frame(code, "code", "Code", code.top_row))
 ##   ...
 ##   panels.settle(root)   # once built: remembers every splitter's default offset
 
-const STRIP := 34   # (px: a folded panel's strip, across)
+const STRIP := 30   # (px: a folded panel's strip, across)
+const BTN := 24     # (px: the cluster's buttons)
 const FAR := 100000   # (a splitter pushed all the way: the engine clamps it to the neighbour's minimum)
 
-## id -> {wrap, body, head, title, buttons: [min, max, restore], state: "normal"/"min", hidden (by its own toggle)}
+## id -> {wrap, body, head, title, cluster, host, buttons: [min, max, restore], state: "normal"/"min", hidden (by its own toggle)}
 var panels := {}
 var order: Array = []
 ## The maximised panel's id ("" none).
@@ -25,9 +29,10 @@ var _splits := {}   # SplitContainer -> its default split_offset
 var _ancestors: Array = []   # every container between a panel and the root
 
 
-## `body` framed: a strip (its title, minimise / maximise / restore) over it. The frame
-## takes the body's size flags, stretch ratio and minimum size (the body fills it).
-func frame(body: Control, id: String, title: String) -> Control:
+## `body` framed: its cluster (minimise / maximise / restore) at the end of `host` (a row
+## inside it), or in a thin strip over it (its title, the cluster). The frame takes the
+## body's size flags, stretch ratio and minimum size (the body fills it).
+func frame(body: Control, id: String, title: String, host: Container = null) -> Control:
 	var wrap := VBoxContainer.new()
 	wrap.name = "Panel_" + id
 	wrap.add_theme_constant_override("separation", 2)
@@ -40,42 +45,66 @@ func frame(body: Control, id: String, title: String) -> Control:
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var head := BoxContainer.new()
 	head.name = "Strip"
-	head.add_theme_constant_override("separation", 2)
+	head.add_theme_constant_override("separation", 4)
 	var t := UI.label(title, 14, UI.TEXT_DIM)
 	t.name = "Title"
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	t.clip_text = true
 	t.mouse_filter = Control.MOUSE_FILTER_STOP
 	t.tooltip_text = EditorIcons.tip(title, "double-click", "This panel. Double-click its title: maximise it, or restore it.")
-	t.gui_input.connect(func(e):
-		var mb := e as InputEventMouseButton
-		if mb and mb.pressed and mb.double_click and mb.button_index == MOUSE_BUTTON_LEFT:
-			restore(id) if maxed == id else maximize(id))
+	t.gui_input.connect(func(e): _double_click(e, id))
 	head.add_child(t)
+	var cluster := BoxContainer.new()
+	cluster.name = "Cluster"
+	cluster.add_theme_constant_override("separation", 2)
+	cluster.size_flags_horizontal = Control.SIZE_SHRINK_END
+	cluster.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var bmin := _small("m_minimize", EditorIcons.tip("Minimise " + title, "", "Folds this panel to its strip: the panels beside it take the room. Restore unfolds it."), func(): minimize(id))
 	var bmax := _small("m_maximize", EditorIcons.tip("Maximise " + title, "double-click", "This panel fills Morpheas: every other panel hidden. Again (or Restore): they're back."), func(): restore(id) if maxed == id else maximize(id))
 	var bres := _small("m_restore", EditorIcons.tip("Restore " + title, "", "Back to its default size: unfolded, not maximised, its splitter where it started."), func(): restore(id))
 	for b in [bmin, bmax, bres]:
-		head.add_child(b)
+		cluster.add_child(b)
+	head.add_child(cluster)
 	wrap.add_child(head)
 	wrap.add_child(body)
-	panels[id] = {"wrap": wrap, "body": body, "head": head, "title": t, "buttons": [bmin, bmax, bres],
-		"state": "normal", "hidden": false, "min_size": wrap.custom_minimum_size,
+	if host:
+		host.gui_input.connect(func(e): _double_click(e, id))   # (its empty part: as a title)
+	panels[id] = {"wrap": wrap, "body": body, "head": head, "title": t, "cluster": cluster, "host": host,
+		"buttons": [bmin, bmax, bres], "state": "normal", "hidden": false, "min_size": wrap.custom_minimum_size,
 		"flags": [wrap.size_flags_horizontal, wrap.size_flags_vertical]}
 	order.append(id)
+	_place_cluster(id, false)
 	return wrap
+
+
+func _double_click(e: InputEvent, id: String) -> void:
+	var mb := e as InputEventMouseButton
+	if mb and mb.pressed and mb.double_click and mb.button_index == MOUSE_BUTTON_LEFT:
+		restore(id) if maxed == id else maximize(id)
+
+
+## The cluster at its host row's end (the strip hidden) - or, folded or with no host, in the strip.
+func _place_cluster(id: String, folded: bool) -> void:
+	var p: Dictionary = panels[id]
+	var cluster: BoxContainer = p["cluster"]
+	var host: Container = p["host"]
+	var head: BoxContainer = p["head"]
+	var into: Container = head if host == null or folded else host
+	if cluster.get_parent() != into:
+		if cluster.get_parent():
+			cluster.get_parent().remove_child(cluster)
+		into.add_child(cluster)
+	elif into == host and cluster.get_index() != host.get_child_count() - 1:
+		host.move_child(cluster, -1)   # (things added to the row since: the cluster stays last)
+	head.visible = into == head
 
 
 func _small(icon: String, tip: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.name = icon.trim_prefix("m_").capitalize()
-	b.focus_mode = Control.FOCUS_NONE
-	b.icon = EditorIcons.get_icon(icon)
-	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.tooltip_text = tip
 	b.pressed.connect(cb)
-	IconAnim.attach(b, icon)
-	return b
+	return EditorIcons.small(b, icon, tip, BTN)
 
 
 ## Once every panel is in the tree under `root`: remembers the splitters' default offsets
@@ -179,8 +208,10 @@ func _apply() -> void:
 		(p["body"] as Control).visible = not folded
 		# A folded panel in a row (a horizontal splitter): a narrow upright strip, its title hidden.
 		var across := w.get_parent() is HSplitContainer or w.get_parent() is HBoxContainer
+		_place_cluster(id, folded)
 		var head: BoxContainer = p["head"]
 		head.vertical = folded and across
+		(p["cluster"] as BoxContainer).vertical = folded and across
 		(p["title"] as Control).visible = not (folded and across)
 		var fl: Array = p["flags"]
 		if folded:

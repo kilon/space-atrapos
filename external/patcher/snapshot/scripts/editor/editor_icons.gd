@@ -60,7 +60,7 @@ static func get_icon(name: String) -> Texture2D:
 
 
 ## Every icon's name (warm(): painted ahead, in the background).
-const NAMES := ["ui_industry", "ui_journal", "ui_cargo", "ui_tech", "ui_codex", "ui_guide", "ui_system", "ui_galaxy", "save", "reload", "undo", "redo", "paste", "gui", "back", "forward", "exit", "add", "up", "down", "delete", "play", "stop", "anim", "library", "zoo", "dialogue", "quest", "lore", "chat", "sprites", "characters", "ships", "stations", "planets", "nebulae", "suns", "buildings", "effects", "terrain", "building", "wall", "column", "npc", "prop", "erase", "enemy", "neutral", "asteroid", "tool", "buy", "sell", "sellall", "accept", "turnin", "abandon", "undock", "pledge", "repair", "remove", "apply", "paint", "close", "land", "next", "skip", "restart", "menu", "rating", "ship", "bake", "fit_all", "duplicate", "rename", "key", "keypose", "keydel", "prevkey", "nextkey", "docs", "help", "patch", "mesh", "mod", "select", "node", "rect", "ellipse", "star_tool", "pen", "pencil", "text", "picker", "export", "open", "new", "grid", "eye", "eye_off", "lock", "unlock", "snap", "morpheas"] + MESH_ICONS
+const NAMES := ["ui_industry", "ui_journal", "ui_cargo", "ui_tech", "ui_codex", "ui_guide", "ui_system", "ui_galaxy", "save", "reload", "undo", "redo", "paste", "gui", "back", "forward", "exit", "add", "up", "down", "delete", "play", "stop", "anim", "library", "zoo", "dialogue", "quest", "lore", "chat", "sprites", "characters", "ships", "stations", "planets", "nebulae", "suns", "buildings", "effects", "terrain", "building", "wall", "column", "npc", "prop", "erase", "enemy", "neutral", "asteroid", "tool", "buy", "sell", "sellall", "accept", "turnin", "abandon", "undock", "pledge", "repair", "remove", "apply", "paint", "close", "land", "next", "skip", "restart", "menu", "rating", "ship", "bake", "fit_all", "duplicate", "rename", "key", "keypose", "keydel", "prevkey", "nextkey", "docs", "help", "patch", "mesh", "mod", "select", "node", "rect", "ellipse", "star_tool", "pen", "pencil", "text", "picker", "export", "open", "new", "grid", "eye", "eye_off", "lock", "unlock", "snap", "morpheas", "wrap", "pause", "wire", "ground", "bones", "debug", "knobs"] + MESH_ICONS
 
 
 ## Paints every icon not yet on disk, on worker threads - at start-up, so no
@@ -224,6 +224,24 @@ static func layers_of(name: String) -> Array:
 		# Morpheas (the procedural assets, live): a shape taking form between code's brackets.
 		"morpheas": layers = _gl([[6, 4], [1.5, 10], [6, 16]], 1.7) + _gl([[14, 4], [18.5, 10], [14, 16]], 1.7) \
 			+ [_f([[10, 4.5], [14, 7.5], [10, 10.5], [6, 7.5]], GOLD), _f([[6, 7.5], [10, 10.5], [10, 15.5], [6, 12.5]], BLUE), _f([[14, 7.5], [10, 10.5], [10, 15.5], [14, 12.5]], Color(0.75, 0.42, 0.14))]
+		# Morpheas's toolbars: pause, the wireframe, the floor, the skeleton, the debugger, the generator's knobs.
+		"pause": layers = [_f([[5, 3], [8.5, 3], [8.5, 17], [5, 17]], GOLD), _f([[11.5, 3], [15, 3], [15, 17], [11.5, 17]], GOLD)]
+		"wire":   # a triangle cut into triangles, its corners lit
+			layers = _gl([[3, 16.5], [10, 3], [17, 16.5]], 1.4, BLUE, true) + _gl([[6.5, 9.75], [13.5, 9.75], [10, 16.5], [6.5, 9.75]], 1.2) \
+				+ [_c(Vector2(10, 3), 1.5, GOLD), _c(Vector2(3, 16.5), 1.5, GOLD), _c(Vector2(17, 16.5), 1.5, GOLD)]
+		"ground":   # a block standing on a floor seen in perspective
+			layers = [_f([[1, 17], [5, 12], [19, 12], [15, 17]], Color(BLUE, 0.5))] + _gl([[1, 17], [5, 12], [19, 12], [15, 17], [1, 17]], 1.2) \
+				+ [_f([[7, 4], [13, 4], [13, 13.5], [7, 13.5]], W), _f([[13, 4], [15, 2.5], [15, 12], [13, 13.5]], GOLD)]
+		"bones":   # a bone: a shaft, two knuckles at each end
+			layers = [_l([[5, 15], [15, 5]], 2.8), _c(Vector2(3.4, 14.6), 2.1), _c(Vector2(5.4, 16.6), 2.1), _c(Vector2(14.6, 3.4), 2.1), _c(Vector2(16.6, 5.4), 2.1),
+				_c(Vector2(10, 10), 1.4, GOLD)]
+		"debug":   # a bug: its head, its body split down the back, six legs
+			layers = _gl([[3, 8], [6.5, 10]], 1.2) + _gl([[17, 8], [13.5, 10]], 1.2) + _gl([[2.5, 13], [6, 13]], 1.2) + _gl([[17.5, 13], [14, 13]], 1.2) \
+				+ _gl([[3.5, 18], [6.5, 15.5]], 1.2) + _gl([[16.5, 18], [13.5, 15.5]], 1.2) + _gl([[8, 3.5], [6.5, 1.5]], 1.0) + _gl([[12, 3.5], [13.5, 1.5]], 1.0) \
+				+ [_c(Vector2(10, 5.5), 2.6, GOLD), {"pts": Icons.arc(Vector2(10, 12.5), 5.0, 0, TAU, 24), "fill": BLUE}, _l([[10, 8], [10, 17.5]], 1.2, INK)]
+		"knobs":   # three sliders, their knobs at different settings
+			layers = _gl([[2, 5], [18, 5]], 1.2) + _gl([[2, 10], [18, 10]], 1.2) + _gl([[2, 15], [18, 15]], 1.2) \
+				+ [_c(Vector2(13, 5), 2.3, GOLD), _c(Vector2(6, 10), 2.3, GOLD), _c(Vector2(11, 15), 2.3, GOLD)]
 		_: return []
 	return layers
 
@@ -242,6 +260,78 @@ static func dress(b: Button, icon: String, tooltip: String, label := "") -> Butt
 		IconAnim.attach(b, icon)   # (alive while hovered)
 	b.tooltip_text = tooltip
 	return b
+
+
+## A small icon-only button (a toolbar's, a panel's corner): the icon centred in a
+## `px` px square, the theme's boxes with tight insides (compact()), its name, keys and
+## help in its tooltip. (Never flat with expand_icon: that drew no icon at all.)
+static func small(b: Button, icon: String, tooltip: String, px := 28) -> Button:
+	b.text = ""
+	b.icon = get_icon(icon)
+	b.expand_icon = false
+	b.flat = false
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.custom_minimum_size = Vector2(px, px)
+	b.focus_mode = Control.FOCUS_NONE
+	b.tooltip_text = tooltip
+	compact(b, 2)
+	if b.icon:
+		IconAnim.attach(b, icon)
+	return b
+
+
+static var _compact := {}
+
+
+## `b` in the theme's own button boxes (the dark one with its rail, lit amber under the mouse,
+## pale gold pressed) with only `pad` px inside them: small toolbar buttons, short labels.
+static func compact(b: Button, pad := 4) -> Button:
+	var look := [NeonTheme.CYAN, NeonTheme.PINK, NeonTheme.CUT_K, NeonTheme.BG]
+	if _compact.get("look") != look:
+		_compact = {"look": look}
+	if not _compact.has(pad):
+		var st := {"normal": NeonTheme.railed(Color(NeonTheme.CYAN, 0.6), NeonTheme.BUTTON_FILL, 5),
+			"hover": NeonTheme.lit(NeonTheme.CYAN, 1, 5), "pressed": NeonTheme.lit(NeonTheme.PINK, 1, 5),
+			"hover_pressed": NeonTheme.lit(NeonTheme.PINK.lightened(0.1), 1, 5),
+			"disabled": NeonTheme.railed(Color(NeonTheme.DISABLED, 0.3), Color(NeonTheme.BG, 0.6), 5)}
+		for k in st:
+			var sb: StyleBox = st[k]
+			sb.content_margin_left = pad + 1
+			sb.content_margin_right = pad
+			sb.content_margin_top = mini(pad, 2)
+			sb.content_margin_bottom = mini(pad, 2)
+		st["focus"] = StyleBoxEmpty.new()
+		_compact[pad] = st
+	var boxes: Dictionary = _compact[pad]
+	for k in boxes:
+		b.add_theme_stylebox_override(k, boxes[k])
+	return b
+
+
+## A text field (a LineEdit, or a SpinBox's) in the theme's boxes with `pad` px inside them
+## and room for as few as `chars` characters: compact toolbar fields.
+static func compact_field(c: Control, pad := 6, chars := 2) -> Control:
+	var le: LineEdit = (c as SpinBox).get_line_edit() if c is SpinBox else c as LineEdit
+	if le == null:
+		return c
+	var look := [NeonTheme.CYAN, NeonTheme.PINK, NeonTheme.CUT_K, NeonTheme.BG]
+	var key := "field%d" % pad
+	if _compact.get("look") != look:
+		_compact = {"look": look}
+	if not _compact.has(key):
+		var n := NeonTheme.box(Color(NeonTheme.CYAN, 0.35), Color(NeonTheme.BG.darkened(0.3), 0.95), 1, 0, 6)
+		var f := NeonTheme.box(NeonTheme.PINK, Color(NeonTheme.BG_LIGHT, 0.98), 1, 6, 6)
+		for sb in [n, f]:
+			sb.content_margin_left = pad
+			sb.content_margin_right = pad
+			sb.content_margin_top = 2
+			sb.content_margin_bottom = 2
+		_compact[key] = {"normal": n, "focus": f, "read_only": n}
+	var boxes: Dictionary = _compact[key]
+	for k in boxes:
+		le.add_theme_stylebox_override(k, boxes[k])
+	le.add_theme_constant_override("minimum_character_width", chars)
+	return c
 
 
 ## Short labels for the long titles (the rest: the title itself if short,
