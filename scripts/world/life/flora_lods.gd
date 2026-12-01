@@ -1,15 +1,15 @@
 class_name FloraLods
 extends RefCounted
-## The plants' levels of detail and their reach (CosmosFlora's models,
+## The plants' levels of detail and their reach (CosmosFlora's meshes,
 ## CosmosPlanet's patches): the forests and the maquis drawn out to the
 ## horizon, each plant at the detail its size on screen needs.
 ##
-## A chain of meshes a species, cut from its model (FloraLook - every twig and
-## leaf card of a tree, and its far crown's clumps; its solids' parts say which
-## goes and which comes): from every branch and leaf down to a few lobes and a
-## trunk, and the impostor (an upright card turned to the view and one across
-## the top - the last level drawn into an atlas here, on the design's worker,
-## from the side and from above). Which one draws a plant is
+## A chain of meshes a species, from every branch and leaf down to a handful
+## of triangles: near (twigs and leaf cards), mid (clumps fringed with cards),
+## far (coarse clumps), low (a few lobes and a trunk - made here from the far
+## mesh: its leaves clustered into ellipsoids) and the impostor (three crossed
+## cards and one across the top - the far mesh drawn into an atlas here, on the
+## design's worker, from the side and from above). Which one draws a plant is
 ## chosen per plant, every frame, in the shader (flora.gdshaderinc): its
 ## distance over its size (`size_m`) - so a big plane tree keeps its leaves
 ## further than a small olive - through the bands LOD_K; next to a band's edge
@@ -26,7 +26,7 @@ extends RefCounted
 ## parent's (those on it) and its own. So a patch and its children draw the
 ## same plants where both could be seen: nothing appears or jumps when the
 ## ground refines. Coarse patches set each plant on their own (coarse) ground.
-##   FloraLods.chain(sp)                       # (CosmosFlora._species) sp["lods"], "h", "reach"
+##   FloraLods.chain(sp)                       # (CosmosFlora._species) sp["lods"], "low", "h", "reach"
 ##   var atlas := FloraLods.bake(species)      # the impostors: {image, grid}, sp["imp"]
 ##   FloraLods.own(...) / inherit(...) / build(...)   # (CosmosPlanet's workers)
 
@@ -77,6 +77,7 @@ const COLS := 9
 const VIEWS := 8               # an impostor's views around it (and one from above: VIEWS + 1 cells a stand)
 const LEAF_SHADE := 0.965      # (the crown's clumps' mean shade in the shader - its grain - as sRGB: baked in)
 const REC := 15                # floats a plant record: a, b, dir xyz, h, sink, sc, turn, lean xz, squash xyz, reach
+const LOW_SPRAY := 1.6         # (an ellipsoid's radii: this many of its points' spread)
 
 
 static func is_stand(sp: Dictionary) -> bool:
@@ -122,22 +123,26 @@ static func level_at(x: float) -> int:
 # --- The chain -------------------------------------------------------------------
 
 ## (Worker) A species' chain of meshes: sp["lods"] = [[arrays, lo, hi], ...] -
-## its levels (organic()), its size (m, for the bands) and how far it's seen.
+## its levels (organic()), its low mesh, its size (m, for the bands) and how far
+## it's seen.
 static func chain(sp: Dictionary) -> void:
+	var far: Array = sp["far"]
 	sp["lods"] = organic(sp)
-	var b := _bounds(sp["arrays"])
+	sp["low"] = _low(far)
+	var b := _bounds(far)
 	sp["h"] = maxf(b.y, b.x * 1.4)   # (its size on screen: the larger of its height and (most of) its spread)
 	var kind := str(sp["kind"])
 	sp["reach"] = TREE_REACH if kind in ["tree", "spire"] else BUSH_REACH if kind == "bush" else OTHER_REACH
 
 
-## The ranked tree (its model's mesh and parts - FloraLook.plant: each vertex's
-## part, -1 the body) as nested level meshes, levels 0..LOW: [[arrays, lo, hi], ...]
+## The ranked tree (its near mesh - or its mid one, a plant without - and its parts
+## from CosmosFlora.M) as nested level meshes, levels 0..LOW: [[arrays, lo, hi], ...]
 ## - each with CUSTOM0 (where each vertex's part grows from, and when it goes:
 ## part_code) for the shader to shrink and grow the parts by.
 static func organic(sp: Dictionary) -> Array:
-	var parts: Array = sp.get("parts", [PackedInt32Array(), []])
-	var t := _Tree.new(sp["arrays"], parts[0], parts[1], hash(str(sp["design"])))
+	var base: Array = sp["near"] if sp.has("near") else sp["arrays"]
+	var parts: Array = sp.get("parts0" if sp.has("near") else "parts1", [PackedInt32Array(), []])
+	var t := _Tree.new(base, parts[0], parts[1], hash(str(sp["design"])))
 	return t.levels()
 
 
@@ -284,8 +289,8 @@ class _Tree:
 		for k in lo.size():
 			gone[lo[k][1]] = lerpf(X_C0 + W_C, X_C1, pow((k + 0.5) / lo.size(), P_C))
 
-	## The far crown's clumps (the model's, where each clump of leaves is): grown
-	## from their centres - the biggest first - then gone, the smallest first,
+	## The far crown: a lumpy clump where each near clump is (its leaves' cloud),
+	## grown from its centre - the biggest first - then gone, the smallest first,
 	## LOBES left swelling.
 	func _clumps() -> void:
 		var cl: Array = []
@@ -297,10 +302,32 @@ class _Tree:
 			return
 		cl.sort()
 		var n := cl.size()
+		var m := CosmosFlora.M.new()
+		m.lod = 2
+		m.far = true
 		for k in n:
 			var i: int = cl[k][1]
+			var e: Dictionary = els[i]
 			born[i] = lerpf(X_G0, X_G1 - W_G, float(k) / maxf(n - 1, 1))
 			gone[i] = 999.0 if k < LOBES else lerpf(X_M1, X_M0 + W_M, float(k - LOBES) / maxf(n - LOBES - 1, 1))
+			m.cur = i
+			CosmosFlora._clump(m, int(e["seed"]), e["at"], e["r"], e["col"], e["cc"], e["cr"], 0, float(e["fleck"]), e["fleck_col"])
+		_append(m)
+
+	func _append(m) -> void:
+		var base := verts
+		var keys := [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]
+		var src := m.arrays() as Array
+		for k in keys:
+			var a = arr[k]
+			a.append_array(src[k])
+			arr[k] = a
+		var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		for i in (src[Mesh.ARRAY_INDEX] as PackedInt32Array):
+			ix.append(base + i)
+		arr[Mesh.ARRAY_INDEX] = ix
+		el.append_array(m.el)
+		verts = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 
 	func _custom() -> void:
 		var cu := PackedFloat32Array()
@@ -442,6 +469,162 @@ static func _bounds(arr: Array) -> Vector2:
 	return Vector2(r, h)
 
 
+## The low mesh: the far mesh's leaves clustered (a few ellipsoids, each its
+## leaves' colour, shaded as one crown) on a five-sided trunk. Plants without
+## leaves: all of it clustered.
+static func _low(far: Array) -> Array:
+	var vs: PackedVector3Array = far[Mesh.ARRAY_VERTEX]
+	var cs: PackedColorArray = far[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = far[Mesh.ARRAY_TEX_UV]
+	var uv2: PackedVector2Array = far[Mesh.ARRAY_TEX_UV2]
+	var leaf := PackedInt32Array()
+	var wood := PackedInt32Array()
+	for i in vs.size():
+		if uv2[i].x > 0.5:
+			leaf.append(i)
+		else:
+			wood.append(i)
+	var leafy := leaf.size() >= 12
+	if not leafy:
+		leaf = PackedInt32Array(range(vs.size()))
+		wood = PackedInt32Array()
+	var m := CosmosFlora.M.new()
+	# (its sway: as the far mesh's - UV.y over height)
+	var sy := 0.0
+	var hy := 0.0
+	for i in vs.size():
+		sy += uv[i].y
+		hy += maxf(vs[i].y, 0.0)
+	m.sway = sy / hy if hy > 0.01 else 0.0
+	var k := clampi(leaf.size() / 25, 3, 6)
+	var km := _kmeans(vs, leaf, k)
+	var cl := _clusters(vs, cs, uv, leaf, km[1], km[0])
+	var crown := Vector3.ZERO
+	for i in leaf:
+		crown += vs[i]
+	crown /= maxf(leaf.size(), 1)
+	var bottom := INF
+	m.leaf = 1.0 if leafy else 0.0
+	var ico: Array = CosmosFlora._ico_cached(0)
+	for c: Array in cl:
+		var cen: Vector3 = c[0]
+		var r: Vector3 = c[1]
+		var col: Color = c[2]
+		m.glow = c[3]
+		bottom = minf(bottom, cen.y - r.y * 0.8)
+		var base := m.v.size()
+		for e: Vector3 in ico[0]:
+			var p := cen + e * r
+			var n := (e / r).normalized()
+			if leafy:
+				n = (n + (p - crown).normalized() * 0.7).normalized()
+			m.add(p, n, col * (0.74 + 0.34 * (n.y * 0.5 + 0.5)))
+		for f: Array in ico[1]:
+			m.tri(base + int(f[0]), base + int(f[1]), base + int(f[2]))
+	m.glow = 0.0
+	if leafy and not wood.is_empty() and bottom > 0.3:
+		# The trunk: from the ground to inside the crown, as thick as the far mesh's at its foot.
+		var foot := 0.0
+		var nf := 0
+		var top := Vector2.ZERO
+		var nt := 0
+		var bark := Color(0, 0, 0)
+		for i in wood:
+			var p := vs[i]
+			bark += cs[i]
+			if p.y < minf(0.8, bottom * 0.3):
+				foot += Vector2(p.x, p.z).length()
+				nf += 1
+			elif absf(p.y - bottom) < 0.8:
+				top += Vector2(p.x, p.z)
+				nt += 1
+		bark /= wood.size()
+		var r0 := clampf(foot / maxf(nf, 1) * 0.9, 0.06, 1.2)
+		var tc := top / maxf(nt, 1)
+		var y1 := bottom + 0.6
+		m.leaf = 0.0
+		var base := m.v.size()
+		for ring in 2:
+			for s in 5:
+				var a := TAU * s / 5.0
+				var dir := Vector3(cos(a), 0.0, sin(a))
+				var p := dir * (r0 if ring == 0 else r0 * 0.55) + (Vector3(tc.x, y1, tc.y) if ring == 1 else Vector3.ZERO)
+				m.add(p, dir, bark)
+		for s in 5:
+			var s1 := (s + 1) % 5
+			m.quad(base + s, base + s1, base + 5 + s1, base + 5 + s)
+	return m.arrays()
+
+
+## Points `ids` of `vs` in `k` clusters (k-means from the farthest points - the
+## same every time): [centres, each point's cluster]. _clusters: [centre, radii, colour, glow] each.
+static func _kmeans(vs: PackedVector3Array, ids: PackedInt32Array, k: int) -> Array:
+	var cents: Array = []
+	var top := ids[0]
+	for i in ids:
+		if vs[i].y > vs[top].y:
+			top = i
+	cents.append(vs[top])
+	while cents.size() < k:
+		var best := ids[0]
+		var bd := -1.0
+		for i in ids:
+			var dd := INF
+			for c: Vector3 in cents:
+				dd = minf(dd, vs[i].distance_squared_to(c))
+			if dd > bd:
+				bd = dd
+				best = i
+		cents.append(vs[best])
+	var own := PackedInt32Array()
+	own.resize(vs.size())
+	for it in 6:
+		var sum: Array = []
+		var cnt := PackedInt32Array()
+		cnt.resize(k)
+		for c in k:
+			sum.append(Vector3.ZERO)
+		for i in ids:
+			var bi := 0
+			var bd := INF
+			for c in k:
+				var dd := vs[i].distance_squared_to(cents[c])
+				if dd < bd:
+					bd = dd
+					bi = c
+			own[i] = bi
+			sum[bi] += vs[i]
+			cnt[bi] += 1
+		for c in k:
+			if cnt[c] > 0:
+				cents[c] = sum[c] / cnt[c]
+	return [cents, own]
+
+
+static func _clusters(vs: PackedVector3Array, cs: PackedColorArray, uv: PackedVector2Array, ids: PackedInt32Array, own: PackedInt32Array, cents: Array) -> Array:
+	var out: Array = []
+	for c in cents.size():
+		var sq := Vector3.ZERO
+		var col := Color(0, 0, 0, 0)
+		var glow := 0.0
+		var n := 0
+		for i in ids:
+			if own[i] != c:
+				continue
+			var d: Vector3 = vs[i] - cents[c]
+			sq += d * d
+			col += cs[i]
+			glow += uv[i].x
+			n += 1
+		if n < 3:
+			continue
+		var r := Vector3(sqrt(sq.x / n), sqrt(sq.y / n), sqrt(sq.z / n)) * LOW_SPRAY
+		col /= n
+		col.a = 1.0
+		out.append([cents[c], r.max(Vector3.ONE * 0.08), col, glow / n])
+	return out
+
+
 # --- The impostors ---------------------------------------------------------------
 
 ## (Worker) Every stand as it is when its impostor takes over drawn into two
@@ -488,10 +671,7 @@ static func _stand_row(sp: Dictionary, i: int, stop: Array) -> Array:
 	ndata.resize(w * CELL * 4)
 	if not stop.is_empty() and stop[0]:
 		return [data, ndata]
-	# (a leafy tree as it is when the impostor takes over - its last level: the swap shows nothing new; a shrub's or a
-	# bare tree's whole body, its small limbs gone - its last level's simplified body is too coarse to draw from)
-	var lv: Array = sp["lods"][sp["lods"].size() - 1 if sp.get("cards", false) else 0]
-	var far: Array = posed(lv[0], float(LOD_K[IMP]))
+	var far: Array = posed(sp["lods"][sp["lods"].size() - 1][0], float(LOD_K[IMP])) if sp.has("parts0") else sp["far"]   # (a leafy tree as it is when the impostor takes over: the swap shows nothing new)
 	var b := _bounds(far)
 	var r := b.x * 1.08   # (a margin round it: its neighbours' views never sampled)
 	var h := b.y * 1.03
@@ -619,34 +799,23 @@ static var _imp_mesh: ArrayMesh
 ## by how high the view is) - a unit plant (1 wide, 1 tall: its transform sizes
 ## it). UV2.x 7 + u, UV2.y -(20 + v) the side card, -(22 + v) the top.
 static func impostor_arrays() -> Array:
+	var m := CosmosFlora.M.new()
+	m.sway = 0.0
+	m.leaf = 1.0
 	var a := (IMP * 16 + IMP) / 255.0
 	var col := Color(1, 1, 1, a)
-	var V := PackedVector3Array()
-	var N := PackedVector3Array()
-	var C := PackedColorArray()
-	var U := PackedVector2Array()
-	var U2 := PackedVector2Array()
-	var I := PackedInt32Array()
 	for card in 2:
-		var base := V.size()
+		var base := m.v.size()
 		for q in 4:
 			var u := float(q == 1 or q == 2)
 			var t := float(q >= 2)
-			V.append(Vector3(u - 0.5, t, 0.0) if card == 0 else Vector3(u - 0.5, 0.6, t - 0.5))
-			N.append(Vector3.BACK if card == 0 else Vector3.UP)
-			C.append(col)
-			U.append(Vector2.ZERO)
-			U2.append(Vector2(7.0 + u * 0.999, -((20.0 if card == 0 else 22.0) + t * 0.999)))
-		I.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = V
-	arr[Mesh.ARRAY_NORMAL] = N
-	arr[Mesh.ARRAY_COLOR] = C
-	arr[Mesh.ARRAY_TEX_UV] = U
-	arr[Mesh.ARRAY_TEX_UV2] = U2
-	arr[Mesh.ARRAY_INDEX] = I
-	return arr
+			m.v.append(Vector3(u - 0.5, t, 0.0) if card == 0 else Vector3(u - 0.5, 0.6, t - 0.5))
+			m.nr.append(Vector3.BACK if card == 0 else Vector3.UP)
+			m.c.append(col)
+			m.uv.append(Vector2.ZERO)
+			m.uv2.append(Vector2(7.0 + u * 0.999, -((20.0 if card == 0 else 22.0) + t * 0.999)))
+		m.ix.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+	return m.arrays()
 
 
 static func impostor_mesh() -> ArrayMesh:

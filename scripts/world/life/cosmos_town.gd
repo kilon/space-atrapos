@@ -3,7 +3,7 @@ extends CosmosSolids
 ## A town on a planet (the 3D game): the Aegean towns of the 2D game in 3D -
 ## a city round a palace, or a village - in the empire's looks (its palette:
 ## BuildingLook's themes - Minoan ochre walls and red columns, Athenian white
-## and blue, Spartan bronze...). Laid out from its look's models by its seed:
+## and blue, Spartan bronze...). Assembled from modular pieces by its seed:
 ##   the palace - wings of 1-3 storeys round a central court (stepped
 ##     masses, fresco bands, cornices, windows, horns of consecration on the
 ##     roofs), a colonnade of Aegean columns (wider at the top, dark
@@ -26,12 +26,10 @@ extends CosmosSolids
 ##     volutes, a gold armillary on a roof here and there, a temple;
 ##   the Cyclades - whitewashed cubes with blue bands and blue domes, square
 ##     pillars, a marble figure before the chapel.
-## Every building is a model (TownLook: art/models/towns/<look>/ - ECurve
-## objects edited in Morpheas, baked once from the old builder: on 2026-12-01) laid out here by the seed - a house of the look's six that fits
-## each lot, its door to the street. All drawn as a mesh a block, colours in its
-## vertices as slots (building shader: the palette's colours are shader
-## parameters - recolour a town by setting them), put together on a worker.
-## What's solid of each model (its parts' extras) is solid here (Cosmos:
+## Every piece is a box or a column in the town's frame (y up, 0 the ground):
+## all drawn as one mesh - colours in its vertices as slots (building
+## shader: the palette's colours are shader parameters - recolour a town by
+## setting them), built on a worker. The same pieces are solid (Cosmos:
 ## walker_bumps, the camera) and low ones are floors: stairs, roofs.
 ## The ground under a town is levelled (PlanetShape.flats).
 
@@ -336,15 +334,12 @@ func setup(pl: CosmosPlanet, s: Dictionary) -> void:
 	add_to_group("cam_solid")
 	set_meta("cam_reach", float(s["r"]) + 60.0)
 	set_meta("edit_key", "town/%s/%s/%d" % [str(s.get("empire", "")), str(s["kind"]), int(s["seed"])])   # (the Live Editor's edits: this town - its seed lays it out)
-	TownLook.request(TownLook.town_set(str(s.get("empire", ""))))   # (its models loading on workers as you come near its world)
 
 
 
 ## Its buildings wanted (near) or not (far): built on a worker, or let go.
 func want(on: bool) -> void:
 	if on and not built and _task < 0:
-		if not TownLook.ready(TownLook.town_set(str(site["empire"]))):
-			return   # (its buildings' models still coming in - read on workers: asked again next tick)
 		var seed: int = site["seed"]
 		var kind: String = site["kind"]
 		var empire: String = site["empire"]
@@ -509,189 +504,48 @@ func is_built() -> bool:
 
 # --- The layout and its mesh (on a worker) --------------------------------------------
 
-## Everything built: {meshes, solids, grid, spots, port, doors, lamps, pools, streets, plan} - its buildings the models
-## of its empire's look (TownLook: art/models/towns/<look>/ - ECurve objects, edited in Morpheas), laid out here: the
-## palace (a city's) in the middle, the shrine, the storehouse and a city's logistics house where layout() says, a house
-## (or a garden) on each lot between the streets - the one that fits it, its door to the street; the streets, the
-## square and the landing field's stone paved (the town's ground), its lamps round it all (TownLamps.place). Its models
-## read first (TownLook.ready / now: this only looks them up - any thread).
+## Everything built: {mesh, solids, grid, spots, port}.
 static func _make(kind: String, seed: int, empire: String, stop: Array = [false]) -> Dictionary:
-	var lk := TownLook.look_of(empire)
-	var T := Plan.new()
-	T.rng.seed = seed
-	T.emp = empire
+	var b := Builder.new()
+	b.rng.seed = seed
+	b.taper = float((LOOKS.get(empire, LOOKS[""]) as Array)[12])
+	b.emp = empire
 	var lay := layout(kind)
 	var half: float = lay["half"]
 	if kind == "city":
-		T.put(TownLook.building(lk, "palace"), Transform3D())
-		T.taken.append(PALACE_RECT)
-	T.put(TownLook.building(lk, "shrine"), Transform3D(Basis(), lay["shrine"]))
-	T.taken.append(TownStreets.shrine_rect(lay["shrine"]))
-	T.put(TownLook.building(lk, "storehouse"), Transform3D(Basis(), lay["store"]))
-	T.taken.append(TownStreets.store_rect(lay["store"]))
-	if lay.has("logistics"):
-		T.put(TownLook.building(lk, "logistics"), Transform3D(Basis(), lay["logistics"]))
-		T.taken.append(TownStreets.logistics_rect(lay["logistics"]))
+		b.palace(Vector3.ZERO)
 	if stop[0]:
 		return {}
-	_streets(T, kind)
-	_lots(T, kind, lk)
+	b.shrine(lay["shrine"])
+	b.storehouse(lay["store"])
+	if lay.has("logistics"):
+		b.logistics(lay["logistics"])
+	b.streets(kind)
+	if stop[0]:
+		return {}
+	b.blocks(kind)
 	if stop[0]:
 		return {}
 	# The paved square and the landing field beyond the houses.
 	var port: Vector3 = lay["port"]
-	T.box(Vector3(-half, -0.6, -half), Vector3(half, 0.04, half), PALE, false)
-	T.box(port - Vector3(34, 0.6, 34), port + Vector3(34, 0.05, 34), STONE, false)
+	b.box(Vector3(-half, -0.6, -half), Vector3(half, 0.04, half), PALE, false)
+	b.box(port - Vector3(34, 0.6, 34), port + Vector3(34, 0.05, 34), STONE, false)
 	for k in 4:   # (its corner lights: dark posts with red tops - solid: you walk round them, not through)
-		T.put(TownLook.building(lk, "field_post"), Transform3D(Basis(), port + Vector3(32.0 * (1 if k % 2 else -1), 0, 32.0 * (1 if k < 2 else -1))))
-	T.spots.append(port + Vector3(-36, 0, 0))
-	var n0 := T.solids.size()
+		var c := port + Vector3(32.0 * (1 if k % 2 else -1), 0, 32.0 * (1 if k < 2 else -1))
+		b.box(c - Vector3(0.3, 0, 0.3), c + Vector3(0.3, 2.2, 0.3), BLACK)
+		b.box(c + Vector3(-0.4, 2.2, -0.4), c + Vector3(0.4, 2.6, 0.4), RED)
+	b.spots.append(port + Vector3(-36, 0, 0))
+	var n0 := b.solids.size()
 	if stop[0]:
 		return {}
-	var lmp := TownLamps.place(T, kind, empire)   # (round what's built: its lamps)
+	var lmp := TownLamps.place(b, kind, empire)   # (round what's built: its lamps)
 	if stop[0]:
 		return {}
-	var plan := CosmosSolids.merge_boxes(T.solids.slice(0, n0))   # (its buildings' boxes made long blocks: fewer to look through)
-	T.solids = plan + T.solids.slice(n0)   # (and the lamps' posts, each its own)
-	return {"meshes": T.meshes(), "solids": T.solids, "grid": T.grid(), "spots": T.spots, "port": port, "doors": T.doors,
+	var plan := CosmosSolids.merge_boxes(b.solids.slice(0, n0))   # (the kit's walls, piece by piece, made long blocks: fewer to look through)
+	b.solids = plan + b.solids.slice(n0)   # (and the lamps' posts, each its own)
+	return {"meshes": b.meshes_by(CHUNK), "solids": b.solids, "grid": b.grid(), "spots": b.spots, "port": port, "doors": b.doors,
 		"lamps": lmp["lamps"], "pools": lmp["pools"], "streets": TownStreets.pieces(kind, empire), "plan": plan}
 
-
-## The palace's ground (town-local: its court, its wings, the way round it) - no house on it.
-const PALACE_RECT := Rect2(-36, -30, 72, 60)
-## The houses (each look's: TownLook.BUILDINGS' house_a..f): [model, cells along its front (x, the door's side +z), cells deep].
-const HOUSES := [["house_a", 2, 2], ["house_b", 2, 2], ["house_c", 3, 2], ["house_d", 3, 2], ["house_e", 3, 3], ["house_f", 2, 3]]
-## A garden's (common/garden_a, _b): its width and depth - its wall along its -z side.
-const GARDEN := Vector2(7.0, 7.0)
-
-
-## Its streets (TownStreets): paved, a little over the square - the people's spots along them.
-static func _streets(T: Plan, kind: String) -> void:
-	for st in TownStreets.pieces(kind, T.emp):
-		var r: Rect2 = st["r"]
-		T.box(Vector3(r.position.x, -0.3, r.position.y), Vector3(r.end.x, 0.075, r.end.y), STONE, false, 2)
-		var ax: int = st["along"]
-		var n := maxi(1, int(r.size[ax] / 14.0))
-		for k in n:
-			var t := (k + 0.5) / n
-			var p := Vector2(r.position.x + r.size.x * t, r.get_center().y) if ax == 0 else Vector2(r.get_center().x, r.position.y + r.size.y * t)
-			T.spots.append(Vector3(p.x, 0, p.y))
-
-
-## Houses on the lots of each block between the streets (TownStreets.cells), round
-## what's taken (the palace, the shrine, the storehouse) - their doors onto a street
-## where the lot has one; now and then a garden.
-static func _lots(T: Plan, kind: String, lk: String) -> void:
-	for cell in TownStreets.cells(kind, T.emp):
-		var r: Rect2 = cell["r"]
-		var sides: Array = cell["sides"]
-		var nx := mini(maxi(1, ceili((r.size.x + 2.0) / 15.0)), floori((r.size.x + 2.0) / 8.5))
-		var nz := mini(maxi(1, ceili((r.size.y + 2.0) / 15.0)), floori((r.size.y + 2.0) / 8.5))
-		if nx < 1 or nz < 1:
-			continue
-		var lw := (r.size.x - (nx - 1) * 2.0) / nx
-		var ld := (r.size.y - (nz - 1) * 2.0) / nz
-		for i in nx:
-			for j in nz:
-				var lot := Rect2(r.position.x + i * (lw + 2.0), r.position.y + j * (ld + 2.0), lw, ld)
-				if T.taken.any(func(t: Rect2): return t.intersects(lot.grow(1.5))):
-					continue
-				var ways: Array = []
-				if i == 0 and sides[0]:
-					ways.append(0)
-				if i == nx - 1 and sides[1]:
-					ways.append(1)
-				if j == 0 and sides[2]:
-					ways.append(2)
-				if j == nz - 1 and sides[3]:
-					ways.append(3)
-				var door: int = ways[T.rng.randi() % ways.size()] if not ways.is_empty() else T.rng.randi() % 4
-				if T.rng.randf() >= 0.86 or not _house(T, lk, lot, door):
-					_garden(T, lot)
-
-
-## A house on lot `r`, its door on side `door` (0 -x, 1 +x, 2 -z, 3 +z): one of the look's that fits, turned to it,
-## its front on the lot's edge. False: none fits.
-static func _house(T: Plan, lk: String, r: Rect2, door: int) -> bool:
-	var front := r.size.x if door >= 2 else r.size.y
-	var deep := r.size.y if door >= 2 else r.size.x
-	var fits := HOUSES.filter(func(h): return int(h[1]) * BuildKit.CELL <= front + 1.0 and int(h[2]) * BuildKit.CELL <= deep + 1.0)
-	if fits.is_empty():
-		return false
-	var h: Array = fits[T.rng.randi() % fits.size()]
-	var w := int(h[1]) * BuildKit.CELL
-	var d := int(h[2]) * BuildKit.CELL
-	var size := Vector2(w, d) if door >= 2 else Vector2(d, w)
-	var mn := r.position + Vector2(T.rng.randf() * maxf(r.size.x - size.x, 0.0), T.rng.randf() * maxf(r.size.y - size.y, 0.0))
-	match door:   # (its front on the lot's street side)
-		0: mn.x = r.position.x
-		1: mn.x = r.end.x - size.x
-		2: mn.y = r.position.y
-		3: mn.y = r.end.y - size.y
-	var yaw: float = [-PI * 0.5, PI * 0.5, PI, 0.0][door]   # (the model's door faces +z)
-	var c := mn + size * 0.5
-	T.put(TownLook.building(lk, str(h[0])), Transform3D(Basis(Vector3.UP, yaw), Vector3(c.x, 0, c.y)))
-	return true
-
-
-## A garden: storage jars and a low wall (common/garden_a or _b), on the lot's middle.
-static func _garden(T: Plan, r: Rect2) -> void:
-	var c := r.get_center()
-	var flip := T.rng.randf() < 0.5
-	T.put(TownLook.building("", "garden_b" if T.rng.randf() < 0.5 else "garden_a"),
-		Transform3D(Basis(Vector3.UP, PI if flip else 0.0), Vector3(c.x, 0, c.y)))
-
-
-## A town as it's laid out (on its worker): its pieces' faces in a builder for each block of CHUNK m (a mesh a block:
-## off-screen ones and far shadows not drawn), its solids, spots, doorways, the ground taken.
-class Plan:
-	var rng := RandomNumberGenerator.new()
-	var emp := ""
-	var bins := {}             # Vector2i -> Builder
-	var solids: Array = []
-	var spots: Array = []
-	var doors: Array = []      # [threshold, out]
-	var taken: Array = []      # Rect2s
-
-	func _bin(at: Vector3) -> Builder:
-		var key := Vector2i(floori(at.x / CHUNK), floori(at.z / CHUNK))
-		if not bins.has(key):
-			var b := Builder.new()
-			b.morph = true
-			b.rng.seed = rng.randi()
-			bins[key] = b
-		return bins[key]
-
-	## Model `path`'s piece `name` where `xf` puts it: its faces, its solids, its doorways and spots.
-	func put(path: String, xf: Transform3D, name := "") -> Dictionary:
-		var pc := TownLook.piece(path, name)
-		if pc.is_empty():
-			push_error("CosmosTown: no model %s %s (read first: TownLook.ready)" % [path, name])
-			return pc
-		TownLook.into(_bin(xf.origin), pc, xf)
-		solids.append_array(TownLook.solids_at(pc, xf))
-		var ex: Dictionary = pc.get("ex", {})
-		for d in ex.get("doors", []):
-			doors.append([xf * TownLook.vec(d[0]), xf.basis * TownLook.vec(d[1])])
-		for sp in ex.get("spots", []):
-			spots.append(xf * TownLook.vec(sp))
-		return pc
-
-	## A paving box a..b (the ground's: the streets, the square, the field's stone).
-	func box(a: Vector3, b: Vector3, slot: int, solid := true, skip := 0) -> void:
-		_bin((a + b) * 0.5).box(a, b, slot, false, skip)
-		if solid:
-			solids.append(AABB(a.min(b), (a.max(b) - a.min(b))))
-
-	func meshes() -> Array:
-		var out: Array = []
-		for k in bins:
-			if (bins[k] as Builder).verts.size() > 0:
-				out.append((bins[k] as Builder).mesh())
-		return out
-
-	func grid() -> Dictionary:
-		return CosmosSolids.grid_of(solids)
 
 
 ## Where a town's parts stand (town-local, y up): its square's half-size,
@@ -771,98 +625,30 @@ class Builder:
 		LodKit.later(m, [arr], 0, morph)   # (its levels of detail - LodKit; a town's blocks morphing - LodMorph)
 		return m
 
+	## Its faces in blocks `size` m square (by where each quad stands): a mesh a block.
+	func meshes_by(size: float) -> Array:
+		var bins := {}
+		for q in verts.size() / 4:
+			var v0 := verts[q * 4]
+			var key := Vector2i(floori(v0.x / size), floori(v0.z / size))
+			if not bins.has(key):
+				bins[key] = Builder.new()
+				(bins[key] as Builder).morph = true
+			var o: Builder = bins[key]
+			var base := o.verts.size()
+			for j in 4:
+				o.verts.append(verts[q * 4 + j])
+				o.norms.append(norms[q * 4 + j])
+				o.cols.append(cols[q * 4 + j])
+			for j in 6:
+				o.idx.append(idx[q * 6 + j] - q * 4 + base)
+		var out := []
+		for key in bins:
+			out.append((bins[key] as Builder).mesh())
+		return out
+
 	func grid() -> Dictionary:
 		return CosmosSolids.grid_of(solids)
-
-
-	## (the dungeons' - still code, like the caves)
-	## An Aegean column on `at` (a lathe): a dark stone base, the red shaft
-	## (wider at the top when taper > 1), the round cushion capital and its
-	## square block - dark, the Minoan way.
-	func column(at: Vector3, h: float, r := 0.32) -> void:
-		match emp:
-			"athens", "sparta":
-				# Doric: no base, a white shaft narrowing upward with a little swell, the echinus, a square abacus.
-				var top := r * 0.8
-				lathe(at, [Vector2(r, 0.0), Vector2(r * 0.99, h * 0.3), Vector2(r * 0.93, h * 0.6), Vector2(top, h - 0.5)], 14, PALE, false)
-				lathe(at, [Vector2(top, h - 0.5), Vector2(top * 1.05, h - 0.44), Vector2(top * 1.5, h - 0.28), Vector2(top * 1.55, h - 0.24)], 14,
-					TRIM if emp == "sparta" else PALE)
-				box(at + Vector3(-top * 1.7, h - 0.24, -top * 1.7), at + Vector3(top * 1.7, h, top * 1.7), PALE, false)
-				solids.append(AABB(at - Vector3(r, 0, r), Vector3(r * 2.0, h, r * 2.0)))
-				return
-			"ionia":
-				# Ionic: a moulded base, a slim lapis shaft, gold volutes either side under the abacus.
-				var rs := r * 0.78
-				lathe(at, [Vector2(rs * 1.5, 0.0), Vector2(rs * 1.5, 0.1), Vector2(rs * 1.25, 0.16), Vector2(rs * 1.4, 0.24), Vector2(rs * 1.1, 0.32)], 14, PALE)
-				lathe(at, [Vector2(rs, 0.32), Vector2(rs * 0.88, h - 0.5)], 14, RED, false)
-				box(at + Vector3(-rs * 1.5, h - 0.5, -rs * 1.2), at + Vector3(rs * 1.5, h - 0.2, rs * 1.2), BLACK, false)
-				for sx in [-1.0, 1.0]:
-					for sz in [-1.0, 1.0]:
-						disc(at + Vector3(sx * rs * 1.55, h - 0.4, sz * rs * 1.05), Vector3(0, 0, sz), rs * 0.62, 0.12, BLACK, 10)
-				box(at + Vector3(-rs * 1.7, h - 0.2, -rs * 1.4), at + Vector3(rs * 1.7, h, rs * 1.4), PALE, false)
-				solids.append(AABB(at - Vector3(r, 0, r), Vector3(r * 2.0, h, r * 2.0)))
-				return
-			"cyclades":
-				# A plain square pillar of marble, a blue band low on it.
-				box(at + Vector3(-r, 0, -r), at + Vector3(r, h, r), PALE)
-				box(at + Vector3(-r * 1.06, 0.5, -r * 1.06), at + Vector3(r * 1.06, 0.72, r * 1.06), RED, false)
-				box(at + Vector3(-r * 1.3, h - 0.22, -r * 1.3), at + Vector3(r * 1.3, h, r * 1.3), PALE, false)
-				return
-		var r1 := r * taper
-		var shaft := h - 0.75
-		lathe(at, [Vector2(r * 1.45, 0.0), Vector2(r * 1.45, 0.14), Vector2(r * 1.15, 0.2)], 12, BLACK)
-		lathe(at, [Vector2(r, 0.2), Vector2(lerpf(r, r1, 0.5), 0.2 + shaft * 0.5), Vector2(r1, 0.2 + shaft)], 12, RED, false)
-		var cy := 0.2 + shaft
-		var cap: Array = [Vector2(r1, cy), Vector2(r1 * 1.25, cy + 0.04)]
-		for k in 5:   # (the cushion: a round roll)
-			var a := PI * (0.25 + 0.5 * k / 4.0)
-			cap.append(Vector2(r1 * 1.05 + r1 * 0.35 * sin(a), cy + 0.12 - 0.12 * cos(a) + 0.04))
-		cap.append(Vector2(r1 * 1.1, cy + 0.3))
-		lathe(at, cap, 12, BLACK)
-		box(at + Vector3(-r1 * 1.55, cy + 0.3, -r1 * 1.55), at + Vector3(r1 * 1.55, h, r1 * 1.55), BLACK, false)
-		solids.append(AABB(at - Vector3(r1, 0, r1), Vector3(r1 * 2.0, h, r1 * 2.0)))
-
-	## A tiled gable roof over mn..mx from `y`: two slopes (their eaves a
-	## little out), the pediments at its ends - the ridge along its longer side.
-
-
-	## Horns of consecration at `at` (facing along x or z): a base, two horns
-	## curving up and out from it (tubes).
-	func horns(at: Vector3, along_x: bool) -> void:
-		var w := Vector3(1, 0, 0) if along_x else Vector3(0, 0, 1)
-		var t := Vector3(0, 0, 0.2) if along_x else Vector3(0.2, 0, 0)
-		box(at - w * 0.85 - t, at + w * 0.85 + t + Vector3(0, 0.28, 0), HORNS, false)
-		for s in [-1.0, 1.0]:
-			var pts: Array = []
-			var radii: Array = []
-			for k in 6:
-				var q := k / 5.0
-				pts.append(at + w * s * (0.45 + 0.22 * q * q) + Vector3(0, 0.24 + 0.85 * q, 0))
-				radii.append(lerpf(0.17, 0.05, q))
-			tube(pts, radii, 8, HORNS)
-
-	## A building of `storeys` from y0 put together from the building kit's
-	## pieces (BuildKit - the same pieces you build with) in the town's style -
-	## walk in: its footprint whole 4 m cells within mn..mx (held to its door's
-	## side), a floor, walls round each storey with a doorway on side `door` (0
-	## -x, 1 +x, 2 -z, 3 +z; -1 none) at `door_at` along it and windows, `rooms`:
-	## partitions across its length with doorways, upper floors with stairs up to
-	## them in a corner cell, a flat roof; a low parapet, the empire's crown on it
-	## (horns, shields, a gold band...), its furniture (`kind`). Its roof's height.
-
-
-	## A pithos: a storage jar on the lathe, its rope bands (the trim).
-	func _jar(at: Vector3) -> void:
-		var h := rng.randf_range(1.1, 1.6)
-		var R := h * 0.34
-		var pr: Array = [Vector2(R * 0.45, 0.0), Vector2(R * 0.8, h * 0.18), Vector2(R, h * 0.42), Vector2(R * 0.96, h * 0.58),
-			Vector2(R * 0.75, h * 0.8), Vector2(R * 0.5, h * 0.9), Vector2(R * 0.52, h * 0.95), Vector2(R * 0.62, h)]
-		lathe(at, pr, 10, [JAR, JAR, TRIM, JAR, JAR, JAR, TRIM], false)
-		solids.append(AABB(at - Vector3(R, 0, R), Vector3(R * 2.0, h, R * 2.0)))
-
-	## What stands on an altar: the Minoans' horns; Athens' and Ionia's gold
-	## tripod bowl; Sparta's shield on a post; Mycenae's gold mask; the
-	## Cyclades' marble figure.
 
 	## A quad a, b, c, d (in order round it) facing `n`.
 	func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, col: Color) -> void:
@@ -991,3 +777,652 @@ class Builder:
 			quad(p[3], p[0], p[4], p[7], Vector3.LEFT, col)
 		if solid:
 			solids.append(AABB(mn, mx - mn))
+
+	## An Aegean column on `at` (a lathe): a dark stone base, the red shaft
+	## (wider at the top when taper > 1), the round cushion capital and its
+	## square block - dark, the Minoan way.
+	func column(at: Vector3, h: float, r := 0.32) -> void:
+		match emp:
+			"athens", "sparta":
+				# Doric: no base, a white shaft narrowing upward with a little swell, the echinus, a square abacus.
+				var top := r * 0.8
+				lathe(at, [Vector2(r, 0.0), Vector2(r * 0.99, h * 0.3), Vector2(r * 0.93, h * 0.6), Vector2(top, h - 0.5)], 14, PALE, false)
+				lathe(at, [Vector2(top, h - 0.5), Vector2(top * 1.05, h - 0.44), Vector2(top * 1.5, h - 0.28), Vector2(top * 1.55, h - 0.24)], 14,
+					TRIM if emp == "sparta" else PALE)
+				box(at + Vector3(-top * 1.7, h - 0.24, -top * 1.7), at + Vector3(top * 1.7, h, top * 1.7), PALE, false)
+				solids.append(AABB(at - Vector3(r, 0, r), Vector3(r * 2.0, h, r * 2.0)))
+				return
+			"ionia":
+				# Ionic: a moulded base, a slim lapis shaft, gold volutes either side under the abacus.
+				var rs := r * 0.78
+				lathe(at, [Vector2(rs * 1.5, 0.0), Vector2(rs * 1.5, 0.1), Vector2(rs * 1.25, 0.16), Vector2(rs * 1.4, 0.24), Vector2(rs * 1.1, 0.32)], 14, PALE)
+				lathe(at, [Vector2(rs, 0.32), Vector2(rs * 0.88, h - 0.5)], 14, RED, false)
+				box(at + Vector3(-rs * 1.5, h - 0.5, -rs * 1.2), at + Vector3(rs * 1.5, h - 0.2, rs * 1.2), BLACK, false)
+				for sx in [-1.0, 1.0]:
+					for sz in [-1.0, 1.0]:
+						disc(at + Vector3(sx * rs * 1.55, h - 0.4, sz * rs * 1.05), Vector3(0, 0, sz), rs * 0.62, 0.12, BLACK, 10)
+				box(at + Vector3(-rs * 1.7, h - 0.2, -rs * 1.4), at + Vector3(rs * 1.7, h, rs * 1.4), PALE, false)
+				solids.append(AABB(at - Vector3(r, 0, r), Vector3(r * 2.0, h, r * 2.0)))
+				return
+			"cyclades":
+				# A plain square pillar of marble, a blue band low on it.
+				box(at + Vector3(-r, 0, -r), at + Vector3(r, h, r), PALE)
+				box(at + Vector3(-r * 1.06, 0.5, -r * 1.06), at + Vector3(r * 1.06, 0.72, r * 1.06), RED, false)
+				box(at + Vector3(-r * 1.3, h - 0.22, -r * 1.3), at + Vector3(r * 1.3, h, r * 1.3), PALE, false)
+				return
+		var r1 := r * taper
+		var shaft := h - 0.75
+		lathe(at, [Vector2(r * 1.45, 0.0), Vector2(r * 1.45, 0.14), Vector2(r * 1.15, 0.2)], 12, BLACK)
+		lathe(at, [Vector2(r, 0.2), Vector2(lerpf(r, r1, 0.5), 0.2 + shaft * 0.5), Vector2(r1, 0.2 + shaft)], 12, RED, false)
+		var cy := 0.2 + shaft
+		var cap: Array = [Vector2(r1, cy), Vector2(r1 * 1.25, cy + 0.04)]
+		for k in 5:   # (the cushion: a round roll)
+			var a := PI * (0.25 + 0.5 * k / 4.0)
+			cap.append(Vector2(r1 * 1.05 + r1 * 0.35 * sin(a), cy + 0.12 - 0.12 * cos(a) + 0.04))
+		cap.append(Vector2(r1 * 1.1, cy + 0.3))
+		lathe(at, cap, 12, BLACK)
+		box(at + Vector3(-r1 * 1.55, cy + 0.3, -r1 * 1.55), at + Vector3(r1 * 1.55, h, r1 * 1.55), BLACK, false)
+		solids.append(AABB(at - Vector3(r1, 0, r1), Vector3(r1 * 2.0, h, r1 * 2.0)))
+
+	## A tiled gable roof over mn..mx from `y`: two slopes (their eaves a
+	## little out), the pediments at its ends - the ridge along its longer side.
+	func gable(mn: Vector2, mx: Vector2, y: float, rise: float) -> void:
+		var along_x := (mx.x - mn.x) >= (mx.y - mn.y)
+		var o := 0.5
+		var col := Color(JAR / 255.0, rng.randf(), 0.0)   # (terracotta tiles: the jars' clay)
+		var ped := Color(PALE / 255.0, rng.randf(), 0.0)
+		var trim := Color(TRIM / 255.0, rng.randf(), 0.0)
+		if along_x:
+			var zm := (mn.y + mx.y) * 0.5
+			for sd in [-1.0, 1.0]:
+				var ze := mn.y - o if sd < 0.0 else mx.y + o
+				var n := Vector3(0, absf(ze - zm), sd * rise).normalized()
+				quad(Vector3(mn.x - o, y, ze), Vector3(mx.x + o, y, ze), Vector3(mx.x + o, y + rise, zm), Vector3(mn.x - o, y + rise, zm), n, col)
+			for x in [mn.x - o * 0.5, mx.x + o * 0.5]:
+				var nx := Vector3(-1 if x < mn.x else 1, 0, 0)
+				quad(Vector3(x, y, mn.y), Vector3(x, y, mx.y), Vector3(x, y + rise * 0.92, zm), Vector3(x, y + rise * 0.92, zm), nx, ped)
+				disc(Vector3(x, y + rise * 0.36, zm), nx, rise * 0.24, 0.08, TRIM, 12)
+				box(Vector3(x - 0.15, y + rise, zm - 0.3), Vector3(x + 0.15, y + rise + 0.7, zm + 0.3), TRIM, false)   # (the acroterion)
+			quad(Vector3(mn.x - o, y + rise, zm - 0.12), Vector3(mx.x + o, y + rise, zm - 0.12), Vector3(mx.x + o, y + rise, zm + 0.12), Vector3(mn.x - o, y + rise, zm + 0.12), Vector3.UP, trim)
+		else:
+			var xm := (mn.x + mx.x) * 0.5
+			for sd in [-1.0, 1.0]:
+				var xe := mn.x - o if sd < 0.0 else mx.x + o
+				var n := Vector3(sd * rise, absf(xe - xm), 0).normalized()
+				quad(Vector3(xe, y, mn.y - o), Vector3(xe, y, mx.y + o), Vector3(xm, y + rise, mx.y + o), Vector3(xm, y + rise, mn.y - o), n, col)
+			for z in [mn.y - o * 0.5, mx.y + o * 0.5]:
+				var nz := Vector3(0, 0, -1 if z < mn.y else 1)
+				quad(Vector3(mn.x, y, z), Vector3(mx.x, y, z), Vector3(xm, y + rise * 0.92, z), Vector3(xm, y + rise * 0.92, z), nz, ped)
+				disc(Vector3(xm, y + rise * 0.36, z), nz, rise * 0.24, 0.08, TRIM, 12)
+				box(Vector3(xm - 0.3, y + rise, z - 0.15), Vector3(xm + 0.3, y + rise + 0.7, z + 0.15), TRIM, false)
+			quad(Vector3(xm - 0.12, y + rise, mn.y - o), Vector3(xm + 0.12, y + rise, mn.y - o), Vector3(xm + 0.12, y + rise, mx.y + o), Vector3(xm - 0.12, y + rise, mx.y + o), Vector3.UP, trim)
+		solids.append(AABB(Vector3(mn.x, y, mn.y), Vector3(mx.x - mn.x, rise * 0.6, mx.y - mn.y)))
+
+	## A dome on `at` (its foot's middle): a low drum, the dome on it (`slot`), a finial.
+	func dome(at: Vector3, r: float, slot: int, tall := 1.0) -> void:
+		var prof: Array = [Vector2(r * 1.04, 0.0), Vector2(r * 1.04, r * 0.18)]
+		for k in 8:
+			var a := PI * 0.5 * k / 7.0
+			prof.append(Vector2(r * cos(a), r * 0.18 + r * tall * sin(a)))
+		var slots: Array = [PALE]
+		for k in 8:
+			slots.append(slot)
+		lathe(at, prof, 16, slots, false)
+		box(at + Vector3(-0.1, r * 0.18 + r * tall, -0.1), at + Vector3(0.1, r * 0.18 + r * tall + 0.5, 0.1), TRIM, false)
+		solids.append(AABB(at - Vector3(r, 0, r), Vector3(r * 2.0, r * (0.18 + tall), r * 2.0)))
+
+	## A shield hung on a wall at `at`, facing `n`: bronze, a boss on it.
+	func shield(at: Vector3, n: Vector3, r := 0.62) -> void:
+		disc(at, n, r, 0.1, TRIM, 14)
+		disc(at + n * 0.1, n, r * 0.72, 0.04, RED, 12)
+		disc(at + n * 0.14, n, r * 0.2, 0.06, TRIM, 8)
+
+	## What crowns a roof (`mn`..`mx` at `top`) or hangs on the walls, the empire's way.
+	func _crown(mn: Vector2, mx: Vector2, y0: float, top: float, kind: String) -> void:
+		var along := (mx.x - mn.x) > (mx.y - mn.y)
+		var c := Vector3((mn.x + mx.x) * 0.5, top, (mn.y + mx.y) * 0.5)
+		match emp:
+			"minoa", "", "dungeon", "cave", "pirates":
+				if rng.randf() < 0.5:
+					if along:
+						horns(Vector3(c.x, top, mn.y + 0.6), true)
+					else:
+						horns(Vector3(mn.x + 0.6, top, c.z), false)
+			"athens":
+				if kind == "throne":
+					gable(mn, mx, top + 0.5, minf(mx.x - mn.x, mx.y - mn.y) * 0.2)
+				else:   # (acroteria at the corners)
+					for p in [Vector3(mn.x, top + 0.5, mn.y), Vector3(mx.x, top + 0.5, mn.y), Vector3(mx.x, top + 0.5, mx.y), Vector3(mn.x, top + 0.5, mx.y)]:
+						box(p - Vector3(0.22, 0, 0.22), p + Vector3(0.22, 0.6, 0.22), TRIM, false)
+			"sparta":
+				# (shields along its longer walls)
+				var n := 2 + int(maxf(mx.x - mn.x, mx.y - mn.y) / 7.0)
+				for i in n:
+					var t := (i + 0.5) / n
+					if along:
+						shield(Vector3(lerpf(mn.x, mx.x, t), y0 + 2.2, mx.y), Vector3(0, 0, 1))
+						shield(Vector3(lerpf(mn.x, mx.x, t), y0 + 2.2, mn.y), Vector3(0, 0, -1))
+					else:
+						shield(Vector3(mx.x, y0 + 2.2, lerpf(mn.y, mx.y, t)), Vector3(1, 0, 0))
+						shield(Vector3(mn.x, y0 + 2.2, lerpf(mn.y, mx.y, t)), Vector3(-1, 0, 0))
+			"mycenae":
+				ring(mn, mx, y0 + 1.1, y0 + 1.3, 0.05, TRIM)   # (the gold band)
+			"ionia":
+				if rng.randf() < 0.4:   # (an armillary: gold rings on a post)
+					box(c - Vector3(0.1, 0, 0.1), c + Vector3(0.1, 1.2, 0.1), BLACK, false)
+					for k in 3:
+						var pts: Array = []
+						var radii: Array = []
+						var bs := Basis(Vector3(1, 0, 0.4 * k).normalized(), 0.6 + 0.6 * k)
+						for j in 13:
+							pts.append(c + Vector3(0, 2.0, 0) + bs * (Vector3(cos(TAU * j / 12.0), 0, sin(TAU * j / 12.0)) * 0.8))
+							radii.append(0.035)
+						tube(pts, radii, 5, BLACK)
+			"cyclades":
+				if kind in ["house", "none"] and rng.randf() < 0.45:
+					dome(c, minf(mx.x - mn.x, mx.y - mn.y) * 0.3, RED)
+
+	## Horns of consecration at `at` (facing along x or z): a base, two horns
+	## curving up and out from it (tubes).
+	func horns(at: Vector3, along_x: bool) -> void:
+		var w := Vector3(1, 0, 0) if along_x else Vector3(0, 0, 1)
+		var t := Vector3(0, 0, 0.2) if along_x else Vector3(0.2, 0, 0)
+		box(at - w * 0.85 - t, at + w * 0.85 + t + Vector3(0, 0.28, 0), HORNS, false)
+		for s in [-1.0, 1.0]:
+			var pts: Array = []
+			var radii: Array = []
+			for k in 6:
+				var q := k / 5.0
+				pts.append(at + w * s * (0.45 + 0.22 * q * q) + Vector3(0, 0.24 + 0.85 * q, 0))
+				radii.append(lerpf(0.17, 0.05, q))
+			tube(pts, radii, 8, HORNS)
+
+	## A building of `storeys` from y0 put together from the building kit's
+	## pieces (BuildKit - the same pieces you build with) in the town's style -
+	## walk in: its footprint whole 4 m cells within mn..mx (held to its door's
+	## side), a floor, walls round each storey with a doorway on side `door` (0
+	## -x, 1 +x, 2 -z, 3 +z; -1 none) at `door_at` along it and windows, `rooms`:
+	## partitions across its length with doorways, upper floors with stairs up to
+	## them in a corner cell, a flat roof; a low parapet, the empire's crown on it
+	## (horns, shields, a gold band...), its furniture (`kind`). Its roof's height.
+	func block(mn: Vector2, mx: Vector2, storeys: int, y0 := 0.0, door := -1, roof_horns := true, rooms := false, kind := "house", door_at := 0.5, arches: Array = []) -> float:
+		var C := BuildKit.CELL
+		var nx := maxi(1, floori((mx.x - mn.x + 1.0) / C))
+		var nz := maxi(1, floori((mx.y - mn.y + 1.0) / C))
+		var ox := mn.x if door == 0 else (mx.x - nx * C if door == 1 else (mn.x + mx.x - nx * C) * 0.5)
+		var oz := mn.y if door == 2 else (mx.y - nz * C if door == 3 else (mn.y + mx.y - nz * C) * 0.5)
+		mn = Vector2(ox, oz)
+		mx = mn + Vector2(nx * C, nz * C)
+		if nx == 1 and nz == 1:
+			storeys = 1   # (no room for stairs)
+		var base := y0 + FLOOR
+		var top := base + storeys * BuildKit.WALL_H
+		var at := func(i: float, j: float, y: float) -> Vector3:
+			return Vector3(mn.x + i * C, y, mn.y + j * C)
+		var stair_r := 0 if nz >= 2 else 3   # (up along +z - or +x in a one-cell-deep block)
+		var dlen := nz if door < 2 else nx
+		var dcell := clampi(roundi(door_at * (dlen - 1)), 0, dlen - 1)
+		if storeys > 1 and dcell == 0 and dlen > 1 and door in [0, 2]:
+			dcell = 1   # (not into the stairs' side)
+		var pcs := []
+		var pc := func(t: String, p: Vector3, r: int) -> void:
+			pcs.append({"t": t, "p": [p.x, p.y, p.z], "r": r, "m": 1, "s": emp, "c": 0})
+		var o3 := BuildKit.WALL_T * 0.5   # (the slabs out to the walls' outer faces: no slit round it between its storeys)
+		for st in storeys + 1:   # (its floors and its roof: the kit's slabs, one a storey - the stairwell's cell left open)
+			var y := base + st * BuildKit.WALL_H
+			var sl: int = ROOF if st == storeys else PALE
+			var a0: Vector3 = at.call(0, 0, y) - Vector3(o3, 0, o3)
+			var a1: Vector3 = at.call(nx, nz, y) + Vector3(o3, 0, o3)
+			if st == 0 or st == storeys:
+				box(Vector3(a0.x, y - BuildKit.SLAB, a0.z), a1, sl, true, 2 if st == 0 else 0)
+			elif stair_r == 0:
+				box(Vector3(a0.x + o3 + C, y - BuildKit.SLAB, a0.z), a1, sl)
+				box(Vector3(a0.x, y - BuildKit.SLAB, a0.z + o3 + C), Vector3(a0.x + o3 + C, y, a1.z), sl)
+			else:
+				box(Vector3(a0.x, y - BuildKit.SLAB, a0.z + o3 + C), a1, sl)
+				box(Vector3(a0.x + o3 + C, y - BuildKit.SLAB, a0.z), Vector3(a1.x, y, a0.z + o3 + C), sl)
+			if st > 0 and st < storeys:   # (the stairwell's cell open, but not under its outer walls: their floor line closed)
+				box(Vector3(a0.x, y - BuildKit.SLAB, a0.z), Vector3(a0.x + o3 * 2.0, y, a0.z + o3 + C), sl)
+				box(Vector3(a0.x, y - BuildKit.SLAB, a0.z), Vector3(a0.x + o3 + C, y, a0.z + o3 * 2.0), sl)
+		for st in storeys:
+			var y := base + st * BuildKit.WALL_H
+			if st < storeys - 1:
+				pc.call("stairs", at.call(0.5, 0.5, y), stair_r)
+			for side in 4:
+				var n := nz if side < 2 else nx
+				for k in n:
+					var e: Vector3
+					var r: int
+					match side:
+						0: e = at.call(0, k + 0.5, y); r = 9
+						1: e = at.call(nx, k + 0.5, y); r = 3
+						2: e = at.call(k + 0.5, 0, y); r = 6
+						_: e = at.call(k + 0.5, nz, y); r = 0
+					var t := "wall"
+					if st == 0 and side == door and k == dcell:
+						t = "doorway"
+					elif st == 0 and side == door and k in arches:
+						t = "arch"   # (a warehouse's loading arches)
+					elif rng.randf() < (0.4 if st > 0 else 0.25) and not (st < storeys - 1 and k == 0 and side in [0, 2]):
+						t = "window"
+					pc.call(t, e, r)
+			if rooms:   # (partitions every two cells along its length, a doorway in each)
+				var along_x := nx >= nz
+				var L := nx if along_x else nz
+				var W := nz if along_x else nx
+				for cut in range(2, L, 2):
+					for k in W:
+						var e2: Vector3 = at.call(cut, k + 0.5, y) if along_x else at.call(k + 0.5, cut, y)
+						pc.call("doorway" if k == W / 2 else "wall", e2, 3 if along_x else 0)
+		for q: Dictionary in pcs:
+			var res := BuildKit.emit(self, q, false, false)
+			for so in res["solids"]:
+				solids.append(so)
+		for pt in BuildPlan.new(pcs, false).posts():
+			var lb := Builder.new()
+			lb.rng.seed = rng.randi()
+			BuildKit.post(lb, Vector3(0, (pt[0] as Vector3).y, 0), float(pt[1]), int(pt[2]), emp)
+			BuildKit.merge(self, lb, int(pt[4]), pt[0])   # (no block of its own: the walls either side, merged, cover it)
+		if door >= 0:
+			var dp: Vector3 = [at.call(0, dcell + 0.5, base), at.call(nx, dcell + 0.5, base), at.call(dcell + 0.5, 0, base), at.call(dcell + 0.5, nz, base)][door]
+			doors.append([dp, [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK][door]])
+		# Outside the walls (their faces half a wall out from the cells' edges): the parapet, the beams' ends, the crown.
+		var o := Vector2(BuildKit.WALL_T * 0.5, BuildKit.WALL_T * 0.5)
+		ring(mn - o, mx + o, top, top + 0.5, 0.25, ROOF)   # (the parapet - low: stepped over)
+		if kind in ["wing", "throne"]:
+			_beam_ends(mn - o, mx + o, top - BuildKit.SLAB - 0.62)
+		_furnish(mn, mx, base, storeys, kind)
+		if roof_horns or emp in ["sparta", "mycenae"]:
+			_crown(mn - o, mx + o, base, top, kind)
+		return top
+
+
+	## The palace's frieze: the round ends of its roof beams in a row round
+	## the top of its walls, under the cornice.
+	func _beam_ends(mn: Vector2, mx: Vector2, y: float) -> void:
+		var o := 0.06
+		var sides := [[Vector3(mn.x, y, mn.y - o), Vector3(1, 0, 0), mx.x - mn.x, Vector3(0, 0, -1)],
+			[Vector3(mn.x, y, mx.y + o), Vector3(1, 0, 0), mx.x - mn.x, Vector3(0, 0, 1)],
+			[Vector3(mn.x - o, y, mn.y), Vector3(0, 0, 1), mx.y - mn.y, Vector3(-1, 0, 0)],
+			[Vector3(mx.x + o, y, mn.y), Vector3(0, 0, 1), mx.y - mn.y, Vector3(1, 0, 0)]]
+		for sd in sides:
+			var n := int((sd[2] - 0.6) / 0.62)
+			for i in n:
+				disc(sd[0] + sd[1] * (0.3 + (sd[2] - 0.6) * (i + 0.5) / n), sd[3], 0.13, 0.12, WOOD, 7)
+
+	## A band round the outside of the walls (out `o`), y0..y1: four boxes, none inside.
+	func ring(mn: Vector2, mx: Vector2, y0: float, y1: float, o: float, slot: int) -> void:
+		box(Vector3(mn.x - o, y0, mn.y - o), Vector3(mx.x + o, y1, mn.y), slot, false)
+		box(Vector3(mn.x - o, y0, mx.y), Vector3(mx.x + o, y1, mx.y + o), slot, false)
+		box(Vector3(mn.x - o, y0, mn.y), Vector3(mn.x, y1, mx.y), slot, false)
+		box(Vector3(mx.x, y0, mn.y), Vector3(mx.x + o, y1, mx.y), slot, false)
+
+	## What's in it: a house's hearth, bench, jars and beds upstairs; a palace
+	## wing's benches and jars - the throne room's throne; a shrine's altar.
+	func _furnish(mn: Vector2, mx: Vector2, y0: float, storeys: int, kind: String) -> void:
+		var T := WALL_T + 0.05
+		var c := (mn + mx) * 0.5
+		match kind:
+			"house":
+				box(Vector3(c.x - 0.6, y0, mx.y - T - 1.0), Vector3(c.x + 0.6, y0 + 0.5, mx.y - T), STONE)          # (the hearth)
+				box(Vector3(c.x - 0.25, y0 + 0.5, mx.y - T - 0.6), Vector3(c.x + 0.25, y0 + 0.55, mx.y - T - 0.4), RED, false)
+				box(Vector3(mx.x - T - 0.5, y0, mn.y + T + 1.0), Vector3(mx.x - T, y0 + 0.45, mx.y - T - 1.5), WOOD)  # (a bench)
+				_jar(Vector3(mx.x - T - 0.6, y0, mx.y - T - 0.6))
+				if storeys > 1:
+					var ys := y0 + BuildKit.WALL_H
+					box(Vector3(mx.x - T - 1.0, ys, mx.y - T - 2.2), Vector3(mx.x - T, ys + 0.45, mx.y - T), WOOD)     # (a bed)
+					box(Vector3(mx.x - T - 0.95, ys + 0.45, mx.y - T - 2.15), Vector3(mx.x - T - 0.05, ys + 0.55, mx.y - T - 0.05), PALE, false)
+			"wing":
+				box(Vector3(mn.x + T, y0, mn.y + T + (BuildKit.CELL if storeys > 1 else 1.0)), Vector3(mn.x + T + 0.5, y0 + 0.45, mx.y - T - 1.0), STONE)
+				for k in 3:
+					_jar(Vector3(mx.x - T - 0.6, y0, mn.y + T + 1.0 + k * 1.3))
+			"throne":
+				# The throne against the back wall, gypsum, benches either side, griffins painted behind it.
+				var b := Vector3(mn.x + T, y0, c.y)
+				box(b + Vector3(0, 0, -0.5), b + Vector3(0.7, 0.5, 0.5), PALE)
+				box(b + Vector3(0, 0.5, -0.5), b + Vector3(0.15, 1.6, 0.5), PALE)
+				for sd in [-1.0, 1.0]:
+					box(b + Vector3(0, 0, 0.9 * sd), b + Vector3(0.5, 0.45, 3.5 * sd), STONE)
+					box(Vector3(mn.x + BuildKit.WALL_T * 0.5, y0 + 1.0, c.y + 0.7 * sd), Vector3(mn.x + BuildKit.WALL_T * 0.5 + 0.03, y0 + 2.4, c.y + 3.0 * sd), FRESCO, false)
+			"shrine":
+				box(Vector3(c.x - 0.8, y0, c.y - 0.5), Vector3(c.x + 0.8, y0 + 1.0, c.y + 0.5), HORNS)
+				_sacred(Vector3(c.x, y0 + 1.0, c.y))
+			"logistics":
+				_warehouse(mn, mx, y0)
+
+	## Steps from `at` along `dir` (unit x or z), `n` of them, rising `rise`
+	## each, `w` wide - each a block you walk up onto.
+	func stairs(at: Vector3, dir: Vector3, n: int, w: float, rise := 0.4, run := 0.55) -> void:
+		var side := Vector3(dir.z, 0, dir.x).abs() * w * 0.5
+		for i in n:
+			var p := at + dir * (i * run)
+			var q := p + dir * run
+			var mn := Vector3(minf(p.x, q.x), at.y, minf(p.z, q.z)) - side
+			var mx := Vector3(maxf(p.x, q.x), at.y + (i + 1) * rise, maxf(p.z, q.z)) + side
+			box(mn, mx, STONE)
+
+	## The palace: wings round a court 36 x 24, a colonnade, a gateway, stairs.
+	func palace(c: Vector3) -> void:
+		var cx := 18.0
+		var cz := 12.0
+		taken.append(Rect2(c.x - cx - 18, c.z - cz - 18, (cx + 18) * 2, (cz + 18) * 2))
+		box(Vector3(c.x - cx, -0.3, c.z - cz), Vector3(c.x + cx, 0.08, c.z + cz), PALE, false)   # (the court's gypsum)
+		# West wing: three storeys, stepped; the colonnade before it.
+		# (blocks that would touch stand 0.6 m apart: their cornices meet, never overlap)
+		var west := [[Vector2(-cx - 16, -cz - 14), Vector2(-cx, -4.3), 3, "throne", 0.85], [Vector2(-cx - 16, -3.7), Vector2(-cx, cz + 14), 2, "wing", 0.3]]
+		for wg in west:
+			block(wg[0] + Vector2(c.x, c.z), wg[1] + Vector2(c.x, c.z), wg[2], 0.0, 1, true, true, wg[3], wg[4])
+		for i in 6:
+			column(Vector3(c.x - cx + 2.6, 0.08, c.z - cz + 2.0 + i * 4.0), STOREY)
+		box(Vector3(c.x - cx, STOREY, c.z - cz), Vector3(c.x - cx + 3.6, STOREY + 0.45, c.z + cz), TRIM, false)
+		# East wing: two storeys; north and south wings, a gap for the way in.
+		block(Vector2(c.x + cx, c.z - cz - 14), Vector2(c.x + cx + 14, c.z + cz + 14), 2, 0.0, 0, true, true, "wing")
+		block(Vector2(c.x - cx + 0.6, c.z - cz - 14), Vector2(c.x - 4, c.z - cz), 2, 0.0, 3, true, true, "wing")
+		block(Vector2(c.x + 4, c.z - cz - 14), Vector2(c.x + cx - 0.6, c.z - cz), 2, 0.0, 3, true, true, "wing")
+		var s_top := block(Vector2(c.x - cx + 0.6, c.z + cz), Vector2(c.x - 5, c.z + cz + 14), 1, 0.0, 2, true, false, "wing", 0.2)
+		block(Vector2(c.x + 5, c.z + cz), Vector2(c.x + cx - 0.6, c.z + cz + 14), 1, 0.0, 2, true, false, "wing")
+		# The gateways (north and south): columns and a lintel.
+		for z in [c.z + cz + 7.0, c.z - cz - 7.0]:
+			for x in [c.x - 2.0, c.x + 2.0]:
+				column(Vector3(x, 0, z), STOREY)
+		box(Vector3(c.x - 5, STOREY, c.z + cz), Vector3(c.x + 5, STOREY + 0.6, c.z + cz + 14), TRIM, false)
+		# The grand staircase: from the court up onto the south wing's roof.
+		stairs(Vector3(c.x - 6.5, 0.08, c.z + cz - 5.6), Vector3(0, 0, 1), 10, 3.0, (s_top - 0.08) / 10.0, 0.56)
+		# The altar in the court, with horns.
+		box(Vector3(c.x - 1.2, 0, c.z - 1.2), Vector3(c.x + 1.2, 1.0, c.z + 1.2), HORNS)
+		_sacred(Vector3(c.x, 1.0, c.z))
+		for p in [Vector3(c.x + 8, 0, c.z + 6), Vector3(c.x - 8, 0, c.z - 6), Vector3(c.x + 10, 0, c.z - 8), Vector3(c.x - 10, 0, c.z + 8)]:
+			spots.append(p)
+		spots.append(Vector3(c.x, 0, c.z + cz + 20))
+		spots.append(Vector3(c.x, 0, c.z - cz - 20))
+
+	## Its streets (TownStreets): paved, a little over the square - the people's spots along them.
+	func streets(kind: String) -> void:
+		for st in TownStreets.pieces(kind, emp):
+			var r: Rect2 = st["r"]
+			box(Vector3(r.position.x, -0.3, r.position.y), Vector3(r.end.x, 0.075, r.end.y), STONE, false, 2)
+			var ax: int = st["along"]
+			var n := maxi(1, int(r.size[ax] / 14.0))
+			for k in n:
+				var t := (k + 0.5) / n
+				var p := Vector2(r.position.x + r.size.x * t, r.get_center().y) if ax == 0 else Vector2(r.get_center().x, r.position.y + r.size.y * t)
+				spots.append(Vector3(p.x, 0, p.y))
+
+	## Houses on the lots of each block between the streets (TownStreets.cells),
+	## round what's taken (the palace, the shrine, the storehouse) - their doors
+	## onto a street where the lot has one.
+	func blocks(kind: String) -> void:
+		for cell in TownStreets.cells(kind, emp):
+			var r: Rect2 = cell["r"]
+			var sides: Array = cell["sides"]
+			var nx := mini(maxi(1, ceili((r.size.x + 2.0) / 15.0)), floori((r.size.x + 2.0) / 8.5))
+			var nz := mini(maxi(1, ceili((r.size.y + 2.0) / 15.0)), floori((r.size.y + 2.0) / 8.5))
+			if nx < 1 or nz < 1:
+				continue
+			var lw := (r.size.x - (nx - 1) * 2.0) / nx
+			var ld := (r.size.y - (nz - 1) * 2.0) / nz
+			for i in nx:
+				for j in nz:
+					var lot := Rect2(r.position.x + i * (lw + 2.0), r.position.y + j * (ld + 2.0), lw, ld)
+					if taken.any(func(t: Rect2): return t.intersects(lot.grow(1.5))):
+						continue
+					var ways: Array = []
+					if i == 0 and sides[0]:
+						ways.append(0)
+					if i == nx - 1 and sides[1]:
+						ways.append(1)
+					if j == 0 and sides[2]:
+						ways.append(2)
+					if j == nz - 1 and sides[3]:
+						ways.append(3)
+					var door: int = ways[rng.randi() % ways.size()] if not ways.is_empty() else rng.randi() % 4
+					if rng.randf() < 0.86:
+						_house(lot, door)
+					else:
+						_garden(lot)
+
+	func _house(r: Rect2, door := -1) -> void:
+		if door < 0:
+			door = rng.randi() % 4
+		var w := rng.randf_range(6.0, r.size.x)
+		var d := rng.randf_range(6.0, r.size.y)
+		var mn := r.position + Vector2(rng.randf() * (r.size.x - w), rng.randf() * (r.size.y - d))
+		match door:   # (its front on the lot's street side)
+			0: mn.x = r.position.x
+			1: mn.x = r.end.x - w
+			2: mn.y = r.position.y
+			3: mn.y = r.end.y - d
+		var mx := mn + Vector2(w, d)
+		var st := 1 if rng.randf() < 0.45 else (2 if rng.randf() < 0.8 else 3)
+		var top := block(mn, mx, st, 0.0, door)
+		# A smaller storey on part of it, now and then; or a pergola on the roof.
+		if st < 3 and rng.randf() < 0.35:
+			block(mn + Vector2(0.5, 0.5), mn + Vector2(w * 0.5, d * 0.6), 1, top, -1, false, false, "none")
+		elif rng.randf() < 0.3:
+			for k in 4:
+				var p := Vector3(mx.x - 0.6 - (k % 2) * minf(3.0, w - 1.5), top, mx.y - 0.6 - (k / 2) * minf(3.0, d - 1.5))
+				box(p - Vector3(0.12, 0, 0.12), p + Vector3(0.12, 2.4, 0.12), WOOD, false)
+			box(Vector3(mx.x - 0.8 - minf(3.0, w - 1.5), top + 2.4, mx.y - 0.8 - minf(3.0, d - 1.5)), Vector3(mx.x - 0.4, top + 2.55, mx.y - 0.4), WOOD, false)
+
+	## A garden: storage jars and a low wall.
+	func _garden(r: Rect2) -> void:
+		box(Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0.9, r.position.y + 0.4), STONE)
+		for k in rng.randi_range(2, 5):
+			_jar(Vector3(r.position.x + rng.randf_range(1.0, r.size.x - 1.0), 0, r.position.y + rng.randf_range(1.5, r.size.y - 1.0)))
+
+	## A pithos: a storage jar on the lathe, its rope bands (the trim).
+	func _jar(at: Vector3) -> void:
+		var h := rng.randf_range(1.1, 1.6)
+		var R := h * 0.34
+		var pr: Array = [Vector2(R * 0.45, 0.0), Vector2(R * 0.8, h * 0.18), Vector2(R, h * 0.42), Vector2(R * 0.96, h * 0.58),
+			Vector2(R * 0.75, h * 0.8), Vector2(R * 0.5, h * 0.9), Vector2(R * 0.52, h * 0.95), Vector2(R * 0.62, h)]
+		lathe(at, pr, 10, [JAR, JAR, TRIM, JAR, JAR, JAR, TRIM], false)
+		solids.append(AABB(at - Vector3(R, 0, R), Vector3(R * 2.0, h, R * 2.0)))
+
+	## What stands on an altar: the Minoans' horns; Athens' and Ionia's gold
+	## tripod bowl; Sparta's shield on a post; Mycenae's gold mask; the
+	## Cyclades' marble figure.
+	func _sacred(at: Vector3) -> void:
+		match emp:
+			"athens", "ionia":
+				lathe(at, [Vector2(0.12, 0.0), Vector2(0.08, 0.5), Vector2(0.4, 0.7), Vector2(0.44, 0.85)], 10, TRIM if emp == "athens" else BLACK)
+			"sparta":
+				box(at - Vector3(0.08, 0, 0.08), at + Vector3(0.08, 1.4, 0.08), WOOD, false)
+				shield(at + Vector3(0, 1.1, 0.1), Vector3(0, 0, 1), 0.5)
+				shield(at + Vector3(0, 1.1, -0.1), Vector3(0, 0, -1), 0.5)
+			"mycenae":
+				box(at - Vector3(0.06, 0, 0.06), at + Vector3(0.06, 0.9, 0.06), WOOD, false)
+				lathe(at + Vector3(0, 0.9, 0), [Vector2(0.0, 0.0), Vector2(0.22, 0.12), Vector2(0.3, 0.4), Vector2(0.24, 0.66), Vector2(0.0, 0.74)], 10, BLACK)
+			"cyclades":
+				_figure(at, 1.0)
+			_:
+				horns(at, true)
+
+	## A Cycladic figure: marble, tall and flat - legs, a body with folded arms, a long tilted head.
+	func _figure(at: Vector3, k: float) -> void:
+		box(at + Vector3(-0.16, 0, -0.08) * k, at + Vector3(0.16, 0.7, 0.08) * k, PALE, false)
+		box(at + Vector3(-0.24, 0.7, -0.09) * k, at + Vector3(0.24, 1.3, 0.09) * k, PALE, false)
+		box(at + Vector3(-0.25, 0.92, -0.1) * k, at + Vector3(0.25, 1.0, 0.1) * k, STONE, false)
+		box(at + Vector3(-0.07, 1.3, -0.06) * k, at + Vector3(0.07, 1.45, 0.06) * k, PALE, false)
+		lathe(at + Vector3(0, 1.45, 0) * k, [Vector2(0.09 * k, 0.0), Vector2(0.15 * k, 0.14 * k), Vector2(0.15 * k, 0.36 * k), Vector2(0.1 * k, 0.46 * k)], 8, PALE)
+
+	## A shrine, the empire's way: the Minoans' three rooms (the middle tallest,
+	## columns before it, horns); Athens' and Ionia's temple - a cella in a
+	## ring of columns under a tiled gable; Mycenae's tholos - a beehive dome,
+	## a passage in to its door; the Cyclades' domed chapel, a marble figure
+	## before it; Sparta's plain hall hung with shields.
+	func shrine(c: Vector3) -> void:
+		taken.append(TownStreets.shrine_rect(c))
+		match emp:
+			"athens", "ionia":
+				for k in 3:   # (the stepped platform)
+					box(Vector3(c.x - 11 + k * 0.5, k * 0.3, c.z - 7 + k * 0.5), Vector3(c.x + 11 - k * 0.5, (k + 1) * 0.3, c.z + 8 - k * 0.5), STONE)
+				var y := 0.9
+				block(Vector2(c.x - 6.5, c.z - 4), Vector2(c.x + 6.5, c.z + 4.5), 1, y, 3, false, false, "shrine")
+				var h := STOREY + 0.5
+				for i in 7:   # (the peristyle: columns down both long sides, across both ends)
+					var x := c.x - 9.0 + i * 3.0
+					column(Vector3(x, y, c.z - 5.6), h, 0.36)
+					column(Vector3(x, y, c.z + 6.4), h, 0.36)
+				for z in [c.z - 2.6, c.z + 0.4, c.z + 3.4]:
+					column(Vector3(c.x - 9.0, y, z), h, 0.36)
+					column(Vector3(c.x + 9.0, y, z), h, 0.36)
+				box(Vector3(c.x - 9.8, y + h, c.z - 6.4), Vector3(c.x + 9.8, y + h + 0.5, c.z + 7.2), PALE, false)      # (the architrave)
+				ring(Vector2(c.x - 9.8, c.z - 6.4), Vector2(c.x + 9.8, c.z + 7.2), y + h + 0.5, y + h + 1.0, 0.02, FRESCO)  # (the frieze)
+				box(Vector3(c.x - 10.1, y + h + 1.0, c.z - 6.7), Vector3(c.x + 10.1, y + h + 1.2, c.z + 7.5), TRIM, false)
+				gable(Vector2(c.x - 10.1, c.z - 6.7), Vector2(c.x + 10.1, c.z + 7.5), y + h + 1.2, 2.6)
+			"mycenae":
+				# The tholos: a beehive of stone on a round wall, the passage to its door.
+				var at := Vector3(c.x, 0, c.z - 1.0)
+				var R := 6.0
+				var prof: Array = [Vector2(R, 0.0), Vector2(R, 2.0)]
+				for k in 9:
+					var a := PI * 0.5 * (k + 1) / 9.0
+					prof.append(Vector2(R * cos(a), 2.0 + 7.5 * sin(a)))
+				lathe(at, prof, 20, STONE, false)
+				lathe(at, [Vector2(0.9, 9.5), Vector2(0.5, 10.1), Vector2(0.0, 10.3)], 10, BLACK, false)
+				solids.append(AABB(at - Vector3(R * 0.8, 0, R * 0.8), Vector3(R * 1.6, 8.0, R * 1.6)))
+				for sx in [-1.0, 1.0]:   # (the passage's walls, stepping down outward)
+					box(Vector3(c.x + sx * 1.6, 0, c.z + 4.6), Vector3(c.x + sx * 2.6, 3.6, c.z + 8.0), STONE)
+					box(Vector3(c.x + sx * 1.6, 0, c.z + 8.0), Vector3(c.x + sx * 2.6, 2.2, c.z + 10.0), STONE)
+				box(Vector3(c.x - 1.5, 0, c.z + 4.2), Vector3(c.x + 1.5, 3.2, c.z + 4.7), DARK)                          # (the doorway, dark)
+				box(Vector3(c.x - 2.2, 3.2, c.z + 4.3), Vector3(c.x + 2.2, 3.8, c.z + 4.9), STONE, false)                 # (its great lintel)
+				quad(Vector3(c.x - 1.6, 3.8, c.z + 4.92), Vector3(c.x + 1.6, 3.8, c.z + 4.92), Vector3(c.x, 5.6, c.z + 4.92), Vector3(c.x, 5.6, c.z + 4.92),
+					Vector3(0, 0, 1), Color(RED / 255.0, rng.randf(), 0.0))
+				lathe(at + Vector3(0, 2.0, 0), [Vector2(R + 0.06, 0.0), Vector2(R + 0.06, 0.22)], 20, TRIM, false)        # (a gold band round it)
+			"cyclades":
+				box(Vector3(c.x - 8, 0, c.z - 6), Vector3(c.x + 8, 0.4, c.z + 7), STONE)
+				var t2 := block(Vector2(c.x - 5, c.z - 5), Vector2(c.x + 5, c.z + 2), 1, 0.4, 3, false, false, "shrine")
+				dome(Vector3(c.x, t2 + 0.5, c.z - 1.5), 3.4, RED)
+				_figure(Vector3(c.x - 3.6, 0.4, c.z + 4.6), 2.2)
+				_figure(Vector3(c.x + 3.6, 0.4, c.z + 4.6), 2.2)
+				for x in [-6.5, 6.5]:
+					column(Vector3(c.x + x, 0.4, c.z + 4.0), STOREY)
+			"sparta":
+				box(Vector3(c.x - 11, 0, c.z - 6), Vector3(c.x + 11, 0.6, c.z + 8), STONE)
+				block(Vector2(c.x - 8, c.z - 5), Vector2(c.x + 8, c.z + 1), 1, 0.6, 3, false, false, "shrine")
+				for x in [-6.0, -2.0, 2.0, 6.0]:
+					column(Vector3(c.x + x, 0.6, c.z + 4), STOREY)
+				box(Vector3(c.x - 8.4, 0.6 + STOREY, c.z + 1), Vector3(c.x + 8.4, 0.6 + STOREY + 0.5, c.z + 5), PALE, false)
+				gable(Vector2(c.x - 8.4, c.z - 5.2), Vector2(c.x + 8.4, c.z + 5.0), 0.6 + STOREY + 0.5, 1.8)
+			_:
+				box(Vector3(c.x - 11, 0, c.z - 6), Vector3(c.x + 11, 0.6, c.z + 8), STONE)
+				block(Vector2(c.x - 9, c.z - 5), Vector2(c.x - 3.6, c.z + 1), 1, 0.6, -1, false, false, "none")
+				var t := block(Vector2(c.x - 3, c.z - 5), Vector2(c.x + 3, c.z + 1), 2, 0.6, 3, false, false, "shrine")
+				block(Vector2(c.x + 3.6, c.z - 5), Vector2(c.x + 9, c.z + 1), 1, 0.6, -1, false, false, "none")
+				horns(Vector3(c.x, t, c.z - 2), true)
+				horns(Vector3(c.x - 6, 0.6 + STOREY, c.z - 2), true)
+				horns(Vector3(c.x + 6, 0.6 + STOREY, c.z - 2), true)
+				for x in [-7.0, -2.0, 2.0, 7.0]:
+					column(Vector3(c.x + x, 0.6, c.z + 4), STOREY)
+				box(Vector3(c.x - 9, 0.6 + STOREY, c.z + 1), Vector3(c.x + 9, 0.6 + STOREY + 0.4, c.z + 5), TRIM, false)
+		stairs(Vector3(c.x - 3, 0, c.z + 9.6), Vector3(0, 0, -1), 2, 6.0, 0.3, 0.8)
+		spots.append(Vector3(c.x, 0, c.z + 12))
+
+	## A city's logistics house (CosmosTown.LOGISTICS): a warehouse 16 x 24 m by the
+	## landing field - its doorway and two loading arches on the field's side (+x),
+	## the empire's sign board over the door, the couriers' parcels stored in it
+	## as a station's port stores its cargo.
+	func logistics(c: Vector3) -> void:
+		taken.append(TownStreets.logistics_rect(c))
+		var mn := Vector2(c.x - 8.0, c.z - 12.0)
+		var mx := Vector2(c.x + 8.0, c.z + 12.0)
+		var top := block(mn, mx, 1, 0.0, 1, false, false, "logistics", 0.4, [4, 5])
+		var y := FLOOR + BuildKit.WALL_H
+		box(Vector3(mx.x + 0.15, y - 0.75, c.z - 3.4), Vector3(mx.x + 0.32, y - 0.2, c.z - 0.6), TRIM, false)    # (the sign board over the door)
+		box(Vector3(mx.x + 0.3, y - 0.66, c.z - 3.2), Vector3(mx.x + 0.36, y - 0.29, c.z - 0.8), RED, false)
+		disc(Vector3(mx.x + 0.37, y - 0.475, c.z - 2.0), Vector3.RIGHT, 0.15, 0.03, TRIM, 10)
+		# Its lantern: a long raised roof along its middle, louvred (dark slits) - a warehouse's, seen from across the town.
+		var lx := 3.2
+		box(Vector3(c.x - lx, top, mn.y + 1.5), Vector3(c.x + lx, top + 1.5, mx.y - 1.5), WALL)
+		for sd in [-1.0, 1.0]:
+			var z := mn.y + 2.4
+			while z < mx.y - 2.6:
+				box(Vector3(c.x + sd * lx - 0.03, top + 0.45, z), Vector3(c.x + sd * lx + 0.03, top + 1.15, z + 1.3), DARK, false)
+				z += 1.9
+		box(Vector3(c.x - lx - 0.3, top + 1.5, mn.y + 1.2), Vector3(c.x + lx + 0.3, top + 1.75, mx.y - 1.2), ROOF)
+		ring(Vector2(c.x - lx, mn.y + 1.5), Vector2(c.x + lx, mx.y - 1.5), top + 1.3, top + 1.5, 0.04, FRESCO)
+		# The awning over its loading arches, on brackets out from the wall.
+		var a0 := c.z + 2.3
+		var a1 := mx.y - 0.4
+		box(Vector3(mx.x + 0.15, y - 0.05, a0), Vector3(mx.x + 2.2, y + 0.12, a1), WOOD, false)
+		box(Vector3(mx.x + 2.05, y - 0.35, a0), Vector3(mx.x + 2.25, y + 0.12, a1), RED, false)
+		var bz := a0 + 0.2
+		while bz < a1:
+			box(Vector3(mx.x + 0.15, y - 0.9, bz - 0.08), Vector3(mx.x + 0.35, y - 0.05, bz + 0.08), WOOD, false)
+			box(Vector3(mx.x + 0.35, y - 0.25, bz - 0.06), Vector3(mx.x + 2.05, y - 0.05, bz + 0.06), WOOD, false)
+			bz += 2.15
+		for z in [c.z + 4.0, c.z + 10.0]:   # (a stone step before each loading arch, worn by the carts)
+			box(Vector3(mx.x + 0.15, 0.0, z - 1.6), Vector3(mx.x + 1.1, FLOOR, z + 1.6), STONE)
+		spots.append(Vector3(mx.x + 1.6, 0, c.z - 2.0))   # (before its door, its first arch: the couriers' way in)
+		spots.append(Vector3(mx.x + 1.6, 0, c.z + 6.0))
+
+	## Its inside: the clerk's counter by the door (a ledger and its bronze scales on it),
+	## racks of crates and amphorae in rows, jars along the back wall, the pallet inside
+	## the loading arch where the parcels come in (CosmosLandingField stacks them), crates stacked by it.
+	func _warehouse(mn: Vector2, mx: Vector2, y0: float) -> void:
+		box(Vector3(mn.x + 10.9, y0, mn.y + 3.6), Vector3(mn.x + 11.6, y0 + 1.02, mn.y + 8.4), STONE)            # (the counter)
+		box(Vector3(mn.x + 10.8, y0 + 1.02, mn.y + 3.5), Vector3(mn.x + 11.7, y0 + 1.1, mn.y + 8.5), WOOD, false)
+		box(Vector3(mn.x + 11.0, y0 + 1.1, mn.y + 5.2), Vector3(mn.x + 11.45, y0 + 1.16, mn.y + 5.9), PALE, false)   # (the ledger)
+		box(Vector3(mn.x + 11.15, y0 + 1.1, mn.y + 6.9), Vector3(mn.x + 11.3, y0 + 1.5, mn.y + 7.05), TRIM, false)  # (the scales' post, its beam, its pans)
+		box(Vector3(mn.x + 11.1, y0 + 1.5, mn.y + 6.55), Vector3(mn.x + 11.35, y0 + 1.54, mn.y + 7.4), TRIM, false)
+		for dz in [6.6, 7.35]:
+			box(Vector3(mn.x + 11.05, y0 + 1.3, mn.y + dz - 0.14), Vector3(mn.x + 11.4, y0 + 1.33, mn.y + dz + 0.14), TRIM, false)
+		for k in 3:   # (the racks: rows along it)
+			_rack(mn.x + 1.0, mn.x + 8.5, mn.y + 12.5 + k * 4.5, y0)
+		var x := mn.x + 2.0
+		while x < mn.x + 9.0:   # (big jars along the back wall, behind the counter)
+			_jar(Vector3(x, y0, mn.y + 0.9))
+			x += 1.45
+		box(Vector3(mx.x - 4.0, y0, mn.y + 17.0), Vector3(mx.x - 1.8, y0 + 0.14, mn.y + 19.2), WOOD)   # (the pallet: PALLET)
+		for i in 2:   # (crates waiting by the far arch)
+			for j in 2:
+				var a := Vector3(mx.x - 2.5 + j * 0.85, y0 + i * 0.7, mn.y + 21.6 + (i % 2) * 0.1)
+				_crate(a, Vector3(0.75, 0.68, 0.8), false)
+		_crate(Vector3(mx.x - 2.1, y0, mn.y + 23.2), Vector3(0.8, 0.7, 0.75), true)
+
+	## A crate: its boards (wood), a dark band round its middle, its lid. Foot's middle at `at`.
+	func _crate(at: Vector3, sz: Vector3, solid: bool) -> void:
+		var h := sz * 0.5
+		var raw := rng.randf() < 0.6   # (new boards, pale - or old, dark)
+		box(at - Vector3(h.x, 0, h.z), at + Vector3(h.x, sz.y, h.z), STONE if raw else WOOD, solid)
+		box(at + Vector3(-h.x - 0.02, sz.y * 0.42, -h.z - 0.02), at + Vector3(h.x + 0.02, sz.y * 0.56, h.z + 0.02), WOOD if raw else BLACK, false, 3)
+		box(at + Vector3(-h.x + 0.05, sz.y, -h.z + 0.05), at + Vector3(h.x - 0.05, sz.y + 0.03, h.z - 0.05), TRIM, false, 2)
+
+	## An amphora: its foot, its belly, its neck and lip (the lathe) - on a shelf.
+	func _amphora(at: Vector3, h: float) -> void:
+		var R := h * 0.24
+		lathe(at, [Vector2(R * 0.25, 0.0), Vector2(R * 0.75, h * 0.2), Vector2(R, h * 0.45), Vector2(R * 0.8, h * 0.66), Vector2(R * 0.32, h * 0.8),
+			Vector2(R * 0.3, h * 0.94), Vector2(R * 0.42, h)], 8, [JAR, JAR, JAR, TRIM, JAR, JAR], false)
+
+	## A rack of shelves from x0 to x1 along z = zc (0.9 m deep, 2.6 high): posts, three
+	## shelves, crates and amphorae on them - one solid for the lot.
+	func _rack(x0: float, x1: float, zc: float, y0: float) -> void:
+		var d := 0.45
+		var xm := (x0 + x1) * 0.5
+		for px in [x0, xm, x1]:
+			for pz in [zc - d, zc + d]:
+				box(Vector3(px - 0.05, y0, pz - 0.05), Vector3(px + 0.05, y0 + 2.6, pz + 0.05), WOOD, false)
+		for sh in 3:
+			var y: float = y0 + 0.12 + sh * 0.86
+			box(Vector3(x0 - 0.05, y, zc - d), Vector3(x1 + 0.05, y + 0.05, zc + d), WOOD, false, 2 if sh == 0 else 0)
+			var x := x0 + 0.45
+			while x < x1 - 0.35:
+				var k := rng.randf()
+				if k < 0.62:
+					var sz := Vector3(rng.randf_range(0.5, 0.68), rng.randf_range(0.42, 0.62), rng.randf_range(0.55, 0.78))
+					_crate(Vector3(x, y + 0.05, zc + rng.randf_range(-0.04, 0.04)), sz, false)
+				elif k < 0.85:
+					_amphora(Vector3(x, y + 0.05, zc), rng.randf_range(0.55, 0.72))
+				x += rng.randf_range(0.72, 0.86)
+		solids.append(AABB(Vector3(x0 - 0.1, y0, zc - d - 0.1), Vector3(x1 - x0 + 0.2, 2.65, d * 2.0 + 0.2)))
+
+	## A storehouse: a long block, a loading porch, jars in rows.
+	func storehouse(c: Vector3) -> void:
+		taken.append(TownStreets.store_rect(c))
+		block(Vector2(c.x - 10, c.z - 7), Vector2(c.x + 10, c.z + 1), 1, 0.0, 3, false, true, "wing")
+		for x in [-8.0, -4.0, 0.0, 4.0, 8.0]:
+			_jar(Vector3(c.x + x, 0, c.z + 4.0))
+			if rng.randf() < 0.6:
+				_jar(Vector3(c.x + x + 1.6, 0, c.z + 6.0))
+		spots.append(Vector3(c.x, 0, c.z + 9))

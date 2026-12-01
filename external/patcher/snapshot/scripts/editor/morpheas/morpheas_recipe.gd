@@ -51,7 +51,9 @@ func _init(host: Node) -> void:
 # --- The scene's steps ---------------------------------------------------------------------
 
 func ed() -> Control:
-	return m.model.ed if m and m.model else null
+	if m == null or not is_instance_valid(m) or m.model == null or not is_instance_valid(m.model.ed):
+		return null   # (Morpheas or ECurves gone - being freed)
+	return m.model.ed
 
 
 ## The scene's recipe record ({steps, layer_for}) - made (your layer as its one step) when asked to.

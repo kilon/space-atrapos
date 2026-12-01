@@ -444,6 +444,12 @@ func reload(paths: Array) -> Dictionary:
 				break
 			b = b.get_base_script()
 	all.sort_custom(func(a, b): return _depth(a) < _depth(b))
+	if not all.is_empty():
+		# (work on worker threads finished first: a script's code changed under a lambda still running on a worker
+		# corrupts memory - it crashed playtests after editor scripts reloaded)
+		for n in get_tree().get_nodes_in_group("live_settle"):
+			if n.has_method("live_settle"):
+				n.live_settle()
 	for p in all:
 		if not ResourceLoader.has_cached(p):
 			continue

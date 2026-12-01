@@ -207,29 +207,7 @@ static func design(shape: PlanetShape, seed: int, type: String) -> Array:
 			"scale": rng.randf_range(2.6, 3.6) if monster else 1.0,
 			"herd": temper == "grazer" and rng.randf() < 0.7,
 		})
-		_body_of(out[out.size() - 1], (seed * 31 + i * 7) & 0x7fffffff)
 	return out
-
-
-## A planet's own species (design: no species of the 2D game's) on one of the species' models - a fixed set: its
-## body plan by its legs (BODIES), its shape that species' (the model's pivots), the rest its own (its name, temper,
-## colours, size, speeds, health).
-const BODIES := {0: ["grub", "snake", "drakaina", "capslug"], 2: ["owl", "harpyx"], 4: ["goat", "deer", "wolf", "boar", "donkey", "tigrokeros", "frostwolf", "hoplorhino"],
-	6: ["scuttler", "starcrawler", "leafbug", "phasma"]}
-const SHAPE := ["legs", "body", "leg_len", "leg_w", "neck", "head", "snout", "tail", "horns", "crest", "splay", "ears", "antlers", "shell", "cap", "wings", "tentacles"]
-
-
-static func _body_of(k: Dictionary, pick: int) -> void:
-	var ids: Array = BODIES.get(int(k["legs"]), BODIES[4])
-	var id: String = ids[pick % ids.size()]
-	var rng := RandomNumberGenerator.new()
-	var sp := species(id, rng)
-	for f in SHAPE:
-		if sp.has(f):
-			k[f] = sp[f]
-		else:
-			k.erase(f)
-	k["body_of"] = id
 
 
 static func label(kind: Dictionary) -> String:

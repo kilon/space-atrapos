@@ -1,6 +1,5 @@
 extends TestCase
-## The dragonfly's own model (CosmosDragonfly): one shared mesh - its model
-## (art/models/fauna/dragonfly.glb) read on a worker -
+## The dragonfly's own model (CosmosDragonfly): one shared mesh made on a worker -
 ## its body and four wings in two surfaces - six legs, a ten-segment abdomen; a
 ## dragonfly creature shows it with its own materials, beats its wings fore and
 ## hind out of phase, hovers and darts; the other flyers keep the generic build.
@@ -19,10 +18,10 @@ func test_mesh_anatomy_and_surfaces() -> void:
 	var m := CosmosDragonfly.mesh()
 	check(m != null, "the mesh made")
 	check_eq(m.get_surface_count(), 2, "two surfaces: the body and the wings")
-	var names := FaunaModels.read(CosmosDragonfly.MODEL).map(func(p): return str(p[0]))   # (its model's ECurve solids)
-	check_eq(names.filter(func(n): return n.begins_with("Wing")).size(), 4, "four wings")
-	check_eq(names.filter(func(n): return n.begins_with("Femur")).size(), 6, "six legs")
-	check(names.has("Abdomen") and names.has("Thorax") and names.has("Eyes"), "the head's eyes, the thorax, the abdomen")
+	check_eq(int(CosmosDragonfly.made.get("wings", 0)), 4, "four wings")
+	check_eq(int(CosmosDragonfly.made.get("legs", 0)), 6, "six legs")
+	check_eq(int(CosmosDragonfly.made.get("segments", 0)), 10, "a ten-segment abdomen")
+	check_lt(float(CosmosDragonfly.made.get("build_ms", 0.0)), 200.0, "built quickly (on a worker)")
 	# The wings: each vertex says its side and pair (fore / hind) - four of them.
 	var w: Array = m.surface_get_arrays(1)
 	var kinds := {}

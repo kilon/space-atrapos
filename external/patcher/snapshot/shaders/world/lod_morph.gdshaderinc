@@ -14,8 +14,15 @@
 // a node LodDriver hasn't bound (lod_box_h.w 0) stays as it is.
 
 global uniform float lod_g;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+// (The web's renderer: no instance uniforms - each instance takes 16 of its 4096 slots, 256 in all, and a station
+// alone is hundreds of solids. No morphing there: the engine's levels switch as they are.)
+const vec4 lod_box_c = vec4(0.0);
+const vec4 lod_box_h = vec4(0.0);
+#else
 instance uniform vec4 lod_box_c;   // (LodDriver.bind: the mesh's box in its own space - its centre, w its lod_bias)
 instance uniform vec4 lod_box_h;   // (its half sizes, w 1 when bound)
+#endif
 
 // The engine's level-of-detail number for this instance (the errors at or under
 // it are drawn) - -1 when not bound.

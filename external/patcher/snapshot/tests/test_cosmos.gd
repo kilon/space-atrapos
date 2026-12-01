@@ -1203,7 +1203,6 @@ func test_towns_palaces_and_people() -> void:
 func test_town_streets_and_lamps() -> void:
 	for emp in ["minoa", "athens", "sparta", "mycenae", "ionia", "cyclades"]:
 		for kind in ["city", "village"]:
-			TownLook.now(TownLook.town_set(emp))   # (its models read: _make only looks them up)
 			var made := CosmosTown._make(kind, 5, emp)
 			var streets: Array = made["streets"]
 			check(streets.size() >= (8 if kind == "city" else 2), "%s %s: streets (%d)" % [emp, kind, streets.size()])
@@ -1346,10 +1345,10 @@ func test_town_lamps_light_the_night() -> void:
 
 
 func test_space_monsters() -> void:
-	# Every creature of the 2D game, a model (art/models/monsters): merged into a mesh, spheres to hit.
+	# Every creature of the 2D game, built from the kit: a mesh, spheres to hit.
 	for k in CosmosMonster.KINDS:
 		var t0 := Time.get_ticks_usec()
-		var out: Dictionary = CosmosMonster.merge(ModelParts.parts(ModelParts.now(CosmosMonster.model_path(k))))
+		var out: Dictionary = CosmosMonster.Body.make(k, 400.0, Color(0.5, 1.0, 0.5), 3)
 		var ms := (Time.get_ticks_usec() - t0) / 1000.0
 		var m: ArrayMesh = out["mesh"]
 		check(m.get_surface_count() == 1 and (out["spheres"] as Array).size() >= 4, "%s: one mesh, %d hit spheres (%.0f ms on a worker)" % [k, (out["spheres"] as Array).size(), ms])
@@ -2154,13 +2153,13 @@ func test_excavations_kept_through_save_and_return() -> void:
 func test_every_empire_builds_its_own() -> void:
 	var c := await _cosmos()
 	c.dry_run = true
-	# The game's own stations (laid out and finished in two loading steps): their models come in.
+	# The game's own stations (laid out and finished in two loading steps): their bodies come in.
 	var t9 := Time.get_ticks_msec()
 	while c.stations.any(func(s): return s.get_node_or_null("Body") == null) and Time.get_ticks_msec() - t9 < patience(10000):
 		await tree.process_frame
 	for s0: CosmosStation in c.stations:
-		var b0 := s0.get_node_or_null("Body")
-		check(b0 != null and b0.get_child_count() > 20 and (b0.get_child(0) as MeshInstance3D).mesh != null, "%s: its model's solids in" % s0.name)
+		var b0 := s0.get_node_or_null("Body") as MeshInstance3D
+		check(b0 != null and b0.mesh != null and b0.mesh.get_surface_count() == 1, "%s: its body baked and shown" % s0.name)
 	var ids := {}
 	for emp in ["minoa", "athens", "sparta", "mycenae", "ionia", "cyclades", "pirates"]:
 		# Its station.
@@ -2175,12 +2174,15 @@ func test_every_empire_builds_its_own() -> void:
 		check(st.push_out(st.to_global(Vector3(0, 0, 5000)), 5.0) == Vector3.ZERO, "%s: far off it, clear" % emp)
 		var big: Dictionary = st.free_pad(CosmosShip.HULL_R * 2.6)
 		check(not big.is_empty(), "%s: a pad that takes your ship" % emp)
-		var body := st.get_node_or_null("Body")
-		check(body != null and body.get_child_count() == StationLook.solids(emp).size() + 2 * (StationLook.solids("platform_big").size() + StationLook.solids("platform_small").size()), "%s: its model in, its platforms' too" % emp)
+		var t0 := Time.get_ticks_msec()
+		while st._bake_task >= 0 and Time.get_ticks_msec() - t0 < patience(10000):
+			await tree.process_frame
+		var body := st.get_node_or_null("Body") as MeshInstance3D
+		check(body != null and body.mesh.get_surface_count() == 1, "%s: its parts baked into one mesh" % emp)
 		# Its ships.
 		for is_big in [false, true]:
 			for v in EmpireHulls.VARIANTS:
-				var out := EmpireHulls.read(emp, is_big, v)
+				var out := EmpireHulls.build(emp, is_big, v)
 				var n := (out[0][Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 				check(n > 250 and n < 6000, "%s: a ship design of %d triangles (big %s, kind %d)" % [emp, n, is_big, v])
 				check(EmpireHulls.engines(emp, is_big, v).size() >= 2, "%s: its engines" % emp)
@@ -2191,7 +2193,6 @@ func test_every_empire_builds_its_own() -> void:
 		holder.queue_free()
 		# Its town (the Sea Peoples have none).
 		if emp != "pirates":
-			TownLook.now(TownLook.town_set(emp))
 			var made := CosmosTown._make("city", 5, emp)
 			check((made["meshes"] as Array).all(func(m): return (m as ArrayMesh).get_surface_count() == 1) and (made["solids"] as Array).size() > 200, "%s: its city, a mesh a block, its walls solid" % emp)
 		# Its hangar and crew.
@@ -2485,6 +2486,7 @@ func test_interiors_inside_their_shells() -> void:
 		var st := CosmosStation.new()
 		st.setup({"id": "shell:" + emp, "name": "Shell " + emp, "empire": emp, "economy": "trade", "health": 100.0})
 		tree.root.add_child(st)
+		st._collect_solids()
 		var hall := 0
 		var shaft := 0
 		var view := 0
@@ -3454,7 +3456,6 @@ func get_nodes_in_group_count(c: Node) -> int:
 ## The landing field's corner posts (dark, red-topped) are solid - you walk round them, not through.
 func test_field_posts_are_solid() -> void:
 	var T: GDScript = load("res://scripts/world/life/cosmos_town.gd")
-	TownLook.now(TownLook.town_set("minoa"))
 	var out: Dictionary = T._make("city", 7, "minoa")
 	var port: Vector3 = out["port"]
 	var found := 0
@@ -3488,54 +3489,3 @@ func test_middle_click_resets_the_zoom() -> void:
 	check(is_equal_approx(cam.foot_zoom, CosmosCam.FOOT_ZOOM_HOME), "on foot: zoom reset (%.2f)" % cam.foot_zoom)
 	cam.walker.free()
 	cam.free()
-
-
-## Talos over the game (F8): the game under it - paused and covered - isn't drawn (its 3D world, its own layers): Morpheas
-## over a town ran with the town's 2 million triangles drawn behind it. Closed: all of it back, as it was.
-func test_game_not_drawn_under_talos() -> void:
-	var scene := tree.current_scene
-	var made := scene == null
-	if made:
-		scene = Node.new()
-		tree.root.add_child(scene)
-		tree.current_scene = scene
-	var hud := CanvasLayer.new()
-	var off := CanvasLayer.new()
-	off.visible = false
-	scene.add_child(hud)
-	scene.add_child(off)
-	SaveGame._hide_game(true)
-	check(tree.root.disable_3d, "the game's 3D world not drawn")
-	check(not hud.visible, "its own layers (the HUD) hidden")
-	SaveGame._hide_game(false)
-	check(not tree.root.disable_3d and hud.visible, "closed: drawn again")
-	check(not off.visible, "a layer hidden before stays hidden")
-	hud.free()
-	off.free()
-	if made:
-		tree.current_scene = null
-		scene.free()
-
-
-## Talos over the game hidden - Preview in game shows the game under it: the game drawn then (it was a blank screen);
-## Talos back: not drawn again; closed: all back.
-func test_preview_in_game_draws_the_game() -> void:
-	var c := await _cosmos()
-	var old_scene := tree.current_scene
-	tree.current_scene = c
-	check(SaveGame.open_talos(), "Talos over the game")
-	await _frames(2)
-	var o := SaveGame.talos_overlay()
-	check(o != null and tree.root.disable_3d, "Talos showing: the game not drawn")
-	o.visible = false   # (Preview in game: Talos hidden, the game shown)
-	await _frames(1)
-	check(not tree.root.disable_3d and SaveGame._hidden_layers.is_empty(), "Talos hidden: the game drawn (no blank screen)")
-	o.visible = true
-	await _frames(1)
-	check(tree.root.disable_3d, "Talos back: not drawn again")
-	SaveGame.close_talos()
-	await _frames(2)
-	check(not tree.root.disable_3d and not tree.paused, "closed: the game as it was")
-	tree.current_scene = old_scene
-	c.queue_free()
-	await _frames(3)

@@ -1,10 +1,8 @@
 class_name TownLamps
 extends Node3D
 ## The towns' lamps (CosmosTown) and their light by night.
-## Models (TownLook.lamps(look): an ECurve object of each look's lamps - edited in
-## Morpheas, baked once: on 2026-12-01) laid out with the town (on its
-## worker, into its meshes - the building shader's slots): lamp posts along its
-## streets (TownStreets) and by its gates, round
+## Built with the town (on its worker, into its one mesh - the building shader's
+## slots): lamp posts along its streets (TownStreets) and by its gates, round
 ## the landing field; wall lamps by its doors; oil lamps hung in the palace's
 ## colonnade; braziers at the palace's gates, by the altar in its court and
 ## before the shrine - each empire its own way:
@@ -387,35 +385,225 @@ class _Placer:
 		_add(Rect2(at.x - r, at.z - r, r * 2.0, r * 2.0))
 
 
-# --- The pieces (models: TownLook.lamps(look) - ECurve objects, edited in Morpheas) -------------------------------
+# --- The pieces (in the town's frame, y up) ----------------------------------------------
 
-## A lamp of `emp`'s (`piece`: post, post_hang, sconce, hang, brazier) put into `b` (CosmosTown.Plan) where `xf` puts
-## it - its faces, its solids. Its flame's foot (where `xf` puts it).
-static func put(b, emp: String, piece: String, xf: Transform3D) -> Vector3:
-	var pc: Dictionary = b.put(TownLook.lamps(TownLook.lamp_look(emp)), xf, piece)
-	var fl: Array = (pc.get("ex", {}) as Dictionary).get("flame", [])
-	return xf * (TownLook.vec(fl[0]) if not fl.is_empty() else Vector3(0, 3.0, 0))
+## A flame on `at` (its foot), `r` across, `h` high: its own vertex colours - the
+## FLAME slot, how far up it each ring is (g) and its height (b): the shader
+## sways it, and sinks it into its bowl by day.
+static func flame(b, at: Vector3, r: float, h: float, segs := 6) -> void:
+	var prof: Array = [Vector2(r * 0.8, 0.0), Vector2(r, 0.2), Vector2(r * 0.76, 0.48), Vector2(r * 0.36, 0.78), Vector2(0.0, 1.0)]
+	for i in prof.size() - 1:
+		var p0: Vector2 = prof[i]
+		var p1: Vector2 = prof[i + 1]
+		var t := Vector2(p1.x - p0.x, (p1.y - p0.y) * h).normalized()
+		var n2 := Vector2(t.y, -t.x)
+		var c0 := Color(FLAME / 255.0, p0.y, h, 1.0)
+		var c1 := Color(FLAME / 255.0, p1.y, h, 1.0)
+		for k in segs:
+			var a0 := TAU * k / segs
+			var a1 := TAU * (k + 1) / segs
+			var d0 := Vector3(cos(a0), 0, sin(a0))
+			var d1 := Vector3(cos(a1), 0, sin(a1))
+			var v := [at + d0 * p0.x + Vector3(0, p0.y * h, 0), at + d1 * p0.x + Vector3(0, p0.y * h, 0),
+				at + d1 * p1.x + Vector3(0, p1.y * h, 0), at + d0 * p1.x + Vector3(0, p1.y * h, 0)]
+			var nn := [(d0 * n2.x + Vector3(0, n2.y, 0)).normalized(), (d1 * n2.x + Vector3(0, n2.y, 0)).normalized(),
+				(d1 * n2.x + Vector3(0, n2.y, 0)).normalized(), (d0 * n2.x + Vector3(0, n2.y, 0)).normalized()]
+			var base: int = b.verts.size()
+			b.verts.append_array(v)
+			b.norms.append_array(nn)
+			b.cols.append_array([c0, c0, c1, c1])
+			if ((v[1] as Vector3) - (v[0] as Vector3)).cross((v[2] as Vector3) - (v[0] as Vector3)).dot(nn[0] + nn[2]) > 0.0:
+				b.idx.append_array([base, base + 2, base + 1, base, base + 3, base + 2])
+			else:
+				b.idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
 
 
-## A lamp post on `at` (its foot on the ground) in the empire's style (`variant` 1: the Minoans' horned post with its
-## hanging lamp). Its flame's foot.
+## A lamp bowl on `at` (its foot): bronze, `r` across its rim, its oil level the top - the flame on it. The flame's foot.
+static func bowl(b, at: Vector3, r: float, slot := BRONZE) -> Vector3:
+	b.lathe(at, [Vector2(r * 0.3, 0.0), Vector2(r * 0.7, r * 0.3), Vector2(r, r * 0.62), Vector2(r * 0.96, r * 0.7)], 8, slot, true)
+	return at + Vector3(0, r * 0.7 + 0.012, 0)
+
+
+## A plinth: its foot, a 0.5 m band (the empire's frieze: the FRESCO slot), a cornice.
+static func _plinth(b, at: Vector3, w: float, foot: int, top: int) -> float:
+	b.box(at + Vector3(-w - 0.05, 0, -w - 0.05), at + Vector3(w + 0.05, 0.22, w + 0.05), foot, false)
+	b.box(at + Vector3(-w, 0.22, -w), at + Vector3(w, 0.72, w), CosmosTown.FRESCO, false)
+	b.box(at + Vector3(-w - 0.04, 0.72, -w - 0.04), at + Vector3(w + 0.04, 0.82, w + 0.04), top, false)
+	return 0.82
+
+
+## A lamp post on `at` (its foot on the ground) in the empire's style (`variant` 1: the
+## Minoans' horned post with its hanging lamp). Solid. Its flame's foot.
 static func post(b, at: Vector3, emp: String, variant := 0) -> Vector3:
-	return put(b, emp, "post_hang" if variant == 1 else "post", Transform3D(Basis(), at))
+	var fl: Vector3
+	var top := 3.1
+	match emp:
+		"athens":
+			b.box(at + Vector3(-0.36, 0, -0.36), at + Vector3(0.36, 0.14, 0.36), CosmosTown.STONE, false)
+			var y := _plinth(b, at + Vector3(0, 0.14, 0), 0.26, CosmosTown.STONE, CosmosTown.PALE) + 0.14
+			b.lathe(at, [Vector2(0.13, y), Vector2(0.105, 2.72)], 10, CosmosTown.PALE, false)
+			b.lathe(at, [Vector2(0.105, 2.72), Vector2(0.17, 2.84), Vector2(0.18, 2.86)], 10, CosmosTown.PALE, false)
+			b.box(at + Vector3(-0.2, 2.86, -0.2), at + Vector3(0.2, 2.96, 0.2), CosmosTown.PALE, false)
+			for k in 3:   # (the tripod)
+				var a := TAU * k / 3.0
+				b.tube([at + Vector3(cos(a) * 0.17, 2.96, sin(a) * 0.17), at + Vector3(cos(a) * 0.14, 3.2, sin(a) * 0.14), at + Vector3(cos(a) * 0.09, 3.36, sin(a) * 0.09)],
+					[0.018, 0.016, 0.014], 5, BRONZE)
+			fl = bowl(b, at + Vector3(0, 3.3, 0), 0.22)
+			top = 3.0
+		"ionia":
+			b.lathe(at, [Vector2(0.34, 0.0), Vector2(0.34, 0.1), Vector2(0.28, 0.16), Vector2(0.31, 0.24), Vector2(0.26, 0.3)], 10, CosmosTown.PALE)
+			b.box(at + Vector3(-0.22, 0.3, -0.22), at + Vector3(0.22, 0.8, 0.22), CosmosTown.FRESCO, false)
+			b.lathe(at, [Vector2(0.13, 0.8), Vector2(0.11, 2.62)], 10, CosmosTown.RED, false)
+			b.box(at + Vector3(-0.2, 2.62, -0.15), at + Vector3(0.2, 2.78, 0.15), CosmosTown.BLACK, false)
+			for sx in [-1.0, 1.0]:
+				for sz in [-1.0, 1.0]:
+					b.disc(at + Vector3(sx * 0.2, 2.7, sz * 0.13), Vector3(0, 0, sz), 0.08, 0.04, CosmosTown.BLACK, 8)
+			b.box(at + Vector3(-0.22, 2.78, -0.18), at + Vector3(0.22, 2.86, 0.18), CosmosTown.PALE, false)
+			fl = _lantern(b, at + Vector3(0, 2.86, 0), CosmosTown.BLACK, BRONZE)
+			top = 3.0
+		"sparta":
+			b.box(at + Vector3(-0.3, 0, -0.3), at + Vector3(0.3, 0.5, 0.3), CosmosTown.RED, false)
+			b.box(at + Vector3(-0.24, 0.5, -0.24), at + Vector3(0.24, 1.0, 0.24), CosmosTown.FRESCO, false)
+			b.box(at + Vector3(-0.17, 1.0, -0.17), at + Vector3(0.17, 2.78, 0.17), CosmosTown.STONE, false)
+			b.box(at + Vector3(-0.24, 2.78, -0.24), at + Vector3(0.24, 2.9, 0.24), CosmosTown.RED, false)
+			b.disc(at + Vector3(0, 1.95, 0.17), Vector3(0, 0, 1), 0.24, 0.06, CosmosTown.TRIM, 8)   # (a bronze shield hung on it, its boss)
+			b.disc(at + Vector3(0, 1.95, 0.23), Vector3(0, 0, 1), 0.07, 0.04, CosmosTown.TRIM, 6)
+			for k in 4:   # (the fire basket: bronze bars round its bowl)
+				var a := TAU * (k + 0.5) / 4.0
+				b.tube([at + Vector3(cos(a) * 0.1, 2.9, sin(a) * 0.1), at + Vector3(cos(a) * 0.26, 3.2, sin(a) * 0.26), at + Vector3(cos(a) * 0.3, 3.42, sin(a) * 0.3)],
+					[0.02, 0.02, 0.018], 5, BRONZE)
+			fl = bowl(b, at + Vector3(0, 2.98, 0), 0.26)
+			top = 2.9
+		"mycenae":
+			b.box(at + Vector3(-0.42, 0, -0.42), at + Vector3(0.42, 0.6, 0.42), CosmosTown.STONE, false)
+			b.box(at + Vector3(-0.43, 0.6, -0.43), at + Vector3(0.43, 0.68, 0.43), CosmosTown.TRIM, false)
+			b.box(at + Vector3(-0.3, 0.68, -0.3), at + Vector3(0.3, 1.18, 0.3), CosmosTown.FRESCO, false)
+			b.box(at + Vector3(-0.32, 1.18, -0.32), at + Vector3(0.32, 1.26, 0.32), CosmosTown.TRIM, false)
+			_aegean(b, at, 1.26, 2.86, 0.12, 1.3)
+			fl = bowl(b, at + Vector3(0, 3.02, 0), 0.25)
+			top = 3.0
+		"cyclades":
+			b.box(at + Vector3(-0.2, 0, -0.2), at + Vector3(0.2, 2.7, 0.2), CosmosTown.PALE, false)
+			for y in [0.42, 2.32]:
+				b.box(at + Vector3(-0.21, y, -0.21), at + Vector3(0.21, y + 0.16, 0.21), CosmosTown.RED, false)
+			b.box(at + Vector3(-0.27, 2.7, -0.27), at + Vector3(0.27, 2.78, 0.27), CosmosTown.PALE, false)
+			fl = _lantern(b, at + Vector3(0, 2.78, 0), CosmosTown.RED, CosmosTown.PALE)
+			top = 2.8
+		_:
+			var y := _plinth(b, at, 0.27, CosmosTown.BLACK, CosmosTown.BLACK)
+			if variant == 1:
+				# Horns of consecration on its capital, an oil lamp hung from a bronze arm.
+				_aegean(b, at, y, 3.25, 0.12, 1.35)
+				_little_horns(b, at + Vector3(0, 3.35, 0))
+				var arm := [at + Vector3(0, 3.0, 0.16), at + Vector3(0, 3.06, 0.45), at + Vector3(0, 3.02, 0.74)]
+				b.tube(arm, [0.03, 0.026, 0.022], 6, BRONZE)
+				b.box(at + Vector3(-0.012, 2.6, 0.73), at + Vector3(0.012, 3.0, 0.75), BRONZE, false)   # (its chain)
+				fl = bowl(b, at + Vector3(0, 2.5, 0.74), 0.17)
+				flame(b, fl, 0.065, 0.24)
+				b.solids.append(AABB(at - Vector3(0.32, 0, 0.32), Vector3(0.64, 3.3, 0.64)))
+				return fl
+			_aegean(b, at, y, 3.0, 0.12, 1.35)
+			fl = bowl(b, at + Vector3(0, 3.1, 0), 0.24)
+	flame(b, fl, 0.1 if emp != "sparta" else 0.13, 0.36 if emp != "sparta" else 0.44)
+	b.solids.append(AABB(at - Vector3(0.34, 0, 0.34), Vector3(0.68, top, 0.68)))
+	return fl
 
 
-## A wall lamp on the wall at `at` (its face), out along `n`. Its flame's foot.
+## An Aegean column y0..y1 on `at` (the red shaft wider at the top, the black cushion capital, its block).
+static func _aegean(b, at: Vector3, y0: float, y1: float, r: float, taper: float) -> void:
+	var r1 := r * taper
+	var cy := y1 - 0.3
+	b.lathe(at, [Vector2(r, y0), Vector2(r1, cy)], 8, CosmosTown.RED, false)
+	var cap: Array = [Vector2(r1, cy), Vector2(r1 * 1.25, cy + 0.03)]
+	for k in 3:
+		var a := PI * (0.25 + 0.5 * k / 2.0)
+		cap.append(Vector2(r1 * 1.05 + r1 * 0.4 * sin(a), cy + 0.09 - 0.09 * cos(a) + 0.03))
+	cap.append(Vector2(r1 * 1.1, cy + 0.2))
+	b.lathe(at, cap, 8, CosmosTown.BLACK)
+	b.box(at + Vector3(-r1 * 1.6, cy + 0.2, -r1 * 1.6), at + Vector3(r1 * 1.6, y1 + 0.1, r1 * 1.6), CosmosTown.BLACK, false)
+
+
+## Small horns of consecration (a post's), facing along x.
+static func _little_horns(b, at: Vector3) -> void:
+	b.box(at + Vector3(-0.26, -0.1, -0.07), at + Vector3(0.26, 0.0, 0.07), CosmosTown.HORNS, false)
+	for s in [-1.0, 1.0]:
+		var pts: Array = []
+		var radii: Array = []
+		for k in 5:
+			var q := k / 4.0
+			pts.append(at + Vector3(s * (0.13 + 0.07 * q * q), 0.32 * q - 0.02, 0))
+			radii.append(lerpf(0.055, 0.018, q))
+		b.tube(pts, radii, 6, CosmosTown.HORNS)
+
+
+## A lantern on `at`: a dish, four slim posts round its flame, a little dome on them. Its flame's foot.
+static func _lantern(b, at: Vector3, roof: int, posts: int) -> Vector3:
+	b.lathe(at, [Vector2(0.06, 0.0), Vector2(0.2, 0.06), Vector2(0.22, 0.1)], 8, posts, true)
+	for k in 4:
+		var a := TAU * (k + 0.5) / 4.0
+		var p := at + Vector3(cos(a) * 0.17, 0.1, sin(a) * 0.17)
+		b.box(p - Vector3(0.018, 0, 0.018), p + Vector3(0.018, 0.42, 0.018), posts, false)
+	var prof: Array = [Vector2(0.27, 0.0), Vector2(0.27, 0.04)]
+	for k in 4:
+		var a := PI * 0.5 * (k + 1) / 4.0
+		prof.append(Vector2(0.25 * cos(a), 0.04 + 0.2 * sin(a)))
+	b.lathe(at + Vector3(0, 0.52, 0), prof, 8, roof, false)
+	return at + Vector3(0, 0.112, 0)
+
+
+## A wall lamp on the wall at `at` (its face; `y` its floor), out along `n`: a plate, a bronze arm, a bowl. Its flame's foot.
 static func sconce(b, at: Vector3, n: Vector3, emp: String) -> Vector3:
-	return put(b, emp, "sconce", Transform3D(Basis(Vector3.UP, atan2(n.x, n.z)), at))
+	var plate: int = {"minoa": CosmosTown.RED, "athens": CosmosTown.PALE, "sparta": CosmosTown.TRIM, "mycenae": CosmosTown.TRIM,
+		"ionia": CosmosTown.BLACK, "cyclades": CosmosTown.RED}.get(emp, CosmosTown.RED)
+	var side := Vector3(-n.z, 0, n.x)
+	var p0 := at + Vector3(0, 1.98, 0)
+	var a := p0 - side * 0.1 + Vector3(0, -0.12, 0)
+	var c := p0 + side * 0.1 + n * 0.05 + Vector3(0, 0.26, 0)
+	b.box(a, c, plate, false)
+	b.tube([p0 + n * 0.04, p0 + n * 0.22 + Vector3(0, 0.04, 0), p0 + n * 0.34 + Vector3(0, 0.16, 0)], [0.022, 0.02, 0.018], 6, BRONZE)
+	var fl := bowl(b, p0 + n * 0.36 + Vector3(0, 0.16, 0), 0.12)
+	flame(b, fl, 0.05, 0.2)
+	return fl
 
 
-## An oil lamp hung from the ceiling at `at`. Its flame's foot.
-static func hang(b, at: Vector3, emp: String) -> Vector3:
-	return put(b, emp, "hang", Transform3D(Basis(), at))
+## An oil lamp hung from the ceiling at `at`: its chain, a bronze bowl. Its flame's foot.
+static func hang(b, at: Vector3, _emp: String) -> Vector3:
+	b.box(at + Vector3(-0.012, -0.62, -0.012), at + Vector3(0.012, 0, 0.012), BRONZE, false)
+	b.lathe(at + Vector3(0, -0.66, 0), [Vector2(0.0, 0.0), Vector2(0.05, 0.02), Vector2(0.08, 0.06)], 8, BRONZE, false)
+	var fl := bowl(b, at + Vector3(0, -0.84, 0), 0.18)
+	flame(b, fl, 0.07, 0.24)
+	return fl
 
 
-## A brazier on `at`, the empire's way. Its flame's foot.
+## A brazier on `at`, the empire's way: a bronze tripod (Athens, Ionia), a stone
+## block (Sparta), a drum with a gold bowl (Mycenae), a marble pedestal (the
+## Cyclades), a dark stone stand (Minoa). Solid. Its flame's foot.
 static func brazier(b, at: Vector3, emp: String) -> Vector3:
-	return put(b, emp, "brazier", Transform3D(Basis(), at))
+	var fl: Vector3
+	match emp:
+		"athens", "ionia":
+			for k in 3:
+				var a := TAU * k / 3.0
+				b.tube([at + Vector3(cos(a) * 0.42, 0.0, sin(a) * 0.42), at + Vector3(cos(a) * 0.3, 0.55, sin(a) * 0.3), at + Vector3(cos(a) * 0.2, 0.96, sin(a) * 0.2)],
+					[0.035, 0.03, 0.028], 6, BRONZE)
+			fl = bowl(b, at + Vector3(0, 0.86, 0), 0.46)
+		"sparta":
+			b.box(at + Vector3(-0.36, 0, -0.36), at + Vector3(0.36, 0.72, 0.36), CosmosTown.STONE, false)
+			b.box(at + Vector3(-0.4, 0.72, -0.4), at + Vector3(0.4, 0.8, 0.4), CosmosTown.RED, false)
+			fl = bowl(b, at + Vector3(0, 0.8, 0), 0.44)
+		"mycenae":
+			b.lathe(at, [Vector2(0.4, 0.0), Vector2(0.4, 0.1), Vector2(0.3, 0.18), Vector2(0.3, 0.7), Vector2(0.38, 0.78)], 12, CosmosTown.STONE)
+			b.lathe(at + Vector3(0, 0.7, 0), [Vector2(0.39, 0.0), Vector2(0.39, 0.08)], 12, CosmosTown.TRIM, false)
+			fl = bowl(b, at + Vector3(0, 0.78, 0), 0.44)
+		"cyclades":
+			b.lathe(at, [Vector2(0.34, 0.0), Vector2(0.34, 0.12), Vector2(0.18, 0.22), Vector2(0.16, 0.74), Vector2(0.3, 0.84)], 12, CosmosTown.PALE)
+			fl = bowl(b, at + Vector3(0, 0.84, 0), 0.42, CosmosTown.PALE)
+		_:
+			b.lathe(at, [Vector2(0.32, 0.0), Vector2(0.32, 0.1), Vector2(0.17, 0.2), Vector2(0.14, 0.72), Vector2(0.3, 0.84)], 12, CosmosTown.BLACK)
+			fl = bowl(b, at + Vector3(0, 0.84, 0), 0.44)
+	flame(b, fl, 0.2, 0.55, 8)
+	b.solids.append(AABB(at - Vector3(0.45, 0, 0.45), Vector3(0.9, 1.2, 0.9)))
+	return fl
 
 
 ## The ground's glows under the lamps: a soft disc each (its UVs -1..1 across it), one mesh's arrays.

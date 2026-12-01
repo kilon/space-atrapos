@@ -91,6 +91,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_CLICK
 	sv = SubViewport.new()
+	sv.mesh_lod_threshold = 0.0   # (modelling: every mesh at full detail - a coarse level of a thin solid drops faces: it looked see-through as the view moved)
 	sv.gui_disable_input = true   # (nothing to click inside it: the view takes the input - and what's dragged in from the panels is dropped on the view, not lost inside)
 	# (over a view of a scene Godot leaves the cursor to the scene inside - which takes no input here, so a
 	# panel divider's resize arrows stayed on over the view after the mouse left the divider: the arrow put

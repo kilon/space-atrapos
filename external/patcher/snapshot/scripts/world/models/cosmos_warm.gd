@@ -59,18 +59,10 @@ func _ready() -> void:
 	if not OS.has_feature("web"):
 		_ask(_later())   # (the desktop: all at once, as ever - it takes them in its stride)
 	Cosmos.start_noise()
-	CosmosDragonfly.start()   # (its model read on a worker now: ready when _creature draws it - FaunaModels)
+	CosmosDragonfly.start()   # (its shared mesh on a worker now: ready when _creature draws it)
 	CosmosAeromanta.start()
 	CosmosFox.start()
 	CosmosMammoth.start()
-	FaunaModels.start(FaunaModels.fauna("goat"), "groups")   # (a kit species: _creature draws its body)
-	CosmosUnderwater.start_models()   # (the sea's models)
-	GateLook.start()   # (the gates' model loaded on a worker now)
-	LootLook.start()   # (the pouch's and the deposits' models too)
-	DepositsLook.start()
-	StationLook.start()   # (the stations' models loading on workers now)
-	TownLook.request(TownLook.everything())   # (the towns' buildings, lamps, pads, bridges and the building kit's pieces too)
-	InteriorModels.request(InteriorModels.PROPS.map(func(id): return InteriorModels.prop_path(id)))   # (the interiors' furniture too)
 	if not OS.has_feature("web"):   # (in a browser: started by the game, when it needs them - not sharing the threads with the first loads)
 		CosmosShip.start_hull()                 # (your ship's hull and rooms: made on workers now)
 		CosmosShipInterior.start_dress()
@@ -114,7 +106,7 @@ func _ready() -> void:
 		_queue.append(_text)
 		return
 	_queue.append(_sky)
-	for f in [_terrain, _water, _atmosphere, _clouds, _weather, _gas, _ring, _star, _glow, _gate, _engine, _fx, _fx_smoke, _fx_debris, _rocks, _deposit, _minoan, _flora, _creature, _veins, _underwater, _hulls, _walker, _pirate, _citizen, _town, _roads, _loot, _station, _builds, _maps, _morpheas, _text]:
+	for f in [_terrain, _water, _atmosphere, _clouds, _weather, _gas, _ring, _star, _glow, _gate, _engine, _fx, _fx_smoke, _fx_debris, _rocks, _deposit, _minoan, _flora, _creature, _veins, _underwater, _hulls, _walker, _pirate, _citizen, _town, _roads, _loot, _builds, _maps, _morpheas, _text]:
 		_queue.append(f)
 
 
@@ -469,7 +461,8 @@ func _flora() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, FloraLook.warm_arrays())   # (the plants' vertex layout: FloraLook)
+	var rng := RandomNumberGenerator.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, CosmosFlora._crystal(rng, Color.CYAN))
 	mm.mesh = m
 	mm.instance_count = 1
 	mm.set_instance_transform(0, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.4), Vector3(-0.5, -0.5, 0.5)))
@@ -481,7 +474,7 @@ func _flora() -> void:
 	_vp.add_child(mmi)
 	# (the trees' own shader - their leaf cards cut into leaves - and their vertex layout: UV2)
 	var lm := ArrayMesh.new()
-	lm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, FloraLook.warm_arrays())
+	lm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, CosmosFlora.warm_arrays())
 	var lmi := MeshInstance3D.new()
 	lmi.mesh = lm
 	var lmat := ShaderMaterial.new()
@@ -504,7 +497,7 @@ func _flora() -> void:
 	imi.material_override = lmat
 	_vp.add_child(imi)
 	# (the trees' level meshes: their parts' anchors and timings in CUSTOM0 - another vertex layout)
-	var oa := FloraLook.warm_arrays()
+	var oa := CosmosFlora.warm_arrays()
 	var ocu := PackedFloat32Array()
 	ocu.resize((oa[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 4)
 	oa[Mesh.ARRAY_CUSTOM0] = ocu
@@ -579,8 +572,7 @@ func _walker() -> void:
 
 func _creature() -> void:
 	var m := _shader("res://shaders/world/creature.gdshader")
-	var goat: Dictionary = FaunaModels.arrays(FaunaModels.fauna("goat"), "groups")   # (a kit species' body: its model's vertex format - colours)
-	_put(FaunaModels.mesh_of(goat["Body"]) if goat.has("Body") else CosmosPlanet.unit_sphere(64, 32), m, Vector3(0.3, -0.3, 0.5), true)
+	_put(CosmosPlanet.unit_sphere(64, 32), m, Vector3(0.3, -0.3, 0.5), true)
 	# The dragonfly's own model (CosmosDragonfly): its body and glassy wings (two shaders), the shared mesh made now.
 	var dm := CosmosDragonfly.materials(Color(0.2, 0.45, 0.7), Color(0.6, 0.85, 0.9))
 	var df := _put(CosmosDragonfly.mesh(), null, Vector3(-0.3, -0.3, 0.5), true)
@@ -752,20 +744,6 @@ func _roads() -> void:
 ## The loot of the dead (CosmosLoot: the pouch).
 func _loot() -> void:
 	_put(CosmosLoot.mesh(), CosmosLoot.material(), Vector3(0.8, -0.6, 0))
-
-
-## A station's model (StationLook: a model's imported mesh - its vertices laid out as the importer does, not as
-## the Mesher's) in the stations' material, its windows' glass.
-func _station() -> void:
-	if not (StationLook.loaded("turret") and StationLook.loaded("platform_small")):
-		_queue.append(_station)   # (still loading on its worker: drawn after the rest)
-		return
-	for sd in StationLook.solids("turret"):
-		_put(sd[1], EmpireKit.mat("station"), Vector3(0.4, 0.6, 0), true).scale = Vector3.ONE * 0.05
-		break
-	for sd in StationLook.solids("platform_small"):
-		if str(sd[0]).begins_with("Windows"):
-			_put(sd[1], CosmosStation._glass_mat(), Vector3(-0.4, 0.6, 0)).scale = Vector3.ONE * 0.005
 
 
 ## Morpheas's preview (Talos): its studio's ground, a picked part's light, the paused

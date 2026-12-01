@@ -10,7 +10,7 @@ extends Node3D
 ## Automaton's pages) on the bridge and in the bay. A deck for
 ## CosmosWalker: floor_y / ceiling_y / confine in the ship's own space.
 
-const FLOOR := ShipInteriorLook.FLOOR     # (its layout: ShipInteriorLook's - its look its models, edited in Morpheas)
+const FLOOR := ShipInteriorLook.FLOOR     # (its layout: ShipInteriorLook's - its look, edited in Morpheas)
 const CEIL := ShipInteriorLook.CEIL
 const ROOMS := ShipInteriorLook.ROOMS
 const RAMP := ShipInteriorLook.RAMP
@@ -36,39 +36,18 @@ var _lights: Array = []
 var _labels: Array = []
 var _lit := false
 
+static var _arrays: Array = []
 static var _task := -1
-static var _out: Array = []   # (a worker's: the rooms', the door's, the ramp's meshes)
 
 
-## The rooms' models (ShipInteriorLook: the rooms, the door, the ramp) loaded on workers from the title (CosmosWarm),
-## then merged on one (dress_ready, polled).
+## The rooms' mesh (all that doesn't move): on a worker from the title (CosmosWarm), else here.
 static func start_dress(soon := false) -> void:
-	InteriorModels.request(ShipInteriorLook.MODELS)
-	_kick(soon)
-
-
-## Its meshes' merge started on a worker once its models are in (main thread; false: still loading).
-static func _kick(soon := false, wait := false) -> bool:
-	if _task >= 0 or InteriorModels.made(ShipInteriorLook.MODEL) != null:
-		return true
-	var got := InteriorModels.parts_of(ShipInteriorLook.MODELS, wait)
-	if got.size() < ShipInteriorLook.MODELS.size():
-		return false
-	_out = []
-	var out := _out
-	var make := func() -> void:
-		for p in ShipInteriorLook.MODELS:
-			out.append(InteriorModels.merge(got[p], [], {}))
-	_task = Jobs.add(make, soon, "ship interior")
-	return true
+	if _arrays.is_empty() and _task < 0:
+		_task = Jobs.add(func(): _arrays = dress(), soon, "ship interior")
 
 
 static func dress_ready() -> bool:
-	if InteriorModels.made(ShipInteriorLook.MODEL) != null:
-		return true
-	if not _kick():
-		return false
-	return _task >= 0 and Jobs.done(_task)
+	return not _arrays.is_empty() or (_task >= 0 and Jobs.done(_task))
 
 
 ## Its build collected if it was started (leaving the game: no task left in the pool).
@@ -78,14 +57,12 @@ static func finish_tasks() -> void:
 		_task = -1
 
 
-## [the rooms', the door's, the ramp's meshes] - made once a run (waits for them if they're still being made).
-static func dress_meshes() -> Array:
-	if InteriorModels.made(ShipInteriorLook.MODEL) == null:
-		_kick(true, true)
-		finish_tasks()
-		for i in ShipInteriorLook.MODELS.size():
-			InteriorModels.keep(ShipInteriorLook.MODELS[i], _out[i] if i < _out.size() else ArrayMesh.new())
-	return ShipInteriorLook.MODELS.map(func(p): return InteriorModels.made(p))
+static func dress_arrays() -> Array:
+	start_dress()
+	if _task >= 0:
+		Jobs.wait(_task)
+		_task = -1
+	return _arrays
 
 
 var built := false      # (its rooms made - CosmosShip.parts_in: when their worker's done)
@@ -99,10 +76,11 @@ func _ready() -> void:
 func build(_accent: Color) -> void:
 	built = true
 	name = "Interior"
-	var ms := dress_meshes()
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dress_arrays())
 	var mi := MeshInstance3D.new()
 	mi.name = "Rooms"
-	mi.mesh = ms[0]
+	mi.mesh = mesh
 	mi.material_override = EmpireKit.mat("inside")
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # (the inside: lit by its lamps)
 	add_child(mi)
@@ -153,11 +131,11 @@ func build(_accent: Color) -> void:
 	_ramp.position = Vector3(0, FLOOR, RAMP[1])
 	add_child(_ramp)
 	_door = MeshInstance3D.new()
-	_door.mesh = ms[1]
+	_door.mesh = ShipInteriorLook._door_mesh(float(aft[1]), float(aft[4]) - FLOOR)
 	_door.material_override = EmpireKit.mat("hull")
 	_ramp.add_child(_door)
 	_ramp_plank = MeshInstance3D.new()
-	_ramp_plank.mesh = ms[2]
+	_ramp_plank.mesh = ShipInteriorLook._plank_mesh(RAMP[0] - 0.2, _ext_len())
 	_ramp_plank.material_override = EmpireKit.mat("hull")
 	_ramp_plank.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ramp.add_child(_ramp_plank)
@@ -208,8 +186,20 @@ func set_lit(on: bool) -> void:
 		l.visible = on
 
 
+static func dress() -> Array:
+	return ShipInteriorLook.dress()
+
+
 static func _ext_len() -> float:
-	return ShipInteriorLook.ext_len()
+	return ShipInteriorLook._ext_len()
+
+
+static func _chair(m: EmpireKit.Mesher, at: Vector3, k: float, crest := false) -> void:
+	ShipInteriorLook._chair(m, at, k, crest)
+
+
+static func _console(m: EmpireKit.Mesher, at: Vector3, side: float) -> void:
+	ShipInteriorLook._console(m, at, side)
 
 
 func _process(delta: float) -> void:

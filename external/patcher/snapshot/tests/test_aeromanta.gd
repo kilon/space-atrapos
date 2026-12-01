@@ -1,6 +1,5 @@
 extends TestCase
-## The aeromanta's own model (CosmosAeromanta): one shared mesh - its model
-## (art/models/fauna/aeromanta.glb) read on a worker -
+## The aeromanta's own model (CosmosAeromanta): one shared mesh made on a worker,
 ## one surface - the disc that is its wings, cephalic and pelvic fins, a dorsal
 ## fin, eyes, the whip tail; an aeromanta creature shows it, never stops (it
 ## cruises), alternates strokes and glides, banks into turns with its tail
@@ -19,11 +18,12 @@ func test_mesh_anatomy() -> void:
 	CosmosAeromanta.start()
 	var m := CosmosAeromanta.mesh()
 	check_eq(m.get_surface_count(), 1, "one surface")
-	var names := FaunaModels.read(CosmosAeromanta.MODEL).map(func(p): return str(p[0]))   # (its model's ECurve solids)
-	check(names.has("Disc"), "the disc")
-	check_eq(names.filter(func(n): return n.begins_with("Eye")).size(), 2, "two eyes")
-	check_eq(names.filter(func(n): return n.begins_with("Cephalic") or n.begins_with("Pelvic") or n == "Dorsal").size(), 5, "cephalic fins, pelvic fins, a dorsal fin")
-	check(names.has("Tail"), "a long tail")
+	var made := CosmosAeromanta.made
+	check(int(made.get("stations", 0)) >= 30, "the disc lofted across its span (%d stations)" % int(made.get("stations", 0)))
+	check_eq(int(made.get("eyes", 0)), 2, "two eyes")
+	check_eq(int(made.get("fins", 0)), 5, "cephalic fins, pelvic fins, a dorsal fin")
+	check(int(made.get("tail_rings", 0)) >= 20, "a long tail")
+	check_lt(float(made.get("build_ms", 0.0)), 200.0, "built quickly (on a worker)")
 	var arr: Array = m.surface_get_arrays(0)
 	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var uv2: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]

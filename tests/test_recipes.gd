@@ -8,6 +8,16 @@ extends TestCase
 const SCENE := "res://scenes/editor/morpheas.tscn"
 const SCATTER := "res://scripts/world/assets/modifiers/scatter_studs.gd"
 const BEND := "res://scripts/world/assets/modifiers/bend_along.gd"
+## EmpireHulls.build's hulls as they were before guides and layers (hash of the hull's points): no guide, no layer -
+## the very same ships.
+const HULLS := {"athens|0|0": 1385528749, "athens|0|1": 691789904, "athens|1|0": 3203599950, "athens|1|1": 3203599950, "cyclades|0|0": 704554329,
+	"cyclades|0|1": 680495513, "cyclades|1|0": 821363651, "cyclades|1|1": 93150975, "ionia|0|0": 324624295, "ionia|0|1": 3188445522,
+	"ionia|1|0": 3310754078, "ionia|1|1": 3310754078, "minoa|0|0": 3730153664, "minoa|0|1": 3265617941, "minoa|1|0": 1860764709,
+	"minoa|1|1": 3398226973, "mycenae|0|0": 1106627112, "mycenae|0|1": 568921508, "mycenae|1|0": 3487169708, "mycenae|1|1": 537657777,
+	"pirates|0|0": 3021145373, "pirates|0|1": 1251100297, "pirates|1|0": 1403903163, "pirates|1|1": 1403903163, "sparta|0|0": 1288732224,
+	"sparta|0|1": 1603082763, "sparta|1|0": 1904189485, "sparta|1|1": 1904189485, "|0|0": 4101197020, "|0|1": 3934144839, "|1|0": 162663961,
+	"|1|1": 162663961}
+
 var _mod := ""
 
 
@@ -37,28 +47,47 @@ static func _line(name: String, pts: Array, n := Vector3.UP) -> Dictionary:
 
 
 func _ship_parts(emp := "athens", v := 0) -> Array:
-	var b: Array = EmpireHulls.read(emp, false, v)
+	var b: Array = EmpireHulls.build(emp, false, v)
 	return Recipes.parts_of([{"arrays": b[0], "name": "Hull", "material": "hull:" + emp}, {"arrays": b[1], "name": "Glass", "material": "glass"}])
 
 
 # --- No guide, no layer: the game's generators as they were ---------------------------------------
 
 func test_no_guide_no_layer_is_identical() -> void:
-	check(not Recipes.has_layers("rock"), "no layers registered in the game")
+	check(not Recipes.has_layers("ship") and not Recipes.has_layers("rock") and not Recipes.has_layers("loot"), "no layers registered in the game")
+	var bad: Array = []
+	for k in HULLS:
+		var e: Array = str(k).split("|")
+		var b: Array = EmpireHulls.build(e[0], e[1] == "1", int(e[2]))
+		if hash(b[0][Mesh.ARRAY_VERTEX]) != int(HULLS[k]):
+			bad.append(k)
+	check(bad.is_empty(), "every empire's hull as before, no guide given (%s)" % str(bad))
+	var b2: Array = EmpireHulls.build("sparta", true, 1)
+	check(EmpireHulls._layered(b2, "sparta", true, 1) == b2, "no ship layer: the design passes untouched")
 	var r0: Array = CosmosRocks._rock_mesh(5)
 	var r1: Array = CosmosRocks.rock_mesh(5)
 	check((r0[0] as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] == (r1[0] as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX], "no rock layer: the same rock")
+	var arr: Array = LootLook.build()["arrays"]
+	check(Recipes.apply_merged("loot", arr, 0) == arr, "no loot layer: the pouch as built")
+	MorpheasGuides.begin({})
+	var b3: Array = EmpireHulls.build("athens", false, 0)
+	check(MorpheasGuides.end() == ["outline"] and hash(b3[0][Mesh.ARRAY_VERTEX]) == int(HULLS["athens|0|0"]), "a build with guides but no \"outline\": the same hull (it asked for one)")
 
 
 # --- Guides ---------------------------------------------------------------------------------------
 
-## A guide given to a build: asked for by name, the build's only (none after it); kept in the recipe file as points.
-func test_guide_given_and_kept() -> void:
+func test_guide_drives_a_generator() -> void:
 	var g := _line("outline", [Vector3(0, 0, -13), Vector3(3, 0, -6), Vector3(5.5, 0, 4), Vector3(2.5, 0, 11)])
 	MorpheasGuides.begin(g)
-	var got := MorpheasGuides.curve("outline")
+	var b: Array = EmpireHulls.build("athens", false, 0)
 	var asked := MorpheasGuides.end()
-	check("outline" in asked and (got.get("points", PackedVector3Array()) as PackedVector3Array).size() >= 4, "asked for by name: given")
+	check("outline" in asked, "the ships ask for their outline")
+	check(hash(b[0][Mesh.ARRAY_VERTEX]) != int(HULLS["athens|0|0"]), "the outline reshapes the hull")
+	var wide := 0.0
+	for v: Vector3 in b[0][Mesh.ARRAY_VERTEX]:
+		if absf(v.z - 2.6) < 0.4:
+			wide = maxf(wide, absf(v.x))
+	check(wide > 3.0, "about as wide as drawn amidships (%.2f m)" % wide)
 	check(MorpheasGuides.curve("outline").is_empty(), "the guides were the build's only: none after it")
 	# the guide in the recipe file: written and read back as points
 	var j := MorpheasGuides.to_json(g)
@@ -113,10 +142,10 @@ func test_guide_drives_a_modifier() -> void:
 # --- The recipe file, and a recipe built in the game --------------------------------------------
 
 func test_recipe_file_round_trip() -> void:
-	var r := Recipes.normalized({"base": {"kind": "code", "adapter": "empire_kit", "seed": 4, "emp": "athens", "params": {"kind": "hull", "tint": Color(1, 0, 0)}},
+	var r := Recipes.normalized({"base": {"kind": "code", "adapter": "ship", "seed": 4, "emp": "athens", "params": {"size": "small", "tint": Color(1, 0, 0)}},
 		"steps": [{"kind": "layer"}, {"kind": "code", "script": SCATTER, "params": {"count": 7}, "on": false}],
 		"layer": {"taken": ["Glass"], "hidden": [], "moved": {"Hull": Transform3D(Basis(), Vector3(0, 2, 0))}, "materials": [], "keys": {}},
-		"guides": _line("studs", [Vector3.ZERO, Vector3(0, 0, 4)]), "layer_for": "rock"})
+		"guides": _line("studs", [Vector3.ZERO, Vector3(0, 0, 4)]), "layer_for": "ship"})
 	var dir := "user://recipe_test"
 	DirAccess.make_dir_recursive_absolute(dir)
 	var f := dir + "/a.glb"
@@ -125,7 +154,7 @@ func test_recipe_file_round_trip() -> void:
 	check(back["base"]["params"]["tint"] == Color(1, 0, 0) and int(back["base"]["seed"]) == 4, "the base's knobs back as values")
 	check((back["steps"] as Array).size() == 2 and not bool(back["steps"][1]["on"]) and int(back["steps"][1]["params"]["count"]) == 7 and bool(back["steps"][0]["on"]), "the steps, their toggles and knobs")
 	check((back["layer"]["moved"]["Hull"] as Transform3D).origin.is_equal_approx(Vector3(0, 2, 0)), "a move back as a transform")
-	check((back["guides"]["studs"]["points"] as PackedVector3Array).size() == 2 and str(back["layer_for"]) == "rock", "the guides, the generator it's a layer of")
+	check((back["guides"]["studs"]["points"] as PackedVector3Array).size() == 2 and str(back["layer_for"]) == "ship", "the guides, the generator it's a layer of")
 	check(Recipes.write(f, {}) == OK and not FileAccess.file_exists(f + Recipes.SUFFIX), "an empty recipe: the file removed")
 
 
@@ -157,9 +186,9 @@ static func _tri() -> Array:
 	return a
 
 
-## A recipe asset saved in a mod (an empire's look board, a box of yours, studs), built as the game builds it - its
-## base from the generator's code again (the look's own shader) - and spawned; the same recipe made a layer of
-## "rock": every asteroid gets your box and the studs; taken off, the rocks as before.
+## A recipe asset saved in a mod (a ship, a box of yours, studs), built as the game builds it - its base from the
+## generator's code again (the hull's own shader) - and spawned; the same recipe made a layer of "ship": every
+## ship design gets your box and the studs; taken off, the designs as before.
 func test_recipe_asset_in_game_and_generator_layer() -> void:
 	_mod = Mods.create("recipes test")
 	EditTarget.mod_id = _mod
@@ -176,20 +205,20 @@ func test_recipe_asset_in_game_and_generator_layer() -> void:
 	var file := EditTarget.write_path(model)
 	check(load("res://scripts/editor/mesh/mesh_io.gd").write(root, file) == OK, "the model written into the mod")
 	root.free()
-	var r := {"base": {"kind": "code", "adapter": "empire_kit", "seed": 0, "emp": "athens", "params": {"kind": "hull"}},
+	var r := {"base": {"kind": "code", "adapter": "ship", "seed": 0, "emp": "athens", "params": {"size": "small"}},
 		"steps": [{"kind": "layer", "on": true}, {"kind": "code", "script": SCATTER, "params": {"over": "surface", "count": 20}, "on": true}],
 		"layer": {"taken": [], "hidden": [], "moved": {}, "materials": [], "keys": {}}, "guides": {}, "layer_for": ""}
 	check(Recipes.write(file, Recipes.normalized(r)) == OK, "its recipe beside it")
 	var built := Recipes.build(model)
 	check(not built.has("error"), "built from the recipe (%s)" % str(built.get("error", "")))
 	var names: Array = (built.get("surfaces", []) as Array).map(func(p): return str(p.get("path", p.get("name", ""))))
-	check("Board" in names and "Glass" in names and "MyBox" in names and "Studs" in names, "the generator's parts, your box, the studs (%s)" % str(names))
+	check("Hull" in names and "Glass" in names and "MyBox" in names and "Studs" in names, "the generator's parts, your box, the studs (%s)" % str(names))
 	var n := CustomAssets.node(built)
 	var hull_mat: Material = null
-	for c in n.find_children("*", "MeshInstance3D", true, false):
-		if (c as MeshInstance3D).material_override is ShaderMaterial:
+	for c in n.get_children():
+		if c is MeshInstance3D and (c as MeshInstance3D).mesh.get_faces().size() > 3000:
 			hull_mat = (c as MeshInstance3D).material_override
-	check(hull_mat is ShaderMaterial and hull_mat == EmpireKit.mat("hull", "athens"), "the board drawn with the game's own shader (not a glb's copy)")
+	check(hull_mat is ShaderMaterial and hull_mat == EmpireKit.mat("hull", "athens"), "the hull drawn with the game's own shader (not a glb's copy)")
 	n.free()
 	# listed: spawnable like your assets
 	check(MorpheasNew.register({"id": "test_recipe_ship", "label": "Test recipe ship", "category": "Custom", "recipe": model}), "listed")
@@ -201,22 +230,34 @@ func test_recipe_asset_in_game_and_generator_layer() -> void:
 	check(await _wait(func(): return h.get_child_count() > 0, 600), "spawned: built on a worker, its meshes in")
 	check(h.get_child(0).get_child_count() >= 4, "every part placed (%d)" % h.get_child(0).get_child_count())
 	host.free()
-	# a generator layer: every asteroid
+	# a generator layer: every ship design
 	var r2 := r.duplicate(true)
-	r2["layer_for"] = "rock"
+	r2["layer_for"] = "ship"
 	r2["steps"][1]["params"]["count"] = 6
-	var plain: Array = CosmosRocks.rock_mesh(5)
-	check(Recipes.write(file, Recipes.normalized(r2)) == OK and MorpheasNew.register({"id": "test_layer", "label": "Studded rocks", "recipe": model, "layer_for": "rock"}), "registered as a layer of the rocks")
+	check(Recipes.write(file, Recipes.normalized(r2)) == OK and MorpheasNew.register({"id": "test_layer", "label": "Studded ships", "recipe": model, "layer_for": "ship"}), "registered as a layer of the ships")
 	Recipes.use_registry(reg)
-	check(Recipes.has_layers("rock") and not Recipes.has_layers("loot"), "a rock layer, no other")
+	check(Recipes.has_layers("ship") and not Recipes.has_layers("rock"), "a ship layer, no rock layer")
+	var b: Array = EmpireHulls.build("sparta", false, 1)
 	var t0 := Time.get_ticks_usec()
-	var lr: Array = CosmosRocks.rock_mesh(5)
+	var lb: Array = EmpireHulls._layered(b, "sparta", false, 1)
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
-	var nv := func(a: Array) -> int: return ((a[0] as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-	check(nv.call(lr) > nv.call(plain), "your box and the studs merged into the rock (%d -> %d points, %.1f ms)" % [nv.call(plain), nv.call(lr), ms])
+	check(lb.size() == 3 and (lb[2] as Array).size() == 2, "your box and the studs added to the design (%d parts)" % (lb[2] as Array).size())
+	check(lb[0][Mesh.ARRAY_VERTEX] == b[0][Mesh.ARRAY_VERTEX], "the hull itself as the game makes it")
+	var t1 := Time.get_ticks_usec()
+	var again: Array = EmpireHulls._layered(EmpireHulls.build("sparta", false, 1), "sparta", false, 1)
+	check(again[2][1][0][Mesh.ARRAY_VERTEX] == lb[2][1][0][Mesh.ARRAY_VERTEX], "the same design again: from the cache (%.1f ms, first %.1f ms)" % [(Time.get_ticks_usec() - t1) / 1000.0, ms])
+	# placed in a ship
+	EmpireHulls._cache.erase(EmpireHulls._key("sparta", false, 1))
+	var ship := Node3D.new()
+	tree.root.add_child(ship)
+	EmpireHulls.place(ship, "sparta", "fighter", 13.0, 1)
+	var layer_nodes := ship.find_children("Layer*", "MeshInstance3D", true, false)
+	check(layer_nodes.size() == 2, "the ship drawn with them (%d)" % layer_nodes.size())
+	ship.free()
 	# taken off: as before
+	EmpireHulls._cache.erase(EmpireHulls._key("sparta", false, 1))
 	Recipes.use_registry(Recipes.LAYERS_REGISTRY)
-	check(nv.call(CosmosRocks.rock_mesh(5)) == nv.call(plain), "no layer again: the rock as it was")
+	check(EmpireHulls._layered(b, "sparta", false, 1) == b, "no layer again: the design untouched")
 
 
 ## A recipe asset spawned (CustomAssets.Holder.begin_recipe - spawn() reads the game's registry; the mod's here).
@@ -258,22 +299,22 @@ func _over(m: Control, name: String) -> Node:
 	return null
 
 
-## An empire's look board with a box of yours and studs scattered over everything after your layer; saved (into a
-## mod), opened again: rebuilt from the generator, your box and the hidden glass as they were, the studs again.
+## A ship with a box of yours and studs scattered over everything after your layer; saved (into a mod), opened
+## again: rebuilt from the generator, your box and the hidden glass as they were, the studs again.
 func test_recipe_saved_reopened_rebuilt() -> void:
 	_mod = Mods.create("recipes editor test")
 	EditTarget.mod_id = _mod
 	var m := _open()
 	check(await _settled(m), "built")
-	m.select("empire_kit")
-	check(await _settled(m), "the look built")
+	m.select("ship")
+	check(await _settled(m), "the ship built")
 	var ed: Control = m.model.ed
 	check(m.find_child("ToolTabs", true, false).get_node_or_null("Steps") == m.steps_panel, "the Steps tab beside Modelling and the Inspector")
 	check(m.recipe.steps().size() == 1 and m.recipe.steps()[0]["kind"] == "layer", "a generator's scene: your layer its one step")
 	var box: MeshInstance3D = ed.add_primitive("box")
 	box.position = Vector3(0, 4, 0)
 	var glass := _base_node(m, "Glass")
-	check(glass != null, "the look's glass a part")
+	check(glass != null, "the ship's glass a part")
 	if glass == null:
 		m.free()
 		return
@@ -283,13 +324,13 @@ func test_recipe_saved_reopened_rebuilt() -> void:
 	m.recipe.set_param(1, "count", 25)
 	check(await _settled(m), "the steps ran")
 	check(_over(m, "Studs") != null, "the studs drawn over the scene (after your layer)")
-	check(m.model.base_parts().size() == 2 and not m.model.base_parts().any(func(p): return str(p.name) == "Studs"), "not a part of the scene: the generator's parts as built (%d)" % m.model.base_parts().size())
+	check(m.model.base_parts().size() == 2 and not m.model.base_parts().any(func(p): return str(p.name) == "Studs"), "not a part of the scene: the generator's parts as built")
 	var model := "res://models/test_recipe_ed.glb"
 	check(ed.write_to(model) == OK, "saved")
 	var file := EditTarget.read_path(model)
 	check(file.begins_with(Mods.files_dir(_mod)) and FileAccess.file_exists(file + Recipes.SUFFIX), "its recipe beside it, in the mod")
 	var r := Recipes.read(model)
-	check(str(r["base"].get("adapter", "")) == "empire_kit" and (r["steps"] as Array).size() == 2 and "Glass" in r["layer"]["hidden"], "the base, the steps, the glass hidden (%s)" % str(r["layer"]))
+	check(str(r["base"].get("adapter", "")) == "ship" and (r["steps"] as Array).size() == 2 and "Glass" in r["layer"]["hidden"], "the base, the steps, the glass hidden (%s)" % str(r["layer"]))
 	# a new scene, then the saved one opened again
 	ed.new_model(true)
 	await tree.process_frame
@@ -299,7 +340,7 @@ func test_recipe_saved_reopened_rebuilt() -> void:
 	check(await _settled(m), "rebuilt")
 	await tree.process_frame
 	check(await _settled(m), "and the steps run")
-	check(str(m.adapter.get("id", "")) == "empire_kit" and m.model.scene_is_gen(), "its generator picked again")
+	check(str(m.adapter.get("id", "")) == "ship" and m.model.scene_is_gen(), "its generator picked again")
 	check(not m.view.root.has_meta("morpheas_loaded") and m.model.base_parts().all(func(p): return p.has_meta("morpheas_xf")), "the base made again from the code (not the saved copies)")
 	var g2 := _base_node(m, "Glass")
 	check(g2 != null and not g2.visible, "the glass hidden again")
@@ -313,9 +354,9 @@ func test_recipe_saved_reopened_rebuilt() -> void:
 func test_reroll_keeps_the_layer() -> void:
 	var m := _open()
 	check(await _settled(m), "built")
-	m.select("empire_kit")
-	check(await _settled(m), "the look built")
-	var hull := _base_node(m, "Board")
+	m.select("ship")
+	check(await _settled(m), "the ship built")
+	var hull := _base_node(m, "Hull")
 	var glass := _base_node(m, "Glass")
 	glass.visible = false
 	hull.position.y += 2.0
@@ -328,9 +369,9 @@ func test_reroll_keeps_the_layer() -> void:
 	check(await _settled(m), "rerolled")
 	await tree.process_frame
 	check(await _settled(m), "settled")
-	var h2 := _base_node(m, "Board")
+	var h2 := _base_node(m, "Hull")
 	var g2 := _base_node(m, "Glass")
-	check(h2 != hull and h2 != null and absf(h2.position.y - (h2.get_meta("morpheas_xf") as Transform3D).origin.y - 2.0) < 0.001, "the board moved as much again")
+	check(h2 != hull and h2 != null and absf(h2.position.y - (h2.get_meta("morpheas_xf") as Transform3D).origin.y - 2.0) < 0.001, "the hull moved as much again")
 	check(g2 != null and not g2.visible, "the glass hidden again")
 	var s2: MeshInstance3D = _over(m, "Studs")
 	check(s2 != null and s2.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] != before, "the studs scattered on the new build")
@@ -345,15 +386,15 @@ func test_reroll_keeps_the_layer() -> void:
 func test_modifier_steps_edited_toggled_reordered() -> void:
 	var m := _open()
 	check(await _settled(m), "built")
-	m.select("empire_kit")
-	check(await _settled(m), "the look built")
-	var hull := _base_node(m, "Board")
+	m.select("ship")
+	check(await _settled(m), "the ship built")
+	var hull := _base_node(m, "Hull")
 	var i: int = m.recipe.add_code(BEND)
 	m.recipe.set_param(i, "taper", 0.4)
 	check(await _settled(m), "bent")
-	var bent: MeshInstance3D = _over(m, "Board")
-	check(bent != null and hull.layers == 0, "the tapered board drawn over, the scene's not drawn")
-	var v0: PackedVector3Array = bent.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if bent else PackedVector3Array()
+	var bent: MeshInstance3D = _over(m, "Hull")
+	check(bent != null and hull.layers == 0, "the tapered hull drawn over, the scene's not drawn")
+	var aabb0: AABB = bent.mesh.get_aabb() if bent else AABB()
 	# its code edited (not saved): run again from it
 	m.pick_step(i)
 	check(m.code.current == BEND and m.dbg_path() == BEND, "picked: its code open, the debugger on it")
@@ -362,8 +403,8 @@ func test_modifier_steps_edited_toggled_reordered() -> void:
 	m._on_edited(BEND)
 	check(await _wait(func(): return m.recipe.busy(), 60), "an edit: the steps after your layer again")
 	check(await _settled(m), "ran")
-	var bent2: MeshInstance3D = _over(m, "Board")
-	check(bent2 != null and bent2.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] != v0, "the edit in it (the taper less)")
+	var bent2: MeshInstance3D = _over(m, "Hull")
+	check(bent2 != null and bent2.mesh.get_aabb().size.x < aabb0.size.x - 0.01, "the edit in it (%s -> %s)" % [str(aabb0.size), str(bent2.mesh.get_aabb().size if bent2 else Vector3.ZERO)])
 	check(not FileAccess.get_file_as_string(BEND).contains("* 0.25"), "the file on disk untouched")
 	m.code.revert(BEND)
 	# picking your layer: the scene under the steps
@@ -388,7 +429,7 @@ func test_modifier_steps_edited_toggled_reordered() -> void:
 	await tree.process_frame
 	check(await _settled(m), "settled")
 	check(m.model.base_parts().any(func(p): return str(p.name) == "Studs"), "the studs a part of the build now (before your layer)")
-	check(_over(m, "Studs") != null and _over(m, "Board") != null, "the bend after your layer: on them too")
+	check(_over(m, "Studs") != null and _over(m, "Hull") != null, "the bend after your layer: on them too")
 	# the Steps panel shows it all
 	m.steps_panel.refresh()
 	var rows: Node = m.steps_panel.find_child("StepRows", true, false)
@@ -397,42 +438,56 @@ func test_modifier_steps_edited_toggled_reordered() -> void:
 	m.free()
 
 
-## A curve named "outline" drawn in the scene: a guide by its name; a scatter step along it; the guide's point
-## moved: the steps run again on it, live.
-func test_guides_drive_a_modifier_live() -> void:
+## A curve named "outline" drawn in the ship's scene: the generator follows it (a wider hull); a scatter step
+## along a guide; the guide's point moved: rebuilt live.
+func test_guides_drive_the_generator_and_a_modifier() -> void:
 	var m := _open()
 	check(await _settled(m), "built")
-	m.select("empire_kit")
-	check(await _settled(m), "the look built")
+	m.select("ship")
+	check(await _settled(m), "the ship built")
+	check("outline" in m.recipe.base_asked, "the ships ask for an outline")
+	var v0: PackedVector3Array = _base_node(m, "Hull").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var ct: Node = m.model.ed.curve_tools
-	ct.add_curve({"kind": "line", "ctrl": PackedVector3Array([Vector3(0, 8, -13), Vector3(4, 8, -4), Vector3(6, 8, 4), Vector3(2, 8, 12)]), "closed": false, "n": Vector3.UP, "name": "outline"})
+	ct.add_curve({"kind": "line", "ctrl": PackedVector3Array([Vector3(0, 0, -13), Vector3(4, 0, -4), Vector3(6, 0, 4), Vector3(2, 0, 12)]), "closed": false, "n": Vector3.UP, "name": "outline"})
+	check(await _wait(func(): return m._want or m._task >= 0, 120), "the guide drawn: a rebuild")
+	check(await _settled(m), "rebuilt")
+	var v1: PackedVector3Array = _base_node(m, "Hull").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	check(v1 != v0 and _width_at(v1, -4.0) > _width_at(v0, -4.0) + 1.0, "the hull follows the outline (%.1f -> %.1f m wide at z -4)" % [_width_at(v0, -4.0), _width_at(v1, -4.0)])
 	check(m.recipe.guides().has("outline"), "a guide by its name")
 	var i: int = m.recipe.add_code(SCATTER)
 	m.recipe.set_param(i, "guide", "outline")
 	m.recipe.set_param(i, "count", 10)
 	check(await _settled(m), "studs along it")
 	var studs: MeshInstance3D = _over(m, "Studs")
-	var end0: float = studs.mesh.get_aabb().end.x if studs else 0.0
-	check(studs != null and end0 > 5.0, "on the guide (%s)" % str(studs.mesh.get_aabb() if studs else AABB()))
-	# the guide edited: run again
-	var c: Dictionary = ct.curves.filter(func(cv): return str((cv as Dictionary).get("name", "")) == "outline")[0]
+	check(studs != null and studs.mesh.get_aabb().end.x > 5.0, "on the guide (%s)" % str(studs.mesh.get_aabb() if studs else AABB()))
+	# the guide edited: rebuilt
+	var c: Dictionary = ct.curves[ct.curves.size() - 1]
 	var k: PackedVector3Array = c["ctrl"]
-	k[2] = Vector3(12, 8, 4)
+	k[2] = Vector3(9, 0, 4)
 	c["ctrl"] = k
-	check(await _wait(func(): return m._want or m._task >= 0 or m.recipe.busy(), 120), "a guide's point moved: run again")
+	check(await _wait(func(): return m._want or m._task >= 0, 120), "a guide's point moved: rebuilt")
 	check(await _settled(m), "settled")
-	var s2: MeshInstance3D = _over(m, "Studs")
-	check(s2 != null and s2.mesh.get_aabb().end.x > end0 + 3.0, "the studs along the moved guide (%.1f -> %.1f m)" % [end0, s2.mesh.get_aabb().end.x if s2 else 0.0])
+	var v2: PackedVector3Array = _base_node(m, "Hull").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	check(v2 != v1, "made again from the moved guide")
 	m.model.ed.dirty = false
 	m.free()
+
+
+## The fuselage's half width at `z`: the widest point near it under the wings' level.
+static func _width_at(vs: PackedVector3Array, z: float) -> float:
+	var w := 0.0
+	for v in vs:
+		if absf(v.z - z) < 0.3 and v.y > 0.3:
+			w = maxf(w, absf(v.x))
+	return w
 
 
 ## A breakpoint in a modifier after your layer: the steps' run stops there (its locals), goes on when let go.
 func test_debugger_in_a_modifier() -> void:
 	var m := _open()
 	check(await _settled(m), "built")
-	m.select("empire_kit")
-	check(await _settled(m), "the look built")
+	m.select("ship")
+	check(await _settled(m), "the ship built")
 	var i: int = m.recipe.add_code(BEND)
 	m.recipe.set_param(i, "taper", 0.5)
 	check(await _settled(m), "bent")
@@ -450,7 +505,7 @@ func test_debugger_in_a_modifier() -> void:
 	m.code.set_breakpoint(BEND, bl, false)
 	MorpheasDebug.resume(MorpheasDebug.RUN)
 	check(await _settled(m), "let go: it finished")
-	check(not MorpheasDebug.is_stopped() and _over(m, "Board") != null, "the result drawn")
+	check(not MorpheasDebug.is_stopped() and _over(m, "Hull") != null, "the result drawn")
 	m.debug_on = false
 	m.model.ed.dirty = false
 	m.free()

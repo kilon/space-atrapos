@@ -1,9 +1,8 @@
 extends TestCase
 ## The planets' plants (CosmosFlora): on the green worlds Greece's own - olive,
 ## cypress, pines, plane, oak, carob, fig, fir, palm, the maquis and phrygana,
-## grasses and meadow flowers - several distinct tree designs a world (their
-## models: FloraLook), each with real branches and (up close) single leaves; a
-## wide range of sizes; plants in
+## grasses and meadow flowers - several distinct tree designs a world, each with
+## real branches and (up close) single leaves; a wide range of sizes; plants in
 ## groves, woods and meadows, each species near its own; deterministic and the
 ## same on a patch and on its finer patches.
 
@@ -54,17 +53,18 @@ func test_greek_tree_designs() -> void:
 		var sz := hi - lo
 		shapes[Vector2i(roundi(sz.y), roundi(maxf(sz.x, sz.z)))] = d
 		if d != "snag" and d != "palm":
-			check(bool(sp.get("cards", false)), "%s: its branches and leaves up close (leaf cards)" % d)
-			var lods: Array = sp["lods"]
-			check(_tris(lods[0][0]) > _tris(lods[lods.size() - 1][0]) * 2, "%s: the near level finer than the far one (%d / %d)" % [d, _tris(lods[0][0]), _tris(lods[lods.size() - 1][0])])
-		check(_tris(sp["arrays"]) < 7000, "%s: its model small enough to scatter (%d triangles)" % [d, _tris(sp["arrays"])])
+			check(sp.has("near"), "%s: a near mesh (its branches and leaves)" % d)
+			if sp.has("near"):
+				check(_tris(sp["near"]) > _tris(sp["far"]) * 2, "%s: the near mesh finer than the far one (%d / %d)" % [d, _tris(sp["near"]), _tris(sp["far"])])
+		check(_tris(sp["far"]) <= _tris(sp["arrays"]), "%s: the far mesh no finer than the middle one" % d)
+		check(_tris(sp["arrays"]) < 6000, "%s: its crown mesh small enough to scatter (%d triangles)" % [d, _tris(sp["arrays"])])
 		var cy: bool = d == "cypress"
 		if cy:
 			check(sz.y > maxf(sz.x, sz.z) * 4.0, "the cypress a tall narrow column (%s)" % str(sz))
 	check(shapes.size() >= 5, "the designs differ in height and spread (%d distinct)" % shapes.size())
 	# Its leaves: cards the shader cuts (UV2.x 3..6), and the trees drawn with the leaf shader.
 	var cards := 0
-	for u: Vector2 in (trees["olive"]["arrays"][Mesh.ARRAY_TEX_UV2] as PackedVector2Array):
+	for u: Vector2 in (trees["olive"]["near"][Mesh.ARRAY_TEX_UV2] as PackedVector2Array):
 		if u.x > 2.5:
 			cards += 1
 	check(cards > 200, "the olive's leaves up close (%d card corners)" % cards)
@@ -74,7 +74,9 @@ func test_greek_tree_designs() -> void:
 func test_meshes_well_formed() -> void:
 	var fl: Array = _ocean()[1]
 	for sp: Dictionary in fl:
-		for key in ["arrays"]:
+		for key in ["arrays", "far", "near"]:
+			if not sp.has(key):
+				continue
 			var a: Array = sp[key]
 			var n := (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 			var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
@@ -416,11 +418,11 @@ func test_organic_parts_ranked_and_anchored() -> void:
 	# Every part of a leafy tree: a kind, where it grows from (in the tree), when it goes.
 	var fl: Array = _ocean()[1]
 	for sp: Dictionary in fl:
-		if not sp.get("cards", false) or sp["kind"] != "tree":
+		if not sp.has("near") or sp["kind"] != "tree":
 			continue
-		var parts: Array = sp["parts"][1]
-		var el: PackedInt32Array = sp["parts"][0]
-		check_eq(el.size(), (sp["arrays"][Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), "%s: every vertex a part (or the body)" % sp["design"])
+		var parts: Array = sp["parts0"][1]
+		var el: PackedInt32Array = sp["parts0"][0]
+		check_eq(el.size(), (sp["near"][Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), "%s: every vertex a part (or the body)" % sp["design"])
 		var kinds := {}
 		var bad := 0
 		for i in el:
@@ -441,7 +443,7 @@ func test_organic_levels_nested_and_seamless() -> void:
 	var fl: Array = _ocean()[1]
 	var checked := 0
 	for sp: Dictionary in fl:
-		if not sp.get("cards", false) or not sp["design"] in ["olive", "plane", "stone_pine", "oak"]:
+		if not sp.has("near") or not sp["design"] in ["olive", "plane", "stone_pine", "oak"]:
 			continue
 		var lods: Array = sp["lods"]
 		check(lods.size() >= 7, "%s: many levels (%d)" % [sp["design"], lods.size()])

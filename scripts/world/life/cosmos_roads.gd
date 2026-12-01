@@ -272,8 +272,6 @@ func _pieces_near(pl: CosmosPlanet, here: Vector3, near_planet: bool) -> void:
 				if i1 - i0 < 2:
 					_pieces[key] = false   # (all of it in a town)
 					continue
-				if not TownLook.ready(Bridges.models_of(roads[k])):
-					continue   # (its bridges' models still being read: asked again next tick)
 				var sh := pl.shape
 				var holder := {}
 				var s0: float = (roads[k]["cum"] as PackedFloat32Array)[i0]

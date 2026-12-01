@@ -83,18 +83,14 @@ var digs := 0                   # (cuts made: tests, the HUD)
 var _dig_t := 0.0
 
 
-## The shared meshes (DepositsLook's models, each merged into one: a crystal cluster and an ore boulder, unit
+## The shared meshes (DepositsLook's: a crystal cluster and an ore boulder, unit
 ## sized, the crystal parts marked in the vertex colour - red = 1), each with its levels of detail (LodKit).
 static func meshes() -> Array:
 	if not _meshes.is_empty():
 		return _meshes
 	var d := DepositsLook.build()
-	for k in ["crystal", "ore"]:
-		var m := ArrayMesh.new()
-		if not (d[k] as Array).is_empty():
-			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, d[k])
-			LodKit.later(m, [d[k]])
-		_meshes.append(m)
+	_meshes.append(LodKit.commit(d["crystal"]))
+	_meshes.append(LodKit.commit(d["ore"]))
 	_mat = ShaderMaterial.new()
 	_mat.shader = DepositsLook.SHADER
 	return _meshes

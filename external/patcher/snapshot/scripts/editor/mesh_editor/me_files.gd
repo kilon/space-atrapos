@@ -182,22 +182,6 @@ func _variant_state() -> void:
 ## The running game's copies of `res_path` forgotten: it draws the active variant (or the original).
 func _forget_game(res_path: String) -> void:
 	ModelOverride.forget(res_path)
-	EmpireHulls.forget(res_path)   # (a ship's model: the next ships made of it read again)
-	ModelParts.forget(res_path)    # (the game's other models - the gate, the stations, the monsters...: read again)
-	StationLook.forget(res_path)
-	InteriorModels.forget(res_path)   # (the ports', your ship's, the traders' rooms and their furniture: merged again)
-	CosmosMonster.forget(res_path)
-	if res_path.begins_with(TownLook.DIR) or res_path.begins_with(TownLook.KIT_DIR):   # (a town's building, lamp, pad, bridge piece, a kit piece: read again - the next town or build made of it)
-		TownLook.forget(res_path)
-		BuildKit.forget()
-	if res_path.begins_with("res://art/models/fauna/") or res_path.begins_with("res://art/models/sea/"):   # (an animal's or the sea's: made again)
-		FaunaModels.forget(res_path)
-		CreatureLook.forget(res_path)
-		for c: GDScript in [CosmosFox, CosmosMammoth, CosmosDragonfly, CosmosAeromanta]:
-			if c.get_script_constant_map().get("MODEL", "") == res_path:
-				c.forget()
-		UnderwaterLook.forget()
-	FloraLook.forget(res_path)     # (a plant's model: the next world's plants read it again)
 	if MeshIO.is_character(res_path):
 		var id := res_path.get_file().get_basename()
 		Stage3D._scenes.erase(id)
@@ -477,7 +461,9 @@ func write_to(res_path: String) -> int:
 		if d.has_meta("morpheas_part"):
 			draws.append([d, d.get_parent(), d.get_index()])
 			d.get_parent().remove_child(d)
+	var inked := ModelLooks.strip(model)   # (the ink's own material written, not the editor's hiding)
 	var err := MeshIO.write(model, file)
+	ModelLooks.unstrip(inked)
 	for d in draws:
 		d[1].add_child(d[0])
 		d[1].move_child(d[0], d[2])
@@ -1213,6 +1199,7 @@ func store_converted(b: Dictionary) -> void:
 		var oh := [null]
 		var oid := WorkerThreadPool.add_task(func():
 			var ocjson := JSON.stringify({"curves": ocs}, "\t")   # (turned to text there: thousands of edges)
+			ModelLooks.strip(cp)   # (a copy: the ink's own material written)
 			var e := MeshIO.write(cp, ofile)
 			if e == OK:
 				var fa := FileAccess.open(ofile + ".curves.json", FileAccess.WRITE)

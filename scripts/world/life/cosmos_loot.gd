@@ -25,7 +25,7 @@ const LAST_WRECK := 900.0       # (a caravan's remains, robbed out of your sight
 const LOOT_CLASS := "res://scripts/world/life/cosmos_loot.gd"
 const SHADER := preload("res://shaders/world/loot.gdshader")
 
-static var _mesh: Mesh
+static var _mesh: ArrayMesh
 static var _mat: ShaderMaterial
 
 var cosmos: Node
@@ -320,11 +320,14 @@ static func contents_for(body: Node, rng: RandomNumberGenerator) -> Dictionary:
 
 # --- Its look ------------------------------------------------------------------------------
 
-## The pouch (shared): LootLook's model (art/models/loot/pouch.glb - edited in Morpheas; its levels of detail the
-## importer's).
-static func mesh() -> Mesh:
-	if _mesh == null:
-		_mesh = LootLook.mesh()
+## The pouch (shared): LootLook's (its look - edited in Morpheas).
+static func mesh() -> ArrayMesh:
+	if _mesh:
+		return _mesh
+	var arr: Array = Recipes.apply_merged("loot", LootLook.build()["arrays"], 0, "Pouch", "loot")   # (generator layers: Recipes - none, as built)
+	_mesh = ArrayMesh.new()
+	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	LodKit.later(_mesh, [arr])   # (its levels of detail - LodKit)
 	return _mesh
 
 

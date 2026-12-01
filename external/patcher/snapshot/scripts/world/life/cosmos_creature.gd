@@ -1,10 +1,9 @@
 class_name CosmosCreature
 extends Node3D
 ## An animal of a planet in the 3D game (stage 3), built from its species
-## (CosmosFauna): its model (art/models/fauna - CreatureLook: a body, legs on hip
-## pivots, a neck and head (eyes that glow, horns, a crest), a tail - each group's
-## solids one shared mesh on its pivot), in the species' patterned skin
-## (creature.gdshader). It walks the planet's ground
+## (CosmosFauna): a body, legs on hip pivots, a neck and head (eyes that
+## glow, horns, a crest), a tail - all shared unit meshes scaled, in the
+## species' patterned skin (creature.gdshader). It walks the planet's ground
 ## (PlanetShape) like the walker, legs swinging with its speed. Grazers
 ## wander and flee when you come close; skittish ones bolt sooner; predators
 ## hunt you within their range and bite; hit, it flinches, and at no health
@@ -56,8 +55,6 @@ var _fox: MeshInstance3D         # (a model on its own rig - a red fox's (Cosmos
 var _rig                         # (... its Rig: CosmosFox.Rig / CosmosMammoth.Rig)
 var _fox_wait := false
 var _pace := 1.0
-var _kit := {}                   # (a kit species: its pivots - CreatureLook.attach - its model's meshes put on by fill())
-var _kit_wait := false
 
 
 
@@ -99,14 +96,12 @@ func setup(k: Dictionary, pl: CosmosPlanet, seed: int) -> void:
 		reach = maxf(b.z, b.x) * 0.55 * s + 0.2
 		_new_goal()
 		return
-	_kit = CreatureLook.attach(_body, k)   # (its pivots - legs, head, tail...: CreatureLook; its model's meshes on them once read)
-	_legs = _kit["legs"]
-	_head = _kit["head"]
-	_tail = _kit["tail"]
-	_wings = _kit["wings"]
-	_tentacles = _kit["tentacles"]
-	CreatureLook.start(k)   # (read on a worker: put on in _process)
-	_kit_wait = true
+	var parts := CreatureLook.dress(_body, k, _mat)   # (its body, legs, head, tail... - CreatureLook's kit, edited in Morpheas)
+	_legs = parts["legs"]
+	_head = parts["head"]
+	_tail = parts["tail"]
+	_wings = parts["wings"]
+	_tentacles = parts["tentacles"]
 	reach = maxf(b.z, b.x) * 0.55 * s + 0.2
 	_new_goal()
 
@@ -350,8 +345,6 @@ func _process(delta: float) -> void:
 		_ray_attach()
 	if _fox_wait and _rigged().is_ready():
 		_fox_attach()
-	if _kit_wait:
-		_kit_wait = not CreatureLook.fill(_kit, kind, _mat)
 	if planet == null:
 		return
 	var u := up()

@@ -661,7 +661,6 @@ func prepare_plan(key: String) -> void:
 		var seed := int(s["seed"])
 		var emp := str(s["empire"])
 		var ways := town_ways((_t["towns"] as Array).find(s))
-		TownLook.now(TownLook.town_set(emp))   # (its buildings' models read: the worker only looks them up - loaded at the title)
 		_plan_tasks[k] = [WorkerThreadPool.add_task(func(): out["img"] = bake_plan(kind, seed, emp, ways), false, "town plan"), out]
 	if _plan.key != k:
 		_plan.show_town(o, k, _t)

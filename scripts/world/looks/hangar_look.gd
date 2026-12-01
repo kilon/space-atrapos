@@ -1,17 +1,15 @@
 class_name HangarLook
 extends RefCounted
-## A station's port (CosmosHangar walks it, staffs it, lights it): its models and its layout.
-## The look is ECurve models (edited in Morpheas): each empire's port, big platform and small -
-## art/models/interiors/ports/<empire>_<big|small>.glb: the hall under the landing platform
-## (the lifts' rings, pillars, frieze, banners, the gantry crane), the concourse with its windows
-## onto the ships, the rooms along the outer wall - and the furniture's own models
-## (art/models/interiors/props/: crates, plants, chairs, armchairs, stools, tables, terminals,
-## the bar, the desks, the racks) put where the layout says, all merged into one mesh on a
-## worker in the empire's look (EmpireKit's "inside" material). Baked once from the old build
-## code (on 2026-12-01). The layout is the port's own - the rooms, where you walk,
-## the solids, the seats, the lamps, the people's spots, where each piece of furniture stands:
-##   var port := HangarLook.plan(emp, H, W)      # the rooms (main thread)
-##   port.furnish(holes, big)                    # the rest: solids, seats... props
+## A station's port's look (CosmosHangar walks it, staffs it, lights it): the hall
+## under the landing platform - the pads' lifts' rings, pillars, frieze, banners,
+## crates, a gantry crane - the concourse with its windows onto the ships, and the
+## rooms along the outer wall (the services hall's terminals, the bar, the lounge,
+## the harbour office, the stores), furnished; all one mesh in the empire's look
+## (EmpireKit's "inside" material). Its layout comes with it - the rooms, where you
+## walk, the solids, the seats, the lamps, the people's spots: the port's own.
+## Edited live in Morpheas (Talos): this file is the "Station ports" entry's source.
+##   var port := HangarLook.plan(emp, H, W)      # the layout (main thread)
+##   port.make(holes, seed)                      # the mesh (a worker): port.mesh
 
 const HALL_H := CosmosStation.PORT_CEIL - CosmosStation.PORT_FLOOR   # the hall's height (33.6 m)
 const ROOM_H := 7.5             # the concourse's and the rooms' ceilings
@@ -23,17 +21,14 @@ const TERMINALS := [["Market", 1, "services"], ["Outfitting", 2, "services"], ["
 ## (the rooms' kinds, outward from the middle room)
 const KINDS := ["services", "bar", "offices", "lounge", "stores", "lounge", "bar", "offices", "stores", "lounge"]   # (outward from the middle)
 const ROOM_NAMES := {"services": "Services", "bar": "Bar", "offices": "Harbour office", "lounge": "Lounge", "stores": "Stores"}
-const RACK_L := 17.0            # m: the rack model's length (a room's racks stretched to theirs)
 
 
-## Port model of empire `emp` ("" the independents': "plain") under a big platform or a small one.
-static func model_path(emp: String, big: bool) -> String:
-	return InteriorModels.DIR + "ports/%s_%s.glb" % [emp if emp != "" else "plain", "big" if big else "small"]
-
-
-## The seed its stacks of crates are laid out by (a fixed set: each empire's port, big and small, one way).
-static func seed_of(emp: String, big: bool) -> int:
-	return hash("port:%s:%s" % [emp, "big" if big else "small"])
+## The look of a port `emp`, its platform `pd` x `pw` m, the lifts' `holes` ([[z, size]]):
+## its layout and mesh at once (Morpheas; any thread).
+static func build(seed: int, params: Dictionary) -> Port:
+	var port := plan(str(params.get("emp", "")), float(params.get("pd", 160.0)) * 0.5, float(params.get("pw", 350.0)) * 0.5)
+	port.make(params.get("holes", [[0.0, CosmosStation.PAD_SMALL]]), seed)
+	return port
 
 
 ## A port's layout: H half its platform's depth, W half its width (the walls, the rooms, the terminals).
@@ -50,7 +45,7 @@ static func plan(emp: String, H: float, W: float) -> Port:
 	return port
 
 
-## A port: its layout (plan), the rest of it (furnish): plain numbers - its look is its models'.
+## A port: its layout (plan), its mesh (make).
 class Port:
 	var emp := ""
 	var H := 80.0                   # half the platform's depth (the hall: x -H .. H + 2)
@@ -68,7 +63,7 @@ class Port:
 	var seats: Array = []           # {at, yaw, face, kind, who}
 	var _lamps: Array = []          # room lights [position, kind]
 	var _spots: Dictionary = {}     # room kind / "hall" -> [[position, facing yaw, used]]
-	var props: Array = []           # the furniture's models: [prop id (InteriorModels.prop_path), where]
+	var mesh: ArrayMesh
 
 	## The rooms, the walls' rects, the terminals' places - plain numbers.
 	func layout() -> void:
@@ -128,6 +123,7 @@ class Port:
 					yaw = PI * 0.5    # (its screen to the wall: +x)
 			terminals.append([t[0], t[1], at - Basis(Vector3.UP, yaw) * Vector3(0, 0, 1.6), yaw, at])
 
+
 	## The doors from the hall to the concourse (z): one each side of every other room.
 	func doors_a() -> Array:
 		var out: Array = []
@@ -136,40 +132,46 @@ class Port:
 				out.append(float(rooms[i]["door"].z) + (6.0 if i % 2 == 0 else -6.0))
 		return out
 
-	# --- The rest of the layout: the solids, the seats, the lamps, the spots, the furniture's places ---
 
-	## Everything but the rooms, as the port's models were laid out (`holes`: the lifts [[z, size]]; `big`:
-	## under a big platform - the stacks of crates laid out by its seed, seed_of).
-	func furnish(holes: Array, big: bool) -> void:
+	# --- The mesh (a worker's) -----------------------------------------------------------
+
+
+	func make(holes: Array, seed: int) -> void:
 		var rng := RandomNumberGenerator.new()
-		rng.seed = HangarLook.seed_of(emp, big)
-		_hall(rng, holes)
-		_walls()
+		rng.seed = seed
+		var m := EmpireKit.Mesher.new()
+		var bright := float(EmpireKit.look(emp)["marble"]) > 0.3
+		var wall := EmpireKit.MAIN if bright else EmpireKit.IRON
+		_hall(m, rng, holes, wall)
+		_walls(m, wall)
 		for r in rooms:
 			match str(r["kind"]):
-				"services": _services(r)
-				"bar": _bar(r)
-				"lounge": _lounge(r)
-				"offices": _offices(r)
-				_: _stores(r)
+				"services": _services(m, r)
+				"bar": _bar(m, rng, r)
+				"lounge": _lounge(m, rng, r)
+				"offices": _offices(m, rng, r)
+				_: _stores(m, rng, r)
 		for t in terminals:
-			_terminal(t[4], t[3])
+			_terminal(m, t[4], t[3])
+		mesh = m.commit()
 
-	func _put(id: String, at: Vector3, yaw := 0.0, scale := Vector3.ONE) -> void:
-		props.append([id, Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(scale), at)])
 
-	## A box solid to the camera (and, `block`, to your feet).
-	func _solid(size: Vector3, at: Vector3, block := false) -> void:
+	## A box in the mesh, solid to the camera (and, `block`, to your feet).
+	func _solid(m: EmpireKit.Mesher, size: Vector3, at: Vector3, zone: int, block := false) -> void:
+		m.boxat(size, at, zone)
 		_boxes.append([at, size * 0.5])
 		if block:
-			_block(size, at)
+			_blocks.append([at.x - size.x * 0.5, at.z - size.z * 0.5, at.x + size.x * 0.5, at.z + size.z * 0.5])
 
-	func _block(size: Vector3, at: Vector3) -> void:   # (furniture: in the way of your feet, not the camera)
+
+	func _furn(m: EmpireKit.Mesher, size: Vector3, at: Vector3, zone: int) -> void:   # (furniture: in the way of your feet, not the camera)
+		m.boxat(size, at, zone)
 		_blocks.append([at.x - size.x * 0.5, at.z - size.z * 0.5, at.x + size.x * 0.5, at.z + size.z * 0.5])
 
-	## A wall across x (at x0..x1) along z from z0 to z1, `top` high, its gaps [[z middle, half
-	## width, height]] and, `win`, a band of windows (y0, y1): its solids, its panes.
-	func _wall_z(x0: float, x1: float, z0: float, z1: float, top: float, gaps: Array, win := Vector2.ZERO) -> void:
+
+	## A wall across x (at x0..x1) along z from z0 to z1, `top` high, its gaps
+	## [[z middle, half width, height]] and, `win`, a band of windows (y0, y1).
+	func _wall_z(m: EmpireKit.Mesher, x0: float, x1: float, z0: float, z1: float, top: float, gaps: Array, zone: int, win := Vector2.ZERO) -> void:
 		var gs := gaps.duplicate()
 		gs.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
 		var x := (x0 + x1) * 0.5
@@ -179,59 +181,162 @@ class Port:
 			if b - a < 0.05:
 				return
 			if win.y > win.x:
-				_solid(Vector3(t, win.x, b - a), Vector3(x, win.x * 0.5, (a + b) * 0.5))
-				_solid(Vector3(t, top - win.y, b - a), Vector3(x, (win.y + top) * 0.5, (a + b) * 0.5))
+				_solid(m, Vector3(t, win.x, b - a), Vector3(x, win.x * 0.5, (a + b) * 0.5), zone)
+				_solid(m, Vector3(t, top - win.y, b - a), Vector3(x, (win.y + top) * 0.5, (a + b) * 0.5), zone)
 				_glass.append([Vector3(x, (win.x + win.y) * 0.5, (a + b) * 0.5), Vector2(b - a, win.y - win.x), 0])
+				m.boxat(Vector3(t + 0.3, 0.25, b - a), Vector3(x, win.x, (a + b) * 0.5), EmpireKit.STEEL)
+				m.boxat(Vector3(t + 0.3, 0.25, b - a), Vector3(x, win.y, (a + b) * 0.5), EmpireKit.STEEL)
+				var k := int((b - a) / 5.0)
+				for q in range(1, k):
+					m.boxat(Vector3(t + 0.2, win.y - win.x, 0.25), Vector3(x, (win.x + win.y) * 0.5, a + (b - a) * q / k), EmpireKit.STEEL)
 			else:
-				_solid(Vector3(t, top, b - a), Vector3(x, top * 0.5, (a + b) * 0.5))
+				_solid(m, Vector3(t, top, b - a), Vector3(x, top * 0.5, (a + b) * 0.5), zone)
 		for g in gs:
 			var a := float(g[0]) - float(g[1])
 			var b := float(g[0]) + float(g[1])
 			seg.call(z, a)
-			_solid(Vector3(t, top - float(g[2]), b - a), Vector3(x, (float(g[2]) + top) * 0.5, (a + b) * 0.5))
+			_solid(m, Vector3(t, top - float(g[2]), b - a), Vector3(x, (float(g[2]) + top) * 0.5, (a + b) * 0.5), zone)
+			# (its frame, a lit sill over it)
+			for e in [a, b]:
+				m.boxat(Vector3(t + 0.4, float(g[2]), 0.35), Vector3(x, float(g[2]) * 0.5, e), EmpireKit.ACCENT)
+			m.boxat(Vector3(t + 0.4, 0.35, b - a + 0.7), Vector3(x, float(g[2]) + 0.17, float(g[0])), EmpireKit.ACCENT)
+			m.boxat(Vector3(t + 0.5, 0.12, b - a - 0.4), Vector3(x, float(g[2]) - 0.1, float(g[0])), EmpireKit.LAMP)
 			z = b
 		seg.call(z, z1)
 
-	## The concourse's and the rooms' walls and ceiling, the lamps; its benches and plants.
-	func _walls() -> void:
+
+	## The concourse's and the rooms' walls, ceilings, floors, lamps; the doors.
+	func _walls(m: EmpireKit.Mesher, wall: int) -> void:
+		# The hall's wall: the doors to the concourse, windows onto the ships, its frieze high up.
 		var ga: Array = []
 		for zc in doors_a():
 			ga.append([zc, 2.2, 4.6])
-		_wall_z(xa, xa + 1.0, -W, W, HALL_H, ga, Vector2(1.1, 6.2))
+		_wall_z(m, xa, xa + 1.0, -W, W, HALL_H, ga, wall, Vector2(1.1, 6.2))
+		m.panel(Vector3(xa - 0.05, 10.0, 0), Vector3(0, 0, W), Vector3(0, -0.8, 0), EmpireKit.FRIEZE, Vector3(-1, 0, 0), 1.0)
+		m.boxat(Vector3(0.3, 0.3, W * 2.0), Vector3(xa - 0.1, 9.05, 0), EmpireKit.GOLD)
+		m.boxat(Vector3(0.3, 0.3, W * 2.0), Vector3(xa - 0.1, 10.95, 0), EmpireKit.GOLD)
+		m.cyl(Vector3(xa - 0.1, 21.0, 0), Vector3(xa - 0.8, 21.0, 0), 8.6, 8.6, EmpireKit.GOLD, 40)
+		m.disc(Vector3(xa - 0.85, 21.0, 0), Vector3(-1, 0, 0), Vector3.UP, 8.0, EmpireKit.ROUNDEL, 48)
+		for z in [-W * 0.55, W * 0.55]:
+			m.panel(Vector3(xa - 0.7, 22.0, z), Vector3(0, 0, 4.0), Vector3(0, -8.5, 0), EmpireKit.BANNER, Vector3(-1, 0, 0))   # (hung clear of the wall's blocks: 0.1 m off, they cut through it)
+		# The concourse's wall to the rooms: a door into each.
 		var gb: Array = []
 		for r in rooms:
 			gb.append([float(r["door"].z), 1.6, 3.4])
-		_wall_z(xb, xb + 0.6, -W, W, ROOM_H, gb)
-		for r in rooms.slice(1):   # (the partitions between the rooms)
-			_solid(Vector3(xr - xb, ROOM_H, 0.6), Vector3((xb + xr) * 0.5, ROOM_H * 0.5, float(r["z0"])))
-		_solid(Vector3(xr - xa, 0.5, W * 2.0), Vector3((xa + xr) * 0.5, ROOM_H + 0.25, 0))   # (the ceiling over the concourse and the rooms)
+		_wall_z(m, xb, xb + 0.6, -W, W, ROOM_H, gb, EmpireKit.MAIN)
+		# The partitions between the rooms.
+		for r in rooms.slice(1):
+			_solid(m, Vector3(xr - xb, ROOM_H, 0.6), Vector3((xb + xr) * 0.5, ROOM_H * 0.5, float(r["z0"])), EmpireKit.MAIN)
+		# The ceiling over the concourse and the rooms, its lamps; the floor's carpet / tiles; the concourse's light line.
+		_solid(m, Vector3(xr - xa, 0.5, W * 2.0), Vector3((xa + xr) * 0.5, ROOM_H + 0.25, 0), EmpireKit.IRON)
+		m.boxat(Vector3(0.5, 0.06, W * 2.0 - 2.0), Vector3(xa + 1.0 + CONC * 0.5, ROOM_H - 0.03, 0), EmpireKit.LAMP)
+		m.boxat(Vector3(CONC, 0.04, W * 2.0), Vector3(xa + 1.0 + CONC * 0.5, 0.02, 0), EmpireKit.STEEL)
 		for r in rooms:
-			_lamps.append([Vector3((xb + xr) * 0.5, ROOM_H - 1.2, float(r["door"].z)), str(r["kind"])])
-		for i in rooms.size():   # (the concourse: benches between the doors, plants)
+			var zc: float = r["door"].z
+			var z0: float = r["z0"]
+			var z1: float = r["z1"]
+			var x := xb + 3.0
+			while x < xr - 2.0:   # (lamp strips across the ceiling, coffers between)
+				m.boxat(Vector3(0.25, 0.06, (z1 - z0) - 5.0), Vector3(x, ROOM_H - 0.03, zc), EmpireKit.LAMP)
+				m.boxat(Vector3(0.5, 0.35, (z1 - z0) - 0.6), Vector3(x + 2.5, ROOM_H - 0.17, zc), EmpireKit.MAIN)
+				x += 5.0
+			m.boxat(Vector3(xr - xb - 1.2, 0.04, z1 - z0 - 1.2), Vector3((xb + xr) * 0.5 + 0.3, 0.02, zc), EmpireKit.MAIN if r["kind"] != "stores" else EmpireKit.STEEL)
+			# (the walls panelled: a dado of the accent, pilasters with gold heads, a lit cornice)
+			for sz in [-1.0, 1.0]:
+				var wz := (z0 + 0.32) if sz < 0 else (z1 - 0.32)
+				m.boxat(Vector3(xr - xb - 0.6, 1.1, 0.08), Vector3((xb + xr) * 0.5 + 0.3, 0.55, wz - sz * 0.04), EmpireKit.ACCENT)
+				m.boxat(Vector3(xr - xb - 0.6, 0.08, 0.14), Vector3((xb + xr) * 0.5 + 0.3, 1.12, wz - sz * 0.06), EmpireKit.GOLD)
+				m.boxat(Vector3(xr - xb - 0.6, 0.12, 0.1), Vector3((xb + xr) * 0.5 + 0.3, ROOM_H - 0.5, wz - sz * 0.05), EmpireKit.LAMP)
+				var px := xb + 4.0
+				while px < xr - 1.0:
+					m.boxat(Vector3(0.45, ROOM_H - 0.6, 0.22), Vector3(px, (ROOM_H - 0.6) * 0.5, wz - sz * 0.11), EmpireKit.MAIN)
+					m.boxat(Vector3(0.6, 0.3, 0.3), Vector3(px, ROOM_H - 0.75, wz - sz * 0.15), EmpireKit.GOLD)
+					px += 4.0
+			# (the window wall's sill and its lamps, the room's frieze over the door)
+			m.boxat(Vector3(0.6, 1.3, z1 - z0 - 0.6), Vector3(xr - 0.3, 0.65, zc), EmpireKit.MAIN)
+			m.panel(Vector3(xb + 0.65, ROOM_H - 1.1, zc), Vector3(0, 0, (z1 - z0) * 0.5 - 0.5), Vector3(0, -0.45, 0), EmpireKit.FRIEZE, Vector3(1, 0, 0), 1.0)
+			_lamps.append([Vector3((xb + xr) * 0.5, ROOM_H - 1.2, zc), str(r["kind"])])
+		# (the concourse: benches between the doors, plants)
+		for i in rooms.size():
 			var z: float = rooms[i]["z0"]
 			if i > 0:
-				_block(Vector3(1.0, 0.45, 4.0), Vector3(xb - 1.2, 0.22, z))
-				_plant(Vector3(xb - 1.2, 0, z + 3.2))
+				_furn(m, Vector3(1.0, 0.45, 4.0), Vector3(xb - 1.2, 0.22, z), EmpireKit.LEATHER)
+				m.boxat(Vector3(0.3, 0.8, 4.0), Vector3(xb - 0.55, 0.6, z), EmpireKit.LEATHER)
+				_plant(m, Vector3(xb - 1.2, 0, z + 3.2))
 		_lamps.append([Vector3(xa + 5.0, ROOM_H - 1.0, -W * 0.5), "concourse"])
 		_lamps.append([Vector3(xa + 5.0, ROOM_H - 1.0, W * 0.5), "concourse"])
 
-	## The hall: its pillars' footprints, the lifts' clear spots, the stacks of crates (laid out by `rng`).
-	func _hall(rng: RandomNumberGenerator, holes: Array) -> void:
+
+	## The hall: the lifts' rings of light (the pads), pillars down its inner wall
+	## and its ends, its frieze, banners, stacks of crates, a gantry crane, lamp
+	## panels overhead, lines of light on the deck.
+	func _hall(m: EmpireKit.Mesher, rng: RandomNumberGenerator, holes: Array, wall: int) -> void:
 		var columns := emp in ["athens", "ionia", "cyclades"]
+		var shaft := EmpireKit.ACCENT if emp == "ionia" else EmpireKit.MAIN
 		var pillar := func(at: Vector3) -> void:
-			var px := 1.75 if columns else 1.35   # (a column's plinth, or a pier and its band)
+			if columns:
+				m.boxat(Vector3(3.4, 1.2, 3.4), at + Vector3(0, 0.6, 0), EmpireKit.MAIN)
+				m.cyl(at + Vector3(0, 1.2, 0), at + Vector3(0, HALL_H - 2.2, 0), 1.25, 1.05, shaft, 14, false)
+				m.boxat(Vector3(3.6, 0.9, 3.6), at + Vector3(0, HALL_H - 1.75, 0), EmpireKit.GOLD if emp != "cyclades" else EmpireKit.MAIN)
+				m.boxat(Vector3(3.0, 1.3, 3.0), at + Vector3(0, HALL_H - 0.65, 0), EmpireKit.MAIN)
+			else:
+				m.boxat(Vector3(2.6, HALL_H, 2.4), at + Vector3(0, HALL_H * 0.5, 0), EmpireKit.MAIN)
+				if emp in ["sparta", "mycenae"]:
+					m.boxat(Vector3(2.7, 0.6, 2.5), at + Vector3(0, HALL_H * 0.72, 0), EmpireKit.GOLD)
+					m.boxat(Vector3(2.7, 2.4, 2.5), at + Vector3(0, 1.2, 0), EmpireKit.ACCENT)
+			var px := 1.75 if columns else 1.35   # (as built: a column's plinth, or a pier and its band)
 			var pz := 1.75 if columns else 1.25
 			_blocks.append([at.x - px, at.z - pz, at.x + px, at.z + pz])
 		var nz := int(W * 2.0 / 16.0)
 		for k in nz:
-			pillar.call(Vector3(xi + 1.6, 0, -W + 8.0 + k * (W * 2.0 - 16.0) / maxf(nz - 1, 1)))
+			var z := -W + 8.0 + k * (W * 2.0 - 16.0) / maxf(nz - 1, 1)
+			pillar.call(Vector3(xi + 1.6, 0, z))
+			m.boxat(Vector3(0.25, HALL_H - 6.0, 0.2), Vector3(xi + 3.0, HALL_H * 0.5, z), EmpireKit.LAMP)
 		for sz in [-1.0, 1.0]:
 			var nx := int(H * 2.0 / 18.0)
 			for k in nx:
-				pillar.call(Vector3(xi + 12.0 + k * (H * 2.0 - 16.0) / maxf(nx, 1), 0, sz * (W - 1.6)))
+				var x := xi + 12.0 + k * (H * 2.0 - 16.0) / maxf(nx, 1)
+				pillar.call(Vector3(x, 0, sz * (W - 1.6)))
+			m.boxat(Vector3(xa - xi, 8.0, 0.6), Vector3((xi + xa) * 0.5, 4.0, sz * (W - 0.3)), wall)
+			m.panel(Vector3(1.0, 9.0, sz * (W - 0.64)), Vector3(H, 0, 0), Vector3(0, -0.7, 0), EmpireKit.FRIEZE, Vector3(0, 0, -sz), 1.0)
+			m.panel(Vector3(-H * 0.4, HALL_H * 0.62, sz * (W - 1.0)), Vector3(3.5, 0, 0), Vector3(0, -7.5, 0), EmpireKit.BANNER, Vector3(0, 0, -sz))
+			m.panel(Vector3(H * 0.4, HALL_H * 0.62, sz * (W - 1.0)), Vector3(3.5, 0, 0), Vector3(0, -7.5, 0), EmpireKit.BANNER, Vector3(0, 0, -sz))
+		# (the inner wall's foot, its frieze and banners between the pillars)
+		m.boxat(Vector3(0.6, 8.0, W * 2.0), Vector3(xi + 0.3, 4.0, 0), wall)
+		m.panel(Vector3(xi + 0.64, 9.0, 0), Vector3(0, 0, W), Vector3(0, -0.7, 0), EmpireKit.FRIEZE, Vector3(1, 0, 0), 1.0)
+		for k in range(1, nz, 3):
+			var z := -W + 16.0 + k * (W * 2.0 - 16.0) / maxf(nz - 1, 1)
+			m.panel(Vector3(xi + 1.0, HALL_H * 0.6, z), Vector3(0, 0, 3.0), Vector3(0, -6.5, 0), EmpireKit.BANNER, Vector3(1, 0, 0))
+		# The pads' lifts: rings of light round each, hazard stripes, the deck's light lines between.
 		var spots: Array = []
 		for h in holes:
-			spots.append([float(h[0]), float(h[1]) * 0.5 + 1.5 + 3.0])
+			var zc := float(h[0])
+			var s := float(h[1]) * 0.5 + 1.5
+			var seg := 48
+			for e in seg:
+				var a0 := TAU * e / seg
+				var a1 := TAU * (e + 1) / seg
+				for r in [s + 1.0, s + 2.2]:
+					var p0 := Vector3(cos(a0) * r, 0.04, zc + sin(a0) * r)
+					var p1 := Vector3(cos(a1) * r, 0.04, zc + sin(a1) * r)
+					m.boxat(Vector3(0.3, 0.08, p0.distance_to(p1) + 0.05), (p0 + p1) * 0.5, EmpireKit.LAMP, atan2(p1.x - p0.x, p1.z - p0.z))
+			var q := s * 0.68   # (the hazard square inside the rings: its corners clear of them)
+			for e in [[Vector3(q * 2.0, 0.05, 1.0), Vector3(0, 0.025, zc + q)], [Vector3(q * 2.0, 0.05, 1.0), Vector3(0, 0.025, zc - q)],
+					[Vector3(1.0, 0.05, q * 2.0), Vector3(q, 0.025, zc)], [Vector3(1.0, 0.05, q * 2.0), Vector3(-q, 0.025, zc)]]:
+				m.boxat(e[0], e[1], EmpireKit.HAZARD)
+			spots.append([zc, s + 3.0])
+		for x in [xi + 8.0, xa - 6.0]:
+			m.boxat(Vector3(0.3, 0.06, W * 1.9), Vector3(x, 0.03, 0), EmpireKit.LAMP)
+		# Lamp panels overhead (under the port's roof), round the shafts.
+		for i in int(H * 2.0 / 30.0):
+			for j in int(W * 2.0 / 30.0):
+				var at := Vector3(xi + 15.0 + i * 30.0, HALL_H - 0.3, -W + 15.0 + j * 30.0)
+				var clear := true
+				for sp in spots:
+					if absf(at.x) < float(sp[1]) and absf(at.z - float(sp[0])) < float(sp[1]):
+						clear = false
+				if clear:
+					m.boxat(Vector3(16.0, 0.3, 3.5), at, EmpireKit.LAMP)
 		# Crates: stacks along the walls, out of the lifts' way and the doors'.
 		var hall_spots: Array = []
 		for k in 60:
@@ -255,8 +360,7 @@ class Port:
 				continue
 			for hh in rng.randi_range(1, 3):
 				for j in w:
-					var red := (k + hh + j) % 4 == 0
-					_put("crate_red" if red else "crate", at + Basis(Vector3.UP, yaw) * Vector3(j * 2.6, hh * 2.2, 0), yaw, Vector3(2.0, 2.1 / 0.88, 2.0))
+					EmpireKit.crate(m, at + Basis(Vector3.UP, yaw) * Vector3(j * 2.6, hh * 2.2, 0), Vector3(2.4, 2.1, 2.6), (k + hh + j) % 4 == 0, yaw)
 			for j in w:   # (each column of crates solid as it stands: its turned footprint, nothing round it)
 				var cc: Vector3 = at + Basis(Vector3.UP, yaw) * Vector3(j * 2.6, 0, 0)
 				var hx := 1.24 * absf(cos(yaw)) + 1.34 * absf(sin(yaw))
@@ -265,127 +369,237 @@ class Port:
 			hall_spots.append([at + Vector3(-2.5, 0, 0), -PI * 0.5])
 		_spots["hall"] = hall_spots
 		_spots["pads"] = spots
+		# The gantry crane: a beam across the hall on rails, a crate on its hook.
+		for sx in [-1.0, 1.0]:
+			m.boxat(Vector3(xa - xi - 4.0, 1.4, 1.6), Vector3((xi + xa) * 0.5, HALL_H - 4.0, sx * (W - 8.0)), EmpireKit.IRON)
+		m.boxat(Vector3(2.4, 2.2, W * 2.0 - 14.0), Vector3(-H * 0.55, HALL_H - 5.4, 0), EmpireKit.ACCENT)
+		m.boxat(Vector3(4.0, 2.0, 4.0), Vector3(-H * 0.55, HALL_H - 7.4, W * 0.3), EmpireKit.IRON)
+		for dz in [-0.8, 0.8]:
+			m.cyl(Vector3(-H * 0.55, HALL_H - 8.4, W * 0.3 + dz), Vector3(-H * 0.55, 9.2, W * 0.3 + dz), 0.08, 0.08, EmpireKit.STEEL, 4, false)
+		EmpireKit.crate(m, Vector3(-H * 0.55, 7.0, W * 0.3), Vector3(3.0, 2.2, 4.2))
 
-	## A terminal (`at` its foot, facing `yaw`): its model, its footprint.
-	func _terminal(at: Vector3, yaw: float) -> void:
-		_put("terminal", at, yaw)
+
+	## A terminal (`at` its foot, facing `yaw`): its pedestal, a console with keys
+	## lit, its screen tilted back, two side screens, a lamp line at its foot.
+	func _terminal(m: EmpireKit.Mesher, at: Vector3, yaw: float) -> void:
 		var b := Basis(Vector3.UP, yaw)
+		var p := func(v: Vector3) -> Vector3: return at + b * v
+		var f := b * Vector3(0, 0, -1)    # (towards you)
+		m.box(Vector3(1.6, 1.0, 0.8), Transform3D(b, p.call(Vector3(0, 0.5, 0))), EmpireKit.IRON)
+		m.box(Vector3(2.0, 0.12, 0.9), Transform3D(b * Basis(Vector3.RIGHT, 0.25), p.call(Vector3(0, 1.08, -0.2))), EmpireKit.STEEL)
+		m.panel(p.call(Vector3(0, 1.16, -0.25)), b * Vector3(0.8, 0, 0), b * Vector3(0, -0.05, 0.25), EmpireKit.SCREEN, f + Vector3(0, 1.5, 0), 0.5)
+		m.box(Vector3(2.2, 1.5, 0.15), Transform3D(b * Basis(Vector3.RIGHT, -0.12), p.call(Vector3(0, 2.1, 0.3))), EmpireKit.IRON)
+		m.panel(p.call(Vector3(0, 2.1, 0.21)), b * Vector3(1.0, 0, 0), b * Basis(Vector3.RIGHT, -0.12) * Vector3(0, -0.65, 0), EmpireKit.SCREEN, f, 1.0)
+		for sx in [-1.0, 1.0]:
+			var sb := b * Basis(Vector3.UP, sx * 0.45)
+			m.box(Vector3(0.9, 0.7, 0.1), Transform3D(sb, p.call(Vector3(sx * 1.45, 1.9, 0.15))), EmpireKit.IRON)
+			m.panel(p.call(Vector3(sx * 1.45, 1.9, 0.15)) + sb * Vector3(0, 0, -0.06), sb * Vector3(0.38, 0, 0), Vector3(0, -0.28, 0), EmpireKit.SCREEN, sb * Vector3(0, 0, -1), 0.0)
+		m.box(Vector3(2.4, 0.06, 0.08), Transform3D(b, p.call(Vector3(0, 0.12, -0.45))), EmpireKit.LAMP)
+		m.box(Vector3(2.4, 0.2, 0.25), Transform3D(b, p.call(Vector3(0, 2.95, 0.3))), EmpireKit.ACCENT)
 		var hx := absf(b.x.x) * 1.25 + absf(b.z.x) * 0.55   # (its footprint, turned)
 		var hz := absf(b.x.z) * 1.25 + absf(b.z.z) * 0.55
 		_blocks.append([at.x - hx, at.z - hz, at.x + hx, at.z + hz])
 
-	func _plant(at: Vector3) -> void:
-		_put("plant", at)
+
+	func _plant(m: EmpireKit.Mesher, at: Vector3) -> void:
+		m.cyl(at, at + Vector3(0, 0.9, 0), 0.45, 0.55, EmpireKit.MAIN, 10)
+		m.cyl(at + Vector3(0, 0.9, 0), at + Vector3(0, 1.0, 0), 0.5, 0.5, EmpireKit.GOLD, 10)
+		for k in 7:
+			var a := TAU * k / 7.0
+			var tip := at + Vector3(cos(a) * 0.75, 1.9 + (k % 3) * 0.25, sin(a) * 0.75)
+			m.cyl(at + Vector3(0, 0.95, 0), tip, 0.12, 0.03, EmpireKit.LEAVES, 4, false)
 		_blocks.append([at.x - 0.6, at.z - 0.6, at.x + 0.6, at.z + 0.6])
 		_boxes.append([at + Vector3(0, 1.2, 0), Vector3(0.75, 1.2, 0.75)])   # (the camera stops short of it)
+
 
 	func _room_spots(kind: String, list: Array) -> void:
 		if not _spots.has(kind):
 			_spots[kind] = []
 		_spots[kind].append_array(list)
 
-	## The services hall: benches down the middle (the room's model), its plants, where its visitors stand.
-	func _services(r: Dictionary) -> void:
+
+	## The services hall: its terminals (placed in _layout), benches down the
+	## middle, the empire's emblem in the floor, a sign of the services over the window.
+	func _services(m: EmpireKit.Mesher, r: Dictionary) -> void:
 		var zc: float = r["door"].z
 		for q in 2:
-			_block(Vector3(5.0, 0.45, 1.0), Vector3(xb + 9.0 + q * 9.0, 0.22, zc))
-		_plant(Vector3(xr - 2.0, 0, float(r["z0"]) + 2.0))
-		_plant(Vector3(xr - 2.0, 0, float(r["z1"]) - 2.0))
+			var x := xb + 9.0 + q * 9.0
+			_furn(m, Vector3(5.0, 0.45, 1.0), Vector3(x, 0.22, zc), EmpireKit.LEATHER)
+			m.boxat(Vector3(5.0, 0.1, 0.2), Vector3(x, 0.5, zc), EmpireKit.STEEL)
+		m.disc(Vector3(xb + 13.5, 0.09, zc), Vector3.UP, Vector3(1, 0, 0), 3.2, EmpireKit.ROUNDEL, 40)
+		m.cyl(Vector3(xb + 13.5, 0.0, zc), Vector3(xb + 13.5, 0.075, zc), 3.6, 3.6, EmpireKit.GOLD, 40)   # (proud of the floor: not in its plane)
+		_plant(m, Vector3(xr - 2.0, 0, float(r["z0"]) + 2.0))
+		_plant(m, Vector3(xr - 2.0, 0, float(r["z1"]) - 2.0))
 		_room_spots("services", [[Vector3(xb + 6.0, 0, zc - 3.0), 0.0], [Vector3(xr - 4.0, 0, zc + 2.0), -PI * 0.5], [Vector3(xb + 20.0, 0, zc - 2.0), PI]])
 
-	## A seat: `at` the floor under its middle, facing `f` (the way the one in it looks);
-	## kind "sit" (a chair, an armchair: seat 0.46 m) or "stool" (0.80 m).
+
+	## A seat: `at` the floor under its middle, facing `f` (the way the one in it
+	## looks); kind "sit" (a chair, an armchair: seat 0.46 m) or "stool" (0.80 m).
 	func _seat(at: Vector3, f: Vector3, kind: String) -> void:
 		var g := Vector3(f.x, 0, f.z).normalized()
 		seats.append({"at": at, "yaw": atan2(-g.x, -g.z), "face": g, "kind": kind, "who": null})
 
-	## A chair facing `f` (its model's -z the way it faces).
-	func _chair(at: Vector3, f: Vector3) -> void:
-		_put("chair", at, atan2(-f.x, -f.z))
+
+	## A chair facing `f`: four legs, a cushioned seat, a back of two posts and a
+	## padded panel - wood and leather.
+	func _chair(m: EmpireKit.Mesher, at: Vector3, f: Vector3) -> void:
+		var b := Basis(Vector3.UP, atan2(-f.x, -f.z))   # (its -z the way it faces; its back +z)
+		var p := func(v: Vector3) -> Vector3: return at + b * v
+		for sx in [-0.2, 0.2]:
+			for sz in [-0.2, 0.2]:
+				m.cyl(p.call(Vector3(sx, 0, sz)), p.call(Vector3(sx, 0.4, sz)), 0.022, 0.026, EmpireKit.WOOD, 6)
+		m.box(Vector3(0.48, 0.04, 0.46), Transform3D(b, p.call(Vector3(0, 0.41, 0))), EmpireKit.WOOD)
+		m.box(Vector3(0.46, 0.12, 0.44), Transform3D(b, p.call(Vector3(0, 0.34, 0))), EmpireKit.WOOD)   # (its seat rail, round under it)
+		m.box(Vector3(0.44, 0.04, 0.42), Transform3D(b, p.call(Vector3(0, 0.445, -0.01))), EmpireKit.ACCENT)
+		for sx in [-0.2, 0.2]:
+			m.cyl(p.call(Vector3(sx, 0.43, 0.22)), p.call(Vector3(sx, 0.98, 0.25)), 0.022, 0.02, EmpireKit.WOOD, 6)
+		m.box(Vector3(0.42, 0.34, 0.04), Transform3D(b * Basis(Vector3.RIGHT, -0.06), p.call(Vector3(0, 0.74, 0.24))), EmpireKit.ACCENT)
+		m.box(Vector3(0.46, 0.05, 0.05), Transform3D(b, p.call(Vector3(0, 0.97, 0.25))), EmpireKit.WOOD)
 		_blocks.append([at.x - 0.32, at.z - 0.32, at.x + 0.32, at.z + 0.32])
 		_seat(at, f, "sit")
 
-	func _armchair(at: Vector3, f: Vector3) -> void:
-		_put("armchair", at, atan2(-f.x, -f.z))
+
+	## A deep armchair facing `f`: a leather body, arms, a raked back.
+	func _armchair(m: EmpireKit.Mesher, at: Vector3, f: Vector3) -> void:
+		var b := Basis(Vector3.UP, atan2(-f.x, -f.z))
+		var p := func(v: Vector3) -> Vector3: return at + b * v
+		m.box(Vector3(0.78, 0.3, 0.74), Transform3D(b, p.call(Vector3(0, 0.2, 0.02))), EmpireKit.ACCENT)
+		m.box(Vector3(0.6, 0.1, 0.6), Transform3D(b, p.call(Vector3(0, 0.41, -0.02))), EmpireKit.ACCENT)
+		for sx in [-0.34, 0.34]:
+			m.box(Vector3(0.12, 0.62, 0.74), Transform3D(b, p.call(Vector3(sx, 0.31, 0.02))), EmpireKit.ACCENT)
+		m.box(Vector3(0.78, 0.6, 0.14), Transform3D(b * Basis(Vector3.RIGHT, -0.12), p.call(Vector3(0, 0.72, 0.36))), EmpireKit.ACCENT)
+		for sx in [-0.32, 0.32]:
+			for sz in [-0.3, 0.34]:
+				m.cyl(p.call(Vector3(sx, 0, sz)), p.call(Vector3(sx, 0.06, sz)), 0.03, 0.03, EmpireKit.GOLD, 6)
 		_blocks.append([at.x - 0.46, at.z - 0.46, at.x + 0.46, at.z + 0.46])
 		_seat(at, f, "sit")
 
-	func _stool(at: Vector3, f: Vector3) -> void:
-		_put("stool", at)
+
+	## A bar stool facing `f`: a weighted foot, a column, a foot ring, a cushion at 0.80 m.
+	func _stool(m: EmpireKit.Mesher, at: Vector3, f: Vector3) -> void:
+		m.cyl(at, at + Vector3(0, 0.03, 0), 0.24, 0.26, EmpireKit.STEEL, 14)
+		m.cyl(at + Vector3(0, 0.03, 0), at + Vector3(0, 0.74, 0), 0.04, 0.04, EmpireKit.STEEL, 8)
+		for e in 10:   # (its foot ring)
+			var a0 := TAU * e / 10.0
+			var a1 := TAU * (e + 1) / 10.0
+			m.cyl(at + Vector3(cos(a0) * 0.2, 0.3, sin(a0) * 0.2), at + Vector3(cos(a1) * 0.2, 0.3, sin(a1) * 0.2), 0.012, 0.012, EmpireKit.STEEL, 4, false)
+		m.cyl(at + Vector3(0, 0.74, 0), at + Vector3(0, 0.76, 0), 0.2, 0.2, EmpireKit.WOOD, 14)
+		m.cyl(at + Vector3(0, 0.76, 0), at + Vector3(0, 0.80, 0), 0.19, 0.18, EmpireKit.ACCENT, 14)
 		_blocks.append([at.x - 0.25, at.z - 0.25, at.x + 0.25, at.z + 0.25])
 		_seat(at, f, "stool")
 
-	## A round table on a pedestal (`low`: the lounge's - 0.55 m across, 0.5 m high).
-	func _table(at: Vector3, low := false) -> void:
-		var r := 0.55 if low else 0.6
-		_put("low_table" if low else "table", at)
+
+	## A round table on a pedestal: a weighted foot, a column, a wooden top with a gold rim.
+	func _table(m: EmpireKit.Mesher, at: Vector3, r: float, h := 0.76) -> void:
+		m.cyl(at, at + Vector3(0, 0.04, 0), r * 0.45, r * 0.5, EmpireKit.STEEL, 16)
+		m.cyl(at + Vector3(0, 0.04, 0), at + Vector3(0, h - 0.05, 0), 0.06, 0.06, EmpireKit.STEEL, 8)
+		m.cyl(at + Vector3(0, h - 0.05, 0), at + Vector3(0, h, 0), r, r, EmpireKit.WOOD, 24)
+		m.cyl(at + Vector3(0, h - 0.055, 0), at + Vector3(0, h - 0.01, 0), r + 0.02, r + 0.02, EmpireKit.GOLD, 24, false)
 		_blocks.append([at.x - r, at.z - r, at.x + r, at.z + r])
 
-	## The bar: its counter and shelves (the bar's model, at the room's corner), stools along it,
-	## round tables by the windows with their chairs, the bartender's spot.
-	func _bar(r: Dictionary) -> void:
+
+	## The bar: its counter (a lit gold top, stools along it), shelves of bottles
+	## behind, round tables by the windows with their chairs.
+	func _bar(m: EmpireKit.Mesher, rng: RandomNumberGenerator, r: Dictionary) -> void:
 		var z0: float = r["z0"]
 		var z1: float = r["z1"]
 		var cx0 := xb + 4.0
 		var cx1 := xb + 15.0
 		var cz := z0 + 4.2
-		_put("bar", Vector3(xb, 0, z0))
-		_block(Vector3(cx1 - cx0, 1.05, 1.0), Vector3((cx0 + cx1) * 0.5, 0.525, cz))
+		_furn(m, Vector3(cx1 - cx0, 1.05, 1.0), Vector3((cx0 + cx1) * 0.5, 0.525, cz), EmpireKit.WOOD)
+		m.boxat(Vector3(cx1 - cx0 - 0.2, 0.7, 0.04), Vector3((cx0 + cx1) * 0.5, 0.5, cz + 0.51), EmpireKit.ACCENT)
+		m.boxat(Vector3(cx1 - cx0 + 0.3, 0.06, 1.4), Vector3((cx0 + cx1) * 0.5, 1.08, cz), EmpireKit.GOLD)
+		m.boxat(Vector3(cx1 - cx0, 0.05, 0.05), Vector3((cx0 + cx1) * 0.5, 0.18, cz + 0.55), EmpireKit.LAMP)
+		m.cyl(Vector3(cx0, 0.3, cz + 0.62), Vector3(cx1, 0.3, cz + 0.62), 0.025, 0.025, EmpireKit.GOLD, 6)   # (the foot rail)
+		# (the shelves on the wall behind, bottles on them)
+		for sh in 3:
+			var y := 1.4 + sh * 0.75
+			m.boxat(Vector3(cx1 - cx0, 0.06, 0.4), Vector3((cx0 + cx1) * 0.5, y, z0 + 0.6), EmpireKit.WOOD)
+			m.boxat(Vector3(cx1 - cx0, 0.04, 0.05), Vector3((cx0 + cx1) * 0.5, y - 0.05, z0 + 0.82), EmpireKit.LAMP)
+			var x := cx0 + 0.3
+			while x < cx1 - 0.3:
+				var tall := rng.randf_range(0.28, 0.5)
+				m.cyl(Vector3(x, y + 0.03, z0 + 0.6), Vector3(x, y + 0.03 + tall, z0 + 0.6), 0.07, 0.06, [EmpireKit.ACCENT, EmpireKit.GOLD, EmpireKit.ACCENT2, EmpireKit.STEEL][rng.randi() % 4], 6)
+				x += rng.randf_range(0.18, 0.32)
 		_blocks.append([cx0, z0 + 0.3, cx1, z0 + 0.9])
 		for k in 6:   # (stools along the counter, facing it)
-			_stool(Vector3(cx0 + 1.2 + k * (cx1 - cx0 - 2.4) / 5.0, 0, cz + 1.05), Vector3(0, 0, -1))
-		for k in 4:   # (tables by the windows, chairs round them)
+			_stool(m, Vector3(cx0 + 1.2 + k * (cx1 - cx0 - 2.4) / 5.0, 0, cz + 1.05), Vector3(0, 0, -1))
+		# (tables by the windows, chairs round them)
+		for k in 4:
 			var at := Vector3(xr - 4.0 - (k % 2) * 6.0, 0, z0 + 11.0 + (k >> 1) * (z1 - z0 - 15.0))
-			_table(at)
+			_table(m, at, 0.6)
 			for c in 3:
 				var a := TAU * c / 3.0 + 0.4
 				var ch := at + Vector3(cos(a) * 0.95, 0, sin(a) * 0.95)
-				_chair(ch, (at - ch).normalized())
+				_chair(m, ch, (at - ch).normalized())
 		_spots["bartender"] = [[Vector3((cx0 + cx1) * 0.5, 0, z0 + 2.1), PI]]
 		_room_spots("bar", [[Vector3(xr - 2.0, 0, (z0 + z1) * 0.5), -PI * 0.5]])
-		_plant(Vector3(xb + 1.6, 0, z1 - 1.6))
+		_plant(m, Vector3(xb + 1.6, 0, z1 - 1.6))
 
-	## The lounge: armchairs facing the windows with a low table (the room's model), armchairs round
-	## a table back from them, plants.
-	func _lounge(r: Dictionary) -> void:
+
+	## The lounge: deep sofas facing the windows, low tables, rugs, plants; armchairs round a table.
+	func _lounge(m: EmpireKit.Mesher, rng: RandomNumberGenerator, r: Dictionary) -> void:
 		var z0: float = r["z0"]
 		var z1: float = r["z1"]
 		var spots: Array = []
 		for k in 2:
 			var z := z0 + 6.0 + k * (z1 - z0 - 12.0)
 			var x := xr - 7.0
+			# (a row of armchairs facing out, a low table before them)
 			for q in 3:
-				_armchair(Vector3(x, 0, z - 1.0 + q * 1.0), Vector3(1, 0, 0))
-			_block(Vector3(1.0, 0.06, 2.2), Vector3(x + 1.5, 0.4, z))
+				_armchair(m, Vector3(x, 0, z - 1.0 + q * 1.0 - 0.0), Vector3(1, 0, 0))
+			_furn(m, Vector3(1.0, 0.06, 2.2), Vector3(x + 1.5, 0.4, z + 0.0), EmpireKit.WOOD)
+			for sx in [-0.4, 0.4]:
+				for sz in [-0.95, 0.95]:
+					m.cyl(Vector3(x + 1.5 + sx, 0, z + sz), Vector3(x + 1.5 + sx, 0.37, z + sz), 0.03, 0.03, EmpireKit.GOLD, 6)
+			m.boxat(Vector3(4.2, 0.03, 4.6), Vector3(x + 0.8, 0.055, z), EmpireKit.CLOTH)
+			m.boxat(Vector3(4.5, 0.025, 4.9), Vector3(x + 0.8, 0.045, z), EmpireKit.GOLD)
+			# (a second group back from the windows: armchairs round a table)
 			var bx := xb + 7.0
-			_table(Vector3(bx, 0, z), true)
+			_table(m, Vector3(bx, 0, z), 0.55, 0.5)
 			for e in 4:
 				var a := TAU * e / 4.0 + 0.785
 				var ch := Vector3(bx + cos(a) * 1.35, 0, z + sin(a) * 1.35)
-				_armchair(ch, (Vector3(bx, 0, z) - ch).normalized())
-			spots.append([Vector3(x + 3.6, 0, z + (0.8 if k == 0 else -0.8)), -PI * 0.5])   # (at the window)
+				_armchair(m, ch, (Vector3(bx, 0, z) - ch).normalized())
+			m.boxat(Vector3(4.0, 0.03, 4.0), Vector3(bx, 0.055, z), EmpireKit.CLOTH)
+			spots.append([Vector3(x + 3.6, 0, z + rng.randf_range(-1.5, 1.5)), -PI * 0.5])   # (at the window)
 		for z in [z0 + 1.6, z1 - 1.6]:
-			_plant(Vector3(xb + 2.0, 0, z))
-			_plant(Vector3(xr - 2.0, 0, z))
+			_plant(m, Vector3(xb + 2.0, 0, z))
+			_plant(m, Vector3(xr - 2.0, 0, z))
 		_room_spots("lounge", spots)
 
-	## The harbour office: desks (their models) with their chairs, cabinets and the traffic display
-	## (the room's model).
-	func _offices(r: Dictionary) -> void:
+
+	## The harbour office: desks with their screens and chairs, cabinets, a great
+	## display of the traffic on the wall.
+	func _offices(m: EmpireKit.Mesher, rng: RandomNumberGenerator, r: Dictionary) -> void:
 		var z0: float = r["z0"]
 		var z1: float = r["z1"]
 		for k in 4:
 			var at := Vector3(xb + 8.0 + (k % 2) * 8.0, 0, z0 + 7.0 + (k >> 1) * (z1 - z0 - 13.0))
-			_put("desk", at)
-			_block(Vector3(1.9, 0.05, 0.9), at + Vector3(0, 0.75, 0))
-			_chair(at + Vector3(0, 0, -0.75), Vector3(0, 0, 1))
+			m.boxat(Vector3(4.0, 0.03, 3.6), at + Vector3(0, 0.05, -0.4), EmpireKit.CLOTH)
+			_furn(m, Vector3(1.9, 0.05, 0.9), at + Vector3(0, 0.75, 0), EmpireKit.WOOD)
+			for sx in [-0.9, 0.9]:   # (its sides; drawers on one)
+				m.boxat(Vector3(0.06, 0.73, 0.84), at + Vector3(sx, 0.365, 0), EmpireKit.WOOD)
+			m.boxat(Vector3(0.45, 0.6, 0.8), at + Vector3(0.62, 0.42, 0), EmpireKit.WOOD)
+			for d in 3:
+				m.boxat(Vector3(0.1, 0.02, 0.02), at + Vector3(0.62, 0.25 + d * 0.18, -0.41), EmpireKit.GOLD)
+			m.boxat(Vector3(1.6, 0.5, 0.03), at + Vector3(0, 0.45, 0.4), EmpireKit.WOOD)   # (its modesty panel)
+			m.boxat(Vector3(0.75, 0.46, 0.04), at + Vector3(0, 1.08, 0.25), EmpireKit.IRON)
+			m.cyl(at + Vector3(0, 0.775, 0.28), at + Vector3(0, 0.85, 0.28), 0.03, 0.03, EmpireKit.STEEL, 6)
+			m.panel(at + Vector3(0, 1.08, 0.228), Vector3(0.35, 0, 0), Vector3(0, -0.2, 0), EmpireKit.SCREEN, Vector3(0, 0, -1), float(k) * 0.25)
+			m.boxat(Vector3(0.45, 0.02, 0.16), at + Vector3(0, 0.785, -0.15), EmpireKit.IRON)   # (keys)
+			_chair(m, at + Vector3(0, 0, -0.75), Vector3(0, 0, 1))
 		for k in 5:   # (cabinets along the far wall)
-			_block(Vector3(1.4, 2.0, 0.7), Vector3(xb + 6.0 + k * 1.5, 1.0, z1 - 0.8))
+			_furn(m, Vector3(1.4, 2.0, 0.7), Vector3(xb + 6.0 + k * 1.5, 1.0, z1 - 0.8), EmpireKit.STEEL)
+			m.boxat(Vector3(1.0, 0.05, 0.05), Vector3(xb + 6.0 + k * 1.5, 1.6, z1 - 1.16), EmpireKit.LAMP)
+		m.boxat(Vector3(8.0, 3.2, 0.12), Vector3(xb + 13.0, 3.8, z0 + 0.4), EmpireKit.IRON)
+		m.panel(Vector3(xb + 13.0, 3.8, z0 + 0.48), Vector3(3.8, 0, 0), Vector3(0, -1.45, 0), EmpireKit.SCREEN, Vector3(0, 0, 1), 0.75)
 		_room_spots("offices", [[Vector3(xb + 13.0, 0, z0 + 3.0), PI]])
-		_plant(Vector3(xr - 2.0, 0, z1 - 2.0))
+		_plant(m, Vector3(xr - 2.0, 0, z1 - 2.0))
 
-	## The stores: rows of racks of crates (the rack's model, stretched to the room).
-	func _stores(r: Dictionary) -> void:
+
+	## The stores: racks of crates, a cargo lift.
+	func _stores(m: EmpireKit.Mesher, rng: RandomNumberGenerator, r: Dictionary) -> void:
 		var z0: float = r["z0"]
 		var z1: float = r["z1"]
 		for row in 3:
@@ -393,5 +607,18 @@ class Port:
 			var za := z0 + 4.0
 			var zb := z1 - 4.0
 			_blocks.append([x - 0.9, za, x + 0.9, zb])
-			_put("rack", Vector3(x, 0, (za + zb) * 0.5), 0.0, Vector3(1, 1, (zb - za) / RACK_L))
+			var z := za
+			while z <= zb + 0.01:   # (its uprights)
+				for sx in [-0.8, 0.8]:
+					m.boxat(Vector3(0.12, 5.0, 0.12), Vector3(x + sx, 2.5, z), EmpireKit.STEEL)
+				z += (zb - za) / 4.0
+			for lv in 3:
+				var y := 0.15 + lv * 1.6
+				m.boxat(Vector3(1.7, 0.08, zb - za), Vector3(x, y, (za + zb) * 0.5), EmpireKit.IRON)
+				m.boxat(Vector3(0.08, 0.14, zb - za), Vector3(x - 0.85, y + 0.08, (za + zb) * 0.5), EmpireKit.HAZARD)
+				z = za + 0.9
+				while z < zb - 0.9:
+					if rng.randf() < 0.75:
+						EmpireKit.crate(m, Vector3(x, y + 0.04, z), Vector3(1.3, 1.1 + rng.randf() * 0.3, 1.4), rng.randf() < 0.25)
+					z += 1.7
 		_room_spots("stores", [[Vector3(xb + 10.5, 0, (z0 + z1) * 0.5), PI * 0.5]])

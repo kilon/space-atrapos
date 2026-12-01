@@ -156,14 +156,6 @@ func poke() -> void:
 
 ## The dirty chunks' pieces (and posts) to a worker: their meshes, solids, leaves.
 func _start() -> void:
-	var need := {TownLook.kit("post"): true}   # (the pieces' models read first - BuildKit.emit on the worker only looks them up)
-	for pc in plan.pieces:
-		if _dirty.has(chunk_of(BuildKit.vec(pc["p"]))):
-			need[TownLook.kit(str(pc["t"]))] = true
-	if DisplayServer.get_name() == "headless":
-		TownLook.now(need.keys())
-	elif not TownLook.ready(need.keys()):
-		return   # (still being read, on workers - asked again next frame)
 	var want := _dirty.keys()
 	_dirty = {}
 	var by := {}

@@ -57,18 +57,14 @@ const LOOKS := {
 static var _mats := {}
 
 
-## The look board's panels' width (m).
-const PANEL_W := 1.6
-
-
 ## The empires' look board (Morpheas's "Empire looks" entry; any thread): a wall of panels,
 ## one a zone - paint, accent, iron, steel, gold, lamps, a screen, leather, cloth, wood, the
 ## hazard band - the frieze along its top, the roundel (its emblem) and a banner on it,
-## an armoured loft and a crate before it, a window in the wall (the glass). {arrays, glass}.
+## an armoured loft and a crate before it. {arrays}.
 static func build(_seed: int, _params: Dictionary) -> Dictionary:
 	var m := Mesher.new()
 	var zones := [MAIN, ACCENT, ACCENT2, IRON, STEEL, GOLD, LAMP, SCREEN, LEATHER, CLOTH, WOOD, HAZARD]
-	var w := PANEL_W
+	var w := 1.6
 	var x0 := -w * (zones.size() - 1) * 0.5
 	m.box(Vector3(w * zones.size() + 0.6, 6.4, 0.3), Transform3D(Basis.IDENTITY, Vector3(0, 3.2, -0.25)), IRON)
 	for i in zones.size():
@@ -79,9 +75,7 @@ static func build(_seed: int, _params: Dictionary) -> Dictionary:
 	m.loft([[1.0, 0.5, 1.1, 0.3, 0.15], [3.0, 0.9, 1.6, 0.2, 0.25], [5.0, 0.6, 1.2, 0.3, 0.15]], func(_k: int, f: int) -> int: return ACCENT if f == TOP else MAIN)
 	crate(m, Vector3(5.5, 0, 1.6), Vector3(1.2, 0.88, 1.3))
 	crate(m, Vector3(7.0, 0, 1.6), Vector3(1.2, 0.88, 1.3), true)
-	var g := Mesher.new()
-	g.box(Vector3(w * 2.0, 1.4, 0.06), Transform3D(Basis.IDENTITY, Vector3(x0 + w * 2.5, 3.6, -0.06)), MAIN)
-	return {"arrays": m.arrays(), "glass": g.arrays()}
+	return {"arrays": m.arrays()}
 
 
 static func look(empire: String) -> Dictionary:
@@ -405,20 +399,19 @@ static func section_at(sections: Array, z: float) -> Array:
 
 
 ## A crate's own mesh (1.2 x 0.88 x 1.3 m, its foot at the origin), plain or
-## in the accent: its model's (InteriorModels' props "crate", "crate_red" -
-## edited in Morpheas), read once - a hold's cargo is instances of the two.
+## in the accent: made once - a hold's cargo is instances of the two.
 static var _crate_meshes := {}
 
 
 static func crate_mesh(red: bool) -> ArrayMesh:
 	if not _crate_meshes.has(red):
-		var ps := ModelParts.now(InteriorModels.prop_path("crate_red" if red else "crate"))
-		_crate_meshes[red] = InteriorModels.merge(ModelParts.parts(ps) if ps else [], [], {})
+		var m := Mesher.new()
+		crate(m, Vector3.ZERO, Vector3(1.2, 0.88, 1.3), red)
+		_crate_meshes[red] = m.commit()
 	return _crate_meshes[red]
 
 
-## A crate of an empire's stores (the look board's - build): steel-cornered, in its main colour or its accent, its
-## emblem on the sides. (The game's crates are the crate models: crate_mesh.)
+## A crate of an empire's stores: steel-cornered, in its main colour or its accent, its emblem on the sides.
 static func crate(m: Mesher, at: Vector3, size: Vector3, red := false, yaw := 0.0) -> void:
 	var b := Basis(Vector3.UP, yaw)
 	var xf := Transform3D(b, at + Vector3(0, size.y * 0.5, 0))

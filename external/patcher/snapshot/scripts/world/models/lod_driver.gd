@@ -30,11 +30,20 @@ static func number(cam: Camera3D, threshold: float, width: float) -> float:
 	return cam.get_camera_projection().get_lod_multiplier() * threshold / maxf(width, 1.0)
 
 
+static var _is_compat := -1
+
+
+static func _compat() -> bool:
+	if _is_compat < 0:
+		_is_compat = 1 if str(ProjectSettings.get_setting_with_override("rendering/renderer/rendering_method")) == "gl_compatibility" or RenderingServer.get_current_rendering_method() == "gl_compatibility" else 0
+	return _is_compat == 1
+
+
 ## A big model's node told its mesh's box (its levels' morph needs it - the
 ## engine measures from it). Again whenever its mesh changes.
 static func bind(gi: GeometryInstance3D) -> void:
-	if gi == null:
-		return
+	if gi == null or _compat():
+		return   # (the web's renderer: no morph - lod_morph.gdshaderinc has no instance uniforms there)
 	var box := gi.get_aabb()
 	if box.size == Vector3.ZERO:
 		return

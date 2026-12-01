@@ -49,7 +49,7 @@ var dbg := MorpheasDebugPanel.new()
 const DEFAULT_CLOSED := ["code", "dock"]
 ## Panels off Morpheas's UI: the code and its dock (output, debugger, find in files) - the game's code is edited
 ## in Proteas (Talos, after Animation); Morpheas models.
-const RETIRED := ["code", "dock"]
+const RETIRED: Array = []   # (none: the code and the debugger's dock are Morpheas's again - Proteas edits the rest of the game)
 ## The panels' frames: switches in the header open and close them, a divider dragged past a panel closes it, a title double-clicked maximises (MorpheasPanels).
 var panels := MorpheasPanels.new()
 var index := GdIndex.new()
@@ -108,6 +108,7 @@ var _shown_anim := {}
 
 
 func _ready() -> void:
+	add_to_group("live_settle")   # (LiveLink waits for its workers before a hot reload - live_settle)
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	MorpheasDebug.install_logger()
 	Cosmos.start_noise()   # (the game's shared 3D noise, which most world shaders sample: made at the title in a game)
@@ -133,6 +134,29 @@ func _ensure_index() -> void:
 
 
 var _index_started := false
+
+
+## (LiveLink, before it hot reloads scripts) Its work on worker threads finished first: a script's code changed under a
+## lambda still running on a worker corrupts memory (it crashed playtests). Its results let go - a build cut short is
+## made again.
+func live_settle() -> void:
+	MorpheasDebug.cancel_build()
+	var was_building := _task >= 0
+	for t in [_task, _index_task, _find_task, recipe._task if recipe else -1]:
+		if t >= 0:
+			WorkerThreadPool.wait_for_task_completion(t)
+	_task = -1
+	_index_task = -1
+	_find_task = -1
+	if recipe:
+		recipe._task = -1
+	var ct = model.ed.curve_tools if model and model.ed else null
+	if ct:
+		for j in ct.get_meta("convert_running", []):
+			WorkerThreadPool.wait_for_task_completion(int(j[0]))
+		ct.set_meta("convert_running", [])
+	if was_building and is_inside_tree():
+		request_build.call_deferred(0.2)
 
 
 func _exit_tree() -> void:
@@ -1319,6 +1343,20 @@ func _input(event: InputEvent) -> void:
 		act = new_asset_dialog if not modelling else Callable()
 	elif k.ctrl_pressed and k.keycode == KEY_B:
 		act = toggle_assets
+	elif k.ctrl_pressed and k.shift_pressed and k.keycode == KEY_F:
+		act = func(): _dock.current_tab = _dock.get_tab_idx_from_control(_find_results.get_parent()); _find_files.grab_focus()
+	elif k.keycode == KEY_F5:
+		act = debug_stop if k.shift_pressed else debug_continue
+	elif k.keycode == KEY_F8:
+		act = debug_pause
+	elif k.keycode == KEY_F10:
+		act = debug_to_cursor if k.ctrl_pressed else func(): debug_step(MorpheasDebug.STEP_OVER)
+	elif k.keycode == KEY_F11:
+		act = func(): debug_step(MorpheasDebug.STEP_OUT if k.shift_pressed else MorpheasDebug.STEP_INTO)
+	elif k.keycode == KEY_F9 and f is CodeEdit:
+		act = func():
+			var c := f as CodeEdit
+			c.set_line_as_breakpoint(c.get_caret_line(), not c.is_line_breakpointed(c.get_caret_line()))
 	elif k.keycode == KEY_F1:
 		act = func(): EditorDocs.open(self, docs_section())
 	if act.is_valid():
@@ -1457,6 +1495,8 @@ func model_opened(res_path: String) -> void:
 	if inspect:
 		inspect.target = null
 		inspect.refresh(params, adapter.get("params", []), _consts)   # (the inspector on the new model)
+	if model:
+		model.shown_tools.call_deferred()   # (the seed, Reroll, Parameters: only while a generator's build is the scene)
 
 
 ## (ECurves saved the model `res_path` to `file`) The recipe written beside it.

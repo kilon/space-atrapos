@@ -1,6 +1,6 @@
 extends TestCase
-## The mushroom mammoth's own model (CosmosMammoth): one shared skinned mesh -
-## its model (art/models/fauna/mammoth.glb) read on a worker - (one surface, its LODs) over a rig each mammoth builds; a
+## The mushroom mammoth's own model (CosmosMammoth): one shared skinned mesh
+## made on a worker (one surface, its LODs) over a rig each mammoth builds; a
 ## towering calm grazer; its walk a lateral-sequence four-beat gait with the
 ## feet planted (IK), an amble when it hurries with never all feet off the
 ## ground; standing about it grazes (the trunk to the ground and up to its
@@ -31,17 +31,17 @@ func test_mesh_and_rig() -> void:
 	var m := CosmosMammoth.mesh()
 	check_eq(m.get_surface_count(), 1, "one surface")
 	var made := CosmosMammoth.made
-	var names := FaunaModels.read(CosmosMammoth.MODEL).map(func(p): return str(p[0]))   # (its model's ECurve solids)
-	check_eq(names.filter(func(n): return n.contains("Leg")).size(), 4, "four legs")
-	check(names.filter(func(n): return n.begins_with("Nail")).size() >= 12, "toenails on its feet")
-	check_eq(names.filter(func(n): return n.begins_with("Tusk")).size(), 2, "two tusks")
-	check_eq(names.filter(func(n): return n.begins_with("Ear")).size(), 2, "two ears")
-	check_eq(names.filter(func(n): return n.begins_with("Eye")).size(), 2, "two eyes")
-	check(names.has("Trunk") and names.has("Cap") and names.has("Stalk"), "a trunk, the fungus on its back")
-	check(names.filter(func(n): return n.begins_with("Growth")).size() >= 6, "small mushrooms on its back")
-	check(names.filter(func(n): return n.begins_with("Tuft")).size() >= 5, "a tuft on its tail")
+	check_eq(int(made.get("legs", 0)), 4, "four legs")
+	check(int(made.get("toenails", 0)) >= 12, "toenails on its feet")
+	check_eq(int(made.get("tusks", 0)), 2, "two tusks")
+	check_eq(int(made.get("ears", 0)), 2, "two ears")
+	check_eq(int(made.get("eyes", 0)), 2, "two eyes")
+	check(int(made.get("trunk_rings", 0)) >= 16, "a long ringed trunk")
+	check(int(made.get("growths", 0)) >= 3, "small mushrooms on its back")
+	check(int(made.get("tuft", 0)) >= 5, "a tuft on its tail")
 	check_lt(int(made.get("tris", 0)), 7000, "few triangles (%d)" % int(made.get("tris", 0)))
 	check(int(made.get("lods", 0)) >= 1 and int(made.get("lod_tris", 0)) < int(made.get("tris", 0)) / 2, "a lighter LOD for far off (%d)" % int(made.get("lod_tris", 0)))
+	check_lt(float(made.get("build_ms", 0.0)), 400.0, "built quickly (on a worker)")
 	var arr: Array = m.surface_get_arrays(0)
 	var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]
 	var used := {}
@@ -55,7 +55,7 @@ func test_mesh_and_rig() -> void:
 		fungus += 1 if c.r > 0.15 and c.r < 0.3 else 0
 		ivory += 1 if c.r > 0.5 and c.r < 0.7 else 0
 	check(fungus > cols.size() / 20 and ivory > 0, "the fungus and the tusks (%d / %d of %d)" % [fungus, ivory, cols.size()])
-	check((arr[Mesh.ARRAY_CUSTOM0] as PackedFloat32Array).size() == cols.size() * 4, "each vertex's rest place for the skin's detail")
+	check((arr[Mesh.ARRAY_CUSTOM0] as PackedFloat32Array).size() == cols.size() * 3, "each vertex's rest place for the skin's detail")
 	var sk := CosmosMammoth.skeleton()
 	check_eq(sk.get_bone_count(), CosmosMammoth.BONES.size(), "the rig's bones")
 	sk.free()

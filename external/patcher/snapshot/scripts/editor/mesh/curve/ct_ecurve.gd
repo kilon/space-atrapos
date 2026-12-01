@@ -10,6 +10,8 @@ extends "res://scripts/editor/mesh/curve/ct_solids.gd"
 
 ## The most edges a converted solid may have (more: it stays a mesh - a character's faceted body).
 const MAX_CONVERT_EDGES := 600   # (traced edges; the sharp mesh edges before tracing: 8 times this)
+## The furthest a converted solid's surface may stray from what it was made from, in metres (and 2% of its size).
+const MAX_DEV_M := 0.003
 
 
 ## Parts `ps` that aren't ECurve solids yet (plain meshes - an imported or older model, a game model)
@@ -324,10 +326,37 @@ static func _piece_mesh(per: Array) -> ArrayMesh:
 ## a boot's buckles - up to GROUP_TRIS triangles a solid (an ECurve solid that big is slow to reshape).
 ## {"pieces": [as _split_islands], "bones": [per piece: its bone's index in the skin, -1: none]}.
 const GROUP_TRIS := 6000
+const REGION_TRIS := 20000
 
-static func _group_pieces(pieces: Array) -> Dictionary:
+
+## A character's body region by a bone's name: Head, Torso, Arm L / R, Leg L / R, Weapon ("" - not a character's).
+static func region_of(bone: String) -> String:
+	var b := bone.to_lower().replace("_", " ").replace(".", " ").replace("-", " ")
+	if b == "":
+		return ""
+	var side := ""
+	var w := b.split(" ", false)
+	if not w.is_empty() and w[w.size() - 1] in ["l", "left"]:
+		side = " L"
+	elif not w.is_empty() and w[w.size() - 1] in ["r", "right"]:
+		side = " R"
+	for k in ["gun", "rifle", "bow", "axe", "spear", "sword", "weapon", "shield"]:
+		if b.contains(k):
+			return "Weapon"
+	for k in ["head", "neck", "jaw", "skull", "crest", "helm", "eye", "tooth", "teeth", "ear", "brow", "mouth"]:
+		if b.contains(k):
+			return "Head"
+	if side != "":
+		for k in ["thigh", "shin", "foot", "toe", "leg", "knee", "calf", "ankle", "heel"]:
+			if b.contains(k):
+				return "Leg" + side
+		return "Arm" + side   # (a side's upper arm, forearm, hand, fingers, pauldron, shoulder...)
+	return "Torso"
+
+
+static func _group_pieces(pieces: Array, bone_names: Array = []) -> Dictionary:
 	if pieces.is_empty():
-		return {"pieces": [], "bones": []}
+		return {"pieces": [], "bones": [], "regions": []}
 	var groups := {}   # [surface, bone] -> [[piece indices], triangles]
 	var order := []
 	for k in pieces.size():
@@ -359,17 +388,22 @@ static func _group_pieces(pieces: Array) -> Dictionary:
 			if per_v <= 0:
 				bone = -1
 		var tris: int = (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
-		var gk := [si, bone]
-		if groups.has(gk) and int(groups[gk][1]) + tris > GROUP_TRIS:
+		# (a character's: its pieces of one material in one body region one solid - the head's gold, the left
+		# arm's armour - not one a bone; anything else: a bone's)
+		var region := region_of(str(bone_names[bone])) if bone >= 0 and bone < bone_names.size() else ""
+		var gk: Array = [si, region] if region != "" else [si, bone]
+		var cap := REGION_TRIS if region != "" else GROUP_TRIS
+		if groups.has(gk) and int(groups[gk][1]) + tris > cap:
 			groups[[si, bone, order.size()]] = groups[gk]   # (full: kept under another key, a new one started)
 			groups.erase(gk)
 		if not groups.has(gk):
-			groups[gk] = [[], 0, si, bone]
+			groups[gk] = [[], 0, si, bone, region]
 			order.append(groups[gk])
 		groups[gk][0].append(k)
 		groups[gk][1] = int(groups[gk][1]) + tris
 	var out := []
 	var bones := []
+	var regions := []
 	for g in order:
 		var ks: Array = g[0]
 		var si: int = g[2]
@@ -379,7 +413,8 @@ static func _group_pieces(pieces: Array) -> Dictionary:
 		per[si] = _join_arrays(ks.map(func(k): return pieces[k][si]))
 		out.append(per)
 		bones.append(int(g[3]))
-	return {"pieces": out, "bones": bones}
+		regions.append(str(g[4]))
+	return {"pieces": out, "bones": bones, "regions": regions}
 
 
 ## (on a worker) Surfaces' arrays (same format) made one: their points one after another, their
@@ -439,7 +474,27 @@ static func _piece_name(bone: String, mat_name: String, fallback: String, taken:
 
 ## A part found to be several pieces made a collection of them (named after it, where it was): each
 ## piece a solid of its own (its materials, its skin) - then each made an ECurve solid in its turn.
-func _split_apply(p: MeshInstance3D, pieces: Array, bones := [], made_meshes := []) -> void:
+## The names of the bones `p`'s vertices point at (by the index its arrays use: the skin's bind, else the skeleton's bone).
+func _bone_names_of(p: MeshInstance3D) -> Array:
+	var out: Array = []
+	var src_bones: PackedStringArray = p.get_meta("src_bones") if p.has_meta("src_bones") else PackedStringArray()
+	if not src_bones.is_empty():
+		return Array(src_bones)
+	var skel: Node = p.get_node_or_null(p.skeleton) if p.skin != null else null
+	var skin: Skin = p.skin if p.skin != null else (p.get_meta("src_skin") if p.has_meta("src_skin") and p.get_meta("src_skin") is Skin else null)
+	if skin:
+		for bi in skin.get_bind_count():
+			var n := str(skin.get_bind_name(bi))
+			if n == "" and skel is Skeleton3D and skin.get_bind_bone(bi) >= 0:
+				n = (skel as Skeleton3D).get_bone_name(skin.get_bind_bone(bi))
+			out.append(n)
+	elif skel is Skeleton3D:
+		for bi in (skel as Skeleton3D).get_bone_count():
+			out.append((skel as Skeleton3D).get_bone_name(bi))
+	return out
+
+
+func _split_apply(p: MeshInstance3D, pieces: Array, bones := [], made_meshes := [], regions := []) -> void:
 	if not is_instance_valid(p) or not p.is_inside_tree():
 		return
 	p.set_meta("ecurve_split", true)
@@ -494,7 +549,8 @@ func _split_apply(p: MeshInstance3D, pieces: Array, bones := [], made_meshes := 
 				bname = (skel as Skeleton3D).get_bone_name(bi)
 		var m0: Material = m.surface_get_material(0)
 		var mname := str(m0.resource_name) if m0 else ""
-		mi.name = _piece_name(bname, mname, "%s %d" % [pname, k + 1], taken)
+		var region: String = str(regions[k]) if k < regions.size() else ""
+		mi.name = _piece_name(region if region != "" else bname, mname, "%s %d" % [pname, k + 1], taken)   # (a character's: "Arm L Armor")
 		if bname != "":
 			mi.set_meta("ecurve_bone", bname)   # (the bone it moves with: kept in its recipe - the T-pose turns it by it)
 		mi.mesh = m
@@ -574,7 +630,7 @@ func _convert_step() -> void:
 		run.erase(j)
 		if j.size() > 3 and str(j[3]) == "split":
 			var gp: Dictionary = j[1][0]
-			_split_apply(j[2], gp["pieces"], gp["bones"], gp.get("meshes", []))
+			_split_apply(j[2], gp["pieces"], gp["bones"], gp.get("meshes", []), gp.get("regions", []))
 		else:
 			ready.append(j)
 	# (in the order they were started: a quick small one waits for the big one before it)
@@ -626,7 +682,8 @@ func _convert_step() -> void:
 				surf.append(mm.surface_get_arrays(si) if LodKit.prim(mm, si) == Mesh.PRIMITIVE_TRIANGLES else [])
 			var EN0: GDScript = load("res://scripts/editor/mesh/edge_net.gd")
 			var hs := [null, 0.0, "finding its pieces"]
-			var sid := WorkerThreadPool.add_task(func(): hs[0] = _piece_meshes(_group_pieces(_split_islands(EN0, surf))))
+			var bnames := _bone_names_of(p)
+			var sid := WorkerThreadPool.add_task(func(): hs[0] = _piece_meshes(_group_pieces(_split_islands(EN0, surf), bnames)))
 			run.append([sid, hs, p, "split", _next_order()])
 			splitting = true
 			break
@@ -1372,6 +1429,10 @@ static func _quality(EN: GDScript, a0: Array, r: Dictionary) -> Dictionary:
 	var issues: Array = out["issues"]
 	if float(out["dev"]) > 0.02 or float(out["mean_dev"]) > 0.004:
 		issues.append("off its old surface by %.1f%%" % (float(out["dev"]) * 100.0))
+	elif float(out["dev"]) * diag > MAX_DEV_M:
+		# (and in metres: a big solid - a character's region - may stray little; its plates lie millimetres over the
+		# body under them: further, they sink into it or fight it - see-through)
+		issues.append("off its old surface by %.1f mm" % (float(out["dev"]) * diag * 1000.0))
 	if float(out["back_dev"]) > 0.03:
 		issues.append("part of it lost (%.1f%%)" % (float(out["back_dev"]) * 100.0))
 	if float(out["flipped"]) > 0.005:

@@ -3,7 +3,7 @@
  "id": "0.32",
  "title": "Make it yours",
  "date": "2026-11-24",
- "summary": "Version 0.32 puts the game's own tools in your hands: everything in it can be changed - while it runs, in Talos, or in mods of your own - and the changes are shared as easily as they are made. Patch 0023 opened the whole game to change: mods that replace or merge into any of its files and a Mod Editor to make them; a full mesh editor in Talos (edit mode, 120 editable shapes, booleans, a knife, loop cuts, curve deform, materials, saves kept as overrides with variants, parts bound to a character's skeleton); an animation editor; particle effects as data with an Effects editor; and the Live Editor (F10), which edits anything in the world while the game runs. It also moved Patch Notes to the title screen, put a tooltip on every control, smoothed turning and animation, slung the rifle on the back and started the browser build in 6-7 seconds. Then curve modeling (patch 0024). Then ECurves (patch 0025): every model an ECurve object, fast enough for a whole character. Then quads along the edges (patch 0026): bakes in quads that follow their edges, and settings that fit. Then joined solids (patch 0027). Then clean topology (patch 0028). Then living worlds (patch 0029). Then turning worlds (patch 0030). Then pilots and the law (patch 0031). Then Morpheas and finer worlds (patch 0032): levels of detail in unseen steps, and every look the game makes live-coded in Talos. Then Morpheas, condensed (patch 0033): small icons on rows the panels already have, the room to the work. Then ECurves in Morpheas (patch 0034): one editor for code and modelling, assets as recipes. Then everything is ECurves (patch 0035).",
+ "summary": "Version 0.32 puts the game's own tools in your hands: everything in it can be changed - while it runs, in Talos, or in mods of your own - and the changes are shared as easily as they are made. Patch 0023 opened the whole game to change: mods that replace or merge into any of its files and a Mod Editor to make them; a full mesh editor in Talos (edit mode, 120 editable shapes, booleans, a knife, loop cuts, curve deform, materials, saves kept as overrides with variants, parts bound to a character's skeleton); an animation editor; particle effects as data with an Effects editor; and the Live Editor (F10), which edits anything in the world while the game runs. It also moved Patch Notes to the title screen, put a tooltip on every control, smoothed turning and animation, slung the rifle on the back and started the browser build in 6-7 seconds. Then curve modeling (patch 0024). Then ECurves (patch 0025): every model an ECurve object, fast enough for a whole character. Then quads along the edges (patch 0026): bakes in quads that follow their edges, and settings that fit. Then joined solids (patch 0027). Then clean topology (patch 0028). Then living worlds (patch 0029). Then turning worlds (patch 0030). Then pilots and the law (patch 0031). Then Morpheas and finer worlds (patch 0032): levels of detail in unseen steps, and every look the game makes live-coded in Talos. Then Morpheas, condensed (patch 0033): small icons on rows the panels already have, the room to the work. Then ECurves in Morpheas (patch 0034): one editor for code and modelling, assets as recipes. Then everything is ECurves (patch 0035). Then back to procedural (patch 0036).",
  "patches": [
   "0023",
   "0024",
@@ -17,7 +17,8 @@
   "0032",
   "0033",
   "0034",
-  "0035"
+  "0035",
+  "0036"
  ],
  "steps": [
   {
@@ -1627,6 +1628,128 @@
      "color": "gold",
      "size": 18,
      "delay": 1.7
+    }
+   ]
+  },
+  {
+   "patch": "0036",
+   "title": "Patch 0036 - Back to procedural",
+   "text": "Every asset of the game is made by code again, fully procedural: the ships, stations, the jump gate, monsters, towns, the building kit, bridges, interiors, plants, animals and the sea's life are built by their generators as the game runs, as before patch 0035 - its ECurve models are gone. The code editor and the debugger are Morpheas's panels again, beside the viewport where a generator's build shows, and ECurves adds extra geometry on top of a build: your layer, kept in the recipe beside the model and put back on every rebuild, with the Steps tab, Make editable solids and Add the generator here back.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "MODELS BACK TO CODE",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      90,
+      270,
+      110
+     ],
+     "stroke": "purple",
+     "label": "patch 0035:\n402 fixed models",
+     "size": 18,
+     "delay": 0.2
+    },
+    {
+     "t": "arrow",
+     "from": [
+      320,
+      145
+     ],
+     "to": [
+      380,
+      145
+     ],
+     "color": "gold",
+     "delay": 0.4
+    },
+    {
+     "t": "box",
+     "rect": [
+      390,
+      90,
+      220,
+      110
+     ],
+     "stroke": "gold",
+     "label": "generators\nagain",
+     "size": 20,
+     "delay": 0.5,
+     "pulse": true
+    },
+    {
+     "t": "arrow",
+     "from": [
+      620,
+      145
+     ],
+     "to": [
+      680,
+      145
+     ],
+     "color": "gold",
+     "delay": 0.6
+    },
+    {
+     "t": "box",
+     "rect": [
+      690,
+      90,
+      270,
+      110
+     ],
+     "stroke": "cyan",
+     "label": "a new asset\nfor every seed",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      100
+     ],
+     "stroke": "cyan",
+     "label": "ships, stations, towns,\nplants, animals: code",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      100
+     ],
+     "stroke": "purple",
+     "label": "the models and their\nloaders: gone",
+     "size": 18,
+     "delay": 1.1
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      480
+     ],
+     "text": "every scenario over 120 FPS",
+     "color": "gold",
+     "size": 18,
+     "delay": 1.3
     }
    ]
   }

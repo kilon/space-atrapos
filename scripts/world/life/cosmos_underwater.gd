@@ -824,10 +824,12 @@ static func life_material(kind: int, size: float, spread: float) -> ShaderMateri
 	return UnderwaterLook.life_material(kind, size, spread)
 
 
-## (The title: CosmosWarm) The sea's models read on workers now (FaunaModels).
-static func start_models() -> void:
-	for k in UnderwaterLook.REF:
-		FaunaModels.start(FaunaModels.sea(str(k)))
+static func _seagrass(rng: RandomNumberGenerator, col: Color) -> Array:
+	return UnderwaterLook._seagrass(rng, col)
+
+
+static func _fish(rng: RandomNumberGenerator, back: Color, belly: Color, stripe: Color, deep: float, striped: bool) -> Array:
+	return UnderwaterLook._fish(rng, back, belly, stripe, deep, striped)
 
 
 # --- First use: drawn at the title (CosmosWarm) -------------------------------------------
@@ -835,6 +837,7 @@ static func start_models() -> void:
 
 ## One of each of the sea's materials and meshes kinds, in CosmosWarm's viewport.
 static func warm(vp: Node) -> void:
+	var rng := RandomNumberGenerator.new()
 	var q := QuadMesh.new()
 	q.size = Vector2(2.0, 2.0)
 	for sh in [FX, GLOW]:
@@ -851,7 +854,7 @@ static func warm(vp: Node) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, UnderwaterLook.arrays_of("seagrass"))
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _seagrass(rng, Color.SEA_GREEN))
 	mm.mesh = m
 	mm.instance_count = 1
 	mm.set_instance_transform(0, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.4), Vector3(0.4, -0.5, 0.5)))
@@ -863,7 +866,7 @@ static func warm(vp: Node) -> void:
 	fm.transform_format = MultiMesh.TRANSFORM_3D
 	fm.use_custom_data = true
 	var fmesh := ArrayMesh.new()
-	fmesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, UnderwaterLook.arrays_of("fish_striped"))
+	fmesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _fish(rng, Color.SLATE_GRAY, Color.WHITE, Color.GOLD, 1.5, true))
 	fm.mesh = fmesh
 	fm.instance_count = 1
 	fm.set_instance_transform(0, Transform3D.IDENTITY)

@@ -290,13 +290,12 @@ func test_built_and_kept_through_save_and_return() -> void:
 	await tree.process_frame
 
 
-## The towns' buildings: their models (TownLook - made of the kit's pieces in each
-## empire's style: walls, doorways, windows, floors, stairs, flat roofs) - a mesh a
-## block, its solids all boxes (the town plans draw them), every building with a way in.
+## The towns' buildings: the kit's pieces in each empire's style - walls,
+## doorways, windows, floors, stairs, flat roofs - one mesh a town, its solids
+## all boxes (the town plans draw them), every building with a way in.
 func test_towns_built_from_the_kit() -> void:
 	for emp in ["minoa", "athens", "sparta", "mycenae", "ionia", "cyclades"]:
 		for kind in ["city", "village"]:
-			TownLook.now(TownLook.town_set(emp))   # (its buildings' models read: _make only looks them up)
 			var t0 := Time.get_ticks_usec()
 			var made := CosmosTown._make(kind, 5, emp)
 			var ms := (Time.get_ticks_usec() - t0) / 1000.0
