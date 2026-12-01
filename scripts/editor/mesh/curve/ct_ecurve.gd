@@ -18,6 +18,7 @@ const MAX_CONVERT_EDGES := 600   # (traced edges; the sharp mesh edges before tr
 ## no edges to trace stays a mesh (said so).
 func convert_parts(ps: Array, batch := {}) -> void:
 	ps = ps.filter(func(x): return not (is_instance_valid(x) and x is Node and (x as Node).has_meta("morpheas_part")))   # (a generator's parts: plain meshes, made solids only when asked)
+	ps = ps.filter(func(x): return not (x is MeshInstance3D and _all_ink(x)))   # (a character's ink shells: never drawn - not made solids)
 	var q: Array = get_meta("convert_queue", [])
 	if not _converting():
 		set_meta("convert_done", 0)   # (a new batch: counted from here, for the progress bar)
@@ -622,7 +623,7 @@ func _convert_step() -> void:
 			var surf := []
 			var mm: Mesh = (p as MeshInstance3D).mesh
 			for si in mm.get_surface_count():
-				surf.append(mm.surface_get_arrays(si) if mm.surface_get_primitive_type(si) == Mesh.PRIMITIVE_TRIANGLES else [])
+				surf.append(mm.surface_get_arrays(si) if LodKit.prim(mm, si) == Mesh.PRIMITIVE_TRIANGLES else [])
 			var EN0: GDScript = load("res://scripts/editor/mesh/edge_net.gd")
 			var hs := [null, 0.0, "finding its pieces"]
 			var sid := WorkerThreadPool.add_task(func(): hs[0] = _piece_meshes(_group_pieces(_split_islands(EN0, surf))))
@@ -666,7 +667,7 @@ static func _flat_copy_mesh(m: Mesh) -> RefCounted:
 	var v := PackedVector3Array()
 	var idx := PackedInt32Array()
 	for si in m.get_surface_count():
-		if m.surface_get_primitive_type(si) != Mesh.PRIMITIVE_TRIANGLES:
+		if LodKit.prim(m, si) != Mesh.PRIMITIVE_TRIANGLES:
 			continue
 		var a: Array = m.surface_get_arrays(si)
 		var sv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
@@ -1316,14 +1317,27 @@ static func _quality(EN: GDScript, a0: Array, r: Dictionary) -> Dictionary:
 				bmax = maxf(bmax, float(_nearest_on(res_grid, rv, rt, sv[i])[0]))
 	# doubled triangles (z-fighting) and holes
 	var seen := {}
+	var seen_at := {}
 	var doubled := 0
+	var cq := maxf(diag * 2e-4, 1e-5)   # (a triangle on top of another made of other points - laid twice: z-fighting too)
 	for ti in range(0, rt.size(), 3):
 		var ks := [EN.key(rv[rt[ti]]), EN.key(rv[rt[ti + 1]]), EN.key(rv[rt[ti + 2]])]
 		ks.sort()
 		var h := hash(ks)
-		if seen.has(h):
+		var cc := (rv[rt[ti]] + rv[rt[ti + 1]] + rv[rt[ti + 2]]) / (3.0 * cq)
+		var hc := Vector3i(roundi(cc.x), roundi(cc.y), roundi(cc.z))
+		if seen.has(h) or seen_at.has(hc):
 			doubled += 1
 		seen[h] = true
+		seen_at[hc] = true
+	var src_doubled := 0   # (its own, if the model had them - decals laid on a surface: not the conversion's)
+	var seen_src := {}
+	for ti in range(0, sx.size(), 3):
+		var cs := (sv[sx[ti]] + sv[sx[ti + 1]] + sv[sx[ti + 2]]) / (3.0 * cq)
+		var hs := Vector3i(roundi(cs.x), roundi(cs.y), roundi(cs.z))
+		if seen_src.has(hs):
+			src_doubled += 1
+		seen_src[hs] = true
 	# (holes by the open border's length, not its count: a finer mesh's border has more, shorter sides)
 	var ol_new := _open_length(EN, rv, rt)
 	var ol_old := _open_length(EN, sv, sx)
@@ -1364,8 +1378,8 @@ static func _quality(EN: GDScript, a0: Array, r: Dictionary) -> Dictionary:
 		issues.append("%.1f%% of it inside out" % (float(out["flipped"]) * 100.0))
 	if slivers - out["src_slivers"] * nt > maxf(4.0, nt * 0.03):
 		issues.append("%d slivers" % slivers)
-	if doubled > 0:
-		issues.append("%d triangles doubled" % doubled)
+	if doubled > src_doubled:
+		issues.append("%d triangles doubled" % (doubled - src_doubled))
 	if holes > 0:
 		issues.append("%d new open edges" % holes)
 	if float(out["shading"]) > 0.005:
@@ -1709,6 +1723,17 @@ static func with_lods(arrays: Array, mat: Material) -> ArrayMesh:
 	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, mat)
 	im.generate_lods(25.0, 60.0, [])
 	return im.get_mesh()
+
+
+## Every surface of `p` ink (a character's KIT_Ink shells - hidden in the game and here: ModelLooks.hide_ink).
+static func _all_ink(p: MeshInstance3D) -> bool:
+	if p.mesh == null or p.mesh.get_surface_count() == 0:
+		return false
+	for si in p.mesh.get_surface_count():
+		var m := p.mesh.surface_get_material(si)
+		if m == null or not m.resource_name.to_lower().contains("ink"):
+			return false
+	return true
 
 
 ## A finished conversion put in place: the part made an ECurve solid - its curves (edges) added, its

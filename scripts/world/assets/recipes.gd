@@ -4,12 +4,13 @@ extends RefCounted
 ## (<model file>.recipe.json - as ECurves keeps its curves in <model file>.curves.json; written through
 ## EditTarget, so a mod's asset keeps its recipe in the mod):
 ##   {"format": 1,
-##    "base": {"kind": "code", "adapter": "ship", "label", "source", "seed", "emp", "params": var_to_str({...})}
+##    "base": {"kind": "code", "adapter": "rock", "label", "source", "seed", "emp", "params": var_to_str({...})}
 ##          | {"kind": "ecurve", "model": "res://models/x.glb", "variant": 0},
 ##    "steps": [{"kind": "layer", "on": true},                       # your ECurves layer (below)
 ##              {"kind": "code", "script": "res://scripts/world/assets/modifiers/x.gd", "params": var_to_str({...}), "on": true}],
 ##    "layer": {"taken": [part paths], "hidden": [...], "moved": {path: [12 numbers]}, "materials": [paths],
-##              "keys": {path: {"base", "nth", "si", "mat"}}},        # what was done to the base's parts
+##              "keys": {path: {"base", "nth", "si", "mat"}},          # what was done to the base's parts
+##              "curves": {"<part>/<curve>": [[x, y, z]...]}},       # your edits to a generator's ECurve solids (ECurveKit)
 ##    "guides": {name: MorpheasGuides.to_json},                       # the named curves, sampled (for the game)
 ##    "layer_for": ""}                                                # a generator id: applied to all it builds
 ## The base is built (a generator's code again - its shaders and data intact - or an ECurve model's solids
@@ -26,7 +27,7 @@ extends RefCounted
 ## In the game: a recipe asset listed in data/assets.json ({"id", "label", "recipe": model path}) spawns as
 ## your own assets do (CustomAssets.spawn) - built() on a worker. A recipe with "layer_for" is a generator
 ## layer: apply() / apply_merged() at a generator's entry point run its steps on everything that generator
-## builds (EmpireHulls - "ship", CosmosRocks - "rock", the loot pouch - "loot", your assets - "asset:<id>").
+## builds (CosmosRocks - "rock", your assets - "asset:<id>").
 ## With no layer registered they return what they're given at once (one look-up: nothing else).
 
 const SUFFIX := ".recipe.json"
@@ -34,7 +35,7 @@ const FORMAT := 1
 const LAYERS_REGISTRY := "res://data/assets.json"
 const MeshIO := preload("res://scripts/editor/mesh/mesh_io.gd")
 ## The generators a recipe can be a layer of (their game entry points call apply()).
-const LAYER_GENERATORS := {"ship": "EmpireHulls (every empire's ships)", "rock": "CosmosRocks (asteroid fields)", "loot": "CosmosLoot (the loot pouch)",
+const LAYER_GENERATORS := {"rock": "CosmosRocks (asteroid fields)",
 	"asset:*": "your assets (CustomAssets.spawn)"}
 
 ## Where the layers are listed (the game's data/assets.json - a mod's copy over it; tests point it elsewhere).
@@ -93,6 +94,8 @@ static func to_json(r: Dictionary) -> Dictionary:
 	var mats: Variant = li.get("materials", [])
 	var layer := {"taken": (li.get("taken", []) as Array).duplicate(), "hidden": (li.get("hidden", []) as Array).duplicate(), "moved": moved,
 		"materials": (mats as Dictionary).keys() if mats is Dictionary else mats, "keys": (li.get("keys", {}) as Dictionary).duplicate(true)}
+	if li.get("curves") is Dictionary and not (li["curves"] as Dictionary).is_empty():
+		layer["curves"] = (li["curves"] as Dictionary).duplicate(true)   # (your edits to a generator's ECurve solids)
 	return {"format": FORMAT, "base": base, "steps": steps, "layer": layer, "guides": MorpheasGuides.to_json(r.get("guides", {})),
 		"layer_for": str(r.get("layer_for", ""))}
 
@@ -124,7 +127,8 @@ static func normalized(d: Dictionary) -> Dictionary:
 	var guides: Dictionary = g if g is Dictionary and (g as Dictionary).values().all(func(x): return x is Dictionary and x.get("points") is PackedVector3Array) else MorpheasGuides.from_json(g)
 	return {"format": int(d.get("format", FORMAT)), "base": base, "steps": steps,
 		"layer": {"taken": (li.get("taken", []) as Array).duplicate(), "hidden": (li.get("hidden", []) as Array).duplicate(), "moved": moved,
-			"materials": li.get("materials", []), "keys": (li.get("keys", {}) as Dictionary).duplicate(true)},
+			"materials": li.get("materials", []), "keys": (li.get("keys", {}) as Dictionary).duplicate(true),
+			"curves": (li.get("curves", {}) as Dictionary).duplicate(true) if li.get("curves") is Dictionary else {}},
 		"guides": guides, "layer_for": str(d.get("layer_for", ""))}
 
 
@@ -198,7 +202,7 @@ static func copy_parts(parts: Array) -> Array:
 
 
 ## Every part's arrays as one surface (each placed by its xform): what one shared mesh with one material
-## takes (a rock, the loot pouch). Channels: points, normals, colours, UVs (a part without one: filled).
+## takes (a rock). Channels: points, normals, colours, UVs (a part without one: filled).
 static func merge_arrays(parts: Array) -> Array:
 	var vs := PackedVector3Array()
 	var ns := PackedVector3Array()
@@ -547,7 +551,7 @@ static func model_parts(file: String) -> Dictionary:
 				if mat:
 					out["base_mats"][path] = mat
 			for k in mi.mesh.get_surface_count():
-				if mi.mesh.surface_get_primitive_type(k) != Mesh.PRIMITIVE_TRIANGLES:
+				if LodKit.prim(mi.mesh, k) != Mesh.PRIMITIVE_TRIANGLES:
 					continue
 				var a := mi.mesh.surface_get_arrays(k)
 				for c in [Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:
@@ -661,7 +665,7 @@ static func apply(id: String, parts: Array, seed: int, ctx := {}) -> Array:
 	return copy_parts(out)
 
 
-## apply() for a generator that makes one shared surface (a rock, the pouch): its arrays in, the layers'
+## apply() for a generator that makes one shared surface (a rock): its arrays in, the layers'
 ## parts merged back into one surface out (all drawn with its material). No layer: `arrays`, untouched.
 static func apply_merged(id: String, arrays: Array, seed: int, name := "Surface", material: Variant = "plain") -> Array:
 	if not has_layers(id):

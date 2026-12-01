@@ -25,7 +25,7 @@ func enter_edit(now := false) -> void:
 		select_part(host.base_to_layer(part))   # (a generator's part: a copy of it in your layer edited - the edit stays through a rebuild)
 	var nv := 0
 	for i in part.mesh.get_surface_count():
-		nv += part.mesh.surface_get_array_len(i)
+		nv += LodKit.verts(part.mesh, i)
 	var m: Mesh = part.mesh
 	if now or nv <= BIG:
 		_edit_ready(EditMesh.from_mesh(m))

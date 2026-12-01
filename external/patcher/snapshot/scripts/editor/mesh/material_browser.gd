@@ -18,8 +18,7 @@ var thumbs: Node
 var group := ""
 var list: ItemList
 var search: LineEdit
-var _cats: HFlowContainer
-var _cat_btns := {}
+var _cats: OptionButton
 var _keys := {}          # id -> its picture's key (as last asked)
 
 
@@ -58,24 +57,14 @@ func _ready() -> void:
 	search.tooltip_text = EditorIcons.tip("Find a material", "", "Narrows the materials to those whose name, group, kind or characters have these words.")
 	search.text_changed.connect(func(_t): refill())
 	add_child(search)
-	_cats = HFlowContainer.new()
-	_cats.add_theme_constant_override("h_separation", 4)
-	_cats.add_theme_constant_override("v_separation", 4)
+	_cats = EditorIcons.cat_drop("MaterialGroups", EditorIcons.tip("Material group", "", "Shows every material, or one group's."), set_group)
 	add_child(_cats)
+	var items: Array = []
 	for g in [""] + MaterialLibrary.GROUPS:
-		var b := Button.new()
-		b.text = "All" if g == "" else str(MaterialLibrary.GROUP_LABEL[g])
-		b.toggle_mode = true
-		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", 14)
-		b.name = "Group_" + (g if g != "" else "all")
-		b.tooltip_text = EditorIcons.tip("Material group: " + b.text, "", {"": "Every material.", "model": "The open model's own materials.",
+		items.append([g, "All" if g == "" else str(MaterialLibrary.GROUP_LABEL[g]), false, {"": "Every material.", "model": "The open model's own materials.",
 			"character": "Every character's named materials (from its model.json) - each says who wears it.",
-			"preset": "The game's looks: bronze, gold, steel, painted armour, cloth, stone, glows...", "mine": "Your own materials (data/materials.json, or your mod's)."}[g])
-		b.button_pressed = g == group
-		b.pressed.connect(set_group.bind(g))
-		_cat_btns[g] = b
-		_cats.add_child(b)
+			"preset": "The game's looks: bronze, gold, steel, painted armour, cloth, stone, glows...", "mine": "Your own materials (data/materials.json, or your mod's)."}.get(g, "")])
+	EditorIcons.fill_drop(_cats, items, group)
 	list = ItemList.new()
 	list.name = "MaterialList"
 	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -97,8 +86,9 @@ func _ready() -> void:
 
 func set_group(g: String) -> void:
 	group = g
-	for k in _cat_btns:
-		(_cat_btns[k] as Button).set_pressed_no_signal(k == g)
+	var at: int = (_cats.get_meta("ids", []) as Array).find(g)
+	if at >= 0 and _cats.selected != at:
+		_cats.select(at)
 	refill()
 
 

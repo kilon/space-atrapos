@@ -32,6 +32,8 @@ signal texture_swap(kind: String, name: String)
 signal write_back(kind: String, name: String, value: Variant)
 
 var view: MorpheasView
+## The open ECurve model's root (ECurves' - Morpheas sets it): its solids listed too, not only a generator's build.
+var model_of := Callable()
 var nodes: Tree
 var props: Tree
 var target: Object = null          # the node (or material) inspected
@@ -106,11 +108,20 @@ func refresh(params: Dictionary, param_defs: Array, consts: Dictionary) -> void:
 	g.set_text(0, "Generator")
 	g.set_custom_color(0, NeonTheme.HEAD)
 	g.set_metadata(0, "generator")
-	if view and is_instance_valid(view.root):
+	var mdl: Node = model_of.call() if model_of.is_valid() else null
+	var gen_in := view != null and is_instance_valid(view.root) and (mdl == null or not is_instance_valid(mdl) or mdl.is_ancestor_of(view.root))
+	g.visible = gen_in or mdl == null   # (a model of yours: no generator row)
+	if gen_in:   # (a generator's build in the open model - not one left from before it opened)
 		for c in view.root.get_children():
 			if c.has_meta("morpheas_part"):   # (the generator's: not what you added to its collection)
 				_add_node(r, c, 0)
-	if target == null or not is_instance_valid(target):
+	if mdl and is_instance_valid(mdl):
+		for c in mdl.get_children():
+			if view and c == view.root:
+				continue   # (the generator's collection: listed above)
+			if c is Node3D:
+				_add_node(r, c, 0)   # (the model's own solids and collections)
+	if (target == null or not is_instance_valid(target)) and g.visible:
 		g.select(0)
 	show_props()
 
@@ -196,6 +207,8 @@ func _on_node_selected() -> void:
 	if view and is_instance_valid(target) and target is Node:
 		view.outline(target, false)
 	bone = -1
+	if (md is Dictionary and not is_instance_valid(md.get("sk"))) or (md is Array and not is_instance_valid(md[0])):
+		md = null   # (a row of a scene gone since - the model opened again: nothing picked)
 	if md is Dictionary:   # (a bone)
 		target = md["sk"]
 		surface = -1

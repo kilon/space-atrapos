@@ -309,6 +309,7 @@ func test_planet_map_page() -> void:
 	print("  (a globe made in %.0f ms on a worker)" % ms)
 	check_lt(ms, 3000.0, "a globe's mesh made (ms, a worker's)")
 	var tp := Time.get_ticks_usec()
+	TownLook.now(TownLook.town_set("minoa"))   # (a town's models read first - the page does it before its worker bakes)
 	PlanetMapPage.bake_plan("city", 12345, "minoa")
 	print("  (a city's plan drawn in %.0f ms on a worker)" % ((Time.get_ticks_usec() - tp) / 1000.0))
 	check(v.all.keys().filter(func(k): return str(k).begins_with("town:")).is_empty(), "under the fog: no towns shown")
@@ -449,6 +450,7 @@ func test_planet_map_roads() -> void:
 	var g0: Vector2 = (ways[0][0] as PackedVector2Array)[0]
 	var H: float = CosmosTown.layout(str(towns[0]["kind"]))["half"]
 	check(absf(maxf(absf(g0.x), absf(g0.y)) - H) < 0.6, "each from a gate on its edge")
+	TownLook.now(TownLook.town_set(str(towns[0]["empire"])))
 	var img: Image = PlanetMapPage.bake_plan(str(towns[0]["kind"]), int(towns[0]["seed"]), str(towns[0]["empire"]), ways)
 	check(img.get_width() > 100, "the plan drawn with them")
 	page.queue_free()

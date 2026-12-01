@@ -1,26 +1,32 @@
 class_name PinTips
 extends CanvasLayer
-## The editor screens' tooltips. It takes over every tooltip under it (a
-## control's tooltip_text, or a "tip_fn" meta Callable(local_pos) -> String
-## for per-item tips), so Godot's own tooltip never shows, and draws its own:
-##   - after HOVER seconds over a control: its tooltip (title, shortcut,
-##     description) with a bar filling toward pinning;
-##   - after PIN more seconds: the tooltip pins - it stays (and can be
-##     clicked) until its ✕ is pressed, it's right-clicked, you click
-##     outside it, or another tooltip opens;
-##   - every tooltip links to the editor documentation (EditorDocs): the
-##     section its title is about and the screen's own section.
+## The game's one tooltip, everywhere (the autoload Tips: the title, the menus, the HUD, the Automaton,
+## Talos, the Mod Editor, the Live Editor). It takes over every tooltip (a control's tooltip_text or
+## _get_tooltip(), or a "tip_fn" meta Callable(local_pos) -> String for per-item tips) - Godot's own
+## never shows (project.godot: gui/timers/tooltip_delay_sec far off) - and draws its own:
+##   - after HOVER seconds over a control: its tooltip (title, shortcut, description) with a bar
+##     filling toward pinning;
+##   - after PIN more seconds: the tooltip pins - it stays (and can be clicked) until its ✕ is
+##     pressed, it's right-clicked, you click outside it, or another tooltip opens;
+##   - one at a time: a new one closes the one before (pinned or not), and waits its full HOVER
+##     (and GAP more after one has just closed) - never one straight after another;
+##   - none in a work area marked "no_tip" (the code and the previews);
+##   - about the thing under the mouse: the control itself (or what it lets the mouse through to
+##     that isn't a container) - never the panel or row around it (a panel's tooltip is on its title);
+##   - every tooltip links to the documentation (EditorDocs): the section its title is about and
+##     the screen's own - a screen says which with install() (a Scope under it).
 ## Tooltip text format: "Title      [keys]\nDescription..." (EditorIcons.tip).
 
 const HOVER := 0.45
+const GAP := 0.3                    # (more seconds before the next, after one has just closed)
 const PIN := 12.0                   # seconds of hovering (after it shows) until it pins
 const WIDTH := 460.0
 const PIC := 280.0                  # an item's picture in its tooltip
 const TipView := preload("res://scripts/ui/tip_view.gd")
 
-## The documentation section for this screen (always linked), and its book.
-var screen_doc := "overview"
-var book := EditorDocs.FILE
+## The documentation section for the screen under the mouse (always linked), and its book.
+var screen_doc := "guide"
+var book := EditorDocs.GAME
 var _text := ""                     # the tooltip under the mouse
 var _t := 0.0
 var _panel: PanelContainer
@@ -30,24 +36,41 @@ var _src: Control                   # the control the tooltip belongs to
 var _used: Control                  # just clicked: no tooltip for it until the mouse leaves it
 
 
-## book: EditorDocs.FILE (editor screens) or EditorDocs.GAME (the game). The
-## editor's take precedence while they're shown (the level editor inside a planet).
-static func install(owner: Node, doc: String, book_file := EditorDocs.FILE) -> PinTips:
-	var p := PinTips.new()
-	p.screen_doc = doc
-	p.book = book_file
-	if book_file == EditorDocs.FILE:
-		p.add_to_group("pin_tips_editor")
-	owner.add_child(p)
-	return p
+## A screen's say in the tooltips over it: the documentation they link to (its section, its book)
+## and F1's page. The one nearest above the control under the mouse counts; none: the game's guide.
+class Scope extends Node:
+	var screen_doc := "overview"
+	var book := EditorDocs.GAME
+	## F1 opens the guide at the page this returns (paused or not).
+	var f1_page := Callable()
 
 
-## In the game: F1 opens the guide at the page this returns (paused or not).
-var f1_page := Callable()
+## The tooltips over `owner` link to `doc` in `book_file` (EditorDocs.FILE - the editor screens - or
+## EditorDocs.GAME - the game). Returns its Scope (screen_doc changed as the screen's tool changes).
+static func install(owner: Node, doc: String, book_file := EditorDocs.FILE) -> Scope:
+	var sc := Scope.new()
+	sc.name = "TipScope"
+	sc.screen_doc = doc
+	sc.book = book_file
+	owner.add_child(sc)
+	owner.set_meta("tip_scope", sc)
+	return sc
+
+
+## The one tooltip (the autoload).
+static func one() -> PinTips:
+	var t := Engine.get_main_loop() as SceneTree
+	return t.root.get_node_or_null("Tips") as PinTips if t else null
+
+
+var _scope: Scope                   # the screen's, over the control under the mouse (null: the game's guide)
+## (tests: the control under the mouse - a headless run has no mouse)
+var probe: Control
+var _wait := HOVER                  # (hovering till this one shows: HOVER, and GAP more after one has just closed)
 
 
 func _ready() -> void:
-	layer = 110
+	layer = 125   # (over every screen and the documentation window; under the CRT filter and the fades)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
@@ -68,8 +91,8 @@ func _input(event: InputEvent) -> void:
 			_used = _src
 	if mb and mb.pressed and mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
 		var on_tip := false
-		for n in get_children():
-			if not n.is_in_group("pin_tip") or n == _panel or n.is_queued_for_deletion():
+		for n in get_tree().get_nodes_in_group("pin_tip"):
+			if n == _panel or n.is_queued_for_deletion():
 				continue
 			var inside: bool = (n as Control).get_global_rect().has_point(mb.position)
 			if mb.button_index == MOUSE_BUTTON_RIGHT or not inside:
@@ -81,8 +104,9 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()   # (that right-click was for the tooltip)
 		return
 	var k := event as InputEventKey
-	if f1_page.is_valid() and k and k.pressed and not k.echo and k.keycode == KEY_F1:
-		var page: String = f1_page.call()
+	var f1: Callable = _scope.f1_page if _scope and is_instance_valid(_scope) else Callable()
+	if f1.is_valid() and k and k.pressed and not k.echo and k.keycode == KEY_F1:
+		var page: String = f1.call()
 		if page != "":
 			EditorDocs.open(self, page, book)
 			get_viewport().set_input_as_handled()
@@ -92,18 +116,72 @@ func _input(event: InputEvent) -> void:
 ## True while you're busy with the GUI: a drop-down list or menu is open,
 ## or a mouse button is held (dragging a slider, scrolling, drawing...).
 func _busy() -> bool:
-	for w in get_viewport().get_embedded_subwindows():
-		if w.visible and w is Popup:
-			return true
 	return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) \
 		or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE)
 
 
+## The window under the mouse: a menu's, a pop-up's, a dialog's (an embedded window) or the game's own.
+func _window() -> Viewport:
+	var root := get_tree().root
+	var ws := root.get_embedded_subwindows()
+	for i in range(ws.size() - 1, -1, -1):
+		var w: Window = ws[i]
+		if w == _tip_win:
+			continue
+		# (asked of the window itself: the game's window doesn't follow the mouse while it's over a menu)
+		if w.visible and Rect2(Vector2.ZERO, Vector2(w.size)).has_point(w.get_mouse_position()):
+			return w
+	return root
+
+
+## A tooltip over a menu or a pop-up (an embedded window - drawn over the game's): in a window of its own over it,
+## never taking the focus (the menu stays open) - one inside the menu's own would be cut off at its edges.
+var _tip_win: Window
+var _src_win: Window   # (a menu's item the tooltip's about: the menu)
+
+
+## The mouse over a menu, in the game's window: from the menu itself (the game's window doesn't follow the mouse
+## while it's over a menu - its own idea of it is where the mouse was before).
+func _mouse_over_menu() -> Vector2:
+	var w: Window = _src_win if _src_win != null and is_instance_valid(_src_win) else null
+	if w == null and _src != null and is_instance_valid(_src):
+		w = _src.get_viewport() as Window
+	if w != null and w != get_tree().root:
+		return Vector2(w.position) + w.get_mouse_position()
+	return get_tree().root.get_mouse_position()
+
+
+func _tip_window() -> Window:
+	if _tip_win == null or not is_instance_valid(_tip_win):
+		_tip_win = Window.new()
+		_tip_win.name = "PinTipWindow"
+		_tip_win.borderless = true
+		_tip_win.unfocusable = true
+		_tip_win.transparent = true
+		_tip_win.transparent_bg = true
+		_tip_win.popup_window = false
+		_tip_win.visible = false
+		_tip_win.process_mode = Node.PROCESS_MODE_ALWAYS
+		get_tree().root.add_child(_tip_win)
+	return _tip_win
+
+
 func _hovered_tip() -> String:
-	var vp := get_viewport()
+	var vp := _window()
 	if _busy():
 		return ""
-	var c := vp.gui_get_hovered_control()
+	_src_win = null
+	if vp is PopupMenu and (probe == null or not is_instance_valid(probe)):
+		# (a menu's item: its own tooltip - titled by the item's words when it has no title of its own)
+		var pm := vp as PopupMenu
+		var it := pm.get_focused_item()
+		if it < 0 or pm.get_item_tooltip(it) == "":
+			return ""
+		_src = null
+		_src_win = pm
+		var tip := pm.get_item_tooltip(it)
+		return tip if tip.contains("\n") else "%s\n%s" % [pm.get_item_text(it), tip]
+	var c := probe if probe != null and is_instance_valid(probe) else vp.gui_get_hovered_control()
 	# Typing into a field: no tooltip for it (nor for the spin box around it).
 	var focus := vp.gui_get_focus_owner()
 	if focus is LineEdit or focus is TextEdit:
@@ -114,47 +192,117 @@ func _hovered_tip() -> String:
 			n = n.get_parent()
 	set_meta("pic_fn", null)
 	set_meta("view_fn", null)
-	while c != null:
-		if _is_ours(c):
+	if c == null or _is_ours(c):
+		return ""
+	# A work area marked bare ("no_tip" - the code, the previews): no tooltip anywhere in it.
+	var bare: Node = c
+	while bare != null:
+		if bare.has_meta("no_tip"):
 			return ""
-		if c is ItemList and not c.has_meta("tip_fn"):
-			# (a list's items: each its own tooltip, its picture big - the list's own never over them; it's on
-			# the list's tab)
-			var il := c as ItemList
-			if il.tooltip_text != "":
-				il.tooltip_text = ""
-			var i := il.get_item_at_position(il.get_local_mouse_position(), true)
-			if i < 0 or il.get_item_tooltip(i) == "":
-				return ""
-			if il.is_item_tooltip_enabled(i):
-				il.set_item_tooltip_enabled(i, false)   # (Godot's own: not as well)
-			_src = c
-			var pf: Callable = (func(): return (il.get_meta("tip_pic") as Callable).call(i)) if il.has_meta("tip_pic") else (func(): return il.get_item_icon(i))
-			set_meta("pic_fn", pf)
-			if il.has_meta("tip_view"):
-				set_meta("view_fn", func(): return (il.get_meta("tip_view") as Callable).call(i))
-			return il.get_item_tooltip(i)
-		if c.has_meta("tip_fn"):
-			var at := c.get_local_mouse_position()
-			var t: String = (c.get_meta("tip_fn") as Callable).call(at)
-			if t != "":
-				_src = c
-				var cc := c
-				if c.has_meta("tip_pic"):
-					set_meta("pic_fn", func(): return (cc.get_meta("tip_pic") as Callable).call(at))
-				if c.has_meta("tip_view") and (cc.get_meta("tip_view") as Callable).call(at, true) == true:
-					set_meta("view_fn", func(): return (cc.get_meta("tip_view") as Callable).call(at, false))
-				return t
-			if c is Tree or c is ItemList:
-				return ""   # (between its rows: nothing - not the list's own)
-		if c.tooltip_text != "":
-			c.set_meta("tip", c.tooltip_text)
-			c.tooltip_text = ""   # (Godot's tooltip would show it too)
-		if c.has_meta("tip") and str(c.get_meta("tip")) != "":
-			_src = c
-			return str(c.get_meta("tip"))
+		bare = bare.get_parent()
+	# The control under the mouse - and up from it only through what's part of it (an icon, a label in a
+	# button), never into a container: a panel's or a row's tooltip is on its title, not over its space.
+	var start := c
+	while c != null:
+		if (c is Container or c is Panel) and not c.has_meta("tip_fn"):
+			# (a panel or a row: its own tooltip only on the label naming it - over its space, nothing)
+			return _row_label_tip(c) if c == start else ""
+		var t := _tip_of(c)
+		if t != "" or c is ItemList or c is Tree or c is TabBar or c.has_meta("tip_fn"):
+			return t   # (a list between its items, a tab bar between its tabs: nothing - not the list's own)
 		c = c.get_parent() as Control
 	return ""
+
+
+## `c`'s own tooltip, the part under the mouse's for a list, a tree, a tab bar or a "tip_fn" (and its picture).
+func _tip_of(c: Control) -> String:
+	if c is ItemList and not c.has_meta("tip_fn"):
+		# (a list's items: each its own tooltip, its picture big - the list's own never over them; it's on
+		# the list's tab)
+		var il := c as ItemList
+		if il.tooltip_text != "":
+			il.tooltip_text = ""
+		var i := il.get_item_at_position(il.get_local_mouse_position(), true)
+		if i < 0 or il.get_item_tooltip(i) == "":
+			return ""
+		_src = c
+		var pf: Callable = (func(): return (il.get_meta("tip_pic") as Callable).call(i)) if il.has_meta("tip_pic") else (func(): return il.get_item_icon(i))
+		set_meta("pic_fn", pf)
+		if il.has_meta("tip_view"):
+			set_meta("view_fn", func(): return (il.get_meta("tip_view") as Callable).call(i))
+		return il.get_item_tooltip(i)
+	var at := c.get_local_mouse_position()
+	if c.has_meta("tip_fn"):
+		var t: String = (c.get_meta("tip_fn") as Callable).call(at)
+		if t != "":
+			_src = c
+			var cc := c
+			if c.has_meta("tip_pic"):
+				set_meta("pic_fn", func(): return (cc.get_meta("tip_pic") as Callable).call(at))
+			if c.has_meta("tip_view") and (cc.get_meta("tip_view") as Callable).call(at, true) == true:
+				set_meta("view_fn", func(): return (cc.get_meta("tip_view") as Callable).call(at, false))
+		return t
+	if c.tooltip_text != "":
+		c.set_meta("tip", c.tooltip_text)
+		c.tooltip_text = ""   # (kept by us: Godot's own never shows it)
+	if c.has_meta("tip") and str(c.get_meta("tip")) != "":
+		if c is Tree or c is TabBar:
+			pass   # (theirs only over an item: below)
+		else:
+			_src = c
+			return _titled(c, str(c.get_meta("tip")))
+	# A control's own words for the part under the mouse (a tab's, a tree row's, a code line's: _get_tooltip()).
+	var g := c.get_tooltip(at)
+	if g != "":
+		_src = c
+	return g
+
+
+## A plain tooltip (one line, no title of its own - the game's menus') titled by its control's own words
+## (a button's "START GAME": "Start Game"), the line under it - every tooltip in one form.
+static func _titled(c: Control, tip: String) -> String:
+	if tip.contains("\n"):
+		return tip
+	var words = c.get("text")
+	if words is String and (words as String).strip_edges() != "" and (words as String).length() <= 40 and (words as String).strip_edges() != tip.strip_edges():
+		return "%s\n%s" % [(words as String).strip_edges().capitalize(), tip]
+	return tip
+
+
+## A row's tooltip over the label naming it (a label lets the mouse through to its row): the row's own
+## tooltip when the mouse is on a label in it that has none - over the row's empty space, nothing.
+func _row_label_tip(row: Control) -> String:
+	if row is PanelContainer or row is ScrollContainer or row is TabContainer or row is SplitContainer or row is Panel:
+		return ""   # (a panel: its tooltip on its title)
+	var own := ""
+	if row.tooltip_text != "":
+		row.set_meta("tip", row.tooltip_text)
+		row.tooltip_text = ""
+	own = str(row.get_meta("tip", ""))
+	var m := row.get_global_mouse_position()
+	for k in row.get_children():
+		if k is Label and (k as Label).is_visible_in_tree() and (k as Label).get_global_rect().has_point(m):
+			var lt := (k as Label).tooltip_text if (k as Label).tooltip_text != "" else str(k.get_meta("tip", ""))
+			if lt != "":
+				_src = row
+				return lt
+			if own != "":
+				_src = row
+				return own
+	return ""
+
+
+## The screen under the mouse's Scope (the nearest above its control) - its docs for the tooltip.
+func _pick_scope() -> void:
+	var n: Node = _src if _src != null and is_instance_valid(_src) else (probe if probe != null and is_instance_valid(probe) else _window().gui_get_hovered_control())
+	_scope = null
+	while n != null:
+		if n.has_meta("tip_scope") and is_instance_valid(n.get_meta("tip_scope")):
+			_scope = n.get_meta("tip_scope")
+			break
+		n = n.get_parent()
+	screen_doc = _scope.screen_doc if _scope else "guide"
+	book = _scope.book if _scope else EditorDocs.GAME
 
 
 func _is_ours(c: Control) -> bool:
@@ -167,24 +315,40 @@ func _is_ours(c: Control) -> bool:
 
 
 func _process(delta: float) -> void:
-	var host := get_parent() as CanvasItem
-	var yield_to_editor := false
-	if book != EditorDocs.FILE:
-		for o in get_tree().get_nodes_in_group("pin_tips_editor"):
-			var oh := o.get_parent() as CanvasItem
-			if oh and oh.is_visible_in_tree():
-				yield_to_editor = true
-	if host and not host.is_visible_in_tree() or yield_to_editor:
-		_text = ""
-		_hide()
-		return
+	# A tooltip over a menu: its window as big as the tooltip (it grows as its text lays out), inside the game's.
+	if _tip_win and is_instance_valid(_tip_win) and _tip_win.visible:
+		for n in _tip_win.get_children():
+			if n is Control and not n.is_queued_for_deletion():
+				var nc := n as Control
+				if not nc.size.is_equal_approx(nc.get_combined_minimum_size()):
+					nc.reset_size()   # (shrunk to its text once that's laid out)
+				var want := Vector2i(nc.size.ceil())
+				if _tip_win.size != want:
+					_tip_win.size = want
+				var rv := get_tree().root.get_visible_rect().size
+				var at := Vector2(_tip_win.position)
+				at.x = minf(at.x, rv.x - 8 - want.x)
+				at.y = minf(at.y, rv.y - 8 - want.y)
+				var to := Vector2i(at.max(Vector2(8, 8)))
+				if _tip_win.position != to:
+					_tip_win.position = to   # (kept inside the game's window, all of it)
+	# A tooltip over a menu goes with the menu (its window hidden once no menu / pop-up is open).
+	if _tip_win and is_instance_valid(_tip_win) and _tip_win.visible:
+		var any_popup := get_tree().root.get_embedded_subwindows().any(func(w): return w != _tip_win and w.visible and w is Popup)
+		if not any_popup:
+			for n in _tip_win.get_children():
+				n.queue_free()
+			_tip_win.hide()
+			if _panel and _panel.get_parent() == _tip_win:
+				_panel = null
 	# Pinned tooltips close with the screen their control was on.
-	for n in get_children():
-		if n.is_in_group("pin_tip") and n != _panel and n.has_meta("src"):
+	for n in get_tree().get_nodes_in_group("pin_tip"):
+		if n != _panel and n.has_meta("src"):
 			var sc: Variant = n.get_meta("src")
 			if not is_instance_valid(sc) or not (sc as Control).is_visible_in_tree():
 				n.queue_free()
 	var tip := _hovered_tip()
+	_pick_scope()
 	if _used != null and (not is_instance_valid(_used) or _src != _used or tip == ""):
 		if not _busy():
 			_used = null    # the mouse left the control you used
@@ -193,19 +357,20 @@ func _process(delta: float) -> void:
 	if tip != _text:
 		_text = tip
 		_t = 0.0
+		_wait = HOVER + (GAP if _panel != null else 0.0)   # (one just closed: a breath before the next)
 		_hide()
 		if tip != _pinned_text:
 			_pinned_text = ""
 	if _text == "" or _text == _pinned_text:
 		return
 	_t += delta
-	if _t >= HOVER and _panel == null:
+	if _t >= _wait and _panel == null:
 		_close_pinned()   # a new tooltip replaces the one pinned before
 		_panel = _make(_text, false)
 		_place(_panel)
 	_update_pics()
 	if _panel:
-		var k := clampf((_t - HOVER) / PIN, 0.0, 1.0)
+		var k := clampf((_t - _wait) / PIN, 0.0, 1.0)
 		_bar.size.x = (_panel.size.x - 20.0) * k
 		if k >= 1.0:
 			_pin(_panel)
@@ -224,7 +389,7 @@ static func screen_scale(n: Node) -> float:
 
 ## Tooltips' pictures: the item's better picture once it's made (a big one drawn in the background).
 func _update_pics() -> void:
-	for n in get_children():
+	for n in get_tree().get_nodes_in_group("pin_tip"):
 		if not n.has_meta("pic"):
 			continue
 		var pic = n.get_meta("pic")
@@ -241,8 +406,8 @@ func _update_pics() -> void:
 
 ## Closes every pinned tooltip.
 func _close_pinned() -> void:
-	for n in get_children():
-		if n != _panel and n.is_in_group("pin_tip"):
+	for n in get_tree().get_nodes_in_group("pin_tip"):
+		if n != _panel:
 			n.queue_free()
 
 
@@ -250,6 +415,10 @@ func _hide() -> void:
 	if _panel:
 		_panel.queue_free()
 		_panel = null
+	if _tip_win and is_instance_valid(_tip_win) and _tip_win.visible:
+		var left := _tip_win.get_children().filter(func(n): return not n.is_queued_for_deletion())
+		if left.is_empty():
+			_tip_win.hide()
 
 
 ## Shrinks a panel to its content once its text has wrapped (rich text
@@ -273,12 +442,29 @@ func _place(p: Control) -> void:
 	await _fit(p)
 	if not is_instance_valid(p):
 		return
-	var vp := get_viewport().get_visible_rect().size
-	var m := get_viewport().get_mouse_position() + Vector2(18, 22)
+	if p.get_parent() == _tip_win:
+		# (over a menu: its own window at the mouse, kept inside the game's)
+		var root := get_tree().root
+		var rv := root.get_visible_rect().size
+		var mouse := _mouse_over_menu()
+		var at := mouse + Vector2(18, 22)
+		if at.x + p.size.x > rv.x - 8:
+			at.x = rv.x - 8 - p.size.x
+		if at.y + p.size.y > rv.y - 8:
+			at.y = mouse.y - p.size.y - 12
+		p.position = Vector2.ZERO
+		_tip_win.size = Vector2i(p.size.ceil())
+		_tip_win.position = Vector2i(at.max(Vector2(8, 8)))
+		_tip_win.show()
+		p.modulate.a = 1.0
+		return
+	var w := p.get_viewport()
+	var vp := w.get_visible_rect().size
+	var m := w.get_mouse_position() + Vector2(18, 22)
 	if m.x + p.size.x > vp.x - 8:
 		m.x = vp.x - 8 - p.size.x
 	if m.y + p.size.y > vp.y - 8:
-		m.y = get_viewport().get_mouse_position().y - p.size.y - 12
+		m.y = w.get_mouse_position().y - p.size.y - 12
 	p.position = m.max(Vector2(8, 8))
 	p.modulate.a = 1.0
 
@@ -415,8 +601,17 @@ func _make(tip: String, pinned: bool) -> PanelContainer:
 		_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		track.add_child(_bar)
 		v.add_child(track)
-	add_child(p)
+	_layer_for().add_child(p)
 	return p
+
+
+## Where a tooltip goes: this layer - or, for a control in a dialog window, a layer of that window's
+## (a window draws over the game's layers: the tooltip would be under it).
+func _layer_for() -> Node:
+	var w: Viewport = _src_win if _src_win != null and is_instance_valid(_src_win) else (_src.get_viewport() if _src != null and is_instance_valid(_src) else null)
+	if w == null or w == get_tree().root or w == _tip_win:
+		return self
+	return _tip_window()
 
 
 ## Turns the hovering tooltip into a pinned one (same place).

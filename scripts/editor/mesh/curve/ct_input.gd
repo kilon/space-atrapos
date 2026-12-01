@@ -309,6 +309,9 @@ func view_input(e: InputEvent) -> bool:
 		if not ed.xf.is_empty():
 			return false
 		_settle_finish()   # (the last drag's settling, if it's still being worked out: taken first)
+		var by_mode := _mode_press(mb)   # (Object mode: solids whole; Edit mode: the picked kind of the edited solids)
+		if by_mode >= 0:
+			return by_mode == 1
 		if mb.double_click:
 			var hd := pick_handle(mb.position)
 			if (dissolve_point(int(hd[0]), int(hd[1])) if not hd.is_empty() else insert_point(mb.position)):
@@ -454,13 +457,295 @@ func view_input(e: InputEvent) -> bool:
 		if d.get("moved", false):
 			_changed_async("Shape edge at vertex" if d.has("tangent") else ("Move edge vertex" if d.has("handle") else ("Move " + str(d.get("what", "curve")))), d["before"])
 		elif d.has("surface"):
-			pick_patch(d["press"])
+			pick_patch(d["press"], not d.get("face", false))
 		elif int(d.get("grow", -1)) > 0:
 			_grow_selection(d["handle"], int(d["grow"]), d["press"])
 		elif d.get("grow_c", false):
 			grow_to_patch(int(d.get("curve", d.get("baked_curve", -1))), d["press"])
 		return true
 	return false
+
+
+# --- Object mode and Edit mode (Tab), as in Blender -----------------------------------------------------
+# Object mode: a click picks a solid whole (the editor's pick) - its vertices, edges and faces aren't picked;
+# loose edges (in no solid: a sketch) are picked and shaped as ever. Edit mode (Tab, on the picked solids):
+# their vertices (1), edges (2) or faces (3) - a click picks one, Shift+click more, A all, Alt+A none - moved,
+# turned, scaled (a drag; G / R / S), extruded, merged, deleted with the edge tools; the solids follow and stay
+# ECurve solids. 4 - Auto: a click picks a vertex, again its edge, a face, the solid.
+
+const EC_KIND_NAMES := ["Vertex", "Edge", "Face", "Auto"]
+
+
+## The solid whose recipe uses curve id `id` - its edges, or what it's made from (an extrude's outline, a
+## revolve's profile and axis...) - null: a loose edge.
+func solid_of_curve(id: int) -> MeshInstance3D:
+	if ed == null or ed.model == null or id < 0:
+		return null
+	for p: MeshInstance3D in ed.parts():
+		if p.has_meta("curve_solid") and spec_ids(p.get_meta("curve_solid")).any(func(x): return int(x) == id):
+			return p
+	return null
+
+
+## The solids in Edit mode (those still there).
+func edit_parts() -> Array:
+	var out: Array = []
+	for iid in ec_parts:
+		var p = instance_from_id(int(iid))
+		if p is MeshInstance3D and is_instance_valid(p) and (p as Node).is_inside_tree() and (p as Node).has_meta("curve_solid"):
+			out.append(p)
+	return out
+
+
+## Edit mode's curves: every curve id of the edited solids ({id: true}).
+func edit_ids() -> Dictionary:
+	var out := {}
+	for p: MeshInstance3D in edit_parts():
+		for id in spec_ids(p.get_meta("curve_solid")):
+			out[int(id)] = true
+	return out
+
+
+## What Tab edits: the picked solid, the solid of the picked face or edges, the solids picked in the view
+## or the overview.
+func _parts_to_edit() -> Array:
+	var out: Array = []
+	var add := func(p):
+		if p is MeshInstance3D and is_instance_valid(p) and not p in out:
+			out.append(p)
+	add.call(picked_solid())
+	var pa: Dictionary = get_meta("patch", {})
+	if not pa.is_empty():
+		add.call(instance_from_id(int(pa.get("part", 0))))
+	for i in sel:
+		if i < curves.size():
+			add.call(solid_of_curve(int(curves[i].get("id", -1))))
+	for p in ed.selected_parts():
+		add.call(p)
+	if out.is_empty():
+		add.call(ed.part)
+	return out
+
+
+func toggle_edit_mode() -> void:
+	set_edit_mode(not ec_edit)
+
+
+## Edit mode on (the solids `parts` - none given: what's picked) or off (back to Object mode: the edited
+## solid picked whole). Plain meshes among them are made ECurve solids first, in the background.
+func set_edit_mode(on: bool, parts: Array = []) -> void:
+	if not on:
+		var was := edit_parts()
+		ec_edit = false
+		ec_parts = []
+		select(-1)
+		if not was.is_empty():
+			if ed.part != was[0]:
+				ed.select_part(was[0])
+			solid_chosen(was[0])
+		ed._say("Object mode: a click picks a solid whole - Tab edits its vertices, edges and faces.")
+	else:
+		var ps: Array = parts if not parts.is_empty() else _parts_to_edit()
+		var plain := ps.filter(func(p): return not (p as Node).has_meta("curve_solid"))
+		ps = ps.filter(func(p): return (p as Node).has_meta("curve_solid"))
+		if not plain.is_empty():
+			convert_parts(plain)
+		if ps.is_empty():
+			ed._say("Being made an ECurve solid - Tab again once it is." if not plain.is_empty() else "Pick a solid first: Edit mode (Tab) edits its vertices, edges and faces.")
+			_sync_mode_ui()
+			return
+		ec_parts = ps.map(func(p): return (p as Object).get_instance_id())
+		ec_edit = true
+		select(-1)
+		ed._say("Edit mode: %s - %s select (1 vertices, 2 edges, 3 faces, 4 auto; A all; Tab: back)." % [", ".join(ps.map(func(p): return str((p as Node).name))), EC_KIND_NAMES[ec_kind].to_lower()])
+	_sync_mode_ui()
+	_refresh_panel()
+	if layer:
+		layer.queue_redraw()
+
+
+## Edit mode's select mode: 0 vertices, 1 edges, 2 faces, 3 Auto (in Object mode: into Edit mode first).
+func set_edit_kind(k: int) -> void:
+	ec_kind = clampi(k, 0, 3)
+	if not ec_edit:
+		set_edit_mode(true)
+		if not ec_edit:
+			_sync_mode_ui()
+			return
+	# (what's picked of another kind let go - the vertices' curves stay lit only while they have points picked)
+	match ec_kind:
+		0:
+			set_meta("patch", {})
+			var pts := picked_points()
+			sel = []
+			for e in pts:
+				if not int(e[0]) in sel:
+					sel.append(int(e[0]))
+		1:
+			set_meta("points", [])
+			set_meta("patch", {})
+		2:
+			set_meta("points", [])
+			if (get_meta("patch", {}) as Dictionary).is_empty():
+				sel = []
+	ed._say("%s select%s." % [EC_KIND_NAMES[ec_kind], " - a click picks a vertex, again its edge, a face, the solid" if ec_kind == 3 else ""])
+	_sync_mode_ui()
+	_refresh_panel()
+	_sync_pick_overlay()
+	if layer:
+		layer.queue_redraw()
+
+
+## A: every vertex / edge of the edited solids picked (`on`), or none (Alt+A).
+func edit_select_all(on: bool) -> void:
+	if not ec_edit:
+		return
+	if not on:
+		select(-1)
+		return
+	var mine := edit_ids()
+	var all_c: Array = []
+	for i in curves.size():
+		if mine.has(int(curves[i].get("id", -1))) and not curves[i].get("hidden", false):
+			all_c.append(i)
+	set_meta("patch", {})
+	set_meta("solid", 0)
+	sel = all_c
+	if ec_kind == 0 or ec_kind == 3:
+		var pts: Array = []
+		for i in all_c:
+			for j in (curves[i]["ctrl"] as PackedVector3Array).size():
+				pts.append([i, j])
+		_set_points(pts)
+	else:
+		set_meta("points", [])
+	_refresh_panel()
+	_sync_pick_overlay()
+	layer.queue_redraw()
+
+
+## The toolbar's mode and select-mode buttons as the mode is (the editor's).
+func _sync_mode_ui() -> void:
+	if ed and ed.has_method("_sync_ec_mode"):
+		ed._sync_ec_mode()
+
+
+## An edited solid's vertex under `at` (any of its edges', picked or not): [curve, point] ([] - none). The
+## nearest within HANDLE_PX; one behind the solid isn't.
+func _edit_handle(at: Vector2, mine: Dictionary) -> Array:
+	var own := owner_xfs()
+	var best := HANDLE_PX
+	var got: Array = []
+	_begin_occ(false)
+	for i in curves.size():
+		var c: Dictionary = curves[i]
+		if c.get("hidden", false) or not mine.has(int(c.get("id", -1))):
+			continue
+		var x := cx(c, own)
+		var k: PackedVector3Array = c["ctrl"]
+		for j in k.size():
+			var d := _screen(x * k[j]).distance_to(at)
+			if d < best and not _hidden(_mx() * (x * k[j])):
+				best = d
+				got = [i, j]
+	_end_occ()
+	return got
+
+
+## A left press as the mode has it: 1 - taken; 0 - not the edge tools' (the editor's: a solid picked, the
+## view turned); -1 - on as ever (a loose edge, a tool step, a collection, Auto).
+func _mode_press(mb: InputEventMouseButton) -> int:
+	var at := mb.position
+	if not ec_edit:
+		if picked_group() != null or not _ghost_hit(at).is_empty():
+			return -1
+		var h := pick_handle(at)
+		if not h.is_empty() and solid_of_curve(int(curves[int(h[0])].get("id", -1))) == null:
+			return -1   # (a loose edge's vertex)
+		var i := pick(at)
+		if i >= 0 and solid_of_curve(int(curves[i].get("id", -1))) == null:
+			return -1   # (a loose edge)
+		if not sel.is_empty() or not picked_points().is_empty() or not (get_meta("patch", {}) as Dictionary).is_empty():
+			select(-1)   # (a solid's edges or vertices picked before: let go - the editor picks the solid)
+		return 0
+	if ec_kind == 3:
+		return -1
+	var mine := edit_ids()
+	var own := owner_xfs()
+	match ec_kind:
+		0:
+			var h := _edit_handle(at, mine)
+			if h.is_empty():
+				return _edit_miss(mb)
+			var ci := int(h[0])
+			var j := int(h[1])
+			if mb.shift_pressed:
+				pick_point(ci, j, true)
+				_tidy_vertex_sel()
+				return 1
+			if not point_picked(ci, j):
+				sel = [ci]
+				set_meta("patch", {})
+				set_meta("solid", 0)
+				set_meta("points", [])
+				pick_point(ci, j)
+			set_meta("last_handle", [ci, j])
+			var hx := cx(curves[ci], own)
+			var multi := []
+			for pe in picked_points():
+				if int(pe[0]) == ci and int(pe[1]) == j:
+					continue
+				var ex := cx(curves[int(pe[0])], own)
+				multi.append([int(pe[0]), int(pe[1]), ex * (curves[int(pe[0])]["ctrl"][int(pe[1])] as Vector3), ex])
+			_drag = {"handle": h, "before": _state(), "x": hx, "own": own, "press": at,
+				"start": hx * (curves[ci]["ctrl"][j] as Vector3), "moved": false, "multi": multi, "grow": -1}
+			layer.queue_redraw()
+			return 1
+		1:
+			var hit := pick_at(at, mine)
+			if hit.is_empty():
+				return _edit_miss(mb)
+			var i := int(hit["i"])
+			if mb.shift_pressed:
+				set_meta("points", [])
+				select(i, true)
+				return 1
+			if not i in sel or not picked_points().is_empty() or not (get_meta("patch", {}) as Dictionary).is_empty():
+				select(i)
+			var at3: Vector3 = cx(curves[i], own) * (hit["p"] as Vector3)
+			if _any_baked([i]):
+				_drag = {"baked_curve": i, "before": _state(), "press": at, "start": at3, "moved": false, "grow_c": false}
+			else:
+				_drag = {"curve": i, "before": _state(), "press": at, "start": at3, "orig": curves.duplicate(true), "moved": false, "own": own, "grow_c": false}
+			return 1
+		2:
+			var sh := _baked_hit(at)
+			if sh.is_empty() or not sh["part"] in edit_parts():
+				if sh.is_empty() and edit_parts().all(func(p): return str((p.get_meta("curve_solid") as Dictionary).get("kind", "")) != "edges"):
+					ed._say("This solid is made from its edges' shapes (an extrude, a revolve...): pick its vertices or edges (1 / 2) - its faces follow them.")
+				return _edit_miss(mb)
+			_drag = {"surface": true, "face": true, "before": _state(), "press": at, "start": _mx().affine_inverse() * (sh["world"] as Vector3), "moved": false}
+			return 1
+	return -1
+
+
+## Edit mode, a press on none of the edited solids' vertices / edges / faces: what's picked let go (Shift:
+## kept); the press is the editor's (a drag turns the view) - it picks no other solid while editing.
+func _edit_miss(mb: InputEventMouseButton) -> int:
+	if not mb.shift_pressed and (not sel.is_empty() or not picked_points().is_empty() or not (get_meta("patch", {}) as Dictionary).is_empty()):
+		select(-1)
+	return 0
+
+
+## Vertex select: only the curves with a vertex picked lit.
+func _tidy_vertex_sel() -> void:
+	var keep: Array = []
+	for e in picked_points():
+		if not int(e[0]) in keep:
+			keep.append(int(e[0]))
+	sel = keep
+	_refresh_panel()
+	layer.queue_redraw()
 
 
 # --- clicking again picks bigger: point -> its curve -> a patch it bounds -> the point ... ----------

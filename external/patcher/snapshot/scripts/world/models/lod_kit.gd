@@ -375,3 +375,40 @@ static func reach(gi: GeometryInstance3D, size_m: float, at_least := 60.0, at_mo
 	if gi == null:
 		return
 	gi.visibility_range_end = clampf(size_m * REACH_PER_M, at_least, at_most)
+
+
+## A surface's primitive type for any Mesh: only ArrayMesh answers surface_get_primitive_type() - a
+## PrimitiveMesh (box, sphere, ...) has no such call and its arrays are triangles (a PointMesh's points).
+static func prim(m: Mesh, s: int) -> int:
+	if m is ArrayMesh:
+		return (m as ArrayMesh).surface_get_primitive_type(s)
+	return Mesh.PRIMITIVE_POINTS if m is PointMesh else Mesh.PRIMITIVE_TRIANGLES
+
+
+## A surface's vertex count for any Mesh (a PrimitiveMesh has no surface_get_array_len(): its arrays counted).
+static func verts(m: Mesh, s: int) -> int:
+	if m is ArrayMesh:
+		return (m as ArrayMesh).surface_get_array_len(s)
+	var a := m.surface_get_arrays(s)
+	return (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() if a.size() > 0 and a[Mesh.ARRAY_VERTEX] != null else 0
+
+
+## A surface's index count for any Mesh (0: not indexed).
+static func indices(m: Mesh, s: int) -> int:
+	if m is ArrayMesh:
+		return (m as ArrayMesh).surface_get_array_index_len(s)
+	var a := m.surface_get_arrays(s)
+	return (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() if a.size() > 0 and a[Mesh.ARRAY_INDEX] != null else 0
+
+
+## A surface's triangles for any Mesh.
+static func tris(m: Mesh, s: int) -> int:
+	var ix := indices(m, s)
+	return (ix if ix > 0 else verts(m, s)) / 3
+
+
+## A surface's format for any Mesh (a primitive's: what its arrays have).
+static func fmt(m: Mesh, s: int) -> int:
+	if m is ArrayMesh:
+		return (m as ArrayMesh).surface_get_format(s)
+	return 0   # (a primitive: no bones, no blend shapes - nothing a format test here asks about)

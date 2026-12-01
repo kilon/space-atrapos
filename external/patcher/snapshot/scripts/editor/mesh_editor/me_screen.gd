@@ -519,7 +519,7 @@ func update_wire() -> void:
 			continue
 		var xf := p.global_transform
 		for si in p.mesh.get_surface_count():
-			if p.mesh.surface_get_primitive_type(si) != Mesh.PRIMITIVE_TRIANGLES:
+			if LodKit.prim(p.mesh, si) != Mesh.PRIMITIVE_TRIANGLES:
 				continue
 			var a := p.mesh.surface_get_arrays(si)
 			var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
@@ -588,13 +588,26 @@ func _build_toolbar(mid: VBoxContainer) -> void:
 	mid.add_child(row)
 	_toolbar = row
 	_left_btn = _panel_toggle("m_panel_left", "Left panel", "Ctrl+[", "Shows or hides the left panel (the models, the shapes, the solids).", func(): set_left_panel(not left_shown))
-	_mode_btn = _small("Object mode", EditorIcons.tip("Object / Edit mode", "Tab", "Object mode: whole solids - select, move, rotate, scale, add, delete.\nEdit mode: the selected solid's vertices, edges and faces."), toggle_edit)
-	row.add_child(_mode_btn)
-	row.add_child(_compact(_auto_select_button()))   # (Auto first: the default way to pick)
+	# (as in Blender: the mode first - Object / Edit - then, editing, the select modes)
+	var mode_pick := OptionButton.new()
+	mode_pick.name = "ModePick"
+	mode_pick.focus_mode = Control.FOCUS_NONE
+	mode_pick.add_theme_font_size_override("font_size", 14)
+	mode_pick.add_icon_item(EditorIcons.get_icon("m_object"), "Object Mode")
+	mode_pick.add_icon_item(EditorIcons.get_icon("m_edit"), "Edit Mode")
+	mode_pick.tooltip_text = EditorIcons.tip("Object / Edit mode", "Tab", "Object mode: a click picks a solid whole - move, turn, scale, add, delete solids.\nEdit mode: the picked solids' vertices, edges and faces (1 / 2 / 3) - they stay ECurve solids.")
+	mode_pick.item_selected.connect(func(i): curve_tools.set_edit_mode(i == 1))
+	_mode_btn = mode_pick
+	row.add_child(mode_pick)
 	for i in 3:
-		var b := _small(KINDS[i], EditorIcons.tip(KINDS[i] + " select", str(i + 1), "Edit mode: pick %s (click, Shift+click to add, drag a box)." % ["vertices", "edges", "faces"][i]), set_kind.bind(i), true)
+		var b := _small(KINDS[i], EditorIcons.tip(KINDS[i] + " select", str(i + 1), "Edit mode: pick %s - click, Shift+click more, A all, Alt+A none; drag (or G / R / S) to\nmove, turn, scale them. In Object mode: into Edit mode on the picked solid." % ["vertices", "edges", "faces"][i]), func(): curve_tools.set_edit_kind(i), true)
+		b.name = KINDS[i] + "Select"
+		b.set_meta("keep_shown", true)
 		_kind_btns.append(b)
 		row.add_child(b)
+	var auto := _auto_select_button()
+	auto.set_meta("keep_shown", true)
+	row.add_child(_compact(auto))
 	row.add_child(_compact(_knife_button()))
 	row.add_child(_compact(_ngons_button()))
 	row.add_child(VSeparator.new())
@@ -1091,10 +1104,13 @@ func tip_model(res_path: String) -> Node3D:
 ## [id, label, what it holds] - the models browser's categories.
 const MODEL_CATS := [["all", "All", "Every model."],
 	["npcs", "NPCs", "The people: each empire's android, the guard, the pirate, Kilon Alios and you."],
-	["creatures", "Creatures", "Monsters and animals."],
+	["creatures", "Creatures", "Monsters, animals and the sea's life."],
 	["ships", "Ships", "Ships and their hulls."],
 	["stations", "Stations", "Space stations."],
+	["interiors", "Interiors", "Walk-in insides: the stations' ports, your ship's rooms, the traders', their furniture."],
 	["buildings", "Buildings", "Towns' buildings."],
+	["space", "Space", "Things of space: the jump gates."],
+	["plants", "Plants", "The plants: every species' trees, shrubs, grasses and flowers."],
 	["props", "Props", "Everything else - weapons, parts, things."],
 	["yours", "Yours", "The models you've made (res://models/ and your mod's)."]]
 
@@ -1103,54 +1119,45 @@ const MODEL_CATS := [["all", "All", "Every model."],
 func model_category(res_path: String) -> String:
 	var d := res_path.to_lower()
 	var n := d.get_file().get_basename()
-	if n in ["demon", "skeleton"] or d.contains("creature") or d.contains("monster") or d.contains("fauna"):
+	if n in ["demon", "skeleton"] or d.contains("creature") or d.contains("monster") or d.contains("fauna") or d.contains("/sea/"):
 		return "creatures"
 	if MeshIO.is_character(res_path):
 		return "npcs"
+	if d.contains("/interiors/"):
+		return "interiors"
 	if d.contains("ship") or d.contains("hull"):
 		return "ships"
 	if d.contains("station"):
 		return "stations"
-	if d.contains("building") or d.contains("town") or d.contains("house"):
+	if d.contains("building") or d.contains("town") or d.contains("house") or d.contains("/build/"):
 		return "buildings"
+	if d.contains("/gate"):
+		return "space"
+	if d.contains("/flora/"):
+		return "plants"
 	if d.begins_with("res://models/") or d.begins_with("user://"):
 		return "yours"
 	return "props"
 
 
-## The category buttons over the models list (made once - an editor made before them gets them too), their
+## The categories' drop-down over the models list (made once - an editor made before it gets it too), their
 ## counts kept up to date; one empty: greyed.
 func _model_cats_bar() -> void:
 	if _models_box == null:
 		return
-	var bar := _models_box.get_node_or_null("ModelCats") as HFlowContainer
-	if bar == null:
-		bar = HFlowContainer.new()
-		bar.name = "ModelCats"
-		bar.add_theme_constant_override("h_separation", 4)
-		bar.add_theme_constant_override("v_separation", 4)
-		_models_box.add_child(bar)
-		_models_box.move_child(bar, _filter.get_index() + 1)
-		for c in MODEL_CATS:
-			var b := Button.new()
-			b.name = "Cat_" + str(c[0])
-			b.toggle_mode = true
-			b.focus_mode = Control.FOCUS_NONE
-			b.add_theme_font_size_override("font_size", 14)
-			var id := str(c[0])
-			b.pressed.connect(func():
-				set_meta("model_cat", id)
-				_fill_files())
-			bar.add_child(b)
+	var drop := _models_box.get_node_or_null("ModelCats") as OptionButton
+	if drop == null:
+		drop = EditorIcons.cat_drop("ModelCats", EditorIcons.tip("Category", "", "Shows every model, or one category's."), func(id):
+			set_meta("model_cat", id)
+			_fill_files())
+		_models_box.add_child(drop)
+		_models_box.move_child(drop, _filter.get_index() + 1)
 	var counts := {"all": _all_files.size()}
 	for p in _all_files:
 		var k := model_category(p)
 		counts[k] = int(counts.get(k, 0)) + 1
-	var cat := str(get_meta("model_cat", "all"))
+	var items: Array = []
 	for c in MODEL_CATS:
-		var b := bar.get_node("Cat_" + str(c[0])) as Button
 		var n := int(counts.get(c[0], 0))
-		b.text = "%s %d" % [c[1], n] if str(c[0]) != "all" else str(c[1])
-		b.disabled = n == 0 and str(c[0]) != "all"
-		b.set_pressed_no_signal(str(c[0]) == cat)
-		b.tooltip_text = EditorIcons.tip("Models: " + str(c[1]), "", str(c[2]) + ("" if n > 0 or str(c[0]) == "all" else "\nNone yet."))
+		items.append([str(c[0]), "%s %d" % [c[1], n], n == 0 and str(c[0]) != "all", str(c[2]) + ("" if n > 0 or str(c[0]) == "all" else "\nNone yet.")])
+	EditorIcons.fill_drop(drop, items, str(get_meta("model_cat", "all")))

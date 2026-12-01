@@ -730,6 +730,17 @@ func test_edit_settles_baked_mesh_and_wireframe() -> void:
 	var lines: int = (wm.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_INDEX].size() / 2 if (wm.mesh as ArrayMesh).get_surface_count() > 0 else 0
 	var tris: int = (cyl.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_INDEX].size() / 3
 	check(wm.visible and lines > 0 and lines < tris * 1.4, "a wireframe of quads (%d lines for %d triangles)" % [lines, tris])
+	# a primitive part (a SphereMesh - no surface_get_primitive_type()) wired too, not an error
+	var ball := MeshInstance3D.new()
+	ball.mesh = SphereMesh.new()
+	cyl.get_parent().add_child(ball)
+	ball.owner = cyl.owner
+	ed.update_wire()
+	var lines2: int = (wm.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_INDEX].size() / 2
+	check(ed.parts().has(ball) and lines2 > lines, "a sphere part wired too (%d lines, %d before)" % [lines2, lines])
+	check(ed._surface_of_face(ball, 10) == 0, "a click on a sphere part: its surface found (no error)")
+	check(LodKit.tris(ball.mesh, 0) > 0 and LodKit.verts(ball.mesh, 0) > 0, "a primitive's counts")
+	ball.free()
 	ed.toggle_wire()
 	check(not wm.visible, "off again")
 	await _done(ed)

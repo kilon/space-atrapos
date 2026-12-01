@@ -345,6 +345,9 @@ func open_talos(existing: Node = null) -> bool:
 		tree.node_added.connect(_lift_layer)
 	tree.paused = true
 	talos_return = true
+	_hide_game(true)
+	# (Talos hidden over the game - Preview in game: the game shows, so it's drawn; Talos back: not drawn again)
+	layer.visibility_changed.connect(func(): if is_instance_valid(layer) and not layer.is_queued_for_deletion(): _hide_game(layer.visible))
 	# (`existing`: a Talos carried in from the title - Preview in game - set down as it was)
 	var host: Node = existing if existing != null else TalosNav.scene(EDITOR_SCENE).instantiate()   # (loaded in the background since the game began: TalosNav._warm)
 	host.set("overlay", true)
@@ -356,6 +359,32 @@ func open_talos(existing: Node = null) -> bool:
 		for n in host.find_children("*", "CanvasLayer", true, false):
 			_lift_layer(n)
 	return true
+
+
+## The game under Talos not drawn (`on`) - or drawn again: nothing of it shows under Talos (it's paused and covered),
+## so its 3D world (the window's - Talos's previews have viewports of their own) and its own layers (the HUD...)
+## cost nothing while you work: Morpheas over a town ran with the town's 2 million triangles drawn behind it.
+var _hidden_layers: Array = []
+
+func _hide_game(on: bool) -> void:
+	var tree := get_tree()
+	tree.root.disable_3d = on
+	if on:
+		_hide_game(false)   # (hidden already: what's hidden put back first - never hidden twice over)
+		tree.root.disable_3d = true
+		_hidden_layers = []
+		var g := tree.current_scene
+		if g:
+			for n in g.find_children("*", "CanvasLayer", true, false):
+				var cl := n as CanvasLayer
+				if cl.visible:
+					cl.visible = false
+					_hidden_layers.append(cl)
+	else:
+		for cl in _hidden_layers:
+			if is_instance_valid(cl):
+				(cl as CanvasLayer).visible = true
+		_hidden_layers = []
 
 
 ## Talos's own layers (its backdrops at -1 / -2, the Library's interface,
@@ -382,6 +411,7 @@ func close_talos() -> bool:
 	var tree := get_tree()
 	o.name = "TalosClosing"
 	o.queue_free()
+	_hide_game(false)
 	if tree.node_added.is_connected(_lift_layer):
 		tree.node_added.disconnect(_lift_layer)
 	talos_return = false

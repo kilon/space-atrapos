@@ -1584,7 +1584,7 @@ static func open_edges(mesh: Mesh, weld := 1e-5) -> int:
 	var ids := {}
 	var edges := {}
 	for s in mesh.get_surface_count():
-		if mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+		if LodKit.prim(mesh, s) != Mesh.PRIMITIVE_TRIANGLES:
 			return -1
 		var a := mesh.surface_get_arrays(s)
 		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]

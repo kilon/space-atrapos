@@ -548,7 +548,9 @@ func _draw_layer() -> void:
 	var gone := _solid_curve_ids()
 	# (the curves themselves: lines in the 3D view, the solids hiding them - made again only when they change)
 	_sync_curve_lines(own, pt_of, gone)
-	var occ := not sel.is_empty() and _drag.is_empty() and op.is_empty()
+	# (Edit mode, vertex select: every vertex of the edited solids shown - picked or not)
+	var verts_of: Dictionary = edit_ids() if ec_edit and ec_kind == 0 else {}
+	var occ := (not sel.is_empty() or not verts_of.is_empty()) and _drag.is_empty() and op.is_empty()
 	if occ:
 		_begin_occ(true)   # (only the picked curves' points are drawn here: they need to know what hides them)
 	else:
@@ -556,7 +558,7 @@ func _draw_layer() -> void:
 	for i in curves.size():
 		if curves[i].get("hidden", false) or gone.has(int(curves[i].get("id", -1))):
 			continue   # (hidden in the overview - or its solid picked whole: the solid alone shows)
-		var on := i in sel
+		var on := i in sel or verts_of.has(int(curves[i].get("id", -1)))
 		var x := cx(curves[i], own)
 		if on:
 			var k: PackedVector3Array = baked(curves[i], x)["ctrl"]

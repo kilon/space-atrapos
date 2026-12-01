@@ -7,7 +7,8 @@ extends Node3D
 ## the station's outer wall, a band of windows out to space in each: the
 ## services hall (its terminals - the market, outfitting, the shipyard...),
 ## the bar, the lounge, the harbour offices (missions), the stores. All in the
-## empire's look (EmpireKit, one mesh: built on a worker), lit by its lamps.
+## empire's look: its ECurve models (HangarLook - the port's, its furniture's)
+## merged into one mesh on a worker, lit by its lamps.
 ## Its people - the empire's own (CosmosNpc.people_id) - work the deck (some
 ## carrying crates), stand at the terminals, keep the bar, sit at their desks,
 ## walk from room to room; you can talk to them (E) - who they are, the news,
@@ -61,6 +62,10 @@ var _rng := RandomNumberGenerator.new()
 var _task := -1
 var _mesh: ArrayMesh
 var _look: HangarLook.Port
+var _big := false
+var _holes: Array = []
+var _paths: Array = []          # its models (the port's, its props') - loading till built
+var _started := false
 var _spawned := 0
 var _staff: Array = []          # [role, area] to bring in, one a frame
 var _near_t := 0.0
@@ -88,7 +93,10 @@ func setup(st: CosmosStation, i := 0) -> void:
 		W = float(pf["pw"]) * 0.5
 		transform = st.port_transform(platform)
 	set_meta("cam_reach", H + W + 60.0)
-	_look = HangarLook.plan(emp, H, W)   # (its look - the layout now, the mesh on a worker: HangarLook, edited in Morpheas)
+	_look = HangarLook.plan(emp, H, W)   # (its layout - HangarLook; its look its models', merged on a worker)
+	var holes: Array = st.platforms[platform]["holes"] if not st.platforms.is_empty() else [[0.0, CosmosStation.PAD_SMALL]]
+	_big = not st.platforms.is_empty() and bool(st.platforms[platform].get("big", false))
+	_look.furnish(holes, _big)
 	xi = _look.xi
 	xa = _look.xa
 	xb = _look.xb
@@ -102,8 +110,9 @@ func setup(st: CosmosStation, i := 0) -> void:
 	seats = _look.seats
 	_lamps = _look._lamps
 	_spots = _look._spots
-	var holes: Array = st.platforms[platform]["holes"] if not st.platforms.is_empty() else [[0.0, CosmosStation.PAD_SMALL]]
-	_task = WorkerThreadPool.add_task(_build.bind(holes, _rng.seed))
+	_holes = holes
+	_paths = [HangarLook.model_path(emp, _big)] + InteriorModels.prop_paths(_look.props)
+	InteriorModels.request(_paths)   # (its models loaded on workers; merged on one when they're in: _process)
 	_staff = _plan_people()
 	if _staff.is_empty():   # (no one in the records - a test's bare galaxy: the port's usual hands)
 		for s in STAFF:
@@ -114,6 +123,9 @@ func setup(st: CosmosStation, i := 0) -> void:
 # --- On the main thread: the mesh in, the glass, lights, signs, its people ----------
 
 func _process(delta: float) -> void:
+	if not _started:
+		_start_build()
+		return
 	if _task >= 0:
 		if not WorkerThreadPool.is_task_completed(_task):
 			return
@@ -157,11 +169,28 @@ func doors_a() -> Array:
 	return _look.doors_a()
 
 
-## (A worker) Its mesh (HangarLook's) and its people's ways.
-func _build(holes: Array, seed: int) -> void:
-	_look.make(holes, seed)
-	_mesh = _look.mesh
-	_nav = _make_nav(holes)
+## Its models in (their loads asked for in setup): its mesh merged and its people's ways made on a worker.
+func _start_build() -> void:
+	var got := InteriorModels.parts_of(_paths)
+	if got.is_empty() and not _paths.is_empty():
+		return
+	_started = true
+	var key: String = "port|" + str(_paths[0])
+	_mesh = InteriorModels.made(key)
+	var shell: Array = got.get(_paths[0], [])
+	_task = WorkerThreadPool.add_task(_build.bind(shell, got, _mesh == null))
+	if _mesh == null:
+		_keep_key = key
+
+
+var _keep_key := ""
+
+
+## (A worker) Its mesh - its model and its furniture's, merged (once a run a port model: shared) - and its people's ways.
+func _build(shell: Array, kit: Dictionary, merge: bool) -> void:
+	if merge:
+		_mesh = InteriorModels.merge(shell, _look.props, kit)
+	_nav = _make_nav(_holes)
 
 
 func _exit_tree() -> void:
@@ -177,6 +206,9 @@ func _focus_local() -> Vector3:
 
 func _finish() -> void:
 	built = true
+	if _keep_key != "":
+		InteriorModels.keep(_keep_key, _mesh)
+		_keep_key = ""
 	SolidsEdit.installed(self)   # (its walls and things as edited in the Live Editor, if they were)
 	var mi := MeshInstance3D.new()
 	mi.name = "Bay"

@@ -339,7 +339,7 @@ func _joined_weights(a: MeshInstance3D, members: Array, rels: Array) -> Dictiona
 				remap.append(int(index[k]))
 		var rel: Transform3D = rels[mi]
 		for si in src.get_surface_count():
-			if src.surface_get_primitive_type(si) != Mesh.PRIMITIVE_TRIANGLES:
+			if LodKit.prim(src, si) != Mesh.PRIMITIVE_TRIANGLES:
 				continue
 			var arr := src.surface_get_arrays(si)
 			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]

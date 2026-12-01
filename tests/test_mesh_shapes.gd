@@ -277,3 +277,55 @@ func test_browser() -> void:
 	ed.set_left_tab("models")
 	check(ed._models_box.visible and not br.visible, "back to the models")
 	await _done(ed)
+
+
+## A boolean with a part that has holes: each hole that's a closed, flat rim capped first (a generated hull's opening
+## under its canopy, a tube's open ends) - the boolean then works; a hole that can't be capped still refused.
+func test_boolean_caps_open_parts() -> void:
+	var MB = load("res://scripts/editor/mesh/mesh_bool.gd")
+	var Sh = load("res://scripts/editor/mesh/shapes.gd")
+	# a tube open at both ends (a cylinder's side alone)
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.5
+	cyl.bottom_radius = 0.5
+	cyl.height = 2.0
+	cyl.cap_top = false
+	cyl.cap_bottom = false
+	check(Sh.open_edges(cyl, 1e-5) > 0, "an open tube")
+	var c: Mesh = MB.closed(cyl)
+	check(c != null and Sh.open_edges(c, 1e-5) == 0, "capped: closed")
+	var box := BoxMesh.new()
+	box.size = Vector3(2, 0.5, 2)
+	var r: Dictionary = MB.run(cyl, box, Transform3D(), "difference")
+	check(r["error"] == "" and r["meshes"].size() == 1, "a boolean with it works (%s)" % r["error"])
+	# the game's own: an empire's ship hull (an opening under its canopy)
+	var hull: Mesh = null
+	var root := Node3D.new()
+	tree.root.add_child(root)
+	EmpireHulls.place(root, "minoa", "fighter", 1.0, 1)
+	for k in 600:
+		var mis := root.find_children("*", "MeshInstance3D", true, false)
+		if not mis.is_empty() and (mis[0] as MeshInstance3D).mesh != null:
+			hull = (mis[0] as MeshInstance3D).mesh
+			break
+		await tree.process_frame
+	check(hull != null, "a ship hull built")
+	if hull:
+		check(MB.problem(MB.capped(hull)) == "", "the hull capped: a solid (%s)" % MB.problem(MB.capped(hull)))
+		var r2: Dictionary = MB.run(hull, box, Transform3D(Basis(), Vector3(0, 1.0, 0)), "difference")
+		check(r2["error"] == "", "a boolean with the hull works (%s)" % r2["error"])
+	root.queue_free()
+	# a crumpled sheet can't be capped: still refused, saying why
+	var sheet := PlaneMesh.new()
+	sheet.subdivide_width = 12
+	sheet.subdivide_depth = 12
+	var bent := ArrayMesh.new()
+	var arr := sheet.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	for k in v.size():
+		v[k].y = sin(v[k].x * 3.0) * 0.5
+	arr[Mesh.ARRAY_VERTEX] = v
+	bent.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	check(MB.closed(bent) == null and MB.problem(MB.capped(bent)) != "", "a bent sheet: not capped, refused")
+	check(MB.closed(PlaneMesh.new()) == null, "a flat sheet: not capped either (it would hold nothing)")
+	await tree.process_frame

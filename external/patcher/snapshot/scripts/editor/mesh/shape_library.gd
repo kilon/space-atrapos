@@ -120,7 +120,7 @@ func add_mesh(name: String, cat: String, mesh: Mesh) -> String:
 	var res := MESH_DIR + id + ".res"
 	var m := ArrayMesh.new()
 	for s in mesh.get_surface_count():
-		if mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+		if LodKit.prim(mesh, s) != Mesh.PRIMITIVE_TRIANGLES:
 			continue
 		var a := mesh.surface_get_arrays(s)
 		for k in [Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:

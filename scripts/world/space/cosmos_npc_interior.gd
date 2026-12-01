@@ -6,7 +6,9 @@ extends Node3D
 ## its skin; not out into the engine pods beside it), from the door at the top
 ## of its stern ramp forward as far as there's room to stand. The cargo hold aft
 ## (crates along its sides), the crew's quarters (bunks), the bridge at the
-## front (consoles, the pilot's seat). A doorway cut in the hull over the ramp
+## front (consoles, the pilot's seat) - their look its design's rooms' model at
+## its size and the furniture's (TraderInteriorLook; merged on a worker; a design
+## without one at that size: no way in). A doorway cut in the hull over the ramp
 ## while it's down (EmpireKit.cut_mat). A deck for the walker as
 ## CosmosShipInterior's and CosmosHangar's are: floor_y, ceiling_y, confine.
 ## In the ship's own space (a child of it, unmoved).
@@ -66,7 +68,18 @@ func setup(s: Node3D, e: String) -> void:
 	sill = args[3]
 	z_aft = args[4]
 	ramp_hw = args[5]
+	var shell := TraderInteriorLook.model_path(str(_hull.mesh.get_meta("design", "")), str(s.get("hull_kind")))
+	if not ResourceLoader.exists(ModelParts.source(shell)) and not FileAccess.file_exists(ModelParts.source(shell)):
+		built = true   # (no rooms made for this design at this size: no way in)
+		return
+	_paths = [shell] + InteriorModels.prop_paths(PROPS.map(func(id): return [id]))
+	InteriorModels.request(_paths)
 	_task = Jobs.add(func(): _out = _make(args), false, "trader interior")
+
+
+const PROPS := ["seat", "seat_crest", "console", "bunk", "crate", "crate_red"]
+var _paths: Array = []        # its models: its rooms', its furniture's
+var _merging := false
 
 
 ## The look's inputs from a ship (its hull mesh `hull`, its ramp - CosmosNpcShip._make_gear):
@@ -90,7 +103,7 @@ static func hull_of(s: Node3D) -> MeshInstance3D:
 	return null
 
 
-## (A worker) Its rooms' layout and mesh: TraderInteriorLook's (edited in Morpheas).
+## (A worker) Its rooms' layout: TraderInteriorLook's.
 static func _make(args: Array) -> Dictionary:
 	return TraderInteriorLook.make(args)
 
@@ -116,7 +129,25 @@ func _process(delta: float) -> void:
 			return
 		Jobs.wait(_task)
 		_task = -1
-		_finish()
+		if _merging or _out.is_empty():
+			if _merging and not _out.is_empty():
+				InteriorModels.keep(_paths[0], _out["mesh"])
+			_merging = false
+			_finish()
+		else:
+			_merging = true   # (its layout made: its look merged once its models are in)
+	if _merging and _task < 0:
+		var m := InteriorModels.made(_paths[0])
+		if m != null:
+			_out["mesh"] = m
+			_merging = false
+			_finish()
+		else:
+			var got := InteriorModels.parts_of(_paths)
+			if not got.is_empty():
+				var lay := _out
+				var shell: Array = got.get(_paths[0], [])
+				_task = Jobs.add(func(): lay["mesh"] = InteriorModels.merge(shell, lay["props"], got), false, "trader interior look")
 	_light_t -= delta
 	if _light_t <= 0.0 and not _lights.is_empty():   # (its lamps lit only with you aboard - from outside, their strips glow through the door)
 		_light_t = 0.25

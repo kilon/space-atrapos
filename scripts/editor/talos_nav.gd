@@ -26,6 +26,7 @@ const TOOLS := [
 	["morpheas", "Morpheas", "morpheas", "Ctrl+1 / F6", "Morpheas: the game's assets - its procedural generators (ships, stations, monsters, towns, plants,\nanimals, rocks and your own: their code beside a viewport that rebuilds as you type, an inspector, a\ndebugger) and its models as ECurve objects (modelled with ECurves: solids of faces, edges and vertices;\nprimitives, materials, variants - F6). Saves into the game (or, in the Mod Editor, into your mod)."],
 	"",
 	["anim", "Animation", "anim", "F7", "The animation editor: a character's clips on a timeline - pose its bones, key them,\nmake new clips. Saves into the game (or, in the Mod Editor, into your mod)."],
+	["proteas", "Proteas", "text", "Ctrl+7", "Proteas: the game's own code - a browser of every GDScript file, the code editor (completion, go to\ndefinition, find / replace, find in files), each file checked by GDScript's compiler as you type.\nSaves into the game (or your mod); the running game hot reloads it."],
 	"",
 	["fx", "Effects", "effects", "F4", "The effects editor: the game's particle effects (explosions, dust, sparks, impacts) - their emitters,\ncolours over life, sizes, speeds - played as you change them. Saves into the game (or your mod)."],
 	"",
@@ -35,13 +36,13 @@ const TOOLS := [
 	["citizens", "Citizens", "chat", "Ctrl+5", "What Minoan citizens say when you click them: the Minoan words\nand their translation (shown in the event log)."],
 	["sprites", "Sprites", "sprites", "Ctrl+6", "Every sprite of the game by group (hover one for its key and file).\nReload them after re-cutting the reference sheets."],
 ]
-## The pages Ctrl+1... go to: Morpheas, then the data editor's pages.
-const PAGES := ["morpheas", "dialogue", "chapters", "lore", "citizens", "sprites"]
+## The pages Ctrl+1... go to: Morpheas, then the data editor's pages, then Proteas (Ctrl+7).
+const PAGES := ["morpheas", "dialogue", "chapters", "lore", "citizens", "sprites", "proteas"]
 ## The data editor's pages, in its tab order (DevMode.TABS; `page` indexes them).
 const DATA_PAGES := ["dialogue", "chapters", "lore", "citizens", "sprites"]
-const SCENES := {"morpheas": "res://scenes/editor/morpheas.tscn", "fx": "res://scenes/editor/fx_editor.tscn", "anim": "res://scenes/editor/anim_editor.tscn", "menu": MENU}
+const SCENES := {"morpheas": "res://scenes/editor/morpheas.tscn", "fx": "res://scenes/editor/fx_editor.tscn", "anim": "res://scenes/editor/anim_editor.tscn", "proteas": "res://scenes/editor/proteas.tscn", "menu": MENU}
 ## The tools with scenes of their own (the host builds each the first time it's opened).
-const TOOL_IDS := ["morpheas", "fx", "anim"]
+const TOOL_IDS := ["morpheas", "fx", "anim", "proteas"]
 ## Ids that name a part of a tool: "mesh" (F6, and what opened the ECurves editor before it was a part of
 ## Morpheas) - Morpheas, modelling.
 const ALIASES := {"mesh": "morpheas"}

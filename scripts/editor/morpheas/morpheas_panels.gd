@@ -1,46 +1,55 @@
 class_name MorpheasPanels
 extends RefCounted
-## Morpheas's panels (the code, the assets, the preview, the inspector, the dock):
-## each with a cluster of three small buttons - minimise (folds it to its strip, its
-## neighbour takes the room), maximise (it fills Morpheas, every other panel hidden;
-## again: back) and restore (back to its default size: unfolded, not maximised, its
-## splitter where it started). A panel with a row of its own on top (the code's tabs,
-## the preview's toolbar, the dock's debugger buttons - `host`) has the cluster at that
-## row's right end and no title strip; the others a thin strip (the title, the
-## cluster). Folded, every panel shows its strip (the cluster moves there). Double-
-## clicking a strip's title - or a host row's empty part - maximises or restores too.
-## Dragging a splitter so a panel would be narrower (or, in a column, shorter) than its least
-## size folds it, as Minimise does - live, as the drag crosses (a few pixels past the least: no
-## flicker at the edge), pushed to its strip when the drag ends; dragged back out past its least
-## size it unfolds there. A side of a splitter that holds several panels (the browser over the
-## tools, a column) folds as one: each to an upright strip, the column narrowed to them.
+## Morpheas's panels (the assets, the tools, the viewport, the dock, the code), framed: no buttons
+## of their own, each under its title - a thin strip, its name; its tooltip says what the panel is
+## (the tooltips over the panel's insides are about the things under the mouse, never the panel).
+## Double-clicking a title - or a host row's empty part - maximises the panel or restores it.
+##
+## Open and closed: a row of switches (switches(), in Morpheas's header - always shown) - one a
+## panel, lit while it's open. Dragging a splitter never stops at a neighbour: dragged past a
+## panel's least size that panel closes (a column of panels at once - the browser over the tools,
+## the viewport over the dock), and the drag goes on into the next one, and past the splitter's own
+## container into the splitters around it - the dragged panel can take all of Morpheas. Dragged
+## back, what the drag closed opens again, last closed first, once there's room for it.
 ##
 ##   var panels := MorpheasPanels.new()
 ##   split.add_child(panels.frame(code, "code", "Code", code.top_row))
 ##   ...
-##   panels.settle(root)   # once built: remembers every splitter's default offset
+##   panels.settle(root)          # once built: remembers every splitter's default offset
+##   header.add_child(panels.switches())
 
-const STRIP := 30   # (px: a folded panel's strip, across)
-const BTN := 24     # (px: the cluster's buttons)
-const FAR := 100000   # (a splitter pushed all the way: the engine clamps it to the neighbour's minimum)
+## A few pixels past a panel's least size before a drag closes it; a few past it before it opens again.
+const CLOSE_PAST := 24
+const OPEN_PAST := 8
+const SWITCH_ICONS := {"assets": "m_pane_assets", "tools": "m_pane_tools", "preview": "m_pane_preview", "dock": "m_pane_dock", "code": "m_pane_code"}
 
-## id -> {wrap, body, head, title, cluster, host, buttons: [min, max, restore], state: "normal"/"min", hidden (by its own toggle)}
+## id -> {wrap, body, head, title, host, hidden (closed), min_size, name}
 var panels := {}
 var order: Array = []
 ## The maximised panel's id ("" none).
 var maxed := ""
+## Panels kept off the UI: always closed, no switch (Morpheas's code and its dock - the code is Proteas's now).
+var retired: Array = []
 var _root: Control
 var _splits := {}   # SplitContainer -> its default split_offset
 var _ancestors: Array = []   # every container between a panel and the root
-## Folding by dragging: a few pixels past a panel's least size before it folds, a few past it before it unfolds.
-const FOLD_PAST := 24
-const UNFOLD_PAST := 8
-var _drag_fold := {}   # SplitContainer -> the side (0 / 1) folded by its drag now (-1: none)
+var _switches: HBoxContainer
+## The drag going on: {sp (the splitter dragged), ax, d0 (where its divider was, along ax), stack: [steps]} - a
+## step {kind: "close", split, side, ids, least} or {kind: "up", split (the outer splitter), side, edge, div}.
+var _drag := {}
 
 
-## `body` framed: its cluster (minimise / maximise / restore) at the end of `host` (a row
-## inside it), or in a thin strip over it (its title, the cluster). The frame takes the
-## body's size flags, stretch ratio and minimum size (the body fills it).
+## What each panel is: its title's tooltip.
+const ABOUT := {
+	"assets": "The browser of everything: the models, the generators (Code), the primitives and the materials -\neach tab with its search and its categories' drop-down.",
+	"tools": "ECurves' modelling tools for the selection, and the inspector of the build's parts.",
+	"preview": "The one viewport: the model or the generator's build, ECurves' toolbar over it.",
+	"dock": "The output, the debugger (its stack, variables, watches) and find in files.",
+	"code": "The generator's code: edits rebuild the viewport as you type."}
+
+
+## `body` framed under a thin strip (its title; `host`, a row of its own inside it, double-clicked
+## as the title). The frame takes the body's size flags, stretch ratio and minimum size (the body fills it).
 func frame(body: Control, id: String, title: String, host: Container = null) -> Control:
 	var wrap := VBoxContainer.new()
 	wrap.name = "Panel_" + id
@@ -52,38 +61,25 @@ func frame(body: Control, id: String, title: String, host: Container = null) -> 
 	body.custom_minimum_size = Vector2.ZERO
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var head := BoxContainer.new()
+	var head := HBoxContainer.new()
 	head.name = "Strip"
-	head.add_theme_constant_override("separation", 4)
 	var t := UI.label(title, 14, UI.TEXT_DIM)
 	t.name = "Title"
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	t.clip_text = true
 	t.mouse_filter = Control.MOUSE_FILTER_STOP
-	t.tooltip_text = EditorIcons.tip(title, "double-click", "This panel. Double-click its title: maximise it, or restore it.")
+	t.tooltip_text = EditorIcons.tip(title, "double-click", str(ABOUT.get(id, "This panel.")) + "\nDouble-click its title: maximise it, or restore it. Its switch in the top bar closes it.")
 	t.gui_input.connect(func(e): _double_click(e, id))
 	head.add_child(t)
-	var cluster := BoxContainer.new()
-	cluster.name = "Cluster"
-	cluster.add_theme_constant_override("separation", 2)
-	cluster.size_flags_horizontal = Control.SIZE_SHRINK_END
-	cluster.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var bmin := _small("m_minimize", EditorIcons.tip("Minimise " + title, "", "Folds this panel to its strip: the panels beside it take the room. Restore unfolds it."), func(): minimize(id))
-	var bmax := _small("m_maximize", EditorIcons.tip("Maximise " + title, "double-click", "This panel fills Morpheas: every other panel hidden. Again (or Restore): they're back."), func(): restore(id) if maxed == id else maximize(id))
-	var bres := _small("m_restore", EditorIcons.tip("Restore " + title, "", "Back to its default size: unfolded, not maximised, its splitter where it started."), func(): restore(id))
-	for b in [bmin, bmax, bres]:
-		cluster.add_child(b)
-	head.add_child(cluster)
+	head.custom_minimum_size.y = 20
 	wrap.add_child(head)
 	wrap.add_child(body)
 	if host:
 		host.gui_input.connect(func(e): _double_click(e, id))   # (its empty part: as a title)
-	panels[id] = {"wrap": wrap, "body": body, "head": head, "title": t, "cluster": cluster, "host": host,
-		"buttons": [bmin, bmax, bres], "state": "normal", "hidden": false, "min_size": wrap.custom_minimum_size,
-		"flags": [wrap.size_flags_horizontal, wrap.size_flags_vertical]}
+	panels[id] = {"wrap": wrap, "body": body, "head": head, "title": t, "host": host, "hidden": false,
+		"min_size": wrap.custom_minimum_size, "name": title}
 	order.append(id)
-	_place_cluster(id, false)
 	return wrap
 
 
@@ -91,29 +87,6 @@ func _double_click(e: InputEvent, id: String) -> void:
 	var mb := e as InputEventMouseButton
 	if mb and mb.pressed and mb.double_click and mb.button_index == MOUSE_BUTTON_LEFT:
 		restore(id) if maxed == id else maximize(id)
-
-
-## The cluster at its host row's end (the strip hidden) - or, folded or with no host, in the strip.
-func _place_cluster(id: String, folded: bool) -> void:
-	var p: Dictionary = panels[id]
-	var cluster: BoxContainer = p["cluster"]
-	var host: Container = p["host"]
-	var head: BoxContainer = p["head"]
-	var into: Container = head if host == null or folded else host
-	if cluster.get_parent() != into:
-		if cluster.get_parent():
-			cluster.get_parent().remove_child(cluster)
-		into.add_child(cluster)
-	elif into == host and cluster.get_index() != host.get_child_count() - 1:
-		host.move_child(cluster, -1)   # (things added to the row since: the cluster stays last)
-	head.visible = into == head
-
-
-func _small(icon: String, tip: String, cb: Callable) -> Button:
-	var b := Button.new()
-	b.name = icon.trim_prefix("m_").capitalize()
-	b.pressed.connect(cb)
-	return EditorIcons.small(b, icon, tip, BTN)
 
 
 ## Once every panel is in the tree under `root`: remembers the splitters' default offsets
@@ -133,37 +106,178 @@ func settle(root: Control) -> void:
 			if n == root:
 				break
 			n = n.get_parent()
+	_apply()
 
 
-# --- Folding by dragging a splitter -------------------------------------------------------
+## The switches: one a panel (in `order`), lit while it's open - pressed, it opens or closes it.
+func switches() -> HBoxContainer:
+	if _switches:
+		return _switches
+	_switches = HBoxContainer.new()
+	_switches.name = "PanelSwitches"
+	_switches.add_theme_constant_override("separation", 2)
+	for id in order:
+		if id in retired:
+			continue
+		var b := Button.new()
+		b.name = "Switch_" + str(id)
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.button_pressed = is_shown(id)
+		b.toggled.connect(func(on): open(id, on))
+		var nm: String = panels[id]["name"]
+		_switches.add_child(EditorIcons.small(b, SWITCH_ICONS.get(id, "m_panel_left"), EditorIcons.tip(nm, "",
+			"Opens or closes this panel: the panels beside it take its room.\n(Dragging a divider past a panel closes it too.)")))
+	return _switches
+
+
+# --- Dragging a splitter: what it's dragged over closes ------------------------------------
 
 func _hook_drag(sp: SplitContainer) -> void:
-	var d := func(_o): _dragged(sp)
-	if not sp.has_meta("fold_hooked"):
-		sp.set_meta("fold_hooked", true)
-		sp.dragged.connect(d)
-		sp.drag_started.connect(func(): sp.set_meta("drag0", [sp.split_offset, _mouse_at(sp)]))
-		sp.drag_ended.connect(func(): _drag_done(sp))
-		# (where the drag's mouse is - the splitter itself stops at the panels' least sizes: from its grabber's input)
-		for g in sp.get_children(true):
-			if g is Control and not g in sp.get_children():
-				var gc := g as Control
-				gc.gui_input.connect(func(e):
-					if e is InputEventMouseMotion:
-						sp.set_meta("drag_at", gc.position + (e as InputEventMouseMotion).position))
+	if sp.has_meta("close_hooked"):
+		return
+	sp.set_meta("close_hooked", true)
+	sp.drag_started.connect(func(): drag_begin(sp))
 
 
-## The drag's mouse along `sp` (its local position).
-func _mouse_at(sp: SplitContainer) -> float:
-	return (sp.get_meta("drag_at", sp.get_local_mouse_position()) as Vector2)[1 if sp.vertical else 0]
+## A drag of `sp` begun: followed every frame till the mouse is let go (`poll` false: a test steps it with drag_to()).
+func drag_begin(sp: SplitContainer, poll := true) -> void:
+	drag_end()
+	var ax := 1 if sp.vertical else 0
+	_drag = {"sp": sp, "ax": ax, "d0": _divider(sp), "stack": []}
+	if poll and sp.is_inside_tree():
+		sp.get_tree().process_frame.connect(_poll)
 
 
-## The panels on side `k` of `sp` (the panel itself, or each panel in the container there).
-func side_panels(sp: SplitContainer, k: int) -> Array:
-	var kids := sp.get_children().filter(func(c): return c is Control and not (c as Control).top_level)
-	if k >= kids.size():
+func _poll() -> void:
+	if _drag.is_empty() or not is_instance_valid(_drag["sp"]) or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		drag_end()
+		return
+	drag_to((_drag["sp"] as Control).get_global_mouse_position())
+
+
+func drag_end() -> void:
+	if not _drag.is_empty() and is_instance_valid(_drag["sp"]) and (_drag["sp"] as Node).is_inside_tree():
+		var t := (_drag["sp"] as Node).get_tree()
+		if t.process_frame.is_connected(_poll):
+			t.process_frame.disconnect(_poll)
+	_drag = {}
+
+
+func dragging() -> bool:
+	return not _drag.is_empty()
+
+
+## (a drag going on) The mouse at `g` (global): panels it's past the least size of closed, the ones it closed
+## opened again when there's room, the divider (or the outer one it's moved on to) under the mouse.
+func drag_to(g: Vector2) -> void:
+	if _drag.is_empty() or maxed != "":
+		return
+	var ax: int = _drag["ax"]
+	var gx: float = g[ax]
+	var stack: Array = _drag["stack"]
+	# Back the way it came: what it closed opens again, last first, once there's room for it.
+	while not stack.is_empty():
+		var st: Dictionary = stack.back()
+		var sp: SplitContainer = st["split"]
+		var s: int = st["side"]
+		if st["kind"] == "up":
+			var back: bool = gx > float(st["edge"]) if s == 0 else gx < float(st["edge"])
+			if not back:
+				break
+			stack.pop_back()
+			_set_divider(sp, float(st["div"]))
+			continue
+		var others := not _open_blocks(sp, s).is_empty()
+		var need: float = float(st["least"]) + (_least(sp, s) + _sep(sp) if others else 0.0)
+		if _room(sp, s, gx) <= need + OPEN_PAST:
+			break
+		stack.pop_back()
+		for id in st["ids"]:
+			panels[id]["hidden"] = false
+		_apply()
+	# Which way: the side the mouse went into (from the last step, or from where the divider started).
+	var active: SplitContainer = _drag["sp"]
+	var side: int
+	if stack.is_empty():
+		var d0: float = _drag["d0"]
+		if absf(gx - d0) < 1.0:
+			_set_divider(active, gx)
+			return
+		side = 0 if gx < d0 else 1
+	else:
+		active = (stack.back() as Dictionary)["split"]
+		side = (stack.back() as Dictionary)["side"]
+	# Forward: the block nearest the divider closes when the mouse is past its least size; a side all closed,
+	# the drag moves on to the splitter around it (once the mouse has left this one).
+	for _guard in 16:
+		var blocks := _open_blocks(active, side)
+		if blocks.is_empty():
+			var up := _outer(active, side)
+			if up.is_empty():
+				break
+			var edge := _edge(active, side)
+			var beyond: bool = gx < edge if side == 0 else gx > edge
+			if not beyond:
+				break
+			var outer: SplitContainer = up[0]
+			stack.append({"kind": "up", "split": outer, "side": side, "edge": edge, "div": _divider(outer)})
+			active = outer
+			continue
+		if _room(active, side, gx) >= _least(active, side) - CLOSE_PAST:
+			break
+		var b: Control = blocks[0]
+		var ids := _ids_in(b).filter(func(id): return not panels[id]["hidden"])
+		stack.append({"kind": "close", "split": active, "side": side, "ids": ids, "least": _block_least(b, ax)})
+		for id in ids:
+			panels[id]["hidden"] = true
+		_apply()
+	_set_divider(active, gx)
+
+
+## The splitter around `sp` along the same axis with something open on `side` beyond `sp`: [it] or [].
+func _outer(sp: SplitContainer, side: int) -> Array:
+	var child: Node = sp
+	var n := sp.get_parent()
+	while n and _root and n != _root.get_parent():
+		if n is SplitContainer and (n as SplitContainer).vertical == sp.vertical:
+			var at := _kids(n as SplitContainer).find(child)
+			if at == 1 - side and not _open_blocks(n as SplitContainer, side).is_empty():
+				return [n]
+		if n == _root:
+			break
+		child = n
+		n = n.get_parent()
+	return []
+
+
+func _kids(sp: SplitContainer) -> Array:
+	return sp.get_children().filter(func(c): return c is Control and not (c as Control).top_level)
+
+
+## The open panels' blocks on `side` of `sp`, nearest the divider first: a splitter along the same axis
+## opened up into its sides; anything else (a panel, a column of them) one block.
+func _open_blocks(sp: SplitContainer, side: int) -> Array:
+	var kids := _kids(sp)
+	if side >= kids.size():
 		return []
-	var c: Control = kids[k]
+	return _blocks_of(kids[side], sp.vertical, side)
+
+
+func _blocks_of(c: Control, vertical: bool, side: int) -> Array:
+	if c is SplitContainer and (c as SplitContainer).vertical == vertical:
+		var ks := _kids(c as SplitContainer)
+		if side == 0:
+			ks.reverse()   # (the mouse coming from the end: the last one nearest)
+		var out: Array = []
+		for k in ks:
+			out.append_array(_blocks_of(k, vertical, side))
+		return out
+	return [c] if _ids_in(c).any(func(id): return not panels[id]["hidden"]) else []
+
+
+## The panels in `c` (the panel itself, or each one inside it).
+func _ids_in(c: Control) -> Array:
 	var out: Array = []
 	for id in order:
 		var w: Control = panels[id]["wrap"]
@@ -172,180 +286,146 @@ func side_panels(sp: SplitContainer, k: int) -> Array:
 	return out
 
 
-## Side `k`'s least size along the splitter (unfolded: the container's own least, or its panels' biggest).
-func _least(sp: SplitContainer, k: int) -> float:
-	var ax := 1 if sp.vertical else 0
-	var kids := sp.get_children().filter(func(c): return c is Control and not (c as Control).top_level)
-	var c: Control = kids[k]
-	var ids := side_panels(sp, k)
-	var folded := not ids.is_empty() and ids.all(func(id): return panels[id]["state"] == "min")
-	if folded and c.has_meta("fold_least"):
-		return float(c.get_meta("fold_least"))   # (folded by a drag: its least as it was then)
-	c.remove_meta("fold_least")
-	# (unfolded: what the splitter stops it at; folded by Minimise: its panels' own least)
-	var m: float = c.get_combined_minimum_size()[ax] if not folded else (c.get_meta("fold_min", c.custom_minimum_size) as Vector2)[ax]
-	for id in ids:
-		m = maxf(m, (panels[id]["min_size"] as Vector2)[ax])
+## A block's least size along the axis (what the engine says, and at least its open panels' own).
+func _block_least(b: Control, ax: int) -> float:
+	var m: float = b.get_combined_minimum_size()[ax]
+	for id in _ids_in(b):
+		if not panels[id]["hidden"]:
+			m = maxf(m, (panels[id]["min_size"] as Vector2)[ax])
 	return m
 
 
-## (dragging `sp`) Each side as big as the mouse makes it: under its least size (by FOLD_PAST) - folded;
-## a folded one dragged past its least (by UNFOLD_PAST) - unfolded there.
-func _dragged(sp: SplitContainer, to := NAN) -> void:
-	if maxed != "":
-		return
+## The least size of `side` of `sp`: its open blocks' least sizes and the gaps between them.
+func _least(sp: SplitContainer, side: int) -> float:
 	var ax := 1 if sp.vertical else 0
-	var at: float = to if not is_nan(to) else _mouse_at(sp)   # (`to`: a drag played by a test)
-	var sizes := [at, sp.size[ax] - at]
-	var now := int(_drag_fold.get(sp, -1))
-	for k in 2:
-		var ids := side_panels(sp, k)
-		if ids.is_empty():
-			continue
-		var least := _least(sp, k)
-		var folded := ids.all(func(id): return panels[id]["state"] == "min")
-		if not folded and sizes[k] < least - FOLD_PAST:
-			var kids := sp.get_children().filter(func(c): return c is Control and not (c as Control).top_level)
-			(kids[k] as Control).set_meta("fold_least", least)
-			_fold_side(sp, k, true)
-			_drag_fold[sp] = k
-		elif folded and sizes[k] > least + UNFOLD_PAST:
-			var kids2 := sp.get_children().filter(func(c): return c is Control and not (c as Control).top_level)
-			(kids2[k] as Control).remove_meta("fold_least")
-			_fold_side(sp, k, false)
-			_drag_fold[sp] = -1
-			if sp.has_meta("drag0"):   # (unfolded where the mouse is: the splitter moved as far as the mouse since the drag began)
-				var d0: Array = sp.get_meta("drag0")
-				sp.split_offset = int(d0[0]) + int(at - float(d0[1]))
-	for k in 2:   # (a folded side stays at its strip while the drag goes on: the neighbour has the room)
-		var ids2 := side_panels(sp, k)
-		if not ids2.is_empty() and ids2.all(func(id): return panels[id]["state"] == "min"):
-			sp.split_offset = -FAR if k == 0 else FAR
-			sp.clamp_split_offset()
-	if now != int(_drag_fold.get(sp, -1)):
-		sp.queue_sort()
+	var bs := _open_blocks(sp, side)
+	var m := 0.0
+	for b in bs:
+		m += _block_least(b, ax)
+	return m + maxf(bs.size() - 1, 0) * _sep(sp)
 
 
-## (the drag let go) A side folded by it pushed to its strip.
-func _drag_done(sp: SplitContainer) -> void:
-	_drag_fold.erase(sp)
-	var k := -1
-	for side in 2:   # (folded by this drag, or before it and left so)
-		var ids := side_panels(sp, side)
-		if not ids.is_empty() and ids.all(func(id): return panels[id]["state"] == "min"):
-			k = side
-	if k < 0:
+func _sep(sp: SplitContainer) -> float:
+	return float(sp.get_theme_constant("separation"))
+
+
+## The room the mouse at `gx` leaves `side` of `sp`.
+func _room(sp: SplitContainer, side: int, gx: float) -> float:
+	var ax := 1 if sp.vertical else 0
+	var a: float = sp.global_position[ax]
+	return gx - a if side == 0 else a + sp.size[ax] - gx
+
+
+## `sp`'s outer edge on `side` (global, along its axis).
+func _edge(sp: SplitContainer, side: int) -> float:
+	var ax := 1 if sp.vertical else 0
+	return sp.global_position[ax] + (0.0 if side == 0 else sp.size[ax])
+
+
+func _both_open(sp: SplitContainer) -> bool:
+	var kids := _kids(sp)
+	return kids.size() == 2 and (kids[0] as Control).visible and (kids[1] as Control).visible
+
+
+## Where `sp`'s divider is (global, along its axis).
+func _divider(sp: SplitContainer) -> float:
+	var ax := 1 if sp.vertical else 0
+	var kids := _kids(sp)
+	if kids.is_empty():
+		return sp.global_position[ax]
+	return (kids[0] as Control).global_position[ax] + (kids[0] as Control).size[ax] + _sep(sp) * 0.5
+
+
+## `sp`'s divider moved to `gx` (global) - as near as the panels' least sizes let it.
+func _set_divider(sp: SplitContainer, gx: float) -> void:
+	if not _both_open(sp) or not sp.is_visible_in_tree():
 		return
-	sp.split_offset = -FAR if k == 0 else FAR
-	if sp.is_visible_in_tree() and sp.size.x > 0.0 and sp.size.y > 0.0:
+	for _i in 3:   # (the offset's meaning depends on the children's sizes: moved, laid out, measured again)
+		var d := gx - _divider(sp)
+		if absf(d) < 1.0:
+			break
+		sp.split_offset += int(roundf(d))
 		sp.clamp_split_offset()
+		sp.notification(Container.NOTIFICATION_SORT_CHILDREN)
 
 
-## Side `k` of `sp` folded (`on`) or unfolded - its panel, or each panel there (a column of several:
-## each an upright strip in a row - the column's own least size let go while it's folded).
-func _fold_side(sp: SplitContainer, k: int, on: bool) -> void:
-	var ids := side_panels(sp, k)
-	var kids := sp.get_children().filter(func(c): return c is Control and not (c as Control).top_level)
-	var c: Control = kids[k]
-	var group: bool = ids.size() > 1 or (ids.size() == 1 and panels[ids[0]]["wrap"] != c)
-	for id in ids:
-		panels[id]["state"] = "min" if on else "normal"
-		if group:
-			if on:
-				panels[id]["fold_across"] = not sp.vertical   # (folded across the drag: upright strips in a row)
-				panels[id]["fold_group"] = [sp, k]
-			else:
-				panels[id].erase("fold_across")
-				panels[id].erase("fold_group")
-	if group:
-		if on and not c.has_meta("fold_min"):
-			c.set_meta("fold_min", c.custom_minimum_size)
-			c.custom_minimum_size = Vector2.ZERO
-		elif not on and c.has_meta("fold_min"):
-			c.custom_minimum_size = c.get_meta("fold_min")
-			c.remove_meta("fold_min")
-	_apply()
+# --- Open, closed, maximised ---------------------------------------------------------------
 
-
+## "max" (it fills Morpheas), "closed" or "normal".
 func state(id: String) -> String:
+	if not panels.has(id):
+		return ""
 	if maxed == id:
 		return "max"
-	return str(panels[id]["state"]) if panels.has(id) else ""
+	return "closed" if panels[id]["hidden"] else "normal"
 
 
-## Folds `id` to its strip (a maximised panel is restored first: the others come back).
-func minimize(id: String) -> void:
-	if not panels.has(id):
+## Opens (`on`) or closes `id` - its switch. Opened into a side that was all closed: that splitter at its default.
+func open(id: String, on := true) -> void:
+	if not panels.has(id) or (on and id in retired):
 		return
-	if maxed != "":
+	if on and maxed != "" and maxed != id:
 		maxed = ""
-	panels[id]["state"] = "min"
+	var was: Array = _closed_sides(id) if on else []
+	panels[id]["hidden"] = not on
+	if not on and maxed == id:
+		maxed = ""
 	_apply()
+	for sp in was:
+		if is_instance_valid(sp) and _splits.has(sp):
+			(sp as SplitContainer).split_offset = int(_splits[sp])
+
+
+## The splitters whose side holding `id` has nothing open.
+func _closed_sides(id: String) -> Array:
+	var out: Array = []
 	var w: Control = panels[id]["wrap"]
-	var sp := w.get_parent() as SplitContainer
-	if sp:
-		# The folded panel's side of its splitter pushed all the way (clamped to its strip).
-		sp.split_offset = -FAR if w.get_index() == 0 else FAR
-		if sp.is_visible_in_tree() and sp.size.x > 0.0 and sp.size.y > 0.0:
-			sp.clamp_split_offset()   # (not laid out yet - parked, hidden: its layout clamps it)
+	for sp in _splits:
+		if not is_instance_valid(sp) or not (sp as Node).is_ancestor_of(w):
+			continue
+		var kids := _kids(sp)
+		for k in kids.size():
+			if (kids[k] == w or (kids[k] as Node).is_ancestor_of(w)) and _open_blocks(sp, k).is_empty():
+				out.append(sp)
+	return out
+
+
+## Closes `id` (as its switch does).
+func close(id: String) -> void:
+	open(id, false)
 
 
 ## `id` fills Morpheas: every other panel (and the containers left empty) hidden.
 func maximize(id: String) -> void:
-	if not panels.has(id):
+	if not panels.has(id) or id in retired:
 		return
 	maxed = id
-	panels[id]["state"] = "normal"
 	panels[id]["hidden"] = false
 	_apply()
 
 
-## `id` back to its default size: unfolded, not maximised, its splitter at its default.
+## `id` open and not maximised (the others back).
 func restore(id: String) -> void:
 	if not panels.has(id):
 		return
-	if panels[id].has("fold_group"):   # (folded with its column by a drag: the column back, its splitter too)
-		var fg: Array = panels[id]["fold_group"]
-		var gsp: SplitContainer = fg[0]
-		_fold_side(gsp, int(fg[1]), false)
-		if _splits.has(gsp):
-			gsp.split_offset = int(_splits[gsp])
 	maxed = ""
-	panels[id]["state"] = "normal"
-	panels[id]["hidden"] = false
-	_apply()
-	var sp := (panels[id]["wrap"] as Control).get_parent() as SplitContainer
-	if sp and _splits.has(sp):
-		# (unless its neighbour is folded: then that one keeps its fold)
-		var other_min := false
-		for o in order:
-			if o != id and (panels[o]["wrap"] as Control).get_parent() == sp and panels[o]["state"] == "min":
-				other_min = true
-		if not other_min:
-			sp.split_offset = int(_splits[sp])
+	open(id, true)
 
 
-## Every panel at its default: nothing folded or maximised, every splitter where it started.
+## Every panel open at its default: nothing closed or maximised, every splitter where it started.
 func restore_all() -> void:
 	maxed = ""
 	for id in order:
-		if panels[id].has("fold_group"):
-			var fg: Array = panels[id]["fold_group"]
-			_fold_side(fg[0], int(fg[1]), false)
-	for id in order:
-		panels[id]["state"] = "normal"
-		panels[id]["hidden"] = false
+		panels[id]["hidden"] = id in retired
 	_apply()
 	for sp in _splits:
 		if is_instance_valid(sp):
 			(sp as SplitContainer).split_offset = int(_splits[sp])
 
 
-## Shows or hides a panel by its own toggle (the assets' Ctrl+B), a fold and a maximise aside.
+## Opens or closes a panel (the assets' Ctrl+B, ECurves' Ctrl+[ / Ctrl+]).
 func set_hidden(id: String, on: bool) -> void:
-	if panels.has(id):
-		panels[id]["hidden"] = on
-		_apply()
+	open(id, not on)
 
 
 func is_shown(id: String) -> bool:
@@ -355,33 +435,7 @@ func is_shown(id: String) -> bool:
 func _apply() -> void:
 	for id in order:
 		var p: Dictionary = panels[id]
-		var w: Control = p["wrap"]
-		var folded: bool = p["state"] == "min" and maxed != id
-		w.visible = not p["hidden"] and (maxed == "" or maxed == id)
-		(p["body"] as Control).visible = not folded
-		# A folded panel in a row (a horizontal splitter): a narrow upright strip, its title hidden.
-		var across: bool = w.get_parent() is HSplitContainer or w.get_parent() is HBoxContainer or bool(p.get("fold_across", false))
-		_place_cluster(id, folded)
-		var head: BoxContainer = p["head"]
-		head.vertical = folded and across
-		(p["cluster"] as BoxContainer).vertical = folded and across
-		(p["title"] as Control).visible = not (folded and across)
-		var fl: Array = p["flags"]
-		if folded:
-			w.custom_minimum_size = Vector2(STRIP, 0) if across else Vector2(0, STRIP)
-			if across:
-				w.size_flags_horizontal = Control.SIZE_FILL
-			else:
-				w.size_flags_vertical = Control.SIZE_FILL
-		else:
-			w.custom_minimum_size = p["min_size"]
-			w.size_flags_horizontal = fl[0]
-			w.size_flags_vertical = fl[1]
-		var bs: Array = p["buttons"]
-		(bs[0] as Control).visible = not folded and maxed != id
-		(bs[1] as Button).icon = EditorIcons.get_icon("m_restore" if maxed == id else "m_maximize")
-		(bs[1] as Control).visible = not folded
-		(bs[2] as Control).visible = true   # (always: a dragged splitter comes back too)
+		(p["wrap"] as Control).visible = not p["hidden"] and (maxed == "" or maxed == id)
 	# The containers around the panels: shown only while a panel in them is.
 	for a in _ancestors:
 		if not is_instance_valid(a):
@@ -393,3 +447,8 @@ func _apply() -> void:
 				any = true
 				break
 		(a as Control).visible = any
+	if _switches:
+		for id in order:
+			var b := _switches.get_node_or_null("Switch_" + str(id)) as Button
+			if b:
+				b.set_pressed_no_signal(is_shown(id))

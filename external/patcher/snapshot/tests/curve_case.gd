@@ -9,6 +9,10 @@ const Shapes := preload("res://scripts/editor/mesh/shapes.gd")
 
 func _editor() -> Control:
 	var ed: Control = ECurvesAt.open(tree)
+	# (these tests click on solids' edges, vertices and faces: Edit mode, Auto select - a click picks a vertex, again its
+	# edge, a face, the solid - on every solid; test_curve_modes tests Object / Edit mode themselves)
+	ed.curve_tools.ec_edit = true
+	ed.curve_tools.ec_kind = 3
 	await tree.process_frame
 	await tree.process_frame
 	return ed

@@ -160,6 +160,7 @@ func test_deck_floor_walls_and_mesh() -> void:
 	var off := (d * R + side * (W + 8.0)).normalized() * (R + top)
 	check(BR.probe(roads, hsh, R, off).is_empty() or BR.floor_at(BR.probe(roads, hsh, R, off), top) == -INF, "off its side: no deck")
 	# Its mesh: a piece's arrays, under a budget.
+	TownLook.now(BR.models_of(road))   # (its pieces' models read first - the game waits for TownLook.ready)
 	var t0 := Time.get_ticks_usec()
 	var i0 := maxi(int(br["i0"]) - 10, 0)
 	var i1 := mini(i0 + CosmosRoads.CHUNK_PTS + 1, pts.size())

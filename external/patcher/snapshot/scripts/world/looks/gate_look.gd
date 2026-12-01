@@ -1,12 +1,12 @@
 class_name GateLook
 extends RefCounted
-## A jump gate's look (CosmosGate places it and jumps you): a great ring, a lit band
-## inside it in its owner's colour, its field swirling across it (gate.gdshader), eight
-## pods round it.
-## Edited live in Morpheas (Talos): this file is the "Jump gates" entry's source.
+## A jump gate's look (CosmosGate places it and jumps you): its model - art/models/gate/gate.glb, an ECurve object
+## (the ring and its lit band revolved, eight pods extruded; modelled in Morpheas) - dressed in its owner's colour,
+## its field swirling across the ring (gate.gdshader on a quad: an effect, not a solid).
 
 const RADIUS := 320.0
 const SHADER := preload("res://shaders/world/gate.gdshader")
+const MODEL := "res://art/models/gate/gate.glb"
 
 
 ## A gate (a node of its own, off the tree): params {accent (its owner's colour), noise}.
@@ -17,30 +17,23 @@ static func build(_seed: int, params: Dictionary) -> Node3D:
 	return root
 
 
-## Its ring, band, field and pods into `root`.
+## Its model's solids (Ring, Band, Pod1..8) into `root`, in its materials, and its field.
 static func dress(root: Node3D, params: Dictionary) -> void:
 	var accent: Color = params.get("accent", Color(0.6, 0.8, 1.0))
 	var noise: Texture3D = params.get("noise")
-	var t := TorusMesh.new()
-	t.inner_radius = RADIUS
-	t.outer_radius = RADIUS + 34.0
-	t.rings = 96
-	t.ring_segments = 16
-	var ring := MeshInstance3D.new()
-	ring.mesh = t
-	ring.material_override = CosmosStation._mat(Color(0.5, 0.52, 0.56), 0.7, 0.4)
-	ring.rotation.x = PI * 0.5
-	root.add_child(ring)
-	var t2 := TorusMesh.new()
-	t2.inner_radius = RADIUS - 3.0
-	t2.outer_radius = RADIUS + 2.0
-	t2.rings = 96
-	t2.ring_segments = 6
-	var lit := MeshInstance3D.new()
-	lit.mesh = t2
-	lit.material_override = CosmosStation._mat(accent, 0.0, 0.5, accent * 4.0)
-	lit.rotation.x = PI * 0.5
-	root.add_child(lit)
+	var ring_mat := CosmosStation._mat(Color(0.5, 0.52, 0.56), 0.7, 0.4)
+	var lit := CosmosStation._mat(accent, 0.0, 0.5, accent * 4.0)
+	var pod_mat := CosmosStation._mat(Color(0.3, 0.31, 0.34), 0.7, 0.5)
+	var model := _model()
+	if model:
+		for c in model.get_children():
+			model.remove_child(c)
+			c.owner = null   # (the model's scene no more: the gate's)
+			root.add_child(c)
+			for mi: MeshInstance3D in ([c] if c is MeshInstance3D else []) + c.find_children("*", "MeshInstance3D", true, false):
+				var n := str(mi.name)
+				mi.material_override = ring_mat if n.begins_with("Ring") else (lit if n.begins_with("Band") else pod_mat)
+		model.free()
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
 	m.set_shader_parameter("tint", accent.lerp(Color(0.6, 0.9, 1.0), 0.5))
@@ -48,15 +41,19 @@ static func dress(root: Node3D, params: Dictionary) -> void:
 	var q := QuadMesh.new()
 	q.size = Vector2(RADIUS * 2.0, RADIUS * 2.0)
 	var field := MeshInstance3D.new()
+	field.name = "Field"
 	field.mesh = q
 	field.material_override = m
 	field.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(field)
-	for i in 8:
-		var a := TAU * i / 8.0
-		var pod := MeshInstance3D.new()
-		pod.mesh = CosmosStation._box(Vector3(40, 40, 60))
-		pod.material_override = CosmosStation._mat(Color(0.3, 0.31, 0.34), 0.7, 0.5)
-		pod.position = Vector3(cos(a), sin(a), 0) * (RADIUS + 30.0)
-		pod.rotation.z = a
-		root.add_child(pod)
+
+
+## (the title: CosmosWarm) Its model loaded on a worker now - the first gate built doesn't wait for the file.
+static func start() -> void:
+	ModelParts.request(MODEL)
+
+
+## Its model (its variant saved in Morpheas if there is one - ModelParts) as a node of its own.
+static func _model() -> Node3D:
+	var ps := ModelParts.now(MODEL)
+	return ps.instantiate() as Node3D if ps else null

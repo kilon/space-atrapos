@@ -154,7 +154,7 @@ static func bound_mesh(p: MeshInstance3D, rig: Dictionary, bind := -1) -> ArrayM
 		a[Mesh.ARRAY_TANGENT] = null
 		a[Mesh.ARRAY_BONES] = bones
 		a[Mesh.ARRAY_WEIGHTS] = weights
-		out.add_surface_from_arrays(src.surface_get_primitive_type(si), a)
+		out.add_surface_from_arrays(LodKit.prim(src, si), a)
 		out.surface_set_material(out.get_surface_count() - 1, src.surface_get_material(si))
 		out.surface_set_name(out.get_surface_count() - 1, src.surface_get_name(si) if src is ArrayMesh else "")
 	return out
@@ -188,7 +188,7 @@ static func unbound_mesh(p: MeshInstance3D, rig: Dictionary) -> ArrayMesh:
 		a[Mesh.ARRAY_BONES] = null
 		a[Mesh.ARRAY_WEIGHTS] = null
 		a[Mesh.ARRAY_TANGENT] = null
-		out.add_surface_from_arrays(src.surface_get_primitive_type(si), a)
+		out.add_surface_from_arrays(LodKit.prim(src, si), a)
 		out.surface_set_material(out.get_surface_count() - 1, src.surface_get_material(si))
 		out.surface_set_name(out.get_surface_count() - 1, src.surface_get_name(si) if src is ArrayMesh else "")
 	return out

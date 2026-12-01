@@ -1,6 +1,6 @@
 extends TestCase
-## The red fox's own model (CosmosFox): one shared skinned mesh made on a
-## worker (one surface) over a rig each fox builds; a fox creature shows it,
+## The red fox's own model (CosmosFox): one shared skinned mesh - its model
+## (art/models/fauna/fox.glb) read on a worker, one surface - over a rig each fox builds; a fox creature shows it,
 ## its gait chosen by speed (walk, trot, gallop - the legs in their pairs),
 ## standing about it sits, sniffs and leaps in its mousing pounce; the other
 ## canines keep the generic build.
@@ -28,13 +28,12 @@ func test_mesh_and_rig() -> void:
 	CosmosFox.start()
 	var m := CosmosFox.mesh()
 	check_eq(m.get_surface_count(), 1, "one surface")
-	var made := CosmosFox.made
-	check_eq(int(made.get("legs", 0)), 4, "four legs")
-	check_eq(int(made.get("ears", 0)), 2, "two ears")
-	check_eq(int(made.get("eyes", 0)), 2, "two eyes")
-	check(int(made.get("whiskers", 0)) >= 4, "whiskers")
-	check(int(made.get("tail_rings", 0)) >= 12, "a bushy tail")
-	check_lt(float(made.get("build_ms", 0.0)), 300.0, "built quickly (on a worker)")
+	var names := FaunaModels.read(CosmosFox.MODEL).map(func(p): return str(p[0]))   # (its model's ECurve solids)
+	check_eq(names.filter(func(n): return n.contains("Leg")).size(), 4, "four legs")
+	check_eq(names.filter(func(n): return n.begins_with("Ear")).size(), 2, "two ears")
+	check_eq(names.filter(func(n): return n.begins_with("Eye")).size(), 2, "two eyes")
+	check(names.filter(func(n): return n.begins_with("Whisker")).size() >= 4, "whiskers")
+	check(names.has("Tail") and names.has("Torso") and names.has("Muzzle"), "a body, a muzzle, a bushy tail")
 	var arr: Array = m.surface_get_arrays(0)
 	var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]
 	var used := {}

@@ -34,6 +34,7 @@ People="*res://scripts/sim/people.gd"
 Keybinds="*res://scripts/core/keybinds.gd"
 LiveLink="*res://scripts/core/live_link.gd"
 Touch="*res://scripts/core/touch_controls.gd"
+Tips="*res://scripts/ui/pin_tips.gd"
 
 [display]
 
@@ -41,6 +42,10 @@ window/size/viewport_width=1920
 window/size/viewport_height=1080
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+
+[gui]
+
+timers/tooltip_delay_sec=100000.0
 
 [physics]
 

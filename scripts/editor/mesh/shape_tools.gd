@@ -536,13 +536,13 @@ func boolean(op: String, a: MeshInstance3D = null, b: MeshInstance3D = null, now
 	if busy:
 		return false
 	if a.has_meta("morpheas_part") and ed.host and ed.host.has_method("base_to_layer"):
-		var why := MeshBool.problem(a.mesh, str(a.name))
+		var why := MeshBool.problem(MeshBool.capped(a.mesh), str(a.name))   # (its holes capped when they can be)
 		if why != "":
 			ed._say("%s: can't - %s." % [MeshBool.LABEL.get(op, op), why])   # (a generated shell - a hull's skin - often is)
 			return false
 		a = ed.host.base_to_layer(a)   # (a generator's part: cut a copy of it in your layer - the cut stays through a rebuild)
 	for q in [a, b]:
-		if q.skin != null or (q.mesh and q.mesh.get_surface_count() > 0 and q.mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_BONES):
+		if q.skin != null or (q.mesh and q.mesh.get_surface_count() > 0 and LodKit.fmt(q.mesh, 0) & Mesh.ARRAY_FORMAT_BONES):
 			ed._say("%s is skinned to a skeleton: a boolean would lose its weights - unbind it first (Unbind, in the PART panel)." % q.name)
 			return false
 	if ed.mode == "edit":
@@ -565,8 +565,7 @@ func boolean(op: String, a: MeshInstance3D = null, b: MeshInstance3D = null, now
 	var tris := 0
 	for m in [am, bm]:
 		for s in m.get_surface_count():
-			var n: int = m.surface_get_array_index_len(s)
-			tris += (n if n > 0 else m.surface_get_array_len(s)) / 3
+			tris += LodKit.tris(m, s)
 	ed._say("%s of %s and %s (%d triangles): working it out..." % [MeshBool.LABEL[op], a.name, b.name, tris])
 	refresh()
 	return true
@@ -654,6 +653,6 @@ func _bool_apply(ctx: Dictionary, r: Dictionary) -> void:
 	var tris := 0
 	for m in meshes:
 		for s in m.get_surface_count():
-			tris += m.surface_get_array_index_len(s) / 3
+			tris += LodKit.tris(m, s)
 	ed._say("%s of %s and %s: done in %.0f ms (%d triangles)%s%s." % [MeshBool.LABEL[op], a.name, b.name, ms, tris,
 		(", the inside piece is " + str(piece.name)) if piece else "", " - live: it follows both solids' curves" if not live.is_empty() else ""])

@@ -66,8 +66,7 @@ func _surface_of_face(p: MeshInstance3D, face: int) -> int:
 		return -1
 	var n := 0
 	for i in p.mesh.get_surface_count():
-		var ix: int = p.mesh.surface_get_array_index_len(i)
-		n += (ix if ix > 0 else p.mesh.surface_get_array_len(i)) / 3
+		n += LodKit.tris(p.mesh, i)
 		if face < n:
 			return i
 	return -1
@@ -150,6 +149,8 @@ var _hover_due := false
 
 
 func click_select(at: Vector2, add: bool) -> void:
+	if curve_tools.ec_edit and mode == "object":
+		return   # (Edit mode: the edited solids' vertices, edges, faces are picked - no other solid; Tab: back)
 	if mode == "object":
 		var p := _pick_part(at)
 		if p:
@@ -248,7 +249,7 @@ func _auto_select_button() -> Button:
 	b.name = "AutoSelectButton"
 	b.focus_mode = Control.FOCUS_NONE
 	b.toggle_mode = true
-	b.pressed.connect(func(): set_kind(3))
+	b.pressed.connect(func(): curve_tools.set_edit_kind(3))
 	_auto_btn = b
 	return EditorIcons.dress(b, "m_auto_select", EditorIcons.tip("Auto select", "4",
 		"Edit mode: a click picks what's under the mouse - a point when it's on one, else an edge\nwhen it's on one, else the face (shown before you click). Shift+click adds; a box picks the\npoints in it, the edges and the faces wholly in it. Points, edges and faces mixed are moved together."))
@@ -1044,7 +1045,7 @@ func hide_menu_twins() -> void:
 		if r == null or not is_instance_valid(r):
 			continue
 		for b in (r as Node).find_children("*", "Button", true, false):
-			if b in _variant_btns or b is OptionButton or b is CheckBox:
+			if b in _variant_btns or b is OptionButton or b is CheckBox or b.has_meta("keep_shown"):
 				continue
 			var ic: Texture2D = (b as Button).icon
 			if b.has_meta("icon_anim") and (b.get_meta("icon_anim") as Object).get("tex") != null and (b.get_meta("icon_anim") as Object).get("_amt") > 0.0:
@@ -1340,7 +1341,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			_: handled = false
 	else:
 		match kc:
-			KEY_TAB: pass   # (no mesh editing: ECurve objects are edited by their solids, faces, edges and vertices)
+			KEY_TAB: curve_tools.toggle_edit_mode()   # (Object mode <-> Edit mode: the picked solids' vertices, edges, faces)
 			KEY_F2:
 				if mode == "object":
 					curve_tools.rename_selected()
@@ -1359,7 +1360,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 				else:
 					begin_transform("S")
 			KEY_1, KEY_2, KEY_3, KEY_4:
-				if mode == "edit":
+				if curve_tools.ec_edit:
+					curve_tools.set_edit_kind(kc - KEY_1)
+				elif mode == "edit":
 					set_kind(kc - KEY_1)
 				else:
 					handled = false
@@ -1380,7 +1383,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 				else:
 					handled = false
 			KEY_A:
-				if em:
+				if curve_tools.ec_edit and not k.shift_pressed:
+					curve_tools.edit_select_all(not k.alt_pressed)
+				elif em:
 					select_all(not k.alt_pressed)
 				elif k.shift_pressed:
 					add_primitive("box")

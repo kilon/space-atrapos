@@ -529,7 +529,7 @@ func parts_in(now := false) -> bool:
 	return _stand_in == null and interior != null and interior.built
 
 
-## The hull's mesh data (MinoanShip.build), made once a run - on a worker from
+## The hull's mesh data (MinoanShip.build - read from its model), once a run - on a worker from
 ## the title (CosmosWarm starts it), else here.
 static var _arrays := {}
 static var _arrays_task := -1

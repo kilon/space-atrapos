@@ -280,6 +280,43 @@ static func small(b: Button, icon: String, tooltip: String, px := 28) -> Button:
 	return b
 
 
+## A drop-down of categories (in place of a row of category buttons): picking one calls `on_pick(id)`.
+## Filled by fill_drop().
+static func cat_drop(node_name: String, tooltip: String, on_pick: Callable) -> OptionButton:
+	var ob := OptionButton.new()
+	ob.name = node_name
+	ob.focus_mode = Control.FOCUS_NONE
+	ob.fit_to_longest_item = false
+	ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ob.clip_text = true
+	ob.add_theme_font_size_override("font_size", 14)
+	ob.get_popup().add_theme_font_size_override("font_size", 14)
+	ob.tooltip_text = tooltip
+	ob.item_selected.connect(func(i): on_pick.call(str(ob.get_item_metadata(i))))
+	compact(ob, 4)
+	return ob
+
+
+## `ob`'s items: [[id, label, disabled, tip]...] (disabled and tip optional), `current` picked (no signal).
+static func fill_drop(ob: OptionButton, items: Array, current: String) -> void:
+	var ids := items.map(func(it): return str(it[0]))
+	if ob.get_meta("ids", []) != ids:
+		ob.clear()
+		for it in items:
+			ob.add_item(str(it[1]))
+			ob.set_item_metadata(ob.item_count - 1, str(it[0]))
+		ob.set_meta("ids", ids)
+	for i in items.size():
+		var it: Array = items[i]
+		ob.set_item_text(i, str(it[1]))
+		ob.set_item_disabled(i, it.size() > 2 and bool(it[2]))
+		if it.size() > 3:
+			ob.set_item_tooltip(i, str(it[3]))
+	var at := ids.find(current)
+	if at >= 0 and ob.selected != at:
+		ob.select(at)   # (select() emits nothing)
+
+
 static var _compact := {}
 
 
@@ -421,7 +458,7 @@ const MESH_ICONS := ["m_move", "m_rotate", "m_scale", "m_extrude", "m_subdivide"
 	"m_box", "m_cylinder", "m_cone", "m_sphere", "m_plane", "m_torus", "m_mirror_x", "m_mirror_y", "m_mirror_z",
 	"m_mirror_apply", "m_sym_x", "m_sym_y", "m_sym_z", "m_symmetrize", "m_symmetrize_back", "m_prop", "m_falloff",
 	"m_connected", "m_vertex", "m_edge", "m_face", "m_object", "m_edit", "m_frame", "m_frame_all", "m_front",
-	"m_side", "m_top", "m_ortho", "m_sel_all", "m_sel_none", "m_sel_invert", "m_icons", "m_list", "m_tpose", "m_weapons", "m_gizmo", "m_panel_left", "m_panel_right", "m_maximize", "m_minimize", "m_restore", "m_move_smart", "m_move_persp", "m_sel_material", "m_spherize", "m_curve", "m_flatten", "m_ref_image", "m_revert",
+	"m_side", "m_top", "m_ortho", "m_sel_all", "m_sel_none", "m_sel_invert", "m_icons", "m_list", "m_tpose", "m_weapons", "m_gizmo", "m_panel_left", "m_panel_right", "m_pane_assets", "m_pane_tools", "m_pane_preview", "m_pane_dock", "m_pane_code", "m_maximize", "m_minimize", "m_restore", "m_move_smart", "m_move_persp", "m_sel_material", "m_spherize", "m_curve", "m_flatten", "m_ref_image", "m_revert",
 	"m_union", "m_difference", "m_intersect", "m_slice", "m_shapes", "m_shape_save", "m_shape_add",
 	"m_knife", "m_ngons", "m_auto_select", "m_dissolve", "m_symmetrize_topo", "m_bind_auto", "m_bind_bone", "m_bone_parts",
 	"m_materials", "m_mat_new", "m_mat_duplicate", "m_mat_rename", "m_mat_delete", "m_mat_assign",
@@ -509,6 +546,17 @@ static func _mesh_icon(name: String) -> Array:
 			var left := name == "m_panel_left"
 			var strip := [[2.5, 3.5], [7, 3.5], [7, 16.5], [2.5, 16.5]] if left else [[13, 3.5], [17.5, 3.5], [17.5, 16.5], [13, 16.5]]
 			return [_f([[2, 3], [18, 3], [18, 17], [2, 17]], Color(BLUE, 0.25)), _f(strip, GOLD), _l([[2, 3], [18, 3], [18, 17], [2, 17], [2, 3]], 1.3, W)]
+		"m_pane_assets", "m_pane_tools", "m_pane_preview", "m_pane_dock", "m_pane_code":   # Morpheas's layout, the panel lit
+			var rects := {"m_pane_assets": [2, 3, 7, 10], "m_pane_tools": [2, 10, 7, 17], "m_pane_preview": [7, 3, 14, 13],
+				"m_pane_dock": [7, 13, 14, 17], "m_pane_code": [14, 3, 18, 17]}
+			var out: Array = [_f([[2, 3], [18, 3], [18, 17], [2, 17]], Color(BLUE, 0.2))]
+			for k in rects:
+				var r: Array = rects[k]
+				var q := [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]]
+				if k == name:
+					out.append(_f(q, GOLD))
+				out.append(_l(q + [q[0]], 1.0, Color(W, 0.75)))
+			return out
 		"m_maximize":   # four corners pushed out
 			return [_l([[2, 7], [2, 2], [7, 2]], 1.8, W), _l([[13, 2], [18, 2], [18, 7]], 1.8, W), _l([[18, 13], [18, 18], [13, 18]], 1.8, W), _l([[7, 18], [2, 18], [2, 13]], 1.8, W),
 				_f([[6, 6], [14, 6], [14, 14], [6, 14]], Color(BLUE, 0.5))]

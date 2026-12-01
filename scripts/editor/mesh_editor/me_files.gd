@@ -182,6 +182,22 @@ func _variant_state() -> void:
 ## The running game's copies of `res_path` forgotten: it draws the active variant (or the original).
 func _forget_game(res_path: String) -> void:
 	ModelOverride.forget(res_path)
+	EmpireHulls.forget(res_path)   # (a ship's model: the next ships made of it read again)
+	ModelParts.forget(res_path)    # (the game's other models - the gate, the stations, the monsters...: read again)
+	StationLook.forget(res_path)
+	InteriorModels.forget(res_path)   # (the ports', your ship's, the traders' rooms and their furniture: merged again)
+	CosmosMonster.forget(res_path)
+	if res_path.begins_with(TownLook.DIR) or res_path.begins_with(TownLook.KIT_DIR):   # (a town's building, lamp, pad, bridge piece, a kit piece: read again - the next town or build made of it)
+		TownLook.forget(res_path)
+		BuildKit.forget()
+	if res_path.begins_with("res://art/models/fauna/") or res_path.begins_with("res://art/models/sea/"):   # (an animal's or the sea's: made again)
+		FaunaModels.forget(res_path)
+		CreatureLook.forget(res_path)
+		for c: GDScript in [CosmosFox, CosmosMammoth, CosmosDragonfly, CosmosAeromanta]:
+			if c.get_script_constant_map().get("MODEL", "") == res_path:
+				c.forget()
+		UnderwaterLook.forget()
+	FloraLook.forget(res_path)     # (a plant's model: the next world's plants read it again)
 	if MeshIO.is_character(res_path):
 		var id := res_path.get_file().get_basename()
 		Stage3D._scenes.erase(id)
@@ -410,6 +426,10 @@ func write_to(res_path: String) -> int:
 			ex["atrapos_curves"] = p.get_meta("curve_solid")
 		else:
 			ex.erase("atrapos_curves")
+		if p.has_meta("curve_solid") and p.has_meta(ECurveKit.META):   # (how it's made - an ECurveKit recipe's finish: kept)
+			ex["atrapos_ecurve"] = ECurveKit.lean(p.get_meta(ECurveKit.META))
+		else:
+			ex.erase("atrapos_ecurve")
 		if p.has_meta("morpheas_part"):   # (a generator's part: a plain mesh when opened again - not made a solid)
 			ex["morpheas_part"] = true
 		else:
@@ -457,7 +477,9 @@ func write_to(res_path: String) -> int:
 		if d.has_meta("morpheas_part"):
 			draws.append([d, d.get_parent(), d.get_index()])
 			d.get_parent().remove_child(d)
+	var inked := ModelLooks.strip(model)   # (the ink's own material written, not the editor's hiding)
 	var err := MeshIO.write(model, file)
+	ModelLooks.unstrip(inked)
 	for d in draws:
 		d[1].add_child(d[0])
 		d[1].move_child(d[0], d[2])
@@ -619,9 +641,8 @@ func show_stats() -> void:
 						v += int(st[1])
 						t += int(st[0])
 						continue
-					v += p.mesh.surface_get_array_len(i)
-					var ix: int = p.mesh.surface_get_array_index_len(i)
-					t += (ix if ix > 0 else p.mesh.surface_get_array_len(i)) / 3
+					v += LodKit.verts(p.mesh, i)
+					t += LodKit.tris(p.mesh, i)
 			nv += v
 			nt += t
 			if p == part:
@@ -633,6 +654,26 @@ func show_stats() -> void:
 			lines.append("%s:  %d vertices, %d triangles" % [part.name, pv, pt])
 	view.stats = "\n".join(lines)
 	view.queue_redraw()
+
+
+## The mode drop-down (Object / Edit Mode) and, editing, the select modes (vertex / edge / face / auto) as
+## the mode is - ECurves' Edit mode (curve_tools.ec_edit), or a plain mesh's.
+func _sync_ec_mode() -> void:
+	if _mode_btn == null or not is_instance_valid(_mode_btn):
+		return
+	var ct = curve_tools
+	var editing: bool = (ct != null and ct.ec_edit) or mode == "edit"
+	var kind: int = ct.ec_kind if ct != null and ct.ec_edit else sel_kind
+	if _mode_btn is OptionButton:
+		(_mode_btn as OptionButton).select(1 if editing else 0)
+	else:
+		_mode_btn.set_pressed_no_signal(editing)
+	for i in _kind_btns.size():
+		(_kind_btns[i] as Button).visible = editing
+		(_kind_btns[i] as Button).set_pressed_no_signal(editing and kind == i)
+	if _auto_btn and is_instance_valid(_auto_btn):
+		_auto_btn.visible = editing
+		_auto_btn.set_pressed_no_signal(editing and kind == 3)
 
 
 func _update_ui() -> void:
@@ -651,14 +692,7 @@ func _update_ui() -> void:
 	_sync_gizmo()
 	if _mode_btn == null:
 		return
-	_mode_btn.icon = EditorIcons.get_icon("m_edit" if mode == "edit" else "m_object")
-	_mode_btn.set_pressed_no_signal(mode == "edit")
-	for i in 3:
-		(_kind_btns[i] as Button).disabled = mode != "edit"
-		(_kind_btns[i] as Button).set_pressed_no_signal(mode == "edit" and sel_kind == i)
-	if _auto_btn and is_instance_valid(_auto_btn):
-		_auto_btn.disabled = mode != "edit"
-		_auto_btn.set_pressed_no_signal(mode == "edit" and sel_kind == 3)
+	_sync_ec_mode()
 	for a in 3:
 		(_sym_btns[a] as Button).set_pressed_no_signal(sym[a])
 	_save_btn.disabled = not EditTarget.writable()
@@ -1072,6 +1106,8 @@ func _add_read_model(src: Node3D, res_path: String, at: Vector3) -> Node3D:
 		var ex = m.get_meta("extras", {})
 		if ex is Dictionary and ex.get("atrapos_curves") is Dictionary:
 			c.set_meta("curve_solid", ex["atrapos_curves"])
+			if ex.get("atrapos_ecurve") is Dictionary:
+				c.set_meta(ECurveKit.META, ECurveKit.unlean(ex["atrapos_ecurve"]))   # (made as it was: its finish too)
 		if c.has_meta("curve_solid") and m.skin:
 			c.set_meta("weight_src", m.mesh)   # (a stored skinned ECurve solid: its weights, put back when stored)
 			c.set_meta("ecurve_skin", m.skin)
@@ -1172,11 +1208,14 @@ func store_converted(b: Dictionary) -> void:
 				var ex1: Dictionary = (n0.get_meta("extras", {}) as Dictionary).duplicate() if n0.get_meta("extras", {}) is Dictionary else {}
 				ex1["atrapos_group"] = true
 				n0.set_meta("extras", ex1)
+		if variant == 0 and path.begins_with("res://") and not EditTarget.is_mod():
+			variant = ModelOverride.add(path)   # (stored as a new variant - the game's own file, a Blender export, never written over)
 		var ofile := _write_target(path)
 		var ocs: Array = curve_tools.to_json(curve_tools.curves)
 		var oh := [null]
 		var oid := WorkerThreadPool.add_task(func():
 			var ocjson := JSON.stringify({"curves": ocs}, "\t")   # (turned to text there: thousands of edges)
+			ModelLooks.strip(cp)   # (a copy: the ink's own material written)
 			var e := MeshIO.write(cp, ofile)
 			if e == OK:
 				var fa := FileAccess.open(ofile + ".curves.json", FileAccess.WRITE)

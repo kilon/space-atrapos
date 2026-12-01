@@ -19,6 +19,9 @@ func life_planet() -> CosmosPlanet:
 func fauna_of(pl: CosmosPlanet) -> Array:
 	if not _fauna.has(pl):
 		_fauna[pl] = CosmosFauna.design(pl.shape, int(pl.rec.get("seed", 1)), str(pl.rec.get("type", "rocky")))
+		for k: Dictionary in _fauna[pl]:
+			if not k.has("model"):
+				CreatureLook.start(k)   # (its species' model read on a worker now - ready when its first one comes)
 	return _fauna[pl]
 
 

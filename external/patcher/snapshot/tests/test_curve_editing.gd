@@ -415,7 +415,14 @@ func test_menu_icons_fold_and_no_twins() -> void:
 	m.hide()
 	await tree.process_frame
 	# what the menu has isn't on the bars and panels too
-	check(not ed._kind_btns[0].visible, "the vertex-select button: only in the menu")
+	ct.ec_edit = false
+	ed._sync_ec_mode()
+	check(not ed._kind_btns[0].visible, "the select modes: not on the bar in Object mode")
+	ct.ec_edit = true
+	ed._sync_ec_mode()
+	check(ed._kind_btns[0].visible, "on it in Edit mode (as in Blender's header)")
+	var kb := ed.find_child("KnifeButton", true, false) as Button
+	check(kb == null or not kb.visible, "the knife: only in the menu")
 	check(not (ct._panel_btns["tool_line"] as Button).visible, "the sketch tools: only in the menu")
 	check(not (ct._panel_btns["op_Extrude"][0] as Button).visible, "the solid tools: only in the menu")
 	await _done(ed)

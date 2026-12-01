@@ -27,6 +27,16 @@ func test_atrapos_sans_everywhere() -> void:
 	check(missing == "", "Atrapos Sans has every letter the game uses (missing: %s)" % missing)
 
 
+## Code (the code editors) in a typeface made for code - Hack, its licence beside it - the one exception.
+func test_code_in_a_code_typeface() -> void:
+	var t := NeonTheme.build()
+	check(t.get_font("font", "CodeEdit").resource_path == NeonTheme.CODE_FONT, "every code editor: Hack")
+	check(NeonTheme.code_bold_font().resource_path == NeonTheme.CODE_BOLD_FONT, "its bold")
+	var f := NeonTheme.code_font()
+	check(f.get_string_size("iiii").x == f.get_string_size("MMMM").x, "every character the same width (made for code)")
+	check(FileAccess.file_exists("res://assets/fonts/Hack-LICENSE.txt"), "its licence shipped with it")
+
+
 func test_helpers_never_under_14() -> void:
 	var m := Settings.MIN_FONT
 	check_eq(m, 14, "the smallest text size is 14 px")

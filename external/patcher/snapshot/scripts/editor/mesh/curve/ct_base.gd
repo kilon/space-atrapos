@@ -30,6 +30,12 @@ var ed: Control
 var layer: Control                 # (draws over the view)
 var curves: Array = []             # the model's curves (Dictionaries)
 var sel: Array = []                # selected curve indices, in the order picked
+## Object mode / Edit mode (Tab - as in Blender): in Object mode clicks pick whole solids; in Edit mode the
+## edited solids' (ec_parts - instance ids) vertices, edges or faces, by ec_kind (0 / 1 / 2 - keys 1 / 2 / 3;
+## 3: Auto - a click picks a vertex, again its edge, a face, the solid).
+var ec_edit := false
+var ec_kind := 0
+var ec_parts: Array = []
 var tool := ""                     # the sketching tool on ("" - none)
 var placed := PackedVector3Array() # the tool's points so far (model space)
 var cursor := Vector3.INF          # where the next point would go (snapped)
@@ -154,7 +160,7 @@ static func sample(c: Dictionary, per := 12) -> PackedVector3Array:
 		"circle":
 			if k.size() < 2:
 				return k.duplicate()
-			return circle_pts(k[0], k[0].distance_to(k[1]), c.get("n", Vector3.UP), k[1] - k[0], 64)
+			return circle_pts(k[0], k[0].distance_to(k[1]), c.get("n", Vector3.UP), k[1] - k[0], int(c.get("steps", 64)))   # (64 round - fewer when the curve says: a generator's tube)
 		"arc":
 			return arc3(k[0], k[2], k[1], 48) if k.size() >= 3 else k.duplicate()
 		"bezier":

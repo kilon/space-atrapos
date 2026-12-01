@@ -141,6 +141,12 @@ static var _body_font: Font
 
 const BODY_FONT := "res://assets/fonts/AtraposSans-Regular.ttf"
 const BOLD_FONT := "res://assets/fonts/AtraposSans-Bold.ttf"
+## Code (GDScript, shaders): Hack - a typeface made for code (0/O, 1/l/I, () set apart; every
+## character the same width) - the one exception to Atrapos Sans everywhere. assets/fonts/Hack-LICENSE.txt.
+const CODE_FONT := "res://assets/fonts/Hack-Regular.ttf"
+const CODE_BOLD_FONT := "res://assets/fonts/Hack-Bold.ttf"
+static var _code_font: Font
+static var _code_bold: Font
 
 
 ## A neon box (see NeonBox): cut corners, a light-to-dark gradient of its own
@@ -226,6 +232,23 @@ static func body_font() -> Font:
 	if _body_font == null:
 		_body_font = load(BODY_FONT)
 	return _body_font
+
+
+## Code's typeface (the code editors): Hack; what it lacks from Atrapos Sans.
+static func code_font() -> Font:
+	if _code_font == null:
+		var f: FontFile = load(CODE_FONT)
+		f.fallbacks = [body_font()]
+		_code_font = f
+	return _code_font
+
+
+static func code_bold_font() -> Font:
+	if _code_bold == null:
+		var f: FontFile = load(CODE_BOLD_FONT)
+		f.fallbacks = [heavy_font()]
+		_code_bold = f
+	return _code_bold
 
 
 ## Atrapos Sans has no italic: [i] text is the upright face slanted.
@@ -495,6 +518,7 @@ static func build() -> Theme:
 	t.set_color("font_color", "Label", TEXT)
 	t.set_color("font_outline_color", "Label", Color(0, 0, 0, 0.55))
 	t.set_color("default_color", "RichTextLabel", TEXT)
+	t.set_font("font", "CodeEdit", code_font())   # (every code editor: code's own typeface)
 	t.set_font("normal_font", "RichTextLabel", body_font())
 	t.set_font("bold_font", "RichTextLabel", heavy_font())
 	t.set_font("italics_font", "RichTextLabel", slanted(body_font()))

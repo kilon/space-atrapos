@@ -78,9 +78,12 @@ func _set_model(root: Node3D, res_path: String) -> void:
 			p.set_meta("mesh_shape", ex["atrapos_shape"])
 		if ex is Dictionary and ex.get("atrapos_curves") is Dictionary:
 			p.set_meta("curve_solid", ex["atrapos_curves"])
+			if ex.get("atrapos_ecurve") is Dictionary:
+				p.set_meta(ECurveKit.META, ECurveKit.unlean(ex["atrapos_ecurve"]))   # (made as it was saved: its finish too)
 			_ecurve_skin(p as MeshInstance3D)
 		if ex is Dictionary and bool(ex.get("morpheas_part", false)):
 			p.set_meta("morpheas_part", true)   # (a generator's part, saved: a plain mesh still)
+	ModelLooks.dress(res_path, model)   # (a model of the game's: in the materials the game dresses it in)
 	for g in model.get_children():   # (a generator's base, saved: its collection knows the generator again)
 		var gx = g.get_meta("extras", {})
 		if gx is Dictionary and gx.get("morpheas_base") is Dictionary:
@@ -115,7 +118,7 @@ func _set_model(root: Node3D, res_path: String) -> void:
 		var nv := 0
 		for p in ps:
 			for i in p.mesh.get_surface_count():
-				nv += p.mesh.surface_get_array_len(i)
+				nv += LodKit.verts(p.mesh, i)
 		_say("%s: %d solids, %d vertices." % [res_path, ps.size(), nv])
 	if host != null and host.has_method("model_opened"):
 		host.model_opened(res_path)   # (Morpheas: its recipe read - a generator's base rebuilt, the steps run)

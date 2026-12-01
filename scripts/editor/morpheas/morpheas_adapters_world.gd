@@ -1,10 +1,11 @@
 class_name MorpheasAdaptersWorld
 extends RefCounted
 ## Morpheas's adapters for the rest of the game's looks (MorpheasAdapters.all appends
-## list()): the walk-in interiors, the planets (their ground, seas, clouds, air, rings,
-## lakes and rivers, dug ground), the underwater life, the roads and landing fields,
-## the deposits and veins, the weather, the star, the gates, the loot, the building
-## kit, the empires' look board, the creatures' kit. The same contract as
+## list()): the dungeons and caves, the planets (their ground, seas, clouds, air, rings,
+## lakes and rivers, dug ground), the roads and landing fields, the deposits and
+## veins, the weather, the star, the gates, the loot, the building kit, the empires'
+## look board. (The animals' and the sea's bodies are models: the Models browser.)
+## The same contract as
 ## MorpheasAdapters' (its header): build(script, ctx) on a worker with the compiled copy
 ## of `source`, returning {surfaces, node, size, note}.
 ## Most sources are a look of their own (scripts/world/looks/<name>_look.gd, class
@@ -13,7 +14,6 @@ extends RefCounted
 ## uniforms) - harvest() turns a node the look builds into such surfaces.
 
 const PLANET_TYPES := ["ocean", "ice", "volcanic", "moon", "gas_giant"]
-const SEA_LIFE := ["kelp", "seagrass", "coral_branch", "coral_dome", "coral_fan", "sponge", "urchin", "fish", "ray", "eel", "jelly", "rock", "all"]
 const DIGS := ["pit", "trench", "tunnel"]
 
 
@@ -21,15 +21,6 @@ static func list() -> Array:
 	var emps := MorpheasAdapters.EMPIRES
 	return [
 		# --- Interiors ---
-		{"id": "hangar", "label": "Station ports", "category": "Interiors", "source": "res://scripts/world/looks/hangar_look.gd",
-			"about": "A station's port under its landing platform (HangarLook): the hall, the concourse, the rooms - services, bar, lounge, offices, stores - furnished, in the empire's look.",
-			"empires": emps, "params": [["pd", 160.0, 100.0, 260.0], ["pw", 350.0, 200.0, 520.0], ["cutaway", true]], "build": _hangar},
-		{"id": "ship_interior", "label": "Your ship's insides", "category": "Interiors", "source": "res://scripts/world/looks/ship_interior_look.gd",
-			"about": "Your ship's rooms (ShipInteriorLook): the bridge, the quarters, the loading bay, the tail's door and its ramp.",
-			"empires": [], "params": [["cutaway", true]], "build": _ship_interior},
-		{"id": "trader_interior", "label": "Traders' insides", "category": "Interiors", "source": "res://scripts/world/looks/trader_interior_look.gd",
-			"about": "A trader's rooms fitted to its hull (TraderInteriorLook): the hold, the quarters, the bridge - its hull a ghost round them.",
-			"empires": emps.filter(func(e): return e != "pirates"), "params": [["hull", "trader", ["trader", "freighter", "hauler"]], ["cutaway", true]], "build": _trader_interior},
 		{"id": "dungeon", "label": "Dungeons and caves", "category": "Interiors", "source": "res://scripts/world/looks/dungeon_look.gd",
 			"about": "A dungeon or a cave under the ground (DungeonLook) by its seed: its rooms, corridors, torches, the stairs, the chest.",
 			"empires": [], "params": [["style", "dungeon", ["dungeon", "cave"]], ["cutaway", true]], "build": _dungeon},
@@ -47,38 +38,17 @@ static func list() -> Array:
 		{"id": "voxels", "label": "Dug ground", "category": "Planets", "source": "res://scripts/world/looks/voxels_look.gd",
 			"about": "Carved ground as voxels (VoxelsLook: surface nets) - a pit, a trench, a tunnel - on a stand-in flat world.",
 			"empires": [], "params": [["dig", "pit", DIGS], ["r", 3.0, 1.0, 6.0]], "build": _voxels},
-		# --- Underwater ---
-		{"id": "sea_life", "label": "Sea life", "category": "Underwater", "source": "res://scripts/world/looks/underwater_look.gd",
-			"about": "A sea world's life (UnderwaterLook.design_of): kelp, sea grass, corals, sponges, urchins, boulders, fish, a ray, an eel, a jellyfish - or all of them.",
-			"empires": [], "params": [["kind", "all", SEA_LIFE]], "build": _sea_life},
 		# --- Roads, towns ---
 		{"id": "road", "label": "Roads", "category": "Roads", "source": "res://scripts/world/looks/road_look.gd",
 			"about": "A stretch of road draped on the ground (RoadLook.piece_mesh): earth with ruts, paved out of a city - on stand-in hills.",
 			"empires": [], "params": [["paved", 120.0, -1.0, 400.0], ["width", 4.4, 2.0, 8.0], ["hills", 6.0, 0.0, 30.0]], "build": _road},
-		{"id": "landing_field", "label": "Landing fields", "category": "Towns", "source": "res://scripts/world/looks/landing_field_look.gd",
-			"about": "A town's landing pads and control tower (LandingFieldLook): the empire's paint, hazard bands, roundels, lamps.",
-			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != "" and EmpireKit.LOOKS.has(str(k))), "params": [["kind", "city", ["city", "village"]]], "build": _landing},
-		{"id": "town_lamps", "label": "Town lamps", "category": "Towns", "source": "res://scripts/world/life/town_lamps.gd",
-			"about": "A town's street lamps (TownLamps.place) - each empire's lamp posts, lit by night.",
-			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != ""), "params": [["kind", "city", ["city", "village"]]], "build": _lamps},
-		# --- Building ---
-		{"id": "build_kit", "label": "Building pieces", "category": "Building", "source": "res://scripts/world/build/build_kit.gd",
-			"about": "The building kit's pieces (BuildKit.emit) - foundations, floors, walls, doors, windows, roofs, stairs - in a style and a tier; or all of them.",
-			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != ""), "params": [["piece", "all", ["all"] + BuildKit.PIECES.keys()], ["tier", 1.0, 0.0, 3.0]], "build": _build_kit},
 		# --- Space ---
 		{"id": "star", "label": "Stars", "category": "Space", "source": "res://scripts/world/looks/star_look.gd",
 			"about": "A system's star (StarLook): its boiling sphere and glows, in its kind's colours.",
 			"empires": [], "params": [["star", "yellow", Galaxy.STARS.keys()]], "build": _star},
-		{"id": "gate", "label": "Jump gates", "category": "Space", "source": "res://scripts/world/looks/gate_look.gd",
-			"about": "A jump gate (GateLook): the ring, its lit band in its owner's colour, its field, its pods.",
-			"empires": emps, "params": [], "build": _gate},
 		{"id": "empire_kit", "label": "Empire looks", "category": "Ships", "source": "res://scripts/world/models/empire_kit.gd",
 			"about": "An empire's look (EmpireKit, empire.gdshader): every zone's panel - paint, metals, lamps, screen, leather, cloth - its frieze, roundel, banner, a loft and crates.",
 			"empires": emps, "params": [["kind", "hull", ["hull", "station", "inside"]]], "build": _empire_kit},
-		# --- Fauna ---
-		{"id": "creature", "label": "Animals' kit", "category": "Fauna", "source": "res://scripts/world/looks/creature_look.gd",
-			"about": "The animals' kit (CreatureLook): a species built of shared parts - body, legs, head, horns, wings, tail - in its patterned skin.",
-			"empires": [], "params": [["species", "goat", CosmosFauna.SPECIES.keys().filter(func(k): return not (CosmosFauna.SPECIES[k][11] as Dictionary).has("model"))]], "build": _creature},
 		# --- Effects ---
 		{"id": "fx", "label": "Particle effects", "category": "Effects", "source": "res://scripts/world/fx/fx.gd",
 			"about": "A particle effect (Fx: data/effects.json's emitters - CPU particles) playing: a looping one on and on, a one-shot once a build (Reroll: again). Its numbers: Talos > Effects.",
@@ -86,14 +56,7 @@ static func list() -> Array:
 		{"id": "weather", "label": "Weather", "category": "Effects", "source": "res://scripts/world/looks/weather_look.gd",
 			"about": "What falls round you (WeatherLook): rain, snow, ash, the rain's splashes - GPU particles - and a storm's lightning bolt.",
 			"empires": [], "params": [["kind", "rain", ["rain", "snow", "ash", "splash", "lightning"]]], "build": _weather},
-		# --- Items ---
-		{"id": "loot", "label": "Loot pouch", "category": "Items", "source": "res://scripts/world/looks/loot_look.gd",
-			"about": "The pouch the dead drop (LootLook): a lathed leather sack tied with cord, a bronze clasp that glints.",
-			"empires": [], "params": [], "build": _loot},
 		# --- Minerals ---
-		{"id": "deposits", "label": "Mineral deposits", "category": "Minerals", "source": "res://scripts/world/looks/deposits_look.gd",
-			"about": "The outcrops on a world's ground (DepositsLook): a crystal cluster or an ore boulder, in its mineral's tint, metal and glow.",
-			"empires": [], "params": [["mineral", "iron_ore", CosmosDeposits.LOOK.keys()], ["size", 2.0, 0.5, 6.0]], "build": _deposit},
 		{"id": "veins", "label": "Mineral veins", "category": "Minerals", "source": "res://scripts/world/looks/veins_look.gd",
 			"about": "A vein's body under the ground (VeinsLook.body) as the scanner's hologram: a glass tube along each chain under a wire cage.",
 			"empires": [], "params": [["mineral", "copper_ore", CosmosDeposits.LOOK.keys()]], "build": _veins},
@@ -119,10 +82,12 @@ static func harvest(root: Node3D, out: Array = []) -> Array:
 			if mat == null:
 				mat = "plain"
 			var sf := {"material": mat, "xform": xf, "name": str(mi.name) + ("" if m.get_surface_count() == 1 else " %d" % i)}
-			if m.get_surface_count() == 1 and (m is PrimitiveMesh or m.surface_get_primitive_type(0) == Mesh.PRIMITIVE_TRIANGLES):
+			if mi.has_meta(ECurveKit.META):
+				sf["ecurve"] = mi.get_meta(ECurveKit.META)   # (an ECurve solid: its recipe - live in Morpheas)
+			if m.get_surface_count() == 1 and (m is PrimitiveMesh or LodKit.prim(m, 0) == Mesh.PRIMITIVE_TRIANGLES):
 				sf["mesh"] = m
 			else:
-				if m.surface_get_primitive_type(i) != Mesh.PRIMITIVE_TRIANGLES:
+				if LodKit.prim(m, i) != Mesh.PRIMITIVE_TRIANGLES:
 					continue
 				sf["arrays"] = m.surface_get_arrays(i)
 				sf["format"] = (m as ArrayMesh).surface_get_format(i) & _KEEP if m is ArrayMesh else 0
@@ -229,31 +194,6 @@ static func _emp(c: Dictionary) -> String:
 	return e if EmpireKit.LOOKS.has(e) else ""
 
 
-# --- Interiors ---------------------------------------------------------------------------
-
-static func _hangar(s: GDScript, c: Dictionary) -> Dictionary:
-	var emp := _emp(c)
-	var port: Object = s.call("build", int(c["seed"]), {"emp": emp, "pd": float(c["params"].get("pd", 160.0)), "pw": float(c["params"].get("pw", 350.0))})
-	var cut := float(s.get_script_constant_map().get("ROOM_H", 7.5)) - 0.1 if bool(c["params"].get("cutaway", true)) else -INF
-	var sf: Array = [{"arrays": _cut_mesh(port.get("mesh"), cut), "material": "inside:" + (emp if emp != "" else "minoa"), "name": "Port"}]
-	# (its windows: the panes CosmosHangar puts in, as one surface)
-	var v := PackedVector3Array()
-	var n := PackedVector3Array()
-	for g: Array in port.get("_glass"):
-		var mid: Vector3 = g[0]
-		var sz: Vector2 = g[1]
-		var ax := Vector3(0, 0, sz.x * 0.5) if int(g[2]) == 0 else Vector3(sz.x * 0.5, 0, 0)
-		var up := Vector3(0, sz.y * 0.5, 0)
-		var nr := Vector3.RIGHT if int(g[2]) == 0 else Vector3.BACK
-		for p in [mid - ax - up, mid + ax - up, mid + ax + up, mid - ax - up, mid + ax + up, mid - ax + up]:
-			v.append(p)
-			n.append(nr)
-	if not v.is_empty():
-		sf.append({"arrays": _arrays(v, n), "material": func(): return CosmosHangar._glass_mat(), "name": "Windows"})
-	var W := float(port.get("W"))
-	return {"surfaces": sf, "size": W * 0.8, "note": "%d rooms, %d terminals, %d seats" % [(port.get("rooms") as Array).size(), (port.get("terminals") as Array).size(), (port.get("seats") as Array).size()]}
-
-
 # --- Effects -----------------------------------------------------------------------------
 
 static func _weather(s: GDScript, c: Dictionary) -> Dictionary:
@@ -266,30 +206,7 @@ static func _weather(s: GDScript, c: Dictionary) -> Dictionary:
 	return {"node": root, "size": 4.0, "note": "%s falling round the camera (a box %d m across)" % [kind, int(float(s.get_script_constant_map().get("BOX", 26.0)) * 2.0)]}
 
 
-# --- Items -------------------------------------------------------------------------------
-
-static func _loot(s: GDScript, c: Dictionary) -> Dictionary:
-	var d: Dictionary = s.call("build", int(c["seed"]), c["params"])
-	return {"surfaces": [{"arrays": d["arrays"], "material": func(): return s.call("material"), "name": "Pouch"}], "size": 0.35}
-
-
 # --- Minerals ----------------------------------------------------------------------------
-
-static func _deposit(s: GDScript, c: Dictionary) -> Dictionary:
-	var mineral := str(c["params"].get("mineral", "iron_ore"))
-	var look: Array = CosmosDeposits.LOOK.get(mineral, CosmosDeposits.LOOK["iron_ore"])
-	var d: Dictionary = s.call("build", int(c["seed"]), c["params"])
-	var st: SurfaceTool = d["crystal" if look[3] else "ore"]
-	var size := float(c["params"].get("size", 2.0))
-	var shader: Shader = s.get_script_constant_map().get("SHADER")
-	var mat := func() -> Material:
-		var m := ShaderMaterial.new()
-		m.shader = shader
-		return m
-	return {"surfaces": [{"arrays": st.commit_to_arrays(), "material": mat, "scale": size,
-		"instance": {"tint": look[0], "metal": look[1], "glow": look[2]}, "name": "Crystals" if look[3] else "Ore"}], "size": size * 1.4,
-		"note": "%s: %s" % [mineral, "a crystal cluster" if look[3] else "an ore boulder"]}
-
 
 ## A flat ground of its own for the veins (the planet's radius `radius`, no relief).
 class FlatShape extends PlanetShape:
@@ -472,54 +389,7 @@ static func _round_ground(looks: Dictionary, r: float) -> Array:
 	return sf
 
 
-# --- Interiors (more) ---------------------------------------------------------------------
-
-static func _ship_interior(s: GDScript, c: Dictionary) -> Dictionary:
-	var d: Dictionary = s.call("build", int(c["seed"]), c["params"])
-	var k: Dictionary = s.get_script_constant_map()
-	var floor_y := float(k.get("FLOOR", -1.4))
-	var ramp: Array = k.get("RAMP", [3.0, 22.4, 6.6])
-	var aft: Array = (k.get("ROOMS", []) as Array).back()
-	var hinge := Transform3D(Basis.IDENTITY, Vector3(0, floor_y, float(ramp[1])))
-	var down := Transform3D(Basis(Vector3.RIGHT, 0.32), Vector3.ZERO)   # (the door let down, the ramp out on it)
-	var rooms: Array = d["rooms"]
-	if bool(c["params"].get("cutaway", true)):
-		rooms = cutaway(rooms, float(k.get("CEIL", 2.0)) - 0.1)
-	var sf: Array = [{"arrays": rooms, "material": "inside:minoa", "name": "Rooms"},
-		{"mesh": d["door"], "material": "hull:minoa", "xform": hinge * down, "name": "Door"},
-		{"mesh": d["plank"], "material": "hull:minoa", "xform": hinge * down * Transform3D(Basis.IDENTITY, Vector3(0, 0, float(aft[4]) - floor_y - 0.3)), "name": "Ramp"}]
-	return {"surfaces": sf, "size": 24.0, "note": "%d rooms" % (k.get("ROOMS", []) as Array).size()}
-
-
-static func _trader_interior(s: GDScript, c: Dictionary) -> Dictionary:
-	var emp := str(c["emp"]) if str(c["emp"]) != "" else Galaxy.HOME_EMPIRE
-	var ship := CosmosNpcShip.new()
-	ship.setup("trader", null, int(c["seed"]), emp, str(c["params"].get("hull", "trader")))
-	ship.call("_make_gear")
-	var hull := CosmosNpcInterior.hull_of(ship)
-	if hull == null or ship.get("_ramp") == null:
-		_drop(ship)
-		return {"error": "no hull to fit rooms in"}
-	var args := CosmosNpcInterior.args_of(ship, hull)
-	var out: Dictionary = s.call("build", int(c["seed"]), {"args": args})
-	var reach := float(ship.reach)
-	var hull_xf: Transform3D = args[1]
-	var hull_mesh: Mesh = hull.mesh
-	_drop(ship)
-	if out.is_empty():
-		return {"error": "this hull's too slight for any room"}
-	var ghost := func() -> Material:
-		var m := StandardMaterial3D.new()
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color = Color(0.6, 0.75, 0.9, 0.12)
-		m.cull_mode = BaseMaterial3D.CULL_FRONT   # (its inside faces only: the rooms seen through it)
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		return m
-	var cut := float(args[3]) + 2.3 if bool(c["params"].get("cutaway", true)) else -INF
-	return {"surfaces": [{"arrays": _cut_mesh(out["mesh"], cut), "material": "inside:" + emp, "name": "Rooms"},
-		{"mesh": hull_mesh, "material": ghost, "xform": hull_xf, "name": "Hull (ghost)"}],
-		"size": reach * 0.9, "note": "%d rooms: %s" % [(out["rooms"] as Array).size(), ", ".join((out["rooms"] as Array).map(func(r): return str(r[0])))]}
-
+# --- Interiors ---------------------------------------------------------------------------
 
 static func _dungeon(s: GDScript, c: Dictionary) -> Dictionary:
 	var style := str(c["params"].get("style", "dungeon"))
@@ -695,63 +565,6 @@ static func _voxels(s: GDScript, c: Dictionary) -> Dictionary:
 const FLORA_LOOK := {"land_low": Color(0.42, 0.36, 0.27), "land_mid": Color(0.36, 0.42, 0.24), "land_high": Color(0.4, 0.38, 0.35), "land_peak": Color(0.8, 0.8, 0.78)}
 
 
-# --- Underwater -------------------------------------------------------------------------
-
-static func _sea_life(s: GDScript, c: Dictionary) -> Dictionary:
-	var sh := PlanetShape.new()
-	sh.look = {"land_mid": Color(0.3, 0.45, 0.25), "land_low": Color(0.7, 0.65, 0.5)}
-	var dz: Dictionary = s.call("build", int(c["seed"]), {"shape": sh})
-	var want := str(c["params"].get("kind", "all"))
-	var k: Dictionary = s.get_script_constant_map()
-	var plants_sh: Shader = k.get("PLANTS")
-	var plant_mat := func() -> Material:
-		var m := ShaderMaterial.new()
-		m.shader = plants_sh
-		m.set_shader_parameter("current", Vector3(0.3, 0, 0))
-		return m
-	var items: Array = []   # [name, arrays, material, size, custom]
-	for p: Dictionary in dz["plants"]:
-		items.append([str(p["kind"]), p["arrays"], plant_mat, float(p["h"]), Color(0.5, 0.5, 0.5, 0.5)])
-	var i := 0
-	for f: Dictionary in dz["fish"]:
-		var sz := float(f["size"])
-		items.append(["fish" if i == 0 else "fish %d" % i, f["arrays"], func(): return s.call("life_material", 0, sz, 0.0), sz, Color(0.5, 0.5, 0.5, 0.3)])
-		i += 1
-	items.append(["ray", dz["ray"]["arrays"], func(): return s.call("life_material", 1, 1.0, 0.0), 2.0, null])
-	var eel_s := float(dz["eel"]["size"])
-	items.append(["eel", dz["eel"]["arrays"], func(): return s.call("life_material", 2, 1.0, 0.0), eel_s, null])
-	var jl := float(dz["jelly"]["size"])
-	items.append(["jelly", dz["jelly"]["arrays"], func(): return s.call("life_material", 3, jl, 0.0), jl * 2.0, Color(0.5, 0.5, 0.5, 0.3)])
-	var tone: Color = dz["rock_tone"]
-	var rock_sh: Shader = k.get("ROCK")
-	items.append(["rock", (s.call("rock_mesh") as Mesh).surface_get_arrays(0), func() -> Material:
-		var m := ShaderMaterial.new()
-		m.shader = rock_sh
-		m.set_shader_parameter("tone", tone)
-		return m, 1.4, Color(0.5, 0.5, 0.5, 0.5)])
-	var sf: Array = []
-	var x := 0.0
-	for it: Array in items:
-		var nm := str(it[0])
-		if want != "all" and not nm.begins_with(want):
-			continue
-		var sz := float(it[3])
-		var e := {"arrays": it[1], "material": it[2], "name": nm}
-		if want == "all":
-			e["xform"] = Transform3D(Basis.IDENTITY, Vector3(x + sz * 0.5, 0, 0))
-			x += maxf(sz, 1.0) + 0.8
-		if it[4] != null:
-			e["custom"] = it[4]
-		sf.append(e)
-	if sf.is_empty():
-		return {"error": "no %s in this sea" % want}
-	if want == "all":   # (the row centred)
-		for e: Dictionary in sf:
-			e["xform"] = (e["xform"] as Transform3D).translated(Vector3(-x * 0.5, 0, 0))
-	return {"surfaces": sf, "size": (maxf(x * 0.3, 3.0) if want == "all" else maxf(float(items.filter(func(it): return str(it[0]).begins_with(want))[0][3]), 0.5)),
-		"note": "%d kinds of plants, 3 of fish, a ray, an eel, a jellyfish" % (dz["plants"] as Array).size()}
-
-
 # --- Roads, towns -----------------------------------------------------------------------
 
 ## A ground of its own for the roads: gentle hills `hills` m high.
@@ -796,65 +609,6 @@ static func _road(s: GDScript, c: Dictionary) -> Dictionary:
 		"size": length * 0.4, "note": "%d m, paved %s" % [int(length), ("the first %d m" % int(paved)) if paved >= 0.0 else "nowhere"]}
 
 
-static func _landing(s: GDScript, c: Dictionary) -> Dictionary:
-	var emp := str(c["emp"])
-	var kind := str(c["params"].get("kind", "city"))
-	var seed := absi(int(c["seed"]))
-	if kind == "village" and (seed / 7) % 2 == 0:
-		seed += 7   # (a village with its pad: seed / 7 odd - CosmosLandingField.pads_of)
-	var site := {"kind": kind, "seed": seed, "r": 420.0, "empire": emp}
-	var d: Dictionary = s.call("build", seed, {"site": site})
-	var sf: Array = [{"arrays": d["deck"], "material": "hull:" + emp, "name": "Pads"}]
-	var la: Array = d["lamps"]
-	if la[Mesh.ARRAY_VERTEX] != null and not (la[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
-		sf.append({"arrays": la, "material": func(): return CosmosTown.material(emp), "instance": {"lamp_lit": 1.0}, "name": "Lamps"})
-	if (d["deck"][Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
-		return {"error": "no pads on this town's ground (another seed)"}
-	var box := AABB((d["deck"][Mesh.ARRAY_VERTEX] as PackedVector3Array)[0], Vector3.ZERO)
-	for p: Vector3 in d["deck"][Mesh.ARRAY_VERTEX]:
-		box = box.expand(p)
-	for e: Dictionary in sf:
-		e["xform"] = Transform3D(Basis.IDENTITY, -box.get_center() * Vector3(1, 0, 1))
-	return {"surfaces": sf, "size": box.size.length() * 0.45, "note": "%d pads%s" % [CosmosLandingField.pads_of(site).size(), ", a control tower" if CosmosLandingField.tower_of(site) != null else ""]}
-
-
-static func _lamps(s: GDScript, c: Dictionary) -> Dictionary:
-	var emp := str(c["emp"])
-	var kind := str(c["params"].get("kind", "city"))
-	var b := CosmosTown.Builder.new()
-	b.rng.seed = int(c["seed"])
-	b.emp = emp
-	b.taper = float((CosmosTown.LOOKS.get(emp, CosmosTown.LOOKS[""]) as Array)[12])
-	s.call("place", b, kind, emp)
-	if b.verts.is_empty():
-		return {"error": "no lamps"}
-	var arr := _arrays(b.verts, b.norms, b.cols, b.idx)
-	var half: float = CosmosTown.layout(kind)["half"]
-	return {"surfaces": [{"arrays": arr, "material": func(): return CosmosTown.material(emp), "instance": {"lamp_lit": 1.0}, "name": "Lamps"}],
-		"size": half, "note": "lit (as by night)"}
-
-
-# --- Building ---------------------------------------------------------------------------
-
-static func _build_kit(s: GDScript, c: Dictionary) -> Dictionary:
-	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
-	var tier := clampi(int(c["params"].get("tier", 1.0)), 0, 3)
-	var want := str(c["params"].get("piece", "all"))
-	var ids: Array = BuildKit.PIECES.keys() if want == "all" else [want]
-	var b := CosmosTown.Builder.new()
-	var cols := ceili(sqrt(float(ids.size())))
-	var gap := 9.0
-	var i := 0
-	for id in ids:
-		var at := Vector3((i % cols) * gap - (cols - 1) * gap * 0.5, 0.0, (i / cols) * gap - (cols - 1) * gap * 0.5) if ids.size() > 1 else Vector3.ZERO
-		s.call("emit", b, {"t": id, "s": emp, "m": tier, "p": [at.x, 0.0, at.z]}, false, true)
-		i += 1
-	if b.verts.is_empty():
-		return {"error": "%s made no faces" % want}
-	return {"surfaces": [{"arrays": _arrays(b.verts, b.norms, b.cols, b.idx), "material": func(): return CosmosTown.material(emp, true), "name": "Pieces" if ids.size() > 1 else want}],
-		"size": (cols * gap * 0.6) if ids.size() > 1 else 5.0, "note": "%d piece(s), %s, tier %s" % [ids.size(), emp, str(tier)]}
-
-
 # --- Space ------------------------------------------------------------------------------
 
 static func _star(s: GDScript, c: Dictionary) -> Dictionary:
@@ -867,37 +621,18 @@ static func _star(s: GDScript, c: Dictionary) -> Dictionary:
 	return {"surfaces": sf, "size": radius * 1.6, "note": "%s, radius %d m" % [str(t["name"]), int(radius)]}
 
 
-static func _gate(s: GDScript, c: Dictionary) -> Dictionary:
-	var emp := str(c["emp"])
-	var accent: Color = Galaxy.empire_color(emp) if emp != "" else Color(0.6, 0.8, 1.0)
-	var root: Node3D = s.call("build", int(c["seed"]), {"accent": accent, "noise": Cosmos.noise_ready()})
-	var sf := harvest(root)
-	_drop(root)
-	return {"surfaces": sf, "size": float(s.get_script_constant_map().get("RADIUS", 320.0)) * 1.2}
-
-
 static func _empire_kit(s: GDScript, c: Dictionary) -> Dictionary:
 	var emp := _emp(c)
 	var kind := str(c["params"].get("kind", "hull"))
 	var d: Dictionary = s.call("build", int(c["seed"]), c["params"])
-	return {"surfaces": [{"arrays": d["arrays"], "material": func(): return s.call("mat", kind, emp if emp != "" else "minoa"), "name": "Board"}], "size": 11.0,
+	var sf: Array = [{"arrays": d["arrays"], "material": func(): return s.call("mat", kind, emp if emp != "" else "minoa"), "name": "Board"}]
+	if d.has("glass"):
+		sf.append({"arrays": d["glass"], "material": func(): return s.call("glass"), "name": "Glass"})
+	return {"surfaces": sf, "size": float(s.get_script_constant_map().get("PANEL_W", 1.6)) * 7.0,
 		"note": "%s's look, its %s material" % [emp if emp != "" else "the independents", kind]}
 
 
-# --- Fauna, effects ---------------------------------------------------------------------
-
-static func _creature(s: GDScript, c: Dictionary) -> Dictionary:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = int(c["seed"])
-	var id := str(c["params"].get("species", "goat"))
-	var k := CosmosFauna.species(id, rng)
-	if str(k.get("model", "")) != "":
-		return {"error": "the %s has a model of its own (its own entry)" % id}
-	var root: Node3D = s.call("build", int(c["seed"]), {"kind": k})
-	var sf := harvest(root)
-	_drop(root)
-	return {"surfaces": sf, "size": maxf(2.0, float(k.get("size", 1.0)) * 2.0), "note": str(k.get("name", id))}
-
+# --- Effects ---------------------------------------------------------------------
 
 static func _fx(s: GDScript, c: Dictionary) -> Dictionary:
 	var fx: Node3D = s.new()

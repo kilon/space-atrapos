@@ -337,6 +337,8 @@ func _exit_tree() -> void:
 	if _save_queued:  # quitting right after moving a slider
 		save_settings()
 	Icons.wait_all()   # (painting tasks still running at exit: waited for)
+	ECurveKit.wait_all()   # (the looks' ECurve meshes warmed on workers - a task never waited for aborts the quit)
+	FaunaModels.wait_all()   # (the animals' and the sea's models read on workers)
 
 
 # --- Display ---------------------------------------------------------------------

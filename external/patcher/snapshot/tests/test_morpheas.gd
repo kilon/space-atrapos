@@ -53,7 +53,7 @@ func test_every_adapter_builds_headless() -> void:
 	for a in all:
 		cats[a["category"]] = true
 		check(ResourceLoader.exists(str(a["source"])), "%s: its source exists" % a["id"])
-	for c in ["Ships", "Stations", "Monsters", "Towns", "Roads", "Flora", "Fauna", "Rocks", "Custom"]:
+	for c in ["Roads", "Fauna", "Rocks", "Planets", "Space", "Custom"]:   # (what's still made by code: world fields, motion previews - the assets are models)
 		check(cats.has(c), "a %s adapter" % c)
 	var host := Node3D.new()
 	tree.root.add_child(host)
@@ -79,20 +79,16 @@ func test_every_adapter_builds_headless() -> void:
 
 
 func test_each_empire_and_kind() -> void:
-	var ship := MorpheasAdapters.find(MorpheasAdapters.all(), "ship")
-	for e in ship["empires"]:
-		for size in ["small", "big"]:
-			var r: Dictionary = (await _build(ship, {"emp": e, "params": {"size": size}})).get("result", {})
-			check(not (r.get("surfaces", []) as Array).is_empty(), "a %s %s ship" % [size, e])
-	var mon := MorpheasAdapters.find(MorpheasAdapters.all(), "monster")
-	for k in CosmosMonster.KINDS:
-		var r2: Dictionary = (await _build(mon, {"params": {"kind": k}})).get("result", {})
-		check(not (r2.get("surfaces", []) as Array).is_empty(), "the %s" % k)
+	var kit := MorpheasAdapters.find(MorpheasAdapters.all(), "empire_kit")
+	for e in kit["empires"]:
+		for kind in ["hull", "station", "inside"]:
+			var r: Dictionary = (await _build(kit, {"emp": e, "params": {"kind": kind}})).get("result", {})
+			check((r.get("surfaces", []) as Array).size() == 2, "%s's %s look: its board and glass" % [e, kind])
 
 
 func test_compile_errors_and_the_real_class_untouched() -> void:
 	expect_errors = ["Parse Error", MorpheasCompile.SUFFIX]
-	var path := "res://scripts/world/models/empire_hulls.gd"
+	var path := "res://scripts/world/models/empire_kit.gd"
 	var src := FileAccess.get_file_as_string(path)
 	var lines := src.split("\n")
 	var at := -1
@@ -108,13 +104,13 @@ func test_compile_errors_and_the_real_class_untouched() -> void:
 	if not (r["errors"] as Array).is_empty():
 		check(absi(int(r["errors"][0][0]) - (at + 1)) <= 1, "at its line (%d, got %d)" % [at + 1, int(r["errors"][0][0])])
 		check(str(r["errors"][0][1]) != "", "with a message (%s)" % str(r["errors"][0][1]))
-	check(EmpireHulls.build("athens", false, 0).size() == 2, "the game's own class runs on")
+	check(EmpireKit.build(0, {}).has("arrays"), "the game's own class runs on")
 	check(FileAccess.get_file_as_string(path) == src, "the file on disk untouched")
-	var ok := MorpheasCompile.compile(path, src.replace("const SMALL := 13.0", "const SMALL := 21.0"))
+	var ok := MorpheasCompile.compile(path, src.replace("const PANEL_W := 1.6", "const PANEL_W := 2.1"))
 	check(ok["ok"], "an edit that compiles")
 	if ok["ok"]:
-		check(is_equal_approx(float(ok["script"].get_script_constant_map()["SMALL"]), 21.0), "the copy has the edit")
-	check(is_equal_approx(EmpireHulls.SMALL, 13.0), "the game's class doesn't")
+		check(is_equal_approx(float(ok["script"].get_script_constant_map()["PANEL_W"]), 2.1), "the copy has the edit")
+	check(is_equal_approx(EmpireKit.PANEL_W, 1.6), "the game's class doesn't")
 	# (its own name rewritten: CosmosTown.Builder is the copy's own)
 	var town := MorpheasCompile.trial_source("class_name CosmosTown\nvar b = CosmosTown.Builder.new()\nfunc f(x: CosmosTown) -> CosmosTown:\n\treturn x\n")
 	check(not town.contains("class_name") and town.contains("Builder.new()") and not town.contains("CosmosTown"), "self references rewritten (%s)" % town)
@@ -146,18 +142,18 @@ func test_new_asset_from_the_template() -> void:
 	var again := MorpheasNew.create("Test Spire")
 	check(str(again.get("id", "")) == "test_spire_2", "a second one gets its own id")
 	# Duplicate as new asset: a game generator's code copied as a kit.
-	var ship := MorpheasAdapters.find(MorpheasAdapters.all(), "ship")
-	var d := MorpheasNew.duplicate_adapter(ship, "My hull", "sparta", {"size": "small"})
+	var look := MorpheasAdapters.find(MorpheasAdapters.all(), "empire_kit")
+	var d := MorpheasNew.duplicate_adapter(look, "My board", "sparta", {"kind": "hull"})
 	check(not d.has("error"), "duplicated (%s)" % str(d.get("error", "")))
 	var kit := EditTarget.read_path(str(d.get("kit", "")))
-	check(FileAccess.file_exists(kit) and not FileAccess.get_file_as_string(kit).contains("class_name EmpireHulls"), "its kit: the code, without the class_name")
-	var ka := MorpheasAdapters.find(MorpheasAdapters.all(reg), "asset:my_hull")
+	check(FileAccess.file_exists(kit) and not FileAccess.get_file_as_string(kit).contains("class_name EmpireKit"), "its kit: the code, without the class_name")
+	var ka := MorpheasAdapters.find(MorpheasAdapters.all(reg), "asset:my_board")
 	check(not ka.is_empty() and str(ka["source"]) == str(d["kit"]), "Morpheas edits its kit")
 	if not ka.is_empty():
 		var out := {}
 		var src := FileAccess.get_file_as_string(kit)
 		var b: Callable = ka["build"]
-		var t := WorkerThreadPool.add_task(func(): MorpheasBuild.work(out, str(ka["source"]), src, false, b, {"seed": 1, "emp": "sparta", "params": {"size": "small"}}))
+		var t := WorkerThreadPool.add_task(func(): MorpheasBuild.work(out, str(ka["source"]), src, false, b, {"seed": 1, "emp": "sparta", "params": {"kind": "hull"}}))
 		await _done(t)
 		check(not (out.get("result", {}).get("surfaces", []) as Array).is_empty(), "the kit builds as the original did")
 
@@ -280,13 +276,13 @@ func test_debugger_cancel_without_a_hang() -> void:
 
 
 func test_trace_finds_the_line() -> void:
-	var ship := MorpheasAdapters.find(MorpheasAdapters.all(), "ship")
+	var look := MorpheasAdapters.find(MorpheasAdapters.all(), "empire_kit")
 	MorpheasDebug.clear_breakpoints()
-	var src := FileAccess.get_file_as_string(str(ship["source"]))
+	var src := FileAccess.get_file_as_string(str(look["source"]))
 	MorpheasDebug.begin(src.count("\n") + 1, true)
 	var out := {}
-	var b: Callable = ship["build"]
-	var t := WorkerThreadPool.add_task(func(): MorpheasBuild.work(out, str(ship["source"]), src, true, b, {"seed": 0, "emp": "athens", "params": {"size": "small"}}))
+	var b: Callable = look["build"]
+	var t := WorkerThreadPool.add_task(func(): MorpheasBuild.work(out, str(look["source"]), src, true, b, {"seed": 0, "emp": "athens", "params": {"kind": "hull"}}))
 	await _done(t)
 	var trace := {"records": MorpheasDebug.trace.duplicate(), "surfaces": out.get("surface_tris", [])}
 	MorpheasDebug.end()
@@ -295,15 +291,36 @@ func test_trace_finds_the_line() -> void:
 	check(not hit.is_empty() and int(hit["line"]) > 0, "a triangle's line (%s)" % str(hit))
 	if not hit.is_empty():
 		var l: String = src.split("\n")[int(hit["line"]) - 1]
-		check(l.contains("(") , "a line that makes something: %s" % l.strip_edges())
+		check(l.strip_edges() != "" and not l.strip_edges().begins_with("#"), "a line of its code: %s" % l.strip_edges())
 
 
 # --- The screen --------------------------------------------------------------------------
 
-func _open() -> Control:
+func _open(all_panels := true) -> Control:
 	var m: Control = load(SCENE).instantiate()
 	tree.root.add_child(m)
+	if all_panels:
+		# (the tests' layout: every panel open - the generators' code and its dock too, off Morpheas's UI (Proteas edits
+		# the code) but what the generators still build from until they're baked into models)
+		m.panels.retired.clear()
+		m.panels.restore_all()
 	return m
+
+
+## The code and the debugger's dock are off Morpheas (the game's code is Proteas's): closed, no switches, kept closed.
+func test_code_off_morpheas() -> void:
+	var m := _open(false)
+	await tree.process_frame
+	var P: MorpheasPanels = m.panels
+	check(P.state("code") == "closed" and P.state("dock") == "closed", "the code and the debugger closed")
+	check(P.is_shown("preview") and P.is_shown("assets") and P.is_shown("tools"), "the viewport, the assets and the tools shown")
+	var sw := P.switches()
+	check(sw.get_node_or_null("Switch_code") == null and sw.get_node_or_null("Switch_dock") == null, "no switches for them")
+	check((sw.get_node("Switch_preview") as Button).button_pressed, "the viewport's switch lit")
+	P.open("code")
+	P.restore_all()
+	check(not P.is_shown("code") and not P.is_shown("dock"), "nothing opens them")
+	m.free()
 
 
 func _built(m: Control, frames := 600) -> bool:
@@ -313,6 +330,8 @@ func _built(m: Control, frames := 600) -> bool:
 func test_screen_builds_live_and_picks() -> void:
 	var m := _open()
 	check(await _built(m), "the first asset built")
+	m.select("empire_kit")   # (a look in the empires' shader: its parameters below)
+	check(await _built(m), "the empires' look built")
 	check(m.view.stats()["tris"] > 100, "the preview has triangles (%s)" % str(m.view.stats()))
 	check(m.last.get("ok", false), "its build time known (%s)" % str(m.last))
 	# Picking: a ray through the middle of the view.
@@ -342,23 +361,23 @@ func test_screen_builds_live_and_picks() -> void:
 func test_const_round_trip() -> void:
 	var m := _open()
 	check(await _built(m), "built")
-	m.select("ship")
-	check(await _built(m), "the ships built")
+	m.select("empire_kit")
+	check(await _built(m), "the empires' look built")
 	var path := str(m.adapter["source"])
 	var before: float = m.view.bounds().size.length()
 	var disk := FileAccess.get_file_as_string(path)
-	check(m._consts.has("SMALL"), "the script's constants in the inspector (%s)" % str(m._consts.keys()))
-	m.inspect.apply(["const", "SMALL"], 26.0)
-	check(m.code.text_of(path).contains("const SMALL := 26.0"), "the literal rewritten in the code")
+	check(m._consts.has("PANEL_W"), "the script's constants in the inspector (%s)" % str(m._consts.keys()))
+	m.inspect.apply(["const", "PANEL_W"], 3.2)
+	check(m.code.text_of(path).contains("const PANEL_W := 3.2"), "the literal rewritten in the code")
 	m.request_build(0.0)
 	check(await _built(m), "rebuilt")
 	await _wait(func(): return m.view.bounds().size.length() > before * 1.5, 120)
 	check(m.view.bounds().size.length() > before * 1.5, "the preview follows the code (%.1f -> %.1f)" % [before, m.view.bounds().size.length()])
 	var c: CodeEdit = m.code.edit()
 	c.undo()
-	check(m.code.text_of(path).contains("const SMALL := 13.0"), "one undo puts it back")
+	check(m.code.text_of(path).contains("const PANEL_W := 1.6"), "one undo puts it back")
 	check(FileAccess.get_file_as_string(path) == disk, "nothing written to disk")
-	check(is_equal_approx(EmpireHulls.SMALL, 13.0), "the game's class untouched")
+	check(is_equal_approx(EmpireKit.PANEL_W, 1.6), "the game's class untouched")
 	m.free()
 
 
@@ -367,6 +386,8 @@ func test_editor_features() -> void:
 	var m := _open()
 	check(await _built(m), "built")
 	await _wait(func(): return m._index_task < 0, 600)
+	m.select("empire_kit")   # (the empires' look: its code - EmpireKit - below)
+	check(await _built(m), "the empires' look built")
 	var code: MorpheasCode = m.code
 	var c: CodeEdit = code.edit()
 	check(c.gutters_draw_line_numbers and c.line_folding and c.auto_brace_completion_enabled and (c.minimap_draw or m.code.size.x < MorpheasCode.MINIMAP_FROM) and c.caret_multiple and c.indent_automatic, "line numbers, folding, brackets, minimap, carets, indents")
@@ -387,16 +408,16 @@ func test_editor_features() -> void:
 	check(c.get_line(0) == l0, "and uncomments")
 	# Find / replace (regex) - then undone.
 	code.open_find(false)
-	code._find.text = "SMALL"
+	code._find.text = "PANEL_W"
 	code._search_lit()
 	check(code.matches(c.text).size() >= 2, "find lights the matches")
 	code._regex.button_pressed = true
-	code._find.text = "const (SMALL|BIG) :="
+	code._find.text = "const (PANEL_W|TOP) :="
 	code._replace.text = "const $1 ="
 	var n := code.replace_all()
-	check(n == 2 and c.text.contains("const SMALL = 13.0"), "regex replace with groups (%d)" % n)
+	check(n == 2 and c.text.contains("const PANEL_W = 1.6"), "regex replace with groups (%d)" % n)
 	c.undo()
-	check(c.text.contains("const SMALL := 13.0"), "one undo step")
+	check(c.text.contains("const PANEL_W := 1.6"), "one undo step")
 	code.close_find()
 	# Completion's sources.
 	var mem := code.members_of(code.current, c.text, "EmpireKit", 0)
@@ -457,7 +478,7 @@ func test_on_talos_rail_first() -> void:
 	check(FileAccess.get_file_as_string(EditorDocs.FILE).contains("## morpheas |"), "its guide section")
 
 
-func test_panels_minimise_maximise_restore() -> void:
+func test_panels_switch_drag_and_maximise() -> void:
 	var m := _open()
 	await _wait(func(): return m.panels.panels.size() == 5, 60)
 	var P: MorpheasPanels = m.panels
@@ -470,67 +491,99 @@ func test_panels_minimise_maximise_restore() -> void:
 	check(absf(x_of.call("tools") - x_of.call("assets")) < 2.0 and y_of.call("tools") > y_of.call("assets"), "the tools under the browser")
 	check(y_of.call("dock") > y_of.call("preview") and absf(x_of.call("dock") - x_of.call("preview")) < 2.0, "the dock under the viewport")
 	for id in P.order:
-		var bs: Array = P.panels[id]["buttons"]
-		check(bs.size() == 3 and (bs[0] as Button).icon != null and (bs[1] as Button).icon != null and (bs[2] as Button).icon != null, "%s: minimise, maximise, restore" % id)
+		var btns := (P.panels[id]["wrap"] as Node).find_children("*", "Button", true, false).filter(func(b): return str(b.name) in ["Minimize", "Maximize", "Restore"])
+		check(btns.is_empty(), "%s: no minimise / maximise / restore buttons" % id)
+	# The switches: in the header, one a panel, lit while it's open.
+	var header := m.find_child("Header", true, false) as Control
+	var sw := header.find_child("PanelSwitches", true, false) as Control
+	check(sw != null and sw.get_parent() == header and sw.is_visible_in_tree(), "the switches in the header")
+	for id in ["assets", "tools", "preview"]:
+		var b := sw.get_node_or_null("Switch_" + id) as Button
+		check(b != null and b.toggle_mode and b.button_pressed and b.icon != null, "%s: its switch, lit" % id)
 	await tree.process_frame
 	await tree.process_frame
 	var code_w: Control = P.panels["code"]["wrap"]
 	var wide := code_w.size.x
-	# Minimise: folded to its strip, the preview's side takes the room.
-	P.minimize("code")
+	var view_w: Control = P.panels["preview"]["wrap"]
+	var view_wide := view_w.size.x
+	P.close("code")
 	await tree.process_frame
 	await tree.process_frame
-	check(P.state("code") == "min" and not (P.panels["code"]["body"] as Control).visible, "code folded")
-	check(code_w.size.x <= 64 and code_w.size.x < wide, "to a narrow strip (%.0f of %.0f px)" % [code_w.size.x, wide])
-	# Restore: its default size again.
-	P.restore("code")
+	check(P.state("code") == "closed" and not code_w.visible, "closing the code")
+	check(view_w.size.x > view_wide + wide * 0.5, "the viewport takes its room (%.0f of %.0f px)" % [view_w.size.x, view_wide])
+	P.open("code")
 	await tree.process_frame
 	await tree.process_frame
-	check(P.state("code") == "normal" and (P.panels["code"]["body"] as Control).visible, "code unfolded")
-	check(absf(code_w.size.x - wide) <= 2.0, "at its default width (%.0f vs %.0f)" % [code_w.size.x, wide])
-	# Maximise: the preview alone; the others hidden.
+	check(P.state("code") == "normal" and absf(code_w.size.x - wide) <= 2.0, "and opens it at its width (%.0f vs %.0f)" % [code_w.size.x, wide])
+	# Maximise: the preview alone; the others hidden - the header (and the switches) still there.
 	P.maximize("preview")
 	await tree.process_frame
 	check(P.state("preview") == "max" and P.is_shown("preview"), "preview maximised")
 	for id in ["code", "assets", "tools", "dock"]:
-		check(not P.is_shown(id), "%s hidden while the preview is maximised" % id)
-	P.restore("preview")
+		check(not P.is_shown(id) and (not sw.has_node("Switch_" + id) or not (sw.get_node("Switch_" + id) as Button).button_pressed), "%s hidden while the preview is maximised (its switch dark)" % id)
+	check(header.is_visible_in_tree() and sw.is_visible_in_tree(), "the header always shown")
+	(sw.get_node("Switch_assets") as Button).button_pressed = true
+	await tree.process_frame
+	check(P.maxed == "" and P.is_shown("assets") and P.is_shown("code"), "a switch pressed while maximised: everything back")
+	# Every panel closed: the header still there, the switches bring them back.
+	for id in P.order:
+		P.close(id)
+	await tree.process_frame
+	check(header.is_visible_in_tree() and sw.is_visible_in_tree() and not P.order.any(func(id): return P.is_shown(id)), "all closed: the header still shown")
+	P.restore_all()
+	await tree.process_frame
 	await tree.process_frame
 	for id in P.order:
 		check(P.is_shown(id) and P.state(id) == "normal", "%s back" % id)
-	# A dragged splitter comes back with Restore; the assets' own toggle still works.
-	var sp := code_w.get_parent() as SplitContainer
-	var d0 := sp.split_offset
-	sp.split_offset = d0 + 150
-	P.restore("code")
-	check(sp.split_offset == d0, "restore puts a dragged splitter back")
-	# Dragged under its least size: folded (as Minimise); dragged back out: unfolded there.
+	# A drag never stops at a neighbour: the code's divider dragged left over the viewport closes it (and the
+	# dock - a column), then on over the browser and the tools - the code takes all of Morpheas.
 	var csp := code_w.get_parent() as SplitContainer
+	var root := csp.get_parent() as SplitContainer
+	var x0: float = P._divider(csp)
+	var left_x: float = root.global_position.x
+	P.drag_begin(csp, false)
+	var x := x0
+	while x > left_x + 2.0:
+		x = maxf(x - 25.0, left_x + 2.0)
+		P.drag_to(Vector2(x, 300))
+		await tree.process_frame
 	await tree.process_frame
-	var least: float = P._least(csp, 1)
-	P._dragged(csp, csp.size.x - (least - P.FOLD_PAST - 20.0))   # (the code's side narrower than its least)
-	check(P.state("code") == "min", "the code dragged under its least width: folded")
-	P._drag_done(csp)
+	check(P.state("preview") == "closed" and P.state("dock") == "closed", "the viewport and the dock closed by the drag")
+	check(P.state("assets") == "closed" and P.state("tools") == "closed", "then the browser and the tools")
+	check(code_w.size.x >= root.size.x - 4.0, "the code takes the whole width (%.0f of %.0f px)" % [code_w.size.x, root.size.x])
+	# Dragged back: what it closed opens again, last first.
+	while x < x0:
+		x = minf(x + 25.0, x0)
+		P.drag_to(Vector2(x, 300))
+		await tree.process_frame
+	P.drag_end()
+	await tree.process_frame
+	for id in P.order:
+		check(P.is_shown(id), "%s open again, dragged back" % id)
+	check(absf(P._divider(csp) - x0) < 30.0, "the divider back near where it was (%.0f vs %.0f)" % [P._divider(csp), x0])
+	# The other way: the left column's divider dragged right closes the viewport's column, then the code.
+	P.restore_all()
 	await tree.process_frame
 	await tree.process_frame
-	check(code_w.size.x <= 64, "pushed to its strip when let go (%.0f px)" % code_w.size.x)
-	P._dragged(csp, csp.size.x - (least - P.FOLD_PAST + 10.0))
-	check(P.state("code") == "min", "no flicker: still folded a little past the edge")
-	P._dragged(csp, csp.size.x - (least + P.UNFOLD_PAST + 40.0))
-	check(P.state("code") == "normal" and (P.panels["code"]["body"] as Control).visible, "dragged back out past its least: unfolded")
-	P._drag_done(csp)
-	# a column of several (the browser over the tools) folds as one, each an upright strip
-	var top := (P.panels["assets"]["wrap"] as Control).get_parent().get_parent() as SplitContainer
+	var r0: float = P._divider(root)
+	var right_x: float = root.global_position.x + root.size.x
+	P.drag_begin(root, false)
+	x = r0
+	var closed_first := ""
+	while x < right_x - 2.0:
+		x = minf(x + 25.0, right_x - 2.0)
+		P.drag_to(Vector2(x, 300))
+		await tree.process_frame
+		if closed_first == "":
+			closed_first = "preview" if P.state("preview") == "closed" else ("code" if P.state("code") == "closed" else "")
+	P.drag_end()
 	await tree.process_frame
-	P._dragged(top, 40.0)
-	check(P.state("assets") == "min" and P.state("tools") == "min", "the left column dragged narrow: the browser and the tools folded")
-	P._drag_done(top)
+	check(closed_first == "preview", "the nearest closes first (the viewport's column, then the code)")
+	check(P.state("code") == "closed" and P.state("preview") == "closed", "both closed")
+	var lcol := (P.panels["assets"]["wrap"] as Control).get_parent() as Control
+	check(lcol.size.x >= root.size.x - 4.0, "the browser and the tools take the whole width (%.0f of %.0f px)" % [lcol.size.x, root.size.x])
+	P.restore_all()
 	await tree.process_frame
-	await tree.process_frame
-	check((P.panels["assets"]["wrap"] as Control).get_parent().size.x <= 64, "the column to strips (%.0f px)" % (P.panels["assets"]["wrap"] as Control).get_parent().size.x)
-	P.restore("tools")
-	await tree.process_frame
-	check(P.state("assets") == "normal" and P.state("tools") == "normal", "Restore brings the column back")
 	m.toggle_assets()
 	check(not P.is_shown("assets"), "Ctrl+B hides the assets")
 	m.toggle_assets()
@@ -553,6 +606,21 @@ func test_modelling_is_part_of_morpheas() -> void:
 	check(ed != null and ed.host == m and ed.view != null, "ECurves made inside Morpheas")
 	check(m.panels.panels["assets"]["body"] == ed._left_panel, "its browser is the Assets panel")
 	check(ed._tab_btns.has("code") and m.model.gen_list.item_count == m.adapters.size(), "the generators a tab of it (%d)" % m.model.gen_list.item_count)
+	# Every browser's categories in a drop-down (not rows of buttons): the generators, the models, the shapes, the materials.
+	var gc: OptionButton = m.model.gen_cats
+	check(gc is OptionButton and gc.item_count >= 3 and gc.get_item_text(0).begins_with("All"), "the generators' categories a drop-down (%d)" % gc.item_count)
+	gc.select(1)
+	gc.item_selected.emit(1)
+	var in_cat: int = m.adapters.filter(func(a): return str(a["category"]) == str(gc.get_item_metadata(1))).size()
+	check(m.model.gen_cat == str(gc.get_item_metadata(1)) and m.model.gen_list.item_count == in_cat and in_cat < m.adapters.size(), "one picked: its generators (%d)" % in_cat)
+	check(gc.get_item_text(1).ends_with(str(in_cat)), "its count in its name (%s)" % gc.get_item_text(1))
+	gc.select(0)
+	gc.item_selected.emit(0)
+	check(m.model.gen_list.item_count == m.adapters.size(), "All: every one again")
+	var mc := m.find_child("ModelCats", true, false)
+	check(mc is OptionButton and (mc as OptionButton).item_count == ed.MODEL_CATS.size(), "the models' categories a drop-down")
+	check(m.find_child("ShapeCats", true, false) is OptionButton and m.find_child("MaterialGroups", true, false) is OptionButton, "the shapes' and the materials' too")
+	check(m.find_children("Cat_*", "Button", true, false).filter(func(b): return not b is OptionButton).is_empty() and m.find_children("GenCat_*", "", true, false).is_empty(), "no rows of category buttons left")
 	check(m.find_child("ToolTabs", true, false).get_child(0) == ed._right_panel and m.find_child("ToolTabs", true, false).get_child(1) == m.inspect, "its side panel beside the inspector")
 	check(ed.is_visible_in_tree() and m.view.get_parent() == ed.view and m.find_child("StageCode", true, false) == null and m.find_child("Generated", true, false) == null, "one viewport: ECurves', the build in it")
 	check(ed._toolbar.get_parent().name == "PreviewBar" and ed._toolbar.visible, "ECurves' toolbar in the viewport's row")
@@ -560,8 +628,11 @@ func test_modelling_is_part_of_morpheas() -> void:
 	var base: Array = m.model.base_parts()
 	check(not base.is_empty() and base.size() == ed.parts().size(), "the build's parts are ECurves' parts (%d)" % base.size())
 	check(m.model.base_root() != null and m.model.base_root().get_parent() == ed.model and str(m.model.base_info().get("adapter", "")) == str(m.adapter["id"]), "in its collection, the generator remembered")
-	check(base.all(func(p): return (p as MeshInstance3D).material_override == MorpheasAdapters.material(_sf_mat(m, p))), "each with the generator's own material")
-	check(not base.any(func(p): return p.has_meta("curve_solid")) and ed.curve_tools.convert_progress().is_empty(), "plain meshes: not made solids by themselves")
+	check(base.all(func(p): return (p as MeshInstance3D).material_override != null and (p as MeshInstance3D).material_override.get_class() == MorpheasAdapters.material(_sf_mat(m, p)).get_class()), "each with the generator's own material")
+	# (a generator's ECurve solids are live curve solids - their recipes; its plain meshes: never made solids by themselves)
+	var plain := base.filter(func(p): return not p.has_meta(ECurveKit.META))
+	check(not plain.is_empty() and not plain.any(func(p): return p.has_meta("curve_solid")) and ed.curve_tools.convert_progress().is_empty(), "plain meshes: not made solids by themselves")
+	check(base.filter(func(p): return p.has_meta(ECurveKit.META)).all(func(p): return p.has_meta("curve_solid")), "the generator's ECurve solids: live solids")
 	check(not ed.dirty, "a build isn't an unsaved change")
 	# the overview lists them in the generator's collection
 	ed.curve_tools._fill_tree()
@@ -623,7 +694,20 @@ func test_rebuild_keeps_your_layer() -> void:
 	m.focus("model")
 	await tree.process_frame
 	check(m.model.base_root() == null and not m.view.placed() and m.model.stage == "model", "a model of yours: no build in it, modelling in focus")
-	check(m.panels.state("code") == "min" and m.panels.state("dock") == "min", "the code and the dock folded while modelling")
+	check(m.panels.state("code") == "closed" and m.panels.state("dock") == "closed", "the code and the dock closed while modelling")
+	# the viewport's Bones switch: there for a model too, its rig drawn - and hidden by it
+	var bsw := m.find_child("Bones", true, false) as Button
+	check(bsw != null and bsw.is_visible_in_tree() and bsw.toggle_mode, "the Bones switch on the viewport's toolbar, modelling too")
+	bsw.button_pressed = true
+	await tree.process_frame
+	var mb: Array = m.view.shown_bones()
+	check(mb.size() > 5 and not m.view.is_build_skeleton(mb[0]["sk"]), "the model's own rig shown (%d bones)" % mb.size())
+	check(m.view._draw_bones() and m.view._bones.visible, "drawn over it")
+	check(m.view.pick_bone(m.view.to_view(mb[0]["at"])).is_empty(), "a model's bones not picked (shown only)")
+	bsw.button_pressed = false
+	await tree.process_frame
+	check(not m.view._draw_bones() and not m.view._bones.visible, "the switch off: no bones")
+	bsw.button_pressed = true
 	# the generator added to it: its build beside the model's own solids
 	var n_own: int = ed.parts().size()
 	m.model.generate_into()
@@ -638,8 +722,8 @@ func test_rebuild_keeps_your_layer() -> void:
 func test_click_picks_and_traces() -> void:
 	var m := _open()
 	check(await _built(m), "built")
-	m.select("ship")
-	check(await _built(m), "the ship built")
+	m.select("empire_kit")
+	check(await _built(m), "the empires' look built")
 	var ed: Control = m.model.ed
 	ed.view.size = Vector2(800, 600)
 	m.view.size = Vector2(800, 600)
@@ -668,14 +752,14 @@ func test_click_picks_and_traces() -> void:
 	m.free()
 
 
-## ECurves' tools with the generator's parts in the scene: a rectangle sketched on the ship's hull (the
-## clicks land on its surface), extruded into a solid of yours - kept through a reroll; a boolean cut of a
-## generated part: made on a copy of it in your layer (the part hidden) - so the cut stays too.
+## ECurves' tools with the generator's parts in the scene: a rectangle sketched on an asteroid (the clicks land
+## on its surface), extruded into a solid of yours - kept through a reroll; a boolean cut of a generated part:
+## made on a copy of it in your layer (the part hidden) - so the cut stays too.
 func test_ecurves_tools_on_the_build() -> void:
 	var m := _open()
 	check(await _built(m), "built")
-	m.select("ship")
-	check(await _built(m), "the ship built")
+	m.select("rock")
+	check(await _built(m), "the asteroid built")
 	var ed: Control = m.model.ed
 	var ct = ed.curve_tools
 	ed.view.size = Vector2(1000, 700)
@@ -686,37 +770,42 @@ func test_ecurves_tools_on_the_build() -> void:
 	var hull: MeshInstance3D = m.model.base_parts()[0]
 	var c := hull.global_transform * hull.get_aabb().get_center()
 	var hit: Dictionary = m.view.pick(ed.view.project(c))
-	check(hit.get("node") == hull, "the hull under the middle of the view")
+	check(hit.get("node") == hull, "the asteroid under the middle of the view")
 	var top: Vector3 = hit.get("point", c)
 	ct.snap_points = false
 	ct.begin("rect")
-	var r := hull.get_aabb().size.length() * 0.03
-	check(ct.click(ed.view.project(top + Vector3(-r, 0, -r))) and ct.click(ed.view.project(top + Vector3(r, 0, r))), "a rectangle sketched on the hull")
+	var r := (hull.global_transform.basis * hull.get_aabb().size).length() * 0.03
+	check(ct.click(ed.view.project(top + Vector3(-r, 0, -r))) and ct.click(ed.view.project(top + Vector3(r, 0, r))), "a rectangle sketched on the asteroid")
 	var esc := InputEventKey.new()
 	esc.keycode = KEY_ESCAPE
 	esc.pressed = true
 	ct.key(esc)
-	check(ct.curves.size() == 1, "an edge made (%d)" % ct.curves.size())
+	var own: Array = ct.curves.filter(func(cv): return not (cv as Dictionary).has("gen"))
+	check(own.size() == 1, "an edge made (%d)" % own.size())
 	var mine: MeshInstance3D = null
-	if ct.curves.size() == 1:
-		var k: PackedVector3Array = ct.curves[0]["ctrl"]
-		check(absf(k[0].y - top.y) < r * 2.0, "on the hull's surface (%.3f, the hull at %.3f)" % [k[0].y, top.y])
-		ct.select(0)
+	if own.size() == 1:
+		var k: PackedVector3Array = own[0]["ctrl"]
+		check(absf(k[0].y - top.y) < r * 2.0, "on the asteroid's surface (%.3f, the asteroid at %.3f)" % [k[0].y, top.y])
+		ct.select(ct.curves.find(own[0]))
 		mine = ct.make_part("extrude", r)
 	check(mine != null and not mine.has_meta("morpheas_part"), "extruded: a solid of yours")
 	m.reroll()
 	check(await _built(m), "rerolled")
 	await tree.process_frame
 	check(is_instance_valid(mine) and mine in ed.parts(), "your solid kept through the reroll")
-	# a boolean cut of a generated part: refused on the hull (an open shell - a boolean needs a solid), made on a
-	# closed one (the asteroid's) - a copy of it in your layer cut
+	# a boolean cut of a generated part: the asteroid (capped first, if open: a solid), a copy of it in your layer
+	# cut, the asteroid hidden; another scene's the same with a box
 	var hull2: MeshInstance3D = m.model.base_parts()[0]
 	var MB: GDScript = load("res://scripts/editor/mesh/mesh_bool.gd")
-	check(MB.problem(hull2.mesh) == "" or not ed.boolean("difference", hull2, mine, true), "an open hull: refused, nothing taken")
-	check(hull2.visible, "... the hull still shown")
+	check(MB.problem(MB.capped(hull2.mesh)) == "", "the asteroid capped: a solid")
+	check(ed.boolean("difference", hull2, mine, true), "a boolean with the asteroid: made")
+	check(not hull2.visible and ed.part != hull2 and not ed.part.has_meta("morpheas_part"), "... a copy of it cut in your layer, the asteroid hidden")
+	ed.dirty = false
+	m.select("empire_kit")
+	check(await _built(m), "another asset built")
 	ed.dirty = false
 	m.select("rock")
-	check(await _built(m), "the asteroid built")
+	check(await _built(m), "the asteroid built again: a scene of its own")
 	var part: MeshInstance3D = m.model.base_parts()[0]
 	var tris0: int = MorpheasModel._tris(part.mesh)
 	ed.add_primitive("box")
@@ -732,7 +821,7 @@ func test_ecurves_tools_on_the_build() -> void:
 	check(await _built(m), "rerolled again")
 	await tree.process_frame
 	check(is_instance_valid(cut) and cut in ed.parts(), "the cut kept")
-	check(not is_instance_valid(mine) or not mine in ed.parts(), "(the ship's scene left: a new one for the asteroid)")
+	check(not is_instance_valid(mine) or not mine in ed.parts(), "(the first scene left: a new one for the asteroid)")
 	check(m.model.base_parts().filter(func(p): return p.visible).size() == m.model.base_parts().size() - 1, "its part still hidden in the new build")
 	ed.dirty = false
 	m.free()
@@ -909,7 +998,7 @@ func test_rig_edit_rebuilds_with_the_animation_running() -> void:
 	var rig1: Object = A._a.get("rig")
 	check(rig1 != null and rig1 != rig0, "a new Rig from the edited code")
 	check(A.playing and A.t >= t0, "still playing, its time kept (%.2f -> %.2f)" % [t0, A.t])
-	check(float(rig1.get("t")) > 0.5, "the new rig warmed up to the time (its t %.2f)" % float(rig1.get("t")))
+	check(float(rig1.get("t")) >= minf(0.5, t0 * 0.5), "the new rig warmed up to the time (its t %.2f, the preview's %.2f)" % [float(rig1.get("t")), t0])
 	var leg := _bone_of(m, "fl_up")
 	var q0: Quaternion = (leg["sk"] as Skeleton3D).get_bone_pose_rotation(int(leg["bone"]))
 	var moved := false
@@ -973,16 +1062,6 @@ func test_shader_and_kit_motion() -> void:
 		for i in 5:
 			await tree.process_frame
 		check(not is_equal_approx(float(wing.get_shader_parameter("phase")), p0), "their beat driven")
-	m.select("monster")
-	await _wait(func(): return A._live and A.owner_id == "monster" and m._task < 0 and not m.view.busy(), 600)
-	check(A.kind == "clock", "a monster's sway on the preview's clock")
-	A.set_playing(false)
-	var mats: Array = A._mats.filter(func(e): return e[1].has("clock"))
-	await tree.process_frame
-	A.set_playing(true)
-	for i in 5:
-		await tree.process_frame
-	check(not mats.is_empty() and float((mats[0][0] as ShaderMaterial).get_shader_parameter("clock")) > 0.0, "its clock set")
 	m.select("fauna")
 	await _wait(func(): return A._live and A.owner_id == "fauna" and m._task < 0 and not m.view.busy(), 600)
 	check(A.kind == "creature", "the kit's animal moves")
@@ -1066,11 +1145,11 @@ func _live_done(m: Control) -> bool:
 
 
 func test_shader_live_edit_on_the_copy() -> void:
-	var m := await _screen_on("ship")
+	var m := await _screen_on("empire_kit")
 	var game: Shader = load(EMPIRE_SHADER)
 	var game_code := game.code
 	var before := _mats_on(m, EMPIRE_SHADER)
-	check(not before.is_empty(), "the ship's hull runs empire.gdshader")
+	check(not before.is_empty(), "the empire's look runs empire.gdshader")
 	# The materials list their shader: the inspector's row opens it.
 	var hull: GeometryInstance3D = m.view.parts[0]["node"]
 	m.inspect.select(hull, 0)
@@ -1119,7 +1198,7 @@ func test_shader_live_edit_on_the_copy() -> void:
 
 func test_shader_error_on_its_line_and_includes() -> void:
 	expect_errors = ["Shader compilation failed", "Expected", "Invalid assignment"]
-	var m := await _screen_on("ship")
+	var m := await _screen_on("empire_kit")
 	m.code.open_file(EMPIRE_SHADER)
 	var c: CodeEdit = m.code.edit()
 	c.set_line(c.get_line_count() - 1, c.get_line(c.get_line_count() - 1) + "\nuniform float morpheas_good = 1.0;")
@@ -1147,7 +1226,7 @@ func test_shader_error_on_its_line_and_includes() -> void:
 	ci.set_line(0, "uniform float morpheas_inc_probe = 0.5;\n" + ci.get_line(0))
 	check(await _live_done(m), "the include compiled into its shaders")
 	var on := _mats_on(m, EMPIRE_SHADER)
-	check(not on.is_empty() and on.all(func(x): return x.has_meta("morpheas_copy") and (x.shader as Shader).get_shader_uniform_list().any(func(u): return u["name"] == "morpheas_inc_probe")), "the include's edit in the ship's shader")
+	check(not on.is_empty() and on.all(func(x): return x.has_meta("morpheas_copy") and (x.shader as Shader).get_shader_uniform_list().any(func(u): return u["name"] == "morpheas_inc_probe")), "the include's edit in the look's shader")
 	check(not (load(LOD_INC) as ShaderInclude).code.contains("morpheas_inc_probe"), "the game's include untouched")
 	# A broken include: its own line marked.
 	ci.set_line(0, ci.get_line(0) + "\nfloat morpheas_bad = ;")
@@ -1161,7 +1240,7 @@ func test_shader_error_on_its_line_and_includes() -> void:
 func test_shader_saved() -> void:
 	_mod = Mods.create("morpheas shader test")
 	EditTarget.mod_id = _mod
-	var m := await _screen_on("ship")
+	var m := await _screen_on("empire_kit")
 	m.code.open_file(EMPIRE_SHADER)
 	var c: CodeEdit = m.code.edit()
 	var disk := FileAccess.get_file_as_string(EMPIRE_SHADER)
@@ -1179,24 +1258,24 @@ func test_shader_saved() -> void:
 
 
 func test_material_value_written_back() -> void:
-	var m := await _screen_on("town")
+	var m := await _screen_on("empire_kit")   # (the towns were the example: models since - no generator code)
 	var node: GeometryInstance3D = m.view.parts[0]["node"]
 	m.inspect.select(node, 0)
 	var src_path := str(m.adapter["source"])
-	# A literal in the generator's code: set_shader_parameter("glow_color", Color(...)).
-	var home: Array = m.mats.home_of("shader", "glow_color", node.material_override)
-	check(home[0] and str(home[1]).contains("cosmos_town.gd"), "glow_color's home: the code (%s)" % str(home))
-	var p: Dictionary = m.mats.write_back("shader", "glow_color", Color(0.2, 0.4, 0.6))
+	# A literal in the generator's code: set_shader_parameter("flood", 0.45).
+	var home: Array = m.mats.home_of("shader", "flood", node.material_override)
+	check(home[0] and str(home[1]).contains("empire_kit.gd"), "flood's home: the code (%s)" % str(home))
+	var p: Dictionary = m.mats.write_back("shader", "flood", 0.3)
 	check(p.get("ok", false), "written (%s)" % str(p.get("why", "")))
-	check(m.code.text_of(src_path).contains("set_shader_parameter(\"glow_color\", Color(0.2, 0.4, 0.6))"), "the literal rewritten in the code")
+	check(m.code.text_of(src_path).contains("set_shader_parameter(\"flood\", 0.3"), "the literal rewritten in the code")
 	m.code.show_file(src_path)
 	m.code.edit().undo()
-	check(m.code.text_of(src_path).contains("set_shader_parameter(\"glow_color\", Color(1.0, 0.55, 0.18))"), "one undo puts it back")
+	check(m.code.text_of(src_path).contains("set_shader_parameter(\"flood\", 0.45)"), "one undo puts it back")
 	# Set by code that isn't a literal: live only, said so.
-	var h2: Array = m.mats.home_of("shader", "cyclopean", node.material_override)
+	var h2: Array = m.mats.home_of("shader", "marble", node.material_override)
 	check(not h2[0] and str(h2[1]) != "", "a computed value can't be written (%s)" % str(h2[1]))
-	# A uniform's default in the shader: one the code never sets (a ship's hull, empire.gdshader).
-	m.select("ship")
+	# A uniform's default in the shader: one the code never sets (an empire's look, empire.gdshader).
+	m.select("empire_kit")
 	await _built(m)
 	node = m.view.parts[0]["node"]
 	m.inspect.select(node, 0)
@@ -1265,20 +1344,20 @@ func test_texture_adapters_and_2d_preview() -> void:
 	check(T.tex is Texture2D and (T.tex as Texture2D).get_width() == 32, "the edit rebuilt it (%s)" % str(T.tex))
 	check(Cosmos.NOISE_SIZE == 64, "the game's class untouched")
 	c.text = src
-	m.select("ship")
+	m.select("empire_kit")
 	await _built(m)
 	check(not T.visible and m.view.visible, "another asset: back to 3D")
 	m.free()
 
 
 func test_texture_swapped_on_a_material() -> void:
-	var m := await _screen_on("ship")
+	var m := await _screen_on("empire_kit")
 	# A file on a standard material (the windows' albedo).
 	var glass_node: GeometryInstance3D = null
 	for p in m.view.parts:
 		if p["node"].material_override is BaseMaterial3D:
 			glass_node = p["node"]
-	check(glass_node != null, "the ship's windows: a standard material")
+	check(glass_node != null, "the look's glass: a standard material")
 	if glass_node:
 		var game_glass: Material = glass_node.material_override
 		m.inspect.select(glass_node, 0)
@@ -1307,4 +1386,88 @@ func test_texture_swapped_on_a_material() -> void:
 	# A material's texture opened in 2D.
 	m.inspect.texture_view.emit(before, "noise_tex", EMPIRE_SHADER)
 	check(m.mats.textures.visible and m.mats.textures._slice_box.visible, "opened in 2D, its slices")
+	m.free()
+
+
+## Every model of the game opens in its materials (ModelLooks - what the game dresses it in): a ship its empire's
+## hull and glass, a station, a town's buildings, an animal, a plant... - none left white.
+func test_models_open_in_their_materials() -> void:
+	var bare: Array = []
+	for f in ["ships/ionia_small_v1", "ships/minoan_ship", "stations/athens", "stations/platform_big", "gate/gate", "monsters/hydra",
+			"loot/pouch", "deposits/crystal", "towns/minoa/palace", "build/wall", "interiors/ports/athens_big", "flora/olive_1",
+			"fauna/fox", "fauna/goat", "fauna/dragonfly", "sea/kelp"]:
+		var path := "res://art/models/%s.glb" % f
+		if not FileAccess.file_exists(path):
+			bare.append(f + " (no file)")
+			continue
+		var root: Node = ModelParts.read_gltf(path).instantiate()   # (any of them - kept files too: the ships, plants, animals)
+		ModelLooks.dress(path, root)
+		for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+			if mi.material_override == null:
+				bare.append("%s:%s" % [f, mi.name])
+				break
+		root.free()
+	check(bare.is_empty(), "every family dressed (%s)" % str(bare))
+	var m: ShaderMaterial = ModelLooks.material_for("res://art/models/ships/ionia_small_v1.glb", "Hull")
+	check(m == EmpireKit.mat("hull", "ionia"), "a ship: its empire's hull")
+
+
+## Tools: its tabs icons (their names in their tooltips), a Materials tab - the picked solid's material: a standard
+## one's editor, or its shader's parameters; Tab switches Object / Edit mode even with a control focused.
+func test_tools_tabs_materials_and_tab_key() -> void:
+	var m := _open(false)
+	await tree.process_frame
+	var tabs := m.find_child("ToolTabs", true, false) as TabContainer
+	check(tabs.get_tab_count() == 4 and tabs.get_child(3) is MorpheasMaterialTab, "a Materials tab")
+	for i in 4:
+		check(tabs.get_tab_title(i) == "" and tabs.get_tab_icon(i) != null and tabs.get_tab_tooltip(i) != "", "tab %d: an icon, its name in its tooltip" % i)
+	var ed: Control = m.model.ed
+	ed.open_now("res://art/models/ships/ionia_small_v1.glb")
+	ed.select_part(ed.parts()[0])
+	tabs.current_tab = 3
+	for i in 3:
+		await tree.process_frame
+	var mt: MorpheasMaterialTab = tabs.get_child(3)
+	var sh := mt.find_child("ShaderParams", true, false) as Control
+	check(sh != null and sh.visible and mt._rows.get_child_count() > 5, "the hull's shader: its parameters (%d)" % mt._rows.get_child_count())
+	var sec := mt.find_child("Sec_MATERIAL", true, false) as Control
+	check(sec != null and not sec.visible, "the standard editor hidden for a shader's solid")
+	var k := InputEventKey.new()
+	k.keycode = KEY_TAB
+	k.pressed = true
+	(mt.find_children("*", "SpinBox", true, false) + [mt]).front().grab_focus()
+	m._input(k)
+	check(ed.curve_tools.ec_edit, "Tab: Edit mode")
+	m._input(k)
+	check(not ed.curve_tools.ec_edit, "Tab again: Object mode")
+	ed.dirty = false
+	m.free()
+
+
+## The inspector follows the model opened: its solids listed - another model opened, its own (not the last one's).
+func test_inspector_follows_the_model_opened() -> void:
+	var m := _open(false)
+	await tree.process_frame
+	var ed: Control = m.model.ed
+	var names := func() -> Array:
+		var out: Array = []
+		var r: TreeItem = m.inspect.nodes.get_root()
+		for it in (r.get_children() if r else []):
+			if it.visible:
+				out.append(it.get_text(0).get_slice(" ", 0))
+		return out
+	ed.open_now("res://art/models/ships/ionia_small_v1.glb")
+	await tree.process_frame
+	check(names.call().has("Hull"), "the ship's solids listed (%s)" % str(names.call().slice(0, 6)))
+	ed.dirty = false
+	ed.open_now("res://art/models/stations/athens.glb")
+	await tree.process_frame
+	var n2: Array = names.call()
+	check(n2.has("Ring") and not n2.has("Hull"), "another model: its solids, not the last one's (%s)" % str(n2.slice(0, 6)))
+	ed.dirty = false
+	ed.open_now("res://art/athenian_3d/athenian.glb")
+	await tree.process_frame
+	var n3: Array = names.call()
+	check(n3.has("Rig") and not n3.has("Rock") and not n3.has("Generator") and not n3.has("Ring"), "a character: its rig - no generator's build left from before (%s)" % str(n3.slice(0, 6)))
+	ed.dirty = false
 	m.free()

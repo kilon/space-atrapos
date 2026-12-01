@@ -51,7 +51,9 @@ func _init(host: Node) -> void:
 # --- The scene's steps ---------------------------------------------------------------------
 
 func ed() -> Control:
-	return m.model.ed if m and m.model else null
+	if m == null or not is_instance_valid(m) or m.model == null or not is_instance_valid(m.model.ed):
+		return null   # (Morpheas or ECurves gone - being freed)
+	return m.model.ed
 
 
 ## The scene's recipe record ({steps, layer_for}) - made (your layer as its one step) when asked to.
@@ -428,7 +430,7 @@ static func _work(out: Dictionary, ins: Array, job: Array, seed: int, guides: Di
 	for e in ins:
 		var mesh: Mesh = e["mesh"]
 		for s in mesh.get_surface_count():
-			if mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+			if LodKit.prim(mesh, s) != Mesh.PRIMITIVE_TRIANGLES:
 				continue
 			var a := mesh.surface_get_arrays(s)
 			for c in [Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:

@@ -17,9 +17,9 @@ var editor: DevMode
 var tools := {}
 ## The tool showing ("" - the data editor).
 var current := ""
-## The tooltips (PinTips) of every Talos screen; their docs link follows the tool showing.
-var tips: PinTips
-const DOCS := {"": "data-editor", "morpheas": "morpheas", "mesh": "mesh", "anim": "anim", "fx": "fx"}
+## The tooltips' (the game's one, PinTips) say over Talos: their docs link follows the tool showing.
+var tips: PinTips.Scope
+const DOCS := {"": "data-editor", "morpheas": "morpheas", "mesh": "mesh", "anim": "anim", "fx": "fx", "proteas": "proteas"}
 var _sky: CanvasLayer
 var _dim: ColorRect
 ## Opened over a running game (SaveGame.open_talos): in a CanvasLayer of

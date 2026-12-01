@@ -10,7 +10,7 @@
 // (UV2.x 3 + u, 5 + u: pale beneath; UV2.y -(1 + 2 type + v)) are cut into
 // leaves here: sprays of narrow (olive) or oval (oak) leaves along a stalk,
 // one broad lobed leaf (plane, fig), a fan of pine needles, a cypress's
-// scale-leaf frond - each leaf its own shade (CosmosFlora.M.card).
+// scale-leaf frond - each leaf its own shade (FloraLook.cards).
 // The trees' and shrubs' levels of detail (FloraLods; leaf_flora.gdshader):
 // each plant's distance over its size (INSTANCE_CUSTOM.x) picks its level -
 // a mesh draws the levels its COLOR.a names and folds the rest away; its parts

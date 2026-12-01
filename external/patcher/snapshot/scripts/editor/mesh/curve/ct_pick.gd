@@ -13,8 +13,9 @@ func pick(at: Vector2) -> int:
 	return int(pick_at(at).get("i", -1))
 
 
-## pick()'s curve and where on it: {i, p - the point (the curve's own space)} ({}: none).
-func pick_at(at: Vector2) -> Dictionary:
+## pick()'s curve and where on it: {i, p - the point (the curve's own space)} ({}: none). `only`: just
+## these curve ids ({id: true}; empty - any).
+func pick_at(at: Vector2, only := {}) -> Dictionary:
 	var best := PICK_PX
 	var got := {}
 	var own := owner_xfs()
@@ -24,6 +25,8 @@ func pick_at(at: Vector2) -> Dictionary:
 	gone.merge(_locked_ids())   # (a solid that can't be picked: its edges neither)
 	for i in curves.size():
 		if curves[i].get("hidden", false) or gone.has(int(curves[i].get("id", -1))):
+			continue
+		if not only.is_empty() and not only.has(int(curves[i].get("id", -1))):
 			continue
 		var x := cx(curves[i], own)
 		if not _near_on_screen(curves[i], mx * x, at, best):
@@ -1154,7 +1157,7 @@ func _baked_hit(at: Vector2) -> Dictionary:
 		if dd >= best:
 			continue
 		var tri := int(r.get("face_index", -1))
-		if p.mesh.get_surface_count() != 1 or p.mesh.surface_get_array_index_len(0) != t.size() or tri < 0:
+		if p.mesh.get_surface_count() != 1 or LodKit.indices(p.mesh, 0) != t.size() or tri < 0:
 			tri = _nearest_tri(spec, r["position"])
 		best = dd
 		hit = {"part": p, "tri": tri, "at": r["position"], "world": w}
@@ -1225,7 +1228,8 @@ func _begin_group_drag() -> void:
 
 ## A click at `at` on a baked solid's surface (no curve there): the face under it picked as a patch -
 ## its edges' curves picked with it. True - one was.
-func pick_patch(at: Vector2) -> bool:
+## `cycle`: clicked again, bigger (the solid, its collection) - off in Edit mode's face select (a face is a face).
+func pick_patch(at: Vector2, cycle := true) -> bool:
 	if ed == null or ed.model == null:
 		return false
 	var hit := _baked_hit(at)
@@ -1239,7 +1243,9 @@ func pick_patch(at: Vector2) -> bool:
 	if ids.is_empty():
 		return false
 	var was := picked_patch()
-	if picked_group() != null and picked_group().is_ancestor_of(hp):
+	if not cycle:
+		pass
+	elif picked_group() != null and picked_group().is_ancestor_of(hp):
 		pass   # (its collection picked, clicked again: down to the face)
 	elif picked_solid() == hp and group_of(hp) != null:
 		pick_group(group_of(hp))   # (the picked solid clicked again: its whole collection)

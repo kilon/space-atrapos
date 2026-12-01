@@ -23,6 +23,7 @@ extends Control
 
 signal picked(hit: Dictionary)       # {node, part (index into parts), face, point} or {} (nothing)
 signal ready_shown(ms: float)        # every piece of the build is in
+signal clearing                      # the build's parts are about to go (a new one's coming)
 signal bone_picked(sk: Skeleton3D, bone: int)
 signal bone_moved(sk: Skeleton3D, bone: int, rest: Vector3)   # (its new rest position, the skeleton's space)
 
@@ -46,7 +47,7 @@ var _ghost: MeshInstance3D       # the paused build's partial mesh
 var _hl: MeshInstance3D          # a picked part's triangles, lit
 ## The motion played (kept across builds of the same asset).
 var anim := MorpheasAnim.new()
-## The skeletons' bones drawn over the model.
+## The skeletons' bones drawn over the model (the viewport toolbar's Bones switch).
 var bones_on := true
 ## The picked bone: its skeleton and index (-1 none); its name kept across builds.
 var bone_sk: Skeleton3D
@@ -58,7 +59,8 @@ var _bone_press := false         # (a press on a joint: a pick, or the picked on
 var _press_at := Vector2.ZERO
 var _drag_at := Vector3.ZERO     # (the dragged joint now, world)
 var _skin_to := {}               # the build's skeleton and skin, for its skinned surfaces
-var _skels: Array = []           # the skeletons shown (found once a build: not a search a frame)
+var _skels: Array = []           # the skeletons shown (found once a scene: not a search a frame)
+var _skels_key: Array = []       # (the scene they were found in: its id, its children)
 var _carriers: Array = []        # [part MeshInstance3D, its MultiMeshInstance3D]
 var _ground_t := 0.0
 var _ground_on := true
@@ -192,12 +194,14 @@ func _lost() -> void:
 	bone = -1
 	_skin_to = {}
 	_skels = []
+	_skels_key = []
 	anim.unbind()
 
 
 ## The base's parts taken out (a new build's coming in their place): what you put in its collection
 ## (a solid, an edge's - anything not the generator's) moved out to the scene first, kept.
 func clear() -> void:
+	clearing.emit()   # (the build's ECurve solids let go first - your edits to them kept: MorpheasModel)
 	if not is_instance_valid(root) or root.is_queued_for_deletion():
 		_lost()
 		return
@@ -228,6 +232,7 @@ func clear() -> void:
 	_bone_drag = false
 	_skin_to = {}
 	_skels = []
+	_skels_key = []
 	anim.unbind()
 
 
@@ -309,6 +314,7 @@ func _process(dt: float) -> void:
 
 func _done_showing() -> void:
 	_skels = []   # (looked for again: everything's in)
+	_skels_key = []
 	if radius <= 0.5 or root.get_child_count() > 0:
 		var b := bounds()
 		if b.size != Vector3.ZERO:
@@ -336,6 +342,8 @@ func _add_piece(q: Dictionary) -> void:
 	mi.scale = Vector3.ONE * sc
 	mi.name = _unique(str(sf.get("name", "Surface")).replace(" ", "_").replace(".", "_").validate_node_name())
 	mi.material_override = sf["_mat"]
+	if sf.has("ecurve") and (sf.get("pieces", []) as Array).size() <= 1:
+		mi.set_meta(ECurveKit.META, sf["ecurve"])   # (a generator's ECurve solid: MorpheasModel.link_ecurves makes it live)
 	if sf.get("xform") is Transform3D:   # (placed: a part of a node-built asset - MorpheasAdaptersWorld.harvest)
 		mi.transform = (sf["xform"] as Transform3D) * mi.transform
 	var drawn: GeometryInstance3D = mi
@@ -587,20 +595,28 @@ func set_bones(on: bool) -> void:
 		ev.request()
 
 
-## The skeletons shown.
+## The skeletons shown: every one in the open scene - the generator's build's and a model's of yours (a
+## character's rig) - looked for again when the scene changes.
 func skeletons() -> Array:
-	if _skels.is_empty() or (_skels[0] != null and not is_instance_valid(_skels[0])):
-		_skels = root.find_children("*", "Skeleton3D", true, false) if is_instance_valid(root) and root.get_child_count() > 0 else []
+	var base: Node = ed.model if ed != null and is_instance_valid(ed.model) else (root if is_instance_valid(root) else null)
+	var key := [base.get_instance_id(), base.get_child_count()] if base else []
+	if key != _skels_key or (not _skels.is_empty() and _skels[0] != null and not is_instance_valid(_skels[0])):
+		_skels_key = key
+		_skels = base.find_children("*", "Skeleton3D", true, false) if base and base.get_child_count() > 0 else []
 		if _skels.is_empty():
 			_skels = [null]   # (none: looked once)
-	return [] if _skels[0] == null else _skels
+	return [] if _skels.is_empty() or _skels[0] == null else _skels
+
+
+## True when `sk` is the generator's build's (its joints picked and dragged into the code's BONES); a
+## model's own skeleton is shown only.
+func is_build_skeleton(sk: Skeleton3D) -> bool:
+	return sk != null and is_instance_valid(root) and root.is_ancestor_of(sk)
 
 
 ## Each bone drawn: [{sk, bone, name, parent, at (world, posed now), rest (the skeleton's space)}].
 func shown_bones() -> Array:
 	var out: Array = []
-	if not placed():
-		return out
 	for sk: Skeleton3D in skeletons():
 		if not sk.is_visible_in_tree():
 			continue
@@ -637,6 +653,8 @@ func pick_bone(at: Vector2, px := 12.0) -> Dictionary:
 	var best := {}
 	var best_d := px
 	for b in shown_bones():
+		if not is_build_skeleton(b["sk"]):
+			continue   # (a model's own skeleton: shown, not edited here)
 		var w: Vector3 = b["at"]
 		if cam.is_position_behind(w):
 			continue
@@ -658,7 +676,7 @@ func to_view(w: Vector3) -> Vector2:
 ## parent's joint to its own (filled: it reads over any model), outlined, and a diamond at each joint; the
 ## picked one lit. True when drawn (the view asked for a frame).
 func _draw_bones() -> bool:
-	var list := shown_bones() if bones_on and root.visible else []
+	var list := shown_bones() if bones_on else []
 	if list.is_empty():
 		if _bones and _bones.visible:
 			_bones.visible = false

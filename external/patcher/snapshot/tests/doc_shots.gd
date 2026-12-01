@@ -6,7 +6,7 @@ extends SceneTree
 ##   godot --path . -s tests/doc_shots.gd -- [shot ids...] --out=DIR
 ## (no ids: every shot).
 
-const ALL := ["space3d", "space3d_ground", "space3d_foot", "space3d_sunset", "space3d_rays", "space3d_storm", "space3d_snow", "space3d_town", "space3d_town_night", "space3d_people", "space3d_inside", "space3d_climb", "space3d_road", "space3d_bridge", "space3d_dungeon", "space3d_cave", "space3d_fight", "space3d_monster", "space3d_mining", "space3d_dig", "space3d_digging", "space3d_building", "space3d_vein", "space3d_underwater", "space3d_river", "space3d_underwater_up", "space3d_pad", "space3d_hangar", "space3d_port", "space3d_trader", "map3d", "galaxy3d", "planet3d", "town_plan3d", "space3d_start", "space3d_field", "space3d_logistics", "space3d_trespass", "space3d_fined", "space3d_fined_city", "morpheas", "morpheas_inspect", "morpheas_debug", "morpheas_bones", "morpheas_shaders", "morpheas_textures", "morpheas_model", "morpheas_recipe"]
+const ALL := ["space3d", "space3d_ground", "space3d_foot", "space3d_sunset", "space3d_rays", "space3d_storm", "space3d_snow", "space3d_town", "space3d_town_night", "space3d_people", "space3d_inside", "space3d_climb", "space3d_road", "space3d_bridge", "space3d_dungeon", "space3d_cave", "space3d_fight", "space3d_monster", "space3d_mining", "space3d_dig", "space3d_digging", "space3d_building", "space3d_vein", "space3d_underwater", "space3d_river", "space3d_underwater_up", "space3d_pad", "space3d_hangar", "space3d_port", "space3d_trader", "map3d", "galaxy3d", "planet3d", "town_plan3d", "space3d_start", "space3d_field", "space3d_logistics", "space3d_trespass", "space3d_fined", "space3d_fined_city", "morpheas", "morpheas_inspect", "morpheas_bones", "morpheas_shaders", "morpheas_textures", "morpheas_model", "morpheas_recipe", "proteas"]
 
 var galaxy: Node
 var save: Node
@@ -58,8 +58,10 @@ func _run() -> void:
 		await _maps3d()
 	if _any(["planet3d", "town_plan3d"]):
 		await _planet_map3d()
-	if _any(["morpheas", "morpheas_inspect", "morpheas_debug", "morpheas_bones", "morpheas_shaders", "morpheas_textures", "morpheas_model", "morpheas_recipe"]):
+	if _any(["morpheas", "morpheas_inspect", "morpheas_bones", "morpheas_shaders", "morpheas_textures", "morpheas_model", "morpheas_recipe"]):
 		await _morpheas()
+	if _any(["proteas"]):
+		await _proteas()
 	await _set_scene(null)
 	print("DOC SHOTS: " + ",".join(_done))
 	quit()
@@ -1625,6 +1627,31 @@ func _logistics3d() -> void:
 	CG.extra = keep
 
 
+## Talos's Proteas: the scripts' browser narrowed to the ships, the hulls' code open, checked.
+func _proteas() -> void:
+	await _set_scene(load("res://scenes/editor/editor.tscn").instantiate())
+	var host: Node = _scene
+	for i in 120:
+		await process_frame
+	host.show_tool("proteas")
+	var p: Node = null
+	for i in 300:
+		await process_frame
+		p = host.tools.get("proteas")
+		if p:
+			break
+	p._filter.text = "models"
+	p._fill_tree()
+	p.open_file("res://scripts/world/models/empire_hulls.gd", 60)
+	for i in 600:
+		await process_frame
+		if p._check_task == null and p._index_task < 0 and p._problems.item_count > 0:
+			break
+	if p._problems.item_count == 0:
+		p._show_problems("res://scripts/world/models/empire_hulls.gd", [])   # (its check's result - the compile under -s can lag)
+	await _snap("proteas", 1.0)
+
+
 ## Talos's Morpheas: an Athenian ship's code and its preview; a part of it picked
 ## (the inspector); the debugger paused at a breakpoint inside its build.
 func _morpheas() -> void:
@@ -1638,8 +1665,8 @@ func _morpheas() -> void:
 		if m and m._task < 0 and not m._want and not m.view.busy() and not m.view.parts.is_empty():
 			break
 	m.emp = "athens"
-	m.select("ship")
-	m.params["size"] = "big"
+	m.select("empire_kit")
+	m.params["kind"] = "hull"
 	m._fill_params()
 	m._fill_empires()
 	m.request_build(0.0)
@@ -1712,7 +1739,7 @@ func _morpheas() -> void:
 		await _snap("morpheas_bones", 1.0)
 	if "morpheas_shaders" in _want:
 		# The ship's hull shader edited live (its colour), its material in the inspector.
-		m.select("ship")
+		m.select("empire_kit")
 		for i in 600:
 			await process_frame
 			if done.call():
@@ -1761,13 +1788,13 @@ func _morpheas() -> void:
 	if "morpheas_model" in _want:
 		# Modelling: the Athenian ship's build in ECurves' scene, a solid of yours on it picked; the models in the browser.
 		m.mats.show_2d(false)
-		var ship_src: String = str((m.adapters.filter(func(a): return a["id"] == "ship")[0] as Dictionary)["source"])
+		var ship_src: String = str((m.adapters.filter(func(a): return a["id"] == "empire_kit")[0] as Dictionary)["source"])
 		for l in m.code.breakpoints_of(ship_src):
 			m.code.set_breakpoint(ship_src, l, false)   # (the debugger's shot's breakpoint gone: the build runs through)
 		m.debug_on = false
 		m.emp = "athens"
-		m.select("ship")
-		m.params["size"] = "big"
+		m.select("empire_kit")
+		m.params["kind"] = "hull"
 		m.request_build(0.0)
 		for i in 10:
 			await process_frame
@@ -1806,8 +1833,8 @@ func _morpheas() -> void:
 		m.mats.show_2d(false)
 		m.debug_on = false
 		m.emp = "athens"
-		m.select("ship")
-		m.params["size"] = "small"
+		m.select("empire_kit")
+		m.params["kind"] = "hull"
 		m.seed = 119466
 		m._seed_box.set_value_no_signal(m.seed)
 		m.request_build(0.0)

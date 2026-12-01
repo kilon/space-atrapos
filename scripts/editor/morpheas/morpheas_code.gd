@@ -11,8 +11,7 @@ extends VBoxContainer
 ## go to definition (Ctrl+click, F12 - across the project's scripts), comment
 ## toggle (Ctrl+/), duplicate (Ctrl+Shift+D) and move lines (Alt+Up/Down), undo /
 ## redo, breakpoints in the gutter (MorpheasDebug), the paused line lit, and the
-## errors of the last compile marked in their own gutter (hover a line for its
-## message) and listed under it. Ctrl+S saves (through EditTarget: the game, or the
+## errors of the last compile marked in their own gutter and the first under it (no tooltips over the code). Ctrl+S saves (through EditTarget: the game, or the
 ## mod being made), Revert drops the edits.
 
 signal edited(path: String)
@@ -96,6 +95,7 @@ func _fit() -> void:
 func _build() -> void:
 	_tabs = TabBar.new()
 	_tabs.name = "Files"
+	_tabs.tooltip_text = EditorIcons.tip("Open files", "", "A tab a file (an asterisk: unsaved) - click one to show it, its x closes it.")
 	_tabs.tab_close_display_policy = TabBar.CLOSE_BUTTON_SHOW_ACTIVE_ONLY
 	_tabs.clip_tabs = true
 	_tabs.focus_mode = FOCUS_NONE
@@ -140,6 +140,7 @@ func _build() -> void:
 	split.add_child(ol)
 	_outline = ItemList.new()
 	_outline.name = "Outline"
+	_outline.tooltip_text = EditorIcons.tip("Outline", "Ctrl+O", "The file's funcs, constants, vars, signals, enums and classes, in order - click one to go there.")
 	_outline.size_flags_vertical = SIZE_EXPAND_FILL
 	_outline.add_theme_font_size_override("font_size", 14)
 	_outline.add_theme_constant_override("v_separation", 0)
@@ -393,8 +394,9 @@ func _refresh_tabs() -> void:
 	for p in order:
 		_tabs.add_tab(p.get_file() + (" *" if is_dirty(p) else ""))
 		_tabs.set_tab_tooltip(_tabs.tab_count - 1, p + ("\n(unsaved changes - Ctrl+S saves)" if is_dirty(p) else ""))
-	if current != "":
-		_tabs.current_tab = order.find(current)
+	var at := order.find(current)
+	if at >= 0:
+		_tabs.current_tab = at   # (the last tab closed: nothing to show - a tab bar can't be set to none)
 	_tabs.set_block_signals(false)
 
 
@@ -403,7 +405,7 @@ func _refresh_tabs() -> void:
 func _make_edit(path: String) -> CodeEdit:
 	var c := Editor.new()
 	c.owner_code = self
-	c.set_meta("no_tip", true)   # no hover help over the code (errors still show on their line)
+	c.set_meta("no_tip", true)   # no tooltips over the code (errors: their gutter marks and the line under the editor)
 	c.name = "Code_" + path.get_file().get_basename()
 	c.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	c.add_theme_font_size_override("font_size", FONT_SIZE)
@@ -1094,18 +1096,10 @@ func key(k: InputEventKey) -> bool:
 	return false
 
 
-## The CodeEdit: errors in its tooltip, indent guides drawn.
+## The CodeEdit: indent guides drawn (no tooltips over the code).
 class Editor:
 	extends CodeEdit
 	var owner_code: MorpheasCode
-
-	func _get_tooltip(at: Vector2) -> String:
-		var lc := get_line_column_at_pos(Vector2i(at), false)
-		if lc.y >= 0 and owner_code:
-			var e := owner_code.error_at(owner_code.current, lc.y + 1)
-			if e != "":
-				return "Line %d: %s" % [lc.y + 1, e]
-		return ""
 
 	func _draw() -> void:
 		var first := get_first_visible_line()

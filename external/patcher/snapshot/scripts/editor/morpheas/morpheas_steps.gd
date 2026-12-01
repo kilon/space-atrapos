@@ -349,9 +349,6 @@ func _toggle_layer(on: bool) -> void:
 		MorpheasNew.unregister(id)
 	m.recipe.saved(ed.path, EditTarget.write_path(ed.path))   # (its file: layer_for with it)
 	Recipes.reload()
-	if tgt == "ship":
-		EmpireHulls.finish()
-		EmpireHulls._cache.clear()   # (the next ships' designs made again with it - or without)
 	m._say(("a layer of every %s the game builds from now on" % tgt) if on else "no longer a layer of %s" % tgt)
 	_sig = 0
 	refresh()

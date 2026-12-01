@@ -24,18 +24,25 @@ data/docs/*.md (F1).
   EmpireKit - each empire's look for ships, stations and their insides: colours, emblem, frieze, one shader
   (empire.gdshader), a Mesher; EmpireHulls - the empires' ship designs; MinoanShip - your ship's hull),
   `game/` (CosmosGame - your save in and out, CosmosQuest, proxies the 2D-made menus read).
-- Editing assets in Morpheas (Talos > Morpheas: live code, preview, inspector, debugger): every look made by code
-  has a file of its own that is an entry's `source` - `scripts/world/looks/<name>_look.gd`, class `<Name>Look`: tunables as
-  consts at the top, one static entry point (`build(seed, params)`, the game calls the same functions), helpers below; no
-  AI, placement, saving or per-frame work (the game class keeps those and calls the look). Entries: morpheas_adapters.gd,
-  morpheas_adapters_world.gd (stand-ins for what a look needs of the game: a flat or hilly PlanetShape, a ship).
-- `scripts/ui/` - HUD (hud.gd, the gauge, radar, toolbar, event log), the menus (main_menu = title + Esc
-  menu, ship_menu = the Automaton (Tab), station_menu), pages, theme (NeonTheme), Archive/Encyclopedia.
-- `scripts/editor/` - Talos (data editors, the ECurves editor - mesh_editor.gd + mesh/curve_tools.gd (each of these and mesh/edge_net.gd one class
+- Assets are ECurve models (since 2026-12-01; no generation through code): art/models/<family>/ (gate, ships, stations,
+  monsters, loot, deposits, towns, build, interiors, flora, fauna, sea) - glb + .curves.json, each solid's recipe and its
+  finish (a function that paints zones / UVs / sway data - kept in the look scripts, e.g. StationLook.zones,
+  CosmosMonster.finish, FloraLook.*) in its glTF extras ("atrapos_curves", "atrapos_ecurve" - ECurveKit.lean). New assets
+  are made in Morpheas as ECurve objects, never in code. The game loads them (ModelParts - scripts/world/models/model_parts.gd:
+  threaded loads, parts read without nodes, merged on workers - the .import files use tools/ecurve_import.gd to keep each
+  part's arrays; some families read glTF directly: EmpireHulls, FloraLook, FaunaModels), each family's look script keeping
+  layout / behaviour / finishes. A model saved in Morpheas is a variant (ModelOverride): the loaders read it and
+  me_files._forget_game forgets their caches - edits reach the running game. Still code (world fields): planet ground,
+  water, weather, effects, stars, noise asteroids, dungeons and caves, roads; their previews stay Morpheas generator
+  entries (morpheas_adapters*.gd), with the animals' motion previews.
+- `scripts/editor/` - Talos (data editors; Proteas (scripts/editor/proteas/: the game's code - a browser of the GDScript
+  files, the code editor, compile checks; after Animation, Ctrl+7); Morpheas (scripts/editor/morpheas/: one viewport, recipes - Recipes in
+  scripts/world/assets/) hosts the ECurves editor (no rail entry of its own; F6 = Morpheas's modelling) - mesh_editor.gd + mesh/curve_tools.gd (each of these and mesh/edge_net.gd one class
   split over a chain of themed files extending one another - mesh_editor/me_*.gd, mesh/curve/ct_*.gd, mesh/edge_net/net_*.gd;
   the order and each file's theme in their headers, methods called below where they're defined declared @abstract in the
   chain's base; the tests: tests/test_curve_*.gd over tests/curve_case.gd): every model an ECurve
-  object of solids made of faces, edges and vertices, no mesh editing; the rules for any topology it builds: quads with a uniform layout, following the flow and shape of the edges - and the animation editor; EditTarget - where they save: the game or a mod),
+  object of solids made of faces, edges and vertices - a Blender-like workflow: Object mode (solids whole) / Edit mode (Tab:
+  vertex / edge / face select 1-2-3, CurveTools.ec_edit), no editing of loose triangles; the rules for any topology it builds: quads with a uniform layout, following the flow and shape of the edges - and the animation editor; EditTarget - where they save: the game or a mod),
   the Patcher (the title screen's Patch Notes), the Mod Editor (mod_editor.gd; standalone: `-- --mod-editor`).
 - Mods: `scripts/core/mods.gd` (the first autoload): user://mods/<id>/ (mod.json, files/ laid out like res://,
   `<file>.json.merge` patches) mounted as a zip over res:// plus a front ResourceFormatLoader for what's load()ed;
@@ -44,7 +51,8 @@ data/docs/*.md (F1).
   (the 3D world's), `shaders/` (UI, characters' PBR).
 - Standing directions: photoreal, cinematic (no cel shading/outlines); everything a 3D model, modular -
   pieces swapped, colours/textures as shader parameters; the empires' looks kept; one theme everywhere
-  (the game's HUD and menus - NeonTheme) and one typeface (Atrapos Sans, made by tools/make_font.py); text
+  (the game's HUD and menus - NeonTheme) and one typeface (Atrapos Sans, made by tools/make_font.py) - code alone (the code editors) in Hack, a typeface made
+  for code (NeonTheme.code_font; assets/fonts/Hack-LICENSE.txt); text
   never under 14 px (Settings.MIN_FONT - the helpers clamp; tests/test_fonts.gd); no helper text (the tutorial's icon); walk in and out of ships
   through doors, no teleporting; the camera never clips.
 

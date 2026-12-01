@@ -636,7 +636,7 @@ func surface_at(at: Vector2) -> Array:
 ## The surface triangle `fi` of the mesh's faces (as Mesh.get_faces() lists them) is in.
 static func _surface_of(m: Mesh, fi: int) -> int:
 	for s in m.get_surface_count():
-		if m.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+		if LodKit.prim(m, s) != Mesh.PRIMITIVE_TRIANGLES:
 			continue
 		var n := 0
 		if m is ArrayMesh:

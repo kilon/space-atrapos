@@ -46,14 +46,14 @@ signal base_changed(root: Node3D)
 var m: Node                      # Morpheas
 var ed: Control                  # the MeshEditor (ECurves)
 ## What's in focus: "code" (the generator - its code, the inspector) or "model" (modelling - ECurves'
-## panel; the code and the dock folded away). One viewport either way.
+## panel; the code and the dock closed). One viewport either way.
 var stage := "code"
 var gen_list: ItemList
 var gen_search: LineEdit
-var gen_cats: HFlowContainer
+var gen_cats: OptionButton
 var gen_cat := "all"
 var _quiet_note: Label           # (ECurves' notes while the build is shown: not over Morpheas's)
-## The panels folded by modelling (the code, the debugger's dock) - not by you: unfolded again for a generator.
+## The panels closed by modelling (the code, the debugger's dock) - not by you: opened again for a generator.
 var _folded := {}
 var _keep := {}                  # (a rebuild's) the base parts' state to put back: {hidden: [paths]}
 
@@ -139,8 +139,8 @@ func take_toolbar(row: Container) -> void:
 
 # --- The browser: the generators' tab ------------------------------------------------------------
 
-## The generators as a tab of ECurves' browser (Code): a search, their categories as buttons (as the models'
-## are), the list - in ECurves' icons or details view. Double-click one: its code opens, it builds.
+## The generators as a tab of ECurves' browser (Code): a search, their categories in a drop-down (as the
+## models' are), the list - in ECurves' icons or details view. Double-click one: its code opens, it builds.
 func build_gen_tab() -> void:
 	var box := VBoxContainer.new()
 	box.name = "Generators"
@@ -155,10 +155,9 @@ func build_gen_tab() -> void:
 	gen_search.tooltip_text = EditorIcons.tip("Find a generator", "", "Narrows the list to the generators whose name, category or file has these words.")
 	gen_search.text_changed.connect(func(_t): fill_gens())
 	box.add_child(gen_search)
-	gen_cats = HFlowContainer.new()
-	gen_cats.name = "GenCats"
-	gen_cats.add_theme_constant_override("h_separation", 4)
-	gen_cats.add_theme_constant_override("v_separation", 4)
+	gen_cats = EditorIcons.cat_drop("GenCats", EditorIcons.tip("Category", "", "Shows every generator, or one category's."), func(c):
+		gen_cat = c
+		fill_gens())
 	box.add_child(gen_cats)
 	gen_list = ItemList.new()
 	gen_list.name = "GeneratorList"
@@ -220,7 +219,7 @@ func fill_gens() -> void:
 			gen_list.select(i)
 
 
-## The categories' buttons over the generators (All, then each with its count; made again when they change).
+## The categories' drop-down over the generators (All, then each with its count).
 func _gen_cats_bar() -> void:
 	var counts := {}
 	var order := []
@@ -231,35 +230,16 @@ func _gen_cats_bar() -> void:
 		counts[c] = int(counts.get(c, 0)) + 1
 	if not gen_cat in order:
 		gen_cat = "all"
-	var want := ["all"] + order
-	var have := gen_cats.get_children().map(func(b): return str(b.get_meta("cat", "")))
-	if have != want:
-		for b in gen_cats.get_children():
-			gen_cats.remove_child(b)
-			b.queue_free()
-		for c in want:
-			var b := Button.new()
-			b.name = "GenCat_" + str(c).validate_node_name()
-			b.set_meta("cat", c)
-			b.toggle_mode = true
-			b.focus_mode = Control.FOCUS_NONE
-			b.add_theme_font_size_override("font_size", 14)
-			EditorIcons.compact(b, 4)
-			b.text = "All" if c == "all" else "%s %d" % [c, int(counts[c])]
-			b.tooltip_text = EditorIcons.tip("Generators: " + ("All" if c == "all" else str(c)), "", "Every generator." if c == "all" else "The %s generators." % str(c).to_lower())
-			var cc: String = c
-			b.pressed.connect(func():
-				gen_cat = cc
-				fill_gens())
-			gen_cats.add_child(b)
-	for b in gen_cats.get_children():
-		(b as Button).set_pressed_no_signal(str(b.get_meta("cat", "")) == gen_cat)
+	var items: Array = [["all", "All %d" % m.adapters.size(), false, "Every generator."]]
+	for c in order:
+		items.append([c, "%s %d" % [c, int(counts[c])], false, "The %s generators." % str(c).to_lower()])
+	EditorIcons.fill_drop(gen_cats, items, gen_cat)
 
 
 # --- The focus ---------------------------------------------------------------------------------
 
 ## "code" - the generator (its code, the inspector, Morpheas's note) or "model" - modelling (ECurves'
-## panel and note; the code and the dock folded away, back for the generator unless you folded them).
+## panel and note; the code and the dock closed, back for the generator unless you closed them).
 ## The viewport is ECurves' either way.
 func set_stage(s: String) -> void:
 	if ed == null:
@@ -275,11 +255,11 @@ func set_stage(s: String) -> void:
 		if not P.panels.has(id):
 			continue
 		if model and P.state(id) == "normal" and P.maxed == "":
-			P.minimize(id)
+			P.close(id)
 			_folded[id] = true
 		elif not model and _folded.get(id, false):
-			if P.state(id) == "min":
-				P.restore(id)
+			if P.state(id) == "closed":
+				P.open(id)
 			_folded.erase(id)
 	shown_tools()
 	if model:
@@ -292,7 +272,7 @@ func set_stage(s: String) -> void:
 ## generator" while it isn't.
 func shown_tools() -> void:
 	var gen := scene_is_gen()
-	for n in ["Seed", "Reroll", "Empire", "ParamsButton", "Bones", "MakeEditable"]:
+	for n in ["Seed", "Reroll", "Empire", "ParamsButton", "MakeEditable"]:   # (Bones: always - a model's rig too)
 		var c: Control = m.find_child(n, true, false)
 		if c and c.visible != (gen and (n != "Empire" or c.get_meta("has_empires", true))):
 			c.visible = gen and (n != "Empire" or c.get_meta("has_empires", true))
@@ -348,7 +328,106 @@ func layer_info() -> Dictionary:
 		return {}
 	if not ed.model.has_meta(LAYER_META):
 		ed.model.set_meta(LAYER_META, {"taken": [], "hidden": [], "moved": {}, "materials": {}, "keys": {}})
-	return ed.model.get_meta(LAYER_META)
+	var li: Dictionary = ed.model.get_meta(LAYER_META)
+	_keep_curve_edits(li)
+	return li
+
+
+# --- A generator's ECurve solids (ECurveKit), live ---------------------------------------------
+
+## The build's ECurve solids made live in ECurves: each part's curves added to its scene (ids of its own, each
+## tagged "gen": "<part>/<curve>" - its points as the generator drew them in "orig"; a revolve's axis a line of its
+## own), its recipe as ECurves keeps a solid's (curve_solid) - drag their edges as your own objects'. The build
+## made your edits already (ECurveKit.part, from the asset's edits).
+func link_ecurves() -> void:
+	var ct = ed.curve_tools if ed else null
+	if ct == null:
+		return
+	_drop_gen_curves(ct)
+	for p in base_parts():
+		if not (p is MeshInstance3D) or not p.has_meta(ECurveKit.META):
+			continue
+		var rec: Dictionary = p.get_meta(ECurveKit.META)
+		var ids := []
+		var nid: int = ct._nid()
+		for c in rec.get("curves", []):
+			var d: Dictionary = (c as Dictionary).duplicate(true)
+			d["gen"] = "%s/%s" % [str(rec.get("name", p.name)), str(d.get("name", ""))]
+			d["id"] = nid
+			nid += 1
+			ct.curves.append(d)
+			ids.append(d["id"])
+		var axis := -1
+		var ax: Array = rec.get("axis", [])
+		if ax.size() >= 2:
+			var o: Vector3 = ax[0]
+			var dv: Vector3 = (ax[1] as Vector3).normalized()
+			var n := dv.cross(Vector3.UP if absf(dv.y) < 0.9 else Vector3.RIGHT).normalized()
+			ct.curves.append({"kind": "line", "name": "Axis", "ctrl": PackedVector3Array([o, o + dv * 10.0]), "closed": false, "n": n,
+				"id": nid, "gen": "%s/Axis" % str(rec.get("name", p.name)), "orig": PackedVector3Array([o, o + dv * 10.0]), "hidden": true})
+			axis = nid
+			nid += 1
+		ct._set_nid(nid)
+		var spec := {"kind": rec.get("kind", ""), "ids": ids, "value": float(rec.get("value", 0.0)), "segs": int(rec.get("segs", 48)), "axis": axis}
+		if bool(rec.get("both", false)):
+			spec["both"] = true
+		p.set_meta("curve_solid", spec)
+		p.set_meta("curve_solid_key", ct._solid_key(spec))
+	ct.refresh_solids()
+
+
+## (a new build's coming) Your edits to the build's ECurve solids kept (the asset's: the next build makes them
+## again), their curves taken out of ECurves' scene.
+func unlink_ecurves() -> void:
+	var ct = ed.curve_tools if ed else null
+	if ct == null:
+		return
+	if ed.model:
+		layer_info()   # (the edits into your layer's record - and the asset's edits)
+	_drop_gen_curves(ct)
+
+
+func _drop_gen_curves(ct) -> void:
+	var keep: Array = []
+	var gone := false
+	for c in ct.curves:
+		if (c as Dictionary).has("gen"):
+			gone = true
+		else:
+			keep.append(c)
+	if gone:
+		ct.curves = keep
+		ct.sel = []
+
+
+## Your edits to the generator's ECurve solids, as they are now: each curve whose points aren't the generator's -
+## into your layer's record ("curves") and the asset's edits (ECurveKit: its next builds make them).
+func _keep_curve_edits(li: Dictionary) -> void:
+	var ct = ed.curve_tools if ed else null
+	if ct == null or m == null or m.adapter.is_empty():
+		return
+	var any_gen := false
+	var cv := {}
+	for c in ct.curves:
+		var d := c as Dictionary
+		if not d.has("gen"):
+			continue
+		any_gen = true
+		var now: PackedVector3Array = d.get("ctrl", PackedVector3Array())
+		var orig: PackedVector3Array = d.get("orig", now)
+		if now != orig:
+			cv[str(d["gen"])] = ECurveKit.points_json(now)
+	if not any_gen and not li.has("curves"):
+		return
+	if any_gen:
+		if cv.is_empty():
+			li.erase("curves")
+		else:
+			li["curves"] = cv
+	var packed := {}
+	for k in li.get("curves", {}):
+		packed[k] = ECurveKit.points_of(li["curves"][k])
+	ECurveKit.set_edits(str(m.adapter.get("id", "")), packed)
 
 
 ## The open scene is the picked generator's (its base there - the collection, if no build is in yet).
@@ -503,6 +582,7 @@ func after_rebuild() -> void:
 	var v: MorpheasView = m.view
 	if not v.placed():
 		return
+	link_ecurves()
 	v.root.remove_meta("morpheas_loaded")
 	var now: Array = []
 	for p in v.root.find_children("*", "Node3D", true, false):
@@ -681,7 +761,7 @@ func to_ecurves() -> bool:
 static func _as_array_mesh(src: Mesh) -> ArrayMesh:
 	var am := ArrayMesh.new()
 	for i in src.get_surface_count():
-		am.add_surface_from_arrays(src.surface_get_primitive_type(i), src.surface_get_arrays(i))
+		am.add_surface_from_arrays(LodKit.prim(src, i), src.surface_get_arrays(i))
 		if src.surface_get_material(i):
 			am.surface_set_material(i, src.surface_get_material(i))
 	return am
@@ -702,7 +782,7 @@ static func _copy_meshes(items: Array) -> Array:
 		var src: Mesh = it[0]
 		var am := ArrayMesh.new()
 		for s in src.get_surface_count():
-			if src.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+			if LodKit.prim(src, s) != Mesh.PRIMITIVE_TRIANGLES:
 				continue
 			var a := src.surface_get_arrays(s)
 			for k in [Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1, Mesh.ARRAY_CUSTOM2, Mesh.ARRAY_CUSTOM3, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:

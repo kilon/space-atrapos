@@ -151,7 +151,7 @@ static func bake(m: ArrayMesh, mats: Array, inverse := false) -> Array:
 			a[Mesh.ARRAY_NORMAL] = nrm
 		if not tan.is_empty():
 			a[Mesh.ARRAY_TANGENT] = tan
-		out.append([m.surface_get_primitive_type(s), a, fmt, m.surface_get_material(s), m.surface_get_name(s)])
+		out.append([LodKit.prim(m, s), a, fmt, m.surface_get_material(s), m.surface_get_name(s)])
 	return out
 
 
@@ -222,11 +222,11 @@ static func split_weapons(mi: MeshInstance3D) -> Array:
 	var arms := []
 	for s in m.get_surface_count():
 		var a := m.surface_get_arrays(s)
-		var e := [m.surface_get_primitive_type(s), a, m.surface_get_format(s), m.surface_get_material(s), m.surface_get_name(s)]
+		var e := [LodKit.prim(m, s), a, m.surface_get_format(s), m.surface_get_material(s), m.surface_get_name(s)]
 		if s in ws:
 			arms.append(e)
 			continue
-		if wb.is_empty() or m.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+		if wb.is_empty() or LodKit.prim(m, s) != Mesh.PRIMITIVE_TRIANGLES:
 			body.append(e)
 			continue
 		var nv: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
@@ -306,9 +306,9 @@ static func _sub(a: Array, idx: PackedInt32Array) -> Array:
 static func join(a: ArrayMesh, b: ArrayMesh) -> ArrayMesh:
 	var all := []
 	for s in a.get_surface_count():
-		all.append([a.surface_get_primitive_type(s), a.surface_get_arrays(s), a.surface_get_format(s), a.surface_get_material(s), a.surface_get_name(s)])
+		all.append([LodKit.prim(a, s), a.surface_get_arrays(s), a.surface_get_format(s), a.surface_get_material(s), a.surface_get_name(s)])
 	for s in b.get_surface_count():
-		var e := [b.surface_get_primitive_type(s), b.surface_get_arrays(s), b.surface_get_format(s), b.surface_get_material(s), b.surface_get_name(s)]
+		var e := [LodKit.prim(b, s), b.surface_get_arrays(s), b.surface_get_format(s), b.surface_get_material(s), b.surface_get_name(s)]
 		var into := -1
 		for i in all.size():
 			if all[i][3] == e[3] and all[i][0] == e[0] and int(all[i][2]) == int(e[2]):

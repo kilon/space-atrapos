@@ -834,7 +834,14 @@ func refresh_solids() -> void:
 		if key == str(p.get_meta("curve_solid_key", "")):
 			continue
 		# (made again at once, live booleans too - no waiting while a curve's dragged)
-		var m := edge_solid(p, spec) if str(spec.get("kind", "")) == "edges" else solid_of(spec, p)
+		var m: ArrayMesh
+		if str(spec.get("kind", "")) == "edges":
+			m = edge_solid(p, spec)
+		elif p.has_meta(ECurveKit.META):
+			# (a generator's ECurve solid: made again by its kit - its finishing step (zones, colours) too)
+			m = ECurveKit.rebuild(p.get_meta(ECurveKit.META), curves_of(spec.get("ids", [])))
+		else:
+			m = solid_of(spec, p)
 		if m == null:
 			continue
 		# (each surface keeps its material - a boolean's B faces theirs)
@@ -928,6 +935,7 @@ static func _commit(b: Shapes.B, closed: bool) -> ArrayMesh:
 		return null
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	m.set_meta("arrays", a)   # (its data, as made: read on a worker without asking the renderer - ECurveKit.arrays_of)
 	return m
 
 
@@ -1184,9 +1192,35 @@ static func loft_mesh(cs: Array) -> ArrayMesh:
 		return null
 	var closed: bool = cs[0].get("closed", false)
 	var n := 48
+	# (every section a straight-sided polygon with the same corners: those corners, not 48 points - an octagon is
+	# eight; corners sharper than 35 degrees creased, so its sides stay flat)
+	var corners := -1
+	for c in cs:
+		var k: PackedVector3Array = c.get("ctrl", PackedVector3Array())
+		var radii: PackedFloat32Array = c.get("radii", PackedFloat32Array())
+		var round_ := false
+		for r in radii:
+			round_ = round_ or r > 0.0
+		if str(c.get("kind", "")) != "line" or round_ or (corners >= 0 and k.size() != corners) or k.size() < 3:
+			corners = -1
+			break
+		corners = k.size()
+	# (every section a circle with the same points round it - a tapered stem, a limb: those points, smooth - not 48)
+	var rounds := -1
+	if corners < 3:
+		for c in cs:
+			var st := int(c.get("steps", 64))
+			if str(c.get("kind", "")) != "circle" or (rounds >= 0 and st != rounds) or st < 3:
+				rounds = -1
+				break
+			rounds = st
+	if corners >= 3:
+		n = corners
+	elif rounds >= 3:
+		n = rounds
 	var rows := []
 	for c in cs:
-		var s := resample(sample(c), closed, n)
+		var s := sample(c) if corners >= 3 or rounds >= 3 else resample(sample(c), closed, n)
 		if not rows.is_empty():
 			var prev: PackedVector3Array = rows[rows.size() - 1]
 			if closed:
@@ -1224,7 +1258,7 @@ static func loft_mesh(cs: Array) -> ArrayMesh:
 			col.append((r as PackedVector3Array)[i % n])
 		P.append(col)
 	var b := Shapes.B.new()
-	b.sheet(P, PackedInt32Array(), PackedInt32Array(), closed)
+	b.sheet(P, _creases(rows[0], closed) if corners >= 3 else PackedInt32Array(), PackedInt32Array(), closed)
 	if closed:
 		var dirn := (_middle(rows[rows.size() - 1]) - _middle(rows[0])).normalized()
 		for e in [0, rows.size() - 1]:
@@ -1349,6 +1383,7 @@ static func pipe_mesh(cs: Array, r: float, around := 16) -> ArrayMesh:
 		return null
 	out = ArrayMesh.new()
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	out.set_meta("arrays", arr)
 	return out
 
 

@@ -10,7 +10,11 @@ extends RefCounted
 ## building shader slots; Minoa: red timber railings on stone posts, horns of
 ## consecration over the piers; the others solid parapets in their own stone,
 ## their frieze on the deck's edge). Static: fixed geometry, nothing in it moves
-## (only the lamps' flames - by night: `lamp_lit`).
+## (only the lamps' flames - by night: `lamp_lit`). Its pieces are models (TownLook.
+## bridges(look): an ECurve object of each look's - span, wall, face, cutwater, its
+## railings' post and rail; edited in Morpheas, baked once: on 2026-12-01)
+## laid along it here: a metre of the deck bent from each row to the next, stretched
+## to its width; the walls stretched down to the arches; the lamps TownLamps' models.
 ##
 ## Worked out with the network (make, on its worker: deterministic, from the
 ## ground) into each road's "bridges": [{i0, i1 (its points, inclusive), s0,
@@ -456,6 +460,17 @@ const LOOK := {
 }
 
 
+## The models a road's bridges are made of (TownLook: their pieces, their lamps) - read before its pieces are made.
+static func models_of(road: Dictionary) -> Array:
+	var out: Array = []
+	for br: Dictionary in road.get("bridges", []):
+		var emp := str(br.get("emp", ""))
+		for m in [TownLook.bridges(TownLook.look_of(emp)), TownLook.lamps(TownLook.lamp_look("" if emp == "minoa" else emp)), TownLook.lamps("minoa")]:
+			if not m in out:
+				out.append(m)
+	return out
+
+
 ## A road's decks over its points i0..i1 - 1 (a piece's: its ribbon laid on them), -INF
 ## off them; [] if no bridge there.
 static func decks(road: Dictionary, i0: int, i1: int) -> PackedFloat32Array:
@@ -573,77 +588,75 @@ static func _build(b, shape: PlanetShape, road: Dictionary, br: Dictionary, a: i
 		rows.append({"s": s, "d": d, "x": inv * side, "u3": inv * d, "c": inv * (d * (R + top) - centre), "top": top, "u": u, "g": gr})
 	var P := func(row: Dictionary, x: float, y: float) -> Vector3:
 		return (row["c"] as Vector3) + (row["x"] as Vector3) * x + (row["u3"] as Vector3) * (y - float(row["top"]))
-	var band: int = look[3]
+	var M := TownLook.bridges(TownLook.look_of(emp))
+	var span := TownLook.piece(M, "span")
+	var wall := TownLook.piece(M, "wall")
+	var face := TownLook.piece(M, "face")
+	var W0 := float(((span.get("ex", {}) as Dictionary).get("half", [W]) as Array)[0])
+	var Wo0 := W0 + PARA_T
+	var slide := func(x: float) -> float:   # (the model's width made the bridge's: the deck stretched, the parapets moved out)
+		return x * W / W0 if absf(x) <= W0 + 0.001 else x + signf(x) * (W - W0)
 	for k in rows.size() - 1:
 		var r0: Dictionary = rows[k]
 		var r1: Dictionary = rows[k + 1]
-		var same := float(r1["s"]) - float(r0["s"]) < 0.01
 		var t0: float = r0["top"]
 		var t1: float = r1["top"]
-		var upn := ((r0["u3"] as Vector3) + (r1["u3"] as Vector3)).normalized()
-		var xn := ((r0["x"] as Vector3) + (r1["x"] as Vector3)).normalized()
-		if same:   # (a pier's face: across, from its foot up to the arch's spring)
+		var fw := ((r1["c"] as Vector3) - (r0["c"] as Vector3)).normalized()
+		var xa := ((r0["x"] as Vector3) + (r1["x"] as Vector3)).normalized()
+		var ua := ((r0["u3"] as Vector3) + (r1["u3"] as Vector3)).normalized()
+		var nmap := func(n: Vector3) -> Vector3: return (xa * n.x + ua * n.y + fw * n.z).normalized()
+		if float(r1["s"]) - float(r0["s"]) < 0.01:   # (a pier's face: across, from its foot up to the arch's spring)
 			var lo := minf(float(r0["u"]), float(r1["u"]))
 			var hi := maxf(float(r0["u"]), float(r1["u"]))
 			if hi - lo > 0.01:
-				var nrm := upn.cross(xn).normalized() * (1.0 if float(r0["u"]) > float(r1["u"]) else -1.0)   # (up x across: back along the road - the face into the pier looks back)
-				_q(b, P.call(r0, -Wo, lo), P.call(r0, Wo, lo), P.call(r0, Wo, hi), P.call(r0, -Wo, hi), nrm, look[0], lo)
+				TownLook.into(b, face, Transform3D(), 1.0, func(q: Vector3) -> Vector3: return P.call(r0, q.x * Wo / Wo0, lo + q.y * (hi - lo)) + fw * q.z, nmap)
 			continue
-		var below_g := float(r0["u"]) < float(r0["g"]) - 0.35 and float(r1["u"]) < float(r1["g"]) - 0.35   # (underground: the embankment's foot - no underside to see)
-		for sg in [-1.0, 1.0]:
-			var on: Vector3 = xn * sg
-			var ys: Array = [[r0["u"], r1["u"]], [t0 - SLAB, t1 - SLAB]]
-			if band >= 0:
-				ys.append([t0 - 0.5, t1 - 0.5])
-			ys.append([t0, t1])
-			for m in range(1, ys.size()):   # (each band's foot no lower than the last's top: a low underside)
-				ys[m] = [maxf(float(ys[m][0]), float(ys[m - 1][0])), maxf(float(ys[m][1]), float(ys[m - 1][1]))]
-			var slots: Array = [look[0], look[0] if band < 0 else _STONE]
-			if band >= 0:
-				slots.append(band)
-			for m in ys.size() - 1:   # (its outer face in bands: the wall or pier, the slab's edge, the frieze)
-				var ya: Array = ys[m]
-				var yb: Array = ys[m + 1]
-				if float(yb[0]) - float(ya[0]) < 0.01 and float(yb[1]) - float(ya[1]) < 0.01:
-					continue
-				_q(b, P.call(r0, sg * Wo, ya[0]), P.call(r1, sg * Wo, ya[1]), P.call(r1, sg * Wo, yb[1]), P.call(r0, sg * Wo, yb[0]), on, slots[m], minf(float(ya[0]), float(ya[1])))
-			if rails:   # (a low stone kerb: the railings' posts on it)
-				var kh := 0.32
-				_q(b, P.call(r0, sg * Wo, t0), P.call(r1, sg * Wo, t1), P.call(r1, sg * Wo, t1 + kh), P.call(r0, sg * Wo, t0 + kh), on, look[0], t0)
-				_q(b, P.call(r0, sg * Wo, t0 + kh), P.call(r1, sg * Wo, t1 + kh), P.call(r1, sg * W, t1 + kh), P.call(r0, sg * W, t0 + kh), upn, look[2], t0 + kh)
-				_q(b, P.call(r0, sg * W, t0 + kh), P.call(r1, sg * W, t1 + kh), P.call(r1, sg * W, t1), P.call(r0, sg * W, t0), -on, look[0], t0)
-			else:   # (a solid parapet, its coping)
-				_q(b, P.call(r0, sg * Wo, t0), P.call(r1, sg * Wo, t1), P.call(r1, sg * Wo, t1 + PARAPET), P.call(r0, sg * Wo, t0 + PARAPET), on, look[1], t0)
-				_q(b, P.call(r0, sg * (Wo + 0.06), t0 + PARAPET), P.call(r1, sg * (Wo + 0.06), t1 + PARAPET), P.call(r1, sg * (W - 0.06), t1 + PARAPET), P.call(r0, sg * (W - 0.06), t0 + PARAPET), upn, look[2], t0 + PARAPET)
-				_q(b, P.call(r0, sg * W, t0 + PARAPET), P.call(r1, sg * W, t1 + PARAPET), P.call(r1, sg * W, t1), P.call(r0, sg * W, t0), -on, look[1], t0)
-		# The deck's stone (the road's ribbon over its middle) and the underside.
-		_q(b, P.call(r0, -W, t0 - 0.02), P.call(r0, W, t0 - 0.02), P.call(r1, W, t1 - 0.02), P.call(r1, -W, t1 - 0.02), upn, look[0], t0)
-		if not below_g:
-			_q(b, P.call(r0, -Wo, r0["u"]), P.call(r1, -Wo, r1["u"]), P.call(r1, Wo, r1["u"]), P.call(r0, Wo, r0["u"]), -upn, look[0], float(r0["u"]))
+		# (a metre of the deck bent from this row to the next; the wall under it down to the arches' underside)
+		TownLook.into(b, span, Transform3D(), 1.0, func(q: Vector3) -> Vector3:
+			return (P.call(r0, slide.call(q.x), t0 + q.y) as Vector3).lerp(P.call(r1, slide.call(q.x), t1 + q.y), q.z), nmap)
+		var u0: float = r0["u"]
+		var u1: float = r1["u"]
+		if u0 < t0 - SLAB - 0.01 or u1 < t1 - SLAB - 0.01:
+			TownLook.into(b, wall, Transform3D(), 1.0, func(q: Vector3) -> Vector3:
+				var a0: Vector3 = P.call(r0, q.x * Wo / Wo0, lerpf(minf(u0, t0 - SLAB), t0 - SLAB, q.y + 1.0))
+				var a1: Vector3 = P.call(r1, q.x * Wo / Wo0, lerpf(minf(u1, t1 - SLAB), t1 - SLAB, q.y + 1.0))
+				return a0.lerp(a1, q.z), nmap)
 	# Its ends (where it meets the bank): the section closed.
 	for e in [[rows[0], -1.0, int(br["i0"]) >= a], [rows[rows.size() - 1], 1.0, int(br["i1"]) <= z]]:
 		var row: Dictionary = e[0]
 		if not e[2]:
 			continue
-		var fn: Vector3 = (row["u3"] as Vector3).cross(row["x"] as Vector3).normalized() * -float(e[1])
 		var t: float = row["top"]
-		_q(b, P.call(row, -Wo, row["u"]), P.call(row, Wo, row["u"]), P.call(row, Wo, t + (0.32 if rails else PARAPET)), P.call(row, -Wo, t + (0.32 if rails else PARAPET)), fn, look[0], float(row["u"]))
+		var lo: float = row["u"]
+		var hi := t + (0.32 if rails else PARAPET)
+		var fn: Vector3 = (row["u3"] as Vector3).cross(row["x"] as Vector3).normalized()
+		TownLook.into(b, face, Transform3D(), 1.0, func(q: Vector3) -> Vector3: return P.call(row, q.x * Wo / Wo0, lo + q.y * (hi - lo)) + fn * q.z,
+			func(n: Vector3) -> Vector3: return ((row["x"] as Vector3) * n.x + (row["u3"] as Vector3) * n.y + fn * n.z).normalized())
 	# Railings (Minoa): red timber on stone posts, every road point; horns over the piers.
 	if rails:
+		var post := TownLook.piece(M, "post")
+		var rail := TownLook.piece(M, "rail")
 		var prev := {}
 		for i in range(a, z + 1):
 			var row := _row_at(shape, road, br, i, 0.0, centre, inv)
+			var X: Vector3 = row["x"]
+			var U: Vector3 = row["u3"]
 			for sg in [-1.0, 1.0] if (i < z or z == int(br["i1"])) else []:   # (the piece's last point: the next piece's first post)
 				var foot: Vector3 = P.call(row, sg * (W + PARA_T * 0.5), float(row["top"]) + 0.32)
-				_obox(b, foot, row["u3"], row["x"], 0.22, 0.22, 0.85, _STONE)
+				TownLook.into(b, post, Transform3D(Basis(X, U, X.cross(U).normalized()), foot))
 			if not prev.is_empty():
 				for sg in [-1.0, 1.0]:
 					for hy in [0.62, 1.0]:
 						var p0: Vector3 = P.call(prev, sg * (W + PARA_T * 0.5), float(prev["top"]) + hy)
 						var p1: Vector3 = P.call(row, sg * (W + PARA_T * 0.5), float(row["top"]) + hy)
-						_rail(b, p0, p1, row["u3"], 0.12, 0.13, _RED)
+						if p0.distance_to(p1) < 0.01:
+							continue
+						var xv := (p1 - p0).cross(U).normalized()
+						var u2 := xv.cross(p1 - p0).normalized()
+						TownLook.into(b, rail, Transform3D(Basis(xv, u2, p1 - p0), p0))
 			prev = row
 	# Over each pier: cutwaters in the water, lamps on every other one; lamps at the bridge's ends.
+	var cut := TownLook.piece(M, "cutwater")
 	var lamp_n := 0
 	for sp in piers:
 		if sp < s_a or sp > s_z:
@@ -656,9 +669,10 @@ static func _build(b, shape: PlanetShape, road: Dictionary, br: Dictionary, a: i
 		if wet_pier:
 			var fwl: Vector3 = (row["u3"] as Vector3).cross(row["x"] as Vector3).normalized()
 			for sg in [-1.0, 1.0]:
-				_cutwater(b, P, row, sg, Wo, fwl, gr - 1.0, t - SLAB, look[0], _STONE)
+				var base0: Vector3 = P.call(row, sg * Wo, gr - 1.0)   # (its wedge from the riverbed up under the slab)
+				TownLook.into(b, cut, Transform3D(Basis((row["x"] as Vector3) * sg, (row["u3"] as Vector3) * (t - SLAB - gr + 1.0), fwl * sg), base0))
 				if rails:
-					TownLamps._little_horns(b, P.call(row, sg * (W + PARA_T * 0.5), t + 1.12))
+					TownLook.into(b, TownLook.piece(TownLook.lamps("minoa"), "horns"), Transform3D(Basis(), P.call(row, sg * (W + PARA_T * 0.5), t + 1.12)))
 				if lamp_n % LAMP_PIERS == 0:
 					var foot: Vector3 = P.call(row, sg * (Wo + CUT * 0.5), t - SLAB + 0.02)
 					lamps.append([_lamp(b, foot, emp), P.call(row, sg * (W - 2.0), t)])
@@ -702,73 +716,9 @@ static func _row_at_s(shape: PlanetShape, road: Dictionary, br: Dictionary, s: f
 	return _row_at(shape, road, br, i, clampf((s - cum[i]) / seg, 0.0, 1.0) if seg > 0.0 else 0.0, centre, inv)
 
 
-## A quad in the builder (its slot; `y0` its foot's height - the frieze's bands).
-static func _q(b, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, n: Vector3, slot: int, y0: float) -> void:
-	b.quad(p0, p1, p2, p3, n, Color(slot / 255.0, b.rng.randf(), fposmod(y0, 8.0) / 8.0))
-
-
-## A box standing on `foot`: `w` across (along `xv`), `l` along the road, `h` up (`uv`).
-static func _obox(b, foot: Vector3, uv: Vector3, xv: Vector3, w: float, l: float, h: float, slot: int) -> void:
-	var zv := xv.cross(uv).normalized()
-	var c := [foot - xv * w * 0.5 - zv * l * 0.5, foot + xv * w * 0.5 - zv * l * 0.5, foot + xv * w * 0.5 + zv * l * 0.5, foot - xv * w * 0.5 + zv * l * 0.5]
-	var t := [c[0] + uv * h, c[1] + uv * h, c[2] + uv * h, c[3] + uv * h]
-	var y0 := foot.dot(uv)
-	_q(b, t[0], t[1], t[2], t[3], uv, slot, y0)
-	_q(b, c[0], c[1], t[1], t[0], -zv, slot, y0)
-	_q(b, c[1], c[2], t[2], t[1], xv, slot, y0)
-	_q(b, c[2], c[3], t[3], t[2], zv, slot, y0)
-	_q(b, c[3], c[0], t[0], t[3], -xv, slot, y0)
-
-
-## A rail from p0 to p1 (its centre line): `w` wide, `h` deep.
-static func _rail(b, p0: Vector3, p1: Vector3, uv: Vector3, w: float, h: float, slot: int) -> void:
-	var along := p1 - p0
-	if along.length() < 0.01:
-		return
-	var xv := along.cross(uv).normalized()
-	var u2 := xv.cross(along).normalized()
-	var o := [xv * w * 0.5 + u2 * h * 0.5, -xv * w * 0.5 + u2 * h * 0.5, -xv * w * 0.5 - u2 * h * 0.5, xv * w * 0.5 - u2 * h * 0.5]
-	var ns := [u2, -xv, -u2, xv]   # (each face's: between corners k and k + 1)
-	for k in 4:
-		var oa: Vector3 = o[k]
-		var ob: Vector3 = o[(k + 1) % 4]
-		var nn: Vector3 = ns[k]
-		_q(b, p0 + oa, p1 + oa, p1 + ob, p0 + ob, nn, slot, p0.dot(uv))
-
-
-## A pier's cutwater on side `sg`: a wedge out of its face (CUT m), from `y0` up to `y1`,
-## its top a little platform (a lamp's place).
-static func _cutwater(b, P: Callable, row: Dictionary, sg: float, Wo: float, fwl: Vector3, y0: float, y1: float, slot: int, cap: int) -> void:
-	var xv: Vector3 = row["x"]
-	var uv: Vector3 = row["u3"]
-	var base0: Vector3 = P.call(row, sg * Wo, y0)
-	var hgt := y1 - y0
-	var pa := base0 - fwl * PIER_H
-	var pb := base0 + fwl * PIER_H
-	var pc := base0 + xv * sg * CUT
-	var ta := pa + uv * hgt
-	var tb := pb + uv * hgt
-	var tc := pc + uv * hgt
-	var na := ((pc - pa).cross(uv)).normalized()
-	if na.dot(xv * sg) < 0.0:
-		na = -na
-	var nb := ((pc - pb).cross(uv)).normalized()
-	if nb.dot(xv * sg) < 0.0:
-		nb = -nb
-	_q(b, pa, pc, tc, ta, na, slot, y0)
-	_q(b, pc, pb, tb, tc, nb, slot, y0)
-	# (its cap: a little triangle platform)
-	var base: int = b.verts.size()
-	b.verts.append_array([ta, tb, tc])
-	b.norms.append_array([uv, uv, uv])
-	var col := Color(cap / 255.0, b.rng.randf(), fposmod(y1, 8.0) / 8.0)
-	b.cols.append_array([col, col, col])
-	if (tb - ta).cross(tc - ta).dot(uv) > 0.0:   # (Godot's front faces wind clockwise)
-		b.idx.append_array([base, base + 2, base + 1])
-	else:
-		b.idx.append_array([base, base + 1, base + 2])
-
-
-## A lamp post on `foot` (the empire's: TownLamps').
+## A lamp post on `foot` (the empire's: TownLamps' - its model, TownLook.lamps). Its flame's foot.
 static func _lamp(b, foot: Vector3, emp: String) -> Vector3:
-	return TownLamps.post(b, foot, "" if emp == "minoa" else emp, 0)
+	var pc := TownLook.piece(TownLook.lamps(TownLook.lamp_look("" if emp == "minoa" else emp)), "post")
+	TownLook.into(b, pc, Transform3D(Basis(), foot))
+	var fl: Array = (pc.get("ex", {}) as Dictionary).get("flame", [])
+	return foot + (TownLook.vec(fl[0]) if not fl.is_empty() else Vector3(0, 3.0, 0))

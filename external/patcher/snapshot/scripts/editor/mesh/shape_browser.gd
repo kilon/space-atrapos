@@ -16,8 +16,7 @@ var thumbs: Node
 var cat := ""
 var list: ItemList
 var search: LineEdit
-var _cats: HFlowContainer
-var _cat_btns := {}
+var _cats: OptionButton
 var _look: Material = preload("res://scripts/editor/mesh/mesh_io.gd").preset(4)   # (painted armour: the pictures' look)
 
 
@@ -37,9 +36,7 @@ func _ready() -> void:
 	search.tooltip_text = EditorIcons.tip("Find a shape", "", "Narrows the shapes to those whose name or category has these words.")
 	search.text_changed.connect(func(_t): refill())
 	add_child(search)
-	_cats = HFlowContainer.new()
-	_cats.add_theme_constant_override("h_separation", 4)
-	_cats.add_theme_constant_override("v_separation", 4)
+	_cats = EditorIcons.cat_drop("ShapeCats", EditorIcons.tip("Category", "", "Shows every shape, or one category's."), set_cat)
 	add_child(_cats)
 	list = ItemList.new()
 	list.name = "ShapeList"
@@ -61,32 +58,24 @@ func _ready() -> void:
 	fill_cats()
 
 
-## The category tabs (All, each category of the library).
+## The categories' drop-down (All, each category of the library).
 func fill_cats() -> void:
-	for c in _cats.get_children():
-		c.queue_free()
-	_cat_btns.clear()
 	if lib == null:
 		return
-	for c in [""] + lib.categories:
-		var b := Button.new()
-		b.text = "All" if c == "" else str(c)
-		b.toggle_mode = true
-		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", 14)
-		b.name = "Cat_" + (b.text.validate_node_name())
-		b.tooltip_text = EditorIcons.tip("Category: " + b.text, "", "Shows %s." % ("every shape" if c == "" else "the shapes of this category"))
-		b.button_pressed = c == cat
-		b.pressed.connect(set_cat.bind(c))
-		_cat_btns[c] = b
-		_cats.add_child(b)
+	var items: Array = [["", "All", false, "Every shape."]]
+	for c in lib.categories:
+		items.append([str(c), str(c), false, "The shapes of this category."])
+	if not cat in [""] + lib.categories:
+		cat = ""
+	EditorIcons.fill_drop(_cats, items, cat)
 	refill()
 
 
 func set_cat(c: String) -> void:
 	cat = c
-	for k in _cat_btns:
-		(_cat_btns[k] as Button).set_pressed_no_signal(k == c)
+	var at: int = (_cats.get_meta("ids", []) as Array).find(c)
+	if at >= 0 and _cats.selected != at:
+		_cats.select(at)
 	refill()
 
 

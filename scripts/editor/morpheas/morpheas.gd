@@ -45,7 +45,12 @@ var code: MorpheasCode
 var view: MorpheasView
 var inspect: MorpheasInspect
 var dbg := MorpheasDebugPanel.new()
-## The panels' frames: minimise / maximise / restore (MorpheasPanels).
+## The panels closed when Morpheas opens (their switches in the header open them).
+const DEFAULT_CLOSED := ["code", "dock"]
+## Panels off Morpheas's UI: the code and its dock (output, debugger, find in files) - the game's code is edited
+## in Proteas (Talos, after Animation); Morpheas models.
+const RETIRED := ["code", "dock"]
+## The panels' frames: switches in the header open and close them, a divider dragged past a panel closes it, a title double-clicked maximises (MorpheasPanels).
 var panels := MorpheasPanels.new()
 var index := GdIndex.new()
 ## The shaders live, the textures in 2D, a material's values written back (MorpheasMaterials).
@@ -57,6 +62,7 @@ var model := MorpheasModel.new()
 ## The asset's recipe: its steps (a base, your layer, code modifiers), guides, saved beside the model (MorpheasRecipe).
 var recipe: MorpheasRecipe
 ## The Tools panel's Steps tab (MorpheasSteps).
+var mat_tab: MorpheasMaterialTab
 var steps_panel: MorpheasSteps
 ## The file the debugger is on (the generator's source, or one of the recipe's modifiers).
 var _dbg_path := ""
@@ -192,7 +198,7 @@ func _build() -> void:
 	# The assets (ECurves' browser: models, primitives, materials - and the generators, Code) over the tools
 	# (ECurves' side panel, the inspector) on the left; the viewport (ECurves', the generator's build in it)
 	# with its toolbar over the dock (output, debugger, search) in the middle; the code on the right (it
-	# folds away) - every splitter draggable, every panel framed (MorpheasPanels).
+	# closes) - every splitter draggable, every panel framed and switched (MorpheasPanels).
 	var split := HSplitContainer.new()
 	split.name = "Split"
 	split.size_flags_vertical = SIZE_EXPAND_FILL
@@ -200,7 +206,15 @@ func _build() -> void:
 	_build_middle(split)
 	model.take_header(macts)
 	panels.order = ["assets", "tools", "preview", "dock", "code"]   # (left to right, top to bottom)
+	panels.retired = RETIRED.duplicate()
 	panels.settle(split)
+	# The panels' switches (open / close each) in the header, before the docs button: the header always shown.
+	var sw := panels.switches()
+	header.add_child(sw)
+	header.move_child(sw, macts.get_index() + 1)
+	# The code and the debugger's dock closed at first: the viewport and the assets have the room (their switches open them).
+	for id in DEFAULT_CLOSED:
+		panels.close(id)
 	if not embedded:
 		UI.scale_fonts(col, "menu", 1.15)
 	_built = true
@@ -315,7 +329,7 @@ func _build_middle(split: HSplitContainer) -> void:
 	_params_btn.name = "ParamsButton"
 	row.add_child(_params_btn)
 	row.add_child(_toggle("Ground", "Ground", "ground", "", "A dark floor under the scene (off: it floats, as in space).", true, func(on): view.set_ground(on)))
-	row.add_child(_toggle("Bones", "Bones", "bones", "K", "The skeleton drawn over the model: each bone to its parent, its joints.\nClick a joint to pick its bone; drag the picked one to move it (in the code's BONES).", true, func(on): view.set_bones(on)))
+	row.add_child(_toggle("Bones", "Show bones", "bones", "K", "Shows or hides the skeleton over what's in the viewport - a generator's build or a model of\nyours (a character's rig): each bone to its parent, its joints. On a generator's build, click a\njoint to pick its bone; drag the picked one to move it (in the code's BONES).", true, func(on): view.set_bones(on)))
 	var mk := _icon("Make editable solids", "m_curve", "", "The selected generated parts (none selected: all of them) copied into your layer as ECurve\nsolids - made so in the background - for ECurves' tools to reshape. Lossy: plain meshes, the\ngenerator's shaders and data left behind; the parts themselves hidden, in every rebuild too.", func(): model.make_editable())
 	mk.name = "MakeEditable"
 	row.add_child(mk)
@@ -346,6 +360,7 @@ func _build_middle(split: HSplitContainer) -> void:
 	view.name = "Preview"
 	view.picked.connect(_on_picked)
 	view.ready_shown.connect(_on_shown)
+	view.clearing.connect(func(): model.unlink_ecurves())   # (a new build: your edits to its ECurve solids kept)
 	view.bone_picked.connect(func(sk, b): inspect.select_bone(sk, b))
 	view.bone_moved.connect(_on_bone_edited)
 	view.attach(model.ed)
@@ -361,6 +376,7 @@ func _build_middle(split: HSplitContainer) -> void:
 	inspect = MorpheasInspect.new()
 	inspect.name = "Inspector"
 	inspect.view = view
+	inspect.model_of = _ed_model   # (a method, not a lambda: a lambda's code goes with a hot reload of this script - kept, it corrupts)
 	inspect.param_edited.connect(_on_param_edited)
 	inspect.const_edited.connect(_on_const_edited)
 	inspect.jump_to_maker.connect(func(n, s): jump_to_maker(n, s, -1))
@@ -387,6 +403,14 @@ func _build_middle(split: HSplitContainer) -> void:
 	tabs.set_tab_tooltip(0, EditorIcons.tip("Modelling", "Ctrl+]", "ECurves' panel: the selected solid, its edges, solids from edges, booleans, the mirror,\nits material, reference images - what's about the selection."))
 	tabs.set_tab_tooltip(1, EditorIcons.tip("Inspector", "", "What the generator built: every node, its mesh, its material's values, the script's constants -\nevery value live."))
 	tabs.set_tab_tooltip(2, EditorIcons.tip("Steps", "", "The asset's recipe: its base (a generator's code, or your ECurve model), then your layer and code\nmodifiers in order - each on or off, moved, removed. Changing one reruns what comes after it.\nSaved beside the model; opening it again rebuilds it."))
+	mat_tab = MorpheasMaterialTab.new()
+	mat_tab.setup(model.ed, side.find_child("Sec_MATERIAL", true, false))   # (ECurves' material editor: a tab of its own)
+	tabs.add_child(mat_tab)
+	tabs.set_tab_tooltip(3, EditorIcons.tip("Materials", "", "The picked solid's materials: its own (colour, metal, roughness, glow, textures - saved with\nthe model) or the game's shader for it (its parameters, live)."))
+	# (the tabs as icons: each one's name and what it is in its tooltip)
+	for ti in tabs.get_tab_count():
+		tabs.set_tab_icon(ti, EditorIcons.get_icon(["m_object", "eye", "m_list", "m_materials"][ti]))
+		tabs.set_tab_title(ti, "")
 	var assets: Control = MorpheasModel.detach(model.ed._left_panel)
 	assets.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	assets.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1282,6 +1306,11 @@ func _input(event: InputEvent) -> void:
 		return
 	if k.echo:
 		return
+	if k.keycode == KEY_TAB and not k.ctrl_pressed and not k.alt_pressed and not (f is LineEdit or f is TextEdit) and model.ed:
+		# (Tab: Object / Edit mode - before the GUI takes it to move the focus)
+		get_viewport().set_input_as_handled()
+		model.ed.curve_tools.toggle_edit_mode()
+		return
 	var act := Callable()
 	var modelling := model.stage == "model"
 	if k.ctrl_pressed and k.keycode == KEY_S:
@@ -1290,20 +1319,6 @@ func _input(event: InputEvent) -> void:
 		act = new_asset_dialog if not modelling else Callable()
 	elif k.ctrl_pressed and k.keycode == KEY_B:
 		act = toggle_assets
-	elif k.ctrl_pressed and k.shift_pressed and k.keycode == KEY_F:
-		act = func(): _dock.current_tab = _dock.get_tab_idx_from_control(_find_results.get_parent()); _find_files.grab_focus()
-	elif k.keycode == KEY_F5:
-		act = debug_stop if k.shift_pressed else debug_continue
-	elif k.keycode == KEY_F8:
-		act = debug_pause
-	elif k.keycode == KEY_F10:
-		act = debug_to_cursor if k.ctrl_pressed else func(): debug_step(MorpheasDebug.STEP_OVER)
-	elif k.keycode == KEY_F11:
-		act = func(): debug_step(MorpheasDebug.STEP_OUT if k.shift_pressed else MorpheasDebug.STEP_INTO)
-	elif k.keycode == KEY_F9 and f is CodeEdit:
-		act = func():
-			var c := f as CodeEdit
-			c.set_line_as_breakpoint(c.get_caret_line(), not c.is_line_breakpointed(c.get_caret_line()))
 	elif k.keycode == KEY_F1:
 		act = func(): EditorDocs.open(self, docs_section())
 	if act.is_valid():
@@ -1429,11 +1444,19 @@ func _heal() -> void:
 
 
 ## (ECurves opened a model - "" a new one) Its recipe read: a generator's rebuilt into it, the steps run.
+## ECurves' open model's root (the inspector lists its solids).
+func _ed_model() -> Node:
+	return model.ed.model if model and model.ed else null
+
+
 func model_opened(res_path: String) -> void:
 	if recipe:
 		recipe.opened(res_path)
 	if steps_panel:
 		steps_panel.refresh()
+	if inspect:
+		inspect.target = null
+		inspect.refresh(params, adapter.get("params", []), _consts)   # (the inspector on the new model)
 
 
 ## (ECurves saved the model `res_path` to `file`) The recipe written beside it.
@@ -1499,8 +1522,8 @@ func pick_step(i: int) -> void:
 			recipe.show_at_layer(false)
 			var path := str(st[i].get("script", ""))
 			if path != "":
-				if panels.state("code") == "min":
-					panels.restore("code")
+				if panels.state("code") == "closed":
+					panels.open("code")
 				code.open_file(path)
 				_dbg_path = path
 				_on_breakpoints(path)

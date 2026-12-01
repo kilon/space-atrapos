@@ -13,8 +13,15 @@ inside and outside kept, chained into clean contours with no overlaps).
     python3 -I tools/make_font.py --specimen <png>   # also renders a specimen (needs PIL)
 
 Then `godot --headless --import`. Units per em 1000; cap height 680, x-height
-470, ascenders = cap height, short descenders. Two weights: Regular (body
-text) and Bold (headings, titles) - the same drawings with a heavier stroke.
+520 (tall), ascenders above the capitals (730), short descenders. Two weights:
+Regular (body text) and Bold (headings, titles) - the same drawings with a
+heavier stroke.
+
+Made to read as easily as a typeface for code (2026-12-01): letters that look
+alike set apart - I with bars, l with a clear tail, 1 with a foot, 0 with a
+dot inside, 8's top narrower than B's - rounder corners (O D B 8 S 5 apart),
+solid strokes at 14-16 px, room between letters; text no more than ~2% wider
+than before (layouts keep fitting).
 """
 import math
 import os
@@ -152,7 +159,7 @@ def slant(r, k, oy=0.0):
     return r.map(lambda p: (p[0] + (p[1] - oy) * k, p[1]))
 
 
-SUPER_N = 2.6        # superellipse exponent of the corners (2 = circle)
+SUPER_N = 2.25       # superellipse exponent of the corners (2 = circle): round enough that O, D, B, 8, S, 5 read apart
 ARC_STEPS = 9
 
 
@@ -365,22 +372,22 @@ class M:
     def __init__(self, bold):
         self.bold = bold
         self.C = 680          # cap height
-        self.X = 470          # x-height
-        self.A = 690          # ascender
+        self.X = 520          # x-height (tall: lowercase reads at small sizes)
+        self.A = 730          # ascender (above the capitals: l is never I)
         self.Dd = 200         # descender depth
-        self.S = 114 if bold else 96          # vertical stems
+        self.S = 124 if bold else 106         # vertical stems (solid at 14-16 px)
         self.H = round(self.S * 0.9)          # horizontal strokes
-        self.R = 150 if bold else 140         # outer corner radius, caps
-        self.r = 120 if bold else 112         # outer corner radius, lowercase
+        self.R = 185 if bold else 178         # outer corner radius, caps
+        self.r = 150 if bold else 144         # outer corner radius, lowercase
         # Generous spacing (the wide, flat-sided letters need air to read at
         # 13-16 px): ~21% of the cap height between capitals, ~26% of the
         # x-height between lowercase, more round narrow letters (below).
-        self.sb = 74 if bold else 70          # side bearing, caps
-        self.sbl = 64 if bold else 60         # side bearing, lowercase
-        self.narrow = 14                      # extra each side of the one-stem letters (i l I 1 ! j .)
+        self.sb = 78 if bold else 74          # side bearing, caps
+        self.sbl = 67 if bold else 63         # side bearing, lowercase
+        self.narrow = 18                      # extra each side of the one-stem letters (i l I 1 ! j .)
         self.dg = self.S * 0.96               # diagonal strokes
         self.WO = 712 if bold else 692        # width of round capitals
-        self.wo = 520 if bold else 506        # width of round lowercase
+        self.wo = 522 if bold else 508        # width of round lowercase
         self.WD = 584 if bold else 570        # width of the figures
 
     def ri(self, R, s=None):
@@ -459,7 +466,8 @@ def glyphs(m):
     put("F", U(box(0, 0, S, C), box(0, C - H, We, C), box(0, C * 0.48 - H / 2, We * 0.9, C * 0.48 + H / 2)), We * 0.97)
     put("L", U(box(0, 0, S, C), box(0, 0, We, H)), We)
     put("H", U(box(0, 0, S, C), box(W - S, 0, W, C), box(0, C * 0.5 - H / 2, W, C * 0.5 + H / 2)), W)
-    put("I", box(0, 0, S, C), S)
+    Wi = S * 3.0    # (bars top and bottom: I is never l or 1)
+    put("I", U(box(Wi / 2 - S / 2, 0, Wi / 2 + S / 2, C), box(0, 0, Wi, H), box(0, C - H, Wi, C)), Wi)
     Wj = W * 0.84
     put("J", U(D(I(m.ring(0, 0, Wj, C * 1.2), box(-1, -1, Wj + 1, C)), box(-1, C * 0.3, S + 1, C + 1))), Wj)
     Wk = W * 0.93
@@ -518,7 +526,7 @@ def glyphs(m):
     putl("ı", box(0, 0, S, X), S)
     putl("j", U(D(I(m.lring(-w * 0.38, -Dd, S, X * 1.5, c=(1, 1, 1, 1)), box(-w, -Dd - 1, S + 1, X)), box(-w, -Dd + H, -w * 0.38 + S, X + 1)),
                 box(0, X + S * 0.7, S, X + S * 1.7)), S, lsb=sbl + w * 0.2)
-    wl = w * 0.42
+    wl = w * 0.52   # (a clear tail to the right: l is never I or 1)
     hook = lambda x0, x1, top, rad: D(rbox(x0, 0, x1, top, rad, (1, 0, 0, 0)), rbox(x0 + S, H, x1 + 500, top + 500, m.ri(rad), (1, 0, 0, 0)))
     putl("l", hook(0, wl, A, r * 0.85), wl, rsb=sbl * 0.9)
     wt = w * 0.6
@@ -550,9 +558,11 @@ def glyphs(m):
     adv_d = Wd + 2 * sb
     def putd(ch, region, w_=Wd):
         out[ch] = (move(region, sb + (Wd - w_) / 2), adv_d)
-    putd("0", m.ring(0, 0, Wd, C))
+    dz = S * 1.05   # (a dot inside: 0 is never O)
+    putd("0", U(m.ring(0, 0, Wd, C), rbox(Wd / 2 - dz / 2, C / 2 - dz * 0.8, Wd / 2 + dz / 2, C / 2 + dz * 0.8, dz * 0.45)))
     x1l = Wd * 0.56 - S / 2
-    putd("1", U(box(x1l, 0, x1l + S, C), poly((x1l + 1, C), (Wd * 0.16, C * 0.7), (Wd * 0.16, C * 0.7 - S * 1.05), (x1l + 1, C - S * 1.25))))
+    putd("1", U(box(x1l, 0, x1l + S, C), poly((x1l + 1, C), (Wd * 0.16, C * 0.7), (Wd * 0.16, C * 0.7 - S * 1.05), (x1l + 1, C - S * 1.25)),
+                box(Wd * 0.2, 0, Wd * 0.86, H)))   # (a foot: 1 is never l or I)
     mid = C * 0.5
     putd("2", U(D(m.ring(0, mid - H / 2, Wd, C), box(-1, mid + H / 2, S + KI, C - H)),
                 D(m.ring(0, 0, Wd, mid + H / 2, c=(0, 0, 0, 1)), box(Wd - S - 1, -1, Wd + 1, mid - H / 2))))
@@ -566,7 +576,7 @@ def glyphs(m):
     putd("6", six)
     putd("9", rot180(six, Wd / 2, C / 2))
     putd("7", U(box(0, C - H, Wd, C), I(diag(Wd - dg * 0.6, C - H, Wd * 0.3, 0, dg), box(0, 0, Wd, C))))
-    putd("8", U(m.ring(Wd * 0.04, mid - H / 2, Wd * 0.96, C), m.ring(0, 0, Wd, mid + H / 2)))
+    putd("8", U(m.ring(Wd * 0.09, mid - H / 2, Wd * 0.91, C), m.ring(0, 0, Wd, mid + H / 2)))   # (its top narrower: 8 is never B)
 
     # ---- punctuation and symbols
     dot = S * 1.02

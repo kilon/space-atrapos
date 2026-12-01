@@ -15,10 +15,9 @@ extends RefCounted
 ##    uniforms)}], node (made off the tree: a station,
 ##    an animal), size (m, for framing), note}
 ## and the main thread makes the meshes (a surface a frame, big ones in pieces).
-## Generators that need the game round them get a small stand-in: the bridges a
-## PlanetShape of their own (StubShape - a river between two banks) and a road
-## over it; the plants a planet's look; the animals no planet (they move in place:
-## MorpheasAnim plays their rigs, gaits and shaders).
+## Generators that need the game round them get a small stand-in: the plants a
+## planet's look; the animals no planet (they move in place: MorpheasAnim plays
+## their rigs, gaits and shaders).
 ## Assets of your own (CustomAssets, data/assets.json) are adapters too.
 
 const EMPIRES := ["minoa", "athens", "sparta", "mycenae", "ionia", "cyclades", "pirates", ""]
@@ -29,50 +28,27 @@ const CATEGORIES := ["Ships", "Stations", "Interiors", "Monsters", "Towns", "Roa
 ## Every adapter: the game's generators, then your own assets (`registry`: data/assets.json - or a mod's).
 static func all(registry := CustomAssets.REGISTRY) -> Array:
 	var out: Array = [
-		{"id": "ship", "label": "Empire ships", "category": "Ships", "source": "res://scripts/world/models/empire_hulls.gd",
-			"about": "The empires' ships (EmpireHulls.build): each empire's design, small or big, two variants (the seed picks).",
-			"empires": EMPIRES, "params": [["size", "small", ["small", "big"]]], "build": _ship},
-		{"id": "minoan_ship", "label": "Your ship (Minoan hauler)", "category": "Ships", "source": "res://scripts/world/models/minoan_ship.gd",
-			"about": "Your ship's hull and its windows (MinoanShip.build).", "empires": [], "params": [], "build": _minoan},
-		{"id": "station", "label": "Space stations", "category": "Stations", "source": "res://scripts/world/space/cosmos_station.gd",
-			"about": "Each empire's station (CosmosStation._athens, _sparta...): laid out by its seed, its parts baked into one mesh.",
-			"empires": EMPIRES, "params": [], "build": _station},
-		{"id": "monster", "label": "Space monsters", "category": "Monsters", "source": "res://scripts/world/space/cosmos_monster.gd",
-			"about": "The monsters' kit (CosmosMonster.Body): lofted bodies, heads, fins - one mesh swaying in its shader.",
-			"empires": [], "params": [["kind", "cetus", CosmosMonster.KINDS]], "build": _monster},
-		{"id": "town", "label": "Towns", "category": "Towns", "source": "res://scripts/world/life/cosmos_town.gd",
-			"about": "A town by its seed (CosmosTown.Builder): palace, houses, shrine, storehouse, landing field - the empire's architecture.",
-			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != ""), "params": [["kind", "village", ["village", "city"]]], "build": _town},
-		{"id": "bridge", "label": "Road bridges", "category": "Roads", "source": "res://scripts/world/life/road_bridges.gd",
-			"about": "A road's bridge over a river (RoadBridges.of_road, piece) - on a stand-in ground: a river between two banks.",
-			"empires": EMPIRES, "params": [["river", 80.0, 20.0, 260.0], ["banks", 4.0, 1.0, 14.0]], "build": _bridge},
-		{"id": "flora", "label": "Plants", "category": "Flora", "source": "res://scripts/world/life/cosmos_flora.gd",
-			"about": "A plant species (CosmosFlora._species): trees, shrubs, grasses, flowers - with its levels of detail, chosen by distance as in the game.",
-			"empires": [], "params": [["design", "olive", CosmosFlora.KIND_OF.keys()], ["world", "ocean", ["ocean", "ice", "volcanic", "rocky", "moon"]]], "build": _flora},
-		{"id": "flora_lods", "label": "Plants' levels of detail", "category": "Flora", "source": "res://scripts/world/life/flora_lods.gd",
-			"about": "A plant's chain of levels (FloraLods.chain): zoom out to watch it simplify, as the game's shader picks them.",
-			"empires": [], "params": [["design", "oak", CosmosFlora.KIND_OF.keys()]], "build": _flora_lods},
+		{"id": "rock", "label": "Asteroids", "category": "Rocks", "source": "res://scripts/world/space/cosmos_rocks.gd",
+			"about": "A lumpy asteroid (CosmosRocks._rock_mesh) in its field's mineral tone.",
+			"empires": [], "params": [["kind", "iron", ["iron", "titanium", "platinum"]], ["size", 20.0, 2.0, 80.0]], "build": _rock},
 		{"id": "fauna", "label": "Animals", "category": "Fauna", "source": "res://scripts/world/life/cosmos_fauna.gd",
-			"about": "An animal species (CosmosFauna.species) built as the game builds it (CosmosCreature): the kit's parts on pivots, moving with its gait (no skeleton) - or a rigged model's skeleton and Rig.",
+			"about": "An animal species (CosmosFauna.species) as the game makes it (CosmosCreature): its model (art/models/fauna - edited in the Models browser) moving with its gait on its pivots - or a rigged one's skeleton and Rig.",
 			"empires": [], "params": [["species", "goat", CosmosFauna.SPECIES.keys()]], "build": _fauna},
 		{"id": "mammoth", "label": "Mushroom mammoth", "category": "Fauna", "source": "res://scripts/world/life/cosmos_mammoth.gd",
-			"about": "The mushroom mammoth's own model (CosmosMammoth: its body, the fungus on its back, mammoth.gdshader's skin) on its skeleton (BONES), moved by its Rig.",
+			"about": "The mushroom mammoth (CosmosMammoth): its model (art/models/fauna/mammoth.glb - edited in the Models browser; mammoth.gdshader's skin) on its skeleton (BONES), moved by its Rig.",
 			"empires": [], "params": _beast_params("mykelephas"), "build": _beast.bind("mykelephas")},
 		{"id": "fox", "label": "Fox", "category": "Fauna", "source": "res://scripts/world/life/cosmos_fox.gd",
-			"about": "The fox's own model (CosmosFox) on its skeleton (BONES), moved by its Rig.",
+			"about": "The fox (CosmosFox): its model (art/models/fauna/fox.glb - edited in the Models browser) on its skeleton (BONES), moved by its Rig.",
 			"empires": [], "params": _beast_params("fox"), "build": _beast.bind("fox")},
 		{"id": "dragonfly", "label": "Dragonfly", "category": "Fauna", "source": "res://scripts/world/life/cosmos_dragonfly.gd",
-			"about": "The dragonfly's own model (CosmosDragonfly): its body and its wings, beating in their shader.",
+			"about": "The dragonfly (CosmosDragonfly): its model (art/models/fauna/dragonfly.glb - edited in the Models browser), its wings beating in their shader.",
 			"empires": [], "params": _beast_params("dragonfly"), "build": _beast.bind("dragonfly")},
 		{"id": "aeromanta", "label": "Aeromanta", "category": "Fauna", "source": "res://scripts/world/life/cosmos_aeromanta.gd",
-			"about": "The aeromanta's own model (CosmosAeromanta): the gliding disc, its wings' wave in its shader.",
+			"about": "The aeromanta (CosmosAeromanta): its model (art/models/fauna/aeromanta.glb - edited in the Models browser), its wings' wave in its shader.",
 			"empires": [], "params": _beast_params("aeromanta"), "build": _beast.bind("aeromanta")},
 		{"id": "character", "label": "Characters (Blender)", "category": "Characters", "source": "res://scripts/world/models/cosmos_models.gd",
 			"about": "A character made in Blender (art/<id>_3d), as the game draws it (CosmosModels.apply - this code: merged, physically based) on its skeleton, its clips played. Its geometry, bones and moves are read-only here: they come from external/blender/automaton (moves.py).",
 			"empires": [], "params": [["character", "player", _characters()]], "build": _character},
-		{"id": "rock", "label": "Asteroids", "category": "Rocks", "source": "res://scripts/world/space/cosmos_rocks.gd",
-			"about": "A lumpy asteroid (CosmosRocks._rock_mesh) in its field's mineral tone.",
-			"empires": [], "params": [["kind", "iron", ["iron", "titanium", "platinum"]], ["size", 20.0, 2.0, 80.0]], "build": _rock},
 	]
 	out.append_array(MorpheasAdaptersWorld.list())   # (the rest of the game's looks: interiors, planets, underwater... - its own file)
 	out.append_array(MorpheasAdaptersTex.list())   # (the procedural textures: their own file)
@@ -156,165 +132,9 @@ static func params_of(s: Script) -> Array:
 
 # --- The builds (workers) ----------------------------------------------------------------
 
-static func _ship(s: GDScript, c: Dictionary) -> Dictionary:
-	var emp := str(c["emp"])
-	var big := str(c["params"].get("size", "small")) == "big"
-	var v := absi(int(c["seed"])) % int(s.get_script_constant_map().get("VARIANTS", 2))
-	var out: Array = s.call("build", emp, big, v)
-	var sf: Array = [{"arrays": out[0], "material": "hull:" + emp, "name": "Hull"}]
-	if not (out[1][Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
-		sf.append({"arrays": out[1], "material": "glass", "name": "Glass"})
-	var k: Dictionary = s.get_script_constant_map()
-	return {"surfaces": sf, "size": float(k.get("BIG", 40.0) if big else k.get("SMALL", 13.0)), "note": "variant %d" % v}
-
-
-static func _minoan(s: GDScript, _c: Dictionary) -> Dictionary:
-	var d: Dictionary = s.call("build")
-	return {"surfaces": [{"arrays": d["hull"], "material": "hull:minoa", "name": "Hull"}, {"arrays": d["glass"], "material": "glass", "name": "Windows"}], "size": 32.0}
-
-
-static func _station(s: GDScript, c: Dictionary) -> Dictionary:
-	var n: Node3D = s.new()
-	n.setup({"id": "morpheas-%d" % int(c["seed"]), "name": "Station", "empire": str(c["emp"])})   # (laid out and finished off the tree: its bake on a worker of its own)
-	n.rotation = Vector3.ZERO
-	return {"node": n, "size": float(n.get("reach")) if n.get("reach") != null else 1300.0}
-
-
-static func _monster(s: GDScript, c: Dictionary) -> Dictionary:
-	var kind := str(c["params"].get("kind", "cetus"))
-	var info: Dictionary = EnemyTypes.MONSTERS.get(kind, {})
-	var L := float(info.get("length", 300.0))
-	var col: Color = info.get("color", Color(0.45, 1.0, 0.55))
-	var k: Dictionary = s.get_script_constant_map()
-	var body: Variant = k["Body"].new()
-	body.rng.seed = int(c["seed"])
-	body.call("_" + kind, L, col)
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = body.verts
-	arr[Mesh.ARRAY_NORMAL] = body.norms
-	arr[Mesh.ARRAY_COLOR] = body.cols
-	arr[Mesh.ARRAY_CUSTOM0] = body.custom
-	arr[Mesh.ARRAY_INDEX] = body.idx
-	var shader: Shader = k.get("SHADER")
-	var mat := func() -> Material:
-		var m := ShaderMaterial.new()
-		m.shader = shader
-		m.set_shader_parameter("glow_color", col)
-		m.set_shader_parameter("speed", 0.9 if L > 400 else 1.1)
-		return m
-	return {"surfaces": [{"arrays": arr, "material": mat, "format": Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT, "name": "Body"}],
-		"size": L * 0.6, "note": "%s, %d m" % [str(info.get("name", kind)), int(L)]}
-
-
-## CosmosTown._make's steps (its pieces as one mesh: no levels of detail, no chunks).
-static func _town(s: GDScript, c: Dictionary) -> Dictionary:
-	var kind := str(c["params"].get("kind", "village"))
-	var emp := str(c["emp"])
-	var k: Dictionary = s.get_script_constant_map()
-	var looks: Dictionary = k["LOOKS"]
-	var b: Variant = k["Builder"].new()
-	b.rng.seed = int(c["seed"])
-	b.taper = float((looks.get(emp, looks[""]) as Array)[12])
-	b.emp = emp
-	var lay: Dictionary = s.call("layout", kind)
-	var half: float = lay["half"]
-	if kind == "city":
-		b.palace(Vector3.ZERO)
-	b.shrine(lay["shrine"])
-	b.storehouse(lay["store"])
-	if lay.has("logistics"):
-		b.logistics(lay["logistics"])
-	b.streets(kind)
-	b.blocks(kind)
-	var port: Vector3 = lay["port"]
-	b.box(Vector3(-half, -0.6, -half), Vector3(half, 0.04, half), int(k["PALE"]), false)
-	b.box(port - Vector3(34, 0.6, 34), port + Vector3(34, 0.05, 34), int(k["STONE"]), false)
-	TownLamps.place(b, kind, emp)
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = b.verts
-	arr[Mesh.ARRAY_NORMAL] = b.norms
-	arr[Mesh.ARRAY_COLOR] = b.cols
-	arr[Mesh.ARRAY_INDEX] = b.idx
-	return {"surfaces": [{"arrays": arr, "material": func(): return s.call("material", emp), "name": "Town"}], "size": half + 90.0}
-
-
-## A ground of its own for the bridges: a river `river` m wide between banks `banks` m high
-## (the road runs along x round the planet's top; the water at 0).
-class StubShape extends PlanetShape:
-	var river := 80.0
-	var banks := 4.0
-
-	func height(d: Vector3) -> float:
-		var x := absf(atan2(d.x, d.y) * radius)
-		return lerpf(-3.0, banks, smoothstep(river * 0.5 - 6.0, river * 0.5 + 14.0, x))
-
-	func water_level(_d: Vector3) -> float:
-		return 0.0
-
-
-static func _bridge(s: GDScript, c: Dictionary) -> Dictionary:
-	var sh := StubShape.new()
-	sh.radius = 3000.0
-	sh.sea = 1
-	sh.river = float(c["params"].get("river", 80.0))
-	sh.banks = float(c["params"].get("banks", 4.0))
-	var reach := sh.river * 0.5 + 140.0
-	var pts := PackedVector3Array()
-	var cum := PackedFloat32Array()
-	var n := int(reach * 2.0 / 1.5)
-	for i in n:
-		var a := (i * 1.5 - reach) / sh.radius
-		pts.append(Vector3(sin(a), cos(a), 0.0))
-		cum.append(i * 1.5)
-	var road := {"pts": pts, "cum": cum, "width": 4.4, "a": 0, "b": 1, "drawn": Vector2i(0, n - 1)}
-	road["bridges"] = s.call("of_road", sh, road, str(c["emp"]))
-	if (road["bridges"] as Array).is_empty():
-		return {"error": "no bridge: the road never crosses water this deep"}
-	var made: Array = s.call("piece", sh, road, 0, n - 1, Vector3(0, sh.radius, 0))
-	if made.is_empty():
-		return {"error": "the bridge's piece came out empty"}
-	var emp := str(c["emp"])
-	return {"surfaces": [{"arrays": made[0], "material": func(): return CosmosTown.material(emp), "name": "Bridge"}], "size": reach * 0.7,
-		"note": "%d bridge(s) over a %d m river" % [(road["bridges"] as Array).size(), int(sh.river)]}
-
-
-## A planet's look for the plants (their colours lean to its land's).
+## A planet's look for the plants (their colours lean to its land's) - the tree impostors' board. (The plants
+## themselves are models: art/models/flora/, in the Models browser - Plants.)
 const FLORA_LOOK := {"land_mid": Color(0.36, 0.42, 0.24)}
-
-
-static func _flora(s: GDScript, c: Dictionary) -> Dictionary:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = int(c["seed"])
-	var sp: Dictionary = s.call("_species", str(c["params"].get("design", "olive")), rng, FLORA_LOOK, str(c["params"].get("world", "ocean")))
-	return _plant(sp)
-
-
-static func _flora_lods(s: GDScript, c: Dictionary) -> Dictionary:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = int(c["seed"])
-	var sp: Dictionary = CosmosFlora._species(str(c["params"].get("design", "oak")), rng, FLORA_LOOK, "ocean")
-	if not sp.has("lods"):
-		return {"error": "%s has no chain of levels (grasses and flowers fade out instead)" % str(sp.get("design", ""))}
-	s.call("chain", sp)   # (again, by the code as edited)
-	return _plant(sp)
-
-
-## A plant drawn as the planet draws it: each level of its chain a one-plant MultiMesh (its size and
-## reach in the custom data: the shader picks the level by distance), or its one mesh.
-static func _plant(sp: Dictionary) -> Dictionary:
-	var h := maxf(float(sp.get("h", 3.0)), 0.5)
-	var sf: Array = []
-	if sp.has("lods"):
-		var i := 0
-		for e: Array in sp["lods"]:
-			sf.append({"arrays": e[0], "material": "flora:leaf", "format": FloraLods.FMT if e[0][Mesh.ARRAY_CUSTOM0] != null else 0,
-				"custom": Color(h, 100000.0, 0.0, 0.0), "name": "Level %d (%d-%d)" % [i, int(e[1]), int(e[2])]})
-			i += 1
-	else:
-		sf.append({"arrays": sp["arrays"], "material": "flora:plain", "custom": Color(h, 100000.0, 0.0, 0.0), "name": str(sp.get("design", "plant"))})
-	return {"surfaces": sf, "size": h * 1.2, "note": "%s (%s)" % [str(sp.get("design", "")), str(sp.get("kind", ""))]}
 
 
 static func _fauna(s: GDScript, c: Dictionary) -> Dictionary:
@@ -337,8 +157,8 @@ static func _beast_params(species: String) -> Array:
 	return [["c1", sp[8]], ["c2", sp[9]]]
 
 
-## Its mesh as the edited script makes it (its own mesh(): a copy's statics, made fresh each
-## compile), each surface with its material (material(c1, c2), or the dragonfly's materials()).
+## Its mesh as the edited script reads it (its own mesh(): its model, art/models/fauna - a copy's
+## statics, read fresh each compile), each surface with its material (material(c1, c2), or the dragonfly's materials()).
 ## In motion: a model on a skeleton of its own (BONES, skeleton(), skin(), rig() - the mammoth,
 ## the fox) comes skinned to it with its Rig, warmed up here on the worker to the preview's time
 ## and inputs (an edit of Rig.step comes back moving where it was; a breakpoint in it stops here,

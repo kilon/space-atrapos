@@ -428,7 +428,7 @@ static func _work(out: Dictionary, ins: Array, job: Array, seed: int, guides: Di
 	for e in ins:
 		var mesh: Mesh = e["mesh"]
 		for s in mesh.get_surface_count():
-			if mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+			if LodKit.prim(mesh, s) != Mesh.PRIMITIVE_TRIANGLES:
 				continue
 			var a := mesh.surface_get_arrays(s)
 			for c in [Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:
