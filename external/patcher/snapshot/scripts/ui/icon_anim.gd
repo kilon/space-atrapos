@@ -20,7 +20,7 @@ const KINDS := {
 	"m_mirror_x": "turn", "m_mirror_y": "turn", "m_mirror_z": "turn", "m_symmetrize": "turn", "m_symmetrize_back": "turn",
 	"m_box": "turn", "m_cylinder": "turn", "m_cone": "turn", "m_sphere": "turn", "m_plane": "turn",
 	"m_object": "turn", "m_edit": "turn", "m_vertex": "turn", "m_edge": "turn", "m_face": "turn",
-	"m_front": "turn", "m_side": "turn", "m_top": "turn", "mesh": "turn", "mod": "turn", "ui_cargo": "turn",
+	"m_front": "turn", "m_side": "turn", "m_top": "turn", "mesh": "turn", "generated": "turn", "mod": "turn", "ui_cargo": "turn",
 	"anim": "swing", "play": "push", "effects": "breathe", "ui_galaxy": "spin", "ui_system": "spin", "patch": "swing",
 	"m_union": "breathe", "m_difference": "pulse", "m_intersect": "breathe", "m_slice": "swing", "m_shapes": "turn",
 	"m_shape_save": "bob", "m_shape_add": "bob", "m_knife": "swing", "m_ngons": "turn", "m_auto_select": "push", "m_dissolve": "breathe", "m_symmetrize_topo": "turn", "m_bind_auto": "swing", "m_bind_bone": "swing",

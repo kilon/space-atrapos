@@ -644,10 +644,8 @@ func _show(pid: String) -> void:
 	_pic_box.visible = not e.is_empty()
 	if not e.is_empty():
 		_pic.show_entry(e)
-	var w := DocPictures.width_for(_text) if _text.size.x > 100 else 900.0
-	_text.text = DocPictures.expand(str(pg["body"]), w, true)   # (pictures not loaded yet: in the background - _process)
+	_text.text = str(pg["body"])
 	_text.scroll_to_line(0)
-	_pictures_for = pid if not DocPictures.loaded(str(pg["body"])) else ""
 	# The pages before and after (in the book's reading order).
 	var order := []
 	for ch in contents(pid.get_slice("/", 0)):
@@ -662,27 +660,6 @@ func _show(pid: String) -> void:
 	if i >= 0 and i < order.size() - 1:
 		nav.append("[url=doc:%s]%s  ▶[/url]" % [order[i + 1], _short(order[i + 1])])
 	_foot.text = "[color=#3a4a5c]────────────────────────────────[/color]\n[color=#7fd6ff]%s[/color]" % "          ".join(nav) if not nav.is_empty() else ""
-
-
-var _pictures_for := ""   # the page shown while its pictures load (shown again when they're in)
-var _pic_t := 0.0
-
-func _process(delta: float) -> void:
-	if _pictures_for == "" or not is_visible_in_tree():
-		return
-	_pic_t -= delta
-	if _pic_t > 0.0:
-		return
-	_pic_t = 0.1
-	if _pictures_for != _current:
-		_pictures_for = ""
-		return
-	var pg := page(_current)
-	if DocPictures.loaded(str(pg.get("body", ""))):
-		var line := _text.get_v_scroll_bar().value
-		_text.text = DocPictures.expand(str(pg["body"]), DocPictures.width_for(_text) if _text.size.x > 100 else 900.0)
-		_text.get_v_scroll_bar().value = line
-		_pictures_for = ""
 
 
 func _short(pid: String) -> String:

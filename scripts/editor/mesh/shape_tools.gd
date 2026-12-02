@@ -586,6 +586,7 @@ func _bool_apply(ctx: Dictionary, r: Dictionary) -> void:
 	var a_mirror: Dictionary = a.get_meta("mesh_mirror", {})
 	var a_shape: Dictionary = a.get_meta("mesh_shape", {})
 	var a_curves: Dictionary = a.get_meta("curve_solid", {})
+	var a_obj := a.has_meta("mesh_object")
 	# (both made from curves: the result stays live - a recipe "A op B" made again whenever either's
 	# curves change; B where it is in A now)
 	var live := {}
@@ -601,6 +602,7 @@ func _bool_apply(ctx: Dictionary, r: Dictionary) -> void:
 		piece.mesh = meshes[0]
 		piece.name = ed._unique(str(a.name) + "Slice")
 		piece.transform = a.transform
+		piece.set_meta("mesh_object", true)
 	var a_parent := a.get_parent()
 	var b_parent := b.get_parent()
 	var b_at := b.get_index()
@@ -613,6 +615,7 @@ func _bool_apply(ctx: Dictionary, r: Dictionary) -> void:
 		a.remove_meta("mesh_shape")
 		if live.is_empty():
 			a.remove_meta("curve_solid")   # (a plain mesh after a boolean with a plain mesh)
+			a.set_meta("mesh_object", true)   # (a mesh object: edited as a mesh from now on)
 		else:
 			a.set_meta("curve_solid", live)
 			a.set_meta("curve_solid_key", live_key)
@@ -636,6 +639,8 @@ func _bool_apply(ctx: Dictionary, r: Dictionary) -> void:
 			a.set_meta("mesh_shape", a_shape)
 		if not a_curves.is_empty():
 			a.set_meta("curve_solid", a_curves)
+		if not a_obj:
+			a.remove_meta("mesh_object")
 		ed._make_ghosts(a)
 		if piece and piece.get_parent():
 			piece.get_parent().remove_child(piece)

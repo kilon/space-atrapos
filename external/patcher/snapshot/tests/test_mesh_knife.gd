@@ -34,6 +34,13 @@ func _faces_on(em, axis: int, v: float) -> Array:
 	return out.values()
 
 
+func _inner_edges(em) -> int:
+	var n := 0
+	for e in em.edge_count():
+		n += int(em.edge_inner[e])
+	return n
+
+
 func _point_at(em, at: Vector3) -> int:
 	for p in em.points.size():
 		if em.points[p].distance_to(at) < 1e-4:
@@ -322,23 +329,38 @@ func test_dissolve() -> void:
 	ed.toggle_edit()
 	check_eq(ed.part.mesh.surface_get_array_len(0), 8, "back in object mode: the dissolved point's vertex dropped from the mesh")
 	await _done(ed)
-	# a box's top and front: one n-gon of six corners
+	# a box's top-front edge (as Blender's Dissolve Edges): the top and front one face, and the edge's ends - each
+	# left joining two edges - gone, those edges made one: a wedge (its ends' other edges kept)
 	ed = await _box_editor()
 	em = ed.em
 	ed.set_kind(1)
 	ed.sel_e.fill(0)
 	ed.sel_e[em.edge(_point_at(em, Vector3(0.5, 0.5, 0.5)), _point_at(em, Vector3(-0.5, 0.5, 0.5)))] = 1
 	ed.dissolve_selected()
+	ed.set_kind(0)
+	var pm: ArrayMesh = ed.view.pts_mi.mesh
+	check_eq(pm.surface_get_array_index_len(0), 6, "vertex select: the removed points not shown (6 dots)")
+	ed._leave_edit(true)
+	ed.enter_edit(true)   # (as it's left: its unused points dropped)
 	em = ed.em
-	check_eq(em.poly_count(), 5, "the shared edge dissolved: five faces")
-	var big := -1
+	check_eq(em.points.size(), 6, "the edge's two ends gone (6 points)")
+	check(_point_at(em, Vector3(0.5, 0.5, 0.5)) < 0 and _point_at(em, Vector3(-0.5, 0.5, 0.5)) < 0, "the ends removed")
+	check_eq(em.poly_count(), 5, "five faces: the top and front one, the sides triangles, back and bottom")
+	var sizes := {}
+	var seen_f := {}
 	for t in em.tri_count():
-		if em.poly_loop(t).size() == 6:
-			big = t
-	check(big >= 0, "one of six corners (top and front)")
-	check_eq(em.tri_count(), 12, "the triangles as they were")
-	ed.undo()
-	# symmetry: the twin edge on -X too
+		if not seen_f.has(em.tri_face[t]):
+			seen_f[em.tri_face[t]] = true
+			var n: int = em.poly_loop(t).size()
+			sizes[n] = int(sizes.get(n, 0)) + 1
+	check(sizes.get(3, 0) == 2 and sizes.get(4, 0) == 3, "two triangles and three quads (%s)" % [sizes])
+	check_eq(em.edge_count() - _inner_edges(em), 9, "nine edges (a wedge): the ends' other edges kept, joined")
+	await _done(ed)
+	# symmetry: the twin edge on -X too (every top corner left joining two edges: removing them all would leave
+	# the front and back too few corners - so they're kept, the faces only joined)
+	ed = await _box_editor()
+	em = ed.em
+	ed.set_kind(1)
 	ed.sym = [true, false, false]
 	ed.sel_e.fill(0)
 	ed.sel_e[em.edge(_point_at(ed.em, Vector3(0.5, 0.5, 0.5)), _point_at(ed.em, Vector3(0.5, 0.5, -0.5)))] = 1
@@ -480,4 +502,71 @@ func test_edits_keep_faces_sound() -> void:
 		check_eq(_sound(ed.em), "", "%s: sound" % name)
 		ed.undo()
 		check_eq(ed.em.tri_count(), t0, "%s undone" % name)
+	await _done(ed)
+
+
+## The knife snaps as Blender's does - onto a vertex, an edge's middle, anywhere along an edge (the spot
+## nearest the mouse), a face's centre, else the face where it's clicked - and shows the cut to come over
+## the surface: dashed, through the edges it'll cut.
+func test_knife_snaps_and_previews() -> void:
+	var ed := await _box_editor()
+	# K on a mesh object: the mesh's knife - not ECurves' - and only in its Edit mode
+	var kk := InputEventKey.new()
+	kk.keycode = KEY_K
+	kk.pressed = true
+	check(not ed.curve_tools.key(kk) and not ed.curve_tools.has_meta("knife"), "K in a mesh's Edit mode: not ECurves' knife")
+	ed._leave_edit(true)
+	ed.begin_knife()
+	check(ed.knife.is_empty(), "in Object mode: no knife")
+	ed.enter_edit(true)
+	var v = ed.view
+	v.size = Vector2(800, 600)
+	v.set_view("top")
+	v.frame(AABB(Vector3(-0.5, -0.5, -0.5), Vector3.ONE))
+	await tree.process_frame
+	ed.begin_knife()
+	var g: Transform3D = ed.part.global_transform
+	var inward := func(p: Vector3, px := 4.0) -> Vector2:   # (on screen, a few pixels in towards the top's middle)
+		var s: Vector2 = v.project(g * p)
+		var c: Vector2 = v.project(g * Vector3(0, 0.5, 0))
+		return s + (c - s).normalized() * px
+	var c: Dictionary = ed._knife_click(v.project(g * Vector3(0.5, 0.5, 0.5)) + Vector2(-3, -3), true)
+	check(not c.is_empty() and int(c["node"]["k"]) == 0, "by a corner: onto it")
+	c = ed._knife_click(inward.call(Vector3(0.3, 0.5, -0.5)), true)
+	check(not c.is_empty() and int(c["node"]["k"]) == 1 and absf((c["pos"] as Vector3).x - 0.3) < 0.03 and absf((c["pos"] as Vector3).z + 0.5) < 1e-4,
+		"by an edge, off its middle: onto it where the mouse is (%s)" % [c.get("pos")])
+	c = ed._knife_click(inward.call(Vector3(0.006, 0.5, -0.5), 2.0), true)
+	check(not c.is_empty() and int(c["node"]["k"]) == 1 and absf(float(c["node"]["t"]) - 0.5) < 1e-6, "by an edge's middle: onto the middle")
+	c = ed._knife_click(v.project(g * Vector3(0.008, 0.5, 0.006)), true)
+	check(not c.is_empty() and bool(c["node"].get("centre", false)) and (c["pos"] as Vector3).distance_to(Vector3(0, 0.5, 0)) < 1e-4, "by a face's centre: onto it")
+	c = ed._knife_click(v.project(g * Vector3(0.22, 0.5, 0.2)), true)
+	check(not c.is_empty() and int(c["node"]["k"]) == 2 and not c["node"].has("centre"), "in a face, away from all: where it's clicked")
+	c = ed._knife_click(inward.call(Vector3(0.3, 0.5, -0.5)), false)
+	check(not c.is_empty() and int(c["node"]["k"]) == 2, "Ctrl (no snapping): where it's clicked")
+	# what it would snap to, lit under the mouse: the vertex, the whole edge - nothing on a face
+	ed._knife_show(v.project(g * Vector3(0.5, 0.5, 0.5)) + Vector2(-3, -3))
+	var hl: PackedVector3Array = v.get_meta("knife_hl", PackedVector3Array())
+	check(hl.size() == 1 and hl[0].distance_to(g * Vector3(0.5, 0.5, 0.5)) < 1e-4, "by a corner: the vertex lit")
+	ed._knife_show(inward.call(Vector3(0.3, 0.5, -0.5)))
+	hl = v.get_meta("knife_hl", PackedVector3Array())
+	check(hl.size() == 2 and absf(hl[0].z - g.origin.z + 0.5) < 1e-4 and absf(hl[1].z - g.origin.z + 0.5) < 1e-4 and absf(hl[0].x - hl[1].x) > 0.99, "by an edge: the whole edge lit")
+	ed._knife_show(v.project(g * Vector3(0.22, 0.5, 0.2)))
+	check((v.get_meta("knife_hl", PackedVector3Array()) as PackedVector3Array).is_empty(), "on a face: nothing lit")
+	# the preview: from the last point to the mouse, over the surface
+	check(ed.knife_add(inward.call(Vector3(0.3, 0.5, -0.5))), "a point placed on an edge")
+	ed._knife_show(v.project(g * Vector3(-0.2, 0.5, 0.25)))
+	var ghost: PackedVector3Array = v.get_meta("knife_ghost", PackedVector3Array())
+	check(ghost.size() >= 2 and ghost[ghost.size() - 1].distance_to(g * Vector3(-0.2, 0.5, 0.25)) < 0.02, "the cut to come shown to the mouse (%d points)" % ghost.size())
+	ed.knife_cancel()
+	# over an edge onto the next face: the cut's path through the edge it crosses
+	ed.begin_knife()
+	check(ed.knife_add_local(Vector3(0.25, 0.5, -0.2), Vector3.DOWN), "a point on the top")
+	check(ed.knife_add_local(Vector3(0.25, 0.0, 0.5), Vector3(0, 0, -1)), "a point on the front")
+	var path: PackedVector3Array = v.get_meta("knife_path", PackedVector3Array())
+	var over := false
+	for q in path:
+		if (g.affine_inverse() * q).distance_to(Vector3(0.25, 0.5, 0.5)) < 1e-3:
+			over = true
+	check(path.size() == 3 and over, "its path over the top-front edge, where it'll cut it (%d points)" % path.size())
+	ed.knife_cancel()
 	await _done(ed)

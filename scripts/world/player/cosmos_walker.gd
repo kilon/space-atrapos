@@ -80,6 +80,7 @@ const FIRE_EVERY := 0.17        # s between bolts, the trigger held
 const BOLT_DAMAGE := 18.0
 
 var planet: CosmosPlanet
+var weightless := false         # (off a deck's floors, far from any world: no gravity - floating)
 var deck: Node3D = null         # (a hangar's or a ship's inside - CosmosHangar / CosmosShipInterior: its floor instead of a planet's ground)
 var _dl := Vector3.ZERO         # (where on the deck: kept in its own space - a moving ship carries you)
 var cosmos: Node
@@ -200,6 +201,8 @@ func _lamp_step(delta: float) -> void:
 func up() -> Vector3:
 	if deck:
 		return deck.global_basis.y
+	if planet == null or not is_instance_valid(planet):
+		return global_basis.y   # (out in space, no world near: up as you stand)
 	return (global_position - planet.global_position).normalized()
 
 
@@ -505,6 +508,14 @@ func _process(delta: float) -> void:
 		var r0 := (global_position - planet.global_position).length()
 		alt = r0 - planet.radius
 		gk = pow(planet.radius / maxf(r0, planet.radius), 2.0)
+	weightless = false
+	if deck and deck.has_method("floorless") and deck.floorless(deck.to_local(global_position)):
+		# (off a deck's floors - out of a previewed ship's door: no artificial gravity out here; a world's own
+		# if one's near, else none - floating, as in space)
+		var near: Node3D = planet if planet != null and is_instance_valid(planet) else null
+		var r1 := (global_position - near.global_position).length() if near else INF
+		gk = pow(float(near.radius) / maxf(r1, float(near.radius)), 2.0) if near and r1 - float(near.radius) < float(near.atmo_radius - near.radius) else 0.0
+		weightless = gk == 0.0
 	if on_ground or swimming:
 		_air_t = 0.0
 		if not unlimited:
@@ -585,6 +596,11 @@ func _process(delta: float) -> void:
 			flat = flat.move_toward(current, 3.0 * delta)
 		var want_v := DIVE_RISE if jump else (-DIVE_RISE if descend else DIVE_DRIFT)
 		vert = move_toward(vert, want_v, 6.0 * delta)
+	elif weightless:   # (no gravity: you keep your height - the jets (Space) up, F / Ctrl down, a drift braked)
+		if descend:
+			vert = move_toward(vert, -3.0, 6.0 * delta)
+		elif not jetting:
+			vert = move_toward(vert, 0.0, 2.0 * delta)
 	elif not (jetting and free_fly and not descend) and not climbing:
 		vert -= GRAVITY * gk * delta
 	velocity = flat + u * vert

@@ -213,7 +213,7 @@ static func nearest_bind(rig: Dictionary, at: Vector3) -> int:
 
 
 ## Mesh `m` (no bones) given the bone weights of mesh `src` (skinned, the same shape before it was made
-## again - an ECurve solid converted from it): each point the weights of `src`'s nearest point. null -
+## again - an ECurve object converted from it): each point the weights of `src`'s nearest point. null -
 ## `src` has no weights.
 static func transfer_weights(m: Mesh, src: Mesh) -> ArrayMesh:
 	var ms := []

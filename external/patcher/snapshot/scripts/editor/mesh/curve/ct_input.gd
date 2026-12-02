@@ -471,7 +471,7 @@ func view_input(e: InputEvent) -> bool:
 # loose edges (in no solid: a sketch) are picked and shaped as ever. Edit mode (Tab, on the picked solids):
 # their vertices (1), edges (2) or faces (3) - a click picks one, Shift+click more, A all, Alt+A none - moved,
 # turned, scaled (a drag; G / R / S), extruded, merged, deleted with the edge tools; the solids follow and stay
-# ECurve solids. 4 - Auto: a click picks a vertex, again its edge, a face, the solid.
+# ECurve objects. 4 - Auto: a click picks a vertex, again its edge, a face, the solid.
 
 const EC_KIND_NAMES := ["Vertex", "Edge", "Face", "Auto"]
 
@@ -528,13 +528,28 @@ func _parts_to_edit() -> Array:
 
 
 func toggle_edit_mode() -> void:
-	set_edit_mode(not ec_edit)
+	set_edit_mode(not (ec_edit or ed.mode == "edit"))
 
 
 ## Edit mode on (the solids `parts` - none given: what's picked) or off (back to Object mode: the edited
-## solid picked whole). Plain meshes among them are made ECurve solids first, in the background.
+## solid picked whole). A mesh object picked: the mesh's own Edit mode (its vertices, edges and faces as
+## they are - MeshEditor.enter_edit); other plain meshes are made ECurve objects first, in the background.
 func set_edit_mode(on: bool, parts: Array = []) -> void:
+	if not on and ed.mode == "edit":
+		ed._leave_edit(true)   # (a mesh object's Edit mode: back to Object mode, its edits one step)
+		_sync_mode_ui()
+		return
+	if on and ed.mode == "edit":
+		return
+	if on and parts.is_empty() and ed.is_mesh_object(ed.part):
+		if ec_edit:
+			set_edit_mode(false)
+		ed.enter_edit()
+		_sync_mode_ui()
+		return
 	if not on:
+		if has_meta("knife"):
+			knife_stop()   # (the knife: Edit mode's only)
 		var was := edit_parts()
 		ec_edit = false
 		ec_parts = []
@@ -551,7 +566,7 @@ func set_edit_mode(on: bool, parts: Array = []) -> void:
 		if not plain.is_empty():
 			convert_parts(plain)
 		if ps.is_empty():
-			ed._say("Being made an ECurve solid - Tab again once it is." if not plain.is_empty() else "Pick a solid first: Edit mode (Tab) edits its vertices, edges and faces.")
+			ed._say("Being made an ECurve object - Tab again once it is." if not plain.is_empty() else "Pick a solid first: Edit mode (Tab) edits its vertices, edges and faces.")
 			_sync_mode_ui()
 			return
 		ec_parts = ps.map(func(p): return (p as Object).get_instance_id())
@@ -566,6 +581,12 @@ func set_edit_mode(on: bool, parts: Array = []) -> void:
 
 ## Edit mode's select mode: 0 vertices, 1 edges, 2 faces, 3 Auto (in Object mode: into Edit mode first).
 func set_edit_kind(k: int) -> void:
+	if ed.mode != "edit" and not ec_edit and ed.is_mesh_object(ed.part):
+		ed.enter_edit()   # (a mesh object: its own Edit mode)
+	if ed.mode == "edit":
+		ed.set_kind(clampi(k, 0, 3))
+		_sync_mode_ui()
+		return
 	ec_kind = clampi(k, 0, 3)
 	if not ec_edit:
 		set_edit_mode(true)
@@ -1512,11 +1533,14 @@ const KNIFE_RELAYOUT := true
 
 
 func knife_item() -> Array:
-	return ["m_knife", "Knife", "K", "Cuts a new edge across a solid's surface: click points along it (the cut follows the surface\nbetween them; near a vertex or an edge a point snaps onto it - Ctrl: free),\nEnter or right-click to cut, Backspace to take a point back, Esc to stop. The new edge splits the faces it crosses, and shapes the solid like any of its edges.", begin_knife, true]
+	return ["m_knife", "Knife", "K", "Cuts a new edge across a solid's surface: click points along it (the cut follows the surface\nbetween them; near a vertex or an edge a point snaps onto it - Ctrl: free),\nEnter or right-click to cut, Backspace to take a point back, Esc to stop. The new edge splits the faces it crosses, and shapes the solid like any of its edges.\nEdit mode (Tab) only.", begin_knife, ec_edit]
 
 
 ## The knife started: clicks on a solid now place the cut's points.
 func begin_knife() -> void:
+	if not ec_edit:
+		ed._say("Knife: the ECurve object's Edit mode only - pick it and press Tab first.")   # (as a mesh's knife: its Edit mode)
+		return
 	cancel_op()
 	set_meta("knife", {"part": null, "clicks": []})
 	ed._say("Knife: click points across a solid's surface - Enter or right-click cuts, Backspace takes one back, Esc stops.")

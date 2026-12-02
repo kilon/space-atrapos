@@ -3,7 +3,7 @@
  "id": "0.32",
  "title": "Make it yours",
  "date": "2026-11-24",
- "summary": "Version 0.32 puts the game's own tools in your hands: everything in it can be changed - while it runs, in Talos, or in mods of your own - and the changes are shared as easily as they are made. Patch 0023 opened the whole game to change: mods that replace or merge into any of its files and a Mod Editor to make them; a full mesh editor in Talos (edit mode, 120 editable shapes, booleans, a knife, loop cuts, curve deform, materials, saves kept as overrides with variants, parts bound to a character's skeleton); an animation editor; particle effects as data with an Effects editor; and the Live Editor (F10), which edits anything in the world while the game runs. It also moved Patch Notes to the title screen, put a tooltip on every control, smoothed turning and animation, slung the rifle on the back and started the browser build in 6-7 seconds. Then curve modeling (patch 0024). Then ECurves (patch 0025): every model an ECurve object, fast enough for a whole character. Then quads along the edges (patch 0026): bakes in quads that follow their edges, and settings that fit. Then joined solids (patch 0027). Then clean topology (patch 0028). Then living worlds (patch 0029). Then turning worlds (patch 0030). Then pilots and the law (patch 0031). Then Morpheas and finer worlds (patch 0032): levels of detail in unseen steps, and every look the game makes live-coded in Talos. Then Morpheas, condensed (patch 0033): small icons on rows the panels already have, the room to the work. Then ECurves in Morpheas (patch 0034): one editor for code and modelling, assets as recipes. Then everything is ECurves (patch 0035). Then back to procedural (patch 0036). Then ships you can board (patch 0037).",
+ "summary": "Version 0.32 puts the game's own tools in your hands: everything in it can be changed - while it runs, in Talos, or in mods of your own - and the changes are shared as easily as they are made. Patch 0023 opened the whole game to change: mods that replace or merge into any of its files and a Mod Editor to make them; a full mesh editor in Talos (edit mode, 120 editable shapes, booleans, a knife, loop cuts, curve deform, materials, saves kept as overrides with variants, parts bound to a character's skeleton); an animation editor; particle effects as data with an Effects editor; and the Live Editor (F10), which edits anything in the world while the game runs. It also moved Patch Notes to the title screen, put a tooltip on every control, smoothed turning and animation, slung the rifle on the back and started the browser build in 6-7 seconds. Then curve modeling (patch 0024). Then ECurves (patch 0025): every model an ECurve object, fast enough for a whole character. Then quads along the edges (patch 0026): bakes in quads that follow their edges, and settings that fit. Then joined solids (patch 0027). Then clean topology (patch 0028). Then living worlds (patch 0029). Then turning worlds (patch 0030). Then pilots and the law (patch 0031). Then Morpheas and finer worlds (patch 0032): levels of detail in unseen steps, and every look the game makes live-coded in Talos. Then Morpheas, condensed (patch 0033): small icons on rows the panels already have, the room to the work. Then ECurves in Morpheas (patch 0034): one editor for code and modelling, assets as recipes. Then everything is ECurves (patch 0035). Then back to procedural (patch 0036). Then ships you can board (patch 0037). Then mesh objects (patch 0038): plain meshes with an Edit mode of their own, a knife that shows its cut, interiors walked through as you edit them.",
  "patches": [
   "0023",
   "0024",
@@ -19,7 +19,8 @@
   "0034",
   "0035",
   "0036",
-  "0037"
+  "0037",
+  "0038"
  ],
  "steps": [
   {
@@ -1870,6 +1871,128 @@
       470
      ],
      "text": "your ship rebuilt too",
+     "color": "gold",
+     "size": 18,
+     "delay": 1.2
+    }
+   ]
+  },
+  {
+   "patch": "0038",
+   "title": "Patch 0038 - Mesh objects",
+   "text": "Mesh primitives beside the ECurves ones, each a mesh object with its own Edit mode: extrude on faces, edges and vertices, inset, a knife that snaps and shows its cut, a dissolve that cleans up, booleans. ECurves primitives come with their whole shape as edges. Morpheas's assets in Static and Generated tabs, interiors opened from inside and walked through in Preview in game; the right-click menu in rows of operations.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "MESH OBJECTS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      100,
+      280,
+      110
+     ],
+     "stroke": "cyan",
+     "label": "Primitives:\nECurves | Mesh",
+     "size": 18,
+     "delay": 0.2
+    },
+    {
+     "t": "arrow",
+     "from": [
+      330,
+      155
+     ],
+     "to": [
+      370,
+      155
+     ],
+     "color": "gold",
+     "delay": 0.35
+    },
+    {
+     "t": "box",
+     "rect": [
+      380,
+      100,
+      240,
+      110
+     ],
+     "stroke": "gold",
+     "label": "Edit mode\non a mesh",
+     "size": 20,
+     "delay": 0.45,
+     "pulse": true
+    },
+    {
+     "t": "arrow",
+     "from": [
+      630,
+      155
+     ],
+     "to": [
+      670,
+      155
+     ],
+     "color": "gold",
+     "delay": 0.6
+    },
+    {
+     "t": "box",
+     "rect": [
+      680,
+      100,
+      280,
+      110
+     ],
+     "stroke": "cyan",
+     "label": "extrude, knife,\ndissolve, booleans",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      280,
+      440,
+      100
+     ],
+     "stroke": "purple",
+     "label": "interiors opened\nfrom inside",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      280,
+      440,
+      100
+     ],
+     "stroke": "purple",
+     "label": "Preview in game:\nwalk through them",
+     "size": 18,
+     "delay": 1.0
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      470
+     ],
+     "text": "the menu in rows of operations",
      "color": "gold",
      "size": 18,
      "delay": 1.2

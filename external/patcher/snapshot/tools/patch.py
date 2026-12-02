@@ -46,7 +46,7 @@ ROOT_SKIP = {"build", "export"}   # (build outputs - only at the project's root:
 SKIP_PATHS = {os.path.join("external", "patcher")}   # (the tracking itself)
 # Folders of intermediate files, not changes in themselves: raw renders (rebuilt
 # from the .blend in minutes) and backups of replaced art.
-SKIP_NAMES = {"renders", "previous_art"}
+SKIP_NAMES = {"renders", "previous_art"}   # (keep scripts/editor/patcher.gd's _tracked_files in step with these rules)
 
 
 def tracked():

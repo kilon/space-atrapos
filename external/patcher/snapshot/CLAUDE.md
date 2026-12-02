@@ -72,17 +72,11 @@ periodic work paced by time not frames, LOD visits rare when slow, nothing heavy
 waited for. The 3D scene builds itself a piece a frame under the loading veil (Cosmos: `await _stage()`,
 `build_settled()`). New kinds of 3D visuals go into CosmosWarm (drawn at the title).
 
-## Screenshots in the docs: keep them current
+## No screenshots in the docs
 
-The guide (data/docs/game.md), the tutorial and the encyclopedia show screenshots of the game with
-infographic notes where their text has `![caption](shot:id)` (DocPictures). The shots are listed in
-data/docs/shots.json (caption, the files each shows, notes in 1920x1080 units); tests/doc_shots.gd sets
-each moment up and `python3 tools/doc_shots.py [ids|--stale|--notes]` takes them (a window, ~1.5 min for
-all) into data/docs/shots/. **Retake them only when publishing** (since 2026-11-30, the user's call - not after
-every change): stale shots are listed by test_doc_shots as a note, not a failure; at publish run
-`python3 tools/doc_shots.py --stale` (or `DOC_SHOTS_STRICT=1 python3 tools/test.py doc_shots` to make staleness
-fail) and look at the pictures (notes still pointing at the right things?). When a change adds a screen or a
-workflow, add its shot to shots.json (taken at publish).
+Since 2026-12-02 (the user's call) the guide, the tutorial and the encyclopedia have no screenshots: text only. Don't add
+pictures of the game to data/docs/*.md, the README or anything documentation (the doc-shot system - DocPictures,
+shots.json, tools/doc_shots.py - was removed).
 
 ## Characters from Blender: the automaton, the pirate, Kilon Alios, each empire's android
 
@@ -105,7 +99,7 @@ their Overrides collection; build.py's export merges it in (a part named like a 
 are added; actions with plain names replace or add clips) and records it in model.json "overrides"
 (tests/test_overrides.gd fails on its problems). Never edit the user's overrides files; keep bone, part, material
 and clip names stable (a rename breaks their work - say so in the patch); `overrides.py <skin> refresh` only when asked.
-In scripts run with `-s` (tests/doc_shots.gd, fps_tour.gd) load class_name scripts at run time
+In scripts run with `-s` (fps_tour.gd, tools/ship_sheet.gd) load class_name scripts at run time
 (`load("res://scripts/sim/skills.gd")`): naming them makes the script fail to compile - and the run hangs.
 
 ## The 3D game
@@ -149,8 +143,6 @@ vector infographic, and a code review with diffs and explanations
 - Publish only when the user asks ("publish the pending changes", "make a patch
   entry"). Then:
   1. `python3 tools/patch.py status` and read `external/patcher/pending.md`.
-     Retake the stale doc shots (`python3 tools/doc_shots.py --stale`, look at them;
-     `DOC_SHOTS_STRICT=1 python3 tools/test.py doc_shots` must pass).
   2. Write `data/patches/<next id>_<name>.json`: id, title, date, a one-paragraph
      summary, and steps (title, caption, diagram on the 1000 x 560 canvas; text size 16 or more, labels inside their boxes, no texts over each other - test_editor.test_patch_diagrams_readable checks) - look at
      data/patches/0001_streamed_planets.json for the style; screenshot the steps

@@ -600,18 +600,54 @@ func test_modelling_is_part_of_morpheas() -> void:
 	var ed: Control = m.model.ed
 	check(ed != null and ed.host == m and ed.view != null, "ECurves made inside Morpheas")
 	check(m.panels.panels["assets"]["body"] == ed._left_panel, "its browser is the Assets panel")
-	check(ed._tab_btns.has("code") and m.model.gen_list.item_count == m.adapters.size(), "the generators a tab of it (%d)" % m.model.gen_list.item_count)
+	var all: Array = m.model.entries()
+	check(ed._tab_btns.has("code") and ed._tab_btns.has("models") and m.model.gen_list.item_count == all.size(), "two tabs: Static and Generated (%d entries)" % m.model.gen_list.item_count)
+	check((ed._tab_btns["code"] as Button).text == "" and (ed._tab_btns["models"] as Button).text == "" and (ed._tab_btns["code"] as Button).icon != null and (ed._tab_btns["models"] as Button).icon != null, "both icons")
+	check(str((ed._tab_btns["models"] as Button).tooltip_text).contains("Static") and str((ed._tab_btns["code"] as Button).tooltip_text).contains("Generated"), "named Static and Generated")
+	# Each type or size its own entry; insides under their assets; nothing that isn't made by code.
+	var labels: Array = all.map(func(e): return str(e["label"]))
+	check("Minoan ships - Fighter" in labels and "Spartan ships - Hauler" in labels and "Sea People ships - Fighter" in labels and "Independent ships - Trader" in labels and not "Minoan ships - Small" in labels, "a ship entry each empire and class, named by its empire")
+	check("Plants - Olive" in labels and "Space monsters - Hydra" in labels and "Stars - Pulsar" in labels, "a plant, a monster, a star: each its own entry")
+	check("Athenian trader inside" in labels and "Your ship (Minoan hauler) inside" in labels and "Mycenaean space stations inside" in labels, "the insides: a ship class's, yours, a station's")
+	check(not all.any(func(e): return str(e["id"]) == "character") and not all.any(func(e): return str(e["id"]) == "trader_interior" and not e.get("inside", false)), "the Blender characters in Static; the insides only under their assets")
+	var tr: Dictionary = all.filter(func(e): return str(e["label"]) == "Athenian trader inside")[0]
+	m.select(str(tr["id"]), tr["set"], tr["emp"])
+	check(str(m.adapter["id"]) == "trader_interior" and str(m.params.get("hull")) == "trader" and m.emp == "athens" and m.model.is_current(tr), "an inside opened: its generator at that class, that empire")
+	check(m.view_name() == "Athenian trader inside", "the viewport names it (%s)" % m.view_name())
+	var fg: Dictionary = all.filter(func(e): return str(e["label"]) == "Ionian ships - Freighter")[0]
+	m.select(str(fg["id"]), fg["set"], fg["emp"])
+	check(str(m.adapter["id"]) == "ship" and str(m.params.get("size")) == "freighter" and m.emp == "ionia", "a size opened: the ship at that class, that empire")
+	check(m.view_name() == "Ionian ships - Freighter", "the viewport names it (%s)" % m.view_name())
+	check(all.filter(func(e): return e.get("emp") != null).all(func(e): return str(e["label"]).begins_with(MorpheasModel.whose(str(e["emp"])))), "every empire's asset named by its empire")
 	# Every browser's categories in a drop-down (not rows of buttons): the generators, the models, the shapes, the materials.
 	var gc: OptionButton = m.model.gen_cats
 	check(gc is OptionButton and gc.item_count >= 3 and gc.get_item_text(0).begins_with("All"), "the generators' categories a drop-down (%d)" % gc.item_count)
 	gc.select(1)
 	gc.item_selected.emit(1)
-	var in_cat: int = m.adapters.filter(func(a): return str(a["category"]) == str(gc.get_item_metadata(1))).size()
-	check(m.model.gen_cat == str(gc.get_item_metadata(1)) and m.model.gen_list.item_count == in_cat and in_cat < m.adapters.size(), "one picked: its generators (%d)" % in_cat)
+	var in_cat: int = all.filter(func(e): return str(e["cat"]) == str(gc.get_item_metadata(1))).size()
+	check(m.model.gen_cat == str(gc.get_item_metadata(1)) and m.model.gen_list.item_count == in_cat and in_cat < all.size(), "one picked: its entries (%d)" % in_cat)
 	check(gc.get_item_text(1).ends_with(str(in_cat)), "its count in its name (%s)" % gc.get_item_text(1))
 	gc.select(0)
 	gc.item_selected.emit(0)
-	check(m.model.gen_list.item_count == m.adapters.size(), "All: every one again")
+	check(m.model.gen_list.item_count == all.size(), "All: every one again")
+	# The empire subtabs: each empire's assets alone, Common what's no empire's.
+	var et := m.find_child("EmpireTabs", true, false) as TabBar
+	check(et != null and et.tab_count == MorpheasModel.EMP_TABS.size() and et.get_tab_title(0) == "All", "a subtab each empire (%d)" % (et.tab_count if et else 0))
+	et.current_tab = 3
+	await tree.process_frame
+	var spartan: Array = all.filter(func(e): return e.get("emp") != null and str(e["emp"]) == "sparta")
+	check(m.model.gen_emp == "sparta" and m.model.gen_list.item_count == spartan.size() and spartan.size() > 10, "Spartan: its %d assets" % spartan.size())
+	var shown := []
+	for i in m.model.gen_list.item_count:
+		shown.append(str(m.model.gen_list.get_item_metadata(i)["label"]))
+	check(shown.all(func(l): return l.begins_with("Spartan")), "all named Spartan")
+	et.current_tab = MorpheasModel.EMP_TABS.size() - 1
+	await tree.process_frame
+	check(m.model.gen_list.item_count == all.filter(func(e): return e.get("emp") == null).size(), "Common: the assets no empire has")
+	et.current_tab = 0
+	await tree.process_frame
+	check(m.model.gen_list.item_count == all.size(), "All again")
+	await _built(m)   # (the asset opened above built through: the checks below read it)
 	var mc := m.find_child("ModelCats", true, false)
 	check(mc is OptionButton and (mc as OptionButton).item_count == ed.MODEL_CATS.size(), "the models' categories a drop-down")
 	check(m.find_child("ShapeCats", true, false) is OptionButton and m.find_child("MaterialGroups", true, false) is OptionButton, "the shapes' and the materials' too")
@@ -624,10 +660,10 @@ func test_modelling_is_part_of_morpheas() -> void:
 	check(not base.is_empty() and base.size() == ed.parts().size(), "the build's parts are ECurves' parts (%d)" % base.size())
 	check(m.model.base_root() != null and m.model.base_root().get_parent() == ed.model and str(m.model.base_info().get("adapter", "")) == str(m.adapter["id"]), "in its collection, the generator remembered")
 	check(base.all(func(p): return (p as MeshInstance3D).material_override != null and (p as MeshInstance3D).material_override.get_class() == MorpheasAdapters.material(_sf_mat(m, p)).get_class()), "each with the generator's own material")
-	# (a generator's ECurve solids are live curve solids - their recipes; its plain meshes: never made solids by themselves)
+	# (a generator's ECurve objects are live curve solids - their recipes; its plain meshes: never made solids by themselves)
 	var plain := base.filter(func(p): return not p.has_meta(ECurveKit.META))
 	check(not plain.is_empty() and not plain.any(func(p): return p.has_meta("curve_solid")) and ed.curve_tools.convert_progress().is_empty(), "plain meshes: not made solids by themselves")
-	check(base.filter(func(p): return p.has_meta(ECurveKit.META)).all(func(p): return p.has_meta("curve_solid")), "the generator's ECurve solids: live solids")
+	check(base.filter(func(p): return p.has_meta(ECurveKit.META)).all(func(p): return p.has_meta("curve_solid")), "the generator's ECurve objects: live solids")
 	check(not ed.dirty, "a build isn't an unsaved change")
 	# the overview lists them in the generator's collection
 	ed.curve_tools._fill_tree()
@@ -668,7 +704,7 @@ func test_rebuild_keeps_your_layer() -> void:
 	check(is_instance_valid(mine) and mine in ed.parts() and mine.get_parent() == ed.model, "your box kept")
 	check(ed._undo.size() <= undo_n and not ed._undo.any(func(e): return e.get("base", false)), "the undo steps on the old parts let go")
 	check(ed.selected_parts().all(func(p): return is_instance_valid(p)), "nothing selected that's gone")
-	# made editable: a copy in the layer, made an ECurve solid; the part hidden - and in the next rebuild
+	# made editable: a copy in the layer, made an ECurve object; the part hidden - and in the next rebuild
 	var target: MeshInstance3D = now[0]
 	var tname := str(m.view.root.get_path_to(target))
 	check(m.model.make_editable([target]), "Make editable solids")
@@ -676,7 +712,7 @@ func test_rebuild_keeps_your_layer() -> void:
 	check(copy != null and not copy.has_meta("morpheas_part") and copy.get_parent() == ed.model and not target.visible, "a copy in your layer, the part hidden")
 	check(tname in m.model.layer_info().get("taken", []), "noted in the scene")
 	await _wait(func(): return copy.has_meta("curve_solid") or copy.has_meta("ecurve_failed") or not is_instance_valid(copy), 900)
-	check(is_instance_valid(copy) and copy.has_meta("curve_solid"), "made an ECurve solid")
+	check(is_instance_valid(copy) and copy.has_meta("curve_solid"), "made an ECurve object")
 	m.reroll()
 	check(await _built(m), "rebuilt again")
 	await tree.process_frame
@@ -1465,3 +1501,171 @@ func test_live_settle_waits_for_its_workers() -> void:
 	check(m._task < 0 and m._index_task < 0 and m._find_task < 0, "nothing left running on a worker")
 	check(await _built(m), "built again after")
 	m.free()
+
+
+## An insides shown: the hull round its rooms there to see, not to pick (ECurves' "not selectable") - the rooms
+## picked as ever. A trader's and your ship's.
+func test_insides_hull_not_selectable() -> void:
+	var m := _open()
+	for spec in [["trader_interior", {"hull": "trader"}, "athens"], ["ship_interior", {}, null]]:
+		m.select(str(spec[0]), spec[1], spec[2])
+		check(await _built(m), "%s built" % spec[0])
+		var hull: Array = m.view.parts.filter(func(p): return str(p["name"]) == "Hull (ghost)")
+		var rooms: Array = m.view.parts.filter(func(p): return str(p["name"]) == "Rooms")
+		check(hull.size() == 1 and rooms.size() == 1, "%s: its rooms and its hull" % spec[0])
+		if hull.size() == 1 and rooms.size() == 1:
+			var ct = m.model.ed.curve_tools
+			check(ct.locked(hull[0]["node"]) and not ct.locked(rooms[0]["node"]), "%s: the hull not selectable, the rooms are" % spec[0])
+	m.queue_free()
+	await tree.process_frame
+
+
+## An interior opened from the Generated tab: you put inside it - the camera at its eye, in its rooms (the
+## trader's boarding bay), the ceilings on; the floor grid hidden while you're there, back for the next asset.
+func test_interiors_previewed_from_inside() -> void:
+	var m := _open()
+	var all: Array = m.model.entries()
+	var tr: Dictionary = all.filter(func(e): return str(e["label"]) == "Spartan trader inside")[0]
+	m.select(str(tr["id"]), tr["set"], tr["emp"])
+	check(await _built(m), "built")
+	check(m.params.get("cutaway") == false, "its ceilings on")
+	var ev = m.model.ed.view
+	var cam: Vector3 = ev.cam.global_position
+	check(ev.dist < 0.1, "the camera where you stand (%.2f m from its eye)" % ev.dist)
+	var lay: Array = m.view.parts.filter(func(p): return str(p["name"]) == "Rooms")
+	var box: AABB = (lay[0]["node"] as MeshInstance3D).global_transform * (lay[0]["node"] as MeshInstance3D).get_aabb() if not lay.is_empty() else AABB()
+	check(box.grow(-0.2).has_point(cam), "inside its rooms (%s in %s)" % [cam, box])
+	var g: Node3D = ev.sv.get_node_or_null("Grid")
+	check(g == null or not g.visible, "the floor grid hidden inside")
+	var sh: Dictionary = all.filter(func(e): return str(e["label"]) == "Spartan ships - Trader")[0]
+	m.select(str(sh["id"]), sh["set"], sh["emp"])
+	check(await _built(m), "an asset built")
+	check(ev.dist > 5.0 and (g == null or g.visible), "the next asset framed from outside, the grid back")
+	m.queue_free()
+	await tree.process_frame
+
+
+## Inside a ship's insides, a box added and picked: only the box selected and outlined (not the hull round it);
+## Tab: its vertices picked by a click - the see-through hull hides nothing.
+func test_box_in_insides_selected_alone_and_editable() -> void:
+	var m := _open()
+	m.select("trader_interior", {"hull": "trader", "cutaway": true}, "athens")
+	check(await _built(m), "built")
+	var ed = m.model.ed
+	var hull: MeshInstance3D = m.view.parts.filter(func(p): return str(p["name"]) == "Hull (ghost)")[0]["node"]
+	var box: MeshInstance3D = ed.curve_tools.add_curve_primitive("box", Vector3(0, -1.0, 8.0))
+	ed.select_part(box)
+	check(ed.selected_parts() == [box], "only the box selected (%s)" % [ed.selected_parts().map(func(p): return p.name)])
+	# A click on the rooms (through the hull): the rooms picked, not the hull.
+	ed.view.size = Vector2(800, 600)
+	m.view.size = Vector2(800, 600)
+	m.view.frame()
+	await tree.process_frame
+	var rooms: MeshInstance3D = m.view.parts.filter(func(p): return str(p["name"]) == "Rooms")[0]["node"]
+	var at: Vector2 = ed.view.project(rooms.global_transform * rooms.get_aabb().get_center())
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.position = at
+		e.pressed = down
+		ed._view_input(e)
+	check(not hull in ed.selected_parts() and ed._outlined != hull and not hull in ed._outlined_more, "a click on the rooms: the hull neither selected nor outlined")
+	# Even put in the selection (as a part locked while selected stays): left out - not selected, not outlined.
+	ed.part = hull
+	ed.sel_parts = [box, hull]
+	ed._outline_part()
+	check(not hull in ed.selected_parts() and ed._outlined != hull and not hull in ed._outlined_more, "a hull its generator locked never selected nor outlined")
+	ed.select_part(box)
+	check(ed.selected_parts() == [box], "the box picked again: it alone")
+	check(not hull in ed._outlined_more and ed._outlined != hull, "the hull not outlined")
+	var ct = ed.curve_tools
+	ct.set_meta("occlusion", {})
+	check(ct._occluders().size() == ed.parts().size() - 1, "the see-through hull hides nothing (%d occluders of %d parts)" % [ct._occluders().size(), ed.parts().size()])
+	m.queue_free()
+	await tree.process_frame
+
+
+## Preview in game of an interior: a deck made of the model's own triangles - its floor stood on, its walls
+## in the way (you slide along them), its doorways walked through; the see-through hull is nothing.
+func test_preview_deck_walks_an_interior() -> void:
+	var dz := EmpireHulls.design("athens", true, 0, 28.6)
+	var door: Dictionary = dz["lay"]["door"]
+	var out := TraderInteriorLook.make([dz["shell"], Transform3D.IDENTITY, dz["box"], float(door["sill"]), float(door["z"]), float(door["hw"]), float(door["h"])])
+	var copy := Node3D.new()
+	tree.root.add_child(copy)
+	var rooms := MeshInstance3D.new()
+	rooms.mesh = out["mesh"]
+	copy.add_child(rooms)
+	var ghost := MeshInstance3D.new()
+	var gm := ArrayMesh.new()
+	gm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dz["core"])
+	ghost.mesh = gm
+	ghost.set_meta("see_through", true)
+	copy.add_child(ghost)
+	var deck := PreviewDeck.new()
+	copy.add_child(deck)
+	deck.setup(copy)
+	var sill := float(door["sill"])
+	var bay := Vector3(0, sill, float(door["z"]) - 1.0)
+	check(absf(deck.floor_y(bay) - sill) < 0.1, "stood on its floor (%.2f, the sill %.2f)" % [deck.floor_y(bay), sill])
+	check(deck.ceiling_y(bay) - sill > 2.0 and deck.ceiling_y(bay) - sill < 3.5, "its ceiling over you (%.2f m)" % (deck.ceiling_y(bay) - sill))
+	# Sideways into the wall: stopped by it.
+	var hw: float = out["hws"][out["hws"].size() - 2]
+	deck.confine(bay, 0.45)
+	var p := bay
+	for k in 40:
+		p = deck.confine(p + Vector3(0.25, 0, 0), 0.45)
+	check(p.x < hw - 0.3 and p.x > 0.5, "the wall stops you (%.2f, the wall at %.2f)" % [p.x, hw])
+	# Forward, through the inner door and the rooms: walked on.
+	p = Vector3(0, sill, bay.z)
+	deck._last = Vector3.INF
+	deck.confine(p, 0.45)
+	for k in 60:
+		p = deck.confine(p + Vector3(0, 0, -0.25), 0.45)
+	check(p.z < float(out["lock"]) - 3.0, "through the inner doorway, on into the hold (%.1f, the door at %.1f)" % [p.z, float(out["lock"])])
+	check(not deck.floorless(bay) and deck.floorless(Vector3(0, sill, float(door["z"]) + 60.0)), "its floors under you inside; out past its stern, none (weightless in space)")
+	copy.free()
+
+
+## Flying in the viewport: the right button held, W forward, E up, D right - the camera moves that way (the
+## view kept as it looks); the keys aren't shortcuts meanwhile; let go - not flying, no menu.
+func test_fly_in_the_viewport() -> void:
+	var m := _open()
+	check(await _built(m), "built")
+	var ed = m.model.ed
+	var v = ed.view
+	var right := func(down: bool) -> void:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_RIGHT
+		e.position = v.size * 0.5
+		e.pressed = down
+		if down:
+			Input.parse_input_event(e)   # (held for Input.is_mouse_button_pressed)
+		else:
+			Input.parse_input_event(e)
+		ed._view_input(e)
+	right.call(true)
+	await tree.process_frame
+	var c0: Vector3 = v.cam.global_position
+	var fwd: Vector3 = -v.cam.global_basis.z
+	var key := InputEventKey.new()
+	key.keycode = KEY_W
+	key.physical_keycode = KEY_W
+	key.pressed = true
+	Input.parse_input_event(key)
+	for k in 10:
+		await tree.process_frame
+		ed.fly_step(1.0 / 30.0)
+	check(ed._drag == "fly", "flying")
+	check(str(v.fly_text).begins_with("Flying") and str(v.fly_text).contains("m/s"), "its speed shown in the view (%s)" % v.fly_text)
+	var moved: Vector3 = v.cam.global_position - c0
+	check(moved.length() > 0.5 and moved.normalized().dot(fwd) > 0.95 and (-v.cam.global_basis.z).dot(fwd) > 0.999, "W: forward, looking as before (%.2f m)" % moved.length())
+	key.pressed = false
+	Input.parse_input_event(key)
+	right.call(false)
+	await tree.process_frame
+	ed.fly_step(1.0 / 30.0)
+	check(ed._drag == "" and ed._rpress.x < 0, "let go: not flying, no menu")
+	check(v.fly_text == "", "the speed's badge gone")
+	m.queue_free()
+	await tree.process_frame

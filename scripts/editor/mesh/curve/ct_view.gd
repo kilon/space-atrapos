@@ -308,7 +308,7 @@ func menu_groups(at := Vector2(-1e6, -1e6)) -> Array:
 	if picked_solid() != null:
 		out.append(xf.map(func(it): return [it[0], str(it[1]).replace("patch", "solid"), it[2], it[3], it[4], true]))
 		out.append([merge_dist_item(), ["m_cv_merge", "Merge edges", "Ctrl+J", "The solid's edges joined wherever their ends meet (a shared vertex, or within the merge\ndistance): the straightest pairs made one edge - its mesh as it is.", merge_curves_selected, true]])
-		out.append(sym_items() + [knife_item(), _remesh_of(picked_solid())])
+		out.append(sym_items() + [knife_item(), _remesh_of(picked_solid()), convert_item(picked_solid())])
 		return out
 	var p: MeshInstance3D = ed.part
 	var bake := [["bake", "Bake solid", "", "The selected solid's tools and edges worked out into new edges on its surfaces: one Baked\nsolid, shaped by them only. Tools not touching it stay live.", _bake_btn, p != null and can_bake(p)]]
@@ -1039,8 +1039,8 @@ func _end_occ() -> void:
 func _occluders() -> Array:
 	var out := []
 	for p: MeshInstance3D in ed.parts():
-		if not p.is_visible_in_tree() or p.mesh == null:
-			continue
+		if not p.is_visible_in_tree() or p.mesh == null or p.has_meta("see_through"):
+			continue   # (hidden - or a see-through ghost: nothing behind it hidden)
 		var tm := p.mesh.generate_triangle_mesh()   # (the mesh keeps it - built once a mesh)
 		if tm:
 			out.append([p.global_transform.affine_inverse(), tm])

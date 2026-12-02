@@ -199,8 +199,12 @@ func _exit_tree() -> void:
 ## tools/patch.py; only when running from the project): an entry at the top
 ## of the list with the change log and the changed files. {} if none / no tracking.
 const TRACK := "res://external/patcher/"
-const TRACKED := ["gd", "tscn", "tres", "gdshader", "json", "md", "cfg", "py", "godot", "txt", "svg",
+## (Exactly tools/patch.py's tracked(): its TEXT + BINARY, its SKIP_DIRS / ROOT_SKIP / SKIP_NAMES / SKIP_PATHS - the two
+## must agree, or a fresh baseline shows thousands of "changes" here.)
+const TRACKED := ["gd", "tscn", "tres", "gdshader", "gdshaderinc", "json", "md", "cfg", "py", "godot", "txt", "svg",
 	"png", "jpg", "jpeg", "webp", "wav", "ogg", "mp3", "ttf", "otf"]
+const ROOT_SKIP := ["build", "export"]          # (build outputs - only at the project's root)
+const EXTERNAL_SKIP := ["renders", "previous_art"]   # (under external/: big render dumps, not tracked)
 
 func unpublished() -> Dictionary:
 	if not FileAccess.file_exists(TRACK + "manifest.json"):
@@ -244,11 +248,17 @@ func _tracked_files(dir: String) -> Array:
 	var d := DirAccess.open(dir)
 	if d == null:
 		return out
+	d.include_hidden = true   # (.mcp.json and the like: tracked)
 	for f in d.get_files():
 		if f.get_extension().to_lower() in TRACKED:
 			out.append((dir + f).trim_prefix("res://"))
+	var rel := dir.trim_prefix("res://")
 	for sub in d.get_directories():
-		if sub.begins_with(".") or sub in ["build", "export", "__pycache__"] or dir + sub + "/" == TRACK:
+		if sub.begins_with(".") or sub == "__pycache__" or dir + sub + "/" == TRACK:
+			continue
+		if rel == "" and sub in ROOT_SKIP:
+			continue
+		if rel.begins_with("external") and sub in EXTERNAL_SKIP:
 			continue
 		out.append_array(_tracked_files(dir + sub + "/"))
 	return out

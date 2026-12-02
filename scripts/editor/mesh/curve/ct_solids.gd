@@ -838,7 +838,7 @@ func refresh_solids() -> void:
 		if str(spec.get("kind", "")) == "edges":
 			m = edge_solid(p, spec)
 		elif p.has_meta(ECurveKit.META):
-			# (a generator's ECurve solid: made again by its kit - its finishing step (zones, colours) too)
+			# (a generator's ECurve object: made again by its kit - its finishing step (zones, colours) too)
 			m = ECurveKit.rebuild(p.get_meta(ECurveKit.META), curves_of(spec.get("ids", [])))
 		else:
 			m = solid_of(spec, p)

@@ -4,7 +4,7 @@ extends RefCounted
 ## Its viewport is Morpheas's one viewport: what a generator builds is shown in it (MorpheasView, laid over
 ## it) as the open scene's **base** - a collection of plain mesh parts (meta "morpheas_part"), the
 ## generator's own materials, shaders and vertex data on them - beside whatever you model there (the
-## **layer**: ECurve solids, edges, meshes you add). A rebuild replaces just the base. Its toolbar is that
+## **layer**: ECurve objects, edges, meshes you add). A rebuild replaces just the base. Its toolbar is that
 ## panel's row, its browser Morpheas's Assets panel (with the generators as a tab of their own, Code), its
 ## side panel a tab of the Tools panel (with the inspector, under the browser), its file actions in Morpheas's header. Undo,
 ## saving, variants and the tools are ECurves' own.
@@ -18,7 +18,7 @@ extends RefCounted
 ##                    paths from the collection): {"taken": [moved into the layer - hidden], "hidden": [...],
 ##                    "moved": {path: the move on top of the generator's place}, "materials": {path: ...}}
 ##   take_into_layer(ps, solids) base parts copied into the layer (whole - their materials and data - or,
-##                    `solids`, as ECurve solids: lossy), the parts hidden ("taken"); a boolean or an edit
+##                    `solids`, as ECurve objects: lossy), the parts hidden ("taken"); a boolean or an edit
 ##                    of a base part's geometry does this first, so the change is yours and stays
 ##   make_editable(ps) take_into_layer(ps, true) - the toolbar's Make editable solids
 ##   generate_into()  the generator's build added to the open model (its base from now on)
@@ -52,6 +52,11 @@ var gen_list: ItemList
 var gen_search: LineEdit
 var gen_cats: OptionButton
 var gen_cat := "all"
+var gen_emp := "all"            # the Generated tab's empire subtab: "all", an empire's id, "common" (no empire's)
+var gen_emps: TabBar
+## The empire subtabs, in order: [id, its title].
+const EMP_TABS := [["all", "All"], ["minoa", "Minoan"], ["athens", "Athenian"], ["sparta", "Spartan"], ["mycenae", "Mycenaean"],
+	["ionia", "Ionian"], ["cyclades", "Cycladic"], ["pirates", "Sea People"], ["", "Independent"], ["common", "Common"]]
 var _quiet_note: Label           # (ECurves' notes while the build is shown: not over Morpheas's)
 ## The panels closed by modelling (the code, the debugger's dock) - not by you: opened again for a generator.
 var _folded := {}
@@ -137,10 +142,114 @@ func take_toolbar(row: Container) -> void:
 			(c as Control).custom_minimum_size.x = 64
 
 
-# --- The browser: the generators' tab ------------------------------------------------------------
+# --- The browser: the Generated tab ------------------------------------------------------------
 
-## The generators as a tab of ECurves' browser (Code): a search, their categories in a drop-down (as the
-## models' are), the list - in ECurves' icons or details view. Double-click one: its code opens, it builds.
+## A generator's knob that picks what it makes - its type or its size: one entry a value in the Generated
+## tab. The first knob with a list of choices, but not one that only poses or frames what's made.
+const NOT_TYPES := ["pose", "view", "look", "cutaway"]
+## (Ship sizes in Morpheas's own scale - small / big - not entries: the classes at their true size are.)
+const NOT_ENTRIES := {"ship": ["small", "big"]}
+## A generator's insides, an entry of its own under each of its entries: [the insides' generator, the knob
+## its entry's value goes to] ("": none - one inside for all).
+const INSIDES := {"ship": ["trader_interior", "hull"], "minoan_ship": ["ship_interior", ""], "station": ["hangar", ""]}
+## Not in the Generated tab: what isn't made by code (the characters - Blender's: the Static tab) and the
+## insides (each under the asset it's the inside of).
+const NOT_GENERATED := ["character", "trader_interior", "ship_interior", "hangar"]
+## Interiors: previewed from inside (the build's "eye" - you standing in it), so with their ceilings on.
+const INTERIORS := ["dungeon", "hangar", "ship_interior", "trader_interior"]
+
+
+## Whose an asset is, in its name: the empire's adjective ("Minoan"; "" - the independents).
+static func whose(emp: String) -> String:
+	if emp == "":
+		return "Independent"
+	return str(Galaxy.EMPIRES.get(emp, {}).get("short", emp.capitalize()))
+
+
+## An asset's name: its empire's (if its generator makes one an empire), what it is (the generator's label - an
+## empire's ships just "ships"), its type or size (`v`, null: none) - "Minoan ships - Fighter", "Plants - Olive";
+## an inside: "Minoan fighter inside", "Minoan space stations inside".
+static func asset_name(a: Dictionary, emp: Variant, v: Variant, inside := false) -> String:
+	var what := str(a["label"])
+	if emp != null:
+		what = what.trim_prefix("Empire ")
+		what = what.left(1).to_lower() + what.substr(1) if not what.begins_with("Your") else what
+	var kind := str(v).capitalize() if v != null else ""
+	var name := ""
+	if inside:
+		name = "%s inside" % (kind.to_lower() if kind != "" else what)
+	else:
+		name = what if kind == "" else "%s - %s" % [what, kind]
+	if emp != null:
+		name = "%s %s" % [whose(str(emp)), name]
+	return name.left(1).to_upper() + name.substr(1)
+
+
+## The name of what the viewport shows now (the generator, its empire, its type knob's value).
+func current_name() -> String:
+	var a: Dictionary = m.adapter
+	if a.is_empty():
+		return ""
+	var host := a
+	var inside := false
+	for owner in INSIDES:   # (an inside: named after its asset)
+		if str(INSIDES[owner][0]) == str(a["id"]):
+			var oa := MorpheasAdapters.find(m.adapters, str(owner))
+			if not oa.is_empty():
+				host = oa
+				inside = true
+	var v: Variant = null
+	var k := type_knob(a)
+	if not k.is_empty():
+		v = m.params.get(str(k[0]))
+	var emp: Variant = m.emp if not (a.get("empires", []) as Array).is_empty() else null
+	return asset_name(host, emp, v, inside)
+
+
+## An entry's knobs, an interior's with its ceiling on (no cutaway: you're put inside it).
+static func _inside_set(id: String, set: Dictionary) -> Dictionary:
+	if id in INTERIORS:
+		set["cutaway"] = false
+	return set
+
+
+## A generator's type or size knob ([name, default, choices]) - [] none.
+static func type_knob(a: Dictionary) -> Array:
+	for d in a.get("params", []):
+		if d.size() >= 3 and d[2] is Array and not str(d[0]) in NOT_TYPES:
+			return d
+	return []
+
+
+## The Generated tab's entries: one an asset type or size of each generator (its type knob's every value) and,
+## for a generator that makes an empire's, each empire's - each followed by its insides if it has some -
+## [{id, set: {knob: value}, emp, label, cat, about, inside}].
+func entries() -> Array:
+	var out: Array = []
+	for a in m.adapters:
+		var id := str(a["id"])
+		if id in NOT_GENERATED:
+			continue
+		var knob := type_knob(a)
+		var values: Array = (knob[2] as Array).filter(func(x): return not str(x) in NOT_ENTRIES.get(id, [])) if not knob.is_empty() else [null]
+		var emps: Array = a.get("empires", [])
+		for e_id in (emps if not emps.is_empty() else [null]):
+			for v in values:
+				var e := {"id": id, "set": _inside_set(id, {} if v == null else {str(knob[0]): v}), "emp": e_id, "cat": str(a["category"]), "about": str(a.get("about", "")),
+					"label": asset_name(a, e_id, v), "custom": a.get("custom", false), "source": str(a["source"])}
+				out.append(e)
+				if INSIDES.has(id):
+					var ins: Array = INSIDES[id]
+					var ia := MorpheasAdapters.find(m.adapters, str(ins[0]))
+					var ie: Array = ia.get("empires", [])
+					if not ia.is_empty() and (e_id == null or ie.is_empty() or e_id in ie):
+						out.append({"id": str(ins[0]), "set": _inside_set(str(ins[0]), {} if str(ins[1]) == "" or v == null else {str(ins[1]): v}), "emp": e_id, "cat": e["cat"], "inside": true,
+							"about": str(ia.get("about", "")), "label": asset_name(a, e_id, v, true), "custom": false, "source": str(ia["source"])})
+	return out
+
+
+## The Generated tab: a search, the categories in a drop-down (as the Static tab's), its entries - in the
+## icons or details view. Double-click one: its generator's code opens, it builds that type or size.
 func build_gen_tab() -> void:
 	var box := VBoxContainer.new()
 	box.name = "Generators"
@@ -149,13 +258,27 @@ func build_gen_tab() -> void:
 	box.set_meta("list_view", true)   # (ECurves' icons / details buttons show for it too)
 	gen_search = LineEdit.new()
 	gen_search.name = "FindGenerator"
-	gen_search.placeholder_text = "Find a generator..."
+	gen_search.placeholder_text = "Find an asset..."
 	gen_search.add_theme_font_size_override("font_size", 14)
 	EditorIcons.compact_field(gen_search)
-	gen_search.tooltip_text = EditorIcons.tip("Find a generator", "", "Narrows the list to the generators whose name, category or file has these words.")
+	gen_search.tooltip_text = EditorIcons.tip("Find an asset", "", "Narrows the list to the assets whose name, type, category or file has these words.")
 	gen_search.text_changed.connect(func(_t): fill_gens())
 	box.add_child(gen_search)
-	gen_cats = EditorIcons.cat_drop("GenCats", EditorIcons.tip("Category", "", "Shows every generator, or one category's."), func(c):
+	gen_emps = TabBar.new()   # (a subtab each empire - its ships, stations, towns...; Common: what's no empire's)
+	gen_emps.name = "EmpireTabs"
+	gen_emps.clip_tabs = true   # (as narrow as the panel: its tabs scroll - the arrows at its end - not the panel made as wide as all of them)
+	gen_emps.scrolling_enabled = true
+	gen_emps.custom_minimum_size.x = 0
+	gen_emps.focus_mode = Control.FOCUS_NONE
+	gen_emps.add_theme_font_size_override("font_size", 14)
+	for t in EMP_TABS:
+		gen_emps.add_tab(str(t[1]))
+		gen_emps.set_tab_tooltip(gen_emps.tab_count - 1, EditorIcons.tip(str(t[1]), "", "Every generated asset." if t[0] == "all" else ("The assets no empire has (plants, animals, planets, effects...)." if t[0] == "common" else "The %s assets: their ships, stations, towns and the rest." % str(t[1]))))
+	gen_emps.tab_changed.connect(func(i):
+		gen_emp = str(EMP_TABS[i][0])
+		fill_gens())
+	box.add_child(gen_emps)
+	gen_cats = EditorIcons.cat_drop("GenCats", EditorIcons.tip("Category", "", "Shows every generated asset, or one category's."), func(c):
 		gen_cat = c
 		fill_gens())
 	box.add_child(gen_cats)
@@ -164,15 +287,28 @@ func build_gen_tab() -> void:
 	gen_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	gen_list.focus_mode = Control.FOCUS_NONE
 	gen_list.add_theme_font_size_override("font_size", 14)
-	gen_list.tooltip_text = ""   # (each generator its own)
+	gen_list.tooltip_text = ""   # (each entry its own)
 	gen_list.set_meta("tip_on_tab", "code")
-	gen_list.item_activated.connect(func(i): m.select(str(gen_list.get_item_metadata(i))))
+	gen_list.item_activated.connect(func(i):
+		var e: Dictionary = gen_list.get_item_metadata(i)
+		m.select(str(e["id"]), e["set"], e.get("emp")))
 	box.add_child(gen_list)
-	ed.add_left_tab("code", "morpheas", "Code", "The game's procedural generators - ships, stations, monsters, towns, plants, animals, rocks,\nplanets - by category, and your own assets (Custom). Double-click one: its code opens on the\nright, the viewport shows what it builds.", box, 1)
+	ed.add_left_tab("code", "generated", "Generated", "The assets made by code, procedurally - ships, stations, monsters, towns, plants, animals, rocks,\nplanets, effects - one entry each type or size, its insides under it (a ship's rooms, a station's\nport), and your own (Custom). Double-click one: its code opens on the right, the viewport\nshows what it builds.", box, 1)
+	_static_tab()
 	list_view(str(ed.list_view))
 
 
-## The generators' list as ECurves' models list is: "icons" (big icons, the name under) or "details".
+## The models' tab of the browser as Morpheas shows it: Static - the assets not made by code.
+func _static_tab() -> void:
+	var tb: Button = ed._tab_btns.get("models")
+	if tb == null or not is_instance_valid(tb):
+		return
+	tb.tooltip_text = EditorIcons.tip("Static", "", "The assets not made by code: models - the characters (made in Blender, art/*_3d/) first,\nthen every .glb, .gltf, .obj and mesh resource in the game (and your mod), and yours.\nDouble-click one to open it; hover one: its picture, big.")
+	if ed._filter:
+		ed._filter.placeholder_text = "Find a static asset..."
+
+
+## The Generated list as the Static list is: "icons" (big icons, the name under) or "details".
 func list_view(v: String) -> void:
 	if gen_list == null:
 		return
@@ -180,59 +316,93 @@ func list_view(v: String) -> void:
 		gen_list.icon_mode = ItemList.ICON_MODE_TOP
 		gen_list.max_columns = 0
 		gen_list.fixed_icon_size = Vector2i(40, 40)
-		gen_list.fixed_column_width = 84
+		gen_list.fixed_column_width = 128
 		gen_list.same_column_width = true
+		gen_list.max_text_lines = 3   # (the generator's name and the type or size under it: wrapped, not cut)
 	else:
 		gen_list.icon_mode = ItemList.ICON_MODE_LEFT
 		gen_list.max_columns = 1
 		gen_list.fixed_icon_size = Vector2i(20, 20)
 		gen_list.fixed_column_width = 0
 		gen_list.same_column_width = false
+		gen_list.max_text_lines = 1
 	fill_gens()
 
 
 func fill_gens() -> void:
 	if gen_list == null:
 		return
-	_gen_cats_bar()
+	var all := entries().filter(func(e): return gen_emp == "all" or (gen_emp == "common" and e.get("emp") == null) or (e.get("emp") != null and str(e["emp"]) == gen_emp))
+	_gen_cats_bar(all)
 	gen_list.clear()
 	var words := gen_search.text.to_lower().split(" ", false)
 	var icons := str(ed.list_view) == "icons"
-	for a in m.adapters:
-		var c := str(a["category"])
+	for e in all:
+		var c := str(e["cat"])
 		if gen_cat != "all" and c != gen_cat:
 			continue
-		var hay := ("%s %s %s" % [a["label"], c, a["source"]]).to_lower()
+		var hay := ("%s %s %s" % [e["label"], c, e["source"]]).to_lower()
 		var ok := true
 		for w in words:
 			if not hay.contains(w):
 				ok = false
 		if not ok:
 			continue
-		var label := str(a["label"])
-		var i := gen_list.add_item(label if icons else "%s  ·  %s" % [label, c], EditorIcons.get_icon(str(CAT_ICONS.get(c, "morpheas"))))
-		gen_list.set_item_metadata(i, str(a["id"]))
-		gen_list.set_item_tooltip(i, EditorIcons.tip(label, "double-click", "%s\n%s - %s" % [a.get("about", ""), c, a["source"]]))
-		if a.get("custom", false):
+		var label := str(e["label"])
+		var icon := "building" if e.get("inside", false) else str(CAT_ICONS.get(c, "morpheas"))
+		var i := gen_list.add_item(_wrapped(label, 13) if icons else "%s  ·  %s" % [label, c], EditorIcons.get_icon(icon))
+		gen_list.set_item_metadata(i, e)
+		gen_list.set_item_tooltip(i, EditorIcons.tip(label, "double-click", "%s\n%s - %s" % [e["about"], c, e["source"]]))
+		if e.get("custom", false):
 			gen_list.set_item_custom_fg_color(i, Color(0.55, 1.0, 0.6))   # (yours)
-		if str(a["id"]) == str(m.adapter.get("id", "")):
+		elif e.get("inside", false):
+			gen_list.set_item_custom_fg_color(i, Color(0.62, 0.86, 1.0))   # (an inside)
+		if is_current(e):
 			gen_list.select(i)
 
 
-## The categories' drop-down over the generators (All, then each with its count).
-func _gen_cats_bar() -> void:
+## `t` broken into lines of about `n` characters at its spaces (the icons view: the list's own wrapping cuts
+## words in two).
+static func _wrapped(t: String, n: int) -> String:
+	var lines: Array = []
+	var line := ""
+	for w in t.split(" ", false):
+		if line != "" and (line + " " + w).length() > n:
+			lines.append(line)
+			line = w
+		else:
+			line = w if line == "" else line + " " + w
+	if line != "":
+		lines.append(line)
+	return "\n".join(lines)
+
+
+## Is entry `e` what Morpheas shows now (its generator, its knob at its value)?
+func is_current(e: Dictionary) -> bool:
+	if str(e["id"]) != str(m.adapter.get("id", "")):
+		return false
+	if e.get("emp") != null and str(e["emp"]) != str(m.emp):
+		return false
+	for k in e["set"]:
+		if m.params.get(k) != e["set"][k]:
+			return false
+	return true
+
+
+## The categories' drop-down over the Generated tab's entries (All, then each with its count).
+func _gen_cats_bar(all: Array) -> void:
 	var counts := {}
 	var order := []
-	for a in m.adapters:
-		var c := str(a["category"])
+	for e in all:
+		var c := str(e["cat"])
 		if not counts.has(c):
 			order.append(c)
 		counts[c] = int(counts.get(c, 0)) + 1
 	if not gen_cat in order:
 		gen_cat = "all"
-	var items: Array = [["all", "All %d" % m.adapters.size(), false, "Every generator."]]
+	var items: Array = [["all", "All %d" % all.size(), false, "Every generated asset."]]
 	for c in order:
-		items.append([c, "%s %d" % [c, int(counts[c])], false, "The %s generators." % str(c).to_lower()])
+		items.append([c, "%s %d" % [c, int(counts[c])], false, "The %s." % str(c).to_lower()])
 	EditorIcons.fill_drop(gen_cats, items, gen_cat)
 
 
@@ -333,9 +503,9 @@ func layer_info() -> Dictionary:
 	return li
 
 
-# --- A generator's ECurve solids (ECurveKit), live ---------------------------------------------
+# --- A generator's ECurve objects (ECurveKit), live ---------------------------------------------
 
-## The build's ECurve solids made live in ECurves: each part's curves added to its scene (ids of its own, each
+## The build's ECurve objects made live in ECurves: each part's curves added to its scene (ids of its own, each
 ## tagged "gen": "<part>/<curve>" - its points as the generator drew them in "orig"; a revolve's axis a line of its
 ## own), its recipe as ECurves keeps a solid's (curve_solid) - drag their edges as your own objects'. The build
 ## made your edits already (ECurveKit.part, from the asset's edits).
@@ -376,7 +546,7 @@ func link_ecurves() -> void:
 	ct.refresh_solids()
 
 
-## (a new build's coming) Your edits to the build's ECurve solids kept (the asset's: the next build makes them
+## (a new build's coming) Your edits to the build's ECurve objects kept (the asset's: the next build makes them
 ## again), their curves taken out of ECurves' scene.
 func unlink_ecurves() -> void:
 	var ct = ed.curve_tools if ed else null
@@ -400,7 +570,7 @@ func _drop_gen_curves(ct) -> void:
 		ct.sel = []
 
 
-## Your edits to the generator's ECurve solids, as they are now: each curve whose points aren't the generator's -
+## Your edits to the generator's ECurve objects, as they are now: each curve whose points aren't the generator's -
 ## into your layer's record ("curves") and the asset's edits (ECurveKit: its next builds make them).
 func _keep_curve_edits(li: Dictionary) -> void:
 	var ct = ed.curve_tools if ed else null
@@ -680,13 +850,13 @@ func make_editable(ps: Array = []) -> bool:
 		return false
 	ed.select_parts(nodes)
 	var n := nodes.size()
-	ed._say("%d part%s of %s made editable solids (being made ECurve solids) - plain meshes: the generator's shaders and data left behind." % [n, "" if n == 1 else "s", str(m.adapter.get("label", ""))])
+	ed._say("%d part%s of %s made editable solids (being made ECurve objects) - plain meshes: the generator's shaders and data left behind." % [n, "" if n == 1 else "s", str(m.adapter.get("label", ""))])
 	m._say("%d part%s made editable solids" % [n, "" if n == 1 else "s"])
 	return true
 
 
 ## Base parts `ps` copied into the layer - whole (each part's mesh, material, skin and data as they are), or
-## `solids`: made ECurve solids there in the background (lossy) - the parts hidden and noted in the scene
+## `solids`: made ECurve objects there in the background (lossy) - the parts hidden and noted in the scene
 ## (layer_info().taken), so a rebuild hides them too. One undo step (dropped by a rebuild). The copies
 ## ([] - none: refused, and why in the note).
 func take_into_layer(ps: Array, solids := false) -> Array:
@@ -786,7 +956,7 @@ static func _copy_meshes(items: Array) -> Array:
 				continue
 			var a := src.surface_get_arrays(s)
 			for k in [Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1, Mesh.ARRAY_CUSTOM2, Mesh.ARRAY_CUSTOM3, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:
-				a[k] = null   # (skins and custom data: the generator's own - an ECurve solid is plain)
+				a[k] = null   # (skins and custom data: the generator's own - an ECurve object is plain)
 			if a[Mesh.ARRAY_VERTEX] == null or (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
 				continue
 			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)

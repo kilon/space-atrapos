@@ -607,20 +607,20 @@ func _join_ends(ca: int, ea: int, cb: int, eb: int) -> bool:
 	return true
 
 
-## Ready-made solids from curves - each a curve and the solid made from it (live: reshape the curve and
-## the solid follows): [kind, icon, name, how it's made].
+## Ready-made solids of curves - the whole of each shape as edges (prim_guides): [kind, icon, name, what it is].
 const CURVE_PRIMS := [
-	["box", "m_box", "Box", "A square (1 m) on the ground, extruded 1 m up."],
-	["cylinder", "m_cylinder", "Cylinder", "A circle (1 m across) on the ground, extruded 1 m up."],
-	["prism", "m_cv_polygon", "Prism", "A hexagon (1 m across) on the ground, extruded 1 m up."],
-	["cone", "m_cone", "Cone", "A slanted line (1 m across, 1 m high) turned round the Y axis."],
-	["sphere", "m_sphere", "Sphere", "A half circle (1 m across) turned round the Y axis."],
-	["torus", "m_torus", "Torus", "A circle (0.3 m across) beside the Y axis, turned round it."],
+	["box", "m_box", "Box", "A 1 m cube on the ground: its 12 edges curves."],
+	["cylinder", "m_cylinder", "Cylinder", "1 m across, 1 m high: its two rims and four lines down its side curves."],
+	["prism", "m_cv_polygon", "Prism", "A hexagon 1 m across, 1 m high: every edge of it curves."],
+	["cone", "m_cone", "Cone", "1 m across, 1 m high: its rim and four lines to its tip curves."],
+	["sphere", "m_sphere", "Sphere", "1 m across: its equator and four meridians curves."],
+	["torus", "m_torus", "Torus", "1 m across, its tube 0.3 m: four rings round it and four circles of its tube curves."],
 ]
 
 
-## A ready-made solid from curves (CURVE_PRIMS' `kind`) at the model's middle, on the ground: its curve
-## added and its solid made from it - a solid that follows its curve. The new part (null - none).
+## A ready-made solid of curves (CURVE_PRIMS' `kind`) at the model's middle, on the ground: made from one
+## curve (extruded, turned), then baked - every edge of it a curve, lines drawn over its round walls - one
+## undo step. The new part (null - none).
 func add_curve_primitive(kind: String, at := Vector3.INF) -> MeshInstance3D:
 	var c := {}
 	var op := "extrude"
@@ -651,22 +651,81 @@ func add_curve_primitive(kind: String, at := Vector3.INF) -> MeshInstance3D:
 			return null
 	stop()
 	c["name"] = "%s edge" % kind.capitalize()
+	var n0: int = ed._undo.size()
 	add_curve(c)
 	var p := make_part(op, v)
 	if p:
-		p.name = ed._unique(kind.capitalize())
+		var nm: String = ed._unique(kind.capitalize())
+		p.name = nm
+		# (every edge of it a curve - each face framed, its round walls drawn over - not just the one it was made
+		# from: a box's 12 edges, a sphere's meridians and equator...)
+		bake_edges(p, prim_guides(kind), true)
+		p.name = nm
+		_one_step(n0, "Add " + kind)
 		_refresh_panel()
 		if at != Vector3.INF:
 			p.position = at   # (dropped in the view: standing where it was dropped - its edge goes with it)
 		ed._fill_parts()
-		ed._say("%s made from its edge - reshape the edge and it follows." % kind.capitalize())
+		ed._say("%s added: its edges curves - move them and its faces follow." % kind.capitalize())
 	return p
+
+
+## The undo steps made since there were `n0` of them, one step (`name`): undone together, last first.
+func _one_step(n0: int, name: String) -> void:
+	var u: Array = ed._undo
+	if u.size() - n0 < 2:
+		return
+	var es: Array = u.slice(n0)
+	u.resize(n0)
+	var nodes := []
+	for e in es:
+		nodes.append_array(e.get("nodes", []))
+	var und := func():
+		for j in range(es.size() - 1, -1, -1):
+			(es[j]["undo"] as Callable).call()
+	var red := func():
+		for e in es:
+			(e["redo"] as Callable).call()
+	ed._push(name, und, red, nodes)
+
+
+## The lines drawn over a ready-made solid's smooth walls (part space) - edges of it besides its sharp ones,
+## so the whole of its shape is curves: a cylinder's and a cone's sides, a sphere's meridians and equator, a
+## torus's rings and its tube's circles. [{pts, closed}...]
+func prim_guides(kind: String) -> Array:
+	var out := []
+	var ring := func(c: Vector3, r: float, n: int) -> PackedVector3Array:   # (a level circle)
+		var q := PackedVector3Array()
+		for j in n:
+			q.append(c + Vector3(r, 0, 0).rotated(Vector3.UP, TAU * j / n))
+		return q
+	match kind:
+		"cylinder", "cone":
+			for a in 4:
+				var b := Vector3(0.5, 0, 0).rotated(Vector3.UP, TAU * a / 4.0)
+				out.append({"pts": PackedVector3Array([b, Vector3(b.x, 1, b.z) if kind == "cylinder" else Vector3(0, 1, 0)]), "closed": false})
+		"sphere":
+			out.append({"pts": ring.call(Vector3(0, 0.5, 0), 0.5, 32), "closed": true})
+			for a in 4:
+				var q := PackedVector3Array()
+				for j in 17:
+					q.append(Vector3(0, 0.5, 0) + Vector3(0, -0.5, 0).rotated(Vector3.BACK, PI * j / 16.0).rotated(Vector3.UP, TAU * a / 4.0))
+				out.append({"pts": q, "closed": false})
+		"torus":
+			for r in [[0.5, 0.15], [0.2, 0.15], [0.35, 0.3], [0.35, 0.0]]:
+				out.append({"pts": ring.call(Vector3(0, r[1], 0), r[0], 32), "closed": true})
+			for a in 4:
+				var q := PackedVector3Array()
+				for j in 16:
+					q.append((Vector3(0.35, 0.15, 0) + Vector3(0.15, 0, 0).rotated(Vector3.BACK, TAU * j / 16.0)).rotated(Vector3.UP, TAU * a / 4.0))
+				out.append({"pts": q, "closed": true})
+	return out
 
 
 func prim_items() -> Array:
 	var out := []
 	for d in CURVE_PRIMS:
-		out.append([d[1], "Add " + str(d[2]).to_lower(), "", "%s\nA solid made from an edge: drag the edge's vertices and it follows." % d[3], add_curve_primitive.bind(str(d[0])), true])
+		out.append([d[1], "Add " + str(d[2]).to_lower(), "", "%s\nA solid made of edges: drag an edge's vertices and its faces follow." % d[3], add_curve_primitive.bind(str(d[0])), true])
 	return out
 
 

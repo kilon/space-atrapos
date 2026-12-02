@@ -418,6 +418,10 @@ func write_to(res_path: String) -> int:
 			ex["morpheas_part"] = true
 		else:
 			ex.erase("morpheas_part")
+		if is_mesh_object(p):   # (a mesh object: one when opened again)
+			ex["mesh_object"] = true
+		else:
+			ex.erase("mesh_object")
 		if ex.is_empty():
 			p.remove_meta("extras")
 		else:
@@ -445,7 +449,7 @@ func write_to(res_path: String) -> int:
 		if p.has_meta("mesh_mirror"):
 			swapped.append([p, p.mesh])
 			p.mesh = mirrored_mesh(p)
-	var boned := _apply_bone_links()   # (ECurve solids written skinned to the bones they're associated with)
+	var boned := _apply_bone_links()   # (ECurve objects written skinned to the bones they're associated with)
 	var unposed := []
 	for p: MeshInstance3D in parts():
 		if p.has_meta("tpose_xf"):
@@ -632,7 +636,12 @@ func show_stats() -> void:
 			if p == part:
 				pv = v
 				pt = t
-		lines.append((path.get_file() if path != "" else "New model") + "   %d solid%s" % [ps.size(), "" if ps.size() == 1 else "s"])
+		var shown: String = str(host.call("view_name")) if host != null and host.has_method("view_name") else ""   # (Morpheas: the generated asset's name)
+		if shown == "":
+			shown = path.get_file() if path != "" else "New model"
+		elif path != "":
+			shown += "   (%s)" % path.get_file()
+		lines.append(shown + "   %d solid%s" % [ps.size(), "" if ps.size() == 1 else "s"])
 		lines.append("Vertices  %d   Triangles  %d" % [nv, nt])
 		if part:
 			lines.append("%s:  %d vertices, %d triangles" % [part.name, pv, pt])
@@ -772,7 +781,7 @@ func add_shape_now(id: String, at := Vector3.INF) -> MeshInstance3D:
 
 
 func _can_drop_shape(at: Vector2, data: Variant) -> bool:
-	var ok: bool = data is Dictionary and (data.has("mesh_shape") or data.has("ecurve_prim") or data.has("ecurve_model"))
+	var ok: bool = data is Dictionary and (data.has("mesh_shape") or data.has("ecurve_prim") or data.has("mesh_prim") or data.has("ecurve_model"))
 	if ok:
 		_drop_marker(at, data)   # (where it will land, shown while it's dragged)
 	return ok or mat_tools.can_drop(data)
@@ -949,6 +958,9 @@ func _drop_shape(at: Vector2, data: Variant) -> void:
 	if (data as Dictionary).has("ecurve_prim"):
 		curve_tools.add_curve_primitive(str(data["ecurve_prim"]), shape_tools.drop_point(at))
 		return
+	if (data as Dictionary).has("mesh_prim"):
+		add_primitive(str(data["mesh_prim"]), shape_tools.drop_point(at))
+		return
 	if (data as Dictionary).has("ecurve_model"):
 		var pre := _take_drop_read(str(data["ecurve_model"]))
 		if pre != null:
@@ -961,7 +973,7 @@ func _drop_shape(at: Vector2, data: Variant) -> void:
 
 
 ## ECurve object `res_path` added into the open one at `at` (model space; INF - the middle): its parts in a
-## new collection of their own, made ECurve solids (one undo step for the adding).
+## new collection of their own, made ECurve objects (one undo step for the adding).
 func add_model_into(res_path: String, at := Vector3.INF, now := false) -> Node3D:
 	if model == null:
 		new_model(true)
@@ -1093,7 +1105,7 @@ func _add_read_model(src: Node3D, res_path: String, at: Vector3) -> Node3D:
 			if ex.get("atrapos_ecurve") is Dictionary:
 				c.set_meta(ECurveKit.META, ECurveKit.unlean(ex["atrapos_ecurve"]))   # (made as it was: its finish too)
 		if c.has_meta("curve_solid") and m.skin:
-			c.set_meta("weight_src", m.mesh)   # (a stored skinned ECurve solid: its weights, put back when stored)
+			c.set_meta("weight_src", m.mesh)   # (a stored skinned ECurve object: its weights, put back when stored)
 			c.set_meta("ecurve_skin", m.skin)
 		copies.append(c)
 	# (a character's skeleton: its bones copied beside its solids - the T-pose turns each solid by its
@@ -1316,7 +1328,7 @@ static func _store_ecurve_work(src_file: String, g: Node3D, file: String, cjson:
 	return err
 
 
-## A stored skinned ECurve solid opened: its saved (skinned) mesh where its weights come from, its skin
+## A stored skinned ECurve object opened: its saved (skinned) mesh where its weights come from, its skin
 ## kept for saving - while it's edited it's drawn at rest, its mesh made again from its edges.
 func _ecurve_skin(p: MeshInstance3D) -> void:
 	if p.skin == null or str((p.get_meta("curve_solid", {}) as Dictionary).get("kind", "")) != "edges":

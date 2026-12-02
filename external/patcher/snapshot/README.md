@@ -10,8 +10,6 @@ independents and the pirates compete. Fly your ship between stars and planets, l
 procedural ground and walk them, trade, mine, fight, dock at stations and make your own way. There is
 no story to follow: the galaxy is yours.
 
-![Flying over Amnissos, the Minoans' ocean world](data/docs/shots/space3d.jpg)
-
 ## What's in it
 
 - **A whole galaxy to fly**: 120 star systems with their own suns, planets and moons, linked by gates
@@ -30,11 +28,7 @@ no story to follow: the galaxy is yours.
 - **Mods**: mods are folders of files laid out like the game's own, mounted over it at start-up,
   with a mod editor to make them.
 - **Built-in documentation**: a pilot's guide, a tutorial, an encyclopedia and the editor's manual,
-  in the game's Archive (F1), with annotated screenshots.
-
-![Minoan androids in a town](data/docs/shots/space3d_people.jpg)
-
-![The planet map](data/docs/shots/planet3d.jpg)
+  in the game's Archive (F1).
 
 ## Running it
 
@@ -85,7 +79,6 @@ Everything can be rebound in **Settings > Controls**, and gamepads are supported
   `python3 tools/fps_test.py` plays it in a window and checks.
 - **Live coding**: start the game with `-- --live`, then `python3 tools/live.py` inspects it, runs
   code in it and hot-reloads scripts while it runs.
-- **Documentation screenshots**: `python3 tools/doc_shots.py` retakes the guide's annotated shots.
 - **Characters**: the characters are generated in Blender by the scripts in `external/blender`
   (`blender -b --python build.py -- <character> model`, then `actions` and `export`). Hand edits are
   layered over them from `external/blender_overrides`.

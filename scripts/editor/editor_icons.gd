@@ -59,8 +59,29 @@ static func get_icon(name: String) -> Texture2D:
 	return _cache[name]
 
 
+## The knife pointer (the mesh / ECurves knife on): 32 px, a blade - its tip at KNIFE_TIP, where the cut lands - and
+## its handle, outlined dark so it shows over any surface.
+const KNIFE_TIP := Vector2(2, 30)
+static func knife_cursor() -> Texture2D:
+	if _cache.has("@knife_cursor"):
+		return _cache["@knife_cursor"]
+	var blade := [[2, 30], [15, 12], [20, 17]]
+	var spine := [[15, 12], [20, 17], [17.5, 19.5], [2, 30]]
+	var handle := [[18, 10], [27, 1.5], [31, 5.5], [22, 14]]
+	var guard := [[14.5, 10.5], [17.5, 7.5], [24.5, 14.5], [21.5, 17.5]]
+	var out := []
+	for f in [blade, spine, handle, guard]:
+		out.append(_l(f + [f[0]], 2.6, INK))   # (a dark rim)
+	out.append(_f(spine, Color(0.78, 0.8, 0.85)))
+	out.append(_f(blade, Color(0.95, 0.96, 1.0)))
+	out.append(_f(handle, GOLD))
+	out.append(_f(guard, Color(0.35, 0.38, 0.45)))
+	_cache["@knife_cursor"] = Icons.paint(32, 32, out)
+	return _cache["@knife_cursor"]
+
+
 ## Every icon's name (warm(): painted ahead, in the background).
-const NAMES := ["ui_industry", "ui_journal", "ui_cargo", "ui_tech", "ui_codex", "ui_guide", "ui_system", "ui_galaxy", "save", "reload", "undo", "redo", "paste", "gui", "back", "forward", "exit", "add", "up", "down", "delete", "play", "stop", "anim", "library", "zoo", "dialogue", "quest", "lore", "chat", "sprites", "characters", "ships", "stations", "planets", "nebulae", "suns", "buildings", "effects", "terrain", "building", "wall", "column", "npc", "prop", "erase", "enemy", "neutral", "asteroid", "tool", "buy", "sell", "sellall", "accept", "turnin", "abandon", "undock", "pledge", "repair", "remove", "apply", "paint", "close", "land", "next", "skip", "restart", "menu", "rating", "ship", "bake", "fit_all", "duplicate", "rename", "key", "keypose", "keydel", "prevkey", "nextkey", "docs", "help", "patch", "mesh", "mod", "select", "node", "rect", "ellipse", "star_tool", "pen", "pencil", "text", "picker", "export", "open", "new", "grid", "eye", "eye_off", "lock", "unlock", "snap", "morpheas", "wrap", "pause", "wire", "ground", "bones", "debug", "knobs"] + MESH_ICONS
+const NAMES := ["ui_industry", "ui_journal", "ui_cargo", "ui_tech", "ui_codex", "ui_guide", "ui_system", "ui_galaxy", "save", "reload", "undo", "redo", "paste", "gui", "back", "forward", "exit", "add", "up", "down", "delete", "play", "stop", "anim", "library", "zoo", "dialogue", "quest", "lore", "chat", "sprites", "characters", "ships", "stations", "planets", "nebulae", "suns", "buildings", "effects", "terrain", "building", "wall", "column", "npc", "prop", "erase", "enemy", "neutral", "asteroid", "tool", "buy", "sell", "sellall", "accept", "turnin", "abandon", "undock", "pledge", "repair", "remove", "apply", "paint", "close", "land", "next", "skip", "restart", "menu", "rating", "ship", "bake", "fit_all", "duplicate", "rename", "key", "keypose", "keydel", "prevkey", "nextkey", "docs", "help", "patch", "mesh", "mod", "select", "node", "rect", "ellipse", "star_tool", "pen", "pencil", "text", "picker", "export", "open", "new", "grid", "eye", "eye_off", "lock", "unlock", "snap", "morpheas", "wrap", "pause", "wire", "ground", "bones", "debug", "knobs", "generated"] + MESH_ICONS
 
 
 ## Paints every icon not yet on disk, on worker threads - at start-up, so no
@@ -242,6 +263,10 @@ static func layers_of(name: String) -> Array:
 		"knobs":   # three sliders, their knobs at different settings
 			layers = _gl([[2, 5], [18, 5]], 1.2) + _gl([[2, 10], [18, 10]], 1.2) + _gl([[2, 15], [18, 15]], 1.2) \
 				+ [_c(Vector2(13, 5), 2.3, GOLD), _c(Vector2(6, 10), 2.3, GOLD), _c(Vector2(11, 15), 2.3, GOLD)]
+		"generated":   # a cube, a spark over it: made by code
+			layers = [_f([[8, 7], [14, 10], [8, 13], [2, 10]], GOLD), _f([[2, 10], [8, 13], [8, 19], [2, 16]], BLUE), _f([[14, 10], [8, 13], [8, 19], [14, 16]], Color(0.75, 0.42, 0.14)),
+				_l([[2, 10], [8, 13], [14, 10]], 1.0, INK), _l([[8, 13], [8, 19]], 1.0, INK),
+				_f([[15.5, 0.5], [16.6, 3.4], [19.5, 4.5], [16.6, 5.6], [15.5, 8.5], [14.4, 5.6], [11.5, 4.5], [14.4, 3.4]], W)]
 		_: return []
 	return layers
 
@@ -459,7 +484,7 @@ const MESH_ICONS := ["m_move", "m_rotate", "m_scale", "m_extrude", "m_subdivide"
 	"m_mirror_apply", "m_sym_x", "m_sym_y", "m_sym_z", "m_symmetrize", "m_symmetrize_back", "m_prop", "m_falloff",
 	"m_connected", "m_vertex", "m_edge", "m_face", "m_object", "m_edit", "m_frame", "m_frame_all", "m_front",
 	"m_side", "m_top", "m_ortho", "m_sel_all", "m_sel_none", "m_sel_invert", "m_icons", "m_list", "m_tpose", "m_weapons", "m_gizmo", "m_panel_left", "m_panel_right", "m_pane_assets", "m_pane_tools", "m_pane_preview", "m_pane_dock", "m_pane_code", "m_maximize", "m_minimize", "m_restore", "m_move_smart", "m_move_persp", "m_sel_material", "m_spherize", "m_curve", "m_flatten", "m_ref_image", "m_revert",
-	"m_union", "m_difference", "m_intersect", "m_slice", "m_shapes", "m_shape_save", "m_shape_add",
+	"m_union", "m_difference", "m_intersect", "m_slice", "m_shapes", "m_to_mesh", "m_to_ecurve", "m_shape_save", "m_shape_add",
 	"m_knife", "m_ngons", "m_auto_select", "m_dissolve", "m_symmetrize_topo", "m_bind_auto", "m_bind_bone", "m_bone_parts",
 	"m_materials", "m_mat_new", "m_mat_duplicate", "m_mat_rename", "m_mat_delete", "m_mat_assign",
 	"m_duplicate_mesh", "m_merge_dist", "m_auto_merge", "m_inset", "m_fillet", "m_loop_cut", "m_sel_loop", "m_sel_ring"]
@@ -538,6 +563,22 @@ static func _mesh_icon(name: String) -> Array:
 				_l([[10, 1], [10, 19]], 1.6, GOLD)]
 		"m_shapes":
 			return _shapes_grid()
+		"m_to_mesh", "m_to_ecurve":   # a curve and a mesh, an arrow from one to the other
+			var curve := [_l([[2, 16], [3, 10], [6, 6], [10, 4.5]], 1.8, GOLD), _c(Vector2(2, 16), 1.6, W), _c(Vector2(10, 4.5), 1.6, W)]
+			var mesh := [_f([[11, 17], [18.5, 17], [18.5, 10], [11, 10]], Color(BLUE, 0.55)), _l([[11, 17], [18.5, 17], [18.5, 10], [11, 10], [11, 17]], 1.1, W),
+				_l([[11, 17], [18.5, 10]], 0.9, W), _l([[14.75, 10], [14.75, 17]], 0.9, W)]
+			if name == "m_to_mesh":
+				return curve + mesh + _arrow(Vector2(8, 13), Vector2(12.5, 13), W, 1.5)
+			var shifted := []   # (the mesh on the left, the curve on the right)
+			for l in mesh:
+				var q: Dictionary = (l as Dictionary).duplicate()
+				q["pts"] = PackedVector2Array(Array(l["pts"]).map(func(v): return Vector2(v.x - 9.0, v.y - 5.5)))
+				shifted.append(q)
+			for l in curve:
+				var q: Dictionary = (l as Dictionary).duplicate()
+				q["pts"] = PackedVector2Array(Array(l["pts"]).map(func(v): return Vector2(v.x + 8.0, v.y + 1.0)))
+				shifted.append(q)
+			return shifted + _arrow(Vector2(9.5, 14), Vector2(13.5, 14), W, 1.5)
 		"m_shape_save":
 			return _shapes_grid(0.8) + [_c(Vector2(15.5, 15.5), 4.2, GOLD), _l([[15.5, 13], [15.5, 18]], 1.6, INK), _l([[13, 15.5], [18, 15.5]], 1.6, INK)]
 		"m_shape_add":

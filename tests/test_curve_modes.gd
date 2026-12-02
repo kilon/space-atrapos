@@ -1,7 +1,7 @@
 extends "res://tests/curve_case.gd"
 ## ECurves' Object mode and Edit mode, as in Blender: in Object mode a click picks a solid whole (not its
 ## edges); Tab edits the picked solid - vertex (1), edge (2), face (3) select, A all; a vertex dragged reshapes
-## the solid, which stays an ECurve solid; Tab again: back to Object mode, the solid picked.
+## the solid, which stays an ECurve object; Tab again: back to Object mode, the solid picked.
 
 
 func _press(ct, at: Vector2, shift := false, down := true) -> bool:
@@ -86,7 +86,7 @@ func test_edit_mode_vertices_edges() -> void:
 	await tree.process_frame
 	await tree.process_frame
 	check((ct.curves[ci]["ctrl"] as PackedVector3Array)[2].distance_to(corner) > 0.05, "dragged: the vertex moved")
-	check(b.has_meta("curve_solid") and absf(Shapes.volume(b.mesh) - v0) > 0.005, "the solid follows, still an ECurve solid (%.3f -> %.3f)" % [v0, Shapes.volume(b.mesh)])
+	check(b.has_meta("curve_solid") and absf(Shapes.volume(b.mesh) - v0) > 0.005, "the solid follows, still an ECurve object (%.3f -> %.3f)" % [v0, Shapes.volume(b.mesh)])
 	ed.undo()
 	await tree.process_frame
 	# Shift+click: another vertex too; A: all; Alt+A: none

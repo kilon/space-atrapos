@@ -56,7 +56,7 @@ static func layers(name: String) -> Array:
 		"m_cv_pt_manual":   # a bend shaped by hand at its point: a handle pulled out of it, the part near it glowing green
 			return E._gl(_bez(Vector2(2.5, 16), Vector2(5, 9), Vector2(8, 5), Vector2(10, 5)), 1.6, G) + E._gl(_bez(Vector2(10, 5), Vector2(13, 5), Vector2(15, 11), Vector2(17.5, 16)), 2.0, Color(0.35, 1.0, 0.45)) \
 				+ E._gl([[10, 5], [16, 2.5]], 1.0, B) + [_dot(2.5, 16), _dot(17.5, 16), _c_hi(10, 5), _dot(16, 2.5)]
-		# the overview's rows (as an outliner shows them): a collection, an ECurve solid, a plain mesh, an edge, a step
+		# the overview's rows (as an outliner shows them): a collection, an ECurve object, a plain mesh, an edge, a step
 		"m_cv_ol_collection":   # a crate: a box with its lid - what holds solids
 			var pale := Color(0.92, 0.9, 0.86)
 			return [E._f([[3, 8], [17, 8], [17, 17], [3, 17]], Color(pale, 0.16))] + E._gl([[3, 8], [17, 8], [17, 17], [3, 17]], 1.4, pale, true) \

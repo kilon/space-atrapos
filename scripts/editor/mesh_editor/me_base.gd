@@ -362,9 +362,9 @@ func _say(t: String) -> void:
 func selected_parts() -> Array:
 	var out := []
 	for p in sel_parts:
-		if is_instance_valid(p) and p.is_inside_tree() and model and model.is_ancestor_of(p):
+		if is_instance_valid(p) and p.is_inside_tree() and model and model.is_ancestor_of(p) and not p.has_meta("gen_locked"):
 			out.append(p)
-	if part and is_instance_valid(part) and part.is_inside_tree() and not part in out:
+	if part and is_instance_valid(part) and part.is_inside_tree() and not part in out and not part.has_meta("gen_locked"):
 		out.append(part)
 	return out
 

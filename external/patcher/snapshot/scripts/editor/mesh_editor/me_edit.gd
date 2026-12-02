@@ -82,6 +82,8 @@ func _leave_edit(keep := true) -> void:
 		var cso: Dictionary = p.get_meta("curve_solid", {})
 		p.remove_meta("mesh_shape")
 		p.remove_meta("curve_solid")
+		var was_obj := p.has_meta(MESH_OBJECT)
+		p.set_meta(MESH_OBJECT, true)   # (a mesh as you've edited it: a mesh object - kept so, not made a solid again)
 		if not cso.is_empty():
 			_say("%s's mesh edited: a plain mesh now - its curves no longer change it (undo: linked again)." % p.name)
 		_push("Edit " + str(p.name), func():
@@ -90,10 +92,13 @@ func _leave_edit(keep := true) -> void:
 				p.set_meta("mesh_shape", shp)
 			if not cso.is_empty():
 				p.set_meta("curve_solid", cso)
+			if not was_obj:
+				p.remove_meta(MESH_OBJECT)
 			_place_ghosts(); _update_ui(); view.request(), func():
 			p.mesh = after
 			p.remove_meta("mesh_shape")
 			p.remove_meta("curve_solid")
+			p.set_meta(MESH_OBJECT, true)
 			_place_ghosts(); _update_ui(); view.request())
 	em = null
 	_em_tm = null
@@ -237,6 +242,7 @@ func _restore(snap: Dictionary) -> void:
 
 
 func _mesh_changed() -> void:
+	set_meta("wire_ver", int(get_meta("wire_ver", 0)) + 1)   # (the wireframe view: drawn again)
 	em.update_mesh()
 	_start_tm()
 	_overlays()
@@ -409,10 +415,21 @@ func select_all(on: bool) -> void:
 	_overlays()
 
 
+## Extrude, as Blender's: whole faces in the selection - the faces pulled out (along their normal); else edges - each
+## a new face strip (vertices selected: the edges between them); a vertex alone can't be (no loose edges here - said so).
 func extrude(then_move := true) -> PackedInt32Array:
 	var ts := _sel_tris()
-	if not ts.has(1):
-		_say("Extrude: select faces first (3: face mode).")
+	if not ts.has(1):   # (whole faces in the selection - any select mode: the faces, as Blender's extrude region)
+		var es := PackedInt32Array()
+		for e in em.edge_count():
+			var on: bool = sel_e[e] if sel_kind == 1 or sel_kind == 3 else (sel_p[em.edges[e * 2]] and sel_p[em.edges[e * 2 + 1]])
+			if sel_kind == 3 and not on:
+				on = sel_pa[em.edges[e * 2]] and sel_pa[em.edges[e * 2 + 1]]
+			if on and not em.edge_inner[e]:
+				es.append(e)
+		if not es.is_empty():
+			return extrude_edges(es, then_move)
+		_say("Extrude: select faces, edges or two vertices joined by an edge (a vertex alone: no loose edges in a mesh object).")
 		return PackedInt32Array()
 	var before := _snap()
 	# their average normal (local): the way the new faces go
@@ -451,6 +468,34 @@ func extrude(then_move := true) -> PackedInt32Array:
 	_edit_done("Extrude", before)
 	if then_move and n.length() > 1e-9:
 		begin_transform("G", (part.global_basis * n).normalized())
+	return top
+
+
+## Edges `es` extruded (EditMesh.extrude_edges): the new edges selected, then moved with the mouse (G, free).
+func extrude_edges(es: PackedInt32Array, then_move := true) -> PackedInt32Array:
+	var before := _snap()
+	var top: PackedInt32Array = em.extrude_edges(es)
+	if top.is_empty():
+		_say("Extrude: nothing to extrude.")
+		return top
+	_resize_sel()
+	sel_p.fill(0)
+	sel_e.fill(0)
+	sel_t.fill(0)
+	sel_pa.fill(0)
+	for p in top:
+		sel_p[p] = 1
+		sel_pa[p] = 1
+	var keep := sel_kind
+	sel_kind = 0
+	_derive_sel()   # (the new edges between the new points: selected)
+	sel_kind = keep
+	if keep == 3:
+		sel_pa.fill(0)   # (Auto: the new edges picked, not their points alone)
+	_edit_done("Extrude edges", before)
+	_say("Extruded %d edge%s - move them (click keeps, right-click leaves them in place)." % [es.size(), "" if es.size() == 1 else "s"])
+	if then_move:
+		begin_transform("G")
 	return top
 
 
@@ -993,6 +1038,20 @@ func begin_knife(through := false) -> void:
 		" - Enter or Space cuts, Backspace takes one back, Esc stops (Ctrl: no snapping).")
 
 
+## The pointer over the view a knife while a knife is on (the mesh's, K - or ECurves', its knife), its tip
+## where the cut lands; the plain pointer again when it's off or off the view. Checked each frame.
+func knife_cursor() -> void:
+	var on: bool = view != null and is_visible_in_tree() and (not knife.is_empty() or (curve_tools != null and curve_tools.has_meta("knife"))) \
+		and view.get_global_rect().has_point(view.get_global_mouse_position())
+	if on == bool(get_meta("knife_cursor", false)):
+		return
+	set_meta("knife_cursor", on)
+	if on:
+		Input.set_custom_mouse_cursor(EditorIcons.knife_cursor(), Input.CURSOR_ARROW, EditorIcons.KNIFE_TIP)
+	else:
+		Input.set_custom_mouse_cursor(null, Input.CURSOR_ARROW)
+
+
 func knife_cancel() -> void:
 	if knife.is_empty():
 		return
@@ -1014,6 +1073,7 @@ func knife_back() -> void:
 	var cl: Array = knife["clicks"]
 	if not cl.is_empty():
 		cl.pop_back()
+	knife.erase("path_n")
 	_knife_show()
 
 
@@ -1074,27 +1134,80 @@ func _knife_click(at: Vector2, snap: bool) -> Dictionary:
 		return {}
 	var node: Dictionary = em.node_face(t, _last_hit)
 	if snap:
+		# (as Blender's knife: onto a vertex near the mouse, else an edge's middle, else anywhere along an
+		# edge - the spot on it nearest the mouse - else the face's centre; else the face where it's clicked)
 		var loop: PackedInt32Array = em.poly_loop(t)
 		if loop.is_empty():
 			loop = em.tris.slice(t * 3, t * 3 + 3)
+		var got := false
 		var bd := SNAP_PX
 		for p in loop:
 			var d := _screen(p).distance_to(at)
 			if d < bd:
 				bd = d
 				node = em.node_point(p, em.points[p])
-		for i in loop.size():
-			var a := loop[i]
-			var b := loop[(i + 1) % loop.size()]
-			var mid: Vector3 = (em.points[a] + em.points[b]) * 0.5
-			var d := view.project(g * mid).distance_to(at)
-			var e: int = em.edge(a, b)
-			if d < bd and e >= 0:
-				bd = d
-				node = em.node_on_edge(e, 0.5)
+				got = true
+		if not got:
+			var ro: Vector3 = c["o"]
+			var rd: Vector3 = c["d"]
+			var far: float = em.aabb().size.length() * 4.0 + ro.distance_to(em.aabb().get_center())
+			bd = SNAP_PX
+			for i in loop.size():
+				var e: int = em.edge(loop[i], loop[(i + 1) % loop.size()])
+				if e < 0:
+					continue
+				var pa: Vector3 = em.points[em.edges[e * 2]]
+				var pb: Vector3 = em.points[em.edges[e * 2 + 1]]
+				var mid := (pa + pb) * 0.5
+				var dm := view.project(g * mid).distance_to(at)
+				if dm < SNAP_PX * 0.6 and dm < bd:
+					bd = dm * 0.5   # (the middle: wins over the rest of the edge)
+					node = em.node_on_edge(e, 0.5)
+					got = true
+					continue
+				var cp := Geometry3D.get_closest_points_between_segments(ro, ro + rd * far, pa, pb)
+				var q: Vector3 = cp[1]
+				var d := view.project(g * q).distance_to(at)
+				if d < bd:
+					bd = d
+					node = em.node_on_edge(e, clampf((q - pa).dot(pb - pa) / maxf((pb - pa).length_squared(), 1e-20), 0.0, 1.0))
+					got = true
+		if not got:
+			var mid := Vector3.ZERO
+			for p in loop:
+				mid += em.points[p]
+			mid /= maxf(loop.size(), 1)
+			if view.project(g * mid).distance_to(at) < SNAP_PX:
+				for u in em.poly_tris(t):
+					var bc := Geometry3D.get_triangle_barycentric_coords(mid, em.points[em.tris[u * 3]], em.points[em.tris[u * 3 + 1]], em.points[em.tris[u * 3 + 2]])
+					if bc.x >= -1e-4 and bc.y >= -1e-4 and bc.z >= -1e-4:
+						node = em.node_face(u, mid)
+						node["centre"] = true
+						break
 	c["node"] = node
 	c["pos"] = node["pos"]
 	return c
+
+
+## The cut from click `c0` to click `c1` over the surface (the part's space): the points it runs
+## through - where it crosses each edge - as knife_confirm will cut it; [] if it can't follow the surface.
+func _knife_path(c0: Dictionary, c1: Dictionary) -> PackedVector3Array:
+	var a: Vector3 = c0["pos"]
+	var b: Vector3 = c1["pos"]
+	var n: Vector3
+	if c0["persp"] and c1["persp"] and (c0["eye"] as Vector3).distance_to(c1["eye"]) < 1e-5:
+		n = (a - (c0["eye"] as Vector3)).cross(b - (c0["eye"] as Vector3))
+	else:
+		n = (b - a).cross(((c0["d"] as Vector3) + (c1["d"] as Vector3)).normalized())
+	var w: Dictionary = em.knife_walk(c0["node"], c1["node"], n, (c0["d"] as Vector3) + (c1["d"] as Vector3))
+	var out := PackedVector3Array()
+	var ns: Array = w.get("nodes", [])
+	for i in ns.size():
+		var x: Dictionary = ns[i]
+		if i > 0 and i < ns.size() - 1 and int(x["k"]) == 1 and em.edge_inner[int(x["e"])]:
+			continue   # (a diagonal inside a face - not an edge you see: no point of its own)
+		out.append(x["pos"])
+	return out
 
 
 ## The cut drawn in the view (and the spot the mouse at `at` would add, if given).
@@ -1111,11 +1224,46 @@ func _knife_show(at := Vector2(-1, -1)) -> void:
 	view.knife_kinds = kinds
 	view.knife_next = Vector3.INF
 	view.knife_mouse = at
+	# (the cut over the surface: the placed points' (solid) and on to the mouse's (dashed) - each through the
+	# edges it crosses, where they'll be cut; worked out for the placed ones once)
+	var cl: Array = knife["clicks"]
+	var through: bool = knife["through"]
+	if not through and int(knife.get("path_n", -1)) != cl.size():
+		var done := PackedVector3Array()
+		for i in cl.size() - 1:
+			var seg := _knife_path(cl[i], cl[i + 1])
+			if seg.is_empty():
+				seg = PackedVector3Array([cl[i]["pos"], cl[i + 1]["pos"]])
+			for q in seg:
+				if done.is_empty() or not done[done.size() - 1].is_equal_approx(q):
+					done.append(q)
+		knife["path"] = done
+		knife["path_n"] = cl.size()
+	var path := PackedVector3Array()
+	for q in knife.get("path", PackedVector3Array()):
+		path.append(g * q)
+	view.set_meta("knife_path", path)
+	view.set_meta("knife_ghost", PackedVector3Array())
+	view.set_meta("knife_centre", false)
+	view.set_meta("knife_hl", PackedVector3Array())
 	if at.x >= 0.0:
 		var c := _knife_click(at, not Input.is_key_pressed(KEY_CTRL))
 		if not c.is_empty():
+			# (what it snaps to under the mouse lit: the vertex, or the whole edge)
+			var nd: Dictionary = c["node"]
+			if int(nd.get("k", 2)) == 0:
+				view.set_meta("knife_hl", PackedVector3Array([g * (nd["pos"] as Vector3)]))
+			elif int(nd.get("k", 2)) == 1:
+				var e := int(nd["e"])
+				view.set_meta("knife_hl", PackedVector3Array([g * em.points[em.edges[e * 2]], g * em.points[em.edges[e * 2 + 1]]]))
 			view.knife_next = g * (c["pos"] as Vector3)
 			view.knife_next_kind = int((c["node"] as Dictionary).get("k", 2))
+			view.set_meta("knife_centre", bool((c["node"] as Dictionary).get("centre", false)))
+			if not through and not cl.is_empty():
+				var ghost := PackedVector3Array()
+				for q in _knife_path(cl[cl.size() - 1], c):
+					ghost.append(g * q)
+				view.set_meta("knife_ghost", ghost)
 	view.hint = "%s  %d point%s" % ["Cut through" if knife["through"] else "Knife", pts.size(), "" if pts.size() == 1 else "s"]
 	view.request()
 
@@ -1291,7 +1439,12 @@ func dissolve_selected() -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	var before := _snap()
-	var res: Dictionary = em.dissolve(PackedInt32Array(pts.keys()), PackedInt32Array(eds.keys()), ts)
+	# (as Blender: an edge's end left joining two edges goes, they made one; can't - a face would be left with
+	# too few corners: those ends kept)
+	var res: Dictionary = em.dissolve(PackedInt32Array(pts.keys()), PackedInt32Array(eds.keys()), ts, true)
+	if not res["ok"] and not eds.is_empty():
+		em.restore(before)
+		res = em.dissolve(PackedInt32Array(pts.keys()), PackedInt32Array(eds.keys()), ts, false)
 	if not res["ok"]:
 		em.restore(before)
 		_say("Dissolve: %s - nothing changed." % res["why"])

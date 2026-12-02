@@ -325,8 +325,8 @@ func _deposits_here() -> void:
 ## Keeps the walker out of the landed ship and the boulders.
 func walker_bumps(w: CosmosWalker) -> void:
 	var u := w.up()
-	if w.deck == ship.interior:
-		return
+	if w.deck == ship.interior or w.deck is PreviewDeck:
+		return   # (aboard - or walking a previewed model: its own walls hold you, nothing of the world round it)
 	if w.deck == null or w.deck == hangar:
 		_npc_bumps(w)
 		_hull_bumps(w)   # (landed ships' hulls - yours too: solid as they're shaped)

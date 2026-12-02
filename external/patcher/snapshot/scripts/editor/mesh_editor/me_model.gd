@@ -83,6 +83,8 @@ func _set_model(root: Node3D, res_path: String) -> void:
 			_ecurve_skin(p as MeshInstance3D)
 		if ex is Dictionary and bool(ex.get("morpheas_part", false)):
 			p.set_meta("morpheas_part", true)   # (a generator's part, saved: a plain mesh still)
+		if ex is Dictionary and bool(ex.get("mesh_object", false)) and not p.has_meta("curve_solid"):
+			p.set_meta(MESH_OBJECT, true)   # (a mesh object, saved: one still - not made an ECurve object)
 	ModelLooks.dress(res_path, model)   # (a model of the game's: in the materials the game dresses it in)
 	for g in model.get_children():   # (a generator's base, saved: its collection knows the generator again)
 		var gx = g.get_meta("extras", {})
@@ -179,7 +181,7 @@ func select_part(p: MeshInstance3D, add := false) -> void:
 	if mode == "edit" and p != part:
 		_leave_edit(true)
 	_menu_prev = null
-	var kept: Array = selected_parts().filter(func(q): return curve_tools and curve_tools.locked(q))   # (not selectable: stays as it is)
+	var kept: Array = selected_parts().filter(func(q): return curve_tools and curve_tools.locked(q) and not q.has_meta("gen_locked"))   # (not selectable: stays as it is - one its generator locked never stays)
 	if p and curve_tools and curve_tools.locked(p) and not p in kept:
 		return
 	if add and p:
@@ -205,7 +207,7 @@ func select_parts(ps: Array) -> void:
 	if mode == "edit" and on.back() != part:
 		_leave_edit(true)
 	_menu_prev = null
-	var kept: Array = selected_parts().filter(func(q): return curve_tools and curve_tools.locked(q))
+	var kept: Array = selected_parts().filter(func(q): return curve_tools and curve_tools.locked(q) and not q.has_meta("gen_locked"))
 	var seen := {}
 	sel_parts = []
 	for q in on + kept:
@@ -288,14 +290,42 @@ func rename_part(t: String) -> void:
 	_do("Rename", func(): p.name = t; _fill_parts(); _show_part(), func(): p.name = old; _fill_parts(); _show_part())
 
 
-func add_primitive(kind: String) -> MeshInstance3D:
+## Mesh primitives (the Mesh tab): [kind, icon, name, what it is] - each a mesh object (MESH_OBJECT): its
+## vertices, edges and faces edited as they are (Tab: the mesh's Edit mode - extrude, inset, knife, loop cut...).
+const MESH_PRIMS := [
+	["plane", "m_plane", "Plane", "A 1 m square: one face."],
+	["box", "m_box", "Box", "A 1 m cube: six faces."],
+	["cylinder", "m_cylinder", "Cylinder", "1 m across, 1 m high: 24 faces round it, its ends one face each."],
+	["prism", "m_cv_polygon", "Prism", "A hexagon 1 m across, 1 m high."],
+	["cone", "m_cone", "Cone", "1 m across, 1 m high: 24 faces to its tip."],
+	["sphere", "m_sphere", "Sphere", "1 m across: 24 x 12 faces."],
+	["torus", "m_torus", "Torus", "1 m across, its tube 0.2 m: 24 x 12 faces."],
+]
+## A mesh object: a plain mesh edited as such - never made an ECurve object unless asked (CurveTools.make_ecurve).
+const MESH_OBJECT := "mesh_object"
+
+
+## Is `p` a mesh object (a plain mesh kept one - not an ECurve object)?
+static func is_mesh_object(p: Object) -> bool:
+	return p != null and is_instance_valid(p) and p is MeshInstance3D and (p as Node).has_meta(MESH_OBJECT) and not (p as Node).has_meta("curve_solid")
+
+
+## A mesh primitive (MESH_PRIMS' kind) added as a mesh object - at `at` (the model's space; INF: its middle).
+func add_primitive(kind: String, at := Vector3.INF) -> MeshInstance3D:
 	if mode == "edit":
 		_leave_edit(true)
+	if curve_tools and curve_tools.ec_edit:
+		curve_tools.set_edit_mode(false)
 	if model == null:
 		new_model(true)
 	var mi := MeshInstance3D.new()
 	mi.mesh = MeshIO.primitive(kind)
+	if mi.mesh == null:
+		return null
 	mi.mesh.surface_set_material(0, MeshIO.default_material())
+	mi.set_meta(MESH_OBJECT, true)
+	if at != Vector3.INF:
+		mi.position = at + Vector3(0, -mi.mesh.get_aabb().position.y, 0)   # (standing on where it's put - the Mesh tab: the ground at the middle)
 	mi.name = _unique(kind.capitalize())
 	var m := model
 	var add := func():
@@ -522,7 +552,7 @@ func toggle_tpose() -> void:
 	var turned := _tpose_ecurves(any_on)
 	if jobs.is_empty():
 		if not turned:
-			_say("No character here to T-pose (a solid skinned to a skeleton, or ECurve solids moving with bones).")
+			_say("No character here to T-pose (a solid skinned to a skeleton, or ECurve objects moving with bones).")
 		return
 	_say("Laying it out..." if not any_on else "Back in its own pose...")
 	_tpose_out = []
@@ -580,7 +610,7 @@ func is_tposed() -> bool:
 	return false
 
 
-## ECurve solids laid out in the T-pose (or back, `back`): each turned whole by the bone it moves with
+## ECurve objects laid out in the T-pose (or back, `back`): each turned whole by the bone it moves with
 ## (its recipe's "bone_name") - from that bone's rest to its T-pose - its edges with it, nothing reshaped.
 ## One undo step; saved in its own pose. Whether any was.
 func _tpose_ecurves(back: bool) -> bool:
@@ -636,7 +666,7 @@ func _tpose_ecurves(back: bool) -> bool:
 	return true
 
 
-## The skeleton ECurve solid `p` moves with: its own, else one beside it in its collection (a dropped
+## The skeleton ECurve object `p` moves with: its own, else one beside it in its collection (a dropped
 ## character's "Rig"), else the model's.
 func _rig_of(p: MeshInstance3D) -> Skeleton3D:
 	var own := p.get_node_or_null(p.skeleton) as Skeleton3D if p.skeleton != NodePath("") else null
@@ -777,7 +807,7 @@ func _whole_weapon(p: MeshInstance3D) -> bool:
 	var ws := TPose.weapon_surfaces(p)
 	if ws.size() == p.mesh.get_surface_count():
 		return true
-	# (an ECurve solid moving with a weapon's bone - the gun's grey parts)
+	# (an ECurve object moving with a weapon's bone - the gun's grey parts)
 	var bn := str((p.get_meta("curve_solid", {}) as Dictionary).get("bone_name", "")).to_lower()
 	if bn in TPose.WEAPON_BONES:
 		return true
@@ -978,7 +1008,7 @@ func _set_bind_state(p: MeshInstance3D, st: Array) -> void:
 			p.remove_meta(k)
 
 
-## Every ECurve solid associated with bones (its recipe's "bone": "auto" - its nearest bones, or a skin
+## Every ECurve object associated with bones (its recipe's "bone": "auto" - its nearest bones, or a skin
 ## bind's index) bound to them for now - as it's written, so it moves with the animations in the game;
 ## a converted skinned solid's weights taken from its old mesh, point by nearest point. [[solid, its
 ## state before]...] - put back after.
@@ -1038,7 +1068,7 @@ func bind_part(p: MeshInstance3D = null, bind := -1) -> bool:
 	if bind == -2:
 		bind = MeshBind.nearest_bind(rig, p.global_transform * p.get_aabb().get_center())
 	if p.has_meta("curve_solid"):
-		# (an ECurve solid: associated with the bones - kept with its recipe, bound as it's saved, so its
+		# (an ECurve object: associated with the bones - kept with its recipe, bound as it's saved, so its
 		# edits stay free; one undo step)
 		var sp0: Dictionary = p.get_meta("curve_solid")
 		var sp1: Dictionary = sp0.duplicate()
@@ -1092,7 +1122,7 @@ func _bind_new(p: MeshInstance3D) -> void:
 	if rig.is_empty() or rig["body"] == p:
 		return
 	if p.has_meta("curve_solid"):
-		# (an ECurve solid: associated with its nearest bones - bound as it's saved, its edits free)
+		# (an ECurve object: associated with its nearest bones - bound as it's saved, its edits free)
 		var sp: Dictionary = (p.get_meta("curve_solid") as Dictionary).duplicate()
 		sp["bone"] = "auto"
 		p.set_meta("curve_solid", sp)

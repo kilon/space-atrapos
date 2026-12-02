@@ -25,6 +25,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if bool(get_meta("knife_cursor", false)):
+		Input.set_custom_mouse_cursor(null, Input.CURSOR_ARROW)   # (closed with the knife on: the pointer back)
 	for e in (get_meta("tip_models", {}) as Dictionary).values():
 		if int(e[0]) >= 0:
 			WorkerThreadPool.wait_for_task_completion(int(e[0]))   # (a model read for a tooltip: never left running)
@@ -78,6 +80,9 @@ func talos_shown() -> void:
 
 
 func _process(_dt: float) -> void:
+	fly_step(_dt)   # (right button + W A S D Q E R F: flying through the scene)
+	knife_cursor()   # (the knife on: the pointer a knife over the view)
+	_view_moved()   # (panned, turned, zoomed: what's lit under the mouse worked out again)
 	if not has_meta("wire_btn_ok"):
 		_ensure_wire_button()
 	if not has_meta("tip_views3_ok") and _files != null:
@@ -147,3 +152,5 @@ func _process(_dt: float) -> void:
 		_refill = false
 		em.update_mesh()
 		view.move_overlays(em)
+		if em.points.size() <= 20000:
+			set_meta("wire_ver", int(get_meta("wire_ver", 0)) + 1)   # (the wireframe view follows a drag - a big mesh: once it's let go)

@@ -813,3 +813,4 @@ func _curve_index(id: int) -> int:
 @abstract func begin_face_extrude() -> void
 @abstract func _face_extrude_preview(d: float) -> void
 @abstract func _face_extrude_apply(d: float, before: Array) -> void
+@abstract func convert_item(p: MeshInstance3D) -> Array

@@ -356,3 +356,168 @@ func test_menu_and_panel_have_them() -> void:
 	check(m.find_child("Menu_Loop cut".validate_node_name(), true, false) != null, "and Loop cut")
 	m.hide()
 	await _done(ed)
+
+
+## Mesh objects: the Mesh tab's primitives - plain meshes kept so (never made ECurve objects by themselves,
+## saved so), Tab their own Edit mode (vertices / edges / faces, extrude, inset, knife...), booleans between
+## them meshes still; made an ECurve object only when asked.
+func test_mesh_objects() -> void:
+	var ed: Control = ECurvesAt.open(tree)
+	await tree.process_frame
+	ed.new_model(true)
+	var ct = ed.curve_tools
+	# the Primitives tab's Mesh subtab: every mesh primitive, double-click adds it
+	ed.set_left_tab("shapes")
+	var pb: Node = ed.get_meta("prims")
+	var ml: ItemList = pb.find_child("MeshPrimitives", true, false)
+	var el: ItemList = pb.find_child("Primitives", true, false)
+	check(el.is_visible_in_tree() and not ml.is_visible_in_tree(), "Primitives: the ECurves subtab first")
+	pb.tabs.current_tab = 1
+	check(ml.is_visible_in_tree() and not el.is_visible_in_tree() and ml.item_count == ed.MESH_PRIMS.size(), "the Mesh subtab: its primitives")
+	for k in ed.MESH_PRIMS.size():
+		ml.item_activated.emit(k)
+	check_eq(ed.parts().size(), ed.MESH_PRIMS.size(), "each added")
+	for p in ed.parts():
+		check(ed.is_mesh_object(p), "%s: a mesh object" % p.name)
+		check(p.mesh.get_aabb().size.length() > 0.9, "%s: a 1 m solid" % p.name)
+	var box: MeshInstance3D = ed.parts()[1]
+	ed.select_part(box)
+	# Tab: the mesh's own Edit mode - not made an ECurve object
+	ct.toggle_edit_mode()
+	check(ed.mode == "edit" and not ct.ec_edit and ed.em != null, "Tab: the mesh's Edit mode")
+	check_eq(ed.em.poly_count(), 6, "a box: six faces")
+	ct.set_edit_kind(0)
+	var pm: ArrayMesh = ed.view.pts_mi.mesh
+	check(ed.view.pts_mi.visible and pm.get_surface_count() == 1 and pm.surface_get_array_index_len(0) == ed.em.points.size(), "vertex select: every vertex shown, not just round the mouse")
+	ed.begin_knife()
+	ed.knife_cursor()
+	var kc: Texture2D = EditorIcons.knife_cursor()
+	check(kc != null and kc.get_width() == 32 and not ed.knife.is_empty(), "the knife on: its pointer (32 px)")
+	ed.knife_cancel()
+	ed.knife_cursor()
+	check(not bool(ed.get_meta("knife_cursor", false)), "the knife off: the plain pointer")
+	ct.set_edit_kind(2)
+	check_eq(ed.sel_kind, 2, "3: face select")
+	ed._set_poly(_faces_on(ed.em, 1, 0.5)[0], 1)
+	ed._derive_sel()
+	if not ed.wire_on():
+		ed.toggle_wire()
+	ed.update_wire()
+	var wm: ArrayMesh = (ed.get_meta("wire_mi") as MeshInstance3D).mesh
+	var w0: int = wm.surface_get_array_index_len(0)
+	ed.extrude(false)
+	ed.update_wire()
+	check(wm.surface_get_array_index_len(0) > w0, "the wireframe view drawn again after an edit (%d -> %d)" % [w0, wm.surface_get_array_index_len(0)])
+	ed.toggle_wire()
+	ed.move_selection(Vector3(0, 0.5, 0))
+	check(absf(ed.em.aabb().end.y - 1.0) < 1e-4, "extruded up")
+	ed.mesh_ops.begin_inset()
+	check_eq(ed.xf.get("kind", ""), "INS", "inset")
+	ed.confirm_transform()
+	check_eq(ed.em.poly_count(), 6 + 4 + 4, "the top inset: four faces round it")
+	ct.toggle_edit_mode()
+	check(ed.mode == "object" and ed.is_mesh_object(box) and not box.has_meta("curve_solid"), "Tab again: Object mode, a mesh object still")
+	for i in 30:
+		await tree.process_frame
+	check(not box.has_meta("curve_solid") and (ct.get_meta("convert_queue", []) as Array).is_empty(), "never made an ECurve object by itself")
+	# a boolean of two mesh objects: a mesh object
+	var cyl: MeshInstance3D = ed.parts()[2]
+	cyl.position = Vector3(0.3, 0.2, 0)
+	check(ed.boolean("difference", box, cyl, true), "a difference")
+	check(ed.is_mesh_object(box), "the result a mesh object")
+	ed.undo()
+	check(ed.is_mesh_object(box), "undone: still one")
+	# saved and opened again: still mesh objects - not made ECurve objects as an opened model's plain meshes are
+	var id: String = Mods.create("meshobj")
+	EditTarget.mod_id = id
+	var res_path := "res://models/test_mesh_objects.glb"
+	ed.path = res_path
+	check_eq(ed.write_to(res_path), OK, "saved")
+	check(ed.open_now(res_path), "read back")
+	check_eq(ed.parts().size(), ed.MESH_PRIMS.size(), "every part back")
+	check(ed.parts().all(func(p): return ed.is_mesh_object(p)), "each a mesh object still")
+	ct.convert_parts(ed.parts(), {"kind": "open", "path": res_path})
+	check((ct.get_meta("convert_queue", []) as Array).is_empty(), "none queued to be made a solid")
+	EditTarget.mod_id = ""
+	Mods.remove(id)
+	box = null
+	for p in ed.parts():
+		if str(p.name) == "Box":
+			box = p
+	# made an ECurve object when asked
+	ct.make_ecurve(box)
+	for i in 600:
+		if box.has_meta("curve_solid") or box.has_meta("ecurve_failed"):
+			break
+		await tree.process_frame
+	check(box.has_meta("curve_solid") and not ed.is_mesh_object(box), "Make ECurve object: its edges curves")
+	ed.select_part(box)
+	ct.toggle_edit_mode()
+	check(ct.ec_edit and ed.mode != "edit", "an ECurve object: ECurves' Edit mode")
+	ct.toggle_edit_mode()
+	# Convert to mesh - in the solid's right-click menu (ECurves' page, the solid picked; and the Object mode one)
+	ed.select_part(box)
+	var names := []
+	for g in ed.mesh_menu_groups("object"):
+		for it in g:
+			if bool(it[5]):
+				names.append(str(it[1]))
+	check("Convert to mesh" in names, "Object mode's menu: Convert to mesh")
+	var conv: Array = ct.convert_item(box)
+	check(bool(conv[5]) and ed.menu_cat(str(conv[1])) == "Solid", "ECurves' menu: Convert to mesh (in Solid)")
+	(conv[4] as Callable).call()
+	check(ed.is_mesh_object(box) and not box.has_meta("curve_solid"), "converted: a mesh object")
+	ed.undo()
+	check(box.has_meta("curve_solid") and not ed.is_mesh_object(box), "undo: an ECurve object again")
+	await _done(ed)
+
+
+## Extrude, as Blender's, in every select mode: faces - pulled out; edges - each a new face from it; vertices - the
+## edges between them; a vertex alone - nothing (no loose edges). Each one undo step.
+func test_extrude_edges_and_vertices() -> void:
+	var ed := await _box_editor()
+	var em = ed.em
+	var find := func(at: Vector3) -> int:
+		for p in ed.em.points.size():
+			if ed.em.points[p].distance_to(at) < 1e-4:
+				return p
+		return -1
+	var a: int = find.call(Vector3(0.5, 0.5, 0.5))
+	var b: int = find.call(Vector3(-0.5, 0.5, 0.5))
+	# an edge
+	ed.set_kind(1)
+	ed.select_all(false)
+	ed.sel_e[em.edge(a, b)] = 1
+	ed._derive_sel()
+	var top: PackedInt32Array = ed.extrude(false)
+	em = ed.em
+	check_eq(top.size(), 2, "an edge extruded: two new points")
+	check_eq(em.points.size(), 10, "10 points")
+	check_eq(em.poly_count(), 7, "a new face (7)")
+	check(ed.sel_e[em.edge(top[0], top[1])] == 1, "the new edge selected")
+	ed.move_selection(Vector3(0, 0, 0.5))
+	check(absf(em.aabb().end.z - 1.0) < 1e-4, "moved out: a fin")
+	ed.undo()
+	ed.undo()
+	check_eq(ed.em.points.size(), 8, "undone: the box")
+	# two vertices joined by an edge: that edge
+	em = ed.em
+	ed.set_kind(0)
+	ed.select_points(PackedInt32Array([a, b]))
+	top = ed.extrude(false)
+	check_eq(top.size(), 2, "two vertices: their edge extruded")
+	check_eq(ed.em.poly_count(), 7, "a new face")
+	ed.undo()
+	# a vertex alone: nothing
+	ed.select_points(PackedInt32Array([a]))
+	top = ed.extrude(false)
+	check(top.is_empty() and ed.em.points.size() == 8, "a vertex alone: nothing (no loose edges)")
+	# a face's four corners (vertex mode): the face, as Blender's extrude region
+	var cs := PackedInt32Array()
+	for q in [Vector3(0.5, 0.5, 0.5), Vector3(-0.5, 0.5, 0.5), Vector3(0.5, 0.5, -0.5), Vector3(-0.5, 0.5, -0.5)]:
+		cs.append(find.call(q))
+	ed.select_points(cs)
+	top = ed.extrude(false)
+	check_eq(top.size(), 4, "a face's corners: the face extruded")
+	check_eq(ed.em.poly_count(), 6 + 4, "four walls round it")
+	await _done(ed)

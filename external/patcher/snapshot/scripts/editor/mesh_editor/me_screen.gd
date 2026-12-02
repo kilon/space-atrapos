@@ -209,7 +209,7 @@ func _build_left() -> Control:
 	var mh := HBoxContainer.new()
 	mh.name = "LeftTabs"
 	for t in [["models", "mesh", "Models", "The game's models (the characters, art/*_3d/, first) and every .glb, .gltf, .obj and mesh resource\nin the game (and your mod) - and yours. Double-click one to open it; hover one: its picture, big."],
-			["shapes", "m_shapes", "Primitives", "The primitive solids of ECurve objects - box, cylinder, prism, cone, sphere, torus: double-click\none to add it, or drag it into the view. Each is made of its edges: reshape them and it follows."],
+			["shapes", "m_shapes", "Primitives", "The primitives, in two subtabs: ECurves - box, cylinder, prism, cone, sphere, torus as ECurve\nsolids (each made of its edges: reshape them and it follows); Mesh - plane, box, cylinder, prism,\ncone, sphere, torus as mesh objects (Tab: their vertices, edges and faces - extrude, inset, knife...).\nDouble-click one to add it, or drag it into the view."],
 			["materials", "m_materials", "Material library", "Every material: the open model's, the characters', the game's looks and your own, as balls.\nClick one to edit it (the MATERIAL panel), double-click it to give it to the selected surface\nor faces, or drag it onto a surface in the view.", "Materials"]]:
 		mh.add_child(_left_tab_button(t[0], t[1], t[2], t[3], t[4] if t.size() > 4 else t[2]))
 	var gap := Control.new()
@@ -376,7 +376,7 @@ func update_convert_bar() -> void:
 		bar.custom_minimum_size.y = 14
 		bar.show_percentage = false
 		box.add_child(bar)
-		box.tooltip_text = EditorIcons.tip("Making ECurve solids", "", "The model's solids being made ECurve solids - their edges traced, a mesh of quads made\nbetween them - in the background: keep working meanwhile.")
+		box.tooltip_text = EditorIcons.tip("Making ECurve objects", "", "The model's solids being made ECurve objects - their edges traced, a mesh of quads made\nbetween them - in the background: keep working meanwhile.")
 		_parts.get_parent().add_child(box)
 		set_meta("convert_bar", box)
 	box.visible = true
@@ -388,7 +388,7 @@ func update_convert_bar() -> void:
 		lab2.text = ""
 		pb.value = 0.05
 		return
-	lab.text = "Making ECurve solids: %d of %d" % [int(st["index"]) + 1, int(st["total"])]
+	lab.text = "Making ECurve objects: %d of %d" % [int(st["index"]) + 1, int(st["total"])]
 	lab2.text = "%s - %s" % [st["name"], st["stage"]]
 	pb.value = (float(st["index"]) + float(st["frac"])) / maxf(1.0, float(st["total"]))
 
@@ -496,7 +496,7 @@ func update_wire() -> void:
 		if mi:
 			mi.visible = false
 		return
-	var sig := 0
+	var sig := int(get_meta("wire_ver", 0))   # (an edit to a mesh in place - Edit mode's: its version, _mesh_changed)
 	var ps := parts()
 	for p: MeshInstance3D in ps:
 		if p.is_visible_in_tree() and p.mesh:
@@ -595,7 +595,7 @@ func _build_toolbar(mid: VBoxContainer) -> void:
 	mode_pick.add_theme_font_size_override("font_size", 14)
 	mode_pick.add_icon_item(EditorIcons.get_icon("m_object"), "Object Mode")
 	mode_pick.add_icon_item(EditorIcons.get_icon("m_edit"), "Edit Mode")
-	mode_pick.tooltip_text = EditorIcons.tip("Object / Edit mode", "Tab", "Object mode: a click picks a solid whole - move, turn, scale, add, delete solids.\nEdit mode: the picked solids' vertices, edges and faces (1 / 2 / 3) - they stay ECurve solids.")
+	mode_pick.tooltip_text = EditorIcons.tip("Object / Edit mode", "Tab", "Object mode: a click picks a solid whole - move, turn, scale, add, delete solids.\nEdit mode: the picked solids' vertices, edges and faces (1 / 2 / 3) - they stay ECurve objects.")
 	mode_pick.item_selected.connect(func(i): curve_tools.set_edit_mode(i == 1))
 	_mode_btn = mode_pick
 	row.add_child(mode_pick)
@@ -1002,6 +1002,15 @@ func _tip_pics() -> void:
 			if kind == "cone":
 				(m as CylinderMesh).top_radius = 0.0
 			m.material = MeshIO.preset(4)
+			return m)
+	var mlist: ItemList = (pl as Node).find_child("MeshPrimitives", true, false) if pl is Node else null
+	if mlist:
+		mlist.tooltip_text = ""
+		mlist.set_meta("tip_on_tab", "shapes")
+		mlist.set_meta("tip_view", func(i: int):
+			var m: ArrayMesh = MeshIO.primitive(str(mlist.get_item_metadata(i)))
+			if m:
+				m.surface_set_material(0, MeshIO.preset(4))
 			return m)
 	var tr = curve_tools._w("tree") if curve_tools else null
 	if tr is Tree:

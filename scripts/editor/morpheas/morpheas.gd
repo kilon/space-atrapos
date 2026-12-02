@@ -384,7 +384,7 @@ func _build_middle(split: HSplitContainer) -> void:
 	view.name = "Preview"
 	view.picked.connect(_on_picked)
 	view.ready_shown.connect(_on_shown)
-	view.clearing.connect(func(): model.unlink_ecurves())   # (a new build: your edits to its ECurve solids kept)
+	view.clearing.connect(func(): model.unlink_ecurves())   # (a new build: your edits to its ECurve objects kept)
 	view.bone_picked.connect(func(sk, b): inspect.select_bone(sk, b))
 	view.bone_moved.connect(_on_bone_edited)
 	view.attach(model.ed)
@@ -570,8 +570,9 @@ func _fill_list() -> void:
 		model.fill_gens()
 
 
-## Shows generator `id`: its code opens, its knobs set to their defaults, a build.
-func select(id: String) -> void:
+## Shows generator `id`: its code opens, its knobs set to their defaults - and to `set` ({knob: value}: an
+## entry's type or size, from the Generated tab), its empire `whose` if it's an entry's - a build.
+func select(id: String, set := {}, whose: Variant = null) -> void:
 	var a := MorpheasAdapters.find(adapters, id)
 	if a.is_empty():
 		return
@@ -580,9 +581,13 @@ func select(id: String) -> void:
 	adapter = a
 	_ensure_index()
 	params = MorpheasAdapters.defaults(a)
+	for k in set:
+		params[k] = set[k]
 	mats.selected(a)
 	var es: Array = a.get("empires", [])
-	if not es.is_empty() and not emp in es:
+	if whose != null and str(whose) in es:
+		emp = str(whose)   # (an entry's empire)
+	elif not es.is_empty() and not emp in es:
 		emp = str(es[0])
 	_frame_next = true
 	_trace = {}
@@ -722,6 +727,7 @@ func _process(delta: float) -> void:
 
 func _start_build(trace := false) -> void:
 	_want = false
+	_fresh_adapters()
 	var path := str(adapter["source"])
 	var src := code.text_of(path)
 	var dpath := dbg_path()
@@ -1568,3 +1574,39 @@ func pick_step(i: int) -> void:
 				_dbg_path = path
 				_on_breakpoints(path)
 
+
+## The name of what the viewport shows (ECurves' statistics, top left): the asset as the Generated tab names
+## it - its empire, what it is, its type or size - while the scene is the generator's; "" else (a model: its file).
+func view_name() -> String:
+	return model.current_name() if model and model.scene_is_gen() else ""
+
+
+## Where Preview in game stands you in what's shown, if it's an interior (its build gave an "eye"): [your eyes'
+## place, the way you look - both in the build's own space - the build's frame (world)]; [] not an interior.
+func preview_eye() -> Array:
+	if not (model and model.scene_is_gen()):
+		return []
+	var r: Dictionary = _out.get("result", {})
+	if not r.get("eye") is Array or view == null or not is_instance_valid(view.root):
+		return []
+	return [r["eye"][0], r["eye"][1], view.root.global_transform]
+
+
+## The generators' list made again if its code changed since (a live update: the entries it made hold the
+## old code's build functions - a build after it would run the old code, as if nothing had changed).
+func _fresh_adapters() -> void:
+	var sig := 0
+	for f in ["res://scripts/editor/morpheas/morpheas_adapters.gd", "res://scripts/editor/morpheas/morpheas_adapters_world.gd", "res://scripts/editor/morpheas/morpheas_adapters_tex.gd"]:
+		var sc := load(f) as GDScript
+		sig = hash([sig, sc.source_code if sc else ""])
+	var was := int(get_meta("adapters_sig", 0))   # (a meta, not a member: a live update takes it without a restart)
+	if sig == was:
+		return
+	set_meta("adapters_sig", sig)
+	if was == 0:
+		return   # (the list made with this code already)
+	var id := str(adapter.get("id", ""))
+	reload_adapters()
+	var a := MorpheasAdapters.find(adapters, id)
+	if not a.is_empty():
+		adapter = a   # (its knobs, its empire, its seed kept)

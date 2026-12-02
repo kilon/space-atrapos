@@ -36,7 +36,8 @@ void fragment() {
 """
 const SEL := Color(1.0, 0.42, 0.0)   # (the selection: a strong, saturated orange)
 const WIRE := Color(0.06, 0.07, 0.1, 0.9)   # (dark lines over the model; their pale x-ray beneath)
-const POINT := Color(0.08, 0.08, 0.1)
+const POINT := Color(0.93, 0.95, 1.0)   # (the vertices in vertex select: light dots on a dark rim - _pts_rim)
+const ALL_POINTS := 60000   # (vertex mode: a mesh with up to this many points shows them all)
 
 var sv: SubViewport
 var cam: Camera3D
@@ -45,12 +46,14 @@ var target := Vector3(0, 0.9, 0)
 var yaw := 0.6
 var pitch := -0.35
 var dist := 4.0
+var min_far := 100.0          # (the camera's far plane at least this: Morpheas raises it inside a big hall)
 var ortho := false
 ## 2D overlay: the box being dragged (size 0: none), the influence circle (radius 0: none), a hint.
 var box := Rect2()
 var circle_at := Vector2.ZERO
 var circle_r := 0.0
 var hint := ""
+var fly_text := ""            # (flying: its speed, at the top in the middle - the mesh editor's fly_step)
 
 var wire_mi: MeshInstance3D
 var pts_mi: MeshInstance3D
@@ -80,6 +83,7 @@ var knife_next_kind := 2
 var knife_mouse := Vector2(-1, -1)
 var knife_through := false
 const KNIFE := Color(0.35, 1.0, 0.8)
+const KNIFE_HL := Color(1.0, 0.85, 0.25)   # (the knife: the vertex or edge it would snap to, under the mouse)
 ## Auto select: what a click would pick, drawn faintly (-1: nothing; 0 a point, 1 an edge,
 ## 2 a face - its triangles' corners, three by three), global.
 var pre_kind := -1
@@ -194,11 +198,29 @@ func _build_world() -> void:
 		_sel_through.append(through)
 	pts_mi = _overlay(Color.WHITE, 0.008, true, 3)
 	(pts_mi.material_override as ShaderMaterial).shader = _points_shader
-	(pts_mi.material_override as ShaderMaterial).set_shader_parameter("psize", 3.5)   # (the points: small dots)
+	(pts_mi.material_override as ShaderMaterial).set_shader_parameter("psize", 4.5)   # (the points: small dots)
 	sel_pts_mi = _overlay(SEL, 0.009, false, 4)   # (the selected points: bigger, on top)
 	(sel_pts_mi.material_override as ShaderMaterial).shader = _points_shader
 	(sel_pts_mi.material_override as ShaderMaterial).set_shader_parameter("psize", 7.0)
 	update_camera()
+
+
+## The vertices' dark rim: the same points drawn bigger and dark under them - each shows on a light face and a
+## dark one alike. (Made when first needed.)
+func _pts_rim() -> MeshInstance3D:
+	var r: MeshInstance3D = get_meta("pts_rim") if has_meta("pts_rim") and is_instance_valid(get_meta("pts_rim")) else null
+	if r == null:
+		r = MeshInstance3D.new()
+		r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		r.mesh = pts_mi.mesh
+		var m := material(Color(0.04, 0.04, 0.06), 0.008, true)
+		m.shader = _points_shader
+		m.set_shader_parameter("psize", 7.5)
+		m.render_priority = 2
+		r.material_override = m
+		sv.add_child(r)
+		set_meta("pts_rim", r)
+	return r
 
 
 func _overlay(tint: Color, bias: float, vc: bool, prio: int) -> MeshInstance3D:
@@ -350,7 +372,7 @@ func update_camera() -> void:
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL if ortho else Camera3D.PROJECTION_PERSPECTIVE
 	cam.size = dist * 0.75
 	cam.near = maxf(0.005, dist * 0.005) if not ortho else 0.01
-	cam.far = maxf(100.0, dist * 50.0)
+	cam.far = maxf(min_far, dist * 50.0)
 	if ortho:
 		cam.transform.origin = target + b.z * maxf(dist, 50.0)
 	request()
@@ -483,6 +505,8 @@ func show_overlays(em, xf: Transform3D, kind: int, sel_p: PackedByteArray, sel_e
 	if em != null and (full or wire_all_mi.mesh.get_surface_count() == 0):
 		_lines(wire_all_mi.mesh, em.points, em.wire_edges(show_tris))
 	if em == null:
+		if has_meta("pts_rim") and is_instance_valid(get_meta("pts_rim")):
+			(get_meta("pts_rim") as Node3D).visible = false
 		for mi in [wire_all_mi, wire_mi, pts_mi, sel_edges_mi, sel_faces_mi, sel_pts_mi]:
 			_surface(mi.mesh, Mesh.PRIMITIVE_LINES, PackedVector3Array(), PackedInt32Array())
 		request()
@@ -542,22 +566,33 @@ func show_overlays(em, xf: Transform3D, kind: int, sel_p: PackedByteArray, sel_e
 		if sel_t[t]:
 			st.append(em.tris[t * 3]); st.append(em.tris[t * 3 + 1]); st.append(em.tris[t * 3 + 2])
 	_surface(sel_faces_mi.mesh, Mesh.PRIMITIVE_TRIANGLES, em.points, st)
-	# The points: the hovered area's (vertex mode) and every selected one.
+	# The points: in vertex mode every one of them (a mesh of up to ALL_POINTS - a bigger one: the hovered
+	# area's, it'd be a cloud), and every selected one.
 	var pi := PackedInt32Array()
 	var c := PackedColorArray()
 	c.resize(n)
 	c.fill(Color(POINT, 0.0))
-	if kind == 0 or kind == 3:
+	var all := (kind == 0 or kind == 3) and n <= ALL_POINTS
+	if all:
+		for p in n:
+			if em.adj_start[p] != em.adj_start[p + 1]:   # (one dissolved - no edges left, gone when Edit mode ends: not shown)
+				pi.append(p)
+				c[p] = POINT
+	elif kind == 0 or kind == 3:
 		for p in area:
 			pi.append(p)
 			c[p] = Color(POINT, near[p])
 	for p in sel_p.size():
 		if sel_p[p]:
-			if near[p] <= 0.0 or (kind != 0 and kind != 3):
+			if not all and (near[p] <= 0.0 or (kind != 0 and kind != 3)):
 				pi.append(p)
 			c[p] = SEL
+	(pts_mi.material_override as ShaderMaterial).set_shader_parameter("psize", 4.5)
 	pts_mi.visible = not pi.is_empty()
 	_surface(pts_mi.mesh, Mesh.PRIMITIVE_POINTS, em.points if not pi.is_empty() else PackedVector3Array(), pi, c)
+	var rim := _pts_rim()
+	rim.visible = pts_mi.visible
+	rim.global_transform = xf
 	var sp := PackedInt32Array()
 	for p in sel_p.size():
 		if sel_p[p]:
@@ -716,18 +751,45 @@ func _draw_knife() -> void:
 		nxt = project(knife_next)
 	elif knife_mouse.x >= 0.0:
 		nxt = knife_mouse
-	if pts.size() > 1:
-		draw_polyline(pts, Color(0, 0, 0, 0.6), 4.0, true)
-		draw_polyline(pts, KNIFE, 2.0, true)
-	if not pts.is_empty() and nxt.x >= 0.0:
-		var a := pts[pts.size() - 1]
-		var l := a.distance_to(nxt)
-		var d := (nxt - a) / maxf(l, 1.0)
-		var s := 0.0
-		while s < l:   # (dashed: not cut yet)
-			var e := minf(s + 8.0, l)
-			draw_line(a + d * s, a + d * e, Color(KNIFE, 0.85), 1.5, true)
-			s += 13.0
+	# (what the mouse would snap to, lit: the whole edge, or the vertex)
+	var hl := _on_screen(get_meta("knife_hl", PackedVector3Array()))
+	if hl.size() == 2:
+		draw_line(hl[0], hl[1], Color(0, 0, 0, 0.6), 7.0, true)
+		draw_line(hl[0], hl[1], KNIFE_HL, 4.0, true)
+	elif hl.size() == 1:
+		draw_circle(hl[0], 9.0, Color(0, 0, 0, 0.6))
+		draw_circle(hl[0], 7.0, KNIFE_HL)
+	# (the placed cut over the surface, solid - through the edges it crosses; else straight between its points)
+	var path := _on_screen(get_meta("knife_path", PackedVector3Array()))
+	var solid := path if path.size() > 1 else pts
+	if solid.size() > 1:
+		draw_polyline(solid, Color(0, 0, 0, 0.6), 4.0, true)
+		draw_polyline(solid, KNIFE, 2.0, true)
+	# (on to where the mouse would put the next point: dashed, over the surface as it'll cut - not cut yet)
+	var ghost := _on_screen(get_meta("knife_ghost", PackedVector3Array()))
+	if ghost.size() < 2 and not pts.is_empty() and nxt.x >= 0.0:
+		ghost = PackedVector2Array([pts[pts.size() - 1], nxt])   # (no way over the surface found: straight)
+	if ghost.size() > 1:
+		var run := 0.0   # (the dashes carry on round its bends)
+		for i in ghost.size() - 1:
+			var a := ghost[i]
+			var l := a.distance_to(ghost[i + 1])
+			var d := (ghost[i + 1] - a) / maxf(l, 1e-3)
+			var s := 0.0
+			while s < l:
+				var ph := fmod(run + s, 13.0)
+				var e := minf(s + (8.0 - ph if ph < 8.0 else 13.0 - ph), l)
+				if ph < 8.0:
+					draw_line(a + d * s, a + d * e, Color(0, 0, 0, 0.5), 3.5, true)
+					draw_line(a + d * s, a + d * e, Color(KNIFE, 0.95), 1.6, true)
+				s = e if e > s else s + 0.5
+			run += l
+	# (where it cuts each edge: a small tick, solid on the placed cut, light on the coming one)
+	for q in [[solid, KNIFE], [ghost, Color(1, 1, 1, 0.9)]]:
+		var line: PackedVector2Array = q[0]
+		for i in range(1, line.size() - 1):
+			draw_circle(line[i], 3.0, Color(0, 0, 0, 0.6))
+			draw_circle(line[i], 2.0, q[1])
 	var marks := Array(pts)
 	var kinds := Array(knife_kinds)
 	if nxt.x >= 0.0:
@@ -746,9 +808,23 @@ func _draw_knife() -> void:
 		elif k == 1:
 			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -6), c + Vector2(6, 0), c + Vector2(0, 6), c + Vector2(-6, 0)]), Color(0, 0, 0, 0.6))
 			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -4.5), c + Vector2(4.5, 0), c + Vector2(0, 4.5), c + Vector2(-4.5, 0)]), col)
+		elif i == marks.size() - 1 and i >= pts.size() and bool(get_meta("knife_centre", false)):
+			draw_arc(c, 7.0, 0.0, TAU, 20, Color(0, 0, 0, 0.6), 3.5, true)   # (a face's centre: a ring round the dot)
+			draw_arc(c, 7.0, 0.0, TAU, 20, col, 1.6, true)
+			draw_circle(c, 2.5, col)
 		else:
 			draw_circle(c, 4.5, Color(0, 0, 0, 0.6))
 			draw_circle(c, 3.2, col)
+
+
+## Points (global) on the screen - [] if any is behind the camera.
+func _on_screen(ps: PackedVector3Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p in ps:
+		if behind(p):
+			return PackedVector2Array()
+		out.append(project(p))
+	return out
 
 
 func _draw_pre() -> void:
@@ -873,6 +949,14 @@ func _draw() -> void:
 		var f := get_theme_default_font()
 		var fs := maxi(Settings.MIN_FONT, 15)
 		draw_string(f, Vector2(14, size.y - 16), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.92, 0.8))
+	if fly_text != "":
+		var ff := get_theme_default_font()
+		var ffs := maxi(Settings.MIN_FONT, 17)
+		var w := ff.get_string_size(fly_text, HORIZONTAL_ALIGNMENT_LEFT, -1, ffs).x
+		var at := Vector2((size.x - w) * 0.5, 34)
+		draw_rect(Rect2(at - Vector2(12, ffs + 4), Vector2(w + 24, ffs + 16)), Color(0.05, 0.04, 0.03, 0.7))
+		draw_rect(Rect2(at - Vector2(12, ffs + 4), Vector2(w + 24, ffs + 16)), Color(1.0, 0.6, 0.2, 0.8), false, 1.0)
+		draw_string(ff, at, fly_text, HORIZONTAL_ALIGNMENT_LEFT, -1, ffs, Color(1.0, 0.84, 0.5))
 	# the axes, in the corner
 	var o := Vector2(46, 46)
 	var b := cam.global_basis.inverse() if cam else Basis()

@@ -163,6 +163,7 @@ func _tip_window() -> Window:
 		_tip_win.visible = false
 		_tip_win.process_mode = Node.PROCESS_MODE_ALWAYS
 		get_tree().root.add_child(_tip_win)
+	_tip_win.always_on_top = true   # (over the menu it's about - never under it)
 	return _tip_win
 
 
@@ -448,10 +449,22 @@ func _place(p: Control) -> void:
 		var rv := root.get_visible_rect().size
 		var mouse := _mouse_over_menu()
 		var at := mouse + Vector2(18, 22)
-		if at.x + p.size.x > rv.x - 8:
-			at.x = rv.x - 8 - p.size.x
-		if at.y + p.size.y > rv.y - 8:
-			at.y = mouse.y - p.size.y - 12
+		var mw: Window = _src_win if _src_win != null and is_instance_valid(_src_win) else (_src.get_viewport() as Window if _src != null and is_instance_valid(_src) else null)
+		if mw != null and mw != root and mw.visible:
+			# (beside the menu, level with the item under the mouse: right of it - no room, left of it - never over it)
+			var mr := Rect2(Vector2(mw.position), Vector2(mw.size))
+			at = Vector2(mr.end.x + 8, mouse.y - 14)
+			if at.x + p.size.x > rv.x - 8:
+				at.x = mr.position.x - 8 - p.size.x
+			if at.x < 8:
+				at = mouse + Vector2(18, 22)   # (no room either side: by the mouse)
+			if at.y + p.size.y > rv.y - 8:
+				at.y = rv.y - 8 - p.size.y
+		else:
+			if at.x + p.size.x > rv.x - 8:
+				at.x = rv.x - 8 - p.size.x
+			if at.y + p.size.y > rv.y - 8:
+				at.y = mouse.y - p.size.y - 12
 		p.position = Vector2.ZERO
 		_tip_win.size = Vector2i(p.size.ceil())
 		_tip_win.position = Vector2i(at.max(Vector2(8, 8)))

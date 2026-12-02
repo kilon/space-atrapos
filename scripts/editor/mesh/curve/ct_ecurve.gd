@@ -14,13 +14,14 @@ const MAX_CONVERT_EDGES := 600   # (traced edges; the sharp mesh edges before tr
 const MAX_DEV_M := 0.003
 
 
-## Parts `ps` that aren't ECurve solids yet (plain meshes - an imported or older model, a game model)
+## Parts `ps` that aren't ECurve objects yet (plain meshes - an imported or older model, a game model)
 ## queued to be made ones: each in its turn on a worker - its edges traced (EdgeNet.trace), each a curve,
 ## an even mesh of quads made between them and readied for editing - then put in its place. A part with
 ## no edges to trace stays a mesh (said so).
 func convert_parts(ps: Array, batch := {}) -> void:
 	ps = ps.filter(func(x): return not (is_instance_valid(x) and x is Node and (x as Node).has_meta("morpheas_part")))   # (a generator's parts: plain meshes, made solids only when asked)
 	ps = ps.filter(func(x): return not (x is MeshInstance3D and _all_ink(x)))   # (a character's ink shells: never drawn - not made solids)
+	ps = ps.filter(func(x): return not ed.is_mesh_object(x))   # (mesh objects: edited as meshes - made solids only when asked, make_ecurve)
 	var q: Array = get_meta("convert_queue", [])
 	if not _converting():
 		set_meta("convert_done", 0)   # (a new batch: counted from here, for the progress bar)
@@ -323,7 +324,7 @@ static func _piece_mesh(per: Array) -> ArrayMesh:
 
 ## (on a worker) A part's pieces (_split_islands) joined into as few solids as make sense: the pieces of
 ## one material that move with the same bone (most of their weight on it) one solid - a hand's fingers,
-## a boot's buckles - up to GROUP_TRIS triangles a solid (an ECurve solid that big is slow to reshape).
+## a boot's buckles - up to GROUP_TRIS triangles a solid (an ECurve object that big is slow to reshape).
 ## {"pieces": [as _split_islands], "bones": [per piece: its bone's index in the skin, -1: none]}.
 const GROUP_TRIS := 6000
 const REGION_TRIS := 20000
@@ -473,7 +474,7 @@ static func _piece_name(bone: String, mat_name: String, fallback: String, taken:
 
 
 ## A part found to be several pieces made a collection of them (named after it, where it was): each
-## piece a solid of its own (its materials, its skin) - then each made an ECurve solid in its turn.
+## piece a solid of its own (its materials, its skin) - then each made an ECurve object in its turn.
 ## The names of the bones `p`'s vertices point at (by the index its arrays use: the skin's bind, else the skeleton's bone).
 func _bone_names_of(p: MeshInstance3D) -> Array:
 	var out: Array = []
@@ -499,7 +500,7 @@ func _split_apply(p: MeshInstance3D, pieces: Array, bones := [], made_meshes := 
 		return
 	p.set_meta("ecurve_split", true)
 	if pieces.is_empty():
-		convert_parts([p])   # (all one piece: made an ECurve solid as it is)
+		convert_parts([p])   # (all one piece: made an ECurve object as it is)
 		var q0: Array = get_meta("convert_queue", [])
 		q0.erase(p)
 		q0.push_front(p)
@@ -582,7 +583,7 @@ func _split_apply(p: MeshInstance3D, pieces: Array, bones := [], made_meshes := 
 	set_meta("convert_queue", q)
 	set_meta("panel_due", true)
 	ed.view.request()
-	ed._say("%s: %d pieces - each made an ECurve solid in turn." % [g.name, made.size()])
+	ed._say("%s: %d pieces - each made an ECurve object in turn." % [g.name, made.size()])
 	_batch_swap(p, made)
 
 
@@ -606,7 +607,7 @@ func _batches_step() -> void:
 		ed.store_converted(b)
 
 
-## Whether parts are being made ECurve solids (queued, on workers, or being shown and put in place).
+## Whether parts are being made ECurve objects (queued, on workers, or being shown and put in place).
 func _converting() -> bool:
 	return has_meta("convert_reveal") or not (get_meta("convert_queue", []) as Array).is_empty() \
 		or not (get_meta("convert_running", []) as Array).is_empty() or not (get_meta("convert_ready", []) as Array).is_empty()
@@ -744,7 +745,7 @@ static func _flat_copy_mesh(m: Mesh) -> RefCounted:
 	return out
 
 
-## (on a worker) Mesh `src` made an ECurve solid: its edges traced, each a lean curve, an even mesh of
+## (on a worker) Mesh `src` made an ECurve object: its edges traced, each a lean curve, an even mesh of
 ## quads between them, readied (_prepare_edges). {curves (no ids yet), closed, v, t, fv, up, cache, mesh}
 ## - or {error}.
 static func _convert_compute(EN: GDScript, src: RefCounted, mat: Material, progress := [null, 0.0, ""]) -> Dictionary:
@@ -803,7 +804,7 @@ static func _convert_compute(EN: GDScript, src: RefCounted, mat: Material, progr
 	var net: Dictionary = EN.trace(src, th)
 	if (net["chains"] as Array).is_empty():
 		# (smooth all over - an eye, a ball, a rounded cap: a seam round its middle, along its own mesh's
-		# edges, is its edge - an ECurve solid all the same)
+		# edges, is its edge - an ECurve object all the same)
 		net = {"chains": _seam_loops(EN, a0)}
 		if (net["chains"] as Array).is_empty():
 			return {"error": "no edges to trace (smooth all over)"}
@@ -1797,7 +1798,7 @@ static func _all_ink(p: MeshInstance3D) -> bool:
 	return true
 
 
-## A finished conversion put in place: the part made an ECurve solid - its curves (edges) added, its
+## A finished conversion put in place: the part made an ECurve object - its curves (edges) added, its
 ## mesh, drawn and ready to edit. A skinned part keeps its skin and its old mesh as where its weights come
 ## from (put back on its new mesh when the object's saved).
 func _convert_apply(p: MeshInstance3D, r: Dictionary) -> void:

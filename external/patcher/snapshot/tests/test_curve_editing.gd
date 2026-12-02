@@ -200,6 +200,8 @@ func test_knife_snaps_to_vertices_and_edges() -> void:
 			best = w.distance_to(cam)
 			corner = w
 	var sc: Vector2 = ed.view.cam.unproject_position(corner)
+	ed.select_part(blk)
+	ct.set_edit_mode(true)   # (the knife: Edit mode's)
 	ct.begin_knife()
 	var sn: Dictionary = ct._knife_snap(sc + Vector2(5, 4), null)
 	check(not sn.is_empty() and str(sn["kind"]) == "vertex" and (sn["world"] as Vector3).distance_to(corner) < 1e-3, "near a corner: snapped onto it (%s)" % str(sn.get("kind", "none")))
@@ -592,11 +594,17 @@ func test_curve_primitives() -> void:
 	ed.new_model(true)
 	var want := {"box": 1.0, "cylinder": PI * 0.25, "prism": 1.5 * sqrt(3.0) * 0.25, "cone": PI * 0.25 / 3.0, "sphere": PI / 6.0,
 		"torus": 2.0 * PI * PI * 0.35 * 0.0225}
+	# (the whole of each shape curves: every edge of it - a box's 12 - and lines over its round walls)
+	var edges := {"box": 12, "cylinder": 6, "prism": 8, "cone": 5, "sphere": 5, "torus": 8}
 	for k in want:
+		var u0: int = ed._undo.size()
 		var p: MeshInstance3D = ct.add_curve_primitive(k)
 		check(p != null and p.has_meta("curve_solid"), "%s: a solid from edges" % k)
 		if p == null:
 			continue
+		var sp: Dictionary = p.get_meta("curve_solid")
+		check(str(sp["kind"]) == "edges" and (sp["ids"] as Array).size() == int(edges[k]), "%s: %d edges, each a curve (%d)" % [k, edges[k], (sp["ids"] as Array).size()])
+		check(ed._undo.size() == u0 + 1, "%s: added in one undo step" % k)
 		var vol := Shapes.volume(p.mesh)
 		check(absf(vol - float(want[k])) < float(want[k]) * 0.06, "%s: its volume %.4f (want %.4f)" % [k, vol, want[k]])
 		var box: AABB = p.mesh.get_aabb()
@@ -609,14 +617,25 @@ func test_curve_primitives() -> void:
 			names.append(str(it[1]))
 	check("Add sphere" in names and "Add box" in names, "the menu: Add edge box, sphere...")
 	# reshaped: the solid follows its curve
-	var cyl: MeshInstance3D = ed.parts()[1]
-	var ci: int = ct._curve_index(int((cyl.get_meta("curve_solid") as Dictionary)["ids"][0]))
-	var before: Array = ct._state()
-	var k: PackedVector3Array = ct.curves[ci]["ctrl"]
-	k[1] = Vector3(1.0, 0, 0)
-	ct.curves[ci]["ctrl"] = k
-	ct._changed("Move edge vertex", before)
-	check(cyl.mesh.get_aabb().size.x > 1.9, "the cylinder grew with its circle (%.2f)" % cyl.mesh.get_aabb().size.x)
+	var bx: MeshInstance3D = ed.parts()[0]
+	var top := -1
+	for id in (bx.get_meta("curve_solid") as Dictionary)["ids"]:
+		var ci: int = ct._curve_index(int(id))
+		var on_top := true
+		for q: Vector3 in ct.curves[ci]["ctrl"]:
+			on_top = on_top and q.y > 0.99
+		if on_top:
+			top = ci
+			break
+	check(top >= 0, "an edge of its top face")
+	if top >= 0:
+		var before: Array = ct._state()
+		var k: PackedVector3Array = ct.curves[top]["ctrl"]
+		for j in k.size():
+			k[j] += Vector3(0, 1, 0)
+		ct.curves[top]["ctrl"] = k
+		ct._changed("Move edge", before)
+		check(bx.mesh.get_aabb().size.y > 1.4, "the box grew with its top edge (%.2f)" % bx.mesh.get_aabb().size.y)
 	await _done(ed)
 
 

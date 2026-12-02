@@ -115,7 +115,7 @@ func sym_items() -> Array:
 	return out
 
 
-## The solids a Mirror would copy: the one picked whole, else the selected ECurve solids.
+## The solids a Mirror would copy: the one picked whole, else the selected ECurve objects.
 func _mirror_targets() -> Array:
 	if picked_solid() != null:
 		return [picked_solid()]
@@ -274,7 +274,8 @@ func key(k: InputEventKey) -> bool:
 			KEY_BACKSPACE:
 				knife_back(); return true
 		return false
-	if k.pressed and not k.echo and k.keycode == KEY_K and not k.ctrl_pressed and not k.alt_pressed and op.is_empty() and tool == "":
+	if k.pressed and not k.echo and k.keycode == KEY_K and not k.ctrl_pressed and not k.alt_pressed and op.is_empty() and tool == "" \
+			and ed.mode != "edit" and not ed.is_mesh_object(ed.part):   # (a mesh: its own knife, in its Edit mode - MeshEditor)
 		begin_knife(); return true
 	if not _drag.is_empty() and _drag.has("start") and k.pressed and not k.echo and not k.ctrl_pressed and k.keycode in [KEY_X, KEY_Y, KEY_Z]:
 		# (a point or curve being dragged: along that axis - again: free on the plane facing the view)

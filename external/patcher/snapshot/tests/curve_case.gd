@@ -224,6 +224,7 @@ func _block(ed: Control, ct: Node, h := 1.0) -> MeshInstance3D:
 ## Part `bx` made an ECurve object (convert_parts), waited for (600 frames at most): it has its
 ## "curve_solid" then, or "ecurve_failed".
 func _convert_and_wait(ct: Node, bx: MeshInstance3D) -> void:
+	bx.remove_meta("mesh_object")   # (a mesh primitive: a mesh object - made a solid when asked, as here)
 	ct.convert_parts([bx])
 	for k in 600:
 		if bx.has_meta("curve_solid") or bx.has_meta("ecurve_failed"):

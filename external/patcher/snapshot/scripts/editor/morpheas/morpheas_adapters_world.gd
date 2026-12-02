@@ -251,7 +251,22 @@ static func _hangar(s: GDScript, c: Dictionary) -> Dictionary:
 	if not v.is_empty():
 		sf.append({"arrays": _arrays(v, n), "material": func(): return CosmosHangar._glass_mat(), "name": "Windows"})
 	var W := float(port.get("W"))
-	return {"surfaces": sf, "size": W * 0.8, "note": "%d rooms, %d terminals, %d seats" % [(port.get("rooms") as Array).size(), (port.get("terminals") as Array).size(), (port.get("seats") as Array).size()]}
+	var H := float(port.get("H"))
+	var xi := float(port.get("xi"))
+	# (the hall's deck and roof - the station's own in the game, round its port: here, so it's stood on and closed over)
+	var hall := EmpireKit.Mesher.new()
+	hall.boxat(Vector3(H * 2.0 + 4.0, 1.0, W * 2.0), Vector3(2.0, -0.5, 0.0), EmpireKit.STEEL)
+	if not bool(c["params"].get("cutaway", true)):
+		hall.boxat(Vector3(H * 2.0 + 4.0, 1.0, W * 2.0), Vector3(2.0, HangarLook.HALL_H + 0.5, 0.0), EmpireKit.IRON)
+	sf.append({"arrays": hall.arrays(), "material": "inside:" + (emp if emp != "" else "minoa"), "name": "Hall deck"})
+	# (its lamps as the game lights it - each room's (CosmosHangar); the hall's, overhead)
+	var lights: Array = []
+	for l: Array in port.get("_lamps"):
+		lights.append([l[0], 20.0, 1.4, {"bar": Color(1.0, 0.72, 0.45), "offices": Color(0.85, 0.92, 1.0), "lounge": Color(1.0, 0.86, 0.7)}.get(str(l[1]), Color(1.0, 0.95, 0.88))])
+	for x in [-H * 0.6, 0.0, H * 0.6]:   # (the hall: lit from overhead - in the game the station's own light; here its lamps)
+		for z in [-W * 0.75, -W * 0.375, 0.0, W * 0.375, W * 0.75]:
+			lights.append([Vector3(x, HangarLook.HALL_H - 4.0, z), 80.0, 2.6, Color(0.95, 0.97, 1.0)])
+	return {"surfaces": sf, "size": W * 0.8, "eye": [Vector3(xi + 6.0, 1.7, 0.0), Vector3(1, -0.05, 0)], "lights": lights, "note": "%d rooms, %d terminals, %d seats" % [(port.get("rooms") as Array).size(), (port.get("terminals") as Array).size(), (port.get("seats") as Array).size()]}
 
 
 # --- Effects -----------------------------------------------------------------------------
@@ -474,6 +489,16 @@ static func _round_ground(looks: Dictionary, r: float) -> Array:
 
 # --- Interiors (more) ---------------------------------------------------------------------
 
+## An insides' hull round its rooms: see-through, its inner faces only (the rooms seen through it).
+static func _ghost() -> Material:
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(0.6, 0.75, 0.9, 0.12)
+	m.cull_mode = BaseMaterial3D.CULL_FRONT
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return m
+
+
 static func _ship_interior(s: GDScript, c: Dictionary) -> Dictionary:
 	var d: Dictionary = s.call("build", int(c["seed"]), c["params"])
 	var k: Dictionary = s.get_script_constant_map()
@@ -488,7 +513,13 @@ static func _ship_interior(s: GDScript, c: Dictionary) -> Dictionary:
 	var sf: Array = [{"arrays": rooms, "material": "inside:minoa", "name": "Rooms"},
 		{"mesh": d["door"], "material": "hull:minoa", "xform": hinge * down, "name": "Door"},
 		{"mesh": d["plank"], "material": "hull:minoa", "xform": hinge * down * Transform3D(Basis.IDENTITY, Vector3(0, 0, float(aft[4]) - floor_y - 0.3)), "name": "Ramp"}]
-	return {"surfaces": sf, "size": 24.0, "note": "%d rooms" % (k.get("ROOMS", []) as Array).size()}
+	var hull: Dictionary = MinoanShip.build()   # (its hull round its rooms, see-through - not picked by a click: you're working on the insides)
+	sf.append({"arrays": hull["core"], "material": _ghost, "name": "Hull (ghost)", "locked": true, "see_through": true, "in_game": "hull:minoa"})
+	var lights: Array = []   # (its lamps - CosmosShipInterior's: the bridge, the quarters, the bay - and the boarding bay's)
+	for l in [[Vector3(0, 1.9, -14.5), 10.0, 0.7], [Vector3(0, 1.6, -3.5), 7.0, 0.5], [Vector3(0, 2.3, 10.0), 11.0, 0.6], [Vector3(0, 1.6, 20.2), 5.0, 0.5]]:
+		lights.append([l[0], l[1], l[2], Color(1.0, 0.78, 0.55)])
+	return {"surfaces": sf, "size": 24.0, "lights": lights, "eye": [Vector3(0, floor_y + 1.65, float(ramp[1]) - 1.0), Vector3(0, -0.05, -1)],   # (in the boarding bay, looking forward into the hold)
+		"note": "%d rooms" % (k.get("ROOMS", []) as Array).size()}
 
 
 static func _trader_interior(s: GDScript, c: Dictionary) -> Dictionary:
@@ -509,17 +540,13 @@ static func _trader_interior(s: GDScript, c: Dictionary) -> Dictionary:
 	_drop(ship)
 	if out.is_empty():
 		return {"error": "this hull's too slight for any room"}
-	var ghost := func() -> Material:
-		var m := StandardMaterial3D.new()
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color = Color(0.6, 0.75, 0.9, 0.12)
-		m.cull_mode = BaseMaterial3D.CULL_FRONT   # (its inside faces only: the rooms seen through it)
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		return m
 	var cut := float(args[3]) + 2.3 if bool(c["params"].get("cutaway", true)) else -INF
 	return {"surfaces": [{"arrays": _cut_mesh(out["mesh"], cut), "material": "inside:" + emp, "name": "Rooms"},
-		{"mesh": hull_mesh, "material": ghost, "xform": hull_xf, "name": "Hull (ghost)"}],
-		"size": reach * 0.9, "note": "%d rooms: %s" % [(out["rooms"] as Array).size(), ", ".join((out["rooms"] as Array).map(func(r): return str(r[0])))]}
+		{"mesh": hull_mesh, "material": _ghost, "xform": hull_xf, "name": "Hull (ghost)", "locked": true, "see_through": true, "in_game": "hull:" + emp}],
+		"size": reach * 0.9, "eye": [Vector3(0, float(args[3]) + 1.65, float(args[4]) - 0.8), Vector3(0, -0.05, -1)],   # (in its boarding bay, looking forward)
+		"lights": (out["rooms"] as Array).map(func(r): return [Vector3(0, float(args[3]) + 2.3, (float(r[1]) + float(r[2])) * 0.5), maxf(float(r[2]) - float(r[1]), 6.0), 1.3,
+			Color(1.0, 0.86, 0.68) if r[0] != "Bridge" else Color(0.85, 0.92, 1.0)]),   # (a lamp a room, as CosmosNpcInterior lights them)
+		"note": "%d rooms: %s" % [(out["rooms"] as Array).size(), ", ".join((out["rooms"] as Array).map(func(r): return str(r[0])))]}
 
 
 static func _dungeon(s: GDScript, c: Dictionary) -> Dictionary:
@@ -538,7 +565,11 @@ static func _dungeon(s: GDScript, c: Dictionary) -> Dictionary:
 	var rocks: PackedFloat32Array = d.get("rocks", PackedFloat32Array())
 	if rocks.size() >= 12:
 		sf.append({"arrays": bake(CosmosPlanet.rock_mesh(), rocks), "material": func(): return CosmosStation._mat(Color(0.3, 0.26, 0.22), 0.0, 0.92), "name": "Boulders"})
-	return {"surfaces": sf, "size": CosmosDungeon.CELL * 3.0, "note": "%d rooms, %d torches" % [(d["rooms"] as Array).size(), (d["lights"] as Array).size()]}
+	var first: Rect2 = (d["rooms"] as Array)[0][0] if not (d["rooms"] as Array).is_empty() else Rect2()
+	var lights: Array = []
+	for lp: Vector3 in d.get("lights", []):   # (its torches' light - CosmosDungeon's: all of them here)
+		lights.append([lp, 12.0, 4.0, Color(1.0, 0.62, 0.3)])
+	return {"surfaces": sf, "size": CosmosDungeon.CELL * 3.0, "lights": lights, "eye": [Vector3(first.get_center().x, 1.7, first.get_center().y), Vector3(1, -0.05, 0)], "note": "%d rooms, %d torches" % [(d["rooms"] as Array).size(), (d["lights"] as Array).size()]}
 
 
 # --- Planets ----------------------------------------------------------------------------

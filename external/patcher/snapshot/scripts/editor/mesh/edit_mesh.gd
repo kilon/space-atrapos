@@ -1594,6 +1594,52 @@ func extrude(tsel: PackedByteArray) -> PackedInt32Array:
 	return out
 
 
+## Extrudes edges `eids` (as Blender's, edges selected): each a copy of it - its points copied (shared where the
+## edges meet, so a run of edges stays one strip) - joined to it by a new quad, wound as the face beside the edge.
+## Returns the new points (where the original ones are - then moved).
+func extrude_edges(eids: PackedInt32Array) -> PackedInt32Array:
+	var np := {}   # point -> its copy
+	var next := face_n
+	var touched := {}
+	for e in eids:
+		if e < 0 or e >= edge_count() or edge_tn[e] == 0:
+			continue
+		var t := edge_tris[e * 2]
+		var a := edges[e * 2]
+		var b := edges[e * 2 + 1]
+		var along := false   # (a -> b the way the face beside it runs: the new face runs b -> a)
+		for k in 3:
+			if tris[t * 3 + k] == a and tris[t * 3 + (k + 1) % 3] == b:
+				along = true
+		if not along:
+			var x := a
+			a = b
+			b = x
+		for q in [a, b]:
+			if not np.has(q):
+				np[q] = points.size()
+				points.append(points[q])
+		var s: Surf = surfs[tri_surf[t]]
+		var va := _vert_at(t, a)
+		var vb := _vert_at(t, b)
+		if va < 0 or vb < 0:
+			continue
+		var wa := s.copy_vertex(va, a)
+		var wb := s.copy_vertex(vb, b)
+		var wa2 := s.copy_vertex(va, np[a])
+		var wb2 := s.copy_vertex(vb, np[b])
+		s.idx.append_array(PackedInt32Array([wb, wa, wa2, wb, wa2, wb2]))
+		if s.face.size() == (s.idx.size() - 6) / 3:
+			s.face.append(next)
+			s.face.append(next)
+		next += 1
+		touched[tri_surf[t]] = true
+	for si in touched:
+		(surfs[si] as Surf).recalc_normals()
+	derive()
+	return PackedInt32Array(np.values())
+
+
 ## Subdivides triangles `tsel`: each into four at its edges' middles (the
 ## triangles beside them split to match - no cracks). Returns the points of
 ## the new, smaller triangles.
@@ -2650,7 +2696,10 @@ static func make_triangle_mesh(pts: PackedVector3Array, tr: PackedInt32Array) ->
 # face, by the joins go too. A face made again is its outline without the points gone,
 # triangulated (its corners keep their vertices: UVs, normals, weights). Only the faces
 # changed are patched. {"ok", "why", "keep": an edge (point pair) on each face made}.
-func dissolve(pts: PackedInt32Array, eds: PackedInt32Array, tsel: PackedByteArray) -> Dictionary:
+## `chain` (as Blender's Dissolve Edges): an end of a dissolved edge left joining only two edges goes - those
+## two edges made one - however they turn (else only in a straight run); one joining three or more stays, and
+## its edges. The caller tries again without it if a face would be left with too few corners.
+func dissolve(pts: PackedInt32Array, eds: PackedInt32Array, tsel: PackedByteArray, chain := false) -> Dictionary:
 	var parent := {}   # face -> the face it's joined to (only the faces touched)
 	var seed := {}     # face -> one of its triangles
 	var cand := {}
@@ -2716,7 +2765,7 @@ func dissolve(pts: PackedInt32Array, eds: PackedInt32Array, tsel: PackedByteArra
 		if rem.has(p):
 			continue
 		var vis := _shown_at(p, parent)
-		if vis.is_empty() or (straight.has(p) and vis.size() == 2 and _straight(p, vis[0], vis[1])):
+		if vis.is_empty() or (straight.has(p) and vis.size() == 2 and (chain or _straight(p, vis[0], vis[1]))):
 			rem[p] = true
 	# the faces to make: those joined, and those a point goes from
 	for p in rem:

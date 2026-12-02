@@ -8,11 +8,11 @@ func test_ecurve_objects() -> void:
 	var ed := await _editor()
 	var ct = ed.curve_tools
 	ed.new_model(true)
-	# a plain mesh solid (a box part) made an ECurve solid in the background: its edges traced
+	# a plain mesh solid (a box part) made an ECurve object in the background: its edges traced
 	var bx: MeshInstance3D = ed.add_primitive("box")
 	check(not bx.has_meta("curve_solid"), "a plain mesh to start with")
 	await _convert_and_wait(ct, bx)
-	check(bx.has_meta("curve_solid"), "made an ECurve solid (%s)" % bx.get_meta("ecurve_failed", ""))
+	check(bx.has_meta("curve_solid"), "made an ECurve object (%s)" % bx.get_meta("ecurve_failed", ""))
 	if bx.has_meta("curve_solid"):
 		var spec: Dictionary = bx.get_meta("curve_solid")
 		check(str(spec["kind"]) == "edges" and (spec["ids"] as Array).size() >= 6, "its edges: curves (%d)" % (spec["ids"] as Array).size())
@@ -115,7 +115,7 @@ func test_auto_join_after_converting() -> void:
 		return
 	var p: MeshInstance3D = ed.parts()[0]
 	var sp: Dictionary = p.get_meta("curve_solid")
-	check(str(sp["kind"]) == "edges" and int(sp.get("joined", 0)) == 2, "an ECurve solid made of both")
+	check(str(sp["kind"]) == "edges" and int(sp.get("joined", 0)) == 2, "an ECurve object made of both")
 	check_eq((sp["ids"] as Array).size(), 3, "three edges: the bottom, the top, the shared one once")
 	# no gap: the only open sides are the tube's two ends
 	var EN: GDScript = load("res://scripts/editor/mesh/edge_net.gd")
@@ -200,12 +200,12 @@ func test_ecurve_solid_bones() -> void:
 	check(ed.open_now("res://art/pirate_3d/pirate.glb"), "the pirate opens")
 	var p: MeshInstance3D = ct.add_curve_primitive("box", Vector3(0, 1.2, 0))
 	ed.select_part(p)
-	check(p.has_meta("curve_solid") and str((p.get_meta("curve_solid") as Dictionary).get("bone", "")) == "auto", "added to a character: associated with its bones at once, still an ECurve solid")
+	check(p.has_meta("curve_solid") and str((p.get_meta("curve_solid") as Dictionary).get("bone", "")) == "auto", "added to a character: associated with its bones at once, still an ECurve object")
 	var sp0: Dictionary = (p.get_meta("curve_solid") as Dictionary).duplicate()
 	sp0.erase("bone")
 	p.set_meta("curve_solid", sp0)
 	check(ed.bind_part(p), "bound")
-	check(str((p.get_meta("curve_solid") as Dictionary).get("bone", "")) == "auto", "an ECurve solid: associated with its nearest bones, kept with its recipe")
+	check(str((p.get_meta("curve_solid") as Dictionary).get("bone", "")) == "auto", "an ECurve object: associated with its nearest bones, kept with its recipe")
 	check(p.skin == null and p.has_meta("curve_solid"), "its mesh still its own (edits stay free)")
 	ed.undo()
 	check(not (p.get_meta("curve_solid") as Dictionary).has("bone"), "undo: not associated")
@@ -411,7 +411,7 @@ func test_ecurve_object_not_stored_twice() -> void:
 	var ct = ed.curve_tools
 	ed.new_model(true)
 	var p: MeshInstance3D = ct.add_curve_primitive("box")
-	check(p.has_meta("curve_solid"), "an ECurve solid already")
+	check(p.has_meta("curve_solid"), "an ECurve object already")
 	ct.convert_parts([p], {"kind": "drop", "path": "res://art/player_3d/player.glb", "group": p.get_parent()})
 	check((ct.get_meta("convert_batches", []) as Array).is_empty(), "nothing to convert: nothing stored again (no new variant)")
 	check(not ct._converting(), "and nothing queued")
@@ -587,13 +587,25 @@ func test_knife_cuts_a_new_edge() -> void:
 	var res2: Dictionary = ct.knife_apply_to(bx, [{"pos": Vector3(b.position.x, y2, z), "eye": Vector3(0, y2, z + 3.0)}, {"pos": Vector3(b.end.x, y2, z), "eye": Vector3(0, y2, z + 3.0)}])
 	check(not res2.has("error") and ((bx.get_meta("curve_solid") as Dictionary)["mesh"]["v"] as Array).size() / 3 > nv0, "a cut across faces: new vertices along it (%s)" % res2.get("error", ""))
 	check(absf(Shapes.volume(bx.mesh) - 1.0) < 0.05, "the shape kept")
-	# the tool: K starts it, Esc stops it
+	# the tool: K starts it - in Edit mode only - Esc stops it; leaving Edit mode stops it too
 	var kk := InputEventKey.new()
 	kk.keycode = KEY_K
 	kk.pressed = true
+	ed.select_part(bx)
+	if ct.ec_edit:
+		ct.set_edit_mode(false)
+	ct.key(kk)
+	check(not ct.has_meta("knife"), "K in Object mode: no knife")
+	check(not ct.knife_item()[5], "nor in the menu")
+	ct.set_edit_mode(true)
+	check(ct.ec_edit, "Tab: Edit mode")
 	check(ct.key(kk) and ct.has_meta("knife"), "K: the knife")
 	kk.keycode = KEY_ESCAPE
 	check(ct.key(kk) and not ct.has_meta("knife"), "Esc: stopped")
+	kk.keycode = KEY_K
+	ct.key(kk)
+	ct.set_edit_mode(false)
+	check(not ct.has_meta("knife"), "back to Object mode: the knife stopped")
 	await _done(ed)
 
 

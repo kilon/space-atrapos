@@ -39,7 +39,7 @@ extends Node
 ## speed, hot reload on / off.
 
 const PORT := 6070
-var watch_dirs := _tree_of(["res://scripts", "res://shaders"]) + ["res://data", "res://data/sprites", "res://data/docs/shots"]
+var watch_dirs := _tree_of(["res://scripts", "res://shaders"]) + ["res://data", "res://data/sprites"]
 ## Reference sheets the pieces are cut from (external/images is outside the game):
 ## a changed one is cut again (tools/extract_sprites.py, on a thread) - its new
 ## pieces then come in through data/sprites like any changed picture.

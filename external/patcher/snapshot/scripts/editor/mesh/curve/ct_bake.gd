@@ -208,7 +208,7 @@ func can_bake(p: MeshInstance3D) -> bool:
 ## few points as keep its shape. The curves are the solid's edges: move a point and that edge of the
 ## mesh moves, the faces at it follow; a corner shared by edges moves with all of them. Its old curves
 ## and the solids baked in go. One undo step.
-func bake_edges(p: MeshInstance3D = null) -> bool:
+func bake_edges(p: MeshInstance3D = null, guides := [], alone := false) -> bool:
 	if p == null:
 		p = ed.part
 	if p == null or not is_instance_valid(p) or not p.has_meta("curve_solid") or p.mesh == null:
@@ -219,7 +219,7 @@ func bake_edges(p: MeshInstance3D = null) -> bool:
 	var m: ArrayMesh = p.mesh
 	var box := m.get_aabb()
 	var merged := []
-	for q: MeshInstance3D in ed.parts():
+	for q: MeshInstance3D in ([] if alone else ed.parts()):   # (`alone`: none joined in - a primitive's own edges)
 		if q == p or not q.has_meta("curve_solid") or not q.is_visible_in_tree() or q.mesh == null:
 			continue
 		var rel := p.global_transform.affine_inverse() * q.global_transform
@@ -243,6 +243,8 @@ func bake_edges(p: MeshInstance3D = null) -> bool:
 		base.surface_set_material(si, p.mesh.surface_get_material(mini(si, p.mesh.get_surface_count() - 1)))
 	var EN: GDScript = load("res://scripts/editor/mesh/edge_net.gd")
 	var net: Dictionary = EN.trace(base)
+	if not guides.is_empty():
+		net["chains"] = EN.tidy_chains((net["chains"] as Array) + guides)   # (lines drawn over its smooth walls too - each an edge)
 	if (net["chains"] as Array).is_empty():
 		ed._say("Bake: no curves to make edges of.")
 		return false
@@ -356,6 +358,9 @@ func bake_edges(p: MeshInstance3D = null) -> bool:
 		core["dense"] = 3   # (quads: its settles even it out without regridding or turning diagonals)
 	if rm.has("axis"):
 		core["up"] = rm["axis"]   # (the way it stands - its walls along it)
+	for key in ["bone", "bone_name"]:
+		if spec.has(key):
+			core[key] = spec[key]   # (associated with bones: still, baked)
 	curves = kept
 	sel = []
 	var after := _state()
@@ -364,7 +369,8 @@ func bake_edges(p: MeshInstance3D = null) -> bool:
 		out.append([q, q.get_parent(), q.get_index()])
 	_bake_set(p, after, core, new_name, out, true)
 	ed._push("Bake solid", _bake_set.bind(p, before, spec, old_name, out, false), _bake_set.bind(p, after, core, new_name, out, true))
-	auto_join([], true, [p])   # (other solids meeting it along an edge: joined to it - a step of its own)
+	if not alone:
+		auto_join([], true, [p])   # (other solids meeting it along an edge: joined to it - a step of its own)
 	if gridded:
 		set_meta("remesh_after", p)
 	ed._say("Baked: one solid, %d edges%s." % [ids.size(), (" - %d solid%s touching it joined in" % [merged.size(), "" if merged.size() == 1 else "s"]) if not merged.is_empty() else ""])

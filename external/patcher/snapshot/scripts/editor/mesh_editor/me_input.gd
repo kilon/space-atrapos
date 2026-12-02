@@ -143,6 +143,24 @@ func _hover(at: Vector2) -> void:
 	_hovering = false
 
 
+## (Each frame) The view panned, turned or zoomed: in Edit mode the area lit under the mouse (its wireframe
+## and points) and the knife's coming cut worked out again for where the mouse now is over the model.
+func _view_moved() -> void:
+	if view == null or view.cam == null:
+		return
+	var c: Camera3D = view.cam
+	var sig := hash([c.global_transform, c.size, c.fov, c.projection, view.size])
+	if sig == int(get_meta("cam_sig", 0)):
+		return
+	set_meta("cam_sig", sig)
+	if mode != "edit" or em == null:
+		return
+	if not knife.is_empty():
+		_knife_show(_mouse)
+	elif _drag == "" and xf.is_empty():
+		_hover_due = true
+
+
 const HOVER_PX := 110.0
 var _hover_ms := 0
 var _hover_due := false
@@ -425,7 +443,9 @@ func _view_input(e: InputEvent) -> void:
 	var mm := e as InputEventMouseMotion
 	if mm:
 		_mouse = mm.position
-		if _drag == "orbit":
+		if _drag == "fly":
+			view.orbit(mm.relative, view.cam.global_position)   # (flying: the mouse turns your head where you are)
+		elif _drag == "orbit":
 			view.orbit(mm.relative, _orbit_pivot())
 		elif _drag == "pan":
 			if _pan_depth == 0.0:
@@ -473,6 +493,11 @@ func _view_input(e: InputEvent) -> void:
 		if not mb.pressed:
 			return
 		var up := mb.button_index == MOUSE_BUTTON_WHEEL_UP
+		if _drag == "fly" or (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and _rpress.x >= 0):
+			fly_speed = _fly_speed() * (1.25 if up else 0.8)   # (flying: the wheel sets how fast)
+			_say("Flying at %.1f m/s - the wheel: faster or slower; Shift: four times as fast." % fly_speed)
+			_show_fly_speed()
+			return
 		if not xf.is_empty() and prop_on and mode == "edit":
 			set_radius(prop_radius * (1.0 / 1.15 if up else 1.15))
 		else:
@@ -497,8 +522,9 @@ func _view_input(e: InputEvent) -> void:
 				_cancel_xf()
 				return
 			_rpress = mb.position
+			get_viewport().gui_release_focus()   # (the keys are the view's while it's held: W A S D Q E R F fly - not typed into a field)
 		else:
-			if _drag == "pan":
+			if _drag == "pan" or _drag == "fly":
 				_drag = ""
 			elif _rpress.x >= 0:
 				menu(mb.position)
@@ -1070,6 +1096,9 @@ func mesh_menu_groups(as_mode: String) -> Array:
 			["eye_off" if has and part.visible else "eye", "Hide / show solid", "", "Hides the solid in the view (or shows it again).", func():
 				part.visible = not part.visible; _place_ghosts(); _fill_parts(); view.request(), has],
 			["delete", "Delete solid", "X / Delete", "Removes the solid.", delete_part, has],
+			["m_edit", "Edit mesh", "Tab", "The mesh object's vertices, edges and faces (1 / 2 / 3): extrude, inset, knife, loop cut, bevel...", func(): curve_tools.set_edit_mode(true), is_mesh_object(part)],
+			["m_to_mesh", "Convert to mesh", "", "The ECurve object made a mesh object: it stops following its edges - Tab edits it as a mesh. Undo brings the link back.", func(): curve_tools.unlink_part(), has and part.has_meta("curve_solid")],
+			["m_to_ecurve", "Convert to ECurve object", "", "The mesh object made an ECurve object: its edges traced into curves (in the background).", func(): curve_tools.make_ecurve(), is_mesh_object(part)],
 			["m_bind_auto", "Auto-bind to the skeleton", "", "Skins the solid to the character's skeleton: each vertex to its nearest bones - it moves with the animations.", func(): bind_part(), has and _can_bind()],
 			["m_bind_bone", "Bind to bone", "", "Skins the whole solid to one bone (the one picked in the panel, else the nearest) - it moves rigidly with it.", func(): bind_part(null, _picked_bind()), has and _can_bind()],
 			["unlock", "Unbind", "", "Lets the solid go of the skeleton: it stays where it's drawn now and no longer animates.", func(): unbind_part(), has and part.has_meta("bound_part")],
@@ -1152,25 +1181,44 @@ func mesh_menu_groups(as_mode: String) -> Array:
 ## One page of the right-click menu (`page`: "mesh" or "curve"): its groups of icon buttons, each its own
 ## icon, a thin line between groups.
 func _menu_page(box: VBoxContainer, groups: Array, page := "mesh") -> void:
-	# (one flowing row: the groups side by side, a thin line between)
-	var row := HFlowContainer.new()
-	row.custom_minimum_size.x = 10 * 40
-	row.add_theme_constant_override("h_separation", 4)
-	row.add_theme_constant_override("v_separation", 4)
-	box.add_child(row)
 	# (only what can be done now: tools that can't run here aren't shown at all)
-	var live := []
+	var items := []
 	for g in groups:
-		var on: Array = (g as Array).filter(func(it): return bool(it[5]))
-		if not on.is_empty():
-			live.append(on)
-	groups = live
-	for gi in groups.size():
-		if gi > 0 and not (groups[gi] as Array).is_empty():
-			var vs := VSeparator.new()
-			vs.custom_minimum_size = Vector2(6, 36)
-			row.add_child(vs)
-		for it in groups[gi]:
+		for it in g:
+			if bool(it[5]):
+				items.append(it)
+	# (sorted into categories of operations - MENU_CATS, by the tool's name - each a row: its name, its icons)
+	var by_cat := {}
+	for it in items:
+		var c := menu_cat(str(it[1]))
+		if not by_cat.has(c):
+			by_cat[c] = []
+		(by_cat[c] as Array).append(it)
+	var order: Array = MENU_CATS.map(func(e): return e[0]) + ["Other"]
+	var grid := GridContainer.new()
+	grid.name = "Categories"
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 4)
+	box.add_child(grid)
+	for c in order:
+		if not by_cat.has(c):
+			continue
+		var l := Label.new()
+		l.name = "Cat_" + str(c).validate_node_name()
+		l.text = c
+		l.add_theme_font_size_override("font_size", 14)
+		l.modulate = Color(1, 1, 1, 0.65)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		l.custom_minimum_size.y = 36
+		grid.add_child(l)
+		var row := HFlowContainer.new()
+		row.custom_minimum_size.x = 8 * 40
+		row.add_theme_constant_override("h_separation", 4)
+		row.add_theme_constant_override("v_separation", 4)
+		grid.add_child(row)
+		for it in by_cat[c]:
 			var cb: Callable = it[4]
 			var b := Button.new()
 			b.icon = EditorIcons.get_icon(it[0])
@@ -1185,6 +1233,33 @@ func _menu_page(box: VBoxContainer, groups: Array, page := "mesh") -> void:
 				_menu_close(_menu)   # (folds shut as the tool starts)
 				cb.call())
 			row.add_child(b)
+
+
+## The right-click menu's categories of operations, in order: [name, the tools' names in it (a name matches by its
+## start)]. A tool in none: "Other".
+const MENU_CATS := [
+	["Select", ["Object mode", "Edit mesh", "Auto select", "Vertex select", "Edge select", "Face select", "Select", "Invert selection", "Material island"]],
+	["Transform", ["Move", "Turn", "Scale", "Smart axis move", "Perspective move", "Show the gizmo", "Hide the gizmo"]],
+	["Add", ["Add ", "Line", "Spline", "Circle", "Arc", "Rectangle", "Polygon", "Duplicate"]],
+	["Extrude & cut", ["Extrude", "Push / pull", "Inset", "Knife", "Loop cut", "Subdivide", "Unsubdivide", "Fillet", "Offset edge", "Bridge edge", "Connect vertices", "Revolve", "Loft", "Sweep", "Pipe", "Fill"]],
+	["Merge & delete", ["Merge", "Auto merge", "Auto join", "Join edges", "Separate vertices", "Dissolve", "Delete"]],
+	["Booleans", ["Union", "Difference", "Intersection", "Slice", "Subtract edges", "Intersect edges"]],
+	["Shape", ["Spherize", "Curve deform", "Flatten", "Smooth vertex", "Sharp vertex", "Manual vertex", "Simplify edge", "Reverse edge", "Close / open", "Radial array"]],
+	["Normals", ["Flip normals", "Recalculate normals"]],
+	["Symmetry", ["Symmetry", "Symmetrize", "Mirror", "Apply the mirror", "Proportional editing", "Falloff", "Connected only"]],
+	["Rig", ["T-pose", "Hide weapons", "Show weapons", "Auto-bind", "Bind to bone", "Unbind", "Solid from bone", "Solids from"]],
+	["Solid", ["Rename", "Hide / show", "Make ", "Convert", "Bake", "Remesh"]],
+	["View", ["Frame", "Front view", "Side view", "Top view", "Perspective / orthographic", "Show triangles", "Show faces"]],
+]
+
+
+## The category (MENU_CATS) a tool named `name` is in.
+static func menu_cat(name: String) -> String:
+	for e in MENU_CATS:
+		for k: String in e[1]:
+			if name.begins_with(k):
+				return e[0]
+	return "Other"
 
 
 ## The menu kept inside the window, by its real size.
@@ -1250,9 +1325,58 @@ func set_radius(r: float) -> void:
 		_xf_update()
 
 
+## Flying through the scene: the right button held in the view, W / S forward and back, A / D left and right,
+## E or R up, Q or F down (as the ship's thrusters), Shift four times as fast; the mouse turns your head, the
+## wheel sets the speed. (A right drag without them: a pan, as ever; a right click: the menu.)
+const FLY_KEYS := [KEY_W, KEY_A, KEY_S, KEY_D, KEY_Q, KEY_E, KEY_R, KEY_F]
+var fly_speed := -1.0   # m/s (-1: from how far the view is from what it looks at)
+
+
+## The flying speed shown in the view (top, in the middle) - as fast as you go now (Shift: four times).
+func _show_fly_speed() -> void:
+	var sp := _fly_speed() * (4.0 if Input.is_key_pressed(KEY_SHIFT) else 1.0)
+	var t := "Flying  %s m/s%s   ·   wheel: speed" % [("%.1f" % sp) if sp < 100.0 else ("%d" % roundi(sp)), "  (Shift ×4)" if Input.is_key_pressed(KEY_SHIFT) else ""]
+	if view.fly_text != t:
+		view.fly_text = t
+		view.queue_redraw()
+
+
+func _fly_speed() -> float:
+	return fly_speed if fly_speed > 0.0 else clampf(view.dist * 0.8, 1.5, 400.0)
+
+
+## (Each frame - mesh_editor.gd's _process) The flight, while the right button's held and its keys are.
+func fly_step(dt: float) -> void:
+	if view == null or not is_visible_in_tree():
+		return
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or not (_rpress.x >= 0 or _drag == "pan" or _drag == "fly"):
+		if _drag == "fly":
+			_drag = ""
+		if view.fly_text != "":
+			view.fly_text = ""   # (let go: the speed's badge gone)
+			view.queue_redraw()
+		return
+	var mv := Vector3(float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A)),
+		float(Input.is_key_pressed(KEY_E) or Input.is_key_pressed(KEY_R)) - float(Input.is_key_pressed(KEY_Q) or Input.is_key_pressed(KEY_F)),
+		float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W)))
+	if mv == Vector3.ZERO:
+		return
+	if _drag != "fly":
+		_drag = "fly"
+		_rpress = Vector2(-1, -1)   # (no menu when it's let go)
+	_show_fly_speed()
+	var b := view.cam.global_basis
+	var step := (b.x * mv.x + b.z * mv.z).normalized() * Vector2(mv.x, mv.z).length() + Vector3.UP * mv.y
+	view.target += step.normalized() * _fly_speed() * (4.0 if Input.is_key_pressed(KEY_SHIFT) else 1.0) * minf(dt, 0.05)
+	view.update_camera()
+
+
 func _unhandled_key_input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if k == null or not k.pressed or not is_visible_in_tree():
+		return
+	if k.keycode in FLY_KEYS and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and (_rpress.x >= 0 or _drag == "pan" or _drag == "fly"):
+		get_viewport().set_input_as_handled()   # (flying: the keys are the flight's, not the shortcuts')
 		return
 	var f := get_viewport().gui_get_focus_owner()
 	if f is LineEdit or f is TextEdit:
@@ -1348,8 +1472,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 				else:
 					handled = false
 			KEY_K:
-				if mode == "edit":
-					begin_knife(k.shift_pressed)
+				if mode == "edit" or is_mesh_object(part):
+					begin_knife(k.shift_pressed)   # (a mesh object in Object mode: says Tab first)
 				else:
 					handled = false
 			KEY_G: begin_transform("G")
@@ -1362,8 +1486,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			KEY_1, KEY_2, KEY_3, KEY_4:
 				if curve_tools.ec_edit:
 					curve_tools.set_edit_kind(kc - KEY_1)
-				elif mode == "edit":
-					set_kind(kc - KEY_1)
+				elif mode == "edit" or is_mesh_object(part):
+					curve_tools.set_edit_kind(kc - KEY_1)   # (a mesh object's Edit mode - into it first)
 				else:
 					handled = false
 			KEY_L:
@@ -1494,7 +1618,7 @@ func _sync_gizmo() -> void:
 
 ## The selected part outlined (amber; in edit mode fainter - its points and faces are the selection there).
 func _outline_part() -> void:
-	var want: MeshInstance3D = part if part and is_instance_valid(part) and part.is_inside_tree() else null
+	var want: MeshInstance3D = part if part and is_instance_valid(part) and part.is_inside_tree() and not part.has_meta("gen_locked") else null
 	if _outlined == want and (want == null or want.get_meta("outline_mode", "") == mode):
 		_outline_others()
 		return

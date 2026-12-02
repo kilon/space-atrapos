@@ -201,7 +201,7 @@ func _lost() -> void:
 ## The base's parts taken out (a new build's coming in their place): what you put in its collection
 ## (a solid, an edge's - anything not the generator's) moved out to the scene first, kept.
 func clear() -> void:
-	clearing.emit()   # (the build's ECurve solids let go first - your edits to them kept: MorpheasModel)
+	clearing.emit()   # (the build's ECurve objects let go first - your edits to them kept: MorpheasModel)
 	if not is_instance_valid(root) or root.is_queued_for_deletion():
 		_lost()
 		return
@@ -271,9 +271,22 @@ func show_result(r: Dictionary, frame_it: bool) -> void:
 			_queue.append({"sf": sf, "si": si, "piece": pc, "off": off})
 			off += int(pc.get("tris", 0))
 		si += 1
+	for l: Array in r.get("lights", []):   # (an interior's lamps, as the game lights it: seen here and in a preview of it)
+		var o := OmniLight3D.new()
+		o.name = "Lamp"
+		o.position = l[0]
+		o.omni_range = float(l[1])
+		o.light_energy = float(l[2])
+		o.light_color = l[3]
+		o.omni_attenuation = 0.9
+		o.shadow_enabled = false
+		o.set_meta(PART_META, true)
+		root.add_child(o)
 	radius = maxf(float(r.get("size", 0.0)), 0.5)
 	if frame_it:
 		frame(radius)
+		if r.get("eye") is Array and ev != null:
+			stand_in(r["eye"][0], r["eye"][1])   # (an interior: you inside it, looking round from there)
 	if _queue.is_empty():
 		_done_showing()
 
@@ -343,7 +356,7 @@ func _add_piece(q: Dictionary) -> void:
 	mi.name = _unique(str(sf.get("name", "Surface")).replace(" ", "_").replace(".", "_").validate_node_name())
 	mi.material_override = sf["_mat"]
 	if sf.has("ecurve") and (sf.get("pieces", []) as Array).size() <= 1:
-		mi.set_meta(ECurveKit.META, sf["ecurve"])   # (a generator's ECurve solid: MorpheasModel.link_ecurves makes it live)
+		mi.set_meta(ECurveKit.META, sf["ecurve"])   # (a generator's ECurve object: MorpheasModel.link_ecurves makes it live)
 	if sf.get("xform") is Transform3D:   # (placed: a part of a node-built asset - MorpheasAdaptersWorld.harvest)
 		mi.transform = (sf["xform"] as Transform3D) * mi.transform
 	var drawn: GeometryInstance3D = mi
@@ -372,6 +385,13 @@ func _add_piece(q: Dictionary) -> void:
 	mi.set_meta("morpheas_surface", int(q["si"]))
 	mi.set_meta("morpheas_mat_key", Recipes.mat_kind(sf.get("material", "plain")))   # (its kind: found again after a reroll - Recipes.match_paths)
 	mi.set_meta(PART_META, true)
+	if sf.get("locked", false):
+		mi.set_meta("no_select", true)   # (a part to see, not to pick - an insides' hull: ECurves' "not selectable", undone in the overview)
+		mi.set_meta("gen_locked", true)   # (locked by its generator: never in a selection, never outlined - not "kept" as one you locked is)
+	if sf.has("in_game"):
+		mi.set_meta("in_game_material", MorpheasAdapters.material(sf["in_game"]))   # (in a preview in the game: drawn as the game draws it - an insides' hull solid, not a ghost)
+	if sf.get("see_through", false):
+		mi.set_meta("see_through", true)   # (a ghost: it hides nothing behind it - ECurves' points and edges inside it can be picked)
 	root.add_child(mi)
 	if sf.get("skinned", false) and not _skin_to.is_empty() and is_instance_valid(_skin_to["sk"]):
 		mi.skeleton = mi.get_path_to(_skin_to["sk"])   # (bound to the build's skeleton: it moves with its rig)
@@ -891,6 +911,33 @@ func pick(at: Vector2) -> Dictionary:
 # --- The camera ------------------------------------------------------------------------
 
 ## ECurves' camera framing the base (`r` > 0: that radius about its centre).
+## The camera put inside what's built (an interior): standing at `at` (the build's own space), looking `look` -
+## orbiting turns you round where you stand, the wheel walks you in and out, a pan steps you sideways.
+func stand_in(at: Vector3, look: Vector3) -> void:
+	var l := look.normalized()
+	ev.target = root.global_transform * at
+	ev.dist = 0.05
+	ev.yaw = atan2(-l.x, -l.z)
+	ev.pitch = asin(clampf(l.y, -1.0, 1.0))
+	ev.min_far = maxf(100.0, radius * 4.0)   # (the far end of a big hall not cut off)
+	_grid_inside(true)
+	ev.update_camera()
+
+
+## The editor's floor grid hidden while you stand inside (it would cut through the rooms at its height), back after.
+func _grid_inside(inside: bool) -> void:
+	var g: Node3D = ev.grid_mi if ev.grid_mi != null and is_instance_valid(ev.grid_mi) else ev.sv.get_node_or_null("Grid") as Node3D
+	if g == null:
+		return
+	if inside:
+		if g.visible:
+			g.visible = false
+			g.set_meta("hidden_inside", true)
+	elif g.has_meta("hidden_inside"):
+		g.remove_meta("hidden_inside")
+		g.visible = true
+
+
 func frame(r := -1.0) -> void:
 	if ev == null:
 		return
@@ -900,6 +947,8 @@ func frame(r := -1.0) -> void:
 	var c := b.get_center() if b.size != Vector3.ZERO else Vector3.ZERO
 	if b.size != Vector3.ZERO and r <= 0.0:
 		radius = b.size.length() * 0.5
+	_grid_inside(false)
+	ev.min_far = 100.0
 	ev.target = c
 	ev.dist = clampf(radius / tan(deg_to_rad(cam.fov * 0.5)) * 1.1, 0.3, 50000.0)
 	ev.update_camera()

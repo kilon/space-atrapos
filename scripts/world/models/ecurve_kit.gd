@@ -1,6 +1,6 @@
 class_name ECurveKit
 extends RefCounted
-## Generators building ECurve solids: a look's code draws curves (ECurves' own data - circles, outlines, lines)
+## Generators building ECurve objects: a look's code draws curves (ECurves' own data - circles, outlines, lines)
 ## and makes solids of them (extrude, revolve, loft, pipe, sweep, fill - ECurves' own builders, so a solid's mesh
 ## here is the very mesh ECurves makes of it), each a MeshInstance3D carrying its recipe (meta "ecurve"). In the
 ## game it's just its mesh; in Morpheas the build's curves join ECurves' scene - its solids are live, their edges

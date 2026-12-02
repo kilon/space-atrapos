@@ -31,14 +31,40 @@ func unlink_part() -> void:
 		return
 	var key: String = p.get_meta("curve_solid_key", "")
 	p.remove_meta("curve_solid")
-	ed._push("Make plain mesh", func():
+	p.set_meta(ed.MESH_OBJECT, true)
+	ed._push("Convert to mesh", func():
 		p.set_meta("curve_solid", old)
 		p.set_meta("curve_solid_key", key)
+		p.remove_meta(ed.MESH_OBJECT)
 		_refresh_panel(), func():
 		p.remove_meta("curve_solid")
+		p.set_meta(ed.MESH_OBJECT, true)
 		_refresh_panel())
-	ed._say("%s is a plain mesh now: its edges no longer change it." % p.name)
+	ed._say("%s is a mesh object now: its edges no longer change it - Tab edits its vertices, edges and faces as a mesh." % p.name)
 	_refresh_panel()
+
+
+## The right-click menu's Convert to mesh for ECurve object `p`: unlink_part on it.
+func convert_item(p: MeshInstance3D) -> Array:
+	return ["m_to_mesh", "Convert to mesh", "", "The ECurve object made a mesh object: it stops following its edges - Tab edits its vertices,\nedges and faces as a mesh (extrude, inset, knife, loop cut...). Undo brings the link back.",
+		func():
+			ed.select_part(p)
+			unlink_part(), p != null and is_instance_valid(p) and p.has_meta("curve_solid")]
+
+
+## Mesh object `p` (none: the selected one) made an ECurve object: its edges traced into curves, in the
+## background (as an imported model's are) - then Tab edits it by its edges.
+func make_ecurve(p: MeshInstance3D = null) -> void:
+	if p == null:
+		p = ed.part
+	if not ed.is_mesh_object(p):
+		return
+	if ed.mode == "edit":
+		ed._leave_edit(true)
+	p.remove_meta(ed.MESH_OBJECT)
+	p.remove_meta("ecurve_failed")
+	convert_parts([p])
+	ed._say("%s: being made an ECurve object (its edges traced into curves)..." % p.name)
 
 
 ## The selected solid's curves picked (to reshape them).
@@ -523,7 +549,7 @@ func build_solid_box(box: VBoxContainer) -> void:
 	sb.add_theme_constant_override("h_separation", 2)
 	sb.add_child(ed._small("Pick its edges", EditorIcons.tip("Pick its edges", "", "Picks the edges this solid is made from: drag their vertices and the solid follows."), pick_part_curves))
 	sb.add_child(ed._small("Bake", EditorIcons.tip("Bake", "", "Its tools (the solids cut from it, joined to it, in common with it) and its edges worked out\ninto new edges on its surfaces - the outlines they make together, a set for each level. The tools\nand their edges go; reshape the new ones and the solid follows. A tool not touching it stays live."), _bake_btn))
-	sb.add_child(ed._small("Make plain mesh", EditorIcons.tip("Make plain mesh", "", "The solid stops following its edges: a plain mesh from now on (editing its mesh, or a\nboolean, does this too). Undo brings the link back."), unlink_part))
+	sb.add_child(ed._small("Convert to mesh", EditorIcons.tip("Convert to mesh", "", "The solid stops following its edges: a mesh object from now on - Tab edits its vertices,\nedges and faces as a mesh (editing its mesh, or a boolean with a mesh, does this too). Undo brings the link back."), unlink_part))
 	var neg: Button = ed._small("Negative", EditorIcons.tip("Negative", "", "Solids are positive (they add) unless you say so: this one made negative - cut from the solid\nit's in, live (both made from edges: reshape either's edges and the cut follows)."), make_negative)
 	sb.add_child(neg)
 	var rr := HBoxContainer.new()
@@ -654,10 +680,10 @@ func _fill_tree() -> void:
 	var used := {}
 	var selp: Array = ed.selected_parts()
 	var groups := {}
-	for g in [["solids", "Solids"], ["meshes", "Meshes"], ["curves", "Edges (not in a solid)"]]:
+	for g in [["solids", "ECurve objects"], ["meshes", "Meshes"], ["curves", "Edges (not in an object)"]]:
 		var gi := tree.create_item(root)
 		gi.set_text(0, g[1])
-		gi.set_meta("tip_0", {"solids": "The solids in no collection: each with the edges it's made from under it.", "meshes": "The plain meshes in no collection (made by hand, not from edges).",
+		gi.set_meta("tip_0", {"solids": "The ECurve objects in no collection: each with the edges it's made from under it.", "meshes": "The mesh objects in no collection: edited as meshes (Tab: their vertices, edges and faces).",
 			"curves": "Edges no solid is made from yet."}[g[0]])   # (PinTips only - never Godot's own beside it)
 		gi.set_selectable(0, false)
 		gi.set_selectable(1, false)
@@ -1132,7 +1158,8 @@ func tree_menu(m: Dictionary) -> PopupMenu:
 		pm.add_separator()
 		item.call(pm, "Pick its edges", _act_part.bind(p, "pick"), not spec.is_empty())
 		item.call(pm, "Bake (its tools into its edges)", _act_part.bind(p, "bake"), can_bake(p))
-		item.call(pm, "Make plain mesh", _act_part.bind(p, "plain"), not spec.is_empty())
+		item.call(pm, "Convert to mesh", _act_part.bind(p, "plain"), not spec.is_empty())
+		item.call(pm, "Convert to ECurve object", _act_part.bind(p, "ecurve"), ed.is_mesh_object(p))
 		item.call(pm, "Detach its last tool", _act_part.bind(p, "detach"), str(spec.get("kind", "")) == "bool")
 		attach.call(pm, "Attach to", func(q, op): return _act_attach_part.bind(p, q, op), p)
 	elif m.has("step") and is_instance_valid(m["of"]):
@@ -1190,6 +1217,7 @@ func _act_part(p: MeshInstance3D, what: String) -> void:
 		"delete": ed.delete_part()
 		"pick": pick_part_curves()
 		"plain": unlink_part()
+		"ecurve": make_ecurve(p)
 		"bake": bake_solid(p)
 		"detach": separate_node([])
 

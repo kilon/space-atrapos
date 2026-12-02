@@ -37,7 +37,6 @@ func test_pictures() -> void:
 	l._new_files["res://data/sprites/brand_new.png"] = true
 	check(l._needs_restart(["res://data/sprites/brand_new.png"]).begins_with("a new picture"), "a new picture: restart")
 	check_eq(l._needs_restart(["res://data/sprites/nav_beacon.png"]), "", "a changed one: no restart (imported and reloaded)")
-	check("res://data/docs/shots" in l.watch_dirs and "jpg" in l.WATCH_EXT, "the docs' screenshots watched too")
 	l.free()
 
 

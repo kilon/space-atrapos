@@ -229,6 +229,10 @@ static func primitive(kind: String) -> ArrayMesh:
 			var c := CylinderMesh.new()
 			c.top_radius = 0.5; c.bottom_radius = 0.5; c.height = 1.0; c.radial_segments = 24; c.rings = 1
 			p = c
+		"prism":
+			var c := CylinderMesh.new()
+			c.top_radius = 0.5; c.bottom_radius = 0.5; c.height = 1.0; c.radial_segments = 6; c.rings = 0
+			p = c
 		"cone":
 			var c := CylinderMesh.new()
 			c.top_radius = 0.0; c.bottom_radius = 0.5; c.height = 1.0; c.radial_segments = 24; c.rings = 1
