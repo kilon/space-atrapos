@@ -44,6 +44,7 @@ static var trace_on := false
 static var trace: Array = []          # [builder id, triangles, line]
 static var _trace_last := {}          # builder id -> triangles at its last record
 static var _trace_prev := 0           # the statement before this one
+static var _trace_line := {}          # builder id -> the last statement that had it among its locals
 static var _frames: Array = []        # Frame tokens, outermost first (the worker's)
 static var _dropping := false         # (the stack being let go of: the tokens' ends don't touch it)
 static var _bp := PackedByteArray()   # line -> 1: a breakpoint (the fast look-up)
@@ -124,7 +125,7 @@ static func stop(line: int, locals: Dictionary, obj: Object) -> bool:
 		f.line = line
 		f.locals = locals
 	if trace_on:
-		_trace_rec(_trace_prev, locals, obj)   # (what changed since the last statement: that one's doing)
+		_trace_rec(line, locals, obj)   # (what changed since the last statement that had the builder in hand: that one's doing)
 		_trace_prev = line
 	var depth := _frames.size()
 	var why := ""
@@ -176,7 +177,9 @@ static func _pause_here(line: int, why: String) -> void:
 	_lock.unlock()
 
 
-## (Trace builds) A builder's triangles changed since its last record: this line made them.
+## (Trace builds; at statement `line`) A builder's triangles changed since its last record: the last statement
+## that had it in hand made them (its own frame's - not one of a function it called back into meanwhile:
+## a paint scheme's lambda run by the kit while it lofts a hull).
 static func _trace_rec(line: int, locals: Dictionary, obj: Object) -> void:
 	var seen := {}
 	for v in [obj] + locals.values():
@@ -189,7 +192,8 @@ static func _trace_rec(line: int, locals: Dictionary, obj: Object) -> void:
 		var id: int = v.get_instance_id()
 		if int(_trace_last.get(id, 0)) != n:
 			_trace_last[id] = n
-			trace.append([id, n, line])
+			trace.append([id, n, int(_trace_line.get(id, _trace_prev))])
+		_trace_line[id] = line
 
 
 ## A builder object's triangles so far (-1: not a builder): a Mesher's count, else its index array's.
@@ -220,6 +224,7 @@ static func begin(lines: int, with_trace := false) -> void:
 	trace_on = with_trace
 	trace = []
 	_trace_last = {}
+	_trace_line = {}
 	_trace_prev = 0
 	_drop_frames()
 	for k in breakpoints:

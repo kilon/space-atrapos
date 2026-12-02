@@ -1,13 +1,14 @@
 class_name CosmosNpcInterior
 extends Node3D
-## A trader's insides, walkable - made when you come near one down in a port
-## (on a worker), fitted to its hull: the hull sliced across every metre, each
+## A ship's insides, walkable - made when you come near one down in a port
+## (on a worker), fitted to its hull: its fuselage sliced across every metre, each
 ## slice's room as wide and as high as the hull leaves there (a little in from
-## its skin; not out into the engine pods beside it), from the door at the top
-## of its stern ramp forward as far as there's room to stand. The cargo hold aft
-## (crates along its sides), the crew's quarters (bunks), the bridge at the
-## front (consoles, the pilot's seat). A doorway cut in the hull over the ramp
-## while it's down (EmpireKit.cut_mat). A deck for the walker as
+## its skin), from the door at the top of its stern ramp forward as far as
+## there's room to stand. The boarding bay at the door (an airlock: lockers, a
+## bench, an inner door that slides open before you and shuts behind), the cargo
+## hold (crates along its sides), the crew's quarters (bunks), the bridge at the
+## front (consoles, the pilot's seat) - TraderInteriorLook. The doorway's the
+## hull's own (its door lets down as the ramp: ShipKit, ShipRig). A deck for the walker as
 ## CosmosShipInterior's and CosmosHangar's are: floor_y, ceiling_y, confine.
 ## In the ship's own space (a child of it, unmoved).
 
@@ -36,10 +37,12 @@ var pilot_pos := Vector3.INF  # the pilot's seat at the consoles (its sitting po
 var pilot_seat := {"face": Vector3(0, 0, -1), "kind": "sit", "who": null}
 var ramp_hw := 1.2
 var foot := Vector3.ZERO      # the ramp's foot (ship space)
-var ramp_lift := 0.1          # the ramp's top face over its middle line (its plank's half thickness, along its slope)
+var ramp_lift := 0.02         # the ramp's walked face over the line from its hinge to its foot
 var door := AABB()            # the doorway through the hull (ship space: its solid's - CosmosHullGrid - cut out while the ramp's down)
-var _cut_lo := Vector3.ZERO   # the doorway in the hull (its mesh's space)
-var _cut_hi := Vector3.ZERO
+var door_h := DOOR_H          # the stern doorway's height
+var lock_z := INF             # the inner door (the boarding bay's fore wall) - INF: a single cabin, none
+var _leaves: Array = []       # its two leaves, sliding apart
+var _lock_k := 0.0            # (0 shut .. 1 open)
 var _hull: MeshInstance3D
 var _task := -1
 var _out := {}
@@ -54,14 +57,12 @@ func setup(s: Node3D, e: String) -> void:
 	var rng = s.get("_rng")   # (the Live Editor's edits: this hull - its kind and seed shape the rooms)
 	set_meta("edit_key", "interior/%s/%s/%d" % [e, str(s.get("hull_kind")), int(rng.seed) if rng is RandomNumberGenerator else 0])
 	_hull = hull_of(s)
-	var ramp: Node3D = s.get("_ramp")
-	if _hull == null or ramp == null:
+	var info: Dictionary = s.call("ramp_info") if s.has_method("ramp_info") else {}
+	if _hull == null or info.is_empty():
 		built = true
 		return
-	var plank: Node3D = ramp.get_child(0)
-	var ang: float = s.get("_ramp_ang")
-	foot = ramp.position + Vector3(0, -sin(ang), cos(ang)) * float(s.get("_ramp_len"))
-	ramp_lift = plank.scale.y * 0.5 / maxf(cos(ang), 0.2)
+	foot = info["foot"]
+	door_h = info["h"]
 	var args := args_of(s, _hull)
 	sill = args[3]
 	z_aft = args[4]
@@ -69,23 +70,17 @@ func setup(s: Node3D, e: String) -> void:
 	_task = Jobs.add(func(): _out = _make(args), false, "trader interior")
 
 
-## The look's inputs from a ship (its hull mesh `hull`, its ramp - CosmosNpcShip._make_gear):
-## [the hull's triangles, their frame in the ship's, its box, the sill, the door's z, the ramp's half width].
+## The look's inputs from a ship (its hull mesh `hull`, its doorway - CosmosNpcShip.ramp_info): [its
+## fuselage's triangles, their frame in the ship's, its box, the sill, the door's z, its half width, its height].
 static func args_of(s: Node3D, hull: MeshInstance3D) -> Array:
-	var ramp: Node3D = s.get("_ramp")
-	var plank: Node3D = ramp.get_child(0)
-	var xf := Transform3D()
-	var at: Node = hull
-	while at != s and at != null:
-		xf = (at as Node3D).transform * xf
-		at = at.get_parent()
-	return [hull.mesh.get_meta("verts"), xf, s.call("_hull_box"), ramp.position.y + plank.scale.y * 0.5, ramp.position.z, plank.scale.x * 0.5]   # (the sill: the ramp's top face at its hinge)
+	var info: Dictionary = s.call("ramp_info")
+	return [hull.mesh.get_meta("shell"), Transform3D.IDENTITY, s.call("_hull_box"), float(info["sill"]), float(info["z"]), float(info["hw"]), float(info["h"])]
 
 
 ## The ship's hull mesh the rooms are fitted into (the one carrying its triangles).
 static func hull_of(s: Node3D) -> MeshInstance3D:
 	for mi: MeshInstance3D in s.find_children("*", "MeshInstance3D", true, false):
-		if mi.mesh and mi.mesh.has_meta("verts"):
+		if mi.mesh and mi.mesh.has_meta("shell"):
 			return mi
 	return null
 
@@ -93,15 +88,6 @@ static func hull_of(s: Node3D) -> MeshInstance3D:
 ## (A worker) Its rooms' layout and mesh: TraderInteriorLook's (edited in Morpheas).
 static func _make(args: Array) -> Dictionary:
 	return TraderInteriorLook.make(args)
-
-
-func _to_ship(n: Node3D) -> Transform3D:
-	var xf := Transform3D()
-	var at: Node = n
-	while at != ship and at != null:
-		xf = (at as Node3D).transform * xf
-		at = at.get_parent()
-	return xf
 
 
 func _exit_tree() -> void:
@@ -125,6 +111,28 @@ func _process(delta: float) -> void:
 		var aboard: bool = w != null and w.get("deck") == self
 		for o: OmniLight3D in _lights:
 			o.visible = aboard
+	_lock_step(delta)
+
+
+## The inner door: its leaves slide apart as someone comes up to it (you; its own people while the ramp's
+## down - it stands open in port), and shut again.
+func _lock_step(delta: float) -> void:
+	if _leaves.is_empty():
+		return
+	var open := ramp_open()
+	if not open:
+		var c: Node = ship.get("cosmos") if ship else null
+		var w: Node3D = c.get("walker") if c else null
+		if w != null and w.get("deck") == self:
+			var l := to_local(w.global_position)
+			open = absf(l.z - lock_z) < 2.4 and absf(l.x) < DOOR_HW + 1.2
+	var to := 1.0 if open else 0.0
+	if is_equal_approx(_lock_k, to):
+		return
+	_lock_k = move_toward(_lock_k, to, delta * 1.6)
+	var k := smoothstep(0.0, 1.0, _lock_k)
+	for i in 2:
+		(_leaves[i] as Node3D).position.x = (1.0 if i == 0 else -1.0) * k * (DOOR_HW - 0.06)
 
 
 func _finish() -> void:
@@ -156,28 +164,25 @@ func _finish() -> void:
 		o.visible = false
 		add_child(o)
 		_lights.append(o)
-	# The doorway through the hull: over the ramp's top, from the rooms' aft end out past the stern.
-	var inv := _to_ship(_hull).affine_inverse()
-	var lo := Vector3(-ramp_hw - 0.05, sill - 0.4, tunnel - 0.4)
-	var hi := Vector3(ramp_hw + 0.05, sill + DOOR_H + 0.25, z_aft + 40.0)
+	# The inner door's leaves.
+	lock_z = float(_out.get("lock", INF))
+	if lock_z < INF and _out.get("leaf") != null:
+		for sx in [1.0, -1.0]:
+			var leaf := MeshInstance3D.new()
+			leaf.name = "InnerDoor"
+			leaf.mesh = _out["leaf"]
+			leaf.material_override = EmpireKit.mat("inside", emp)
+			leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			leaf.position = Vector3(0, sill, lock_z)
+			leaf.rotation.y = 0.0 if sx > 0.0 else PI   # (the other leaf: turned round, not mirrored - its faces stay outward)
+			add_child(leaf)
+			_leaves.append(leaf)
+	# The doorway through the hull: over the ramp's top, from just inside the stern out past it.
+	var lo := Vector3(-ramp_hw - 0.05, sill - 0.4, minf(tunnel, z_aft - 0.6) - 0.4)
+	var hi := Vector3(ramp_hw + 0.05, sill + door_h + 0.25, z_aft + 40.0)
 	door = AABB(lo, hi - lo)
-	var a := inv * lo
-	var b := inv * hi
-	_cut_lo = Vector3(minf(a.x, b.x), minf(a.y, b.y), minf(a.z, b.z))
-	_cut_hi = Vector3(maxf(a.x, b.x), maxf(a.y, b.y), maxf(a.z, b.z))
 	add_to_group("cam_solid")   # (its walls between rooms stop the camera - aboard: cam_hit)
 	set_meta("cam_reach", 120.0)
-	if _hull.material_override is ShaderMaterial:
-		_hull.material_override = EmpireKit.cut_mat(_hull.material_override)
-	set_cut(true)
-
-
-## The doorway open in the hull (the ramp down) or not (it's shut: the hull whole).
-func set_cut(open: bool) -> void:
-	if _hull == null or not ok:
-		return
-	_hull.set_instance_shader_parameter("cut_lo", _cut_lo if open else Vector3.ZERO)
-	_hull.set_instance_shader_parameter("cut_hi", _cut_hi if open else Vector3.ZERO)
 
 
 # --- The walker's deck --------------------------------------------------------------------
@@ -276,8 +281,9 @@ func cam_hit(o: Vector3, dir: Vector3, limit: float) -> float:
 		if t <= 0.0 or t > limit:
 			continue
 		var p := lo + ld * t
-		var dhw := ramp_hw if is_equal_approx(wz, z_aft) else DOOR_HW
-		if absf(p.x) > dhw - 0.15 or p.y > sill + DOOR_H - 0.15:
+		var aft := is_equal_approx(wz, z_aft)
+		var dhw := ramp_hw if aft else DOOR_HW
+		if absf(p.x) > dhw - 0.15 or p.y > sill + (door_h if aft else DOOR_H) - 0.15:
 			best = minf(best, t)
 	return maxf(best - 0.25, 0.2) if best < INF else INF
 

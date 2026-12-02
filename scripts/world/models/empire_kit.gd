@@ -16,6 +16,15 @@ extends RefCounted
 
 enum { MAIN, ACCENT, IRON, STEEL, LAMP, SCREEN, ROUNDEL, BANNER, LEATHER, CLOTH, LEAVES, HAZARD, FRIEZE, GOLD, ACCENT2, WOOD }
 
+## A lamp's colour (a Mesher's `tone` while its faces are added - the vertex colour's blue): the empire's own,
+## a port light (red), a starboard one (green), white, an engine's blue; its green channel > 0: it flashes
+## (a beacon - the value its place in the beat).
+const LAMP_OWN := 0.0
+const LAMP_RED := 0.25
+const LAMP_GREEN := 0.5
+const LAMP_WHITE := 0.75
+const LAMP_BLUE := 1.0
+
 const SHADER := preload("res://shaders/world/empire.gdshader")
 ## An empire's look: its colours (main, accent, second accent, iron, steel,
 ## gold, lamps), its emblem and frieze (the shader's numbers) and their
@@ -179,8 +188,10 @@ class Mesher:
 	func _init() -> void:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
+	var tone := 0.0   # (the blue channel of what's added next: a lamp's colour - EmpireKit.LAMP_*)
+
 	func _c(zone: int, g := 0.0) -> Color:
-		return Color(zone / 16.0, g, 0.0, 1.0)
+		return Color(zone / 16.0, g, tone, 1.0)
 
 	## A triangle facing away from `inner` (a point inside the part).
 	func tri(a: Vector3, b: Vector3, c: Vector3, zone: int, inner: Vector3, uv := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], g := 0.0) -> void:
@@ -202,6 +213,31 @@ class Mesher:
 			st.set_uv(uvs[k])
 			st.add_vertex(pts[k])
 		n += 1
+
+	## A triangle with its own normals at its corners (a smooth skin): facing the way they point.
+	func tri_n(a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3, zone: int, uv := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], g := 0.0) -> void:
+		var nrm := (b - a).cross(c - a)
+		if nrm.length_squared() < 1e-12:
+			return
+		var pts := [a, b, c]
+		var ns := [na, nb, nc]
+		var uvs: Array = uv
+		if nrm.dot(na + nb + nc) < 0.0:
+			pts = [a, c, b]
+			ns = [na, nc, nb]
+			uvs = [uv[0], uv[2], uv[1]]
+		var col := _c(zone, g)
+		for k in [0, 2, 1]:
+			st.set_color(col)
+			st.set_normal(ns[k])
+			st.set_uv(uvs[k])
+			st.add_vertex(pts[k])
+		n += 1
+
+	func quad_n(a: Vector3, b: Vector3, c: Vector3, d: Vector3, na: Vector3, nb: Vector3, nc: Vector3, nd: Vector3, zone: int, g := 0.0) -> void:
+		var u := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+		tri_n(a, b, c, na, nb, nc, zone, [u[0], u[1], u[2]], g)
+		tri_n(a, c, d, na, nc, nd, zone, [u[0], u[2], u[3]], g)
 
 	func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, zone: int, inner: Vector3, g := 0.0) -> void:
 		var u := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]

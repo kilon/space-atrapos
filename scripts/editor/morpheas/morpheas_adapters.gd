@@ -30,10 +30,10 @@ const CATEGORIES := ["Ships", "Stations", "Interiors", "Monsters", "Towns", "Roa
 static func all(registry := CustomAssets.REGISTRY) -> Array:
 	var out: Array = [
 		{"id": "ship", "label": "Empire ships", "category": "Ships", "source": "res://scripts/world/models/empire_hulls.gd",
-			"about": "The empires' ships (EmpireHulls.build): each empire's design, small or big, two variants (the seed picks).",
-			"empires": EMPIRES, "params": [["size", "small", ["small", "big"]]], "build": _ship},
+			"about": "The empires' ships (EmpireHulls.design, built with ShipKit): each empire's two designs, small (fighters, patrols, raiders) or big (traders) - or at a class's true size (Size) - as they fly or landed: legs out, wings folded, the stern's door down as the boarding ramp (Pose).",
+			"empires": EMPIRES, "params": [["size", "small", ["small", "big", "fighter", "patrol", "shuttle", "trader", "freighter", "hauler"]], ["design", "1", ["1", "2"]], ["pose", "flying", ["flying", "landed"]]], "build": _ship},
 		{"id": "minoan_ship", "label": "Your ship (Minoan hauler)", "category": "Ships", "source": "res://scripts/world/models/minoan_ship.gd",
-			"about": "Your ship's hull and its windows (MinoanShip.build).", "empires": [], "params": [], "build": _minoan},
+			"about": "Your ship's hull and its windows (MinoanShip.build, with ShipKit) - as it flies, or landed: its legs out (Pose).", "empires": [], "params": [["pose", "flying", ["flying", "landed"]]], "build": _minoan},
 		{"id": "station", "label": "Space stations", "category": "Stations", "source": "res://scripts/world/space/cosmos_station.gd",
 			"about": "Each empire's station (CosmosStation._athens, _sparta...): laid out by its seed, its parts baked into one mesh.",
 			"empires": EMPIRES, "params": [], "build": _station},
@@ -158,19 +158,37 @@ static func params_of(s: Script) -> Array:
 
 static func _ship(s: GDScript, c: Dictionary) -> Dictionary:
 	var emp := str(c["emp"])
-	var big := str(c["params"].get("size", "small")) == "big"
-	var v := absi(int(c["seed"])) % int(s.get_script_constant_map().get("VARIANTS", 2))
-	var out: Array = s.call("build", emp, big, v)
-	var sf: Array = [{"arrays": out[0], "material": "hull:" + emp, "name": "Hull"}]
-	if not (out[1][Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
-		sf.append({"arrays": out[1], "material": "glass", "name": "Glass"})
 	var k: Dictionary = s.get_script_constant_map()
-	return {"surfaces": sf, "size": float(k.get("BIG", 40.0) if big else k.get("SMALL", 13.0)), "note": "variant %d" % v}
+	var size := str(c["params"].get("size", "small"))
+	var big := size == "big" or size in ["shuttle", "trader", "freighter", "hauler"]
+	var reach := float(k.get("BIG", 40.0) if big else k.get("SMALL", 13.0))
+	if not size in ["small", "big"]:
+		reach = CosmosHull.size_of(size, emp) * 11.0   # (a class's true size)
+	var v := clampi(int(str(c["params"].get("design", "1"))) - 1, 0, int(k.get("VARIANTS", 2)) - 1)   # (each empire's designs: a picker, not the seed)
+	var dz: Dictionary = s.call("design", emp, big, v, reach)
+	var landed := str(c["params"].get("pose", "flying")) == "landed"
+	var sf: Array = [{"arrays": dz["core" if landed else "full"], "material": "hull:" + emp, "name": "Hull"}]
+	if not (dz["glass"][Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+		sf.append({"arrays": dz["glass"], "material": "glass", "name": "Glass"})
+	if landed:   # (its moving parts where they stand on the ground: ShipKit.frames)
+		var fr := ShipKit.frames(dz["parts"], {"gear": 1.0, "ramp": 1.0})
+		for i in (dz["parts"] as Array).size():
+			var p: Dictionary = dz["parts"][i]
+			if not (p["arrays"][Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+				sf.append({"arrays": ShipKit.placed(p["arrays"], fr[i]), "material": "hull:" + emp, "name": str(p["name"])})
+	var n := (dz["full"][Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	return {"surfaces": sf, "size": reach, "note": "design %d - %.0f m long, %d triangles, %d moving parts" % [v + 1, reach * 2.0, n, (dz["parts"] as Array).size()]}
 
 
-static func _minoan(s: GDScript, _c: Dictionary) -> Dictionary:
+static func _minoan(s: GDScript, c: Dictionary) -> Dictionary:
 	var d: Dictionary = s.call("build")
-	return {"surfaces": [{"arrays": d["hull"], "material": "hull:minoa", "name": "Hull"}, {"arrays": d["glass"], "material": "glass", "name": "Windows"}], "size": 32.0}
+	var landed := str(c["params"].get("pose", "flying")) == "landed"
+	var sf: Array = [{"arrays": d["core" if landed else "full"], "material": "hull:minoa", "name": "Hull"}, {"arrays": d["glass"], "material": "glass", "name": "Windows"}]
+	if landed:
+		var fr := ShipKit.frames(d["parts"], {"gear": 1.0})
+		for i in (d["parts"] as Array).size():
+			sf.append({"arrays": ShipKit.placed(d["parts"][i]["arrays"], fr[i]), "material": "hull:minoa", "name": str(d["parts"][i]["name"])})
+	return {"surfaces": sf, "size": 32.0}
 
 
 static func _station(s: GDScript, c: Dictionary) -> Dictionary:

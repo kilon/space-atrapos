@@ -1159,7 +1159,7 @@
    ]
   },
   "space3d_trader": {
-   "caption": "Aboard a trader down in the port: up its stern ramp into its hold - its rooms fitted inside its hull, the quarters and the bridge on ahead.",
+   "caption": "Aboard a trader down in the port: up the ramp its stern door lets down, into its boarding bay - the inner door open while it's in port, its hold, quarters and bridge on ahead.",
    "sources": [
     "scripts/world/space/cosmos_npc_interior.gd",
     "scripts/world/space/cosmos_npc_ship.gd",
@@ -1174,7 +1174,7 @@
       1150,
       200
      ],
-     "text": "The doorway on to its crew quarters",
+     "text": "The boarding bay's inner door, open in port",
      "to": [
       945,
       470
@@ -1186,7 +1186,7 @@
       60,
       300
      ],
-     "text": "Its cargo along the hold's sides",
+     "text": "Its engines either side of the ramp",
      "to": [
       330,
       700

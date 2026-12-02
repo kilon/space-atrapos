@@ -1,0 +1,967 @@
+class_name ShipKit
+extends RefCounted
+## The ships' construction kit (EmpireHulls' designs, your ship's - MinoanShip): a ship gathered as a Design -
+## its body (one mesh in its empire's material, each face's zone in its colour: EmpireKit), its glass, and its
+## moving parts (landing legs swung out of their bays, the stern's door let down as a boarding ramp, its second
+## section slid out, the rams pushing it, wings folded up for the ground, a radar turning), each a mesh of its
+## own on a pivot with how it moves (`moves`: ShipRig poses them) - and its layout (`lay`: where its engines,
+## legs, door and ramp are, how high it stands on the ground). Built in metres, at the ship's true size: a
+## door is a door on a fighter and on a hauler - what grows with the ship is its hull, and how much of
+## everything it carries.
+## The pieces:
+##   fuselage - a smooth skin lofted through sections (each a rounded shape: half width, top, bottom, the
+##     height of its widest line, how square its upper and lower halves are), its faces' zones by a function
+##     (paint schemes, a glass canopy, holes), a transom at the stern with a doorway; the Hull it returns
+##     answers where the skin is (pt, nrm, top, bot, hw_at) for everything set on it:
+##   plates (raised armour following the skin), band, strip (lamps, paint lines), windows, roundel, vent, rcs;
+##   blade - a wing, a fin, a scythe: a lens-shaped section along a path (wing / arc make the paths);
+##   nacelle - an engine: intake, cowl, radiator fins, nozzle petals, the lit throat; pylon;
+##   leg - a landing leg with its bay's door; ramp - the stern's door and boarding ramp;
+##   dome, mast, dish, gun, crate racks.
+## Plain data throughout: made on worker threads.
+
+const RING := 28                # points round a smooth fuselage
+const RAMP_SLOPE := 0.44        # rad: a boarding ramp's slope at most
+
+
+## A fuselage's skin, asked where it is. Stations: {z, hw, top, bot, mid, et, eb} (m).
+class Hull:
+	var st: Array = []
+	var n := RING
+
+	func sec(z: float) -> Dictionary:
+		if z <= float(st[0]["z"]):
+			return st[0]
+		for k in st.size() - 1:
+			var a: Dictionary = st[k]
+			var b: Dictionary = st[k + 1]
+			if z <= float(b["z"]):
+				var f := (z - float(a["z"])) / maxf(float(b["z"]) - float(a["z"]), 1e-5)
+				var out := {"z": z}
+				for key in ["hw", "top", "bot", "mid", "et", "eb"]:
+					out[key] = lerpf(a[key], b[key], f)
+				return out
+		return st[st.size() - 1]
+
+	## A section's point at `t` round it: 0 its top, 0.25 its right flank (+x), 0.5 its keel, 0.75 its left.
+	static func at(s: Dictionary, t: float) -> Vector3:
+		var a := TAU * t
+		var sx := sin(a)
+		var cy := cos(a)
+		var e: float = s["et"] if cy >= 0.0 else s["eb"]
+		var x: float = float(s["hw"]) * signf(sx) * pow(absf(sx), 2.0 / e)
+		var y: float
+		if cy >= 0.0:
+			y = float(s["mid"]) + (float(s["top"]) - float(s["mid"])) * pow(cy, 2.0 / e)
+		else:
+			y = float(s["mid"]) - (float(s["mid"]) - float(s["bot"])) * pow(-cy, 2.0 / e)
+		return Vector3(x, y, s["z"])
+
+	func pt(z: float, t: float) -> Vector3:
+		return at(sec(z), t)
+
+	## The skin's normal there (outward).
+	func nrm(z: float, t: float) -> Vector3:
+		var e := 0.004
+		var dz := maxf((float(st[st.size() - 1]["z"]) - float(st[0]["z"])) * 0.004, 0.01)
+		var across := pt(z, t + e) - pt(z, t - e)
+		var along := pt(z + dz, t) - pt(z - dz, t)
+		var nr := across.cross(along)
+		if nr.length_squared() < 1e-12:
+			return Vector3.UP
+		nr = nr.normalized()
+		var s := sec(z)
+		if nr.dot(pt(z, t) - Vector3(0, s["mid"], z)) < 0.0:
+			nr = -nr
+		return nr
+
+	func top(z: float) -> float:
+		return sec(z)["top"]
+
+	func bot(z: float) -> float:
+		return sec(z)["bot"]
+
+	func hw(z: float) -> float:
+		return sec(z)["hw"]
+
+	## The skin's half width at height `y`.
+	func hw_at(z: float, y: float) -> float:
+		var s := sec(z)
+		var up: bool = y >= float(s["mid"])
+		var e: float = s["et"] if up else s["eb"]
+		var span: float = (float(s["top"]) - float(s["mid"])) if up else (float(s["mid"]) - float(s["bot"]))
+		var f := clampf(absf(y - float(s["mid"])) / maxf(span, 1e-4), 0.0, 1.0)
+		var cy := pow(f, e * 0.5)
+		return float(s["hw"]) * pow(sqrt(maxf(1.0 - cy * cy, 0.0)), 2.0 / e)
+
+	## Where round the section its right flank is at height `y` (`t`; its left: 1 - t).
+	func t_at(z: float, y: float) -> float:
+		var s := sec(z)
+		var up: bool = y >= float(s["mid"])
+		var e: float = s["et"] if up else s["eb"]
+		var span: float = (float(s["top"]) - float(s["mid"])) if up else (float(s["mid"]) - float(s["bot"]))
+		var cy := pow(clampf(absf(y - float(s["mid"])) / maxf(span, 1e-4), 0.0, 1.0), e * 0.5)
+		return acos(clampf(cy if up else -cy, -1.0, 1.0)) / TAU
+
+	func z0() -> float:
+		return st[0]["z"]
+
+	func z1() -> float:
+		return st[st.size() - 1]["z"]
+
+	## The lowest its keel goes.
+	func keel() -> float:
+		var lo := INF
+		for s in st:
+			lo = minf(lo, s["bot"])
+		return lo
+
+
+## A ship being designed.
+class Design:
+	var S := 13.0                  # its half length (m)
+	var emp := ""
+	var big := false
+	var v := 0
+	var core := EmpireKit.Mesher.new()
+	var glass := EmpireKit.Mesher.new()
+	var shell := PackedVector3Array()    # its fuselage's skin alone, as triangles: its rooms are fitted inside it
+	var parts: Array = []          # {name, m (what moves - unseen at rest), skin (what's seen at rest), at, parent, moves}
+	var lay := {"engines": [], "legs": [], "ground": 0.0, "door": {}}
+
+	## A moving part: `at` its pivot's frame (the ship's space - its parent's, if it has one), `moves` how it
+	## goes: [[channel ("gear" / "ramp" / "time"), from, to, kind ("rot" - an axis x angle, "slide" - a
+	## vector, "spin" - an axis x rad/s), value]...].
+	func part(name: String, at: Transform3D, moves: Array, parent := -1) -> Dictionary:
+		var p := {"name": name, "m": EmpireKit.Mesher.new(), "skin": EmpireKit.Mesher.new(), "at": at, "parent": parent, "moves": moves}
+		parts.append(p)
+		return p
+
+	func u(x: float) -> float:
+		return x * S
+
+
+# --- The fuselage -----------------------------------------------------------------------------------
+
+## Sections [z, hw, top, bot, mid?, et?, eb?] in the ship's unit space (the nose at z -1, its half length 1)
+## made stations in metres, more of them between (a smooth line through the sections: no overshoot).
+static func stations(secs: Array, S: float, step := 0.07, cuts := []) -> Array:
+	var keys := ["hw", "top", "bot", "mid", "et", "eb"]
+	var src: Array = []
+	for s: Array in secs:
+		var top: float = s[2]
+		var bot: float = s[3]
+		src.append({"z": float(s[0]) * S, "hw": float(s[1]) * S, "top": top * S, "bot": bot * S,
+			"mid": (float(s[4]) if s.size() > 4 else (top + bot) * 0.5) * S, "et": float(s[5]) if s.size() > 5 else 2.6, "eb": float(s[6]) if s.size() > 6 else 2.6})
+	# (each number's slope at each section: the mean of the two beside it - none where it turns)
+	var slope: Array = []
+	for i in src.size():
+		var m := {}
+		for k in keys:
+			if i == 0 or i == src.size() - 1:
+				var j := 1 if i == 0 else i
+				m[k] = (float(src[j][k]) - float(src[j - 1][k])) / maxf(float(src[j]["z"]) - float(src[j - 1]["z"]), 1e-5)
+			else:
+				var d0 := (float(src[i][k]) - float(src[i - 1][k])) / maxf(float(src[i]["z"]) - float(src[i - 1]["z"]), 1e-5)
+				var d1 := (float(src[i + 1][k]) - float(src[i][k])) / maxf(float(src[i + 1]["z"]) - float(src[i]["z"]), 1e-5)
+				m[k] = 0.0 if d0 * d1 <= 0.0 else 2.0 * d0 * d1 / (d0 + d1)
+		slope.append(m)
+	var out: Array = []
+	for i in src.size() - 1:
+		var a: Dictionary = src[i]
+		var b: Dictionary = src[i + 1]
+		var h: float = float(b["z"]) - float(a["z"])
+		var n := clampi(int(ceil(h / (step * S))), 1, 10)
+		for q in n:
+			var f := float(q) / n
+			var st := {"z": lerpf(a["z"], b["z"], f)}
+			var f2 := f * f
+			var f3 := f2 * f
+			for k in keys:
+				st[k] = (2.0 * f3 - 3.0 * f2 + 1.0) * float(a[k]) + (f3 - 2.0 * f2 + f) * h * float(slope[i][k]) \
+					+ (-2.0 * f3 + 3.0 * f2) * float(b[k]) + (f3 - f2) * h * float(slope[i + 1][k])
+			st["hw"] = maxf(st["hw"], 0.01)
+			out.append(st)
+	out.append(src[src.size() - 1])
+	for cz in cuts:   # (a station exactly there: a canopy's ends, a band's)
+		var z := float(cz) * S
+		for i in out.size() - 1:
+			var a: Dictionary = out[i]
+			var b: Dictionary = out[i + 1]
+			if z > float(a["z"]) + 0.02 and z < float(b["z"]) - 0.02:
+				var f := (z - float(a["z"])) / (float(b["z"]) - float(a["z"]))
+				var st := {"z": z}
+				for k in keys:
+					st[k] = lerpf(a[k], b[k], f)
+				out.insert(i + 1, st)
+				break
+	return out
+
+
+## The fuselage: a skin through `secs` (unit space), each face's zone from `zone_of.call(z / S, t, y)` - z
+## along the ship (-1 the nose), t round it (0 the top, 0.25 the right flank, 0.5 the keel), y its height
+## (m): a zone, -1 nothing there (a hole), -2 glass. `opts`: "ring" (points round), "flat" (faceted: each
+## face its own normal - armour, cut stone), "step" (stations' spacing, of S), "cuts" (z's, unit space, to
+## have a station exactly at: a canopy's ends), "door": [half width, height,
+## sill y] (m) - a doorway in the transom (the stern's end wall; without: closed).
+static func fuselage(d: Design, secs: Array, zone_of: Callable, opts := {}) -> Hull:
+	var h := Hull.new()
+	h.n = int(opts.get("ring", RING))
+	h.st = stations(secs, d.S, float(opts.get("step", 0.07)), opts.get("cuts", []))
+	var flat := bool(opts.get("flat", false))
+	var n := h.n
+	var rings: Array = []
+	var norms: Array = []
+	for s: Dictionary in h.st:
+		var r := PackedVector3Array()
+		for j in n:
+			r.append(Hull.at(s, float(j) / n))
+		rings.append(r)
+	for i in rings.size():
+		var nr := PackedVector3Array()
+		var s: Dictionary = h.st[i]
+		var mid := Vector3(0, s["mid"], s["z"])
+		for j in n:
+			var across: Vector3 = rings[i][(j + 1) % n] - rings[i][(j + n - 1) % n]
+			var along: Vector3 = rings[mini(i + 1, rings.size() - 1)][j] - rings[maxi(i - 1, 0)][j]
+			var v := across.cross(along)
+			v = v.normalized() if v.length_squared() > 1e-12 else (rings[i][j] - mid).normalized()
+			if v.dot(rings[i][j] - mid) < 0.0:
+				v = -v
+			nr.append(v)
+		norms.append(nr)
+	for i in rings.size() - 1:
+		var zm: float = (float(h.st[i]["z"]) + float(h.st[i + 1]["z"])) * 0.5
+		var inner := Vector3(0, (float(h.st[i]["mid"]) + float(h.st[i + 1]["mid"])) * 0.5, zm)
+		for j in n:
+			var j1 := (j + 1) % n
+			var a: Vector3 = rings[i][j]
+			var b: Vector3 = rings[i][j1]
+			var c: Vector3 = rings[i + 1][j1]
+			var e: Vector3 = rings[i + 1][j]
+			d.shell.append_array(PackedVector3Array([a, b, c, a, c, e]))
+			var zone: int = zone_of.call(zm / d.S, (j + 0.5) / n, (a.y + b.y + c.y + e.y) * 0.25)
+			if zone == -1:
+				continue
+			var m: EmpireKit.Mesher = d.glass if zone == -2 else d.core
+			if flat and zone != -2:
+				m.quad(a, b, c, e, zone, inner)
+			else:
+				m.quad_n(a, b, c, e, norms[i][j], norms[i][j1], norms[i + 1][j1], norms[i + 1][j], maxi(zone, 0))
+	# The nose's tip closed; the stern's transom, its doorway.
+	var s0: Dictionary = h.st[0]
+	var tip := Vector3(0, s0["mid"], s0["z"])
+	for j in n:
+		d.core.tri(tip, rings[0][j], rings[0][(j + 1) % n], maxi(int(zone_of.call(float(s0["z"]) / d.S, (j + 0.5) / n, float(s0["mid"]))), 0), tip + Vector3(0, 0, 1))
+		d.shell.append_array(PackedVector3Array([tip, rings[0][j], rings[0][(j + 1) % n]]))
+	var last: PackedVector3Array = rings[rings.size() - 1]
+	var sl: Dictionary = h.st[h.st.size() - 1]
+	var end := Vector3(0, sl["mid"], sl["z"])
+	for j in n:
+		d.shell.append_array(PackedVector3Array([end, last[j], last[(j + 1) % n]]))
+	var door: Array = opts.get("door", [])
+	var tz := int(opts.get("transom", EmpireKit.IRON))
+	if door.is_empty():
+		for j in n:
+			d.core.tri(end, last[j], last[(j + 1) % n], tz, end - Vector3(0, 0, 1))
+	else:
+		var dw: float = door[0]
+		var y0: float = door[2]
+		var y1: float = y0 + float(door[1])
+		var c := Vector3(0, (y0 + y1) * 0.5, end.z)
+		var behind := c - Vector3(0, 0, 1)
+		var on_rect := func(p: Vector3) -> Array:   # (where the line from the doorway's middle to p leaves it: [point, its edge])
+			var dir := p - c
+			var tx := dw / maxf(absf(dir.x), 1e-6)
+			var ty := (y1 - y0) * 0.5 / maxf(absf(dir.y), 1e-6)
+			if tx < ty:
+				return [c + dir * tx, 0 if dir.x > 0.0 else 2]
+			return [c + dir * ty, 1 if dir.y > 0.0 else 3]
+		var corner := func(e0: int, e1: int) -> Vector3:
+			var sx := 1.0 if 0 in [e0, e1] else -1.0
+			var sy := 1.0 if 1 in [e0, e1] else -1.0
+			return Vector3(sx * dw, y1 if sy > 0.0 else y0, end.z)
+		for j in n:
+			var p0: Vector3 = last[j]
+			var p1: Vector3 = last[(j + 1) % n]
+			var q0: Array = on_rect.call(p0)
+			var q1: Array = on_rect.call(p1)
+			d.core.tri(p0, p1, q1[0], tz, behind)
+			if q0[1] == q1[1]:
+				d.core.tri(p0, q1[0], q0[0], tz, behind)
+			else:
+				var k: Vector3 = corner.call(q0[1], q1[1])
+				d.core.tri(p0, q1[0], k, tz, behind)
+				d.core.tri(p0, k, q0[0], tz, behind)
+	return h
+
+
+# --- On the skin ------------------------------------------------------------------------------------
+
+## A frame at the skin: x round it, y out of it, z along the ship.
+static func frame(h: Hull, z: float, t: float, lift := 0.0) -> Transform3D:
+	var nr := h.nrm(z, t)
+	var along := (h.pt(z + 0.05, t) - h.pt(z - 0.05, t))
+	along = (along - nr * along.dot(nr)).normalized() if along.length() > 1e-6 else Vector3(0, 0, 1)
+	var across := nr.cross(along).normalized()
+	return Transform3D(Basis(across, nr, along), h.pt(z, t) + nr * lift)
+
+
+## Armour plates over the skin between z0..z1 (m) and t0..t1 (round it), `cols` along by `rows` round:
+## raised `lift`, gaps between them (the plating's seams), following the skin's curve. `zone`: an int, or a
+## function (col, row) -> zone (-1: none there). `mirror`: on the other flank too (t -> 1 - t).
+static func plates(d: Design, h: Hull, z0: float, z1: float, t0: float, t1: float, cols: int, rows: int, zone: Variant, lift := 0.05, mirror := true, gap := 0.06) -> void:
+	var m := d.core
+	for side in ([0, 1] if mirror else [0]):
+		for i in cols:
+			for r in rows:
+				var zn: int = zone.call(i, r) if zone is Callable else int(zone)
+				if zn < 0:
+					continue
+				var za := lerpf(z0, z1, (i + gap) / cols)
+				var zb := lerpf(z0, z1, (i + 1.0 - gap) / cols)
+				var ta := lerpf(t0, t1, (r + gap) / rows)
+				var tb := lerpf(t0, t1, (r + 1.0 - gap) / rows)
+				if side == 1:
+					ta = 1.0 - ta
+					tb = 1.0 - tb
+				var su := clampi(int(ceil(absf(zb - za) / (d.S * 0.06))), 1, 4)
+				var sv := clampi(int(ceil(absf(tb - ta) * h.n * 0.8)), 1, 5)
+				var g: Array = []   # (its grid: [point on the skin, normal])
+				for a in su + 1:
+					var row: Array = []
+					for b in sv + 1:
+						var z := lerpf(za, zb, float(a) / su)
+						var t := lerpf(ta, tb, float(b) / sv)
+						row.append([h.pt(z, t), h.nrm(z, t)])
+					g.append(row)
+				for a in su:
+					for b in sv:
+						var q := [g[a][b], g[a][b + 1], g[a + 1][b + 1], g[a + 1][b]]
+						m.quad_n(q[0][0] + q[0][1] * lift, q[1][0] + q[1][1] * lift, q[2][0] + q[2][1] * lift, q[3][0] + q[3][1] * lift, q[0][1], q[1][1], q[2][1], q[3][1], zn)
+				# (its edges, down to the skin)
+				var rim: Array = []
+				for a in su + 1:
+					rim.append(g[a][0])
+				for b in range(1, sv + 1):
+					rim.append(g[su][b])
+				for a in range(su - 1, -1, -1):
+					rim.append(g[a][sv])
+				for b in range(sv - 1, 0, -1):
+					rim.append(g[0][b])
+				var mid: Vector3 = (g[0][0][0] + g[su][sv][0]) * 0.5
+				for k in rim.size():
+					var p: Array = rim[k]
+					var q2: Array = rim[(k + 1) % rim.size()]
+					m.quad(p[0], q2[0], q2[0] + q2[1] * lift, p[0] + p[1] * lift, zn, mid)
+
+
+## A band round the hull between z0 and z1 (a painted ring, a gold hoop, a collar), `lift` proud of it;
+## t0..t1: only that much of the way round (and mirrored on the other flank if not all round).
+static func band(d: Design, h: Hull, z0: float, z1: float, zone: int, lift := 0.03, t0 := 0.0, t1 := 1.0) -> void:
+	var whole := t1 - t0 >= 0.999
+	var steps := clampi(int(ceil((z1 - z0) / (d.S * 0.05))), 1, 8)
+	var nt := maxi(int(ceil((t1 - t0) * h.n)), 2)
+	for side in ([0] if whole else [0, 1]):
+		for a in steps:
+			for b in nt:
+				var q: Array = []
+				for c in [[a, b], [a, b + 1], [a + 1, b + 1], [a + 1, b]]:
+					var z := lerpf(z0, z1, float(c[0]) / steps)
+					var t := lerpf(t0, t1, float(c[1]) / nt)
+					if side == 1:
+						t = 1.0 - t
+					q.append([h.pt(z, t), h.nrm(z, t)])
+				d.core.quad_n(q[0][0] + q[0][1] * lift, q[1][0] + q[1][1] * lift, q[2][0] + q[2][1] * lift, q[3][0] + q[3][1] * lift, q[0][1], q[1][1], q[2][1], q[3][1], zone)
+				if a == 0:
+					d.core.quad(q[0][0], q[1][0], q[1][0] + q[1][1] * lift, q[0][0] + q[0][1] * lift, zone, q[0][0] + Vector3(0, 0, 1))
+				if a == steps - 1:
+					d.core.quad(q[3][0], q[2][0], q[2][0] + q[2][1] * lift, q[3][0] + q[3][1] * lift, zone, q[3][0] - Vector3(0, 0, 1))
+				if not whole and (b == 0 or b == nt - 1):
+					var e0: Array = q[0] if b == 0 else q[1]
+					var e1: Array = q[3] if b == 0 else q[2]
+					d.core.quad(e0[0], e1[0], e1[0] + e1[1] * lift, e0[0] + e0[1] * lift, zone, (q[0][0] + q[2][0]) * 0.5)
+
+
+## A line along the hull at `t` round it, from z0 to z1: `n` pieces `w` wide (m), each `fill` of its share long
+## (1: one unbroken line; less: dashes - a row of lamps). On both flanks (`mirror`).
+static func strip(d: Design, h: Hull, t: float, z0: float, z1: float, w: float, zone: int, n := 6, fill := 1.0, lift := 0.02, mirror := true, tone := 0.0, flash := 0.0) -> void:
+	d.core.tone = tone
+	for side in ([0, 1] if mirror and absf(t - 0.5) > 0.002 and t > 0.002 else [0]):
+		var tt := t if side == 0 else 1.0 - t
+		for i in n:
+			var za := lerpf(z0, z1, (i + (1.0 - fill) * 0.5) / n)
+			var zb := lerpf(z0, z1, (i + 1.0 - (1.0 - fill) * 0.5) / n)
+			var f := frame(h, (za + zb) * 0.5, tt, lift * 0.5)
+			var a := h.pt(za, tt)
+			var b := h.pt(zb, tt)
+			f.basis.z = (b - a).normalized()
+			f.basis.x = f.basis.y.cross(f.basis.z).normalized()
+			f.basis.y = f.basis.z.cross(f.basis.x).normalized()
+			var col := d.core._c(zone, flash)
+			_box_col(d.core, Vector3(w, lift * 2.0, a.distance_to(b)), f, col)
+	d.core.tone = 0.0
+
+
+## (A box whose faces carry `col` as it is - a flashing lamp's green channel.)
+static func _box_col(m: EmpireKit.Mesher, size: Vector3, xf: Transform3D, col: Color) -> void:
+	var zone := int(round(col.r * 16.0))
+	var hh := size * 0.5
+	var p := []
+	for i in 8:
+		p.append(xf * Vector3(hh.x if i & 1 else -hh.x, hh.y if i & 2 else -hh.y, hh.z if i & 4 else -hh.z))
+	for f in [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]]:
+		m.quad(p[f[0]], p[f[1]], p[f[2]], p[f[3]], zone, xf.origin, col.g)
+
+
+## A row of lit windows along both flanks at height `y`: each `w` long and `ht` high, every `pitch` m.
+static func windows(d: Design, h: Hull, y: float, z0: float, z1: float, pitch: float, w := 1.0, ht := 0.5, zone := EmpireKit.LAMP) -> void:
+	var n := maxi(int((z1 - z0) / pitch), 1)
+	for i in n:
+		var z := z0 + (i + 0.5) * (z1 - z0) / n
+		var s := h.sec(z)
+		if y > float(s["top"]) - ht or y < float(s["bot"]) + ht:
+			continue
+		var t := h.t_at(z, y)
+		for tt in [t, 1.0 - t]:
+			var f := frame(h, z, tt, 0.0)
+			d.core.box(Vector3(ht, 0.05, w), f, zone)
+			d.core.box(Vector3(ht + 0.14, 0.03, w + 0.14), f, EmpireKit.IRON)
+
+
+## The emblem: a roundel on the skin at (z, t), `r` its radius (m), a gold rim round it.
+static func roundel(d: Design, h: Hull, z: float, t: float, r: float, rim := EmpireKit.GOLD, mirror := true) -> void:
+	for tt in ([t, 1.0 - t] if mirror and t > 0.002 and absf(t - 0.5) > 0.002 else [t]):
+		var f := frame(h, z, tt)
+		var nr := f.basis.y
+		var up := Vector3.UP if absf(nr.y) < 0.9 else Vector3(0, 0, -1)
+		up = (up - nr * up.dot(nr)).normalized()
+		# (set as deep as the skin curves away under it: its edge on the skin, not over it)
+		var sink := 0.0
+		for k in 8:
+			var a := TAU * k / 8.0
+			var q := f.origin + (up * sin(a) + nr.cross(up) * cos(a)) * r
+			sink = maxf(sink, (q - _nearest(h, q)).dot(nr))
+		var base := f.origin - nr * (sink + 0.02)
+		d.core.cyl(base, f.origin + nr * 0.05, r * 1.1, r * 1.1, rim, 28)
+		d.core.disc(f.origin + nr * 0.06, nr, up, r, EmpireKit.ROUNDEL, 32)
+
+
+## The skin's point nearest `p` (roughly: at its z, toward it from the section's middle).
+static func _nearest(h: Hull, p: Vector3) -> Vector3:
+	var s := h.sec(p.z)
+	var a := atan2(p.x, p.y - float(s["mid"]))
+	return Hull.at(s, fposmod(a / TAU, 1.0))
+
+
+## A vent: a dark grille on the skin, steel louvres across it. `w` along the ship, `ht` round it (m).
+static func vent(d: Design, h: Hull, z: float, t: float, w: float, ht: float, mirror := true) -> void:
+	for tt in ([t, 1.0 - t] if mirror else [t]):
+		var f := frame(h, z, tt)
+		d.core.box(Vector3(ht, 0.06, w), f, EmpireKit.IRON)
+		var n := maxi(int(w / 0.22), 2)
+		for i in n:
+			var g := f.translated_local(Vector3(0, 0.04, (i + 0.5) / n * w - w * 0.5))
+			d.core.box(Vector3(ht * 0.9, 0.05, 0.05), g * Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3.ZERO), EmpireKit.STEEL)
+
+
+## A manoeuvring thruster: a block on the skin, four small nozzles.
+static func rcs(d: Design, h: Hull, z: float, t: float, s := 0.35, mirror := true) -> void:
+	for tt in ([t, 1.0 - t] if mirror else [t]):
+		var f := frame(h, z, tt)
+		d.core.box(Vector3(s, s * 0.5, s * 1.2), f.translated_local(Vector3(0, s * 0.2, 0)), EmpireKit.STEEL)
+		for dir: Vector3 in [Vector3(1, 0.5, 0), Vector3(-1, 0.5, 0), Vector3(0, 0.5, 1), Vector3(0, 0.5, -1)]:
+			var a := f * Vector3(dir.x * s * 0.35, s * 0.3, dir.z * s * 0.45)
+			var b := f * Vector3(dir.x * s * 0.75, s * 0.55, dir.z * s * 0.9)
+			d.core.cyl(a, b, s * 0.1, s * 0.17, EmpireKit.IRON, 8)
+
+
+## A hatch on the skin: a raised panel, hinges, a handle - `w` along, `ht` round.
+static func hatch(d: Design, h: Hull, z: float, t: float, w: float, ht: float, zone := EmpireKit.STEEL, mirror := true) -> void:
+	for tt in ([t, 1.0 - t] if mirror else [t]):
+		var f := frame(h, z, tt)
+		d.core.box(Vector3(ht, 0.05, w), f, zone)
+		d.core.box(Vector3(ht * 0.12, 0.09, w * 0.6), f.translated_local(Vector3(ht * 0.3, 0.0, 0)), EmpireKit.IRON)
+		for sz in [-1.0, 1.0]:
+			d.core.box(Vector3(ht * 0.16, 0.08, 0.1), f.translated_local(Vector3(-ht * 0.5, 0.0, sz * w * 0.3)), EmpireKit.IRON)
+
+
+# --- Wings, fins, scythes ---------------------------------------------------------------------------
+
+## A blade along `path` - [[its middle, its half chord (a vector across it), its thickness]...]: a lens in
+## section (a flat top and bottom between bevelled edges), smooth along its length. `zone` its faces,
+## `edge` its bevels. `inlay`: [zone, from, to (along the path, 0..1), in (of the half chord), lift] - a
+## panel set on its top and bottom.
+static func blade(m: EmpireKit.Mesher, path: Array, zone: int, edge: int, inlay := [], flat := 0.55) -> void:
+	var n := path.size()
+	if n < 2:
+		return
+	var rings: Array = []
+	var ups: Array = []
+	for i in n:
+		var c: Vector3 = path[i][0]
+		var hc: Vector3 = path[i][1]
+		var along: Vector3 = (path[mini(i + 1, n - 1)][0] as Vector3) - (path[maxi(i - 1, 0)][0] as Vector3)
+		var up := hc.cross(along).normalized()
+		if up.y < 0.0:
+			up = -up
+		ups.append(up)
+		var t: float = float(path[i][2]) * 0.5
+		rings.append([c - hc, c - hc * flat + up * t, c + hc * flat + up * t, c + hc, c + hc * flat - up * t, c - hc * flat - up * t])
+	var zones := [edge, zone, edge, edge, zone, edge]
+	for i in n - 1:
+		for f in 6:
+			var g := (f + 1) % 6
+			var a: Vector3 = rings[i][f]
+			var b: Vector3 = rings[i][g]
+			var c2: Vector3 = rings[i + 1][g]
+			var e2: Vector3 = rings[i + 1][f]
+			var mid0: Vector3 = path[i][0]
+			var mid1: Vector3 = path[i + 1][0]
+			var n0 := _face_n(a, b, rings[mini(i + 1, n - 1)][f], rings[maxi(i - 1, 0)][f], mid0)
+			var n1 := _face_n(e2, c2, rings[mini(i + 2, n - 1)][f], rings[i][f], mid1)
+			m.quad_n(a, b, c2, e2, n0, n0, n1, n1, zones[f])
+	for e in [0, n - 1]:   # (its ends closed)
+		var c: Vector3 = path[e][0]
+		var out: Vector3 = ((path[e][0] as Vector3) - (path[1 if e == 0 else n - 2][0] as Vector3)).normalized()
+		for f in 6:
+			m.tri(c, rings[e][f], rings[e][(f + 1) % 6], edge, c - out)
+	if inlay.size() >= 3:
+		var iz: int = inlay[0]
+		var s0: float = inlay[1]
+		var s1: float = inlay[2]
+		var w: float = inlay[3] if inlay.size() > 3 else 0.4
+		var lift: float = inlay[4] if inlay.size() > 4 else 0.02
+		for i in n - 1:
+			var f0 := float(i) / (n - 1)
+			var f1 := float(i + 1) / (n - 1)
+			if f1 <= s0 or f0 >= s1:
+				continue
+			for sgn in [1.0, -1.0]:
+				var q: Array = []
+				for k in [i, i + 1]:
+					var c: Vector3 = path[k][0]
+					var hc: Vector3 = path[k][1]
+					var off: Vector3 = (ups[k] as Vector3) * (float(path[k][2]) * 0.5 + lift) * sgn
+					q.append([c - hc * w + off, c + hc * w + off])
+				var nr: Vector3 = (ups[i] as Vector3) * sgn
+				m.quad_n(q[0][0], q[0][1], q[1][1], q[1][0], nr, nr, nr, nr, iz)
+
+
+static func _face_n(a: Vector3, b: Vector3, next: Vector3, prev: Vector3, mid: Vector3) -> Vector3:
+	var nr := (b - a).cross(next - prev)
+	if nr.length_squared() < 1e-12:
+		nr = ((a + b) * 0.5 - mid)
+	nr = nr.normalized()
+	if nr.dot((a + b) * 0.5 - mid) < 0.0:
+		nr = -nr
+	return nr
+
+
+## A wing's path from its root's leading and trailing ends to its tip's: `n` stations, its thickness from
+## t0 (root) to t1.
+static func wing(root_le: Vector3, root_te: Vector3, tip_le: Vector3, tip_te: Vector3, t0: float, t1: float, n := 5) -> Array:
+	var out: Array = []
+	for i in n + 1:
+		var f := float(i) / n
+		var le := root_le.lerp(tip_le, f)
+		var te := root_te.lerp(tip_te, f)
+		out.append([(le + te) * 0.5, (te - le) * 0.5, lerpf(t0, t1, f)])
+	return out
+
+
+## A scythe's path: along an arc round `c` (in the plane of `ax`, `az`: its x and z; radius r, from angle a0
+## to a1), `w` wide at its root tapering to a point (`sym`: widest in the middle - a crescent, an axe's blade),
+## `t` thick at its widest.
+static func arc(c: Vector3, r: float, a0: float, a1: float, w: float, t: float, n := 12, pw := 0.8, sym := false, ax := Vector3.RIGHT, az := Vector3.BACK) -> Array:
+	var out: Array = []
+	for i in n + 1:
+		var s := float(i) / n
+		var a := lerpf(a0, a1, s)
+		var k := pow(sin(PI * s), pw) if sym else pow(1.0 - s, pw)
+		k = maxf(k, 0.04)
+		var dir := ax * cos(a) + az * sin(a)
+		out.append([c + dir * r, dir * (w * 0.5 * k), t * maxf(k, 0.2)])
+	return out
+
+
+## A path mirrored to the other side of the ship.
+static func mirrored(path: Array) -> Array:
+	var out: Array = []
+	for p in path:
+		var c: Vector3 = p[0]
+		var hc: Vector3 = p[1]
+		out.append([Vector3(-c.x, c.y, c.z), Vector3(-hc.x, hc.y, hc.z), p[2]])
+	return out
+
+
+## A path moved by `xf`.
+static func moved(path: Array, xf: Transform3D) -> Array:
+	var out: Array = []
+	for p in path:
+		out.append([xf * (p[0] as Vector3), xf.basis * (p[1] as Vector3), p[2]])
+	return out
+
+
+# --- Engines ----------------------------------------------------------------------------------------
+
+## A lathe round the z axis through (x, y), smooth round it: profile [[z, r, zone], ...] (its faces out on
+## the profile's right, going on in z); `tone`: its lamps' colour.
+static func lathe(m: EmpireKit.Mesher, x: float, y: float, prof: Array, seg := 20, tone := 0.0) -> void:
+	m.tone = tone
+	for k in prof.size() - 1:
+		var p0: Array = prof[k]
+		var p1: Array = prof[k + 1]
+		var dz := float(p1[0]) - float(p0[0])
+		var dr := float(p1[1]) - float(p0[1])
+		if absf(dz) < 1e-6 and absf(dr) < 1e-6:
+			continue
+		var c0 := Vector3(x, y, p0[0])
+		var c1 := Vector3(x, y, p1[0])
+		for i in seg:
+			var a0 := TAU * i / seg
+			var a1 := TAU * (i + 1) / seg
+			var d0 := Vector3(cos(a0), sin(a0), 0)
+			var d1 := Vector3(cos(a1), sin(a1), 0)
+			var n0 := (d0 * dz + Vector3(0, 0, -dr)).normalized()
+			var n1 := (d1 * dz + Vector3(0, 0, -dr)).normalized()
+			m.quad_n(c0 + d0 * p0[1], c0 + d1 * p0[1], c1 + d1 * p1[1], c1 + d0 * p1[1], n0, n1, n1, n0, int(p1[2]))
+	m.tone = 0.0
+
+
+## An engine: its axis through (x, y), from z0 (its intake) to z1 (its nozzle's rim), radius r. A spike in
+## the intake, the cowl in `zone` with a band of `band`, a hoop, radiator fins aft, the nozzle's petals,
+## the throat lit. Noted in the design's layout (its glow's place). `opts`: "fins" (how many), "pipes".
+static func nacelle(d: Design, x: float, y: float, z0: float, z1: float, r: float, zone: int, band := EmpireKit.ACCENT, opts := {}) -> void:
+	var m := d.core
+	var L := z1 - z0
+	var hoop := int(opts.get("hoop", EmpireKit.GOLD))
+	lathe(m, x, y, [[z0 + L * 0.16, 0.0, EmpireKit.IRON], [z0 + L * 0.16, r * 0.66, EmpireKit.IRON], [z0 + L * 0.02, r * 0.8, EmpireKit.IRON],
+		[z0, r * 0.88, EmpireKit.STEEL], [z0 + L * 0.03, r * 0.98, EmpireKit.STEEL], [z0 + L * 0.12, r * 1.04, zone], [z0 + L * 0.34, r * 1.06, zone],
+		[z0 + L * 0.36, r * 1.06, band], [z0 + L * 0.5, r * 1.05, band], [z0 + L * 0.5, r * 1.1, hoop], [z0 + L * 0.54, r * 1.1, hoop],
+		[z0 + L * 0.54, r * 1.04, zone], [z0 + L * 0.74, r * 1.0, zone], [z0 + L * 0.74, r * 1.08, EmpireKit.STEEL], [z0 + L * 0.8, r * 1.08, EmpireKit.STEEL],
+		[z0 + L * 0.82, r * 1.0, EmpireKit.IRON], [z1 - L * 0.02, r * 0.9, EmpireKit.IRON], [z1, r * 0.86, EmpireKit.IRON], [z1, r * 0.76, EmpireKit.IRON],
+		[z1 - L * 0.14, r * 0.52, EmpireKit.IRON], [z1 - L * 0.15, r * 0.46, EmpireKit.LAMP], [z1 - L * 0.17, r * 0.4, EmpireKit.IRON], [z1 - L * 0.2, 0.0, EmpireKit.IRON]], 20, EmpireKit.LAMP_BLUE)
+	# (the throat: a lit ring round the dark of it - its fire is the game's glow there, by its thrust)
+	lathe(m, x, y, [[z0 - L * 0.07, 0.0, EmpireKit.STEEL], [z0 + L * 0.04, r * 0.2, EmpireKit.STEEL], [z0 + L * 0.16, r * 0.36, hoop], [z0 + L * 0.16, 0.0, hoop]], 12)
+	# (the nozzle's petals: plates round its rim; the radiator's fins along the cowl)
+	var petals := 10
+	for i in petals:
+		var a := TAU * (i + 0.5) / petals
+		var dir := Vector3(cos(a), sin(a), 0)
+		var side := Vector3(-sin(a), cos(a), 0)
+		var f := Transform3D(Basis(side, dir, Vector3(0, 0, 1)), Vector3(x, y, z1 - L * 0.08) + dir * r * 0.98)
+		m.box(Vector3(r * 0.5, r * 0.06, L * 0.2), f * Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3.ZERO), EmpireKit.STEEL if i % 2 == 0 else EmpireKit.IRON)
+	var fins := int(opts.get("fins", 6))
+	for i in fins:
+		var a := TAU * (i + 0.5) / fins + 0.3
+		var dir := Vector3(cos(a), sin(a), 0)
+		var side := Vector3(-sin(a), cos(a), 0)
+		m.box(Vector3(r * 0.05, r * 0.22, L * 0.16), Transform3D(Basis(side, dir, Vector3(0, 0, 1)), Vector3(x, y, z0 + L * 0.64) + dir * r * 1.08), EmpireKit.IRON)
+	if bool(opts.get("pipes", false)):
+		for sy in [-1.0, 1.0]:
+			m.cyl(Vector3(x + r * 0.75, y + sy * r * 0.8, z0 + L * 0.2), Vector3(x + r * 0.75, y + sy * r * 0.8, z0 + L * 0.72), r * 0.07, r * 0.07, EmpireKit.STEEL, 6)
+			m.cyl(Vector3(x - r * 0.75, y + sy * r * 0.8, z0 + L * 0.2), Vector3(x - r * 0.75, y + sy * r * 0.8, z0 + L * 0.72), r * 0.07, r * 0.07, EmpireKit.STEEL, 6)
+	(d.lay["engines"] as Array).append([x, y, z1 - L * 0.1, r])
+
+
+## A pylon: a short blade from `a` (on the hull) to `b` (an engine, a pod), `chord` long, `t` thick.
+static func pylon(m: EmpireKit.Mesher, a: Vector3, b: Vector3, chord: float, t: float, zone: int, edge: int) -> void:
+	blade(m, [[a, Vector3(0, 0, chord * 0.5), t], [(a + b) * 0.5, Vector3(0, 0, chord * 0.46), t * 0.9], [b, Vector3(0, 0, chord * 0.42), t * 0.8]], zone, edge)
+
+
+# --- Fittings ---------------------------------------------------------------------------------------
+
+## A dome (a sensor's blister, a turret's cap): half a ball of radius r on `at`, standing along `up`.
+static func dome(m: EmpireKit.Mesher, at: Vector3, r: float, zone: int, up := Vector3.UP, squash := 1.0, seg := 14) -> void:
+	var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
+	var fwd := up.cross(side)
+	var rings := 5
+	for a in rings:
+		var p0 := PI * 0.5 * a / rings
+		var p1 := PI * 0.5 * (a + 1) / rings
+		for i in seg:
+			var q: Array = []
+			for c in [[p0, i], [p0, i + 1], [p1, i + 1], [p1, i]]:
+				var ang := TAU * float(c[1]) / seg
+				var dir: Vector3 = (side * cos(ang) + fwd * sin(ang)) * cos(c[0]) + up * sin(c[0]) * squash
+				q.append([at + dir * r, dir.normalized()])
+			m.quad_n(q[0][0], q[1][0], q[2][0], q[3][0], q[0][1], q[1][1], q[2][1], q[3][1], zone)
+
+
+## A mast: an antenna from `at` along `dir`, `len` long, a lamp at its tip (`tone`, flashing if `flash`).
+static func mast(m: EmpireKit.Mesher, at: Vector3, dir: Vector3, len: float, r := 0.05, tone := EmpireKit.LAMP_RED, flash := 0.0) -> void:
+	var tip := at + dir.normalized() * len
+	m.cyl(at, at + dir.normalized() * len * 0.5, r, r * 0.6, EmpireKit.STEEL, 6)
+	m.cyl(at + dir.normalized() * len * 0.5, tip, r * 0.6, r * 0.25, EmpireKit.STEEL, 6)
+	lamp(m, tip, r * 1.6, tone, flash)
+
+
+## A small light: a lit block at `at`.
+static func lamp(m: EmpireKit.Mesher, at: Vector3, s: float, tone := 0.0, flash := 0.0) -> void:
+	m.tone = tone
+	_box_col(m, Vector3.ONE * s * 2.0, Transform3D(Basis.IDENTITY, at), m._c(EmpireKit.LAMP, flash))
+	m.tone = 0.0
+
+
+## A gun: a housing at `at`, its barrel forward (-z), `len` long.
+static func gun(m: EmpireKit.Mesher, at: Vector3, len: float, r: float, zone := EmpireKit.IRON) -> void:
+	m.boxat(Vector3(r * 5.0, r * 4.0, len * 0.42), at, zone)
+	m.boxat(Vector3(r * 3.4, r * 2.6, len * 0.16), at + Vector3(0, 0, -len * 0.26), EmpireKit.STEEL)
+	m.cyl(at + Vector3(0, 0, -len * 0.2), at + Vector3(0, 0, -len), r, r * 0.8, EmpireKit.STEEL, 8)
+	m.cyl(at + Vector3(0, 0, -len * 0.9), at + Vector3(0, 0, -len * 1.02), r * 1.5, r * 1.5, EmpireKit.IRON, 8)
+	for k in 3:
+		m.cyl(at + Vector3(0, 0, -len * (0.34 + k * 0.14)), at + Vector3(0, 0, -len * (0.37 + k * 0.14)), r * 1.35, r * 1.35, EmpireKit.IRON, 8)
+
+
+## A radar: a dish on a post at `at`, turning (a part of its own).
+static func radar(d: Design, at: Vector3, r: float) -> void:
+	d.core.cyl(at, at + Vector3(0, r * 0.9, 0), r * 0.16, r * 0.12, EmpireKit.STEEL, 8)
+	var p := d.part("Radar", Transform3D(Basis.IDENTITY, at + Vector3(0, r * 0.9, 0)), [["time", 0.0, 1.0, "spin", Vector3(0, 0.9, 0)]])
+	var m: EmpireKit.Mesher = p["skin"]
+	m.box(Vector3(r * 2.0, r * 0.9, r * 0.12), Transform3D(Basis(Vector3.RIGHT, -0.25), Vector3(0, r * 0.5, 0)), EmpireKit.STEEL)
+	m.box(Vector3(r * 1.8, r * 0.7, r * 0.05), Transform3D(Basis(Vector3.RIGHT, -0.25), Vector3(0, r * 0.5, -r * 0.08)), EmpireKit.IRON)
+	m.cyl(Vector3(0, r * 0.5, -r * 0.1), Vector3(0, r * 0.62, -r * 0.6), r * 0.05, r * 0.03, EmpireKit.STEEL, 6)
+
+
+## Cargo: containers racked along a flank - rows of them `n` long, `rows` high, each cw x ch x cl (m), from
+## `at` (the first one's inner lower fore corner) on side `sx`; zones by turns, a band and a lamp each.
+static func containers(m: EmpireKit.Mesher, at: Vector3, sx: float, n: int, rows: int, size: Vector3, zones: Array) -> void:
+	for i in n:
+		for r in rows:
+			var c := at + Vector3(sx * size.x * 0.5, size.y * (r + 0.5), size.z * (i + 0.5) * 1.06)
+			m.boxat(size * Vector3(1, 0.94, 1), c, zones[(i + r * 2) % zones.size()])
+			for e in [-1.0, 1.0]:
+				m.boxat(Vector3(size.x + 0.06, size.y * 0.96, 0.14), c + Vector3(0, 0, e * size.z * 0.42), EmpireKit.STEEL)
+			m.boxat(Vector3(0.05, size.y * 0.3, size.z * 0.5), c + Vector3(sx * (size.x * 0.5 + 0.02), 0, 0), EmpireKit.IRON)
+		# (the rack's post between them)
+		m.boxat(Vector3(size.x * 0.2, size.y * rows + 0.2, 0.12), at + Vector3(sx * size.x * 0.5, size.y * rows * 0.5, size.z * (i + 1) * 1.06 - size.z * 0.03), EmpireKit.IRON)
+
+
+# --- Landing gear, the boarding ramp ----------------------------------------------------------------
+
+## A landing leg at `at` (its hinge's place on the belly: x, z - its height taken from the hull): it folds
+## up `fwd` (-1 forward, 1 aft) into its bay, its door on it; down, it stands on the ground (the design's
+## `lay.ground`). `r`: its strut's radius.
+static func leg(d: Design, h: Hull, x: float, z: float, r: float, fwd := -1.0) -> void:
+	var ground: float = d.lay["ground"]
+	# (the belly at its own x: the skin's height where its half width is |x|)
+	var s := h.sec(z)
+	var by := float(s["bot"])
+	if absf(x) > 0.01:
+		var lo: float = s["bot"]
+		var hi: float = s["mid"]
+		for k in 14:
+			var my := (lo + hi) * 0.5
+			if h.hw_at(z, my) < absf(x):
+				lo = my
+			else:
+				hi = my
+		by = hi
+	var off := r * 1.7
+	var hinge := Vector3(x, by + off, z)
+	var length := hinge.y - ground
+	var stow := PI * 0.5 * (1.0 if fwd < 0.0 else -1.0)
+	var at := Transform3D(Basis(Vector3.RIGHT, stow), hinge)
+	var p := d.part("Leg%d" % (d.lay["legs"] as Array).size(), at, [["gear", 0.3, 1.0, "rot", Vector3(-stow, 0, 0)]])
+	var m: EmpireKit.Mesher = p["m"]
+	var pad := r * 0.7
+	var foot_r := r * 3.4
+	# (the strut: a sleeve, the bright piston out of it, a collar; the brace; the foot - a pad on a ball)
+	m.cyl(Vector3.ZERO, Vector3(0, -length * 0.55, 0), r * 1.25, r * 1.15, EmpireKit.STEEL, 10)
+	m.cyl(Vector3(0, -length * 0.55, 0), Vector3(0, -length * 0.6, 0), r * 1.45, r * 1.45, EmpireKit.IRON, 10)
+	m.cyl(Vector3(0, -length * 0.6, 0), Vector3(0, -length + pad, 0), r * 0.75, r * 0.75, EmpireKit.STEEL, 10)
+	m.cyl(Vector3(0, -length * 0.5, -fwd * r * 0.4), Vector3(0, -r * 0.5, -fwd * length * 0.42), r * 0.45, r * 0.45, EmpireKit.IRON, 6)
+	m.cyl(Vector3(0, -length * 0.56, fwd * r * 0.9), Vector3(0, -length * 0.82, fwd * r * 0.9), r * 0.3, r * 0.3, EmpireKit.IRON, 6)
+	dome(m, Vector3(0, -length + pad, 0), r * 1.3, EmpireKit.IRON, Vector3.UP, 0.8, 8)
+	m.cyl(Vector3(0, -length, 0), Vector3(0, -length + pad, 0), foot_r, foot_r * 0.8, EmpireKit.IRON, 12)
+	m.cyl(Vector3(0, -length + pad, 0), Vector3(0, -length + pad * 1.25, 0), foot_r * 0.62, foot_r * 0.5, EmpireKit.STEEL, 12)
+	lamp(m, Vector3(0, -length * 0.57, -fwd * r * 1.5), r * 0.35, EmpireKit.LAMP_WHITE)
+	# (its door: on the strut - flush with the belly when it's up)
+	var bay_w := r * 5.0
+	var sk: EmpireKit.Mesher = p["skin"]
+	var plate_z := -fwd * off
+	sk.boxat(Vector3(bay_w, length * 0.98, r * 0.3), Vector3(0, -length * 0.5, plate_z), EmpireKit.MAIN)
+	sk.boxat(Vector3(bay_w * 0.9, length * 0.1, r * 0.36), Vector3(0, -length * 0.5, plate_z), EmpireKit.IRON)
+	# (the bay: dark, a rim round it - on the belly)
+	d.core.boxat(Vector3(bay_w + r * 1.2, r * 0.5, length + r * 1.2), Vector3(x, by + r * 0.1, z + fwd * length * 0.5), EmpireKit.IRON)
+	(d.lay["legs"] as Array).append([Vector3(x, ground, z), foot_r])
+
+
+## The stern's door and boarding ramp: a doorway `dw` half wide and `dh` high in the transom at `z`, its
+## sill at `sill` - the door hinged at the sill, let down to the ground (the design's `lay.ground`); too
+## short to reach at a walkable slope, a second section slides out of it; two rams push it. `stair`: a
+## narrow boarding stair - treads up it (a small ship's). Its frame, lamps and warning light on the body.
+static func ramp(d: Design, z: float, sill: float, dw: float, dh: float, stair := false) -> void:
+	var ground: float = d.lay["ground"]
+	var drop := maxf(sill - ground, 0.3)
+	var length := maxf(dh, drop / sin(RAMP_SLOPE))
+	var ang := asin(clampf(drop / length, 0.0, 1.0))
+	var th := 0.24
+	var m := d.core
+	# The frame round the doorway: posts, a lintel, a hazard sill, lamps up the posts, a beacon over it.
+	for sx in [-1.0, 1.0]:
+		m.boxat(Vector3(0.22, dh + 0.3, 0.3), Vector3(sx * (dw + 0.11), sill + dh * 0.5 + 0.05, z + 0.06), EmpireKit.STEEL)
+		m.tone = EmpireKit.LAMP_WHITE
+		m.boxat(Vector3(0.06, dh * 0.8, 0.06), Vector3(sx * (dw + 0.11), sill + dh * 0.5, z + 0.22), EmpireKit.LAMP)
+		m.tone = 0.0
+	m.boxat(Vector3(dw * 2.0 + 0.44, 0.24, 0.34), Vector3(0, sill + dh + 0.12, z + 0.08), EmpireKit.STEEL)
+	m.boxat(Vector3(dw * 2.0 + 0.44, 0.1, 0.3), Vector3(0, sill - 0.05, z + 0.06), EmpireKit.HAZARD)
+	lamp(m, Vector3(0, sill + dh + 0.3, z + 0.2), 0.09, EmpireKit.LAMP_RED, 0.5)
+	# The door: shut it stands in the doorway (its outside the hull's paint); down, the ramp's first part.
+	var door := d.part("Door", Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0, sill, z)), [["ramp", 0.0, 0.62, "rot", Vector3(PI * 0.5 + ang, 0, 0)]])
+	var di := d.parts.size() - 1
+	var sk: EmpireKit.Mesher = door["skin"]
+	sk.box(Vector3(dw * 2.0 - 0.04, th, dh), Transform3D(Basis.IDENTITY, Vector3(0, -th * 0.5, dh * 0.5)), EmpireKit.STEEL)
+	sk.panel(Vector3(0, -th - 0.01, dh * 0.5), Vector3(dw - 0.08, 0, 0), Vector3(0, 0, dh * 0.5 - 0.08), EmpireKit.MAIN, Vector3.DOWN)
+	sk.panel(Vector3(0, -th - 0.02, dh * 0.66), Vector3(dw - 0.08, 0, 0), Vector3(0, 0, dh * 0.1), EmpireKit.ACCENT, Vector3.DOWN)
+	for zz in [0.3, dh - 0.3]:
+		sk.box(Vector3(dw * 2.0 - 0.3, 0.07, 0.14), Transform3D(Basis.IDENTITY, Vector3(0, -th - 0.035, zz)), EmpireKit.IRON)
+	sk.box(Vector3(0.5, 0.08, 0.2), Transform3D(Basis.IDENTITY, Vector3(0, -th - 0.04, dh * 0.4)), EmpireKit.IRON)   # (its handle)
+	_deck(door["m"], dw - 0.02, dh, stair)
+	var ext := length - dh
+	if ext > 0.05:
+		ext += 0.3
+		var plank := d.part("Ramp", Transform3D(Basis.IDENTITY, Vector3(0, -0.04, dh - ext + 0.04)), [["ramp", 0.62, 1.0, "slide", Vector3(0, 0, length - dh + 0.0)]], di)
+		var pm: EmpireKit.Mesher = plank["m"]
+		pm.box(Vector3((dw - 0.14) * 2.0, 0.14, ext), Transform3D(Basis.IDENTITY, Vector3(0, -0.07, ext * 0.5)), EmpireKit.STEEL)
+		_deck(pm, dw - 0.16, ext, stair)
+	for sx in [-1.0, 1.0]:   # (the rams: from the frame's posts to the door's sides)
+		var ram := d.part("Ram", Transform3D.IDENTITY, [["ramp", 0.0, 1.0, "ram", [Vector3(sx * (dw - 0.12), sill + dh * 0.8, z - 0.35), di, Vector3(sx * (dw - 0.12), 0.03, dh * 0.5)]]])
+		(ram["m"] as EmpireKit.Mesher).cyl(Vector3(0, -0.5, 0), Vector3(0, 0.0, 0), 0.07, 0.07, EmpireKit.IRON, 8)
+		(ram["m"] as EmpireKit.Mesher).cyl(Vector3(0, 0.0, 0), Vector3(0, 0.5, 0), 0.045, 0.045, EmpireKit.STEEL, 8)
+	d.lay["door"] = {"z": z, "sill": sill, "hw": dw, "h": dh, "len": length, "ang": ang, "foot": Vector3(0, ground, z + length * cos(ang)), "stair": stair}
+
+
+## A ramp's deck (its walked face, y up, along +z from 0 to l): hazard edges, lamps along them, treads -
+## or steps (a boarding stair).
+static func _deck(m: EmpireKit.Mesher, hw: float, l: float, stair: bool) -> void:
+	for sx in [-1.0, 1.0]:
+		m.box(Vector3(0.16, 0.03, l - 0.1), Transform3D(Basis.IDENTITY, Vector3(sx * (hw - 0.1), 0.015, l * 0.5)), EmpireKit.HAZARD)
+		m.tone = EmpireKit.LAMP_WHITE
+		m.box(Vector3(0.05, 0.05, l - 0.3), Transform3D(Basis.IDENTITY, Vector3(sx * (hw - 0.22), 0.025, l * 0.5)), EmpireKit.LAMP)
+		m.tone = 0.0
+		if stair:   # (a kerb each side: something under the hand)
+			m.box(Vector3(0.06, 0.12, l - 0.1), Transform3D(Basis.IDENTITY, Vector3(sx * (hw - 0.03), 0.06, l * 0.5)), EmpireKit.STEEL)
+	var pitch := 0.32 if stair else 0.45
+	for k in int(l / pitch):
+		m.box(Vector3(hw * 2.0 - 0.5, 0.05 if stair else 0.03, 0.1 if stair else 0.06), Transform3D(Basis.IDENTITY, Vector3(0, 0.02, 0.2 + k * pitch)), EmpireKit.IRON)
+
+
+# --- A design's meshes ------------------------------------------------------------------------------
+
+## A part's frame at `state` ({gear, ramp, time}: 0 up / shut .. 1 down) in its parent's space (the ship's,
+## if it has none) - a ram's: `frames` (the parts' frames so far, in the ship's space) tells where its
+## other end is.
+static func pose(p: Dictionary, state: Dictionary, frames: Array) -> Transform3D:
+	var xf: Transform3D = p["at"]
+	for mv: Array in p["moves"]:
+		var k := float(state.get(mv[0], 0.0))
+		var f := clampf((k - float(mv[1])) / maxf(float(mv[2]) - float(mv[1]), 1e-4), 0.0, 1.0)
+		f = f * f * (3.0 - 2.0 * f)
+		match str(mv[3]):
+			"rot":
+				var v: Vector3 = mv[4]
+				if v.length() > 1e-6:
+					xf = xf * Transform3D(Basis(v.normalized(), v.length() * f), Vector3.ZERO)
+			"slide":
+				xf = xf.translated_local((mv[4] as Vector3) * f)
+			"spin":
+				var v: Vector3 = mv[4]
+				xf = xf * Transform3D(Basis(v.normalized(), v.length() * k), Vector3.ZERO)
+			"ram":
+				var a: Vector3 = mv[4][0]
+				var b: Vector3 = (frames[int(mv[4][1])] as Transform3D) * (mv[4][2] as Vector3)
+				var dir := b - a
+				var len := maxf(dir.length(), 0.05)
+				var y := dir / len
+				var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
+				xf = Transform3D(Basis(x, y * len, x.cross(y)), (a + b) * 0.5)
+	return xf
+
+
+## Every part's frame in the ship's space at `state`.
+static func frames(parts: Array, state: Dictionary) -> Array:
+	var out: Array = []
+	for p: Dictionary in parts:
+		var xf := pose(p, state, out)
+		var par := int(p["parent"])
+		out.append((out[par] as Transform3D) * xf if par >= 0 else xf)
+	return out
+
+
+## Mesh arrays joined (the same format each).
+static func joined(list: Array) -> Array:
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	var v := PackedVector3Array()
+	var nr := PackedVector3Array()
+	var col := PackedColorArray()
+	var uv := PackedVector2Array()
+	for a: Array in list:
+		if a.is_empty() or a[Mesh.ARRAY_VERTEX] == null:
+			continue
+		v.append_array(a[Mesh.ARRAY_VERTEX])
+		nr.append_array(a[Mesh.ARRAY_NORMAL])
+		col.append_array(a[Mesh.ARRAY_COLOR])
+		uv.append_array(a[Mesh.ARRAY_TEX_UV])
+	out[Mesh.ARRAY_VERTEX] = v
+	out[Mesh.ARRAY_NORMAL] = nr
+	out[Mesh.ARRAY_COLOR] = col
+	out[Mesh.ARRAY_TEX_UV] = uv
+	return out
+
+
+## Mesh arrays moved by `xf`.
+static func placed(a: Array, xf: Transform3D) -> Array:
+	if a.is_empty() or a[Mesh.ARRAY_VERTEX] == null:
+		return a
+	var out := a.duplicate()
+	var v: PackedVector3Array = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
+	var nr: PackedVector3Array = (a[Mesh.ARRAY_NORMAL] as PackedVector3Array).duplicate()
+	var b := xf.basis.orthonormalized()
+	for i in v.size():
+		v[i] = xf * v[i]
+		nr[i] = b * nr[i]
+	out[Mesh.ARRAY_VERTEX] = v
+	out[Mesh.ARRAY_NORMAL] = nr
+	return out
+
+
+static func _arr(m: EmpireKit.Mesher) -> Array:
+	if m.n == 0:
+		return []
+	return m.arrays()
+
+
+## The design as the game takes it: {"full" - the whole ship as it flies (one mesh: its body, its parts at
+## rest), "core" - its body without what moves, "glass", "parts" - [{name, arrays, at, parent, moves}],
+## "solid" - its triangles as it stands landed (legs and ramp apart: the callers'), "box" - their bounds,
+## "shell" - its fuselage's skin (its rooms are fitted in it), "lay" - its layout}.
+static func finish(d: Design) -> Dictionary:
+	var core := _arr(d.core)
+	var parts: Array = []
+	var rest: Array = [core]
+	var landed: Array = [core]
+	var f0 := frames(d.parts, {})
+	var f1 := frames(d.parts, {"gear": 1.0})
+	for i in d.parts.size():
+		var p: Dictionary = d.parts[i]
+		var skin := _arr(p["skin"])
+		var mov := _arr(p["m"])
+		parts.append({"name": p["name"], "arrays": joined([skin, mov]), "at": p["at"], "parent": p["parent"], "moves": p["moves"]})
+		if not skin.is_empty():
+			rest.append(placed(skin, f0[i]))
+			if not str(p["name"]).begins_with("Leg"):
+				landed.append(placed(skin, f1[i]))
+	var full := joined(rest)
+	var glass := _arr(d.glass)
+	if glass.is_empty():
+		glass = joined([])
+	var solid: PackedVector3Array = joined(landed)[Mesh.ARRAY_VERTEX]
+	var box := AABB()   # (as it stands landed, its wings folded: what's walked round)
+	if not solid.is_empty():
+		box = AABB(solid[0], Vector3.ZERO)
+		for p3 in solid:
+			box = box.expand(p3)
+	return {"full": full, "core": joined([core]), "glass": glass, "parts": parts, "solid": solid, "shell": d.shell, "lay": d.lay, "S": d.S, "box": box}

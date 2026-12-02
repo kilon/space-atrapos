@@ -485,7 +485,7 @@ func _hire(x: Node, d: Dictionary, fee: int) -> void:
 # --- The landing pads' pilots: rides off their pads ----------------------------------------
 
 ## A landing pad's ship's pilot ashore (CosmosLandingField): a ride in his own ship -
-## off its pad, where you pay to go; a courier's skiff has no room for you.
+## off its pad, where you pay to go; a courier takes no passengers.
 func _captain(x: Node) -> void:
 	var who := str(x.get_meta("who", "The pilot"))
 	var bye := ["Farewell", func(): cosmos.converse([[who, "Clear skies."]], [])]

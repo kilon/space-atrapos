@@ -1,7 +1,7 @@
 class_name CosmosShip
 extends Node3D
-## Your ship in the 3D game (Cosmos): a procedural hull (a lofted fuselage,
-## swept wings, twin engines, a canopy, fins - in your empire's colours) and
+## Your ship in the 3D game (Cosmos): a procedural hull (MinoanShip, built with the ships' kit - an armoured
+## hauler, its landing legs swinging out of their bays as it sets down) and
 ## its flight: the mouse is a virtual stick (its offset from the middle sets
 ## the pitch and yaw rates; C or the middle button centres it), A / D roll,
 ## W / S the throttle (it stays where you leave it, stops at zero on the way
@@ -228,6 +228,7 @@ func land_at(spot: Transform3D) -> void:
 	throttle = 0.0
 	stick = Vector2.ZERO
 	_ang = Vector3.ZERO
+	_gear_to = 1.0   # (its legs out on the way down)
 
 
 func take_off() -> void:
@@ -260,6 +261,7 @@ func _ground_states(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
+	_gear_step(delta)
 	if state != "fly":
 		if cosmos and cosmos.mining and cosmos.mining.active:
 			cosmos.mining.step(delta, false)   # (the beam off)
@@ -431,7 +433,6 @@ func _engines(_delta: float) -> void:
 
 var _hull: Node3D
 var interior: CosmosShipInterior
-var _legs: Array = []
 
 
 func _build() -> void:
@@ -477,26 +478,13 @@ func _build() -> void:
 		holder.add_child(p)
 		holder.set_meta("mesh", p)     # (the plume's instance parameter lives on the mesh)
 		_plumes.append(holder)
-	# Landing legs (out when landed) and the walkable inside (CosmosShipInterior).
-	var leg_mat := CosmosStation._mat(Color(0.3, 0.31, 0.34), 0.7, 0.4)
-	for at in [Vector3(0, 0, -18), Vector3(-5.5, 0, 13), Vector3(5.5, 0, 13)]:
-		var leg := MeshInstance3D.new()
-		leg.mesh = CosmosStation._cyl(0.45, 0.6, GEAR - 2.6, 8)
-		leg.material_override = leg_mat
-		leg.position = at + Vector3(0, -GEAR + (GEAR - 2.6) * 0.5, 0)
-		add_child(leg)
-		var foot := MeshInstance3D.new()
-		foot.mesh = CosmosStation._box(Vector3(2.2, 0.3, 2.2))
-		foot.material_override = leg_mat
-		foot.position = at + Vector3(0, -GEAR + 0.15, 0)
-		add_child(foot)
-		_legs.append(leg)
-		_legs.append(foot)
+	# The walkable inside (CosmosShipInterior); its landing legs are the hull's own parts (ShipRig).
 	interior = CosmosShipInterior.new()
 	add_child(interior)
 	if CosmosShipInterior.dress_ready():
 		interior.build(_accent)
 	set_legs(false)
+	_gear_k = 0.0
 
 
 var _accent := Color.WHITE
@@ -506,12 +494,14 @@ var _stand_in: MeshInstance3D = null
 ## The hull's real mesh (its arrays made on a worker).
 func _body() -> void:
 	var ms := MinoanShip.meshes()
-	var body := _add(ms[0], EmpireKit.mat("hull"))
+	var body := _add(ms["full"], EmpireKit.mat("hull"))
 	body.name = "Body"
 	LodDriver.bind(body)   # (its levels' slide measured from its box: LodMorph)
-	var gm := _add(ms[1], EmpireKit.glass())
+	var gm := _add(ms["glass"], EmpireKit.glass())
 	gm.name = "Windows"
 	gm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ShipRig.attach(_hull, body, ms)   # (its legs: swung out of their bays when it lands)
+	_gear_shown = -1.0
 	if _stand_in:
 		_stand_in.queue_free()
 		_stand_in = null
@@ -559,12 +549,25 @@ static func hull_arrays() -> Dictionary:
 	return _arrays
 
 
-## Legs and ramp down (landed) or up (flying).
+## Legs and ramp down (landed) or up (flying): the legs swing out of their bays over a couple of seconds.
 func set_legs(down: bool) -> void:
-	for l: Node3D in _legs:
-		l.visible = down
+	_gear_to = 1.0 if down else 0.0
 	if interior:
 		interior.set_ramp(down)
+
+
+var _gear_to := 0.0     # (where the legs are going: 0 up, 1 down)
+var _gear_k := 0.0
+var _gear_shown := -1.0
+
+
+func _gear_step(delta: float) -> void:
+	_gear_k = move_toward(_gear_k, _gear_to, delta * 0.5)
+	if _gear_k != _gear_shown and _hull != null and _hull.has_meta("rig"):
+		_gear_shown = _gear_k
+		ShipRig.pose(_hull, _gear_k, 0.0)
+	if _gear_k > 0.0:
+		ShipRig.turn(_hull, delta)   # (landed: its radar turning)
 
 
 ## The doorway through the tail (ship space) while the door's open - its hull's solid

@@ -505,7 +505,7 @@ func _process(delta: float) -> void:
 		var r0 := (global_position - planet.global_position).length()
 		alt = r0 - planet.radius
 		gk = pow(planet.radius / maxf(r0, planet.radius), 2.0)
-	if on_ground or swimming or deck:
+	if on_ground or swimming:
 		_air_t = 0.0
 		if not unlimited:
 			jet_fuel = minf(float(j[0]), jet_fuel + float(j[0]) / 1.5 * delta)
@@ -515,13 +515,14 @@ func _process(delta: float) -> void:
 	if swimming and not diving and descend and deck == null:
 		diving = true   # (under: F / Ctrl at the surface)
 	# (the top level: once fired it flies on - hovering when Space is let go - till you're down again)
-	_flying = _flying and unlimited and not on_ground and not swimming and deck == null
-	jetting = deck == null and not swimming and not on_ground and not climbing and _air_t > JET_DELAY and (jump or _flying) and (unlimited or jet_fuel > 0.0)
-	if jetting and unlimited:
+	var free_fly := unlimited and deck == null and planet != null   # (the top level's free flight: out in the open - aboard, in a port, they lift you as the others do)
+	_flying = _flying and free_fly and not on_ground and not swimming
+	jetting = not swimming and not on_ground and not climbing and _air_t > JET_DELAY and (jump or _flying) and (unlimited or jet_fuel > 0.0)
+	if jetting and free_fly:
 		_flying = true
 	if jetting:
-		var far := unlimited and alt > maxf(planet.atmo_radius - planet.radius, 400.0) * 0.5
-		top = RUN * 1.6 if not unlimited else clampf(alt * 0.9, RUN * 2.0, SPACE_TOP) * (2.0 if running and far else 1.0)
+		var far := free_fly and alt > maxf(planet.atmo_radius - planet.radius, 400.0) * 0.5
+		top = RUN * 1.6 if not free_fly else clampf(alt * 0.9, RUN * 2.0, SPACE_TOP) * (2.0 if running and far else 1.0)
 	var want := (heading * mv.y + right * mv.x) * top + current   # (in a river: carried along)
 	var vert := velocity.dot(u)
 	var flat := velocity - u * vert
@@ -570,12 +571,12 @@ func _process(delta: float) -> void:
 	if jetting:
 		if not unlimited:
 			jet_fuel = maxf(0.0, jet_fuel - delta)
-		var climb := float(j[2]) if not unlimited else clampf(alt * 0.5, float(j[2]), SPACE_TOP * 0.5)
-		if descend and unlimited:
+		var climb := float(j[2]) if not free_fly else clampf(alt * 0.5, float(j[2]), SPACE_TOP * 0.5)
+		if descend and free_fly:
 			vert = move_toward(vert, -climb * 0.6, float(j[1]) * 2.0 * delta)   # (F / Ctrl: down, braking)
 		elif jump:
 			vert = minf(vert + float(j[1]) * delta, maxf(climb, vert))
-		elif unlimited:
+		elif free_fly:
 			vert = move_toward(vert, 0.0, float(j[1]) * 3.0 * delta)   # (hovering: neither up nor down - braking hard)
 	if diving:   # (under water: no weight - up and down by hand, a slow drift up between)
 		if mv.length() > 0.01:
@@ -584,7 +585,7 @@ func _process(delta: float) -> void:
 			flat = flat.move_toward(current, 3.0 * delta)
 		var want_v := DIVE_RISE if jump else (-DIVE_RISE if descend else DIVE_DRIFT)
 		vert = move_toward(vert, want_v, 6.0 * delta)
-	elif not (jetting and unlimited and not descend) and not climbing:
+	elif not (jetting and free_fly and not descend) and not climbing:
 		vert -= GRAVITY * gk * delta
 	velocity = flat + u * vert
 	global_position += velocity * delta
@@ -603,7 +604,11 @@ func _process(delta: float) -> void:
 			on_ground = true
 		elif hl.y > fy + 0.3:
 			on_ground = false
-		hl.y = minf(hl.y, float(deck.ceiling_y(hl)) - 1.9)
+		var roof := float(deck.ceiling_y(hl)) - 1.9
+		if hl.y > roof:   # (jetted up to its ceiling: stopped there, your head under it)
+			hl.y = roof
+			if velocity.dot(u) > 0.0:
+				velocity -= u * velocity.dot(u)
 		hl = deck.confine(hl, 0.45)
 		global_position = deck.to_global(hl)
 		_dl = hl

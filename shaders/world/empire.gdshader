@@ -2,7 +2,7 @@
 // their bays - one material for a whole model, each face's part of it by its
 // vertex colour's red channel (zone = round(r * 16)):
 //   0 main paint / stone   1 accent paint   2 dark iron   3 bright steel
-//   4 a lamp   5 a screen (its UV a radar)   6 the roundel (UV: the disc - the
+//   4 a lamp (its blue channel: the empire's colour, red, green, white, an engine's blue; green: flashing)   5 a screen (its UV a radar)   6 the roundel (UV: the disc - the
 //   empire's emblem)   7 a banner (UV: the cloth - the emblem on it)
 //   8 pale leather   9 accent cloth (green channel 1: a carpet's border)
 //   10 leaves   11 hazard stripes   12 the frieze (UV: along, across; green
@@ -319,8 +319,27 @@ void fragment() {
 		rough = 0.24 + 0.2 * mid;
 		met = 0.95;
 	} else if (zone == 4) {
-		col = amber;
-		emit = amber * 3.2 * glow;
+		// (a lamp: the empire's colour - or by its blue channel a port light, a starboard one, white, an
+		// engine's blue; its green channel > 0: a beacon, flashing - the value its place in the beat)
+		vec3 lamp = amber;
+		float tone = zone_override >= 0.0 ? 0.0 : v_col.b;     // (another builder's mesh, one zone all over: no colours of its own)
+		float flash = zone_override >= 0.0 ? 0.0 : v_col.g;
+		if (tone > 0.875) {
+			lamp = vec3(0.35, 0.7, 1.0);
+		} else if (tone > 0.625) {
+			lamp = vec3(1.0, 0.97, 0.9);
+		} else if (tone > 0.375) {
+			lamp = vec3(0.1, 1.0, 0.3);
+		} else if (tone > 0.125) {
+			lamp = vec3(1.0, 0.08, 0.05);
+		}
+		float lit = 1.0;
+		if (flash > 0.004) {
+			float beat = fract(TIME * 0.65 + flash * 3.7);
+			lit = 0.06 + 2.2 * (smoothstep(0.0, 0.02, beat) * (1.0 - smoothstep(0.07, 0.12, beat)));
+		}
+		col = lamp;
+		emit = lamp * 3.2 * glow * lit;
 		rough = 0.3;
 	} else if (zone == 5) {
 		vec2 q = UV * 2.0 - 1.0;

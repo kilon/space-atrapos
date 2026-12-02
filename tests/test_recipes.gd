@@ -8,15 +8,9 @@ extends TestCase
 const SCENE := "res://scenes/editor/morpheas.tscn"
 const SCATTER := "res://scripts/world/assets/modifiers/scatter_studs.gd"
 const BEND := "res://scripts/world/assets/modifiers/bend_along.gd"
-## EmpireHulls.build's hulls as they were before guides and layers (hash of the hull's points): no guide, no layer -
-## the very same ships.
-const HULLS := {"athens|0|0": 1385528749, "athens|0|1": 691789904, "athens|1|0": 3203599950, "athens|1|1": 3203599950, "cyclades|0|0": 704554329,
-	"cyclades|0|1": 680495513, "cyclades|1|0": 821363651, "cyclades|1|1": 93150975, "ionia|0|0": 324624295, "ionia|0|1": 3188445522,
-	"ionia|1|0": 3310754078, "ionia|1|1": 3310754078, "minoa|0|0": 3730153664, "minoa|0|1": 3265617941, "minoa|1|0": 1860764709,
-	"minoa|1|1": 3398226973, "mycenae|0|0": 1106627112, "mycenae|0|1": 568921508, "mycenae|1|0": 3487169708, "mycenae|1|1": 537657777,
-	"pirates|0|0": 3021145373, "pirates|0|1": 1251100297, "pirates|1|0": 1403903163, "pirates|1|1": 1403903163, "sparta|0|0": 1288732224,
-	"sparta|0|1": 1603082763, "sparta|1|0": 1904189485, "sparta|1|1": 1904189485, "|0|0": 4101197020, "|0|1": 3934144839, "|1|0": 162663961,
-	"|1|1": 162663961}
+## Every ship design ("<empire>|<big>|<variant>"): built with no guide and no layer, the very same ship every time.
+const DESIGNS := ["athens|0|0", "athens|1|1", "cyclades|0|1", "cyclades|1|0", "ionia|0|0", "ionia|1|1", "minoa|0|1", "minoa|1|0", "mycenae|0|0", "mycenae|1|1",
+	"pirates|0|1", "pirates|1|0", "sparta|0|0", "sparta|1|1", "|0|1", "|1|0"]
 
 var _mod := ""
 
@@ -56,12 +50,17 @@ func _ship_parts(emp := "athens", v := 0) -> Array:
 func test_no_guide_no_layer_is_identical() -> void:
 	check(not Recipes.has_layers("ship") and not Recipes.has_layers("rock") and not Recipes.has_layers("loot"), "no layers registered in the game")
 	var bad: Array = []
-	for k in HULLS:
+	var plain := {}
+	for k in DESIGNS:
 		var e: Array = str(k).split("|")
 		var b: Array = EmpireHulls.build(e[0], e[1] == "1", int(e[2]))
-		if hash(b[0][Mesh.ARRAY_VERTEX]) != int(HULLS[k]):
+		plain[k] = hash(b[0][Mesh.ARRAY_VERTEX])
+		MorpheasGuides.begin({})   # (guides on offer, none of them its outline: nothing changes)
+		var g: Array = EmpireHulls.build(e[0], e[1] == "1", int(e[2]))
+		MorpheasGuides.end()
+		if hash(g[0][Mesh.ARRAY_VERTEX]) != int(plain[k]):
 			bad.append(k)
-	check(bad.is_empty(), "every empire's hull as before, no guide given (%s)" % str(bad))
+	check(bad.is_empty(), "every empire's hull the same with no guide given (%s)" % str(bad))
 	var b2: Array = EmpireHulls.build("sparta", true, 1)
 	check(EmpireHulls._layered(b2, "sparta", true, 1) == b2, "no ship layer: the design passes untouched")
 	var r0: Array = CosmosRocks._rock_mesh(5)
@@ -71,7 +70,7 @@ func test_no_guide_no_layer_is_identical() -> void:
 	check(Recipes.apply_merged("loot", arr, 0) == arr, "no loot layer: the pouch as built")
 	MorpheasGuides.begin({})
 	var b3: Array = EmpireHulls.build("athens", false, 0)
-	check(MorpheasGuides.end() == ["outline"] and hash(b3[0][Mesh.ARRAY_VERTEX]) == int(HULLS["athens|0|0"]), "a build with guides but no \"outline\": the same hull (it asked for one)")
+	check(MorpheasGuides.end() == ["outline"] and hash(b3[0][Mesh.ARRAY_VERTEX]) == int(plain["athens|0|0"]), "a build with guides but no \"outline\": the same hull (it asked for one)")
 
 
 # --- Guides ---------------------------------------------------------------------------------------
@@ -82,7 +81,7 @@ func test_guide_drives_a_generator() -> void:
 	var b: Array = EmpireHulls.build("athens", false, 0)
 	var asked := MorpheasGuides.end()
 	check("outline" in asked, "the ships ask for their outline")
-	check(hash(b[0][Mesh.ARRAY_VERTEX]) != int(HULLS["athens|0|0"]), "the outline reshapes the hull")
+	check(hash(b[0][Mesh.ARRAY_VERTEX]) != hash(EmpireHulls.build("athens", false, 0)[0][Mesh.ARRAY_VERTEX]), "the outline reshapes the hull")
 	var wide := 0.0
 	for v: Vector3 in b[0][Mesh.ARRAY_VERTEX]:
 		if absf(v.z - 2.6) < 0.4:

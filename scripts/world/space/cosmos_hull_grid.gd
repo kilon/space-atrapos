@@ -138,7 +138,7 @@ static func _sources(ship: Node3D) -> Array:
 		tris.append([mi.mesh.get_meta("verts") if mi.mesh.has_meta("verts") else mi.mesh.get_meta("hull_verts"), xf])
 		if mi.mesh.has_meta("seal"):
 			seal.append([mi.mesh.get_meta("seal"), xf])
-		key += "%d@%s;" % [mi.mesh.get_instance_id(), str(xf)]
+		key += "%s@%s;" % [str(mi.mesh.get_meta("solid_id", mi.mesh.get_instance_id())), str(xf)]   # (a ship's two bodies - as it flies, landed - one solid)
 	return [key, tris, seal] if not tris.is_empty() else []
 
 

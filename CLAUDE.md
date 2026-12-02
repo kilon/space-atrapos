@@ -22,7 +22,10 @@ data/docs/*.md (F1).
   walkable CosmosShipInterior, CosmosWalker, CosmosCam, CosmosHud), `station/` (CosmosHangar), `models/`
   (CosmosModels - characters merged and PBR; Stage3D - model loading; CosmosWarm - first-use warm-up;
   EmpireKit - each empire's look for ships, stations and their insides: colours, emblem, frieze, one shader
-  (empire.gdshader), a Mesher; EmpireHulls - the empires' ship designs; MinoanShip - your ship's hull),
+  (empire.gdshader), a Mesher; ShipKit - the ships' construction kit: a Design gathered from functions (fuselage - a smooth
+  skin through sections, plates, wings as blades, nacelles, legs, the stern door and ramp) as one body + moving parts +
+  a layout, in metres at the ship's true size; ShipRig - poses a placed ship's parts (legs, ramp, folded wings: one mesh
+  in flight, body + parts landed); EmpireHulls - the empires' ship designs on it; MinoanShip - your ship's hull),
   `game/` (CosmosGame - your save in and out, CosmosQuest, proxies the 2D-made menus read).
 - Editing assets in Morpheas (Talos > Morpheas: live code, preview, inspector, debugger): every look made by code
   has a file of its own that is an entry's `source` - `scripts/world/looks/<name>_look.gd`, class `<Name>Look`: tunables as
@@ -121,7 +124,10 @@ lofted parts, one mesh, monster.gdshader sway; lairs = monster signals); the 2D 
 stations (CosmosStation._athens / _sparta / ...), ships (EmpireHulls), hangars and crews (CosmosHangar,
 CosmosNpc.people_id / dress), town architecture (CosmosTown.Builder by `emp`) - from the reference sheets in
 external/images/<empire>_ships_1.png / _spacestations_1.png and data/sprites/tile_<empire>_*;
-the guide/tutorial for 3D; controls as Keybinds actions. Pending: more of the 2D game's systems in 3D
+the guide/tutorial for 3D; controls as Keybinds actions; every ship boardable (2026-12-02: a stern doorway whose door lets
+down as the ramp - a boarding stair on small ones - legs out of bays, wings folding, rooms fitted in every hull with a
+boarding bay at the door: TraderInteriorLook / CosmosNpcInterior; yours: ShipInteriorLook; look them over with
+`godot --path . -s tools/ship_sheet.gd -- --bot --mute --out=DIR [empires|yours] [--gear]`; tests/test_ships.gd). Pending: more of the 2D game's systems in 3D
 (mining, the other signal kinds, the main quest's characters, skills on foot), interiors of the buildings.
 
 ## Patches: track every change, publish when asked

@@ -420,16 +420,16 @@ func test_editor_features() -> void:
 	var mem2 := code.members_of(code.current, c.text, "ArrayMesh", 0)
 	check(mem2.any(func(x): return x[0] == "add_surface_from_arrays"), "an engine class's methods")
 	# Go to definition: across files.
-	var d := code._definition(code.current, c, "Mesher", -1, -1)
+	var d := code._definition(code.current, c, "Design", -1, -1)
 	var line := -1
 	for i in c.get_line_count():
-		if c.get_line(i).contains("EmpireKit.Mesher.new()"):
+		if c.get_line(i).contains("ShipKit.Design.new()"):
 			line = i
 			break
 	if line >= 0:
-		var col := c.get_line(line).find("Mesher")
-		d = code._definition(code.current, c, "Mesher", line, col)
-	check(not d.is_empty() and str(d[0]).ends_with("empire_kit.gd"), "go to definition: EmpireKit.Mesher in its file (%s)" % str(d))
+		var col := c.get_line(line).find("Design")
+		d = code._definition(code.current, c, "Design", line, col)
+	check(not d.is_empty() and str(d[0]).ends_with("ship_kit.gd"), "go to definition: ShipKit.Design in its file (%s)" % str(d))
 	# Duplicate and move lines, multi-caret.
 	var lines := c.get_line_count()
 	c.set_caret_line(5)

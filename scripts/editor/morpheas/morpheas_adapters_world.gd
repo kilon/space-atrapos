@@ -27,9 +27,9 @@ static func list() -> Array:
 		{"id": "ship_interior", "label": "Your ship's insides", "category": "Interiors", "source": "res://scripts/world/looks/ship_interior_look.gd",
 			"about": "Your ship's rooms (ShipInteriorLook): the bridge, the quarters, the loading bay, the tail's door and its ramp.",
 			"empires": [], "params": [["cutaway", true]], "build": _ship_interior},
-		{"id": "trader_interior", "label": "Traders' insides", "category": "Interiors", "source": "res://scripts/world/looks/trader_interior_look.gd",
-			"about": "A trader's rooms fitted to its hull (TraderInteriorLook): the hold, the quarters, the bridge - its hull a ghost round them.",
-			"empires": emps.filter(func(e): return e != "pirates"), "params": [["hull", "trader", ["trader", "freighter", "hauler"]], ["cutaway", true]], "build": _trader_interior},
+		{"id": "trader_interior", "label": "Ships' insides", "category": "Interiors", "source": "res://scripts/world/looks/trader_interior_look.gd",
+			"about": "Any ship's rooms fitted to its hull (TraderInteriorLook): the boarding bay at its stern door (an airlock: lockers, a bench, an inner door), the hold, the quarters, the bridge - a small ship: its cockpit and its bay - its hull a ghost round them.",
+			"empires": emps.filter(func(e): return e != "pirates"), "params": [["hull", "trader", ["fighter", "patrol", "shuttle", "trader", "freighter", "hauler"]], ["cutaway", true]], "build": _trader_interior},
 		{"id": "dungeon", "label": "Dungeons and caves", "category": "Interiors", "source": "res://scripts/world/looks/dungeon_look.gd",
 			"about": "A dungeon or a cave under the ground (DungeonLook) by its seed: its rooms, corridors, torches, the stairs, the chest.",
 			"empires": [], "params": [["style", "dungeon", ["dungeon", "cave"]], ["cutaway", true]], "build": _dungeon},
@@ -494,7 +494,8 @@ static func _ship_interior(s: GDScript, c: Dictionary) -> Dictionary:
 static func _trader_interior(s: GDScript, c: Dictionary) -> Dictionary:
 	var emp := str(c["emp"]) if str(c["emp"]) != "" else Galaxy.HOME_EMPIRE
 	var ship := CosmosNpcShip.new()
-	ship.setup("trader", null, int(c["seed"]), emp, str(c["params"].get("hull", "trader")))
+	var hk := str(c["params"].get("hull", "trader"))
+	ship.setup("trader" if hk in EmpireHulls.BIG_KINDS or hk == "shuttle" else "patrol", null, int(c["seed"]), emp, hk)
 	ship.call("_make_gear")
 	var hull := CosmosNpcInterior.hull_of(ship)
 	if hull == null or ship.get("_ramp") == null:

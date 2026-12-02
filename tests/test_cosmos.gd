@@ -2182,10 +2182,10 @@ func test_every_empire_builds_its_own() -> void:
 		# Its ships.
 		for is_big in [false, true]:
 			for v in EmpireHulls.VARIANTS:
-				var out := EmpireHulls.build(emp, is_big, v)
-				var n := (out[0][Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
-				check(n > 250 and n < 6000, "%s: a ship design of %d triangles (big %s, kind %d)" % [emp, n, is_big, v])
-				check(EmpireHulls.engines(emp, is_big, v).size() >= 2, "%s: its engines" % emp)
+				var out := EmpireHulls.design(emp, is_big, v, EmpireHulls.BIG if is_big else EmpireHulls.SMALL)
+				var n := (out["full"][Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+				check(n > 3000 and n < 60000, "%s: a ship design of %d triangles (big %s, kind %d)" % [emp, n, is_big, v])
+				check((out["lay"]["engines"] as Array).size() >= 2, "%s: its engines" % emp)
 		var holder := Node3D.new()
 		c.world.add_child(holder)
 		var nz := CosmosHull.build(holder, RandomNumberGenerator.new(), "patrol", emp)
@@ -2319,6 +2319,31 @@ func test_jump_and_jet_pack() -> void:
 	for k in 150:
 		w._process(1.0 / 30.0)
 	check(w.on_ground and w.jet_fuel > CosmosWalker.JET[0][0] * 0.9, "down, the charge back")
+	# Aboard your ship (the hold, its ceiling 4.2 m over the deck): the jets lift you to the ceiling, not through it; down again.
+	var inn: CosmosShipInterior = c.ship.interior
+	var outside := w.global_position
+	w.global_position = inn.to_global(Vector3(0, CosmosShipInterior.FLOOR, 10.0))
+	w.set_deck(inn)
+	w.velocity = Vector3.ZERO
+	for k in 10:
+		w._process(1.0 / 30.0)
+	var hi := -INF
+	clips = {}
+	w.drive = {"jump": true}
+	for k in 90:
+		w._process(1.0 / 30.0)
+		hi = maxf(hi, inn.to_local(w.global_position).y - CosmosShipInterior.FLOOR)
+		clips[w._clip] = true
+	w.drive = {}
+	var roof := float(inn.ceiling_y(Vector3(0, 0, 10.0))) - CosmosShipInterior.FLOOR - 1.9
+	check(clips.has("jet") and hi > 1.9 and hi <= roof + 0.01, "aboard: the jets lift you, up to its ceiling (%.2f m of %.2f)" % [hi, roof])
+	for k in 90:
+		w._process(1.0 / 30.0)
+	check(w.on_ground and w.deck == inn and absf(inn.to_local(w.global_position).y - CosmosShipInterior.FLOOR) < 0.05, "down on its deck again")
+	w.set_deck(null)
+	w.global_position = outside
+	for k in 30:
+		w._process(1.0 / 30.0)
 	# The top level: out of the air, hovering.
 	data.upgrades["automaton"]["legs:jet_pack"] = 5
 	w._read_jet()
@@ -2392,9 +2417,13 @@ func test_station_law_and_siege() -> void:
 	check(Fleets.besieged(sid), "besieged")
 	var hp0 := Galaxy.station_health(sid)
 	law._hailed[sid] = true   # (its hail later)
-	for k in 30:
+	var t_inv := Time.get_ticks_msec()
+	var seen := 0
+	while seen < 30 and Time.get_ticks_msec() - t_inv < patience(15000):   # (its ships' designs made on workers first: launched when they're ready)
 		law._sieges()
 		await tree.process_frame
+		if c.npc_ships.any(func(x): return is_instance_valid(x) and x.kind == "invader"):
+			seen += 1
 	var inv: Array = c.npc_ships.filter(func(x): return is_instance_valid(x) and x.kind == "invader")
 	check(inv.size() >= 1 and inv.size() <= CosmosLaw.INVADERS, "its warships out (%d)" % inv.size())
 	for x in inv:   # (in close)
@@ -2674,7 +2703,7 @@ func test_port_people_are_the_sectors() -> void:
 
 
 ## Every empire's traders can be walked into: rooms fitted inside the hull from the
-## stern ramp's door forward (hold, quarters, bridge), standing room in each, the ramp
+## stern ramp's door forward (the boarding bay, hold, quarters, bridge), standing room in each, the ramp
 ## down to the pad's deck, the walls keeping you in.
 func test_trader_interiors_fit_their_hulls() -> void:
 	for emp in ["minoa", "athens", "sparta", "mycenae", "ionia", "cyclades"]:
@@ -2691,7 +2720,7 @@ func test_trader_interiors_fit_their_hulls() -> void:
 			check(inn.ok, "%s: rooms fitted in its hull" % tag)
 			if inn.ok:
 				var hb: AABB = s._hull_box()
-				check(inn.rooms.size() == 3, "%s: a hold, quarters and a bridge (%d rooms)" % [tag, inn.rooms.size()])
+				check(inn.rooms.size() >= 3 and str(inn.rooms[-1][0]) == "Boarding bay", "%s: a bridge, a hold and the boarding bay at its door (%s)" % [tag, inn.rooms.map(func(r): return r[0])])
 				var span: float = float(inn.rooms[-1][2]) - inn.z_fore
 				check(span > hb.size.z * 0.45, "%s: its rooms run most of its length (%.0f of %.0f m)" % [tag, span, hb.size.z])
 				var low := INF

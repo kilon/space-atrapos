@@ -1231,13 +1231,11 @@ func back_aboard() -> bool:
 
 ## His ship's ramp (ship space): [inside its door, its top, its foot, a step past it].
 func _ramp_ends(s: Node3D) -> Array:
-	var ramp: Node3D = s.get("_ramp")
-	if ramp == null:
+	var info: Dictionary = s.call("ramp_info") if s.has_method("ramp_info") else {}
+	if info.is_empty():
 		return [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
-	var plank: Node3D = ramp.get_child(0)
-	var top: Vector3 = ramp.position + Vector3(0, plank.scale.y * 0.5, 0)
-	var ang: float = s.get("_ramp_ang")
-	var foot: Vector3 = ramp.position + Vector3(0, -sin(ang), cos(ang)) * float(s.get("_ramp_len"))
+	var top := Vector3(0, float(info["sill"]), float(info["z"]))
+	var foot: Vector3 = info["foot"]
 	foot.y = -float(s.call("rest_height"))   # (on the deck it stands on)
 	return [top + Vector3(0, 0, -2.2), top, foot, foot + Vector3(0, 0, 2.5)]
 

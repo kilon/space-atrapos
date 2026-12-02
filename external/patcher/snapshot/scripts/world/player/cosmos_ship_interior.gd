@@ -20,6 +20,7 @@ const DOOR_T := ShipInteriorLook.DOOR_T
 const SEAT := ShipInteriorLook.SEAT
 const TERMINALS := ShipInteriorLook.TERMINALS
 const HOLO := ShipInteriorLook.HOLO
+const LOCK := ShipInteriorLook.LOCK      # (the boarding bay's inner door: z, half width, height)
 
 var ramp_down := false                   # (open and out: walkable)
 var want_open := false
@@ -35,6 +36,8 @@ var _globe: Node3D
 var _lights: Array = []
 var _labels: Array = []
 var _lit := false
+var _leaves: Array = []                  # (the inner door's two leaves, sliding apart)
+var _lock_k := 0.0                       # 0 shut .. 1 open
 
 static var _arrays: Array = []
 static var _task := -1
@@ -139,6 +142,16 @@ func build(_accent: Color) -> void:
 	_ramp_plank.material_override = EmpireKit.mat("hull")
 	_ramp_plank.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ramp.add_child(_ramp_plank)
+	for sx in [1.0, -1.0]:   # (the boarding bay's inner door: two leaves)
+		var leaf := MeshInstance3D.new()
+		leaf.name = "InnerDoor"
+		leaf.mesh = ShipInteriorLook._leaf_mesh()
+		leaf.material_override = EmpireKit.mat("inside")
+		leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		leaf.position = Vector3(0, FLOOR, LOCK[0])
+		leaf.rotation.y = 0.0 if sx > 0.0 else PI   # (turned round, not mirrored: its faces stay outward)
+		add_child(leaf)
+		_leaves.append(leaf)
 	for sx in [-1.0, 1.0]:
 		var c := MeshInstance3D.new()
 		c.mesh = CosmosStation._cyl(0.09, 0.13, 1.0, 8)
@@ -216,7 +229,30 @@ func _process(delta: float) -> void:
 	ramp_down = ramp_t >= 1.0
 	if _lit and _globe:
 		_globe.rotation.y += delta * 0.4
+	_lock_step(delta)
 	_pose()
+
+
+## The inner door: open while the tail's is (in port, landed: it stands open), and before you as you come up
+## to it aboard; shut again behind.
+func _lock_step(delta: float) -> void:
+	if _leaves.is_empty():
+		return
+	var open := want_open or door_t > 0.0
+	if not open and _lit:
+		var sh := get_parent()
+		var c: Node = sh.get("cosmos") if sh else null
+		var w: Node3D = c.get("walker") if c else null
+		if w != null and w.get("deck") == self:
+			var l := to_local(w.global_position)
+			open = absf(l.z - float(LOCK[0])) < 2.6 and absf(l.x) < float(LOCK[1]) + 1.4
+	var to := 1.0 if open else 0.0
+	if is_equal_approx(_lock_k, to):
+		return
+	_lock_k = move_toward(_lock_k, to, delta * 1.5)
+	var k := smoothstep(0.0, 1.0, _lock_k)
+	for i in 2:
+		(_leaves[i] as Node3D).position.x = (1.0 if i == 0 else -1.0) * k * (float(LOCK[1]) - 0.08)
 
 
 ## Opens (the door up, then the ramp out) or shuts (the ramp in, then the door) - over a few seconds.
@@ -335,6 +371,20 @@ func confine(l: Vector3, m: float) -> Vector3:
 		if d < bd:
 			bd = d
 			best = Vector3(x, l.y, z)
+	# The boarding bay: through its inner doorway only; round its lockers and its bench.
+	var lz: float = LOCK[0]
+	if absf(best.z - lz) < m + 0.1 and absf(best.x) > float(LOCK[1]) - m:
+		best.z = lz + (m + 0.1) * (1.0 if l.z > lz else -1.0)
+	for b: Array in ShipInteriorLook.BLOCKS:
+		var x0: float = b[0] - m
+		var z0: float = b[1] - m
+		var x1: float = b[2] + m
+		var z1: float = b[3] + m
+		if best.x > x0 and best.x < x1 and best.z > z0 and best.z < z1:
+			var opts := [[best.x - x0, Vector3(x0, best.y, best.z)], [x1 - best.x, Vector3(x1, best.y, best.z)],
+				[best.z - z0, Vector3(best.x, best.y, z0)], [z1 - best.z, Vector3(best.x, best.y, z1)]]
+			opts.sort_custom(func(a, c): return a[0] < c[0])
+			best = opts[0][1]
 	return best
 
 

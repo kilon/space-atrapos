@@ -58,6 +58,13 @@ func _tgt() -> Node3D:
 		return null
 	if not cosmos.hud.visible or cosmos.docked or cosmos.dungeon != null or (cosmos.walker and cosmos.walker.get("deck") != null):
 		return null   # (in a hangar, a cave, aboard: no window)
+	if raw is CosmosPlanet:
+		var w: Node = cosmos.walker
+		if w and w.get("planet") == raw:
+			return null   # (on foot on the world you're targeting: you're there - no window)
+		var sh: Node3D = cosmos.ship
+		if sh and str(sh.get("state")) in ["landing", "landed"] and (sh.global_position - (raw as Node3D).global_position).length() < float(raw.radius) * 1.5:
+			return null   # (landed on it)
 	return raw
 
 

@@ -298,23 +298,15 @@ func test_boolean_caps_open_parts() -> void:
 	box.size = Vector3(2, 0.5, 2)
 	var r: Dictionary = MB.run(cyl, box, Transform3D(), "difference")
 	check(r["error"] == "" and r["meshes"].size() == 1, "a boolean with it works (%s)" % r["error"])
-	# the game's own: an empire's ship hull (an opening under its canopy)
-	var hull: Mesh = null
-	var root := Node3D.new()
-	tree.root.add_child(root)
-	EmpireHulls.place(root, "minoa", "fighter", 1.0, 1)
-	for k in 600:
-		var mis := root.find_children("*", "MeshInstance3D", true, false)
-		if not mis.is_empty() and (mis[0] as MeshInstance3D).mesh != null:
-			hull = (mis[0] as MeshInstance3D).mesh
-			break
-		await tree.process_frame
-	check(hull != null, "a ship hull built")
-	if hull:
-		check(MB.problem(MB.capped(hull)) == "", "the hull capped: a solid (%s)" % MB.problem(MB.capped(hull)))
-		var r2: Dictionary = MB.run(hull, box, Transform3D(Basis(), Vector3(0, 1.0, 0)), "difference")
-		check(r2["error"] == "", "a boolean with the hull works (%s)" % r2["error"])
-	root.queue_free()
+	# the game's kind of hull: an armoured loft (EmpireKit.Mesher), an opening under its canopy
+	var mk := EmpireKit.Mesher.new()
+	mk.loft([[-6.0, 0.4, 0.3, -0.4, 0.2], [-3.0, 1.2, 1.0, -0.9, 0.4], [2.0, 1.5, 1.1, -1.0, 0.4], [6.0, 1.0, 0.8, -0.7, 0.3]],
+		func(seg: int, f: int) -> int: return -1 if seg == 0 and f == 0 else EmpireKit.MAIN)
+	var hull: Mesh = mk.commit()
+	check(Sh.open_edges(hull, 1e-5) > 0, "a hull with an opening")
+	check(MB.problem(MB.capped(hull)) == "", "the hull capped: a solid (%s)" % MB.problem(MB.capped(hull)))
+	var r2: Dictionary = MB.run(hull, box, Transform3D(Basis(), Vector3(0, 1.0, 0)), "difference")
+	check(r2["error"] == "", "a boolean with the hull works (%s)" % r2["error"])
 	# a crumpled sheet can't be capped: still refused, saying why
 	var sheet := PlaneMesh.new()
 	sheet.subdivide_width = 12

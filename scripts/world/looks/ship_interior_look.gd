@@ -4,8 +4,9 @@ extends RefCounted
 ## door): the bridge in the nose - the captain's throne on its lit dais, the crew's
 ## seats at the consoles under the windows, the bull's banners, the star map's
 ## pedestal - through an arch the quarters (a bed, a couch, shelves, a rug), then the
-## loading bay (crates, a crane, lamps along the deck) and the tail's door and its ramp,
-## in the Minoan way (EmpireKit's "inside" material). The rooms' layout (ROOMS...) is the
+## loading bay (crates, a crane, lamps along the deck), the boarding bay at the tail (an airlock:
+## suit lockers, a bench, its controls, an inner door that slides open before you) and the
+## tail's door and its ramp, in the Minoan way (EmpireKit's "inside" material). The rooms' layout (ROOMS...) is the
 ## walker's deck too.
 ## Edited live in Morpheas (Talos): this file is the "Your ship's insides" entry's source.
 
@@ -21,12 +22,16 @@ const SEAT := Vector3(0, FLOOR, -14.0)
 const TERMINALS := [["Fabricator", "fabricator", Vector3(4.5, 0, -17.2)], ["Star Map", 2, Vector3(3.3, 0, -11.2)],
 	["Inventory", 0, Vector3(-4.7, 0, 6.0)], ["Refinery", "refinery", Vector3(4.7, 0, 6.0)]]
 const HOLO := Vector3(3.3, FLOOR, -11.2)   # (the star map's globe, on its pedestal)
+## The boarding bay (the aft room, an airlock): its inner door - [z, half width, height] - in a wall across the
+## way from the hold; what stands in it (walked round): [x0, z0, x1, z1].
+const LOCK := [18.0, 1.6, 2.6]
+const BLOCKS := [[-3.4, 18.7, -2.86, 21.9], [2.9, 18.9, 3.4, 21.5]]
 
 
 ## The rooms' mesh arrays, the door's and the ramp's meshes (any thread).
 static func build(_seed := 0, _params := {}) -> Dictionary:
 	var aft: Array = ROOMS[ROOMS.size() - 1]
-	return {"rooms": dress(), "door": _door_mesh(float(aft[1]), float(aft[4]) - FLOOR), "plank": _plank_mesh(RAMP[0] - 0.2, _ext_len())}
+	return {"rooms": dress(), "door": _door_mesh(float(aft[1]), float(aft[4]) - FLOOR), "plank": _plank_mesh(RAMP[0] - 0.2, _ext_len()), "leaf": _leaf_mesh()}
 
 
 # --- The rooms' mesh ---------------------------------------------------------------
@@ -37,6 +42,7 @@ static func dress() -> Array:
 	_bridge(m)
 	_quarters(m)
 	_bay(m)
+	_lock(m)
 	return m.arrays()
 
 
@@ -229,6 +235,77 @@ static func _bay(m: EmpireKit.Mesher) -> void:
 	m.boxat(Vector3(10.4, 0.02, 0.4), Vector3(0, FLOOR + 0.01, 17.6), EmpireKit.HAZARD)
 	_banner(m, Vector3(-5.25, 1.1, 11.0), Vector3(1, 0, 0), 0.7, 1.3)
 	_banner(m, Vector3(5.25, 1.1, 11.0), Vector3(-1, 0, 0), 0.7, 1.3)
+
+
+## The boarding bay: the wall across from the hold with its doorway (the inner door's leaves:
+## CosmosShipInterior slides them), its frame and hazard sill, a warning light over each door, the
+## controls beside the inner one; suit lockers along one wall (helmets over them), a bench and packs
+## along the other, handrails.
+static func _lock(m: EmpireKit.Mesher) -> void:
+	var aft: Array = ROOMS[ROOMS.size() - 1]
+	var z: float = LOCK[0]
+	var dw: float = LOCK[1]
+	var hw: float = aft[1]
+	var ceil: float = aft[4]
+	var top: float = FLOOR + float(LOCK[2])
+	for sx in [-1.0, 1.0]:
+		m.boxat(Vector3(hw - dw, ceil - FLOOR, 0.2), Vector3(sx * (hw + dw) * 0.5, (ceil + FLOOR) * 0.5, z), EmpireKit.MAIN)
+		m.boxat(Vector3(0.16, top - FLOOR, 0.34), Vector3(sx * (dw + 0.08), (top + FLOOR) * 0.5, z), EmpireKit.STEEL)
+		m.boxat(Vector3(0.05, top - FLOOR - 0.3, 0.05), Vector3(sx * (dw + 0.08), (top + FLOOR) * 0.5, z + 0.19), EmpireKit.LAMP)
+	m.boxat(Vector3(dw * 2.0, ceil - top, 0.2), Vector3(0, (ceil + top) * 0.5, z), EmpireKit.MAIN)
+	m.boxat(Vector3(dw * 2.0 + 0.32, 0.16, 0.34), Vector3(0, top + 0.08, z), EmpireKit.STEEL)
+	m.boxat(Vector3(dw * 2.0, 0.02, 0.5), Vector3(0, FLOOR + 0.011, z), EmpireKit.HAZARD)
+	m.tone = EmpireKit.LAMP_RED
+	for lz in [z + 0.24, float(aft[3]) - 0.5]:
+		ShipKit._box_col(m, Vector3(0.7, 0.12, 0.12), Transform3D(Basis.IDENTITY, Vector3(0, top + 0.26 if lz < z + 1.0 else ceil - 0.08, lz)), m._c(EmpireKit.LAMP, 0.5))
+	m.tone = 0.0
+	# (the inner door's controls)
+	m.boxat(Vector3(0.36, 0.5, 0.08), Vector3(dw + 0.62, FLOOR + 1.35, z + 0.14), EmpireKit.IRON)
+	m.panel(Vector3(dw + 0.62, FLOOR + 1.4, z + 0.185), Vector3(-0.14, 0, 0), Vector3(0, -0.15, 0), EmpireKit.SCREEN, Vector3(0, 0, 1))
+	m.tone = EmpireKit.LAMP_GREEN
+	m.boxat(Vector3(0.07, 0.07, 0.03), Vector3(dw + 0.62, FLOOR + 1.16, z + 0.19), EmpireKit.LAMP)
+	m.tone = 0.0
+	# Suit lockers along the left wall, helmets on the shelf over them.
+	var b0: Array = BLOCKS[0]
+	var n := int((float(b0[3]) - float(b0[1])) / 0.64)
+	for i in n:
+		var lz := float(b0[1]) + (i + 0.5) * 0.64
+		var x := -(hw - 0.27)
+		m.boxat(Vector3(0.5, 2.0, 0.6), Vector3(x, FLOOR + 1.0, lz), EmpireKit.STEEL)
+		m.boxat(Vector3(0.02, 1.8, 0.52), Vector3(x + 0.255, FLOOR + 1.0, lz), EmpireKit.MAIN)
+		m.boxat(Vector3(0.025, 0.12, 0.52), Vector3(x + 0.26, FLOOR + 1.5, lz), EmpireKit.ACCENT)
+		m.boxat(Vector3(0.03, 0.22, 0.04), Vector3(x + 0.27, FLOOR + 1.05, lz + 0.19), EmpireKit.IRON)
+		m.tone = EmpireKit.LAMP_GREEN if i % 3 != 1 else EmpireKit.LAMP_RED
+		m.boxat(Vector3(0.02, 0.04, 0.04), Vector3(x + 0.27, FLOOR + 1.78, lz - 0.19), EmpireKit.LAMP)
+		m.tone = 0.0
+		ShipKit.dome(m, Vector3(x, FLOOR + 2.02, lz), 0.18, EmpireKit.LEATHER if i % 2 == 0 else EmpireKit.STEEL, Vector3.UP, 1.0, 8)
+	# A bench along the right wall, packs under it; a rail over it.
+	var b1: Array = BLOCKS[1]
+	var bl := float(b1[3]) - float(b1[1])
+	var bz := (float(b1[1]) + float(b1[3])) * 0.5
+	var bx := hw - 0.27
+	m.boxat(Vector3(0.46, 0.08, bl), Vector3(bx, FLOOR + 0.44, bz), EmpireKit.STEEL)
+	m.boxat(Vector3(0.42, 0.08, bl - 0.06), Vector3(bx, FLOOR + 0.51, bz), EmpireKit.LEATHER)
+	for e in [-1.0, 1.0]:
+		m.boxat(Vector3(0.42, 0.42, 0.06), Vector3(bx, FLOOR + 0.21, bz + e * (bl * 0.5 - 0.08)), EmpireKit.STEEL)
+	m.boxat(Vector3(0.3, 0.26, 0.42), Vector3(bx, FLOOR + 0.13, bz - bl * 0.2), EmpireKit.CLOTH)
+	m.boxat(Vector3(0.3, 0.22, 0.36), Vector3(bx, FLOOR + 0.11, bz + bl * 0.22), EmpireKit.LEATHER)
+	m.cyl(Vector3(hw - 0.08, FLOOR + 1.3, float(b1[1])), Vector3(hw - 0.08, FLOOR + 1.3, float(b1[3])), 0.025, 0.025, EmpireKit.STEEL, 6)
+
+
+## One leaf of the boarding bay's inner door (its inner edge at x 0, along +x): steel, a band of the accent,
+## a window, a handle, a hazard edge.
+static func _leaf_mesh() -> ArrayMesh:
+	var m := EmpireKit.Mesher.new()
+	var w: float = LOCK[1]
+	var ht: float = LOCK[2]
+	m.boxat(Vector3(w, ht, 0.08), Vector3(w * 0.5, ht * 0.5, 0), EmpireKit.STEEL)
+	for sz in [-1.0, 1.0]:
+		m.boxat(Vector3(w - 0.14, ht * 0.14, 0.012), Vector3(w * 0.5, ht * 0.3, sz * 0.045), EmpireKit.ACCENT)
+		m.boxat(Vector3(w * 0.5, ht * 0.16, 0.012), Vector3(w * 0.45, ht * 0.66, sz * 0.045), EmpireKit.LAMP)
+		m.boxat(Vector3(0.06, 0.34, 0.06), Vector3(0.14, ht * 0.48, sz * 0.055), EmpireKit.IRON)
+	m.boxat(Vector3(0.04, ht, 0.1), Vector3(0.02, ht * 0.5, 0), EmpireKit.HAZARD)
+	return m.commit()
 
 
 ## The door's first part (its length the opening's height): `hw` half wide, `l` long, along +z from its hinge.

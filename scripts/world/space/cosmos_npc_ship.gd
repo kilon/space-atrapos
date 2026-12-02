@@ -43,16 +43,18 @@ var _pad_phase := 0
 var _pad_t := 0.0
 var _pad_stay := 60.0          # (s on the pad: down its lift, unloading, back up)
 var _down := 0.0               # (m its lift is down)
-## Its landing gear (three legs) and stern ramp - made the first time it lands
-## (CosmosNpcShip._make_gear): out on the pad, the ramp down in the port.
-var _gear: Array = []            # [holder, strut, foot, length]
-var _ramp: Node3D = null
+## Its landing gear and the stern's door and boarding ramp - its design's moving parts (ShipKit; posed by
+## ShipRig): the legs out on the pad (its wings folded up), the ramp down in the port. What the walkers
+## bump and walk is noted the first time it lands (_make_gear): each leg's foot, the ramp's hinge.
+var _gear: Array = []            # [null, null, the foot's marker (its scale.x: the pad's width), the leg's length]
+var _ramp: Node3D = null         # (a marker at the door's sill, on the hinge)
 var _ramp_len := 4.0
 var _ramp_ang := 0.3
 var _gear_k := 0.0               # (0 stowed - 1 down)
 var _ramp_k := 0.0               # (0 shut - 1 down to the deck)
 var _gear_shown := Vector2(-1, -1)
-static var _gear_parts := {}
+var _hold: Node3D = null         # (its hull's holder: what banks, what ShipRig poses)
+var _bank := 0.0                 # (rad: leaning into its turn)
 var interior: CosmosNpcInterior   # (its insides, walkable - made when you come near it in port)
 ## Hired (a town's local pilot - CosmosSandbox.hire_ride): its flight as a dictionary -
 ## state (arrive, wait, climb, out, transfer, in, descend, landed, leave), the planet and
@@ -111,17 +113,73 @@ func setup(k: String, c: Node, seed: int, empire: String, hull_as := "") -> void
 		gm.set_shader_parameter("tint", (EmpireKit.look(whose)["lamp"] as Color).lerp(Color(0.8, 0.9, 1.0), 0.25))
 		gm.set_shader_parameter("intensity", 1.6)
 		_glow_mats[whose] = gm
-	for nz in nozzles:
+	_hold = get_node_or_null("Hull")
+	var engines: Array = EmpireHulls.engines_of(self)
+	for i in nozzles.size():   # (a glow in each nozzle - with the hull: it banks with it)
 		var g := MeshInstance3D.new()
-		var q := QuadMesh.new()
-		q.size = Vector2.ONE * reach * 0.3
-		g.mesh = q
+		g.mesh = _glow_quad()
 		g.material_override = _glow_mats[whose]
-		g.position = nz
+		g.position = nozzles[i]
+		g.scale = Vector3.ONE * (float(engines[i][3]) * 3.4 if i < engines.size() else reach * 0.3)
+		g.set_meta("size", g.scale.x)
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(g)
+		(_hold if _hold else self).add_child(g)
 		_glows.append(g)
+		# (its plume: a cone of light astern of the nozzle, as long as it's pushing hard - seen from near only;
+		# not in a browser: the plume's shader takes an instance parameter, and its renderer has few to give)
+		if LodDriver._compat():
+			continue
+		var er: float = float(engines[i][3]) if i < engines.size() else reach * 0.08
+		var pl := MeshInstance3D.new()
+		pl.mesh = _plume_cone()
+		pl.material_override = _plume_mat(whose)
+		pl.position = nozzles[i] + Vector3(0, 0, er * 0.4)
+		pl.scale = Vector3(er * 0.8, er * 0.8, er * 5.0)
+		pl.set_meta("len", er * 5.0)
+		pl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pl.visibility_range_end = reach * 45.0
+		pl.visible = false
+		(_hold if _hold else self).add_child(pl)
+		_plumes.append(pl)
 	_orbit = 1.0 if _rng.randf() < 0.5 else -1.0
+
+
+static var _glow_mesh: QuadMesh
+static var _cone: ArrayMesh
+static var _plume_mats := {}
+var _plumes: Array = []
+
+
+## A plume's cone (one for every engine: its mouth a circle of radius 1 at z 0, its point at z 1; UV.y along it).
+static func _plume_cone() -> ArrayMesh:
+	if _cone == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var n := 12
+		for i in n:
+			var a0 := TAU * i / n
+			var a1 := TAU * (i + 1) / n
+			for v in [[Vector3(cos(a0), sin(a0), 0), Vector2(float(i) / n, 0)], [Vector3(cos(a1), sin(a1), 0), Vector2(float(i + 1) / n, 0)], [Vector3(0, 0, 1), Vector2((i + 0.5) / n, 1)]]:
+				st.set_uv(v[1])
+				st.add_vertex(v[0])
+		_cone = st.commit()
+	return _cone
+
+
+static func _plume_mat(whose: String) -> ShaderMaterial:
+	if not _plume_mats.has(whose):
+		var pm := ShaderMaterial.new()
+		pm.shader = preload("res://shaders/world/engine.gdshader")
+		pm.set_shader_parameter("glow", false)
+		pm.set_shader_parameter("tint", (EmpireKit.look(whose)["lamp"] as Color).lerp(Color(0.5, 0.8, 1.0), 0.5))
+		_plume_mats[whose] = pm
+	return _plume_mats[whose]
+
+
+static func _glow_quad() -> QuadMesh:
+	if _glow_mesh == null:
+		_glow_mesh = QuadMesh.new()   # (one for every engine: sized by its node)
+	return _glow_mesh
 
 
 func up() -> Vector3:
@@ -152,6 +210,9 @@ func _process(delta: float) -> void:
 	_since_hit += delta
 	if _since_hit > 4.0:
 		shield = minf(max_shield, shield + 10.0 * delta)
+	if _gear_k > 0.0:
+		ShipRig.turn(_hold, delta)   # (landed: its radar turning)
+		_lean(0.0, delta)
 	if not hire.is_empty():
 		_hire_fly(delta)
 		return
@@ -272,6 +333,7 @@ func _pad_fly(delta: float) -> bool:
 			_turn_and_fly(to.normalized(), clampf(to.length() * 0.4, 20.0, speed_max * 1.5), delta)
 			return true
 		2:   # (level with the pad, down onto it)
+			_lean(0.0, delta)
 			var level: Basis = Cosmos._level(Cosmos.pad_nose(xf), u)   # (square on the pad: nose to its top)
 			global_basis = global_basis.slerp(level, minf(1.0, delta * 1.5)).orthonormalized()
 			var h := (global_position - rest).dot(u)
@@ -374,10 +436,42 @@ func _leave_pad() -> void:
 	_pad_phase = 0
 
 
+## Its engines' light by their thrust `k` (0 off .. 1 full): the glows in its nozzles swell with it.
 func _engines_glow(k: float) -> void:
+	_thrust = move_toward(_thrust, k, 0.03)
+	if absf(_thrust - _thrust_shown) < 0.02 and (_thrust > 0.0) == (_thrust_shown > 0.0):
+		return   # (as it is: nothing set)
+	_thrust_shown = _thrust
 	for g in _glows:
 		if is_instance_valid(g):   # (its hull rebuilt: the old glows gone)
-			(g as Node3D).visible = k > 0.05
+			var n := g as Node3D
+			n.visible = _thrust > 0.05
+			if n.visible:
+				n.scale = Vector3.ONE * float(n.get_meta("size", 1.0)) * (0.55 + 0.6 * _thrust)
+	for p in _plumes:
+		if is_instance_valid(p):
+			var n := p as Node3D
+			n.visible = _thrust > 0.25
+			if n.visible:
+				n.scale.z = float(n.get_meta("len", 1.0)) * (0.2 + 1.3 * _thrust)
+
+
+var _thrust := 0.0
+var _thrust_shown := -1.0
+
+
+## Its hull leaning `want` rad into a turn (0: level again) - not with anyone aboard (its rooms don't lean).
+func _lean(want: float, delta: float) -> void:
+	if _hold == null:
+		return
+	if interior != null and cosmos != null and cosmos.walker != null and cosmos.walker.get("deck") == interior:
+		want = 0.0
+	if absf(_bank - want) < 0.0005:
+		return
+	_bank = lerpf(_bank, want, minf(1.0, delta * 2.5))
+	if absf(_bank) < 0.0005 and want == 0.0:
+		_bank = 0.0
+	_hold.rotation.z = _bank
 
 
 func _exit_tree() -> void:
@@ -385,119 +479,81 @@ func _exit_tree() -> void:
 
 
 func _turn_and_fly(want: Vector3, spd: float, delta: float) -> void:
-	_engines_glow(1.0)
-	# Turn toward `want`, fly along the nose.
+	# Turn toward `want`, fly along the nose - leaning into the turn, its engines brighter the harder it pushes.
 	var f := -global_basis.z
 	var ang := f.angle_to(want)
+	var lean := 0.0
 	if ang > 0.001:
 		var axis := f.cross(want)
 		if axis.length() < 0.001:
 			axis = global_basis.y
-		global_basis = (Basis(axis.normalized(), minf(ang, TURN * delta)) * global_basis).orthonormalized()
+		axis = axis.normalized()
+		var step := minf(ang, TURN * delta)
+		lean = clampf(axis.dot(global_basis.y) * step / maxf(delta, 0.001) / TURN, -1.0, 1.0) * 0.6   # (its yaw rate: up to ~35 degrees of bank)
+		global_basis = (Basis(axis, step) * global_basis).orthonormalized()
+	_lean(lean, delta)
+	var before := velocity.length()
 	velocity = velocity.move_toward(-global_basis.z * spd, maxf(spd, 80.0) * 1.2 * delta)
+	_engines_glow(clampf(0.45 + (velocity.length() - before) / maxf(delta, 0.001) / 120.0 + spd / maxf(speed_max, 1.0) * 0.3, 0.3, 1.3))
 	global_position += velocity * delta
 
 
-## How high its middle sits over a pad's deck, landed: its belly on its legs
-## (the hull's own depth under its middle, and legs a little longer for a bigger ship).
+## How high its middle sits over a pad's deck, landed: on its legs (its design's - ShipKit's `lay.ground`).
 var _rest_h := -1.0
 
 
 func rest_height() -> float:
 	if _rest_h < 0.0:
-		_rest_h = -_hull_box().position.y + clampf(reach * 0.04, 1.2, 4.0)
+		var lay := ShipRig.layout(self)
+		_rest_h = -float(lay["ground"]) if lay.has("ground") else -_hull_box().position.y + clampf(reach * 0.04, 1.2, 4.0)
 	return _rest_h
 
 
-## The hull's bounds in the ship's own space (its meshes: not the engines' glows, not the gear).
+## The hull's bounds in the ship's own space (as it flies: not the engines' glows, not the gear).
 func _hull_box() -> AABB:
-	var box := AABB()
-	var first := true
-	for mi: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
-		if mi.mesh == null or mi.mesh is QuadMesh or mi.has_meta("gear"):
-			continue
-		var xf := Transform3D()
-		var n: Node = mi
-		while n != self and n != null:
-			xf = (n as Node3D).transform * xf
-			n = n.get_parent()
-		var b: AABB = xf * mi.get_aabb()
-		box = b if first else box.merge(b)
-		first = false
-	return box if not first else AABB(Vector3(-reach * 0.3, -reach * 0.15, -reach), Vector3(reach * 0.6, reach * 0.3, reach * 2.0))
+	var rig := ShipRig.of(self)
+	if rig.has("box"):
+		return rig["box"]
+	return AABB(Vector3(-reach * 0.3, -reach * 0.15, -reach), Vector3(reach * 0.6, reach * 0.3, reach * 2.0))
 
 
-## Three legs (one under the nose, two aft) from the belly down to the pad's
-## deck, and a ramp hinged under the stern - sized to the hull. Shared meshes.
+## The stern's doorway and its ramp (its design's: ShipKit.ramp) - {z, sill, hw, h, len, ang, foot, stair}
+## in the ship's space; {} a hull without one.
+func ramp_info() -> Dictionary:
+	return ShipRig.layout(self).get("door", {})
+
+
+## What the walkers meet of its gear, noted (the first time it lands): each leg's foot (a marker - bumped
+## into), the ramp's hinge at the door's sill. The parts themselves are its design's, posed by ShipRig.
 func _make_gear() -> void:
 	if not _gear.is_empty():
 		return
-	if _gear_parts.is_empty():
-		var metal := StandardMaterial3D.new()
-		metal.albedo_color = Color(0.3, 0.31, 0.34)
-		metal.metallic = 0.7
-		metal.roughness = 0.4
-		var plate := StandardMaterial3D.new()
-		plate.albedo_color = Color(0.46, 0.47, 0.5)
-		plate.metallic = 0.6
-		plate.roughness = 0.55
-		var cy := CylinderMesh.new()
-		cy.top_radius = 0.5
-		cy.bottom_radius = 0.5
-		cy.height = 1.0
-		cy.radial_segments = 8
-		cy.rings = 1
-		_gear_parts = {"metal": metal, "plate": plate, "cyl": cy, "box": BoxMesh.new()}
-	var hb := _hull_box()
-	var deck := -rest_height()   # (the pad's deck under it, sitting: _pad_fly's rest)
-	var top := hb.position.y + hb.size.y * 0.2   # (from inside the belly: no gap under a curved hull)
-	var cx := hb.get_center().x
-	var r := clampf(reach * 0.02, 0.25, 1.4)
-	var hw := hb.size.x * 0.28
-	var zf := hb.position.z + hb.size.z * 0.2
-	var za := hb.end.z - hb.size.z * 0.22
-	for at in [Vector3(cx, top, zf), Vector3(cx - hw, top, za), Vector3(cx + hw, top, za)]:
-		var holder := Node3D.new()
-		holder.position = at
-		add_child(holder)
-		var strut := _gear_part("cyl", "metal", Vector3(r * 2.0, 1.0, r * 2.0))
-		holder.add_child(strut)
-		var foot := _gear_part("box", "metal", Vector3(r * 5.0, r * 0.6, r * 5.0))
-		holder.add_child(foot)
-		_gear.append([holder, strut, foot, maxf(top - deck, 0.5)])
-	# The ramp: hinged at the stern's sill (its insides' deck: low in the hull, headroom over it), down to the pad's deck at a walkable slope.
-	var sill := hb.position.y + hb.size.y * 0.18
-	var drop := maxf(sill - deck, 0.5)
-	_ramp_len = clampf(drop / sin(0.42), 3.0, maxf(hb.size.z * 0.45, 3.0))
-	_ramp_ang = asin(clampf(drop / _ramp_len, 0.0, 1.0))
+	var lay := ShipRig.layout(self)
+	for l: Array in lay.get("legs", []):
+		var foot := Node3D.new()
+		foot.position = l[0]
+		foot.scale = Vector3.ONE * float(l[1]) * 2.0
+		add_child(foot)
+		_gear.append([null, null, foot, rest_height()])
+	var door: Dictionary = lay.get("door", {})
+	if door.is_empty():
+		return
+	_ramp_len = door["len"]
+	_ramp_ang = door["ang"]
 	_ramp = Node3D.new()
-	_ramp.position = Vector3(cx, sill, hb.end.z - hb.size.z * 0.04)
+	_ramp.name = "RampHinge"
+	_ramp.position = Vector3(0, door["sill"], door["z"])
 	add_child(_ramp)
-	var plank := _gear_part("box", "plate", Vector3(clampf(hb.size.x * 0.3, 2.4, 4.0), maxf(r * 0.5, 0.2), _ramp_len))
-	plank.position = Vector3(0, 0, _ramp_len * 0.5)
-	plank.visible = true   # (shown and hidden with its hinge)
-	_ramp.visible = false
-	_ramp.add_child(plank)
 
 
-func _gear_part(mesh: String, mat: String, size: Vector3) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = _gear_parts[mesh]
-	mi.material_override = _gear_parts[mat]
-	mi.scale = size
-	mi.set_meta("gear", true)
-	mi.visible = false
-	return mi
-
-
-## The gear toward `g` (legs) and `rmp` (ramp): 0 stowed, 1 down - about 2 s each way.
+## The gear toward `g` (legs) and `rmp` (ramp): 0 stowed, 1 down - a few seconds each way.
 func _gear_step(g: float, rmp: float, delta: float) -> void:
 	if (g > 0.0 or rmp > 0.0) and _gear.is_empty():
 		_make_gear()
 	if _gear.is_empty():
 		return
-	_gear_k = move_toward(_gear_k, g, delta * 0.5)
-	_ramp_k = move_toward(_ramp_k, rmp, delta * 0.45)
+	_gear_k = move_toward(_gear_k, g, delta * 0.4)
+	_ramp_k = move_toward(_ramp_k, rmp, delta * 0.4)
 	_gear_show()
 
 
@@ -506,21 +562,7 @@ func _gear_show() -> void:
 	if now == _gear_shown:
 		return   # (nothing moved: nothing set)
 	_gear_shown = now
-	var k := smoothstep(0.0, 1.0, _gear_k)
-	for g in _gear:
-		var strut: MeshInstance3D = g[1]
-		var foot: MeshInstance3D = g[2]
-		var l: float = g[3] * k
-		strut.visible = k > 0.02
-		foot.visible = k > 0.02
-		strut.scale.y = maxf(l, 0.01)
-		strut.position.y = -l * 0.5
-		foot.position.y = -l + foot.scale.y * 0.5
-	var rk := smoothstep(0.0, 1.0, _ramp_k)
-	_ramp.visible = rk > 0.02
-	if interior:
-		interior.set_cut(rk > 0.3)   # (the doorway in the hull only while its ramp's down)
-	_ramp.rotation.x = lerpf(-PI * 0.5, _ramp_ang, rk)   # (folded up against the stern - down to the deck)
+	ShipRig.pose(_hold, _gear_k, _ramp_k)
 
 
 ## Its insides, walkable (made on a worker the first time you come near it in port).
@@ -535,7 +577,7 @@ func make_interior() -> CosmosNpcInterior:
 ## The doorway through its hull (ship space) while its ramp's down and its insides are in -
 ## open to walk through, look through, shoot through (CosmosHullGrid's cut); else none.
 func door_box() -> AABB:
-	if interior == null or not interior.ok or _ramp_k < 0.3:
+	if interior == null or not interior.ok or _ramp_k < 0.5:
 		return AABB()
 	return interior.door
 
@@ -578,6 +620,7 @@ func _rest_xf(pl: CosmosPlanet, field: Transform3D) -> Transform3D:
 
 
 func _hire_fly(delta: float) -> void:
+	_lean(0.0, delta)
 	hire["t"] = float(hire["t"]) + delta
 	var t: float = hire["t"]
 	var st := hire_state()

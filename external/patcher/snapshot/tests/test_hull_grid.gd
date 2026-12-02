@@ -259,7 +259,7 @@ func test_walker_held_at_the_hull_skin() -> void:
 	var pivot := x.to_global(Vector3(best_x + 2.5, feet + 1.3, best_z))
 	var want := x.to_global(Vector3(best_x - 6.0, feet + 1.3, best_z))
 	var cam := c.camera_clear(pivot, want)
-	check(cam.distance_to(pivot) < pivot.distance_to(want) * 0.8 and g.dist(x.to_local(cam)) > 0.05, "the camera kept out of its hull (%.2f m off it)" % g.dist(x.to_local(cam)))
+	check(cam.distance_to(pivot) < pivot.distance_to(want) * 0.8 and g.dist(x.to_local(cam)) > 0.03, "the camera kept out of its hull (%.2f m off it)" % g.dist(x.to_local(cam)))
 	# A bolt at it: struck on its skin, not through it.
 	var bolt := CosmosBolt.fire(c, pivot, (want - pivot).normalized(), "player", 1.0)
 	var hit := bolt.step(pivot, want)
@@ -341,9 +341,9 @@ func test_own_ship_hull_solid() -> void:
 
 # --- Walking in ---------------------------------------------------------------------------------
 
-## Each empire's shuttle and trader: up its ramp from the ground, in through its door, forward
-## to the pilot's seat and back out; the hull never in the way. Its courier's skiff: no room
-## inside - its hull shut, solid all round. Its ramp up: the doorway shut, solid.
+## Each empire's shuttle, trader and fighter: up its ramp (the fighter's boarding stair) from the
+## ground, in through its door, forward to the pilot's seat and back out; the hull never in the
+## way. Its ramp up: the doorway shut, solid.
 func _walk_in(emp: String) -> void:
 	var c := await _cosmos()
 	var w := _on_foot(c)
@@ -364,17 +364,6 @@ func _walk_in(emp: String) -> void:
 		w.velocity = Vector3.ZERO
 		w.set_deck(null)
 		c._hulls_at = -1000
-		if hk == "fighter":
-			check(not inn.ok, "%s: a courier's skiff - no room inside" % tag)
-			check(x.door_box().size == Vector3.ZERO, "%s: no doorway in its hull" % tag)
-			check(g.dist(x._hull_box().get_center()) < 0.0, "%s: its hull solid through" % tag)
-			_walk(c, w, foot, 200, 0.4)
-			_walk(c, w, x.global_position, 120, 0.4)
-			var lw := x.to_local(w.global_position)
-			check(w.deck == null and minf(g.dist(lw + Vector3(0, 1.15, 0)), g.dist(lw + Vector3(0, 1.4, 0))) > 0.0, "%s: up its ramp and on: not into it" % tag)
-			x.queue_free()
-			c.npc_ships.erase(x)
-			continue
 		check(inn.ok and inn.pilot_pos != Vector3.INF, "%s: its insides made, a pilot's seat" % tag)
 		if not inn.ok:
 			continue

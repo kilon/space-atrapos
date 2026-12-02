@@ -561,7 +561,10 @@ static func _seg_box(mi: MeshInstance3D, o: Vector3, dir: Vector3, limit: float)
 
 ## `p` moved up to `m` metres over the ground if it's lower (the camera).
 func keep_above_ground(p: Vector3, m: float) -> Vector3:
-	if walker and is_instance_valid(walker.deck) and (walker.deck == ship.interior or walker.deck is CosmosNpcInterior) and cam and cam.walker != null:
+	var on_ramp := false   # (on a ramp: the camera behind you is outside - out past its foot as often as not - kept as outside, not in the rooms)
+	if walker and is_instance_valid(walker.deck) and (walker.deck == ship.interior or walker.deck is CosmosNpcInterior):
+		on_ramp = bool(walker.deck.on_ramp(walker.deck.to_local(walker.global_position))) or bool(walker.deck.on_ramp(walker.deck.to_local(p)))   # (you or it: through the doorway, the camera still out over the ramp behind you - kept out of the hull by its solid, camera_clear)
+	if walker and is_instance_valid(walker.deck) and (walker.deck == ship.interior or walker.deck is CosmosNpcInterior) and cam and cam.walker != null and not on_ramp:
 		var d: Node3D = walker.deck
 		var l := d.to_local(p)
 		var c: Vector3 = d.confine(l, 0.25)

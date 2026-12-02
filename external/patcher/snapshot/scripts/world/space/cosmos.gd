@@ -95,7 +95,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			# (the left click on foot: what's in reach - a person, a terminal, a seat, the
 			# pilot's seat, a package - else the rifle / the mining beam)
 			if event.pressed and not (builds and builds.tool_out()) and interact():
-				walker.trigger = false
+				if walker:   # (the pilot's seat clicked: you're at the controls - no walker any more)
+					walker.trigger = false
 			else:
 				walker.trigger = event.pressed
 		else:
