@@ -1757,74 +1757,122 @@
   {
    "patch": "0037",
    "title": "Patch 0037 - Ships you can board",
-   "text": "Every ship in the game is rebuilt from a new kit of parts made in code - a smooth armoured hull, plates, wings, engines, lights - at its true size, and every one can be boarded: its stern door swings down as a ramp (a boarding stair on the small ones), and inside, fitted into its hull, a boarding bay with lockers and an inner door that slides open before you, then its hold, quarters and bridge. All eight fleets have new, far more detailed designs, Minoa big ships of its own, and in Morpheas each design's size, variant and pose can be picked.",
+   "text": "Every ship rebuilt from a kit of parts made in code, at its true size and far more detailed, all eight fleets with new designs. Every one can be boarded: its stern door drops as a ramp, and inside its hull a boarding bay with lockers and a sliding inner door. Legs swing out, wings fold, radars turn; ships bank and their plumes follow the thrust.",
    "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "SHIPS YOU CAN BOARD",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
     {
      "t": "box",
      "rect": [
-      200,
       40,
-      600,
-      80
+      100,
+      280,
+      110
      ],
-     "label": "PATCH 0037\nShips you can board",
+     "stroke": "cyan",
+     "label": "the ships' kit:\nhull, plates, engines",
      "size": 18,
-     "stroke": "gold"
+     "delay": 0.2
     },
     {
-     "t": "badge",
-     "at": [
-      210,
-      200
+     "t": "arrow",
+     "from": [
+      330,
+      155
      ],
-     "text": "A kit to build ships with",
-     "color": "cyan",
-     "size": 15,
-     "delay": 0.3
+     "to": [
+      370,
+      155
+     ],
+     "color": "gold",
+     "delay": 0.35
     },
     {
-     "t": "badge",
-     "at": [
-      500,
-      200
+     "t": "box",
+     "rect": [
+      380,
+      100,
+      240,
+      110
      ],
-     "text": "Every empire's ships, redesigned",
-     "color": "green",
-     "size": 15,
-     "delay": 0.44999999999999996
+     "stroke": "gold",
+     "label": "32 new\ndesigns",
+     "size": 20,
+     "delay": 0.45,
+     "pulse": true
     },
     {
-     "t": "badge",
-     "at": [
-      790,
-      200
+     "t": "arrow",
+     "from": [
+      630,
+      155
      ],
-     "text": "Boarding: a ramp, a bay, an inner ",
-     "color": "purple",
-     "size": 15,
+     "to": [
+      670,
+      155
+     ],
+     "color": "gold",
      "delay": 0.6
     },
     {
-     "t": "badge",
-     "at": [
-      210,
-      290
+     "t": "box",
+     "rect": [
+      680,
+      100,
+      280,
+      110
      ],
-     "text": "Ships that move",
-     "color": "gold",
-     "size": 15,
-     "delay": 0.75
+     "stroke": "cyan",
+     "label": "ramp, boarding bay,\ninner door",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      280,
+      440,
+      100
+     ],
+     "stroke": "purple",
+     "label": "legs, wings, ramps,\nradars move",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      280,
+      440,
+      100
+     ],
+     "stroke": "purple",
+     "label": "banking, plumes,\nrunning lights",
+     "size": 18,
+     "delay": 1.0
     },
     {
      "t": "badge",
      "at": [
       500,
-      290
+      470
      ],
-     "text": "Fixes from the playtest",
-     "color": "red",
-     "size": 15,
-     "delay": 0.8999999999999999
+     "text": "your ship rebuilt too",
+     "color": "gold",
+     "size": 18,
+     "delay": 1.2
     }
    ]
   }
