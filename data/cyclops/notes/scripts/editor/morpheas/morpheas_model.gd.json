@@ -290,11 +290,11 @@
    "change": "Called by Morpheas before replacing the base."
   },
   "func record_layer": {
-   "hash": "ebb36742c3e8",
-   "role": "Writes down what you've done to the base parts: hidden, moved, materials - and their keys.",
-   "how": "Walks base parts: hidden ones by path, moves as the change on top of `morpheas_xf`, materials if not the generator's; stores keys for matching; keeps records the last build couldn't match.",
+   "hash": "e5c37866459f",
+   "role": "Writes down what you've done to the base parts: hidden, moved, materials, modifier stacks - and their keys.",
+   "how": "Walks base parts: hidden ones by path, moves as the change on top of `morpheas_xf`, materials if not the generator's, stacks with their operands' places (`_mods_record`); stores keys for matching; keeps records the last build couldn't match.",
    "why": "A rebuild replaces every base node; without this your changes would vanish.",
-   "change": "Skipped for saved copies, an empty base or when the layer is off. The inspector's live material copies are not yours - skipped."
+   "change": "Skipped for saved copies, an empty base, when the layer is off, and when the view still holds another generator's build (`morpheas_built` - another asset just picked: its parts aren't this scene's). The inspector's live material copies are not yours - skipped."
   },
   "func _key": {
    "hash": "77e993a42df4",
@@ -304,17 +304,17 @@
    "change": "Metas `morpheas_surface` and `morpheas_mat_key` are set by MorpheasView."
   },
   "func record_keys": {
-   "hash": "5a74671e6267",
+   "hash": "f4f52ff40c72",
    "role": "Fills in missing keys for every recorded path, before saving.",
-   "how": "Looks each recorded path up and adds its key.",
+   "how": "Looks each recorded path (hidden, taken, moved, materials, stacks) up and adds its key.",
    "why": "A saved model can then match its edits even if the build changes later.",
-   "change": "Called by MorpheasRecipe when saving."
+   "change": "Called by MorpheasRecipe when saving. A new record kind's paths go in the list."
   },
   "func after_rebuild": {
-   "hash": "05c1f6209429",
-   "role": "Puts your changes back on a fresh build: hidden and taken parts hidden, moves reapplied, materials restored.",
-   "how": "Links curves, notes each part's generator transform and material, matches recorded paths to the new parts (`Recipes.match_paths`), applies the edits, and lists unmatched records in `recipe.unmatched` (kept for a later build).",
-   "why": "The base can change under you (reroll, code edit); matching by key keeps your edits on the right parts.",
+   "hash": "eba8a7da576e",
+   "role": "Puts your changes back on a fresh build: hidden and taken parts hidden, moves reapplied, materials restored, modifier stacks on the parts they were on.",
+   "how": "Links curves, notes each part's generator transform and material, matches recorded paths to the new parts (`Recipes.match_paths`), applies the edits - a stack set as the part's meta, MeshMods works it out on the new mesh - and lists unmatched records in `recipe.unmatched` (kept for a later build).",
+   "why": "The base can change under you (reroll, code edit); matching by key keeps your edits on the right parts, and a stack on a generated part stays live.",
    "change": "Mirror any new record kind of `record_layer` here. Ends with `base_changed`."
   },
   "func make_editable": {
@@ -325,11 +325,11 @@
    "change": "Lossy: per-instance data, skins and custom channels are dropped. Raise the limit only if conversion gets faster."
   },
   "func take_into_layer": {
-   "hash": "5e09c413a72a",
+   "hash": "1284d761ada0",
    "role": "Copies base parts into your layer and hides the originals, as one undo step.",
    "how": "Makes a MeshInstance3D per part (a full copy, or plain meshes for conversion), and an undoable action adds them, hides the sources and notes them as taken; with `solids` ECurves converts them in the background.",
    "why": "An edit to a generated part's geometry must become yours, or the next rebuild would undo it.",
-   "change": "`taken` paths are restored hidden by `after_rebuild`. The undo step is dropped by a rebuild."
+   "change": "`taken` paths are restored hidden by `after_rebuild`. The undo step is dropped by a rebuild (MeshMods.apply folds it into its own, which isn't). The sources are read untyped: a build may have freed them."
   },
   "func to_ecurves": {
    "hash": "4dfd55745f5c",
@@ -372,6 +372,13 @@
    "how": "Empty.",
    "why": "Kept for symmetry with `poll`.",
    "change": "If background work is added, wait for it here."
+  },
+  "func _mods_record": {
+   "role": "A base part's modifier stack as the record keeps it.",
+   "how": "Copies the stack and gives each boolean its operand's place in the part's space (`xf`).",
+   "why": "The game has no scene to place the operand from: it puts it where `xf` says on every build of the part.",
+   "change": "`after_rebuild` strips `xf` again: in the editor the operand is placed where it is.",
+   "hash": "fecc79691d8e"
   }
  }
 }

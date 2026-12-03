@@ -16,10 +16,13 @@ extends RefCounted
 ##   is_base(n)       a node the generator made
 ##   layer_info()     the scene's own record of what was done to the base, put back on each rebuild (part
 ##                    paths from the collection): {"taken": [moved into the layer - hidden], "hidden": [...],
-##                    "moved": {path: the move on top of the generator's place}, "materials": {path: ...}}
+##                    "moved": {path: the move on top of the generator's place}, "materials": {path: ...},
+##                    "mods": {path: its modifier stack - booleans' operands placed by "xf"}} - a stack stays
+##                    on the generator's part, live: every build's part worked out again
 ##   take_into_layer(ps, solids) base parts copied into the layer (whole - their materials and data - or,
-##                    `solids`, as ECurve objects: lossy), the parts hidden ("taken"); a boolean or an edit
-##                    of a base part's geometry does this first, so the change is yours and stays
+##                    `solids`, as ECurve objects: lossy), the parts hidden ("taken"); an edit of a base
+##                    part's geometry does this first, so the change is yours and stays (a modifier doesn't:
+##                    its stack stays on the part, live - "mods")
 ##   make_editable(ps) take_into_layer(ps, true) - the toolbar's Make editable solids
 ##   generate_into()  the generator's build added to the open model (its base from now on)
 ##   base_changed     emitted when a build's base is in (the new collection)
@@ -677,9 +680,12 @@ func record_layer() -> void:
 	var v: MorpheasView = m.view
 	if not v.placed() or v.root.get_child_count() == 0 or v.root.has_meta("morpheas_loaded") or not m.recipe.layer_on():
 		return
+	if str(v.root.get_meta("morpheas_built", m.adapter.get("id", ""))) != str(m.adapter.get("id", "")):
+		return   # (the last generator's build still in the view - another asset picked: nothing of it is this scene's)
 	var hidden: Array = []
 	var moved := {}
 	var mats := {}
+	var mods := {}
 	var li := layer_info()
 	var keys: Dictionary = li.get("keys", {})
 	for p in v.root.find_children("*", "Node3D", true, false):
@@ -690,6 +696,8 @@ func record_layer() -> void:
 			hidden.append(path)
 		if p.has_meta("morpheas_xf") and not (p as Node3D).transform.is_equal_approx(p.get_meta("morpheas_xf")):
 			moved[path] = (p as Node3D).transform * (p.get_meta("morpheas_xf") as Transform3D).affine_inverse()
+		if p is MeshInstance3D and not MeshMods.stack_of(p).is_empty():
+			mods[path] = _mods_record(p as MeshInstance3D)
 		var mo: Material = (p as GeometryInstance3D).material_override if p is GeometryInstance3D else null
 		if mo and mo.has_meta("morpheas_copy"):
 			continue   # (the inspector's live copy: the generator's material being tried, not yours)
@@ -700,7 +708,7 @@ func record_layer() -> void:
 				for i in mi.mesh.get_surface_count():
 					sm.append(mi.mesh.surface_get_material(i))
 			mats[path] = {"override": mi.material_override, "surfaces": sm}
-	for path in hidden + moved.keys() + mats.keys():
+	for path in hidden + moved.keys() + mats.keys() + mods.keys():
 		var n := v.root.get_node_or_null(NodePath(str(path)))
 		if n:
 			keys[path] = _key(v.root, n)
@@ -712,10 +720,25 @@ func record_layer() -> void:
 			moved[path] = li["moved"][path]
 		if (li.get("materials", {}) as Dictionary).has(path) and not mats.has(path):
 			mats[path] = li["materials"][path]
+		if (li.get("mods", {}) as Dictionary).has(path) and not mods.has(path):
+			mods[path] = li["mods"][path]
 	li["hidden"] = hidden
 	li["moved"] = moved
 	li["materials"] = mats
+	li["mods"] = mods
 	li["keys"] = keys
+
+
+## A base part's modifier stack as the record keeps it: each boolean with its operand's place in the part's space
+## ("xf" - the game puts the operand there on every build of it).
+func _mods_record(p: MeshInstance3D) -> Array:
+	var st: Array = MeshMods.stack_of(p).duplicate(true)
+	for e: Dictionary in st:
+		if str(e.get("type", "")) == "boolean":
+			var q: MeshInstance3D = ed.mods.operand_named(p, str(e.get("object", "")))
+			if q and q.is_inside_tree() and p.is_inside_tree():
+				e["xf"] = p.global_transform.affine_inverse() * q.global_transform
+	return st
 
 
 ## A base part's key (Recipes.key_of: its name, which of that name, its surface, its material's kind).
@@ -736,6 +759,7 @@ func record_keys() -> void:
 		paths.append_array(li.get(k, []))
 	paths.append_array((li.get("moved", {}) as Dictionary).keys())
 	paths.append_array((li.get("materials", {}) as Dictionary).keys())
+	paths.append_array((li.get("mods", {}) as Dictionary).keys())
 	for path in paths:
 		if (li["keys"] as Dictionary).has(path):
 			continue
@@ -775,6 +799,7 @@ func after_rebuild() -> void:
 		recorded.append_array(li.get(k, []))
 	recorded.append_array((li.get("moved", {}) as Dictionary).keys())
 	recorded.append_array((li.get("materials", {}) as Dictionary).keys())
+	recorded.append_array((li.get("mods", {}) as Dictionary).keys())
 	for path in recorded:
 		if not keys.has(path):
 			keys[path] = Recipes.key_of(str(path), -1, "")
@@ -814,6 +839,19 @@ func after_rebuild() -> void:
 			for i in sm.size():
 				mi.mesh.surface_set_material(i, sm[i])
 		mi.material_override = e.get("override")
+	var mods: Dictionary = li.get("mods", {})
+	for path in mods:   # (each stack on the part that is it now: worked out again on the new build - MeshMods sees it)
+		var mi := at.call(str(path)) as MeshInstance3D
+		if mi == null:
+			missed[path] = true
+			continue
+		var st: Array = []
+		for e: Dictionary in mods[path]:
+			var c := e.duplicate(true)
+			c.erase("xf")   # (the editor places the operand where it is)
+			st.append(c)
+		mi.set_meta(MeshMods.META, st)
+		MeshMods.sync_mirror(mi)
 	m.recipe.unmatched = missed.keys()
 	if not missed.is_empty():
 		m._say("%d of your changes to the build found no part in it now (kept: a build that has it gets it back): %s" % [missed.size(), ", ".join(missed.keys().slice(0, 4))])
@@ -893,7 +931,7 @@ func take_into_layer(ps: Array, solids := false) -> Array:
 			if c.get_parent() == null:
 				model.add_child(c)
 				c.global_transform = copies[i][1]
-			var src: Node3D = copies[i][2]
+			var src = copies[i][2]   # (untyped: a build may have freed it)
 			if is_instance_valid(src):
 				src.visible = false
 				src.set_meta("morpheas_taken", true)
@@ -910,7 +948,7 @@ func take_into_layer(ps: Array, solids := false) -> Array:
 			var c: MeshInstance3D = copies[i][0]
 			if c.get_parent():
 				c.get_parent().remove_child(c)
-			var src: Node3D = copies[i][2]
+			var src = copies[i][2]   # (untyped: a build may have freed it)
 			if is_instance_valid(src):
 				src.visible = true
 				src.remove_meta("morpheas_taken")

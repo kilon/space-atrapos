@@ -69,6 +69,16 @@ static func finish_dropped() -> void:
 		wait(id)
 
 
+## Whether any job is running on a worker now (LiveLink holds a script reload till none is: code changed under a
+## running job corrupts memory).
+static func busy() -> bool:
+	for id in _jobs:
+		var t := int(_jobs[id]["task"])
+		if t >= 0 and not WorkerThreadPool.is_task_completed(t):
+			return true
+	return false
+
+
 ## Done (as WorkerThreadPool.is_task_completed) - collect it with wait().
 static func done(id: int) -> bool:
 	var j = _jobs.get(id)

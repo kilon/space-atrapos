@@ -49,6 +49,7 @@ var _cutting := {}                 # sheet -> Thread
 const WATCH_EXT := ["gd", "gdshader", "gdshaderinc", "png", "jpg", "json"]
 const PICTURE_EXT := ["png", "jpg"]
 var _new_files := {}               # (files the watcher saw appear)
+var _deferred := []                # (scripts to reload once no work runs on a worker - _busy)
 var _importer: Thread              # (pictures being imported again)
 var _to_import := {}
 const MAX_EVENTS := 2000
@@ -182,6 +183,10 @@ class _Log extends Logger:
 func _process(delta: float) -> void:
 	if auto_reload:
 		_watch_step(delta)
+	if not _deferred.is_empty() and not _busy():
+		var paths := _deferred
+		_deferred = []
+		reload(paths)
 	if not _resume.is_empty():
 		_resume_step()
 	if not _reopen_talos.is_empty():
@@ -444,6 +449,12 @@ func reload(paths: Array) -> Dictionary:
 				break
 			b = b.get_base_script()
 	all.sort_custom(func(a, b): return _depth(a) < _depth(b))
+	if not all.is_empty() and _busy():   # (work running on a worker: the scripts reloaded once it's done - _process)
+		for p in scripts:
+			if not p in _deferred:
+				_deferred.append(p)
+		all = []
+		event("reload", "waiting for work on workers to finish: " + ", ".join(scripts.map(func(x): return x.get_file())))
 	if not all.is_empty():
 		# (work on worker threads finished first: a script's code changed under a lambda still running on a worker
 		# corrupts memory - it crashed playtests after editor scripts reloaded)
@@ -966,6 +977,18 @@ func _depth(p: String) -> int:
 		n += 1
 		b = b.get_base_script()
 	return n
+
+
+## Whether work is running on worker threads that a script reload mustn't change the code under: the game's jobs
+## (Jobs), and any node of the live_settle group that says it's busy (live_busy) - one that can't be waited for on the
+## main thread (its worker may wait on the main thread itself).
+func _busy() -> bool:
+	if Jobs.busy():
+		return true
+	for n in get_tree().get_nodes_in_group("live_settle"):
+		if n.has_method("live_busy") and n.live_busy():
+			return true
+	return false
 
 
 ## The folders under these (and they), for watching.

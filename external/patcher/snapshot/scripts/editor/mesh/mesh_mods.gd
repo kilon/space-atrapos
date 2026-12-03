@@ -23,11 +23,12 @@ const TYPES := [
 	["boolean", "Boolean", "m_difference", "Another solid (the operand) taken away from this one, joined to it, or only what both share -\nlive: move or reshape either and the result follows."],
 	["mirror", "Mirror", "m_mirror_x", "The solid mirrored across its own X / Y / Z: you shape one side, the other follows."],
 ]
-const CHECK_S := 0.1             # how often the stacks are looked over for changes
+const CHECK_S := 0.03            # how often the stacks are looked over for changes (a cutter dragged: the next cut starts soon)
+const SETTLE_S := 0.25           # a stack unchanged this long after a quick (preview) result: worked out in full
 
 var ed: Node                     # MeshEditor
 var picking := {}                # the eyedropper: {part, index} - the next solid clicked is the operand
-var _results := {}               # part -> {mesh, sig, errors: {index: text}}
+var _results := {}               # part -> {mesh, sig, errors: {index: text}, quick: a preview, at: when it was done}
 var _shown := {}                 # part -> its stand-in MeshInstance3D (in the view)
 var _job := {}                   # the stack being worked out: {part, sig, inputs, prep, frame}
 var _task := -1
@@ -37,13 +38,19 @@ var _check_at := 0.0
 signal changed(part: MeshInstance3D)   # a stack or its result changed (the panel draws it again)
 
 
+## (LiveLink) Whether a stack is being worked out on a worker now: a script reload waits till it's done.
+func live_busy() -> bool:
+	return _task >= 0
+
+
 func setup(editor: Node) -> void:
+	add_to_group("live_settle")   # (LiveLink asks live_busy before it hot reloads scripts)
 	ed = editor
 
 
 func _exit_tree() -> void:
-	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+	if _task >= 0:   # (waited for once it's done, not now: the solver on the worker syncs with this thread - blocking here hangs)
+		MorpheasBuild.wait_later(_task)
 		_task = -1
 	if _job.has("prep"):
 		for r in MeshBool.take(_job["prep"]):
@@ -95,14 +102,31 @@ static func has_boolean(p: Node) -> bool:
 func set_stack(p: MeshInstance3D, st: Array, label: String, also := Callable(), also_undo := Callable()) -> void:
 	var old: Array = stack_of(p).duplicate(true)
 	var new := st.duplicate(true)
+	var part := _finder(p)   # (a generator's part: found again after a build replaced it)
 	ed._do(label, func():
-		_put(p, new)
+		_put(part.call(), new)
 		if also.is_valid():
 			also.call(),
 		func():
-		_put(p, old)
+		_put(part.call(), old)
 		if also_undo.is_valid():
 			also_undo.call())
+
+
+## `p` as an undo step finds it later: itself, or - a generator's part, its node replaced by every build - the part at
+## its place in the build now (null: none).
+func _finder(p: MeshInstance3D) -> Callable:
+	var box := [p]   # (in an array: a freed node in a lambda's captures is an error when it's called)
+	var path := ""
+	if MorpheasModel.is_base(p) and ed.host and "view" in ed.host and ed.host.view.placed():
+		path = str(ed.host.view.root.get_path_to(p))
+	return func() -> MeshInstance3D:
+		if is_instance_valid(box[0]):
+			return box[0]
+		var h = ed.host
+		if path == "" or not is_instance_valid(h) or not h.view.placed():
+			return null
+		return h.view.root.get_node_or_null(NodePath(path)) as MeshInstance3D
 
 
 func _put(p: MeshInstance3D, st: Array) -> void:
@@ -129,15 +153,12 @@ static func sync_mirror(p: Node) -> void:
 	p.remove_meta("mesh_mirror")
 
 
-## A modifier of `type` added at the end of the stack of `p` (a generator's part: a copy of it in your layer gets it).
-## Its index (-1: none).
+## A modifier of `type` added at the end of the stack of `p` (a generator's part keeps it live: your layer records it,
+## and every build - a reroll, new knobs, its code changed - gets it again, worked out on the new part). Its index
+## (-1: none).
 func add(p: MeshInstance3D, type: String, fields := {}) -> int:
-	var was := p
-	p = _own(p)
 	if p == null:
 		return -1
-	if p != was:
-		ed.select_part(p)   # (the copy in your layer: the one the stack is on)
 	var m := fresh(type)
 	m.merge(fields, true)
 	var names := stack_of(p).map(func(x): return str(x.get("name", "")))
@@ -171,8 +192,7 @@ func boolean(a: MeshInstance3D, b: MeshInstance3D, op: String, now := false) -> 
 			return false
 	if ed.mode == "edit":
 		ed._leave_edit(true)
-	b = _own(b)
-	a = _own(a)
+	b = _own(b)   # (a generator's part as the operand: a copy of it, yours - the stack names it, and the build renames its own)
 	if add(a, "boolean", {"op": op, "object": str(b.name)}) < 0:
 		return false
 	ed.select_part(a)
@@ -264,19 +284,41 @@ func apply(p: MeshInstance3D, i: int) -> void:
 		ed._say("Apply %s: can't - %s." % [m["name"], errs.values()[0]])
 		return
 	var after: Mesh = r["mesh"]
+	st.remove_at(i)
+	# a generator's part: copied into your layer first (as any edit of its geometry) and the result put on the copy -
+	# applied to the part itself, the cut would be gone with the next build (the layer records a live stack, not a
+	# generated part's mesh); the part, hidden now, gives its stack up to the copy. One undo step for both, that holds
+	# through a rebuild: the generator's part found again by its path (a build replaces it - its old node freed)
+	var src_st: Array = stack_of(p).duplicate(true)
+	var gen_now := Callable()   # (the generator's part, found again after a build)
+	var take := {}     # (the copy's own undo step, folded into this one)
+	if MorpheasModel.is_base(p):
+		gen_now = _finder(p)
+		var n: int = ed._undo.size()
+		p = _own(p)
+		if ed._undo.size() == n + 1:
+			take = ed._undo.pop_back()
 	var before: Mesh = p.mesh
 	var old_st: Array = stack_of(p).duplicate(true)
-	st.remove_at(i)
 	var curves: Dictionary = p.get_meta("curve_solid", {})
 	var key = p.get_meta("curve_solid_key", "")
 	var was_obj := p.has_meta("mesh_object")
 	var shape: Dictionary = p.get_meta("mesh_shape", {})
+	var first := [true]
 	var do_it := func():
+		if not take.is_empty() and not first[0]:
+			(take["redo"] as Callable).call()
+		first[0] = false
 		p.mesh = after
 		p.remove_meta("curve_solid")
 		p.remove_meta("curve_solid_key")
 		p.remove_meta("mesh_shape")
 		p.set_meta("mesh_object", true)   # (its mesh its own from now on: edited as a mesh)
+		var g: MeshInstance3D = gen_now.call() if gen_now.is_valid() else null
+		if g:
+			g.visible = false
+			g.set_meta("morpheas_taken", true)
+			_put(g, [])
 		_put(p, st)
 		ed._fill_parts()
 		ed.select_part(p)
@@ -290,9 +332,16 @@ func apply(p: MeshInstance3D, i: int) -> void:
 		if not was_obj:
 			p.remove_meta("mesh_object")
 		_put(p, old_st)
+		var g: MeshInstance3D = gen_now.call() if gen_now.is_valid() else null
+		if not take.is_empty():
+			(take["undo"] as Callable).call()   # (the copy out, the part no longer "taken")
+		if g:
+			g.visible = true
+			g.remove_meta("morpheas_taken")
+			_put(g, src_st)
 		ed._fill_parts()
-		ed.select_part(p)
-	ed._do("Apply " + str(m["name"]), do_it, undo_it)
+		ed.select_part(g if g else p)
+	ed._do("Apply " + str(m["name"]), do_it, undo_it, take.get("nodes", []))
 	ed._say("%s applied to %s%s." % [m["name"], p.name, "" if i == 0 else " (worked out on its own mesh, as if it were first)"])
 
 
@@ -362,7 +411,7 @@ func _inputs(p: MeshInstance3D, st := []) -> Dictionary:
 			s["mesh"] = drawn_mesh(q) if q else null
 			s["xf"] = p.global_transform.affine_inverse() * q.global_transform if q and q.is_inside_tree() and p.is_inside_tree() else Transform3D()
 		steps.append(s)
-	return {"base": p.mesh, "steps": steps}
+	return {"base": p.mesh, "steps": steps, "name": str(p.name)}
 
 
 ## The mesh `q` draws (its stack's result when it has one, else its mesh mirrored as its mirror says).
@@ -374,8 +423,9 @@ func drawn_mesh(q: MeshInstance3D) -> Mesh:
 
 
 ## A stack worked out (`inputs` from _inputs; `roots`: MeshBool's, one for each boolean - on a worker): {mesh, errors:
-## {modifier's index: why it was skipped}}. A modifier that can't be worked out is skipped (said in its card).
-static func run(inputs: Dictionary, roots: Array) -> Dictionary:
+## {modifier's index: why it was skipped}}. A modifier that can't be worked out is skipped (said in its card). `quick`: a
+## preview while something is being dragged - booleans painted roughly (MeshBool.run's quick), not remembered.
+static func run(inputs: Dictionary, roots: Array, quick := false) -> Dictionary:
 	var m: Mesh = inputs["base"]
 	var errors := {}
 	var k := 0
@@ -384,6 +434,23 @@ static func run(inputs: Dictionary, roots: Array) -> Dictionary:
 		var s: Dictionary = steps[i]
 		if not s.get("on", true) or m == null:
 			continue
+		var memo := _memo_key(m, s)
+		_memo_lock.lock()
+		var was: Variant = _memo.get(memo)
+		_memo_lock.unlock()
+		if was != null:   # (this step, on this very mesh, as it was last time: its result again - a later cutter dragged)
+			if str(s.get("type", "")) == "boolean":
+				var root: Node = roots[k] if k < roots.size() else null
+				k += 1
+				if root:
+					root.free()
+			if str(was[2]) != "":
+				errors[i] = str(was[2])
+			else:
+				m = was[1]
+			continue
+		var m_in := m
+		var why := ""
 		match str(s.get("type", "")):
 			"mirror":
 				var axes: Array = s.get("axes", [false, false, false])
@@ -400,15 +467,76 @@ static func run(inputs: Dictionary, roots: Array) -> Dictionary:
 					if root:
 						root.free()
 					continue
-				var r := MeshBool.run(m, s["mesh"], s.get("xf", Transform3D()), str(s.get("op", "difference")), [root] if root else [])
+				var r := MeshBool.run(m, s["mesh"], s.get("xf", Transform3D()), str(s.get("op", "difference")), [root] if root else [],
+					[str(inputs.get("name", "the solid")), str(s.get("object", "the operand"))], quick)
 				if str(r.get("error", "")) != "":
-					errors[i] = str(r["error"])
-					continue
-				var ms: Array = r["meshes"]
-				m = ms[ms.size() - 1]
+					why = str(r["error"])
+					errors[i] = why
+				else:
+					var ms: Array = r["meshes"]
+					m = ms[ms.size() - 1]
+		if quick:
+			continue
+		_memo_lock.lock()
+		_memo[memo] = [m_in, m, why, s.get("mesh")]   # (the meshes held: their ids aren't reused while they're in a key)
+		while _memo.size() > MEMO_N:
+			_memo.erase(_memo.keys()[0])
+		_memo_lock.unlock()
 	for j in range(k, roots.size()):
 		(roots[j] as Node).free()
 	return {"mesh": m, "errors": errors}
+
+
+## Each step's result lately, by what it was worked out from (_memo_key) -> [its mesh in, its result, its error, its
+## operand's mesh]: a stack run again with only a later step changed (its cutter dragged) takes the earlier steps' results
+## as they were - and the mesh the changed step gets is the same, its pieces known (MeshBool's cache).
+static var _memo := {}
+static var _memo_lock := Mutex.new()
+const MEMO_N := 16
+
+
+## What step `s`'s result on mesh `m` depends on: the mesh and its contents, the step's settings (not its fold or name),
+## its operand's mesh and contents, and place - and the code that works it out.
+static func _memo_key(m: Mesh, s: Dictionary) -> String:
+	var c := s.duplicate()
+	c.erase("open")
+	c.erase("name")
+	var op: Variant = c.get("mesh")
+	c.erase("mesh")
+	return "%d %d %d %d %s %d" % [m.get_instance_id(), _content(m), op.get_instance_id() if op is Object else 0,
+		_content(op) if op is Mesh else 0, var_to_str(c), _code()]   # (contents hashed: a mesh changed in place is another key)
+
+
+## The code that works the steps out, as a number: changed and reloaded (live coding), nothing remembered from before counts.
+static func _code() -> int:
+	return hash([(MeshBool as GDScript).source_code, (EditMesh as GDScript).source_code])
+
+
+## A hash of everything in `m`: every surface's arrays (corners, colours, normals, UVs...) and material.
+static func _content(m: Mesh) -> int:
+	var h := []
+	for sf in m.get_surface_count():
+		var mat := m.surface_get_material(sf)
+		h.append([hash(m.surface_get_arrays(sf)), mat.get_instance_id() if mat else 0])
+	return hash(h)
+
+
+## A stack recorded in a recipe (its booleans' operands placed by their "xf" - [12 numbers] or a Transform3D) worked out
+## on `base` - the game's recipes, on any thread: `operands` the operands' meshes by name. {mesh, errors}.
+static func run_recorded(base: Mesh, st: Array, operands: Dictionary, name: String) -> Dictionary:
+	var steps := []
+	for m: Dictionary in st:
+		var s := m.duplicate(true)
+		if str(m.get("type", "")) == "boolean" and m.get("on", true):
+			s["mesh"] = operands.get(str(m.get("object", "")))
+			var t: Variant = m.get("xf", Transform3D())
+			s["xf"] = t if t is Transform3D else Recipes.xf_of(t)
+		steps.append(s)
+	var inputs := {"base": base, "steps": steps, "name": name}
+	var roots: Variant = MeshBool.roots_here(_bools(inputs))
+	if roots == null:
+		return {"mesh": base, "errors": {0: "the solver couldn't start (the main thread was busy)"}}
+	return run(inputs, roots)
 
 
 ## How many booleans a stack's inputs run (the CSG roots it needs).
@@ -464,7 +592,7 @@ func result_of(p: MeshInstance3D) -> Mesh:
 	if stack_of(p).is_empty():
 		return p.mesh
 	var r: Dictionary = _results.get(p, {})
-	if r.is_empty() or str(r.get("sig", "")) != _sig(p):
+	if r.is_empty() or r.get("quick", false) or str(r.get("sig", "")) != _sig(p):
 		refresh_now(p)
 		r = _results.get(p, {})
 	return r.get("mesh", p.mesh)
@@ -483,14 +611,16 @@ func _process(_dt: float) -> void:
 		var roots := MeshBool.take(_job["prep"])
 		_job.erase("prep")
 		var inputs: Dictionary = _job["inputs"]
-		_out = []
-		_task = WorkerThreadPool.add_task(func(): _out = [run(inputs, roots)], false, "Morpheas: modifiers")
+		var quick := bool(_job["quick"])
+		var box := []   # (the task fills its own array, not this node: it may finish after the node is gone)
+		_out = box
+		_task = WorkerThreadPool.add_task(func(): box.append(run(inputs, roots, quick)), false, "Morpheas: modifiers")
 	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 		var p: MeshInstance3D = _job.get("part")
 		if is_instance_valid(p) and not _out.is_empty():
-			_finish(p, str(_job["sig"]), _out[0])
+			_finish(p, str(_job["sig"]), _out[0], bool(_job["quick"]))
 		_out = []
 		_job = {}
 	for p in _shown.keys():
@@ -508,19 +638,23 @@ func _process(_dt: float) -> void:
 			continue
 		_show(p)
 		var sig := _sig(p)
-		if str(_results.get(p, {}).get("sig", "")) == sig:
+		var r: Dictionary = _results.get(p, {})
+		var same := str(r.get("sig", "")) == sig
+		if same and (not r.get("quick", false) or now - float(r.get("at", 0.0)) < SETTLE_S):
 			continue
+		# changed: a quick preview (it's likely being dragged); a preview that has held still SETTLE_S: in full
 		var inputs := _inputs(p)
-		_job = {"part": p, "sig": sig, "inputs": inputs, "prep": MeshBool.prepare(_bools(inputs)), "frame": Engine.get_process_frames()}
+		_job = {"part": p, "sig": sig, "inputs": inputs, "prep": MeshBool.prepare(_bools(inputs)), "frame": Engine.get_process_frames(),
+			"quick": not same}
 		return
 	for p in _shown.keys():   # (solids gone from the model: their stand-ins too)
 		if not is_instance_valid(p) or not (p as Node).is_inside_tree():
 			_drop(p)
 
 
-func _finish(p: MeshInstance3D, sig: String, r: Dictionary) -> void:
+func _finish(p: MeshInstance3D, sig: String, r: Dictionary, quick := false) -> void:
 	var had: Dictionary = _results.get(p, {})
-	_results[p] = {"mesh": r["mesh"], "sig": sig, "errors": r["errors"]}
+	_results[p] = {"mesh": r["mesh"], "sig": sig, "errors": r["errors"], "quick": quick, "at": Time.get_ticks_msec() / 1000.0}
 	_show(p)
 	if had.get("errors", {}) != r["errors"] or had.is_empty():
 		changed.emit(p)

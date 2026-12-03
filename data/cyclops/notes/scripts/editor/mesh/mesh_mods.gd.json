@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const MeshBool": {
-   "hash": "fae79f3576f5",
-   "role": "The tools and names it works with: MeshBool (the CSG), EditMesh (for mirroring), the meta key `META`, the sidecar suffix `SIDE`, the boolean operations `OPS` with their labels, the modifier kinds `TYPES` (for the Add menu) and `CHECK_S`, how often stacks are looked over.",
-   "change": "A new kind goes in `TYPES` as [type, name, icon, tooltip]. Renaming `META` or `SIDE` breaks saved models; `OPS` names must match what MeshBool.run understands."
+   "hash": "1597e1c05bb7",
+   "role": "The tools and names it works with: MeshBool (the CSG), EditMesh (for mirroring), the meta key `META`, the sidecar suffix `SIDE`, the boolean operations `OPS` with their labels, the modifier kinds `TYPES` (for the Add menu), `CHECK_S`, how often stacks are looked over for changes (0.03 s: a dragged cutter's next cut starts soon after the last), and `SETTLE_S`, how long a quick preview must hold still before the full result is worked out (0.25 s).",
+   "change": "A new kind goes in `TYPES` as [type, name, icon, tooltip]. Renaming `META` or `SIDE` breaks saved models; `OPS` names must match what MeshBool.run understands. A bigger `SETTLE_S` keeps previews longer after a drag stops."
   },
   "var ed": {
    "hash": "b2d9c048c829",
@@ -23,17 +23,17 @@
    "change": "Emit it from any new code that changes a stack outside `set_stack`."
   },
   "func setup": {
-   "hash": "e4e1a203dff7",
-   "role": "Ties the stacks to their mesh editor.",
-   "how": "Keeps the editor in `ed`; everything else is reached through it (parts, undo, view, messages).",
+   "hash": "83f627f341e2",
+   "role": "Ties the stacks to their mesh editor and to LiveLink.",
+   "how": "Joins the `live_settle` group (LiveLink asks `live_busy` before a hot reload) and keeps the editor in `ed`; everything else is reached through it (parts, undo, view, messages).",
    "why": "MeshMods is a plain node made by the editor, so it needs to be told whose stacks it handles.",
    "change": "Called once from me_screen right after `MeshMods.new()`; call it before anything else."
   },
   "func _exit_tree": {
-   "hash": "2f625fa03b64",
-   "role": "Leaves nothing behind when the editor closes: waits for a running job and frees CSG roots not yet handed out.",
-   "how": "Waits on `_task`, then takes and frees the prepared roots still in `_job`.",
-   "why": "A worker task must always be waited for, and CSG nodes made for a job leak if never freed.",
+   "hash": "c16f725dd3ae",
+   "role": "Leaves nothing behind when the editor closes: a running job handed off, CSG roots not yet handed out freed.",
+   "how": "Gives `_task` to `MorpheasBuild.wait_later` (waited for once it's done), then takes and frees the prepared roots still in `_job`.",
+   "why": "Blocking here can hang: the solver on the worker syncs with this thread for mesh data, while this thread waits for it. The task writes into its own array, so finishing after the node is gone is harmless.",
    "change": "Anything else a new job prepares on the main thread must be freed here too."
   },
   "func stack_of": {
@@ -72,10 +72,10 @@
    "change": "If a new kind can't be drawn as copies, count it here too."
   },
   "func set_stack": {
-   "hash": "181c62343e79",
+   "hash": "6979512012ec",
    "role": "Replaces a part's whole stack as one undo step - the way every edit to a stack is made.",
-   "how": "Snapshots the old stack, then registers do/undo closures with the editor's `_do` that put the new or old stack, plus optional extra actions (e.g. hiding an operand).",
-   "why": "Keeps undo exact and every change going through `_put`, which updates the mirror meta, ghosts, stand-in and panel.",
+   "how": "Snapshots the old stack, then registers do/undo closures with the editor's `_do` that put the new or old stack on the part as `_finder` finds it then, plus optional extra actions (e.g. hiding an operand).",
+   "why": "Keeps undo exact and every change going through `_put`, which updates the mirror meta, ghosts, stand-in and panel. A generator's part is a new node after every build: found by its place, the step still undoes after a knob or code change rebuilt it.",
    "change": "Pass `also`/`also_undo` in pairs. Never mutate the meta directly if it should be undoable."
   },
   "func _put": {
@@ -93,16 +93,16 @@
    "change": "Only the first mirror counts for editing; if that should change, change it here and in me_model."
   },
   "func add": {
-   "hash": "77ca825cd2f1",
+   "hash": "b075a8fd69f6",
    "role": "Adds a modifier of a kind at the end of a part's stack, giving it a unique name.",
-   "how": "Moves a generator's part into your layer first (`_own`), names it `Boolean.001` etc. if taken, appends it and, if it names a visible operand, hides that in the same undo step.",
-   "why": "A modifier on a generated part would vanish on rebuild; the copy in your layer keeps it.",
+   "how": "Names it `Boolean.001` etc. if taken, appends it and, if it names a visible operand, hides that in the same undo step.",
+   "why": "A generator's part keeps its stack itself: MorpheasModel records it in the layer and puts it back on every build's part - the modifier stays live through rerolls, knob and code changes.",
    "change": "Returns the index (-1: none). `fields` overrides the defaults - used by `boolean`."
   },
   "func boolean": {
-   "hash": "1229c37be3d0",
+   "hash": "82dea850c3af",
    "role": "Puts a Boolean modifier on `a` with `b` as operand - the editor's boolean command (me_files' `boolean`).",
-   "how": "Refuses with a message for bad pairs or skinned solids, leaves edit mode, owns both parts, adds the modifier and optionally works it out at once (`now`, used by tests).",
+   "how": "Refuses with a message for bad pairs or skinned solids, leaves edit mode, makes a generator's part used as the operand yours (`_own`: a copy - the stack names it, a build renames its own), adds the modifier to `a` as it is and optionally works it out at once (`now`, used by tests).",
    "why": "Booleans would drop bone weights, so skinned solids are refused rather than silently broken.",
    "change": "Messages go through `ed._say`; keep `op` one of `OPS`."
   },
@@ -142,10 +142,10 @@
    "change": "The copy's name gets the first free `.001`, `.002`... suffix: keep that check if names start to matter elsewhere (operands are found by part name, not modifier name)."
   },
   "func apply": {
-   "hash": "90d14c5a60ec",
+   "hash": "5b2c756d6619",
    "role": "Bakes one modifier into the part's own mesh and takes it off the stack, as one undo step.",
-   "how": "Works out that modifier alone on the base mesh, then swaps the mesh in, drops the ECurve and shape metas (it becomes a mesh object) and sets the shorter stack; the undo puts every meta back.",
-   "why": "Applying out of order is how modellers work: later modifiers then act on the baked mesh.",
+   "how": "Works out that modifier alone on the base mesh (full quality); a generator's part is first copied into your layer (`_own` - the part hidden, \"taken\") and that copy's undo step folded into this one, the result goes on the copy and the part gives its stack up; then swaps the mesh in, drops the ECurve and shape metas (it becomes a mesh object) and sets the shorter stack. The undo puts every meta back, takes the copy out and gives the generator's part - found by `_finder`, after a build the new one - its stack back, shown; the redo does the copy again first.",
+   "why": "Applying out of order is how modellers work: later modifiers then act on the baked mesh. A generated part's mesh isn't saved - every build makes it again - so a cut applied to it was lost at the next build; the layer copy keeps it (and the generator's code changes no longer reach it - a live modifier's do). One step, not two: the copy's own step was dropped by a build (a generator's part selected), the undo left half-done.",
    "change": "A switched-off modifier is refused, as it would show nothing that's on screen. Runs on the main thread, so a heavy boolean stalls briefly; any new meta tying a mesh to its source must be saved and restored here."
   },
   "func _own": {
@@ -191,10 +191,10 @@
    "change": "me_model's Rename calls it in both do and undo; it isn't an undo step of its own."
   },
   "func _inputs": {
-   "hash": "2b8ec937cf8f",
-   "role": "Gathers on the main thread everything `run` needs: the base mesh and each modifier with its operand's mesh and placement.",
+   "hash": "55e3656f7632",
+   "role": "Gathers on the main thread everything `run` needs: the base mesh, the part's name, each modifier with its operand's mesh and placement.",
    "how": "Copies each step; for enabled booleans adds the operand's drawn mesh and its transform relative to the part.",
-   "why": "The worker must not touch nodes; this freezes the scene's state into plain data.",
+   "why": "The worker must not touch nodes; this freezes the scene's state into plain data. The name is for the error messages.",
    "change": "`st` lets `apply` run a single modifier. New scene-dependent inputs go here and in `_sig`."
   },
   "func drawn_mesh": {
@@ -205,11 +205,11 @@
    "change": "Keep in step with how parts are drawn in the view."
   },
   "func run": {
-   "hash": "6252b2307be9",
-   "role": "Works out a stack: the result mesh and which modifiers were skipped and why. Runs on a worker or here.",
-   "how": "Folds the steps over the base: a mirror through EditMesh, a boolean through MeshBool with one prepared CSG root each; a failing step is recorded and skipped; unused roots are freed.",
-   "why": "Static and data-only so it is safe off the main thread; a bad step doesn't sink the rest.",
-   "change": "Roots are consumed in order of enabled booleans - must match `_bools`. Errors are keyed by the modifier's index."
+   "hash": "e4b439799fe3",
+   "role": "Works out a stack: the result mesh and which modifiers were skipped and why. Runs on a worker or here. `quick`: a preview while something is dragged.",
+   "how": "Folds the steps over the base: a step on this very mesh with the same settings as lately (`_memo` by `_memo_key`) takes its result again; else a mirror through EditMesh, a boolean through MeshBool (with the solid's and operand's names for its messages, and `quick` - the rough paint) and one prepared CSG root each, the result remembered unless it's a preview; a failing step is recorded and skipped; unused roots are freed.",
+   "why": "Static and data-only so it is safe off the main thread; a bad step doesn't sink the rest. Remembering steps makes a later cutter dragged round cost only its own step - and the mesh it gets is the same object, its pieces known to MeshBool's cache. Previews aren't remembered: the full result must be worked out when the drag stops.",
+   "change": "Roots are consumed in order of enabled booleans - must match `_bools` (a remembered boolean frees its root). Errors are keyed by the modifier's index; a remembered step's error comes back with it."
   },
   "func _bools": {
    "hash": "a59ae15fbde4",
@@ -247,10 +247,10 @@
    "change": "Blocks the main thread; use sparingly."
   },
   "func result_of": {
-   "hash": "0d198c2043a8",
-   "role": "The part's up-to-date result - what's saved and what tests measure.",
-   "how": "Returns the base for no stack; otherwise refreshes now if the stored result's signature is out of date.",
-   "why": "Saving must never write a stale result.",
+   "hash": "718836b5939e",
+   "role": "The part's up-to-date, full-quality result - what's saved and what tests measure.",
+   "how": "Returns the base for no stack; otherwise refreshes now if the stored result is a preview or its signature is out of date.",
+   "why": "Saving must never write a stale result or a preview's rough paint.",
    "change": "Callers get a Mesh; don't modify it, it's what the stand-in draws."
   },
   "func error_of": {
@@ -261,17 +261,17 @@
    "change": "Indexes follow the stack at the time of the run."
   },
   "func _process": {
-   "hash": "b36e03c4c019",
+   "hash": "e1e864782241",
    "role": "The heartbeat: picks the eyedropper's solid, starts and finishes worker jobs, keeps stand-ins placed and looks for stacks to work out.",
-   "how": "Hands a prepared job to a worker a frame later, collects a finished one, moves stand-ins, then every `CHECK_S` finds the first part whose signature changed and prepares its job; finally drops stand-ins of removed parts.",
-   "why": "One job at a time, started from a quiet frame, keeps the editor smooth while results follow edits.",
-   "change": "Timing is by clock, not frames. Stand-ins of freed parts are skipped before the clean-up drops them. Keep heavy work in `run`, never here."
+   "how": "Hands a prepared job to a worker a frame later (its result into an array of its own), collects a finished one, moves stand-ins, then every `CHECK_S` finds the first part to work out: its signature changed - a quick preview; a preview whose signature has held still `SETTLE_S` - the full result; finally drops stand-ins of removed parts.",
+   "why": "One job at a time, started from a quiet frame, keeps the editor smooth while results follow edits; while a cutter is dragged the cheaper preview follows it closer, the full paint comes once it stops. The task never writes to the node, so it may outlive it.",
+   "change": "Timing is by clock, not frames. Keep heavy work in `run`, never here."
   },
   "func _finish": {
-   "hash": "16bd3a9a492e",
+   "hash": "38b97332a7d7",
    "role": "Stores a result and shows it.",
-   "how": "Saves mesh, signature and errors, updates the stand-in and emits `changed` only if the errors changed or it's the first result.",
-   "why": "Avoids rebuilding the panel on every result.",
+   "how": "Saves mesh, signature, errors, whether it's a preview and when it was done, updates the stand-in and emits `changed` only if the errors changed or it's the first result.",
+   "why": "Avoids rebuilding the panel on every result; `quick` and `at` let `_process` follow a preview with the full result.",
    "change": "Called from the worker's completion and `refresh_now`, always on the main thread."
   },
   "func _wants_stand_in": {
@@ -371,6 +371,58 @@
    "how": "Erases the key, removing extras if empty.",
    "why": "The live stack lives in meta `modifiers`; the extras copy is only for the file.",
    "change": "Called for every stacked part on open."
+  },
+  "func run_recorded": {
+   "role": "A stack as a recipe records it worked out on a mesh - the game's recipes, on any thread.",
+   "how": "Gives each enabled boolean its operand's mesh by name and its place (`xf`), makes the solver's roots for this thread (`MeshBool.roots_here`) and runs the stack (`run`).",
+   "why": "The game builds a generated ship again for every seed; its recorded stack must cut each one without the editor's nodes.",
+   "change": "No roots in time: the base back with an error, nothing cut. An operand missing from `operands` is reported by `run` as not in the model.",
+   "hash": "982d23eb30c8"
+  },
+  "var _memo": {
+   "role": "Each step's result lately, by `_memo_key` -> [its mesh in, its result, its error, its operand's mesh]; `_memo_lock` guards it (stacks run on workers).",
+   "change": "Static: one for the whole game. The meshes are held so their ids aren't reused while they're in a key.",
+   "hash": "802ea980b6af"
+  },
+  "const MEMO_N": {
+   "role": "How many steps' results are remembered (the oldest dropped).",
+   "change": "Each holds two meshes: more is more memory.",
+   "hash": "fcaa4782a3e5"
+  },
+  "func _memo_key": {
+   "role": "What a step's result on a mesh depends on, as a key.",
+   "how": "The mesh and its contents (`_content`), the step's settings without its fold, name and operand mesh (`var_to_str`), the operand's mesh and contents, and the code (`_code`).",
+   "why": "A mesh changed in place, a repaint, or the boolean's code changed and hot-reloaded must work the step out again - never an old result.",
+   "change": "Something new a step's result depends on must go in.",
+   "hash": "a7e3956ff32d"
+  },
+  "func _code": {
+   "role": "The code that works steps out, as a number.",
+   "how": "Hashes MeshBool's and EditMesh's source.",
+   "why": "Live coding: after a reload the remembered results are from the old code.",
+   "change": "A step that uses other code should add its script here.",
+   "hash": "606c19427883"
+  },
+  "func _content": {
+   "role": "A hash of a mesh's contents: every surface's arrays (corners, colours, normals, UVs...) and its material.",
+   "how": "Hashes each surface's arrays and material id, then the list.",
+   "why": "For `_memo_key`: colours change a boolean's result, not only the shape.",
+   "change": "A few ms on a big hull - it runs per step and operand.",
+   "hash": "7405334055fc"
+  },
+  "func live_busy": {
+   "role": "Tells LiveLink whether a stack is being worked out on a worker now.",
+   "how": "True while a task is out (`_task`).",
+   "why": "The solver's worker waits on the main thread, so it can't be waited for there; LiveLink holds a script reload until it's done - reloading MeshBool under a running cut crashed the game.",
+   "change": "Any other worker task this node starts must count here too.",
+   "hash": "44d814be5698"
+  },
+  "func _finder": {
+   "role": "A getter an undo step keeps for a part, instead of the node itself.",
+   "how": "Holds the node in an array and, for a generator's part, its path under the build's root; returns the node while it lives, else the node at that path in the build now (or null).",
+   "why": "Every build replaces the generator's parts: a closure holding the old node got a freed one - the undo did nothing (and the engine complained of a freed capture).",
+   "change": "Use it in any undo step that touches a part which may be a generator's. `_put` takes the null it may give.",
+   "hash": "925678c3b6a7"
   }
  }
 }

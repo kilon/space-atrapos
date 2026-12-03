@@ -31,9 +31,9 @@
    "change": "A new kind of hot-reloadable file: add its extension here and teach `reload` how to apply it."
   },
   "var _new_files": {
-   "hash": "2e4f66455b8e",
-   "role": "Bookkeeping for pictures: files the watcher saw appear (a new picture needs a restart), the import thread, and pictures waiting for the next import.",
-   "change": "Only `_watch_step`, `_import_pictures` and `_imported` touch these; keep one import running at a time."
+   "hash": "6eb809921fff",
+   "role": "Bookkeeping for pictures and held reloads: files the watcher saw appear (a new picture needs a restart), scripts whose reload waits for work on workers to finish (`_deferred`), the import thread, and pictures waiting for the next import.",
+   "change": "Only `_watch_step`, `_import_pictures` and `_imported` touch the picture ones; only `reload` and `_process` touch `_deferred`. Keep one import running at a time."
   },
   "const MAX_EVENTS": {
    "hash": "e88108d41400",
@@ -116,10 +116,10 @@
    "change": "Change the wording here if tools/live.py parses it."
   },
   "func _process": {
-   "hash": "6c088e1f5891",
-   "role": "The link's heartbeat: takes the watcher's findings, resumes after a restart, runs a pending restart and serves the socket.",
-   "how": "Accepts new connections, reads available bytes into each client's buffer and serves every complete newline-ended line.",
-   "why": "Everything here is non-blocking, so the game keeps its frame rate while connected.",
+   "hash": "825b5a2110aa",
+   "role": "The link's heartbeat: takes the watcher's findings, reloads scripts held back while workers were busy, resumes after a restart, runs a pending restart and serves the socket.",
+   "how": "Steps the watcher; once nothing is `_busy`, hands the held scripts (`_deferred`) back to `reload`; accepts new connections, reads available bytes into each client's buffer and serves every complete newline-ended line.",
+   "why": "Everything here is non-blocking, so the game keeps its frame rate while connected; a held reload happens the first frame it's safe.",
    "change": "Keep it cheap: it runs every frame, even while paused (`PROCESS_MODE_ALWAYS`)."
   },
   "func _serve": {
@@ -205,11 +205,11 @@
    "change": "Compile errors appear in the event log with their line; the snippet runs on the main thread, so keep long work short."
   },
   "func reload": {
-   "hash": "7d33dcd53904",
+   "hash": "63481220a16b",
    "role": "Hot reloads changed files: scripts keep every live object's state and get the new code; shaders, includes, data and pictures update in place.",
-   "how": "First asks `_needs_restart`; otherwise sorts files by kind, adds loaded subclasses of changed scripts, waits for workers (`live_settle`), compiles each script on the side, reloads base first, gives new variables their defaults, then refreshes screens and Talos tools.",
-   "why": "A broken file or an unsafe change never takes down the running game - the old code runs on, or the game restarts cleanly.",
-   "change": "A new file kind gets a branch here. Proteas and Morpheas call it directly after saving when the watcher is off."
+   "how": "First asks `_needs_restart`; otherwise sorts files by kind, adds loaded subclasses of changed scripts; if work is running on a worker (`_busy`) the scripts are held in `_deferred` for `_process` and said in the event log; else waits for workers (`live_settle`), compiles each script on the side, reloads base first, gives new variables their defaults, then refreshes screens and Talos tools.",
+   "why": "A broken file or an unsafe change never takes down the running game - the old code runs on, or the game restarts cleanly. Reloading a script while a worker runs its code crashed the game (a boolean being worked out in Morpheas as its scripts were saved): such a reload now waits.",
+   "change": "A new file kind gets a branch here. Proteas and Morpheas call it directly after saving when the watcher is off. Work that can't be waited for on the main thread joins `live_settle` with a `live_busy()`."
   },
   "var _known_classes": {
    "hash": "b89cde4b60b1",
@@ -598,6 +598,13 @@
    "how": "Rounds floats, makes vectors lists, colours hex, objects named strings; caps depth at 6 and lists at 500.",
    "why": "Replies must stay valid and small.",
    "change": "A new type to report nicely: add a case."
+  },
+  "func _busy": {
+   "role": "Whether work runs on worker threads that a script reload mustn't change the code under.",
+   "how": "The game's jobs (`Jobs.busy`), then every node of the `live_settle` group that has `live_busy()` and says yes.",
+   "why": "Some workers can't be waited for on the main thread (they wait on it themselves - the boolean solver): the reload waits a frame at a time instead.",
+   "change": "A node with its own worker tasks: join `live_settle` and give it `live_busy()`.",
+   "hash": "765079751e58"
   }
  }
 }

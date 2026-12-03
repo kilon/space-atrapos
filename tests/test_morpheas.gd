@@ -823,14 +823,14 @@ func test_ecurves_tools_on_the_build() -> void:
 	check(await _built(m), "rerolled")
 	await tree.process_frame
 	check(is_instance_valid(mine) and mine in ed.parts(), "your solid kept through the reroll")
-	# a boolean cut of a generated part: the asteroid (capped first, if open: a solid), a copy of it in your layer
-	# cut, the asteroid hidden; another scene's the same with a box
+	# a boolean cut of a generated part: the modifier on the asteroid itself (live - every build of it cut again), your
+	# solid its operand (hidden); another scene's the same with a box
 	var hull2: MeshInstance3D = m.model.base_parts()[0]
 	var MB: GDScript = load("res://scripts/editor/mesh/mesh_bool.gd")
 	check(MB.problem(MB.capped(hull2.mesh)) == "", "the asteroid capped: a solid")
 	check(ed.boolean("difference", hull2, mine, true), "a Boolean modifier on the asteroid: made")
-	check(not hull2.visible and ed.part != hull2 and not ed.part.has_meta("morpheas_part") and MeshMods.stack_of(ed.part).size() == 1,
-		"... on a copy of it in your layer, the asteroid hidden")
+	check(hull2.visible and ed.part == hull2 and MeshMods.stack_of(hull2).size() == 1 and not mine.visible,
+		"... on the asteroid itself (nothing copied), your solid its hidden operand")
 	ed.dirty = false
 	m.select("empire_kit")
 	check(await _built(m), "another asset built")
@@ -844,17 +844,23 @@ func test_ecurves_tools_on_the_build() -> void:
 	box.global_position = part.global_transform * part.get_aabb().get_center()
 	box.scale = Vector3.ONE * part.get_aabb().size.length() * 0.2
 	check(ed.boolean("difference", part, box, true), "Difference: the part minus the box (a modifier)")
-	var cut: MeshInstance3D = ed.part
-	check(cut != null and cut != part and not cut.has_meta("morpheas_part") and not part.visible, "on a copy in your layer, the part hidden")
-	var res: Mesh = ed.mods.result_of(cut) if cut else null
-	check(res != null and MorpheasModel._tris(res) != tris0, "the copy's result cut (%d -> %d triangles)" % [tris0, MorpheasModel._tris(res) if res else 0])
-	check(cut != null and (cut.material_override == part.material_override or cut.mesh.surface_get_material(0) == part.material_override), "the generator.s material on it (%s, %s)" % [cut.material_override, cut.mesh.surface_get_material(0)])
+	check(ed.part == part and part.visible and MeshMods.stack_of(part).size() == 1 and not box.visible, "on the part itself, the box its hidden operand")
+	var res: Mesh = ed.mods.result_of(part)
+	check(res != null and MorpheasModel._tris(res) != tris0, "the part's result cut (%d -> %d triangles)" % [tris0, MorpheasModel._tris(res) if res else 0])
+	var shown: MeshInstance3D = ed.mods._shown.get(part)
+	check(shown != null and shown.material_override == part.material_override, "drawn with the generator's material")
 	m.reroll()
 	check(await _built(m), "rerolled again")
 	await tree.process_frame
-	check(is_instance_valid(cut) and cut in ed.parts(), "the cut kept")
 	check(not is_instance_valid(mine) or not mine in ed.parts(), "(the first scene left: a new one for the asteroid)")
-	check(m.model.base_parts().filter(func(p): return p.visible).size() == m.model.base_parts().size() - 1, "its part still hidden in the new build")
+	check(m.model.base_parts().all(func(p): return p.visible), "the new build's parts all shown (none taken)")
+	var again: Array = m.model.base_parts().filter(func(p): return MeshMods.stack_of(p).size() == 1)
+	check(again.size() == 1 and again[0] != part, "the stack on the new build's part (live)")
+	if again.size() == 1:
+		var p2: MeshInstance3D = again[0]
+		var res2: Mesh = ed.mods.result_of(p2)
+		check(res2 != null and MorpheasModel._tris(res2) != MorpheasModel._tris(p2.mesh), "the new asteroid cut too (%d -> %d triangles)" % [MorpheasModel._tris(p2.mesh), MorpheasModel._tris(res2) if res2 else 0])
+	check(is_instance_valid(box) and box in ed.parts() and not box.visible, "the box kept, hidden: still the operand")
 	ed.dirty = false
 	m.free()
 
@@ -1720,3 +1726,41 @@ func test_selection_doesnt_resize_the_view() -> void:
 	check(absf(ed.view.get_global_rect().position.x - x0) < 0.5, "Edit mode and back, deselected: still where it was")
 	m.queue_free()
 	await tree.process_frame
+
+
+
+## Applying a boolean that cuts a generated part: the result goes on a copy in your layer (the part hidden - "taken"), so
+## the next build doesn't bring the uncut part back.
+func test_apply_on_generated_part() -> void:
+	var m := _open()
+	check(await _built(m), "built")
+	m.select("rock")
+	check(await _built(m), "the asteroid built")
+	var ed: Control = m.model.ed
+	var part: MeshInstance3D = m.model.base_parts()[0]
+	var tris0: int = MorpheasModel._tris(part.mesh)
+	ed.add_primitive("box")
+	var box: MeshInstance3D = ed.part
+	box.global_position = part.global_transform * part.get_aabb().get_center()
+	box.scale = Vector3.ONE * part.get_aabb().size.length() * 0.2
+	check(ed.boolean("difference", part, box, true), "a Boolean modifier on the asteroid")
+	ed.mods.apply(part, 0)
+	var mine: MeshInstance3D = ed.part
+	check(mine != part and not MorpheasModel.is_base(mine), "applied onto a copy of yours (%s)" % mine.name)
+	check(MorpheasModel._tris(mine.mesh) != tris0 and MeshMods.stack_of(mine).is_empty(), "the copy cut (%d -> %d triangles), its stack applied" % [tris0, MorpheasModel._tris(mine.mesh)])
+	check(not part.visible and MeshMods.stack_of(part).is_empty(), "the generated part hidden, its stack given up")
+	m.request_build(0.0)
+	check(await _built(m), "built again")
+	await tree.process_frame
+	check(is_instance_valid(mine) and mine in ed.parts() and MorpheasModel._tris(mine.mesh) != tris0, "the cut kept through the build")
+	check(m.model.base_parts().all(func(q): return not q.visible), "the new build's asteroid hidden (taken)")
+	# undo - after that build: one step, the generated part back with its stack, your copy gone; redo: applied again
+	ed.undo()
+	var gen: MeshInstance3D = m.model.base_parts()[0]
+	check(not mine in ed.parts() and gen.visible and MeshMods.stack_of(gen).size() == 1, "undone: the asteroid back, its Boolean on it")
+	ed.redo()
+	check(mine in ed.parts() and MorpheasModel._tris(mine.mesh) != tris0 and not gen.visible and MeshMods.stack_of(gen).is_empty(), "redone: the cut copy back")
+	ed.undo()
+	ed.undo()
+	check(MeshMods.stack_of(gen).is_empty(), "and the Boolean's adding undone on the new build's asteroid")
+

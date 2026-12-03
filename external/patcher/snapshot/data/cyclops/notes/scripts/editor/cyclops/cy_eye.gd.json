@@ -1,26 +1,26 @@
 {
  "file": {
-  "role": "Cyclops's on/off switch: a drawn eye at the right end of Morpheas's and Proteas's headers. Closed with lashes down when off; open when on, its glowing iris looking around and blinking. A toggle Button named \"CyclopsButton\" whose `toggled` turns Cyclops on and off.",
-  "principles": "- Drawn in `_draw`, not an icon: the lids, iris and lashes are polygons, the iris clipped by the lids.\n- Animated only while on and visible; one timeline (`LOOKS`, `BLINK_AT`) loops every `CYCLE` seconds.\n- Keeps itself clear of the FPS counter by widening the gap before it.",
-  "change": "- The animation is data: edit `LOOKS` keys (time, x, y) and the blink consts.\n- Colours: `LID` and `IRIS`; width: `SIZE.x` (the height follows the header).\n- Hosts call `install(header, tip, on_toggle)`; keep the node name - Morpheas and Proteas find and replace the old eye by it."
+  "role": "Cyclops's on/off switch: the automaton's eye, drawn at the right end of Morpheas's and Proteas's headers. Armour plates shut over it when off; when on they part and an amber iris looks around and blinks, a display playing on the blue glass about it. A toggle Button named \"CyclopsButton\" whose `toggled` turns Cyclops on and off.",
+  "principles": "- Drawn in `_draw`, not an icon: back to front - glass, display, iris, then the plates, which hide whatever lies past the lids (no clipping maths for the eye itself).\n- The plates are the lids: one number, how far they're parted, serves the blink and the switch's wake and shut.\n- Animated only while on (or still shutting) and visible; one timeline (`LOOKS`, `BLINK_AT`) loops every `CYCLE` seconds.\n- Keeps itself clear of the FPS counter by widening the gap before it.",
+  "change": "- The look is the palette consts at the top (the reference picture: external/images/cyclops_eye_1.png); the animation is data: `LOOKS` keys (time, x, y), the blink and `WAKE_S`.\n- Every size in the drawing is a share of the button's width or height, so it scales with the header; check it at about 112 x 44.\n- Hosts call `install(header, tip, on_toggle)`; keep the node name - Morpheas and Proteas find and replace the old eye by it."
  },
  "blocks": {
-  "const SIZE": {
-   "hash": "6905f989a3ac",
-   "role": "The eye's look: its width, the animation cycle length, the iris's looking path through the cycle, the blink's time and length, and the lid and iris colours.",
-   "change": "`LOOKS` must start at 0 and end at `CYCLE`, times increasing; x and y are -1..1 of the eye. `SIZE.y` is not used - the height comes from the header."
+  "const WIDTH": {
+   "hash": "ce7c3847faf2",
+   "role": "The eye's numbers: its width, the six-second cycle of looks and the blink, how long the plates take to part, the palette (armour, red paint, navy rim, gold, glass, display cyan, amber iris) and the little ship's outline.",
+   "change": "Recolour through the palette; retime through `CYCLE`, `LOOKS`, `BLINK_AT` / `BLINK_S` and `WAKE_S`. `LOOKS` must start at 0 and end at `CYCLE`; `SHIP` is in lengths of itself, nose right. The test expects the width to stay 112 or more."
   },
   "var _t": {
-   "hash": "c7ddeeddd732",
-   "role": "The animation clock in seconds since the eye was last toggled.",
-   "change": "Reset to 0 on each toggle so the eye always opens at the start of its look."
+   "hash": "2d53a5b47e2c",
+   "role": "The animation's state: `_t`, seconds since it was switched on, and `_awake`, how far the plates have parted for the switch (0 shut, 1 open).",
+   "change": "Both are advanced only in `_process`. Set them by hand (with processing off) to draw a chosen moment, as a preview script does."
   },
   "func _init": {
-   "hash": "0b1c10c6ce2a",
-   "role": "Sets the button up: toggle, flat, no focus, the eye's width.",
-   "how": "Names it, sets the size and redraws on toggle and hover.",
-   "why": "Taking no focus means clicking the eye never steals the code editor's caret.",
-   "change": "Keep the height at 0 (fill): a taller eye would push the views under the header down."
+   "hash": "f3ba6ae04ca4",
+   "role": "Sets the button up: a flat toggle with no focus, as wide as `WIDTH` and as tall as the header.",
+   "how": "Names it, turns on clipping at its own edge, and restarts the animation clock whenever it's toggled; hovering redraws it.",
+   "why": "The name is how hosts and tests find it; the clipping keeps the display's rings from showing past the plates.",
+   "change": "Keep `clip_contents` on and the minimum height at 0, so the eye never makes the header taller."
   },
   "func install": {
    "hash": "f8239c9ec9df",
@@ -30,11 +30,11 @@
    "change": "The gap's name `CyclopsGap` is how `_clear_of_fps` finds it."
   },
   "func _process": {
-   "hash": "888ddd7b6f87",
-   "role": "Advances the animation and, four times a second, moves clear of the FPS counter.",
-   "how": "While on and visible it advances the clock and redraws; a time stamp in a meta paces the FPS check to every 250 ms.",
-   "why": "Redrawing only while on keeps the idle editor from drawing every frame; the check is paced by time, not frames.",
-   "change": "Don't move the FPS check into `_draw` - it reads other nodes' rectangles."
+   "hash": "f582e65e076e",
+   "role": "Runs the animation and, four times a second, the check that keeps the header clear of the FPS counter.",
+   "how": "Moves `_awake` toward open or shut over `WAKE_S` and, while on, advances `_t`; redraws only when one of them changed and the eye is visible.",
+   "why": "An eye that's off and settled costs nothing: no redraw at all.",
+   "change": "Keep the redraws conditional. The FPS check is paced by the clock, not frames."
   },
   "func _clear_of_fps": {
    "hash": "3a50b47d89f7",
@@ -50,47 +50,68 @@
    "why": "Easing makes the glances feel alive rather than mechanical.",
    "change": "Returns the centre outside the keys - keep the first and last at 0."
   },
-  "func _open": {
-   "hash": "d8cab6673cd2",
-   "role": "How open the lids are during the blink (1 open, 0 shut).",
-   "how": "Outside the blink window 1; inside, |cos| over the window closes and reopens.",
-   "why": "One blink per cycle, after the look-around.",
-   "change": "`BLINK_AT + BLINK_S` must stay within `CYCLE`."
+  "func _blink": {
+   "hash": "bea37cac7be0",
+   "role": "How far the blink alone parts the plates at a moment of the cycle: 1 open, 0 shut.",
+   "how": "Outside the blink's window it's 1; inside, a cosine takes it down to 0 and back.",
+   "why": "`_draw` multiplies it by the wake, so the blink and the switch share one motion.",
+   "change": "Timing is `BLINK_AT` and `BLINK_S`; keep the blink inside a stretch of `LOOKS` where the iris rests."
   },
-  "func _lids": {
-   "hash": "29b013d62975",
-   "role": "The upper and lower lid curves for an openness.",
-   "how": "Two parabolas across the eye's width, the upper raised by `open`, the lower a little less and never fully flat.",
-   "why": "The same curves outline the eye, clip the iris and carry the lashes.",
-   "change": "24 segments; the lash indices in `_draw` assume that."
+  "func _arch": {
+   "hash": "809177c46749",
+   "role": "A lid's edge: an arch of points from the eye's left corner to its right.",
+   "how": "A parabola: `rise` tall at the middle (negative is up), zero at the corners, 29 points.",
+   "why": "Every lid curve - the glass's edge, the rim's outer edge, open or shut - is this one shape at different sizes.",
+   "change": "The point count is shared by the rims and lamps in `_plates`, which pair curves by index: keep them made the same way."
+  },
+  "func _ellipse": {
+   "hash": "7fb6e7449420",
+   "role": "The points of an ellipse, for the glass's light and the world's ring.",
+   "how": "`n` points round the centre at radii `rx`, `ry`.",
+   "why": "An ellipse stretched by drawing transforms would need them reset after; plain points are simpler.",
+   "change": "Raise `n` for a smoother edge at larger sizes."
+  },
+  "func _lit": {
+   "hash": "7453c1c66a3c",
+   "role": "A colour at a brightness: how the whole eye dims as it shuts and brightens under the pointer.",
+   "how": "Scales red, green and blue by `lit` and alpha by `alpha`.",
+   "why": "One knob (`lit` in `_draw`) dims every part alike.",
+   "change": "Use it for any new colour drawn, or that part won't dim with the rest."
   },
   "func _draw": {
-   "hash": "eba75e642486",
-   "role": "Draws the eye: hover frame, then shut (off) or open and looking (on).",
-   "how": "When on: a soft pulsing glow round the iris, the dark eye shape, the iris, inner iris, pupil and highlight each clipped to the lids, the lid lines and five lashes along the upper lid's outward normal.",
-   "why": "Clipping by the lids is what makes the blink close over the iris.",
-   "change": "Lash indices (5..19) need the 24-segment lids; drawing cost is small but runs every frame while on."
+   "hash": "b187c89dc569",
+   "role": "Draws the eye for this moment.",
+   "how": "Works out the eye's size from the button's, how far the plates are parted (blink times wake) and the brightness; then, if it's open at all, the glass, the display and the iris where it looks - and always the plates over them.",
+   "why": "Back to front with the plates last means nothing needs clipping to the lids.",
+   "change": "New inner parts go before `_plates`; anything on the armour goes inside it. Sizes stay shares of `w` and `h`."
   },
-  "func _closed": {
-   "hash": "4d1cb751196f",
-   "role": "The eye shut: a downward lid curve with hanging lashes.",
-   "how": "One parabola and five lashes pointing down.",
-   "why": "Off reads at a glance as a closed eye.",
-   "change": "Matches `_draw`'s lash positions; change both together."
+  "func _glass": {
+   "hash": "1fda2531a01b",
+   "role": "The blue glass behind everything.",
+   "how": "A deep blue rectangle past the lids' reach, with four translucent ellipses making it lighter toward the middle.",
+   "why": "Gives depth for the display and the iris to sit on.",
+   "change": "Colours: `GLASS`, `GLASS_HI`. It relies on the plates covering its square corners."
   },
-  "func _circle": {
-   "hash": "6602bf0d12d1",
-   "role": "A circle as a 28-point polygon.",
-   "how": "Points round the centre.",
-   "why": "Polygons can be clipped by the lids; `draw_circle` can't.",
-   "change": "More points look smoother but cost more clipping."
+  "func _display": {
+   "hash": "407a3e5548bc",
+   "role": "What plays on the glass: range rings about the iris with turning ticks, a ship to the left, a ringed world to the right, data blocks flickering in the corners.",
+   "how": "Rings and ticks are centred on the iris and turn with `_t`; the ship bobs, the world's ring rocks; the blocks come and go by a hash of the time.",
+   "why": "It makes the open eye read as a machine's, alive even while the iris rests.",
+   "change": "All of it is cyan (`HUD`) at two strengths. The rings reach past the lids on purpose; the plates and the button's clipping cut them."
   },
-  "func _clipped": {
-   "hash": "a261535fd16d",
-   "role": "Draws a polygon only where it is inside the eye.",
-   "how": "Intersects it with the eye shape and fills each piece.",
-   "why": "Keeps the iris and pupil inside the lids as they close.",
-   "change": "Geometry2D intersection is per draw; fine for a few shapes."
+  "func _iris": {
+   "hash": "c6b6aa380ccc",
+   "role": "The amber iris: a glow, the disc, streaks from the bright middle ring to the rim, the pupil and the glass's shine.",
+   "how": "Circles and lines about `ic`; the middle ring is a jagged polygon that pulses, the pupil breathes a little, and a tilted white patch is the shine.",
+   "why": "It's the part that looks around, so it carries the eye's life.",
+   "change": "Colours: `IRIS`, `IRIS_HI`. Its radius comes from the eye's height; how far it travels is set in `_draw`."
+  },
+  "func _plates": {
+   "hash": "b2dbdf50352b",
+   "role": "The armour over the glass, which is also the lids: an upper and a lower plate parted by `open`, edged with the navy rim, gold trim and lamps, painted with spirals and stripes.",
+   "how": "Each plate is the button's cut-cornered half joined to its lid's outer arch; paint is clipped to its plate with `Geometry2D`; the rim is the band between the outer and inner arches; lamps follow the rims; an outline goes round it all, cyan under the pointer.",
+   "why": "Because the plates reach the button's edges and move as the lids, they hide everything past the opening and make the blink for free.",
+   "change": "Keep the plates reaching the edges (`m` 0) or the display shows past them. The lamps pick points by index along the arches, so keep the arches' point counts equal."
   }
  }
 }

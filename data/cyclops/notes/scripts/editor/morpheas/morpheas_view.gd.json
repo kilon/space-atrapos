@@ -98,10 +98,10 @@
    "change": "Relies on every generated node carrying `PART_META`."
   },
   "func show_result": {
-   "hash": "964139689446",
+   "hash": "e850834155a8",
    "role": "Shows a finished build: replaces the base's parts with the new ones.",
-   "how": "Clears, stamps the base metas (knobs saved as text for the scene file), adds a node-built asset directly, queues every surface piece for `_process`, adds an interior's lamps, then frames the camera if asked.",
-   "why": "Queuing a mesh a frame keeps the editor smooth however big the asset; the base metas let a saved scene know its generator.",
+   "how": "Clears, stamps the base metas (knobs saved as text for the scene file; `morpheas_built` - whose build it is), adds a node-built asset directly, queues every surface piece for `_process`, adds an interior's lamps, then frames the camera if asked.",
+   "why": "Queuing a mesh a frame keeps the editor smooth however big the asset; the base metas let a saved scene know its generator, and `morpheas_built` tells MorpheasModel when the parts in view are another generator's.",
    "change": "Called by Morpheas when the worker's build is ready. New fields in a build result are read here; keep `frame_it` false for rebuilds from knob changes so the camera stays put."
   },
   "func _mark": {

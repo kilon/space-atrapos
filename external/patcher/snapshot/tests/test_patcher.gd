@@ -146,14 +146,18 @@ func test_patcher() -> void:
 	check(p._review.get_parsed_text().contains(published[0]["review"]["files"][1]["path"]), "shows the chosen file's review")
 	# Assets are shown as what they are: pictures (also all together), sounds, fonts.
 	var img := -1
+	var assets := 0
 	for k in rv_files.size():
+		if p._asset_kind(rv_files[k]["path"]) != "text":
+			assets += 1
 		if rv_files[k]["path"].ends_with(".png") and FileAccess.file_exists("res://" + rv_files[k]["path"]):
 			img = k
+	check_eq(p._rows.has(-1), assets > 1, "an 'All assets' gallery when a change has several assets (%d)" % assets)
 	if img >= 0:
-		check(p._rows.has(-1), "an 'All assets' gallery when a change has assets")
 		check(p._image_texture(rv_files[img]["path"]) != null, "a changed picture can be read (%s)" % rv_files[img]["path"])
 		p.show_file(p._rows.find(img))
 		check(p._review.get_parsed_text().contains(" px"), "a picture is shown with its size")
+	if assets > 1:
 		p.show_file(p._rows.find(-1))
 		check(p._review.get_parsed_text().contains("All assets"), "the gallery")
 	check(p._asset_kind("a/b.ogg") == "sound" and p._asset_kind("x.ttf") == "font" and p._asset_kind("x.svg") == "image" and p._asset_kind("x.gd") == "text", "asset kinds")

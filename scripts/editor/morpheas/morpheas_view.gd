@@ -251,6 +251,7 @@ func _inside_part(n: Node) -> bool:
 func show_result(r: Dictionary, frame_it: bool) -> void:
 	clear()
 	root.set_meta(BASE_META, base_info.duplicate(true))
+	root.set_meta("morpheas_built", str(base_info.get("adapter", "")))   # (whose parts these are: the scene's record is only theirs)
 	var saved := base_info.duplicate(true)   # (as the scene's file keeps it: plain values - the knobs as text)
 	saved["params"] = var_to_str(base_info.get("params", {}))
 	root.set_meta("extras", {"atrapos_group": true, "morpheas_base": saved})

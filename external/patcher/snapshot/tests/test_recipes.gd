@@ -178,6 +178,47 @@ func test_part_matching_across_rerolls() -> void:
 	check(((r["parts"][1] as Dictionary)["xform"] as Transform3D).origin.z == 9.0, "the move on the renamed part")
 
 
+## A generated part's modifier stack in the recipe (live: worked out on each build's own part): the record through the
+## file and back, then applied as the game does - on this thread and on a worker (its solver's roots made there).
+func test_live_modifiers_in_the_layer() -> void:
+	var box := BoxMesh.new()
+	var arrays := box.get_mesh_arrays()
+	arrays[Mesh.ARRAY_TANGENT] = null
+	var parts := Recipes.parts_of([{"arrays": arrays, "name": "Hull", "material": "hull:minoa"}])
+	var ball := ArrayMesh.new()
+	ball.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, SphereMesh.new().get_mesh_arrays())
+	var at := Transform3D(Basis(), Vector3(0.5, 0.5, 0.5))
+	var layer := {"taken": [], "hidden": [], "moved": {}, "materials": [], "keys": {"Hull": Recipes.key_of("Hull", 0, "hull:minoa")},
+		"mods": {"Hull": [{"type": "boolean", "name": "Boolean", "on": true, "op": "difference", "object": "Ball", "xf": at}]}}
+	var back := Recipes.normalized(JSON.parse_string(JSON.stringify(Recipes.to_json({"base": {}, "steps": [], "layer": layer}))))
+	var st: Array = back["layer"]["mods"].get("Hull", [])
+	check(st.size() == 1 and st[0].get("xf") is Transform3D and (st[0]["xf"] as Transform3D).is_equal_approx(at), "the stack through the file, its operand's place a transform again")
+	var r := Recipes.apply_layer(parts, back["layer"], {}, [], {"Ball": ball})
+	check(r["errors"].is_empty(), "worked out here (%s)" % str(r["errors"]))
+	check(not r["parts"].is_empty() and _vol(r["parts"]) < 1.0 - 0.05 and _vol(r["parts"]) > 0.5, "the hull cut (%.3f m3)" % _vol(r["parts"]))
+	check((r["parts"] as Array).all(func(q): return str(q.get("material", "")) == "hull:minoa"), "every piece of it with the hull's material")
+	check(str((r["parts"][0] as Dictionary).get("path", "")) == "Hull", "its first piece keeps its path")
+	var out := []
+	var id := WorkerThreadPool.add_task(func(): out.append(Recipes.apply_layer(parts, back["layer"], {}, [], {"Ball": ball})))
+	while not WorkerThreadPool.is_task_completed(id):
+		await tree.process_frame
+	WorkerThreadPool.wait_for_task_completion(id)
+	check(out.size() == 1 and out[0]["errors"].is_empty() and absf(_vol(out[0]["parts"]) - _vol(r["parts"])) < 1e-4, "on a worker the same (%s)" % (str(out[0]["errors"]) if out.size() == 1 else "no result"))
+	var none := Recipes.apply_layer(parts, back["layer"], {}, [], {})
+	check(not none["errors"].is_empty() and _vol(none["parts"]) > 0.99, "no operand: said, the part as it was")
+
+
+static func _vol(parts: Array) -> float:
+	var v := 0.0
+	for q: Dictionary in parts:
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, q["arrays"])
+		var f := m.get_faces()
+		for k in range(0, f.size(), 3):
+			v += f[k].dot(f[k + 1].cross(f[k + 2])) / 6.0
+	return absf(v)
+
+
 static func _tri() -> Array:
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)

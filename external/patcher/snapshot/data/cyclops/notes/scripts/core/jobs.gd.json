@@ -58,6 +58,13 @@
    "how": "Filters dropped jobs that are finished and waits on them; if nothing runs, starts the first queued job that hasn't started.",
    "why": "One job at a time keeps a browser at 60 FPS.",
    "change": "A finished-but-unwaited running job is left for its owner to collect."
+  },
+  "func busy": {
+   "role": "Whether any job of the game is running on a worker right now.",
+   "how": "Looks over every job held: one with a task that isn't completed yet means busy.",
+   "why": "LiveLink asks before it hot reloads scripts: changing a script's code while a worker runs it corrupts memory and crashes the game.",
+   "change": "Cheap - asked every frame while a reload waits. Don't wait for anything here.",
+   "hash": "782f1c8cf973"
   }
  }
 }
