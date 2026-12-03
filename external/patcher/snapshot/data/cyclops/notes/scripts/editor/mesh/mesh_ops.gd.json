@@ -1,0 +1,453 @@
+{
+ "file": {
+  "role": "The mesh editor's extra edit-mode tools: Duplicate, Merge by distance (and Auto merge), Inset, Fillet, Loop cut, and Select loop / ring. A child node of the mesh editor (`ed`), made in me_screen.gd; the editor's input, menus and transform code call into it.",
+  "principles": "- Two layers: static geometry functions working on a plain EditMesh (testable alone), and editor methods that drive selection, undo and the live transform.\n- Interactive tools run as the editor's transform `xf` (a dictionary with `step`, `on_cancel`, `name`), so the mouse, typing, Enter and Esc work like a move.\n- Every tool is one undo step; a cancel restores the snapshot taken before it.\n- Topology follows quads: loops and rings walk across four-sided faces and stop at anything else.",
+  "change": "- A new tool: write its geometry as a static function, a `begin_...` that sets up `ed.xf`, add it to `items()` (panel and right-click menu) and handle its keys in `key`.\n- Keep the `xf` keys (`ids`, `all`, `verts`, `snap`, `step`, `on_cancel`) as mesh_editor.gd expects them.\n- Tests: tests/test_mesh_ops.gd and tests/test_mesh_bevel.gd; try it in Morpheas's modelling (F6), edit mode."
+ },
+ "blocks": {
+  "const EditMesh": {
+   "hash": "0d46266782aa",
+   "role": "The scripts it works with (EditMesh - the editable mesh, MeshBevel - the fillet's geometry) and the default merge distance (0.1 mm).",
+   "change": "Preloaded, not named by class, so the file loads in any order; raise `DEFAULT_DIST` only if tiny gaps should weld by default."
+  },
+  "var ed": {
+   "hash": "cb8a87bc29d6",
+   "role": "The editor it serves and the tools' state: merge distance, Auto merge, whether a loop cut is waiting, the fillet's segments, the ring under the mouse and the panel's controls.",
+   "change": "`fillet_segments` carries over to the next fillet; `cutting` and `_ring` are cleared by `cancel_loopcut` - call it whenever another tool starts."
+  },
+  "func setup": {
+   "hash": "e7d53dd91adb",
+   "role": "Ties the tools to their editor.",
+   "how": "Stores the editor and names the node.",
+   "why": "Every editor method here reaches the mesh, selection and view through `ed`.",
+   "change": "Called once when the editor is built (me_screen.gd)."
+  },
+  "func duplicate_faces": {
+   "hash": "b38256c90352",
+   "role": "Copies the selected faces with new points at the same places, so the copy can be moved away.",
+   "how": "For each surface it copies each used vertex once (every attribute) onto a new point, appends the triangles, and gives each copied face a new face id.",
+   "why": "Copied faces must not share points or face ids with the originals, or moving them would drag the originals along.",
+   "change": "Returns the new points, which `duplicate_selection` selects; keep `em.derive()` at the end so edges and faces are rebuilt."
+  },
+  "func close_points": {
+   "hash": "6874933f1734",
+   "role": "Finds which points are close enough to become one, for Merge by distance and Auto merge.",
+   "how": "Buckets the target points in a grid of `dist`-sized cells, checks the 27 neighbouring cells of each query point, and joins close pairs with union-find; a group goes to its fixed point, or its average.",
+   "why": "The grid keeps it fast on big meshes; union-find chains joins (A near B near C become one).",
+   "change": "`fixed` makes unmoved points stay put (Auto merge); tested in tests/test_mesh_ops.gd."
+  },
+  "func _find": {
+   "hash": "666db84961a8",
+   "role": "Finds a point's group leader in the union-find.",
+   "how": "Follows parents to the root, then points the path straight at it.",
+   "why": "Path compression keeps repeated lookups quick.",
+   "change": "Only `close_points` uses it."
+  },
+  "func weld": {
+   "hash": "b0b219c221b3",
+   "role": "Applies a merge: points moved and joined, then the mesh cleaned up.",
+   "how": "Moves group leaders to their places, points every vertex at its new point, drops collapsed triangles and duplicate faces welded onto each other, then compacts the points.",
+   "why": "Leftover zero-area or doubled faces would shade wrongly and break edge and face lookups.",
+   "change": "Returns old -> new point numbers so the selection can follow; keep it in step with `_compact_map`."
+  },
+  "func _compact_map": {
+   "hash": "2a6432894774",
+   "role": "Predicts how `EditMesh.compact()` will renumber points.",
+   "how": "Compacts surfaces, marks used points and numbers them in order.",
+   "why": "Callers need the old -> new map, which compact itself doesn't return.",
+   "change": "Must match EditMesh.compact's order exactly; change both together."
+  },
+  "func inset_region": {
+   "hash": "9f025f1f566b",
+   "role": "Makes the inset's new geometry: the region's faces moved onto copied points, with a ring of quads joining them to the border.",
+   "how": "Finds the border edges (used once), copies the points, extrudes the region without lifting it, and works out each border point's inward direction from its sides - longer at corners so the sides keep their width.",
+   "why": "The live step then only slides the copies along `dirs`, with no topology change per frame.",
+   "change": "Returns {} for a closed region; the caller restores the snapshot then."
+  },
+  "func _faces_on": {
+   "hash": "287d4a8c0ee5",
+   "role": "The faces along an edge, one triangle each.",
+   "how": "Groups the edge's triangles by face.",
+   "why": "A face is several triangles; loops and rings think in faces.",
+   "change": "Order follows the edge's triangle list."
+  },
+  "func _walk": {
+   "hash": "33e1a51c0d67",
+   "role": "Walks across quads from one side to the opposite side, in one direction.",
+   "how": "In each quad finds the side opposite the current one, then steps into the next face across it; stops at a non-quad, an open edge, a face seen, or back at the start (closed).",
+   "why": "This is the core of loop cuts and rings.",
+   "change": "Only four-sided faces count, by design (the editor's quad-flow rules)."
+  },
+  "func ring": {
+   "hash": "2f8bb9123a6f",
+   "role": "The ring of quads across an edge, for loop cuts and selecting rings.",
+   "how": "Walks forward; if it doesn't close, walks back from the other face and joins both halves, oriented the same way.",
+   "why": "A cut needs every side in order and the same orientation so the new loop runs straight.",
+   "change": "Stops at triangles and n-gons; tested in tests/test_mesh_ops.gd."
+  },
+  "func ring_chain": {
+   "hash": "c60ed2f1fdb2",
+   "role": "Turns a ring into the knife's cut chain, a fraction `f` along each side.",
+   "how": "Puts a node on each side's edge (flipping `f` when the edge runs the other way) and closes it if the ring is round.",
+   "why": "The loop cut reuses the knife's cutting code instead of having its own.",
+   "change": "Keep the shape in step with EditMesh.knife_apply."
+  },
+  "func _shown": {
+   "hash": "0e71a478d84e",
+   "role": "Whether an edge is a real one, not a face's hidden diagonal.",
+   "how": "Checks `edge_inner`.",
+   "why": "Loops must follow the edges the user sees.",
+   "change": "Used by loop walking and edge selection."
+  },
+  "func _next_in_loop": {
+   "hash": "84898a9bc723",
+   "role": "The next edge in a loop through a point, going straight on.",
+   "how": "At a four-way point it takes the one edge sharing no face with the current one; along an open border, the next open edge; else -1.",
+   "why": "Poles (3 or 5+ edges) have no straight-on way, so loops end there.",
+   "change": "Changing the rule changes what Select loop picks."
+  },
+  "func edge_loop": {
+   "hash": "095e92703a66",
+   "role": "An edge's loop: all the edges continuing straight through four-way points.",
+   "how": "Walks from both ends with `_next_in_loop`, stopping at poles, ends or when it comes round.",
+   "why": "Select loop and Alt+click use it.",
+   "change": "Tested in tests/test_mesh_ops.gd."
+  },
+  "func edge_ring": {
+   "hash": "ddff207670f1",
+   "role": "An edge's ring: the edges across the quads on both sides.",
+   "how": "Takes `ring` and turns each side into its edge.",
+   "why": "Select ring uses it.",
+   "change": "Follows `ring`'s stopping rules."
+  },
+  "func build_panel": {
+   "hash": "7009b4ceb4fb",
+   "role": "Puts the tools' buttons in the EDIT MESH panel, with Auto merge and the merge distance.",
+   "how": "One icon button per `items()` entry, a toggle for Auto merge, and a spin box for the distance.",
+   "why": "Gives every tool a button as well as its key.",
+   "change": "New tools appear here automatically once they're in `items()`."
+  },
+  "func _icon_btn": {
+   "hash": "aa922c6a6b09",
+   "role": "Makes one tool button.",
+   "how": "Sets the icon, tooltip and animated icon; on press it enters edit mode if needed, then runs the tool.",
+   "why": "A tool clicked from Object mode still works.",
+   "change": "Icon names must exist in EditorIcons."
+  },
+  "func items": {
+   "hash": "71707a8bfb6b",
+   "role": "The list of tools: icon, title, keys, help and action.",
+   "how": "One array shared by the panel and the right-click menu.",
+   "why": "Keeps both in step.",
+   "change": "Add a tool here; the first help line becomes the menu's tip."
+  },
+  "func menu_items": {
+   "hash": "ca1cb82da38c",
+   "role": "The tools' group in the right-click menu (edit mode).",
+   "how": "Maps `items()` to the menu's format and adds Auto merge on/off.",
+   "why": "Same tools as the panel, reachable by mouse.",
+   "change": "Keep the menu row format in step with me_input.gd."
+  },
+  "func set_auto_merge": {
+   "hash": "1a7518812a21",
+   "role": "Turns Auto merge on or off.",
+   "how": "Sets the flag, updates the button without a signal and says it.",
+   "why": "Panel and menu share it.",
+   "change": "Applied by `after_transform`."
+  },
+  "func _fmt": {
+   "hash": "29ada3a423f7",
+   "role": "Formats a distance for messages.",
+   "how": "Six decimals below 1 (trailing zeros cut), three above.",
+   "why": "Merge distances are often tiny.",
+   "change": "Display only."
+  },
+  "func _select_points": {
+   "hash": "61303484fb45",
+   "role": "Selects a set of points, and what they make up in the current mode.",
+   "how": "Sets the points, derives edges and faces, and restores the selection mode.",
+   "why": "After a tool, the new geometry should be selected as the user sees it.",
+   "change": "Relies on the editor's `_derive_sel`; keep mode numbers (0 vertex, 1 edge, 2 face, 3 auto) in step."
+  },
+  "func _remap_selection": {
+   "hash": "dca7ffb94bd0",
+   "role": "Keeps the selection after points were renumbered.",
+   "how": "Maps each selected point through `map` and selects the results.",
+   "why": "Merging renumbers points; otherwise the wrong ones would be selected.",
+   "change": "Pair with `weld`'s map."
+  },
+  "func _faces_selected": {
+   "hash": "67770a3e2c80",
+   "role": "The whole faces the selection makes up.",
+   "how": "Triangles with all three points selected (or the face selection in face mode), grown to whole polygons.",
+   "why": "Duplicate and Inset work on whole faces only.",
+   "change": "Uses EditMesh.close_to_polys."
+  },
+  "func duplicate_selection": {
+   "hash": "d985f96a5c51",
+   "role": "Duplicate (Shift+D): copies the selected faces and starts moving the copy.",
+   "how": "Snapshots, copies, selects the copy, records an undo step, then begins a move (G).",
+   "why": "The copy is its own undo step, so cancelling the move leaves the copy in place.",
+   "change": "Points or edges alone copy nothing, as the mesh is faces."
+  },
+  "func _count_faces": {
+   "hash": "c00d5eebacab",
+   "role": "Counts the faces among selected triangles.",
+   "how": "Collects distinct face ids.",
+   "why": "For the message after Duplicate.",
+   "change": "Display only."
+  },
+  "func merge_by_distance": {
+   "hash": "0667a67119ba",
+   "role": "Merge by distance (Alt+M): makes close points one.",
+   "how": "Finds groups with `close_points` among the selected (or all), welds them, keeps the selection, records one undo step.",
+   "why": "Cleans up doubled points left by modelling.",
+   "change": "The threshold is `merge_dist` (the panel's spin box) unless passed in."
+  },
+  "func after_transform": {
+   "hash": "f6ff4c687f3c",
+   "role": "Auto merge: welds the points a move, turn or scale put onto others.",
+   "how": "Marks the unmoved points fixed, finds close ones and welds, inside the transform's undo step.",
+   "why": "Snapping a point onto another joins them without a separate step.",
+   "change": "Called by me_edit.gd's confirm before its undo step; reads the transform's `all` or `ids`."
+  },
+  "func _px_local": {
+   "hash": "fca46c78ea76",
+   "role": "The size of a screen pixel at a point, in the part's own units.",
+   "how": "From the camera's projection and distance, divided by the part's scale.",
+   "why": "Mouse-driven widths then feel the same at any zoom.",
+   "change": "Used by inset and fillet widths."
+  },
+  "func begin_inset": {
+   "hash": "0e17face8d40",
+   "role": "Inset (I): starts insetting the selected faces as one region.",
+   "how": "Builds the ring at once with `inset_region`, selects the inside, then hands an `INS` transform to the editor whose step sets the width.",
+   "why": "Topology is made once; only point positions change while dragging, so it stays smooth.",
+   "change": "Cancel restores via `_undo_cancel`; a closed region does nothing."
+  },
+  "func _all_of": {
+   "hash": "d153efad06e6",
+   "role": "The inset's inside and border points together.",
+   "how": "Joins the two lists.",
+   "why": "Their vertices are what each step must update.",
+   "change": "Used by `begin_inset`."
+  },
+  "func inset_amount": {
+   "hash": "8ddceffe37f3",
+   "role": "The inset's width now.",
+   "how": "Typed digits win; else how far the mouse moved towards the middle (or just moved, if started near it), in metres.",
+   "why": "Typing gives exact widths; the mouse gives a feel.",
+   "change": "Pixels become metres through `_px_local`."
+  },
+  "func _inset_step": {
+   "hash": "0dd5ceb4a217",
+   "role": "Updates the inset each frame of the drag.",
+   "how": "Moves each copied border point along its direction by the width, syncs vertices and shows the hint.",
+   "why": "Only positions change, so it's cheap per frame.",
+   "change": "Keep the hint's wording in step with the keys in `key`."
+  },
+  "func _undo_cancel": {
+   "hash": "4596fb707c45",
+   "role": "Cancels a tool that changed the topology.",
+   "how": "Restores the mesh and all four selection arrays from the snapshot.",
+   "why": "Inset and Fillet add faces; a plain move cancel couldn't undo that.",
+   "change": "Snapshots must include the selection arrays (`ed._snap`)."
+  },
+  "func key": {
+   "hash": "7c8ba083f2c2",
+   "role": "The keys these tools take while running: Esc for the loop cut, Ctrl+B to start a fillet, digits for widths, +/- for segments.",
+   "how": "Returns true when it took the key, so the editor doesn't also act.",
+   "why": "The editor asks it first.",
+   "change": "New typed input or shortcuts go here; me_input.gd calls it."
+  },
+  "func begin_fillet": {
+   "hash": "b19a587ea82c",
+   "role": "Fillet (Ctrl+B): starts rounding the selected edges.",
+   "how": "Picks usable edges, starts width at a tenth of their mean length, and hands a `FIL` transform to the editor.",
+   "why": "Each step rebuilds from the snapshot, so width and segments can change freely.",
+   "change": "Geometry lives in mesh_bevel.gd; tested in tests/test_mesh_bevel.gd."
+  },
+  "func _fillet_edges": {
+   "hash": "2d74fe2aeb6e",
+   "role": "The edges a fillet starts from.",
+   "how": "Selected edges; in face mode the selected faces' border, or every edge between them if the selection is closed.",
+   "why": "Face mode rounds a region's outline.",
+   "change": "Only edges with two faces qualify."
+  },
+  "func fillet_width": {
+   "hash": "26104bda38da",
+   "role": "The fillet's width now.",
+   "how": "Typed wins; else the start width plus how far the mouse moved away from the middle, in metres.",
+   "why": "Works at any zoom.",
+   "change": "Never below a hundredth of the start width."
+  },
+  "func set_fillet_segments": {
+   "hash": "eba93b371624",
+   "role": "Sets the fillet's segments, now and for the next one.",
+   "how": "Clamps to 1..`MeshBevel.MAX_SEGMENTS` and refreshes.",
+   "why": "1 makes a flat chamfer.",
+   "change": "Wheel and +/- call it."
+  },
+  "func _fillet_step": {
+   "hash": "287e5984c949",
+   "role": "Updates the fillet when width or segments change.",
+   "how": "Restores the snapshot and runs `MeshBevel.fillet` again, selecting the new points; shows the width actually used.",
+   "why": "Rebuilding from the original keeps results exact; it only reruns on change, so idle frames are free.",
+   "change": "The hint says when the width is capped by the mesh."
+  },
+  "func begin_loopcut": {
+   "hash": "ddd7b4572a2a",
+   "role": "Loop cut (Ctrl+R): starts waiting for a click, showing the ring under the mouse.",
+   "how": "Cancels other tools, sets `cutting` and shows the ring at once.",
+   "why": "The user sees where the cut will go before committing.",
+   "change": "Esc or right-click stops it."
+  },
+  "func cancel_loopcut": {
+   "hash": "5d7e9db2a1dc",
+   "role": "Stops the loop cut's wait.",
+   "how": "Clears the flag and the shown ring.",
+   "why": "Other tools call it first so two don't run at once.",
+   "change": "Safe to call when not cutting."
+  },
+  "func _edge_at": {
+   "hash": "de68788d529b",
+   "role": "The visible edge nearest the mouse on the face under it.",
+   "how": "Picks the triangle, then the closest of its polygon's sides on screen.",
+   "why": "Gives loop cut and Alt+click a reliable edge.",
+   "change": "Returns point pairs, not edge ids."
+  },
+  "func _rings": {
+   "hash": "695d9bb411e4",
+   "role": "The rings a cut makes: its own and, with symmetry on, its mirror twins'.",
+   "how": "Finds the ring, then for each mirrored axis the twin edge's ring if not already covered.",
+   "why": "Symmetric models get symmetric cuts.",
+   "change": "Uses EditMesh.mirror_map."
+  },
+  "func loopcut_hover": {
+   "hash": "e556ed44337b",
+   "role": "Shows the ring under the mouse while cutting.",
+   "how": "Finds the edge, skips if unchanged, else finds rings and draws them.",
+   "why": "Avoids recomputing rings on every mouse move.",
+   "change": "Keyed by the edge's points."
+  },
+  "func _show_ring": {
+   "hash": "694d96d77ec3",
+   "role": "Draws the coming cut's line.",
+   "how": "Midpoints of each side through the knife's drawing (diamonds at crossings).",
+   "why": "Reuses the knife overlay.",
+   "change": "Only the first ring is drawn."
+  },
+  "func loopcut_click": {
+   "hash": "5fc7be487755",
+   "role": "A click while cutting: cuts the ring under the mouse.",
+   "how": "Refreshes the hover, then `cut_loop`.",
+   "why": "Click acts on what's under the mouse now.",
+   "change": "Says why if there's no quad ring."
+  },
+  "func cut_loop": {
+   "hash": "42f290926ba1",
+   "role": "Cuts a new edge loop through the ring (and twins), then starts sliding it.",
+   "how": "Builds knife chains at the middle, applies them, finds each new point's side by position, selects the new edges, and starts a `SLIDE` transform.",
+   "why": "Sliding afterwards places the loop exactly without a second cut.",
+   "change": "`slide` false makes a plain cut (tests); a failed knife restores the snapshot."
+  },
+  "func _cell": {
+   "hash": "54e0560b7011",
+   "role": "A rounding key for matching points by position.",
+   "how": "Rounds to 0.01 mm.",
+   "why": "Finds the new point at a side's midpoint quickly.",
+   "change": "Used with `_near`."
+  },
+  "func _near": {
+   "hash": "675516abde01",
+   "role": "The new point at a place.",
+   "how": "Grid lookup, else the nearest.",
+   "why": "Matches new points to their sides.",
+   "change": "Used by `cut_loop`."
+  },
+  "func slide_amount": {
+   "hash": "0873b1f25498",
+   "role": "Where along the sides the new loop sits (0..1).",
+   "how": "The mouse's travel along the first edge on screen, from the middle; or a fixed value.",
+   "why": "Slides naturally in the edge's direction.",
+   "change": "`fixed` lets tests set it."
+  },
+  "func _slide_step": {
+   "hash": "f46bc14bf642",
+   "role": "Updates the slide each frame.",
+   "how": "Places the points, syncs and shows the percentage.",
+   "why": "Positions only, so it's cheap.",
+   "change": "Hint in step with keys."
+  },
+  "func _place_slide": {
+   "hash": "636aafea266d",
+   "role": "Puts the new loop's points a fraction along their sides.",
+   "how": "Lerps each point between its side's ends.",
+   "why": "Shared by step and cancel.",
+   "change": "Clamped to the sides."
+  },
+  "func _slide_cancel": {
+   "hash": "dae46adc81a2",
+   "role": "Cancelling the slide keeps the loop, in the middle.",
+   "how": "Places at 0.5, recalculates normals, records the undo step.",
+   "why": "The cut itself was intended; only the slide is undone.",
+   "change": "One undo step with the cut."
+  },
+  "func view_input": {
+   "hash": "c448cdc19ada",
+   "role": "The viewport's mouse for these tools: loop cut hover and click, wheel for fillet segments, Alt+click for loops.",
+   "how": "Returns true when taken.",
+   "why": "The editor asks it first.",
+   "change": "Alt+click only counts if the mouse didn't move more than 5 px (so it isn't an orbit)."
+  },
+  "func select_loop_at": {
+   "hash": "dcc9dbe369c2",
+   "role": "Alt+click: selects the loop through the edge under the mouse (in face mode, the ring of quads).",
+   "how": "Finds the edge and selects its loop or ring.",
+   "why": "Fast selection of whole loops.",
+   "change": "`add` (Shift) keeps the selection."
+  },
+  "func _select_edges": {
+   "hash": "e5946facdcc0",
+   "role": "Selects edges (in vertex mode their points), with mirror twins.",
+   "how": "Clears unless adding, sets bits, mirrors, derives and redraws.",
+   "why": "Symmetry users expect both sides.",
+   "change": "Uses the editor's `_twins`."
+  },
+  "func _select_ring_faces": {
+   "hash": "c57791422c84",
+   "role": "Selects the faces of a ring of quads.",
+   "how": "Sets each quad of the ring.",
+   "why": "Face mode's Alt+click.",
+   "change": "Uses the editor's `_set_poly`."
+  },
+  "func _sel_edges": {
+   "hash": "cbfbbda90180",
+   "role": "The selected visible edges.",
+   "how": "Reads the edge selection, skipping diagonals.",
+   "why": "Tools act on real edges only.",
+   "change": "Any mode."
+  },
+  "func select_loops": {
+   "hash": "9fe826c86cb8",
+   "role": "Select loop button: adds each selected edge's loop.",
+   "how": "Through `_extend` with `edge_loop`.",
+   "why": "Grows a selection along the flow.",
+   "change": "Returns the count."
+  },
+  "func select_rings": {
+   "hash": "b444631bc4d8",
+   "role": "Select ring button: adds each selected edge's ring.",
+   "how": "Through `_extend` with `edge_ring`.",
+   "why": "Grows a selection across the flow.",
+   "change": "Returns the count."
+  },
+  "func _extend": {
+   "hash": "e99c8d6d556a",
+   "role": "Grows the selection with each selected edge's loop or ring.",
+   "how": "Collects results and selects them, switching face mode to edge mode to show them.",
+   "why": "Shared by both buttons.",
+   "change": "Pass any `func(em, e) -> edges`."
+  }
+ }
+}

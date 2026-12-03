@@ -322,6 +322,18 @@ func test_code_and_debugger_closed_at_first() -> void:
 	m.free()
 
 
+## Morpheas opens on the browser's first entry: its name over the viewport, its row highlighted.
+func test_opens_on_a_named_highlighted_entry() -> void:
+	var m := _open(false)
+	await tree.process_frame
+	var first: Dictionary = m.model.entries()[0]
+	check(m.view_name() == str(first["label"]), "the viewport named as the first entry (%s / %s)" % [m.view_name(), first["label"]])
+	var gl: ItemList = m.model.gen_list
+	var sel := gl.get_selected_items()
+	check(sel.size() == 1 and str((gl.get_item_metadata(sel[0]) as Dictionary)["label"]) == str(first["label"]), "its row highlighted (%s)" % str(sel))
+	m.free()
+
+
 func _built(m: Control, frames := 600) -> bool:
 	return await _wait(func(): return m._task < 0 and not m._want and not m.view.busy() and not m.view.parts.is_empty(), frames)
 

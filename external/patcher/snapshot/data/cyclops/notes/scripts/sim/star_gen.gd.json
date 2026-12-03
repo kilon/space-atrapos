@@ -1,0 +1,54 @@
+{
+ "file": {
+  "role": "Decides what each system's sun looks like: a dictionary of shader settings, made from one of six templates plus a per-system variant. Galaxy.star_spec asks it for every system; the 3D sun (StarLook, shaders/world/star.gdshader) takes its colours, and `make` draws the full 2D sun (shaders/star.gdshader) for Morpheas.",
+  "principles": "- Pure data, no randomness drift: the same template and variant always give the same star, so nothing needs saving.\n- Variant 0 is the template itself; higher variants borrow two named features (\"mutations\") and nudge colours, so every system's sun differs yet stays its type.\n- Every key in the result is a shader uniform name, except the few in `META`.",
+  "change": "- To restyle a star type, edit its entry in `TEMPLATES`; to add a type, add a template there and a star type using it in Galaxy.STARS.\n- A new look feature: add the uniform to star.gdshader, a default to the templates and, if wanted, a mutation in `_mutate`.\n- Keys must match the shader's uniform names exactly, or `make` sets nothing.\n- See it in Morpheas (\"Suns (maps)\": the template a parameter, the seed the variant)."
+ },
+ "blocks": {
+  "const SHADER": {
+   "hash": "b3c7978de886",
+   "role": "The star's data: the shader, which templates are neutron stars (`NEUTRON`), the six `TEMPLATES` (colours and strengths per look), the `PROPERTIES` list for a property panel (label, range, help per key), and `STRUCTURAL` (keys that resize the node).",
+   "change": "Tune a star type in its `TEMPLATES` entry; a key left out falls back to the shader's default. `PROPERTIES` and `STRUCTURAL` serve an editor panel (nothing in the current code reads them) - keep their keys in step with the shader if you revive one."
+  },
+  "func apply": {
+   "hash": "0702053d6d73",
+   "role": "Changes one setting of a star already on screen, for live editing.",
+   "how": "Sets the shader parameter of the node's material, if the node is a CanvasItem with one.",
+   "why": "Setting a uniform is instant; rebuilding the star for every slider move would not be.",
+   "change": "Only for keys that don't change the node's size (`STRUCTURAL` ones need a fresh `make`). Nothing in the game calls it today."
+  },
+  "const MUTATIONS": {
+   "hash": "cd6fcc66705b",
+   "role": "The named features a variant can borrow: `MUTATIONS` for ordinary stars, `NEUTRON_MUTATIONS` for pulsars and magnetars; `META` lists result keys that are labels, not shader uniforms.",
+   "change": "A new mutation needs a name here and a matching case in `_mutate` (the name also shows to the player through `describe`). Add any new non-uniform key of the result to `META`."
+  },
+  "func generate": {
+   "hash": "6ab81bf20a57",
+   "role": "Makes one sun's settings from a template, a variant number and a star type's colour overrides (`look`).",
+   "how": "Copies the template and merges `look`. For variant > 0 it seeds a generator from (template, variant), picks two mutations (the first fixed by the variant, never both cell sizes), applies them, jitters cells, filaments, tilt, spin and axis, and shifts every colour's hue a little by a golden-ratio step.",
+   "why": "The hash seed makes each system's sun the same every visit with nothing saved. The golden-ratio hue step keeps neighbouring variants visibly distinct.",
+   "change": "Galaxy.star_spec passes the system's index as the variant. Changing the mutation picks or jitter ranges restyles every sun in every save - fine, as nothing is stored. Keep the hue step small or types stop reading as their colour."
+  },
+  "func describe": {
+   "hash": "66ce97f46b9e",
+   "role": "A sun's display name: its type and its mutations (\"Pulsar · wide beams, precessing\").",
+   "how": "Joins `name` and the `tags` `generate` wrote.",
+   "why": "Lets the player (and Morpheas) tell two suns of the same type apart.",
+   "change": "Mutation names show here as written, so word them for the player."
+  },
+  "func _mutate": {
+   "hash": "1bac56c50ab2",
+   "role": "Applies one named mutation to a sun's settings.",
+   "how": "A match on the name sets or scales the relevant keys, with random amounts from the shared generator.",
+   "why": "Named features give each variant a character (flares, spots, a two-tone field) rather than noise on every number.",
+   "change": "Each case must use only `rng` for randomness so results stay repeatable; the order of `rng` calls matters - adding calls earlier changes every later variant."
+  },
+  "func make": {
+   "hash": "97c108da8d5d",
+   "role": "Draws a sun in 2D: a ColorRect with the star shader, its disc `radius` pixels, centred on (0, 0).",
+   "how": "Sizes the rect so the disc fills `disc` of it (the rest is room for corona, loops and beams), then copies every non-`META` key to the shader and picks 6 noise octaves for big suns, 5 for small.",
+   "why": "One shader quad shows the whole star, glow and beams included, with no textures to load.",
+   "change": "Today only Morpheas's \"Suns (maps)\" entry calls it; the 3D sun is StarLook. Raising `detail` costs fill rate on big rects."
+  }
+ }
+}

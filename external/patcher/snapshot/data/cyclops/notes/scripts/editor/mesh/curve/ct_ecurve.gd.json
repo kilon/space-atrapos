@@ -1,0 +1,374 @@
+{
+ "file": {
+  "role": "Turns plain meshes (an imported model, an older one, a game model opened in the editor) into ECurve objects in the background: split into pieces, edges traced into curves, a quad mesh laid between them, checked, then put in place. Part 3 of the CurveTools chain; the mesh editor and Morpheas call `convert_parts`, `_process` in curve_tools.gd drives it each frame; the geometry itself is EdgeNet's (mesh/edge_net.gd).",
+  "principles": "- Never freeze the editor: the heavy work runs on WorkerThreadPool tasks (plain arrays only), the editor's frame only takes results in, a few milliseconds a frame.\n- The state lives in metas (`convert_queue`, `convert_running`, `convert_ready`, `convert_reveal`...), so a hot reload of the script keeps a conversion going.\n- Safety first: every result is measured against the mesh it came from (`_quality`); the closest of several attempts wins, and a part that can't be converted honestly stays a mesh, with the reason said.\n- The work is shown: traced edges drawn as they appear, then faces revealed one by one, then the part swapped.",
+  "change": "- The limits are `MAX_CONVERT_EDGES`, `MAX_DEV_M`, `GROUP_TRIS` / `REGION_TRIS` and the thresholds inside `_quality`.\n- Anything run inside a worker lambda (`_convert_compute`, `_split_islands`, `_group_pieces`...) must stay static and free of nodes.\n- When a new result field is added in `_convert_compute`, carry it into the recipe in `_convert_apply`.\n- Test with tests/test_curve_ecurve.gd (and test_morpheas.gd); open a game model in Morpheas to watch it."
+ },
+ "blocks": {
+  "const MAX_CONVERT_EDGES": {
+   "hash": "1bbed423c6fa",
+   "role": "The limits of a conversion: `MAX_CONVERT_EDGES` the most traced edges a solid may have before it stays a mesh, `MAX_DEV_M` how far (metres) its new surface may stray from the old.",
+   "change": "Raise `MAX_CONVERT_EDGES` to let more faceted models convert (slower, and the result is a mess of edges); `_convert_compute` also uses 4x it to choose the sharpness threshold. Lowering `MAX_DEV_M` makes more results fail `_quality`."
+  },
+  "func convert_parts": {
+   "hash": "1899db785525",
+   "role": "The entry point: queues parts to be made ECurve objects, optionally as a batch whose object is stored as converted once all are done.",
+   "how": "Filters out generator parts, ink shells and mesh objects, records the batch in `convert_batches`, and appends each plain, not-failed mesh to the `convert_queue` meta. `_convert_step` does the rest frame by frame.",
+   "why": "Queuing instead of converting at once keeps the editor responsive however big the model; the filters stop it converting things the user wants left as meshes.",
+   "change": "Called from me_model.gd (open), me_files.gd (drop), morpheas_model.gd and ct_input.gd. A new kind of part to skip gets its own filter line here."
+  },
+  "func convert_progress": {
+   "hash": "b7a7424dc8b5",
+   "role": "Says how the conversion is going, for the progress bar on the editor's screen (me_screen.gd).",
+   "how": "Counts done, queued, running and ready parts, then reads the stage and fraction the worker writes into its progress array, or the reveal's face count while faces are being shown.",
+   "why": "Converting a character takes seconds; the user needs to see it is working and how far it has got.",
+   "change": "Returns {} when idle - callers and a test rely on that. Keep the keys (name, stage, frac, index, total, at_once) in step with me_screen.gd."
+  },
+  "func _convert_preview": {
+   "hash": "75122ce85ef8",
+   "role": "Draws the edges of the solid being converted as soon as the worker has traced them.",
+   "how": "Reads the traced edges and the count of finished curves from the worker's progress array and rebuilds the line mesh only when that count changes.",
+   "why": "Gives visible feedback during a long conversion without rebuilding a mesh every frame.",
+   "change": "The progress array layout ([result, frac, stage, traced, made]) is shared with `_convert_compute`; change both together."
+  },
+  "func _convert_preview_node": {
+   "hash": "038fb2bd4a33",
+   "role": "The single preview node the conversion draws into, made once and reused.",
+   "how": "Keeps it in the `convert_preview` meta, makes it on first use under the model's parent, and places it on the part's transform.",
+   "why": "One node for the whole conversion avoids node churn, which costs frames.",
+   "change": "`_convert_preview_clear` removes it; anything else that draws progress should reuse it."
+  },
+  "func _preview_mat": {
+   "hash": "cb03a2719e97",
+   "role": "An unlit, double-sided material for the preview lines, optionally drawn through the model.",
+   "how": "A StandardMaterial3D, unshaded, with depth testing off when `through` is set and alpha only when the colour needs it.",
+   "why": "The edges must show even where they are behind the surface.",
+   "change": "Only used for the conversion preview; colours come from the caller."
+  },
+  "func _edge_lines_mesh": {
+   "hash": "6a8ea8e8a6f3",
+   "role": "Builds the preview's line mesh: edges already made into curves bright, the rest faint.",
+   "how": "Two passes, each a PRIMITIVE_LINES surface of segment pairs, closing closed edges back to their start.",
+   "why": "Shows both what has been traced and how far the curve-making has got.",
+   "change": "Colours: `PICKED_PT_COL` and the faint white; pass a huge `made` to draw all bright (as the face reveal does)."
+  },
+  "func _convert_preview_faces": {
+   "hash": "6d43f9cc104a",
+   "role": "The reveal after a conversion: the new solid's faces drawn one after another over the old mesh.",
+   "how": "On the first call it builds one mesh with each triangle tagged by its face number in UV.x; after that each frame only sets the shader's `shown` number.",
+   "why": "The animation costs one shader parameter a frame instead of rebuilding geometry.",
+   "change": "Pacing is set in `_convert_step`; the look in `_reveal_shader`."
+  },
+  "var _reveal_sh": {
+   "hash": "78f18b452811",
+   "role": "The reveal shader, compiled once and shared.",
+   "change": "Static: survives between conversions. Edit the shader code in `_reveal_shader`, not here."
+  },
+  "func _reveal_shader": {
+   "hash": "7829915ffe82",
+   "role": "The shader that shows only faces numbered below `shown`, as a see-through tint.",
+   "how": "Passes the face number from UV.x to the fragment, which discards faces above `shown`.",
+   "why": "Lets one mesh animate the reveal with no geometry changes.",
+   "change": "Keep the `col` and `shown` uniform names in step with `_convert_preview_faces`."
+  },
+  "func _convert_preview_clear": {
+   "hash": "3e910e738971",
+   "role": "Removes the conversion preview when a solid is done or swapped.",
+   "how": "Frees the node in the `convert_preview` meta and asks the view to redraw.",
+   "why": "Stray preview lines would stay over the model.",
+   "change": "Call it whenever a preview ends; it is safe to call with none."
+  },
+  "func _split_islands": {
+   "hash": "9f4a7da145ca",
+   "role": "Finds a mesh's separate pieces (a character's body is dozens in one mesh) so each can become its own solid.",
+   "how": "Union-find over points welded by position, per surface, so a piece never spans two materials; back-to-back doubles and zero-area triangles are dropped. Each piece gets its own compacted arrays.",
+   "why": "Tracing a whole body at once would fail or be too slow; pieces convert in parallel and edit independently.",
+   "change": "Runs on a worker: keep it static and node-free. Returns [] for one piece, which `_split_apply` relies on."
+  },
+  "func _piece_meshes": {
+   "hash": "9b3d07cfdf1e",
+   "role": "Turns each grouped piece's arrays into an ArrayMesh, still on the worker.",
+   "how": "Calls `_piece_mesh` per piece and adds the list as \"meshes\".",
+   "why": "Building dozens of meshes on the editor's thread took a 30 ms frame.",
+   "change": "`_split_apply` falls back to building any missing mesh itself; keep the list in piece order."
+  },
+  "func _piece_mesh": {
+   "hash": "f6cd7a1d8fb8",
+   "role": "One piece's arrays as a mesh, surfaces in order, materials added later.",
+   "how": "Adds a triangle surface per non-empty array, flagging 8 bone weights when the weights array says so.",
+   "why": "Skinned pieces must keep their weight format or the skin breaks.",
+   "change": "Surface order must match the order `_split_apply` assigns materials in."
+  },
+  "const GROUP_TRIS": {
+   "hash": "f85fa0dc3a8c",
+   "role": "How big a grouped solid may get: `GROUP_TRIS` triangles for pieces grouped by bone, `REGION_TRIS` for a character's body region.",
+   "change": "Bigger groups mean fewer solids but slower reshaping when edited; smaller means more objects to manage."
+  },
+  "func region_of": {
+   "hash": "307f00538e3e",
+   "role": "Names a character's body region (Head, Torso, Arm L, Leg R, Weapon) from a bone name.",
+   "how": "Normalises the name, reads a trailing L/R as the side, then matches keyword lists: weapons first, then head, then legs, else arm for a side, else torso.",
+   "why": "Lets a body's many small pieces be grouped into a handful of sensible solids named after what they are.",
+   "change": "Add keywords to the lists for new bone names; keep \"Weapon\" checked first, since a weapon bone may also carry a side."
+  },
+  "func _group_pieces": {
+   "hash": "76f0f44915b1",
+   "role": "Joins a part's pieces into as few solids as make sense: same material and same bone (or body region) together.",
+   "how": "Finds each piece's dominant bone by summed weights, groups by [surface, region] or [surface, bone], starting a new group when the cap is reached, then joins each group's arrays.",
+   "why": "One solid per finger or buckle would be hundreds of objects; one per material and region is editable.",
+   "change": "Runs on a worker. Caps are `GROUP_TRIS` / `REGION_TRIS`; regions come from `region_of`."
+  },
+  "func _join_arrays": {
+   "hash": "3086c2eef1c8",
+   "role": "Concatenates several surfaces' arrays into one.",
+   "how": "Appends every vertex attribute and renumbers the indices by the running vertex count.",
+   "why": "Grouped pieces must become one surface to be one solid.",
+   "change": "All inputs must have the same set of attributes, or the result will be misaligned."
+  },
+  "func _piece_name": {
+   "hash": "cacc7bebc5db",
+   "role": "Gives a split piece a readable name: bone and material (\"Forearm L Armor\"), numbered when taken.",
+   "how": "Strips rig and empire prefixes, capitalises, merges bone and material sensibly, and adds a number until the name is free.",
+   "why": "\"Body 37\" tells the user nothing in the parts list.",
+   "change": "Add new rig or material prefixes to the strip lists; `taken` must be shared across one split."
+  },
+  "func _bone_names_of": {
+   "hash": "99d859f5ca1d",
+   "role": "The bone names a part's vertex weights refer to, in index order.",
+   "how": "Uses the `src_bones` meta if present, else the skin's bind names (or their skeleton bones), else the skeleton's bones.",
+   "why": "Grouping and naming pieces need names; the indices alone mean nothing.",
+   "change": "Keep the order matching how the arrays index bones (bind index when a skin exists)."
+  },
+  "func _split_apply": {
+   "hash": "8c16f9244108",
+   "role": "Puts a split part's pieces into the scene: a collection named after the part, one mesh per piece, each queued for conversion.",
+   "how": "Makes the group node where the part was, builds each piece's mesh with its materials, name, skin and bone meta, frees the old part and pushes the pieces to the front of the queue.",
+   "why": "The pieces replace the part so each can convert and be edited on its own; the biggest keeps the name \"Body\" because the game finds a body by that name.",
+   "change": "Runs on the editor's thread. Keep the \"Body\" rule; batches are updated by `_batch_swap`."
+  },
+  "func _batch_swap": {
+   "hash": "c186854d4055",
+   "role": "When a part in a batch is split, its pieces take its place in the batch.",
+   "how": "Replaces the part with its pieces in every batch's list.",
+   "why": "Otherwise the batch would wait for a part that no longer exists, or store too early.",
+   "change": "Called by `_split_apply`; keep it in step with how batches are stored."
+  },
+  "func _batches_step": {
+   "hash": "67c6e3bb005b",
+   "role": "Finishes batches once nothing is converting or joining: each object stored as converted.",
+   "how": "Waits until no conversion and no auto-join is pending, then calls `ed.store_converted` for every batch.",
+   "why": "Stores it so the model isn't converted again next time it is opened.",
+   "change": "Called from `_process`; storing happens in me_files.gd."
+  },
+  "func _converting": {
+   "hash": "abefff3786cc",
+   "role": "Whether a conversion is under way (queued, running, ready or being revealed).",
+   "how": "Checks the four metas.",
+   "why": "Many other steps (quads, warm-ups, joins) wait for it, so they don't fight over the same parts.",
+   "change": "A new conversion stage stored in another meta must be added here."
+  },
+  "func convert_workers": {
+   "hash": "e01fe1a4981c",
+   "role": "How many solids convert at once.",
+   "how": "The machine's cores minus two, between 1 and 16.",
+   "why": "Leaves cores for the editor's frames and the renderer, so the view stays smooth.",
+   "change": "Lower it if the editor stutters during conversion."
+  },
+  "func _convert_step": {
+   "hash": "22a9028a632f",
+   "role": "The per-frame heart of the conversion: takes finished work in, reveals and applies one solid at a time, and starts more on free workers.",
+   "how": "Collects completed tasks (splits applied at once, solids queued as ready in start order), advances the face reveal, then starts new tasks for at most 4 ms, splitting a part first if it hasn't been. It also picks the job whose edges are previewed.",
+   "why": "Spreading the work keeps every frame short (two dozen starts at once was a 60 ms frame) and results arrive in a predictable order.",
+   "change": "Reveal speed is the `frames` numbers; start budget the 4000 µs. Every started task must be waited for here."
+  },
+  "func _next_order": {
+   "hash": "b75db10488d7",
+   "role": "A rising number stamping each started job, so results are applied in the order started.",
+   "how": "Increments the `convert_order` meta.",
+   "why": "A quick small piece shouldn't jump ahead of the big one before it.",
+   "change": "Stored as a meta so it survives hot reload."
+  },
+  "func _flat_copy_mesh": {
+   "hash": "332bcf423f0b",
+   "role": "Copies a part's mesh as one plain surface of points and triangles for the worker to trace.",
+   "how": "Concatenates every triangle surface's vertices and indices into a MeshData object.",
+   "why": "A worker can't safely read a live Mesh; plain arrays are safe.",
+   "change": "Only positions are copied - tracing needs nothing else."
+  },
+  "func _convert_compute": {
+   "hash": "391ad581f21d",
+   "role": "The conversion itself, on a worker: from a mesh to curves, a mesh laid along them, ready to edit.",
+   "how": "Picks the lowest sharpness angle that keeps edges few, traces edges (or a seam for a smooth piece), makes each a curve, then tries the exact mesh made of quads, the exact mesh untouched, and a remesh - keeping the best by `_quality`. It ends by numbering faces for the reveal.",
+   "why": "Different models need different approaches; measuring each result is what keeps a conversion from silently damaging a model.",
+   "change": "Keep it static and node-free. Progress is written to `progress`; keep its layout in step with `_convert_preview`."
+  },
+  "func _densify": {
+   "hash": "b13018319311",
+   "role": "Makes a mesh finer by cutting each triangle in four, keeping edge vertices on their edges.",
+   "how": "Up to four rounds while the longest side exceeds `max_len`; a midpoint between two vertices of one edge joins that edge at the middle of their positions along it.",
+   "why": "An edge needs vertices along it to bend the surface. Nothing in the project calls it now - `EdgeNet.quadify` does this job.",
+   "change": "Unused; check with a grep before relying on it or removing it."
+  },
+  "func _from_model": {
+   "hash": "aed77e08b971",
+   "role": "Whether a solid came from converting a model rather than from a recipe bake.",
+   "how": "Looks for the converted flag, a bone name, a density mark, or skin metas.",
+   "why": "Only converted solids are made into finer quads later; recipe solids have their own grids.",
+   "change": "A new marker of conversion should be added here too."
+  },
+  "func _quads_step": {
+   "hash": "fcaa4c41da4c",
+   "role": "Upgrades older converted solids to the quad mesh, in the background.",
+   "how": "Once a second it lists edge solids with `dense` under 3, then densifies them for at most 6 ms a frame; an edited one is re-settled from its finer bake and pauses the queue.",
+   "why": "Older saves convert to the current mesh rules without the user doing anything and without hitches.",
+   "change": "Called every frame from `_process`; it waits for conversions, drags and settles. Budget: the 6000 µs."
+  },
+  "func _finer_for_edit": {
+   "hash": "32df0c1e2a7f",
+   "role": "Makes a coarse converted solid finer the moment one of its edges is picked, before the drag.",
+   "how": "Densifies it; an edited one is remade from its bake once its solver is ready (`finer_due`), else it's refreshed and recorded as \"Finer mesh\".",
+   "why": "With too few vertices an edge drag would only bend straight lines.",
+   "change": "Called from ct_pick.gd when an edge is picked; one undo step."
+  },
+  "func _tie_on_chains": {
+   "hash": "fb37d76de039",
+   "role": "Adds to an edge every mesh point already lying on its line but not counted as its.",
+   "how": "Walks out from the edge's points along mesh sides and adds any point within a thousandth of the edge's length to one of its segments, at its position along it.",
+   "why": "Points left out stay behind when the edge bends, leaving a saw-tooth.",
+   "change": "Worker-safe. The tolerance is `length * 1e-3`."
+  },
+  "func _densify_solid": {
+   "hash": "409627e9a251",
+   "role": "Makes a converted solid's mesh quads and finer where coarse, once, its shape kept.",
+   "how": "Reads the bake (or the bake under edits), ties edge points in, calls `EdgeNet.quadify`, writes the new mesh and marks it `dense` 3, dropping cached solvers and keys so it is rebuilt.",
+   "why": "Shared by `_quads_step` and `_finer_for_edit` so both upgrade the same way.",
+   "change": "Any cache keyed on the mesh must be cleared here, or the old mesh is drawn."
+  },
+  "func _seam_loops": {
+   "hash": "c33865cffc24",
+   "role": "Gives a smooth surface with no sharp edges (an eye, a ball) edges anyway: a seam around its middle.",
+   "how": "Tries cutting across its longest axis, then the others, through its centre; falls back to one triangle's outline.",
+   "why": "An ECurve object needs at least one edge to be edited.",
+   "change": "Worker-safe. The seam follows existing mesh edges, so nothing moves."
+  },
+  "func _seam_across": {
+   "hash": "a362777b8bd3",
+   "role": "Finds the closed loops where triangles above a plane meet those below.",
+   "how": "Classes triangles by their centre's side, keeps sides with exactly one triangle each way, and walks them into loops.",
+   "why": "Gives `_seam_loops` a seam that runs along the mesh's own edges.",
+   "change": "Only closed loops of three or more points are kept."
+  },
+  "func _remeshed": {
+   "hash": "dde64f96813b",
+   "role": "The fallback when an edge doesn't run through the mesh's points: a fresh quad mesh laid between the traced edges.",
+   "how": "Picks a side length from the area and triangle count, tries `EdgeNet.quad_mesh`, else `remesh` plus the full grid layout, then readies it with `_prepare_edges`.",
+   "why": "Some models can't be copied exactly; this still makes an editable solid, which `_quality` then judges.",
+   "change": "Worker-safe. The density target is the `clampf(..., 24, 6000)` triangle count."
+  },
+  "func _quality": {
+   "hash": "aee4989fca89",
+   "role": "Judges a converted solid against the mesh it came from: off surface, lost parts, inside out, slivers, doubled triangles, new holes, bad shading.",
+   "how": "Triangles identical to the original are skipped; new ones are sampled (about 2,500) against a spatial grid of the old mesh, and back. Issues it already had are not held against it. Returns ok, a score and readable issues.",
+   "why": "The safeguard: choose between attempts and refuse a result that would quietly damage a model.",
+   "change": "Thresholds are fractions of the bounding diagonal, plus `MAX_DEV_M`. Tightening them makes more parts stay meshes."
+  },
+  "func _tri_key": {
+   "hash": "6577d5aabc50",
+   "role": "A key for a triangle that is the same whichever corner it starts from, but not when flipped.",
+   "how": "Rotates the corners so the smallest comes first.",
+   "why": "Lets `_quality` recognise the old mesh's own triangles facing the same way.",
+   "change": "Must not sort the corners, or flipped triangles would match."
+  },
+  "func _tri_grid": {
+   "hash": "d52ec667268f",
+   "role": "A spatial grid of a mesh's triangles, for fast nearest-point queries.",
+   "how": "Cells are 1/24 of the diagonal; small triangles fill the cells of their box, big ones the cells sampled across their surface.",
+   "why": "Checking every triangle against every point would be far too slow for big pieces.",
+   "change": "Also used by ct_bake.gd; keep the {cs, cells} format."
+  },
+  "func _nearest_on": {
+   "hash": "1defe96720a8",
+   "role": "The distance from a point to the nearest triangle in a grid, and to the nearest facing a given way.",
+   "how": "Searches rings of cells outward (up to four) until a hit is closer than the ring.",
+   "why": "Fast enough for thousands of samples per conversion.",
+   "change": "Returns [distance, triangle start, facing distance]; ct_bake.gd uses it too."
+  },
+  "func _closest_on_tri": {
+   "hash": "d0ce6d19456a",
+   "role": "The point on a triangle closest to a given point.",
+   "how": "The standard region test: corners, then sides, then the inside by barycentric weights.",
+   "why": "The measure behind every distance in `_quality`.",
+   "change": "ct_input.gd has its own copy; both are standard maths and should stay identical."
+  },
+  "func _min_angle": {
+   "hash": "c1fb26b857c5",
+   "role": "A triangle's smallest corner in degrees.",
+   "how": "Measures the three corners; a degenerate one returns 0.",
+   "why": "Finds slivers, which shade badly and break editing.",
+   "change": "Used by `_quality`, ct_bake.gd and a test."
+  },
+  "func _open_count": {
+   "hash": "fc602bc11871",
+   "role": "How many mesh edges have only one triangle.",
+   "how": "Counts triangles per welded edge.",
+   "why": "Used with `_open_length` to tell whether a conversion opened holes.",
+   "change": "Points are welded with `EN.key`, the same as everywhere else here."
+  },
+  "func _open_length": {
+   "hash": "0be5556a3d35",
+   "role": "The total length of a mesh's open border.",
+   "how": "Sums the lengths of edges with one triangle.",
+   "why": "Compares holes by length, so a finer mesh's longer list of shorter sides isn't counted as new holes.",
+   "change": "Keep welding consistent with `_open_count`."
+  },
+  "func _exact_mesh": {
+   "hash": "4ec6dba7a458",
+   "role": "An exact copy of the original surface as a converted solid's mesh, with the traced edges laid along its own points.",
+   "how": "Welds points, drops zero-area and doubled triangles, and maps each edge's points to vertices with their positions along the curve.",
+   "why": "The first and best attempt: nothing moves, nothing is lost. Returns {} if an edge leaves the mesh's points, sending `_convert_compute` to `_remeshed`.",
+   "change": "Worker-safe. The fv entries [vertex, chain, t] are the format every edge solver expects."
+  },
+  "func _prepare_edges": {
+   "hash": "832d72281f5a",
+   "role": "Readies a converted mesh for editing: edge points tied, seams closed, caps quads, triangles paired and turned outward, then the solver, weights and shading.",
+   "how": "Runs EdgeNet's steps in order, skipping the ones that would change an exact copy (`exact`) or touching nothing at all (`raw`), and builds the cache the edge solver uses.",
+   "why": "The same result a bake's first drawing gives, so converted solids edit like any other.",
+   "change": "The cache's keys are read by the edge solver in ct_bake.gd; keep them in step."
+  },
+  "func _no_doubles": {
+   "hash": "97ba0f323d35",
+   "role": "Drops triangles that duplicate another's corners, either way round.",
+   "how": "Keys each triangle by its sorted corners and keeps the first.",
+   "why": "Two triangles in one place flicker (z-fighting).",
+   "change": "Worker-safe; it keeps the first triangle's winding."
+  },
+  "func _faces_away": {
+   "hash": "9375de126577",
+   "role": "Whether a mesh mostly faces the opposite way from a reference surface.",
+   "how": "Samples about 300 triangles and compares their normals with the nearest reference triangle, weighted by area.",
+   "why": "Orienting an open piece can turn it inside out; this catches that so it can be flipped back.",
+   "change": "Used only by `_prepare_edges` when a reference is given."
+  },
+  "func with_lods": {
+   "hash": "ec6aa1c4b72b",
+   "role": "Makes the final mesh of a converted or baked solid, with levels of detail.",
+   "how": "Merges identical corners with SurfaceTool.index, then ImporterMesh generates LODs.",
+   "why": "About a third the vertices, and the renderer can switch to coarser copies at a distance, like imported models.",
+   "change": "Worker-safe; also used by ct_bake.gd. The 25/60 numbers are the LOD normal angles."
+  },
+  "func _all_ink": {
+   "hash": "8775d56b7cac",
+   "role": "Whether every surface of a part is a character's ink shell.",
+   "how": "Checks every material name contains \"ink\".",
+   "why": "Ink shells are never drawn in the game, so they are not worth converting.",
+   "change": "Keep it in step with how ink is named (KIT_Ink) and hidden (ModelLooks.hide_ink)."
+  },
+  "func _convert_apply": {
+   "hash": "e6f251ca8ffc",
+   "role": "Puts a finished conversion in place: the part becomes an ECurve object with its edges as curves and its new mesh.",
+   "how": "Re-queues if the part changed meanwhile, marks failures, otherwise adds the curves, writes the `curve_solid` recipe and the solver cache, keeps a skinned part's old mesh and skin for its weights, and queues it for auto-join.",
+   "why": "The only place a worker's result touches the scene; refreshing lists once at the end avoids hundreds of rebuilds.",
+   "change": "New recipe fields go in `spec` here. Keep the `convert_from` check, or edits made during conversion are lost."
+  }
+ }
+}

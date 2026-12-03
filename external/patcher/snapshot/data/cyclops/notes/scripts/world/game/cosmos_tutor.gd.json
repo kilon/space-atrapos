@@ -1,0 +1,110 @@
+{
+ "file": {
+  "role": "The new game's interactive tutorial: a small panel at the top right showing the next thing to learn by doing (walking, mining, couriering, then flying, docking, fighting), each step paying drachmas toward your first ship. Cosmos creates it (cw_base.gd), passes game events to it through `note_event`, and F2 toggles it; its progress lives in the save as CosmosGame.extra[\"tutor\"].",
+  "principles": "- Never in the way: nothing pauses or pops up; steps can be done in any order and the panel just shows the first not yet done.\n- Two ways to notice progress: events the game reports (`on_event`) and things it watches for itself twice a second (`_process`).\n- Its state is only in the save; a save without a \"tutor\" entry has no tutorial.\n- Got a ship early? It skips ahead and pays everything at the end, so nobody is punished for exploring.",
+  "change": "- A new step: add a row to `STEPS` (id, title, text, reward, part 1 on foot / 2 ship) and make it complete - an event in `on_event` (and `note_event(\"...\")` where it happens) or a check in `_process`.\n- Keep step ids stable: saves store them in `done`.\n- The 13,800 dr ship price is written in two places (the `ship` step text and `_show`); keep them in step with the shipyard.\n- Try it with a new game on foot; F2 shows / hides it."
+ },
+ "blocks": {
+  "const STEPS": {
+   "hash": "394a3f4752b0",
+   "role": "The tutorial's steps in order: id, title, what to do, reward in drachmas, and its part (1 on foot, 2 with your ship).",
+   "change": "Ids are saved - don't rename them. Change texts and rewards freely; the totals shown follow. Order sets which step the panel shows first."
+  },
+  "var cosmos": {
+   "hash": "51096fab7436",
+   "role": "The tutorial's links and memory: the Cosmos scene, the panel's labels, the poll timer, and what it tracks between frames (last position, distance walked, whether you jetted).",
+   "change": "`cosmos` is set by Cosmos when it creates the tutor. The walking counters aren't saved: they restart each session, which is fine for short steps."
+  },
+  "func _ready": {
+   "hash": "755e542e309b",
+   "role": "Builds the panel at the top right: title, instruction and reward lines.",
+   "how": "A themed PanelContainer anchored top right that ignores the mouse, with three labels, then `_show`.",
+   "why": "Mouse-ignoring keeps it from ever blocking a click in the game.",
+   "change": "Font sizes stay at 14 px or more (here 16-19). Move it with the offsets."
+  },
+  "func state": {
+   "hash": "0385491afacc",
+   "role": "The tutorial's saved state.",
+   "how": "Returns CosmosGame.extra[\"tutor\"] (empty if none).",
+   "why": "Living in the save means progress survives quitting and loading.",
+   "change": "Return the dictionary itself (not a copy) - the rest of the file writes into it."
+  },
+  "func active": {
+   "hash": "03c3305e4d11",
+   "role": "Whether the tutorial is running: there is one and it isn't finished.",
+   "how": "Checks the state exists and has no `finished` flag.",
+   "why": "Old saves and finished tutorials do nothing.",
+   "change": "Everything else returns early when this is false."
+  },
+  "func _done": {
+   "hash": "1c2b8db25dee",
+   "role": "The set of finished step ids, created if missing.",
+   "how": "Returns state's `done` dictionary.",
+   "why": "One place guarantees the key exists before writing.",
+   "change": "Saved with the game - keep it a Dictionary of id -> true."
+  },
+  "func is_done": {
+   "hash": "8e7910f4b284",
+   "role": "Whether a step is finished.",
+   "how": "Looks the id up in `_done`.",
+   "why": "Used across the file and by the panel.",
+   "change": "Ids must match `STEPS`."
+  },
+  "func current": {
+   "hash": "39c344db3906",
+   "role": "The first step not yet done: its index and row, or [-1, []] when all are.",
+   "how": "Walks `STEPS` in order.",
+   "why": "Steps can be done out of order; the panel always points at the earliest left.",
+   "change": "`_check_end` treats -1 as everything done."
+  },
+  "func complete": {
+   "hash": "4e209d4a36f5",
+   "role": "Marks a step done once, pays its reward and moves the panel on.",
+   "how": "Ignores it if inactive or already done; adds credits, flashes a HUD message, checks for the end, redraws.",
+   "why": "The once-only check means repeated events can't pay twice.",
+   "change": "Call it with the step's id from anywhere that has the tutor."
+  },
+  "func on_event": {
+   "hash": "61c95f5b96d3",
+   "role": "Turns things the game reports into finished steps.",
+   "how": "Matches the event name; some need more than one event (the package down then up, two kills, two builds, docking only after undocking), tracked in the state.",
+   "why": "Events cover actions that are hard to see by polling (a sale, a delivery).",
+   "change": "Fire events with `cosmos.note_event(\"name\")` where they happen; add a case here for new ones. Counters live in the save."
+  },
+  "func _process": {
+   "hash": "9d00964edd61",
+   "role": "Watches for steps it can see for itself: walking 20 m, using the jets, the map open, 5 ore in your pack, the cruise drive, owning a ship.",
+   "how": "Every frame adds up real walking (ignoring jumps over 5 m, like origin shifts) and notes jetting; twice a second checks the rest and redraws.",
+   "why": "Polling at 0.5 s keeps it cheap; the 5 m guard stops the floating origin's jumps counting as walking.",
+   "change": "Add a polled check below the timer. Hides the panel when inactive."
+  },
+  "func _check_end": {
+   "hash": "5a0fa1d2ec82",
+   "role": "Ends the tutorial when every step is done, or when you got a ship another way and have undocked, docked and fought - paying all unpaid rewards at once.",
+   "how": "Sums rewards of steps not done, marks them done, sets `finished`, pays and flashes a message.",
+   "why": "Players who skip ahead still get the money the steps would have given.",
+   "change": "If you add must-do steps for the early finish, add them to `learned`."
+  },
+  "func _note_other_way": {
+   "hash": "25464fe16931",
+   "role": "Notes that your first ship came before the on-foot part was finished.",
+   "how": "Sets `other_way` if any part-1 step other than `ship` is still open.",
+   "why": "Switches the ending to the short rule in `_check_end`.",
+   "change": "Called when a ship is bought or found owned."
+  },
+  "func toggle": {
+   "hash": "3bf3b9892bd8",
+   "role": "Hides or shows the panel (F2).",
+   "how": "Flips `hidden` in the state and redraws.",
+   "why": "The choice is saved, so a hidden tutorial stays hidden.",
+   "change": "Cosmos calls it on the `tutor` keybind."
+  },
+  "func _show": {
+   "hash": "36ed54662fc5",
+   "role": "Redraws the panel for the current step: title with progress, what to do, and the reward line.",
+   "how": "Hidden when inactive, hidden by F2, or all done; adds live progress for the ship's price and the raider kills; sums earned and total rewards.",
+   "why": "Live counters show how close you are without opening a menu.",
+   "change": "The 13,800 dr price is hard-coded here and in the step text; update both with the shipyard."
+  }
+ }
+}

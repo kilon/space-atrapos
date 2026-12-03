@@ -64,6 +64,7 @@ func _build() -> void:
 	sv.focus_mode = FOCUS_NONE
 	header.add_child(EditorIcons.compact(sv, 6))
 	col.add_child(header)
+	_add_cyclops_button(header)
 	var split := HSplitContainer.new()
 	split.name = "Split"
 	split.size_flags_vertical = SIZE_EXPAND_FILL
@@ -144,6 +145,29 @@ func _icon(title: String, icon: String, keys: String, help: String, cb: Callable
 	var b := UI.button("", cb, 14)
 	b.name = title.replace(" ", "")
 	return EditorIcons.small(b, icon, EditorIcons.tip(title, keys, help))
+
+
+## Cyclops's eye at the header's right end: the file shown explained, block by block.
+func _add_cyclops_button(header: HBoxContainer) -> void:
+	set_meta("cy_button", true)
+	if header == null:
+		return
+	var old := header.find_child("CyclopsButton", false, false)
+	if old is CyEye:
+		return
+	if old:
+		old.free()
+	CyEye.install(header, "A guided tour of the file shown: what each block is for, how it runs, why it matters and how to\nchange it - with pictures you can click. Try your own code beside it: it's checked as you type, the file stays untouched.",
+		toggle_cyclops)
+
+
+## Cyclops on (its panel over the code, the file read-only, its lesson read) or off.
+func cyclops() -> Cyclops:
+	return Cyclops.of(self)
+
+
+func toggle_cyclops(on: bool) -> void:
+	Cyclops.switch(self, on)
 
 
 func _say(t: String) -> void:
@@ -234,6 +258,8 @@ func _goto(meta: Variant) -> void:
 # --- Checking, saving ------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	if not has_meta("cy_button"):
+		_add_cyclops_button(find_child("Header", true, false) as HBoxContainer)   # (a Proteas made before Cyclops)
 	if _index_task >= 0 and WorkerThreadPool.is_task_completed(_index_task):
 		WorkerThreadPool.wait_for_task_completion(_index_task)
 		_index_task = -1
@@ -402,6 +428,9 @@ func _input(event: InputEvent) -> void:
 		return
 	var k := event as InputEventKey
 	if k == null or not k.pressed:
+		return
+	if has_meta("cyclops") and (get_meta("cyclops") as Cyclops).key(k):
+		get_viewport().set_input_as_handled()
 		return
 	var f := get_viewport().gui_get_focus_owner()
 	if f is CodeEdit and code.is_ancestor_of(f) and code.key(k):

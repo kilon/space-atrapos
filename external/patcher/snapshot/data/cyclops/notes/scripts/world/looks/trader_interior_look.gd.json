@@ -1,0 +1,63 @@
+{
+ "file": {
+  "role": "The insides of every ship that isn't yours, fitted to its hull: boarding bay at the stern door, hold, quarters and bridge (or a cockpit on small ships), as one mesh plus the layout the walker uses. CosmosNpcInterior calls `make` on a worker when you come near a ship in port; Morpheas edits it as the \"Traders' insides\" entry.",
+  "principles": "- The rooms are measured from the hull itself: the fuselage is sliced every `SLICE` m and each slice's room is as wide and high as the skin allows.\n- Plain data on a worker: a layout dictionary and meshes, no nodes.\n- One mesh in the empire's \"inside\" material, zones from EmpireKit; furniture also records `blocks` so the walker can't pass through it.",
+  "change": "- Room sizes and doorways: the consts at the top (CosmosNpcInterior copies them, so they stay in step).\n- Room split and furniture: the room thresholds in `make` and the `match` in `_mesh`; add a `blocks` rectangle for anything you can't walk through.\n- Look at any empire's hull in Morpheas or with tools/ship_sheet.gd; tests/test_ships.gd checks every hull gets rooms."
+ },
+ "blocks": {
+  "const SLICE": {
+   "hash": "90fab6e21c9c",
+   "role": "The fitting's knobs: slice length (m), the doorways between rooms (half width, height), the widest a room may be, and the highest ceiling.",
+   "change": "CosmosNpcInterior reads these same consts, so change them here only. A smaller `SLICE` follows the hull more closely but costs more work and more wall steps."
+  },
+  "func build": {
+   "hash": "3475c7a768fc",
+   "role": "Morpheas's entry point: the interior for the args it got from a hull.",
+   "how": "Passes `params[\"args\"]` to `make`.",
+   "why": "Every look has one `build(seed, params)` so Morpheas can preview it the same way the game builds it.",
+   "change": "Keep the signature; put new behaviour in `make`."
+  },
+  "func make": {
+   "hash": "5b0db48086a6",
+   "role": "(Worker) Measures the hull and lays out the rooms: returns the layout (widths and ceilings per slice, walls, rooms, blocks, pilot seat, the inner door) with its meshes, or {} if there's no room to stand.",
+   "how": "Cuts the hull's triangles with a plane through each slice's middle, takes the nearest skin at standing height for the width and the lowest skin above for the ceiling, picks the longest run of standable slices near the stern, runs a door-sized passage to the door, then splits the length into rooms by how much there is.",
+   "why": "Fitting to the real hull means any design, from any empire, gets rooms that never poke through its skin.",
+   "change": "The room split is the `rest < 2.6 / 6.5 / 13` ladder. Keep the returned keys: CosmosNpcInterior reads them."
+  },
+  "func _fill": {
+   "hash": "eec3c34a6ced",
+   "role": "Fills unknown entries of a list from their nearest known neighbour.",
+   "how": "Searches outward from each gap for the first known value.",
+   "why": "A helper for gaps in per-slice measures; nothing in the file calls it at present.",
+   "change": "Safe to remove if it stays unused."
+  },
+  "func _mesh": {
+   "hash": "fd05e48f5a83",
+   "role": "Builds the interior mesh from a layout: floor, ceiling, walls with rails and lamps, the steps where the hull narrows, the door walls, then each room's furniture.",
+   "how": "One box set per slice, step pieces between slices that differ, `_door_wall` for each partition and the stern, then a `match` on room name places the cockpit, bridge, bunks or crates, adding each to `blocks`.",
+   "why": "One Mesher means the whole interior is one draw in the inside material.",
+   "change": "Add a room kind as a new `match` case (and name it in `make`). Every solid piece of furniture needs a `blocks` rectangle [x0, z0, x1, z1]; the pilot's seat goes in `lay[\"pilot\"]` for CosmosNpc.board_ride."
+  },
+  "func _bay": {
+   "hash": "92f70759ac0f",
+   "role": "Furnishes the boarding bay (the airlock at the door): hazard lines, red warning lights, the inner door's lit controls, handrails, and with room, suit lockers and a bench.",
+   "how": "Finds the narrowest width and lowest ceiling over the bay, then adds pieces only where they fit beside the way through; lamp colours come from setting `m.tone`.",
+   "why": "Every boardable ship needs a bay at its door; scaling the fittings to the space keeps small ships passable.",
+   "change": "Reset `m.tone` to 0 after lit parts. Keep the middle (the ramp's width) clear: the walker comes through there."
+  },
+  "func _leaf_mesh": {
+   "hash": "a197c436ceb3",
+   "role": "One leaf of the bay's inner sliding door.",
+   "how": "A steel slab with accent bands, a window strip, handles and a hazard edge, built along +x from its inner edge.",
+   "why": "CosmosNpcInterior places two mirrored leaves and slides them open as you approach.",
+   "change": "Its inner edge must stay at x 0 so the sliding maths in CosmosNpcInterior holds."
+  },
+  "func _door_wall": {
+   "hash": "4b5d84e4dfc0",
+   "role": "A wall across the ship with a doorway in the middle: sides, lintel and a steel frame.",
+   "how": "Boxes either side of the opening, one over it, then the frame.",
+   "why": "Used for the stern wall round the door and every partition between rooms.",
+   "change": "`dhw` is the opening's half width, `dh` its height; the walker's doorways in CosmosNpcInterior use the same numbers."
+  }
+ }
+}

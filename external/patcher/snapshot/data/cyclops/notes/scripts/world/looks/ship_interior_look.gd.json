@@ -1,0 +1,119 @@
+{
+ "file": {
+  "role": "The look of your own ship's insides: bridge with throne and consoles, quarters, loading bay, the boarding bay at the tail, and the stern door and ramp, in the Minoan \"inside\" material. CosmosShipInterior builds and walks it (its layout consts are copied from here); Morpheas edits it as \"Your ship's insides\". Its `_chair` and `_console` are reused by TraderInteriorLook.",
+  "principles": "- Hand-laid, not fitted: `ROOMS` and the other consts are the layout, and the same numbers are the walker's deck.\n- One Mesher, one mesh for all the rooms; the moving parts (door, ramp plank, door leaves) are separate small meshes.\n- Plain data: `build` runs on any thread.",
+  "change": "- Move or resize rooms in `ROOMS`; CosmosShipInterior, CosmosShip and the foot code (cw_foot.gd) read `ROOMS`, `RAMP` and the floor, and the hull (MinoanShip) must still enclose them.\n- Anything you can't walk through in the boarding bay belongs in `BLOCKS`; terminals in `TERMINALS` become usable consoles.\n- Edit live in Morpheas; walk it in the game to check doorways and the ramp."
+ },
+ "blocks": {
+  "const FLOOR": {
+   "hash": "c7af20e998b9",
+   "role": "The layout of your ship's insides: floor and ceiling heights, the rooms (half width, z span, ceiling), the ramp (half width, hinge z, length), door thickness, the throne's seat, the terminals and what they open, the star map's pedestal, the boarding bay's inner door, and the bay's furniture blocks.",
+   "change": "These are the walker's deck as well as the look: CosmosShipInterior copies them. Keep rooms touching end to end along z; a terminal's label and target are what the console opens (an Automaton tab number or a device name)."
+  },
+  "func build": {
+   "hash": "50faa64cf515",
+   "role": "Morpheas's and the game's entry point: the rooms' arrays plus the door, ramp plank and door-leaf meshes.",
+   "how": "Calls `dress` and the three small mesh makers, sized from the aft room and `RAMP`.",
+   "why": "One call gives everything CosmosShipInterior needs.",
+   "change": "Keep the keys (`rooms`, `door`, `plank`, `leaf`): the game reads them."
+  },
+  "func dress": {
+   "hash": "0e4cd528802c",
+   "role": "The rooms' whole mesh, as arrays.",
+   "how": "One Mesher through `_shell`, `_bridge`, `_quarters`, `_bay` and `_lock`.",
+   "why": "Arrays can be made on a worker and turned into a mesh later.",
+   "change": "A new room's furniture gets its own function called here."
+  },
+  "func _shell": {
+   "hash": "37271e8d86ba",
+   "role": "Every room's floor, ceiling and walls, with bands, lit deck edges, ribs and ceiling lamps; the end walls open where rooms join, the bridge's front open as the windows; the nose's lower deck; the tail's door frame.",
+   "how": "Loops over `ROOMS`, filling the step where neighbouring rooms differ in width or height.",
+   "why": "Driven by `ROOMS`, so changing the layout reshapes the walls automatically.",
+   "change": "Window posts and the nose deck use fixed numbers: move them if you resize the bridge."
+  },
+  "func _chair": {
+   "hash": "d0a89b2d7296",
+   "role": "A Minoan seat facing -z: pedestal, leather, bolsters, armrest screens, optionally the roundel crest.",
+   "how": "Boxes scaled by `k` round `at`, with the back tilted.",
+   "why": "Used for the throne, the crew seats and, via TraderInteriorLook, the pilots of other ships.",
+   "change": "It faces -z only; turning it would need a basis argument."
+  },
+  "func _plant": {
+   "hash": "3136735513ca",
+   "role": "A potted plant with nine broad leaves.",
+   "how": "A cylinder pot and leaning thin boxes in the LEAVES zone.",
+   "why": "Softens the rooms.",
+   "change": "`s` scales it."
+  },
+  "func _console": {
+   "hash": "5715ac1aeb59",
+   "role": "A console against a wall, its screen tilted toward you.",
+   "how": "Boxes and a screen panel, mirrored by `side`.",
+   "why": "Terminals and bridge consoles; reused by TraderInteriorLook.",
+   "change": "`side` is the wall's x sign."
+  },
+  "func _banner": {
+   "hash": "7d2cf76a31dc",
+   "role": "A hanging banner on a steel rod, painted with the empire's banner zone.",
+   "how": "A panel facing `facing` and a thin cylinder over it.",
+   "why": "The bull's banners on the walls.",
+   "change": "Banners sway in the inside material (EmpireKit.mat)."
+  },
+  "func _bridge": {
+   "hash": "787dd7858f6e",
+   "role": "The bridge: the throne on its lit dais, consoles under the windows with crew seats, banners, plants, the star map's pedestal, the other front terminals, the floor medallion and the runner into the quarters.",
+   "how": "Placed by `SEAT`, `HOLO` and `TERMINALS`; terminals with z > 0 are left to `_bay`.",
+   "why": "The consts tie the furniture to where CosmosShipInterior puts its interactions.",
+   "change": "Move the throne or map by `SEAT` / `HOLO`, not here, so the interactions follow."
+  },
+  "func _quarters": {
+   "hash": "5e64acb963cb",
+   "role": "The quarters: the arch from the bridge, bed, bedside lamp, shelves of goods, couch, table, plants, rug and a banner over the way to the bay.",
+   "how": "Fixed positions in the quarters' z span.",
+   "why": "Purely decoration; nothing here is walked round.",
+   "change": "If you resize the quarters in `ROOMS`, move these too."
+  },
+  "func _bay": {
+   "hash": "9cefa2c5b9f9",
+   "role": "The loading bay: its terminals, an overhead crane with a crate on the hook, hazard stripes at both ends and two banners.",
+   "how": "Consoles for terminals with z > 0, then fixed pieces.",
+   "why": "Gives the hold a working look.",
+   "change": "The hazard stripes sit at the hold's ends (z 2.4 and 17.6): keep them with `ROOMS`."
+  },
+  "func _lock": {
+   "hash": "2c7302a4264f",
+   "role": "The boarding bay: the wall with the inner doorway and its frame, hazard sill, red warning lights, the lit door controls, suit lockers with helmets, a bench with packs, a handrail.",
+   "how": "Sized from `LOCK` and the aft room; lockers and bench fill the `BLOCKS` rectangles; lamp colours set by `m.tone`.",
+   "why": "The furniture uses the same rectangles the walker is kept out of, so they always agree.",
+   "change": "Change `BLOCKS` to move the lockers or bench. Reset `m.tone` after lit parts."
+  },
+  "func _leaf_mesh": {
+   "hash": "2c59b193a7db",
+   "role": "One leaf of the inner sliding door, sized from `LOCK`.",
+   "how": "A steel slab with accent band, window, handle and hazard edge, built along +x from its inner edge.",
+   "why": "CosmosShipInterior mirrors two and slides them open.",
+   "change": "Keep the inner edge at x 0 for the sliding."
+  },
+  "func _door_mesh": {
+   "hash": "567e624164fb",
+   "role": "The stern door's first part: hull-coloured outside when shut, a deck with treads and lamps inside when down as the ramp.",
+   "how": "A slab hinged at its origin, along +z, with panels below and treads above.",
+   "why": "The door lets down to become the top of the ramp; its two faces show in the two states.",
+   "change": "Its length is the doorway's height; thickness is `DOOR_T`."
+  },
+  "func _plank_mesh": {
+   "hash": "725293a64708",
+   "role": "The ramp's second part, a steel plank that slides out of the door to reach the ground.",
+   "how": "A slab with hazard edges, lamps and treads, along +z.",
+   "why": "The door alone is shorter than the ramp.",
+   "change": "Its length comes from `_ext_len`."
+  },
+  "func _ext_len": {
+   "hash": "f213c8983b1d",
+   "role": "How long the ramp's plank is.",
+   "how": "The ramp length minus the door's, plus a little overlap.",
+   "why": "So door plus plank make the full `RAMP` length.",
+   "change": "Change `RAMP`, not this."
+  }
+ }
+}

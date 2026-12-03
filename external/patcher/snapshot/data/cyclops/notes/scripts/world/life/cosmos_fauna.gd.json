@@ -1,0 +1,42 @@
+{
+ "file": {
+  "role": "Which animals live on a planet, and what each species is: its body plan, size, colours, pattern, speeds, health, bite and temper. Cosmos (cw_life.gd) calls `design` for each planet; CosmosCreature builds and drives the animals from the dictionaries it returns; Morpheas previews any species.",
+  "principles": "- Pure data from a seed: the same planet always has the same species, so nothing is saved.\n- Planets of the old game's types get its hand-made species (`SPECIES`, by set); others get invented ones with syllable names and colours from the planet's palette.\n- A species is a body plan (`PLANS`) plus its own overrides (`extras`), converted from the 2D game's pixel units.\n- Every planet's mix includes at least one predator.",
+  "change": "- A new animal: an entry in `SPECIES` (keep the 12-field order) and its id in a `SETS` list; a custom model is named by `extras.model` and handled in CosmosCreature.\n- A new body plan: a `PLANS` entry with every field CosmosCreature reads.\n- Changing the rng order in `design` changes every planet's animals.\n- Check any species standing in Morpheas (the fauna entry)."
+ },
+ "blocks": {
+  "const COUNT_BY_TYPE": {
+   "hash": "ca0b16c6a931",
+   "role": "The fauna's tables: how many invented species a planet type gets, the name syllables, the body plans, every hand-made species with its 2D numbers, which species belong to each world set, and how the 2D tempers map to 3D behaviours.",
+   "change": "`SPECIES` rows are [plan, name, height px, walk, run, temper, hp, bite, c1, c2, pattern, extras]; heights / 55 give metres, speeds / 30 give m/s. Extras override the plan's fields."
+  },
+  "func species": {
+   "hash": "2e7cfde26b70",
+   "role": "One hand-made species as the dictionary CosmosCreature builds from.",
+   "how": "Starts from its plan, lays its extras over it, converts height to a size factor (from leg length plus body height) and speeds to m/s, maps the temper, and sets colours, eye colour (glowing species' eyes take their glow colour), hp and bite; grazers may herd.",
+   "why": "Keeps the 2D game's tuning while turning it into 3D proportions.",
+   "change": "The rng only decides herding here. Caravans also use it (the donkey)."
+  },
+  "func set_of": {
+   "hash": "c21c3c0bf2cf",
+   "role": "Which hand-made set (forest, ice, volcanic) lives on a planet, or none.",
+   "how": "By the planet's type name, else by its sea kind (1 water, 2 ice, 3 lava).",
+   "why": "Named and typed planets get the designed animals; others fall back to invented ones.",
+   "change": "A new set: a `SETS` entry and a case here."
+  },
+  "func design": {
+   "hash": "0280878e5f68",
+   "role": "A planet's species list from its shape, seed and type.",
+   "how": "With a set: picks 7 (forest) or 5 species at random, swapping the last for a predator if none was picked. Without: invents `COUNT_BY_TYPE` species - grazers, one skittish, the last a predator (sometimes a monster) - with random bodies, palette colours and syllable names.",
+   "why": "Every planet gets a varied, believable mix and always something that hunts you.",
+   "change": "The rng seed is `seed * 97 + 11`; keep call order stable or planets' animals change. Invented species must have every key CosmosCreature reads."
+  },
+  "func label": {
+   "hash": "63712f41c88a",
+   "role": "A species' display name: hand-made ones by name, invented ones with their temper or \"monster\".",
+   "how": "Chooses by whether the kind has an `id`.",
+   "why": "For the HUD, scans and caravan messages.",
+   "change": "New tempers need a word in its little table."
+  }
+ }
+}

@@ -1,0 +1,421 @@
+{
+ "file": {
+  "role": "The title screen and, as an overlay over a paused game, the Esc menu - the same scene (main_menu.tscn) either way. It starts new games and continues saves, saves and loads slots, opens Talos, the Archive, Patch Notes and Mods, and holds every setting: display, text, sound, controls, game.",
+  "principles": "- One menu, two modes: `overlay` false is the title (backdrop, warm-ups, Continue, Mods); true is the pause menu (Save, Quit to Menu, Resume) that Cosmos instantiates.\n- Most of the UI is built in code on top of a small scene; settings live in the Settings, Keybinds and SaveGame autoloads and this only shows and edits them.\n- The title does the game's slow first-use work out of sight (CosmosWarm, scene and Talos preloads); the Esc menu builds its settings only when first opened (`_lazy`).\n- The settings panel always fits the window, whatever the text size (`_fit`, scrolling tabs).",
+  "change": "- A new setting: add it to Settings, then a row in the right builder (`_build_crt_settings` for display, `_build_game_settings` for game) and a line in the matching `_sync_*`.\n- A new main button: make it in `_ready` like the Archive one; `_apply_look` styles every Button in `MainButtons`.\n- Keep text at 14 px or more; check at 300% text size and a small window that the panel still fits.\n- Test both modes: the title, and Esc in a game."
+ },
+ "blocks": {
+  "const GAME_SCENE": {
+   "hash": "359c4bed4098",
+   "role": "The scenes the menu leads to: the 3D game, Talos, and the ones loaded in the background from the title so they open without a loading screen.",
+   "change": "If the game's scene moves, update these and `Cosmos.SCENE`. Add to `LATER_SCENES` any heavy scene the player is likely to open first."
+  },
+  "var overlay": {
+   "hash": "69ffe31f6efc",
+   "role": "The mode switch (`overlay`: the Esc menu over a paused game) and handles to the scene's nodes and the controls built in code - slider rows, the CRT page, the graphics pickers, the resolution list, and whether the game was paused before the menu opened.",
+   "change": "`overlay` is set by whoever instantiates the menu (Cosmos) before it enters the tree. The slider dictionaries hold [slider, value label, reset button]: `_sync_settings_ui` relies on that order."
+  },
+  "func _ready": {
+   "hash": "331701d86433",
+   "role": "Sets the menu up for its mode: wires the scene's buttons, adds the code-made ones (Talos, Archive, Patch Notes, Mods, Continue), styles everything, and on the title starts the background warm-ups.",
+   "how": "Connects buttons and tooltips; hides Save and Quit to Menu on the title and the Exit/Resolution rows on the web; in overlay mode renames Start to Resume, shows the dim and defers the settings; on the title starts CosmosWarm, preloads `LATER_SCENES` and Talos, and builds settings at once.",
+   "why": "The title is the one moment nothing else is drawing, so first-use costs (shaders, scene loads) are paid there rather than as hitches in play. The Esc menu is instanced with every scene, so building its settings lazily keeps jumps and landings quick.",
+   "change": "Button order comes from `move_child` after an existing button - keep those anchors in step. `Mods.started()` must stay first: it tells the mod loader this start reached the title."
+  },
+  "var _lazy": {
+   "hash": "59e2c3ae7238",
+   "role": "True while the Esc menu's settings pages are still unbuilt.",
+   "change": "Every entry into the settings (`open`, `_open_settings`, `show_settings_tab`, `cycle_tab`, `_sync_controls`...) checks it and calls `_build_settings`; a new entry point must do the same."
+  },
+  "func _build_settings": {
+   "hash": "82915e792c39",
+   "role": "Builds every settings page at once: text and sound, display and CRT, then splits them into tabs and sizes their text.",
+   "how": "Calls the builders in order, `_tabify_settings` to move the rows into tab pages, `_apply_text_size`, then hides the panel.",
+   "why": "The order matters: `_tabify_settings` sorts rows by the headings the earlier builders added.",
+   "change": "A new page builder goes before `_tabify_settings`; the controls and game tabs are built inside it."
+  },
+  "func _apply_look": {
+   "hash": "8f44aa84fc02",
+   "role": "Gives the menu its neon look: synthwave backdrop (title only), the chrome title, slanted neon buttons and the framed settings panel.",
+   "how": "Adds a Synthwave node, swaps the scene's plain title for a RetroTitle (smaller in overlay), and puts NeonTheme's menu styles, heavy font and upper-case text on every main button.",
+   "why": "Done in code so the scene stays plain and the one theme (NeonTheme) is applied everywhere the same way.",
+   "change": "Buttons added after this runs aren't styled - add them in `_ready` before the call. Sizes of the buttons (380 x 54) are here."
+  },
+  "func open": {
+   "hash": "f6ef078acc1e",
+   "role": "Shows the Esc menu over a paused game.",
+   "how": "Builds settings if needed, remembers whether the game was already paused (only if not already open), pauses, shows, and refreshes the Load/Continue state.",
+   "why": "It can open over another paused panel (dialogue, Automaton, station); remembering the pause state lets `resume` go back to it still paused.",
+   "change": "Called by Cosmos on Esc. Keep the `not visible` check, or a second Esc would record \"paused\" and the game would never unpause."
+  },
+  "func resume": {
+   "hash": "e8b65ef8ce94",
+   "role": "Closes the Esc menu and returns to what was open.",
+   "how": "Hides, turns off the CRT preview, and restores the pause state `open` recorded.",
+   "why": "Restoring rather than unpausing keeps an underlying menu paused.",
+   "change": "Anything `open` turns on for the menu's life must be turned off here."
+  },
+  "func _start_warmup": {
+   "hash": "9185e28c804d",
+   "role": "Starts the 3D game's first-use warm-up on the title screen.",
+   "how": "Adds a CosmosWarm node, which draws each new material and effect once, unseen, a piece a frame; skipped headless or if done this run.",
+   "why": "Without it the first frames of a new game would stall compiling shaders.",
+   "change": "New kinds of 3D visuals go into CosmosWarm, not here."
+  },
+  "func _exit_tree": {
+   "hash": "51eb649791d2",
+   "role": "Makes sure the CRT preview is off when the menu goes away.",
+   "how": "Clears `Settings.crt_preview`.",
+   "why": "Leaving by a scene change while the CRT page is open would otherwise leave the filter stuck on.",
+   "change": "Pair any other temporary previews with a reset here."
+  },
+  "var _idle": {
+   "hash": "4d2cfcbf3421",
+   "role": "Seconds the title screen has been left alone - the clock for attract mode.",
+   "change": "Attract mode is currently gone (see `_process`), so it only counts; reset by any input in `_input`."
+  },
+  "func _process": {
+   "hash": "99562de952b2",
+   "role": "Counts idle time on the title screen.",
+   "how": "Resets the count in overlay mode, when hidden or not the current scene; otherwise adds `delta`.",
+   "why": "Kept as the hook for an attract mode; nothing acts on the count now.",
+   "change": "To bring attract mode back, check `_idle` against a limit here and start it."
+  },
+  "func _input": {
+   "hash": "485e17b6b406",
+   "role": "First look at every input: feeds the Controls page while it waits for a key, and resets the idle clock.",
+   "how": "If a binding is listening, `_listen` takes the event and it's marked handled; otherwise keys, clicks, pad buttons and real mouse moves zero `_idle`.",
+   "why": "`_input` runs before the GUI, so a key being bound never also presses a button.",
+   "change": "Keep the listen check first. Tiny mouse jitters (under 1 px) don't count as activity."
+  },
+  "func _unhandled_input": {
+   "hash": "1bc292b5acbe",
+   "role": "Esc steps back one level: CRT page, slot list, settings, then (in game) closes the menu.",
+   "how": "Ignores Esc meant for Talos open over the game (or closed this very frame), then closes the topmost open panel.",
+   "why": "One key backs out of every page predictably; the Talos check stops one Esc closing both.",
+   "change": "A new sub-page needs its own branch here, above the ones it sits over."
+  },
+  "func _warm_talos": {
+   "hash": "6f5a59c8bb5f",
+   "role": "Loads Talos (and Morpheas, which it opens on) in the background a few seconds after the title shows.",
+   "how": "Waits 3 s, then asks `ResourceLoader.load_threaded_request` for each scene not cached or already loading; skipped on the web and headless.",
+   "why": "Morpheas is thousands of lines: compiled on click it froze for about 0.4 s. The browser build stalls when loading scripts on threads.",
+   "change": "If Talos opens on another tool, add its scene from `TalosNav.SCENES`."
+  },
+  "func _open_talos_when_ready": {
+   "hash": "363d19830145",
+   "role": "Opens Talos from the title screen.",
+   "how": "Changes scene to the editor through `TalosNav.scene`, which uses the background-loaded copy if it's ready.",
+   "why": "Goes at once - the art keeps loading behind it, so the click never waits.",
+   "change": "In a game the button calls `SaveGame.open_talos` instead (saves first); keep the two paths apart."
+  },
+  "func _on_start": {
+   "hash": "ed520f5ca6fb",
+   "role": "The Start button: Resume in the Esc menu, a new game on the title.",
+   "how": "In overlay mode calls `resume`; otherwise clears any pending save and travel flag and starts a new 3D game.",
+   "why": "Clearing `SaveGame.pending` stops a new game from applying an old save's data.",
+   "change": "New-game set-up belongs in `_on_space3d` or CosmosGame, not here."
+  },
+  "func _on_space3d": {
+   "hash": "59c5726930db",
+   "role": "Goes into the 3D game under the loading veil: a new galaxy charted, or the latest save continued.",
+   "how": "Calls `LoadVeil.change_to` with the Cosmos scene and a job: for a new game `Galaxy.new_game_async` (a little a frame), then `CosmosGame.begin` and `start_on_foot`.",
+   "why": "Making the galaxy in pieces under the veil keeps the window responsive and shows progress.",
+   "change": "The menu's Continue uses `SaveGame.load_slot(-1)`, so the `continue_save` path is not called from here. A new game's start (on foot, on Amnissos) is in CosmosGame."
+  },
+  "func _on_save": {
+   "hash": "f92236629d68",
+   "role": "The Save button: opens the slot list for saving, if the game allows it now.",
+   "how": "Asks the current scene's `can_save` (if it has one) and flashes \"Can't save now\" otherwise.",
+   "why": "Some moments (mid-transition, a fight) can't be saved safely; the game scene decides.",
+   "change": "Rules about when saving is allowed go in the game's `can_save`, not here."
+  },
+  "func _on_load": {
+   "hash": "0cb029275887",
+   "role": "The Load button: opens the slot list for loading.",
+   "how": "Calls `_open_slots(\"load\")`.",
+   "why": "Save and load share one list builder.",
+   "change": "Keep in step with `_on_save`."
+  },
+  "func _save_to": {
+   "hash": "7eb5865f2c04",
+   "role": "Saves the game into a slot, asking first before overwriting.",
+   "how": "A first click on an occupied slot only marks it (`_slot_confirm`) and redraws it as \"Overwrite?\"; the second saves `get_save_data()` through `SaveGame.save_game`, logs it and closes the list.",
+   "why": "A two-click overwrite protects saves without a separate dialogue.",
+   "change": "The save's content is the game scene's `get_save_data`; change it there."
+  },
+  "func _load_from": {
+   "hash": "3c96ba606c8a",
+   "role": "Loads a slot.",
+   "how": "`SaveGame.load_slot` reloads the game scene under a loading screen and the scene applies `SaveGame.pending` as it starts; a failure flashes a message.",
+   "why": "Loading is a scene change, so the menu doesn't need to undo anything.",
+   "change": "What gets restored is in CosmosGame (the scene's start), not here."
+  },
+  "var _slots_panel": {
+   "hash": "83a6bafa6d6d",
+   "role": "The slot list's panel and rows, whether it is saving or loading, and which slot awaits an overwrite click.",
+   "change": "Built once by `_open_slots` and reused. Reset `_slot_confirm` whenever the list is reopened."
+  },
+  "func _open_slots": {
+   "hash": "849c4b222526",
+   "role": "Shows the slot list in place of the main buttons, for saving or loading.",
+   "how": "Builds the panel the first time (rows, Back button) next to the main buttons, then hides the buttons and fills the list.",
+   "why": "Building once and refilling keeps it cheap; living beside the buttons keeps the menu's layout.",
+   "change": "Its look and width are set here; the rows are made by `_fill_slots`."
+  },
+  "func _close_slots": {
+   "hash": "0c75c8f703da",
+   "role": "Back from the slot list to the main buttons.",
+   "how": "Hides the panel, shows the buttons and puts focus on Continue (if shown) or Start.",
+   "why": "Focus matters for keyboard and gamepad players.",
+   "change": "Keep focus on a visible button or the pad loses its place."
+  },
+  "func _fill_slots": {
+   "hash": "a77f2c9a33e9",
+   "role": "Lists the slots: number (Q, A or 1-6), where and when you saved, ship and credits, and Save/Load and Delete buttons.",
+   "how": "Loading lists `SaveGame.all_slots` (quicksave, autosave, numbered); saving only the numbered ones. Each row reads `SaveGame.slot_info` and its summary.",
+   "why": "The summary lets you tell saves apart without loading them.",
+   "change": "What a row shows comes from the save's `summary` (written by the game on saving): add a field there first. The focus line assumes the button is the row's third child."
+  },
+  "var _delete_confirm": {
+   "hash": "6886d8301af6",
+   "role": "The slot awaiting a second Delete click.",
+   "change": "Cleared after a delete; same two-click idea as `_slot_confirm`."
+  },
+  "func _delete_slot": {
+   "hash": "e959c09b940b",
+   "role": "Deletes a save, after a second click.",
+   "how": "The first click marks the slot and says to click again; the second calls `SaveGame.delete_slot` and refreshes the list and the Load button.",
+   "why": "Deleting can't be undone, so it needs confirming.",
+   "change": "Keep the refresh calls: Continue and Load depend on what saves remain."
+  },
+  "func _on_quit_to_menu": {
+   "hash": "914e57211684",
+   "role": "Leaves the game for the title screen.",
+   "how": "Unpauses and changes scene to this menu's own scene file.",
+   "why": "The title is this same scene with `overlay` false; the tree must be unpaused or the title would be frozen.",
+   "change": "Unsaved progress is lost by design (the tooltip says so); add a save prompt here if wanted."
+  },
+  "func _refresh_load_button": {
+   "hash": "981386461bb0",
+   "role": "Keeps Load, Continue and the title's \"Latest save\" line in step with the saves on disk.",
+   "how": "Disables Load if there is no save; shows Continue with a tooltip naming the newest slot and where it was made; writes the stamp under the buttons on the title.",
+   "why": "Saves change while the menu exists (saving, deleting, autosave), so it is called after each.",
+   "change": "Call it after anything new that writes or removes saves."
+  },
+  "func _flash_status": {
+   "hash": "87f17b1c093c",
+   "role": "Shows a short message under the buttons that fades out.",
+   "how": "Sets the status label, shows it fully, then a tween waits 1.2 s and fades it over 0.5 s.",
+   "why": "Feedback for saves and deletes without a dialogue.",
+   "change": "Timings are the tween's two numbers."
+  },
+  "func _build_text_settings": {
+   "hash": "fad1290a0b60",
+   "role": "Builds the TEXT SIZE sliders (one per kind of text, 50-300%) and the SOUND sliders (master, music, effects, voice), plus Restore Defaults.",
+   "how": "One row per `Settings.TEXT_CATEGORIES` and `Settings.VOLUMES` entry: label, slider, value, reset. Volume sliders play a sample (a shot, or a line of Kilon's) at most every 250 ms as you drag.",
+   "why": "Rows come from Settings' tables, so a new text category or volume appears with no change here. The headings mark where `_tabify_settings` splits the tabs.",
+   "change": "Keep the \"TEXT SIZE\" and \"SOUND\" heading texts - `_tabify_settings` looks for them. The voice tooltip dictionary needs an entry for every volume kind."
+  },
+  "var _bind_names": {
+   "hash": "58d4892eaf9f",
+   "role": "The Controls page's action-name labels, so their width can follow the text size.",
+   "change": "Filled by `_build_controls`; `_fit_controls` now sizes names itself, so this is mostly a record."
+  },
+  "func _bind_name_width": {
+   "hash": "cc0ea5ccf213",
+   "role": "The starting width of an action's name on the Controls page.",
+   "how": "140 px times the menu text scale, capped between 1 and 1.45.",
+   "why": "A first guess before `_fit_controls` measures the real names.",
+   "change": "`_fit_controls` overrides it once laid out; change both together."
+  },
+  "func _apply_text_size": {
+   "hash": "b4f6369067cc",
+   "role": "Resizes the menu's text when a text-size setting changes.",
+   "how": "Scales the menu's fonts up to 200%, the settings and CRT pages only to 150%, refits the Controls columns, and refits the panel next frame.",
+   "why": "Capping the settings at 150% means a huge text size can never push the sliders that undo it off the screen.",
+   "change": "Connected to `Settings.text_scale_changed`. Skipped while `_lazy` - the build sizes it."
+  },
+  "func _restore_defaults": {
+   "hash": "768fad35ed29",
+   "role": "Puts every setting back to its default.",
+   "how": "`Settings.reset_to_defaults`, then re-syncs every control and shows a confirmation for 2 s.",
+   "why": "The controls must show the new values without firing their change handlers again.",
+   "change": "Keep the Restore Defaults tooltip (in `_build_text_settings`) in step with the real defaults."
+  },
+  "func _sync_settings_ui": {
+   "hash": "bfe9731b9ed7",
+   "role": "Shows the current settings in the controls, without triggering changes.",
+   "how": "Uses `set_value_no_signal` / `set_pressed_no_signal` for volumes, text sizes, resolution and fullscreen, then the CRT and graphics controls.",
+   "why": "Settings change from elsewhere (defaults, other menus, F11), and firing handlers would re-save or re-apply them.",
+   "change": "A new control needs a line here (or in `_sync_crt_ui` / `_sync_game_settings`)."
+  },
+  "func _open_settings": {
+   "hash": "cf4dbae60f09",
+   "role": "Opens the settings panel in place of the main buttons.",
+   "how": "Builds if lazy, syncs all values, swaps the panels, fits the panel to the window and focuses the first control on the Display tab.",
+   "why": "Values may have changed since the panel was last shown.",
+   "change": "Keep the sync calls before `show` so nothing flickers with old values."
+  },
+  "func _close_settings": {
+   "hash": "59ae85066464",
+   "role": "Back from settings (or the CRT page) to the main buttons.",
+   "how": "Hides both panels, stops any key listening and the CRT preview, shows the buttons and focuses Start.",
+   "why": "Settings are saved as they change, so closing has nothing to apply.",
+   "change": "Anything a settings page turns on while open must be turned off here too."
+  },
+  "func _on_resolution_selected": {
+   "hash": "6d9c8164000f",
+   "role": "Applies and saves a new resolution.",
+   "how": "Sets `Settings.resolution` from the list, applies and saves.",
+   "why": "Windowed it is the window size; fullscreen, the 3D drawing resolution scaled to the screen.",
+   "change": "The list comes from `Settings.available_resolutions` in `_ready`."
+  },
+  "func _on_fullscreen_toggled": {
+   "hash": "1a1e979bb8fa",
+   "role": "Applies and saves fullscreen on or off.",
+   "how": "Sets `Settings.fullscreen`, applies and saves.",
+   "why": "Settings does the display work, so every way of toggling it behaves the same.",
+   "change": "`_fit` re-syncs the switch when fullscreen changes some other way."
+  },
+  "func _build_crt_settings": {
+   "hash": "a8c4dcaa2892",
+   "role": "Builds the Display page's extra rows (CRT filter with Tune, FPS counter, character graphics, 3D terrain, anti-aliasing, detail) and the CRT filter's own page of switches and sliders.",
+   "how": "Each row is a label plus a switch or picker wired to a Settings setter, inserted after the Fullscreen row. The CRT page has the always-on and attract switches and one slider per `Settings.CRT_PARAMS` entry, each with value text and reset.",
+   "why": "The CRT sliders come from Settings' table, so a new filter parameter needs no code here; the page previews the filter live while open.",
+   "change": "A new display option: copy a row block and add a `_sync_graphics_pick` line. A CRT parameter is a `CRT_PARAMS` entry: [id, name, min, max, step, default, display scale, unit, tooltip]."
+  },
+  "func _crt_text": {
+   "hash": "a0019d8195ba",
+   "role": "Formats a CRT parameter's value for display, e.g. 0.38 -> \"38%\", 3.0 -> \"3.0 px\".",
+   "how": "Multiplies by the parameter's display scale and adds its unit (or a percent sign).",
+   "why": "Lets the shader keep its own units while the player sees friendly ones.",
+   "change": "Driven by fields 6 and 7 of each `CRT_PARAMS` entry."
+  },
+  "func _sync_graphics_pick": {
+   "hash": "28da8541b91e",
+   "role": "Shows the current terrain, anti-aliasing, detail and character-graphics choices in their pickers.",
+   "how": "Finds each setting's index in its Settings table and selects it; skips pickers not built yet.",
+   "why": "Pickers store indices but Settings stores values, so they must be matched.",
+   "change": "Add a line for any new picker on the Display page."
+  },
+  "func _sync_crt_ui": {
+   "hash": "011666da8b15",
+   "role": "Shows the CRT filter's switches and sliders (and the FPS switch) as they are now.",
+   "how": "Sets every switch and slider without signals, defaulting missing values from the parameter's default.",
+   "why": "Called after toggles, resets and page opens so the always-on switch on both pages agrees.",
+   "change": "Uses `_crt_sliders` entries [slider, label, reset, param]; keep that order."
+  },
+  "func _open_crt": {
+   "hash": "232e85b54b77",
+   "role": "Opens the CRT filter's page, with the filter previewing live.",
+   "how": "Builds if lazy, syncs, swaps panels, fits, sets `Settings.crt_preview` and focuses the first switch.",
+   "why": "You need to see the filter to tune it, even when it's off.",
+   "change": "Every exit path (`_close_crt`, `_close_settings`, `resume`, `_exit_tree`) must clear the preview."
+  },
+  "func _close_crt": {
+   "hash": "d9c324e1c271",
+   "role": "Back from the CRT page to settings.",
+   "how": "Hides it, ends the preview, re-syncs the settings page and focuses Back.",
+   "why": "The main page's CRT switch may have changed on the CRT page.",
+   "change": "Keep the preview reset."
+  },
+  "var _bind_buttons": {
+   "hash": "ea2e5f293f99",
+   "role": "The Controls page's state: a button per action and slot (\"id|slot\"), the hint line, the gamepad label, and which binding is waiting for a key.",
+   "change": "`_listen_id` empty means not listening; `_input` routes events to `_listen` while it isn't. Slot 2 is always the gamepad slot."
+  },
+  "const SHARED_COLUMN": {
+   "hash": "1d50069eee5f",
+   "role": "Key groups shown under the group before them rather than in a column of their own (Game under Toolbar).",
+   "change": "Add a short group here if the Controls page gets too wide. Names must match the groups in `Keybinds.ACTIONS`."
+  },
+  "func _build_controls": {
+   "hash": "0271b8e54ee0",
+   "role": "Builds the CONTROLS tab: every action by group, with key, alternative key and gamepad bindings and a reset each.",
+   "how": "Walks `Keybinds.ACTIONS`, starting a column (or a gap, for shared groups) at each new group, with a heading row and one row per action: name, three bind buttons (click to listen, right-click to clear), reset.",
+   "why": "Built from Keybinds' table, so new actions appear here automatically; columns flow so the page fits any window.",
+   "change": "Actions must be listed grouped together in `ACTIONS`. `_fit_controls` and `_fit` tell heading rows from action rows by whether child 1 is a Button - keep that shape."
+  },
+  "func _sync_controls": {
+   "hash": "9bb4d1a2dfe1",
+   "role": "Shows every binding as it is now, marking clashes red and the slot listening as \"press...\".",
+   "how": "Updates the gamepad name, each button's text from `Keybinds.binds` and its colour from `Keybinds.clashes`, the hint, then refits widths.",
+   "why": "Bindings change by clicks, resets and listening; one redraw keeps them all honest.",
+   "change": "Call it after any change to Keybinds made from this page."
+  },
+  "func _fit_controls": {
+   "hash": "c3b2937729fc",
+   "role": "Fits the Controls page to its text: every binding button as wide as the longest binding, every name column the same width (long names wrap).",
+   "how": "Measures the widest binding text (and \"press...\") with the theme font; merges any group split across two columns back together; then measures names, capped near 15 letters, and sets widths so buttons line up down the page.",
+   "why": "Text size and bindings change widths; fixed widths clipped names or pushed the panel off screen. The merge heals pages built before groups were ordered.",
+   "change": "Run after any bindings or text-size change. It relies on the row shapes `_build_controls` makes."
+  },
+  "func _start_listen": {
+   "hash": "c33dfec953be",
+   "role": "Begins rebinding one slot of an action.",
+   "how": "Records the action and slot, tells you what to press, and redraws so it shows \"press...\".",
+   "why": "`_input` then sends the next event to `_listen` before the GUI sees it.",
+   "change": "Slot 2 asks for a pad input; 0 and 1 for keys or mouse buttons."
+  },
+  "func _listen": {
+   "hash": "80a5102c2404",
+   "role": "Takes the input pressed while listening and makes it the binding.",
+   "how": "Esc cancels; mouse moves are ignored; inputs of the wrong kind for the slot are swallowed; otherwise `Keybinds.spec_of` describes it and it is set unless another action already uses it (then it says which).",
+   "why": "Refusing clashes keeps two actions from sharing a key silently.",
+   "change": "Returns true when it used the event. To allow shared keys across groups, change `Keybinds.clashes`, not this."
+  },
+  "const SETTINGS_TABS": {
+   "hash": "50e7b49a0f7e",
+   "role": "The settings' tabs, in order: Display, Text, Sound, Controls, Game.",
+   "change": "Indices are fixed elsewhere: `_tabify_settings` fills pages 0-4 by them, `show_settings_tab` syncs Controls at 3. Add a tab at the end and give it a page and a tooltip."
+  },
+  "var settings_tab": {
+   "hash": "ce5ff0361fbd",
+   "role": "The open tab and the tabs' widgets: bar, pages, the two scroll areas, and the Game tab's controls (autosave and day length).",
+   "change": "Built by `_tabify_settings` and `_build_game_settings`; null until then, which `_sync_game_settings` checks."
+  },
+  "func _build_game_settings": {
+   "hash": "eb2f40b39212",
+   "role": "Builds the GAME tab: autosave interval, autosave on events (docking, arriving, landing), and day length.",
+   "how": "Option buttons and a switch from `Settings.AUTOSAVE_CHOICES` and `Settings.DAY_LENGTHS`, each saving its value as it changes, plus a hint line.",
+   "why": "These are game rules, not display, so they get their own tab.",
+   "change": "A new game option: a row here and a line in `_sync_game_settings`."
+  },
+  "func _sync_game_settings": {
+   "hash": "a42b1f4f4005",
+   "role": "Shows the current autosave and day-length settings in the Game tab.",
+   "how": "Selects the matching option indices and sets the switch without signals.",
+   "why": "Settings may change between openings (defaults restored).",
+   "change": "Keep in step with `_build_game_settings`."
+  },
+  "func _tabify_settings": {
+   "hash": "7cb1d48197d8",
+   "role": "Turns the long settings column into tabs, each in a scroll area: Display, Text, Sound, Controls, Game.",
+   "how": "Moves each row built so far into a page, switching page at the TEXT SIZE and SOUND headings (which it removes), adds the Controls and Game pages, a tab bar, and a scroll container; wraps the CRT page in a scroll too.",
+   "why": "Tabs keep the panel short enough to fit any window, and the builders stay simple lists of rows.",
+   "change": "Relies on the heading texts and on the Heading, footer and Back rows staying out of the pages. Tab tooltips are listed here in tab order."
+  },
+  "func show_settings_tab": {
+   "hash": "9aae07a8f2ef",
+   "role": "Shows one settings tab.",
+   "how": "Builds if lazy, selects the tab, shows only its page, stops any listening, syncs Controls if it's the Controls tab, and refits next frame.",
+   "why": "Pages differ in height, so the panel is refitted each time.",
+   "change": "Tab indices follow `SETTINGS_TABS`."
+  },
+  "func cycle_tab": {
+   "hash": "9efee7805c9a",
+   "role": "Next or previous settings tab, from Q/E or the pad's shoulder buttons.",
+   "how": "Called by Keybinds for registered menus; wraps around, only while settings show.",
+   "why": "Lets gamepad players reach every tab.",
+   "change": "The key actions are `menu_tab_prev` / `menu_tab_next` in Keybinds."
+  },
+  "func _fit": {
+   "hash": "21f3bc10f05a",
+   "role": "Sizes the settings and CRT scroll areas so the panel always fits the window, at one width and height for every tab.",
+   "how": "Takes the widest page (and the widest key group) capped by the window, and the tallest page (counting the Controls groups stacked) capped by the window less the layout's chrome; hides the title while a panel shows. It also heals old pages and keeps the fullscreen switch in step.",
+   "why": "One size for all tabs stops the panel jumping; the caps mean big text or a small window gives a scroll bar instead of an unreachable panel.",
+   "change": "Called on tab changes, window and display changes, and Controls resizes. Change margins (48, 14, 80) here; keep the self-healing parts for menus built by older code during live reload."
+  }
+ }
+}

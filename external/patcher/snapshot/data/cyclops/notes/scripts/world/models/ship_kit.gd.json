@@ -1,0 +1,385 @@
+{
+ "file": {
+  "role": "The ships' construction kit: the pieces every ship is made of - a lofted fuselage, plates, wings, engines, landing legs, the stern door and ramp. EmpireHulls (every empire's ship) and MinoanShip (yours) write their designs in its words; `finish` hands the result to the game, ShipRig poses the moving parts.",
+  "principles": "- Plain data only (mesh arrays, Transforms, Dictionaries): everything here runs on worker threads.\n- Built in metres at the ship's true size: a door is a door on any ship; only the hull and how much it carries grow.\n- Everything set on the skin asks the fuselage's `Hull` where the skin is (`pt`, `nrm`, `hw_at`), so fittings follow any shape.\n- Moving parts are separate meshes on pivots with data saying how they move (`moves`), posed by `pose` / `frames` - never animated here.",
+  "change": "- A new kind of fitting: write a static function taking the `Design` (and the `Hull` if it sits on the skin), drawing into `d.core` with EmpireKit zones.\n- Keep part names stable (\"Leg...\", \"Door\", \"Ramp\", \"Ram\", \"Radar\"): `finish`, ShipRig and the tests look them up.\n- Changes reach every hull at once: look in Morpheas (the hulls entry) or `tools/ship_sheet.gd`; tests/test_ships.gd checks doors, ramps and legs."
+ },
+ "blocks": {
+  "const RING": {
+   "hash": "682dd399c0f4",
+   "role": "`RING` is how many points go round a smooth fuselage; `RAMP_SLOPE` the steepest a boarding ramp may be (radians, about 25 degrees).",
+   "change": "More `RING` points mean rounder hulls and more triangles on every ship; EmpireHulls' paint functions are given `RING` too. `RAMP_SLOPE` is checked by tests/test_ships.gd - lower it and ramps grow a sliding extension sooner."
+  },
+  "class Hull": {
+   "hash": "23669121dce3",
+   "role": "The fuselage's skin as something you can ask: where is it, which way does it face, how wide and tall is it at a given z. Every fitting placed on a ship asks it.",
+   "how": "Keeps the list of stations (cross-sections in metres) that `fuselage` lofted; its functions interpolate between them.",
+   "why": "Plates, windows, legs and roundels sit exactly on the skin whatever shape a designer gives it, without each fitting doing its own geometry.",
+   "change": "Add a query here when a new fitting needs to know something about the skin; keep it pure maths (it runs on workers)."
+  },
+  "Hull.func sec": {
+   "hash": "396f334c198d",
+   "role": "The cross-section at any `z` along the ship.",
+   "how": "Finds the two stations either side and blends every number between them; beyond the ends it returns the end station.",
+   "why": "Every other query starts from a section, so this is what makes the skin continuous between stations.",
+   "change": "Keep the keys in step with `stations` (`hw`, `top`, `bot`, `mid`, `et`, `eb`)."
+  },
+  "Hull.func at": {
+   "hash": "b5635e5d0c57",
+   "role": "A point on a cross-section, `t` of the way round it (0 the top, 0.25 the right flank, 0.5 the keel).",
+   "how": "A superellipse: sine and cosine raised to `2 / e`, with separate squareness (`et`, `eb`) and heights above and below `mid`.",
+   "why": "One formula gives round, egg-shaped or boxy hulls from a few numbers, so empires can look different with the same code.",
+   "change": "Static and used by `fuselage` for the mesh itself: changing it changes every hull's shape. `t_at` and `hw_at` invert it - keep them in step."
+  },
+  "Hull.func pt": {
+   "hash": "672231418407",
+   "role": "The skin's point at `z` along the ship and `t` round it.",
+   "how": "`at` on the section `sec` gives at `z`.",
+   "why": "The one call every fitting uses to stand on the skin.",
+   "change": "Leave as is; change the shape in `at` or `stations`."
+  },
+  "Hull.func nrm": {
+   "hash": "bd329507cbd4",
+   "role": "Which way the skin faces at a point (outward).",
+   "how": "Takes two small steps round and along the skin and crosses them; flips it if it points into the hull's middle line.",
+   "why": "Plates, bands and roundels are lifted along it, so they sit proud of the skin rather than through it.",
+   "change": "The step sizes (`e`, `dz`) trade accuracy for smoothness; too small and sharp hull ends give noisy normals."
+  },
+  "Hull.func top": {
+   "hash": "26fae2ba216d",
+   "role": "The skin's top height at `z`.",
+   "how": "Reads it from `sec`.",
+   "why": "Designs use it to set things on the spine (masts, domes, guns).",
+   "change": "In metres, the ship's own space."
+  },
+  "Hull.func bot": {
+   "hash": "2acaf3ffb250",
+   "role": "The skin's lowest height (the keel) at `z`.",
+   "how": "Reads it from `sec`.",
+   "why": "Designs hang things under the belly from it.",
+   "change": "In metres; for the whole ship's lowest point use `keel`."
+  },
+  "Hull.func hw": {
+   "hash": "8aa43b78f979",
+   "role": "The skin's half width at `z` (its widest line).",
+   "how": "Reads it from `sec`.",
+   "why": "Designs put wings, pylons and cargo racks against the flanks with it.",
+   "change": "In metres; for the width at a given height use `hw_at`."
+  },
+  "Hull.func hw_at": {
+   "hash": "4da67da9a39f",
+   "role": "How wide the skin is at a given height - e.g. where the belly is at a leg's x.",
+   "how": "Inverts the superellipse of `at`: from the height's fraction of the half span it works out the matching sideways reach.",
+   "why": "`leg` uses it to find the belly under a leg set off-centre, so its bay sits on the skin.",
+   "change": "Must stay the exact inverse of `at`; change both together."
+  },
+  "Hull.func t_at": {
+   "hash": "170b54291b75",
+   "role": "Where round the section the right flank reaches a given height (the left is `1 - t`).",
+   "how": "Inverts `at`'s vertical part and turns the angle into a fraction of a turn.",
+   "why": "`windows` uses it to put a row of windows at one height along a hull whose shape changes.",
+   "change": "Keep in step with `at` and `hw_at`."
+  },
+  "Hull.func z0": {
+   "hash": "eebe9bd9dbe8",
+   "role": "Where the fuselage starts (its nose, the most negative z).",
+   "how": "The first station's z.",
+   "why": "Designs fit things relative to the hull's ends.",
+   "change": "Metres; -z is forward."
+  },
+  "Hull.func z1": {
+   "hash": "c6f68d8f1134",
+   "role": "Where the fuselage ends (its stern, where the transom and door are).",
+   "how": "The last station's z.",
+   "why": "The ramp and engines are placed against it.",
+   "change": "Metres; +z is aft."
+  },
+  "Hull.func keel": {
+   "hash": "d51f2ffa00e7",
+   "role": "The lowest point of the whole fuselage.",
+   "how": "The minimum `bot` over every station.",
+   "why": "EmpireHulls sets `lay.ground` (where the landing feet touch) a little below it.",
+   "change": "If something hangs lower than the keel (a pod, a gun), the design must lower `lay.ground` itself."
+  },
+  "class Design": {
+   "hash": "313a7490e40c",
+   "role": "One ship being built: its size, empire and variant, the meshes being drawn into, its moving parts and its layout.",
+   "how": "`core` collects the painted body, `glass` the canopies, `shell` the bare fuselage skin, `parts` the moving pieces, `lay` engines, legs, ground height and door.",
+   "why": "Every kit function takes a Design, so pieces just add themselves; `finish` turns it into what the game uses.",
+   "change": "A new kind of layout info goes in `lay` - and must be read by whoever needs it (ShipRig, CosmosNpcInterior). `shell` feeds the interior fitting; don't put fittings in it."
+  },
+  "Design.func part": {
+   "hash": "a33a483393f7",
+   "role": "Starts a moving part: a pivot, how it moves and two meshes to draw into.",
+   "how": "Appends a dictionary: `m` holds what is hidden at rest (a leg), `skin` what shows at rest (a bay door); `moves` lists [channel, from, to, kind, value].",
+   "why": "Moving bits are separate meshes posed each frame by ShipRig; the rest of the ship stays one merged mesh.",
+   "change": "The name matters: \"Leg...\" parts are left out of the landed solid in `finish`. `parent` is an index into `parts` - parent before child."
+  },
+  "Design.func u": {
+   "hash": "65e80214b8bc",
+   "role": "Unit space to metres: a fraction of the half length times `S`.",
+   "how": "Multiplies by `S`.",
+   "why": "Designs written in units fit any ship size.",
+   "change": "Use it in designs; kit functions themselves take metres."
+  },
+  "func stations": {
+   "hash": "f4ec409a3ca8",
+   "role": "Turns a designer's few cross-sections (in unit space) into many stations in metres - the smooth line the skin follows.",
+   "how": "Fills defaults (`mid`, squareness 2.6), gives each number a slope (zero where it turns, so no overshoot), then cubic Hermite curves between sections; `cuts` insert a station exactly where a canopy or band ends.",
+   "why": "A smooth hull from five or six numbers per section; the no-overshoot rule stops bulges past the shapes the designer drew.",
+   "change": "`step` sets how dense the stations are (fraction of `S`, at most 10 per gap). Add a cut for any paint edge that must be crisp along the ship."
+  },
+  "func fuselage": {
+   "hash": "d10b58164e34",
+   "role": "Makes the ship's main body: the lofted skin, painted by zone, the nose closed and the stern's transom with its doorway.",
+   "how": "Rings of `RING` points at every station, smooth normals, and a quad per cell whose zone comes from `zone_of` (-1 a hole, -2 glass). Also records the bare skin in `d.shell`. The transom is fanned around a rectangle where the door goes.",
+   "why": "The one piece every design starts from; the returned `Hull` is what everything else stands on.",
+   "change": "Paint schemes are the caller's `zone_of`, not here. The \"door\" option must match the `ramp` call's width, height and sill, or the door won't fit its opening."
+  },
+  "func frame": {
+   "hash": "62810bbb9fa9",
+   "role": "A local frame on the skin: x round it, y out of it, z along the ship - for setting boxes and discs flat on the hull.",
+   "how": "The normal from `Hull.nrm`, the along-direction made perpendicular to it, and their cross product.",
+   "why": "Lets fittings be drawn as simple shapes in a local frame yet follow the curve of any hull.",
+   "change": "`lift` moves the frame out along the normal; used by strips, windows, vents and the rest."
+  },
+  "func plates": {
+   "hash": "f949a61cccda",
+   "role": "Armour plating: a grid of raised plates following the skin, with seams between them.",
+   "how": "Each plate is a small grid of skin points lifted along their normals, with its edges closed back down to the skin; `zone` may be a function to paint or skip plates.",
+   "why": "Plates give a hull the panelled, armoured look of the reference art while staying on any shape.",
+   "change": "`gap` widens the seams, `lift` raises the plates. Each plate is up to 4 x 5 cells: many plates on many ships add triangles fast."
+  },
+  "func band": {
+   "hash": "ecb595826c4b",
+   "role": "A painted ring or collar round the hull (or part of the way round, mirrored).",
+   "how": "Quads over the skin lifted by `lift`, closed at their fore, aft and side edges.",
+   "why": "Rings of colour are a key part of each empire's livery.",
+   "change": "Ends in z must lie on the hull; with `t0..t1` less than all round it is drawn on both flanks."
+  },
+  "func strip": {
+   "hash": "17219fa1a820",
+   "role": "A line along the hull - a paint stripe, or dashed into a row of lamps.",
+   "how": "Thin boxes laid along the skin at `t`, each turned to follow the line, with the lamp's tone and flash in the vertex colour.",
+   "why": "Running lights and pinstripes that follow the hull's curve.",
+   "change": "`fill` below 1 makes dashes; `tone` and `flash` set the lamps' colour and blink (read by empire.gdshader)."
+  },
+  "func _box_col": {
+   "hash": "07ad0fb1e423",
+   "role": "A box whose every face carries a given vertex colour as is - for lamps that flash.",
+   "how": "Recovers the zone from the colour's red channel and passes the green (flash) on to each quad.",
+   "why": "The Mesher's own box can't carry a flash value; lamps need it.",
+   "change": "Relies on Mesher's colour packing (zone / 16 in red, flash in green, tone in blue) - keep in step with EmpireKit.Mesher._c."
+  },
+  "func windows": {
+   "hash": "ca83913d7c91",
+   "role": "Rows of lit windows down both flanks at one height.",
+   "how": "Along z it finds where the skin is at height `y` (`t_at`) and sets a lit pane in an iron frame there; skips where the hull is too low or too high.",
+   "why": "Lit windows give big ships scale and life.",
+   "change": "`pitch` is the spacing in metres; `zone` LAMP makes them glow."
+  },
+  "func roundel": {
+   "hash": "c28a11e640f4",
+   "role": "The empire's emblem: a disc on the skin with a gold rim.",
+   "how": "Sinks the rim as deep as the skin curves away beneath it, so its edge never floats; the disc carries the ROUNDEL zone the shader draws the emblem on.",
+   "why": "Each empire's mark on its ships, part of keeping the empires' looks.",
+   "change": "The emblem picture comes from EmpireKit / the shader, not here; `r` is in metres."
+  },
+  "func _nearest": {
+   "hash": "826d0823fab7",
+   "role": "Roughly the skin's point nearest a given point.",
+   "how": "At the point's z, the skin in its direction from the section's middle.",
+   "why": "`roundel` uses it to see how far the skin curves away under the disc.",
+   "change": "Approximate; fine for small fittings, not for collision."
+  },
+  "func vent": {
+   "hash": "0ab69bf8fd90",
+   "role": "A vent: a dark grille with steel louvres on the skin.",
+   "how": "A box in a skin frame with tilted slats across it.",
+   "why": "Small surface detail that makes a hull read as machinery.",
+   "change": "`w` runs along the ship, `ht` round it; mirrored by default."
+  },
+  "func rcs": {
+   "hash": "3c61f842b6ac",
+   "role": "A manoeuvring thruster block with four small nozzles.",
+   "how": "A box in a skin frame with four cones pointing out in four directions.",
+   "why": "Detail that says the ship can steer; matches the reference sheets.",
+   "change": "`s` is the block's size in metres; mirrored by default."
+  },
+  "func hatch": {
+   "hash": "a5b46ccc7f09",
+   "role": "A hatch on the skin: a raised panel with hinges and a handle.",
+   "how": "Boxes in a skin frame.",
+   "why": "Used by EmpireHulls and your ship as a dorsal hatch.",
+   "change": "Decoration only - the walk-in door is the stern's `ramp`."
+  },
+  "func blade": {
+   "hash": "32ceb2634da6",
+   "role": "Any flat aerodynamic piece - a wing, fin, scythe or pylon - along a path.",
+   "how": "Each path point becomes a six-point lens section (flat top and bottom, bevelled edges); sections are joined with smooth normals and the ends capped. An optional `inlay` sets a panel on top and bottom.",
+   "why": "One function makes every wing shape; `wing` and `arc` just make paths for it.",
+   "change": "`flat` is how much of the chord is flat; the path's half-chord vector sets its width and the direction it lies in."
+  },
+  "func _face_n": {
+   "hash": "60b83c544c56",
+   "role": "A smooth normal for one face of a blade.",
+   "how": "Crosses the face's edge with the direction along the blade, pointing it away from the middle.",
+   "why": "Keeps blades shaded smoothly along their length.",
+   "change": "Used only by `blade`."
+  },
+  "func wing": {
+   "hash": "a597c6bca39d",
+   "role": "A straight wing's path from its root's leading and trailing edges to its tip's.",
+   "how": "Blends the two edges and the thickness over `n` steps.",
+   "why": "Swept, tapered wings from four points.",
+   "change": "Feed the result to `blade`; `mirrored` gives the other side."
+  },
+  "func arc": {
+   "hash": "47b6aff880ee",
+   "role": "A curved blade's path: a scythe, a crescent, an axe head.",
+   "how": "Points round a circle in the plane of `ax` and `az`, the width tapering to the tip (or widest in the middle if `sym`).",
+   "why": "Some empires' ships have curved blades in their reference art.",
+   "change": "`pw` shapes the taper; feed the result to `blade`."
+  },
+  "func mirrored": {
+   "hash": "007048b0c222",
+   "role": "A path flipped to the ship's other side.",
+   "how": "Negates x of each point and half chord.",
+   "why": "Designs draw one wing and mirror it.",
+   "change": "Pure data: works for any blade path."
+  },
+  "func moved": {
+   "hash": "e431fc50b33d",
+   "role": "A path moved by a transform.",
+   "how": "Transforms each point and rotates each half chord.",
+   "why": "EmpireHulls uses it to tilt or move a wing before building it.",
+   "change": "Thickness is left as is - scale through the path's numbers instead."
+  },
+  "func lathe": {
+   "hash": "c392343493cb",
+   "role": "A turned shape round an axis along z: engines, nozzles, throats.",
+   "how": "A profile of [z, radius, zone] spun round in `seg` steps, with normals from the profile's slope.",
+   "why": "Engines are round; one profile list describes intake, cowl and nozzle in one go.",
+   "change": "Profile order sets which way faces point (outward on the right, going along +z); `tone` colours its lamps."
+  },
+  "func nacelle": {
+   "hash": "76ef0d2b5d46",
+   "role": "A complete engine: intake spike, cowl with bands, radiator fins, nozzle petals and a lit throat - and its place for the glow.",
+   "how": "Two lathe profiles in fractions of its length and radius, boxes for petals and fins; it notes [x, y, z, r] in `lay.engines`.",
+   "why": "The game reads `lay.engines` to put the engine glows and trails, so every nacelle drawn is also a working engine.",
+   "change": "The profile numbers are fractions of `L` and `r` - change shape there. Engines drawn some other way must add themselves to `lay.engines` too."
+  },
+  "func pylon": {
+   "hash": "bac2c96178a6",
+   "role": "A short blade joining the hull to an engine or pod.",
+   "how": "A three-point `blade` path from `a` to `b`, narrowing a little.",
+   "why": "Engines held out from the hull need visible support.",
+   "change": "Chord lies along z; thickness `t`."
+  },
+  "func dome": {
+   "hash": "d2ad68ca2fd3",
+   "role": "Half a ball: a sensor blister, a turret cap, a landing foot's ball.",
+   "how": "Five rings of quads from the rim to the top along `up`; `squash` flattens it.",
+   "why": "A common rounded fitting.",
+   "change": "`seg` sets roundness; keep it low on small things."
+  },
+  "func mast": {
+   "hash": "57b26185c7ef",
+   "role": "An antenna with a lamp at its tip.",
+   "how": "Two tapered cylinders and a `lamp`.",
+   "why": "Masts with navigation lights give ships their silhouette and blinking lights.",
+   "change": "`tone` sets the lamp's colour, `flash` its blink."
+  },
+  "func lamp": {
+   "hash": "3ab78f0c8b30",
+   "role": "A small glowing block.",
+   "how": "A `_box_col` with the LAMP zone, its tone and flash.",
+   "why": "Navigation and landing lights.",
+   "change": "Tone and flash are read by empire.gdshader."
+  },
+  "func gun": {
+   "hash": "06e8404bfb88",
+   "role": "A gun turret: housing and a barrel pointing forward.",
+   "how": "Boxes and cylinders along -z.",
+   "why": "Patrols and raiders look armed.",
+   "change": "Visual only; the game's weapons fire from elsewhere."
+  },
+  "func radar": {
+   "hash": "86f43095dc67",
+   "role": "A turning radar dish on a post.",
+   "how": "The post goes in the body; the dish is a part with a \"time\" spin move, so ShipRig turns it.",
+   "why": "An example of a part that moves all the time, not only when landing.",
+   "change": "The spin vector's length is its speed in rad/s."
+  },
+  "func containers": {
+   "hash": "db3b28c3e928",
+   "role": "Cargo containers racked along a flank, with posts between.",
+   "how": "Boxes in rows and columns, zones taken in turn, each with end bands and a lamp.",
+   "why": "Haulers show their cargo, as in the reference art.",
+   "change": "`at` is the first container's inner lower fore corner and `sx` the side; the size is in metres."
+  },
+  "func leg": {
+   "hash": "28980461cac9",
+   "role": "A landing leg that folds into a bay in the belly, with its bay door and a pad that stands on the ground.",
+   "how": "Finds the belly under it (a bisection with `hw_at`), makes a \"Leg\" part rotated up into the bay at rest and swung down by the \"gear\" channel, its length reaching `lay.ground`; records its foot in `lay.legs`.",
+   "why": "Ships land standing on their legs at the right height, which the landing code and the walkable deck depend on.",
+   "change": "Set `d.lay.ground` before calling it. `fwd` is which way it folds. The part name must start with \"Leg\" (`finish` relies on it)."
+  },
+  "func ramp": {
+   "hash": "418dd382daab",
+   "role": "The stern's door, which lets down as the boarding ramp - the way you walk in and out of every ship.",
+   "how": "Draws the door frame, then a \"Door\" part hinged at the sill that rotates down to the ground; if too short to keep the slope under `RAMP_SLOPE`, a \"Ramp\" part slides out of it; two \"Ram\" parts push it. The result is recorded in `lay.door`.",
+   "why": "Boarding through doors, never teleporting, is a standing rule; `lay.door` (foot, angle, width) is what the walking code and interiors use.",
+   "change": "Width, height and sill must match the fuselage's \"door\" option. Keep the keys of `lay.door`; tests/test_ships.gd checks the slope and that the ramp reaches the ground."
+  },
+  "func _deck": {
+   "hash": "74b11f5b980b",
+   "role": "The ramp's walked surface: hazard edges, lamps, and treads - or steps for a small ship's stair.",
+   "how": "Boxes along the deck's length at a fixed pitch.",
+   "why": "Makes a ramp read as walkable and lit.",
+   "change": "`pitch` sets tread spacing; the deck lies along +z from 0, y up, in the part's own space."
+  },
+  "func pose": {
+   "hash": "33a561f1c870",
+   "role": "Where a moving part is at a given state (gear down, ramp open, time).",
+   "how": "Applies each move: the channel's value mapped into its from..to range and eased; \"rot\" turns, \"slide\" slides, \"spin\" turns with time, \"ram\" stretches between a fixed point and a point on another part.",
+   "why": "The moves are data, so ShipRig, Morpheas and the tests all pose parts the same way.",
+   "change": "A new kind of move goes in the `match` here. A \"ram\" needs the parts it follows to come earlier in the list."
+  },
+  "func frames": {
+   "hash": "fb4974168cf8",
+   "role": "Every part's frame in the ship's space at a state.",
+   "how": "`pose` each part in order and chain it onto its parent's frame.",
+   "why": "ShipRig calls it every frame a ship is landing; Morpheas and the tests use it for landed previews.",
+   "change": "Parents must come before children in `parts`."
+  },
+  "func joined": {
+   "hash": "d636d7bd498e",
+   "role": "Several mesh arrays merged into one.",
+   "how": "Appends vertices, normals, colours and UVs.",
+   "why": "Fewer surfaces per ship - a frame-rate rule.",
+   "change": "All inputs must carry the same four arrays; add any new array kind here too."
+  },
+  "func placed": {
+   "hash": "ed3699d56112",
+   "role": "Mesh arrays moved by a transform.",
+   "how": "Copies the arrays, transforming vertices and rotating normals.",
+   "why": "Bakes parts at rest into the one flying mesh, and landed parts into the solid.",
+   "change": "Normals use the orthonormalised basis - a scaled transform would need the inverse transpose."
+  },
+  "func _arr": {
+   "hash": "98b6eb470e43",
+   "role": "A Mesher's arrays, or an empty array if nothing was drawn.",
+   "how": "Checks the vertex count first.",
+   "why": "Committing an empty SurfaceTool fails; parts often have an empty mesh.",
+   "change": "Callers check for empty arrays; keep that contract."
+  },
+  "func finish": {
+   "hash": "99841066af59",
+   "role": "Turns a finished Design into what the game takes: the flying mesh, the body, glass, parts, landed solid, its bounds, the shell and the layout.",
+   "how": "Poses the parts at rest and with gear down; bakes visible parts into the flying mesh, and everything but legs into the landed solid.",
+   "why": "A flying ship is one mesh (cheap); a landed one is body plus posed parts. The solid and box are what you walk on and around.",
+   "change": "EmpireHulls and MinoanShip read these keys - rename none without them. Runs on workers: data only."
+  }
+ }
+}

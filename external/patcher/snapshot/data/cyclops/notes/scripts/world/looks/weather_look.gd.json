@@ -1,0 +1,90 @@
+{
+ "file": {
+  "role": "How weather looks round you on a planet: rain, snow, ash and rain splashes as GPU particles in a box over the camera, and lightning bolts as jagged glowing ribbons. CosmosWeatherFx decides when and how much and calls these; Morpheas edits it as the \"Weather\" entry.",
+  "principles": "- Particles only fill a box `BOX` m round the camera; the fog shows the rest, so thousands of drops cost little.\n- The GPU does the motion (GPUParticles3D, world coordinates), so the script does no per-frame work.\n- Materials, the rain streak and the flake texture are made once and shared.\n- A bolt is a fresh small mesh each strike, turned toward the eye like a ribbon.",
+  "change": "- Density and feel: `amount`, `lifetime`, velocities and gravity per kind in `make_particles`; colours in `particle_mat`.\n- A new kind: a `match` case in both functions and a name in `KINDS`; then make CosmosWeatherFx use it.\n- New materials should be warmed (CosmosWarm) so their first use doesn't hitch; check `fps_test.py 3d` after raising amounts."
+ },
+ "blocks": {
+  "const BOX": {
+   "hash": "937cc9dda441",
+   "role": "How far round the camera weather falls (m), and the particle kinds Morpheas can preview.",
+   "change": "CosmosWeatherFx reads `BOX`; a bigger box needs more particles for the same density."
+  },
+  "func build": {
+   "hash": "76820d377e19",
+   "role": "Morpheas's preview: one kind falling, or a lightning bolt.",
+   "how": "Makes a root node with either `make_particles` set emitting, or a bolt mesh from a seeded rng.",
+   "why": "Lets each kind be tuned and seen alone.",
+   "change": "Keep the params key `kind`; the game itself doesn't call this."
+  },
+  "var _mats": {
+   "hash": "605886288c2f",
+   "role": "The cache of particle materials by kind.",
+   "change": "Clear it after changing `particle_mat` live, or old materials stay."
+  },
+  "func make_particles": {
+   "hash": "efc51cf00a99",
+   "role": "The particle emitter for a kind of weather: rain, snow, ash or splash.",
+   "how": "Sets a box emitter and per-kind amount, lifetime, speed, gravity, turbulence and size; rain uses streaks aligned to their fall, snow and ash tumble in turbulence, splashes flick up and fade. Emits in world space with a fixed visibility box, no shadows, not yet emitting.",
+   "why": "World coordinates make drops stay put as you move rather than travelling with you; preprocess fills the air at once instead of a front falling.",
+   "change": "Tune the numbers per kind here. Amount is the GPU cost; snow at 22000 is the biggest."
+  },
+  "func particle_mat": {
+   "hash": "9f9036f54350",
+   "role": "The shared material for a kind's particles.",
+   "how": "Unshaded, alpha, vertex colour; rain is two-sided with a near fade, others are camera-facing soft dots. Fog is off so near particles stay crisp.",
+   "why": "The near fade stops a drop by your eye drawing as a white pole across the screen.",
+   "change": "Colours and alpha live here; a new kind gets a `match` case."
+  },
+  "var _rain_mesh": {
+   "hash": "40a73de8c114",
+   "role": "The shared raindrop streak mesh.",
+   "change": "Made once by `rain_mesh`."
+  },
+  "func rain_mesh": {
+   "hash": "716fb622b571",
+   "role": "A raindrop's streak: two thin strips crossed along Y, 1 m long.",
+   "how": "Twelve vertices in a SurfaceTool.",
+   "why": "Crossed strips look like a streak from any side without billboarding; the particle aligns Y with its fall.",
+   "change": "`w` is the width, `h` half the length."
+  },
+  "var _dot_tex": {
+   "hash": "2c76fa9cf31f",
+   "role": "The shared soft round flake texture.",
+   "change": "Made once by `_dot`."
+  },
+  "func _dot": {
+   "hash": "d30368a89661",
+   "role": "A soft white radial dot for flakes, ash and splashes.",
+   "how": "A 32x32 radial GradientTexture2D, opaque to clear.",
+   "why": "Made in code, no image file to load.",
+   "change": "Size or falloff: the gradient and dimensions."
+  },
+  "var _bolt_mat": {
+   "hash": "13fb19208009",
+   "role": "The shared lightning material.",
+   "change": "Made once by `bolt_mat`."
+  },
+  "func bolt_mat": {
+   "hash": "72ace32911dc",
+   "role": "Lightning's glowing material.",
+   "how": "Unshaded, two-sided, strongly emissive blue-white.",
+   "why": "The emission feeds the glow, so the bolt flares.",
+   "change": "`emission_energy_multiplier` sets the flare."
+  },
+  "func bolt_mesh": {
+   "hash": "712472edc094",
+   "role": "One lightning bolt from top to bottom with one to three branches.",
+   "how": "A main jagged ribbon of 18 segments, then branches off random points heading roughly the same way.",
+   "why": "A new random mesh each strike, so no two bolts look the same.",
+   "change": "Called by CosmosWeatherFx per strike with the camera as `eye`."
+  },
+  "func _bolt_line": {
+   "hash": "1a8b658d3ff8",
+   "role": "One jagged ribbon between two points, turned to the eye and thinning toward its end.",
+   "how": "Jitters points along the line by `jag` of a segment, then makes each segment a quad whose width is across the view.",
+   "why": "Facing the eye keeps a flat ribbon looking solid from any angle.",
+   "change": "`n` segments, `w` width, `jag` how crooked."
+  }
+ }
+}

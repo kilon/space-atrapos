@@ -1,0 +1,51 @@
+{
+ "file": {
+  "role": "Builds the geometry of a dungeon or cave under a planet's ground: rooms, corridors, torches, pillars or boulders, the chest. CosmosDungeon runs it on a worker and then adds the materials, lights, solids and people; Morpheas shows it as the \"Dungeons and caves\" entry.",
+  "principles": "- One plan, two users: the rooms come from CosmosDungeon.layout, the same plan PlanetShape carves out of the ground, so walls always meet the carved rock.\n- Worker-only data: boxes into a CosmosTown.Builder (one mesh, the town shader's slots), a separate glowing flames mesh, a cave's boulders as a raw MultiMesh buffer.\n- Everything by the seed: the layout's own random generator carries on into the dressing, so a dungeon is the same every visit.",
+  "change": "- Sizes (cell, ceiling, wall thickness) live in CosmosDungeon (`CELL`, `H`, `WALL`); room sizes and the tree in its `layout`.\n- Dressing (pillars, rocks, the chest) is in `make`; materials come from CosmosTown slot constants (`STONE`, `WALL`, `HORNS`...).\n- Keep every key of the returned dictionary: CosmosDungeon reads each one.\n- See it in Morpheas (style dungeon / cave, any seed); tests/test_cosmos.gd covers dungeons."
+ },
+ "blocks": {
+  "func build": {
+   "hash": "497198bbe846",
+   "role": "Morpheas's entry point: a dungeon of the chosen style by seed.",
+   "how": "Reads `style` from the params and calls `make`.",
+   "why": "Every look has one `build(seed, params)` so Morpheas can show any of them the same way.",
+   "change": "Add a param here if `make` grows a new option worth trying in Morpheas."
+  },
+  "func make": {
+   "hash": "4d53151b7be4",
+   "role": "Builds the whole dungeon on a worker: its mesh, flames, boulders, solids, walk grid, and the spots the game needs (rooms with depth, start, exit, chest, torch lights).",
+   "how": "Takes the plan from `CosmosDungeon.layout`, lays floor and roof over the grid, then per room: walls with doorways where the tree links it (and west for the entrance), corridors to the east/south neighbours, two torches, and the style's dressing (cave rocks and stalagmites, or four red pillars in big labyrinth rooms). The chest sits on a dais in the deepest room.",
+   "why": "Doing it all in one worker pass gives one mesh (one draw) and keeps the main thread free; the shared layout keeps geometry and carving in step.",
+   "change": "Style options branch on `st`. Draws from `rng` continue the layout's sequence, so adding or reordering draws changes the dressing of every existing dungeon (harmless - nothing is saved). New output keys must be read in CosmosDungeon's build step."
+  },
+  "func _dress": {
+   "hash": "fea64fe5366c",
+   "role": "Would furnish a labyrinth room: jars in the corners, heaps of bones with a skull, a stone bench.",
+   "how": "Picks per corner a jar or bones at random, and a bench half the time, as small boxes.",
+   "why": "Rooms read as lived-in places rather than empty boxes.",
+   "change": "Nothing calls it at present - call it from `make` in the labyrinth branch to bring it back (it relies on the Builder's `_jar`)."
+  },
+  "func _rock": {
+   "hash": "8eb9274236a8",
+   "role": "Adds one boulder's transform to the cave's MultiMesh buffer.",
+   "how": "Appends the 3x4 transform in the row-major order a MultiMesh buffer expects.",
+   "why": "Filling the buffer on the worker lets the game hand it to the MultiMesh in one call - no per-boulder work on the main thread.",
+   "change": "Keep the 12-float layout: CosmosDungeon divides the buffer by 12 for the instance count."
+  },
+  "func _room_wall": {
+   "hash": "3336a1643279",
+   "role": "One side of a room's walls, with a 3 m doorway in the middle if a corridor meets it.",
+   "how": "Works out the wall's box for the side (west and east walls cover the corners), then either places it whole or as two halves either side of the gap.",
+   "why": "Doorways line up with the corridors because both centre on the room's middle.",
+   "change": "`gap` must match `_corridor`'s and the carving's 3 m corridor in CosmosDungeon.boxes_of, or walls block the way."
+  },
+  "func _corridor": {
+   "hash": "439e75f679a5",
+   "role": "The two side walls of a corridor from a room to its east or south neighbour.",
+   "how": "Runs two wall boxes along the room centres' line, from this room's wall to the next one's, 3 m apart.",
+   "why": "Each link is drawn once, from the west/north room, so corridors are never doubled.",
+   "change": "Keep `gap` equal to `_room_wall`'s and to CosmosDungeon.boxes_of's corridor width."
+  }
+ }
+}

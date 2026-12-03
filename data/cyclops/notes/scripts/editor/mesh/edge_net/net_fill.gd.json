@@ -1,0 +1,205 @@
+{
+ "file": {
+  "role": "Part 5 of 7 of EdgeNet, the remesher behind Morpheas's ECurve objects: it lays one face of a baked object out again as quads. `grid_faces` (in edge_net.gd) picks a layout per face and calls the makers here: a grid, rings round a middle grid, a ring-shaped band, or n grids round one pole.",
+  "principles": "- Every layout works the same way: map the face flat (its rim pinned to a shape, the inside by a harmonic map), lay quads in the flat map, then map each new point back onto the surface.\n- Rim points are shared, never moved: neighbouring faces are sampled alike, so their quads meet with no gaps.\n- Each maker returns {} and sets `grid_why` when its layout would be bad (folded, uneven, off the face), so the caller can try the next.\n- Pure static functions on packed arrays, no nodes: safe on a worker thread.",
+  "change": "- The knobs are static vars in net_trace.gd: `uneven_limit`, `phong_amount`, `fill_margin`, `fill_skip_above`, `dome_as_grid`, `fold_fallback_on`.\n- Keep the quad split (`_tri_face` checks plus the longer diagonal) the same in `_face_grid`, `_quads_out` and `_fill_kept_face`.\n- `grid_log`, `last_quality` and `prof` say what each face got and why; tests/test_topology.gd and tests/test_curve_*.gd check the results.\n- See it in Morpheas: bake an ECurve object and look at its quads."
+ },
+ "blocks": {
+  "func _fill_wins": {
+   "hash": "cdf4789010d6",
+   "role": "Decides, for one face, whether the field-aligned fill beats the template grid already made for it.",
+   "how": "Scores the grid with `_local_score`; if it isn't already clean, runs `_fill_kept_face` and compares. On a loss it rolls back the rim points and edge places the fill added.",
+   "why": "Lets the slower general fill replace a template only where it is clearly better, without leaving stray points behind when it isn't.",
+   "change": "`fill_margin` is how much better the fill must be; `fill_skip_above` skips the try for grids already good. Anything the fill adds to `new_of` or `fv_out` must be undone here."
+  },
+  "func _local_score": {
+   "hash": "0fc35d2349df",
+   "role": "Gives one face's layout a quality score, as topo_score would for a whole mesh.",
+   "how": "Copies the face's triangles into their own small mesh, marks its open edges as rim points and asks topo_score.gd for the score; the time goes into `prof`.",
+   "why": "Comparing a fill and a grid needs one yardstick that only looks at that face.",
+   "change": "Topo_score is loaded at run time; if its `score` signature changes, change the call here."
+  },
+  "func _rev": {
+   "hash": "dd4500862933",
+   "role": "Reverses a list of points, keeping a closed loop's first point first.",
+   "how": "Reverses the array; for a loop it moves the old last point back to the front.",
+   "why": "`_loop_pts` walks edge chains both ways round; a loop must start where its chain does or the samples misalign.",
+   "change": "Used only by `_loop_pts`. Keep the closed-loop case, or ring faces get shifted samples."
+  },
+  "func _face_grid": {
+   "hash": "d3385dc9023c",
+   "role": "Lays a four-cornered face out as one even grid of `na` x `nb` quads.",
+   "how": "Pins the rim samples to a rectangle of the grid's proportions, places the inside by a cotangent harmonic map, then finds each grid point's triangle in that map (bucketed) and puts it back on the smooth surface. Each quad is split into two triangles facing the face's way.",
+   "why": "One grid is the cleanest layout a face can have; the checks (too coarse, a point off the face, uneven quads) turn down cases where it would look worse than rings.",
+   "change": "The bucket count `B` only affects speed. `uneven_limit` sets how uneven a grid may be; the rim sample order must match `grid_faces`'s corner indices (`i0`, `na`, `nb`)."
+  },
+  "func _face_rings": {
+   "hash": "25b2a383338b",
+   "role": "Lays out a face with no usable corners (a dome, a round cap) as rings of quads following its rim, round a small middle grid.",
+   "how": "Maps the face onto a disc, evens the radius out by area, sizes the middle grid to the rim's spacing, then cuts each spoke from rim to middle grid at equal surface lengths to make the rings.",
+   "why": "Round faces can't be one grid without squeezed corners; rings keep quads about the rim's spacing and following its shape.",
+   "change": "Needs an even rim count. The ring count comes from spoke length over spacing (`R`); the middle grid's size loop and its 0.8 cap keep it inside the disc."
+  },
+  "func _face_local": {
+   "hash": "9066d7423266",
+   "role": "Works out a face's neighbourhood: which vertices are on its rim and who neighbours whom.",
+   "how": "Counts each edge's triangles; edges used once are rim edges.",
+   "why": "Every map needs the rim pinned and the inside free; this is where that split comes from.",
+   "change": "Used by every layout maker. Edges are keyed with `_pk`, so keep that consistent across the chain."
+  },
+  "func _harmonic": {
+   "hash": "3fe60c151230",
+   "role": "Places a face's inner points flat, each at the plain average of its neighbours.",
+   "how": "Solves the linear system for each axis with conjugate gradients, the rim's places fixed.",
+   "why": "A plain average can't fold inside a convex rim, so it is the safe fallback when cotangent weights fold the map.",
+   "change": "Only called from `_harmonic_cot` when `fold_fallback_on` is set (off by default). The 800-step limit caps time on huge faces."
+  },
+  "func _uv_index": {
+   "hash": "2be2c3c60878",
+   "role": "Buckets a face's triangles by where they sit in its flat map, for quick look-ups.",
+   "how": "Splits the map's box into `B` x `B` cells and lists each triangle in every cell its bounds touch.",
+   "why": "Finding which triangle holds a point would otherwise test every triangle for every new point.",
+   "change": "`lo`/`hi` must cover the map (the disc makers use -1.05..1.05). A larger `B` speeds look-ups on big faces."
+  },
+  "func _spoke": {
+   "hash": "f248d840671e",
+   "role": "Samples a straight line across a face's map and measures its length on the real surface along the way.",
+   "how": "Steps from `a` to `b` in `n` steps, mapping each to the surface with `_uv_at` and summing distances.",
+   "why": "Rings are cut at equal surface lengths, not equal map steps; otherwise rows bunch where the map is squeezed.",
+   "change": "`n` (32 in callers) trades accuracy for speed. Points off the face add no length."
+  },
+  "func _uv_nearest": {
+   "hash": "1db9ec0b0d21",
+   "role": "Finds which of some candidate triangles a flat point lies in, or the nearest one.",
+   "how": "Computes the point's barycentric weights in each triangle and keeps the one it is least outside.",
+   "why": "Grid points near the rim can fall just outside every triangle through rounding; the nearest still gives a sensible point.",
+   "change": "Callers decide how far outside is too far (`_uv_at` allows 0.05)."
+  },
+  "func _uv_at": {
+   "hash": "bac2d8a84336",
+   "role": "Turns a place in a face's flat map into a point on the face's surface.",
+   "how": "Looks up the bucket, finds the triangle with `_uv_nearest`, clamps the weights and calls `_on_surface`.",
+   "why": "The one bridge from map back to model used by rings, annulus and n-gon layouts; [] tells them a point fell off.",
+   "change": "The 0.05 outside tolerance decides when a layout is rejected; tighten it with care, or faces fall back to rings."
+  },
+  "func _on_surface": {
+   "hash": "ebc7a253c8d9",
+   "role": "Places a new point on the smooth surface a face's normals describe, rather than on its flat facets.",
+   "how": "Phong tessellation: the flat point is projected to each corner's tangent plane and blended, by `phong_amount`; skipped where corner normals differ over 35 degrees.",
+   "why": "A fine grid over a coarse face would otherwise show the old facets as creases.",
+   "change": "`phong_amount` (net_trace.gd) sets how far; 0 is flat. The 35-degree limit stops bulges at bends inside a face."
+  },
+  "func _face_normals": {
+   "hash": "90b67d923513",
+   "role": "Gives each vertex of a face a normal from that face's own triangles only.",
+   "how": "Sums triangle normals weighted by the angle at each corner, then normalises.",
+   "why": "Smooth across the face, but the face's edges stay sharp because neighbours' triangles are left out.",
+   "change": "Feeds `_on_surface`. Keep the winding the same as `_tri_face`'s, or normals flip."
+  },
+  "func _quads_out": {
+   "hash": "c7b4c5307909",
+   "role": "Turns a laid-out set of quads into triangles that face the way the surface does, or rejects a folded layout.",
+   "how": "Checks a sample of quads against the nearest original triangle to choose the winding; if over a tenth disagree it returns {}. Each quad is split along the longer diagonal whose two triangles both face its way.",
+   "why": "A layout that turns over in places would make inside-out patches; the diagonal choice keeps dented quads from flipping a triangle.",
+   "change": "Shared by rings, annulus and n-gon layouts. The 1-in-10 fold limit and the 200-quad sample are the knobs."
+  },
+  "func _tri_face": {
+   "hash": "d62da2a874fe",
+   "role": "Gives a triangle's facing as the mesh draws it.",
+   "how": "A cross product in Godot's winding order (front faces wind the other way round from the usual maths).",
+   "why": "All the flip and split checks use it, so they agree with what is drawn.",
+   "change": "Change the winding here only together with every caller's sign checks."
+  },
+  "func _walk_loop": {
+   "hash": "a3bdfe76a9b4",
+   "role": "Breaks a face's rim loop into the edge chains (segments) it runs along, in order.",
+   "how": "Starts at a junction and steps chain by chain, noting each one's direction; a loop with no junction must be one closed chain.",
+   "why": "Rim samples come per chain, so the face's samples can only be gathered by knowing which chains make its rim.",
+   "change": "Called by `grid_faces`. On failure it sets `grid_why` and `no_chain_side` for debugging."
+  },
+  "func _loop_pts": {
+   "hash": "be7e26e56613",
+   "role": "Lists a rim loop's sample points in order, each once.",
+   "how": "Joins each chain's samples (reversed if run backwards), dropping the shared end point between open chains.",
+   "why": "Every layout maker expects one ordered list of rim samples; duplicates would make zero-length sides.",
+   "change": "Called by `grid_faces`. Keep it in step with how `_walk_loop` reports direction."
+  },
+  "func _face_annulus": {
+   "hash": "59f85cf2e8f4",
+   "role": "Lays out a band-shaped face between two loops (a tube's wall, a ring) as rows of quads running round it.",
+   "how": "Pairs each sample of loop A with one on loop B (the offset and direction that don't twist), maps the face onto a flat ring, and cuts each join at equal surface lengths into rows.",
+   "why": "Bands are common on lofted parts; rows that follow both loops give clean edge rings.",
+   "change": "Both loops must have the same sample count, so the caller balances edge counts first. `rho` is the inner radius in the map."
+  },
+  "func cc_spokes": {
+   "hash": "7f219bc4de47",
+   "role": "Solves how an n-sided face splits into n grids round one pole: how many edges each spoke cuts off each side.",
+   "how": "Solves the small linear system side[i] = s[i-1] + s[i+1] exactly; for four sides it uses the middles. Returns [] unless every answer is a whole number of at least 1.",
+   "why": "Only side counts with whole answers can be laid out round one pole, so `grid_faces` and `_plan_corners` use this to pick plans.",
+   "change": "Public (tests/test_topology.gd checks it); `as_float` returns the raw solution for balancing counts. Multiples of four sides other than four aren't solved."
+  },
+  "func _face_cc": {
+   "hash": "e648290275fa",
+   "role": "Lays out a face of 3 to 6 corners as that many grids meeting at one pole in the middle.",
+   "how": "Maps the face onto a flat polygon of its own proportions (`_flat_polygon`), places each grid by bilinear blending between a corner, two side split points and the middle, and maps the points back; points shared by two grids are made once.",
+   "why": "Triangular or five-sided faces can't be one grid; one pole is the cleanest quad layout for them.",
+   "change": "Side counts must solve in `cc_spokes`. Point keys (\"o\", \"s..\", \"r..\") must stay unique, or grids won't share edges."
+  },
+  "func _harmonic_cot": {
+   "hash": "6e210e81d277",
+   "role": "Maps a face's inside flat so its angles survive: the core of every layout.",
+   "how": "Builds cotangent weights per edge (floored to stay positive), then solves for each axis with conjugate gradients from a first guess. If the map still folds and `fold_fallback_on` is set, it redoes it with `_harmonic`.",
+   "why": "Plain averages warp unevenly triangulated faces; cotangent weights keep a flat patch exactly flat, so grids come back even.",
+   "change": "The step count grows with face size for long thin faces. Note the doc comment above `_plan_corners` sits inside this function's tail by mistake."
+  },
+  "func _plan_corners": {
+   "hash": "02a9162acdac",
+   "role": "Picks which rim samples a face's corners should be: four for one grid, or 3, 5 or 6 for grids round a pole.",
+   "how": "Starts from sharp turns over 50 degrees, then tries adding corners or placing four opposite one another, scoring each plan (dropped sharp corners, poles, uneven or non-square quads, corners on straight stretches). A round, cornerless face gets [] (rings).",
+   "why": "The corners decide everything about a face's layout; scoring many plans finds ones with few poles and square quads.",
+   "change": "Weights (1.5, 0.9, 0.8, the pole costs) are the tuning; `dome_as_grid` forces four corners on domes. Sample steps (`N / 48`, `N / 28`) bound the search time."
+  },
+  "func _flat_polygon": {
+   "hash": "b19ae4210eb1",
+   "role": "Lays a face's corners out flat with its real side lengths and corner angles.",
+   "how": "Walks the sides by their rim lengths, turning at each corner by its measured turn scaled to a full turn, spreads the closing gap back along the sides, then fits it in the unit square.",
+   "why": "A regular polygon would squash long thin faces into long thin quads; real proportions keep them square.",
+   "change": "Used by `_face_cc`. The map's look-up box (-1.01..1.01) relies on the unit-square fit."
+  },
+  "func _rim_places": {
+   "hash": "3b3540bd7b7b",
+   "role": "Says where each of a face's own rim vertices falls along its new rim samples.",
+   "how": "Finds the face's longest open loop (its outer rim) and hands it to `_loop_places`.",
+   "why": "Pins the old rim points in the right place on the map; a nearest-segment guess left a coarse face's ends empty.",
+   "change": "Holes are ignored here; the annulus maker matches both loops itself with `_loop_places`."
+  },
+  "func _loop_places": {
+   "hash": "3261cb520808",
+   "role": "Matches an old rim loop to a new one by length: each old vertex gets a place between two new samples.",
+   "how": "Finds where sample 0 lands on the old loop and which way sample 1 runs, then walks both loops by fractions of their length.",
+   "why": "Old and new rims differ in point count and spacing; matching by length keeps the map's rim in order, so it can't fold.",
+   "change": "Needs at least 3 points each. The returned {vertex: Vector2(k, fraction)} format is read by `_face_grid`, `_face_cc` and `_face_annulus`."
+  },
+  "func _note_quality": {
+   "hash": "22be7e6a6fa5",
+   "role": "Measures a layout's quads for tuning: mean aspect, slivers and folded quads.",
+   "how": "Counts quads with sides over 3:1, corners under 30 degrees, or halves bent more than 30 degrees.",
+   "why": "`grid_faces` logs it in `grid_log` per face, so bad layouts can be traced to their maker.",
+   "change": "Writes `last_quality` and `last_counts` (net_trace.gd); change the thresholds there only for reporting, they don't change the mesh."
+  },
+  "func _fill_kept_face": {
+   "hash": "c1f2524d5476",
+   "role": "Fills a face no template could lay out with field_remesh's field-aligned quads, keeping its rim samples.",
+   "how": "Gathers the rim points (adding missing ones to `new_of`), looks for a cached fill of the same face and samples, else runs `FR.fill_face`; small faces it can't do go to `_small_fill`. Quads are split like `_quads_out`'s.",
+   "why": "Without it, awkward faces stay as their old triangles; the cache keeps `grid_faces_best`'s repeated rounds fast.",
+   "change": "Results come back in `fill_out_v`/`fill_out_t` (packed arrays are copied, not changed in place). The cache key must include anything that changes the fill."
+  },
+  "func _small_fill": {
+   "hash": "79669d99af5b",
+   "role": "The last resort for a small face: its rim samples cut into flat triangles.",
+   "how": "Gathers the rim loops in sample ids, bridges holes into the outer loop, and clips ears (roundest first) in the face's plane, then winds them the face's way.",
+   "why": "Some small faces can't be filled with quads; this still closes them with no gap to their neighbours.",
+   "change": "Only for faces of 64 triangles or fewer. On failure `small_why` says why; the `guard` caps the ear loop."
+  }
+ }
+}

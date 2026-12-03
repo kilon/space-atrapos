@@ -1,0 +1,460 @@
+{
+ "file": {
+  "role": "Every person on foot in the 3D game who isn't you: pirates guarding camps, town citizens and guards, the landing field's pilots, couriers and wardens, and the skeletons and demons of dungeons and caves. Cosmos (cw_life) spawns them and keeps them in `citizens` / `npcs`; CosmosLandingField and CosmosNpcShip drive the pilots' and wardens' jobs.",
+  "principles": "- One class, many roles: `role` and which setter ran (`setup`, `citizen_of`, `foe_of`, `cave_foe`) decide which branch of `_process` thinks for it.\n- Each lives in a frame of its own - the planet, a town, a dungeon, a ship's insides - and works in that frame's local space (`_tl`, `_dl`), so the turning world carries it.\n- Small state machines by number (`_crew`, `_off`) for multi-step jobs: walk to a ship, up the ramp, along the deck, into the seat.\n- Cheap when far: thinks one frame in three past `LAZY_FAR`, hidden and unanimated past `FAR_TOWN` or out of a dungeon's rooms.",
+  "change": "- Behaviour numbers (sight, speeds, damage, fire rates) are consts at the top or literals in each role's step function.\n- A new role: set it in a setter, then add its branch in `_process` (or `_citizen`) before the generic ones.\n- Models and clips come from Stage3D/CosmosModels: a clip `_play` can't find is silently skipped, so check names in the model's clips.\n- Test on foot: a town (citizens, the landing field), a pirate camp, a dungeon; tests/test_cosmos.gd covers spawning."
+ },
+ "blocks": {
+  "const SIGHT": {
+   "hash": "67487d750bfc",
+   "role": "A pirate's combat numbers: how near you must be before it fights (m), its walk speed (m/s), seconds between shots and the damage per bolt.",
+   "change": "Only the camp pirates (`_process`'s last branch) use these; town guards and the dead have their own numbers in their step functions. Raising `SIGHT` wakes camps from further away."
+  },
+  "var _turn": {
+   "hash": "d78094ceecf7",
+   "role": "Its state: the smooth turner, its frame (`planet`, `town`), the pirate camp, health, facing, timers, clip, label, and who it is (`model_id`, `weapon`, `pid`, `role`) plus a guard's current foe.",
+   "change": "`role` picks its behaviour, `model_id` its model; set both before it enters the tree (`_ready` builds the model from them). `_turn`'s rates decide how unhurried citizens look."
+  },
+  "const WEAPON_HIDE": {
+   "hash": "32364e98f4c7",
+   "role": "Who wears what: each empire's android model (`PEOPLE`), the weapon parts on the Minoan model (`WEAPONS`), which to hide for each weapon carried, and their names for labels.",
+   "change": "Part names match the Blender materials (`MIN_Rifle*` etc.) - renaming them there breaks the hiding. A new empire's android: add its model id to `PEOPLE` and to `weapons_of`."
+  },
+  "func people_id": {
+   "hash": "1cf4cc932020",
+   "role": "Picks which model one of an empire's people wears.",
+   "how": "Unknown empires (independents) borrow a random major empire's; Minoan towns get the palace guard about a third of the time; a model not built yet falls back to the Minoan android.",
+   "why": "Lets towns of every empire fill with people even before each has its own model.",
+   "change": "Static, so the sandbox and landing field can call it too. Give it the town's RNG to keep towns the same each visit."
+  },
+  "func weapons_of": {
+   "hash": "dcdf86eb29be",
+   "role": "The weapons a model can carry.",
+   "how": "The Minoan android carries any of three; the other empires' androids and the guard only the rifle; the rest nothing.",
+   "why": "Keeps citizens from holding a weapon their model has no mesh for.",
+   "change": "Update with every new android model and with `WEAPON_HIDE`."
+  },
+  "func dress": {
+   "hash": "cc6f1fddaa50",
+   "role": "Dresses a freshly made person: merged into one draw, only the chosen weapon shown, and the Minoan android recoloured when it stands in for another empire.",
+   "how": "Builds the list of parts to hide from the weapon, takes the town's wall and accent colours plus the empire colour for the stand-in, and passes all to `CosmosModels.apply`.",
+   "why": "Merging cuts the draw calls of a crowd; recolouring lets one model serve every empire.",
+   "change": "Colours come from `CosmosTown.LOOKS`; change an empire's look there. Empty `weapon` hides all of them."
+  },
+  "var dungeon": {
+   "hash": "eb818ef49310",
+   "role": "Marks one of the dead: the dungeon it belongs to, or `in_cave` for a cave in the ground, and its size (`scale_k`, bigger for demons and the lord).",
+   "change": "Set by `foe_of` / `cave_foe` before `_ready`, which scales the model by `scale_k`; reach, speeds' distances and damage also scale with it."
+  },
+  "func foe_of": {
+   "hash": "6a98ad02a918",
+   "role": "Makes it one of a dungeon's dead.",
+   "how": "Links the dungeon and its planet, then `_as_foe` sets kind, health and size.",
+   "why": "The dungeon gives it a frame to walk in (its rooms) instead of the planet's surface.",
+   "change": "Called by CosmosDungeon as it fills its rooms."
+  },
+  "func cave_foe": {
+   "hash": "165d8fa83dd3",
+   "role": "Makes it one of a cave's dead, on the planet's carved floor.",
+   "how": "Sets `in_cave` and the planet, then `_as_foe`.",
+   "why": "Caves are part of the planet's ground, not a separate frame, so it walks with `_cave_fight`.",
+   "change": "Called by Cosmos when a cave wakes."
+  },
+  "func _as_foe": {
+   "hash": "7ad6174fe6c7",
+   "role": "Sets the stats of a skeleton, demon or demon lord.",
+   "how": "Seeds its RNG, sets role and model to the kind, health (60 / 150 / 600), size and reach, its name and a first attack delay.",
+   "why": "Shared by both kinds of dead so dungeons and caves stay alike.",
+   "change": "Balance the dead here; their damage and speeds are in `_dungeon_fight` / `_cave_fight`."
+  },
+  "func citizen_of": {
+   "hash": "5b9952d7b881",
+   "role": "Makes it one of a town's people: a vendor, courier or pilot by the landing field, or an armed citizen (\"guard\" role) with a model and weapon picked for the town's empire.",
+   "how": "Seeds from the town and seed, then either sets the sandbox role with no weapon, or picks a model (`people_id`) and a weapon it can hold and writes its label.",
+   "why": "Seeded picks mean the same town has the same people every visit.",
+   "change": "The landing field changes `role` to \"captain\" or uses \"warden\" after this. The doc mentions Kilon (`kind` \"kilon\") but no branch handles it now - it becomes a guard."
+  },
+  "func setup": {
+   "hash": "d98ec235cb95",
+   "role": "Makes it a camp pirate.",
+   "how": "Sets planet, camp position (planet-local), seed and first shot delay.",
+   "why": "The default role is already \"pirate\", so only the camp is needed.",
+   "change": "Called by Cosmos (cw_life) when it scatters camps."
+  },
+  "func _ready": {
+   "hash": "3525eba14473",
+   "role": "Builds its body: the model for its id, dressed for its role, its clips looping, and a first pose.",
+   "how": "Instantiates the model (or the player's, or a capsule as last resort), turns it to face forward, scales it, applies CosmosModels or `dress`, loops the walk and idle clips, and plays guard or idle.",
+   "why": "Model work happens once here so `_process` only moves and poses it.",
+   "change": "New looping clips go in the `loop_clips` list. New models must be warmed in CosmosWarm or the first one seen hitches."
+  },
+  "func spin_local": {
+   "hash": "8e47427e85fe",
+   "role": "Says its `facing` is in a town's or dungeon's frame, not the world's.",
+   "how": "True when it has a valid town or dungeon.",
+   "why": "Cosmos turns world-frame things with the planet's spin (`_spin_carry`); these must not be turned twice.",
+   "change": "Anything new with its own frame should report it here."
+  },
+  "func up": {
+   "hash": "37a0a6188a08",
+   "role": "Its up direction: the dungeon's, or away from the planet's centre.",
+   "how": "Reads the dungeon's basis, or normalises its offset from the planet.",
+   "why": "Every aim and placement needs the local up on a round world.",
+   "change": "Ships' insides use their own basis directly; keep this for ground roles."
+  },
+  "func hurt": {
+   "hash": "4dfffb12ff3b",
+   "role": "Takes damage: flinches, and at no health falls and tells Cosmos.",
+   "how": "Subtracts, plays `hit` from the start, and at zero sets `dead`, plays `ko` and calls `cosmos.npc_died`.",
+   "why": "Bolts and your blows call this on anything they hit; Cosmos handles loot, quests and lists.",
+   "change": "Death cleanup (6 s later) is in `_process`. Armour or resistances would go here."
+  },
+  "const LAZY_FAR": {
+   "hash": "5c4b337ea348",
+   "role": "The distance (m) past which it thinks one frame in three.",
+   "change": "Raise it for smoother far crowds at a frame-rate cost; check `fps_test.py 3d` after."
+  },
+  "var _lazy": {
+   "hash": "0e4b563ea231",
+   "role": "The one-in-three counter, the time it has skipped, and whether its animation is being advanced by hand.",
+   "change": "Owned by `_lazy_step`; don't touch elsewhere except where it hands animation back (`_aboard`)."
+  },
+  "func _lazy_step": {
+   "hash": "72005042723c",
+   "role": "Decides whether it thinks this frame, and how much time to think for.",
+   "how": "Far from the focus it returns -1 on two frames in three and switches its animation to manual; otherwise it returns the gathered time (capped 0.15 s) and advances the animation by it.",
+   "why": "Dozens of people in a town each thinking and animating every frame was costly; far away, a third of the rate is unnoticeable.",
+   "change": "Callers must handle -1 (keep position, don't think). The cap stops long jumps after a stall."
+  },
+  "func _process": {
+   "hash": "09f627534a72",
+   "role": "Its brain each frame: routes to the job it is doing (riding, ramp, town life, dungeon, cave), or, as a camp pirate, guards and fights.",
+   "how": "Dead: waits 6 s then frees. Otherwise each job branch returns early; a pirate within `SIGHT` faces you, keeps 14-26 m, strafes and fires wider with distance, else paces its camp. Then it sticks to the ground and out of your builds.",
+   "why": "One entry point keeps the order of priorities in one place: riding beats ramp beats town beats combat.",
+   "change": "A new job is a new early branch. The pirate's distances (14, 26) and spread are literals here. Keep the delta cap."
+  },
+  "const FAR_TOWN": {
+   "hash": "0e4c0cd2babc",
+   "role": "Beyond this distance (m) from the camera a citizen is hidden and its animation stopped.",
+   "change": "It still walks unseen, so lowering it is safe for speed; raise it if people pop in visibly."
+  },
+  "func _citizen": {
+   "hash": "a6dc8b82c70c",
+   "role": "A town person's day: guards fight pirates and beasts (and warned trespassers), pilots walk back to their ships, people near you turn to look, others walk between spots, pausing.",
+   "how": "Works in town space (`_tl`): picks a branch by role and state, moves, is pushed out of buildings by `town.push`, kept inside the town and set on the floor by `floor_top`, then faces its way.",
+   "why": "Town space means the town carries them as the planet turns, and the town's own collision keeps them out of walls cheaply.",
+   "change": "Branch order is the priority. Speeds (1.3 walk, 4.5 run), reach and weapon damage are literals here. Check with many towns loaded: this runs for every citizen."
+  },
+  "func _next_spot": {
+   "hash": "cb86f64ff0c0",
+   "role": "Picks where a citizen walks next: a nearby spot along the streets, not where it stands.",
+   "how": "Samples six random spots and keeps the nearest one over 5 m away.",
+   "why": "Short hops keep people on the streets near where they were instead of crossing the whole town.",
+   "change": "Spots are `town.spots`, made by the town builder. More samples gives shorter walks."
+  },
+  "var ride": {
+   "hash": "59c54256eb8e",
+   "role": "A hired pilot's walk to his ship: the ship, the step (`_crew` 1 ground, 2 ramp and deck, 3 sitting down, 4 seated; 5-9 trespasser steps), his place in its space, his deck path.",
+   "change": "`_crew` numbers are used in `_process`, `_to_ride`, `confront`, `_on_deck` and by CosmosNpcShip via `seated`; renumbering means changing all of them."
+  },
+  "const CREW_SPEED": {
+   "hash": "3bdce4bcbaa1",
+   "role": "The crew's walk and run speeds (m/s); they run when you're already aboard waiting.",
+   "change": "Used for the ramp, the ground and the deck. Faster means shorter waits before take-off."
+  },
+  "func board_ride": {
+   "hash": "9474141ea074",
+   "role": "Hires him onto a ship: he starts walking to it.",
+   "how": "A captain ashore first heads back to his ship's ramp (and only boards from its foot); then he takes the ship, runs after the ships each frame (`process_priority` 4), and starts at step 1.",
+   "why": "Moving after the ships means he's never drawn a frame behind the hull he walks on.",
+   "change": "Called by CosmosNpcShip when a hire begins. The ship lifts off when `seated` is true or after its wait."
+  },
+  "func seated": {
+   "hash": "d9869e19c364",
+   "role": "Says whether he's in the pilot's seat (or at the controls).",
+   "how": "`_crew == 4`.",
+   "why": "The ship waits for this before climbing.",
+   "change": "Keep in step with the `_crew` numbering."
+  },
+  "func drop_ride": {
+   "hash": "a5826d0c4521",
+   "role": "Cancels the ride if he hasn't boarded: he's a townsperson again.",
+   "how": "Only before the ramp (`_crew` 0 or 1): clears ride, step and priority.",
+   "why": "Once aboard he's a child of the ship and leaves with it.",
+   "change": "Called by CosmosNpcShip when it leaves without him."
+  },
+  "func _to_ride": {
+   "hash": "043187f4fd38",
+   "role": "Walks a hired pilot to his ship and into its seat: round the hull to the ramp's foot, up, along the deck, and sits.",
+   "how": "Step 1 works in ship space with `_ground_goal` and waits at the foot until the ramp is down and the insides are made; step 2 walks the deck path; step 3 blends into the seat and turns; 5+ hands over to `_on_deck`.",
+   "why": "Ship space keeps him attached to the ship however the world turns; the steps make boarding look physical (no teleporting through the hull).",
+   "change": "Seat timings (0.8 s) and the hurry rule are here. If the ship's insides change shape, `deck_path` and `_aboard` follow them."
+  },
+  "func _ground_goal": {
+   "hash": "a84df1cad42d",
+   "role": "The next point of his walk round the hull to the ramp's foot.",
+   "how": "From his place in ship space: straight in if behind and in line, else out to the hull's side, back past the stern, then across.",
+   "why": "A few fixed waypoints round a box are enough to never walk through the hull.",
+   "change": "Clearances (2 m to the side, 2.5 m aft) are here; depends on the ship's `_hull_box`."
+  },
+  "func _aboard": {
+   "hash": "c7c98cb3d788",
+   "role": "Steps him aboard at the ramp: from here he belongs to the ship, not the town.",
+   "how": "Leaves the town's citizens, reparents into the ship's insides keeping his place, clamps to the ramp, plans a path to the door and round the seat's left, and restores full-rate animation.",
+   "why": "As a child of the insides he flies with the ship for free.",
+   "change": "The path offsets (0.75 behind the seat, the side clearance) must match `deck_path` and `beside_seat`."
+  },
+  "func _board_own": {
+   "hash": "c4588bca1388",
+   "role": "Sends a landing-field pilot (or a summoned warden) back aboard his own ship from its ramp foot.",
+   "how": "Marks him `_off` 6, makes the ship's insides, and starts the crew walk at step 1.",
+   "why": "Reuses the hired pilot's walk, so boarding looks the same.",
+   "change": "Called from `_citizen` and `_walk_ramp` when he reaches the ramp."
+  },
+  "func _deck_walk": {
+   "hash": "f399b86e4948",
+   "role": "One step along a path on a ship's deck.",
+   "how": "Drops points he's reached, moves toward the next at `speed`, sets height from the deck's floor, faces the way, plays the clip; false when the path is done.",
+   "why": "Shared by boarding, seeking a trespasser and walking out.",
+   "change": "Height comes from `inn.floor_y`, so ramps and steps follow the interior."
+  },
+  "func deck_path": {
+   "hash": "f0d81afb89a5",
+   "role": "A way along a ship's deck between two points, round the pilot's seat on its left.",
+   "how": "Goes to the deck's middle (where every doorway is), along it, and if either end is forward of the seat, through a lane left of it; cabins with no seat go straight.",
+   "why": "Doorways sit on the centre line, and the seat blocks the middle up front.",
+   "change": "Static, also used by the landing field. Must agree with `beside_seat` and the interiors' layout (TraderInteriorLook)."
+  },
+  "func beside_seat": {
+   "hash": "4e878eeeff04",
+   "role": "The spot beside the pilot's seat (left side) where he steps in from.",
+   "how": "The seat's z, an x clear of its arms and the consoles, at the sill height.",
+   "why": "Sitting down and standing up both blend from here.",
+   "change": "Same clearance numbers as `deck_path` - change them together."
+  },
+  "var _seek": {
+   "hash": "c07af6f03ac0",
+   "role": "Trespasser handling: who he's going to, whether hostile, re-path timers, where he holds you while escorting, who he escorts, and whether to go back after coming down the ramp.",
+   "change": "Set by `confront` / `stand_down` from CosmosLandingField; `escorting` is read by the walker through `hold_point`."
+  },
+  "func confront": {
+   "hash": "47b42fc82647",
+   "role": "Tells a pilot or warden that someone is aboard his ship: he goes to them; `hostile` (warned before) he draws his rifle and will fire.",
+   "how": "Arms him if hostile, then by step: seated gets up (9), walking the deck goes for you (5), a captain on his way aboard turns hostile (8).",
+   "why": "Lets the landing field escalate warnings without knowing his walk's details.",
+   "change": "Not aboard or mid-sit: it just records; he acts when he gets there."
+  },
+  "func stand_down": {
+   "hash": "e84ec279a5cd",
+   "role": "The trespasser's gone or the job's done: a pilot back to his seat, a warden out down the ramp.",
+   "how": "Clears the target, then a warden takes the out path (7), a pilot a deck path back beside the seat (2).",
+   "why": "Ends every trespass cleanly whatever step he was at.",
+   "change": "Called by CosmosLandingField."
+  },
+  "func facing_you": {
+   "hash": "787771f4ea22",
+   "role": "Says he's facing the trespasser within reach (warning) or firing.",
+   "how": "`_crew` 6 or 8.",
+   "why": "The landing field speaks his warning only then.",
+   "change": "Keep in step with `_on_deck`'s steps."
+  },
+  "func hold_point": {
+   "hash": "762234fc4399",
+   "role": "Where a warden holds you as he walks you out, in world space.",
+   "how": "His deck place plus the hold offset, at the floor, through the insides' transform.",
+   "why": "The walker follows this point while escorted, so you move with him.",
+   "change": "Offset set in `_on_deck` (0.62 to the side)."
+  },
+  "func _out_path": {
+   "hash": "282002b75180",
+   "role": "A warden's way out with you: along the deck to the door, down the ramp, a few steps onto the pad.",
+   "how": "`deck_path` to the door, then the ramp's top and foot from `_ramp_ends` and 3.2 m past it.",
+   "why": "Ends you on the ground beside the ship, never inside its hull.",
+   "change": "Depends on `ramp_info`; change the 3.2 m to leave you further away."
+  },
+  "func _on_deck": {
+   "hash": "7a6699854eef",
+   "role": "Deals with a trespasser aboard: get up (9), go to them (5), face and warn (6) or fire (8), walk them out (7).",
+   "how": "Each step in the insides' space: re-paths only when you've moved, turns smoothly, fires at 1.1 s intervals when hostile, and a warden takes your arm (`set_escort`) then walks the out path, releasing at the end.",
+   "why": "Wardens remove you without combat; hostile pilots punish repeat trespass.",
+   "change": "Reach (1.15 / 4.5) and give-up distances (2.2 / 6.5) are here. The walker must implement `set_escort` for the escort to work."
+  },
+  "func back_to_town": {
+   "hash": "60bd256c3d2b",
+   "role": "A warden's job done: back to his post, after waiting a while if asked.",
+   "how": "If aboard, stands down first (out the ramp); otherwise resets the shore state and makes his stops \"here, then post\".",
+   "why": "Lets him watch you a moment before returning.",
+   "change": "His post is the last of `stops`."
+  },
+  "func _release": {
+   "hash": "e0fe5935cb02",
+   "role": "Off the ramp: lets go of you and becomes a townsperson again.",
+   "how": "Frees the walker from escort and deck, reparents to the world, resets ride state, works out his town place and facing, rejoins `cosmos.citizens`, and stamps when.",
+   "why": "Puts both of you back in the ground frame, so neither is stuck to the ship.",
+   "change": "The \"released\" meta is read by CosmosLandingField to time his removal."
+  },
+  "var stops": {
+   "hash": "16a75f31846b",
+   "role": "A pilot's round ashore: his stops, which he's at, time left, a courier's parcel, and the hands clip (put down / pick up) with its callback and the crate.",
+   "change": "Stops are town-local; the landing field fills them. `_box` is the visible crate - only `set_carry` makes or frees it."
+  },
+  "const STOP_T": {
+   "hash": "f0736a44e08a",
+   "role": "How long he stays at a stop (s), and the moments in the hands clips when the parcel leaves or reaches his hands.",
+   "change": "`LET_GO` and `GRIP` must match the clips in moves.py; change them if the clips are retimed."
+  },
+  "func _round_step": {
+   "hash": "ff55578da57a",
+   "role": "A step of his round ashore: walk to the stop, stay a while, on to the next.",
+   "how": "Runs a hands clip if one's playing; otherwise walks with `_ashore_step`, and on arrival sets a stay time and calls `_at_stop`, then advances when it ends.",
+   "why": "Pilots seen ashore look like they have errands, and couriers move real parcels.",
+   "change": "Stay times are `STOP_T`."
+  },
+  "func _at_stop": {
+   "hash": "f56f7a04e2bf",
+   "role": "At the logistics house, a courier sets his parcel down and may take one for his ship.",
+   "how": "Only near the town's drop point: faces the pallet, plays put_down; on the let-go moment hands the parcel to `CosmosLandingField.parcel_in`, and maybe queues a pick-up if the store has one.",
+   "why": "Parcels move between ships and the town's store, so the economy is visible.",
+   "change": "The 0.55 pick-up chance and drop radius are here."
+  },
+  "var _next_hands": {
+   "hash": "c805e3d474c9",
+   "role": "A hands clip queued for after the current one (a pick-up after a put-down).",
+   "change": "Only \"pick_up\" is handled, in `_hands_step`."
+  },
+  "func _hands_go": {
+   "hash": "03f98dccd88e",
+   "role": "Starts a hands clip with a callback for its moment.",
+   "how": "Stores the clip, resets its timer and stores the callback.",
+   "why": "Separates the clip from what happens at its key moment.",
+   "change": "`_hands_step` runs it."
+  },
+  "func _hands_step": {
+   "hash": "be1b36dd4dcd",
+   "role": "Plays a hands clip and fires its callback at the right moment; then any queued one.",
+   "how": "Advances its time, calls the callback at `LET_GO` or `GRIP`, ends at the clip's length, and starts a queued pick-up.",
+   "why": "The crate appears or vanishes exactly when the hands touch it.",
+   "change": "Clip lengths come from the model; 1.4 s is the fallback."
+  },
+  "func set_carry": {
+   "hash": "60131d6bcf5c",
+   "role": "Shows or hides the crate in his hands.",
+   "how": "Makes a small crate mesh in the town's empire material at the carry point (as the walker's), or frees it.",
+   "why": "Matches how you carry crates.",
+   "change": "Uses `CosmosWalker.CARRY_AT`; keep scale in step with yours."
+  },
+  "func _dungeon_fight": {
+   "hash": "2181b4e9d4b4",
+   "role": "A dungeon's dead coming for you: skeletons rush and strike, demons hurl fire from afar and claw up close.",
+   "how": "In dungeon space: only when you're on its level; hidden and frozen when far; runs at you, demons shoot over 5 m, both strike within reach (damage doubled for the lord), then pushed out of walls and set on the floor.",
+   "why": "Dungeon space keeps them in its rooms; freezing far ones keeps big dungeons cheap.",
+   "change": "Damage, speeds and ranges are literals here and mirrored in `_cave_fight` - change both."
+  },
+  "func _cave_fight": {
+   "hash": "e4f77cd66c01",
+   "role": "A cave's dead: the same fight as a dungeon's, on the planet's carved floor.",
+   "how": "As `_dungeon_fight`, but in planet space: walls pushed out at knee and head height with `shape.push_out`, and the floor from `floor_below`.",
+   "why": "Caves are carved in the ground itself, so there is no room frame to use.",
+   "change": "Keep in step with `_dungeon_fight`. The 3.5 m level check stops it chasing you through rock above or below."
+  },
+  "func _nearest_foe": {
+   "hash": "6eff96911d7a",
+   "role": "The nearest pirate or predator within reach, for town guards.",
+   "how": "Scans Cosmos's NPCs and creatures, skipping the dead, friendly travellers and non-predators.",
+   "why": "Guards defend the town but ignore grazing animals and road travellers.",
+   "change": "Runs every 0.4 s per guard. A new hostile kind needs to be in one of those lists and not `friendly`."
+  },
+  "func _play": {
+   "hash": "84341851c104",
+   "role": "Plays a clip with a short cross-fade, if the model has it.",
+   "how": "Skips missing clips; switches only on change (or `restart`), blending 0.3 s.",
+   "why": "Different models have different clips; skipping missing ones means one behaviour serves them all.",
+   "change": "Missing clips fail silently - check the name if a pose doesn't show."
+  },
+  "var off_ship": {
+   "hash": "e9de685a2ca9",
+   "role": "A landing-field pilot's time off his ship: the ship, where he spends his time, the step (`_off` 1 down the ramp, 2 ashore, 3 back to the foot, 4 up, 5 gone, 6 boarding), his path, goal and hurry, and a stuck-check.",
+   "change": "`_off` numbers are used across `_process`, `_citizen`, `board_ride`, `go_back` and the warden code - renumbering means all of them."
+  },
+  "func leave_ship": {
+   "hash": "6d06d7beeb49",
+   "role": "Sends a pilot out of his ship: down its ramp, or placed ashore at once.",
+   "how": "Ashore: routes from the field to his spot and starts him there (or as near as the streets go); otherwise sets the ramp path in ship space.",
+   "why": "Ships arriving show their pilot walking out; ones found already landed have him in town.",
+   "change": "Called by CosmosLandingField."
+  },
+  "func go_back": {
+   "hash": "288f1e72c549",
+   "role": "Sends him back to his ship (running if hurried).",
+   "how": "Still on the ramp: flags a return after; ashore: switches to step 3.",
+   "why": "Can be called at any moment without breaking his walk.",
+   "change": "`_citizen` handles step 3."
+  },
+  "func back_aboard": {
+   "hash": "374b435a31b9",
+   "role": "Says he's gone back in.",
+   "how": "`_off == 5`.",
+   "why": "The landing field then removes him with the ship.",
+   "change": "Keep in step with `_off` numbering."
+  },
+  "func _ramp_ends": {
+   "hash": "8604fba270ae",
+   "role": "Four points of a ship's ramp in its space: inside the door, the top, the foot, a step past.",
+   "how": "Reads the ship's `ramp_info` and rest height.",
+   "why": "All ramp walks use the same points.",
+   "change": "Depends on the ship's ramp info; zeros if it has none."
+  },
+  "func _ramp_foot": {
+   "hash": "f4cafe9fa1ad",
+   "role": "The step past his ship's ramp, in town space.",
+   "how": "Converts the fourth ramp point through the ship and town transforms.",
+   "why": "His walk back through town aims here.",
+   "change": "Recomputed each frame as the world turns - hence the goal tolerance in `_ashore_step`."
+  },
+  "func _walk_ramp": {
+   "hash": "3bf2546822ad",
+   "role": "Walks him down or up his ship's ramp.",
+   "how": "Moves along the path by distance per frame, faces the way, and at the end becomes a townsperson (or boards straight back if asked) or, going up, vanishes aboard.",
+   "why": "Distance-based stepping never overshoots the corners.",
+   "change": "Speeds are the crew's."
+  },
+  "func _ashore_step": {
+   "hash": "80cdc0b4c2b4",
+   "role": "A step of a pilot's walk through town toward a goal.",
+   "how": "Re-routes only for a new goal (over 0.75 m off), follows the route's spots, and if stuck 1.5 s skips a spot or stops where he is; returns the move direction or zero.",
+   "why": "Re-routing every frame made him walk on the spot; the stuck rule stops endless pushing into walls.",
+   "change": "Tolerances (0.35, 1.2, 0.75) are here."
+  },
+  "const HOP": {
+   "hash": "aaaf11d9a090",
+   "role": "Route-finding: the longest hop between street spots (m), the extra spots that lead through a city palace's gateways, and the cached spot grids per town.",
+   "change": "A larger `HOP` finds more links but costs more per route. The cache is keyed by town instance and spot count."
+  },
+  "var _spot_graphs": {
+   "hash": "2b2b86a90f3f",
+   "role": "The cache of spot grids per town, shared by every NPC.",
+   "change": "Static: never cleared, but rebuilt if a town's spot count changes. Clear it if towns' spots change in place."
+  },
+  "func _route": {
+   "hash": "cb4e66cbf38d",
+   "role": "Finds a way across a town between two points along its streets.",
+   "how": "Bins spots into `HOP`-sized cells, runs A* from the spot nearest `a` to the one nearest `b` with hops along streets or clear lines, falls back to the closest reachable, and adds the field edge if either end is outside.",
+   "why": "Straight lines hit buildings; the spots already describe the streets, so a small graph is enough.",
+   "change": "Capped at 4000 steps. Check links with `_on_street` and `_clear` if people take odd ways."
+  },
+  "func _clear": {
+   "hash": "2e8e1a6d5edf",
+   "role": "Says whether nothing of the town blocks the straight way between two points.",
+   "how": "Casts three rays at body height - centre and either side.",
+   "why": "Lets the router link spots off the streets when the way is open.",
+   "change": "Uses `town.ray_hit`; 0.45 m is half a body."
+  },
+  "func _on_street": {
+   "hash": "4d01774419f0",
+   "role": "Says whether a hop runs along the town's paving.",
+   "how": "Checks three points along it against the street rectangles grown by 1.5 m.",
+   "why": "Street hops are trusted without ray casts, which is cheaper.",
+   "change": "Depends on `town.streets` from the town builder."
+  }
+ }
+}

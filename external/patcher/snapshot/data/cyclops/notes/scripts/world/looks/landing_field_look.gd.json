@@ -1,0 +1,79 @@
+{
+ "file": {
+  "role": "The look of a town's landing field: each pad (painted deck, kerb, hazard band, accent line, roundel, chevron, edge lamps, corner lamp housings) and the control tower. CosmosLandingField decides where pads go (`pads_of`, `tower_of`), calls `make` on a worker and flies the traffic; Morpheas edits it as \"Landing fields\".",
+  "principles": "- Two meshes: the deck in EmpireKit's zones (painted by the empire's material) and the lamps in the town shader's lamp slot (lit at night).\n- Built as arrays on a worker; meshes are made on the main thread (the comment in `make`: meshes made on workers race in the renderer).\n- Returns its solids (boxes) so you and ships can stand on and bump into the pads and tower.",
+  "change": "- Pad size and placement belong to CosmosLandingField (`pads_of`, `DECK`); markings and lamps are here.\n- Add a solid AABB for anything new you can't walk through.\n- Keep lamp colours at slot 14 for the town shader; see it in Morpheas or at a town by night."
+ },
+ "blocks": {
+  "func build": {
+   "hash": "c4d73eebb515",
+   "role": "Morpheas's entry point: a site's landing field.",
+   "how": "Calls `make` with `params.site`.",
+   "why": "Same code as the game, previewed.",
+   "change": "`site` is a CosmosTown.sites record (kind, seed, radius, empire)."
+  },
+  "func make": {
+   "hash": "2b5a511b7ef2",
+   "role": "(Worker) The whole field: deck arrays, lamp arrays and solids, in town space.",
+   "how": "For each pad from CosmosLandingField.pads_of: the painted slab and iron kerb, hazard and accent strips just above the deck, the roundel, a chevron at the nose end, lamp strips along the edges and lamp housings at the corners, and the pad's box; then the tower if the town has one.",
+   "why": "One pass gives everything the field needs, without nodes, so it can be built off the main thread.",
+   "change": "Markings float a few millimetres over `DECK` to avoid z-fighting; keep those offsets when you add more."
+  },
+  "func _strip": {
+   "hash": "bc9f05494a27",
+   "role": "A flat band on the deck facing up.",
+   "how": "One quad in the given zone round its middle.",
+   "why": "Hazard and accent lines.",
+   "change": "`size` is x by z, full size."
+  },
+  "func _tower": {
+   "hash": "141bdd9c4a40",
+   "role": "The control tower: plinth, shaft with roundels, glazed cab lit at night, roof, mast and an always-lit beacon, plus its three solids.",
+   "how": "Boxes and discs into the deck mesh; the cab's windows go into the lamp mesh so they glow at night.",
+   "why": "The beacon is the LAMP zone (always lit) while the windows follow the town's night lighting.",
+   "change": "Heights are fixed numbers from its foot; keep the solids matching the shape."
+  },
+  "class _Lamps": {
+   "hash": "1968cc038955",
+   "role": "Collects the lamp faces: a mesh of its own in the town shader's lamp slot.",
+   "how": "Plain vertex, normal and index arrays; every vertex gets colour slot 14 with no flame rise.",
+   "why": "The town shader lights slot 14 by night, so lamps glow after dark without lights.",
+   "change": "No bottom faces on boxes (never seen); add one if a lamp can be seen from below."
+  },
+  "_Lamps.func quad": {
+   "hash": "47fcaf4ceb88",
+   "role": "Adds a quad facing `n`.",
+   "how": "Chooses the winding from the corners' order and `n`.",
+   "why": "Godot's front faces are clockwise; callers needn't care.",
+   "change": "Nothing to change."
+  },
+  "_Lamps.func strip": {
+   "hash": "4f08d87f23ab",
+   "role": "A flat glowing band facing up.",
+   "how": "One quad.",
+   "why": "The pads' edge lights.",
+   "change": "Nothing to change."
+  },
+  "_Lamps.func box": {
+   "hash": "baeb58c5e45a",
+   "role": "A glowing box without a bottom.",
+   "how": "Five quads with outward normals.",
+   "why": "Lamp housings and the tower's cab.",
+   "change": "Add the bottom face if needed."
+  },
+  "_Lamps.func mesh": {
+   "hash": "06bf9b24b397",
+   "role": "The lamps as an ArrayMesh.",
+   "how": "Wraps `arrays`.",
+   "why": "For main-thread use; `make` returns arrays instead and nothing calls this at present.",
+   "change": "Don't call it on a worker."
+  },
+  "_Lamps.func arrays": {
+   "hash": "f8679e938652",
+   "role": "The lamps as mesh arrays, coloured slot 14.",
+   "how": "Fills COLOR with 14/255 in red.",
+   "why": "The town shader reads the slot from the red channel.",
+   "change": "Keep the slot in step with the town shader."
+  }
+ }
+}

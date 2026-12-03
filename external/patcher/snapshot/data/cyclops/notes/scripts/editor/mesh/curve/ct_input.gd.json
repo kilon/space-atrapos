@@ -1,0 +1,543 @@
+{
+ "file": {
+  "role": "The mouse in ECurves' view: sketching new curves (line, spline, circle, arc, rectangle, polygon), clicking and dragging vertices, edges and faces, Object mode and Edit mode (Tab), and the knife that cuts a new edge across a solid. Part 6 of the CurveTools chain; MeshEditor's `_view_input` asks `view_input` first, the panel and drawing live further up the chain.",
+  "principles": "- `view_input` answers true when the event was the curve tools': otherwise the editor gets it (turning the view, picking a solid).\n- A drag is one dictionary, `_drag`, whose keys say what kind it is (`handle`, `curve`, `group`, `coll`, `step`, `surface`, `grab`); the press records `before`, the release makes one undo step.\n- Drags measure from the press (nothing jumps), lock to an axis after a few pixels and line up with guides - levels made ahead while idle, so the first drag frame stays fast.\n- Heavy work is spread over frames (`drag_due`, `knife_due`, warm-ups) - on a character a single frame once took ~90 ms.",
+  "change": "- New sketch tool: add it to `TOOLS` (ct_base), then a branch in `click`, `_draft` and `_hint`.\n- New drag kind: give `_drag` a new key, handle it in motion, release and `cancel_drag`.\n- Pixel thresholds are consts here (`DRAG_DEAD_PX`, `GUIDE_PX`) and in ct_base (`SNAP_PX`, `HANDLE_PX`).\n- Tests: tests/test_curve_modes.gd, test_curve_solids.gd, test_curve_ecurve.gd and test_curve_bake.gd (the knife)."
+ },
+ "blocks": {
+  "func begin": {
+   "hash": "c23f1b4d32bc",
+   "role": "Starts a sketch tool (`line`, `spline`, `circle`, `arc`, `rect`, `polygon`) so the next clicks place its points.",
+   "how": "Cancels any running operation, makes a model if there is none, clears the points, typed numbers and plane, then opens the curves tab and shows the hint.",
+   "why": "A clean start means a half-made sketch or an operation never leaks into the new one.",
+   "change": "Called from the keys (ct_ops) and the menus. A new tool must also be in `TOOLS`, or it's silently ignored."
+  },
+  "func _hint": {
+   "hash": "2eb9c1f82b1d",
+   "role": "Tells the user, in the view's hint line, what the current sketch tool wants next.",
+   "how": "Picks a sentence by tool and how many points are placed, then adds the construction plane, the snap kind and anything typed so far.",
+   "why": "Sketch tools have several steps; without the hint you can't tell whether the next click is a centre or a rim.",
+   "change": "Add a `match` branch for a new tool. Keep the plane names list in step with the `plane_mode` values."
+  },
+  "func click": {
+   "hash": "23d05df62e8a",
+   "role": "Places one point of the sketch where the view was clicked, and finishes the curve when the tool has enough.",
+   "how": "Fixes the construction plane on the first click, snaps the point onto it, then per tool: lines close on the first point or end on a double click; circles, rectangles and polygons end at two points, arcs at three.",
+   "why": "Snapping on a plane turns a 2D click into an exact 3D point; returning true keeps the click from also picking a solid.",
+   "change": "Each tool's point count lives here and in `_draft` - keep both in step. `free` (Ctrl) skips snapping."
+  },
+  "func _draft": {
+   "hash": "328fb5c5599f",
+   "role": "The curve as it would be now - the placed points plus the cursor - for drawing the preview and for finishing.",
+   "how": "Builds a curve dictionary (kind, control points, closed, normal); rectangles and polygons become closed lines through `rect_pts` / `polygon_pts`, an arc's points are reordered to start, through, end.",
+   "why": "One function makes both the preview and the real curve, so what you see is what you get.",
+   "change": "A new tool returns its own dictionary here. Return {} when there aren't enough points yet - callers rely on that."
+  },
+  "func rect_pts": {
+   "hash": "53a18bd0c753",
+   "role": "A rectangle's four corners on a construction plane, from one corner to the opposite (or from its middle, Alt).",
+   "how": "Splits the drag into the plane's `u` and `v` directions and adds them to the start.",
+   "why": "Projecting onto the plane's axes keeps the rectangle square to the plane, even if the cursor is slightly off it.",
+   "change": "Static and pure: used by `_draft`. Corner order matters - it is the closed curve's winding."
+  },
+  "func polygon_pts": {
+   "hash": "895e8edd5670",
+   "role": "A regular polygon's corners round a centre, one at the clicked corner.",
+   "how": "Rotates the centre-to-corner vector round the plane normal in equal steps of a full turn.",
+   "why": "Gives exact, evenly spaced corners whatever the plane's orientation.",
+   "change": "Static and pure: used by `_draft`. The side count is `sides` (wheel or + / - while sketching)."
+  },
+  "func _finish": {
+   "hash": "aff72869cd15",
+   "role": "Turns the sketch into a real curve and keeps the tool on for the next one.",
+   "how": "Takes the draft without the cursor, closes lines that have three or more points if asked, adds it with `add_curve`, then clears the points (and the plane in auto or view mode).",
+   "why": "Leaving the tool on lets you draw several curves in a row; Esc stops it.",
+   "change": "`add_curve` makes the undo step. Too few points just stops the tool - keep that check if you add tools."
+  },
+  "func apply_typed": {
+   "hash": "6879652ae22a",
+   "role": "Uses numbers typed while sketching: a length for lines, a radius for circles and polygons, \"w h\" for rectangles.",
+   "how": "Parses the typed text, then places the next point that far from the last one, towards the cursor (or along the plane's `u`); rectangles keep the cursor's side.",
+   "why": "Lets you sketch exact sizes without a grid.",
+   "change": "Called on Enter from ct_ops' keys. Add a `match` branch for a new tool that should take numbers."
+  },
+  "func view_input": {
+   "hash": "c14921de961e",
+   "role": "The view's mouse handler for the curve tools: true means the event was theirs.",
+   "how": "Routes in order: the knife, a running operation, a drag in progress (motion), the sketch tool, an extrude grab, Object / Edit mode presses (`_mode_press`), then picking points, curves, tool-step ghosts and baked faces. The release ends the drag: an undo step if it moved, else the click's pick (grow, patch).",
+   "why": "The order is the priority - what's active must win before ordinary picking. Returning false keeps middle-button and Alt turning of the view.",
+   "change": "Add a new mode near the top, a new drag kind as a `_drag` key handled in motion and release. Never return true for events the view needs, or it can't turn."
+  },
+  "const EC_KIND_NAMES": {
+   "hash": "b5ae1f1fd9ef",
+   "role": "The select modes' names, by `ec_kind`: 0 vertices, 1 edges, 2 faces, 3 Auto - used in the messages.",
+   "change": "Keep its order in step with `ec_kind` and the 1-4 keys in me_input."
+  },
+  "func solid_of_curve": {
+   "hash": "2e7d866c48b5",
+   "role": "Which solid a curve belongs to - as one of its edges or what it's made from; null means a loose edge (a sketch).",
+   "how": "Walks the model's parts and checks each recipe's curve ids.",
+   "why": "Object mode treats loose edges and solid edges differently, so every click needs this answer.",
+   "change": "Linear in parts and their ids; fine per click, too slow per frame. The editor's input (me_input) calls it too."
+  },
+  "func edit_parts": {
+   "hash": "86a86516cc24",
+   "role": "The solids in Edit mode that still exist.",
+   "how": "Turns the stored instance ids in `ec_parts` back into nodes, dropping deleted or no-longer-curve ones.",
+   "why": "Ids, not nodes, are stored so a deleted or undone solid never leaves a dangling reference.",
+   "change": "Everything that asks \"what am I editing\" goes through here - don't read `ec_parts` directly."
+  },
+  "func edit_ids": {
+   "hash": "8f0cdefd0392",
+   "role": "Every curve id of the solids being edited, as a set.",
+   "how": "Collects `spec_ids` of each edited solid's recipe into a dictionary.",
+   "why": "Edit mode's picking only considers these curves, so other solids can't be grabbed by mistake.",
+   "change": "Rebuilt per call; cache it in a local when used in a loop."
+  },
+  "func _parts_to_edit": {
+   "hash": "ca64ea1309fa",
+   "role": "Decides which solids Tab puts into Edit mode.",
+   "how": "Gathers the picked solid, the solid of a picked face or edges, and solids picked in view or overview; falls back to the editor's part.",
+   "why": "Tab should edit whatever you meant, however you picked it.",
+   "change": "Add a new way of picking here if it should count for Tab."
+  },
+  "func toggle_edit_mode": {
+   "hash": "c55cd692a0f3",
+   "role": "Tab: flips between Object mode and Edit mode.",
+   "how": "Calls `set_edit_mode` with the opposite of the current state (a mesh object's own Edit mode counts too).",
+   "why": "One entry point for the key and Morpheas' button.",
+   "change": "Change the behaviour in `set_edit_mode`, not here."
+  },
+  "func set_edit_mode": {
+   "hash": "f88e640af22d",
+   "role": "Switches Edit mode on (for the given or picked solids) or off, back to Object mode.",
+   "how": "Mesh objects go to the mesh editor's own Edit mode. Off: stops the knife, clears the pick, picks the edited solid whole. On: plain meshes are converted to ECurve objects in the background; the rest become `ec_parts`.",
+   "why": "Edit mode only makes sense on ECurve objects; converting first keeps every model editable the same way.",
+   "change": "Keep `_sync_mode_ui` at the ends so the toolbar matches. A plain mesh needs a second Tab once converted - the message says so."
+  },
+  "func set_edit_kind": {
+   "hash": "0427c11e684c",
+   "role": "Keys 1-4: vertex, edge, face or Auto select; from Object mode it enters Edit mode first.",
+   "how": "Sets `ec_kind`, then drops what's picked of other kinds (points become their curves' selection, faces clear points) and refreshes the UI.",
+   "why": "Keeping only one kind picked stops a drag from moving things you can no longer see picked.",
+   "change": "A new select kind needs a branch here, a name in `EC_KIND_NAMES` and a case in `_mode_press`."
+  },
+  "func edit_select_all": {
+   "hash": "a863b9f7136e",
+   "role": "A picks every vertex or edge of the edited solids; Alt+A picks none.",
+   "how": "Selects every visible curve of the edited solids; in vertex or Auto mode also every point.",
+   "why": "The usual start for moving or scaling a whole edited solid.",
+   "change": "Edit mode only. Face mode picks edges (there is no all-faces pick)."
+  },
+  "func _sync_mode_ui": {
+   "hash": "b12706f1e861",
+   "role": "Updates the toolbar's mode and select-mode buttons.",
+   "how": "Asks the editor's `_sync_ec_mode`, if it has one.",
+   "why": "The guard lets CurveTools run without that editor (tests, Morpheas hosts).",
+   "change": "Call after any change of `ec_edit`, `ec_kind` or the editor's mode."
+  },
+  "func _edit_handle": {
+   "hash": "c7376bb8ace2",
+   "role": "Finds the edited solids' vertex under the mouse, picked or not.",
+   "how": "Projects each vertex of the given curves to the screen and keeps the nearest within `HANDLE_PX` that isn't hidden behind the solid.",
+   "why": "Edit mode must grab any vertex, not only picked ones, and never one on the far side.",
+   "change": "The occlusion test is set up by `_begin_occ` / `_end_occ` - keep them paired."
+  },
+  "func _mode_press": {
+   "hash": "f44369c5d9d3",
+   "role": "Handles a left press according to the mode: Object mode picks solids whole, Edit mode picks and starts dragging vertices, edges or faces.",
+   "how": "Returns 1 (taken), 0 (left to the editor: pick a solid or turn the view) or -1 (go on with the ordinary picking - loose edges, steps, collections, Auto). Each select kind sets up its own `_drag`.",
+   "why": "This is where Object / Edit mode behaviour lives; `view_input` stays generic.",
+   "change": "A new select kind needs a `match` branch here. Keep the `_drag` keys the same as `view_input`'s, so release and cancel work."
+  },
+  "func _edit_miss": {
+   "hash": "bb8de3da2fd6",
+   "role": "Edit mode, a press on nothing of the edited solids: lets go of the pick (Shift keeps it).",
+   "how": "Clears the selection, then returns 0 so the editor turns the view.",
+   "why": "In Edit mode a stray click must never pick another solid.",
+   "change": "Used by every branch of `_mode_press`; keep it returning 0."
+  },
+  "func _tidy_vertex_sel": {
+   "hash": "9c4ef02f3503",
+   "role": "In vertex select, lights only the curves that have a picked vertex.",
+   "how": "Rebuilds `sel` from the picked points' curves.",
+   "why": "Otherwise Shift+clicking vertices off would leave curves lit with nothing picked on them.",
+   "change": "Call after changing picked points in vertex mode."
+  },
+  "func pick_only_point": {
+   "hash": "b00a3d92d876",
+   "role": "Picks just one point, the start of the click-again cycle.",
+   "how": "Clears every other pick, picks the point and records the cycle's level 0.",
+   "why": "The cycle (point, edge, face, solid) needs a known starting state.",
+   "change": "Keep the `cycle` meta in step with `_cycle_level`."
+  },
+  "func _cycle_level": {
+   "hash": "b6b360c5e7e2",
+   "role": "Where the click-again cycle stands for this point: 0 point, 1 edge, 2 face, 3 solid, -1 a fresh start.",
+   "how": "Reads the `cycle` meta and checks that what's picked still matches it.",
+   "why": "If something else changed the pick in between, the cycle restarts instead of growing something unrelated.",
+   "change": "A new level needs a case here and in `_grow_selection`; `view_input` wraps with `% 4`."
+  },
+  "func _grow_selection": {
+   "hash": "81b6f6e41eec",
+   "role": "Grows the pick one level from a clicked point: its edge, a face beside it, the whole solid, then back to the point.",
+   "how": "Sets the pick for the level and records it in the `cycle` meta; if a level has nothing (no face), it falls back to the point.",
+   "why": "Lets you reach any size of pick with repeated clicks, without changing mode.",
+   "change": "Runs on release, only if the press didn't drag. Keep levels in step with `_cycle_level`."
+  },
+  "func grow_to_patch": {
+   "hash": "42f21f5f575e",
+   "role": "Picks a face (patch) the clicked edge bounds - the one under the mouse if it is one, else the first found.",
+   "how": "Tries `pick_patch` under the mouse; otherwise walks the solid's faces and picks the first whose border includes the edge, selecting its edges.",
+   "why": "The face pick is how you go from an edge to the surface it shapes.",
+   "change": "False when the edge belongs to no edge-made solid; callers then fall back."
+  },
+  "var _hover_plane": {
+   "hash": "6858faa0baa7",
+   "role": "The construction plane under the mouse before the first sketch click, so the preview grid shows where the point would land.",
+   "change": "Read by the drawing (ct_view). Keep it set wherever the cursor is snapped without a fixed plane."
+  },
+  "func baked_ids": {
+   "hash": "f06a383fe67d",
+   "role": "The ids of every curve that is an edge of a baked or edge-made solid.",
+   "how": "Walks every solid's recipe through `_baked_walk`, booleans included.",
+   "why": "Those curves are part of a surface: dragging them reshapes the solid instead of moving them off it.",
+   "change": "Walks all solids per call; fine per click, not per frame."
+  },
+  "func _baked_walk": {
+   "hash": "46754df3b82b",
+   "role": "Collects a recipe's baked edge ids, going into both sides of booleans.",
+   "how": "Recursion over `bool` nodes; `baked` and `edges` kinds add their ids.",
+   "why": "Booleans nest recipes, so a flat check would miss baked parts inside them.",
+   "change": "A new recipe kind that owns edges must be added here."
+  },
+  "func _any_baked": {
+   "hash": "f974dd75f4d8",
+   "role": "Whether any of the given curves is a baked solid's edge.",
+   "how": "Looks each curve's id up in `baked_ids`.",
+   "why": "Decides whether a press on a curve starts a surface drag or a plain curve drag.",
+   "change": "Builds the id set each call - pass all indices at once."
+  },
+  "func _move_corner": {
+   "hash": "d30d4d8ab76e",
+   "role": "When a solid's edge point moves, moves the same corner on its other edges too.",
+   "how": "Finds the solid's other edges through `_corner_nets` and moves any of their points within 0.1 mm of the old place.",
+   "why": "Edges of a solid share corners; without this the surface would tear open at the corner.",
+   "change": "The 1e-4 tolerance must stay below the smallest edge length you build."
+  },
+  "func _whole_nets": {
+   "hash": "ac340797cf5d",
+   "role": "The curves of the dragged points whose whole solid is being moved.",
+   "how": "Counts dragged points per curve and checks that every point of every edge of the solid is included.",
+   "why": "Then `_move_corner` can be skipped for them - nothing is left behind, and it saves hundreds of lookups.",
+   "change": "Computed once per drag (`corner_skip`)."
+  },
+  "func _flush_drag_due": {
+   "hash": "b3a1c4f4f8c6",
+   "role": "Makes a drag's first move that was held over from the frame the drag began.",
+   "how": "If `drag_due` is set and a group drag is running, calls `_drag_to` with the stored position.",
+   "why": "Working out what's picked and moving it in one frame took ~90 ms on a character; splitting keeps the view smooth.",
+   "change": "Called at the next input event or the next frame (curve_tools' process), whichever is first."
+  },
+  "func _drag_solids": {
+   "hash": "1e0b0f4e674e",
+   "role": "The solids a drag can change, so only those are rebuilt while it goes on.",
+   "how": "Gathers the dragged curves and their mirror twins, adds every edge of their solids, then finds the parts whose recipes use them. A placeholder entry when none.",
+   "why": "Rebuilding every solid per drag frame is far too slow on big models.",
+   "change": "Must include anything a drag can reach (twins, corners); a missed one won't follow the drag."
+  },
+  "func _corner_nets": {
+   "hash": "9f11157978bb",
+   "role": "For each edge of an edge-made solid, the ids of all its solid's edges.",
+   "how": "Built once per frame (and when the curve count changes) and kept in a meta.",
+   "why": "A dragged solid moves hundreds of corners; this turns each lookup into one dictionary read.",
+   "change": "Only `edges` solids count. The cache key is frame and curve count - add to it if something else can change the nets mid-frame."
+  },
+  "const DRAG_DEAD_PX": {
+   "hash": "12405f1a51fc",
+   "role": "The drag's dead zone in pixels (a press that moves less is a click), and the X / Y / Z axis colours used to draw the locked axis.",
+   "change": "Raise `DRAG_DEAD_PX` if clicks turn into small drags. Keep `AXIS_COLS` in the order X, Y, Z."
+  },
+  "func _axis_on_screen": {
+   "hash": "40d5ddbd9772",
+   "role": "How a model axis looks on the screen at a point - its direction and scale in pixels.",
+   "how": "Projects the point and the point moved 0.1 m along the axis; ZERO if the axis points at the camera.",
+   "why": "The axis lock and the guides' tolerance both need to know how the axis runs on screen.",
+   "change": "The 0.1 m step is assumed by `_apply_guides` (`sd.length() / 0.1`) - change both together."
+  },
+  "func _line_t": {
+   "hash": "96073f883de7",
+   "role": "Where along a 3D line the mouse is nearest, for axis-locked drags.",
+   "how": "Brings the mouse ray into model space and solves the closest point between ray and line; INF when looking straight along it.",
+   "why": "Gives exact movement along the axis whatever the view angle.",
+   "change": "Callers must handle INF (the drag just doesn't move that frame)."
+  },
+  "func _drag_delta": {
+   "hash": "616f9dfcb2cb",
+   "role": "The drag's move so far, in model space, measured from the press.",
+   "how": "After the dead zone, locks to the axis closest to the drag's screen direction (or a free plane with Shift / perspective move), then measures along it; Ctrl snaps to grid steps.",
+   "why": "Measuring from the press, not adding up moves, means nothing drifts or jumps.",
+   "change": "The axis is chosen once per drag; X / Y / Z keys (ct_ops) can change it by setting `axis` or `plane_n`."
+  },
+  "func _facing_axis": {
+   "hash": "bf656b792c6a",
+   "role": "The model axis plane the view faces most squarely, for free drags.",
+   "how": "Takes the camera's forward in model space and picks its largest component.",
+   "why": "A plane facing the camera gives the most predictable free movement.",
+   "change": "Returns the plane's normal; `_drag_delta` builds the plane from it."
+  },
+  "func _drag_hint": {
+   "hash": "8c434e7b4eb5",
+   "role": "Tells the user how the drag is constrained and which keys change it.",
+   "how": "Writes the axis or plane name into the view's hint.",
+   "why": "Without it, the axis lock would feel random.",
+   "change": "Keep the key names in step with ct_ops' drag keys."
+  },
+  "func guides_on": {
+   "hash": "4113b2805634",
+   "role": "Whether the alignment guides are on (the Guides box).",
+   "how": "Reads a meta, `guides_off`.",
+   "why": "A meta survives hot reload, a member var might not.",
+   "change": "The panel's checkbox sets it; the idle warm-up skips work when off."
+  },
+  "const GUIDE_PX": {
+   "hash": "8c3a3f274746",
+   "role": "How close (in pixels) a dragged point must come to a level to snap to it, and the guide kinds: a point on its own curve, any other point, a flat face.",
+   "change": "Raise `GUIDE_PX` for stickier snapping. `GUIDE_KINDS` order matters: `_apply_guides` scores own points first, faces last."
+  },
+  "func _guide_sig": {
+   "hash": "abefa0e36721",
+   "role": "A fingerprint of everything the guide levels depend on: the curves and every solid's place, mesh and visibility.",
+   "how": "One native hash over the curves and a list of the parts' state.",
+   "why": "When it changes the levels are rebuilt; otherwise the cached ones are reused.",
+   "change": "Anything new that adds guide levels must be part of the hash, or stale guides appear."
+  },
+  "func _guide_static": {
+   "hash": "ff6e29a87eab",
+   "role": "The guide levels along one axis, from the cache or made now.",
+   "how": "Checks the signature once per drag (its own moves don't invalidate it), then makes the axis if missing.",
+   "why": "The levels are tens of thousands of values; rebuilding them per mouse move would stall the drag.",
+   "change": "The drag's own moving points are skipped where they're used (`_apply_guides`), not here."
+  },
+  "func _guide_axis_make": {
+   "hash": "dd3ff703ddf3",
+   "role": "Builds one axis' guide levels: every edge vertex and flat face square to it, sorted.",
+   "how": "Collects each point's coordinate (skipping a circle's rim handle) and each part's face levels, then sorts them into packed arrays (value, point, curve, vertex index).",
+   "why": "Sorted packed arrays allow a binary search per drag frame instead of a scan.",
+   "change": "Costly on big models: called while idle by `_warm_guides`. Keep the four arrays in the same order."
+  },
+  "func _guide_moving": {
+   "hash": "6d2cc3afd077",
+   "role": "The curves this drag moves whole, which must not guide themselves.",
+   "how": "The selection (unless one handle) and the group's curves, cached in the drag.",
+   "why": "A point snapping to its own moving neighbours would stick in place.",
+   "change": "Cached per drag; add new drag kinds' moving curves here."
+  },
+  "func _warm_guides": {
+   "hash": "003b65ee8a06",
+   "role": "Makes the guide levels ahead of time, one axis per call, while nothing is dragged.",
+   "how": "Rebuilds the cache when the signature changed and makes the first missing axis.",
+   "why": "The first drag frame then finds them ready - no hitch.",
+   "change": "curve_tools' process calls it about four times a second; keep one axis a call."
+  },
+  "func _face_levels": {
+   "hash": "a069b81c4523",
+   "role": "One solid's flat faces square to an axis: their axis, level and middle.",
+   "how": "Walks every triangle, keeps those whose normal is almost an axis, and sums area and centre per level; cached on the part until its mesh or place changes.",
+   "why": "Lets points line up with flat faces; caching avoids the 80 ms first-frame cost on ninety solids.",
+   "change": "The 0.9995 normal threshold sets what counts as flat. Keep the cache key (mesh, place) complete."
+  },
+  "func _warm_face_levels": {
+   "hash": "07a66b3ce10e",
+   "role": "Works out solids' face levels ahead, within ~3 ms a frame, while nothing is dragged.",
+   "how": "Computes missing or stale caches until the time budget runs out; true when all are ready.",
+   "why": "Spreads a big cost over idle frames, so the frame rate never dips.",
+   "change": "The 3000 µs budget is the knob. `_warm_guides` waits for this to finish."
+  },
+  "func _warm_face_levels_done": {
+   "hash": "e16424b36eac",
+   "role": "Whether all face levels are worked out.",
+   "how": "Reads the `face_levels_done` meta.",
+   "why": "ct_pick uses it to keep the editor busy (idle work pending) until ready.",
+   "change": "Keep the meta set by `_warm_face_levels`."
+  },
+  "func _apply_guides": {
+   "hash": "d6d1f156608d",
+   "role": "Snaps a dragged point to the nearest level of another point or a flat face, along the axes it may move on.",
+   "how": "For each free axis, turns `GUIDE_PX` into metres there, binary-searches the sorted levels, skips the drag's own points, scores by distance (own curve first, faces last) and snaps to the best. Alt turns it off.",
+   "why": "Lines things up precisely without a grid, and stays fast with tens of thousands of levels.",
+   "change": "The used guides go in `_drag[\"guides\"]` for drawing. Change the preference in the score table."
+  },
+  "func _drag_to": {
+   "hash": "94363bf18626",
+   "role": "Moves what's dragged to where the mouse is now: picked points, a handle and its fellows, or whole curves.",
+   "how": "Gets the delta (with guides unless Ctrl), finds mirror twins once, works out which solids to rebuild, moves the points (corners on other edges follow), then refreshes the solids.",
+   "why": "The solids follow live while you drag; caching twins and solids keeps each frame cheap.",
+   "change": "Points are stored in each curve's own space: convert with its transform. A new drag kind needs a branch here."
+  },
+  "const EditMeshK": {
+   "hash": "d2433a0a8889",
+   "role": "The mesh-editing class the knife cuts with (`EditMesh`), and whether a cut's faces are laid out again by the topology rules afterwards.",
+   "change": "Set `KNIFE_RELAYOUT` false to keep the faces exactly as cut (useful to debug a cut)."
+  },
+  "func knife_item": {
+   "hash": "bb4cec6fe4d3",
+   "role": "The knife's menu entry: icon, name, key K, tooltip, action, and whether it's enabled (Edit mode).",
+   "how": "Returns the array the menus expect.",
+   "why": "One definition keeps every menu that lists the knife the same.",
+   "change": "The tooltip is the knife's only help - keep it in step with its keys."
+  },
+  "func begin_knife": {
+   "hash": "de9ec1bf0ba6",
+   "role": "Starts the knife: clicks on a solid now place the cut's points.",
+   "how": "Refuses outside Edit mode; otherwise cancels any operation and sets the `knife` meta (its object and clicks).",
+   "why": "The knife works on ECurve objects' edges, which only Edit mode exposes.",
+   "change": "The `knife` meta is the knife's whole state - stored as a meta so it survives hot reload."
+  },
+  "func knife_stop": {
+   "hash": "707c26b2e858",
+   "role": "Stops the knife without cutting.",
+   "how": "Removes the `knife` meta and clears the message.",
+   "why": "Right-click, Esc and leaving Edit mode all end here.",
+   "change": "Anything added to the knife's state lives in the meta, so it goes with it."
+  },
+  "func knife_back": {
+   "hash": "3049ac03827e",
+   "role": "Backspace: takes the last knife point back.",
+   "how": "Pops a click; with none left the knife forgets its object.",
+   "why": "Lets you fix a misplaced point without starting over.",
+   "change": "Bound in me_input and ct_ops."
+  },
+  "func _knife_input": {
+   "hash": "9528484a44d5",
+   "role": "The mouse while the knife is on: moving shows the snap and the cut to come; a click places a point; right-click stops.",
+   "how": "Motion stores the snap target and the ghost path. A left click places a snapped point (Ctrl: free), keeps the cut on one object, and a double click cuts.",
+   "why": "One object per cut keeps the mesh surgery local and undoable.",
+   "change": "Returns false on motion so the view still turns. Enter / Space cut through ct_ops' keys."
+  },
+  "func _knife_ready": {
+   "hash": "5853244cd379",
+   "role": "Whether the knife can cut a given object - only an ECurve object made of edges with a stored mesh.",
+   "how": "Checks the recipe; otherwise says why and suggests Bake solid or Convert to mesh.",
+   "why": "A solid made from shapes (extrude, revolve) is rebuilt from them, so a cut would vanish; it is never baked silently (the user's call).",
+   "change": "Keep the message: it is the only explanation the user gets."
+  },
+  "func _knife_point": {
+   "hash": "c747226d731a",
+   "role": "Where a knife click lands on the object: its position, the eye, what it's on (vertex, edge, middle, face centre, face) and its triangle.",
+   "how": "Uses the snap if there is one, else a surface hit; converts into the object's space and finds the shown triangle and barycentric place.",
+   "why": "The triangle and place let the cut land on the stored mesh at the same spot even when the shown mesh was bent by edge moves.",
+   "change": "Keep `tri` / `bary` - `knife_apply_to` depends on them."
+  },
+  "func _shown_tri": {
+   "hash": "b03051d21d4f",
+   "role": "The shown mesh's triangle nearest a point, and the point's barycentric place in it.",
+   "how": "Scans every triangle with `_closest_on_tri`.",
+   "why": "Maps a click from the shown mesh to the same triangle of the stored mesh.",
+   "change": "Linear in triangles - fine per click. Single-surface indexed meshes only."
+  },
+  "func _knife_snap": {
+   "hash": "02f575836289",
+   "role": "What the knife snaps to near the mouse: a vertex, else an edge's middle, else the nearest point along an edge, else the middle of the face.",
+   "how": "Projects the object's edges to the screen, collects candidates per kind within `SNAP_PX`, sorts them and returns the first not hidden by the surface; the face centre is area-weighted and cached.",
+   "why": "Snapping makes cuts meet existing vertices and edges exactly, which keeps the topology clean.",
+   "change": "Priority is the order of the candidate lists. Edge points are found in 3D along the line of sight - blending on screen would be off in perspective."
+  },
+  "func _snap_slack": {
+   "hash": "87f5af2057b7",
+   "role": "How far behind the surface a snapped point may seem and still count as visible.",
+   "how": "A hundredth of its distance to the camera (at least 0.1 mm).",
+   "why": "The mesh between points is flat, so a curved edge sits slightly under or over it; without slack, visible edges would count as hidden.",
+   "change": "Raise it if visible edges won't snap; lower it if edges show through."
+  },
+  "func _knife_mesh": {
+   "hash": "91d32a3251df",
+   "role": "The object's mesh prepared for walking the knife's preview over it, made once per mesh.",
+   "how": "Builds an `EditMesh` from the shown surface with every triangle its own face, plus its TriangleMesh and a tolerance, cached in the knife state.",
+   "why": "The preview runs every mouse move; rebuilding the mesh each time would be too slow.",
+   "change": "Cached by mesh identity: a new mesh rebuilds it."
+  },
+  "func _knife_walk": {
+   "hash": "8d8f4be0f43f",
+   "role": "The preview path of the cut between two clicks, over the surface.",
+   "how": "Finds each click's node on the mesh, then walks the surface along the plane through the eye and both points; falls back to a straight line.",
+   "why": "Shows the cut as it will be made, not a straight line through the solid.",
+   "change": "Uses the same walk as `knife_apply_to` - keep them alike so preview and result match."
+  },
+  "func _node_on_edges": {
+   "hash": "6cccd20e44c3",
+   "role": "Puts a knife point that's on one of the object's edges onto the mesh's run of points along that edge.",
+   "how": "Searches mesh edges whose two ends lie on the same object edge and takes the nearest within reach.",
+   "why": "A ray grazing a sloped border lands just inside it; this keeps the cut's end exactly on the edge.",
+   "change": "`chain_pts` maps point places (edge_net keys) to the edges they're on."
+  },
+  "func _knife_node_at": {
+   "hash": "a0e5160543f2",
+   "role": "The knife's node for a point: where the line of sight meets the surface, else the nearest spot on the mesh.",
+   "how": "Casts the eye ray (and a short one just before the point); if it misses, scans triangles for the nearest within a small tolerance.",
+   "why": "Points right on a sheet's outer edge can miss the ray; the fallback keeps them.",
+   "change": "The tolerances (5x `tol`, 5% of size) decide how far off a point may be."
+  },
+  "func _closest_on_tri": {
+   "hash": "57dc0a4a4259",
+   "role": "The point of a triangle nearest a given point.",
+   "how": "Projects onto the plane; if inside (barycentric), that's it, else the nearest of the three sides.",
+   "why": "Used by the knife's fallbacks and `_shown_tri`.",
+   "change": "Static and pure; degenerate triangles fall back to a segment."
+  },
+  "func _knife_ghost": {
+   "hash": "6afa2f2daef6",
+   "role": "The dashed preview from the last knife point to where the mouse would place the next.",
+   "how": "Gets the would-be point and walks the surface to it.",
+   "why": "Shows the path before you commit the click.",
+   "change": "Only on the knife's object; elsewhere nothing is shown."
+  },
+  "const KNIFE_COL": {
+   "hash": "e42e9196a020",
+   "role": "The knife's colours: its cut and points, and the highlight of what it would snap to.",
+   "change": "Change here to restyle the knife; `_draw_knife` uses them everywhere."
+  },
+  "func _draw_knife": {
+   "hash": "6c6e9bf48232",
+   "role": "Draws the knife: the snap target lit, the placed cut solid, the cut to come dashed, ticks where it crosses edges, and each point marked by what it's on.",
+   "how": "Projects the cached path (rebuilt only when the click count changes), draws dashes carried round bends, intersects on screen with the object's edges, and marks points by kind (square, diamond, ring, dot).",
+   "why": "Clear feedback on where a cut will land and what it will split.",
+   "change": "Called from ct_view's and mesh_view's drawing. Keep heavy work out - it runs every redraw; the path cache key is `path_n`."
+  },
+  "func knife_cut": {
+   "hash": "e6983d30107b",
+   "role": "Makes the cut from the placed points: a new edge across the solid.",
+   "how": "Calls `knife_apply_to` and ends the knife either way; on success it records `knife_due` so the redraw and undo step happen on later frames.",
+   "why": "All of it in one frame took ~90 ms; spreading it keeps the view smooth.",
+   "change": "Anything that edits or saves must finish a pending cut first (`_knife_step(true)`)."
+  },
+  "func _knife_step": {
+   "hash": "ad34b68c3893",
+   "role": "Finishes a knife cut over frames: the solid's new look (on a worker), then the undo step, then a background relayout of the faces beside the cut.",
+   "how": "A two-stage state in the `knife_due` meta, advanced once per frame (or all at once with `all`).",
+   "why": "Keeps every frame light; the relayout makes the cut's faces follow the topology rules.",
+   "change": "Called by curve_tools' process, and with `all` before saving or other edits. The relayout is gated by `KNIFE_RELAYOUT`."
+  },
+  "func knife_apply_to": {
+   "hash": "0c3b53d741db",
+   "role": "Cuts an edge-made solid along clicks: its mesh split along the path, the cut a new edge (or several), the edges it crosses split, its recipe rebuilt.",
+   "how": "Rebases the stored mesh to the shown one, puts each click on the mesh, walks the surface between them (gaps sliced), trims runs to face borders, cuts with EditMesh, welds points, remaps edge vertices, fits curves to the cuts and splits crossed edges; corners are made smooth.",
+   "why": "The cut becomes a true edge that shapes the solid like any other, so later edits keep working.",
+   "change": "Pure on the solid (tests call it directly). Returns {error} instead of half-cutting; keep that. Changing the spec format means changing the bake code too."
+  },
+  "func _split_edge_at": {
+   "hash": "4926203dd781",
+   "role": "Splits an existing edge in two where a cut ends on it, so edges meet at corners, never mid-edge.",
+   "how": "Finds the open edge nearest the point, orders its mesh vertices along it, fits a curve to each half and hands the vertices to the half they're on; updates ids, chains and the curves list.",
+   "why": "An edge running past another's vertex would break the edge net the solid is built from.",
+   "change": "Must keep `chains`, `ids`, `c0` and `fv` consistent - they're read together by the bake."
+  },
+  "func cancel_drag": {
+   "hash": "3c5f3b657941",
+   "role": "Right-click during a drag: everything back as it was when it began, no undo step.",
+   "how": "Restores a tool step's spec, a collection's place, or the curves and selection; only solids using changed curves are rebuilt, and their pending drag job is dropped.",
+   "why": "Restoring the whole state remade all ninety solids of a character; this stays cheap.",
+   "change": "A new drag kind needs its own restore branch here."
+  }
+ }
+}

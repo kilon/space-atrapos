@@ -1,0 +1,410 @@
+{
+ "file": {
+  "role": "Part 3 of the ECurves editor's chain (me_base < me_model < me_files < ...): undo and redo, opening and saving models (over their own file or a numbered variant of it, or a mod's copy), the models list, the status corner, multi-selection, and objects or shapes dragged into the view. Morpheas hosts it; the game reads what it writes.",
+  "principles": "- Saving never overwrites the game's original model: edits go to a variant (art/overrides/ via `ModelOverride`) or the mod's copy (`EditTarget`); the latest variant is what the game draws.\n- Anything slow - reading a dropped model, working out skin weights, writing a store - runs on a worker; per-frame `_..._step` functions (called from mesh_editor.gd) collect the results.\n- After writing, the game's caches of that model are forgotten (`_forget_game`) so the running game shows the change.\n- Editor-only state (outlines, mirror previews, T-pose, hidden weapons) is undone before writing and restored after.",
+  "change": "- Where a file is written or read is decided only in `_write_target`, `_read_source` and `_model_source`; change them together.\n- New per-part data that must survive a save goes in the extras loop of `write_to`, and is read back in `_add_read_model` / on open.\n- Worker tasks here are always waited for (`_read_done`, the step functions); keep scene nodes off the worker side.\n- Test: tests/test_morpheas.gd and the curve tests; try a save, a variant and a drop in Morpheas."
+ },
+ "blocks": {
+  "const LAYOUT": {
+   "hash": "c00edce19d5c",
+   "role": "The file that remembers the editor's layout choices between sessions (the models list's view, the left tab).",
+   "change": "Settings live under its \"mesh\" section; add new ones there with the same load-set-save pattern as `set_list_view`."
+  },
+  "var _auto_btn": {
+   "hash": "75cd9bf29698",
+   "role": "The Auto select-mode button and the toolbar, built in the screen part of the chain and kept here so the UI updates can reach them.",
+   "change": "`_sync_ec_mode` and `_update_ui` check them for null: they don't exist until the toolbar is built (or in a host without one)."
+  },
+  "func undo": {
+   "hash": "170916a6aa9b",
+   "role": "Undoes the last step: the object step in Object mode, the edit step in Edit mode.",
+   "how": "First finishes any knife cut or settling drag so they become steps, cancels an active tool or transform (that counts as the undo), then pops the right stack and calls its `undo` callable.",
+   "why": "Two separate stacks mean undoing in Edit mode never jumps out to an object-level change.",
+   "change": "Steps are made by `_do` elsewhere in the chain: a dictionary with `name`, `undo` and `redo` callables. A new interactive tool must be finished or cancelled here first."
+  },
+  "func redo": {
+   "hash": "fee18a4165c7",
+   "role": "Redoes the last undone step of the current mode.",
+   "how": "Finishes pending knife and settle steps, then pops the redo stack and calls its `redo` callable, moving it back onto the undo stack.",
+   "why": "Mirrors `undo` so the two stacks stay consistent.",
+   "change": "Any pending-work flush added to `undo` should be added here too."
+  },
+  "func _write_material_table": {
+   "hash": "e5fa1066b5bf",
+   "role": "Writes a character's edited materials into its model.json, which the game reads for each material's colour, metal, roughness and glow.",
+   "how": "Walks every part's materials by name; only those edited here (`mesh_editor_own`) or new to the table are written, rounded, then the table is saved through `_write_target` and the character's cached look forgotten.",
+   "why": "The game merges a character into one surface and takes its look from the table, not the glb; without this, material edits wouldn't show in game.",
+   "change": "Table keys are material names - renaming a material breaks the link (and the user's overrides). New fields need the game's reader in CosmosModels too."
+  },
+  "const ModelOverride": {
+   "hash": "1a28d0c5a1ce",
+   "role": "The helper that keeps a model's numbered variants in art/overrides/ and says which one the game uses.",
+   "change": "Everything about variant files goes through it; don't build override paths by hand."
+  },
+  "func _write_target": {
+   "hash": "890fdd477e6a",
+   "role": "Says where saving a model's file (or a file beside it) actually writes.",
+   "how": "Decides between the mod's copy, the open variant and the original, using `EditTarget` and `ModelOverride`. A model outside res:// is written where it is; an unknown variant falls back to the original's path.",
+   "why": "The game's own files (often Blender exports) are never overwritten; the user's edits live in an override the game picks up.",
+   "change": "Must stay in step with `_read_source` and `_model_source`, or the editor would read one file and write another."
+  },
+  "func _read_source": {
+   "hash": "23b28c28e1cf",
+   "role": "Says which file to read for a model or a file beside it (like model.json).",
+   "how": "Decides between the mod's copy, the open variant and the original, using `EditTarget` and `ModelOverride`.",
+   "why": "Reads must see what was last saved, or a reopened model would lose edits.",
+   "change": "Keep it the mirror of `_write_target`."
+  },
+  "func _model_source": {
+   "hash": "e01204ea7689",
+   "role": "The model file to open for a given variant.",
+   "how": "In a mod, the mod's copy if it has one; otherwise `ModelOverride.read` for the variant (0 is the original).",
+   "why": "Opening, dropping and storing all read through it, so they agree on which file is the model.",
+   "change": "Change with `_read_source`."
+  },
+  "func _variant_to_open": {
+   "hash": "cf17af3d392c",
+   "role": "Works out which variant opening a model means.",
+   "how": "-1 means the active (latest) variant; mods and unsaved models have none.",
+   "why": "Opening a model shows what the game draws by default.",
+   "change": "Callers pass -1 for \"what the game uses\" or a number for a specific variant."
+  },
+  "func _refresh_variants": {
+   "hash": "e1d6c08beedd",
+   "role": "Re-reads the open model's variants and refreshes both variant lists.",
+   "how": "Asks `ModelOverride.variants`, fills the drop-down and the host's variant browser.",
+   "why": "After any save, add or erase, the lists must show the files as they are now.",
+   "change": "Call it after anything that adds or removes variant files."
+  },
+  "func _fill_variants": {
+   "hash": "a6fb01ced218",
+   "role": "Fills the variants drop-down: Original, then each variant with the active one marked.",
+   "how": "Adds items with their numbers as ids, tooltips with the save time, and picks the open one.",
+   "why": "Shows at a glance which version you edit and which the game uses.",
+   "change": "The active one is always the last in `_variants`; keep that rule in `ModelOverride`."
+  },
+  "func _variant_state": {
+   "hash": "27a99e598405",
+   "role": "Enables or disables the variant controls.",
+   "how": "They work only for a saved game model in a writable project, not in a mod; Duplicate needs a model and Erase a real variant.",
+   "why": "Prevents creating variants where they can't be saved or don't apply.",
+   "change": "`_variant_btns` order is Add, Duplicate, Erase; keep it in step with where they're built."
+  },
+  "func _forget_game": {
+   "hash": "bf72395fc42d",
+   "role": "Makes the running game drop its cached copies of a model, so it draws the new file.",
+   "how": "Clears `ModelOverride`'s cache and, for characters, `Stage3D`'s scene and `CosmosModels`' merged model.",
+   "why": "Without it the game keeps drawing the old version until restarted - live editing depends on it.",
+   "change": "Any new cache of models in the game must be cleared here too."
+  },
+  "func open_variant": {
+   "hash": "ef1873ebc09e",
+   "role": "Opens another variant of the open model.",
+   "how": "Asks about unsaved changes, then opens it; the drop-down is put back on the open one until the other is in.",
+   "why": "Switching variants must not silently drop edits.",
+   "change": "0 means the original."
+  },
+  "func add_variant": {
+   "hash": "237c883f7f3c",
+   "role": "Starts a new variant from the original, which becomes the one the game uses.",
+   "how": "Creates it with `ModelOverride.add`, forgets the game's copies, opens it and refreshes lists.",
+   "why": "Lets the user try a new take on a model while keeping earlier ones.",
+   "change": "Not available in mods (they have their own copy instead)."
+  },
+  "func duplicate_variant": {
+   "hash": "31396a641742",
+   "role": "Copies the open variant, unsaved edits included, as a new active variant.",
+   "how": "Adds a variant numbered from the current one, then writes the model there.",
+   "why": "A safe branching point before risky edits.",
+   "change": "Writes immediately; the copy includes whatever is in the view."
+  },
+  "func erase_variant": {
+   "hash": "87f0eb4ed04f",
+   "role": "Deletes the open variant and opens what the game will use next.",
+   "how": "After confirming, erases the files, forgets the game's copies and opens the active one (or the original).",
+   "why": "The confirmation says when you're deleting the active one, since the game's look changes.",
+   "change": "Pass `ask` false only from code (tests)."
+  },
+  "func has_override": {
+   "hash": "0209db37f967",
+   "role": "Says whether the open model has saved changes of its own (variants, or a mod's copy).",
+   "how": "Asks `EditTarget` in a mod, else `ModelOverride`.",
+   "why": "Enables Revert and colours edited models green in the list.",
+   "change": "Keep it in step with how overrides are stored."
+  },
+  "func revert_to_original": {
+   "hash": "2add965c7901",
+   "role": "Throws away every saved change to the model and reopens the original.",
+   "how": "After confirming, deletes all variants (or the mod's copy and, for characters, its model.json), forgets the game's copies and opens the original.",
+   "why": "One clear way back if edits went wrong; the game draws the original again at once.",
+   "change": "Irreversible: keep the confirmation. A character's model.json is removed only in a mod - in the game it lives beside the original."
+  },
+  "func _start_scan": {
+   "hash": "8b5eca12e296",
+   "role": "Starts listing every model file on a worker.",
+   "how": "Runs `MeshIO.scan` (of the mod's folder in a mod) into `_scan_out`; mesh_editor.gd picks it up when done.",
+   "why": "Walking the project takes too long for a frame; the list fills in when ready.",
+   "change": "Only one scan at a time; call it after anything that adds model files."
+  },
+  "func set_list_view": {
+   "hash": "a784c313261d",
+   "role": "Switches the models list between big thumbnails (\"icons\") and paths (\"details\"), and remembers the choice.",
+   "how": "Sets the `ItemList`'s icon mode and sizes, saves to `LAYOUT`, refills, and tells the host to match.",
+   "why": "Thumbnails for browsing by look, paths for finding by name.",
+   "change": "Icon sizes are the 72 / 84 / 28 numbers; thumbnails are made at 160 px so they stay sharp."
+  },
+  "var list_view": {
+   "hash": "9336e7c29360",
+   "role": "The models list's view (\"icons\" or \"details\"), its buttons, and the thumbnail maker node.",
+   "change": "Change the view with `set_list_view`, not directly, so the buttons and saved layout follow."
+  },
+  "func _thumb_made": {
+   "hash": "aa11c18f99b1",
+   "role": "Puts a newly rendered thumbnail on its row in the models list.",
+   "how": "Finds the row by its path metadata and sets the icon.",
+   "why": "Thumbnails render in the background; rows appear first with a plain icon.",
+   "change": "Rows must keep the model's path as metadata."
+  },
+  "func _fill_files": {
+   "hash": "8b3233cd7d5b",
+   "role": "Fills the models list, filtered by the search words and the category, with thumbnails.",
+   "how": "Makes the thumbnail maker if needed (with the turntable hover), then adds each matching file with a cached thumbnail or asks for one; characters show gold and edited models green.",
+   "why": "Thumbnails are made only while the list is visible, so a hidden editor costs nothing.",
+   "change": "Search matches every word in the path. The colours and tooltips explain the states; keep them in step with `has_override`."
+  },
+  "func save": {
+   "hash": "f0f0c9a58b8f",
+   "role": "Saves the model to its own file (or asks where, if it has none).",
+   "how": "Finishes pending tool steps, refuses in an exported game, saves the material library, then writes with `write_to` or opens Save as; `then` runs after a good save.",
+   "why": "One entry point for Ctrl+S and for \"save before continuing\".",
+   "change": "Only glb and gltf are saved directly; other formats go through Save as."
+  },
+  "func write_to": {
+   "hash": "8647ca721cdb",
+   "role": "Writes the model to a file, as the game should see it, and tells the game.",
+   "how": "Stores each part's recipe in its extras, temporarily puts back hidden weapons, the rest pose, mirrored halves, bone skins and generated parts, strips the editor's looks, writes, then undoes all that; on success saves the curves, the recipe, the material table and the library, and forgets the game's copies.",
+   "why": "The view shows editing aids the file must not contain, and the file needs data (recipes, skins) the view keeps in metadata.",
+   "change": "Each temporary change has its undo after the write - add new ones in pairs. New per-part data: add it to the extras loop."
+  },
+  "func save_as": {
+   "hash": "2293991ec063",
+   "role": "Asks where to save the model, in the game's file browser.",
+   "how": "Opens `FileBrowser` at the model's folder with its name (or \"untitled\"), with thumbnails of existing files; the choice goes to `save_to_path`.",
+   "why": "Lets a new or imported model become a game file.",
+   "change": "Default folder is res://models; only glb and gltf are offered."
+  },
+  "func save_to_path": {
+   "hash": "11a29081d09f",
+   "role": "Saves the model under a chosen file, which becomes its file from then on.",
+   "how": "Localises the path, adds .glb if needed, refuses the engine's .godot folder, resets the variant when the file changes, then saves.",
+   "why": "A new file starts clean, without the old model's variants.",
+   "change": "Writing into res://.godot would corrupt the import cache; keep that guard."
+  },
+  "func _import": {
+   "hash": "1c993aa14399",
+   "role": "Imports a 3D model from anywhere on disk (glb, gltf, obj) as a new unsaved model.",
+   "how": "A native file dialog, then after the unsaved-changes question, `MeshIO.read` and set as the model with no path.",
+   "why": "Brings outside models in; Save as then puts them in the game or the mod.",
+   "change": "New formats need support in `MeshIO.read` and the filter here."
+  },
+  "func guard": {
+   "hash": "f773a065b443",
+   "role": "Asks about unsaved changes before something that would lose them.",
+   "how": "If dirty, offers Stay, Discard or Save, then runs `next`.",
+   "why": "Opening another model or closing must never throw away work silently.",
+   "change": "Wrap any action that replaces the model in it."
+  },
+  "func show_stats": {
+   "hash": "6e16459e666f",
+   "role": "Writes the model's counts in the view's corner.",
+   "how": "In Edit mode: the part's points, edges, faces and triangles with what's selected; in Object mode: parts, vertices and triangles, and the selected part's.",
+   "why": "Keeps an eye on model cost, which matters for the frame rate.",
+   "change": "Counting uses `LodKit` for array meshes and `MorpheasView` for primitives."
+  },
+  "func _sync_ec_mode": {
+   "hash": "0046c2837c37",
+   "role": "Makes the mode drop-down and the vertex / edge / face / auto buttons match the current mode.",
+   "how": "Reads ECurves' Edit mode (or a plain mesh's), selects Object or Edit, and shows the select buttons only while editing.",
+   "why": "Two editing systems share one set of controls; they must reflect whichever is active.",
+   "change": "Button order is the select kind (0 vertex, 1 edge, 2 face, 3 auto)."
+  },
+  "func _update_ui": {
+   "hash": "012d142d5f53",
+   "role": "Brings every panel and button in line with the editor's state.",
+   "how": "Refreshes stats, side panel, curve, shape and material tools, outline and gizmo, then the toolbar's toggles and enabled states.",
+   "why": "One call after any change keeps the whole UI consistent.",
+   "change": "Add new controls' refresh here. It runs often; keep it light."
+  },
+  "var _tree_active": {
+   "hash": "b7c0a8c2956a",
+   "role": "The part last clicked in the parts tree (the active one of a multi-selection) and whether a selection sync is due.",
+   "change": "Set by the tree's signals; `_sync_tree_selection` reads and clears them."
+  },
+  "func _sync_tree_selection": {
+   "hash": "a1f2567b752e",
+   "role": "Turns the parts tree's selection (Ctrl / Shift) into the editor's selected parts.",
+   "how": "Collects selected parts (a group adds all its solids), keeps the order of earlier selection, puts the active one last, leaves Edit mode if the active part changed, then refreshes.",
+   "why": "Tools like booleans depend on which part is active and in what order the others were picked.",
+   "change": "The active part is always the last in `sel_parts`; keep that rule."
+  },
+  "func set_left_tab": {
+   "hash": "11da603618ca",
+   "role": "Switches the left panel between models, shapes, materials and a host's tabs, and remembers it.",
+   "how": "Shows the right box, the view buttons where they apply, hides the variant browser on host tabs, and saves to `LAYOUT`.",
+   "why": "One panel serves several libraries without crowding the screen.",
+   "change": "Hosts add tabs through the `extra_tabs` meta; an unknown tab falls back to models."
+  },
+  "func boolean": {
+   "hash": "d62efe83ec52",
+   "role": "Runs a boolean (union, difference, intersection, slice) on two parts.",
+   "how": "Passes to `shape_tools.boolean`.",
+   "why": "A stable entry point for menus, keys and tests.",
+   "change": "Change the operation in ShapeTools, not here."
+  },
+  "func add_shape_now": {
+   "hash": "564aaf9e488d",
+   "role": "Adds a shape from the library as a part, at once.",
+   "how": "Passes to `shape_tools.add_shape_now`.",
+   "why": "Used by tests and code that need the part immediately (the browser builds on a worker).",
+   "change": "Change the shape making in ShapeTools."
+  },
+  "func _can_drop_shape": {
+   "hash": "33e4a4ab2d67",
+   "role": "Says whether something dragged over the view can be dropped, showing where it would land.",
+   "how": "Accepts shapes, primitives, ECurve objects (with the drop marker) or materials.",
+   "why": "Feedback while dragging makes placement predictable.",
+   "change": "A new draggable kind: accept its key here and handle it in `_drop_shape`."
+  },
+  "const DROP_COL": {
+   "hash": "681c23a87381",
+   "role": "The drop marker's colour.",
+   "change": "Used for both the lines and (faded) the disc."
+  },
+  "func _drop_marker": {
+   "hash": "aae00fec54b1",
+   "role": "Shows where a dragged item will land: a ring on the surface under the pointer, a stem, and for an ECurve object its bounds.",
+   "how": "Hits the surface, lays the ring along its normal scaled by the camera distance, and shows the object's box once it has been read on a worker.",
+   "why": "You see the landing spot and size before letting go.",
+   "change": "Ring size is 3% of the view distance; the bounds come from `_drop_bounds`."
+  },
+  "func _make_drop_marker": {
+   "hash": "091e94e271a1",
+   "role": "Builds the drop marker's meshes once.",
+   "how": "One mesh of lines (circle, ticks, stem) and a faint disc, unshaded and drawn over everything, plus an empty node for the bounds.",
+   "why": "Made once and moved, so dragging costs nothing.",
+   "change": "Drawn without depth test so it's never hidden; it is added to the view's world."
+  },
+  "func _box_lines": {
+   "hash": "8ae795315f3f",
+   "role": "Makes the twelve edges of a box as a line mesh.",
+   "how": "Pairs of the AABB's corner points.",
+   "why": "Shows a dragged object's size as it will stand.",
+   "change": "Static and generic: usable for any bounds display."
+  },
+  "func _drop_bounds": {
+   "hash": "2085734e2b30",
+   "role": "Gives a dragged ECurve object's bounds, reading it on a worker the first time.",
+   "how": "Starts a task that reads the file and merges its meshes' boxes; returns null until it's done. The read object is kept for the drop.",
+   "why": "Reading a big model would freeze the drag; reading it once also makes the drop instant.",
+   "change": "Reads are kept in the `drop_reads` meta; `_drop_marker_end` frees the unused ones."
+  },
+  "func _read_done": {
+   "hash": "d371775b500a",
+   "role": "Says whether a drop read's task is finished, waiting for it once.",
+   "how": "Checks completion, waits, and marks the id -1 so it's never waited twice.",
+   "why": "Godot requires every task to be waited for exactly once.",
+   "change": "Use it for every entry of `drop_reads`."
+  },
+  "func _drop_marker_end": {
+   "hash": "c13290257da7",
+   "role": "Cleans up when a drag ends: hides the marker and frees objects read but not dropped.",
+   "how": "Frees finished reads; unfinished ones are left to be freed later, never waited for here.",
+   "why": "Without it every hovered model would stay in memory.",
+   "change": "Called when the drag ends (from mesh_editor.gd) and after a drop."
+  },
+  "func _take_drop_read": {
+   "hash": "72ccef95ea3d",
+   "role": "Takes the object read while dragging, for the drop.",
+   "how": "Removes it from `drop_reads` if its task has finished.",
+   "why": "The drop then needs no second read.",
+   "change": "Returns null if not read yet; the caller reads it then."
+  },
+  "func _drop_shape": {
+   "hash": "9a07280ae9d1",
+   "role": "Handles a drop in the view: a material onto a surface, or a primitive, shape or ECurve object added there.",
+   "how": "Dispatches on the dragged data's keys; an ECurve object uses the read from the drag if ready, else reads it.",
+   "why": "One place decides what each kind of drop means.",
+   "change": "Add new drop kinds here and in `_can_drop_shape`."
+  },
+  "func add_model_into": {
+   "hash": "c54bd9854f86",
+   "role": "Adds another ECurve object into the open one, as a new collection.",
+   "how": "Reads the model on a worker (one at a time; `_drop_step` finishes it), or now if asked.",
+   "why": "A big model would otherwise freeze the editor while it reads.",
+   "change": "`now` is for tests and code that need the result; `at` is in model space (INF: the middle)."
+  },
+  "func _store_gather_step": {
+   "hash": "f2f11e0d37ae",
+   "role": "Each frame while storing a conversion: reads the skinned solids' meshes a few milliseconds at a time, then starts working out their weights on a worker.",
+   "how": "Copies each solid's surface arrays and its original skinned mesh, up to 4 ms per frame, then hands them to `MeshBind` on a worker.",
+   "why": "Reading hundreds of meshes in one frame would hitch; weights are heavy maths.",
+   "change": "The 4000 µs budget is the knob. Only arrays go to the worker, never nodes."
+  },
+  "func _store_step": {
+   "hash": "33d4df7ce5b5",
+   "role": "Each frame: once the weights are worked out, gives them to the solids and continues the store.",
+   "how": "Waits for the task, tags each still-unchanged solid with its weighted mesh, and calls `store_converted`.",
+   "why": "A solid edited meanwhile keeps its edit; only unchanged ones take the result.",
+   "change": "The `weighted` meta pairs the old and new mesh; later code checks the first still matches."
+  },
+  "func _drop_step": {
+   "hash": "6570d92d377d",
+   "role": "Each frame: adds a dropped object once its worker read is done.",
+   "how": "Checks the `drop_job` task, waits for it and calls `_add_read_model`.",
+   "why": "Completes `add_model_into` without blocking.",
+   "change": "One drop job at a time."
+  },
+  "func _add_read_model": {
+   "hash": "9ec946887cac",
+   "role": "Puts a read model's meshes into the open object as a new collection, ready to become ECurve objects.",
+   "how": "Copies each mesh with its looks, transform, recipe and skin data (bone names), copies a character's skeleton, brings its stored edges with fresh ids, adds it all as one undo step, then starts converting.",
+   "why": "Fresh edge ids stop the new object's edges merging with the open one's; keeping skins lets weights be restored when stored.",
+   "change": "Meta names here (`weight_src`, `ecurve_skin`, `src_bones`) are read by the conversion and storing code; rename them together."
+  },
+  "func store_converted": {
+   "hash": "189d628bbbbf",
+   "role": "Stores a finished conversion so the object isn't converted again: the open model as a new variant, or a dropped model as a new variant of its source.",
+   "how": "First gathers weights (`_store_gather_step`); then copies the object, sets meshes, skins and recipes in extras, and writes it with its edges on a worker.",
+   "why": "Converting is slow; storing the result once makes the next opening instant. A new variant keeps the game's original untouched.",
+   "change": "The writing runs on a worker with copies only; `_store_write_step` finishes it."
+  },
+  "func _store_write_step": {
+   "hash": "48c961516c1e",
+   "role": "Each frame: finishes a store once its worker has written the file.",
+   "how": "Waits for the task, frees the copy, forgets the game's copies, updates the material table and lists, and reports.",
+   "why": "The game then draws the stored object straight away.",
+   "change": "Paired with the `store_write` meta set by `store_converted`."
+  },
+  "func _store_ecurve_work": {
+   "hash": "b766c6aee777",
+   "role": "On a worker: rebuilds a dropped model's file with its meshes replaced by their converted ECurve objects.",
+   "how": "Reads the source, swaps each mesh by name for its converted copy (a solid or a collection), rebinds skinned ones to the skeleton with transferred weights, marks groups, and writes the file and its edges.",
+   "why": "Matching by name keeps the model's structure, rig and order intact.",
+   "change": "Static and node-free outside its own copies: it must stay thread-safe. Part names must match (\"<name> solids\" for collections)."
+  },
+  "func _ecurve_skin": {
+   "hash": "e89d3c6a896b",
+   "role": "Prepares a stored skinned ECurve object for editing: keeps its skin aside and draws it at rest.",
+   "how": "Saves the skinned mesh as the weight source and the skin in metas, then removes the skin.",
+   "why": "Edits rebuild the mesh from its edges; the kept skin and weights are put back on save.",
+   "change": "Called when a model is opened (me_model.gd). Only for `edges` kind solids."
+  },
+  "func _rel_xf": {
+   "hash": "8f5d9c0843a5",
+   "role": "Gives a node's transform relative to an ancestor, for nodes not in the scene tree.",
+   "how": "Multiplies the local transforms up the parent chain.",
+   "why": "Worker-read models aren't in the tree, so global transforms aren't available.",
+   "change": "Static; stops at `root`, so pass the right ancestor."
+  }
+ }
+}

@@ -1,0 +1,68 @@
+{
+ "file": {
+  "role": "The `Music` autoload: the game's background music. It picks a looping track for the scene on screen and crossfades between tracks; Settings sets its volume through `apply_volume`.",
+  "principles": "- Two players taking turns: the new track fades in on one while the old fades out on the other.\n- Tracks load in the background at start-up, so a scene change never waits on a file.\n- It runs while the game is paused, so the music carries on under the Esc menu.",
+  "change": "- Which scene gets which track: `TRACK_FOR` (scene file -> track name); the files are res://music/<track>.ogg.\n- `TRACK_FOR` still lists the old 2D game's scenes; the 3D game (scenes/world/cosmos.tscn) isn't in it, so the title's track carries on into the game until it is added.\n- Fade length: `FADE`; the volume slider lives in Settings (`music_volume`)."
+ },
+ "blocks": {
+  "const DIR": {
+   "hash": "47264115ea89",
+   "role": "Where the tracks are and how they play: the folder, the audio bus, the crossfade time, which scene plays which track, and each track's display title.",
+   "change": "Add a scene to `TRACK_FOR` with its `scene_file_path` exactly as Godot reports it; a new track needs its .ogg in `DIR` and a line in `TITLES`. The bus name must match Settings.VOLUMES' \"music\"."
+  },
+  "var current": {
+   "hash": "10ec70cdc2a1",
+   "role": "The state: the track now playing, whether it follows the scene (`auto`), the two players, which one is live, the last scene seen and the running fade.",
+   "change": "Set `auto` false to choose tracks by hand with `play`. Don't touch `_players` or `_active` from outside: `play` keeps them in step."
+  },
+  "func _ready": {
+   "hash": "4724ff1aff95",
+   "role": "Sets the music up when the game starts.",
+   "how": "Starts a threaded load of every track (not when headless), creates the \"Music\" bus if the project lacks it, makes two silent players on it, and applies the saved volume.",
+   "why": "Loading an ogg on the spot cost ~7 ms of the frame a scene changed; loading early removes that hitch. `PROCESS_MODE_ALWAYS` keeps music and fades going while paused.",
+   "change": "A new track is picked up here automatically if it is in `TRACK_FOR`. Keep the headless check: tests have no audio and shouldn't load tracks."
+  },
+  "func apply_volume": {
+   "hash": "fa16bc7ddd03",
+   "role": "Sets the Music bus to the player's music volume.",
+   "how": "Converts Settings.music_volume (0-1) to decibels and mutes the bus at zero.",
+   "why": "Settings.apply_volumes calls it on every autoload with sound, so the slider takes effect at once.",
+   "change": "Keep its name: Settings calls it by name on /root/Music, /root/Sfx and /root/Voice."
+  },
+  "func track_for": {
+   "hash": "2d4db0773ecc",
+   "role": "Says which track a scene file plays (\"\" for none).",
+   "how": "Looks the path up in `TRACK_FOR`.",
+   "why": "One place for the mapping, used by `_process` when the scene changes.",
+   "change": "Change the mapping in `TRACK_FOR`, not here."
+  },
+  "func stream": {
+   "hash": "e1e655c13234",
+   "role": "Gets a track's audio, ready to loop.",
+   "how": "Takes the background-loaded copy if a threaded load was started, else loads it now; sets the ogg to loop.",
+   "why": "The tracks are seamless 2-minute loops; without `loop` they would stop after one pass.",
+   "change": "A track in another format (wav, mp3) needs its own loop setting here."
+  },
+  "func play": {
+   "hash": "e2faaee914ae",
+   "role": "Crossfades to a track (\"\" fades to silence); nothing happens if it's already playing.",
+   "how": "Swaps to the idle player, starts the new stream at -60 dB and tweens it up while the old one tweens down and then stops. The tween runs while paused.",
+   "why": "Two players make a smooth crossfade possible; killing the previous tween stops two fades fighting when scenes change quickly.",
+   "change": "Pass `fade` for a quicker or slower change. A missing track is ignored silently, so check the file name if nothing plays."
+  },
+  "func stop": {
+   "hash": "595a28e36d67",
+   "role": "Fades the music out.",
+   "how": "Calls `play` with no track.",
+   "why": "Keeps the fade logic in one place.",
+   "change": "With `auto` on, the next scene change may start music again; set `auto` false to keep it quiet."
+  },
+  "func _process": {
+   "hash": "f8299e9bb734",
+   "role": "Makes the music follow the scene on its own.",
+   "how": "Each frame, if the current scene changed, looks its track up and plays it; scenes with no track leave the music as it is.",
+   "why": "No scene has to remember to start its music; a cheap pointer compare is all it costs per frame.",
+   "change": "To give a scene its own music, add it to `TRACK_FOR`; to silence one, call `stop` from that scene or map it to a quiet track."
+  }
+ }
+}

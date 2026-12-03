@@ -121,6 +121,18 @@ func _ready() -> void:
 	if start_on == "model":
 		focus("model")   # (ECurves first: no generator built till one's picked)
 	else:
+		open_first()
+
+
+## The Generated tab's first entry opened (Morpheas's start): as if double-clicked - its name over the
+## viewport, its row highlighted (not the generator's bare defaults, which may be no entry's: a ship's
+## "small" is a size the list doesn't show).
+func open_first() -> void:
+	var es: Array = model.entries() if model else []
+	if not es.is_empty():
+		var e: Dictionary = es[0]
+		select(str(e["id"]), e["set"], e.get("emp"))
+	else:
 		select(str(adapters[0]["id"]) if not adapters.is_empty() else "")
 
 
@@ -242,6 +254,7 @@ func _build() -> void:
 	if not embedded:
 		UI.scale_fonts(col, "menu", 1.15)
 	_built = true
+	_add_cyclops_button()   # (now, not a frame later: the header's height - the viewport's - settled from the start)
 	_say("")
 
 
@@ -690,6 +703,8 @@ func request_build(after := DEBOUNCE) -> void:
 func _process(delta: float) -> void:
 	if recipe == null or steps_panel == null:
 		_heal()   # (hot reloaded over a Morpheas made before recipes: what it lacks made now)
+	if _built and not has_meta("cy_button"):
+		_add_cyclops_button()   # (Cyclops's eye: made here too, for a Morpheas made before it)
 	if _index_task >= 0 and WorkerThreadPool.is_task_completed(_index_task):
 		WorkerThreadPool.wait_for_task_completion(_index_task)
 		_index_task = -1
@@ -712,6 +727,8 @@ func _process(delta: float) -> void:
 	var said := MorpheasDebug.drain()
 	if not said.is_empty():
 		dbg.add_output(said)
+		if has_meta("cyclops"):
+			(get_meta("cyclops") as Cyclops).output(said)
 		for o in said:
 			if str(o[0]) == "error" and not (o[3] as Array).is_empty():
 				dbg.show_error_stack(o[3])
@@ -729,7 +746,7 @@ func _start_build(trace := false) -> void:
 	_want = false
 	_fresh_adapters()
 	var path := str(adapter["source"])
-	var src := code.text_of(path)
+	var src := build_src(path)
 	var dpath := dbg_path()
 	var pre: Array = recipe.pre_job(dpath if debug_on or _start_mode != MorpheasDebug.RUN or _start_line > 0 else "") if view.placed() else []
 	var step_debug := pre.any(func(j): return bool(j["debug"]))
@@ -765,9 +782,10 @@ func _finish_build(out: Dictionary) -> void:
 		return   # (another asset picked meanwhile)
 	var c: Dictionary = out.get("compile", {})
 	var path := str(out["path"])
-	if _want and code.text_of(path) != str(out["src"]):
+	if _want and build_src(path) != str(out["src"]):
 		return   # (stale: the code changed since - the next build's coming)
-	code.set_errors(path, c.get("errors", []))
+	if not has_meta("cy_src"):   # (Cyclops's copy: its errors are its own, not the file's)
+		code.set_errors(path, c.get("errors", []))
 	if not c.get("ok", false):
 		var e: Array = c.get("errors", [[0, "doesn't compile"]])
 		dbg.add_output(e.map(func(x): return ["error", "Parse error, line %d: %s" % [int(x[0]), str(x[1])], int(x[0]), []]))
@@ -817,7 +835,8 @@ func _finish_build(out: Dictionary) -> void:
 	if not _pending_jump.is_empty() and bool(_pending_jump.get("trace", false)):
 		var pj := _pending_jump
 		_pending_jump = {}
-		_resolve_jump.call_deferred(pj)
+		if not pj.get("cyclops", false):   # (Cyclops's trace: the lines' triangles, nothing to jump to)
+			_resolve_jump.call_deferred(pj)
 
 
 ## A build held back (the scene wasn't the generator's yet) shown, now that it is.
@@ -908,6 +927,9 @@ func _keep_clear_of_fps() -> void:
 			r = r.merge(_fps.graph.get_global_rect())
 		r = r.grow_individual(6, 0, 6, 0)
 		var h := header.get_global_rect()
+		for c in header.get_children().slice(_gap_after.get_index() + 1):   # (what's after the actions - Cyclops's eye: their room ends before it)
+			if c is Control and c.visible:
+				h.size.x -= (c as Control).get_combined_minimum_size().x + 4.0
 		var sep := 4.0
 		var acts := 0.0   # (the actions' width, their separations in)
 		for c in header.get_children().slice(_gap_before.get_index() + 1, _gap_after.get_index()):
@@ -1331,6 +1353,9 @@ func _input(event: InputEvent) -> void:
 	if k == null or not k.pressed:
 		return
 	var f := get_viewport().gui_get_focus_owner()
+	if has_meta("cyclops") and (get_meta("cyclops") as Cyclops).key(k):
+		get_viewport().set_input_as_handled()
+		return
 	if f is CodeEdit and code.is_ancestor_of(f) and code.key(k):
 		get_viewport().set_input_as_handled()
 		return
@@ -1579,6 +1604,69 @@ func pick_step(i: int) -> void:
 ## it - its empire, what it is, its type or size - while the scene is the generator's; "" else (a model: its file).
 func view_name() -> String:
 	return model.current_name() if model and model.scene_is_gen() else ""
+
+
+## The source a build of `path` compiles: the code being edited - or, while Cyclops has your changes to it,
+## Cyclops's copy (the file itself untouched).
+func build_src(path: String) -> String:
+	if has_meta("cy_src") and str(get_meta("cy_path", "")) == path:
+		return str(get_meta("cy_src"))
+	return code.text_of(path)
+
+
+# --- Cyclops: the code explained, line by line ---------------------------------------------------------
+
+## The eye in the header: Cyclops on or off.
+func _add_cyclops_button() -> void:
+	set_meta("cy_button", true)
+	var header := find_child("Header", true, false) as HBoxContainer
+	if header == null:
+		return
+	var old := header.find_child("CyclopsButton", false, false)
+	if old is CyEye:
+		return
+	if old:   # (the icon it was before: the eye replaces it)
+		old.free()
+	CyEye.install(header, "A guided tour of the code open here: what each block is for, how it runs, why it matters and how to\nchange it - with pictures you can click. Try your own code beside it: the viewport shows it, the file stays untouched.",
+		func(on): toggle_cyclops(on))
+
+
+## Cyclops (made the first time): a panel over the code editor's lower part (Cyclops.of).
+func cyclops() -> Cyclops:
+	return Cyclops.of(self)
+
+
+## Cyclops on (the code shown and widened, Cyclops's panel over it, the file read-only) or off (the
+## code's width as it was).
+func toggle_cyclops(on: bool) -> void:
+	var cs := find_child("CodeSplit", true, false) as SplitContainer
+	if on:
+		if model.stage == "model":
+			focus("code")
+		panels.open("code")
+		if cs and not has_meta("cy_split"):
+			set_meta("cy_split", cs.split_offset)
+			_cyclops_room.call_deferred()
+		if code.current == "" and not adapter.is_empty():
+			code.open_file(str(adapter["source"]))
+	elif cs and has_meta("cy_split"):
+		cs.split_offset = int(get_meta("cy_split"))
+		remove_meta("cy_split")
+	Cyclops.switch(self, on)
+
+
+## (Cyclops opened) The code panel made about 60% of the width beside the viewport - its words, its picture
+## and your code need room.
+func _cyclops_room() -> void:
+	for f in 2:
+		await get_tree().process_frame
+		var cs := find_child("CodeSplit", true, false) as SplitContainer
+		var pc := find_child("Panel_code", true, false) as Control
+		if cs == null or pc == null or cs.size.x < 600 or not pc.visible:
+			return
+		var want := cs.size.x * 0.6
+		if pc.size.x < want - 12.0:
+			cs.split_offset -= int(want - pc.size.x)
 
 
 ## Where Preview in game stands you in what's shown, if it's an interior (its build gave an "eye"): [your eyes'

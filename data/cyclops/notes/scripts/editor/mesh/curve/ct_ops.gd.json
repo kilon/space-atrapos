@@ -1,0 +1,427 @@
+{
+ "file": {
+  "role": "The things you do to curves and solids in the ECurves editor: symmetry and mirroring, curve edits (delete, duplicate, join, offset, booleans, simplify, bridge), the keyboard, and the interactive operations that follow the mouse (move / turn / scale, extrude, offset, fillet, revolve, pipe) plus live cuts and joins between solids. Part 7 of the CurveTools chain; the mesh editor passes keys to `key`, the right-click menu (ct_view.gd) and the tab (ct_panel.gd) call the rest.",
+  "principles": "- Every change is one undo step: take `_state()` before, then `_changed` (or `ed._do` with do/undo lambdas for scene changes).\n- An interactive operation lives in the `op` dictionary: it starts from a copy of the curves (`orig`), each mouse move rebuilds the preview from that copy, Enter / click commits, Esc restores.\n- Curves are kept in their owner's space; `cx(c, owner_xfs())` places them in the model, and `baked` gives a placed copy - so moved solids carry their curves.\n- Solids made from curves follow them: editing a curve re-makes them; booleans between solids are live recipes (`kind: bool`).",
+  "change": "- A new curve operation: a function that takes `_state()`, changes `curves` / `sel`, and calls `_changed(\"Name\", before)`; then add it to the menu in ct_view.gd.\n- A new interactive one: a `begin_*` calling `_begin_op`, and cases in `_op_update`, `_op_hint`, `_op_motion` (if not distance-based) and `confirm_op`.\n- Keys live in `key` and `_sel_keys`; check the mesh editor's keys (me_input.gd) don't clash.\n- Tests: tests/test_curve_editing.gd, test_curve_solids.gd, test_curve_ecurve.gd, test_curve_overview.gd."
+ },
+ "blocks": {
+  "func _dragged_points": {
+   "hash": "edb121b467fe",
+   "role": "The control points the current drag moves, as [curve, point] pairs.",
+   "how": "Reads either the drag's group or its handle plus any multi-picked points.",
+   "why": "Symmetry and the drag's drawing need one list whatever kind of drag it is.",
+   "change": "If a new kind of drag is added to `_drag`, list its points here too."
+  },
+  "func _sym_mirror": {
+   "hash": "3be8b13e7544",
+   "role": "A model-space point reflected across every symmetry axis that's on.",
+   "how": "Negates the coordinate of each axis enabled in `ed.sym`.",
+   "why": "The basis of symmetric editing: a vertex's twin is where this puts it.",
+   "change": "Mirrors through the model's origin; a mirror plane elsewhere would need an offset here and in `_move_twins`."
+  },
+  "func _find_twins": {
+   "hash": "fb9627d05415",
+   "role": "For each dragged point, the vertex on the other side of the symmetry plane that should move with it.",
+   "how": "Buckets every curve point by position into 2 mm cells, then looks up each dragged point's mirror image in the neighbouring cells. A point on the plane is its own twin.",
+   "why": "Found once when the drag starts, so the drag itself stays cheap even with thousands of points.",
+   "change": "The tolerance is `tol` (2 mm). Called from ct_input.gd at drag start; a test checks it."
+  },
+  "func _move_twins": {
+   "hash": "fc3f38d66280",
+   "role": "Moves each twin to the mirror image of its dragged point, every drag frame.",
+   "how": "Mirrors the dragged point's model position and stores it in the twin curve's own space; a point on the plane is held on it. `_move_corner` carries shared corners along.",
+   "why": "Keeps a symmetric model symmetric while only one side is dragged.",
+   "change": "Twin records are [curve, point, placement, dragged index, on plane] from `_find_twins`; keep both in step."
+  },
+  "func sym_items": {
+   "hash": "24e1490f1243",
+   "role": "The symmetry entries of the right-click menu: X / Y / Z on or off, and Mirror solid across each axis.",
+   "how": "Builds menu rows [id, label, key, tip, action, enabled] with lambdas that flip `ed.sym` or call `mirror_solids`.",
+   "why": "One place for the symmetry options, reused by several menus in ct_view.gd.",
+   "change": "Keep the row format the same as ct_view.gd's other menu items."
+  },
+  "func _mirror_targets": {
+   "hash": "03ad6cfd7944",
+   "role": "Which solids a Mirror would copy: the picked solid, else the selected ECurve objects.",
+   "how": "Returns `picked_solid()` if set, else selected parts with a `curve_solid` recipe.",
+   "why": "Only solids made from curves can be mirrored with their own edges.",
+   "change": "Also decides whether the menu entry is enabled."
+  },
+  "func mirror_solids": {
+   "hash": "00ce126fb418",
+   "role": "Copies the picked solids to the other side of the model, mirrored, each with its own new edges; a left arm becomes a right arm.",
+   "how": "Duplicates each solid's curves with fresh ids, remaps the recipe to them, swaps sides in names and bones, places the copy by the mirror transform, and adds it all through `ed._do`.",
+   "why": "A new net id and fresh curves make the copy independent; bone \"auto\" lets its weights come from its own side's bones at save.",
+   "change": "Anything else a recipe refers to by side must be swapped with `_side_swap` here too."
+  },
+  "func _side_swap": {
+   "hash": "ac0d2d24af6d",
+   "role": "Swaps the side in a name: L and R, Left and Right.",
+   "how": "A regex finds standalone L / R and the words, and replaces each with its opposite.",
+   "why": "A mirrored part and its bone must say the right side, or it'd be skinned to the wrong arm.",
+   "change": "Add other side conventions (e.g. \"Lt\") to the regex and the map together."
+  },
+  "func _draw_drag": {
+   "hash": "16bbbcb66329",
+   "role": "Draws, while dragging, the axis being moved along, the distance, and the dashed guides it lines up with.",
+   "how": "Projects the drag's start, axis and current point to the screen and draws lines, circles and labels on the overlay layer.",
+   "why": "Shows exact distances and alignments as you move, like measuring as you go.",
+   "change": "Called from ct_view.gd's drawing. Text uses `Settings.MIN_FONT`; keep it at 14 px or more."
+  },
+  "func key": {
+   "hash": "d978d46f95d4",
+   "role": "The keyboard for curve modelling: the knife, axis locks while dragging, typed numbers and keys during an operation, sketch tools' keys, and tool shortcuts.",
+   "how": "Checks states in priority order - knife, drag, running operation, sketch tool, Ctrl+J, then the tool keys (only with the Curve tab showing) - and falls back to `_sel_keys`. Returns true when the key was taken.",
+   "why": "The mesh editor asks it first (me_input.gd), so priority order avoids clashes with mesh keys.",
+   "change": "Add a new key in the right state branch; keys that would clash with mesh editing belong under the curve-tab check."
+  },
+  "func _sel_keys": {
+   "hash": "ba1288ab3efc",
+   "role": "Keys on the selected curves in any tab: Delete / X, Shift+D, G / R / S, Esc.",
+   "how": "A match on the key when something is selected and Ctrl isn't held.",
+   "why": "Basic edits must work whatever tab is showing.",
+   "change": "Keep these in step with the menu's shortcuts shown in ct_view.gd."
+  },
+  "func _typed_char": {
+   "hash": "42269a9cd134",
+   "role": "The character a key adds to a typed number (digits, point, minus, space, comma), else nothing.",
+   "how": "Checks the key's unicode value.",
+   "why": "Typed sizes like \"0.5\" or \"w h\" must ignore other keys.",
+   "change": "Add characters here if typed input needs more (e.g. units)."
+  },
+  "func delete_selected": {
+   "hash": "a668d263310d",
+   "role": "Removes the selected curves; one undo step.",
+   "how": "Keeps every unselected curve, clears the selection and calls `_changed`.",
+   "why": "Solids made from those curves are re-made (or lose them) by `_changed`.",
+   "change": "`_need` checks the selection and says so when empty."
+  },
+  "func duplicate_selected": {
+   "hash": "776d40f227fb",
+   "role": "Copies the selected curves beside them (Shift+D); one undo step.",
+   "how": "Places each copy in model space (`baked`), gives it fresh ids, shifts it four grid steps along X and selects the copies.",
+   "why": "Copies are placed so they don't depend on the original's owner.",
+   "change": "The offset is `grid_step * 4` along X."
+  },
+  "func mirror_selected": {
+   "hash": "e3fb727de047",
+   "role": "Mirrors the selected curves across a model axis, as copies or in place.",
+   "how": "Negates the axis in every control point, the plane normal and the tangents (`_xf_tangents`).",
+   "why": "Tangents and normals must flip too, or splines and planes come out wrong.",
+   "change": "New per-curve direction data must be mirrored here as well."
+  },
+  "func radial_array": {
+   "hash": "abed428407cd",
+   "role": "Copies the selected curves round an axis (Y by default): `count` in all, originals included.",
+   "how": "Rotates placed copies of the points and the normal by equal angles.",
+   "why": "For wheels, rings of vents and other repeated features.",
+   "change": "The menu calls it with 6; tangents aren't rotated, so beziers with handles would need `_xf_tangents`."
+  },
+  "func reverse_selected": {
+   "hash": "32d51713b92d",
+   "role": "Makes the selected curves run the other way.",
+   "how": "Reverses the control points and the per-point corner radii and sharp flags; circles are skipped.",
+   "why": "Lofts and sweeps follow a curve's direction.",
+   "change": "Any new per-point array on a curve must be reversed here too."
+  },
+  "func toggle_closed": {
+   "hash": "1680c5e8b8fa",
+   "role": "Closes the selected lines, splines and paths into loops, or opens them.",
+   "how": "Flips `closed` on those with three or more points.",
+   "why": "Only closed curves make closed solids and work with booleans.",
+   "change": "Other kinds (circle, arc, bezier) have a fixed closedness; leave them out."
+  },
+  "func join_selected": {
+   "hash": "396b9882fac4",
+   "role": "Joins two selected open lines or splines into one at their nearest ends.",
+   "how": "Checks the kinds, joins placed copies with `join`, replaces the two with the result.",
+   "why": "Lets separately drawn pieces become one profile or path.",
+   "change": "The result gets fresh ids, so solids made from the two curves lose them."
+  },
+  "func join": {
+   "hash": "ea7f939d304a",
+   "role": "The joining itself: two point lists made one, at whichever ends are nearest.",
+   "how": "Picks the closest pair of ends, reverses either list as needed, drops a doubled meeting point, and closes the curve if its ends meet.",
+   "why": "Static and pure, so tests can check it directly.",
+   "change": "A line plus a spline becomes a spline; other kinds aren't expected."
+  },
+  "func curve_boolean": {
+   "hash": "ba01d1d2f239",
+   "role": "Union, subtract or intersect of the selected closed curves on the first one's plane; the results replace them.",
+   "how": "Places them, calls `curve_bool` (ct_solids.gd), then reports which were lifted, projected or left out edge-on.",
+   "why": "Makes outlines with holes in 2D first, which extrude into clean solids.",
+   "change": "Called from the right-click menu; a test (test_curve_solids.gd) checks subtract."
+  },
+  "func simplify_selected": {
+   "hash": "9d4e4372e4e0",
+   "role": "Makes dense closed curves lean, keeping their ids so the solids made from them follow.",
+   "how": "Calls `simplified` per curve, writes the new points, drops radii and tangents, and re-anchors a baked solid's edge points with `_reparam_holding`.",
+   "why": "A boolean or a traced outline can have hundreds of points, too many to edit.",
+   "change": "The tolerance and the 40° corner rule are in `simplified`."
+  },
+  "func simplified": {
+   "hash": "b3a436aa330d",
+   "role": "The lean version of a dense closed line or path: corners sharp, bends smooth, within half a percent of its size.",
+   "how": "Splits at the point farthest from the first, simplifies both runs (`EdgeNet._dp`), marks turns over 40° sharp, checks the shape against the original and halves the tolerance until it fits.",
+   "why": "Starting loose and tightening gives the fewest points that still hold the shape.",
+   "change": "The 0.06 start, 0.005 fit and 40° are the knobs. Returns {} when there's nothing to gain."
+  },
+  "func _reparam_holding": {
+   "hash": "f0095165ee84",
+   "role": "After a curve's points change in number, re-anchors the baked solid it belongs to without moving its mesh.",
+   "how": "Finds the mesh vertices on that edge and gives them new positions along the curve (`EdgeNet.params`).",
+   "why": "Otherwise the next edit would pull the mesh to wrong places on the curve.",
+   "change": "Needed after any edit that changes a curve's point count on a baked solid."
+  },
+  "func coplanar": {
+   "hash": "cda05fad5fb1",
+   "role": "Whether placed closed curves all lie on the first one's plane.",
+   "how": "Compares normals and checks every sampled point's distance from the plane (1 mm).",
+   "why": "`curve_boolean` uses it to tell the user which curves were moved onto the plane.",
+   "change": "Static; the tolerances are 0.999 for the normals and 1e-3 m."
+  },
+  "func bridge_selected": {
+   "hash": "ed69b04dd709",
+   "role": "Adds a bezier between the nearest ends of the two selected curves.",
+   "how": "Samples both placed, calls `bridge`, adds the curve on the first one's plane.",
+   "why": "Connects pieces smoothly, leaving each end along its own direction.",
+   "change": "Uses `add_curve`, which handles the undo."
+  },
+  "func bridge": {
+   "hash": "5cb9b1cc0307",
+   "role": "The bridging bezier between two sampled curves' nearest ends.",
+   "how": "Picks the closest end pair and sets the handles along each end's direction, a third of the gap long.",
+   "why": "Static and pure, tested directly.",
+   "change": "Change the handle length (`/ 3.0`) for tighter or looser bridges."
+  },
+  "func offset": {
+   "hash": "8a9afa9ee0c1",
+   "role": "A curve moved outward (or in, negative) by a distance in its plane.",
+   "how": "A circle changes its radius; lines and splines move each point along the bisector of its sides' normals, mitred; other kinds are sampled into a spline first. Corner radii grow or shrink with it.",
+   "why": "Static so tests and the interactive Offset share it.",
+   "change": "The mitre is limited by `maxf(..., 0.2)` so sharp corners don't shoot out."
+  },
+  "func _side_sign": {
+   "hash": "304c4dfa03c8",
+   "role": "Which side of a closed loop is outside, for offset.",
+   "how": "The sign of the loop's signed area about its normal.",
+   "why": "A positive offset must grow the shape whichever way it was drawn.",
+   "change": "Open curves always return +1."
+  },
+  "func begin_xf": {
+   "hash": "fef269756922",
+   "role": "Starts move (G), turn (R) or scale (S) of the picked points or selected curves with the mouse.",
+   "how": "Records the pivot (their middle), a copy of the curves and the mouse start in `op`; picked points take priority over curves. A baked solid's curves are refused: drag their vertices instead.",
+   "why": "Working from a copy lets each mouse move be applied fresh and Esc restore it exactly.",
+   "change": "Motion is in `_xf_motion`, the maths in `_xf_now`, the apply in `_xf_apply`."
+  },
+  "func _axis_dir": {
+   "hash": "8fcff1f99c86",
+   "role": "The unit direction of axis 0, 1 or 2.",
+   "how": "A lookup.",
+   "why": "Shared by move, turn and scale.",
+   "change": "Keep it matching the X / Y / Z key order."
+  },
+  "func _xf_motion": {
+   "hash": "729e43c17379",
+   "role": "Turns the mouse's movement into the move distance, turn angle or scale factor.",
+   "how": "Move: along the axis line or over the view plane; turn: the angle round the pivot on screen; scale: the distance ratio from the pivot. Snaps to grid / 15° / 0.05 unless Ctrl.",
+   "why": "Screen-space gestures feel natural from any camera angle.",
+   "change": "Snapping steps are here."
+  },
+  "func _xf_now": {
+   "hash": "436af0e0dd31",
+   "role": "The model-space transform the move / turn / scale makes at this moment.",
+   "how": "Builds a translation, a rotation about the axis or line of sight, or a scale, all about the pivot.",
+   "why": "One transform applied to every point keeps the shape consistent.",
+   "change": "The turn is flipped so it follows the mouse on screen; keep that when changing it."
+  },
+  "func _xf_apply": {
+   "hash": "99d324304835",
+   "role": "Applies the current transform to the picked points or selected curves.",
+   "how": "Takes each point into model space, transforms it, and back into its curve's own space; tangents, normals and (for uniform scale) corner radii follow. Shared corners move via `_move_corner`.",
+   "why": "Curves stay in their own space, so a placed solid still turns where it shows.",
+   "change": "New per-curve geometric data must be transformed here too."
+  },
+  "func _neg_target": {
+   "hash": "6ff95d83ceeb",
+   "role": "For a negative extrusion, finds the solid it will cut.",
+   "how": "The solid its middle is inside, else the one its box overlaps most; stored in `op[\"target\"]`.",
+   "why": "The preview and hint can show which solid will be cut before you commit.",
+   "change": "Uses `part_containing` / `part_overlapping`."
+  },
+  "func part_containing": {
+   "hash": "b8ad883a7ff6",
+   "role": "The visible part a model-space point is inside.",
+   "how": "A box check first, then a ray from the point counting surface crossings: odd means inside.",
+   "why": "Decides what a negative solid cuts or a new role applies to.",
+   "change": "The ray direction is slightly skewed to avoid hitting edges exactly; open meshes can give wrong answers."
+  },
+  "func part_overlapping": {
+   "hash": "c64a610f60df",
+   "role": "The visible part whose box overlaps a given box most.",
+   "how": "Compares intersection volumes of model-space boxes.",
+   "why": "A fallback when a point isn't clearly inside any part.",
+   "change": "`skip` excludes parts, usually the solid itself."
+  },
+  "func _tri_mesh": {
+   "hash": "94d89949ac7d",
+   "role": "A cached collision TriangleMesh of a part's mesh, for the inside test.",
+   "how": "Keyed by the mesh's instance id in a meta; the cache is cleared past 32.",
+   "why": "Building one is slow; the inside test runs every mouse move during an extrude.",
+   "change": "The cache cap is 32."
+  },
+  "func cut_from": {
+   "hash": "0857bf5cdb34",
+   "role": "Cuts one solid from another as a live boolean.",
+   "how": "Calls the shape tools' difference without keeping the cutter's part.",
+   "why": "The target keeps a recipe \"it minus the cutter\", so either's curves can still be edited.",
+   "change": "Restores `keep_b` afterwards; keep that pattern when calling the boolean."
+  },
+  "const SOLID_ROLES": {
+   "hash": "c6e9c184e5f2",
+   "role": "The roles a solid can have toward the one it's in, in the order of the Role list in the tab: new (positive), cut, join, common.",
+   "change": "The index comes from the OptionButton in ct_panel.gd; add a role in both, in the same order."
+  },
+  "func set_solid_role": {
+   "hash": "3c008bd09e00",
+   "role": "Sets the selected solid's role toward the solid it's in: cut from it, joined to it, or in common.",
+   "how": "Finds the containing (or overlapping) solid and makes a live boolean with that role.",
+   "why": "Booleans as recipes stay editable.",
+   "change": "Connected to the Role list in ct_panel.gd; uses `SOLID_ROLES` by index."
+  },
+  "func _add_role": {
+   "hash": "7f3b2d153736",
+   "role": "The role chosen in the tab's Add row.",
+   "how": "Reads the `add_role` option button's selection.",
+   "why": "Shared by both Add buttons.",
+   "change": "The list order must match the OptionButton's items in ct_panel.gd."
+  },
+  "func _spec_height": {
+   "hash": "6eba13cc008a",
+   "role": "A solid's extrusion height from its recipe, for sizing a new tool added to it.",
+   "how": "Looks through a boolean's first operand to an extrude or baked recipe; else 0.5.",
+   "why": "An added cut should go through the solid, not be a sliver.",
+   "change": "New recipe kinds with a height should be added here."
+  },
+  "func add_tool_curves": {
+   "hash": "85764c2697a0",
+   "role": "Adds the picked curves to the selected solid as a new recipe step: extruded both ways, then cut, joined or in common.",
+   "how": "Collects curves not already in the recipe and wraps the recipe in a `bool` step with an extrude tool placed relative to the solid.",
+   "why": "Builds features into a solid while keeping its history editable.",
+   "change": "Called from the tab; a test in test_curve_overview.gd covers it."
+  },
+  "func add_tool_solid": {
+   "hash": "5276ee26502c",
+   "role": "Adds another selected solid to this one as a boolean step.",
+   "how": "Finds the other selected part and calls the shape tools' boolean with the chosen role.",
+   "why": "Combines two existing solids live.",
+   "change": "Live only when both are made from curves."
+  },
+  "func make_negative": {
+   "hash": "c3920e285908",
+   "role": "Makes the selected solid negative: cut from the solid it's in.",
+   "how": "Finds the containing or overlapping solid and calls `cut_from`.",
+   "why": "A quick way to make holes with a shape.",
+   "change": "Called from the tab's Negative button."
+  },
+  "func make_positive": {
+   "hash": "a56f1e93b150",
+   "role": "Undoes the latest cut as a cut: the solid goes back to before it and the cutter is a solid again.",
+   "how": "Rebuilds both recipe halves, gives the cutter its own part where it was, and records do/undo lambdas.",
+   "why": "Lets the user change their mind without losing the cutter.",
+   "change": "Only handles a top-level `difference` step."
+  },
+  "func begin_extrude": {
+   "hash": "bc04c1c13927",
+   "role": "Starts extruding the selected curves, 0.2 m to begin with.",
+   "how": "Calls `_begin_op(\"extrude\", 0.2)`; N during it toggles negative.",
+   "why": "The mouse then sets the height.",
+   "change": "Like the other `begin_*` functions: a new operation also needs a case in `_op_update`, `_op_hint`'s names and `confirm_op`."
+  },
+  "func begin_offset": {
+   "hash": "21f1d6800e33",
+   "role": "Starts offsetting the selected curves, 5 cm to begin with.",
+   "how": "Calls `_begin_op(\"offset\", 0.05)`.",
+   "why": "The preview shows the offset copies as you move.",
+   "change": "Like the other `begin_*` functions: a new operation also needs a case in `_op_update`, `_op_hint`'s names and `confirm_op`."
+  },
+  "func begin_fillet_corners": {
+   "hash": "c420b0c93cbb",
+   "role": "Starts rounding the corners of the selected lines.",
+   "how": "Starts the `fillet` operation if any selected curve is a line; otherwise says what to pick.",
+   "why": "Only lines have corners to round.",
+   "change": "Like the other `begin_*` functions: a new operation also needs a case in `_op_update`, `_op_hint`'s names and `confirm_op`."
+  },
+  "func begin_revolve": {
+   "hash": "e8b1c06617d1",
+   "role": "Starts revolving the selected curves, a full turn to begin with.",
+   "how": "Calls `_begin_op(\"revolve\", 360.0)`; moving left takes degrees off.",
+   "why": "Lathe-like solids: wheels, domes, nozzles.",
+   "change": "Like the other `begin_*` functions: a new operation also needs a case in `_op_update`, `_op_hint`'s names and `confirm_op`."
+  },
+  "func begin_pipe": {
+   "hash": "0332bcbff59a",
+   "role": "Starts making a pipe along the selected curves, at the last radius used.",
+   "how": "Calls `_begin_op(\"pipe\", pipe_r)`.",
+   "why": "Remembering `pipe_r` makes repeated pipes match.",
+   "change": "Like the other `begin_*` functions: a new operation also needs a case in `_op_update`, `_op_hint`'s names and `confirm_op`."
+  },
+  "func _begin_op": {
+   "hash": "38071d476522",
+   "role": "Sets up an interactive operation on the selected curves.",
+   "how": "Stops any tool, records the first curve's middle, plane normal and placement, the undo state and a copy of the curves in `op`, then shows the first preview.",
+   "why": "Every operation works from the same recorded start, so each mouse move and Esc are exact.",
+   "change": "The first selected curve defines the plane and centre."
+  },
+  "func _op_hint": {
+   "hash": "03541cce9704",
+   "role": "The line of help in the view while an operation runs: its value, its keys, what's typed.",
+   "how": "Formats a message by the operation's kind into `ed.view.hint`.",
+   "why": "The user always sees the exact number and how to finish or cancel.",
+   "change": "A new operation needs its name in the `names` table."
+  },
+  "func _op_motion": {
+   "hash": "48cb13e8fc66",
+   "role": "Turns mouse movement into the operation's value (unless a number is being typed).",
+   "how": "Extrude: along the normal's line on screen; revolve: a degree a pixel from 360; others: screen distance from the centre converted to metres.",
+   "why": "Each operation's natural gesture, with snapping unless Ctrl.",
+   "change": "Called from ct_input.gd on mouse motion. Snap steps are here."
+  },
+  "func _op_update": {
+   "hash": "b36a9e4f6433",
+   "role": "Rebuilds the operation's preview from the starting curves and the current value.",
+   "how": "Restores `orig`, then applies the transform, offsets copies, sets fillet radii, or shows a preview solid.",
+   "why": "Starting from the copy every time avoids accumulating changes.",
+   "change": "Add the new operation's preview here."
+  },
+  "func confirm_op": {
+   "hash": "b76c2cdcb83b",
+   "role": "Commits the running operation as one undo step.",
+   "how": "Clears the preview and `op`, then records the curve change, applies a face extrude, or makes the part (and cuts it if negative).",
+   "why": "One place where every operation becomes permanent.",
+   "change": "Make sure the new operation's result is recorded with `_changed` or `make_part`."
+  },
+  "func cancel_op": {
+   "hash": "cfc578139a18",
+   "role": "Cancels the running operation, restoring the curves and selection.",
+   "how": "Copies back the state recorded at the start, clears the preview and the hint.",
+   "why": "Esc must leave no trace.",
+   "change": "Anything an operation changes outside `curves` / `sel` must be restored here too."
+  },
+  "func _show_preview": {
+   "hash": "546c2236190a",
+   "role": "Shows the solid an operation would make as a see-through orange part (red when it cuts).",
+   "how": "Makes one preview node on first use and swaps its mesh and colour each update.",
+   "why": "One reused node avoids node churn during mouse moves.",
+   "change": "Colours are set here; the node lives in `_preview`."
+  },
+  "func _clear_preview": {
+   "hash": "086d23016f9a",
+   "role": "Removes the preview part.",
+   "how": "Frees the node and clears `_preview`.",
+   "why": "Called when an operation ends either way.",
+   "change": "Safe to call with no preview."
+  }
+ }
+}

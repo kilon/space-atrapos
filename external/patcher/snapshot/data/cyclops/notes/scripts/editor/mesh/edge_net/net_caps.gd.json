@@ -1,0 +1,58 @@
+{
+ "file": {
+  "role": "EdgeNet's quad-layout file: it lays a baked ECurve object's flat faces (a box's top, a hull's deck) out again as tidy grids of quads, and after an edge is dragged it rebuilds the faces beside it and straightens the walls' columns. Curve modeling's bake and settle code (ct_bake.gd, ct_ecurve.gd, net_tidy's `settle`) calls it through `EN`.",
+  "principles": "- The topology rules: quads in columns and shared rows, following the face's longest straight edge; a triangle only where an edge cuts across.\n- No cracks: a point added on a face's rim is also put into the wall beyond (`splits`, `_split_through`), and recorded in `fv` on its chain.\n- Safe to fail: each function returns {} / [] / false when a face doesn't fit, and the caller keeps the old triangles.\n- Pure static code on plain arrays (points, triangles, edge points) - runs on worker threads.",
+  "change": "- `L` (the grid spacing) comes from the callers: about 0.6 x sqrt(area / 380) in ct_bake.gd - change it there, not here.\n- Inline thresholds (0.99 for 'square to up', L / 3 for bunched stations, 100 degrees for a fold) are the knobs; change one at a time.\n- Keep `fv` entries as [vertex, chain, place]: net_tidy and ct_bake read them.\n- See it: bake an object in Morpheas's modelling (F6) and drag an edge; tests/test_curve_*.gd check it."
+ },
+ "blocks": {
+  "func quad_caps": {
+   "hash": "bcdfb67fb0bb",
+   "role": "Turns a freshly baked object's flat faces into grids of quads, so caps and decks follow the topology rules instead of fans of triangles.",
+   "how": "Groups triangles into flat faces bounded by the object's edges (`feat`), skips walls (faces not square to `up`), fills each rim with every edge point between its corners (`_along_chain`), lays it out with `_cap_grid`, then splits the walls beyond where columns met the rim and adds those new points to `fv`.",
+   "why": "Walls are already rows of quads from the bake; caps come out as fans. Splitting the walls too keeps the mesh closed with no T-junctions.",
+   "change": "Called once per bake (ct_bake.gd, ct_ecurve.gd), which runs `close_seams` after and discards the result if holes appear. Returns {} when nothing was rebuilt - keep that contract."
+  },
+  "func _along_chain": {
+   "hash": "dccf1e6b06d9",
+   "role": "Expands one rim edge into the run of edge points lying between its ends on the curve they share.",
+   "how": "Finds a chain both ends sit on, collects the chain's points whose places fall between theirs (going round the start on a closed loop) and returns the pieces in order a -> b.",
+   "why": "The cap must meet the walls point for point; a rim edge that skipped the walls' points would leave cracks.",
+   "change": "Used only by `quad_caps`. Places are 0..1 along each chain; keep the closed-loop wrap (`fposmod`) if you touch the ordering."
+  },
+  "func _cap_grid": {
+   "hash": "410aa31d15a4",
+   "role": "Lays one flat face out as columns of quads - the heart of `quad_caps`.",
+   "how": "Picks the face's longest rim edge as the across direction `u`; puts stations (columns) at the rim's turning points, its other points unless closer than L/3, and every L between; cuts each station's line by the rim into segments, gives all columns shared rows, and zips neighbouring columns into quads, fanning the rim points between them.",
+   "why": "Aligning with the longest straight edge gives a box's top a plain grid; shared rows make the quads line up across the whole face. Points where columns hit the rim go into `splits` so the walls get them too.",
+   "change": "Returns [] when it can't (the face keeps its triangles). The folded-grid check at the end (`_turn`) guards against inside-out results. `snap_ends` is never passed true in the current code."
+  },
+  "func _rebuild_faces": {
+   "hash": "0112cf3624b1",
+   "role": "After an edge drag, makes each four-sided face touching a reshaped edge again as a fresh grid for its new shape.",
+   "how": "Finds each such face's single boundary loop and four corners, takes the two longer sides as rails, puts a column wherever either rail has a point (adding the partner point on the other rail's curve) and every L, fills them as a Coons patch between the four sides and zips them into quads; new side points are recorded for `_split_through`.",
+   "why": "Dragged faces stretch their old triangles unevenly; a rebuilt grid stays even. A face with a hole, not four sides, or whose grid would fold keeps its triangles.",
+   "change": "Called by `settle` (net_tidy.gd) on copies, kept only if `close_seams` leaves the mesh closed. The 100-degree fold limit and the corner test are the knobs."
+  },
+  "func _split_through": {
+   "hash": "3358b6d719d3",
+   "role": "Splits the triangles beside a rebuilt face through the points it added on their shared sides.",
+   "how": "Indexes the new points by side, then repeatedly turns any triangle with points on a side into a fan through them, until none has.",
+   "why": "Without it a rebuilt face's new edge points would be T-junctions - cracks in shading and holes for later passes.",
+   "change": "Only `_rebuild_faces` calls it. Splits are [a, b, share from a, point]; two faces rebuilt on either side of one edge both work because each stretch knows the points between."
+  },
+  "func straighten_columns": {
+   "hash": "4ae579e65201",
+   "role": "Keeps a wall's columns straight when an edge curve is dragged, so the sides of a box stay neat grids rather than skewed.",
+   "how": "Finds each wall column (rising along `up`) with an end on a moved chain; slides that end along its curve to the point nearest the column's other end, kept in order between the edge's corners and never bunched; then moves the points up each column onto the line between its ends, keeping their bend.",
+   "why": "The drag's smooth solve (`cg_moves`) leaves columns leaning; straight columns keep quads square and the topology flowing with the edges.",
+   "change": "Called in ct_bake.gd's `_settle_compute` after `untangle` and `flip_fix`. Changes `pv` and `fv` in place - callers rely on the edge points' places updating with their vertices."
+  },
+  "func _turn": {
+   "hash": "8a5146fc535c",
+   "role": "Says which way a triangle faces along a normal, and whether it has any area.",
+   "how": "Dot product of the triangle's cross product with `n`.",
+   "why": "`_cap_grid` uses it to reject grids with flipped or zero-area triangles.",
+   "change": "Takes `v` as an Array of Vector3 and `tr` as [a, b, c]; its sign follows the winding the rest of EdgeNet uses."
+  }
+ }
+}

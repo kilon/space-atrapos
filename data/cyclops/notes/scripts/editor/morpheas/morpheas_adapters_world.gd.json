@@ -1,0 +1,365 @@
+{
+ "file": {
+  "role": "Morpheas's entries for the game's world looks: interiors, planets and their ground, seas, lakes and dug ground, sea life, roads and landing fields, town lamps, the building kit, the star, gates, empire looks, animals, effects, weather, loot and minerals. `MorpheasAdapters.all` appends `list()`; each entry's `build` runs the look's code on a worker and hands back plain surfaces for the preview.",
+  "principles": "- Same contract as MorpheasAdapters: `build(script, ctx)` runs on a worker with the compiled copy of `source`, returning {surfaces, node, size, note} (or {error}).\n- The preview calls the look's own entry point - the same one the game calls - so what you see is what the game makes.\n- Where a look needs the game round it, it gets a small stand-in: a flat or hilly PlanetShape, a planet record, a ship made off the tree.\n- Materials the main thread must make are passed as Callables; nodes made on the worker are freed there (`_drop`) unless handed on.",
+  "change": "- A new entry: add a dictionary to `list()` (id, label, category from MorpheasAdapters.CATEGORIES, source, about, empires, params, build) and write its `_build` function below.\n- Params are [key, default, lo, hi] / [key, default, [options]] / [key, bool]; read them with defaults from `c[\"params\"]`.\n- Keep builds worker-safe: no scene tree, no nodes in the tree; free what you don't return.\n- Check it in Talos > Morpheas on the entry; tests/test_morpheas.gd builds every adapter."
+ },
+ "blocks": {
+  "const PLANET_TYPES": {
+   "hash": "3276c04ad844",
+   "role": "The choices Morpheas offers for planet type, sea-life kind and dig shape.",
+   "change": "Keep `PLANET_TYPES` in step with Planets.TYPES and `SEA_LIFE` with UnderwaterLook's kinds (each name matches by prefix in `_sea_life`)."
+  },
+  "func list": {
+   "hash": "5e248c79425f",
+   "role": "Morpheas's catalogue of the world's looks: each entry's name, category, source script, description, empires, parameters and build function.",
+   "how": "Returns an array of entry dictionaries; some empire lists are worked out from CosmosTown.LOOKS and EmpireKit.LOOKS.",
+   "why": "This is all Morpheas needs to show, edit and rebuild a look; the source is the file Proteas opens for it.",
+   "change": "Add or edit an entry here; `source` must be the script whose entry point `build` calls."
+  },
+  "func harvest": {
+   "hash": "d5d09d67d5d8",
+   "role": "Turns a node tree a look built (off the tree) into the preview's plain surfaces.",
+   "how": "For every visible MeshInstance3D, each surface with its material (override, surface override, or mesh's) and its transform relative to the root; simple meshes are passed whole, others as arrays with their custom formats.",
+   "why": "Looks that build nodes (star, gate, creature) can then go through the same surface pipeline as array-built ones.",
+   "change": "Also used by morpheas_view.gd and recipes.gd; only triangle surfaces are kept."
+  },
+  "var _KEEP": {
+   "hash": "704baa67d1a9",
+   "role": "The array-format flags to keep when re-adding a surface from arrays: the four custom channels and 8 bone weights.",
+   "change": "Computed once by `_keep`; widen it if looks start using other format flags that `add_surface_from_arrays` needs."
+  },
+  "func _keep": {
+   "hash": "44979f903595",
+   "role": "Builds the `_KEEP` format mask.",
+   "how": "ORs 8-weight flag with each custom channel's mask.",
+   "why": "Without them custom data (e.g. terrain CUSTOM0/1) would be lost on re-adding.",
+   "change": "Keep in step with Mesh's format constants after engine upgrades."
+  },
+  "func _shown": {
+   "hash": "fc6ec4bc20c9",
+   "role": "Whether a node and all its parents up to the root are visible.",
+   "how": "Walks the parent chain.",
+   "why": "Hidden parts (e.g. alternative poses) shouldn't appear in the preview.",
+   "change": "Used by `harvest`."
+  },
+  "func _rel": {
+   "hash": "ad1ae032722e",
+   "role": "A node's transform relative to the root.",
+   "how": "Multiplies transforms up the chain.",
+   "why": "The nodes are off the tree, so global transforms aren't available.",
+   "change": "Used by `harvest`."
+  },
+  "func _drop": {
+   "hash": "507af203b3e8",
+   "role": "Frees a node made on the worker and not handed on.",
+   "how": "Calls `free` if it's a Node.",
+   "why": "Off-tree nodes are never freed automatically; skipping this leaks.",
+   "change": "Call after `harvest` when you return surfaces, not the node."
+  },
+  "func _arrays": {
+   "hash": "66a8a4e2db10",
+   "role": "Builds mesh arrays from vertices, normals, optional colours and indices.",
+   "how": "An ARRAY_MAX array with the given slots filled.",
+   "why": "Most stand-in pieces (windows, water planes) need just these.",
+   "change": "Add slots (UVs, custom) after calling it, as `_ground_arrays` does."
+  },
+  "func cutaway": {
+   "hash": "1f9dff4f1788",
+   "role": "Removes ceilings and roofs from a mesh so rooms can be seen from above.",
+   "how": "Keeps only triangles with at least one corner below `y`; works with indexed or plain arrays.",
+   "why": "Interiors would be closed boxes otherwise.",
+   "change": "The cut height comes from each look's room height; the `cutaway` param switches it off."
+  },
+  "func _cut_mesh": {
+   "hash": "1e278322bfc7",
+   "role": "A mesh's first surface as arrays, cut away above `y` (no cut if `y` <= -1000).",
+   "how": "Reads the arrays and calls `cutaway`.",
+   "why": "Shared by the interior entries.",
+   "change": "Pass -INF to keep everything."
+  },
+  "const SUN": {
+   "hash": "8949f4459ef9",
+   "role": "The direction of the preview's key light, given to planet shaders as `sun_dir`.",
+   "change": "Keep it in step with MorpheasView's key light position (-4, 6, 5), or planets look lit from the wrong side."
+  },
+  "func sunlit": {
+   "hash": "77a8e50a90d9",
+   "role": "Points every planet shader at the preview's sun.",
+   "how": "Sets `sun_dir` on ShaderMaterials; for Callable materials wraps them to set it once made.",
+   "why": "The planet shaders shade by `sun_dir`; with the default the night side would face the camera.",
+   "change": "Wrap any entry's surfaces whose shaders use `sun_dir`."
+  },
+  "func _emp": {
+   "hash": "e37e7fc16661",
+   "role": "The chosen empire if it has a look, else \"\".",
+   "how": "Checks EmpireKit.LOOKS.",
+   "why": "Unknown empires fall back to the plain look instead of failing.",
+   "change": "Used by entries with empire looks."
+  },
+  "func _hangar": {
+   "hash": "31dfacedca84",
+   "role": "Builds a station port (HangarLook) for the preview: rooms, windows, hall deck and lamps.",
+   "how": "Calls the look's `build`, cuts away above the room height, adds the window panes and a deck (and roof without cutaway) that the station gives in the game, and lights each room like CosmosHangar.",
+   "why": "The look alone lacks the station round it; these stand-ins make it read as in the game.",
+   "change": "Lamp colours by room type mirror CosmosHangar; keep them in step."
+  },
+  "func _weather": {
+   "hash": "74d354a47ae7",
+   "role": "Builds the weather preview: falling particles, or a lightning bolt.",
+   "how": "Lightning is harvested into surfaces; other kinds return the particle node itself.",
+   "why": "Particles must run as a node; a bolt is just geometry.",
+   "change": "The box size comes from the look's `BOX` constant."
+  },
+  "func _loot": {
+   "hash": "33792e198631",
+   "role": "Builds the loot pouch preview.",
+   "how": "Calls the look's entry point with the compiled copy `s` of its source, wraps what comes back as surfaces with materials and a frame, and returns {surfaces, size, note}.",
+   "why": "A simple one-surface look.",
+   "change": "The material comes from the look's own `material()`."
+  },
+  "func _deposit": {
+   "hash": "a8791306a2b8",
+   "role": "Builds a mineral outcrop: a crystal cluster or an ore boulder.",
+   "how": "Picks crystal or ore from CosmosDeposits.LOOK, scales it, and passes tint, metal and glow as instance uniforms.",
+   "why": "The game tints deposits by instance uniforms, so one mesh serves every mineral.",
+   "change": "New minerals: add them to CosmosDeposits.LOOK; the list fills itself."
+  },
+  "class FlatShape": {
+   "hash": "03baad21fd87",
+   "role": "A flat, dry stand-in planet for veins and dug ground.",
+   "how": "A PlanetShape whose height is 0 and has no water.",
+   "why": "Those looks need a planet's shape, but relief would get in the way of seeing them.",
+   "change": "Set `radius` before use."
+  },
+  "FlatShape.func height": {
+   "hash": "d9ba7e11d7a5",
+   "role": "No relief.",
+   "how": "Returns 0.",
+   "why": "A flat ground to dig into.",
+   "change": "Keep 0."
+  },
+  "FlatShape.func water_level": {
+   "hash": "736c80351a0f",
+   "role": "No water.",
+   "how": "Returns -INF.",
+   "why": "No sea in the way.",
+   "change": "Keep -INF."
+  },
+  "func _veins": {
+   "hash": "f92da434a642",
+   "role": "Builds a mineral vein's body as the scanner's hologram.",
+   "how": "Builds on a flat stand-in planet, centres the mesh on its bounds, and uses the look's hologram material fully shown.",
+   "why": "The vein is seen as at the scan's moment.",
+   "change": "Reports an error if the seed gives an empty vein."
+  },
+  "func bake": {
+   "hash": "0e52fc832fd3",
+   "role": "Copies a mesh once per transform of a MultiMesh buffer into one surface.",
+   "how": "Reads each 12-float transform, appends transformed vertices, normals (by the inverse-transpose) and offset indices.",
+   "why": "Morpheas shows surfaces, not MultiMeshes; this turns scattered instances into one.",
+   "change": "Assumes row-major TRANSFORM_3D layout; set `stride` if the buffer has colour or custom data."
+  },
+  "func _rec": {
+   "hash": "a82e5320801a",
+   "role": "A planet record for the previews.",
+   "how": "Picks a template of the type by seed, in the home system.",
+   "why": "PlanetShape and PlanetLook expect a record like the galaxy's.",
+   "change": "Size is the 2D size (radius / 4 m)."
+  },
+  "func globe": {
+   "hash": "a94ddce95f14",
+   "role": "Builds a world's ground as a cube-sphere globe in the terrain's vertex format.",
+   "how": "Six faces of res x res quads from `height`, normals from neighbours, height in UV.x, custom channels as the terrain shader expects.",
+   "why": "The terrain shader reads that format; plain arrays would shade wrongly.",
+   "change": "Keep the format in step with CosmosPlanet.MORPH_FMT and the terrain patches."
+  },
+  "func patch": {
+   "hash": "232551e15ad9",
+   "role": "Builds a square patch of ground round a direction, for close-up views.",
+   "how": "A grid draped on the sphere, relative to its middle, in the terrain format.",
+   "why": "Close-ups need far more detail than a whole globe can carry.",
+   "change": "Returns [arrays, middle]; place it with `_stand`."
+  },
+  "func _ground_arrays": {
+   "hash": "d01c3f474f88",
+   "role": "Packs ground vertices into the terrain shader's format.",
+   "how": "Adds UVs, CUSTOM0 (no morph) and CUSTOM1 (normal, level 0).",
+   "why": "The same format as the game's terrain patches.",
+   "change": "Change with CosmosPlanet's patch format."
+  },
+  "func _stand": {
+   "hash": "acc586f14ab5",
+   "role": "A transform that stands a planet point upright at the origin.",
+   "how": "Builds a basis with up along the point's direction and moves the point to zero.",
+   "why": "Patches and roads are shown level, not tilted on a globe.",
+   "change": "Used for ground patches and roads."
+  },
+  "func _round_ground": {
+   "hash": "501d687b7939",
+   "role": "The spheres round a planet's ground: gas bands, sea, clouds, air, rings.",
+   "how": "One surface each, scaled to its radius, from the looks PlanetLook built.",
+   "why": "Shared by the planet entries.",
+   "change": "Keep the keys in step with PlanetLook.build's output."
+  },
+  "func _ghost": {
+   "hash": "1aae677275c6",
+   "role": "The see-through material for a hull round its rooms.",
+   "how": "Transparent, unshaded, front faces culled so only the inside shows.",
+   "why": "You see the rooms in their hull without the hull hiding them.",
+   "change": "Marked `locked`/`see_through` so it isn't picked."
+  },
+  "func _ship_interior": {
+   "hash": "31cff9ecb4e9",
+   "role": "Builds your ship's insides: rooms, the door let down, the ramp, the hull as a ghost, and the lamps.",
+   "how": "Builds via the look, cuts away above the ceiling, places door and ramp from the look's constants, adds MinoanShip's hull, and lights it like CosmosShipInterior.",
+   "why": "Shows the interior as you'd walk into it.",
+   "change": "Lamp positions mirror CosmosShipInterior; keep them in step."
+  },
+  "func _trader_interior": {
+   "hash": "ad803a085336",
+   "role": "Builds any NPC ship's insides fitted to its hull.",
+   "how": "Makes a CosmosNpcShip off the tree to get its hull, gets the fitting args from CosmosNpcInterior, builds the rooms, frees the ship, and adds the hull ghost and a lamp per room.",
+   "why": "Rooms are fitted to the real hull, so the preview needs the real ship.",
+   "change": "Errors if a hull is too small for rooms; the ship must always be freed."
+  },
+  "func _dungeon": {
+   "hash": "c05036f1d83a",
+   "role": "Builds a dungeon or cave: halls, torches, boulders, torch lights.",
+   "how": "Builds via the look, cuts away above the wall height, bakes the boulders and adds the flames.",
+   "why": "Seen from above, every room reads at once.",
+   "change": "The eye starts in the first room."
+  },
+  "func _planet": {
+   "hash": "e844a42b8dcc",
+   "role": "Builds a whole planet from afar: ground, sea, clouds, air, rings.",
+   "how": "Makes the shape from a record, gets PlanetLook's materials, builds the globe and the spheres round it, and lights them from the preview's sun.",
+   "why": "The same materials as the game's planet.",
+   "change": "`detail` sets the globe's resolution; framing reaches the rings."
+  },
+  "func _ground": {
+   "hash": "2f63743b0638",
+   "role": "Builds a world's height field: the globe, or a close-up patch on its highest ground.",
+   "how": "Runs the edited PlanetShape's `height`, with the game's terrain material; close-up searches 24 random spots for the highest.",
+   "why": "Lets you edit the terrain code and see it at both scales.",
+   "change": "Source here is planet_shape.gd itself, built with `setup`."
+  },
+  "func _waters": {
+   "hash": "68b1cd02fa11",
+   "role": "Builds a sea world's lakes and rivers on its ground.",
+   "how": "Makes PlanetWater for the shape, builds the bodies via the look, and adds the ground and sea.",
+   "why": "Water surfaces only make sense on their ground.",
+   "change": "Errors if the seed gives none; try another seed."
+  },
+  "func _voxels": {
+   "hash": "992e5ed379cf",
+   "role": "Builds dug ground (a pit, a trench or a tunnel) as voxel chunks.",
+   "how": "Adds digs to a flat stand-in, works out the chunks they touch, builds each through the look and places it.",
+   "why": "Shows the surface-nets mesher on a known shape.",
+   "change": "Chunk size comes from the look's `CHUNK`."
+  },
+  "const FLORA_LOOK": {
+   "hash": "eb45c84e531a",
+   "role": "A stand-in world's land colours for previews that need a planet's look.",
+   "change": "Adjust for a different preview ground; it doesn't affect the game."
+  },
+  "func _sea_life": {
+   "hash": "5f2a5992ca89",
+   "role": "Builds a sea world's life: plants, fish, a ray, an eel, a jellyfish, a rock - one kind or all in a row.",
+   "how": "Builds via the look, gives each its material, and lays them out side by side centred.",
+   "why": "Compare every species at a glance.",
+   "change": "`kind` matches names by prefix; keep `SEA_LIFE` in step."
+  },
+  "class HillShape": {
+   "hash": "34cf11497777",
+   "role": "A gentle hilly stand-in ground for the roads.",
+   "how": "A PlanetShape whose height is a soft sine pattern `hills` m high, with no water.",
+   "why": "Roads drape on ground; hills show how they follow it.",
+   "change": "`hills` is the entry's param."
+  },
+  "HillShape.func height": {
+   "hash": "62a607e5fbf7",
+   "role": "The hills' height.",
+   "how": "A sine/cosine pattern over the direction.",
+   "why": "Smooth, predictable relief.",
+   "change": "Keep `surface` the same."
+  },
+  "HillShape.func surface": {
+   "hash": "6a863227ff8e",
+   "role": "The ground surface (same as the height).",
+   "how": "Returns `height`.",
+   "why": "Road code asks for the surface.",
+   "change": "Keep equal to `height`."
+  },
+  "HillShape.func water_level": {
+   "hash": "736c80351a0f",
+   "role": "No water.",
+   "how": "Returns -INF.",
+   "why": "No sea on the road.",
+   "change": "Keep -INF."
+  },
+  "func _road": {
+   "hash": "368af5a4f48c",
+   "role": "Builds a stretch of road on stand-in hills, with its ground.",
+   "how": "Makes a bending line of points, builds the road piece through the look and a ground patch below, both stood upright.",
+   "why": "Shows ruts, paving and draping together.",
+   "change": "Step length comes from CosmosRoads.STEP."
+  },
+  "func _landing": {
+   "hash": "2c41cc641d6b",
+   "role": "Builds a town's landing pads and control tower.",
+   "how": "Builds via the look for a site, adds lamps lit, and centres on the pads.",
+   "why": "Paint and lamps in the empire's look.",
+   "change": "Village seeds are nudged so the village has a pad (CosmosLandingField.pads_of's rule)."
+  },
+  "func _lamps": {
+   "hash": "65e0e2d6067a",
+   "role": "Builds a town's street lamps, lit.",
+   "how": "Places them with a CosmosTown.Builder and makes one surface.",
+   "why": "Each empire's lamp posts at a glance.",
+   "change": "The lamp material is the town's (`lamp_lit` 1)."
+  },
+  "func _build_kit": {
+   "hash": "837259ecc555",
+   "role": "Builds the building kit's pieces in a style and tier, one or all in a grid.",
+   "how": "Emits each piece into one Builder at its grid spot.",
+   "why": "Compare every piece side by side.",
+   "change": "New pieces in BuildKit.PIECES appear automatically."
+  },
+  "func _star": {
+   "hash": "a14363911cac",
+   "role": "Builds a system's star.",
+   "how": "Builds the look's node for the star kind's radius and colour, then harvests it.",
+   "why": "Same as the game's star.",
+   "change": "Kinds come from Galaxy.STARS."
+  },
+  "func _gate": {
+   "hash": "4f618db22089",
+   "role": "Builds a jump gate in its owner's colour.",
+   "how": "Builds the look's node and harvests it.",
+   "why": "Same as the game's gate.",
+   "change": "Framing uses the look's `RADIUS`."
+  },
+  "func _empire_kit": {
+   "hash": "28fe71112f9d",
+   "role": "Builds an empire's look board: every material zone on one panel.",
+   "how": "Builds the board and uses the look's `mat` for the chosen kind.",
+   "why": "Restyle an empire's materials and see them all at once.",
+   "change": "Kinds: hull, station, inside."
+  },
+  "func _creature": {
+   "hash": "9743b71cc6fb",
+   "role": "Builds an animal from the shared parts kit.",
+   "how": "Gets the species from CosmosFauna, builds the look's node and harvests it.",
+   "why": "One kit makes every species.",
+   "change": "Species with a model of their own are skipped (their own entry)."
+  },
+  "func _fx": {
+   "hash": "ab6f138460d1",
+   "role": "Shows a particle effect playing.",
+   "how": "Makes the Fx node, sets the effect, rebuilds its emitters and returns the node.",
+   "why": "Particles start only once in the preview's tree.",
+   "change": "Effect numbers are edited in Talos > Effects (data/effects.json)."
+  }
+ }
+}

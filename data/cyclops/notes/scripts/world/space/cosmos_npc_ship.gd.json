@@ -1,0 +1,263 @@
+{
+ "file": {
+  "role": "Every ship in space that isn't yours: traders flying between stations and docking on their pads, patrols circling, pirates making attack runs, invaders besieging a station, a town pad's shuttle and a hired ride. Cosmos (cw_traffic) spawns them and keeps them in `npc_ships`; the hull comes from CosmosHull, the legs and ramp are posed by ShipRig, and the walkable inside is CosmosNpcInterior.",
+  "principles": "- One node, many behaviours: `kind` picks the brain in `_process`; a pad docking (`pad`), a landing-field round (`traffic`) or a hire (`hire`) takes over the flying when set.\n- Shared look resources: engine glow quads, plume cones and their materials are made once per empire (static caches).\n- Things are made only when needed: the gear markers on first landing, the interior when someone comes near.\n- Visual updates are skipped when nothing changed (`_engines_glow`, `_gear_show`, `_lean`), so idle ships cost little.",
+  "change": "- Per-kind strength and speed are in `setup`'s `match`; combat numbers are `LASER_EVERY`, `LASER_DAMAGE` and the distances in `_process`.\n- Docking timings follow Cosmos.LIFT_TIME / HATCH_TIME / LIFT_DEPTH; keep the station's lift and shutters in step through `lower_pad` / `set_hatch`.\n- A new hire state needs a branch in `_hire_fly` and, if walkable, in `hire_open`.\n- tests/test_cosmos.gd and tests/test_ships.gd exercise them; `fps_test.py 3d` after adding per-frame work."
+ },
+ "blocks": {
+  "const TURN": {
+   "hash": "96b04e6e6466",
+   "role": "How fast ships turn, how often pirates fire and how hard each laser bolt hits.",
+   "change": "Raising `TURN` makes every NPC ship nimbler, including traders lining up for pads. Damage applies to you and to stations under siege alike."
+  },
+  "var kind": {
+   "hash": "a4389709e7ce",
+   "role": "The ship's whole state: its kind and hull, owner, shield and hull points, motion, goal (`dest`, `home`), combat timers, engine glows, the pad it docks on, its trader record, the gear and ramp progress, the bank, its interior, and the hire and landing-field hooks.",
+   "change": "`pad`, `traffic` and `hire` each take over flying when set; only one should be active. `rec_id` links to Galaxy.traders, so the economy sees its arrivals."
+  },
+  "func setup": {
+   "hash": "9e40a8249b8d",
+   "role": "Turns a fresh node into a ship of a kind and empire: its hull, strength, speed, label, and engine glows and plumes.",
+   "how": "Seeds its random generator, picks a hull kind (traders vary between trader, freighter and hauler), builds it with CosmosHull, sets stats per kind, and puts a glow quad (and, outside the web renderer, a plume cone) at each nozzle under the hull holder so they bank with it.",
+   "why": "The seed makes the same ship look the same each time it is spawned; parenting glows to the holder keeps them aligned when the hull leans.",
+   "change": "New kinds need a hull mapping and a `match` branch here and a brain in `_process`. Glow and plume materials are cached per empire; don't make one per ship."
+  },
+  "var _glow_mesh": {
+   "hash": "0e5170057400",
+   "role": "Shared engine meshes and plume materials, and this ship's plume nodes.",
+   "change": "Static: one quad and one cone for every ship. If you change their shape, all ships change; per-ship sizing goes on the node's scale."
+  },
+  "func _plume_cone": {
+   "hash": "1db449ab613d",
+   "role": "The shared cone mesh that every engine plume uses.",
+   "how": "Built once with SurfaceTool: 12 triangles from a unit circle at z 0 to a point at z 1, UV.y along its length.",
+   "why": "One mesh for every plume keeps memory and draw setup low; nodes scale it to each engine.",
+   "change": "engine.gdshader fades along UV.y; keep that layout if you rebuild it."
+  },
+  "func _plume_mat": {
+   "hash": "30072243442b",
+   "role": "The plume material for an empire, made once.",
+   "how": "A ShaderMaterial of engine.gdshader tinted from the empire's lamp colour.",
+   "why": "Ships of one empire share a material, so they batch and avoid shader compiles mid-game.",
+   "change": "New 3D materials should also be warmed in CosmosWarm."
+  },
+  "func _glow_quad": {
+   "hash": "4a7735c782a4",
+   "role": "The shared quad for engine glows.",
+   "how": "Made once; each glow node scales it.",
+   "why": "One mesh for all glows.",
+   "change": "Glow size lives on node scale and the `size` meta."
+  },
+  "func up": {
+   "hash": "63c2ec9bd32b",
+   "role": "The ship's up direction.",
+   "how": "Its basis's y axis.",
+   "why": "Other code (camera, bolts) asks any body for `up()` the same way.",
+   "change": "Keep the name: it is a shared duck-typed interface."
+  },
+  "func hurt": {
+   "hash": "506e59bc7993",
+   "role": "Takes damage: shield first, then hull; makes the ship hostile; blows it up at zero.",
+   "how": "Subtracts from shield then hull, resets the regen timer, flags `hostile`, and on death tells Cosmos (`ship_destroyed`), spawns a CosmosBoom and frees itself.",
+   "why": "Being shot turns traders into runners and others into fighters - the reaction to attack.",
+   "change": "Called by bolts and monsters. Bounties and loot belong in Cosmos.ship_destroyed, not here."
+  },
+  "func _process": {
+   "hash": "01424b37ec95",
+   "role": "The ship's brain each frame: regenerates shields, then flies by its role - hire, landing field, pad docking, attacking you, besieging, trading, or patrolling.",
+   "how": "Hands off to `_hire_fly`, `traffic.fly` or `_pad_fly` when those are active. Otherwise pirates make attack runs (close in, fire when the nose is on you with lead, break off under 220 m, come round), invaders circle and shoot the station, traders head for gates, stations or planets (cruising fast when far), patrols circle home.",
+   "why": "Breaking off keeps pirates from sticking to you; fast cruise over 6 km makes system-wide trade travel take seconds.",
+   "change": "Tune distances and speed factors in place. Keep `delta` clamped (0.05): long frames would teleport ships. `cosmos.bump_npc` keeps them out of solid things; call it for new movement too."
+  },
+  "func _pad_fly": {
+   "hash": "174a2f7d2487",
+   "role": "Docks a trader at a station pad: over it, down onto it, down the lift into the port, back up and away.",
+   "how": "Phase 1 flies to a point above the pad; 2 levels the ship and descends, legs out under 150 m; 3 lowers the lift and opens shutters, ramp down while in port, and tells Galaxy it arrived; 4 rises and picks the next destination.",
+   "why": "Returns true while it moves itself, so `_process` skips normal flying. The trader record's `wait` keeps the economy and the people boarding in step.",
+   "change": "Port timing comes from Cosmos.LIFT_TIME / HATCH_TIME; the station's lift and shutters must be reset if the ship leaves early (`_leave_pad`)."
+  },
+  "func park": {
+   "hash": "1dae5a6efd75",
+   "role": "Places a trader already docked when you arrive in a system: down the lift, ramp out, with the time left from its record.",
+   "how": "Claims the pad, sets the ship at the lifted-down rest pose in phase 3 partway through its stay, lowers the lift and opens shutters, and shows gear and ramp down.",
+   "why": "So ports look busy from the moment you arrive, matching the economy's records.",
+   "change": "Called by cw_traffic. Keep its state in step with what `_pad_fly` phase 3 expects."
+  },
+  "func _leave_pad": {
+   "hash": "a3fe39e29eac",
+   "role": "Releases a pad, putting its lift and shutters back if the ship was in the port.",
+   "how": "Clears the owner, raises the lift and closes the hatch if down, resets pad state.",
+   "why": "A ship freed or turned hostile mid-dock must not leave the station's lift down for ever.",
+   "change": "Called on exit and when docking is abandoned; any new pad state must be reset here."
+  },
+  "func _engines_glow": {
+   "hash": "bff1364f500e",
+   "role": "Sets how bright and long the engine glows and plumes are, from thrust.",
+   "how": "Eases thrust towards the target, and only touches nodes when it changed noticeably; plumes show above 25% thrust.",
+   "why": "Updating dozens of nodes every frame on every ship would be waste; this skips unchanged frames.",
+   "change": "Called by every movement routine with a thrust 0..1.3. Glow sizes come from the `size` and `len` metas set in `setup`."
+  },
+  "var _thrust": {
+   "hash": "f68c9091bad3",
+   "role": "The engines' current thrust and the last value drawn.",
+   "change": "Only `_engines_glow` writes them; `_thrust_shown` -1 forces the first update."
+  },
+  "func _lean": {
+   "hash": "f1db3a86b09f",
+   "role": "Banks the hull into a turn, or levels it.",
+   "how": "Eases `_bank` towards the wanted angle and rotates the hull holder about z; stays level if you are walking inside.",
+   "why": "Banking makes flight read well; the interior can't lean, so no lean with you aboard.",
+   "change": "Only the holder rotates, not the ship node, so physics and docking stay level."
+  },
+  "func _exit_tree": {
+   "hash": "7c083f975906",
+   "role": "Frees the pad when the ship leaves the scene.",
+   "how": "Calls `_leave_pad`.",
+   "why": "A freed ship must not keep a pad or a lowered lift.",
+   "change": "Keep it if you add other shared claims."
+  },
+  "func _turn_and_fly": {
+   "hash": "0170733f523d",
+   "role": "The basic flight step: turn towards a direction at limited rate, accelerate along the nose, lean and glow.",
+   "how": "Rotates towards `want` by at most `TURN`·dt, banks by the yaw rate, moves velocity towards nose·speed, and sets engine glow by acceleration and speed.",
+   "why": "Every brain in `_process` and docking phase 1 uses it, so all NPC ships fly the same way.",
+   "change": "Change handling (acceleration 1.2x speed per second, bank 0.6) here to affect every ship."
+  },
+  "var _rest_h": {
+   "hash": "e3b63c26d16d",
+   "role": "The cached height of the ship's middle above a pad when it stands on its legs.",
+   "change": "Cached on first use by `rest_height`; reset it to -1 if the hull is rebuilt with a different size."
+  },
+  "func rest_height": {
+   "hash": "40df76a94cf4",
+   "role": "How high the ship sits above a deck when landed.",
+   "how": "From the design's layout `ground` (ShipRig), or else from the hull box with a small allowance.",
+   "why": "Landing, parking and hiring all rest the ship at this height so legs touch the deck.",
+   "change": "Comes from ShipKit's layout; fix floating or sinking ships there."
+  },
+  "func _hull_box": {
+   "hash": "4b65f578daf0",
+   "role": "The hull's bounds in its own space.",
+   "how": "From ShipRig's record, else a box estimated from `reach`.",
+   "why": "Fallback for `rest_height` on hulls without a layout.",
+   "change": "Keep the estimate rough but enclosing."
+  },
+  "func ramp_info": {
+   "hash": "4ed2a7287716",
+   "role": "The stern door and ramp's geometry, from its design.",
+   "how": "Reads `door` from ShipRig.layout.",
+   "why": "The interior and NPCs walking aboard use it to find the door and ramp foot.",
+   "change": "Its keys come from ShipKit.ramp; change both together."
+  },
+  "func _make_gear": {
+   "hash": "683d53245baf",
+   "role": "Notes, on first landing, where the leg feet and the ramp's hinge are, for walkers to bump and walk.",
+   "how": "Adds a marker node for each leg foot (scaled to its pad size) and a `RampHinge` marker at the door's sill, from the design's layout.",
+   "why": "The parts themselves are posed by ShipRig; these markers are what collision and walking code read.",
+   "change": "Made lazily so ships that never land cost nothing. `_ramp` being null means no door - interiors depend on it."
+  },
+  "func _gear_step": {
+   "hash": "ac0ff7e3155e",
+   "role": "Moves legs and ramp towards a target (0 stowed, 1 down), over a few seconds.",
+   "how": "Makes the gear if needed, steps `_gear_k` and `_ramp_k` at 0.4 per second and poses.",
+   "why": "One call for every routine that lands or leaves.",
+   "change": "Speed is the 0.4; changing it changes landing pace for every ship, including the landing field's timing."
+  },
+  "func _gear_show": {
+   "hash": "6530a623cc3c",
+   "role": "Applies the gear and ramp pose to the model, only when it changed.",
+   "how": "Compares with the last pose and calls ShipRig.pose.",
+   "why": "Posing swaps meshes; doing it every frame would be wasted work.",
+   "change": "Set `_gear_k`/`_ramp_k` then call this after jumping states (as `park` does)."
+  },
+  "func make_interior": {
+   "hash": "6c9b7b9718a6",
+   "role": "Builds the ship's walkable insides on demand.",
+   "how": "Creates a CosmosNpcInterior once, if the ship has a door, and sets it up for its empire.",
+   "why": "Interiors are heavy, so only ships you approach in port get one (the build runs on a worker).",
+   "change": "Callers: the landing field, hiring, the walker. Hulls without a ramp never get one."
+  },
+  "func door_box": {
+   "hash": "9218469b3dc4",
+   "role": "The doorway's box while the ramp is down and the interior is ready.",
+   "how": "Returns the interior's door AABB, or an empty one.",
+   "why": "The hull's collision grid cuts it out so you can walk, look and shoot through.",
+   "change": "Used by CosmosShip and the cw_foot/cw_frame code; empty means the hull is solid."
+  },
+  "func leaving_soon": {
+   "hash": "5df33992bc7d",
+   "role": "Whether a docked ship is about to raise its ramp.",
+   "how": "True unless in port phase 3 with more than six seconds before the lift rises.",
+   "why": "Meant to let walkers get off in time.",
+   "change": "Nothing calls it at present; check its use before relying on or removing it."
+  },
+  "const HIRE_ALT": {
+   "hash": "e61d1ea30253",
+   "role": "A hired ride's flight shape: how high it comes in and climbs to, how high it arcs round a planet, how long it waits for you, and how long it waits for its pilot.",
+   "change": "`PILOT_WAIT` stops a stuck pilot stranding you; keep it. `HIRE_ARC` is also used by `_process` to decide when a ride you're on lands."
+  },
+  "func hire_ride": {
+   "hash": "3600fd46f474",
+   "role": "Starts a hired ride: it comes down to a town's field for you, then takes you where you paid to go.",
+   "how": "Makes the gear, records the hire (state `arrive`, planet, field, destination) and places the ship high above the field.",
+   "why": "The field is stored planet-local, because the planet rotates.",
+   "change": "Called by CosmosSandbox. States are strings shared with CosmosSandbox and cw_foot; rename them everywhere at once."
+  },
+  "func hire_state": {
+   "hash": "0b27887ebb2e",
+   "role": "The hire's current state name.",
+   "how": "Reads `state`, or \"\".",
+   "why": "Other code checks it without reaching into the dictionary.",
+   "change": "States are strings shared with CosmosSandbox and cw_foot; rename them everywhere at once."
+  },
+  "func hire_open": {
+   "hash": "7eb78d40d3bb",
+   "role": "Whether a hired ride is down with its ramp fully out.",
+   "how": "True in `wait` or `landed` with the ramp down.",
+   "why": "cw_foot lets you walk on and off only then.",
+   "change": "A new grounded state should be added here."
+  },
+  "func _rest_xf": {
+   "hash": "cdf3358af7b1",
+   "role": "The landed transform on a field, in world space now.",
+   "how": "Applies the planet's current transform to the field and lifts by `rest_height`.",
+   "why": "Planets turn, so the world pose must be recomputed each frame.",
+   "change": "Use it for every grounded hire state."
+  },
+  "func _hire_fly": {
+   "hash": "960e43d86811",
+   "role": "Flies a hired ride through its states: descend, wait for you and its pilot, climb, arc round the planet, cross the system, then land, dock or jump.",
+   "how": "Each state is a timed, smoothstepped move: vertical descents and climbs on the field, an arc at `HIRE_ARC` to face the target, a straight run lasting 6-40 s, then a station (handed back to normal trader docking), a gate (`ride_jump`) or another world's field.",
+   "why": "Scripted paths are predictable and never clip through planets; the hire leaves only when you are aboard and its pilot seated, or after `PILOT_WAIT`.",
+   "change": "Timings (12 s, 9 s, 12000 m/s) are inline. States are strings shared with CosmosSandbox and cw_foot; rename them everywhere at once."
+  },
+  "func hire_pilot": {
+   "hash": "3b246e235fd7",
+   "role": "The pilot of a hired ride, or a replacement from the town if he vanished.",
+   "how": "Returns the stored pilot if valid; while waiting, finds a free town pilot of the same town.",
+   "why": "Town people are freed and remade as you move; the ride must not lose its pilot.",
+   "change": "Matches role `pilot` and `ride == null` in `cosmos.citizens`."
+  },
+  "func _hire_aim": {
+   "hash": "b612e1b9c228",
+   "role": "Where the cross-system run ends: a gate, a point off a station, or above the far side of the target world.",
+   "how": "Picks by the destination type; points are along the line from where it came.",
+   "why": "Ending on the side facing the start keeps the run from cutting through a planet.",
+   "change": "Offsets (2500 m, `HIRE_ARC`) set how far off it ends."
+  },
+  "func _hire_from": {
+   "hash": "2a525ff52403",
+   "role": "Where the run starts from: the origin planet's centre, or the ship itself if arriving from space.",
+   "how": "Returns the planet's position unless the trip is within the same world.",
+   "why": "Used to orient the arc and the aim.",
+   "change": "Pairs with `_hire_aim`."
+  },
+  "func _face": {
+   "hash": "7c25f10f589b",
+   "role": "Turns the ship gradually to face a direction with a given up.",
+   "how": "Builds a look-at basis and slerps 15% towards it.",
+   "why": "Smooth turns on scripted paths without exact rotation maths.",
+   "change": "The 0.15 is per frame, so turning speed depends on frame rate; switch to delta-based if that matters."
+  }
+ }
+}

@@ -1,0 +1,75 @@
+{
+ "file": {
+  "role": "The surfaces of a world's water: river ribbons and lake sheets over PlanetWater's data, the sea's fine grid round the camera, and their materials. CosmosWaters streams them in, moves the waves and plays the sound; CosmosPlanet uses `sea_material` for the far sea. Morpheas edits it as \"Lakes and rivers\".",
+  "principles": "- One shader (water_surface.gdshader) for every water, told which it is by `body` (0 far sea, 1 near grid, 2 lake, 3 river), coloured from the world's look.\n- The rivers' and lakes' meshes are plain arrays built on a worker, and can be abandoned mid-way by the `stop` flag when you leave the world.\n- Per-vertex data drives the river shader: COLOR holds current speed, rapids, depth and an end fade; UV is metres down and across.",
+  "change": "- Water colours per kind: `material`'s `match`. The far sea's look is the template's `water_deep` / `water_shallow` (PlanetGen).\n- River width and level come from PlanetWater; the ribbon's cross-section is `X` in `_ribbon`.\n- Keep COLOR / UV meanings in step with water_surface.gdshader. Look at it on a sea world, or in Morpheas."
+ },
+ "blocks": {
+  "const SHADER": {
+   "hash": "15f8f97f49fa",
+   "role": "The water shader and how far the sea's near grid reaches round the camera (m).",
+   "change": "CosmosWaters reads both. A wider `NEAR_R` spreads the same rings thinner."
+  },
+  "func build": {
+   "hash": "006033c0ad0e",
+   "role": "Morpheas's entry point: the rivers and lakes of a given shape.",
+   "how": "Calls `make`.",
+   "why": "The same code as the game, previewed.",
+   "change": "The shape must already have its water made (PlanetWater)."
+  },
+  "func material": {
+   "hash": "859b10a390af",
+   "role": "A water material for one kind of water on a world, in that world's colours.",
+   "how": "Sets the body kind, noise, and sky colours from the atmosphere; lakes get darker, peaty colours and more murk, rivers clearer green-brown; the sea keeps the world's own.",
+   "why": "Drawn before the air's shells (`render_priority -1`) so the atmosphere layers sit over the water correctly.",
+   "change": "A new material is made per call; CosmosWaters keeps them. New uniforms go in the shader and here."
+  },
+  "func sea_material": {
+   "hash": "2e044add7019",
+   "role": "The far sea sphere's material.",
+   "how": "`material` with body 0, plus the sphere's radius.",
+   "why": "The shader needs the radius to place waves on the sphere.",
+   "change": "Called by CosmosPlanet when it adds a sea."
+  },
+  "var _near_mesh": {
+   "hash": "1390dc20a726",
+   "role": "The shared near-grid mesh.",
+   "change": "Made once by `near_mesh`; clear it after changing the grid's numbers live."
+  },
+  "func near_mesh": {
+   "hash": "0a1c3e8965a5",
+   "role": "The sea's fine grid round the camera: rings that grow geometrically outward, fine at your feet and coarse at `NEAR_R`.",
+   "how": "A centre point and 44 rings of 96 points (alternate rings offset for even triangles), flat in x/z; the shader wraps it onto the sphere. A huge custom AABB stops it being culled.",
+   "why": "Up close waves need many vertices; far away they don't, so rings scale with distance.",
+   "change": "`seg` and `rings` trade detail for vertices; check frame rate on a sea world after raising them."
+  },
+  "func make": {
+   "hash": "6f6721c24444",
+   "role": "(Worker) Every river stretch and lake surface of a world: [kind, arrays, middle] each.",
+   "how": "Walks each river's points, splitting it into wet runs (not inside a lake, not dry at the shore) of three or more points, each a ribbon; then makes each lake's sheet. Checks `stop` between pieces.",
+   "why": "Building on a worker keeps landing smooth; `stop` lets the worker quit fast if you leave.",
+   "change": "The middle point lets CosmosWaters place and stream each piece by distance."
+  },
+  "func _ribbon": {
+   "hash": "d1974e10f6c4",
+   "role": "One river stretch as a ribbon of five vertices across, at its water level, sloping down with it.",
+   "how": "For each point, a side vector across the flow on the surface; vertices across at -1.08..1.08 of the half width; COLOR = speed, rapids, depth, fade (faded where it meets the sea, a lake or another river, and out of a lake, not at a spring).",
+   "why": "The shader animates the current and foam from these values instead of per-frame updates.",
+   "change": "Slightly over 1 in `X` tucks the ribbon's edges under the banks. Lift (0.03 m) avoids z-fighting with the ground."
+  },
+  "func _lake": {
+   "hash": "9c0ca9435b68",
+   "role": "A lake's flat sheet: a grid on its plane kept only where the lake's mask says water.",
+   "how": "Samples the lake mask over a square grid round its centre (cell about 4.5 m, up to 170 a side), keeps cells whose four corners are all water, and lifts them onto a sphere at the lake's level.",
+   "why": "Following the mask reaches under the lake's lip without spilling over the land.",
+   "change": "The 0.33 threshold sets how far out the sheet reaches. Big lakes cost the most worker time here."
+  },
+  "func _wind": {
+   "hash": "85fe0140adf3",
+   "role": "Makes the triangles face up, out from the planet.",
+   "how": "Checks the first triangle's normal against its position and flips every triangle's winding if it faces down.",
+   "why": "Godot culls back faces; the grids are built without caring about winding.",
+   "change": "Assumes every triangle is wound the same way as the first, which holds for these grids."
+  }
+ }
+}

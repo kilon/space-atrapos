@@ -1,0 +1,145 @@
+{
+ "file": {
+  "role": "The dragonfly's own model: a detailed insect (compound eyes, thorax, jointed legs, ten-segment abdomen, four veined wings) in one shared mesh of two surfaces, body and wings. CosmosCreature draws every dragonfly with it; CosmosWarm starts the build at the title. Its `Part` and `Builder` are also the base classes of the aeromanta's and fox's builders.",
+  "principles": "- One mesh for every dragonfly, built once on a worker; each dragonfly only gets its own two materials (colours, hit flash).\n- The geometry is static; motion lives in the shaders: wings beat round their hinges in dragonfly_wing.gdshader, the abdomen flexes by UV.x.\n- Data rides in the vertices: COLOR marks eye / dark chitin / thorax, UV and UV2 carry segment place, facets, and which wing is which.\n- Unit space, forward -z: CosmosCreature scales it to the species' size.",
+  "change": "- Shape: the consts and the part functions of `Builder`; keep `FORE_HINGE` / `HIND_HINGE` matching the shader's hinges (`materials` passes them).\n- Anything the shaders read (COLOR channels, UV meanings) must change in dragonfly.gdshader / dragonfly_wing.gdshader together.\n- `Part` and `Builder` are extended by CosmosAeromanta and CosmosFox: changing their methods changes those animals too.\n- `made` records counts and build time for the tests."
+ },
+ "blocks": {
+  "const BODY_SHADER": {
+   "hash": "d36b0eec265f",
+   "role": "The two shaders, the wing length, the wing hinges, the abdomen's ten segment lengths, and where the abdomen starts and ends along z.",
+   "change": "The hinges are passed to the wing shader, so moving them moves the beat with them. Segment lengths are relative: they're scaled to fit `ABD_START`..`ABD_END`."
+  },
+  "var _mesh": {
+   "hash": "86c549a4cfa2",
+   "role": "The shared mesh once made, the worker task, the builder in flight, and `made` - what the last build produced (for the tests).",
+   "change": "Set only by `start` and `mesh`. Clearing `_mesh` forces a rebuild next time `mesh` is called."
+  },
+  "func start": {
+   "hash": "31edc49d5ddf",
+   "role": "Begins building the mesh on a worker, unless it's made or under way.",
+   "how": "Creates a `Builder` and hands its `run` to the WorkerThreadPool.",
+   "why": "The mesh takes several milliseconds; starting it at the title or when the species appears keeps it off the main thread.",
+   "change": "Called by CosmosWarm and CosmosCreature; safe to call often."
+  },
+  "func is_ready": {
+   "hash": "4cb26fe1e291",
+   "role": "Whether `mesh` can be had now without waiting.",
+   "how": "True when the mesh exists or the task has finished.",
+   "why": "CosmosCreature polls this so it never blocks a frame.",
+   "change": "Nothing to change."
+  },
+  "func mesh": {
+   "hash": "b516c46bd529",
+   "role": "The shared dragonfly mesh, finishing it if needed.",
+   "how": "Waits for the worker, makes a two-surface ArrayMesh from the builder's arrays, queues LODs, widens the bounding box for the beating wings, and records `made`.",
+   "why": "Turning arrays into a mesh is the only main-thread step and is cheap once the worker is done.",
+   "change": "Call after `is_ready` to avoid a stall. The custom AABB must contain the wings at full beat or they'll be culled at screen edges."
+  },
+  "func materials": {
+   "hash": "73087b97997b",
+   "role": "One dragonfly's own pair of materials: body and wings, in its two colours.",
+   "how": "Sets body colours and the noise texture; the wings get a tint, a dark stigma and the two hinge points.",
+   "why": "Per-creature materials let each flash when hit and beat its own wings, while sharing the mesh.",
+   "change": "A new shader uniform is set here. New parameters need CosmosWarm to keep compiling at the title."
+  },
+  "class Part": {
+   "hash": "991074684a0c",
+   "role": "One surface's vertex lists: positions, colours, two UV sets, indices, and optional given normals.",
+   "how": "Filled by `add` and `tri`, turned into mesh arrays by `arrays`.",
+   "why": "Plain packed arrays a worker can fill safely.",
+   "change": "CosmosFox extends it; keep its fields and methods compatible."
+  },
+  "Part.func add": {
+   "hash": "53057f408f5d",
+   "role": "Adds a vertex and returns its index.",
+   "how": "Appends to each array.",
+   "why": "Index-based so lofts can share ring vertices.",
+   "change": "Every vertex needs all four values so the arrays stay the same length."
+  },
+  "Part.func tri": {
+   "hash": "5ab0ece4703a",
+   "role": "Adds a triangle given counter-clockwise from outside.",
+   "how": "Stores it as a, c, b.",
+   "why": "Godot's front faces are clockwise; this lets builders think the usual way.",
+   "change": "Nothing to change."
+  },
+  "Part.func arrays": {
+   "hash": "4a3313c871fc",
+   "role": "The surface as mesh arrays, with smooth normals.",
+   "how": "Uses the given normals if there's one per vertex, else sums area-weighted face normals per vertex and normalises.",
+   "why": "Smooth shading for the body; the wings give their own flat normals.",
+   "change": "To mix given and computed normals you'd need per-vertex flags; currently it's all or nothing."
+  },
+  "class Builder": {
+   "hash": "e2c2e71f41a7",
+   "role": "Builds both surfaces: body and wings, counting legs, wings and segments.",
+   "how": "Part functions (`_head`, `_thorax`, `_abdomen`, `_legs`, `_wing`) built from two tools, `loft` and `blob`.",
+   "why": "Runs as a worker task; no node or scene access.",
+   "change": "CosmosAeromanta extends it and reuses `loft` / `blob`; keep their signatures."
+  },
+  "Builder.func run": {
+   "hash": "9465c6557e98",
+   "role": "Builds the whole dragonfly and times it.",
+   "how": "Calls every part, the wings for both sides fore and hind.",
+   "why": "The worker's entry point.",
+   "change": "A new part goes here."
+  },
+  "Builder.func loft": {
+   "hash": "360720af05f0",
+   "role": "A closed tube through points with elliptical radii, per-ring colour and UV, optional facet UV2: the tool every body part is made with.",
+   "how": "Carries an up vector along the path so rings don't twist, makes `sides + 1` vertices a ring (a seam for UVs), joins rings with quads, and closes ends with fans unless a ring is a point.",
+   "why": "One function makes eyes, legs, abdomen and claspers.",
+   "change": "`facet` > 0 writes UV2 the eye shader draws facets from; keep it 0 elsewhere."
+  },
+  "Builder.func blob": {
+   "hash": "7c502d48a862",
+   "role": "An ellipsoid with its poles along an axis.",
+   "how": "Builds rings along the axis with sine radii and passes them to `loft`.",
+   "why": "Heads, eyes and humps are blobs.",
+   "change": "`axis` should be along x, y or z; the other two radii are chosen from it."
+  },
+  "Builder.func _head": {
+   "hash": "1fc356efc3ff",
+   "role": "The head: two compound eyes as one big faceted dome, the face, mouthparts, back of the head, and two short antennae.",
+   "how": "Blobs placed near z -0.7, the eye tagged red in COLOR and given facet UV2.",
+   "why": "The eyes dominate a dragonfly's look; the shader draws facets and the seam between them.",
+   "change": "Keep the eye's COLOR red so the shader paints it as an eye."
+  },
+  "Builder.func _thorax": {
+   "hash": "44375873c6b5",
+   "role": "The neck and the slanted synthorax, plus small humps at the wing bases.",
+   "how": "A loft whose width and height follow a bulge curve along z; tagged blue for the shader.",
+   "why": "The slant puts the legs forward and the wings back, as on the real insect.",
+   "change": "If you move the thorax, move the hinges with it."
+  },
+  "Builder.func _abdomen": {
+   "hash": "46f1e4f22a66",
+   "role": "The long abdomen: ten tapering segments ending in the claspers.",
+   "how": "Five rings per segment (pinched at the joint), radii from a per-segment table; UV.x is how far along (the flex), UV.y the segment number plus place in it (joints and spots).",
+   "why": "The shader bends and marks it using these UVs, so no bones are needed.",
+   "change": "Keep `R` the same length as `ABDOMEN`. Changing the UV meaning breaks the shader's flex and markings."
+  },
+  "Builder.func _legs": {
+   "hash": "83e438355421",
+   "role": "Six thin jointed legs folded forward under the thorax, with tibial spines.",
+   "how": "For each pair, hip, knee, ankle, toe and claw positions (hind legs longer), lofted in three pieces, plus three bristles.",
+   "why": "Dragonflies fly with legs held as a basket; that pose needs no animation.",
+   "change": "`legs` counts them for the tests; keep it in step if you add or remove legs."
+  },
+  "Builder.func chord": {
+   "hash": "e1bd79c1ebe0",
+   "role": "A wing's width at a point along its span: how far the leading and trailing edges sit from the hinge line.",
+   "how": "A root ramp times a rounded tip; the hind wing gets a wider anal lobe near its base.",
+   "why": "Fore and hind wings have different outlines, as in the real insect.",
+   "change": "Static so other builders can call it; tune its constants to reshape the wings."
+  },
+  "Builder.func _wing": {
+   "hash": "278540c2644f",
+   "role": "One flat wing as a grid: span by chord, with a little camber and droop.",
+   "how": "28 x 7 vertices, denser toward the tip; UV is (span, chord) for the veins, UV2 (side, fore/hind) tells the shader which hinge and phase to beat it with; flat normals up.",
+   "why": "The shader animates every wing from UV2, so one static mesh beats four wings out of phase.",
+   "change": "Winding flips by side so both face up. Keep UV2 as (side, hind)."
+  }
+ }
+}

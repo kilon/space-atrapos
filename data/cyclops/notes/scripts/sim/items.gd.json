@@ -1,0 +1,118 @@
+{
+ "file": {
+  "role": "The catalogue of everything you can carry, fit or use - loot, ore, trade goods, kits, ammo, consumables, ship equipment, weapons and ship systems - and the one place to ask any item id for its name, description, value and icon. Inventories, markets, menus and the toolbar read it; for gear, hardpoint weapons, ore fragments, nav reports, skills and tools it delegates to their own classes.",
+  "principles": "- Items are plain dictionaries keyed by a string id; the id is what saves and inventories store.\n- `info`, `display_name`, `draw_icon` and `exists` are dispatchers: each special id family (gear:..., fragments, reports, skills, tools) answers for itself, the catalogue covers the rest.\n- Icons are drawn by code, then baked once into small textures a few at a time, so a page of slots is one draw each.",
+  "change": "- A new item: an entry in `BASE_ITEMS` (name, kind, value, desc), and an icon case in `draw_icon` (or it shows blank).\n- Never rename an id: saves and inventories hold it.\n- A new family of generated ids: add its check to `info`, `exists`, `display_name` and `draw_icon` together.\n- Equipment needs matching entries in `WEAPONS` or `SYSTEMS` to do anything; PlayerData reads them."
+ },
+ "blocks": {
+  "const BASE_ITEMS": {
+   "hash": "baeab45d0e6e",
+   "role": "The hand-written items: salvage and loot, ores, the trade goods' base entries, the quest disc fragment, upgrade kits, animal products, missiles and the energy drink, each with a kind, sale value, optional price and description.",
+   "change": "`kind` decides behaviour: cargo/trade take hold space (`is_cargo`), quest can't be sold, kit/ammo/consumable are used elsewhere. Add an icon in `draw_icon` with every new id."
+  },
+  "var ITEMS": {
+   "hash": "81440f022062",
+   "role": "Every item: the base ones merged with the market's trade goods (TradeGoods.GOODS).",
+   "change": "Built once when the class loads; a trade good with the same id as a base item replaces it. Change goods in TradeGoods, not here."
+  },
+  "func is_cargo": {
+   "hash": "ca46a831e29b",
+   "role": "Whether an item takes room in the cargo hold.",
+   "how": "True for kinds `cargo` and `trade`, and for mined fragments.",
+   "why": "Hold capacity and selling depend on it; credits, ammo and quest items must not fill the hold.",
+   "change": "A new bulky kind must be added to the list."
+  },
+  "const EQUIPMENT": {
+   "hash": "a43d2f8f3fad",
+   "role": "What can be fitted to the ship: the shop list of equipment with prices and descriptions (`EQUIPMENT`), the weapons' combat numbers (`WEAPONS`), and the active systems' cooldowns (`SYSTEMS`).",
+   "change": "A new weapon needs entries in both `EQUIPMENT` and `WEAPONS` with the same id; a system in `EQUIPMENT` and `SYSTEMS`. PlayerData checks `WEAPONS`/`SYSTEMS` to put them on the toolbar. Balance changes here reach every ship using them."
+  },
+  "func tooltip": {
+   "hash": "abf09ee82da3",
+   "role": "The hover text for an inventory stack: name and count, description, gear or weapon stats, sale value and a context hint.",
+   "how": "Reads `info`, appends Gear/Hardpoints descriptions when relevant, and says quest items can't be sold.",
+   "why": "One tooltip format across every inventory screen.",
+   "change": "Prices show in drachmas; keep wording short - tooltips are small."
+  },
+  "func info": {
+   "hash": "4a9247cad4eb",
+   "role": "An item's data for any id: catalogue items and every generated family.",
+   "how": "Checks the catalogue, then gear, hardpoint weapons, fragments, nav reports, skills and tools in turn.",
+   "why": "Callers never need to know which system an id belongs to.",
+   "change": "A new id family adds a branch here; return `{}` for unknown ids, as callers test for empty."
+  },
+  "func exists": {
+   "hash": "fe9ad4280788",
+   "role": "Whether an id names a real item.",
+   "how": "Tests the catalogue and each family's parser or validator.",
+   "why": "Used to reject stale or mistyped ids, such as from old saves or data files.",
+   "change": "Keep its families in step with `info`. Tools are not included here."
+  },
+  "func display_name": {
+   "hash": "bbb8701dc6d8",
+   "role": "An item's name for display, for any id (drachmas for credits).",
+   "how": "Asks each family in turn, then the catalogue and equipment, falling back to the id.",
+   "why": "Names appear in logs, markets and menus; one function keeps them consistent.",
+   "change": "Same families as `info`; a new one goes in all of them."
+  },
+  "const ICON_BAKE": {
+   "hash": "d30c96350105",
+   "role": "The size, in pixels, of each baked icon texture.",
+   "change": "Raising it gives sharper icons on big slots but costs more memory and read-back time per bake; slots scale the texture to fit either way."
+  },
+  "var _icon_tex": {
+   "hash": "693f3e5397df",
+   "role": "The baking state: baked textures by id and dim (null while pending), the queue of icons waiting, and whether a batch is running.",
+   "change": "Static and never cleared, so an edited icon drawing shows only after a restart or clearing `_icon_tex`. Let `icon_texture` and `_bake_icons` manage them."
+  },
+  "class IconDraw": {
+   "hash": "c281fa410028",
+   "role": "A throwaway Control that draws one icon, used inside the baking viewport.",
+   "how": "Holds an id and dim flag and calls `draw_icon` in its `_draw`.",
+   "why": "Baking uses the same drawing code slots use directly, so baked and live icons match.",
+   "change": "Only `_bake_icons` creates it."
+  },
+  "IconDraw.func _draw": {
+   "hash": "56c895c5b5e9",
+   "role": "Draws its icon filling the control.",
+   "how": "Calls Items.draw_icon over its whole rect.",
+   "why": "That is what the viewport captures into a texture.",
+   "change": "Keep it a thin wrapper."
+  },
+  "func icon_texture": {
+   "hash": "26ed6179f6d4",
+   "role": "An item's baked icon texture, or null while it is being baked.",
+   "how": "Returns a cached texture; otherwise marks it pending, queues it and starts a deferred bake.",
+   "why": "Slots draw one texture instead of many shapes; returning null lets them draw the icon live until it's ready.",
+   "change": "Callers (item slots, toolbar, ship menu, chest) must handle null and draw `draw_icon` meanwhile."
+  },
+  "func _bake_icons": {
+   "hash": "9dde0d4508f1",
+   "role": "Bakes queued icons into textures, four at a time.",
+   "how": "Makes a 64 px transparent SubViewport per icon, waits two drawn frames, reads the images back, stores them with mipmaps, then redraws every `item_slots` node and bakes the next batch.",
+   "why": "Baking a whole screen at once caused a long frame; small batches keep the frame rate smooth.",
+   "change": "Raise the batch size cautiously (run `fps_test.py`). Slots must join the `item_slots` group to pick up baked icons."
+  },
+  "func _tool_icon": {
+   "hash": "fe8456ac0a20",
+   "role": "Draws the automaton's tools' icons: rifle, mining beam, digger, building trowel, scanner.",
+   "how": "Lines, polygons and arcs in a box scaled to the rect, dimmed by alpha.",
+   "why": "Tools are not catalogue items but appear in the same slots.",
+   "change": "A new tool in Inventory.TOOLS needs a case here. Icons draw in a rect centred on `c` with half-size `s`, using `a` for the dimmed look; keep that convention."
+  },
+  "func draw_icon": {
+   "hash": "0796e7e3bbe3",
+   "role": "Draws any item's icon in a rect on any canvas item.",
+   "how": "Passes generated families to their own drawers, then draws catalogue items case by case from simple shapes.",
+   "why": "Everything is code-drawn, so icons need no art files and follow the theme.",
+   "change": "Each new catalogue item needs a `match` case. Icons draw in a rect centred on `c` with half-size `s`, using `a` for the dimmed look; keep that convention."
+  },
+  "func _closed": {
+   "hash": "229cf8e48f90",
+   "role": "Closes a polygon outline by repeating its first point.",
+   "how": "Copies the points and appends the first.",
+   "why": "Lets icon outlines be drawn with `draw_polyline` without a gap.",
+   "change": "Used by icon cases in `draw_icon`."
+  }
+ }
+}

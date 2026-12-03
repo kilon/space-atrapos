@@ -1,0 +1,818 @@
+{
+ "file": {
+  "role": "The mesh editor's working copy of one part while you are in Edit mode: the mesh's own vertex arrays, with welded *points* over them that you see and select. The ECurves editor (me_edit.gd, mesh_ops.gd, the knife in ct_input.gd, the bevel) moves points and calls its topology edits; `update_mesh` turns it back into an ArrayMesh.",
+  "principles": "- Two layers: surfaces hold every vertex attribute (UVs, normals, colours, bone weights - kept through every edit); points are the welded positions the tools work on.\n- Topology lives in derived arrays (triangles, edges, neighbours, faces) worked out by `derive`, never changed in place - so an undo snapshot can keep them by reference.\n- Faces (n-gons) are triangles sharing a face id: read from a file they are guessed back (`_group`), after an edit they are kept (`_kept`).\n- Plain data, no nodes: it can be built on a worker thread.",
+  "change": "- After moving points call `sync` (and `recalc_normals` if needed); after a topology edit call `compact` and `derive`, or patch as `_apply_plans` does.\n- Any new derived array must join `_derived`, `restore` (the count 17) and `_patch`, or undo and the knife go out of step.\n- A new per-vertex attribute must be handled in `Surf` everywhere: `copy`, `copy_vertex`, `blend_vertex`, `compact`, `arrays`, `build`.\n- Tests: tests/test_mesh_*.gd (knife, symtopo, ops, editor) and tests/test_curve_*.gd."
+ },
+ "blocks": {
+  "const SHIFT": {
+   "hash": "495152556baa",
+   "role": "How a vertex is packed into one int (`SHIFT`, `VMASK`: surface in the top bits, vertex below), how an edge is keyed (`KEY`), and the angles that decide what counts as one flat face (`COPLANAR`, 1°) or a straight corner (`STRAIGHT`, 179°).",
+   "change": "`SHIFT` limits a surface to 16 million vertices. Loosening `COPLANAR` merges gently curved triangles into one face on import; `STRAIGHT` also governs which points `dissolve` removes."
+  },
+  "var _kept": {
+   "hash": "c8e0f4036e08",
+   "role": "The faces each mesh had when it was last edited (by instance id, behind a weak reference), with its lock, so a mesh opened again keeps the faces you made instead of guessed ones.",
+   "change": "Written by `update_mesh` (and the knife in ct_input.gd); read by `build`. The lock matters: meshes are built on worker threads. It prunes dead entries past 64."
+  },
+  "const FALLOFFS": {
+   "hash": "deb2ee7677ac",
+   "role": "The proportional-editing falloff curves, in the order the editor's menu lists them and the key cycles them.",
+   "change": "A new curve needs a name here and a case in `falloff`; me_screen.gd and me_input.gd read the list."
+  },
+  "var _AROUND": {
+   "hash": "cdae661b65b7",
+   "role": "The 26 neighbouring grid cells, made once, for the spatial hash in `influence`.",
+   "change": "Built by `_around`; nothing else should write it."
+  },
+  "func _around": {
+   "hash": "7ad056e50802",
+   "role": "Lists the 26 cell offsets around a cell (every -1..1 step but zero).",
+   "how": "Three nested loops skipping (0, 0, 0).",
+   "why": "Computed once into `_AROUND` so the per-point search in `influence` doesn't rebuild it.",
+   "change": "Only change if the hash in `influence` changes to a different neighbourhood."
+  },
+  "var surfs": {
+   "hash": "4f907726f43a",
+   "role": "The editable state: `surfs` (triangle surfaces), `other` (non-triangle surfaces carried untouched), `points`, and the derived topology - triangles, edges, point-to-vertex and neighbour lists, faces - plus `topo` (which topology they describe) and `mesh`, the mesh shown.",
+   "change": "Only `points` and `surfs` are edited directly; the derived arrays come from `derive` or `_patch` and must be replaced, not changed in place, or undo snapshots get corrupted. A new derived array joins `_derived` and `restore`."
+  },
+  "class Surf": {
+   "hash": "89c9675e644c",
+   "role": "One triangle surface's vertex attributes as typed arrays, plus each vertex's point (`vp`) and each triangle's face (`face`).",
+   "how": "Holds the arrays Godot's mesh uses, and does the per-surface half of every edit: copy and blend vertices, drop or split triangles, mirror, extrude.",
+   "why": "Keeping each surface's own vertices means UV seams, hard edges, materials and skin weights survive editing; the points above only move them.",
+   "change": "A new attribute must be added to every method that copies vertices (`copy`, `copy_vertex`, `blend_vertex`, `compact`, `arrays`) and to `build`."
+  },
+  "Surf.func count": {
+   "hash": "37845ca44aae",
+   "role": "The number of vertices in the surface.",
+   "how": "The size of `pos`.",
+   "why": "Used to size per-vertex arrays and to find where new vertices start.",
+   "change": "Keep it on `pos`: every attribute array follows its length."
+  },
+  "Surf.func copy": {
+   "hash": "a32389d4499b",
+   "role": "A deep copy of the surface for undo.",
+   "how": "Duplicates every packed array (they are shared by reference otherwise).",
+   "why": "Without the duplicates an edit after a snapshot would change the snapshot too.",
+   "change": "Any new field of `Surf` must be copied here, or undo loses it."
+  },
+  "Surf.func bytes": {
+   "hash": "a58ef02a1461",
+   "role": "Estimates the surface's memory for the undo budget.",
+   "how": "Bytes per attribute times the counts (36 for position, normal and the vertex-to-point int, and so on).",
+   "why": "The editor sizes its undo history from it, so a big mesh keeps fewer steps.",
+   "change": "A rough figure is enough; add a term if a new large array joins `Surf`."
+  },
+  "Surf.func arrays": {
+   "hash": "35a9a8b4f5f6",
+   "role": "Packs the surface back into Godot's mesh array layout.",
+   "how": "Fills the `Mesh.ARRAY_*` slots, leaving out empty colours, UVs and bones.",
+   "why": "This is what `update_mesh` hands to `add_surface_from_arrays`.",
+   "change": "A new attribute needs its slot here; bone arrays must match `flags` (8 weights or 4)."
+  },
+  "Surf.func copy_vertex": {
+   "hash": "e7bfcc954c45",
+   "role": "Adds a duplicate of a vertex, with all attributes, belonging to a given point.",
+   "how": "Appends each attribute of vertex `v` and records `point` in `vp`; returns the new index.",
+   "why": "Extrude and mirror need new vertices that look exactly like old ones but sit on a different point.",
+   "change": "Must stay in step with the attribute list of `Surf`."
+  },
+  "Surf.func mix_vertex": {
+   "hash": "b6f3108bf338",
+   "role": "Adds the vertex halfway along an edge, for subdividing.",
+   "how": "Calls `blend_vertex` with two halves.",
+   "why": "Keeps UVs, colours and weights continuous across the split.",
+   "change": "For splits not at the middle, call `blend_vertex` with other weights."
+  },
+  "Surf.func blend_vertex": {
+   "hash": "bcb561823f54",
+   "role": "Adds a vertex mixed from several others - the new points of a cut, a split or a subdivision.",
+   "how": "Weighted sums of position, normal, colour and UVs; bone weights are summed per bone, the strongest `nb` kept and renormalised.",
+   "why": "New geometry inherits the texture mapping and skinning of its neighbours, so a cut doesn't tear UVs or detach from the skeleton.",
+   "change": "The weights `ws` must add up to 1. A new attribute needs blending here too."
+  },
+  "Surf.func sync": {
+   "hash": "a6683de648a9",
+   "role": "Copies point positions into the surface's vertices (all, or only those listed).",
+   "how": "Each vertex takes `points[vp[v]]`.",
+   "why": "Points are what tools move; the vertices are what's drawn. The `only` list keeps a drag over a few points cheap.",
+   "change": "Call after moving points; pass the lists from `verts_of` for speed."
+  },
+  "Surf.func recalc_normals": {
+   "hash": "c877fa9ef154",
+   "role": "Recomputes shading normals from the triangles.",
+   "how": "Adds each triangle's unnormalised cross product (area-weighted) to its corners, then normalises.",
+   "why": "Split vertices (hard edges, seams) each get only their own side's triangles, so hard edges stay hard.",
+   "change": "The cross product order follows Godot's clockwise winding; flip it and lighting inverts."
+  },
+  "Surf.func compact": {
+   "hash": "d57c04c3059f",
+   "role": "Drops vertices no triangle uses and renumbers the rest.",
+   "how": "Maps used vertices to new indices in first-use order; returns early if nothing would change; rebuilds every attribute array.",
+   "why": "Deletes and merges leave orphan vertices that would bloat the mesh and the undo memory.",
+   "change": "A new attribute must be rebuilt here as well."
+  },
+  "Surf.func remap_points": {
+   "hash": "da6c84a312a9",
+   "role": "Renumbers the points each vertex belongs to.",
+   "how": "Looks up each `vp` in `map`.",
+   "why": "Used by `compact` on the whole mesh, when unused points are dropped.",
+   "change": "`map` must cover every old point used."
+  },
+  "Surf.func drop_degenerate": {
+   "hash": "40f3915fc200",
+   "role": "Removes triangles whose corners aren't three different points.",
+   "how": "Rebuilds `idx` and `face` keeping only proper triangles.",
+   "why": "Merges and sphere poles produce zero-area triangles that would break edge counts and face finding.",
+   "change": "Keeps `face` in step with `idx`; any new per-triangle array needs the same filtering."
+  },
+  "Surf.func drop_tris": {
+   "hash": "9be3eb81447c",
+   "role": "Removes the triangles that start at the given indices.",
+   "how": "Rebuilds `idx` and `face` without them.",
+   "why": "The surface half of deleting, splitting off a material and dissolving.",
+   "change": "Keys are index positions (triangle times 3), not triangle numbers."
+  },
+  "Surf.func merge_points": {
+   "hash": "5e5965d70c69",
+   "role": "Moves every vertex of the flagged points onto one target point and position.",
+   "how": "Rewrites `vp` and `pos` for those vertices.",
+   "why": "The surface half of `merge`; degenerate triangles are dropped afterwards.",
+   "change": "Call `drop_degenerate` and `compact` after it, as `merge` does."
+  },
+  "Surf.func mirror": {
+   "hash": "6d5f8a140224",
+   "role": "Copies the surface across an axis, the mirror modifier applied.",
+   "how": "Each vertex off the seam is copied onto its point's twin, its normal flipped on that axis and its bones swapped by `bones_twin`; copied triangles are wound the other way, faces offset by `foff`.",
+   "why": "Reversing the winding keeps the mirrored half facing outward; the bone twins make a left arm's copy follow the right arm.",
+   "change": "Returns whether any vertex was on the seam - the caller then fixes normals there."
+  },
+  "Surf.func extrude": {
+   "hash": "b2ca8165e69c",
+   "role": "The surface half of extruding faces: moves their corners to the copies and builds walls.",
+   "how": "Corners of the chosen triangles go to new vertices on the copied points; each border edge (used once in the region) gets a quad of two triangles, a face of its own.",
+   "why": "Only border edges get walls, so a region extrudes as one block, not each triangle separately.",
+   "change": "Returns the next free face id; keep the `border` key formula the same as the caller's."
+  },
+  "Surf.func subdivide": {
+   "hash": "1e80ebb1a6d8",
+   "role": "Splits every triangle that has a marked edge, so neighbours of a subdivided region don't crack.",
+   "how": "Counts the split edges per triangle: one -> two triangles, two -> three, three -> four; middle vertices are shared through `vmid`.",
+   "why": "Partially split triangles keep their face (it just gains a corner); fully split ones are regrouped later.",
+   "change": "Also used by `split_edge` with one edge. The triangle orders must keep winding."
+  },
+  "Surf.func flip": {
+   "hash": "65be5e3a2b94",
+   "role": "Turns triangles inside out, normals too.",
+   "how": "Swaps two corners of each triangle, then negates the normal of every vertex they use.",
+   "why": "Fixes faces pointing the wrong way.",
+   "change": "A vertex shared with an unflipped triangle has its normal flipped too; recalc normals if that matters."
+  },
+  "func from_mesh": {
+   "hash": "694595994fb6",
+   "role": "Makes an editable copy of a mesh in one call.",
+   "how": "Loads this script (it has no class name), builds and derives.",
+   "why": "The common entry for the editor, the knife and the bevel; it is thread-safe, so callers can run it on a worker.",
+   "change": "For big meshes run it on a worker, as me_edit.gd does."
+  },
+  "func kept_faces": {
+   "hash": "961982fe7cf4",
+   "role": "Returns the faces a mesh had when last edited, if any.",
+   "how": "Looks the mesh up in `_kept` under the lock and checks the weak reference still points at the same mesh.",
+   "why": "Without it, re-entering Edit mode would re-guess faces and lose n-gons you made.",
+   "change": "Instance ids can be reused, hence the weak-reference check; keep it."
+  },
+  "func _keep_faces": {
+   "hash": "7aff8ef5cdac",
+   "role": "Records a mesh's faces so the next edit finds them.",
+   "how": "Stores [weakref, faces] under the lock, pruning dead entries when the table grows past 64.",
+   "why": "Faces aren't part of an ArrayMesh, so they'd be lost between edits otherwise.",
+   "change": "Called by `update_mesh` and by the knife in ct_input.gd; the faces list is one array per triangle surface."
+  },
+  "func build": {
+   "hash": "45318a98da77",
+   "role": "Reads a mesh into surfaces and welds its vertices into points.",
+   "how": "Copies each triangle surface's arrays (non-triangle ones go to `other` untouched), welds vertices with the same position into one point, fills missing normals and indices, and restores kept faces when the counts match.",
+   "why": "Welding by exact position lets you move a seam or hard edge as one point while the vertices keep their separate UVs and normals.",
+   "change": "Call `derive` afterwards. Welding is exact: vertices a hair apart stay separate points."
+  },
+  "func derive": {
+   "hash": "dcba2b5bc01e",
+   "role": "Works out the whole topology from the surfaces: triangles in points, edges, each point's vertices and neighbours, faces.",
+   "how": "Counting sorts for point-to-vertex and neighbour lists, a dictionary for edges, then `_group` for triangles without a face and `_number_faces`; marks edges inside a face and bumps `topo`.",
+   "why": "Every selection, tool and the wireframe read these arrays; making them fresh keeps undo snapshots valid.",
+   "change": "It is O(mesh) - call it once per topology edit, not per point move. A new derived array must be built here and added to `_derived`/`restore`."
+  },
+  "func _number_faces": {
+   "hash": "00444894a646",
+   "role": "Renumbers face ids to 0..n-1 in triangle order, in the surfaces too.",
+   "how": "Maps each face id on first sight to the next number.",
+   "why": "Edits leave gaps in face ids; dense ids keep arrays sized by face count small and stable.",
+   "change": "Sets `face_n` and `face_live`; anything holding old face ids is invalid afterwards."
+  },
+  "func _group": {
+   "hash": "36049d9f2e0d",
+   "role": "Guesses the faces (quads, n-gons) of triangles that have none, e.g. a mesh read from a file.",
+   "how": "Flat, seamless, same-surface edges are candidates; quads are paired squarest-first (`_quad_quality`), then groups joined along flat edges whose ends stay real corners (`_joinable`), in up to 3 rounds - a union-find over triangles.",
+   "why": "Edit mode shows and selects faces, not triangles; guessing them well makes imported models editable like built ones.",
+   "change": "Tune with `COPLANAR`/`STRAIGHT` and the angle limits in `_quad_quality`; tests/test_mesh_editor.gd checks the grouping."
+  },
+  "func _root": {
+   "hash": "c908449b6388",
+   "role": "Finds a triangle's group in the union-find.",
+   "how": "Walks parents, halving the path as it goes.",
+   "why": "Path halving keeps grouping a big mesh near linear.",
+   "change": "Shared by `_group` and `_joinable`; the parent array is changed as a side effect."
+  },
+  "func _vert_at": {
+   "hash": "ed482750e8dc",
+   "role": "Finds triangle `t`'s vertex at point `p`.",
+   "how": "Checks the triangle's three indices in its surface.",
+   "why": "Needed whenever a point must be turned back into a real vertex (to copy its UVs, or to compare across a seam).",
+   "change": "Returns -1 if `p` isn't a corner; callers must handle it."
+  },
+  "func _seamless": {
+   "hash": "a168370084b4",
+   "role": "Tells whether two triangles share real vertices along an edge - no UV seam or hard edge there.",
+   "how": "Compares the vertices each triangle has at both ends.",
+   "why": "Faces never cross a seam, so texture islands and hard edges stay face borders.",
+   "change": "Used only by `_group`."
+  },
+  "func _third": {
+   "hash": "b124cacb9734",
+   "role": "The corner of triangle `t` that is neither `a` nor `b`.",
+   "how": "Checks the three corners.",
+   "why": "Needed to see the quad two triangles make across an edge.",
+   "change": "Returns -1 for a degenerate triangle."
+  },
+  "func _quad_quality": {
+   "hash": "4820d6d30a15",
+   "role": "Scores how square the quad of an edge's two triangles would be, or -1 if it shouldn't be a quad.",
+   "how": "Rejects it unless the shared edge is the longest of both, the quad is convex and every corner is 20°-160°; the score is the sum of corners' distance from 90°.",
+   "why": "Picking the squarest pairs first finds a grid's real diagonals, not the cross ones.",
+   "change": "The 20/160 limits and the 1.001 length margin are the knobs."
+  },
+  "func _joinable": {
+   "hash": "85792a128d72",
+   "role": "Checks that merging two groups keeps point `v` as a proper corner on their outline.",
+   "how": "Counts the edges at `v` with the merged group on one side only: it needs exactly two, not in a straight line, and no non-manifold edge.",
+   "why": "Prevents n-gons with straight 'corners' or points left inside a face, which edit mode couldn't show sensibly.",
+   "change": "Uses `STRAIGHT`; called for both ends of a candidate edge."
+  },
+  "func tri_count": {
+   "hash": "7e5729c7a42a",
+   "role": "The number of triangles.",
+   "how": "Size of `tris` over 3.",
+   "why": "Used everywhere to size per-triangle selections.",
+   "change": "Valid only after `derive`."
+  },
+  "func edge_count": {
+   "hash": "172f28d72c7d",
+   "role": "The number of edges.",
+   "how": "Size of `edges` over 2.",
+   "why": "Sizes edge selections.",
+   "change": "Valid only after `derive`."
+  },
+  "func edge": {
+   "hash": "53533a8a24b7",
+   "role": "Finds the edge between two points.",
+   "how": "Orders them and looks up `edge_of` by `a * KEY + b`.",
+   "why": "The basic topology query for tools and the knife.",
+   "change": "Returns -1 if there's none; `KEY` must exceed any point index."
+  },
+  "func poly_count": {
+   "hash": "6fe2cf35452a",
+   "role": "The number of faces (n-gons, quads and triangles).",
+   "how": "Returns `face_live`.",
+   "why": "Shown in the editor's counts.",
+   "change": "`dissolve` and `_apply_plans` keep `face_live` up to date; keep them doing so."
+  },
+  "func poly_tris": {
+   "hash": "4d8098e3c21e",
+   "role": "All triangles of the face a triangle belongs to, it first.",
+   "how": "Floods across edges marked inside a face.",
+   "why": "Clicking one triangle selects its whole face; cuts and dissolves work face by face.",
+   "change": "Relies on `edge_inner`, so the topology must be derived or patched first."
+  },
+  "func _lone": {
+   "hash": "d7e8170cc649",
+   "role": "Tells whether a triangle is a face on its own.",
+   "how": "None of its edges is inside a face.",
+   "why": "A cheap shortcut that skips the flood in `poly_tris`.",
+   "change": "Relies on `edge_inner`."
+  },
+  "func grow_to_polys": {
+   "hash": "fc53a65cf0dc",
+   "role": "Widens a triangle selection to whole faces.",
+   "how": "For each flagged triangle, flags all of its face.",
+   "why": "Selections in face mode must be whole faces.",
+   "change": "Returns a copy; the input stays as it was."
+  },
+  "func close_to_polys": {
+   "hash": "1428ff3619eb",
+   "role": "Shrinks a triangle selection to the faces wholly inside it.",
+   "how": "Unflags every face with any triangle not flagged.",
+   "why": "Used where only complete faces may be acted on, such as box selection.",
+   "change": "Changes `tsel` in place."
+  },
+  "func _loop_of": {
+   "hash": "d2be3a70cc2a",
+   "role": "The corners of a face in order round it.",
+   "how": "Links each outside edge's start to its end, then walks the links; gives up if a corner repeats or the loop doesn't close.",
+   "why": "The knife and subdivide need the outline, not the triangles.",
+   "change": "Returns empty for faces with holes or pinches; callers treat that as \"can't\"."
+  },
+  "func poly_loop": {
+   "hash": "25967f700db1",
+   "role": "The ordered corners of a triangle's face.",
+   "how": "`_loop_of` over `poly_tris`.",
+   "why": "Used by the knife to snap to a face's corners and sides.",
+   "change": "Empty when the face isn't one simple outline."
+  },
+  "func wire_edges": {
+   "hash": "e4d52ce42d39",
+   "role": "The edges to draw in the wireframe - between faces, not the diagonals inside them.",
+   "how": "Filters `edges` by `edge_inner`, cached until `topo` changes; all edges if every face is a triangle or `all` is set.",
+   "why": "Hiding diagonals is what makes quads and n-gons look like faces.",
+   "change": "Anything that changes faces without a new `topo` must reset `_wire_topo`, as `dissolve` does."
+  },
+  "func tris_around": {
+   "hash": "de2dfc1ed75c",
+   "role": "The triangles that have a point as a corner.",
+   "how": "Gathers the triangles of each edge at the point.",
+   "why": "Used by the knife and by dissolve to find a point's faces.",
+   "change": "Misses triangles with no edge at the point (degenerate ones), which are dropped anyway."
+  },
+  "func edge_tri_list": {
+   "hash": "445593b461c9",
+   "role": "All triangles on an edge, including a non-manifold edge's third and more.",
+   "how": "The first two from `edge_tris`, the rest from `edge_more`.",
+   "why": "Most edges have two triangles, kept in a flat array for speed; extras go to a dictionary.",
+   "change": "Use it instead of reading `edge_tris` directly where an edge could have more than two."
+  },
+  "func verts_of": {
+   "hash": "7825c4cfefc7",
+   "role": "The vertices of some points, listed per surface.",
+   "how": "Unpacks `pv` entries with `SHIFT` and `VMASK`.",
+   "why": "Lets a drag sync only the vertices it moves.",
+   "change": "Pass the result to `sync` and `recalc_normals`."
+  },
+  "func sync": {
+   "hash": "5bb8137cc45d",
+   "role": "Copies point positions into the vertices of every surface (or only the listed ones).",
+   "how": "Calls `Surf.sync` per surface.",
+   "why": "Moving points changes nothing visible until this runs.",
+   "change": "Then call `update_mesh` to redraw."
+  },
+  "func recalc_normals": {
+   "hash": "6751f133f122",
+   "role": "Recomputes the normals of every surface (or only the ones touched).",
+   "how": "Calls `Surf.recalc_normals` where its list isn't empty.",
+   "why": "After moving points the lighting would be wrong otherwise.",
+   "change": "Costs a pass over each surface; skip surfaces with nothing moved."
+  },
+  "func update_mesh": {
+   "hash": "ff756f70a0ac",
+   "role": "Refills the shown mesh from the surfaces.",
+   "how": "Clears `mesh`, adds each triangle surface (name, material, flags) and the untouched other surfaces, then records the faces with `_keep_faces`.",
+   "why": "This is the only path from the edit back to what you see, and it keeps the faces for next time.",
+   "change": "Called after every edit; it re-uploads the whole mesh, so it isn't for per-frame use on huge meshes."
+  },
+  "func to_mesh": {
+   "hash": "01cc172c91ef",
+   "role": "Makes a new mesh of the edit's result, to keep.",
+   "how": "Swaps in a fresh `mesh`, runs `update_mesh`, swaps back.",
+   "why": "The shown mesh stays the editor's; the result is a separate resource the model can own.",
+   "change": "Its faces are recorded too, so editing the result again keeps them."
+  },
+  "func triangle_mesh": {
+   "hash": "61a679d0ad77",
+   "role": "Builds a ray-test mesh for picking, triangle index for triangle index.",
+   "how": "Lays out each triangle's three point positions and calls `create_from_faces`.",
+   "why": "TriangleMesh's face index then equals our triangle number, so a click maps straight to a triangle.",
+   "change": "On the main thread; for big meshes use `make_triangle_mesh` on a worker."
+  },
+  "func place": {
+   "hash": "d8f7ff0de13c",
+   "role": "Moves points from their starting positions by a transform, each by its own weight.",
+   "how": "Sets each point to `xf * orig`, or lerps there by `w` (proportional editing).",
+   "why": "Working from the originals each frame avoids drift while dragging.",
+   "change": "Call `sync` afterwards; `orig` and `w` come from `influence`."
+  },
+  "func follow": {
+   "hash": "b5154edd952b",
+   "role": "Keeps symmetrical twins opposite their sources while editing with symmetry on.",
+   "how": "For each (source, twin, axis) triple, puts the twin at the mirrored position.",
+   "why": "One side's edit shows on the other side live.",
+   "change": "The triples come from `mirror_map`."
+  },
+  "func clip": {
+   "hash": "3dfb4ad481a9",
+   "role": "Stops points crossing the mirror seam, as the mirror modifier's clipping does.",
+   "how": "Per clipped axis, a point that started on the seam or crossed it is put back on it.",
+   "why": "Otherwise a half mesh being mirrored would overlap or open at the seam.",
+   "change": "`side` holds three values per point, recorded at the start of the drag."
+  },
+  "func snapshot": {
+   "hash": "479a49f3c640",
+   "role": "Captures everything an edit can change, for undo.",
+   "how": "Copies points and surfaces; keeps the derived arrays by reference with their `topo`.",
+   "why": "The derived arrays are never changed in place, so sharing them is safe and saves a full `derive` on undo.",
+   "change": "If any code starts changing a derived array in place, it must copy first (as `_patch` does) or undo breaks."
+  },
+  "func _derived": {
+   "hash": "1855bdd3ea90",
+   "role": "The derived arrays as one list, for snapshots.",
+   "how": "Returns 17 references in a fixed order.",
+   "why": "`restore` reads them back by position.",
+   "change": "Adding an array: append here and in `restore`, and change the count of 17 there."
+  },
+  "func snapshot_bytes": {
+   "hash": "acf0d6c067ca",
+   "role": "Estimates a snapshot's memory.",
+   "how": "Points times 12 plus each surface's `bytes`.",
+   "why": "The editor caps undo by memory, so big meshes keep fewer steps.",
+   "change": "Rough is fine; it leaves out the shared derived arrays on purpose."
+  },
+  "func restore": {
+   "hash": "30adf229aa72",
+   "role": "Puts a snapshot back (undo or redo).",
+   "how": "Copies points and surfaces; if the topology differs, reinstates the snapshot's derived arrays, or runs `derive` for an old-format snapshot.",
+   "why": "Restoring the arrays by reference makes undo of a topology edit instant.",
+   "change": "Keep the field order in step with `_derived`."
+  },
+  "func points_of_tris": {
+   "hash": "453d3f8a76f6",
+   "role": "The points of the flagged triangles, each once.",
+   "how": "Walks the triangles with a seen-flag per point.",
+   "why": "Face and edge selections become point lists for moving.",
+   "change": "Order follows triangle order."
+  },
+  "func points_of_edges": {
+   "hash": "b616cf94d9f3",
+   "role": "The points of the flagged edges, each once.",
+   "how": "Walks the edges with a seen-flag per point.",
+   "why": "Edge selections become point lists for moving.",
+   "change": "Order follows edge order."
+  },
+  "func centroid": {
+   "hash": "aa62d975bba4",
+   "role": "The average position of some points.",
+   "how": "Sum over the count (at least 1).",
+   "why": "The pivot for transforms and where `merge` puts its point.",
+   "change": "An empty list gives the origin."
+  },
+  "func aabb": {
+   "hash": "4de271164964",
+   "role": "The bounding box of all points.",
+   "how": "Expands a box from the first point.",
+   "why": "Sets the scale of tolerances (`knife_eps`, `symmetrize`).",
+   "change": "It walks every point; cache it if it moves into a hot path."
+  },
+  "func falloff": {
+   "hash": "9166b70817f2",
+   "role": "The weight proportional editing gives at a distance.",
+   "how": "Maps distance over radius through the chosen curve; smoothstep by default.",
+   "why": "Gives the soft, shaped pull around a selection.",
+   "change": "A new curve: a case here and its name in `FALLOFFS`."
+  },
+  "func influence": {
+   "hash": "1699ea2026eb",
+   "role": "Works out which points a transform moves and by how much: the selection, plus proportional editing's neighbours.",
+   "how": "Connected mode floods along edges by distance; otherwise a spatial hash of the selection (thinned when big) finds each point's nearest selected point; weights come from `falloff`.",
+   "why": "The hash keeps a big radius on a dense mesh interactive instead of comparing every pair.",
+   "change": "Called once per drag start, not per frame. The thinning trades about 9% of the radius in accuracy for speed above 64 points."
+  },
+  "func mirrored": {
+   "hash": "57dbb1ced385",
+   "role": "Mirrors a position across an axis.",
+   "how": "Negates one coordinate.",
+   "why": "The base of all symmetry code.",
+   "change": "Axis 0, 1, 2 is x, y, z."
+  },
+  "func mirror_map": {
+   "hash": "d8f6900ab4ec",
+   "role": "Finds each point's twin across an axis.",
+   "how": "Hashes points by position at `tol`, looks up each mirrored position (with a neighbouring-cell search); points on the seam are their own twins.",
+   "why": "Symmetric editing needs a twin for every point in a lookup, not a search per drag.",
+   "change": "`tol` decides how imperfect a symmetric model may be; -1 means no twin."
+  },
+  "func symmetrize": {
+   "hash": "29c52f1a5dba",
+   "role": "Makes one side's points match the other's, moving only positions.",
+   "how": "Each point on the side to change finds the nearest mirrored point of the other side within `tol` (spatial hash) and takes its mirror; seam points go onto the seam.",
+   "why": "Fixes a model drifted out of symmetry without changing its topology.",
+   "change": "Points with no partner within `tol` stay put; for a topology rebuild use `symmetrize_topology`."
+  },
+  "func _starts": {
+   "hash": "84a09a36094d",
+   "role": "The flagged triangles, as first indices, per surface.",
+   "how": "Groups by `tri_surf`, appending `tri_at`.",
+   "why": "The surface methods work on index positions, not triangle numbers.",
+   "change": "Used by every edit that acts on selected triangles."
+  },
+  "func apply_mirror": {
+   "hash": "4e51f4684bf4",
+   "role": "Applies a mirror: the mesh copied across each chosen axis and welded at the seam.",
+   "how": "Seam points are shared (and clipped onto it); others get new twin points; each surface mirrors itself; normals are recalculated or fixed on the seam; then `compact` and `derive`.",
+   "why": "Building half a model and mirroring it is the main way symmetric parts are made.",
+   "change": "`merge` is the seam tolerance; `bones_twin` makes skinned copies follow the opposite bones."
+  },
+  "func delete_tris": {
+   "hash": "af540d54de09",
+   "role": "Deletes the flagged triangles and any points left unused.",
+   "how": "Drops them per surface, then `compact` and `derive`.",
+   "why": "The delete key in face mode.",
+   "change": "Flags must be whole faces if you don't want half faces left."
+  },
+  "func split_to_surface": {
+   "hash": "d6780a5f9766",
+   "role": "Gives a material to the selected faces.",
+   "how": "A surface entirely selected just takes the material; partly selected ones lose those triangles to a new surface (vertices copied, same points); returns the new flags.",
+   "why": "A material belongs to a surface, so a new material for some faces needs a surface of its own.",
+   "change": "Triangle numbers change, hence the returned selection. Used by material_tools.gd."
+  },
+  "func compact": {
+   "hash": "b0ff7bcd8621",
+   "role": "Drops unused vertices and points and renumbers.",
+   "how": "Compacts each surface, then remaps points used by any vertex.",
+   "why": "Leaves no orphan points to be selected or saved.",
+   "change": "Call `derive` after it; any list of point ids held elsewhere is invalid (mesh_ops.gd predicts the map)."
+  },
+  "func merge": {
+   "hash": "145ba241ff8f",
+   "role": "Merges points into one at their centre.",
+   "how": "Moves the first point to the centroid, merges the others' vertices onto it, drops degenerate triangles, compacts, derives; returns the point's new index (the count of used points before it).",
+   "why": "The merge tool; triangles that collapse are removed cleanly.",
+   "change": "Returns -1 for an empty list; indices change after it."
+  },
+  "func extrude": {
+   "hash": "3af1c7595b6f",
+   "role": "Extrudes selected faces: copies their points and builds walls along the border.",
+   "how": "Counts each edge's use in the region (once = border), copies each point, lets each surface move its triangles and add walls, recalculates normals, derives; returns the copies.",
+   "why": "The returned points are what the editor moves next, as you drag the extrusion out.",
+   "change": "Walls are new faces from `face_n`; the region's own triangles keep their faces."
+  },
+  "func extrude_edges": {
+   "hash": "12f7f3745816",
+   "role": "Extrudes selected edges into new strips of quads.",
+   "how": "Copies each end point once (so connected edges stay one strip) and adds a quad per edge, wound like the face beside it.",
+   "why": "Lets you grow a surface outward from an open border.",
+   "change": "Edges with no triangle are skipped; the new points start on the old ones and are moved by the caller."
+  },
+  "func subdivide": {
+   "hash": "8ae4ed3d75e6",
+   "role": "Splits the selected triangles into four, and their neighbours to match.",
+   "how": "Adds a midpoint per edge; whole quads are given back four quads (matched by sorted corners); each surface splits its triangles; then `derive`.",
+   "why": "Neighbours are split too so there are no cracks; quads stay quads.",
+   "change": "Returns the points of the new small triangles for selection."
+  },
+  "func split_edge": {
+   "hash": "7724f0cf13ba",
+   "role": "Adds a point partway along an edge, splitting the triangles on it.",
+   "how": "One midpoint entry through `Surf.subdivide`; the faces either side gain a corner.",
+   "why": "Used for loop cuts and edge insertions.",
+   "change": "`t` is measured from the edge's first (lower-numbered) point."
+  },
+  "func _mid_of": {
+   "hash": "8a3a89911f2f",
+   "role": "Looks up the midpoint made for an edge.",
+   "how": "The same key formula as `subdivide`.",
+   "why": "Keeps quad rebuilding and splitting agreeing on midpoints.",
+   "change": "Must match the key used when filling `mid`."
+  },
+  "func flip": {
+   "hash": "c634d4c7cb3e",
+   "role": "Turns selected (or all) triangles inside out.",
+   "how": "Per surface `flip`, then `derive`.",
+   "why": "Fixes faces pointing inward.",
+   "change": "An empty selection means everything."
+  },
+  "func node_point": {
+   "hash": "691b542441e8",
+   "role": "A knife node at an existing point.",
+   "how": "A dictionary with kind 0.",
+   "why": "The knife's path is a list of these nodes.",
+   "change": "Keep the keys in step with `_node_key` and `_cut_point`."
+  },
+  "func node_face": {
+   "hash": "264cc784e1bf",
+   "role": "A knife node inside a triangle.",
+   "how": "A dictionary with kind 2.",
+   "why": "Lets a cut bend in the middle of a face.",
+   "change": "Keep the keys in step with `_node_key` and `_cut_point`."
+  },
+  "func node_on_edge": {
+   "hash": "dca78e8781a9",
+   "role": "A knife node partway along an edge, or the end point if it's at an end.",
+   "how": "Kind 1 with the fraction `t`, snapped to a point within 1e-4.",
+   "why": "Snapping avoids slivers from cuts landing a hair from a corner.",
+   "change": "`t` runs from the edge's first point."
+  },
+  "func knife_node": {
+   "hash": "750d4de54ad8",
+   "role": "Turns a click on the mesh into a knife node: a corner, a side or the face.",
+   "how": "Finds the nearest corner and nearest side of the clicked face; returns the one asked for, or whichever is within `tol`.",
+   "why": "Snapping to corners and sides gives clean cuts.",
+   "change": "`tol` comes from the caller in world units."
+  },
+  "func knife_eps": {
+   "hash": "6e721dd166be",
+   "role": "How close to the knife's plane counts as on it.",
+   "how": "A millionth of the mesh's size, cached per topology.",
+   "why": "Scale-independent: the same knife works on a bolt and a ship.",
+   "change": "Raise it if cuts miss points they should pass through."
+  },
+  "func _node_key": {
+   "hash": "8b3cca585b93",
+   "role": "A string key identifying a node.",
+   "how": "Point id, edge id with rounded fraction, or triangle with position.",
+   "why": "Prevents the walk visiting a node twice and dedups new points.",
+   "change": "The rounding (1e-5) defines what counts as the same spot on an edge."
+  },
+  "func _node_tris": {
+   "hash": "4b7036feb511",
+   "role": "The triangles a node lies on.",
+   "how": "Around a point, on an edge, or its own triangle.",
+   "why": "The walk steps out of these.",
+   "change": "Must agree with `_node_on`."
+  },
+  "func _node_on": {
+   "hash": "51fc918c3fcf",
+   "role": "Tells if a node lies on a triangle.",
+   "how": "Checks corners, edges or the triangle id.",
+   "why": "Lets the walk stop as soon as it reaches the target's triangle.",
+   "change": "Must agree with `_node_tris`."
+  },
+  "func _border": {
+   "hash": "ee307d528dda",
+   "role": "Tells if a node is on a face's outline (a corner, or an edge between faces).",
+   "how": "Kind 0 is always; kind 1 if its edge isn't inside a face.",
+   "why": "A cut must run from outline to outline; its loose ends inside a face are trimmed.",
+   "change": "Used by `knife_apply` to trim chains."
+  },
+  "func _steps": {
+   "hash": "a06cb4484b20",
+   "role": "The possible next nodes from a node along the knife's plane.",
+   "how": "For each triangle around it (not the one it came through), corners on the plane and edges the plane crosses; an edge lying in the plane leads to its ends.",
+   "why": "The shared stepping logic for `knife_walk` and `_trace`.",
+   "change": "Uses `eps` for on-plane tests; a triangle of -1 means 'along an edge'."
+  },
+  "func knife_walk": {
+   "hash": "1f6764b5c680",
+   "role": "Traces the cut between two nodes over the surface, along the plane through both.",
+   "how": "Steps triangle to triangle, picking the option that advances most towards the target, penalising faces turned away from the viewer; stops on reaching the target's triangle.",
+   "why": "Lets you draw a cut by clicking points: it follows the visible surface between them.",
+   "change": "Returns {} when it can't get there; the 1.5/-0.5 bounds stop runaway walks."
+  },
+  "func knife_slice": {
+   "hash": "fe1ebc95d451",
+   "role": "Cuts right through the mesh along a plane, front and back.",
+   "how": "For every edge the plane crosses (within `sides`), traces both ways with `_trace`, gathering chains; rings close on themselves.",
+   "why": "Used by the slice tool and by `symmetrize_topology` to cut along the mirror plane.",
+   "change": "`sides` limits it to a region; empty means everywhere."
+  },
+  "func _inside": {
+   "hash": "894f9eb85141",
+   "role": "Tells if a position is within all the half-spaces given.",
+   "how": "Dot product per plane.",
+   "why": "Clips a slice to a region.",
+   "change": "`eps` tolerance keeps on-edge spots in."
+  },
+  "func _trace": {
+   "hash": "42772749dde8",
+   "role": "Follows the plane from a node as far as it goes.",
+   "how": "Repeatedly takes the first unseen step inside `sides`; stops when it closes back on its start or runs out.",
+   "why": "`knife_slice` builds each chain from two traces.",
+   "change": "Returns `closed` for rings; the step cap guards against loops."
+  },
+  "func knife_apply": {
+   "hash": "610545c2c0ed",
+   "role": "Makes a cut: every face it crosses split in two, new points on the edges it crosses.",
+   "how": "Trims chains to outline-to-outline runs, turns nodes into points (`_cut_point`) and chords per face, adds faces beside cut edges, plans every face (`_replan`) and only then applies them (`_apply_plans`).",
+   "why": "Planning first means a cut that can't be made changes nothing; new vertices blend their neighbours' attributes so UVs and weights survive.",
+   "change": "Returns ok/why for the editor to show. Only the faces touched are rebuilt, keeping cuts fast on big meshes."
+  },
+  "func _apply_plans": {
+   "hash": "a010df5c5015",
+   "role": "Writes rebuilt faces into the surfaces and patches the topology.",
+   "how": "Makes each new vertex (blended along an edge, or by barycentric weights inside a triangle, memoised), rewrites old triangles in place, appends extras, gives each piece a face id, then `_patch` (or drops and `derive` if it can't).",
+   "why": "Patching only what changed keeps the knife and dissolve interactive.",
+   "change": "Shared by `knife_apply` and `dissolve`; the plan format is in its comment."
+  },
+  "func _add_chord": {
+   "hash": "f7b941b019bd",
+   "role": "Records a run of cut points across a face.",
+   "how": "Appends to the face's chord list, noting a seed triangle.",
+   "why": "Faces are rebuilt once with all their chords.",
+   "change": "Keep `seed` set for every face in `chords`."
+  },
+  "func _cut_point": {
+   "hash": "7a35a405a4d4",
+   "role": "The point a node becomes in the cut, creating it if new.",
+   "how": "Existing points are reused; new ones get an id after `n0`, deduped by key, and are noted per edge (`ins`) or per face (`face_pts`).",
+   "why": "Neighbouring faces must share the same new point on an edge, or the mesh would crack.",
+   "change": "`st` holds the cut's state; don't reuse it between cuts."
+  },
+  "func _replan": {
+   "hash": "0211ad70a948",
+   "role": "Plans one face rebuilt: its outline with new points on its sides, split along the chords, triangulated.",
+   "how": "Inserts edge points in order round the outline, projects onto the face's plane (Newell normal), splits with `_split`, and ear-clips each piece.",
+   "why": "Works in 2D so any n-gon can be split and filled reliably.",
+   "change": "Returns {} if the face isn't a simple outline or a chord leaves it."
+  },
+  "func _split": {
+   "hash": "cd59c616c098",
+   "role": "Splits the outline containing a chord into two along it.",
+   "how": "Finds the piece with both ends and the chord's first stretch inside, then builds the two halves.",
+   "why": "Several chords in one face split it into several pieces in turn.",
+   "change": "A chord along a side does nothing."
+  },
+  "func ear_clip": {
+   "hash": "3665608f26cf",
+   "role": "Triangulates a simple 2D polygon, keeping corners in a straight line.",
+   "how": "Repeatedly clips the fattest valid ear (best smallest angle), with the engine's triangulator as a fallback.",
+   "why": "Avoids slivers and keeps every outline point, so neighbouring faces still share edges.",
+   "change": "Expects counter-clockwise points. Also used by mesh_bevel.gd. Over 48 corners it takes the first ear for speed."
+  },
+  "func _patch": {
+   "hash": "259e950cbd39",
+   "role": "Updates the derived arrays after a cut or dissolve, only where things changed.",
+   "how": "Copies the arrays, unlinks and relinks changed triangles' edges, appends new triangles and points, swaps removed triangles and dead edges with the last ones, and rebuilds only the affected neighbour lists.",
+   "why": "A full `derive` on a big mesh is too slow for every cut; copying first keeps undo snapshots intact.",
+   "change": "Returns false (the caller runs `derive`) if new vertices don't fit; any new derived array needs patching here too."
+  },
+  "func _unlink": {
+   "hash": "69483bc3585a",
+   "role": "Removes a triangle from an edge's list.",
+   "how": "Clears its slot, filling it from `edge_more` or shifting the second triangle down.",
+   "why": "Keeps the first slots full so `edge_tris` stays valid.",
+   "change": "Decrements `edge_tn`; an edge reaching 0 is removed by `_patch`."
+  },
+  "func _set_tri": {
+   "hash": "b2eb339a26dd",
+   "role": "Refreshes one triangle's points and face from its surface.",
+   "how": "Reads its indices through `vp`.",
+   "why": "Used by `_patch` on changed and new triangles.",
+   "change": "`tri_surf` and `tri_at` must be set first."
+  },
+  "func _nb": {
+   "hash": "81f9932a1ba3",
+   "role": "Appends to a list in a dictionary of lists.",
+   "how": "Creates the list on first use.",
+   "why": "Used for neighbour changes and extra edge triangles.",
+   "change": "Packed arrays in a dictionary are appended in place here."
+  },
+  "func make_triangle_mesh": {
+   "hash": "056476ec4d98",
+   "role": "Builds a picking mesh on a worker thread from copies of the data.",
+   "how": "Same as `triangle_mesh`, but from passed arrays.",
+   "why": "Building a TriangleMesh for a big mesh takes too long for a frame.",
+   "change": "Pass copies, not the live arrays - the editor keeps editing."
+  },
+  "func dissolve": {
+   "hash": "cab1e7a0236b",
+   "role": "Removes points, edges or faces' shared edges and fills the faces round them again.",
+   "how": "Joins faces with a union-find (`_froot`), removes points left in straight runs or inside faces, then for each joined group either just relabels the faces or rebuilds the outline and ear-clips it, applying with `_apply_plans`.",
+   "why": "Clean-up without holes: the faces stay filled, corners keep their vertices' UVs and weights.",
+   "change": "Refuses (with a reason) when an outline would have holes or too few corners; `chain` gives the edge-dissolve behaviour."
+  },
+  "func _froot": {
+   "hash": "4300976d155f",
+   "role": "Finds a face's group in the dissolve's union-find.",
+   "how": "Walks to the root and shortens the path.",
+   "why": "Lets faces be joined one pair at a time.",
+   "change": "Faces not in `parent` are their own roots."
+  },
+  "func _shown_at": {
+   "hash": "3240e8e8bdf0",
+   "role": "The edges at a point that would still be visible after the joins.",
+   "how": "Keeps border edges and edges between faces in different groups.",
+   "why": "Decides whether a point becomes interior or a straight run and should go.",
+   "change": "Depends on `parent` as it stands."
+  },
+  "func _straight": {
+   "hash": "61eb06ade3a0",
+   "role": "Tells whether a point lies in a straight line between two others.",
+   "how": "Compares the two directions with `STRAIGHT`.",
+   "why": "Such points add nothing to a face's shape, so dissolve removes them.",
+   "change": "Change `STRAIGHT` to loosen it."
+  },
+  "func _loop_of_set": {
+   "hash": "0b404bb358e0",
+   "role": "The outline of several faces side by side, in order.",
+   "how": "Like `_loop_of` but treats an edge as inside when another triangle of the set shares it.",
+   "why": "Dissolve rebuilds a joined group from its outline.",
+   "change": "Returns empty for holes or pinches."
+  },
+  "func symmetrize_topology": {
+   "hash": "8541ec5e381a",
+   "role": "Makes one side the whole: cuts along the mirror plane, deletes the other side, mirrors the kept side and welds.",
+   "how": "Snaps near-seam points onto the plane, slices with `knife_slice`/`knife_apply`, drops triangles on the other side, then `apply_mirror` with bone twins.",
+   "why": "Unlike `symmetrize`, the result is exactly symmetric in topology, UVs and skinning.",
+   "change": "`tol` defaults to a fraction of the mesh's size; tests/test_mesh_symtopo.gd covers it."
+  }
+ }
+}

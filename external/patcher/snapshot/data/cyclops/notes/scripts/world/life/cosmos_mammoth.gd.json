@@ -1,0 +1,314 @@
+{
+ "file": {
+  "role": "The mushroom mammoth: a towering, calm grazer with a fungus on its back, with its own model and motion. CosmosCreature uses it for the fauna species whose kind has `model: \"mammoth\"`: it gets the shared mesh, skin and material from here, and a Rig per animal to pose it each frame.",
+  "principles": "- One skinned mesh, one surface, shared by every mammoth: built once on a worker (`Builder`, warmed by CosmosWarm), with lower LODs from LodKit.\n- Everything is in unit space (y up from the ground, forward -z); CosmosCreature scales it by the species' size.\n- The vertex colour is a code the shader reads (fungus, toenail, tusk, eye; folds, pinkness, hair), and CUSTOM0 holds each vertex's rest position, so mammoth.gdshader can draw skin detail that stays put as it moves.\n- Motion is procedural: a four-beat gait with IK-planted feet, idle acts chosen at random, springs for the cap - posed at most 60 times a second.",
+  "change": "- Shape: the profile tables (`TZ`, `TTOP`...) and the numbers in each `Builder` part; keep vertices bound to the right bones (`BONES`) and keep the colour codes the shader expects.\n- Motion: `Rig.step` (timings, the choice of acts) and `Rig._pose` (amplitudes); feet come from `_foot` and `_ik`.\n- Bones: adding one means `BONES`, the enum, and binding vertices to it - the skin is built from `BONES`.\n- Look at it in game on a world with mykelephas, or through CosmosWarm; tests read `made` and `Rig.feet`."
+ },
+ "blocks": {
+  "const SHADER": {
+   "hash": "eac3cadc56d7",
+   "role": "The skin-and-fungus shader, and the 31 bones with their parents and rest positions in unit space.",
+   "change": "Bones are referenced by index everywhere (the enum, vertex bindings, the skin), so add new ones at the end and update the enum to match."
+  },
+  "enum {": {
+   "hash": "9db262f08680",
+   "role": "Names for the bone indices, in `BONES`' order.",
+   "change": "Must match `BONES` exactly; code relies on order too (`up + 1`, `up + 2` for a leg's lower bone and foot, `TRUNK0 + i`)."
+  },
+  "const ANKLE_Y": {
+   "hash": "196e41a432e8",
+   "role": "Where the ankles stand at rest, and the mammoth's bulk as two ellipsoids (body, head) for the camera and shots.",
+   "change": "`ANKLE_Y` sets the feet's ground height in the IK; change it with the legs' bone positions. `BULK` should roughly fit the mesh, or the camera stops short or clips."
+  },
+  "var _mesh": {
+   "hash": "9ab9b59c4d31",
+   "role": "The shared mesh, skin and build task, and `made`: the build's counts for the tests.",
+   "change": "Static and shared by every mammoth; clear `_mesh` to rebuild (e.g. after a live change to the Builder)."
+  },
+  "func start": {
+   "hash": "363169ed78d3",
+   "role": "Starts building the mesh on a worker, once.",
+   "how": "Makes a Builder and hands its `run` to the WorkerThreadPool.",
+   "why": "The mesh takes too long for a frame; CosmosWarm starts it at the title so it is ready before any mammoth appears.",
+   "change": "Safe to call repeatedly; it returns if a build is done or running."
+  },
+  "func is_ready": {
+   "hash": "4cb26fe1e291",
+   "role": "Whether the mesh can be had without waiting.",
+   "how": "True when it's made or the worker has finished.",
+   "why": "CosmosCreature shows the mammoth only once it's ready, so nothing stalls a frame.",
+   "change": "Pair any new wait with this check."
+  },
+  "func mesh": {
+   "hash": "a4de96b0fdfd",
+   "role": "The shared mammoth mesh, making it from the finished build.",
+   "how": "Waits for the task, makes an ArrayMesh with the CUSTOM0 format and the LODs, sets a generous AABB and records the counts in `made`.",
+   "why": "The custom AABB covers the trunk raised and ears spread, so it isn't culled while posed.",
+   "change": "Called after `is_ready`; calling it early blocks until the build is done."
+  },
+  "func skin": {
+   "hash": "3425494b6e5e",
+   "role": "The Skin binding the mesh to any mammoth skeleton.",
+   "how": "One bind per bone: the inverse of its rest position.",
+   "why": "Shared by all mammoths, as the mesh is.",
+   "change": "Rest positions have no rotation; if bones gain rest rotations, the binds must too."
+  },
+  "func material": {
+   "hash": "4f24c77a39b7",
+   "role": "A mammoth's material in its species' two colours.",
+   "how": "A ShaderMaterial with `c1` (skin) and `c2` (fungus) and the game's noise texture.",
+   "why": "Each creature can tint its own while sharing the mesh.",
+   "change": "New shader parameters go here; CosmosWarm also draws it once to compile the shader."
+  },
+  "func skeleton": {
+   "hash": "9fb6162b82e8",
+   "role": "A mammoth's skeleton at rest.",
+   "how": "Adds the bones from `BONES`, with rests relative to their parents.",
+   "why": "Each animal has its own skeleton so it moves on its own.",
+   "change": "Built from `BONES`; nothing else to change."
+  },
+  "func rig": {
+   "hash": "49bd64112a00",
+   "role": "A new Rig for one mammoth's skeleton.",
+   "how": "Wraps `Rig.new` with a seed.",
+   "why": "CosmosCreature calls fox and mammoth through the same functions.",
+   "change": "Keep the same signature as CosmosFox.rig."
+  },
+  "func ray_hit": {
+   "hash": "3140425c9cfd",
+   "role": "Where a ray enters the mammoth's bulk, for the camera and shots.",
+   "how": "Scales each `BULK` ellipsoid to a unit sphere and solves the ray-sphere equation; starting inside counts as 0.",
+   "why": "A towering animal is a camera solid; two ellipsoids are far cheaper than its mesh.",
+   "change": "Inputs are in the creature's local space, in metres; `size` converts units."
+  },
+  "class MamPart": {
+   "hash": "6f495396cd1e",
+   "role": "The mesh being built: vertices with bones, weights and their rest positions.",
+   "how": "Extends the fox's part; adds `rest` (CUSTOM0) and `seams` (pairs of ring vertices that share a normal).",
+   "why": "Reusing the fox's part shares the array layout and the skinning format.",
+   "change": "Every vertex must add to `rest`, bones and weights together - `_vert` does that."
+  },
+  "MamPart.func arrays": {
+   "hash": "8b99be4021b4",
+   "role": "Finishes the mesh arrays with smooth normals and CUSTOM0.",
+   "how": "Sums face normals per vertex, merges each seam pair so rings close without a crease, then adds the rest positions.",
+   "why": "Rings repeat their first vertex for UVs; without the seam merge a visible line would run along every tube.",
+   "change": "Normals are computed at rest; skinning turns them."
+  },
+  "class Builder": {
+   "hash": "df6a55149022",
+   "role": "Builds the mammoth's mesh: body parts, then arrays and LODs, with counts.",
+   "how": "`run` calls each part maker; the counters (legs, nails...) record what was made.",
+   "why": "Runs on a worker: plain data only, no nodes or scene access.",
+   "change": "Add a part by writing a method and calling it in `run`; count it if tests should check it."
+  },
+  "Builder.func run": {
+   "hash": "fd794c2e3a39",
+   "role": "Builds every part, then the arrays and LODs, timing it.",
+   "how": "Torso, head, trunk, tusks, ears, legs, tail, fungus; then `arrays` and `_lod`.",
+   "why": "The worker's entry point.",
+   "change": "Order doesn't matter for the look; `ms` is reported in `made`."
+  },
+  "Builder.func _lod": {
+   "hash": "1110d63523a1",
+   "role": "Makes the simpler meshes for far away.",
+   "how": "LodKit's shared chain (meshoptimizer), keeping seams and weights.",
+   "why": "A herd far off would otherwise cost full triangles each.",
+   "change": "Tune in LodKit; the CUSTOM0 format must be passed along."
+  },
+  "Builder.func _vert": {
+   "hash": "016ae8d3fa22",
+   "role": "Adds one vertex with its colour code, UV, bones and rest position.",
+   "how": "Two bones per vertex, weighted by `sk.z` (0 when both bones are the same).",
+   "why": "Keeps every array in step.",
+   "change": "Only two bone influences are used; the other two are zero."
+  },
+  "Builder.func sweep": {
+   "hash": "003a455cefc7",
+   "role": "The mesh's core: a surface swept through rings.",
+   "how": "Each ring has a centre, axes and a superellipse exponent; vertices around it get colours, bones (per ring, or per vertex via `skf`) and optional warping; quads join rings and fans close the ends.",
+   "why": "One tool makes the body, head, ears and cap, all with even quads that bend well.",
+   "change": "Keep each ring's frame right-handed or faces turn inside out; `sides` sets smoothness and cost."
+  },
+  "Builder.func tube": {
+   "hash": "275b028686c2",
+   "role": "A tube through points with radii, bound per ring.",
+   "how": "Carries a frame along the points (removing twist) and hands rings to `sweep`.",
+   "why": "Legs, trunk, tusks, tail and hairs.",
+   "change": "Radii are (across, the other way)."
+  },
+  "Builder.func blob": {
+   "hash": "8beca7d65216",
+   "role": "An ellipsoid bound to one bone.",
+   "how": "A tube whose radii follow a sine along an axis.",
+   "why": "Eyes, lids, lip, toenails, the tusk sheath.",
+   "change": "Keep `rings`/`sides` small: many blobs are made."
+  },
+  "Builder.func spline": {
+   "hash": "d7bcd94c121d",
+   "role": "A smooth curve through key values.",
+   "how": "Catmull-Rom over floats or Vector3s at a fraction 0..1.",
+   "why": "Lets profiles be a short table of keys yet stay smooth.",
+   "change": "Ends are clamped to the first and last keys."
+  },
+  "Builder.func skin": {
+   "hash": "3738ffd2a022",
+   "role": "The colour code for skin.",
+   "how": "r 0 (skin), g a fold's strength, b pinkness, a hair.",
+   "why": "One place for what the shader reads as skin.",
+   "change": "Keep in step with mammoth.gdshader's decoding."
+  },
+  "Builder.const TZ": {
+   "hash": "f72b4f18197e",
+   "role": "The body's profile: along its length (`TZ`), its top, bottom and half width at each key.",
+   "change": "Change these to reshape the body; `torso_top` reads the same tables, so the fungus and growths follow."
+  },
+  "Builder.func torso_top": {
+   "hash": "04e432f29e06",
+   "role": "The height of the body's top at a point.",
+   "how": "Reads the profile tables at that z and the superellipse across.",
+   "why": "The stalk and small mushrooms are planted on the back with it.",
+   "change": "Keep its exponent the same as `_torso`'s (2.25)."
+  },
+  "Builder.func _torso": {
+   "hash": "6cae7faf49bc",
+   "role": "The body, from chest to rump.",
+   "how": "Twenty-one superellipse rings from the profile tables, weighted from pelvis to chest; folds on the belly, hair on the hump.",
+   "why": "The bulk everything else hangs on.",
+   "change": "Reshape it with the `TZ`... tables, not here."
+  },
+  "Builder.func _head": {
+   "hash": "49168c6461e1",
+   "role": "Neck, skull, lip and eyes.",
+   "how": "A folded neck tube, a domed skull swept along -z, a pink lip on the jaw and small eyes in wrinkled lids.",
+   "why": "The eyes count is checked by the tests.",
+   "change": "The eyes' colour code is r 0.8, with g their depth."
+  },
+  "Builder.func _trunk": {
+   "hash": "c9185c6d0164",
+   "role": "The trunk: from the brow down to the ground, ending in a finger.",
+   "how": "A spline through the trunk bones' rests, tapering, each ring blended between its two trunk bones; a tip blob.",
+   "why": "Six bones give a trunk that swings, curls and reaches.",
+   "change": "Rings are weighted along the bones; keep `n` high enough to bend smoothly."
+  },
+  "Builder.func _tusks": {
+   "hash": "ad4102009422",
+   "role": "The two curved tusks with sheaths at the root.",
+   "how": "A spline out, down and forward then up and in, tapering; ivory code r 0.6.",
+   "why": "Bound to the head so they move with it.",
+   "change": "Change the keys to reshape the curve."
+  },
+  "Builder.func _ears": {
+   "hash": "45d2c11bec3e",
+   "role": "The big fan ears.",
+   "how": "A thin swept sheet per side, warped for a ragged, cupped edge, bound from head to two ear bones by distance.",
+   "why": "Two bones per ear let them fan as a wave.",
+   "change": "Ears are thin and two-sided in look; pinkness (b) lets the shader show light through."
+  },
+  "Builder.func _legs": {
+   "hash": "bd9720493915",
+   "role": "The four pillar legs with round feet and toenails.",
+   "how": "A tube from body to sole per leg, bound to parent, upper, lower and foot bones; folds at the joints; nails around the front of each foot.",
+   "why": "Feet sit at `ANKLE_Y` so the IK can plant them.",
+   "change": "Leg points come from `BONES`; move joints there, not here."
+  },
+  "Builder.func _tail": {
+   "hash": "a9d66ea9e2d7",
+   "role": "A short tail with a tuft of hair.",
+   "how": "A tapering tube on two tail bones and seven thin hair tubes.",
+   "why": "Swishes in `_pose`.",
+   "change": "The hair code is a = 1."
+  },
+  "Builder.func _fungus": {
+   "hash": "25adf19f8bf1",
+   "role": "The fungus on its back: stalk, ring, cap with gills, and small mushrooms.",
+   "how": "A stalk tube from the back to the cap bones, a ring, the cap swept from its crown round the rim and in under, warped wavy; growths planted with `torso_top`.",
+   "why": "The species' signature; its own bones let it jiggle on the stalk.",
+   "change": "Fungus code: r 0.2, g 0 stalk / 0.5 gills / 1 cap."
+  },
+  "class Rig": {
+   "hash": "139eaba8404a",
+   "role": "One mammoth's motion: its state and posing.",
+   "how": "Holds the gait, idle act, timers, springs and foot positions, and poses its skeleton in `step`.",
+   "why": "Each animal moves on its own while sharing the mesh.",
+   "change": "Tunables are inline in `step` and `_pose`."
+  },
+  "Rig.func _init": {
+   "hash": "213412596160",
+   "role": "Starts a rig with random phase and timers.",
+   "how": "Seeds its own RNG.",
+   "why": "Herds don't move in lockstep.",
+   "change": "Seed comes from CosmosCreature."
+  },
+  "Rig.func leap_speed": {
+   "hash": "8f11f469d99b",
+   "role": "Says the mammoth never leaps.",
+   "how": "Returns -1.",
+   "why": "CosmosCreature asks every rig; this keeps it on the ground.",
+   "change": "Shares the fox rig's interface."
+  },
+  "Rig.func leap_height": {
+   "hash": "c9ead5a74bdb",
+   "role": "No leap height.",
+   "how": "Returns 0.",
+   "why": "Same interface as the fox's rig.",
+   "change": "Keep it in step with `leap_speed`."
+  },
+  "Rig.func call_out": {
+   "hash": "9c9f9e282d74",
+   "role": "Starts its trumpet call.",
+   "how": "Sets the call timer to 0; `_pose` raises the trunk and spreads the ears for 3 s.",
+   "why": "Called when it's hurt.",
+   "change": "Pair with a sound in the creature if wanted."
+  },
+  "Rig.func step": {
+   "hash": "8cfc63da1cc6",
+   "role": "Advances one frame: gait, idle acts, timers, then poses.",
+   "how": "Accumulates time and poses at most 60 times a second; eases walk/amble, stride and phase; picks idle acts at random (graze, look, fan, rest, dust); updates call, ears and tail.",
+   "why": "Slow giants don't need posing every frame at high frame rates; it saves time with many in view.",
+   "change": "Act odds and durations are the numbers in the idle branch; speeds are in units per second."
+  },
+  "Rig.func _q": {
+   "hash": "f7cea758b6be",
+   "role": "A quaternion from Euler angles.",
+   "how": "Quaternion.from_euler.",
+   "why": "Shorthand for `_rot` and `_pose`.",
+   "change": "None needed."
+  },
+  "Rig.func _rot": {
+   "hash": "47976ebe7467",
+   "role": "Sets a bone's pose rotation from angles.",
+   "how": "Through `_q`.",
+   "why": "Keeps `_pose` readable.",
+   "change": "None needed."
+  },
+  "Rig.func _foot": {
+   "hash": "1e1647c6219a",
+   "role": "Where a foot is in its cycle: offset, pitch and whether it's on the ground.",
+   "how": "On the ground it slides back across the stride; in the air it lifts in an arc and swings forward, the sole folding back.",
+   "why": "Drives the IK so feet stay planted while the body moves.",
+   "change": "The duty factor (time on the ground) eases from walk to amble."
+  },
+  "Rig.func _ik": {
+   "hash": "2a2169e862a4",
+   "role": "Two-bone IK: places a leg so its ankle reaches a target.",
+   "how": "Solves the knee or elbow by the law of cosines, bends it toward the pole, and sets the three bones' rotations relative to their parents.",
+   "why": "Feet stay planted without baked animation.",
+   "change": "Targets are in skeleton space; records each ankle in `feet` for the tests."
+  },
+  "Rig.func _reach": {
+   "hash": "26f871d214a3",
+   "role": "How high a hip can stand over a foot.",
+   "how": "The leg's length against the foot's forward offset.",
+   "why": "The body sinks when a leg can't reach, so legs never overstretch.",
+   "change": "Uses 98.5% of the length to keep a slight bend."
+  },
+  "Rig.func _pose": {
+   "hash": "464164125d65",
+   "role": "Poses the whole skeleton for this moment.",
+   "how": "Legs from the four-beat gait; the body rides over the stance legs with sway; then neck and head, jaw, ears, trunk, tail and the cap's spring jiggle.",
+   "why": "All the mammoth's life is here: grazing, chewing, fanning, dust, calls.",
+   "change": "Amplitudes are the inline numbers; foot phase offsets are in `offs` - keep each fore foot behind its hind in the cycle."
+  }
+ }
+}

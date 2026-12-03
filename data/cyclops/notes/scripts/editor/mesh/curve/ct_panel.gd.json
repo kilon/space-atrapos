@@ -1,0 +1,553 @@
+{
+ "file": {
+  "role": "The ECurves editor's side tab (Curve modeling): the OVERVIEW tree of collections, ECurve objects and edges, the RECIPE box that edits a selected object's steps, the edge box, the sketch and solid tool rows, and the right-click menus of the overview and the Mesh tab's parts list. It is part 10 of 11 of CurveTools (ct_base < ... < ct_view < ct_panel < curve_tools.gd), used by the mesh editor (me_screen.gd builds it).",
+  "principles": "- Every edit is one undo step: recipe edits swap the part's `curve_solid` meta (old and new copies held by `ed._push`), edge edits go through `_state` / `_changed`, tree moves through `ed._do`.\n- The panel is built once and only refreshed: `_refresh_panel` (ct_view) calls `_fill_recipe`, `_curve_box_values` and `_fill_tree`, which rebuild rows only when the shape changed (a hash), so typing keeps focus and big models stay fast.\n- Controls are found by key in `_panel_btns` (`_w`), and buttons run items by name (`_run_item`), so hot reloading the script never leaves dead lambdas behind.",
+  "change": "- A new recipe setting: add a control in `_recipe_rows` tagged with `set_meta(\"recipe\", [path, key])`, show it in `_recipe_values`, and make the solid builder (ct_solids) read the key.\n- A new menu action: add an `item.call(...)` in `tree_menu` (and `parts_menu` for the Mesh tab), its action as a bound method.\n- Every control needs an `EditorIcons.tip` tooltip and text of 14 px or more.\n- Tests: tests/test_curve_overview.gd (tree, menus, renames, collections), test_curve_solids.gd (recipes, separate), `python3 tools/test.py curve`."
+ },
+ "blocks": {
+  "func set_spec": {
+   "hash": "4188f2b8fed3",
+   "role": "Changes one top-level setting (`value` or `segs`) of the selected ECurve object, from the RECIPE box's height / steps fields.",
+   "how": "Copies the part's recipe, sets the key (`segs` as an int), applies it - which rebuilds the solid and the panel - and pushes old and new as one undo step.",
+   "why": "Ignoring unchanged values stops a spin box's echo from filling the undo history.",
+   "change": "For nested steps use `set_node`; this one only edits the root of the recipe."
+  },
+  "func unlink_part": {
+   "hash": "67589b8d7dbe",
+   "role": "Convert to mesh: the selected ECurve object stops following its edges and becomes a mesh object, edited vertex by vertex.",
+   "how": "Drops the `curve_solid` meta and sets `ed.MESH_OBJECT`; the undo step puts the recipe and its key back.",
+   "why": "The recipe is the only link to the edges; keeping it in the undo closure makes the conversion fully reversible.",
+   "change": "Keep the meta names in step with the mesh editor (`ed.MESH_OBJECT`, `is_mesh_object`) and with `make_ecurve`, which reverses it."
+  },
+  "func convert_item": {
+   "hash": "d96750b6022b",
+   "role": "The right-click menu's Convert to mesh entry, in the item format the view's menu uses.",
+   "how": "Returns [icon, name, keys, help, action, enabled]; the action selects the part, then calls `unlink_part`.",
+   "why": "ct_view builds its context menu from such arrays; the enabled flag greys it out for plain meshes.",
+   "change": "Keep the array order in step with `edit_items` and `_refresh_panel`, which read index 4 (action) and 5 (enabled)."
+  },
+  "func make_ecurve": {
+   "hash": "8e13c4822558",
+   "role": "Convert to ECurve object: a mesh object's edges traced into curves so it is edited by its edges again.",
+   "how": "Leaves edit mode, clears the mesh-object and failure marks, and hands the part to `convert_parts`, which traces it in the background.",
+   "why": "Tracing a big mesh takes far longer than a frame; the background job keeps the editor responsive.",
+   "change": "The result arrives later via `convert_parts`; don't assume the recipe exists right after this returns."
+  },
+  "func pick_part_curves": {
+   "hash": "dc949b1505a7",
+   "role": "Pick its edges: selects the curves the selected object is made from, ready to reshape.",
+   "how": "Collects the recipe's curve ids (`spec_ids`) and turns them into curve indices in `sel`.",
+   "why": "Reshaping those curves rebuilds the solid live, which is the whole point of the procedural model.",
+   "change": "If curves move to a faster id lookup (see `_curve_index`), use it here too."
+  },
+  "const ROLES": {
+   "hash": "3b87b15597af",
+   "role": "A boolean step's operations (`ROLES`, as stored in the recipe) and their names in the UI (`ROLE_NAMES`), index for index.",
+   "change": "Keep both lists in the same order: the role dropdowns select by index. A new operation needs support in the solid builder too."
+  },
+  "func set_recipe": {
+   "hash": "36836699ce9e",
+   "role": "Replaces the selected object's whole recipe, rebuilt at once, as one named undo step - the funnel every recipe edit goes through.",
+   "how": "Compares old and new as JSON (skips no-ops), applies the new one (meta, `refresh_solids`, panel) and pushes both to `ed._push`.",
+   "why": "Each change replaces the part's `curve_solid` meta with a new copy, so the undo step can hold the old and new recipes whole.",
+   "change": "Always pass a fresh copy (`with_node` makes one); editing the live dictionary in place would corrupt the undo history."
+  },
+  "func set_node": {
+   "hash": "ada7dce0dc34",
+   "role": "Sets one key of one step inside the recipe, the step found by its path (e.g. [\"a\", \"b\"]).",
+   "how": "Copies the step at `path`, sets the key and writes it back with `with_node`, through `set_recipe`.",
+   "why": "Paths let the tree of booleans be edited at any depth without the caller knowing its shape.",
+   "change": "The undo name is \"Solid: <key>\"; keys must be ones the solid builder reads."
+  },
+  "func _node_value": {
+   "hash": "ffd793b9eee8",
+   "role": "A recipe row's height / angle / radius spin box changed.",
+   "how": "Skips while rows are being rebuilt or when the row belongs to a solid no longer selected (`pid`), else calls `set_node`.",
+   "why": "A spin box that loses focus as its row is freed emits its value; without the guard it would write into the wrong solid.",
+   "change": "New recipe spin boxes should bind the part's instance id and keep the same guard."
+  },
+  "func _node_segs": {
+   "hash": "1e886e25cf58",
+   "role": "A revolve row's steps-round box changed.",
+   "how": "Same guard as `_node_value`, then sets `segs` as an int.",
+   "why": "Same stale-row protection as `_node_value`.",
+   "change": "Keep in step with `_node_value`."
+  },
+  "func _curve_value": {
+   "hash": "da7b85886c20",
+   "role": "One edge's own extrusion height inside a multi-edge step (a pocket or a taller part).",
+   "how": "Stores it under `per[id]`; if it equals the step's height and has no own both-ways flag, the entry is dropped so the edge follows the step again.",
+   "why": "Dropping redundant overrides keeps recipes small and lets later step changes reach the edge.",
+   "change": "The solid builder reads `per`; keep the key names (`value`, `both`) in step with it."
+  },
+  "func _curve_both": {
+   "hash": "6b2e5bdd1b8d",
+   "role": "One edge's own both-ways flag inside an extrusion step.",
+   "how": "Sets `per[id].both`, seeding its height from the step's.",
+   "why": "Lets one edge extrude symmetrically while the rest don't.",
+   "change": "Same `per` format as `_curve_value`."
+  },
+  "func _curve_role": {
+   "hash": "f3fd6ad50a1c",
+   "role": "Sets one edge of a step to add or cut (a hole or a bite).",
+   "how": "Fills `roles` with \"add\" for every edge the first time, then sets this one.",
+   "why": "Without explicit roles, nesting decides holes; once any is set, all must be, so the builder needs no guessing.",
+   "change": "Roles are \"add\" / \"cut\" strings keyed by the curve id as text."
+  },
+  "func _node_both": {
+   "hash": "0f258bdf778d",
+   "role": "An extrusion step's both-ways checkbox.",
+   "how": "Calls `set_node(path, \"both\", on)`.",
+   "why": "One handler per control keeps the signal bindings simple.",
+   "change": "Keep the key name in step with the builder and `_recipe_values`."
+  },
+  "func _node_role": {
+   "hash": "8b1b0a5f979f",
+   "role": "A boolean step's role dropdown: join, cut or common.",
+   "how": "Maps the index through `ROLES` and sets `op`.",
+   "why": "The live boolean is recomputed at once from both sides' edges.",
+   "change": "Index order must match `ROLE_NAMES`."
+  },
+  "func separate_node": {
+   "hash": "c11f656b65fd",
+   "role": "Separate / Detach: takes a boolean step apart - the step collapses to its first side and the tool becomes a positive object of its own where it was.",
+   "how": "Walks the path, multiplying each `b_xf` to find the tool's place, builds its mesh with `solid_of`, makes a new part carrying the tool's recipe, and does both changes in one `ed._do`.",
+   "why": "Keeping the tool's recipe means it stays live; one undo step restores the boolean exactly.",
+   "change": "If booleans gain more transforms than `b_xf`, add them to the walk or the tool lands in the wrong place."
+  },
+  "func _fill_recipe": {
+   "hash": "ec3dc6fdea9c",
+   "role": "Shows the selected object's recipe as rows of controls in the RECIPE box.",
+   "how": "Builds a shape key from the part id and step kinds; if unchanged, only values are refreshed, else rows are freed (under `recipe_rebuild`) and made again.",
+   "why": "Rebuilding while someone types would steal focus; most refreshes only need new numbers.",
+   "change": "If a row's layout depends on more than the step kinds, add it to `_recipe_shape` or rows won't update."
+  },
+  "func _recipe_shape": {
+   "hash": "3a0185213e14",
+   "role": "The recipe's structure as a short string: kinds and boolean nesting, no numbers.",
+   "how": "Recurses into `a` and `b` of each boolean.",
+   "why": "It decides whether `_fill_recipe` rebuilds or just updates.",
+   "change": "Include anything that changes which controls a row has."
+  },
+  "func _recipe_rows": {
+   "hash": "cadb3e874229",
+   "role": "Makes the controls for one step and, recursively, its sub-steps.",
+   "how": "A boolean gets a role dropdown and Separate, then its two sides indented; a leaf gets its name, a value box (height, angle or radius), steps, both-ways, and per-edge role/height rows for multi-edge extrusions and fills. Each control is tagged with meta `recipe` = [path, key].",
+   "why": "The tag lets `_recipe_values` refresh any control without knowing where it sits.",
+   "change": "Ranges and suffixes per kind are in the dictionaries here; a new kind needs a name in the label map and its controls added."
+  },
+  "func _recipe_values": {
+   "hash": "6139a22debaa",
+   "role": "Puts the recipe's current numbers into the existing rows' controls.",
+   "how": "Finds every control with a `recipe` tag, resolves its path and key (`op`, `value`, `segs`, `both`, `role:<id>`, `per_value:<id>`, `per_both:<id>`) and sets it without signals.",
+   "why": "No-signal setters stop the refresh from writing back as an edit.",
+   "change": "A new tagged key in `_recipe_rows` needs a case here."
+  },
+  "func build_curve_box": {
+   "hash": "4b1a4f7272bf",
+   "role": "Makes the edge box: the picked edge's name, a circle's radius, a line's corner radius and closed.",
+   "how": "Builds the controls once and stores them in `_panel_btns` (`w_cv_*`) for `_curve_box_values`.",
+   "why": "Editing edge properties live reshapes every solid made from them.",
+   "change": "A new property: add its control here, a `_cv_*` handler and a line in `_curve_box_values`."
+  },
+  "func _cv_name": {
+   "hash": "9049b4a3f833",
+   "role": "Renames the first picked edge.",
+   "how": "Records the state, sets `name`, `_changed` makes the undo step.",
+   "why": "Names show in the overview and help find edges on big models.",
+   "change": "Uses the curve undo (`_state` / `_changed`), not the recipe one."
+  },
+  "func _cv_radius": {
+   "hash": "5a2737a7d08d",
+   "role": "Sets the radius of every picked circle.",
+   "how": "Moves each circle's rim point along its direction from the centre (any perpendicular if they coincide).",
+   "why": "A circle is stored as centre + rim point, so the radius is that distance.",
+   "change": "Keep in step with the circle's storage in ct_base's `sample`."
+  },
+  "func _cv_corner": {
+   "hash": "be576c904103",
+   "role": "Sets the corner fillet radius on every picked line.",
+   "how": "Fills the line's `radii` array with the value for each control point.",
+   "why": "`sample` rounds each corner by its radius, and the solids follow.",
+   "change": "Per-corner radii come from the Fillet tool; this one sets them all alike."
+  },
+  "func _cv_closed": {
+   "hash": "2c2bcf3de6b3",
+   "role": "Closes or opens the picked lines, splines and paths.",
+   "how": "Flips `closed` on those with at least three points that differ.",
+   "why": "Only closed outlines make closed solids, which booleans need.",
+   "change": "Other kinds (circles, arcs) are always one or the other; leave them out."
+  },
+  "func _curve_box_values": {
+   "hash": "c45887f7d5d7",
+   "role": "Shows the first picked edge's values in the edge box (hidden with none).",
+   "how": "Fills name (unless being typed in), shows the radius / corner rows only for kinds that have them, and the closed box for open-able kinds.",
+   "why": "Called on every panel refresh, so it never sends signals or steals focus.",
+   "change": "Keep the shown/hidden rules in step with what the `_cv_*` handlers accept."
+  },
+  "func build_solid_box": {
+   "hash": "75db3d1f419c",
+   "role": "Makes the RECIPE box shown for a selected ECurve object: its recipe rows, value and steps, Pick / Bake / Convert / Negative buttons, its role, and Add (cut/join/common a tool).",
+   "how": "Builds controls once, stores them in `_panel_btns` under `w_*` names, and places the box under the overview.",
+   "why": "`_refresh_panel` (ct_view) shows, hides and fills it from those keys.",
+   "change": "A new button goes into `sb`; a new control needs a `w_` key and a line in `_refresh_panel`."
+  },
+  "func build_overview": {
+   "hash": "7b34b517c549",
+   "role": "Makes the OVERVIEW tree: every collection, ECurve object (its edges and tool steps under it), mesh and loose edge.",
+   "how": "A two-column multi-select Tree; its signals go to the `_tree_*` handlers; tooltips come per row through `tip_fn`.",
+   "why": "One place to select, rename, hide and lock everything in the model.",
+   "change": "Rows are filled by `_fill_tree`; keep the row metadata shapes ({group}, {part}, {curve, of, leaf}, {step, of}) in step with the handlers."
+  },
+  "func _tree_sig": {
+   "hash": "a739625e707e",
+   "role": "A hash of everything the overview shows, so it is only rebuilt when something changed.",
+   "how": "Hashes selection, opened rows, each collection and part (name, visibility, lock, recipe brief, selected) and each curve's id, name, hidden.",
+   "why": "Rebuilding a Tree of hundreds of rows on every refresh costs many milliseconds.",
+   "change": "Anything new the tree displays must go into the hash, or it will show stale."
+  },
+  "func _spec_brief": {
+   "hash": "dd81a3815280",
+   "role": "A cheap hash of a recipe for `_tree_sig`.",
+   "how": "Recursively hashes keys and values, skipping a baked solid's big arrays (`mesh`, `fv`, `c0`, `chains`).",
+   "why": "Those arrays hold thousands of numbers; hashing them cost about 15 ms a refresh.",
+   "change": "Add any new bulky recipe key to the skip list."
+  },
+  "func _fill_tree": {
+   "hash": "9c5a5ae74fe9",
+   "role": "Rebuilds the overview's rows when `_tree_sig` changed.",
+   "how": "Creates the three groups (objects, meshes, loose edges), collections with eye and lock buttons, each part under its collection, a folded object's tool steps plus an \"N edges\" placeholder (or its full edges if opened), then unused curves; sizes the tree to 3-9 rows.",
+   "why": "Folding objects avoids listing thousands of edges of a converted character.",
+   "change": "Wrap selection changes in `tree_sync` as here, or the handlers fire on the rebuild."
+  },
+  "func groups": {
+   "hash": "ac0167240bf9",
+   "role": "The model's collections (groups of objects), in tree order.",
+   "how": "Every Node3D under the model that `is_group` marks.",
+   "why": "Menus and the overview list collections from here.",
+   "change": "Collections are marked by `_mark_group`; anything made another way won't count."
+  },
+  "func _reparent": {
+   "hash": "23f34d8da113",
+   "role": "Moves a node under another, keeping it where it is in the world.",
+   "how": "Saves the global transform, swaps parents (at an index if given), fixes `owner` on it and its children, restores the transform.",
+   "why": "Owners must be the saved scene's root or the node is lost on save.",
+   "change": "Use it for any move between collections."
+  },
+  "func make_group": {
+   "hash": "d2e7a0735838",
+   "role": "New collection: puts the given objects in a new group, as one undo step.",
+   "how": "Makes a marked Node3D, remembers each part's old parent and index, and moves them in; undo moves them back in reverse order.",
+   "why": "Reverse order on undo restores the original indices exactly.",
+   "change": "Called from both menus and tests (test_curve_overview)."
+  },
+  "func ungroup": {
+   "hash": "7e25b6a94d70",
+   "role": "Takes a collection apart: its contents moved to its parent, the collection removed.",
+   "how": "Same do/undo shape as `make_group`, putting the group back at its index on undo.",
+   "why": "Keeps the scene owner right so it saves.",
+   "change": "Only works on `is_group` nodes."
+  },
+  "func move_to_group": {
+   "hash": "017d3a09a651",
+   "role": "Moves objects into a collection (or to the top with null), as one undo step.",
+   "how": "Records old parents and indices for the ones that actually move, then `_reparent`s them.",
+   "why": "Skipping no-op moves avoids empty undo steps.",
+   "change": "The undo name shows in the history; keep it readable."
+  },
+  "func delete_group": {
+   "hash": "b3ff780cf2d6",
+   "role": "Deletes a collection with everything in it, undoable.",
+   "how": "Removes it from its parent (not freed, so undo can put it back) and clears the selection if it held the selected part.",
+   "why": "`ed._do` keeps the node alive for undo (passed in its list).",
+   "change": "Pass any node removed this way to `_do` so it is freed when the undo history drops it."
+  },
+  "func duplicate_group": {
+   "hash": "e6c17c7b39a7",
+   "role": "Duplicates a collection with its contents.",
+   "how": "`duplicate`, a unique name, the group mark, then owners set on all children.",
+   "why": "Duplicated children need the model as owner or they vanish on save.",
+   "change": "Recipes are copied as metas; the copy's solids stay live on the same curves."
+  },
+  "func select_group": {
+   "hash": "469d8f3613ba",
+   "role": "Selects every object in a collection.",
+   "how": "`ed.select_parts(group_parts(g))`.",
+   "why": "Lets a collection be moved or edited whole.",
+   "change": "Picking the collection itself as one thing is `pick_group` (ct_pick)."
+  },
+  "func parts_menu": {
+   "hash": "96f94590449c",
+   "role": "The Mesh tab's parts list right-click menu: actions for a collection or an object.",
+   "how": "Builds a PopupMenu whose item ids index an `acts` array of callables; adds a Move to submenu of collections.",
+   "why": "Ids into an array make each item's action a direct callable.",
+   "change": "Keep it in step with `tree_menu`, which offers the same actions in the overview."
+  },
+  "func _new_menu": {
+   "hash": "799e048d8c1b",
+   "role": "A fresh popup for `parts_menu`, freeing the last one.",
+   "how": "Stores it in meta `tree_menu` with an empty `acts` list and connects `_menu_act`.",
+   "why": "Only one menu exists at a time, and `_menu_act` knows which.",
+   "change": "Both menus share the `tree_menu` meta; keep that in step."
+  },
+  "func _act_toggle_node": {
+   "hash": "c3f6e3f9c0e9",
+   "role": "Hides or shows a collection or object from a menu.",
+   "how": "Flips `visible`, then refreshes ghosts, the parts list, the view and the panel.",
+   "why": "All the views of visibility must update together.",
+   "change": "Not an undo step, like the eye buttons."
+  },
+  "func parts_click": {
+   "hash": "9f4b7e14e6b9",
+   "role": "A right click on a row of the Mesh tab's parts list opens `parts_menu`.",
+   "how": "Reads the selected row's Node metadata and pops the menu at the mouse.",
+   "why": "Wired by me_screen.gd.",
+   "change": "Rows without a Node in metadata get no menu."
+  },
+  "func parts_renamed": {
+   "hash": "c7124457ebe4",
+   "role": "A name typed in the Mesh tab's parts list renames the node, as one undo step.",
+   "how": "Strips the list's \"(mirror)\" / \"(bound)\" tags, validates the node name and skips no-ops.",
+   "why": "The tags are display only; they must not end up in the name.",
+   "change": "Wired by me_screen.gd; keep tags in step with how that list labels rows."
+  },
+  "func start_rename": {
+   "hash": "5889316fc95b",
+   "role": "Rename / F2: opens a row for typing, in the parts list (a node) or the overview (a {group|part|curve} target).",
+   "how": "Finds the row, selects it without triggering a rebuild (`_syncing`, `tree_sync`), sets its plain name and starts editing.",
+   "why": "Rows show decorated text; editing must start from the bare name.",
+   "change": "Targets must match the row metadata shapes `_find_row` compares."
+  },
+  "func _tree_rename_row": {
+   "hash": "df1e99f68493",
+   "role": "A double-click on an overview row starts renaming it.",
+   "how": "Turns the row's metadata into a target for `start_rename`.",
+   "why": "Single clicks pick; renaming is only on double-click, so rows are marked `renamable` instead of editable.",
+   "change": "New renamable row kinds need a case here."
+  },
+  "func _find_row": {
+   "hash": "204cfbe027e6",
+   "role": "Finds the tree row for a node or a metadata target.",
+   "how": "Depth-first search, matching a Node directly or every key of a dictionary target (skipping tool-step rows).",
+   "why": "Lets callers name a row by what it stands for, not where it is.",
+   "change": "Type checks avoid int/float mismatches; keep targets' types like the stored metadata."
+  },
+  "func rename_selected": {
+   "hash": "cb47d7b5b91c",
+   "role": "F2: renames what is selected - its collection when moving as a group, else the object.",
+   "how": "Uses the overview when the Curve modeling tab is shown, else the Mesh tab's list.",
+   "why": "Called from me_input.gd's F2.",
+   "change": "Keep in step with which panel is visible (`ed.curve_tab_shown`)."
+  },
+  "func _tree_click": {
+   "hash": "e91c76649143",
+   "role": "A right click on an overview row opens `tree_menu` for it.",
+   "how": "Reads the row's metadata and pops the menu at the mouse.",
+   "why": "Right-click selects the row first (`allow_rmb_select`).",
+   "change": "Rows with no dictionary metadata (group headers) get no menu."
+  },
+  "func tree_menu": {
+   "hash": "8f2df3700a1a",
+   "role": "The overview's right-click menu: actions fitting a collection, an object, a tool step or an edge.",
+   "how": "Builds a popup whose ids index `acts`; an Attach to submenu lists every other solid as cut / join / common.",
+   "why": "Each action is a method bound to its row, so it works after the tree is rebuilt.",
+   "change": "Add actions with `item.call`; give a disabled condition rather than leaving them out. Tested in test_curve_overview."
+  },
+  "func _menu_act": {
+   "hash": "e8e2f2ae9e47",
+   "role": "Runs the chosen menu item's action.",
+   "how": "Looks up the id in the current menu's `acts` array.",
+   "why": "Both menus and their submenus share this dispatch.",
+   "change": "Ids must be indices into `acts`; add items only via the helpers."
+  },
+  "func _act_toggle_part": {
+   "hash": "b297b1490070",
+   "role": "Hide / Show for an object from the overview menu.",
+   "how": "Flips `visible` and refreshes ghosts, list, view and panel.",
+   "why": "Same as `_act_toggle_node`, kept for objects.",
+   "change": "Not an undo step."
+  },
+  "func _act_part": {
+   "hash": "45913b8e96b4",
+   "role": "Runs an object action from a menu: duplicate, delete, pick edges, convert, bake, detach.",
+   "how": "Selects the part, then dispatches by name to the editor or this class.",
+   "why": "Selecting first means each action works on the clicked row, not the old selection.",
+   "change": "A new action name needs a case here and a menu item."
+  },
+  "func _act_attach_part": {
+   "hash": "f125e94b3cd4",
+   "role": "Attach to: makes object `p` a live tool of `q` (cut, join or common).",
+   "how": "Calls the shape tools' `boolean` with `keep_b` off for this call, then restores it.",
+   "why": "With `keep_b` off the tool object goes into the recipe rather than staying beside it.",
+   "change": "Restore any shape-tools setting you change, as here."
+  },
+  "func _act_step": {
+   "hash": "75ebd936d964",
+   "role": "A tool step's menu actions: change role, hide its ghost, detach, delete.",
+   "how": "Selects the part, then edits the bool node at `parent` via `set_node`, `separate_node` or `set_recipe`.",
+   "why": "Delete keeps the first side, so the edges stay and only the operation goes.",
+   "change": "Paths point at the bool node, not its `b` side; keep that in step with `_tree_step_row`."
+  },
+  "func _act_step_attach": {
+   "hash": "3d23f57e2f6b",
+   "role": "Moves a tool step to another object: detached, then attached to `q`.",
+   "how": "Separates it, finds the newly made part by comparing part lists, and attaches that.",
+   "why": "Reuses the two existing actions rather than a special path.",
+   "change": "It is two undo steps; merge them if that matters."
+  },
+  "func _act_curve": {
+   "hash": "f7c5e01e1546",
+   "role": "An edge's menu actions: hide, pick, duplicate, delete.",
+   "how": "Hide toggles `hidden` as an undo step; the others select it and call the edge operations.",
+   "why": "Reusing the selection-based operations keeps behaviour identical to the buttons.",
+   "change": "New edge actions: add a case and a menu item."
+  },
+  "func _act_detach_curve": {
+   "hash": "059857c0b2dd",
+   "role": "Takes one edge out of a step of an object.",
+   "how": "With other edges left, removes its id (and its `roles` / `per` entries); a tool step with only it goes; an object's last own edge is refused.",
+   "why": "An object with no edges would have nothing to build from.",
+   "change": "If a step gains other per-edge keys, erase them here too."
+  },
+  "func _act_attach_curve": {
+   "hash": "3534d7fe78c6",
+   "role": "Attaches an edge to an object as a new tool step.",
+   "how": "Selects the object, picks the edge and calls `add_tool_curves(op)`.",
+   "why": "Reuses the Add > Picked edges path.",
+   "change": "Behaviour is `add_tool_curves`' (ct_ops)."
+  },
+  "func _tree_step_rows": {
+   "hash": "6ff14af75d78",
+   "role": "For a folded object, lists only its tool steps (folded).",
+   "how": "Recurses down the first sides, adding a row per boolean.",
+   "why": "Cuts and joins are things of their own worth seeing even when the edges are hidden.",
+   "change": "Keep in step with `_tree_steps`, the unfolded version."
+  },
+  "func _tree_step_row": {
+   "hash": "3e1972982687",
+   "role": "One tool step's row: \"Cut: an extrusion\", its ghost eye, its edges beneath.",
+   "how": "Metadata {step: path+[\"b\"], of: part}; children from `_tree_steps`.",
+   "why": "Clicking it picks the step's edges (`_tree_apply`).",
+   "change": "Step row metadata is read by `_tree_apply`, `_tree_button` and `tree_menu`."
+  },
+  "func _tree_steps": {
+   "hash": "2360f296420e",
+   "role": "An opened object's recipe under its row: its edges and each tool step.",
+   "how": "Booleans recurse into side a then add a step row for b; leaves add a row per edge with {curve, of, leaf}.",
+   "why": "The `leaf` path lets detach find the exact step an edge sits in.",
+   "change": "Edges missing from `curves` are skipped silently."
+  },
+  "func _spec_words": {
+   "hash": "b0f93111cf67",
+   "role": "A recipe in words: \"an extrusion\", \"a cut of two solids\".",
+   "how": "Maps kinds and boolean ops to phrases.",
+   "why": "Used for row text and tooltips.",
+   "change": "A new solid kind needs a phrase here (and in `_recipe_rows`' names)."
+  },
+  "func _unfolded": {
+   "hash": "a4d754c5b466",
+   "role": "Which objects are opened in the overview, by instance id.",
+   "how": "A dictionary kept in a meta, made on first use.",
+   "why": "Kept as a meta so it survives the script's hot reload.",
+   "change": "It feeds `_tree_sig`, so opening a row rebuilds the tree."
+  },
+  "func _tree_folded": {
+   "hash": "aaa15302a2b3",
+   "role": "An object's row opened or closed: its edge rows made or dropped.",
+   "how": "Records it in `_unfolded` and refills the tree deferred.",
+   "why": "Rows are built lazily: only opened objects list their edges.",
+   "change": "Ignores folds made by the rebuild itself (`tree_sync`)."
+  },
+  "func _tree_selected": {
+   "hash": "08ed8910092f",
+   "role": "Collects the overview's multi-select clicks into one update.",
+   "how": "Sets `tree_pending` and defers `_tree_apply`.",
+   "why": "Tree sends a signal per row; applying each would rebuild everything many times.",
+   "change": "Keep the `tree_sync` guard so rebuilds don't count as clicks."
+  },
+  "func _tree_apply": {
+   "hash": "d4ead9790fcb",
+   "role": "Makes the overview's selection the editor's: objects selected, edges picked.",
+   "how": "Reads every selected row: objects, a collection's objects, edges, and a step's object plus its edges; locked ones are skipped. A single collection row picks the collection whole.",
+   "why": "The view, boxes and overview share one selection.",
+   "change": "Tested in test_curve_overview; new row kinds need a case."
+  },
+  "func _tree_edited": {
+   "hash": "204af57ac421",
+   "role": "A name typed in the overview renames a collection, object or edge (one undo step).",
+   "how": "Collections via `ed._do`, objects via `ed.rename_part`, edges via `_state` / `_changed` (dropping the \"(cut)\" tag).",
+   "why": "Each kind lives in a different store, so each has its own undo path.",
+   "change": "Strip any new display tags here too."
+  },
+  "func _tree_button": {
+   "hash": "878432bae90f",
+   "role": "The overview's eye and lock buttons.",
+   "how": "Button 1 toggles selectable (refused inside a locked collection); button 0 hides a collection, object, a step's ghost, or an edge.",
+   "why": "Hiding an edge is an undo step; showing objects isn't, like the parts list.",
+   "change": "Button ids are set in `_fill_tree`; keep them in step."
+  },
+  "func build_panel": {
+   "hash": "230f0d5c27a6",
+   "role": "Builds the whole Curve modeling tab: overview, recipe, sketch tools, plane and snapping, edges, solids, and hidden mesh-tool buttons.",
+   "how": "Called once by me_screen.gd; adds each section, storing controls in `_panel_btns`, then `_refresh_panel`.",
+   "why": "The hidden mesh-item row keeps those items' state for the right-click menu.",
+   "change": "Add sections in order here; tools use `TOOLS`, items `edit_items` / `solid_items` (ct_view)."
+  },
+  "func _item_button": {
+   "hash": "3d85c5d7f8d4",
+   "role": "A panel button for an item, which runs it by name when pressed.",
+   "how": "Binds `_run_item` with the item's name instead of its lambda; registers it under `op_<name>`.",
+   "why": "Lambdas kept from build time go stale on hot reload, leaving dead disabled buttons.",
+   "change": "Item names must be unique across all item lists."
+  },
+  "func _all_items": {
+   "hash": "2368c8fa4c00",
+   "role": "Every item the panel shows: edges, solids, mesh tools.",
+   "how": "Concatenates the three lists, built fresh.",
+   "why": "`_run_item` and `_refresh_panel` look items up here by name.",
+   "change": "A new item list must be added here."
+  },
+  "func _run_item": {
+   "hash": "a649393e86a7",
+   "role": "Runs the item with that name as the code is now.",
+   "how": "Rebuilds the item lists and calls the matching item's action.",
+   "why": "Survives hot reload (see `_item_button`).",
+   "change": "Slower than a direct call, but only on a click."
+  },
+  "func _spec_value": {
+   "hash": "29d84bfb5d6e",
+   "role": "The RECIPE box's value field changed.",
+   "how": "`set_spec(\"value\", v)`.",
+   "why": "A named method, not a lambda, so it survives hot reload.",
+   "change": "Keep in step with `set_spec`."
+  },
+  "func _spec_segs": {
+   "hash": "075dc63dc448",
+   "role": "The RECIPE box's steps field changed.",
+   "how": "`set_spec(\"segs\", v)`.",
+   "why": "Same as `_spec_value`.",
+   "change": "Keep in step with `set_spec`."
+  },
+  "func _set_snap_grid": {
+   "hash": "ffaf1a37e021",
+   "role": "The Grid snap checkbox.",
+   "how": "Sets `snap_grid`.",
+   "why": "Snapping is read at each click and drag.",
+   "change": "Ctrl turns snapping off while held (ct_input)."
+  },
+  "func _set_grid_step": {
+   "hash": "bb14b6f5ea9e",
+   "role": "The grid step field: the grid spacing, also a dragged extrusion's step.",
+   "how": "Sets `grid_step` and redraws the overlay.",
+   "why": "The grid drawn must match the snapping.",
+   "change": "Range is 0.001-10 m in `build_panel`."
+  },
+  "func _set_snap_points": {
+   "hash": "340a3b7b3319",
+   "role": "The Points snap checkbox.",
+   "how": "Sets `snap_points`.",
+   "why": "Snapping to vertices and centres is read at each click.",
+   "change": "Ctrl turns it off while held."
+  }
+ }
+}

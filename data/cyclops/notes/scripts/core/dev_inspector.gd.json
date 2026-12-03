@@ -1,0 +1,361 @@
+{
+ "file": {
+  "role": "The developer Inspector (Alt+right-click > Inspector): a window inside the game's window showing the node tree and the live values of one object, refreshed five times a second, editable in place and resettable to defaults. LiveLink creates and opens it; Morpheas's inspector and LiveLink also borrow its `parse_value` and `declared_defaults`.",
+  "principles": "- Look, don't disturb: values are read on a timer, trees are filled lazily, and nothing of the game runs to find defaults (declared values are parsed from the source).\n- Edits go straight to the live object; containers are written back up their key path.\n- Self-healing under hot reload: UI added after start-up (reset buttons) is made in `_process` when missing.\n- Docked to the game window's edges and follows it when it resizes.",
+  "change": "- Refresh rate is `REFRESH`; the always-shown engine properties are `BUILTIN`.\n- New editable types: add them to `_show`'s editable list and a case in `parse_value` (and `_brief` for display).\n- Big containers are capped (200 items, 300 rows) in `_fill_children`.\n- Try it live: run the game with `--live`, Alt+right-click > Inspector."
+ },
+ "blocks": {
+  "const REFRESH": {
+   "hash": "9f4d5e38261f",
+   "role": "Settings: refresh interval in seconds, the default window width, and the engine properties always shown (`BUILTIN`).",
+   "change": "Lower `REFRESH` for smoother values at more cost per second; add names to `BUILTIN` to always list them without the Built-in switch."
+  },
+  "var target": {
+   "hash": "fc101c7ac582",
+   "role": "The inspector's state: the object inspected, the Back history (weak refs), the widgets, the refresh timer, the editing flag, and cached defaults of the target's properties.",
+   "change": "`_history` holds WeakRefs so the inspector never keeps freed nodes alive. `_defaults` must be cleared whenever `target` changes (`_rebuild_props` does)."
+  },
+  "const SNAP": {
+   "hash": "4b4664f04582",
+   "role": "How near (px) a window edge must come to the game window's edge to snap flush to it.",
+   "change": "Raise it for stronger snapping, lower it to place the window freely near edges; `snap` uses it for moves and resizes alike."
+  },
+  "var docked": {
+   "hash": "be6a8d2544d2",
+   "role": "Docking state: which edges are flush with the game window, and the last window and view rects, used to tell a move from a resize from a game-window resize.",
+   "change": "Set by `open` and `snap`; after moving the window from code, update `_last` too, or the next frame reads it as a drag."
+  },
+  "const RESET": {
+   "hash": "c64e01fb54ec",
+   "role": "The id of the reset button on a property row.",
+   "change": "Must be unique among row buttons; `_show_reset` and `_on_prop_button` both use it."
+  },
+  "func _init": {
+   "hash": "de0fe0e878e5",
+   "role": "Configures the window: an embedded subwindow that keeps running while the game is paused.",
+   "how": "Sets title, minimum size, non-native, non-exclusive, `PROCESS_MODE_ALWAYS`, and hides on close.",
+   "why": "Inspecting a paused game is common; a native window would leave the game's window.",
+   "change": "Keep `force_native` false - `snap` only works for embedded windows."
+  },
+  "func _ready": {
+   "hash": "307afd7a9b3e",
+   "role": "Builds the window's UI: a toolbar (Back, rebuild, filter), the node tree, and the property table with a Built-in switch.",
+   "how": "Panels and containers made in code; signals wired to the tree and property handlers; then the node tree is filled.",
+   "why": "Code-built UI needs no scene and can be hot reloaded.",
+   "change": "New UI that must appear in an already open, hot-reloaded inspector belongs in `_ensure_reset_ui`-style code, not only here."
+  },
+  "func open": {
+   "hash": "0112d5474a34",
+   "role": "Shows the inspector, docked to the right edge the first time and where you left it after.",
+   "how": "First time: sizes it to the view's height and up to 45% of its width, docked right, top and bottom; later only clamps it on screen. Then focuses, rebuilds the tree and inspects your ship (or the root) if nothing is chosen.",
+   "why": "A fixed first place, then respect for where you moved it.",
+   "change": "The default target comes from LiveLink's `main()`; change it there or here."
+  },
+  "func inspect": {
+   "hash": "07acaf0b3968",
+   "role": "Inspects an object, remembering the previous one for Back.",
+   "how": "Pushes a weak ref of the old target, rebuilds the property rows and selects the node in the tree.",
+   "why": "Every way into an object (tree, double-click, LiveLink) goes through here.",
+   "change": "Pass `remember = false` when going back, or history grows in loops."
+  },
+  "func go_back": {
+   "hash": "ccd1ba36fc70",
+   "role": "Returns to the previous still-living object.",
+   "how": "Pops weak refs until one is valid and inspects it without recording.",
+   "why": "Freed objects are skipped silently.",
+   "change": "History is unbounded; cap it here if it ever matters."
+  },
+  "func rebuild_tree": {
+   "hash": "3c4b82312cca",
+   "role": "Refills the node tree, or a flat list of matches when filtering.",
+   "how": "Two levels of children normally; with a filter, every node whose name or script matches, by path.",
+   "why": "The scene tree can be huge: filling all of it would freeze.",
+   "change": "Called on open, filter changes and the rebuild button - not each frame."
+  },
+  "func node_label": {
+   "hash": "99e38bfa711f",
+   "role": "A readable name for a node, replacing Godot's made-up @names.",
+   "how": "For names starting with @, uses the node's `display_name` or `type_id` if it has one.",
+   "why": "Generated nodes are otherwise impossible to tell apart.",
+   "change": "Add other identifying properties to the list."
+  },
+  "func _set_node_item": {
+   "hash": "f3e0c734df66",
+   "role": "Fills a tree row for a node: its label and script (or class).",
+   "how": "Sets text and stores the instance id; greys out the inspector itself.",
+   "why": "Ids, not nodes, are stored, so freed nodes don't crash the tree.",
+   "change": "Look nodes up with `instance_from_id` and check validity."
+  },
+  "func _add_kids": {
+   "hash": "eba06f068aa1",
+   "role": "Adds a node's children to the tree, two levels deep, with placeholders below.",
+   "how": "Recurses one level, then adds \"...\" to nodes with children; collapses deep or crowded ones (over 30).",
+   "why": "Lazy filling keeps the tree fast.",
+   "change": "`_on_node_collapsed` relies on the \"...\" placeholder."
+  },
+  "func _add_matches": {
+   "hash": "18104b38b401",
+   "role": "Adds every node matching the filter, as a flat list of paths.",
+   "how": "Recurses up to 12 deep, matching the name or script file name.",
+   "why": "Finding a node by name is faster than browsing.",
+   "change": "Raise the depth limit if deep nodes are missed."
+  },
+  "func _on_node_collapsed": {
+   "hash": "b85273b22085",
+   "role": "Fills a node's children the first time its row opens.",
+   "how": "Replaces the placeholder with real children, collapsed.",
+   "why": "Only opened branches cost anything.",
+   "change": "Placeholders have no metadata; real rows do."
+  },
+  "func _on_node_selected": {
+   "hash": "1aef8cabdd50",
+   "role": "Inspects the node picked in the tree.",
+   "how": "Looks up the id and calls `inspect` if it is a new, valid node.",
+   "why": "The tree is the main way to choose what to inspect.",
+   "change": "Keep the `n != target` check, or selecting in `_select_in_tree` loops."
+  },
+  "func _select_in_tree": {
+   "hash": "7034b0779c25",
+   "role": "Opens the tree down to the inspected node and selects it.",
+   "how": "Walks the node's ancestors, expanding each row (which fills it), then finds and selects the item and scrolls to it.",
+   "why": "Rows deeper than two levels don't exist until opened, so they must be opened on the way.",
+   "change": "Relies on expanding a row filling it through `item_collapsed`."
+  },
+  "func _find_item": {
+   "hash": "6b8b220ce87f",
+   "role": "Finds the tree row for an instance id.",
+   "how": "Depth-first search of the tree.",
+   "why": "Used once rows are filled to select the target.",
+   "change": "Only loaded rows are found."
+  },
+  "func _names": {
+   "hash": "65fb9ded05e7",
+   "role": "The property names to list: script variables first, then built-ins.",
+   "how": "Filters the property list by usage flags; without the Built-in switch only `BUILTIN` names are kept.",
+   "why": "Your own variables are what you usually want; engine ones would bury them.",
+   "change": "Change the filter here to show other kinds of properties."
+  },
+  "func _rebuild_props": {
+   "hash": "6b30ce333b93",
+   "role": "Rebuilds the property table for the current target.",
+   "how": "Clears rows and defaults, sets the path label, and adds a row per property with its key path as metadata.",
+   "why": "Called whenever the target or the Built-in switch changes.",
+   "change": "Rows store their key path from the target; everything else follows it."
+  },
+  "func _describe": {
+   "hash": "68c04e7c9dbe",
+   "role": "A one-line description of an object for the header.",
+   "how": "A node's path and script; a resource's path and class; else class and id.",
+   "why": "Tells you exactly what you are looking at.",
+   "change": "Purely for display."
+  },
+  "func _show": {
+   "hash": "e5e611cef4e7",
+   "role": "Updates a row's value text, colour, editability, placeholder and reset button.",
+   "how": "Writes the brief text unless being edited, marks simple types editable, adds a \"...\" child to non-empty containers and objects (or removes children when they empty), and shows reset on top-level rows.",
+   "why": "Called every refresh, so it must change only what differs.",
+   "change": "New editable types go in its list and in `parse_value`."
+  },
+  "func _input": {
+   "hash": "43879ee50e69",
+   "role": "Lets Alt+right-click over the game open the developer menu even while the inspector has focus.",
+   "how": "A focused embedded window receives clicks outside it; it forwards Alt+right-clicks to LiveLink's `open_menu` in game-view coordinates.",
+   "why": "Otherwise the menu would stop working whenever the inspector was focused.",
+   "change": "Keep the position offset: event positions are in the window's own space."
+  },
+  "func frame_margins": {
+   "hash": "cf9255f0729e",
+   "role": "The size of the window's frame (title bar and border) beyond its content.",
+   "how": "Reads the theme's embedded border margins, or just the title height.",
+   "why": "Snapping aligns the visible frame, not the content, to the game's edges.",
+   "change": "Follows the theme; no numbers to tune here."
+  },
+  "func frame_rect": {
+   "hash": "b7d11be4a108",
+   "role": "The window's full frame in the game view.",
+   "how": "Grows the content rect by the frame margins.",
+   "why": "`snap` compares this with the view.",
+   "change": "Keep in step with `frame_margins`."
+  },
+  "func snap": {
+   "hash": "53b92eca75e2",
+   "role": "Each frame, snaps a moved or resized window to the game window's edges, and keeps docked edges on them when the game resizes.",
+   "how": "Compares the rect with last frame's: a move snaps whole edges within `SNAP`; a resize snaps only the edges that moved; a view change moves or stretches along docked edges. Records the new rect.",
+   "why": "A docked inspector stays tidy and follows a resized game window.",
+   "change": "Cheap when nothing changed (early return). Change `SNAP` for the distance."
+  },
+  "func default_of": {
+   "hash": "9f3406db4d96",
+   "role": "A property's default: a script variable's declared value or the engine's default for a built-in.",
+   "how": "Cached per property; script variables use `declared_defaults`, built-ins ClassDB; kept only if the type fits the current value and it isn't an object.",
+   "why": "Drives the reset buttons without running any of the game's code.",
+   "change": "Objects never get a default (no default node exists)."
+  },
+  "var _decl_cache": {
+   "hash": "42359a125612",
+   "role": "Declared defaults per script, keyed by path and source hash.",
+   "change": "The hash makes a hot-reloaded script re-parse automatically; nothing else needs clearing."
+  },
+  "func declared_defaults": {
+   "hash": "5aef02ecd838",
+   "role": "All declared variable values of a script, including its base scripts'.",
+   "how": "Merges `_own_defaults` from the base up, so subclasses override.",
+   "why": "Inherited variables need their defaults too.",
+   "change": "Also used by LiveLink; keep it static."
+  },
+  "func _own_defaults": {
+   "hash": "5b0404946724",
+   "role": "Reads one script's `var x := value` lines and evaluates the constant ones.",
+   "how": "A regex finds top-level var declarations; multi-line values are read until brackets close (up to 40 lines); each value is parsed as an Expression with the script's constants and kept if it evaluates without an object.",
+   "why": "Godot doesn't expose script defaults; parsing the source finds them without running the game.",
+   "change": "Run-time values (`max_hull`, @onready) are skipped by design. Change the regex for new declaration forms."
+  },
+  "func _strip_comment": {
+   "hash": "501b35090e39",
+   "role": "Removes a trailing # comment, respecting strings.",
+   "how": "Scans characters tracking quotes.",
+   "why": "A # inside a string must not cut the value.",
+   "change": "Handles escaped quotes; triple-quoted strings aren't."
+  },
+  "func _open_brackets": {
+   "hash": "33209f178abb",
+   "role": "How many brackets are still open in a text.",
+   "how": "Counts openers minus closers.",
+   "why": "Tells `_own_defaults` when a multi-line value ends.",
+   "change": "Brackets inside strings are counted too (rare in defaults)."
+  },
+  "func same": {
+   "hash": "8c4ecb68e653",
+   "role": "Compares two values for reset purposes.",
+   "how": "Numbers compare approximately across int and float; else type and value must match.",
+   "why": "Floats rarely match exactly; an int default with a float value should still count.",
+   "change": "Used by `is_default` and `_show_reset`."
+  },
+  "func is_default": {
+   "hash": "80c8c9b5e6c4",
+   "role": "True when a property is at its default (or has none).",
+   "how": "Looks up the default and compares with `same`.",
+   "why": "Decides which rows Reset all touches.",
+   "change": "No default counts as default."
+  },
+  "func reset": {
+   "hash": "197f5a3242d1",
+   "role": "Puts a property back to its default.",
+   "how": "Sets a deep copy for containers and refreshes the rows.",
+   "why": "The copy keeps the script's declared value from being shared and mutated.",
+   "change": "Returns false when there's no default."
+  },
+  "func reset_all": {
+   "hash": "6d1cfce43c1a",
+   "role": "Resets every listed property that isn't at its default.",
+   "how": "Loops `_names` and calls `reset`.",
+   "why": "One click to undo a session of tweaks.",
+   "change": "Returns the count for feedback."
+  },
+  "func _show_reset": {
+   "hash": "3a1897ca4693",
+   "role": "Adds or removes a row's reset button.",
+   "how": "Adds an undo icon with the default in its tip when the value differs; removes it when it no longer does.",
+   "why": "The button shows only where a reset would change something.",
+   "change": "Uses the `RESET` id."
+  },
+  "func _on_prop_button": {
+   "hash": "df34835a4e52",
+   "role": "Handles a click on a row's reset button.",
+   "how": "Resets the property named by the row's key path.",
+   "why": "Only top-level rows have the button.",
+   "change": "Check the id if other row buttons are added."
+  },
+  "func _refresh_now": {
+   "hash": "f07099142161",
+   "role": "Refreshes every row at once.",
+   "how": "Calls `_refresh` from the root.",
+   "why": "After a reset the change should show immediately, not at the next tick.",
+   "change": "Cheap enough to call after any edit."
+  },
+  "func _ensure_reset_ui": {
+   "hash": "638995ba3937",
+   "role": "Adds the reset wiring and the Reset all button if missing.",
+   "how": "Connects the row button signal and inserts the button before the Built-in switch.",
+   "why": "Made here, not in `_ready`, so an inspector already open when the code is hot reloaded gets them too.",
+   "change": "Put later UI additions here for the same reason."
+  },
+  "func _is_settable": {
+   "hash": "1d96e2db4706",
+   "role": "True when a row can be written: the target's own property or entries inside its containers.",
+   "how": "Walks the key path and refuses if any parent is an object.",
+   "why": "Writing through another object is confusing; inspect that object instead.",
+   "change": "Relates to `set_at`, which only handles container parents."
+  },
+  "func _brief": {
+   "hash": "8bb48e3cd2ce",
+   "role": "A short text for a value in the table.",
+   "how": "Rounds floats and vectors, quotes strings, names nodes and resources, and shows sizes of containers.",
+   "why": "The table must stay readable at five refreshes a second.",
+   "change": "Keep it parseable by `parse_value` for editable types."
+  },
+  "func _value_at": {
+   "hash": "15d8046ddf3c",
+   "role": "The value at a key path from the target.",
+   "how": "Steps through object properties, dictionary keys and array indices; null when the path breaks.",
+   "why": "Rows store paths, not values, so they always show the live value.",
+   "change": "Add a step type here if new container kinds appear."
+  },
+  "func _on_prop_collapsed": {
+   "hash": "71ef0ce7a436",
+   "role": "Fills a container row when it is opened.",
+   "how": "Defers `_fill_children`.",
+   "why": "Changing the tree inside its own signal can leave it half-built.",
+   "change": "Keep it deferred."
+  },
+  "func _fill_children": {
+   "hash": "28173631e3a8",
+   "role": "Fills an opened row with its object's properties, dictionary keys or array items.",
+   "how": "Builds child rows with extended key paths; arrays capped at 200 and rows at 300.",
+   "why": "Big arrays would freeze the window.",
+   "change": "Change the caps here."
+  },
+  "func _process": {
+   "hash": "bc7db02c2472",
+   "role": "Snaps the window, adds missing UI, and refreshes values every `REFRESH` seconds while shown.",
+   "how": "Hidden: does nothing. Notes a freed target.",
+   "why": "Paced by time, so the inspector costs almost nothing per frame.",
+   "change": "Keep work out of the per-frame part; only `snap` and the check run each frame."
+  },
+  "func _refresh": {
+   "hash": "02756e09aca8",
+   "role": "Updates the values of all visible rows.",
+   "how": "Recurses through open rows, calling `_show` with each live value.",
+   "why": "Collapsed rows are skipped, keeping refreshes cheap.",
+   "change": "Called by `_process` and `_refresh_now`."
+  },
+  "func _on_prop_activated": {
+   "hash": "e7e826b71da3",
+   "role": "Double-click: opens an object in the inspector, or starts editing a simple value.",
+   "how": "Inspects valid objects; else edits the value column if editable.",
+   "why": "One gesture to dig in or change.",
+   "change": "Sets `_editing` so refreshes don't overwrite the text being typed."
+  },
+  "func _on_prop_edited": {
+   "hash": "237b352b84b1",
+   "role": "Applies an edited value to the live object.",
+   "how": "Parses the text into the old value's type; invalid text restores the old display; otherwise `set_at` and redisplay.",
+   "why": "Typing is checked so a typo never sets a wrong type.",
+   "change": "Parsing rules live in `parse_value`."
+  },
+  "func parse_value": {
+   "hash": "35f10480ec91",
+   "role": "Turns typed text into a value of the old value's type, or null if invalid.",
+   "how": "Handles ints, floats, bools, strings, StringNames, colours (names, hex or a tuple) and 2D vectors.",
+   "why": "Shared with Morpheas's inspector so both accept the same input.",
+   "change": "Add a type here and to `_show`'s editable list together."
+  },
+  "func set_at": {
+   "hash": "00d5ca96c964",
+   "role": "Sets the value at a key path on the live object.",
+   "how": "Top level: sets the property. Inside arrays and dictionaries writes in place (they are shared); packed arrays are copies, so it writes the parent back up the path.",
+   "why": "Without the write-back, edits inside packed arrays would be lost.",
+   "change": "Object parents are refused earlier by `_is_settable`."
+  }
+ }
+}

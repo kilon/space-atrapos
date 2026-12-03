@@ -1,0 +1,198 @@
+{
+ "file": {
+  "role": "The third link of Cosmos, the 3D game's root: what runs every frame (light, floating origin, the ground's level of detail, the timed ticks), the questions the ship, camera and HUD ask the world (how far, how strong a pull, what's in the way), and keeping the ship and the camera out of solid things.",
+  "principles": "- One `_process` drives the world; slow work is paced by timers (`_lod_t`, `_life_t`, `_traffic_t`), not done every frame.\n- Floating origin: the world shifts back under you every `SHIFT_AT` m so floats stay precise; `origin` remembers the shift.\n- Collision is cheap and hand-rolled: balls against rocks, push-outs from stations, rays against boxes - no physics engine.\n- Properties are only written when they change (light colour, ambient), to spare the renderer.",
+  "change": "- Lighting numbers (shadow reach, ambient colours) live here and in cw_base's `AMBIENT_*` consts; tune both together.\n- Anything new that must tick goes in `_process` behind a timer if it isn't needed every frame - then run `tools/fps_test.py 3d`.\n- Anything new that should block the camera joins the \"cam_solid\" group or gets a `cam_hit` method.\n- A function called from a lower file in the chain must be declared @abstract in cw_base."
+ },
+ "blocks": {
+  "func _process": {
+   "hash": "ad1f871e2931",
+   "role": "The world's heartbeat: each frame it moves the origin, lights the scene for where you are, refines the ground and runs the world's slower ticks.",
+   "how": "Works out where you are (on foot, inside your ship, in a port's hall, under ground) and sets the sun's direction, strength, colour and shadows and the ambient light to suit; then the LOD, collisions-adjacent checks, and timed ticks: life every 0.5 s, traffic every 1 s.",
+   "why": "Everything that changes with your place in the world is decided in one spot, so lighting never disagrees between systems; the timers keep heavy ticks out of most frames.",
+   "change": "Add new per-frame work at the end and pace it by a timer when it can wait. Lighting constants are in cw_base; check `fps_test.py 3d` after any addition."
+  },
+  "func _update_lod": {
+   "hash": "3f520375ef1c",
+   "role": "Decides which planets refine their ground this frame and how much time they may spend.",
+   "how": "Sets `CosmosPlanet`'s mesh and visit budgets (bigger when flying fast), then visits planets near the camera, unsettled, or mid-visit; far ones only collect finished patches.",
+   "why": "A planet visit costs about a millisecond of script; doing it only when near and on the LOD clock keeps frames even.",
+   "change": "Budgets are the `*_BUDGET_US` consts in CosmosPlanet; the 25-radii reach is the cut-off for \"near\". Raising budgets loads ground faster but lengthens frames."
+  },
+  "func in_port": {
+   "hash": "38e72143c8d3",
+   "role": "Says whether the camera is in a station port's hall, so it is lit by the hall's lights rather than the sun.",
+   "how": "True during your ship's lift phases, aboard a trader on its lift, when you walk the hall, or when the camera lies inside the hangar's rooms by height and floor plan.",
+   "why": "Without it the hall goes dark or sunlit as the camera moves up a lift shaft - lighting would flicker on the way in.",
+   "change": "The heights follow `CosmosHangar.HALL_H`; the 6 m slack is how far outside the rooms still counts. Dock phase numbers must match the docking code."
+  },
+  "func focus": {
+   "hash": "1370ab5a69a7",
+   "role": "What the world centres on: the walker when you are on foot, otherwise the ship.",
+   "how": "Returns `walker` if there is one, else `ship`.",
+   "why": "The floating origin, lighting and distances all measure from it, so it must be the thing the camera follows.",
+   "change": "If a new mode (e.g. riding something) needs the world to centre elsewhere, change it here and every user follows."
+  },
+  "func system_position": {
+   "hash": "a8117b9f4b18",
+   "role": "Your position in the system's fixed frame, for saves and the map.",
+   "how": "Adds the floating `origin` to the ship's (or docked station's) world position.",
+   "why": "World positions shift with the origin; saves and maps need a position that doesn't.",
+   "change": "Used by CosmosGame.snapshot and the ship proxy; keep it in step with `_shift_origin`'s `origin` bookkeeping."
+  },
+  "func _shift_origin": {
+   "hash": "3185ef7ac4d1",
+   "role": "The floating origin: moves the whole world back under you once you stray `SHIFT_AT` m from the centre.",
+   "how": "Adds the offset to `origin` and subtracts it from every child of `world`, plus things that store world positions of their own (monster lairs, the ship's landing ends).",
+   "why": "Far from zero, 32-bit floats jitter; keeping you near the origin keeps geometry and motion steady.",
+   "change": "Anything new that keeps a world-space Vector3 outside the `world` node's children must be shifted here too, or it will jump."
+  },
+  "func _check_gates": {
+   "hash": "76fa7e8b220f",
+   "role": "Notices when the ship flies through a jump gate's ring and starts the jump.",
+   "how": "For each gate near the ship it records which side of the ring's plane the ship is on; a side change inside the ring's radius triggers `jump`.",
+   "why": "Side-crossing rather than distance means skimming past or hovering near a gate never jumps you.",
+   "change": "The 300 m and `CosmosGate.RADIUS` factors set the trigger zone; `CosmosGate.crossing` defines the plane."
+  },
+  "func jump": {
+   "hash": "83f3ae786388",
+   "role": "Takes you through a gate to another system.",
+   "how": "Marks the jump, sets `Galaxy.current_system`, frees the mouse and reloads the scene under the LoadVeil; with `dry_run` it only records the destination.",
+   "why": "The new system is built the same way as any start, a piece a frame under the veil, so there is no freeze.",
+   "change": "Anything that must carry over a jump goes through Galaxy or `arrive_from`. Tests use `dry_run`; fps_tour calls it directly."
+  },
+  "func clearance": {
+   "hash": "57f60372682d",
+   "role": "How far the ship is from the nearest thing the Hyperion drive must slow for (star, planets, stations, gates).",
+   "how": "Takes the minimum surface distance over all bodies, using the real ground height near a planet; with `ahead` given, only bodies in the cone ahead count and planets get an extra margin.",
+   "why": "CosmosShip caps its cruise speed by it, so the drive slows before anything rather than flying into it.",
+   "change": "The star's 1.3 radii and the planet margin (`HYPER_ARRIVE - CRUISE_DROP`) must agree with `surface_distance` and the ship's drop-out logic."
+  },
+  "func steer": {
+   "hash": "521ef5bc289d",
+   "role": "The Hyperion drive's autopilot assist: bends the course round bodies in the way to the target.",
+   "how": "For every body ahead whose zone the straight line would pass through, adds a sideways push, stronger the closer the miss and the nearer the body.",
+   "why": "Flying straight at a target behind a planet would otherwise drop out at the planet every time.",
+   "change": "The zone sizes (+900 m, `HYPER_ARRIVE` + 800 m) and the factor 2 set how wide and how early it swerves. Called from CosmosShip's cruise."
+  },
+  "func _ahead": {
+   "hash": "451f00c615d1",
+   "role": "Decides whether a body counts as in the way along a direction.",
+   "how": "Always true with no direction or within 600 m; otherwise true if it lies ahead within a cone widened by its size plus 2 km.",
+   "why": "Lets the drive ignore bodies beside and behind it, so it doesn't crawl past every planet.",
+   "change": "The 600 m and 2.5 radii + 2000 m are the knobs; widen them if the drive clips bodies, narrow if it slows needlessly."
+  },
+  "func surface_distance": {
+   "hash": "85da6f8641eb",
+   "role": "Metres from a point to a body's surface, by body kind.",
+   "how": "Planet: centre distance minus radius and the ground there; star: minus 1.3 radii; station: minus its reach; gate: minus its radius.",
+   "why": "The ship uses it to tell how far is left to its target; it must measure the same way as `clearance`.",
+   "change": "A new kind of body needs a branch here and in `clearance`, `radius_of` and `label_of`."
+  },
+  "func gravity": {
+   "hash": "42b90b815cab",
+   "role": "The gravity wells that slow the Hyperion drive near bodies.",
+   "how": "For each planet and the star within `WELL` times its radius, a factor from 0.04 at the surface to 1 at the well's edge; returns the strongest [factor, body].",
+   "why": "CosmosShip multiplies its cruise top speed by it, so it arrives slowly and safely; the HUD shows the body.",
+   "change": "Well sizes are `WELL` in cw_base (per planet, moon, gas giant, star); the 0.6 power shapes how quickly speed returns."
+  },
+  "func hyper_dropped": {
+   "hash": "c7bedd1bf766",
+   "role": "Tells you why the Hyperion drive stopped.",
+   "how": "Flashes \"Arrived\" with the target's name, or a warning that something close dropped it.",
+   "why": "Without a message a drop-out looks like a bug.",
+   "change": "Called by CosmosShip; wording only. Names come from `label_of`."
+  },
+  "func bump": {
+   "hash": "2326686e4232",
+   "role": "Keeps your flying ship out of the ground, trees, boulders, buildings, stations, asteroids and the star.",
+   "how": "Near a planet it lifts the ship onto the ground; low over it, five balls on the hull test rocks, towns and your builds; stations use their `push_out`; rock fields and the star are spheres.",
+   "why": "There is no physics engine for the ship: this is its whole collision, cheap enough to run every physics step.",
+   "change": "Hull ball points and `HULL_BALL` set the ship's solid shape. A new solid thing needs a `push_ball`-style test here; collisions cancel cruise."
+  },
+  "func _ship_push": {
+   "hash": "9077b28bfa89",
+   "role": "Applies a push-out from something solid to the ship, with crash damage.",
+   "how": "Moves the ship, removes its speed into the surface, damps it slightly, hurts it above 40 m/s, and turns off cruise.",
+   "why": "One place decides what a collision does, so every solid behaves the same.",
+   "change": "The 40 m/s crash speed and 0.5 damage factor are the knobs."
+  },
+  "func _push": {
+   "hash": "046998742d7e",
+   "role": "Pushes the ship out of a sphere (an asteroid, the star).",
+   "how": "Puts it on the sphere's surface and bounces its inward speed (x1.4), stopping cruise with a HUD message.",
+   "why": "Spheres are the cheap shape for rocks and the star.",
+   "change": "Change the 1.4 for bouncier or softer hits; damage is not applied here, unlike `_ship_push`."
+  },
+  "func camera_clear": {
+   "hash": "897bd1fbd69d",
+   "role": "Stops the third-person camera before it would pass into anything solid: hulls, stations, crates, hangar walls, tunnels, trees, boulders, bridges and the ground.",
+   "how": "Shortens the line from the pivot to the wanted position against each \"cam_solid\" node (its `cam_hit`, its hull grid, or its parts' boxes, cached in `cam_parts` meta), then samples the ground and rocks along it.",
+   "why": "The standing rule is that the camera never clips; without it you'd see through walls and hulls.",
+   "change": "Make new solids join the \"cam_solid\" group (optionally with `cam_reach` meta or a `cam_hit` method). Keep the sample count low - it runs every frame."
+  },
+  "func _seg_box": {
+   "hash": "52f5e2548043",
+   "role": "Where a camera ray first enters a mesh's bounding box.",
+   "how": "Transforms the ray into the mesh's space and clips it slab by slab against the box's three axes.",
+   "why": "Boxes are far cheaper than triangles and good enough to keep the camera out.",
+   "change": "Pure maths, used by `camera_clear`; returns INF for no hit, which callers rely on."
+  },
+  "func keep_above_ground": {
+   "hash": "24058426fb5c",
+   "role": "Keeps the camera above the ground - or, aboard a ship, between its floors and ceilings.",
+   "how": "Inside a ship's rooms it clamps the camera under the lowest ceiling between you and it (and out of a trader's hull at the doorway); docked, inside the hangar; on a planet, above ground (or out of tunnel walls, or down with you when diving).",
+   "why": "Paired with `camera_clear`, it enforces that the camera never clips into the world.",
+   "change": "Room heights come from the deck's `floor_y`/`ceiling_y`; changing an interior's shape needs those to stay right. Called by CosmosCam every frame."
+  },
+  "func bodies": {
+   "hash": "256fc877eca4",
+   "role": "The list of things the HUD marks and you can target: star, planets, stations, gates, nearby ships, lairs, monsters, the mined rock, towns.",
+   "how": "Gathers them, keeping ships within 20 km and monsters within 30 km of you.",
+   "why": "The HUD markers, radar and `pick_target` all read this one list, so they always agree.",
+   "change": "A new targetable thing goes here, with a case in `label_of` and `radius_of`."
+  },
+  "func label_of": {
+   "hash": "0e1223aedf55",
+   "role": "The name shown for any body.",
+   "how": "Picks the name by type: planet and station records, gate destinations, the system for the star, labels and titles for the rest.",
+   "why": "HUD markers and messages need one consistent name for each thing.",
+   "change": "Add a branch for each new kind of body in `bodies`."
+  },
+  "func radius_of": {
+   "hash": "39ac584b0478",
+   "role": "How big a body is, so distances are shown to its surface, not its centre.",
+   "how": "Returns the radius by type (a station half its reach, ships and monsters their reach, rocks their meta).",
+   "why": "The HUD, target view and NPC ships' approach distances subtract it.",
+   "change": "Add a branch for each new kind of body; 0 means distances to its centre."
+  },
+  "func system_title": {
+   "hash": "a593dfec35d5",
+   "role": "The \"Name system - Empire\" title.",
+   "how": "Reads the system record and its owner's empire name from Galaxy.",
+   "why": "Shown on arrival in a system (cw_base).",
+   "change": "Wording only; the data is Galaxy's."
+  },
+  "func where_text": {
+   "hash": "f2f214cfc6ee",
+   "role": "A line saying where you are: aboard a ship, in a dungeon or hangar, on foot on a planet, or altitude / nearest planet.",
+   "how": "Checks your situation in order and formats it, with distances by `CosmosHud._dist`.",
+   "why": "Meant as the HUD's location line; no caller in the project uses it at present.",
+   "change": "Keep it in step with new places you can be (a new deck kind), or remove it if the HUD never needs it."
+  },
+  "func pick_target": {
+   "hash": "5f246b936600",
+   "role": "Targets the body nearest the middle of the view (the target key).",
+   "how": "Flying near asteroids, a rock under the sights is locked for mining first; otherwise the body in `bodies` most in line with the camera, other than the current target, so pressing again cycles.",
+   "why": "Aiming with the view is quicker than cycling a list.",
+   "change": "The mining reach is `CosmosMining.SCAN_REACH`; called from cosmos.gd's input."
+  },
+  "func _star_heat": {
+   "hash": "e16bd17c5533",
+   "role": "Burns the ship when it flies too close to the star.",
+   "how": "Heat rises from 0 at `HEAT_FROM` star radii to 1 at the surface; it warns once past 0.15 and burns at `HEAT_DPS` times heat squared a second.",
+   "why": "Gives the star a danger zone, and the HUD a heat gauge (`ship.heat`).",
+   "change": "Tune `HEAT_FROM` and `HEAT_DPS` in cw_base; heat is zero whenever the ship isn't flying."
+  }
+ }
+}

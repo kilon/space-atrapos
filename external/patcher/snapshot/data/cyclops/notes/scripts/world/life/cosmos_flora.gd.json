@@ -1,0 +1,391 @@
+{
+ "file": {
+  "role": "A planet's plants: which species grow on it (Greek trees, shrubs, grasses and flowers on green worlds; crystals, fungi and cacti elsewhere), each species' meshes, and the rules for where it grows. CosmosPlanet calls `design` on a worker when a planet loads and `scatter` on its patch workers; FloraLods takes the trees and shrubs on to lower levels of detail and the horizon.",
+  "principles": "- Plain data, safe on workers: a species is a dictionary of numbers and mesh arrays; the noise is only read.\n- Seeded all through: the planet's seed picks species and shapes, each cell's seed its plants, so a coarse and a fine patch put the same tree in the same place.\n- One surface a species: wood and leaves in one mesh with the vertex format of `M` (colour, UV glow and sway, UV2 leaf flag and fade), animated in the shader.\n- Cheap first: placement throws most candidates away with noise lookups before touching the terrain's height.",
+  "change": "- A species' habitat and density: its line in `_species`. Its shape: `TREE` (broadleaf trees) or its own builder (`_cypress`, `_mound`, `_grass_clump`...).\n- A new species: name it in `KIND_OF` and a world's list (`_designs_of` / `ALIEN`), add a `_species` case and a `_make` case.\n- Keep the RNG draw order in mind: an extra draw early reshuffles every planet's flora.\n- See it in Morpheas (the flora and flora LOD entries); tests/test_trees.gd checks species and rules; run `fps_test.py 3d` after adding geometry."
+ },
+ "blocks": {
+  "const KINDS_BY_TYPE": {
+   "hash": "e6ab41392a11",
+   "role": "The catalogue: which designs each world type can have (`GREEK_*` for green worlds, `ALIEN` as [always, maybe, how many maybe]), each design's kind (`KIND_OF`: tree, spire, bush, grass...), and how far grass and flowers are drawn before they shrink away (`GRASS_FADE`, `FLOWER_FADE`).",
+   "change": "`KIND_OF` decides how a design is placed and drawn, so a new design must be listed there. `KINDS_BY_TYPE` is not read anywhere now. Longer fades draw more grass - check `fps_test.py 3d`."
+  },
+  "func design": {
+   "hash": "fbb17a6c9a59",
+   "role": "Makes a planet's species: the list CosmosPlanet keeps as `flora` and scatters from.",
+   "how": "Seeds an RNG from the planet's seed, picks the designs for its type, builds each species with `_species`, and gives each the shared noise and its own offset into it. Stops early if `stop[0]` is set.",
+   "why": "Runs on a worker at planet setup; `stop` lets CosmosPlanet leave a planet without waiting for every species to finish building.",
+   "change": "Keep it free of nodes and scene access - it is on a worker. Species order matters: scatter's per-species seeds use its index."
+  },
+  "func _designs_of": {
+   "hash": "9eeb7a635867",
+   "role": "Chooses which designs grow on a world of a given type.",
+   "how": "Green (ocean) worlds always get olive, cypress, a snag, maquis, phrygana and four grasses, plus a random pick of other trees, bushes and flowers; other types use `ALIEN`'s always-list plus a few extras.",
+   "why": "Gives every green world the same Greek character while each still differs in its mix.",
+   "change": "Change the counts passed to `_pick` for more or fewer extra species; each costs build time and a draw call."
+  },
+  "func _pick": {
+   "hash": "f7494903485a",
+   "role": "Draws `n` different items from a list.",
+   "how": "Copies the list and pops random entries.",
+   "why": "So a world never gets the same species twice.",
+   "change": "Uses the shared RNG: it changes later draws if `n` changes."
+  },
+  "func _tint": {
+   "hash": "bbdf663c9674",
+   "role": "Colours a Greek plant: its own colour nudged towards the planet's land and its empire's tint.",
+   "how": "Mixes a little of `land_mid`, then the empire's `flora` colour by `flora_k`, then a random lightness.",
+   "why": "Keeps plants Greek-looking yet in tune with each planet's palette and whose land it is.",
+   "change": "Raise `k` for plants that should follow the planet's palette more."
+  },
+  "func _species": {
+   "hash": "c56e8836cf33",
+   "role": "Defines one species: its colours, density, height band, slopes, woods-or-open preference, territory size, collision, draw range, and builds its meshes.",
+   "how": "Starts from defaults, merges the design's own numbers, then makes the mid mesh (`arrays`), a far mesh for solid ones and, for trees with leaf cards, a near mesh; trees and shrubs get FloraLods' chain.",
+   "why": "One place holds every habitat rule, so placement code stays generic. Morpheas calls it to show one species.",
+   "change": "The keys are explained in the comment above. `band` is in multiples of the relief's height; `solid` > 0 makes it something you bump into and gives it a far mesh."
+  },
+  "func _make": {
+   "hash": "e85018ec29d5",
+   "role": "Builds one level of a species' mesh (0 near, 1 mid, 2 far).",
+   "how": "Seeds an RNG from the species' seed (so every level is the same plant), sets the level on a fresh `M` and calls the design's builder; keeps the parts list for FloraLods.",
+   "why": "The same seed at every level means the near and far meshes match, so switching between them doesn't change the tree.",
+   "change": "A new design needs a case here. Builders must respect `m.lod`/`m.far` to keep far meshes light."
+  },
+  "class M": {
+   "hash": "395be856e4bb",
+   "role": "The mesh builder all plants share, and the vertex format the flora shaders read.",
+   "how": "Packed arrays with indices; each vertex gets colour, UV (glow, height x `sway`) and UV2 (leaf flag, fade distance). It also records which part each vertex belongs to (`el`, `els`) for FloraLods.",
+   "why": "The shader sways plants, lights leaves through and fades them from these channels alone, and FloraLods simplifies trees by their parts - so every builder must go through `M`.",
+   "change": "Set `sway`, `leaf`, `glow`, `fade` before adding vertices and reset them after. Changing the channels means changing the flora shaders and FloraLods too."
+  },
+  "M.func part": {
+   "hash": "ea1e4f0122cf",
+   "role": "Starts a new part of a tree (a branch, twig, clump or leaf card).",
+   "how": "Adds a part record with its kind and where it grows from, and makes it current, so following vertices belong to it.",
+   "why": "FloraLods uses the parts to drop twigs and leaves at lower detail.",
+   "change": "Restore `m.cur` afterwards, as the callers do, or later vertices join the wrong part."
+  },
+  "M.func add": {
+   "hash": "cb20694b885e",
+   "role": "Adds one vertex in the flora format; returns its index.",
+   "how": "Stores position, normal, colour, the current part, UV (glow, height x sway) and UV2 (leaf, fade).",
+   "why": "The single place the vertex format is written.",
+   "change": "Change the format here, in `card`, and in the shaders together."
+  },
+  "M.func tri": {
+   "hash": "2e285091c534",
+   "role": "Adds a triangle facing out.",
+   "how": "Checks the winding against the vertices' normals and swaps if needed.",
+   "why": "Builders need not get the winding right; wrong winding means invisible faces.",
+   "change": "Give vertices sensible normals and the winding follows."
+  },
+  "M.func quad": {
+   "hash": "2d57e4ea6b1e",
+   "role": "Adds a quad as two triangles.",
+   "how": "Two `tri` calls over corners in order.",
+   "why": "A shortcut for tubes and blades.",
+   "change": "Corners go round in order."
+  },
+  "M.func card": {
+   "hash": "37b030e9d20a",
+   "role": "Adds a leaf card: a quad that the leaf shader cuts into leaves of a shape.",
+   "how": "Writes four vertices whose UV2 codes the card's corner and leaf shape (UV2.x 3+u, or 5+u for leaves pale beneath; UV2.y negative by type).",
+   "why": "One quad looks like a spray of leaves, far cheaper than modelling each leaf.",
+   "change": "The codes must match leaf_flora.gdshader; a new leaf shape needs a `CARD_*` value and a branch there."
+  },
+  "M.func arrays": {
+   "hash": "aa53b0742799",
+   "role": "Hands the finished mesh over as Godot mesh arrays.",
+   "how": "Fills an `ARRAY_MAX` list with the packed arrays.",
+   "why": "Arrays, not meshes, so building stays on workers.",
+   "change": "Add any new channel here as well."
+  },
+  "func _perp": {
+   "hash": "5e51a81f74c3",
+   "role": "Gives any direction at right angles to an axis.",
+   "how": "Crosses the axis with right (or forward, if the axis is nearly along x).",
+   "why": "Tubes and leaves need a side direction that never degenerates.",
+   "change": "`_tube`, `_blossom` and the leaf cards rely on it; any change alters every plant's twist."
+  },
+  "func _rdir": {
+   "hash": "b1a3fde9316c",
+   "role": "A random direction (not evenly spread).",
+   "how": "Normalises a random vector in a cube.",
+   "why": "Wiggles limbs and blossoms cheaply.",
+   "change": "Draws three numbers from the RNG - keep that in mind for draw order."
+  },
+  "func _tube": {
+   "hash": "e833450f5445",
+   "role": "Builds a bark tube along a path: trunks, limbs, stems.",
+   "how": "Rings of `sides` vertices carried along the path with a twist-free frame; lobes and twist make gnarled ridges, per-side streaks and random mottle colour the bark.",
+   "why": "Every woody part of every plant comes from here; the lobes give olives their twisted trunks.",
+   "change": "Has its own seeded RNG, so it doesn't disturb the caller's draws. Keep `sides` low on small parts."
+  },
+  "func _limb": {
+   "hash": "56a5c536290a",
+   "role": "Grows a limb and its sub-limbs recursively, collecting the tips where leaves go.",
+   "how": "Bends a tube in a few segments (wiggle and rise), then spawns 2-3 child limbs along it, shorter and thinner, until `depth` is 0; tips go into `tips`. Small limbs become parts; the finest are skipped beyond the near level.",
+   "why": "Real branching geometry is what makes trees read as trees up close; the parts let FloraLods thin them with distance.",
+   "change": "Tune through the `P` dictionary (`TREE`'s entries): kids, spread, shrink, wiggle, depth. Triangles grow fast with `depth` and `kids`."
+  },
+  "func _ico": {
+   "hash": "f12f6515b9a1",
+   "role": "Makes a unit icosphere (0 or 1 subdivisions).",
+   "how": "Starts from the 12-vertex icosahedron and splits each triangle in four, sharing midpoints.",
+   "why": "A smooth even ball for foliage clumps with few triangles.",
+   "change": "Only 0 and 1 are cached; more subdivisions would multiply crown triangles."
+  },
+  "var _ico0": {
+   "hash": "85d185ea4fa4",
+   "role": "The two icospheres, made once when the script loads.",
+   "change": "Made up front so worker threads only read them - building them lazily from several workers at once would race."
+  },
+  "func _ico_cached": {
+   "hash": "cfa65af5f784",
+   "role": "Returns the coarse or finer icosphere.",
+   "how": "Picks `_ico0` or `_ico1`.",
+   "why": "Avoids rebuilding the ball for every clump.",
+   "change": "Only 0 and 1 exist; asking for more needs another preloaded var beside `_ico0`."
+  },
+  "func _clump": {
+   "hash": "520257a4ed05",
+   "role": "Builds a foliage clump: a lumpy ball of leaves shaded as part of the whole crown.",
+   "how": "Deforms an icosphere; bends each normal toward the crown's and darkens inside and below; adds leaf sprays (bushes) or leaf cards (trees) to break the outline. At the near level for trees it calls `_leaf_cloud` instead.",
+   "why": "Bending normals toward the crown's makes many clumps light as one tree, not a pile of balls.",
+   "change": "`sprays` sets outline detail; the 0.55 normal blend sets how much the crown reads as one shape."
+  },
+  "func _crown": {
+   "hash": "1fcdcfda0983",
+   "role": "Places foliage clumps at a tree's tips, all shaded as one crown.",
+   "how": "Finds the crown's bounds from the tips, puts a clump on each (fewer on far meshes) and fills the middle with a few darker ones so you can't see through.",
+   "why": "Shared crown centre and radii are what `_clump` shades against.",
+   "change": "`extra` (the `fill` in `TREE`) closes holes; `MAX_CLUMPS` caps far crowns."
+  },
+  "const CARD_LANCE": {
+   "hash": "d4a184f3b63c",
+   "role": "The leaf card shapes the shader cuts (lance, oval, broad, needles, fan) and which tree has which leaves (`LEAVES`).",
+   "change": "Numbers must match leaf_flora.gdshader. A tree listed in `LEAVES` gets a near mesh with real leaf cards."
+  },
+  "func _leaf_cloud": {
+   "hash": "252ec21a6542",
+   "role": "Builds a clump up close: twigs through it and leaf cards along them.",
+   "how": "Five short twig tubes pointing outwards, then 20-64 cards spread mostly to the clump's skin, each shaded by its place in the crown; pine needles as crossed pairs.",
+   "why": "Up close a ball looks fake; individual leaves on twigs make a believable crown.",
+   "change": "Card count scales with clump size (clamped); raising the cap costs fill rate near the camera."
+  },
+  "const MAX_CLUMPS": {
+   "hash": "479d0e27c4f4",
+   "role": "Caps on a crown's clumps: `MAX_CLUMPS` for far meshes and glowtrees, `TIP_BUDGET` for every crown after merging tips.",
+   "change": "Lower for cheaper trees, higher for fuller crowns; check `fps_test.py 3d`."
+  },
+  "func _merge_tips": {
+   "hash": "d380265ab299",
+   "role": "Reduces a tree's many limb tips to at most `budget` clumps.",
+   "how": "Repeatedly merges the two closest tips into one at their weighted middle, keeping a weight that later sizes the clump.",
+   "why": "Keeps crown triangle counts bounded however branchy the tree is, without leaving gaps.",
+   "change": "Quadratic per merge, fine for tens of tips; raise `TIP_BUDGET` for leafier crowns."
+  },
+  "const TREE": {
+   "hash": "981f56aebcb6",
+   "role": "Each broadleaf tree's recipe: trunk height and radius, lean, stem count, crown clump size, flatness and fill, and the limb parameters `P` used by `_limb`.",
+   "change": "Tune a tree here (e.g. olive's `lobe`/`twist` for gnarl, stone pine's `flat` for its umbrella). A new tree needs an entry here and a name in `_make`'s broadleaf list."
+  },
+  "func _broadleaf": {
+   "hash": "3c1de4d228d6",
+   "role": "Builds the broadleaf trees and pines (olive, plane, oak, carob, fig, pines, snag, glowtree) from `TREE`.",
+   "how": "Grows one or more flared, bending trunks, forks limbs from the top (stone pine as an umbrella, Aleppo pine also up the trunk), then crowns: none for a snag, glowing balls for glowtrees, `_crown` for the rest.",
+   "why": "One routine with per-tree numbers gives many distinct species cheaply.",
+   "change": "Prefer editing `TREE`; special shapes are the `dname` branches here."
+  },
+  "func _cypress": {
+   "hash": "26445dd13bed",
+   "role": "Builds a Mediterranean cypress: a tall dark flame on a short trunk.",
+   "how": "A short tube, then `_lathe` with a pointed profile and a slight lean.",
+   "why": "A column is a surface of revolution, far cheaper than branches.",
+   "change": "`prof` shapes the silhouette; `h` and `w` its size."
+  },
+  "func _fir": {
+   "hash": "d72e3963391b",
+   "role": "Builds a fir: a cone of drooping tiers, frosted on icy worlds.",
+   "how": "A trunk, then `_lathe` with a saw-tooth profile for tiers.",
+   "why": "Tiers read as a fir from afar at little cost.",
+   "change": "`tiers` and the profile set its look; `frost` whitens tops."
+  },
+  "func _lathe": {
+   "hash": "a719f77c0a94",
+   "role": "Builds a ruffled surface of revolution (cypress and fir foliage), with leaf sprays off its sides.",
+   "how": "Rings round a slightly wandering axis, radius from `prof`, ruffled by sines; sprays are fan cards at the edge, many on the near level.",
+   "why": "Gives conifers a solid body with a ragged outline.",
+   "change": "Rings and sides drop on far meshes; the spray count multiplier is the near detail knob."
+  },
+  "func _palm": {
+   "hash": "1f5fea2f907b",
+   "role": "Builds a palm: a curving ringed trunk with arching fronds.",
+   "how": "A tube bending to one side, then 11-15 fronds as drooping strips of triangles.",
+   "why": "Palms on warm shores; fronds as strips are cheap and sway well.",
+   "change": "Frond count and length set the crown; `segs` halves on far meshes."
+  },
+  "func _fungus_tree": {
+   "hash": "8c9e00d27b41",
+   "role": "Builds a giant fungus: a pale bent stalk with stacked spotted caps.",
+   "how": "A tube stalk, then 2-4 flattened clumps down it, optionally glowing.",
+   "why": "An alien tree made from the same parts as the rest.",
+   "change": "Cap sizes and count set its look."
+  },
+  "func _crystal_tree": {
+   "hash": "655b4742dfaa",
+   "role": "Builds a crystal tree: rigid glowing prisms branching, with shards at the tips.",
+   "how": "`_limb` with straight one-segment limbs, then pointed tubes at the tips; `glow` 1 and no sway.",
+   "why": "Reuses the limb grower for an alien shape.",
+   "change": "The `P` dictionary here sets the branching."
+  },
+  "func _mound": {
+   "hash": "1820776f8a23",
+   "role": "Builds a mound shrub: maquis, phrygana cushions, rockrose.",
+   "how": "A few foliage clumps on the ground shaded as one, flecked with flower colour; stems under the bigger ones.",
+   "why": "Low cover between trees, cheap enough to scatter thickly.",
+   "change": "`size`, `flat` and `fleck` set the shrub; called with different numbers per species in `_make`."
+  },
+  "func _broom": {
+   "hash": "c2ff06595934",
+   "role": "Builds broom: a fan of green rods with yellow blossoms up their top half.",
+   "how": "Thin tubes in a fan, with `_blossom` stars along each.",
+   "why": "A distinct bright shrub on the hills.",
+   "change": "Rod and blossom counts set density."
+  },
+  "func _oleander": {
+   "hash": "bcfa7af38ee0",
+   "role": "Builds oleander: stems with leaf clumps flecked pink or white.",
+   "how": "A few stems, then `_crown` at their tips with flower flecks.",
+   "why": "Shore shrub that reuses the tree crown code.",
+   "change": "The crown size range and fleck amount set its look."
+  },
+  "func _blossom": {
+   "hash": "36009ccddc94",
+   "role": "Adds a tiny five-pointed flower.",
+   "how": "A fan of five triangles round a centre, tilted roughly to `up`.",
+   "why": "Many small blossoms read as a flowering shrub.",
+   "change": "Uses its own RNG, so it doesn't change the caller's draws."
+  },
+  "func _grass_clump": {
+   "hash": "292a2561e720",
+   "role": "Builds a clump of grass blades (turf, golden grass, tufts).",
+   "how": "Each blade is a bent quad plus a tip triangle, darker at the foot; golden grass adds seed heads. Normals turn up so blades light like the ground; `fade` makes them shrink away by `GRASS_FADE`.",
+   "why": "Grass is scattered in huge numbers, so blades are minimal, and fading avoids a visible pop line.",
+   "change": "Blade count is the main cost (halved far). Keep `fade` and the species' `range` in step."
+  },
+  "func _reeds": {
+   "hash": "84e00aa33068",
+   "role": "Builds shore reeds: tall stems with leaves and a plume.",
+   "how": "Tubes with a few triangle leaves and a bent plume tube on top.",
+   "why": "Marks the water's edge.",
+   "change": "Leaf count drops to one on far meshes."
+  },
+  "func _cup_flowers": {
+   "hash": "ef2ee0765519",
+   "role": "Builds poppies and anemones: stems topped by a cup of petals, leaves at the foot.",
+   "how": "A thin tube per flower, a star-shaped ring of petals round an eye, then `_leaves_low`.",
+   "why": "Meadow colour; fades out by `FLOWER_FADE`.",
+   "change": "`petals` and `dark_eye` differ per species."
+  },
+  "func _daisies": {
+   "hash": "cb1cdc28c0db",
+   "role": "Builds a clump of daisies.",
+   "how": "Stems with a white `_blossom` and a small yellow eye triangle, leaves at the foot.",
+   "why": "Many small white flowers in the green lowlands.",
+   "change": "Count per clump sets density."
+  },
+  "func _asphodel": {
+   "hash": "7cc81352a1f8",
+   "role": "Builds asphodels: tall stalks of starry flowers over grassy leaves.",
+   "how": "1-3 stalks with blossoms up the top half, leaves at the foot.",
+   "why": "A tall meadow flower of the hills.",
+   "change": "Blossoms drop to 3 on far meshes."
+  },
+  "func _thistle": {
+   "hash": "0081ce3bab61",
+   "role": "Builds thistles: spiky leaves and purple globe heads.",
+   "how": "Low leaves, then stalks topped by two small clumps (green base, coloured head).",
+   "why": "Dry-hill flower.",
+   "change": "Head sizes are the small clump radii."
+  },
+  "func _leaves_low": {
+   "hash": "55170767c80d",
+   "role": "Adds leaves splayed at a plant's foot.",
+   "how": "Diamond-shaped quads out from the centre, facing up.",
+   "why": "Grounds flowers so they don't look stuck in the soil.",
+   "change": "`n` and `len` per caller."
+  },
+  "func warm_arrays": {
+   "hash": "ccc05e4ad208",
+   "role": "Gives CosmosWarm a tiny mesh with every vertex layout and leaf card shape the trees use.",
+   "how": "A twig and one card of each shape (one silver).",
+   "why": "Drawn once at the title so the leaf shader's variants compile before play - no hitch the first time a tree appears.",
+   "change": "Add a sample here whenever you add a card shape or vertex channel."
+  },
+  "func _crystal": {
+   "hash": "ede3020b8c24",
+   "role": "Builds a cluster of glowing crystals.",
+   "how": "3-7 hexagonal prisms with pointed caps, rigid and glowing.",
+   "why": "Alien worlds' ground cover; on volcanic worlds in the lava's colour.",
+   "change": "Returns arrays directly (no parts): it has no levels of detail."
+  },
+  "func _fungus": {
+   "hash": "5f62bea9abb9",
+   "role": "Builds a cluster of ground fungi.",
+   "how": "1-4 stems with flattened clump caps, sometimes glowing.",
+   "why": "Alien ground cover.",
+   "change": "Returns arrays directly; no levels of detail."
+  },
+  "func _cactus": {
+   "hash": "b84e10f8dffa",
+   "role": "Builds a cactus with up to three arms.",
+   "how": "A ribbed tube trunk and elbowed arm tubes.",
+   "why": "Dry alien worlds' plant; solid, so you bump into it.",
+   "change": "Returns arrays directly; no levels of detail."
+  },
+  "func cluster": {
+   "hash": "69edfa78cd0a",
+   "role": "How likely a species is at a spot before its height is known: woods or open land, and its own territories.",
+   "how": "Samples a low-frequency woods noise and, by the species' `wood`, prefers inside or outside it (with `lone` strays); multiplies by its own territory noise at scale `group`.",
+   "why": "Gives forests, clearings and groves of the same species; it's cheap, so most candidates are rejected here.",
+   "change": "Used by `scatter` and FloraLods; keep both in step. 340 m is the woods' scale; `group` per species sets its patch size."
+  },
+  "func site": {
+   "hash": "a4c3e1480586",
+   "role": "How well a species grows at a height and slope (0..1).",
+   "how": "Fades in and out of its height band (relative to the relief's height), cuts steep slopes, keeps off the beach (or only on it for shore plants), and for `green` species follows how lush the ground is.",
+   "why": "Puts palms on shores, firs on heights, turf in green valleys.",
+   "change": "Height numbers are in units of the relief (`shape.amp`), so they suit any planet. tests/test_trees.gd checks the lowland/hill rules."
+  },
+  "func _lush": {
+   "hash": "85bf4c050811",
+   "role": "How green the ground is at a height (0..1).",
+   "how": "Measures how green the planet's mid colour is and fades it out up the hills.",
+   "why": "Turf follows green land; golden grass the dry hills.",
+   "change": "Change the 0.32-0.5 range to move where the hills turn dry."
+  },
+  "func grows": {
+   "hash": "8e1e6da357d4",
+   "role": "Whether a species grows at a spot at all.",
+   "how": "`site` > 0.",
+   "why": "Kept for older callers.",
+   "change": "No current game callers found; prefer `site`."
+  },
+  "func size_of": {
+   "hash": "09a316886cb5",
+   "role": "Picks a plant's size: mostly middling, some saplings, an occasional old giant.",
+   "how": "Averages three randoms for a central bias; 10% saplings below the range, 5% giants above it.",
+   "why": "Natural variety without odd extremes.",
+   "change": "Used by `scatter` and FloraLods with the same RNG order - change both together."
+  },
+  "func scatter": {
+   "hash": "4d040f92ce19",
+   "role": "Places one finest cell's plants: transforms per species, and trunks to collide with.",
+   "how": "Samples the cell's 3x3 chances to bound candidate counts, then per species draws candidates from its own seed, rejects cheaply by `cluster`, then by cleared/dug/bare ground and `site`, and keeps a sized, turned, tilted transform.",
+   "why": "Runs on CosmosPlanet's patch workers; per-species seeds make a coarse cell place trees exactly where its finer cells will, so nothing jumps when detail changes.",
+   "change": "Trees and shrubs normally go through FloraLods (`stands` false). Keep the RNG order: it is what keeps coarse and fine placements identical."
+  }
+ }
+}

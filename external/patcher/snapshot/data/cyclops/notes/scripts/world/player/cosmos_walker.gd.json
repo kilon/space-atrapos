@@ -1,0 +1,443 @@
+{
+ "file": {
+  "role": "You on foot: the automaton walking, running, swimming, diving, climbing, sliding, jet-flying and shooting on a planet's ground or on a deck (a hangar, a ship's inside). Cosmos makes it, feeds it the camera's heading and the trigger, and resolves its collisions (`walker_bumps`); the ground comes from PlanetShape, towns, rocks, ships and CosmosRoads' bridges.",
+  "principles": "- Down is the planet's middle (or the deck's floor): every move is split into along-the-ground and up, so the same code works anywhere on a sphere.\n- Ground queries in planet-local space (worlds turn), velocity in world space; on a deck, position is kept in the deck's space so a moving ship carries you.\n- One `_process` drives a small state machine (swim / dive / climb / slide / jet / seated / escorted) and picks the clip at the end.\n- Slow lookups (water, roads, lamp, jet level) are paced by timers, not done every frame.",
+  "change": "- Speeds, jumps, jet levels and shield numbers are the consts at the top; clips are mapped in `CLIPS`, blends in `BLENDS`.\n- A new kind of floor goes into `floor_at` (take the max); a new solid into Cosmos.walker_bumps.\n- Tests drive it through `drive` (tests/test_cosmos.gd): keep that path working when adding input.\n- New meshes or materials must be warmed in CosmosWarm (as `puff_mesh`, `shield_mesh` are)."
+ },
+ "blocks": {
+  "const WALK": {
+   "hash": "9b7c625852fc",
+   "role": "On-foot speeds: the walk, the run, and how long holding forward takes to build a walk into a run.",
+   "change": "`RUN` also sets the threshold for the run clip; keep the clips' stride in step or feet slide."
+  },
+  "var stride_t": {
+   "hash": "d8572a8dfb37",
+   "role": "How long forward has been held on the ground - the build-up from walk to run.",
+   "change": "Reset whenever you stop striding; grows faster on roads (`road_k`)."
+  },
+  "const ROAD_PACE": {
+   "hash": "fb34528c9f16",
+   "role": "How much quicker you go on a road or street, and how fast that bonus eases on and off.",
+   "change": "Raise `ROAD_PACE` to make roads more worth taking; the check itself is `CosmosRoads.on_way`."
+  },
+  "var road_k": {
+   "hash": "4a778f71dab0",
+   "role": "The road bonus now (1 off-road, `ROAD_PACE` on one), whether you're on a road, and the timer for checking.",
+   "change": "Checked every 0.15 s in `_process`; the multiplier applies to speed and stride build-up."
+  },
+  "const ACCEL": {
+   "hash": "0b48d6401282",
+   "role": "How the body responds: ground and air acceleration, jump speed, gravity, and turning speed.",
+   "change": "`JUMP` and `GRAVITY` together set jump height (~1.4 m now) and also what counts as a hard landing (`FALL_SAFE`)."
+  },
+  "var _turn": {
+   "hash": "607e031f3101",
+   "role": "The smoothed turning: one for walking, one quicker for aiming, and how long you've been still.",
+   "change": "SmoothTurn's numbers set how a reversal swings round; the two share their spin rate so switching doesn't snap."
+  },
+  "const SWIM_DEPTH": {
+   "hash": "eb9b995d68ca",
+   "role": "Water, size and movement tunables: swim depth, body radius, the clip names, climbing and sliding speeds and the swimming build-up.",
+   "change": "`CLIMB` and `CLIMB_SIDE` match the clips' strides in moves.py - change both together. Clip names must exist in the model (`_play` skips missing ones)."
+  },
+  "var swim_t": {
+   "hash": "54853d1af893",
+   "role": "How long forward has been held while swimming: the stroke building from gentle to a fast crawl.",
+   "change": "Capped at `SWIM_UP`; reset when you stop or leave the water."
+  },
+  "const DIVE_RISE": {
+   "hash": "a107398f559a",
+   "role": "Diving, carrying, jet thrusters, health, shield and rifle tunables.",
+   "change": "Each `JET` row is a Leg Servos level: [burn seconds, thrust, top climb]; the last (INF burn) is free flight. `CARRY_AT` and the hand timings must match the clips."
+  },
+  "var planet": {
+   "hash": "1c77f82c963d",
+   "role": "The walker's live state: the world or deck it's on, velocity, the movement modes, health and shield, input from Cosmos or tests (`drive`), the rifle, animation and the jet and climbing state.",
+   "change": "`drive` overrides the keyboard for tests. Keep `deck` and `_dl` in step through `set_deck`, never by hand."
+  },
+  "const DRAW_SPEED": {
+   "hash": "501cc0f5c54a",
+   "role": "How much faster than authored the rifle draw and holster play.",
+   "change": "Above ~1.3 the unfolding looks rushed."
+  },
+  "var _since_hit": {
+   "hash": "073cda495cb9",
+   "role": "Timers and nodes behind health regen, animation, the jets, climbing and sliding.",
+   "change": "Internal; `_wall` is set by `note_wall`, `_steep` by `_rise` each frame."
+  },
+  "func _ready": {
+   "hash": "151cdd718614",
+   "role": "Builds the walker: the automaton model with its clips, the upper-body rifle layer, the boot thrusters and the shoulder lamp.",
+   "how": "Instances the player model (turned to face -z), merges it via CosmosModels, loops the locomotion clips and adds an ArmsLayer on the skeleton; without a model, a capsule stands in.",
+   "why": "The ArmsLayer lets the rifle draw and aim play over any walk or run without separate combined clips.",
+   "change": "Clip loops come from model.json; the capsule fallback keeps headless tests working."
+  },
+  "var lamp": {
+   "hash": "bf6f9719f40e",
+   "role": "The shoulder lamp, whether it should be on, and its check timer.",
+   "change": "Made in `_ready`; driven by `_lamp_step`."
+  },
+  "const LAMP_ENERGY": {
+   "hash": "97a6e291bd61",
+   "role": "The lamp's brightness when fully on.",
+   "change": "Also sets its fade speed (2.5 x per second)."
+  },
+  "func _lamp_step": {
+   "hash": "fb95934d9014",
+   "role": "Turns the shoulder lamp on in dug ground or at night, and points it where the camera looks.",
+   "how": "Every 0.3 s checks if you're well below the original ground or the sun is down; fades the light toward that, and places it at the shoulder.",
+   "why": "Tunnels and nights are dark; one light that follows you is cheaper than lighting the world. Dungeons and decks have their own lights.",
+   "change": "Shadows are off for cost; turning them on needs an `fps_test.py 3d` run."
+  },
+  "func up": {
+   "hash": "0db7d57e5bd0",
+   "role": "Which way is up for the walker: the deck's up, else away from the planet's middle.",
+   "how": "Deck basis, or the normalised offset from the planet; in empty space, its own up.",
+   "why": "Every movement and facing calculation is built on this, so walking works all round a sphere.",
+   "change": "Called many times a frame; keep it cheap."
+  },
+  "func set_deck": {
+   "hash": "47fc50db1d47",
+   "role": "Puts the walker on a deck (a hangar, a ship's inside) or back on the world.",
+   "how": "Makes sure a ship's rooms exist first, then stores the deck and the position in its space.",
+   "why": "Tracking position in the deck's space is what lets a moving ship carry you.",
+   "change": "Always use this, not `deck =`, or `_dl` is stale and you jump."
+  },
+  "func floor_at": {
+   "hash": "d3ff6f3340fc",
+   "role": "The height to stand at under a planet-local point: the highest of ground, dug floor, town, boulder, landed hull and bridge - or the water's swim level.",
+   "how": "Takes the max over each floor source, then handles water: afloat at swim depth (riding waves at sea) unless diving; frozen and lava seas give fixed levels.",
+   "why": "One function gives walking, climbing ledges and the HUD a single answer for \"where is the floor\".",
+   "change": "Add a new walkable surface with another `maxf`. The doc comment above `set_deck` belongs to this function."
+  },
+  "var current": {
+   "hash": "3b496cb69f30",
+   "role": "Water state: the current pushing you, the depth here, wading drag, stroke penalty, and timers.",
+   "change": "Updated by `_water_step`; `water_depth` is read by others (the HUD)."
+  },
+  "func _water_step": {
+   "hash": "08793171ee8e",
+   "role": "Works out how water affects you: how deep it is, how a river pushes you, how wading slows you, and white-water spray.",
+   "how": "Every 0.1 s samples water level, ground and flow; eases `current` toward the flow scaled by how deep you are; deep or fast water lowers `_wade_k` and `_stroke_k`.",
+   "why": "Rivers that carry you and slow your wading make water feel like water; easing avoids jolts at the edge of a stretch.",
+   "change": "Only seas of kind 1 (water) count. The 1.8-3.4 m/s band is where rapids start to spoil the stroke."
+  },
+  "func _splash": {
+   "hash": "456070840602",
+   "role": "White water thrown up at a spot on the surface.",
+   "how": "Spawns the `water_spray` effect, a little ahead of you.",
+   "why": "Shows fast water without a fluid simulation.",
+   "change": "The effect is in data/effects.json; skipped when headless."
+  },
+  "func _rise": {
+   "hash": "bd4f64ed16cf",
+   "role": "How steep the ground is under you and which way is uphill.",
+   "how": "Samples the heightfield 0.8 m ahead and to the right; returns zero in dug ground, towns and on bridges, whose own surfaces apply.",
+   "why": "Decides whether a slope is walked (slower), climbed or slid down.",
+   "change": "Compare its length to `STEEP`; the 0.8 m sample spacing smooths small bumps."
+  },
+  "func _covered": {
+   "hash": "78400a9e11e1",
+   "role": "Whether something built is just overhead - so a climber doesn't pull up into a window.",
+   "how": "Asks the town at that point, then your own builds, if anything covers it 0.3-8 m up.",
+   "why": "A ledge under a lintel isn't a top; without this you'd climb in through windows.",
+   "change": "New climbable structures need a `covered` method to join in."
+  },
+  "func note_wall": {
+   "hash": "9dc951d30500",
+   "role": "Cosmos tells the walker a wall pushed it out this frame - the face it could climb.",
+   "how": "Stores the push direction (kept while climbing unless it flips) and resets the touch timer.",
+   "why": "Climbing grabs only what you're actually touching.",
+   "change": "Called from Cosmos.walker_bumps; solids that should be climbable must push out through there."
+  },
+  "func _rock_top": {
+   "hash": "f37f93ee1578",
+   "role": "The top of a tall boulder you're standing on or stepping onto.",
+   "how": "For nearby rocks over 0.5 m, computes the dome height at your spot and keeps it if within a step of your feet.",
+   "why": "Lets you climb onto and stand on boulders instead of sliding off.",
+   "change": "The 0.7 m step and 0.85 edge factor tune how easily you mount them."
+  },
+  "func hurt": {
+   "hash": "029384b6e928",
+   "role": "Takes damage: shield first for attacks, then health; at zero you go down.",
+   "how": "Attacks (with a source) drain the shield and show its hit; falls skip it. Flashes the HUD; at zero plays the knock-out clip and tells Cosmos.",
+   "why": "One entry for all damage keeps regen timing and the downed state consistent.",
+   "change": "Pass a source (node or position) for anything that should hit the shield."
+  },
+  "func _process": {
+   "hash": "0433667d32c4",
+   "role": "The walker's whole frame: input, health, rifle, water, climbing, slopes, jets, gravity, ground contact, facing and the clip.",
+   "how": "Builds a wanted flat velocity from input times the current top speed, then each mode (slide, climb, jump, jet, dive, weightless) adjusts flat and vertical parts; moves, snaps to the floor or deck, lets Cosmos push it out of solids, faces, then animates.",
+   "why": "One ordered pass avoids modes fighting; the order matters (seated and escorted return early, ground after movement).",
+   "change": "Add a mode by deciding where in the order it overrides `flat` / `vert`. Delta is capped at 0.05 s so a hitch never tunnels you through the ground."
+  },
+  "var carrying": {
+   "hash": "a33ed16aabeb",
+   "role": "The package in your hands: whether carried, the crate mesh, and the put-down / pick-up in progress.",
+   "change": "Set through `set_carry` and `hands`, not directly."
+  },
+  "func set_carry": {
+   "hash": "5c5225dc9bf3",
+   "role": "Shows or hides the package held in both hands.",
+   "how": "Adds a scaled crate mesh at `CARRY_AT`, or frees it.",
+   "why": "Carrying changes clips, slows you to a walk and puts the rifle away.",
+   "change": "Called by the sandbox and landing field; the crate's material must be warmed."
+  },
+  "func hands": {
+   "hash": "db0fd35921a9",
+   "role": "Starts a put-down or pick-up, with a callback for the moment the hands let go or grip.",
+   "how": "Stores the clip and callback and stops you.",
+   "why": "The package swap happens at the right frame of the clip, not at the start.",
+   "change": "Timings are `PUT_DOWN_LET_GO` / `PICK_UP_GRIP`."
+  },
+  "func busy": {
+   "hash": "66149481c772",
+   "role": "Whether a put-down or pick-up is playing.",
+   "how": "Checks `_hands`.",
+   "why": "Callers avoid starting another while one plays.",
+   "change": "Read by the sandbox."
+  },
+  "func _hands_step": {
+   "hash": "891297c80e4f",
+   "role": "Plays the put-down or pick-up and fires its callback at the right moment.",
+   "how": "Advances a timer, calls the callback once past the grip time, ends when the clip is over.",
+   "why": "Returning true tells `_process` not to pick another clip.",
+   "change": "Falls back to 1.4 s if the clip is missing."
+  },
+  "func _gun_step": {
+   "hash": "c92be6550170",
+   "role": "The rifle's states: holstered, drawing, carried, aiming, holstering - and the aim's pitch.",
+   "how": "A small state machine over ArmsLayer clips, easing the layer's weight up fast and down slow; while aiming, pitches the chest toward Cosmos's aim point.",
+   "why": "Shots only fire once the rifle is really raised, and the arms blend over any leg movement.",
+   "change": "Add a state with its clip and transitions here; `_process` checks `gun_state == \"aiming\"` before firing."
+  },
+  "func muzzle": {
+   "hash": "0c4d6c72612d",
+   "role": "Where shots leave from.",
+   "how": "The ArmsLayer's muzzle bone, or a fixed offset if there's no model.",
+   "why": "Bolts must start at the visible rifle.",
+   "change": "Read by Cosmos.walker_fire."
+  },
+  "const BLENDS": {
+   "hash": "8ff9fa2bb385",
+   "role": "Cross-fade times into clips; everything else takes 0.3 s.",
+   "change": "Short blends feel snappy but can pop; jumps are kept quick so the spring reads."
+  },
+  "func _play": {
+   "hash": "9a2fd221a01c",
+   "role": "Plays a clip by kind, cross-faded, with its speed matched to how fast you move.",
+   "how": "Maps the kind through `CLIPS`, switches if different, and sets the speed: locomotion clamped 0.5-1.6, climbing allowed backwards.",
+   "why": "Matching playback to speed keeps feet from sliding.",
+   "change": "New clips need an entry in `CLIPS`; missing clips are skipped silently."
+  },
+  "func _read_jet": {
+   "hash": "a590d420064e",
+   "role": "Reads the jet thrusters' level from your Leg Servos upgrade.",
+   "how": "Looks up the upgrade in CosmosGame's data and clamps to the `JET` table.",
+   "why": "Re-read each second so an upgrade bought shows at once.",
+   "change": "Upgrade id is \"jet_pack\" on the automaton (Upgrades)."
+  },
+  "func _nearer_world": {
+   "hash": "f6cd6267b9c1",
+   "role": "While jet-flying high, hands you to whichever world's ground is nearest.",
+   "how": "Compares surface distances (skipping gas giants) and switches `planet`, with a HUD note.",
+   "why": "So flying to another world, its gravity and ground take over.",
+   "change": "Only runs above 200 m; gas giants can't be walked."
+  },
+  "const SOLE": {
+   "hash": "fd277543abf5",
+   "role": "Where the thruster sits on each foot bone.",
+   "change": "In the foot bone's axes; must move if the boots change in Blender."
+  },
+  "func _thrusters_on": {
+   "hash": "6dae9a816d7f",
+   "role": "Fits a flame, a glowing vent and a heat shimmer under each boot.",
+   "how": "Attaches a holder to each foot bone with a cone, a disc and a quad, hidden until they fire.",
+   "why": "Bone attachments make the flames follow the feet through every clip.",
+   "change": "Bone names `foot.L` / `foot.R` come from the rig; keep them stable."
+  },
+  "var _flame": {
+   "hash": "f6988f08d2a3",
+   "role": "The shared flame material for every boot thruster.",
+   "change": "Made once by `_flame_mat`."
+  },
+  "func _flame_mat": {
+   "hash": "ebda1af670ed",
+   "role": "The thrusters' flame material: the ships' engine shader, tinted blue.",
+   "how": "Made once and shared.",
+   "why": "One material means one compile and no per-plume cost.",
+   "change": "Per-plume brightness is an instance parameter (`level`)."
+  },
+  "var seat": {
+   "hash": "25c29decae80",
+   "role": "The seat you're in (a port's chair or stool), or empty.",
+   "change": "Set by `sit`, cleared by `stand_up`; its `who` marks it taken."
+  },
+  "func sit": {
+   "hash": "8cc1bd7d3bbe",
+   "role": "Sits you in a seat on a deck.",
+   "how": "Stores the seat, marks it taken and moves you to its point.",
+   "why": "Only on decks: seats belong to hangars and inns.",
+   "change": "Called from Cosmos (cw_life.gd)."
+  },
+  "func stand_up": {
+   "hash": "ab3cb2d96baf",
+   "role": "Gets you up from a seat, a step forward.",
+   "how": "Frees the seat and moves you 0.75 m along its facing, kept inside the deck.",
+   "why": "So you don't start inside the chair.",
+   "change": "Also called when an escort takes you."
+  },
+  "func _seated": {
+   "hash": "73148395dc4d",
+   "role": "The seated frame: face the seat's way, play its clip, stand on movement or jump.",
+   "how": "Pins velocity and facing; any move or jump calls `stand_up`.",
+   "why": "Replaces the normal frame while seated.",
+   "change": "The seat's `kind` names the clip (`sit` / `stool`)."
+  },
+  "var escort": {
+   "hash": "3185686f86e4",
+   "role": "The warden walking you off a ship you trespassed on, or null.",
+   "change": "Set by `set_escort` from CosmosNpc."
+  },
+  "func set_escort": {
+   "hash": "05715b936fb5",
+   "role": "Hands control to (or back from) a warden escorting you.",
+   "how": "Stores the escort, stops you and stands you up if seated.",
+   "why": "While escorted you have no control.",
+   "change": "Called by CosmosNpc; null releases you."
+  },
+  "func _escorted": {
+   "hash": "0c3a5bc5ea3e",
+   "role": "Walks you beside the escort, step for step.",
+   "how": "Moves you up to 3 m/s toward the escort's `hold_point`, faces his way, walk or idle.",
+   "why": "Easing, never jumping, keeps it a walk down the ramp, not a teleport.",
+   "change": "The escort must have `hold_point`."
+  },
+  "const FALL_SAFE": {
+   "hash": "a42bed040939",
+   "role": "The fall speed that starts to hurt, and damage per m/s beyond.",
+   "change": "13 m/s is about 7.7 m with this gravity; jets braking a fall avoid it."
+  },
+  "var _dust_t": {
+   "hash": "5de612a38b9a",
+   "role": "Spacing between jet-dust puffs.",
+   "change": "Set to 0.12 s in `_process`."
+  },
+  "func _landed": {
+   "hash": "9a51870dcdca",
+   "role": "Landing: a thud, a dust puff, and damage from a long fall.",
+   "how": "Below 4 m/s nothing; otherwise sound and dust scaled to speed; over `FALL_SAFE`, `hurt` with no source (shield ignored).",
+   "why": "Falls matter but jumps don't.",
+   "change": "Damage scaling is `FALL_HURT`."
+  },
+  "func _puff": {
+   "hash": "f662720a56ba",
+   "role": "Dust kicked up, tinted the ground's colour.",
+   "how": "Spawns `dust_jet` or `dust_land` and tints it from the planet's look.",
+   "why": "Ground-coloured dust fits every world.",
+   "change": "Effects live in data/effects.json."
+  },
+  "var _puff_mesh": {
+   "hash": "26d0150ca643",
+   "role": "Shared quad and shimmer material for effects.",
+   "change": "Made lazily; warmed by CosmosWarm."
+  },
+  "func puff_mesh": {
+   "hash": "679cbe1e38fb",
+   "role": "A shared unit quad for the walker's effects.",
+   "how": "Made once.",
+   "why": "CosmosWarm draws it at the title.",
+   "change": "Shared: don't resize it."
+  },
+  "func shimmer_mat": {
+   "hash": "d7daa29e0e7c",
+   "role": "The heat-haze material under the thrusters.",
+   "how": "Made once with the shared noise texture.",
+   "why": "Shared and warmed so the first jet doesn't stutter.",
+   "change": "Shader is shaders/world/shimmer.gdshader."
+  },
+  "var _roar": {
+   "hash": "23e181b1643a",
+   "role": "The jet's looping sound player, made while firing.",
+   "change": "Freed once faded out."
+  },
+  "func _jet_sound": {
+   "hash": "5a6bd608a4f3",
+   "role": "The jet's roar, louder climbing, fading when it stops.",
+   "how": "Creates a looping afterburner player on first use, eases its volume, frees it when silent.",
+   "why": "No idle audio player when you're not flying.",
+   "change": "Sound comes from `Sfx.takes(\"space/afterburner\")`."
+  },
+  "func _thrust_step": {
+   "hash": "70543dedce51",
+   "role": "Shows the boot flames with thrust, and leans the body into fast flight.",
+   "how": "Scales and brightens each plume with a flicker, and tilts the model toward its speed.",
+   "why": "Thrust you can see; the lean sells speed.",
+   "change": "The lean pivots 1 m up; max 0.75 rad."
+  },
+  "const SHIELD_SHOW": {
+   "hash": "b2d3acb71e29",
+   "role": "How long a hit's shield shimmer lasts.",
+   "change": "Matches the shader's `age` 0-1."
+  },
+  "var _bubble": {
+   "hash": "5250f0f680b3",
+   "role": "The shield bubble mesh and its age.",
+   "change": "Made on the first hit."
+  },
+  "func _shield_hit": {
+   "hash": "e7771ca8287e",
+   "role": "Shows the shield taking a hit: a sound and a ripple from where it came from.",
+   "how": "Makes the bubble on first use and sets the hit direction, broke flag and age as instance parameters.",
+   "why": "Players see where they were shot from and that the shield is gone.",
+   "change": "Shader is walker_shield.gdshader."
+  },
+  "func _shield_step": {
+   "hash": "23142d6fb84e",
+   "role": "Ages the shield's shimmer and hides it once done.",
+   "how": "Advances `age` over `SHIELD_SHOW`.",
+   "why": "Visible only briefly; hidden it costs nothing.",
+   "change": "Called every frame from `_process`."
+  },
+  "var _shield_mesh": {
+   "hash": "2e83148b75fd",
+   "role": "Shared sphere and material for the shield bubble.",
+   "change": "Warmed by CosmosWarm."
+  },
+  "func shield_mesh": {
+   "hash": "335d13f7b2a4",
+   "role": "The shared shield sphere.",
+   "how": "Made once.",
+   "why": "Shared and warmed at the title.",
+   "change": "Scaled per walker, so keep it a unit sphere."
+  },
+  "func shield_mat": {
+   "hash": "21ed2b5ecf55",
+   "role": "The shared shield material.",
+   "how": "Made once.",
+   "why": "Per-hit data goes in instance parameters, so one is enough.",
+   "change": "Shader: walker_shield.gdshader."
+  },
+  "func _headless": {
+   "hash": "dd897d06a4a5",
+   "role": "Whether there's no display (tests).",
+   "how": "Checks the display server's name.",
+   "why": "Skips sound, effects and instance parameters headless.",
+   "change": "Use it to guard anything visual or audible."
+  },
+  "func revive": {
+   "hash": "0d655d3ab4a9",
+   "role": "Back on your feet at a spot, whole.",
+   "how": "Resets health, shield, velocity and clip.",
+   "why": "Called by Cosmos after you're downed.",
+   "change": "Cosmos picks the spot (cw_life.gd)."
+  },
+  "func height_above_ground": {
+   "hash": "3f3feee11b09",
+   "role": "How high your feet are above the floor below.",
+   "how": "Deck: above its floor; else above `floor_at`.",
+   "why": "For the HUD, jet dust and tests.",
+   "change": "Follows `floor_at`."
+  }
+ }
+}

@@ -1,0 +1,28 @@
+{
+ "file": {
+  "role": "Meshes the ground where it has been dug or carved (pits, tunnels, caves, overhangs) as voxels, one 8 m chunk at a time. CosmosVoxels keeps the chunks round you and calls `mesh_chunk` on workers; it uses PlanetShape's heights and carves. Morpheas shows it as the \"Dug ground\" entry.",
+  "principles": "- Only round the carves: away from them the heightfield draws the ground, and the terrain shader hides the heightfield inside them, so the two meet at the rims.\n- Surface nets: one vertex per voxel the surface crosses, one quad per crossed edge - smooth, all quads, cheap.\n- Pure arrays on a worker; drawn with the planet's own terrain material so dug walls match the ground.\n- The same carve maths (PlanetShape.carve) as the walker and the shader, so what you see is what you collide with.",
+  "change": "- Resolution: `VOXEL` and `N` (keep `CHUNK` = `N` x `VOXEL`); finer voxels cost cubically more.\n- How carves cut (crumble, dungeon boxes): PlanetShape.carve, not here.\n- `RIM` decides how far past a carve dug ground is drawn - too small leaves gaps at the rim, too big doubles the ground.\n- See it in Morpheas (\"Dug ground\") or dig in a game; CosmosVoxels re-exports these constants."
+ },
+ "blocks": {
+  "const CHUNK": {
+   "hash": "e073ebcba137",
+   "role": "The voxel grid: chunk size (m), voxel size (m), voxels a side, and `RIM` - how close to a carve a quad must be to be drawn.",
+   "change": "`CHUNK` must equal `N` x `VOXEL`. CosmosVoxels reuses all four, so they change for the game too; a smaller `VOXEL` means more detail but far more work per chunk."
+  },
+  "func build": {
+   "hash": "0cd021d297ae",
+   "role": "Morpheas's entry point: one chunk of a shape's carved ground at a corner.",
+   "how": "Gathers the carves near the chunk's centre with `shape.digs_near` and calls `mesh_chunk`.",
+   "why": "Lets Morpheas show dug ground with the very mesher the game uses.",
+   "change": "Keep the reach (`CHUNK + 1`) in step with what CosmosVoxels passes, or Morpheas shows different rims."
+  },
+  "func mesh_chunk": {
+   "hash": "6f2e69faad2c",
+   "role": "Builds one chunk's mesh arrays from the ground's heights and the carves near it; [] if nothing is drawn.",
+   "how": "Samples ground heights on a small grid on the chunk's tangent plane (bilinear between) and the carved density at every voxel corner, one voxel beyond the chunk for seams. Then surface nets: a vertex in each crossed cell at the mean of its edge crossings, its normal from the density's slope, and a quad across each crossed edge the chunk owns, kept only near a carve and wound to face the air.",
+   "why": "A local height grid avoids a costly height lookup per voxel. Owning only its own edges and sampling one voxel past the border make neighbouring chunks meet without gaps or doubles.",
+   "change": "Runs on a worker: only arrays, no nodes. UV.x carries height over the radius and UV.y = 1 marks dug ground (terrain.gdshader shows vein ore there) - keep them for the shader."
+  }
+ }
+}

@@ -1,0 +1,182 @@
+{
+ "file": {
+  "role": "The look of a station's port: the great hall under the landing platform, the concourse and the furnished rooms (services, bar, harbour office, lounge, stores), all one mesh in the empire's interior style. CosmosHangar calls `plan` for the layout, runs `make` on a worker, then walks, staffs and lights what it gets; Morpheas's \"Station ports\" entry calls `build`.",
+  "principles": "- Two halves: `plan`/`layout` - plain numbers (rooms, walkable rects, terminals) on the main thread; `make` - the mesh on a worker, which also records furniture footprints, camera solids, seats, lamps and people's spots as it builds.\n- Whatever is built records its own collision (`_solid`, `_furn`, `_blocks`), so the walls you see are the walls you hit.\n- One EmpireKit.Mesher, zones instead of materials (`MAIN`, `GOLD`, `LAMP`...): the empire's colours come from its single shader.",
+  "change": "- Sizes are the consts at the top and the Port's `xi/xa/xb/xr` lines; CosmosHangar re-exports the consts.\n- CosmosHangar holds the very same arrays (`_walk`, `_blocks`, `seats`...) by reference before `make` fills them - never replace an array, only append.\n- A new room kind: add it to `KINDS` and `ROOM_NAMES`, a builder function, and a branch in `make`.\n- Look at it in Morpheas (Station ports) and walk a port in the game; run `fps_test.py 3d` after adding much geometry."
+ },
+ "blocks": {
+  "const HALL_H": {
+   "hash": "ae38fd0ebd4b",
+   "role": "The port's dimensions and contents: hall height (from CosmosStation), room ceiling, concourse depth, room width, the terminals (label, Station Menu tab, room), the rooms' kinds outward from the middle, and their names.",
+   "change": "A terminal's tab number must match StationMenu.TABS. `KINDS[0]` must stay \"services\" - the terminals assume one services hall. `HALL_H` follows CosmosStation's port floor and ceiling; change those, not this."
+  },
+  "func build": {
+   "hash": "38629fcf5ca0",
+   "role": "Morpheas's entry point: a port's layout and mesh in one call.",
+   "how": "Reads the empire, platform size and lift holes from `params` (with defaults), calls `plan` then `make`.",
+   "why": "The game splits these across threads; Morpheas wants both at once on any thread.",
+   "change": "New parameters for the preview go into `params` here; keep the game's path (`plan` + `make`) the same."
+  },
+  "func plan": {
+   "hash": "3c7bc36af831",
+   "role": "Makes a Port and works out its layout for a platform of half-depth `H`, half-width `W`.",
+   "how": "Sets the walls' x positions from `H` and CosmosStation's inset and room depth, then calls `layout`.",
+   "why": "Cheap and on the main thread, so CosmosHangar can place you and its people before the mesh is ready.",
+   "change": "Wall positions: `PORT_INSET` and `PORT_ROOMS` in CosmosStation, and `CONC` here."
+  },
+  "class Port": {
+   "hash": "e4d45a6593cc",
+   "role": "One port: its walls' positions, rooms, terminals, and everything the game needs to walk, collide, sit, light and populate it, plus its mesh.",
+   "how": "Plain arrays and numbers filled by `layout` and `make`; the hangar reads them directly.",
+   "why": "Keeping layout and look in one object means the mesh and the walkable spaces can't disagree.",
+   "change": "Field layouts (e.g. `_walk` rects [x0, z0, x1, z1, ceiling]) are read by CosmosHangar - change both sides together."
+  },
+  "Port.func layout": {
+   "hash": "c74a5cc54b27",
+   "role": "Divides the port into rooms and sets where you can walk and where the terminals stand.",
+   "how": "Splits the width into at least four rooms, gives kinds from the middle outward (services first), adds walkable rects for the hall, concourse, rooms and doorways, then places each terminal by its room (services along both side walls, missions in the office, salvage in the stores, the workshop in the hall by the door nearest the middle).",
+   "why": "The services hall in the middle keeps the menus close to where you arrive.",
+   "change": "Terminal entries are [label, tab, where you stand, yaw, terminal foot]; you stand 1.6 m in front. Walkable rects overlap at doors on purpose - keep that when moving walls."
+  },
+  "Port.func doors_a": {
+   "hash": "bca51d13b953",
+   "role": "Where the doors from the hall to the concourse are, along z.",
+   "how": "One beside every other room (and the last), offset 6 m from its door.",
+   "why": "Used by layout, walls, crates and terminals alike, so all agree on where doors are.",
+   "change": "Change the rule here only; everything else reads it."
+  },
+  "Port.func make": {
+   "hash": "f1a7fc559c4b",
+   "role": "Builds the port's mesh: hall, walls, every room's furniture and the terminals.",
+   "how": "Picks bright or iron walls by the empire's marble, then calls the builders with a seeded RNG and commits the Mesher into `mesh`.",
+   "why": "Runs on a worker (CosmosHangar's task), so building hundreds of boxes never stalls a frame; the seed keeps the same port looking the same each visit.",
+   "change": "No scene-tree or node work here - it's off the main thread. A new room kind needs a branch in the `match`."
+  },
+  "Port.func _solid": {
+   "hash": "d3e7bc714a3b",
+   "role": "Adds a box that the camera can't pass through, and optionally your feet can't either.",
+   "how": "Adds it to the mesh, to `_boxes`, and if `block` to `_blocks`.",
+   "why": "Walls are built through this, so the camera never clips them.",
+   "change": "Use it for anything big enough to hide behind."
+  },
+  "Port.func _furn": {
+   "hash": "e1d08c08a54c",
+   "role": "Adds a piece of furniture: blocks your feet but not the camera.",
+   "how": "Adds the box to the mesh and its footprint to `_blocks`.",
+   "why": "The camera may pass through low furniture without snapping in close.",
+   "change": "Trivial."
+  },
+  "Port.func _wall_z": {
+   "hash": "97de71af64a1",
+   "role": "A wall running along z with door gaps and, optionally, a band of windows.",
+   "how": "Walks along the wall between sorted gaps; each stretch is solid boxes (or solid below/above a glass band, with mullions); each gap gets a lintel, accent frame and a lit sill.",
+   "why": "Doors and windows are holes in solids, so camera and walking work without extra cases; the glass list lets CosmosHangar add the panes.",
+   "change": "Gaps are [z middle, half width, height]; `win` is (sill height, head height). Mullions every 5 m."
+  },
+  "Port.func _walls": {
+   "hash": "5fa448ef0149",
+   "role": "The hall's wall to the concourse, the concourse's wall to the rooms, partitions, ceilings, floors, panelling, lamps and benches.",
+   "how": "Two `_wall_z` calls (the first with windows onto the ships), the empire's frieze, roundel and banners on the hall side, then per room: ceiling lamp strips, floor, panelled walls, sill and a room light in `_lamps`.",
+   "why": "The rooms' `_lamps` are where CosmosHangar puts real lights, so each room is lit where it's built.",
+   "change": "Door sizes are the `[zc, 2.2, 4.6]` and `[.., 1.6, 3.4]` gaps. Banners hang 0.7 m off the wall - closer and they cut into it."
+  },
+  "Port.func _hall": {
+   "hash": "33d34bf16739",
+   "role": "The great hall: pillars in the empire's style, friezes and banners, rings of light round the lifts, overhead lamp panels, stacks of crates, a gantry crane.",
+   "how": "Columns for Athens, Ionia and the Cyclades, square piers for the rest; rings and hazard squares round each lift hole; crates scattered by the RNG but rejected near lifts, doors, the middle and anything already blocked; records the hall's and pads' spots.",
+   "why": "The hall is the first room you see off the platform; the crate rejection avoids overlapping faces (flicker) and blocked paths.",
+   "change": "Lift holes come from the station's platform. Crate count is the 60 tries; pillar spacing 16 / 18 m."
+  },
+  "Port.func _terminal": {
+   "hash": "b7aedd013607",
+   "role": "A terminal: pedestal, console, tilted main screen and two side screens.",
+   "how": "Boxes and screen panels in the terminal's own turned frame, its footprint added to `_blocks`.",
+   "why": "Each Station Menu tab has a place you walk up to.",
+   "change": "The `SCREEN` zone's panels glow in the empire shader; the last argument of `panel` offsets the screen's pattern."
+  },
+  "Port.func _plant": {
+   "hash": "f6a0c4d563cd",
+   "role": "A potted plant, blocking feet and camera.",
+   "how": "A pot, a gold rim, seven leaf cones; footprint and camera box added.",
+   "why": "Softens the rooms; the camera box stops it poking through leaves.",
+   "change": "Trivial."
+  },
+  "Port.func _room_spots": {
+   "hash": "91d789c0561f",
+   "role": "Adds spots where people stand in a room kind.",
+   "how": "Appends to `_spots[kind]`.",
+   "why": "CosmosHangar sends its staff and visitors to these.",
+   "change": "Spots are [position, facing yaw]."
+  },
+  "Port.func _services": {
+   "hash": "1a968848d6d9",
+   "role": "Furnishes the services hall: benches, the empire's emblem in the floor, plants and people's spots.",
+   "how": "Boxes, a roundel disc on a gold ring, two plants.",
+   "why": "Its terminals are placed by `layout`; this adds the rest.",
+   "change": "The roundel sits proud of the floor so it never flickers against it - keep that."
+  },
+  "Port.func _seat": {
+   "hash": "a40d76238571",
+   "role": "Records a seat someone can sit in.",
+   "how": "Stores its floor point, yaw, facing, kind (\"sit\" or \"stool\") and an empty `who`.",
+   "why": "CosmosHangar seats people (and you) by these.",
+   "change": "A new seat height needs a new kind and its pose in the people code."
+  },
+  "Port.func _chair": {
+   "hash": "75ed2e3cb931",
+   "role": "A wooden chair with a leather seat and back, facing `f`.",
+   "how": "Legs, seat, cushion, back posts and panel in a turned frame; a footprint and a seat.",
+   "why": "Used at bar tables and office desks.",
+   "change": "Seat height 0.46 m must match the sitting pose."
+  },
+  "Port.func _armchair": {
+   "hash": "9deadbb23376",
+   "role": "A deep leather armchair facing `f`.",
+   "how": "Body, cushion, arms, raked back and gold feet; a footprint and a seat.",
+   "why": "Lounge seating.",
+   "change": "Trivial."
+  },
+  "Port.func _stool": {
+   "hash": "1bd10cb755b6",
+   "role": "A bar stool with a cushion at 0.8 m.",
+   "how": "Foot, column, foot ring and cushion; a footprint and a \"stool\" seat.",
+   "why": "Along the bar counter.",
+   "change": "The 0.8 m height matches the stool sitting pose."
+  },
+  "Port.func _table": {
+   "hash": "3dd9dfed24c4",
+   "role": "A round pedestal table.",
+   "how": "Foot, column, wooden top and gold rim; footprint added.",
+   "why": "Bar and lounge tables.",
+   "change": "Trivial; `h` for low tables."
+  },
+  "Port.func _bar": {
+   "hash": "6e43834c157d",
+   "role": "Furnishes a bar: counter with stools, bottle shelves behind, tables with chairs by the windows, a bartender's spot.",
+   "how": "Boxes and cylinders; bottles' heights and colours from the seeded RNG; six stools facing the counter.",
+   "why": "The bartender spot (`_spots[\"bartender\"]`) is where CosmosHangar puts its bartender.",
+   "change": "Counter extent is `cx0`/`cx1`. Bottles are many small cylinders - add sparingly."
+  },
+  "Port.func _lounge": {
+   "hash": "eb008db49dff",
+   "role": "Furnishes a lounge: armchairs facing the windows with low tables and rugs, armchairs round tables further in, plants.",
+   "how": "Two groups along the room, positions fixed, window spots jittered by the RNG.",
+   "why": "Places to sit and look at the ships.",
+   "change": "Group positions are offsets from `xr`/`xb` and the room's ends."
+  },
+  "Port.func _offices": {
+   "hash": "b7f8825750cf",
+   "role": "Furnishes the harbour office: four desks with screens and chairs, cabinets, a big traffic display.",
+   "how": "Boxes and screen panels, each desk's screen pattern offset so they differ.",
+   "why": "The missions terminal sits here (from `layout`).",
+   "change": "Trivial positions; the display is the wall panel at `z0 + 0.48`."
+  },
+  "Port.func _stores": {
+   "hash": "657f692cc374",
+   "role": "Furnishes the stores: three racks of crates.",
+   "how": "Uprights, shelves with hazard edges, crates on 75% of slots by the RNG; each rack one footprint.",
+   "why": "The salvage terminal is here (from `layout`).",
+   "change": "Racks are fully blocked footprints - keep aisles at least a person wide when moving them."
+  }
+ }
+}

@@ -1,0 +1,28 @@
+{
+ "file": {
+  "role": "The loot pouch every fallen body drops: a lumpy leather sack tied with cord, with a bronze clasp, about 0.36 m across. CosmosLoot makes one shared mesh from `build` (after any recipe layers) and one shared material; Morpheas shows it as the \"Loot pouch\" entry.",
+  "principles": "- One mesh of one surface, shared by every pouch in the world.\n- Material kinds ride in the vertex colour's alpha (1 leather, 0.5 cord, 0 bronze), so one shader draws leather, cord and a glinting clasp.\n- A lathe: a radius/height profile spun round, wobbled so it reads as a soft sack, not a vase.",
+  "change": "- Shape: the `prof` rows in `build` ([radius, height, colour], bottom to top).\n- Colours: `LEATHER`, `CORD`, `BRONZE` - keep their alphas, the shader reads them as the kind.\n- Smoothness: `SEGS`. See it in Morpheas (\"Loot pouch\"); tests/test_recipes.gd builds it."
+ },
+ "blocks": {
+  "const SHADER": {
+   "hash": "7955059b3f9d",
+   "role": "The pouch's shader, its three colours (their alpha the material kind for the shader) and how many segments round the sack.",
+   "change": "Change the rgb freely; the alpha values must match loot.gdshader's kinds. More `SEGS` makes it rounder at the cost of vertices on every pouch."
+  },
+  "func build": {
+   "hash": "771eec6c7bdb",
+   "role": "Makes the pouch's mesh arrays: the sack and its clasp.",
+   "how": "Spins the profile round `SEGS` times, wobbling the radius (and ruffling the mouth) so it looks soft and lumpy, flattened a little front to back. Normals come from neighbours along and round the profile; a small bronze box sits on the cord at the front. Finally every triangle is turned to face outward.",
+   "why": "Building arrays (not a mesh) lets CosmosLoot pass them through recipe layers before making the one shared mesh; the outward pass avoids invisible faces from mixed windings.",
+   "change": "Safe on any thread. If you add rows, rows 8+ get the mouth ruffle and the clasp's height (0.254) sits on the cord rows - move them together."
+  },
+  "func material": {
+   "hash": "14c9014494eb",
+   "role": "Makes the pouch material from its shader.",
+   "how": "A new ShaderMaterial on loot.gdshader; everything else comes from vertex colours.",
+   "why": "CosmosLoot makes it once and shares it, so all pouches draw with one material.",
+   "change": "Per-world or per-loot tints would go here as uniforms; CosmosLoot caches the result, so a change needs a fresh run or reload."
+  }
+ }
+}

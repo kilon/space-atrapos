@@ -1,0 +1,377 @@
+{
+ "file": {
+  "role": "Joins Morpheas (the code-driven asset viewer) and ECurves (the modeller): ECurves is built inside Morpheas's one viewport, its header, toolbar and panels moved into Morpheas's, and the generator's build is shown as the scene's base beside your own modelled layer. Also makes the browser's Generated tab. Morpheas owns one instance (`Morpheas.model`).",
+  "principles": "- One viewport, two focuses: \"code\" (the generator, its code and inspector) or \"model\" (ECurves' tools); `set_stage` switches.\n- The base (meta `morpheas_part`) is the generator's and is replaced on every rebuild; the layer is yours and stays.\n- What you did to base parts (hidden, moved, re-materialed, taken) is recorded by path and key and put back after each rebuild, matched to the new parts by `Recipes.match_paths`.\n- Taking a base part into the layer copies it; making it an ECurve object is lossy (plain meshes) and runs in the background.",
+  "change": "- Names in the Generated tab come from adapters (morpheas_adapters*.gd); `INSIDES`, `NOT_GENERATED`, `INTERIORS` and `EMP_TABS` decide what is listed and how.\n- Keep the meta names (`BASE_META`, `PART_META`, `LAYER_META`) stable: saved models and recipes store them.\n- ECurves' private members (`_header`, `_toolbar`, `_note`, `_fill_parts`, `_do`) are used here - renaming them in the mesh_editor chain breaks this file.\n- Check with tests/test_morpheas.gd."
+ },
+ "blocks": {
+  "const MeshEditorScript": {
+   "hash": "a8dec57c062e",
+   "role": "Morpheas-wide constants: the ECurves script, the browser's icons per category, the conversion size limit, and the meta names that mark base, part and layer.",
+   "change": "A new generator category needs an icon in `CAT_ICONS` (else Morpheas's own shows). `CONVERT_MAX_TRIS` guards against conversions that take minutes; the meta names are stored in saved models - don't rename them."
+  },
+  "signal base_changed": {
+   "hash": "456ee7a256f5",
+   "role": "Announces that a new build's base is in the scene (after the layer's edits were put back).",
+   "how": "Emitted at the end of `after_rebuild` with the base collection.",
+   "why": "A hook for anything that must react to a fresh base; nothing in the game connects to it at present.",
+   "change": "Emit it last, after the base is final, so listeners see the restored state."
+  },
+  "var m": {
+   "hash": "8f304d52789e",
+   "role": "The links: `m` is Morpheas, `ed` the hosted MeshEditor (ECurves), `stage` the current focus, and the Generated tab's widgets and filters (search, category, empire).",
+   "change": "`stage` is set only through `set_stage`, which also opens and closes panels. The filters are read by `fill_gens`."
+  },
+  "const EMP_TABS": {
+   "hash": "b35637fa3c04",
+   "role": "The Generated tab's empire subtabs in order ([id, title]), and the private state: ECurves' muted note, panels modelling closed, and a rebuild's kept state.",
+   "change": "A new empire needs a tab here (its id as in Galaxy.EMPIRES). \"\" is the independents, \"common\" assets no empire has."
+  },
+  "var _quiet_note": {
+   "hash": "e61a8026b49f",
+   "role": "Internal state: a hidden label that swallows ECurves' notes while the code is in focus, the panels modelling folded away (`_folded`), and `_keep`.",
+   "change": "`_folded` remembers only the panels modelling closed, so it never reopens one you closed yourself. `_keep` is unused by the current code."
+  },
+  "func make": {
+   "hash": "a53986e71d37",
+   "role": "Builds ECurves inside Morpheas's viewport panel, embedded and hosted.",
+   "how": "Creates the MeshEditor with `embedded` and `host` set, adds it to the container, and gives it a hidden note label. If ECurves is freed on its own, Morpheas is freed too.",
+   "why": "One viewport for both code and modelling; freeing together stops a test leaving Morpheas running.",
+   "change": "Call once with a container already in the tree. Settings the MeshEditor needs before `_ready` go before `add_child`."
+  },
+  "func take_header": {
+   "hash": "dee96b2e31ce",
+   "role": "Moves ECurves' file actions (new, import, save, variants, undo, redo) into Morpheas's header.",
+   "how": "Reparents every child but labels and the docs button, makes them compact icons, frees the old header and points `ed._header` at the new one.",
+   "why": "One header for the whole screen; ECurves keeps adding to `_header`, so it must point at the new home.",
+   "change": "Buttons that should stay Morpheas's own are skipped here (the docs button is matched by its icon)."
+  },
+  "func detach": {
+   "hash": "755c4e22bc15",
+   "role": "Takes a piece of ECurves (its browser, its side panel) out of its screen so Morpheas can place it in a panel.",
+   "how": "Removes it from its parent and sets it to expand.",
+   "why": "Morpheas lays out ECurves' parts in its own panels.",
+   "change": "Called by Morpheas for `_left_panel` and `_right_panel`."
+  },
+  "func take_toolbar": {
+   "hash": "43fc072042b7",
+   "role": "Moves ECurves' toolbar into the viewport panel's row, as one row of small icons.",
+   "how": "Reparents the toolbar and compacts each button, drop-down and spin box.",
+   "why": "Keeps the viewport large: the tools fit on one row.",
+   "change": "Sizes are 28 px buttons, 64 px fields - keep text at 14 px or more (the font rule)."
+  },
+  "const NOT_TYPES": {
+   "hash": "bf3d8cd7a632",
+   "role": "Rules for the Generated tab: which knobs aren't a type (`NOT_TYPES`), values not listed (`NOT_ENTRIES`), each generator's insides (`INSIDES`), generators not listed (`NOT_GENERATED`), and interiors shown from inside (`INTERIORS`).",
+   "change": "A new generator with an interior: add it to `INSIDES` ([interior generator, knob its value goes to]) and the interior to `NOT_GENERATED` and `INTERIORS`."
+  },
+  "func whose": {
+   "hash": "a69b00aed4fe",
+   "role": "An empire's adjective for asset names (\"Minoan\", \"Independent\").",
+   "how": "Reads `short` from Galaxy.EMPIRES.",
+   "why": "Names in the browser read naturally.",
+   "change": "Comes from Galaxy's data; change it there."
+  },
+  "func asset_name": {
+   "hash": "c872fe93684c",
+   "role": "An asset's display name: empire, what it is, its type or size - or \"... inside\" for an interior.",
+   "how": "Starts from the adapter's label (dropping \"Empire \"), adds the type knob's value, prefixes the empire's adjective and capitalises.",
+   "why": "The same naming is used in the list and for what the viewport shows (`current_name`), so they always match.",
+   "change": "Adapter labels drive it: rename there rather than special-casing here."
+  },
+  "func current_name": {
+   "hash": "9d1b26006e0e",
+   "role": "The name of what the viewport shows now.",
+   "how": "Finds the adapter, maps an interior to its owning asset, takes the type knob's value and the empire, then `asset_name`.",
+   "why": "Morpheas titles the view with it.",
+   "change": "Keep it in step with `entries`' naming."
+  },
+  "func _inside_set": {
+   "hash": "aa3a7633111c",
+   "role": "An entry's knob settings, with the cutaway off for interiors.",
+   "how": "Sets `cutaway` false when the id is in `INTERIORS`.",
+   "why": "Interiors are previewed from inside, so they need their ceilings.",
+   "change": "Driven by `INTERIORS`."
+  },
+  "func type_knob": {
+   "hash": "88432add1fe2",
+   "role": "Finds the knob that picks what a generator makes (its type or size).",
+   "how": "The first parameter with a list of choices that isn't a pose, view, look or cutaway.",
+   "why": "Each of its values becomes an entry in the Generated tab.",
+   "change": "Put the type knob first among list knobs in an adapter, or add the other to `NOT_TYPES`."
+  },
+  "func entries": {
+   "hash": "8c6d6ba20514",
+   "role": "Everything the Generated tab lists: one entry per generator, type value and empire, each followed by its insides.",
+   "how": "Loops adapters (minus `NOT_GENERATED`), their type values and their empires, building {id, set, emp, label, cat, about, inside, source}.",
+   "why": "Double-clicking an entry calls `Morpheas.select` with its id, knob settings and empire - this is the browser's whole data.",
+   "change": "New generators appear automatically once in the adapters. Morpheas and tests read these keys - keep them."
+  },
+  "func build_gen_tab": {
+   "hash": "6ad579f08bd7",
+   "role": "Builds the browser's Generated tab: search, empire subtabs, category drop-down, and the list.",
+   "how": "Makes the controls, wires each to `fill_gens`, double-click to `m.select`, and adds the box as a left tab in ECurves.",
+   "why": "The way to find and open every code-made asset.",
+   "change": "Node names (`FindGenerator`, `EmpireTabs`, `GeneratorList`) are found by tests and Morpheas - keep them."
+  },
+  "func _static_tab": {
+   "hash": "6577283260ab",
+   "role": "Renames ECurves' models tab as Morpheas's Static tab (assets not made by code).",
+   "how": "Rewrites its tooltip and the filter's placeholder.",
+   "why": "Morpheas calls code-made assets Generated and the rest Static.",
+   "change": "Only words; the tab itself is ECurves'."
+  },
+  "func list_view": {
+   "hash": "9e14c66f6a72",
+   "role": "Switches the Generated list between icons and details, as the Static list is.",
+   "how": "Sets the ItemList's icon mode, sizes and line count, then refills.",
+   "why": "Both tabs follow ECurves' one view setting.",
+   "change": "Icon sizes and column width here; `_wrapped` matches the 128 px column."
+  },
+  "func fill_gens": {
+   "hash": "bb5e130a67d7",
+   "role": "Fills the Generated list for the current empire, category and search words.",
+   "how": "Filters `entries`, updates the category counts, adds each match with an icon, tooltip and colour (green yours, blue an inside), and selects the one shown now.",
+   "why": "Called on every filter change and when the view changes.",
+   "change": "Search matches label, category and source file; add fields to `hay` to search more."
+  },
+  "func _wrapped": {
+   "hash": "61a641a4111d",
+   "role": "Breaks a name into lines at spaces.",
+   "how": "Greedy wrapping at about `n` characters.",
+   "why": "The ItemList's own wrapping cuts words in two in the icons view.",
+   "change": "`n` should match the icon column's width."
+  },
+  "func is_current": {
+   "hash": "a167df9ba878",
+   "role": "Whether an entry is what the viewport shows now.",
+   "how": "Compares generator id, empire and every knob in the entry's set.",
+   "why": "`fill_gens` selects and scrolls to that row.",
+   "change": "Keep in step with what `entries` puts in `set`."
+  },
+  "func _gen_cats_bar": {
+   "hash": "993928ecb5f3",
+   "role": "Fills the category drop-down with counts for the current list.",
+   "how": "Counts entries per category in order, resets to All if the current category is gone.",
+   "why": "Shows what's in each category for the chosen empire.",
+   "change": "Uses EditorIcons.fill_drop's item format [id, text, disabled, tip]."
+  },
+  "func set_stage": {
+   "hash": "192fcd2c5b25",
+   "role": "Switches the focus between the generator (\"code\") and modelling (\"model\").",
+   "how": "Routes ECurves' notes to Morpheas's note or the hidden one, picks the Tools tab, closes the code and dock panels for modelling and reopens only those it closed.",
+   "why": "One screen serves two jobs; tidying panels gives modelling room without losing your layout.",
+   "change": "Panels to fold go in the `[\"code\", \"dock\"]` list. Always switch through here so `_folded` stays right."
+  },
+  "func shown_tools": {
+   "hash": "58c95b36d379",
+   "role": "Shows the generator's controls (seed, reroll, empire, knobs, make editable) only while the scene is the generator's; otherwise \"Add the generator\".",
+   "how": "Looks the controls up by node name and toggles their visibility.",
+   "why": "Those controls would act on nothing in a model of your own.",
+   "change": "New generator-only controls: add their node names to the list."
+  },
+  "func open_model": {
+   "hash": "45047039a3e9",
+   "role": "Opens a model file for modelling (from the browser, F6 or the Mod Editor).",
+   "how": "Switches to the model stage and asks ECurves to open the file.",
+   "why": "The entry point for editing models rather than generators.",
+   "change": "An empty path just switches focus."
+  },
+  "func is_base": {
+   "hash": "f7a7473761ae",
+   "role": "Whether a node was made by the generator.",
+   "how": "Checks for `PART_META`.",
+   "why": "Base and layer are told apart everywhere by this.",
+   "change": "MorpheasView must set the meta on every part it adds."
+  },
+  "func base_root": {
+   "hash": "6873a9e542db",
+   "role": "The scene's base collection, or null.",
+   "how": "The model's child carrying `BASE_META` that isn't being freed.",
+   "why": "Every base query starts here.",
+   "change": "There is at most one base per scene."
+  },
+  "func base_info": {
+   "hash": "af0d7e24773b",
+   "role": "What the base was built from: generator, label, source, seed, empire, knobs.",
+   "how": "The base collection's `BASE_META`.",
+   "why": "Saved with the model, so a reopened model knows its generator.",
+   "change": "Written by `_adopt` from `info_now`."
+  },
+  "func base_parts": {
+   "hash": "2e0d83370691",
+   "role": "The generator's parts in the scene.",
+   "how": "Filters ECurves' parts by `is_base`.",
+   "why": "Used for conversion and linking curves.",
+   "change": "Use `layer_parts` for your own."
+  },
+  "func layer_parts": {
+   "hash": "f750e05fd93e",
+   "role": "Your parts: everything in the scene that isn't the generator's.",
+   "how": "Filters ECurves' parts by not `is_base`.",
+   "why": "Recipes and saving treat the layer as yours.",
+   "change": "Keep in step with `is_base`."
+  },
+  "func layer_info": {
+   "hash": "0646d0e05d51",
+   "role": "The scene's record of what you did to the base (taken, hidden, moved, materials, curve edits, keys), created if missing.",
+   "how": "Stored as meta on the model so it saves with it; refreshed with your current curve edits each time.",
+   "why": "Lets your changes to generated parts survive rebuilds, rerolls and code edits.",
+   "change": "New kinds of base edits need a key here, recording in `record_layer` and restoring in `after_rebuild`."
+  },
+  "func link_ecurves": {
+   "hash": "2ef535af98ec",
+   "role": "Makes the build's ECurve curves editable in ECurves, as if they were your own objects.",
+   "how": "For each base part with an `ECurveKit.META` record, copies its curves into ECurves with fresh ids and a `gen` tag, adds a hidden axis line for revolves, and sets the part's `curve_solid` recipe.",
+   "why": "You can drag a generated shape's edges; the edits are then fed back into the generator's next build.",
+   "change": "The `gen` tag (\"part/curve\") is how edits are matched - keep it stable. `unlink_ecurves` must undo everything this adds."
+  },
+  "func unlink_ecurves": {
+   "hash": "4cb6287278f2",
+   "role": "Before a new build, saves your edits to the generated curves and removes them from ECurves.",
+   "how": "`layer_info` stores the edits, then `_drop_gen_curves`.",
+   "why": "The next build remakes the curves with your edits already applied.",
+   "change": "Called by Morpheas before a rebuild."
+  },
+  "func _drop_gen_curves": {
+   "hash": "6566d131c7b7",
+   "role": "Removes every generator-tagged curve from ECurves' scene.",
+   "how": "Keeps only curves without `gen` and clears the selection if any went.",
+   "why": "Stale generated curves would sit on top of the new build.",
+   "change": "Only curves with `gen` are removed - your own are safe."
+  },
+  "func _keep_curve_edits": {
+   "hash": "6353f333e730",
+   "role": "Records which generated curves you've moved, into the layer record and the asset's edits.",
+   "how": "Compares each `gen` curve's points with its `orig`; changed ones go to `li.curves` and, unpacked, to `ECurveKit.set_edits` for this generator.",
+   "why": "The generator applies these edits on its next build, so your shape changes are part of the asset.",
+   "change": "Edits are keyed per generator id; a renamed part or curve loses its edits."
+  },
+  "func scene_is_gen": {
+   "hash": "3e92d57e8c16",
+   "role": "Whether the open scene belongs to the generator picked now.",
+   "how": "Compares the base's recorded adapter with Morpheas's.",
+   "why": "Decides whether to build into this scene or start a new one, and which tools to show.",
+   "change": "Relies on `BASE_META.adapter`."
+  },
+  "func info_now": {
+   "hash": "df5d19c20182",
+   "role": "The base info for the generator as it's set now.",
+   "how": "Copies Morpheas's adapter, seed, empire and knobs.",
+   "why": "Stored on the base so the scene remembers what made it.",
+   "change": "Add a field here if a build depends on more settings."
+  },
+  "func open_generator": {
+   "hash": "bf6edc0cded4",
+   "role": "When a generator is picked, decides which scene it builds into.",
+   "how": "Its own scene: adopt it. An untouched new model: use it. Otherwise ask to save (`ed.guard`), start a new model and adopt.",
+   "why": "Picking a generator never throws away unsaved work.",
+   "change": "Called from `Morpheas.select`."
+  },
+  "func _adopt": {
+   "hash": "11af6502d95c",
+   "role": "Puts the view's base collection into the open model (taking over a saved one if given).",
+   "how": "Swaps the view's root for the scene's own collection if needed, stamps the base info, places it, refreshes tools.",
+   "why": "A reopened model's stored parts become the base a rebuild replaces.",
+   "change": "Frees an unparented old root to avoid leaks."
+  },
+  "func generate_into": {
+   "hash": "38ad6fbe51d1",
+   "role": "Adds the generator's build to the model you have open, as its base from now on.",
+   "how": "Stamps the base info, adopts, switches to code and requests a build.",
+   "why": "Lets you start your own model from a generated one, keeping your solids across rebuilds.",
+   "change": "The \"Add the generator\" button calls it."
+  },
+  "func before_rebuild": {
+   "hash": "031da0f75f90",
+   "role": "Prepares for a new build: updates the base info and records your edits to the base.",
+   "how": "`info_now` then `record_layer`.",
+   "why": "So the coming rebuild can put your changes back.",
+   "change": "Called by Morpheas before replacing the base."
+  },
+  "func record_layer": {
+   "hash": "ebb36742c3e8",
+   "role": "Writes down what you've done to the base parts: hidden, moved, materials - and their keys.",
+   "how": "Walks base parts: hidden ones by path, moves as the change on top of `morpheas_xf`, materials if not the generator's; stores keys for matching; keeps records the last build couldn't match.",
+   "why": "A rebuild replaces every base node; without this your changes would vanish.",
+   "change": "Skipped for saved copies, an empty base or when the layer is off. The inspector's live material copies are not yours - skipped."
+  },
+  "func _key": {
+   "hash": "77e993a42df4",
+   "role": "A base part's identity for matching across builds.",
+   "how": "Recipes.key_of from its path, surface and material kind.",
+   "why": "Paths change when a build changes; keys let edits find the same part.",
+   "change": "Metas `morpheas_surface` and `morpheas_mat_key` are set by MorpheasView."
+  },
+  "func record_keys": {
+   "hash": "5a74671e6267",
+   "role": "Fills in missing keys for every recorded path, before saving.",
+   "how": "Looks each recorded path up and adds its key.",
+   "why": "A saved model can then match its edits even if the build changes later.",
+   "change": "Called by MorpheasRecipe when saving."
+  },
+  "func after_rebuild": {
+   "hash": "05c1f6209429",
+   "role": "Puts your changes back on a fresh build: hidden and taken parts hidden, moves reapplied, materials restored.",
+   "how": "Links curves, notes each part's generator transform and material, matches recorded paths to the new parts (`Recipes.match_paths`), applies the edits, and lists unmatched records in `recipe.unmatched` (kept for a later build).",
+   "why": "The base can change under you (reroll, code edit); matching by key keeps your edits on the right parts.",
+   "change": "Mirror any new record kind of `record_layer` here. Ends with `base_changed`."
+  },
+  "func make_editable": {
+   "hash": "9c7f909a1349",
+   "role": "Turns base parts into ECurve objects in your layer, to edit with ECurves' tools (the toolbar's Make editable).",
+   "how": "Picks the given, selected or visible base parts, refuses during a build or over `CONVERT_MAX_TRIS`, then `take_into_layer(..., true)`.",
+   "why": "Generated meshes carry shaders and data ECurves can't edit; a converted copy can be.",
+   "change": "Lossy: per-instance data, skins and custom channels are dropped. Raise the limit only if conversion gets faster."
+  },
+  "func take_into_layer": {
+   "hash": "5e09c413a72a",
+   "role": "Copies base parts into your layer and hides the originals, as one undo step.",
+   "how": "Makes a MeshInstance3D per part (a full copy, or plain meshes for conversion), and an undoable action adds them, hides the sources and notes them as taken; with `solids` ECurves converts them in the background.",
+   "why": "An edit to a generated part's geometry must become yours, or the next rebuild would undo it.",
+   "change": "`taken` paths are restored hidden by `after_rebuild`. The undo step is dropped by a rebuild."
+  },
+  "func to_ecurves": {
+   "hash": "4dfd55745f5c",
+   "role": "The old name of `make_editable`.",
+   "how": "Calls it.",
+   "why": "Kept for old callers; nothing in the game calls it now.",
+   "change": "Use `make_editable` in new code."
+  },
+  "func _as_array_mesh": {
+   "hash": "d0d350bf5b49",
+   "role": "A primitive mesh copied as an ArrayMesh.",
+   "how": "Copies every surface's arrays and material.",
+   "why": "ECurves' tools read mesh arrays; primitives (BoxMesh etc.) don't hold any.",
+   "change": "Keeps all arrays; use `_copy_meshes` for a plain copy."
+  },
+  "func _tris": {
+   "hash": "decc29c428fa",
+   "role": "A mesh's triangle count.",
+   "how": "Sums MorpheasView's per-surface stats.",
+   "why": "Checks the conversion limit.",
+   "change": "Keep in step with MorpheasView.mesh_surface_stats."
+  },
+  "func _copy_meshes": {
+   "hash": "d8138ef5ee48",
+   "role": "Plain copies of meshes for conversion: positions, normals, UVs and colours, with materials.",
+   "how": "Copies triangle surfaces only, nulling tangents, UV2, custom channels and bone data.",
+   "why": "ECurve objects are plain geometry; generator data would confuse the converter.",
+   "change": "Returns [[ArrayMesh, transform, name]]; non-triangle surfaces are skipped."
+  },
+  "func poll": {
+   "hash": "e3d767e1e8e3",
+   "role": "Morpheas's per-frame call - nothing to do now.",
+   "how": "Empty.",
+   "why": "Kept so Morpheas's frame loop needn't change if waiting work comes back.",
+   "change": "Anything added here runs every frame - keep it cheap."
+  },
+  "func stop": {
+   "hash": "3f326af9e871",
+   "role": "Morpheas's shutdown call - nothing to wait for now.",
+   "how": "Empty.",
+   "why": "Kept for symmetry with `poll`.",
+   "change": "If background work is added, wait for it here."
+  }
+ }
+}

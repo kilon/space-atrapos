@@ -1,0 +1,427 @@
+{
+ "file": {
+  "role": "Lays even, flow-following quads over one big curved face of an ECurve object - the faces with holes and few corners that edge_net's patch templates can't lay out. edge_net's grid fill (`_fill_kept_face` in net_fill.gd) calls `fill_face` with the face's triangles and its rim's samples, and stitches the quads back into the model.",
+  "principles": "- Four stages: an even helper triangle mesh on the face, a smooth direction field (4 ways, mod 90 degrees), a lattice-position field, then extraction into quads.\n- The rim is sacred: the output's rim is exactly the given samples, so neighbouring faces still meet watertight.\n- Every local change (split, flip, collapse, move) is taken only if it makes nothing worse, so a messy face's folds don't block the work.\n- Static, pure maths on packed arrays: safe on a worker; `why` and `stats` say what happened.",
+  "change": "- The tuning lives in the statics at the top (`H_RATIO`, `MERGE`, `PAIR_MIN`, the sweep counts); tools/topo_bench.gd sets them as `FR.<name>=value` to compare layouts.\n- Set `trace` (or FR_TRACE for topo_bench) to print each stage's time and its thin triangles.\n- Keep the output format (`pts`, `faces` with negative rim-sample ids) - net_fill.gd caches and remaps it.\n- tests/test_field_remesh.gd checks domes, holes, a messy face, rim order and speed."
+ },
+ "blocks": {
+  "var H_RATIO": {
+   "hash": "df654339f4cf",
+   "role": "The knobs and the report: helper-mesh spacing (`H_RATIO`), when two points are one (`MERGE`), the worst quad allowed (`PAIR_MIN`), field smoothing sweeps; then `why` (the reason for an empty result), `stats` (ms a stage) and `trace`.",
+   "change": "Static vars, not consts, so topo_bench and tests can tune them at run time - they are shared by every caller and thread, so set them before a run, not during. Smaller `H_RATIO` = finer helper mesh, better fields, slower."
+  },
+  "func fill_face": {
+   "hash": "1d2051d83cdf",
+   "role": "The entry point: one face's triangles plus its rim samples in, field-aligned quads (and a few triangles) out, or {} with `why` set.",
+   "how": "Builds the helper mesh (`HM.from_face`), puts the rim samples in, drops other rim points, refines and remeshes, then runs the graph, orientation and position fields, extraction, tidying, pairing, pole removal and relaxation, timing each stage via `lap`.",
+   "why": "One call that either succeeds cleanly or says why, so edge_net can fall back to the face's old triangles (or a small flat fill) without breaking the model.",
+   "change": "Insert a new stage between two `lap.call`s so it gets timed. `own_rim` is how edge_net calls it (rim points kept by id, others split in); the `loops` form is what the tests use, and only that form is `validate`d."
+  },
+  "class Surf": {
+   "hash": "047f785b4158",
+   "role": "The face's original surface, kept to project the helper mesh's points back onto it as they move.",
+   "how": "Stores the points, triangles, each triangle's neighbours across its sides (`TN`) and smoothed normals, so walks from triangle to triangle are cheap.",
+   "why": "Every move in remeshing and extraction must stay on the real face, or the quads would drift off the model's shape.",
+   "change": "Read-only after `build`; HM points into it with `home` triangles. Keep it free of the helper mesh's edits."
+  },
+  "Surf.func build": {
+   "hash": "cbca2dd6d54e",
+   "role": "Prepares the surface: adjacency across sides, each point's triangles, and normals smoothed over a few rings.",
+   "how": "Accumulates face normals at the points, pairs triangle sides through a dictionary for `TN`, then 4 rounds of blending each normal with its neighbours, weighted down to zero at distance `scale`.",
+   "why": "Raw normals on a messy face flip around folds and slivers; smoothing within `scale` steadies them while keeping a coarse face's real bends.",
+   "change": "More rounds or a bigger `scale` = smoother normals but rounder corners; `validate` builds one too, with the samples' spacing as scale."
+  },
+  "Surf.func project": {
+   "hash": "b21f85714555",
+   "role": "Puts a point back on the surface along a direction (usually the normal), returning [point, normal, triangle].",
+   "how": "Walks from the `hint` triangle: intersects the line with the triangle's plane, checks the barycentric weights, and steps across the side with the most negative weight until inside; falls back to `nearest`.",
+   "why": "The nearest point would pile whole regions onto one corner of a bent surface; projecting along the normal spreads them evenly.",
+   "change": "Always pass a good `hint` (a point's `home`): the walk is capped at 200 steps. Changing the tolerance affects which triangle wins on shared sides."
+  },
+  "Surf.func nearest": {
+   "hash": "7d273c89332a",
+   "role": "The fallback projection: the surface's nearest point to p.",
+   "how": "Hill-climbs across neighbouring triangles while the distance drops (using `FieldRemeshMath.cpt`), then checks every triangle round the final one's corners.",
+   "why": "A point off the face's rim or a walk that won't settle still needs a place on the surface; the corner check catches nearest points across a vertex, not a side.",
+   "change": "A local search: a bad `hint` can find a local minimum. Raise the 64-step cap only if big faces show stuck points."
+  },
+  "Surf.func _at": {
+   "hash": "cd3cc85a4239",
+   "role": "The point at barycentric weights `w` in triangle `ti`.",
+   "how": "Weights the triangle's three corners.",
+   "why": "Shared by `project` and `nearest` to turn weights into positions.",
+   "change": "Weights must sum to 1; both callers normalise them."
+  },
+  "class HM": {
+   "hash": "c6eed13823a9",
+   "role": "The helper mesh: an editable triangle mesh over the face, with what remeshing needs - per-point normals, surface `home` triangle, rim flags and order, and which rim sample each point is.",
+   "how": "Triangles live in one packed array (dead ones set to -1s) with a per-point triangle list `VT`; the rim is a linked loop (`rnext`/`rprev`).",
+   "why": "Split, flip and collapse need fast local queries and must keep the rim's samples exactly in place for the output to stay watertight.",
+   "change": "Every edit must go through `add_t`/`del_t` to keep `VT` in step, and through `split` to keep the rim loop right. Skip dead triangles (`T[ti*3] < 0`) when scanning."
+  },
+  "HM.func from_face": {
+   "hash": "32be34e9dc58",
+   "role": "Builds the helper mesh from the face's triangles and checks it is a usable disc (with holes).",
+   "how": "Drops degenerate triangles and folded-back flap pairs (copies wound opposite ways cancel), re-indexes locally, `_unpinch`es, builds `surf`, then finds rim sides (those without a reverse twin) to build the rim loop.",
+   "why": "Real modelled faces have flaps, pinches and duplicate triangles; failing early with a clear `err` beats tangling later.",
+   "change": "Each refusal sets `err`, which becomes `why`. `orig` maps local points back to the model's - `_put_own_samples` relies on it."
+  },
+  "HM.func _unpinch": {
+   "hash": "d0bebc99469d",
+   "role": "Splits a point where the rim passes twice (two fans of triangles touching only there) into one copy per fan.",
+   "how": "Counts sides to find rim points with more than one outgoing rim side, groups their triangles by shared inner sides (union-find), and gives every group but the first a new copy of the point.",
+   "why": "The rim loop is a point-to-next map; a pinched point would have two nexts and the loop couldn't be walked.",
+   "change": "Packed arrays are passed by value, so it returns the new arrays - keep the caller reassigning all three."
+  },
+  "HM.func _tri_key": {
+   "hash": "6e0c89c2aad1",
+   "role": "A triangle's identity regardless of corner order.",
+   "how": "Sorts the three corner indices into a `Vector3i`.",
+   "why": "Lets `from_face` spot the same triangle listed twice (a folded flap).",
+   "change": "Paired with `_tri_sign`, which keeps the winding the key throws away."
+  },
+  "HM.func _tri_sign": {
+   "hash": "30b1f26168c2",
+   "role": "Which way a triangle is wound relative to its sorted key: +1 or -1.",
+   "how": "Checks whether its corners run in rising order under any rotation.",
+   "why": "Summing signs per key cancels opposite-wound copies, so a folded flap disappears and a single leftover keeps its winding.",
+   "change": "Must agree with `_tri_key`'s sort."
+  },
+  "HM.func add_v": {
+   "hash": "787ab76eae56",
+   "role": "Adds a point with its normal and surface triangle.",
+   "how": "Appends to every per-point array at once.",
+   "why": "All per-point arrays must stay the same length; this is the one place they grow.",
+   "change": "A new per-point array must be appended here too."
+  },
+  "HM.func add_t": {
+   "hash": "a02cfeb83aa0",
+   "role": "Adds a triangle and registers it with its corners.",
+   "how": "Appends three indices to `T` and the triangle id to each corner's `VT`.",
+   "why": "Keeps the point-to-triangles lists that every local query uses correct.",
+   "change": "Never append to `T` directly. Winding matters: keep the face's orientation."
+  },
+  "HM.func del_t": {
+   "hash": "9ba61dec275a",
+   "role": "Kills a triangle.",
+   "how": "Removes it from its corners' `VT` lists and sets its three entries to -1 (no compaction).",
+   "why": "Leaving a hole keeps every other triangle's id stable during an edit.",
+   "change": "Scans must skip dead triangles; `_pair` and `_edges` already do."
+  },
+  "HM.func edge_tris": {
+   "hash": "10e6d6887bd1",
+   "role": "The triangles on side a-b (one on the rim, two inside).",
+   "how": "Scans the point's triangle list `VT` for the other point.",
+   "why": "Splits, flips and collapses all start by asking who shares the side.",
+   "change": "Cost grows with a point's valence; fine for remeshed meshes."
+  },
+  "HM.func has_edge": {
+   "hash": "fcf4f0aad137",
+   "role": "Whether a and b are joined by a side.",
+   "how": "Scans the point's triangle list `VT` for the other point.",
+   "why": "Guards flips and collapses from creating duplicate sides, which would tear the manifold.",
+   "change": "Same scan as `edge_tris`; keep them in step."
+  },
+  "HM.func nbrs": {
+   "hash": "1e0bbcedf973",
+   "role": "A point's neighbouring points.",
+   "how": "Collects the other corners of its triangles, without repeats.",
+   "why": "Smoothing, collapse checks and the field graph all work on one-ring neighbours.",
+   "change": "Order is unspecified; callers must not depend on it."
+  },
+  "HM.func rot": {
+   "hash": "b742801958e5",
+   "role": "A triangle's other two corners, in winding order after `a`.",
+   "how": "Finds `a` in the triangle and returns the next two.",
+   "why": "Lets flips, fans and pairing reason about winding without caring how a triangle was stored.",
+   "change": "Returns (-1, -1) if `a` isn't a corner; callers check."
+  },
+  "HM.func qual_at": {
+   "hash": "3c6ee2fbf477",
+   "role": "The quality measure behind every 'is this better?' decision: 1 equilateral, near 0 thin, -1 flipped or too steep against the surface.",
+   "how": "Area-to-squared-sides ratio, scaled so equilateral is 1; returns -1 if the triangle's normal is within ~80 degrees of facing away from its corners' surface normals.",
+   "why": "Testing positions before committing them (as `collapse`, `move` do) needs quality at hypothetical points.",
+   "change": "The 0.2 steepness cut decides what counts as folded; loosening it lets more bad triangles through every stage."
+  },
+  "HM.func qual": {
+   "hash": "e855568b142c",
+   "role": "Quality of a triangle at its points' current places.",
+   "how": "Calls `qual_at` with the stored positions.",
+   "why": "The common case of `qual_at`.",
+   "change": "Corner order sets the facing - pass them wound as the face."
+  },
+  "HM.func tri_q": {
+   "hash": "70b6d6a012c4",
+   "role": "Quality of a stored triangle by id.",
+   "how": "Reads its corners and calls `qual`.",
+   "why": "Convenience for loops over `VT`.",
+   "change": "Don't call it on a dead triangle."
+  },
+  "HM.func split": {
+   "hash": "aff9e02d86f6",
+   "role": "Inserts a new point on side a-b, splitting its one or two triangles.",
+   "how": "Deletes the side's triangles and adds two for each, keeping their winding; if the side is on the rim it threads the new point into `rnext`/`rprev`.",
+   "why": "The only way points enter the rim (samples) and the main tool of refinement.",
+   "change": "Pass a projected point and normal; the caller marks `smp` if it is a rim sample."
+  },
+  "HM.func flip": {
+   "hash": "b9e644144ed1",
+   "role": "Swaps the diagonal of two triangles when that improves the worse of them by at least `min_gain`.",
+   "how": "Finds the far corners c, d, skips pairs already well split (a quick angle test), refuses if c-d exists, then compares qualities and refuses across a fold.",
+   "why": "Flipping is the cheap way to turn slivers into good triangles after splits and collapses.",
+   "change": "`min_gain` 0 is used by `_untangle` to fix anything; positive gains keep remeshing from flipping back and forth."
+  },
+  "HM.func collapse": {
+   "hash": "d0b9917809ec",
+   "role": "Merges inner point `gone` into `keep` (moved to `np`), if the mesh stays a clean manifold and gets no worse.",
+   "how": "Checks the link condition (exactly two shared neighbours, two triangles on the side), pins `keep` if it's on the rim, compares quality before and after with `_no_worse`, then rewires `gone`'s triangles to `keep`.",
+   "why": "Removing short sides evens out the mesh and, in extraction, merges points that share a lattice point - the step that turns the field into quads.",
+   "change": "Rim points never go and never move. `min_q` is the threshold for a 'bad' triangle - raise it for stricter results, at the risk of collapses refused."
+  },
+  "HM.func move": {
+   "hash": "9dab899fd224",
+   "role": "Moves a point toward a target, projected onto the surface, unless that makes its triangles worse.",
+   "how": "Projects from its `home`, tries the new place, compares before/after with `_no_worse`, and undoes on failure.",
+   "why": "Every smoothing and snapping move goes through here, so nothing folds.",
+   "change": "Returns false when refused; callers often retry halfway."
+  },
+  "HM.func _no_worse": {
+   "hash": "f4ef27871a6f",
+   "role": "The accept rule for every change: all triangles good, or fewer bad ones, or as many bad and the worst no worse.",
+   "how": "Compares counts of triangles under `min_q` and the minimum quality.",
+   "why": "Messy faces start with bad triangles; demanding 'all good' would block every change near them.",
+   "change": "Shared by `collapse` and `move` - change it and both behave differently."
+  },
+  "class FieldRemeshMath": {
+   "hash": "d675f1cae83f",
+   "role": "A small namespace for the closest-point maths that `Surf` (an inner class) needs.",
+   "how": "Holds `cpt` as a static function.",
+   "why": "Gives `Surf` (itself an inner class) a static routine to call by name, without an instance of anything.",
+   "change": "Put more geometry helpers used by inner classes here."
+  },
+  "FieldRemeshMath.func cpt": {
+   "hash": "89f9687aedd7",
+   "role": "The nearest point of a triangle to p, as barycentric weights.",
+   "how": "The standard region test: vertex, edge or inside regions checked in turn with dot products.",
+   "why": "`Surf.nearest` needs exact closest points, including on edges and corners.",
+   "change": "Well-known maths; leave it unless it is proven wrong. Weights sum to 1."
+  },
+  "func _put_samples": {
+   "hash": "879dbdd2df63",
+   "role": "Puts given rim-sample loops into the helper mesh's rim (the `loops` form of `fill_face`).",
+   "how": "Walks the rim into loops, matches each sample loop to the nearest rim loop, finds each sample's rim side and position, checks they go round once in order, then splits sides at them (or adopts a rim point within a tiny distance).",
+   "why": "The output's rim must be exactly the samples, so the face joins its neighbours without gaps.",
+   "change": "The 0.25 L off-rim limit decides how far samples may drift from the face's rim. Every refusal sets `why`."
+  },
+  "func _put_own_samples": {
+   "hash": "e02081cb993a",
+   "role": "Puts the samples in when the face keeps its own rim (how edge_net calls it): kept rim points marked as samples, new ones split into sides.",
+   "how": "Marks rim points listed in `keep` (by their original ids via `orig`), then for each rim side splits in the `split` entries of either direction, in order along it.",
+   "why": "edge_net already knows which points it keeps and where new rim points go; this places them exactly without re-matching.",
+   "change": "`split` keys are original vertex pairs and `u` runs from the first; reversed sides use 1 - u. Keep that format in step with net_fill.gd."
+  },
+  "func _poly_dist": {
+   "hash": "c0a91f81e948",
+   "role": "Distance from a point to a closed loop of points.",
+   "how": "The minimum over the loop's segments.",
+   "why": "`_put_samples` uses it to match each sample loop to the right rim loop (outer or a hole).",
+   "change": "Unsigned and brute force; fine for rim-sized loops."
+  },
+  "func _drop_rim_extras": {
+   "hash": "71b672679f6e",
+   "role": "Takes out every rim point that isn't a sample, so the rim is exactly the samples.",
+   "how": "Up to 6 attempts of `_rim_remove` on each; after the first it refines, between attempts it smooths and flips nearby, and from the fourth it forces removals.",
+   "why": "Leftover rim points would become extra rim corners, breaking the seam with the neighbouring faces.",
+   "change": "Failing here gives `why` \"rim points that won't come out\"; `trace` prints which and why."
+  },
+  "func _rim_remove": {
+   "hash": "dc5d58e2358e",
+   "role": "Removes one non-sample rim point b, re-triangulating its fan between its rim neighbours a and c.",
+   "how": "Walks b's fan of triangles, then tries every way of splitting it into a fan from c then from a around a new a-c rim side, keeping the best minimum quality; if none fits, tries `_rim_push_in`, and if forced takes the best on the whole and eases folds.",
+   "why": "The rim must shrink to samples without tearing the mesh or leaving a fold.",
+   "change": "Errors go in `m.err` for `trace`. If a-c already exist as an inner side, it's split first - a thin-place fix."
+  },
+  "func _rim_push_in": {
+   "hash": "d20f0e91e4a7",
+   "role": "The other way out for a stubborn rim point: adds triangle a-c-b and pushes b inside the face.",
+   "how": "Tries moving b inward from the a-c line by a few fractions of its length, projected on the surface, until the new triangle and b's others are good.",
+   "why": "Some rim points' fans can't be re-triangulated well; pushing them in keeps their triangles and just makes them inner points.",
+   "change": "The tried fractions (0.25, 0.4, 0.15, 0.6) are the knobs; it restores the point if all fail."
+  },
+  "func _audit": {
+   "hash": "d0c4b0ed89c0",
+   "role": "Debug output: counts thin and turned triangles and prints a few of the worst.",
+   "how": "Classifies each bad triangle as zero, away, steep or thin.",
+   "why": "With `trace` on, shows which stage made a mess.",
+   "change": "Only called when `trace` is on; safe to extend."
+  },
+  "func _untangle": {
+   "hash": "b2cbaa5132cd",
+   "role": "Repairs folded and sliver triangles left by forced or messy changes.",
+   "how": "Up to 12 rounds: flips slivers' longest sides, flips the sides of folded triangles, and smooths their inner points - widening to their neighbours after round 4.",
+   "why": "The fields and pairing assume a mesh that faces the right way; folds would make twisted quads.",
+   "change": "Returns how many stayed bad; callers ignore it, so a hard face can still pass to later stages."
+  },
+  "func _edges": {
+   "hash": "25619f7e1c38",
+   "role": "Every live side once, as sorted pairs.",
+   "how": "Walks the live triangles into a dictionary.",
+   "why": "The work list for refining, collapsing, flipping and extraction.",
+   "change": "Taken as a snapshot: sides changed during a loop must be rechecked with `has_edge`."
+  },
+  "func _refine": {
+   "hash": "9f557910be2e",
+   "role": "Splits long inner sides (over 4/3 h) until the helper mesh is fine enough.",
+   "how": "Rounds of: collect splittable sides, split longest first at their projected midpoints, then flip near the new points; a triangle cap stops runaway splitting.",
+   "why": "The fields need roughly even spacing; coarse triangles from the model would give poor directions and positions.",
+   "change": "The cap (area-based) guards badly folded faces; `_splittable` keeps rim triangles as big as the samples' spacing."
+  },
+  "func _flip_near": {
+   "hash": "c8131be4b5e4",
+   "role": "Flips sides around given points where that gives better triangles.",
+   "how": "Gathers every side of their triangles and calls `flip` with `gain`.",
+   "why": "New points make thin triangles; local flips clean them up cheaply.",
+   "change": "A higher `gain` flips less."
+  },
+  "func _splittable": {
+   "hash": "90079184dcb0",
+   "role": "Whether a side should be split by `_refine`.",
+   "how": "Long enough, still a side, not a rim side, and not shorter than about the rim spacing next to a rim point.",
+   "why": "Splitting rim sides would add non-sample rim points; splitting short sides near the rim only makes slivers.",
+   "change": "The 0.64 factor (0.8 squared) sets how close to the rim spacing a rim point's sides may be split."
+  },
+  "func _remesh": {
+   "hash": "fa6a94f944f3",
+   "role": "Evens out the helper mesh: classic isotropic remeshing rounds.",
+   "how": "Each round refines long sides, collapses sides under 0.6 h (inner points only), flips to better triangles, and smooths along the surface.",
+   "why": "An even triangle mesh is the canvas the orientation and position fields are smoothed on.",
+   "change": "`fill_face` runs 2 rounds; more is smoother and slower. Thresholds are fractions of h = L * `H_RATIO`."
+  },
+  "func _smooth": {
+   "hash": "41ce1da1ddc2",
+   "role": "One smoothing sweep over all inner points.",
+   "how": "Calls `_smooth_one` on every inner live point.",
+   "why": "Evens point spacing after splits and collapses.",
+   "change": "Rim points are never moved."
+  },
+  "func _smooth_one": {
+   "hash": "abc5338441a7",
+   "role": "Moves one point part way to its neighbours' centre, along the surface.",
+   "how": "Takes the tangential part of the move to the centroid and calls `move`.",
+   "why": "Used both by smoothing and by the repairs that ease folds.",
+   "change": "`amount` 1.0 goes all the way; `min_q` is passed to `move`'s accept rule."
+  },
+  "func _graph": {
+   "hash": "daf4ff856c2a",
+   "role": "Turns the helper mesh into the compact graph the fields are solved on.",
+   "how": "Packs live points into arrays with neighbour lists (CSR: `off`, `adj`), and marks rim points as fixed lattice points (`fo`) with the rim tangent as a fixed direction (`fq`) where the rim runs fairly straight.",
+   "why": "Packed arrays make the many smoothing sweeps fast; the fixed rim data makes the quads follow the face's edges.",
+   "change": "The 40-degree test decides which rim points are corners (direction left free)."
+  },
+  "func _hierarchy": {
+   "hash": "4b371957efca",
+   "role": "Builds coarser and coarser copies of the graph for multigrid smoothing.",
+   "how": "Pairs each point with its most similar-normal unmatched neighbour, averages them into a parent, carries fixed data up, and repeats until under 40 points or matching stops shrinking it.",
+   "why": "Smoothing on the fine graph alone would take hundreds of sweeps to spread a direction across a big face; coarse levels do it in a few.",
+   "change": "Each level stores `parent` on the level below - the fields walk down using it."
+  },
+  "func _orient_field": {
+   "hash": "46a2c9f5ac42",
+   "role": "Solves the direction field: one tangent direction per point, smooth over the face, mod 90 degrees, aligned with the rim.",
+   "how": "Starts on the coarsest level (100 sweeps), then each finer level inherits its parent's direction, re-pins the rim tangents and runs `_orient_sweeps`.",
+   "why": "This field is the quads' flow: their sides follow it, so it must be smooth and match the edges.",
+   "change": "`ORI_SWEEPS` and `ORI_SWEEPS0` set the work per level; the result is stored as `q` on each level."
+  },
+  "func _orient_sweeps": {
+   "hash": "bb6f9ae53fcf",
+   "role": "Gauss-Seidel smoothing of the direction field on one level.",
+   "how": "For each free point, averages its neighbours' directions after turning each to the closest of its four 90-degree versions, kept in the tangent plane; sweeps alternate direction.",
+   "why": "The 4-way matching is what makes the field a cross field (quad directions) rather than a plain vector field.",
+   "change": "Fixed points (non-zero `fq`) are skipped. More sweeps, smoother but slower."
+  },
+  "func _round4": {
+   "hash": "2e0e83988815",
+   "role": "Snaps p to the nearest corner of a square lattice of spacing L at origin o with axes q and n x q.",
+   "how": "Rounds the offset along each axis to a multiple of L.",
+   "why": "The position field is defined as each point's lattice corner; rounding keeps it on the lattice.",
+   "change": "Used by both position functions; keep the axes as `q` and `n.cross(q)`."
+  },
+  "func _position_field": {
+   "hash": "f49a8ee499ad",
+   "role": "Solves the position field: a lattice point near every graph point, so neighbouring lattices line up.",
+   "how": "Coarse to fine like the orientation: inherited from the parent, projected into the point's tangent plane, snapped with `_round4`, rim samples pinned (`fop`), then `_position_sweeps`.",
+   "why": "Where neighbours share a lattice point, the extraction merges them - that is how the quad corners are found, spaced L apart.",
+   "change": "`POS_SWEEPS`/`POS_SWEEPS0` set the work. Needs `q` from `_orient_field` on every level."
+  },
+  "func _position_sweeps": {
+   "hash": "bb0f09e5ad87",
+   "role": "Gauss-Seidel smoothing of the position field on one level.",
+   "how": "For each free point and neighbour: turns the neighbour's frame to match, finds where the two tangent planes meet, takes each lattice's cell there and the nearest pair of corners, and averages; the result is snapped.",
+   "why": "Lattices must agree across neighbours on a curved surface, or the quads come out with jumps and seams.",
+   "change": "The maths follows the field-aligned meshing method named in the header; tweak the sweeps, not the formulae, unless testing carefully."
+  },
+  "func _extract": {
+   "hash": "ab04a25056ff",
+   "role": "Turns the fields into geometry: neighbours whose lattice points coincide are merged, then each point moves to its lattice point.",
+   "how": "Up to 4 passes collapse sides whose cluster lattice points are under `MERGE` L apart (closest first, valid collapses only), tracking cluster sums; then 3 passes `move` each inner point to its cluster's average lattice point (halfway if all the way would fold).",
+   "why": "After this the triangles' points sit on a grid of spacing L, so pairs of triangles form near-square quads.",
+   "change": "`MERGE` is the main knob: higher merges more (fewer, larger quads, more risk of fold), lower leaves near-duplicate points."
+  },
+  "func _tidy": {
+   "hash": "a1855d41bc88",
+   "role": "Clean-up after extraction: merges points under 0.35 L apart and flips to better diagonals.",
+   "how": "Collapses short sides (inner points into rim points if one is on the rim), then 3 flip passes with gain 0.05.",
+   "why": "Extraction leaves a few near-duplicates and bad diagonals that would pair into poor quads.",
+   "change": "The 0.35 L limit is the knob; rim points are kept."
+  },
+  "func _quad_q": {
+   "hash": "2625925527fc",
+   "role": "Scores a candidate quad: 1 a square, toward 0 skewed or stretched, -1 not convex.",
+   "how": "Checks each corner turns with the surface normal, takes the worst corner's departure from 90 degrees and the shortest-to-longest side ratio.",
+   "why": "`_pair` uses it to choose which triangle pairs become quads.",
+   "change": "Pairs scoring under `PAIR_MIN` aren't made; change the formula to favour squareness or evenness."
+  },
+  "func _pair": {
+   "hash": "38dba1ab7ba0",
+   "role": "Joins triangles into quads across their sides.",
+   "how": "Lists candidate pairs with `_quad_q`, takes them greedily best first, then up to 3 rounds of augmenting paths (breadth-first, capped at 400) to pair lone triangles by re-pairing others.",
+   "why": "Greedy alone leaves many lone triangles; augmenting paths raise the quad count, which the topology rules want.",
+   "change": "Unpaired triangles stay as triangles in the output. `PAIR_MIN` trades quad count against quality."
+  },
+  "func _face_ok": {
+   "hash": "57bb0910c13a",
+   "role": "Whether a face is valid at its points' current places: a triangle facing the surface, a quad with some diagonal that keeps both halves facing it.",
+   "how": "Tests `qual` of the triangles against `lim`.",
+   "why": "The guard for moves made after pairing (pole removal, relaxation, output).",
+   "change": "`lim` sets how thin is allowed; `_output` uses a tiny one to only catch real folds."
+  },
+  "func _fewer_poles": {
+   "hash": "1dab0a5c067a",
+   "role": "Reduces poles (inner points not shared by 4 quads) by collapsing a quad's diagonal where it helps.",
+   "how": "For each quad and both diagonals, counts poles before and after merging the opposite corners; if fewer, and the corners share only this quad, merges them at the projected middle and checks the faces round stay valid.",
+   "why": "Poles make shading and further editing worse; the topology rules want regular four-quad corners.",
+   "change": "Up to 3 rounds; rim points are never merged. A stricter `_face_ok` limit here (0.05) keeps it conservative."
+  },
+  "func _relax": {
+   "hash": "d202e63c7843",
+   "role": "A final squaring pass that makes quads closer to parallelograms.",
+   "how": "Moves each inner point toward a blend (60/40) of where its quads would be parallelograms and its neighbours' middle, halfway, projected on the surface, undone if any face goes bad.",
+   "why": "Extraction leaves slightly skewed quads; this evens them without changing the topology.",
+   "change": "`fill_face` runs 8 rounds; the 0.6 weight sets how strongly it squares."
+  },
+  "func _output": {
+   "hash": "a771eda9f733",
+   "role": "Packs the result: new inner points and faces, with rim samples as negative ids.",
+   "how": "Numbers the non-sample points as they appear, writes `-1 - sample id` for samples, and gives up if more than ~3% of faces are folded.",
+   "why": "The negative ids let edge_net reuse its own rim points exactly, keeping the seam watertight.",
+   "change": "The folded allowance keeps a nearly good layout on a messy face; edge_net compares layouts afterwards. Record new stats in `stats`."
+  },
+  "func validate": {
+   "hash": "7d4232f9d03b",
+   "role": "Checks a result fills the face properly; \"\" if it does, else what's wrong.",
+   "how": "Checks face sizes and index ranges, sides used once each way, no degenerate face, none facing against the face's own smoothed normals, every sample used, rim sides on exactly one face and inner sides on two.",
+   "why": "A broken fill would leave holes or flipped faces in the model; checking before returning lets the caller fall back.",
+   "change": "Only run for the `loops` form (tests); add new rules here and they apply to every test fill."
+  }
+ }
+}

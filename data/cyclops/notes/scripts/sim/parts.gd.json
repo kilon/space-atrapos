@@ -1,0 +1,21 @@
+{
+ "file": {
+  "role": "Names the upgradable parts of your ship and your automaton (engines, shields, optics, legs...). The station's upgrade screen and the Industry page show these names; the stats each part raises live in Upgrades.STATS under the same keys.",
+  "principles": "- Pure data, no state: one table read by name.\n- Keys are shared ids: `ship`/`automaton` and each part id match Upgrades.STATS and the upgrade levels kept in your save.",
+  "change": "- To rename a part, change its `name` only - the key is in saves and in Upgrades.STATS.\n- A new part needs an entry here and a list of stats under the same key in Upgrades.STATS; look at it in a station's upgrades tab."
+ },
+ "blocks": {
+  "const BODIES": {
+   "hash": "3e2ebfd003c3",
+   "role": "The two bodies you can upgrade and their parts: each with a display `name` and `what` - a short note of what it improves (not read by the current menus).",
+   "change": "Keep the keys in step with Upgrades.STATS and the saved upgrade levels; change only the display names freely. Order here is not what the menus use - they list parts from Upgrades.STATS."
+  },
+  "func info": {
+   "hash": "b63757170a22",
+   "role": "A part's entry (its name and note) for a body and part id.",
+   "how": "Looks it up in `BODIES`.",
+   "why": "One place for display names, used by the station's upgrade screen, the Industry page's upgrade kits and the event log messages.",
+   "change": "An unknown id is an error, not a blank - every part in Upgrades.STATS must have an entry here."
+  }
+ }
+}

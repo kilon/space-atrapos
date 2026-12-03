@@ -1,0 +1,285 @@
+{
+ "file": {
+  "role": "The space monsters met at \"Unknown bio-signature\" signals (Void Leviathan, Cetus, Charybdis, Skylla, the Hydra, Cerberus, the Chimera, Echidna, the Minotaur): their behaviour - swimming round a lair, coming for you, attacking in orb patterns, ramming - and their bodies, built from a kit of lofted parts. Cosmos spawns one per lair (cw_talk.gd) and is told when it dies; bolts, the camera and the HUD treat it as a target and a solid.",
+  "principles": "- One mesh per monster, built on a worker by `Body`; all motion is in monster.gdshader, driven by per-vertex sway data (CUSTOM0), so a 400 m creature is one draw call and no bones.\n- Hits are spheres along the body (`_spheres`), recorded while the tubes are built - cheap and matching the shape.\n- Stats come from EnemyTypes.MONSTERS times the signal's level; attacks are telegraphed by a glow (`CHARGE`) before they fire.",
+  "change": "- Behaviour: `SIGHT`, `CHARGE`, `PAUSE`, `ORB_SPEED` and the steering numbers in `_process`; patterns in `_fire`.\n- A new monster: add its id to `KINDS`, a `Body._<id>(L, accent)` function, and an entry in EnemyTypes.MONSTERS.\n- Sway groups (0 still, 1 side to side, 2 up/down, 3 writhe, 4 spin, 5 stride) must match monster.gdshader.\n- Fly to a monster signal to see one; CosmosWarm compiles the shader at the title."
+ },
+ "blocks": {
+  "const SIGHT": {
+   "hash": "5d0dc31ccf22",
+   "role": "Its combat tuning and identity: how far it notices you (m), how long an attack charges and the pause between them (s), the orbs' speed (m/s), the shader, and every monster kind's id.",
+   "change": "`KINDS` order matters: CosmosLair picks a lair's monster by seed modulo its size, so reordering changes which monster existing signals hold. Each id needs a `Body._<id>`."
+  },
+  "var kind": {
+   "hash": "aeb1d8927581",
+   "role": "One monster's state: its kind, stats (hull, shields, damage, level multiplier), size, lair, colour, hit spheres, build task, and the attack and swimming timers.",
+   "change": "`lair` is kept in step with the floating origin by Cosmos. `reach` is only the HUD's rough size; collision uses `_spheres`."
+  },
+  "func setup": {
+   "hash": "8af0d4dd314a",
+   "role": "Sets a monster up from its kind and signal, and starts building its body.",
+   "how": "Reads EnemyTypes.MONSTERS, scales stats by the signal's level, registers it as a camera solid, makes its material, and hands `Body.make` to a worker via `Jobs`.",
+   "why": "The body is too big to build in a frame; the monster can exist (and swim) before it has a mesh.",
+   "change": "Stats belong in EnemyTypes.MONSTERS, not here. The shader `speed` is slower for very long monsters so they look massive."
+  },
+  "func poll": {
+   "hash": "555082c160cb",
+   "role": "Adds the body once the worker has built it.",
+   "how": "When the job is done, makes a MeshInstance3D with the material, a cull margin for the sway, binds LOD, and takes the hit spheres.",
+   "why": "Polled each frame from `_process`, so nothing ever waits on the build.",
+   "change": "Raise `extra_cull_margin` if a new monster sways further than 15% of its length."
+  },
+  "func _exit_tree": {
+   "hash": "62acc1b50535",
+   "role": "Waits for an unfinished build when the monster leaves the scene.",
+   "how": "`Jobs.wait` on the task.",
+   "why": "Worker tasks are always waited for; a task left running could write into a freed object.",
+   "change": "Keep it."
+  },
+  "func up": {
+   "hash": "63c2ec9bd32b",
+   "role": "Its up direction.",
+   "how": "The basis's y.",
+   "why": "Used by code that treats ships and monsters alike.",
+   "change": "Trivial."
+  },
+  "func bolt_hit": {
+   "hash": "e033d230c82d",
+   "role": "Whether a bolt's path this frame meets the body.",
+   "how": "Skips if far away; otherwise finds each sphere's nearest point on the segment and tests the distance.",
+   "why": "CosmosBolt calls it; spheres along the spine fit a long creature far better than one big box.",
+   "change": "Hit accuracy depends on how many spheres `tube` records (`hit` true and radius > 4 m)."
+  },
+  "func overlap": {
+   "hash": "0b03da66c691",
+   "role": "How deep a sphere (your ship, the camera) is inside the body.",
+   "how": "The largest overlap over all hit spheres.",
+   "why": "Used for ramming and to keep the camera out of it.",
+   "change": "Trivial."
+  },
+  "func hurt": {
+   "hash": "7483b1738614",
+   "role": "Takes damage: shields first, then hull; dies at zero.",
+   "how": "Resets the regen timer and flashes; on death tells Cosmos (bounty, signal done), makes an explosion and frees itself.",
+   "why": "`monster_died` on Cosmos is where the reward and the signal's end happen.",
+   "change": "The explosion size is 30% of its length."
+  },
+  "func _process": {
+   "hash": "c0e72ad78842",
+   "role": "Every frame: builds in when ready, regenerates shields, chooses to hunt or swim, turns and moves, rams, and updates the shader.",
+   "how": "Angry when you're flying (not docked or on foot) within `SIGHT`: it holds a distance around its length, circling, and runs `_attack`; otherwise it swims a slow loop round its lair. It turns at most 0.5 rad/s and eases its velocity. Overlapping your ship hurts it (3x damage) and throws it off, at most once a second.",
+   "why": "Keeping its distance and slow orbs make fights about dodging, not being swallowed; the turn limit makes huge bodies feel heavy.",
+   "change": "Distances scale with `length`; speeds are 40-220 m/s hunting, 50 swimming. Shield regen is 40 per second times `mult`, 3 s after a hit."
+  },
+  "func _attack": {
+   "hash": "d5299e453347",
+   "role": "Runs the attack cycle: wait, pick a pattern, charge, fire (or stream a spiral).",
+   "how": "Counts down `_next`; when ready picks ring, fan, spiral or bloom and starts the charge; at `CHARGE` fires. The spiral fires an orb every 0.08 s for 2.2 s instead.",
+   "why": "The charge glows on the body (the shader's `charge`), so you can see an attack coming.",
+   "change": "Add a pattern to the list here and a branch in `_fire`."
+  },
+  "func _fire": {
+   "hash": "2a1455d10673",
+   "role": "Fires a charged pattern of orbs.",
+   "how": "Ring: 18 orbs round your direction with a gap at the middle; fan: 9 in a line; bloom: 40 in every direction (a golden-angle sphere); spiral: starts the stream.",
+   "why": "Each pattern asks for a different dodge: stay still, slip sideways, or keep your distance.",
+   "change": "Orb counts and spreads are the numbers in each branch; the next attack comes after `PAUSE` times 0.8-1.3."
+  },
+  "func _muzzle": {
+   "hash": "d189764d1407",
+   "role": "Where its orbs come from: its maw.",
+   "how": "45% of its length ahead of its centre.",
+   "why": "Every body faces -z with its head forward.",
+   "change": "A monster whose maw isn't at the front would need its own offset."
+  },
+  "func _aim": {
+   "hash": "74e408825986",
+   "role": "The direction from its maw to your ship.",
+   "how": "Normalised difference.",
+   "why": "Patterns are built around it.",
+   "change": "No lead: add your velocity here to make it aim ahead of you."
+  },
+  "func _orb": {
+   "hash": "ff53376598a5",
+   "role": "Fires one glowing orb.",
+   "how": "CosmosBolt.fire as an enemy bolt at `ORB_SPEED` in the monster's colour.",
+   "why": "Reuses the bolts' movement and hits.",
+   "change": "Trivial."
+  },
+  "class Body": {
+   "hash": "1ae564026147",
+   "role": "The monster body kit: builds one mesh from tubes, balls, cones, fins, heads, crowns and bands, each vertex carrying its sway.",
+   "how": "Appends to plain arrays; `sway` and `glow` set what the next parts carry in CUSTOM0 (phase, amplitude, glow, group).",
+   "why": "The shader animates from that data, so the whole creature moves with no bones and no per-frame CPU work.",
+   "change": "Set `_sway(...)` before each limb; reset to group 0 for still parts. Colour alpha is 1 - metallic (gold uses 0)."
+  },
+  "Body.func make": {
+   "hash": "356cdd6476cc",
+   "role": "Builds a monster's mesh and hit spheres (on a worker).",
+   "how": "Calls `_<kind>` by name, packs the arrays with CUSTOM0 as RGBA floats, and queues its LODs (morphing).",
+   "why": "Called from `setup`'s job; returns plain data so the main thread only adds a node.",
+   "change": "The kind name must match a `_<kind>` function exactly."
+  },
+  "Body.func _v": {
+   "hash": "5a3c0d473f58",
+   "role": "Adds a vertex with the current sway and glow.",
+   "how": "The amplitude grows from root to tip by `pow(t, 1.4)`; the phase shifts along the limb.",
+   "why": "The phase shift turns a sine into a travelling wave along tails and tentacles.",
+   "change": "Trivial."
+  },
+  "Body.func _tri": {
+   "hash": "aff87b598d03",
+   "role": "Adds a triangle facing outward.",
+   "how": "Flips its winding if it disagrees with the vertices' normals.",
+   "why": "Lets the part makers not care about winding.",
+   "change": "Trivial."
+  },
+  "Body.func tube": {
+   "hash": "95be7ea9055d",
+   "role": "The main part: a tube lofted along points with radii, capped at both ends, optionally recording hit spheres.",
+   "how": "Smooths curves of 4+ points with a Catmull-Rom spline (three rings a span), carries a normal along the curve for steady rings, squashes them by `flat`, and adds a pointed tip and a root cap.",
+   "why": "Bodies, necks, legs, tentacles and horns are all tubes, so one function gives smooth limbs everywhere.",
+   "change": "`seg` 8+ is raised by half for roundness - watch triangle counts. `hit` spheres are added every 2nd (or 5th, if smoothed) ring with radius over 4 m."
+  },
+  "Body.func curve": {
+   "hash": "0c334d5db737",
+   "role": "A list of points along a bending path.",
+   "how": "Steps forward, turning by `bend` round `axis` each step, with optional random wiggle.",
+   "why": "Gives tentacles and necks their curl without hand-placed points.",
+   "change": "Pass the Body's `rng` for wiggle so it stays seeded."
+  },
+  "Body.func radii": {
+   "hash": "9dbf8ad95c9f",
+   "role": "Radii along a tube: a taper, optionally swelling in the middle.",
+   "how": "Lerp from `r0` to `r1`, times `1 + swell * sin`.",
+   "why": "Shortens every limb definition.",
+   "change": "Trivial."
+  },
+  "Body.func ball": {
+   "hash": "684969693f96",
+   "role": "A sphere, as a short tube.",
+   "how": "Seven rings on a half circle.",
+   "why": "Reuses `tube`, so balls sway like the rest.",
+   "change": "Trivial."
+  },
+  "Body.func cone": {
+   "hash": "e388f7a269c2",
+   "role": "A cone (teeth, claws, spikes).",
+   "how": "A three-point tube tapering to almost nothing.",
+   "why": "Same reason as `ball`.",
+   "change": "Trivial."
+  },
+  "Body.func fin": {
+   "hash": "1d66621f5c59",
+   "role": "A thin two-sided blade from a root edge to a tip.",
+   "how": "Two triangles offset either side of the blade's plane.",
+   "why": "Fins and flukes need to be flat and cheap.",
+   "change": "Give fins group 2 (`_sway`) to make them beat."
+  },
+  "Body.func eyes": {
+   "hash": "d34f557e7a77",
+   "role": "A pair of glowing eyes.",
+   "how": "Two small balls with glow 2.5, then the previous glow restored.",
+   "why": "The glow channel makes them emissive in the shader.",
+   "change": "Trivial."
+  },
+  "Body.func head": {
+   "hash": "cc5445f83ef6",
+   "role": "A head: skull tapering to a snout, optional jaw with teeth, eyes, optional horns.",
+   "how": "Built in a frame from `dir`; teeth are cones along the jaw; horns curve back from the skull.",
+   "why": "Shared by Cetus, the Hydra, Cerberus, the Chimera and the Minotaur.",
+   "change": "`size`, `snout` and `horns` are the knobs. The skull records hit spheres."
+  },
+  "Body.func crown": {
+   "hash": "de6981af7c32",
+   "role": "A gold band with spikes.",
+   "how": "A ring tube and eight cones, gold (fully metallic).",
+   "why": "Marks the royal monsters: Skylla, Cerberus, Echidna, the Minotaur.",
+   "change": "Trivial."
+  },
+  "Body.func bands": {
+   "hash": "3a5c5dbb17d7",
+   "role": "Armour rings around a body tube at intervals.",
+   "how": "A short, slightly wider tube every `every` points.",
+   "why": "Plating without changing the body tube.",
+   "change": "The band colour's alpha sets its metalness."
+  },
+  "Body.func _sway": {
+   "hash": "0acec2c1ef72",
+   "role": "Sets how the next parts sway: group, root phase, phase along, root and tip amplitudes.",
+   "how": "Stores them in `sway`.",
+   "why": "Keeps each monster's code readable.",
+   "change": "Groups must match monster.gdshader."
+  },
+  "Body.func _void_leviathan": {
+   "hash": "a316f3e5794c",
+   "role": "The Void Leviathan: a vast plated whale-serpent with glowing veins, two pairs of fins and tentacles round its maw.",
+   "how": "An 18-point swimming body tube (group 1), bands, a glowing vein along the back, beating fins (group 2), six writhing tentacles (group 3) and eyes.",
+   "why": "Group 1 makes the whole body swim in a wave; the tentacles' phases differ so they don't move together.",
+   "change": "Proportions are fractions of `L`, its length in metres."
+  },
+  "Body.func _cetus": {
+   "hash": "4f47b2c11203",
+   "role": "Cetus: an armoured whale-serpent with a row of dorsal fins, a tail fluke and a jawed head.",
+   "how": "A 24-point swimming body with bands, fins whose phase follows the body wave, a fluke and `head`.",
+   "why": "Setting each fin's phase from its place on the spine keeps them riding the body's wave.",
+   "change": "Fractions of `L`."
+  },
+  "Body.func _charybdis": {
+   "hash": "9b67af6674db",
+   "role": "Charybdis: a ring of flesh and teeth round a turning vortex, tentacles at the rim, a funnel behind.",
+   "how": "A ring tube with inward teeth, five glowing spiral arms in group 4 (spinning), a funnel body and twelve tentacles.",
+   "why": "Group 4 rotates the vortex in the shader round the z axis, so the maw must face -z centred on it.",
+   "change": "Fractions of `L`; `R` is the ring's radius."
+  },
+  "Body.func _skylla": {
+   "hash": "6b50ca3ecf40",
+   "role": "Skylla: a crowned sea witch on eight great tentacles.",
+   "how": "A body ball (with its own hit sphere), eight tentacles, a torso with arms, a head with eyes, crown and hair.",
+   "why": "Its ball is added to `spheres` by hand, since balls don't record hits.",
+   "change": "Fractions of `L`."
+  },
+  "Body.func _hydra": {
+   "hash": "eb75ae0b6459",
+   "role": "The Hydra: eight necks with serpent heads rising from a knot of coils.",
+   "how": "A coiled tube, a tail, then eight writhing necks each with a head that sways with its neck's tip.",
+   "why": "Each head's sway is set to its neck's tip phase so heads stay on their necks.",
+   "change": "Fractions of `L`; every third head is horned."
+  },
+  "Body.func _beast": {
+   "hash": "8b1cb7375cbe",
+   "role": "The shared four-legged body for Cerberus and the Chimera; returns its spine, radii and tail curve.",
+   "how": "A body tube, four striding legs (group 5, diagonal pairs out of phase) with claws, and a tail curve for the caller to dress.",
+   "why": "Two monsters share one body, each adding heads and tail of its own.",
+   "change": "Leg phases make the gait; change them together."
+  },
+  "Body.func _cerberus": {
+   "hash": "d1a6f069afcf",
+   "role": "Cerberus: the black three-headed hound, banded and crowned in gold.",
+   "how": "`_beast`, a tail, gold bands, then three necks with heads, ears and crowns.",
+   "why": "Each head's sway follows its neck.",
+   "change": "Fractions of `L`."
+  },
+  "Body.func _chimera": {
+   "hash": "54f7f0f0067b",
+   "role": "The Chimera: a lion with a mane, a goat's head from its back, a serpent tail with its own head.",
+   "how": "`_beast`, a lion head and spiked mane, a goat neck and horned head, and a serpent tail tube ending in a head.",
+   "why": "Three creatures on one body, each part its own sway.",
+   "change": "Fractions of `L`."
+  },
+  "Body.func _echidna": {
+   "hash": "02c1144f4de8",
+   "role": "Echidna: half woman, half serpent, coiled in gold-banded scales.",
+   "how": "A coiled tail rising to a torso with arms, head, eyes and crown.",
+   "why": "The coil is reversed so its thick end meets the torso.",
+   "change": "Fractions of `L`."
+  },
+  "Body.func _minotaur": {
+   "hash": "15f72f2ac713",
+   "role": "The Minotaur: a bull-headed giant in bronze bands, with great horns and a glowing crest.",
+   "how": "Torso, striding legs (group 5) with hooves, arms, a head, horns, a crown and a glowing ball.",
+   "why": "Its legs share the beasts' striding group.",
+   "change": "Fractions of `L`."
+  }
+ }
+}

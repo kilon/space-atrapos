@@ -1,0 +1,54 @@
+{
+ "file": {
+  "role": "The animals' construction kit: turns a species from CosmosFauna's table (body size, legs, neck, horns, wings...) into a body of scaled simple parts in the species' patterned skin. CosmosCreature calls `material` and `dress` for every animal without a model of its own, then animates the pivots `dress` returns; Morpheas shows it as the \"Animals' kit\" entry.",
+  "principles": "- Three shared unit meshes (ball, limb, cone), scaled per part: thousands of animals, three meshes.\n- The species dictionary drives everything; a feature appears only when its number is above zero.\n- `dress` builds and hands back the moving pivots (legs, head, tail, wings, tentacles); CosmosCreature does all the motion.\n- Far parts vanish (`SEEN`) and small ones cast no shadow, to keep herds cheap.",
+  "change": "- New species: add a row to CosmosFauna's table using the existing keys - no code change needed.\n- New feature (fins, a mane): read a new key with `k.get(..., 0.0)` in `dress` so older species stay valid; return a pivot if it should move.\n- Skin colours and patterns live in creature.gdshader (`c1`, `c2`, `pattern`, `glow`).\n- See it in Morpheas (\"Animals' kit\", each species), or walk a world with fauna."
+ },
+ "blocks": {
+  "const SHADER": {
+   "hash": "127755a5e372",
+   "role": "The skin shader, how brightly eyes glow, and `SEEN`: the distance (m) beyond which body parts stop drawing.",
+   "change": "Lower `SEEN` if herds cost too much; the cap's own 220 in `dress` is a separate number - keep them together."
+  },
+  "var _ball": {
+   "hash": "3eb1b4867ed1",
+   "role": "The three shared unit meshes every animal is built from: a ball, a capsule limb and a cone.",
+   "change": "Made by `meshes`; their segment counts set how smooth every animal is, so raise them sparingly."
+  },
+  "func build": {
+   "hash": "1a912c710af6",
+   "role": "Morpheas's entry point: one species standing, as a node.",
+   "how": "Scales a holder by the species' size, raises the body to hip height (legs, or half the body for legless ones) and calls `dress`.",
+   "why": "Mirrors what CosmosCreature.setup does so Morpheas shows what the game shows.",
+   "change": "If you change how setup scales or raises the body, change it here too. The seed is unused: a species looks the same every time."
+  },
+  "func material": {
+   "hash": "2577329400ad",
+   "role": "Makes a species' skin: its two colours, pattern and glow on the creature shader.",
+   "how": "A new ShaderMaterial with the species' values and the shared noise texture.",
+   "why": "The skin carries the species' identity; one shader for all keeps compiles to one (warmed at the title by CosmosWarm).",
+   "change": "A new skin feature: add the uniform to creature.gdshader and set it here from a species key."
+  },
+  "func meshes": {
+   "hash": "17f394475ab0",
+   "role": "Makes the shared ball, limb and cone once and returns them.",
+   "how": "Builds them on first call into static variables; later calls return the same three.",
+   "why": "Sharing the meshes means every animal's parts are just scaled instances, cheap to make and draw.",
+   "change": "Unit sizes (radius 0.5, height 1 or 2) are assumed by `dress`'s scales - keep them."
+  },
+  "func dress": {
+   "hash": "9b7e85f55489",
+   "role": "Builds a species' parts under its body node and returns the pivots that move: legs with gait phases, head, tail, wings and tentacles.",
+   "how": "Places the body ball, then adds each feature the species has - leg pairs spread along the body (alternate phases), neck and head with snout, glowing eyes, ears, antlers, shell, cap, wings, tentacles, horns, tail - each a scaled unit mesh via `_part`. Forward is -z.",
+   "why": "Building from the table means one function makes every ordinary species; returning pivots lets CosmosCreature animate without knowing the build.",
+   "change": "Sizes are in the body's units (the root is scaled by size x scale). Keep the returned dictionary's keys - CosmosCreature reads them all. Gait phases are set here: change them to change how legs pair up."
+  },
+  "func _part": {
+   "hash": "bfe3fcefa39f",
+   "role": "Adds one scaled mesh part with the skin, culled far away.",
+   "how": "Makes a MeshInstance3D at `at`, scaled to `size`, with `SEEN` as its draw distance; small parts cast no shadow.",
+   "why": "Every part goes through here, so draw distance and shadows are decided in one place.",
+   "change": "Change the shadow threshold (0.5) or `SEEN` here to tune cost for all animals at once."
+  }
+ }
+}

@@ -1,0 +1,472 @@
+{
+ "file": {
+  "role": "A space station in the 3D game: about 2.5 km of each empire's own design, with four landing platforms of pads whose lifts take ships down into the hangar (CosmosHangar). Cosmos builds one per station of the system and flies docking against it; ships and the camera bump into its parts.",
+  "principles": "- Parts are data, not nodes: ~500 boxes and cylinders (`Part`) that serve both as solids (`push_out`, `cam_hit`) and, baked on a worker, as one mesh in the empire's look.\n- Drawn-only ornament (friezes, banners, columns, rails) is recorded in a `Dress` and played back into the same bake.\n- Built in loading steps: `setup(staged)` lays out, `finish` adds windows, shutters, guns, solids and starts the bake; nothing heavy happens in one frame.\n- The layout is seeded by the station's id, so it is the same every visit and Live Editor edits stay attached to it.",
+  "change": "- An empire's look is its function (`_athens`, `_sparta`...): numbers are metres from the station's centre; colours come from EmpireKit by look name (\"hull\", \"paint\", \"trim\"...).\n- Pads and ports: `_ring_platforms`, `_platform`, `_pad`; the port's numbers (`PORT_*`) are shared with CosmosHangar and HangarLook - change them together.\n- Only boxes and cylinders collide; ornament in `_dress` doesn't.\n- Check docking in game and with `fps_test.py loading`: the bake and the pads are part of the loading steps."
+ },
+ "blocks": {
+  "const PAD_SMALL": {
+   "hash": "6473f539b64a",
+   "role": "The two pad sizes: small pads take ships up to ~70 m, large ones the big freighters.",
+   "change": "Changing them resizes platforms, shafts and the hangar's holes (HangarLook reads `PAD_SMALL`); `free_pad` picks by these sizes, so ships too big for every pad can't dock."
+  },
+  "var record": {
+   "hash": "256fd3711b3a",
+   "role": "The station's state: its galaxy record, its reach (for the HUD and clearances), the pads, the solid list and its bound, the Parts and the platforms.",
+   "change": "Filled while building; read by Cosmos (docking), CosmosHangar (platforms), CosmosLaw and traffic. `bay` and `_ring` are kept for old callers and the maths; nothing turns."
+  },
+  "const PORT_FLOOR": {
+   "hash": "459279a29c96",
+   "role": "The port module's numbers: its floor (a pad's top minus the lift depth), ceiling, inset from the ring and how far its rooms reach past the platform.",
+   "change": "Shared with CosmosHangar and HangarLook, and `PORT_FLOOR` must match Cosmos.LIFT_DEPTH - change them together or the lift stops short of the floor."
+  },
+  "var _finished": {
+   "hash": "2064de80872c",
+   "role": "Whether `finish` has run.",
+   "change": "Guards against finishing twice; `_process` stops itself once finished and baked."
+  },
+  "class Part": {
+   "hash": "cc5f2b4ba1fd",
+   "role": "One solid part of the station: a box, a cylinder or the beacon's ball, with its place and look.",
+   "how": "Plain data with `position` and `basis`, plus a `rotation` property and `rotate_object_local`, so layout code can treat it like a Node3D.",
+   "why": "Hundreds of nodes would cost frame time and loading; data parts are cheap and feed both the solids and the worker's bake.",
+   "change": "A new kind needs a case in `_bake` and in `_collect_solids`."
+  },
+  "Part.func rotate_object_local": {
+   "hash": "866eb82918c8",
+   "role": "Turns a part about one of its own axes.",
+   "how": "Multiplies its basis on the right, as Node3D does.",
+   "why": "Lets layout code written for nodes (e.g. tipping a chamfer plate) work on data.",
+   "change": "Keep the Node3D meaning if you add more of these."
+  },
+  "class Dress": {
+   "hash": "2977dd9b0f43",
+   "role": "A recording of drawn-only ornament: friezes, banners, emblems, columns, rails.",
+   "how": "Each call appends its name and arguments to `ops`; `_bake` replays them into EmpireKit.Mesher on the worker.",
+   "why": "Layout runs on the main thread but meshing must not; recording keeps the decoration off the main thread and out of the solids.",
+   "change": "Each method must match a Mesher method of the same name and arguments, since the bake calls them by name."
+  },
+  "Dress.func panel": {
+   "hash": "5f5d651e89fe",
+   "role": "Records a flat panel (a frieze, a banner).",
+   "how": "Appends a `panel` op.",
+   "why": "Replayed as Mesher.panel in the bake.",
+   "change": "Keep its arguments in step with Mesher.panel."
+  },
+  "Dress.func disc": {
+   "hash": "f5688253090c",
+   "role": "Records a disc (an emblem's roundel).",
+   "how": "Appends a `disc` op.",
+   "why": "Replayed as Mesher.disc.",
+   "change": "Keep in step with Mesher.disc."
+  },
+  "Dress.func cyl": {
+   "hash": "667ba6c6483c",
+   "role": "Records a cylinder (a column, a rail).",
+   "how": "Appends a `cyl` op.",
+   "why": "Replayed as Mesher.cyl.",
+   "change": "Keep in step with Mesher.cyl."
+  },
+  "Dress.func boxat": {
+   "hash": "6248ffa77ca7",
+   "role": "Records a small box (a capital, a gun port).",
+   "how": "Appends a `boxat` op.",
+   "why": "Replayed as Mesher.boxat.",
+   "change": "Keep in step with Mesher.boxat."
+  },
+  "Dress.func slab": {
+   "hash": "1d75c1715b85",
+   "role": "Records an outlined slab (a pediment).",
+   "how": "Appends a `slab` op.",
+   "why": "Replayed as Mesher.slab.",
+   "change": "Keep in step with Mesher.slab."
+  },
+  "func setup": {
+   "hash": "71c8e66878e7",
+   "role": "Lays out a station from its galaxy record.",
+   "how": "Seeds the layout from the station's id, makes the materials, builds the empire's design and turns it; unless `staged`, finishes at once.",
+   "why": "Staging lets Cosmos spread a station over loading frames; the id seed keeps each station the same every visit.",
+   "change": "The `edit_key` meta ties Live Editor edits to this station; keep its format, and keep the seed on the id."
+  },
+  "var turrets": {
+   "hash": "a30b75f802f2",
+   "role": "The station's guns (fired by CosmosLaw) and the ports' windows waiting to be made.",
+   "change": "Turrets are added by `_turrets`; CosmosLaw expects each as Node3D with base and head children, barrels along -z."
+  },
+  "func finish": {
+   "hash": "b4563f0f5aab",
+   "role": "Completes a staged station: windows, shutters, guns, solids, the bake, the pads' lights.",
+   "how": "Builds one window mesh from `_glass`, then calls `_shutters`, `_turrets`, `_collect_solids`, SolidsEdit, `_bake` and `_merge`.",
+   "why": "The second loading step: separate from `setup` so no single frame does it all.",
+   "change": "Safe to call twice. Order matters: solids before the Live Editor's edits, and the bake before `_merge`."
+  },
+  "var _emp": {
+   "hash": "fa675ea6b65e",
+   "role": "The empire whose look the station wears, and the recorder for its drawn ornament.",
+   "change": "`_dress` is handed to the bake and cleared; don't use it after `finish`."
+  },
+  "func _empire": {
+   "hash": "c75e9693599b",
+   "role": "Builds the empire's design and its platforms.",
+   "how": "Makes the look's materials from EmpireKit, calls the empire's function, then `_ring_platforms` at the radius it returns, and sets `reach`.",
+   "why": "One switch from empire to design; unknown empires get `_plain`.",
+   "change": "A new empire: write its function and add it to the match."
+  },
+  "func _out": {
+   "hash": "3b1878c9781b",
+   "role": "The unit direction at an angle round the ring.",
+   "how": "cos and sin in the XZ plane.",
+   "why": "The basic step of all ring layout.",
+   "change": "None needed."
+  },
+  "func _arc": {
+   "hash": "b5b975e2d55b",
+   "role": "A box sitting on the ring at an angle and radius.",
+   "how": "Places a box part, turned so x runs along the circle and z outward; `off` slides it along.",
+   "why": "Ring segments, plates and window strips all use it.",
+   "change": "`size` is (along, high, deep)."
+  },
+  "func _radial": {
+   "hash": "a741fcb05ce2",
+   "role": "A box along a radius, from r0 out to r1.",
+   "how": "Places a box between the two radii, turned to point outward.",
+   "why": "Spokes, arms, bridges and light strips.",
+   "change": "`w` is its width across the radius."
+  },
+  "func _tiers": {
+   "hash": "f9fecb9ae584",
+   "role": "Stacks drums on the axis, each with a lit band.",
+   "how": "One cylinder part per entry, plus a thin lights drum unless the entry says no.",
+   "why": "Hubs and towers read as lived-in from afar.",
+   "change": "Entries are [middle y, top r, height, bottom r, look, lit?]."
+  },
+  "func _dome": {
+   "hash": "9ee0806630e5",
+   "role": "A dome of stepped drums, up or hanging down.",
+   "how": "Slices a quarter circle into `steps` drums; returns the top's height.",
+   "why": "Domes from the same cylinder parts, so they collide and bake like the rest.",
+   "change": "More steps are smoother but cost parts."
+  },
+  "func _spike": {
+   "hash": "c1c020e8b56c",
+   "role": "A cone from a point along a direction.",
+   "how": "A cylinder part pointed by building a basis around `dir`.",
+   "why": "Sparta's spear tips and the pirates' spikes.",
+   "change": "Its tip radius is fixed at 0.4 m."
+  },
+  "func _frieze": {
+   "hash": "0f6b0600cff4",
+   "role": "The empire's frieze on a face of the ring.",
+   "how": "Records a panel facing out (or in), with the pattern's repeats.",
+   "why": "Drawn only: friezes are decoration, not solid.",
+   "change": "`reps` sets how many times the pattern repeats along it."
+  },
+  "func _banner": {
+   "hash": "f7e7ef4c617a",
+   "role": "A hanging banner with the empire's emblem.",
+   "how": "Records a panel hung down from `top`.",
+   "why": "Drawn only.",
+   "change": "Size is half width and height in metres."
+  },
+  "func _roundel": {
+   "hash": "f2892c97a69f",
+   "role": "The emblem on a flat disc, up or down.",
+   "how": "Records a disc in the ROUNDEL zone.",
+   "why": "Puts the empire's mark on roofs and under hubs.",
+   "change": "Lift it a little over the surface it sits on, as the callers do, to avoid flicker."
+  },
+  "func _columns": {
+   "hash": "80fe2dc813b3",
+   "role": "A row of columns (drawn only).",
+   "how": "Records a cylinder and a capital box per column.",
+   "why": "Temples and stoas without hundreds of solids.",
+   "change": "Columns don't collide; add a part if ships should hit them."
+  },
+  "func _ring_platforms": {
+   "hash": "9eaac6fa1673",
+   "role": "The four landing platforms with their pads, rails, lamps, banners and floodlights.",
+   "how": "At 45 degrees and every quarter turn, a platform (two big with one large pad, two with three small), each pad made by `_pad` and recorded in `platforms`.",
+   "why": "Every station docks the same way whatever its empire, and CosmosHangar finds its port from `platforms`.",
+   "change": "Pad ids number from 1 in order; saves and docking refer to them, so keep the order."
+  },
+  "func _minoan": {
+   "hash": "f7c0cd120c95",
+   "role": "The Minoans''s station, from its reference sheet: a chamfered cream ring with red bands and the wave frieze, on spokes round a tower of stacked discs with spires up and down.",
+   "how": "Lays out boxes and cylinders as Parts (`_arc` round the ring, `_radial` for arms, `_tiers`/`_dome` on the axis) and drawn-only ornament into `_dress`; returns the radius the platforms stand out from and their deck height.",
+   "why": "Each empire's station is recognisable at a glance, yet everything goes through the same parts, solids and one-mesh bake.",
+   "change": "Sizes are metres from the centre; the seeded `rng` varies it per station. Keep the ring clear where `_ring_platforms` puts the platforms (45 degrees, every quarter turn) and return a sensible [radius, deck y]."
+  },
+  "func _temple": {
+   "hash": "994ba4577bac",
+   "role": "A temple front on Athens' ring.",
+   "how": "A stylobate, a cella, columns, an entablature with friezes, a two-slope roof and pediments with the emblem.",
+   "why": "Gives Athens' station its character; columns and pediments are drawn only.",
+   "change": "Called four times from `_athens`; its size arguments are metres."
+  },
+  "func _athens": {
+   "hash": "d1a6713eb8b7",
+   "role": "Athens''s station, from its reference sheet: a marble ring under navy roofs with four temples, and a round tholos in the middle on colonnaded stoas.",
+   "how": "Lays out boxes and cylinders as Parts (`_arc` round the ring, `_radial` for arms, `_tiers`/`_dome` on the axis) and drawn-only ornament into `_dress`; returns the radius the platforms stand out from and their deck height.",
+   "why": "Each empire's station is recognisable at a glance, yet everything goes through the same parts, solids and one-mesh bake.",
+   "change": "Sizes are metres from the centre; the seeded `rng` varies it per station. Keep the ring clear where `_ring_platforms` puts the platforms (45 degrees, every quarter turn) and return a sensible [radius, deck y]."
+  },
+  "func _sparta": {
+   "hash": "ed835f3f5d7f",
+   "role": "Sparta's's station, from its reference sheet: an eight-sided iron fortress wall armoured cream and crimson, bastions with the lambda and guns, a keep in the middle.",
+   "how": "Lays out boxes and cylinders as Parts (`_arc` round the ring, `_radial` for arms, `_tiers`/`_dome` on the axis) and drawn-only ornament into `_dress`; returns the radius the platforms stand out from and their deck height.",
+   "why": "Each empire's station is recognisable at a glance, yet everything goes through the same parts, solids and one-mesh bake.",
+   "change": "Sizes are metres from the centre; the seeded `rng` varies it per station. Keep the ring clear where `_ring_platforms` puts the platforms (45 degrees, every quarter turn) and return a sensible [radius, deck y]."
+  },
+  "func _mycenae": {
+   "hash": "338441a6a154",
+   "role": "Mycenae's's station, from its reference sheet: a citadel wall of uneven stone blocks with red bands and gold studs, and a corbelled tholos dome.",
+   "how": "Lays out boxes and cylinders as Parts (`_arc` round the ring, `_radial` for arms, `_tiers`/`_dome` on the axis) and drawn-only ornament into `_dress`; returns the radius the platforms stand out from and their deck height.",
+   "why": "Each empire's station is recognisable at a glance, yet everything goes through the same parts, solids and one-mesh bake.",
+   "change": "Sizes are metres from the centre; the seeded `rng` varies it per station. Keep the ring clear where `_ring_platforms` puts the platforms (45 degrees, every quarter turn) and return a sensible [radius, deck y]."
+  },
+  "func _ionia": {
+   "hash": "ac24f31ff4a8",
+   "role": "Ionia's's station, from its reference sheet: an armillary - a slim marble ring and an inner one, a lapis dome ringed by tilted gold rings, arms ending in volutes.",
+   "how": "Lays out boxes and cylinders as Parts (`_arc` round the ring, `_radial` for arms, `_tiers`/`_dome` on the axis) and drawn-only ornament into `_dress`; returns the radius the platforms stand out from and their deck height.",
+   "why": "Each empire's station is recognisable at a glance, yet everything goes through the same parts, solids and one-mesh bake.",
+   "change": "Sizes are metres from the centre; the seeded `rng` varies it per station. Keep the ring clear where `_ring_platforms` puts the platforms (45 degrees, every quarter turn) and return a sensible [radius, deck y]."
+  },
+  "func _cyclades": {
+   "hash": "926549a6324a",
+   "role": "The Cyclades''s station, from its reference sheet: two white spiral arms from a smooth dome to a slim ring, with a tall idol on the dome.",
+   "how": "Lays out boxes and cylinders as Parts (`_arc` round the ring, `_radial` for arms, `_tiers`/`_dome` on the axis) and drawn-only ornament into `_dress`; returns the radius the platforms stand out from and their deck height.",
+   "why": "Each empire's station is recognisable at a glance, yet everything goes through the same parts, solids and one-mesh bake.",
+   "change": "Sizes are metres from the centre; the seeded `rng` varies it per station. Keep the ring clear where `_ring_platforms` puts the platforms (45 degrees, every quarter turn) and return a sensible [radius, deck y]."
+  },
+  "func _pirates": {
+   "hash": "ee3d72a630ef",
+   "role": "The pirates''s station, from its reference sheet: a broken iron ring with bone spikes and red plates, a crooked central stack, masts and flags (gaps never fall near the platforms).",
+   "how": "Lays out boxes and cylinders as Parts (`_arc` round the ring, `_radial` for arms, `_tiers`/`_dome` on the axis) and drawn-only ornament into `_dress`; returns the radius the platforms stand out from and their deck height.",
+   "why": "Each empire's station is recognisable at a glance, yet everything goes through the same parts, solids and one-mesh bake.",
+   "change": "Sizes are metres from the centre; the seeded `rng` varies it per station. Keep the ring clear where `_ring_platforms` puts the platforms (45 degrees, every quarter turn) and return a sensible [radius, deck y]."
+  },
+  "func _plain": {
+   "hash": "41b58c499bba",
+   "role": "The independents''s station, from its reference sheet: a tower of drums with a beacon, a ring on spokes and solar wings.",
+   "how": "Lays out boxes and cylinders as Parts (`_arc` round the ring, `_radial` for arms, `_tiers`/`_dome` on the axis) and drawn-only ornament into `_dress`; returns the radius the platforms stand out from and their deck height.",
+   "why": "Each empire's station is recognisable at a glance, yet everything goes through the same parts, solids and one-mesh bake.",
+   "change": "Sizes are metres from the centre; the seeded `rng` varies it per station. Keep the ring clear where `_ring_platforms` puts the platforms (45 degrees, every quarter turn) and return a sensible [radius, deck y]."
+  },
+  "var _bake_task": {
+   "hash": "f65186db3c0c",
+   "role": "The worker task baking the station's mesh, and its result.",
+   "change": "Waited for in `_exit_tree`; read by `_bake_poll`. Don't start a second bake while one runs."
+  },
+  "func _bake": {
+   "hash": "9a11c5485072",
+   "role": "Turns every part and the recorded ornament into one mesh, on a worker.",
+   "how": "Copies parts into plain arrays with their EmpireKit zone, then a Jobs task feeds them and the `Dress` ops to an EmpireKit.Mesher.",
+   "why": "A whole station drawn in one call, built off the main thread so loading never hitches.",
+   "change": "A new look name needs a zone in the `zone` map. The worker only sees the copied data - don't touch nodes in the lambda."
+  },
+  "func _bake_poll": {
+   "hash": "6a0abd029524",
+   "role": "Picks up the finished bake and shows it.",
+   "how": "When the task is done: makes the ArrayMesh, queues its levels of detail (LodKit), adds the Body node with the empire's station material and binds it to LodDriver.",
+   "why": "Far stations then draw a fraction of their triangles.",
+   "change": "Called from `_process` until done."
+  },
+  "func _exit_tree": {
+   "hash": "3f3abc760afc",
+   "role": "Waits for a running bake when the station leaves.",
+   "how": "`Jobs.wait` on the task.",
+   "why": "A worker still writing into a freed station would crash; tasks are always waited for.",
+   "change": "Keep this for any new worker task the station starts."
+  },
+  "func _merge": {
+   "hash": "6ab2cba69212",
+   "role": "Merges the remaining mesh nodes into one per material and group.",
+   "how": "Appends each MeshInstance3D child (not marked `keep`) into a SurfaceTool per key, frees the originals, and hands each pad its merged lights.",
+   "why": "Fewer draw calls: the pads' rim lights become one mesh per pad, so a pad can still be lit on its own.",
+   "change": "Mark nodes that must stay separate (moving lifts, windows) with `keep`; group meta `padN` ties lights to pad N."
+  },
+  "func cam_hit": {
+   "hash": "404f5f0c4837",
+   "role": "How far the camera's line goes before it meets a part.",
+   "how": "A quick sphere test per solid, then a slab test against its box in the solid's own frame; the nearest hit wins.",
+   "why": "The camera never clips through the station (the `cam_solid` group).",
+   "change": "Cylinders are tested as their boxes here; it reads `_solids`, so new solid kinds need a case."
+  },
+  "func _collect_solids": {
+   "hash": "4e18b660789e",
+   "role": "Builds the solid list from the parts and the pads' decks.",
+   "how": "For each solid part, its centre, bounding radius, inverse transform and half size; lights, glow and the ball are skipped. Also tracks the overall bound.",
+   "why": "The bounding radii let `push_out` and `cam_hit` skip most parts cheaply.",
+   "change": "Pad decks are taken at their resting height; a lowered lift isn't tracked."
+  },
+  "func push_out": {
+   "hash": "71747f36108d",
+   "role": "How far to move a ball to get it clear of the station's parts.",
+   "how": "Skips far solids by sphere; for each near one, pushes out of the cylinder's side or caps or out of the box by the shortest way, and sums the pushes in world space.",
+   "why": "Ships and NPC traffic bump into the real shape without physics bodies.",
+   "change": "Called each frame for nearby ships - keep it cheap; the early bound test matters."
+  },
+  "func _platform": {
+   "hash": "6bf5bdf7f126",
+   "role": "A landing platform: a deck with a hole per pad and the port module hung under it.",
+   "how": "The deck and the port's roof as box parts around the holes, then the port's floor, walls, window wall with mullions and lamps; the glass goes to `_glass`.",
+   "why": "The port is where the lifts arrive and CosmosHangar builds its inside; its walls are solid.",
+   "change": "Uses the `PORT_*` consts; keep them in step with CosmosHangar and HangarLook."
+  },
+  "func _pad": {
+   "hash": "2e3392e18b89",
+   "role": "A landing pad: its lift deck, painted axis and chevron, rim lights, number and shaft shutters.",
+   "how": "The deck is its own node (it moves); slats for the shutters are only reserved here as indices for the shared MultiMesh.",
+   "why": "The chevron shows where a ship's nose goes; the number lets you find your pad.",
+   "change": "The Label3D's font size is kept at 128: bigger ones caused a 15 ms frame at the first station."
+  },
+  "var _gun_meshes": {
+   "hash": "2272644065c6",
+   "role": "The turret meshes, shared by every station.",
+   "change": "Built once by `gun_meshes`; clear it to rebuild after changing the gun."
+  },
+  "func gun_meshes": {
+   "hash": "76b840667262",
+   "role": "Builds the turret's base and head meshes once.",
+   "how": "EmpireKit.Mesher parts in palette zones: a drum base; an armoured head with twin barrels along -z.",
+   "why": "Shared by all stations; the empire's colours come from the material, not the mesh.",
+   "change": "Keep the barrels along -z: CosmosLaw aims the head that way."
+  },
+  "func _turrets": {
+   "hash": "2aa526993da2",
+   "role": "Puts a gun at each platform's outer corners.",
+   "how": "A Node3D with base and head instances of the shared meshes, the head resting out over the edge; added to `turrets`.",
+   "why": "Stations defend themselves (CosmosLaw fires them).",
+   "change": "`visibility_range_end` hides them far away; keep the base/head structure CosmosLaw expects."
+  },
+  "var _slat_n": {
+   "hash": "f0db6f0acc2a",
+   "role": "Counters and MultiMeshes for every pad's shutter slats and their lit edges.",
+   "change": "Counted up in `_pad`, made in `_shutters`; the counts fix the MultiMeshes' sizes."
+  },
+  "func _shutters": {
+   "hash": "f5fa8808ec6a",
+   "role": "Makes the shutter slats of all pads as two MultiMeshes, all open.",
+   "how": "One box mesh instanced per slat (dark) and per lit edge (glow), then `set_hatch(0)` on every pad.",
+   "why": "Hundreds of slats in two draw calls.",
+   "change": "Instance counts come from `_pad`; add slats there."
+  },
+  "func set_hatch": {
+   "hash": "b5b4d94549cd",
+   "role": "Slides a pad's shutters between open (0) and shut (1).",
+   "how": "Each slat moves out of its stack in turn (the far ones first), along at stack height and dropping into place at the end, by setting its MultiMesh transform.",
+   "why": "Closes the shaft over the lift when a ship goes down, and opens it to come up.",
+   "change": "Called each frame while docking (Cosmos); timing comes from the caller's `k`."
+  },
+  "func lower_pad": {
+   "hash": "2232c6f7c0c4",
+   "role": "Moves a pad's lift down.",
+   "how": "Sets the deck and its number `depth` metres down.",
+   "why": "The ship stands on the deck and goes down with it into the port.",
+   "change": "Depth runs to Cosmos.LIFT_DEPTH, which `PORT_FLOOR` assumes."
+  },
+  "func free_pad": {
+   "hash": "d68e2ee6d229",
+   "role": "Finds a free pad for a ship of a given length.",
+   "how": "Skips owned and too-small pads, prefers the smallest that fits, then the nearest.",
+   "why": "Small ships don't take the big freighters' pads.",
+   "change": "The 1.15 margin sets how much room a ship needs."
+  },
+  "func port_transform": {
+   "hash": "9d41d65e8621",
+   "role": "Where a platform's port is, in the station's space.",
+   "how": "The platform's centre down at `PORT_FLOOR`, turned by its yaw.",
+   "why": "CosmosHangar builds the inside of the port in this frame.",
+   "change": "x points out, z along the pads; keep it in step with CosmosHangar."
+  },
+  "func pad_transform": {
+   "hash": "2ef5948e064e",
+   "role": "A pad's top as a world transform.",
+   "how": "Its local spot and yaw through the station's global transform.",
+   "why": "Docking and traffic aim ships at it.",
+   "change": "None needed."
+  },
+  "func light_pad": {
+   "hash": "de402830b585",
+   "role": "Lights the pad assigned to you, or dims it.",
+   "how": "Swaps its merged rim lights between the glow and lights materials.",
+   "why": "Shows which pad to fly to.",
+   "change": "Depends on `_merge` setting the pad's `glows`."
+  },
+  "func _process": {
+   "hash": "e74acf3f7535",
+   "role": "Waits for the bake, then switches itself off.",
+   "how": "Polls the bake while it runs; once finished and baked, stops processing.",
+   "why": "No per-frame cost for a station once it's built.",
+   "change": "Re-enable processing if you add other per-frame work."
+  },
+  "func _piece": {
+   "hash": "6e9c2ecee06a",
+   "role": "Adds a solid part.",
+   "how": "Makes a Part from a shape (`_pb`, `_pc`, `_ps`), look and position and stores it.",
+   "why": "Every layout function goes through it, so parts are always collected for the solids and the bake.",
+   "change": "Looks \"lights\" and \"glow\" are drawn but not solid."
+  },
+  "func _pb": {
+   "hash": "41db5bd9f959",
+   "role": "Describes a box shape.",
+   "how": "[kind 0, size, no segments].",
+   "why": "Shape records keep `_piece` uniform.",
+   "change": "None needed."
+  },
+  "func _pc": {
+   "hash": "2c84c037bf68",
+   "role": "Describes a cylinder or cone.",
+   "how": "[kind 1, (top r, height, bottom r), segments].",
+   "why": "One shape for drums, spikes and masts.",
+   "change": "Fewer segments for small parts save triangles."
+  },
+  "func _ps": {
+   "hash": "264bc78a7591",
+   "role": "Describes the beacon's ball.",
+   "how": "[kind 2, radius].",
+   "why": "The bake draws it as a small box; it is never solid.",
+   "change": "None needed."
+  },
+  "func _node": {
+   "hash": "909d4515f358",
+   "role": "A part that must be its own node (a pad's deck, its lights).",
+   "how": "A MeshInstance3D added to the station.",
+   "why": "Lifts move and lights change colour, so they can't be in the bake.",
+   "change": "Unmarked nodes are merged by `_merge`; set meta `keep` to keep one apart."
+  },
+  "var _kept": {
+   "hash": "82dc22e3c1bc",
+   "role": "Keeps one plain material of each kind (lit, glowing) alive for the whole run.",
+   "change": "Don't clear it: when the last material with a feature set is freed, the engine drops its shader and recompiling it later costs a 10+ ms frame."
+  },
+  "func _mat": {
+   "hash": "6207e9314fd1",
+   "role": "A plain standard material, lit or glowing.",
+   "how": "Sets colour, metal, roughness and optional emission; keeps the first of each kind in `_kept`.",
+   "why": "Also used by the gates and the camp props; keeping one alive avoids shader recompiles between scenes.",
+   "change": "New kinds of materials belong in CosmosWarm too."
+  },
+  "func _box": {
+   "hash": "69d212810af5",
+   "role": "A box mesh of a size.",
+   "how": "A BoxMesh.",
+   "why": "Shared helper (gates and camps use it too).",
+   "change": "None needed."
+  },
+  "func _cyl": {
+   "hash": "b20f289500e2",
+   "role": "A cylinder mesh.",
+   "how": "A CylinderMesh with one ring.",
+   "why": "Used by the camp props (cw_life), not by the station itself.",
+   "change": "None needed."
+  },
+  "func _sphere": {
+   "hash": "68f3b1ce47cb",
+   "role": "A low-poly sphere mesh.",
+   "how": "A SphereMesh, 12 by 6.",
+   "why": "Used by the camp props (cw_life).",
+   "change": "None needed."
+  }
+ }
+}

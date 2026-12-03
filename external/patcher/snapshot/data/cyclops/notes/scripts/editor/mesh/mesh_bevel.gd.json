@@ -1,0 +1,112 @@
+{
+ "file": {
+  "role": "The mesh editor's fillet (Ctrl+B, started by mesh_ops' `begin_fillet`): rounds selected edges of an EditMesh into strips of quads with an arc profile, closing the corners where filleted edges meet. mesh_ops calls `fillet` again from a snapshot every time you change the width or segments.",
+  "principles": "- Every new point is stored as its old point plus an offset for a width of 1 (`NewPts`), so the width is applied at the end - and can be held down when corners would pass each other.\n- All checks that can fail happen before the mesh is touched: on failure it is returned as it was.\n- Only the faces around the edges' ends are rebuilt (from their outlines, with UVs, colours and weights blended from their old corners); every other triangle is kept.\n- A closed mesh stays closed: strips, rebuilt faces and corner patches share their edges exactly (welded points via a parent map).",
+  "change": "- `MAX_SEGMENTS` bounds the rows; mesh_ops clamps to it.\n- The three corner cases (end into a face, two arcs welded as a mitre, a rounded fan) live in their own sections of `fillet`; change one at a time.\n- Faces must be consistently wound and manifold around the edges - keep the early `_fail` checks.\n- tests/test_mesh_bevel.gd covers boxes, loops and corners; try it in Morpheas's modelling with Ctrl+B."
+ },
+ "blocks": {
+  "const EditMesh": {
+   "hash": "c0388e17c9b7",
+   "role": "The editable mesh class (for its ear-clipping triangulator) and the most rows of quads a fillet may have.",
+   "change": "mesh_ops reads `MAX_SEGMENTS` (as MeshBevel.MAX_SEGMENTS) for its segment clamp; raising it makes very dense strips possible."
+  },
+  "class NewPts": {
+   "hash": "caa594ab42aa",
+   "role": "The fillet's new points as they're made: for each, the old point it came from and its offset for a width of 1.",
+   "how": "Two parallel arrays; ids start at `n0`, the mesh's old point count, so new ids follow the old ones.",
+   "why": "Holding offsets rather than positions lets the width be worked out (and limited) after every point exists.",
+   "change": "Only `fillet` uses it; set `n0` before adding."
+  },
+  "NewPts.func add": {
+   "hash": "2b6e15d4bb60",
+   "role": "Records a new point and returns its id.",
+   "how": "Appends the old point and offset; the id is `n0` plus its place.",
+   "why": "Ids must be valid point indices once positions are written into the mesh.",
+   "change": "Offsets are per unit width - multiply nothing in here."
+  },
+  "NewPts.func of": {
+   "hash": "717ce6e9c5fc",
+   "role": "A point's offset for a width of 1 (zero for an old point).",
+   "how": "Indexes the offsets for ids from `n0` up.",
+   "why": "Used to work out how far each new point travels, to cap the width.",
+   "change": "Old points never move, which is why they return zero."
+  },
+  "func _fail": {
+   "hash": "fd15f8d6fb4a",
+   "role": "The result of a fillet that couldn't be done, with the reason.",
+   "how": "{ok: false, no new points, msg}.",
+   "why": "mesh_ops shows `msg` in the hint line, so the user sees why.",
+   "change": "Only call before the mesh is changed - callers rely on a failed fillet leaving it untouched."
+  },
+  "func usable_edges": {
+   "hash": "145d2b260a81",
+   "role": "Filters a selection to the edges a fillet can round: shown edges between exactly two different faces.",
+   "how": "Skips duplicates, out-of-range ids, boundary or non-manifold edges, hidden diagonals inside a face, and edges whose two triangles are the same face.",
+   "why": "Rounding a border edge or a diagonal makes no sense; mesh_ops also uses it to decide whether to start a fillet.",
+   "change": "Public; keep it in step with what `fillet` can actually handle."
+  },
+  "func _newell": {
+   "hash": "0ae83efcb7a5",
+   "role": "A polygon outline's normal, robust for non-planar or concave outlines (its length is twice the area).",
+   "how": "Newell's method: sums cross terms of consecutive points.",
+   "why": "Faces round the edges are n-gons, and their normal decides which way is \"into the face\" for every offset.",
+   "change": "Pure maths; normalise the result where a direction is needed."
+  },
+  "func _triangulate": {
+   "hash": "de1ee975caa0",
+   "role": "Triangulates an outline, keeping its winding.",
+   "how": "Triangles pass through; otherwise projects onto the outline's plane and ear-clips (EditMesh.ear_clip), with a fan as the fallback for degenerate outlines.",
+   "why": "Rebuilt faces and patches can be concave; a plain fan would fold.",
+   "change": "Returns indices into the outline, not point ids."
+  },
+  "func _dedupe": {
+   "hash": "800bbe604fff",
+   "role": "Removes points repeated next to themselves in an outline (and wrap-around repeats).",
+   "how": "Skips a point equal to the previous; trims the end while it equals the start.",
+   "why": "Welding can collapse neighbouring points into one; repeats would make zero-area edges.",
+   "change": "Pass `cyclic` false for open rows."
+  },
+  "func _root": {
+   "hash": "b51c8ba6c8dc",
+   "role": "The point a welded point finally went into.",
+   "how": "Follows the `parent` map to its end.",
+   "why": "Mitred corners weld arc points together; every outline must use the surviving one.",
+   "change": "The map must stay acyclic - always weld into a point that isn't itself welded."
+  },
+  "func _remap": {
+   "hash": "fa3a5e3c214b",
+   "role": "An outline with every point replaced by its welded root.",
+   "how": "Maps `_root` over it.",
+   "why": "Applied to faces, strips and patches before triangulating so they share points.",
+   "change": "Follow with `_dedupe`, as welding can make neighbours equal."
+  },
+  "func _vert_in": {
+   "hash": "58fb81e616db",
+   "role": "The vertex a point already has in a face's old triangles, or -1.",
+   "how": "Asks each triangle for its vertex at that point.",
+   "why": "Old corners keep their own UVs, colours and weights rather than being blended.",
+   "change": "Relies on EditMesh's `_vert_at`."
+  },
+  "func _blend_in": {
+   "hash": "47ad0c9f1e0d",
+   "role": "Makes a vertex for a new point inside an old face, with UV, colour and weights blended from the old triangle it lies in.",
+   "how": "Picks the old triangle where the point's barycentric coordinates are least negative, clamps and normalises them, and asks the surface to blend those three vertices.",
+   "why": "New points along a face sit where texture and skinning should continue smoothly - no seams appear where you fillet.",
+   "change": "The surface's `blend_vertex` defines what is blended; add new vertex attributes there."
+  },
+  "func fillet": {
+   "hash": "02d3f8ab485e",
+   "role": "Rounds the given edges: each becomes a strip of `segments` rows of quads whose profile is an arc tangent to both faces, its sides `width` back along them, with the corners closed.",
+   "how": "Gathers the faces round the edges' ends and checks they're simple, manifold and consistently wound; moves each face's corner in from the filleted sides (or slides it along an unfilleted side); builds each strip's arc rows; closes corners by joining a face, welding two arcs, or a rounded fan patch; caps the width so no point passes its neighbour; then replaces the changed faces' triangles, drops orphaned points and compacts.",
+   "why": "Doing it on outlines (not triangles) keeps the result all quads along strips, follows the edges' flow, and never opens the mesh.",
+   "change": "Long and staged: each `#` comment starts a stage - change within one. Returns `width` as used; mesh_ops shows when it was held down. Keep all `_fail` returns before `em.points = pts`."
+  },
+  "func _slide": {
+   "hash": "0156a5040275",
+   "role": "Adds one face's wish for where a point slides along an unfilleted side.",
+   "how": "Sums the offsets and counts them under the side's key.",
+   "why": "Faces on both sides of that edge may want the slid point; the average puts it between, so they share one point.",
+   "change": "`fillet` divides by the count when making the point - keep the [sum, n] layout."
+  }
+ }
+}

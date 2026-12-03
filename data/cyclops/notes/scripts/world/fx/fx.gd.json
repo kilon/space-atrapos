@@ -1,0 +1,292 @@
+{
+ "file": {
+  "role": "The game's particle effects (explosions, sparks, dust, smoke) defined as data in data/effects.json and played by Fx nodes. Game code calls `spawn` for a one-shot or `attach` for a looping effect; the Talos Effects editor and the Live Editor edit the definitions through the same class.",
+  "principles": "- Effects are data, not code: a mod can overlay or merge the file.\n- CPU particles drawn as MultiMeshes, so desktop and browser behave the same with no particle shader to compile.\n- Three shared shaders and a handful of shared meshes for every effect; CosmosWarm compiles them at the title.\n- One-shots are pooled, and every live effect rebuilds when its definition changes, so edits show at once.",
+  "change": "- New effect: add it in Talos > Effects (or data/effects.json) and call `Fx.spawn(\"name\", ...)`.\n- New emitter setting: add a row to `PARAMS` (the editors build their fields from it) and apply it in `configure`.\n- New material or mesh kind: add it to `MATERIALS`/`MESHES` and to `material`/`mesh`; warm it so it doesn't hitch.\n- Run `fps_test.py 3d` after big amount changes."
+ },
+ "blocks": {
+  "const FILE": {
+   "hash": "c51148491ba6",
+   "role": "The data file, the pool size, the allowed materials, meshes and shapes, the three shaders, and the parameter tables: every emitter, effect and light key with its type, default, range, label and help text.",
+   "change": "The editors read `PARAMS` to build their UI, and `val` reads defaults from it: a new key here plus its use in `configure` is all it needs. Keep help text short."
+  },
+  "var defs": {
+   "hash": "4d4c3654955c",
+   "role": "Shared state (definitions, file order, unsaved flag, caches and pool) and each Fx node's own: effect name, attached or one-shot, keep, scale, tint, playing, emitting, its timer, light and emitters.",
+   "change": "Statics live for the whole run; clear the pool only by freeing its nodes. `keep` is for editor previews."
+  },
+  "func load_all": {
+   "hash": "b7bc80894b57",
+   "role": "Reads every effect definition from the data file (the game's or a mod's).",
+   "how": "Parses the JSON through EditTarget's read path, skipping keys starting with `_`, and records the order.",
+   "why": "Loaded lazily on first use, so effects work in any scene and in tools.",
+   "change": "Keys beginning with `_` are reserved for comments in the file."
+  },
+  "func reload_all": {
+   "hash": "18523a6f6618",
+   "role": "Rereads the file and rebuilds every live effect.",
+   "how": "`load_all`, then refreshes all Fx nodes.",
+   "why": "Lets file edits, mods and hot reload show without restarting.",
+   "change": "Unsaved editor changes are lost; check `dirty` first."
+  },
+  "func names": {
+   "hash": "4786efd47a83",
+   "role": "Every effect's name, in file order.",
+   "how": "Loads if needed and returns a copy.",
+   "why": "The editors list effects with it.",
+   "change": "Nothing to tune."
+  },
+  "func has": {
+   "hash": "c77489dc337a",
+   "role": "Whether an effect exists.",
+   "how": "Loads if needed and checks the definitions.",
+   "why": "`spawn` returns null for unknown names instead of failing.",
+   "change": "Nothing to tune."
+  },
+  "func def": {
+   "hash": "a60468b42ca0",
+   "role": "An effect's definition, or {} if none.",
+   "how": "Loads if needed and looks it up.",
+   "why": "Every playing node reads its settings through this, so edits apply.",
+   "change": "Don't edit the returned dictionary; use `set_def`."
+  },
+  "func set_def": {
+   "hash": "65c223af5353",
+   "role": "Changes an effect's definition and rebuilds every live copy.",
+   "how": "Stores it, adds the name if new, marks dirty, refreshes.",
+   "why": "The editors' live preview and the game's running effects update together.",
+   "change": "Not saved until `save` is called."
+  },
+  "func remove": {
+   "hash": "a1a38c3c3782",
+   "role": "Deletes an effect.",
+   "how": "Drops it from the definitions and order, marks dirty, refreshes its nodes (they go empty).",
+   "why": "For the editors.",
+   "change": "Game code that spawns it will get null afterwards."
+  },
+  "func rename": {
+   "hash": "75a699d3376d",
+   "role": "Renames an effect, keeping live nodes pointing at it.",
+   "how": "Moves the definition, fixes the order and live nodes, drops its pool.",
+   "why": "Renaming shouldn't break effects already playing.",
+   "change": "Code that spawns the old name must be updated by hand."
+  },
+  "func snapshot": {
+   "hash": "afd451cd9832",
+   "role": "A deep copy of every definition in order.",
+   "how": "Duplicates each in file order.",
+   "why": "Used for undo and for saving.",
+   "change": "Nothing to tune."
+  },
+  "func restore": {
+   "hash": "4fa781e89045",
+   "role": "Puts back a snapshot (undo) and rebuilds the effects that changed.",
+   "how": "Replaces the definitions, then compares old and new by JSON text and refreshes those that differ.",
+   "why": "Only rebuilding what changed keeps undo quick.",
+   "change": "Marks dirty, even if nothing differs."
+  },
+  "func save": {
+   "hash": "81ae559c1324",
+   "role": "Writes the definitions to the data file, the game's or a mod's.",
+   "how": "Through EditTarget's write path, as tab-indented JSON.",
+   "why": "The editors save where the user is working (the game or a mod).",
+   "change": "Returns false if not writable."
+  },
+  "func new_emitter": {
+   "hash": "c6a4de5d5edc",
+   "role": "A fresh emitter with every key at its default.",
+   "how": "Builds it from `PARAMS`, copying array defaults.",
+   "why": "Copying prevents emitters from sharing the same default arrays.",
+   "change": "Defaults come from `PARAMS`."
+  },
+  "func val": {
+   "hash": "478a7e586d75",
+   "role": "An emitter's value for a key, or its default.",
+   "how": "Looks in the emitter, then in `PARAMS`.",
+   "why": "Old definitions without new keys still work.",
+   "change": "A linear search: fine for the few keys there are."
+  },
+  "func param": {
+   "hash": "07856e897b48",
+   "role": "The `PARAMS` row for a key.",
+   "how": "A linear search.",
+   "why": "The editors get type, range and help from it.",
+   "change": "Nothing to tune."
+  },
+  "func _rng2": {
+   "hash": "396a67481c8b",
+   "role": "Reads a [min, max] pair, or one number as both.",
+   "how": "Converts an array or number to a Vector2.",
+   "why": "Lets data files write a single value where a range is allowed.",
+   "change": "Nothing to tune."
+  },
+  "func _vec3": {
+   "hash": "b87c20579a70",
+   "role": "Reads a three-number array as a Vector3.",
+   "how": "Converts, or returns the default.",
+   "why": "JSON has no vectors.",
+   "change": "Nothing to tune."
+  },
+  "func color_of": {
+   "hash": "d5a955f5632f",
+   "role": "Reads a colour from a hex string or a number array.",
+   "how": "Parses the string, or builds from the array.",
+   "why": "Data files may use either form.",
+   "change": "Nothing to tune."
+  },
+  "func gradient": {
+   "hash": "72e0c0bed404",
+   "role": "Builds a colour-over-life gradient from [time, colour] stops.",
+   "how": "Sorts the stops, clamps times, falls back to white fading out.",
+   "why": "Particles' colour and fade come from it.",
+   "change": "Nothing to tune."
+  },
+  "func curve": {
+   "hash": "1f3156a9630b",
+   "role": "Builds a size-over-life curve from [time, size] points, or none.",
+   "how": "Linear points, with the curve's top raised to fit the largest value.",
+   "why": "Lets particles grow or shrink as they age.",
+   "change": "Fewer than two points means constant size."
+  },
+  "func spawn": {
+   "hash": "d09a8af71dc6",
+   "role": "Plays a one-shot effect at a place, scaled and turned.",
+   "how": "Takes a pooled node for the effect if there is one, else makes one; sets its transform and plays it.",
+   "why": "Pooling avoids creating and freeing nodes for every hit and explosion.",
+   "change": "Pass `basis_up(normal)` to point it along a surface; returns null for unknown names."
+  },
+  "func attach": {
+   "hash": "f9ba0a5f61e6",
+   "role": "Adds a looping effect to a node.",
+   "how": "A new Fx marked attached, added at the parent's origin and played.",
+   "why": "Trails and jets follow their owner; toggle with `emitting`.",
+   "change": "Not pooled: free it with its parent."
+  },
+  "func basis_up": {
+   "hash": "40473149c43f",
+   "role": "A basis whose up is a given direction.",
+   "how": "Builds perpendicular axes from it.",
+   "why": "Effects fire along their Y: a ground's normal or a hit's way back.",
+   "change": "Nothing to tune."
+  },
+  "func _take": {
+   "hash": "bd23f6b11403",
+   "role": "Takes an idle pooled node for an effect.",
+   "how": "Pops until it finds a valid idle one and moves it under the parent.",
+   "why": "Pooled nodes may have been freed with their old parent.",
+   "change": "Nothing to tune."
+  },
+  "func _live": {
+   "hash": "6e8e6bc0abdd",
+   "role": "Every Fx node in the tree.",
+   "how": "The \"fx\" group.",
+   "why": "For rebuilding after edits.",
+   "change": "Nodes join the group in `_ready`."
+  },
+  "func _refresh": {
+   "hash": "3a34891011e8",
+   "role": "Rebuilds live effects of a name, or all.",
+   "how": "Calls `rebuild` on each match.",
+   "why": "Makes edits show at once.",
+   "change": "An empty name rebuilds everything."
+  },
+  "func under": {
+   "hash": "de4d6c29da75",
+   "role": "The visible Fx nodes under a node.",
+   "how": "Searches its descendants.",
+   "why": "The editors find effects on a picked object.",
+   "change": "Nothing to tune."
+  },
+  "func _ready": {
+   "hash": "0764b8351f93",
+   "role": "Joins the \"fx\" group and builds the emitters if needed.",
+   "how": "Rebuilds when the node has none yet.",
+   "why": "The group lets edits find it.",
+   "change": "Nothing to tune."
+  },
+  "func play": {
+   "hash": "5a66a6da5f7a",
+   "role": "Starts (or restarts) the effect.",
+   "how": "Resets time, shows and enables the node, builds if needed, clears the tint, starts the emitters.",
+   "why": "Pooled nodes come back through here.",
+   "change": "Set the tint after `play`, since it resets to white."
+  },
+  "func _start_all": {
+   "hash": "e71d1a56dc8e",
+   "role": "Starts each emitter, unless it's off or waiting on a delay.",
+   "how": "Restarts the ones due now and marks delayed ones for `_process`.",
+   "why": "Emitters within one effect can be staggered.",
+   "change": "Nothing to tune."
+  },
+  "func set_emitting": {
+   "hash": "f9d20b71b30f",
+   "role": "Turns an effect on or off.",
+   "how": "Starts or stops each emitter; one-shot emitters fire again when turned on.",
+   "why": "Lets looping effects (a beam's sparks) follow game state.",
+   "change": "The setter of `emitting`."
+  },
+  "func set_tint": {
+   "hash": "1f839115644a",
+   "role": "Colours the effect: its particles times a colour and their emissive strength.",
+   "how": "Sets each emitter's colour; emitters with `tinted` off keep white.",
+   "why": "One effect serves many colours: a gun's bolt, the ground's dust.",
+   "change": "Call after `play`."
+  },
+  "func rebuild": {
+   "hash": "bae2ae064714",
+   "role": "Remakes the emitters and light from the current definition, keeping nodes where it can.",
+   "how": "Removes extra emitters, adds missing ones, configures each, works out how long the effect lasts, and adds or removes the light.",
+   "why": "Makes live editing possible without respawning.",
+   "change": "Restarts if it was playing."
+  },
+  "func configure": {
+   "hash": "e98344975423",
+   "role": "Applies an emitter's settings to a CPUParticles3D node.",
+   "how": "Maps each key to the node's properties, clamping to safe ranges; picks the shared mesh and material.",
+   "why": "One place where data turns into particles.",
+   "change": "A new `PARAMS` key is applied here. Shadows stay off for speed."
+  },
+  "func _process": {
+   "hash": "48df3a961ea3",
+   "role": "Runs the effect over time: starts delayed emitters, stops loops after its duration, fades the light, finishes when done.",
+   "how": "Advances the timer; the light fades with the square of its remaining life.",
+   "why": "Spawned effects must end themselves and go back to the pool.",
+   "change": "Attached effects never finish on their own."
+  },
+  "func _finish": {
+   "hash": "0c9b84d4eb6c",
+   "role": "Ends a one-shot: hides it and pools it, or frees it if the pool is full.",
+   "how": "Stops emitters, hides, then pools and disables processing.",
+   "why": "Reuse is cheaper than making a new node for each explosion.",
+   "change": "`keep` skips pooling for editor previews."
+  },
+  "func material": {
+   "hash": "d8cf5e34e706",
+   "role": "The shared material for a particle kind.",
+   "how": "Cached per kind and billboard mode; glow, fire, spark and ring use the additive shader with a kind number.",
+   "why": "Few shared materials mean few shader variants to compile.",
+   "change": "A new kind needs a branch here and a warm-up."
+  },
+  "func mesh": {
+   "hash": "3adcfa5c2bcb",
+   "role": "The shared mesh for a particle kind: a quad, a thin streak, or a shard.",
+   "how": "Cached per kind.",
+   "why": "Shared meshes keep memory and draw state low.",
+   "change": "Add a kind to `MESHES` and here."
+  },
+  "func _shard": {
+   "hash": "92809df23888",
+   "role": "Makes the debris piece: an uneven, flattened octahedron.",
+   "how": "Six points, eight faces, flat normals.",
+   "why": "Looks like broken plate when tumbling and lit.",
+   "change": "Edit the points to change its shape."
+  },
+  "func warm_into": {
+   "hash": "54dabb4a8c00",
+   "role": "Draws one emitter of each material and mesh in use, so shaders compile at the title.",
+   "how": "For each unique material/billboard/mesh combination, adds a small looping emitter to the parent.",
+   "why": "Without it, the first explosion in play would hitch while shaders compile.",
+   "change": "CosmosWarm calls it per shader, one compile a frame."
+  }
+ }
+}

@@ -1,0 +1,253 @@
+{
+ "file": {
+  "role": "The game's one tooltip, everywhere - the autoload `Tips`. It takes over every control's tooltip (Godot's own is set never to show) and draws its own: a titled panel that appears after a short hover, pins after a long one, and always links to the documentation. Screens (Talos, the Mod Editor, the Live Editor...) call `install` to say which docs their tooltips link to.",
+  "principles": "- One tooltip at a time, about the control under the mouse itself - never the panel or row around it; none in areas marked `no_tip`.\n- Controls just set `tooltip_text` (or a `tip_fn` meta for per-item tips); this layer reads and blanks it so only its own panel shows.\n- Text format \"Title      [keys]\\nDescription\" (EditorIcons.tip), parsed by `parse`.\n- Over menus and dialogs (embedded windows) it draws in a window of its own, so it's never under them or cut off.",
+  "change": "- Timing and size knobs are the consts at the top (`HOVER`, `GAP`, `PIN`, `WIDTH`, `PIC`).\n- Per-item tips: give a control metas `tip_fn` (Callable(local_pos) -> String), optionally `tip_pic` / `tip_view`; ItemLists use their items' tooltips.\n- Keep text sizes at 14 px or more (Settings.MIN_FONT; tests/test_fonts.gd). Headless tests set `probe` instead of moving a mouse."
+ },
+ "blocks": {
+  "const HOVER": {
+   "hash": "a1af188df3ab",
+   "role": "The timings and sizes: seconds of hover before a tooltip shows (`HOVER`), the extra breath after one closed (`GAP`), seconds more until it pins (`PIN`), the panel's width and an item picture's size; `TipView` draws a turning 3D item.",
+   "change": "Tune here; `PIN` also sets how fast the bar fills. project.godot's own tooltip delay must stay far off, or Godot's tooltip shows as well."
+  },
+  "var screen_doc": {
+   "hash": "5e53161e4a3e",
+   "role": "The state of the tooltip now: the docs section and book it links to, the text under the mouse and how long it's been hovered, the showing panel and its pin bar, the text just pinned, the control it belongs to, and the control just clicked (silenced until the mouse leaves it).",
+   "change": "Set by `_process` / `_pick_scope` every frame; don't write them from outside - screens use a Scope instead."
+  },
+  "class Scope": {
+   "hash": "4b85707badb2",
+   "role": "A screen's say over the tooltips above it: which docs section and book they link to, and which page F1 opens.",
+   "how": "A plain Node child of the screen, found by `_pick_scope` through the owner's `tip_scope` meta - the nearest one above the control under the mouse wins.",
+   "why": "Lets each editor screen point tooltips at its own docs without the tooltip knowing about screens; nested screens override their parents.",
+   "change": "Change `screen_doc` as a screen switches tools (editor_screen.gd does). Set `f1_page` to give F1 a page."
+  },
+  "func install": {
+   "hash": "6a147e67ff48",
+   "role": "Gives a screen its Scope: the tooltips over it link to the given docs section.",
+   "how": "Makes a Scope named TipScope, adds it under the owner and records it in the owner's `tip_scope` meta.",
+   "why": "One call per screen is all a new screen needs to join the tooltip system.",
+   "change": "Defaults to the editor book (EditorDocs.FILE); pass EditorDocs.GAME for in-game screens. Keep the returned Scope to change its section later."
+  },
+  "func one": {
+   "hash": "253457ca9b6a",
+   "role": "Finds the tooltip autoload from anywhere.",
+   "how": "Looks up the root's `Tips` node.",
+   "why": "Static code (and tests) can reach the tooltip without a reference.",
+   "change": "The name must match the autoload's in project.godot."
+  },
+  "var _scope": {
+   "hash": "8a6f968e54c3",
+   "role": "The Scope over the control under the mouse, `probe` (tests' stand-in for the mouse - headless runs have none), and `_wait`, the hover time this tooltip needs.",
+   "change": "Tests set `probe` to a control; leave it null in the game."
+  },
+  "func _ready": {
+   "hash": "1adc95d48e6e",
+   "role": "Puts the tooltip layer above every screen and keeps it running while paused.",
+   "how": "Layer 125, process mode always.",
+   "why": "Menus pause the game, and tooltips must still work there; 125 is over the docs window but under the CRT filter and fades.",
+   "change": "If you add a layer that should cover tooltips (or be covered), pick its number relative to 125."
+  },
+  "func _input": {
+   "hash": "9b3d47e7a91d",
+   "role": "Closes tooltips when you type, click or right-click, and opens F1's docs page.",
+   "how": "A key in a text field hides the waiting tooltip; any click hides the showing one and silences its control; clicks outside a pinned tooltip (or right-clicks anywhere) close it, eating a right-click aimed at it; F1 asks the Scope's `f1_page` and opens it.",
+   "why": "A tooltip mustn't cover what you're typing or using, and pinned ones need a simple way out.",
+   "change": "Pinned tooltips are found through the `pin_tip` group - anything joining that group gets the same closing rules."
+  },
+  "func _busy": {
+   "hash": "42e0e81feab4",
+   "role": "True while a mouse button is held - dragging, scrolling, drawing.",
+   "how": "Checks the three mouse buttons.",
+   "why": "No tooltips pop up mid-drag.",
+   "change": "Add other \"busy\" conditions here (the comment above mentions open lists)."
+  },
+  "func _window": {
+   "hash": "f69c0732eb19",
+   "role": "The window under the mouse: an open menu, pop-up or dialog, or the game's own.",
+   "how": "Walks the embedded subwindows from the top down, asking each for its own mouse position, skipping the tooltip's window.",
+   "why": "The game's window doesn't track the mouse while it's over a menu, so each window must be asked.",
+   "change": "Everything that finds \"the control under the mouse\" goes through here."
+  },
+  "var _tip_win": {
+   "hash": "8442ee78be9f",
+   "role": "The tooltip's own borderless window, used over menus and dialogs, and the menu the tooltip is about.",
+   "change": "Made lazily by `_tip_window`; it must stay unfocusable or showing it would close the menu."
+  },
+  "func _mouse_over_menu": {
+   "hash": "c6ef828514a1",
+   "role": "Where the mouse is, in game-window coordinates, while it's over a menu.",
+   "how": "Adds the menu window's position to its own mouse position; falls back to the root's.",
+   "why": "The root's mouse position goes stale over menus, which would put the tooltip in the wrong place.",
+   "change": "Used only by `_place`; keep the two together."
+  },
+  "func _tip_window": {
+   "hash": "87acfcc3673e",
+   "role": "Makes (once) the window tooltips over menus are drawn in.",
+   "how": "A borderless, unfocusable, transparent Window under the root, kept always on top.",
+   "why": "A tooltip inside a menu's own window would be clipped at its edges; a focusable window would steal focus and close the menu.",
+   "change": "Keep `unfocusable` and `always_on_top`; `_process` sizes and keeps it on screen."
+  },
+  "func _hovered_tip": {
+   "hash": "aaefe0d2d3e3",
+   "role": "The tooltip text for whatever is under the mouse now, or \"\".",
+   "how": "Menu items give their own tooltip (titled by the item's text). Otherwise it takes the hovered control (or `probe`), bails while typing into it or inside a `no_tip` area, then walks up through the control's own parts - stopping at containers and panels - until one has a tip.",
+   "why": "Stopping at containers is what keeps tooltips about the thing under the mouse, never the row or panel around it.",
+   "change": "Exclusions (typing, `no_tip`, our own panels) are here. It also resets the `pic_fn` / `view_fn` metas each time - `_tip_of` refills them."
+  },
+  "func _tip_of": {
+   "hash": "da3da2abbda9",
+   "role": "One control's tooltip for the spot under the mouse, plus its picture or 3D view if it has one.",
+   "how": "ItemLists give the hovered item's tooltip and icon; `tip_fn` controls are asked with the local position; others have `tooltip_text` moved into a `tip` meta (blanked so Godot never shows it) and titled; finally `get_tooltip` for per-part tips (tabs, tree rows).",
+   "why": "Moving the text into a meta lets screens keep using ordinary `tooltip_text` while only this layer draws it.",
+   "change": "A new kind of per-item control: give it a `tip_fn` meta rather than a new branch. Code reading `tooltip_text` later will find it blank - read the `tip` meta."
+  },
+  "func _titled": {
+   "hash": "cf85d210223e",
+   "role": "Gives a one-line tooltip a title: the control's own words (a button's text).",
+   "how": "If the tip has no newline and the control has short text that differs from it, prefixes the capitalised text as the title line.",
+   "why": "Every tooltip then has the same form - title, then description - and links to the right docs topic by its title.",
+   "change": "Over 40 characters isn't treated as a title; write the title into the tip yourself if needed."
+  },
+  "func _row_label_tip": {
+   "hash": "b8f9b5c4411f",
+   "role": "A row's tooltip, shown only when the mouse is on a label in that row.",
+   "how": "Panels and scroll/tab/split containers give nothing; otherwise the label under the mouse gives its own tip, or the row's.",
+   "why": "Labels let the mouse through to their row; this puts the row's tip on its name, not over its empty space.",
+   "change": "Called by `_hovered_tip` only when the hovered control is itself a container."
+  },
+  "func _pick_scope": {
+   "hash": "60a90d713e97",
+   "role": "Finds the Scope over the control the tooltip is about, and takes its docs section and book.",
+   "how": "Walks up from the source control (or `probe`, or the hovered one) to the first node with a valid `tip_scope` meta; none means the game's guide.",
+   "why": "So each screen's tooltips link to its own docs.",
+   "change": "Run every frame in `_process`; cheap, as it only walks parents."
+  },
+  "func _is_ours": {
+   "hash": "335b207c70ce",
+   "role": "Whether a control belongs to a tooltip (or the Archive window).",
+   "how": "Walks up looking for this layer or the `pin_tip` / `archive_window` groups.",
+   "why": "Hovering a tooltip must not open a tooltip about the tooltip.",
+   "change": "Add a group here for other overlays that should never get tooltips."
+  },
+  "func _process": {
+   "hash": "a0a821b35119",
+   "role": "The tooltip's clock: decides each frame what to show, when it appears, and when it pins.",
+   "how": "Keeps the menu window sized and inside the screen and hides it when menus close; closes pinned tips whose control vanished; reads `_hovered_tip`; a change restarts the timer (`HOVER`, plus `GAP` after one just closed); after the wait it makes and places the panel, fills the bar, and at `PIN` turns it into a pinned one.",
+   "why": "Polling once a frame, rather than reacting to each control's signals, is what lets one tooltip serve every screen with no setup.",
+   "change": "Timing rules live here. It runs every frame on every screen, so keep it light - no node creation except when a tooltip actually appears."
+  },
+  "func screen_scale": {
+   "hash": "f8535003f915",
+   "role": "How many screen pixels one interface pixel is.",
+   "how": "Content scale factor times the window's height over the design height when stretching is on; at least 1.",
+   "why": "Item pictures are shown no bigger than their own pixels, so they never look blurred.",
+   "change": "Static and public; other UI can use it for the same purpose."
+  },
+  "func _update_pics": {
+   "hash": "b81b6e863146",
+   "role": "Swaps a tooltip's picture for a better one once it's ready.",
+   "how": "For each open tooltip with a picture, calls its `pic_fn` again and shows the new texture if it changed.",
+   "why": "Big item pictures are rendered in the background; the tooltip shows the icon first and upgrades without waiting.",
+   "change": "`pic_fn` must be cheap - it's called every frame while a tooltip is open."
+  },
+  "func _close_pinned": {
+   "hash": "5c035677c1c3",
+   "role": "Closes every pinned tooltip.",
+   "how": "Frees every `pin_tip` node except the one showing.",
+   "why": "One tooltip at a time: a new one replaces any pinned before.",
+   "change": "Called when a new tooltip appears; anything in the `pin_tip` group goes."
+  },
+  "func _hide": {
+   "hash": "3cf4044159b1",
+   "role": "Takes away the hovering (unpinned) tooltip.",
+   "how": "Frees the panel and hides the menu window if nothing is left in it.",
+   "why": "Called on every text change, click and keystroke, so it must be safe to call when nothing is showing.",
+   "change": "Leaves pinned tooltips alone - use `_close_pinned` for those."
+  },
+  "func _fit": {
+   "hash": "0139923c1394",
+   "role": "Shrinks a panel to its content once its text has wrapped.",
+   "how": "Waits two frames, resetting its size after each.",
+   "why": "Rich text knows its height only once it knows its width, so the first layout is too tall.",
+   "change": "A coroutine; callers `await` it and must check the panel still exists afterwards."
+  },
+  "func _reveal": {
+   "hash": "76da32151480",
+   "role": "Shows a newly pinned tooltip once it has its final size.",
+   "how": "Awaits `_fit`, then makes it opaque.",
+   "why": "Panels start invisible so you never see them jump size.",
+   "change": "Keep the `modulate.a = 0` start in `_make` and this reveal in step."
+  },
+  "func _place": {
+   "hash": "65a6c5db766d",
+   "role": "Puts a new tooltip by the mouse, inside the screen; over a menu, beside the menu.",
+   "how": "After `_fit`: over a menu, it sizes the tip window and puts it right of the menu at the item's height (left if no room, by the mouse if neither); otherwise below-right of the mouse, flipped above or left near the edges. Then reveals it.",
+   "why": "A tooltip covering the menu item you're reading would be useless; staying 8 px inside the screen keeps it whole.",
+   "change": "Offsets (18, 22) and the 8 px margin are here. Over-menu and normal placement are separate branches - change both."
+  },
+  "func parse": {
+   "hash": "60c648a47c96",
+   "role": "Splits tooltip text into title, keys and description.",
+   "how": "The first line is the title; a trailing \"      [keys]\" (six spaces) on it becomes the keys; the rest is the body.",
+   "why": "One text format for every tooltip in the game, written by EditorIcons.tip.",
+   "change": "The six-space separator must match EditorIcons.tip; change both or keys show in the title."
+  },
+  "func _make": {
+   "hash": "bfe5fc7f01cf",
+   "role": "Builds a tooltip panel: title, key badge, picture or turning 3D view, description, documentation links, and (unpinned) the pin bar or (pinned) the close button.",
+   "how": "A styled PanelContainer in the `pin_tip` group, invisible until placed; picture from the `pic_fn` / `view_fn` metas; links to the topic named by the title, the screen's section and the tooltips page; pinned ones take the mouse so links can be clicked.",
+   "why": "Linking every tooltip to the docs is the point of pinning: hover long enough and you can click through.",
+   "change": "Look and fonts follow NeonTheme (sizes 14+). Body text escapes `[`, so tooltips can't carry BBCode. Unpinned panels must ignore the mouse or they'd steal hover from the control."
+  },
+  "func _layer_for": {
+   "hash": "64c4d553336a",
+   "role": "Where a tooltip's panel goes: this layer, or the tooltip window when its control is in a dialog or menu.",
+   "how": "Looks at the source control's (or menu's) viewport; anything other than the game's root window gets `_tip_window`.",
+   "why": "Embedded windows draw over the game's canvas layers - a tooltip on this layer would be hidden under them.",
+   "change": "Every panel `_make` builds goes through here."
+  },
+  "func _pin": {
+   "hash": "2ffaf7a70056",
+   "role": "Turns the hovering tooltip into a pinned one in the same place.",
+   "how": "Remembers its position and picture sources, frees it, builds a pinned copy with `_make`, ties it to its source control (meta `src`) and makes it draggable by left-drag.",
+   "why": "A fresh pinned panel is simpler than converting the old one (mouse filters, close button, border all differ).",
+   "change": "`src` is what closes it when its screen goes; keep setting it."
+  },
+  "class CloseX": {
+   "hash": "f339af2cf2e1",
+   "role": "The pinned tooltip's close button: a blinking red cross with an orange glow circling it.",
+   "how": "A small Control that redraws itself every frame and emits `pressed` on left-button release.",
+   "why": "Pinned tooltips stay until closed, so the way out must catch the eye.",
+   "change": "`BLINK` and `ORBIT` set the animation speeds; colours come from NeonTheme."
+  },
+  "CloseX.func _ready": {
+   "hash": "47ce6078cb4d",
+   "role": "Sets the button's size, face and hover tracking.",
+   "how": "34 px square, a NeonTheme button face, pointing-hand cursor, hover flags from mouse enter/exit.",
+   "why": "Matches the rest of the interface's buttons.",
+   "change": "Size here also sets the tooltip header's height."
+  },
+  "CloseX.func _process": {
+   "hash": "2bbbf8711f8b",
+   "role": "Drives the animation.",
+   "how": "Advances the clock and asks for a redraw.",
+   "why": "The blink and orbit are drawn, not animated nodes.",
+   "change": "Only runs while a pinned tooltip exists, so the per-frame cost is tiny."
+  },
+  "CloseX.func _gui_input": {
+   "hash": "4668a5dbbbc9",
+   "role": "Closes the tooltip on a left click.",
+   "how": "Emits `pressed` on release and accepts the event.",
+   "why": "Accepting stops the click from reaching `_input`'s close-on-outside-click logic twice.",
+   "change": "`_make` connects `pressed` to the panel's `queue_free`."
+  },
+  "CloseX.func _draw": {
+   "hash": "ea2a6a67509a",
+   "role": "Draws the button: face, breathing red halo, orbiting glow and the cross.",
+   "how": "A sine of the clock sets the blink; 14 fading circles behind a moving head make the glow's tail; the cross is two lines drawn twice (wide and faint, then thin).",
+   "why": "Drawn code-only, so it needs no textures and scales cleanly.",
+   "change": "Tweak radii and colours here; hover makes it steady and bright."
+  }
+ }
+}

@@ -1,0 +1,59 @@
+{
+ "file": {
+  "role": "Makes your own ship: the 58 m Minoan armoured hauler, as data built with the ships' kit (ShipKit). CosmosShip builds it once on a worker (started at the title by CosmosWarm) and places the shared meshes; ShipRig poses its legs; Morpheas shows it as your ship's entry.",
+  "principles": "- Written in ship space, metres, -z the nose: the envelope tables (`HULL`, `SPINE`) are real sizes, divided by `S` for the kit.\n- Built once a run on a worker (`build` returns arrays only); `meshes` turns them into meshes once and every use shares them.\n- The hull's envelope is also the frame for the rooms inside (CosmosShipInterior) and the door (`DOOR`), so outside and inside must agree.",
+  "change": "- Reshape the hull by editing `HULL` / `SPINE` rows; move details by their z (metres) in `build`.\n- Colours are EmpireKit slots (`MAIN`, `ACCENT`, `IRON`...), so the paint scheme comes from the home empire's look.\n- If you move the tail, door, nacelles or legs, check the interior, the engine glow in CosmosShip and landing (`GROUND` = CosmosShip.GEAR).\n- See it in Morpheas (flying / landed) or `tools/ship_sheet.gd -- yours`; tests/test_cosmos.gd and test_ships.gd check it."
+ },
+ "blocks": {
+  "const HULL": {
+   "hash": "d380b73a738c",
+   "role": "Your ship's dimensions: the hull and spine envelopes as [z, half width, top, bottom, chamfer] rows, the four nacelles, the nozzles' z, the length and half length `S`, the landed ground height and the three legs.",
+   "change": "Edit rows in metres; keep z ascending nose to tail. `NACELLES`, `NACELLE_R` and `NOZZLE_Z` also place CosmosShip's engine glows, and `GROUND` must equal CosmosShip.GEAR or it lands floating or sunk."
+  },
+  "var _entry": {
+   "hash": "2e1e3e641e8c",
+   "role": "The cache of your hull's meshes, made by `meshes` once a run.",
+   "change": "Leave it to `meshes`; empty it to force a rebuild after changing the design live."
+  },
+  "const DOOR": {
+   "hash": "cf794a5eaa20",
+   "role": "The tail doorway's size: half width and bottom/top heights - the aft room's door and ramp fit it.",
+   "change": "Change it with the interior's aft room and ramp (CosmosShipInterior) and the boarding box in CosmosShip, which read it too."
+  },
+  "func build": {
+   "hash": "0489a1dd24dd",
+   "role": "Builds the whole ship as data on a worker: hull, glass, armour, spine with masts and radar, nacelles, pods, lights, legs - finished by ShipKit into flying, landed and solid forms.",
+   "how": "Converts the envelope rows into the kit's unit sections and skins them with `ShipKit.fuselage`, choosing a colour per spot through the `paint` function (nose faces become glass, bands red and gold). Then it adds details with kit helpers in metres, the legs, and `ShipKit.finish` packs it all.",
+   "why": "Describing the ship as tables plus kit calls keeps it readable and lets the same kit make every other ship. Running on a worker keeps the title and launch smooth.",
+   "change": "The `cuts` list must include every z where `paint` changes colour, or bands come out jagged. Keep it free of nodes (worker thread). `out[\"hull\"]` just repeats \"full\" under the old name (nothing in the current code seems to read it)."
+  },
+  "func _plates": {
+   "hash": "6607e455eb23",
+   "role": "Lays the raised armour plates over the flanks and shoulders, mostly cream, some red, with gaps.",
+   "how": "Four rows of `ShipKit.plates`, each plate's colour picked by a fixed-seed generator: about a fifth left bare, a few red, none over the roundel.",
+   "why": "Plates with seams and gaps give the worn armoured look; the fixed seed keeps your ship the same every run.",
+   "change": "Change the rows' z ranges and heights (the 0.1-0.44 values are around the hull's ring) or the odds in `pick`. Keep the roundel's gap (z 7) in step with `ShipKit.roundel` in `build`."
+  },
+  "func meshes": {
+   "hash": "10ee5481bb26",
+   "role": "Turns the built arrays into meshes once a run: flying and landed bodies, glass, moving parts, layout and bounds.",
+   "how": "Reads CosmosShip.hull_arrays, makes ArrayMeshes, tags them with metadata (`verts` for the solid, `solid_id`, `seal`; `hull_verts` on the glass), queues levels of detail, and caches the result in `_entry`.",
+   "why": "Meshes must be made on the main thread; doing it once and sharing keeps every later placement cheap.",
+   "change": "The metadata names are read by CosmosHullGrid and the collision code - keep them. Must run after the worker build is done (CosmosShip waits for it)."
+  },
+  "func seal": {
+   "hash": "42833c51d0fe",
+   "role": "Two triangles that close the tail doorway in the hull's solid.",
+   "how": "Spans the `DOOR` rectangle at the last `HULL` row's z.",
+   "why": "Without it the solid has a hole and things could fly in through the doorway; the game lifts the seal only while the ramp is down.",
+   "change": "Follows `HULL` and `DOOR` automatically; if the door stops being at the last section, change the z here."
+  },
+  "func _tail": {
+   "hash": "c019fd711089",
+   "role": "Dresses the tail doorway: a steel frame, a hazard sill, lit strips each side and a red beacon above.",
+   "how": "Places boxes and a lamp around the `DOOR` rectangle at the hull's last section.",
+   "why": "Marks the way in from outside; the door itself belongs to the interior, so only the frame is here.",
+   "change": "Moves with `DOOR` and `HULL` on its own; adjust the box sizes for a heavier or lighter frame."
+  }
+ }
+}

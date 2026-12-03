@@ -1,0 +1,309 @@
+{
+ "file": {
+  "role": "Shader editing in Morpheas: makes .gdshader and .gdshaderinc files in its code editor (MorpheasCode) coloured, completed and outlined, compiles each edit live on a worker and puts the result on copies of the preview's materials, marks compile errors on their lines, and writes an inspector's parameter edit back to wherever the value comes from (a line of the generator's code, a const, a preload, or a uniform's default).",
+  "principles": "- Live but safe: the game's Shader resources and shared materials are never touched until Ctrl+S; the preview gets copies running a new Shader.\n- Includes are inlined (`flatten`) with a line map, because the engine reports errors in included code at the #include line.\n- Compiles run one at a time on a worker; errors are caught through a Logger (`Capture`) tagged with the compiling thread.\n- A shader that fails to compile leaves the last good one showing.",
+  "change": "- Debounce is `DEBOUNCE`; the files it treats as shaders are `EXT`.\n- New shader language words: add them to `KEYWORDS`, `TYPES`, `HINTS`, `BUILTINS` or `FUNCS` (colour and completion follow).\n- Write-back rules are regexes: test any change on real generator code (morpheas_materials.gd calls them); tests/test_morpheas.gd covers them.\n- After a Godot upgrade, check `Capture._log_error` still recognises the compiler's messages."
+ },
+ "blocks": {
+  "const EXT": {
+   "hash": "0a6420f38275",
+   "role": "The settings: the file extensions treated as shader code, and how many seconds of quiet after typing before a compile.",
+   "change": "A longer `DEBOUNCE` compiles less often while typing; a shorter one shows results sooner but compiles half-typed code more."
+  },
+  "var live": {
+   "hash": "ac0965e941f6",
+   "role": "The live state: `live` (each edited shader's last good compile), the code editor, a Callable giving the preview's root nodes, the note-bar callback, the pending/running compile, and the include map; plus statics shared by compile threads - locks, the compiling thread id, its errors, and the Logger.",
+   "change": "The statics are touched from worker threads: always under `_lock`/`_err_lock`. `live` is what `apply` puts on materials - erase an entry to go back to the game's shader."
+  },
+  "func is_shader": {
+   "hash": "1b6c6948f0c8",
+   "role": "Whether a path is a shader file.",
+   "how": "Checks the extension against `EXT`.",
+   "why": "MorpheasCode switches its highlighter, outline and completion on it.",
+   "change": "Add an extension to `EXT`, not here."
+  },
+  "func edited": {
+   "hash": "67a1704de2ff",
+   "role": "Notes that a shader's text changed and schedules a compile.",
+   "how": "Sets the want flag and a due time `DEBOUNCE` seconds ahead (pushed back by each edit).",
+   "why": "Compiling on every keystroke would be wasteful and show errors for half-typed code.",
+   "change": "Connected to the code editor's edited signal; the path is ignored because `_start` recompiles every edited file."
+  },
+  "func busy": {
+   "hash": "e5cb2dd3d355",
+   "role": "Whether a compile is pending or running.",
+   "how": "Checks the want flag and the task.",
+   "why": "Callers wait or show progress while it's true.",
+   "change": "Keep in step with `poll`'s states."
+  },
+  "func poll": {
+   "hash": "531517a62002",
+   "role": "The per-frame step: applies a finished compile and starts a due one.",
+   "how": "If the worker task is done, waits on it (instant) and `_finish`es; if one is wanted, none is running and the debounce has passed, `_start`s.",
+   "why": "Never blocks the frame on a compile.",
+   "change": "Must be called every frame by the host (Morpheas)."
+  },
+  "func stop": {
+   "hash": "a470d6628726",
+   "role": "Lets go of a compile when leaving, without blocking.",
+   "how": "Hands the task to `MorpheasBuild.wait_later`.",
+   "why": "Worker tasks must always be waited for, but not at the cost of a frozen frame.",
+   "change": "Call when Morpheas closes."
+  },
+  "func game_text": {
+   "hash": "7bc8b3464ec2",
+   "role": "The game's own text of a shader file - what it runs now.",
+   "how": "Loads the resource and returns its code.",
+   "why": "Comparing with it tells which open files are edited.",
+   "change": "Saving updates the resource, so edited files return to unedited after Ctrl+S."
+  },
+  "func edited_files": {
+   "hash": "98cecd3b43bd",
+   "role": "The open shader files whose text differs from the game's.",
+   "how": "Compares each open shader's text with `game_text`.",
+   "why": "Only these need live compiles.",
+   "change": "Called at each compile start; it reloads resources, so keep it out of per-frame paths."
+  },
+  "func _text": {
+   "hash": "129d273fed89",
+   "role": "A file's current text: the editor's if open, else from disk.",
+   "how": "Asks the code editor, else reads via `EditTarget.read_path` (the game or a mod).",
+   "why": "Flattening must use edited includes, not the saved ones.",
+   "change": "Used as the `text_of` callable for `flatten`."
+  },
+  "func _start": {
+   "hash": "dfb9c9e4b33f",
+   "role": "Works out which shaders to recompile and starts the worker.",
+   "how": "Targets edited shaders, preview shaders that include an edited include, and one of the game's includers for an include no preview shader uses; drops stale `live` entries; flattens each and runs `compile_set` on a worker.",
+   "why": "An include has no shader of its own: something that includes it must be compiled to check it.",
+   "change": "If only clean files remain, it finishes at once so errors clear. Keep worker code free of node access."
+  },
+  "func _finish": {
+   "hash": "295978d71df6",
+   "role": "Takes a compile's results: stores good shaders, marks errors, applies, and reports.",
+   "how": "Good results go into `live`; each compiled file gets its error list (empty if clean) in the code editor; then `apply`; the note bar says the first error or the time and material count.",
+   "why": "Clearing errors on clean files matters as much as marking bad ones.",
+   "change": "The messages go to `say`; wording can change freely."
+  },
+  "func apply": {
+   "hash": "a1bfdedcfae9",
+   "role": "Puts live shaders on the preview's materials and gives back the game's shader where editing stopped.",
+   "how": "Walks every material slot under the roots; a ShaderMaterial whose shader path is live gets a copy (once, marked `morpheas_copy`) put in its slot with the new Shader; one no longer edited gets its file's shader loaded back.",
+   "why": "Materials are shared across the game; changing them in place would leak edits. Copies keep the edit in the preview only.",
+   "change": "Call after any rebuild of the preview (a new build shows the game's materials). Metas `morpheas_shader_path`/`morpheas_copy`/`morpheas_orig` must stay consistent."
+  },
+  "func _roots": {
+   "hash": "69fa48fe0147",
+   "role": "The preview's root nodes, valid ones only.",
+   "how": "Calls `roots` and filters freed nodes.",
+   "why": "The preview rebuilds; stale nodes would crash the walk.",
+   "change": "Set `roots` when creating the helper."
+  },
+  "func slots": {
+   "hash": "43278bff21bd",
+   "role": "Every material slot under a node: overrides, mesh surfaces, canvas items and sky.",
+   "how": "Walks the tree returning [node, kind, index, material]; an override hides the surfaces under it.",
+   "why": "`apply` and `used_shaders` need every place a shader can be.",
+   "change": "A new kind of material holder (e.g. a fog volume) needs a branch here and in `set_slot`."
+  },
+  "func set_slot": {
+   "hash": "d89603067c1d",
+   "role": "Puts a material into a slot found by `slots`.",
+   "how": "Matches the slot kind and sets the right property.",
+   "why": "Keeps the slot logic in one place, paired with `slots`.",
+   "change": "Keep the kinds in step with `slots`."
+  },
+  "func used_shaders": {
+   "hash": "c886dabc366a",
+   "role": "The shader files the preview's materials use.",
+   "how": "Collects each ShaderMaterial's original path (meta, or its resource path).",
+   "why": "Decides which shaders to recompile when an include changes.",
+   "change": "Uses the meta so copies still count as their original file."
+  },
+  "func includes_any": {
+   "hash": "6cf7e7056103",
+   "role": "Whether a shader includes any of some includes, at any depth.",
+   "how": "Recurses through `includes_of` on current texts, guarding loops.",
+   "why": "Picks which shaders an include edit affects.",
+   "change": "Reads edited texts, so a newly typed #include counts at once."
+  },
+  "func includers_of": {
+   "hash": "f1e939abd092",
+   "role": "The game's shaders that include a given include, at any depth.",
+   "how": "Scans res://shaders once into an include map, then walks up through intermediate includes to .gdshader files.",
+   "why": "An include nobody in the preview uses still needs a shader to compile it against.",
+   "change": "The scan is cached for the session; new shader files added meanwhile aren't seen until reopened."
+  },
+  "func _scan": {
+   "hash": "c77096ea06cd",
+   "role": "Finds every shader file under folders.",
+   "how": "Recursive directory walk, skipping hidden folders.",
+   "why": "Feeds `includers_of`.",
+   "change": "Only res://shaders is scanned; shaders elsewhere won't be found as includers."
+  },
+  "func includes_of": {
+   "hash": "60b56dd29546",
+   "role": "The paths a shader's text includes.",
+   "how": "A regex for `#include \"...\"` lines.",
+   "why": "Used for dependency checks and symbol lookup.",
+   "change": "Only quoted absolute includes are recognised."
+  },
+  "func flatten": {
+   "hash": "b0208a098f82",
+   "role": "A shader with its includes inlined, as the preprocessor would, plus a map from each line to its file and line.",
+   "how": "Replaces each #include line with the flattened include (by `text_of`, up to 8 deep), recording [file, line] per output line.",
+   "why": "The engine reports errors in included code at the #include line; the map sends them to the true line, and compiling flattened code uses the edited includes.",
+   "change": "Keep the map one entry per output line - `compile_one` indexes it by line number."
+  },
+  "func compile_set": {
+   "hash": "338866b88b79",
+   "role": "Compiles a batch of flattened shaders, any thread, returning shaders, errors per file and the time.",
+   "how": "Installs the logger, takes `_lock`, calls `compile_one` for each, gathers errors without duplicates.",
+   "why": "One compile at a time, so the logger knows whose errors are whose.",
+   "change": "Runs on a worker: no nodes or editor access in here."
+  },
+  "func compile_one": {
+   "hash": "17d305f1d564",
+   "role": "Compiles one shader's code and collects its errors.",
+   "how": "Registers the calling thread, makes a Shader and forces a compile by asking for its uniforms, then reads the captured errors, mapping flattened lines back; a failure with no line gives a generic error.",
+   "why": "Asking for the uniform list is what triggers the engine's compile from script.",
+   "change": "Call under `_lock` (or via `compile_set`). Returns null on any error, so the preview keeps the last good one."
+  },
+  "func install_logger": {
+   "hash": "2f4c0bd7cb57",
+   "role": "Hooks the error Capture into the engine's log, once.",
+   "how": "Creates `Capture` and adds it with `OS.add_logger`.",
+   "why": "Shader compile errors only reach script through a Logger.",
+   "change": "Installed lazily on the first compile; stays for the run."
+  },
+  "func _note": {
+   "hash": "9a3432fdad08",
+   "role": "Records an error for the compile running.",
+   "how": "Under the error lock, appends it if a compile is registered.",
+   "why": "The engine may compile on the main thread while the worker waits; any thread's error counts while a compile is on.",
+   "change": "Only `Capture` should call it."
+  },
+  "class Capture": {
+   "hash": "59d9e4effab9",
+   "role": "The Logger that catches the shader compiler's errors.",
+   "how": "Its `_log_error` forwards messages to `_note` while a compile is running.",
+   "why": "Godot gives no other way to get shader errors with line numbers in script.",
+   "change": "Kept minimal: it sees every engine error, so it must return quickly."
+  },
+  "Capture.func _log_error": {
+   "hash": "d8b438bce2b3",
+   "role": "Picks shader compile messages out of the engine's error stream.",
+   "how": "Ignores everything when no compile is on; a message with no function but a code is a compiler line error; a \"Shader compilation failed\" rationale marks failure.",
+   "why": "These patterns are how the engine shapes its shader errors.",
+   "change": "If errors stop appearing after a Godot upgrade, check these patterns first."
+  },
+  "func glsl_literal": {
+   "hash": "b6338f79ba98",
+   "role": "A value written as shader code for a uniform type.",
+   "how": "Formats floats (always with a point), ints, bools, vec2/3/4 from Vector or Color; \"\" for anything else.",
+   "why": "Writing a uniform's default back needs valid shader syntax.",
+   "change": "Add types here (e.g. mat or ivec) if the inspector can edit them."
+  },
+  "func rewrite_uniform_default": {
+   "hash": "0ec047a07553",
+   "role": "The uniform's declaration line with a new default value.",
+   "how": "A regex finds the uniform (global/instance, precision, hints) and replaces or adds its `= value` before the semicolon.",
+   "why": "Lets the inspector save a tweak into the shader when the value comes from its default.",
+   "change": "Returns [] if the type can't be written; morpheas_materials.gd falls back with a message."
+  },
+  "func locate_code_param": {
+   "hash": "59f59992f471",
+   "role": "Finds where a generator's code sets a material parameter, on one line.",
+   "how": "Searches non-comment lines for `set_shader_parameter(\"name\", ...)` or `.name =`; one hit gives [line, from, to, argument], none or several give a reason.",
+   "why": "The write-back must change exactly one place, or it would guess wrong.",
+   "change": "The reason strings are shown to the user; `NOT_IN_CODE` is compared by callers."
+  },
+  "const NOT_IN_CODE": {
+   "hash": "01ede1283f77",
+   "role": "The reason given when a parameter isn't set in the file's code at all.",
+   "change": "Callers compare against it to fall back to the shader's uniform default; change the text only here."
+  },
+  "func code_arg_writable": {
+   "hash": "f49f870846c1",
+   "role": "Whether the value found by `locate_code_param` can be rewritten; \"\" if yes, else why not.",
+   "how": "Plain literals and consts are writable; textures need a (pre)load of a path, directly or via a const.",
+   "why": "Checked before offering a write-back, so the inspector can say why something is read-only.",
+   "change": "Keep its patterns in step with `_replacement` and `rewrite_code_param`."
+  },
+  "func rewrite_code_param": {
+   "hash": "2fecacdda091",
+   "role": "Rewrites a parameter's value where the code sets it: the new line, or why not.",
+   "how": "Locates the argument; a plain literal is replaced in place; a const name is rewritten at its declaration (`MorpheasInspect.rewrite_const` or `_rewrite_const_path` for textures).",
+   "why": "Saves an inspector tweak into the generator, so the look is changed for good, not just in the preview.",
+   "change": "Returns [line, text] for MorpheasCode to apply; never writes files itself."
+  },
+  "func _arg_end": {
+   "hash": "da9444d4bb64",
+   "role": "Where an argument ends on a line.",
+   "how": "Scans tracking quotes and bracket depth until a closing bracket, a top-level comma (in a call) or a comment.",
+   "why": "Replacement must not swallow the rest of the call or a trailing comment.",
+   "change": "One-line only: multi-line arguments aren't supported."
+  },
+  "func _replacement": {
+   "hash": "2e7aba850475",
+   "role": "A plain value's text with a new value in its place, or \"\".",
+   "how": "Accepts numbers, booleans, strings, Color/Vector literals and texture loads; formats via `MorpheasInspect.literal` (Vector4 by hand).",
+   "why": "Only simple literals can be safely replaced by text.",
+   "change": "Shares its patterns with `code_arg_writable`."
+  },
+  "func _rewrite_const_path": {
+   "hash": "de5b4e1baf8f",
+   "role": "Rewrites a const's (pre)load path to a new texture's file.",
+   "how": "Finds the const/var line loading a path and swaps the path.",
+   "why": "Textures set via a const are common in the generators.",
+   "change": "Run-time textures have no path and are refused."
+  },
+  "const KEYWORDS": {
+   "hash": "60b3ec3aeda4",
+   "role": "The shader language's words: keywords and preprocessor lines, types, hints and render modes, built-in variables, and built-in functions.",
+   "change": "Add new engine words here after an upgrade; `highlighter` and `complete` read them."
+  },
+  "func highlighter": {
+   "hash": "228d56c20762",
+   "role": "The syntax colouring for shader code, in the theme's colours.",
+   "how": "A CodeHighlighter with comments, strings and preprocessor regions and a colour per word list.",
+   "why": "Shader files read like the game's GDScript in the same editor.",
+   "change": "Colours come from NeonTheme; keep them in step with MorpheasCode's GDScript highlighter."
+  },
+  "func outline": {
+   "hash": "3f3ccf06dcac",
+   "role": "A shader file's symbols for the outline: functions, uniforms, varyings, consts, structs.",
+   "how": "Regexes over unindented, uncommented lines.",
+   "why": "Feeds the outline panel and symbol lookup.",
+   "change": "Only top-level declarations on one line are found."
+  },
+  "func symbols": {
+   "hash": "408adb39e3cb",
+   "role": "The symbols of a file and everything it includes, each with its path.",
+   "how": "`outline` of the text, then recursion into includes by `text_of`, guarding loops.",
+   "why": "Completion and go-to-definition must see included functions and uniforms.",
+   "change": "Uses edited texts, so new symbols appear before saving."
+  },
+  "func complete": {
+   "hash": "cc06c79108b8",
+   "role": "Code completion at the caret for shader files.",
+   "how": "Takes the word before the caret and offers matching symbols, local variables, built-ins, functions, types, keywords and hints.",
+   "why": "Speeds up writing shaders and avoids typos in built-in names.",
+   "change": "Matching is prefix or substring, case-insensitive; called from MorpheasCode."
+  },
+  "func definition": {
+   "hash": "c60455e8f83d",
+   "role": "Go-to-definition in shader code: an include line opens its file, a word jumps to its declaration.",
+   "how": "Checks for an #include on the line, then searches `symbols`.",
+   "why": "Lets you follow a function into the include that defines it.",
+   "change": "Returns [path, line] or []; MorpheasCode opens it."
+  },
+  "func path_at": {
+   "hash": "c84d40f4f93d",
+   "role": "The shader path in a quoted string under the cursor in a script.",
+   "how": "Regex for quoted res:// shader paths that exist, checking the column.",
+   "why": "Ctrl+click on a `preload(\"...gdshader\")` opens the shader.",
+   "change": "Only existing files match."
+  }
+ }
+}

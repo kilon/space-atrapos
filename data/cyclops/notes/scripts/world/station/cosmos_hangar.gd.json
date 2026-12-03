@@ -1,0 +1,355 @@
+{
+ "file": {
+  "role": "A station's port on foot: the module under a landing platform where the lifts bring ships down - the hall, the concourse and the rooms (services, bar, lounge, offices, stores) - with its people working, sitting and walking about. Cosmos (cw_life.gd) creates one when you dock; HangarLook makes its layout and mesh, CosmosWalker walks its deck, People decides who is there.",
+  "principles": "- The look (HangarLook) owns the layout and mesh; this file owns everything alive: people, lights, signs, collision for the walker and camera.\n- Nothing heavy on the main thread: the mesh and the walking grid are built on a worker, people come in one a frame, far people stop animating.\n- Its people are the sector's real people (People): staff on shift, crews of the ships down on its lifts, a few off duty - checked every couple of seconds.\n- One local frame: x out from the station, z along the platform, y up from the floor at 0.",
+  "change": "- Room layout, sizes and terminals: edit HangarLook (Morpheas shows it), not here.\n- Who works where: `STAFF`, `JOB_ROLE`, `MAX_PEOPLE`; their behaviour: `_step` and `_visitor_next`.\n- Any new furniture must reach `_blocks` (walker and paths) and `_boxes` (camera), or people walk through it.\n- Test by docking at a station; tests/test_cosmos.gd covers the port, `fps_test.py 3d` its cost."
+ },
+ "blocks": {
+  "const HALL_H": {
+   "hash": "50ea7edc8836",
+   "role": "The port's fixed facts: sizes and terminal/room tables re-exported from HangarLook, the default `STAFF` list (role, area, count), and the names shown when you meet someone.",
+   "change": "Sizes and terminals live in HangarLook - change them there. `CREW` must stay `STAFF`'s total; a new role needs a `ROLE_NAMES` entry and behaviour in `_step`."
+  },
+  "var station": {
+   "hash": "d1c7d0e1c3f3",
+   "role": "The port's state: its station and platform, its walls' x positions (`xi`, `xa`, `xb`, `xr`) and half sizes, and the arrays the look fills - terminals, rooms, walkable rects, furniture blocks, camera boxes, glass, seats, lamps, spots - plus its people and the build task.",
+   "change": "Most arrays are the look's own, shared by reference in `setup`; don't replace them, or SolidsEdit's live edits and the look stop agreeing. `_crew` is an older mirror of `people`."
+  },
+  "const MAX_PEOPLE": {
+   "hash": "f65625ba3bc2",
+   "role": "The cap on people in a port, and the map from a person's job in People to their role and area here.",
+   "change": "Raising `MAX_PEOPLE` costs frame time (each is a skinned model). A new station job gets a `JOB_ROLE` entry to show up at its post."
+  },
+  "var _lights": {
+   "hash": "fa5cc5868e97",
+   "role": "The rooms' lights, switched on only near the camera.",
+   "change": "Filled by `_finish`; `_process` toggles them every 0.4 s by distance (34 m)."
+  },
+  "func setup": {
+   "hash": "c06cf9924f66",
+   "role": "Prepares a port for station `st`'s platform `i`: its place, look, layout and who will be there.",
+   "how": "Reads the platform's size, places the node at `port_transform`, asks HangarLook to plan the layout (arrays shared by reference), starts the mesh and walking grid on a worker, and plans its people (or the default staff when People isn't populated).",
+   "why": "The layout is known at once, so the walker can stand in it straight away; only the heavy mesh waits for the worker.",
+   "change": "The seed comes from the station id and platform, so the same port always looks and is staffed the same; keep the `edit_key` stable or Live Editor edits are lost."
+  },
+  "func _process": {
+   "hash": "c454a02d92c6",
+   "role": "The port's per-frame life: finishing the build, bringing people in, and moving them.",
+   "how": "Waits for the worker, then `_finish`; then spawns one person a frame; every 2 s `_sync_people`, every 0.4 s turns far people's animation and drawing off and near lights on; then steps everyone and frees those who left.",
+   "why": "One person a frame and distance culling keep the busy port inside the frame budget.",
+   "change": "Timers are by time, not frames - keep it that way. Distances (60 m animate, 110 m draw, 34 m lights) are the knobs."
+  },
+  "func doors_a": {
+   "hash": "5747a42bf1cd",
+   "role": "Where the doors from the hall to the concourse are (z positions).",
+   "how": "Asks the look.",
+   "why": "Guards stand by them and routes go through them.",
+   "change": "Change the door layout in HangarLook."
+  },
+  "func _build": {
+   "hash": "4ee642a93526",
+   "role": "The worker's job: the port's mesh and its people's walking grid.",
+   "how": "Lets the look make its mesh from the lift holes and seed, then builds the A* grid.",
+   "why": "Both are too slow for one frame.",
+   "change": "Runs off the main thread: no nodes here, only data."
+  },
+  "func _exit_tree": {
+   "hash": "629124bb6d2d",
+   "role": "Waits for a running build when the port is removed.",
+   "how": "Waits on the worker task if there is one.",
+   "why": "Freeing the node while a worker writes into it would crash; the project rule is that worker tasks are always waited for.",
+   "change": "Keep it whenever a task is started in `setup`."
+  },
+  "func _focus_local": {
+   "hash": "04b3002b40e4",
+   "role": "Where the camera is, in the port's frame.",
+   "how": "Converts the active camera's position to local space.",
+   "why": "Culling of people and lights is measured from it.",
+   "change": "Returns the origin when there is no camera (tests)."
+  },
+  "func _finish": {
+   "hash": "a3b220854ade",
+   "role": "Puts the finished build in the scene: the mesh, the window panes, the room lights and the signs.",
+   "how": "Adds the mesh with the empire's inside material, a quad per pane with the shared glass material, an unshadowed light per lamp (tinted by room kind, off until near) and a label over each room's door and each terminal.",
+   "why": "Shadows off and lights only near keep the port cheap; one mesh keeps draw calls few.",
+   "change": "Room light colours are the dictionary here. Calls `SolidsEdit.installed` first so Live Editor edits apply."
+  },
+  "func _sign": {
+   "hash": "0bee150a77b2",
+   "role": "Makes one sign: a room's or terminal's name in 3D.",
+   "how": "A Label3D tinted toward the empire's colour.",
+   "why": "Tells you where you are and what each terminal does without UI text.",
+   "change": "Sizes are in Label3D font units (56 rooms, 48 terminals); the font is the project's default theme font."
+  },
+  "var _gm": {
+   "hash": "033b1c32e85f",
+   "role": "The shared window glass material, made once.",
+   "change": "Made by `_glass_mat`; CosmosWarm also uses it, so it is compiled at the title."
+  },
+  "func _glass_mat": {
+   "hash": "cdbb291b5f10",
+   "role": "The port's window glass: see-through from both sides.",
+   "how": "Duplicates EmpireKit's glass once, with culling off and a faint tint.",
+   "why": "One material for every pane (and warmed at the title) means no shader compile hitch on docking.",
+   "change": "Change the tint here; Morpheas's hangar adapter and CosmosWarm use the same function."
+  },
+  "func _person": {
+   "hash": "3305762650bc",
+   "role": "Brings one person into the port: their model, clothes, animations, name and starting place.",
+   "how": "Picks the look from their empire and a seed (the same face each time), dresses them (a rifle for armed guards, a crate for carriers), chooses stand and walk clips, then puts them at their post or a free seat; arrivals start at their ship or the quarters and walk in.",
+   "why": "Seeding by person id keeps someone the same each visit; seats and terminals are claimed here so two never share one.",
+   "change": "A new role needs a post in `_take_spot` and behaviour in `_step`. Falls back to the player model, and gives up when no model exists."
+  },
+  "func _take_spot": {
+   "hash": "86d6011afa46",
+   "role": "Where one of a role starts and faces: their post.",
+   "how": "Guards by the hall's doors, visitors at a free services terminal, the bartender behind the bar, dock workers at hall spots; others take an unused spot of their area, marking it used.",
+   "why": "Spreads people over the look's spots instead of stacking them.",
+   "change": "Spots come from HangarLook's `_spots` per room kind; add spots there for more places to stand."
+  },
+  "func _step": {
+   "hash": "ef971db6f7df",
+   "role": "One person's behaviour each frame: walking their path, sitting, idling, then picking the next thing to do.",
+   "how": "Talking people freeze; leavers vanish at their path's end; seated ones ease onto the seat; idle ones wait, then by role: visitors go between terminals and rooms, carriers shuttle crates to the lifts, dock workers move between spots, travellers wander to other rooms. Walking turns to face the next corner.",
+   "why": "A simple wait-then-move loop on precomputed paths is cheap for twenty people.",
+   "change": "Speeds (1.3, carriers 1.1 m/s) and waits are here. Paths must come from `_way` so they avoid furniture."
+  },
+  "var _nav": {
+   "hash": "bba707d7a9e7",
+   "role": "The people's walking grid (A*) and its offset from port coordinates.",
+   "change": "Built by `_make_nav` on the worker; `_cell` converts with `_nav_o`."
+  },
+  "func _make_nav": {
+   "hash": "b00098ebab15",
+   "role": "Builds the 1 m grid people find their way on.",
+   "how": "Starts all solid, opens cells inside the walkable rects, then closes cells round furniture (0.5 m clear) and the lift holes.",
+   "why": "Engine A* (AStarGrid2D) gives paths round furniture and through doors without hand-placed waypoints.",
+   "change": "Runs on the worker. Furniture added later (Live Editor) isn't in it until the port is rebuilt."
+  },
+  "func _cell": {
+   "hash": "3d1dadb98540",
+   "role": "A port position to its grid cell.",
+   "how": "Floors x and z and subtracts the grid's origin.",
+   "why": "Every path lookup goes through it.",
+   "change": "Must match `_make_nav`'s 1 m cell size and `_nav_o`."
+  },
+  "func _open_cell": {
+   "hash": "19f8438483eb",
+   "role": "The nearest walkable cell, for ends that sit on furniture (a seat, a terminal's foot).",
+   "how": "Searches rings up to 5 cells out.",
+   "why": "A path to a solid cell would fail; this finds the nearest door in.",
+   "change": "Raise the ring count if large furniture leaves goals unreachable."
+  },
+  "func _way": {
+   "hash": "8004a8025c9e",
+   "role": "A path for a person from `a` to `b`.",
+   "how": "Gets the A* path between open cells, keeps only its corners (as cell centres) and ends exactly at `b`.",
+   "why": "Corners only means fewer waypoints and straighter walking.",
+   "change": "Without a grid (not built yet) it walks straight; anything new that moves people should use it."
+  },
+  "func _route": {
+   "hash": "5da99aa885fb",
+   "role": "An older room-to-room route by doors and the concourse.",
+   "how": "Out the current room's door (or the hall's nearest door), along the concourse's middle, in by the target's door.",
+   "why": "Nothing calls it now: `_way`'s grid replaced it.",
+   "change": "Safe to remove once nothing needs it; don't build new code on it."
+  },
+  "const SIT_FWD": {
+   "hash": "e06453d6f495",
+   "role": "How far forward the hips sit in the seated clips, and where a carried crate rides between the hands.",
+   "change": "Tune with the clips in moves.py (the Blender characters): if they change, these must follow or people float off seats and crates leave hands."
+  },
+  "func sit_point": {
+   "hash": "985498da325c",
+   "role": "Where a sitter's feet (origin) go so their hips land on the seat.",
+   "how": "Moves back from the seat's middle along its facing by `SIT_FWD`.",
+   "why": "The seated clips put the hips ahead of the origin.",
+   "change": "Used for people and the player's walker alike; keep `SIT_FWD` in step with the clips."
+  },
+  "func _free_seat": {
+   "hash": "a8f0dd70df7a",
+   "role": "A random free seat in a room of a kind (bar, offices, lounge).",
+   "how": "Filters the seats not taken whose position falls in a room of that kind.",
+   "why": "So spacers sit at the bar and officers at desks.",
+   "change": "Seats come from HangarLook; the room test uses z range and x beyond the concourse."
+  },
+  "func _taken": {
+   "hash": "98cad3c6dfca",
+   "role": "Whether a seat has a living sitter.",
+   "how": "Checks `who` is set and still valid.",
+   "why": "Freed people leave stale references; this treats them as gone.",
+   "change": "Shared by people and the player's seat search."
+  },
+  "func seat_near": {
+   "hash": "e36c1f1c2719",
+   "role": "The free seat you can sit in from where you stand.",
+   "how": "The nearest untaken seat within `reach` on the floor plane.",
+   "why": "Cosmos uses it for the \"sit\" prompt.",
+   "change": "Called from cw_life.gd with its own reaches."
+  },
+  "func _plan_people": {
+   "hash": "01210f86727e",
+   "role": "Who is in the port now, from the sector's People.",
+   "how": "Staff of this station on shift go to their posts, captains and crews of ships down here go to terminals, bar and lounge, and up to six off-duty locals visit; anyone already present is skipped.",
+   "why": "The port shows the simulation's actual people, so the one you talk to has a name, job and life.",
+   "change": "Capped by `MAX_PEOPLE`. Returns [] when People isn't populated - `setup` then uses `STAFF`."
+  },
+  "func _ship_here": {
+   "hash": "8cf9a44b48a8",
+   "role": "Whether a trader ship is docked on one of this port's lifts and staying a while.",
+   "how": "Checks the trader's state, station, pad, the pad's platform and that over 25 s remain.",
+   "why": "Crews only come ashore when there is time to.",
+   "change": "The 25 s margin keeps crews from arriving just as their ship leaves."
+  },
+  "func _ship_spot": {
+   "hash": "05db8a12af1f",
+   "role": "Where a ship's people come off and go back aboard.",
+   "how": "The spot beside the ship's pad (`pad_spot`), else the quarters.",
+   "why": "People appear and vanish where you'd expect, not in mid-room.",
+   "change": "Keep in step with `pad_spot`."
+  },
+  "func _quarters_door": {
+   "hash": "ce41308ad16e",
+   "role": "Where the station's residents come and go: one end of the concourse.",
+   "how": "Picks either end at random.",
+   "why": "The quarters aren't modelled; the ends hide the coming and going.",
+   "change": "If quarters get built, point this at their door."
+  },
+  "func _sync_people": {
+   "hash": "9072a653c87c",
+   "role": "Every couple of seconds: sends home those who should leave and brings in those who arrived.",
+   "how": "Sends off the dead, crews whose ship is leaving and staff off shift; then queues newcomers from `_plan_people`, marked as walking in.",
+   "why": "Keeps the port in step with the simulation without rebuilding it.",
+   "change": "Called from `_process`; newcomers join `_staff` so they still appear one a frame."
+  },
+  "func _send_off": {
+   "hash": "8ef71554375b",
+   "role": "Starts someone leaving: frees their seat and terminal and walks them out.",
+   "how": "Marks them leaving, releases claims, and paths them to their ship or the quarters; `_step` removes them at the end.",
+   "why": "Released claims let others use the seat or terminal.",
+   "change": "Anything new a person claims must be released here too."
+  },
+  "var _term_busy": {
+   "hash": "83a2622a616d",
+   "role": "Which terminals a visitor is using (index -> true).",
+   "change": "Claimed in `_take_spot` / `_visitor_next`, released in `_visitor_next` / `_send_off`."
+  },
+  "func _free_terminal": {
+   "hash": "7f302768d504",
+   "role": "A random free terminal in the services hall, or -1.",
+   "how": "Filters terminals not busy whose room is \"services\".",
+   "why": "Visitors use only the services hall's consoles.",
+   "change": "Relies on `terminals` and `TERMINALS` sharing order."
+  },
+  "func _term_yaw": {
+   "hash": "01c6684992bc",
+   "role": "The facing for someone using terminal `k`.",
+   "how": "Points from the standing spot to the console.",
+   "why": "People face the screen they use.",
+   "change": "Terminal entries: [label, tab, stand, yaw, console]."
+  },
+  "func _console_clip": {
+   "hash": "dca9b52d7217",
+   "role": "The clip for working a console.",
+   "how": "\"console\" if the model has it, else \"carry_idle\" (hands forward), else the fallback.",
+   "why": "Not every character has a console clip.",
+   "change": "Add a better clip name at the front of the list when one exists."
+  },
+  "func _visitor_next": {
+   "hash": "53cf98ff0d42",
+   "role": "A visitor's next errand: from a terminal to a nearby room, or back to a free terminal.",
+   "how": "Done using: frees the terminal and walks to a room within 70 m of the services hall. Back: claims a free terminal and walks to it, or waits.",
+   "why": "Keeps merchants busy without crowding the terminals.",
+   "change": "The room list and 70 m are the knobs; state names (\"using\", \"to_term\", \"leaving\") are also read by `_step`."
+  },
+  "func person_near": {
+   "hash": "99a7c5421ee2",
+   "role": "The person you can talk to from where you stand.",
+   "how": "The nearest person within `reach` (3 m by default).",
+   "why": "Cosmos shows a \"Talk to\" prompt for them.",
+   "change": "Called from cw_life.gd with 3.8 m to talk across counters."
+  },
+  "func face": {
+   "hash": "dac8c29238f5",
+   "role": "Turns a person to you while you talk, or releases them after.",
+   "how": "Sets their talking flag (which freezes `_step`) and turns them toward you.",
+   "why": "Conversations look natural and they don't walk off mid-talk.",
+   "change": "Called by Cosmos's talk code; always call again with `talking = false` afterwards."
+  },
+  "func role_name": {
+   "hash": "d2687bf21a5c",
+   "role": "What a person is, as shown when you talk: their job, or their role here.",
+   "how": "Asks People for the job name, else `ROLE_NAMES`.",
+   "why": "Used in prompts and greetings (cw_life.gd, cw_talk.gd).",
+   "change": "New roles need a `ROLE_NAMES` entry."
+  },
+  "func terminal_near": {
+   "hash": "3addde7a7c3f",
+   "role": "The terminal you are standing at (within 2 m), or [].",
+   "how": "Checks each terminal's standing spot.",
+   "why": "Opens the Station Menu's tab for that terminal.",
+   "change": "Matches CosmosShipInterior's function of the same name: Cosmos treats both decks alike."
+  },
+  "func pad_spot": {
+   "hash": "bc7dc1fabc0d",
+   "role": "Where a ship's ramp comes down beside pad `along`, in port coordinates.",
+   "how": "Finds the lift hole's size and goes 6 m past its edge toward the concourse.",
+   "why": "Crews arrive and leave there; tests and tours use it too.",
+   "change": "Keep it clear of the lift holes closed in `_make_nav`."
+  },
+  "func floor_y": {
+   "hash": "d3fb37d10881",
+   "role": "The floor height for the walker: always 0.",
+   "how": "Returns 0.",
+   "why": "Part of the deck interface CosmosWalker uses for ports and ship interiors alike.",
+   "change": "Keep the name and signature - it's duck-typed."
+  },
+  "func ceiling_y": {
+   "hash": "e186a976f570",
+   "role": "The ceiling over a point, for the walker's jump and camera.",
+   "how": "The highest ceiling of the walkable rects containing it, at least `ROOM_H`.",
+   "why": "The hall is taller than the rooms.",
+   "change": "Part of the deck interface; the fifth value of each `_walk` rect is its ceiling."
+  },
+  "func confine": {
+   "hash": "94fe0abaf69b",
+   "role": "The walker's deck rule: keep a point on the floor, keeping its height.",
+   "how": "Runs `inside` and restores y.",
+   "why": "Part of the deck interface (CosmosWalker calls it every step).",
+   "change": "Keep the signature in step with CosmosShipInterior and CosmosNpcInterior."
+  },
+  "func inside": {
+   "hash": "1d57fc78b448",
+   "role": "Pushes a point back onto the port's floor and out of its furniture, people and parked ships.",
+   "how": "Clamps into the nearest walkable rect (minus margin), then twice pushes out of nearby blocks along the shortest side and out of round solids.",
+   "why": "Rects give rooms and doors for free; two passes stop a push out of one block landing in the next.",
+   "change": "It runs every walker step: keep it to nearby blocks (`_near_blocks`). New solids go in `_blocks` or `_round_solids`."
+  },
+  "const CELL": {
+   "hash": "15d5a3165d66",
+   "role": "The size of the furniture lookup cells and the margin each block is filed under.",
+   "change": "Margins wider than `CELL_PAD` fall back to checking all blocks; raise it if the walker's margin grows."
+  },
+  "func _near_blocks": {
+   "hash": "7a237081a1b3",
+   "role": "The furniture blocks that could touch a point - a fast lookup for `inside`.",
+   "how": "Files each block in every 6 m cell it (plus padding) covers, rebuilt when the block count changes, then returns the point's cell list.",
+   "why": "A busy port has hundreds of blocks; checking all of them each step would cost.",
+   "change": "The rebuild check is by count: an edit that moves blocks without changing their number needs `_cells_n = -1`."
+  },
+  "func _round_solids": {
+   "hash": "2f683df850ac",
+   "role": "The round things you can't walk through: visible people and traders' ships on this port's lifts.",
+   "how": "People as 0.38 m circles; ships down for a moment as circles of about half their reach.",
+   "why": "You bump into people and parked ships rather than through them.",
+   "change": "Reads CosmosNpcShip's `_down` and `reach`; keep those names in step."
+  },
+  "func cam_hit": {
+   "hash": "51a369c526cd",
+   "role": "How far the camera can go before a wall: the port's part of the camera never clipping.",
+   "how": "Ray-against-box (slab test) for every camera box, in local space, keeping the nearest hit.",
+   "why": "The port is in the \"cam_solid\" group; Cosmos (cw_frame.gd) asks every solid in the group for its hit.",
+   "change": "Boxes come from the look's `_boxes` (and Live Editor edits); add one for any new wall."
+  }
+ }
+}

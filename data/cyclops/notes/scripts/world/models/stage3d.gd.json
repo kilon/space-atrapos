@@ -1,0 +1,225 @@
+{
+ "file": {
+  "role": "The shared loader for the game's Blender-made characters (the automaton, the pirate, Kilon, the empires' androids): their scenes, model.json facts, PBR materials and animation clips, with the clip files from the animation editor layered on. The walker, NPCs, hangar crews, CosmosModels, CosmosWarm, Morpheas and the animation editor all go through its static functions. The node itself - a SubViewport of cells - dates from the 2D game; today only `warm` uses it, to load every model and compile its shaders on the loading screen.",
+  "principles": "- Everything per character id is loaded once and cached in static dictionaries (`_scenes`, `_infos`, `_mats`, the clip tables), shared by every instance.\n- Clip files (art/<id>_3d/clips/*.tres, a mod's too) replace or add clips in the model's shared library; the model's own clips are kept aside so they can be put back.\n- Photoreal only: a surface's metal, roughness and glow come from its material's name (`surface_look`); ink parts are hidden.\n- Nothing loads in play: `warm` does the loading, threaded, under the loading veil.",
+  "change": "- A new character: art/<id>_3d/<id>.glb + model.json (the Blender export) - `has_model` and `warm` find it by folder name.\n- Restyle surfaces in `surface_look` (keyed by name fragments); CosmosModels uses it too, so both views change together.\n- After saving clip files call `forget_clips(id)` so they are read again; live instances pick them up via `use_clips`.\n- Keep the 2D-era constants (`CELL`, `ELEVATION`...) unless you remove the stage: model_view.gd reads `ELEVATION`."
+ },
+ "blocks": {
+  "const CELL": {
+   "hash": "b5b785cf1516",
+   "role": "The stage's layout from the 2D game: cell size and count, pixels per metre, where a character stands, the camera's angle, the redraw rate - and the shaders: `PBR` for every visible part, `HIDDEN` for ink, the old `TOON`/`FLAT` kept for reference.",
+   "change": "Only `warm`'s unseen draw uses the cells now. model_view.gd reads `ELEVATION` and model_looks.gd `HIDDEN`, so keep those names."
+  },
+  "var _it": {
+   "hash": "53133a9f9e9a",
+   "role": "The shared caches - the one stage node, each id's scene, model.json and materials - and the stage's own state: its viewport, camera, cells (`_slots`), the pool of released models and the redraw timer.",
+   "change": "The static caches outlive scenes; clearing `_scenes` or `_mats` makes the next use reload (and recompile) a model. `_slots` must stay `SLOTS` long."
+  },
+  "func model_dir": {
+   "hash": "ac20c9a94a7a",
+   "role": "The folder of a character's 3D art.",
+   "how": "Formats res://art/<id>_3d/.",
+   "why": "Every path to a model, its model.json and clips is built from it.",
+   "change": "Change it only together with the Blender export's output folder."
+  },
+  "func has_model": {
+   "hash": "53773e82bcff",
+   "role": "Tells whether a character has a 3D model.",
+   "how": "True if its facts are loaded, or both model.json and <id>.glb exist.",
+   "why": "Callers fall back (or skip) for ids without one; `warm` uses it to pick folders.",
+   "change": "Both files must be present: a .glb without model.json isn't counted."
+  },
+  "func loop_clips": {
+   "hash": "02126d49588e",
+   "role": "Readies a model's AnimationPlayer for the game: glitches mended, file clips in, looping clips set to loop seamlessly.",
+   "how": "Calls `smooth_clips`, then for every clip model.json marks as a loop (and the `extra` names) sets linear looping and a length of n / fps, skipping clips from files.",
+   "why": "Imported clips end on their last frame, so looping jumped from it to the first; a whole-cycle length blends the last frame back into the first.",
+   "change": "Called when the walker, NPCs, travellers and crews make their model. Clips from files keep their own loop and length."
+  },
+  "var _smoothed": {
+   "hash": "dc1abeaa1ae8",
+   "role": "Which ids have had their clips mended, so it is done once per model (the clips are shared).",
+   "change": "Cleared only by restarting; a re-imported model in the same run won't be mended again."
+  },
+  "func smooth_clips": {
+   "hash": "e54820df5f84",
+   "role": "Mends glitches in a model's clips once, then puts in the clip files.",
+   "how": "For every clip not from a file, `smooth_animation` (one-to-four-frame flips) and `ease_steps` (single huge steps; 60° limit on loops, 100° otherwise); then `use_clips`.",
+   "why": "The Blender pose solver sometimes flips a joint for a frame; mending it here keeps every character smooth without re-exporting.",
+   "change": "CosmosWarm calls it at the title so it never costs a frame in play. Clips the user keyed by hand are never touched."
+  },
+  "var _clip_files": {
+   "hash": "467e5cd3dcfd",
+   "role": "The clip-file tables per id: the files found, the clips loaded from them, the model's own clips they replaced, and the library they went into.",
+   "change": "Only `forget_clips` should clear them, as it also puts the model's clips back."
+  },
+  "func clips_dir": {
+   "hash": "3f7bbcd398aa",
+   "role": "The folder of a character's clip files.",
+   "how": "model_dir plus clips/.",
+   "why": "The animation editor saves there; the game reads there.",
+   "change": "Keep it in step with anim_editor.gd's save path."
+  },
+  "func clip_files": {
+   "hash": "66bea2efefa5",
+   "role": "Lists a character's clip files, once.",
+   "how": "Reads clips_dir (the game's and mounted mods'), plus the mod being made in the Mod Editor (not yet mounted), via EditTarget loaded at run time.",
+   "why": "Clips you're editing in a mod show at once, without a restart.",
+   "change": "EditTarget is loaded, not named, so scripts run with -s still compile."
+  },
+  "func _list_clips": {
+   "hash": "8972992fdfb7",
+   "role": "Adds a folder's .tres/.res clips to a table by name.",
+   "how": "Lists the files, dropping exported games' .remap suffix.",
+   "why": "Exported builds rename resources; without the trim no clips would be found there.",
+   "change": "A file name is the clip's name - keep them matching model.json's."
+  },
+  "func custom_clips": {
+   "hash": "034225829073",
+   "role": "Loads a character's clip files, once.",
+   "how": "Loads each listed file bypassing the resource cache.",
+   "why": "Ignoring the cache means a clip saved again is read fresh after `forget_clips`.",
+   "change": "Not-an-Animation files are skipped silently."
+  },
+  "func use_clips": {
+   "hash": "3701c48c40a0",
+   "role": "Puts the clip files into a model's animation library, replacing its own clips of the same names.",
+   "how": "Swaps each into the library, keeping the replaced original in `_orig` and the library in `_libs`.",
+   "why": "The library is shared by every instance of the model, so one swap updates every character wearing it, including the arms layer reading clips by name.",
+   "change": "Called by `smooth_clips` and `_make`; it is a no-op without files."
+  },
+  "func base_clip": {
+   "hash": "adc2de5c207a",
+   "role": "The model's own clip of a name, not a file's.",
+   "how": "From `_orig` if replaced, else from the player when no file overrides it.",
+   "why": "The animation editor shows and compares the generated clip under your edit.",
+   "change": "Returns null if there's no such clip."
+  },
+  "func forget_clips": {
+   "hash": "502798c01132",
+   "role": "Drops the clip files of an id so they are read again.",
+   "how": "Removes the file clips from the library, puts the originals back, clears the tables.",
+   "why": "After the editor saves or the target changes, the game must see the new files.",
+   "change": "Call `use_clips` (or remake models) afterwards to put the new files in."
+  },
+  "func smooth_animation": {
+   "hash": "c7860bb3fba5",
+   "role": "Removes brief flips from rotation tracks.",
+   "how": "Finds a jump over 40° that comes back near its start within four frames and slerps those frames across.",
+   "why": "Pose-solver flips look like a limb snapping; genuine fast moves don't return, so they're left alone.",
+   "change": "`JUMP` and the four-frame window are the knobs. Changes keys in place: the clip is shared."
+  },
+  "func ease_steps": {
+   "hash": "c52904ee5244",
+   "role": "Spreads single steps far bigger than the motion around them over neighbouring frames.",
+   "how": "For a step above `over` and 2.5 times the local median, relaxes the frames three before to two after toward their neighbours' middles, six times.",
+   "why": "Stops a pose jumping to the next in one frame (a shoulder piece flipping as a dive starts).",
+   "change": "Tracks shorter than 7 keys are skipped; raise `over` to leave sharper moves alone."
+  },
+  "func info": {
+   "hash": "736c1ca3e18d",
+   "role": "A character's facts from model.json: fps, clips (frames, looping) and materials, cached.",
+   "how": "Reads model.json through ModelOverride (an override from the mesh editor if there is one) and fills defaults for fps and stand height.",
+   "why": "Clip lengths, loops and material looks all come from here.",
+   "change": "Read on the main thread before worker builds (CosmosModels relies on that). A broken file gives empty clips, not a crash."
+  },
+  "func stage": {
+   "hash": "8542dab0aa47",
+   "role": "The one stage node, made on first use.",
+   "how": "Creates it and adds it to the root deferred, so it outlives scene changes.",
+   "why": "The root may be mid-build when asked, hence the deferred add.",
+   "change": "`warm` waits for it to be in the tree before drawing."
+  },
+  "func _init": {
+   "hash": "c8ecf0076ca9",
+   "role": "Builds the stage: a transparent SubViewport with its own world, an orthographic camera, soft ambient and one key light.",
+   "how": "Rendering is off until a cell asks; shadows and input are off; filmic tone mapping matches the game.",
+   "why": "An isolated, otherwise idle viewport is a cheap place to draw each model once to compile its shaders.",
+   "change": "Light and ambient numbers affect only this hidden draw now."
+  },
+  "func _fit": {
+   "hash": "a8aad8d53590",
+   "role": "Sizes the picture to the cells in use and aims the camera.",
+   "how": "Width is cells times the highest occupied slot; the camera looks down at `ELEVATION` so a model's origin lands on `ANCHOR`.",
+   "why": "A smaller picture is fewer pixels to draw.",
+   "change": "Kept consistent with `claim`, which places models a cell apart."
+  },
+  "func materials": {
+   "hash": "b348ebd9d935",
+   "role": "A character's materials, made once and shared by every instance.",
+   "how": "For each surface, a ShaderMaterial with `PBR` (colour, metal, roughness, glow in linear colour from model.json and `surface_look`) or `HIDDEN` for ink.",
+   "why": "Shared materials mean shaders compile once and the GPU batches them.",
+   "change": "Used by `_make` and model_view.gd; clear `_mats` to rebuild after changing a look."
+  },
+  "func surface_look": {
+   "hash": "07856ba2478f",
+   "role": "How a part's surface takes light, from its material's name and kind: metal, roughness, glow, hidden.",
+   "how": "Matches name fragments in order (ink, glow/eye, matte organics, gold/bronze/gun, armour, grey/red, joints, leather...) with a neutral default.",
+   "why": "The Blender kit's material names carry the meaning, so photoreal looks need no per-material data. CosmosModels uses it for the merged characters too.",
+   "change": "Order matters - the first match wins. Keep material names stable in Blender; renaming one changes its look."
+  },
+  "func _lin": {
+   "hash": "110e16285a29",
+   "role": "Converts an sRGB colour channel to linear.",
+   "how": "The standard sRGB formula.",
+   "why": "Emission is added in linear space; sRGB values would glow too strongly.",
+   "change": "Only for emission; albedo is passed as a Color."
+  },
+  "func _scene": {
+   "hash": "5e71a90faebf",
+   "role": "A character's scene, loaded once.",
+   "how": "Through ModelOverride, which prefers the mesh editor's override of the .glb.",
+   "why": "Every character instance (walker, NPCs, crews, editors) instantiates this one scene.",
+   "change": "Normally filled by `warm` beforehand; called first in play it would load in the foreground."
+  },
+  "func _make": {
+   "hash": "030e083f8481",
+   "role": "Makes a fresh model instance ready for the stage.",
+   "how": "Instantiates it, sets the shared materials, turns shadows off, widens the cull margin, sets the AnimationPlayer to manual, sets clip loops and lengths and puts in the clip files.",
+   "why": "Manual animation lets the owner pose it exactly when needed.",
+   "change": "The model must have nodes named Body, Skeleton3D and AnimationPlayer (the Blender export)."
+  },
+  "func claim": {
+   "hash": "0868e5322ed2",
+   "role": "Gives a character a cell of the stage with its model.",
+   "how": "Takes the first free cell, reuses a pooled model of that id or makes one, places it a cell along, refits and draws at once.",
+   "why": "Pooling avoids re-instancing; the immediate draw is what compiles shaders in `warm`.",
+   "change": "Returns {} when all `SLOTS` cells are taken. Today only `warm` calls it."
+  },
+  "func release": {
+   "hash": "b8c982ed19a9",
+   "role": "Frees a cell, keeping its model for the next claim.",
+   "how": "Clears the slot and pose, hides the model, pools it, refits and redraws once to clear the picture.",
+   "why": "Models stay made, so a second warm or claim is cheap.",
+   "change": "Ignores bad or empty slots."
+  },
+  "func in_use": {
+   "hash": "de1695526b45",
+   "role": "How many cells are taken.",
+   "how": "Counts non-empty slots.",
+   "why": "A quick check of the stage's load.",
+   "change": "Not used by the game at present."
+  },
+  "func region": {
+   "hash": "0a328335460f",
+   "role": "The rectangle of the picture a cell covers.",
+   "how": "Its index times the cell width.",
+   "why": "Let the 2D world show one cell as a sprite.",
+   "change": "Unused now; keep in step with `claim`'s layout if revived."
+  },
+  "func _process": {
+   "hash": "15668709e39f",
+   "role": "Redraws the stage at most `HZ` times a second when a character is posing.",
+   "how": "Accumulates time, calls each cell's `pose` with the elapsed time (capped at 0.1 s), then renders once.",
+   "why": "Rendering only on demand keeps the hidden viewport free when idle.",
+   "change": "With no pose callables it costs almost nothing."
+  },
+  "func warm": {
+   "hash": "ee55da734aff",
+   "role": "Loads every character model, builds its materials and draws it once unseen, on the loading screen.",
+   "how": "For each art/*_3d folder: an override is built and pre-merged on a worker; otherwise the .glb is loaded threaded (directly when headless); then it claims a cell, draws four frames, releases.",
+   "why": "Loading and shader compiling cost long frames; doing it under the veil means characters never hitch the game.",
+   "change": "Awaited by ProcArt at start-up. A new model folder is picked up automatically; keep its work off the main thread."
+  }
+ }
+}

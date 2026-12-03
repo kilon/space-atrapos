@@ -1,0 +1,35 @@
+{
+ "file": {
+  "role": "The look of the mineral deposits you mine on foot: two shared unit-sized meshes, a crystal cluster and an ore boulder. CosmosDeposits builds them once, stands them on the ground in one material (deposit.gdshader), and tints each by its mineral; Morpheas's \"Mineral deposits\" entry edits this file live.",
+  "principles": "- Two meshes shared by every deposit; colour, metal and glow are per-instance shader uniforms, not new meshes.\n- Unit sized: the game scales each deposit.\n- Vertex colour red marks crystal parts, so the shader can treat crystal and rock differently.\n- Pure geometry, any thread: no placement or state here.",
+  "change": "- Shape knobs are the consts (`SEED`, `CRYSTALS`) and the numbers in `build`.\n- Mineral colours live in CosmosDeposits.LOOK, not here.\n- Keep meshes near unit size or deposits will change scale in the game.\n- Look at it in Morpheas; edits reach the game on rebuild."
+ },
+ "blocks": {
+  "const SHADER": {
+   "hash": "858dcf4e62f7",
+   "role": "The deposits' shader, the seed that arranges the crystals, and how many crystals a cluster has.",
+   "change": "Change `SEED` for a different arrangement, `CRYSTALS` for a denser or sparser cluster (more triangles each)."
+  },
+  "func build": {
+   "hash": "1dba8c4d396d",
+   "role": "Makes the two deposit meshes: a crystal cluster on a rock stub, and a two-lump ore boulder.",
+   "how": "A flattened rock lump, then nine hexagonal prisms leaning out of it (the first upright and largest); the boulder is two noisy lumps. Normals are generated; both are returned as SurfaceTools.",
+   "why": "One fixed seed gives the same cluster every time, so all crystal deposits share one mesh.",
+   "change": "Ignores its seed and params (the entry-point signature Morpheas expects). Lean, length and width ranges are the `randf_range` limits."
+  },
+  "func _prism": {
+   "hash": "cd5f1fffe437",
+   "role": "Adds one crystal: a six-sided prism with a pointed tip.",
+   "how": "Builds a frame around its direction, adds six side quads and six tip triangles, all coloured red to mark crystal.",
+   "why": "Hexagonal points read as crystals at any distance with few triangles.",
+   "change": "The tip's height is `r * 2.2`. Faces are flat until `build` generates normals."
+  },
+  "func _lump": {
+   "hash": "a756254c4b49",
+   "role": "Adds a lump of rock: a sphere pushed in and out by noise.",
+   "how": "A latitude-longitude sphere of 8 rings and 14 segments, each point displaced by a seeded noise; vertex red set by `crystal`.",
+   "why": "Noise makes each lump look like broken rock rather than a ball.",
+   "change": "The winding order must stay as is, or the lump shows its inside. More rings or segments cost triangles on every deposit."
+  }
+ }
+}

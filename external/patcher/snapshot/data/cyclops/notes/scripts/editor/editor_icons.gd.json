@@ -1,0 +1,254 @@
+{
+ "file": {
+  "role": "The icon set and button dressing shared by every screen, Talos and the game alike: each icon is a recipe of vector layers painted into a small texture by `Icons`, and `dress` / `small` / `action` turn a Button into an icon with a short label and a full tooltip.",
+  "principles": "- Icons are code, not image files: a name maps to layers in `layers_of`, painted once and cached in memory and on disk.\n- Painting is warmed on worker threads at start-up (`warm`), so no screen waits for its icons.\n- One button style everywhere: an icon, one or two words, and the full title, keys and help in the tooltip (`tip`).",
+  "change": "- A new icon: add a case to `layers_of` (or `_mesh_icon` for `m_` names) and its name to `NAMES` / `MESH_ICONS` so it is warmed.\n- A new button: call `dress` or `small` with a `tip(...)`; add a `SHORT` entry if its title is long.\n- Changing the painter's look means raising `Icons.VERSION`, or old cached PNGs stay on disk.\n- Check the result in any Talos screen; tests/test_fonts.gd guards the 14 px text floor."
+ },
+ "blocks": {
+  "var _cache": {
+   "hash": "38f8da697dfe",
+   "role": "Icons already made this session, by name, so each texture is created once and shared by every button.",
+   "change": "Clear it only if icon recipes change at run time (a live reload); the disk cache under `Icons.CACHE_DIR` is separate."
+  },
+  "const W": {
+   "hash": "ad482cfe0afa",
+   "role": "The icon palette: off-white lines, amber main colour (`BLUE` is a historic name), pale gold highlight, a glow, red and green.",
+   "change": "These follow NeonTheme's amber look; change them together with the theme so icons and buttons still match. Changing a value repaints every icon (new cache keys)."
+  },
+  "func tip": {
+   "hash": "78ae40a554c8",
+   "role": "Formats every tooltip the same way: the title, the shortcut in brackets, then the help.",
+   "how": "Joins the three parts, leaving out the brackets when there are no keys.",
+   "why": "`short_label` parses this format back to get the button's words, so all buttons share it.",
+   "change": "Keep the six-space gap and brackets in step with `short_label`, which searches for them."
+  },
+  "func _l": {
+   "hash": "274f93451584",
+   "role": "A plain stroked polyline layer.",
+   "how": "Returns a layer dictionary (points plus fill or stroke) in the format `Icons.paint` reads, in 20 x 20 icon pixels.",
+   "why": "Short helpers keep each icon's recipe in `layers_of` to one readable line.",
+   "change": "Keep the dictionary keys in step with `Icons._paint`; changing a default here restyles every icon that uses it."
+  },
+  "func _f": {
+   "hash": "7d397ec7ee55",
+   "role": "A filled polygon layer.",
+   "how": "Returns a layer dictionary (points plus fill or stroke) in the format `Icons.paint` reads, in 20 x 20 icon pixels.",
+   "why": "Short helpers keep each icon's recipe in `layers_of` to one readable line.",
+   "change": "Keep the dictionary keys in step with `Icons._paint`; changing a default here restyles every icon that uses it."
+  },
+  "func _c": {
+   "hash": "edf327ae15ac",
+   "role": "A filled disc layer.",
+   "how": "Builds a 20-point arc all the way round and fills it.",
+   "why": "Short helpers keep each icon's recipe in `layers_of` to one readable line.",
+   "change": "Keep the dictionary keys in step with `Icons._paint`; changing a default here restyles every icon that uses it."
+  },
+  "func _ring": {
+   "hash": "109009b415be",
+   "role": "A circle outline layer.",
+   "how": "A 24-point arc stroked with a transparent fill.",
+   "why": "Short helpers keep each icon's recipe in `layers_of` to one readable line.",
+   "change": "Keep the dictionary keys in step with `Icons._paint`; changing a default here restyles every icon that uses it."
+  },
+  "func _gl": {
+   "hash": "f1f1a80f17f4",
+   "role": "A glowing line: the style of the Automaton's tab icons.",
+   "how": "Returns two layers, a wide faint stroke under a thin bright one.",
+   "why": "The glow reads as a lit console line on the dark panels.",
+   "change": "Change the 2.6 extra width or 0.28 alpha to soften or strengthen every glowing icon."
+  },
+  "func _gring": {
+   "hash": "4bdc0bb68c19",
+   "role": "A glowing circle or arc.",
+   "how": "Turns an arc into a point list and hands it to `_gl`.",
+   "why": "Orbits, badges and gears reuse the same glow style.",
+   "change": "`a0` / `a1` give partial arcs; keep the point format `_gl` expects."
+  },
+  "func get_icon": {
+   "hash": "98e4bd8be5a5",
+   "role": "The texture for an icon name, or null for an unknown one.",
+   "how": "Returns the session cache if present; else asks `layers_of` for the recipe and has `Icons.paint` draw it (which loads it from disk if painted before).",
+   "why": "Every button calls this; caching makes repeated icons free.",
+   "change": "Unknown names return null: `dress` then leaves the button as text, so typos show up as missing icons."
+  },
+  "const KNIFE_TIP": {
+   "hash": "f8c8140f679f",
+   "role": "The knife pointer's hot spot: the blade's tip, where the cut lands.",
+   "change": "Must match the blade's tip point in `knife_cursor` if you redraw it; callers pass it as the cursor hotspot."
+  },
+  "func knife_cursor": {
+   "hash": "e27932a394b0",
+   "role": "The mouse pointer shown while the mesh / ECurves knife is on.",
+   "how": "Paints a 32 px blade, spine, handle and guard over a dark rim, cached under a special name.",
+   "why": "The dark rim keeps it visible over any surface colour.",
+   "change": "Redraw the points freely, but keep `KNIFE_TIP` on the blade's tip."
+  },
+  "const NAMES": {
+   "hash": "d05343c7ec49",
+   "role": "Every icon name used by the screens, so `warm` can paint them all ahead of time.",
+   "change": "Add a new icon's name here (mesh icons to `MESH_ICONS`), or it is painted the first time a screen opens - a small hitch."
+  },
+  "func warm": {
+   "hash": "09da42735c35",
+   "role": "Paints every icon not yet on disk, on worker threads, at start-up.",
+   "how": "Called from ProcArt; skips headless runs, then asks `Icons.warm` per name, which starts a task only for missing PNGs.",
+   "why": "Painting one icon in script costs ~10 ms; a screen of them would freeze. Done once, later starts just load PNGs.",
+   "change": "Keep it skipping headless: tests would otherwise leave threads running at exit. Icons.wait_all waits for the tasks."
+  },
+  "func layers_of": {
+   "hash": "ab3ca5d8cb2f",
+   "role": "The recipe of every icon: its name to a list of drawing layers.",
+   "how": "Sends `m_cv_` names to curve_icons.gd and `m_` names to `_mesh_icon`; the rest is one big match of layer lists built from the shape helpers, on a 20 x 20 grid.",
+   "why": "Keeping icons as code makes them easy to restyle, theme and mod, with no art files to keep in step.",
+   "change": "Add a case with its name and draw in 0-20 coordinates; then add the name to `NAMES`. Unknown names return [] (no icon)."
+  },
+  "func dress": {
+   "hash": "f3aa9b11d620",
+   "role": "Turns any Button into the standard icon button: icon, short label, full tooltip.",
+   "how": "Sets the icon, a label from `label` or `short_label`, left alignment, a minimum size, an `IconAnim` that animates it on hover, and the tooltip.",
+   "why": "One look for every button in Talos and the game, and short labels keep toolbars narrow.",
+   "change": "Used across the project: changing sizes here changes every toolbar. Pass `label` to override the automatic words."
+  },
+  "func small": {
+   "hash": "ae868210d70e",
+   "role": "A small icon-only button for toolbars and panel corners.",
+   "how": "Clears the text, centres the icon in a `px` square, takes no focus, applies the tight `compact` boxes and the hover animation.",
+   "why": "Toolbars need many buttons in little room; the tooltip still carries the full name.",
+   "change": "Never set it flat with `expand_icon` - that combination drew no icon."
+  },
+  "func cat_drop": {
+   "hash": "a0fdf0cc8eaa",
+   "role": "A drop-down of categories, in place of a row of category buttons.",
+   "how": "Makes an OptionButton with 14 px text and compact boxes whose selection calls `on_pick` with the item's id.",
+   "why": "A drop-down fits any number of categories in one control.",
+   "change": "Fill it with `fill_drop`; keep the font at 14 px or more (the project's floor)."
+  },
+  "func fill_drop": {
+   "hash": "d4142d1295d8",
+   "role": "Fills or refreshes a category drop-down and selects the current item.",
+   "how": "Rebuilds the items only when the id list changes, then updates texts, disabled flags and tips and selects `current` without a signal.",
+   "why": "Screens refresh often; rebuilding each time would reset the popup and fire selections.",
+   "change": "Items are `[id, label, disabled?, tip?]`; ids are stored as item metadata and in the `ids` meta."
+  },
+  "var _compact": {
+   "hash": "e41c2de5ac9b",
+   "role": "Cached style boxes for compact buttons and fields, per padding, tagged with the theme's colours.",
+   "change": "Reset automatically when NeonTheme's colours change (the `look` key); add new box kinds under their own key."
+  },
+  "func compact": {
+   "hash": "a9d1c911ecdd",
+   "role": "Gives a button the theme's boxes with tight insides, for small toolbar buttons.",
+   "how": "Builds (once per padding) normal, hover, pressed and disabled boxes from NeonTheme and applies them as overrides.",
+   "why": "The theme's default padding is too wide for icon-only buttons; sharing boxes saves allocations.",
+   "change": "Colours come from NeonTheme: restyle there, not here. The `look` key rebuilds the cache after a theme change."
+  },
+  "func compact_field": {
+   "hash": "914cbe68dd2c",
+   "role": "A text field or SpinBox in the theme's boxes with tight insides, for toolbar numbers.",
+   "how": "Finds the LineEdit, applies cached normal / focus boxes and sets a minimum width in characters.",
+   "why": "Number fields must fit beside small buttons in a toolbar.",
+   "change": "Shares the `_compact` cache under `field<pad>` keys."
+  },
+  "const SHORT": {
+   "hash": "f71574a0d223",
+   "role": "Short labels for long button titles, and the opening words of titles made at run time (`SHORT_PREFIX`), plus words a two-word label must not end on (`FILLER`).",
+   "change": "Add an entry when a button's automatic label reads badly; keys must match the tooltip title exactly."
+  },
+  "func short_label": {
+   "hash": "6e07ce367bf3",
+   "role": "Works out a button's one- or two-word label from its tooltip.",
+   "how": "Takes the title before the keys, then tries `SHORT`, `SHORT_PREFIX`, the whole title if 14 characters or fewer, else its first two words minus trailing filler.",
+   "why": "Buttons get readable labels without every caller writing one, and the full title stays in the tooltip.",
+   "change": "Depends on the `tip` format. To fix one label, add to `SHORT` rather than changing the rule."
+  },
+  "func action": {
+   "hash": "dd6dc1ee3958",
+   "role": "An in-game action button: icon plus a short number such as a price.",
+   "how": "Dresses the button, then sets the text to the verb and the value (\"Buy 1,200\"), or just the value if it is already words.",
+   "why": "Trade and mission buttons need the number at a glance; details sit in the tooltip.",
+   "change": "The verb is the first word of `short_label`; titles with % in them get the value alone."
+  },
+  "func dress_tab": {
+   "hash": "1ba087bc788f",
+   "role": "Adds an icon and tooltip to a tab button, keeping its own text.",
+   "how": "Sets the icon if one exists and the tooltip.",
+   "why": "Tabs already have their names; only the icon is added.",
+   "change": "No hover animation or sizing here, unlike `dress`."
+  },
+  "func docs_button": {
+   "hash": "bbc34743cefc",
+   "role": "The F1 help button on a screen, opening the docs at that screen's section.",
+   "how": "Makes a button that calls `EditorDocs.open` and dresses it with the game guide's or the editor docs' tooltip.",
+   "why": "Every screen offers its help the same way.",
+   "change": "Pass the section name from data/docs; the tooltip text changes with `file`."
+  },
+  "const MESH_ICONS": {
+   "hash": "a6d2314a2e9a",
+   "role": "The mesh / ECurves editor's icon names (right-click menu, modes, views, booleans), plus axis colours `AX` and the dark `INK`.",
+   "change": "Add a new mesh tool's icon name here and draw it in `_mesh_icon`; `NAMES` includes this list so it is warmed."
+  },
+  "func _ball": {
+   "hash": "8b679d13467b",
+   "role": "A shaded ball, used for material icons.",
+   "how": "Three discs: a dark base, the colour offset up-left, and a white highlight.",
+   "why": "Reads as a lit sphere at 20 px.",
+   "change": "Shift the 0.18 / 0.4 offsets to move the light."
+  },
+  "func _cube": {
+   "hash": "015aab57d9cf",
+   "role": "A cube in outline with one face optionally lit, for mode and view icons.",
+   "how": "Three filled faces (one gold if `face` is given) under white edges.",
+   "why": "Front, side and top view icons reuse the same cube.",
+   "change": "`face`: 0 top, 1 left, 2 right."
+  },
+  "func _arrow": {
+   "hash": "150e03fc65e8",
+   "role": "A line with an arrowhead.",
+   "how": "A stroke from a to b and a triangle at b, built from the direction and its normal.",
+   "why": "Move, scale and direction icons share it.",
+   "change": "The head size (3 and 2.6) is fixed in icon pixels."
+  },
+  "func _venn": {
+   "hash": "f002fce105bd",
+   "role": "Two overlapping discs: the boolean icons' A and B.",
+   "how": "Returns two circle polygons that the boolean icons combine with Geometry2D.",
+   "why": "The union, difference and intersection icons are computed, so they always look right.",
+   "change": "Move the centres to change the overlap of all three icons."
+  },
+  "func _poly_fill": {
+   "hash": "94bc6f61e13d",
+   "role": "A filled layer from a ready-made polygon.",
+   "how": "Wraps the points with a fill colour.",
+   "why": "Geometry2D results are PackedVector2Arrays already, so they skip `Icons.poly`.",
+   "change": "Keep the dictionary keys in step with `Icons._paint`; changing a default here restyles every icon that uses it."
+  },
+  "func _poly_line": {
+   "hash": "880af5a63f85",
+   "role": "An outline layer from a ready-made polygon.",
+   "how": "Wraps the points with a stroke and a transparent fill.",
+   "why": "Used for the boolean icons' outlines.",
+   "change": "Keep the dictionary keys in step with `Icons._paint`; changing a default here restyles every icon that uses it."
+  },
+  "func _shapes_grid": {
+   "hash": "8281c7b622bd",
+   "role": "A little library of shapes (cube, ball, cone, ring), for the shapes and library icons.",
+   "how": "Builds the four in a 2 x 2 grid, scalable by `scale`.",
+   "why": "Several icons share the same \"collection of shapes\" picture.",
+   "change": "`scale` lets it shrink inside icons that add a badge."
+  },
+  "func _mesh_icon": {
+   "hash": "d5d99050bdb5",
+   "role": "The recipes of the mesh / ECurves editor's icons (`m_` names).",
+   "how": "One match like `layers_of`, using the cube, arrow, venn and ball helpers; booleans are computed with Geometry2D.",
+   "why": "Keeps the modelling icons together and out of the big general match.",
+   "change": "Add a case and the name to `MESH_ICONS`. Unknown names return []."
+  },
+  "func tipped": {
+   "hash": "94c9c9a2a61c",
+   "role": "Gives a Label a tooltip.",
+   "how": "Sets the tip and makes the label take the mouse.",
+   "why": "Labels ignore the mouse by default, so their tooltip would never show.",
+   "change": "Use it for section headings that explain their section."
+  }
+ }
+}

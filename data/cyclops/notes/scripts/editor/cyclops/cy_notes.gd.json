@@ -1,0 +1,35 @@
+{
+ "file": {
+  "role": "Reads Cyclops's written notes - the role / how / why / change pages for a script and its blocks - from data/cyclops/notes/, and turns their text into BBCode for the lesson panel. CyLesson is its only user; tools/cyclops_notes.py writes the same files from outside the game.",
+  "principles": "- One JSON file per script, at the script's own path under the notes folder: easy to find, easy to diff.\n- Never fails: a missing or broken file reads as empty notes, and Cyclops falls back to its own generated words.\n- Notes are plain text with a tiny mark-up (`backticks`, \"- \" bullets) so they stay readable in the JSON too.",
+  "change": "- The folder and file naming must match `note_file` in tools/cyclops_notes.py; change both together.\n- New mark-up (bold, links) goes in `bb`; keep it escaping first, so a note can't inject BBCode by accident.\n- Staleness (the hash) is checked in CyLesson, not here; tests/test_cyclops.gd checks every notes file."
+ },
+ "blocks": {
+  "const DIR": {
+   "hash": "f104b8edc45e",
+   "role": "The root folder of every notes file, inside the game's data.",
+   "change": "Moving the notes means changing this and `NOTES` in tools/cyclops_notes.py together, or the tool and the game read different places."
+  },
+  "func file_of": {
+   "hash": "5b221704015d",
+   "role": "Where a script's notes live: the script's path under res:// plus \".json\", inside `DIR`.",
+   "how": "Strips the res:// prefix and puts the rest under `DIR`, so the folder tree mirrors the scripts' tree.",
+   "why": "A mirrored tree means no index to keep: any script's notes are found from its path alone.",
+   "change": "Keep it in step with `note_file` in tools/cyclops_notes.py; a renamed script loses its notes until its file is moved too."
+  },
+  "func of": {
+   "hash": "e7fbde97b1e4",
+   "role": "Loads a script's notes as `{file, blocks}`, ready for CyLesson to look up by block id.",
+   "how": "Reads and parses the JSON; a missing file, bad JSON or a part of the wrong type each fall back to empty dictionaries.",
+   "why": "Most scripts have no notes yet, and a hand-edited file may be broken: the lesson must still open, using Cyclops's generated text.",
+   "change": "Called each time a lesson opens, so edits to a notes file show on the next open. New top-level parts must be added to the returned dictionary here."
+  },
+  "func bb": {
+   "hash": "1ec12a2d6aac",
+   "role": "Turns a note's plain text into BBCode for the lesson's rich text: `backticks` become code, \"- \" lines become bullets.",
+   "how": "Line by line: escapes BBCode with `CyExplain.esc`, swaps a leading \"- \" for a bullet, then splits on backticks and wraps every odd piece in [code].",
+   "why": "Notes stay plain and readable in JSON, yet show code names in the code font; escaping first stops stray brackets breaking the panel.",
+   "change": "An unmatched backtick turns the rest of the line into code - fix the note, not this. Add new mark-up after the escape step."
+  }
+ }
+}

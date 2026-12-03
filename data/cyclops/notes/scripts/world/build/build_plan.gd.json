@@ -1,0 +1,224 @@
+{
+ "file": {
+  "role": "The rules of building, with no visuals: where a new piece may snap, whether it can go there, what holds what up, and what falls when a piece is taken away. Each CosmosStructure owns one (`plan`); CosmosBuilds (the build mode) asks it while you aim and place; CosmosTown uses one without spans just for wall posts.",
+  "principles": "- Pieces are plain BuildKit records ({t, p, r, m...}) in the structure's own frame; everything here is derived from them and rebuilt by `reindex`.\n- Sockets are found through lookup tables keyed by position (BuildKit.key) and by height in quarter metres, so snapping never scans every piece against every other.\n- Support is a number, the span: foundations get their tier's full span, everything else inherits from what it stands on, ceilings losing one per cell out.",
+  "change": "- The piece types and their flags (plate / edge / corner / cell / free; found, bear, post, roof, ladder, hang, beam...) and the tiers' spans live in BuildKit; this file reads them.\n- After any change to `pieces`, call `reindex` (`add` and `remove` do) or the lookups go stale.\n- Messages from `check` are shown to the player as they are.\n- tests/test_build.gd covers the rules; `--free-build` (BuildKit.free_build) turns support off for testing."
+ },
+ "blocks": {
+  "var pieces": {
+   "hash": "8e75179ef955",
+   "role": "The structure's pieces and their spans (the saved list itself, shared with CosmosStructure's record), the ground callback, and the lookup tables that turn a position into the piece there: plates by anchor and by height, edge pieces, ladders, pillars, stairs, plate edges and corners, furniture. `last_snap` / `last_r` remember the socket last shown.",
+   "change": "Only `pieces` and `ground` are set from outside; every `_` table is rebuilt by `reindex`. A new piece kind needs a table here, a case in `reindex`, and cases in `support`, `snap`, `check` and `pick_box`."
+  },
+  "func _init": {
+   "hash": "efef79e448e0",
+   "role": "Makes a plan over a list of pieces, optionally without spans.",
+   "how": "Keeps the list (not a copy) and builds the lookups at once.",
+   "why": "Sharing the list means the structure's saved record and the plan never disagree. Towns pass `with_spans` false: their buildings need only the lookups, and spans cost time.",
+   "change": "Pass a `duplicate(true)` if you want to try changes without touching the real structure (CosmosBuilds does for previews)."
+  },
+  "func _yk": {
+   "hash": "e37bfcfdc334",
+   "role": "Turns a height into an integer key in quarter metres.",
+   "how": "Rounds `y * 4`.",
+   "why": "Float heights from different pieces never match exactly; quarter metres make pieces on one floor share a bucket.",
+   "change": "All the height tables use it; if heights ever come at finer steps than 0.25 m, raise the factor everywhere at once (it's only here)."
+  },
+  "func reindex": {
+   "hash": "660eeabcc3f7",
+   "role": "Rebuilds every lookup from `pieces`, then the spans - the plan's single source of truth after any change.",
+   "how": "Clears the tables, then for each piece files it by its kind: plates by anchor, height, edges and corners; edge pieces by middle (ladders and outside pieces apart, by key, kind and turn); pillars, stairs and furniture in their own.",
+   "why": "Snapping, checks and support all ask \"what is at this point?\" thousands of times; tables make that a dictionary lookup.",
+   "change": "Called after every add, remove or load. A new kind of piece must be filed here, or it is invisible to snapping and support."
+  },
+  "func _push": {
+   "hash": "feb9b6dfd3c1",
+   "role": "Adds an index to a list in a dictionary keyed by a string.",
+   "how": "Makes the list under the key if missing, then appends.",
+   "why": "Several plates can share an edge or corner, so these tables hold lists.",
+   "change": "A tiny helper of `reindex`; keep it static and side-effect free."
+  },
+  "func _push_k": {
+   "hash": "f147066a33a3",
+   "role": "Same as `_push`, for tables keyed by an integer height.",
+   "how": "Makes the list under the key if missing, then appends.",
+   "why": "The height tables (`_pe_y`, `_we_y`) store segments, not just indices.",
+   "change": "A tiny helper of `reindex`; keep it static and side-effect free."
+  },
+  "func overlap_len": {
+   "hash": "2c51f809ddaa",
+   "role": "How many metres two edges share when they lie on one line (seen from above).",
+   "how": "Projects the second edge onto the first's direction; if either end is more than 6 cm off the line it returns 0, else the length of the overlap.",
+   "why": "It's how a wall knows it stands on a floor's edge, and a ceiling that it sits on a wall - whatever the turn, triangles included.",
+   "change": "0.06 is the tolerance for \"on the line\"; callers then want more than 0.4 m of overlap. Loosen both together if angled pieces fail to connect."
+  },
+  "func _plates_along": {
+   "hash": "cb85e1576edc",
+   "role": "The plates at a height whose edges run along a given segment, with how much they share.",
+   "how": "Looks up the plate edges at that height (`_pe_y`) and keeps those overlapping more than 0.4 m, skipping the piece itself.",
+   "why": "Used by `support` for walls on floors, ceilings beside ceilings and hanging pieces under a ceiling.",
+   "change": "The 0.4 m threshold stops corners that merely touch from counting as support."
+  },
+  "func _ladder_key": {
+   "hash": "ef0fc725572d",
+   "role": "Names a ladder or outside piece's socket: its place, type and turn.",
+   "how": "Joins the position key, type id and turn (mod 12).",
+   "why": "A ladder can share a wall's edge (on either face), so it can't be keyed by the middle alone like walls are.",
+   "change": "Used by `reindex` and `check`; keep both reading it."
+  },
+  "func _is": {
+   "hash": "916acfad2767",
+   "role": "Asks whether piece `i` has a BuildKit flag (bear, post, roof, found...).",
+   "how": "Bounds-checks the index, then reads the flag from the piece type's info.",
+   "why": "The rules talk in flags; safe on -1 so lookups that found nothing just answer false.",
+   "change": "Flags are defined in BuildKit's piece table; add new ones there."
+  },
+  "func _sp": {
+   "hash": "65fb2a41a3cf",
+   "role": "A piece's span, or 0 if it is the piece being taken away or doesn't exist.",
+   "how": "Returns 0 for `skip`, out-of-range or -1; else `spans[i]`.",
+   "why": "Lets `support` work out \"what if this piece were gone\" without changing the list.",
+   "change": "Every support rule reads spans through this; never read `spans` directly there."
+  },
+  "func support": {
+   "hash": "480e5e2f411b",
+   "role": "How far a piece reaches from what holds it: its span, 0 meaning nothing holds it up.",
+   "how": "Foundations get their tier's span (`cap`). Others take the best span of what holds them, by kind: a plate from walls or beams under its edges, pillars under its corners, or a neighbouring plate minus one cell; a wall from the floor under it or the wall below; a beam from its pillars; a pillar from plates' corners or a pillar below; stairs from their floor; furniture from a floor, a wall or the ground. Never more than its own tier's cap.",
+   "why": "This is what makes building feel structural: ceilings can only reach so far from walls, and stronger materials reach further.",
+   "change": "Spans per tier are BuildKit.span_of; the \"minus one\" for neighbouring plates is the cell-by-cell reach. A new rule belongs in its kind's branch - and `compute_spans` must still settle."
+  },
+  "func compute_spans": {
+   "hash": "c3f43b09174b",
+   "role": "Works out every piece's span, optionally as if one piece were gone.",
+   "how": "Sorts pieces from the ground up and calls `support` for each, repeating passes (up to 64) until nothing changes.",
+   "why": "Support flows both up and sideways (ceiling to ceiling), so one pass in height order isn't always enough; repeating until stable gets it right.",
+   "change": "Cost grows with pieces times passes; if big builds feel slow on place/remove, this is where to look. Skipped entirely for town plans."
+  },
+  "func falling": {
+   "hash": "2188e3c69614",
+   "role": "Lists what would come down if piece `i` were removed (itself first).",
+   "how": "Recomputes spans skipping `i`, collects every piece left at 0, then recomputes the real spans.",
+   "why": "Both removing and the build mode's warning (\"3 pieces will fall\") use it, so the player sees the consequence first.",
+   "change": "It leaves `spans` as they were; if you change it, keep the final `compute_spans()` or the plan stays in the what-if state."
+  },
+  "func plate_under": {
+   "hash": "89dc9eaf386e",
+   "role": "The floor or foundation (not a roof) under a point at its level.",
+   "how": "Checks the plates at that height whose outline contains the point.",
+   "why": "Furniture stands on it, and `snap_free` lines furniture up with it.",
+   "change": "Point heights must match the plate's top to the quarter metre (`_yk`); `snap_free` tries small offsets for that reason."
+  },
+  "func wall_near": {
+   "hash": "b41a51f3d5b8",
+   "role": "The nearest standing wall (an edge piece with posts, not a low fence) within a distance of a point, at its level.",
+   "how": "Scans the edge pieces at the same height and measures distance to each wall's line in plan.",
+   "why": "Wall lamps and other wall fixtures hang on it, and their support comes from it.",
+   "change": "It scans all edges - fine for player builds; index by height like `_we_y` if structures get huge."
+  },
+  "func _seg_dist": {
+   "hash": "1998d376bdc6",
+   "role": "Distance from a point to a segment in 2D.",
+   "how": "Clamps the projection onto the segment and measures to it.",
+   "why": "Used by `wall_near` to find which wall a fixture is aimed at.",
+   "change": "Pure maths; nothing else depends on its details."
+  },
+  "func _inside": {
+   "hash": "bacb0f1b198d",
+   "role": "Whether a point (seen from above) is inside a convex outline.",
+   "how": "Checks the sign of the cross product along every edge: inside if they never disagree.",
+   "why": "Lets `plate_under` handle squares, halves and triangles at any turn alike.",
+   "change": "Only valid for convex outlines; every BuildKit plate is convex - keep it that way or replace this."
+  },
+  "func _ground_at": {
+   "hash": "0dd588d662a9",
+   "role": "The ground's height under a point, in the structure's frame.",
+   "how": "Calls `ground` if set, else returns -0.4.",
+   "why": "Foundations fit their depth to it and furniture can stand on it; the default keeps plans usable in tests and previews.",
+   "change": "CosmosStructure sets `ground`; previews in CosmosBuilds set their own."
+  },
+  "func index_at": {
+   "hash": "b3bcafb5f5b3",
+   "role": "The piece at a socket key of a given kind, or -1.",
+   "how": "Reads the matching lookup table.",
+   "why": "Lets other code ask about sockets without knowing the private tables.",
+   "change": "Add a case if you add a socket kind."
+  },
+  "func snap": {
+   "hash": "b5cf200da9e4",
+   "role": "Where a piece would go when you aim at a point: the nearest free socket of the kind it takes, as a ready-to-place record, or {}.",
+   "how": "Gathers candidate sockets from nearby pieces by kind - plates against plate edges, wall tops or round pillars; walls on floor edges or wall tops; pillars on corners; stairs in square cells - turns them by `turned`, then picks the one nearest the camera's line of sight, skipping taken sockets and favouring the one last shown.",
+   "why": "Judging by the line of sight (not where the ray first hits) moves smoothly with the mouse, and the hysteresis (`last_snap`, 0.5 m) stops the ghost piece flickering between two equal sockets.",
+   "change": "`near` (3.6 m) is the reach; each kind's candidates are in its branch. Turn steps are twelfths of a turn: 3 = a quarter, 6 = a half. A new socket rule adds candidates here and a matching `_taken` case."
+  },
+  "func _taken": {
+   "hash": "10d31b14ea8d",
+   "role": "Whether a socket already holds a piece of this kind.",
+   "how": "Looks the socket's key up in the kind's table; ladders and outside pieces never count as taking a wall's socket.",
+   "why": "So `snap` skips to the next free socket instead of showing a piece you can't place.",
+   "change": "Keep it in step with the \"already there\" tests in `check`."
+  },
+  "func attach": {
+   "hash": "30f6298dbbf1",
+   "role": "The places a plate of a given shape can take against an edge: centred, side by side along a longer edge, or lined up at either end of a shorter one.",
+   "how": "Compares the plate's width with the edge's length and lays out offsets along it, each pushed out half the plate's depth along `n`. A half plate turned odd times goes long side out; triangles use their own depth.",
+   "why": "Mixed sizes (quarters, halves, triangles) must still click edge to edge, and every turn must stay on the 30-degree layout.",
+   "change": "Shapes' sizes come from BuildKit.extent and TRI_R. The 0.1 m tolerance decides \"same width\"."
+  },
+  "func snap_free": {
+   "hash": "c9af41758c06",
+   "role": "Where a piece of furniture goes: square on a floor on a half-metre grid, on a wall's face for wall fixtures, or just where you aim on the ground.",
+   "how": "Wall fixtures find the nearest wall at this level (or the one below) and sit on the face you aim at; others find the plate under the aim (trying a few heights) and snap in its own axes; else the aim as is. `free` skips floors (the Alt placement).",
+   "why": "Furniture is free to move, but lining it up with the floor keeps rooms tidy without sockets.",
+   "change": "0.5 is the grid; 1.2 m the wall search; the wall's offset uses BuildKit.WALL_T. Rotations follow the floor's turn plus `turned` quarters."
+  },
+  "func check": {
+   "hash": "3521ead00717",
+   "role": "Why a piece can't go where it is, as a message for the player, or \"\" if it can. Also sets a foundation's depth to reach the ground.",
+   "how": "Per kind: socket already taken, plates overlapping, stairs below, no headroom, furniture too close; foundations compare the ground under their corners and middle (too high, too steep). Finally `support` must be above 0.",
+   "why": "One gate for placing, so the preview colour and the real placement agree; setting `d` here means foundations always meet uneven ground.",
+   "change": "It writes `pc[\"d\"]` - callers rely on that (CosmosBuilds calls it before `add`). Limits: 0.6 m above, 7 m fall. New rules go in the kind's branch; keep messages short."
+  },
+  "func _overlap": {
+   "hash": "a0724a45ed88",
+   "role": "Whether two convex outlines overlap, not just touch.",
+   "how": "Separating axis test: for every edge's normal of both, projects both outlines; a gap (with 5 cm allowance) means no overlap.",
+   "why": "Plates of any shape and turn must never overlap, yet sharing an edge is normal.",
+   "change": "The 0.05 allowance is what lets neighbours touch; keep it above float noise."
+  },
+  "func add": {
+   "hash": "ebc1837e8ce6",
+   "role": "Places a piece and returns its index.",
+   "how": "Appends the record and reindexes.",
+   "why": "Keeps the tables and spans right after every change.",
+   "change": "Call `check` first; `add` doesn't validate."
+  },
+  "func remove": {
+   "hash": "bc9015ed2d16",
+   "role": "Takes a piece away with everything that falls with it, returning their records (the piece itself first).",
+   "how": "Gets `falling(i)`, removes from the highest index down so indices stay valid, puts piece `i`'s record first, then reindexes.",
+   "why": "Callers refund or drop the fallen pieces and need to know which one was the target.",
+   "change": "Indices of other pieces shift after it - don't keep old indices across a call."
+  },
+  "func pick": {
+   "hash": "9dba4ca93870",
+   "role": "Which piece a ray hits first (for removing, moving, inspecting).",
+   "how": "Tests the ray, turned into each piece's own axes, against its `pick_box` with CosmosSolids._ray_box.",
+   "why": "Pieces have simple boxes for picking, so it needs no physics bodies.",
+   "change": "Linear in pieces; fine at build sizes. Wrong picks usually mean a wrong `pick_box`."
+  },
+  "func pick_box": {
+   "hash": "e26c11fd18e5",
+   "role": "A piece's box for picking: its middle and half size in its own axes.",
+   "how": "By kind and flag: slabs, foundations and roofs as flat boxes; walls, beams, gables, ladders, steps as thin upright ones; pillars, stairs, wall lamps and furniture their own.",
+   "why": "Boxes roughly matching what you see make aiming feel right; CosmosBuilds also draws the highlight from it.",
+   "change": "A new piece type with an unusual shape needs a case here; sizes come from BuildKit constants."
+  },
+  "func posts": {
+   "hash": "abb8366534a0",
+   "role": "Where walls meet: a post at each end of every wall, fence and doorway, except where a pillar already stands.",
+   "how": "Collects the ends of edge pieces with posts, merging shared ends by key and keeping the tallest; each as [foot, height, tier, style, turn].",
+   "why": "Posts hide the joins between wall pieces. Structures and towns draw them from this one list.",
+   "change": "Fence height is 1.15; style defaults to minoa. CosmosStructure and CosmosTown read the entry layout - change them together."
+  }
+ }
+}

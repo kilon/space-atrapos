@@ -1,0 +1,103 @@
+{
+ "file": {
+  "role": "The aeromanta's model: a sky-swimming manta ray as one shared mesh, built once on a worker. CosmosCreature uses it for the species whose model is \"aeromanta\" (and moves it through its material's `phase`, `wave`, `bend`); CosmosWarm starts it at the title.",
+  "principles": "- One mesh of one surface for every aeromanta (one draw each); each animal has its own material for its colours, hit flash and wing waves.\n- Built off the main thread (`start`), collected when ready (`mesh`); nothing shows until then.\n- The shape is static: all motion is in aeromanta.gdshader, driven by markers baked into the mesh (vertex colour g = eyes, b = fins; UV2.x = how far along the tail).\n- Unit space, forward -z; CosmosCreature scales it by the species' size.",
+  "change": "- Outline and thickness of the disc: `edges` and `thick`; overall size: `SPAN`, `TAIL` (also sent to the shader).\n- New parts go in `Builder` (lofts and blobs from CosmosDragonfly.Builder); mark them in vertex colour if the shader should treat them differently.\n- If the waves or tail reach further, widen `custom_aabb` in `mesh` or it gets culled at screen edges.\n- See it in Morpheas (Fauna > \"Aeromanta\"); tests/test_aeromanta.gd reads `made`."
+ },
+ "blocks": {
+  "const SHADER": {
+   "hash": "112fcf1934fe",
+   "role": "The skin-and-motion shader, the half wingspan `SPAN` and the tail length `TAIL` (unit space).",
+   "change": "`SPAN` is also the shader's `span` (set in `material`) and part of the culling box - change it in this one place and both follow."
+  },
+  "var _mesh": {
+   "hash": "86c549a4cfa2",
+   "role": "The build's state: the finished shared mesh, the worker task, the builder in progress, and `made` (counts the tests check).",
+   "change": "Don't set these by hand; `start` and `mesh` manage them. Clearing `_mesh` rebuilds on next use."
+  },
+  "func start": {
+   "hash": "ca30c9a1cde7",
+   "role": "Starts building the mesh on a worker, once.",
+   "how": "Does nothing if the mesh exists or a task is running; otherwise makes a Builder and hands its `run` to the worker pool.",
+   "why": "The loft takes too long for one frame; building in the background keeps the frame rate steady.",
+   "change": "Called by CosmosWarm at the title and by any aeromanta that finds the mesh missing."
+  },
+  "func is_ready": {
+   "hash": "4cb26fe1e291",
+   "role": "Says whether `mesh` can be called without waiting.",
+   "how": "True if the mesh exists or the worker task has finished.",
+   "why": "CosmosCreature checks it each frame so an aeromanta attaches its mesh only when it costs nothing.",
+   "change": "CosmosCreature relies on it to attach the mesh only once the worker is done; it must stay true whenever `mesh` would return without waiting."
+  },
+  "func mesh": {
+   "hash": "dbf576f23b7d",
+   "role": "Gives the shared mesh, finishing the build the first time.",
+   "how": "Waits for the worker (instant if done), makes an ArrayMesh from the builder's arrays, queues levels of detail, sets a culling box big enough for the waves and tail, and records counts in `made`.",
+   "why": "Making the ArrayMesh happens on the main thread once; the custom box stops the moving wings popping out at screen edges, since the shader moves vertices outside the static bounds.",
+   "change": "Calling it before `is_ready` blocks the frame - only CosmosWarm and the tests should. Grow the AABB if you add bigger waves."
+  },
+  "func material": {
+   "hash": "7767a416fd38",
+   "role": "Makes one aeromanta's own material: its colours, span and noise.",
+   "how": "A new ShaderMaterial on the aeromanta shader with `c1`, `c2`, `span` and the shared noise texture.",
+   "why": "Each animal needs its own copy because its wave phase and hit flash are set per animal.",
+   "change": "New per-animal looks (a glow, a pattern) go here as uniforms of aeromanta.gdshader."
+  },
+  "func edges": {
+   "hash": "666fdf1ba7de",
+   "role": "The disc's outline: its leading and trailing edge (z) at a point across the span (0 middle, 1 tip).",
+   "how": "Curves give a swept, curved leading edge and a concave trailing edge; the front is squared off near the middle for the wide mouth, and the trailing edge is kept behind the leading.",
+   "why": "This one function is the manta's silhouette: the diamond with hooked tips.",
+   "change": "Tweak the constants and look at it in Morpheas (Fauna > \"Aeromanta\"). Keep the edges from crossing (the `maxf`)."
+  },
+  "func thick": {
+   "hash": "bccafb7a1761",
+   "role": "The disc's half thickness across the span: a domed body in the middle, thin wings.",
+   "how": "A thin base that tapers to the tips plus a bell-shaped bump around the middle.",
+   "why": "Gives the body volume without a separate body mesh.",
+   "change": "The 0.12 is the dome's height, 0.2 its width (as a share of the span)."
+  },
+  "class Builder": {
+   "hash": "620a0383f5ab",
+   "role": "Builds the aeromanta's vertex arrays on a worker, reusing the dragonfly's builder (its body part, `loft`, `blob`).",
+   "how": "Extends CosmosDragonfly.Builder and adds counts of what it made (stations, tail rings, fins, eyes).",
+   "why": "Sharing the dragonfly's tube and blob makers avoids a second geometry toolkit.",
+   "change": "Only `body` is used here (one surface); don't add to `wings` unless `mesh` also adds that surface."
+  },
+  "Builder.func run": {
+   "hash": "cfe1bea15389",
+   "role": "Builds every part in order and times the build.",
+   "how": "Calls `_disc`, `_head`, `_fins`, `_tail` and stores the milliseconds in `ms`.",
+   "why": "One entry point for the worker; the timing shows up in `made` for the tests.",
+   "change": "A new part: write its function and call it here. Runs on a worker - no nodes."
+  },
+  "Builder.func _disc": {
+   "hash": "301ca4229ae1",
+   "role": "Builds the wing-disc: a closed loft of airfoil rings across the span.",
+   "how": "Puts 49 stations across the span (bunched at the body), each a 32-sided closed airfoil between `edges` front and back, `thick` deep, domed on top and flatter below, tips drooping; then joins neighbouring rings with triangles. UV holds (span, chord) for the shader.",
+   "why": "Being one closed surface, the disc can bend as a whole in the shader without seams.",
+   "change": "`n` and `sides` are the detail (cost grows with both). The shader's waves assume UV.x across the span - keep it."
+  },
+  "Builder.func _head": {
+   "hash": "a4637d08de13",
+   "role": "Adds the two eyes at the head's sides.",
+   "how": "Two small blobs marked green in vertex colour.",
+   "why": "The green mark tells the shader to draw them as glossy eyes.",
+   "change": "Move them with the head if `edges` changes the front (z -0.53)."
+  },
+  "Builder.func _fins": {
+   "hash": "c8780e15befd",
+   "role": "Adds the cephalic fins before the mouth, the pelvic fins by the tail's root and a small dorsal fin.",
+   "how": "Lofts short tapering tubes along hand-placed points, marked blue in vertex colour.",
+   "why": "The fins make it read as a manta; the blue mark gives them the back's skin in the shader.",
+   "change": "Points are unit-space offsets: scrolling and lengths are in the point lists."
+  },
+  "Builder.func _tail": {
+   "hash": "86a0e8da54d8",
+   "role": "Adds the long, thin whip tail.",
+   "how": "Lofts a tapering tube back from the body, then writes UV2.x on its vertices as how far along the tail each is (0 elsewhere).",
+   "why": "The shader ripples and bends only vertices with UV2.x > 0, more towards the tip.",
+   "change": "`TAIL` sets its length; keep the UV2 pass after the loft, as the loft writes its own UV2."
+  }
+ }
+}

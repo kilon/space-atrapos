@@ -1,0 +1,599 @@
+{
+ "file": {
+  "role": "The 3D game's heads-up display: markers on bodies, the compass bar, the ship's sights (VEL, ALT, crosshair), the flight readout, the landing display, and the on-foot, mining, digging, building, scan and weather panels. Cosmos creates it and sets `cosmos`, `ship` and `cam`; game code calls `flash` and sets `hit_flash`.",
+  "principles": "- Drawn by script over the game, paced by UI.redraw_due, never per-frame heavy work.\n- Fixed lines painted once on layers; only moving parts redraw.\n- Costly look-ups (occlusion, terminals, compass marks, sun times) cached and time-paced.\n- The ship's hull hides the sights via a small mask render.",
+  "change": "- New panels: add a `_draw_*` function, call it from `_draw_all` or `_draw_foot`.\n- Draw text via `_text` / `_text_c`, sizes in `SIZES`, never under 14 px.\n- Run `fps_test.py 3d` after adding work; tests/test_cosmos.gd uses `texts` and `draw_usec`."
+ },
+ "blocks": {
+  "var ACCENT": {
+   "hash": "f1aacee91875",
+   "role": "The HUD's three colours: the accent (targets, text), the dimmed accent (other markers) and the warning colour (hostiles, alerts).",
+   "change": "They are vars because `_ready` takes them from NeonTheme; change the theme there rather than here so the HUD matches the menus."
+  },
+  "const SIZES": {
+   "hash": "c525b89cc88c",
+   "role": "Every text size the HUD and the target window use.",
+   "change": "CosmosWarm draws each at the title so the first frame of flight doesn't stall on glyphs; add any new size here, never under 14."
+  },
+  "var cosmos": {
+   "hash": "2d8b7c920319",
+   "role": "What the HUD reads and its public state: the game, your ship and the camera (set by Cosmos), the passing note, the hit flash and docking fade levels, and two test hooks (`draw_usec`, `texts`).",
+   "change": "Other code sets `hit_flash` (CosmosShip when hit) and calls `flash`; `show_help` is not read anywhere now. Set `texts` to an Array to capture every string drawn (tests/test_cosmos.gd)."
+  },
+  "func _ready": {
+   "hash": "0ead190ddea0",
+   "role": "Sets the HUD up: full-screen, click-through, the theme's font and colours, and its drawing layers.",
+   "how": "Anchors to the full rect, ignores the mouse, reads NeonTheme, then calls `_layers`.",
+   "why": "Ignoring the mouse lets clicks reach the game and menus under it.",
+   "change": "Colour choices for the whole HUD live here."
+  },
+  "func _enter_tree": {
+   "hash": "ead19f46f9fd",
+   "role": "Hooks the ship-mask update to just before each frame is rendered.",
+   "how": "Connects `_mask_sync` to RenderingServer.frame_pre_draw.",
+   "why": "The mask camera must match the game camera after it has moved this frame, or the cut-out lags a frame behind the ship.",
+   "change": "Keep the connect/disconnect pair with `_exit_tree`, or a freed HUD gets called."
+  },
+  "func _exit_tree": {
+   "hash": "b6822a603a49",
+   "role": "Unhooks the ship-mask update.",
+   "how": "Disconnects from frame_pre_draw.",
+   "why": "The signal is engine-wide; leaving it would call into a freed node.",
+   "change": "Mirror of `_enter_tree`."
+  },
+  "func _marked": {
+   "hash": "b4289b220d3f",
+   "role": "Decides whether a body gets a marker (on screen and on the compass bar).",
+   "how": "No markers when docked or underground, none on the ship you're aboard, and on foot only what's near, your ship, towns and your target - except inside a town's own radius.",
+   "why": "Markers through hangar walls or on the ship you stand in would be noise.",
+   "change": "Both the screen markers and `compass_marks` use it, so a rule here changes both. The 5 km on-foot reach is the number to tune."
+  },
+  "func flash": {
+   "hash": "bf61945d5ba9",
+   "role": "Shows a passing message, such as 'Target: ...' or 'Mouse captured'.",
+   "how": "Hands it to the 2D HUD's message line and the event log if there is one; otherwise draws it itself for `secs`.",
+   "why": "One place for messages, so the 3D game's notes look like the rest of the HUD.",
+   "change": "Called from many game files (`cosmos.hud.flash(...)`); keep the signature."
+  },
+  "func _process": {
+   "hash": "f972e5ce1292",
+   "role": "Counts down the hit flash and the note, and asks for a redraw at the HUD's rate.",
+   "how": "UI.redraw_due paces redraws (about 60 Hz) rather than every frame.",
+   "why": "The HUD's drawing is script-heavy; pacing it keeps high frame rates cheap.",
+   "change": "Timers here are in seconds; anything animated in `_draw` should use time, not frame count."
+  },
+  "func _draw": {
+   "hash": "780419e2c832",
+   "role": "Draws the whole HUD and shows or hides the sights and compass layers.",
+   "how": "Clears the test text capture, lets `_draw_all` decide whether the sights and compass are wanted, then shows those layers to match.",
+   "why": "The fixed lines live on their own layers; they only need hiding or showing, not redrawing.",
+   "change": "Add new HUD parts in `_draw_all`, not here."
+  },
+  "var _want_sights": {
+   "hash": "ca1d2eabbfd5",
+   "role": "Whether this frame's HUD wants the ship's sights, plus the crosshair and ALT state.",
+   "change": "Set during `_draw_all`; `_mask_sync` also reads `_want_sights` to decide whether to render the ship mask."
+  },
+  "const FOLD_TIME": {
+   "hash": "b1c48927d14a",
+   "role": "How the folding parts of the sights behave: the unfold time, and the heights at which ALT appears (15 km) and disappears (18 km).",
+   "change": "Keep `ALT_HIDE` above `ALT_SHOW`: the gap stops ALT flickering at the boundary. ALT's log scale also tops out at `ALT_HIDE`."
+  },
+  "var _want_compass": {
+   "hash": "f21bb6cdc3be",
+   "role": "Whether this frame shows the compass bar.",
+   "change": "Set by `_draw_all` when `compass_heading` is valid; `_draw` shows the layer to match."
+  },
+  "func _draw_all": {
+   "hash": "a59a6f5bde11",
+   "role": "The HUD's main drawing pass: markers, the pad, compass, weather, then either the on-foot view or the flight view (streaks, lead mark, sights, readout, mining, prompt, note).",
+   "how": "Loops the bodies Cosmos lists, skips unmarked or off-screen ones (the target gets an edge arrow), hides those behind the ground, and draws a diamond, name and distance for the rest.",
+   "why": "Off-screen bodies are skipped before the costly ground test, which keeps marker drawing cheap with many bodies.",
+   "change": "A new flight element: add a `_draw_*` call in the flight branch. Time the compass and sights with `draw_usec` (tests check it)."
+  },
+  "func _draw_readout": {
+   "hash": "1e362a1a12d0",
+   "role": "The ship's text readout beside its gauge: the drive's mode, throttle bar, latitude and longitude near a world, heat, and the guns and missiles.",
+   "how": "Places itself relative to the 2D HUD's gauge rect (or a fallback), with signed throttle (reverse in the warning colour).",
+   "why": "Heading, speed and altitude are on the sights; this panel shows the rest.",
+   "change": "Positions are pixel offsets from the gauge; if the gauge moves, this follows."
+  },
+  "func _draw_jet": {
+   "hash": "c4b35d725840",
+   "role": "On foot: the jet thrusters' charge bar, or height and speed at the top level.",
+   "how": "Shows only while jetting, recharging or airborne; at the top level shows height and speed instead.",
+   "why": "Hidden when full and grounded, so the screen stays clear.",
+   "change": "Levels come from CosmosWalker.JET; the bar position is above the 'where you are' box."
+  },
+  "func _draw_mining": {
+   "hash": "92e6d2f59af1",
+   "role": "Mining a rock in space: its veins marked on it and a readout of scan, contents, vein heat (with the cutting band) and resonance.",
+   "how": "Reads CosmosMining's rock state; before the scan shows progress, after it the selected vein's heat on a bar with the green band from `Mining.BAND`.",
+   "why": "Mining is a skill game of keeping heat in the band; the bar makes that visible.",
+   "change": "Band and colours come from Mining; the panel is fixed-size pixel layout above the toolbar."
+  },
+  "func _draw_pad": {
+   "hash": "4fb4630b5d0b",
+   "role": "Your assigned landing pad: its marker (or an edge arrow), and the landing display once you're close.",
+   "how": "Projects the pad's centre; within `LAND_NEAR` of it in pad space, calls `_draw_landing`.",
+   "why": "Manual docking needs a clear target first, then detailed guidance near the deck.",
+   "change": "The 'close' test is in pad-local metres (`LAND_NEAR`)."
+  },
+  "const LAND_NEAR": {
+   "hash": "f34213010b38",
+   "role": "When the landing display shows (within 600 m of the pad) and the scope's zoom steps.",
+   "change": "The scope picks the smallest range that fits; keep the last range equal to `LAND_NEAR`."
+  },
+  "func _draw_landing": {
+   "hash": "f555b3237115",
+   "role": "The landing display: the pad outlined in the view with your drop line, and a panel with a top-down scope, height tape, level bubble, thrust and what still blocks touchdown.",
+   "how": "Works in the pad's frame: the scope turns with your nose, draws the pad and 2 s of drift; the bubble shows tilt against the 0.85 'level' threshold; the last line gives the first unmet condition.",
+   "why": "Docking is manual; each condition the game checks (over the pad, level, slow, heading, low) has its own indicator.",
+   "change": "Thresholds must match Cosmos's touchdown rules (`PAD_SPEED`, `PAD_ALIGN`, the 0.85 level, 6 m). Change them there and here together."
+  },
+  "func _draw_prompt": {
+   "hash": "60f209f9b0c9",
+   "role": "One line above the toolbar saying what you can do now: undock, take off, set down, ask for a pad, land.",
+   "how": "Checks the ship's and Cosmos's state in priority order and shows the action with its current key.",
+   "why": "Keys come from Keybinds, so the prompt stays right when rebound.",
+   "change": "Add a state in the right priority; some keys ('L / Space') are still literal text."
+  },
+  "var _foot_at": {
+   "hash": "364cc6a2be30",
+   "role": "The cached 'what a click does here' answer on foot, and when it was looked up.",
+   "change": "Refreshed ten times a second by `_draw_foot`; asking Cosmos every frame would be wasteful."
+  },
+  "func _draw_foot": {
+   "hash": "91a424136ed2",
+   "role": "The on-foot HUD: the hand and action word at the crosshair, the way back to your ship, the dig, build and jet panels, the aim's name and health, the hit flash and the note.",
+   "how": "Looks up `terminal_here` ten times a second; shows the ship's marker only when you're airborne and away from it; draws a small reticle and the aimed creature's health bar.",
+   "why": "On foot the screen stays nearly empty; tips belong to the tutorial, not here.",
+   "change": "New on-foot panels go beside `_draw_dig` / `_draw_build`; keep them clear of the crosshair."
+  },
+  "func _draw_dig": {
+   "hash": "b13ab8d24b5b",
+   "role": "On foot: the digger's sights, the deposit under them, the beam's heat and what you've dug.",
+   "how": "Reads CosmosDeposits' focus and heat; warns at 80% or overheated.",
+   "why": "Lets you dig without overheating the beam.",
+   "change": "Text comes from CosmosDeposits; the panel sits below-right of the crosshair."
+  },
+  "func _draw_build": {
+   "hash": "174dacf121c8",
+   "role": "The builder in hand: the piece's icon, title, cost or why it can't go there, and its keys; in other modes what removing, upgrading or painting does.",
+   "how": "Reads CosmosBuilds' mode and aim, BuildKit's names and costs.",
+   "why": "Building has several modes; one panel tells you which you're in and its effect before you click.",
+   "change": "Key letters (N, K, O, P) are literal here; update them if CosmosBuilds' bindings change."
+  },
+  "func _streaks": {
+   "hash": "88511241b845",
+   "role": "Light streaks rushing out from the centre while the Hyperion drive runs.",
+   "how": "90 lines on golden-angle directions, each moving out on a time phase; length and brightness grow with log speed.",
+   "why": "Gives a sense of extreme speed where the scenery barely moves.",
+   "change": "90 lines a frame is cheap; more would cost script time."
+  },
+  "func _edge_arrow": {
+   "hash": "929ccbf0ae03",
+   "role": "An arrow at the screen's edge pointing to something off screen.",
+   "how": "A triangle on a circle 42% of the screen's short side.",
+   "why": "Never lose the target or your pad.",
+   "change": "Callers pass the direction from the centre (flipped for things behind)."
+  },
+  "func _text": {
+   "hash": "e7a3b06e5d57",
+   "role": "Draws outlined HUD text, and records it for tests.",
+   "how": "An outline then the text, on `_ci` (the HUD or a layer being painted).",
+   "why": "The outline keeps text readable over bright skies; `_ci` lets layer painters share it.",
+   "change": "Use it for all HUD text so tests see it; keep sizes in `SIZES`."
+  },
+  "func _thousands": {
+   "hash": "0f6cb995abd8",
+   "role": "Formats an integer with thousands separators.",
+   "how": "Inserts commas every three digits.",
+   "why": "Kept as a shared helper; nothing in the game calls this copy now (Cyclops has its own).",
+   "change": "Safe to remove once you're sure no mod uses it."
+  },
+  "func _dist": {
+   "hash": "ae3ac4fbc72f",
+   "role": "A distance in words: metres, then km with one decimal, then whole km.",
+   "how": "Thresholds at 1 km and 100 km.",
+   "why": "Used across the HUD and the target window (CosmosTargetView).",
+   "change": "Changing it changes every distance shown in flight."
+  },
+  "func _speed": {
+   "hash": "bde306eb60c0",
+   "role": "A speed in m/s or km/s.",
+   "how": "km/s from 1000 m/s.",
+   "why": "Shared by the HUD and target window.",
+   "change": "Keep it short: it fits in the VEL box."
+  },
+  "func _time": {
+   "hash": "8b055b490e21",
+   "role": "A duration in s, m s or h.",
+   "how": "Thresholds at a minute and an hour.",
+   "why": "The target window uses it for arrival times and orbital years.",
+   "change": "Static and shared; check CosmosTargetView if you change the format."
+  },
+  "func _draw_scan": {
+   "hash": "fbb331943404",
+   "role": "The scanner's results on foot: the pulse ring going out, then each find marked for a while.",
+   "how": "Reads CosmosSandbox's scan marks (planet-local, so they turn with the ground), colours them by kind, and hides those behind the ground except underground veins.",
+   "why": "Veins are seen through the ground - that's the scanner's point.",
+   "change": "Colours per kind are here and in `compass_marks`; keep them in step."
+  },
+  "func _draw_weather": {
+   "hash": "d9133f83a398",
+   "role": "The weather where you are, under your gauge: icon, temperature, radioactivity, and the times to sunrise and sunset.",
+   "how": "Reads CosmosWeatherFx.now; colours warn for cold, heat and radiation; scales with screen height; the sun times come from `sun_times`.",
+   "why": "Weather and radiation affect you on a world; a glance shows when night comes.",
+   "change": "Thresholds (0 °C, 38 °C, 5 and 50 µSv/h) are the knobs; new weather states need a label here and a picture in `_weather_icon`."
+  },
+  "var _sun_at": {
+   "hash": "e74702c49980",
+   "role": "The cached sunrise and sunset answer: when it was computed, the answer, and for which planet.",
+   "change": "Recomputed every 2 s of game time or when the planet changes; in between the cached times are counted down."
+  },
+  "func sun_times": {
+   "hash": "13ae3d0c8b07",
+   "role": "How long until the sun rises and sets where you stand.",
+   "how": "Samples the sun's height at your spot 72 times over a day and a half (or a year if the world doesn't turn), then bisects each sign change.",
+   "why": "Worlds turn and orbit, so a formula would be fragile; sampling the same functions that place the sun is always right.",
+   "change": "Accuracy: 72 steps and 10 bisections; costly to raise, so it's cached for 2 s."
+  },
+  "func _span": {
+   "hash": "70034ee95329",
+   "role": "A sun time in words ('1h 05m', '12m', '40s', '-').",
+   "how": "INF or over 100 h becomes '-'.",
+   "why": "Polar days and nights have no sunrise soon.",
+   "change": "Only for the weather line."
+  },
+  "func _horizon_icon": {
+   "hash": "e6863bdb5c83",
+   "role": "The sunrise / sunset icon: half a sun on a line with an arrow up or down.",
+   "how": "Plain canvas shapes (circles, lines, polygons) scaled by `s`.",
+   "why": "Drawn by code: no textures to load, sharp at any screen size.",
+   "change": "Sizes are fractions of `s`; keep line widths at 2 so icons match the HUD's strokes."
+  },
+  "func _cloud_shape": {
+   "hash": "3e2b65c1070b",
+   "role": "A cloud made of three circles and a base, used by the weather icons.",
+   "how": "Plain canvas shapes (circles, lines, polygons) scaled by `s`.",
+   "why": "Drawn by code: no textures to load, sharp at any screen size.",
+   "change": "Sizes are fractions of `s`; keep line widths at 2 so icons match the HUD's strokes."
+  },
+  "func _weather_icon": {
+   "hash": "362e41e4355d",
+   "role": "The weather picture: sun or moon, clouds, rain, snow, ash and a storm's bolt.",
+   "how": "Clear shows sun or moon by day; otherwise a cloud (grey for storms, dark for ash) with drops, flakes or ash and a bolt for storms.",
+   "why": "Drawn by code: no textures to load, sharp at any screen size.",
+   "change": "A new weather state needs a branch here and a label in `_draw_weather`."
+  },
+  "func _thermo_icon": {
+   "hash": "9a7f34206e54",
+   "role": "A thermometer filled to the temperature.",
+   "how": "Plain canvas shapes (circles, lines, polygons) scaled by `s`.",
+   "why": "Drawn by code: no textures to load, sharp at any screen size.",
+   "change": "Sizes are fractions of `s`; keep line widths at 2 so icons match the HUD's strokes."
+  },
+  "func _trefoil": {
+   "hash": "edfecfb122d3",
+   "role": "The radiation trefoil.",
+   "how": "Plain canvas shapes (circles, lines, polygons) scaled by `s`.",
+   "why": "Drawn by code: no textures to load, sharp at any screen size.",
+   "change": "Sizes are fractions of `s`; keep line widths at 2 so icons match the HUD's strokes."
+  },
+  "var _occ": {
+   "hash": "acffc30fb678",
+   "role": "The cache of 'is this marker behind the ground' answers, by marker key.",
+   "change": "Cleared past 400 entries; each answer lives `OCC_MS`."
+  },
+  "const OCC_MS": {
+   "hash": "ac060dace167",
+   "role": "How long a 'behind the ground' answer is kept (250 ms) and the time a frame may spend on new ones (1 ms).",
+   "change": "Raising the budget made frames stall over sea worlds (110-140 ms with two dozen markers); keep it small."
+  },
+  "var _occ_frame": {
+   "hash": "85396a20ec51",
+   "role": "Which frame the occlusion budget is counting, and how much of it is spent.",
+   "change": "Reset when a new frame starts; only `_behind_ground` touches them."
+  },
+  "func _behind_ground": {
+   "hash": "c326a5656a55",
+   "role": "Whether a marker is hidden by a hill or the curve of the world.",
+   "how": "Returns a cached answer if recent; else, while the frame's time budget lasts, tests the ground; past the budget, the old answer (or hidden if none).",
+   "why": "Each test samples many ground heights; pacing them by time keeps frames under budget.",
+   "change": "Keys must be stable per marker (instance id, or a hash of the position)."
+  },
+  "func _ground_between": {
+   "hash": "585986a9596d",
+   "role": "Tests whether the ground lies between the camera and a point.",
+   "how": "In the planet's frame: first whether the line passes through the world's body, then samples heights along it, close near you and wider apart far off, skipping heights above the highest ground and carved caves.",
+   "why": "A small rise near you hides as much as a mountain far away, so sampling is dense near and sparse far.",
+   "change": "The step (5% of distance, 2-400 m) trades accuracy for cost. Only rocky worlds; gas giants never hide."
+  },
+  "func _grab_hand": {
+   "hash": "e4e0b350f7f8",
+   "role": "The hand at the crosshair meaning 'click to use'.",
+   "how": "Plain canvas shapes (circles, lines, polygons) scaled by `s`.",
+   "why": "Drawn by code: no textures to load, sharp at any screen size.",
+   "change": "Sizes are fractions of `s`; keep line widths at 2 so icons match the HUD's strokes."
+  },
+  "const SIGHTS_R": {
+   "hash": "f4f4921a0d07",
+   "role": "The sights' and compass bar's sizes (shares of the screen height), the bar's top margin, and the render layer used for the ship mask.",
+   "change": "`MASK_LAYER` (layer 19) must not be used by anything else, or it shows in the mask."
+  },
+  "var _sights_layer": {
+   "hash": "1c7c404af8c3",
+   "role": "The layers the sights and compass are painted on, the canvas `_text` draws to, and the ship-mask viewport, camera and material.",
+   "change": "Created in `_layers`; `_ci` must be set back to `self` after a layer paints."
+  },
+  "class Layer": {
+   "hash": "760bede048a1",
+   "role": "A child Control that paints itself with a given function.",
+   "how": "Calls `paint` with itself in `_draw`.",
+   "why": "Fixed lines painted once and reused; Godot redraws only on resize or `queue_redraw`.",
+   "change": "Starts hidden; the HUD shows it when wanted."
+  },
+  "Layer.func _init": {
+   "hash": "728576d196ef",
+   "role": "Stores the paint function and makes the layer click-through and hidden.",
+   "how": "Plain setup.",
+   "why": "The HUD decides when it shows.",
+   "change": "Keep it click-through, like the HUD."
+  },
+  "Layer.func _draw": {
+   "hash": "453d7bb4e6a8",
+   "role": "Paints the layer.",
+   "how": "Calls `paint`.",
+   "why": "Lets the HUD's methods draw onto the layer.",
+   "change": "Paint functions receive the layer; draw on it, not on the HUD."
+  },
+  "func _layers": {
+   "hash": "49fe4a67f7b9",
+   "role": "Makes the sights' fixed and moving layers, the compass layer, and the ship mask.",
+   "how": "Three layers under the HUD's own drawing; a small SubViewport with a camera that sees only the ship's layer renders its silhouette, which the sights' material uses to cut them.",
+   "why": "So the ship's hull covers the sights instead of the sights drawing over it.",
+   "change": "The mask renders only while the sights show (`_mask_sync`); keep it disabled otherwise to save a render pass."
+  },
+  "func mask_material": {
+   "hash": "d837d0a61cb2",
+   "role": "A new material that cuts the sights where the ship covers the screen.",
+   "how": "The hud_ship_mask shader.",
+   "why": "CosmosWarm also calls it at the title so the shader is compiled before flight.",
+   "change": "Shader parameter `ship_mask` is set in `_layers`."
+  },
+  "func _mask_sync": {
+   "hash": "459337373a8f",
+   "role": "Just before each frame renders: turns the mask on or off and lines its camera up with the game's.",
+   "how": "Renders at half resolution, copies the camera's transform and projection, and re-tags the ship's meshes every 2 s.",
+   "why": "Ship parts come and go (legs, ramp); re-tagging catches them. Half size keeps the extra render cheap.",
+   "change": "Copy any new camera property that affects projection, or the mask drifts."
+  },
+  "func _tag_mask": {
+   "hash": "a3fb411fd0d5",
+   "role": "Puts the ship's meshes on the mask's render layer.",
+   "how": "Recursively ORs the layer bit, skipping the interior.",
+   "why": "The interior can't be seen from outside and would spoil the silhouette.",
+   "change": "Static and recursive; cheap enough every 2 s."
+  },
+  "func _show_layer": {
+   "hash": "61c055bb562d",
+   "role": "Shows or hides a layer when that changes.",
+   "how": "Deferred, only on change.",
+   "why": "Changing visibility during `_draw` isn't allowed directly.",
+   "change": "Always use this from `_draw`."
+  },
+  "func compass_frame": {
+   "hash": "bd7e047a9856",
+   "role": "The compass's up, north and east at a position.",
+   "how": "Near a world (six radii): up away from its centre and north its spin axis, turning with it; in space: the system's plane.",
+   "why": "Headings match the planet's latitude and longitude, so the compass and coordinates agree.",
+   "change": "The six-radii reach must match `_world_at`."
+  },
+  "func bearing": {
+   "hash": "48ea36e732e7",
+   "role": "The compass bearing of a direction (0 north, 90 east), or -1 straight up or down.",
+   "how": "Projects the direction onto the level and takes atan2 against north and east.",
+   "why": "Shared by the heading and every compass mark.",
+   "change": "Static and pure."
+  },
+  "func heading_at": {
+   "hash": "a6f9ba28deb7",
+   "role": "Your heading at a position facing a direction.",
+   "how": "The bearing in the local frame, keeping the last one when you look straight up or down.",
+   "why": "Stops the compass spinning when pointing vertically.",
+   "change": "Tests call it to check the frame."
+  },
+  "var _compass_world": {
+   "hash": "0278352f36d0",
+   "role": "The world whose compass holds this frame, or null in space.",
+   "change": "Set by `_draw_compass` each frame."
+  },
+  "func _world_at": {
+   "hash": "1c9985b45ffa",
+   "role": "The world whose compass applies at a position (within six radii), or null.",
+   "how": "The nearest planet within six radii.",
+   "why": "Decides between N/E/S/W letters and yaw degrees.",
+   "change": "Keep the reach in step with `compass_frame`."
+  },
+  "func _compass_at": {
+   "hash": "8864beed2af9",
+   "role": "Where the compass stands: you on foot, else your ship.",
+   "how": "One line.",
+   "why": "Everything compass-related measures from here.",
+   "change": "If riding another ship needs its own position, change it here."
+  },
+  "func compass_heading": {
+   "hash": "d0ac70c4aa0e",
+   "role": "The heading now, or -1 when the compass is hidden (docked, underground, inside a ship).",
+   "how": "On foot the camera's facing; in flight the ship's nose.",
+   "why": "On foot you look where you go; in flight the nose matters.",
+   "change": "New 'inside' places should return -1 here."
+  },
+  "func nearest_ground": {
+   "hash": "faa5bc44000a",
+   "role": "The nearest world and your height over its ground (to its sphere when far).",
+   "how": "Picks the nearest surface; within 0.6 radii it subtracts the real ground height below.",
+   "why": "ALT shows real altitude near the ground; far away the sphere is close enough and cheaper.",
+   "change": "Measures from the ship, not the walker."
+  },
+  "func _glow_arc": {
+   "hash": "204b2cd28b76",
+   "role": "An arc with a soft glow: two wider faint strokes under it.",
+   "how": "Three draw_arc calls.",
+   "why": "The sights' neon look without a shader.",
+   "change": "Static; takes the canvas to draw on."
+  },
+  "func _glow_line": {
+   "hash": "f0a86831d733",
+   "role": "A line with a glow under it.",
+   "how": "Two draw_line calls.",
+   "why": "As `_glow_arc`.",
+   "change": "Static; takes the canvas."
+  },
+  "func _text_c": {
+   "hash": "0d666aa06a54",
+   "role": "Text centred on a point, optionally without the outline.",
+   "how": "Measures and offsets; bare text skips the outline.",
+   "why": "Text on the glass of the bar and gauges reads without outline and costs half as much.",
+   "change": "Records into `texts` like `_text`."
+  },
+  "func _compass_geo": {
+   "hash": "1e7a20dc4172",
+   "role": "The compass bar's shape for a screen size: scale, half width, depth, arch radius and centre.",
+   "how": "All from the screen height times `COMPASS_R`; the arch radius is ten times the scale.",
+   "why": "The fixed layer and the moving parts must share the same geometry.",
+   "change": "Change the shape here only."
+  },
+  "func _paint_compass": {
+   "hash": "96549f11c234",
+   "role": "The compass bar's fixed lines: the arched glass band, its edges, the hooked ends, the notch and the heading box.",
+   "how": "Painted onto the compass layer from `_compass_geo`.",
+   "why": "Painted once, redrawn only on resize.",
+   "change": "Colours come from `ACCENT`."
+  },
+  "func _compass_box": {
+   "hash": "cbc0cee869e3",
+   "role": "Where the heading box sits on the bar.",
+   "how": "From the screen size and `COMPASS_R`.",
+   "why": "Both the fixed painting and the heading text use it.",
+   "change": "Keep in step with `_compass_geo`."
+  },
+  "func _draw_compass": {
+   "hash": "d7744406aee1",
+   "role": "The compass bar's moving parts: scrolling ticks and letters, the marks, the heading, your coordinates or pitch, and the name of a mark you're lined up with.",
+   "how": "Ticks every 5° over 135° each side, letters every 45° on a world (degrees in space), all bent onto the arch; one multiline call for the ticks.",
+   "why": "Batching the ticks keeps the per-frame cost tiny.",
+   "change": "Widths and densities: `ppd` and the tick lengths."
+  },
+  "const LINE_UP": {
+   "hash": "90ccc9a39840",
+   "role": "How close (degrees) a mark must be to your heading to count as lined up.",
+   "change": "Larger names more marks under the bar."
+  },
+  "var _lined_at": {
+   "hash": "115d2f30b9ac",
+   "role": "The cached lined-up mark and when it was found.",
+   "change": "Refreshed ten times a second."
+  },
+  "func lined_up_mark": {
+   "hash": "3c0d85bfbe6a",
+   "role": "The compass mark nearest your heading within `LINE_UP`, nearer one on a tie.",
+   "how": "Scans `compass_marks` ten times a second.",
+   "why": "Lets you read a mark's name and distance by turning toward it.",
+   "change": "The entry layout is `compass_marks`'."
+  },
+  "func _paint_sights": {
+   "hash": "b7860abaf95d",
+   "role": "The sights' fixed lines: rings, glowing segments, tick ladders, the dotted ring, the target box corners and VEL's housing.",
+   "how": "Painted on the sights layer at a radius from `SIGHTS_R`; ladders and dots batched as multilines.",
+   "why": "Painted once; only the moving parts redraw.",
+   "change": "ALT's housing isn't here: it folds in and out (`_draw_folding`)."
+  },
+  "func _paint_gauge": {
+   "hash": "49837247b94d",
+   "role": "A gauge's fixed parts (VEL left, ALT right): housing, track, value box and label.",
+   "how": "Shape from `_gauge_geo`.",
+   "why": "Shared by the fixed layer (VEL) and the folding ALT.",
+   "change": "The label font is 14 px, the minimum."
+  },
+  "func _gauge_geo": {
+   "hash": "b5dd6ec768a3",
+   "role": "A gauge's geometry: bar angles, value box, its middle and the label's place.",
+   "how": "From the centre, radius and side.",
+   "why": "Painting and filling must agree.",
+   "change": "Static; change sizes here."
+  },
+  "func _paint_sights_dyn": {
+   "hash": "7e26fe149230",
+   "role": "Paints the sights' moving parts on their layer and times it.",
+   "how": "Sets `_ci` to the layer, draws, sets it back.",
+   "why": "Kept on the masked layer so the ship covers them too.",
+   "change": "Always restore `_ci`."
+  },
+  "func _draw_sights": {
+   "hash": "97576cf3e17b",
+   "role": "The sights' moving parts: distance to the target or the ground ahead, the stick, VEL and the folding parts.",
+   "how": "Ray-sphere for the ground ahead; speed on a log scale to the drive's top.",
+   "why": "A log scale shows both docking and Hyperion speeds on one bar.",
+   "change": "The stick marker uses CosmosShip.DEADZONE."
+  },
+  "func _draw_folding": {
+   "hash": "9af02a3de64a",
+   "role": "The parts that fold in and out: the crosshair (locked on a hostile) and ALT (near the ground).",
+   "how": "Eases each toward 0 or 1 over `FOLD_TIME`; the crosshair lines grow from the centre, ALT opens by squeezing a transform.",
+   "why": "They appear only when they matter, keeping the sights quiet.",
+   "change": "Time is measured in ms, independent of frame rate."
+  },
+  "func _gauge_fill": {
+   "hash": "c07edcda0066",
+   "role": "A gauge's moving parts: the filled bar, the value and the world's name.",
+   "how": "A glowing arc to `k` of the range, bare text in the box.",
+   "why": "Shared by VEL and ALT.",
+   "change": "`k` is 0..1."
+  },
+  "const COMPASS_MARKS": {
+   "hash": "45df07c656b6",
+   "role": "Compass bar limits and colours: at most 40 marks, the ore colour.",
+   "change": "More marks cost drawing time."
+  },
+  "var _icons": {
+   "hash": "65bced0e2e83",
+   "role": "The compass icon atlas (CompassIcons).",
+   "change": "Made on first use."
+  },
+  "func compass_marks": {
+   "hash": "f6ba88ca9a83",
+   "role": "Everything known around you on the compass bar: bodies, the scanner's finds on foot, and the package's destination.",
+   "how": "Bearings in the compass frame, colour by hostility, kind for the icon; each entry then gets its atlas cell, drawn colour and name.",
+   "why": "Lets you navigate by heading without looking at the map.",
+   "change": "New kinds need an icon in CompassIcons and a case in `_kind_of` or the scan match."
+  },
+  "func _kind_of": {
+   "hash": "c3f7b2775902",
+   "role": "The icon kind for a body.",
+   "how": "By class, then planet type or hostility.",
+   "why": "Each kind its own icon.",
+   "change": "Names must exist in CompassIcons."
+  },
+  "func package_dest": {
+   "hash": "9cc900b92c53",
+   "role": "Where the carried package goes, or null.",
+   "how": "Looks up the station or the planet's town from CosmosGame.extra.",
+   "why": "The compass points to it.",
+   "change": "Follows the package format in CosmosGame.extra."
+  },
+  "var _marks": {
+   "hash": "64ef3d704f89",
+   "role": "The cached compass marks, when they were gathered, and for which target.",
+   "change": "Refreshed ten times a second or when the target changes."
+  },
+  "func _compass_marks": {
+   "hash": "36dafaa997c7",
+   "role": "Draws the marks on the compass bar.",
+   "how": "Each at its bearing on the arch, the target ringed with its distance (or an arrow past the end).",
+   "why": "Marks cached; only positions change per frame.",
+   "change": "Icons from the atlas: `draw_texture_rect_region`."
+  }
+ }
+}

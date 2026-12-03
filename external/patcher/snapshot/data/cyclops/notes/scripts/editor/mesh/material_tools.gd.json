@@ -1,0 +1,299 @@
+{
+ "file": {
+  "role": "The ECurves mesh editor's material side: the material library with its browser (the Materials tab), the MATERIAL panel that edits the picked material with a preview ball, and giving materials to surfaces or selected faces. A child node of the editor (`ed.mat_tools`); the data itself lives in MaterialLibrary.",
+  "principles": "- One library entry becomes one shared Material in the open model (`_linked`, meta `mat_lib_id`), so an edit reaches every surface using it at once.\n- Every change is one undo step; a slider drag coalesces into one by its tag (`_step`).\n- A character's material has only colour, metal, roughness and glow, because the game merges characters into one shader; the panel hides the rest.\n- Expensive things wait: the preview renders once per change, thumbnails after a short delay.",
+  "change": "- A new material setting: a row in `build_right`, its value in `_show`, and support in MaterialLibrary (defaults, apply, values).\n- Built-in looks are read-only; users duplicate them. Deleting one is only allowed in a mod.\n- Keep undo going through `_step` and the editor's stacks, or Ctrl+Z will skip material edits.\n- Try it in Morpheas's modelling (F6): Materials tab, double-click or drag onto a surface."
+ },
+ "blocks": {
+  "const MaterialLibrary": {
+   "hash": "38d291b8099f",
+   "role": "The helper scripts it uses (library, browser, thumbnails, model I/O), which settings a character's material shows and the note explaining why, the thumbnail delay and the preview size.",
+   "change": "`CHAR_ROWS` must match what the game reads from a character's model.json. Raise `THUMB_DELAY_MS` if thumbnails redraw too often while dragging."
+  },
+  "var ed": {
+   "hash": "ad38ba816a73",
+   "role": "The panel's state: the editor, library, browser and thumbnail maker; the picked material; links from library ids to Materials in the model; the rows and controls by setting; the preview viewport and ball; pending redraws; and the undo serial.",
+   "change": "`_syncing` guards against control callbacks while `_show` fills them; keep it set around any code that sets control values. `_serial` changes on each pick so slider drags never merge across materials."
+  },
+  "func setup": {
+   "hash": "86e57d3f209b",
+   "role": "Makes the library, its browser and the thumbnail maker, and wires the browser's signals.",
+   "how": "Loads every library material, connects picking, double-click (assign) and the browser's buttons, gates thumbnails on the browser being visible, then builds the preview scene.",
+   "why": "Thumbnails cost rendering; making them only while the Materials tab is shown keeps the editor fast.",
+   "change": "Called once by the editor's screen. New browser signals are connected here."
+  },
+  "func _build_preview": {
+   "hash": "e718a7e21bf2",
+   "role": "Builds the little scene that renders the picked material on a ball.",
+   "how": "An own-world SubViewport with a clear background, ambient light, a key and a rim light, a camera and a sphere mesh; its updates are off until asked for.",
+   "why": "Rendering only on demand means the preview costs nothing while you aren't editing.",
+   "change": "Lighting numbers are here; match them to the editor view if previews look different from the model."
+  },
+  "func _process": {
+   "hash": "cffe935f14b9",
+   "role": "Renders the preview once when due and refreshes thumbnails after their delay.",
+   "how": "Sets the viewport to update once when `_pv_due`; after `_thumb_at` asks the browser to redraw each changed entry.",
+   "why": "Batches many quick edits into one render and one round of thumbnails.",
+   "change": "Anything that should refresh lazily belongs here, flagged by `_apply`."
+  },
+  "func build_right": {
+   "hash": "742358638be9",
+   "role": "Builds the MATERIAL panel's controls under the surface list: preview, name, info and a row per setting.",
+   "how": "Adds the colour picker, texture rows, metal/roughness/glow/bump sliders, glow colour, see-through toggle, UV scale spinners and a sides (cull) choice; each control calls `set_value` with its key.",
+   "why": "Each row is registered by key so `_show` can fill and hide them uniformly.",
+   "change": "A new setting: add a row here with a key MaterialLibrary knows, then fill it in `_show`. Text stays 14 px or more."
+  },
+  "func _slider": {
+   "hash": "bdbcdc3614df",
+   "role": "Makes a 0-to-max slider that sets one setting.",
+   "how": "An HSlider with 0.01 steps whose change calls `set_value`.",
+   "why": "Every numeric setting looks and behaves the same.",
+   "change": "`_show` sets sliders without signals; keep using `set_value_no_signal` there."
+  },
+  "func _row": {
+   "hash": "620aacdcf840",
+   "role": "Adds a labelled row for one setting and remembers it.",
+   "how": "Puts a label and the control in an HBox, records row, control and tooltip by key.",
+   "why": "`_show` hides rows for character materials and refreshes tooltips by these keys.",
+   "change": "Keys must be unique and match MaterialLibrary's value names."
+  },
+  "func _tex_row": {
+   "hash": "0d929f8fbe53",
+   "role": "Adds a texture row: a thumbnail with Replace and Clear buttons.",
+   "how": "Records the three controls under the slot in `_tex`; Replace opens a file picker (hidden on the web), Clear removes the texture.",
+   "why": "Textures are handled apart from plain values because they are files copied into the game or mod.",
+   "change": "Slots must exist in MaterialLibrary.SLOTS."
+  },
+  "func _is_char": {
+   "hash": "e6431d7f9b08",
+   "role": "Whether the open model is a character.",
+   "how": "Asks MeshIO by the model's path.",
+   "why": "Characters get the reduced settings and are saved into their model.json.",
+   "change": "Follows MeshIO's rule for what counts as a character."
+  },
+  "func refresh_model": {
+   "hash": "4b7a7a61522b",
+   "role": "Updates the library's \"This model\" group with the open model's materials, when they changed.",
+   "how": "Collects each part's surface materials, builds a signature, and if it changed passes them to the library, prunes stale links and relinks materials carrying `mat_lib_id`.",
+   "why": "The signature check makes it cheap to call often (on every surface selection).",
+   "change": "If materials can change without changing identity or name, include that in the signature."
+  },
+  "func model_changed": {
+   "hash": "8846a49258b5",
+   "role": "Resets links when the editor opens another model.",
+   "how": "Clears `_linked`, invalidates the signature and refreshes.",
+   "why": "Links from the old model would edit Materials no longer shown.",
+   "change": "The editor must call this on every model switch."
+  },
+  "func show_surface": {
+   "hash": "b0049715314e",
+   "role": "Shows the material of a selected surface in the panel.",
+   "how": "Gets the override or mesh material and picks it as a model entry (`model:<id>`).",
+   "why": "Selecting a surface is the main way to reach its material.",
+   "change": "Model entries are keyed by instance id; keep that in step with MaterialLibrary.set_model."
+  },
+  "func _mats_of": {
+   "hash": "03ff45cf984b",
+   "role": "The Materials in the open model that come from a library entry.",
+   "how": "The linked one plus any model material whose `mat_lib_id` meta names the entry.",
+   "why": "Edits and renames of a library entry must reach all of them.",
+   "change": "Relies on the `mat_lib_id` meta set by MaterialLibrary when making a material."
+  },
+  "func pick": {
+   "hash": "64f849ca66a0",
+   "role": "Chooses the material the panel edits.",
+   "how": "Validates the id, bumps the undo serial, drops the preview copy and redraws the panel.",
+   "why": "A fresh serial stops slider drags on two materials merging into one undo step.",
+   "change": "Everything that changes the picked material should go through here."
+  },
+  "func shown_settings": {
+   "hash": "a4ddfac2cf7c",
+   "role": "Lists the settings whose rows are visible now.",
+   "how": "Filters `_rows` by visibility.",
+   "why": "Used by tests to check a character shows only its four settings.",
+   "change": "Follows `_show`'s visibility rules."
+  },
+  "func _show": {
+   "hash": "5d5bb6bb7531",
+   "role": "Fills the panel from the picked material: name, info, which rows show, every control's value, tooltips, and editability.",
+   "how": "Reads the entry and its values; hides rows not in `CHAR_ROWS` for characters; sets controls without signals inside `_syncing`; disables controls of built-in looks; sets texture thumbnails; then updates the preview.",
+   "why": "Keeping all display in one function means any change just calls `_show` and the panel stays truthful.",
+   "change": "A new control must be filled here, without emitting its change signal."
+  },
+  "func _update_preview": {
+   "hash": "0bfa9a22da82",
+   "role": "Puts the right material on the preview ball and asks for a render.",
+   "how": "Uses the model's own Material, the linked one, or a private copy of the library entry (updated in place on later edits).",
+   "why": "Previewing an unlinked library material must not create a Material in the model.",
+   "change": "Flags `_pv_due`; the render itself happens in `_process`."
+  },
+  "func _uv_changed": {
+   "hash": "f4d569bcbbcd",
+   "role": "Sends both UV spinners as one setting.",
+   "how": "Reads the two values and calls `set_value(\"uv\", ...)`.",
+   "why": "The library stores UV scale as a pair.",
+   "change": "Keep the `uv0`/`uv1` control keys."
+  },
+  "func set_value": {
+   "hash": "037d0050f6bb",
+   "role": "Changes one setting of the picked material, everywhere it is used, as an undo step.",
+   "how": "Copies the values, changes the key, applies it, and records undo/redo closures tagged by serial, id and key.",
+   "why": "The tag lets a slider drag become a single undo step rather than hundreds.",
+   "change": "Ignored while `_syncing` or for read-only materials; don't bypass those checks."
+  },
+  "func _step": {
+   "hash": "20a1f3555f1a",
+   "role": "Records an undo step in the right stack: edit mode's or object mode's.",
+   "how": "If the tag matches the last step, only its redo is replaced (a continuing drag); otherwise a new step is pushed.",
+   "why": "Material edits must undo in the same history as the geometry edits around them.",
+   "change": "Depends on the editor's `_undo`/`_eundo` structures; change together with the mesh editor."
+  },
+  "func _apply": {
+   "hash": "a82eebdd7ba3",
+   "role": "Applies settings (and optionally textures) to a material and every surface using it.",
+   "how": "A model material is changed directly and marked `mesh_editor_own` (and its \"mine\" library entry updated); a library entry is updated and pushed into its linked Materials. Thumbnails are scheduled and the view redrawn.",
+   "why": "One path for undo, redo and live edits keeps everything consistent.",
+   "change": "`mesh_editor_own` decides what gets written into a character's model.json; keep setting it."
+  },
+  "func set_texture_image": {
+   "hash": "aa1bd157932e",
+   "role": "Sets or removes a texture on the picked material, undoably.",
+   "how": "For model materials it makes an ImageTexture; for library ones it stores the picture to be copied into art/materials/ on save and records its path.",
+   "why": "Library textures must end up as files in the game or mod; model ones live with the model.",
+   "change": "Pictures are only written on save (`lib.pending`)."
+  },
+  "func _pick_picture": {
+   "hash": "8a1550548195",
+   "role": "Opens a file dialog to choose a picture for a texture slot.",
+   "how": "A native open-file dialog for PNG/JPG/WebP that loads the image and calls `set_texture_image`.",
+   "why": "Lets users bring in their own textures.",
+   "change": "Hidden on the web build (no file system)."
+  },
+  "func material_for": {
+   "hash": "ac396c7a3461",
+   "role": "The one Material in the open model for a library entry, made on first use.",
+   "how": "Returns the model's own, the linked one, or for a character its own material of the same name; otherwise makes one, marks it for a character and links it.",
+   "why": "Sharing one Material per entry means editing it updates every surface; characters find materials by name.",
+   "change": "Keep the by-name lookup for characters: the game reads their materials by name."
+  },
+  "func assign": {
+   "hash": "6372d466aa92",
+   "role": "Gives a material to one surface of a part, undoably.",
+   "how": "Gets the shared Material and asks the editor to set it.",
+   "why": "The double-click, button and drop all end here.",
+   "change": "Undo is handled by `ed.set_surface_material`."
+  },
+  "func assign_selected": {
+   "hash": "af8c3d84be0f",
+   "role": "The Assign action: gives the chosen material to selected faces or the selected surface.",
+   "how": "Takes the browser's or picked id; in edit mode with faces selected calls `assign_faces`, else assigns to the part's current surface.",
+   "why": "One button that does the right thing in either mode.",
+   "change": "Messages tell the user what to select; keep them in plain words."
+  },
+  "func assign_faces": {
+   "hash": "bd0b24092b3f",
+   "role": "Gives a material to the selected faces, splitting them into a surface of their own.",
+   "how": "Grows the triangle selection to whole polygons, splits them into a new surface, restores the selection and records one edit step.",
+   "why": "Growing to polygons keeps quads whole, so faces never get half a material.",
+   "change": "The split is the edit mesh's job (`split_to_surface`); this handles selection and undo."
+  },
+  "func _count": {
+   "hash": "586a359c2853",
+   "role": "Counts selected triangles in a selection mask.",
+   "how": "Sums the bytes.",
+   "why": "For the confirmation message.",
+   "change": "Masks are 0/1 per triangle."
+  },
+  "func surface_at": {
+   "hash": "fd269c4e4ac4",
+   "role": "Finds which part, surface and triangle is under a point in the view.",
+   "how": "Casts the view's ray against each visible part's triangle mesh in local space and keeps the nearest hit.",
+   "why": "Needed to drop a material onto what's under the mouse.",
+   "change": "Builds a triangle mesh per call; fine for a drop, too slow for every frame."
+  },
+  "func _surface_of": {
+   "hash": "412b7730a98b",
+   "role": "Turns a triangle number from a ray hit into the surface it belongs to.",
+   "how": "Walks surfaces subtracting each one's triangle count until the index fits.",
+   "why": "Hits report a face index over the whole mesh, not per surface.",
+   "change": "Only triangle surfaces count; keep in step with how `get_faces` orders them."
+  },
+  "func can_drop": {
+   "hash": "176beb8f689e",
+   "role": "Whether dragged data is a library material.",
+   "how": "Checks for a `mesh_material` key naming a known entry.",
+   "why": "The view uses it to accept drags from the browser.",
+   "change": "The browser's drag data must keep this key."
+  },
+  "func drop": {
+   "hash": "b23a37a60ff2",
+   "role": "Gives a material dropped on the view to the surface under it, or to the selected faces if dropped on one.",
+   "how": "Uses `surface_at`; in edit mode on a selected face it assigns to the selection, otherwise selects the part and assigns to that surface.",
+   "why": "Dragging is the quickest way to paint a model.",
+   "change": "Keep the edit-mode check before changing the selected part."
+  },
+  "func _action": {
+   "hash": "830bda147813",
+   "role": "Routes the browser's buttons to their actions.",
+   "how": "A match on the button name.",
+   "why": "Keeps the browser ignorant of the editor.",
+   "change": "A new button needs a name here and in the browser."
+  },
+  "func _sel": {
+   "hash": "98ea8aff21cb",
+   "role": "The material the library buttons act on.",
+   "how": "The browser's selection, else the picked one.",
+   "why": "Buttons should work whether you picked in the browser or the panel.",
+   "change": "Used by duplicate, rename and delete."
+  },
+  "func _added": {
+   "hash": "405869ab8123",
+   "role": "Shows a newly added material: saves, switches to Mine, selects and picks it.",
+   "how": "Saves the library, changes the browser's group if needed and picks the id.",
+   "why": "New materials land in \"Mine\"; showing it confirms where they went.",
+   "change": "Used by new and duplicate."
+  },
+  "func new_material": {
+   "hash": "75fd8a581daf",
+   "role": "Adds a fresh material of yours (a character kind if a character is open).",
+   "how": "Adds defaults to the library and shows it.",
+   "why": "A character's material must be the reduced kind to save correctly.",
+   "change": "Defaults come from MaterialLibrary.defaults."
+  },
+  "func duplicate_material": {
+   "hash": "dd1c7fbf2db9",
+   "role": "Copies the selected material as one of yours.",
+   "how": "Duplicates the entry and shows it.",
+   "why": "The way to change a built-in look without altering it.",
+   "change": "Copies textures by reference; see MaterialLibrary.duplicate_entry."
+  },
+  "func rename_dialog": {
+   "hash": "144282fced7b",
+   "role": "Asks for a new name for one of your materials.",
+   "how": "A modal with a line edit; Enter or Rename calls `rename_material`. Built-in and model materials are refused.",
+   "why": "Characters find materials by name, so only your own are renameable.",
+   "change": "Modal layer 50 keeps it above the editor."
+  },
+  "func rename_material": {
+   "hash": "2061e6831b81",
+   "role": "Renames a library material and every Material made from it.",
+   "how": "Renames the entry and the linked Materials' resource names, saves and refreshes.",
+   "why": "Names are how characters' tables find materials, so they must stay in step.",
+   "change": "Renaming breaks references held by name elsewhere; warn users in the patch if a built-in name changes."
+  },
+  "func delete_material": {
+   "hash": "9b7d4475f503",
+   "role": "Removes a material from the library (yours; built-in ones only in a mod, after asking).",
+   "how": "Refuses model materials, confirms built-ins in a mod, then removes, unlinks, saves and refreshes. Surfaces keep the Material they had.",
+   "why": "Deleting a game look outside a mod would change the game for everyone.",
+   "change": "The mod check is EditTarget.is_mod."
+  },
+  "func save_library": {
+   "hash": "f7a6ac1055dc",
+   "role": "Writes the library and any pending pictures if anything changed.",
+   "how": "Skips when clean; reports errors in the editor's status line.",
+   "why": "Called after each library change so nothing is lost.",
+   "change": "Where it writes (game or mod) is decided by MaterialLibrary.save."
+  }
+ }
+}

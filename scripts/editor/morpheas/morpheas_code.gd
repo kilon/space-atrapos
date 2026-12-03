@@ -777,6 +777,8 @@ func goto_definition_at_caret() -> void:
 
 ## Ctrl+/: each caret's lines commented, or uncommented if they all were.
 func toggle_comment() -> void:
+	if has_meta("cy_locked"):
+		return
 	var c := edit()
 	if c == null:
 		return
@@ -909,6 +911,8 @@ func find_next(forward := true) -> bool:
 
 
 func replace_one() -> void:
+	if has_meta("cy_locked"):
+		return
 	var c := edit()
 	if c == null or not c.has_selection():
 		find_next(true)
@@ -927,6 +931,8 @@ func replace_one() -> void:
 
 ## Every match replaced: one undo step. Returns how many.
 func replace_all() -> int:
+	if has_meta("cy_locked"):
+		return 0
 	var c := edit()
 	if c == null:
 		return 0
@@ -1036,6 +1042,8 @@ func set_executing(path: String, line: int) -> void:
 
 ## Rewrites one line (1-based) of `path` as a single undo step (the inspector's edits of a constant).
 func rewrite_line(path: String, line: int, text: String) -> void:
+	if has_meta("cy_locked"):
+		return   # (Cyclops is on: the file stays as it is)
 	if not docs.has(path):
 		open_file(path)
 	var c := (docs[path] as Doc).edit
@@ -1056,6 +1064,9 @@ func key(k: InputEventKey) -> bool:
 	var c := edit()
 	if c == null:
 		return false
+	if has_meta("cy_locked") and not c.editable and ((k.ctrl_pressed and k.keycode in [KEY_SLASH, KEY_KP_DIVIDE, KEY_H, KEY_D, KEY_Z, KEY_Y, KEY_X, KEY_V])
+			or (k.alt_pressed and k.keycode in [KEY_UP, KEY_DOWN])):
+		return true   # (Cyclops is on: nothing changes the file - these keys would)
 	if k.ctrl_pressed and not k.alt_pressed:
 		match k.keycode:
 			KEY_SLASH, KEY_KP_DIVIDE:

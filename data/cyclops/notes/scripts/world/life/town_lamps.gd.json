@@ -1,0 +1,239 @@
+{
+ "file": {
+  "role": "The towns' lamps: builds each empire's lamp posts, wall lamps, hanging lamps and braziers into a town's mesh (on its worker), and by night lights the nearest few with real lights. CosmosTown calls `place` while building; Cosmos owns one TownLamps node (`of`) that runs the night lighting; road bridges reuse `post`.",
+  "principles": "- Lamps are geometry in the town's one mesh (building shader slots), not nodes: flames glow and sway in the shader, driven by the town's `lamp_lit`.\n- Real light is a small reused pool (`POOL` OmniLight3Ds, no shadows) handed between the lamps nearest the camera; far lamps get a cheap glow disc on the ground instead.\n- Pacing by time: lamps are re-picked every `TICK` s, energies fade every frame, so hand-overs never pop.",
+  "change": "- Night look: `POOL`, `RANGE`, `ENERGY`, `LIGHT_COLOR`, `NEAR_FAR` (where a real light hands over to the ground glow).\n- An empire's lamp style: its branch in `post` / `brazier` (and its metal in `METAL`); keep `b.solids` boxes matching the shape so walkers bump into them.\n- Test with tests/test_cosmos.gd (forces `test_night`); preview in Morpheas (the street lamps entry); run `fps_test.py 3d` after adding lights."
+ },
+ "blocks": {
+  "const BRONZE": {
+   "hash": "7a48a9619b0a",
+   "role": "The lamps' tunables: the building shader's slots for lamp metal and flames, the real-light pool's size, reach, energy, colour and fade distances, the street spacing, the re-pick interval, and each empire's lamp metal (colour, roughness).",
+   "change": "`BRONZE`/`FLAME` must match CosmosTown's building shader slots. More `POOL` lights look richer but cost every frame - re-run `fps_test.py`. `METAL` is read by CosmosTown when it makes the town's material."
+  },
+  "enum {": {
+   "hash": "0ecc9e17447d",
+   "role": "The kinds of lamp (a lamp entry's second field): post, wall sconce, hanging lamp, brazier.",
+   "change": "A new kind: add it here and a radius to `GLOW_R` in the same position."
+  },
+  "const GLOW_R": {
+   "hash": "7c8558321c9b",
+   "role": "Each lamp kind's ground glow radius (m), indexed by the enum above; and the wall thickness used to set sconces just off a wall.",
+   "change": "Keep `GLOW_R` the same length and order as the enum. `WALL_T` should match the town's wall thickness, or sconces float or sink."
+  },
+  "var _pool_mat": {
+   "hash": "63b15ce0548e",
+   "role": "The shared ground-glow material, the test override for darkness, and the pool node's state: its Cosmos, a test focus point, the light pool (`[light, lamp key, target energy]`) and the time to the next pick.",
+   "change": "`test_night` and `focus_at` are for tests only - reset them after use (the tests do). Each `_lights` entry's key is \"\" when free."
+  },
+  "func of": {
+   "hash": "6878d373ea52",
+   "role": "Gets the Cosmos's lamp-light node, making it the first time.",
+   "how": "Looks for a child named TownLamps; if missing, loads the script, makes one and adds it.",
+   "why": "One pool serves every town, and calling it again after a hot reload re-creates it safely.",
+   "change": "Loads by path rather than the class name so a reloaded script is used; keep it that way."
+  },
+  "func night_of": {
+   "hash": "b6d9458f8f4e",
+   "role": "How dark it is at a town, 0 (day) to 1 (night).",
+   "how": "Dot of the town's up with its planet's sun direction, smoothed so lamps come on a little before sunset and go off a little after sunrise.",
+   "why": "Drives both the flames (`lamp_lit` in the shader) and the real lights, so they agree.",
+   "change": "Shift the `smoothstep` edges to light lamps earlier or later. `test_night` overrides it in tests."
+  },
+  "func pool_material": {
+   "hash": "37d9070f18cd",
+   "role": "The ground glows' shared material.",
+   "how": "Made once from lamp_pool.gdshader with the light colour and fade distances (slightly inside `NEAR_FAR`).",
+   "why": "Shared by every town and road, and warmed at the title by CosmosWarm so it never compiles mid-game.",
+   "change": "Change the fade distances together with `NEAR_FAR` so glows and real lights overlap rather than leaving a gap."
+  },
+  "func _process": {
+   "hash": "a2652198ad61",
+   "role": "Every frame: re-picks lamps every `TICK` s and fades each pooled light toward its target.",
+   "how": "Moves each light's energy towards its target, hides it when nearly off, and frees its slot once faded out.",
+   "why": "Picking is the costly part, so it's paced by time; fading every frame keeps hand-overs smooth.",
+   "change": "The fade speed is `ENERGY * 2.5` per second; slow it for gentler hand-overs."
+  },
+  "func _pick": {
+   "hash": "1dfebb4b2141",
+   "role": "Chooses which lamps get the real lights now, and sets every town's night level.",
+   "how": "Collects lamps within `NEAR_FAR.y` of the camera (or `at`) from nearby built towns and the roads' bridges, sorts them by distance, keeps `POOL`, keeps lights already on wanted lamps, fades the rest, and moves free lights onto new lamps (parenting them to the planet or bridge holder).",
+   "why": "A few reused lights look like a whole lit town without hundreds of lights. Indoors, aboard or underground it lights none, so light never comes through walls.",
+   "change": "Lamp keys are `<town id>:<index>` or the bridge's key - keep them stable or lights will blink when re-picked. At most `POOL + 2` lights are ever made."
+  },
+  "func _energy": {
+   "hash": "2788342e226e",
+   "role": "A picked lamp's target brightness.",
+   "how": "Full energy times the night level, faded out between the near and far distances; wall lamps a bit dimmer.",
+   "why": "The fade lets the ground glow take over smoothly as the light goes.",
+   "change": "Per-kind brightness lives here (the `SCONCE` 0.75)."
+  },
+  "func _new_light": {
+   "hash": "43bf333f1e0f",
+   "role": "Makes one pooled lamp light.",
+   "how": "An OmniLight3D in the flame colour, `RANGE` reach, no shadows, low specular, starting off.",
+   "why": "No shadows keeps eight lights cheap enough for the frame-rate bar.",
+   "change": "Turning shadows on here would cost heavily; measure with `fps_test.py` if you try."
+  },
+  "func _shut_in": {
+   "hash": "9789a11f1753",
+   "role": "Whether you are somewhere lamp light shouldn't reach: a dungeon, aboard a ship, inside a town building or your own builds.",
+   "how": "Checks the Cosmos's dungeon, the walker's deck, the town's `indoors` and the builds' `indoors`.",
+   "why": "Lights have no shadows, so without this they would shine through walls.",
+   "change": "A new kind of interior: add its check here."
+  },
+  "func lit_count": {
+   "hash": "8021144f0a38",
+   "role": "How many pooled lights are visible now.",
+   "how": "Counts valid, visible lights.",
+   "why": "Used by the tests to check lamps come on and fade out.",
+   "change": "Test helper; nothing in the game depends on it."
+  },
+  "func wanted": {
+   "hash": "99b82b5f11f1",
+   "role": "The lights wanted on now, with their target energies.",
+   "how": "Filters the pool for positive targets.",
+   "why": "Lets tests check the pick without waiting for fades.",
+   "change": "Test helper."
+  },
+  "func place": {
+   "hash": "f8de5c629ccc",
+   "role": "Places a town's lamps into its builder: posts along streets, by gates and round the landing field, braziers and hanging lamps at the palace and shrine, sconces by doors. Returns the lamps list and the ground glows' arrays.",
+   "how": "Uses the town's layout and TownStreets; a `_Placer` rejects spots on solids, doorways, sandbox spots or paving. Each lamp entry is [flame, kind, light position, ground spot].",
+   "why": "Runs on the town's worker after its buildings, so lamps fit around what's built and cost the main thread nothing.",
+   "change": "Positions are town-local metres; spacing is `STEP`. Changes in CosmosTown's layout (palace size, shrine, port) need the hard-coded offsets here updated."
+  },
+  "func _try_post": {
+   "hash": "25ea1f376a48",
+   "role": "Puts a lamp post at a spot if it's clear.",
+   "how": "Checks the placer, builds the post (40% of Minoan-style ones get the hanging lamp variant), marks the spot taken and records the lamp.",
+   "why": "Keeps posts out of walls, doorways and each other.",
+   "change": "The clearance (0.75 m) and the variant chance are the knobs."
+  },
+  "func _try_brazier": {
+   "hash": "5d021a6bda3d",
+   "role": "Puts a brazier at a spot if it's clear.",
+   "how": "Same as `_try_post`, with a brazier and a higher light.",
+   "why": "Braziers sit near gates and altars, where other solids crowd.",
+   "change": "Trivial; clearance 0.6 m."
+  },
+  "class _Placer": {
+   "hash": "af946214aca1",
+   "role": "Knows where in a town a lamp may stand.",
+   "how": "Keeps a 4 m grid of the town's solid footprints, the spots in front of doors and the spots people walk to.",
+   "why": "Lamps placed blindly would stand in walls, block doors or trip townsfolk.",
+   "change": "Lives only while `place` runs, on the town's worker."
+  },
+  "_Placer.func _init": {
+   "hash": "3c00650f15b5",
+   "role": "Fills the grid from the builder's solids and doors.",
+   "how": "Adds every solid box between knee and head height (floors and roofs skipped), and a point 1.2 m out from each door.",
+   "why": "Only solids at lamp height matter.",
+   "change": "Change the 0.2 / 2.4 m band if lamps get taller or roofs lower."
+  },
+  "_Placer.func _add": {
+   "hash": "70fb2e02676c",
+   "role": "Records a footprint in every grid cell it touches.",
+   "how": "Loops over the 4 m cells its rectangle spans.",
+   "why": "So `clear_at` checks only nearby cells.",
+   "change": "The cell size (4 m) must match `clear_at`'s."
+  },
+  "_Placer.func avoid_spots": {
+   "hash": "d40f8a8c8161",
+   "role": "Adds spots to keep clear (where people stand).",
+   "how": "Appends them to a list.",
+   "why": "Townsfolk walk to these; a lamp there would block them.",
+   "change": "Trivial."
+  },
+  "_Placer.func clear_at": {
+   "hash": "97f94d35302a",
+   "role": "Whether a lamp can stand at a point with some clearance.",
+   "how": "Checks the 3x3 neighbouring cells' footprints (grown by `clear`), 2.2 m from doors and 1.4 m from spots.",
+   "why": "One cheap check keeps lamps off solids, doorways and paths.",
+   "change": "The 2.2 / 1.4 m distances are the knobs."
+  },
+  "_Placer.func took": {
+   "hash": "58cd900d93b6",
+   "role": "Marks a placed lamp's spot as solid.",
+   "how": "Adds a square footprint.",
+   "why": "So two lamps never overlap.",
+   "change": "Trivial."
+  },
+  "func flame": {
+   "hash": "1314c0c00563",
+   "role": "A flame shape on a lamp: a teardrop lathed in rings.",
+   "how": "Quads around a fixed profile; each vertex colour carries the `FLAME` slot, how far up the flame it is, and its height.",
+   "why": "The building shader uses those to sway the tip, glow it, and sink it into the bowl by day - no node or light per flame.",
+   "change": "The colour packing is the shader's contract. `segs` is the roundness - keep it low, there are hundreds of flames."
+  },
+  "func bowl": {
+   "hash": "115ab52b1927",
+   "role": "A bronze lamp bowl; returns where its flame sits.",
+   "how": "Lathes a shallow profile in the given slot.",
+   "why": "Every lamp kind ends in one, so they share a look.",
+   "change": "Trivial; `slot` lets the Cyclades use pale stone."
+  },
+  "func _plinth": {
+   "hash": "3dea63ea781f",
+   "role": "A lamp's plinth: foot, a frieze band in the empire's fresco, a cornice; returns its height.",
+   "how": "Three boxes.",
+   "why": "The fresco slot shows each empire's pattern on it.",
+   "change": "Trivial."
+  },
+  "func post": {
+   "hash": "ce04d8c5c209",
+   "role": "A lamp post in the empire's style; returns the flame's foot.",
+   "how": "One `match` branch per empire builds plinth, shaft, capital and lamp from boxes, lathes and tubes; the default is the Minoan red column (variant 1 adds horns and a hanging lamp). Adds a solid box for collision.",
+   "why": "Each empire keeps its own look; bridges and towns share these posts.",
+   "change": "Edit an empire's branch; keep `top` and the solid box roughly the post's size. Every part adds triangles to every town, so keep segment counts low."
+  },
+  "func _aegean": {
+   "hash": "7d088c437ef2",
+   "role": "A Minoan-style column: red shaft wider at the top, black cushion capital, block.",
+   "how": "A tapering lathe, a lathed capital profile and a box.",
+   "why": "Shared by the Minoan and Mycenaean posts.",
+   "change": "`taper` is how much wider the top is."
+  },
+  "func _little_horns": {
+   "hash": "de382cdcee17",
+   "role": "Small horns of consecration on a post or bridge pier.",
+   "how": "A base box and two curved tubes.",
+   "why": "The Minoan sign, used here and on bridges.",
+   "change": "Trivial."
+  },
+  "func _lantern": {
+   "hash": "fdf9bd563c5f",
+   "role": "A lantern: a dish, four posts, a little dome; returns the flame's foot.",
+   "how": "Lathes and slim boxes.",
+   "why": "Ionia and the Cyclades use lanterns instead of open bowls.",
+   "change": "Roof and post slots are passed in per empire."
+  },
+  "func sconce": {
+   "hash": "8128e3191638",
+   "role": "A wall lamp beside a door; returns its flame's foot.",
+   "how": "A plate in the empire's colour, a bronze arm out along the wall's normal, a bowl and flame.",
+   "why": "Lights doorways without a post in the way.",
+   "change": "Height (1.98 m) and reach out from the wall are set here; plate colours per empire in the dictionary."
+  },
+  "func hang": {
+   "hash": "a9c162b56d27",
+   "role": "An oil lamp hung on a chain; returns its flame's foot.",
+   "how": "A thin box chain, a cap and a bowl with a flame.",
+   "why": "Used in the palace colonnade and on Minoan posts.",
+   "change": "Trivial; the empire is unused."
+  },
+  "func brazier": {
+   "hash": "8be14c5564d7",
+   "role": "A brazier in the empire's style; returns its flame's foot.",
+   "how": "One branch per empire (tripod, stone block, drum, pedestal, dark stand), a big bowl and a large flame, and a solid box.",
+   "why": "Bigger fires for gates, altars and shrines.",
+   "change": "Edit the empire's branch; keep the solid box covering it."
+  },
+  "func _pools": {
+   "hash": "2948830dbb73",
+   "role": "The mesh arrays of the soft light discs on the ground under every lamp.",
+   "how": "A quad per lamp at its ground spot, sized by `GLOW_R`, with UVs -1..1 for the shader's falloff.",
+   "why": "Far lamps light the ground for the cost of one draw instead of a light each.",
+   "change": "Disc size per kind is `GLOW_R`; the falloff and fade are in lamp_pool.gdshader."
+  }
+ }
+}

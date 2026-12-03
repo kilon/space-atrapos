@@ -1,0 +1,245 @@
+{
+ "file": {
+  "role": "The Automaton's MAP > GALAXY page: New Hellas as a 3D map of its star systems, gate lanes, territories, wars and your route, with a side column for the picked system, diplomacy, news and the trade-run finder. MapsPage (maps_page.gd) opens it; it reads everything from Galaxy and TradeRoutes, and its inner GalaxyView is a Map3DView subclass drawing with MapKit.",
+  "principles": "- Fog of war: only systems you've been in are drawn in full; known-but-unvisited ones are faint \"?\" stubs you can still route to.\n- The 3D picture is rebuilt only when a signature of what it shows changes (`_sig`, `_route_sig`); a timer checks twice a second.\n- Instanced glows and rings (MultiMesh) and one line mesh for every lane, so 120 systems cost a handful of draw calls.\n- The route is Galaxy.route; plotting also aims your ship at the first gate (`aim_at_gate`), and CosmosMapMirror moves it on after each jump.",
+  "change": "- Side panel texts: `_update_info`, `_update_diplo`, `_update_trade` (BBCode, font sizes 14+).\n- Map looks: `_build_still` (stars, territories, rings, lanes, stems) and `_build_route`; sizes are in map units. Anything new it depends on must go into the signature in `rebuild`.\n- Trade runs come from TradeRoutes.galaxy_routes_spread (spread over frames) - keep calls to it cheap.\n- Check the frame rate with the map open (it redraws at `anim_hz` / `overlay_hz`)."
+ },
+ "blocks": {
+  "var data": {
+   "hash": "17da5b18532f",
+   "role": "The page's state: the menu's data and ship references, the map view, the side panel's labels and buttons, the selected system, and the trade layer (on/off, the good, the runs shown and their widgets).",
+   "change": "`selected` and `routes` are read by GalaxyView; keep their names in step. `_plain_box` lists what hides while trading - add new sections there if they should too."
+  },
+  "func _ready": {
+   "hash": "43f133527074",
+   "role": "Builds the page: the map on the left, and the right column - system details, route buttons, the trade toggle and goods list, trade runs, diplomacy and news.",
+   "how": "Creates the GalaxyView and connects its selection, then the column's widgets with icon buttons and tooltips.",
+   "why": "Made once when the Automaton builds its pages; `refresh` fills it each time it's shown.",
+   "change": "A new button goes in `btns`; keep text sizes at 14 px or more. The goods list's order must match Galaxy.COMMODITIES (its index maps back)."
+  },
+  "func _rich": {
+   "hash": "2a02c1351d0e",
+   "role": "Makes a scrolling BBCode text box of a given height.",
+   "how": "A RichTextLabel with scrolling on and 14 px fonts.",
+   "why": "Every text panel on the page looks and behaves the same.",
+   "change": "Font sizes must stay at or above Settings.MIN_FONT."
+  },
+  "func refresh": {
+   "hash": "09d3108b5bfb",
+   "role": "Brings the whole page up to date: the map, the trade layer, the system details, diplomacy and the news feed.",
+   "how": "Falls back to your current system if the selection is unknown, rebuilds the view and refills each panel; news shows the latest 25 coloured by kind.",
+   "why": "Called when the page opens and after any route or trade change, so everything shown agrees.",
+   "change": "Not per frame - the view's own `tick` handles live updates. Add new panels' updates here."
+  },
+  "func focus_you": {
+   "hash": "52ecab3b3a25",
+   "role": "Centres the map on the system you're in when the page opens.",
+   "how": "Snaps the camera to it at the last zoom (or 1300 units the first time).",
+   "why": "Opening the map should show where you are at once, without an easing fly-in.",
+   "change": "Called by MapsPage.show_sub; the argument is unused but kept for its signature."
+  },
+  "func toggle_trade": {
+   "hash": "9fa96171cbc3",
+   "role": "Turns the trade-runs layer on or off (the button or T).",
+   "how": "Flips `trade` and refreshes.",
+   "why": "The layer swaps the right column's diplomacy and news for the runs list.",
+   "change": "Bound to the button here; the T key is handled by the maps page."
+  },
+  "func _update_trade": {
+   "hash": "af05228b0e47",
+   "role": "Fills the trade layer: the runs list in the right column and the arrows on the map.",
+   "how": "Shows or hides the trade box and the plain sections, asks TradeRoutes for the best runs (up to 2 jumps, 10 of them), and writes each as a clickable line with its profit, stations and prices.",
+   "why": "Lets the player find profitable runs among what they know; the empty text explains how to learn more markets.",
+   "change": "The 2 and 10 are max jumps and how many runs; they must match the call in GalaxyView.tick, or the list keeps refreshing."
+  },
+  "func _on_route_clicked": {
+   "hash": "636c507fab74",
+   "role": "A run clicked in the list: plots a route to where you buy (or, if you're there, to where you sell).",
+   "how": "Reads the run by its index from the link, sets the route, posts a log line.",
+   "why": "Turns the list into a one-click plan.",
+   "change": "The link's text is the index in `routes`; keep that if the line format changes."
+  },
+  "func _clock": {
+   "hash": "93de9aa4740f",
+   "role": "Formats a news item's game time as mm:ss.",
+   "how": "Minutes and seconds from a time in seconds.",
+   "why": "Gives the news feed its timestamps.",
+   "change": "Hours would need another field if sessions grow long."
+  },
+  "func select": {
+   "hash": "7df39ed613df",
+   "role": "Picks a system: highlighted on the map and described in the panel.",
+   "how": "Ignores unknown systems, stores the id, marks the view dirty and refreshes the info.",
+   "why": "Only known systems can be picked, so fog of war holds.",
+   "change": "Called by the view's click and its `selected` signal."
+  },
+  "func _route_to": {
+   "hash": "e0a68437b558",
+   "role": "The way between two systems through what you know.",
+   "how": "Asks Galaxy.find_known_route.",
+   "why": "One place for the routing rule, used by plotting, waypoints and the info panel.",
+   "change": "To change which gates count as known, change Galaxy.find_known_route."
+  },
+  "func _set_route": {
+   "hash": "6b043dd3b401",
+   "role": "Sets your route and points your ship at its first gate.",
+   "how": "Stores it in Galaxy.route (empty if under two systems), calls `aim_at_gate`, redraws.",
+   "why": "Galaxy.route is what the HUD, CosmosMapMirror and saves use.",
+   "change": "Always go through here so the ship's target stays in step with the route."
+  },
+  "func aim_at_gate": {
+   "hash": "ff093e4c4523",
+   "role": "In the 3D game, sets your target to the gate leading to the route's next system.",
+   "how": "Finds the current scene's gates (only if it's the Cosmos scene) and picks the one whose `to` is route[1].",
+   "why": "Plotting a route should also set your course, with no extra click.",
+   "change": "Relies on Cosmos having `bodies`, `gates` and `target`; rename those together."
+  },
+  "func _update_info": {
+   "hash": "d5ad60282627",
+   "role": "Writes the picked system's details: star, worlds, state, pirates, stations, standing, wars, distance and route - or, uncharted, which gate leads there.",
+   "how": "Builds label/value lines from Galaxy, then sets the Plot button to Clear route when this system ends your route, and enables Plot / Add waypoint only when there's a known way.",
+   "why": "The panel is how the player decides where to go; button states stop impossible routes.",
+   "change": "Add a line to `lines`; use BBCode colours like the rest. The home system's planet counts come from Planets.PLANETS."
+  },
+  "func _update_diplo": {
+   "hash": "9ef5e2fcf136",
+   "role": "Writes the diplomacy panel: every pair of major empires (war, tense, peace, allied) and your standing with each.",
+   "how": "Loops over pairs of Galaxy.MAJOR with Galaxy.relation thresholds, adds the fixed lines for the Sea Peoples and independents, then your reputation.",
+   "why": "Shows the political picture that decides where it's safe to fly.",
+   "change": "The thresholds (40, -10) are display only; the fixed lines must change if those factions' rules do."
+  },
+  "func add_to_route": {
+   "hash": "8c6c9e18808a",
+   "role": "Adds a system to the end of your route as a waypoint (Shift + click or the button).",
+   "how": "Finds the leg from the route's end (or here) and appends it, or logs that there's no known way.",
+   "why": "Lets a trip visit several systems in one plan.",
+   "change": "Uses `_set_route`, so the gate target updates too."
+  },
+  "func _plot_route": {
+   "hash": "36a9d7c9e6f6",
+   "role": "Plots a route to the picked system, or clears it if the route already ends there.",
+   "how": "Toggles Galaxy.route via `_set_route` and posts a log line.",
+   "why": "One button for both keeps the panel small; Enter / Space / A call it through the view's `accept`.",
+   "change": "Keep the clear condition the same as the button label rule in `_update_info`."
+  },
+  "class GalaxyView": {
+   "hash": "13fcce2a178d",
+   "role": "The 3D galaxy map itself: a Map3DView subclass holding the plane, the far stars, territories, lanes, route and the systems' glows and rings.",
+   "how": "Fields for each MultiMesh / mesh, the label cache, the rebuild signatures, and timers.",
+   "why": "Splitting the 3D view from the page keeps the column UI and the map apart; Map3DView supplies camera, picking and redraw pacing.",
+   "change": "Keep the multimesh counts large enough for all systems (rings need two each plus one)."
+  },
+  "GalaxyView.func _init": {
+   "hash": "56f9cb375e4f",
+   "role": "Sets up the map's 3D world once: camera limits, redraw rates, the galactic plane, far stars and empty meshes for territories, lanes, route, glows and rings.",
+   "how": "Centres on the average of all systems at the plane's height, then adds each MapKit part to the view's world.",
+   "why": "Everything is made once and only refilled later, avoiding node churn when the map opens.",
+   "change": "Rates (`anim_hz`, `overlay_hz`) affect the frame rate; the plane's shader numbers set its look."
+  },
+  "GalaxyView.func at": {
+   "hash": "082052ce0fe9",
+   "role": "Where a system is on the map.",
+   "how": "Its 3D galaxy position minus the map's centre.",
+   "why": "Keeps coordinates small round the origin for the camera.",
+   "change": "Use it for every placement so things line up."
+  },
+  "GalaxyView.func _starfield": {
+   "hash": "dcdaf1689760",
+   "role": "The far stars around the map, plus a faint band along the galactic plane.",
+   "how": "Seeded random points on a far shell, coloured cool to warm, with sizes, as one points mesh.",
+   "why": "A fixed seed means the same sky every time; one mesh is one draw call.",
+   "change": "Counts (1400 + 900) and distances are the knobs; keep them past `max_dist`."
+  },
+  "GalaxyView.func rebuild": {
+   "hash": "4e5f7f090666",
+   "role": "Works out what's shown from what you know and rebuilds the 3D parts if that changed.",
+   "how": "Lists visited and stub systems as pickable marks, builds a signature from them, owners, states, wars and your system, and calls `_build_still` only when it differs; then the route, and a first fit.",
+   "why": "Rebuilding every lane and glow is costly; the signature makes the twice-a-second check nearly free.",
+   "change": "Anything new `_build_still` depends on must go into `sig`, or the map won't update."
+  },
+  "GalaxyView.func _war": {
+   "hash": "c3a31287f82b",
+   "role": "Whether the owners of two systems are at war.",
+   "how": "Compares their owners and asks Galaxy.at_war.",
+   "why": "Marks war fronts in red on the lanes.",
+   "change": "Used only by `_build_still`."
+  },
+  "GalaxyView.func _build_still": {
+   "hash": "412744495373",
+   "role": "Fills the map's still parts: stars, territory clouds, owner and state rings, your system's pulse, lanes, stubs and stems to the plane.",
+   "how": "Sets one glow / ring instance per system (dim ones for stubs), then draws lanes (red and flowing at war, two-colour otherwise, fading stubs to the unknown) and stems into one line mesh.",
+   "why": "Instances and one line mesh keep the whole galaxy to a few draw calls.",
+   "change": "Sizes are in map units. A new kind of ring needs room in `_rings`' instance count."
+  },
+  "GalaxyView.func _build_route": {
+   "hash": "2f0c4b6c4c8e",
+   "role": "Draws your route as a flowing orange line.",
+   "how": "Rebuilds only when Galaxy.route changed, one flowing segment per jump.",
+   "why": "Separate from the still parts so plotting doesn't redo every lane.",
+   "change": "Width and flow speed are the `seg` numbers."
+  },
+  "GalaxyView.func tick": {
+   "hash": "f98f9b2bcdba",
+   "role": "The map's slow heartbeat: animation time, a rebuild check twice a second, and fresh trade runs while the layer is on.",
+   "how": "Map3DView calls it `anim_hz` times a second; it counts down `_check_t` and compares the latest trade runs with the shown ones.",
+   "why": "Ownership, wars and routes change while the map is open; checking on a timer keeps it current without per-frame cost.",
+   "change": "Keep the trade call's arguments the same as in `_update_trade`."
+  },
+  "GalaxyView.func fit": {
+   "hash": "bafda38b9489",
+   "role": "Zooms to show every system you know.",
+   "how": "Collects mark positions (padding round your system if under three) and calls `fit_points`.",
+   "why": "Early in a game only one or two systems are known; the padding stops an extreme zoom.",
+   "change": "Bound to Home and a middle click by Map3DView."
+  },
+  "GalaxyView.func look_at_system": {
+   "hash": "99d98633cd49",
+   "role": "Flies the view to a system.",
+   "how": "Eases the camera there, no further than 700 units.",
+   "why": "Used by the eye button and double click.",
+   "change": "Only systems that are marks can be looked at."
+  },
+  "GalaxyView.func clicked": {
+   "hash": "3995d09576f7",
+   "role": "A click on a system: selects it, or with Shift adds it to the route.",
+   "how": "Hands it to the page.",
+   "why": "Map3DView does picking; the page owns what a pick means.",
+   "change": "Overrides Map3DView's hook."
+  },
+  "GalaxyView.func accept": {
+   "hash": "275ff5d7ad2e",
+   "role": "Enter / Space / A: plots (or clears) the route to the selection.",
+   "how": "Calls the page's `_plot_route`.",
+   "why": "Lets keyboard and pad players plot without the mouse.",
+   "change": "Overrides Map3DView's hook."
+  },
+  "GalaxyView.func cycle_order": {
+   "hash": "73c1f3b214ba",
+   "role": "The order Backspace / X steps through systems: nearest to you first.",
+   "how": "Sorts the marks by distance from your system.",
+   "why": "Pad players can reach nearby systems quickly.",
+   "change": "Overrides Map3DView's hook."
+  },
+  "GalaxyView.func draw_overlay": {
+   "hash": "5b2236b90d90",
+   "role": "Draws the names over the map, the selection marks, trade arrows, the galaxy's title and the empires' legend.",
+   "how": "Sorts on-screen systems by importance then distance and tags them without overlaps (`taken`); stubs get \"?\" and UNCHARTED; then trade runs and the fixed texts.",
+   "why": "Names drawn by script are the costly part, so Map3DView paces this at `overlay_hz` when the view rests.",
+   "change": "Font sizes via Settings.fs and never under MIN_FONT. Keep work here light."
+  },
+  "GalaxyView.func _rank": {
+   "hash": "d36973722163",
+   "role": "How important a system's name is: selected, then yours, then on the route, then visited.",
+   "how": "Returns 4 to 0.",
+   "why": "Important names are placed first, so they win when labels would overlap.",
+   "change": "Change the order here to favour other names."
+  },
+  "GalaxyView.func _draw_trade": {
+   "hash": "2708c4d35b35",
+   "role": "Draws the trade runs as arrows along the gate lanes, side by side where they share a lane, the best brightest.",
+   "how": "For each run whose systems are on screen, follows Galaxy.find_route, offsets each lane by how many runs already use it, trims the ends, then TradeRoutes draws the run and its tag.",
+   "why": "Shows where the money is without hiding the map; offsets keep shared lanes readable.",
+   "change": "Runs through systems off screen are skipped. The look lives in TradeRoutes.draw_run / draw_tag."
+  }
+ }
+}

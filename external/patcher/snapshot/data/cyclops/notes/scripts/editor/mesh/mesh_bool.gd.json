@@ -1,0 +1,63 @@
+{
+ "file": {
+  "role": "The mesh editor's booleans between two parts: union, difference (A minus B), intersection and slice (A cut in two by B). ShapeTools calls it from Morpheas's modelling; it hands the work to Godot's CSG solver and bakes the result back into plain meshes.",
+  "principles": "- Godot's CSG does the maths: the two meshes go under a `CSGCombiner3D` that never enters the scene tree, so it can run on a worker.\n- A boolean needs solids: open meshes are capped when their holes are flat loops (`closed`), else refused with a reason (`problem`).\n- Results keep their materials, per surface; the faces B cuts into A carry B's.\n- Errors are words for the user, never a crash: `run` always returns `{meshes, error}`.",
+  "change": "- A new operation: add it to `OPS` and `LABEL`, and map it to a CSG operation in `_bake` (or to passes in `run`, as slice is).\n- Keep the `prepare` / `take` dance for worker runs: it is what keeps CSG's deferred rebuild off the worker.\n- Test it in Morpheas (select two parts, a boolean in the tools); tests/test_mesh_shapes.gd and tests/test_morpheas.gd cover it."
+ },
+ "blocks": {
+  "const Shapes": {
+   "hash": "cbcfd42b6494",
+   "role": "The tools it leans on (`Shapes.open_edges` counts a mesh's open edges), and the operations it knows: `OPS` their ids, `LABEL` the names the editor shows.",
+   "change": "A new operation goes in both `OPS` and `LABEL`; ShapeTools prints `LABEL[op]` in its messages, so a missing label is an error there."
+  },
+  "func closed": {
+   "hash": "cc2b585471df",
+   "role": "Makes an open mesh a solid when it can: each hole (a hull's opening under its canopy, a tube's open end) gets a flat cap facing out. Returns the mesh itself if it is closed already, null if it can't be capped.",
+   "how": "Welds corners by position, finds edges with a triangle on one side only and follows them into loops. Each loop must be roughly flat (within 8% of its size); it is laid flat on its own plane, triangulated, and wound to face out.",
+   "why": "Generated shells are often open, and CSG gives nonsense on open meshes. Capping simple holes lets most parts take part instead of being refused; the final volume check rejects flat sheets.",
+   "change": "`weld` is relative to the mesh's size; `0.08` is how flat a hole must be to cap. Any bail-out returns null, so callers must fall back (see `capped`)."
+  },
+  "func capped": {
+   "hash": "3e9e1b3b2827",
+   "role": "The mesh a boolean takes: capped if `closed` can cap it, else unchanged.",
+   "how": "Calls `closed` and falls back to the original on null.",
+   "why": "So `problem` then reports the real fault of a mesh that can't be capped, instead of saying it has no mesh.",
+   "change": "`run` and ShapeTools both use it before `problem`; keep them using the same one so the check and the operation agree."
+  },
+  "func problem": {
+   "hash": "8f479559ea2c",
+   "role": "Says why a mesh can't take part in a boolean, in words for the user; \"\" when it can.",
+   "how": "Checks it has surfaces, that every surface is triangles, and that no edge is open (`Shapes.open_edges`).",
+   "why": "CSG fails silently or crashes on bad input; checking first gives the user a reason they can fix (\"a hole in its skin\").",
+   "change": "Add new conditions here as a clear sentence. ShapeTools also calls it before turning a generated part into a layer copy, so it must stay cheap."
+  },
+  "func prepare": {
+   "hash": "1015d79382ad",
+   "role": "Makes the CSG roots a worker run will use, on the main thread, a frame before the work starts (one per pass: slice needs two).",
+   "how": "Each root is changed once (its operation set twice) so it is dirty and has queued its deferred rebuild, then parented, hidden, under a holder so that queued rebuild finds it isn't a root and does nothing.",
+   "why": "A CSG root queues a rebuild on the main thread the first time it changes. Queued from a worker, the main thread would rebuild it while the worker does - a crash.",
+   "change": "Always pair with `take` a frame later (ShapeTools checks `Engine.get_process_frames`). The two `operation` lines look redundant but are the trick: don't remove either."
+  },
+  "func take": {
+   "hash": "e01e18294a4a",
+   "role": "Collects the roots `prepare` made, a frame later, ready for a worker.",
+   "how": "Detaches each root from its holder and frees the holder.",
+   "why": "By now the queued rebuilds have run (and done nothing); the roots are dirty but queue nothing more, so the worker can use them safely.",
+   "change": "Call it on the main thread only, at least one frame after `prepare`. Roots `run` doesn't use it frees itself."
+  },
+  "func run": {
+   "hash": "e0e47a9c3734",
+   "role": "The entry point: the boolean `op` of `a` and `b` (B placed by `b_in_a` in A's space), as `{meshes, error}`. Slice gives two meshes: inside B, outside B.",
+   "how": "Caps both meshes, checks them with `problem`, then bakes one pass per operation (slice = intersection + difference). An empty result becomes an error message; unused roots are freed.",
+   "why": "One call for both the instant (main thread) and worker paths, with every failure as a sentence, so the editor can show it and undo nothing.",
+   "change": "Pass `roots` from `take` when on a worker; without them it builds its own and must be on the main thread. Every exit path must free the passed roots, or nodes leak."
+  },
+  "func _bake": {
+   "hash": "1af7e32764d5",
+   "role": "One CSG pass: A with B added, cut away or intersected, baked to an `ArrayMesh`.",
+   "how": "Puts A and B as `CSGMesh3D` children of the root, sets B's operation and transform, forces the build with `_update_shape` (out of the tree it would never run), bakes, frees the nodes, then indexes each surface with SurfaceTool.",
+   "why": "Indexing welds shared corners: the mesh is lighter and edit mode has less to weld. Empty surfaces are dropped so a miss reads as \"nothing is left\".",
+   "change": "Children are added before they're changed so their changes dirty the root, not queue their own rebuilds - keep that order. `_update_shape` is an engine internal; check it after a Godot upgrade."
+  }
+ }
+}

@@ -1,0 +1,77 @@
+{
+ "file": {
+  "role": "The materials and extra shells that dress a planet around its ground: the terrain's colours, a gas giant's bands, an ice or lava sea, three cloud layers, the atmosphere and rings. CosmosPlanet builds and streams the ground itself and calls these functions to dress it; Morpheas's \"Planets\" entry calls `build` for the same set.",
+  "principles": "- Looks only: every function returns a material or mesh from the planet's look dictionary (PlanetGen's colours, `shape.look`); placing, spinning and weather stay in CosmosPlanet.\n- One shader per kind of shell, parameters per planet; spheres are CosmosPlanet's shared unit spheres scaled to size.\n- Keys copied only if the look has them, so the shader's defaults fill the gaps.",
+  "change": "- Colours and amounts come from PlanetGen; edit there to change what worlds look like, here to change how a key reaches the shader.\n- A new shader uniform from the look: add its key to the list in the matching material function.\n- Cloud layers: rows of `CLOUD_LAYERS` (CosmosPlanet loops over them and names its nodes after column 0).\n- New materials compile on first use: make sure CosmosWarm draws them at the title. See it in Morpheas (\"Planets\")."
+ },
+ "blocks": {
+  "const TERRAIN": {
+   "hash": "18a7c0bb3a06",
+   "role": "The planet shaders (terrain, water, atmosphere, clouds, gas giant, ring), how Greek the close-up ground is per world type (`GREEK`), the three cloud layers' settings, and the rings' segment count.",
+   "change": "A `CLOUD_LAYERS` row is [node name, height x highest ground, + metres, scale, speed, stretch, softness, opacity, share of cover, weather strength, storm darkness]; the header comment lists one column fewer. CosmosPlanet re-exports these constants, so rename nothing."
+  },
+  "func build": {
+   "hash": "e70278ecb7ba",
+   "role": "Morpheas's entry point: all of a planet's looks for a shape, as one dictionary.",
+   "how": "For a gas giant: bands, a thin atmosphere at 1.04 x radius and rings if it has any. Otherwise terrain, a sea if it's ice or lava, clouds on rocky worlds with enough air, and the atmosphere out to 2.5 x the highest ground (at least 6% of the radius).",
+   "why": "Lets Morpheas show a whole planet with the same materials the game uses.",
+   "change": "It repeats CosmosPlanet's decisions (atmosphere radius, when clouds appear) - change both together, or Morpheas and the game disagree."
+  },
+  "func gas_material": {
+   "hash": "502645dcb4be",
+   "role": "A gas giant's surface: its bands, turbulence and great storm.",
+   "how": "Copies the gas keys the look has onto the gas giant shader, plus the noise texture.",
+   "why": "Gas giants have no ground, so this one sphere material is their whole surface.",
+   "change": "A new gas feature: add the uniform to gas_giant.gdshader, its key to the list here and a value in PlanetGen."
+  },
+  "func terrain_material": {
+   "hash": "693ae52c55b3",
+   "role": "The ground's material: colours by height and biome, ice and lava, and the Greek close-up ground (terra rossa, limestone, dry grass).",
+   "how": "Copies the look's land, ice, lava and water colours onto the terrain shader, sets how Greek the ground is by world type, and passes the relief scale, radius and sea kind.",
+   "why": "The shader colours by height, so it needs `amp` and `radius` to match PlanetShape's relief exactly.",
+   "change": "CosmosPlanet keeps this one material for every ground patch and sets more on it later (weather cells, digs, veins), so new uniforms here must not clash with those names. Tune `GREEK` per world type for more or less of the close-up ground."
+  },
+  "func sea_material": {
+   "hash": "587303502582",
+   "role": "The surface of an ice sheet or a lava sea (water seas are CosmosWaters').",
+   "how": "One water shader with `kind` choosing ice (2) or lava (3), plus the look's colours and the radius.",
+   "why": "One shader for all sea kinds keeps compiles to one.",
+   "change": "The `kind` numbers are PlanetShape.sea's - keep them in step with the shader's branches."
+  },
+  "func cloud_material": {
+   "hash": "e34114fc1263",
+   "role": "One cloud layer's material: cover, scale, colour, motion and how weather affects it.",
+   "how": "Combines the planet's own cloud amount, scale and colour with layer `i`'s row in `CLOUD_LAYERS`, and offsets the seed per layer so layers differ.",
+   "why": "Three layers with their own speeds and weather response give depth: low heavy clouds for storms, thin fast streaks high up.",
+   "change": "The starting `render_priority` is per layer; CosmosPlanet.weather_tick reorders it by where you are, so leave the ordering to it."
+  },
+  "func cloud_height": {
+   "hash": "253e795acb6c",
+   "role": "How high a cloud layer floats over the ground's radius.",
+   "how": "The layer's multiple of the highest ground plus its fixed metres, capped at 92% of the way to the atmosphere's edge.",
+   "why": "Ties clouds to the relief, so mountains don't poke through, while keeping them inside the air.",
+   "change": "Change heights in `CLOUD_LAYERS`, not here."
+  },
+  "func atmo_material": {
+   "hash": "22750d61cb36",
+   "role": "The atmosphere shell's material, which scatters light against the depth buffer.",
+   "how": "Sets tint, strength and the planet and atmosphere radii on the atmosphere shader.",
+   "why": "The shader needs both radii to work out how much air a view ray passes through.",
+   "change": "The radius passed here must be the sphere's radius CosmosPlanet draws, or the haze edge won't match the shell."
+  },
+  "func rings_mesh": {
+   "hash": "a2204d5a5061",
+   "role": "A ringed world's rings: a flat ring in its equator's plane.",
+   "how": "Builds `RING_SEGMENTS` quads between `ring_inner` and `ring_outer` (multiples of the radius), with UV.x running inner to outer.",
+   "why": "The ring shader draws its bands from UV.x, so the mesh can stay a plain flat strip.",
+   "change": "More segments make the rim rounder close up; keep the UV layout for the shader."
+  },
+  "func rings_material": {
+   "hash": "405e887c53ba",
+   "role": "The rings' colours and density.",
+   "how": "Sets the two ring colours, density, seed and planet radius on the ring shader.",
+   "why": "The planet radius lets the shader shade the part of the rings in the planet's shadow.",
+   "change": "New ring looks go into ring.gdshader with a key from the look here."
+  }
+ }
+}

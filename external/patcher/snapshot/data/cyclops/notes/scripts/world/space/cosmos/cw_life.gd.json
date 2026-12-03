@@ -1,0 +1,240 @@
+{
+ "file": {
+  "role": "Part 8 of the Cosmos chain (cw_base < ... < cw_talk < cw_life < cw_traffic < cosmos.gd): the life around you on a planet (animals, pirate camps and their guards), aiming and firing on foot, being downed, docking at stations through pads and lifts into the hangar, and the menus opened from terminals. Called from the frame loop in cw_frame.gd (`_life` twice a second, `_docking` every frame) and from the keys in cosmos.gd.",
+  "principles": "- Life is spawned only near you and freed when far (`LIFE_NEAR` / `LIFE_FAR` / `LIFE_GONE`, in cw_base); camps and species are worked out from the planet's seed, so the same world always has the same camps and animals.\n- Heavy things come a piece at a time: one camp guard a tick, the hangar built on a worker, menus made once and then shown or hidden.\n- Docking is a small state machine in `_dock` (phases 0-6), with paths stored in the station's frame so the floating origin can move under them.\n- Terminals return [prompt, id] pairs; `use_terminal` decides what each id opens.",
+  "change": "- Spawn counts and distances: `LIFE_CAP`, `LIFE_*`, `CAMP_NEAR`; docking feel: `DOCK_REACH`, `PAD_SPEED`, `PAD_ALIGN`, `LIFT_DEPTH`, `LIFT_TIME`, `HATCH_TIME` - all in cw_base.gd.\n- A new interaction: return a new id from `terminal_here` and handle it in `use_terminal`; order in `terminal_here` is priority.\n- A new menu: make it once on `_menus()`, include it in `_huds_for_menus`, and give back control and mouse capture on close (`_menu_closed`).\n- Test with tests/test_cosmos.gd; `fps_test.py 3d` after adding spawns or props."
+ },
+ "blocks": {
+  "func life_planet": {
+   "hash": "8cce5b96bacd",
+   "role": "Says which planet's life should be around you: the one you walk on, are landed on, or fly low over.",
+   "how": "On foot, the walker's planet; landed, a planet within 100 m below; flying, within 600 m.",
+   "why": "Animals and camps only exist near you on this planet; everything else is freed.",
+   "change": "Raise the 600 to keep life around when flying higher, at the cost of more creatures alive."
+  },
+  "func fauna_of": {
+   "hash": "35a2eb0278c4",
+   "role": "Gives a planet's animal species, worked out once.",
+   "how": "`CosmosFauna.design` from the planet's shape, seed and type, cached in `_fauna`.",
+   "why": "The same world always has the same animals, and designing them isn't repeated every spawn.",
+   "change": "The cache is per planet node; clear `_fauna` if species design changes live."
+  },
+  "func camps_of": {
+   "hash": "92a561c23d8e",
+   "role": "Gives a planet's pirate camps: 3-6 sites from its seed, on dry, gentle ground away from towns.",
+   "how": "Random directions from a seeded generator; rejects sea, cleared (town) ground and slopes over 3 m in 12 m; caches [position, props, guards out].",
+   "why": "Seeding keeps camps in the same places every visit and every save.",
+   "change": "Changing the seed formula or rules moves every camp in every saved game. Up to 400 tries keeps it from looping forever on a world of water."
+  },
+  "func _life": {
+   "hash": "115d16bc9422",
+   "role": "Twice a second: keeps the life around you - frees what's far, spawns animals up to the planet's cap, builds camps near you and turns out their guards.",
+   "how": "Frees creatures and NPCs off this planet or beyond `LIFE_GONE`, runs caves and dungeons first (the surface waits while you're below), then spawns a herd or one animal at a random spot 70-170 m away, out of the sea and towns, then handles camps by distance.",
+   "why": "Spawning only near you keeps node counts and frame time low on worlds that are thousands of kilometres round.",
+   "change": "Called from cw_frame.gd every 0.5 s. Caps per planet type are in `LIFE_CAP`; predators are made rarer by re-rolling to the first species. Guards come one a tick to avoid a hitch."
+  },
+  "func _build_camp": {
+   "hash": "ec9f2f677720",
+   "role": "Builds a pirate camp's props: a tent, crates, a mast with a red light and a glowing fire.",
+   "how": "Simple meshes with station materials, placed in a frame standing on the planet; the camp is a child of the planet and blocks the camera.",
+   "why": "Glowing materials instead of real lights: a point light would add shader work for everything near it.",
+   "change": "Seeded by position, so a camp looks the same each time. A new prop kind may need its material in CosmosWarm to avoid a first-use hitch."
+  },
+  "func aim": {
+   "hash": "d1d58ffef204",
+   "role": "Works out what the on-foot sights are on: a creature or NPC, else the ground or cave wall, and how far.",
+   "how": "Casts the camera's ray against dungeon walls, then each living creature's sphere, then marches along it testing the terrain (density inside carved caves); hits closer than the walker are pushed past them.",
+   "why": "Firing from the camera, not the rifle, makes bolts go where the crosshair is; the last step stops shots hitting things behind your back.",
+   "change": "Range is 400 m. The march steps grow with distance (2 m + 3%), so very thin ridges far away can be missed."
+  },
+  "func walker_fire": {
+   "hash": "787887417a72",
+   "role": "Fires the walker's rifle at what the sights are on.",
+   "how": "Takes `aim`'s point and shoots a bolt from the rifle's muzzle towards it.",
+   "why": "The bolt leaves the gun but lands on the crosshair.",
+   "change": "Damage is `CosmosWalker.BOLT_DAMAGE`; the \"player\" tag decides who it can hurt."
+  },
+  "func creature_died": {
+   "hash": "aa2d974c9a33",
+   "role": "Reacts to an animal dying: drops its loot, counts the kill and says so.",
+   "how": "Asks `CosmosLoot` for a pouch by the body, bumps `kills` and flashes the HUD.",
+   "why": "Kills feed loot and the kill count others read.",
+   "change": "Called by CosmosCreature; add any reward or mission hook here."
+  },
+  "func npc_died": {
+   "hash": "3b3a5453b0e2",
+   "role": "Reacts to a pirate or other person dying, like `creature_died`.",
+   "how": "Drops loot, counts the kill and flashes their name (or \"Pirate\").",
+   "why": "Same flow for people and animals keeps rewards consistent.",
+   "change": "Called by CosmosNpc."
+  },
+  "func walker_downed": {
+   "hash": "9126a747c650",
+   "role": "Brings you back after being downed on foot: to your bed, a town's field, or your ship's ramp.",
+   "how": "After 2.5 s, revives the walker in your built bed on this world if any, else beside the nearest town's landing field if your ship is elsewhere, else by the foot of your ship's ramp; then shifts the origin.",
+   "why": "No game over on foot: you lose time, not the save. The timer is paused with the game.",
+   "change": "Each place puts you on the floor just above the ground; a new respawn place goes before the ship fallback."
+  },
+  "func station_near_to": {
+   "hash": "e158d1923de2",
+   "role": "Finds a station within a distance of a point.",
+   "how": "First station whose centre is close enough.",
+   "why": "Used where something other than your ship needs the nearest station.",
+   "change": "Measures to the centre, unlike `station_near`, which counts the station's reach."
+  },
+  "func station_near": {
+   "hash": "95d507f7a288",
+   "role": "Finds the station near enough for your ship to dock at.",
+   "how": "Distance from your ship to each station's edge (`reach`) under `DOCK_REACH`.",
+   "why": "Decides whether the dock key does anything.",
+   "change": "Raise `DOCK_REACH` in cw_base.gd to allow requesting from farther away."
+  },
+  "func request_dock": {
+   "hash": "9aaaee6d373a",
+   "role": "Asks a station for a landing pad (pressing again cancels); tests and tours can have the docking computer fly you there.",
+   "how": "Checks law refusals and finds a free pad big enough, lights it, starts building the hangar beneath, and for `auto` sets phase 0 with a path in the station's frame.",
+   "why": "Manual landing is the game's docking; giving the pad first lets the hangar build in the background before you arrive.",
+   "change": "Pad size needed is `HULL_R * 2.6`. The auto path ends 4 m above the gear; the rest is the touchdown in `_pad_watch`."
+  },
+  "func is_docking": {
+   "hash": "7eb7852ad9af",
+   "role": "Says whether a docking or undocking sequence is running.",
+   "how": "True while `_dock` has a phase.",
+   "why": "The HUD and controls hold off while the ship is being moved.",
+   "change": "Every phase must end by clearing `_dock`, or this stays true."
+  },
+  "func _release_pad": {
+   "hash": "aad4ad9f29b8",
+   "role": "Gives your pad back to the station and turns its light off.",
+   "how": "Clears the owner if it's you, unlights it, and closes the hangar unless you're docked.",
+   "why": "Free pads are shared with traders; a held pad would block them.",
+   "change": "Call it whenever a docking is abandoned."
+  },
+  "func _pad_watch": {
+   "hash": "b997627a4c4e",
+   "role": "Watches for touchdown on your pad: inside its square, low, slow, level and squared up.",
+   "how": "Converts your position to the pad's frame and checks bounds, height, `PAD_SPEED`, tilt and `PAD_ALIGN`; then lands the ship and starts phase 1. Cancels if you fly too far away.",
+   "why": "The checks make docking a skill, while the lands-at snap keeps the result tidy for the lift.",
+   "change": "The thresholds are in cw_base.gd. Height window is -1 to GEAR + 6 m above the pad."
+  },
+  "func _docking": {
+   "hash": "5599dfd07250",
+   "role": "Every frame: runs the docking state machine - computer approach, settling, the lift down with the shutters closing, then for undocking the shutters opening, the lift up and lift-off.",
+   "how": "A match on `_dock.phase` with eased timers: 0 flies the stored path, 1 waits for landing, 2 lowers the pad and ship by `LIFT_DEPTH` and closes the hatch, 4-5 reverse it, 6 frees the pad once you're clear.",
+   "why": "Paths are kept relative to the station, so the floating origin can shift mid-sequence without a jump.",
+   "change": "Times are `LIFT_TIME` and `HATCH_TIME`. Phase 3 doesn't exist; add phases with distinct numbers and always end with `_dock = {}`."
+  },
+  "func _open_port": {
+   "hash": "b836f1f6be13",
+   "role": "Builds the port (CosmosHangar) under a pad's platform, unless it's already there.",
+   "how": "Frees any other hangar, then makes a new one on the station; it builds on a worker and brings its people in a frame at a time.",
+   "why": "Starting it when the pad is given hides the build behind your approach.",
+   "change": "One hangar at a time; keyed by station and platform."
+  },
+  "func _close_port": {
+   "hash": "44fffe3a701c",
+   "role": "Frees the port's hangar.",
+   "how": "Queues it for freeing and forgets it.",
+   "why": "A hangar is many nodes; keeping it after leaving would cost memory and frame time.",
+   "change": "Never call while docked, or you'd stand in nothing."
+  },
+  "func _enter_hangar": {
+   "hash": "4d5cc39565f4",
+   "role": "Makes you docked: the ship in the hangar at the bottom of the lift, shields full, the visit recorded and the game saved.",
+   "how": "Finds a pad if none (tests), opens the port, lowers the lift and shuts the hatch, snaps the ship there if it's off, sets it landed, then tells Galaxy and missions, warns about fines and saves.",
+   "why": "Docking is the game's safe point: missions update and the save is made here.",
+   "change": "Also used by tests and loads to put you straight into a hangar. `dry_run` skips the save."
+  },
+  "func undock": {
+   "hash": "eb0c47a19e8e",
+   "role": "Starts undocking (L / Space in the hangar).",
+   "how": "Sets phase 4 if you're docked, at the controls and nothing else is running.",
+   "why": "The sequence itself runs in `_docking`.",
+   "change": "Bound in cosmos.gd."
+  },
+  "func _leave_hangar": {
+   "hash": "aa6eff91d794",
+   "role": "Sets up leaving: undocked, a pad of your own, the ship on the lowered lift ready to rise.",
+   "how": "Takes a free pad if yours was given away, keeps the ship where it is on the lift (or snaps it onto it), sets its landing target at the top, and points the camera at the ship.",
+   "why": "Traders may have taken your pad while you were in; this finds another so you never rise into someone else's ship.",
+   "change": "Called at phase 4 of `_docking`."
+  },
+  "func terminal_here": {
+   "hash": "94ebf811c58d",
+   "role": "Says what the E key would do where you stand: [prompt, id], or [] for nothing.",
+   "how": "Checks in order: your ship's terminals, chests, a trader's passenger seat, cave chests, loot, packages, your builds, the towns' service people and residents, then the hangar's seats, terminals and staff.",
+   "why": "One function decides the prompt the HUD shows and the action, so they can never disagree; the order is the priority.",
+   "change": "Add a new interaction where its priority belongs and give it a unique id prefix; then handle that id in `use_terminal`."
+  },
+  "func use_terminal": {
+   "hash": "4dfe3bb393fd",
+   "role": "Does what a terminal id from `terminal_here` means: opens a menu, sits, stands, talks, takes loot.",
+   "how": "Matches the id's prefix; service ids (numbers) open the station menu, except when a fine is owed, when only the harbour office (8) and tab 6 remain.",
+   "why": "Keeps ids as plain strings so the HUD prompt and the action are tied by data.",
+   "change": "New ids need a branch before the final `open_service`. Station tab numbers are the station menu's own."
+  },
+  "func _menus": {
+   "hash": "6fd3797f3165",
+   "role": "Gives the layer every game menu sits on, made the first time.",
+   "how": "A `CanvasLayer` at 5.",
+   "why": "The layer order puts menus over the FPS counter but under the talk box (6) and the Esc menu (50).",
+   "change": "Change `layer` only with those numbers in mind."
+  },
+  "func _huds_for_menus": {
+   "hash": "3833f8a6e96b",
+   "role": "Hides the HUDs while any menu is open, shows them again after.",
+   "how": "Checks each menu's visibility.",
+   "why": "Keeps menus clean and readable, with nothing of the HUD around them.",
+   "change": "Add every new menu to the check. Runs every frame from cw_frame.gd, so keep it cheap."
+  },
+  "func open_computer": {
+   "hash": "94bde7c6a7fd",
+   "role": "Opens the Automaton's screen (the ship menu) on a tab.",
+   "how": "Makes it if needed, stops the walker, frees the mouse and opens it.",
+   "why": "The ship menu is the game's main inventory and ship screen.",
+   "change": "Tab numbers are the ship menu's."
+  },
+  "func _make_computer": {
+   "hash": "836c1392c3f7",
+   "role": "Makes the Automaton's screen, hidden, once.",
+   "how": "Instances ship_menu.tscn with the game's data and ship proxy; on hiding it gives back walking and the mouse.",
+   "why": "Its first opening was a 0.4 s frame in a browser, so there it's made under the loading screen (cw_base.gd).",
+   "change": "It reads the 2D-made menus' proxy (`_proxy`); keep that in step with the menu's fields."
+  },
+  "func open_device": {
+   "hash": "8035752e15b3",
+   "role": "Opens a device menu from your ship's interior (by kind).",
+   "how": "Makes the menu once on the menus layer (its close handler gives back walking control and the captured mouse), then frees the mouse, stops the walker and opens it.",
+   "why": "Made once and reused, so opening it later costs no load; the HUDs step aside while it's open.",
+   "change": "New device kinds are handled in DeviceMenu."
+  },
+  "func open_build_menu": {
+   "hash": "af29cdd3d36d",
+   "role": "Opens or closes the build menu (what you can build).",
+   "how": "Makes the menu once on the menus layer (its close handler gives back walking control and the captured mouse), then frees the mouse, stops the walker and opens it. Pressing again closes it; the trigger is released so you don't fire on closing.",
+   "why": "Made once and reused, so opening it later costs no load; the HUDs step aside while it's open.",
+   "change": "It works on `builds`; its close goes through `_menu_closed`."
+  },
+  "func open_chest": {
+   "hash": "3e2a2ce20954",
+   "role": "Opens a chest you built: its contents beside your own, to move between them.",
+   "how": "Makes the menu once on the menus layer (its close handler gives back walking control and the captured mouse), then frees the mouse, stops the walker and opens it.",
+   "why": "Made once and reused, so opening it later costs no load; the HUDs step aside while it's open.",
+   "change": "The chest's data is the dictionary passed in; ChestMenu changes it in place."
+  },
+  "func _menu_closed": {
+   "hash": "1afe5d80c1fd",
+   "role": "When a menu hides: shows the HUDs and gives back walking and mouse capture.",
+   "how": "Checks the menu's visibility; captures the mouse only if allowed (`_may_capture`, e.g. not with `--bot`).",
+   "why": "One close handler for menus keeps control from getting stuck off.",
+   "change": "Connect new menus' `visibility_changed` to it with `bind`."
+  },
+  "func open_service": {
+   "hash": "5a4f2a3b38b1",
+   "role": "Opens the station menu at a service tab (market, shipyard, missions...).",
+   "how": "Made once with a station proxy and the game's data, missions and quest; on close it applies upgrades, checks a first ship bought and gives back control. Each opening points the proxy at the current port.",
+   "why": "The station menu was made for the 2D game; the proxy lets it read a 3D station as it read a 2D one.",
+   "change": "Tab 1 is the default. If the menu needs more of the station, add it to CosmosStationProxy."
+  }
+ }
+}

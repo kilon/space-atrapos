@@ -1,0 +1,1158 @@
+{
+ "file": {
+  "role": "The Galaxy autoload: the simulation that runs behind the 3D game - 120 star systems linked by gates, their planets and stations, each station's market, 200 abstract traders, pirates, the empires' diplomacy, wars and border control, your reputation, and the fog of war. The 3D world (Cosmos) reads it to build the system you are in and flies its traders as real ships; menus and maps read it for prices and politics.",
+  "principles": "- Data, no visuals: systems, stations and traders are plain dictionaries, saved whole by `get_save_data` / `load_save_data`.\n- Deterministic: the map is grown from fixed seeds and baked to data/galaxy.json; each system's contents come from `hash(id)`, so saves and quests can name ids.\n- Never freeze: new games, economy ticks and trader updates are sliced across frames (`*_async`, `_eco_queue`, `TRADER_SLICES`).\n- Ids are forever: old system ids, station ids from a counter, random draws kept in order so old saves still line up.",
+  "change": "- Balance knobs are the consts at the top (RATE, ECONOMIES, REP_*, PLAYER_IMPACT) and the trader planner's premiums.\n- Changing BASE_SYSTEMS, names or growth rules makes the bake stale: re-run tools/bake_galaxy.gd (tests/test_maps.gd checks it).\n- Never reorder random draws in generation (`_generate_system`, `_old_planet_draws`): it moves every station and planet in existing saves.\n- New saved state: add it to both `get_save_data` and `load_save_data` with a default, and reset it in `_new_game_begin`. Tests: test_war, test_trade_goods, test_maps."
+ },
+ "blocks": {
+  "signal news_posted": {
+   "hash": "002fa4ffe14c",
+   "role": "Three broadcasts: a news line posted, a trader starting a leg in your system, and diplomacy or ownership changing.",
+   "how": "Emitted by `_post`, `_depart`/`leg_done` and the diplomacy, states and control ticks.",
+   "why": "Let the UI and world react without polling. Currently nothing in the 3D game connects to `news_posted` or `trader_appeared` (cw_traffic.gd reads `Galaxy.traders` itself); `politics_changed` is also emitted by Fleets.",
+   "change": "Keep the argument lists stable if you connect to them; emitting is cheap, so new listeners cost nothing here."
+  },
+  "const HOME": {
+   "hash": "4b63d3f703ff",
+   "role": "The rules of the simulation in numbers: the home system and empire, the economy tick and rate, trader speed and planning premiums, war demand, trader population, your cargo hold, the reputation tiers and their effects on prices and bounties, your market footprint, bounty sizes, the empires (names, colours, descriptions), the major powers, and the 14 base trade goods.",
+   "change": "These are the main balancing knobs; `RATE` and `TICK` scale the whole economy. Empire ids are used everywhere (saves, EmpireKit.LOOKS, People) - add an empire, don't rename one. A tier's name is a key of `REP_PRICES` and `REP_BOUNTY`."
+  },
+  "var COMMODITIES": {
+   "hash": "123d2ce13ca9",
+   "role": "Every trade good the markets know: the 14 base goods plus TradeGoods' 126.",
+   "change": "Built from TradeGoods.GOODS at load; add goods there, not here. A station only stocks the extra goods its economy makes or uses."
+  },
+  "const WAR_GOODS": {
+   "hash": "730ec9f4ff8b",
+   "role": "The goods empires at war use more of (times `WAR_DEMAND`).",
+   "change": "Any good id from COMMODITIES works; `_economy_tick_station` reads it."
+  },
+  "var _econ_goods": {
+   "hash": "7baf7342a9eb",
+   "role": "Which of TradeGoods' goods each economy makes and uses, and how fast, worked out for this galaxy by `_plan_goods`.",
+   "change": "Filled at a new game and on load; don't edit by hand. `makes` and `uses` read it."
+  },
+  "const ECONOMIES": {
+   "hash": "b386c52610a4",
+   "role": "The station economies (what each makes and uses of the base goods), the inputs each needs to produce, the system states (boom, famine, raids... and how they change output, demand and pirates), and the star types (StarGen template, colour, size).",
+   "change": "Rates are balanced so every good is made at least as fast as used; re-check the supply side when you change one. A new economy needs an INPUTS entry; a new star type changes `layout_key` (re-bake the galaxy)."
+  },
+  "func star_spec": {
+   "hash": "1cfb1a9315f6",
+   "role": "The look of a system's sun: its type's StarGen template made into a variant unique to the system.",
+   "how": "Looks up the system's star type, then StarGen.generate with the system's index in SYSTEMS as the variant and any colour overrides.",
+   "why": "Two yellow stars still look different; CosmosStar and the map page both call it, so the map shows the same sun you fly to.",
+   "change": "The variant is the system's position in SYSTEMS: reordering systems changes every sun's look."
+  },
+  "const BASE_SYSTEMS": {
+   "hash": "849557599fb6",
+   "role": "The hand-made heart of the galaxy and the rules for growing the rest: the 17 story systems and their lanes, planet and system names per empire, how big each empire grows in each round, the volume it fills, and where the bake is stored.",
+   "change": "Any edit here changes `layout_key`, so the bake goes stale: run tools/bake_galaxy.gd. Never rename a system id (saves and quests use them); names can change freely."
+  },
+  "var _grown": {
+   "hash": "d546a0680c7f",
+   "role": "The grown galaxy, worked out once at script load: `SYSTEMS` (id -> name, pos, pos3, owner, star, pirates), `LINKS` (the gate lanes) and `FIRST_LINKS` (how many came from the old flat map).",
+   "change": "Static and read-only after load; the runtime state is the instance's `systems`. Growing rules change through the consts and a re-bake."
+  },
+  "func layout_key": {
+   "hash": "8aa67b483019",
+   "role": "A fingerprint of every input the galaxy grows from.",
+   "how": "Hashes the string of all the base systems, lanes, growth numbers, volume, name lists and star types.",
+   "why": "Lets `_read_layout` tell whether data/galaxy.json was baked from today's rules, so a stale bake is never used.",
+   "change": "Add any new input of `grow_fresh` to the list, or edits to it won't trigger a re-bake."
+  },
+  "func _grow": {
+   "hash": "34ac56e12f87",
+   "role": "The galaxy layout, cached: the bake if it is current, else grown afresh.",
+   "how": "Returns `_grown` if set; otherwise reads the bake and, if missing or stale, runs `grow_fresh` with a warning in debug builds.",
+   "why": "Growing takes about half a second of searching - too long for the game's start - so the bake is preferred.",
+   "change": "Called three times by the static vars at load; the cache makes it one piece of work."
+  },
+  "func _read_layout": {
+   "hash": "d9bba839e160",
+   "role": "Reads the baked galaxy from data/galaxy.json, if it matches `layout_key`.",
+   "how": "Parses the JSON, compares keys, and rebuilds the systems dictionary (Vector2/Vector3 from arrays) and the lanes.",
+   "why": "JSON has no vectors, so positions come back as arrays and must be turned into vectors.",
+   "change": "Keep it the mirror of `layout_json`: a new per-system field must be written and read in both."
+  },
+  "func layout_json": {
+   "hash": "7ddf346a6d34",
+   "role": "The bake's text: the grown galaxy as JSON with its key.",
+   "how": "One row per system, positions rounded to 0.0001, plus the lanes and the first-round count.",
+   "why": "Rounding keeps the file stable between bakes so diffs show real changes.",
+   "change": "Written by tools/bake_galaxy.gd; keep it in step with `_read_layout`."
+  },
+  "func grow_fresh": {
+   "hash": "56f4d11b5849",
+   "role": "Grows the whole galaxy from BASE_SYSTEMS, the same every time.",
+   "how": "First round on the flat map: each empire in turn adds systems outward from its own (scored for room from foreigners, no crossing lanes) with one extra lane each; then `_lift` gives heights and `_grow_3d` fills the volume to 120.",
+   "why": "Fixed seeds mean every player gets the same galaxy, and the first round reproduces the old map's ids and lanes that saves and quests name.",
+   "change": "Changing anything in the first round renames or moves old systems - avoid it; tune `_grow_3d` instead. Re-bake and run tests/test_maps.gd afterwards."
+  },
+  "func _free_name": {
+   "hash": "aa9592453d78",
+   "role": "An empire's next unused system name.",
+   "how": "The first name in SYSTEM_NAMES not already used; past the list, \"<Short> <n>\". Marks it used.",
+   "why": "No two places (systems, planets, stations) share a name.",
+   "change": "Add names to SYSTEM_NAMES rather than relying on the numbered fallback."
+  },
+  "func _lift": {
+   "hash": "c918f46f9d99",
+   "role": "Gives the first round's systems their height in the 3D galaxy.",
+   "how": "A slow wave of sines over the map plus a small per-system random part; the home system stays at 0.",
+   "why": "Neighbours get similar heights so their lanes stay short, and the old flat map's layout still reads from above.",
+   "change": "Changing the wave moves every old system in 3D (and every 3D map); re-bake."
+  },
+  "func _grow_3d": {
+   "hash": "6ae60db0ec52",
+   "role": "The second round: grows the galaxy through the whole volume up to `GALAXY_SIZE`.",
+   "how": "Each empire in turn tries 48 spots outward from its systems, scored for room, keeping inside VOLUME, `min_gap` from others and lanes clear (`_lane_clear`); adds the system, its lane and one or two more lanes to near neighbours. The gap shrinks if hemmed in.",
+   "why": "Extra lanes make loops so routes have choices; the six-gate limit keeps each system's gates placeable.",
+   "change": "Tune sizes in EMPIRE_SIZE/PIRATE_DENS, the gap and the scores; it's 0.5 s of work, so re-bake after."
+  },
+  "func _rand_dir": {
+   "hash": "77445cde3cc0",
+   "role": "A random direction, even over the sphere.",
+   "how": "Picks a height and an angle round it (the cylinder trick).",
+   "why": "Plain random x, y, z would bunch towards the corners.",
+   "change": "Uses the given generator, so draws stay deterministic."
+  },
+  "func _lane_clear": {
+   "hash": "6a0714fd9fdc",
+   "role": "Whether a new lane keeps clear of every other system (40 units) and lane (24 units).",
+   "how": "Tests the segment against every system point and every other lane segment, ignoring those that share its ends.",
+   "why": "Lanes passing through stars or other lanes would make an unreadable map and gates in odd places.",
+   "change": "The two distances are the knobs; the id arguments are unused."
+  },
+  "func neighbors_in": {
+   "hash": "37df307b2921",
+   "role": "A system's neighbours in a given list of lanes.",
+   "how": "Scans the lanes for the id at either end.",
+   "why": "Needed while growing, before `LINKS` and the `neighbors` cache exist.",
+   "change": "Use `neighbors` in the game; this one is for the growing."
+  },
+  "func _crosses": {
+   "hash": "51c5ce120481",
+   "role": "Whether a lane on the flat map crosses an existing one.",
+   "how": "2D segment intersection against every lane not sharing an end.",
+   "why": "The first round's map is flat, so crossings there are what matters.",
+   "change": "Only used by the first round; changing it changes the old map."
+  },
+  "const HOME_STATIONS": {
+   "hash": "9ae660427ba2",
+   "role": "The hand-made home system (Knossos): its four stations, its planets' orbits (`HOME_ORBITS`, read by Cosmos to place them) and the gates' distance from the star.",
+   "change": "Station order fixes their ids (atrapos:0..3), which saves and quests use. Planet ids in HOME_ORBITS must match PlanetData."
+  },
+  "var time": {
+   "hash": "1c13c2480bba",
+   "role": "The live state of the galaxy: its clock, the systems you've been to, the system you're in (setting it marks it visited and moves your route on), systems, stations, asteroid fields as left, traders, relations, wars, your reputation, news and your planned route.",
+   "change": "All saved; anything added here must be saved, loaded and reset in `_new_game_begin`. Setting `current_system` has side effects - set it only on arrival."
+  },
+  "const FOG_EXTENT": {
+   "hash": "768b5cfceab7",
+   "role": "The fog of war in a system: how far round the star it reaches, its cell size and how far your sensors reveal.",
+   "change": "Changing the extent or cell size makes old saved fogs mismatched; keep them or convert. Bigger cells are cheaper but coarser."
+  },
+  "var explored": {
+   "hash": "d955e8948fc1",
+   "role": "What you have discovered: each system's and planet's saved fog, charted beacons, towns visited, planets known, navigation reports, jump count, signal sites, and whether the simulation is running (`active`).",
+   "change": "Fogs are kept live in `_fogs`/`_planet_fogs` and saved as base64; save, load and reset each new field like the rest."
+  },
+  "const CYCLE": {
+   "hash": "85f64fa0c3b8",
+   "role": "How often (seconds) systems worn down by war change hands.",
+   "change": "Lower makes the map change faster; `_control_cycle` uses it."
+  },
+  "var _cycle": {
+   "hash": "c0bedff3c29f",
+   "role": "Timers and counters of the simulation (control cycle, economy tick, diplomacy, states, trader spawns), the next trader id, the seeded generator, and the async new game's flags.",
+   "change": "`_rng` is seeded 7 at a new game so new games are alike; `prepared` tells the space scene a galaxy is ready."
+  },
+  "const ASYNC_BUDGET_US": {
+   "hash": "7c9f09323900",
+   "role": "How much of each frame (microseconds) a new game may spend building the galaxy behind the loading screen.",
+   "change": "Higher loads faster but risks frame spikes on the loading veil (fps_test.py loading)."
+  },
+  "func new_game_async": {
+   "hash": "8d1a79fd305f",
+   "role": "Makes a new galaxy across frames, from the title's New game, so the loading screen never freezes.",
+   "how": "Resets state, generates systems, plans goods, stocks stations and spawns traders, yielding a frame whenever `ASYNC_BUDGET_US` is spent; then either starts the game and warms the economy in the background (`warm_later`), or runs 60 economy rounds first with `progress`. Ends by populating People.",
+   "why": "The warm-up alone was about 12 s; spreading it and running it during play removes the wait.",
+   "change": "Keep `active` false until everything exists. New setup steps go in with the same time-budget pattern; the sync path is `new_game`."
+  },
+  "const WARM_BUDGET_US": {
+   "hash": "a60dbe6f56d0",
+   "role": "The share of each frame (microseconds) the background economy warm-up may take while you play.",
+   "change": "Lower is smoother but warms up slower; must stay well under a frame (16.7 ms)."
+  },
+  "func _warm_up_economy": {
+   "hash": "8e09de0d5618",
+   "role": "Runs a new game's 60 rounds of trade a little each frame while it is being played, then notes the prices.",
+   "how": "Ticks every station in turn, yielding when the budget is spent; stops if a station vanished (another game started).",
+   "why": "Gives lived-in stocks and prices without a loading wait.",
+   "change": "Not awaited; anything it touches must survive a new game starting halfway."
+  },
+  "func new_game": {
+   "hash": "7e314d182040",
+   "role": "Makes a new galaxy in one go (tests, tools; `map_only` for Talos's place lists).",
+   "how": "`_new_game_begin`, then 60 economy ticks without noting prices, then `_new_game_end`.",
+   "why": "Simple and synchronous where a freeze doesn't matter.",
+   "change": "Keep it equivalent to `new_game_async`; tests use it for a known start."
+  },
+  "func _new_game_begin": {
+   "hash": "426ffe47da36",
+   "role": "Resets everything to a new game's start and (optionally) generates the map, goods, stocks and traders.",
+   "how": "Clears every piece of state, seeds the generator, sets the starting reputation and the empires' relations, then calls `_generate`, `_plan_goods`, `_stock_goods` and `_spawn_trader` as asked.",
+   "why": "One place to reset means a new game never inherits the last one's state.",
+   "change": "Every new state variable must be reset here. Starting relations are the story's politics - change with care."
+  },
+  "func _new_game_end": {
+   "hash": "592e80422476",
+   "role": "Finishes a new game: notes prices, resets the fleets, populates the people and starts the simulation.",
+   "how": "`_note_prices` per station, Fleets.reset, People.populate (unless done later), `active = true`, and the opening news line.",
+   "why": "The simulation must only tick once everything exists.",
+   "change": "Opening news text is here."
+  },
+  "func _note_prices": {
+   "hash": "a5307208841f",
+   "role": "Caches a station's prices and takes them as its 'last' prices, so trends start from now.",
+   "how": "`cache_prices`, then copies each good's current price into the station's `last`.",
+   "why": "Without a starting point every trend arrow would show a jump at the start.",
+   "change": "The row layout of `price_cache` (index 3 = price) is shared with `cache_prices`."
+  },
+  "var _planet_serial": {
+   "hash": "c3b2fb551235",
+   "role": "Counts generated planets (each one's PlanetGen variant) and remembers the surface seeds handed out.",
+   "change": "Reset in `_generate_start`; generation order decides the numbers, so keep it fixed."
+  },
+  "func _unique_seed": {
+   "hash": "6ec772f5553b",
+   "role": "A planet surface seed no other planet uses.",
+   "how": "Steps the drawn seed up past any already used or a home planet's.",
+   "why": "No two worlds should share a surface.",
+   "change": "The home planets' seeds (101...505) are listed here; add to it if a new hand-made world gets a fixed seed."
+  },
+  "func _generate": {
+   "hash": "38f4a9cd11ef",
+   "role": "Generates every system's contents in one go.",
+   "how": "`_generate_start`, `_generate_one` per system, then the guest stations.",
+   "why": "Guests need every system's owner known first.",
+   "change": "Keep it equivalent to `_generate_async`."
+  },
+  "func _generate_async": {
+   "hash": "706ffe4010d2",
+   "role": "The same generation a few systems a frame.",
+   "how": "Yields a frame whenever the budget is spent.",
+   "why": "Keeps the loading screen moving.",
+   "change": "Keep in step with `_generate`."
+  },
+  "func _generate_start": {
+   "hash": "407e90171d72",
+   "role": "Clears the name, seed and serial counters before generating.",
+   "how": "Resets every counter `_generate_one` and its helpers draw from.",
+   "why": "Generation must be identical each game, so the counters must start at zero.",
+   "change": "A new counter used during generation must be reset here."
+  },
+  "func _generate_one": {
+   "hash": "6f56dbcac936",
+   "role": "Builds one system's runtime record: owner, state, control, gates, planets, stations and asteroid fields.",
+   "how": "Seeds a generator from the id, places a gate toward each neighbour at `GATE_RADIUS`, then adds the home stations for Knossos or calls `_generate_system`.",
+   "why": "Seeding from the id means a system's contents don't depend on other systems.",
+   "change": "New per-system fields need a default here and in `load_save_data` for old saves."
+  },
+  "const GATE_GAP": {
+   "hash": "f7b5648a2d17",
+   "role": "The smallest angle (radians) between two gates of one system.",
+   "change": "Raising it spreads gates more but turns more of them away from their true direction."
+  },
+  "var _gate_angles": {
+   "hash": "3191ef0edb0a",
+   "role": "Cache of each system's gate bearings.",
+   "change": "Static; computed once per system from SYSTEMS and LINKS."
+  },
+  "func gate_angles": {
+   "hash": "4fcdbfa1392c",
+   "role": "The bearing of each of a system's gates, toward its neighbour as seen from above.",
+   "how": "In LINKS order, takes the direction to each neighbour and nudges it alternately left and right until it is `GATE_GAP` from the gates already placed.",
+   "why": "Processing old lanes first keeps old gates where they always were; the nudging stops gates overlapping when neighbours lie in a line or straight above.",
+   "change": "Changing the order or gap moves gates in every system."
+  },
+  "func _generate_guests_all": {
+   "hash": "1624796ef7dc",
+   "role": "Adds guest stations (independents, allies' outposts) to every generated system.",
+   "how": "Calls `_generate_guests` for each system but home.",
+   "why": "Run after all owners are known, since allies must border the system.",
+   "change": "Home is skipped on purpose: its stations are hand-made."
+  },
+  "const STATION_NAMES": {
+   "hash": "977ad2ca6d0c",
+   "role": "Station name parts: each empire's kinds of station (Agora, Bastion...) and the roots for further stations (heroes, landmarks, cities).",
+   "change": "Names only affect new games. Keep story characters and planet or system names out, as the comment says."
+  },
+  "var _roots_used": {
+   "hash": "79a34ff0378d",
+   "role": "How many station roots each empire has handed out.",
+   "change": "Reset in `_generate_start`."
+  },
+  "func _station_root": {
+   "hash": "98eca312ed96",
+   "role": "An empire's next station name root.",
+   "how": "Takes roots in turn; past the list, adds a Greek letter (\"Pericles Beta\").",
+   "why": "No two stations share a name.",
+   "change": "Lengthen STATION_ROOTS rather than the letter list."
+  },
+  "const INDEPENDENT_ROOTS": {
+   "hash": "a72cb7b7935a",
+   "role": "Independent free ports: their island names, kinds and possible economies.",
+   "change": "Names are handed out in turn; economies are picked at random per port."
+  },
+  "var _indie_used": {
+   "hash": "f1c0db332e76",
+   "role": "How many independent ports have been named.",
+   "change": "Reset in `_generate_start`."
+  },
+  "const MAX_GUESTS": {
+   "hash": "f59f2dd5c1f3",
+   "role": "The most foreign stations a system may hold.",
+   "change": "The owner must also keep the majority (`_room_for_guest`)."
+  },
+  "func _generate_guests": {
+   "hash": "eeaf4842a25f",
+   "role": "Gives a system its guests: often an independent port, sometimes an outpost of a friendly neighbour.",
+   "how": "A separate random stream per system: 60% an independent; then the first major empire that borders it and is friendly (40+) gets a trade hub half the time.",
+   "why": "A separate stream means adding guests didn't move the owner's own stations and planets in old saves.",
+   "change": "Pirate systems get none. Odds and the friendship threshold are here."
+  },
+  "func _borders": {
+   "hash": "21e2ef774883",
+   "role": "Whether an empire owns a system next door.",
+   "how": "Checks the owners of the system's neighbours.",
+   "why": "Only neighbours set up outposts and attack across borders.",
+   "change": "Used by guests and war; ownership changes over time."
+  },
+  "func guests_in": {
+   "hash": "d9afdb0c1a23",
+   "role": "The stations in a system not run by its owner.",
+   "how": "Filters the system's stations by owner.",
+   "why": "Used to cap guests and when systems change hands.",
+   "change": "Ownership comes from `station_owner`."
+  },
+  "func _room_for_guest": {
+   "hash": "c91ed476cd9d",
+   "role": "Whether another foreign station may join a system.",
+   "how": "Fewer than MAX_GUESTS, and the owner's stations still outnumber guests by more than one.",
+   "why": "The occupying empire should hold the majority.",
+   "change": "`_add_guest` skips it only with `force`."
+  },
+  "func _add_guest": {
+   "hash": "ccac7bac1c48",
+   "role": "Adds a station of another empire (or an independent) to a system.",
+   "how": "Checks room, names it (an island port or an empire root and kind) and calls `_add_station` with the empire.",
+   "why": "Used at generation and in play (`_guests_tick`), so outposts appear and vanish with politics.",
+   "change": "`force` bypasses the cap - use sparingly."
+  },
+  "const STAPLES": {
+   "hash": "012b3bdd3c5f",
+   "role": "Each empire's rotation of staple economies (food, ore, fuel) for its systems' second station.",
+   "change": "Rotations decide which systems feed which; keep a mix so every system has staples within a jump."
+  },
+  "var _staples_used": {
+   "hash": "533a227b9670",
+   "role": "Counters for the staple rotation and planet names per empire.",
+   "change": "Reset in `_generate_start`."
+  },
+  "func _planet_name": {
+   "hash": "03d9fb630f05",
+   "role": "An empire's next planet name.",
+   "how": "Names in turn; past the list, with a Greek letter.",
+   "why": "No two planets share a name.",
+   "change": "Lengthen PLANET_NAMES (changes `layout_key`)."
+  },
+  "const MAX_PLANETS": {
+   "hash": "a6db42855d89",
+   "role": "Planet generation limits: up to 12 planets, each type's odds of moons, and moon numerals.",
+   "change": "More than three moons needs a longer `ROMAN` list."
+  },
+  "var planets": {
+   "hash": "e12455419a8f",
+   "role": "Every generated planet and moon's record by id.",
+   "change": "Filled by `_generate_planets`; `planet_record` reads it."
+  },
+  "func _generate_planets": {
+   "hash": "17cbe721ffeb",
+   "role": "Generates a system's planets and moons: type by distance from the star, size, moons, orbit, name and surface seed; then pushes the gates beyond them.",
+   "how": "Its own random stream; orbits are spaced by each planet's reach (its size and moons) plus a gap; ids are `<system>_p<i>` and `m<k>` for moons.",
+   "why": "Its own stream kept stations where they were when planets were made landable. Gates outside the last orbit never sit inside a planet's system.",
+   "change": "Ids are saved (fog, towns, structures): never change the id scheme. Draw order changes every planet."
+  },
+  "func _planet_type": {
+   "hash": "d7c2303551b1",
+   "role": "A planet's type by how far from the star it is.",
+   "how": "Weighted random pick from three zones (inner volcanic, middle ocean, outer ice and gas giants).",
+   "why": "Gives systems a believable layout.",
+   "change": "Weights are here; types must exist in Planets.TYPES."
+  },
+  "func planet_record": {
+   "hash": "7c30325be135",
+   "role": "A generated planet's record, or {}.",
+   "how": "Lookup in `planets`.",
+   "why": "Used by the world and maps to build a planet from its id.",
+   "change": "Home planets are not here (they come from PlanetData)."
+  },
+  "func _old_planet_draws": {
+   "hash": "50b1ac18d9ce",
+   "role": "Makes the random draws the old cosmetic planet generation made, and throws them away.",
+   "how": "Same number and order of draws as before.",
+   "why": "Keeps the stations and fields that follow in the same places as in old saves.",
+   "change": "Never remove or reorder it, or every station moves."
+  },
+  "func _generate_system": {
+   "hash": "a126b06c9dd9",
+   "role": "Fills a generated system: planets, 1-3 stations by the owner's economies, and asteroid fields.",
+   "how": "First station is the empire's signature economy named after the system; the second rotates through STAPLES; a third is random. Pirates get one den.",
+   "why": "Every inhabited system has food, ore or fuel nearby, so trade chains work.",
+   "change": "Draws must stay in order (note the kept `rng.randi()`). Economy lists per empire are here."
+  },
+  "func _add_station": {
+   "hash": "41b05e323729",
+   "role": "Creates a station: id, name, economy, position, starting stock and owner.",
+   "how": "Id from the system's counter (never reused), base stock by whether its economy makes or uses each good, plus its trade goods if already planned.",
+   "why": "A counter, not a count, means a destroyed station's id never comes back to confuse saves.",
+   "change": "New station fields need defaults in `load_save_data`."
+  },
+  "func neighbors": {
+   "hash": "d46e47ee3828",
+   "role": "The systems linked to a system by gates.",
+   "how": "Builds a neighbour table from LINKS once, then returns a copy.",
+   "why": "Route searches ask thousands of times; the copy protects the table from callers.",
+   "change": "LINKS is static; if lanes could change in play, the cache would need clearing."
+  },
+  "var _nbrs": {
+   "hash": "40849cab2704",
+   "role": "The cached neighbour table.",
+   "change": "Built lazily by `neighbors`."
+  },
+  "func system": {
+   "hash": "7a3762d2afd6",
+   "role": "A system's runtime record, or {} if unknown.",
+   "how": "Lookup in `systems`.",
+   "why": "Callers can chain `.get` safely without checking.",
+   "change": "Returns the live dictionary: edits change the game."
+  },
+  "func owner_of": {
+   "hash": "5bf9da67909d",
+   "role": "Who owns a system (the home empire if unknown).",
+   "how": "Reads the system's `owner`.",
+   "why": "Ownership drives prices, wars, ships and who attacks you; it changes as systems are taken.",
+   "change": "Change ownership only through `_transfer`, which handles the stations."
+  },
+  "func empire_name": {
+   "hash": "09fe00af291a",
+   "role": "An empire's full name for the HUD and news.",
+   "how": "From EMPIRES, \"Independent\" if unknown.",
+   "why": "One place for names keeps every screen consistent.",
+   "change": "Names live in EMPIRES."
+  },
+  "func empire_color": {
+   "hash": "14850135ed1a",
+   "role": "An empire's map and UI colour.",
+   "how": "From EMPIRES, grey if unknown.",
+   "why": "Maps and labels colour by owner.",
+   "change": "Ship and station colours are EmpireKit's, not these."
+  },
+  "func _key": {
+   "hash": "0cd4992d1682",
+   "role": "The key for a pair of empires in `relations` and `war`.",
+   "how": "The two ids sorted and joined with \"|\".",
+   "why": "Sorting makes the pair the same both ways round.",
+   "change": "Saved data uses these keys - don't change the format."
+  },
+  "func relation": {
+   "hash": "5661ac7d92ed",
+   "role": "How two empires feel about each other, -100..100 (100 for itself).",
+   "how": "Reads `relations` by `_key`, 0 if unset.",
+   "why": "Drives wars, alliances, outposts and distress calls.",
+   "change": "Set through `_set_relation` so `war` stays in step."
+  },
+  "func _set_relation": {
+   "hash": "0bab2daaa281",
+   "role": "Sets two empires' relation and whether they are at war.",
+   "how": "Clamps the value; war at -50 or below, and always with the pirates.",
+   "why": "Keeping `war` in step here means it is never out of date.",
+   "change": "The -50 war line is here; `_diplomacy_tick` drifts relations across it."
+  },
+  "func state_of": {
+   "hash": "ba5e6a0bc4c6",
+   "role": "A system's current state (boom, famine...).",
+   "how": "Reads its `state`, \"none\" if unset.",
+   "why": "States change output, demand and pirates.",
+   "change": "State ids are the keys of STATES."
+  },
+  "func pirate_level": {
+   "hash": "53be6ead9e60",
+   "role": "How much pirate activity a system has (0..1 and up).",
+   "how": "The system's base level plus its state's extra.",
+   "why": "Read when spawning raiders and hijacking abstract traders.",
+   "change": "The Pirate Raids state adds to it in STATES."
+  },
+  "func supply_level": {
+   "hash": "8d9d7333a3df",
+   "role": "A market label for how much of a good a station has.",
+   "how": "Compares stock with 1.6 and 0.35 times the normal level (100, or 10 for alien alloy).",
+   "why": "Gives the player a quick read of supply.",
+   "change": "The normal levels match `price`'s; change them together."
+  },
+  "func at_war": {
+   "hash": "5d631890463d",
+   "role": "Whether two empires are at war.",
+   "how": "Pirates are at war with all, independents with none; otherwise `war` by key.",
+   "why": "Decides who shoots whom, routes, prices and border fights.",
+   "change": "Special cases for pirates and independents live here."
+  },
+  "func allied": {
+   "hash": "b3781976ed3d",
+   "role": "Whether two major powers are allies (40+ and at peace).",
+   "how": "Checks both are major, the relation and peace.",
+   "why": "Allies answer each other's distress calls (Fleets).",
+   "change": "The 40 threshold also governs outposts in `_generate_guests`."
+  },
+  "func is_hostile_to_player": {
+   "hash": "ea802b225dcd",
+   "role": "Whether an empire's ships attack you and its stations refuse you.",
+   "how": "Pirates always; others at `HOSTILE_REP` or lower.",
+   "why": "The single test the world and menus use for hostility.",
+   "change": "Tune the line with HOSTILE_REP."
+  },
+  "func standing": {
+   "hash": "38bdc7d23e85",
+   "role": "Your reputation tier with an empire (Hostile...Allied).",
+   "how": "The last tier in REP_TIERS whose threshold you've reached.",
+   "why": "Tiers set prices, bounties and whether markets are shared.",
+   "change": "Tiers are REP_TIERS; their names are keys elsewhere (REP_PRICES)."
+  },
+  "const REP_GAIN": {
+   "hash": "084f6a128187",
+   "role": "The fraction of any reputation gain that counts (losses count in full).",
+   "change": "Raising it makes standing easier to earn everywhere at once."
+  },
+  "func change_reputation": {
+   "hash": "8d7714ab69c1",
+   "role": "Changes your reputation with an empire, with news when you cross a tier.",
+   "how": "Scales gains by REP_GAIN, clamps, and if the tier changed bumps `knowledge` and posts a news line.",
+   "why": "Tier changes alter which markets are shared, hence the `knowledge` bump for TradeRoutes' caches.",
+   "change": "All reputation changes should come through here, so news and caches stay right."
+  },
+  "func _recover_reputation": {
+   "hash": "6f37506a99f0",
+   "role": "Lets a bad name fade back toward neutral over time.",
+   "how": "Adds REP_RECOVER per minute to every negative reputation, up to 0.",
+   "why": "Mistakes shouldn't lock you out forever.",
+   "change": "Called from `_process`; rate is REP_RECOVER."
+  },
+  "const DAMAGED": {
+   "hash": "03d88fb6eccf",
+   "role": "The health below which a station burns and offers only repair and defence missions.",
+   "change": "Read by missions and the world's fire effects; keep it below 100 and above 0."
+  },
+  "var destroyed_stations": {
+   "hash": "f04dd01da766",
+   "role": "Stations destroyed for good; and your market knowledge: stations visited and seen, and a counter that bumps when it grows.",
+   "change": "All saved. `knowledge` invalidates TradeRoutes' caches - bump it whenever what you know changes."
+  },
+  "func station_health": {
+   "hash": "eb26d1a882de",
+   "role": "A station's condition, 0..100.",
+   "how": "Its `health`, 100 if unset.",
+   "why": "Read by missions and the world.",
+   "change": "Changed by `damage_station` and `repair_station`."
+  },
+  "func damage_station": {
+   "hash": "0d05aad4418d",
+   "role": "Wears a station down (sieges by Fleets); at zero it is destroyed.",
+   "how": "Lowers health, never below 10 in the home system; posts news when it starts burning; calls `destroy_station` at 0.",
+   "why": "The story's stations must survive.",
+   "change": "The home system's floor is here."
+  },
+  "func repair_station": {
+   "hash": "3dcfde615de1",
+   "role": "Mends a station (repair missions).",
+   "how": "Raises health, clamped to 100.",
+   "why": "Lets the player save a burning station.",
+   "change": "Called by Missions."
+  },
+  "signal station_destroyed": {
+   "hash": "bc8b7f21169c",
+   "role": "Announces a station gone for good.",
+   "how": "Emitted by `destroy_station`.",
+   "why": "Meant for the world to remove its node; nothing connects to it in the current code.",
+   "change": "Connect to it if a scene needs to react; the id is already gone from `stations` when it fires."
+  },
+  "func destroy_station": {
+   "hash": "ce0c829d1532",
+   "role": "Removes a station for good.",
+   "how": "Posts news, removes it from its system and `stations`, drops its prices from the averages, records it, rehomes its traders and emits `station_destroyed`.",
+   "why": "Every reference to the station must go, or traders and price averages break.",
+   "change": "Anything else that keys by station id (missions, People) must handle a missing station."
+  },
+  "func _rehome_traders": {
+   "hash": "9d52a971cca3",
+   "role": "Sends traders based at or heading to a destroyed station elsewhere; docked abstract ones are lost.",
+   "how": "Picks another station in the same system if any, else anywhere.",
+   "why": "Without it traders would point at a station that no longer exists.",
+   "change": "Live traders (flown in your system) are kept and rehomed."
+  },
+  "func visit_station": {
+   "hash": "c435cdaf98e2",
+   "role": "Records that you docked at a station.",
+   "how": "Marks it visited and seen, bumps `knowledge`.",
+   "why": "Visited markets are known well enough to trade from.",
+   "change": "Called on docking."
+  },
+  "func see_station": {
+   "hash": "d78dd0d61abb",
+   "role": "Records that a station came within sensor range.",
+   "how": "Marks it seen and bumps `knowledge`.",
+   "why": "Seen stations show on maps and in hints.",
+   "change": "Called by the world's sensors."
+  },
+  "func shares_market": {
+   "hash": "b38cebad485e",
+   "role": "Whether a station's owner shares its prices with you (Friendly or better).",
+   "how": "Checks your standing with its owner.",
+   "why": "Good standing is rewarded with market knowledge.",
+   "change": "The tiers listed here decide it."
+  },
+  "func knows_market": {
+   "hash": "ca7f43e94b9a",
+   "role": "Whether you know a station's prices well enough to plan trades from it.",
+   "how": "Visited, or its owner shares markets.",
+   "why": "Trade routes only use markets you know.",
+   "change": "Used by TradeRoutes and the market."
+  },
+  "func knows_station": {
+   "hash": "ac7219d57fa2",
+   "role": "Whether you know a station exists.",
+   "how": "Seen, visited, or shared.",
+   "why": "Maps hide stations you don't know.",
+   "change": "Used by maps."
+  },
+  "func station_owner": {
+   "hash": "91247d497841",
+   "role": "Who runs a station (an outpost's empire, not always the system's owner).",
+   "how": "The station's `empire`, falling back to the system's owner.",
+   "why": "Prices, reputation and hostility follow the station's own empire.",
+   "change": "Use this, not `owner_of`, for anything about a station."
+  },
+  "func station_presence": {
+   "hash": "b09878ce7aa3",
+   "role": "What a foreign station is in its system: independent, an ally's outpost or an enemy's forward base.",
+   "how": "Compares its owner with the system's, and checks war.",
+   "why": "Forward bases undermine a system's control; labels tell the player.",
+   "change": "Its words are shown via `presence_label`."
+  },
+  "func presence_label": {
+   "hash": "439ac7ac8d58",
+   "role": "The display words for a station presence.",
+   "how": "A small lookup.",
+   "why": "Keeps the wording in one place.",
+   "change": "Add a label for any new presence kind."
+  },
+  "var price_cache": {
+   "hash": "a948868b8d40",
+   "role": "Every station's current prices (buy, sell, stock, raw price per good), and running totals of sell prices per good for the galactic average.",
+   "change": "Kept up by `cache_prices` and `_uncache`; never edit by hand or the averages drift."
+  },
+  "func cache_prices": {
+   "hash": "c89e12fcfa7b",
+   "role": "Works out and stores every price at a station, and keeps the galactic averages up to date.",
+   "how": "The same sum as `price` for each good, with the per-station parts worked out once; the averages move by the difference from the old row, and goods dropped are taken out.",
+   "why": "It runs for every station every tick; reading prices elsewhere is then free, and averages no longer cost 12 ms a second.",
+   "change": "Keep the formula identical to `price`'s. Row index 3 is the raw price `_note_prices` uses."
+  },
+  "func _uncache": {
+   "hash": "ff7376f33475",
+   "role": "Drops a station's prices and its share of the averages.",
+   "how": "Subtracts its old sell prices and counts, then erases the row.",
+   "why": "A destroyed station must not linger in the averages.",
+   "change": "Call it whenever a station leaves."
+  },
+  "func average_sell": {
+   "hash": "248238989143",
+   "role": "The galactic average sell price of a good.",
+   "how": "Running total over count.",
+   "why": "Used for hints and value estimates without summing every station.",
+   "change": "0 when nobody deals in it."
+  },
+  "func price": {
+   "hash": "099728e45aa4",
+   "role": "A good's price at a station right now, before buy/sell margins.",
+   "how": "Base value times a factor from stock (0.4..2.4), your recent trades' impact, a war premium on war goods, and the system state's demand.",
+   "why": "Prices follow supply, so hauling where goods are short pays.",
+   "change": "Keep it identical to `cache_prices`; the stock normal levels are shared with `supply_level`."
+  },
+  "func buy_price": {
+   "hash": "3dcac1aecd02",
+   "role": "What you pay for a unit at a station.",
+   "how": "`price` plus 8% margin, times your standing's multiplier.",
+   "why": "The spread stops buying and selling at one station from paying.",
+   "change": "Margins match `cache_prices`."
+  },
+  "func sell_price": {
+   "hash": "c94913494d15",
+   "role": "What you get for a unit at a station.",
+   "how": "`price` less 8%, times your standing's multiplier.",
+   "why": "As `buy_price`.",
+   "change": "Margins match `cache_prices`."
+  },
+  "func rep_prices": {
+   "hash": "c6935755e46d",
+   "role": "Your standing's buy and sell multipliers at a station.",
+   "how": "Looks up REP_PRICES by your tier with its owner.",
+   "why": "Good standing pays.",
+   "change": "Values in REP_PRICES."
+  },
+  "func bounty_bonus": {
+   "hash": "d9b7ca46d339",
+   "role": "Your standing's pirate bounty multiplier with an empire.",
+   "how": "Looks up REP_BOUNTY.",
+   "why": "Rewards friends of the system's owner.",
+   "change": "Values in REP_BOUNTY."
+  },
+  "func trend": {
+   "hash": "984f26cfe771",
+   "role": "Whether a good's price is rising, falling or flat at a station.",
+   "how": "Compares now with the station's `last` price, with a 1% dead band.",
+   "why": "The market shows arrows to guide trading.",
+   "change": "`last` is set by `_note_prices` each tick."
+  },
+  "func _empire_at_war": {
+   "hash": "78f95fc08ab2",
+   "role": "Whether an empire is at war with any major power.",
+   "how": "Checks each major.",
+   "why": "Wartime raises war-goods prices and demand.",
+   "change": "Pirates don't count here (always at war)."
+  },
+  "func find_route": {
+   "hash": "d036f9583936",
+   "role": "The shortest gate route between two systems, optionally avoiding an empire's enemies and pirates.",
+   "how": "Breadth-first search over `neighbors`.",
+   "why": "Traders and NPC fleets plan with it; avoiding enemies keeps them out of war zones.",
+   "change": "The destination itself is never skipped. Uses the full map, not your knowledge."
+  },
+  "func has_been": {
+   "hash": "a50cc7d02255",
+   "role": "Whether you've been in a system.",
+   "how": "Checks `been`.",
+   "why": "The galaxy map's fog.",
+   "change": "Set via `current_system`."
+  },
+  "func is_known": {
+   "hash": "c6c5a4a7e851",
+   "role": "Whether a system shows on the galaxy map (been, or next to one you've been to).",
+   "how": "Checks `been` and its neighbours.",
+   "why": "Gates name their destinations, so neighbours appear as uncharted stubs.",
+   "change": "Map visibility rules live here."
+  },
+  "func find_known_route": {
+   "hash": "908477ac16ee",
+   "role": "The shortest route through systems you've been in (the map's course planner).",
+   "how": "Breadth-first, not passing through unvisited systems; the end may be unvisited.",
+   "why": "You can only plot along lanes you know.",
+   "change": "`follow_route` falls back to `find_route` when this fails."
+  },
+  "func follow_route": {
+   "hash": "260ad0d32b65",
+   "role": "Moves your planned route on when you arrive in a system.",
+   "how": "Trims the route to start here, or re-plans to its end if you strayed; clears it when done.",
+   "why": "The HUD's route guidance stays right however you travel.",
+   "change": "Called from the `current_system` setter."
+  },
+  "func station_by_name": {
+   "hash": "0973dbe4ea14",
+   "role": "A station record in a system, by its name.",
+   "how": "Scans the system's stations.",
+   "why": "Quests and hand-made content name stations, not ids.",
+   "change": "Returns {} if not found."
+  },
+  "func _plan_goods": {
+   "hash": "07e63d31dded",
+   "role": "Works out how fast each economy makes and uses TradeGoods' 126 goods in this galaxy.",
+   "how": "Counts stations per economy; each maker makes a good at a rate falling with its value (cheap goods flow faster); users together use 80% of what makers make.",
+   "why": "Rates depend on how many makers and users exist, so the galaxy always has a surplus to trade and no good runs dry by design.",
+   "change": "Run after stations exist (new game, load). The 80% and the value curve are the knobs; who makes and uses what is TradeGoods.MAKES/USES."
+  },
+  "func makes": {
+   "hash": "296a81e8a49b",
+   "role": "Whether an economy makes a good (base or trade good).",
+   "how": "Checks ECONOMIES and `_econ_goods`.",
+   "why": "The market page labels goods a station makes.",
+   "change": "Keep in step with `uses`."
+  },
+  "func uses": {
+   "hash": "9fdbba84f4ed",
+   "role": "Whether an economy uses a good.",
+   "how": "Checks ECONOMIES and `_econ_goods`.",
+   "why": "Traders add a supply premium for goods their destination uses and lacks.",
+   "change": "Keep in step with `makes`."
+  },
+  "func _stock_goods": {
+   "hash": "a084f75f3809",
+   "role": "Adds the trade goods a station's economy makes or uses to its stock, if missing.",
+   "how": "Well stocked (around 160) where made, some (around 60) where used, with some randomness.",
+   "why": "Also runs on load so saves from before the 126 goods gain them.",
+   "change": "Never overwrites existing stock, so it is safe to call again."
+  },
+  "func _process": {
+   "hash": "3e7d144b12ff",
+   "role": "The simulation's heartbeat: the clock, economy ticks, traders, diplomacy, states, the control cycle and trader spawns.",
+   "how": "Every TICK queues all stations and works through them evenly over the tick (at most ECO_PER_FRAME a frame, by time); traders advance in slices; the slower systems run on randomised timers.",
+   "why": "Running every station at once was a 2-3 ms frame every few seconds; spreading by time keeps every frame light.",
+   "change": "Does nothing until `active`. New periodic work should get its own timer and be paced, never run all at once."
+  },
+  "const ECO_PER_FRAME": {
+   "hash": "a0e161c7b5cd",
+   "role": "The most stations whose economy may tick in one frame.",
+   "change": "About 0.2 ms a station; raising it risks frame spikes, lowering it lets the queue lag on slow machines."
+  },
+  "var _eco_queue": {
+   "hash": "074933f9f98d",
+   "role": "The economy round in progress: stations still to tick, how many in the round, and how many are due by elapsed time.",
+   "change": "Internal to `_process`; the accumulator is capped so no backlog builds."
+  },
+  "func _economy_tick": {
+   "hash": "47c1c0e96164",
+   "role": "Ticks every station's economy at once.",
+   "how": "Calls `_economy_tick_station` for each.",
+   "why": "Used by the synchronous new game's warm-up; play uses the spread-out queue.",
+   "change": "Keep for tests and tools."
+  },
+  "func _economy_tick_station": {
+   "hash": "49310387c458",
+   "role": "One station's economy for one tick: production, consumption, and drift of other goods.",
+   "how": "Notes last prices, fades your market impact, scales output by how well its inputs are stocked (starved stations also use less), adds production and removes consumption (more at war, by state), applies state demand, and lets unrelated goods drift to normal.",
+   "why": "Input-dependent output makes production chains: traders must keep inputs flowing or the station slows rather than collapsing to empty.",
+   "change": "The caps (320, 30 for alien alloy), the input level (40) and the drift rate are the knobs. Keep `TICK * RATE` scaling so a different tick gives the same rates per second."
+  },
+  "const TRADER_TYPES": {
+   "hash": "806b5873d0cd",
+   "role": "Civil trader roles and their odds, role names from old saves, and the ships' names.",
+   "change": "Roles must be ones ShipDesigns.pick understands; OLD_ROLES maps old save names on load."
+  },
+  "func spawn_trader": {
+   "hash": "4beb048f7afc",
+   "role": "A new trader at a given station (People: a captain's own ship).",
+   "how": "Calls `_spawn_trader` if the station exists.",
+   "why": "Safe entry point for other systems.",
+   "change": "Returns {} for an unknown station."
+  },
+  "func _spawn_trader": {
+   "hash": "8bdca9ba9727",
+   "role": "Creates an abstract trader record at a station (random non-pirate one if none given).",
+   "how": "Picks a role by odds, the station owner's ship design, a name, credits and capacity, and docks it with a random wait.",
+   "why": "Traders fly their empire's own designs, so the 3D ships match their owner.",
+   "change": "New trader fields need defaults in `load_save_data` for old saves."
+  },
+  "const TRADER_SLICES": {
+   "hash": "7e4bc5a147c8",
+   "role": "How the abstract traders are paced: at most a quarter of them a frame, all of them every half second.",
+   "change": "Larger `TRADER_ROUND` costs less per frame but moves traders in bigger steps."
+  },
+  "var _trader_ids": {
+   "hash": "20ed54afca17",
+   "role": "The round robin's state: this round's trader order, the cursor, and each trader's last update time.",
+   "change": "Internal to `_advance_traders`; stale ids are pruned there."
+  },
+  "func _advance_traders": {
+   "hash": "15435da7155e",
+   "role": "Moves the traders not flown by the game along their routes, a slice a frame.",
+   "how": "Round robin over trader ids; each moves by the galaxy time since its own last turn (capped at 10 s); docked ones count down and at most one departs a frame; travellers advance along their leg, risk hijack, and finish legs.",
+   "why": "Doing all 200 every frame was the costliest script in a frame; per-trader time keeps movement correct however the slices fall.",
+   "change": "Live traders (flown in your system) are skipped - the world reports their arrivals."
+  },
+  "func arrive_live": {
+   "hash": "0bd3e101422d",
+   "role": "A trader flown by the game has landed on its station's lift.",
+   "how": "Clears its legs and runs `_arrive` (sells cargo), keeping it live.",
+   "why": "Keeps the abstract record in step with what you saw happen.",
+   "change": "Called by CosmosNpcShip."
+  },
+  "func depart_live": {
+   "hash": "281b225c766d",
+   "role": "A flown trader's wait is over: plan its next run.",
+   "how": "Runs `_depart` if it is docked, keeping it live.",
+   "why": "The world then flies the new legs.",
+   "change": "Called by CosmosNpcShip."
+  },
+  "func leg_done": {
+   "hash": "834f82eb4c37",
+   "role": "A trader finished its current leg (abstractly, or its ship reached the gate or station).",
+   "how": "Pops the leg; if none left it arrives, otherwise it has jumped into the next system, emitting `trader_appeared` if that is yours.",
+   "why": "`from_sys` remembers which gate it entered by, so its ship appears there.",
+   "change": "Called by the world (cw_traffic, cw_ship) and `_advance_traders`."
+  },
+  "func _arrive": {
+   "hash": "3fc9d40c1a0c",
+   "role": "A trader docks: sells everything aboard and waits a while.",
+   "how": "Moves it to its destination station, adds its cargo to the stock, pays it, keeps at least 300 credits, sets a wait.",
+   "why": "This is how goods actually move between stations; the credit floor stops traders going broke.",
+   "change": "People.mark tells People its crew moved."
+  },
+  "func _depart": {
+   "hash": "2534bb6afeb6",
+   "role": "A trader leaves: buys a cargo by its plan and sets its legs through the gates.",
+   "how": "Plans with `_plan_trade`, buys up to its capacity (and 40% of stock), routes avoiding enemies, and builds legs station -> gate -> ... -> station.",
+   "why": "Legs in system coordinates let the world fly a live trader along the same path.",
+   "change": "A trader whose station is gone is dropped here (old saves). Emits `trader_appeared` if it departs in your system."
+  },
+  "func _plan_trade": {
+   "hash": "4199a7801c31",
+   "role": "Picks a trader's best run from its station: which good to buy and where to sell it.",
+   "how": "Reads cached prices; for each good here and each station in this and neighbouring friendly systems, scores profit (plus a premium where the destination needs it) times quantity over travel time, with some randomness. Explorers wander; miners only carry ore.",
+   "why": "Using the price cache made this cheap (it was up to 14 ms); the need premium keeps cheap staples like food flowing.",
+   "change": "Balance with NEED_PREMIUM, NEED_FLAT and the travel estimate. Only one departure runs per frame - keep it that way."
+  },
+  "func _hijack_abstract": {
+   "hash": "a8f9e53a7e24",
+   "role": "Pirates steal part of an abstract trader's cargo.",
+   "how": "Takes 50-100% of each good and posts the news (loud only near you).",
+   "why": "Pirates disrupt supply away from you too, so prices react to danger.",
+   "change": "Odds are in `_advance_traders` (pirate level times 0.0011 a second)."
+  },
+  "func trader_destroyed": {
+   "hash": "acd277c81782",
+   "role": "Removes a trader whose ship was destroyed.",
+   "how": "Erases its record.",
+   "why": "Not called by the current code: cw_traffic.gd erases from `traders` itself.",
+   "change": "Use it (or remove it) if you touch trader deaths."
+  },
+  "func release_live": {
+   "hash": "1fe936041ec9",
+   "role": "Hands a flown trader back to the simulation, at its progress along its leg.",
+   "how": "Clears `live` and sets `t` from how far its ship was from the leg's end.",
+   "why": "Not called by the current code: cw_traffic.gd clears `live` itself, without the position.",
+   "change": "Calling it from cw_traffic on leaving a system would keep traders' progress exact."
+  },
+  "func traders_in": {
+   "hash": "cb89dc7dc195",
+   "role": "Traders travelling inside a system.",
+   "how": "Filters the records by state, system and legs.",
+   "why": "Meant for spawning their ships; the 3D game currently scans `traders` directly.",
+   "change": "No callers today."
+  },
+  "func leg_position": {
+   "hash": "6a8342be81dc",
+   "role": "Where a trader is along its current leg.",
+   "how": "Lerps the leg's ends by `t`.",
+   "why": "For placing a trader's ship; unused by the current 3D code.",
+   "change": "Positions are system map units."
+  },
+  "func leg_target": {
+   "hash": "382a7fc96a97",
+   "role": "Where a trader's current leg ends.",
+   "how": "The leg's `to`.",
+   "why": "For steering its ship; unused by the current 3D code.",
+   "change": "Positions are system map units."
+  },
+  "func _diplomacy_tick": {
+   "hash": "a09b5147ca3a",
+   "role": "Every minute or two, two empires' relations drift; wars start and end; border battles; outposts; reputations recover.",
+   "how": "Random drift (wars tire, +6), news on war or peace, a 35% chance of a border battle per warring pair, then `_guests_tick`, reputation recovery by elapsed minutes, and `politics_changed`.",
+   "why": "Keeps the galaxy's politics moving without scripting.",
+   "change": "Drift range and the peace floor (-35) are here; the war line is in `_set_relation`."
+  },
+  "var _diplo_last": {
+   "hash": "398c177fae00",
+   "role": "When diplomacy last ran (for reputation recovery), and the stations added in play, to rebuild them on load.",
+   "change": "`added_stations` is saved; every station added in play must be recorded here or it vanishes on load."
+  },
+  "func _guests_tick": {
+   "hash": "2d838b1ff70d",
+   "role": "Foreign stations come and go with politics: unwelcome outposts go independent; a neighbour may open an outpost (ally) or a forward base (enemy).",
+   "how": "Checks every foreign station's welcome, then 30% of the time picks a random system and lets the first eligible bordering empire add a station, recorded in `added_stations`.",
+   "why": "Forward bases undermine control, so wars can take systems from inside.",
+   "change": "Thresholds (20 to stay, 40 to be allowed in) and odds are here."
+  },
+  "func _transfer": {
+   "hash": "f5e5c1480b1c",
+   "role": "A system changes hands: the old owner's stations there become the new owner's.",
+   "how": "Re-owns each station run by the loser.",
+   "why": "Other guests (independents, third parties) stay as they were.",
+   "change": "Change ownership through this plus the system's `owner`."
+  },
+  "func _border_battle": {
+   "hash": "1e83c37d1540",
+   "role": "A war moves a border: a defender's system next to the attacker may be captured.",
+   "how": "Picks a random side to attack and a bordering system (never home); capitals hold 75% of the time; otherwise the system and stations transfer.",
+   "why": "Wars visibly change the map.",
+   "change": "The capitals are named by id here - update the list if story capitals change."
+  },
+  "func _states_tick": {
+   "hash": "e3b8aae4f515",
+   "role": "Systems drift in and out of states (boom, famine, outbreak, raids...).",
+   "how": "Twice: a random system with a state ends it; one without gets a random state (pirates get fewer kinds). News is loud near you.",
+   "why": "States create trade opportunities and missions.",
+   "change": "State ids and effects are in STATES."
+  },
+  "func pirate_bounty": {
+   "hash": "e6268b32cd5a",
+   "role": "The bounty for a pirate ship by its hull and shields.",
+   "how": "Points times BOUNTY_PER_POINT plus BOUNTY_BASE.",
+   "why": "Tougher pirates pay more. No caller in the current code.",
+   "change": "Bonuses (raids, reputation) are applied by the caller."
+  },
+  "func _control_cycle": {
+   "hash": "83fb0654cb7b",
+   "role": "Every CYCLE seconds, systems undermined by enemies lose control and may change hands.",
+   "how": "Enemy neighbours and forward bases add undermining; control regains 8 and loses the strongest enemy's total; at zero the strongest takes it (control back to 35).",
+   "why": "A slower, steadier way for wars to move borders than battles alone.",
+   "change": "Rates are the random ranges here; undermining resets each cycle and isn't saved."
+  },
+  "func _post": {
+   "hash": "6ae1e0dd6e0c",
+   "role": "Adds a news line and broadcasts it (unless quiet).",
+   "how": "Pushes to the front of `news` (60 kept) and emits `news_posted`.",
+   "why": "One place for all news, with kinds (news, danger, good, quiet) for colouring.",
+   "change": "The save keeps the newest 30."
+  },
+  "func player_buy": {
+   "hash": "9d6a98225c2c",
+   "role": "You buy goods at a station.",
+   "how": "Limited by stock and hold room; each unit is priced afresh and pushes the price up; reputation rises with spending; prices recached.",
+   "why": "Per-unit pricing means a big buy costs more, as the market reacts.",
+   "change": "Called by the market page; `data` is PlayerData."
+  },
+  "func player_sell": {
+   "hash": "dcb00774a4f8",
+   "role": "You sell goods at a station.",
+   "how": "Each unit priced afresh, pushes the price down and adds stock; credits and reputation added; prices recached.",
+   "why": "Flooding a market pays less.",
+   "change": "Keep symmetric with `player_buy`."
+  },
+  "func _push_price": {
+   "hash": "11f2cc11beee",
+   "role": "Records one unit you traded in the station's price impact.",
+   "how": "Adds or subtracts PLAYER_IMPACT, up to twice as hard on scarce goods.",
+   "why": "The impact fades each tick, so spreading hauls out pays.",
+   "change": "Knobs are PLAYER_IMPACT, IMPACT_SCARCE, IMPACT_DECAY."
+  },
+  "func cargo_used": {
+   "hash": "9835c368017a",
+   "role": "Slots taken in your hold.",
+   "how": "Inventory.slots_used of your items.",
+   "why": "Market and PlayerData read it.",
+   "change": "Capacity is Shipyard's."
+  },
+  "func fog": {
+   "hash": "77f504b450a3",
+   "role": "A system's fog of war (the current one by default), made on first use.",
+   "how": "A FogOfWar grid of FOG_CELL cells over FOG_EXTENT, filled for old saves (`_all_seen`), loaded from `explored`.",
+   "why": "Lazily made, so only visited systems cost memory.",
+   "change": "Grid size must match saved data."
+  },
+  "func reveal": {
+   "hash": "e744f53be714",
+   "role": "Your sensors sweep round a position in the current system.",
+   "how": "Reveals the fog within the radius.",
+   "why": "The system map shows only what you have swept.",
+   "change": "Default radius is SENSOR_RANGE."
+  },
+  "func explored_at": {
+   "hash": "ff77cc7bff34",
+   "role": "Whether a point in the current system is explored.",
+   "how": "Asks the fog.",
+   "why": "The system map hides the rest.",
+   "change": "Current system only."
+  },
+  "func chart_system": {
+   "hash": "7dd1c0a13581",
+   "role": "You scanned a system's navigation beacon: it is charted, its report kept, its stations known.",
+   "how": "Marks charted, stores the report, sees every station, and returns whether this visit gives a new report (one per jump count).",
+   "why": "Charting doesn't lift the fog, but tells you what's there.",
+   "change": "Called by NavBeacon."
+  },
+  "func planet_fog": {
+   "hash": "cc3ee6ee9ebb",
+   "role": "A planet's fog of war, made on first use.",
+   "how": "A PlanetFog loaded from `planet_explored`.",
+   "why": "The planet map shows only ground you've seen.",
+   "change": "Keyed by planet id."
+  },
+  "func reveal_planet": {
+   "hash": "c2668dc60fb6",
+   "role": "You see the ground round a direction on a planet.",
+   "how": "Reveals the planet fog within an angle.",
+   "why": "Walking or flying low maps the world.",
+   "change": "Called by CosmosMapMirror."
+  },
+  "func know_planet": {
+   "hash": "b21839f0b6d2",
+   "role": "Marks a world as known (been on or seen near).",
+   "how": "Sets `planets_known`.",
+   "why": "The solar map shows known worlds wherever their orbits take them.",
+   "change": "Saved."
+  },
+  "func knows_planet": {
+   "hash": "cd067c4b8e91",
+   "role": "Whether a world is known.",
+   "how": "Checks `planets_known`.",
+   "why": "For the solar map.",
+   "change": "Pairs with `know_planet`."
+  },
+  "func planet_seen": {
+   "hash": "75c2d16bb6e4",
+   "role": "Whether ground in a direction on a planet has been seen.",
+   "how": "Asks the planet fog.",
+   "why": "For the planet map.",
+   "change": "Pairs with `reveal_planet`."
+  },
+  "func visit_town": {
+   "hash": "15f693fb36e0",
+   "role": "Records you've been in a town.",
+   "how": "Sets a \"planet:town\" key.",
+   "why": "The map then shows the town's plan.",
+   "change": "Town names must be stable per planet."
+  },
+  "func town_visited": {
+   "hash": "cae18660fcd4",
+   "role": "Whether you've been in a town.",
+   "how": "Checks the key.",
+   "why": "For the planet map.",
+   "change": "Pairs with `visit_town`."
+  },
+  "func _planet_explored_data": {
+   "hash": "99f2bcd2e3e3",
+   "role": "Every planet's fog, ready to save.",
+   "how": "The saved strings, updated with each live fog's save.",
+   "why": "Fogs never opened this session keep their saved data.",
+   "change": "Mirrors `_explored_data`."
+  },
+  "func _explored_data": {
+   "hash": "ef8d88554a92",
+   "role": "Every system's fog, ready to save.",
+   "how": "The saved strings, updated with each live fog's save.",
+   "why": "Same as for planets.",
+   "change": "Mirrors `_planet_explored_data`."
+  },
+  "func signals_in": {
+   "hash": "56c03eed790b",
+   "role": "A system's signal sources for the current epoch, plus ones you've located but not finished.",
+   "how": "When the epoch changes, keeps up to 12 located, unfinished ones and adds SignalSites.generate's new set.",
+   "why": "Signals refresh over time but don't vanish from under you mid-task.",
+   "change": "EPOCH is SignalSites'; the 12 cap is here."
+  },
+  "func get_save_data": {
+   "hash": "e093fc696eef",
+   "role": "The galaxy's state for the save file.",
+   "how": "Only what differs from a fresh galaxy: stocks, impacts, owners, states, traders, relations, reputation, news, added and destroyed stations, health, fogs, knowledge, signals, control, plus Fleets and People.",
+   "why": "Generation is deterministic, so the save stores deltas; trader waits are rounded so they survive JSON exactly.",
+   "change": "Every new piece of state goes here and in `load_save_data`."
+  },
+  "func load_save_data": {
+   "hash": "9a05f568ae94",
+   "role": "Restores the galaxy from a save.",
+   "how": "Makes a fresh galaxy with `new_game`, then overlays the save: added stations in order, relations, fogs, stocks, owners, traders (old roles and types mapped), destroyed stations removed and traders rehomed, knowledge; then re-plans goods and recaches prices.",
+   "why": "Rebuilding then overlaying means old saves gain new content (goods, fields) with defaults.",
+   "change": "Read every key with `.get` and a default so old saves load. Order matters: added stations before stocks, destroyed after."
+  }
+ }
+}

@@ -1,0 +1,215 @@
+{
+ "file": {
+  "role": "The look of a sea world's life: every plant, coral, boulder and animal under the water, made as mesh arrays from the world's seed and palette. CosmosUnderwater calls it on a worker, then scatters, schools and steers what it returns; Morpheas shows it as the \"Sea life\" entry.",
+  "principles": "- Pure looks: one call (`design_of`) returns data - mesh arrays and numbers - and no nodes, so it runs safely on a worker.\n- Deterministic: one seeded RNG drawn in a fixed order, so the same world always grows the same sea.\n- Every mesh is made with `Kit` in one vertex format (colour, UV.x suppleness or part, UV.y height, UV2.x height) that the two shaders animate - no bones, no per-frame CPU work.",
+  "change": "- Tune a plant's numbers (density, depth band, size) in its `_kind` line in `design_of`; tune its shape in its `_kelp`, `_coral_fan`... function.\n- A new plant: write its mesh function, add a `_kind` line; CosmosUnderwater scatters every entry of `plants` by itself.\n- The order of `rng` draws decides every world's sea: adding a draw early changes all of them (fine, but expect it).\n- See it in Morpheas (Talos > Morpheas, \"Sea life\", one kind or all) and edit live."
+ },
+ "blocks": {
+  "const PLANTS": {
+   "hash": "639cd0537cd3",
+   "role": "The shaders the meshes are drawn with (swaying plants, swimming animals, rocks) and the scatter's two distances: `CELL`, the size of a scatter cube, and `RANGE`, how far round the eye the floor is filled.",
+   "change": "CosmosUnderwater reads `CELL` and `RANGE` from here. A bigger `RANGE` fills further but costs instances; the murk hides the edge, so raise the fog with it."
+  },
+  "func build": {
+   "hash": "1a6696546932",
+   "role": "Morpheas's entry point: makes a sea's life from a seed and a stand-in planet.",
+   "how": "Passes `params[\"shape\"]` and the seed on to `design_of`.",
+   "why": "Every look file has one `build(seed, params)` so Morpheas can call any of them the same way.",
+   "change": "Leave it a one-liner; change `design_of` instead."
+  },
+  "func design_of": {
+   "hash": "2c48e869e917",
+   "role": "Designs a whole sea world's life: seven plant kinds with their scatter rules, three fish, a ray, an eel, a jellyfish, the boulders' density and tone.",
+   "how": "Seeds one RNG from the world's seed, takes leaf and sand colours from the planet's look, builds each mesh's arrays and packs them into a dictionary with the numbers CosmosUnderwater scatters by.",
+   "why": "Runs on a worker when you reach a sea world, so building dozens of meshes never stalls a frame; the dictionary is everything the scene needs.",
+   "change": "The `_kind` columns are listed in the comment above them. Keep fish at three (CosmosUnderwater indexes meshes as plants, then fish, then ray, eel, jelly)."
+  },
+  "func _kind": {
+   "hash": "05c4cada3af7",
+   "role": "Packs one plant kind's mesh and scatter rules into a dictionary.",
+   "how": "Names each argument: density per m², patchiness, plants per cluster, cluster spread, depth band, size range, height, how solid, and `near` - the distance it's drawn to.",
+   "why": "CosmosUnderwater's `cell` reads these names; one helper keeps every kind's dictionary the same shape.",
+   "change": "A new rule means a new key here and a reader in CosmosUnderwater.cell. `solid` > 0 makes the walker bump into it; small kinds get a short `near` since the murk hides them."
+  },
+  "func _vivid": {
+   "hash": "243502f40ed3",
+   "role": "Picks a reef colour: red, orange, yellow, blue, purple or pink.",
+   "how": "Chooses one of a list of hues, jitters it slightly and gives it strong saturation and brightness.",
+   "why": "Corals and sponges look right only in reef colours; a random hue gives muddy greens.",
+   "change": "Edit the `hues` list to change the palette reefs can have."
+  },
+  "var _rock": {
+   "hash": "5b9396c68703",
+   "role": "The one boulder mesh, made once and shared by every sea world.",
+   "change": "Cleared only by restarting (or live reload); `rock_mesh` builds it on first use."
+  },
+  "func rock_mesh": {
+   "hash": "c75a8724d0d1",
+   "role": "Gives the sea floor's boulder: a lumpy, slightly squashed ball.",
+   "how": "Takes a low-poly sphere, pushes each vertex out by 3D noise, flattens it a little and recomputes normals; caches it in `_rock`.",
+   "why": "Hundreds of boulders are drawn at once in the murk, so it has fewer faces than land rocks and is built only once.",
+   "change": "Raise `radial_segments`/`rings` for smoother rocks (costs triangles per boulder); the noise strength 0.35 sets how lumpy."
+  },
+  "func life_material": {
+   "hash": "ac079bbfa9fe",
+   "role": "Makes the material an animal is drawn with: fish school, ray, eel or jellyfish.",
+   "how": "A ShaderMaterial on underwater_life.gdshader with `kind` (0 school, 1 ray, 2 eel, 3 jelly), body `size` and school `spread`.",
+   "why": "The swimming is done in the shader, so one MultiMesh of fish moves without any per-fish CPU work.",
+   "change": "A new kind of animal needs a new `kind` branch in underwater_life.gdshader as well as here."
+  },
+  "class Kit": {
+   "hash": "a7970d117cda",
+   "role": "The small mesh builder every sea thing is made with.",
+   "how": "Wraps a SurfaceTool, writing every vertex with its colour, UV.x = `flex`, UV.y = height up the thing and UV2.x = its height `h`; offers triangle, quad, tube, ribbon and lump.",
+   "why": "Both shaders read exactly these channels to sway plants and move animals; one builder keeps every mesh in that format.",
+   "change": "Set `flex` before adding parts that should sway (1) or stay stiff (0). If you change the channels, change both shaders too."
+  },
+  "Kit.func _init": {
+   "hash": "4981ade04277",
+   "role": "Starts a mesh of a given height.",
+   "how": "Stores `h` and begins a triangle list.",
+   "why": "`h` turns heights into 0..1 for the shader's sway.",
+   "change": "Pass the thing's real height, or the sway bends the wrong part."
+  },
+  "Kit.func v": {
+   "hash": "a29e0ba0eef5",
+   "role": "Adds one vertex in the shared format.",
+   "how": "Sets colour, UV (flex, height fraction) and UV2 (height), then the position.",
+   "why": "This is the one place the vertex format is defined.",
+   "change": "Change the format here and in both shaders together."
+  },
+  "Kit.func tri": {
+   "hash": "77eae103dae4",
+   "role": "Adds a triangle facing a given way.",
+   "how": "Checks the winding against `out` and swaps two corners if needed, so the front faces outward.",
+   "why": "Callers don't have to get the winding right by hand; wrong winding shows as missing or black faces.",
+   "change": "Give a sensible `out` (away from the centre); the rest is automatic."
+  },
+  "Kit.func quad": {
+   "hash": "fefacb4fc6f8",
+   "role": "Adds a four-cornered face as two triangles.",
+   "how": "Calls `tri` twice, colouring corner `a` and `d` with `ca`, `b` and `c` with `cb`.",
+   "why": "A shortcut for fins and strips.",
+   "change": "Corners go round in order a, b, c, d."
+  },
+  "Kit.func tube": {
+   "hash": "a4955f010917",
+   "role": "Adds a tapered tube between two points: stems, branches, spines, sponges.",
+   "how": "Builds a frame round the axis and joins `n` sides from radius `ra` to `rb`; the ends stay open.",
+   "why": "Most of the sea's shapes are tubes; open ends save triangles nobody sees.",
+   "change": "Keep `n` small (3-7) - these are repeated thousands of times in the scatter."
+  },
+  "Kit.func ribbon": {
+   "hash": "44d0030c18aa",
+   "role": "Adds a flat strip along a path: kelp blades, sea grass, tentacles.",
+   "how": "For each step it makes two triangles `w[i]` wide across `side`, shading from `ca` to `cb`.",
+   "why": "Thin, light shapes that sway well and are drawn from both sides by the shader.",
+   "change": "`pts` and `w` must have the same length."
+  },
+  "Kit.func lump": {
+   "hash": "beba8a489043",
+   "role": "Adds a bumpy ball (or half ball): holdfasts, brain corals, urchins' bodies, eyes.",
+   "how": "Walks a sphere grid with a gentle sine bump, darkens it towards its foot and, with `grooves`, adds a brain coral's ridges in the colours.",
+   "why": "One function gives many rounded shapes, with shading baked into the colours rather than textures.",
+   "change": "`seg` sets the detail; `half` stops at the equator for things sitting on the floor."
+  },
+  "Kit.func done": {
+   "hash": "e238dffb5a59",
+   "role": "Finishes the mesh and returns its arrays.",
+   "how": "Optionally indexes (shares vertices, for smooth shading), generates normals and commits to arrays.",
+   "why": "Arrays, not a Mesh, so the work stays on the worker and the main thread only wraps them.",
+   "change": "Pass `smooth` for organic shapes; leave it off where faceting is wanted."
+  },
+  "func _kelp": {
+   "hash": "44b50090a2bf",
+   "role": "Makes a kelp plant: a few tall stipes with drooping blades all the way up.",
+   "how": "A holdfast lump, then 2-3 wavy stems of tubes; blades are ribbons spaced by the golden angle, sagging and wrinkled.",
+   "why": "Kelp forests are the tallest thing in the sea; fully supple (`flex` 1) so the whole plant sways in the current.",
+   "change": "`tall` comes from `design_of` (9 m); CosmosUnderwater shrinks plants that would break the surface."
+  },
+  "func _seagrass": {
+   "hash": "83f1c373cdf6",
+   "role": "Makes a tuft of sea grass.",
+   "how": "9-15 curving ribbon blades of random height and lean, all supple.",
+   "why": "Meadows of it cover the shallows; it's cheap, so it's scattered thickly.",
+   "change": "Also called by CosmosUnderwater (its own wrapper). Blade count and widths set its density and look."
+  },
+  "func _coral_branch": {
+   "hash": "f3e1ff140b36",
+   "role": "Makes a staghorn coral: stems forking up and out, pale tips.",
+   "how": "Three main stems from `_branch`, two forks deep, on a small base lump.",
+   "why": "Stiff stone (`flex` 0), so it doesn't sway.",
+   "change": "Raise the depth passed to `_branch` for bushier coral - each level doubles the tubes."
+  },
+  "func _branch": {
+   "hash": "f2f9485673d6",
+   "role": "Grows one forking branch of a staghorn coral.",
+   "how": "A tube, then two shorter, thinner branches turned randomly and lifted; at depth 0 a blunt lighter tip.",
+   "why": "Recursion gives a natural branching shape from a few numbers.",
+   "change": "Triangles grow as 2^depth; keep depth low."
+  },
+  "func _coral_dome": {
+   "hash": "af979a39e050",
+   "role": "Makes boulder corals: a squat grooved head with a few smaller ones beside it.",
+   "how": "Half-lumps with `grooves` for the brain-coral ridges, slightly shifted in hue.",
+   "why": "Gives reefs solid mass; its `solid` value in `design_of` makes it a bump the walker meets.",
+   "change": "Lump sizes set the footprint; keep the collision `solid` in step if you make it much bigger."
+  },
+  "func _coral_fan": {
+   "hash": "3f12725057e8",
+   "role": "Makes a sea fan: a flat lace of thin branches.",
+   "how": "Calls `_fan` five levels deep in one plane, with a little suppleness (`flex` 0.3).",
+   "why": "The flat plane reads as a fan from the side and costs few triangles.",
+   "change": "Depth 5 gives 63 tubes; lower it for a sparser fan."
+  },
+  "func _fan": {
+   "hash": "b4bf1a131775",
+   "role": "Grows one branch of a sea fan and its two children.",
+   "how": "A thin tube, then two branches turned left and right in the fan's plane, nudged upward.",
+   "why": "Rotating only about one axis keeps the whole fan flat.",
+   "change": "Change the turn range (0.3-0.75) to make the lace wider or narrower."
+  },
+  "func _sponge": {
+   "hash": "d045f448d4f9",
+   "role": "Makes a cluster of barrel and tube sponges.",
+   "how": "3-5 open tubes that bulge in the middle and flare at the lip; the shader darkens back faces, so their insides read as hollow.",
+   "why": "Open tubes are cheap and look right only because the inside is shaded darker.",
+   "change": "Keep the tubes open-ended, or the hollow look is lost."
+  },
+  "func _urchin": {
+   "hash": "4ac4dcb01810",
+   "role": "Makes a sea urchin: a dark ball of spines.",
+   "how": "A small lump, then 18 spines spread by the golden angle, skipping the underside.",
+   "why": "Small detail in the shallows; skipping hidden spines saves triangles.",
+   "change": "Spine count is the main cost; the colour comes from `design_of`."
+  },
+  "func _fish": {
+   "hash": "b6ff2c368ef5",
+   "role": "Makes a fish one metre long (scaled per kind): body, forked tail, fins, eyes.",
+   "how": "Lofts rings along z (nose at -z) with a dark back, pale belly and optional stripe; the body is `flex` 1, the fins 0, which the life shader uses for silver and the swim wave.",
+   "why": "The three fish kinds of a world share this shape with different depths, colours and stripes.",
+   "change": "Keep the nose at -z and length 1: the shader and CosmosUnderwater's steering assume it. Also wrapped by CosmosUnderwater."
+  },
+  "func _ray": {
+   "hash": "a2e9ded4cd36",
+   "role": "Makes a ray: a broad swept diamond of wings, a pale belly, spots, a thin tail.",
+   "how": "Two grids (top and bottom) over span -1..1 thinning to the wing tips, a tube for the tail, lumps for eyes.",
+   "why": "Span -1..1 lets the shader flap the wings by their x.",
+   "change": "Keep the span in -1..1, or change the ray's branch in underwater_life.gdshader."
+  },
+  "func _eel": {
+   "hash": "975afc47ffc1",
+   "role": "Makes an eel (big ones serve as sea serpents): a long mottled body with a back fin.",
+   "how": "28 rings along a metre, thick behind the head and thinning to the tail, with random dark mottling and a short ribbon fin.",
+   "why": "Many rings give the shader enough points to bend the body into a smooth swimming wave.",
+   "change": "Fewer rings make the wave look jointed; size is set by `design_of`."
+  },
+  "func _jelly": {
+   "hash": "f8737d01e95d",
+   "role": "Makes a jellyfish: a domed bell, trailing tentacles and frilled arms.",
+   "how": "A dome of rings (`flex` 0), then ten thin and four wide wavy ribbons hanging down (`flex` 1); the glow comes from the shader.",
+   "why": "UV.x separates bell from tentacles so the shader pulses one and trails the other.",
+   "change": "It is the one mesh finished without `smooth` (faces shaded flat). Tentacle lengths (1.6-2.8) set how far it trails."
+  }
+ }
+}

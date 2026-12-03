@@ -44,6 +44,14 @@ data/docs/*.md (F1).
   chain's base; the tests: tests/test_curve_*.gd over tests/curve_case.gd): every model an ECurve
   object of solids made of faces, edges and vertices - a Blender-like workflow: Object mode (solids whole) / Edit mode (Tab:
   vertex / edge / face select 1-2-3, CurveTools.ec_edit), no editing of loose triangles; the rules for any topology it builds: quads with a uniform layout, following the flow and shape of the edges - and the animation editor; EditTarget - where they save: the game or a mod),
+  Cyclops (scripts/editor/cyclops/: the eye in Morpheas and Proteas - Cyclops.of / switch host it over any MorpheasCode; a lesson a file, CyCode reads it,
+  CyBlocks cuts it into blocks (pages: role / how / why / change), CyCalls indexes who calls what across the game, CyMap
+  draws the clickable, animated maps (architecture, flow, links), a panel over the code; the file locked, Your code built as a
+  copy - Morpheas meta cy_src; the words per block are my notes, data/cyclops/notes/<script>.json, matched to the code's hash:
+  change a noted file and rewrite its stale notes (`python3 tools/cyclops_notes.py todo <script>`, then `stamp`) -
+  test_notes_current fails until then; new noted files: `cyclops_notes.py new`; it must keep up with the game: tests/test_cyclops.gd fails when the game's code uses an engine function, method or class Cyclops can't
+  explain - word it in cy_glossary.gd - when a script reads into a blank step, or after a Godot upgrade - run
+  `python3 tools/cyclops_docs.py` (the engine's class reference -> data/cyclops/engine_docs.json, CyEngine)),
   the Patcher (the title screen's Patch Notes), the Mod Editor (mod_editor.gd; standalone: `-- --mod-editor`).
 - Mods: `scripts/core/mods.gd` (the first autoload): user://mods/<id>/ (mod.json, files/ laid out like res://,
   `<file>.json.merge` patches) mounted as a zip over res:// plus a front ResourceFormatLoader for what's load()ed;
@@ -124,6 +132,23 @@ boarding bay at the door: TraderInteriorLook / CosmosNpcInterior; yours: ShipInt
 `godot --path . -s tools/ship_sheet.gd -- --bot --mute --out=DIR [empires|yours] [--gear]`; tests/test_ships.gd). Pending: more of the 2D game's systems in 3D
 (mining, the other signal kinds, the main quest's characters, skills on foot), interiors of the buildings.
 
+## Commands: publish change, publish game, publish, new version
+
+The user's words for releasing work (since 2026-12-03); each one does all of its parts and reports each part's outcome:
+- **"publish change"** - the pending changes become a patch inside the game: the Patcher entry from
+  external/patcher/pending.md (the steps below: patch file, review notes, editor tests, `patch.py baseline` - it joins the
+  open version), then a git commit (the patch's title and summary) pushed to GitHub (origin/main).
+- **"publish game"** - the game online: export Linux / Windows / Web from a clean `git worktree` of the pushed commit,
+  zip with versioned names (`SpaceAtrapos-<version>-p<patch>-<platform>.zip`), probe the web build, upload all three to
+  itch.io (and remove the old uploads), and a GitHub release (`gh release create v<version>-p<patch>` with the Windows and
+  Linux zips, run inside the repo). The itch route is in memory (release-builds-itch); the user logs in to itch themselves.
+  Unpublished pending changes aren't in it - say so if there are any.
+- **"publish"** - both: "publish change", then "publish game".
+- **"new version"** - a new version that the next patches join: write `data/patches/version_<next id>_<name>.json`
+  (kind "version", id - the open one's + 0.01, e.g. 0.32 -> 0.33 -, title and name from the user's words or else picked to
+  fit, date, a summary that grows as patches join, `patches` [], `steps` [], `"open": true`) and remove `"open"` from the
+  old one; run test_patcher. Commit it with the next "publish change".
+
 ## Patches: track every change, publish when asked
 
 The user reviews changes in the game's **Patch Notes** screen (the title screen's Patch Notes; scripts/editor/patcher.gd - "the Patcher" below): each patch
@@ -140,8 +165,7 @@ vector infographic, and a code review with diffs and explanations
   what was asked, what was done (and why), numbers worth an infographic (sizes,
   timings, counts), the files changed and new assets. Keep it current - it's what
   the patch entry will be written from, possibly in a later session.
-- Publish only when the user asks ("publish the pending changes", "make a patch
-  entry"). Then:
+- Publish only when the user asks ("publish change" / "publish", or "make a patch entry"). Then:
   1. `python3 tools/patch.py status` and read `external/patcher/pending.md`.
   2. Write `data/patches/<next id>_<name>.json`: id, title, date, a one-paragraph
      summary, and steps (title, caption, diagram on the 1000 x 560 canvas; text size 16 or more, labels inside their boxes, no texts over each other - test_editor.test_patch_diagrams_readable checks) - look at
@@ -162,4 +186,4 @@ them). When asked to make a version (or add patches to one), write / update
 one-paragraph summary, `patches` (the patch ids), and `steps` - one page per patch,
 each with `patch` (its id), title, text and a diagram (like a patch step: what that
 patch brought, at a glance; see version_0.1_planets_come_alive.json). Screenshot the
-pages, run test_patcher. Patches not in any version show at the top level. **New patches join the open version automatically**: `patch.py baseline <id>` (step 5) appends the patch, a page for it and a line in the summary to the version file marked `"open": true` (else the newest; now 0.32) - then polish that page (its text, a real diagram). To start a new version, create its file with `"open": true` and remove `"open"` from the old one.
+pages, run test_patcher. Patches not in any version show at the top level. **New patches join the open version automatically**: `patch.py baseline <id>` (step 5) appends the patch, a page for it and a line in the summary to the version file marked `"open": true` (else the newest; now 0.32) - then polish that page (its text, a real diagram). To start a new version ("new version"), create its file with `"open": true` and remove `"open"` from the old one.

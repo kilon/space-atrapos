@@ -1,0 +1,395 @@
+{
+ "file": {
+  "role": "Your buildings and the builder tool. It keeps the structures you built on the world you are on (CosmosStructure nodes, raised from the save's `CosmosGame.extra[\"structures\"]`), runs the tool in hand (aim, preview, place, demolish, upgrade, paint) and answers the rest of the game's questions about them: doors and chests, collisions, bolts, floors, lights.",
+  "principles": "- The save's records are the truth: every change edits a record (a piece dictionary in a BuildPlan) and the structure rebuilds only the chunk it touched (`mark` + `poke`).\n- Only the current world's structures exist as nodes; `_sync_planet` raises and frees them as you move.\n- Aiming is paced (30 times a second), meshes are cached (`ghost_mesh`) and the previews ride the planet every frame so they never flicker.\n- Rules live in BuildKit (pieces, costs, tiers) and BuildPlan (snapping, support, falling); this file wires them to the player.",
+  "change": "- New pieces, costs and tiers belong in BuildKit, not here; new reasons a piece won't fit go in BuildPlan.check or `why`.\n- Anything you add to a piece record is saved as is: keep it JSON-friendly (numbers, strings, arrays) and give it a default with `.get`.\n- After changing a piece, always `st.mark(pc)` and `st.poke()`, and reset `_pick_cache`.\n- tests/test_build.gd covers costs, saving and floors; `--free-build` skips costs while testing in game."
+ },
+ "blocks": {
+  "const REACH": {
+   "hash": "5ce1e97d31fa",
+   "role": "The builder's limits and modes: `REACH` how far from you a piece may go, `JOIN` how near a structure a piece must be to join it, `LIGHTS` how many lamps may be lit at once, `MODES`/`MODE_NAMES` the tool's modes and their HUD names.",
+   "change": "Raising `LIGHTS` costs frame time (each is a real OmniLight3D). A new mode needs a `MODE_NAMES` entry and a branch in `_aim_piece` and `click_mode`."
+  },
+  "var cosmos": {
+   "hash": "fd31bf59e348",
+   "role": "The builder's state: links to Cosmos and the current planet, the raised `structures`; the tool's choices (static, so they last the run: `piece`, `tier`, `style`, `paint`, `mode`, `snap_on`, `turned`); what the aim found (`aim_*`, read by the HUD); and the drag, preview and timer internals.",
+   "change": "The static choices outlive a scene reload but are not saved; to keep them between sessions add them to the save. `aim_ok`, `aim_why`, `aim_cost`, `aim_falls` are read by CosmosHud - keep their names."
+  },
+  "func _ready": {
+   "hash": "29751da301ba",
+   "role": "Sets the node up: its name and the single preview mesh node.",
+   "how": "Adds a hidden, shadowless MeshInstance3D as `_ghost`, and resets `style` if the saved one no longer exists in BuildKit.STYLES.",
+   "why": "One reused preview node avoids creating nodes while you aim; the style check protects against a removed empire style.",
+   "change": "Cosmos creates this node in cw_base.gd and finds it as `builds`; keep the name \"Builds\" if anything looks it up by path."
+  },
+  "func pid_of": {
+   "hash": "363f7e401273",
+   "role": "The key a planet's structures are saved under.",
+   "how": "The planet record's `id`, falling back to the node's name.",
+   "why": "Structures must come back on the same world after a load, so the key has to be stable across sessions.",
+   "change": "Changing the key orphans every saved structure; migrate old saves if you ever must."
+  },
+  "func records": {
+   "hash": "951e15887366",
+   "role": "The save's list of structure records for one planet, created empty if missing.",
+   "how": "Reads `CosmosGame.extra[\"structures\"]` and adds an empty array for a new planet, writing the dictionary back.",
+   "why": "Returning the live array means appending or erasing here edits the save directly - no separate save step.",
+   "change": "Callers mutate the returned array; never return a copy, or new buildings stop being saved."
+  },
+  "func tool_out": {
+   "hash": "090acb47d837",
+   "role": "Whether the builder is in your hands right now.",
+   "how": "True when you are on foot (a walker, not on a ship's deck) and the toolbar's held item is \"tool:build\".",
+   "why": "Everything about aiming and clicking switches on this; doors and chests use the click only when it is false.",
+   "change": "If the tool gets another item id or can be used from a deck, change it here; `prompt` relies on it too."
+  },
+  "func _process": {
+   "hash": "4b2c40710c2a",
+   "role": "The builder's heartbeat: keeps the right world's structures raised, the nearby lamps lit, and the aim and preview fresh while the tool is out.",
+   "how": "Three timers: planet sync every 0.5 s, lights every 0.4 s, aim 30 times a second; previews ride the planet every frame. With the tool put away it hides the previews and drops any drag.",
+   "why": "Ray tests against every piece each frame would be costly; pacing by time keeps the frame rate steady.",
+   "change": "Tune the intervals here; keep `_ride` every frame or the preview flickers as the planet moves."
+  },
+  "func _sync_planet": {
+   "hash": "2032a5e63e0a",
+   "role": "Raises the structures of the world you are on (or flying low over) and lets the previous world's go.",
+   "how": "Finds the planet from the walker, else Cosmos.life_planet; if it changed, frees the old nodes and calls `_raise` for every saved record.",
+   "why": "Only one world's buildings exist as nodes at a time, so far worlds cost nothing.",
+   "change": "If structures should be visible from orbit, this is where a second planet would be kept."
+  },
+  "func _raise": {
+   "hash": "3df756caf705",
+   "role": "Makes one structure node from its saved record and puts it on the planet.",
+   "how": "Creates a CosmosStructure, sets it up with the record, parents it to the planet at `CosmosStructure.frame_of(rec)`, and lists it.",
+   "why": "Parenting to the planet keeps buildings fixed to the ground as the planet orbits and the floating origin shifts.",
+   "change": "The structure builds its meshes itself on workers; don't add synchronous mesh work here."
+  },
+  "func reload": {
+   "hash": "09df56999abf",
+   "role": "Raises everything again after the save's records changed underneath (a loaded game; tests use it).",
+   "how": "Frees the current nodes and calls `_raise` for each record of the same planet.",
+   "why": "Without it, nodes would show the old game's buildings after a load.",
+   "change": "Call it whenever you replace `CosmosGame.extra[\"structures\"]` while on a world."
+  },
+  "func _ray": {
+   "hash": "9f3058e267e4",
+   "role": "The line the builder aims along: from the camera, straight ahead.",
+   "how": "Returns the camera's position and its -Z axis.",
+   "why": "Aiming follows the crosshair at screen centre, wherever the third-person camera sits.",
+   "change": "To aim from the walker's eyes instead, change it here; `update_aim` adds the camera's distance to `REACH` for this reason."
+  },
+  "func update_aim": {
+   "hash": "76ae0bbddb88",
+   "role": "Works out, 30 times a second, what the builder would do where you aim: the piece, its snapped spot, the structure it joins and whether it fits.",
+   "how": "Casts the ray against nearby structures and the ground, clamps to `REACH`, picks the structure it joins, then snaps the piece with BuildPlan (or frees it); with no structure, a foundation or ground furniture starts a new frame. Sets `aim_*`, runs the drag and shows the preview.",
+   "why": "All placing reads its result, so placing on click is instant and always matches the green or red preview.",
+   "change": "Other modes go to `_aim_piece`. A new kind of piece placement (e.g. on cliffs) is a branch in the snap section; keep `aim_why` filled when it fails, the HUD shows it."
+  },
+  "func why": {
+   "hash": "5b3e0a6dff12",
+   "role": "The reason a piece can't go where it is aimed, or \"\" if it can.",
+   "how": "Checks in order: not inside a town, within reach, BuildPlan.check (support, sockets, ground; a throwaway plan for a new structure), then the cost against what you have.",
+   "why": "One function decides for previews, single clicks and drags, so they always agree; the text goes straight to the HUD.",
+   "change": "Add new rules in BuildPlan.check if they are about the structure, here if about the player or world. `extra` adds costs (a drag's earlier pieces)."
+  },
+  "func _aim_piece": {
+   "hash": "f8633cd9b07d",
+   "role": "In demolish, upgrade and paint modes, finds the piece under the sights and whether the action is allowed.",
+   "how": "Picks the nearest piece hit by the ray across structures, then per mode: counts what would fall with it (cached in `_pick_cache`) and the refund, the upgrade's cost and tier limit, or whether it is already that colour. Shows a slightly enlarged preview.",
+   "why": "Working out what falls is a support search, too slow to repeat 30 times a second for the same piece, hence the cache.",
+   "change": "Reset `_pick_cache` to `[-1, null, 0]` after any change to a plan, or the count goes stale."
+  },
+  "func upgrade_cost": {
+   "hash": "2f28c0471aaa",
+   "role": "What it costs to raise a piece to the next tier.",
+   "how": "The next tier's cost minus a third of the current tier's, per material, never below zero.",
+   "why": "Upgrading reuses some material, so it is cheaper than building new; the HUD and tests show this sum.",
+   "change": "Change the fraction here; tests/test_build.gd checks the result."
+  },
+  "func cam_basis": {
+   "hash": "e7f23caa433b",
+   "role": "The camera's orientation, for facing new structures.",
+   "how": "Returns the main camera's global basis.",
+   "why": "A new structure is laid out facing the way you look.",
+   "change": "Trivial; kept so the camera's lookup is in one place."
+  },
+  "func new_frame": {
+   "hash": "aec0c558668e",
+   "role": "The frame of a new structure: its origin on the planet, up away from the centre, facing the way you look.",
+   "how": "Converts the point and look direction into planet space, removes the vertical part of the look, and builds a basis from it and the up direction.",
+   "why": "Each structure lives on its own flat tangent grid; the frame is saved (`o`, `x`) so the grid comes back the same.",
+   "change": "Saved records store only origin and x axis, so keep the basis rebuildable from those (CosmosStructure.frame_of)."
+  },
+  "func _new_top": {
+   "hash": "52de47e3ac78",
+   "role": "How high a first foundation sits: just above the highest ground under its corners.",
+   "how": "Samples the ground under each outline corner and the centre, takes the highest and adds 0.3 m.",
+   "why": "A foundation level with its highest corner never sinks into a slope; the lower side is filled down by the structure.",
+   "change": "Raise the 0.3 m margin if foundations clip on rough ground."
+  },
+  "func _ground_in": {
+   "hash": "1391c315fe9a",
+   "role": "How far the ground is above (positive) or below a point of a structure's frame.",
+   "how": "Turns the point into planet space and compares its radius with the ground's height there, using the dug floor where the ground is carved.",
+   "why": "Placing and checking pieces needs the ground in the structure's own coordinates; carved holes must count.",
+   "change": "Kept in step with CosmosStructure's own ground function; change both."
+  },
+  "func ground_hit": {
+   "hash": "02f6aaff2143",
+   "role": "Where the aiming line meets the ground, or ZERO.",
+   "how": "Marches along the line in 0.5 m steps testing the planet's density, then bisects six times for a precise point.",
+   "why": "The terrain is a density field (it can be dug), not a mesh with collision, so it is sampled directly.",
+   "change": "Smaller steps catch thin ledges but cost more each aim; the reach bounds the work."
+  },
+  "var _ghost_meshes": {
+   "hash": "16861661b3f8",
+   "role": "Cache of preview meshes by piece type, tier and style.",
+   "change": "Cleared when it passes 120 entries; it is static, so a live code change to piece looks needs it emptied to show."
+  },
+  "func ghost_mesh": {
+   "hash": "fbc9ff983487",
+   "role": "The preview mesh of a piece: the same geometry as the real one, at the origin, doors shut.",
+   "how": "Emits the piece with BuildKit into a town Builder, merges any moving leaves in their closed pose, and caches the ArrayMesh by type, tier and style.",
+   "why": "The preview must look exactly like what gets built; caching keeps aiming from building meshes every tick.",
+   "change": "Anything that changes a piece's shape must be in the key, or previews show the wrong one."
+  },
+  "func _show_ghost": {
+   "hash": "93a51dc100f2",
+   "role": "Puts the preview mesh where the piece would go, in green, red or amber.",
+   "how": "Sets mesh and ghost material, places it in the structure's (or new frame's) space with the piece's turn, and remembers its planet-local transform for `_ride`.",
+   "why": "Showing the result before committing is how the player builds without guesswork.",
+   "change": "The look names (\"ok\", \"bad\", \"pick\") are BuildKit.ghost_material's; add a new look there first."
+  },
+  "func trigger": {
+   "hash": "a1df4f931f77",
+   "role": "The fire button with the builder in hand: press and release.",
+   "how": "In place mode, press remembers the start of a drag, release places the run or the single piece; in other modes, a press is a click.",
+   "why": "Press-drag-release lets one gesture lay a wall or a floor.",
+   "change": "Called from CosmosWalker each time the fire state changes; it ignores repeats."
+  },
+  "func place": {
+   "hash": "70cfeb5dde29",
+   "role": "Builds one piece for real: takes its cost and adds it to a structure (starting one if needed).",
+   "how": "Fills tier, style and paint, re-checks `why`, creates a record and structure for a new frame, spends the cost, stamps time and owner, adds the piece, then marks and pokes the structure and clears plants under it.",
+   "why": "The timestamp gives the full refund within a minute; the owner decides who can lock it; marking rebuilds only one chunk.",
+   "change": "New per-piece data (like a chest's `inv`) is added here before `plan.add`. Keep `_pick_cache` reset and the \"built\" event, which the tutorial listens to."
+  },
+  "func _update_run": {
+   "hash": "e30c6816e16f",
+   "role": "While dragging, works out the run of pieces from the start to the aim: a line of walls or fences, or a rectangle of square floors.",
+   "how": "Steps cells along the drag in the first piece's frame (up to 32), and checks each on a copy of the plan as if the earlier ones were already built, adding up the total cost.",
+   "why": "Each piece's support and cost depends on the ones before, so checking them one by one on a copy gives a true preview without touching the real plan.",
+   "change": "A new draggable kind needs a branch building `want`; keep the 32 cap or previews get expensive."
+  },
+  "func _show_run": {
+   "hash": "d2252b3ac993",
+   "role": "Shows the drag's pieces as previews, each green or red.",
+   "how": "Grows the pool of preview nodes as needed, places one per run piece, hides the rest and the single preview.",
+   "why": "Seeing every piece of a wall before letting go avoids paying for a half-supported run.",
+   "change": "Nodes are kept while dragging and freed by `_clear_run`; keep them shadowless."
+  },
+  "func _ride": {
+   "hash": "683f57845b58",
+   "role": "Every frame, keeps the previews stuck to the planet.",
+   "how": "Re-applies each visible preview's remembered planet-local transform to the planet's current one.",
+   "why": "The aim updates 30 times a second but the planet moves every frame (orbit, floating origin); without this the preview drifts and jumps.",
+   "change": "Any new preview node needs the \"on\" meta set when placed."
+  },
+  "func _clear_run": {
+   "hash": "a2b56d727af6",
+   "role": "Drops the drag's run and frees its preview nodes.",
+   "how": "Empties `_run` and queue-frees every node in `_ghosts`.",
+   "why": "Stale previews would linger after a drag ends or the mode changes.",
+   "change": "Called from many places; keep it cheap and safe to call twice."
+  },
+  "func place_run": {
+   "hash": "7d6a7bdc4062",
+   "role": "Places every fitting piece of a drag and reports how many.",
+   "how": "Calls `place` quietly for each green piece; if the first started a new structure, the rest join it.",
+   "why": "Quiet placement avoids a HUD message per piece; one summary is shown instead.",
+   "change": "Costs were checked as a total in `_update_run`, but `place` checks again, so a run never overspends."
+  },
+  "func click_mode": {
+   "hash": "98e75b182cd4",
+   "role": "A click in demolish, upgrade or paint mode.",
+   "how": "Says why if the aim isn't valid, otherwise calls `demolish`, `upgrade` or `recolour` on the aimed piece.",
+   "why": "Keeps the per-mode actions separate from the aiming.",
+   "change": "A new mode adds a branch here and in `_aim_piece`."
+  },
+  "func demolish": {
+   "hash": "4837f8fee1a8",
+   "role": "Takes a piece down, with whatever only it was holding up; gives back its refund and any chest contents.",
+   "how": "Asks BuildPlan.remove for every piece that falls, marks their chunks, returns chest items and the refund, and removes the structure from the save if it is now empty.",
+   "why": "Unsupported pieces can't float, and items in a chest must never be lost.",
+   "change": "Shares its fall handling with `damage`; change both together."
+  },
+  "func upgrade": {
+   "hash": "c159b42067dd",
+   "role": "Raises a piece to the next tier (stronger material) for the difference in cost.",
+   "how": "Checks the tier limit and cost, spends, bumps `m`, removes its wear (`hp`) and reindexes the plan before rebuilding its chunk.",
+   "why": "Reindexing matters because tier changes support strength; dropping `hp` makes the new material whole.",
+   "change": "Tiers are BuildKit.TIERS; costs come from `upgrade_cost`."
+  },
+  "func recolour": {
+   "hash": "2a390cd23fad",
+   "role": "Paints a piece with another colour.",
+   "how": "Sets its `c` and rebuilds its chunk.",
+   "why": "Paint is free and only a look, so there's nothing to check.",
+   "change": "Colours are indices into the style's palette in BuildKit."
+  },
+  "func have": {
+   "hash": "7a0dc45f4674",
+   "role": "How many of an item you have for building: carried plus in the ship's hold.",
+   "how": "Adds the carried count to PlayerData's count.",
+   "why": "Building takes from both, so costs are checked against both; the HUD and build menu show it.",
+   "change": "If a new storage (a chest) should count, add it here and in `spend`."
+  },
+  "func spend": {
+   "hash": "2203f6b7d25d",
+   "role": "Takes a building cost: what you carry first, then the hold.",
+   "how": "Removes from the carried inventory, then the rest from the hold, and emits `changed` so the UI refreshes. Free building skips it.",
+   "why": "Carried materials are nearest at hand; the hold is the fallback.",
+   "change": "Keep it in step with `have`; tests/test_build.gd checks the order."
+  },
+  "func give": {
+   "hash": "1485991f29f3",
+   "role": "Puts items in your hold (refunds, chest contents).",
+   "how": "PlayerData.add_item per entry.",
+   "why": "Refunds always go to the hold, never lost for lack of carry space.",
+   "change": "Used by tests too; keep the {item: n} form."
+  },
+  "func _say": {
+   "hash": "792d47a29f88",
+   "role": "Shows a short message on the HUD.",
+   "how": "HUD flash for 2.5 s, if the HUD exists.",
+   "why": "Tests and headless runs have no HUD; the check keeps them from crashing.",
+   "change": "Change the duration here for all builder messages."
+  },
+  "func turn_piece": {
+   "hash": "a18d0a07e76a",
+   "role": "Turns the piece in hand (K or the middle button).",
+   "how": "Steps `turned` round 12 positions and forces an aim refresh.",
+   "why": "12 steps give 30 degrees for furniture; snapping turns squares and walls by their own steps.",
+   "change": "Keep it in 12ths: BuildPlan.snap and BuildKit.turn read it that way."
+  },
+  "func next_mode": {
+   "hash": "cfcbb7218ab3",
+   "role": "Cycles the tool's mode (O): place, demolish, upgrade, paint.",
+   "how": "Steps through `MODES`, says the new name and refreshes the aim.",
+   "why": "One key for all modes keeps the controls few.",
+   "change": "Order follows `MODES`."
+  },
+  "func toggle_snap": {
+   "hash": "330ae0a61ad4",
+   "role": "Turns snapping to sockets on or off (P).",
+   "how": "Flips `snap_on`, says so and refreshes the aim.",
+   "why": "Off lets furniture and foundations go exactly where you aim.",
+   "change": "`update_aim` reads `snap_on`."
+  },
+  "func choose": {
+   "hash": "1ebb8eb7969d",
+   "role": "Picks a piece from the build menu.",
+   "how": "Sets `piece` if it exists in BuildKit.PIECES and goes back to place mode.",
+   "why": "Choosing a piece means you want to build it, so the mode follows.",
+   "change": "Called from scripts/ui/build_menu.gd."
+  },
+  "func prompt": {
+   "hash": "a458e0e6bcc8",
+   "role": "What a click would do near you without the tool: open a door, open a chest, rest, use the workbench or kiln.",
+   "how": "Finds the nearest door leaf or use spot of nearby structures, within height and distance limits, and returns a label and a \"build:<kind>:<n>:<key>\" id for Cosmos.terminal_here.",
+   "why": "Buildings join the game's one interaction system, so the HUD's prompt and E work the same everywhere.",
+   "change": "The id format must match `use`'s parsing; the structure index is only valid until `structures` changes."
+  },
+  "func _door_label": {
+   "hash": "73b2be4604d2",
+   "role": "The prompt text for a door, gate, shutter or hatch, open or shut.",
+   "how": "Matches the piece type and its open flag `o`.",
+   "why": "Players read \"Open the gate\" better than a generic \"Use\".",
+   "change": "A new hinged piece type gets its wording here."
+  },
+  "func use": {
+   "hash": "248dcd629460",
+   "role": "Does what a building prompt promised (from Cosmos.use_terminal).",
+   "how": "Parses the id, finds the structure and piece, then toggles a door, opens a chest, rests in a bed (full health and stamina, saves the wake-up spot) or opens the fabricator or refinery.",
+   "why": "The bed's spot is saved in `CosmosGame.extra[\"bed\"]` so `bed_on` can respawn you there.",
+   "change": "A new usable piece needs a `use` value in BuildKit, a label in `prompt` and a branch here."
+  },
+  "func lock_near": {
+   "hash": "a0db0e03169e",
+   "role": "Locks or unlocks the door, gate or hatch next to you (Y).",
+   "how": "Finds the nearest lockable leaf you own, flips `lk`, shuts it first if it was open, and says so.",
+   "why": "Locked doors keep animals and raiders out (they push unlocked ones open in `push_body`).",
+   "change": "Ownership is the `own` field set in `place`; others' doors say \"Not yours to lock\"."
+  },
+  "func push_body": {
+   "hash": "3ffcb2974206",
+   "role": "Keeps other creatures (animals, raiders, travellers) out of your buildings, and lets some open unlocked doors.",
+   "how": "For each nearby built structure, an opener walking into a shut, unlocked leaf toggles it; then the structure's push moves the body out of its solids.",
+   "why": "Without it creatures walk through walls; with it, a locked door is a real defence.",
+   "change": "Called from creatures', NPCs' and travellers' movement every tick; keep it cheap (`near` first)."
+  },
+  "func bolt_hit": {
+   "hash": "c74a0a8c7fc4",
+   "role": "Stops a weapon bolt at the first built block and damages that piece.",
+   "how": "Ray-tests each nearby built structure; on a hit it picks the piece just past the hit point and calls `damage`.",
+   "why": "Walls must stop shots and wear down under fire.",
+   "change": "Called by CosmosBolt; the damage scale is the bolt's, toughness is BuildKit's."
+  },
+  "func damage_at": {
+   "hash": "99ac1058baea",
+   "role": "Damages the nearest piece to a point - used by the terrain digger.",
+   "how": "Measures the distance to each piece's pick box in the structure's frame and damages the nearest within `r`.",
+   "why": "Digging into a building should hurt it rather than carve through it.",
+   "change": "Called from CosmosDeposits; returns true so the dig stops there."
+  },
+  "func damage": {
+   "hash": "a5914cef4435",
+   "role": "Wears a piece down; at zero it breaks, bringing down what only it held up.",
+   "how": "Lowers `hp`; at zero removes it (and fallers) as `demolish` does, without a refund; otherwise rebuilds its chunk only when its wear level (the look) changes.",
+   "why": "Rebuilding only on a visible change keeps sustained fire from rebuilding meshes every hit.",
+   "change": "Thresholds are BuildKit.wear_level; keep the fall handling in step with `demolish`."
+  },
+  "func bed_on": {
+   "hash": "2a2681b6cefc",
+   "role": "Where you wake on a world if you've rested in a bed you built there, else null.",
+   "how": "Reads `CosmosGame.extra[\"bed\"]` and checks its planet.",
+   "why": "Lets a home base become your respawn point.",
+   "change": "Used by cw_life.gd when you are downed; the position is planet-local."
+  },
+  "func floor_at": {
+   "hash": "12891e061b1f",
+   "role": "The highest built floor under a point, as height above the planet's radius, or -INF.",
+   "how": "For each nearby structure asks its floor top under the point and converts to a planet height.",
+   "why": "The walker stands on floors and stairs, not only on the ground: Cosmos's `town_floor` (cw_talk.gd) takes the highest of towns' floors and these.",
+   "change": "Only answers for the current planet; tests/test_build.gd checks it after a reload."
+  },
+  "func push_walker": {
+   "hash": "ee7753e4677b",
+   "role": "Keeps you out of walls and closed doors.",
+   "how": "Moves the walker out of each nearby built structure's solids by its body radius.",
+   "why": "Walls must be solid to the player as well as creatures.",
+   "change": "Called from cw_ship.gd's walker step; uses CosmosWalker.BODY_R."
+  },
+  "func indoors": {
+   "hash": "48af8d74df7c",
+   "role": "Whether a point is inside one of your buildings.",
+   "how": "Asks each nearby structure.",
+   "why": "Weather effects stop indoors and Cosmos's indoor lighting (cw_talk.gd `_indoor_light`) switches on inside your buildings.",
+   "change": "The test itself is CosmosStructure.indoors."
+  },
+  "func push_ball": {
+   "hash": "7006cb655275",
+   "role": "How far to move a ball (your ship flying low) out of what's built.",
+   "how": "Sums each nearby structure's push for the ball.",
+   "why": "Your ship mustn't fly through your own walls.",
+   "change": "Called from cw_frame.gd with the ship's hull ball radius."
+  },
+  "func _lights": {
+   "hash": "6481e194fc67",
+   "role": "Lights the nearest braziers, wall lamps and kilns with real lights, up to `LIGHTS`.",
+   "how": "Every 0.4 s gathers light spots of structures within 60 m, sorts them by distance and moves a small pool of shadowless OmniLight3Ds onto the nearest, parented to the planet.",
+   "why": "Dozens of lamps each with its own light would be too slow; a few nearest ones look the same.",
+   "change": "Light colour and range are here; the pool is filtered for freed nodes because lights go with their planet."
+  }
+ }
+}

@@ -1,0 +1,149 @@
+{
+ "file": {
+  "role": "The last link of the Cosmos chain (cw_base < ... < cw_traffic < cosmos.gd) and the class the 3D game's scene runs: it holds the player's input - keys to actions, mouse capture and the free mouse - plus the HUD's icons, the gauge's ship/automaton switch, opening maps and the guide, and the pause menu. The world itself is built and run by the files below it in the chain.",
+  "principles": "- Every key goes through Keybinds actions, so the player can rebind them; nothing checks raw keycodes.\n- The mouse is captured for steering only when it's safe: never headless, in a `--bot` window, unfocused or with the free mouse on.\n- The 2D-made HUD and menus are reused through proxies (CosmosShipProxy, CosmosMapMirror) rather than rewritten.\n- Functions declared `@abstract` in cw_base are implemented here, so earlier files can call them.",
+  "change": "- A new control: add the action to Keybinds, then a branch in `_unhandled_input` checking what mode you're in (`walker`, `ship.state`, `_dock`).\n- HUD corner icons are the `icons` list in `_build_game_hud`.\n- Shared constants (`DRAG_PX`, `NEWS_REACH`, `AUTOMATON_OUTLINE`) live in cw_base.\n- Test with tests/test_cosmos.gd; my own windows pass `--bot` so capture never grabs the mouse."
+ },
+ "blocks": {
+  "func _unhandled_input": {
+   "hash": "92d5746d8eb9",
+   "role": "Turns key and mouse presses into game actions: pause, target, computer, maps, land/dock/take off, stand up, tools, building, and the left click (fire, interact, capture the mouse).",
+   "how": "Checks each Keybinds action in turn and acts by context - on foot (`walker`), flying or landed, docked. Mouse buttons handle the build rotate, the free-mouse toggle, free clicks, capture on click and the trigger for ship or walker.",
+   "why": "Unhandled input means menus and UI get first chance at events; one place shows every control the game has.",
+   "change": "Add branches for new actions with the right context guard. Order matters: build keys come last so they don't shadow others."
+  },
+  "func _build_game_hud": {
+   "hash": "0398af2b2c45",
+   "role": "Builds the HUD: the 2D-made hud scene bound to proxies for the 3D game, plus the bottom-right icons for inventory, map and guide.",
+   "how": "Adds the ship proxy and map mirror, instantiates hud.tscn, binds toolbar slots to `_use_slot`, hides the click-to-fly hint and the mining panel, then places three icon buttons with their keys.",
+   "why": "Reusing the HUD keeps one theme across the game; the proxies give it the data shapes it was written for.",
+   "change": "Called once by cw_base. Add icons to the `icons` list (name, icon, label, key, tip, action); spacing is 56 px."
+  },
+  "func within_news": {
+   "hash": "8fb7efb5e69a",
+   "role": "Whether something is close enough to you to make the event log.",
+   "how": "Compares distance from the focus with `NEWS_REACH` (2 km).",
+   "why": "Stops the log filling with far-off arrivals and departures; the landing field and caravans ask it.",
+   "change": "Change the reach in cw_base's `NEWS_REACH`."
+  },
+  "func open_map_here": {
+   "hash": "a0717935d771",
+   "role": "Opens the map that fits where you are: the planet's map on or near a world, else the system map.",
+   "how": "Planet map if on foot or within 3 km of a planet below, otherwise the solar map.",
+   "why": "M should show what's useful without a second key.",
+   "change": "The 3000 m threshold decides when you count as near a world."
+  },
+  "func _hud_icon": {
+   "hash": "de54b48a3b7d",
+   "role": "Adds one icon button to the HUD's bottom-right, with its key written above it.",
+   "how": "Dresses a Button with an icon and tooltip, anchors it by offsets from the corner, and adds a cyan outlined label for the key.",
+   "why": "Shows controls without helper text: the key is part of the icon.",
+   "change": "Keep the label at 14 px or more (here 15)."
+  },
+  "func open_map": {
+   "hash": "7ea869a58008",
+   "role": "Opens the Automaton on its map tab at a given map (planet, system or galaxy).",
+   "how": "Opens the computer on `MAP_TAB` and shows the sub-map.",
+   "why": "Lets keys and icons jump straight to a map.",
+   "change": "Tab numbers come from ship_menu.gd; loaded by path so live reload keeps working."
+  },
+  "func open_guide": {
+   "hash": "08c37690fee9",
+   "role": "Opens the pilot's guide in the Automaton's Archive (F1).",
+   "how": "Opens the archive tab and asks its page to open the `guide` book.",
+   "why": "The guide is data/docs; this is its entry point in game.",
+   "change": "Book ids must match the Archive's."
+  },
+  "func open_tutorial": {
+   "hash": "548c792ae621",
+   "role": "Opens the tutorial book in the Archive.",
+   "how": "Like `open_guide`, with the `tutorial` book.",
+   "why": "An entry point for showing the tutorial directly.",
+   "change": "Nothing in the scripts calls it at present; it is kept for callers like the tutor icon."
+  },
+  "func _use_slot": {
+   "hash": "4e9b36ecd33c",
+   "role": "Responds to a toolbar slot being pressed.",
+   "how": "Looks up the slot's item and flashes its name on the HUD.",
+   "why": "A placeholder: in the 3D game slot items are not yet used from here.",
+   "change": "Real effects (drinking, switching weapons) would go here, read from Items."
+  },
+  "func _gauge_on_walker": {
+   "hash": "63e2623b04ca",
+   "role": "Switches the HUD's health gauge between your ship and your automaton on foot.",
+   "how": "Sets the gauge's outline, labels and callables reading hull/shield/fuel from the ship or health/shield/stamina from the walker, then refreshes.",
+   "why": "One gauge serves both modes; the callables keep it live without polling code here.",
+   "change": "Called when you get in or out (cw_ship, cw_foot). Keep the read arrays as [value, max, value, max]."
+  },
+  "func _notification": {
+   "hash": "174e8e6bb110",
+   "role": "Lets the mouse go and stops firing when the window loses focus.",
+   "how": "On focus-out frees a captured mouse and clears the ship's and walker's triggers.",
+   "why": "Alt+Tab must give you back your mouse, and a held trigger must not keep firing.",
+   "change": "A click in the window recaptures through `_unhandled_input`."
+  },
+  "func _may_capture": {
+   "hash": "93bd37ee2b66",
+   "role": "Whether it is safe to capture the mouse.",
+   "how": "Not headless, not a `--bot` run, window focused and the free mouse off.",
+   "why": "Tests, tours and my windows must never grab the user's mouse.",
+   "change": "Every capture should go through this check."
+  },
+  "func set_free_mouse": {
+   "hash": "513555749939",
+   "role": "Turns the free mouse on or off: a visible pointer for clicking things, or captured for steering.",
+   "how": "Resets drag state, sets the mouse mode (and clears triggers when freeing), and flashes a message.",
+   "why": "Lets you click bodies on screen to target them without leaving the game.",
+   "change": "Toggled by the right click (`_toggle_click`)."
+  },
+  "func mouse_steers": {
+   "hash": "b4fea62dc784",
+   "role": "Whether mouse motion should steer the ship and camera.",
+   "how": "True when captured, or when free and dragging.",
+   "why": "CosmosShip and CosmosCam ask it, so a free pointer doesn't swing the view.",
+   "change": "Keep it cheap: called on every mouse motion."
+  },
+  "func _input": {
+   "hash": "a1a7569cfd77",
+   "role": "Detects drags with the free mouse and right-button movement, before the ship and camera see the motion.",
+   "how": "Marks a drag once a press moves past `DRAG_PX`; accumulates movement while the toggle button is held.",
+   "why": "Running in `_input` means the drag state is set before others read `mouse_steers`.",
+   "change": "`DRAG_PX` lives in cw_base."
+  },
+  "func _toggle_click": {
+   "hash": "5b750a76c760",
+   "role": "Handles the free-mouse button: a right click without dragging toggles the mode.",
+   "how": "Notes the press; on release, toggles if it moved less than `DRAG_PX`. Returns true when it handled the event.",
+   "why": "A right drag can still be used for looking around without toggling.",
+   "change": "Bound to the `free_mouse` action."
+  },
+  "func _free_click": {
+   "hash": "1f4d144ac135",
+   "role": "With the free mouse, a click on a body targets it.",
+   "how": "Records the press; on release, if it wasn't a drag, picks the body under the pointer and sets it as target.",
+   "why": "Point-and-click targeting as an alternative to the target key.",
+   "change": "Uses the `pointer` action; picking is `body_at`."
+  },
+  "func body_at": {
+   "hash": "f31067705421",
+   "role": "Finds the body (planet, station, gate, ship) under a point on the screen.",
+   "how": "For each body in front of the camera, compares the point's distance from its projected centre with its on-screen radius (at least 28 px); the best ratio wins.",
+   "why": "Small far things stay clickable thanks to the 28 px minimum.",
+   "change": "Body list from `bodies()`; sizes from `radius_of`."
+  },
+  "func _build_pause_menu": {
+   "hash": "ac6f660e8349",
+   "role": "Builds the Esc menu as an overlay of the title screen's menu.",
+   "how": "Instantiates main_menu.tscn as an overlay in a layer that runs while paused; when shown it takes control from the ship and walker and frees the mouse.",
+   "why": "One menu for title and pause keeps the theme and settings in one place.",
+   "change": "Called once by cw_base. Its layer (50) must stay above the HUD."
+  },
+  "func _exit_tree": {
+   "hash": "7fb402fda8f3",
+   "role": "Cleans up when you leave the system: traders go back to the economy and the mouse is let go.",
+   "how": "Calls `_release_traders` (cw_traffic) and frees a captured mouse.",
+   "why": "Traders keep their progress for the next visit; the menus after must have a visible pointer.",
+   "change": "Any other state handed back to the simulation on leaving goes here."
+  }
+ }
+}

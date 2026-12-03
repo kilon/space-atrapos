@@ -1,0 +1,448 @@
+{
+ "file": {
+  "role": "A town on a planet: where a world's cities and villages stand, and the node that builds one - palace, houses, shrine, storehouse, logistics house, landing field - in its empire's style. CosmosPlanet finds the sites, Cosmos (cw_talk, cw_frame) creates the towns near you and asks them to build; the map page, roads, lamps, the landing field and the building kit (BuildKit) all reuse its layout, `Builder` and `material`.",
+  "principles": "- Seeded: a site's seed lays out the whole town, so it is the same every visit, on the map and in Talos's Live Editor.\n- Built on a worker into plain arrays and boxes; put into the scene one mesh block a frame (`poll`), so arriving never stalls.\n- One shader for all buildings: each vertex carries its palette slot, and an empire's colours are shader parameters (`LOOKS`, `material`) - recolour without rebuilding.\n- Every box can also be a solid: what you see is what you walk on, bump into and the camera stops at (CosmosSolids).",
+  "change": "- An empire's colours: `LOOKS`; its architecture: the `match emp` branches in `column`, `_crown`, `_sacred` and `shrine`.\n- Moving the shrine, storehouse or field: `layout` (the map, streets and couriers read it - keep `LOGISTICS`/`PALLET`/`DROP` in step).\n- Sites are saved-world facts: new ones are only ever appended (`_more_sites`, `_second_city`), so existing towns stay put.\n- See it in Morpheas (the town entries) and test with tests/test_cosmos.gd, test_roads.gd, test_maps.gd; run `fps_test.py 3d` after adding pieces."
+ },
+ "blocks": {
+  "const WALL_T": {
+   "hash": "d665c6f650b2",
+   "role": "The town's measurements: wall thickness and doors (from BuildKit, the kit you build with), the solids' grid cell, the mesh block size (`CHUNK`), floor height, a storey's height, and the building shader.",
+   "change": "Wall and door sizes belong to BuildKit - change them there so towns and your own buildings agree. A bigger `CHUNK` means fewer, larger meshes (less culling); smaller means more draw calls."
+  },
+  "enum {": {
+   "hash": "8ebe387bfb73",
+   "role": "The palette slots: which part of the palette a vertex takes (wall, stone, pale, column red, black, fresco, trim, dark, horns, wood, jar, roof). The slot number goes in each vertex's red channel.",
+   "change": "Order must match `LOOKS` entries and building.gdshader's arrays; slots 12-13 (lamp flame, lamp metal) are added in `material`. Add a slot at the end, everywhere at once."
+  },
+  "const LOOKS": {
+   "hash": "4a7ac7e71193",
+   "role": "Each empire's palette (and the dungeon's and cave's): twelve colours in slot order, then the column taper (> 1 wider at the top, the Aegean way); also each slot's roughness (`ROUGH`), the fresco band pattern (`BANDS`) and town names.",
+   "change": "Retint an empire by editing its row - every town and BuildKit piece follows, since colours are shader parameters. Keep 13 entries a row. Names are picked by seed, so editing a list renames existing towns."
+  },
+  "var site": {
+   "hash": "7587159421eb",
+   "role": "A town's state: its site record, planet, the open ground people walk (`spots`), the landing field, doorways, lamps, streets, night light, and the build's task, output and stop flag; `_mats` caches one material per empire.",
+   "change": "`spots`, `doors`, `port` are town-local; NPCs and couriers read them. `_out` is a separate dictionary so a worker never writes into a freed town."
+  },
+  "func sites": {
+   "hash": "5ee5f65294af",
+   "role": "Finds where a world's towns stand: a city and two to four villages, then the roads' extra towns and a second city.",
+   "how": "Seeded random directions are tried and kept only if near the equator band, far from other towns, on dry lowland and level enough (eight heights round it within 22 m). Names come from the empire's list.",
+   "why": "Towns need flat dry ground and days and nights short enough to live through; seeding makes the same world always have the same towns (saves, maps).",
+   "change": "Called on a worker by CosmosPlanet. Changing any test or the draw order moves every world's towns - existing saves would find their towns elsewhere."
+  },
+  "const MORE_APART": {
+   "hash": "19822bb913d8",
+   "role": "How far apart the roads' extra cities and villages must be (m).",
+   "change": "Smaller packs more towns closer; road building (CosmosRoads) joins them."
+  },
+  "func _more_sites": {
+   "hash": "5e0369a2fe54",
+   "role": "Adds up to two more cities and two villages for the road network.",
+   "how": "Its own seed, the same ground tests as `sites`, closer spacing (`MORE_APART`), unused names (or \"Kato/Ano/Nea\" variants).",
+   "why": "Appended after the first sites with a separate seed, so the original towns never move.",
+   "change": "Keep it appending only; changing its seed or tests moves only these extra towns."
+  },
+  "const CAUSEWAY": {
+   "hash": "0d1c8703464a",
+   "role": "How much water a main road may cross between two cities: a short causeway, or a long one between islands (m).",
+   "change": "Raise to let more island worlds have joined cities; CosmosRoads builds the causeways."
+  },
+  "func _second_city": {
+   "hash": "379f8fe81110",
+   "role": "Ensures a world has two cities a main road can join.",
+   "how": "If no pair is joinable, it searches round each city in passes - dry land first, then a causeway's water, then a long one with rougher ground - and appends the first fit.",
+   "why": "The roads and trade between cities need a pair; passes from strict to loose prefer the nicest site.",
+   "change": "Each pass is [water allowed, unevenness, nearest, furthest]; adjust those. Appends only, marked `second`."
+  },
+  "func _joinable": {
+   "hash": "3ec0991480ad",
+   "role": "Whether a main road could join two cities.",
+   "how": "Within 9 km and with at most a long causeway's water between.",
+   "why": "Decides whether `_second_city` is needed.",
+   "change": "Keep the 9000 m in step with `_second_city`'s furthest pass."
+  },
+  "func water_between": {
+   "hash": "249c7b80049a",
+   "role": "Measures metres of sea along the great circle between two points.",
+   "how": "Samples the raw height every 40 m and adds up the low stretches; stops early past `stop`.",
+   "why": "Roads and causeways need to know how much water lies between towns.",
+   "change": "The 1.2 m height is the waterline used here; sampling finer costs time on the worker."
+  },
+  "func flats_of": {
+   "hash": "3cb62d3dd0fe",
+   "role": "Turns the town sites into PlanetShape's levelled patches.",
+   "how": "For each town: its direction, inner and outer radii as cosines (flat inside, blended over 60 m), its height.",
+   "why": "The terrain under a town must be flat for buildings to stand on it.",
+   "change": "Change the 60 m blend to make towns sit more or less abruptly in the land."
+  },
+  "func frame": {
+   "hash": "d034a88ec3c7",
+   "role": "Gives a town's transform on its planet (planet-local).",
+   "how": "Up is the site's direction, the x axis turned by its yaw, origin at the ground height.",
+   "why": "Everything town-local (streets, spots, the map) is converted through this.",
+   "change": "Used by the map and roads too; don't change the basis order."
+  },
+  "func setup": {
+   "hash": "659e23b33df0",
+   "role": "Attaches a town node to its planet and site.",
+   "how": "Stores them, names the node, joins the camera's solids group with a reach, and sets an edit key from empire, kind and seed.",
+   "why": "The edit key lets Talos's Live Editor find edits for this exact town.",
+   "change": "If a town's layout ever depends on more than its seed, put it in the edit key too."
+  },
+  "func want": {
+   "hash": "5dd52a76a505",
+   "role": "Builds the town when you come near, and drops its meshes when you leave.",
+   "how": "On: starts `_make` on a worker writing into a local dictionary, with a shared stop flag. Off: frees children (not lights) and clears solids and lamps.",
+   "why": "Only nearby towns hold meshes and solids; the worker writes into `out`, never into the town, because the town may be freed first.",
+   "change": "Cosmos calls it with hysteresis (near / 1.4x). Keep the worker free of node access."
+  },
+  "func title": {
+   "hash": "4f23819eb40d",
+   "role": "The town's name on the HUD.",
+   "how": "\"Palace of X\" for a city, the name for a village.",
+   "why": "Cities are known by their palace.",
+   "change": "Change the wording here."
+  },
+  "func poll": {
+   "hash": "6e1c00352029",
+   "role": "Puts the finished build into the scene, a mesh block a frame.",
+   "how": "When the worker is done it takes the meshes, solids, spots, doors, lamps and streets, applies Live Editor edits, then adds one block per call until none remain.",
+   "why": "Each mesh is a GPU upload; doing all at once made a long frame (worst in a browser).",
+   "change": "Called every frame by Cosmos until it returns true. Anything new from `_make` must be copied out here."
+  },
+  "var _blocks": {
+   "hash": "245a1d1acfd4",
+   "role": "The meshes still to add (one a frame), a counter for their names, and the lamp glow pools built with the last block.",
+   "change": "Internal to `poll`/`_add_block`."
+  },
+  "func _add_block": {
+   "hash": "397138d990f1",
+   "role": "Adds one mesh block of the town, and the lamp pools after the last.",
+   "how": "A MeshInstance with the empire's material, a visibility range, the night light as an instance parameter, bound to LodDriver for its levels of detail.",
+   "why": "Instance parameters let every block share one material while lamps light per town.",
+   "change": "Draw distance 6000 m (pools 3000 m); lower it if towns cost too much far away."
+  },
+  "func set_lit": {
+   "hash": "9bb27685d267",
+   "role": "Lights or dims the town's lamps (0 day .. 1 night).",
+   "how": "Skips tiny changes, then sets `lamp_lit` on every mesh and shows the ground pools only at night.",
+   "why": "TownLamps calls it as the day turns; skipping small steps saves work.",
+   "change": "Keep the exact 0 and 1 updates: they make sure lamps fully switch."
+  },
+  "func _exit_tree": {
+   "hash": "6bccd72947f1",
+   "role": "Stops the build when the town leaves.",
+   "how": "Sets the stop flag and drops the job instead of waiting for it.",
+   "why": "Waiting for a queued job once held a gate jump's frame 360 ms; dropping lets Jobs collect it later.",
+   "change": "Never wait on the task here."
+  },
+  "func material": {
+   "hash": "d0e3a3751598",
+   "role": "The building material in an empire's palette, shared by all its towns (and, with `kit`, by your own building pieces).",
+   "how": "Converts the 12 colours to linear, sets roughness/metal per slot (bronze trim for some empires), adds the lamp flame and metal slots, then ashlar, cyclopean masonry, band pattern and ink; cached by empire.",
+   "why": "One material per empire keeps draw calls and shader compiles down; changing a parameter recolours every town.",
+   "change": "Add new looks per empire here; CosmosWarm's `_town` draws it at the title - check a new parameter doesn't need a fresh warm-up there."
+  },
+  "func is_built": {
+   "hash": "2932f030b531",
+   "role": "Whether the town's buildings are in.",
+   "how": "Returns `built`.",
+   "why": "CosmosSolids and CosmosBuilds check it before using the town's solids.",
+   "change": "Must stay true only once `poll` has set `built` - it overrides CosmosSolids' own check."
+  },
+  "func _make": {
+   "hash": "03b778606a62",
+   "role": "Builds a whole town on a worker: meshes in blocks, solids, the grid, spots, doors, lamps, streets and a plan for the map.",
+   "how": "A seeded `Builder` lays out the palace (cities), shrine, storehouse, logistics, streets and houses, the square and landing field; then lamps, and merges the wall boxes into long blocks.",
+   "why": "All the heavy work, off the main thread; checks `stop` between stages so leaving a town ends it early.",
+   "change": "Add new pieces in the right order - the RNG order is the layout, so an early insert reshuffles every town of that kind."
+  },
+  "func layout": {
+   "hash": "d7a23fe50434",
+   "role": "Where a town's main parts stand (town-local): square size, landing field, shrine, storehouse, logistics house.",
+   "how": "Fixed positions for city and village.",
+   "why": "The map, streets, couriers and `_make` all read these, so the parts line up everywhere.",
+   "change": "Moving one: check TownStreets' blocks don't overlap it and the map labels still fit."
+  },
+  "func places": {
+   "hash": "0d5c3e74c81e",
+   "role": "A town's points of interest for its map.",
+   "how": "Palace, shrine, storehouse and field from `layout`; in a city also the logistics house's spots from CosmosSandbox.",
+   "why": "The planet map labels these.",
+   "change": "Add a place here and in `layout`."
+  },
+  "const LOGISTICS": {
+   "hash": "9dd451892b20",
+   "role": "The city's logistics house: its middle, the pallet where couriers stack parcels, and where a courier stands to set one down (town-local).",
+   "change": "Must match `_warehouse`'s pallet box and CosmosLandingField; move all three together."
+  },
+  "func drop_of": {
+   "hash": "ee1813f2ccf4",
+   "role": "Where a courier sets a parcel down in a town.",
+   "how": "The logistics pallet in a city, the storehouse door in a village.",
+   "why": "Couriers walk to this point.",
+   "change": "Keep in step with `layout` and `LOGISTICS`."
+  },
+  "func plan_of": {
+   "hash": "c2a498a3ba2e",
+   "role": "A town's building footprints for the map.",
+   "how": "Runs the whole `_make` and returns the merged wall boxes.",
+   "why": "The map draws real plans that match the town in 3D.",
+   "change": "Expensive (a full build) - call on a worker, as the map does."
+  },
+  "class Builder": {
+   "hash": "b7453301bb1d",
+   "role": "The town's mesh and solid maker: boxes, columns, lathes, roofs, whole buildings, also used by BuildKit and the dungeons.",
+   "how": "Collects vertices, normals, colours (slot, variation, base height) and indices, plus solids, walk spots, taken ground and doors.",
+   "why": "One builder means towns, your buildings and dungeons share the building shader and collision.",
+   "change": "Every piece must write colour as (slot/255, random, height) - the shader depends on it."
+  },
+  "Builder.func mesh": {
+   "hash": "add9877a96d7",
+   "role": "Turns the collected arrays into a mesh with levels of detail.",
+   "how": "Builds one surface and asks LodKit to make its LODs later (morphing for town blocks).",
+   "why": "LODs keep distant towns cheap.",
+   "change": "Keep `morph` true for blocks so levels blend rather than pop."
+  },
+  "Builder.func meshes_by": {
+   "hash": "87b16e8194c6",
+   "role": "Splits the town into square blocks, one mesh each.",
+   "how": "Bins every quad by its first corner's cell and rebuilds a Builder per bin.",
+   "why": "Off-screen blocks are culled and distant shadows skipped - one huge mesh would always draw whole.",
+   "change": "Assumes everything is quads (4 vertices, 6 indices); a triangle-based piece would break it."
+  },
+  "Builder.func grid": {
+   "hash": "0edb6f03922f",
+   "role": "Indexes the solids by cell for quick collision lookups.",
+   "how": "Calls CosmosSolids.grid_of.",
+   "why": "Walking and the camera test only nearby boxes.",
+   "change": "Call it after the solids are final (after the wall merge in `_make`); the cell size is CosmosSolids'."
+  },
+  "Builder.func quad": {
+   "hash": "a8eab47c6447",
+   "role": "Adds a flat quad facing `n`.",
+   "how": "Four vertices with one normal and colour, wound to face `n`.",
+   "why": "The base of every box and roof.",
+   "change": "Give corners in order round the quad."
+  },
+  "Builder.func quad_n": {
+   "hash": "61fb271b1a35",
+   "role": "Adds a quad with a normal per corner, for smooth round shapes.",
+   "how": "Like `quad`, but the winding follows the corners' summed normal.",
+   "why": "Columns, jars and domes look round, not faceted.",
+   "change": "Corners in order."
+  },
+  "Builder.func lathe": {
+   "hash": "1254f76b801e",
+   "role": "Turns a profile round a vertical axis: columns, jars, domes, the tholos.",
+   "how": "Averages each profile point's normal, keeps flat ledges crisp, makes `segs` quads per stretch, each stretch in its own slot, and an optional flat top.",
+   "why": "Round architecture from a list of radius-height points.",
+   "change": "Profiles go bottom to top; more `segs` is smoother but costs triangles in every town."
+  },
+  "Builder.func tube": {
+   "hash": "5e83db596c83",
+   "role": "A tube along points, for horns and armillary rings.",
+   "how": "Rings round each point oriented by the path, joined with smooth quads.",
+   "why": "Curved ornaments that a lathe can't make.",
+   "change": "Keep `segs` small."
+  },
+  "Builder.func disc": {
+   "hash": "c1373505c668",
+   "role": "A round end standing out from a wall: beam ends, rosettes, shields.",
+   "how": "A short cylinder side and a flat face.",
+   "why": "Small round details on walls.",
+   "change": "`segs` 8 by default; more for big discs."
+  },
+  "Builder.func box": {
+   "hash": "849265c7fe84",
+   "role": "The basic piece: a box in a palette slot, usually also a solid.",
+   "how": "Six quads (skipping faces never seen by the `skip` bits, and the bottom if underground), colour with the base height for fresco bands, and an AABB if `solid`.",
+   "why": "Almost every building part is boxes, and their solids are what you walk on and bump into.",
+   "change": "Pass `solid = false` for ornaments too small to collide with; use `skip` to save faces against walls or the ground."
+  },
+  "Builder.func column": {
+   "hash": "c77316cb3810",
+   "role": "A column in the empire's order.",
+   "how": "Doric for Athens and Sparta, Ionic with volutes for Ionia, a square pillar for the Cyclades; otherwise the Aegean column, wider at the top (`taper`), with cushion capital. Adds a solid.",
+   "why": "Columns are the most visible mark of each empire's style.",
+   "change": "Add an empire's own column as a new branch; keep the solid."
+  },
+  "Builder.func gable": {
+   "hash": "9646a43dab93",
+   "role": "A tiled gable roof with pediments and acroteria.",
+   "how": "Two slopes along the longer side, triangular ends with a disc and a finial, a ridge strip, and a solid under it.",
+   "why": "Athens' temples and great halls, Sparta's shrine.",
+   "change": "`rise` sets the pitch; eave overhang is `o`."
+  },
+  "Builder.func dome": {
+   "hash": "37ba6cc40d21",
+   "role": "A dome on a low drum, with a finial.",
+   "how": "A lathe profile of a quarter circle on a short drum; a solid.",
+   "why": "The Cyclades' blue domes.",
+   "change": "`tall` stretches it."
+  },
+  "Builder.func shield": {
+   "hash": "2ff9e58e865f",
+   "role": "A bronze shield hung on a wall.",
+   "how": "Three stacked discs: rim, face, boss.",
+   "why": "Sparta's walls and altar.",
+   "change": "Size by `r`."
+  },
+  "Builder.func _crown": {
+   "hash": "ba68af7e7c57",
+   "role": "What tops a building, the empire's way.",
+   "how": "Minoan horns (half the time), Athenian gables or acroteria, Spartan shields along walls, a Mycenaean gold band, an Ionian armillary, a Cycladic dome.",
+   "why": "Makes the skyline read as one empire's at a glance.",
+   "change": "Add a new empire's branch here."
+  },
+  "Builder.func horns": {
+   "hash": "4a2b5c2f74f9",
+   "role": "Horns of consecration: a base and two horns curving up.",
+   "how": "A box and two tapered tubes.",
+   "why": "The Minoan roof and altar symbol.",
+   "change": "Change the curve in the point loop."
+  },
+  "Builder.func block": {
+   "hash": "934d5b2e7726",
+   "role": "Builds a walk-in building from BuildKit's pieces: floors, walls with a doorway and windows, inner rooms, stairs, roof, parapet, crown and furniture. Returns its roof height.",
+   "how": "Snaps the footprint to whole kit cells against the door's side, lays slabs (leaving the stairwell open), emits wall/doorway/window/arch pieces and stairs through BuildKit, adds corner posts, then the parapet, beam ends, furniture and crown.",
+   "why": "Town buildings are made of the same pieces you build with, so they can be entered and edited consistently.",
+   "change": "Door side 0 -x, 1 +x, 2 -z, 3 +z. Changing piece names or sizes means changing BuildKit too; the window chance is in the wall loop."
+  },
+  "Builder.func _beam_ends": {
+   "hash": "b9eeee75d724",
+   "role": "The palace frieze: round beam ends in a row under the cornice.",
+   "how": "Discs spaced ~0.62 m along each side.",
+   "why": "A Minoan palace detail.",
+   "change": "The spacing number sets how dense the row is."
+  },
+  "Builder.func ring": {
+   "hash": "085c982b3ccb",
+   "role": "A band round the outside of walls (parapets, gold bands, friezes).",
+   "how": "Four boxes round the footprint, none inside.",
+   "why": "Bands that must not show indoors.",
+   "change": "Not solid; `o` is how far it stands out."
+  },
+  "Builder.func _furnish": {
+   "hash": "ed0dd7fcd3d4",
+   "role": "Puts furniture in a building by kind.",
+   "how": "Houses: hearth, bench, jar, a bed upstairs; wings: bench and jars; throne room: throne, benches, painted griffins; shrine: altar; logistics: the warehouse fit-out.",
+   "why": "Makes interiors worth walking into; solid furniture can be bumped.",
+   "change": "Positions are offsets from the walls (`T`); keep them clear of the doorway cell."
+  },
+  "Builder.func stairs": {
+   "hash": "69e2922e1b8a",
+   "role": "A flight of steps, each a solid block to walk up.",
+   "how": "Boxes rising `rise` each, `run` deep.",
+   "why": "Solid steps act as floors, so walking up needs no special code.",
+   "change": "Keep `rise` within what the walker can step (about 0.4 m)."
+  },
+  "Builder.func palace": {
+   "hash": "2003d08dd644",
+   "role": "Builds a city's palace: wings round a court, a colonnade, gateways, a grand staircase, an altar.",
+   "how": "Reserves its ground, paves the court, places west wings (throne room), east, north and south wings, columns and lintels, stairs to the south wing's roof, the altar and walk spots.",
+   "why": "The city's centrepiece and its HUD name.",
+   "change": "Numbers are metres from the palace centre; `taken` keeps houses off it."
+  },
+  "Builder.func streets": {
+   "hash": "5607f2af0c7b",
+   "role": "Paves the streets and puts walk spots along them.",
+   "how": "Boxes for TownStreets' pieces, a spot every ~14 m.",
+   "why": "People need spots to walk to; streets need to sit just over the square.",
+   "change": "Street layout itself is TownStreets'."
+  },
+  "Builder.func blocks": {
+   "hash": "f42d430b2426",
+   "role": "Fills each street block with house lots, doors onto a street.",
+   "how": "Divides each block into lots about 15 m, skips taken ground, picks a door on a street side, and builds a house (86%) or a garden.",
+   "why": "Streets lined with houses whose doors face them.",
+   "change": "Lot size and the house chance are the knobs; changing them moves every house in every town."
+  },
+  "Builder.func _house": {
+   "hash": "550acabc1bb3",
+   "role": "A house on a lot: 1-3 storeys, sometimes an upper room or roof pergola.",
+   "how": "Random size within the lot, front set to the door side, `block`, then an extra storey or pergola by chance.",
+   "why": "Variety along streets from one routine.",
+   "change": "Storey odds are in the `st` line."
+  },
+  "Builder.func _garden": {
+   "hash": "9eb2df8e5a0d",
+   "role": "A garden lot: a low wall and storage jars.",
+   "how": "A wall box and 2-5 jars.",
+   "why": "Breaks up rows of houses.",
+   "change": "Its wall is solid; keep jars inside the lot so they don't block the street."
+  },
+  "Builder.func _jar": {
+   "hash": "18d171c7e8ee",
+   "role": "A pithos, the big storage jar, with rope bands.",
+   "how": "A lathe profile in jar and trim slots; a solid.",
+   "why": "Storehouses and houses are full of them.",
+   "change": "Profile points set the shape."
+  },
+  "Builder.func _sacred": {
+   "hash": "748b957ed5b6",
+   "role": "What stands on an altar, by empire.",
+   "how": "A tripod bowl (Athens, Ionia), shields on a post (Sparta), a gold mask (Mycenae), a marble figure (Cyclades), else horns.",
+   "why": "Each empire's religion at a glance.",
+   "change": "Add a branch for a new empire."
+  },
+  "Builder.func _figure": {
+   "hash": "45c299c99693",
+   "role": "A Cycladic marble figure.",
+   "how": "Stacked flat boxes and a lathe head, scaled by `k`.",
+   "why": "The Cyclades' shrine statues.",
+   "change": "`k` scales it."
+  },
+  "Builder.func shrine": {
+   "hash": "82b198b6034f",
+   "role": "Builds the town's shrine, the empire's way.",
+   "how": "A temple with a peristyle and gable (Athens, Ionia), a tholos (Mycenae), a domed chapel (Cyclades), a shielded hall (Sparta), or the Minoan three rooms; then steps and a walk spot.",
+   "why": "The most distinct building of each empire's towns.",
+   "change": "Its ground is reserved by TownStreets.shrine_rect - keep the building within it."
+  },
+  "Builder.func logistics": {
+   "hash": "0c6c6ed8ca0c",
+   "role": "Builds a city's logistics house: a warehouse by the field with loading arches, sign, raised lantern roof and awning.",
+   "how": "A one-storey `block` with door and arches on +x, then sign, lantern, awning and steps; walk spots for couriers.",
+   "why": "Couriers' parcels go here.",
+   "change": "Size and arches tie to `LOGISTICS`, `PALLET` and CosmosLandingField."
+  },
+  "Builder.func _warehouse": {
+   "hash": "29281679a0af",
+   "role": "Fits out the warehouse: clerk's counter, racks, jars, the pallet, crates.",
+   "how": "Boxes and racks placed from the building's corner.",
+   "why": "Gives the courier job a believable place.",
+   "change": "The pallet box must stay at `PALLET`."
+  },
+  "Builder.func _crate": {
+   "hash": "dc6ba95b4f33",
+   "role": "A crate with a band and lid.",
+   "how": "Three boxes; pale or dark boards by chance.",
+   "why": "Fills shelves and floors.",
+   "change": "`solid` only for crates on the floor."
+  },
+  "Builder.func _amphora": {
+   "hash": "ad48e7c11c41",
+   "role": "An amphora on a shelf.",
+   "how": "A lathe profile.",
+   "why": "Shelf detail.",
+   "change": "Not solid (the rack is)."
+  },
+  "Builder.func _rack": {
+   "hash": "a56ecd1f4f58",
+   "role": "A rack of shelves with crates and amphorae, one solid for the lot.",
+   "how": "Posts, three shelves, random goods along each; one AABB round it.",
+   "why": "One solid instead of dozens keeps collision cheap.",
+   "change": "Goods mix is in the `k` chances."
+  },
+  "Builder.func storehouse": {
+   "hash": "2a600052cb04",
+   "role": "Builds the storehouse: a long block with rows of jars before it.",
+   "how": "A `block` with rooms, two rows of jars, a walk spot.",
+   "why": "Every town has one; villages' couriers drop parcels at its door.",
+   "change": "Its ground is reserved by TownStreets.store_rect."
+  }
+ }
+}

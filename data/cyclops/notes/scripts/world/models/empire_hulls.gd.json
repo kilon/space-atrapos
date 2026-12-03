@@ -1,0 +1,255 @@
+{
+ "file": {
+  "role": "Makes every ship that isn't yours: each empire's traders, patrols and raiders. It is the bridge between the game (which asks for \"a Spartan patrol\") and the ships' construction kit, ShipKit (which knows how to make a fuselage, a wing, a leg).",
+  "principles": "- One design per empire, size and variant, built once on a worker and shared by every ship wearing it (the cache).\n- The game never waits: `warm` starts builds early, `ready` says when one is done, `place` only puts meshes in the scene.\n- Each empire's look is one function (`_athens`, `_sparta`...) written in the kit's words, in unit space times `S`, so one design works at any size.",
+  "change": "- To restyle an empire, edit its function: numbers are fractions of the half length `S` (z -1 is the nose, +1 the stern).\n- To add an empire, write `_<name>(d)` and add it to the match in `design`; its colours live in EmpireKit.LOOKS.\n- Keep `_fit` and `_door` calls at the end of every design: they make it boardable and landable.\n- See it in Morpheas (the hulls entry) or `tools/ship_sheet.gd`; tests/test_ships.gd checks every hull."
+ },
+ "blocks": {
+  "const SMALL": {
+   "hash": "6944e27ce17b",
+   "role": "The sizes and kinds: `SMALL` and `BIG` are the half lengths (m) Morpheas shows a design at, `VARIANTS` how many shapes each empire has per size, `BIG_KINDS` the ship kinds that get the big (trader) hull.",
+   "change": "A new variant: raise `VARIANTS` and give every empire function a `d.v == 2` branch. A new big kind of ship: add its name to `BIG_KINDS`. The game's real sizes come from CosmosHull.size_of, not from here."
+  },
+  "var _cache": {
+   "hash": "38f8da697dfe",
+   "role": "The store of built designs, keyed by `_key`: each entry holds the worker task, its result and, once turned into meshes, the meshes themselves. Every ship of the same empire, size and variant shares one entry.",
+   "change": "Don't fill it by hand - `_start` adds entries and `_meshes` completes them. Clearing it (e.g. after changing a design live) makes every ship rebuild."
+  },
+  "func _key": {
+   "hash": "0ac61ba93e31",
+   "role": "Names a design in the cache: empire, big or small, variant and size.",
+   "how": "Joins the four into one string; the size is rounded to tenths of a metre so tiny float differences share a design.",
+   "why": "Ships of the same kind get the same key, so their meshes are built once and shared - a big saving in memory and build time.",
+   "change": "If a design starts depending on anything else (a damage state, a faction colour baked into the mesh), add it to the key, or ships will wrongly share meshes."
+  },
+  "func _emp": {
+   "hash": "a7c751c3ab93",
+   "role": "Turns any empire name into one with a look, or \"\" (the independents' plain hull).",
+   "how": "Checks EmpireKit.LOOKS for the name.",
+   "why": "So an unknown or new empire never breaks ship building: it just flies plain grey ships.",
+   "change": "A new empire gets its own ships once it has an entry in EmpireKit.LOOKS and a case in `design`."
+  },
+  "func warm": {
+   "hash": "ea7b74cfd56a",
+   "role": "Starts building, in the background, the ships an empire will fly most (patrols and traders; raiders for the pirates).",
+   "how": "For each kind and variant it works out the size and calls `_start`, which hands the build to a worker. In a browser it queues them in `_later` instead.",
+   "why": "Building a hull takes far longer than a frame. Starting early means ships are ready when they launch, and the frame rate never dips.",
+   "change": "Called when a system loads. Add a kind here if it should be ready from the start; others are built on demand by `ready`."
+  },
+  "var _later": {
+   "hash": "fee1bc7f1cf4",
+   "role": "The browser's queue: designs waiting to start one at a time (`_later`), and the task now running (`_pumped`).",
+   "change": "Only used on the web build; on desktop builds start at once. Leave it unless you change how web builds pace their work."
+  },
+  "func pump": {
+   "hash": "883db08c71c8",
+   "role": "On the web, starts the next queued design once the previous is done.",
+   "how": "Returns early while the running task isn't finished; otherwise pops the queue, skipping designs something already started, and starts one.",
+   "why": "A browser has one thread for the game: a dozen builds at once froze it. One at a time keeps it smooth.",
+   "change": "Cosmos calls it a few times a second. If web loading feels slow, this is where to allow two at a time."
+  },
+  "func _start": {
+   "hash": "f933e9114b74",
+   "role": "Begins a design's build on a worker, or returns the one already begun.",
+   "how": "Makes a cache entry, then `Jobs.add` runs `_made` on a worker; the result lands in the entry's `out` array.",
+   "why": "One entry per design means no design is ever built twice, however many ships ask for it at once.",
+   "change": "Everything that needs a design goes through here. To change what is built, change `_made`, not this."
+  },
+  "func _made": {
+   "hash": "dd1684dc4dd4",
+   "role": "Builds a design (on a worker) and applies the user's recipe layers to it.",
+   "how": "Calls `design`, then if any recipes are registered as layers of \"ship\", runs `_layered` over the flying and the landed body.",
+   "why": "Layers let you add your own geometry to every ship (from Morpheas) without touching the code that makes the hulls.",
+   "change": "Keep it free of scene nodes: it runs on a worker thread, where only arrays are safe."
+  },
+  "func _layered": {
+   "hash": "99e41cc14433",
+   "role": "Passes a hull and its glass through the recipe layers, and sorts what comes back.",
+   "how": "Recipes.apply returns named parts: \"Hull\" and \"Glass\" go back to their places; anything new becomes an extra part with its own material. A hull a layer removed is kept.",
+   "why": "The rest of the game expects a hull and glass; extras ride along without breaking that.",
+   "change": "If a layer should be able to replace the glass entirely or add moving parts, this is where the sorting rule goes."
+  },
+  "func _meshes": {
+   "hash": "3bb0bb2fa0b2",
+   "role": "Turns a finished design into meshes the scene can use: the flying body, the landed body, glass, moving parts and layer extras.",
+   "how": "Waits for the build if needed, then makes ArrayMeshes from the arrays, tags them with metadata (`verts`, `shell`, `solid_id`) and queues levels of detail (LodKit.later). Done once per design; later calls just return the entry.",
+   "why": "Mesh creation must happen on the main thread. Doing it once and caching it keeps placing a ship cheap.",
+   "change": "The metadata feeds other systems: `verts` the collision grid, `shell` the ship's interior. Keep those names if you change this."
+  },
+  "func ready": {
+   "hash": "843215482a19",
+   "role": "Answers \"can a ship of this empire and kind launch now?\" - and starts its builds if they haven't started.",
+   "how": "Calls `_start` for every variant and checks each task is done.",
+   "why": "The game launches a ship only when its hull is ready, instead of freezing to build it.",
+   "change": "Asked by the traffic code before spawning a ship."
+  },
+  "func finish": {
+   "hash": "8260b1a25026",
+   "role": "Waits for every build still running.",
+   "how": "Goes through the cache and waits on each task.",
+   "why": "A worker left running when a test ends or the game quits can crash or leak.",
+   "change": "Call it from anything that tears down the world."
+  },
+  "func place": {
+   "hash": "f8075e8501e8",
+   "role": "Puts a ship's meshes into the scene under `root` and returns where its engines are.",
+   "how": "Picks the variant from the seed, gets the meshes (`_meshes`), then adds a \"Hull\" node with the body (empire material), glass, layer extras, and the rig (ShipRig) that poses the legs, ramp and wings.",
+   "why": "This is the only part done per ship, and it only adds nodes - the heavy work is shared and already done.",
+   "change": "To give ships something new in the scene (a light, a sound), add it here. Engine glows use the returned positions."
+  },
+  "func engines_of": {
+   "hash": "f444296ee5fa",
+   "role": "Finds the engines of a ship already placed.",
+   "how": "Reads the rig's layout stored as metadata on the \"Hull\" node.",
+   "why": "So other code (glows, trails) needn't keep its own copy.",
+   "change": "Returns [[x, y, z, radius]...] in the ship's own space."
+  },
+  "func build": {
+   "hash": "121e2fb80640",
+   "role": "A design at Morpheas's size, as two mesh arrays (hull and glass).",
+   "how": "Calls `design` with `SMALL` or `BIG`.",
+   "why": "Morpheas and the tests preview designs without the cache or the scene.",
+   "change": "Used by the editor. The game uses `place`."
+  },
+  "func design": {
+   "hash": "653b12e5f8aa",
+   "role": "The heart of the file: makes one design by picking the empire's function.",
+   "how": "Fills a ShipKit.Design (size, empire, big, variant), calls `_athens`, `_sparta`... which add the parts, then ShipKit.finish turns it all into arrays and a layout.",
+   "why": "One switch point keeps every empire's code separate and the shared steps (finish) common.",
+   "change": "A new empire: add a case here and its function below. Anything not matched gets `_plain`."
+  },
+  "func _tf": {
+   "hash": "9421cdedf620",
+   "role": "Folds a position round the hull onto one side: 0 at the top, 0.5 at the keel.",
+   "how": "Mirrors values past halfway.",
+   "why": "Paint schemes are the same on both flanks, so they need only one side's measure.",
+   "change": "Used by every paint function; leave it as is."
+  },
+  "func _small": {
+   "hash": "a9dfbf8fc038",
+   "role": "The cross-sections of a small ship's fuselage, nose to stern.",
+   "how": "Seven sections, each [z, half width, top, bottom, ...], in unit space; `w` and `hh` stretch it, `et`/`eb` make it rounder or boxier.",
+   "why": "Every empire's fighter starts from one shape, so they share proportions and fit the same interiors and doors.",
+   "change": "Change an empire's silhouette through the arguments (Sparta passes 6.0 for a boxy look). Editing the numbers here changes every small ship."
+  },
+  "func _big": {
+   "hash": "e2b1a50388bd",
+   "role": "The same, for big ships (traders): wider and taller.",
+   "how": "Same layout as `_small`, with fuller sections.",
+   "why": "Big ships need room for holds and decks of windows.",
+   "change": "As with `_small`: prefer the arguments over editing the table."
+  },
+  "func _outlined": {
+   "hash": "a9875c9012f2",
+   "role": "Lets a hand-drawn outline in Morpheas set the fuselage's widths.",
+   "how": "If the guide curve \"outline\" exists, it finds the widest point at each section's z and uses it as the half width.",
+   "why": "You can shape a hull by drawing it from above instead of tweaking numbers.",
+   "change": "In the game there's no guide, so sections stay as written."
+  },
+  "func _door": {
+   "hash": "82adbcfa1c9a",
+   "role": "Sizes the stern doorway: half width, height, sill.",
+   "how": "Reads the last section (the transom) and fits a narrow door on small ships, a loading door on big ones, never bigger than the transom.",
+   "why": "Every ship is boardable: the door must fit a walking character and the hull.",
+   "change": "Taller characters or bigger doors: change the 2.15 / 2.7 heights. The ramp and interiors read the result."
+  },
+  "func _paint": {
+   "hash": "fba9bb96f10f",
+   "role": "Makes a paint scheme: a function that says which colour zone each point of the skin gets.",
+   "how": "Returns a closure: glass where the canopy is, then bands, then zones by how far round from the top (top, upper, side, lower, keel).",
+   "why": "The fuselage asks this for every vertex, so one small function paints the whole hull - no textures.",
+   "change": "Colours are zones (EmpireKit.MAIN, ACCENT...) that the empire's shader colours; change the zones here, the colours in EmpireKit."
+  },
+  "func _canopy": {
+   "hash": "e0859fbc32f6",
+   "role": "The cockpit: the frame round the glass and what you see through it.",
+   "how": "Steel ribs round and along the glass, then a floor, seats facing the nose, a console with a lit screen.",
+   "why": "Photoreal: glass with nothing behind it looks fake.",
+   "change": "`seats` sets one or two pilots. Positions are in metres below the hull top."
+  },
+  "func _fit": {
+   "hash": "a977ab65c24a",
+   "role": "Everything that makes a hull a working ship: ramp, landing legs, thrusters, vents, lights, mast; on big ships window decks and a radar.",
+   "how": "Calls ShipKit's parts at fixed places along the hull. `opts` turns pieces off or moves them (`hatch`, `radar`, `windows_to`, `legs`).",
+   "why": "Shared by every empire so every ship lands, boards and lights the same way.",
+   "change": "Call it last in each design. Tweak per empire through `opts` rather than editing it for everyone."
+  },
+  "func _lamps": {
+   "hash": "c40f8351316a",
+   "role": "A dashed line of lights along each flank.",
+   "how": "A ShipKit strip in the LAMP zone, the count by the length.",
+   "why": "Makes ships readable at night and far away.",
+   "change": "`y_t` sets how far down the flank."
+  },
+  "func _wings": {
+   "hash": "3818ddd497ea",
+   "role": "Puts a pair of wings on, mirrored; folding ones become moving parts.",
+   "how": "For each side: mirrors the path, and if `fold` > 0 makes a part that rotates about `hinge` as the landing gear goes down. Adds a red/green tip light.",
+   "why": "Folding wings let big-winged ships land on pads and fields.",
+   "change": "Paths come from ShipKit.wing (straight) or ShipKit.arc (curved). Set `fold` 0 for fixed wings."
+  },
+  "func _athens": {
+   "hash": "c937e6cd3874",
+   "role": "Athens's ships: marble and navy, scythe wings curving forward, the owl; traders carry a temple on their back.",
+   "how": "A fuselage with gold bands, plates, then on big ships a temple (columns, frieze, roof, pediments) and three engines; small ships get scythes or a delta and twin fins.",
+   "why": "Each empire must be recognisable at a glance - the temple and scythes are Athens's mark from its reference sheet.",
+   "change": "All sizes are fractions of `S`. Tweak column count with `cols`, the temple's size with `hw`/`tl`/`th`."
+  },
+  "func _column": {
+   "hash": "806b07e5d4ba",
+   "role": "One Greek column: base, tapering shaft, gold capital, abacus.",
+   "how": "Four stacked cylinders and a box.",
+   "why": "Used for the temple on Athenian traders.",
+   "change": "`r` is the radius, `ht` the height."
+  },
+  "func _sparta": {
+   "hash": "26b25e8f2ad6",
+   "role": "Sparta's ships: iron frame under cream and crimson plates, the lambda shield, guns along the sides.",
+   "how": "Its own paint function (alternating plate colours), a faceted fuselage, the eight-sided shield, a deck and containers on big ships, swept wings and guns.",
+   "why": "Sparta is the warrior empire: blocky, armoured, armed.",
+   "change": "The plate pattern is in its `paint` closure; the gun count in the loop near the end."
+  },
+  "func _minoa": {
+   "hash": "eccf6d178137",
+   "role": "Minoa's ships: cream and red, two prow horns, double-axe blades for wings.",
+   "how": "Fuselage with bands, horns as tapered cylinders, crescent or swept wings, fins over engines; holds on haulers.",
+   "why": "The horns and axe are Minoa's symbols.",
+   "change": "The horns' curve is the `pts` loop."
+  },
+  "func _mycenae": {
+   "hash": "de692058b4e5",
+   "role": "Mycenae's ships: stone blocks banded in gold, boar's tusks, a gold dome.",
+   "how": "A flat-sided fuselage with gold bands that stand out, stepped stone blocks for wings, tusks, the dome; big ships add a hall.",
+   "why": "Mycenae is the fortress builders: heavy, stepped, gold.",
+   "change": "Band positions are the `bands` list; the dome's size `dr`."
+  },
+  "func _ionia": {
+   "hash": "dd59eacccc70",
+   "role": "Ionia's ships: marble and lapis, an Ionic column across the hull, curling wings.",
+   "how": "The fuselage, then a fluted column across it with volutes at the ends, crescent wings, engines.",
+   "why": "The column is Ionia's mark.",
+   "change": "The column's length is `half`, its radius `cr`."
+  },
+  "func _cyclades": {
+   "hash": "487a11f36c0d",
+   "role": "The Cyclades' ships: one smooth white piece, a curled prow, oar-like ribs.",
+   "how": "Its own oval sections (32-ring smooth hull), blue lines, a spiral prow, ribs as folding wings.",
+   "why": "Smooth and simple - island seafarers.",
+   "change": "`k` makes traders fuller; `ribs` the oar count."
+  },
+  "func _pirates": {
+   "hash": "547f37b3b8b7",
+   "role": "The Sea Peoples' raiders: dark iron and red, scythes, bone spikes, a tattered sail.",
+   "how": "Patchy paint, randomly missing plates (seeded so it's the same each time), spikes along the spine, a mast and sail with the skull, guns.",
+   "why": "Raiders look patched together and menacing.",
+   "change": "The random seed `11 + d.v` keeps the look fixed - change it for a different patchwork."
+  },
+  "func _plain": {
+   "hash": "5046c3068e32",
+   "role": "The independents' plain grey hulls - also the fallback for any empire without a design.",
+   "how": "A simple fuselage, plates, containers on big ones, plain wings and engines.",
+   "why": "Any empire works, even before it has its own look.",
+   "change": "A good template to copy when adding a new empire."
+  }
+ }
+}

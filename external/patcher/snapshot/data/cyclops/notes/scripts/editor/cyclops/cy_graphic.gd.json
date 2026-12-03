@@ -1,0 +1,271 @@
+{
+ "file": {
+  "role": "Draws Cyclops's picture for the step being explained: a diagram chosen by the step's `graphic` spec (from CyExplain / CyLesson) - a value on its ruler, a function's card, a test's fork, a loop going round, an expression's tree - each element fading in after the last. Cyclops's panel owns one and calls `show_spec`; CyMap extends it to reuse its helpers.",
+  "principles": "- Pure drawing in `_draw` from a plain dictionary spec: no child nodes, so a new step is just a new spec and a redraw.\n- Every element asks `_a()` for its opacity, which staggers the fade-ins by `STEP_T` with no animation bookkeeping.\n- Layout is worked out from the panel's size each draw; text is fitted (ellipsised) to its space and never under 14 px.\n- Colours by meaning come from CyExplain (`KINDS` for block kinds, `PART` for inputs, types, names, tests).",
+  "change": "- A new picture: add a `kind` to CyExplain's specs, a case in `_draw`'s match, and a `_<kind>(r)` function using the helpers.\n- Keep font sizes at `FS_SMALL` (14) or above - tests/test_fonts.gd and Settings.MIN_FONT.\n- Redraws stop after 3 s (except loops), so anything animated past that needs its own condition in `_process`.\n- See it in Morpheas or Proteas with Cyclops open; tests/test_cyclops.gd exercises the specs."
+ },
+ "blocks": {
+  "const BG": {
+   "hash": "0d22258a7c62",
+   "role": "The look: background, panel, line, white and dim colours, the three font sizes, and the delay between one element's fade-in and the next.",
+   "change": "`FS_SMALL` must stay 14 or more. A smaller `STEP_T` makes pictures appear faster; the 3 s redraw window in `_process` must still cover the last element."
+  },
+  "var spec": {
+   "hash": "cd4122a43d62",
+   "role": "What to draw (the step's spec), its accent colour (the step kind's), the triangle count to show, the time since it was shown, the fade counter, and the two fonts.",
+   "change": "Set through `show_spec` / `set_tris`, not directly; `_n` is reset at the start of each `_draw`."
+  },
+  "func _ready": {
+   "hash": "e86090e81a4d",
+   "role": "Sets up the canvas: clipped, mouse-transparent, with the game's body and code fonts.",
+   "how": "Reads NeonTheme's `body_font` and `code_font`.",
+   "why": "One typeface for words and Hack for code, as everywhere in the game; clipping keeps oversized pictures inside the panel.",
+   "change": "Change fonts in NeonTheme, not here."
+  },
+  "func show_spec": {
+   "hash": "afecb289ba98",
+   "role": "Shows a new step's picture.",
+   "how": "Stores the spec, accent and triangles, restarts the clock (so elements fade in again) and redraws.",
+   "why": "Cyclops calls it on every page turn.",
+   "change": "The spec's shape is defined by CyExplain / CyLesson; keep their keys and these readers in step."
+  },
+  "func set_tris": {
+   "hash": "6c158ddc1073",
+   "role": "Updates the triangle count chip without restarting the picture.",
+   "how": "Redraws only if the number changed.",
+   "why": "The count arrives after a build finishes; restarting the fades then would flicker.",
+   "change": "Called by Cyclops when the build's per-line counts come in."
+  },
+  "func _process": {
+   "hash": "9e211ea26758",
+   "role": "Keeps redrawing while the picture animates.",
+   "how": "Advances `t`; redraws for the first 3 s, and always for loops (their rounds keep going).",
+   "why": "Stops redrawing once still, so an open Cyclops panel costs nothing per frame.",
+   "change": "Signals' ripples also animate but stop at 3 s; add their kind here if you want them to keep going."
+  },
+  "func _a": {
+   "hash": "ac095670bd9f",
+   "role": "Gives the next element its opacity, so each fades in a little after the last.",
+   "how": "Counts calls in `_n`; the n-th element fades over 0.3 s starting at `n * STEP_T`.",
+   "why": "Staggered reveal for free: drawing code just calls `_a()` once per element in drawing order.",
+   "change": "Call it once per element, in the order you want them to appear; calling it inside a loop staggers the items."
+  },
+  "func _fit": {
+   "hash": "cdd46730020f",
+   "role": "Shortens a text with an ellipsis until it fits a width.",
+   "how": "Measures with the right font and trims a character at a time.",
+   "why": "Code and names can be any length; boxes have fixed space.",
+   "change": "Linear trimming is fine for short labels; avoid on very long texts every frame."
+  },
+  "func _tw": {
+   "hash": "b760466a1811",
+   "role": "A text's width in a font size.",
+   "how": "The body or code font's string size.",
+   "why": "Layout everywhere sizes boxes and chips to their text.",
+   "change": "Keep the `code` flag matching how the text is drawn."
+  },
+  "func _text": {
+   "hash": "d2d7203afa85",
+   "role": "Draws a text centred on (or starting at) a point, fitted to a width, faded.",
+   "how": "Fits it, offsets by half its width when centred, and nudges down by a third of the size to centre vertically.",
+   "why": "Every label in every picture goes through it, so fitting and fading are consistent.",
+   "change": "Skips when opacity is 0 - cheap during fade-ins."
+  },
+  "func _box": {
+   "hash": "91745a83bcb3",
+   "role": "Draws a rounded box with a border, faded.",
+   "how": "A fresh StyleBoxFlat drawn into the rect.",
+   "why": "The basic shape of most pictures.",
+   "change": "Makes a stylebox per call; fine for a few dozen per draw."
+  },
+  "func _labelled": {
+   "hash": "6579a3d1d95c",
+   "role": "A box with a label, and optionally a caption under it.",
+   "how": "Draws `_box`, then one centred line or two (label and dim caption).",
+   "why": "Names, values and functions all show as labelled boxes.",
+   "change": "The caption uses `FS_SMALL`; keep boxes at least ~40 px tall when using one."
+  },
+  "func _arrow": {
+   "hash": "8263b6bbb467",
+   "role": "Draws an arrow, optionally curved and labelled, that grows as it fades in.",
+   "how": "A quadratic curve through a bent midpoint, drawn up to the fade fraction; the head and label appear once complete.",
+   "why": "Growing arrows show direction of flow (inputs in, results out).",
+   "change": "`bend` is the curve's sideways pull in px; label offset follows it."
+  },
+  "func _chip": {
+   "hash": "2f84db0ef0a4",
+   "role": "Draws a pill-shaped chip with text and returns its rect.",
+   "how": "Sizes to the fitted text plus padding; darker fill, coloured border, light text.",
+   "why": "Parameters, return types, counts and tags all show as chips; the rect lets arrows attach to it.",
+   "change": "`max_w` bounds it; callers use the returned rect for placement."
+  },
+  "func _draw": {
+   "hash": "bb0a00a72ae1",
+   "role": "Draws the whole picture: the grid background, then the spec's diagram, then the triangle chip.",
+   "how": "Resets the fade counter, paints the background, picks the drawing function by `spec.kind` (unknown kinds show their text), and leaves room at the top for the glowing triangle count when there is one.",
+   "why": "One dispatch point keeps every picture kind's code separate.",
+   "change": "Add a case here for each new kind. Panels under 60 px draw only the background."
+  },
+  "func _thousands": {
+   "hash": "4c1e74bd05b9",
+   "role": "A number with thousands commas (12,345).",
+   "how": "Peels off groups of three digits from the right.",
+   "why": "Triangle counts get large; Cyclops also uses it for its text.",
+   "change": "Static and public; cyclops.gd calls it."
+  },
+  "func _file_map": {
+   "hash": "aeeab7f64213",
+   "role": "The file's map: its name and length, a bar coloured by the file's parts, the biggest parts listed, and counts of constants, variables, functions, classes and signals.",
+   "how": "Places each section on the bar by line range, coloured by its kind; lists the largest that fit (in one or two columns) back in file order; chips along the bottom.",
+   "why": "The first page of a file: where everything is at a glance.",
+   "change": "The spec needs `name`, `lines`, `sections` (from, to, kind, name) and `counts`."
+  },
+  "func _value": {
+   "hash": "8d72f8a2bfce",
+   "role": "A named value and what it holds: the name's box with an arrow to a picture of the value.",
+   "how": "By the literal's type it draws a number on a ruler, a vector, a colour, list cells, dictionary rows, a string, a switch or null; anything else as its expression tree.",
+   "why": "Each kind of statement gets a picture of what it means rather than its text, which is the point of Cyclops.",
+   "change": "A new literal type: a case here and a drawing function; CyExplain must emit its `t`."
+  },
+  "func _number": {
+   "hash": "219f1986bc8b",
+   "role": "A number shown big and placed on a ruler from 0 (or the negative) to the next power of ten.",
+   "how": "Finds the scale, draws ticks and ends, then slides a marker to the value as it fades in.",
+   "why": "Shows a number's size relative to a scale, not just its digits.",
+   "change": "Tiny values use a 0.1 scale; `s` is the text as written in the code."
+  },
+  "func _num_s": {
+   "hash": "ef6f6e876103",
+   "role": "A number as short text: whole numbers without decimals, others to three places.",
+   "how": "Rounds when it's an integer, else snaps to 0.001.",
+   "why": "Rulers, vectors and colours read cleanly.",
+   "change": "Static; used by several pictures."
+  },
+  "func _vector": {
+   "hash": "a57b138e5a63",
+   "role": "A vector as an arrow in its axes (2D or 3D), with its components written out.",
+   "how": "Draws coloured axes (x red, y green, z blue, in a slanted view for 3D) and an arrow scaled to the largest component.",
+   "why": "Each kind of statement gets a picture of what it means rather than its text, which is the point of Cyclops.",
+   "change": "2D vectors draw y up for Vector2 and down otherwise (screen space); keep that if you add kinds."
+  },
+  "func _colour": {
+   "hash": "3bfc3dab340c",
+   "role": "A colour as a swatch, its channels and its hex code.",
+   "how": "A checkerboard under see-through colours, the swatch, then red/green/blue/alpha values.",
+   "why": "Each kind of statement gets a picture of what it means rather than its text, which is the point of Cyclops.",
+   "change": "Values are 0-1 floats as Godot stores them."
+  },
+  "func _cells": {
+   "hash": "51a41263ad70",
+   "role": "A list as numbered cells (up to 8, then \"+n more\").",
+   "how": "Equal cells across the space, each with its index above.",
+   "why": "Shows that lists are indexed from 0.",
+   "change": "Raise the 8 if panels get wider."
+  },
+  "func _rows": {
+   "hash": "2a83870bcff1",
+   "role": "A dictionary as key -> value rows (as many as fit).",
+   "how": "A chip for each key, an arrow, the value's text.",
+   "why": "Shows the lookup relationship of a dictionary.",
+   "change": "Rows are 32 px; the spec's `items` are [key, value] pairs."
+  },
+  "func _switch": {
+   "hash": "7538f18af581",
+   "role": "A true/false value as a toggle switch.",
+   "how": "A rounded track with the knob right (on) or left (off) and the word beside it.",
+   "why": "Each kind of statement gets a picture of what it means rather than its text, which is the point of Cyclops.",
+   "change": "Accent colour for on, dim for off."
+  },
+  "func _tree": {
+   "hash": "c88c86831ec1",
+   "role": "An expression as a tree: values at the bottom, operations and calls above them.",
+   "how": "Counts leaves to give each its column and depth to size levels; a recursive walk centres each parent over its children; draws edges, then boxes coloured by kind (op, call, leaf), with optional tags.",
+   "why": "Shows the order an expression is worked out in. Used for calls, conditions, assignments, returns and loop sources.",
+   "change": "Nodes are {label, sub, kind, kids, tag} from CyExplain. Deep trees get squeezed (56-86 px a level)."
+  },
+  "func _leaves": {
+   "hash": "c4c03ad882ac",
+   "role": "How many leaves a tree node has (its width in columns).",
+   "how": "Recursively sums children's leaves; a node without children counts 1.",
+   "why": "`_tree` divides its width by leaves so nothing overlaps.",
+   "change": "Must skip empty children the same way `_tree` does."
+  },
+  "func _depth": {
+   "hash": "1bdf06164c37",
+   "role": "How many levels a tree node has.",
+   "how": "One plus its deepest child's depth.",
+   "why": "`_tree` divides its height by it.",
+   "change": "Keep the empty-child rule in step with `_leaves`."
+  },
+  "func _func": {
+   "hash": "d6f4480d8417",
+   "role": "A function's card: inputs flowing in from the left, what it gives back flowing out, and the lines that call it.",
+   "how": "The function box in the middle; a chip and arrow per parameter (with type and default); the return type on the right, or under it if there's no room; a caller chip at the bottom.",
+   "why": "Shows a function as a machine with inputs and an output, and where it's used.",
+   "change": "Spec keys: `name`, `static`, `params` (name, type, def), `ret`, `callers`. Colours from CyExplain.PART."
+  },
+  "func _branch": {
+   "hash": "347ac5ee30bb",
+   "role": "A test's fork: the condition as a diamond, \"yes\" to the lines that run, \"no\" to what's skipped.",
+   "how": "Draws the diamond (or an \"otherwise\" box for else), curved yes / no arrows, and the condition's tree underneath if there's room.",
+   "why": "Makes if / elif / else / match patterns read as a decision.",
+   "change": "`word` picks the wording (if, elif, else, when); add wordings in its two tables."
+  },
+  "func _loop": {
+   "hash": "0853a31971a1",
+   "role": "A loop going round: a circular arrow with the loop variable riding it, what it goes over, and its rounds lit one by one.",
+   "how": "An arc with a head, a chip orbiting with time, the iterable as a tree or chip, and up to 12 numbered round boxes with the current one lit.",
+   "why": "Animated so the idea of repetition is visible; the only picture that keeps redrawing.",
+   "change": "`count` is the known number of rounds (-1 unknown); the round speed is `t * 2`."
+  },
+  "func _match": {
+   "hash": "949325a1f0ca",
+   "role": "A match's fan: the value with arrows to patterns, the first that fits running its lines.",
+   "how": "A value box and three generic pattern boxes (the last is `_`).",
+   "why": "Shows match as one value tested against patterns in order.",
+   "change": "Patterns are generic labels; showing the real ones would need them in the spec."
+  },
+  "func _assign": {
+   "hash": "617601824829",
+   "role": "An assignment: the target box, an arrow from the new value's tree.",
+   "how": "For compound operators (`+=`) it spells out `x = x + ...` under the target.",
+   "why": "Shows that the value is worked out first, then stored.",
+   "change": "Spec keys: `target`, `op`, `word`, `value` (a tree)."
+  },
+  "func _return": {
+   "hash": "52dc0731da6a",
+   "role": "A return: the function stops and gives back a value (or just goes back to the caller).",
+   "how": "The function box, an arrow, then the value's tree or a \"the caller goes on\" box.",
+   "why": "Each kind of statement gets a picture of what it means rather than its text, which is the point of Cyclops.",
+   "change": "Spec keys: `fn`, `value`."
+  },
+  "func _class": {
+   "hash": "382ea3cec4d1",
+   "role": "A class on its base: this script \"is a\" the class it extends.",
+   "how": "Base box on top with a short description from CyExplain.class_words, this script's box below, an arrow up.",
+   "why": "Inheritance is the first thing to know about a script.",
+   "change": "Base descriptions come from Cyclops's glossary (cy_glossary.gd)."
+  },
+  "func _signal": {
+   "hash": "f89926f613d6",
+   "role": "A signal: its name with ripples going out, its parameters, and how to emit and connect it.",
+   "how": "Three arcs expanding with time and chips for parameters.",
+   "why": "Shows a signal as a broadcast others hook into.",
+   "change": "Ripples animate only within the 3 s redraw window."
+  },
+  "func _enum": {
+   "hash": "8da57865f7c6",
+   "role": "Named numbers: each enum name with its value, in up to two columns.",
+   "how": "A number chip and \"= NAME\" per item, as many as fit.",
+   "why": "Shows that enum names are just numbers from 0.",
+   "change": "Assumes values count from 0; explicit values would need them in the spec."
+  },
+  "func _jump": {
+   "hash": "ce14b7ff6f6d",
+   "role": "break, continue or pass: out of the loop, on to its next round, or nothing.",
+   "how": "A loop circle with an arrow out (break) or curving round (continue); `pass` is a plain box.",
+   "why": "Each kind of statement gets a picture of what it means rather than its text, which is the point of Cyclops.",
+   "change": "`word` selects the picture; anything that isn't break or pass draws as continue."
+  }
+ }
+}

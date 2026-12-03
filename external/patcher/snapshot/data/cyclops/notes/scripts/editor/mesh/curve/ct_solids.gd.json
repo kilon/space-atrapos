@@ -1,0 +1,394 @@
+{
+ "file": {
+  "role": "The second link of CurveTools (the ECurves editor's curve tools): it turns edge curves into solids - extrude, revolve, loft, sweep, pipe, fill, 2D booleans of curves and baked solids - and keeps the curves in `<model>.curves.json` beside the model. Each solid part remembers its recipe (`curve_solid` meta), so `refresh_solids` makes it again whenever its curves change.",
+  "principles": "- A solid is a recipe (`spec`: kind, curve ids, value) plus the curves; the mesh is always made again from them, never edited by hand.\n- Mesh makers are static and work on curve dictionaries only; the ones that touch the editor (`make_part`, `refresh_solids`) are instance functions.\n- Every closed solid comes out facing outward (`_commit` checks the volume's sign) and shaded with crisp edges over 35° (`auto_smooth`, `_creases`).\n- Flat work is done in 2D on the first curve's plane (Geometry2D merges and clips), then lifted back to 3D.",
+  "change": "- A new solid kind: a static `<kind>_mesh`, a case in `solid_of`, a name in `make_part`'s lists, and the panel's button (ct_panel).\n- New curve settings must be saved in `to_json` and read in `from_json`, or they vanish on reload.\n- Test with `python3 tools/test.py test_curve_solids` (and test_curve_bake); see it in Morpheas: draw curves, make a solid, drag a point."
+ },
+ "blocks": {
+  "func curve_bool": {
+   "hash": "3840cbbe7170",
+   "role": "The 2D boolean of closed curves on one plane: union, subtract or intersect, giving new outline and hole curves.",
+   "how": "Projects every curve onto the first one's plane, combines the polygons in order with Geometry2D, then returns any curve that came through whole as itself and fits the rest with `fit_path`.",
+   "why": "Lets you build complex flat shapes from simple ones and keep them as editable curves - a circle that survives stays a circle.",
+   "change": "`ops` gives each curve its own operation (as `combined` does). Curves standing edge-on to the plane are skipped (`projectable`)."
+  },
+  "func _same_curve": {
+   "hash": "03c8ec8c970a",
+   "role": "Recognises a boolean's result that is one of the input curves unchanged.",
+   "how": "Compares areas, then checks every result point lies on that curve's outline.",
+   "why": "Returning the original keeps its kind and handles instead of a fitted polyline.",
+   "change": "Tolerances are 0.1% of area and a tiny squared distance; only parallel curves are candidates (`cs[i]` empty otherwise)."
+  },
+  "func _flat_copy": {
+   "hash": "fa27d06675ac",
+   "role": "A curve on a parallel plane brought onto the boolean's plane, shape kept.",
+   "how": "Moves each control point along the normal onto the plane and aligns its normal.",
+   "why": "So a lifted circle returned by `_same_curve` lands as the same circle on the result's plane.",
+   "change": "Only for curves `_parallel` accepts."
+  },
+  "func _parallel": {
+   "hash": "80c95d15e73d",
+   "role": "Whether a curve's plane is parallel to a normal.",
+   "how": "Compares normals within 0.999.",
+   "why": "Only parallel curves can be returned as themselves after a boolean.",
+   "change": "Loosen the limit and slightly tilted curves get flattened."
+  },
+  "func projectable": {
+   "hash": "968293dc4006",
+   "role": "Whether a curve still has area seen along the plane's normal (not edge-on).",
+   "how": "Projects its samples to 2D and checks the area against its size squared.",
+   "why": "An edge-on curve projects to a line, which would break the polygon boolean.",
+   "change": "The 1e-3 ratio decides how thin is too thin."
+  },
+  "func _area2": {
+   "hash": "f08a87e15a38",
+   "role": "A 2D polygon's signed area.",
+   "how": "Shoelace formula.",
+   "why": "Used for orientation, matching and sliver tests across this file.",
+   "change": "Positive means counter-clockwise; callers rely on the sign."
+  },
+  "func fit_path": {
+   "hash": "4f8e10dc5040",
+   "role": "Turns a dense outline (from a boolean or a fitted loop) into a few control points: corners sharp, curves smooth.",
+   "how": "Measures the turn at every point, marks straight sides and corners (over 25°) as sharp, then spreads points along each curved stretch about every 35° of turning - just ends and middle for a true arc.",
+   "why": "A boolean returns hundreds of points; a lean path stays editable and draws smooth.",
+   "change": "The 25° and 35° angles set sharp corners and point density. EdgeNet.chain_curve uses it too, so changes affect bakes."
+  },
+  "func _tidy": {
+   "hash": "96d1e843f4cf",
+   "role": "Cleans a polygon: near-duplicate points merged, points on a straight run dropped.",
+   "how": "Merges points within 0.2% of the size, then skips any point collinear with its neighbours.",
+   "why": "Booleans and offsets leave pairs a hair apart, each of which `fit_path` would read as a corner.",
+   "change": "Run it before `fit_path`; the merge tolerance is relative to the outline's size."
+  },
+  "func _solid": {
+   "hash": "f583d3899fe6",
+   "role": "The solid a kind would make of the selected curves - a shortcut for previews and tests.",
+   "how": "Builds a spec with `spec_of` and makes it with `solid_of`.",
+   "why": "One call for 'what would this tool make', used by tools and many tests.",
+   "change": "Stays in step with `spec_of` and `solid_of`."
+  },
+  "func spec_of": {
+   "hash": "b8d7f5673289",
+   "role": "The recipe of a solid from the selected curves: kind, curve ids, value, steps and revolve axis.",
+   "how": "Collects the selected ids; for a revolve, a picked straight two-point line becomes the axis instead of a profile.",
+   "why": "The recipe, not the mesh, is stored on the part, so it can be made again when curves move.",
+   "change": "New recipe fields go here and must be read in `solid_of` and keyed in `_solid_key`."
+  },
+  "func solid_of": {
+   "hash": "b2991f9b8b47",
+   "role": "Makes the mesh a recipe describes from the curves as they are now - the one entry point for every solid kind.",
+   "how": "Dispatches on `kind`: edges (baked edge nets), bool (two recipes and a mesh boolean), baked, extrude, then revolve, pipe, loft, sweep and fill. Returns null if a curve is gone.",
+   "why": "Everything that rebuilds solids calls this, so a recipe always gives the same mesh.",
+   "change": "Add a new kind's case here. Booleans load mesh_bool.gd at run time; keep it free of selection state beyond `p`."
+  },
+  "func edge_mesh": {
+   "hash": "4f62f35050cc",
+   "role": "Makes a baked solid stored as pieces: each the body between a bottom and a top edge curve, the adds joined and the cuts taken out.",
+   "how": "Lofts each piece with `loft_piece` (cutters a millimetre longer each way), unions the adds and subtracts the cuts with mesh booleans.",
+   "why": "Moving one edge curve changes only that piece's walls, and the rest follows through the booleans.",
+   "change": "Recipe format: pieces [{role, loops: [[bottom id, top id]...]}]. The 1e-3 overhang is what makes cuts open cleanly."
+  },
+  "func loft_piece": {
+   "hash": "c7cc1eedc60d",
+   "role": "The closed solid between pairs of bottom and top edge loops (first the outline, then holes).",
+   "how": "Resamples each pair to one count, matches the top to the bottom (`_matched`), stretches cutters by `ext`, makes the walls and caps both ends with holes keyholed in.",
+   "why": "The building block of `edge_mesh`'s pieces.",
+   "change": "Walls face out because outlines and holes are wound opposite ways - keep that if you add loops."
+  },
+  "func _matched": {
+   "hash": "db28533a9643",
+   "role": "Lines a top loop up with a bottom loop point for point, so walls run straight up instead of twisting.",
+   "how": "Reverses it if it winds the other way, then tries every starting offset and keeps the one closest in plan.",
+   "why": "Two curves drawn separately rarely start at the same place.",
+   "change": "O(n^2) with early exit; both loops must have the same count first."
+  },
+  "func _resample_loop": {
+   "hash": "cca37fca951a",
+   "role": "A closed loop resampled to `m` evenly spaced points.",
+   "how": "Walks the running lengths and interpolates at equal steps.",
+   "why": "Lofted loops need equal counts to be stitched.",
+   "change": "Also used by EdgeNet's `build`; open lines use `_resample_open` there."
+  },
+  "func baked_mesh": {
+   "hash": "e37618074d4d",
+   "role": "A baked solid made of stacked extrusions: each curve at its own height, adds and cuts, as one closed solid without booleans.",
+   "how": "Projects each curve to 2D with its height range, splits the height into levels where curves start or end, combines each level's shapes in 2D, builds walls, and caps floors and roofs only where the level below or above doesn't cover them. Lifted points are applied after (`_lifted`).",
+   "why": "2D boolean per level gives a clean, watertight mesh faster and more reliably than 3D booleans.",
+   "change": "Per-curve heights come from `per`, roles from `roles`. Levels closer than 1e-5 are joined."
+  },
+  "func _plane_height": {
+   "hash": "725922dc0caa",
+   "role": "A curve's height on its plane: the median of its points' heights.",
+   "how": "Sorts the heights and takes the middle one.",
+   "why": "One lifted point mustn't move the whole curve's plane.",
+   "change": "Pairs with the per-point `off` in `baked_mesh` and `_lifted`."
+  },
+  "func _lifted": {
+   "hash": "f3508c3195c1",
+   "role": "Moves the walls of a baked solid where a curve has points raised or lowered off its plane.",
+   "how": "For each vertex, finds the nearest outline segment in its height range and shifts it by that segment's interpolated lift, then reshades.",
+   "why": "Lets you tilt part of a stacked shape by dragging a curve point up.",
+   "change": "Only runs when some point is lifted; the 1e-4 search radius decides which vertices count as on a wall."
+  },
+  "func combined": {
+   "hash": "60caa789ec70",
+   "role": "Combines curves by role - adds joined, cuts taken away - into the outlines they make together.",
+   "how": "Splits by role and calls `curve_bool` with union for adds and subtract for cuts.",
+   "why": "Extrusions and fills with roles become one clean solid, made again live.",
+   "change": "Roles are keyed by curve id as a string; missing means add."
+  },
+  "func _extrude_step": {
+   "hash": "da753a5eeea8",
+   "role": "An extrusion with roles and per-curve heights: shared-height curves combined in 2D, curves with their own height extruded alone and joined or cut in 3D.",
+   "how": "Without per-curve heights it is one 2D combine and extrude. Otherwise it extrudes four groups, unions every add first, then subtracts every cut.",
+   "why": "Adds first then cuts means a raised piece never fills a pocket back in; 2D is preferred because it is cleanest.",
+   "change": "`per` holds {id: {value, both}}. Each mesh boolean is slow - keep the 2D path when heights match."
+  },
+  "func _joined": {
+   "hash": "520837c00f72",
+   "role": "Overlapping curves merged into the outlines they make together.",
+   "how": "Calls `combined` with no roles; falls back to the curves as they were.",
+   "why": "Extruding overlapping outlines separately would give overlapping, non-manifold solids.",
+   "change": "One curve passes through untouched."
+  },
+  "func auto_smooth": {
+   "hash": "57453e768d2c",
+   "role": "Reshades a mesh: faces meeting under `deg` (35°) share normals, sharper edges stay crisp.",
+   "how": "For each vertex position, averages the normals of nearby faces that are within the angle of this one, weighted by the corner angle, then reindexes with SurfaceTool.",
+   "why": "Booleans and deforms come out flat-lit; this makes round walls smooth without blurring corners.",
+   "change": "Used by booleans, bakes and EdgeNet. Angle weighting keeps slivers from skewing normals; raise `deg` to smooth harder."
+  },
+  "func _ext": {
+   "hash": "a281ba067297",
+   "role": "Extrudes curves, either one way or half each side of their plane.",
+   "how": "For `both`, moves each curve back half the height first, then calls `extrude_mesh`.",
+   "why": "The 'both ways' extrusion option.",
+   "change": "Uses `baked` to move curves; keep `v` signed."
+  },
+  "func default_axis": {
+   "hash": "7e32832c61dc",
+   "role": "The revolve axis when none is picked: the model's Y through the origin, or for a curve drawn flat on the ground, X at its height.",
+   "how": "Checks whether the curve's normal points up.",
+   "why": "Makes a sensible revolve without an axis line.",
+   "change": "ECurveKit uses it too; change both behaviours together. The third value (-1) means no axis curve."
+  },
+  "func _holds_spec": {
+   "hash": "c6ef8b520765",
+   "role": "Whether a recipe (or either side of a boolean) holds the baked solid with net `net`.",
+   "how": "Recurses into bool sides; matches kind edges and its net id.",
+   "why": "`solid_of` uses it to find the part that owns a baked solid's cache.",
+   "change": "New nesting recipe kinds must recurse here too."
+  },
+  "func _solid_key": {
+   "hash": "3d51b0623e6d",
+   "role": "A text key of everything a solid's mesh depends on - same key, no rebuild.",
+   "how": "Booleans combine their sides' keys; baked edge nets use counts and a hash of their curves; others the recipe and curves as JSON.",
+   "why": "`refresh_solids` compares it every change; writing out baked meshes as text cost 120 ms a frame.",
+   "change": "Anything that affects a mesh must be in the key, or edits to it won't show."
+  },
+  "func refresh_solids": {
+   "hash": "846fa8e3e982",
+   "role": "Rebuilds every procedural part whose curves or recipe changed.",
+   "how": "For each part with a `curve_solid` recipe (skipping the one being edited), compares `_solid_key`; rebuilds by edge net, ECurveKit or `solid_of`, keeps materials and stores the new key.",
+   "why": "This is what makes solids follow curves live while you drag.",
+   "change": "During a drag `solids_only` limits the check to affected parts - keep that, or big models stall. Called after nearly every curve edit."
+  },
+  "func make_part": {
+   "hash": "c35254ebcd57",
+   "role": "Makes the chosen solid from the selected curves as a new part (one undo step).",
+   "how": "Builds the recipe and mesh; if nothing comes out, says what selection the tool needs; otherwise `add_part` at the first curve's owner's place.",
+   "why": "The action behind the Extrude, Revolve, Loft, Sweep, Pipe and Fill buttons.",
+   "change": "A new kind needs its message and part name in the two dictionaries here."
+  },
+  "func add_part": {
+   "hash": "0dbfa3c9cdb2",
+   "role": "Adds a mesh as a new part of the model, with its recipe, as one undo step.",
+   "how": "Leaves edit mode, makes a MeshInstance3D with the recipe meta, puts it in the selected part's group (transform adjusted), and registers add and remove with the editor's undo.",
+   "why": "Every made solid enters the model the same undoable way.",
+   "change": "The recipe meta `curve_solid` and its key must be set here, or the part won't follow its curves."
+  },
+  "func _commit": {
+   "hash": "a88c1077d64e",
+   "role": "Turns a shape builder into a mesh, turned outward if it is closed.",
+   "how": "Sums the signed volume; if negative flips every triangle and normal; stores the arrays as meta for worker reads.",
+   "why": "Makers don't have to track winding; the 'arrays' meta lets ECurveKit read meshes off the render thread.",
+   "change": "Pass `closed` false for open sheets - their volume sign means nothing."
+  },
+  "func _creases": {
+   "hash": "b5a49a02ad38",
+   "role": "The corners of a point loop sharper than 35°, which become hard edges.",
+   "how": "Compares each pair of neighbouring directions.",
+   "why": "Walls of a square stay flat-shaded per side; circles stay smooth.",
+   "change": "35° matches `auto_smooth`'s default - keep them alike."
+  },
+  "func extrude_mesh": {
+   "hash": "9fb970202336",
+   "role": "Pushes curves along their plane's normal: closed ones into capped solids, open ones into walls.",
+   "how": "Open curves become sheets; closed ones are grouped into regions with holes, wound to face out, walled and capped top and bottom.",
+   "why": "The Extrude tool's mesh, and the base of `_ext` and baked solids.",
+   "change": "Heights under 1e-5 give nothing; a negative height flips the winding rules (`* h`)."
+  },
+  "func regions": {
+   "hash": "adb725b8118f",
+   "role": "Sorts closed curves into outlines with their holes (a curve inside a hole is an outline again).",
+   "how": "Gives each loop the smallest larger coplanar loop containing it as parent, then even depths are outlines and odd ones their parents' holes.",
+   "why": "Extrude and fill need to know which curves are holes.",
+   "change": "Containment checks only two points per loop - crossing curves can be misread; use `combined` for those."
+  },
+  "func cap": {
+   "hash": "4c3f1fd7f09e",
+   "role": "Fills a flat polygon (holes already keyholed in) with triangles facing `normal`.",
+   "how": "Projects to 2D, orders counter-clockwise, triangulates with the editor's own ear clipping and adds triangles facing the normal.",
+   "why": "The engine's triangulator strays into keyhole slits; this one keeps to them.",
+   "change": "`tex_u` sets the UV direction. Feed it `keyhole` output for shapes with holes."
+  },
+  "func keyhole": {
+   "hash": "77cf67036835",
+   "role": "Joins an outline and its holes into one loop through thin slits.",
+   "how": "For each hole, finds the closest outline-hole pair and splices the hole in there and back.",
+   "why": "Lets `cap` fill shapes with holes as one plain polygon.",
+   "change": "Holes must wind opposite to the outline."
+  },
+  "func revolve_mesh": {
+   "hash": "47c20de95188",
+   "role": "Spins profiles round an axis by `angle` to make lathed solids or surfaces.",
+   "how": "Snaps open ends that nearly touch the axis onto it, makes a column of rotated copies per step, sheets them, and caps the flat ends of a partial turn of a closed profile.",
+   "why": "Snapping closes the solid at the axis instead of leaving a pinhole booleans can't use.",
+   "change": "Steps scale with the angle (at least 3). The axis is [origin, direction, curve id]."
+  },
+  "func resample": {
+   "hash": "0d8d203dd4c9",
+   "role": "A polyline resampled to `n` evenly spaced points (open or closed).",
+   "how": "Interpolates at equal steps of running length.",
+   "why": "Lofts need the same count in every section.",
+   "change": "Closed ones don't repeat the first point."
+  },
+  "func loft_mesh": {
+   "hash": "073b6cf66bf4",
+   "role": "A surface through curves in order, capped at both ends if they are closed.",
+   "how": "Uses the sections' own corners if all are straight-sided polygons with the same count, or their steps if all circles; otherwise 48 points. Each loop is turned and rotated to start nearest the previous one, then sheeted and capped.",
+   "why": "Keeping real corners stops octagonal lofts going round; aligning loops stops twisting.",
+   "change": "48 is the count for mixed sections; raise it for smoother lofts at a triangle cost."
+  },
+  "func _middle": {
+   "hash": "abeea577fa71",
+   "role": "The average of a loop's points.",
+   "how": "Sums and divides.",
+   "why": "Used to find directions and windings.",
+   "change": "Used widely; keep it a plain average."
+  },
+  "func _winding": {
+   "hash": "33dce227f17b",
+   "role": "How a loop turns about a normal: positive is counter-clockwise looking down `n`.",
+   "how": "Sums cross products about the middle.",
+   "why": "Every maker uses it to make walls and caps face outward.",
+   "change": "Its magnitude also serves as an area, so `regions` sorts by it."
+  },
+  "func sweep_mesh": {
+   "hash": "af3b2dc012e1",
+   "role": "Carries a profile along a path to make a solid (closed profile) or sheet.",
+   "how": "Puts the profile in its own plane's 2D coordinates round its middle and hands it to `_tube`.",
+   "why": "The Sweep tool: profile first, path second.",
+   "change": "The profile is centred on the path, not placed where it was drawn."
+  },
+  "func _tube": {
+   "hash": "217d4b414afe",
+   "role": "Carries a 2D shape along a path with frames that don't twist.",
+   "how": "Computes tangents, rotates the frame from step to step (rotation-minimising), places the shape at each point, sheets the result and caps open ends.",
+   "why": "Shared by sweep and pipe; untwisted frames stop the surface corkscrewing.",
+   "change": "Used by `sweep_mesh` and `pipe_mesh`. On a closed path the frame isn't matched up at the join, so a twisty path can show a step there."
+  },
+  "func pipe_mesh": {
+   "hash": "644162b57cbf",
+   "role": "A round tube of radius `r` along each curve.",
+   "how": "Makes a circle of `around` points, tubes each curve, and merges them into one builder.",
+   "why": "The Pipe tool: cables, rails, frames.",
+   "change": "Called with 16 sides from `solid_of`; it re-reverses triangles because commit flips them again."
+  },
+  "func fill_mesh": {
+   "hash": "bfd12ccbcf59",
+   "role": "Fills closed curves with flat one-sided faces.",
+   "how": "Groups into regions with holes, orients them and caps each.",
+   "why": "The Fill tool: plates, panels, decals.",
+   "change": "Open curves are ignored; faces point along each curve's normal."
+  },
+  "func to_json": {
+   "hash": "8d740fb76cf0",
+   "role": "Curves as plain JSON for saving.",
+   "how": "Writes kind, points, closed, normal, name, id and the optional radii, sharp marks, handles and hidden flag.",
+   "why": "The `.curves.json` file and bakes' stored curves use it.",
+   "change": "A new curve field must be written here and read in `from_json`."
+  },
+  "func from_json": {
+   "hash": "0e012738c4c2",
+   "role": "Curves read back from JSON, skipping anything broken.",
+   "how": "Checks each entry's kind against `KINDS`, needs at least two points, and restores the optional fields.",
+   "why": "Bad or old files load what they can instead of failing.",
+   "change": "Keep it in step with `to_json`; ids under 1 are left for `_fresh` to assign."
+  },
+  "func _c0_curves": {
+   "hash": "1eee0ca157a7",
+   "role": "A baked solid's curves as they were when baked, by id.",
+   "how": "Reads each stored JSON curve with `from_json`.",
+   "why": "Edge moves are worked out from these to the curves now.",
+   "change": "The spec's `c0` must be written with `to_json`."
+  },
+  "func _curves_now": {
+   "hash": "67dcb724e2d9",
+   "role": "The model's curves with the given ids as they are now.",
+   "how": "Looks each up by id, skipping missing ones.",
+   "why": "The 'now' side of every edge move.",
+   "change": "Returns the live dictionaries - don't change them in place."
+  },
+  "func model_opened": {
+   "hash": "83fd60be8e86",
+   "role": "Loads a model's curves when it is opened and gets its solids ready.",
+   "how": "Resets tools and selection, reads `<model>.curves.json`, sets the next id past every id in use (curves and recipes), gives ids to curves without one and schedules `refresh_solids`.",
+   "why": "Ids must never clash with ones recipes already reference.",
+   "change": "Called by the mesh editor on open; the file is found through the editor's `_read_source`, which picks a mod's or an override's copy when there is one."
+  },
+  "func save_beside": {
+   "hash": "f90dd7747153",
+   "role": "Saves the curves next to the model file, or removes the file when there are none.",
+   "how": "Writes `{curves: ...}` as tab-indented JSON.",
+   "why": "Curves live beside the mesh so the model stays a plain file.",
+   "change": "Called by the editor's save; its format must match `model_opened`."
+  },
+  "func _rs_key": {
+   "hash": "55c1c184a4fa",
+   "role": "A region (outline with holes) as one polygon for Geometry2D.",
+   "how": "Keyholes the holes into the outline.",
+   "why": "Geometry2D's merge and clip take single polygons.",
+   "change": "Used by `_rs_union` and `_rs_sub`."
+  },
+  "func _rs_group": {
+   "hash": "c7022839ce09",
+   "role": "Groups Geometry2D's output polygons into regions: outlines and the holes inside them.",
+   "how": "Clockwise ones are holes, each given to the smallest outline containing it; slivers dropped.",
+   "why": "Region sets are what `baked_mesh` stacks level by level.",
+   "change": "Relies on Geometry2D's clockwise-is-hole rule."
+  },
+  "func _sliver": {
+   "hash": "56d5c7d7c6ca",
+   "role": "Whether a polygon is a hair-thin leftover (under about a millimetre thick).",
+   "how": "Compares twice its area to its perimeter.",
+   "why": "Two nearly identical edges leave slivers that would become broken walls.",
+   "change": "1e-3 is in model units (metres)."
+  },
+  "func _rs_union": {
+   "hash": "4c7a81959eb5",
+   "role": "Union of two region sets.",
+   "how": "Merges each new region with any it overlaps until it stands alone.",
+   "why": "Joins a level's adds in `baked_mesh` and ct_bake.",
+   "change": "O(n^2) merges - fine for a level's few curves."
+  },
+  "func _rs_sub": {
+   "hash": "15ddbc01bb6f",
+   "role": "Takes one region set away from another.",
+   "how": "Clips every region by each cutter in turn and regroups.",
+   "why": "Cuts holes per level, and finds where floors and roofs are exposed in `baked_mesh`.",
+   "change": "Keep the regroup step, or holes would be lost as plain polygons."
+  }
+ }
+}

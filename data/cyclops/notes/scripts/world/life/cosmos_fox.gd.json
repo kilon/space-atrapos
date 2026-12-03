@@ -1,0 +1,213 @@
+{
+ "file": {
+  "role": "The red fox: its own skinned model and its own motion. CosmosCreature uses it for fauna whose kind has `model: \"fox\"` - one shared mesh and skin, a skeleton and `Rig` per fox; CosmosWarm starts the build at the title. CosmosMammoth reuses its `FoxPart` for its own mesh.",
+  "principles": "- One mesh for every fox: built once on a worker (`start`), one surface, one draw call; each fox only owns a cheap skeleton.\n- The body is lofted tubes and blobs bound to two bones each; colours are data in the vertex colour (white, black, eye) and fox.gdshader turns them into fur.\n- Motion is procedural: `Rig.step` blends walk, trot and gallop by speed and adds idle acts - no animation clips.",
+  "change": "- Shape: the point and radius lists in the Builder's functions (unit space: y up, forward -z, about 1 unit tall at the shoulder).\n- Bones: `BONES` and the enum must stay in the same order; the bind poses come from `BONES`.\n- Motion: the numbers in `Rig.step`, `_leg` and `_pose` (radians, seconds).\n- tests/test_fox.gd reads `made`; see one in the game where foxes live, or at the title warm-up."
+ },
+ "blocks": {
+  "const SHADER": {
+   "hash": "2b469266dcf7",
+   "role": "The fox's coat shader and its 26 bones: name, parent and rest position in unit space.",
+   "change": "Rest positions are global (not relative to the parent) - `skeleton` subtracts the parent's. Adding a bone means adding it to the enum in the same place and binding mesh parts to it."
+  },
+  "enum {": {
+   "hash": "46e438572fcc",
+   "role": "Names for the bone indices, in the same order as `BONES`.",
+   "change": "Keep in step with `BONES`; the legs code relies on each leg's four bones being consecutive and on the left/right sets being 4 apart."
+  },
+  "var _mesh": {
+   "hash": "9ab9b59c4d31",
+   "role": "The shared build: the finished mesh and skin, the worker task, the builder while it runs, and `made` - counts of parts from the last build for the tests.",
+   "change": "Static and shared by every fox; clear `_mesh` to force a rebuild (e.g. after a live edit)."
+  },
+  "func start": {
+   "hash": "7288a7f9c366",
+   "role": "Starts building the fox mesh on a worker, once.",
+   "how": "Makes a Builder and hands its `run` to the WorkerThreadPool unless already built or building.",
+   "why": "The mesh takes many milliseconds; starting it at the title (CosmosWarm) means it's ready before you meet a fox.",
+   "change": "Call it early from anywhere; repeated calls are free."
+  },
+  "func is_ready": {
+   "hash": "4cb26fe1e291",
+   "role": "Whether the mesh can be had without waiting.",
+   "how": "True if built, or if the worker task has finished.",
+   "why": "CosmosCreature waits on this before attaching the mesh, so no frame ever blocks on the build.",
+   "change": "Trivial."
+  },
+  "func mesh": {
+   "hash": "b41f197ace31",
+   "role": "The shared fox mesh, finishing it if needed.",
+   "how": "Waits for the worker (if needed), makes an ArrayMesh from the body arrays, queues its LODs (`LodKit.later`), sets a big custom AABB and records `made`.",
+   "why": "The custom AABB covers leaps, sitting and the streaming tail, so the skinned fox isn't culled while its bones move it outside the rest shape.",
+   "change": "Only call it after `is_ready` in game code, or it blocks. Grow the AABB if a new pose reaches further."
+  },
+  "func skin": {
+   "hash": "3425494b6e5e",
+   "role": "The shared Skin binding the mesh to a fox skeleton.",
+   "how": "One bind per bone: the inverse of its rest position (rest bones have no rotation).",
+   "why": "The mesh is built in rest pose at the bones' positions, so this is all the binding needs.",
+   "change": "If bones ever get rest rotations, the bind transforms must include them."
+  },
+  "func material": {
+   "hash": "4f24c77a39b7",
+   "role": "A coat material in two colours (the fur and the pale parts).",
+   "how": "A ShaderMaterial on fox.gdshader with `c1`, `c2` and the shared noise texture.",
+   "why": "Per species colours without a new mesh.",
+   "change": "New coat parameters go in fox.gdshader and here. CosmosWarm makes one at the title to compile the shader."
+  },
+  "func skeleton": {
+   "hash": "9fb6162b82e8",
+   "role": "A new fox skeleton in rest pose.",
+   "how": "Adds every bone with its parent and a rest offset from it.",
+   "why": "Each fox needs its own skeleton to pose; the mesh and skin are shared.",
+   "change": "Driven entirely by `BONES`."
+  },
+  "func rig": {
+   "hash": "49bd64112a00",
+   "role": "Makes a fox's Rig on its skeleton.",
+   "how": "Constructs `Rig` with a seed.",
+   "why": "CosmosCreature calls it the same way for the mammoth, so both are handled alike.",
+   "change": "Trivial."
+  },
+  "class FoxPart": {
+   "hash": "48b73b895805",
+   "role": "A mesh part that also stores each vertex's bones and weights.",
+   "how": "Extends the dragonfly's Part with bone and weight arrays.",
+   "why": "Needed for a skinned mesh; the mammoth extends it too.",
+   "change": "Four bones per vertex; only two are used."
+  },
+  "FoxPart.func arrays": {
+   "hash": "bab93a3fb454",
+   "role": "The mesh arrays including bones and weights.",
+   "how": "The parent's arrays plus `ARRAY_BONES` and `ARRAY_WEIGHTS`.",
+   "why": "So `add_surface_from_arrays` makes a skinned surface.",
+   "change": "Trivial."
+  },
+  "class Builder": {
+   "hash": "dd8dff945859",
+   "role": "Builds the fox's body on a worker, counting its parts.",
+   "how": "Fills one FoxPart through the part functions below.",
+   "why": "One part means one surface and one draw call.",
+   "change": "The counters exist for tests/test_fox.gd."
+  },
+  "Builder.func run": {
+   "hash": "733884f7c5fa",
+   "role": "Builds the whole fox and times it.",
+   "how": "Torso, neck and head, legs, tail in turn.",
+   "why": "Runs as the worker task; the time goes to `made.build_ms`.",
+   "change": "Add new body parts here."
+  },
+  "Builder.func _vert": {
+   "hash": "0d8fc3837a93",
+   "role": "Adds one vertex with its two bones and blend weight.",
+   "how": "`sk` is (bone a, bone b, weight of b); a same-bone pair gets weight 0.",
+   "why": "Two-bone blends are enough for smooth joints and keep the data simple.",
+   "change": "Trivial."
+  },
+  "Builder.func loft": {
+   "hash": "4be643e29981",
+   "role": "A tube through points with elliptical cross-sections, each ring bound to bones and coloured by a callback.",
+   "how": "Carries an up vector along the curve to orient each ring, adds rings with UVs (round, along in metres), joins them with triangles and caps the ends with fans.",
+   "why": "Every body part is one of these, so the whole fox is one connected style of mesh with fur UVs the shader can use.",
+   "change": "`sides` sets roundness and cost. The colour callback gets (ring, outward dir, position, along 0..1) - use those for markings."
+  },
+  "Builder.func blob": {
+   "hash": "94999e2dbb7c",
+   "role": "An ellipsoid bound to one bone: skull, cheeks, nose, eyes.",
+   "how": "A loft whose rings follow a half circle along `axis`.",
+   "why": "Reuses `loft`, so blobs share the fur UVs and binding.",
+   "change": "`rings`/`sides` are the cost knobs."
+  },
+  "Builder.func coat": {
+   "hash": "25c372547c13",
+   "role": "The vertex colour for coat markings: white amount, black amount.",
+   "how": "Packs them into red and green.",
+   "why": "fox.gdshader reads red as white, green as black, blue as eye.",
+   "change": "Change with the shader."
+  },
+  "Builder.func _torso": {
+   "hash": "a01a3792bbb1",
+   "role": "The body from rump to chest: deep chest, tucked waist, white belly and chest.",
+   "how": "A loft through ten fixed points, blended from pelvis to chest bone along z.",
+   "why": "The blend lets the spine flex in the gallop.",
+   "change": "Body shape: `zs`, `ys`, `rs`."
+  },
+  "Builder.func _neck_head": {
+   "hash": "8e249a3b7d5c",
+   "role": "Neck, skull, cheek ruffs, muzzle, nose, eyes, whiskers and ears.",
+   "how": "Lofts and blobs bound to the neck, head and ear bones, each with its own colour rule (white throat and chin, black nose and ear backs, eye depth in alpha).",
+   "why": "The head carries the fox's character; ears on their own bones can flick.",
+   "change": "Eyes' alpha runs 0..1 toward the pupil - the shader draws the slit from it. Whiskers are very thin tubes; keep their sides low."
+  },
+  "Builder.func _legs": {
+   "hash": "8bbca2ccc087",
+   "role": "The four legs, black-stockinged below.",
+   "how": "Each leg a loft through its four bones' positions, from the body to the toe, rings blended between neighbouring bones.",
+   "why": "Building through the bone positions keeps knees and hocks where the rig bends them.",
+   "change": "Radii lists shape the legs; the stocking height is the `0.4 .. 0.28` smoothstep."
+  },
+  "Builder.func _tail": {
+   "hash": "b816e265dc39",
+   "role": "The big bushy tail with a white tip.",
+   "how": "Sixteen rings along the four tail bones, the radius swelling then tapering, blended between bones.",
+   "why": "Four bones let it sway and stream in a curve.",
+   "change": "Bushiness: the `r` formula; tip colour: the `0.8 .. 0.86` smoothstep."
+  },
+  "class Rig": {
+   "hash": "67e9f5e313f3",
+   "role": "One fox's motion state: gait blend, cycle phase, idle act, look, ears, sit, sniff, pounce.",
+   "how": "Everything eases toward targets each frame; `step` updates state, `_pose` writes bones.",
+   "why": "Each fox moves differently from its seed but costs only a few numbers.",
+   "change": "`act` names are read only here; CosmosCreature uses `leap_speed`/`leap_height`."
+  },
+  "Rig.func _init": {
+   "hash": "c88d30801c68",
+   "role": "Binds the rig to a skeleton and seeds its randomness.",
+   "how": "Random first act time and gait phase.",
+   "why": "So foxes nearby don't move in lockstep.",
+   "change": "Trivial."
+  },
+  "Rig.func leap_speed": {
+   "hash": "03418532b745",
+   "role": "The speed it travels while pouncing, or -1 when not.",
+   "how": "2.2 m/s while airborne, 0 while crouching or landing.",
+   "why": "CosmosCreature moves the fox forward during the leap.",
+   "change": "Keep the 0.35 / 1.15 s window in step with `leap_height` and `_pose`."
+  },
+  "Rig.func leap_height": {
+   "hash": "8cd031c26000",
+   "role": "How high the body is lifted in the pounce.",
+   "how": "A half sine over the airborne window, 0.85 units at the top.",
+   "why": "CosmosCreature raises the body by it; the bones alone don't lift it.",
+   "change": "Peak height is the 0.85."
+  },
+  "Rig.func step": {
+   "hash": "c55024d8ab15",
+   "role": "Advances the fox one frame: gait, cycle, idle acts, ears, then poses it.",
+   "how": "Picks walk/trot/gallop weights from speed in body-units per second and eases toward them; advances the phase by stride; when idle picks look, sniff, sit, pounce or stand; eases look, sit, sniff and tail; flicks ears at random.",
+   "why": "Speed-based blending means any speed CosmosCreature gives looks natural with no clips.",
+   "change": "Gait thresholds are the smoothstep edges (units/s); act odds are the `r <` cuts. Called every frame per visible fox - keep it light."
+  },
+  "Rig.func _rot": {
+   "hash": "5f269c9ba333",
+   "role": "Sets a bone's rotation from Euler angles.",
+   "how": "One `set_bone_pose_rotation`.",
+   "why": "Shortens `_pose`.",
+   "change": "Trivial."
+  },
+  "Rig.func _leg": {
+   "hash": "861fdbeb8e55",
+   "role": "A leg's joint angles at a point in its cycle.",
+   "how": "Stance sweeps the leg back; swing brings it forward with a flex; duty, amplitude and lift are blended from the gait weights; fronts and hinds bend their joints opposite ways.",
+   "why": "One function covers all three gaits by blending.",
+   "change": "`duty`, `amp`, `lift` per gait are the knobs."
+  },
+  "Rig.func _pose": {
+   "hash": "f4ca9f67c524",
+   "role": "Writes every bone: body bounce and pitch, legs, neck and head, ears, tail.",
+   "how": "Leg phase offsets per gait (lateral walk, diagonal trot, rotary gallop); adds sit and pounce poses on top; keeps the head level against the body's pitch; lays ears back when alarmed; tail sways at rest and streams when running.",
+   "why": "Layering gaits, acts and leap on one set of bones gives smooth transitions between all of them.",
+   "change": "Phase offsets are the `offs` table; the leap's fixed limb angles are in the `leap_pose` branches."
+  }
+ }
+}

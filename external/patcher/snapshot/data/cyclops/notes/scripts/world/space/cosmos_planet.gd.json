@@ -1,0 +1,711 @@
+{
+ "file": {
+  "role": "A planet or moon of the 3D game, from orbit down to the metre under your boots: its ground (a quadtree of terrain patches on a cube-sphere), sea, clouds, atmosphere, rings, plants, boulders, carves, and its day-night turn. Cosmos creates one per world, feeds it the camera (`update_lod`) and the sun; the height itself comes from PlanetShape, the looks from PlanetLook.",
+  "principles": "- One continuous surface: patches split into four finer ones as you approach and merge back as you leave; the shader geomorphs vertices towards the parent's ground so nothing pops.\n- All heavy work (patches, plants, water, caves, near-field plants) runs on low-priority workers; the main thread only turns results into meshes, within a per-frame budget (`deadline_us`, `visit_budget_us`).\n- A child replaces its parent only once all four (and their plants) are built: no holes, no blinking trees.\n- The planet's node basis IS its turn: everything planet-local turns with it; spin is a pure function of seed and galaxy clock.",
+  "change": "- Terrain detail: `PATCH`, `SPLIT`/`KEEP`/`AHEAD`, `MIN_PATCH_M`; keep `morph_range` and ground_morph.gdshaderinc in step (tests/test_terrain_morph.gd).\n- Frame-rate knobs: `MAX_TASKS`, the `*_BUDGET_US` consts; run `python3 tools/fps_test.py 3d` and `loading` after any change.\n- Anything started on a worker must be waited for in `_exit_tree` and polled in `still_working`.\n- Looks (colours, shaders) belong in PlanetLook, not here; tests/test_cosmos.gd and tests/test_spin.gd cover the LOD and the day."
+ },
+ "blocks": {
+  "const PATCH": {
+   "hash": "9617360ff38a",
+   "role": "The terrain's level-of-detail tunables: quads a patch side, when patches split and merge (`SPLIT`, `KEEP`, `AHEAD`), the geomorph's reach and fade, the vertex format carrying the morph targets, the finest patch size, and the worker and main-thread budgets.",
+   "change": "`SPLIT` is the default only - the Detail setting picks the real value via `split_k`. `MORPH_FMT` must match the CUSTOM0/1 layout `_morph_targets` writes and the shader reads. Raising `MAX_TASKS` or the budgets trades loading speed for frame time: run fps_test.py."
+  },
+  "var visit_budget_us": {
+   "hash": "cb77138efb27",
+   "role": "How long a frame the quadtree visit may run: Cosmos sets it to `VISIT_BUDGET_US` when flying fast and the smaller slow value on foot.",
+   "change": "Static, shared by every planet. `_visit` also reads it to decide whether to build children ahead (only at the fast budget)."
+  },
+  "const TERRAIN": {
+   "hash": "e22e6d6b5074",
+   "role": "Shortcuts to PlanetLook's shader and material paths, so the planet's looks are edited in one place (the look file, in Morpheas).",
+   "change": "Change the shaders in PlanetLook; these just mirror its consts."
+  },
+  "var tasks": {
+   "hash": "391781e226c4",
+   "role": "The planet's state: `tasks` and `deadline_us` are shared by all planets (patch builds running, the frame's mesh deadline); the rest is per world - its record, PlanetShape, the terrain material, the root patches and busy list, the visit stack and horizon, the flora designs, materials and impostor atlases, and the stop flags workers check.",
+   "change": "`_stop` is an Array so worker lambdas share it by reference - keep it so. New worker tasks need an id field here that `_exit_tree` waits on."
+  },
+  "func rock_mesh": {
+   "hash": "f8155b4dca5b",
+   "role": "The one boulder mesh every planet's scattered rocks share.",
+   "how": "Made on first use from CosmosRocks' rock maker with a fixed seed, then cached in a static.",
+   "why": "Thousands of boulders drawn as MultiMesh instances of a single mesh cost one draw a patch, not one a rock.",
+   "change": "Change the seed or maker in CosmosRocks; the rocks' material is `_rock_mat` set up in `setup`."
+  },
+  "class Patch": {
+   "hash": "3cc0fac855f0",
+   "role": "One square of ground in the quadtree: its place on a cube face (`face`, `a0`, `b0`, `span`), level, mesh, children, and what stands on it (boulders, plants, collision rocks).",
+   "how": "Plain data: workers fill `arrays`, `hs`, buffers and `rad_new`; the main thread turns them into nodes. Flags (`ready`, `shown`, `sub`, `dead`, `again`) track its life through build, display and merge.",
+   "why": "Keeping worker results in fields (not nodes) lets builds run off the main thread safely; `hs` also feeds its plants without resampling noise.",
+   "change": "Add a field for any new per-patch result, set it on the worker, consume and clear it in `_collect`. Clear big arrays after use - thousands of patches live at once."
+  },
+  "var towns": {
+   "hash": "c1ca4905ce89",
+   "role": "The town sites on this world (CosmosTown.sites), worked out before any ground is built.",
+   "change": "Their flats level the ground and water keeps off them, so they must be set before the first patch or the water task starts."
+  },
+  "func setup": {
+   "hash": "1dfd7a70c74e",
+   "role": "Makes the planet from its galaxy record: shape, saved digs, its look and every layer around it, and starts the background builds.",
+   "how": "Gas giants get a banded ball, maybe rings, and air, then stop. Rocky worlds get the terrain material, towns and their flats, water and caves tasks, flora designed on a worker, six root patches (built once water is in), sea, clouds, weather and atmosphere.",
+   "why": "The order matters: towns before water and ground (both avoid them), water before the ground (rivers carve it), the saved digs before any patch.",
+   "change": "Called once by Cosmos per world. A new layer goes here as an `_add_*` call; a new worker task needs its wait in `_exit_tree` and its poll in `still_working`."
+  },
+  "var _sites_ahead": {
+   "hash": "87e108a75863",
+   "role": "Town sites already worked out for the system's worlds, keyed by `_sites_key`, waiting for each world's `setup`.",
+   "change": "Filled by `sites_in`, emptied as each `setup` takes its entry."
+  },
+  "func _sites_key": {
+   "hash": "d06fc00bdb94",
+   "role": "Names a world's town sites: its id, seed and owning empire.",
+   "how": "Formats the three into one string.",
+   "why": "The sites depend on all three; a change of owner gives different towns.",
+   "change": "If sites ever depend on anything else, add it here and in the callers."
+  },
+  "func sites_ahead": {
+   "hash": "1b2fca3b21c1",
+   "role": "Starts working out the town sites of a whole system's worlds on a worker.",
+   "how": "Makes each world's PlanetShape on the main thread, then one Jobs task runs CosmosTown.sites for all of them into a shared dictionary.",
+   "why": "Sites look at hundreds of heights - about 45 ms on a rugged world, which was a gate jump's worst frame.",
+   "change": "Cosmos._build calls it and polls `Jobs.done`; then `sites_in`. Keep the worker part free of scene nodes."
+  },
+  "func sites_in": {
+   "hash": "1a87220b02f0",
+   "role": "Takes in the finished town sites for `setup` to use.",
+   "how": "Waits on the job (already done when polled) and merges its results into `_sites_ahead`.",
+   "why": "The worker writes into its own dictionary; merging on the main thread keeps the static safe.",
+   "change": "Call only after `Jobs.done` says so, or it will block the frame."
+  },
+  "func settled": {
+   "hash": "f0438f057a5b",
+   "role": "Says whether the planet is built enough to be shown: water and caves in and every face's root patch ready.",
+   "how": "Pulls in finished water and caves results as it checks, then looks at the six roots.",
+   "why": "The loading veil and Cosmos wait on it, so you never see a world with missing faces.",
+   "change": "Anything else that must exist before the planet appears belongs in this chain."
+  },
+  "func _design_flora": {
+   "hash": "6e56bd0cf454",
+   "role": "Designs the planet's plant species and bakes their impostor atlas (on a worker).",
+   "how": "CosmosFlora.design makes the species, FloraLods.bake their far-away cards; it bails out whenever `_stop` is set.",
+   "why": "Both are slow; done off the main thread, the planet appears first and its plants arrive later (`_replant`).",
+   "change": "Keep it free of nodes and resources the main thread uses. `_collect` turns its results into meshes and textures."
+  },
+  "func _level_size": {
+   "hash": "40245d160be7",
+   "role": "Gives the size in metres of a patch at a given level.",
+   "how": "Halves the face span per level and scales by the radius (0.9 as for `_place`).",
+   "why": "Split distances, plant reach and the shader's morph all measure in these sizes.",
+   "change": "Keep it in step with `_place` and the `lod_size0` the shader receives (`_set_k`)."
+  },
+  "func split_k": {
+   "hash": "34e40e6bd460",
+   "role": "Turns the Detail setting into the split distance (in patch sizes).",
+   "how": "A base of 1.6 plus 0.6 divided by the setting (clamped): finer settings split further out.",
+   "why": "One number controls how much ground detail you see versus how many patches build.",
+   "change": "tests/test_terrain_morph.gd checks its values; `morph_range` depends on it."
+  },
+  "func morph_range": {
+   "hash": "513f2a0401f2",
+   "role": "Works out where a level's vertices start and finish sliding to their parent's ground, in level sizes from the camera.",
+   "how": "Ends just short of twice the split distance (where the parent gives way) and starts beyond where children can still be drawn, never closer than 0.1 to the end.",
+   "why": "If the window were wrong, children would appear unlike their parent and the ground would pop at every split or merge.",
+   "change": "Must match ground_morph.gdshaderinc and `morph_at`; test_terrain_morph checks it at several Detail settings."
+  },
+  "func morph_at": {
+   "hash": "b6d48c8a611e",
+   "role": "The CPU copy of the shader's morph amount for a vertex at a distance.",
+   "how": "Linear 0-1 across the `morph_range` window, scaled by the patch size.",
+   "why": "Lets tests (and anything placed on the ground) know exactly where the shader draws it.",
+   "change": "Change it only together with ground_morph.gdshaderinc."
+  },
+  "func lod_clock": {
+   "hash": "da470d7b542a",
+   "role": "The clock (seconds) the shader's late-split fade runs on.",
+   "how": "Engine ticks in seconds.",
+   "why": "`born` stamps and the `lod_clock` uniform must use the same clock or fades jump.",
+   "change": "If you switch clocks, change both `_visit`'s stamps and `_pre_draw`."
+  },
+  "var _k": {
+   "hash": "75771c99cbe5",
+   "role": "The split distance in use, its morph window and the Detail setting they were made for.",
+   "change": "Set only through `_set_k`, so the shader's uniforms stay in step."
+  },
+  "func _set_k": {
+   "hash": "012d887e1abc",
+   "role": "Applies a split distance: stores it and tells the terrain shader its morph window.",
+   "how": "Computes `morph_range`, then sets `lod_ab`, `lod_size0` and `lod_fade` on the material (not on gas giants).",
+   "why": "The CPU split decisions and the GPU morph must agree, or seams and pops show.",
+   "change": "Add any new morph uniform here. Tests call it directly to force a setting."
+  },
+  "func _detail_check": {
+   "hash": "debb3c534e73",
+   "role": "Notices a change of the Detail setting and applies it live.",
+   "how": "Compares with the last value seen and calls `_set_k` when it differs.",
+   "why": "Lets the player change Detail mid-flight without rebuilding the planet.",
+   "change": "Called from `setup` and every `update_lod`."
+  },
+  "func _wants_split": {
+   "hash": "5aaedd9b592e",
+   "role": "Decides whether the camera is close enough for a patch to split (or stay split).",
+   "how": "Distance to the patch's bounding sphere (or an estimate before it's built) against size x `_k` x `keep`.",
+   "why": "The `keep` factor gives hysteresis, so a patch hovering at the threshold doesn't flicker between levels.",
+   "change": "Use the factors (`KEEP`, `AHEAD`) rather than new conditions; keep it in step with `morph_range`."
+  },
+  "func _parent_of": {
+   "hash": "0a4562afe78f",
+   "role": "Gathers what a patch's build needs of its parent for the morph: its heights and grid position.",
+   "how": "Returns the parent's `hs` unless the parent is mid-build (then empty: the worker resamples).",
+   "why": "Reusing the parent's own heights makes the morph target lie exactly on the parent's triangles.",
+   "change": "Called on the main thread at `_start`; don't hand a worker an array another worker is writing."
+  },
+  "func _place": {
+   "hash": "3233bb5b573d",
+   "role": "Puts a patch on the sphere: its direction, centre on the ground and size.",
+   "how": "Takes the middle of its square on the cube face, bends it onto the sphere, and lifts it to the surface height.",
+   "why": "Centre and size drive split tests, horizon culling and plant reach before the patch is built.",
+   "change": "Keep the 0.9 size factor in step with `_level_size`."
+  },
+  "func _start": {
+   "hash": "430a17e868d5",
+   "role": "Sends a patch's build to a worker.",
+   "how": "Counts it in `tasks` and `_busy`, snapshots the digs near it (finest levels only), then queues `_build` at low priority.",
+   "why": "Low priority leaves room for Godot's shader compiles; queued behind long ground builds they made 60-140 ms frames (tests/test_bg_jobs.gd).",
+   "change": "Every start must end in `_collect` (which decrements `tasks`) or the shared count drifts and splits stall."
+  },
+  "var _water_cache": {
+   "hash": "63df84574ad3",
+   "role": "Lakes and rivers already made this run, by world, plus the planet's water task, its result and the surfaces node (`waters`).",
+   "change": "The cache keeps 8 worlds; the key includes the town count because water keeps off towns."
+  },
+  "func _water_key": {
+   "hash": "190a51f33226",
+   "role": "Names a world's water: id, seed and number of towns.",
+   "how": "Formats them into one string.",
+   "why": "Same world and towns give the same water, so a return visit skips the build.",
+   "change": "Add anything else water depends on, or stale rivers will be reused."
+  },
+  "func _water_in": {
+   "hash": "379a02937332",
+   "role": "Takes in finished lakes and rivers and lets the ground build.",
+   "how": "When the task is done, stores the water on the shape (only if complete), caches it, then starts the root patches, the caves and the water surfaces.",
+   "why": "Rivers cut the ground, so no patch may build before them or it would be built twice.",
+   "change": "Called from `settled` and `_collect`; it must stay cheap when there's nothing to do."
+  },
+  "func _caves_start": {
+   "hash": "4c859d6ce991",
+   "role": "Starts carving the caves and dungeons on a worker.",
+   "how": "Runs PlanetShape.make_caves at low priority, once, on rocky worlds.",
+   "why": "Caves avoid towns and water, so they wait for both.",
+   "change": "The result is merged in `_caves_in`; `_exit_tree` waits on `_cave_task`."
+  },
+  "func _waters_add": {
+   "hash": "1817a34d4cb4",
+   "role": "Adds the node that draws lakes' and rivers' surfaces and their sounds.",
+   "how": "Creates a CosmosWaters child once, on rocky sea worlds.",
+   "why": "The surfaces are built near you by that node; the planet only owns it.",
+   "change": "Only call after the water is in, as CosmosWaters reads `shape.water`."
+  },
+  "func _caves_in": {
+   "hash": "3d62830125bf",
+   "role": "Takes in finished caves: merges them into the shape and rebuilds the ground at their mouths.",
+   "how": "One world a frame: merges, creates the voxels node, rebuilds patches near each mouth and forces the shader cuts and voxels to refresh.",
+   "why": "Rebuilding patches is a burst of work; one planet a frame keeps it off a single frame.",
+   "change": "Non-rocky worlds are marked ready here. New cave consumers should refresh off `caves_ready`."
+  },
+  "const DIG_LEVELS": {
+   "hash": "28cc52422aa9",
+   "role": "How many of the finest levels know of carves (digs, cave mouths), and how many carves the terrain shader is told.",
+   "change": "`CUTS` must match the array size in the terrain shader. More `DIG_LEVELS` means more patches rebuilt per dig."
+  },
+  "var voxels": {
+   "hash": "dfc7c5de0cfb",
+   "role": "The carved-ground node (CosmosVoxels) and the shader's list of carves - those known, where they were gathered, and those waiting for their dug ground to be built.",
+   "change": "Fill `_cuts` only through `update_lod` and `cuts_settle`, which keep it nearest-first and send it."
+  },
+  "func redig": {
+   "hash": "ed5fa595c98f",
+   "role": "Carves the ground at a point: called when you dig or quarry.",
+   "how": "Tells the voxels to carve, queues the carve for the shader (sent once the dug ground exists), and rebuilds the patches there.",
+   "why": "Holding back the shader's cut until the voxels are built avoids seeing the sky through the hole meanwhile.",
+   "change": "Called by CosmosDeposits; the dig itself is recorded on PlanetShape first."
+  },
+  "func cuts_settle": {
+   "hash": "48095b10032b",
+   "role": "Sends waiting carves to the shader once their dug ground is built.",
+   "how": "Checks each with the voxels (or after 2 s), moves it into `_cuts`, trims to the nearest `CUTS`, then sends.",
+   "why": "The old ground stays drawn until the new one is in, so there is never a hole.",
+   "change": "Called each frame by CosmosVoxels; keep it cheap when nothing waits."
+  },
+  "func _rebuild_near": {
+   "hash": "bd364d6e12e1",
+   "role": "Rebuilds the finest patches around a point (after a dig, a cave or a structure), and re-places coarser ones' trees.",
+   "how": "Walks the tree near the point; a finest patch mid-build is flagged `again`, else restarted; coarser ones get `_want_stands`.",
+   "why": "Their boulders and plants must go where ground was dug or built over.",
+   "change": "Building on a patch already building would race: always use `again` for those."
+  },
+  "func _build": {
+   "hash": "9ec05871cff2",
+   "role": "Builds one patch's ground on a worker: vertices, normals, heights, morph targets, skirts and what stands on it.",
+   "how": "Samples a (PATCH+3)^2 height grid (a border for normals), makes the quads and a skirt dropped from the rim, measures its bounding sphere, adds morph targets and scatters rocks and plants.",
+   "why": "All the costly noise sampling happens here, off the main thread; skirts hide cracks where levels meet.",
+   "change": "Worker only: no nodes. The UV y channel carries wetness for the shader. Change the format with `_collect` and `MORPH_FMT`."
+  },
+  "func _morph_targets": {
+   "hash": "ca5a3d5d2cb7",
+   "role": "Works out, per vertex, where the parent level draws the same point and its normal there: the geomorph's targets.",
+   "how": "Even vertices sit on parent vertices; odd ones take the midpoint of the parent's edge or diagonal. Near carves the target is the vertex itself.",
+   "why": "This lets the shader blend a child into its parent exactly, so splits and merges never pop or crack.",
+   "change": "The diagonal must match the triangle order in `_build`. Tests: test_terrain_morph."
+  },
+  "func _scatter": {
+   "hash": "83962c77d9d0",
+   "role": "Places the boulders (and grass, flowers) on the two finest levels, as MultiMesh buffers.",
+   "how": "Finest patches scatter one cell; the level above scatters its four quarters, keeping only big things. The transforms become buffers here.",
+   "why": "Each cell has its own seed, so the coarser level shows things exactly where its children will: nothing jumps when ground refines.",
+   "change": "Change densities in `_scatter_cell` and CosmosFlora.scatter; keep buffers made here, on the worker."
+  },
+  "func _buffer": {
+   "hash": "8673481d5f43",
+   "role": "Packs transforms into a MultiMesh buffer.",
+   "how": "Writes each basis and origin row-major (12 floats), plus four custom values for the rocks.",
+   "why": "The main thread then sets a whole MultiMesh in one call instead of thousands.",
+   "change": "The layout must match `MultiMesh.TRANSFORM_3D` and `use_custom_data` where it's used."
+  },
+  "func _scatter_cell": {
+   "hash": "513e9cf76fd6",
+   "role": "Scatters one cell's boulders and plants.",
+   "how": "Seeds from the planet, face and cell corner; picks a count (now and then a field), and skips the sea, cleared or dug ground and bare spots. Plants go through CosmosFlora.scatter.",
+   "why": "The deterministic seed is what keeps rocks still across levels and visits.",
+   "change": "Rock size spread and density live here (`ROCKS_A_PATCH`, per 22 m). `rocks_new` feeds collisions - keep it in step."
+  },
+  "func _replant": {
+   "hash": "405ea94ccc3b",
+   "role": "Rebuilds patches that went up before the plants were designed, now with plants.",
+   "how": "Walks the tree: the two finest levels are rebuilt (or flagged `again`), coarser ones get their trees queued.",
+   "why": "The ground appears first and the plants catch up, instead of the planet waiting on the flora.",
+   "change": "Called once flora meshes are made in `_collect`."
+  },
+  "func _want_stands": {
+   "hash": "95a3322ad8c7",
+   "role": "Queues a patch's trees and shrubs to be built.",
+   "how": "Adds it to `_stand_wait`; patches above `_stand_top` just get an empty set.",
+   "why": "Trees are built per patch on workers; coarse patches too far for trees cost nothing.",
+   "change": "Called when ground is in or redone; won't queue twice."
+  },
+  "func _stands_collect": {
+   "hash": "33cba354c485",
+   "role": "Runs the patches' tree builds: starts those whose parent's trees are known, takes in finished ones within the frame's budget.",
+   "how": "A patch waits for its parent (it inherits their trees), then a worker task; results are stored, collisions updated, impostors drawn. A rebuild requested meanwhile runs once more.",
+   "why": "Inheriting from the parent keeps the same trees at every level, so they never jump or vanish.",
+   "change": "Every task started here must be waited on in `_exit_tree`; respect `deadline_us`."
+  },
+  "func _stand_build": {
+   "hash": "18342c1ccb49",
+   "role": "Builds a patch's trees and shrubs on a worker.",
+   "how": "The first time it makes its own plants and adds the parent's share; then FloraLods.build turns them into buffers and collision solids.",
+   "why": "Uses the patch's heights, so no noise is sampled for the plants.",
+   "change": "Worker only; results go into `stand_res` for `_stands_collect`."
+  },
+  "func _stands_draw": {
+   "hash": "76ad8600bafe",
+   "role": "Shows a patch's far trees as impostors and keeps its buffers for the near field.",
+   "how": "Stores the buffers, then, if the impostor band overlaps the distances the patch can be seen at, makes one MultiMesh of all species with visibility ranges.",
+   "why": "One instance a patch draws the whole forest to the horizon cheaply; the near field draws real trees.",
+   "change": "Visibility margins use the bounding box; keep the band logic in step with FloraLods."
+  },
+  "const NF_STEP": {
+   "hash": "78f57c12ec4e",
+   "role": "The near field's knobs: how far the camera moves before plants are regathered (near and far tiers), the shadow-casting distance, and the bearing sectors.",
+   "change": "Smaller steps mean fresher but more frequent gathering. Sectors cull plants behind you - more sectors, more MultiMeshes."
+  },
+  "var _nf": {
+   "hash": "f247addae1a6",
+   "role": "The near field's state: its node, MultiMeshes by group and sector, groups, the worker task and its results, the apply cursor, and each tier's last gather.",
+   "change": "`_nf_hash` skips sending unchanged buffers - clear it with any MultiMesh you drop."
+  },
+  "func _nf_setup": {
+   "hash": "3ac289df980e",
+   "role": "Makes the near field's groups: one per species and level of its mesh chain.",
+   "how": "Solid mid-range levels are split in two at `NF_CAST_M`, so the nearer half casts shadows; each group is tagged near or far tier.",
+   "why": "Shadows only near is a big saving, as the frame-rate rules ask.",
+   "change": "Called once the meshes exist; if you change the group layout, also change `_nf_build`'s indexes."
+  },
+  "func _nf_check": {
+   "hash": "cdfd4171a440",
+   "role": "Decides when to regather the near field and starts it.",
+   "how": "Per tier: due after the camera moves `NF_STEP` or patches changed (the far tier at most every 0.4 s); a margin grows with speed; snapshots the shown patches' buffers to a worker.",
+   "why": "Gathering is heavy; doing it only when needed, and on a worker, keeps walking smooth.",
+   "change": "Also applies Detail changes to the plants. Snapshot only data, never nodes."
+  },
+  "func _nf_build": {
+   "hash": "adb7a9f9f522",
+   "role": "Gathers, on a worker, every nearby plant into its group and sector buffers.",
+   "how": "Keeps plants whose distance/size falls in a group's band (plus the margin), picks a bearing sector, copies their 16 floats with planet-local origins, and computes bounds and a hash.",
+   "why": "The same band test as the shader means each plant's level never changes at a regather: no pop.",
+   "change": "Keep band maths in step with FloraLods and the leaf shader."
+  },
+  "func _nf_collect": {
+   "hash": "79443223ed50",
+   "role": "Hands gathered plant buffers to their MultiMeshes, a few a frame.",
+   "how": "Takes the finished task, then walks groups x sectors within the frame's budget, hiding empty ones, skipping unchanged hashes, creating MultiMeshes when needed.",
+   "why": "Setting hundreds of buffers at once was a hitch; spread over frames, a plant is in two groups for a frame at most.",
+   "change": "Respect `deadline_us`; new instances are children of `_nf`."
+  },
+  "func update_lod": {
+   "hash": "9231c257fe8d",
+   "role": "The planet's tick from Cosmos, a few times a second: the camera's planet-local position drives everything.",
+   "how": "Applies Detail, keeps the pre-draw hook, refreshes the nearest carves for the shader and the voxels, takes in finished work, starts a new visit if none is under way, visits for `visit_budget_us`, and checks the near field.",
+   "why": "Slicing the visit keeps a ~1.5 ms quadtree walk out of any single frame.",
+   "change": "Cosmos (cw_frame.gd) decides when to call it vs `collect_only`; reconnecting the hook makes hot reload self-healing."
+  },
+  "func _send_cuts": {
+   "hash": "bb4e2d969989",
+   "role": "Tells the terrain shader (and the veins' hologram) which carves to leave undrawn.",
+   "how": "Packs the cuts into a fixed-size Vector4 array (middle, radius + crumble) with a count.",
+   "why": "The voxels draw the dug ground there; the terrain must not draw over it.",
+   "change": "Array size is `CUTS`; any new material that must hide dug ground goes in the loop."
+  },
+  "func visiting": {
+   "hash": "6be3b865a5e9",
+   "role": "Says whether a quadtree visit is partway done.",
+   "how": "The visit stack isn't empty.",
+   "why": "Cosmos keeps calling `update_lod` until a started visit finishes.",
+   "change": "Relied on by cw_frame.gd."
+  },
+  "func _begin_visit": {
+   "hash": "29a7c7efc1ea",
+   "role": "Starts a new visit of the quadtree from the camera's position.",
+   "how": "Works out the horizon angle and a per-level visibility cosine, notes if anything is split, pushes the roots, and swaps the sea's sphere for a finer one near the surface.",
+   "why": "Doing the horizon maths once per visit keeps each patch test to one dot product.",
+   "change": "`deepest_hint` tells Cosmos to keep visiting while split. Sea mesh resolutions come from `_add_sea`."
+  },
+  "func collect_only": {
+   "hash": "52b21b81228c",
+   "role": "Takes in finished work without visiting the quadtree.",
+   "how": "Calls `_collect` (not on gas giants).",
+   "why": "Cosmos uses it between visits and in dungeons, where the ground overhead needn't refine.",
+   "change": "Keep it light: it runs most frames."
+  },
+  "func _collect": {
+   "hash": "93ba9e156977",
+   "role": "Turns finished worker results into scene nodes, within the frame's budget: water, caves, flora meshes, patches, trees, near field.",
+   "how": "Makes one flora species' meshes a frame; for each built patch, makes its mesh, instance uniforms, shadows, boulders and grass MultiMeshes; rebuilds if `again`, else queues its trees.",
+   "why": "Mesh creation must be on the main thread; the `deadline_us` check spreads it over frames.",
+   "change": "New per-patch nodes go here as children of the patch's instance (freed with it). Keep `tasks` decremented exactly once per build."
+  },
+  "func _visit": {
+   "hash": "9896caabec94",
+   "role": "Decides, for one patch, whether to split, show its children, show itself or merge its children back.",
+   "how": "Splits when near (or builds ahead when flying fast and workers are free); shows children only when all are ready, stamping their fade; merges when far and nothing below is building; otherwise shows itself if over the horizon.",
+   "why": "Children replace their parent only when complete, so there are no holes; merging waits for busy tasks, so none land on freed patches.",
+   "change": "The heart of the LOD; tests/test_cosmos.gd checks splits and merges. Keep `sub` flags consistent with `_hide`."
+  },
+  "func _show": {
+   "hash": "226e182dfd1a",
+   "role": "Shows or hides a patch's mesh and its impostors.",
+   "how": "Changes visibility only when it differs and flags the near field when the patch has plants.",
+   "why": "The near field gathers from shown patches, so it must hear of every change.",
+   "change": "Always go through here, not `mi.visible` directly."
+  },
+  "func _split": {
+   "hash": "b002fd629945",
+   "role": "Splits a patch into four children and starts their builds.",
+   "how": "Makes the four quarters one level finer, places them and sends each to a worker.",
+   "why": "The parent stays drawn until they're all ready (`_visit`).",
+   "change": "Callers check `MAX_TASKS` first; split only via `_visit`."
+  },
+  "func _kids_ready": {
+   "hash": "6e9bc478085c",
+   "role": "Whether all four children can take their parent's place.",
+   "how": "Each must be built, and if the parent has trees, have theirs too.",
+   "why": "Otherwise trees would blink out for a moment at each split.",
+   "change": "Also used by `rocks_near` to pick which level's boulders count."
+  },
+  "func _subtree_busy": {
+   "hash": "62276c299f63",
+   "role": "Whether anything under a patch is still building.",
+   "how": "Recursively checks ground and plant tasks.",
+   "why": "Merging a subtree with running tasks would leave workers writing to dropped patches.",
+   "change": "Any new per-patch task must be checked here too."
+  },
+  "func _drop_kids": {
+   "hash": "38fec7eaed42",
+   "role": "Merges a patch's children away.",
+   "how": "Recursively frees their meshes and impostors and marks them `dead`.",
+   "why": "`dead` lets queued plant work skip them.",
+   "change": "Only call when `_subtree_busy` is false."
+  },
+  "func _hide": {
+   "hash": "4de074112185",
+   "role": "Hides a patch and everything shown under it.",
+   "how": "Recursively hides children while `sub` is set.",
+   "why": "Used when a parent is shown in its children's place.",
+   "change": "Keep in step with `_show` and the `sub` flag."
+  },
+  "func _in_sight": {
+   "hash": "02f2b352c1ad",
+   "role": "Whether a patch is in front of the planet's horizon from the camera.",
+   "how": "A dot product of camera and patch directions against the level's cosine from `_begin_visit`.",
+   "why": "Patches on the far side are not drawn - a big saving from orbit.",
+   "change": "Margins are in `_begin_visit`."
+  },
+  "func shown_patches": {
+   "hash": "5c187d7bf642",
+   "role": "Counts terrain patches drawn now, for tests and the HUD debug line.",
+   "how": "Counts visible children with the terrain material.",
+   "why": "A quick check that the LOD isn't drawing too much.",
+   "change": "Relied on by tests/test_cosmos.gd."
+  },
+  "func deepest": {
+   "hash": "a781643798bb",
+   "role": "The finest level drawn now.",
+   "how": "Walks the tree for visible patches.",
+   "why": "Tests use it to check that patches split near the ground and merge when you fly away.",
+   "change": "Relied on by tests/test_cosmos.gd; not for per-frame use."
+  },
+  "const NEAR_FRESH_MS": {
+   "hash": "82471b1c8c6c",
+   "role": "How long a cached `rocks_near` answer is reused, and the extra margin it is gathered with.",
+   "change": "Raise the margin if callers move fast and miss boulders; the cache stays valid while movement + reach fit inside it."
+  },
+  "var _near_cache": {
+   "hash": "e0f2e894f5b7",
+   "role": "The last `rocks_near` answer per caller key (walker, ship, camera).",
+   "change": "Entries are overwritten, never pruned - fine with a few fixed keys; don't use unique keys per call."
+  },
+  "func rocks_near": {
+   "hash": "aadf30a75c40",
+   "role": "Finds the boulders and tree trunks near a point for collisions: the walker, ship, camera and deposits use it.",
+   "how": "Callers asking every frame pass a key and reuse an answer gathered with a margin for 250 ms; otherwise it walks to the level drawn now and tests each rock's distance.",
+   "why": "Not rebuilding the answer every frame on foot, while patches change, keeps collisions cheap.",
+   "change": "Rocks are [position, radius, ...] from `_scatter_cell` and the plants' solids."
+  },
+  "func ground_at": {
+   "hash": "479b09073877",
+   "role": "The ground or sea height under a planet-local point, in metres above the radius.",
+   "how": "Asks PlanetShape.surface for the direction.",
+   "why": "Used for placing ships in orbit and on the ground.",
+   "change": "Planet-local only: convert with `to_local`/`dir_local` first."
+  },
+  "func _add_sea": {
+   "hash": "d4fa661f8e5e",
+   "role": "Adds the sea: water you can see into, an ice sheet or lava.",
+   "how": "Water uses CosmosWaters' material, the others PlanetLook's; both get a coarse and a fine shared sphere.",
+   "why": "`_begin_visit` swaps to the fine sphere near the surface, keeping the shoreline smooth only when it matters.",
+   "change": "Looks live in PlanetLook and CosmosWaters."
+  },
+  "const CLOUD_LAYERS": {
+   "hash": "1ce561119eb5",
+   "role": "The cloud layers (from PlanetLook).",
+   "change": "Change them in PlanetLook; node names come from their first entry."
+  },
+  "var weather": {
+   "hash": "db22acbbde05",
+   "role": "The world's weather cells (PlanetWeather) and the cloud layers' materials, low to high.",
+   "change": "`_cloud_mats` order must match CLOUD_LAYERS for `weather_tick`'s draw order."
+  },
+  "func _add_clouds": {
+   "hash": "e4bfbde02790",
+   "role": "Adds a sphere per cloud layer.",
+   "how": "Each layer gets its material and height from PlanetLook.",
+   "why": "Separate layers give depth from orbit and under them.",
+   "change": "Heights are in PlanetLook.cloud_height."
+  },
+  "func weather_tick": {
+   "hash": "172030c04984",
+   "role": "Moves the weather: sends its cells to the clouds and ground, and orders the layers for where you are.",
+   "how": "Gets the cells in the planet's frame, sets them on cloud and terrain materials, and sets render priority so the nearest layer draws last.",
+   "why": "Transparent layers drawn in the wrong order look wrong from below.",
+   "change": "Called by CosmosWeatherFx; keep it cheap."
+  },
+  "func _add_atmosphere": {
+   "hash": "80d1ef13bbf1",
+   "role": "Adds the atmosphere shell: halo from space, sky and haze on the ground.",
+   "how": "One shared sphere scaled to `atmo_radius`, with an extra cull margin.",
+   "why": "Without the margin it could be culled while you are inside it.",
+   "change": "The look is PlanetLook.atmo_material."
+  },
+  "func _add_rings": {
+   "hash": "d6dd9dcf6723",
+   "role": "Adds a gas giant's rings.",
+   "how": "A mesh and material from PlanetLook, in the planet's equatorial plane.",
+   "why": "As a child, the rings tilt with the axis set in `_spin_setup`.",
+   "change": "Ring looks are in PlanetLook."
+  },
+  "var _spheres": {
+   "hash": "6cd9a64fd753",
+   "role": "The shared unit spheres by resolution.",
+   "change": "CosmosWarm creates them at the title; a new resolution should be added there too."
+  },
+  "func unit_sphere": {
+   "hash": "ad5f9aa95d84",
+   "role": "Gives the shared unit sphere of a resolution, making it once.",
+   "how": "Caches SphereMeshes by segment count.",
+   "why": "Every sea, cloud, atmosphere and gas giant reuses a few meshes.",
+   "change": "New resolutions belong in CosmosWarm's warm-up."
+  },
+  "func _ball": {
+   "hash": "99c3893b194d",
+   "role": "Adds a sphere of a radius with a material: a layer.",
+   "how": "A shared unit sphere scaled, no shadows.",
+   "why": "Sharing meshes keeps loading and memory low.",
+   "change": "Used for gas giants, seas, clouds, atmosphere."
+  },
+  "func set_sun": {
+   "hash": "9b44a2d4b414",
+   "role": "Tells every layer where the star is.",
+   "how": "Sets `sun_dir` on all shader materials except the clouds', then `spin_sun`.",
+   "why": "Clouds light their own spinning frame.",
+   "change": "New layers with a `sun_dir` uniform are picked up automatically."
+  },
+  "func spin_sun": {
+   "hash": "10db834db8d7",
+   "role": "Updates the sun's direction in the planet's own frame, for the clouds.",
+   "how": "Converts with `dir_local` and sets the cloud materials.",
+   "why": "The planet turns, so the planet-local sun changes every orbit step.",
+   "change": "Called by Cosmos's orbit tick."
+  },
+  "const DAY_MIN": {
+   "hash": "d6c1e017b063",
+   "role": "The day's limits: shortest and longest solar day, the longest day or night where towns are, the maximum tilt, and the lived latitude.",
+   "change": "Changing these changes every world's day; check `spin_of` and tests/test_spin.gd."
+  },
+  "var day_len": {
+   "hash": "70220279ffc5",
+   "role": "This world's turn: day length, year length, phase, tilt and its basis, the turn shown now, and the sun in its own frame.",
+   "change": "Set by `_spin_setup`; `spin_now` by Cosmos."
+  },
+  "func spin_of": {
+   "hash": "765fd14a20e3",
+   "role": "Works out a world's day, tilt and starting phase from its record.",
+   "how": "Seeded randomness; ringed giants take the rings' axis. The day is shortened so the longest day at lived latitudes stays under 12 minutes.",
+   "why": "Pure function of the record, so every load and every machine agree.",
+   "change": "Change limits through the consts; tests/test_spin.gd checks them."
+  },
+  "func _spin_setup": {
+   "hash": "ed671dac3316",
+   "role": "Sets this world's turn and its year.",
+   "how": "Copies `spin_of`'s results; a moon takes its planet's orbit for the year.",
+   "why": "The year makes the solar day slightly longer than one turn.",
+   "change": "Called from `setup`."
+  },
+  "func _morning_start": {
+   "hash": "a3b57c86fa93",
+   "role": "Turns a world with towns so its first city has the morning sun at galaxy time 0.",
+   "how": "Finds the city (or first town) and sets the phase with `morning_turn`.",
+   "why": "A new game starts there; it would be odd to start in the dark.",
+   "change": "Keep this before ground builds (`setup` order)."
+  },
+  "func morning_turn": {
+   "hash": "7ca05e367ba4",
+   "role": "Finds the turn that puts a point in mid-morning sun at a given time.",
+   "how": "Tries every degree, keeping the one where the sun is rising and at 55% of its highest.",
+   "why": "A search is simple and fast enough for a one-off.",
+   "change": "Change the 0.55 to start at another time of day."
+  },
+  "func spin_angle": {
+   "hash": "c92c02cd24af",
+   "role": "How far the world has turned at a galaxy time.",
+   "how": "Phase plus the day clock over the day length, minus the year clock over the year.",
+   "why": "Taking the year off makes noon come round once a solar day, as the world also travels round its star.",
+   "change": "Everything about the day flows from here; tests/test_spin.gd checks it."
+  },
+  "func spin_basis": {
+   "hash": "899ef368b0d8",
+   "role": "The planet's basis at a galaxy time.",
+   "how": "`basis_at` of `spin_angle`.",
+   "why": "Cosmos sets the node's basis from it, so everything on the world turns with it.",
+   "change": "Change the turning in `spin_angle` or `basis_at`, not here."
+  },
+  "func basis_at": {
+   "hash": "e51b2b0b70b7",
+   "role": "The basis turned by an angle round the tilted axis.",
+   "how": "The tilt basis times a turn round local up.",
+   "why": "Seen from the north the world turns anticlockwise, so the sun rises in the east as players expect.",
+   "change": "Flipping the angle's sign would make the sun rise in the west; tests/test_spin.gd would catch it."
+  },
+  "func dir_local": {
+   "hash": "b983eac52665",
+   "role": "Converts a world direction into the planet's frame.",
+   "how": "Multiplies by the inverse of the global basis (no translation).",
+   "why": "The planet turns, so the sun, up and camera directions must be converted before they meet planet-local ground.",
+   "change": "Pair with `dir_world`; for points use `to_local`."
+  },
+  "func dir_world": {
+   "hash": "799ae777be7f",
+   "role": "Converts a planet direction to the world's frame.",
+   "how": "Global basis times the vector.",
+   "why": "Needed to turn planet-local up, ground normals and the sun back into the world the camera and ships live in.",
+   "change": "Pair with `dir_local`; use `to_global` for points instead."
+  },
+  "func sun_local_at": {
+   "hash": "7c97d0f196a6",
+   "role": "The direction to the star in the planet's frame at a future time.",
+   "how": "Inverse spin basis times the direction from the planet's place then to the star.",
+   "why": "Lets the HUD predict sunrise and tests check the day without moving the world.",
+   "change": "Pass the planet's position at that time (Cosmos.planet_places), not its current one."
+  },
+  "var _clk": {
+   "hash": "731dd5045526",
+   "role": "The spin clock: where it was last set and its rate.",
+   "change": "Changed only through `spin_rate` and `reset_spin`."
+  },
+  "func spin_clock": {
+   "hash": "487d2210f9a6",
+   "role": "The day and year clocks at a galaxy time.",
+   "how": "Linear from the last change point (`_clk`) at the current rate.",
+   "why": "Storing a change point keeps the clock continuous when the day-length setting changes.",
+   "change": "Read by `spin_angle`; change `_clk` only through `spin_rate` and `reset_spin`."
+  },
+  "func _rate_of": {
+   "hash": "9ad2f4e5117e",
+   "role": "The clock rates for a day-length setting.",
+   "how": "Day clock slower by the factor; zero stops turning.",
+   "why": "Only the day stretches; the year keeps the galaxy's pace, so orbits stay where the map says.",
+   "change": "Both clock functions use it, so a change of meaning goes here only."
+  },
+  "func spin_rate": {
+   "hash": "e623cc4c84f9",
+   "role": "Applies a new day-length setting without the worlds jumping.",
+   "how": "Rebases the clock at the current time, then changes the rate.",
+   "why": "Without rebasing, a new rate applied to the whole elapsed time would swing every world (and the sun) at once.",
+   "change": "Called from Cosmos's orbit tick (cw_orbits.gd), which reacts when it returns true."
+  },
+  "func reset_spin": {
+   "hash": "2c90650af8cf",
+   "role": "Resets the spin clock when a game begins or loads.",
+   "how": "Zero base, setting's rate.",
+   "why": "After a load the turn must follow from galaxy time alone, or the sun would sit where the previous game left it.",
+   "change": "Called by CosmosGame on new game and load; tests/test_spin.gd uses it too."
+  },
+  "func _enter_tree": {
+   "hash": "6f6e37364336",
+   "role": "Readies the planet when it enters the scene.",
+   "how": "Clears the stop flags and connects the pre-draw hook.",
+   "why": "A planet removed and added back would otherwise have every new build end at once.",
+   "change": "Paired with `_exit_tree`; whatever that stops, this re-arms."
+  },
+  "func _pre_draw": {
+   "hash": "1b4e41076f17",
+   "role": "Sends the camera position and clock to the terrain shader just before drawing.",
+   "how": "On the web renderer also sends the inverse transform.",
+   "why": "Set after everything has moved this frame, so the geomorph uses the camera actually drawn from; the web renderer has no per-patch instance uniforms, so it works centres out from the transform.",
+   "change": "Runs every frame on the render signal - keep it to a few uniform sets. Reconnected in `update_lod` after a hot reload."
+  },
+  "func still_working": {
+   "hash": "ea50b15b7796",
+   "role": "Tells the UI whether a worker still runs on this planet before freeing it.",
+   "how": "Sets stop flags and polls every task.",
+   "why": "A node can't be freed while one of its methods runs on a worker; polling instead of waiting keeps the dismantling frame from freezing.",
+   "change": "Called by UI.dismantle. Every task bound to this node must be polled here."
+  },
+  "func _exit_tree": {
+   "hash": "ac5004cfcbe2",
+   "role": "Stops and waits for every worker task as the planet leaves.",
+   "how": "Sets the stop flags and waits on each task.",
+   "why": "A worker still running on a freed planet would crash; the stop flags make queued ones end at once, so the waits are short.",
+   "change": "Any new worker task gets a wait here (and a poll in `still_working`). Also disconnects the pre-draw hook."
+  }
+ }
+}

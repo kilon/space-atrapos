@@ -1,0 +1,182 @@
+{
+ "file": {
+  "role": "The maths behind ECurves' Auto join: finds ECurve objects that meet along an edge and welds them into one, with no gap and quads kept. Called on a worker by CurveTools (curve/ct_mesh_ops.gd `auto_join`, after conversions and bakes too); also gives each joined triangle back its original material (`tri_materials`, `split_by`).",
+  "principles": "- Pure functions on arrays, no nodes: safe on a worker thread.\n- Two edges pair if they are open seams (the surface stops there on both), of similar length and shape, and within a tolerance; each edge pairs once, nearest first.\n- Welding gives each side the other's seam points by loop cuts through its quads (quads stay quads, per the topology rules), then merges them.\n- Materials survive as anchors (a point inside each material's stretch), found again after any edit.",
+  "change": "- Matching thresholds are in `find_pairs` (3% of length, 12% length difference) and `_match` (40% of spacing); `N_CMP` is how finely edges are compared.\n- Keep the solid recipe's format (`v`, `t`, `fv` [vertex, chain, place], `chains`, `c0`) in step with edge_net.gd and curve_tools.\n- Test with tests/test_curve_ecurve.gd (`test_auto_join_after_converting`) and the other tests/test_curve_*.gd."
+ },
+ "blocks": {
+  "const CT": {
+   "hash": "09709f59ce63",
+   "role": "The scripts it leans on - CurveTools (`CT`: sampling and loading curves) and EdgeNet (`EN`: faces and edge places) - and `N_CMP`, how many points each edge is compared by.",
+   "change": "Preloaded by path: moving curve_tools.gd or edge_net.gd needs these updated. A higher `N_CMP` compares more precisely but costs O(N^2) per candidate pair."
+  },
+  "func even_points": {
+   "hash": "48f239d2f6c2",
+   "role": "An edge's points spread evenly along its length, in the model's space.",
+   "how": "Samples the curve, transforms it by its part's place, measures cumulative length and picks `n` points at equal steps (a closed edge doesn't repeat its first).",
+   "why": "Two edges drawn with different point counts can only be compared fairly by even spacing.",
+   "change": "`cnt` is `n` either way; open edges include both ends, closed ones don't."
+  },
+  "func _length": {
+   "hash": "9c8ae22bb56e",
+   "role": "A polyline's length (closed: back to the start too).",
+   "how": "Sums distances between points.",
+   "why": "`find_pairs` rejects edges of very different length.",
+   "change": "Use the same point lists `even_points` gives."
+  },
+  "func _far": {
+   "hash": "1d14ea1bd04c",
+   "role": "How far the worst point of one edge is from the other edge's line.",
+   "how": "For each point of `a`, the nearest distance to any segment of `b`; returns the largest.",
+   "why": "A one-sided Hausdorff distance: `find_pairs` takes it both ways to judge whether two edges coincide.",
+   "change": "Quadratic in the points - keep `N_CMP` modest."
+  },
+  "func open_sides": {
+   "hash": "17646c0f5b57",
+   "role": "The open border of a triangle mesh: sides used by only one triangle.",
+   "how": "Counts each side (as a sorted vertex pair) over all triangles and keeps those counted once.",
+   "why": "Only edges along an open border can be seams; a closed solid has nothing to join along.",
+   "change": "Also used by tests/test_curve_ecurve.gd. Keys are `Vector2i(lo, hi)`."
+  },
+  "func chain_open": {
+   "hash": "3b984e9d1558",
+   "role": "Whether one of a solid's edges (a chain) runs along the mesh's open border all the way.",
+   "how": "Collects the chain's vertices from `fv` in order of place, closes the loop for a closed edge, and checks every consecutive side is open.",
+   "why": "An edge with any side covered on both sides isn't a seam - joining there would make a non-manifold mesh.",
+   "change": "`used` excludes edge points no triangle uses (leftovers), which would break the chain."
+  },
+  "func find_pairs": {
+   "hash": "0f625841e3bf",
+   "role": "Finds which edges of which solids meet: the pairs to weld.",
+   "how": "Collects every open edge as even points with its length and box; for each pair in different solids of the same group and both open or both closed, checks length, box overlap and two-way distance against the tolerance; then keeps the nearest pairs, each edge once.",
+   "why": "Cheap tests first (length, box) keep the expensive distance check rare; the group stops skinned and unskinned, or different-bone, solids joining.",
+   "change": "`tol` is at least the merge distance; each pair also allows 3% of the shorter edge. Loosen carefully - false pairs weld unrelated parts."
+  },
+  "func join": {
+   "hash": "a7235e2afe52",
+   "role": "Welds several solids into one along their paired edges: one mesh, one set of edges, each triangle's material kept.",
+   "how": "Merges all points, faces (as quads where possible) and edges, then `_weld`s each pair (b's edge dropped), drops unused points, turns faces into triangles, and removes double walls where two solids touched face to face.",
+   "why": "One solid is what ECurves edits as a whole; keeping quads and per-triangle materials preserves the topology and the look.",
+   "change": "Returns {error} rather than a half-made solid. The result's keys (`v`, `t`, `fv`, `chains`, `c0`, `ids`, `tmat`, `seams`, `anchors`) are read by ct_mesh_ops.gd."
+  },
+  "func _same_way": {
+   "hash": "f3133e29c2e4",
+   "role": "Whether two faces with the same corners wind the same way round.",
+   "how": "Finds `a`'s first corner in `b` and checks the next one matches.",
+   "why": "`join` keeps one of two same-way duplicates but drops both of an opposite pair (an inner double wall).",
+   "change": "Works for faces of any size."
+  },
+  "func _normals": {
+   "hash": "8286c45fc47b",
+   "role": "Each vertex's normal from the faces round it, area-weighted.",
+   "how": "Newell's method per face, summed at its corners and normalised.",
+   "why": "New points added by loop cuts get blended normals, and `_between` uses them to keep cuts on curved surfaces.",
+   "change": "Computed once before welding; new points get theirs as they're made."
+  },
+  "func _index": {
+   "hash": "a8eaa358c9da",
+   "role": "Builds the lookups the weld needs: faces by side, which points faces use, and each point's places on edges.",
+   "how": "Fills `emap`, `vfaces` and `on` in the state dictionary.",
+   "why": "The loop cut walks from face to face across sides; without the index each step would scan every face.",
+   "change": "Rebuild it after any bulk change to faces or `fv` (`_weld` does at its end)."
+  },
+  "func _add_sides": {
+   "hash": "cfc9d7fb4d35",
+   "role": "Registers a face's sides in the side index.",
+   "how": "Appends the face index under each sorted side key.",
+   "why": "Keeps `emap` current as `_cut` splits faces.",
+   "change": "Always pair with `_drop_sides` when a face changes."
+  },
+  "func _drop_sides": {
+   "hash": "62e5d217ff16",
+   "role": "Removes a face's sides from the side index.",
+   "how": "Erases the face from each side's list, deleting empty entries.",
+   "why": "A face about to be replaced must not be found by the next step of the cut.",
+   "change": "Call before overwriting a face in `faces`."
+  },
+  "func _sk": {
+   "hash": "2d4101e30e71",
+   "role": "A side's key: its two vertex indices, smaller first.",
+   "how": "A Vector2i of min and max.",
+   "why": "Makes a side the same key whichever way a face runs.",
+   "change": "Used throughout - keep the order convention."
+  },
+  "func _chain_list": {
+   "hash": "b68d9332ae88",
+   "role": "An edge's points in order along it, each once: [[place, vertex]...].",
+   "how": "Picks the chain's entries from `fv` whose points some face uses, sorted by place.",
+   "why": "Welding walks the two seams side by side in this order.",
+   "change": "Points no face uses are skipped - they aren't on the surface."
+  },
+  "func _pd": {
+   "hash": "1fd79cff9745",
+   "role": "Distance between two places along an edge (0..1), the short way round on a closed edge.",
+   "how": "Absolute difference, or its wrap-around if shorter.",
+   "why": "Matching seam points on closed edges must wrap at the start.",
+   "change": "Places are fractions of the edge, not metres."
+  },
+  "func _weld": {
+   "hash": "be69976ceaeb",
+   "role": "Welds edge b onto edge a: both sides get matching points, then b's points become a's.",
+   "how": "Repeatedly matches points by place (measured on a's curve); an unmatched point on either side gets a partner via a loop cut (`_insert`), one at a time and re-read, since a cut can come back round onto the seam. Then faces and `fv` are remapped and b's edge entries dropped.",
+   "why": "Merging only works point to point; inserting by loop cuts keeps every face a quad.",
+   "change": "The 2000-round limit guards against a seam that never converges; it returns a reason rather than looping forever."
+  },
+  "func _match": {
+   "hash": "3ab7fb865e58",
+   "role": "Pairs each b point with the a point at the same place along the seam, if close enough.",
+   "how": "For each b point, the nearest a point by place; accepted if it's the same vertex or nearer than 40% of the spacing on either side; each a point keeps its nearest b.",
+   "why": "Points close in place are the same seam point; farther ones need a new point instead.",
+   "change": "The 0.4 factor decides between merging and inserting - lower it and more cuts are made."
+  },
+  "func _insert": {
+   "hash": "e873e227ebdf",
+   "role": "Adds a point on a seam's open border at a given place, by a loop cut, keeping the list in order.",
+   "how": "Finds the seam side containing the place (wrapping on closed edges), `_cut`s there, records the new point's place on the edge and inserts it into the list.",
+   "why": "Gives the side lacking a point the one the other side has.",
+   "change": "Returns -1 for a place beyond an open edge's ends or a side that isn't open."
+  },
+  "func _cut": {
+   "hash": "75bd348e139f",
+   "role": "A loop cut from an open side: splits the face there and carries on through each quad across until an open side or a triangle.",
+   "how": "Walks face to face across opposite sides, splitting each quad into two at fraction `s` (flipping when a face winds the other way); a triangle ends it split in two. Materials and source tags are copied to the new faces.",
+   "why": "Inserting a point on a quad mesh's border without making triangles or n-gons needs a whole row cut through.",
+   "change": "The guard (four times the face count) stops runaway loops on odd topology. Keep `fmat` and `fsrc` growing with `faces`."
+  },
+  "func _between": {
+   "hash": "9fa4d6c677fa",
+   "role": "A new point across a quad, on the surface, and on an edge if both ends are on it.",
+   "how": "Linear unless the ends' normals are within 40 degrees - then a cubic curve bent by the normals so the row stays on a curved surface; it also records its place on any edge both ends share (wrapping round a closed edge's start).",
+   "why": "Straight cuts across curved surfaces would flatten them; recording edge places keeps edges continuous.",
+   "change": "The 40 degree limit avoids bending across sharp creases."
+  },
+  "func anchors": {
+   "hash": "240505499148",
+   "role": "One point per material stretch of a joined solid, with its material: how materials are remembered.",
+   "how": "Groups triangles into same-material stretches and takes the triangle nearest each stretch's middle.",
+   "why": "Triangle indices change with every edit; a point in space survives and finds its stretch again.",
+   "change": "Stored as plain arrays [[x, y, z], material] so recipes save as JSON."
+  },
+  "func _stretches": {
+   "hash": "e4777918d226",
+   "role": "Groups triangles into connected stretches, joined across a side when a rule says so.",
+   "how": "A flood fill over shared sides with `same(ta, tb)`.",
+   "why": "Both `anchors` and `tri_materials` need material regions.",
+   "change": "The rule decides the regions; `_v` is unused."
+  },
+  "func tri_materials": {
+   "hash": "99f9bb14727a",
+   "role": "Each triangle's material in a joined solid after edits.",
+   "how": "Splits triangles into stretches at the seams between materials, gives each stretch the material of the anchor that falls in it, else the nearest anchor to its middle.",
+   "why": "Lets the joined solid be drawn in its parts' materials however it's been edited since.",
+   "change": "Called by ct_mesh_ops.gd and cached by a key of the triangles. `seam_chains` is by chain index, not curve id."
+  },
+  "func split_by": {
+   "hash": "230110ec3c14",
+   "role": "Splits a one-surface mesh into one surface per material.",
+   "how": "Per material, remaps the used vertices and copies every per-vertex array (custom channels kept via their format flags); an empty material gets a tiny placeholder triangle so surface numbers match materials.",
+   "why": "Godot draws one material per surface; shared normals copied as-is avoid a shading seam where materials meet.",
+   "change": "Surface order must equal `mats` order. Arrays whose size isn't a multiple of the vertex count are skipped."
+  }
+ }
+}

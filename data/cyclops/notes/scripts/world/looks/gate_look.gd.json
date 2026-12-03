@@ -1,0 +1,28 @@
+{
+ "file": {
+  "role": "The jump gate's look: the ring, its lit band in the owner's colour, the swirling field and eight pods. CosmosGate calls `dress` on itself to wear it; Morpheas's \"Jump gates\" entry calls `build` to preview it.",
+  "principles": "- Look only: no jumping, placing or saving - CosmosGate keeps those and reads `RADIUS` from here.\n- Built from stock meshes (tori, a quad, boxes) and CosmosStation's materials, so it costs a handful of nodes.\n- The owner's colour comes in as `accent`; nothing here knows about empires.",
+  "change": "- Size: `RADIUS` (m) - CosmosGate's crossing test uses it too, so the field and the jump stay in step.\n- The field's swirl lives in shaders/world/gate.gdshader (`tint`, `noise_tex`).\n- Edit live in Morpheas (Talos > Morpheas, Jump gates) and fly through one in the game to check."
+ },
+ "blocks": {
+  "const RADIUS": {
+   "hash": "eeb3a8df1d45",
+   "role": "The gate's inner radius in metres, and the field's shader. CosmosGate re-exports both, so its fly-through test matches the ring you see.",
+   "change": "Changing `RADIUS` resizes the ring, band, field and pods together; the jump trigger follows automatically. A new field look: edit gate.gdshader rather than swapping `SHADER`."
+  },
+  "func build": {
+   "hash": "f45489ed2094",
+   "role": "Morpheas's entry point: a fresh gate as a node of its own.",
+   "how": "Makes an empty `Gate` node and lets `dress` hang the parts on it.",
+   "why": "Morpheas needs a stand-alone node to preview, while the game dresses its own CosmosGate; both use the same `dress`, so they never drift apart.",
+   "change": "The seed is unused - every gate is the same shape. Add new parts in `dress`, not here."
+  },
+  "func dress": {
+   "hash": "27c236669676",
+   "role": "Hangs the gate's parts on a node: the grey ring, the glowing band, the field quad and eight pods.",
+   "how": "Two `TorusMesh`es turned to face along z (the outer structure and a thinner emissive band in `accent`), a `QuadMesh` spanning the ring with the gate shader, and boxes spaced every 45 degrees just outside the ring.",
+   "why": "The field faces along the node's z, which is the axis CosmosGate's `crossing` measures, so the visible plane is where the jump happens. The field casts no shadow so it never darkens ships passing through.",
+   "change": "Ring thickness: the `+ 34.0` and the band's `- 3.0 / + 2.0`. Pod count/size: the `8` and `_box(Vector3(40, 40, 60))`. Keep `rings` modest - the ring is visible from far but is still one draw each."
+  }
+ }
+}

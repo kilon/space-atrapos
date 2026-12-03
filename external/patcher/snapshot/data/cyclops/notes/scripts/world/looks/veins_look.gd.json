@@ -1,0 +1,61 @@
+{
+ "file": {
+  "role": "Shapes the mineral veins buried in a world's ground and draws the scanner's hologram of them. CosmosVeins finds veins round you, asks `body` for each one's shape on a worker, and shows the scanned ones with `holo_mesh` and `holo_mats`; Morpheas shows it as the \"Mineral veins\" entry.",
+  "principles": "- A vein is data: chains of Vector4 (point + radius, planet-local), so the same shape feeds the hologram, the terrain shader's ore and the digging.\n- Everything by seed through one random generator, so a vein's shape is the same every visit.\n- One hologram mesh for all scanned veins (two surfaces: glass skin, wire cage) and two shared materials.",
+  "change": "- Vein shape: the step counts, lengths, depths and radii in `body`.\n- Hologram detail: `HOLO_SIDES` and `HOLO_SUB` (more = smoother, more vertices).\n- The terrain shader only takes `CosmosVeins.SENT_PTS` points in all: longer or more chains can run out.\n- See it in Morpheas (\"Mineral veins\"); scan in a game to see it in place."
+ },
+ "blocks": {
+  "const HOLO_SIDES": {
+   "hash": "ed910a851959",
+   "role": "The hologram's smoothness: sides round each tube and rings between two of a vein's points.",
+   "change": "Raise for rounder, smoother tubes at the cost of vertices; every scanned vein's chains are rebuilt with these each scan."
+  },
+  "var _holo_mats": {
+   "hash": "32fdd54a6df6",
+   "role": "The two shared hologram materials (glass skin, wire cage), made once by `holo_mats`.",
+   "change": "Leave it to `holo_mats`. CosmosVeins sets parameters (`k`, `cuts`) on these shared copies, so all holograms change together."
+  },
+  "func build": {
+   "hash": "407b442d1f87",
+   "role": "Morpheas's entry point: one vein under a given ground, as its hologram.",
+   "how": "Seeds a generator, makes the `body` from `start` (default 6 m under the ground) and turns its chains into a `holo_mesh` in the given colour.",
+   "why": "Lets you shape veins in Morpheas with the same code the game uses.",
+   "change": "Needs `params.shape` (a PlanetShape - Morpheas's stand-in ground). The game doesn't call it; it uses `body` and `holo_mesh` directly."
+  },
+  "func body": {
+   "hash": "abbb559944e4",
+   "role": "Makes a vein's shape: a short, lumpy main lode and tendrils branching off it, thinning to points, all kept under the ground.",
+   "how": "Walks 3-5 ragged steps from `start` for the core, swelling and pinching the radius. Then grows 3-7 tendrils from random core points, each a wandering chain that thins as it goes and may fork (two levels at most, 15 chains in all). The `under` helper pushes each point between a minimum and maximum depth below the actual ground height.",
+   "why": "A lump with roots reads as an ore body and gives you something to follow when digging; keeping it under the surface means it never pokes out of the hills.",
+   "change": "Runs on a worker (CosmosVeins). Depth limits are the `under` calls' 2nd and 3rd numbers; chain caps keep the shader's point budget. Changing draws changes every vein's shape, and saved \"what's left\" counts stay attached to the new shape."
+  },
+  "func chains_of": {
+   "hash": "83c642043690",
+   "role": "Gives a vein's chains, upgrading an old record (points and one radius) into a single chain.",
+   "how": "Returns `chains` if present, else builds one chain from `pts` with radius `r` everywhere.",
+   "why": "Old saves and simple callers (the title's warm-up) only have `pts` and `r`; this keeps them working.",
+   "change": "Read chains through this, never `v[\"chains\"]` directly."
+  },
+  "func holo_mats": {
+   "hash": "a30587ee53e8",
+   "role": "The hologram's two materials: the glass skin and the wire cage, shared by every hologram.",
+   "how": "Makes them once from vein_holo.gdshader, differing only in `wire`, drawn after other transparent things (`render_priority` 2).",
+   "why": "Shared materials compile once - CosmosWarm uses them at the title, so the first scan doesn't hitch.",
+   "change": "New uniforms go in vein_holo.gdshader; set defaults here. Keep the warm-up in CosmosWarm using this same function."
+  },
+  "func _holo_chain": {
+   "hash": "65a0c2da915e",
+   "role": "Turns one chain of a vein into tube triangles (the skin) and lines (the cage).",
+   "how": "Makes a smooth Catmull-Rom curve through the points (`HOLO_SUB` steps between two) with the radius eased between them. Along it, a ring of `HOLO_SIDES` vertices per step, its frame carried forward so the tube doesn't twist; the cage takes a ring at each real point plus lines along the tube.",
+   "why": "A smooth curve makes a few points look like an organic body; the carried frame avoids the tube pinching where it bends.",
+   "change": "Appends to the arrays passed in, so many chains share one mesh. Vertex colour carries the ore colour and what's left (alpha) - keep that for the shader."
+  },
+  "func holo_mesh": {
+   "hash": "83919b8deb8f",
+   "role": "Builds one hologram mesh for a list of veins: surface 0 the glass skin, surface 1 the wire cage.",
+   "how": "Runs `_holo_chain` over every chain of every vein into shared arrays, then adds the two surfaces. Returns an empty mesh if nothing was made.",
+   "why": "One mesh for all scanned veins is one draw per surface, however many veins show.",
+   "change": "The surface order is fixed: CosmosVeins sets material 0 on the skin and 1 on the cage. Each vein's `col` alpha is how much ore is left."
+  }
+ }
+}

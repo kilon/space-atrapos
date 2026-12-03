@@ -1,0 +1,494 @@
+{
+ "file": {
+  "role": "The Patch Notes screen (the Patcher): lists every version and patch from data/patches/*.json as a tree, plays each step's animated vector infographic, and shows the code review - diffs with explanation bubbles. Opened from the title and Esc menus (`open_over`), as a Talos tool, or as a scene of its own.",
+  "principles": "- Patches are pure data: the screen only reads JSON and draws it; nothing is hard-coded per patch.\n- Unpublished changes are found on a worker (a walk of the whole project against external/patcher/manifest.json) and join the list's top when ready.\n- Diagrams are drawn by code on a fixed 1000 x 560 canvas scaled to fit (`PatchView`), and checked for readability by `PatchView.lint`.\n- Bubbles live in the review's text coordinates, so they scroll with the code and never cover it when there is room.",
+  "change": "- A new diagram element kind: add a branch to `PatchView._element` and, if it has text, to `PatchView.lint`; document it in the class comment.\n- `TRACKED` and the skip lists must match tools/patch.py's `tracked()`, or the unpublished list floods with false changes.\n- tests/test_patcher.gd checks every patch file (diagram lint, bubbles pointing at lines); run it after changing the format or a patch."
+ },
+ "blocks": {
+  "const MENU_SCENE": {
+   "hash": "0af6ee0a576a",
+   "role": "Where things live: the title scene to go back to when run on its own, the patch folder, and the screen's gold accent colour.",
+   "change": "Moving the patch files means changing `DIR` and tools/patch.py together."
+  },
+  "signal closed": {
+   "hash": "fd0adebb8311",
+   "role": "Tells whoever opened the screen that the user pressed Back.",
+   "how": "Emitted by `_back` before anything else happens.",
+   "why": "`open_over` connects it to free the screen's layer, so the menu under it gets control back.",
+   "change": "Anything that must happen on leaving (saving a choice, refreshing a menu) can connect here."
+  },
+  "var patches": {
+   "hash": "78002ab555bc",
+   "role": "The screen's state: every entry in tree order with its parent version (`_parent`) and tree row (`_items`), the worker scan's task, the current entry and step, and the UI nodes built by `_build`.",
+   "change": "`patches`, `_parent` and `_items` are parallel arrays by entry index: anything that inserts an entry (like `_add_pending`) must shift all three."
+  },
+  "const IMAGES": {
+   "hash": "32a7b225eb68",
+   "role": "File extensions sorted into kinds: images, sounds and fonts are shown as assets; `CODE` files are listed first in a review.",
+   "change": "A new asset format needs its extension here and a branch in `_show_asset` (and `_load_sound` for audio)."
+  },
+  "func open_over": {
+   "hash": "7f002cafe1bb",
+   "role": "Opens Patch Notes on top of a menu, as an overlay.",
+   "how": "Adds a high `CanvasLayer` that keeps running while the game is paused, instances the scene into it, and frees the layer on `closed`.",
+   "why": "The title and Esc menus stay underneath, untouched; closing returns to them exactly as they were.",
+   "change": "Raise `layer` if something else draws over it. Called from main_menu.gd and tests/fps_tour.gd."
+  },
+  "func _ready": {
+   "hash": "f2b6662fcbd2",
+   "role": "Sets the screen up when it enters the tree.",
+   "how": "Runs even when paused, reads the patches, builds the UI and shows the newest entry.",
+   "why": "The Esc menu pauses the game; without `PROCESS_MODE_ALWAYS` the screen would freeze.",
+   "change": "Keep `load_patches` before `_build`: the list is filled from `patches`."
+  },
+  "func newest": {
+   "hash": "7dbf017a7514",
+   "role": "Picks the entry to open on: the newest version or patch with pages.",
+   "how": "Walks the list from the top and skips the unpublished entry and versions with no steps yet.",
+   "why": "Opening on a fresh, empty version or on a raw code review would greet the user with a blank page.",
+   "change": "Used by `_ready` and Reload; change the skip rules here if other entry kinds appear."
+  },
+  "func load_patches": {
+   "hash": "5c37b63a0c98",
+   "role": "Reads every patch and version file and arranges them as the tree's flat list.",
+   "how": "Parses each JSON (through the `_read` cache), sorts newest first by date then id, starts the unpublished scan on a worker, then lists ungrouped patches first and each version followed by its patches.",
+   "why": "The order of `patches` is the tree's order, so the list, Up/Down keys and `_parent` all agree.",
+   "change": "Entries must have `steps` to be listed. A new grouping rule goes in the final two loops; keep `_parent` in step with every append."
+  },
+  "var _parsed": {
+   "hash": "9e6021ef1a59",
+   "role": "A cache of parsed patch files, by path, with the file's modified time; static, so it survives closing and reopening the screen.",
+   "change": "Keyed on modified time only: if you rewrite a file within the same second, use Reload twice or clear the cache."
+  },
+  "func _read": {
+   "hash": "bed1259cd993",
+   "role": "Parses a patch file, or returns it from the cache if unchanged.",
+   "how": "Compares the file's modified time with the cached one and only re-parses when it differs.",
+   "why": "The code reviews add up to megabytes of JSON; parsing them on every visit made opening the screen slow.",
+   "change": "Anything else that reads patch files can use it too; it returns whatever JSON gave, so check the type."
+  },
+  "func _add_pending": {
+   "hash": "7ba4371ca191",
+   "role": "Puts the scanned unpublished changes at the top of the list once the worker is done.",
+   "how": "Waits for the task, then inserts the entry at index 0, shifts `_parent` and `current` by one and refills the tree, keeping the selection where it was. If Talos has the screen parked, it saves the entry in `_later`.",
+   "why": "Called deferred from the worker so it runs on the main thread, where touching the UI is safe.",
+   "change": "Any new parallel array indexed by entry must be shifted here too."
+  },
+  "var _later": {
+   "hash": "33569195e547",
+   "role": "The unpublished entry found while Talos was showing another tool, held until this one shows again.",
+   "change": "Only `_add_pending` fills it and `talos_shown` empties it."
+  },
+  "func talos_shown": {
+   "hash": "4068308dcf58",
+   "role": "Catches up when Talos switches back to the Patcher.",
+   "how": "If the scan finished while the screen was parked, adds that entry now.",
+   "why": "Rebuilding the list of a hidden tool is wasted work and could disturb what the user is looking at elsewhere.",
+   "change": "Called by editor_screen.gd and mod_editor.gd on tools that have it; keep the name."
+  },
+  "func _exit_tree": {
+   "hash": "629124bb6d2d",
+   "role": "Makes sure the scan's worker task is finished before the screen goes.",
+   "how": "Waits for the task if one is still running.",
+   "why": "Godot requires every worker task to be waited for; an unwaited task also calls back into a freed node.",
+   "change": "Any other worker task the screen starts must be waited for here as well."
+  },
+  "const TRACK": {
+   "hash": "fb0d15d7cc08",
+   "role": "What counts as a tracked file: the tracking folder, the extensions, and the folders skipped at the root and under external/.",
+   "change": "Must match tools/patch.py's `tracked()` exactly - change both together, or a fresh baseline shows thousands of phantom changes."
+  },
+  "func unpublished": {
+   "hash": "0e0fa294213e",
+   "role": "Builds the \"Unpublished changes\" entry: what changed since the last published patch.",
+   "how": "Compares every tracked file with external/patcher/manifest.json (cheap modified-time check first, then MD5), lists new, modified and deleted files, and takes the change titles from pending.md.",
+   "why": "Lets the user see work in progress in the same screen as published patches. Runs on a worker because it walks the whole project.",
+   "change": "Returns {} outside the project (no manifest), so builds are safe. Keep it free of UI calls - it runs off the main thread."
+  },
+  "func _tracked_files": {
+   "hash": "46d7d71b98d2",
+   "role": "Lists every tracked file under a folder, recursively, as project-relative paths.",
+   "how": "Includes hidden files, filters by `TRACKED` extensions and skips hidden folders, `__pycache__`, the tracking folder itself and the skip lists.",
+   "why": "It is the left side of the comparison in `unpublished`; any difference from patch.py's list shows up as false changes.",
+   "change": "Keep its rules identical to tools/patch.py's `tracked()`."
+  },
+  "func _build": {
+   "hash": "a6843f84d629",
+   "role": "Builds the whole screen: header buttons, the tree of entries, title, date, summary, the Infographic / Code review tabs and the step navigation.",
+   "how": "Plain containers inside `UI.modal`, with buttons through `_btn`; the code review half is built by `_build_review`.",
+   "why": "Built once by code, so the scene file stays tiny and the layout lives in one place.",
+   "change": "Add a button with `_btn` (icon, key, help) and give it a key in `_unhandled_input` too. Text sizes must stay at 14 or more."
+  },
+  "func _build_review": {
+   "hash": "477c0de87ad1",
+   "role": "Builds the code review half: intro, the file list, the sound player bar and the diff viewer with its bubble layer.",
+   "how": "A `RichTextLabel` with a monospace system font shows the diffs; `Bubbles` is a full-size child over it.",
+   "why": "Bubbles being a child of the viewer means they share its rectangle and clipping, so they scroll and resize with it.",
+   "change": "The monospace font list falls back through common fonts; `Bubbles` measures code with the same font, so change both together."
+  },
+  "func _show_tab": {
+   "hash": "0d983fcf7b47",
+   "role": "Shows the infographic or the code review, by the selected tab.",
+   "how": "Toggles the two boxes' visibility.",
+   "why": "Both halves stay built; switching is instant.",
+   "change": "A third tab needs a box here and an `add_tab` in `_build`."
+  },
+  "func _fill_review": {
+   "hash": "0bb6178bb75b",
+   "role": "Fills the code review for the current entry: the file list and the first file.",
+   "how": "Disables the tab when there is no review, sorts files code first, then text, then assets (with an \"All assets\" gallery row), and records each row's file in `_rows`. Unpublished entries show the change log instead.",
+   "why": "Code is what the user reviews most, so it comes first; `_rows` maps list rows back to files despite the reordering and the gallery row.",
+   "change": "Keep `_rows` in step with every `add_item`; -1 means the gallery."
+  },
+  "func _file_group": {
+   "hash": "714bad0faa2f",
+   "role": "Says where a file goes in the review's list: code, other text, or assets.",
+   "how": "Asset kind first, then the `CODE` extensions.",
+   "why": "Drives the sort in `_fill_review`.",
+   "change": "Add an extension to `CODE` to list it with the code."
+  },
+  "func _asset_kind": {
+   "hash": "67ebbe06f324",
+   "role": "Classifies a file for viewing: image, sound, font or text.",
+   "how": "By extension, against `IMAGES`, `SOUNDS` and `FONTS`.",
+   "why": "Decides whether a file is shown as a diff/text or as a picture, a player or a font sample.",
+   "change": "New formats go in the lists above; `_show_asset` must know how to show them."
+  },
+  "func _abs": {
+   "hash": "fb3c0492e504",
+   "role": "Turns a project path into an absolute file system path.",
+   "how": "`ProjectSettings.globalize_path` on res://.",
+   "why": "Image, sound and font loaders read raw files, which need real paths (files in external/ aren't imported).",
+   "change": "Only works when running from the project folder, which is where reviews are read."
+  },
+  "func _image_texture": {
+   "hash": "ae1e3e960ced",
+   "role": "Loads an image asset straight from its file, optionally on a checkerboard so transparency shows.",
+   "how": "Loads PNG/JPG/WebP or rasterises SVG, converts to RGBA, blends it over a drawn checkerboard, and caches the texture by path and checker flag.",
+   "why": "Assets in external/ have no import, so `load()` can't be used; the cache stops big images being decoded again on every click.",
+   "change": "`_tex_cache` lives as long as the screen; the checker cell size is the `c` constant."
+  },
+  "func _fit": {
+   "hash": "feb9a9c34b74",
+   "role": "Scales an image size to fit a box, up to twice its size.",
+   "how": "One scale factor: the smaller of the box ratios, capped at 2.",
+   "why": "Tiny icons stay visible without blowing up into blurs; large art shrinks to fit.",
+   "change": "Change the 2.0 cap if small images look too small or too soft."
+  },
+  "func _show_asset_bar": {
+   "hash": "90a5cc3968b0",
+   "role": "Shows or hides the sound player bar with its info line.",
+   "how": "Sets visibility and text; hiding also stops any sound.",
+   "why": "So a sound never keeps playing after you move to another file.",
+   "change": "Every view switch should call it with false first, as `show_file` does."
+  },
+  "func _file_bytes": {
+   "hash": "1ac7b3495c69",
+   "role": "Gives a file's size as readable text (KB or MB).",
+   "how": "Opens the file and formats its length.",
+   "why": "Shown beside images and sounds so big assets stand out in a review.",
+   "change": "Returns \"?\" when the file can't be opened."
+  },
+  "func show_file": {
+   "hash": "b0eb5056a25c",
+   "role": "Shows one row of the review: a file's explanation plus its asset or its hunks, or the gallery.",
+   "how": "Builds one BBCode string - each hunk's title, note and the diff coloured by its first character - while recording which paragraph holds which code line and where each bubble points, then hands those to `Bubbles`.",
+   "why": "The paragraph map is what lets bubbles find empty space beside the code and point at the right line.",
+   "change": "The paragraph counting relies on one `\\n` per line in `b`; if you add lines to the layout, keep counting with `b.count(\"\\n\")` before the diff."
+  },
+  "func bubble_line": {
+   "hash": "0d018ad236ee",
+   "role": "Finds the diff line a bubble points at.",
+   "how": "Uses the bubble's `line` index if given; otherwise the first line containing `at`, trying added lines before any others, never a `@@` header.",
+   "why": "Notes say what a line does by quoting a piece of it; preferring added lines points at the new code, not the removed one.",
+   "change": "Static so tests/test_patcher.gd can check every bubble in every patch. Keep `at` texts distinctive."
+  },
+  "func _show_asset": {
+   "hash": "cab627bd4ea8",
+   "role": "Shows a file that has no diff: a picture, a playable sound, a font sample or the text itself.",
+   "how": "Reports deleted or missing files, then switches on the asset kind; text is cut to the first 400 lines.",
+   "why": "New assets and unpublished files have no hunks, but the reviewer still needs to see them.",
+   "change": "Raise the 400-line cap with care: a huge text in a `RichTextLabel` is slow to lay out."
+  },
+  "func _load_sound": {
+   "hash": "734d6b6e9b78",
+   "role": "Loads a sound asset from its file.",
+   "how": "Ogg and WAV through their `load_from_file`; MP3 by handing its bytes to a stream.",
+   "why": "As with images, files outside the import system can't be `load()`ed.",
+   "change": "A new audio format needs its extension in `SOUNDS` and a case here."
+  },
+  "func _show_gallery": {
+   "hash": "c56292d9b108",
+   "role": "Shows every asset of the change together: images as thumbnails in a table, other assets listed.",
+   "how": "Works out a column count from the viewer's width and fills a BBCode table with fitted thumbnails and names.",
+   "why": "Reviewing a batch of art one file at a time is slow; a contact sheet shows it at a glance.",
+   "change": "Thumbnail size is the 170 box and 190 column width; change them together."
+  },
+  "func _esc": {
+   "hash": "3a2856b7c917",
+   "role": "Escapes text for BBCode.",
+   "how": "Replaces `[` with `[lb]`.",
+   "why": "Code is full of brackets; unescaped, the viewer would read them as tags and garble the diff.",
+   "change": "Every piece of file text or note put into `_review` must go through it."
+  },
+  "func is_version": {
+   "hash": "fb7456670af1",
+   "role": "Says whether an entry is a version rather than a patch.",
+   "how": "Checks the index and the entry's `kind`.",
+   "why": "Versions show pages per patch and an Open button; many views branch on it.",
+   "change": "Safe with any index; returns false out of range."
+  },
+  "func _fill_list": {
+   "hash": "b9eb2ea3e8c0",
+   "role": "Fills the tree with every entry, nesting patches under their versions.",
+   "how": "Walks `patches` in order, using `_parent` to find each row's parent item, and styles pending and version rows in their own colours.",
+   "why": "The tree's order is the list's order, so the arrow keys and the selection map straight to entry indices (stored as metadata).",
+   "change": "Rebuilds from scratch; call it after any change to `patches`."
+  },
+  "func show_patch": {
+   "hash": "4c9320b21261",
+   "role": "Opens an entry: selects it, fills the title, date line, summary and review, and shows its first step.",
+   "how": "Selection is guarded by `_selecting` so the tree's signal doesn't re-enter; entries without steps open on the code review.",
+   "why": "One place puts the whole screen in step with the chosen entry.",
+   "change": "Out-of-range indices are ignored, which is how Up/Down stop at the ends."
+  },
+  "func go_step": {
+   "hash": "79c62ec21671",
+   "role": "Shows one step of the current entry: its counter, title, text and diagram.",
+   "how": "Clamps the index; does nothing when the step wouldn't change unless forced; versions show \"Page\" and the patch id.",
+   "why": "Not replaying the same step stops a held key restarting the animation over and over.",
+   "change": "Pass `force` when a new entry opens, or its first step won't draw."
+  },
+  "func turn": {
+   "hash": "6136e2ea010f",
+   "role": "Moves to the next or previous step, wrapping round.",
+   "how": "`posmod` of the step plus the direction.",
+   "why": "Space keeps cycling through a patch without dead ends.",
+   "change": "Bound to Left/Right/Space and the step buttons."
+  },
+  "func _page_patch": {
+   "hash": "13c242c98f3f",
+   "role": "Finds the patch entry the version's current page is about.",
+   "how": "Matches the page's `patch` id against published patch entries.",
+   "why": "Lets a version page jump to the full patch it summarises.",
+   "change": "Returns -1 for a page without a `patch` field or a patch not in the list."
+  },
+  "func open_page_patch": {
+   "hash": "81c63b5e2e2d",
+   "role": "Opens the patch the current version page is about.",
+   "how": "Looks it up with `_page_patch` and shows it.",
+   "why": "The Enter key and the \"Open this patch\" button share it.",
+   "change": "Does nothing on a plain patch."
+  },
+  "func _back": {
+   "hash": "8fd892982cb8",
+   "role": "Leaves the screen.",
+   "how": "Emits `closed`; when the screen is the running scene, also goes to the title.",
+   "why": "Works both as an overlay (the opener frees it) and as a scene of its own.",
+   "change": "Change `MENU_SCENE` if the title scene moves."
+  },
+  "func _unhandled_input": {
+   "hash": "b6dcf300a2be",
+   "role": "The screen's keys: steps, entries, replay, reload, Enter, Tab, Esc and F1.",
+   "how": "A match on fresh key presses; handled keys are marked so nothing below reacts.",
+   "why": "Keyboard browsing is quicker than clicking for reviewing a long list of patches.",
+   "change": "Add a key here and mention it in its button's tooltip via `_btn`. Esc marks the event handled first, because leaving frees the scene."
+  },
+  "func _btn": {
+   "hash": "83e1377eac74",
+   "role": "Makes one of the screen's icon buttons with its tooltip.",
+   "how": "A themed `UI.button`, unfocusable, dressed by `EditorIcons` with name, keys and help.",
+   "why": "Every button looks and explains itself the same way as the rest of Talos.",
+   "change": "Icons are names known to `EditorIcons`."
+  },
+  "class PatchView": {
+   "hash": "64e44558d16f",
+   "role": "Draws a step's infographic: vector elements on a 1000 x 560 canvas, animated in one after another.",
+   "how": "Each frame it scales the canvas to fit, draws a faint grid, then each element faded and slid in by its delay; pulsing ones glow.",
+   "why": "Diagrams as data are tiny, crisp at any size and editable by hand, unlike screenshots.",
+   "change": "Element kinds are documented in the comment above the class; its `COLORS` names are usable in patch files."
+  },
+  "PatchView.func _ready": {
+   "hash": "986287d8eeb9",
+   "role": "Picks the font diagrams are drawn in.",
+   "how": "The theme's fallback font.",
+   "why": "`lint` measures with the same font, so what passes the check is what's drawn.",
+   "change": "If you change the font, pass the same one to `lint` in tests/test_patcher.gd."
+  },
+  "PatchView.func show_diagram": {
+   "hash": "3291972818d9",
+   "role": "Shows a new diagram from the start.",
+   "how": "Stores the elements and restarts the clock.",
+   "why": "Every step change goes through it so the animation always plays.",
+   "change": "Elements are drawn as given; nothing is copied, so don't modify them while shown."
+  },
+  "PatchView.func restart": {
+   "hash": "723cb39fe840",
+   "role": "Replays the current diagram's animation.",
+   "how": "Resets the clock to zero and redraws.",
+   "why": "Bound to R and the Replay button.",
+   "change": "Delays in the data count from this moment."
+  },
+  "PatchView.func _process": {
+   "hash": "f166b3785cc5",
+   "role": "Advances the animation clock and redraws every frame.",
+   "how": "Adds the frame time to `t`.",
+   "why": "The fade, slide and pulse are all functions of `t`.",
+   "change": "Redraws continuously while visible; fine for one view, but stop processing if it is ever used off screen."
+  },
+  "PatchView.func _col": {
+   "hash": "f63a527dc13d",
+   "role": "Turns a colour in the data into a `Color`.",
+   "how": "Accepts a `Color`, a name from `COLORS` or a hex string; otherwise the fallback.",
+   "why": "Patch files stay readable (\"gold\", \"#ff8800\").",
+   "change": "New named colours go in `COLORS`."
+  },
+  "PatchView.func _p": {
+   "hash": "a4763cde66bf",
+   "role": "Reads an [x, y] pair from the data as a vector.",
+   "how": "Two floats from the array.",
+   "why": "JSON has no vector type.",
+   "change": "Expects at least two numbers."
+  },
+  "PatchView.func _draw": {
+   "hash": "1d07d45725f7",
+   "role": "Draws the frame: background, grid and every element at its animation stage.",
+   "how": "Sets a transform that scales the canvas to fit and centres it, then for each element works out its fade (0.4 s after its delay, eased), an upward slide and the pulse glow.",
+   "why": "All elements share the canvas units, so diagrams look the same at any window size.",
+   "change": "Default delays are 0.15 + 0.12 s per element; give `delay` in the data to stage them differently."
+  },
+  "PatchView.func _element": {
+   "hash": "114dbeef9a59",
+   "role": "Draws one element by its kind: box, text, arrow, circle, grid, iso, bar, badge or poly.",
+   "how": "A match on `t`; each kind reads its fields with defaults and multiplies alphas by the fade, so arrows grow along their curve and bars fill up.",
+   "why": "One drawing vocabulary for every patch keeps the infographics consistent.",
+   "change": "A new kind: add a branch here, its text to `lint`, and document it above the class."
+  },
+  "PatchView.func text_size": {
+   "hash": "53a9dacd8ad6",
+   "role": "Gives an element's text size, never below the readable minimum.",
+   "how": "The element's `size` or the default, raised to `MIN_TEXT`.",
+   "why": "Diagrams are scaled down to fit; this keeps their text at the game's 14 px minimum on screen.",
+   "change": "Used by both drawing and `lint`; change `MIN_TEXT` only with Settings.MIN_FONT in mind."
+  },
+  "PatchView.func arrow_label_at": {
+   "hash": "e7a4e346fae1",
+   "role": "Where an arrow's label sits: just above the middle of its curve.",
+   "how": "The quadratic curve's midpoint (from, bent mid, to) lifted 12 units.",
+   "why": "Static and shared by drawing and `lint`, so the check sees labels where they're drawn.",
+   "change": "If you move labels, change only this."
+  },
+  "PatchView.func _line_rects": {
+   "hash": "c700d4afe95e",
+   "role": "Gives the rectangles a multi-line text covers, exactly as `_lines` draws it.",
+   "how": "Measures each line with the font and aligns it; empty lines cover nothing.",
+   "why": "Lets `lint` catch overlapping texts without drawing anything.",
+   "change": "Must mirror `_lines`: same line height (1.25) and alignment."
+  },
+  "PatchView.func lint": {
+   "hash": "7d43afbe3e3c",
+   "role": "Lists readability problems in a diagram: labels too big for their boxes, text off the canvas, texts over each other.",
+   "how": "Collects every element's text rectangles the way they are drawn, checks them against boxes and the canvas, then tests every pair from different elements for overlap.",
+   "why": "tests/test_patcher.gd runs it over every patch, so unreadable diagrams fail the tests instead of reaching the user.",
+   "change": "Any new element kind with text needs its rectangles added here, or overlaps go unnoticed."
+  },
+  "PatchView.func _dash": {
+   "hash": "ea483595a472",
+   "role": "Draws a dashed straight line.",
+   "how": "Splits the line into about 10-unit pieces and draws every other one.",
+   "why": "Used for the dashed areas of iso grids.",
+   "change": "The 10 is the dash length in canvas units."
+  },
+  "PatchView.func _text_in": {
+   "hash": "907d2fd2e4cf",
+   "role": "Draws several lines of text centred in a rectangle.",
+   "how": "Starts so the block's middle is the box's middle and steps down by 1.25 x the size.",
+   "why": "Box labels must sit centred whatever their line count.",
+   "change": "`lint` repeats this placement for boxes; change both together."
+  },
+  "PatchView.func _lines": {
+   "hash": "cbc43a9e8ce8",
+   "role": "Draws multi-line text aligned left, centre or right at a point, optionally outlined.",
+   "how": "Measures each line to offset it by its alignment; the outline is a dark stroke under the text.",
+   "why": "Labels over bars and fills need the outline to stay readable.",
+   "change": "`_line_rects` mirrors it for `lint`; keep them identical."
+  },
+  "class Bubbles": {
+   "hash": "b1cf2ea876f9",
+   "role": "Draws the explanation bubbles over the code review: each beside its line of code, with an arrow to it.",
+   "how": "Lays bubbles out in the text's own coordinates, searching nearby paragraphs for space right of the code; draws them offset by the scroll, fading each in when first seen.",
+   "why": "Explanations beside the code read far better than notes above it, and must never hide the code they explain.",
+   "change": "Sizes are the constants at the top; the layout is in `_layout`, the look in `_draw`."
+  },
+  "Bubbles.func _ready": {
+   "hash": "eaf2c7ddd0e4",
+   "role": "Wires the bubble layer to the code viewer.",
+   "how": "Ignores the mouse, clips to the viewer, redraws on scrolling and lays out again when the width changes.",
+   "why": "The layer must let clicks and text selection through to the code beneath.",
+   "change": "Set `review` and `font` before adding it to the tree, as `_build_review` does."
+  },
+  "Bubbles.func clear": {
+   "hash": "882da7e69e99",
+   "role": "Removes every bubble.",
+   "how": "Empties the code map, points and placements and stops processing.",
+   "why": "Called whenever the viewer shows something new, so old bubbles never float over new code.",
+   "change": "Call it before refilling the viewer."
+  },
+  "Bubbles.func show_points": {
+   "hash": "215d7ffe021f",
+   "role": "Takes a new set of bubbles to show.",
+   "how": "Stores the code map and points, then lays them out deferred.",
+   "why": "The viewer only knows its paragraph positions after it has laid out the new text, a frame later.",
+   "change": "`code` maps paragraph -> code line; `points` are [paragraph, text]."
+  },
+  "Bubbles.func _margin": {
+   "hash": "673b426b5e37",
+   "role": "The viewer's inner margin, top-left.",
+   "how": "Read from its `normal` stylebox.",
+   "why": "Paragraph offsets are inside the margin; drawing must add it back.",
+   "change": "Follows the stylebox set in `_build_review` automatically."
+  },
+  "Bubbles.func _span": {
+   "hash": "bff0afe03785",
+   "role": "A paragraph's top and bottom in text coordinates.",
+   "how": "The paragraph's offset and the next one's (or the content height for the last).",
+   "why": "The basic measure for placing bubbles and outlining lines.",
+   "change": "Relies on one paragraph per diff line, as `show_file` builds it."
+  },
+  "Bubbles.func _reach": {
+   "hash": "d5c7b66828f8",
+   "role": "How far right a paragraph's content reaches.",
+   "how": "For code lines, the measured width; prose or wrapped lines count as the full width (infinite).",
+   "why": "Only the space right of short code lines is free for bubbles.",
+   "change": "Measures at size `FS`; if the code's font size changes, change `FS` too."
+  },
+  "Bubbles.func _layout": {
+   "hash": "5e6da1d31c9a",
+   "role": "Places every bubble: as near its line as possible, in free space right of the code, without overlapping another.",
+   "how": "Tries four widths and up to 18 paragraphs above and below, keeps positions where everything beside the bubble ends left of it, and scores them by distance, offset and narrowness; with no room it goes at the right edge, marked cramped.",
+   "why": "Placing in text coordinates means scrolling costs nothing; the search keeps bubbles off the code they explain.",
+   "change": "`NEAR`, `GAP` and the width list are the knobs; a bubble with no room still shows, so tuning never loses one."
+  },
+  "Bubbles.func _hits": {
+   "hash": "8c35459d1fab",
+   "role": "Says whether a rectangle would overlap a bubble already placed.",
+   "how": "Tests it against each placed rectangle grown by 8.",
+   "why": "Keeps bubbles from stacking over each other.",
+   "change": "Raise the 8 for more breathing room between bubbles."
+  },
+  "Bubbles.func _process": {
+   "hash": "390be115133b",
+   "role": "Runs the fade-in animation, then switches itself off.",
+   "how": "Advances the clock and redraws until every bubble's fade has finished.",
+   "why": "Processing only while something animates keeps an idle review free.",
+   "change": "`_draw` switches processing back on when a new bubble scrolls into view."
+  },
+  "Bubbles.func _draw": {
+   "hash": "5f0ade1bf98d",
+   "role": "Draws the visible bubbles: the outlined code line, a bowed arrow to its end, and the bubble with its text.",
+   "how": "Offsets placements by the margin and scroll, skips those off screen, starts each one's fade when it first appears (staggered), then draws line box, curve, arrowhead and styled panel.",
+   "why": "Bubbles appearing as you scroll to them draw the eye to each explanation in turn.",
+   "change": "Colours and fade timing are here; the arrow starts from the top for cramped bubbles."
+  }
+ }
+}

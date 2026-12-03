@@ -1,0 +1,54 @@
+{
+ "file": {
+  "role": "Cyclops's dictionary of the engine: a one-sentence description of every engine class, method and global function, read from data/cyclops/engine_docs.json (made by tools/cyclops_docs.py from the Godot class reference). CyExplain and CyBlocks fall back to it when CyGlossary's hand-written words don't cover a name, so new code is explained too.",
+  "principles": "- Data, not code: the words come from the engine's own reference, regenerated after an upgrade.\n- Loaded once on first use, behind a mutex, because lessons are built on worker threads.\n- Hand-written CyGlossary words win; this answers for everything else.\n- A missing or broken file degrades to empty answers, never a crash.",
+  "change": "- After a Godot upgrade run `python3 tools/cyclops_docs.py`; tests/test_cyclops.gd says when it's needed.\n- To reword one name, add it to cy_glossary.gd rather than editing the JSON (it is regenerated).\n- Add classes to `USUAL` when bare method names pick the wrong class's description."
+ },
+ "blocks": {
+  "const FILE": {
+   "hash": "9bfca73bec99",
+   "role": "Where the engine reference lives (`FILE`), and `USUAL`: the classes searched first, in order, when a method is called on something of unknown type.",
+   "change": "Order `USUAL` by how often game code calls on each class - the first class with the method wins its description. Moving `FILE` means changing tools/cyclops_docs.py too."
+  },
+  "var _data": {
+   "hash": "75f9a6772a7a",
+   "role": "The loaded reference (`_data`), the class each bare method name is described from (`_owner`), and the mutex guarding the first load.",
+   "change": "Filled only by `data`; clear both together if you add a reload."
+  },
+  "func data": {
+   "hash": "fed2477a6ed4",
+   "role": "Gives the reference, loading it the first time.",
+   "how": "Under the mutex: parses the JSON (or uses an empty structure if missing or bad), then records for each method name the first class in `USUAL` order, then alphabetical, that has it.",
+   "why": "Workers building lessons can call it at once without loading twice; the owner table makes bare-name lookups instant.",
+   "change": "Every other function goes through it. Keep the empty fallback's keys in step with what the tool writes."
+  },
+  "func version": {
+   "hash": "6a7a3c123701",
+   "role": "Says which Godot version the reference was made from.",
+   "how": "Reads `version` from the data.",
+   "why": "Lets the test tell when the reference is older than the running engine.",
+   "change": "Written by tools/cyclops_docs.py."
+  },
+  "func func_about": {
+   "hash": "ddc238a16f7f",
+   "role": "Gives a global function's description (`lerp`, `print`), or \"\".",
+   "how": "Looks the name up in `globals`.",
+   "why": "Explains calls with no object in front.",
+   "change": "Covers @GlobalScope and @GDScript functions as the tool collects them."
+  },
+  "func class_about": {
+   "hash": "81d704cbf3b0",
+   "role": "Gives an engine class's or built-in type's description, or \"\".",
+   "how": "Looks the name up in `classes`.",
+   "why": "Callers also use it to test whether a name is an engine class at all.",
+   "change": "CyGlossary.CLASSES is checked before it by CyExplain."
+  },
+  "func method_about": {
+   "hash": "40477e9524f1",
+   "role": "Gives a method's description and the class it belongs to, or [] when no engine class has it.",
+   "how": "With a known engine type it walks that class and its bases; if none has it, the method is the game's own and it returns []. Without a type it uses the `_owner` table.",
+   "why": "Returning [] for a known engine class stops a game method (say `build`) being described as some unrelated engine method of the same name.",
+   "change": "Callers pass `cls` only when `class_about` knows it. Bare-name guesses depend on `USUAL`'s order."
+  }
+ }
+}

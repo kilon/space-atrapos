@@ -1,0 +1,91 @@
+{
+ "file": {
+  "role": "Curve guides: hand-drawn ECurves lines of an asset's scene, passed as plain data to the code that builds the asset, so a generator can follow your profile (the hulls' \"outline\") and a recipe modifier can bend or scatter along a line. Morpheas and Recipes set them around a build; generators and modifiers read them.",
+  "principles": "- A guide is plain data (points, control points, plane, length): safe on any thread, easy to save.\n- Guides belong to the build running on a thread, so several workers can build at once without seeing each other's.\n- No guide means the default: a generator that asks and gets {} builds exactly as it always did - the game's own builds set none.",
+  "change": "- A new field on a guide: add it in `of_curve`, `to_json` and `from_json` together, or it is lost on save.\n- Every `begin` needs its `end` on the same thread, even when the build fails.\n- tests/test_recipes.gd checks the outline guide, the per-thread scoping and the JSON round trip."
+ },
+ "blocks": {
+  "var _by_thread": {
+   "hash": "48bb4b38f627",
+   "role": "Who has which guides: each thread's guides (`_by_thread`), the names its build asked for (`_asked`), and the lock that guards both across workers.",
+   "change": "Touch them only inside `_lock`; `begin` and `end` are the only writers."
+  },
+  "func begin": {
+   "hash": "b2dafecc52a0",
+   "role": "Hands a set of guides to the build that starts now on this thread.",
+   "how": "Stores them under the calling thread's id, with an empty list of names asked, under the lock.",
+   "why": "Generators are called with a fixed signature; this lets guides reach them without changing every `build` function.",
+   "change": "Called by Recipes and by Morpheas's worker (morpheas_build.gd) just before the generator runs; always pair it with `end`."
+  },
+  "func end": {
+   "hash": "97706b9e3e8b",
+   "role": "Closes this thread's build and reports which guide names it asked for.",
+   "how": "Removes the thread's guides and asked-list and returns the names, found or not.",
+   "why": "Morpheas shows the recipe which guides the generator wants (`base_asked`), so you know which curve to draw and name; clearing also stops guides leaking into the next build on that worker.",
+   "change": "Call it even when the build errors, or the next build on the thread sees stale guides."
+  },
+  "func curve": {
+   "hash": "797feabfbc99",
+   "role": "What a generator calls to get a guide by name, e.g. `MorpheasGuides.curve(\"outline\")`.",
+   "how": "Returns {} at once when no build has guides (the game's case, no lock); otherwise looks up this thread's guide and notes the name as asked.",
+   "why": "The early return keeps the game's builds free of locking; the noting lets Morpheas list the names a generator understands.",
+   "change": "A generator must treat {} as \"build the default\". Keep the empty check first - it is the game's fast path."
+  },
+  "func all": {
+   "hash": "1018a8abc3fb",
+   "role": "Every guide of this thread's build, for code that wants to look at all of them.",
+   "how": "Same lookup as `curve` without marking anything as asked.",
+   "why": "Nothing in the game calls it today; it is there for generators that work over any curve drawn.",
+   "change": "Unlike `curve`, it doesn't record names, so Morpheas won't list them as wanted."
+  },
+  "func of_curve": {
+   "hash": "a3c0798637cb",
+   "role": "Turns an ECurves curve into a guide: what Morpheas does with each named curve of the scene.",
+   "how": "Samples the points with the given `sampler` (CurveTools' own shape: rounded corners, splines, arcs), closes a closed loop by repeating the first point, copies the control points and measures the length.",
+   "why": "Generators get the curve as you see it, already sampled, without needing the editor's curve code - which isn't available on a game build.",
+   "change": "The sampler is passed in so this file stays free of the editor; tests pass a plain one. New fields must also go into `to_json` / `from_json`."
+  },
+  "func length_of": {
+   "hash": "789b4d1ab35f",
+   "role": "The length of a polyline, stored in each guide.",
+   "how": "Sums the distances between neighbouring points.",
+   "why": "`at` walks guides by length, so the stored length saves re-measuring each call.",
+   "change": "Any code that edits a guide's points must refresh its `length`."
+  },
+  "func at": {
+   "hash": "04c6be31f2d2",
+   "role": "The point a fraction `t` of the way along a guide, and its direction - what bend and scatter modifiers use.",
+   "how": "Walks the segments adding up lengths until it passes `t` times the total, then interpolates inside that segment; the tangent is that segment's direction.",
+   "why": "Measuring by length (not by point index) spaces things evenly even when the samples are bunched at corners.",
+   "change": "Linear per call; for many samples along a long guide, walk once instead. Degenerate guides return a safe point and `Vector3.FORWARD`."
+  },
+  "func to_json": {
+   "hash": "fe76f4af2157",
+   "role": "Guides as JSON, so a recipe file can carry them to the game.",
+   "how": "Writes each guide's kind, sampled points, control points, closed flag, normal and radii as plain arrays.",
+   "why": "The game has no ECurves scene to sample, so it keeps the sampled points ready to use.",
+   "change": "Keep in step with `from_json`; the name is the key, and `length` is recomputed on load."
+  },
+  "func from_json": {
+   "hash": "b222b75e3dc1",
+   "role": "Reads guides back from a recipe file.",
+   "how": "Rebuilds each guide from its arrays, skipping bad entries, with safe defaults and a recomputed length.",
+   "why": "Recipe files may be hand-edited or old; tolerant reading keeps a bad entry from breaking the asset.",
+   "change": "Defaults here must match `of_curve`'s (kind \"line\", normal up)."
+  },
+  "func _v3s": {
+   "hash": "3f120ce1f17f",
+   "role": "Vectors to JSON arrays, rounded to a tenth of a millimetre.",
+   "how": "Snaps each coordinate to 0.0001 and writes [x, y, z].",
+   "why": "Rounding keeps recipe files short and stable in diffs.",
+   "change": "Used by `to_json`; its opposite is `_pv3`."
+  },
+  "func _pv3": {
+   "hash": "a6d26a8d9c11",
+   "role": "JSON arrays back to vectors.",
+   "how": "Keeps every entry that is an array of at least three numbers.",
+   "why": "Skips malformed points instead of failing the load.",
+   "change": "Used by `from_json`; keep in step with `_v3s`."
+  }
+ }
+}

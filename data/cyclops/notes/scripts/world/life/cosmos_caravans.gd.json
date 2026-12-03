@@ -1,0 +1,255 @@
+{
+ "file": {
+  "role": "The life on a world's roads (CosmosRoads): towns that make and use up goods, and the caravans, couriers, pilgrims and patrols that travel between them, plus the raiders and beasts that fall on them. Made once under the Cosmos (`attach`, from cw_base.gd); its towns' parcel counts are read by the landing fields, the sandbox's courier jobs and the NPCs.",
+  "principles": "- Far from you a group is just numbers - a road, a direction, a distance along it - stepped `SIM_HZ` times a second; within `NEAR` its people are real nodes (CosmosTraveller, donkeys as CosmosCreature), back to numbers past `GONE`.\n- Nodes are put in one a frame (`_queue`), so a group arriving never costs a frame spike.\n- Everything starts from the planet's seed and nothing is saved: each session's roads begin afresh.\n- Out of sight, fights are odds (`_far_raid`); in sight they are real fights between nodes.",
+  "change": "- Tuning knobs are the consts at the top: distances, raid rates, traffic per km, what towns make, the mix of kinds.\n- A new kind of traveller: add it to `KINDS`, give it members in `_new_group`, a title in `_titled`, and a role CosmosTraveller understands.\n- Keep `NEAR` < `GONE` < Cosmos's NPC free distance (390 m), or people flicker in and out.\n- Watch the frame rate (`fps_test.py 3d`) after changing what `_live` does per frame."
+ },
+ "blocks": {
+  "const NEAR": {
+   "hash": "f441751b5d2d",
+   "role": "The knobs: how near groups turn into people and back, the simulation rate, column spacing, raid odds near camps / in the wild / while you watch, traffic per km of road, the script's path, what villages and cities make, and the mix of group kinds.",
+   "change": "Raid rates are per minute; `KINDS` weights should sum to 1. New goods in `MAKES` must exist as items (Items) to be looted and sold."
+  },
+  "var _worlds": {
+   "hash": "32b5808769b2",
+   "role": "Every world's road life (groups, stocks, what each town makes, its own seeded RNG) by planet key, shared across Cosmos instances; plus this node's sim timer, the put-in queue, beasts' bite timers and an RNG for what you witness.",
+   "change": "`_worlds` is static, so it outlives a scene change within a session; `_exit_tree` marks groups as not out. Clear it to regenerate every world's roads."
+  },
+  "func attach": {
+   "hash": "61d880a16265",
+   "role": "Makes the Cosmos's caravans (and its roads and loot) the first time, or returns them.",
+   "how": "Ensures CosmosRoads and CosmosLoot exist, then adds a `Caravans` node created from the script loaded by path.",
+   "why": "One call from Cosmos sets up the whole road system; loading the script by path rather than by class name keeps this static function from depending on its own class at compile time.",
+   "change": "Keep `CARAVAN_CLASS` in step with the file's path if it moves."
+  },
+  "func world_of": {
+   "hash": "bc41dfa45169",
+   "role": "A world's road life, or {} until its roads are made.",
+   "how": "Looks the planet's key (CosmosRoads._pid) up in `_worlds`.",
+   "why": "Other code can read stocks without caring whether roads exist yet.",
+   "change": "Always check for an empty result."
+  },
+  "func stock_of": {
+   "hash": "493ffe946c4e",
+   "role": "What a town has in store: good -> amount.",
+   "how": "Indexes the world's `stock` array by town index, guarding for missing worlds.",
+   "why": "The one public window onto the towns' economy (and where parcels live once made).",
+   "change": "Returns the live dictionary - writing to it changes the town's stock."
+  },
+  "var _parcels": {
+   "hash": "a9db1d3b4c86",
+   "role": "Parcel counts for towns whose road life isn't made yet, keyed \"planet:town\".",
+   "change": "Bridged into the stock by `parcels` once the world exists; keep `parcels` and `add_parcels` writing both."
+  },
+  "func parcels": {
+   "hash": "93ebe2d083ff",
+   "role": "How many courier parcels wait in a town's logistics house (city) or storehouse (village).",
+   "how": "Reads `parcels` from the town's stock, seeding it from `_parcels` or `_first_parcels` the first time; before the stock exists it keeps the count in `_parcels`.",
+   "why": "Landing fields and courier jobs can ask about a town before you've ever been near its roads.",
+   "change": "Parcels are excluded from the towns' using-up in `_simulate`; keep that exception if you rename the key."
+  },
+  "func add_parcels": {
+   "hash": "f018c6ef9982",
+   "role": "Puts parcels into a town (or takes them out, with a negative count) and returns the new count.",
+   "how": "Clamps at 0 and writes both the stock (if made) and `_parcels`.",
+   "why": "Couriers (yours and the landing pads') move parcels between towns through it.",
+   "change": "Called by CosmosLandingField and the sandbox; not saved, like the rest."
+  },
+  "func _first_parcels": {
+   "hash": "40d2599f276e",
+   "role": "A town's starting parcel count: 6 to 17, from its planet id and index.",
+   "how": "Hashes \"id#index\".",
+   "why": "Deterministic, so the same town always starts with the same count.",
+   "change": "Change the range here; it's only the first value."
+  },
+  "func town_index": {
+   "hash": "f3f316c64f6f",
+   "role": "A town node's index among its world's towns (for its stock), or -1.",
+   "how": "Finds the town's `site` in its planet's `towns`.",
+   "why": "Stocks are kept per index, while callers have town nodes.",
+   "change": "Relies on the town node's `planet` and `site`; keep those names."
+  },
+  "func _ready": {
+   "hash": "716d53192fa6",
+   "role": "Runs before the creatures each frame and seeds the witness RNG.",
+   "how": "Process priority -10.",
+   "why": "Donkeys and beasts get their velocity here, then move in their own `_process` the same frame.",
+   "change": "If creatures' priority changes, keep this one earlier."
+  },
+  "func _process": {
+   "hash": "3e2cdf8c9068",
+   "role": "The main loop: steps every world's roads and, on the world you're on, brings groups in and out and runs them.",
+   "how": "Waits until the Cosmos is built; every planet with roads gets its world; at `SIM_HZ` they're simulated; on the life planet (not underground) `_near` and `_live` run, elsewhere groups are put away; then one queued person is put in.",
+   "why": "Separating the cheap sim from the per-frame life keeps far roads nearly free.",
+   "change": "Delta is capped at 0.1 s so a hitch doesn't teleport groups. Only one `_put_in` a frame - raise with care (frame rate)."
+  },
+  "func _world": {
+   "hash": "d04a111ccdbd",
+   "role": "Makes (once) a world's road life from its seed: what each town makes, its starting stock, and the first groups.",
+   "how": "Seeds an RNG from the planet; each town picks 3 goods from `MAKES` for its kind, 14-40 of each; the number of groups wanted is road length times `PER_KM` (at least a group a road, at most 18), spread over random roads.",
+   "why": "Seeding means the same world has the same towns' trades every time.",
+   "change": "The 18 cap bounds the cost of the sim; raise it with care. Changing the RNG draws reshuffles every world's economy."
+  },
+  "func _new_group": {
+   "hash": "50dc1e203b2a",
+   "role": "Makes a group on a road: its kind, members, speed and what it carries.",
+   "how": "Picks a kind by `KINDS` weight unless given; caravans get guards, traders and donkeys, patrols 2-3 guards, couriers one runner, pilgrims 2-4; each member a seed and empty health; speed times CosmosWalker.ROAD_PACE. Caravans load goods, couriers papyrus, pilgrims incense.",
+   "why": "Members are plain dictionaries, so a group costs almost nothing until you see it.",
+   "change": "Member roles must be ones CosmosTraveller.traveller knows (or \"donkey\"). Group keys here are read all over the file - add new ones here with a default."
+  },
+  "func _dest": {
+   "hash": "cb6d449a7ff0",
+   "role": "The town a group is heading for.",
+   "how": "The road's b end if going forward, else its a end.",
+   "why": "Used for titles, loading and arrival.",
+   "change": "Keep in step with `_from`."
+  },
+  "func _from": {
+   "hash": "a62706eb9a92",
+   "role": "The town a group came from.",
+   "how": "The opposite end to `_dest`.",
+   "why": "Caravans load at it.",
+   "change": "Keep in step with `_dest`."
+  },
+  "func _titled": {
+   "hash": "c4c7ae3053c2",
+   "role": "Names a group for the event log and its wreck (\"caravan to Knossos\").",
+   "how": "A phrase per kind with the destination's name.",
+   "why": "Retitled on each new road so messages stay true.",
+   "change": "A new kind needs its phrase here, or this throws."
+  },
+  "func _load": {
+   "hash": "ef37114a5f30",
+   "role": "Loads a caravan with what its town has most of and the destination has least of.",
+   "how": "Sorts the town's own goods by surplus over the destination, takes up to 12 of each of the top two (leaving 4), and shares them out: up to 6 a donkey, 3 a trader.",
+   "why": "That's the logistics: goods flow from where they're plentiful to where they're scarce, and the loot you find matches.",
+   "change": "Load sizes are the 12 / 4 / 6 / 3 here; no carriers means nothing is loaded."
+  },
+  "func _arrive": {
+   "hash": "f10cfaceb5f8",
+   "role": "A group reaches a town: its load goes into stock, then it picks another road out.",
+   "how": "Unloads carriers into the town's stock; scores each road from the town by chance plus, for caravans, where its goods are wanted, for pilgrims a city ahead, minus 8 for going straight back; then waits 20-60 s and reloads.",
+   "why": "Groups wander the network forever instead of being made and freed.",
+   "change": "A town with no roads makes the group `gone`. Scoring weights are the numbers here."
+  },
+  "func _simulate": {
+   "hash": "4a1de6828a95",
+   "role": "The roads' slow clock: towns make and use goods, groups move along roads, raids happen out of sight, new groups set out.",
+   "how": "Each town gains a unit a minute of what it makes (to 80) and loses a third of one of the rest (not parcels); groups not out advance by speed, arrive, or roll for a far raid (higher near camps); gone groups are dropped; every 90-240 s a new group sets out if below `want`.",
+   "why": "Running at 2 Hz on numbers keeps a whole world's traffic nearly free.",
+   "change": "Rates are the 60 / 180 / 80 here; raid odds are `CAMP_RAID` and `WILD_RAID`. Groups that are out are moved by `_live` instead."
+  },
+  "func _far_raid": {
+   "hash": "01d793b5a97a",
+   "role": "A raid you didn't see: the guards' odds against the raiders.",
+   "how": "Winning chance grows with live guards (20% + 22% each, 10-90%); a win may cost a member; a loss leaves a wreck (CosmosLoot.drop_wreck) with some credits and half the goods, and the group is gone.",
+   "why": "You find the remains on the road later - the world goes on without you, at no node cost.",
+   "change": "Odds are the numbers here; the wreck's contents and title too."
+  },
+  "func where": {
+   "hash": "bd356152f979",
+   "role": "Where a point along a group's road is, planet-local, optionally to the side.",
+   "how": "CosmosRoads.point gives the direction; a sideways offset uses the road's heading; height is the ground's (not below sea level) or a bridge deck.",
+   "why": "Everything - columns, raids, news - places itself through this one function.",
+   "change": "Static and public. Keep heights in step with CosmosRoads' bridges (`deck_along`)."
+  },
+  "func _near": {
+   "hash": "b72595c82d91",
+   "role": "Brings groups within `NEAR` of you into the world, and sends those past `GONE` back to numbers.",
+   "how": "Measures each group's place against yours (planet-local).",
+   "why": "The gap between `NEAR` and `GONE` stops a group flickering at the edge.",
+   "change": "Called every frame for the life planet; cheap per group."
+  },
+  "func _put_out": {
+   "hash": "d275d3938f20",
+   "role": "Starts putting a group's people in the world and decides if raiders will ambush it while you watch.",
+   "how": "Marks it out, queues each live member for `_put_in`, and with chance `SEEN_RAID` (a quarter away from camps; never patrols or already-raided groups) sets an ambush timer of 12-45 s.",
+   "why": "Queuing spreads the node creation over frames; the ambush makes the roads feel dangerous where you are.",
+   "change": "`SEEN_RAID` is the knob; the timer range is here."
+  },
+  "func _camp_near": {
+   "hash": "066acd4281ea",
+   "role": "The nearest pirate camp within `CAMP_NEAR`, or `Vector3.INF`.",
+   "how": "Scans the Cosmos's `camps_of` for the planet.",
+   "why": "Raids are likelier near camps and come from the camp's side.",
+   "change": "Safe when the Cosmos has no camps (`camps_of` missing)."
+  },
+  "func _put_away": {
+   "hash": "a0fe04bdf189",
+   "role": "Turns a group back into numbers, keeping its people's health and loads.",
+   "how": "Records each node's death or health and frees it, frees its raiders, drops queued put-ins, removes the dead, and marks the group gone if only donkeys are left.",
+   "why": "So a wounded caravan is still wounded when you come back.",
+   "change": "Goods aren't copied back: members' `goods` dictionaries are shared with the nodes (`t.goods = m[\"goods\"]`) - keep that sharing."
+  },
+  "func _put_in": {
+   "hash": "b5569554d61a",
+   "role": "Puts one queued person in the world: a raider, a pack donkey or a traveller.",
+   "how": "Raiders spawn at their given spot as pirate CosmosTravellers; donkeys as CosmosCreatures with their goods as meta; others as CosmosTravellers linked to the group, each at its column place; all registered in the Cosmos's npcs / creatures.",
+   "why": "One a frame keeps arrivals smooth; registering with the Cosmos lets its distance culling and combat see them.",
+   "change": "Skips quietly if the group was put away meanwhile. New member kinds need a branch here."
+  },
+  "func _slot": {
+   "hash": "15cf9a726486",
+   "role": "A member's place in the column (0 at the front).",
+   "how": "Its index, closer together for pilgrims.",
+   "why": "Times `COLUMN` gives each member's distance behind the leader.",
+   "change": "Used by both `_put_in` and `_live`; change spacing via `COLUMN`."
+  },
+  "func _lane": {
+   "hash": "a9c39ec1eab0",
+   "role": "Which side of the road a member walks on.",
+   "how": "Alternates left and right, wider for pilgrims.",
+   "why": "Two files look like a column rather than a line of ghosts walking through each other.",
+   "change": "Metres from the road's middle; keep within the road's width."
+  },
+  "func _live": {
+   "hash": "a0173a8b0530",
+   "role": "Each frame, runs groups that are out: moves the column along, halts it to fight, drives the donkeys, springs ambushes and sends beasts at it.",
+   "how": "Tallies each group's live people, fights and stragglers; wipes out or puts away empty groups; notes driven-off raiders; advances `s` slowed for stragglers (stopped past 7 m) unless fighting; sets each traveller's goal or drives each donkey to its slot; counts down the ambush; calls `_beasts`.",
+   "why": "Goals are recomputed every frame because the planet turns under them; the lag rule keeps the column together.",
+   "change": "This is per-frame work for every visible group - keep it lean. Messages go through `_say`."
+  },
+  "func _who": {
+   "hash": "aa180fea8909",
+   "role": "A member's role in words for messages.",
+   "how": "A role -> word table.",
+   "why": "\"A pack donkey of the caravan is killed\" reads better than the role id.",
+   "change": "Add new roles here."
+  },
+  "func _say": {
+   "hash": "9681a7e09309",
+   "role": "Posts something you witness to the event log, once per thing per group.",
+   "how": "Skips keys already seen and anything farther than the Cosmos's news range; flashes on the HUD, or posts to GameLog.",
+   "why": "You only hear of what happens near you, and never the same thing twice.",
+   "change": "Keys like \"kill:2\" or \"beast:<id>\" make each event unique; follow that pattern."
+  },
+  "func _drive": {
+   "hash": "9c4e488e9ab4",
+   "role": "Leads a donkey to its place in the column.",
+   "how": "Holds the creature's own wandering (idle, timer reset) and sets its velocity along the ground towards the goal, faster when far, zero when close or halted.",
+   "why": "The creature's own code then animates the walk from that velocity, so donkeys look natural with no special AI.",
+   "change": "Touches CosmosCreature's `state`, `_t` and `velocity`; keep in step if that class changes."
+  },
+  "func _ambush": {
+   "hash": "9e444405d9fb",
+   "role": "Springs a raid while you watch: 2-4 raiders run in from the nearest camp's side.",
+   "how": "Marks the group raided, picks a side towards the camp (or random), queues raiders 48-66 m out, and announces it.",
+   "why": "Coming from the camp's side makes it readable where they came from.",
+   "change": "Raider count and distance are here; raiders are put in through the same queue."
+  },
+  "func _beasts": {
+   "hash": "75a45927cc1e",
+   "role": "Sends hunting beasts near a group at its people and deals their bites.",
+   "how": "For each predator within 48 m not already after you, finds the nearest member, steers it there, and bites every 1.2 s when in reach.",
+   "why": "Creatures' own AI only hunts you; this lets the world's dangers hit travellers too.",
+   "change": "Ranges (48, 38) and bite interval are here; `prey.hurt` must exist on travellers and creatures."
+  },
+  "func _exit_tree": {
+   "hash": "fe1e2031efde",
+   "role": "On leaving the scene, marks every group as not out and clears the queue.",
+   "how": "Resets `out`, `nodes` and `raiders`.",
+   "why": "`_worlds` is static and outlives the scene; stale node references would break the next one.",
+   "change": "Any new per-group node list must be cleared here too."
+  }
+ }
+}

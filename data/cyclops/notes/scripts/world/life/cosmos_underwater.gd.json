@@ -1,0 +1,288 @@
+{
+ "file": {
+  "role": "Everything under the sea of a water world: the underwater look (two full-screen shader passes and drifting specks) and the life round the diver - kelp, corals, rocks, fish schools, rays, an eel, jellyfish. Cosmos adds one (cw_base.gd) and it watches the camera; the walker and weather code read `under` and `rocks_near`. The shapes and colours come from UnderwaterLook (edited in Morpheas).",
+  "principles": "- Nothing heavy on the main thread: the sea's design and every scatter cell are built on workers; meshes are made one a frame and buffers set one kind a frame.\n- The floor is cut into `CELL` cubes, each from its own seed (the same cell, the same plants), all cells of a kind in one MultiMesh, streamed within `RANGE` of the eye.\n- Only drawn once the camera is under the water; the far plane is pulled in and the air's shells hidden to save work, all restored on surfacing.\n- Animals are a few groups steered by the script; the shader moves each fish within its group.",
+  "change": "- Looks (plant kinds, densities, fish, colours) live in scripts/world/looks/underwater_look.gd, not here; `CELL` and `RANGE` come from there too.\n- Distances and timings are the consts at the top (`ABOVE`, `LEAVE`, `REPLAN`, `CHECK_S`, `SCHOOLS`, `JELLIES`).\n- New materials or meshes must also go into `warm` (no compile hitches); run `fps_test.py 3d` after adding per-frame work or instances."
+ },
+ "blocks": {
+  "const FX": {
+   "hash": "dd43ad997079",
+   "role": "The underwater shaders (the multiplied absorption pass, the added glow pass, specks, plants, animals, rocks) and the streaming knobs: cell size and range, how high over the sea life is kept ready, when it's all let go, how often to replan and look round, and the animal and speck counts.",
+   "change": "`CELL` and `RANGE` are UnderwaterLook's - change them there. A larger `RANGE` means many more cells and instances (the murk hides the edge at 60 m). `SCHOOLS` must not exceed what `_make_nodes` can draw from the design's fish."
+  },
+  "var cosmos": {
+   "hash": "3732095c15ab",
+   "role": "Public state: the Cosmos it watches, the sea world near the eye, whether the camera is under, how deep, which water (sea, lake, river), the planet's sea design, the built cells, what's drawn and per-kind counts. Then the private nodes, materials, worker tasks and queues.",
+   "change": "`under` is read by the weather effects; `counts` and `shown_cells` are for tests and debugging. Task ids are -1 when idle - always wait on a running one before dropping (see `_drop`)."
+  },
+  "class Swimmer": {
+   "hash": "348ac2eaa1fd",
+   "role": "One group of sea animals - a school, a ray, the eel, the bloom of jellies - and its steering state.",
+   "how": "Holds the node and material, its planet-local position, velocity, goal, cruising speed, turn rate, the depth band over the floor it keeps to, and how close you can come before it bolts.",
+   "why": "The script steers a handful of groups; per-fish motion is the shader's, so hundreds of fish cost almost nothing.",
+   "change": "A new animal kind: set its fields in `_make_nodes`; `lo`/`hi` are metres over the floor, `flee` 0 means it never flees."
+  },
+  "func _ready": {
+   "hash": "9cef12effd3e",
+   "role": "Creates the always-present pieces: the two full-screen passes and the speck cloud, hidden until the camera dives.",
+   "how": "A 2 x 2 quad with a huge custom AABB (never culled) for each pass, and a MultiMesh of `SNOW_N` specks.",
+   "why": "These don't depend on the planet, so they're made once; the sea's own life is made per planet in `_begin`.",
+   "change": "The quad is placed by the shader, not by its transform - leave its size at 2."
+  },
+  "func _screen_quad": {
+   "hash": "9861912644ca",
+   "role": "A hidden full-screen quad with a material.",
+   "how": "A MeshInstance3D without shadows, added as a child.",
+   "why": "Both passes are made the same way.",
+   "change": "Shadows stay off - it covers the screen."
+  },
+  "func fx_material": {
+   "hash": "403030eeffd0",
+   "role": "A material for one of the two full-screen passes.",
+   "how": "Sets the shader, a render priority after transparent things (100 for the absorption, 101 for the glow) and the shared noise texture.",
+   "why": "The passes must draw over the air's shells and in order: absorption multiplied first, glow added after.",
+   "change": "Static so `warm` can compile it at the title. Keep the priority order."
+  },
+  "func snow_material": {
+   "hash": "498ba8743926",
+   "role": "The specks' material.",
+   "how": "The snow shader, drawn after the passes, with its box size.",
+   "why": "Specks must show over the murk.",
+   "change": "`SNOW_BOX` must match the area the shader wraps specks in."
+  },
+  "func snow_multimesh": {
+   "hash": "a45467302e8f",
+   "role": "The specks: `n` quads each with random custom data.",
+   "how": "Identity transforms; the shader places each in a box round the camera from its custom data.",
+   "why": "A fixed cloud that follows the camera without the script moving anything.",
+   "change": "Seeded (77), so it looks the same every time; the huge AABB keeps it from being culled."
+  },
+  "func _process": {
+   "hash": "6437ac77ab0f",
+   "role": "Each frame: works out where the eye is in the water and switches the underwater look on or off.",
+   "how": "Looks round every `CHECK_S`, takes in workers' results, measures depth under the local water level (sea, lake or river) with a little hysteresis, shows the floor's life when under or just above the sea, and updates the look and animals while under.",
+   "why": "The camera can cross the surface any moment; the hysteresis stops flicker at the waterline.",
+   "change": "Keep per-frame work light here - heavy work goes to workers via `_plan`. Animals only swim in the sea, not lakes."
+  },
+  "func _in_open_water": {
+   "hash": "dd137b92c9ca",
+   "role": "Whether the camera is really out in the water - not in a dungeon, docked, on a deck or under the ground.",
+   "how": "Checks Cosmos's dungeon and docked state, the walker's deck, and that the eye is above the floor.",
+   "why": "A ship's interior below sea level must not look underwater.",
+   "change": "New enclosed places (building interiors) need a check here."
+  },
+  "func _set_under": {
+   "hash": "6ea952fa7bfc",
+   "role": "Turns the underwater look on or off.",
+   "how": "Shows or hides the passes, specks and sea life, hides the air's shells and pulls in the far plane (or restores both).",
+   "why": "One switch keeps every piece in step.",
+   "change": "Anything else that should change on diving goes here."
+  },
+  "const FAR_UNDER": {
+   "hash": "b4b3b7b3850d",
+   "role": "How far the camera sees under water (250 m), and the far plane saved to restore it.",
+   "change": "The water absorbs almost all light by 150 m; raising this draws more for nothing. `_far_was` 0 means nothing saved."
+  },
+  "var _far_was": {
+   "hash": "77d0ab3be23c",
+   "role": "The camera's far plane before diving (0: not changed).",
+   "change": "Set and cleared only by `_near_sight`, so the camera is always restored once."
+  },
+  "func _near_sight": {
+   "hash": "de2c6cb29a2f",
+   "role": "Brings the camera's far plane in under water, and back on surfacing.",
+   "how": "Saves `cam.far` and sets `FAR_UNDER`; restores the saved value later.",
+   "why": "Nothing beyond the murk is visible, so not drawing the land, towns and sky saves a lot.",
+   "change": "If other code changes `cam.far` while under, it is overwritten on surfacing."
+  },
+  "func _shells": {
+   "hash": "444d82effcfb",
+   "role": "Hides the planet's atmosphere and cloud shells under the sea, and puts back only those it hid.",
+   "how": "Looks them up by node name and remembers which it hid in `_shells_hid`.",
+   "why": "The passes cover them completely; drawing them would waste per-pixel work.",
+   "change": "New sky shells on CosmosPlanet: add their node names to the list."
+  },
+  "func _look_round": {
+   "hash": "b577f4dcc4b5",
+   "role": "A few times a second: finds the sea world near the eye and replans the cells when the eye has moved.",
+   "how": "Picks the first sea planet within `LEAVE` of the eye; on a change drops the old and begins the new. Replans only when no work is pending, the eye is within `ABOVE` and moved `REPLAN` metres, and isn't over dry land.",
+   "why": "Planning is costly; doing it only on real movement keeps workers idle most of the time.",
+   "change": "Gas giants and dry worlds are skipped by `shape.sea` and `kind`."
+  },
+  "func _begin": {
+   "hash": "24fdd29ca912",
+   "role": "Starts a sea world: a root node on the planet and its sea's design on a worker.",
+   "how": "Adds an \"Undersea\" node under the planet and runs `design_of(shape, seed)` on WorkerThreadPool.",
+   "why": "Things are planet-local, so they turn with the planet; the design (meshes as arrays) is too slow for a frame.",
+   "change": "The seed is the planet's - the same world always has the same sea."
+  },
+  "func _collect": {
+   "hash": "b1f5cde0d9aa",
+   "role": "Takes in worker results a little at a time: the design, then its meshes one a frame, then the area's cells, then each kind's buffer one a frame.",
+   "how": "Does at most one step per frame and returns; old cells are kept until `RANGE * 2.5` away so swimming back is free.",
+   "why": "Making meshes and uploading buffers on the main thread cause hitches if done all at once.",
+   "change": "Keep the one-step-a-frame pattern. Rock buffers are 16 floats per instance (custom data), plants 12."
+  },
+  "func _make_nodes": {
+   "hash": "467abeb2e074",
+   "role": "Builds the sea's nodes once the meshes are ready: a MultiMesh per plant kind, the rocks, and the animal groups.",
+   "how": "Plants share one material; rocks use the rock shader with the design's tone; then `SCHOOLS` fish schools, two rays, an eel and a bloom of jellies, each a Swimmer.",
+   "why": "One draw per kind keeps the floor cheap however many plants there are.",
+   "change": "Mesh order must follow `_collect`'s: plants, fish, then ray, eel, jelly. New animals: add their mesh to both."
+  },
+  "func _group": {
+   "hash": "46b858c91498",
+   "role": "A school or bloom: `n` copies of a mesh, each with its own slot and rhythm.",
+   "how": "A MultiMesh with identity transforms and random custom data; the shader places each round the group's centre.",
+   "why": "Hundreds of fish moved on the GPU, steered as one.",
+   "change": "The AABB (32 m box) must hold the slots' wander, or fish vanish at the screen's edge."
+  },
+  "func _single": {
+   "hash": "47aa487e66d3",
+   "role": "A single animal: a mesh with its material.",
+   "how": "A MeshInstance3D with a little extra cull margin.",
+   "why": "Rays and the eel bend in the vertex shader; the margin stops them being culled while bent.",
+   "change": "Raise the margin if a bigger animal pops out at the edges."
+  },
+  "func _plan": {
+   "hash": "57af5b81675a",
+   "role": "Works out which cells should be round the eye and starts a worker to build the missing ones.",
+   "how": "Moves the caustics' plane only when the eye has gone well away, lists cells with `cells_round`, and hands `_build_area` the design, the list and the cells already built.",
+   "why": "Only missing cells are built; the caustics' anchor moving rarely keeps their pattern still on the floor.",
+   "change": "Copies are passed to the worker - never touch nodes from `_build_area`."
+  },
+  "func _build_area": {
+   "hash": "5e87c133b245",
+   "role": "(Worker) Builds the missing cells and joins every kind's instances from all cells into one buffer.",
+   "how": "Builds each missing cell, then per plant kind appends the buffers of cells within that kind's `near` distance; rocks and walker bumps from all cells.",
+   "why": "Small kinds only near the eye - unseen further in the murk - saves instances.",
+   "change": "Static and pure data; it reads `have` (the main thread's cells) without writing it."
+  },
+  "func cells_round": {
+   "hash": "ab5122eb7511",
+   "role": "The scatter cells within reach of a ground point that the sea floor's shell passes through.",
+   "how": "Loops a cube of cells round the point, keeping those near the point and near the planet's radius.",
+   "why": "Each spot on the floor belongs to exactly one cell, so nothing is scattered twice.",
+   "change": "tests/test_underwater.gd calls it too. The 0.87 and 1.37 factors (in cells) keep cells whose cube the shell may cross - keep them if `CELL` changes."
+  },
+  "func cell": {
+   "hash": "69cf8c7b617a",
+   "role": "(Worker) One cell's plants and boulders, the same every time.",
+   "how": "Seeded from the design's seed and the cell key; per kind a count from density and patch noise, put in clusters, each spot kept if the water there is as deep as the kind likes (kelp shortened to stay under). Boulders scattered, sometimes a field.",
+   "why": "Deterministic cells mean they can be dropped and rebuilt identically as you swim.",
+   "change": "Draw the random numbers in the same order even for spots that are skipped, or every cell changes. Kind settings come from UnderwaterLook."
+  },
+  "func rocks_near": {
+   "hash": "256c44ce39f0",
+   "role": "Boulders and corals near a point - the bumps a diver can't swim through.",
+   "how": "Filters the current area's [position, radius, height] list by distance.",
+   "why": "The walker's code (cw_ship.gd) pushes a swimming or diving player out of them.",
+   "change": "Positions are planet-local. Only what's streamed in is solid."
+  },
+  "func depth_of": {
+   "hash": "59354b56b413",
+   "role": "Metres under a sea world's surface at a world point (negative above, -INF with no sea).",
+   "how": "The planet's radius minus the point's distance from its centre.",
+   "why": "A helper for sea depth; nothing in the game calls it at present.",
+   "change": "It ignores lakes and rivers - use `water_level` from PlanetShape for those."
+  },
+  "func _update_look": {
+   "hash": "fed34ae68cb6",
+   "role": "Feeds the underwater shaders each frame: where you are, which way is up, the sun bent into the water, the water's colours, and the light.",
+   "how": "Bends the sun's direction by Snell's law (1.333); sets the water's colour and absorption once per change of body (sea, lake, river); tints the specks by depth and daylight; twice a second updates the plants' current and fill light.",
+   "why": "The shaders work in world axes while the planet turns, so directions are converted every frame; colours set only on change avoid needless updates.",
+   "change": "The three bodies' absorption and extinction are the arrays here. The `exp(...)` factors should match `absorb` for the sea."
+  },
+  "func water_colour": {
+   "hash": "a3d19a94f105",
+   "role": "The sea's own colour: its shallows' colour, a little greener and darker.",
+   "how": "Lerps the planet look's `water_shallow` toward teal.",
+   "why": "Ties the underwater colour to how the sea looks from above.",
+   "change": "Lakes and rivers tint this further in `_update_look`."
+  },
+  "func _swim": {
+   "hash": "08888d9d658f",
+   "role": "Moves every animal group each frame - far ones less often.",
+   "how": "Groups over 45 m away build up time and step every 0.1 s.",
+   "why": "Distant groups are hidden in the murk; steering them less saves work.",
+   "change": "The 45 m and 0.1 s set how lazy far steering is."
+  },
+  "func _step": {
+   "hash": "28feee9b71ef",
+   "role": "Steers one group: picks goals, keeps it between its depths, flees you, and turns it to face where it goes.",
+   "how": "Places it if new or out of range, speeds the shader's `pace` when scared, picks a new goal when due, samples the floor every 0.3 s, adds lift near the floor and push-down near the surface, and blends velocity by its turn rate.",
+   "why": "Simple steering is enough for lively schools and cheap enough for every frame.",
+   "change": "Speeds and turn rates are set in `_make_nodes`; the scared factor 2.6 is here."
+  },
+  "func _goal_for": {
+   "hash": "3d8404c14e60",
+   "role": "Somewhere for a group to swim to: round you at its depth, or away from you when scared.",
+   "how": "Up to five tries at a point 8-32 m round you (or 18 m away from you), rejected if too shallow; height chosen within its band over the floor.",
+   "why": "Keeps animals near the diver, where they can be seen, and off the land.",
+   "change": "If nothing works it stays put - fine on shallow shelves."
+  },
+  "func _place": {
+   "hash": "b52b74130999",
+   "role": "Puts a group somewhere in the murk 26-44 m round you.",
+   "how": "Up to six tries for water deep enough, then sets position, heading and goal.",
+   "why": "Animals appear out of sight rather than popping in close.",
+   "change": "Keep the distance inside the murk (`FAR_UNDER`, the absorption) yet within `RANGE`."
+  },
+  "func _drop": {
+   "hash": "9c97fed67b1d",
+   "role": "Lets go of everything of the current sea: waits for workers, frees the nodes, clears state, restores the camera and shells.",
+   "how": "Waits on any running design or area task first, then frees the root and resets every list.",
+   "why": "A worker writing into state after it's cleared would corrupt the next sea; waiting is the rule.",
+   "change": "New state fields must be reset here."
+  },
+  "func _exit_tree": {
+   "hash": "19408c86c787",
+   "role": "Cleans up when Cosmos goes.",
+   "how": "Calls `_drop`.",
+   "why": "Leaves no worker running and restores the camera.",
+   "change": "Keep it - the frame-rate rules require worker tasks always be waited for."
+  },
+  "func design_of": {
+   "hash": "a95efddc2bdd",
+   "role": "A sea world's life design from its shape and seed.",
+   "how": "Forwards to UnderwaterLook's function of the same name.",
+   "why": "The look lives in its own file so Morpheas can edit it live; these wrappers keep old callers working.",
+   "change": "Edit UnderwaterLook, not here; keep the signature in step with it."
+  },
+  "func rock_mesh": {
+   "hash": "6d883e13b998",
+   "role": "The boulders' shared mesh.",
+   "how": "Forwards to UnderwaterLook's function of the same name.",
+   "why": "The look lives in its own file so Morpheas can edit it live; these wrappers keep old callers working.",
+   "change": "Edit UnderwaterLook, not here; keep the signature in step with it."
+  },
+  "func life_material": {
+   "hash": "d1adb6a58d32",
+   "role": "A material for a kind of animal (0 fish, 1 ray, 2 eel, 3 jelly).",
+   "how": "Forwards to UnderwaterLook's function of the same name.",
+   "why": "The look lives in its own file so Morpheas can edit it live; these wrappers keep old callers working.",
+   "change": "Edit UnderwaterLook, not here; keep the signature in step with it."
+  },
+  "func _seagrass": {
+   "hash": "45adfc063bdd",
+   "role": "A sea-grass tuft's mesh arrays (used by `warm`).",
+   "how": "Forwards to UnderwaterLook's function of the same name.",
+   "why": "The look lives in its own file so Morpheas can edit it live; these wrappers keep old callers working.",
+   "change": "Edit UnderwaterLook, not here; keep the signature in step with it."
+  },
+  "func _fish": {
+   "hash": "7e5305f0c59c",
+   "role": "A fish's mesh arrays (used by `warm`).",
+   "how": "Forwards to UnderwaterLook's function of the same name.",
+   "why": "The look lives in its own file so Morpheas can edit it live; these wrappers keep old callers working.",
+   "change": "Edit UnderwaterLook, not here; keep the signature in step with it."
+  },
+  "func warm": {
+   "hash": "2bb233db3ef3",
+   "role": "Draws one of each underwater material and mesh kind at the title, in CosmosWarm's viewport.",
+   "how": "Adds both passes, a few specks, a sea-grass tuft, a fish, and a ray and eel material on plain meshes.",
+   "why": "Shaders compile on first draw; doing it at the title means no hitch when you first dive.",
+   "change": "Any new underwater shader or material variant must be added here."
+  }
+ }
+}

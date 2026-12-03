@@ -1,0 +1,360 @@
+{
+ "file": {
+  "role": "First-use warm-up for the 3D game, run at the title screen: compiles every shader the world uses by drawing one of each kind of thing in a tiny off-screen viewport, builds shared meshes, caches the HUD's glyphs, and loads the first game's scenes and character models on threads. Cosmos waits on its loads (`loads_done`) and, in a browser, uses `draw_in` and `load_direct` under the loading veil.",
+  "principles": "- A shader compiled or a model loaded the first time it's seen stalls a frame; doing it here means the game never does it.\n- One draw function a frame (`PER_FRAME`), so the title stays smooth while it works.\n- The off-screen viewport is lit like Cosmos (sky, shadowed sun, omni, spot) and meshes use the game's real vertex layouts - a pipeline is only reused if those match.\n- Materials drawn are kept (`_kept`) for the run: a standard material's compiled shader lives only while a material with its features exists.",
+  "change": "- A new kind of 3D visual (new shader, material features, vertex layout or lighting) gets a draw here: add a `_name` function and put it in the `_queue` list in `_ready` (CLAUDE.md requires it).\n- Draw it the way the game does - same mesh format (CUSTOM channels, MultiMesh custom data, skinning), shadows on if the game's cast them.\n- New scenes or models the first minutes need go in `PRELOAD`/`FIRST_PEOPLE` (the game waits for those) or `LATER`/`LATER_PEOPLE`.\n- Check with `tools/fps_test.py loading` and `3d`: a missed warm-up shows as a first-sight hitch."
+ },
+ "blocks": {
+  "const PER_FRAME": {
+   "hash": "eee5947ec278",
+   "role": "What's done and loaded: `PER_FRAME` draws a frame; `PRELOAD` and `FIRST_PEOPLE` - the scene, scripts, HUD and character models a new game needs first (the game waits for them); `LATER` and `LATER_PEOPLE` - menus and other empires' people, loaded after.",
+   "change": "Add a path or a character id to the list matching when it's first needed; models are found as res://art/<id>_3d/<id>.glb. Raising `PER_FRAME` finishes sooner but lengthens title frames."
+  },
+  "var _later_asked": {
+   "hash": "7bc860da8dbe",
+   "role": "The warm-up's state: whether the later loads were asked for, `done` (once a run), the loaded resources kept in `_pre`, the materials kept in `_kept`, the viewport, the queue of draws, the frames to wait after the last, and the browser's `drawn` / `draw_only` subset.",
+   "change": "Statics live for the run and are shared by the title's instance and Cosmos's `draw_in`. Never clear `_kept` or `_pre`: freeing them throws away compiled shaders and loads."
+  },
+  "func draw_in": {
+   "hash": "78e476a915cf",
+   "role": "In a browser, draws a chosen few things under the loading screen while the 3D scene builds.",
+   "how": "Makes a CosmosWarm with `draw_only` set (names of draw functions) and adds it to the given parent; skipped headless or once done.",
+   "why": "In a browser, each first shader compile froze the page; drawing what's seen first (you, townspeople, plants) while the veil is up hides the cost.",
+   "change": "Cosmos's build passes the list (cw_base); add a draw's name there if it's seen in the first seconds on the web."
+  },
+  "func _ready": {
+   "hash": "e0d4d5e97ff3",
+   "role": "Starts the warm-up: asks for the background loads, starts shared meshes on workers, builds the off-screen viewport and queues the draws.",
+   "how": "Begins the threaded loads, the noise texture, creatures' and your ship's meshes, the unit spheres; builds a 96 px viewport with a camera and the game's light types; fills `_queue` (only `_text` on the web, only `draw_only` for `draw_in`).",
+   "why": "Everything slow that a first game needs starts here, in the background, while you look at the title.",
+   "change": "New draws go in the list at the end; new background builds (`start()` calls) go with the others. Headless runs free it at once."
+  },
+  "func _process": {
+   "hash": "841a20235389",
+   "role": "Runs one queued draw a frame, then tidies up and frees itself.",
+   "how": "Takes finished loads; waits for the noise texture (most shaders sample it); pops `PER_FRAME` draws; when the queue is empty and loads are in, keeps every drawn material and the `keep`-marked labels in a hidden node, then frees itself.",
+   "why": "Spreading the draws keeps the title smooth; keeping the materials keeps their compiled shaders alive for the run.",
+   "change": "Don't free materials or nodes drawn here early; anything whose own material must persist should be marked with the `keep` meta."
+  },
+  "func _preloads": {
+   "hash": "655c5c6563cc",
+   "role": "Every path loaded in the background: the first set and the later set.",
+   "how": "Joins `_first` and `_later`.",
+   "why": "One list to check or report on.",
+   "change": "Change the lists in the consts, not here."
+  },
+  "const DIRECT": {
+   "hash": "7f72b45eda32",
+   "role": "In a browser, the scripts and scenes loaded on the main thread a thing a frame, rather than on a thread.",
+   "change": "Add a script or scene the first game needs on the web here if threaded loading of it is slow there; keep it out of `_first` on the web (done by its filter)."
+  },
+  "func load_direct": {
+   "hash": "e685569110a5",
+   "role": "In a browser, loads the next `DIRECT` path now; false when all are in.",
+   "how": "Loads the first path not yet in `_pre` and stores it.",
+   "why": "A threaded script load in a browser waits on the main thread step by step - the HUD took about 30 s; a direct load a frame is far quicker.",
+   "change": "Cosmos's build calls it in a loop with a frame between; one load per call keeps each frame short."
+  },
+  "func _first": {
+   "hash": "390728883988",
+   "role": "The paths a new game needs before it can start.",
+   "how": "`PRELOAD` (minus `DIRECT` on the web) plus the glb of each of `FIRST_PEOPLE`.",
+   "why": "`loads_done` waits on exactly these, so the list decides how long the game waits.",
+   "change": "Keep it short: everything here delays the start if it's not yet loaded."
+  },
+  "func _later": {
+   "hash": "5419c149fda5",
+   "role": "The paths loaded after the first set: menus (desktop) and other empires' people.",
+   "how": "`LATER` (not on the web) plus the glb of each of `LATER_PEOPLE`.",
+   "why": "Loading them after, not alongside, lets the first set finish sooner, which matters most in a browser.",
+   "change": "Add models of people met later (towns, hangars) here."
+  },
+  "func _ask": {
+   "hash": "3461407b3b3c",
+   "role": "Requests threaded loads for paths not already loaded or loading.",
+   "how": "For each existing path not in `_pre` and not yet requested, calls `ResourceLoader.load_threaded_request`.",
+   "why": "Asking twice would error; asking for a missing file would fail.",
+   "change": "Only `_ready` and `tick_loads` should call it."
+  },
+  "func tick_loads": {
+   "hash": "f5dc3f927af0",
+   "role": "Collects finished background loads and starts the later set once the first is in; true when all are in.",
+   "how": "Takes each first path; once all are in, asks for the later set (once) and takes those.",
+   "why": "The title and the game both call it (the game every half second via cw_frame), so loads land even after the title's node is gone.",
+   "change": "Keep it cheap: it's polled. The order (first, then later) is the point."
+  },
+  "func _take": {
+   "hash": "9c0d1e63b7dd",
+   "role": "Collects one path's threaded load if finished; true if loaded or not being loaded.",
+   "how": "Checks the load status; when loaded, stores the resource in `_pre`.",
+   "why": "Keeping the resource in `_pre` means the game's own `load()` finds it cached.",
+   "change": "A failed load counts as done (it's not waited for) - check the log if a model is missing."
+  },
+  "func loads_done": {
+   "hash": "793e382a6be3",
+   "role": "Whether the first set of loads is in - what Cosmos's build waits for.",
+   "how": "Ticks the loads and checks each first path.",
+   "why": "A `load()` of something still loading blocks the frame until it finishes - a second or more in a browser - so the build waits a frame at a time instead.",
+   "change": "Called from cw_base's build loop; adding to the first set lengthens that wait."
+  },
+  "func _preloads_in": {
+   "hash": "ab6f24f0affe",
+   "role": "Whether all background loads are in, for `_process`.",
+   "how": "Calls `tick_loads`.",
+   "why": "The warm-up frees itself only after loads are taken, so none are dropped.",
+   "change": "Trivial wrapper; keep it in step with `tick_loads`."
+  },
+  "func _put": {
+   "hash": "bcedfb6a23de",
+   "role": "Adds a mesh with a material to the warm-up viewport.",
+   "how": "Makes a MeshInstance3D at a position, with shadow casting on or off.",
+   "why": "Shadow casting on compiles the shadow pass too - only where the game's own casts shadows.",
+   "change": "Pass `shadow = true` for things that cast shadows in the game."
+  },
+  "func _morph_put": {
+   "hash": "14b8bc72452a",
+   "role": "Adds a mesh in the morphing level-of-detail vertex layout, bound as the big models are.",
+   "how": "Adds zeroed CUSTOM2/CUSTOM3 channels and a tiny LOD to the mesh's arrays, builds it with `LodMorph.FMT`, places it, and binds it with `LodDriver.bind`.",
+   "why": "A different vertex layout or instance uniforms means a different pipeline: it must be drawn in that layout to be warmed.",
+   "change": "Keep in step with LodMorph's format and LodDriver's binding."
+  },
+  "func _shader": {
+   "hash": "fd1e616a4dbb",
+   "role": "A ShaderMaterial for a world shader, with the shared noise texture set.",
+   "how": "Loads the shader and sets `noise_tex`.",
+   "why": "Most world shaders sample the noise; a material without it might compile a different variant.",
+   "change": "Use for every world shader drawn here."
+  },
+  "func _sky": {
+   "hash": "73a318f5c909",
+   "role": "Draws the sky and the environment as Cosmos sets them up (sky shader, ACES tonemap, glow, adjustments).",
+   "how": "Adds a WorldEnvironment with the sky material and the game's environment settings.",
+   "why": "The sky's shader and the bloom and tonemap passes compile here, not on the first frame in space.",
+   "change": "Keep the environment's settings in step with Cosmos's own environment."
+  },
+  "func _terrain": {
+   "hash": "74d972ea4630",
+   "role": "Warms the planets' ground shader, in both vertex layouts.",
+   "how": "Draws a one-triangle patch as the planets build them, then one with the geomorph's CUSTOM0/1 channels (`CosmosPlanet.MORPH_FMT`), both shadowed, with `patch_info` set.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _water": {
+   "hash": "5e9de82321f9",
+   "role": "Warms the seas: the far water sphere, a sea world's sphere and near grid, a lake's and a river's water, each in its own mesh layout.",
+   "how": "Draws each with CosmosWaters' materials and meshes; the lake and river triangles carry colours and UVs as theirs do.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _atmosphere": {
+   "hash": "09b1fa09f73c",
+   "role": "Warms the atmosphere shell's shader.",
+   "how": "Puts it in the off-screen viewport with `_put` (or as the game builds it), so the next frame renders it once.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _clouds": {
+   "hash": "dab54bec495b",
+   "role": "Warms the cloud shell's shader.",
+   "how": "Puts it in the off-screen viewport with `_put` (or as the game builds it), so the next frame renders it once.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _weather": {
+   "hash": "a1900912051a",
+   "role": "Warms the weather: rain, snow and ash particles and the lightning bolt.",
+   "how": "Adds a few emitting particles of each `CosmosWeatherFx.KINDS` and a quad with the bolt material.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _gas": {
+   "hash": "d63d5fe12a14",
+   "role": "Warms the gas giant's shader.",
+   "how": "Puts it in the off-screen viewport with `_put` (or as the game builds it), so the next frame renders it once.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _ring": {
+   "hash": "b21bd66574e9",
+   "role": "Warms the planetary ring's shader.",
+   "how": "Puts it in the off-screen viewport with `_put` (or as the game builds it), so the next frame renders it once.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _star": {
+   "hash": "ed69d7476db2",
+   "role": "Warms the star's shader.",
+   "how": "Puts it in the off-screen viewport with `_put` (or as the game builds it), so the next frame renders it once.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _glow": {
+   "hash": "5d35bfae506d",
+   "role": "Warms the glow billboards' shader.",
+   "how": "Puts it in the off-screen viewport with `_put` (or as the game builds it), so the next frame renders it once.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _gate": {
+   "hash": "9d2204b198ad",
+   "role": "Warms the jump gate's shader.",
+   "how": "Puts it in the off-screen viewport with `_put` (or as the game builds it), so the next frame renders it once.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _engine": {
+   "hash": "d693c5b42ef8",
+   "role": "Warms the engines' flame shader, glowing and not.",
+   "how": "Draws a quad and a cylinder with the engine shader, the second with `glow` off, each with the `level` instance parameter.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _fx": {
+   "hash": "d0c80fa692de",
+   "role": "Warms the additive particle effects (data/effects.json).",
+   "how": "Hands the viewport to `Fx.warm_into` for the \"add\" kind.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _fx_smoke": {
+   "hash": "d8b119a4e295",
+   "role": "Warms the smoke particle effects.",
+   "how": "Hands the viewport to `Fx.warm_into` for \"smoke\".",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _fx_debris": {
+   "hash": "0f7176dd2bb7",
+   "role": "Warms the debris particle effects.",
+   "how": "Hands the viewport to `Fx.warm_into` for \"debris\".",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _rocks": {
+   "hash": "c777b2543865",
+   "role": "Warms the asteroids' shader as a MultiMesh with custom data.",
+   "how": "One rock instance with custom data, as CosmosRocks scatters them.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _deposit": {
+   "hash": "d6541a635992",
+   "role": "Warms the mineral deposits' meshes and material.",
+   "how": "Places both deposit meshes with CosmosDeposits' material and the noise set.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _minoan": {
+   "hash": "e42452ad6017",
+   "role": "Warms the empires' look (EmpireKit): hull, cut hull, interior, station, glass, zone materials, hologram, in plain and morphing layouts and as MultiMeshes.",
+   "how": "Builds a small Mesher mesh (box, roundel, frieze) and draws it with each EmpireKit material, then morphing versions and MultiMesh shutters and crates.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "A new EmpireKit material or variant (e.g. a new `mat` kind) must be drawn here too, in every layout the game uses it in."
+  },
+  "func _flora": {
+   "hash": "417bee803bbe",
+   "role": "Warms the plants: crystal flora, trees' leaf shader, impostor cards, and tree level meshes, each in its own layout.",
+   "how": "Draws a crystal MultiMesh, a leaf mesh with UV2, an impostor MultiMesh with custom data, and a level mesh with CUSTOM0 in `FloraLods.FMT`.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _veins": {
+   "hash": "908a41adaeae",
+   "role": "Warms a scanned ore vein's hologram: skin and wire cage.",
+   "how": "Builds a one-vein holo mesh and sets both of CosmosVeins' materials.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _underwater": {
+   "hash": "722ea7225bca",
+   "role": "Warms the underwater look: the full-screen effect, specks, sea plants and animals.",
+   "how": "Calls `CosmosUnderwater.warm`, which draws its own.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _hulls": {
+   "hash": "c0bc3045a7e6",
+   "role": "Warms the stations' and ships' plain materials and the space monster's sway shader in the morphing layout.",
+   "how": "Draws boxes and a torus with CosmosStation materials (metal, glowing), then a box with a CUSTOM0 channel and the monster shader via `_morph_put`.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _walker": {
+   "hash": "20aea2b36532",
+   "role": "Warms you on foot: the automaton's merged, skinned model, its dust, jet flames, shield, the port glass, and the editor overlays' materials.",
+   "how": "Instances the player model, merges it with `CosmosModels.apply`, smooths its clips, then puts each effect and overlay material.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Skipped if the model isn't built. New effects on the walker go here."
+  },
+  "func _creature": {
+   "hash": "bf8d99b22338",
+   "role": "Warms the creatures: the generic creature shader, the dragonfly, aeromanta, and the skinned fox and mammoth.",
+   "how": "Draws each creature's own shared mesh and materials; the fox and mammoth on their skeletons, as the game skins them.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _pirate": {
+   "hash": "fd205c8d671c",
+   "role": "Warms the pirate's merged model and clips.",
+   "how": "Instances it, merges via `CosmosModels.apply` and smooths its clips.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _citizen": {
+   "hash": "67d8b316abb2",
+   "role": "Warms townspeople: a recoloured automaton, the Minoan android with each weapon set, the guard, Kilon Alios, skeleton and demon.",
+   "how": "Instances each with `CosmosModels.apply` (recolour, hidden weapon parts) and smooths its clips.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Each recolour or hidden-part combination makes its own material; add new combinations people wear."
+  },
+  "func _town": {
+   "hash": "f3d5a7df9389",
+   "role": "Warms the towns' building shader (plain and morphing) and their lamps' ground glows.",
+   "how": "Draws boxes with `CosmosTown.material` and a quad with the lamp pool material, `lamp_lit` set.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _builds": {
+   "hash": "e795c39eee1d",
+   "role": "Warms the building kit: its material and the placement previews (ok, bad, pick).",
+   "how": "Puts it in the off-screen viewport with `_put` (or as the game builds it), so the next frame renders it once.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _maps": {
+   "hash": "12de5e38828b",
+   "role": "Warms the Automaton's 3D maps: lines, bodies, glows, the fogged reference plane, the globe and points.",
+   "how": "Builds one of each MapKit piece, the globe in its own vertex format.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _text": {
+   "hash": "92aa16ea7c44",
+   "role": "Caches the HUD's glyphs at every size, warms the sights' mask shader and the 3D labels.",
+   "how": "Draws the character set outlined and plain at each `CosmosHud.SIZES` size, a masked control drawing lines, arcs, polygons and text, a transparent sub-viewport, and Label3Ds (plain and billboard) kept for the run.",
+   "why": "Glyph rendering and canvas shaders also stall on first use; doing it here keeps the first flight frame smooth.",
+   "change": "A new HUD font size must be in `CosmosHud.SIZES`; new canvas shaders go here."
+  },
+  "func _roads": {
+   "hash": "7eb20d30fa3d",
+   "role": "Warms the roads' ribbon shader.",
+   "how": "Puts it in the off-screen viewport with `_put` (or as the game builds it), so the next frame renders it once.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _loot": {
+   "hash": "c68b78964af3",
+   "role": "Warms the loot pouch's mesh and material.",
+   "how": "Puts it in the off-screen viewport with `_put` (or as the game builds it), so the next frame renders it once.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  },
+  "func _morpheas": {
+   "hash": "19f7ddadeae9",
+   "role": "Warms Morpheas's preview: the studio's materials and your custom assets' plain materials.",
+   "how": "Puts a box with each of `MorpheasView.studio_materials` and `CustomAssets.plain_materials`, the first shadowed.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+  }
+ }
+}

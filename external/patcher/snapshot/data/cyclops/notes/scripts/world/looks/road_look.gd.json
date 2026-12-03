@@ -1,0 +1,35 @@
+{
+ "file": {
+  "role": "The roads' look: turns a stretch of a road's points into a ribbon mesh draped on the ground, and makes the road material in a world's soil colours. CosmosRoads lays out the network, streams pieces in and calls `piece_mesh` on workers and `material` per planet; Morpheas shows it as the \"Roads\" entry.",
+  "principles": "- A ribbon that follows the ground: rows as fine as the ground's own mesh (`SUB`), lifted a few centimetres so it never sinks into a crest.\n- Per-vertex flags tell the shader what to draw: red = paved (near a city, on a bridge, on a causeway), green = on a bridge (no verge).\n- Arrays on a worker, the ArrayMesh made on the main thread; positions relative to the piece's centre for the floating origin.",
+  "change": "- Width and spacing live in CosmosRoads (`WIDTH`, `STEP`, `PAVED`); the cross-section here (`COLS`, `LIFT`).\n- Ground colours come from the planet's look; base tints are `SOIL`, `VERGE`, `STONE`.\n- Ruts, flagstones and the ragged shoulders are road.gdshader's, from UV and vertex colour.\n- See it in Morpheas (\"Roads\", on stand-in hills)."
+ },
+ "blocks": {
+  "const SHADER": {
+   "hash": "f9509d9ce322",
+   "role": "The road's shader, the bridge helper script, the ribbon's cross-section (`SUB` rows a point, `COLS` across, `LIFT` above the ground per column) and the base soil, verge and stone colours.",
+   "change": "`COLS` and `LIFT` must stay the same length. Lower `SUB` and roads cut through hill crests; the outer columns are shoulders the shader cuts ragged, so keep them outermost."
+  },
+  "func build": {
+   "hash": "1d8aa18b16d6",
+   "role": "Morpheas's entry point: one whole road's points as a ribbon.",
+   "how": "Passes the points, paving, length and width straight to `piece_mesh` as a single piece.",
+   "why": "Lets Morpheas show a road with the game's own mesher.",
+   "change": "Returns arrays and centre like `piece_mesh`; new `piece_mesh` options need a param here to try them in Morpheas."
+  },
+  "func material": {
+   "hash": "7bb2bab360b2",
+   "role": "The road material for a world, tinted towards its own soil.",
+   "how": "Blends the planet's low and mid land colours with the base `SOIL`, `VERGE` and `STONE` and sets them on the road shader.",
+   "why": "Roads look worn into that world's ground rather than painted on it.",
+   "change": "CosmosRoads makes one per planet and shares it across all pieces. Blend amounts here set how much a world's colour shows through."
+  },
+  "func piece_mesh": {
+   "hash": "fb55a60ec6b8",
+   "role": "Builds the ribbon mesh for points `i0`..`i1` of a road: its arrays and its centre (the doc comment's \"ArrayMesh\" is really arrays).",
+   "how": "For each row (`SUB` per point) it finds the road's side direction and drapes six columns on the ground's surface height; on a bridge it lays them on the deck level, over the sea's edge it raises a causeway. Paving fades in within 40 m of a city's paved distance. Then normals and tangents from neighbours, and triangles wound to face up.",
+   "why": "Sampling the real ground height per vertex keeps the road on the terrain; making arrays only (no mesh) avoids renderer races when many workers build at once.",
+   "change": "Runs on a worker. UV.x is across (-1..1 at the road's edge), UV.y metres along - the shader's ruts and flagstones rely on both. If the ground mesh gets finer, raise `SUB` with it."
+  }
+ }
+}

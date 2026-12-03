@@ -1,0 +1,335 @@
+{
+ "file": {
+  "role": "Runs the towns' landing pads: where they sit beside each town, the ships that come down on them and lift off, their pilots who walk into town, and the warden who throws you off a ship you board uninvited. A child node of Cosmos (`of`); the pads' look itself is LandingFieldLook, the hiring of rides CosmosSandbox.",
+  "principles": "- The schedule is pure arithmetic: `slot` derives each pad's round from the galaxy clock and the pad's key, so nothing is saved except hired-off rounds (`pads_taken`).\n- Only towns near you get real ships (`NEAR`/`GONE`, with a gap so they don't flicker in and out); far away a pad is just numbers.\n- Pads, lamps and solids are built on a worker per town, then merged into the town's own solids and grid.\n- Ticks four times a second (`SIM_HZ`); only flying (`fly`) runs every frame, called by the ship itself.",
+  "change": "- Timings (`CYCLE`, `APPROACH`, `STAY`, `LIFT`) and how often pads are busy (`BUSY`) are the consts at the top.\n- Pad positions come from `pads_of` and the town's layout (CosmosTown.layout); LandingFieldLook reads the same function, so the meshes follow.\n- Pad keys (`key_of`) are saved in `pads_taken`: changing their format forgets hired rounds in old saves.\n- tests/test_landing_field.gd covers the schedule, pilots, hiring and trespass; see the deck in Morpheas (the landing field entry)."
+ },
+ "blocks": {
+  "const CLASS": {
+   "hash": "e43bf43dd109",
+   "role": "The script's own path, and the tuning of the whole system: distances that bring ships in and out (`NEAR`, `GONE`, `ASHORE`), the tick rate, the round's timings, pad sizes, the tower's offset, and each empire's people name for log lines.",
+   "change": "`GONE` must stay larger than `NEAR` or ships pop in and out at the edge. Changing `CYCLE` or `STAY` moves every pad's schedule (harmless: nothing but hires is saved). `DECK`, `ROW_W` and `SMALL` are read by LandingFieldLook too."
+  },
+  "var cosmos": {
+   "hash": "0fbf514f8e04",
+   "role": "The node's state: the Cosmos it serves, the ships now flown (`live`, by pad key), the tick timer, the worker jobs building each town's pads, and a test override that makes every round busy or idle.",
+   "change": "`live` entries are dictionaries shared with `fly`, `_watch` and `_trespass`; add new fields there rather than new maps. Leave `test_busy` at -1 outside tests."
+  },
+  "func of": {
+   "hash": "49d36e9c34f3",
+   "role": "Finds the landing field node under Cosmos, making it the first time it is asked for.",
+   "how": "Looks for a child named `LandingField`; if missing, loads the script by path and adds a new one.",
+   "why": "Loading by path keeps it working after a hot reload and lets callers anywhere reach the one instance without a reference.",
+   "change": "Called from cw_talk and CosmosSandbox. Keep the node name in step with those `get_node_or_null` lookups."
+  },
+  "func pads_of": {
+   "hash": "284002b1c7fe",
+   "role": "Lists a town's pads, town-local: where each deck sits, its size and whether it is a big (shuttle) or small (courier) pad.",
+   "how": "A city gets 3-6 pads and a village 0-1, chosen from the town's seed. They fill rows either side of the landing field outward from the town's edge, skipping any that would reach past the levelled ground radius `r`.",
+   "why": "Everything else - the look, the schedule, the sandbox's ride list - asks this one function, so pads are always where the ships land.",
+   "change": "Move pads by editing the row offsets (37 m past the port, 29 m per row) or `x0`. A big pad's length follows the shuttle's size, so a bigger hull makes longer pads; keep them within `r`."
+  },
+  "func tower_of": {
+   "hash": "3d4f6319b310",
+   "role": "Where the control tower stands, or null if it would fall off the levelled ground.",
+   "how": "Adds `TOWER` to the town's port point and checks its distance against the site radius.",
+   "why": "LandingFieldLook builds the tower only when this returns a place, so small towns don't get one hanging over a slope.",
+   "change": "Move the tower with `TOWER`; the 4.5 m margin is its footprint's half width."
+  },
+  "func pad_frame": {
+   "hash": "d94439bd568b",
+   "role": "The transform a ship sits in on a pad: its middle, with its nose pointing out along the town's x.",
+   "how": "A fixed basis rotated so the ship's -z axis faces the town's +x, placed at the deck's centre.",
+   "why": "Landing, hiring (CosmosSandbox) and lift-off all use this, so a ship always comes down and leaves in the same orientation, its stern ramp facing the town.",
+   "change": "Turning ships round means changing this basis and the `x0` gap in `pads_of`, which leaves room behind the stern for the ramp."
+  },
+  "func key_of": {
+   "hash": "e58fa4f92e3b",
+   "role": "Names a pad uniquely across the galaxy: planet id, town name and pad number.",
+   "how": "Formats the three into one string.",
+   "why": "The key seeds each pad's schedule and indexes `live` and the saved `pads_taken`, so it must be stable across sessions.",
+   "change": "Never change its format lightly: old saves' hired rounds and every pad's timetable would shift."
+  },
+  "func slot": {
+   "hash": "b42027bc3a58",
+   "role": "Works out round `c` of a pad: whether a ship comes, when it arrives, lands, leaves and is gone, what kind it is, its empire and its pilot's name.",
+   "how": "A random generator seeded by the pad key and round number gives the same answer every time. The pad's phase offsets its rounds so pads don't move in step; a round hired off it (`pads_taken`) is forced empty.",
+   "why": "Being a pure function of time and key, the traffic needs no saving and can be asked about pads far away (the sandbox's ride board).",
+   "change": "Change the mix of kinds or the 75% home-empire chance here. Keep the order of `rng` calls: inserting one reshuffles every pad's ships and pilots."
+  },
+  "func slot_at": {
+   "hash": "ed7a016b8b97",
+   "role": "The round of a pad that covers a given galaxy time.",
+   "how": "Subtracts the pad's phase, divides by `CYCLE` and asks `slot` for that round.",
+   "why": "Lets callers ask \"what's on this pad now?\" without knowing round numbers.",
+   "change": "Its phase sum must match `slot`'s; change both together."
+  },
+  "func next_busy": {
+   "hash": "0e03c638eeb1",
+   "role": "Finds the next round, from a given time, in which a ship actually comes to a pad.",
+   "how": "Walks forward up to 40 rounds from the current one until `slot` says busy with an arrival still ahead.",
+   "why": "Used by the tests to wait for a ship; the 40-round cap keeps it from looping forever when `BUSY` is very low.",
+   "change": "Raise the cap if you make pads much quieter."
+  },
+  "func _process": {
+   "hash": "67ce62f9c59c",
+   "role": "The node's heartbeat: builds pending pad meshes and updates the traffic a few times a second.",
+   "how": "Accumulates time and runs `_meshes` and `tick` once per `1 / SIM_HZ`, only when Cosmos has planets.",
+   "why": "Checking pads, distances and pilots every frame would waste time; four times a second is plenty for things a few seconds long.",
+   "change": "Raise `SIM_HZ` only if something needs quicker reactions. Per-frame motion belongs in `fly`, not here."
+  },
+  "func stage": {
+   "hash": "1d1cf5d06d05",
+   "role": "Puts a ship on a pad right now, a chosen number of seconds into its round - for the tests and tours.",
+   "how": "Takes the pad's current round, shifts its times so it began `since` seconds ago, forces it busy with the asked kind, and launches it.",
+   "why": "Waiting for a real round could take minutes; this makes a ship (and its pilot ashore) appear on demand.",
+   "change": "Used by tests/test_landing_field.gd. Keep it going through `_launch` so staged ships behave like real ones."
+  },
+  "func tick": {
+   "hash": "7ffc6d5caaef",
+   "role": "Decides which pads near you have a ship in the world: adds ships whose round is on, drops those of towns gone far, and keeps the saved hires tidy.",
+   "how": "For each town within `GONE`: live ships are watched (`_watch`); for pads within `NEAR` with a busy round in progress it launches a ship once its hull design is ready, unless your ship is on the pad. Unseen keys are dropped.",
+   "why": "This is the switch between numbers and real ships, so only a handful of pads cost anything at once. Waiting on CosmosHull.ready avoids a build hitch.",
+   "change": "A blocked pad marks the round taken so the ship never appears there this round. The `pads_taken` clean-up keeps the save small; keep live keys in it."
+  },
+  "func _towns": {
+   "hash": "8c910a9af6d9",
+   "role": "Gathers every town node of the loaded planets that is still valid and in the scene.",
+   "how": "Reads Cosmos's `_towns` map (planet -> list) and filters out freed or detached ones.",
+   "why": "Towns come and go as planets stream; using a freed one would crash.",
+   "change": "If Cosmos renames `_towns`, update this one place."
+  },
+  "func _blocked": {
+   "hash": "d86842a3d762",
+   "role": "Says whether your ship is on or just above a pad.",
+   "how": "Takes your ship into the town's space and checks it against the pad's footprint plus 8 m, below 400 m.",
+   "why": "Stops an NPC ship landing on top of yours.",
+   "change": "Widen the margin if larger hulls still overlap. Your ship counts only when visible and in this system (`ship_elsewhere`)."
+  },
+  "func _take": {
+   "hash": "e35dba667ffc",
+   "role": "Marks a pad's round as taken so no ship comes in it.",
+   "how": "Writes the round number under the pad key in `CosmosGame.extra[\"pads_taken\"]`.",
+   "why": "It is the only traffic state saved; `slot` reads it so a hired ship doesn't reappear on its pad.",
+   "change": "Keep it in CosmosGame.extra so it rides along with the save."
+  },
+  "func _launch": {
+   "hash": "e610637ef80d",
+   "role": "Brings a pad's ship into the world, at the point its round has reached: in the sky, down, or lifting.",
+   "how": "Makes a CosmosNpcShip as a trader of the round's empire and hull, labels it, tags it with the pad key and sets `traffic` to this node so the ship hands its motion to `fly`. If already landed it starts with legs and ramp down.",
+   "why": "Starting mid-round means coming close to a town shows ships already parked, not all arriving at once.",
+   "change": "New fields in `live` records go in the `r` dictionary here. `ashore` after 12 s down puts the pilot straight into town."
+  },
+  "func _drop": {
+   "hash": "862f390b291f",
+   "role": "Takes a pad's ship and its people out of the world when their town is far or gone.",
+   "how": "Removes the record, frees the ship if it is still this field's (not hired off), and frees its pilot and warden via `_free_pilot`.",
+   "why": "Keeps the scene to nearby traffic; the round itself carries on as numbers.",
+   "change": "Check `traffic == self` stays: a hired ship belongs to the sandbox and must not be freed here."
+  },
+  "func _free_pilot": {
+   "hash": "ab716e422829",
+   "role": "Removes a pad's pilot and warden from the town.",
+   "how": "Frees the pilot unless he has been hired off to another ride. A warden aboard or out of sight goes at once; one you can see is parked in `_wardens` for later.",
+   "why": "People vanishing in front of you would look wrong, hence the wardens' deferred removal.",
+   "change": "Anything else attached to a record (a new NPC) needs freeing here too, and erasing from `cosmos.citizens`."
+  },
+  "func _watch": {
+   "hash": "94e132566c0f",
+   "role": "Each tick, steps a live pad ship's story: pilot out when you come near, freed when you leave, called back when time is up; and checks for trespass.",
+   "how": "Drops records whose ship was destroyed; ends hired ones once they leave the pad. With the ramp down and you within `ASHORE`, sends the pilot out; at `leave` switches to \"call\", builds the interior and tells the pilot to go back.",
+   "why": "Pilots only exist near you, which keeps the town's people count low.",
+   "change": "States are \"in\", \"down\", \"call\", \"up\", \"hired\"; a new state must also be handled in `fly`."
+  },
+  "func _pilot_out": {
+   "hash": "9de3aec51adc",
+   "role": "Makes the pilot of a landed ship and sends him down the ramp into the town (or puts him there already if the ship landed a while ago).",
+   "how": "Creates a CosmosNpc as a citizen captain, labels and tags him with the pad and name, gives him a round of stops (`round_of`), a parcel if a courier, then `leave_ship`.",
+   "why": "The pilot is who you talk to for a ride (CosmosSandbox looks for role \"captain\" and these metas).",
+   "change": "Keep the metas (`field_key`, `who`, `pad`, `courier`): CosmosSandbox and `record_of` rely on them."
+  },
+  "func round_of": {
+   "hash": "0295bf1919f5",
+   "role": "Plans where a pilot goes in town: for a courier the logistics drop first, then the square, a house's door and the palace colonnade in a seeded order.",
+   "how": "Shuffles the kinds with a generator seeded by the pilot, picks a spot for each via `_spot_of`, skipping any within 6 m of another.",
+   "why": "Seeded, so the same pilot wanders the same way each time you see him.",
+   "change": "New kinds of stop go in `kinds` and `_spot_of`. Couriers get one fewer so their walk isn't too long."
+  },
+  "func _spot_of": {
+   "hash": "8afaa79380d3",
+   "role": "Picks a town-local point for one kind of stop.",
+   "how": "Colonnade: a fixed point before the palace. Door: one of the town's house doors, 1.4 m out. Square: one of the 12 open spots nearest the middle.",
+   "why": "Gives pilots believable places to stand without new data in the town.",
+   "change": "The colonnade point is tied to the palace layout in CosmosTown; move it if the palace moves."
+  },
+  "func _ready_to_lift": {
+   "hash": "ef7b1ed9f6a7",
+   "role": "Decides whether a called-back ship may lift off.",
+   "how": "Not while you or a warden are aboard. Yes once the pilot is seated or gone. If the pilot or ship is in your sight it waits; out of sight for about a second it goes.",
+   "why": "No ship leaves without its pilot when you can see it, yet out of sight nothing waits on a long walk.",
+   "change": "The one-second unseen timer counts ticks as 1/60 s; keep it if you change `SIM_HZ`, or base it on real time."
+  },
+  "func _seen": {
+   "hash": "ac13a0d9b967",
+   "role": "Whether a node is within the town people's drawing range of the camera or of you.",
+   "how": "Compares distances to the camera and the focus with `CosmosNpc.FAR_TOWN`.",
+   "why": "Used to hide removals and lift-offs that would otherwise happen in plain view.",
+   "change": "Tied to CosmosNpc.FAR_TOWN; if that range changes, this follows."
+  },
+  "const TRESPASS_WAIT": {
+   "hash": "ddb8486718e6",
+   "role": "The trespass rules: seconds after the warning before the warden is called, how much standing you lose the first time and after, and how long a town's guards stay hostile.",
+   "change": "Tune the penalties here. `HOSTILE_TIME` is not used in this file at present; check before relying on it."
+  },
+  "var _hostile_until": {
+   "hash": "f0a1b7c69e86",
+   "role": "Towns whose guards fire on you, until when; and the wardens done with their job, waiting to be removed out of sight.",
+   "change": "Nothing in the file currently fills `_hostile_until` (`hostile_town` reads it for CosmosNpc), so the hostile path is dormant; set it here if you bring it back. It is static, so it survives node recreation but not a restart."
+  },
+  "func hostile_town": {
+   "hash": "f5d1e4c4c26b",
+   "role": "Tells CosmosNpc whether a town's guards should fire on you.",
+   "how": "Looks up the town in `_hostile_until` and compares with the clock.",
+   "why": "Lets the town's people react without knowing about trespass details.",
+   "change": "Uses real milliseconds, not galaxy time; keep both writer and reader on the same clock."
+  },
+  "func trespasses": {
+   "hash": "0f21fe696eb1",
+   "role": "How many times you've been caught aboard an empire's ships.",
+   "how": "Reads the count from `CosmosGame.extra[\"trespass\"]`.",
+   "why": "Decides whether the next catch is a warning or a fine.",
+   "change": "The count lives in the save; `_caught` is the only writer."
+  },
+  "var _said": {
+   "hash": "7c84d58488a9",
+   "role": "When each spoken line was last said, so it isn't repeated within two seconds.",
+   "change": "Only `_say` uses it; it grows with distinct lines, which are few."
+  },
+  "func _say": {
+   "hash": "5d92cfb68ae8",
+   "role": "Shows a line spoken by a pilot or warden on the HUD and in the event log.",
+   "how": "Skips a line said in the last two seconds, flashes it on the HUD and posts it to GameLog, red when it's a threat.",
+   "why": "Trespass checks run every tick; without the guard the same warning would flood the log.",
+   "change": "Pass `danger` for threats so the log colours them."
+  },
+  "func _trespass": {
+   "hash": "18885ed790f6",
+   "role": "Runs the trespass story when you walk into a pad ship uninvited: warning, warden, escort off, penalty.",
+   "how": "A per-record `tres` dictionary holds a stage. \"warn\": the pilot confronts you and speaks once facing you; after `TRESPASS_WAIT` the warden is called. \"guard\": the warden arrives and takes your arm. \"escort\": once you're out, `_caught` and, if repeated, a fine.",
+   "why": "No one shoots: it is a social penalty, kept separate from combat. Leaving at any stage ends it gracefully.",
+   "change": "New stages go into the `match`. Lines are plain strings here; keep them short for the HUD. The fine comes from CosmosLaw."
+  },
+  "func _dismiss": {
+   "hash": "446aa943547b",
+   "role": "Sends a warden back to his post after his job (or when you left first).",
+   "how": "Calls `back_to_town` and adds him to `_wardens` for removal once unseen.",
+   "why": "So wardens walk away rather than vanish.",
+   "change": "Always pair with erasing `warden` from the record, as here."
+  },
+  "func _caught": {
+   "hash": "9bf071b7cdf9",
+   "role": "Records a trespass and lowers your standing with the empire.",
+   "how": "Increments the saved count, calls Galaxy.change_reputation and logs the reason.",
+   "why": "The count makes the next time a fine.",
+   "change": "Reputation numbers come from the `TRESPASS_REP` consts."
+  },
+  "func _call_warden": {
+   "hash": "2134598b1abb",
+   "role": "Makes a town guard and sends him running from the streets to the ship and up to you.",
+   "how": "Creates a CosmosNpc warden with a rifle, picks the town spot over 30 m from the ramp's foot scoring those near the camera worse (so he appears unseen), places him and sets him to run to the ramp and confront you.",
+   "why": "A guard appearing in front of you would break the illusion; starting out of sight keeps it believable.",
+   "change": "His internal fields (`_off`, `_off_hurry`) follow CosmosNpc's boarding states; change them together with CosmosNpc."
+  },
+  "func _wardens_tick": {
+   "hash": "3d7bac7432c9",
+   "role": "Removes finished wardens once they are off the ship and out of your sight.",
+   "how": "Goes over `_wardens`, freeing those not aboard, unseen and not mid-stop.",
+   "why": "Keeps the scene clean without guards blinking out in view.",
+   "change": "Called from `tick`; anything appended to `_wardens` must be a CosmosNpc."
+  },
+  "func parcel_in": {
+   "hash": "b67fd30ac9fa",
+   "role": "Adds or takes parcels from a town's logistics house stock.",
+   "how": "Forwards to CosmosCaravans.add_parcels with the town's index.",
+   "why": "Couriers and you (via CosmosSandbox) move parcels through here, so the stock stays in one place.",
+   "change": "The stock lives in CosmosCaravans; change storage there."
+  },
+  "func _parcels": {
+   "hash": "fb34e42c150c",
+   "role": "Shows a town's parcel stock as crates stacked on the logistics house pallet.",
+   "how": "Makes once a MultiMesh of 27 crate slots (3x3x3, slight random yaw) and afterwards only changes how many are visible.",
+   "why": "One draw call for the stack, and no rebuilding when the count changes.",
+   "change": "Pallet place is `CosmosTown.PALLET`; raise the 27 and the loops together for bigger stacks."
+  },
+  "func fly": {
+   "hash": "f44ad936d89f",
+   "role": "Moves a pad's ship each frame through its round: the approach from the sky, sitting on the pad, and the lift-off.",
+   "how": "\"in\": a curved path (quadratic Bezier from far over the town to above the pad), then a smooth descent onto the rest pose. \"down\"/\"call\": held on the pad, ramp down. \"up\": climbs straight up, then away and climbing faster; frees itself after `LIFT`.",
+   "why": "Called from CosmosNpcShip._process so the ship moves smoothly while the schedule ticks only four times a second.",
+   "change": "Tune the path with the 1500/2600/520 m points and the lift's curve numbers. A ship whose record vanished frees itself, so never leave stale `traffic`."
+  },
+  "func _note": {
+   "hash": "d48d5fae8a6e",
+   "role": "Posts a log line when a nearby pad ship lands or lifts off.",
+   "how": "Skips towns beyond Cosmos's news range, then formats the kind, people and pad.",
+   "why": "You hear about what you can see, not every pad in the system.",
+   "change": "The news range is Cosmos.within_news."
+  },
+  "func record_of": {
+   "hash": "fc0e22f800bd",
+   "role": "Finds the live pad record a pilot belongs to.",
+   "how": "Looks up his `field_key` meta in `live` and checks the pilot matches.",
+   "why": "CosmosSandbox uses it to know whether a captain can offer a ride.",
+   "change": "Relies on the `field_key` meta set in `_pilot_out`."
+  },
+  "func hire": {
+   "hash": "bc230166afd8",
+   "role": "Turns a pad ship into your hired ride: it leaves the field's schedule and waits for its pilot and you.",
+   "how": "Marks the round taken, detaches the ship from `traffic`, builds its interior, fills its `hire` record (destination, pad frame, the pilot's walking time) and sends the pilot back to it.",
+   "why": "Once hired the ship is the sandbox's to fly; the pad stays reserved until it leaves, then is free for that round.",
+   "change": "The `hire` keys are read by CosmosNpcShip's hire states; change them together."
+  },
+  "func _meshes": {
+   "hash": "72d4474a226f",
+   "role": "Builds and places each built town's pads, and keeps their lamps matching the town's light.",
+   "how": "For a town with pads and no `LandingField` child it starts a worker job (`build`), and once done puts the meshes in. Towns already done only get their lamp brightness updated when it changes.",
+   "why": "Building on a worker keeps towns loading without frame spikes.",
+   "change": "Jobs must always be waited for (`Jobs.wait`), here and in `_exit_tree`. A live-reloaded look rebuilds only after the node is removed."
+  },
+  "func _exit_tree": {
+   "hash": "c0bb67963fa8",
+   "role": "Waits for any pad-building jobs still running when the node leaves the scene.",
+   "how": "Calls `Jobs.wait` on each.",
+   "why": "A worker writing into a freed dictionary would crash.",
+   "change": "Keep it if you add other jobs."
+  },
+  "func _mesh_of": {
+   "hash": "162410b2f123",
+   "role": "Turns worker-made arrays into a mesh on the main thread, or passes a mesh through.",
+   "how": "Adds one triangle surface if the arrays have vertices.",
+   "why": "Looks may return either form; empty arrays must not break the mesh.",
+   "change": "Used for deck and lamps; reuse it for new parts."
+  },
+  "func _put_in": {
+   "hash": "fa0136aa8aaf",
+   "role": "Puts a town's built pads into the scene: the deck mesh in the empire's hull material, the lamps in the town material, and the solids.",
+   "how": "Makes a `LandingField` node under the town, sets up LOD for the deck (LodKit, LodDriver), lamps without shadows and lit to the town's night, then `add_solids`.",
+   "why": "The town material's lamp slot makes pad lamps glow with the streets'.",
+   "change": "New parts of the look need a key in LandingFieldLook's output and a MeshInstance here. New materials go into CosmosWarm."
+  },
+  "func add_solids": {
+   "hash": "2d1220c5bca8",
+   "role": "Adds blocks to a town's solids and its spatial grid, so you can walk on the pads and the camera stops at them.",
+   "how": "Appends each box and records its index in every grid cell it covers (with a 1 m margin).",
+   "why": "The grid makes collision checks look only at nearby boxes.",
+   "change": "Keep `CosmosSolids.GRID` the cell size used here."
+  },
+  "func build": {
+   "hash": "dd59972676ec",
+   "role": "Builds a town's pads' geometry on a worker.",
+   "how": "Calls LandingFieldLook.make.",
+   "why": "Keeps the look in its own file, editable in Morpheas, while this class keeps placement and traffic.",
+   "change": "Change the look in landing_field_look.gd; its output keys `deck`, `lamps`, `solids` must stay."
+  }
+ }
+}

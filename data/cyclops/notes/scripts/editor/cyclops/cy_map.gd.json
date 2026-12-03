@@ -1,0 +1,152 @@
+{
+ "file": {
+  "role": "Draws Cyclops's interactive pictures - the file among the game's layers, the file's blocks and their calls, a function between its callers and callees, a function as a flowchart, its inputs and dials, a table of constants - animated, with every box clickable. Cyclops (cyclops.gd) creates one and feeds it each page's spec from CyLesson; older picture kinds fall through to its base, CyGraphic.",
+  "principles": "- Specs in, pictures out: the page builder (CyLesson) decides what to show, this file only how to draw it.\n- Immediate-mode: everything redrawn every frame, the clickable boxes recorded as they're drawn (`_hits`), so layout and hit-testing never drift apart.\n- Always moving (pulses on links, the flow marker) and fading in element by element (`_a()`), to show direction and order.\n- Clicks open a card; a card's Go there emits `go` with a place to jump to - Cyclops does the jumping.",
+  "change": "- A new picture kind: add its name to `NEW`, a branch in `_draw`, a `_<kind>(r)` function, and build its spec in cy_lesson.gd.\n- Colours by meaning live in `K_COL`, `LAYER_COL`, `FLOW_COL`; keep them in step with the legends drawn in each picture.\n- Text never under 14 px (the base's `FS_SMALL`); long labels go through `_text`'s width or `_fit`.\n- See it in Talos > Proteas or Morpheas with the Cyclops panel open; tests/test_cyclops.gd builds every page."
+ },
+ "blocks": {
+  "signal go": {
+   "hash": "3d69dac897e0",
+   "role": "Asks Cyclops to jump somewhere: another file, a line, or a class's function.",
+   "how": "Emitted from a card's Go button with the link stored on the clicked box: {path, line}, {line} or {cls, fn}.",
+   "why": "The picture doesn't know about the code view or files; Cyclops (`_on_go`) owns navigation.",
+   "change": "A new kind of link needs handling in cyclops.gd's `_on_go` as well as being set on the boxes here."
+  },
+  "const NEW": {
+   "hash": "c050a53319aa",
+   "role": "The picture kinds this file draws (others go to CyGraphic) and the colours by meaning: kinds of thing (`K_COL`), the game's layers (`LAYER_COL`) and flowchart steps (`FLOW_COL`).",
+   "change": "Add a kind name to `NEW` along with its `_draw` branch. Colour keys are read by name from specs (`kind`, layer ids from cy_lesson) - rename both sides together."
+  },
+  "var card_text": {
+   "hash": "94d633443488",
+   "role": "Interaction state: the callback that words a flowchart step's card, this frame's clickable boxes, the hovered one, and the open card with its button rectangles.",
+   "change": "`card_text` is set by Cyclops (`_card_words`). `_hits` is refilled every draw - read it only after `_draw` has run."
+  },
+  "func _ready": {
+   "hash": "b38630a55433",
+   "role": "Makes the picture take mouse input.",
+   "how": "Runs the base's setup and sets the mouse filter to stop.",
+   "why": "Without it hovering and clicking boxes wouldn't reach `_gui_input`.",
+   "change": "Keep the `super._ready()` call; the base loads its fonts there."
+  },
+  "func show_spec": {
+   "hash": "091e3c32290f",
+   "role": "Shows a new page's picture.",
+   "how": "Closes any open card and clears the hover, then lets the base store the spec and restart the animation.",
+   "why": "A card from the last page would otherwise hang over the new picture.",
+   "change": "Called by Cyclops for every page; extra per-page resets go here."
+  },
+  "func _process": {
+   "hash": "ea402d09a24f",
+   "role": "Keeps the new pictures animating.",
+   "how": "For kinds in `NEW` it advances time and redraws every frame; others use the base's pacing (which stops after the fade-ins).",
+   "why": "Pulses and the flow marker never stop, so these pictures must always redraw.",
+   "change": "Only while visible - keep that check, or a hidden panel would redraw for nothing."
+  },
+  "func _draw": {
+   "hash": "aa3bd24f0b0e",
+   "role": "Draws the current picture: background grid, the kind's drawing, the hover outline and the open card.",
+   "how": "Older kinds go to the base. For new ones it resets the fade counter and hits, picks the drawing by kind, then outlines the hovered hit and draws the card last so it's on top.",
+   "why": "Drawing hits and boxes in one pass means what you see is exactly what you click.",
+   "change": "Add a branch for a new kind. Too small an area (under 120 x 90) draws only the background."
+  },
+  "func _hit": {
+   "hash": "43c21116dfda",
+   "role": "Records a box as clickable, with what its card says.",
+   "how": "Appends the rectangle and its info to `_hits`.",
+   "why": "Hit-testing uses the same rectangles that were just drawn.",
+   "change": "Info keys: title, text, link, go (button label), stmt (worded by `card_text`)."
+  },
+  "func _gui_input": {
+   "hash": "aa1427973832",
+   "role": "Hover and click handling: lights the box under the mouse, opens its card, and works the card's Go and close buttons.",
+   "how": "Hover searches hits from the top (last drawn) down, ignoring those under an open card. A click on Go emits `go`; outside the card or on × closes it; otherwise a click opens the card of the box under it.",
+   "why": "Searching last-drawn-first matches what's visually on top.",
+   "change": "The click is always accepted so the code view under it doesn't react."
+  },
+  "func _open_card": {
+   "hash": "f7fbb4b21344",
+   "role": "Opens a box's card.",
+   "how": "Uses the box's title and text, or asks `card_text` to word it when it carries a statement (flow steps); remembers where the box was.",
+   "why": "Flow steps' explanations come from CyExplain via Cyclops, which only it can reach.",
+   "change": "`card_text` must return [title, text]."
+  },
+  "func _draw_card": {
+   "hash": "3ea808812578",
+   "role": "Draws the open card: title, close mark, text and a Go button if it leads somewhere.",
+   "how": "Sizes it to the text (at most 55% of the height), places it under the box or above it if there's no room, and records the button rectangles for clicks.",
+   "why": "Placing it next to the clicked box keeps the eye on what was clicked.",
+   "change": "Go and close rectangles are reset each draw; clicks rely on them."
+  },
+  "func _curve": {
+   "hash": "39f93c6ada11",
+   "role": "The points of a smooth link between two boxes.",
+   "how": "A cubic curve bent along x (at least 40 px), sampled into `n` points.",
+   "why": "Horizontal bends read as flow from left to right, matching the pictures' layout.",
+   "change": "More points for long links if they look jagged."
+  },
+  "func _link": {
+   "hash": "769dc95bae8c",
+   "role": "Draws a link with a pulse running along it and an arrowhead.",
+   "how": "Draws the polyline, a glowing dot at a time-based position (offset by `phase`), and a triangle at the end.",
+   "why": "The pulse shows direction - who calls whom - better than a static arrow.",
+   "change": "Vary `phase` between links so pulses don't march in step."
+  },
+  "func _node": {
+   "hash": "f063220e4d87",
+   "role": "Draws one box with its label (and caption), optionally glowing, and makes it clickable.",
+   "how": "Draws a pulsing outer glow if asked, the box, centred text (smaller in short boxes), then registers the hit.",
+   "why": "One function for every box gives every picture the same look and click behaviour.",
+   "change": "`code` picks the code typeface for names; keep it false for prose labels."
+  },
+  "func _column": {
+   "hash": "feffa4bc1b34",
+   "role": "Lays out a column of equal boxes centred in an area, at most `room` of them.",
+   "how": "Picks a gap between 4 and 12 px and centres the stack.",
+   "why": "Callers trim their lists to `room` (with a \"+N more\" box) first, so boxes never overflow.",
+   "change": "Returns rectangles only; drawing is up to the caller."
+  },
+  "func _arch": {
+   "hash": "3c9354bc233e",
+   "role": "The architecture picture: the game's layers as columns, this file in its layer, what it uses and what uses it linked to it, and its folder's principles.",
+   "how": "Draws a column per layer, places each linked file in its layer's column (skipping the slot where this file sits), links them in or out with pulses, then the file's box, a legend and the principles panel.",
+   "why": "Shows at a glance where a file sits and how far its changes reach.",
+   "change": "Reads only the spec CyLesson built; a new field must be added there first. Every box goes through `_node` / `_hit` so it stays clickable, and every element calls `_a()` once so the fade-in order holds."
+  },
+  "func _inside": {
+   "hash": "a3fd828d4321",
+   "role": "The inside picture: every block of the file as a grid, with lines for calls between them and glows on the ways in.",
+   "how": "Works out columns from the area's shape, links each node to the nodes it calls, then draws the boxes; entry points get a glow and an incoming link.",
+   "why": "Shows a file's structure and its public surface before reading code.",
+   "change": "Reads only the spec CyLesson built; a new field must be added there first. Every box goes through `_node` / `_hit` so it stays clickable, and every element calls `_a()` once so the fade-in order holds."
+  },
+  "func _links": {
+   "hash": "b6f5d77317bb",
+   "role": "The links picture: a function between its callers (left) and what it calls (right).",
+   "how": "Lists callers (plus the engine for callbacks) and callees, trims each side to fit with a \"+N more\" box, links them through the function's box, which shows its inputs and output.",
+   "why": "Answers \"what breaks if I change this\" and \"what does it rely on\" in one view.",
+   "change": "Reads only the spec CyLesson built; a new field must be added there first. Every box goes through `_node` / `_hit` so it stays clickable, and every element calls `_a()` once so the fade-in order holds. `focus` dims one side for the page's theme."
+  },
+  "func _flow": {
+   "hash": "5de933d82f53",
+   "role": "The flow picture: a function's body as a flowchart with a marker running through it.",
+   "how": "Lays out a start pill, one box per step (tagged by kind, loops with a return arc), and an end pill; the marker's path is a timed sequence that circles loops twice, flashes at choices and leaves at a return.",
+   "why": "Watching the marker run makes control flow concrete for someone learning the code.",
+   "change": "Reads only the spec CyLesson built; a new field must be added there first. Every box goes through `_node` / `_hit` so it stays clickable, and every element calls `_a()` once so the fade-in order holds. Steps come from CyBlocks.flow."
+  },
+  "func _tune": {
+   "hash": "1f31139a19eb",
+   "role": "The tune picture: what comes into a function, the constants it reads (as turning dials), and who depends on it.",
+   "how": "Three columns, each trimmed to fit, linked into or out of the function's box at the bottom.",
+   "why": "Shows where to make a change - an input, a constant, or the callers that would feel it.",
+   "change": "Reads only the spec CyLesson built; a new field must be added there first. Every box goes through `_node` / `_hit` so it stays clickable, and every element calls `_a()` once so the fade-in order holds."
+  },
+  "func _table": {
+   "hash": "b6998cf7aeef",
+   "role": "The table picture: a run of constants, variables or signals - each name, value and how often it's used, as a growing bar.",
+   "how": "One row per item (up to what fits), bars scaled to the most-used one and growing in, each row clickable with its doc and the lines using it.",
+   "why": "Use counts show which values matter most before you change one.",
+   "change": "Reads only the spec CyLesson built; a new field must be added there first. Every box goes through `_node` / `_hit` so it stays clickable, and every element calls `_a()` once so the fade-in order holds."
+  }
+ }
+}

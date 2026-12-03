@@ -1,0 +1,114 @@
+{
+ "file": {
+  "role": "EdgeNet's quad-making file: it remeshes a baked or converted ECurve object into walls of quad rows (`quad_mesh`), keeps a baked object's edge chains right when an edge curve is split or joined (`split_chain`, `merge_chains`), evens out triangles (`even_faces`) and pairs and subdivides triangles into an all-quad mesh (`quadify`). Curve modeling's bake, convert and pick code (ct_bake.gd, ct_ecurve.gd, ct_pick.gd) calls it through `EN`.",
+  "principles": "- The topology rules: walls as columns from bottom edge to top edge joined by rows, quads sharing their longest side, every face a quad where it can be.\n- The object's edges are kept exactly: no flip or pairing crosses an edge, edge points stay on their chains (`fv`: [vertex, chain, place]).\n- Faces meeting at an edge put their points on it in the same places (shared stations and rows) - no cracks.\n- Pure static code on plain arrays; returns {} when a mesh isn't the kind it handles, so the caller falls back.",
+  "change": "- Grid spacing `L` comes from the callers (ct_bake.gd, ct_ecurve.gd: about 0.6 x sqrt(area / N)); change density there.\n- Keep the result shapes ({v, t, chains}, {v, t}, [v, t, fv]): the callers index them.\n- `split_chain` / `merge_chains` change the spec in place and must keep `fv` places in step with the chains, or later drags move the wrong points.\n- See it: bake or convert an object in Morpheas's modelling (F6); tests/test_curve_*.gd cover it."
+ },
+ "blocks": {
+  "func quad_mesh": {
+   "hash": "76f5ce5c1d1d",
+   "role": "Rebuilds an extruded object (a shape standing along one axis, and booleans of such) as clean walls of quads between its edges - the start of a bake and of converting a mesh to an ECurve object.",
+   "how": "Welds the mesh, groups triangles into faces split by the object's edges, takes the biggest flat face's normal as the axis, then gives every wall columns at its corners, every `L` and wherever a neighbour has a point, and rows at heights all walls share; neighbouring columns are zipped into quads. Flat faces are filled from their edge points; anything else keeps its triangles.",
+   "why": "Walls laid out from shared stations and rows meet point for point at every edge, so the mesh stays closed and follows the edges' flow. A wall that doesn't check out keeps its own triangles rather than break.",
+   "change": "Called by ct_bake.gd (bake) and ct_ecurve.gd (`_remeshed`) with `L * 0.6`. Returns {} for shapes that aren't extrusions - keep that, the callers fall back to other remeshing."
+  },
+  "func _along": {
+   "hash": "dd047a20d1ae",
+   "role": "Measures how far along a chain's polyline a point lies.",
+   "how": "Finds the nearest segment to the point and adds up the length before it.",
+   "why": "`quad_mesh` sorts each chain's points by it, so the chain's vertices come out in order along the curve.",
+   "change": "Linear in the polyline's size per call; fine for sorting, slow inside tight loops. Keep the `closed` handling so loops include their last segment."
+  },
+  "func _footprint": {
+   "hash": "0c5555ac313b",
+   "role": "Works out a wall's footprint: its edges seen down the axis as one line of 2D nodes, plus the rails (the edges running along it, not up it).",
+   "how": "Flattens each of the wall's chains to 2D, drops the ones that run up it (no extent), takes the longest as the line and carries it on with any chain that continues from its ends; it notes whether it closes and the distance to each node.",
+   "why": "Columns and rows are placed by distance along this line; a wall whose edges don't form one line isn't handled (it returns {}).",
+   "change": "The 1e-5 joining tolerance assumes welded points; loosen it only if the bake leaves gaps. Callers expect the keys `nodes`, `s`, `total`, `closed`, `rails`."
+  },
+  "func _off_line": {
+   "hash": "9d2446ac0185",
+   "role": "Tells whether a 2D point lies off a footprint line (beyond a hair).",
+   "how": "Checks the point's distance to every segment against a hair's width.",
+   "why": "`_footprint` tests a rail's middle point with it: only a rail reaching beyond the line so far continues it; one lying along it (a rail above or below) doesn't.",
+   "change": "The 1e-5 tolerance assumes welded, exact points; keep it tiny, or a wall's top and bottom rails get chained end to end."
+  },
+  "func _wall_stations": {
+   "hash": "0c06c8824668",
+   "role": "Picks where a wall gets its columns.",
+   "how": "Takes the footprint's nodes, adds even steps of at most `L` between each pair, adds every rail point other faces placed (via `_station_of`), then sorts and drops near duplicates.",
+   "why": "Including the neighbours' points is what makes walls meet exactly at shared edges.",
+   "change": "Spacing is `L`; add rules here (e.g. denser near corners) and every wall follows. Keep stations sorted."
+  },
+  "func _station_of": {
+   "hash": "d07a319442e3",
+   "role": "Finds where a 2D point lies along a wall's footprint, or -1 if it's off it.",
+   "how": "Finds the nearest footprint segment within 1e-4 and returns the distance along the footprint to the closest point on it.",
+   "why": "Used to place other faces' points as stations and to reject points that aren't on the wall.",
+   "change": "Its 1e-4 tolerance decides which neighbours' points become stations; keep it in line with `_off_line` and the bake's welding."
+  },
+  "func _footprint_at": {
+   "hash": "a38cb25a2a9d",
+   "role": "Gives the 2D point at a station along a wall's footprint, and the segment it lies on.",
+   "how": "Walks the cumulative distances `s` to the segment holding the station and interpolates.",
+   "why": "`_columns_at` needs the station's place to find the edges above and below it.",
+   "change": "Inverse of `_station_of`; change both together. Wraps round on a closed footprint."
+  },
+  "func _columns_at": {
+   "hash": "a95c4cdc1b4c",
+   "role": "Finds a wall's column(s) at one station: where its bottom and top edges cross that place.",
+   "how": "Looks just before and just after the station, finds the rail points directly above and below, and keeps only spans that lie on the wall's own triangles (`_on_face2`). A step gives two columns.",
+   "why": "Steps (a recess's side) need two columns at one place so quads don't run from one level's rows to the other's.",
+   "change": "Returns [{lo, hi}] with [point, chain] each; `quad_mesh` relies on that shape. The nudge either side of the station is the knob for steps."
+  },
+  "func _on_face2": {
+   "hash": "c156a7bb2134",
+   "role": "Checks whether a place on a flattened wall (along, up) is on the wall's actual surface.",
+   "how": "Tests the point against the wall's triangles laid flat, also shifted by a full round on a closed wall.",
+   "why": "Keeps columns out of holes and notches in a wall.",
+   "change": "Only `_columns_at` uses it; the flattened triangles come from `quad_mesh`."
+  },
+  "func split_chain": {
+   "hash": "9a556970f6ce",
+   "role": "When an edge curve of a baked object is cut into pieces, splits its chain to match without touching the mesh.",
+   "how": "Replaces the chain with the first piece and appends the rest, then moves each edge point (`fv`) onto the piece whose stretch holds it, rescaling its place to 0..1 within that piece; a point at a joint goes on both.",
+   "why": "The baked mesh is driven by its chains: if they didn't follow the curves, a later drag would move the wrong points.",
+   "change": "Called by ct_pick.gd's `separate_points`. Pieces are [curve id, from, to] with to < from meaning round a closed chain's start - keep that convention."
+  },
+  "func merge_chains": {
+   "hash": "27d688c3fd94",
+   "role": "When two edge curves of a baked object are joined (or one closed), makes their chains one without touching the mesh.",
+   "how": "Puts `ca`'s points first and `cb`'s after, each reversed if asked, rescaling places by their lengths' shares; removes `cb` and shifts later chain indices down. The same chain twice closes it.",
+   "why": "Keeps `fv` in step with the curves after a join, so the object still moves with its edges.",
+   "change": "Called by ct_pick.gd's `_join_ends` and `_close_ends`. Anything holding chain indices beyond `cb` must be refreshed after it."
+  },
+  "func even_faces": {
+   "hash": "42cea718e4e9",
+   "role": "Evens out long thin triangles inside an object's faces, keeping its shape and edges.",
+   "how": "Runs `rounds` of: flipping the shared side of triangle pairs whose opposite corners add up past 180 degrees (never across an edge or if a triangle would turn over), then sliding each non-edge point towards its neighbours' middle, kept on the surface.",
+   "why": "Converted or finely split models come out with slivers that shade badly and won't pair into quads; this makes them even first.",
+   "change": "ct_bake.gd calls it with 8 rounds and flips, and after settling with 6 rounds and no flips (to keep its quads). More rounds smooth more but cost time on large meshes."
+  },
+  "func quadify": {
+   "hash": "65282d363d2c",
+   "role": "Turns a triangle mesh into an all-quad one, keeping its shape - used when converting a mesh to an ECurve object and when making one denser.",
+   "how": "Pairs triangles into quads (`_pair_faces`), then splits every face like a subdivision surface's first step without smoothing (a point at each side's and face's middle: quads into four, triangles into three quads); repeats while sides are longer than `max_len`, up to `max_quads`. Points added on an edge join its chain.",
+   "why": "Subdividing once makes every face a quad, which the topology rules require; edge points stay tied to their curves.",
+   "change": "Called by ct_ecurve.gd (convert, `_densify_solid`). `max_len` and `max_quads` bound the density - raise `max_quads` carefully, each round multiplies faces by four."
+  },
+  "func _pair_faces": {
+   "hash": "c62a7c190193",
+   "role": "Groups triangles into quads where two lie nearly flat across their longest side, leaving the rest triangles.",
+   "how": "Every side that isn't an object edge, between two triangles facing nearly the same way (dot 0.85), is a candidate; each is scored by how square and convex the quad would be, and the squarest pairs are taken first, each triangle once.",
+   "why": "Best-first pairing gives proper quads rather than kites and leaves the fewest lone triangles. Also used to score topology (topo_score.gd) and by auto_join.gd.",
+   "change": "Several files call it: keep the output as faces with corners in order. The 0.85 flatness limit and the score decide how many pairs form; `pair_why` counts the rejections for debugging."
+  },
+  "func _faces_to_tris": {
+   "hash": "2979810afbc9",
+   "role": "Turns quads and triangles back into a triangle list for the mesh.",
+   "how": "Each quad becomes two triangles split along its longer diagonal.",
+   "why": "Splitting the longer diagonal means the two triangles share their longest side, so `_pair_faces` reads them as one quad again later.",
+   "change": "Keep the longer-diagonal rule: changing it would stop quads surviving a round trip."
+  }
+ }
+}

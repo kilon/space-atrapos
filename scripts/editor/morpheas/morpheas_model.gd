@@ -359,6 +359,7 @@ func fill_gens() -> void:
 			gen_list.set_item_custom_fg_color(i, Color(0.62, 0.86, 1.0))   # (an inside)
 		if is_current(e):
 			gen_list.select(i)
+			gen_list.ensure_current_is_visible.call_deferred()   # (scrolled to: the row of what the viewport shows)
 
 
 ## `t` broken into lines of about `n` characters at its spaces (the icons view: the list's own wrapping cuts

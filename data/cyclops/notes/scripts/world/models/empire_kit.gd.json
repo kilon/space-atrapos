@@ -1,0 +1,254 @@
+{
+ "file": {
+  "role": "Each empire's look, and the toolkit that builds ships, stations, hangars and ship interiors in it. Builders (EmpireHulls, ShipKit, CosmosStation, the interior and hangar looks) add faces to a `Mesher`, tagging each with a zone; one shared material per empire (`mat`, over shaders/world/empire.gdshader) paints the zones in that empire's colours.",
+  "principles": "- A face carries no colour of its own, only a zone (paint, iron, lamp, roundel...) in its vertex colour; the empire's material decides what each zone looks like.\n- So one mesh can wear any empire, and every model of one empire shares one material.\n- Builds are plain data (a SurfaceTool, arrays): worker threads make them, the main thread only turns them into meshes.\n- Materials and crate meshes are made once and cached in static dictionaries.",
+  "change": "- To recolour an empire, edit its entry in `LOOKS`; the emblem and frieze numbers pick patterns drawn in empire.gdshader.\n- A new zone needs a value in the enum and a case in the shader; keep zone values under 16 (the colour channel holds zone / 16).\n- A new material kind or new shader parameter: add it in `mat` and warm it in CosmosWarm, so its shader compiles at the title.\n- See every zone at once in Morpheas's \"Empire looks\" entry (`build`)."
+ },
+ "blocks": {
+  "enum {": {
+   "hash": "0c8c6e109189",
+   "role": "The zones a face can be: the parts of an empire's livery the shader knows how to paint (main paint, accent, iron, lamps, screens, the roundel, the frieze, wood...).",
+   "change": "Append new zones at the end (the numbers are stored in meshes and matched in empire.gdshader) and give each a case in the shader. 16 is the ceiling: `_c` stores zone / 16."
+  },
+  "const LAMP_OWN": {
+   "hash": "192cc61970e8",
+   "role": "The lamp tones a Mesher can stamp into its faces, the shader, and `LOOKS`: every empire's colours, emblem, frieze, wear, stonework and seam spacing, taken from its reference sheets.",
+   "change": "Recolour or restyle an empire here; a new empire is a new key with every field filled (`\"\"` is the fallback for independents). Emblem and frieze are indices into patterns drawn in empire.gdshader."
+  },
+  "var _mats": {
+   "hash": "605886288c2f",
+   "role": "The cache of materials, keyed by kind, empire and (for `zone_mat`) zone, plus `glass` and `holo`.",
+   "change": "Filled only by the material functions. Changing `LOOKS` live needs this cleared, or old materials keep their colours."
+  },
+  "func build": {
+   "hash": "28c0c8905ab4",
+   "role": "The \"Empire looks\" board in Morpheas: a wall of panels, one per zone, with the frieze, roundel, banner, a loft and two crates.",
+   "how": "Adds every kind of part to one Mesher and returns its arrays; Morpheas puts them under the chosen empire's material.",
+   "why": "One view shows how an empire's livery treats every zone, so colour changes can be judged without flying to a ship.",
+   "change": "Add a panel here when you add a zone, so it shows on the board. Any thread may call it: keep it free of nodes."
+  },
+  "func look": {
+   "hash": "a38c1f9fabd7",
+   "role": "An empire's entry in `LOOKS`, or the independents' plain look.",
+   "how": "A dictionary lookup with `LOOKS[\"\"]` as the default.",
+   "why": "Unknown or new empire names never break a build: they get grey hulls.",
+   "change": "Read every look through this rather than `LOOKS[...]` directly."
+  },
+  "var _cut_shader": {
+   "hash": "5beef9986155",
+   "role": "The cutaway variant of the empire shader (compiled with `CUTAWAY`) and the cache of materials made from it.",
+   "change": "Built lazily by `cut_mat`. The shader text is a patched copy of empire.gdshader, so it follows edits to that file automatically."
+  },
+  "func cut_mat": {
+   "hash": "2033122c947f",
+   "role": "A copy of a hull material that can leave a box of the mesh undrawn (a doorway seen into the ship), set per instance by `cut_lo` / `cut_hi`.",
+   "how": "Makes the shader once by inserting `#define CUTAWAY` into the empire shader's code, then duplicates the base material onto it, cached per base.",
+   "why": "Only ships you can walk into pay for the discard; the others keep the plain shader. CosmosWarm compiles it at the title.",
+   "change": "No game code sets `cut_lo` / `cut_hi` now (only the warm-up uses it); if you use it, set those instance uniforms on the MeshInstance3D."
+  },
+  "func mat": {
+   "hash": "67b5559c3df6",
+   "role": "The shared material of an empire for a kind of model: \"hull\" (outside, worn), \"inside\" (cleaner, banners stirring) or \"station\" (bigger plates, floodlit).",
+   "how": "Copies the look's colours and numbers into the empire shader's parameters, then adjusts wear, panel size, flood and sway for the kind; cached by kind and empire.",
+   "why": "One material per empire and kind means every ship of that empire batches together and the shader compiles once.",
+   "change": "A new look field needs a matching uniform in empire.gdshader and a line here. Call it on the main thread (it touches the noise texture) and add new kinds to CosmosWarm."
+  },
+  "func zone_mat": {
+   "hash": "07cf507c01c3",
+   "role": "An empire material that paints a whole mesh as one zone, for meshes made by other builders without zone colours.",
+   "how": "Duplicates `mat` and sets the shader's `zone_override`, cached per kind, empire and zone.",
+   "why": "Lets plain meshes (from CosmosStation, the ship interior) still wear the empire's paint and wear.",
+   "change": "Lamps and flashing are off with an override (no per-face tone); use a Mesher if a part needs several zones."
+  },
+  "func glass": {
+   "hash": "b06d3be68c50",
+   "role": "The shared window material: tinted, glossy, see-through from outside.",
+   "how": "A standard alpha material, back faces culled, made once.",
+   "why": "Culling the back faces lets you look out from inside the ship without the glass tinting the view.",
+   "change": "Keep it one shared material; a change of transparency mode needs CosmosWarm to compile it again."
+  },
+  "func holo": {
+   "hash": "5f63bd0c10be",
+   "role": "The soft additive glow of holograms (the ship interior's displays).",
+   "how": "An unshaded, additive, double-sided standard material, made once.",
+   "why": "Additive blending glows without sorting trouble and needs no lights.",
+   "change": "Tune `albedo_color` (its alpha is the strength)."
+  },
+  "class Mesher": {
+   "hash": "30c8b822581c",
+   "role": "The face collector every empire builder draws with: triangles, quads, boxes, discs, cylinders, lathes, lofts and slabs, each tagged with a zone.",
+   "how": "Wraps one SurfaceTool; every primitive ends in `tri` / `tri_n`, which write colour (zone, flash, tone), normal and UV; `n` counts triangles.",
+   "why": "All of a model's faces go into one surface, so it draws in one call, and it is plain data a worker thread can build.",
+   "change": "Add a new primitive as a method that calls `tri` / `quad`; never touch nodes or the scene from it."
+  },
+  "Mesher.func _init": {
+   "hash": "787dab4730f1",
+   "role": "Starts the SurfaceTool on triangles.",
+   "how": "Calls `st.begin`.",
+   "why": "Every face added later is a triangle.",
+   "change": "Nothing to change."
+  },
+  "Mesher.var tone": {
+   "hash": "b29401e39bdf",
+   "role": "The lamp tone stamped into faces added next (one of `LAMP_*`, in the vertex colour's blue).",
+   "change": "Set it before adding a lamp's faces and back to 0 after, or later faces inherit it."
+  },
+  "Mesher.func _c": {
+   "hash": "e05114689cb0",
+   "role": "Packs a face's zone, flash and tone into a vertex colour.",
+   "how": "Red is zone / 16, green the flash value, blue the current `tone`.",
+   "why": "The shader reads these back to decide the paint; it is the only per-face data the empire look needs.",
+   "change": "If you change the encoding, change the reading in empire.gdshader the same way."
+  },
+  "Mesher.func tri": {
+   "hash": "5cca470fb942",
+   "role": "Adds one flat triangle facing away from a point inside the part.",
+   "how": "Computes the face normal, flips the winding (and the UVs) if it points toward `inner`, then writes the three corners in Godot's clockwise order.",
+   "why": "Builders only say which side is inside, never worry about winding, so faces don't vanish to back-face culling.",
+   "change": "Give an `inner` point that is really inside; for thin parts put it just behind the face. Degenerate triangles are skipped."
+  },
+  "Mesher.func tri_n": {
+   "hash": "0ca85b0938e4",
+   "role": "Adds a smooth-shaded triangle with its own corner normals (ShipKit's skins).",
+   "how": "Flips the winding when the face disagrees with the average of the given normals, then writes the corners.",
+   "why": "Curved fuselages need per-corner normals to look smooth instead of faceted.",
+   "change": "The normals decide which way it faces; pass outward normals."
+  },
+  "Mesher.func quad_n": {
+   "hash": "9ce814360bc9",
+   "role": "A smooth quad: two `tri_n` with UVs across 0..1.",
+   "how": "Splits along a-c.",
+   "why": "Skins are built of quads.",
+   "change": "Corners go round in order (a, b, c, d)."
+  },
+  "Mesher.func quad": {
+   "hash": "8cb3b66092eb",
+   "role": "A flat quad: two `tri` with UVs across 0..1.",
+   "how": "Splits along a-c, both halves facing away from `inner`.",
+   "why": "Most parts are made of quads.",
+   "change": "Corners go round in order; a non-planar quad folds along a-c."
+  },
+  "Mesher.func plate": {
+   "hash": "a0f84f9a0648",
+   "role": "A raised plate on a face: the quad lifted by `h`, its sides closed.",
+   "how": "Finds the outward normal, adds the lifted top and four side quads.",
+   "why": "Gives armour relief with real edges. Nothing in the game calls it at present.",
+   "change": "Keep `h` small next to the plate; for a recess use a negative `h` and check the faces."
+  },
+  "Mesher.func box": {
+   "hash": "ae60d029463d",
+   "role": "A box of `size` placed by a transform.",
+   "how": "Builds the 8 corners in the transform and adds six quads facing away from its centre.",
+   "why": "The basic block of furniture, crates and station parts.",
+   "change": "Size is the full size, not half."
+  },
+  "Mesher.func boxat": {
+   "hash": "0789fd97a25e",
+   "role": "A box at a point, turned by `yaw`.",
+   "how": "Builds the transform and calls `box`.",
+   "why": "Shorthand for furniture.",
+   "change": "Nothing to change."
+  },
+  "Mesher.func panel": {
+   "hash": "dc5267a40a64",
+   "role": "A flat one-sided panel: a decal, screen or banner.",
+   "how": "Two triangles round `mid` with half extents `right` and `down`, facing `facing`, UVs 0..1 (the shader draws emblems and friezes over them).",
+   "why": "Decals need clean UVs and no thickness.",
+   "change": "Lift it a centimetre off the surface it sits on to avoid z-fighting."
+  },
+  "Mesher.func disc": {
+   "hash": "66116af9b7de",
+   "role": "A round one-sided disc (a roundel), UVs across it 0..1.",
+   "how": "A fan of `seg` triangles round `mid`.",
+   "why": "The roundel zone's emblem is drawn from these UVs.",
+   "change": "Fewer segments for small or far discs; keep `up` not parallel to `normal`."
+  },
+  "Mesher.func cyl": {
+   "hash": "e1548d672a2a",
+   "role": "A cylinder or cone between two points, optionally capped.",
+   "how": "Picks a side axis perpendicular to the line, then adds `seg` quads and the cap fans.",
+   "why": "Pipes, posts and legs.",
+   "change": "Lower `seg` on small parts to save triangles."
+  },
+  "Mesher.func lathe": {
+   "hash": "2a25331c04d4",
+   "role": "A turned shape round a z-parallel axis (nacelles, lamps) from a profile of [z, radius, zone].",
+   "how": "For each profile step adds a ring of quads, with an `inner` point set from the step's outward slope so faces point out.",
+   "why": "One profile list describes a whole engine pod, each band in its own zone.",
+   "change": "Keep z increasing along the profile; a step in radius at the same z makes a flat ring facing back or forward."
+  },
+  "Mesher.func loft": {
+   "hash": "5ea457e216ce",
+   "role": "The armoured hull body: an eight-faced tube through chamfered sections [z, half width, top, bottom, chamfer].",
+   "how": "Makes each section's ring, joins neighbours with quads zoned by `zone_of(segment, face)` (-1 leaves a face out for glass), then caps the ends.",
+   "why": "The chamfered octagon is the empires' hull language; zoning per face paints stripes and decks without extra geometry.",
+   "change": "Face numbers are the `TOP` / `SIDES` / `UPPER` / `LOWER` consts. Leave caps off where another part joins."
+  },
+  "Mesher.func ring": {
+   "hash": "b3eca0cf0b2d",
+   "role": "The eight corners of one loft section.",
+   "how": "Clamps the chamfer to fit the section, then lists the corners round from the top's left.",
+   "why": "The clamp keeps thin sections from folding inside out.",
+   "change": "The order here is what the face numbers mean; keep it in step with `TOP` and friends."
+  },
+  "Mesher.func round_loft": {
+   "hash": "508e0840a62a",
+   "role": "A smooth tube through oval sections [z, half width, half height, y], capped.",
+   "how": "Rings of `seg` points joined by quads, zoned per segment and face, with fan caps.",
+   "why": "For rounded parts the armoured loft can't make. Nothing in the game calls it at present.",
+   "change": "Faces are flat-shaded; for smoothness use ShipKit's skins."
+  },
+  "Mesher.func slab": {
+   "hash": "f3f7323cda77",
+   "role": "A flat slab cut to a 2D outline: wings, fins, sails.",
+   "how": "Triangulates the outline, adds top and bottom copies offset by half the thickness along the transform's y, and closes the rim in the `edge` zone.",
+   "why": "Any outline becomes a solid part with one call.",
+   "change": "The outline must be a simple polygon (no crossings) or triangulation returns nothing."
+  },
+  "Mesher.func commit": {
+   "hash": "609b33671c56",
+   "role": "Turns the faces into an ArrayMesh.",
+   "how": "`st.commit()`.",
+   "why": "For meshes made on the main thread (crates).",
+   "change": "On workers use `arrays` and build the mesh on the main thread."
+  },
+  "Mesher.func arrays": {
+   "hash": "d4e44149f223",
+   "role": "The faces as mesh arrays.",
+   "how": "`st.commit_to_arrays()`.",
+   "why": "Plain arrays travel safely from a worker to the main thread.",
+   "change": "Nothing to change."
+  },
+  "const TOP": {
+   "hash": "b2393eb46807",
+   "role": "The names of a loft's faces, for `zone_of` callables: top, the side pair, the upper and lower chamfers.",
+   "change": "They follow `ring`'s corner order; change both together."
+  },
+  "func section_at": {
+   "hash": "aeb8edb51e3e",
+   "role": "A loft section's numbers at any z, between the two listed around it.",
+   "how": "Finds the span holding z and interpolates each number; past the ends it returns the end section.",
+   "why": "For placing parts on a loft's surface. Nothing in the game calls it at present.",
+   "change": "Sections must be sorted by z."
+  },
+  "var _crate_meshes": {
+   "hash": "0be1ebaff49a",
+   "role": "The two shared crate meshes (plain and accent).",
+   "change": "Made on first use by `crate_mesh`; every hold's cargo is instances of these."
+  },
+  "func crate_mesh": {
+   "hash": "c51a8ee21b5a",
+   "role": "The shared mesh of a crate, plain or in the accent colour.",
+   "how": "Builds one with `crate` the first time and caches it.",
+   "why": "Holds, hangars and landing fields show many crates; sharing two meshes keeps memory and draw setup low.",
+   "change": "Main-thread only (it commits a mesh). Wear it with `mat`'s material."
+  },
+  "func crate": {
+   "hash": "28ba07fcc06c",
+   "role": "Adds an empire's cargo crate to a Mesher: a box with steel corner posts and its roundel on two sides.",
+   "how": "One box in MAIN or ACCENT, four thin STEEL boxes at the corners, two discs just off the side faces.",
+   "why": "Used both inside bigger meshes and as the shared crate mesh.",
+   "change": "Its foot sits at `at`; resize through `size`. Keep the discs a little off the face to avoid z-fighting."
+  }
+ }
+}
