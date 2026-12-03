@@ -1,0 +1,166 @@
+{
+ "file": {
+  "role": "The flight HUD's 2D layer (scenes/ui/hud.tscn), from the 2D game and still used by the 3D one: Cosmos builds it in `_build_game_hud` and binds it to the ship proxy for the health gauge, the toolbar, the event log, the drachmas and flashed messages. Its quest tracker, boss bar and game-over panel belong to the 2D game and are not wired up in 3D.",
+  "principles": "- The scene holds the nodes (found by unique name, `%ShieldBar`...); the script styles them in NeonTheme and binds them to data through signals.\n- Text follows the \"hud\" text-size setting (`_apply_text_size`), re-run when the setting changes.\n- The health gauge (HealthGauge) replaces the old shield/hull/fuel bars, which stay in the scene but hidden.",
+  "change": "- New HUD pieces in the 3D game usually go in CosmosHud or Cosmos's `_build_game_hud`; add here only what belongs to this layer.\n- Keep the unique names in hud.tscn in step with the `@onready` list.\n- Look at it in a game (the bottom toolbar, the gauge, the event log bottom-left); tests/test_cosmos.gd builds it."
+ },
+ "blocks": {
+  "const GAME_SCENE": {
+   "hash": "740535ad3f6b",
+   "role": "Where Respawn and Main menu go: the 2D game's scene and the title screen.",
+   "change": "`GAME_SCENE` (res://main.tscn) no longer exists - it is only reached by the 2D fallback in `_on_restart`. Point it at the 3D game if that path is ever used."
+  },
+  "var shield_bar": {
+   "hash": "6a8d58da0742",
+   "role": "The HUD's parts: the scene's nodes by unique name, and those made in code - the message tween, event log, quest labels, boss bar, health gauge and a mining panel slot.",
+   "change": "Rename a node in hud.tscn and its `%Name` here together. `mining_panel` is never assigned now; Cosmos's check of it is a no-op."
+  },
+  "func restyle": {
+   "hash": "273ee739701d",
+   "role": "Reapplies the NeonTheme look when the palette changes.",
+   "how": "Calls `_neon_styles`.",
+   "why": "NeonTheme calls every node in the \"neon_restyle\" group when the GUI colours change.",
+   "change": "Keep the method name; it is the group's contract."
+  },
+  "func _neon_styles": {
+   "hash": "07a522a282c5",
+   "role": "Styles the status panel, the bars and the game-over box in the game's one theme.",
+   "how": "Clears the status panel's box, gives the game-over panel a pink neon box, and gives each bar a skewed background and a coloured, glowing fill.",
+   "why": "The scene's own styles predate NeonTheme; styling in code keeps one theme everywhere.",
+   "change": "Bar paths are scene paths - update them if hud.tscn's tree changes."
+  },
+  "func _ready": {
+   "hash": "0905a9ddbdc7",
+   "role": "Sets the HUD up: styles, the event log, text size, and the game-over buttons with their icons and tooltips.",
+   "how": "Calls the builders, connects the text-size signal and the three buttons.",
+   "why": "Everything that doesn't depend on the ship or data happens here; binding comes later.",
+   "change": "Text sizes are reapplied on Settings.text_scale_changed."
+  },
+  "func bind": {
+   "hash": "2435a5836f1d",
+   "role": "Connects the HUD to the ship and the player data: toolbar, health, messages, drachmas, and the health gauge in place of the bars.",
+   "how": "Passes the ship and data to the toolbar, connects the ship's signals, creates a HealthGauge with callbacks that read hull, shields and fuel, and hides the old rows.",
+   "why": "Callbacks let the gauge read live values without the HUD polling them.",
+   "change": "In 3D `ship` is CosmosShipProxy: it must provide `health_changed`, `message`, `hull`, `shields`, their maxima and `sprite`. Cosmos then replaces `shape_source`."
+  },
+  "func bind_missions": {
+   "hash": "496292341fed",
+   "role": "Shows the active side missions in the tracker and flashes completions.",
+   "how": "Rebuilds the tracker text whenever missions or the player data change.",
+   "why": "Kept current by signals, not polling.",
+   "change": "Not called by the 3D game; wire it from Cosmos to bring the tracker back."
+  },
+  "func bind_quest": {
+   "hash": "6a333e3d44f1",
+   "role": "Builds the objectives column (main quest, then side missions) top right, and the boss health bar top centre.",
+   "how": "Creates a right-aligned column under the tutorial icon, moves the mission tracker into it, adds a BossBar, and updates the quest text on quest and data changes.",
+   "why": "A VBox stacks the entries at any text size.",
+   "change": "Not called by the 3D game. Offsets are pixels at 1080p; `_apply_text_size` is rerun for the new labels."
+  },
+  "func _process": {
+   "hash": "a59c23e32b59",
+   "role": "Shows the nearest story boss within 1800 units in the boss bar.",
+   "how": "Scans the \"enemies\" group around the \"player\" node and redraws the bar while a boss is near.",
+   "why": "Bosses deserve a big readable bar.",
+   "change": "Does nothing until `bind_quest` makes the bar, which the 3D game never does; the 2D node types here would need porting first."
+  },
+  "func _tracker_label": {
+   "hash": "412df18e335b",
+   "role": "A right-aligned, wrapping, outlined label for the objectives column.",
+   "how": "Sets alignment, wrapping, size, colour and a black outline.",
+   "why": "Readable over any background, at any text size.",
+   "change": "Base sizes are scaled by `_apply_text_size`."
+  },
+  "func _build_left_column": {
+   "hash": "500a9202f720",
+   "role": "Places the event log in the bottom-left corner, growing upwards.",
+   "how": "Anchors a GameLog to the bottom-left with a 16 px margin.",
+   "why": "Messages pile up above the corner without covering the toolbar.",
+   "change": "Its size is set in `_apply_text_size`."
+  },
+  "func toggle_event_log": {
+   "hash": "059f1a832df0",
+   "role": "Shows or hides the event log.",
+   "how": "Flips its visibility.",
+   "why": "Meant for the L key.",
+   "change": "Nothing calls it at present; bind it from a key in Cosmos if wanted."
+  },
+  "func _apply_text_size": {
+   "hash": "243a8cab9122",
+   "role": "Applies the HUD text-size setting to every label, and resizes the event log with it.",
+   "how": "Calls UI.scale_fonts, then grows the log up to 145% wide and 180% tall, stopping short of the toolbar.",
+   "why": "Large text must not overflow its boxes or run under the toolbar.",
+   "change": "Run again after adding labels."
+  },
+  "func show_dock_prompt": {
+   "hash": "dd1fc208da81",
+   "role": "Shows or hides the \"Press E to dock\" prompt for a station.",
+   "how": "Sets the label's text from the station's name.",
+   "why": "From the 2D game's docking.",
+   "change": "The 3D game shows its own prompts; this is not called there."
+  },
+  "func flash_message": {
+   "hash": "eb036b156d78",
+   "role": "Shows a short message in the middle of the HUD that fades after two seconds.",
+   "how": "Sets the text, full opacity, and a tween that waits 1.8 s then fades over 0.6 s, replacing any earlier one.",
+   "why": "Cosmos, the landing field and CosmosHud use it for events.",
+   "change": "Timings are in the tween."
+  },
+  "func _on_health_changed": {
+   "hash": "d85105b49dd0",
+   "role": "Updates the (hidden) shield and hull bars and tints the hull bar from green to red.",
+   "how": "Sets values and labels and lerps the fill colour by the hull fraction.",
+   "why": "Kept for the scene's old bars; the gauge reads health itself.",
+   "change": "Divides by `max_hull`; a ship with zero max hull would break it."
+  },
+  "func show_game_over": {
+   "hash": "ff4c3f075d17",
+   "role": "Shows the game-over panel with the kill count and the respawn, load and menu buttons.",
+   "how": "Hides the other prompts, enables Load only with a save, focuses Respawn.",
+   "why": "From the 2D game's death.",
+   "change": "The 3D game handles death elsewhere; not called there."
+  },
+  "func _on_restart": {
+   "hash": "ae0985f2e436",
+   "role": "Respawns at the nearest station, keeping progress.",
+   "how": "Calls the current scene's `respawn`, else reloads `GAME_SCENE`.",
+   "why": "Dying shouldn't throw away a whole game.",
+   "change": "The fallback points to a scene that no longer exists."
+  },
+  "func _on_load": {
+   "hash": "a2b9cdb4378d",
+   "role": "Loads the last save.",
+   "how": "SaveGame.load_slot.",
+   "why": "The game-over panel's second choice.",
+   "change": "Save format is SaveGame's."
+  },
+  "func _on_menu": {
+   "hash": "a45c494ee68a",
+   "role": "Returns to the title screen.",
+   "how": "Changes scene to `MENU_SCENE`.",
+   "why": "The game-over panel's way out.",
+   "change": "Unsaved progress is lost, as the tooltip says."
+  },
+  "class BossBar": {
+   "hash": "6abcfef8a5b8",
+   "role": "A big health bar for a story boss: its name, shields and hull.",
+   "how": "A Control drawn in code for whatever `boss` it's given.",
+   "why": "Bosses need their own readable bar.",
+   "change": "Expects `display_name`, `shields`, `hull` and their maxima on the boss."
+  },
+  "BossBar.func _init": {
+   "hash": "ceb9d0421403",
+   "role": "Makes the bar ignore the mouse and start hidden.",
+   "how": "Sets the mouse filter and visibility.",
+   "why": "It sits over the game view and must not eat clicks.",
+   "change": "Shown by the HUD's `_process`."
+  },
+  "BossBar.func _draw": {
+   "hash": "7d1623e626dc",
+   "role": "Draws the boss's name and its shield and hull bars.",
+   "how": "Outlined text, then two filled bars and a frame.",
+   "why": "Code-drawn, no extra nodes.",
+   "change": "Text size follows the HUD setting via Settings.fs."
+  }
+ }
+}

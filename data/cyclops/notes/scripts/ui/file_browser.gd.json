@@ -1,0 +1,208 @@
+{
+ "file": {
+  "role": "A full save-as file browser drawn in the game's own theme: places, recent folders, a toolbar, a sortable file list or thumbnails, and a file-name bar. The mesh editor's Save As (me_files.gd) opens it with `open`; it calls back with the chosen path.",
+  "principles": "- One call opens it with options and callbacks (`done`, `cancel`, `thumb`); it frees itself when closed, so the caller keeps no reference.\n- Paths in one form (`_norm`): res:// inside the game's folder, absolute elsewhere - so saving inside the game stays portable.\n- The folder is read once into `_entries`; searching, filtering and sorting only redraw from that list.\n- Warns rather than blocks: a name already there shows red and saving overwrites it.",
+  "change": "- Places down the side: `_place_list`. Recent folders: `RECENT_FILE`, `RECENT_MAX`.\n- Shortcuts live in `_input` and `_list_key`; tooltips in `_build` name them - keep both in step.\n- Font sizes must stay 14 px or more (the game's rule). See it in Morpheas's modelling (Save As); tests/test_mesh_editor.gd opens it."
+ },
+ "blocks": {
+  "const RECENT_FILE": {
+   "hash": "0416c5dff850",
+   "role": "Where the recent folders are kept (in user data) and how many.",
+   "change": "Changing the file name forgets everyone's recent folders; old entries that no longer exist are dropped when read."
+  },
+  "var title": {
+   "hash": "84e51edbd7e0",
+   "role": "The browser's state: its options from `open` (title, action word, filters, callbacks), the folder shown with its back/forward history, the sort and view modes, the folder's entries, and the controls built in `_build`.",
+   "change": "Options are set by `open` before `_build`; a new option needs a line there. `_entries` items are `{name, dir, time, size}` - `_fill` and `_pick` read those keys."
+  },
+  "func open": {
+   "hash": "cfc1325206aa",
+   "role": "Opens a browser over a node's screen - the one entry point.",
+   "how": "Adds a CanvasLayer (layer 60) to the owner, makes the browser from its script, copies the options, builds it, goes to the starting folder (or res:// if missing), fills in the file name and focuses it.",
+   "why": "Its own layer puts it above any editor or game UI; loading by path means the script needs no `class_name`.",
+   "change": "Callers preload the script and call `open` on it. Keep the option names as documented at the top; `done` gets the full path."
+  },
+  "func _build": {
+   "hash": "e693b09541ff",
+   "role": "Builds the whole window: header, toolbar, places and recent lists, the file list and thumbnail grid, the new-folder row, the name bar and buttons, and the status line.",
+   "how": "Plain containers inside `UI.modal`, with signals wired to the navigation functions through small lambdas.",
+   "why": "Built once in code so it uses the game's theme and fonts like every other screen.",
+   "change": "Keep font sizes at 14 or more. `_name_style_ok` is taken here before any override, so leave that order."
+  },
+  "func _tool": {
+   "hash": "eaebb0d1a7ff",
+   "role": "Makes one icon button for the toolbar or name bar.",
+   "how": "An icon from EditorIcons, a tooltip with its name, keys and use, no keyboard focus, and its action if given.",
+   "why": "No focus keeps Enter and Backspace going to the name field and list, not to buttons.",
+   "change": "Toggle buttons pass an empty Callable and connect `toggled` themselves."
+  },
+  "func _place_list": {
+   "hash": "9fc52f353096",
+   "role": "The places down the side: the game's folders, home and the system's desktop, documents and downloads.",
+   "how": "Adds each only if the folder exists.",
+   "why": "Missing folders would show as dead links on other machines.",
+   "change": "Add a game folder to the inner list as `[label, folder under res://]`."
+  },
+  "func _recent_dirs": {
+   "hash": "d0754f4be701",
+   "role": "The recently saved-to folders that still exist.",
+   "how": "Reads the JSON list from `RECENT_FILE` and drops folders that are gone.",
+   "why": "Saves usually go back to the same few folders.",
+   "change": "A broken file reads as an empty list, never an error."
+  },
+  "func _remember": {
+   "hash": "4f0403f8704d",
+   "role": "Puts a folder at the top of the recent list.",
+   "how": "Removes it, pushes it to the front, trims to `RECENT_MAX` and writes the file.",
+   "why": "Called on every confirmed save.",
+   "change": "Store folders in `_norm` form so duplicates aren't kept."
+  },
+  "func _short": {
+   "hash": "01d7cf2ca260",
+   "role": "Shortens a long folder path for the recent list.",
+   "how": "Keeps the last 25 characters behind an ellipsis.",
+   "why": "The side column is narrow; the end of a path is the telling part. The tooltip shows it whole.",
+   "change": "Widen with the side column's width."
+  },
+  "func _go": {
+   "hash": "f9c7257eb97f",
+   "role": "Shows a folder.",
+   "how": "Normalises the path, pushes the old one on the Back list (clearing Forward), reads and fills the list, and rechecks the name.",
+   "why": "One place for every way of moving, so history and the red name stay right.",
+   "change": "Pass `push = false` when moving through history, or Back and Forward fill wrongly."
+  },
+  "func _go_back": {
+   "hash": "46b45d6ce057",
+   "role": "Goes to the previous folder (Alt+Left).",
+   "how": "Moves the current folder to Forward and shows the last of Back.",
+   "why": "Browser-style history.",
+   "change": "Uses `_go(..., false)` so history isn't pushed twice."
+  },
+  "func _go_fwd": {
+   "hash": "26898f5ff6ff",
+   "role": "Goes forward again (Alt+Right).",
+   "how": "The mirror of `_go_back`.",
+   "why": "Undoes a Back.",
+   "change": "Keep it the mirror of `_go_back`."
+  },
+  "func _go_up": {
+   "hash": "1b6658b73c23",
+   "role": "Goes to the parent folder (Backspace in the list).",
+   "how": "Stops at res://, / and drive roots; fixes up res:// after taking the base folder.",
+   "why": "`get_base_dir` of \"res://x\" gives \"res:\", which isn't a folder.",
+   "change": "Any new root form (e.g. user://) needs a stop here."
+  },
+  "func _norm": {
+   "hash": "7a27ebdcb9d8",
+   "role": "Puts a path in one form: res:// inside the game's folder, absolute elsewhere, no trailing slash except on roots.",
+   "how": "Localises with ProjectSettings and trims the slash.",
+   "why": "Callers get res:// paths for files in the game, so saved references stay portable; history and recents don't hold the same folder twice.",
+   "change": "Static: keep it free of instance state."
+  },
+  "func _read": {
+   "hash": "6bede1e96275",
+   "role": "Reads the shown folder into `_entries`.",
+   "how": "Lists folders and files, skipping hidden ones, the engine's `.godot`, and `.import`/`.uid` files; takes each file's date and size.",
+   "why": "Read once per folder so search and sort are instant.",
+   "change": "It opens every file to get its size, which is slow in huge folders; skip more kinds here if a folder feels slow."
+  },
+  "func _fill": {
+   "hash": "9d6db7f8e861",
+   "role": "Shows the folder's entries as filtered, searched and sorted, in the list or as thumbnails.",
+   "how": "Filters by the search text and the extension toggle, sorts folders first then by the chosen column, marks the column title, and rebuilds the tree or grid; the file matching the typed name is selected.",
+   "why": "Rebuilding from `_entries` keeps the view in step with every toggle without touching the disk.",
+   "change": "Thumbnails come from the caller's `thumb` (may return null while it renders); the caller refreshes later."
+  },
+  "func _size_text": {
+   "hash": "d21449ce5ebd",
+   "role": "A file's size in B, KB or MB.",
+   "how": "Divides by 1024 steps.",
+   "why": "Readable sizes in the Size column.",
+   "change": "Sorting uses the raw size, not this text."
+  },
+  "func _pick": {
+   "hash": "5c1e0744c8b1",
+   "role": "Handles a click on an entry.",
+   "how": "A folder opens on double-click; a file's name goes into the name bar, and a double-click saves.",
+   "why": "Clicking a file to reuse its name is the usual way to overwrite.",
+   "change": "Both the tree and the grid call it with the entry dictionary."
+  },
+  "func _list_key": {
+   "hash": "316c7a55002d",
+   "role": "Backspace in the list goes up a folder.",
+   "how": "Handled on the list's own input, so the name field's Backspace still deletes text.",
+   "why": "Putting it in `_input` would steal Backspace from typing.",
+   "change": "Add other list-only keys here."
+  },
+  "func _input": {
+   "hash": "560385b42cff",
+   "role": "The window's shortcuts: Esc, Alt+Left/Right, Ctrl+Minus/Plus.",
+   "how": "Handles them before the controls and marks them handled.",
+   "why": "They must work wherever focus is.",
+   "change": "Keep the tooltips in `_build` naming the same keys."
+  },
+  "func _with_ext": {
+   "hash": "d2ab46366369",
+   "role": "Adds the first filter's extension to a name that has none of the allowed ones.",
+   "how": "Leaves names with an allowed extension alone.",
+   "why": "Typing \"chair\" saves \"chair.glb\"; the red overwrite check and the selection use the same full name.",
+   "change": "The first filter is the default format; order the caller's filters accordingly."
+  },
+  "func _bump": {
+   "hash": "2c0d288fdad8",
+   "role": "Raises or lowers the number at the end of the name (Ctrl+Plus/Minus).",
+   "how": "Splits off the extension, finds trailing digits with a regex and changes them keeping their zero padding; adds a 1 if raising a name with none.",
+   "why": "Quick numbered versions: chair_009 to chair_010.",
+   "change": "Never goes below 0."
+  },
+  "func _name_changed": {
+   "hash": "5ad8e4d72f19",
+   "role": "Rechecks the typed name: red if the file exists, the action button off if the name is empty or has slashes.",
+   "how": "Swaps the field's style overrides and sets the status text.",
+   "why": "Warns before overwriting without a confirm dialog.",
+   "change": "The focus style is read back with `get_theme_stylebox`, which returns the red override once set - keep a saved copy like `_name_style_ok` if the focus colour sticks."
+  },
+  "func _confirm": {
+   "hash": "0da0f34154af",
+   "role": "Saves: hands the full path to the caller.",
+   "how": "Rejects empty names and the engine's folders, remembers the folder, closes, then calls `done`.",
+   "why": "Closing first means the caller's work (which may open other windows) starts with the browser gone.",
+   "change": "The path is `_norm`'s form; the caller does the writing."
+  },
+  "func _cancel": {
+   "hash": "1df76c83ddab",
+   "role": "Closes without saving and calls `cancel`.",
+   "how": "Takes the callback before closing frees the node.",
+   "why": "Callers may need to resume what they were doing.",
+   "change": "Esc and the Cancel button both come here."
+  },
+  "func _close": {
+   "hash": "32429ade9d98",
+   "role": "Removes the browser.",
+   "how": "Stops input and frees its CanvasLayer (or itself).",
+   "why": "Freeing the layer leaves nothing behind on the owner.",
+   "change": "Don't touch the browser's fields after calling it."
+  },
+  "func _new_folder": {
+   "hash": "31d9e1aa6f38",
+   "role": "Shows the new-folder row with a name ready to type.",
+   "how": "Makes the row visible, fills \"New Folder\" and selects it.",
+   "why": "An inline row avoids a second dialog.",
+   "change": "The row's field is found by its name \"NewName\"; keep it in step with `_build`."
+  },
+  "func _make_folder": {
+   "hash": "f7b67464597c",
+   "role": "Creates the new folder and goes into it.",
+   "how": "Checks the name and that it doesn't exist, makes it, and shows it.",
+   "why": "Entering it is what you nearly always want next.",
+   "change": "Backslashes aren't rejected here as they are in `_confirm`."
+  },
+  "func _say": {
+   "hash": "b6daa377a76c",
+   "role": "Shows a message on the status line, red for problems.",
+   "how": "Sets the text and colour; does nothing before the window is built.",
+   "why": "One quiet place for feedback instead of pop-ups.",
+   "change": "Overwrite warnings are coloured red by matching the word \"overwrites\"; keep the wording in `_name_changed` in step."
+  }
+ }
+}

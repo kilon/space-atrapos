@@ -1,0 +1,250 @@
+{
+ "file": {
+  "role": "Two edit-mode tools of the ECurves mesh editor: Curve deform (V) - a cubic curve laid through the selection whose ends and handles you drag, the points bending with it - and Flatten (Shift+Alt+F) - the selection pressed onto a plane. A node of the editor (`ed`, made in me_screen.gd); its maths is static, also used by CurveTools' `selection_plane` and the tests (test_mesh_curve.gd).",
+  "principles": "- Both are the editor's own transforms (`begin_transform` / `_xf_update` / `confirm_transform` / `_cancel_xf`), so proportional editing, symmetry, mirror clipping and one undo step come free.\n- All state lives in the editor's `xf` dictionary (keys `crv_*`, `flt_*`), none in this node - it survives hot reload.\n- Points are bound to the curve once (place by length, offset, direction) and rebuilt from that each step, so nothing drifts while dragging.\n- The maths is static and pure, so tests can call it without an editor.",
+  "change": "- Curve behaviour: `step`'s CRV branch and `bind_points`; Flatten's strength rule: `step`'s end.\n- Keep `KINDS` in step with the editor's dispatch (me_edit.gd's `_xf_update`).\n- New buttons go in `_build_bar`; old bars are rebuilt by `_process` after a hot reload.\n- Test: tests/test_mesh_curve.gd; try it in Morpheas's modelling (F6), edit mode, V."
+ },
+ "blocks": {
+  "const MeshView": {
+   "hash": "27f75b01f099",
+   "role": "Constants: the view's script (for its axis colours), the transform kinds this node handles, and how near (px) the mouse must be to grab a curve point.",
+   "change": "`KINDS` must match the kinds passed to `ed.begin_transform`; the editor routes those to `step`. Raise `HANDLE_PX` for easier grabbing."
+  },
+  "var ed": {
+   "hash": "725d0f720cd2",
+   "role": "The node's state: the editor it serves, the bar shown in the view, its curve and flatten buttons, and which tool's bar is showing.",
+   "change": "Everything about a running transform lives in `ed.xf`, not here; these are only UI handles, rebuilt if lost."
+  },
+  "func snaps": {
+   "hash": "88db1f294113",
+   "role": "Whether Curve deform snaps the selected points exactly onto the curve (on by default) or bends them as an area.",
+   "how": "Reads a meta on the node, defaulting to true.",
+   "why": "Kept as a meta, not a variable, so a hot reload into an open editor keeps the choice.",
+   "change": "Change it only through `set_snap`, which also updates the button and the running curve."
+  },
+  "func setup": {
+   "hash": "aef95267473b",
+   "role": "Ties the node to its editor.",
+   "how": "Stores `ed` and names the node.",
+   "why": "Every method reaches the mesh, selection and view through `ed`.",
+   "change": "Called once by me_screen.gd after creating it."
+  },
+  "func begin_curve": {
+   "hash": "89fe3516862f",
+   "role": "Starts Curve deform: a curve fitted through the selected points (or the selected faces' middles), each point bound to its place on it.",
+   "how": "Checks edit mode and two points, starts the editor's \"CRV\" transform, lays the straight line, fits the curve, binds the original points and stores everything in `xf`.",
+   "why": "Fitting through the points means nothing moves until you drag; binding once keeps every later step exact.",
+   "change": "Faces selected: the curve goes through their middles and carries them whole (no snapping). Messages go through `ed._say`."
+  },
+  "func begin_flatten": {
+   "hash": "53e5ea6e8814",
+   "role": "Starts Flatten: the selection's middle and the plane's normal (the selected faces', else the best fit), the strength following the mouse.",
+   "how": "Checks edit mode and three points, starts the \"FLT\" transform and stores `flt_c`, `flt_fit`, `flt_faces` and `flt_f` (-1: by mouse).",
+   "why": "Three points are the least that define a plane; the faces' own normal is what you expect when faces are picked.",
+   "change": "Typing a digit sets `flt_f`; X / Y / Z set the editor's `axis`, which `step` turns into an axis plane."
+  },
+  "func curve_line": {
+   "hash": "e38ea76cb39c",
+   "role": "The straight line through a set of points, along their longest extent, as a Bézier with handles at the thirds.",
+   "how": "Finds the point farthest from the middle, then the farthest from that, and projects every point onto that direction to get the ends.",
+   "why": "The starting line for fitting, and the frame (start, direction, length) points are measured along.",
+   "change": "Returns {} when all points coincide - callers must check. Its keys are read by `fit_curve` and the tests."
+  },
+  "func bez": {
+   "hash": "43be3de75802",
+   "role": "A point on a cubic Bézier at parameter t.",
+   "how": "The Bernstein formula on four control points.",
+   "why": "Every curve calculation here uses it.",
+   "change": "Keep `bez_d` and `_newton`'s second derivative consistent with it."
+  },
+  "func bez_d": {
+   "hash": "b1ed4c1d3c74",
+   "role": "The curve's direction (derivative) at t.",
+   "how": "The derivative of the Bernstein formula.",
+   "why": "Gives the tangent that turns each point's offset as the curve bends.",
+   "change": "Not normalised - normalise before use; may be zero at a degenerate end."
+  },
+  "func arc_table": {
+   "hash": "db20e5d5909e",
+   "role": "A table of the curve's length so far at evenly spaced parameters.",
+   "how": "Samples `n` + 1 points and adds up the distances.",
+   "why": "Lets points keep their place by length, so they don't bunch where the handles pull.",
+   "change": "64 samples is plenty for editing; it runs every step, so don't raise it much."
+  },
+  "func arc_t": {
+   "hash": "9c22a306e6fd",
+   "role": "The parameter at a given fraction of the curve's length.",
+   "how": "Binary-searches the length table and interpolates between entries.",
+   "why": "Points bound by length need their parameter on the bent curve.",
+   "change": "The inverse of `arc_f`; both read the same table."
+  },
+  "func fit_curve": {
+   "hash": "f2c808da0646",
+   "role": "A cubic through a set of points: ends on the end points, handles solved so it passes as near every point as a cubic can.",
+   "how": "Orders the points along the line, spaces them by chord length, then four rounds of least squares for the handles with a Newton step refining each point's parameter; a light pull to the thirds keeps few points sound.",
+   "why": "Starting the curve through the points means the deform begins with nothing moved, even on a curved row.",
+   "change": "`lam` sets how hard the handles are held to the thirds; more rounds fit closer at more cost."
+  },
+  "func _newton": {
+   "hash": "db7470537001",
+   "role": "One Newton step towards the parameter of the curve's point nearest `p`.",
+   "how": "Uses the first and second derivatives of the distance; leaves t alone if the step is undefined.",
+   "why": "Refines sampled guesses cheaply in `fit_curve` and `nearest_t`.",
+   "change": "Callers clamp the result to 0-1."
+  },
+  "func face_centres": {
+   "hash": "f25ece5e5774",
+   "role": "The middles of the selected faces, each face once.",
+   "how": "Walks the selected triangles, skips faces already seen and averages each face's loop of points.",
+   "why": "Curve deform on faces runs the curve through their middles so whole faces travel together.",
+   "change": "Relies on the editor mesh's `tri_face` and `poly_loop`."
+  },
+  "func nearest_t": {
+   "hash": "2f22f0772dfa",
+   "role": "The parameter of the curve's point nearest `p`.",
+   "how": "Samples 33 points, then four Newton steps from the best.",
+   "why": "Binding needs each point's own place on the curve.",
+   "change": "More samples make a wildly bent curve safer; four steps are enough near the right spot."
+  },
+  "func arc_f": {
+   "hash": "44f9a30d6cf8",
+   "role": "The fraction of the curve's length at parameter t.",
+   "how": "Interpolates the length table.",
+   "why": "Stores each point's place by length when binding.",
+   "change": "The inverse of `arc_t`."
+  },
+  "func bind_points": {
+   "hash": "e32fab85810c",
+   "role": "Binds each point to the curve: its place by length, its offset from the curve there and the curve's direction there.",
+   "how": "For every original point: nearest parameter, length fraction, offset vector and normalised tangent.",
+   "why": "Each step rebuilds the points from these, so the result depends only on the curve - no drift while dragging.",
+   "change": "Returns the `crv_f`, `crv_r`, `crv_tan` keys `step` reads; keep them in step."
+  },
+  "func curve_snap": {
+   "hash": "3cea0fdcc261",
+   "role": "Where a point would go snapped: on the curve, as far along it by length as it was along the straight line.",
+   "how": "Measures the point along the line and samples the curve there by arc length.",
+   "why": "A line-based snap rule as a pure formula; `step` instead snaps by each point's bound fraction (`crv_f`), which also works for curved starting rows.",
+   "change": "Nothing calls it now - `step` snaps through `bind_points`' fractions. Remove it or use it, but keep `step` the one place snapping is decided."
+  },
+  "func curve_carry": {
+   "hash": "c99b3a3773a0",
+   "role": "Where a point would go carried: its place along the straight line, its offset turned with the curve there.",
+   "how": "Measures along the line, turns the offset from the line's direction to the curve's tangent and adds it to the curve's point.",
+   "why": "The line-based carry; tests use it to check the maths.",
+   "change": "Only test_mesh_curve.gd calls it - the editor uses `bind_points`. Change both if the rule changes."
+  },
+  "func _axis": {
+   "hash": "aa6a10caa85f",
+   "role": "The unit vector of axis 0, 1 or 2.",
+   "how": "Sets one component to 1.",
+   "why": "Axis locks are stored as indices.",
+   "change": "Indices match the editor's `axis` (-1: none)."
+  },
+  "func turn": {
+   "hash": "83296c4ebeba",
+   "role": "The shortest rotation taking one direction onto another.",
+   "how": "Rotates about their cross product by the angle between; half a turn about any perpendicular when opposite.",
+   "why": "Turns each point's offset as the curve's direction turns, so shapes bend rather than shear.",
+   "change": "Takes unit vectors."
+  },
+  "func faces_normal": {
+   "hash": "3551db653df9",
+   "role": "The selected faces' average normal, weighted by area.",
+   "how": "Adds each selected triangle's cross product; zero when none or they cancel.",
+   "why": "Flattening faces onto their own plane is what's expected when faces are picked; CurveTools uses it too.",
+   "change": "Returns ZERO as \"no answer\" - callers fall back to `fit_normal`."
+  },
+  "func fit_normal": {
+   "hash": "20096f897104",
+   "role": "The normal of the plane that best fits a set of points (least squares).",
+   "how": "Builds the covariance, finds its two largest axes by power iteration and takes their cross product.",
+   "why": "A cheap, robust best-fit plane without a full eigen solver.",
+   "change": "Points on one line give any plane through it; the seed vectors only matter for such cases."
+  },
+  "func _power": {
+   "hash": "d33bb86166e5",
+   "role": "The largest axis of a symmetric 3×3 matrix (power iteration).",
+   "how": "Multiplies and normalises 64 times; zero if the matrix kills the vector.",
+   "why": "All `fit_normal` needs.",
+   "change": "64 rounds is plenty for editing precision."
+  },
+  "func step": {
+   "hash": "a9b778c036f2",
+   "role": "Works out the running transform for the mouse: Curve deform's points from the curve, or Flatten's points pressed towards the plane.",
+   "how": "Curve: points back where they were until the curve changes, then each at its bound place by length - on the curve if snapped, else plus its turned offset - blended by its weight; draws the curve. Flatten: strength from the mouse or digit, each point moved along the normal by that share.",
+   "why": "Called by the editor's `_xf_update`, which then applies symmetry and refreshes the mesh.",
+   "change": "`w` are the proportional weights - always blend by them. Rebinds if the proportional radius changes the point set."
+  },
+  "func hover": {
+   "hash": "92da60b6be81",
+   "role": "Mouse motion during Curve deform: lights the point under the mouse, or moves the one being dragged.",
+   "how": "Not dragging: picks and redraws if the lit one changed, and says it's handled. Dragging: moves it and lets the editor work the step out.",
+   "why": "Moving the mouse alone mustn't recompute the mesh.",
+   "change": "Returns false for Flatten so the editor uses the mouse as usual."
+  },
+  "func mouse_button": {
+   "hash": "f1e2491de2ff",
+   "role": "Left button during Curve deform: a press on an end or handle starts dragging it; release ends the drag.",
+   "how": "Records the mouse and the curve at the press; always takes the left button so clicks don't confirm the transform.",
+   "why": "With the curve, a click means grabbing, not confirming - Enter keeps.",
+   "change": "Flatten and other buttons fall through to the editor."
+  },
+  "func pick": {
+   "hash": "2912564da0b7",
+   "role": "The end or handle (0-3) nearest the mouse on screen, within `HANDLE_PX`.",
+   "how": "Projects each control point; the ends are tried first so an end under its handle can be grabbed.",
+   "why": "Handles start on top of their ends; without the order the ends couldn't be grabbed.",
+   "change": "Points behind the camera are skipped."
+  },
+  "func drag_to": {
+   "hash": "8a40b0a637ec",
+   "role": "Moves a control point with the mouse: across the view plane, or along the locked axis; an end carries its handle.",
+   "how": "Measures the mouse's move from the press in 3D, turns it into the part's space and adds it to the point as it was at the press.",
+   "why": "Measuring from the press avoids drift; ends carrying handles keep the curve's shape at that end.",
+   "change": "Works in the part's space - keep the `g.basis.inverse()`."
+  },
+  "func set_curve": {
+   "hash": "877369cd5038",
+   "role": "Sets the curve's control points directly and recomputes.",
+   "how": "Stores them in `xf` and calls the editor's update.",
+   "why": "For tests and typed values.",
+   "change": "Points are in the part's space."
+  },
+  "func reset_curve": {
+   "hash": "92b2d1afa1b0",
+   "role": "Puts the curve back as it started, and so the points back too.",
+   "how": "Sets a copy of `crv_start`.",
+   "why": "A way back without cancelling the whole tool.",
+   "change": "Relies on `step` treating the start curve as \"nothing moved\"."
+  },
+  "func set_snap": {
+   "hash": "3c87bcb80f46",
+   "role": "Turns snapping onto the curve on or off; the open curve follows.",
+   "how": "Stores the meta, updates the button, updates `xf` and recomputes.",
+   "why": "Lets you switch between a snapped row and a bent area while dragging.",
+   "change": "The doc comment above it is partly Flatten's plane's (it belongs to `set_plane`)."
+  },
+  "func set_plane": {
+   "hash": "639c15bde404",
+   "role": "Picks Flatten's plane: the best fit (-1) or the part's X / Y / Z axis plane.",
+   "how": "Sets the editor's `axis`, clears its `dir` and recomputes.",
+   "why": "The bar's plane buttons call it.",
+   "change": "Axis indices: 0 X, 1 Y, 2 Z."
+  },
+  "func _build_bar": {
+   "hash": "a506bdf60500",
+   "role": "Builds the small bar at the top of the view: Flatten's plane buttons, Curve deform's reset and snap, Keep and Cancel.",
+   "how": "Editor-styled buttons in a centred panel added to the view; the plane buttons toggle.",
+   "why": "Mouse users get every option without remembering keys.",
+   "change": "`_process` shows the right buttons per tool; keep the button lists' order (fit, X, Y, Z / reset, snap)."
+  },
+  "func _process": {
+   "hash": "ea607efe231f",
+   "role": "Keeps the bar in step with the running tool and clears the curve when Curve deform ends.",
+   "how": "Rebuilds a bar made by older code, shows the bar and the right buttons when the tool changes, clears the view's curve, lights the chosen plane.",
+   "why": "The editor's transform may end anywhere (Enter, Esc, mode change); polling the kind catches every way.",
+   "change": "Cheap when nothing changes - keep the `_shown` check. The rebuild check is for hot reload."
+  }
+ }
+}

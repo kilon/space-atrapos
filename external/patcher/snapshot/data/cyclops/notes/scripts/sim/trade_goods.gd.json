@@ -1,0 +1,21 @@
+{
+ "file": {
+  "role": "The market's 126 extra trade goods: their names, prices, descriptions and categories, which economies make and use them, and their little icons. Items merges `GOODS` into its item list, Galaxy adds them to its commodities and sets production from `MAKES`/`USES`, TradeRoutes and the market use `CATEGORIES` as tabs.",
+  "principles": "- Generated: tools/trade_goods.py writes this whole file from its tables, so it stays consistent (ten categories of fourteen, the originals first).\n- Pure data plus one drawing function: nothing here runs per frame except icon drawing in menus.\n- Icons are drawn with vector shapes from each good's `shape` and two colours - no image files to load.",
+  "change": "- Don't edit by hand: change the tables (and `draw_icon`'s template) in tools/trade_goods.py and run it again, or your edits are overwritten.\n- Ids are saved in players' cargo; renaming one loses it from old saves.\n- A new icon shape needs a branch in `draw_icon`, written in the generator."
+ },
+ "blocks": {
+  "const GOODS": {
+   "hash": "89579a21e93d",
+   "role": "The goods themselves (`GOODS`: name, kind \"cargo\", value, category, description and icon shape and colours), the market's tabs in order (`CATEGORIES`), and which economies' stations make (`MAKES`) and use (`USES`) each good.",
+   "change": "Edit tools/trade_goods.py, not this file. Values are base prices in drachmas; Galaxy scales them by supply. Stamina treats the first category (food and drink) as edible, so keep food first."
+  },
+  "func draw_icon": {
+   "hash": "dc662fcf0838",
+   "role": "Draws a trade good's icon into a rectangle - the picture beside its name in the market and cargo lists.",
+   "how": "Looks up the good's `shape` and colours and draws that shape from polygons, circles, arcs and lines scaled to the rectangle; `dim` draws it at 35% opacity. Unknown shapes get a plain square.",
+   "why": "Code-drawn icons need no art files and stay sharp at any size; Items.draw_icon hands every trade good to it.",
+   "change": "Coordinates are fractions of the half size, from -1 to 1 round the centre. Add a shape in tools/trade_goods.py's template (this function is generated too) and use it in its table. Items bakes icons into cached textures, so keep it light."
+  }
+ }
+}

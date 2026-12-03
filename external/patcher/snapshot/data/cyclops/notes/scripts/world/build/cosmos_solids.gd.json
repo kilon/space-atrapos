@@ -1,0 +1,173 @@
+{
+ "file": {
+  "role": "The solid geometry of places you walk through - a town's buildings (CosmosTown) and structures you build (CosmosStructure) both extend it. It answers the questions movement asks: what floor is under me, how far out of a wall must I be pushed, am I indoors, where does the camera's or the ship's line first hit something. CosmosBuilds asks it for walkers, the ship and the camera.",
+  "principles": "- No physics bodies: plain blocks - AABBs (the fast, common case) or Prisms (a convex outline with a foot and a possibly sloped top) - in the node's own frame, y up.\n- A grid of `GRID`-metre cells lists the blocks in each cell, so every query looks only at a handful.\n- The same blocks are floors, walls and obstacles: anything within `STEP` above your feet is walked onto, higher is a wall.\n- Built off the main thread by the subclasses (`merge_boxes`, `grid_of` are static for that).",
+  "change": "- `STEP` (stair height), `BODY_H` (body height) and `GRID` are the knobs; the grid is also CosmosTown's cell size, so change both together.\n- A new block shape needs `floor_top`, `push`, `covered`, `push_ball` and `ray_hit` to know it.\n- Queries take local positions; convert with `to_local` / the basis inverse as `cam_hit` does.\n- See solids in the live Solids editor (solids_edit.gd); walk a town to test."
+ },
+ "blocks": {
+  "const STEP": {
+   "hash": "eaed29795c68",
+   "role": "Movement sizes: `STEP` the highest ledge a walker steps up onto (higher is a wall), `GRID` the grid's cell size, `BODY_H` a walker's height for wall tests.",
+   "change": "Raising `STEP` lets walkers climb higher kerbs but also walk onto low walls. `GRID` must match CosmosTown's cell (8 m) and the grid already built - rebuild after changing it."
+  },
+  "var _solids": {
+   "hash": "05a0a580be32",
+   "role": "The blocks (local AABBs and Prisms), the grid of block indices per cell, and `ground`, the floor where there's no block (a town's levelled ground; -INF for the planet's own).",
+   "change": "The subclasses set `_solids` and `_grid` together when their build finishes (solids_edit.gd too); the grid's indices point into `_solids`, so never change one without the other."
+  },
+  "class Prism": {
+   "hash": "c1ab1167f356",
+   "role": "A convex block that isn't an axis-aligned box: a turned wall, a triangle of floor, a spiral stair's step; its top may slope (a roof, a ramp).",
+   "how": "Keeps the outline (x, z) with outward edge normals, foot and top heights, optional top planes (lowest or highest of them by `mode`) and a bounding rect for quick rejection.",
+   "why": "AABBs can't follow rotated or sloped parts; prisms keep walls and roofs solid where they really are.",
+   "change": "Made by BuildKit and solids_edit.gd; the outline must be convex - concave shapes need splitting into several prisms."
+  },
+  "Prism.func _init": {
+   "hash": "cf2e2971c9d6",
+   "role": "Sets up a prism from its outline, heights and optional top planes.",
+   "how": "Orders the outline counter-clockwise, works out each edge's outward normal (checked against the centre) and the bounding rect.",
+   "why": "Every inside/outside test relies on outward normals; any winding the caller passes works.",
+   "change": "Pass at least three points; a degenerate edge gives a zero normal."
+  },
+  "Prism.func _reversed": {
+   "hash": "1b6c3d6ff801",
+   "role": "Reverses an outline's order.",
+   "how": "Copies the points backwards.",
+   "why": "Used to fix clockwise outlines in `_init`.",
+   "change": "Static helper; only `_init` needs it."
+  },
+  "Prism.func depth": {
+   "hash": "0cfd6ef6ceb9",
+   "role": "Says how deep a point is inside the outline (positive inside, negative outside).",
+   "how": "The least distance in past any edge, from the edge normals.",
+   "why": "`has`, the push-out and the nearest-edge choice all use it.",
+   "change": "Only correct for convex outlines."
+  },
+  "Prism.func has": {
+   "hash": "1b0642ae0e3c",
+   "role": "Says whether a ground point is within the outline.",
+   "how": "Depth zero or more.",
+   "why": "Floors and covering tests ask it after the rect check.",
+   "change": "Edges count as inside."
+  },
+  "Prism.func top_at": {
+   "hash": "cfef0ab9775d",
+   "role": "Gives the top's height at a point: flat, or the lowest (hip roof) or highest (valley) of its planes, kept between foot and top.",
+   "how": "Evaluates each plane's a x + b z + c and takes the min or max by `mode`.",
+   "why": "Lets roofs and ramps be walked on at their real height.",
+   "change": "Planes are in the solid's local frame; mode 1 is min, 2 max (0 behaves as min)."
+  },
+  "Prism.func nearest": {
+   "hash": "28897e20aaaf",
+   "role": "Gives the nearest point of the outline to a ground point (the point itself when inside).",
+   "how": "Projects onto each edge segment and keeps the closest.",
+   "why": "Push-out from outside needs the closest edge point; sloped tops are measured there.",
+   "change": "O(edges) - prisms are small, so fine."
+  },
+  "Prism.func aabb": {
+   "hash": "08c26740446d",
+   "role": "Gives the prism's bounding box.",
+   "how": "The rect with the foot and top heights.",
+   "why": "The grid and `push_ball` use boxes.",
+   "change": "A sloped top counts as its full height."
+  },
+  "Prism.func ray": {
+   "hash": "237c6331faa0",
+   "role": "Says where a ray first enters the prism, or INF.",
+   "how": "Clips the ray between the foot and top heights, then against each edge's half-plane, keeping the entering and leaving distances.",
+   "why": "The camera's line must stop at turned walls and roofs, not their boxes.",
+   "change": "The sloped top is treated as its highest, so the camera stops a little early over roofs."
+  },
+  "func merge_boxes": {
+   "hash": "df801f1c60be",
+   "role": "Joins boxes lying end to end into fewer, longer ones: a wall's pieces into one block.",
+   "how": "For each axis (x, z, then y) groups boxes sharing the same extent on the other two axes (to 2 cm), sorts each group along the axis and merges neighbours within `gap`. Prisms pass through untouched.",
+   "why": "Fewer blocks per cell make every movement and camera query cheaper.",
+   "change": "A large `gap` can close doorways - structures use 0.05. Static: safe on a worker."
+  },
+  "func grid_of": {
+   "hash": "33167725f859",
+   "role": "Builds the grid: each cell's list of the blocks touching it.",
+   "how": "Adds each block's index to every cell its box (grown by 1 m) overlaps.",
+   "why": "The margin means a body near a cell's edge still sees blocks just over it.",
+   "change": "Static and run on workers by the builders; cell size is `GRID`."
+  },
+  "func _cell": {
+   "hash": "bce49f39d28b",
+   "role": "Gives the block indices in the cell under a local point.",
+   "how": "Floors the x and z by `GRID` and looks up the grid.",
+   "why": "Every query starts here, so each looks at a handful of blocks.",
+   "change": "Returns an empty array outside the built area."
+  },
+  "func floor_top": {
+   "hash": "ac4cb569defc",
+   "role": "Gives the floor height under a walker: the highest block top not more than `STEP` above their feet, or `ground`.",
+   "how": "Checks each block in the cell for the point inside it, takes its top (a prism's at the point) and keeps the best within a step.",
+   "why": "This is what lets you walk up stairs and onto roofs without physics.",
+   "change": "Local positions. A block higher than `STEP` above the feet is ignored here and handled as a wall by `push`."
+  },
+  "func push": {
+   "hash": "80b0345836bd",
+   "role": "Says how far to move a walker (feet at `p`, radius `r`) out of the walls around them, along the ground.",
+   "how": "For each box at body height, finds the overlap on each side and pushes out the shortest way; prisms go through `_push_prism`. Pushes add up so corners resolve.",
+   "why": "Walls stop walkers with no physics engine: cheap and predictable.",
+   "change": "Blocks within `STEP` of the feet are floors, not walls. A fast walker could tunnel through thin walls - keep walls thicker than one frame's move."
+  },
+  "func _push_prism": {
+   "hash": "0c964bade61b",
+   "role": "The push out of one prism.",
+   "how": "Skips if above the body or out of reach, or if its top where you'd meet it is within a step (walked onto); inside, out across the nearest edge; outside but within `r`, away from the nearest outline point.",
+   "why": "Turned walls and sloped roofs must push as they really are.",
+   "change": "Keep the step test, or ramps and low roofs become walls."
+  },
+  "func indoors": {
+   "hash": "b809a65c509e",
+   "role": "Says whether a point is under a roof or an upper floor.",
+   "how": "A block's foot between 1.9 and 6 m above the point.",
+   "why": "Weather, light and sound can change indoors (CosmosBuilds asks).",
+   "change": "The heights skip lintels and open wall tops; adjust for taller rooms."
+  },
+  "func covered": {
+   "hash": "22bfbee8f7ab",
+   "role": "Says whether a block's foot hangs over a point between two heights.",
+   "how": "Checks each block in the cell for the point inside it and its foot height in range.",
+   "why": "Separates real cover from the open top of a wall.",
+   "change": "Box edges count as outside here (strict), unlike floors."
+  },
+  "func push_ball": {
+   "hash": "2d1cd001d169",
+   "role": "Says how far to move a ball (the ship) out of the blocks.",
+   "how": "Clamps the centre to each box (prisms as their boxes) and pushes along the gap if within `r`, or out the nearest face if inside.",
+   "why": "The ship mustn't fly into buildings; boxes are close enough for it.",
+   "change": "Prisms are treated as their bounding boxes - turned walls are fatter for the ship."
+  },
+  "func is_built": {
+   "hash": "9be369e86885",
+   "role": "Says whether the solids are ready.",
+   "how": "True when there are blocks.",
+   "why": "Queries before the build finishes would see nothing.",
+   "change": "A place with no solids at all also reads as not built."
+  },
+  "func cam_hit": {
+   "hash": "e076b4ebc5fd",
+   "role": "Where the camera's line first meets a block, for Cosmos's camera-clearing.",
+   "how": "Converts the world ray to local and asks `ray_hit`.",
+   "why": "Keeps the camera from clipping through walls and roofs.",
+   "change": "Assumes no scale on the node (the direction isn't renormalised)."
+  },
+  "func ray_hit": {
+   "hash": "7950eb5bb11c",
+   "role": "Finds a local ray's first block: [distance, its index].",
+   "how": "Samples points every half cell along the ray (at most 40), tests each new block in those cells with `_ray_box` or `Prism.ray`, and keeps the nearest.",
+   "why": "Looking only in cells along the ray keeps it cheap in big towns.",
+   "change": "Rays longer than about 160 m only check their first 40 samples; half-cell steps can miss a cell clipped at a corner (the 1 m grid margin mostly covers it)."
+  },
+  "func _ray_box": {
+   "hash": "ec6ce0913383",
+   "role": "Where a ray enters a box, or INF.",
+   "how": "The slab method: clip the ray between each axis's two planes.",
+   "why": "Used here, by BuildPlan and the Solids editor.",
+   "change": "Starting inside gives INF (t0 is 0), so a camera inside a block isn't stopped."
+  }
+ }
+}

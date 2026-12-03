@@ -1,0 +1,166 @@
+{
+ "file": {
+  "role": "The face on a comms screen: a person with a dinosaur head in their empire's dress (Minoans: a traced head picture instead), the same person every time for the same seed. Used by the comms window (comms.gd) and the station menu's dockmaster, liaison and mission givers.",
+  "principles": "- Deterministic: everything is picked from the seed string, so a mission giver looks the same every visit.\n- Painted once, shown many times: each person is baked off screen into a backdrop, four head frames and a front layer, then drawn as textures that bob and blink.\n- Drawn in a 200 x 240 design space, scaled to the control's size.",
+  "change": "- New species: add it to `SPECIES`, its proportions and features in `_head`, a name in `species_name`.\n- New empire dress: a case in `_body` and in `_accessory`, colours there too.\n- The random draws' order matters: the bake's blink phase assumes the eye's random number is the third; add new draws after it.\n- See it in the station menu or comms; tests/test_gui.gd and test_ionia.gd check setup and names."
+ },
+ "blocks": {
+  "const SPECIES": {
+   "hash": "17fff12b1706",
+   "role": "The pools to pick from: dinosaur `SPECIES`, `SKINS` colours, `FIRST` names, and `EMPIRE_TITLES` (empire id -> adjective).",
+   "change": "Picks are `randi() % size`, so adding entries changes who everyone is - existing faces shift. `EMPIRE_TITLES` is not read anywhere."
+  },
+  "var seed_text": {
+   "hash": "37d5548f5a1f",
+   "role": "Who this portrait is: the seed, empire, species and name (set by `setup`), its random generator, and `_t`, the time driving breathing and bobbing.",
+   "change": "Set them through `setup`, which reseeds and picks; writing them directly skips the picks."
+  },
+  "const MINOAN": {
+   "hash": "ec74f9983fd5",
+   "role": "The Minoan faces: the traced portrait kinds (`MINOAN`), which ones are women, and the name pools for each.",
+   "change": "A new traced Minoan face needs a ProcArt picture `npc_minoan_<kind>_portrait`, an entry here and a name in `species_name`."
+  },
+  "var _minoan_tex": {
+   "hash": "057de63aa19b",
+   "role": "The traced picture shown for a Minoan, or null for a painted dinosaur.",
+   "change": "Set by `setup`; its presence is what switches `_draw` and `species_name` to the Minoan path."
+  },
+  "const ANDROID_NAMES": {
+   "hash": "6bf54d1b5352",
+   "role": "Names for Minoan androids (the rifle, bow and labrys ones share a face).",
+   "change": "Picked by the seed like the others; adding names reshuffles which android gets which."
+  },
+  "func setup": {
+   "hash": "75593581ff17",
+   "role": "Decides who this is: species, name and look, from the seed and empire (or the given species and name).",
+   "how": "Seeds the generator with the seed's hash; Minoans (when the traced art exists) pick a traced face and a name from the matching pool, others a dinosaur species and a first name.",
+   "why": "Same seed, same person: callers pass a stable seed such as the station name plus a role.",
+   "change": "Returns self so callers can chain it. Keep the pick order, or every existing character changes face."
+  },
+  "func _ready": {
+   "hash": "c9ffd368b64b",
+   "role": "Makes sure a portrait added without `setup` still has a person, and sets how it's drawn.",
+   "how": "Calls `setup` with the defaults if no name yet; clips contents and turns on mipmapped filtering.",
+   "why": "The baked pictures are shown smaller than they were painted; mipmaps keep them from shimmering.",
+   "change": "Keep `setup` callable before `_ready` - callers set up portraits before adding them."
+  },
+  "var _redraw_t": {
+   "hash": "282df597279e",
+   "role": "The countdown to the next redraw.",
+   "change": "Paces redraws by time; see `_process`."
+  },
+  "func _process": {
+   "hash": "7437f3fd4f75",
+   "role": "Animates the portrait: advances time and redraws 30 times a second.",
+   "how": "Adds delta to `_t` and queues a redraw when the countdown runs out; off-screen bake copies never redraw.",
+   "why": "A missions board shows nine portraits; 30 redraws a second is smooth enough without redrawing every frame.",
+   "change": "Raise the rate only if the baked path stays cheap; the bake copies have processing switched off anyway."
+  },
+  "var bake_layer": {
+   "hash": "7ac261463e84",
+   "role": "Which layer an off-screen bake copy paints (\"back\", \"head\", \"front\"; \"\" for a normal portrait), and the jaw opening and blink a head frame is painted with.",
+   "change": "Only `_bake` sets these on its copies."
+  },
+  "const BAKE_OPENS": {
+   "hash": "e4c7f6eaed95",
+   "role": "The three jaw openings baked as head frames; `_head_frame` picks the nearest to the breathing.",
+   "change": "Keep three, in order, matching the thresholds in `_head_frame` (3.25, 4.75); more frames means changing both and the slice in `_bake`."
+  },
+  "var _bakes": {
+   "hash": "856e4e27f088",
+   "role": "The baked pictures of every person seen this session, shared by all portraits: key -> {back, heads, front, phase}; {} while baking, `failed` without a renderer.",
+   "change": "Static, so a person baked once is reused by every screen. Clear it if you change how faces are painted while the game runs."
+  },
+  "func _bake_key": {
+   "hash": "27f9aa0189dd",
+   "role": "Names a person in the bake store.",
+   "how": "Joins seed, empire and species.",
+   "why": "Two portraits of the same person share one bake.",
+   "change": "If the look starts depending on anything else (the name, a mood), add it here or people will share wrong pictures."
+  },
+  "func _baked": {
+   "hash": "e2c3df0c4ee5",
+   "role": "This person's baked pictures, or {} if not ready.",
+   "how": "Looks up the key and accepts only a complete entry.",
+   "why": "A bake in progress or failed must fall back to live painting.",
+   "change": "Ready means the entry has `back`; keep `_bake` writing all keys at once."
+  },
+  "func _head_frame": {
+   "hash": "e47071271e81",
+   "role": "Which baked head frame to show now: one of three jaw openings, or the blink.",
+   "how": "Blinks for a moment every four seconds (offset by the person's phase); otherwise follows the same breathing sine as live painting.",
+   "why": "Four frames are enough to look like the live breathing and blinking, at the cost of a texture draw.",
+   "change": "Keep the timings equal to the live ones in `_head`, or a person changes rhythm once baked."
+  },
+  "func _request_bake": {
+   "hash": "a15307ca59f6",
+   "role": "Starts baking this person, once.",
+   "how": "Marks the key as baking and calls `_bake`; clears the store if it has grown past 64 people.",
+   "why": "Without it every portrait would paint dozens of gradient polygons every redraw.",
+   "change": "The 64 limit bounds memory over a long session; raise it if many faces are re-baked."
+  },
+  "func _bake": {
+   "hash": "e381c54c58e5",
+   "role": "Paints a person into textures off screen: backdrop and body, the head at three jaw openings plus a blink, and the front scanlines and frame.",
+   "how": "Makes a SubViewport with a bake copy of the portrait per layer, waits two drawn frames, reads each image back, makes mipmapped textures and stores them with the blink phase.",
+   "why": "Painting costs milliseconds; drawing six textures costs almost nothing. Headless runs have no images, so the bake is marked failed and portraits stay painted live.",
+   "change": "Static and awaiting, so it outlives the portrait that asked. The phase replays the draw's random numbers: keep it in step with `_draw` and `_head`."
+  },
+  "func _portrait_texture": {
+   "hash": "3c6c2d40573d",
+   "role": "The traced picture of a Minoan face, from ProcArt.",
+   "how": "Finds the ProcArt autoload and asks for `npc_minoan_<kind>_portrait`.",
+   "why": "Static so `setup` can test whether the art exists before choosing the Minoan path.",
+   "change": "If the picture's name changes in ProcArt, change it here."
+  },
+  "func species_name": {
+   "hash": "656862d249e4",
+   "role": "What this person is, in words, for the line beside the portrait.",
+   "how": "Minoan kinds by name; dinosaurs by a fixed table (some use their family's name).",
+   "why": "Comms and the station menu show it next to the person's name.",
+   "change": "Every entry of `SPECIES` must be in the table, or this errors."
+  },
+  "func _draw": {
+   "hash": "f0553df9f168",
+   "role": "Draws the portrait: the baked textures if ready, else paints it live; bake copies paint only their layer.",
+   "how": "Scales the 200 x 240 design to fit, then either draws back, the bobbing head frame and front, or paints the backdrop and body, the neck and head with accessory, and the scanlines and frame.",
+   "why": "One function serves both the normal portrait and the baking copies, so baked and live look identical.",
+   "change": "Keep the random draws (skin, eye, then the head's phase) in this order. Live-only touches (the moving scanline) go under `live`, not into the baked layers."
+  },
+  "func _rect": {
+   "hash": "1adccea90e0d",
+   "role": "A rectangle as a polygon, for the gradient fill.",
+   "how": "Four corners in order.",
+   "why": "Paint.gpoly takes polygons, not rects.",
+   "change": "Only the backdrop uses it."
+  },
+  "func _body": {
+   "hash": "3f5ada603396",
+   "role": "The shoulders in the empire's dress, with an emblem detail.",
+   "how": "Picks cloth and trim colours per empire, fills the shoulders with a gradient, adds a collar line and an empire detail (owl brooch, red cloak, labrys...).",
+   "why": "The empire reads at a glance from the clothes.",
+   "change": "A new empire needs cases in both matches here; without them it gets the Sea Peoples' crossed straps (as Cycladic and Independent now do)."
+  },
+  "func _head": {
+   "hash": "374fd69d0195",
+   "role": "Paints the dinosaur head: frill or crest, skull, breathing jaw, teeth or beak, eye with blink, spots and the species' features.",
+   "how": "One snout-skull-jaw build stretched by per-species length and height; `p` maps design points around the head's centre. Baked head frames use the fixed jaw and blink.",
+   "why": "One shared shape with per-species touches keeps nine species in one function.",
+   "change": "Proportions are in the first match, features in the last. The eye's `rng.randf()` must stay the first random number drawn here (the bake replays it)."
+  },
+  "func _accessory": {
+   "hash": "25ec5525f1c0",
+   "role": "The empire's headwear: olive wreath, horsehair crest, earring and flower, boar-tusk band, or a feather crown.",
+   "how": "Drawn around the top of the head, moved up for the long-necked sauropod.",
+   "why": "A second empire cue beside the dress.",
+   "change": "Ionia, the Cyclades and Independents fall to the Sea Peoples' feather crown; give them their own case if that is wrong."
+  },
+  "func _draw_minoan": {
+   "hash": "fc16b2e44e5e",
+   "role": "Draws a Minoan: the traced head picture on a comms backdrop in Minoan colours.",
+   "how": "Dark backdrop with rings and lines, the picture fitted to the bottom and bobbing, a moving scanline and a frame.",
+   "why": "Minoans have traced portraits from the reference sheets, so they are shown rather than painted.",
+   "change": "Not baked: it's only a texture and a few lines already."
+  }
+ }
+}

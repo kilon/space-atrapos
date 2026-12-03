@@ -1,0 +1,28 @@
+{
+ "file": {
+  "role": "Builds the ship's equipment screen: an EquipDoll with each area's slots (hardpoints, nose, hull, bay, thrusters) round a picture of the ship. Left over from the Automaton's inventory page; nothing calls it now - kept for a ship-side screen.",
+  "principles": "- The rules live elsewhere (Shipyard, Hardpoints, Gear); this file only lays slots out and wires drag and drop to them.\n- Callers pass callables for fitting and for module input, so the screen owns no game state.",
+  "change": "- Slot positions are `SHIP_PLACES`; slot sizes are the 44/34/28 px numbers.\n- It still takes a 2D `Node2D` ship with a `sprite`; a 3D screen would pass a picture another way.\n- Check it has a caller (grep `ship_doll`) before investing in it."
+ },
+ "blocks": {
+  "const SHIP_PLACES": {
+   "hash": "c3d735f1f6e3",
+   "role": "Where each area's group of slots sits on the doll and which spot on the ship it points at: [place on the doll, anchor on the ship, laid out vertically?], all as 0..1 fractions.",
+   "change": "Keys must match Shipyard.AREAS; a new area needs an entry here or `ship_doll` fails on it."
+  },
+  "func ship_doll": {
+   "hash": "4c3273f7ceb2",
+   "role": "Makes the equipment doll for the player's ship.",
+   "how": "For each Shipyard area it makes a slot per fitted module or item (with tooltip and input), fills up to the area's capacity with free slots that accept matching gear from the hold, and adds the group at its place. The wings area is the hardpoints, built by `_hardpoint_slots`.",
+   "why": "Free slots carry `accepts` and `on_drop` closures, so the doll itself needs no knowledge of the rules.",
+   "change": "Tooltip text and slot sizes are here; what fits where is Shipyard.area_of and Gear.side."
+  },
+  "func _hardpoint_slots": {
+   "hash": "0c43c30b81c8",
+   "role": "The slots for the ship's hardpoints: a weapon in each fitted one, or a free slot taking weapons of its size.",
+   "how": "Reads the class's hardpoint layout and the fitted weapons; fitted slots can be dragged to the toolbar or right-clicked out to the hold, free slots accept weapons that `Hardpoints.fits` the size. Slots shrink as their number grows.",
+   "why": "Hardpoints are sized, so they need their own checks rather than the area capacity used elsewhere.",
+   "change": "The 6 / 12 thresholds set when slots shrink; log messages go through GameLog."
+  }
+ }
+}

@@ -1,0 +1,127 @@
+{
+ "file": {
+  "role": "The 2D game's navigation beacon by each system's star: scanned with a right-click, it charts the system (Galaxy.chart_system) and comes alive with a green ring and scanning waves. Nothing in the 3D game creates one now - the comments' Main is the 2D game's - so it stands as the reference design for a 3D beacon; only ProbeScanner still looks for its group.",
+  "principles": "- Drawn entirely in code with `_draw` calls, the art one sprite (data/sprites/nav_beacon.png).\n- No state per wave: each wave's direction and spread come from its number as a seed, so waves can be recomputed any frame.\n- Expensive pieces are shared statics (noise, glow); off-screen beacons stop redrawing.",
+  "change": "- Timings and sizes are the constants at the top (`SLOW` stretches every wave timing at once).\n- The trails' look is shaders/nav_trail.gdshader; the vertex colour and UVs passed in `_draw_trails` are its inputs.\n- To bring it to 3D, port the idea, not the node: it is a Node2D in map pixels."
+ },
+ "blocks": {
+  "const SIZE": {
+   "hash": "bee25a6dc153",
+   "role": "The beacon's measures and timings: picture size and hit radius, scan time and range, the charting pulse, and the scanning waves' interval, reach, life and trail segments.",
+   "change": "`WAVE_TIME` and `FOAM_TIME` scale with `SLOW`; the shader gets them in `_ready`, so change them here, not in the shader."
+  },
+  "var sys_id": {
+   "hash": "c4eb0bbd4c10",
+   "role": "Its state: the system it charts, the sprite, its clock, the charting pulse's age, the scan progress and scanning ship (set from outside), and the two effect layers.",
+   "change": "`scan` and `scanner` were set by the 2D game's Main; a new owner must set them for the scan visuals to show."
+  },
+  "func place": {
+   "hash": "ac5271849c3a",
+   "role": "Where a system's beacon stands: by the star at a fixed angle of its own.",
+   "how": "Hashes the system id into an angle and puts it 650 units beyond the star's radius.",
+   "why": "Same place every visit without saving anything.",
+   "change": "Map units (2D pixels); a 3D port would need the 10 m-a-unit scale."
+  },
+  "func _ready": {
+   "hash": "c73293afc158",
+   "role": "Builds the beacon's layers: the nebula trail layer with its shader, the additive layer for wave fronts, and an on-screen enabler.",
+   "how": "Configures the trail ShaderMaterial with noise and timings, gives the fronts an additive CanvasItemMaterial, and adds a VisibleOnScreenEnabler2D covering the pulse's reach.",
+   "why": "Separate layers let the fronts glow (additive) above the trails without a shader of their own.",
+   "change": "Shader parameter names must match nav_trail.gdshader."
+  },
+  "func charted": {
+   "hash": "40e17ded7b55",
+   "role": "Whether this beacon's system has been charted.",
+   "how": "Looks the system up in Galaxy.charted.",
+   "why": "The colour, label and animations all switch on it.",
+   "change": "Galaxy owns charting; never keep a copy here."
+  },
+  "func pulse": {
+   "hash": "1961255c7832",
+   "role": "Starts the light pulse that sweeps out when the system is charted.",
+   "how": "Resets `_pulse` to zero; `_process` ages it.",
+   "why": "Gives the moment of charting a visible payoff.",
+   "change": "Call it right after Galaxy.chart_system; `PULSE_TIME` sets its length."
+  },
+  "func _process": {
+   "hash": "7f3ad08a659c",
+   "role": "Advances the clock and asks for redraws only when something is moving.",
+   "how": "Ages the pulse, then redraws while pulsing, being scanned or when UI.redraw_due says it's time; the wave layers show only once charted.",
+   "why": "Redrawing every frame would cost a lot of vector drawing; UI.redraw_due paces it.",
+   "change": "Anything new that animates must trigger a redraw here."
+  },
+  "func _color": {
+   "hash": "2c14c69d0781",
+   "role": "The beacon's colour: green once charted, amber before.",
+   "how": "Picks one of two fixed colours by `charted`.",
+   "why": "Every part reads it, so the whole beacon changes at once.",
+   "change": "Change the two colours here only; `_draw_scan` uses its own amber."
+  },
+  "func _draw": {
+   "hash": "5bf793ccf509",
+   "role": "Draws the beacon: glow, turning sprite, scan effects, the charted ring with ticks and brackets, the pulse rings and the label.",
+   "how": "Uses a 0..1 heartbeat from the clock to breathe sizes and alphas; the label text and height change with the state.",
+   "why": "Code-drawn rings stay sharp at any zoom and cost no textures.",
+   "change": "Text uses Settings.fs so it scales with the font setting; keep sizes at or above the 14 px minimum."
+  },
+  "func _draw_scan": {
+   "hash": "3c1b255fe9e5",
+   "role": "Draws a scan in progress: the beam from the ship, a sweeping scan line, the filling progress ring and closing corner brackets.",
+   "how": "Everything is driven by the clock and `scan` (0..1).",
+   "why": "Shows the player how far the scan has got and where it comes from.",
+   "change": "Needs `scanner` set to draw the beam; the ring fills from the top."
+  },
+  "func _wave": {
+   "hash": "19cb331028c2",
+   "role": "Gives wave number k its direction, spread and seed.",
+   "how": "Seeds a generator from the system and the wave number.",
+   "why": "No list of waves is kept - any wave can be recomputed when drawing.",
+   "change": "Changing the seed formula changes every beacon's pattern."
+  },
+  "func _waves_alive": {
+   "hash": "2940be88dd31",
+   "role": "Lists the waves still visible now, with their ages.",
+   "how": "Works back from the current wave number over as many intervals as a wave plus its trail lasts.",
+   "why": "Bounded work per frame however long the game runs.",
+   "change": "Depends on `WAVE_EVERY`, `WAVE_TIME` and `FOAM_TIME`; keep the loop bound in step if lifetimes grow."
+  },
+  "func _draw_waves": {
+   "hash": "8b410b54d750",
+   "role": "Draws each live wave's front: a widening, fading arc with cyan and violet fringes.",
+   "how": "Stacks wide faint arcs under narrow bright ones on the additive layer.",
+   "why": "Layered arcs on an additive layer fake a glow without a shader.",
+   "change": "Fronts end at `WAVE_TIME`; their trails are `_draw_trails`."
+  },
+  "func _draw_trails": {
+   "hash": "da05d25787ae",
+   "role": "Draws each wave's nebula trail as a sector of quads the shader fills only where the front has passed.",
+   "how": "Passes the wave's age and seed in the vertex colour and across/along coordinates in the UVs, with the noise texture so UVs are kept.",
+   "why": "The shader can then animate gas and fade it without the script tracking any trail state.",
+   "change": "Vertex colour channels and UV axes are the shader's contract; change both together."
+  },
+  "var _noise_tex": {
+   "hash": "29b57c24b440",
+   "role": "The shared noise texture for the trails, made once for every beacon.",
+   "change": "Built lazily by `_noise`; leave it static so beacons don't each generate one."
+  },
+  "func _noise": {
+   "hash": "fd88f051297f",
+   "role": "Makes (once) the soft tiling fractal noise the trails' gas is drawn from.",
+   "how": "A seamless 256-pixel FastNoiseLite texture with mipmaps.",
+   "why": "Generating noise is slow; one shared texture keeps beacons cheap.",
+   "change": "Frequency and octaves set how fine the gas looks."
+  },
+  "var _glow_tex": {
+   "hash": "18c0975c5cf5",
+   "role": "The shared radial glow texture behind a charted beacon.",
+   "change": "Built lazily by `_glow`; keep it static and shared."
+  },
+  "func _glow": {
+   "hash": "ac770d613792",
+   "role": "Makes (once) a radial white-to-clear gradient used for the glow.",
+   "how": "A small GradientTexture2D, tinted at draw time.",
+   "why": "Tinting one white texture serves any colour.",
+   "change": "Gradient stops set the glow's falloff."
+  }
+ }
+}

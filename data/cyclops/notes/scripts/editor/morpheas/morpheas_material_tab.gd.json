@@ -1,0 +1,54 @@
+{
+ "file": {
+  "role": "Morpheas's Tools > Materials tab: the picked solid's material. A standard material shows ECurves' own MATERIAL section (moved in here); a shader material (the game's looks: an empire hull, buildings, plants) gets a row per shader parameter, changed live on the solid. Morpheas creates it and hands it the ECurves editor and that section.",
+  "principles": "- Follows the selection by polling: rebuilt only when the shown material actually changes (by instance id).\n- Shader parameters are listed from the shader itself, so any shader works without code here.\n- Shader edits are live only: the game sets them from its looks, so they aren't saved with the model.",
+  "change": "- A new parameter type: a case in `_row`.\n- Ranges come from `hint_range` in the shader; without one numbers run -1000..1000.\n- Try it: open Morpheas, pick a solid of a game model, open Tools > Materials."
+ },
+ "blocks": {
+  "const ACCENT": {
+   "hash": "e0b6375cda78",
+   "role": "The tab's accent colour.",
+   "change": "Unused in this file at present; keep it in step with Morpheas's palette if it gets used."
+  },
+  "var ed": {
+   "hash": "8e00b2ba72aa",
+   "role": "The ECurves editor whose picked part it shows, its widgets (hint, shader box, rows), the shown material's id, and the moved MATERIAL section.",
+   "change": "`_shown` is an instance id: 0 means nothing shown. Resetting it forces a rebuild."
+  },
+  "func setup": {
+   "hash": "b87256218b22",
+   "role": "Builds the tab and moves ECurves' MATERIAL section into it.",
+   "how": "A scrolling VBox with a hint line, the reparented section, and a hidden SHADER box (name label and rows).",
+   "why": "Moving the existing section keeps one material editor rather than two copies.",
+   "change": "Call once, after ECurves has built its sections."
+  },
+  "func _process": {
+   "hash": "3abda7075fc1",
+   "role": "Follows the picked solid: shows the hint, the standard section or the shader rows.",
+   "how": "While visible, finds the part's material, hides the standard editor for shader materials, and rebuilds the rows when the material's id changes.",
+   "why": "Polling is simple and cheap here (one check a frame, only while the tab is open).",
+   "change": "Rebuilds only on a new material, so edits in progress are never wiped."
+  },
+  "func _material_of": {
+   "hash": "4d657a2fe65e",
+   "role": "The material a part is drawn with.",
+   "how": "Its override, else its first surface's active material.",
+   "why": "The game's models usually set an override; ECurves' own use surface materials.",
+   "change": "Only surface 0 is considered; multi-surface parts show their first."
+  },
+  "func _fill": {
+   "hash": "b23991375a88",
+   "role": "Lists a shader material's parameters.",
+   "how": "Clears the rows, shows the shader's file name, and adds a `_row` per uniform.",
+   "why": "Reading the uniform list makes every shader editable with no per-shader code.",
+   "change": "Group headers aren't listed (the default uniform list)."
+  },
+  "func _row": {
+   "hash": "e810d650d510",
+   "role": "One parameter's row: its name and a control that sets it live.",
+   "how": "Reads the current value (or the shader default); colour picker, spin box (range from the hint), tick box or one spin box per vector axis; other types (textures) a read-only label. Tooltips spread to every sub-control.",
+   "why": "Live edits on the material show at once in the viewport.",
+   "change": "Always returns a row (the comment's \"null\" case doesn't happen). Integers and vectors are converted back to the uniform's type before setting."
+  }
+ }
+}

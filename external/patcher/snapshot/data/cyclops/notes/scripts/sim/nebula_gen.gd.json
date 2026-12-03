@@ -1,0 +1,68 @@
+{
+ "file": {
+  "role": "Generates the deep-space nebula and galaxy backdrops of the 2D game: four templates (remnant, planetary, emission, galaxy) drawn by shaders/nebula.gdshader, with numbered variants. In the 3D game only the asset catalogue still calls it (`TEMPLATES` and `generate` for its swatches); `make`, `for_system`, `apply` and `PROPERTIES` served the old 2D space scene and the property panel.",
+  "principles": "- A nebula is a dictionary of shader parameters; drawing it is just setting them on one material.\n- Seeded variants: the same template and variant number always give the same nebula, so nothing needs saving.\n- Colours are stepped round the wheel by the golden ratio and nudged into hues real nebulae have.",
+  "change": "- Change a template's look in `TEMPLATES`; any new parameter must exist as a uniform in nebula.gdshader.\n- New variety: add a mutation name to `MUTATIONS` and a case in `_mutate`.\n- Check the asset catalogue's swatches after changing colours; nothing else in the 3D game shows these now."
+ },
+ "blocks": {
+  "const SHADER": {
+   "hash": "043b01c4aa8d",
+   "role": "The nebula shader, the four `TEMPLATES` (each a full parameter set plus `name`, `mode` and `hue_range`), the editable `PROPERTIES` list a property panel builds its rows from, and `STRUCTURAL` (none: every change is a shader value).",
+   "change": "Template keys are shader uniforms (except `name`/`hue_range`): keep them in step with nebula.gdshader. `PROPERTIES` rows' kind lists use `mode` numbers 0-3."
+  },
+  "func apply": {
+   "hash": "0702053d6d73",
+   "role": "Sets one parameter on a live nebula node, for live editing in a property panel.",
+   "how": "Writes the value straight to the node's ShaderMaterial.",
+   "why": "Every property is a shader value, so no rebuild is needed (`STRUCTURAL` is empty).",
+   "change": "Only works on nodes from `make`; nothing in the 3D game calls it now."
+  },
+  "const MUTATIONS": {
+   "hash": "b753502d0d74",
+   "role": "The named tweaks a variant may get per template (`MUTATIONS`), and `META`, the keys of a nebula that are bookkeeping, not shader parameters.",
+   "change": "Every mutation name needs a case in `_mutate`. A new non-shader key in a nebula's dictionary must go into `META`, or `make` sends it to the shader."
+  },
+  "func generate": {
+   "hash": "9efb520756ad",
+   "role": "Makes a nebula's parameters from a template and variant number.",
+   "how": "Copies the template; for variants it applies one fixed and one random mutation (skipping contradicting pairs), turns and stretches it a little, and shifts every colour but the highlights round the hue wheel by the golden ratio, kept to nebular hues.",
+   "why": "Seeding from the template and variant makes each variant unique yet repeatable.",
+   "change": "Variant 0 is the bare template. Changing the steps here changes every existing variant's look."
+  },
+  "func _nebular": {
+   "hash": "db73cc48855d",
+   "role": "Moves a hue out of the yellow-green band toward orange or teal.",
+   "how": "Two linear remaps over the bands 0.11-0.24 and 0.24-0.42; other hues pass through.",
+   "why": "Real emission nebulae rarely glow yellow-green; without this some variants looked unnatural.",
+   "change": "Widen or narrow the bands here; it only touches hue, not saturation or value."
+  },
+  "func describe": {
+   "hash": "6f077848d4ca",
+   "role": "A nebula's label: its template name and its mutations (\"Spiral galaxy · four arms, face-on\").",
+   "how": "Joins `name` and `tags`.",
+   "why": "Lets a picker show what makes a variant different.",
+   "change": "Uses `tags` as written by `generate`; no caller in the 3D game."
+  },
+  "func _mutate": {
+   "hash": "da709f385fd1",
+   "role": "Applies one named mutation to a nebula's parameters.",
+   "how": "A match setting one parameter to a random range per name.",
+   "why": "Keeps the mutations readable and separate from the variant logic.",
+   "change": "Ranges stay within `PROPERTIES` limits; every name in `MUTATIONS` needs a case here or it silently does nothing."
+  },
+  "func make": {
+   "hash": "7c911581ad97",
+   "role": "Builds a square ColorRect showing a nebula with the shader.",
+   "how": "Makes a material, sets every non-`META` key as a shader parameter, ignores the mouse.",
+   "why": "One node and one shader per nebula: cheap to place behind a scene.",
+   "change": "A 2D (CanvasItem) node, from the old 2D space scene; the 3D game doesn't place these."
+  },
+  "func for_system": {
+   "hash": "56b7f20eb7db",
+   "role": "A star system's backdrop list: 2-3 nebulae or galaxies with positions and sizes.",
+   "how": "Seeds from the system id, picks kinds by the system's index, and gives each a variant number unique to the system (`1 + index * 4 + i`).",
+   "why": "Every system looked different and no two shared a nebula, without storing anything.",
+   "change": "No caller in the 3D game; the variant numbering assumes at most four nebulae a system."
+  }
+ }
+}

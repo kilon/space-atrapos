@@ -1,0 +1,47 @@
+{
+ "file": {
+  "role": "The CRT screen filter over the whole window. Settings adds one to the root at startup, so it lasts across scenes; it shows when Settings.crt_on is set or the CRT settings page is previewing, with its parameters from Settings.crt.",
+  "principles": "- One full-screen ColorRect with crt.gdshader on a high CanvasLayer, never catching the mouse.\n- Hidden when off (no cost); parameters only pushed to the shader when they change.",
+  "change": "- The look is crt.gdshader and Settings.CRT_PARAMS.\n- Layer 127 sits under the scene-change fades (128); keep that order.\n- `wanted` does not read Settings.crt_attract, although the header says it shows in attract mode."
+ },
+ "blocks": {
+  "const SHADER": {
+   "hash": "0be2f25615fe",
+   "role": "The CRT shader.",
+   "change": "Its uniforms must match the keys in Settings.crt."
+  },
+  "var rect": {
+   "hash": "3917718c2810",
+   "role": "The full-screen rect that draws the filter, and the parameter values already sent to it.",
+   "change": "`_applied` avoids resending unchanged values; clear it if the material is replaced."
+  },
+  "func _ready": {
+   "hash": "5efe6954c347",
+   "role": "Sets up the filter layer and its rect.",
+   "how": "Layer 127, always processing; a full-rect, mouse-ignoring ColorRect with the shader.",
+   "why": "Always processing keeps it updating while the game is paused.",
+   "change": "Keep the layer below the fades' 128."
+  },
+  "func _process": {
+   "hash": "286ef5106822",
+   "role": "Keeps the filter in step with the settings each frame.",
+   "how": "Calls `_update`.",
+   "why": "Settings can change from any menu; polling is simple and cheap.",
+   "change": "Cheap while off; `_update` returns early."
+  },
+  "func wanted": {
+   "hash": "6dff50337d15",
+   "role": "Whether the filter should show now.",
+   "how": "On when Settings.crt_on or the CRT page's preview is set.",
+   "why": "One place decides visibility.",
+   "change": "Add attract mode (Settings.crt_attract) here if it is meant to count."
+  },
+  "func _update": {
+   "hash": "f633695bca8f",
+   "role": "Shows or hides the filter and pushes changed parameters.",
+   "how": "Sets visibility from `wanted`; if showing, sends each Settings.crt value that differs from the last sent.",
+   "why": "Avoids setting shader parameters every frame.",
+   "change": "New parameters only need a key in Settings.crt and a uniform in the shader."
+  }
+ }
+}

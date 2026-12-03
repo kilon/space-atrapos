@@ -1,0 +1,106 @@
+{
+ "file": {
+  "role": "The Sfx autoload: every sound effect. Sounds live in res://sounds/<group>/ as takes `<name>_1.ogg`, `_2.ogg`...; callers name a sound `\"group/name\"` and a random take plays at a slightly varied pitch. Flat sounds (`play`) serve the UI and the player; the 3D world asks for `takes` and plays them through its own 3D players.",
+  "principles": "- Takes are loaded once and shared; `warm` loads a folder ahead in the background so a fight's first boom doesn't read from disk.\n- Caps stop pile-ups: at most `MAX_EACH` of one sound and `MAX_ALL` in all.\n- Everything goes through the \"SFX\" bus, set by Settings.sfx_volume.",
+  "change": "- New sound: drop `name_1.ogg`... into sounds/<group>/ and call `Sfx.play(\"group/name\")`; no code needed.\n- `play_at`, `play_world` and `loop_at` are 2D (AudioStreamPlayer2D, distances in px) from the 2D game; 3D code should use `takes` with an AudioStreamPlayer3D.\n- Test muted: the bot windows run with --mute."
+ },
+ "blocks": {
+  "const DIR": {
+   "hash": "fe358799cd48",
+   "role": "Where sounds live, the bus they play on, the caps (per sound, overall, takes per sound), and the 2D world sounds' range and falloff.",
+   "change": "`MAX_TAKES` limits how many numbered takes are looked for; `RANGE` / `FALLOFF` only affect the 2D players."
+  },
+  "var _takes": {
+   "hash": "6844119154d7",
+   "role": "Loaded takes per sound, the live players per sound, and the count of capped players playing.",
+   "change": "`_count` is decreased when a player leaves the tree; anything that bypasses `_track` isn't capped."
+  },
+  "func _ready": {
+   "hash": "1c67cf097179",
+   "role": "Makes sure the SFX bus exists and sets its volume.",
+   "how": "Adds the bus routed to Master if the project lacks it, applies the volume, and idles `_process`.",
+   "why": "Sounds always have a bus to play on, even with a default bus layout.",
+   "change": "If the bus layout file defines SFX, nothing is added."
+  },
+  "var _warm_queue": {
+   "hash": "7382c3b0b8bd",
+   "role": "Sounds whose takes are being loaded ahead and must be collected; with `_listed`, the folders already warmed this run.",
+   "change": "`_listed` is static and never cleared; a folder warmed once is not re-listed after new files appear."
+  },
+  "func warm": {
+   "hash": "5c91ec1484be",
+   "role": "Loads every sound of a folder ahead, in the background.",
+   "how": "Once per folder per run, lists its .ogg files, turns them into sound keys and queues each for a threaded load request and later collection; turns on `_process`.",
+   "why": "Listing a folder and loading takes cost milliseconds in a frame; doing it ahead keeps the game smooth.",
+   "change": "Call it as a scene loads (CosmosWaters warms \"water\"). Keys are the file name before the last `_`."
+  },
+  "var _request_queue": {
+   "hash": "4aaf63b46d2e",
+   "role": "Sounds whose takes still need background load requests, a few per frame.",
+   "change": "Filled by `warm`, drained by `_process`."
+  },
+  "func _process": {
+   "hash": "abe64b37771a",
+   "role": "Runs the warm-up: sends a few load requests and collects one finished sound a frame.",
+   "how": "Requests threaded loads for up to three queued sounds' takes, then, if the next warm sound's first take is done loading, collects its takes with `takes`; stops itself when the queue is empty.",
+   "why": "Spreads loading over frames so none goes over budget.",
+   "change": "Only the first take's status is checked before collecting; others still loading are waited for inside `takes`."
+  },
+  "func apply_volume": {
+   "hash": "9b155012fa68",
+   "role": "Sets the SFX bus to the settings' volume.",
+   "how": "Mutes near zero, otherwise converts the linear volume to decibels.",
+   "why": "Settings calls it when the slider moves.",
+   "change": "Linear 0..1 in; keep the mute threshold so 0 is truly silent."
+  },
+  "func takes": {
+   "hash": "83704e75a22d",
+   "role": "Every take of a sound, loaded once.",
+   "how": "Finds `_1`, `_2`... up to `MAX_TAKES` until one is missing; takes requested in the background are collected, others loaded now; cached.",
+   "why": "3D code picks a take from here for its own positional players.",
+   "change": "Unknown sounds give [] (cached), so check `is_empty`. Numbering must be continuous - a gap ends the list."
+  },
+  "func _free_slot": {
+   "hash": "0bc262ed5d23",
+   "role": "Whether another instance of a sound may start.",
+   "how": "Drops freed players from its list and checks both caps.",
+   "why": "Prevents a band of shooters from drowning everything else.",
+   "change": "Raise `MAX_EACH` for sounds that should layer more."
+  },
+  "func _track": {
+   "hash": "8247089cdb65",
+   "role": "Counts a player against the caps until it leaves.",
+   "how": "Adds it to its sound's list and decrements the total when it exits the tree.",
+   "why": "The total cap needs to know when one-shots end.",
+   "change": "Every capped player must go through here or `_count` drifts."
+  },
+  "func play_at": {
+   "hash": "e8c222145f91",
+   "role": "Plays a sound at a point in a 2D world, fading with distance from the camera.",
+   "how": "Picks a random take onto a new AudioStreamPlayer2D with varied pitch, range and falloff, adds it to the parent, tracks it, and frees it when finished.",
+   "why": "Positional one-shots of the 2D game.",
+   "change": "2D only; in the 3D world use `takes` with an AudioStreamPlayer3D."
+  },
+  "func play_world": {
+   "hash": "a8e7cf04a09b",
+   "role": "Plays a sound at a global 2D position, in the FX layer or the current scene.",
+   "how": "Finds the `fx_layer` group's node (else the scene) and converts the point to its space for `play_at`.",
+   "why": "Callers needn't know which node to parent the sound to.",
+   "change": "Returns null if neither is a Node2D - in the 3D game it usually is silent."
+  },
+  "func loop_at": {
+   "hash": "be49fdead0cd",
+   "role": "A looping sound on a 2D node, moving and dying with it.",
+   "how": "Uses the first take, sets its loop flag, adds an AudioStreamPlayer2D to the node and plays it once in the tree; not capped.",
+   "why": "Hums and engines run for as long as their owner exists.",
+   "change": "It sets `loop` on the shared stream, so later `play` calls of that sound loop too (and never finish); give loops their own sound names."
+  },
+  "func play": {
+   "hash": "c305665924d2",
+   "role": "Plays a sound flat, not placed in the world: the UI, pickups, your own actions.",
+   "how": "A random take on an AudioStreamPlayer under the autoload, pitch varied by `pitch`, tracked and freed when finished.",
+   "why": "Most of the game's sounds go through here.",
+   "change": "`volume_db` shifts loudness per call; set it here rather than editing the files."
+  }
+ }
+}

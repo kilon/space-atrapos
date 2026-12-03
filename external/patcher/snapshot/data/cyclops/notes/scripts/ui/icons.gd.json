@@ -1,0 +1,66 @@
+{
+ "file": {
+  "role": "Small interface icons (checkboxes, switches, slider grabbers, the reset arrow, editor icons) painted into images from polygons and lines, supersampled 4x. NeonTheme, UI, EditorIcons, the station menu and ProcArt use it; Settings waits for its tasks at exit.",
+  "principles": "- Painted once ever: each picture is cached on disk under a hash of what it draws (`user://cache/icons/`).\n- Painting is pure Image work, so it can run on workers (`warm`) and be loaded later by `paint`.\n- Files are written to `.tmp` and renamed, so a half-written icon is never read.",
+  "change": "- Change how the painter draws: raise `VERSION` so old cached pictures are ignored.\n- An icon is described by layers of points with fill, stroke and width; `poly` and `arc` help build them.\n- Clear user://cache/icons to repaint everything."
+ },
+ "blocks": {
+  "const SS": {
+   "hash": "c1e50e41c577",
+   "role": "The supersampling factor: icons are painted this many times bigger, then shrunk.",
+   "change": "Higher is smoother and slower (cost grows with its square); raise `VERSION` with it."
+  },
+  "func paint": {
+   "hash": "6be8345b915f",
+   "role": "An icon as a texture, from the disk cache or painted now.",
+   "how": "Builds a key from version, size and a hash of the layers; loads the PNG if there, else paints it, saves it, and returns it.",
+   "why": "Painting in script takes about 10 ms an icon; loading one back is a fraction of a millisecond.",
+   "change": "Call `warm` early for icons that will be needed, so this only loads."
+  },
+  "func warm": {
+   "hash": "1788e8251291",
+   "role": "Paints an icon not yet cached on a worker.",
+   "how": "Skips cached ones; otherwise adds a task that paints, saves to `.tmp` and renames.",
+   "why": "Moves the cost off the main thread before the icon is shown.",
+   "change": "Tasks are kept in `tasks`; they must be waited for (`wait_all`)."
+  },
+  "var tasks": {
+   "hash": "104aa15f3e0d",
+   "role": "The painting tasks still running.",
+   "change": "Every task added must be waited for before exit."
+  },
+  "func wait_all": {
+   "hash": "6c0f4b86f6a3",
+   "role": "Waits for every painting task.",
+   "how": "Waits on each and clears the list.",
+   "why": "Settings calls it at exit: worker tasks must always be waited for.",
+   "change": "Nothing special."
+  },
+  "const CACHE_DIR": {
+   "hash": "c0948cac5313",
+   "role": "Where painted icons are cached, and the painter's version in their names.",
+   "change": "Raise `VERSION` when the painter's output changes."
+  },
+  "func _paint": {
+   "hash": "3ce2224fc229",
+   "role": "Paints the layers into an image.",
+   "how": "For every supersampled pixel, blends each layer whose bounds it's in: fill if inside the polygon, stroke if within half the width of a segment; then resizes down with cubic filtering.",
+   "why": "Bounds per layer skip most tests; supersampling gives smooth edges.",
+   "change": "Thread-safe (Images only); keep it free of nodes and resources."
+  },
+  "func poly": {
+   "hash": "394193b97971",
+   "role": "Turns [[x, y], ...] into points.",
+   "how": "Builds a PackedVector2Array.",
+   "why": "Icon descriptions read shorter as plain arrays.",
+   "change": "Nothing special."
+  },
+  "func arc": {
+   "hash": "9a8c287c7b70",
+   "role": "Points along an arc.",
+   "how": "`n` steps from `a0` to `a1` at radius `r`.",
+   "why": "For rounded shapes like the reset arrow.",
+   "change": "Raise `n` for big arcs."
+  }
+ }
+}

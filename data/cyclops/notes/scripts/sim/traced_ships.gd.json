@@ -1,0 +1,47 @@
+{
+ "file": {
+  "role": "The data of the ship classes first drawn on the reference sheets: the independents' designs here, merged with each empire's own from EmpireShips - name, role, size, price and palette. ShipDesigns builds its ship types from them through `type_of`.",
+  "principles": "- Plain constant data; `all` merges the empires' tables once and keeps the result.\n- Ids are the keys with a \"traced_\" prefix, so they never clash with other ship types.\n- `type_of` turns a design into the combat-stats format the rest of the game uses, by role.",
+  "change": "- A new independent design: add an entry to `SHIPS` with every field; an empire's goes in EmpireShips and its merge in `all`.\n- Stats per role are the table in `type_of`; roles must be Shipyard classes.\n- `len` / `width` and palettes come from the 2D sheets; 3D hulls are made by EmpireHulls."
+ },
+ "blocks": {
+  "const SHIPS": {
+   "hash": "d5c8c7cff0ee",
+   "role": "The independent ship classes: each one's name, role (a Shipyard class), length and width, price and palette; `civil: miner` marks the miners' hauler.",
+   "change": "Keys become ids `traced_<key>`; renaming one breaks saves and ShipDesigns' lists that use it (e.g. MINERS)."
+  },
+  "var _every": {
+   "hash": "f9eff37cfe56",
+   "role": "The merged table of independents plus every empire's designs, made on first use.",
+   "change": "Static: filled once a run. A new empire's table must be merged in `all`."
+  },
+  "func all": {
+   "hash": "2185b6f1836d",
+   "role": "Every traced design, independent and empire, in one table.",
+   "how": "Copies `SHIPS` and merges each empire's table from EmpireShips (Sparta's through a function).",
+   "why": "One lookup for every caller; built once.",
+   "change": "Add a merge line for a new empire. Later merges don't overwrite earlier keys, so keys must be unique."
+  },
+  "func ids": {
+   "hash": "95190046347d",
+   "role": "Every traced design's id.",
+   "how": "The keys of `all` with \"traced_\" in front.",
+   "why": "ShipDesigns walks these to make its types.",
+   "change": "Keep the prefix in step with `def`."
+  },
+  "func def": {
+   "hash": "fc709012ef82",
+   "role": "A design's raw data by id, or {}.",
+   "how": "Strips the prefix and looks it up in `all`.",
+   "why": "Accepts ids with or without the prefix.",
+   "change": "Fields read by callers (`civil`, `empire`, `palette`) must stay in the entries."
+  },
+  "func type_of": {
+   "hash": "c5b6932b7d7e",
+   "role": "A design as a ship type in the stats format (hull, shields, speed, guns...).",
+   "how": "Picks base hull / shields / speed by role, fills the rest with standard values and writes a description naming its empire, if any.",
+   "why": "Lets designs from the sheets fly as ordinary ships without hand-written stats each.",
+   "change": "Balance per role lives in the `base` table; a new role needs a row or it gets the fallback."
+  }
+ }
+}

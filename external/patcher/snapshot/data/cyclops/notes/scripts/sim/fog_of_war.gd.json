@@ -1,0 +1,82 @@
+{
+ "file": {
+  "role": "A map's fog of war: a grid of how well each patch has been seen (0-255), revealed in soft circles round you, drawn as a dark overlay texture and saved as compressed base64. Galaxy makes one per star system (Galaxy.fog); the system map page draws it and hides what lies in the dark.",
+  "principles": "- One byte a cell and only ever brighter: revealing takes the maximum, so nothing is forgotten.\n- The overlay's texels are kept up to date as cells change, so redrawing the texture is a copy, not a loop over every cell.\n- Map-agnostic: origin and cell size are in the map's own units, so any flat map can use it.",
+  "change": "- `SEEN` sets when a patch counts as explored (things on it show on maps); `shade` how dark the unknown is; `smooth` how soft the edges.\n- Changing `cols`, `rows` or `cell` makes old saves' fog fail to load (size mismatch) - it starts fresh instead.\n- The header's PlanetSurface mention is the old 2D game; planets now have their own (PlanetFog)."
+ },
+ "blocks": {
+  "const SEEN": {
+   "hash": "25fbf859295a",
+   "role": "How well a patch must be seen to count as explored (its things show on the maps).",
+   "change": "Lower shows things at the soft edge of what you've seen; it also changes `explored_share`."
+  },
+  "var cols": {
+   "hash": "27dfdc4344f9",
+   "role": "The grid (size, corner, cell size, the bytes) and its overlay: the image, texture, a dirty flag, the cached texels, and the darkness and smoothing settings.",
+   "change": "Change `shade` freely - the texels are rebuilt when it differs from `_la_shade`. `data` is what's saved."
+  },
+  "func _init": {
+   "hash": "f1adaaf09299",
+   "role": "Makes an unseen grid of a size, placed at an origin with a cell size.",
+   "how": "Stores them and sizes the byte array (all zero: never seen).",
+   "why": "Galaxy builds one per system round its star.",
+   "change": "Must be built with the same size as when saved, or `load_from` ignores the save."
+  },
+  "func reveal": {
+   "hash": "4b71ac157c79",
+   "role": "Reveals a circle round a point; says whether anything new was seen.",
+   "how": "For cells in the circle's box, works out a brightness that fades over the outer 30% of the radius, keeps the higher of old and new, and updates the cached texel too.",
+   "why": "The soft edge looks natural; updating texels in place keeps redraws cheap as you move.",
+   "change": "Called often as you fly; keep the radius in map units. The return value lets callers skip work when nothing changed."
+  },
+  "func reveal_all": {
+   "hash": "fa97535f1b87",
+   "role": "Marks everything seen (a system charted by its navigation beacon).",
+   "how": "Fills the grid with 255 and drops the cached texels to rebuild.",
+   "why": "Some events uncover a whole map at once.",
+   "change": "Can't be undone - fog never comes back."
+  },
+  "func seen_at": {
+   "hash": "5a94b00263df",
+   "role": "How well a point has been seen (0 outside the grid).",
+   "how": "Converts the point to a cell and reads its byte.",
+   "why": "Maps fade or hide things by it.",
+   "change": "Points outside the grid count as unseen."
+  },
+  "func explored": {
+   "hash": "051a008b0fa2",
+   "role": "Whether a point counts as explored.",
+   "how": "`seen_at` against `SEEN`.",
+   "why": "The maps show a thing only once its spot is explored.",
+   "change": "Change the threshold in `SEEN`."
+  },
+  "func explored_share": {
+   "hash": "7ecd422e85b9",
+   "role": "How much of the map is explored, 0 to 1.",
+   "how": "Counts cells at or over `SEEN`.",
+   "why": "For progress readouts.",
+   "change": "Loops over every cell - don't call it every frame on big grids."
+  },
+  "func texture": {
+   "hash": "174ef3d27f23",
+   "role": "The fog overlay to draw over the map: dark where unseen, clear where seen.",
+   "how": "When dirty, rebuilds the texels only if their size or `shade` changed, makes an LA8 image, scales it up `smooth` times with bilinear filtering and updates the existing texture.",
+   "why": "Rebuilding the texels in a loop each time cost 2-3 ms a frame while walking; now it's a copy and an upload.",
+   "change": "Covers exactly cols x rows cells; the map must stretch it over the grid's area."
+  },
+  "func save": {
+   "hash": "d1a68eb873a0",
+   "role": "The fog as a compact string for the save.",
+   "how": "Deflate-compresses the bytes and encodes them as base64.",
+   "why": "Mostly-uniform grids compress very well, keeping saves small.",
+   "change": "Keep the format in step with `load_from`."
+  },
+  "func load_from": {
+   "hash": "a1c39eddc1a1",
+   "role": "Restores the fog from a saved string.",
+   "how": "Decodes and decompresses; accepts it only if it's exactly the grid's size, then rebuilds the texels.",
+   "why": "A save from a differently sized grid is ignored rather than misread.",
+   "change": "An empty string leaves the fog unseen."
+  }
+ }
+}

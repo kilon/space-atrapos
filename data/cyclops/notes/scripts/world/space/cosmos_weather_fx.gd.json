@@ -1,0 +1,124 @@
+{
+ "file": {
+  "role": "The weather you feel in the 3D game: it feeds every world's moving weather cells to its clouds and ground, and round the camera makes the rain, snow or ash, the splashes at your feet, a storm's lightning and thunder, and the rain and wind sounds. A child node of Cosmos; `now` is read by the HUD for its weather readout.",
+  "principles": "- Weather itself is simulated by PlanetWeather; this file only asks it where you are (`_look`, four times a second) and shows the answer.\n- Effects follow the camera in a small box, square to the world's up, so the whole planet never needs particles.\n- Nothing falls where you're sheltered: indoors, underground, aboard, docked, under water or above the air.\n- The looks (particles, bolt mesh) are WeatherLook's, editable in Morpheas and warmed by CosmosWarm.",
+  "change": "- Timings are the consts at the top; how often worlds get their cells is `WORLDS_S`.\n- A new kind of precipitation: add it to `KINDS`, to WeatherLook.make_particles, and make PlanetWeather report it in `falls`.\n- New shelter (a new indoor place): add a check in `_look`.\n- Test by flying to a stormy world; headless runs skip all sound."
+ },
+ "blocks": {
+  "const TICK_S": {
+   "hash": "7dc6722d3c89",
+   "role": "The pacing and size: how often the local weather is looked up, how often worlds' clouds and ground are updated, the box round the camera where things fall, and the particle kinds.",
+   "change": "`BOX` comes from WeatherLook so particles and placement agree. Shorter ticks cost more per second, never per frame."
+  },
+  "var cosmos": {
+   "hash": "181fe2581e64",
+   "role": "The state: the Cosmos it serves, the weather here (`now`) and its world, shelter, timers, the particle systems by kind, the lightning's light, bolt and pending thunder, the sound loops and an RNG.",
+   "change": "`cosmos` is set by Cosmos when it adds this node. `now` is {} off a world; readers must use `.get` with defaults."
+  },
+  "func _ready": {
+   "hash": "31a6e655e4fb",
+   "role": "Names the node and seeds the RNG.",
+   "how": "Sets `name` to WeatherFx and randomises `_rng`.",
+   "why": "The fixed name lets live tools find it; a random seed gives each session its own strikes.",
+   "change": "Other code may look it up by the name WeatherFx; keep it."
+  },
+  "func _process": {
+   "hash": "07c82cdae86d",
+   "role": "Every frame: updates the worlds' weather now and then, looks at the local weather on its tick, then turns the right particles on round the camera and runs lightning and sound.",
+   "how": "Two timers pace the expensive work. Particles are made on first need and kept; each kind is on only if it's what falls here, the camera isn't under water, and precipitation is above 3%.",
+   "why": "Pacing by time keeps the per-frame cost tiny; the underwater check runs every frame so no drop shows the moment you dive.",
+   "change": "Anything heavy goes behind a timer, not straight into this loop (the frame-rate bar). Splashes need the walker on ground, not on a deck."
+  },
+  "func _eye_under": {
+   "hash": "f716a67031e3",
+   "role": "Whether the camera is under water: the sea, a lake or river, or the underwater scene says so.",
+   "how": "Compares the camera's distance from the planet centre with the sea radius and the local water level.",
+   "why": "Rain falling under water looks wrong, so particles hide at once.",
+   "change": "Uses `planet` from the last `_look`; the 0.05 m margins avoid flicker at the surface."
+  },
+  "func _look": {
+   "hash": "4239dc020eaf",
+   "role": "Finds the weather where you are and whether you're sheltered from it.",
+   "how": "Picks the planet within 6 km of the focus, asks `weather.at` with the camera's planet-local direction, then checks docking, dungeons, the walker's deck, diving, being underground, town interiors, your own buildings, underwater and altitude above the air.",
+   "why": "Planet-local so the cells turn with the world; the shelter checks keep rain out of rooms and ships.",
+   "change": "A new place that should be dry needs a check here. It relies on Cosmos methods (`focus`, `planet_below`, `town_at`, `_under_ground`) and the walker's properties; keep the names in step."
+  },
+  "func _follow": {
+   "hash": "f5a37cbc5ca6",
+   "role": "Places a particle system over the camera (or, for splashes, on the ground at your feet) and sets how much falls and the wind.",
+   "how": "Builds a basis square to the world's up, sets `amount_ratio` from precipitation and storm, and tilts gravity sideways in a storm.",
+   "why": "Following the camera gives the look of rain everywhere for the price of one small box.",
+   "change": "The heights (16 m for rain, 3 m for others) and wind strengths are the numbers here; keep the box from WeatherLook big enough for them."
+  },
+  "func _lightning": {
+   "hash": "19d266bb1817",
+   "role": "A storm's lightning: fades the flash, flickers the bolt away, plays thunder when due, and every few seconds in a storm makes a new strike.",
+   "how": "Strikes happen faster in stronger storms, at a random spot 150-1400 m away, from the cloud base to the ground; thunder is queued with its delay at the speed of sound and quieter with distance.",
+   "why": "The delay and fall-off make distance readable, as in real storms.",
+   "change": "Storms below 0.3 don't strike. Strike spacing is the 3-11 s range; thunder falls back to the skill sound if no weather take exists."
+  },
+  "func _strike": {
+   "hash": "9e9d3f05c66d",
+   "role": "Shows one strike: a flash of light near the bolt and the jagged bolt mesh for about a third of a second.",
+   "how": "Creates the light and mesh instance on first use, then reuses them; the bolt's mesh is rebuilt each strike.",
+   "why": "Reusing the nodes avoids node churn; no shadows keeps it cheap.",
+   "change": "The bolt's look is WeatherLook's (`bolt_mesh`, `bolt_mat`); flash colour and range are here."
+  },
+  "func _sounds": {
+   "hash": "4e1d36a2e55f",
+   "role": "Sets the volumes the rain hiss and wind loops should have.",
+   "how": "Rain follows precipitation when rain falls; wind follows the storm (or snow), silent off a world or sheltered.",
+   "why": "Sound tells you about the weather even when you're not looking at it.",
+   "change": "Volumes are dB ranges in `lerpf`; -60 means off. Sounds are the Sfx keys weather/rain and weather/wind."
+  },
+  "func _loop": {
+   "hash": "6ad64e0d67b2",
+   "role": "Keeps one looping sound player moving towards a wanted volume, creating or freeing it as needed.",
+   "how": "Makes a player with a looped copy of the first take when the sound is wanted, fades 20 dB a second, and frees it when silent.",
+   "why": "Silent loops cost nothing because they don't exist.",
+   "change": "Returns the player (or null); callers must store the result. Only Ogg streams are set to loop."
+  },
+  "func _headless": {
+   "hash": "dd897d06a4a5",
+   "role": "True when running without a display (tests).",
+   "how": "Checks the DisplayServer's name.",
+   "why": "Tests must not play sounds.",
+   "change": "Used by `_lightning` and `_sounds`."
+  },
+  "func make_particles": {
+   "hash": "12371d22d8ed",
+   "role": "The particle system for a kind of precipitation.",
+   "how": "Hands on to WeatherLook.",
+   "why": "The look lives in WeatherLook so Morpheas can edit it; these wrappers keep older callers working.",
+   "change": "Change the look in scripts/world/looks/weather_look.gd."
+  },
+  "func particle_mat": {
+   "hash": "c5d106e5ea1d",
+   "role": "The material of a kind's particles.",
+   "how": "Hands on to WeatherLook.",
+   "why": "CosmosWarm and others can reach it through this class.",
+   "change": "Edit WeatherLook, not this."
+  },
+  "func rain_mesh": {
+   "hash": "f224f89a7fcb",
+   "role": "The streak mesh a raindrop is drawn with.",
+   "how": "Hands on to WeatherLook.",
+   "why": "Same reason as the other wrappers.",
+   "change": "Edit WeatherLook, not this."
+  },
+  "func bolt_mat": {
+   "hash": "2ae1ba767469",
+   "role": "The lightning bolt's material.",
+   "how": "Hands on to WeatherLook.",
+   "why": "Used by `_strike` and warmed at the title.",
+   "change": "Edit WeatherLook, not this."
+  },
+  "func bolt_mesh": {
+   "hash": "71be008cc460",
+   "role": "A jagged bolt mesh from cloud to ground, facing the eye.",
+   "how": "Hands on to WeatherLook with the endpoints, eye and RNG.",
+   "why": "Built each strike so no two bolts look alike.",
+   "change": "Edit WeatherLook, not this."
+  }
+ }
+}

@@ -1,0 +1,253 @@
+{
+ "file": {
+  "role": "Morpheas's registry of everything it can preview: each of the game's procedural generators (ships, stations, monsters, towns, bridges, plants, animals, characters, rocks) as an adapter - its id, the source script you edit, its knobs, and a `build` that runs that script's own entry point on a worker and returns plain mesh data. The world and texture adapters live in their own files and are appended; your own assets (CustomAssets) become adapters too.",
+  "principles": "- `build(script, ctx)` gets the compiled copy of the code as edited, so a change in the code editor shows in the preview without touching the running game's classes.\n- Builds run on a worker and return data only (arrays, a material name or a Callable for the main thread, or a node made off the tree); the main thread makes meshes, a piece at a time (`split`).\n- Generators that need the game around them get the smallest stand-in that works (StubShape for bridges, `FLORA_LOOK` for plants, no planet for animals).",
+  "change": "- A new generator: add an entry to `all` (or to MorpheasAdaptersWorld / MorpheasAdaptersTex) and a `_<name>(s, c)` build that calls the script through `s.call` / `s.get_script_constant_map()`, never the class by name - else edits won't show.\n- Params are [key, default, lo, hi], [key, default, [options]], [key, Color] or [key, bool]; `defaults` reads the second item.\n- Check with tests/test_morpheas.gd and in Talos > Morpheas."
+ },
+ "blocks": {
+  "const EMPIRES": {
+   "hash": "8769ea06c5c1",
+   "role": "The empire looks an adapter can come in (\"\" the plain independents), and the categories Morpheas groups adapters by.",
+   "change": "A new empire: add its id here once EmpireKit and its generators know it. A new category is just a new name an adapter uses, listed here for ordering."
+  },
+  "func all": {
+   "hash": "dbaaad401fe4",
+   "role": "Every adapter: the game's generators here, then the world's and the textures' lists, then your own assets from `registry`.",
+   "how": "A literal list of entries, each with id, label, category, source, about, empires, params and a build Callable, plus the appended lists.",
+   "why": "One place Morpheas, recipes and tests look generators up.",
+   "change": "Option lists that come from the game (`CosmosMonster.KINDS`, `CosmosFauna.SPECIES`) update themselves. Morpheas calls it through `reload_adapters`."
+  },
+  "func custom": {
+   "hash": "83e69f93a591",
+   "role": "Turns one of your assets into an adapter; a copied kit (\"kit\", \"from\") previews like its original.",
+   "how": "By default it builds through CustomAssets; for a kit copy it takes the original's build, params and empires but points `source` at your kit file.",
+   "why": "Lets you copy a game generator, edit the copy and see it exactly as the original would build it.",
+   "change": "Keys come from data/assets.json (CustomAssets); `kit_of` names the original."
+  },
+  "var _builtin": {
+   "hash": "b3b29972cbac",
+   "role": "The game's own adapters, made once (without your assets).",
+   "change": "Static: Morpheas's `reload_adapters` clears it so it is made again. The adapters' Callables point at this file's static functions."
+  },
+  "func all_builtin": {
+   "hash": "69599fd2a1b1",
+   "role": "The game's adapters only.",
+   "how": "Calls `all` with a registry path that doesn't exist, and caches it.",
+   "why": "Kit copies, `run` and recipes need the originals without loading (or recursing into) your assets.",
+   "change": "Relies on CustomAssets.list returning [] for a missing registry."
+  },
+  "func run": {
+   "hash": "e2251e07c644",
+   "role": "On a worker: builds adapter `from` with another script in place of its source.",
+   "how": "Finds the original, fills its default params under the given ones, and calls its build.",
+   "why": "A copied kit's asset, in the game or in Morpheas (morpheas_new.gd's template), is built by the original's adapter.",
+   "change": "Returns {\"error\"} if the generator is gone (renamed id): keep adapter ids stable."
+  },
+  "func find": {
+   "hash": "deb60fdefa3b",
+   "role": "An adapter by id, or {}.",
+   "how": "A linear search.",
+   "why": "Used everywhere an id is stored (recipes, the last shown entry).",
+   "change": "Ids are saved in recipes: renaming one breaks them."
+  },
+  "func defaults": {
+   "hash": "45b7229148bc",
+   "role": "An adapter's knobs at their defaults.",
+   "how": "The second item of each param.",
+   "why": "The starting params for a build.",
+   "change": "Every param form must keep its default second."
+  },
+  "func params_of": {
+   "hash": "205a8e10edc4",
+   "role": "Your own asset's knobs, read from its script's `PARAMS` const.",
+   "how": "Turns each entry into the matching param form by its shape: [v, lo, hi] a range, [v, [options]] a choice, a Color or bool as is, [v] a plain value.",
+   "why": "Reading the compiled copy means knobs follow the code as you edit it.",
+   "change": "A new param form needs a branch here and handling in Morpheas's knob panel."
+  },
+  "func _ship": {
+   "hash": "6fc246db50cc",
+   "role": "Builds an empire's ship design: small, big, or a ship class at its true size, flying or landed.",
+   "how": "Calls the edited EmpireHulls `design`, then outputs hull, glass and, when landed, each moving part placed at its landed pose by ShipKit.frames.",
+   "why": "Calling through `s` means the preview shows your edited copy of the code, not the class the game loaded.",
+   "change": "Sizes: `SMALL` / `BIG` in empire_hulls.gd, or CosmosHull.size_of x 11 for a class. New poses go into the frames dict."
+  },
+  "func _minoan": {
+   "hash": "21209a84d591",
+   "role": "Builds your ship's hull, flying or landed.",
+   "how": "Calls the edited MinoanShip `build`; landed uses the body without legs plus the legs placed down.",
+   "why": "Calling through `s` means the preview shows your edited copy of the code, not the class the game loaded.",
+   "change": "The 32 m framing size follows the hull's length."
+  },
+  "func _station": {
+   "hash": "dd0d16cb722f",
+   "role": "Builds an empire's space station.",
+   "how": "Instantiates the edited CosmosStation off the tree with a made-up record; it lays itself out and bakes on its own worker.",
+   "why": "Stations are nodes with their own building logic, so the preview gets the node itself.",
+   "change": "The record needs \"id\", \"name\", \"empire\"; add fields here if `setup` starts reading more."
+  },
+  "func _monster": {
+   "hash": "ff2a27c09d9c",
+   "role": "Builds a space monster's body.",
+   "how": "Runs the edited script's `Body` kit's `_<kind>` with the monster's length and colour, and returns its arrays with a sway shader material made on the main thread.",
+   "why": "Calling through `s` means the preview shows your edited copy of the code, not the class the game loaded.",
+   "change": "Length and colour come from EnemyTypes.MONSTERS. The format must keep CUSTOM0 as RGBA float (the shader reads it)."
+  },
+  "func _town": {
+   "hash": "132451726ffd",
+   "role": "Builds a town or city in an empire's architecture as one mesh.",
+   "how": "Repeats CosmosTown._make's steps with the edited script's Builder and layout: palace, shrine, storehouse, streets, blocks, ground, landing field, lamps.",
+   "why": "One mesh without LOD or chunks is enough for a preview.",
+   "change": "If CosmosTown._make gains a step, add it here too, or the preview will lack it."
+  },
+  "class StubShape": {
+   "hash": "efcb4dc1ba9a",
+   "role": "A stand-in ground for the bridge preview: a river between two banks on a big sphere.",
+   "how": "A PlanetShape whose height depends only on the distance across the river.",
+   "why": "Bridges need a real PlanetShape to find water; a whole planet would be slow and random.",
+   "change": "`river` and `banks` are the adapter's knobs."
+  },
+  "StubShape.func height": {
+   "hash": "041cce1243e3",
+   "role": "The ground's height: -3 m in the river, rising to `banks` beside it.",
+   "how": "Distance across from the arc angle, smoothed over 20 m.",
+   "why": "Gives RoadBridges a riverbed to cross.",
+   "change": "The 6 and 14 m set how steep the banks are."
+  },
+  "StubShape.func water_level": {
+   "hash": "576dee158c4e",
+   "role": "Water at height 0 everywhere.",
+   "how": "Returns 0.",
+   "why": "With the bed at -3 m, only the river is under water.",
+   "change": "Keep it above the bed."
+  },
+  "func _bridge": {
+   "hash": "6b9e78079594",
+   "role": "Builds a road's bridge over the stand-in river.",
+   "how": "Makes a road along x over the StubShape, asks the edited RoadBridges `of_road` where bridges go, then `piece` for the mesh.",
+   "why": "Calling through `s` means the preview shows your edited copy of the code, not the class the game loaded.",
+   "change": "Too shallow a river gives no bridge (an error message); the road is 4.4 m wide."
+  },
+  "const FLORA_LOOK": {
+   "hash": "ed45a347e3f6",
+   "role": "A planet's look for plant previews: just a land colour for leaves to lean toward.",
+   "change": "Add keys if CosmosFlora._species starts reading more of a planet's look."
+  },
+  "func _flora": {
+   "hash": "bad453df8c1a",
+   "role": "Builds a plant species for a type of world.",
+   "how": "Calls the edited CosmosFlora `_species` and draws it with `_plant`.",
+   "why": "Calling through `s` means the preview shows your edited copy of the code, not the class the game loaded.",
+   "change": "World types are the adapter's options."
+  },
+  "func _flora_lods": {
+   "hash": "1f9edf1b43a8",
+   "role": "Builds a plant's chain of LOD levels, to watch it simplify as you zoom out.",
+   "how": "Makes the species with the game's CosmosFlora, then reruns the edited FloraLods `chain` on it.",
+   "why": "The edited file here is flora_lods.gd, so only `chain` comes from your copy.",
+   "change": "Grasses and flowers have no chain and return an error."
+  },
+  "func _plant": {
+   "hash": "442c59edea63",
+   "role": "Draws a plant as the planet does: each LOD level as a one-plant MultiMesh, or its one mesh.",
+   "how": "Puts the plant's height and a huge reach in the custom data, so the leaf shader picks the level by distance.",
+   "why": "The preview's levels switch exactly like the game's.",
+   "change": "Materials are CustomAssets' \"flora:leaf\" / \"flora:plain\"."
+  },
+  "func _fauna": {
+   "hash": "2a676fe472d9",
+   "role": "Builds an animal as the game does: a CosmosCreature from the kit's parts.",
+   "how": "Gets the species from the edited CosmosFauna and sets up a creature with no planet; returns it as a node with speed, idle and alarm inputs.",
+   "why": "Creatures move by their own code; MorpheasAnim drives those inputs.",
+   "change": "Input ranges come from the species' run speed."
+  },
+  "func _beast_params": {
+   "hash": "d2a5f78cec41",
+   "role": "Colour knobs for an animal with its own model, defaulting to the species' colours.",
+   "how": "Reads items 8 and 9 of the species' entry.",
+   "why": "Lets you recolour the mammoth, fox, dragonfly and aeromanta.",
+   "change": "If `CosmosFauna.SPECIES` entries change shape, fix the indices."
+  },
+  "func _beast": {
+   "hash": "50e40dd7370d",
+   "role": "Builds an animal with a model of its own, and how the preview moves it: a skeleton with its Rig, or shader inputs.",
+   "how": "Takes the edited script's mesh with its materials; if it has BONES, skeleton, skin and rig, builds them and steps the rig up to the preview's time on the worker; the dragonfly and aeromanta get shader knobs instead.",
+   "why": "Stepping on the worker means an edit to `Rig.step` resumes where it was, and a breakpoint stops the build, not the preview.",
+   "change": "Each species' act list is the dictionary in the middle. Formats keep custom channels and 8 bone weights; widen `keep` if the mesh uses more."
+  },
+  "func _has_fn": {
+   "hash": "8b9c326ca04c",
+   "role": "Whether a script defines a function.",
+   "how": "Searches its method list.",
+   "why": "Models differ in what they offer (`materials`, `rig`...).",
+   "change": "A linear search; fine for a few calls a build."
+  },
+  "func _characters": {
+   "hash": "a7863f2912dd",
+   "role": "The Blender characters there are: art/<id>_3d with a model.",
+   "how": "Lists folders ending in _3d that Stage3D says have a model.",
+   "why": "The character adapter's options follow the art on disk.",
+   "change": "Read when `all` is built; a new character shows once Morpheas reloads its adapters (`reload_adapters`)."
+  },
+  "func _character": {
+   "hash": "a145f3e5e405",
+   "role": "A Blender character dressed as the game dresses it, on its skeleton, with its clips.",
+   "how": "Instantiates its scene, calls the edited CosmosModels `apply` (hiding the Minoan body's spare weapons), and reports bones and clips.",
+   "why": "You preview CosmosModels' code; the model itself is read-only (it comes from Blender).",
+   "change": "Clips are played by MorpheasAnim (kind \"clips\")."
+  },
+  "func _rock": {
+   "hash": "4035db80cb40",
+   "role": "Builds an asteroid in a mineral's tone.",
+   "how": "Calls the edited CosmosRocks `_rock_mesh` and makes its shader material, with the shared noise, on the main thread.",
+   "why": "Calling through `s` means the preview shows your edited copy of the code, not the class the game loaded.",
+   "change": "Tones come from the script's `TONES`."
+  },
+  "func _custom": {
+   "hash": "6ff3ca2842ce",
+   "role": "Builds one of your own assets.",
+   "how": "CustomAssets.make with the seed and params, naming the surfaces.",
+   "why": "Your assets go through the same pipeline as the game's.",
+   "change": "The asset script's contract is CustomAssets'."
+  },
+  "func material": {
+   "hash": "5beb99bc8039",
+   "role": "Turns a surface's material spec into a Material on the main thread: a Material, a Callable, or a CustomAssets name.",
+   "how": "Calls or looks up, falls back to \"plain\", then gives the shared noise texture to shaders that sample it.",
+   "why": "Workers can't make materials; they pass a recipe instead.",
+   "change": "Also used by EmpireHulls in the game, so it must keep working outside the editor."
+  },
+  "var _noise_wait": {
+   "hash": "db83df4ccdbf",
+   "role": "Materials made before the shared noise texture existed, waiting for it (weak references).",
+   "change": "Filled by `_with_noise`, emptied by `_noise_poll`."
+  },
+  "func _with_noise": {
+   "hash": "4c5f4e223184",
+   "role": "Gives a shader that samples `noise_tex` the game's shared 3D noise - now, or once it's made.",
+   "how": "If the noise isn't ready, starts it and polls each frame until it is.",
+   "why": "Rocks and other shaders look wrong without noise, and making it takes a while.",
+   "change": "Only uniforms named `noise_tex` are filled."
+  },
+  "func _noise_poll": {
+   "hash": "0e6d89764d70",
+   "role": "Each frame until the noise is ready: then gives it to every waiting material and stops.",
+   "how": "Connected to the tree's `process_frame` while anything waits.",
+   "why": "No blocking wait on the main thread.",
+   "change": "Freed materials are skipped thanks to the weak references."
+  },
+  "func split": {
+   "hash": "9ceccbe8b0f8",
+   "role": "On a worker: cuts a big surface into pieces of at most `limit` vertices.",
+   "how": "Walks the triangles, remapping vertices into a new piece until it fills, then starts another.",
+   "why": "MorpheasBuild makes a piece a frame on the main thread; one huge mesh would stall a frame.",
+   "change": "MorpheasBuild sets the limit (PIECE). Non-indexed arrays are treated as triangle lists."
+  },
+  "func _pick": {
+   "hash": "92942fa0e8c5",
+   "role": "Copies the chosen vertices of every array into one piece.",
+   "how": "Works out each array's components per vertex from its length, and copies them in order.",
+   "why": "Keeps normals, UVs, colours, custom data and bones together with their vertices.",
+   "change": "Arrays whose length isn't a whole multiple of the vertex count would come out wrong."
+  }
+ }
+}

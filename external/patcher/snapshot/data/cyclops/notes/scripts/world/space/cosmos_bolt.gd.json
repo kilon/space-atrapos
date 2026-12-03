@@ -1,0 +1,54 @@
+{
+ "file": {
+  "role": "Every shot in the 3D game: rifle bolts on planets, lasers and pulses in space, stations' guns and monsters' orbs. Fired by CosmosWalker, CosmosShip, CosmosNpc, CosmosTraveller and CosmosLaw; it finds what it hits and deals the damage.",
+  "principles": "- A swept segment each frame, never a physics body: fast shots can't tunnel through targets.\n- `side` decides who it can hurt (player, enemy, station, invader), so friendly fire rules live in one place.\n- One shared quad mesh and one cached glow material per colour: a bolt is one cheap draw.",
+  "change": "- Speeds and lifetimes are the consts at the top; callers override `velocity`, `life`, `slack` after `fire`.\n- A new kind of target: add it to the lists in `step` (it needs `hurt`, and optionally `reach` and `dead`).\n- Hit effects come from data/effects.json (`bolt_hit`, `bolt_hit_ground`); tests/test_cosmos.gd shoots bolts."
+ },
+ "blocks": {
+  "const SPEED": {
+   "hash": "8e1da0e18a5d",
+   "role": "Speeds (m/s) and lifetimes (s) per kind - foot bolts, ships' lasers, your fast pulses - your pulses' hit slack, and the glow shader.",
+   "change": "Others read these to aim with lead (CosmosLaw, cw_traffic use `SPACE_SPEED` / `PULSE_SPEED`; CosmosTraveller copies `SPEED` as `BOLT_SPEED`) - change those in step."
+  },
+  "var _mesh": {
+   "hash": "15e78fde6018",
+   "role": "The shared quad and material cache, and each bolt's state: its side, damage, velocity, space or ground, colour, orb / big flags, life override and slack, plus its age and known hull hit.",
+   "change": "`_mesh` and `_mats` are static - shared by all bolts, never freed. `_streak` is declared but unused."
+  },
+  "func fire": {
+   "hash": "869eca669775",
+   "role": "Fires a bolt: the one way everyone creates a shot.",
+   "how": "Makes the node, sets side, damage and velocity (the given speed, else the space or ground default), marks slower shots as tinted orbs, adds it to the world and places it.",
+   "why": "One entry point keeps defaults consistent; callers tweak the returned bolt (your ship adds its own velocity).",
+   "change": "`_ready` runs inside `fire` (at `add_child`), so look fields set afterwards (`big`, `tint`) don't change the glow - only motion and hit fields (`velocity`, `life`, `slack`) can be changed on the returned bolt."
+  },
+  "func _ready": {
+   "hash": "cff3b6e8bdf6",
+   "role": "Gives the bolt its glow: one quad facing along its flight, coloured by side or tint.",
+   "how": "Creates the shared quad once, caches one ShaderMaterial per side and per tint colour, scales it up in space (orbs and heavy guns more), turns shadows off and aims the node along the velocity.",
+   "why": "Hundreds of bolts share a handful of materials, so firing costs no shader compiles and little memory.",
+   "change": "The colours here and in `_impact` must match. New materials should be warmed in CosmosWarm if they appear first mid-fight."
+  },
+  "func _process": {
+   "hash": "a0d5a6f80443",
+   "role": "Moves the bolt each frame and ends it on a hit or old age.",
+   "how": "Caps the frame step at 50 ms, checks the segment to the next position with `step`, spawns `_impact` at the hit (the hull point if known) and frees itself.",
+   "why": "Testing the whole segment is what stops 2600 m/s pulses passing through ships between frames.",
+   "change": "Lifetime picks: orbs 12 s, else `life`, else the kind's default; keep the delta cap or long frames make bolts skip far."
+  },
+  "func _impact": {
+   "hash": "75b510450db4",
+   "role": "The flash and sparks where a bolt strikes.",
+   "how": "Spawns the `bolt_hit` effect in space (bigger for orbs and heavy guns) or `bolt_hit_ground` on a planet, oriented between the ground's up and back along the shot, tinted towards white in the bolt's colour.",
+   "why": "Shows the player where shots land, including misses into the ground.",
+   "change": "Effect looks live in data/effects.json; the colour logic duplicates `_ready`'s, change both."
+  },
+  "func step": {
+   "hash": "90be4f325153",
+   "role": "Decides what, if anything, the segment a->b hits this frame, and deals the damage.",
+   "how": "Builds the target list by `side`; tests monsters, station parts (CosmosLaw) and invaders specially; then checks each target as a sphere (its `reach`) against the segment, stopping at a landed hull in front, then builds, dungeon walls, dug or solid ground and bridge decks.",
+   "why": "One function holds the game's targeting rules, so who can hurt whom and what blocks shots stay consistent.",
+   "change": "Order matters: earlier checks win. Station fire resets `hostile` so it never turns NPCs on you; keep that when adding sides."
+  }
+ }
+}

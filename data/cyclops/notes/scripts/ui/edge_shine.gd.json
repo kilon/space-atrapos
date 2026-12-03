@@ -1,0 +1,56 @@
+{
+ "file": {
+  "role": "A decoration: a gold glint that runs round a panel's edge, with a flare and a fading trail, and a dimmer twin opposite. Used on the ECurves editor's menu (me_input.gd).",
+  "principles": "- Drawn with `_draw` primitives, no textures; never catches the mouse.\n- Paced by time (`lap` seconds a round), redrawn only while visible.",
+  "change": "- `lap`, `tint` and `inset` are the exported knobs; the trail and flare sizes are numbers in `_glint`.\n- Add it with `EdgeShine.add_to(panel)`: it fills the panel and is freed with it."
+ },
+ "blocks": {
+  "var lap": {
+   "hash": "c25bcd01aaf5",
+   "role": "The glint's look: seconds per lap, its colour (the theme's gold) and how far in from the edge it runs; `_t` is the time run so far.",
+   "change": "Exported, so a scene can tune them; a larger `inset` keeps it off thick borders."
+  },
+  "func add_to": {
+   "hash": "b230e6cc47db",
+   "role": "Puts a shine over a panel, the one call users make.",
+   "how": "Loads this script by path, sets it to ignore the mouse and fill its parent, and adds it.",
+   "why": "Loading by path means it works without a class name in scripts that can't name classes.",
+   "change": "Callers rely on it filling the panel; keep the anchors preset."
+  },
+  "func _ready": {
+   "hash": "6cfc57711c1a",
+   "role": "Makes sure the shine never catches the mouse, however it was made.",
+   "how": "Sets `mouse_filter` to ignore.",
+   "why": "A panel's buttons under it must stay clickable.",
+   "change": "Keep it even if `add_to` already does this: scenes may add the node directly."
+  },
+  "func _process": {
+   "hash": "423652550345",
+   "role": "Advances the glint and asks for a redraw.",
+   "how": "Adds the frame's time to `_t` while visible.",
+   "why": "Time-based motion keeps the lap speed the same at any frame rate; skipping when hidden saves the redraws.",
+   "change": "Pause behaviour follows the node's process mode."
+  },
+  "func _at": {
+   "hash": "a42de5422c85",
+   "role": "The point a fraction of the way round the inset rectangle, clockwise from the top left.",
+   "how": "Measures the perimeter and walks the top, right, bottom and left sides in turn.",
+   "why": "Lets the trail and glint be placed by a single number that wraps round corners.",
+   "change": "Change the starting corner or direction here; everything else follows."
+  },
+  "func _draw": {
+   "hash": "353291ce1b3f",
+   "role": "Draws the two glints at the current moment.",
+   "how": "Works out the head's position from `_t` and `lap` and draws a full-strength glint there and a weaker one half a lap on.",
+   "why": "Tiny panels are skipped; their edge is too short for the effect.",
+   "change": "More glints: add calls with other offsets and strengths."
+  },
+  "func _glint": {
+   "hash": "544ef7b72da5",
+   "role": "Draws one glint: the trail, the glow, the flare's cross and the bright core.",
+   "how": "The trail is 18 line pieces behind the head, thinning and fading; the glow is four soft circles; the flare a long cross of fading segments plus a short diagonal one.",
+   "why": "Layered cheap primitives give a lens-flare look without a shader or texture.",
+   "change": "Trail length is `tail_px`, flare length `arm`; all alphas scale with `strength`."
+  }
+ }
+}

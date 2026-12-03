@@ -1,0 +1,159 @@
+{
+ "file": {
+  "role": "The memory of the Live Editor: since most of the world is made by code, edits are kept per kind of thing (\"every Athenian station\", a script's path) in data/live_edits.json and put back whenever such a thing is made. Each Live Editor tab owns a section; Cosmos and the LiveEditor `hook` it into the scene tree.",
+  "principles": "- Edits are keyed by kind (an `edit_key` meta, a scene or a script path) and a node path under that anchor, never by a particular instance.\n- Put back automatically: a `node_added` hook applies them when an anchor appears, then again after delays for parts built on workers.\n- Each section is applied by its tab's static `apply_edit`, found by file name and loaded only when needed.",
+  "change": "- A new tab with kept edits: name it `<section>_tab.gd` in scripts/world/live/tabs/ with a static `apply_edit(anchor, data)`, or `register` an applier.\n- Builders that want a stable key set meta `edit_key` on their root (CosmosTown, CosmosStation do).\n- Values that aren't JSON types go through `enc` / `dec`.\n- Appliers run several times per anchor: make them idempotent."
+ },
+ "blocks": {
+  "const FILE": {
+   "hash": "d1654a6bf9a1",
+   "role": "The file the edits are kept in, and `RETRIES`: the delays (s) after an anchor appears at which its edits are applied again.",
+   "change": "Raise or add delays if a builder's parts arrive later than 8 s; each retry costs a re-apply."
+  },
+  "var data": {
+   "hash": "871c8f041502",
+   "role": "The state: all edits (`data`, key -> section -> data), whether loaded, the appliers by section, the tree hooked, script keys that may have edits, the unsaved flag, and callbacks run before saving.",
+   "change": "Tabs edit sections in place through `section`; call `touched` (or LiveEditor.edited) so `dirty` and `_scripts` follow."
+  },
+  "func load_all": {
+   "hash": "137411501520",
+   "role": "Reads data/live_edits.json (a mod's copy or merge where mounted).",
+   "how": "Parses the JSON, falls back to empty, and rebuilds the script index.",
+   "why": "Mods override res:// paths, so one read covers both.",
+   "change": "Called lazily by `hook` and `section`; call it again to discard unsaved edits."
+  },
+  "func _index": {
+   "hash": "86b2b95c2004",
+   "role": "Lists which script paths have edits.",
+   "how": "Collects keys starting with res://.",
+   "why": "`_on_node_added` runs for every node made; this lets it skip nodes in one lookup.",
+   "change": "Keep it in step whenever keys are added or removed."
+  },
+  "func hook": {
+   "hash": "8f038633807c",
+   "role": "Starts putting edits back on everything made from now on in a tree.",
+   "how": "Loads if needed and connects the tree's `node_added` once.",
+   "why": "Cosmos hooks it at start, so kept edits appear without any builder knowing about them.",
+   "change": "Safe to call repeatedly; only one connection per tree."
+  },
+  "func register": {
+   "hash": "df658222f868",
+   "role": "Sets the function that puts a section back, for sections without a tab file.",
+   "how": "Stores the Callable by section name.",
+   "why": "Lets non-tab code keep edits too.",
+   "change": "Register before anchors are made, or the first ones are missed."
+  },
+  "func anchor_of": {
+   "hash": "b30ac4922b75",
+   "role": "Finds the kind of thing a node belongs to: [anchor, key].",
+   "how": "The nearest ancestor with `edit_key` meta wins; else the nearest one made from a scene file or a saved script.",
+   "why": "An edit on a wheel of a cart must be kept for 'every cart', not for that wheel's script.",
+   "change": "The second loop calls `get_tree()`, so the node must be in the tree. Builders should set `edit_key` for sharper keys (per empire, per kind)."
+  },
+  "func rel_path": {
+   "hash": "20caf259b8ab",
+   "role": "A node's path under its anchor, robust to engine-made names.",
+   "how": "Joins each name up to the anchor; made-up names become `Class#k` (k-th such sibling).",
+   "why": "Generated nodes get different @names each run; the class and position stay the same.",
+   "change": "Builders that name their nodes give the most stable paths."
+  },
+  "func _name_of": {
+   "hash": "88c6c3d3e85e",
+   "role": "A node's path part: its name, or `Class#k` if the name was made up.",
+   "how": "Counts earlier siblings of the same class with made-up names.",
+   "why": "`find` reverses exactly this counting.",
+   "change": "Keep it and `find` in step."
+  },
+  "func made_up": {
+   "hash": "8cdd406ce48b",
+   "role": "Whether a node's name was given by the engine rather than its maker.",
+   "how": "Spots `@` names, `_Class_N` copies, and the class's own name with or without a number.",
+   "why": "Such names change between runs and can't be saved.",
+   "change": "A builder naming nodes after their class (\"MeshInstance3D\") is treated as made up; give meaningful names."
+  },
+  "func find": {
+   "hash": "34295275afbd",
+   "role": "The node at a saved path under an anchor (null if it isn't there yet).",
+   "how": "Walks the parts; `Class#k` picks the k-th made-up child of that class.",
+   "why": "Null is normal: parts built later are found on a retry.",
+   "change": "Mirror of `rel_path`."
+  },
+  "func section": {
+   "hash": "b8a91d009930",
+   "role": "A tab's data for a key, created empty if new.",
+   "how": "Loads if needed and nests dictionaries.",
+   "why": "Returned by reference so tabs edit it in place.",
+   "change": "Creating a section doesn't mark it dirty; call `touched`."
+  },
+  "func touched": {
+   "hash": "2493ccdb4720",
+   "role": "Records that a key's edits changed.",
+   "how": "Sets `dirty` and indexes script keys.",
+   "why": "New script keys must be indexed or their things won't get edits back until the next load.",
+   "change": "LiveEditor.edited calls it for tabs."
+  },
+  "func forget": {
+   "hash": "bb03d8abf1c9",
+   "role": "Drops a key's section, or all its edits.",
+   "how": "Erases, drops empty keys, marks dirty and re-indexes.",
+   "why": "Undoes kept edits for good once saved.",
+   "change": "Things already in the scene keep what was applied until remade."
+  },
+  "func save": {
+   "hash": "f4790bb02037",
+   "role": "Writes the edits to the game's file or the picked mod's (EditTarget).",
+   "how": "Runs `before_save` callbacks (tabs flushing meshes or pictures), then writes sorted, tabbed JSON.",
+   "why": "Sorted keys make diffs of the file readable.",
+   "change": "Returns false when the target isn't writable; callers tell the user to pick a mod."
+  },
+  "func apply": {
+   "hash": "7640bb67f0fd",
+   "role": "Puts every section of a key's edits back on an anchor.",
+   "how": "Finds the key if not given, then calls each section's applier.",
+   "why": "One call restores everything the Live Editor kept for that kind.",
+   "change": "Skips anchors no longer in the tree."
+  },
+  "func _applier": {
+   "hash": "244627c427c5",
+   "role": "Finds how to put a section back: a registered Callable, or its tab's static `apply_edit`.",
+   "how": "Loads scripts/world/live/tabs/<section>_tab.gd once and caches the result (even an invalid one).",
+   "why": "Tabs are loaded only when an edit needs them, not at game start.",
+   "change": "Caching a miss means a tab file added at run time is only seen after restart."
+  },
+  "func has_static": {
+   "hash": "f1e445c42d7a",
+   "role": "Whether a compiled script has a function of a given name.",
+   "how": "Checks the method list of an instantiable script.",
+   "why": "Avoids calling `apply_edit` on a tab that doesn't define it.",
+   "change": "A script that fails to compile reports false."
+  },
+  "func _on_node_added": {
+   "hash": "ddab6ae9904e",
+   "role": "For every node made: if it's an anchor with edits, schedules putting them back.",
+   "how": "Gets its key from meta, scene or indexed script; schedules an apply next idle frame and after each `RETRIES` delay.",
+   "why": "Builders often add parts on workers after the anchor enters, so one apply isn't enough.",
+   "change": "Runs for every node in the game; keep the early outs cheap."
+  },
+  "func _later": {
+   "hash": "802e90ca7040",
+   "role": "Applies a key's edits to a node after a delay (or deferred).",
+   "how": "Holds a weak reference so a freed node is skipped; uses a pausable timer.",
+   "why": "Weak refs keep pending timers from touching freed nodes.",
+   "change": "Timers don't run while the game is paused."
+  },
+  "func enc": {
+   "hash": "0b33371d6916",
+   "role": "Makes any value JSON-safe for storing in an edit.",
+   "how": "Plain types pass; others become {\"v\": var_to_str(...)}.",
+   "why": "JSON has no vectors, colours or transforms.",
+   "change": "Always pair with `dec` when reading."
+  },
+  "func dec": {
+   "hash": "161f324cfb3a",
+   "role": "Reverses `enc`.",
+   "how": "Parses {\"v\": ...} back with `str_to_var`.",
+   "why": "Tabs get their original types back.",
+   "change": "Plain values pass through unchanged."
+  }
+ }
+}

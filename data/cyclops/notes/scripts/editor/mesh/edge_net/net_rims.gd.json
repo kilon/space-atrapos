@@ -1,0 +1,58 @@
+{
+ "file": {
+  "role": "Step 6 of 7 in the EdgeNet chain that remeshes an ECurve object as quads: before the grids are laid, it adds extra \"edges\" (chains) where the layout needs them - along creases, across closed shapes, through big faces - and puts each real edge's points in path order. `_grid_any` in edge_net.gd calls these in turn.",
+  "principles": "- Everything works on plain arrays: `v` points, `t` triangles, `fv` [vertex, chain, place 0..1] and `chains`; inputs are copied, never changed in place.\n- Helper chains get negative ids (-2000, -3000, -4000, -5000 + index) so they are told apart from the user's edges and dropped after the layout.\n- Each step is switched on or off by a tuning static in net_trace.gd (`paths_on`, `crease_on`, `split_closed_on`, `big_face`).",
+  "change": "- Tune with the statics in net_trace.gd (`crease_deg`, `crease_min_len`, `crease_loop_min`, `big_face`), not numbers here.\n- A new kind of helper chain needs its own negative id range, and its `fv` places measured by length 0..1 like the others.\n- See the result by remeshing an object in Morpheas's ECurves editor; tests/test_topology.gd and test_topo_score.gd check it, and topo_score.gd's score tells better from worse."
+ },
+ "blocks": {
+  "func _shortest": {
+   "hash": "0bafa669e4e4",
+   "role": "Finds the shortest walk along the mesh's sides from one set of points to another; `split_big` uses it to find where to cut a face in two (and edge_net.gd's own cutting uses it too).",
+   "how": "Dijkstra over the side graph `adj`, picking the nearest open entry by a linear scan. It refuses to pass through `used` points or rim points (`bnd`) except at its two ends, so the path cuts across the face rather than running along its border.",
+   "why": "A cut must be a real line of mesh sides, or the layout can't treat it as an edge; going round the rim would split nothing.",
+   "change": "On very big faces the linear scan is slow - a binary heap would be the fix. Keep the return as a list of vertex indices start to end, or [] when there is no way."
+  },
+  "func rim_chains": {
+   "hash": "ad08e18bc003",
+   "role": "Would turn the mesh's open borders that no edge follows into helper chains, so such faces can be laid out like any other.",
+   "how": "Counts how many triangles share each side; sides used once and not on an edge are the border. It walks them into runs, breaking where an edge touches, and appends each as a chain (id -2000 - index) with places by length.",
+   "why": "Currently unused: `_grid_any` notes that it made things worse, because those open sides are mostly seams rather than real borders.",
+   "change": "To try it again, call it in `_grid_any` before `cut_holes` and compare the topology scores; otherwise it can be removed."
+  },
+  "func clean_edge_points": {
+   "hash": "7004532beba1",
+   "role": "Tidies each edge's list of points before layout when `paths_on` is off: drops points no triangle uses.",
+   "how": "Collects every used vertex and side, groups the edge points by chain and sorts them by place. A second pass meant to drop points that break an edge's run is disabled (its loop never runs).",
+   "why": "Edits leave stray points listed on edges; a point no triangle uses would make the layout chase a vertex that isn't there.",
+   "change": "The fallback to `chain_paths`, used only when `paths_on` is false. Re-enabling the run-breaking pass means setting `changed` to true at the start - its comment says it did more harm than good."
+  },
+  "func split_closed": {
+   "hash": "01bed1bc5da5",
+   "role": "Cuts each closed, edgeless piece of the mesh (a blob, a capsule) in two with a loop round its middle, so each half is a cap the layout can grid.",
+   "how": "Floods triangles into connected pieces; for one that is closed, has no edge points and at least 8 triangles, it splits the triangles by which side of the centre they lie along the longest axis. The sides between the halves become one closed loop chain (id -3000 - index).",
+   "why": "A layout needs a rim to start from; a closed shape with no edges has none. It is off by default (`split_closed_on`), as it leaves non-manifold sides to fix first.",
+   "change": "Switch with `split_closed_on` in net_trace.gd. If the in-between sides don't form one clean loop the piece is skipped, so odd shapes simply stay as they were."
+  },
+  "func crease_chains": {
+   "hash": "72a620553e3c",
+   "role": "Turns sharp bends in the surface that no edge follows into helper chains, so rows of quads lie exactly along them.",
+   "how": "Marks sides whose two triangles' normals differ by more than `crease_deg`, links them into lines (breaking where three or more meet), and drops short ones - lines under 3 sides, loops under `crease_loop_min` quads, anything under `min_len` quads. Survivors become chains (id -4000 - index).",
+   "why": "A bend falling inside a quad makes lumps and folds in the shading; following it keeps the shape crisp. Short nicks are dropped because they would cut slivers.",
+   "change": "Tune `crease_deg`, `crease_loop_min` and the `min_len` passed in (`crease_short` / `crease_long` - `grid_any` tries both and keeps the better). `L` is the target quad size; lengths are measured in it."
+  },
+  "func chain_paths": {
+   "hash": "7826ad459ec7",
+   "role": "Puts each edge's points in the order its path really runs through the mesh and re-measures their places along it, so the layout follows the true edge.",
+   "how": "First fills small gaps where an edge runs along an open rim through unlisted points. Then it walks from the edge's start along mesh sides between its own points, preferring open rims, then sharp bends, then the next place; places are recomputed by length and unreached points dropped.",
+   "why": "Old edits leave an edge's points out of order or with strays, which would make sides that aren't there and grids that cross themselves.",
+   "change": "The 179 / 45 degree thresholds pick which way to go at a fork; the 8-step rim search limits how far a gap is bridged. The output format ([vertex, chain, place]) must stay as the rest of EdgeNet reads it."
+  },
+  "func split_big": {
+   "hash": "96f65eaf4b50",
+   "role": "Cuts faces bigger than `big_face` quads in two, over and over, so no face is flattened in one big piece.",
+   "how": "Each round finds the faces between chains, picks the biggest over the limit, walks its outer rim and tries 12 cuts from points round it to the points roughly opposite, via `_shortest`. The shortest cut relative to the rim becomes a chain (id -5000 - index); up to 40 rounds.",
+   "why": "A big curved face flattened whole comes back with an uneven grid; its pieces flatten with far less distortion.",
+   "change": "Off while `big_face` is 0 (net_trace.gd). The 0.35-0.65 window sets how 'opposite' a cut must be; faces with under 8 rim points or no inner path stop the splitting."
+  }
+ }
+}

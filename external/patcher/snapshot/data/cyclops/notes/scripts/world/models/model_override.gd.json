@@ -1,0 +1,164 @@
+{
+ "file": {
+  "role": "Keeps edited versions of a character model beside the game's own, never over it. The mesh editor saves, adds and erases variants through it; Stage3D asks it which file to load, so the game shows the latest variant.",
+  "principles": "- Variants are numbered folders under art/overrides/ (laid out like res://); the highest number is the active one.\n- A file a variant lacks falls back to the original, so a variant can hold just the edited glb.\n- Overrides are read as glTF at run time and cached, so a save shows at once without an import.\n- The original model's current clips and its rifle mechanism (`GRAFT`) always win over an older override's copies.",
+  "change": "- Tests set `dir` to a folder of their own; never point them at the game's art/overrides/.\n- Call `forget` after anything that changes a variant's files, or the cached scene is shown.\n- Parts that must always come from the generated model go in `GRAFT` (keep bone names stable in the Blender scripts)."
+ },
+ "blocks": {
+  "const DIR": {
+   "hash": "64d8337abc74",
+   "role": "The game's folder of model overrides.",
+   "change": "Moving it means moving every saved override with it; `dir` defaults to it."
+  },
+  "var dir": {
+   "hash": "ad67ae8ff257",
+   "role": "Where overrides are read and written now, and `_scenes`, the cache of overrides already turned into scenes.",
+   "change": "Tests swap `dir` for a scratch folder; clear `_scenes` (via `forget`) when they do."
+  },
+  "func root_of": {
+   "hash": "b2270f32d7b8",
+   "role": "The folder holding a model's variants.",
+   "how": "Mirrors the model's res:// path under `dir` and adds \".variants/\".",
+   "why": "One folder a model keeps every variant together and easy to find.",
+   "change": "Every other path is built from it; changing the layout orphans existing overrides."
+  },
+  "func variants": {
+   "hash": "188162c10fae",
+   "role": "The numbers of a model's variants, oldest first.",
+   "how": "Lists the numbered subfolders and sorts them.",
+   "why": "The mesh editor lists them, and the last one is the active variant.",
+   "change": "Non-numeric folders are ignored, so other files can sit beside them."
+  },
+  "func active": {
+   "hash": "3116a81fabe6",
+   "role": "The variant the game uses: the latest, or 0 for the original.",
+   "how": "Takes the last of `variants`.",
+   "why": "Newest wins keeps the rule simple: saving a new variant makes it live.",
+   "change": "To let the user pick a variant, store a choice and return it here."
+  },
+  "func has": {
+   "hash": "cb88c3253246",
+   "role": "Tells whether a model has any override.",
+   "how": "An active variant above 0.",
+   "why": "The mesh editor shows whether a model is overridden.",
+   "change": "Follows `active`."
+  },
+  "func file_of": {
+   "hash": "0a25226cc8f9",
+   "role": "The path of one file of a variant (or of the original, for 0).",
+   "how": "Joins the variant's folder and the file name (the model's own by default).",
+   "why": "Used for writing as well as reading, so it doesn't check the file exists.",
+   "change": "Use `read` when you want the fallback to the original."
+  },
+  "func read": {
+   "hash": "941e0f924aac",
+   "role": "The file to load for a model's file, in the active (or a given) variant.",
+   "how": "The variant's copy if it exists, else the original's.",
+   "why": "Variants only hold what was edited; e.g. a model.json never edited is read from the original.",
+   "change": "Stage3D reads both the glb and model.json through it; new per-model files should too."
+  },
+  "func add": {
+   "hash": "c971a870faba",
+   "role": "Makes a new variant, which becomes the active one.",
+   "how": "Creates the next numbered folder, copies another variant's files into it if asked, and forgets the cache.",
+   "why": "Lets the user branch an edit without losing older versions.",
+   "change": "An empty new variant reads everything from the original until saved."
+  },
+  "func erase": {
+   "hash": "0991382be9ce",
+   "role": "Deletes a variant; the one before becomes active if it was the latest.",
+   "how": "Removes its files and folder, prunes empty parents and forgets the cache.",
+   "why": "Pruning keeps art/overrides/ free of empty folder trees.",
+   "change": "Only flat variant folders are removed; subfolders inside a variant would block deletion."
+  },
+  "func _prune": {
+   "hash": "50c650cdeed4",
+   "role": "Removes empty folders left after an erase, up to the overrides folder.",
+   "how": "Climbs from the folder, deleting while each is empty, stopping at `dir`.",
+   "why": "Leaves no empty folder trees behind.",
+   "change": "The `d.length() >= top.length()` guard keeps it from climbing past `dir`."
+  },
+  "func saved_at": {
+   "hash": "7a8852eb4e6b",
+   "role": "When a variant's model was last saved, for the editor's list.",
+   "how": "The file's modified time, or 0.",
+   "why": "Shows the user which variant is which.",
+   "change": "Reads the model file only, not model.json."
+  },
+  "func scene": {
+   "hash": "571537900db1",
+   "role": "A model as a scene, with its active override: what Stage3D instantiates.",
+   "how": "Returns the imported original when nothing overrides it and it isn't stale; otherwise builds the scene once and caches it by file.",
+   "why": "Building from glTF is slow, so each override is built once per change.",
+   "change": "Main thread use; on workers call `build` then `remember`."
+  },
+  "func build": {
+   "hash": "0bce493cb75a",
+   "role": "Reads a model's override into a scene, without caching - safe on a worker (Stage3D's warm-up uses it).",
+   "how": "Parses the glb with GLTFDocument and packs it; in an exported game falls back to the imported override; then puts the original's clips and rifle in.",
+   "why": "Run-time glTF means a save in the editor shows at once, imported or not.",
+   "change": "`_own` must set owners before packing, or the packed scene comes out empty."
+  },
+  "func _with_base_clips": {
+   "hash": "4855905fd6ad",
+   "role": "Gives an override the game model's current animation clips, and (via `_graft`) its rifle mechanism.",
+   "how": "Instantiates both, copies each base clip into the override's player (dropping tracks for bones it lacks), and repacks only if something changed.",
+   "why": "An override saves copies of the clips of its day; the user's own clip edits are separate files, so the model's clips must be the current ones.",
+   "change": "Clips only in the override are kept; base clips replace same-named ones."
+  },
+  "const GRAFT": {
+   "hash": "4916ed3859fe",
+   "role": "The bones (by name or prefix ending in \".\") whose parts always come from the generated model: the automaton's folding rifle and its hip compartment.",
+   "change": "Must match the bone names in automaton.py (GUN_FOLD, POD); renaming those bones there breaks the graft."
+  },
+  "func grafted": {
+   "hash": "a43903d830ec",
+   "role": "Tells whether a bone is one of `GRAFT`'s.",
+   "how": "Exact name, or prefix for entries ending in \".\".",
+   "why": "\"gun\" must not match an unrelated \"gunner\" bone, hence the dot rule.",
+   "change": "Follows `GRAFT`."
+  },
+  "func _graft": {
+   "hash": "4019db5fb807",
+   "role": "Replaces an override's rifle and compartment with the generated model's current ones.",
+   "how": "Adds the bones the override lacks, extends the Body's skin with binds for them, cuts the override's parts that lie wholly on those bones, then copies the base Body's triangles on them into one \"Grafted\" mesh skinned to the override's skeleton.",
+   "why": "These are mechanisms rebuilt with the model, not shapes the user edits; older overrides would otherwise show an outdated rifle.",
+   "change": "Only acts on models with a `holster.R` bone (the automaton). Keep bone names stable, and surfaces indexed."
+  },
+  "func _without_grafted": {
+   "hash": "d7c2a9071c5a",
+   "role": "A mesh with its triangles wholly on grafted bones removed (null if none were).",
+   "how": "Marks vertices weighted only to grafted bones and drops triangles all of whose corners are marked.",
+   "why": "Removes the override's old rifle while keeping the rest of the part it shared a mesh with.",
+   "change": "Unindexed surfaces return null (left untouched)."
+  },
+  "func remember": {
+   "hash": "f533c44f38a1",
+   "role": "Caches a scene `build` made on a worker as the model's override.",
+   "how": "Stores it under the active variant's file.",
+   "why": "Workers can't touch the shared cache safely; the main thread does it after.",
+   "change": "Called by Stage3D after waiting for its warm-up task."
+  },
+  "func forget": {
+   "hash": "c277afa8f52f",
+   "role": "Drops a model's cached override scenes so they're read anew.",
+   "how": "Erases every cache key under the model's variants folder, or the model itself.",
+   "why": "After a save, add or erase, the cache would otherwise show the old model.",
+   "change": "The mesh editor calls it after saving; call it after any other change to the files."
+  },
+  "func stale": {
+   "hash": "da457d63d2b9",
+   "role": "Tells whether the game's own model file was saved over since it was imported.",
+   "how": "Compares the file's modified time with that of its imported copy (from the .import remap).",
+   "why": "Until re-imported, `load` would give the old model; stale files are read as glTF instead.",
+   "change": "Never true in an exported game (no .import file)."
+  },
+  "func _own": {
+   "hash": "843e8185a78b",
+   "role": "Makes every node of a generated scene owned by its root.",
+   "how": "Recursively sets `owner`.",
+   "why": "`PackedScene.pack` only keeps owned nodes.",
+   "change": "Needed for any scene built by code before packing."
+  }
+ }
+}

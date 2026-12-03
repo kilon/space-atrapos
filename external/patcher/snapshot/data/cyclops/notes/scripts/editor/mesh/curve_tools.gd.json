@@ -1,0 +1,86 @@
+{
+ "file": {
+  "role": "The top of CurveTools, the mesh editor's curve modelling and ECurve object tools: the class the editor makes (me_base.gd's `curve_tools`) and calls. This file holds the editor hooks (`setup`, `attach`, `_process`, `_exit_tree`) and the undo; the work itself lives in the chain below it, scripts/editor/mesh/curve/ct_base.gd < ... < ct_panel.gd.",
+  "principles": "- One class split over themed files, each extending the one before; a function called below where it's defined is declared @abstract in ct_base.\n- Heavy work (bakes, remeshes, joins, drags' frames) runs on workers; `_process` is the scheduler that collects their results a frame at a time, flagged by metas on this node.\n- Every edit is one undo step holding the curves, the selection and the baked solids' recipes - copies that share their big arrays, which are only ever replaced.",
+  "change": "- New background work: start it from its ct_* file, flag it with a meta, step it in `_process`, and wait for it in `_exit_tree`.\n- New edits: take `_state()` before, change things, then `_changed(name, before)` (or `_record` if nothing needs settling).\n- Tests: tests/test_curve_*.gd (`python3 tools/test.py curve`)."
+ },
+ "blocks": {
+  "func setup": {
+   "hash": "be4fd70d7098",
+   "role": "Connects the tools to their editor when the mesh editor makes them.",
+   "how": "Stores the editor in `ed` and names the node CurveTools.",
+   "why": "Everything in the chain reaches the model, the view and the undo through `ed`.",
+   "change": "Keep the node name: other code finds the tools by it."
+  },
+  "func attach": {
+   "hash": "9c4c8c061579",
+   "role": "Adds the overlay the curves, handles, the plane's grid and the snap marker are drawn on, once the 3D view exists.",
+   "how": "A full-rect Control that ignores the mouse, whose `draw` is `_draw_layer` (ct_view.gd), added over the view.",
+   "why": "Drawing in 2D over the view is cheap and never touches the 3D scene.",
+   "change": "Anything that changes what's drawn calls `layer.queue_redraw()`."
+  },
+  "func _process": {
+   "hash": "d05391b75b99",
+   "role": "The scheduler: each frame it moves every piece of background work one step and redraws when something moved.",
+   "how": "It checks metas set by the chain - pending solids, settling drags, finer meshes, knife cuts, remeshes, joins, conversions, worker jobs of baked objects - and runs each one's step; then it redraws the layer when the camera or a curve-carrying part moved, and remakes the recipe ghosts when their signature changes. Idle warm-up of faces and guides is paced by the clock.",
+   "why": "Splitting the work this way keeps the editor responsive while models with ninety baked objects reshape behind it.",
+   "change": "Add a new job as `if has_meta(\"x_job\"): _x_step()`; keep every step short and pace idle checks by time (`warm_idle_at`), never every frame."
+  },
+  "func _exit_tree": {
+   "hash": "aead44872dbb",
+   "role": "Waits for the background jobs before the tools go, and frees the helper meshes they put in the view.",
+   "how": "Waits on the remesh, orphaned tasks, running conversions, drag and weight jobs of baked objects and settling jobs; frees `pick_mi` and `lines_mi`.",
+   "why": "A worker writing into freed data crashes the editor; Godot requires every task to be waited for.",
+   "change": "Every new task kind must be waited for here; the auto join (`join_job`) and the baked objects' `look_job` are not yet."
+  },
+  "func active": {
+   "hash": "303c295d1ec5",
+   "role": "Says whether the curve tools own the mouse right now: a tool picked, an operation running, or a drag.",
+   "how": "True when `tool`, `op` or `_drag` is set.",
+   "why": "The editor checks it before handling clicks and keys itself, so the two never both act on one click.",
+   "change": "Any new modal state must be added here."
+  },
+  "func _state": {
+   "hash": "56be4e89e3e4",
+   "role": "Takes a snapshot for undo: the curves, the selection and every baked object's recipe.",
+   "how": "Finishes a pending knife cut and settling drag first; for each baked part it reuses last time's copy if nothing changed, else makes a new `_spec_copy`.",
+   "why": "Reusing copies cut most of a 10 ms cost per key press on big models.",
+   "change": "Anything new an edit can change must go in the returned array and back in `_set_state`."
+  },
+  "func _same_spec": {
+   "hash": "49bd07663c76",
+   "role": "Tells whether a recipe still matches its undo copy - cheaply.",
+   "how": "Compares keys and values, but the big point and triangle lists only by identity (`is_same`), as they're never changed in place.",
+   "why": "Comparing ninety meshes value by value on every press would be slow.",
+   "change": "Relies on the rule that mesh arrays (\"v\", \"t\", \"fv\") are always replaced, never edited in place - break it and undo misses changes."
+  },
+  "func _spec_copy": {
+   "hash": "93b60dfa3f63",
+   "role": "Copies a baked object's recipe for undo while sharing its heavy mesh arrays.",
+   "how": "Deep-copies everything but `mesh`, `orig` and `fv`, which get shallow copies (their lists shared).",
+   "why": "Deep copies of every mesh on each press cost 20 ms.",
+   "change": "Same rule as `_same_spec`: code that edits \"v\" / \"t\" in place must replace the array instead."
+  },
+  "func _set_state": {
+   "hash": "2dd1bdfe4e09",
+   "role": "Puts the curves, selection and baked recipes back to an undo snapshot.",
+   "how": "Restores curves and selection; for each part whose recipe differs it sets a fresh copy and drops its caches so it's rebuilt; then refreshes solids, panel and overlay.",
+   "why": "Skipping unchanged parts means undo doesn't remake ninety objects.",
+   "change": "Parts are found by instance id - a part freed since is simply skipped."
+  },
+  "func _changed": {
+   "hash": "37a18bba03b3",
+   "role": "Ends an edit as one undo step, after settling baked objects the edit reshaped.",
+   "how": "Finishes settling, refreshes solids, settles edges, then records the step.",
+   "why": "So undo steps hold the result as shown, not a half-settled one.",
+   "change": "The usual end of an edit in the chain; pair it with a `_state()` taken before."
+  },
+  "func _record": {
+   "hash": "62e7c9e202cc",
+   "role": "Adds the undo step from `before` to now to the editor's history.",
+   "how": "Takes the after state and pushes undo/redo callables - into the edit-mode stack in edit mode, else through `ed._push`.",
+   "why": "Curve edits share the editor's one history, so Ctrl+Z undoes them in order with everything else.",
+   "change": "Keep both branches: edit mode has its own stack (`_eundo`)."
+  }
+ }
+}

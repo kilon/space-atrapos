@@ -1,0 +1,128 @@
+{
+ "file": {
+  "role": "Cosmos 9/10 - traffic and space combat: patrols and pirates spawned round you, the economy's traders (Galaxy.traders) flown as real ships while you're in their system and handed back when you leave, where your lasers aim, what happens when a ship (or yours) is destroyed, and where a ship you ride goes next. CosmosNpcShip calls back into it (`ship_destroyed`, `trader_arrived`, `trader_jumped`, `bump_npc`, `ride_next`, `leg_end`).",
+  "principles": "- The economy owns traders; the scene only borrows them: each flown trader is tied to its record (`rec_id`, `_flown`), its progress written back on leaving, its loss erasing the record.\n- Spawning is paced: `_traffic` runs once a second (cw_frame.gd), and trader building stops after 2 ms a call, the rest a moment later.\n- Ships only spawn when their hull is ready (CosmosHull.ready), so nothing builds a mesh in the frame.",
+  "change": "- Spawn rules: `_traffic` (patrol count, pirate cooldown scaled by Galaxy.pirate_level); despawn distance: `TRAFFIC_GONE` in cw_base.gd.\n- Rewards: the bounty and contract code in `ship_destroyed`.\n- Keep `_sync_traders`, `leg_nodes` and `_release_traders` in step: the leg's fraction `t` is written by one and read by the other.\n- Test: tests/test_cosmos.gd; fly near a station and watch traders on its pads."
+ },
+ "blocks": {
+  "func _traffic": {
+   "hash": "65541e590588",
+   "role": "The once-a-second traffic pass: tidies dead and far ships, brings the economy's traders in, and while you fly, spawns patrols and pirates.",
+   "how": "Drops ships past `TRAFFIC_GONE` (not your target, not economy traders); syncs traders; then, if flying in space, adds up to two patrols round a station within 25 km and, on the pirate cooldown, 1-3 raiders 7 km away heading for you.",
+   "why": "Spawning only near you keeps the system alive at little cost; the cooldown divided by the pirate level makes lawless systems dangerous.",
+   "change": "Called from cw_frame.gd every second via `_traffic_t`. Pirates' cooldown: the 60-140 s range here and `_pirate_cd`'s start in cw_base."
+  },
+  "func ship_aim": {
+   "hash": "8c9e4842a0d8",
+   "role": "The point your ship's lasers aim at.",
+   "how": "A targeted ship or monster ahead (within ~22 degrees and 3 km) is led by its relative velocity over the bolt's speed; otherwise the point on the sights' line given by `_aim_range`.",
+   "why": "Bolts leave the ship below the camera's line; aiming at a point on that line makes them hit what's in the reticle.",
+   "change": "Uses `CosmosBolt.PULSE_SPEED` - keep the lead in step if bolts change speed. The HUD's lead marker reads it too."
+  },
+  "func _aim_range": {
+   "hash": "aca9333f9199",
+   "role": "How far along the sights' line the shots should cross it: the first thing on the line, else 2.5 km.",
+   "how": "For every body, treats it as a sphere of its radius (at least 8 m) and finds where the line enters it; takes the nearest past 30 m.",
+   "why": "Without it, near targets would be missed by bolts converging at a fixed far distance.",
+   "change": "Cheap sphere tests over `bodies()`; a new kind of hittable thing needs to be in `bodies()` with a `radius_of`."
+  },
+  "func ship_destroyed": {
+   "hash": "17a55a77a4e2",
+   "role": "Settles an NPC ship's destruction: target, law, the economy's record, and your reward.",
+   "how": "Removes it from the lists; an economy trader's record and crew are lost (People.ship_lost); a pirate pays a bounty voucher and counts towards a system contract, paying it out when done.",
+   "why": "Destroying a trader must really remove it from the economy, or it would reappear.",
+   "change": "Called by CosmosNpcShip when it dies. Invaders get no message (an empty branch)."
+  },
+  "func trader_arrived": {
+   "hash": "e3c1410c6c81",
+   "role": "A trader at the end of its run in this system: gone, back to the economy's reckoning.",
+   "how": "If you're aboard, it lands you instead (`ride_lands`); otherwise marks its record not live and frees the ship.",
+   "why": "You must never vanish with a ship you're riding.",
+   "change": "The record keeps its state; the economy (Galaxy) moves it on."
+  },
+  "func _sync_traders": {
+   "hash": "9294f9f79d28",
+   "role": "Flies, as ships, every economy trader that is in this system and not yet flown.",
+   "how": "Forgets ships that were freed; for each trader here whose hull is ready, makes a CosmosNpcShip tied to its record, parks it on a free station pad if docked, or puts it along its leg at its recorded fraction; stops after 2 ms and resumes shortly after.",
+   "why": "Traders are records in Galaxy until you're near; making them visible on demand keeps the economy and the scene the same traders.",
+   "change": "A trader not placed (no pad, no leg) is skipped and tried again next pass. `live` marks records the scene owns - Galaxy must not move those itself."
+  },
+  "func _station_by_id": {
+   "hash": "5e197b9714e5",
+   "role": "Finds this system's station node from a station record id.",
+   "how": "A loop over `stations` comparing `record.id`.",
+   "why": "Trader records name stations by id.",
+   "change": "Returns null if the station isn't in this system."
+  },
+  "func _gate_to": {
+   "hash": "bf1a6d7db26a",
+   "role": "Finds the jump gate leading to a given system.",
+   "how": "A loop over `gates` comparing `to`.",
+   "why": "Trader legs name systems; ships fly to gates.",
+   "change": "Returns null when no gate leads there."
+  },
+  "func leg_nodes": {
+   "hash": "5abe81569dda",
+   "role": "The two ends of a trader's current leg here: where it came in (gate or station) and where it's going.",
+   "how": "Start: the gate from its previous system, else its station; end: `leg_end`.",
+   "why": "Used both to place a trader along its leg and to measure how far it had got when you leave.",
+   "change": "Returns [] when either end is missing - callers then skip the trader."
+  },
+  "func leg_end": {
+   "hash": "aca8aebf7126",
+   "role": "Where a trader's leg in this system ends: the gate to its next system, or its destination station.",
+   "how": "Looks at the record's remaining legs.",
+   "why": "CosmosNpcShip asks it for its next destination after leaving a pad.",
+   "change": "Legs come from Galaxy's route planning; keep their `system` keys."
+  },
+  "func trader_jumped": {
+   "hash": "561c688e484a",
+   "role": "A trader gone through a gate: on in the economy, its next leg begun.",
+   "how": "If you're aboard, you go through with it (`_ride_through`); otherwise forgets the ship and calls `Galaxy.leg_done`.",
+   "why": "The economy continues the journey off-screen.",
+   "change": "Called by CosmosNpcShip at the gate."
+  },
+  "func _release_traders": {
+   "hash": "5a9db7e58ab0",
+   "role": "On leaving the system, hands every flown trader back to the economy where it had got to.",
+   "how": "Marks each record not live and, for those travelling, stores the fraction of the leg covered (projected onto the leg's line, local positions since the scene is leaving the tree).",
+   "why": "The trader reappears in the same place next visit, and the economy's timing stays right.",
+   "change": "Called by cosmos.gd as the scene closes; uses `position`, not `global_position`, on purpose."
+  },
+  "func ship_lost": {
+   "hash": "cc75a74378a9",
+   "role": "Your ship destroyed: an explosion, and you recovered by the first station, ship whole.",
+   "how": "Explosion, law notice, message; restores hull and shields, stops the ship, removes all pirates, then places the ship as on arrival.",
+   "why": "A forgiving loss: no game over, the fight ends.",
+   "change": "Any penalty for losing your ship would go here."
+  },
+  "func bump_npc": {
+   "hash": "e6d13adf1f3f",
+   "role": "Keeps other ships out of planets, out of your ship and out of stations' solid parts.",
+   "how": "Pushes a ship out of each world's highest ground plus 300 m; skips the rest while it's on a pad; pushes it off your hull; then asks nearby stations to push it out of their solids.",
+   "why": "NPC ships fly simple steering, not physics; this stops them passing through things.",
+   "change": "Called by every NPC ship each frame - keep it cheap; it uses `reach` as a ship's size."
+  },
+  "func ride_next": {
+   "hash": "f57e3dce61ba",
+   "role": "Where a ship you've stayed aboard goes from a station: a hired pilot's home world, else a world with a town, else another station.",
+   "how": "Prefers the ship's home planet if it has towns; otherwise picks at random from stations and towned worlds other than `from`.",
+   "why": "So staying aboard always ends somewhere you can step off.",
+   "change": "The first line of its comment describes `trader_next`, not this."
+  },
+  "func ride_lands": {
+   "hash": "765a982a48ea",
+   "role": "A ship you're aboard reaches a world: it comes down on a town's field with its ramp down.",
+   "how": "Picks the world's city (else a town), takes its landing field and turns the ship into a hired-ride landing (`hire` state \"in\"); a world without a town sends it on to a station.",
+   "why": "Reuses the hired-ride landing so you walk off down the ramp, never teleported.",
+   "change": "The `hire` dictionary's fields must match what CosmosNpcShip's hire code expects."
+  },
+  "func trader_next": {
+   "hash": "58653158621d",
+   "role": "A trader without an economy record picks its next stop: another station or a solid world.",
+   "how": "Random among stations and non-gas planets other than `from`.",
+   "why": "Keeps freelance traders moving.",
+   "change": "Economy traders use `leg_end` instead."
+  }
+ }
+}

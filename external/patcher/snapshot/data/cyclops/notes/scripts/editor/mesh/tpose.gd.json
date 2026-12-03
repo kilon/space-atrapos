@@ -1,0 +1,112 @@
+{
+ "file": {
+  "role": "The ECurves editor's T-pose and weapon tools for skinned characters: bakes a character into arms-out pose for editing as plain geometry, bakes it back exactly on save or when turned off, and splits the weapons off (or joins them back) so they can be hidden. Used by the mesh editor's chain (me_model.gd toggle_tpose / set_weapons, me_files.gd on save); preloaded, not a class_name.",
+  "principles": "- Exact round trip: each vertex is moved by its own blend of bone matrices, and moved back by that blend's inverse, so the skin weights stay valid and animations play as before.\n- Static, data-in data-out functions: `bake` returns plain arrays so it can run on a worker; `mesh_from` makes the mesh on the main thread.\n- Bones and materials are recognised by name fragments (`ARM`, `WEAPON_BONES`, `WEAPON_MATS`), with exclusion lists for false matches.",
+  "change": "- A new character whose bones or weapon materials are named differently: add the fragment to the lists (and to the `NOT_` list if it causes false hits, like \"gunmetal\").\n- Keep `bake`'s surface tuple `[primitive, arrays, format, material, name]` the same everywhere: `mesh_from`, `split_weapons` and `join` all use it.\n- Bone and material names come from external/blender/automaton; renaming them there breaks the matching here.\n- Test by toggling the T-pose in the ECurves editor on a character and saving: the saved model must animate as before."
+ },
+ "blocks": {
+  "const ARM": {
+   "hash": "c3ddce5f32d3",
+   "role": "Name fragments that recognise the arm bones (turned to point sideways), the weapon's root bones and the weapon materials - each with words that must not count (armour, pauldrons, gunmetal).",
+   "change": "Matching is a lower-case `contains`, so short words catch a lot: \"upper\" would also catch an upper-leg bone in a rig named that way. Add to `NOT_ARM` / `NOT_WEAPON` to exclude."
+  },
+  "func skeleton_of": {
+   "hash": "f087c0010f96",
+   "role": "The skeleton a mesh part is skinned to, or null.",
+   "how": "Follows the MeshInstance3D's `skeleton` path.",
+   "why": "A T-posed part has its skeleton path cleared, so this also tells whether it is skinned now.",
+   "change": "`weapon_binds` also checks the `tpose_skel` meta kept while T-posed."
+  },
+  "func can": {
+   "hash": "653a8622da16",
+   "role": "Whether a part can be T-posed: a skinned ArrayMesh not already in T-pose.",
+   "how": "Checks the mesh type, a skeleton and the absence of the `tpose` meta.",
+   "why": "me_model offers the T-pose only for these.",
+   "change": "The `tpose` meta is set by me_model when a part is posed; keep the name in step."
+  },
+  "func _is_arm": {
+   "hash": "beb137a808c9",
+   "role": "Whether a bone is an arm bone to turn sideways.",
+   "how": "Excludes `NOT_ARM` fragments first, then looks for an `ARM` fragment.",
+   "why": "Arm armour and pauldrons are separate bones that must stay put.",
+   "change": "Edit the lists, not the function."
+  },
+  "func is_weapon_material": {
+   "hash": "72859616dd45",
+   "role": "Whether a material name is a weapon's.",
+   "how": "Excludes `NOT_WEAPON`, then looks for a `WEAPON_MATS` fragment.",
+   "why": "Bows and axes are held in the hand on hand bones, so only their material tells them apart.",
+   "change": "Material names come from the Blender kit (e.g. MIN_Bow*); keep them in step."
+  },
+  "func pose": {
+   "hash": "e42e4c38b689",
+   "role": "The bones' T-pose: every bone's global transform with arms straight out and the weapon stood beside the body.",
+   "how": "Walks bones parent-first from the rest pose; each arm bone is rotated so its length (+Y) points along +X or -X by its side; a root weapon bone is moved beside the body at 18% of its height, upright.",
+   "why": "Arms down or a rifle in front make faces hard to reach in the editor; the T-pose spreads them out.",
+   "change": "Assumes bones point along +Y and parents come before children (true for the game's exports). The weapon's place is the `half + 0.75` and `top * 0.18`."
+  },
+  "func matrices": {
+   "hash": "ceb41431285b",
+   "role": "The skinning matrices for a pose: each skin bind's pose times its bind matrix.",
+   "how": "Uses the Skin's binds (by bone index or name); without a Skin, each bone's pose times its inverse rest.",
+   "why": "These are exactly what the GPU skins with, so baking with them gives what the game would draw.",
+   "change": "Index order must match the mesh's ARRAY_BONES - the Skin's binds when there is one."
+  },
+  "func bake": {
+   "hash": "225bab8fbed6",
+   "role": "Moves every vertex by its bones' weighted blend of matrices (or that blend's inverse, to go back), as plain surface arrays.",
+   "how": "Per vertex, sums the weighted bone matrices, optionally inverts the sum, and transforms position, normal and tangent; weights and bone indices are left untouched.",
+   "why": "Inverting each vertex's own blend makes the return trip exact, so edits made in T-pose land correctly in the original pose.",
+   "change": "Thread-safe (no nodes, no new meshes) - me_model runs it on a worker. Vertices with no weights don't move."
+  },
+  "func mesh_from": {
+   "hash": "84bf71af40f6",
+   "role": "Makes an ArrayMesh from surface tuples.",
+   "how": "Adds each surface with its primitive, arrays, material and name, keeping only the 8-weight and custom-array format flags.",
+   "why": "The flags are needed for the arrays to be read as they were stored.",
+   "change": "Main-thread use. If a mesh uses another format flag that matters, add it to `keep`."
+  },
+  "func weapon_surfaces": {
+   "hash": "b9c1f7a33058",
+   "role": "The part's surfaces whose material is a weapon's.",
+   "how": "Checks each surface's material name (or surface name) with `is_weapon_material`.",
+   "why": "Hand-held weapons are whole surfaces; `split_weapons` takes them out wholesale.",
+   "change": "Material resource names must survive import for this to work."
+  },
+  "func weapon_binds": {
+   "hash": "f9bc93084636",
+   "role": "Which bone indices (as the mesh names them) are weapon bones.",
+   "how": "Maps Skin binds (or bones) to names and checks `WEAPON_BONES`; also works while T-posed via the kept skin and skeleton metas.",
+   "why": "A rifle may share materials with the body; its bone is what marks it.",
+   "change": "Exact name matches, unlike the material check."
+  },
+  "func split_weapons": {
+   "hash": "881a6c1db00c",
+   "role": "Splits a part's mesh into body and weapons, so the weapons can be hidden.",
+   "how": "Weapon-material surfaces go whole; in others, triangles whose three vertices hang mostly on a weapon bone are cut out with `_sub`.",
+   "why": "Lets you edit the body without the weapon in the way and still save it with the weapon.",
+   "change": "Returns `[mesh, null]` when there's nothing to split. Undo with `join`."
+  },
+  "func _sub": {
+   "hash": "8d2e462cf28b",
+   "role": "A surface's arrays cut down to the vertices some triangles use, re-indexed.",
+   "how": "Maps used vertices to a compact range and copies every per-vertex array (whatever its stride) through the map.",
+   "why": "Hidden weapons and the remaining body each keep only their own vertices.",
+   "change": "Arrays not one-per-vertex are dropped - fine for Godot's mesh arrays."
+  },
+  "func join": {
+   "hash": "28a909c3acf1",
+   "role": "Puts split-off weapons back into the body mesh.",
+   "how": "Appends each weapon surface to the body surface with the same material, primitive and format, else adds it as its own surface.",
+   "why": "Saving the model whole without the surface count growing each time weapons are hidden and shown.",
+   "change": "me_files calls it on save; merging needs identical formats."
+  },
+  "func _append": {
+   "hash": "ca4511682099",
+   "role": "Joins two surfaces' arrays, offsetting the second one's indices.",
+   "how": "Concatenates each array present in both, and appends the second's indices plus the first's vertex count.",
+   "why": "`join`'s merge step.",
+   "change": "An array present in only one is dropped; `join` only merges matching formats, so this doesn't happen."
+  }
+ }
+}

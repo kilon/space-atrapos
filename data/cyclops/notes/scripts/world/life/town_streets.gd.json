@@ -1,0 +1,89 @@
+{
+ "file": {
+  "role": "A town's street plan: where its paved streets run, the blocks of houses between them, and the gates where streets leave the town square. CosmosTown paves the streets and fills the blocks with houses; CosmosRoads starts roads at the gates; TownLamps lights them; CosmosNpc lets people walk along them.",
+  "principles": "- Pure geometry in town-local metres (x, z): no nodes, the same for every town of a kind and empire, so results are cached.\n- Each empire has its own plan in `lines` - a ring and avenues, a grid, few long blocks, a radial plan, narrow lanes.\n- Streets are cut round the buildings (`keep_out`) and at crossings, so nothing is paved twice.",
+  "change": "- Restyle an empire's streets in `lines` (positions and widths in metres); blocks and gates follow.\n- If the shrine, storehouse or logistics house change size in CosmosTown, update their `*_rect` here.\n- See it by landing at a town, or on the planet map's town plan; tests/test_cosmos.gd builds towns."
+ },
+ "blocks": {
+  "const KERB": {
+   "hash": "f2556913603b",
+   "role": "Spacing rules: kerb between a street and its block's lots, gap from the square's edge, the shortest street stub kept, and the half-width of the landing field's side that gets no gate.",
+   "change": "`FIELD_Z` must match where CosmosTown puts the landing field (`layout`'s port on +x); bigger `KERB` shrinks every block."
+  },
+  "var _cache": {
+   "hash": "38f8da697dfe",
+   "role": "Computed street pieces and gates per kind and empire.",
+   "change": "Static and never cleared: after editing `lines` live, clear it (or reload) to see the change. Towns build on workers, and this dictionary is written without a lock."
+  },
+  "func lines": {
+   "hash": "19f8b7a1103a",
+   "role": "The street lines of a town: x positions of streets running along z, z positions of streets along x, each with a width.",
+   "how": "Villages get a crossing plus a street or two (Sparta just the crossing); cities get a ring round the palace and its avenues, then each empire's extra streets - a grid for Athens / Ionia, wide outer streets for Sparta and Mycenae, many narrow lanes for the Cyclades.",
+   "why": "This is where each empire's town character comes from; everything else is derived.",
+   "change": "Keep lines sorted (it sorts them) and inside the square's `half`; the city ring must be the first positive line on each axis - `gates` relies on it."
+  },
+  "func keep_out": {
+   "hash": "2ba281919d4c",
+   "role": "The rectangles streets must not cross: the palace court (cities), shrine, storehouse and a city's logistics house.",
+   "how": "Reads CosmosTown.layout for where they stand and boxes each.",
+   "why": "Streets cut at these so they never pave through buildings.",
+   "change": "The palace rectangle is hard-coded; change it if the palace's footprint changes."
+  },
+  "func shrine_rect": {
+   "hash": "17c86a18bb93",
+   "role": "The shrine's footprint, steps included.",
+   "how": "A fixed rectangle round its centre, deeper on the +z (front) side.",
+   "why": "Shared with CosmosTown, which keeps houses off it too.",
+   "change": "Change it with the shrine's model."
+  },
+  "func store_rect": {
+   "hash": "7a7b3dae55d0",
+   "role": "The storehouse's footprint, its jars in front.",
+   "how": "A fixed rectangle round its centre.",
+   "why": "Shared with CosmosTown for house placement.",
+   "change": "Change it with the storehouse's model."
+  },
+  "func logistics_rect": {
+   "hash": "774ac28f9b21",
+   "role": "The city logistics house's footprint, out to the square's edge on the field's side.",
+   "how": "A fixed rectangle round its centre.",
+   "why": "Shared with CosmosTown for house placement.",
+   "change": "Change it with the warehouse's model."
+  },
+  "func pieces": {
+   "hash": "30eac9361d85",
+   "role": "The streets as paved rectangles, each with width, direction and whether it is a main street.",
+   "how": "Streets along z are cut round the buildings and laid whole first; streets along x are then cut round the buildings and those streets too, so each crossing is paved once. Cached per kind and empire.",
+   "why": "Overlapping paving would z-fight; cutting also gives clean stubs at buildings.",
+   "change": "`main` is width 6 or more or the centre line - it changes how CosmosTown dresses it. Called on worker threads, so keep it free of nodes."
+  },
+  "func _minus": {
+   "hash": "39e43bb381d2",
+   "role": "Takes the covered parts out of a street rectangle along its run.",
+   "how": "Works with 1D spans along one axis, splitting them round each overlapping cut, then drops pieces shorter than `MIN_PIECE`.",
+   "why": "Turns long lines into street pieces that stop at buildings and crossings.",
+   "change": "Only cuts along the run, not across: a cut narrower than the street still removes that whole length."
+  },
+  "func gates": {
+   "hash": "accb952a1f2a",
+   "role": "Where streets meet the square's edge: the town's gates, with the outward direction and a path in.",
+   "how": "For each street piece touching the edge (except on the landing field's side) it records the edge point, the outward axis, the width and an inner point - the city ring or the middle crossing, or the first building in the way.",
+   "why": "Roads join towns at these; NPC travellers walk the inner path into town.",
+   "change": "Gates appear and vanish as `lines` change - roads follow automatically. Cached like `pieces`."
+  },
+  "func cells": {
+   "hash": "73219c20ec5f",
+   "role": "The blocks between streets, as lot rectangles with which sides face a street.",
+   "how": "Walks consecutive street lines on each axis, inset by half the street width plus `KERB` (or `EDGE` at the square's edge), and drops blocks under 6 m.",
+   "why": "CosmosTown lines houses along the street-facing sides.",
+   "change": "Not cached and ignores `keep_out`: CosmosTown keeps houses off buildings itself."
+  },
+  "func on_street": {
+   "hash": "ee06e2ec9111",
+   "role": "Whether a town-local point lies on a street (optionally widened).",
+   "how": "Tests the point against each street piece's rectangle.",
+   "why": "CosmosRoads uses it to keep roads' ends from clashing with streets.",
+   "change": "Linear in the number of pieces; fine for occasional checks, avoid it per vertex."
+  }
+ }
+}

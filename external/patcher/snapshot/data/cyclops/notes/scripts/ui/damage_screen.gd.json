@@ -1,0 +1,101 @@
+{
+ "file": {
+  "role": "Near-death effect: below 30% health the window fails like a broken monitor (static, tear lines, flicker from shaders/damage_screen.gdshader) and cracks spread across the glass. Nothing in scripts/ creates it now.",
+  "principles": "- The caller gives a `health` callable returning 0-1; the screen only reads it.\n- The shader's strength eases towards the target and is capped so you can always see.\n- Cracks are drawn once when one more appears, as a few multilines, not every frame.",
+  "change": "- Threshold: `START`; worst strength: the 0.85 in `_process`.\n- Crack count and look: `set_level`, `_crack`, `_draw`.\n- To use it: `DamageScreen.new()`, set `health`, add it; the header says Warmup preloads the shader, but nothing does now."
+ },
+ "blocks": {
+  "const START": {
+   "hash": "13143db0c41e",
+   "role": "The health fraction where the effect starts, plus the health source, the shader rect, the cracks layer and the eased strength.",
+   "change": "`health` must be set before the node processes, or nothing shows."
+  },
+  "var health": {
+   "hash": "4dd61ff90120",
+   "role": "The callable returning health 0-1, the shader rect, the cracks and the current strength.",
+   "change": "Point `health` at hull or walker health; it is called every frame, so keep it cheap."
+  },
+  "func shader": {
+   "hash": "0240a46f2175",
+   "role": "The effect's shader, loaded once per run.",
+   "how": "Loads on first call and keeps it in a static.",
+   "why": "Parsing it in the frame a game scene was made cost about 8 ms; loading it early avoids that hitch.",
+   "change": "Call it from the title's warm-up (CosmosWarm) if the screen is used again."
+  },
+  "func _ready": {
+   "hash": "5962bf777d56",
+   "role": "Builds the full-screen shader rect and the cracks layer.",
+   "how": "A ColorRect with the shader and a random seed, hidden at first; a Cracks control over it. Both ignore the mouse.",
+   "why": "Layer 4 sits over the world and HUD but under menus.",
+   "change": "Keep `mouse_filter` IGNORE or it blocks clicks."
+  },
+  "func level": {
+   "hash": "75efc5fb7f7b",
+   "role": "How bad it looks at a health fraction: 0 above `START`, 1 at none.",
+   "how": "Linear from `START` down to 0, clamped.",
+   "why": "One rule for the shader and the cracks.",
+   "change": "Make it curved to bite later or sooner."
+  },
+  "func _process": {
+   "hash": "b271ae9c4bb4",
+   "role": "Follows health each frame.",
+   "how": "Eases the strength towards `level(health)`, shows and feeds the shader when above 0.01, and updates the cracks.",
+   "why": "Easing stops a sudden blink on a hit; hiding the rect when calm costs nothing.",
+   "change": "The 1.5 is how fast it eases; the 0.85 caps the shader."
+  },
+  "class Cracks": {
+   "hash": "bd69fda2471a",
+   "role": "The cracked-glass layer.",
+   "how": "Keeps a list of crack polylines with widths; adds cracks as the level rises, clears them when healed.",
+   "why": "Cracks that stay make damage feel lasting.",
+   "change": "Its look is in `_draw`; its growth in `set_level`."
+  },
+  "Cracks.func _ready": {
+   "hash": "ae795440bb67",
+   "role": "Seeds the random generator.",
+   "how": "`randomize`.",
+   "why": "Each run's cracks differ.",
+   "change": "Set a fixed seed for repeatable tests."
+  },
+  "Cracks.func set_level": {
+   "hash": "a29f1eab1428",
+   "role": "Sets how many cracks there are for a level (none, up to 5).",
+   "how": "Adds cracks if more are wanted, clears all at 0, then redraws.",
+   "why": "Cracks only go once you're mended above `START`, not as health wobbles.",
+   "change": "The 4 in `1 + int(l * 4.0)` sets the most cracks."
+  },
+  "Cracks.func _crack": {
+   "hash": "723db38f75eb",
+   "role": "Adds one crack: an impact with branching lines and a small star of shatter.",
+   "how": "Picks a point, pushes it out of the screen's middle, then grows 4-6 branches and ten short spikes.",
+   "why": "The middle stays clear because that's where you fly or walk.",
+   "change": "The 0.55 keeps the centre clear; lengths are fractions of the screen height."
+  },
+  "Cracks.func _branch": {
+   "hash": "991d402f0061",
+   "role": "Grows one wandering crack, sometimes forking.",
+   "how": "Steps along a direction that turns a little each step; at depth > 0 a 12% chance per step forks a shorter, thinner branch.",
+   "why": "Random turns and forks read as real cracks.",
+   "change": "Depth is 1 from `_crack`; raising it multiplies the lines."
+  },
+  "Cracks.var _thick": {
+   "hash": "408bf9a1997e",
+   "role": "The segments of all cracks, sorted into thick and thin.",
+   "change": "Rebuilt by `_gather` on each draw."
+  },
+  "Cracks.func _gather": {
+   "hash": "dc08c8057293",
+   "role": "Collects every crack's segments into two lists by width.",
+   "how": "Each polyline becomes pairs of points in the thick or thin list.",
+   "why": "Two multilines draw everything in a few calls instead of hundreds of polylines.",
+   "change": "The 1.5 width splits thick from thin."
+  },
+  "Cracks.func _draw": {
+   "hash": "dc855ba359c6",
+   "role": "Draws the cracks: dark shadow, pale line, bright core.",
+   "how": "Three multilines for thick cracks, two for thin.",
+   "why": "Layering fakes a glassy edge cheaply.",
+   "change": "Colours and widths here; it only runs when `set_level` asks."
+  }
+ }
+}

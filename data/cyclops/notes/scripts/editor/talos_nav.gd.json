@@ -1,0 +1,117 @@
+{
+ "file": {
+  "role": "Talos's navigation: the rail of tools down the left of every Talos screen (Morpheas, Animation, Proteas, Effects, the data editor's pages, Exit/Back), their keyboard shortcuts, and the code that moves between tools - inside the Talos host (editor_screen.gd) or as separate scenes. Every Talos screen calls `wrap` or `rail`.",
+  "principles": "- One list (`TOOLS`) drives the rail, its tooltips and its order; the rail has a fixed size and font so it never shifts between screens.\n- Switching goes through the host when there is one (tools stay as they are), else through scene changes guarded by each tool's unsaved-changes check.\n- Tool scenes load in the background once Talos opens, so a first visit doesn't stall.",
+  "change": "- A new tool: add a row to `TOOLS`, its scene to `SCENES` and `TOOL_IDS` (or to `DATA_PAGES` if it's a data editor page), a shortcut in `PAGES` or `Keys._input`, and teach the host's `show_tool` the id.\n- Keep `DATA_PAGES` in DevMode.TABS order.\n- Check by opening Talos from the title and clicking through every rail entry."
+ },
+ "blocks": {
+  "const EDITOR": {
+   "hash": "670a19a142ac",
+   "role": "The layout and the catalogue: the data editor and title scenes, the rail's fixed size and corner, every tool's row (id, name, icon, keys, tooltip), the Ctrl+digit order, the data pages, each tool's scene, which tools have scenes, and id aliases (\"mesh\" means Morpheas's modelling).",
+   "change": "Rows of `TOOLS` are [id, name, icon, keys, text]; a plain \"\" is a separator. Tooltip key texts are written by hand - keep them in step with `PAGES` and `Keys._input`."
+  },
+  "var focus_model": {
+   "hash": "63f692512bf1",
+   "role": "Hand-offs between scenes: open Morpheas on its modelling view (`focus_model`), the data editor page to open (`page`), and the tool Talos starts on (`start`).",
+   "change": "Static so they survive a scene change; the receiving screen reads and clears them as it starts."
+  },
+  "func rail": {
+   "hash": "1102640e5864",
+   "role": "Makes the rail: every tool as an icon button, separators, a gap, then Back (to your game) or Exit (to the title), with the current tool lit.",
+   "how": "Starts background loading, adds a `Keys` node for shortcuts if asked, marks the box `fixed_font` so text scaling skips it, and builds buttons from `TOOLS`.",
+   "why": "The data editor has its own keys, so it can turn the rail's off with `keys` false.",
+   "change": "`go` gets the clicked id (\"menu\" for the way out). Keep the width fixed; long names are clipped."
+  },
+  "func _item": {
+   "hash": "a5c8c0f079f2",
+   "role": "One rail button: icon above a clipped name, its tooltip, toggled when it's the current tool.",
+   "how": "Sets meta `talos_nav` to the id; on press it re-lights the current tool (not the clicked one) and calls `go`.",
+   "why": "A tool lights only once you actually arrive - the target may refuse (unsaved changes).",
+   "change": "Font size 14 is the game's minimum; don't go lower."
+  },
+  "func _warm": {
+   "hash": "fee6ff7f6d33",
+   "role": "Starts loading every tool's scene in the background.",
+   "how": "For each scene not cached or already requested, `load_threaded_request`; skipped headless.",
+   "why": "A first visit used to wait 0.4-1 s for scripts and scenes.",
+   "change": "New tool scenes in `SCENES` are warmed automatically."
+  },
+  "func select": {
+   "hash": "e701912bc6e2",
+   "role": "Lights the current tool's button and remembers which it is.",
+   "how": "Stores meta `current` and sets each button's pressed state without signals.",
+   "why": "The host calls it when it switches tools.",
+   "change": "Buttons are found by their `talos_nav` meta."
+  },
+  "func wrap": {
+   "hash": "63ac40ccf761",
+   "role": "Puts the rail beside a screen: adds a row to `root` with the rail, a separator and a column, and returns the column for the screen's content.",
+   "how": "Plain HBox / VBox with expand flags.",
+   "why": "Every Talos screen gets the same frame from one call.",
+   "change": "The screen builds its header and body in the returned column."
+  },
+  "func host": {
+   "hash": "7776c5fc626d",
+   "role": "The Talos host that keeps every tool alive, or null if a tool runs on its own.",
+   "how": "The current scene if it has `show_tool`, else the `talos_host` group (Talos over a game).",
+   "why": "Tools ask this to choose between switching and changing scene.",
+   "change": "A new host must have `show_tool(id)` or join `talos_host`."
+  },
+  "func go": {
+   "hash": "6f7247f715b6",
+   "role": "A rail click from a tool: switch in the host, or check unsaved changes and then open the tool's scene.",
+   "how": "Uses the host if any; otherwise calls `guard` with `open` as its continuation.",
+   "why": "In the host nothing is lost by switching, so it doesn't ask.",
+   "change": "`guard` must call the function it's given only when it's safe to leave."
+  },
+  "func scene": {
+   "hash": "c3a6dbf00e64",
+   "role": "A tool's PackedScene: the background-loaded one if ready, else loaded now.",
+   "how": "Checks the threaded load status and takes its result.",
+   "why": "Uses `_warm`'s work when it's there.",
+   "change": "`load_threaded_get` blocks until done if still loading; that's the price of an early click."
+  },
+  "func leave": {
+   "hash": "71756e404966",
+   "role": "Leaves Talos: back to the game it was opened over, or to the title screen.",
+   "how": "Tries SaveGame.close_talos, then return_from_talos, else changes to the menu scene.",
+   "why": "Talos can be opened from a running game; leaving must restore it as it was.",
+   "change": "SaveGame owns the return logic; keep these in step with it."
+  },
+  "func open": {
+   "hash": "a77c53245e78",
+   "role": "Goes to a tool by id: through the host, or by changing scene (data pages open the data editor on that page).",
+   "how": "Resolves aliases (setting `focus_model` for \"mesh\"), sets `page` / `start` for data pages, then changes scene.",
+   "why": "Lets a tool send you to another without knowing how Talos is hosted.",
+   "change": "Unknown ids do nothing; add new ones to `SCENES` or `DATA_PAGES`."
+  },
+  "func header": {
+   "hash": "76e8a53873d6",
+   "role": "A screen's header: its title and a status line beside it; returns [header, note].",
+   "how": "A 24 px title and a 14 px clipped note in an HBox.",
+   "why": "Every Talos screen looks and reports alike.",
+   "change": "Screens append their own buttons after it; status text goes in the note."
+  },
+  "class Keys": {
+   "hash": "2f53a772af29",
+   "role": "The tools' shortcuts in any Talos screen: Ctrl+1-7, F4, F6, F7.",
+   "how": "A plain Node in the rail that reads key presses in `_input` and calls `go`.",
+   "why": "In `_input` so they win over the tool's own keys (Ctrl+digit isn't a zoom or room here).",
+   "change": "Add keys in `_input`, and update the tooltip text in `TOOLS`."
+  },
+  "Keys.func _input": {
+   "hash": "fc2ec6336fa1",
+   "role": "Maps a key press to a tool id and goes there, unless it's the current tool or the rail is hidden.",
+   "how": "Ctrl+digit indexes `PAGES`; F4 / F6 / F7 without Ctrl go to Effects / modelling / Animation.",
+   "why": "Hidden rails (other tools in the host) mustn't react, or every tool would fire.",
+   "change": "F6 goes to \"mesh\" (Morpheas's modelling) even from Morpheas, since its id differs."
+  },
+  "Keys.func is_visible_in_tree_safe": {
+   "hash": "7601fbdf6e56",
+   "role": "Whether the rail it sits in is visible.",
+   "how": "Checks the parent Control's `is_visible_in_tree`.",
+   "why": "A Node has no visibility of its own.",
+   "change": "Must stay a child of the rail box."
+  }
+ }
+}

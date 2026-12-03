@@ -1,0 +1,61 @@
+{
+ "file": {
+  "role": "The Automaton's MAP tab: holds three maps under their own tabs - the planet globe (PlanetMapPage), the solar system (map_page.gd) and the galaxy (galaxy_page.gd) - and switches between them. Opened by M and G through ShipMenu.",
+  "principles": "- Each map is made only the first time it's needed (`sub`); ShipMenu.prewarm makes them ahead while the menu is hidden.\n- Every show re-centres the map on where you are (`focus_you`).",
+  "change": "- A fourth map: add its name to `SUBS`, its script to `SCRIPTS`, an index constant and an entry in the tab info in `_ready`.\n- Sub-pages must have `data`, `ship` and `refresh`; `world`, `focus_you` and `toggle_trade` are optional."
+ },
+ "blocks": {
+  "const SUBS": {
+   "hash": "92aaa3b263a5",
+   "role": "The sub-maps: their tab names, their indices (`PLANET`, `SOLAR`, `GALAXY`) and their scripts, in the same order.",
+   "change": "Keep the three lists in step; other code (ShipMenu, M / G keys) uses the index constants."
+  },
+  "var data": {
+   "hash": "4d081abb2c85",
+   "role": "What the page holds: the player data and ship proxy passed to every map, the 3D game (`world`), which map is showing, its tab bar and the maps made so far.",
+   "change": "`_subs` has one slot per entry of `SUBS`; grow it with them."
+  },
+  "func _ready": {
+   "hash": "ff8b1db6ed10",
+   "role": "Builds the tab bar with an icon, key and tip for each map.",
+   "how": "Makes the bar with `UI.tab_bar`, then dresses each button through EditorIcons.",
+   "why": "The maps themselves are not made here - they're heavy, made on demand.",
+   "change": "Tip texts and keys are in the `info` list and the key array; keep them in tab order."
+  },
+  "func sub": {
+   "hash": "404e6c4e409e",
+   "role": "A sub-map, made the first time it's asked for.",
+   "how": "Instances its script, hands it `data`, `ship` and (if it has one) `world`, hides it and adds it.",
+   "why": "Making maps lazily keeps the menu's first opening light; prewarm calls this ahead of time.",
+   "change": "A map needing more context gets it here, guarded like `world`."
+  },
+  "func show_sub": {
+   "hash": "98eea6c9fa85",
+   "role": "Shows one sub-map and hides the others, centred on you.",
+   "how": "Selects the tab, makes the map if needed, refreshes it and scales its fonts, then calls its `focus_you` if it has one.",
+   "why": "Always centring on you means M shows where you are, not where you last looked.",
+   "change": "`keep_pick` keeps the planet picked on the solar map; pass `refresh_it = false` when the data hasn't changed."
+  },
+  "func show_planet": {
+   "hash": "b39ebd564d27",
+   "role": "Opens the planet map on a world picked on the solar map.",
+   "how": "Sets the planet page's `picked`, then shows it keeping that pick.",
+   "why": "Lets the solar map hand a planet to the globe.",
+   "change": "Expects the PLANET script to be a PlanetMapPage."
+  },
+  "func refresh": {
+   "hash": "348ad0fa4ba7",
+   "role": "Refreshes the map now showing.",
+   "how": "Calls its `refresh` if it has been made.",
+   "why": "ShipMenu refreshes every page the same way.",
+   "change": "Hidden maps refresh when they are next shown."
+  },
+  "func toggle_trade": {
+   "hash": "79d3dfb6d63d",
+   "role": "Passes the trade-overlay toggle to the map showing, if it has one.",
+   "how": "Checks for the method and calls it.",
+   "why": "A key toggles trade routes on whichever map supports them.",
+   "change": "Give a map a `toggle_trade` to join in."
+  }
+ }
+}

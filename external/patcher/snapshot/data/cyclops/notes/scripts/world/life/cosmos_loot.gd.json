@@ -1,0 +1,117 @@
+{
+ "file": {
+  "role": "What the dead leave behind in the 3D game: a pouch by every enemy, person or animal that dies, holding what it carried, which you walk up to and take. One node per Cosmos (\"Loot\", made by `of`); Cosmos (cw_life.gd) asks it for the prompt and calls `take`, CosmosCaravans drops robbed caravans' remains.",
+  "principles": "- One small shared mesh and material (LootLook, edited in Morpheas) for every pouch; no shadows, a 160 m draw range.\n- Contents follow what the body was (`contents_for`) and only use items the catalogue knows.\n- Nothing is saved: pouches vanish after `LAST` seconds, or when emptied.",
+  "change": "- Loot tables: `contents_for` (item ids must exist in Items, or they are dropped).\n- How long it lies: `LAST`, `LAST_WRECK`; reach: `REACH`.\n- The pouch's look: scripts/world/looks/loot_look.gd (Morpheas, entry \"Loot pouch\").\n- Test in game: kill an animal on a planet and press the prompt key by the pouch."
+ },
+ "blocks": {
+  "const REACH": {
+   "hash": "5e1ebbe375eb",
+   "role": "The tunables: how close you must be to take it, how long a pouch and a caravan's remains last, the script path for `of`, and the pouch's shader.",
+   "change": "Raise `REACH` if pouches are fiddly to reach. `LOOT_CLASS` must stay this file's path (`of` loads it at run time so live reload picks up edits)."
+  },
+  "var _mesh": {
+   "hash": "f3b1e546e1d8",
+   "role": "The one pouch mesh and material every drop shares (made on first use, warmed by CosmosWarm at the title); then this node's state: its Cosmos, the live drops ({node, contents, title, t - time left, pl - its planet}), the scan timer and its random numbers.",
+   "change": "After changing LootLook, clear the statics (or restart) to see the new look. `give` changes a drop's `contents` in place, so callers of `near` / `drop` see what's left."
+  },
+  "func of": {
+   "hash": "e206cf6e91f4",
+   "role": "Gets the Cosmos's loot node, making it the first time it's needed.",
+   "how": "Looks for a child named \"Loot\", else loads the script, names it and adds it.",
+   "why": "No setup step anywhere: whoever needs loot first creates it.",
+   "change": "Keep the name \"Loot\" - it's how later calls find it."
+  },
+  "func prompt": {
+   "hash": "5dd8ae3d06fc",
+   "role": "The walk-up prompt for the nearest pouch in reach, or none.",
+   "how": "Asks `near` and returns [\"Loot the <title>\", \"loot\"] for Cosmos.terminal_here.",
+   "why": "Fits loot into the same prompt-and-key system as terminals and doors.",
+   "change": "The \"loot\" id is what cw_life.gd's use-terminal matches to call `take`."
+  },
+  "func _ready": {
+   "hash": "ae795440bb67",
+   "role": "Seeds its random numbers.",
+   "how": "`randomize` once.",
+   "why": "Different loot each game.",
+   "change": "Use `_rng` for any new chance in this node."
+  },
+  "func _process": {
+   "hash": "7146af7e9d8f",
+   "role": "Finds the newly dead and ages the drops.",
+   "how": "Five times a second it scans Cosmos's creatures and npcs for bodies that are dead but not yet looted; every frame it counts each drop's time down and frees expired ones or those whose node is gone.",
+   "why": "The scan catches deaths that didn't go through Cosmos's own death hooks; pacing it by time keeps it cheap.",
+   "change": "The 0.2 s scan is time-paced; a new kind of body list must be added to the scanned lists."
+  },
+  "func drop_for": {
+   "hash": "8a2287d95295",
+   "role": "Drops a dead body's pouch beside it - once per body.",
+   "how": "Marks the body, puts the pouch on the planet's ground under it (unless in a dungeon or cave), half a metre to one side, sized up for bodies that carried goods.",
+   "why": "The `loot_dropped` meta stops the scan and the death hooks dropping twice.",
+   "change": "The parent is the dungeon or the planet, so the pouch moves with it - keep that when adding new places bodies die."
+  },
+  "func drop": {
+   "hash": "2097e77eed62",
+   "role": "Places a pouch with given contents - the shared core of every drop.",
+   "how": "A MeshInstance3D with the shared mesh, no shadow and a 160 m draw range, turned randomly about its up and scaled, added to the parent and listed in `drops`.",
+   "why": "Parenting to the planet keeps it on the ground as the world turns and the floating origin shifts.",
+   "change": "`at` is global; `size` scales the pouch; pass `pl` so callers can tell which world it's on."
+  },
+  "func drop_wreck": {
+   "hash": "6d8641f3aa96",
+   "role": "Leaves a robbed caravan's remains on a road - CosmosCaravans calls it.",
+   "how": "Turns the planet-local point into a ground point and calls `drop` with the world's up, a longer life and a bigger pouch.",
+   "why": "Caravans robbed out of sight still leave something to find.",
+   "change": "`local` is planet-local and is used as a direction; heights come from the planet's shape."
+  },
+  "func near": {
+   "hash": "dfc8ef4d971e",
+   "role": "The nearest pouch within reach of you on foot, or {}.",
+   "how": "Compares each drop's distance to the walker against `REACH`; returns nothing when you're aboard a ship deck.",
+   "why": "Picks one pouch when several lie together.",
+   "change": "Called every frame through `prompt` - keep it a plain loop."
+  },
+  "func take": {
+   "hash": "52183e31f7c5",
+   "role": "Takes the pouch in reach, with the walker stooping for it.",
+   "how": "If the walker can, it plays the pick-up and gives the loot when the hands reach it; otherwise gives at once.",
+   "why": "The animation makes taking feel physical, not a menu click.",
+   "change": "Called by cw_life.gd for the \"loot\" prompt."
+  },
+  "func give": {
+   "hash": "1808f7d4d886",
+   "role": "Moves the contents into your inventory, what fits, and tells you what you got.",
+   "how": "Drachmas go straight to credits; cargo items are capped by `room_for`; what doesn't fit stays in the pouch. The HUD (or event log) shows the result; an empty pouch disappears.",
+   "why": "Keeps cargo limits honest - you can come back for the rest.",
+   "change": "Returns the text (tests read it). Only cargo items are limited; others always fit."
+  },
+  "func title_of": {
+   "hash": "ae355cd6b071",
+   "role": "The pouch's name in the prompt: the animal's name, \"pirate\", \"demon lord\", \"caravan guard\" and so on.",
+   "how": "A \"loot_title\" meta wins; creatures use their kind's name; npcs by role (demons by size), else their label.",
+   "why": "Tells you what you're about to loot.",
+   "change": "New roles get a case in the match. The creature line's two branches are the same - one would do."
+  },
+  "func contents_for": {
+   "hash": "404b7015f89a",
+   "role": "What a body leaves: item id -> count (\"credits\" for drachmas), never empty.",
+   "how": "Starts from any goods it carried; animals give meat, hide and bone by size and legs, alien ones cyber matter, monsters titan bones; people by role (pirates charges and parts, skeletons relics, demons embers, pilgrims incense...). Unknown item ids are dropped; an empty result gets a few drachmas.",
+   "why": "Ties loot to what the thing was, so hunting and fighting feed the economy's goods.",
+   "change": "Item ids must be in Items' catalogue or they silently vanish; static and given the rng, so tests can call it."
+  },
+  "func mesh": {
+   "hash": "f089685ba6b5",
+   "role": "The shared pouch mesh, built once from LootLook with any Recipes layers.",
+   "how": "Takes LootLook's arrays through `Recipes.apply_merged` (\"loot\"), makes an ArrayMesh, and asks LodKit for its levels of detail later.",
+   "why": "One small mesh for every pouch; the recipe hook lets Morpheas add geometry without touching the code.",
+   "change": "Edit the look in loot_look.gd; built on the main thread, but CosmosWarm makes it at the title."
+  },
+  "func material": {
+   "hash": "4168e9606d72",
+   "role": "The shared pouch material from LootLook (loot.gdshader - the clasp's glint).",
+   "how": "Made once and cached.",
+   "why": "One material means one shader compile, done at the title by CosmosWarm.",
+   "change": "Colours are shader parameters in LootLook."
+  }
+ }
+}

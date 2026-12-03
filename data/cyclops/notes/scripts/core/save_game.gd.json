@@ -1,0 +1,287 @@
+{
+ "file": {
+  "role": "The autoload `SaveGame`: every save file in and out (JSON in user://saves/), plus the keys that act on the running game from anywhere - quicksave, quickload, autosave, and opening Talos over the game. The game itself (Cosmos, through CosmosGame) makes and applies the save data; this file only stores it, lists it and swaps scenes.",
+  "principles": "- A save is `{version, saved_at, summary, state}`: the slot lists read only the small header, cached per file version so menus never re-parse whole saves.\n- Nothing heavy on the main thread: autosaves are written on a worker, to a `.part` file moved into place whole.\n- Saves only when the game can be saved: `_game` checks the scene is built, not travelling, not busy.\n- Talos opens over the paused game, its layers lifted above the game's, and the game's drawing switched off underneath.",
+  "change": "- New special slot: add a const beside `QUICK`/`AUTO`, a file name in `slot_path` and a loading line in `load_slot`.\n- Save contents change in Cosmos.get_save_data / CosmosGame.snapshot, not here; bump `VERSION` only if old saves need telling apart.\n- Keys come from Keybinds actions (`quicksave`, `quickload`, `talos`, `live_edit`).\n- Test with tests/test_cosmos.gd and the title's Load menu, in a scratch XDG_DATA_HOME so your own saves stay safe."
+ },
+ "blocks": {
+  "const DIR": {
+   "hash": "747cccd2f279",
+   "role": "Where saves live and which slot is which: `SLOTS` numbered slots, plus the special ones (`QUICK`, `AUTO`, `TALOS`, `LIVE`) numbered past them so they never clash. `LEGACY` is the pre-slot save, `VERSION` the format, `EDITOR_SCENE` the Talos scene opened over the game.",
+   "change": "Raising `SLOTS` adds slots to every list. Keep the special numbers above `SLOTS`: `save_game` and `queue_load` treat `slot <= SLOTS` as a player slot."
+  },
+  "func autosave_every": {
+   "hash": "18358e2ffb31",
+   "role": "The time between periodic autosaves, in seconds.",
+   "how": "Reads Settings.autosave_minutes and converts it.",
+   "why": "One place for the interval, so a change in Settings > Game applies at once (`_process` clamps to it every frame).",
+   "change": "The minutes are the player's setting; change the default in Settings, not here."
+  },
+  "const GAME_SCENE": {
+   "hash": "83eaeac007ac",
+   "role": "The scene a load opens: the 3D game.",
+   "change": "If the game scene moves, change it here; LoadVeil and the loaders take it from this const."
+  },
+  "var _auto_t": {
+   "hash": "6a4ac68bf7c4",
+   "role": "The run-time state: `_auto_t` counts down to the next autosave; `pending` holds a save waiting for the game scene; `current_slot` is where the slot lists start; `travelling` and `talos_return` mark scene switches. `space_state`, `landed_planet`, `took_off_from`, `orbit_offset` and `resume` are left over from the 2D game's planet scenes.",
+   "change": "Most of the older fields are only read (Discovery, LoadVeil), never set by the 3D game; check with a grep before relying on one, and remove them together with their readers."
+  },
+  "func _ready": {
+   "hash": "bc205cc60f9b",
+   "role": "Prepares the save system at start-up: moves an old save into slot 1 and reads every save's header ahead.",
+   "how": "Lists the existing slot files with their modified times and hands them to one worker task that fills the header cache through `_read_head`.",
+   "why": "The title's Continue / Load lists need every header at once; parsing whole saves there cost ~20 ms. `PROCESS_MODE_ALWAYS` lets F8 close Talos over a paused game.",
+   "change": "The task is kept in `_tasks` so it's waited for; anything else started on a worker here must go there too."
+  },
+  "var _tasks": {
+   "hash": "fc818435bf7a",
+   "role": "The worker tasks this autoload started (header reads, background saves), kept so each is waited for.",
+   "change": "Append every new `WorkerThreadPool` task here; Godot complains, and may crash at exit, about tasks never waited for."
+  },
+  "func _reap": {
+   "hash": "45bb89df0a77",
+   "role": "Waits for finished worker tasks and forgets them; with `all`, waits for every one.",
+   "how": "Walks a copy of `_tasks`, calling `wait_for_task_completion` on the done ones (or all) and erasing them.",
+   "why": "Keeps the list short during play and guarantees every task is joined before the game exits.",
+   "change": "Called before each new background save and at `_exit_tree`; keep both calls."
+  },
+  "func _exit_tree": {
+   "hash": "7d51ca8ff9be",
+   "role": "On quit, waits for every save still being written.",
+   "how": "Calls `_reap(true)`.",
+   "why": "An autosave cut off mid-write would leave only a `.part` file; waiting makes the last save land.",
+   "change": "Keep it the last thing this node does; anything else to flush at exit goes before it."
+  },
+  "func slot_path": {
+   "hash": "66acb4940524",
+   "role": "The file of a slot.",
+   "how": "Special slots get named files (quick.json, auto.json, talos_resume.json, live_restart.json); the rest slot_N.json.",
+   "why": "Every read, write and delete goes through it, so the names live in one place.",
+   "change": "A new special slot needs its line here; renaming a file orphans players' existing saves."
+  },
+  "func all_slots": {
+   "hash": "46939cde202c",
+   "role": "Every slot the lists show, quicksave and autosave first.",
+   "how": "Joins `[QUICK, AUTO]` with 1..`SLOTS`.",
+   "why": "`latest_slot`, `has_save` and the menus walk this; `TALOS` and `LIVE` stay out so they never appear as saves.",
+   "change": "Keep internal slots out of it; reorder here to change the list order."
+  },
+  "func slot_name": {
+   "hash": "16f104bee784",
+   "role": "A slot's name for the menus and loading screen.",
+   "how": "Quicksave and Autosave by name, else \"Slot N\".",
+   "why": "Static so menus can call it without the autoload's state.",
+   "change": "Add a name here with any new listed special slot."
+  },
+  "func _migrate": {
+   "hash": "b2d015d2f906",
+   "role": "Moves the old single save (savegame.json) into slot 1.",
+   "how": "Renames the file, only if it exists and slot 1 is empty.",
+   "why": "Players from before the slots keep their game.",
+   "change": "Harmless to keep; it never overwrites slot 1."
+  },
+  "func has_save": {
+   "hash": "e4a19a590093",
+   "role": "Whether a given slot (or, with no slot, any listed slot) has a save.",
+   "how": "Checks the file exists.",
+   "why": "Drives the title's Continue button and the quickload key.",
+   "change": "It checks existence only, not validity; `read_save` is what rejects corrupt files."
+  },
+  "func latest_slot": {
+   "hash": "748ace6a6ca2",
+   "role": "The slot with the newest save, for Continue (0 if none).",
+   "how": "Compares the cached `saved_at` strings of every listed slot.",
+   "why": "ISO date strings sort as text, so no date parsing is needed, and the header cache keeps it cheap.",
+   "change": "Keep `saved_at` in the ISO format `save_game` writes, or this comparison breaks."
+  },
+  "func save_game": {
+   "hash": "87e6dccd58a4",
+   "role": "Writes a save into a slot, at once, on the main thread.",
+   "how": "Wraps the state with version, time and `summarize`, writes it as tab-indented JSON and remembers a player slot as `current_slot`.",
+   "why": "Used where the player is waiting for it (the menus' Save, quicksave), so a direct write is simplest and reports failure.",
+   "change": "For saves the player doesn't wait on, use `save_in_background`. Keep the wrapper keys in step with `_read_head` and `read_save`."
+  },
+  "func save_in_background": {
+   "hash": "bfedf45853e2",
+   "role": "Writes a save on a worker thread (the autosaves).",
+   "how": "Deep-copies the state, then a worker writes `<file>.part` and renames it over the real file.",
+   "why": "The JSON of the whole galaxy was ~13 ms of a frame. The copy stops the game changing data mid-write; the rename means a crash never leaves a half-written save.",
+   "change": "Anything added to the wrapper in `save_game` must be added here too. Don't touch nodes in the task - it runs off the main thread."
+  },
+  "func summarize": {
+   "hash": "a63adb3a8ed3",
+   "role": "The slot list's line for a save: system, planet (if landed), ship and credits.",
+   "how": "Reads the player part of the state, the current system from Galaxy, names from Planets and Shipyard.",
+   "why": "Stored in the save so the lists show where you were without loading the game.",
+   "change": "A new field here shows up only in new saves; the list UI must cope with it missing in older ones."
+  },
+  "func read_save": {
+   "hash": "a4f7bf686f2a",
+   "role": "The whole save of a slot (the newest with -1), or {} if missing or corrupt.",
+   "how": "Parses the file and accepts it only if it's a Dictionary with a `state`.",
+   "why": "Loading must never crash on a damaged file; it warns and treats it as empty.",
+   "change": "Version migrations of old saves would go here, after parsing."
+  },
+  "func saved_at": {
+   "hash": "e0724ce84e99",
+   "role": "When a slot was saved, as text.",
+   "how": "Reads the cached header.",
+   "why": "Used by `latest_slot` and the menus without parsing saves.",
+   "change": "Goes through `_head`; keep it that way so it stays cheap."
+  },
+  "func slot_info": {
+   "hash": "b81af8e5c410",
+   "role": "A slot's header for the slot lists: `saved_at` and `summary`.",
+   "how": "Returns a copy of the cached header.",
+   "why": "The copy stops a menu from changing the cache.",
+   "change": "Menus rely on its two keys; add new ones in `_read_head`."
+  },
+  "var _heads": {
+   "hash": "c96bd4ec8eb5",
+   "role": "The header cache: path -> [modified time, header], and the lock that guards it.",
+   "change": "Filled from a worker at start-up and from the main thread later, so always touch it under `_heads_lock`."
+  },
+  "func _head": {
+   "hash": "f545f5c85f14",
+   "role": "A slot's header, from the cache if the file hasn't changed.",
+   "how": "Compares the file's modified time with the cached one; reads it again through `_read_head` when it differs.",
+   "why": "Menus ask for every slot each time they're built; this makes that free after the first read.",
+   "change": "Keying on modified time means a save rewritten within the same second may show its old header; rarely matters."
+  },
+  "func _read_head": {
+   "hash": "70109882eeb8",
+   "role": "Parses a save file and caches its header.",
+   "how": "Parses the whole JSON, keeps `saved_at` and `summary`, stores them with the time under the lock.",
+   "why": "Safe on a worker: it touches only files and the locked cache.",
+   "change": "Keep it free of nodes and autoload state - `_ready` runs it on a worker."
+  },
+  "func delete_slot": {
+   "hash": "0d3590d741b4",
+   "role": "Removes a slot's save (the Load menu's delete).",
+   "how": "Deletes the file if it exists.",
+   "why": "The cached header goes stale harmlessly: `_head` checks the file exists first.",
+   "change": "Deleting `.part` leftovers would also belong here if they ever pile up."
+  },
+  "func queue_load": {
+   "hash": "c10edf1504ed",
+   "role": "Puts a slot's game state into `pending`, for the next game scene to apply.",
+   "how": "Reads the save, stores its `state`, and remembers a player slot as `current_slot`.",
+   "why": "Separates reading from the scene change, so a bad file fails before anything is torn down.",
+   "change": "Use `load_slot` to actually load; this alone changes no scene."
+  },
+  "func _game": {
+   "hash": "4503163dcd98",
+   "role": "The running game scene, if it can be saved now; else null.",
+   "how": "Needs a scene with `get_save_data`, not travelling, not refusing via `can_save`, fully built (`build_settled`) and, unless `busy_ok`, not paused.",
+   "why": "Saving a scene still building a piece a frame, or mid-jump, would store a broken game.",
+   "change": "Add new 'can't save now' conditions to the game's `can_save`, not here, so every caller agrees."
+  },
+  "func quicksave": {
+   "hash": "0a3edd2b95da",
+   "role": "Saves into the quicksave slot (the quicksave key).",
+   "how": "Gets the game (even paused, e.g. docked), saves at once and shows a toast and a log line.",
+   "why": "A direct save so the player sees it done, unlike the background autosave.",
+   "change": "The message names F9; if the key binding changes, the text should follow Keybinds."
+  },
+  "func quickload": {
+   "hash": "a88973f9e697",
+   "role": "Loads the quicksave (the quickload key).",
+   "how": "Toasts if there is none, else `load_slot(QUICK)`.",
+   "why": "Keeps the 'nothing to load' message out of `load_slot`.",
+   "change": "Loading rules live in `load_slot`."
+  },
+  "func load_slot": {
+   "hash": "f4d0db72a73a",
+   "role": "Loads a slot into the game, under the loading veil.",
+   "how": "Queues the save, clears travel state and asks LoadVeil to change to `GAME_SCENE`, applying `pending` through CosmosGame.begin_state once the scene is up.",
+   "why": "The veil hides the piece-a-frame build so loading never freezes; a second call while it's up is ignored.",
+   "change": "The per-slot loading titles are in the dictionary here; add one for any new special slot."
+  },
+  "const TALOS_LAYER": {
+   "hash": "9d44148dbbdb",
+   "role": "How far Talos's canvas layers are lifted above the game's when it opens over a game.",
+   "change": "Must stay above every game layer (HUD, menus, toasts at 90); `_lift_layer` adds it to each Talos layer."
+  },
+  "var _talos_state": {
+   "hash": "04e0be0377f9",
+   "role": "What the game was like when Talos opened (paused, galaxy running, empire theme, 2D camera), and the frame Talos closed.",
+   "change": "Anything Talos changes that the game needs back must be saved here in `open_talos` and restored in `close_talos`. The main menu reads `talos_closed_frame` to ignore the closing Esc."
+  },
+  "func open_talos": {
+   "hash": "d3c1ce1d300e",
+   "role": "Opens Talos over the running game (F8 or the Esc menu), the game paused underneath and kept whole.",
+   "how": "Saves the game's state, pauses, hides the game's drawing, then puts the editor scene (preloaded by TalosNav, or the `existing` one carried in) in a high CanvasLayer; `_lift_layer` lifts every layer Talos makes.",
+   "why": "Nothing is unloaded, so leaving Talos is instant and the game is exactly as left.",
+   "change": "If Talos changes more global state, record it in `_talos_state`. Layers Talos creates are lifted automatically through `node_added`."
+  },
+  "var _hidden_layers": {
+   "hash": "989e4341dfaa",
+   "role": "The game's canvas layers hidden while Talos is open, to show again later.",
+   "change": "Filled and emptied only by `_hide_game`; don't hide game layers elsewhere or they won't be restored."
+  },
+  "func _hide_game": {
+   "hash": "dfa8b4f9a7e7",
+   "role": "Stops drawing the game under Talos (`on`), or draws it again.",
+   "how": "Switches off the root's 3D and hides each visible CanvasLayer of the game, remembering them; turning off restores only those.",
+   "why": "Covered and paused, the game still cost its full draw - a town's 2 million triangles behind Morpheas. Talos's previews have their own viewports, so they still render.",
+   "change": "It first undoes any earlier hide, so calling it twice is safe; keep that when changing it."
+  },
+  "func _lift_layer": {
+   "hash": "ade523b47b72",
+   "role": "Lifts each canvas layer Talos makes above the game's.",
+   "how": "For a CanvasLayer inside the overlay, adds `TALOS_LAYER` to its layer once (marked by a meta), deferred so the node's own `_ready` sets its layer first.",
+   "why": "Talos's backdrops, tooltips and guide would otherwise draw under the game's HUD.",
+   "change": "Connected to the tree's `node_added` while Talos is open; it must be disconnected on close."
+  },
+  "func talos_overlay": {
+   "hash": "c208e37bc626",
+   "role": "The open Talos-over-the-game layer, or null.",
+   "how": "Finds `TalosOverlay` under the root.",
+   "why": "How the keys and menus know whether Talos is up.",
+   "change": "The node name is shared with `open_talos` and `close_talos` (which renames it to stop it matching)."
+  },
+  "func close_talos": {
+   "hash": "07a937bed36e",
+   "role": "Closes Talos over the game and gives the game back exactly as it was.",
+   "how": "Frees the overlay (renamed first so it no longer counts as open), shows the game, disconnects `_lift_layer`, and restores galaxy, theme, camera and pause from `_talos_state`.",
+   "why": "Talos changes global state (theme, galaxy running); restoring it makes the switch invisible to the game.",
+   "change": "Restore here whatever you add to `_talos_state`. TalosNav.leave calls it after asking about unsaved edits."
+  },
+  "func return_from_talos": {
+   "hash": "ca3a8fc11795",
+   "role": "The old way back from Talos: loads the game saved into the `TALOS` slot.",
+   "how": "Clears `talos_return` and loads that slot if it exists.",
+   "why": "Kept so a game saved that way (before Talos opened over the game) still comes back.",
+   "change": "Called by TalosNav; remove both together once no such saves matter."
+  },
+  "func autosave": {
+   "hash": "d40d8c49fc3a",
+   "role": "Saves into the autosave slot, periodically or on events (`why`: docking, arriving, landing).",
+   "how": "Skips if event autosaves are off, the game can't be saved or you're in combat; resets the timer and saves in the background.",
+   "why": "An autosave mid-fight could trap the player in a lost battle.",
+   "change": "Callers pass `why` for events; the periodic one passes nothing. New conditions belong in the game's `in_combat` / `can_save`."
+  },
+  "func _process": {
+   "hash": "f540ff67fb48",
+   "role": "Runs the periodic autosave timer.",
+   "how": "Counts `_auto_t` down (clamped to the current interval) and tries to autosave at zero; if it can't, tries again in 20 s.",
+   "why": "Paced by time, so it costs nothing per frame; a game that can't be saved just now isn't skipped for a whole interval.",
+   "change": "The interval is Settings.autosave_minutes; the 20 s retry is the number here."
+  },
+  "func _unhandled_input": {
+   "hash": "f747f6d907ee",
+   "role": "The global keys: quicksave, Talos (F8, toggles), live edit (F10) and quickload.",
+   "how": "Matches Keybinds actions; each acts only if there's a game to act on and Talos isn't covering it, then marks the input handled.",
+   "why": "In an autoload so they work in every game scene without each scene handling them.",
+   "change": "Add a global key here as a Keybinds action; keep the 'not under Talos' checks so keys don't fall through to the paused game."
+  },
+  "func toast": {
+   "hash": "6ffa4c8a90a2",
+   "role": "Shows a big word on screen for a moment (QUICKSAVED, Can't save now).",
+   "how": "A temporary CanvasLayer with a centred Label that a tween fades and frees.",
+   "why": "Feedback that works whatever scene is up, with no HUD needed.",
+   "change": "Font and colour come from NeonTheme; keep the size at or above Settings.MIN_FONT. Layer 90 sits above the HUD but under Talos."
+  }
+ }
+}

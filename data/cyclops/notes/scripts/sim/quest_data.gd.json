@@ -1,0 +1,54 @@
+{
+ "file": {
+  "role": "The main quest, \"The Thread of Ariadne\": its chapters, stages, the quest giver's lines and the history lore. Pure data - CosmosQuest runs the stages, the Kilon conversation (cw_talk) reads `GIVER`, the Encyclopedia shows `LORE`, Developer Mode edits it all.",
+  "principles": "- The built-in story lives in constants; the live copy is in static vars loaded from data/main_quest.json, falling back to the constants.\n- Everything in the game reads the static vars, so an edit (Developer Mode, or the file changed and live-reloaded) applies at once.\n- On disk positions are `[x, y]` arrays; in memory they are Vector2 - `_decode_stage` and `to_dict` convert both ways.",
+  "change": "- To change the story, edit data/main_quest.json (it overrides the constants); the constants only matter if the file is missing or empty.\n- A new stage type needs CosmosQuest to handle it; a new field holding a position must be converted in both `_decode_stage` and `to_dict`.\n- Stage indices are saved in the player's quest progress: inserting a stage in the middle shifts every later save."
+ },
+ "blocks": {
+  "const LABYRINTH_POS": {
+   "hash": "34700e389963",
+   "role": "The built-in story: the speakers' names, Kilon's lines (`DEFAULT_GIVER`), the chapter titles, every stage with its dialogue and rewards, and the lore entries - the fallback when data/main_quest.json is missing. `FILE` is where the editable copy lives.",
+   "change": "Edit the JSON file, not these, for the game's real story. Keep stage dictionaries in the shape the header describes; `LABYRINTH_POS` and `SIGNAL_POS` are in map units (10 m each)."
+  },
+  "var CHAPTERS": {
+   "hash": "c65e183060fb",
+   "role": "The live quest data every reader uses: chapter titles, stages, lore, the labyrinth's position and the giver's lines - filled by `reload`.",
+   "change": "Change them only through Developer Mode or the JSON; code that edits them must call `save` to keep the change. They are static, so they survive scene changes but not a restart."
+  },
+  "func _static_init": {
+   "hash": "39d8ea7f7d4b",
+   "role": "Loads the quest data the first time the class is touched.",
+   "how": "Calls `reload`.",
+   "why": "So `STAGES` and the rest are never empty, whichever system reads them first.",
+   "change": "Keep it to the one call; anything heavy here would run on first use, possibly mid-game."
+  },
+  "func reload": {
+   "hash": "2e8a08a2f0cc",
+   "role": "Reads data/main_quest.json into the live vars, falling back to the built-in constants for anything missing.",
+   "how": "Reads the file through DataFiles; the giver merges the file's keys over the defaults, chapters and lore are taken whole, stages are decoded one by one, and an empty stage list means the built-in one.",
+   "why": "Live reload (LiveLink) and Developer Mode's revert call it, so file edits reach the running game without a restart.",
+   "change": "A new top-level section: read it here, write it in `to_dict`. Note chapters and lore are replaced, not merged - a file with them replaces all built-in ones."
+  },
+  "func _decode_stage": {
+   "hash": "c4f7ccf6e77c",
+   "role": "Turns one stage from its JSON form into the game's form.",
+   "how": "Deep-copies it and turns `pos` and each `spawn` entry's position from `[x, y]` into Vector2.",
+   "why": "JSON has no vectors; the quest code measures distances with Vector2.",
+   "change": "Must mirror `to_dict`: every field converted here is converted back there."
+  },
+  "func to_dict": {
+   "hash": "05b3b6c15a67",
+   "role": "The quest as a JSON-ready dictionary, for saving.",
+   "how": "Copies each stage with its Vector2s turned back into arrays, and adds a `_help` text explaining the format to whoever opens the file.",
+   "why": "`save` writes it, and it is the inverse of `reload` - a save and reload must give the same quest.",
+   "change": "Keep it in step with `reload` and `_decode_stage`; update `_help` when the format changes."
+  },
+  "func save": {
+   "hash": "863a784cadeb",
+   "role": "Writes the live quest to data/main_quest.json (Developer Mode's save).",
+   "how": "Writes `to_dict` through DataFiles and returns its result message.",
+   "why": "The JSON is the source of truth after an edit; the built-in constants are untouched.",
+   "change": "DataFiles decides where it lands (the game or a mod); don't write the file another way."
+  }
+ }
+}

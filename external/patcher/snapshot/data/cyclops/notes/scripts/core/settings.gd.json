@@ -1,0 +1,427 @@
+{
+ "file": {
+  "role": "The Settings autoload: every player preference (window and resolution, text sizes, volumes, anti-aliasing, detail, day length, autosaves, the CRT filter, the FPS counter), kept in user://settings.cfg and applied at start. It also installs the NeonTheme, the CRT filter and the FPS counter, fits text added after a screen was built, and reads the developer's command-line switches (`--bot`, `--mute`, `--window-at`). The settings pages in main_menu.gd are its main caller.",
+  "principles": "- Each setting is a var with a default constant, a `set_*` that validates against its choices, applies at once and queues a save.\n- Saving is debounced (`_queue_save`): sliders move many times a second, the file is written once they settle.\n- The window is always drawn the same way (fixed content size, scaled) so fullscreen switches never relayout every text - a big hitch otherwise.\n- No text below `MIN_FONT` (14 px), whatever the text size settings.",
+  "change": "- A new setting: a var + default, a `set_*` that calls `_queue_save`, and lines in `save_settings`, `load_settings` (validated) and `reset_to_defaults`; then its row in main_menu.gd's settings page.\n- Keep choice ids (antialias, day lengths) stable: they are what's saved.\n- Window code is fragile across window managers: test fullscreen in and out, and watch frame times (fps_test.py)."
+ },
+ "blocks": {
+  "signal text_scale_changed": {
+   "hash": "78d53636e93b",
+   "role": "Tells open screens that a text size changed so they can rescale.",
+   "how": "Emitted by `set_text_scale` and `reset_to_defaults`.",
+   "why": "The HUD, dialogue and menus are built once; without it they'd keep old sizes until reopened.",
+   "change": "Connect any screen with fixed font sizes to it and re-apply `fs` sizes."
+  },
+  "const PATH": {
+   "hash": "1458579286fb",
+   "role": "The settings file, the resolutions offered, the default one, the minimum font size and the text-size slider range and categories.",
+   "change": "`MIN_FONT` is a standing rule (tests/test_fonts.gd); a new text category needs an entry in `text_scale` too."
+  },
+  "var resolution": {
+   "hash": "6774a4abf409",
+   "role": "The display state: resolution picked, fullscreen, and a text scale per category.",
+   "change": "Saved under [display] and [text]; keys of `text_scale` must match `TEXT_CATEGORIES`."
+  },
+  "const VOLUMES": {
+   "hash": "0bd0d0481411",
+   "role": "The volume kinds (with their menu names) and their defaults.",
+   "change": "A new kind needs a `<kind>_volume` var, an audio bus and an `apply_volume` on its player."
+  },
+  "var master_volume": {
+   "hash": "d8b8c42aad87",
+   "role": "The current volumes, 0 to 1.",
+   "change": "Read by name through `volume(kind)` - keep the `<kind>_volume` naming."
+  },
+  "const CRT_PARAMS": {
+   "hash": "c5f153d6b1e0",
+   "role": "The CRT filter's shader parameters, each with its menu label, range, step, default, display factor, unit and tooltip.",
+   "change": "The id must be a uniform in shaders/crt.gdshader; the settings page and saving loop over this list, so one row adds a slider."
+  },
+  "func fps_counter_default": {
+   "hash": "7139e54ffdbe",
+   "role": "Decides whether the FPS counter starts on.",
+   "how": "On when run from the project, off in exported builds (`template` feature).",
+   "why": "Developers want it; players shouldn't see it unless they ask.",
+   "change": "Used for the var's default, loading and reset - keep all three on it."
+  },
+  "var fps_counter": {
+   "hash": "ed80b351b0ac",
+   "role": "Whether the FPS counter shows.",
+   "change": "Read by FpsCounter; change through `set_fps_counter`."
+  },
+  "const AUTOSAVE_CHOICES": {
+   "hash": "59e3504fa848",
+   "role": "The autosave intervals offered (minutes, 0 = never) and the default.",
+   "change": "Loading rejects values not listed; SaveGame reads them."
+  },
+  "var autosave_minutes": {
+   "hash": "c81f598c993f",
+   "role": "The autosave interval, and whether to autosave on docking, arriving and landing.",
+   "change": "Saved under [game]; SaveGame uses both."
+  },
+  "const DAY_LENGTHS": {
+   "hash": "b0497fd7cf9b",
+   "role": "Day-length choices as multiples of each world's own day (0 = worlds don't turn), with menu names.",
+   "change": "Values are what's saved; `set_day_length` and loading accept only these."
+  },
+  "var day_length": {
+   "hash": "0e85cc154582",
+   "role": "The current day-length multiplier.",
+   "change": "Read by CosmosPlanet, cw_orbits and the HUD; change through `set_day_length`."
+  },
+  "func set_day_length": {
+   "hash": "b36517e65508",
+   "role": "Sets how long the worlds' days are.",
+   "how": "Accepts only a listed multiplier, else the default; queues a save.",
+   "why": "Every setter validates, applies at once and queues a save, so menus never write the file themselves.",
+   "change": "The worlds read it as they turn, so a change takes effect from where they are."
+  },
+  "func set_fps_counter": {
+   "hash": "eab4c3f14c9b",
+   "role": "Turns the FPS counter on or off.",
+   "how": "Sets the flag and queues a save.",
+   "why": "Every setter validates, applies at once and queues a save, so menus never write the file themselves.",
+   "change": "FpsCounter reads the flag itself."
+  },
+  "const CHARACTER_GRAPHICS": {
+   "hash": "e94045b314f0",
+   "role": "How characters on foot were drawn: 3D models, rendered sprites or classic sheets - a choice from the 2D game.",
+   "change": "The 3D game always draws models; the choice now does nothing (see `_apply_character_graphics`)."
+  },
+  "var character_graphics": {
+   "hash": "f09211feea5d",
+   "role": "The chosen character drawing mode.",
+   "change": "Still saved and shown in the menu, but nothing in the 3D game reads it."
+  },
+  "func set_character_graphics": {
+   "hash": "3cf2e48c46d6",
+   "role": "Sets the character drawing mode.",
+   "how": "Validates, calls `_apply_character_graphics` (empty) and saves.",
+   "why": "Kept so the settings page and saved files stay valid.",
+   "change": "Remove together with its menu row and save/load lines if the option goes."
+  },
+  "func _apply_character_graphics": {
+   "hash": "2f0233cff96a",
+   "role": "Would apply the character drawing mode; empty since the 2D game went.",
+   "how": "Does nothing.",
+   "why": "Its callers stay valid without the 2D code.",
+   "change": "Delete with the setting, or fill it if a 3D equivalent arrives."
+  },
+  "const ANTIALIAS": {
+   "hash": "a2e88ed4ed01",
+   "role": "Anti-aliasing modes, from off to TAA, with menu names, and the default (MSAA 2x).",
+   "change": "Ids are saved; `apply_antialias` maps them to viewport settings - add both together."
+  },
+  "var antialias": {
+   "hash": "d3d24a26b16f",
+   "role": "The chosen anti-aliasing mode.",
+   "change": "Change through `set_antialias`."
+  },
+  "func set_antialias": {
+   "hash": "c551eb0db45a",
+   "role": "Sets the anti-aliasing mode.",
+   "how": "Validates, applies and saves.",
+   "why": "Every setter validates, applies at once and queues a save, so menus never write the file themselves.",
+   "change": "Check frame rate (fps_test.py) when changing the default: MSAA 8x and TAA cost a lot."
+  },
+  "func apply_antialias": {
+   "hash": "d24d3ebd386b",
+   "role": "Puts the anti-aliasing mode on the root viewport.",
+   "how": "Sets MSAA level, FXAA on only for \"fxaa\", TAA for \"taa\" (with MSAA 2x).",
+   "why": "FXAA on top of MSAA only blurred at its own cost, so they're never combined.",
+   "change": "Only the root viewport: sub-viewports (Morpheas, Stage3D) set their own."
+  },
+  "const DETAILS": {
+   "hash": "d4446c918fd3",
+   "role": "The detail levels: the error allowed on screen, in pixels, for the meshes' level of detail.",
+   "change": "Values are saved; lower means more triangles - measure frame rate."
+  },
+  "var detail": {
+   "hash": "4e2cbdc2a3b5",
+   "role": "The chosen detail level (pixels).",
+   "change": "Read by the viewport (`mesh_lod_threshold`), CosmosPlanet and FloraLods."
+  },
+  "func set_detail": {
+   "hash": "fb47bab269a7",
+   "role": "Sets the detail level.",
+   "how": "Validates, applies and saves.",
+   "why": "Every setter validates, applies at once and queues a save, so menus never write the file themselves.",
+   "change": "Applies at once to the viewport; planets and plants read it on their next update."
+  },
+  "func apply_detail": {
+   "hash": "e494b2c5cce0",
+   "role": "Puts the detail level on the root viewport.",
+   "how": "Sets `mesh_lod_threshold`.",
+   "why": "The engine then picks each mesh's level (LodKit's chains) by that screen error.",
+   "change": "Plants follow `detail` themselves - change the meaning in both places."
+  },
+  "var terrain_3d": {
+   "hash": "21858aacc024",
+   "role": "Whether planet ground is 3D geometry or the old 2D tiles - a choice from before the game was 3D only.",
+   "change": "Saved and shown in the menu, but nothing outside the menu reads it now."
+  },
+  "func set_terrain_3d": {
+   "hash": "29090d1b9765",
+   "role": "Sets the terrain mode.",
+   "how": "Sets the flag and saves.",
+   "why": "Kept so the menu and old files still work.",
+   "change": "Remove with its menu row if the option goes."
+  },
+  "const CRT_ON_DEFAULT": {
+   "hash": "52f6ee9c8e0c",
+   "role": "The CRT filter's switch defaults: off in play, on in attract mode.",
+   "change": "Used by loading and reset."
+  },
+  "var crt_on": {
+   "hash": "597adccb3805",
+   "role": "The CRT filter's state: on in play, on in attract mode, preview (settings page open) and the parameter values.",
+   "change": "CrtFilter reads them; `crt` is filled from `CRT_PARAMS` defaults by `reset_crt` at start."
+  },
+  "func crt_default": {
+   "hash": "3a4a25f1871d",
+   "role": "Gives a CRT parameter's default.",
+   "how": "Looks it up in `CRT_PARAMS`.",
+   "why": "One source of defaults for the settings page.",
+   "change": "0.0 for unknown ids - check spelling."
+  },
+  "func set_crt": {
+   "hash": "7644dc40a17b",
+   "role": "Sets one CRT parameter.",
+   "how": "Clamps to its range and queues a save.",
+   "why": "Sliders call it continuously; the debounced save keeps that cheap.",
+   "change": "CrtFilter picks the value up itself."
+  },
+  "func set_crt_switch": {
+   "hash": "a242467999a2",
+   "role": "Turns the CRT filter on or off for play or for attract mode.",
+   "how": "Sets the matching flag and saves.",
+   "why": "Every setter validates, applies at once and queues a save, so menus never write the file themselves.",
+   "change": "Two switches, one function: `attract` chooses which."
+  },
+  "func reset_crt": {
+   "hash": "870a8459b7e3",
+   "role": "Puts every CRT parameter back to its default.",
+   "how": "Loops over `CRT_PARAMS`.",
+   "why": "Also fills `crt` at start, so every id has a value before loading.",
+   "change": "Switches are not reset here - `reset_to_defaults` does those."
+  },
+  "func _ready": {
+   "hash": "812964591aaf",
+   "role": "Starts the settings at launch: loads and applies them, installs the theme, and adds the CRT filter and FPS counter.",
+   "how": "Unfocusable window for `--bot`, CRT defaults, load, apply display and volumes, merge NeonTheme into the default theme, watch added nodes for text, add the overlays deferred.",
+   "why": "Merging into the default theme reaches CanvasLayers and popups that a root theme doesn't.",
+   "change": "It's an early autoload: other autoloads may not be ready - keep work here light."
+  },
+  "var _text_added": {
+   "hash": "40f5785b39f6",
+   "role": "Text controls added since the last fit, waiting to be sized.",
+   "change": "Filled by `_on_node_added`, emptied by `_fit_added_text`."
+  },
+  "func _on_node_added": {
+   "hash": "7f1936e70dbe",
+   "role": "Catches text controls added after their screen was built.",
+   "how": "Ignores non-Controls fast; queues text controls and schedules one deferred fit per batch.",
+   "why": "Rows added later would otherwise miss the screen's text size or fall under 14 px.",
+   "change": "Runs for every node in the game - keep the first check cheap."
+  },
+  "func _fit_added_text": {
+   "hash": "30c08aaab61b",
+   "role": "Sizes the queued text controls.",
+   "how": "Calls UI.fit_text on each still in the tree.",
+   "why": "Once per frame, before drawing, so there's no flash of wrong size.",
+   "change": "Swaps the list first so fitting can add more safely."
+  },
+  "func font_scale": {
+   "hash": "77f8338f94e2",
+   "role": "A text category's scale.",
+   "how": "Reads `text_scale`, 1.0 if unknown.",
+   "why": "Lets code ask without knowing the categories.",
+   "change": "Categories: `TEXT_CATEGORIES`."
+  },
+  "func fs": {
+   "hash": "e54767efba18",
+   "role": "The font size to use for a category, from the size it was designed at.",
+   "how": "Scales and rounds, never below `MIN_FONT`.",
+   "why": "The single place that enforces the 14 px floor for code-sized text.",
+   "change": "Use it wherever code sets a font size."
+  },
+  "func set_text_scale": {
+   "hash": "fb5d966d9715",
+   "role": "Sets a category's text size.",
+   "how": "Clamps, ignores no-op changes, emits `text_scale_changed`, saves.",
+   "why": "Skipping equal values avoids rescaling every screen for nothing.",
+   "change": "Screens update through the signal."
+  },
+  "func volume": {
+   "hash": "8a0b47c1dc99",
+   "role": "A volume by kind.",
+   "how": "Reads the `<kind>_volume` property.",
+   "why": "Loops over `VOLUMES` can use it.",
+   "change": "Keep the property naming."
+  },
+  "func set_volume": {
+   "hash": "f33b609f2a28",
+   "role": "Sets a volume and applies it at once.",
+   "how": "Clamps to 0..1, sets the property, applies to the buses, saves.",
+   "why": "Every setter validates, applies at once and queues a save, so menus never write the file themselves.",
+   "change": "Kind must be a `VOLUMES` key."
+  },
+  "func set_sfx_volume": {
+   "hash": "9c2a323227a0",
+   "role": "Sets the sound-effect volume.",
+   "how": "Calls `set_volume(\"sfx\", ...)`.",
+   "why": "An older shortcut; no caller uses it now.",
+   "change": "Prefer `set_volume`."
+  },
+  "func apply_volumes": {
+   "hash": "7387048ad772",
+   "role": "Applies the volumes to the audio.",
+   "how": "Master bus muted at 0 or with `--mute`, else set in dB; then each audio autoload applies its own.",
+   "why": "`--mute` silences playtests without touching saved volumes.",
+   "change": "A new audio autoload needs `apply_volume` and a path in the list."
+  },
+  "var _save_queued": {
+   "hash": "8f9b168c82a7",
+   "role": "Whether a debounced save is pending.",
+   "change": "Only `_queue_save` and `_exit_tree` use it."
+  },
+  "func _queue_save": {
+   "hash": "b141deea2247",
+   "role": "Saves the settings half a second after the last change.",
+   "how": "Before the tree exists it saves at once; otherwise one timer per burst of changes.",
+   "why": "Sliders change values many times a second; writing each time would be wasteful.",
+   "change": "`_exit_tree` writes a pending save on quit - keep that."
+  },
+  "func reset_to_defaults": {
+   "hash": "b8d72339af96",
+   "role": "Puts every setting back to its default.",
+   "how": "Resets each value, applies display, volumes, anti-aliasing and detail, saves and announces the text sizes.",
+   "why": "The settings page's reset button.",
+   "change": "A new setting must be added here too."
+  },
+  "func _exit_tree": {
+   "hash": "e9c0d94ff8f0",
+   "role": "Finishes up at quit.",
+   "how": "Writes a pending save; waits for Icons' and ECurveKit's worker tasks.",
+   "why": "A worker task never waited for aborts the quit.",
+   "change": "Add any other worker pool that may run at exit."
+  },
+  "func available_resolutions": {
+   "hash": "7c501c02fc28",
+   "role": "The resolutions that fit the current screen.",
+   "how": "Filters `RESOLUTIONS`, keeps at least the smallest, and adds the screen's own size.",
+   "why": "Never offers a window bigger than the screen; the screen's own size is the sharpest fullscreen.",
+   "change": "Used by the settings page and `_resize_window`."
+  },
+  "func on_web": {
+   "hash": "f4530475bf38",
+   "role": "Whether this is a web build.",
+   "how": "The `web` feature tag.",
+   "why": "The browser owns the window: no sizes, no moving.",
+   "change": "Use it rather than checking features directly."
+  },
+  "func on_phone": {
+   "hash": "5b6a2a754a0d",
+   "role": "Whether this runs on a phone or tablet.",
+   "how": "The mobile or web-on-mobile feature tags.",
+   "why": "Phones start with bigger text (`PHONE_TEXT`).",
+   "change": "Add feature tags here if a new platform counts."
+  },
+  "func apply": {
+   "hash": "fcbb36b03f6a",
+   "role": "Applies the window mode and size.",
+   "how": "Headless: nothing. Web: fullscreen only. Otherwise sets the root window's mode; leaving fullscreen marks a resize for when the window is back, else resizes deferred; then the render scale.",
+   "why": "Resizing mid-transition caused a 0.75 s frame, and setting the mode on the display server mis-sized frames - so it goes through the root window.",
+   "change": "Test on the real window manager; watch for hitches in fps_test.py."
+  },
+  "func frame_plan": {
+   "hash": "91e20a101e5e",
+   "role": "Works out how frames are drawn: the drawing size and the 2D scale inside it.",
+   "how": "The picked resolution capped at the screen; scale = its height over the project's base height.",
+   "why": "One way of drawing whether windowed or fullscreen avoids relaying out every text (a 0.6 s frame).",
+   "change": "Static and pure, so tests can check it."
+  },
+  "func _apply_render_scale": {
+   "hash": "2c2706d08ae0",
+   "role": "Puts `frame_plan` on the root window, and makes sure window changes are watched.",
+   "how": "Connects `size_changed` once, sets viewport content scale mode, size and factor only if different.",
+   "why": "Setting them only when changed avoids needless relayouts.",
+   "change": "Self-healing connect: keep it so live reload works."
+  },
+  "signal display_changed": {
+   "hash": "965d1f3e426b",
+   "role": "Tells the settings page that fullscreen or the resolution changed outside it.",
+   "how": "Emitted by `_window_changed`.",
+   "why": "The page's switches would otherwise show stale values.",
+   "change": "Emit it after any change to `fullscreen` the menus should show."
+  },
+  "func _process": {
+   "hash": "2e9e1991f1c7",
+   "role": "Checks the window four times a second.",
+   "how": "Paced by a timestamp kept in meta, then `_window_changed`.",
+   "why": "Drawing at a fixed size, the game hears no resize when only the window changes (e.g. the window manager's fullscreen key).",
+   "change": "Keep it paced by time, not frames."
+  },
+  "func _window_changed": {
+   "hash": "8e806bf65b29",
+   "role": "Keeps the settings true to the window as it really is.",
+   "how": "Matches the root's size to the OS window, resizes after a pending return from fullscreen, and if fullscreen changed, updates the setting, render scale, file and menus.",
+   "why": "Fullscreen toggled by the window manager would otherwise leave the setting wrong.",
+   "change": "Never on web or headless."
+  },
+  "func _resize_window": {
+   "hash": "e5ab3dede1ce",
+   "role": "Sizes and places the window.",
+   "how": "The picked resolution if it fits, else the largest that does; centred or at `--window-at`, kept on the usable screen; only changes what differs.",
+   "why": "Setting an already-right size waited on the window manager - a 0.6 s frame.",
+   "change": "Called deferred after mode changes."
+  },
+  "func on_screen": {
+   "hash": "0eb18e58ea81",
+   "role": "Moves a window position so the window stays on the usable screen.",
+   "how": "Clamps the position between the usable area's start and its end less the size.",
+   "why": "Playtests ask for bottom-left; a big window would hang off the screen.",
+   "change": "Pure and static; tests can call it."
+  },
+  "func muted_arg": {
+   "hash": "28240a36ea27",
+   "role": "Whether this run was started with `--mute`.",
+   "how": "Checks the user args. (The comment above it describes `window_at_arg`.)",
+   "why": "Playtests and tools run silent without changing saved volumes.",
+   "change": "Read by `apply_volumes`."
+  },
+  "func bot_arg": {
+   "hash": "999fa8f3c4bf",
+   "role": "Whether this window was opened by tools (`--bot`).",
+   "how": "Checks the user args.",
+   "why": "Such windows never take focus or capture the mouse, so the developer can keep working.",
+   "change": "The 3D game checks it before capturing the mouse."
+  },
+  "func window_at_arg": {
+   "hash": "48a331544135",
+   "role": "The `--window-at=X,Y` position, or (-1, -1).",
+   "how": "Parses the user arg.",
+   "why": "Lets playtests open the window where the developer wants it.",
+   "change": "Used by `_resize_window`."
+  },
+  "func save_settings": {
+   "hash": "ba461206ee5a",
+   "role": "Writes every setting to user://settings.cfg.",
+   "how": "A ConfigFile with [display], [text], [audio], [game] and [crt] sections.",
+   "why": "One file, readable and easy to delete to reset.",
+   "change": "A new setting needs a line here and its read in `load_settings`."
+  },
+  "const PHONE_TEXT": {
+   "hash": "bd827c433510",
+   "role": "Text sizes for a first run on a phone.",
+   "change": "Used only when there's no settings file yet."
+  },
+  "func load_settings": {
+   "hash": "39cd0b19410c",
+   "role": "Reads the settings file, validating every value.",
+   "how": "Each value with its default; choices not in their list fall back; anti-aliasing and detail applied deferred. No file on a phone: bigger text.",
+   "why": "A hand-edited or old file never puts the game in an invalid state.",
+   "change": "Validate any new value the same way."
+  }
+ }
+}

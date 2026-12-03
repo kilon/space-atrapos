@@ -1,0 +1,152 @@
+{
+ "file": {
+  "role": "The Live Editor's (F10) Materials tab: every material on the picked thing - a shader's parameters or a standard material's colour, metal, roughness, glow and textures - edited while the game runs, plus the thing's per-instance shader values. Edits are kept by LiveEdits under the thing's kind and put back by `apply_edit` whenever such a thing is made.",
+  "principles": "- A plug-in tab: `handles`, `bind`, `unbind`, `apply_edit` are the contract LiveEditor and LiveEdits call.\n- Edits change the material itself, so everything sharing it changes; \"Its own copy\" duplicates it for this kind only.\n- Stored as plain values keyed by surface and parameter; chosen pictures are held in memory and written as PNGs only when the Live Editor saves.",
+  "change": "- More standard-material properties: add rows to `STANDARD` (and a tooltip to `TEXTURES` for a texture slot).\n- Keep the saved format (header comment) stable - saved edits in the game and in mods depend on it.\n- Try it with F10 in a game, pick a thing, open Materials; the saved file lands under art/live via EditTarget."
+ },
+ "blocks": {
+  "const TITLE": {
+   "hash": "c8b5686a4286",
+   "role": "The tab's name, icon, the folder chosen pictures are saved into, the standard-material rows shown (property, slider range, tooltip) and the texture slots' tooltips.",
+   "change": "A new `STANDARD` row needs a property BaseMaterial3D really has; texture properties must end in `_texture` to get a picture row."
+  },
+  "var pending": {
+   "hash": "55abaedeb25d",
+   "role": "Session state shared by every Materials tab: pictures chosen but not yet saved, the textures made from them, and whether the save hook is installed; plus this tab's editor, picked geometry, its path from the anchor and the open file dialog.",
+   "change": "`pending` and `_tex` are static so a re-bound tab still sees them; `flush` empties `pending` on save."
+  },
+  "func handles": {
+   "hash": "40c37067ba5f",
+   "role": "Says whether the tab applies to a picked node: anything with geometry in it.",
+   "how": "Looks for a GeometryInstance3D in or under the node.",
+   "why": "LiveEditor shows only the tabs that handle the selection.",
+   "change": "Part of the tab contract; keep it static and cheap."
+  },
+  "func _first_geometry": {
+   "hash": "44aff56bc5c6",
+   "role": "Finds the geometry the tab edits: the node itself or its first geometry child.",
+   "how": "Checks the node's type, else searches its descendants.",
+   "why": "A picked character or building is usually a parent node; its first mesh is the material to show.",
+   "change": "Only the first geometry is edited; to edit another part, pick it in the Live Editor's parts list."
+  },
+  "func bind": {
+   "hash": "87da65e7f5ff",
+   "role": "Builds the tab for the current selection: a section per surface with its parameters, and the instance values.",
+   "how": "Installs the save hook once, finds the geometry and its path from the anchor, and for each surface adds a header, an \"Its own copy\" button and the parameter rows.",
+   "why": "Rebuilt on every selection, so it always matches what is picked.",
+   "change": "Rows call `_keep` to record edits; `_rel` must be set before any row is used."
+  },
+  "func unbind": {
+   "hash": "eebfd499c774",
+   "role": "Forgets the editor when the tab is closed or the selection changes.",
+   "how": "Clears `ed`.",
+   "why": "`_keep` checks `ed`, so stale rows can't record edits.",
+   "change": "Part of the tab contract."
+  },
+  "func surfaces": {
+   "hash": "2c75475f91f2",
+   "role": "How many material surfaces a geometry has.",
+   "how": "A mesh's surface count, or 1 for other geometry.",
+   "why": "`bind` makes a section per surface.",
+   "change": "Static; `apply_edit` relies on the same numbering."
+  },
+  "func material_of": {
+   "hash": "b6fd19166e05",
+   "role": "The material actually drawing a surface: the node's override, the surface override, or the mesh's own.",
+   "how": "Checks the three in Godot's priority order.",
+   "why": "Edits must go to the material on screen, not one that is hidden by an override.",
+   "change": "With a material override every surface returns the same material."
+  },
+  "func _mat_name": {
+   "hash": "75b14c0f62c3",
+   "role": "A short name for a material in the surface header.",
+   "how": "The shader file's name for a ShaderMaterial, else the class name.",
+   "why": "Tells you which shader you're editing.",
+   "change": "Display only."
+  },
+  "func _params": {
+   "hash": "ecfee6c8cdfb",
+   "role": "Adds a row for every parameter of a surface's material.",
+   "how": "For a shader, walks its uniform list: textures get a picture row, source-colour vectors a colour picker, ranged hints a slider. For a standard material, the `STANDARD` rows.",
+   "why": "Reading the uniform list means any shader, old or new, is editable without code here.",
+   "change": "Each row's setter both changes the material and records the edit with `_keep`."
+  },
+  "func _uniform_about": {
+   "hash": "3fd91fbd39e9",
+   "role": "The tooltip for a shader parameter: its name, type and shader file.",
+   "how": "Formats the three into a sentence with the sharing warning.",
+   "why": "So you know which shader file to open to change it for good.",
+   "change": "Display only."
+  },
+  "func _zero": {
+   "hash": "9ca8f05f15f9",
+   "role": "A neutral value for a shader parameter that has none set.",
+   "how": "Matches the uniform's type to a zero (white for colours).",
+   "why": "The rows need a value of the right type to make the right editor.",
+   "change": "Add a case if shaders gain a new uniform type that should be editable."
+  },
+  "func _texture_row": {
+   "hash": "0aaa1b4e6a58",
+   "role": "A row showing a texture with its size and a Replace button that swaps in a picture of yours.",
+   "how": "Loads the picked file, makes a mipmapped texture, sets it, remembers the image in `pending` under art/live/tex/, and records the path.",
+   "why": "Lets you try textures live; the file is written only on Save.",
+   "change": "Not offered on the web or for 3D textures. Picture names are sanitised; two files with the same name overwrite each other."
+  },
+  "func _pick_picture": {
+   "hash": "957dd58a1bd1",
+   "role": "Opens the system file picker for a picture.",
+   "how": "A native FileDialog for PNG, JPG and WebP, replacing any earlier one.",
+   "why": "One dialog at a time per tab.",
+   "change": "Filters are set here."
+  },
+  "func _instance_params": {
+   "hash": "8b8b41a9c963",
+   "role": "Lists the geometry's per-instance shader parameters.",
+   "how": "Filters its property list for `instance_shader_parameters/`.",
+   "why": "These belong to this one thing, not its material, so they get their own section.",
+   "change": "Stored under \"inst\" in the edits."
+  },
+  "func _make_own": {
+   "hash": "738706b3c9a9",
+   "role": "Gives this kind its own copy of a surface's material, so later edits don't change everything sharing it.",
+   "how": "Calls `_own`, records `own` in the edits and redraws the tab.",
+   "why": "Shared materials are common (CosmosWarm, CosmosModels); without this an edit would recolour every ship or building.",
+   "change": "Recorded as surface `own: true`, which `apply_edit` replays."
+  },
+  "func _own": {
+   "hash": "04be6810d4e1",
+   "role": "Duplicates a surface's material and puts the copy on the geometry, once.",
+   "how": "Copies the drawing material and sets it as the override or surface override, marking the node so it isn't copied twice.",
+   "why": "Used both live and when replaying saved edits.",
+   "change": "A duplicate is a new material: new materials should already be warmed by CosmosWarm or they may hitch on first draw."
+  },
+  "func _keep": {
+   "hash": "07c39eeebf1e",
+   "role": "Records an edit in LiveEdits under the thing's kind, its path and surface.",
+   "how": "Creates the nested dictionaries as needed and tells the editor it changed.",
+   "why": "Recorded edits are what Save writes and what `apply_edit` replays on every such thing.",
+   "change": "Values must be encoded with LiveEdits.enc first; does nothing without an editor key."
+  },
+  "func flush": {
+   "hash": "95181c7a55dd",
+   "role": "Writes the pictures chosen this session as PNGs, before the Live Editor saves.",
+   "how": "For each pending image, asks EditTarget where to write (the game or a mod), makes the folder and saves.",
+   "why": "Images are only written when the edits referring to them are saved.",
+   "change": "Registered once in LiveEdits.before_save by `bind`."
+  },
+  "func texture_at": {
+   "hash": "62870d63534b",
+   "role": "Loads (and caches) a texture an edit refers to.",
+   "how": "Uses this session's texture if there is one, else loads the imported resource or, failing that, the image file directly.",
+   "why": "A picture saved this session or in a mod may not be imported yet, so it reads the raw file too.",
+   "change": "Caches misses as null too; restart or clear `_tex` to retry."
+  },
+  "func apply_edit": {
+   "hash": "63c1121c1691",
+   "role": "Replays saved material edits on a newly made thing of that kind.",
+   "how": "Finds each geometry by its path, sets instance values, makes its own copy where recorded, and sets every parameter (textures loaded by path).",
+   "why": "This is how Live Editor edits survive: LiveEdits calls it each time such a thing is created.",
+   "change": "Static and called outside the editor; must cope with missing nodes and materials quietly."
+  }
+ }
+}

@@ -1,0 +1,54 @@
+{
+ "file": {
+  "role": "The sun's rays through gaps in clouds and trees: a CompositorEffect on Cosmos's camera running the compute shader shaders/world/god_rays.glsl after transparent things are drawn. Cosmos (cw_base, cw_caves) sets the sun's screen position, strength and tint each frame.",
+  "principles": "- Three compute passes at half resolution for the mask and rays, full resolution for adding them to the frame.\n- Does nothing when `strength` is near 0 (space, night, storms), and nothing without a RenderingDevice (the browser).\n- GPU resources made on the render thread and freed on deletion.",
+  "change": "- Look: `reach` and the shader; the parameters are packed in the push constant in `_render_callback` - keep the order in step with the GLSL.\n- When and how strong: Cosmos's god-ray code, not here.\n- Check by day on a world with clouds or trees; run `fps_test.py 3d` after changes."
+ },
+ "blocks": {
+  "const SHADER": {
+   "hash": "e590af6a37aa",
+   "role": "The compute shader's path.",
+   "change": "A renamed shader must change here."
+  },
+  "var sun_uv": {
+   "hash": "f41758ac051b",
+   "role": "What Cosmos sets each frame (the sun on screen, strength, tint, reach) and the GPU handles.",
+   "change": "The four public values go into the push constant; add a new one there and in the GLSL together."
+  },
+  "func _init": {
+   "hash": "f118311ca330",
+   "role": "Hooks into the frame after transparent things and sets up the shader.",
+   "how": "Sets the callback type; if a RenderingDevice exists, runs `_setup` on the render thread.",
+   "why": "After transparents so clouds and air shape the rays; on the render thread because that's where GPU objects must be made.",
+   "change": "Nothing happens without a RenderingDevice; that's the browser path."
+  },
+  "func _setup": {
+   "hash": "9c1a07c8b58e",
+   "role": "Compiles the compute shader and makes the pipeline and a nearest sampler.",
+   "how": "Loads the RDShaderFile, checks for compile errors, creates the shader, pipeline and sampler.",
+   "why": "Once per effect; errors are reported rather than crashing.",
+   "change": "A shader error shows in the log and the effect stays off."
+  },
+  "func _notification": {
+   "hash": "d94a5d2545ea",
+   "role": "Frees the GPU objects when the effect is deleted.",
+   "how": "Frees pipeline, shader and sampler if valid.",
+   "why": "RenderingDevice objects aren't freed automatically.",
+   "change": "Free anything new you create in `_setup` here."
+  },
+  "func _render_callback": {
+   "hash": "62be24a49ccb",
+   "role": "Runs the three passes each frame when the rays are on.",
+   "how": "Makes half-size mask and rays textures in the scene buffers (remade if the size changes), binds depth, colour, mask and rays, and for each pass dispatches the shader in 8x8 groups with the parameters as a push constant (pass number included).",
+   "why": "Half resolution for the costly passes keeps it cheap; the buffers' own textures resize with the view.",
+   "change": "The push constant must stay a multiple of 16 bytes and match the GLSL layout."
+  },
+  "func _image": {
+   "hash": "5055391c4158",
+   "role": "A storage-image uniform for a binding.",
+   "how": "An RDUniform of image type with the texture.",
+   "why": "Three of the four bindings are images.",
+   "change": "Binding numbers must match the GLSL."
+  }
+ }
+}

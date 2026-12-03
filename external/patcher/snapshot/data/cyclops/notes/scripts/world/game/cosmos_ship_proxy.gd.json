@@ -1,0 +1,103 @@
+{
+ "file": {
+  "role": "The 3D ship wearing the 2D ship's face: the HUD, toolbar, menus and missions were written for a 2D ship node, so this Node2D answers their questions (hull, shields, speed, position in map units) from CosmosShip and leaves the rest as harmless defaults. Cosmos makes one in `_build_game_hud`.",
+  "principles": "- Live properties forward to `cosmos.ship`; nothing is stored twice.\n- Fields the 2D code reads but the 3D game doesn't use are kept as plain defaults so that code runs unchanged.\n- In the \"player\" group, at the ship's map position, so missions can measure distances.",
+  "change": "- When the shared UI reads a new ship field, add it here (forwarding to CosmosShip if it means something in 3D).\n- Removing a default field can crash UI code that reads it (toolbar, projection array).\n- Map units are metres / `PlanetShape.PX_TO_M`."
+ },
+ "blocks": {
+  "signal health_changed": {
+   "hash": "5c8c3ad45e2e",
+   "role": "The 2D ship's signals: `health_changed` tells the HUD's gauge the hull and shields changed; `message` is a text for the log (declared for the shared UI; the proxy never emits it).",
+   "how": "`_process` compares hull, shields and their maxima with last frame and emits `health_changed` only when one moved.",
+   "why": "The HUD was written against the 2D ship's signals; giving the proxy the same ones lets it bind unchanged.",
+   "change": "Keep the argument order: the HUD binds to it. Emit `message` here if the 3D ship should post to the shared log."
+  },
+  "var cosmos": {
+   "hash": "3d178d8d9f47",
+   "role": "The proxy's link to the 3D scene (`cosmos`) and the 2D ship's other fields: an invisible sprite, a course, weapon range, evasion, mining and boost state, cooldowns - defaults the shared UI reads.",
+   "change": "Most are placeholders; if the 3D game takes one over, forward it to CosmosShip like `hull` rather than setting it here."
+  },
+  "func _ready": {
+   "hash": "6c7bdec728d7",
+   "role": "Joins the \"player\" group and makes the hidden sprite the 2D code expects.",
+   "how": "Adds a never-shown Sprite2D with the player ship's texture.",
+   "why": "Missions find \"the player\" by the group; menus read `ship.sprite`.",
+   "change": "Keep the group name; missions depend on it."
+  },
+  "func _process": {
+   "hash": "ca5513ea5d3e",
+   "role": "Keeps the proxy at the ship's place on the map and tells listeners when hull or shields change.",
+   "how": "Converts the 3D system position to map units, then compares hull, shields and their maxima with last frame and emits `health_changed` on a change.",
+   "why": "Emitting only on change saves the HUD redrawing every frame.",
+   "change": "Map position is x and z of the 3D position over `PX_TO_M`."
+  },
+  "var hull": {
+   "hash": "3766ffa627ed",
+   "role": "The ship's live numbers, forwarded to `cosmos.ship`: hull and shields (settable), their maxima and the top speed.",
+   "change": "Return a sensible 100 when there's no cosmos (a menu opened outside the game); add setters only where the UI really changes the value."
+  },
+  "func is_alive": {
+   "hash": "18253b03593d",
+   "role": "Answers the 2D code's question; the 3D ship handles its own death.",
+   "how": "Always true.",
+   "why": "UI code skips dead ships; the proxy must never be skipped.",
+   "change": "Forward to CosmosShip if dying becomes something the UI must see."
+  },
+  "func accuracy": {
+   "hash": "5ec2c4b323cb",
+   "role": "The ship's hit chance as the 2D code asked it.",
+   "how": "A fixed 0.85.",
+   "why": "Shared UI shows it; 3D combat works hit chances out itself.",
+   "change": "Forward to the real figure if a screen starts relying on it."
+  },
+  "func cooldown_left": {
+   "hash": "b0b2fc5771c8",
+   "role": "A device's remaining cooldown, for the toolbar.",
+   "how": "Always 0: the 3D ship keeps its own.",
+   "why": "The toolbar asks every slot each frame.",
+   "change": "Forward to CosmosShip to show real cooldowns."
+  },
+  "func weapon_on": {
+   "hash": "e722aecc4ef7",
+   "role": "Whether a weapon kind is switched on, for the toolbar.",
+   "how": "Always true.",
+   "why": "Keeps the 2D toolbar's checks working.",
+   "change": "Forward if the 3D game gains weapon switching."
+  },
+  "func apply_tech": {
+   "hash": "dc7bbc5ac95f",
+   "role": "Re-applies upgrades after the player changes gear or tech in a menu.",
+   "how": "Calls `apply_upgrades` on the 3D ship.",
+   "why": "Menus call it after fitting; without it new gear wouldn't take effect.",
+   "change": "Keep the forward; the menus don't know CosmosShip."
+  },
+  "func recharge_shields": {
+   "hash": "4995ee8a2fae",
+   "role": "Fills the shields, e.g. after a station repair.",
+   "how": "Sets the 3D ship's shield to its max.",
+   "why": "The station menu calls the 2D name.",
+   "change": "Keep forwarding to `cosmos.ship`."
+  },
+  "func move_to": {
+   "hash": "0c4c423dc426",
+   "role": "A 2D order to fly to a point; the 3D ship is flown by hand.",
+   "how": "Does nothing.",
+   "why": "Map clicks call it; doing nothing keeps them safe.",
+   "change": "Implement here if the map should steer the 3D ship."
+  },
+  "func set_course_point": {
+   "hash": "4bd501fce6bc",
+   "role": "A 2D course point; ignored in 3D.",
+   "how": "Does nothing.",
+   "why": "Map code calls it.",
+   "change": "Same as `move_to`."
+  },
+  "func add_waypoint": {
+   "hash": "11de44e3c729",
+   "role": "A 2D waypoint; ignored in 3D.",
+   "how": "Does nothing.",
+   "why": "Map code calls it.",
+   "change": "Same as `move_to`."
+  }
+ }
+}

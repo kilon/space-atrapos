@@ -1,0 +1,70 @@
+{
+ "file": {
+  "role": "Morpheas's Textures category: entries for the game's procedural textures (shared 3D noise, the space sky, tree impostor atlases, map planets and suns). MorpheasAdapters adds `list` to its entries; MorpheasTextures shows the results.",
+  "principles": "- Adapters like every other Morpheas entry: `source` is the generator's file, and `build` runs on a worker with the compiled copy (`s`) of the code being edited.\n- A result carries `textures` descriptions; Textures that need the main thread (viewports) are made later from a `make` callable.\n- A quad in the 3D view shows the first texture.",
+  "change": "- A new texture: add an entry in `list` (id, source, params, `build`, `focus` = the function to jump to) and a build function returning `_result`.\n- Build functions run on workers: no scene tree work outside the `make` callables.\n- Check it in Talos > Morpheas, Textures."
+ },
+ "blocks": {
+  "const CATEGORY": {
+   "hash": "8a5564a61ca7",
+   "role": "The category name these entries share.",
+   "change": "MorpheasMaterials compares against it to show the texture view; change it only here."
+  },
+  "func list": {
+   "hash": "b7d6707abd5b",
+   "role": "The texture entries Morpheas lists.",
+   "how": "One dictionary each: id, label, source file, about text, empires, params ([name, default, choices]), the build function and the function to focus.",
+   "why": "Same shape as every adapter, so Morpheas needs no special case to list them.",
+   "change": "Param choices are read from the generators (PlanetGen.TEMPLATES, StarGen.TEMPLATES), so new templates appear by themselves."
+  },
+  "func quad": {
+   "hash": "5893b2f3fd4e",
+   "role": "A flat quad on the ground for showing a texture in 3D (worker-safe).",
+   "how": "Raw mesh arrays: four corners standing up from y 0, UVs with v down, two triangles.",
+   "why": "Arrays, not a Mesh, so it can be made on a worker.",
+   "change": "Keep the UV orientation, or pictures show upside down."
+  },
+  "func _result": {
+   "hash": "c07c201f9a8d",
+   "role": "The standard result: the textures and a quad showing the first.",
+   "how": "A 10 m high quad of the given aspect, its material made later on the main thread from the first description, plus the textures, a camera size and a note.",
+   "why": "The material is a callable because materials and textures are made on the main thread.",
+   "change": "Every build must return through here (or an `error`)."
+  },
+  "func _noise": {
+   "hash": "9e53f3ce92b2",
+   "role": "The shared 3D noise as a 3D texture.",
+   "how": "Calls the edited `noise_images`, makes sure every slice is L8, reports its size.",
+   "why": "Most world shaders sample this noise; seeing it shows edits to it at once.",
+   "change": "Keep slices L8 (one channel), as the game's shaders expect."
+  },
+  "func _sky": {
+   "hash": "94f1e86be5b2",
+   "role": "A system's sky in the owner's colour, seen from the system's middle.",
+   "how": "Returns a viewport description whose `make` builds a WorldEnvironment with the edited `sky_material` and a wide camera looking at the horizon, up or down; it starts the shared noise if it isn't ready.",
+   "why": "A sky is a shader, so it is drawn in a viewport rather than made as an image.",
+   "change": "New view directions go in the `look` param and the camera angle map."
+  },
+  "func _impostors": {
+   "hash": "ecca8a76d9ae",
+   "role": "The far trees' impostor atlas, colours and normals, for a kind of world.",
+   "how": "Makes the flora species for the world with a seeded RNG, chains their levels with the edited code, then calls the edited `bake`.",
+   "why": "Shows exactly the atlas the game would bake, from the code as edited.",
+   "change": "Uses CosmosFlora internals (`_designs_of`, `_species`); keep them in step if they change."
+  },
+  "func _planet": {
+   "hash": "b9a73c3a5541",
+   "role": "A planet as the maps draw it, by template and seed.",
+   "how": "Generates its parameters with the edited code, and a viewport whose `make` builds the canvas node.",
+   "why": "Map planets are canvas shaders, so they are drawn in a viewport.",
+   "change": "The seed is folded to 0-999, as the game's variants are."
+  },
+  "func _star": {
+   "hash": "9ca985b360ca",
+   "role": "A sun as the maps draw it, by template and seed.",
+   "how": "Like `_planet`, with the sun centred in a 512 px holder and sized by its `disc`.",
+   "why": "Suns draw around their origin, so they need centring.",
+   "change": "Keep the centring if StarGen.make changes its anchor."
+  }
+ }
+}

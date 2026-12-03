@@ -1,0 +1,35 @@
+{
+ "file": {
+  "role": "The ECurves editor's Primitives tab: two lists of icons, ECurve primitives and mesh primitives. Double-click one to add it to the open object, or drag it into the view. Made by me_screen.gd.",
+  "principles": "- The lists come from data (`CurveTools.CURVE_PRIMS`, `MeshEditor.MESH_PRIMS`), so new primitives show up by themselves.\n- Adding goes through the curve tools (`ct`) and the editor (`ct.ed`); the browser owns no models.",
+  "change": "- New primitive: add it to the right PRIMS list ([id, icon, name, description]) and handle it in the add function.\n- Drag data is `{ecurve_prim: id}` or `{mesh_prim: id}`; the view's drop handler must accept those keys."
+ },
+ "blocks": {
+  "var ct": {
+   "hash": "f0862b4edf64",
+   "role": "The browser's links and parts: the curve tools it adds through, the two lists and the subtab bar.",
+   "change": "`ct` must be set before the node enters the tree; `_ready` reads its PRIMS."
+  },
+  "func _ready": {
+   "hash": "7efe2d45b7d1",
+   "role": "Builds the subtab bar and the two primitive lists.",
+   "how": "Adds tabs with tooltips, makes each list with `_list`, and switches lists when a tab is picked.",
+   "why": "Two lists keep ECurve objects and mesh objects apart, as they are edited differently.",
+   "change": "Font sizes must stay 14 px or more."
+  },
+  "func show_sub": {
+   "hash": "a6671d7f663a",
+   "role": "Shows one subtab's list: 0 ECurves, 1 Mesh.",
+   "how": "Selects the tab if needed and toggles the lists' visibility.",
+   "why": "Callable from outside to jump to a list.",
+   "change": "A third list needs a tab and a visibility line here."
+  },
+  "func _list": {
+   "hash": "8d563eec6491",
+   "role": "Makes one list of primitive icons with double-click and drag.",
+   "how": "Adds an item per primitive with its icon, id as metadata and a tooltip; double-click adds the primitive (meshes at the origin); drag forwarding hands the id to the view with a label as preview.",
+   "why": "Drag and double-click share the same ids, so the view and the list agree.",
+   "change": "Icon size and column width are the layout knobs."
+  }
+ }
+}

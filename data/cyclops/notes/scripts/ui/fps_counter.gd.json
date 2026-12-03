@@ -1,0 +1,68 @@
+{
+ "file": {
+  "role": "The FPS counter: a small readout of frames a second and frame time, with a live frame-time graph, at the top right of every scene. Settings adds one to the root at start and Settings.fps_counter shows it; Morpheas and Cyclops look for it.",
+  "principles": "- It mustn't cost what it measures: the text updates four times a second and the graph redraws 30 times a second as one polyline.\n- Over everything but full-screen windows (layer 4), running while paused.",
+  "change": "- Colour bands are in `_update` (60 and 45 FPS); the graph's scales and reference lines in `Graph._draw`.\n- Its position is the offsets in `_ready`; keep it clear of the tutorial icon and missions.\n- Turn it on in Settings to see it."
+ },
+ "blocks": {
+  "const EVERY": {
+   "hash": "0838e627b119",
+   "role": "Seconds between readout updates.",
+   "change": "Lower makes the number jumpier and costs more label updates."
+  },
+  "var label": {
+   "hash": "5b1f0806f659",
+   "role": "The readout, the graph, and the frames and time counted since the last update.",
+   "change": "Reset the counters together in `_update`."
+  },
+  "func _ready": {
+   "hash": "3860e58037ee",
+   "role": "Places the readout and the graph at the top right.",
+   "how": "Anchors at the right edge with fixed offsets, a 14 px outlined label, then the graph below it.",
+   "why": "Left of the tutorial icon and missions so it covers nothing important.",
+   "change": "Font size can't go under `Settings.MIN_FONT` (14)."
+  },
+  "func _process": {
+   "hash": "ada7cbb0f5c6",
+   "role": "Counts frames and feeds the graph while shown.",
+   "how": "Follows the setting; adds the frame, pushes its time to the graph, updates every `EVERY` seconds.",
+   "why": "An average over a quarter second reads better than every frame's number.",
+   "change": "Hidden costs nothing but one setting read."
+  },
+  "func _update": {
+   "hash": "1aff465b14b0",
+   "role": "Writes the readout from the frames counted.",
+   "how": "FPS and average ms over the period, coloured green, amber or red; resets the counters.",
+   "why": "Averaging over real time is honest even when frame times vary.",
+   "change": "The colour thresholds are 59 and 45."
+  },
+  "class Graph": {
+   "hash": "f5a8599f404a",
+   "role": "The frame-time graph: the last 140 frames, newest at the right.",
+   "how": "A ring buffer of times; redraws 30 times a second.",
+   "why": "Shows hitches that an average hides.",
+   "change": "`SAMPLES` sets how far back it shows."
+  },
+  "Graph.func _init": {
+   "hash": "922eefa2dade",
+   "role": "Sizes the ring buffer.",
+   "how": "Resizes `_ms` to `SAMPLES`.",
+   "why": "A fixed buffer means no allocation per frame.",
+   "change": "Keep in step with `SAMPLES`."
+  },
+  "Graph.func push": {
+   "hash": "820be08f6ac1",
+   "role": "Adds one frame's time and redraws now and then.",
+   "how": "Writes into the ring, advances, and queues a redraw every 1/30 s of frame time.",
+   "why": "Redrawing every frame would itself cost frame time.",
+   "change": "The 30 is the redraw rate."
+  },
+  "Graph.func _draw": {
+   "hash": "a453549b7fd3",
+   "role": "Draws the graph.",
+   "how": "Picks the smallest scale (8, 17, 34, 67 ms) holding the worst frame, draws reference lines for 600, 240 and 60 FPS, the polyline, and a red bar when a frame is over the top.",
+   "why": "An adaptive scale keeps both small jitter and big hitches readable.",
+   "change": "The label uses ThemeDB's fallback font, which NeonTheme sets to the game's typeface."
+  }
+ }
+}

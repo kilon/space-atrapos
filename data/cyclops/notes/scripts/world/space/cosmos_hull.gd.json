@@ -1,0 +1,35 @@
+{
+ "file": {
+  "role": "The other ships' hulls in the 3D game: picks the size for a ship's kind and empire and asks EmpireHulls for the design, built at that size. NPC ships, traffic and landing fields use it.",
+  "principles": "- Sizes per kind live here; looks per empire live in EmpireHulls.\n- Size is a scale where 1 is an 11 m half length.\n- A shuttle wears its empire's trader design, smaller.",
+  "change": "- New ship kind: add it to `SIZE` (and to `DESIGN` if it borrows another's design).\n- Call `ready` before launching a ship so its hull is built in the background first.\n- Morpheas and EmpireHulls read `size_of` for true sizes."
+ },
+ "blocks": {
+  "const SIZE": {
+   "hash": "f4b2f08d8706",
+   "role": "Ship sizes by kind (1 = 11 m half length), which kinds borrow another's design (`DESIGN`), and shuttle sizes per empire (`SHUTTLE`, for slimmer designs that need room inside).",
+   "change": "A size change makes a new cached design (sizes are part of EmpireHulls' key); interiors and doors scale with it."
+  },
+  "func size_of": {
+   "hash": "0a37779ac102",
+   "role": "A ship's size for its kind and empire.",
+   "how": "Shuttles from `SHUTTLE` (or the default), everything else from `SIZE` (1 if unknown).",
+   "why": "One place for true sizes, so the game, Morpheas and EmpireHulls agree.",
+   "change": "Times 11 gives the half length in metres."
+  },
+  "func build": {
+   "hash": "3b0b1c188b3f",
+   "role": "Builds a ship's hull into a node and returns its engine nozzles' positions.",
+   "how": "Works out the half length and calls EmpireHulls.place with the design kind and a random variant.",
+   "why": "Callers get nozzles for their engine glows without knowing the design.",
+   "change": "Check `ready` first, or it may place a hull that isn't built yet."
+  },
+  "func ready": {
+   "hash": "3a970e3cbf1d",
+   "role": "Whether the hull such a ship would wear is built; starts the build if not.",
+   "how": "Asks EmpireHulls.ready for the design and size.",
+   "why": "Traffic waits for it before launching, so building never stalls a frame.",
+   "change": "Keep the kind mapping and size the same as `build`."
+  }
+ }
+}

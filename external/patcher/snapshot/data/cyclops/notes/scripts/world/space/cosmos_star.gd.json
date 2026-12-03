@@ -1,0 +1,26 @@
+{
+ "file": {
+  "role": "The system's star in the 3D game: a boiling sphere and a glow seen from anywhere in the system, its look from StarLook (edited in Morpheas) and its colours from StarGen / Galaxy. Cosmos makes one per system; the HUD and frame code read its `radius`.",
+  "principles": "- Size and colour come from the star's type in Galaxy.STARS; the look is StarLook's.\n- `radius` is metres: the 2D radius times `SIZE_TO_R`.",
+  "change": "- Make stars bigger or smaller with `SIZE_TO_R` (cw_frame keeps the ship out by `radius`).\n- Restyle the star in StarLook."
+ },
+ "blocks": {
+  "const SIZE_TO_R": {
+   "hash": "1f857df66306",
+   "role": "The scale from a 2D star's radius (px) to metres, and the shaders from StarLook.",
+   "change": "Changing `SIZE_TO_R` resizes every star; orbits are separate, so check planets still clear it."
+  },
+  "var radius": {
+   "hash": "fe9206a8a1ca",
+   "role": "The star's radius in metres and its colour.",
+   "change": "Set by `setup`; read by the HUD, targeting and the keep-out check."
+  },
+  "func setup": {
+   "hash": "1eac08061095",
+   "role": "Makes the star for a system.",
+   "how": "Looks up the system's star type (yellow if unknown), sets radius and colour, gets the system's star spec if it's a known system, and dresses the node with StarLook.",
+   "why": "The fallback lets unknown or test systems still have a star.",
+   "change": "Pass more look options to StarLook in the dictionary."
+  }
+ }
+}

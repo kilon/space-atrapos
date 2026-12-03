@@ -1,0 +1,148 @@
+{
+ "file": {
+  "role": "The memory pool for loaded art: counts the bytes of every sprite texture and picture copy ProcArt loads, ranks them by recent use, and unloads the least used when over budget. Also the log of loads and unloads that the event log's loading console and memory map show.",
+  "principles": "- Keep what's loaded: the budget is twice what the game normally needs, so unloading is a rare safety valve.\n- Priority is use count with a 5-minute half-life: recent use beats old use.\n- Never unload what is pinned or still held by something (a sprite on screen); the owner reloads it on next request.",
+  "change": "- Tune with `HALF_LIFE` and the 2x factor in `set_need_part`.\n- A new kind of asset: `add` it with an `unload` callback (and `held` if it can be in use); add a key prefix to `KINDS` for the memory map.\n- All static, main thread only. tests/test_asset_pool.gd covers trimming and priorities."
+ },
+ "blocks": {
+  "const HALF_LIFE": {
+   "hash": "34b8b96497e7",
+   "role": "How fast use counts fade (seconds to halve), and how many events the log keeps.",
+   "change": "A shorter half-life makes the pool forget sooner what you used earlier; `KEEP_EVENTS` bounds the console's memory."
+  },
+  "class Entry": {
+   "hash": "2e56267adf58",
+   "role": "One pooled asset's record: key, label, size, faded use count and when last used, the unload and held callbacks, and whether it is pinned.",
+   "change": "Read `uses` only through `priority`; a new field (e.g. a kind) must be set in `add`.",
+   "how": "Plain fields; `uses` is stored as of `at` and faded on read by `priority`.",
+   "why": "Storing the count with its time avoids updating every entry as time passes."
+  },
+  "var _e": {
+   "hash": "c52261071385",
+   "role": "The pool's state: entries by key, bytes used now, the need and budget, the peak, load / unload counters, and the event log with its running serial number.",
+   "change": "Tests save and restore these directly; keep their names stable. `serial` lets the event log notice new events even when the array is full."
+  },
+  "func _now": {
+   "hash": "feb4c996f986",
+   "role": "The current time in seconds since start.",
+   "how": "Ticks in milliseconds over 1000.",
+   "why": "One clock for use fading and event times.",
+   "change": "Uses ticks, so pausing the game does not pause fading."
+  },
+  "func set_need": {
+   "hash": "e0e899166ea1",
+   "role": "Sets how much art the game usually keeps loaded; the budget becomes twice it.",
+   "how": "Stores it as the \"art\" part of the need.",
+   "why": "ProcArt calls it once it knows the total size of the sprites.",
+   "change": "Use `set_need_part` for anything other than the art."
+  },
+  "var _need_parts": {
+   "hash": "7f1168bfabe4",
+   "role": "The need split into named parts (the art; room for other parts such as planets' surfaces), summed into `need`.",
+   "change": "Only \"art\" is set today; a new part is just another key in `set_need_part`."
+  },
+  "func set_need_part": {
+   "hash": "44fd58a2420a",
+   "role": "Sets one part of the usual need and recomputes the budget.",
+   "how": "Stores the part, sums every part into `need`, and sets `budget` to twice that.",
+   "why": "Different systems can reserve room without knowing each other.",
+   "change": "The 2x safety margin lives here."
+  },
+  "func add": {
+   "hash": "8e323585a120",
+   "role": "Registers a loaded asset: counted, used once, and the pool trimmed if now over budget.",
+   "how": "Updates or creates its entry (re-adding adjusts `used` by the size change), stores the callbacks, counts the load, raises the peak, touches it and logs it.",
+   "why": "Every load passes through here, so the totals and the console are always right.",
+   "change": "Pass a `held` callback for anything that can be on screen, or it may be unloaded while in use; pin what is costly to rebuild."
+  },
+  "func touch": {
+   "hash": "30c0d3812aeb",
+   "role": "Records a use of an asset.",
+   "how": "Fades the old count to now by the half-life, adds one, and stamps the time.",
+   "why": "ProcArt touches sprites whenever they're handed out or drawn, which is what keeps busy art loaded.",
+   "change": "Cheap enough to call often; unknown keys are ignored."
+  },
+  "func priority": {
+   "hash": "8da53edc94e6",
+   "role": "How much an asset is used now - higher is unloaded later.",
+   "how": "Its count faded from its last use to now.",
+   "why": "Lets `trim` and the memory map compare assets fairly whatever their last use.",
+   "change": "0 for unknown keys."
+  },
+  "func has": {
+   "hash": "cb729b9fd4d7",
+   "role": "Whether an asset is in the pool.",
+   "how": "A dictionary check.",
+   "why": "Tests and ProcArt check whether something is loaded.",
+   "change": "Unloaded assets are removed, so false means it will reload on next use."
+  },
+  "func forget": {
+   "hash": "8acf5cb2311b",
+   "role": "Removes an asset without unloading it - its owner already dropped it.",
+   "how": "Subtracts its bytes and erases the entry.",
+   "why": "Used when art is reloaded, so the pool doesn't count both copies.",
+   "change": "No event is logged and no callback runs."
+  },
+  "func trim": {
+   "hash": "b9531435b497",
+   "role": "Unloads the least used free assets until the pool fits its budget.",
+   "how": "Collects entries that are neither pinned nor held, sorts by priority, removes them in order calling each `unload`, and logs each; if still over, it logs that everything left is in use.",
+   "why": "Keeps memory bounded without ever pulling art out from under the screen.",
+   "change": "Unload callbacks run synchronously here - keep them light (drop references, don't rebuild)."
+  },
+  "func note": {
+   "hash": "72c80d1dd231",
+   "role": "Adds a line to the loading console.",
+   "how": "Appends [time, text, kind], drops the oldest beyond `KEEP_EVENTS`, and bumps `serial`.",
+   "why": "Other loaders (planets, chunks) post their progress here too.",
+   "change": "Kind is \"load\", \"unload\" or \"work\"; the console colours by it."
+  },
+  "func count": {
+   "hash": "737b2b0d4fc7",
+   "role": "How many assets are pooled.",
+   "how": "The entry count.",
+   "why": "Shown in summaries and checks.",
+   "change": "Includes pinned entries."
+  },
+  "func mb": {
+   "hash": "a0d4aedecabf",
+   "role": "Bytes as \"212.4 MB\".",
+   "how": "Divides by 1 MiB, one decimal.",
+   "why": "Every pool message uses the same unit.",
+   "change": "Binary megabytes - keep it consistent with the memory map."
+  },
+  "func summary": {
+   "hash": "b57a9244a039",
+   "role": "The pool in one line: used / budget, assets, unloads.",
+   "how": "Formats the totals.",
+   "why": "The loading console shows it under the events.",
+   "change": "Keep it short - it is one console line."
+  },
+  "const KINDS": {
+   "hash": "239bd4e343d2",
+   "role": "The memory map's kinds of asset: key prefix, name and colour; the first matching prefix wins, the empty prefix last catches the rest.",
+   "change": "Order matters (`image:` before `monster_`, etc.); keep the catch-all last."
+  },
+  "func kind_of": {
+   "hash": "11b9df62fac3",
+   "role": "Which `KINDS` entry an asset key belongs to.",
+   "how": "The first prefix the key starts with.",
+   "why": "Groups thousands of assets into a few readable bands.",
+   "change": "Falls back to the last entry (\"Other\")."
+  },
+  "func breakdown": {
+   "hash": "2b3c6a20ce00",
+   "role": "The pool by kind, biggest first, each with its largest assets.",
+   "how": "Sums bytes and counts per kind, sorts each kind's items by size and keeps the top `top_n`.",
+   "why": "The event log's memory map draws it.",
+   "change": "Walks every entry - call it when the map is shown, not every frame."
+  },
+  "func reset": {
+   "hash": "306293257ae5",
+   "role": "Empties the pool and its counters.",
+   "how": "Clears entries, totals and events.",
+   "why": "ProcArt calls it when art is reloaded from scratch; tests use it.",
+   "change": "Leaves `need` and `budget` as they were - set them again if they changed."
+  }
+ }
+}

@@ -1,0 +1,182 @@
+{
+ "file": {
+  "role": "The rules and data of the automaton's skills on foot: martial-art styles (chains of blows), single techniques, the leap and the arcana (spells), with levels, experience, skill points and ranks. Pure data and rules, no visuals except the toolbar icons: Items and Inventory treat \"skill:<id>\" as toolbar items, PlayerData saves the \"skills\" record, and the Spell Book page (skill_book_page.gd) learns and raises them.",
+  "principles": "- One table, `SKILLS`, drives everything: the book, the icons, the numbers at each rank; blows live in `MOVES`.\n- Ranks scale by rule (`RANK_DAMAGE`, `RANK_COOLDOWN`) plus a few per-skill steps in `spell` and `reach`.\n- Everything is static and works on the player's dictionary, so it saves with the player and needs no node.\n- Distances are in the 2D game's pixels: performing skills in 3D is still pending (skills on foot), so the combat numbers wait for that port.",
+  "change": "- A new skill: an entry in `SKILLS` (with five `ranks` lines), its id in `ORDER`, an icon branch in `draw_icon`, and per-rank numbers in `spell` if it's a spell.\n- Keep each skill's `ranks` lines true to what `spell`/`reach`/`chain` really do at each rank.\n- Renaming an id breaks saves (ranks are kept by id) and toolbars (\"skill:<id>\").\n- The header's PlanetSurface.use_skill and SkillFx are the 2D game's; nothing in the 3D game performs skills yet."
+ },
+ "blocks": {
+  "const PREFIX": {
+   "hash": "8fbfe072990b",
+   "role": "All the skills' data: the toolbar prefix, rank and level caps, what a rank adds, the starting skills, melee reach and combo timing, experience per blow and spell; `SCHOOLS` (names and colours), `MOVES` (every blow: clip, damage, shove, stagger, floors / arc / ring), `SKILLS` (every skill: school, kind, level needed, stamina, cooldown, numbers, description, five rank lines) and `ORDER` (the Spell Book's order).",
+   "change": "A new skill needs a `SKILLS` entry and its id in `ORDER`; a style's `open` (blows opened per rank) needs five entries; `ranks` texts must match the numbers. Move clips must exist in the automaton's clips (moves.py). `MELEE_REACH`, `COMBO_WINDOW` and the XP numbers wait for skills to be performed in 3D."
+  },
+  "func is_skill": {
+   "hash": "f4e837fcbe01",
+   "role": "Says whether a toolbar item is a skill.",
+   "how": "Checks the \"skill:\" prefix.",
+   "why": "Items and the toolbar use it to tell skills from goods.",
+   "change": "Keep in step with `PREFIX`."
+  },
+  "func id_of": {
+   "hash": "3955f7ab57b7",
+   "role": "Gives the skill id in a toolbar item (\"\" if it's not a skill).",
+   "how": "Strips the prefix.",
+   "why": "Every lookup from an item goes through it.",
+   "change": "Returns \"\" for non-skills, which no table has."
+  },
+  "func item_of": {
+   "hash": "f240c81c9265",
+   "role": "Makes a skill's toolbar item.",
+   "how": "Prefixes the id.",
+   "why": "The toolbar stores items as strings.",
+   "change": "Its inverse is `id_of`."
+  },
+  "func valid": {
+   "hash": "58e46f270fcb",
+   "role": "Says whether an item is a real skill.",
+   "how": "Looks the id up in `SKILLS`.",
+   "why": "Items.valid and Inventory use it so old or modded saves don't keep unknown skills.",
+   "change": "Removing a skill from `SKILLS` makes saved toolbars drop it."
+  },
+  "func info": {
+   "hash": "e56ab92f6833",
+   "role": "Gives a skill's item info (name, kind, value, description) for Items' tooltips and lists.",
+   "how": "Builds the small dictionary Items expects.",
+   "why": "Lets skills sit on the toolbar like any item.",
+   "change": "Keep the keys Items reads (name, kind, value, desc)."
+  },
+  "func state": {
+   "hash": "c56bcb3f7a4c",
+   "role": "Gives the player's skills record, making it on first use with the starting skills and putting them on free toolbar slots.",
+   "how": "If missing or broken, creates {level 1, xp 0, points, ranks} from `START` and fills empty toolbar slots with `START_BAR`.",
+   "why": "Every other function reads through it, so a new or old save always has a valid record.",
+   "change": "Changing the start only affects players who don't have a record yet."
+  },
+  "func clean": {
+   "hash": "bff512bb5700",
+   "role": "Makes a saved skills record safe when loading.",
+   "how": "Keeps only known skills, clamps ranks, level and points; returns {} for garbage, which `state` then replaces.",
+   "why": "Saves from older versions or mods mustn't crash the book or give impossible ranks.",
+   "change": "Add any new field of the record here, or it's lost on load."
+  },
+  "func rank": {
+   "hash": "1821ecef6cac",
+   "role": "Gives the player's rank in a skill (0: not learned).",
+   "how": "Reads the ranks through `state`.",
+   "why": "The book and toolbar check it.",
+   "change": "0 means unlearned - callers rely on that."
+  },
+  "func level": {
+   "hash": "bafd0d24a013",
+   "role": "Gives the player's skill level.",
+   "how": "Reads it through `state`.",
+   "why": "Gates which skills can be learned.",
+   "change": "Distinct from any other player level."
+  },
+  "func xp_need": {
+   "hash": "fa94bed4b798",
+   "role": "Says how much experience the next level costs.",
+   "how": "60 times the level to the power 1.3.",
+   "why": "Sets the pace of levelling; the book shows progress with it.",
+   "change": "Change the curve here - `add_xp` uses it too."
+  },
+  "func xp_for_kill": {
+   "hash": "119681d0f283",
+   "role": "Says what defeating something is worth, from its health.",
+   "how": "Half its maximum health, kept between 8 and 400.",
+   "why": "Tougher enemies teach more.",
+   "change": "Nothing in the 3D game calls it yet."
+  },
+  "func add_xp": {
+   "hash": "16c61080efd1",
+   "role": "Adds experience and levels up, giving a skill point a level.",
+   "how": "Adds the amount, then while it covers `xp_need` spends it on a level and a point; at `MAX_LEVEL` experience is zeroed.",
+   "why": "Returns the levels gained so the caller can announce them.",
+   "change": "Nothing in the 3D game calls it yet - fighting on foot will."
+  },
+  "func cant_learn": {
+   "hash": "fb98b356bbb1",
+   "role": "Says why a skill can't be learned or raised now, or \"\" if it can.",
+   "how": "Checks: known skill, not at max rank, level high enough, a point to spend.",
+   "why": "The book shows the reason on its button.",
+   "change": "Keep `learn` using this, so the rules live in one place."
+  },
+  "func learn": {
+   "hash": "8493edc3cd65",
+   "role": "Spends a point to learn a skill or raise its rank.",
+   "how": "Checks `cant_learn`, then takes a point and adds a rank.",
+   "why": "The book's one way to change ranks.",
+   "change": "Returns false when it can't; the book shows the reason from `cant_learn`."
+  },
+  "func damage_mult": {
+   "hash": "d0c2a64aad9f",
+   "role": "Says how much a rank multiplies damage.",
+   "how": "1 plus `RANK_DAMAGE` per rank above the first.",
+   "why": "Every blow and spell scales by it.",
+   "change": "Rank 0 counts as rank 1."
+  },
+  "func cooldown": {
+   "hash": "262b70d63232",
+   "role": "Gives a skill's cooldown at a rank.",
+   "how": "The base cooldown, shortened by `RANK_COOLDOWN` a rank above the first.",
+   "why": "Higher ranks can be used more often; the book shows it.",
+   "change": "Keep `RANK_COOLDOWN` x (MAX_RANK - 1) under 1, or cooldowns go negative."
+  },
+  "func stamina": {
+   "hash": "79a080c792d9",
+   "role": "Gives a skill's stamina cost (a style's is per blow).",
+   "how": "Reads `SKILLS`.",
+   "why": "The book shows it; Stamina charges it when skills are used.",
+   "change": "Costs don't change with rank."
+  },
+  "func chain": {
+   "hash": "411f29e8e89e",
+   "role": "Gives a style's blows at a rank.",
+   "how": "Takes the first `open[rank]` of its moves.",
+   "why": "Higher ranks add the later blows of the chain.",
+   "change": "`open` needs five entries, one per rank."
+  },
+  "func blow_damage": {
+   "hash": "31dc6d312c1a",
+   "role": "Gives a blow's damage at a rank.",
+   "how": "The move's damage times `damage_mult`.",
+   "why": "The book lists each blow's damage.",
+   "change": "The move id must be in `MOVES`."
+  },
+  "func reach": {
+   "hash": "7a6b4b5a8779",
+   "role": "Gives a skill's range at a rank (the leap and comet kick reach further at higher ranks).",
+   "how": "The base range plus steps at ranks 2/4 (leap) or 3/5 (comet).",
+   "why": "Matches what their rank texts promise.",
+   "change": "Change the steps together with those skills' `ranks` lines."
+  },
+  "func spell": {
+   "hash": "992767232677",
+   "role": "Gives a skill's numbers at a rank: damage, range, and per skill its width, radius, burn, chains, soak, time, count, shock.",
+   "how": "Starts with damage and range, then per skill adds the extra numbers stepping at ranks 2-5.",
+   "why": "One place for the numbers the skill's effects will use, so the book and the game agree.",
+   "change": "Each skill's steps must match its `ranks` texts; e.g. eidola's time and count, aegis's soak per rank."
+  },
+  "func describe": {
+   "hash": "4ab09761de6e",
+   "role": "Writes a skill's text for the book and tooltips: description, cost, cooldown, and its five ranks with the ones you have marked.",
+   "how": "Joins the lines, formatting numbers without a trailing \".0\".",
+   "why": "Players read what a rank gives before spending a point.",
+   "change": "The rank lines come from `SKILLS[id].ranks` - keep five of them."
+  },
+  "func school_color": {
+   "hash": "2757026b200d",
+   "role": "Gives a skill's school colour.",
+   "how": "Finds its school in `SCHOOLS`.",
+   "why": "Icons and the book colour skills by school.",
+   "change": "White means the school is missing from `SCHOOLS`."
+  },
+  "func draw_icon": {
+   "hash": "73f8d7b017cd",
+   "role": "Draws a skill's toolbar icon: a medallion in its school's colour with a simple emblem (a fist, a kicking leg, a shield, a fireball...).",
+   "how": "Vector drawing on any CanvasItem, scaled to the rect; dimmed when not usable.",
+   "why": "Icons made by code fit any slot size and need no art files.",
+   "change": "A new skill needs a branch here, or it gets a plain dot."
+  }
+ }
+}

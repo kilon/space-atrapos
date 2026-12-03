@@ -1,0 +1,96 @@
+{
+ "file": {
+  "role": "Cyclops's on/off switch: a drawn eye at the right end of Morpheas's and Proteas's headers. Closed with lashes down when off; open when on, its glowing iris looking around and blinking. A toggle Button named \"CyclopsButton\" whose `toggled` turns Cyclops on and off.",
+  "principles": "- Drawn in `_draw`, not an icon: the lids, iris and lashes are polygons, the iris clipped by the lids.\n- Animated only while on and visible; one timeline (`LOOKS`, `BLINK_AT`) loops every `CYCLE` seconds.\n- Keeps itself clear of the FPS counter by widening the gap before it.",
+  "change": "- The animation is data: edit `LOOKS` keys (time, x, y) and the blink consts.\n- Colours: `LID` and `IRIS`; width: `SIZE.x` (the height follows the header).\n- Hosts call `install(header, tip, on_toggle)`; keep the node name - Morpheas and Proteas find and replace the old eye by it."
+ },
+ "blocks": {
+  "const SIZE": {
+   "hash": "6905f989a3ac",
+   "role": "The eye's look: its width, the animation cycle length, the iris's looking path through the cycle, the blink's time and length, and the lid and iris colours.",
+   "change": "`LOOKS` must start at 0 and end at `CYCLE`, times increasing; x and y are -1..1 of the eye. `SIZE.y` is not used - the height comes from the header."
+  },
+  "var _t": {
+   "hash": "c7ddeeddd732",
+   "role": "The animation clock in seconds since the eye was last toggled.",
+   "change": "Reset to 0 on each toggle so the eye always opens at the start of its look."
+  },
+  "func _init": {
+   "hash": "0b1c10c6ce2a",
+   "role": "Sets the button up: toggle, flat, no focus, the eye's width.",
+   "how": "Names it, sets the size and redraws on toggle and hover.",
+   "why": "Taking no focus means clicking the eye never steals the code editor's caret.",
+   "change": "Keep the height at 0 (fill): a taller eye would push the views under the header down."
+  },
+  "func install": {
+   "hash": "f8239c9ec9df",
+   "role": "Puts an eye, after a gap, at the end of a header and wires its toggle.",
+   "how": "Adds a named gap control, then the eye with its tooltip and the host's callback; returns the eye.",
+   "why": "One call for every host, so Morpheas and Proteas match.",
+   "change": "The gap's name `CyclopsGap` is how `_clear_of_fps` finds it."
+  },
+  "func _process": {
+   "hash": "888ddd7b6f87",
+   "role": "Advances the animation and, four times a second, moves clear of the FPS counter.",
+   "how": "While on and visible it advances the clock and redraws; a time stamp in a meta paces the FPS check to every 250 ms.",
+   "why": "Redrawing only while on keeps the idle editor from drawing every frame; the check is paced by time, not frames.",
+   "change": "Don't move the FPS check into `_draw` - it reads other nodes' rectangles."
+  },
+  "func _clear_of_fps": {
+   "hash": "3a50b47d89f7",
+   "role": "Keeps the header's icons out from under the FPS counter.",
+   "how": "Finds the FpsCounter among the root's children, merges its label and graph rectangles, and if they overlap the header left of the eye widens the gap to clear them (at least 28 px).",
+   "why": "The counter is a layer over every screen at the top right, where the eye sits.",
+   "change": "Headers that handle it themselves (with an `FpsGapBefore` node) are left alone."
+  },
+  "func _look": {
+   "hash": "9e4499d1a0a0",
+   "role": "Where the iris looks at a point in the cycle.",
+   "how": "Finds the two `LOOKS` keys around the time and eases between them with smoothstep.",
+   "why": "Easing makes the glances feel alive rather than mechanical.",
+   "change": "Returns the centre outside the keys - keep the first and last at 0."
+  },
+  "func _open": {
+   "hash": "d8cab6673cd2",
+   "role": "How open the lids are during the blink (1 open, 0 shut).",
+   "how": "Outside the blink window 1; inside, |cos| over the window closes and reopens.",
+   "why": "One blink per cycle, after the look-around.",
+   "change": "`BLINK_AT + BLINK_S` must stay within `CYCLE`."
+  },
+  "func _lids": {
+   "hash": "29b013d62975",
+   "role": "The upper and lower lid curves for an openness.",
+   "how": "Two parabolas across the eye's width, the upper raised by `open`, the lower a little less and never fully flat.",
+   "why": "The same curves outline the eye, clip the iris and carry the lashes.",
+   "change": "24 segments; the lash indices in `_draw` assume that."
+  },
+  "func _draw": {
+   "hash": "eba75e642486",
+   "role": "Draws the eye: hover frame, then shut (off) or open and looking (on).",
+   "how": "When on: a soft pulsing glow round the iris, the dark eye shape, the iris, inner iris, pupil and highlight each clipped to the lids, the lid lines and five lashes along the upper lid's outward normal.",
+   "why": "Clipping by the lids is what makes the blink close over the iris.",
+   "change": "Lash indices (5..19) need the 24-segment lids; drawing cost is small but runs every frame while on."
+  },
+  "func _closed": {
+   "hash": "4d1cb751196f",
+   "role": "The eye shut: a downward lid curve with hanging lashes.",
+   "how": "One parabola and five lashes pointing down.",
+   "why": "Off reads at a glance as a closed eye.",
+   "change": "Matches `_draw`'s lash positions; change both together."
+  },
+  "func _circle": {
+   "hash": "6602bf0d12d1",
+   "role": "A circle as a 28-point polygon.",
+   "how": "Points round the centre.",
+   "why": "Polygons can be clipped by the lids; `draw_circle` can't.",
+   "change": "More points look smoother but cost more clipping."
+  },
+  "func _clipped": {
+   "hash": "a261535fd16d",
+   "role": "Draws a polygon only where it is inside the eye.",
+   "how": "Intersects it with the eye shape and fills each piece.",
+   "why": "Keeps the iris and pupil inside the lids as they close.",
+   "change": "Geometry2D intersection is per draw; fine for a few shapes."
+  }
+ }
+}

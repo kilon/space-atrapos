@@ -1,0 +1,75 @@
+{
+ "file": {
+  "role": "Your game behind the 3D world: it loads a save into the simulation (Galaxy, PlayerData, Missions, CosmosQuest) and writes it back. The title (main_menu.gd), SaveGame's Load and Cosmos (`ensure`, `snapshot`, `save`) call it.",
+  "principles": "- One save format: sections the 3D game doesn't touch are kept as they were; its own things ride in \"cosmos3d\" (`extra`).\n- All static: the game's state outlives scene changes, so Cosmos can be rebuilt and find it again.\n- Positions in the save are in map units (metres / `PlanetShape.PX_TO_M`), x and z.",
+  "change": "- Something new to keep: put it in `extra` and set it in `snapshot`; read it back from `CosmosGame.extra` where it's used.\n- A new simulation part with its own save: add it to `_fresh_data`, both `begin` functions and `snapshot`.\n- tests/test_cosmos.gd saves and loads; check an old save still loads after a change."
+ },
+ "blocks": {
+  "const SLOT": {
+   "hash": "53f05902f520",
+   "role": "The save slot the 3D game writes to: the autosave.",
+   "change": "Change it to save elsewhere; Continue reads the newest save of any slot, so it would still find it."
+  },
+  "var state": {
+   "hash": "bc3f08c74258",
+   "role": "The game held between scenes: the save as loaded, the simulation nodes (`data`, `missions`, `quest`), the 3D game's own `extra`, and whether it came from a save and has started.",
+   "change": "`extra` keys are read all over Cosmos (`no_ship`, `start`, `tutor`, `foot_at`, `ship_at`, `on_planet`, `hull`, `shield`): rename one and old saves lose it."
+  },
+  "func begin_state": {
+   "hash": "dc8edf6422f9",
+   "role": "Starts a game from a save's state (SaveGame's Load).",
+   "how": "Makes fresh simulation nodes, resets the planets' spin, keeps the state and its \"cosmos3d\", then loads each section present into Galaxy, PlayerData, Missions and the quest.",
+   "why": "Loading each section only if present lets old and partial saves load.",
+   "change": "Keep it in step with `begin`: both load the same sections."
+  },
+  "func begin": {
+   "hash": "898e37e1fc17",
+   "role": "Starts the 3D game: the latest save continued, or a blank one (a new game).",
+   "how": "Fresh nodes and spin, empty state; when continuing, reads the newest save with `SaveGame.read_save(-1)` and loads its sections like `begin_state`.",
+   "why": "The title calls it inside the loading veil, so the scene finds a ready game.",
+   "change": "The section loading is duplicated from `begin_state`; change both, or make `begin` call it."
+  },
+  "func _fresh_data": {
+   "hash": "8b5880279e95",
+   "role": "Replaces the simulation nodes (PlayerData, Missions, CosmosQuest) with new ones under the root.",
+   "how": "Frees the old ones, loads the scripts and adds the new nodes deferred.",
+   "why": "Nodes under the root survive scene changes; deferred adding is safe even mid-frame or mid-scene-change.",
+   "change": "They aren't in the tree until the frame ends: don't expect `_ready` to have run straight after `begin`."
+  },
+  "func start_on_foot": {
+   "hash": "b51e5d6fbc34",
+   "role": "Turns a blank game into the new-game start: on foot on Amnissos, no ship, the tutorial on.",
+   "how": "Sets `no_ship`, `start` and `tutor` in `extra` and clears the ship class and value.",
+   "why": "Cosmos reads these on build to place you by a city instead of in a ship.",
+   "change": "Change the starting world with `start`; the tutorial's state is `tutor`."
+  },
+  "func has_ship": {
+   "hash": "57cb0dce6d75",
+   "role": "Whether you own a ship yet.",
+   "how": "False while `extra.no_ship` is set.",
+   "why": "Many places (HUD, saving, boarding) behave differently with no ship.",
+   "change": "Whatever gives you a ship must erase `no_ship`."
+  },
+  "func ensure": {
+   "hash": "698987e944b0",
+   "role": "Makes sure a game exists (the scene run on its own, or a test).",
+   "how": "Calls `begin(false)` if none has started or the data node is gone.",
+   "why": "Cosmos can be opened directly without the title.",
+   "change": "Called from Cosmos's base at build; keep it cheap when a game exists."
+  },
+  "func snapshot": {
+   "hash": "4c91e971ece1",
+   "role": "The game as a save dictionary, brought up to date from the running scene.",
+   "how": "Copies the loaded state, refreshes the simulation sections, writes your position in map units, and notes where you are on foot (on a planet, in a port without your ship, your ship docked elsewhere), then hull, shields and `extra`.",
+   "why": "Positions on a planet are saved planet-local because the world turns while you're away.",
+   "change": "A new place you can be needs its own note in `extra` here and a reader in Cosmos; erase stale notes first, as the code does."
+  },
+  "func save": {
+   "hash": "af357e89f6bf",
+   "role": "Saves the game to the autosave slot.",
+   "how": "Refuses when Cosmos says it can't save (aboard a moving ship), else writes `snapshot` with SaveGame and keeps it as the new state.",
+   "why": "Keeping the written state means the next save carries over exactly what's on disk.",
+   "change": "Called on docking, jumping, the Save terminal and the menu; add conditions to Cosmos's `can_save`, not here."
+  }
+ }
+}

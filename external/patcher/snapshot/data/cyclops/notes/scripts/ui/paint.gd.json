@@ -1,0 +1,65 @@
+{
+ "file": {
+  "role": "Small helpers for drawing vector pictures live in `_draw`: filled polygons and ellipses with flat colours or linear / radial gradients, outlines and soft lights. Used by Portrait (the station menus' faces of other empires' people).",
+  "principles": "- A fill is a Color or a small dictionary (`linear`, `radial`); colours are worked out per vertex.\n- Gradient polygons are fanned from the centroid over finely subdivided edges, so shading looks smooth.",
+  "change": "- Fan filling assumes roughly convex shapes; concave ones with gradients may overdraw.\n- `_fine`'s step sets smoothness against triangle count.\n- See changes in a station's comms or dockmaster portrait."
+ },
+ "blocks": {
+  "func linear": {
+   "hash": "354987d6f59f",
+   "role": "A linear gradient fill from point `a` to `b` through colour stops.",
+   "how": "Packs the arguments in a dictionary read by `color_at`.",
+   "why": "Fills as plain data can be built once and passed to any shape.",
+   "change": "Stops are [[t, Color]...] sorted by t from 0 to 1."
+  },
+  "func radial": {
+   "hash": "eb38d7eb62f9",
+   "role": "A radial gradient fill round `c`; `ratio` below 1 squashes it vertically into an ellipse.",
+   "how": "Packs the arguments in a dictionary read by `color_at`.",
+   "why": "Portrait shading (faces, glows) is mostly radial.",
+   "change": "Stops are sorted by t from 0 (centre) to 1 (radius)."
+  },
+  "func _stop_color": {
+   "hash": "d25daf0351be",
+   "role": "The colour at position `t` along a gradient's stops.",
+   "how": "Clamps t, then finds the stops either side and blends between them.",
+   "why": "Shared by both gradient kinds.",
+   "change": "Stops must be sorted, or the walk returns the wrong span."
+  },
+  "func color_at": {
+   "hash": "a00ce02d3d92",
+   "role": "A fill's colour at a point.",
+   "how": "Returns a Color as is; for linear projects the point onto a to b; for radial measures the distance from the centre, stretched by `ratio`.",
+   "why": "Per-vertex colouring needs one colour per point.",
+   "change": "A new gradient type adds a `type` branch here."
+  },
+  "func _fine": {
+   "hash": "655e6b39a534",
+   "role": "Subdivides a polygon's edges every `step` px.",
+   "how": "Adds evenly spaced points along each edge.",
+   "why": "Gradients are interpolated between vertices, so long edges need extra points to shade smoothly.",
+   "change": "Smaller step: smoother but more triangles each frame."
+  },
+  "func gpoly": {
+   "hash": "0038cdd71c5f",
+   "role": "Draws a filled polygon with any fill and an optional outline.",
+   "how": "Flat colours use one `draw_colored_polygon` (skipped if it can't triangulate); gradients draw a fan of triangles from the centroid with per-vertex colours; the outline is a closed antialiased polyline.",
+   "why": "The triangulation check avoids Godot errors on self-crossing shapes; the fan supports gradients without a shader.",
+   "change": "`_name` is unused (a label for the caller's own reading)."
+  },
+  "func gellipse": {
+   "hash": "f90f3936b2bc",
+   "role": "Draws a filled ellipse with any fill and an optional outline.",
+   "how": "Makes 16-64 points round it depending on size and hands them to `gpoly`.",
+   "why": "Bigger ellipses need more points to stay round.",
+   "change": "Clamp limits set the cost of big ellipses."
+  },
+  "func glow": {
+   "hash": "5f1511f110df",
+   "role": "Draws a soft light: a radial disc fading out from a white-hot centre.",
+   "how": "An ellipse 2.8x `r` across, filled with a white-to-colour-to-clear radial gradient.",
+   "why": "Eyes, lamps and emblems on portraits read as lit with no shader.",
+   "change": "Tune the stops for a harder or softer light."
+  }
+ }
+}

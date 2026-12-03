@@ -1,0 +1,110 @@
+{
+ "file": {
+  "role": "The ECurves editor's file layer: finds the models in the game (and a mod), reads glTF/glb, OBJ and mesh resources into a scene, writes glb, and supplies the primitives and stock materials a new part starts from. The mesh editor, Recipes, the material tools and tests all preload it as `MeshIO`.",
+  "principles": "- Static and scene-tree-free, so reading runs on worker threads.\n- Reads the real file first (works for mods and fresh exports), falling back to the imported resource in an exported game.\n- Writing keeps the skeleton's bone names as they were, because the game finds bones by name.",
+  "change": "- A new file type: add its extension to `EXTS` and a case in `read`.\n- Folders to ignore go in `SKIP`; new stock materials in `PRESETS`.\n- Test with tests/test_mesh_editor.gd and test_mesh_bind.gd (round-trip of characters)."
+ },
+ "blocks": {
+  "const EXTS": {
+   "hash": "43de5cd3de11",
+   "role": "The file rules: `EXTS` the model formats listed, `SKIP` the folders never scanned (engine cache, external, builds, the user's overrides), `PRIMITIVES` the shapes offered for a new part.",
+   "change": "`PRIMITIVES` must name shapes `primitive` can build; `primitive` also knows \"prism\", which isn't offered here."
+  },
+  "func scan": {
+   "hash": "f7234b05bba4",
+   "role": "Lists every model in the game (and a mod's files mapped onto res:// paths), characters first.",
+   "how": "Walks res:// and the mod root into a set (so a mod's file overrides the same path), sorts, then moves art/*_3d/ characters to the front.",
+   "why": "The editor's file list should show the characters people edit most at the top, and a mod's models where the game would load them.",
+   "change": "Slow on a big tree: call it off the main thread. Change the ordering here if other models deserve the top."
+  },
+  "func _walk": {
+   "hash": "77b31e2dc5df",
+   "role": "Recursively collects model files under a folder.",
+   "how": "Skips `SKIP` folders and hidden ones, lists a file once whether it sits beside its `.import`/`.remap` or alone, and keeps .tres meshes and .res files with \"mesh\" in the name only.",
+   "why": "Exported games have only .import/.remap stubs, so it lists by the original name to find models there too.",
+   "change": "The .res name test is a heuristic; if real meshes are missed, check it before `EXTS`."
+  },
+  "func _is_mesh_tres": {
+   "hash": "267ab50cf429",
+   "role": "Tells a mesh .tres from any other text resource.",
+   "how": "Reads the first line (the resource header) and looks for a Mesh type that isn't a MeshLibrary.",
+   "why": "Opening every .tres fully would be slow; the header says its type.",
+   "change": "Relies on Godot's text resource header format; revisit after an engine upgrade if meshes vanish from the list."
+  },
+  "func is_character": {
+   "hash": "a27ebe147e9b",
+   "role": "Says whether a path is one of the Blender-made characters (art/<id>_3d/).",
+   "how": "Checks the folder is under art/ and ends with `_3d`.",
+   "why": "Characters are rebuilt by the Blender pipeline and handled specially (sorted first, bones kept).",
+   "change": "Keep in step with where build.py exports characters."
+  },
+  "func read": {
+   "hash": "becbb55c75d5",
+   "role": "Loads a model file into a Node3D tree (parts, skeleton, animations), or null.",
+   "how": "glTF/glb through GLTFDocument from the file itself, else the imported scene; OBJ through `obj_mesh`; .tres/.res by loading a fresh copy and wrapping it.",
+   "why": "Reading the raw file avoids the import cache and works on worker threads and for mod files; the fallback keeps exported games working.",
+   "change": "The caller owns and must free the returned tree. Mesh resources are loaded with the cache ignored and duplicated, so edits never touch the shared one."
+  },
+  "func _wrap": {
+   "hash": "bd5b2016281a",
+   "role": "Puts a bare mesh into a small scene: a root with one MeshInstance3D.",
+   "how": "Names the root after the file and sets the child's owner so it saves with the scene.",
+   "why": "Every reader returns the same shape of result, so the editor handles OBJ and .tres like glb.",
+   "change": "The child is named \"Mesh\"; code that looks it up by name relies on that."
+  },
+  "func obj_mesh": {
+   "hash": "fafaeed9de35",
+   "role": "Parses a Wavefront OBJ into an ArrayMesh, one surface per material.",
+   "how": "Collects positions, UVs and normals, fans each polygon into triangles with the winding flipped for Godot, groups faces by `usemtl`, and generates normals when the file has none.",
+   "why": "A tiny reader of its own runs on workers and in exported games, where the importer doesn't.",
+   "change": "UVs are flipped vertically on read. Negative (relative) indices are handled by `_obj_i`."
+  },
+  "func _obj_i": {
+   "hash": "af1edab4868d",
+   "role": "Turns an OBJ index into a 0-based array index.",
+   "how": "Positive indices count from 1; negative ones count back from the end so far.",
+   "why": "OBJ allows both, and exporters use either.",
+   "change": "Pass the current length of the matching list (v, vt or vn)."
+  },
+  "func write": {
+   "hash": "9d4801901a19",
+   "role": "Saves a scene as glb or glTF: parts, skeleton, skin and animations.",
+   "how": "Builds a GLTF state from the scene, restores the bones' real names, makes the folder and writes the file.",
+   "why": "The editor's models must come back into the game exactly as they were exported, names included.",
+   "change": "Returns an Error code; callers report failures. Keep `_keep_bone_names` before the write."
+  },
+  "func _keep_bone_names": {
+   "hash": "95d5835722f2",
+   "role": "Puts the bones' own names (\"upper.L\") back after the exporter turned them into node names (\"upper_L\").",
+   "how": "Maps each bone's sanitised name to its real one and renames the matching GLTF nodes.",
+   "why": "The game aims arms and attaches gear by bone name; a saved character would otherwise lose them.",
+   "change": "Animations follow by node number, so renaming is safe. Engine versions without `original_name` are handled."
+  },
+  "func primitive": {
+   "hash": "d88aef229634",
+   "role": "Makes a primitive (box, cylinder, prism, cone, sphere, plane, torus) about a metre across, as an editable mesh.",
+   "how": "Builds the PrimitiveMesh, drops its tangents and copies its arrays into an ArrayMesh named after the kind.",
+   "why": "Editing needs a plain ArrayMesh; tangents are dropped so edits don't leave stale ones.",
+   "change": "Segment counts set how fine a new part starts. Add a new shape here and to `PRIMITIVES`."
+  },
+  "func default_material": {
+   "hash": "d29ee54af0a5",
+   "role": "The material a new part gets: a neutral, physically based metal grey.",
+   "how": "A StandardMaterial3D with fixed colour, metallic and roughness.",
+   "why": "Keeps new parts photoreal (no unshaded default) from the start.",
+   "change": "Its numbers are separate from `PRESETS`; edit both if the house style changes."
+  },
+  "const PRESETS": {
+   "hash": "23971261341a",
+   "role": "The stock materials the editor offers besides a model's own: metals, paints, cloth, stone and two glows, each [name, colour, metallic, roughness, emission colour, emission energy].",
+   "change": "Add a row in the same six-field order; `preset` reads it by index, so append rather than reorder if anything stores the index."
+  },
+  "func preset": {
+   "hash": "3181056f532a",
+   "role": "Builds the material for one `PRESETS` row.",
+   "how": "Sets colour, metallic and roughness, and turns emission on when the energy is above zero.",
+   "why": "One builder keeps every preset alike and physically based.",
+   "change": "Index into `PRESETS`; it builds a fresh material each call, so share the result if many parts use it."
+  }
+ }
+}

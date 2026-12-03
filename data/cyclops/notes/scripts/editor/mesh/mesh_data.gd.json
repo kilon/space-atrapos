@@ -1,0 +1,35 @@
+{
+ "file": {
+  "role": "A mesh's triangle surfaces copied into plain arrays, answering `get_surface_count` and `surface_get_arrays` like an ArrayMesh. EdgeNet's tracing reads it on a worker thread, where asking the renderer for a mesh's arrays could deadlock.",
+  "principles": "- Read the mesh on the main thread, hand the copy to the worker.\n- Duck-typed: anything with those two methods works for EdgeNet.",
+  "change": "- Keep the two method names exactly as ArrayMesh's.\n- `of` has no caller now (ct_ecurve.gd builds an instance itself); keep them doing the same."
+ },
+ "blocks": {
+  "var surfaces": {
+   "hash": "8b1d9fc322d9",
+   "role": "The copied surface arrays, one per triangle surface.",
+   "change": "Fill only on the main thread."
+  },
+  "func of": {
+   "hash": "7ea6af081145",
+   "role": "Copies a mesh's triangle surfaces into a new MeshData.",
+   "how": "Loads this script by path and keeps the arrays of each surface whose primitive is triangles (`LodKit.prim`).",
+   "why": "Lines and points have nothing for EdgeNet to trace.",
+   "change": "Call on the main thread only; that's the whole point."
+  },
+  "func get_surface_count": {
+   "hash": "8e322f2bb467",
+   "role": "How many surfaces were copied.",
+   "how": "The array's size.",
+   "why": "Mirrors ArrayMesh so EdgeNet doesn't care which it gets.",
+   "change": "Keep the name."
+  },
+  "func surface_get_arrays": {
+   "hash": "de71d5b442e9",
+   "role": "One surface's arrays.",
+   "how": "Returns the stored arrays.",
+   "why": "Mirrors ArrayMesh; safe to call on a worker.",
+   "change": "Keep the name; return the arrays unchanged."
+  }
+ }
+}

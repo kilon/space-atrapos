@@ -1,0 +1,84 @@
+{
+ "file": {
+  "role": "The rules of the ship's industry: the refinery turning mined fragments into minerals, the fabricator making goods, weapons and Upgrade Kits from recipes, and fitting those kits. PlayerData runs `tick` a few times a second as you fly; the Automaton's industry page (industry_page) orders, cancels and fits.",
+  "principles": "- Inputs are taken when a job is ordered, so the queue never runs short mid-job; cancelling gives back what wasn't made.\n- One job at a time, a unit at a time, at the head of a queue saved in PlayerData.industry.\n- A full hold pauses the job rather than losing what's made.",
+  "change": "- New product: a row in `RECIPES` (its output must be an Items id, or a `wpn:` id) under one of `CATEGORIES`.\n- Kit bands live in `KITS`; keep them covering levels 0 to `Upgrades.MAX_LEVEL` - 1 between them.\n- Saved jobs refer to recipe ids: renaming one breaks queues in old saves."
+ },
+ "blocks": {
+  "const REFINE_TIME": {
+   "hash": "3073d2fa8cec",
+   "role": "The industry's tables: seconds to refine a fragment, which levels each Upgrade Kit raises from, the `RECIPES` (name, category, output and count, inputs, seconds a unit) and the page's `CATEGORIES` in order.",
+   "change": "A recipe whose category isn't in `CATEGORIES` won't show on the page. Inputs may be other recipes' outputs (processors need circuit boards), so check the chain can be made from mined minerals."
+  },
+  "func recipe": {
+   "hash": "a562a569bce8",
+   "role": "A recipe's row by id, or empty.",
+   "how": "Reads `RECIPES`.",
+   "why": "Callers treat an unknown id (e.g. a removed recipe in a saved queue) as empty, not an error.",
+   "change": "Row indices (`[2]` output, `[3]` inputs, `[4]` time) are used across this file and industry_page; keep the layout."
+  },
+  "func can_make": {
+   "hash": "2373001af35e",
+   "role": "How many units of a recipe the hold can pay for - what the page offers to make.",
+   "how": "The smallest, over every input, of what you have divided by what a unit needs.",
+   "why": "The page needs a maximum for its order buttons, and `order` uses it to refuse what can't be paid.",
+   "change": "Starts from 999, the practical ceiling on one order."
+  },
+  "func queue_of": {
+   "hash": "24c609345813",
+   "role": "The player's job queue, made if missing.",
+   "how": "Ensures `industry.queue` is an Array and returns that same array.",
+   "why": "Old saves and new games start without one; everything else can then append and remove safely.",
+   "change": "Returns the live array: edit it only through `order`, `cancel` and `tick` so `changed` gets emitted."
+  },
+  "func order": {
+   "hash": "69163c1bb2d2",
+   "role": "Orders `n` units refined or made, paying the inputs now.",
+   "how": "Checks the device is fitted and the inputs are there, removes them (fragments, or each input times `n`), queues the job and emits `changed`.",
+   "why": "Taking inputs up front stops a job stalling halfway because you sold its materials.",
+   "change": "Returns false without side effects when refused; a new job kind needs a branch here, in `unit_time`, `output` and `tick`."
+  },
+  "func cancel": {
+   "hash": "186b7ec73fe8",
+   "role": "Takes a job off the queue, giving back the inputs of the units not yet made.",
+   "how": "Works out the units left and adds back fragments or recipe inputs for them.",
+   "why": "Makes cancelling free, so ordering never feels risky.",
+   "change": "The refund ignores hold space (it can overfill the hold); keep it in step with what `order` takes."
+  },
+  "func unit_time": {
+   "hash": "6e9088694a57",
+   "role": "Seconds one unit of a job takes.",
+   "how": "Refining: `REFINE_TIME` shortened by the `refine_speed` upgrade; making: the recipe's time.",
+   "why": "The page's progress bars and `tick` must agree on it.",
+   "change": "Speed-ups for the fabricator would go here, as a stat read through `data.mod`."
+  },
+  "func output": {
+   "hash": "9d0ea28488b8",
+   "role": "What one unit of a job yields.",
+   "how": "A fragment refines to one unit of its mineral; rubble gives scrap and a 25% chance of a common ore; a recipe gives its output count.",
+   "why": "Keeps the yield rule in one place for `tick`.",
+   "change": "Rubble's odds and ore list are inline here; the rng comes from PlayerData so it isn't the global one."
+  },
+  "func tick": {
+   "hash": "95913a502da5",
+   "role": "Advances the industry by `delta` seconds and returns what was made - the background work as you fly.",
+   "how": "Adds time to the head job; for each whole unit time it checks the hold has room, adds the output and counts it done; a finished job leaves the queue. A full hold parks the timer and marks the job `waiting`.",
+   "why": "Paced by time, not frames, so it works the same at any frame rate and catches up after a long step.",
+   "change": "Called from PlayerData every fraction of a second; keep it cheap. The page shows `waiting` - keep that key's name."
+  },
+  "func kit_fits": {
+   "hash": "1ac57a0952d4",
+   "role": "Whether a kit can raise a stat from its current level.",
+   "how": "Checks the level is within the kit's band in `KITS` and below the top.",
+   "why": "Makes the higher kits worth making: a Mk I can't take a stat past level 2.",
+   "change": "Unknown kits get the band [9, 9], which never fits."
+  },
+  "func fit_kit": {
+   "hash": "895205b3eb98",
+   "role": "Fits an Upgrade Kit: uses one and raises the stat a level.",
+   "how": "Checks you hold the kit and it fits, removes it, calls `Upgrades.raise`, emits `changed`.",
+   "why": "The free-to-fit alternative to buying a level at a station.",
+   "change": "Keep the checks before the removal so a refused fit costs nothing."
+  }
+ }
+}

@@ -1,0 +1,221 @@
+{
+ "file": {
+  "role": "The autoload `Keybinds`: every rebindable control, its default keys and pad input, the player's own choices (Settings > Controls, user://keybinds.cfg), registered in Godot's InputMap. The game asks for actions (`Keybinds.pressed(ev, \"dock\")`, `Input.is_action_pressed(\"forward\")`) and never names a key. It also gives registered game menus keyboard and gamepad navigation.",
+  "principles": "- One table, `ACTIONS`, is the truth: id, group, label, three slots (two keys, one pad).\n- A slot is a short string (\"k:Shift+D\", \"p:0\", \"a:5+\", \"m:Right\") that saves as text and turns into an InputEvent in `to_event`.\n- Only differences from the defaults are saved, so new defaults reach old players.\n- Sticks and triggers count as one press per push (`_latch`), like a key.",
+  "change": "- A new control: add a row to `ACTIONS` (it appears in Settings > Controls) and read it by id; keep ids stable or saved binds are lost.\n- Groups decide clashes: actions in different non-Menus groups share one space, so a key can't serve two.\n- After changing `_apply` or the slot format, check Settings > Controls and tests that press actions."
+ },
+ "blocks": {
+  "signal changed": {
+   "hash": "3bb6fe1d60f2",
+   "role": "Fires whenever the bindings are applied, so hints and menus showing keys can refresh.",
+   "how": "Emitted at the end of `_apply`.",
+   "why": "Rebinding in Settings must update every on-screen key name at once.",
+   "change": "Connect anything that shows `keys_text`."
+  },
+  "const FILE": {
+   "hash": "17a4db5554b3",
+   "role": "The settings and the table of every control: `FILE` where the player's bindings are saved, `DEADZONE` the left stick's dead zone, `ACTIONS` each control as `[id, group, label, [key 1, key 2, pad]]`, `UI_MIRROR` the menu actions that also press Godot's `ui_accept`/`ui_cancel`, `STICK` the left stick always moving menus.",
+   "change": "A new control is a row in `ACTIONS` (it appears in Settings > Controls in this order); never rename an id or `FILE`, or players' saved bindings are lost. Same keys within a group (or across the in-game groups) show as clashes."
+  },
+  "var binds": {
+   "hash": "d8dc680607de",
+   "role": "The live bindings, id -> three slot strings, and `_menus`, the game menus registered for navigation.",
+   "change": "Change through `set_bind`/`reset` so the InputMap and file stay in step."
+  },
+  "func _ready": {
+   "hash": "370ff565c491",
+   "role": "Loads and applies the bindings at start, and keeps running while paused.",
+   "how": "Sets always-process and calls `load_binds`.",
+   "why": "Menus run with the game paused and still need navigation.",
+   "change": "As an autoload it's ready before any scene reads the InputMap."
+  },
+  "func defaults": {
+   "hash": "eb40414f2607",
+   "role": "An action's default three slots.",
+   "how": "Finds its row in `ACTIONS` and copies the slots.",
+   "why": "Used for reset and to save only changed binds.",
+   "change": "Unknown ids give empty slots."
+  },
+  "func label": {
+   "hash": "7ddc5218d87b",
+   "role": "An action's readable name for the Controls page.",
+   "how": "Its row's label, or the id.",
+   "why": "One place for the text.",
+   "change": "Edit labels in `ACTIONS`."
+  },
+  "func load_binds": {
+   "hash": "c811f99709b5",
+   "role": "Reads the player's bindings over the defaults and applies them.",
+   "how": "Starts from defaults, replaces any action with a valid three-slot entry in the file, then `_apply`.",
+   "why": "Unknown or malformed entries are ignored, so old files never break new versions.",
+   "change": "A changed slot format needs a conversion here."
+  },
+  "func save_binds": {
+   "hash": "93728ca65067",
+   "role": "Writes the bindings that differ from the defaults.",
+   "how": "One key per changed action under [binds].",
+   "why": "Untouched actions follow future default changes.",
+   "change": "Called by `set_bind` and `reset`."
+  },
+  "func set_bind": {
+   "hash": "cba3b29fb048",
+   "role": "Rebinds one slot of an action (\"\" clears it), then applies and saves.",
+   "how": "Sets the slot, `_apply`, `save_binds`.",
+   "why": "One call keeps the InputMap, the file and the hints in step.",
+   "change": "The id must exist in `binds` (it isn't checked)."
+  },
+  "func reset": {
+   "hash": "7009ad7dd44d",
+   "role": "Restores one action, or all, to the defaults.",
+   "how": "Copies default slots, applies and saves.",
+   "why": "Settings' reset buttons.",
+   "change": "An empty id resets everything."
+  },
+  "const FREE_MOUSE_ONLY": {
+   "hash": "a8d3b45083ba",
+   "role": "Actions only active while the mouse is free, so they never clash with in-game controls on the same button.",
+   "change": "Add an action here if it shares a button with others but never at the same time."
+  },
+  "func clashes": {
+   "hash": "fb46dd39d3c8",
+   "role": "Other actions already using a slot, to warn the player when rebinding.",
+   "how": "Looks for the spec in actions of the same group, or in any other non-Menus group when this one isn't Menus.",
+   "why": "Menu keys may repeat in-game keys (WASD), but two in-game controls on one key would fight.",
+   "change": "Clash rules live in the group test here."
+  },
+  "func _apply": {
+   "hash": "42a6c4e7005e",
+   "role": "Puts every binding into Godot's InputMap, and mirrors menu accept/back into `ui_*`.",
+   "how": "Clears or creates each action, adds an event per slot (and the left stick for menu directions), adds our accept/back events to `ui_accept`/`ui_cancel`, then emits `changed`.",
+   "why": "Code using `Input.is_action_pressed` and focusable controls then just work with any rebinding.",
+   "change": "Deadzone per action is 0.5. Mirrors are only added, never removed, until restart."
+  },
+  "func to_event": {
+   "hash": "e1f7384aabed",
+   "role": "Turns a slot string into the InputEvent the InputMap needs.",
+   "how": "By prefix: a key (with modifiers from the key string), a pad button, a pad axis direction, or a mouse button with modifiers.",
+   "why": "Slots stay human-readable text in the file; events are built only here.",
+   "change": "A new kind of slot needs a branch here and in `spec_of` and `spec_text`."
+  },
+  "const MOUSE_BUTTONS": {
+   "hash": "154834ba3cb7",
+   "role": "The mouse buttons a binding may use, with their names in slot strings.",
+   "change": "The wheel is left out on purpose (it zooms). Names here are saved in files; don't rename."
+  },
+  "func spec_of": {
+   "hash": "284330701596",
+   "role": "The slot string for an input the player just pressed, when rebinding.",
+   "how": "Keys with their modifiers, mouse buttons with modifiers, pad buttons, and axes pushed past 0.6.",
+   "why": "A lone modifier returns \"\" so the player can press Shift+D as one binding.",
+   "change": "Must produce exactly what `to_event` reads."
+  },
+  "const PAD_NAMES": {
+   "hash": "7de2132bdf90",
+   "role": "Readable names of pad buttons and axes for hints (\"RB\", \"Left stick up\").",
+   "change": "Numbers follow Godot's JoyButton / JoyAxis."
+  },
+  "func spec_text": {
+   "hash": "eb1a577dce15",
+   "role": "A slot as the player reads it: \"W\", \"Right click\", \"RB\", \"RT\".",
+   "how": "Strips the prefix and names buttons and axes from the tables.",
+   "why": "Hints and the Controls page show keys, not codes.",
+   "change": "Follows the slot prefixes."
+  },
+  "func keys_text": {
+   "hash": "1aa72e9e62f4",
+   "role": "An action's keys as one hint (\"W / Up\"), optionally with its pad input.",
+   "how": "Joins the readable slots that aren't empty.",
+   "why": "Tooltips and prompts stay right after rebinding.",
+   "change": "Refresh on `changed`."
+  },
+  "func pressed": {
+   "hash": "1be00290faff",
+   "role": "True on the press of an action, without key repeat: the game's main test for one-off controls.",
+   "how": "Asks the event whether it presses the action; stick and trigger motion goes through `_axis_press` instead.",
+   "why": "Motion events stream while a stick is held, so they need latching to count once.",
+   "change": "Exact modifiers must match (a plain key only fires with none held)."
+  },
+  "func pressed_repeat": {
+   "hash": "09ea525d4d35",
+   "role": "Like `pressed` but key repeat counts: holding moves through a menu.",
+   "how": "Asks the event whether it presses the action; stick and trigger motion goes through `_axis_press` instead.",
+   "why": "Motion events stream while a stick is held, so they need latching to count once.",
+   "change": "Used by menu navigation; don't use for one-shot actions."
+  },
+  "func pressed_loose": {
+   "hash": "8c5012cfedc1",
+   "role": "Like `pressed_repeat`, but held modifiers don't matter (Shift+arrow for bigger steps).",
+   "how": "Asks the event whether it presses the action; stick and trigger motion goes through `_axis_press` instead.",
+   "why": "Motion events stream while a stick is held, so they need latching to count once.",
+   "change": "Use where a modifier changes the step, not the action."
+  },
+  "var _latch": {
+   "hash": "785cc332e827",
+   "role": "Which action/axis pairs are pushed past half way, so a held stick counts once.",
+   "change": "Reset by `_input` when the axis returns near centre."
+  },
+  "func _axis_press": {
+   "hash": "cbf26dda2a19",
+   "role": "Counts a stick or trigger push as one press of an action.",
+   "how": "If the action has that axis in that direction and the push is past 0.5, it fires once and latches until released.",
+   "why": "Without the latch, a held stick would press every frame.",
+   "change": "Release threshold (0.35, in `_input`) is below the press one for hysteresis; keep it so."
+  },
+  "func _input": {
+   "hash": "74a817c351ef",
+   "role": "Releases the latch when a stick or trigger comes back to the middle.",
+   "how": "Below 0.35 on an axis, clears every latch on that axis.",
+   "why": "So the next push counts again.",
+   "change": "Pairs with `_axis_press`."
+  },
+  "func slot_pressed": {
+   "hash": "bafb442b27be",
+   "role": "Which toolbar slot (0-8) an event presses, or -1.",
+   "how": "Tests `slot_1` .. `slot_9`.",
+   "why": "One call for the HUD's toolbar.",
+   "change": "More slots need actions in `ACTIONS` and a higher loop count."
+  },
+  "func stick_vector": {
+   "hash": "a7735d6c9c6b",
+   "role": "The left stick of any pad, with the deadzone removed and rescaled.",
+   "how": "Takes the first pad past `DEADZONE`, rescales so the edge of the deadzone is 0.",
+   "why": "Smooth analogue movement without drift.",
+   "change": "`DEADZONE` is the knob."
+  },
+  "func pad_connected": {
+   "hash": "cfcfec35590f",
+   "role": "Tells whether any gamepad is connected.",
+   "how": "Checks the connected list.",
+   "why": "Hints can show pad buttons when a pad is in use.",
+   "change": "Trivial."
+  },
+  "func register_menu": {
+   "hash": "18d800aaccbe",
+   "role": "Adds a game menu to keyboard/pad navigation.",
+   "how": "Appends it once to `_menus`.",
+   "why": "Only registered menus get navigation, so the 3D game's own WASD is untouched.",
+   "change": "A menu may define `cycle_tab(dir)` for the tab actions."
+  },
+  "func active_menu": {
+   "hash": "1e582f3b1bf3",
+   "role": "The open registered menu on top, or null.",
+   "how": "The last registered one visible; freed ones are dropped.",
+   "why": "Navigation must go to the menu the player sees.",
+   "change": "Registration order decides which is on top."
+  },
+  "func _unhandled_input": {
+   "hash": "e1366605aab2",
+   "role": "Menu navigation: direction actions move focus, tab actions switch tabs.",
+   "how": "Skips mouse, key releases, the Esc menu and text fields; the first press focuses the menu's first control, later ones its focus neighbour on that side.",
+   "why": "Being unhandled-input it only acts on what the menu itself didn't use.",
+   "change": "Focus neighbours come from the controls' layout; set them on the menu to fix odd jumps."
+  },
+  "func first_focusable": {
+   "hash": "c19774491d71",
+   "role": "The first visible, focusable, enabled control in a menu.",
+   "how": "Depth-first search, skipping hidden branches.",
+   "why": "Where navigation starts.",
+   "change": "Child order sets which control is first."
+  }
+ }
+}

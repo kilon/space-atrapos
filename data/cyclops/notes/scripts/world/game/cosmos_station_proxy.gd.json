@@ -1,0 +1,28 @@
+{
+ "file": {
+  "role": "A 3D station wearing the face the Station Menu expects: its id, name, empire, accent colour and health. Cosmos sets one up from the station you're docked at before opening the menu.",
+  "principles": "- Plain copied fields, set once per opening.\n- The menu stays unaware of the 3D station node.",
+  "change": "- If the Station Menu starts reading another station field, add it here and fill it in `setup`.\n- Health comes from Galaxy, not the 3D station."
+ },
+ "blocks": {
+  "var station_id": {
+   "hash": "ff17b05b082c",
+   "role": "What the menu reads: the station's id, name, empire, accent colour and health.",
+   "change": "Keep the names; the Station Menu reads them as the 2D station had them."
+  },
+  "func setup": {
+   "hash": "f1e5f37ab555",
+   "role": "Copies a 3D station's details for the menu.",
+   "how": "Reads id, name and empire from the station's record, the empire's colour, and its health from Galaxy if known.",
+   "why": "Called each time the menu opens, so it's always the station you're at.",
+   "change": "Defaults (\"Station\", 100 health) cover stations not in Galaxy."
+  },
+  "func health": {
+   "hash": "d804b4e1a772",
+   "role": "The station's health for the menu.",
+   "how": "Returns the copied value.",
+   "why": "The menu calls it as a method, as on the 2D station.",
+   "change": "Refreshes only on `setup`."
+  }
+ }
+}

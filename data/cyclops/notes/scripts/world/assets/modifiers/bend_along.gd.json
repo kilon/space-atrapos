@@ -1,0 +1,28 @@
+{
+ "file": {
+  "role": "A Morpheas recipe modifier: lays an asset's parts along a guide curve (or round an arc), with an optional taper. Run by Recipes.run_steps on the parts a build produced.",
+  "principles": "- Each point's position along the axis becomes the same fraction along the guide; its sideways offset turns with the guide's direction.\n- A straight guide along the axis changes nothing, so it's safe to add and tune.\n- Only positions and normals change; materials, colours and custom data pass through.",
+  "change": "- The knobs are `PARAMS` (each `[default, min, max]` or `[default, options]`); Morpheas shows them as the step's controls.\n- Guides come by name from the recipe (`guide`); with none, `bend` degrees make an arc.\n- tests/test_recipes.gd runs it in a recipe."
+ },
+ "blocks": {
+  "const PARAMS": {
+   "hash": "775dc4bad44b",
+   "role": "The modifier's knobs as Morpheas shows them: the guide's name, the axis that is the asset's length, the taper at the far end, the arc's angle when there is no guide, and how much of the effect to apply.",
+   "change": "Renaming a key breaks saved recipes that set it; add new knobs with a default that changes nothing."
+  },
+  "func modify": {
+   "hash": "7dc9f6aebf7a",
+   "role": "Bends every part of the asset along the guide (or arc) and returns the parts.",
+   "how": "Measures the asset's length along the axis in world space, then for each vertex finds its fraction `t`, the guide's point and direction there (`MorpheasGuides.at`, or the arc's formula), rotates the sideways offset by the turn from the axis to that direction, scales it by the taper, and blends by `amount`. Normals get the same turn; tangents are dropped.",
+   "why": "Working in each part's world space (`_xf`) bends the whole asset as one, however its parts are placed; dropping tangents avoids lighting from stale ones.",
+   "change": "Edits the parts' arrays in place. A new deformation fits the same loop; keep the early returns so a no-op leaves meshes untouched."
+  },
+  "func _xf": {
+   "hash": "416a205d74dd",
+   "role": "A part's placement in the asset: its transform with its uniform scale applied.",
+   "how": "Reads `xform` (identity if missing) and scales it locally by `scale`.",
+   "why": "`modify` needs world positions to measure and bend the asset as a whole, then maps them back with the inverse.",
+   "change": "If parts gain other placement data (non-uniform scale), include it here."
+  }
+ }
+}

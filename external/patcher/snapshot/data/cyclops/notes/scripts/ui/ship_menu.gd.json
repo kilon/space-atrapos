@@ -1,0 +1,130 @@
+{
+ "file": {
+  "role": "The Automaton: your character's own computer, opened with Tab / I (Inventory), M / G (maps). A tabbed window over the 3D game holding the Inventory, the Maps and the Archive pages; Cosmos (cw_life.gd `_make_computer`) creates it and hands it `data`, `ship` and `world`.",
+  "principles": "- Pages are built lazily, the first time their tab shows, so opening it never costs one long frame.\n- Tab indices are fixed: hidden tabs (Galaxy, Quest) keep their numbers because other code opens tabs by number.\n- The game keeps running while it's open; only the Esc menu above it takes input first.",
+  "change": "- A new tab: add its name to `TABS`, an index const, its script in `PAGES`, a row in `tab_info` in `_build`, and the index to `SHOWN` if it should get a number key.\n- Never reorder `TABS`: Cosmos opens `MAP_TAB` / `ARCHIVE_TAB` by number.\n- Test by opening it in game (Tab, M, G, 1-3)."
+ },
+ "blocks": {
+  "const TABS": {
+   "hash": "3f23469fdfe2",
+   "role": "The tabs: their names, the fixed index of each, the page script behind each (`PAGES`) and which ones are shown and numbered 1-3 (`SHOWN`).",
+   "change": "Append, never reorder: indices are used by Cosmos and LiveLink. `GALAXY_TAB` has no page (null) - it redirects to the Maps page's galaxy map."
+  },
+  "var data": {
+   "hash": "b6533332c977",
+   "role": "What the window works with: `data` (the player's data, PlayerData) and `ship` (the game's ship proxy), set by Cosmos before first open; plus the current tab, the tab bar, the header and the built pages.",
+   "change": "`data` and `ship` must be set before `_build` or `page` run; each page gets copies of them when made."
+  },
+  "func _ready": {
+   "hash": "fb21c7ebbf5f",
+   "role": "Starts hidden, full-screen, and registered for menu navigation keys.",
+   "how": "Hides itself, fills the screen and calls `Keybinds.register_menu`.",
+   "why": "Registration gives pad / WASD focus moves and Q / E tab switching (through `cycle_tab`) for free.",
+   "change": "Keep the window empty here: building waits for `_build`, when `data` exists."
+  },
+  "func cycle_tab": {
+   "hash": "db81241f3e54",
+   "role": "Moves to the next or previous visible tab (Q / E, LB / RB).",
+   "how": "Steps the index with `wrapi`, skipping tabs whose button is hidden, then shows it.",
+   "why": "Hidden tabs keep their slots, so the step must jump over them.",
+   "change": "Called by Keybinds for any registered menu with this method; keep the name and signature."
+  },
+  "func _build": {
+   "hash": "7e8682d99020",
+   "role": "Makes the window's frame: header with help and close buttons, the tab bar with icons and tooltips, and the scrolling area the pages go into.",
+   "how": "Builds a modal through `UI.modal`, dresses each tab with `tab_info`, hides the Quest and Galaxy tabs, and fills `_pages` with nulls so each page is built on demand.",
+   "why": "Deferred until first use because pages need `data`; nulls keep page slots aligned with tab indices.",
+   "change": "`tab_info` needs one row per entry of `TABS`, in order. Header text sizes must stay 14 px or more."
+  },
+  "const ICONS_US": {
+   "hash": "4d9d6654a62c",
+   "role": "The time budget (microseconds a frame) for baking inventory icons ahead in `prewarm`.",
+   "change": "Raise it to warm faster at the cost of longer frames; keep it well under a frame (16 ms)."
+  },
+  "var _warming": {
+   "hash": "2faf8af18b66",
+   "role": "True while the window is shown nearly invisible during `prewarm`, so input and closing know it isn't really open.",
+   "change": "Set only by `prewarm`, cleared by `_end_warming`."
+  },
+  "func prewarm": {
+   "hash": "385a2f2ec794",
+   "role": "Builds the window and its main pages ahead of time, a step a frame, so the first Tab or G doesn't stall.",
+   "how": "Builds the frame, the Inventory page, shows it at alpha 0.01 for a couple of frames (layout, text and the hex curtain's shaders get made), bakes slot icons within `ICONS_US` a frame, then makes the three maps one a frame.",
+   "why": "A page built at first showing was a 20-40 ms frame. Note: nothing calls it now (its caller was the 2D game's main.gd).",
+   "change": "After every `await`, check `is_inside_tree()` and `_warming`: the player may open or close it meanwhile. To use it, call it from Cosmos's staged loading."
+  },
+  "func _end_warming": {
+   "hash": "f20530046e97",
+   "role": "Ends the unseen showing from `prewarm`, hiding it or leaving it to a real open.",
+   "how": "Stops the hex curtain, drops the `prewarm` meta, restores full opacity and optionally hides.",
+   "why": "MenuBackdrop skips menus with the `prewarm` meta; leaving it set would break the real open.",
+   "change": "Every path that ends a warm-up must call it; it is a no-op when not warming."
+  },
+  "func open": {
+   "hash": "9a75c4075149",
+   "role": "Opens the Automaton on a tab (the Inventory by default).",
+   "how": "Cancels any warm-up, builds if needed, shows the tab and plays the hexagon reveal unless it was already open.",
+   "why": "Out-of-range tab numbers fall back to the Inventory, so old callers can't break it.",
+   "change": "Cosmos calls `open(tab)` after making it; keep the default at `INVENTORY_TAB`."
+  },
+  "func close": {
+   "hash": "645fd9981b46",
+   "role": "Closes the window with the hexagon curtain played backwards.",
+   "how": "Hides at once if only warming; if already closing, turns round and reopens; otherwise plays `HexReveal` in reverse with `hide` as its end.",
+   "why": "Pressing Tab twice fast reopens rather than queueing a second close.",
+   "change": "Cosmos listens to `visibility_changed` to give control back; anything that hides it must actually hide the node."
+  },
+  "func show_tab": {
+   "hash": "297c19b64e2e",
+   "role": "Switches to tab `index`, optionally on a sub-map (`sub`) for the Maps page.",
+   "how": "Redirects the old Galaxy tab to the Maps page's galaxy map, builds the page if needed, shows only it, and on the Maps tab picks the planet globe when you're on a planet, else the solar map.",
+   "why": "LiveLink and Cosmos call it by number; the redirect keeps old numbers working.",
+   "change": "Map sub indices come from the Maps page (`PLANET`, `SOLAR`, `GALAXY`); keep the literal 2 in step with its `GALAXY`."
+  },
+  "var world": {
+   "hash": "9a7e3a0ee416",
+   "role": "The Cosmos scene, set by it, so pages and `_planet_here` can ask the 3D world questions.",
+   "change": "Passed on to every page that has a `world` property."
+  },
+  "func _planet_here": {
+   "hash": "41e402e7d787",
+   "role": "Tells whether you're on or near a planet, so M opens the planet's globe instead of the solar map.",
+   "how": "Asks Cosmos: on foot with a planet, or the ship within 3000 m of one (`planet_below`).",
+   "why": "On a planet the useful map is the planet's.",
+   "change": "The 3000 m is the 'near' distance; it relies on Cosmos having `planet_below`, `walker` and `ship`."
+  },
+  "func maps": {
+   "hash": "81754e88e70a",
+   "role": "Gives the Maps page, built if need be.",
+   "how": "Calls `page(MAP_TAB)`.",
+   "why": "Lets other code reach the maps without knowing the tab index.",
+   "change": "Keep it if any code asks for the maps by method."
+  },
+  "var _content": {
+   "hash": "22db8d57ea58",
+   "role": "The container every page is added to.",
+   "change": "Made in `_build`; `page` needs it."
+  },
+  "func page": {
+   "hash": "ed21b635f4ce",
+   "role": "Returns the page of a tab, creating it on first request.",
+   "how": "Instantiates the page script, copies `data`, `ship` and `world` onto it, hides it and adds it to `_content`.",
+   "why": "Building all pages at once made the first opening a long frame; one at a time spreads the cost.",
+   "change": "A page script must have `data`, `ship` and `refresh()`; `world` is optional."
+  },
+  "func _refresh_current": {
+   "hash": "a80dee8d6e22",
+   "role": "Redraws the shown page when the player's data or text size changes.",
+   "how": "Calls the page's `refresh` and rescales fonts: the page freely, the header and tabs capped at 150%.",
+   "why": "Pages rebuild their rows on refresh, so fonts must be scaled after; the cap keeps the header on one line.",
+   "change": "Connected to `data.changed` and `Settings.text_scale_changed` in `_build`."
+  },
+  "func _input": {
+   "hash": "3d0ec94fa9c6",
+   "role": "The window's keys: Esc / Tab / I close, M and G toggle the maps, the trade layer key, and 1-3 pick tabs.",
+   "how": "Uses `_input` so GUI focus doesn't swallow Tab; ignores input while warming or under the Esc menu, and marks handled keys.",
+   "why": "M on the planet / solar map closes, M on the galaxy switches back - the same key opens and closes.",
+   "change": "Keys come from Keybinds action names; add a new action there first. Number keys index `SHOWN`, not `TABS`."
+  }
+ }
+}

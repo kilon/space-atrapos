@@ -1,0 +1,128 @@
+{
+ "file": {
+  "role": "A 2D ship's exhaust trail from the old 2D game: a billowing cloud in the trail's colour, crackling streaks, a white-hot plume at the nozzle, following where the nozzle has been. In the 3D game only ProjectionArray's decoys still attach one (and nothing spawns them now); its `disc` texture is also used by MapIcons.",
+  "principles": "- World-space points, newest first, in packed arrays: each puff thrown out of the nozzle with the ship's velocity plus a push back, slowing to rest, fading with age.\n- Paced, not per frame: the cloud is updated and redrawn at most `CLOUD_HZ` times a second (less for other ships and off screen); the plume moves every frame without a redraw.\n- One baked disc texture for every puff, so hundreds batch into a few draw calls; streaks and plume on additive child layers.",
+  "change": "- The look: `STYLES` colours, `LIFE`, `SPACING`, `EJECT`, `DRAG`, `ATTACH`, and the shape in `_half`.\n- A new ship type to follow: give it what `_engine` reads (`engine_offset`, `thrust`, `velocity`, or a `body` and `max_speed`) and `is_alive`.\n- Before reworking it, check it is still used - it belongs to the 2D game (external/2d_game)."
+ },
+ "blocks": {
+  "const STYLES": {
+   "hash": "b044ae485b2c",
+   "role": "The trail's tunables: three colour styles (near cloud, far cloud, streaks/core, plume tip), each puff's life, the spacing between points, the streak count, and how puffs are thrown out (`EJECT`), held to the nozzle (`ATTACH`) and slowed (`DRAG`).",
+   "change": "`EJECT / DRAG` sets how far exhaust travels before resting, in trail lengths. `STREAKS` is not read - the three streaks are written out in `_draw_glow`."
+  },
+  "var ship": {
+   "hash": "7663525371c5",
+   "role": "The trail's state: the ship it follows, style, width and maximum length, the points (place, birth time, thrust, puff seed, drift) in packed arrays, the clock, and the two additive layers.",
+   "change": "The packed arrays must stay the same length - every insert and resize is done to all five together."
+  },
+  "const CLOUD_HZ": {
+   "hash": "1223a7198934",
+   "role": "How often a second the cloud and streaks are updated and redrawn.",
+   "change": "60 matched what a screen shows; redrawing every frame at 240 FPS was a battle's biggest cost. Other ships use half, off screen 10."
+  },
+  "var _flick": {
+   "hash": "55588c57dd22",
+   "role": "Counters: `_flick` re-jags the streaks every fourth frame, `_seed` sets this trail's streak phases, `_count` numbers points so each puff keeps its size.",
+   "change": "Only drawing reads them; safe to tune."
+  },
+  "func attach": {
+   "hash": "4ff48018c1cd",
+   "role": "Gives a ship a trail sized from its length; returns it.",
+   "how": "Makes the trail, checks the style, sets width (22% of the length) and length (5 x) within limits, adds it as the ship's child.",
+   "why": "One call for every ship, so trails scale with hull size.",
+   "change": "The clamps keep tiny or huge ships sensible; change them here."
+  },
+  "func _ready": {
+   "hash": "d040fb1764f6",
+   "role": "Sets the trail up in world space with its two glowing layers.",
+   "how": "Top-level (so it stays where it was left as the ship moves), drawn behind, mipmapped; the streak layer and plume layer share one additive material.",
+   "why": "Additive blending makes the streaks and plume glow over the cloud.",
+   "change": "The layers draw through their `draw` signals into `_draw_glow` and `_draw_plume`."
+  },
+  "func _engine": {
+   "hash": "f07899c2cc03",
+   "role": "Reads the ship: nozzle position, backward direction, thrust 0..1 and velocity.",
+   "how": "A player-style ship gives its engine offset, thrust and boost; an enemy-style one its turning body, half height and speed as a fraction of its top speed.",
+   "why": "Two kinds of 2D ship were built differently; this hides it from the rest.",
+   "change": "Duck-typed through `get`; a new ship kind either matches one shape or gets its own branch."
+  },
+  "func _process": {
+   "hash": "4b7d1f6cb34f",
+   "role": "Moves the plume to the nozzle every frame and, at its rate, drifts the exhaust, adds the newest point, drops old ones and asks for redraws.",
+   "how": "Points drift by their velocity with exponential drag; the newest rides the nozzle until it's `SPACING` from the last, then a new one starts; points past `LIFE` or `max_len` are cut.",
+   "why": "Throwing puffs out with the ship's velocity makes the trail leave straight out of the nozzle even turning hard.",
+   "change": "Paced by `UI.redraw_due`; anything heavy added belongs after that check."
+  },
+  "func _on_screen": {
+   "hash": "7354033bbdef",
+   "role": "Whether the trail's newest point is on screen or near it.",
+   "how": "Transforms it to the screen and tests a viewport rect grown by the trail's length.",
+   "why": "Off-screen trails skip drawing and update less often.",
+   "change": "Grown by `max_len` so a trail whose ship is just off screen still draws."
+  },
+  "var _fp": {
+   "hash": "86ff28a9054c",
+   "role": "Per-point values worked out once a frame for both the cloud and the glow: place, side vector, distance along, age, fade, half-width.",
+   "change": "Filled by `_frame`; `_f_at` stops it being worked out twice in one frame."
+  },
+  "func _frame": {
+   "hash": "1c3af4b3d72d",
+   "role": "Works out each point's drawn place, side, distance along, age, fade and width, once a frame.",
+   "how": "Copies the points, eases fresh ones (younger than `ATTACH`) onto a straight line out of the nozzle, then measures along the trail and computes each value.",
+   "why": "Both layers need the same numbers; the easing makes the flame and the trail agree at the nozzle.",
+   "change": "The fade's square root keeps low-thrust exhaust visible while turning; change the 1.4 factors to tune it."
+  },
+  "func _half": {
+   "hash": "203a577919c1",
+   "role": "The cloud's half-width at a point: narrow at the nozzle, billowing with age, lumpy per puff, tapering to a tip.",
+   "how": "A grow curve near the nozzle, a taper near the end, a per-puff lump from its seed, widening with age.",
+   "why": "Lumps tied to the puff's seed stay fixed to the exhaust as it drifts, rather than crawling.",
+   "change": "`width` scales it all; the smoothstep ranges set where it grows and tapers."
+  },
+  "func _draw": {
+   "hash": "8ca1906a0cc6",
+   "role": "Draws the cloud: round puffs in three flat tones (shade, body, light band), tail first so fresh puffs sit on top.",
+   "how": "Each point's colour blends from near to far colour along the trail; every point is drawn three times as discs, offset to its sides.",
+   "why": "Using the one disc texture lets Godot batch every puff into a few draw calls.",
+   "change": "Tone offsets and sizes are in the match; skip thresholds (alpha 0.02, radius 0.8) save draws on faint puffs."
+  },
+  "func _puff": {
+   "hash": "e91bf78d8bb5",
+   "role": "Draws one puff with the shared disc.",
+   "how": "A textured rect of the disc at the point.",
+   "why": "Nothing calls it now - `_draw` draws the disc inline.",
+   "change": "Dead code: safe to remove."
+  },
+  "var _disc": {
+   "hash": "65bea94b6c37",
+   "role": "The shared disc texture, made once for every trail.",
+   "change": "Static; `disc` makes it on first use."
+  },
+  "func disc": {
+   "hash": "82800384cfc4",
+   "role": "A white 128 px disc with a soft one-pixel edge and mipmaps.",
+   "how": "Painted pixel by pixel once, then cached.",
+   "why": "Textured quads batch; hundreds of anti-aliased `draw_circle` calls cost a battle half its frame.",
+   "change": "Also used by MapIcons; keep it white so callers can tint it."
+  },
+  "func _draw_glow": {
+   "hash": "ac479834efef",
+   "role": "Draws the hot core near the nozzle and three lightning streaks through the cloud.",
+   "how": "The core is a fading polyline over the first 28% of the trail; the streaks wander across the cloud by a sine plus a cheap hash, re-jagged a few times a second, using every other point.",
+   "why": "On the additive layer they glow over the cloud; every other point halves the costliest drawing in a battle.",
+   "change": "The streak widths and alphas are the last lines; the hash constants only give randomness."
+  },
+  "var _plume_k": {
+   "hash": "a9d3aeeb3d24",
+   "role": "The thrust the plume shows, set each frame.",
+   "change": "Written in `_process`, read in `_draw_plume`."
+  },
+  "func _draw_plume": {
+   "hash": "da8d65bd1608",
+   "role": "Draws the flame at the nozzle: a coloured triangle, a white-hot inner one, and two glow discs.",
+   "how": "In the plume node's own space (+Y backward), sized by thrust with a little flicker.",
+   "why": "Local space keeps the small triangles precise far from the origin.",
+   "change": "The lengths and alphas scale with `_plume_k`; nothing is drawn below 3% thrust."
+  }
+ }
+}

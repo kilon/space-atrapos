@@ -1,0 +1,96 @@
+{
+ "file": {
+  "role": "A field for BBCode text (lore entries, dialogue lines): it shows the text formatted, as the player will read it, and an Edit button switches to the source with the tags dimmed and B / I buttons. Used by Developer Mode's editors (dev_mode.gd).",
+  "principles": "- Two widgets, one value: a RichTextLabel for reading, a TextEdit for writing; `text` is the truth.\n- None of its buttons take focus, so the selection survives a click on B or I.\n- Edits are reported live (callback and `changed` signal); leaving the editor just switches back to the view.",
+  "change": "- More formatting buttons: add a row to the spec list in `setup` (and a Ctrl shortcut in `_edit_keys`); `_wrap` handles any tag.\n- The look of the formatted view copies the TextEdit's theme in `_style_view` - restyle through the theme.\n- Try it in Developer Mode's lore page or a dialogue."
+ },
+ "blocks": {
+  "signal changed": {
+   "hash": "5add3200f78f",
+   "role": "Fires with the new text on every edit.",
+   "how": "Emitted from the TextEdit's `text_changed`, after `on_change`.",
+   "why": "Lets containers listen without passing a callback.",
+   "change": "Fires per keystroke - keep listeners cheap (mark dirty, don't save)."
+  },
+  "var text": {
+   "hash": "b98a1100d933",
+   "role": "The field's state: the current text, the change callback, the view and editor widgets, the B / I tool column, the Edit / Done button, and whether it fills its space.",
+   "change": "Read `text` for the value; set it only through `setup` (there is no setter that re-renders)."
+  },
+  "const TAG": {
+   "hash": "61419d0bd126",
+   "role": "The dim colour of tags in the source, and the placeholder shown for empty text.",
+   "change": "The placeholder is itself BBCode; keep it short and in the same voice as the help."
+  },
+  "func setup": {
+   "hash": "250c16def2e7",
+   "role": "Builds the field with its text, change callback, minimum height and fill mode; returns itself for chaining.",
+   "how": "Lays out the text column and the button column, makes the TextEdit (tag highlighter, hidden, reporting edits, closing on focus loss and handling keys) and the RichTextLabel (fit to text unless expanding), styles the view next frame and renders.",
+   "why": "`expand` lets the lore page fill the screen while dialogue lines stay as tall as their text.",
+   "change": "Call once, right after `new()`; calling again would add a second set of widgets."
+  },
+  "func _style_view": {
+   "hash": "48956965126d",
+   "role": "Makes the formatted view look like a text box.",
+   "how": "Copies the TextEdit's stylebox, font size and font colour to the RichTextLabel.",
+   "why": "So the view reads as an editable field; deferred because the theme is only resolved once in the tree.",
+   "change": "Theme changes after setup aren't followed; call it again if the theme switches live."
+  },
+  "func tag_highlighter": {
+   "hash": "cd2fd11e4aab",
+   "role": "A syntax highlighter that dims BBCode tags and leaves the words alone.",
+   "how": "A CodeHighlighter with one `[`...`]` colour region in `TAG`, and the number / symbol / function colours set to white.",
+   "why": "Writers see their words clearly while the tags fade back.",
+   "change": "Static: reusable for any TextEdit showing BBCode."
+  },
+  "func _dress_button": {
+   "hash": "df90de39cb87",
+   "role": "Sets the Edit / Done button's icon, label and tooltip for the mode.",
+   "how": "EditorIcons.dress with the pencil or accept icon.",
+   "why": "One button toggles both ways, so its face must say which way.",
+   "change": "Call it after every mode switch."
+  },
+  "func _render": {
+   "hash": "c83629b69143",
+   "role": "Shows the current text formatted, or the placeholder when empty.",
+   "how": "Sets the RichTextLabel's text.",
+   "why": "Empty fields still tell the writer what to do.",
+   "change": "Called when leaving the editor; edits don't re-render the hidden view."
+  },
+  "func _show_edit": {
+   "hash": "de3bc5115e20",
+   "role": "Switches to the source for editing.",
+   "how": "Loads `text` into the TextEdit, swaps visibility, shows the tools, focuses and puts the caret at the end.",
+   "why": "The caret at the end is where writers usually continue.",
+   "change": "Focus loss returns to the view, so anything that steals focus ends editing."
+  },
+  "func _show_view": {
+   "hash": "dca88e625554",
+   "role": "Switches back to the formatted text.",
+   "how": "Renders, hides the editor and tools, shows the view.",
+   "why": "The writer immediately sees what the player will see.",
+   "change": "Connected to focus loss and Done; it does no saving - the callback already has every edit."
+  },
+  "func editing": {
+   "hash": "03bbf7f4b6b6",
+   "role": "Whether the source is showing.",
+   "how": "The TextEdit exists and is visible.",
+   "why": "Developer Mode checks it so Esc ends editing before leaving the page.",
+   "change": "Keep it in step with what `_show_edit` / `_show_view` toggle."
+  },
+  "func _edit_keys": {
+   "hash": "5b4dcdc54fcc",
+   "role": "The editor's keys: Esc to finish, Ctrl+B / Ctrl+I to format.",
+   "how": "Esc releases focus (which shows the view) and swallows the event; the Ctrl keys call `_wrap`.",
+   "why": "Swallowing Esc stops Talos also closing the page.",
+   "change": "Add shortcuts here alongside buttons in `setup`."
+  },
+  "func _wrap": {
+   "hash": "0b7a3a974f58",
+   "role": "Wraps the selection in a tag, or inserts an empty pair with the caret between.",
+   "how": "Replaces the selection with `[tag]sel[/tag]`, or inserts both tags and moves the caret back.",
+   "why": "Formatting without typing tags by hand.",
+   "change": "Selections over several lines work; the caret fix assumes one line."
+  }
+ }
+}

@@ -1,0 +1,68 @@
+{
+ "file": {
+  "role": "Cyclops's drawing over the code editor: the current step's lines in a spotlight (the rest dimmed), framed in the step's colour, and each labelled part of the line bracketed under its characters with a chip naming it below. Cyclops makes one, attaches it to the CodeEdit it explains and calls `show_step` as you go through the steps.",
+  "principles": "- A mouse-transparent child of the CodeEdit, drawn after the code; it never edits or blocks the editor.\n- Positions come from the editor itself (`get_rect_at_line_column`), so scrolling, wrapping and fonts are followed.\n- Redraws only while its entry animation runs or the view changes.",
+  "change": "- Look: `DIM`, `FS`, the frame's StyleBox in `_draw`, chip styling in `_chip`.\n- At most nine parts are labelled; chips stack in rows of 28 px when they'd overlap.\n- See it in Proteas or Morpheas with the Cyclops eye open."
+ },
+ "blocks": {
+  "const DIM": {
+   "hash": "caf6a269c554",
+   "role": "The dimming colour over the lines outside the step, and the chips' font size.",
+   "change": "`FS` must stay at 14 or more (the game's text floor); chip height (24) and row pitch (28) in `_draw` assume it."
+  },
+  "var edit": {
+   "hash": "17d3a1187ae8",
+   "role": "The editor it's over, the step being shown (from CyCode, with line range and parts), its colour, the animation clock, the last view state, and the font.",
+   "change": "`_seen` holds vertical and horizontal scroll, size and line count (its comment says otherwise); add to it anything else that should trigger a redraw."
+  },
+  "func attach": {
+   "hash": "da267bcab977",
+   "role": "Puts the overlay over a CodeEdit (moving it if it was on another).",
+   "how": "Reparents into the editor, fills it, ignores the mouse, picks the body font and redraws.",
+   "why": "Being the editor's child makes it scroll and resize with it for free.",
+   "change": "Safe to call repeatedly; it returns early if already attached there."
+  },
+  "func show_step": {
+   "hash": "e5bc62299d69",
+   "role": "Shows a new step in its colour, restarting the entry animation.",
+   "how": "Stores the step and colour, resets `t`, redraws.",
+   "why": "Cyclops drives the walk through steps; this only draws.",
+   "change": "The step's dictionary format is CyCode's (`line`, `end`, `parts`, `intro`)."
+  },
+  "func _process": {
+   "hash": "db853a13a659",
+   "role": "Keeps the drawing in step with the animation and the editor's view.",
+   "how": "Advances the clock; redraws during the first 1.6 s, or when scroll, size or line count change.",
+   "why": "Redrawing only then keeps an open lesson cheap.",
+   "change": "If an animation runs longer than 1.6 s, raise that limit with it."
+  },
+  "func _line_y": {
+   "hash": "c6a05b0840cc",
+   "role": "The y of a line's top (or bottom) in the editor, clamped to the view.",
+   "how": "Lines above the view give 0, below give the height; visible lines use the editor's rect, adding wrapped rows for the bottom.",
+   "why": "The spotlight must still work when the step is partly scrolled out.",
+   "change": "Lines are 0-based here; steps are 1-based (callers subtract 1)."
+  },
+  "func _at": {
+   "hash": "88e663d60b01",
+   "role": "Where a character of a line is drawn, or null when it's off view.",
+   "how": "The editor's rect at that line and column (clamped to the line's length).",
+   "why": "Brackets are drawn under exact characters, so the code's font and scroll are honoured.",
+   "change": "Null means skip that bracket; don't draw at guessed positions."
+  },
+  "func _draw": {
+   "hash": "b6901461d071",
+   "role": "Draws the spotlight, the frame and the labelled brackets.",
+   "how": "Dims above and below the step (fading in), frames its lines with a pulsing glow, then for up to nine parts draws a bracket under the characters, a leader line, and a chip below the lines, moving chips down a row when they'd overlap; intro steps draw nothing.",
+   "why": "Labels below the lines never hide the code being explained.",
+   "change": "Part offsets are turned into line/column by CyCode.line_col; chips that would fall off the bottom are dropped."
+  },
+  "func _chip": {
+   "hash": "08da98be55e2",
+   "role": "One rounded label chip in a part's colour.",
+   "how": "A StyleBoxFlat with a darkened fill and coloured border, then the text.",
+   "why": "Consistent chips make each part's colour easy to match to its bracket.",
+   "change": "Fade with `a`; text colour is a lightened part colour for contrast."
+  }
+ }
+}

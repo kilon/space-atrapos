@@ -1,0 +1,110 @@
+{
+ "file": {
+  "role": "A pop-up for moving stacks between what you carry on foot and your ship's hold. It was opened from the 2D planet surface (`PlanetSurface.board_ship`); nothing in the 3D game creates it now.",
+  "principles": "- The data is the save's player dictionary (`surface.state[\"player\"]`); Inventory does all the moving, this file only draws and calls.\n- Rebuilt whole after every move (`refresh`): no partial updates to keep in step.\n- Pauses the tree while open and puts back the pause state it found.",
+  "change": "- It expects a `surface` with `state`, `_update_hud` and `confirm_leave`; a 3D host must offer those before using it again.\n- Grid sizes are `COLS_YOU`, `COLS_SHIP`, `SLOT`; slot counts come from Inventory and Shipyard.\n- Check with Inventory's tests; there is no test for this panel."
+ },
+ "blocks": {
+  "const COLS_YOU": {
+   "hash": "82714e990740",
+   "role": "Grid layout: columns for your side and the ship's side, and the size of a slot in pixels.",
+   "change": "Change `SLOT` and the ship's scroll width follows (`COLS_SHIP * (SLOT + 6)`); keep the 6 in step with `_grid`'s separation."
+  },
+  "var surface": {
+   "hash": "8568601bcd8f",
+   "role": "The host (`surface`, which owns the save state), the two grids, their headings, the status line, and the pause state found on opening.",
+   "change": "Set `surface` before adding the panel to the tree: `_ready` reads the player through it at once."
+  },
+  "func _ready": {
+   "hash": "3e434ea742de",
+   "role": "Builds the modal: a title, your grid, the ship's scrolling grid, a status line and Stay / Take off.",
+   "how": "Pauses the tree (remembering whether it already was), sets itself to run while paused on layer 60, then lays out UI.modal containers and calls `refresh`.",
+   "why": "The world must stop while you shuffle cargo, and the panel must still take input under the pause.",
+   "change": "Add a button to the `buttons` row; keep `process_mode` ALWAYS or the panel freezes with the game."
+  },
+  "func _grid": {
+   "hash": "014c5a9b71c6",
+   "role": "Makes one slot grid with the given columns.",
+   "how": "A GridContainer with 6 px gaps both ways.",
+   "why": "Both sides look alike from one helper.",
+   "change": "The gap is assumed in the ship scroll width in `_ready`; change both together."
+  },
+  "func _player": {
+   "hash": "9866522f0d7b",
+   "role": "The player's save dictionary, through the host.",
+   "how": "Reads `surface.state[\"player\"]`.",
+   "why": "Every move edits this dictionary directly, so the save sees it.",
+   "change": "The only place that knows the host's shape; change here if the host keeps the player elsewhere."
+  },
+  "func ship_slots": {
+   "hash": "7ae2f75f65f9",
+   "role": "How many slots the ship's hold has (its class plus Cargo Racks).",
+   "how": "Makes a throwaway PlayerData from the save dictionary, asks `Shipyard.cargo_capacity`, frees it.",
+   "why": "Shipyard's formula works on a PlayerData node, not on the raw save; reusing it keeps one rule for hold size.",
+   "change": "Called on every move: cheap enough here, but don't call it per frame."
+  },
+  "func refresh": {
+   "hash": "75919924080e",
+   "role": "Redraws both grids and their 'used / total' headings.",
+   "how": "Reads carried items and the hold, lays them out with `Inventory.slots` and the saved layouts, and fills each grid with the other side as the click target.",
+   "why": "One full redraw after any change keeps the panel honest without tracking which slot changed.",
+   "change": "The layout names \"carried\" and \"hold\" must match Inventory's."
+  },
+  "func _fill": {
+   "hash": "a2a95c516e6d",
+   "role": "Fills a grid with ItemSlots: click to send across, drag to rearrange or drop into the other grid.",
+   "how": "One `ItemSlot.make` per slot; full ones get a click handler, tooltip and drag payload {src, index, id}; every slot accepts drops from either side and calls `_dropped`.",
+   "why": "The payload's `src` is what lets `_dropped` tell a rearrange from a move.",
+   "change": "Keep the payload keys in step with `_dropped`; a new source of drops must be added to the `accepts` list."
+  },
+  "func _dropped": {
+   "hash": "a72f249ac532",
+   "role": "Handles a drop on a slot: same grid swaps, other grid moves the stack into that slot.",
+   "how": "Same source: `Inventory.swap` on the layout. Otherwise `Inventory.move_stack_into` with the target's capacity and layout, then reports how many moved.",
+   "why": "Dragging lets you arrange the hold; moving into a chosen slot keeps that arrangement.",
+   "change": "Capacities must be the same ones `refresh` shows (`ship_slots`, `PLAYER_SLOTS`)."
+  },
+  "func _to_ship": {
+   "hash": "3d18b81e8a3f",
+   "role": "Click on your side: the stack goes into the hold.",
+   "how": "`Inventory.move_stack` up to the hold's capacity; the status says how many or that it's full.",
+   "why": "The quick way to unload, without dragging.",
+   "change": "Mirror of `_to_you`; change both together."
+  },
+  "func _to_you": {
+   "hash": "1c330007d020",
+   "role": "Click on the ship's side: the stack comes to you.",
+   "how": "`Inventory.move_stack` up to `PLAYER_SLOTS`; the status says how many or that you're full.",
+   "why": "The quick way to load up before walking off.",
+   "change": "Mirror of `_to_ship`; change both together."
+  },
+  "func _moved": {
+   "hash": "fcb9db20324e",
+   "role": "After any move: a sound, a redraw and the host's HUD updated.",
+   "how": "Plays the loot sound, calls `refresh` and `surface._update_hud`.",
+   "why": "The HUD shows what you carry, so it must follow the move.",
+   "change": "The host must have `_update_hud`."
+  },
+  "func close": {
+   "hash": "4530b3057926",
+   "role": "Closes the panel and stays.",
+   "how": "Restores the pause state found on opening, then frees itself.",
+   "why": "Restoring rather than unpausing keeps a game paused by something else paused.",
+   "change": "Anything opened alongside must be closed here too."
+  },
+  "func _take_off": {
+   "hash": "8261276783f1",
+   "role": "Closes and leaves the planet.",
+   "how": "`close`, then the host's `confirm_leave`.",
+   "why": "Leaving is the host's business; the panel just hands over.",
+   "change": "The host must have `confirm_leave`."
+  },
+  "func _unhandled_input": {
+   "hash": "4a1ce7896666",
+   "role": "Esc (`ui_cancel`) closes the panel.",
+   "how": "Marks the event handled, then `close`.",
+   "why": "Marking it handled stops the same Esc opening the pause menu underneath.",
+   "change": "Use a Keybinds action if Esc should be rebindable here."
+  }
+ }
+}

@@ -1,0 +1,100 @@
+{
+ "file": {
+  "role": "Cosmos 2/10 - the worlds in motion: every world goes round its star and turns on its axis on the galaxy's clock, what lies in its orbit band co-orbits it, and whatever is near a moving body (you, your ship, the camera, ships, creatures) is carried with it. Also places your ship when a system loads, and `warp_to` / `land_up` for tests and tours. The maps (map_page.gd) use `system_places` and `place_now` so they agree with the game.",
+  "principles": "- One clock, one set of functions: `planet_places` and `co_orbit` give positions from Galaxy.time for the game and the maps alike.\n- Bodies move in steps (`ORBIT_HZ`, 30 a second); every rider moves in the same step as its body, so nothing jitters against the ground.\n- Each rider rides the body whose reach holds it and whose surface is nearest; only a few movers (`RIDE_LOOKS`) are re-checked a step, but you, your ship and the camera every step.\n- Near a world's ground riders turn with it in double precision, keeping their distance from its centre, so a parked ship never creeps.",
+  "change": "- Tunables are in cw_base.gd: `ORBIT_HZ`, `RIDE_LOOKS`, `SPIN_FREE`, `SPIN_VECS`; reaches are given where bodies are registered (`_orbit_body` calls in cw_base).\n- A rider with its own world-space directions: add the property name to `SPIN_VECS` or it will drift sideways as the world turns.\n- Test: tests/test_cosmos.gd; look at the solar map while flying - it must match what you see."
+ },
+ "blocks": {
+  "func system_places": {
+   "hash": "da065e5c47e3",
+   "role": "Where every moving thing of a system is at a given galaxy time - for the maps, away from the game's nodes.",
+   "how": "Worlds from `planet_places`; stations and asteroid fields from `co_orbit` with the same seeds and clearances the game uses when it lays them out.",
+   "why": "The maps must show exactly what the game shows, even for systems not loaded.",
+   "change": "Keep the keys and seeds (`hash(stid)`, `i * 31`, the clearances) identical to cw_base.gd's `_orbit_body` calls, or the maps and the game disagree."
+  },
+  "func _orbit_body": {
+   "hash": "98b3d011d692",
+   "role": "Registers something that moves on its own orbit: a world, station, lair or asteroid field.",
+   "how": "Adds [node, key, home place, clearance, reach, radius] to `_bodies`.",
+   "why": "`_orbit_tick` moves every registered body; `reach` decides what rides with it.",
+   "change": "Called from cw_base.gd as the system builds; a new kind of orbiting thing needs a key `co_orbit` understands."
+  },
+  "func _orbit_watch": {
+   "hash": "ab2229a67403",
+   "role": "Keeps the list of possible riders up to date as nodes come and go in the world.",
+   "how": "Lists the world's current non-body children, then hooks `child_entered_tree` / `child_exiting_tree` to add new ones (to be given a body next step) and forget freed ones.",
+   "why": "No code that spawns a ship or creature has to remember to register it.",
+   "change": "Only direct children of `world` ride; something parented deeper rides with its parent."
+  },
+  "func _ride_of": {
+   "hash": "b20ed3f3f6ab",
+   "role": "Which body a node rides with, or -1 for none.",
+   "how": "Of the bodies whose reach contains it, the one whose surface is nearest.",
+   "why": "Picks the world you stand on, not a moon whose reach overlaps; a ship at a station rides the station, not the planet it orbits.",
+   "change": "Reach is a sphere around the body's centre; surface distance uses the radius stored at registration (0 for stations and fields)."
+  },
+  "func _orbit_tick": {
+   "hash": "bbd053803eff",
+   "role": "Moves the worlds along their orbits and turns them to Galaxy.time, and carries everything riding with them.",
+   "how": "At most `ORBIT_HZ` times a second (or when the day length changes): computes every body's new place, moves and spins worlds, records each body's move and turn, re-checks a few riders' bodies (yours every step), then carries each rider - turned with a world or just shifted. Twice a second it re-aims each world's sunlight.",
+   "why": "Without carrying, you'd be swept off a world's ground by its orbit; stepping keeps the cost low while the same-step move hides it.",
+   "change": "Runs every frame from cw_frame.gd. Ship landings in progress (`_land_from` / `_land_to`) must move with their body too - keep that if you add similar in-flight targets."
+  },
+  "func _spin_carry": {
+   "hash": "e62645a9567b",
+   "role": "Carries one rider of a world through the world's turn this step.",
+   "how": "Inside the air it gets the whole turn: its place turned round the axis about the old centre plus the move, its orientation and listed direction properties turned too. Out past the air the turn fades to nothing by `SPIN_FREE`.",
+   "why": "Standing still on a turning world you must stay on the same spot facing the same way; in open space you shouldn't be dragged round.",
+   "change": "Nodes that keep their directions in a local frame (towns, dungeons) answer `spin_local`. Direction properties are found per script once and cached in `_spin_props`."
+  },
+  "func _turned": {
+   "hash": "fb49d8074740",
+   "role": "Turns a vector round an axis precisely, keeping its length.",
+   "how": "Rodrigues' rotation written out in GDScript floats (doubles), then rescaled to the original length.",
+   "why": "Turning in single precision lost centimetres every step: hours later a parked ship had crept away or sunk.",
+   "change": "Pure and static - safe to use anywhere a rotation must not drift."
+  },
+  "func places_now": {
+   "hash": "6c9ec6173adc",
+   "role": "Every world's place at this moment of the clock.",
+   "how": "`planet_places` for this system at Galaxy.time.",
+   "why": "Computed once per frame by the map and handed to `place_now` for each thing it draws.",
+   "change": "Pass its result to `place_now`."
+  },
+  "func place_now": {
+   "hash": "b4ffd353dfdb",
+   "role": "Where a node is right now, smoothly - between the orbit steps.",
+   "how": "Finds the world's child it belongs to and its body (its own, if it is one, or the one it rides); adds how far that body has moved on the clock since its last step.",
+   "why": "The solar map draws every frame; using the stepped positions made it judder 30 times a second.",
+   "change": "`where` must come from `places_now`. `_body_i` is rebuilt whenever the body count changes."
+  },
+  "func _clear_of_planets": {
+   "hash": "cf32d98506cf",
+   "role": "Moves a point out of any world and its air, plus a gap.",
+   "how": "For each planet too close, pushes the point out along the line from its centre.",
+   "why": "A ship restored from a save (whose position was stored in flat map units) must not appear inside a world.",
+   "change": "`gap` is extra metres past the air."
+  },
+  "func _place_ship": {
+   "hash": "9eeeee1e9918",
+   "role": "Puts your ship where it should be when a system loads.",
+   "how": "A ship left aboard something is handled by `_place_ship_left`; from a save, at its saved map position (cleared of planets), facing the first station; through a gate, 1.4 km inside it facing in; else beside the first station, lit by the star.",
+   "why": "Arriving somewhere sensible and well-lit - never inside a world or facing nothing.",
+   "change": "Saved positions are 2D map units x `PlanetShape.PX_TO_M`; always end with `_shift_origin(true)` so the floating origin follows. The `look` line just repeats `face`."
+  },
+  "func warp_to": {
+   "hash": "6ef312fd5914",
+   "role": "Puts the ship a given height over a world's day side, level or pitched - for tests, screenshots and the frame-rate tour.",
+   "how": "Turns the sun direction by `tilt` to choose the spot, sets the ship there over the ground, resets its flight state and the camera.",
+   "why": "Lets tests reach a planet's surface without flying there.",
+   "change": "Not a player feature; keep the resets in step with CosmosShip's flight state fields."
+  },
+  "func land_up": {
+   "hash": "1a80e877bf23",
+   "role": "Finds a spot of dry, gentle ground on a world's day side - where tests and the tour set down.",
+   "how": "Spirals out from the sub-solar point (golden-angle steps) until a point is above sea level, below the peaks, and level within 1.8 m over 16 m around; else the sub-solar point.",
+   "why": "Tests need repeatable, walkable ground.",
+   "change": "Works in the world's own frame and answers in the world's: keep the `dir_world` at the end."
+  }
+ }
+}
