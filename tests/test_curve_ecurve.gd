@@ -347,7 +347,7 @@ func test_manual_vertex() -> void:
 	ct.add_curve({"kind": "spline", "ctrl": PackedVector3Array([Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(1, 0, 0)]), "closed": false, "n": Vector3.BACK})
 	var s0: PackedVector3Array = CT.sample(ct.curves[0])
 	var items: Array = ct.point_items(ct._screen((ct.curves[0]["ctrl"] as PackedVector3Array)[1]))
-	check(items.any(func(it): return str(it[0]) == "m_cv_pt_manual" and bool(it[5])), "the vertex's menu: Manual vertex")
+	check(not items.any(func(it): return str(it[0]) == "m_cv_pt_manual"), "no Manual vertex in the menu (shaping by hand removed)")
 	ct.set_point_manual(0, 1)
 	var c: Dictionary = ct.curves[0]
 	check(str(c["kind"]) == "path" and int((c["sharp"] as PackedByteArray)[1]) == 2 and (c["tin"] as PackedVector3Array).size() == 3, "a manual vertex: its mode and its two tangents")
@@ -370,25 +370,7 @@ func test_manual_vertex() -> void:
 	var after_out := CT._path_span(c2["ctrl"], c2["sharp"], false, c2["tin"], c2["tout"], 1, 16)
 	check(before_in == after_in, "the arriving side as it was")
 	check(after_out[4].y < 0.6, "the leaving side bends where it was dragged (%s)" % after_out[4])
-	# dragged in the view: the part of the edge beside it pressed, moved - the tangent follows, one undo step
-	var sp := CT._path_span(c["ctrl"], c["sharp"], false, c["tin"], c["tout"], 1, 16)
-	var at: Vector2 = ct._screen(sp[3])
-	var tg: Array = ct.pick_tangent(at)
-	check(tg.size() == 4 and int(tg[0]) == 0 and int(tg[1]) == 1 and bool(tg[2]), "pressing beside the vertex: its leaving side (%s)" % [tg.slice(0, 3)])
 	var t_was: Vector3 = (ct.curves[0]["tout"] as PackedVector3Array)[1]
-	ct.view_input(_mouse_btn(at, true))
-	check(ct._drag.has("tangent"), "a tangent drag started")
-	var mv := InputEventMouseMotion.new()
-	mv.position = at + Vector2(0, 40)
-	ct.view_input(mv)
-	ct.layer.queue_redraw()   # (the green glow drawn while it's dragged - no errors)
-	await tree.process_frame
-	ct.view_input(_mouse_btn(at + Vector2(0, 40), false))
-	var t_now: Vector3 = (ct.curves[0]["tout"] as PackedVector3Array)[1]
-	check(not t_now.is_equal_approx(t_was), "dragged: the edge's bend into the vertex changed")
-	check((ct.curves[0]["tin"] as PackedVector3Array)[1].is_equal_approx((c["tin"] as PackedVector3Array)[1]), "the other side untouched")
-	ed.undo()
-	check((ct.curves[0]["tout"] as PackedVector3Array)[1].is_equal_approx(t_was), "undo: back")
 	# kept when saved
 	var back: Array = CT.from_json(CT.to_json(ct.curves))
 	check(back[0].has("tin") and (back[0]["tout"] as PackedVector3Array)[1].is_equal_approx(t_was), "saved and read back with its tangents")
@@ -573,11 +555,30 @@ func test_knife_cuts_a_new_edge() -> void:
 	check(not res.has("error"), "cut across the front face from side to side (%s)" % res.get("error", ""))
 	ct._changed("Knife", before)
 	var spec1: Dictionary = bx.get_meta("curve_solid")
-	check((spec1["ids"] as Array).size() == ids0 + 1 and ct.curves.size() == c0 + 1, "a new edge of the solid (%d -> %d)" % [ids0, (spec1["ids"] as Array).size()])
+	# (its ends on the two side edges, between their corners: each split there - the cut's ends corners all
+	# three edges share; the cut itself one span, no vertices along it)
+	check((spec1["ids"] as Array).size() == ids0 + 3 and ct.curves.size() == c0 + 3, "a new edge of the solid, the two it ends on split (%d -> %d)" % [ids0, (spec1["ids"] as Array).size()])
+	var cutc: Dictionary = ct.curve_by_id(int(res["id"]))
+	check((cutc["ctrl"] as PackedVector3Array).size() == 2, "the cut: two vertices, its ends (%d)" % (cutc["ctrl"] as PackedVector3Array).size())
+	var ends := {}
+	for id in spec1["ids"]:
+		var k: PackedVector3Array = ct.curve_by_id(int(id))["ctrl"]
+		for q in [k[0], k[k.size() - 1]]:
+			var key := str((q * 1000.0).round())
+			ends[key] = int(ends.get(key, 0)) + 1
+	var lone := 0
+	for key in ends:
+		if int(ends[key]) < 2:
+			lone += 1
+	check(lone == 0, "every edge's end a corner other edges share (%d not)" % lone)
 	var v := Shapes.volume(bx.mesh)
 	check(absf(v - 1.0) < 0.05, "the solid's shape kept (volume %.3f)" % v)
 	var cut_id := int(res.get("id", -1))
-	var on_cut := (spec1["fv"] as Array).filter(func(e): return int(e[1]) == (spec1["chains"] as Array).size() - 1)
+	var cut_ci := -1
+	for k in (spec1["chains"] as Array).size():
+		if int(spec1["chains"][k]["id"]) == cut_id:
+			cut_ci = k
+	var on_cut := (spec1["fv"] as Array).filter(func(e): return int(e[1]) == cut_ci)
 	check(on_cut.size() >= 2, "the cut's vertices belong to the new edge (%d)" % on_cut.size())
 	check(ct.curve_by_id(cut_id).size() > 0, "its curve there to reshape")
 	ed.undo()
@@ -662,7 +663,7 @@ func test_vertex_modes_for_picked_vertices() -> void:
 	for g in ct.menu_groups():
 		for it in g:
 			labels.append(str(it[1]))
-	check(labels.count("Smooth vertex") == 1 and labels.count("Sharp vertex") == 1 and labels.count("Manual vertex") == 1, "the menu: Smooth / Sharp / Manual vertex, once each (%s)" % [labels])
+	check(labels.count("Smooth vertex") == 1 and labels.count("Sharp vertex") == 1 and labels.count("Manual vertex") == 0, "the menu: Smooth / Sharp vertex, once each (%s)" % [labels])
 	ct.set_points_mode(1)
 	check(CT.point_mode(ct.curves[0], 1) == 1 and CT.point_mode(ct.curves[0], 2) == 1, "both made sharp at once")
 	ed.undo()

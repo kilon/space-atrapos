@@ -207,10 +207,6 @@ func view_input(e: InputEvent) -> bool:
 		if not op.is_empty():
 			_op_motion(mm.position)
 			return true
-		if _drag.has("tangent"):
-			if mm.position.distance_to(_drag["press"]) >= DRAG_DEAD_PX or _drag.get("moved", false):
-				_tangent_to(mm.position, mm.ctrl_pressed)
-			return true
 		if _drag.has("coll"):
 			if mm.position.distance_to(_drag["press"]) >= DRAG_DEAD_PX or _drag.get("moved", false):
 				_coll_to(mm.position, mm.ctrl_pressed)
@@ -229,12 +225,6 @@ func view_input(e: InputEvent) -> bool:
 				return true
 			_drag_to(mm.position, mm.ctrl_pressed)
 			return true
-		if tool == "" and _has_manual():
-			# (over the part of an edge beside a manual vertex: it glows green - what a drag would shape)
-			var hv := pick_tangent(mm.position)
-			if hv != get_meta("tan_hover", []):
-				set_meta("tan_hover", hv)
-				layer.queue_redraw()
 		if tool != "":
 			if plane.is_empty():
 				var pl := _plane_for(mm.position)
@@ -309,6 +299,13 @@ func view_input(e: InputEvent) -> bool:
 		if not ed.xf.is_empty():
 			return false
 		_settle_finish()   # (the last drag's settling, if it's still being worked out: taken first)
+		if mb.double_click and ec_edit:
+			# (Edit mode: a double-click on a vertex removes it, on an edge adds one there - before the mode's
+			# own picking, which takes every click)
+			var hd2 := _edit_handle(mb.position, edit_ids())   # (any vertex of the edited objects' edges, in sight)
+			if (dissolve_point(int(hd2[0]), int(hd2[1])) if not hd2.is_empty() else insert_point(mb.position)):
+				_drag = {}
+				return true
 		var by_mode := _mode_press(mb)   # (Object mode: solids whole; Edit mode: the picked kind of the edited solids)
 		if by_mode >= 0:
 			return by_mode == 1
@@ -328,6 +325,8 @@ func view_input(e: InputEvent) -> bool:
 				_drag = {"coll": pg, "orig": pg.transform, "press": mb.position, "start": _mx().affine_inverse() * at_w, "moved": false}
 				return true
 		var h := pick_handle(mb.position)
+		if h.is_empty() and ec_edit:
+			h = _edit_handle(mb.position, edit_ids())   # (Auto, editing: any vertex of the edited objects, picked or not)
 		var own := owner_xfs()
 		if not h.is_empty():
 			# (Shift+click: picked too - or left out again; a click: picked, and dragged with the other
@@ -353,18 +352,6 @@ func view_input(e: InputEvent) -> bool:
 				multi.append([int(pe[0]), int(pe[1]), ex * (curves[int(pe[0])]["ctrl"][int(pe[1])] as Vector3), ex])
 			_drag = {"handle": h, "before": _state(), "x": hx, "own": own, "press": mb.position,
 				"start": hx * (curves[h[0]]["ctrl"][h[1]] as Vector3), "moved": false, "multi": multi, "grow": grow}
-			return true
-		var tg := pick_tangent(mb.position)
-		if not tg.is_empty():
-			# (the part of an edge beside a manual vertex pressed: dragging it shapes the edge's bend into
-			# that vertex - this edge, this side, alone)
-			var c_t: Dictionary = curves[int(tg[0])]
-			var x_t := cx(c_t, own)
-			var kt: PackedVector3Array = c_t["ctrl"]
-			var tv: Vector3 = (c_t["tout"] if bool(tg[2]) else c_t["tin"])[int(tg[1])]
-			var hl: Vector3 = kt[int(tg[1])] + tv / 3.0 if bool(tg[2]) else kt[int(tg[1])] - tv / 3.0
-			_drag = {"tangent": tg, "before": _state(), "press": mb.position, "start": x_t * hl, "x": x_t, "moved": false, "what": "edge's bend at its vertex"}
-			layer.queue_redraw()
 			return true
 		var i := pick(mb.position)
 		if i >= 0:
@@ -455,7 +442,7 @@ func view_input(e: InputEvent) -> bool:
 		_drag = {}
 		ed.view.hint = ""
 		if d.get("moved", false):
-			_changed_async("Shape edge at vertex" if d.has("tangent") else ("Move edge vertex" if d.has("handle") else ("Move " + str(d.get("what", "curve")))), d["before"])
+			_changed_async("Move edge vertex" if d.has("handle") else ("Move " + str(d.get("what", "curve"))), d["before"])
 		elif d.has("surface"):
 			pick_patch(d["press"], not d.get("face", false))
 		elif int(d.get("grow", -1)) > 0:
@@ -1401,130 +1388,6 @@ func _drag_to(at: Vector2, stepped: bool) -> void:
 
 # --- manual vertices: an edge's bend into a vertex shaped by hand ----------------------------------
 
-## Whether any edge has a manual vertex (the hover check is skipped otherwise).
-func _has_manual() -> bool:
-	for c in curves:
-		if str(c.get("kind", "")) == "path" and (c.get("sharp", PackedByteArray()) as PackedByteArray).has(2):
-			return true
-	return false
-
-
-## The part of an edge beside a manual vertex under `at` (the half of the span nearest the vertex, within
-## PICK_PX on screen): [curve, vertex, leaving it (true) or arriving, the span's points (model space)] -
-## [] when none. Several edges meeting at one vertex: the one under the mouse.
-func pick_tangent(at: Vector2) -> Array:
-	var own := owner_xfs()
-	var gone := _solid_curve_ids()
-	gone.merge(_locked_ids())
-	var best := PICK_PX
-	var got := []
-	for ci in curves.size():
-		var c: Dictionary = curves[ci]
-		if str(c.get("kind", "")) != "path" or c.get("hidden", false) or gone.has(int(c.get("id", -1))):
-			continue
-		var sh: PackedByteArray = c.get("sharp", PackedByteArray())
-		if not sh.has(2):
-			continue
-		var k: PackedVector3Array = c["ctrl"]
-		var n := k.size()
-		var closed := bool(c.get("closed", false))
-		var x := cx(c, own)
-		var tin: PackedVector3Array = c.get("tin", PackedVector3Array())
-		var tout: PackedVector3Array = c.get("tout", PackedVector3Array())
-		for j in mini(n, sh.size()):
-			if sh[j] != 2:
-				continue
-			for leaving in [true, false]:
-				var a := j if leaving else j - 1
-				if not closed and (a < 0 or a >= n - 1):
-					continue
-				a = (a + n) % n
-				var sp := _path_span(k, sh, closed, tin, tout, a, 16)
-				var half := sp.slice(0, 9) if leaving else sp.slice(8)
-				for m in half.size() - 1:
-					var s0 := _screen(x * half[m])
-					var s1 := _screen(x * half[m + 1])
-					var d := Geometry2D.get_closest_point_to_segment(at, s0, s1).distance_to(at)
-					if d < best:
-						best = d
-						var model_pts := PackedVector3Array()
-						for q in sp:
-							model_pts.append(x * q)
-						got = [ci, j, leaving, model_pts]
-	return got
-
-
-## (dragging the part of an edge beside a manual vertex) its tangent there set so the edge's handle on
-## that side - a third of the way along it - follows the mouse.
-func _tangent_to(at: Vector2, stepped: bool) -> void:
-	var d := _drag_delta(at, stepped)
-	if d == Vector3.INF:
-		return
-	_drag["moved"] = true
-	_drag["delta"] = d
-	var tg: Array = _drag["tangent"]
-	var ci := int(tg[0])
-	var j := int(tg[1])
-	var c: Dictionary = curves[ci]
-	var x: Transform3D = _drag["x"]
-	var hl := x.affine_inverse() * ((_drag["start"] as Vector3) + d)
-	var v: Vector3 = (c["ctrl"] as PackedVector3Array)[j]
-	var key_ := "tout" if bool(tg[2]) else "tin"
-	var tv: PackedVector3Array = (c[key_] as PackedVector3Array).duplicate()
-	tv[j] = (hl - v) * 3.0 if bool(tg[2]) else (v - hl) * 3.0
-	c[key_] = tv
-	curves[ci] = c
-	refresh_solids()   # (a solid made of it follows)
-	layer.queue_redraw()
-
-
-## The part of the edge being shaped (or under the mouse, ready to be) glowing green: the span beside the
-## manual vertex, and its handle.
-func _draw_tangent_glow() -> void:
-	var tg: Array = []
-	if _drag.has("tangent"):
-		var t0: Array = _drag["tangent"]
-		var c: Dictionary = curves[int(t0[0])]
-		var k: PackedVector3Array = c["ctrl"]
-		var n := k.size()
-		var a := int(t0[1]) if bool(t0[2]) else (int(t0[1]) - 1 + n) % n
-		var x := cx(c, owner_xfs())
-		var sp := _path_span(k, c.get("sharp", PackedByteArray()), bool(c.get("closed", false)), c.get("tin", PackedVector3Array()), c.get("tout", PackedVector3Array()), a, 16)
-		var mp := PackedVector3Array()
-		for q in sp:
-			mp.append(x * q)
-		tg = [t0[0], t0[1], t0[2], mp]
-	elif has_meta("tan_hover"):
-		tg = get_meta("tan_hover")
-	if tg.is_empty() or int(tg[0]) >= curves.size():
-		return
-	var pts := PackedVector2Array()
-	for q in (tg[3] as PackedVector3Array):
-		var s2 := _screen(q)
-		if s2.x > -1e5:
-			pts.append(s2)
-	if pts.size() < 2:
-		return
-	var live := _drag.has("tangent")
-	var green := Color(0.3, 1.0, 0.45)
-	layer.draw_polyline(pts, Color(green, 0.22 if live else 0.14), 14.0, true)   # (the glow)
-	layer.draw_polyline(pts, Color(green, 0.45 if live else 0.3), 7.0, true)
-	layer.draw_polyline(pts, Color(green.lightened(0.4), 1.0 if live else 0.8), 2.5, true)
-	# its handle: from the vertex to a third of the way along
-	var c2: Dictionary = curves[int(tg[0])]
-	var x2 := cx(c2, owner_xfs())
-	var v: Vector3 = (c2["ctrl"] as PackedVector3Array)[int(tg[1])]
-	var tv: PackedVector3Array = c2.get("tout" if bool(tg[2]) else "tin", PackedVector3Array())
-	if int(tg[1]) < tv.size():
-		var hpt: Vector3 = v + tv[int(tg[1])] / 3.0 if bool(tg[2]) else v - tv[int(tg[1])] / 3.0
-		var sv := _screen(x2 * v)
-		var sh2 := _screen(x2 * hpt)
-		if sv.x > -1e5 and sh2.x > -1e5:
-			layer.draw_line(sv, sh2, Color(green, 0.9), 1.5, true)
-			layer.draw_circle(sh2, 5.0, Color(0, 0, 0, 0.6))
-			layer.draw_circle(sh2, 3.5, green.lightened(0.5))
-
-
 # --- the knife: a new edge cut across a solid's surface ---------------------------------------------
 
 const EditMeshK := preload("res://scripts/editor/mesh/edit_mesh.gd")
@@ -1563,61 +1426,144 @@ func knife_back() -> void:
 	layer.queue_redraw()
 
 
-## The knife's mouse: a click on the solid places a point (the first picks the solid); moving shows where
-## the next would go.
+## The knife's mouse (as the mesh's knife): a click on the object places a point (the first picks it) - snapped
+## as _knife_snap says (Ctrl: where it's clicked); moving shows what it would snap to and the cut to come;
+## right-click stops (Enter / Space cuts - key()).
 func _knife_input(e: InputEvent) -> bool:
 	var kn: Dictionary = get_meta("knife")
 	var mm := e as InputEventMouseMotion
 	if mm:
 		kn["mouse"] = mm.position
 		kn["snap"] = _knife_snap(mm.position, kn["part"]) if not mm.ctrl_pressed else {}
+		_knife_ghost(kn, mm.position)
 		layer.queue_redraw()
 		return false   # (the view still turns with the middle button)
 	var mb := e as InputEventMouseButton
 	if mb == null or not mb.pressed:
 		return mb != null and mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]
 	if mb.button_index == MOUSE_BUTTON_RIGHT:
-		knife_cut()
+		knife_stop()   # (as the mesh's knife: right-click stops - Enter or Space cuts)
 		return true
 	if mb.button_index != MOUSE_BUTTON_LEFT or mb.alt_pressed:
 		return false
-	var hit := _baked_hit(mb.position)
-	var sn: Dictionary = _knife_snap(mb.position, kn["part"]) if not mb.ctrl_pressed else {}
-	if not sn.is_empty():
-		hit = {"part": sn["part"], "world": sn["world"]}   # (on a vertex or an edge: exactly there)
-	if hit.is_empty():
-		ed._say("Knife: click on a solid's surface.")
+	var c := _knife_point(mb.position, kn["part"], not mb.ctrl_pressed)
+	if c.is_empty():
+		ed._say("Knife: click on an ECurve object's surface.")
 		return true
-	var p: MeshInstance3D = hit["part"]
+	var p: MeshInstance3D = c["part"]
 	if kn["part"] != null and kn["part"] != p:
-		ed._say("Knife: the cut stays on one solid (%s)." % (kn["part"] as Node).name)
+		ed._say("Knife: the cut stays on one object (%s)." % (kn["part"] as Node).name)
 		return true
 	kn["part"] = p
-	var inv := p.global_transform.affine_inverse()
-	(kn["clicks"] as Array).append({"pos": inv * (hit["world"] as Vector3), "eye": inv * ed.view.cam.global_position})
+	c.erase("part")
+	(kn["clicks"] as Array).append(c)
+	kn.erase("ghost")
 	if mb.double_click:
 		knife_cut()
 	layer.queue_redraw()
 	return true
 
 
-## Where the knife snaps near `at` (Blender's way): a vertex of the solid's edges within SNAP_PX first, else
-## the nearest point of one of its edges within SNAP_PX - only ones in sight (not behind the surface).
-## {part, world, screen, kind ("vertex" / "edge")} or {} - free. `part`: the knife's solid (null: the one
-## under the mouse).
-func _knife_snap(at: Vector2, part) -> Dictionary:
-	var p = part
+## Can the knife cut object `p`? An ECurve object made of edges, yes. One still made from its shapes (an extrude,
+## a revolve, a loft...) is never baked by it (the user's call): its mesh is made again from its shapes, so a cut
+## has nowhere to stay - said so (Bake solid, or Convert to mesh, first). False: not this one.
+func _knife_ready(p) -> bool:
 	if not (p is MeshInstance3D) or not is_instance_valid(p):
-		var h := _baked_hit(at)
-		p = h.get("part")
+		return false
+	var spec: Dictionary = (p as Node).get_meta("curve_solid", {})
+	if spec.is_empty():
+		return false
+	if str(spec.get("kind", "")) == "edges" and spec.has("mesh"):
+		return true
+	ed._say("Knife: %s is made from its shapes (a %s) - the knife cuts objects made of edges. Bake solid (or Convert to mesh) first to cut it." % [(p as Node).name, str(spec.get("kind", "solid"))])
+	return false
+
+
+## The knife's point under screen point `at` on object `part` (null: the one under it): {part, pos, eye (its
+## space), kind - "vertex" / "mid" / "edge" / "centre" / "face"} ({} - not on one). `snap`: as _knife_snap.
+func _knife_point(at: Vector2, part, snap := true) -> Dictionary:
+	var sn: Dictionary = _knife_snap(at, part) if snap else {}
+	var p = null
+	var w := Vector3.INF
+	var kind := "face"
+	if not sn.is_empty():
+		p = sn["part"]
+		w = sn["world"]
+		kind = sn["kind"]
+	else:
+		var hit := _baked_hit(at)
+		if hit.is_empty():
+			# (an ECurve object still made from its shapes under it: the knife refuses it, says why - never baked)
+			var q = _part_hit(at)
+			if q != null and (part == null or part == q) and _knife_ready(q):
+				hit = _baked_hit(at)
+		if hit.is_empty():
+			return {}
+		p = hit["part"]
+		w = hit["world"]
+	var inv := (p as MeshInstance3D).global_transform.affine_inverse()
+	var out := {"part": p, "pos": inv * w, "eye": inv * ed.view.cam.global_position, "kind": kind}
+	# (where on the mesh as it's shown: its triangle and the point's place in it - the cut made on the stored mesh
+	# there, the same triangle; shown, the object's edges moved since it was made, the two differ)
+	var tb := _shown_tri(p, out["pos"])
+	if not tb.is_empty():
+		out["tri"] = tb[0]
+		out["bary"] = tb[1]
+	return out
+
+
+## The shown mesh's triangle nearest `q` (the object's space) and `q`'s place in it (barycentric) - [] none.
+func _shown_tri(p: MeshInstance3D, q: Vector3) -> Array:
+	if p.mesh == null or p.mesh.get_surface_count() != 1:
+		return []
+	var a := p.mesh.surface_get_arrays(0)
+	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	if a[Mesh.ARRAY_INDEX] == null:
+		return []
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var best := INF
+	var bt := -1
+	var bq := Vector3.ZERO
+	for t in ix.size() / 3:
+		var cp := _closest_on_tri(q, vs[ix[t * 3]], vs[ix[t * 3 + 1]], vs[ix[t * 3 + 2]])
+		var d := cp.distance_to(q)
+		if d < best:
+			best = d
+			bt = t
+			bq = cp
+	if bt < 0:
+		return []
+	return [bt, Geometry3D.get_triangle_barycentric_coords(bq, vs[ix[bt * 3]], vs[ix[bt * 3 + 1]], vs[ix[bt * 3 + 2]])]
+
+
+## Where the knife snaps near `at` (as the mesh's knife): a vertex of the object's edges within SNAP_PX first,
+## else an edge's middle (within 0.6 of it), else the nearest point along one of its edges within SNAP_PX, else
+## the middle of the face under the mouse within SNAP_PX - only what's in sight. {part, world, screen, kind
+## ("vertex" / "mid" / "edge" / "centre"), lit (world points: the vertex, or the whole edge - drawn lit)} or {}.
+## `part`: the knife's object (null: the one under the mouse).
+func _knife_snap(at: Vector2, part) -> Dictionary:
+	var under := _baked_hit(at)
+	if not (part is MeshInstance3D) or not is_instance_valid(part):
+		if not under.is_empty():
+			part = under["part"]
+		else:
+			# (off the surface - a sheet's outer edge, half its reach beyond it: the edited objects' edges looked at)
+			for q in edit_parts() if ec_edit else [ed.part]:
+				if q is MeshInstance3D and is_instance_valid(q) and str(((q as Node).get_meta("curve_solid", {}) as Dictionary).get("kind", "")) == "edges":
+					var g := _knife_snap(at, q)
+					if not g.is_empty():
+						return g
+			return {}
+	var p = part
 	if not (p is MeshInstance3D) or not is_instance_valid(p):
 		return {}
 	var mx := _mx()
 	var own := owner_xfs()
-	var best_v := SNAP_PX
-	var best_e := SNAP_PX
-	var got_v := {}
-	var got_e := {}
+	var cam: Camera3D = ed.view.cam
+	# (every one within reach kept, nearest first - one behind the surface passed over for the next in sight)
+	var got_v := []
+	var got_m := []
+	var got_e := []
 	for id in spec_ids((p as Node).get_meta("curve_solid", {})):
 		var c := curve_by_id(int(id))
 		if c.is_empty() or c.get("hidden", false):
@@ -1626,41 +1572,90 @@ func _knife_snap(at: Vector2, part) -> Dictionary:
 		if str(c.get("kind", "")) in ["line", "spline", "path"]:
 			for q in (c["ctrl"] as PackedVector3Array):
 				var w: Vector3 = x * q
-				if ed.view.cam.is_position_behind(w):
+				if cam.is_position_behind(w):
 					continue
-				var sp: Vector2 = ed.view.cam.unproject_position(w)
+				var sp: Vector2 = cam.unproject_position(w)
 				var d := sp.distance_to(at)
-				if d < best_v:
-					best_v = d
-					got_v = {"part": p, "world": w, "screen": sp, "kind": "vertex"}
+				if d < SNAP_PX:
+					got_v.append([d, {"part": p, "world": w, "screen": sp, "kind": "vertex", "lit": PackedVector3Array([w])}])
 		var smp := sample(c)
 		if bool(c.get("closed", false)) and smp.size() > 1:
 			smp.append(smp[0])
-		for i in range(1, smp.size()):
-			var a: Vector3 = x * smp[i - 1]
-			var b: Vector3 = x * smp[i]
-			if ed.view.cam.is_position_behind(a) or ed.view.cam.is_position_behind(b):
+		var wl := PackedVector3Array()
+		for q in smp:
+			wl.append(x * q)
+		# (the edge's middle: half way along it)
+		if wl.size() >= 2 and not bool(c.get("closed", false)):
+			var total := 0.0
+			for i in range(1, wl.size()):
+				total += wl[i - 1].distance_to(wl[i])
+			var run := 0.0
+			for i in range(1, wl.size()):
+				var l := wl[i - 1].distance_to(wl[i])
+				if run + l >= total * 0.5:
+					var mid := wl[i - 1].lerp(wl[i], (total * 0.5 - run) / maxf(l, 1e-9))
+					if not cam.is_position_behind(mid):
+						var sm := cam.unproject_position(mid)
+						var dm := sm.distance_to(at)
+						if dm < SNAP_PX * 0.6:
+							got_m.append([dm, {"part": p, "world": mid, "screen": sm, "kind": "mid", "lit": wl}])
+					break
+				run += l
+		for i in range(1, wl.size()):
+			var a: Vector3 = wl[i - 1]
+			var b: Vector3 = wl[i]
+			if cam.is_position_behind(a) or cam.is_position_behind(b):
 				continue
-			var sa: Vector2 = ed.view.cam.unproject_position(a)
-			var sb: Vector2 = ed.view.cam.unproject_position(b)
+			var sa: Vector2 = cam.unproject_position(a)
+			var sb: Vector2 = cam.unproject_position(b)
 			var cp := Geometry2D.get_closest_point_to_segment(at, sa, sb)
 			var d := cp.distance_to(at)
-			if d < best_e:
+			if d < SNAP_PX:
 				# (the point of the edge nearest the mouse's line of sight - in 3D: a blend made on the screen
 				# is off in perspective)
-				var ro: Vector3 = ed.view.cam.project_ray_origin(cp)
-				var rd: Vector3 = ed.view.cam.project_ray_normal(cp)
+				var ro: Vector3 = cam.project_ray_origin(cp)
+				var rd: Vector3 = cam.project_ray_normal(cp)
 				var cl := Geometry3D.get_closest_points_between_segments(ro, ro + rd * 1e5, a, b)
-				best_e = d
-				got_e = {"part": p, "world": cl[1], "screen": ed.view.cam.unproject_position(cl[1]), "kind": "edge"}
-	for g in [got_v, got_e]:
-		if g.is_empty():
-			continue
-		# (in sight: nothing of the solids nearer the camera along its line)
-		var hit := _baked_hit(g["screen"])
-		var cam: Vector3 = ed.view.cam.global_position
-		if hit.is_empty() or (hit["world"] as Vector3).distance_to(cam) >= (g["world"] as Vector3).distance_to(cam) - _snap_slack(g["world"]):
-			return g
+				got_e.append([d, {"part": p, "world": cl[1], "screen": cam.unproject_position(cl[1]), "kind": "edge", "lit": wl}])
+	for cands: Array in [got_v, got_m, got_e]:
+		cands.sort_custom(func(x, y): return x[0] < y[0])
+		for k in mini(cands.size(), 8):
+			var g: Dictionary = cands[k][1]
+			# (in sight: nothing of the objects nearer the camera along its line)
+			var hit := _baked_hit(g["screen"])
+			if hit.is_empty() or (hit["world"] as Vector3).distance_to(cam.global_position) >= (g["world"] as Vector3).distance_to(cam.global_position) - _snap_slack(g["world"]):
+				return g
+	# (the middle of the face under the mouse)
+	if not under.is_empty() and under["part"] == p and int(under.get("tri", -1)) >= 0:
+		var spec: Dictionary = (p as Node).get_meta("curve_solid", {})
+		var fs: Dictionary = _faces_of(spec)
+		var face: PackedInt32Array = fs["face"]
+		var tri := int(under["tri"])
+		if tri < face.size():
+			if not fs.has("centres"):
+				fs["centres"] = {}
+			var f := face[tri]
+			if not (fs["centres"] as Dictionary).has(f):
+				var v: PackedVector3Array = fs["v"]
+				var t: PackedInt32Array = fs["t"]
+				var sum := Vector3.ZERO
+				var area := 0.0
+				for k in face.size():
+					if face[k] == f:
+						var A := v[t[k * 3]]
+						var B := v[t[k * 3 + 1]]
+						var C := v[t[k * 3 + 2]]
+						var ar := (B - A).cross(C - A).length() * 0.5
+						sum += (A + B + C) / 3.0 * ar
+						area += ar
+				fs["centres"][f] = sum / maxf(area, 1e-12)
+			var cw: Vector3 = (p as MeshInstance3D).global_transform * (fs["centres"][f] as Vector3)
+			if not cam.is_position_behind(cw):
+				var cs := cam.unproject_position(cw)
+				if cs.distance_to(at) < SNAP_PX:
+					var on := _baked_hit(cs)   # (onto the surface: a curved face's middle lies off it)
+					if not on.is_empty() and on["part"] == p:
+						return {"part": p, "world": on["world"], "screen": cam.unproject_position(on["world"]), "kind": "centre", "lit": PackedVector3Array()}
 	return {}
 
 
@@ -1670,36 +1665,284 @@ func _snap_slack(w: Vector3) -> float:
 	return maxf(w.distance_to(ed.view.cam.global_position) * 0.01, 1e-4)
 
 
-## The cut's path drawn: its points, the lines between them, and on to the mouse.
+## The object's mesh for walking the knife's cut over (EditMesh, its TriangleMesh, a tolerance) - made once
+## a mesh (kept on the knife).
+func _knife_mesh(kn: Dictionary, p: MeshInstance3D) -> Array:
+	var spec: Dictionary = p.get_meta("curve_solid", {})
+	if not spec.has("mesh") or p.mesh == null or p.mesh.get_surface_count() != 1:
+		return []
+	var km: Array = kn.get("km", [])
+	if not km.is_empty() and is_same(km[3], p.mesh):
+		return km
+	# (the mesh as it's shown - the cut to come drawn where it'll be seen)
+	var sa := p.mesh.surface_get_arrays(0)
+	if sa[Mesh.ARRAY_INDEX] == null:
+		return []
+	var v: PackedVector3Array = sa[Mesh.ARRAY_VERTEX]
+	var t: PackedInt32Array = sa[Mesh.ARRAY_INDEX]
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_INDEX] = t
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	EditMeshK._keep_faces(am, [PackedInt32Array(range(t.size() / 3))])
+	var em = EditMeshK.from_mesh(am)
+	km = [em, em.triangle_mesh(), em.aabb().size.length() * 0.002, p.mesh, null]
+	kn["km"] = km
+	return km
+
+
+## The cut from click `c0` to `c1` ({pos, eye} in the object's space) over its surface, as knife_cut makes it:
+## the points it runs through (its own space); a straight line if it can't follow the surface there.
+func _knife_walk(kn: Dictionary, p: MeshInstance3D, c0: Dictionary, c1: Dictionary) -> PackedVector3Array:
+	var km := _knife_mesh(kn, p)
+	var straight := PackedVector3Array([c0["pos"], c1["pos"]])
+	if km.is_empty():
+		return straight
+	var em = km[0]
+	var tm: TriangleMesh = km[1]
+	var tol: float = km[2]
+	var ns := []
+	for c in [c0, c1]:
+		var nd := _knife_node_at(em, tm, c["pos"], c["eye"], tol)
+		if nd.is_empty():
+			return straight
+		ns.append(nd)
+	var eye0: Vector3 = c0["eye"]
+	var n := ((ns[0]["pos"] as Vector3) - eye0).cross((ns[1]["pos"] as Vector3) - eye0)
+	if n.length_squared() < 1e-20:
+		n = ((ns[1]["pos"] as Vector3) - (ns[0]["pos"] as Vector3)).cross(Vector3.UP)
+	var w: Dictionary = em.knife_walk(ns[0], ns[1], n, (ns[0]["pos"] as Vector3) - eye0)
+	if w.is_empty():
+		return straight
+	var out := PackedVector3Array()
+	for x: Dictionary in w["nodes"]:
+		out.append(x["pos"])
+	return out
+
+
+## The knife's node on the mesh `em`'s run of points along one of the object's edges (`chain_pts`: those points by
+## place - their edges) nearest `pos`, within `reach`: its point, or the spot on the mesh edge between two of them.
+## {} - none that near.
+func _node_on_edges(em, pos: Vector3, chain_pts: Dictionary, reach: float, EN: GDScript) -> Dictionary:
+	var best := reach
+	var be := -1
+	var bt := 0.0
+	for e in em.edge_count():
+		var a: int = em.edges[e * 2]
+		var b: int = em.edges[e * 2 + 1]
+		var ka: Vector3i = EN.key(em.points[a])
+		var kb: Vector3i = EN.key(em.points[b])
+		if not chain_pts.has(ka) or not chain_pts.has(kb):
+			continue
+		var shared := false
+		for ci in chain_pts[ka]:
+			if (chain_pts[kb] as Dictionary).has(ci):
+				shared = true
+				break
+		if not shared:
+			continue
+		var pa: Vector3 = em.points[a]
+		var pb: Vector3 = em.points[b]
+		var cp := Geometry3D.get_closest_point_to_segment(pos, pa, pb)
+		var d := cp.distance_to(pos)
+		if d < best:
+			best = d
+			be = e
+			bt = pa.distance_to(cp) / maxf(pa.distance_to(pb), 1e-12)
+	if be < 0:
+		return {}
+	return em.node_on_edge(be, bt)
+
+
+## The knife's node for a point placed at `pos` (seen from `eye`) on mesh `em`: where the line of sight meets its
+## surface - or, missing it (a point right on a sheet's outer edge: the ray grazes past), the nearest spot of its
+## triangles to `pos`, within a hundredth of its size. {} - not on it.
+func _knife_node_at(em, tm: TriangleMesh, pos: Vector3, eye: Vector3, tol: float) -> Dictionary:
+	var dir := (pos - eye).normalized()
+	var hit := tm.intersect_ray(eye, dir)
+	if hit.is_empty():
+		hit = tm.intersect_ray(pos - dir * tol * 10.0, dir)
+	if not hit.is_empty() and (hit["position"] as Vector3).distance_to(pos) < tol * 5.0:
+		return em.knife_node(int(hit["face_index"]), hit["position"], -1, tol)
+	var best := INF
+	var bt := -1
+	var bp := Vector3.ZERO
+	for t in em.tri_count():
+		var a: Vector3 = em.points[em.tris[t * 3]]
+		var b: Vector3 = em.points[em.tris[t * 3 + 1]]
+		var c: Vector3 = em.points[em.tris[t * 3 + 2]]
+		var q := _closest_on_tri(pos, a, b, c)
+		var d := q.distance_to(pos)
+		if d < best:
+			best = d
+			bt = t
+			bp = q
+	if bt < 0 or best > maxf(tol * 5.0, em.aabb().size.length() * 0.05):   # (an edge drawn a little off its mesh between its points: still on it)
+		return em.knife_node(int(hit["face_index"]), hit["position"], -1, tol) if not hit.is_empty() else {}
+	return em.knife_node(bt, bp, -1, tol)
+
+
+## The point of triangle a b c nearest `p`.
+static func _closest_on_tri(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> Vector3:
+	var n := (b - a).cross(c - a)
+	if n.length_squared() < 1e-24:
+		return Geometry3D.get_closest_point_to_segment(p, a, b)
+	n = n.normalized()
+	var q := p - n * (p - a).dot(n)
+	var bc := Geometry3D.get_triangle_barycentric_coords(q, a, b, c)
+	if bc.x >= 0.0 and bc.y >= 0.0 and bc.z >= 0.0:
+		return q
+	var best := Geometry3D.get_closest_point_to_segment(p, a, b)
+	for s in [[b, c], [c, a]]:
+		var r := Geometry3D.get_closest_point_to_segment(p, s[0], s[1])
+		if r.distance_to(p) < best.distance_to(p):
+			best = r
+	return best
+
+
+## The cut to come (dashed): from the last point placed to where the mouse at `at` would place the next.
+func _knife_ghost(kn: Dictionary, at: Vector2) -> void:
+	kn.erase("ghost")
+	var p = kn["part"]
+	var cl: Array = kn["clicks"]
+	if not (p is MeshInstance3D) or not is_instance_valid(p) or cl.is_empty():
+		return
+	var c := _knife_point(at, p, not Input.is_key_pressed(KEY_CTRL))
+	if c.is_empty() or c["part"] != p:
+		return
+	kn["ghost"] = _knife_walk(kn, p, cl[cl.size() - 1], c)
+
+
+## The knife drawn as the mesh's knife draws it: what the mouse would snap to lit (the vertex, or the whole
+## edge); the placed cut over the surface (solid), on to the mouse's point (dashed, over the surface); a tick
+## where it crosses each of the object's edges; each point marked by what it's on (a square on a vertex, a
+## diamond on an edge, a dot on a face, a ring round a face's centre).
+const KNIFE_COL := Color(0.35, 1.0, 0.8)
+const KNIFE_HL := Color(1.0, 0.85, 0.25)
+
 func _draw_knife() -> void:
 	if not has_meta("knife"):
 		return
 	var kn: Dictionary = get_meta("knife")
-	var p = kn["part"]
-	var pts := PackedVector2Array()
-	if p is MeshInstance3D and is_instance_valid(p):
-		var m := _mx().affine_inverse() * (p as MeshInstance3D).global_transform
-		for c in kn["clicks"]:
-			pts.append(_screen(m * (c["pos"] as Vector3)))
+	var cam: Camera3D = ed.view.cam
+	var on_screen := func(ws: PackedVector3Array) -> PackedVector2Array:
+		var o := PackedVector2Array()
+		for w in ws:
+			if cam.is_position_behind(w):
+				return PackedVector2Array()
+			o.append(_screen(_mx().affine_inverse() * w))
+		return o
 	var sn: Dictionary = kn.get("snap", {})
-	if kn.has("mouse"):
-		pts.append(sn["screen"] if not sn.is_empty() else kn["mouse"])
-	var col := Color(1.0, 0.85, 0.3)
+	var lit: PackedVector2Array = on_screen.call(sn.get("lit", PackedVector3Array()))
+	if lit.size() >= 2:
+		layer.draw_polyline(lit, Color(0, 0, 0, 0.6), 7.0, true)
+		layer.draw_polyline(lit, KNIFE_HL, 4.0, true)
+	elif lit.size() == 1:
+		layer.draw_circle(lit[0], 9.0, Color(0, 0, 0, 0.6))
+		layer.draw_circle(lit[0], 7.0, KNIFE_HL)
+	var p = kn["part"]
+	var cl: Array = kn["clicks"]
+	var marks := PackedVector2Array()
+	var kinds := []
+	var solid := PackedVector2Array()
+	var ghost := PackedVector2Array()
+	if p is MeshInstance3D and is_instance_valid(p):
+		var g := (p as MeshInstance3D).global_transform
+		if int(kn.get("path_n", -1)) != cl.size():
+			var path := PackedVector3Array()
+			for i in cl.size() - 1:
+				for q in _knife_walk(kn, p, cl[i], cl[i + 1]):
+					if path.is_empty() or not path[path.size() - 1].is_equal_approx(q):
+						path.append(q)
+			kn["path"] = path
+			kn["path_n"] = cl.size()
+		var wp := PackedVector3Array()
+		for q in kn.get("path", PackedVector3Array()):
+			wp.append(g * q)
+		solid = on_screen.call(wp)
+		var wg := PackedVector3Array()
+		for q in kn.get("ghost", PackedVector3Array()):
+			wg.append(g * q)
+		ghost = on_screen.call(wg)
+		for c in cl:
+			var w := g * (c["pos"] as Vector3)
+			if not cam.is_position_behind(w):
+				marks.append(_screen(_mx().affine_inverse() * w))
+				kinds.append(str(c.get("kind", "face")))
+	var nxt := Vector2(-1, -1)
 	if not sn.is_empty():
-		# (snapped: a square on a vertex, a ring on an edge - as Blender's knife shows it)
-		var sp: Vector2 = sn["screen"]
-		if str(sn["kind"]) == "vertex":
-			layer.draw_rect(Rect2(sp - Vector2(7, 7), Vector2(14, 14)), Color(0, 0, 0, 0.6), false, 4.0)
-			layer.draw_rect(Rect2(sp - Vector2(7, 7), Vector2(14, 14)), PICKED_PT_COL, false, 2.0)
-		else:
-			layer.draw_arc(sp, 8.0, 0.0, TAU, 24, Color(0, 0, 0, 0.6), 4.0, true)
-			layer.draw_arc(sp, 8.0, 0.0, TAU, 24, PICKED_PT_COL, 2.0, true)
-	if pts.size() >= 2:
-		layer.draw_polyline(pts, Color(0, 0, 0, 0.6), 4.0, true)
-		layer.draw_polyline(pts, col, 2.0, true)
-	for i in pts.size() - (1 if kn.has("mouse") else 0):
-		layer.draw_circle(pts[i], 5.0, Color(0, 0, 0, 0.6))
-		layer.draw_circle(pts[i], 3.5, col)
+		nxt = sn["screen"]
+	elif kn.has("mouse"):
+		nxt = kn["mouse"]
+	if ghost.size() < 2 and not marks.is_empty() and nxt.x >= 0.0:
+		ghost = PackedVector2Array([marks[marks.size() - 1], nxt])
+	if solid.size() >= 2:
+		layer.draw_polyline(solid, Color(0, 0, 0, 0.6), 4.0, true)
+		layer.draw_polyline(solid, KNIFE_COL, 2.0, true)
+	if ghost.size() >= 2:
+		var run := 0.0   # (the dashes carry on round its bends)
+		for i in ghost.size() - 1:
+			var a := ghost[i]
+			var l := a.distance_to(ghost[i + 1])
+			var d := (ghost[i + 1] - a) / maxf(l, 1e-3)
+			var t := 0.0
+			while t < l:
+				var ph := fmod(run + t, 13.0)
+				var e := minf(t + (8.0 - ph if ph < 8.0 else 13.0 - ph), l)
+				if ph < 8.0:
+					layer.draw_line(a + d * t, a + d * e, Color(0, 0, 0, 0.5), 3.5, true)
+					layer.draw_line(a + d * t, a + d * e, Color(KNIFE_COL, 0.95), 1.6, true)
+				t = e if e > t else t + 0.5
+			run += l
+	# (a tick where the cut crosses one of the object's edges: solid on the placed cut, light on the coming one)
+	if p is MeshInstance3D and is_instance_valid(p):
+		var edges := []
+		var own := owner_xfs()
+		for id in spec_ids((p as Node).get_meta("curve_solid", {})):
+			var c := curve_by_id(int(id))
+			if c.is_empty() or c.get("hidden", false):
+				continue
+			var x := _mx() * cx(c, own)
+			var smp := sample(c)
+			if bool(c.get("closed", false)) and smp.size() > 1:
+				smp.append(smp[0])
+			var ws := PackedVector3Array()
+			for q in smp:
+				ws.append(x * q)
+			var ss: PackedVector2Array = on_screen.call(ws)
+			if ss.size() >= 2:
+				edges.append(ss)
+		for q in [[solid, KNIFE_COL], [ghost, Color(1, 1, 1, 0.9)]]:
+			var line: PackedVector2Array = q[0]
+			for i in line.size() - 1:
+				for es: PackedVector2Array in edges:
+					for j in es.size() - 1:
+						var hit = Geometry2D.segment_intersects_segment(line[i], line[i + 1], es[j], es[j + 1])
+						if hit != null and (hit as Vector2).distance_to(line[0]) > 4.0 and (hit as Vector2).distance_to(line[line.size() - 1]) > 4.0:
+							layer.draw_circle(hit, 3.0, Color(0, 0, 0, 0.6))
+							layer.draw_circle(hit, 2.0, q[1])
+	if nxt.x >= 0.0:
+		marks.append(nxt)
+		kinds.append(str(sn.get("kind", "face")) if not sn.is_empty() else "face")
+	for i in marks.size():
+		var c: Vector2 = marks[i]
+		var col := KNIFE_COL if i < cl.size() else Color(1, 1, 1, 0.9)
+		match kinds[i]:
+			"vertex":
+				layer.draw_rect(Rect2(c - Vector2(4.5, 4.5), Vector2(9, 9)), Color(0, 0, 0, 0.6))
+				layer.draw_rect(Rect2(c - Vector2(3.5, 3.5), Vector2(7, 7)), col)
+			"edge", "mid":
+				layer.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -6), c + Vector2(6, 0), c + Vector2(0, 6), c + Vector2(-6, 0)]), Color(0, 0, 0, 0.6))
+				layer.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -4.5), c + Vector2(4.5, 0), c + Vector2(0, 4.5), c + Vector2(-4.5, 0)]), col)
+			"centre":
+				layer.draw_arc(c, 7.0, 0.0, TAU, 20, Color(0, 0, 0, 0.6), 3.5, true)
+				layer.draw_arc(c, 7.0, 0.0, TAU, 20, col, 1.6, true)
+				layer.draw_circle(c, 2.5, col)
+			_:
+				layer.draw_circle(c, 4.5, Color(0, 0, 0, 0.6))
+				layer.draw_circle(c, 3.2, col)
 
 
 ## The cut made: the solid's mesh cut along the path (EditMesh's knife: across each face it crosses, the
@@ -1715,6 +1958,8 @@ func knife_cut() -> void:
 	var before := _state()
 	var res := knife_apply_to(p, clicks, false)
 	if res.has("error"):
+		remove_meta("knife")   # (as Blender's: Enter ends the knife, cut or not)
+		layer.queue_redraw()
 		ed._say("Knife: %s - nothing cut." % res["error"])
 		return
 	remove_meta("knife")
@@ -1763,6 +2008,21 @@ func knife_apply_to(p: MeshInstance3D, clicks: Array, redraw := true) -> Diction
 	for i in range(0, flat.size(), 3):
 		v.append(Vector3(flat[i], flat[i + 1], flat[i + 2]))
 	var t := PackedInt32Array(spec["mesh"]["t"])
+	# (cut where it's seen: its edges moved since it was made, the mesh shown is bent from the stored one -
+	# the stored one made the one shown (the same triangles, corner by corner), its edges as they are now)
+	var rebased := false
+	if p.mesh != null and p.mesh.get_surface_count() == 1:
+		var sa := p.mesh.surface_get_arrays(0)
+		var six = sa[Mesh.ARRAY_INDEX]
+		if six != null and (six as PackedInt32Array).size() == t.size():
+			var svs: PackedVector3Array = sa[Mesh.ARRAY_VERTEX]
+			var moved := false
+			for i in t.size():
+				var q: Vector3 = svs[(six as PackedInt32Array)[i]]
+				if not v[t[i]].is_equal_approx(q):
+					moved = true
+					v[t[i]] = q
+			rebased = moved
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = v
@@ -1775,18 +2035,34 @@ func knife_apply_to(p: MeshInstance3D, clicks: Array, redraw := true) -> Diction
 	var em = EditMeshK.from_mesh(am)
 	var tm: TriangleMesh = em.triangle_mesh()
 	var tol: float = em.aabb().size.length() * 0.002
+	# (the mesh's points on its edges, by place: a click snapped onto an edge put on the mesh's run along it)
+	var chain_pts := {}
+	for e in spec.get("fv", []):
+		var kq0: Vector3i = EN.key(v[int(e[0])])
+		if not chain_pts.has(kq0):
+			chain_pts[kq0] = {}
+		chain_pts[kq0][int(e[1])] = true
 	# each click: where it is on the surface (a ray from where it was seen), a node of the cut
 	var nodes := []
 	for c in clicks:
 		var eye: Vector3 = c["eye"]
 		var pos: Vector3 = c["pos"]
-		var dir := (pos - eye).normalized()
-		var hit := tm.intersect_ray(eye, dir)
-		if hit.is_empty():
-			hit = tm.intersect_ray(pos - dir * tol * 10.0, dir)
-		if hit.is_empty():
+		if c.has("tri") and int(c["tri"]) < t.size() / 3:
+			# (placed on the mesh as shown: the same triangle of the stored one, the same place in it)
+			var ti := int(c["tri"])
+			var bc: Vector3 = c["bary"]
+			pos = v[t[ti * 3]] * bc.x + v[t[ti * 3 + 1]] * bc.y + v[t[ti * 3 + 2]] * bc.z
+			eye = pos + ((c["eye"] as Vector3) - (c["pos"] as Vector3))
+		var nd := {}
+		if str(c.get("kind", "")) in ["vertex", "mid", "edge"] or not c.has("kind"):
+			# (snapped onto an edge - or placed by hand right on one: on the mesh's run of points along it, not
+			# wherever a ray grazing a sloped border happens to land just inside it)
+			nd = _node_on_edges(em, pos, chain_pts, tol * 3.0 if not c.has("kind") else maxf(tol * 3.0, em.aabb().size.length() * 0.03), EN)
+		if nd.is_empty():
+			nd = _knife_node_at(em, tm, pos, eye, tol)
+		if nd.is_empty():
 			return {"error": "a point isn't on the solid"}
-		nodes.append([em.knife_node(int(hit["face_index"]), hit["position"], -1, tol), eye])
+		nodes.append([nd, eye])
 	# (walked over the surface from each point to the next; where it can't be - a gap between a solid's
 	# pieces - the cut ends there and a new one starts: each run its own edge)
 	var runs := []
@@ -1916,13 +2192,63 @@ func knife_apply_to(p: MeshInstance3D, clicks: Array, redraw := true) -> Diction
 	# the new edges: a curve through each cut, its vertices the cut's points
 	var sp: Dictionary = spec.duplicate(true)
 	var c0: Dictionary = sp.get("c0", {})
+	if rebased:
+		for id in sp.get("ids", []):
+			var lc := curve_by_id(int(id))
+			if not lc.is_empty():
+				c0[str(int(id))] = to_json([lc])[0]   # (its edges as they are now: the mesh stored as it's shown)
 	var made := []
 	var n_pts := 0
+	# (a cut crossing one of its edges: cut in two there - each piece its own edge, the crossing a corner they and
+	# the halves of the one crossed share)
+	var on_edges := []   # (its edges' curves, sampled - as stored)
+	for id in sp.get("ids", []):
+		if c0.has(str(int(id))):
+			on_edges.append(sample(from_json([c0[str(int(id))]])[0]))
+	var pieces := []
+	for pts0: PackedVector3Array in paths:
+		# (each point's distance from the nearest edge; a crossing: the nearest point of a run of near ones)
+		var dist := PackedFloat32Array()
+		for j in pts0.size():
+			var bd := INF
+			for smp: PackedVector3Array in on_edges:
+				for i in range(1, smp.size()):
+					bd = minf(bd, Geometry3D.get_closest_point_to_segment(pts0[j], smp[i - 1], smp[i]).distance_to(pts0[j]))
+			dist.append(bd)
+		var cur := PackedVector3Array()
+		var j := 0
+		while j < pts0.size():
+			cur.append(pts0[j])
+			if j > 0 and j < pts0.size() - 1 and dist[j] < tol * 2.0:
+				var k2 := j
+				while k2 + 1 < pts0.size() - 1 and dist[k2 + 1] < tol * 2.0:
+					k2 += 1
+				var best := j
+				for m in range(j, k2 + 1):
+					if dist[m] < dist[best]:
+						best = m
+				for m in range(j + 1, best + 1):
+					cur.append(pts0[m])
+				pieces.append(cur)
+				cur = PackedVector3Array([pts0[best]])
+				j = k2 + 1
+				continue
+			j += 1
+		if cur.size() >= 2:
+			pieces.append(cur)
+	paths = pieces
 	for pts: PackedVector3Array in paths:
 		var closed := pts.size() > 3 and pts[0].distance_to(pts[pts.size() - 1]) < tol
 		if closed:
 			pts.remove_at(pts.size() - 1)
-		var c := _fresh(EN.chain_curve(pts, closed, {}).duplicate(true))
+		# (one curve from end to end - no vertices along it: a line, or a bend shaped by its ends' handles; one
+		# that bends too much for that keeps the points it needs)
+		var c2: Dictionary = {}
+		if not closed:
+			c2 = EN.two_point_curve(pts, 0.03)
+			if c2.is_empty():
+				c2 = EN.two_point_curve(pts, 1.0)   # (one span all the same - no vertices along it)
+		var c := _fresh((c2 if not c2.is_empty() else EN.chain_curve(pts, closed, {})).duplicate(true))
 		c["name"] = "%s cut %d" % [p.name, (sp.get("ids", []) as Array).size() + 1]
 		var ci: int = (sp.get("chains", []) as Array).size()
 		var ts: PackedFloat32Array = EN.params(pts, c)
@@ -1938,6 +2264,15 @@ func knife_apply_to(p: MeshInstance3D, clicks: Array, redraw := true) -> Diction
 		c0[str(int(c["id"]))] = to_json([c])[0]
 		made.append(c)
 		n_pts += pts.size()
+	# (each end of a cut on another edge, between its corners: that edge split there in two - the cut's end a
+	# corner the three edges share, no edge running past a vertex of another)
+	var split_made := []
+	for pts: PackedVector3Array in paths:
+		if pts.size() < 2 or pts[0].distance_to(pts[pts.size() - 1]) < tol:
+			continue
+		for X: Vector3 in [pts[0], pts[pts.size() - 1]]:
+			var sm := _split_edge_at(sp, c0, fv, nv, key_of, X, tol, made)
+			split_made.append_array(sm)
 	sp["c0"] = c0
 	var flat2 := []
 	flat2.resize(nv.size() * 3)
@@ -1953,16 +2288,144 @@ func knife_apply_to(p: MeshInstance3D, clicks: Array, redraw := true) -> Diction
 	_edge_bases().erase(int(spec.get("net", 0)))
 	sp["net"] = int(Time.get_ticks_usec() % 2000000000)
 	curves.append_array(made)
+	curves.append_array(split_made)
+	# (soft by default: at every corner the cut made - where it ends on an edge it split, where it crosses
+	# another - the edges carrying on through it run on smoothly; Sharp vertex there if a corner is meant)
+	var corners := {}
+	for c in made + split_made:
+		var k: PackedVector3Array = c["ctrl"]
+		for q in [k[0], k[k.size() - 1]]:
+			corners[str((q * 1000.0).round())] = q
+	for key in corners:
+		smooth_through(corners[key])
 	p.set_meta("curve_solid", sp)
 	p.remove_meta("curve_solid_key")
 	p.remove_meta("settled_key")
 	p.remove_meta("hit_tm")
 	if redraw:
 		refresh_solids()
-	var new_ci := []
-	for k in made.size():
-		new_ci.append((sp["chains"] as Array).size() - made.size() + k)
+	var new_ci := []   # (the new edges' places among its edges - the cuts', and the halves of those they split)
+	var new_ids := {}
+	for c in made + split_made:
+		new_ids[int(c["id"])] = true
+	for k in (sp["chains"] as Array).size():
+		if new_ids.has(int(sp["chains"][k]["id"])):
+			new_ci.append(k)
 	return {"n": n_pts, "id": int(made[0]["id"]), "edges": made.size(), "chains": new_ci}
+
+
+## Edge-made solid spec `sp` (its c0 curves, its `fv` vertex-on-edge list, its welded points `nv` / `key_of`): the
+## open edge that `X` (a point of the mesh) lies on between its corners split there into two edges - each fitted
+## to its points (from corner to corner, as few vertices as can be), the vertices along it given to the half they
+## are on. Returns the two new curves ([] - X is a corner already, or on no edge). `cuts`: the new cut curves
+## (not split).
+func _split_edge_at(sp: Dictionary, c0: Dictionary, fv: Array, nv: PackedVector3Array, key_of: Dictionary, X: Vector3, tol: float, cuts: Array) -> Array:
+	var EN: GDScript = load("res://scripts/editor/mesh/edge_net.gd")
+	var kq: Vector3i = EN.key(X)
+	if not key_of.has(kq):
+		return []
+	var xi: int = key_of[kq]
+	var cut_ids := {}
+	for c in cuts:
+		cut_ids[int(c["id"])] = true
+	var chains: Array = sp["chains"]
+	var best := -1
+	var lo := Vector3.INF
+	var hi := -Vector3.INF
+	for q in nv:
+		lo = lo.min(q)
+		hi = hi.max(q)
+	var bd := maxf(tol * 3.0, (hi - lo).length() * 0.03)   # (the border between an edge's vertices can sit a little off it)
+	for ci in chains.size():
+		var id := int(chains[ci]["id"])
+		if cut_ids.has(id) or bool(chains[ci].get("closed", false)) or not c0.has(str(id)):
+			continue
+		var cc: Dictionary = from_json([c0[str(id)]])[0]
+		var k: PackedVector3Array = cc["ctrl"]
+		if k[0].distance_to(X) < tol or k[k.size() - 1].distance_to(X) < tol:
+			return []   # (on a corner already)
+		var smp := sample(cc)
+		for i in range(1, smp.size()):
+			var d := Geometry3D.get_closest_point_to_segment(X, smp[i - 1], smp[i]).distance_to(X)
+			if d < bd:
+				bd = d
+				best = ci
+	if best < 0:
+		return []
+	var old_id := int(chains[best]["id"])
+	var cc0: Dictionary = from_json([c0[str(old_id)]])[0]
+	var smp0 := sample(cc0)
+	var along := func(q: Vector3) -> float:   # (how far along the edge a point is - by its nearest spot on it)
+		var run := 0.0
+		var bs := 0.0
+		var bdd := INF
+		for i in range(1, smp0.size()):
+			var cp := Geometry3D.get_closest_point_to_segment(q, smp0[i - 1], smp0[i])
+			var d := cp.distance_to(q)
+			if d < bdd:
+				bdd = d
+				bs = run + smp0[i - 1].distance_to(cp)
+			run += smp0[i - 1].distance_to(smp0[i])
+		return bs
+	var mine := []   # [along, vertex]
+	var rest := []
+	for e in fv:
+		if int(e[1]) == best:
+			mine.append([along.call(nv[int(e[0])]), int(e[0])])
+		else:
+			rest.append(e)
+	var sx: float = along.call(X)
+	var has_x := false
+	for m in mine:
+		if int(m[1]) == xi:
+			has_x = true
+	if not has_x:
+		mine.append([sx, xi])
+	mine.sort_custom(func(a, b): return a[0] < b[0])
+	var pa := PackedVector3Array()
+	var va := []
+	var pb := PackedVector3Array()
+	var vb := []
+	for m in mine:
+		if float(m[0]) <= sx + 1e-9:
+			pa.append(nv[int(m[1])])
+			va.append(int(m[1]))
+		if float(m[0]) >= sx - 1e-9:
+			pb.append(nv[int(m[1])])
+			vb.append(int(m[1]))
+	if pa.size() < 2 or pb.size() < 2:
+		return []
+	var out := []
+	var nc := chains.size()
+	for half in 2:
+		var pts: PackedVector3Array = pa if half == 0 else pb
+		var vs: Array = va if half == 0 else vb
+		# (a part of one span: one span itself, from its corner to the split - no vertices along it, whatever the
+		# little bend the mesh's border has there)
+		var one := (cc0["ctrl"] as PackedVector3Array).size() == 2
+		var fit: Dictionary = EN.two_point_curve(pts, 1.0 if one else 0.01)
+		var c := _fresh((fit if not fit.is_empty() else EN.chain_curve(pts, false, {})).duplicate(true))
+		c["name"] = "%s %s" % [str(cc0.get("name", "Edge")), "a" if half == 0 else "b"]
+		var ts: PackedFloat32Array = EN.params(pts, c)
+		var ci2 := best if half == 0 else nc
+		for j in vs.size():
+			rest.append([int(vs[j]), ci2, ts[j]])
+		if half == 0:
+			chains[best] = {"id": int(c["id"]), "closed": false}
+		else:
+			chains.append({"id": int(c["id"]), "closed": false})
+		c0[str(int(c["id"]))] = to_json([c])[0]
+		out.append(c)
+	c0.erase(str(old_id))
+	var ids: Array = sp["ids"]
+	ids[ids.find(old_id)] = int(out[0]["id"])
+	ids.append(int(out[1]["id"]))
+	fv.clear()
+	fv.append_array(rest)
+	var li := _curve_index(old_id)
+	if li >= 0:
+		curves.remove_at(li)
+	return out
 
 
 ## The drag going on called off (a right-click while dragging, as Esc does in a transform): what it moved

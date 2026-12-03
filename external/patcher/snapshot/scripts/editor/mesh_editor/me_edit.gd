@@ -499,6 +499,50 @@ func extrude_edges(es: PackedInt32Array, then_move := true) -> PackedInt32Array:
 	return top
 
 
+## A vertex put into edge `e` at `t` of the way along it (a double-click on the edge): one undo step, it picked.
+func split_edge_at(e: int, t: float) -> int:
+	if em == null or e < 0 or e >= em.edge_count():
+		return -1
+	knife_cancel()
+	var before := _snap()
+	var p: int = em.split_edge(e, t)
+	_resize_sel()
+	sel_p.fill(0)
+	sel_e.fill(0)
+	sel_t.fill(0)
+	sel_pa.fill(0)
+	sel_p[p] = 1
+	sel_pa[p] = 1
+	var keep := sel_kind
+	sel_kind = 0
+	_derive_sel()
+	sel_kind = keep
+	_edit_done("Insert vertex", before)
+	_say("A vertex put into the edge.")
+	return p
+
+
+## Vertex `p` taken out (a double-click on it) - dissolved, as Dissolve does a point: one undo step.
+func dissolve_vertex(p: int) -> bool:
+	if em == null or p < 0 or p >= em.points.size():
+		return false
+	knife_cancel()
+	var before := _snap()
+	var res: Dictionary = em.dissolve(PackedInt32Array([p]), PackedInt32Array(), PackedByteArray())
+	if not res["ok"]:
+		em.restore(before)
+		_say("Can't take that vertex out: %s." % res["why"])
+		return false
+	_resize_sel()
+	sel_p.fill(0)
+	sel_e.fill(0)
+	sel_t.fill(0)
+	sel_pa.fill(0)
+	_edit_done("Dissolve vertex", before)
+	_say("Vertex taken out.")
+	return true
+
+
 func delete_selected() -> void:
 	var ts := PackedByteArray()
 	ts.resize(em.tri_count())

@@ -83,6 +83,7 @@ func _process(_dt: float) -> void:
 	fly_step(_dt)   # (right button + W A S D Q E R F: flying through the scene)
 	knife_cursor()   # (the knife on: the pointer a knife over the view)
 	_view_moved()   # (panned, turned, zoomed: what's lit under the mouse worked out again)
+	_keep_tools_width()   # (the side panel as wide as it's needed to be: it doesn't jump with the selection)
 	if not has_meta("wire_btn_ok"):
 		_ensure_wire_button()
 	if not has_meta("tip_views3_ok") and _files != null:

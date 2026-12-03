@@ -143,6 +143,175 @@ func _hover(at: Vector2) -> void:
 	_hovering = false
 
 
+## A double-click (as Blender's): in Object mode on an object - picked and into its Edit mode (an ECurve object's
+## or a mesh object's); in either Edit mode on empty space - back to Object mode. Double-click and drag from an
+## edge (or a vertex) of the object: the knife, from there (snapped onto the vertex, the edge) to where it's let
+## go - then on as ever (more points, Enter / Space cuts). Let go without dragging on the edited ECurve object:
+## what a double-click does there (a vertex added on an edge, taken out on a vertex). True: taken.
+const DBL_DRAG_PX := 6.0
+
+func _double_click_mode(e: InputEvent) -> bool:
+	var ct = curve_tools
+	if has_meta("dbl_drag"):
+		return _dbl_drag(e)
+	var mb := e as InputEventMouseButton
+	if mb == null or not mb.pressed or not mb.double_click or mb.button_index != MOUSE_BUTTON_LEFT \
+			or mb.alt_pressed or mb.shift_pressed or mb.ctrl_pressed or model == null:
+		return false
+	if not knife.is_empty() or ct.has_meta("knife") or not xf.is_empty() or not ct.op.is_empty() or ct.tool != "":
+		return false
+	var at := mb.position
+	var p := _pick_part(at)
+	if mode == "edit":
+		if p != null or (em != null and _pick_tri(at) >= 0):
+			# (on it: a drag from an edge - the knife; let go without one - on an edge a vertex put in there, on a
+			# vertex it's taken out, as the ECurve object's)
+			var kc := _knife_click(at, true) if em != null else {}
+			set_meta("dbl_drag", {"at": at, "kind": "mesh", "node": kc.get("node", {})})
+			return true
+		ct.set_edit_mode(false)
+		return true
+	if ct.ec_edit:
+		var hd: Array = ct._edit_handle(at, ct.edit_ids())
+		var on_edge: bool = not ct.pick_at(at).is_empty()
+		if hd.is_empty() and not on_edge:
+			if p != null or not ct._baked_hit(at).is_empty():
+				set_meta("dbl_drag", {"at": at, "kind": "ecurve"})   # (on it, off its curves: a drag - the knife)
+				return true
+			ct.set_edit_mode(false)
+			return true
+		set_meta("dbl_drag", {"at": at, "kind": "ecurve", "release": "point"})   # (let go here: a vertex added / taken out)
+		return true
+	if p == null:
+		return false
+	var li: int = ct.pick(at)
+	if li >= 0 and ct.solid_of_curve(int(ct.curves[li].get("id", -1))) == null:
+		return false   # (a loose edge: its own double-click)
+	if not (p as Node).has_meta("curve_solid") and not is_mesh_object(p):
+		return false   # (a plain part not yet either: as before)
+	select_part(p)
+	ct.set_edit_mode(true)
+	if mode == "edit" and em != null:
+		set_meta("dbl_drag", {"at": at, "kind": "mesh"})
+	elif ct.ec_edit:
+		set_meta("dbl_drag", {"at": at, "kind": "ecurve"})
+	return true
+
+
+## The button still held after a double-click (dbl_drag): dragged from an edge or a vertex - the knife from there,
+## its cut shown as it goes; let go - its point there (a drag), or the double-click's own (none).
+func _dbl_drag(e: InputEvent) -> bool:
+	var ct = curve_tools
+	var d: Dictionary = get_meta("dbl_drag")
+	var mm := e as InputEventMouseMotion
+	if mm:
+		if not (mm.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			remove_meta("dbl_drag")   # (let go out of the view: the release never came - over)
+			return false
+		if not bool(d.get("started", false)):
+			if mm.position.distance_to(d["at"]) < DBL_DRAG_PX:
+				return true
+			if not _dbl_knife_start(d):
+				remove_meta("dbl_drag")
+				return true
+			d["started"] = true
+		if str(d["kind"]) == "mesh":
+			_knife_show(mm.position)
+			_mouse = mm.position
+		else:
+			ct._knife_input(mm)
+		return true
+	var mb := e as InputEventMouseButton
+	if mb == null or mb.button_index != MOUSE_BUTTON_LEFT or mb.pressed:
+		return mb != null and mb.button_index == MOUSE_BUTTON_LEFT
+	remove_meta("dbl_drag")
+	if bool(d.get("started", false)):
+		# (let go: the cut's second point there - snapped as the knife snaps; the knife stays on)
+		if str(d["kind"]) == "mesh":
+			knife_add(mb.position, not mb.ctrl_pressed)
+		else:
+			var pr := InputEventMouseButton.new()
+			pr.button_index = MOUSE_BUTTON_LEFT
+			pr.pressed = true
+			pr.position = mb.position
+			pr.ctrl_pressed = mb.ctrl_pressed
+			ct._knife_input(pr)
+		_say("Knife: from the edge to here - click more points, Enter or Space cuts, Esc stops.")
+		return true
+	var nd: Dictionary = d.get("node", {})
+	if str(d["kind"]) == "mesh" and mode == "edit" and em != null and not nd.is_empty():
+		match int(nd.get("k", 2)):
+			0: dissolve_vertex(int(nd["p"]))
+			1: split_edge_at(int(nd["e"]), float(nd["t"]))
+		return true
+	if str(d.get("release", "")) == "point" and ct.ec_edit:
+		var at: Vector2 = d["at"]
+		var hd: Array = ct._edit_handle(at, ct.edit_ids())
+		if not hd.is_empty():
+			ct.dissolve_point(int(hd[0]), int(hd[1]))
+		else:
+			ct.insert_point(at)
+	return true
+
+
+## The knife started from the double-click's press: its first point there - snapped onto a vertex or an edge near
+## it, else where it's pressed on the surface. False: not on the object.
+func _dbl_knife_start(d: Dictionary) -> bool:
+	var ct = curve_tools
+	var at: Vector2 = d["at"]
+	if str(d["kind"]) == "mesh":
+		if mode != "edit" or em == null:
+			return false
+		if _knife_click(at, true).is_empty():
+			return false
+		begin_knife()
+		return knife_add(at, true)
+	if not ct.ec_edit:
+		return false
+	# (the object pressed on - or the one whose edge it's on, just off its surface - else the edited one)
+	var o = _pick_part(at)
+	if o == null:
+		var hit: Dictionary = ct.pick_at(at)
+		if not hit.is_empty():
+			o = ct.solid_of_curve(int(ct.curves[int(hit["i"])].get("id", -1)))
+	if o == null:
+		o = part
+	if not (o is MeshInstance3D) or not ct._knife_ready(o):
+		return false   # (one made from its shapes: baked to edges first - the knife cuts edges)
+	ct.begin_knife()
+	(ct.get_meta("knife") as Dictionary)["part"] = o
+	var pr := InputEventMouseButton.new()
+	pr.button_index = MOUSE_BUTTON_LEFT
+	pr.pressed = true
+	pr.position = at
+	ct._knife_input(pr)
+	var kn: Dictionary = ct.get_meta("knife") if ct.has_meta("knife") else {}
+	if kn.is_empty() or (kn["clicks"] as Array).is_empty():
+		ct.knife_stop()
+		return false
+	return true
+
+
+## (Each frame) The Tools panel kept as wide as the widest it's needed (what's picked shows wider controls than
+## nothing picked): a column sized by it no longer narrows and widens - the viewport resizing - as the
+## selection or the mode changes. (Its splitter still widens it.)
+func _keep_tools_width() -> void:
+	var t = get("_right_tabs")
+	var hp = host.get("panels") if host != null and is_instance_valid(host) else null
+	if hp is Object and (hp as Object).get("panels") is Dictionary and ((hp as Object).get("panels") as Dictionary).has("tools"):
+		t = ((hp as Object).get("panels") as Dictionary)["tools"]["body"]   # (hosted: Morpheas's Tools panel holds them)
+	if not (t is Control) or not is_instance_valid(t) or not (t as Control).is_visible_in_tree():
+		return
+	var tc := t as Control
+	var keep := float(get_meta("tools_w", 0.0))
+	var need := tc.get_minimum_size().x   # (its content's need - not counting the width kept here)
+	if need > keep:
+		keep = need
+		set_meta("tools_w", keep)
+	if tc.custom_minimum_size.x < keep:
+		tc.custom_minimum_size.x = keep
+
+
 ## (Each frame) The view panned, turned or zoomed: in Edit mode the area lit under the mouse (its wireframe
 ## and points) and the knife's coming cut worked out again for where the mouse now is over the model.
 func _view_moved() -> void:
@@ -431,10 +600,15 @@ func frame_all() -> void:
 ## anywhere) draws a selection box; right click: the menu (menu()), right drag pans; middle drag
 ## turns (Shift: pans); the wheel zooms (while moving with proportional editing: its radius).
 func _view_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and (e as InputEventMouseButton).double_click:
+		view.accept_event()   # (a double-click in the view is the view's: never on to its panel - Morpheas's maximises it)
 	if host and host.has_method("viewport_input") and host.viewport_input(e):
 		view.accept_event()   # (the host's first: Morpheas - a joint of the generator's skeleton picked or dragged)
 		return
 	if mesh_ops.view_input(e):   # (the loop cut's hover and click; Alt+click: a loop)
+		view.accept_event()
+		return
+	if _double_click_mode(e):   # (a double-click: into an object's Edit mode, or out of it on empty space)
 		view.accept_event()
 		return
 	if curve_tools.view_input(e):   # (sketching, the curves' points dragged, extrude's drag)

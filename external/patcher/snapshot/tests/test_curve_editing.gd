@@ -210,7 +210,15 @@ func test_knife_snaps_to_vertices_and_edges() -> void:
 	var mid := corner.lerp(corner + Vector3((other - corner).x * 2.0, 0, 0), 0.5)
 	var sm: Vector2 = ed.view.cam.unproject_position(mid)
 	var se: Dictionary = ct._knife_snap(sm + Vector2(0, 6), null)
-	check(not se.is_empty() and str(se["kind"]) == "edge" and absf((se["world"] as Vector3).y - corner.y) < 1e-3, "near an edge: snapped onto it (%s)" % str(se.get("kind", "none")))
+	check(not se.is_empty() and str(se["kind"]) == "mid" and (se["world"] as Vector3).distance_to(mid) < 1e-3, "near an edge's middle: onto the middle (%s)" % str(se.get("kind", "none")))
+	check((se.get("lit", PackedVector3Array()) as PackedVector3Array).size() >= 2, "the whole edge lit")
+	var along := corner.lerp(corner + Vector3((other - corner).x * 2.0, 0, 0), 0.25)
+	var sa: Dictionary = ct._knife_snap(ed.view.cam.unproject_position(along) + Vector2(0, 6), null)
+	check(not sa.is_empty() and str(sa["kind"]) == "edge" and absf((sa["world"] as Vector3).y - corner.y) < 1e-3, "near an edge, off its middle: onto it where the mouse is (%s)" % str(sa.get("kind", "none")))
+	var sv: Dictionary = ct._knife_snap(sc + Vector2(5, 4), null)
+	check((sv.get("lit", PackedVector3Array()) as PackedVector3Array).size() == 1, "a vertex: it lit")
+	var scen: Dictionary = ct._knife_snap(ed.view.cam.unproject_position(other) + Vector2(3, 2), null)
+	check(not scen.is_empty() and str(scen["kind"]) == "centre" and (scen["world"] as Vector3).distance_to(other) < 0.02, "near a face's middle: onto it (%s)" % str(scen.get("kind", "none")))
 	# a click there places the knife's point exactly on the vertex
 	var mb := InputEventMouseButton.new()
 	mb.button_index = MOUSE_BUTTON_LEFT
@@ -222,7 +230,20 @@ func test_knife_snaps_to_vertices_and_edges() -> void:
 	mb.ctrl_pressed = true
 	ct._knife_input(mb)
 	check((blk.global_transform * (kn["clicks"][1]["pos"] as Vector3)).distance_to(corner) > 1e-3, "Ctrl: where the mouse is, not snapped")
-	ct.knife_stop()
+	# the cut to come: over the surface to where the mouse would place the next point
+	var mm := InputEventMouseMotion.new()
+	mm.position = ed.view.cam.unproject_position(other)
+	ct._knife_input(mm)
+	check((kn.get("ghost", PackedVector3Array()) as PackedVector3Array).size() >= 2, "moving: the cut to come worked out over the surface")
+	ct.layer.queue_redraw()
+	await tree.process_frame
+	check(int(kn.get("path_n", -1)) == 2 and (kn["path"] as PackedVector3Array).size() >= 2, "the placed cut drawn over the surface")
+	# right-click: stops (as the mesh's knife)
+	var rb := InputEventMouseButton.new()
+	rb.button_index = MOUSE_BUTTON_RIGHT
+	rb.pressed = true
+	ct._knife_input(rb)
+	check(not ct.has_meta("knife"), "right-click: the knife stopped")
 	await _done(ed)
 
 
@@ -241,8 +262,9 @@ func test_remesh_solid() -> void:
 	var s0: Dictionary = blk.get_meta("curve_solid")
 	var ids0: Array = (s0["ids"] as Array).duplicate()
 	ct.remesh_solid(blk)
+	var in_background: bool = ct.has_meta("remesh_job")   # (a block's faces all four-sided: laid out as grids at once, grid_quads)
 	var t_end := Time.get_ticks_msec() + 60000
-	var bar_seen := false
+	var bar_seen := not in_background
 	while ct.has_meta("remesh_job") and Time.get_ticks_msec() < t_end:
 		await tree.process_frame
 		if ct.has_meta("remesh_bar") and is_instance_valid(ct.get_meta("remesh_bar")):

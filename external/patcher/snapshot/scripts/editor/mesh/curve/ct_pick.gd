@@ -123,6 +123,13 @@ func insert_point(at: Vector2) -> bool:
 			return false   # (a point's already there)
 	k.insert(at_j + 1, p)
 	e["ctrl"] = k
+	if str(e["kind"]) == "line":
+		# (a new vertex smooth: the edge a path through it - its old points kept corners, as the line had them)
+		e["kind"] = "path"
+		var sh0 := PackedByteArray()
+		sh0.resize(k.size() - 1)
+		sh0.fill(1)
+		e["sharp"] = sh0
 	if e.has("radii"):
 		var r: PackedFloat32Array = e["radii"]
 		if r.size() >= at_j + 1:
@@ -194,13 +201,12 @@ func point_items(at: Vector2) -> Array:
 	var c: Dictionary = curves[int(h[0])]
 	var j := int(h[1])
 	var n := (c["ctrl"] as PackedVector3Array).size()
-	var can := str(c["kind"]) in ["line", "spline", "path", "arc"] and (bool(c.get("closed", false)) or (j > 0 and j < n - 1))
+	# (an edge's end too: a corner where edges meet - smoothed through to the edge carrying on, _corner_smooth)
+	var can := str(c["kind"]) in ["line", "spline", "path", "arc"] and (bool(c.get("closed", false)) or (j > 0 and j < n - 1) or str(c["kind"]) != "arc")
 	var mode := point_mode(c, j)
 	return [
 		["m_cv_pt_smooth", "Smooth vertex", "", "The edge runs through this vertex in a smooth bend (curved either side of it).", set_point_sharp.bind(int(h[0]), j, false), can and mode != 0],
 		["m_cv_pt_sharp", "Sharp vertex", "", "A corner at this vertex: the edge runs straight to it and straight on from it.", set_point_sharp.bind(int(h[0]), j, true), can and mode != 1],
-		["m_cv_pt_manual", "Manual vertex", "", "The edge's bend into this vertex shaped by hand: drag the part of the edge beside it (it\nglows green) - each side, and each edge meeting here, on its own.", set_point_manual.bind(int(h[0]), j),
-			str(c["kind"]) in ["line", "spline", "path", "arc", "circle", "bezier"] and mode != 2],
 	]
 
 
@@ -670,6 +676,230 @@ func add_curve_primitive(kind: String, at := Vector3.INF) -> MeshInstance3D:
 	return p
 
 
+## A loft through the selected edges (in the order picked), made as an ECurve object of edges (as the primitives
+## are): lofted, then baked at once - the edges it went through kept as its edges (they're its own curves now;
+## move them and its faces follow), its rims and corners edges too - so the knife, a double-click and every edge
+## tool work on it. One undo step. The new object (null - none).
+func make_loft() -> MeshInstance3D:
+	var n0: int = ed._undo.size()
+	var p := make_part("loft")
+	if p == null:
+		return null
+	loft_to_edges(p)
+	# (soft by default: its sides run on smoothly through where the sections between meet them)
+	var spl: Dictionary = p.get_meta("curve_solid", {})
+	var corners := {}
+	for id in spl.get("ids", []):
+		var k: PackedVector3Array = curve_by_id(int(id)).get("ctrl", PackedVector3Array())
+		if k.size() >= 2:
+			for q in [k[0], k[k.size() - 1]]:
+				corners[str((q * 1000.0).round())] = q
+	for key in corners:
+		smooth_through(corners[key])
+	_one_step(n0, "Loft")
+	return p
+
+
+## A loft (made from its edges, as a recipe) made an ECurve object of edges: the edges it goes through kept as its
+## edges (its own from now on) and its rims - an open loft's sides, read off its mesh's border; a closed one's four
+## lines from ring to ring - those only: a smooth sheet's folds between its strips aren't edges (traced, a twisted
+## loft's folds became dozens of slivers). One undo step. False: not a loft.
+func loft_to_edges(p: MeshInstance3D) -> bool:
+	var spec: Dictionary = p.get_meta("curve_solid", {}) if is_instance_valid(p) else {}
+	if str(spec.get("kind", "")) != "loft":
+		return false
+	var own := owner_xfs()
+	var inv := p.global_transform.affine_inverse()
+	var secs := []   # (each section's points, in the loft's space, in its order)
+	var closed := false
+	for id in spec_ids(spec):
+		var c := curve_by_id(int(id))
+		if c.is_empty():
+			continue
+		closed = bool(c.get("closed", false))
+		var x := inv * _mx() * cx(c, own)
+		var pts := PackedVector3Array()
+		for q in sample(c):
+			pts.append(x * q)
+		if pts.size() >= 2:
+			secs.append(pts)
+	if secs.size() < 2:
+		return false
+	var guides := []
+	var EN: GDScript = load("res://scripts/editor/mesh/edge_net.gd")
+	# (made on the loft made fine - its border read off that one, the one the new mesh is laid on: the whole
+	# border on its edges, none of it left between them)
+	var fine := _fine_loft(secs, closed)
+	if not closed:
+		# (its border, chained round, cut at every section's ends: the end sections and the sides between each two
+		# sections - each its own edge; the sections between drawn across from side to side, their ends the very
+		# points the sides are cut at - every vertex a corner where edges meet)
+		var loop := _border_loop(fine if fine != null else p.mesh)
+		var cut_of := []   # [section, its start's index on the loop, its end's]
+		for si in secs.size():
+			var sec: PackedVector3Array = secs[si]
+			var ij := []
+			for e: Vector3 in [sec[0], sec[sec.size() - 1]]:
+				var bi := -1
+				var bd := INF
+				for i in loop.size():
+					var d := loop[i].distance_to(e)
+					if d < bd:
+						bd = d
+						bi = i
+				ij.append(bi)
+			cut_of.append(ij)
+		var cuts := []
+		for ij in cut_of:
+			for i in ij:
+				if i >= 0 and not i in cuts:
+					cuts.append(i)
+		cuts.sort()
+		if loop.size() >= 4 and cuts.size() == secs.size() * 2:
+			var pieces := []
+			for k in cuts.size():
+				var piece := PackedVector3Array()
+				var i: int = cuts[k]
+				while true:
+					piece.append(loop[i])
+					if i == cuts[(k + 1) % cuts.size()]:
+						break
+					i = (i + 1) % loop.size()
+				if piece.size() >= 2:
+					pieces.append(piece)
+			for pc in pieces:
+				guides.append({"pts": pc, "closed": false})
+			for si in range(1, secs.size() - 1):
+				var sec: PackedVector3Array = (secs[si] as PackedVector3Array).duplicate()
+				sec[0] = loop[int(cut_of[si][0])]
+				sec[sec.size() - 1] = loop[int(cut_of[si][1])]
+				guides.append({"pts": sec, "closed": false})
+		else:
+			for sec in secs:
+				guides.append({"pts": sec, "closed": false})
+		# (each edge one curve from corner to corner - no vertices along it: a line, or a bend shaped by its
+		# ends' handles; one that bends too much for that keeps the points it needs)
+		for g in guides:
+			var c2: Dictionary = EN.two_point_curve(g["pts"])
+			if not c2.is_empty():
+				g["curve"] = c2
+	else:
+		for s in secs:
+			guides.append({"pts": s, "closed": true})
+		# (four lines from ring to ring - straight, as the loft runs between them - each from the point a quarter
+		# round the first ring to the nearest of the next's)
+		var r0: PackedVector3Array = secs[0]
+		for q4 in 4:
+			var line := PackedVector3Array([r0[(r0.size() * q4) / 4]])
+			for k in range(1, secs.size()):
+				var rk: PackedVector3Array = secs[k]
+				var best := rk[0]
+				for q in rk:
+					if q.distance_to(line[line.size() - 1]) < best.distance_to(line[line.size() - 1]):
+						best = q
+				line.append(best)
+			guides.append({"pts": line, "closed": false})
+	var nm := str(p.name)
+	# (baked from the same loft made fine - sections put in between, straight from one to the next as it runs:
+	# its strips' folds gone, the surface smooth for the new mesh to lie on)
+	if fine != null:
+		p.mesh = fine
+	if not bake_edges(p, guides, true, true):
+		return false
+	p.name = nm
+	ed._say("%s made of edges: move them and its faces follow - the knife and every edge tool work on it." % nm)
+	return true
+
+
+## The loft through sections `secs` (points, in order) made fine: each resampled to 48 points, lined up as the loft
+## lines them up, and 12 sections between each two (straight from one to the next, as the loft runs) - the same
+## surface, without the folds of its few strips. Null: can't.
+func _fine_loft(secs: Array, closed: bool) -> ArrayMesh:
+	var n := 48
+	var rows := []
+	for s: PackedVector3Array in secs:
+		var r := resample(s, closed, n)
+		if r.size() != n:
+			return null
+		if not rows.is_empty():
+			var prev: PackedVector3Array = rows[rows.size() - 1]
+			if closed:
+				var best := INF
+				var best_r := r
+				for rev in 2:
+					var t := r.duplicate()
+					if rev == 1:
+						t.reverse()
+					for k in n:
+						var d := 0.0
+						for q in range(0, n, 4):
+							d += t[(q + k) % n].distance_squared_to(prev[q])
+						if d < best:
+							best = d
+							var o := PackedVector3Array()
+							for q in n:
+								o.append(t[(q + k) % n])
+							best_r = o
+				r = best_r
+			elif r[0].distance_to(prev[0]) > r[n - 1].distance_to(prev[0]):
+				r.reverse()
+		rows.append(r)
+	var cs := []
+	for i in rows.size():
+		if i > 0:
+			for j in range(1, 13):
+				var mid := PackedVector3Array()
+				for q in n:
+					mid.append((rows[i - 1] as PackedVector3Array)[q].lerp((rows[i] as PackedVector3Array)[q], j / 13.0))
+				cs.append({"kind": "line", "ctrl": mid, "closed": closed})
+		cs.append({"kind": "line", "ctrl": rows[i], "closed": closed})
+	return loft_mesh(cs)
+
+
+## Mesh `m`'s border (the edges of one triangle only, welded by place), chained round: its points in order ([] -
+## none, or not one loop).
+static func _border_loop(m: Mesh) -> PackedVector3Array:
+	var pos := {}
+	var cnt := {}
+	for si in m.get_surface_count():
+		var a := m.surface_get_arrays(si)
+		var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(vs.size()))
+		for t in range(0, ix.size(), 3):
+			for j in 3:
+				var pa := vs[ix[t + j]]
+				var pb := vs[ix[t + (j + 1) % 3]]
+				var ka := Vector3i((pa * 1e4).round())
+				var kb := Vector3i((pb * 1e4).round())
+				if ka == kb:
+					continue
+				pos[ka] = pa
+				pos[kb] = pb
+				var key := [ka, kb] if str(ka) < str(kb) else [kb, ka]
+				cnt[key] = int(cnt.get(key, 0)) + 1
+	var nb := {}
+	for key in cnt:
+		if int(cnt[key]) == 1:
+			for j in 2:
+				var a: Vector3i = key[j]
+				if not nb.has(a):
+					nb[a] = []
+				(nb[a] as Array).append(key[1 - j])
+	if nb.is_empty():
+		return PackedVector3Array()
+	var start: Vector3i = nb.keys()[0]
+	var out := PackedVector3Array([pos[start]])
+	var prev := start
+	var cur: Vector3i = nb[start][0]
+	while cur != start and out.size() <= nb.size():
+		out.append(pos[cur])
+		var nx: Array = nb[cur]
+		var nxt: Vector3i = nx[0] if nx[0] != prev else (nx[1] if nx.size() > 1 else prev)
+		prev = cur
+		cur = nxt
+	return out if out.size() == nb.size() else PackedVector3Array()
+
+
 ## The undo steps made since there were `n0` of them, one step (`name`): undone together, last first.
 func _one_step(n0: int, name: String) -> void:
 	var u: Array = ed._undo
@@ -964,6 +1194,9 @@ func subdivide_points() -> bool:
 			continue
 		adds.sort_custom(func(a, b): return int(a[0]) > int(b[0]))
 		var sh := _sharp_of(c, n) if str(c["kind"]) != "spline" else PackedByteArray()
+		if str(c["kind"]) == "path" and c.has("sharp"):
+			sh = (c["sharp"] as PackedByteArray).duplicate()   # (its vertices' own ways - a hand-shaped one's handles kept)
+			sh.resize(n)
 		if str(c["kind"]) == "spline":
 			sh.resize(n)
 		var tvs := {}
@@ -974,15 +1207,14 @@ func subdivide_points() -> bool:
 				tvs[key_] = tv0
 		for a in adds:
 			k.insert(int(a[0]) + 1, a[1])
-			sh.insert(int(a[0]) + 1, 0 if str(c["kind"]) != "line" else 1)
+			sh.insert(int(a[0]) + 1, 0)   # (a new vertex smooth - on a line too: the line a path, its old points corners)
 			for key_ in tvs:
 				(tvs[key_] as PackedVector3Array).insert(int(a[0]) + 1, Vector3.ZERO)
 		for key_ in tvs:
 			c[key_] = tvs[key_]
 		c["ctrl"] = k
-		if str(c["kind"]) != "line":
-			c["kind"] = "path"
-			c["sharp"] = sh
+		c["kind"] = "path"
+		c["sharp"] = sh
 		curves[ci] = c
 		touched.append(int(c.get("id", -1)))
 		any = true
@@ -1689,7 +1921,6 @@ func points_items() -> Array:
 		["m_cv_pt_delete", "Delete vertices", "X / Delete", "The picked vertices taken out (each edge runs on between its neighbours).", delete_points, n >= 1],
 		["m_cv_pt_smooth", "Smooth vertex", "", "The edge runs through the picked vertices in a smooth bend (curved either side of each).", set_points_mode.bind(0), n >= 1],
 		["m_cv_pt_sharp", "Sharp vertex", "", "A corner at each picked vertex: the edge runs straight to it and straight on from it.", set_points_mode.bind(1), n >= 1],
-		["m_cv_pt_manual", "Manual vertex", "", "The edge's bend into each picked vertex shaped by hand: drag the part of the edge beside it\n(it glows green) - each side, and each edge meeting there, on its own.", set_points_mode.bind(2), n >= 1],
 	]
 
 
@@ -1700,7 +1931,17 @@ func set_points_mode(mode: int) -> void:
 		return
 	var before := _state()
 	var any := false
+	var corners := {}
 	for e in pts:
+		var c: Dictionary = curves[int(e[0])] if int(e[0]) < curves.size() else {}
+		var nk := (c.get("ctrl", PackedVector3Array()) as PackedVector3Array).size()
+		if mode != 2 and not c.is_empty() and not bool(c.get("closed", false)) and (int(e[1]) == 0 or int(e[1]) == nk - 1) and str(c["kind"]) in ["line", "path", "spline"]:
+			# (an edge's end - a corner where edges meet: smoothed through to the edge carrying on, or sharp - once a corner)
+			var key := str(((c["ctrl"] as PackedVector3Array)[int(e[1])] * 1e4).round())
+			if not corners.has(key):
+				corners[key] = true
+				any = _corner_smooth(int(e[0]), int(e[1]), mode == 0) or any
+			continue
 		any = _point_mode_to(int(e[0]), int(e[1]), mode) or any
 	if any:
 		_changed(["Smooth vertex", "Sharp vertex", "Manual vertex"][mode], before)
@@ -1805,6 +2046,13 @@ func set_point_sharp(ci: int, j: int, sharp: bool) -> void:
 	if ci < 0 or ci >= curves.size():
 		return
 	var c: Dictionary = curves[ci]
+	var nk := (c["ctrl"] as PackedVector3Array).size()
+	if not bool(c.get("closed", false)) and (j == 0 or j == nk - 1) and str(c["kind"]) in ["line", "path", "spline"]:
+		# (an edge's end - a corner where edges meet: smooth through it, or sharp)
+		var b0 := _state()
+		if _corner_smooth(ci, j, not sharp):
+			_changed("Sharp vertex" if sharp else "Smooth vertex", b0)
+		return
 	var before := _state()
 	var e: Dictionary
 	match str(c["kind"]):
@@ -1826,6 +2074,173 @@ func set_point_sharp(ci: int, j: int, sharp: bool) -> void:
 	e["sharp"] = sh
 	curves[ci] = e
 	_changed("Sharp vertex" if sharp else "Smooth vertex", before)
+
+
+## Smooth (`on`) or sharp a corner where edges end - curve `ci`'s end `j`: smooth, it and the edge that carries on
+## straightest from it there (within 70 degrees of straight) leave the corner along one line, each its end shaped by
+## hand along it (the others meeting there as they were); sharp, the ends there let go of their handles. (No undo
+## step of its own.) True - done.
+func _corner_smooth(ci: int, j: int, on: bool) -> bool:
+	var q: Vector3 = (curves[ci]["ctrl"] as PackedVector3Array)[j]
+	var ends := []   # [curve, end index, the way it leaves the corner]
+	for i in curves.size():
+		var c: Dictionary = curves[i]
+		if bool(c.get("closed", false)) or not str(c["kind"]) in ["line", "path", "spline"]:
+			continue
+		var k: PackedVector3Array = c["ctrl"]
+		var s := sample(c)
+		if s.size() < 2:
+			continue
+		for e in [0, k.size() - 1]:
+			if k[e].distance_to(q) < 1e-4:
+				var d: Vector3 = (s[1] - s[0]) if e == 0 else (s[s.size() - 2] - s[s.size() - 1])
+				ends.append([i, e, d.normalized()])
+	var mine := []
+	for x in ends:
+		if int(x[0]) == ci and int(x[1]) == j:
+			mine = x
+	if mine.is_empty():
+		return false
+	var pick := []
+	if on:
+		# (the two edges there that carry on straightest through it - whichever the vertex was picked by: a cut
+		# ending on a side, smoothed, is the side running on smoothly; the picked edge's pair first)
+		var best := -0.34   # (carrying on: within 70 degrees of straight)
+		var pair := []
+		for x in ends:
+			for y in ends:
+				if x == y:
+					continue
+				var dd: float = (x[2] as Vector3).dot(y[2])
+				var bonus := 0.05 if x == mine else 0.0
+				if dd - bonus < best:
+					best = dd - bonus
+					pair = [x, y]
+		if pair.is_empty():
+			ed._say("Smooth vertex: no two edges carry on through this corner.")
+			return false
+		mine = pair[0]
+		pick = pair[1]
+	var axis: Vector3 = ((mine[2] as Vector3) - (pick[2] as Vector3)).normalized() if on else Vector3.ZERO
+	var todo := [mine, pick] if on else ends
+	for x in todo:
+		var i: int = x[0]
+		var e: int = x[1]
+		var c: Dictionary = curves[i].duplicate(true)
+		var k: PackedVector3Array = c["ctrl"]
+		var n := k.size()
+		if str(c["kind"]) != "path":
+			var sh0 := PackedByteArray()
+			sh0.resize(n)
+			sh0.fill(1 if str(c["kind"]) == "line" else 0)
+			sh0[0] = 1
+			sh0[n - 1] = 1
+			c["kind"] = "path"
+			c["sharp"] = sh0
+			c.erase("radii")
+		var sh: PackedByteArray = c["sharp"]
+		sh.resize(n)
+		if on:
+			var leave: Vector3 = axis if x == mine else -axis
+			var length := k[0].distance_to(k[n - 1]) if n == 2 else k[e].distance_to(k[1 if e == 0 else n - 2])
+			var tin: PackedVector3Array = c.get("tin", PackedVector3Array())
+			var tout: PackedVector3Array = c.get("tout", PackedVector3Array())
+			tin.resize(n)
+			tout.resize(n)
+			if e == 0:
+				tout[0] = leave * length
+			else:
+				tin[n - 1] = -leave * length
+			sh[e] = 2
+			c["tin"] = tin
+			c["tout"] = tout
+		elif sh[e] == 2:
+			sh[e] = 1
+		c["sharp"] = sh
+		curves[i] = c
+	return true
+
+
+## Every corner at `q` (model space) smooth by default: the edges ending there paired - the two carrying on
+## straightest first (within 30 degrees of straight: a corner the shape turns at is kept), then the next two of the rest - each pair leaving the corner
+## along one line (their ends there shaped by hand along it); an edge carrying on into none stays as it is. Its own
+## Sharp vertex makes it a corner again. (No undo step of its own.) How many pairs.
+func smooth_through(q: Vector3) -> int:
+	var ends := []
+	for i in curves.size():
+		var c: Dictionary = curves[i]
+		if bool(c.get("closed", false)) or not str(c["kind"]) in ["line", "path", "spline"]:
+			continue
+		var k: PackedVector3Array = c["ctrl"]
+		var smp := sample(c)
+		if smp.size() < 2:
+			continue
+		for e in [0, k.size() - 1]:
+			if k[e].distance_to(q) < 1e-3:
+				var d: Vector3 = (smp[1] - smp[0]) if e == 0 else (smp[smp.size() - 2] - smp[smp.size() - 1])
+				ends.append([i, e, d.normalized()])
+	var pairs := []
+	for a in ends.size():
+		for b in range(a + 1, ends.size()):
+			var dd: float = (ends[a][2] as Vector3).dot(ends[b][2])
+			if dd < -0.866:   # (carrying on - within 30 degrees of straight: a corner the shape turns at kept)
+				pairs.append([dd, a, b])
+	pairs.sort_custom(func(x, y): return x[0] < y[0])
+	var taken := {}
+	var n := 0
+	for pr in pairs:
+		if taken.has(pr[1]) or taken.has(pr[2]):
+			continue
+		taken[pr[1]] = true
+		taken[pr[2]] = true
+		if float(pr[0]) < -0.9995:
+			continue   # (running on straight through it already: smooth as it is)
+		_smooth_pair(ends[pr[1]], ends[pr[2]])
+		n += 1
+	return n
+
+
+## Two edge ends at one corner ([curve, end index, the way it leaves]) made to leave it along one line - each end
+## shaped by hand along it, as long a handle as the span it ends.
+func _smooth_pair(mine: Array, pick: Array) -> void:
+	var axis: Vector3 = ((mine[2] as Vector3) - (pick[2] as Vector3)).normalized()
+	for x in [mine, pick]:
+		var i: int = x[0]
+		var e: int = x[1]
+		var c: Dictionary = curves[i].duplicate(true)
+		var k: PackedVector3Array = c["ctrl"]
+		var n := k.size()
+		if str(c["kind"]) != "path":
+			var sh0 := PackedByteArray()
+			sh0.resize(n)
+			sh0.fill(1 if str(c["kind"]) == "line" else 0)
+			sh0[0] = 1
+			sh0[n - 1] = 1
+			c["kind"] = "path"
+			c["sharp"] = sh0
+			c.erase("radii")
+		var sh: PackedByteArray = c["sharp"]
+		sh.resize(n)
+		var leave: Vector3 = axis if x == mine else -axis
+		var length := k[0].distance_to(k[n - 1]) if n == 2 else k[e].distance_to(k[1 if e == 0 else n - 2])
+		var tin: PackedVector3Array = c.get("tin", PackedVector3Array())
+		var tout: PackedVector3Array = c.get("tout", PackedVector3Array())
+		tin.resize(n)
+		tout.resize(n)
+		if sh[e] == 2:
+			# (shaped by hand already - a curve's own bend: only its way turned, its handle's length kept)
+			var had: float = (tout[0] if e == 0 else tin[n - 1]).length()
+			if had > 1e-6:
+				length = had
+		if e == 0:
+			tout[0] = leave * length
+		else:
+			tin[n - 1] = -leave * length
+		sh[e] = 2
+		c["tin"] = tin
+		c["tout"] = tout
+		c["sharp"] = sh
+		curves[i] = c
 
 
 ## Curve `c` as points (line, spline, path as they are; a circle or an arc as a path through points on it

@@ -821,6 +821,409 @@ func _patch_part():
 	return o if o is MeshInstance3D else null
 
 
+## Solid `p` (made of edges) whose every face has four sides, laid out as a grid of quads in each face - its rows
+## running along two opposite sides, its columns along the other two, each blended from side to side between them
+## (a Coons patch) and set back onto its surface (its shape kept) - every edge cut evenly into as many as its
+## opposite's (and its neighbours' across the object: the faces meet point to point). The quads follow the edges'
+## curvature and flow. One undo step (`label`). False - a face isn't four-sided (or the edges don't bound the
+## faces): nothing done.
+func grid_quads(p: MeshInstance3D, label := "Remesh") -> bool:
+	var EN: GDScript = load("res://scripts/editor/mesh/edge_net.gd")
+	var spec := _rebase_part(p)
+	if str(spec.get("kind", "")) != "edges" or not spec.has("mesh"):
+		return false
+	var fs := _faces_of(spec)
+	var t: PackedInt32Array = fs["t"]
+	var face: PackedInt32Array = fs["face"]
+	var v: PackedVector3Array = (fs["v"] as PackedVector3Array).duplicate()
+	# (the mesh as it's shown - the same triangles, corner by corner)
+	if p.mesh != null and p.mesh.get_surface_count() == 1:
+		var sa := p.mesh.surface_get_arrays(0)
+		if sa[Mesh.ARRAY_INDEX] != null and (sa[Mesh.ARRAY_INDEX] as PackedInt32Array).size() == t.size():
+			var six: PackedInt32Array = sa[Mesh.ARRAY_INDEX]
+			var svs: PackedVector3Array = sa[Mesh.ARRAY_VERTEX]
+			for i in t.size():
+				v[t[i]] = svs[six[i]]
+	var chains: Array = spec.get("chains", [])
+	var c0: Dictionary = spec.get("c0", {})
+	var cur := {}   # chain -> its curve (as it is now)
+	for ci in chains.size():
+		var id := str(int(chains[ci]["id"]))
+		if not c0.has(id) or bool(chains[ci].get("closed", false)):
+			continue
+		cur[ci] = from_json([c0[id]])[0]
+	var on := {}   # point -> {chain: true}
+	for e in spec.get("fv", []):
+		var vi := int(e[0])
+		if not on.has(vi):
+			on[vi] = {}
+		on[vi][int(e[1])] = true
+	# its faces, from its edges: the corners where edges meet, the edges round each corner in order about the
+	# surface's normal there, each face walked round turning onto the next edge at each corner (the mesh's own
+	# faces can leak through an old cut's gap - its edges don't)
+	var tn := PackedVector3Array()   # (each triangle's normal, as shown)
+	var vn := PackedVector3Array()   # (each point's)
+	vn.resize(v.size())
+	for ti in t.size() / 3:
+		var a0 := v[t[ti * 3]]
+		var nn := (v[t[ti * 3 + 1]] - a0).cross(v[t[ti * 3 + 2]] - a0)
+		tn.append(nn)
+		for k in 3:
+			vn[t[ti * 3 + k]] += nn
+	var ckey := func(q: Vector3) -> Vector3i: return Vector3i((q * 1000.0).round())
+	var nodes := {}   # corner -> {pos, half: [[chain, way (1: from its start), its direction leaving]]}
+	for ci in cur:
+		var smp := sample(cur[ci])
+		if smp.size() < 2:
+			return false
+		for way in [1, -1]:
+			var q0: Vector3 = smp[0] if way == 1 else smp[smp.size() - 1]
+			var q1: Vector3 = smp[1] if way == 1 else smp[smp.size() - 2]
+			var key: Vector3i = ckey.call(q0)
+			if not nodes.has(key):
+				nodes[key] = {"pos": q0, "half": []}
+			(nodes[key]["half"] as Array).append([int(ci), way, (q1 - q0).normalized()])
+	var arr0 := []
+	arr0.resize(Mesh.ARRAY_MAX)
+	arr0[Mesh.ARRAY_VERTEX] = v
+	arr0[Mesh.ARRAY_INDEX] = t
+	var am0 := ArrayMesh.new()
+	am0.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr0)
+	var tm0 := am0.generate_triangle_mesh()
+	var normal_at := func(q: Vector3) -> Vector3:
+		var bi := 0
+		var bd := INF
+		for i in v.size():
+			var d := v[i].distance_squared_to(q)
+			if d < bd:
+				bd = d
+				bi = i
+		return vn[bi].normalized()
+	for key in nodes:
+		var nd: Dictionary = nodes[key]
+		var n0: Vector3 = normal_at.call(nd["pos"])
+		var u0 := n0.cross(Vector3.UP if absf(n0.y) < 0.9 else Vector3.RIGHT).normalized()
+		var w0 := n0.cross(u0)
+		nd["n"] = n0
+		(nd["half"] as Array).sort_custom(func(x, y): return atan2((x[2] as Vector3).dot(w0), (x[2] as Vector3).dot(u0)) < atan2((y[2] as Vector3).dot(w0), (y[2] as Vector3).dot(u0)))
+	var end_key := func(ci: int, way: int) -> Vector3i:
+		var smp := sample(cur[ci])
+		return ckey.call(smp[smp.size() - 1] if way == 1 else smp[0])
+	var used := {}
+	var loops := []
+	for key in nodes:
+		for h in nodes[key]["half"]:
+			var hk := "%d:%d" % [h[0], h[1]]
+			if used.has(hk):
+				continue
+			var lp := []
+			var cur_h: Array = h
+			while true:
+				var k2 := "%d:%d" % [cur_h[0], cur_h[1]]
+				if used.has(k2):
+					break
+				used[k2] = true
+				lp.append([int(cur_h[0]), int(cur_h[1])])
+				var nk: Vector3i = end_key.call(int(cur_h[0]), int(cur_h[1]))
+				if not nodes.has(nk):
+					return false
+				var hs: Array = nodes[nk]["half"]
+				var back := -1
+				for i in hs.size():
+					if int(hs[i][0]) == int(cur_h[0]) and int(hs[i][1]) == -int(cur_h[1]):
+						back = i
+				if back < 0:
+					return false
+				cur_h = hs[(back - 1 + hs.size()) % hs.size()]
+				if lp.size() > cur.size() * 2:
+					return false
+			if not lp.is_empty():
+				loops.append(lp)
+	# (a loop with surface just inside it is a face; the way round that is, the same for all)
+	var inside := func(lp: Array, sgn: float) -> bool:
+		for e in lp:   # (surface just inside every one of its edges: an edge inside the object has it both sides)
+			var ci: int = e[0]
+			var smp := resample(sample(cur[ci]), false, 9)   # (evenly along it - a line's sample is its two ends)
+			var m := smp[4]
+			var tg := (smp[5] - smp[3]).normalized() * float(e[1])
+			var n2: Vector3 = normal_at.call(m)
+			var len2 := smp[0].distance_to(smp[smp.size() - 1])
+			var probe: Vector3 = m + n2.cross(tg).normalized() * sgn * maxf(len2 * 0.04, 1e-3)
+			if tm0.intersect_segment(probe + n2 * len2 * 0.2, probe - n2 * len2 * 0.2).is_empty():
+				return false
+		return true
+	var sgn := 1.0
+	var real := loops.filter(func(lp): return inside.call(lp, 1.0))
+	var real2 := loops.filter(func(lp): return inside.call(lp, -1.0))
+	if real2.size() > real.size():
+		real = real2
+		sgn = -1.0
+	var quads := []   # [loop of 4 (chain, way), its normal]
+	for lp in real:
+		if (lp as Array).size() != 4:
+			return false
+		var nsum := Vector3.ZERO
+		for e in lp:
+			var smp := sample(cur[int(e[0])])
+			nsum += normal_at.call(smp[0])
+		quads.append([lp, nsum.normalized()])
+	if quads.is_empty():
+		return false
+	# how many quads along each edge: opposite sides alike, across the whole object
+	var area := 0.0
+	for i in range(0, t.size(), 3):
+		area += (v[t[i + 1]] - v[t[i]]).cross(v[t[i + 2]] - v[t[i]]).length() * 0.5
+	var L := clampf(sqrt(area / 380.0), 0.003, 1.0) * 0.55
+	var parent := {}
+	var root := func(x: int) -> int:
+		while parent.has(x) and parent[x] != x:
+			x = parent[x]
+		return x
+	for q in quads:
+		var sd: Array = q[0]
+		for pair in [[0, 2], [1, 3]]:
+			var ra: int = root.call(int(sd[pair[0]][0]))
+			var rb: int = root.call(int(sd[pair[1]][0]))
+			if ra != rb:
+				parent[rb] = ra
+	var lens := {}
+	var sum := {}
+	var num := {}
+	for ci in cur:
+		var smp := sample(cur[ci])
+		var l := 0.0
+		for i in range(1, smp.size()):
+			l += smp[i - 1].distance_to(smp[i])
+		lens[ci] = l
+		var r: int = root.call(int(ci))
+		sum[r] = float(sum.get(r, 0.0)) + l
+		num[r] = int(num.get(r, 0)) + 1
+	var segs := {}
+	for ci in cur:
+		var r: int = root.call(int(ci))
+		segs[ci] = maxi(1, roundi(float(sum[r]) / float(num[r]) / L))
+	# each edge's points, evenly along it (start to end), welded where edges meet
+	var nv := PackedVector3Array()
+	var weld := {}
+	var add := func(q: Vector3) -> int:
+		var key: Vector3i = EN.key(q)
+		if weld.has(key):
+			return weld[key]
+		weld[key] = nv.size()
+		nv.append(q)
+		return nv.size() - 1
+	var pts_of := {}   # chain -> [point indices, start to end]
+	var fv := []
+	for ci in cur:
+		var smp := sample(cur[ci])
+		var cum := PackedFloat32Array([0.0])
+		for i in range(1, smp.size()):
+			cum.append(cum[i - 1] + smp[i - 1].distance_to(smp[i]))
+		var total: float = maxf(cum[cum.size() - 1], 1e-9)
+		var n: int = segs[ci]
+		var ids := []
+		var k := 1
+		for i in n + 1:
+			var d := total * i / n
+			while k < cum.size() - 1 and cum[k] < d:
+				k += 1
+			var f2 := clampf((d - cum[k - 1]) / maxf(cum[k] - cum[k - 1], 1e-12), 0.0, 1.0)
+			var q := smp[k - 1].lerp(smp[k], f2)
+			var vi: int = add.call(q)
+			ids.append(vi)
+			fv.append([vi, int(ci), float(i) / n])
+		pts_of[ci] = ids
+	# the old mesh, to set the new points back on its surface
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_INDEX] = t
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var tm := tm0
+	var nt := PackedInt32Array()
+	var free := {}   # (points inside the faces - faired below)
+	var held := {}   # (those of faces kept on their old surface: their place there)
+	for q in quads:
+		var sd: Array = q[0]
+		var side := []   # each side's point indices, from its corner on round
+		for k in 4:
+			var ci: int = sd[k][0]
+			var ids: Array = (pts_of[ci] as Array).duplicate()
+			if int(sd[k][1]) < 0:
+				ids.reverse()
+			side.append(ids)
+		var nu: int = (side[0] as Array).size() - 1
+		var nvv: int = (side[1] as Array).size() - 1
+		if (side[2] as Array).size() - 1 != nu or (side[3] as Array).size() - 1 != nvv:
+			return false
+		var B: Array = side[0]
+		var R: Array = side[1]
+		var T: Array = (side[2] as Array).duplicate()
+		T.reverse()
+		var Lf: Array = (side[3] as Array).duplicate()
+		Lf.reverse()
+		var p00 := nv[B[0]]
+		var p10 := nv[B[nu]]
+		var p11 := nv[T[nu]]
+		var p01 := nv[T[0]]
+		var diag := p00.distance_to(p11) + p10.distance_to(p01)
+		# (set back onto its old surface only where its edges still lie on it - edges moved off it (reshaped): the
+		# face blended from its edges alone, smooth between them, no fold where the old surface meets them)
+		var keep_shape := true
+		var n4: Vector3 = q[1]
+		for sd2 in side:
+			for k5 in range(0, (sd2 as Array).size(), 3):
+				var bq := nv[sd2[k5]]
+				var hb := tm0.intersect_segment(bq + n4 * diag * 0.25, bq - n4 * diag * 0.25)
+				var hb2 := tm0.intersect_segment(bq - n4 * diag * 0.25, bq + n4 * diag * 0.25)
+				var dev := INF
+				for h in [hb, hb2]:
+					if not h.is_empty():
+						dev = minf(dev, (h["position"] as Vector3).distance_to(bq))
+				if dev > diag * 0.01:
+					keep_shape = false
+					break
+			if not keep_shape:
+				break
+		var grid := []
+		var free_from := nv.size()   # (this face's interior points: added from here on)
+		for j in nvv + 1:
+			var row := []
+			for i in nu + 1:
+				if j == 0:
+					row.append(B[i])
+				elif j == nvv:
+					row.append(T[i])
+				elif i == 0:
+					row.append(Lf[j])
+				elif i == nu:
+					row.append(R[j])
+				else:
+					var u := float(i) / nu
+					var w := float(j) / nvv
+					var cp := nv[B[i]] * (1.0 - w) + nv[T[i]] * w + nv[Lf[j]] * (1.0 - u) + nv[R[j]] * u \
+						- (p00 * (1.0 - u) * (1.0 - w) + p10 * u * (1.0 - w) + p01 * (1.0 - u) * w + p11 * u * w)
+					# (back onto its surface: along the face's normal, the nearest of it)
+					var n3: Vector3 = q[1] if keep_shape else Vector3.ZERO
+					var hit := tm.intersect_segment(cp + n3 * diag * 0.25, cp - n3 * diag * 0.25)
+					var hit2 := tm.intersect_segment(cp - n3 * diag * 0.25, cp + n3 * diag * 0.25)
+					var best := cp
+					var bd := INF
+					for h in [hit, hit2]:
+						if not h.is_empty() and (h["position"] as Vector3).distance_to(cp) < bd:
+							bd = (h["position"] as Vector3).distance_to(cp)
+							best = h["position"]
+					row.append(nv.size())
+					nv.append(best)
+			grid.append(row)
+		for i in range(free_from, nv.size()):
+			free[i] = true
+			if keep_shape:
+				held[i] = nv[i]   # (its place on the old surface: pulled back towards it as it's faired)
+		for j in nvv:
+			for i in nu:
+				var a4: int = grid[j][i]
+				var b4: int = grid[j][i + 1]
+				var c4: int = grid[j + 1][i + 1]
+				var d4: int = grid[j + 1][i]
+				var tri_n := (nv[b4] - nv[a4]).cross(nv[c4] - nv[a4])
+				if tri_n.dot(q[1]) >= 0.0:
+					nt.append_array(PackedInt32Array([a4, b4, c4, a4, c4, d4]))
+				else:
+					nt.append_array(PackedInt32Array([a4, c4, b4, a4, d4, c4]))
+	# (the faces blended from their edges faired: their inner points moved to even out the bending - across the
+	# edges between them too, so the surface runs on smoothly over them; the edges' points and faces kept on
+	# their old surface stay)
+	# (the object's real corners: edges its old surface folds sharply across - over 50 degrees on average - not
+	# faired across; the rest soft)
+	var hard := {}   # new point -> true (on a sharp edge)
+	var tris_at := {}
+	for ti in t.size() / 3:
+		for k in 3:
+			var x: int = t[ti * 3 + k]
+			var y: int = t[ti * 3 + (k + 1) % 3]
+			var ek := Vector2i(mini(x, y), maxi(x, y))
+			if not tris_at.has(ek):
+				tris_at[ek] = []
+			(tris_at[ek] as Array).append(ti)
+	var fold_sum := {}
+	var fold_n := {}
+	for ek in tris_at:
+		var ts: Array = tris_at[ek]
+		if ts.size() != 2 or not on.has(ek.x) or not on.has(ek.y):
+			continue
+		for ci in on[ek.x]:
+			if (on[ek.y] as Dictionary).has(ci):
+				var ang := (tn[ts[0]] as Vector3).angle_to(tn[ts[1]])
+				fold_sum[ci] = float(fold_sum.get(ci, 0.0)) + ang
+				fold_n[ci] = int(fold_n.get(ci, 0)) + 1
+	for ci in fold_sum:
+		if float(fold_sum[ci]) / int(fold_n[ci]) > deg_to_rad(50.0) and pts_of.has(ci):
+			for vi in pts_of[ci]:
+				hard[int(vi)] = true
+	if not free.is_empty():
+		var nbr := {}
+		for i in range(0, nt.size(), 3):
+			for k in 3:
+				var x: int = nt[i + k]
+				var y: int = nt[i + (k + 1) % 3]
+				if not nbr.has(x):
+					nbr[x] = {}
+				if not nbr.has(y):
+					nbr[y] = {}
+				nbr[x][y] = true
+				nbr[y][x] = true
+		var lap := func(pos: PackedVector3Array, i: int) -> Vector3:
+			if hard.has(i):
+				return Vector3.ZERO   # (a real corner: each side faired on its own)
+			var acc := Vector3.ZERO
+			var ks: Dictionary = nbr.get(i, {})
+			if ks.is_empty():
+				return Vector3.ZERO
+			for j in ks:
+				acc += pos[j]
+			return acc / ks.size() - pos[i]
+		var ids := free.keys()
+		for it in 200:
+			var L1 := {}
+			for i in nbr:
+				L1[i] = lap.call(nv, i)
+			for i in ids:
+				var ks: Dictionary = nbr.get(i, {})
+				if ks.is_empty():
+					continue
+				var avg := Vector3.ZERO
+				for j in ks:
+					avg += L1[j]
+				avg /= ks.size()
+				nv[i] -= (avg - (L1[i] as Vector3)) * 0.25
+				if held.has(i):
+					nv[i] = nv[i].lerp(held[i], 0.15)
+	var before := _state()
+	var sp := spec.duplicate(true)
+	var flat := []
+	flat.resize(nv.size() * 3)
+	for i in nv.size():
+		flat[i * 3] = nv[i].x
+		flat[i * 3 + 1] = nv[i].y
+		flat[i * 3 + 2] = nv[i].z
+	sp["mesh"] = {"v": flat, "t": Array(nt)}
+	sp["fv"] = fv
+	for k in ["orig", "res_stack", "faces", "dense", "up"]:
+		sp.erase(k)
+	_edge_bases().erase(int(spec.get("net", 0)))
+	sp["net"] = int(Time.get_ticks_usec() % 2000000000)
+	p.set_meta("curve_solid", sp)
+	p.remove_meta("curve_solid_key")
+	p.remove_meta("settled_key")
+	p.remove_meta("hit_tm")
+	refresh_solids()
+	_changed(label, before)
+	ed._say("%s: %d faces, each a grid of quads along its edges (%d quads)." % [label, quads.size(), nt.size() / 6])
+	return true
+
+
 ## Solid `p` (made of edges) laid out again by EdgeNet.grid_any - on a worker; put in when done, one undo step.
 ## only_chains: only the faces along those edges (chain indices) laid out - the rest kept exactly.
 ## merge: put into the undo step on top now (the edit it follows) rather than one of its own.
@@ -830,6 +1233,13 @@ func remesh_solid(p, label := "Remesh", only_chains := [], merge := false) -> vo
 		return
 	if has_meta("remesh_job"):
 		ed._say("Remesh: one is still being worked out.")
+		return
+	var n_top: int = ed._undo.size()
+	var top_name: String = str(ed._undo.back()["name"]) if merge and not ed._undo.is_empty() else ""
+	if grid_quads(p, label):
+		# (every face four-sided: a grid in each, along its edges - following an edit: one step with it)
+		if merge and top_name != "":
+			_one_step(n_top - 1, top_name)
 		return
 	var spec := _rebase_part(p)
 	var fs := _faces_of(spec)

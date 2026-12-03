@@ -250,7 +250,7 @@ func solid_items() -> Array:
 	return [
 		["m_cv_extrude", "Extrude", "E", "The selected edges pushed out along their plane's normal: closed ones become solids, open\nones walls. The mouse sets how far (snapped to the grid; Ctrl: free) - or type it.", begin_extrude, any.call(), any],
 		["m_cv_revolve", "Revolve", "", "The profile turned round an axis: a two-vertex line selected with it, else the model's Y axis.\nThe mouse sets the angle (or type it): 360° makes a closed solid.", begin_revolve, any.call(), any],
-		["m_cv_loft", "Loft", "", "A skin through the selected edges, in the order you picked them (closed ones: capped).", func(): make_part("loft"), two.call(), two],
+		["m_cv_loft", "Loft", "", "A skin through the selected edges, in the order you picked them (closed ones: capped) - made of edges:\nthey're its own after, move them and its faces follow; the knife cuts it.", func(): make_loft(), two.call(), two],
 		["m_cv_sweep", "Sweep", "", "The first selected edge (the profile) carried along the second (the path).", func(): make_part("sweep"), two.call(), two],
 		["m_cv_pipe", "Pipe", "", "A round tube along each selected edge: the mouse sets its radius (or type it).", begin_pipe, any.call(), any],
 		["m_cv_fill", "Fill", "", "The selected closed edges filled with flat faces.", func(): make_part("fill"), any.call(), any],
@@ -581,7 +581,6 @@ func _draw_layer() -> void:
 		_end_occ()
 	_sync_pick_overlay()
 	_draw_drag()
-	_draw_tangent_glow()
 	_draw_knife()
 	if tool != "":
 		var d := _draft()

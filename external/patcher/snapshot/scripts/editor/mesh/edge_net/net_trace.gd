@@ -323,6 +323,69 @@ static func _walk(v: Vector3i, w: Vector3i, adj: Dictionary, used: Dictionary, p
 ## A chain of points as a curve with as few points as keep its shape: a straight edge - its two ends;
 ## an arc (its points on one circle) - three; a closed circle - a circle; else a lean path (corners
 ## kept sharp) or, not flat, a polyline through the points that matter.
+## An open chain of points as one curve between its two ends only - no vertices in between: a straight line, or a
+## cubic bend (a path of its two ends, shaped by hand: their handles fitted to the points, least squares) when that
+## keeps within `tol_frac` of its length of every point. {} - it bends too much for one span.
+static func two_point_curve(pts: PackedVector3Array, tol_frac := 0.01) -> Dictionary:
+	if pts.size() < 2:
+		return {}
+	var a := pts[0]
+	var b := pts[pts.size() - 1]
+	var length := 0.0
+	for i in range(1, pts.size()):
+		length += pts[i - 1].distance_to(pts[i])
+	var tol := maxf(length * tol_frac, 1e-4)
+	var straight := true
+	var tol_line := maxf(length * minf(tol_frac, 0.002), 1e-4)   # (straight only if it is - a loose fit's bend kept)
+	for q in pts:
+		if Geometry3D.get_closest_point_to_segment(q, a, b).distance_to(q) > tol_line:
+			straight = false
+			break
+	if straight:
+		return {"kind": "line", "ctrl": PackedVector3Array([a, b]), "closed": false, "n": _any_n(a, b)}
+	# (each point's place along it by length; the two inner control points solved for, the ends fixed)
+	var ts := PackedFloat32Array([0.0])
+	var run := 0.0
+	for i in range(1, pts.size()):
+		run += pts[i - 1].distance_to(pts[i])
+		ts.append(run / maxf(length, 1e-12))
+	var c11 := 0.0
+	var c12 := 0.0
+	var c22 := 0.0
+	var x1 := Vector3.ZERO
+	var x2 := Vector3.ZERO
+	for i in pts.size():
+		var t := ts[i]
+		var u := 1.0 - t
+		var b1 := 3.0 * u * u * t
+		var b2 := 3.0 * u * t * t
+		var r := pts[i] - (a * (u * u * u) + b * (t * t * t))
+		c11 += b1 * b1
+		c12 += b1 * b2
+		c22 += b2 * b2
+		x1 += r * b1
+		x2 += r * b2
+	var det := c11 * c22 - c12 * c12
+	if absf(det) < 1e-12:
+		return {}
+	var p1 := (x1 * c22 - x2 * c12) / det
+	var p2 := (x2 * c11 - x1 * c12) / det
+	# (close enough everywhere: each point's distance from the curve, sampled finely)
+	var smp := PackedVector3Array()
+	for j in 65:
+		var t := j / 64.0
+		var u := 1.0 - t
+		smp.append(a * (u * u * u) + p1 * (3.0 * u * u * t) + p2 * (3.0 * u * t * t) + b * (t * t * t))
+	for q in pts:
+		var best := INF
+		for j in 64:
+			best = minf(best, Geometry3D.get_closest_point_to_segment(q, smp[j], smp[j + 1]).distance_to(q))
+		if best > tol:
+			return {}
+	return {"kind": "path", "ctrl": PackedVector3Array([a, b]), "closed": false, "sharp": PackedByteArray([2, 2]),
+		"tout": PackedVector3Array([(p1 - a) * 3.0, Vector3.ZERO]), "tin": PackedVector3Array([Vector3.ZERO, (b - p2) * 3.0]), "n": _any_n(a, b)}
+
+
 static func chain_curve(pts: PackedVector3Array, closed: bool, must := {}) -> Dictionary:
 	var inner_must := false
 	for i in range(1, pts.size() - 1):

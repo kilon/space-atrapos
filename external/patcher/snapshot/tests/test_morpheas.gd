@@ -1669,3 +1669,39 @@ func test_fly_in_the_viewport() -> void:
 	check(v.fly_text == "", "the speed's badge gone")
 	m.queue_free()
 	await tree.process_frame
+
+
+## The side panel doesn't jump as the selection changes: the Tools panel (its Modelling tab) is wider with an
+## object picked than with none - the column it sets kept as wide as it's needed, the viewport not resized.
+func test_selection_doesnt_resize_the_view() -> void:
+	var m := _open()
+	await _wait(func(): return m._task < 0 and not m._want and not m.view.busy(), 600)
+	var ed: Control = m.model.ed
+	var ct = ed.curve_tools
+	var tt: TabContainer = m.panels.panels["tools"]["body"]
+	for i in tt.get_tab_count():
+		if tt.get_tab_control(i).name == "Modelling":
+			tt.current_tab = i
+	ct.add_curve(load("res://tests/curve_case.gd")._rect(1.0, 1.0))
+	ct.select(0)
+	var p: MeshInstance3D = ct.make_part("extrude", 1.0)
+	ed.select_part(p)
+	for i in 10:
+		await tree.process_frame
+	var x0: float = ed.view.get_global_rect().position.x
+	ed.select_part(null)
+	ct.select(-1)
+	for i in 10:
+		await tree.process_frame
+	check(absf(ed.view.get_global_rect().position.x - x0) < 0.5, "deselected: the view where it was (%.0f -> %.0f)" % [x0, ed.view.get_global_rect().position.x])
+	ed.select_part(p)
+	ct.set_edit_mode(true)
+	for i in 10:
+		await tree.process_frame
+	ct.set_edit_mode(false)
+	ed.select_part(null)
+	for i in 10:
+		await tree.process_frame
+	check(absf(ed.view.get_global_rect().position.x - x0) < 0.5, "Edit mode and back, deselected: still where it was")
+	m.queue_free()
+	await tree.process_frame

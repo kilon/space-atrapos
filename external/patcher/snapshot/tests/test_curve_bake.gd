@@ -283,6 +283,8 @@ func test_double_click_inserts_point() -> void:
 	check(ct.view_input(ev), "the double-click was the edge tools'")
 	var k: PackedVector3Array = ct.curves[0]["ctrl"]
 	check(k.size() == 5 and k[1].distance_to(Vector3(0.5, 0, 0)) < 0.02, "a vertex put in between the first two (%s)" % k)
+	var sh: PackedByteArray = ct.curves[0].get("sharp", PackedByteArray())
+	check(str(ct.curves[0]["kind"]) == "path" and sh.size() == 5 and sh[1] == 0 and sh[0] == 1 and sh[2] == 1, "the new vertex smooth, the old corners kept (%s %s)" % [ct.curves[0]["kind"], sh])
 	ed.undo()
 	check((ct.curves[0]["ctrl"] as PackedVector3Array).size() == 4, "undone")
 	# a circle: a path through points on it, the same shape, the new point where clicked
@@ -350,7 +352,7 @@ func test_point_smooth_or_sharp_menu() -> void:
 	await tree.process_frame
 	var at: Vector2 = ct._screen(Vector3(1, 0, 0))
 	var items: Array = ct.point_items(at)
-	check(items.size() == 3 and str(items[2][1]) == "Manual vertex" and bool(items[2][5]) and str(items[0][1]) == "Smooth vertex" and bool(items[0][5]) and not bool(items[1][5]), "a line's corner: Smooth and Manual on offer, Sharp not (%s)" % [items.map(func(x): return [x[1], x[5]])])
+	check(items.size() == 2 and str(items[0][1]) == "Smooth vertex" and bool(items[0][5]) and not bool(items[1][5]), "a line's corner: Smooth on offer, Sharp not (%s)" % [items.map(func(x): return [x[1], x[5]])])
 	var groups: Array = ct.menu_groups(at)
 	check(str(groups[0][0][1]) == "Smooth vertex", "first in the right-click menu")
 	(items[0][4] as Callable).call()
@@ -953,3 +955,459 @@ func test_far_pull_keeps_edge_points_in_their_spans() -> void:
 		if (tv[tt[i + 2]] - tv[tt[i]]).cross(tv[tt[i + 1]] - tv[tt[i]]).y > 0.0:
 			down += 1   # (they face -y, the way the strip was made)
 	check(down == 0, "every triangle facing the same way (%d turned over)" % down)
+
+
+## In an ECurve object's Edit mode too: a double-click on an edge puts a vertex in there, a double-click on a
+## vertex takes it out (Edit mode's own picking had taken the clicks first).
+func test_double_click_in_edit_mode() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	var p: MeshInstance3D = ct.add_curve_primitive("box")
+	ed.select_part(p)
+	ct.set_edit_mode(true)
+	check(ct.ec_edit, "Edit mode")
+	ed.view.set_view("top")
+	ed.view.frame(AABB(Vector3(-0.5, 0, -0.5), Vector3.ONE))
+	await tree.process_frame
+	# the box's top edge along x at z = 0.5 (y = 1)
+	var ci := -1
+	for i in ct.curves.size():
+		var k: PackedVector3Array = ct.curves[i]["ctrl"]
+		if k.size() == 2 and absf(k[0].y - 1.0) < 1e-3 and absf(k[1].y - 1.0) < 1e-3 and absf(k[0].z - 0.5) < 1e-3 and absf(k[1].z - 0.5) < 1e-3:
+			ci = i
+	check(ci >= 0, "the top front edge")
+	var cid := int(ct.curves[ci]["id"])
+	var mx: Transform3D = ct._mx()
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ev.double_click = true
+	ev.position = ed.view.project(mx * (p.global_transform * Vector3(0.2, 1.0, 0.5)))
+	check(ct.view_input(ev), "the double-click taken")
+	var c: Dictionary = ct.curve_by_id(cid)
+	check((c["ctrl"] as PackedVector3Array).size() == 3, "a vertex put into the edge (%d)" % (c["ctrl"] as PackedVector3Array).size())
+	ct.select(-1)
+	ct.set_meta("points", [])
+	ev.position = ed.view.project(mx * (p.global_transform * (c["ctrl"] as PackedVector3Array)[1]))
+	check(ct.view_input(ev), "the double-click on it taken")
+	check((ct.curve_by_id(cid)["ctrl"] as PackedVector3Array).size() == 2, "the vertex taken out again (%d)" % (ct.curve_by_id(cid)["ctrl"] as PackedVector3Array).size())
+	await _done(ed)
+
+
+## A double-click on an object: into its Edit mode (an ECurve object's, a mesh object's); on empty space while
+## editing: back to Object mode.
+func test_double_click_enters_and_leaves_edit_mode() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	var p: MeshInstance3D = ct.add_curve_primitive("box", Vector3(-1, 0, 0))
+	var m: MeshInstance3D = ed.add_primitive("box", Vector3(1, 0, 0))
+	ed.view.set_view("front")
+	ed.view.frame(AABB(Vector3(-2, 0, -1), Vector3(4, 1.2, 2)))
+	await tree.process_frame
+	var press := func(at: Vector2) -> void:   # (the double-click's second press, held)
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = true
+		ev.double_click = true
+		ev.position = at
+		ed._view_input(ev)
+	var dbl := func(at: Vector2) -> void:   # (a double-click: pressed and let go)
+		press.call(at)
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = false
+		ev.position = at
+		ed._view_input(ev)
+	var mx: Transform3D = ct._mx()
+	var empty := Vector2(6, 6)
+	ed.select_part(null)
+	dbl.call(ed.view.project(Vector3(-1, 0.45, 0.5)))
+	check(ct.ec_edit and ed.part == p, "an ECurve object double-clicked: its Edit mode")
+	dbl.call(empty)
+	check(not ct.ec_edit and ed.mode == "object", "empty space double-clicked: Object mode")
+	dbl.call(ed.view.project(Vector3(1, 0.45, 0.5)))
+	check(ed.mode == "edit" and ed.part == m, "a mesh object double-clicked: its Edit mode")
+	dbl.call(empty)
+	check(ed.mode == "object" and not ct.ec_edit, "empty space: Object mode again")
+	var up := func(at: Vector2) -> void:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = false
+		ev.position = at
+		ed._view_input(ev)
+	var drag := func(at: Vector2) -> void:
+		var ev := InputEventMouseMotion.new()
+		ev.position = at
+		ev.button_mask = MOUSE_BUTTON_MASK_LEFT
+		ed._view_input(ev)
+	# double-click and drag from an ECurve object's edge (Object mode): its Edit mode, the knife from the edge
+	var e0: Vector2 = ed.view.project(Vector3(-1.2, 1.0, 0.5)) + Vector2(0, 3)   # (its top front edge)
+	var e1: Vector2 = ed.view.project(Vector3(-0.8, 0.2, 0.5))
+	press.call(e0)
+	check(ct.ec_edit and ed.part == p, "double-click on its edge: Edit mode")
+	for t in [0.3, 0.6, 1.0]:
+		drag.call(e0.lerp(e1, t))
+	check(ct.has_meta("knife"), "dragged: the knife on")
+	var kn: Dictionary = ct.get_meta("knife") if ct.has_meta("knife") else {}
+	check(not kn.is_empty() and str(kn["clicks"][0].get("kind", "")) in ["edge", "mid", "vertex"], "its first point on the edge (%s)" % (kn["clicks"][0].get("kind", "") if not kn.is_empty() else "none"))
+	up.call(e1)
+	check(not kn.is_empty() and (kn["clicks"] as Array).size() == 2 and ct.has_meta("knife"), "let go: the second point; the knife still on")
+	ct.knife_stop()
+	# a double-click without a drag on its edge (Edit mode): a vertex added on letting go
+	var ids0: int = 0
+	for id in (p.get_meta("curve_solid") as Dictionary)["ids"]:
+		ids0 += (ct.curve_by_id(int(id))["ctrl"] as PackedVector3Array).size()
+	press.call(e0)
+	up.call(e0)
+	var ids1: int = 0
+	for id in (p.get_meta("curve_solid") as Dictionary)["ids"]:
+		ids1 += (ct.curve_by_id(int(id))["ctrl"] as PackedVector3Array).size()
+	check(ids1 == ids0 + 1 and ct.ec_edit, "no drag: a vertex added there (%d -> %d)" % [ids0, ids1])
+	dbl.call(empty)
+	# a mesh object: double-click and drag from its edge - its Edit mode and the mesh's knife
+	var m0: Vector2 = ed.view.project(Vector3(1.2, 1.0, 0.5)) + Vector2(0, 3)
+	var m1: Vector2 = ed.view.project(Vector3(0.8, 0.2, 0.5))
+	press.call(m0)
+	check(ed.mode == "edit" and ed.part == m, "a mesh object's edge double-clicked: its Edit mode")
+	for t in [0.3, 0.6, 1.0]:
+		drag.call(m0.lerp(m1, t))
+	check(not ed.knife.is_empty() and (ed.knife["clicks"] as Array).size() == 1, "dragged: the mesh's knife from the edge")
+	up.call(m1)
+	check(not ed.knife.is_empty() and (ed.knife["clicks"] as Array).size() == 2, "let go: its second point")
+	ed.knife_cancel()
+	await _done(ed)
+
+
+## The knife on an ECurve object still made from its shapes (an extrude - a loft, a revolve...): double-click and
+## drag from its edge - never baked by the knife (the user's call): left as it is, the knife not started, said why.
+func test_knife_on_a_procedural_object() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	ct.add_curve(_rect(1.0, 1.0))
+	ct.select(0)
+	var p: MeshInstance3D = ct.make_part("extrude", 1.0)
+	check(str((p.get_meta("curve_solid") as Dictionary).get("kind", "")) == "extrude", "an extrusion (made from its shape)")
+	ed.select_part(p)
+	ct.set_edit_mode(true)
+	ed.view.set_view("front")
+	ed.view.frame(AABB(Vector3(-0.2, -0.2, -0.2), Vector3(1.4, 1.4, 1.4)))
+	await tree.process_frame
+	var g: Transform3D = p.global_transform
+	var a: Vector2 = ed.view.project(g * Vector3(0.3, 1.0, 1.0)) + Vector2(0, 3)
+	var b: Vector2 = ed.view.project(g * Vector3(0.6, 0.3, 1.0))
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ev.double_click = true
+	ev.position = a
+	ed._view_input(ev)
+	for t in [0.3, 0.6, 1.0]:
+		var mm := InputEventMouseMotion.new()
+		mm.position = a.lerp(b, t)
+		mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+		ed._view_input(mm)
+	check(str((p.get_meta("curve_solid") as Dictionary).get("kind", "")) == "extrude", "not baked: still an extrusion")
+	check(not ct.has_meta("knife"), "the knife not started on it")
+	await _done(ed)
+
+
+## A loft (an open sheet made from its edges) in Edit mode: double-click and drag from the middle of its surface -
+## not baked (left a loft), no knife; baked by hand (Bake solid), the same drag starts the knife there.
+func test_knife_dragged_on_a_loft() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	ct.add_curve({"kind": "spline", "ctrl": PackedVector3Array([Vector3(0, 0, 0), Vector3(1, 0, 0.3), Vector3(2, 0, 0)]), "closed": false, "n": Vector3.UP})
+	ct.add_curve({"kind": "spline", "ctrl": PackedVector3Array([Vector3(0, 1, 1), Vector3(1, 1.2, 1.3), Vector3(2, 1, 1)]), "closed": false, "n": Vector3.UP})
+	ct.sel = [0, 1]
+	var p: MeshInstance3D = ct.make_part("loft", 0.0)
+	check(p != null and str((p.get_meta("curve_solid") as Dictionary).get("kind")) == "loft", "a loft")
+	ed.select_part(p)
+	ct.set_edit_mode(true)
+	ed.view.set_view("front")
+	ed.view.frame(p.global_transform * p.get_aabb())
+	await tree.process_frame
+	var mid: Vector2 = ed.view.project(p.global_transform * p.get_aabb().get_center())
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ev.double_click = true
+	ev.position = mid
+	ed._view_input(ev)
+	for t in [0.3, 0.6, 1.0]:
+		var mm := InputEventMouseMotion.new()
+		mm.position = mid + Vector2(60, 40) * t
+		mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+		ed._view_input(mm)
+	check(str((p.get_meta("curve_solid") as Dictionary).get("kind")) == "loft" and not ct.has_meta("knife"), "a loft still, no knife")
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.position = mid + Vector2(60, 40)
+	ed._view_input(up)
+	check(ct.bake_edges(p, [], true), "baked by hand")
+	ed._view_input(ev)
+	for t in [0.3, 0.6, 1.0]:
+		var mm := InputEventMouseMotion.new()
+		mm.position = mid + Vector2(60, 40) * t
+		mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+		ed._view_input(mm)
+	check(ct.has_meta("knife") and (ct.get_meta("knife")["clicks"] as Array).size() == 1, "baked: the knife on, from the middle of its surface")
+	await _done(ed)
+
+
+## A loft made from the menu (make_loft) is an ECurve object of edges, as the primitives are: the edges it goes
+## through kept as its edges, its rims too; one undo step; the knife cuts it as it is (no bake).
+func test_loft_made_of_edges() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	ct.add_curve({"kind": "spline", "ctrl": PackedVector3Array([Vector3(0, 0, 0), Vector3(1, 0, 0.3), Vector3(2, 0, 0)]), "closed": false, "n": Vector3.UP})
+	ct.add_curve({"kind": "spline", "ctrl": PackedVector3Array([Vector3(0, 1, 1), Vector3(1, 1.2, 1.3), Vector3(2, 1, 1)]), "closed": false, "n": Vector3.UP})
+	ct.add_curve({"kind": "spline", "ctrl": PackedVector3Array([Vector3(0, 2, 0.5), Vector3(1, 2.1, 0.8), Vector3(2, 2, 0.5)]), "closed": false, "n": Vector3.UP})
+	ct.sel = [0, 1, 2]
+	var u0: int = ed._undo.size()
+	var p: MeshInstance3D = ct.make_loft()
+	check(p != null, "a loft")
+	var sp: Dictionary = p.get_meta("curve_solid")
+	check(str(sp["kind"]) == "edges", "made of edges")
+	check((sp["ids"] as Array).size() == 7, "its three sections and its sides between them: 7 edges (%d)" % (sp["ids"] as Array).size())
+	# (every edge from corner to corner - two vertices, no stray ones along it - every corner shared)
+	var ends := {}
+	var spans := true
+	for id in sp["ids"]:
+		var k: PackedVector3Array = ct.curve_by_id(int(id))["ctrl"]
+		spans = spans and k.size() == 2
+		for q in [k[0], k[k.size() - 1]]:
+			var key := str((q * 1000.0).round())
+			ends[key] = int(ends.get(key, 0)) + 1
+	check(spans, "each edge two vertices, its ends")
+	var lone := 0
+	for key in ends:
+		if int(ends[key]) < 2:
+			lone += 1
+	check(ends.size() == 6 and lone == 0, "six corners, each shared (%d, %d not)" % [ends.size(), lone])
+	check(ed._undo.size() == u0 + 1, "one undo step")
+	# the knife: on it as it is
+	ed.select_part(p)
+	ct.set_edit_mode(true)
+	check(ct._knife_ready(p), "the knife cuts it - no bake")
+	ct.set_edit_mode(false)
+	ed.undo()
+	check(ed.parts().is_empty() and ct.curves.size() == 3, "undone: the three edges as they were")
+	await _done(ed)
+
+
+## Smooth on a corner where edges end (a knife cut's end on a split side, a loft's corner): the edge picked and the
+## one carrying on straightest from it run through the corner smoothly - one line there; the others as they were.
+## Sharp: back to a corner.
+func test_smooth_through_a_corner() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	ct.add_curve({"kind": "line", "ctrl": PackedVector3Array([Vector3(0, 0, 0), Vector3(1, 0, 0)]), "closed": false, "n": Vector3.BACK})
+	ct.add_curve({"kind": "line", "ctrl": PackedVector3Array([Vector3(1, 0, 0), Vector3(2, 0.4, 0)]), "closed": false, "n": Vector3.BACK})
+	ct.add_curve({"kind": "line", "ctrl": PackedVector3Array([Vector3(1, 0, 0), Vector3(1, 1, 0)]), "closed": false, "n": Vector3.BACK})
+	ct.set_point_sharp(0, 1, false)
+	var a: Dictionary = ct.curves[0]
+	var b: Dictionary = ct.curves[1]
+	check(str(a["kind"]) == "path" and int(a["sharp"][1]) == 2 and str(b["kind"]) == "path" and int(b["sharp"][0]) == 2, "the two carrying on: their ends there shaped by hand")
+	var sa: PackedVector3Array = CT.sample(a)
+	var sb: PackedVector3Array = CT.sample(b)
+	var da := (sa[sa.size() - 1] - sa[sa.size() - 2]).normalized()
+	var db := (sb[1] - sb[0]).normalized()
+	check(da.dot(db) > 0.99, "one line through the corner (%.3f)" % da.dot(db))
+	check(str(ct.curves[2]["kind"]) == "line", "the branch as it was")
+	ct.set_point_sharp(0, 1, true)
+	check(int(ct.curves[0]["sharp"][1]) == 1 and int(ct.curves[1]["sharp"][0]) == 1, "sharp: a corner again")
+	await _done(ed)
+
+
+## Smooth on a corner picked by a branch (a cut ending on a side): the side's two halves run on smoothly.
+func test_smooth_a_corner_picked_by_its_branch() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	ct.add_curve({"kind": "line", "ctrl": PackedVector3Array([Vector3(0, 0, 0), Vector3(1, 0, 0)]), "closed": false, "n": Vector3.BACK})
+	ct.add_curve({"kind": "line", "ctrl": PackedVector3Array([Vector3(1, 0, 0), Vector3(2, 0.4, 0)]), "closed": false, "n": Vector3.BACK})
+	ct.add_curve({"kind": "line", "ctrl": PackedVector3Array([Vector3(1, 0, 0), Vector3(1, 1, 0)]), "closed": false, "n": Vector3.BACK})
+	ct.set_point_sharp(2, 0, false)   # (picked by the branch)
+	check(int(ct.curves[0]["sharp"][1]) == 2 and int(ct.curves[1]["sharp"][0]) == 2, "the two halves smoothed through it")
+	check(str(ct.curves[2]["kind"]) == "line", "the branch as it was")
+	await _done(ed)
+
+
+## The knife on an object whose edges were moved since it was made (its mesh shown bent from the stored one): the
+## cut is made where it's seen - Enter cuts; and Enter ends the knife even when nothing can be cut.
+func test_knife_on_a_reshaped_object() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	ct.add_curve({"kind": "spline", "ctrl": PackedVector3Array([Vector3(0, 0, 0), Vector3(1, 0, 0.3), Vector3(2, 0, 0)]), "closed": false, "n": Vector3.UP})
+	ct.add_curve({"kind": "spline", "ctrl": PackedVector3Array([Vector3(0, 1, 1), Vector3(1, 1.2, 1.3), Vector3(2, 1, 1)]), "closed": false, "n": Vector3.UP})
+	ct.sel = [0, 1]
+	var p: MeshInstance3D = ct.make_loft()
+	# a corner moved well away: the shown mesh bends from the stored one
+	var before: Array = ct._state()
+	var q0 := Vector3(2, 1, 1)
+	for c in ct.curves:
+		var k: PackedVector3Array = c["ctrl"]
+		for j in k.size():
+			if k[j].distance_to(q0) < 1e-3:
+				k[j] = q0 + Vector3(0.6, 0.8, 0.4)
+		c["ctrl"] = k
+	ct._changed("Move edge vertex", before)
+	ed.select_part(p)
+	ct.set_edit_mode(true)
+	ed.view.set_view("front")
+	ed.view.frame(p.global_transform * p.get_aabb())
+	await tree.process_frame
+	# two points across the shown surface (found by rays at the shown mesh)
+	var tm: TriangleMesh = p.mesh.generate_triangle_mesh()
+	var cam: Camera3D = ed.view.cam
+	ct.begin_knife()
+	for w in [Vector3(0.3, 0.6, 0.6), Vector3(1.9, 0.9, 0.9)]:
+		var sp2: Vector2 = cam.unproject_position(p.global_transform * w)
+		var hit := tm.intersect_ray(p.global_transform.affine_inverse() * cam.project_ray_origin(sp2), (p.global_transform.basis.inverse() * cam.project_ray_normal(sp2)).normalized())
+		if not hit.is_empty():
+			sp2 = cam.unproject_position(p.global_transform * (hit["position"] as Vector3))
+		var mb := InputEventMouseButton.new()
+		mb.button_index = MOUSE_BUTTON_LEFT
+		mb.pressed = true
+		mb.ctrl_pressed = true   # (no snapping: on the surface)
+		mb.position = sp2
+		ct._knife_input(mb)
+	check((ct.get_meta("knife")["clicks"] as Array).size() == 2, "two points on it")
+	var ids0: int = ((p.get_meta("curve_solid") as Dictionary)["ids"] as Array).size()
+	var kk := InputEventKey.new()
+	kk.keycode = KEY_ENTER
+	kk.pressed = true
+	check(ct.key(kk), "Enter taken")
+	check(not ct.has_meta("knife"), "Enter: the knife ended")
+	check(((p.get_meta("curve_solid") as Dictionary)["ids"] as Array).size() > ids0, "cut where it's seen (%s)" % ed._note.text)
+	# nothing to cut: Enter ends it all the same
+	ct.begin_knife()
+	(ct.get_meta("knife") as Dictionary)["part"] = p
+	(ct.get_meta("knife")["clicks"] as Array).append({"pos": Vector3(50, 50, 50), "eye": Vector3(50, 50, 60)})
+	(ct.get_meta("knife")["clicks"] as Array).append({"pos": Vector3(60, 50, 50), "eye": Vector3(60, 50, 60)})
+	ct.key(kk)
+	check(not ct.has_meta("knife"), "Enter with nothing to cut: the knife ended too")
+	await _done(ed)
+
+
+## Two knife cuts crossing on a loft: the second cut in two where it crosses the first, the first split there too -
+## every edge one span between corners, every corner shared; and a loft's whole border on its edges.
+func test_knife_cuts_crossing_on_a_loft() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	ct.add_curve({"kind": "spline", "ctrl": PackedVector3Array([Vector3(0, 0, 0), Vector3(1, 0, 0.3), Vector3(2, 0, 0)]), "closed": false, "n": Vector3.UP})
+	ct.add_curve({"kind": "spline", "ctrl": PackedVector3Array([Vector3(0, 2, 1), Vector3(1, 2.2, 1.3), Vector3(2, 2, 1)]), "closed": false, "n": Vector3.UP})
+	ct.sel = [0, 1]
+	var p: MeshInstance3D = ct.make_loft()
+	var mid_of := func(a: Vector3, b: Vector3) -> Vector3: return (a + b) * 0.5
+	var eye_off := Vector3(0, 0, 5)
+	# first: from the bottom section's middle to the top's (on its edges, as drawn)
+	var bot := Vector3.ZERO
+	var top := Vector3.ZERO
+	for id in (p.get_meta("curve_solid") as Dictionary)["ids"]:
+		var c: Dictionary = ct.curve_by_id(int(id))
+		var k: PackedVector3Array = c["ctrl"]
+		var smp: PackedVector3Array = CT.sample(c)
+		if absf(k[0].y) < 1e-3 and absf(k[1].y) < 1e-3:
+			bot = smp[smp.size() / 2]
+		if absf(k[0].y - 2.0) < 1e-3 and absf(k[1].y - 2.0) < 1e-3:
+			top = smp[smp.size() / 2]
+	var r1: Dictionary = ct.knife_apply_to(p, [{"pos": bot, "eye": bot + Vector3(0, -3, 3)}, {"pos": top, "eye": top + Vector3(0, 3, 3)}])
+	check(not r1.has("error"), "first cut (%s)" % r1.get("error", ""))
+	# second: from side to side, across it
+	var a: Vector3 = mid_of.call(Vector3(0, 0, 0), Vector3(0, 2, 1))
+	var b: Vector3 = mid_of.call(Vector3(2, 0, 0), Vector3(2, 2, 1))
+	var r2: Dictionary = ct.knife_apply_to(p, [{"pos": a, "eye": a + Vector3(-1, 0, 4)}, {"pos": b, "eye": b + Vector3(1, 0, 4)}])
+	check(not r2.has("error"), "second cut, across it (%s)" % r2.get("error", ""))
+	var sp: Dictionary = p.get_meta("curve_solid")
+	var ends := {}
+	var spans := true
+	for id in sp["ids"]:
+		var k: PackedVector3Array = ct.curve_by_id(int(id))["ctrl"]
+		spans = spans and k.size() == 2
+		for q in [k[0], k[k.size() - 1]]:
+			var key := str((q * 100.0).round())
+			ends[key] = int(ends.get(key, 0)) + 1
+	check(spans, "every edge one span, two vertices")
+	var lone := 0
+	var four := 0
+	for key in ends:
+		if int(ends[key]) < 2:
+			lone += 1
+		if int(ends[key]) >= 4:
+			four += 1
+	check(lone == 0, "every corner shared (%d not)" % lone)
+	check(four >= 1, "the crossing a corner of four edges")
+	check((sp["ids"] as Array).size() == 12, "4 sides, each split by a cut's end (8), and the two cuts in two each (4): 12 edges (%d)" % (sp["ids"] as Array).size())
+	# soft by default: through the crossing each cut runs on smoothly (its two pieces leave it along one line)
+	var cross := Vector3.ZERO
+	for key in ends:
+		if int(ends[key]) >= 4:
+			for id in sp["ids"]:
+				var k: PackedVector3Array = ct.curve_by_id(int(id))["ctrl"]
+				for q in [k[0], k[k.size() - 1]]:
+					if str((q * 100.0).round()) == key:
+						cross = q
+	var leaving := []
+	for id in sp["ids"]:
+		var c: Dictionary = ct.curve_by_id(int(id))
+		var k: PackedVector3Array = c["ctrl"]
+		var smp: PackedVector3Array = CT.sample(c)
+		if k[0].distance_to(cross) < 1e-3:
+			leaving.append((smp[1] - smp[0]).normalized())
+		elif k[k.size() - 1].distance_to(cross) < 1e-3:
+			leaving.append((smp[smp.size() - 2] - smp[smp.size() - 1]).normalized())
+	var straight_pairs := 0
+	for la in leaving.size():
+		for lb in range(la + 1, leaving.size()):
+			if (leaving[la] as Vector3).dot(leaving[lb]) < -0.995:
+				straight_pairs += 1
+	check(leaving.size() == 4 and straight_pairs == 2, "through the crossing both cuts run on smoothly (%d of %d)" % [straight_pairs, leaving.size()])
+	await _done(ed)
+
+
+## Remesh on an object whose faces all have four sides (a loft cut in two): each face a grid of quads along its
+## edges - the faces meeting point to point, the border on the edges exactly; one undo step.
+func test_grid_quads_on_four_sided_faces() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	ct.add_curve({"kind": "spline", "ctrl": PackedVector3Array([Vector3(0, 0, 0), Vector3(1, 0, 0.3), Vector3(2, 0, 0)]), "closed": false, "n": Vector3.UP})
+	ct.add_curve({"kind": "spline", "ctrl": PackedVector3Array([Vector3(0, 2, 1), Vector3(1, 2.2, 1.3), Vector3(2, 2, 1)]), "closed": false, "n": Vector3.UP})
+	ct.sel = [0, 1]
+	var p: MeshInstance3D = ct.make_loft()
+	var mids := []
+	for id in (p.get_meta("curve_solid") as Dictionary)["ids"]:
+		var c: Dictionary = ct.curve_by_id(int(id))
+		if str(c["kind"]) == "path":
+			var smp: PackedVector3Array = CT.sample(c)
+			mids.append(smp[smp.size() / 2])
+	ct.knife_apply_to(p, [{"pos": mids[0], "eye": mids[0] + Vector3(0, -30, 0)}, {"pos": mids[1], "eye": mids[1] + Vector3(0, 30, 0)}])
+	ct.refresh_solids()
+	var u0: int = ed._undo.size()
+	check(ct.grid_quads(p, "Remesh"), "laid out as grids")
+	check(ed._undo.size() == u0 + 1, "one undo step")
+	var sp: Dictionary = p.get_meta("curve_solid")
+	var t: Array = sp["mesh"]["t"]
+	check(t.size() % 6 == 0, "all quads (two triangles each)")
+	var shown: PackedVector3Array = ct._border_loop(p.mesh)
+	var worst := 0.0
+	for q in shown:
+		var bd := INF
+		for id in sp["ids"]:
+			var smp: PackedVector3Array = CT.sample(ct.curve_by_id(int(id)))
+			for i in range(1, smp.size()):
+				bd = minf(bd, Geometry3D.get_closest_point_to_segment(q, smp[i - 1], smp[i]).distance_to(q))
+		worst = maxf(worst, bd)
+	check(shown.size() > 8 and worst < 1e-3, "the border on its edges (%.5f off)" % worst)
+	ed.undo()
+	check(str((p.get_meta("curve_solid") as Dictionary)["mesh"]["t"]) != str(t), "undone")
+	await _done(ed)

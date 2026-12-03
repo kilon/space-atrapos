@@ -1706,6 +1706,21 @@ func subdivide(tsel: PackedByteArray) -> PackedInt32Array:
 	return out
 
 
+## Edge `e` split at `t` of the way along it (from its first point): a new point there, each triangle with the
+## edge split in two - still in its face (the faces either side get a corner more). Returns the new point.
+func split_edge(e: int, t: float) -> int:
+	var n0 := points.size()
+	var a := edges[e * 2]
+	var b := edges[e * 2 + 1]
+	var p := points.size()
+	points.append(points[a].lerp(points[b], clampf(t, 0.0, 1.0)))
+	var mid := {mini(a, b) * n0 + maxi(a, b): p}
+	for s: Surf in surfs:
+		s.subdivide(mid, n0, points)
+	derive()
+	return p
+
+
 static func _mid_of(mid: Dictionary, n0: int, a: int, b: int) -> int:
 	return mid.get(mini(a, b) * n0 + maxi(a, b), -1)
 

@@ -492,9 +492,12 @@ func toggle_wire() -> void:
 ## (each frame, cheap) The wireframe drawn again when a part, its mesh or its place changed.
 func update_wire() -> void:
 	var mi: MeshInstance3D = get_meta("wire_mi") if has_meta("wire_mi") and is_instance_valid(get_meta("wire_mi")) else null
+	# (every change to it drawn at once: the view renders only when asked - view.request)
 	if not wire_on() or model == null or view == null:
-		if mi:
+		if mi and mi.visible:
 			mi.visible = false
+			if view:
+				view.request()
 		return
 	var sig := int(get_meta("wire_ver", 0))   # (an edit to a mesh in place - Edit mode's: its version, _mesh_changed)
 	var ps := parts()
@@ -502,10 +505,14 @@ func update_wire() -> void:
 		if p.is_visible_in_tree() and p.mesh:
 			sig = hash([sig, p.get_instance_id(), p.mesh.get_instance_id(), p.global_transform])
 	if mi and sig == int(get_meta("wire_sig", 0)):
-		mi.visible = true
+		if not mi.visible:
+			mi.visible = true
+			view.request()
 		return
 	if curve_tools and curve_tools.active() and mi:
-		mi.visible = false   # (a drag reshaping the mesh: drawn again once it's let go - ~100 ms a rebuild on a big mesh)
+		if mi.visible:
+			mi.visible = false   # (a drag reshaping the mesh: drawn again once it's let go - ~100 ms a rebuild on a big mesh)
+			view.request()
 		return
 	set_meta("wire_sig", sig)
 	if mi == null:
@@ -565,6 +572,7 @@ func update_wire() -> void:
 				idx.append(int(ab[1]))
 	view._lines(mi.mesh as ArrayMesh, pts, idx)
 	mi.visible = true
+	view.request()
 
 
 func preview_in_game() -> Node:

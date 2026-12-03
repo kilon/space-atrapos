@@ -269,8 +269,8 @@ func key(k: InputEventKey) -> bool:
 		match k.keycode:
 			KEY_ESCAPE:
 				knife_stop(); return true
-			KEY_ENTER, KEY_KP_ENTER:
-				knife_cut(); return true
+			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
+				knife_cut(); return true   # (as the mesh's knife: Enter or Space cuts)
 			KEY_BACKSPACE:
 				knife_back(); return true
 		return false

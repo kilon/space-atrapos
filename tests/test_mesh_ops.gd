@@ -408,6 +408,12 @@ func test_mesh_objects() -> void:
 	ed.extrude(false)
 	ed.update_wire()
 	check(wm.surface_get_array_index_len(0) > w0, "the wireframe view drawn again after an edit (%d -> %d)" % [w0, wm.surface_get_array_index_len(0)])
+	ed.view.sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	ed.toggle_wire()
+	check(ed.view.sv.render_target_update_mode == SubViewport.UPDATE_ONCE, "the wireframe button: the view drawn at once (off)")
+	ed.view.sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	ed.toggle_wire()
+	check(ed.view.sv.render_target_update_mode == SubViewport.UPDATE_ONCE, "and on again: drawn at once")
 	ed.toggle_wire()
 	ed.move_selection(Vector3(0, 0.5, 0))
 	check(absf(ed.em.aabb().end.y - 1.0) < 1e-4, "extruded up")
@@ -520,4 +526,40 @@ func test_extrude_edges_and_vertices() -> void:
 	top = ed.extrude(false)
 	check_eq(top.size(), 4, "a face's corners: the face extruded")
 	check_eq(ed.em.poly_count(), 6 + 4, "four walls round it")
+	await _done(ed)
+
+
+## A mesh object's Edit mode, as an ECurve object's: a double-click (let go without dragging) on an edge puts a
+## vertex in there, on a vertex takes it out - each one undo step.
+func test_double_click_vertex_on_a_mesh() -> void:
+	var ed := await _box_editor()
+	ed.part.position = Vector3.ZERO
+	ed.view.set_view("front")
+	ed.view.frame(AABB(Vector3(-0.6, -0.6, -0.6), Vector3(1.2, 1.2, 1.2)))
+	await tree.process_frame
+	var g: Transform3D = ed.part.global_transform
+	var click := func(at: Vector2) -> void:
+		for pressed in [true, false]:
+			var ev := InputEventMouseButton.new()
+			ev.button_index = MOUSE_BUTTON_LEFT
+			ev.pressed = pressed
+			ev.double_click = pressed
+			ev.position = at
+			ed._view_input(ev)
+	var n0: int = ed.em.points.size()
+	# the front face's top edge, a quarter of the way along
+	var on := Vector3(-0.25, 0.5, 0.5)
+	click.call(ed.view.project(g * on) + Vector2(0, 2))
+	check_eq(ed.em.points.size(), n0 + 1, "an edge double-clicked: a vertex put in")
+	var p := -1
+	for i in ed.em.points.size():
+		if ed.em.points[i].distance_to(on) < 0.03:
+			p = i
+	check(p >= 0, "where it was clicked")
+	check_eq(ed.em.poly_count(), 6, "still six faces (two of them a corner more)")
+	click.call(ed.view.project(g * ed.em.points[p]))
+	check_eq(ed.em.points.size() - (1 if ed.em.unused else 0), n0, "the vertex double-clicked: taken out")
+	check_eq(ed.em.poly_count(), 6, "six faces")
+	ed.undo()
+	check_eq(ed.em.points.size(), n0 + 1, "undo: back")
 	await _done(ed)

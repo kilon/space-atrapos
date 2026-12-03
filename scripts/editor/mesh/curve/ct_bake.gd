@@ -208,7 +208,7 @@ func can_bake(p: MeshInstance3D) -> bool:
 ## few points as keep its shape. The curves are the solid's edges: move a point and that edge of the
 ## mesh moves, the faces at it follow; a corner shared by edges moves with all of them. Its old curves
 ## and the solids baked in go. One undo step.
-func bake_edges(p: MeshInstance3D = null, guides := [], alone := false) -> bool:
+func bake_edges(p: MeshInstance3D = null, guides := [], alone := false, only_guides := false) -> bool:
 	if p == null:
 		p = ed.part
 	if p == null or not is_instance_valid(p) or not p.has_meta("curve_solid") or p.mesh == null:
@@ -242,8 +242,9 @@ func bake_edges(p: MeshInstance3D = null, guides := [], alone := false) -> bool:
 	for si in base.get_surface_count():
 		base.surface_set_material(si, p.mesh.surface_get_material(mini(si, p.mesh.get_surface_count() - 1)))
 	var EN: GDScript = load("res://scripts/editor/mesh/edge_net.gd")
-	var net: Dictionary = EN.trace(base)
-	if not guides.is_empty():
+	# (`only_guides`: its edges are the ones given - a smooth sheet's folds between its strips aren't edges)
+	var net: Dictionary = {"chains": guides.duplicate()} if only_guides else EN.trace(base)   # (given: kept as given - each its own edge)
+	if not guides.is_empty() and not only_guides:
 		net["chains"] = EN.tidy_chains((net["chains"] as Array) + guides)   # (lines drawn over its smooth walls too - each an edge)
 	if (net["chains"] as Array).is_empty():
 		ed._say("Bake: no curves to make edges of.")
@@ -278,7 +279,7 @@ func bake_edges(p: MeshInstance3D = null, guides := [], alone := false) -> bool:
 	var must_keep: Dictionary = EN.shared_points(net["chains"])
 	for ch: Dictionary in net["chains"]:
 		var pts: PackedVector3Array = ch["pts"]
-		var c: Dictionary = EN.chain_curve(pts, bool(ch["closed"]), must_keep)
+		var c: Dictionary = (ch["curve"] as Dictionary).duplicate(true) if ch.has("curve") else EN.chain_curve(pts, bool(ch["closed"]), must_keep)   # (a given edge's own curve - else fitted)
 		c = _fresh(c)
 		i += 1
 		c["name"] = "%s edge %d" % [new_name, i]
