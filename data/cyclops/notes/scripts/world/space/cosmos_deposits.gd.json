@@ -1,0 +1,176 @@
+{
+ "file": {
+  "role": "Mineral deposits on a planet's ground and the walker's mining beam: crystal clusters and ore boulders round you as you walk, cut into your pack with the beam; and the terrain digger, which carves the ground (tunnels, trenches) and yields stone, timber and vein ore. Made by cw_ship.gd when you land, stepped by CosmosWalker each frame, shown by the HUD; its look comes from DepositsLook.",
+  "principles": "- Deterministic: each deposit is seeded from its grid cell, so the same ones stand in the same places every visit; only what's been dug is saved (`CosmosGame.extra[\"dug\"]`).\n- Finding deposits runs on a worker, and only after you've walked `MOVE` m; the main thread just places meshes.\n- Two shared meshes and one shader for every deposit; each mineral's colour, metal and glow are instance uniforms.\n- The beam heats and overheats, so mining and digging are paced by play, not by frame rate.",
+  "change": "- Density, reach and rates are the constants at the top; which minerals each world has is `MIX`, how they look `LOOK` (veins read both too).\n- The deposit meshes and shader live in DepositsLook (Morpheas); new materials go into CosmosWarm.\n- Changing `CELL` or the seeding moves every deposit and makes saved \"dug\" keys point at the wrong ones.\n- Test by landing (tests/test_cosmos.gd) and watch frame rate (`fps_test.py 3d`)."
+ },
+ "blocks": {
+  "const CELL": {
+   "hash": "41746b2b8794",
+   "role": "The tuning: grid cell size, how far deposits are kept, how far you walk before looking again, a cell's chance of a deposit, beam reach, mining rate, heating and cooling, units per metre of size, and the digger's carve size, pace, depth limit and heat. Then `MIX` (minerals per world type, weighted) and `LOOK` (tint, metal, glow, crystal or boulder per mineral).",
+   "change": "Mineral ids must exist in Items and Mining.MINERALS (hardness). `CELL` and `CHANCE` change where deposits are - saved digs then match the wrong cells."
+  },
+  "var _meshes": {
+   "hash": "4c89f67d06ba",
+   "role": "The shared meshes and materials, and each instance's state: planet, live deposits by cell key, the one under the sights, the beam's heat, what you've cut this walk (`got`), the worker task, beam nodes, and the digger's state.",
+   "change": "`deps` entries carry their node - free it when erasing. `got` is read by the HUD."
+  },
+  "func meshes": {
+   "hash": "488f0e9e456f",
+   "role": "Gives the two deposit meshes (crystal cluster, ore boulder), building them once.",
+   "how": "DepositsLook builds both; LodKit adds their levels of detail; the shader material is made with them.",
+   "why": "Shared by every deposit and every planet; CosmosWarm calls it at the title so the first landing doesn't hitch.",
+   "change": "Restyle in DepositsLook; the static cache means a live change needs `_meshes` cleared."
+  },
+  "func _ready": {
+   "hash": "c4d61d2d37a0",
+   "role": "Prepares the node: the meshes, the noise texture, and the beam and flare.",
+   "how": "Gives the shader the scene's noise; makes the additive beam material once for the run; a thin 6-sided cylinder and a small sphere, both hidden.",
+   "why": "Making the material once keeps a new shader compile out of every system visit.",
+   "change": "Beam colour is `_beam_mat.albedo_color`; sizes here."
+  },
+  "func _exit_tree": {
+   "hash": "55230d4820d5",
+   "role": "Waits for a running search on leave.",
+   "how": "`wait_for_task_completion` on the task.",
+   "why": "A worker task never waited for can crash or abort the quit.",
+   "change": "Keep it for any worker task added."
+  },
+  "func _process": {
+   "hash": "ea6099ad4a20",
+   "role": "Keeps the set of deposits round the walker up to date.",
+   "how": "When a search finishes, `_place` its results; else, after walking `MOVE` m (checked at most every 0.4 s), starts `_find` on a worker with the planet's shape, seed, mix and what's been dug.",
+   "why": "The search reads heights for dozens of cells - too slow for the frame; pacing keeps it rare.",
+   "change": "Only runs when the walker is on this planet; anything passed to the worker must be safe to read off the main thread."
+  },
+  "func _pid": {
+   "hash": "446079f56dd1",
+   "role": "The planet's id, the key its digs are saved under.",
+   "how": "The record's id, else the node name.",
+   "why": "Digs belong to one planet.",
+   "change": "Must stay stable across visits or saved digs are lost."
+  },
+  "func _find": {
+   "hash": "b591ce2df50e",
+   "role": "(Worker) Works out which deposits stand within `NEAR` of a point.",
+   "how": "Walks the 3D grid cells near the ground, seeds an RNG per cell, rolls `CHANCE`, puts a point on the ground in the cell, skips seas and towns, picks a mineral by weight and a size.",
+   "why": "Seeding by cell makes it the same every visit with nothing saved but digs; a point must land in its own cell so no deposit is found twice.",
+   "change": "Static and pure - no nodes. Changing the RNG call order changes every deposit."
+  },
+  "func _place": {
+   "hash": "5edbcac15885",
+   "role": "Turns a search's results into deposits in the scene, and drops far ones.",
+   "how": "New keys get a MeshInstance with the shared mesh and their mineral's instance uniforms, an orientation and units (scaled by what's left); deposits beyond `NEAR` + 30 m are freed.",
+   "why": "Only new ones cost anything; the 30 m margin stops flicker at the edge.",
+   "change": "`visibility_range_end` (110 m) hides small far ones - keep it under `NEAR`."
+  },
+  "func _shape_of": {
+   "hash": "37aae51e7b49",
+   "role": "Sizes a deposit by what's left of it.",
+   "how": "Scale from 30% to 100% by the square root of units left, sunk a little into the ground.",
+   "why": "You see it shrink as you mine.",
+   "change": "Keep the formula in step with `_sphere`."
+  },
+  "func _sphere": {
+   "hash": "4243873abe64",
+   "role": "A deposit's middle and radius in world space: what the sights and your feet meet.",
+   "how": "The same scale as `_shape_of`, centre raised by 45% of it, radius 70%.",
+   "why": "A sphere is cheap to test against rays and the walker.",
+   "change": "Change with `_shape_of` so collision matches the look."
+  },
+  "func under": {
+   "hash": "bc1318c103a3",
+   "role": "Finds the first deposit a line meets within reach.",
+   "how": "A ray-sphere test against every live deposit, keeping the nearest.",
+   "why": "The sights choose what the beam cuts.",
+   "change": "Linear over `deps` - fine for the few dozen kept."
+  },
+  "func push": {
+   "hash": "f1c9515b8374",
+   "role": "Keeps the walker from walking through deposits.",
+   "how": "Pushes the walker sideways (on the ground plane) out of each deposit's radius plus its body.",
+   "why": "Deposits have no physics bodies; the game's collision is its own geometry.",
+   "change": "Called by cw_ship.gd with the walker each frame."
+  },
+  "func step": {
+   "hash": "2a033ddff990",
+   "role": "The mining beam each frame on foot: true while it mines (the rifle holds fire).",
+   "how": "Cools or recovers heat, finds the deposit under the sights within reach, hands over to `_dig` if none and the digger's out, then heats by hardness, cuts units into the pack, shrinks and saves the deposit, and removes it when empty.",
+   "why": "Heat paced by hardness makes harder minerals slower; returning true when overheated on a deposit stops the rifle shooting it.",
+   "change": "Called by CosmosWalker; `RATE`, `HEAT`, `COOL` set the pace. The pack check is CosmosGame.data.room_for."
+  },
+  "func _dig": {
+   "hash": "f284f0d055b6",
+   "role": "The terrain digger, firing: carves a sphere out of the ground where the sights meet it, every `DIG_EVERY` s.",
+   "how": "Finds the ground hit, centres the carve a little back along the beam, then: wears a built piece if one is there; refuses in towns; otherwise PlanetShape.dig, `_quarry`, the planet's redig, and vein ore if it cut into one. Heats the beam.",
+   "why": "Centring back along the beam makes a held beam bore in; `DIG_MOST` keeps carves from going too deep.",
+   "change": "`_quarry` must run before redig so felled trees are still known. Returns true whenever it's out and firing."
+  },
+  "var _felled": {
+   "hash": "de8daab5c2e5",
+   "role": "Trees already felled for timber (by rounded position), so each yields once.",
+   "change": "Not saved - only for this visit."
+  },
+  "func _quarry": {
+   "hash": "8c3c76673d4c",
+   "role": "Gives building materials for a carve: a stone block and timber from trees it fells.",
+   "how": "Adds one stone if there's room; for each tall rock (a trunk) near the carve not yet felled, adds 3-12 timber by its height.",
+   "why": "Digging feeds the builder (CosmosBuilds) without separate gathering.",
+   "change": "Tree vs boulder: height over 2.5x radius."
+  },
+  "func ground_hit": {
+   "hash": "43621cb1bf4a",
+   "role": "Where a line first meets solid ground, carves included, or ZERO.",
+   "how": "Marches in 0.6 m steps testing the shape's density, then halves the last step six times (~1 cm).",
+   "why": "Density sees tunnels and overhangs that height alone can't.",
+   "change": "Planet-local tests: keep the inverse transform."
+  },
+  "func toggle_digger": {
+   "hash": "022abb958734",
+   "role": "Switches between the rifle and the terrain digger (V).",
+   "how": "Flips `digger`, clears the target, flashes the HUD.",
+   "why": "One key for both tools.",
+   "change": "Called from cosmos.gd's input."
+  },
+  "func _save": {
+   "hash": "2bda4b0e949a",
+   "role": "Records how much of a deposit is left.",
+   "how": "Stores the fraction left under the planet's id and the cell key in `CosmosGame.extra[\"dug\"]`.",
+   "why": "A fraction survives changes to `UNITS_PER_M`; 0 means gone for good.",
+   "change": "Saved with the game snapshot; keys depend on `CELL`."
+  },
+  "func _name": {
+   "hash": "b0582186a1fb",
+   "role": "A mineral's display name.",
+   "how": "Items' name, else the id capitalised.",
+   "why": "Messages read naturally.",
+   "change": "Names live in Items."
+  },
+  "func focus_text": {
+   "hash": "31f62c94cb63",
+   "role": "The HUD's label for the deposit under the sights.",
+   "how": "Mineral name and units left, or \"\".",
+   "why": "Tells you what you're aiming at before firing.",
+   "change": "Shown by CosmosHud."
+  },
+  "var _said": {
+   "hash": "49307532659b",
+   "role": "When the last message was flashed.",
+   "change": "Used only by `_say`."
+  },
+  "func _say": {
+   "hash": "a0efc4f2ae69",
+   "role": "Flashes a message on the HUD, at most once every 4 s.",
+   "how": "Checks the time since `_said`.",
+   "why": "Beam messages would otherwise flash every frame.",
+   "change": "Raise the 4000 ms for fewer repeats."
+  },
+  "func _show": {
+   "hash": "54b05c2bacb8",
+   "role": "Draws (or hides) the beam from the walker's hand to the hit, with a flare.",
+   "how": "Sets `active`, clears heat glow on other deposits, then stretches the cylinder between hand and hit with a flicker in width and sizes the flare.",
+   "why": "One cylinder scaled along its axis - no new meshes per frame.",
+   "change": "Hand offset is in the walker's frame (`up`, `facing`); adjust there."
+  }
+ }
+}

@@ -1,0 +1,145 @@
+{
+ "file": {
+  "role": "The Projection Array toolbar system: two illusions of your ship fly in formation beside you, enemies pick one of the three at random, and every few seconds you swap places with one. It is written for the old 2D game (Node2D, Sprite2D, Camera2D, the \"enemies\" group); in the 3D game nothing calls `project` yet - only the item (`Items.SYSTEMS`, `Shipyard.UTILITY_GEAR`) still exists.",
+  "principles": "- Illusions are real targets: they join the \"player_decoys\" group and answer the same calls a ship does (`is_alive`, `take_damage`, `faction_group`), so enemy AI needs no special case.\n- One hit and an illusion is gone; the whole effect ends after `LIFE` seconds or when no illusion is left.\n- A flash on all three hides each swap, so the player can't be tracked by position.",
+  "change": "- Timing and layout are the three constants at the top (`LIFE`, `SHUFFLE`, `SPACING`).\n- Bringing it to 3D means rewriting it on Node3D and CosmosShip: the decoy must copy the 3D hull and answer whatever the 3D enemies query.\n- Keep the duck-typed methods of `Decoy` in step with what enemy targeting calls on a ship."
+ },
+ "blocks": {
+  "const LIFE": {
+   "hash": "fa2022f4754b",
+   "role": "The effect's tuning: `LIFE` - how long the illusions last at most (s), `SHUFFLE` - seconds between place swaps, `SPACING` - how far to each side they fly (pixels).",
+   "change": "Keep `LIFE` in step with the system's cooldown in `Items.SYSTEMS` (25 s), or it could be up almost all the time."
+  },
+  "var ship": {
+   "hash": "dc55fa4aadab",
+   "role": "The live state: the real ship, its two illusions, the time it has been up and the countdown to the next swap.",
+   "change": "`decoys` is filtered every frame to the living ones; other code should go through `pick` rather than read it."
+  },
+  "func project": {
+   "hash": "17081f148457",
+   "role": "Switches the Projection Array on for a ship: the entry point the toolbar would call.",
+   "how": "Ends any running array, makes a new one beside the ship with one `Decoy` each side, re-aims every enemy or neutral that was targeting you through `pick`, then flashes, plays a sound and posts a log line.",
+   "why": "Re-aiming current attackers makes it work at once instead of only on enemies that pick a target later.",
+   "change": "Needs the 2D groups \"enemies\"/\"neutrals\" and their `_target` field; a 3D port must find the 3D attackers instead."
+  },
+  "func _ready": {
+   "hash": "0c305cf22026",
+   "role": "Puts the array in the \"projection_arrays\" group.",
+   "how": "One `add_to_group` call.",
+   "why": "`project` finds and ends an old array through this group, so only one pair is ever up.",
+   "change": "Keep the group name in step with `project`."
+  },
+  "func pick": {
+   "hash": "1a296a6d843f",
+   "role": "Answers \"which ship do I attack?\" for an enemy: you or a living illusion, at random.",
+   "how": "Builds a list of the real ship plus valid, alive decoys and takes a random one.",
+   "why": "Equal odds is what makes the illusions worth having; dead decoys are skipped so enemies never aim at nothing.",
+   "change": "To weight the odds (e.g. favour illusions), replace `pick_random` with a weighted choice."
+  },
+  "func _process": {
+   "hash": "5343880408ab",
+   "role": "Keeps the effect running: ends it when time is up or nothing is left, and triggers the swaps.",
+   "how": "Counts `_t` up to `LIFE`, drops dead decoys, ends on any end condition, and counts `_shuffle_t` down to call `_shuffle`.",
+   "why": "Ending as soon as the ship dies or both illusions are hit avoids decoys flying on without a ship.",
+   "change": "Timers run on real frame time, so they pause with the game; change the numbers through the constants."
+  },
+  "func _shuffle": {
+   "hash": "c7eeafa05f09",
+   "role": "Swaps your ship with one random illusion so pursuers lose track of you.",
+   "how": "Exchanges the two global positions, then sets offsets so the swapped decoy and the other one sit on opposite sides, resets the camera smoothing and flashes all three.",
+   "why": "Each keeps its own motion, so the swap is invisible apart from the flash; resetting smoothing stops the camera sliding across.",
+   "change": "Teleports the real ship: anything caching its position (trails, targeting) sees a jump. The 40 px forward offset must match `project`'s."
+  },
+  "func _flash_all": {
+   "hash": "db12944196d2",
+   "role": "Draws a flash ring round the ship and each illusion.",
+   "how": "Adds a `FlashRing` to each one's parent at its position.",
+   "why": "Covers the moment of appearing or swapping, so the eye can't follow which is real.",
+   "change": "Ring size and duration live in `FlashRing`."
+  },
+  "func end": {
+   "hash": "ec648f846db2",
+   "role": "Ends the effect: the illusions fade and the array frees itself.",
+   "how": "Calls `vanish` on every valid decoy, then `queue_free`.",
+   "why": "Decoys fade on their own after `vanish`, so ending never pops them out abruptly.",
+   "change": "Called by `_process` and by a new `project`; anything else ending it should use this, not free the node."
+  },
+  "class FlashRing": {
+   "hash": "f072596baa9b",
+   "role": "A short expanding ring and glow drawn where an illusion appears or a swap happens.",
+   "how": "Lives 0.35 s, redrawing each frame with growing radius and falling alpha.",
+   "why": "A cheap code-drawn effect; no texture or particles needed.",
+   "change": "Its life (0.35) appears in both functions - change both together."
+  },
+  "FlashRing.func _process": {
+   "hash": "899fa2bb8227",
+   "role": "Ages the ring and frees it after 0.35 s.",
+   "how": "Adds delta and calls `queue_redraw`.",
+   "why": "Redraw each frame is what animates it.",
+   "change": "Keep the 0.35 in step with `_draw`."
+  },
+  "FlashRing.func _draw": {
+   "hash": "2f0d2b9bfb7d",
+   "role": "Draws the ring's current frame.",
+   "how": "An arc that grows from 40 to 130 px and a disc that shrinks, both fading with `k`.",
+   "why": "Purely visual; colours are a pale blue to read as a projection.",
+   "change": "Tune radii and colours here."
+  },
+  "class Decoy": {
+   "hash": "f4db9fe0fa68",
+   "role": "One illusion: looks and moves like your ship and can be shot like one.",
+   "how": "Copies the ship's sprite and engine trail, follows a fixed offset beside it, and exposes the properties trails and enemies read (`velocity`, `thrust`, `hit_radius`...).",
+   "why": "Duck typing lets enemies and `ExhaustTrail` treat it as a ship with no extra code.",
+   "change": "Fields read by other systems (`engine_offset`, `thrust`, `boost_time`, `velocity`) must keep their names."
+  },
+  "Decoy.func _ready": {
+   "hash": "4b5d0dc7b901",
+   "role": "Dresses the illusion as your ship and makes it targetable.",
+   "how": "Joins \"player_decoys\", copies the ship's sprite texture, scale, offset and material, and attaches the same blue exhaust trail if the ship has one.",
+   "why": "Sharing the material keeps it identical, damage tints and all.",
+   "change": "If the ship's look changes after this, the decoy won't follow except for rotation and modulate (copied in `_process`)."
+  },
+  "Decoy.func is_alive": {
+   "hash": "70139afcc485",
+   "role": "Tells enemies and the array whether this illusion still counts.",
+   "how": "Returns `_alive`.",
+   "why": "Lets fading decoys be skipped while still on screen.",
+   "change": "Keep it a pure query."
+  },
+  "Decoy.func faction_group": {
+   "hash": "f627269c30d2",
+   "role": "Names the decoy's side for faction checks.",
+   "how": "Returns \"player_decoys\".",
+   "why": "Targeting code compares groups; this keeps decoys distinct from the real player.",
+   "change": "Change together with the group joined in `_ready`."
+  },
+  "Decoy.func is_neutral": {
+   "hash": "41addf5240a8",
+   "role": "Says the decoy is never neutral.",
+   "how": "Returns false.",
+   "why": "So enemy code treats it as hostile, like your ship.",
+   "change": "Required by the ship-like interface; keep it."
+  },
+  "Decoy.func take_damage": {
+   "hash": "c72c21b15ce0",
+   "role": "Any hit destroys the illusion.",
+   "how": "Ignores the damage and calls `vanish`.",
+   "why": "One hit reveals the trick: that is the design's balance.",
+   "change": "Signature must match a ship's `take_damage` so weapons can call it."
+  },
+  "Decoy.func vanish": {
+   "hash": "ad71cdeafea6",
+   "role": "Starts the illusion's disappearance.",
+   "how": "Marks it dead, leaves the targeting group and plays a soft pulse; `_process` then fades it out.",
+   "why": "Leaving the group at once stops new enemies aiming at it during the fade.",
+   "change": "Guarded against a second call; keep that guard."
+  },
+  "Decoy.func _process": {
+   "hash": "7cda1c084156",
+   "role": "Flies the illusion beside your ship, or fades it out after it's hit.",
+   "how": "Dead: flickers alpha down and frees itself. Alive: lerps towards the ship's position plus the rotated offset, copies rotation, velocity, thrust, boost and the sprite's rotation and tint.",
+   "why": "The lerp gives the glide into formation after a swap; copying thrust keeps the engine trail identical.",
+   "change": "The 6.0 lerp rate sets how quickly it settles; faster looks more rigid."
+  }
+ }
+}

@@ -1,0 +1,104 @@
+{
+ "file": {
+  "role": "The automaton's equipment screen: its 3D model (or picture) drawn large with each loadout slot beside the body area it belongs to, drag-and-drop or click to equip and take off, and a summary of what the loadout gives. The inventory page (hold or carried) builds one; outfit_compare follows its `summary` maths.",
+  "principles": "- Works on dictionaries it's given (`lo` the loadout, `inv` the item store, `cap` its slots), so the same panel serves the hold and the Field Computer.\n- Rebuilt whole on every change (`refresh`); the page is told through `on_change`.\n- Layout is data: `PLACES` puts each slot group round the doll.",
+  "change": "- Moving a slot on the doll: its entry in `PLACES` (position on the doll, anchor on the picture, vertical stacking).\n- A new loadout slot needs Gear.LOADOUT, AREA_OF_SLOT, SLOT_NAMES, SLOT_KIND and a `PLACES` entry.\n- See it in the Automaton's Inventory (Tab)."
+ },
+ "blocks": {
+  "const SLOT": {
+   "hash": "014f7ac8ee4a",
+   "role": "The size of a slot square (px).",
+   "change": "Bigger slots need more room round the doll; check `PLACES` still fits."
+  },
+  "var lo": {
+   "hash": "2e0060911fcd",
+   "role": "The panel's inputs: the loadout, where gear comes from and goes back to, that store's slot count, the drag source name, the change callback, and how tall / whether to fill the page.",
+   "change": "`src` must match the grid's drag payload `src`, or drops are refused. Set via `setup`."
+  },
+  "const HINT": {
+   "hash": "9959489d7370",
+   "role": "The how-to line shown under the doll on pages that aren't the Automaton's own.",
+   "change": "Keep it in step with how equipping actually works (click / drag)."
+  },
+  "var _doll": {
+   "hash": "03d9cb8833d7",
+   "role": "The equipment doll and the stats label of the current build.",
+   "change": "Recreated by every `refresh`; don't hold references to them outside."
+  },
+  "const PLACES": {
+   "hash": "20a4fa4d2709",
+   "role": "Where each slot's group sits round the automaton, and the spot on the body its line points to.",
+   "change": "Values are 0..1 of the doll and of the picture; the third value stacks the group vertically. Every Gear.LOADOUT slot needs an entry or `refresh` fails."
+  },
+  "func picture": {
+   "hash": "18a611a9af85",
+   "role": "The automaton's 2D picture, the fallback when the 3D model isn't available.",
+   "how": "First existing file of three player sprites, loaded.",
+   "why": "The doll needs something to draw even without the model.",
+   "change": "Paths are the old 2D sprites in art/player/; keep one of them."
+  },
+  "func setup": {
+   "hash": "b5923979df0c",
+   "role": "Points the panel at a loadout and store and draws it.",
+   "how": "Stores the five inputs and refreshes.",
+   "why": "One call configures it for the hold or for carried gear.",
+   "change": "Pass the live dictionaries, not copies: equipping edits them in place."
+  },
+  "func _ready": {
+   "hash": "3dee2b22232f",
+   "role": "Sets the spacing between rows.",
+   "how": "A theme constant override.",
+   "why": "Cosmetic only.",
+   "change": "Everything else is built in `refresh`."
+  },
+  "func refresh": {
+   "hash": "0c346b9835c3",
+   "role": "Rebuilds the screen: title, doll with the 3D model, a slot per loadout entry with tooltip and drag rules, the hint and the stats.",
+   "how": "Each slot accepts drops from the grid's source that fit it, takes off on click or right-click, and is grouped on the doll by `PLACES`.",
+   "why": "Clearing at once (not on free) stops the old screen showing under the new for a frame; scaling fonts keeps the player's text size.",
+   "change": "Rebuilt on each change; keep it light (no heavy loads here beyond the shared model view)."
+  },
+  "func _slot_input": {
+   "hash": "6277b42532c8",
+   "role": "Right-click on a slot takes it off.",
+   "how": "Checks for a right mouse press, calls `take_off`, accepts the event.",
+   "why": "Right-click is the common take-off gesture besides plain click.",
+   "change": "Left click is handled by the slot's `clicked` signal."
+  },
+  "func take_off": {
+   "hash": "80cdd60d323d",
+   "role": "Unequips a slot into the store.",
+   "how": "Refuses an empty slot or the standard rifle; Gear.unequip moves it if the store has room, else a log line; plays a sound and refreshes.",
+   "why": "The standard rifle stays so the automaton is never unarmed.",
+   "change": "The grid's drop also calls this; keep the return value meaningful."
+  },
+  "func is_mine": {
+   "hash": "d8f619106094",
+   "role": "Whether a drop on the grid is gear dragged off this loadout.",
+   "how": "Checks the payload's source and that the slot still holds that id.",
+   "why": "The grid uses it to call `take_off` instead of treating it as a foreign item.",
+   "change": "Payload keys `src`, `slot`, `id` are set in `refresh`."
+  },
+  "func take_from_grid": {
+   "hash": "52a9d9908e1c",
+   "role": "Equips gear from the store into a slot (or the one it fits).",
+   "how": "Finds a slot by Gear.slot_for when none is given, Gear.equip, sound, refresh.",
+   "why": "Serves both drag-drop and click-to-equip.",
+   "change": "Gear.equip handles swapping out the old piece."
+  },
+  "func _changed": {
+   "hash": "a4d643229d12",
+   "role": "After any change: redraw and tell the page.",
+   "how": "Refresh, then the callback.",
+   "why": "The page's grid and stats must follow the loadout.",
+   "change": "Keep the callback last so the page sees the new state."
+  },
+  "func summary": {
+   "hash": "9f0368bd0872",
+   "role": "The loadout's effect in one line: damage, fire rate, reach, health, accuracy, healing, speed, resistances.",
+   "how": "Weapon stats from Gear, multiplied by the loadout's effects; resistances capped at Gear.RESIST_CAP.",
+   "why": "Players see what a swap does without opening each item.",
+   "change": "Base health is written as 100 here (CosmosWalker.MAX_HP); outfit_compare repeats this maths - change both."
+  }
+ }
+}

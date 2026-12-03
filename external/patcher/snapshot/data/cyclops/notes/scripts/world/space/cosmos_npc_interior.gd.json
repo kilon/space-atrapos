@@ -1,0 +1,152 @@
+{
+ "file": {
+  "role": "The walkable insides of any ship that isn't yours: made when you come near one in a port, fitted into its hull, with a boarding bay, hold, quarters and bridge. CosmosNpcShip creates it as a child; Cosmos uses it as a deck for the walker (`floor_y`, `ceiling_y`, `confine`, `cam_hit`), and local pilots sit in its seats. The rooms and mesh are TraderInteriorLook's.",
+  "principles": "- Fitted, not authored: the hull is sliced every `SLICE` metres and each slice's room is as wide and high as the hull allows, so every design gets rooms.\n- Built on a worker; only the meshes, lights and door leaves are added on the main thread.\n- Lives in the ship's own space (a child, unmoved), so the walker's maths is local to the ship wherever it flies.",
+  "change": "- Room sizes, door sizes and furniture are TraderInteriorLook's (Morpheas's trader interior entry); the constants here only mirror them.\n- The walker API names are shared with CosmosShipInterior and CosmosHangar - keep them.\n- Board a ship in a port to see it, or use tools/ship_sheet.gd; tests/test_ships.gd checks every hull gets rooms."
+ },
+ "blocks": {
+  "const SLICE": {
+   "hash": "d0dbbe72d1a0",
+   "role": "Measures borrowed from TraderInteriorLook: slice length, the inner doorways' half width and height, the widest a room may be, and head room.",
+   "change": "Change them in TraderInteriorLook so the mesh and the walking limits stay the same."
+  },
+  "var ship": {
+   "hash": "806145cff57e",
+   "role": "The interior's state: its ship and empire, whether it's built and has rooms (`ok`), the floor and the door's and bow's z, per-slice widths and ceilings, partitions, rooms and furniture, the two seats, the ramp's foot and shape, the hull doorway, the inner door and its leaves, the worker task and the room lights.",
+   "change": "Filled by `setup` and `_finish`. Cosmos and CosmosNpc read `seat`, `seat_pos`, `pilot_pos`, `ok`; CosmosNpcShip reads `door` - keep those names."
+  },
+  "func setup": {
+   "hash": "ebb6271d4910",
+   "role": "Starts fitting rooms into a ship: finds its hull and doorway, then builds the layout and mesh on a worker.",
+   "how": "Tags it for the Live Editor by empire, hull kind and seed, reads the ramp info, records the sill, door z and ramp width, and hands TraderInteriorLook to Jobs. A ship without a hull or ramp is marked built with no rooms.",
+   "why": "The fitting takes too long for a frame; starting as you approach means it's ready by the time you reach the ramp.",
+   "change": "The ship must provide `ramp_info` and `_hull_box`. The edit key format must stay as it is, or Live Editor edits are lost."
+  },
+  "func args_of": {
+   "hash": "057edc121a00",
+   "role": "Gathers the inputs the look needs from a ship: the fuselage's triangles, their frame, the hull box and the doorway's sill, z, width and height.",
+   "how": "Reads the hull mesh's \"shell\" meta and the ship's `ramp_info`.",
+   "why": "Morpheas calls it too, so the editor and the game fit rooms from exactly the same inputs.",
+   "change": "Keep the array order in step with TraderInteriorLook.make."
+  },
+  "func hull_of": {
+   "hash": "a73a5f779d72",
+   "role": "Finds the ship's hull mesh - the one carrying the fuselage's triangles.",
+   "how": "Searches the ship's MeshInstance3Ds for one with \"shell\" meta.",
+   "why": "The rooms are fitted to the skin's real shape, which only that mesh carries.",
+   "change": "ShipKit must keep setting the \"shell\" meta on the body mesh."
+  },
+  "func _make": {
+   "hash": "12d9f8973740",
+   "role": "Builds the rooms' layout and mesh - on a worker.",
+   "how": "Passes through to TraderInteriorLook.make.",
+   "why": "The look lives in its own file so Morpheas can edit it live.",
+   "change": "Must stay thread-safe; edit the look, not this."
+  },
+  "func _exit_tree": {
+   "hash": "62acc1b50535",
+   "role": "Waits for the build job if the ship leaves before it finished.",
+   "how": "Jobs.wait on the task.",
+   "why": "Worker tasks must always be waited for, or they write into a freed node.",
+   "change": "Add any new background task here."
+  },
+  "func _process": {
+   "hash": "6fdaeb494311",
+   "role": "Collects the finished build, lights the rooms only while you're aboard, and runs the inner door.",
+   "how": "When the job is done calls `_finish`; four times a second toggles the room lights by whether the walker's deck is this interior.",
+   "why": "Lights cost even unseen; switching them off from outside keeps ports cheap.",
+   "change": "The 0.25 s check is paced by time; keep heavy work out of the per-frame part."
+  },
+  "func _lock_step": {
+   "hash": "69d52f5a9934",
+   "role": "Slides the inner door's two leaves open when someone approaches (or while the ramp is down) and shut again.",
+   "how": "Opens when the ramp is open or you're within 2.4 m of the door line, then moves an eased 0..1 and sets the leaves' x.",
+   "why": "An airlock that opens before you avoids walking into a wall and keeps the bay feeling like one.",
+   "change": "Speed is the 1.6 rate; the leaves' travel is `DOOR_HW`."
+  },
+  "func _finish": {
+   "hash": "b6bc80a9a782",
+   "role": "Turns the worker's result into the interior: copies the layout, adds the rooms' mesh, a light per room, the inner door's leaves and the hull doorway box.",
+   "how": "Sets the layout fields by name, re-applies Live Editor furniture, uses the empire's \"inside\" material, and joins the camera-solid group.",
+   "why": "Main-thread work in one short step once the build is ready.",
+   "change": "The second door leaf is turned, not mirrored, so its faces stay outward. The `door` box is what CosmosNpcShip cuts from the hull's solid while the ramp is down."
+  },
+  "func _slice": {
+   "hash": "15f9b2280677",
+   "role": "The slice index a z position falls in.",
+   "how": "Divides by `SLICE` from `z0` and clamps.",
+   "why": "All width and ceiling lookups go through it.",
+   "change": "Must use the same slicing the look used to fill `hws`."
+  },
+  "func _hw_at": {
+   "hash": "e523720a3ed6",
+   "role": "The room's half width at a z, the narrower of the slices m either side.",
+   "how": "Takes the minimum of two slice widths.",
+   "why": "Keeps a body of radius m from poking through where the hull narrows.",
+   "change": "Used by `confine`."
+  },
+  "func _ceil_at": {
+   "hash": "0bee8da7c7a1",
+   "role": "The ceiling height at a z.",
+   "how": "Reads the slice's ceiling.",
+   "why": "The camera and lights stay under the roof.",
+   "change": "Ceilings come from the look's fitting."
+  },
+  "func steps_on": {
+   "hash": "7d08765c33b8",
+   "role": "Whether a point outside the ship is stepping onto its lowered ramp.",
+   "how": "Checks the ramp is down, the point is over it in plan, and its height is within a step of the ramp's face.",
+   "why": "Lets Cosmos move you from the port's floor onto the ship's deck as you walk up, without teleporting.",
+   "change": "Called by Cosmos's on-foot code; the 0.7 and 1.5 m set how forgiving the step is."
+  },
+  "func on_ramp": {
+   "hash": "1fa45765bcd0",
+   "role": "Whether a point is on the ramp (aft of the door, ramp down).",
+   "how": "Compares z with `z_aft` and checks the ramp is open.",
+   "why": "The ramp slopes, so floors and limits differ there.",
+   "change": "Doesn't check x; callers confine x separately."
+  },
+  "func ramp_open": {
+   "hash": "e4e7c322a4b9",
+   "role": "Whether the ship's ramp is down.",
+   "how": "Reads the ship's `_ramp_k` animation value.",
+   "why": "The door is open only then; everything else follows.",
+   "change": "Depends on the ship's private `_ramp_k`; keep it in step with CosmosNpcShip."
+  },
+  "func floor_y": {
+   "hash": "406e549d2929",
+   "role": "The floor height under a point: the deck, or the sloping ramp.",
+   "how": "On the ramp, interpolates from the sill down to the foot along z.",
+   "why": "Part of the shared deck interface the walker uses.",
+   "change": "`ramp_lift` puts feet on the ramp's top face rather than its centre line."
+  },
+  "func ceiling_y": {
+   "hash": "8e26d84c9f11",
+   "role": "The ceiling above a point, for the camera.",
+   "how": "On the ramp or with no rooms, a fixed 3.2 m above the floor; else the slice's ceiling.",
+   "why": "The camera never clips through the roof.",
+   "change": "Same interface as the other decks."
+  },
+  "func confine": {
+   "hash": "411ace563cae",
+   "role": "Keeps a point within the rooms (and on the ramp), m in from walls and furniture.",
+   "how": "Stops you at a shut door, keeps you on the ramp's width, then clamps to the bow, the aft wall beside the door, the partitions outside their doorways, the hull's width and finally out of furniture boxes.",
+   "why": "Walls without physics: cheap and exact for one walker in a narrow hull.",
+   "change": "Order matters - the last width clamp keeps a push off a crate from going through the hull."
+  },
+  "func cam_hit": {
+   "hash": "cfee020897e0",
+   "role": "Stops the camera's ray at the partition walls while you're aboard, outside their doorways.",
+   "how": "Intersects the ray with each partition plane and the aft wall, counting a hit only outside the doorway's width and height.",
+   "why": "Inside a narrow ship a third-person camera would otherwise see through walls.",
+   "change": "Does nothing when you're not aboard or are seated looking from outside."
+  },
+  "func room_at": {
+   "hash": "d41304cb60b9",
+   "role": "The name of the room a point is in, for the HUD's 'Aboard ...' line.",
+   "how": "Returns the ramp, the room whose z range holds it, or the corridor.",
+   "why": "Gives the player a sense of place aboard.",
+   "change": "Room names come from TraderInteriorLook."
+  }
+ }
+}

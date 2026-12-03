@@ -1,0 +1,89 @@
+{
+ "file": {
+  "role": "The code editors' map of the game's scripts: for every .gd under res://scripts, its class_name, base and members (funcs with signatures, vars, consts, signals, enums, inner classes) with their lines. Morpheas's and Proteas's code editors (MorpheasCode) use it for completion and go-to-definition; Cyclops uses it to find the game's classes.",
+  "principles": "- Plain text and regular expressions: fast, and it never runs or compiles the code.\n- Built once on a worker (`build`), then one file re-scanned as it is edited (`scan`) - unsaved text included.\n- A mutex guards the tables, since the worker writes while the editor reads.",
+  "change": "- New member kinds or syntax: extend `_re_member` and the `scan` loop (indentation is how it tells members from locals).\n- Completion word lists are the consts at the top; update them after a Godot upgrade.\n- Check with Proteas: Ctrl+click a name, or type and look at the completion list; tests/test_proteas.gd and test_morpheas.gd use it."
+ },
+ "blocks": {
+  "const ROOTS": {
+   "hash": "ba9314c07306",
+   "role": "Where scripts are read from, and the word lists for completion: GDScript keywords, built-in types, and the global functions that have no class to look in.",
+   "change": "Add folders to `ROOTS` if game code moves outside res://scripts. Cyclops also reads `TYPES` to recognise built-in types."
+  },
+  "var classes": {
+   "hash": "21fc2ddd4d9c",
+   "role": "The index: class_name -> file, file -> members, file -> base, and the lock guarding them.",
+   "change": "Read through `members`, `path_of`, `class_names` (they take the lock); write only in `scan`."
+  },
+  "func _res": {
+   "hash": "2a51efd4be9f",
+   "role": "Compiles the two regular expressions once.",
+   "how": "A member line: indentation, optional `static`, the keyword, the name, the rest; and a `class_name` line.",
+   "why": "Compiling per file would waste time over hundreds of scripts.",
+   "change": "Not locked: two threads arriving together may both compile - harmless, but keep it side-effect free."
+  },
+  "func build": {
+   "hash": "25c1c37eb47d",
+   "role": "Indexes every script of the project.",
+   "how": "Walks each root folder.",
+   "why": "Run on a worker: a few hundred files take a fraction of a second, so the editor opens at once and completion fills in shortly after.",
+   "change": "Callers must wait for the worker task before relying on full results."
+  },
+  "func _walk": {
+   "hash": "06aa17a663c0",
+   "role": "Reads every .gd file in a folder and its subfolders.",
+   "how": "Scans the files, then recurses into folders not starting with a dot.",
+   "why": "Hidden folders (like .godot) hold no game code.",
+   "change": "In an export, scripts may be compiled; this index is an editor tool for the source tree."
+  },
+  "func scan": {
+   "hash": "df57e1c6cb64",
+   "role": "Indexes one file from its text - the editor's current text for a file being edited.",
+   "how": "Line by line: records class_name and extends; for each declaration, uses its indentation and a stack of inner classes to drop locals and assign it to its class; keeps funcs' signatures and the start of vars' / consts' values; stores the result under the lock.",
+   "why": "Indentation alone separates members from locals cheaply, with no parser.",
+   "change": "Declarations inside functions are skipped by the one-tab-deeper rule; code indented with spaces would be misread."
+  },
+  "func members": {
+   "hash": "16ba622ced61",
+   "role": "A file's members, either its own or one inner class's.",
+   "how": "Copies the list under the lock and filters by class.",
+   "why": "Completion after `Class.` and the outline both read it.",
+   "change": "Returns a new filtered array, safe to modify."
+  },
+  "func path_of": {
+   "hash": "82d2920d4d8f",
+   "role": "The file of a class_name (\"\" if unknown).",
+   "how": "A locked lookup.",
+   "why": "Go-to-definition and base lookups depend on it.",
+   "change": "Engine classes aren't here - callers check ClassDB for those."
+  },
+  "func class_names": {
+   "hash": "e5b812367898",
+   "role": "All class_names in the project.",
+   "how": "The keys of `classes`, under the lock.",
+   "why": "Completion offers them as words.",
+   "change": "Unordered; sort if shown."
+  },
+  "func definition": {
+   "hash": "e18a3ee8cb72",
+   "role": "Where a word is defined, seen from a file: [path, line] or [].",
+   "how": "A plain name: the file's own members (and its bases'), else a class_name's file. `X.y` / `X.Inner.y`: X as a class_name or the file's inner class, then the member in it, falling back to the class's own line.",
+   "why": "Ctrl+click jumps there in the code editors.",
+   "change": "Local variables aren't indexed, so they never resolve; engine members return [] (the editor shows docs instead)."
+  },
+  "func _member_in": {
+   "hash": "b84caf89e28f",
+   "role": "Finds a member in a file's class, following its base chain.",
+   "how": "Searches the members; for the file's own class it then follows `extends` - a class_name or a quoted path - recursively.",
+   "why": "Inherited methods (e.g. the cosmos chain of cw_*.gd files) resolve to where they're written.",
+   "change": "A self-extending file is guarded; a longer cycle would recurse without end."
+  },
+  "func _class_line": {
+   "hash": "a4f2f7ef71a7",
+   "role": "The line of a file's `class_name`, or 1.",
+   "how": "Reads the file from disk and finds the line.",
+   "why": "Jumping to a class lands on its declaration.",
+   "change": "Reads the saved file, not unsaved edits; fine for a jump target."
+  }
+ }
+}

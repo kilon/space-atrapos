@@ -1,0 +1,58 @@
+{
+ "file": {
+  "role": "ECurves, Morpheas's modelling editor (F6), as the scene uses it: the last link of a chain of files (me_base < me_model < me_files < me_edit < me_input < me_screen < this). This file holds the editor's life: start-up, shutting down its worker tasks, enabling and disabling with Talos, keeping state across live rebuilds, and the per-frame loop that collects finished background work.",
+  "principles": "- Every background task (model reads, file scans, T-pose, drops, stores, tooltips) is polled here and always waited for on exit.\n- Live-reload safe: one-off fixes for editors made by older code are applied once and flagged with metas (`wire_btn_ok`, `save_as_ok`...).\n- No rendering while Talos shows another tool (`view.set_off`).",
+  "change": "- New background work: start it in a lower file, poll it in `_process`, wait for it in `_exit_tree`.\n- Functions defined in higher files but called lower down are declared @abstract in me_base.\n- Test with tests/test_curve_*.gd; watch the frame rate in `fps_test.py talos`."
+ },
+ "blocks": {
+  "func _ready": {
+   "hash": "584a8ea84137",
+   "role": "Starts the editor: builds its screen, an empty model, a greeting, and a scan of the model files.",
+   "how": "Calls `_build`, `new_model`, `_say` and `_start_scan` from the chain below.",
+   "why": "The scan runs on a worker so the file list fills without a pause.",
+   "change": "Build order matters: the screen must exist before the model and the message."
+  },
+  "func _exit_tree": {
+   "hash": "c8766442b183",
+   "role": "Shuts down cleanly: restores the cursor and waits for every worker task.",
+   "how": "Waits for tooltip model reads (freeing their nodes), the main, scan, T-pose and tooltip-picture tasks, drop and store jobs; then frees undo history.",
+   "why": "A worker left running past its editor writes into freed data and crashes; the project's rule is every task waited for.",
+   "change": "Add any new task here. `_tpose_task` is waited for but not reset to -1, unlike the others."
+  },
+  "func _notification": {
+   "hash": "3bd95a18db68",
+   "role": "Stops the 3D view rendering while Talos shows another tool, and resumes it.",
+   "how": "On DISABLED / ENABLED sets `view.set_off`.",
+   "why": "An unseen viewport would still cost GPU time every frame.",
+   "change": "`talos_shown` also resumes it."
+  },
+  "func live_state": {
+   "hash": "93599e1fd791",
+   "role": "What to restore after a live code rebuild: the open model and picked part.",
+   "how": "Returns the path and the part's name.",
+   "why": "LiveLink rebuilds the editor with new code; this keeps your place.",
+   "change": "Add anything else worth restoring here and in `live_restore`. (The doc line above it belongs to `talos_shown`.)"
+  },
+  "func live_restore": {
+   "hash": "296498490b82",
+   "role": "Reopens the model and picks the part after a live rebuild.",
+   "how": "`open_now` the path, select the part with the saved name, frame everything, say so.",
+   "why": "Hot reload should feel seamless.",
+   "change": "Parts are matched by name, so renamed parts aren't reselected."
+  },
+  "func talos_shown": {
+   "hash": "443898ee8d27",
+   "role": "Talos shows the editor again: rendering back on and the file list rescanned.",
+   "how": "`view.set_off(false)` and `_start_scan`.",
+   "why": "Files may have changed while you were in another tool.",
+   "change": "Called by Talos when switching back."
+  },
+  "func _process": {
+   "hash": "7588916901d8",
+   "role": "The editor's frame: flying, the knife cursor, hover, panel width, one-off upgrades of older editors, drag-drop markers, and collecting finished background work.",
+   "how": "Runs the per-frame helpers, then for each pending job (drop, store, T-pose, open or edit read, file scan) checks completion, waits, and hands the result on; finally refreshes the mesh after edits (wireframe follows unless the mesh is big).",
+   "why": "Polling completed tasks keeps heavy reads off the main thread without blocking.",
+   "change": "Keep each step cheap; anything slow belongs in a worker. Results for a part are only used if it's still the picked one in object mode."
+  }
+ }
+}

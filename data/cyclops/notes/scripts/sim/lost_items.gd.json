@@ -1,0 +1,35 @@
+{
+ "file": {
+  "role": "What you lose when you die and can win back: dying loses one random stack or piece of equipment to a lost list; each of your kills has a chance to bring one back. Works on the player's save dictionary. In the 3D game only PlayerData.regain_lost wraps it, and nothing calls that or `lose_one` yet.",
+  "principles": "- Plain rules on plain data, so they are easy to test with a fixed `roll`.\n- Never loses story items, the basic laser or the base-size pulse cannon.\n- Choices are sorted before rolling, so the same roll gives the same pick.",
+  "change": "- The odds are `REGAIN_CHANCE`; what's never lost is `KEPT` and the quest-kind check.\n- The lost list is saved under the player's \"lost\"; keep its entries `{kind, id, n}`.\n- To wire it in: call `lose_one` where the player dies and PlayerData.regain_lost on kills, then RegainPopup."
+ },
+ "blocks": {
+  "const REGAIN_CHANCE": {
+   "hash": "097eb828c790",
+   "role": "The chance a kill brings something back (`REGAIN_CHANCE`) and the equipment never lost (`KEPT`).",
+   "change": "Raise the chance for a gentler game; `KEPT` holds ids every ship has, also used for weapon kinds."
+  },
+  "func lose_one": {
+   "hash": "a4e5295f89a0",
+   "role": "Loses one thing from the player onto the lost list and returns its name.",
+   "how": "Gathers choices - item stacks (from the hold or what's carried on foot), equipment, fitted weapons - minus the protected ones, sorts them, picks by roll, removes it and appends it to `lost`.",
+   "why": "Losing a whole stack makes death matter without wiping you out; protected items keep the game playable.",
+   "change": "`from` picks hold or carried; a lost weapon returns as an item to the hold, not to its slot."
+  },
+  "func regain": {
+   "hash": "6b7c984535b8",
+   "role": "A kill's chance to bring one lost thing back; its name or \"\".",
+   "how": "If the roll is under the chance, picks a lost entry from the roll and puts it back as items or equipment.",
+   "why": "Reusing the roll to pick the entry keeps tests deterministic with one number.",
+   "change": "PlayerData.regain_lost has its own copy of the putting-back for its data; keep the two in step."
+  },
+  "func label": {
+   "hash": "0ef43aee7b32",
+   "role": "A lost entry's display name, e.g. \"Energy Drink x2\".",
+   "how": "Items by their display name, equipment by its EQUIPMENT name, with the count if more than one.",
+   "why": "Used for log messages and the regain banner.",
+   "change": "New entry kinds need a branch here."
+  }
+ }
+}

@@ -1,0 +1,110 @@
+{
+ "file": {
+  "role": "Named look presets (data/themes.json) with rules saying where and when the game uses them: by system, owner, planet, system state, template, friendship, story chapter, chance and priority. Today AsteroidGen asks it for asteroid looks; Talos's property panel saves presets; LiveLink reloads it.",
+  "principles": "- Data-driven: presets live in one JSON file; the code only matches rules and decodes values.\n- Deterministic: a seed makes the chance roll and tie-break stable, so the same thing keeps its look.\n- Colours and vectors stored as tagged arrays (`encode` / `decode`).",
+  "change": "- A new rule: add it with a default in `RULE_DEFAULTS`, a context value in `context`, a check in `matches`.\n- A new kind of asset: add it to `KINDS` and call `pick` where that asset is built.\n- Edit the file and LiveLink reloads it in a running game."
+ },
+ "blocks": {
+  "const FILE": {
+   "hash": "4295df080e74",
+   "role": "Where presets live, the kinds of asset that can have them, and every rule's default.",
+   "change": "A new rule needs its default in `RULE_DEFAULTS` so old presets without it still match."
+  },
+  "var _data": {
+   "hash": "ed3297fd4215",
+   "role": "The loaded file, whether it's loaded, and the story chapter that chapter rules compare against.",
+   "change": "`chapter` is never set anywhere in scripts/ now (it stays -1), so chapter rules see no chapter; set it from the quest if they should work."
+  },
+  "func _load": {
+   "hash": "02baaba4d018",
+   "role": "Reads the presets file once.",
+   "how": "DataFiles.read on first use; a file without \"presets\" becomes an empty list.",
+   "why": "Lazy, so nothing loads until a look is asked for.",
+   "change": "Every public function calls it first; keep it that way."
+  },
+  "func reload": {
+   "hash": "0de8e2737168",
+   "role": "Reads the file again.",
+   "how": "Clears the loaded flag and loads.",
+   "why": "LiveLink calls it when data/themes.json changes, so edits show without a restart.",
+   "change": "Things already built keep their old look until rebuilt."
+  },
+  "func presets": {
+   "hash": "92c9e362570b",
+   "role": "Every preset of one kind.",
+   "how": "Filters the list by `kind`.",
+   "why": "The editor's lists and `pick` both start here.",
+   "change": "Returns the stored dictionaries: copy before changing them."
+  },
+  "func find": {
+   "hash": "309c069d594b",
+   "role": "One preset by kind and name.",
+   "how": "A linear search in `presets`.",
+   "why": "Few presets, so no index is needed.",
+   "change": "Returns {} when missing; callers test `is_empty`."
+  },
+  "func save_preset": {
+   "hash": "f9677f46d7be",
+   "role": "Saves or replaces a named preset and writes the file.",
+   "how": "Removes any same-named preset of the kind, fills rules from the defaults, encodes the look, appends and writes.",
+   "why": "Encoding turns colours and vectors into JSON-safe arrays.",
+   "change": "Arrays and dictionaries in a look are dropped by `encode`; add a tag there to keep them."
+  },
+  "func delete_preset": {
+   "hash": "3ad8f713cb63",
+   "role": "Removes a named preset and writes the file.",
+   "how": "Filters it out of the list and writes.",
+   "why": "Used by the editor's preset list.",
+   "change": "Writes at once; there is no undo."
+  },
+  "func look_of": {
+   "hash": "26934d40229c",
+   "role": "A preset's look as real values.",
+   "how": "Decodes its `look`.",
+   "why": "Assets take Colors and Vectors, not tagged arrays.",
+   "change": "Keep in step with `decode`."
+  },
+  "func rules_of": {
+   "hash": "ce997f1bd4bb",
+   "role": "A preset's rules with defaults filled in.",
+   "how": "Merges its rules over `RULE_DEFAULTS`.",
+   "why": "Presets saved before a rule existed still have every key.",
+   "change": "Nothing to change unless rules get nested values."
+  },
+  "func context": {
+   "hash": "a5a74a5daea4",
+   "role": "Where you are now, in the terms rules use: system, owner, state, planet, friendly empires, chapter.",
+   "how": "Reads Galaxy for the current system and standings.",
+   "why": "One place builds the context so every asset is judged the same way.",
+   "change": "A new rule's value goes here; it reads `chapter`, which nothing sets yet."
+  },
+  "func matches": {
+   "hash": "e02049acc3c1",
+   "role": "Whether a preset's rules allow it here.",
+   "how": "Fills defaults, then fails on disabled, any non-empty list that lacks the context's value, no shared friend, the wrong template, or the chapter out of range.",
+   "why": "An empty list means 'anywhere', so a fresh preset matches everywhere.",
+   "change": "Add each new rule's check here, keeping 'empty = any'."
+  },
+  "func pick": {
+   "hash": "73beb5321d93",
+   "role": "The look to use for an asset of a kind here, or {} for its own.",
+   "how": "For each matching preset, a hash of its name and the seed is the chance roll; the highest priority wins and ties are split by the seed.",
+   "why": "Hash-based rolls keep a thing's look the same every time it is built.",
+   "change": "Pass a stable seed (the asset's own); a random one makes looks flicker between visits."
+  },
+  "func encode": {
+   "hash": "6faed5bc24f9",
+   "role": "A look made JSON-safe: colours and vectors as tagged arrays.",
+   "how": "Color -> [\"color\", r, g, b, a], Vector2/3 -> [\"vec2\"/\"vec3\", ...]; arrays and dictionaries are skipped.",
+   "why": "JSON has no colours or vectors.",
+   "change": "A new value type needs a tag here and in `decode`."
+  },
+  "func decode": {
+   "hash": "f79b125cc64b",
+   "role": "Turns tagged arrays back into colours and vectors.",
+   "how": "Matches the tag in the first element; other values pass through.",
+   "why": "The other half of `encode`.",
+   "change": "An array with an unknown string tag is dropped silently; add its tag here."
+  }
+ }
+}

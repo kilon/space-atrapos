@@ -1,0 +1,40 @@
+{
+ "file": {
+  "role": "Makes a list's pictures turn: the item under the mouse plays its turntable frames (made by MeshThumbs), and goes back to its first frame when the mouse leaves. Used by Morpheas's file list, the shape browser and the material browser.",
+  "principles": "- One item animates at a time, and nothing runs while the mouse is elsewhere.\n- Paced by the clock (`FPS`), not by frames, so the turn speed is the same at any frame rate.\n- Knows nothing about thumbnails: the caller's `frames_of` callable turns an item's metadata into its frames.",
+  "change": "- Speed: `FPS`.\n- To use it on a new list: `TurntableHover.attach(list, func(meta) -> Array: ...)`, returning [] when there are no frames yet.\n- The frames must be ready textures (MeshThumbs.frames); this node never makes them."
+ },
+ "blocks": {
+  "const FPS": {
+   "hash": "6190fe3e5d55",
+   "role": "How many turntable frames a second the hovered item shows - a slow turn of about five seconds.",
+   "change": "Raise it for a faster spin. The number of frames per turn comes from MeshThumbs, so change both together to keep a full turn's length."
+  },
+  "var list": {
+   "hash": "a6c5801560ed",
+   "role": "The list it animates, the callable that gives an item's frames, and its own state: the hovered item, the frame shown, the time on it.",
+   "change": "`list` and `frames_of` are set by `attach`; the rest is internal - `_leave` resets `_item` and `_shown`."
+  },
+  "func attach": {
+   "hash": "3b4d48ede85e",
+   "role": "Hooks a turntable onto an ItemList in one call.",
+   "how": "Makes the node, stores the list and callable, adds it as the list's child (so it dies with the list) and connects `mouse_exited` to `_leave`.",
+   "why": "Each browser sets it up with one line; callers check for a child named \"TurntableHover\" to avoid attaching twice.",
+   "change": "Keep the node name - me_files.gd looks it up by name before attaching again."
+  },
+  "func _process": {
+   "hash": "3d0ae908e706",
+   "role": "Each frame, finds the item under the mouse and shows the frame its clock has reached.",
+   "how": "Hit-tests the mouse against the list; on a new item it restores the old one and restarts the clock. The frame index is time x `FPS` modulo the frame count, and the icon is set only when that index changes.",
+   "why": "Setting the icon only on a change keeps the cost to a few swaps a second; an invisible list costs nothing.",
+   "change": "`frames_of` runs every frame while hovering, so it must be a cheap lookup, never a render."
+  },
+  "func _leave": {
+   "hash": "9f8cf0834669",
+   "role": "Puts the item the mouse left back on its first frame.",
+   "how": "Looks up its frames again and sets frame 0 as the icon, then forgets the item.",
+   "why": "Without it a list would be left showing random angles of the items you passed over.",
+   "change": "Also called by `_process` when the hovered item changes; frame 0 must be the picture the list shows at rest."
+  }
+ }
+}

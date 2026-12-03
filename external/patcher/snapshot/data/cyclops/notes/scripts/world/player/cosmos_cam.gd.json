@@ -1,0 +1,68 @@
+{
+ "file": {
+  "role": "The 3D game's third-person camera: behind and above your ship, turning after it a moment late, widening its view with speed; on foot it orbits the walker over the shoulder. Cosmos makes it and sets `target`, `walker` and `cosmos`.",
+  "principles": "- Smoothed with frame-rate-independent easing (`1 - exp(-delta * k)`), so it feels the same at any FPS.\n- It never clips: Cosmos's `keep_above_ground` and `camera_clear` push it out of ground and solids every frame.\n- Mouse look turns the view; let go and it swings back (unless `free_look`).",
+  "change": "- Framing: `OFFSET`, `LOOK_AHEAD`, `LOOK_UP`; zoom limits in `_unhandled_input`.\n- On foot: the 1.55 m pivot, 4.6 m distance and 0.55 m shoulder offset in `_follow_walker`.\n- Keep the clearance calls when changing positions; check in a game near the ground and inside stations."
+ },
+ "blocks": {
+  "const OFFSET": {
+   "hash": "8f3c8fc08972",
+   "role": "The ship view's framing: where the camera sits (behind and above, for a ~49 m ship), how far ahead it aims, how high over the ship it aims, and the starting zooms.",
+   "change": "Raise `LOOK_UP` to sit the ship lower on screen; the zooms multiply `OFFSET`, so a bigger ship can keep the same numbers with a bigger zoom."
+  },
+  "var target": {
+   "hash": "ea2cc0b154af",
+   "role": "What it follows (ship or walker), the zooms and their limit, Cosmos, the smoothed turn, free-look angles, the field of view and the on-foot pitch.",
+   "change": "Cosmos sets `zoom_max` and `free_look` for the passenger seat; reset them when leaving it, as cw_foot.gd does."
+  },
+  "func _ready": {
+   "hash": "2d7158454fee",
+   "role": "Sets the lens and starts facing the target's way.",
+   "how": "Near 0.25 m, far 600 km, 70 degree field; copies the target's turn.",
+   "why": "The far plane must reach across a system; starting aligned avoids a swing on the first frame.",
+   "change": "A nearer `near` causes depth flicker at the far plane; keep the ratio sensible."
+  },
+  "func _unhandled_input": {
+   "hash": "be1f573c3556",
+   "role": "The mouse: wheel zoom, middle-click reset, looking round.",
+   "how": "On foot, mouse motion turns the walker's heading and the pitch. In a ship, the wheel scales zoom, middle resets it (to a `zoom_home` meta if set), and motion adds to the look angles while free-looking or holding the right button.",
+   "why": "On foot the camera's heading is the walker's, so turning the view turns where you walk.",
+   "change": "Sensitivities are the 0.003-0.005 factors; middle-click on foot is left to the builder when it's out."
+  },
+  "func _builder_out": {
+   "hash": "2698d4067ca0",
+   "role": "Whether the builder tool is out on foot.",
+   "how": "Asks Cosmos's `builds` for `tool_out`.",
+   "why": "The builder uses the middle button to turn its piece, so the camera must leave it alone.",
+   "change": "Any other tool claiming the middle button should be tested here too."
+  },
+  "func _process": {
+   "hash": "fcd8ddec1728",
+   "role": "Moves the camera every frame.",
+   "how": "Calls `follow` with the frame time capped at 50 ms.",
+   "why": "The cap stops a long frame from making the camera jump.",
+   "change": "Cosmos can call `follow` itself when it needs the camera placed straight away."
+  },
+  "func follow": {
+   "hash": "4013efd91ba9",
+   "role": "Places the camera behind the ship.",
+   "how": "Eases its turn towards the ship's, lets the look angles drift back, puts it at `OFFSET * zoom` in that frame, pushes it clear of ground and solids, aims ahead and above, and widens the field of view with speed.",
+   "why": "The lag lets you see the ship bank and pitch; the wider view sells speed.",
+   "change": "Keep the two Cosmos clearance calls after any change to `pos`; they are what stops clipping."
+  },
+  "func _follow_walker": {
+   "hash": "cb12d6fa5db2",
+   "role": "Places the camera over the walker's shoulder.",
+   "how": "From a pivot at head height, looks along the heading tilted by the pitch, sits back along that line and a little right, pushes clear of ground and solids, then aims.",
+   "why": "Deriving the look from the pitch lets you look at the sky even when the ground holds the camera up.",
+   "change": "Distance is `4.6 * foot_zoom`; keep the up-vector fallback for looking straight up or down."
+  },
+  "func to_ship": {
+   "hash": "1d9b66c17253",
+   "role": "Switches back from walker to ship.",
+   "how": "Clears `walker` and starts from the ship's turn.",
+   "why": "Starting from the ship's turn avoids a long swing from wherever the walker faced.",
+   "change": "Call it whenever you board; set `target` first if the ship changed."
+  }
+ }
+}

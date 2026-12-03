@@ -1,0 +1,145 @@
+{
+ "file": {
+  "role": "The builder's menu, opened with N while holding the builder tool: pick a building piece by category, and set the tier (material), empire style, paint, mode (build, demolish, upgrade, paint) and snapping. Cosmos creates it (cw_life.gd) and gives it `builds`, the CosmosBuilds of the world; the choices live in CosmosBuilds' static settings.",
+  "principles": "- The menu holds no settings of its own: every button writes a CosmosBuilds static, then `refresh` redraws from them.\n- Pieces, tiers, styles, paints and costs all come from BuildKit, so new pieces appear without touching the menu.\n- Built on first open; tiles are rebuilt on every refresh (a handful of buttons).",
+  "change": "- `CAT_TABS` must list BuildKit.CATS in the same order and number (tabs index CATS).\n- New modes come from CosmosBuilds.MODES and need a tooltip text in `_build`.\n- The materials counted in the 'You have' line are listed in `refresh`; add a new tier's material there.\n- Test in game: hold the builder, press N."
+ },
+ "blocks": {
+  "const CAT_TABS": {
+   "hash": "f7d482a8e333",
+   "role": "The tab names of the piece categories.",
+   "change": "Must line up with BuildKit.CATS one for one (\"Openings\" is CATS' \"Doors & windows\"); a new category needs both."
+  },
+  "var builds": {
+   "hash": "eb1d8975ceef",
+   "role": "The world's CosmosBuilds (set by Cosmos), the current category, and the menu's rows, grid and labels.",
+   "change": "`builds` is used to put a chosen piece in hand; the widgets exist only after `_build`."
+  },
+  "func _ready": {
+   "hash": "854a7d2edfb3",
+   "role": "Starts hidden, full-screen and registered for menu navigation.",
+   "how": "Hides, fills the screen, `Keybinds.register_menu`.",
+   "why": "Building waits for the first `open`.",
+   "change": "Keep construction out of here."
+  },
+  "func _build": {
+   "hash": "e3a3b27f5180",
+   "role": "Makes the window: header, category tabs, the piece grid, and the tier, style, paint and mode rows with snapping, plus two status lines.",
+   "how": "Buttons from BuildKit.TIERS / STYLES / PAINTS and CosmosBuilds.MODES, each calling `_choose`; tooltips explain each choice.",
+   "why": "Rows start with a title label, so `refresh` finds each button at index + 1.",
+   "change": "Keep a row's title as its first child, or `refresh` lights the wrong buttons."
+  },
+  "func _row": {
+   "hash": "4646995f4e64",
+   "role": "A titled row of buttons added to the window.",
+   "how": "An HBox with a fixed-width label first.",
+   "why": "Lines the rows' buttons up in a column.",
+   "change": "The label is child 0 - `refresh` relies on it."
+  },
+  "func _toggle": {
+   "hash": "36a8235a75ec",
+   "role": "A toggle button of the menu's size and look.",
+   "how": "UI.light_button, toggle mode, no focus.",
+   "why": "One look for every choice.",
+   "change": "Size 118 x 38; text 16 px."
+  },
+  "func _choose": {
+   "hash": "ab28b091437a",
+   "role": "Applies a choice (tier, style, paint, mode, snapping) and redraws.",
+   "how": "Writes the matching CosmosBuilds static.",
+   "why": "CosmosBuilds reads these as you build, so the choice takes effect at once.",
+   "change": "A new setting: add a static in CosmosBuilds, a case here, and its lighting in `refresh`."
+  },
+  "func _pick_cat": {
+   "hash": "f9c007e2c2ef",
+   "role": "Switches the category shown.",
+   "how": "Stores it and refreshes.",
+   "why": "Called by the tab bar.",
+   "change": "Index into BuildKit.CATS."
+  },
+  "func open": {
+   "hash": "98de850c728a",
+   "role": "Opens the menu on the category of the piece now in hand.",
+   "how": "Builds on first use, finds the piece's category, shows, refreshes and plays the hex reveal unless already open.",
+   "why": "You come back to where you were.",
+   "change": "Called by Cosmos when N is pressed with the builder."
+  },
+  "func close": {
+   "hash": "3fdaa5e44499",
+   "role": "Closes with the reversed hex curtain.",
+   "how": "HexReveal plays backwards, then hides.",
+   "why": "The same opening and closing as the game's other menus.",
+   "change": "Anything listening for close should watch `visibility_changed`."
+  },
+  "func refresh": {
+   "hash": "c0cdc7f46c49",
+   "role": "Redraws everything from the current settings: the category's tiles with costs, lit choices, the tier note and what materials you have.",
+   "how": "Rebuilds the grid's Tiles, sets pressed states by index, writes the notes, and scales fonts (capped at 130%).",
+   "why": "Costs and affordability change with the tier and your hold.",
+   "change": "Tiles close the menu and call `builds.choose(id)` when clicked. Lists here assume the row orders from `_build`."
+  },
+  "func _affordable": {
+   "hash": "9f0b2e412215",
+   "role": "Whether you have the materials for a cost (always true in free building).",
+   "how": "Compares each material with CosmosBuilds.have.",
+   "why": "Unaffordable tiles are dimmed with a red cost.",
+   "change": "`have` counts what you carry and your hold."
+  },
+  "func _input": {
+   "hash": "4b0c9eb2416d",
+   "role": "Esc or N closes the menu.",
+   "how": "Handled in `_input` when visible and the Esc menu isn't open.",
+   "why": "The same key that opens it closes it.",
+   "change": "The key is the Keybinds action `build_menu`."
+  },
+  "class Tile": {
+   "hash": "92f5944dc436",
+   "role": "A piece's button: its drawn icon, name and cost, lit when it's in hand, dim when you can't afford it.",
+   "how": "A toggle Button that draws its contents itself.",
+   "why": "Drawing keeps each tile one node.",
+   "change": "Set `id`, `cost`, `ok`, `picked` before adding it."
+  },
+  "Tile.func _init": {
+   "hash": "22af692beb96",
+   "role": "Sets the tile's size and button look.",
+   "how": "212 x 132, light button, toggle mode.",
+   "why": "Fixed size keeps the grid even.",
+   "change": "Change `_draw`'s positions with the size."
+  },
+  "Tile.func _ready": {
+   "hash": "72dff9c5d71e",
+   "role": "Lights the tile if its piece is in hand.",
+   "how": "Sets pressed without a signal.",
+   "why": "Done once in the tree so the theme applies.",
+   "change": "Relies on `picked` set before adding."
+  },
+  "Tile.func _draw": {
+   "hash": "c06466c972c7",
+   "role": "Draws the piece's icon, centred name and cost in colours for lit, normal or unaffordable.",
+   "how": "BuildKit.draw_icon then `draw_string` at fixed sizes 16 and 14.",
+   "why": "Dark ink on the lit tile keeps it readable.",
+   "change": "Drawn text isn't scaled by the text-size setting; keep sizes at 14 px or more."
+  },
+  "class Swatch": {
+   "hash": "3bef109d6807",
+   "role": "A paint's button: a coloured square, or a crossed box for no paint.",
+   "how": "A Button drawing its colour, with an outline when chosen.",
+   "why": "Colours read faster than names (names are tooltips).",
+   "change": "Set `paint` (index into BuildKit.PAINTS) and `on`."
+  },
+  "Swatch.func _init": {
+   "hash": "4719ee131b81",
+   "role": "Sets the swatch's size and look.",
+   "how": "40 x 38, light button, no focus.",
+   "why": "Small enough for a row of paints.",
+   "change": "Keep it square-ish for the drawing."
+  },
+  "Swatch.func _draw": {
+   "hash": "c5863127f460",
+   "role": "Draws the paint colour (or 'none') and the chosen outline.",
+   "how": "Paint 0 is a crossed box; others fill with BuildKit.PAINTS.",
+   "why": "Index 0 means unpainted.",
+   "change": "Keep paint 0 as 'none' in BuildKit."
+  }
+ }
+}

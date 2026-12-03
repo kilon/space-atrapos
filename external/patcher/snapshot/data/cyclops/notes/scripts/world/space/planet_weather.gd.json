@@ -1,0 +1,68 @@
+{
+ "file": {
+  "role": "A world's local weather in the 3D game: a few weather cells drifting round the planet, growing, raining (or snowing, or ash) and dying away, plus temperature and radiation anywhere. CosmosPlanet makes one per world (`of`) and feeds `shader_cells` to the cloud and ground shaders; CosmosWeatherFx asks `at` for the weather where you are (falls, lightning, the HUD readout).",
+  "principles": "- A pure function of the world's seed and Galaxy.time: same storm, same place, for everyone and after a load - nothing saved.\n- Cells are angles on the unit sphere (home, axis, reach in radians), so maths is cheap and size-independent.\n- No air, no weather: airless worlds only get temperature and radiation.",
+  "change": "- Cell count and size: `of` (n per type, reach 0.28-0.42 of the radius, 45% storms); the shaders hold at most `CELLS`.\n- A cell's life curve is in `cell`; the thresholds that name the weather are in `at`.\n- See it on a planet with air; time passes faster with the game's clock."
+ },
+ "blocks": {
+  "const CELLS": {
+   "hash": "99a84fe492b2",
+   "role": "The shaders' array size and the weather names `at` can report.",
+   "change": "`CELLS` must match the array length in the cloud and ground shaders; `of` makes at most 7, so keep it above that."
+  },
+  "var kind": {
+   "hash": "a1b4964d526e",
+   "role": "The world's weather setup: what falls (rain, snow, ash, or none without air), its type, whether it has air, its radius, the cells, and base temperature and radiation.",
+   "change": "Set only by `of`; `cells` entries hold home, axis, angular speed, reach, life period, phase offset and storm flag."
+  },
+  "func of": {
+   "hash": "b1cc99a7683c",
+   "role": "Makes a world's weather from its record and shape.",
+   "how": "Sets base temperature and radiation by type; with air (rocky worlds only) picks what falls and seeds 5-7 cells, each with a random home, path axis, speed in m/s turned into rad/s, reach and life period.",
+   "why": "Seeding from the world's seed makes the weather repeatable without saving it.",
+   "change": "Changing the rng calls or their order reshuffles every world's weather."
+  },
+  "func cell": {
+   "hash": "afcd70b407dd",
+   "role": "Where a cell is at a time and how it's doing: middle, reach, strength, wetness left, snow lying.",
+   "how": "Rotates its home round its axis; its life phase gives strength (a sine-squared hump over the first 55%) and ground wetness and snow that build and then fade after it's gone.",
+   "why": "The lingering wet and snow make the ground look rained on after the storm moves on.",
+   "change": "Phase fractions (0.55 etc.) shape the life; keep `at` and the shaders' uses consistent."
+  },
+  "func temperature": {
+   "hash": "995991fb8c46",
+   "role": "The temperature at a point: latitude, height, sun and the weather over it.",
+   "how": "Without air: hot in the sun, very cold out of it. With air: base minus latitude and height, plus sun (damped by cloud), minus rain.",
+   "why": "Decides whether rain falls as snow, and the HUD's readout.",
+   "change": "Height comes from PlanetShape in metres (0.022 °C a metre)."
+  },
+  "func radiation": {
+   "hash": "a2cd0da909bf",
+   "role": "The radioactivity at a point (µSv/h).",
+   "how": "The world's base, more in the sun; with air also more with height.",
+   "why": "Shown on the HUD; airless moons are high (base 30) because nothing shields them.",
+   "change": "Tune the bases in `of`."
+  },
+  "func at": {
+   "hash": "fceb1c827e03",
+   "role": "The full weather at a point and time: cover, precipitation, storm, wet and snowy ground, the state name, temperature, radiation and what falls.",
+   "how": "Takes the strongest of every cell reaching the point; turns rain to snow below 0.5 °C (and snow to rain above 2), melts lying snow where warm, then names the state from the thresholds.",
+   "why": "One dictionary feeds the effects, the lightning and the HUD.",
+   "change": "Called by CosmosWeatherFx a few times a second, not per frame; `cold_at` is an unused leftover."
+  },
+  "func _reach": {
+   "hash": "535a8c94d7c2",
+   "role": "How far inside a cell a point is: 1 well inside, 0 outside, soft between.",
+   "how": "The angle between point and middle, through a smoothstep from 45% of the reach to the reach.",
+   "why": "Soft edges stop weather popping on and off as a cell passes.",
+   "change": "The 0.45 inner fraction sets how soft the edge is."
+  },
+  "func shader_cells": {
+   "hash": "83c9851aef67",
+   "role": "Packs the cells for the cloud and ground shaders at a time.",
+   "how": "Two arrays of `CELLS` Vector4s: middle and reach; strength, wet, snow (only where cold enough), storm. Unused entries are empty.",
+   "why": "Shaders can't call GDScript; they get the cells as uniforms and do the same reach maths on the GPU.",
+   "change": "Keep the packing order in step with the shaders' reading of the arrays."
+  }
+ }
+}

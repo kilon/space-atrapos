@@ -1,0 +1,42 @@
+{
+ "file": {
+  "role": "Draws the map markers of the Automaton's maps: line glyphs for places and things (temple, star, station, ship, you...), circled badges and route curves, in the GUI's three marker colours. map_page uses `glyph` and the colours; galaxy_page the orange.",
+  "principles": "- Pure drawing helpers on any CanvasItem: no nodes, no textures beyond the shared glow disc.\n- Every glyph is drawn in a unit box (-1..1) times its size, so it scales to any marker.\n- Line widths have floors so small markers stay legible.",
+  "change": "- A new kind: a case in `glyph` drawing in the unit box with `line` / `P`; list it in the header.\n- Colours: change `CYAN` / `ORANGE` / `RED` here and every map follows.\n- See it on the Automaton's map pages (Tab)."
+ },
+ "blocks": {
+  "const CYAN": {
+   "hash": "461050205430",
+   "role": "The marker colours: steel blue for places (named CYAN from before), orange for you and what's active, red for danger.",
+   "change": "map_page and galaxy_page use them by name; `CYAN` should match NeonTheme.INFO, so change both together."
+  },
+  "func badge": {
+   "hash": "b2853206621a",
+   "role": "A full circled marker: a soft glow, dark glass, a double ring and the glyph inside, optionally pulsing.",
+   "how": "The glow is three discs of one shared texture (ExhaustTrail.disc), then rings by `draw_arc`, then `glyph`.",
+   "why": "Drawing a texture instead of hundreds of `draw_circle` calls batched well: the galaxy map's redraw went from about 10 ms.",
+   "change": "No caller in the game's scripts at present; keep the glyph at 0.62 of the radius so it fits the ring."
+  },
+  "func glyph": {
+   "hash": "130f05a7c97a",
+   "role": "The line drawing for each kind of map thing.",
+   "how": "Two lambdas map unit coordinates to the canvas (`P`) and draw a polyline (`line`); each kind is a few lines, circles or arcs. Unknown kinds draw a dot.",
+   "why": "Unit-box coordinates let one drawing serve markers of every size.",
+   "change": "Keep drawings within -1..1; line width is `s * 0.16` with a floor of 1.3 px."
+  },
+  "func _ellipse": {
+   "hash": "3117319e3899",
+   "role": "Draws an ellipse outline, optionally rotated - for the planet's meridian, rings and the gate.",
+   "how": "33 points round the ellipse, rotated, as one polyline.",
+   "why": "Godot has no ellipse primitive.",
+   "change": "Point count is fixed at 32 segments; fine for marker sizes."
+  },
+  "func route": {
+   "hash": "a86826f0d303",
+   "role": "A path between two map points: a glowing curve with nodes, or a dotted line.",
+   "how": "A quadratic curve bowed sideways by `bend`, sampled 28 times; glowing routes are three polylines of falling width and rising alpha.",
+   "why": "Gives travel routes the same look as the markers.",
+   "change": "No caller in the game's scripts at present; dotted mode draws every other segment."
+  }
+ }
+}

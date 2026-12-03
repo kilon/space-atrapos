@@ -1,0 +1,96 @@
+{
+ "file": {
+  "role": "The Shapes tab in the mesh editor's left panel: the shape library shown as a grid of turning pictures, with a category drop-down and a search box. It belongs to ShapeTools (shape_tools.gd), which owns the library and the picture maker and acts on what the grid reports.",
+  "principles": "- Only shows and reports: picking, adding and dropping are done by ShapeTools through the `picked` / `activated` signals and the drag data.\n- Pictures are never drawn here: each shape's mesh is made on a worker by MeshThumbs, kept on disk under its recipe key, and swapped in when `made` arrives.\n- The grid is rebuilt whole by `refill` whenever the library, category or search changes, keeping the selection.",
+  "change": "- A new way to filter: add it to `refill`'s call of `lib.ids` (and to ShapeLibrary.ids).\n- The picture look is `_look` (a MeshIO preset); changing it doesn't redraw pictures already on disk - their key is the recipe, not the look.\n- The drag payload `{\"mesh_shape\": id}` must match what me_files.gd accepts on drop."
+ },
+ "blocks": {
+  "signal picked": {
+   "hash": "e04a7cea6f72",
+   "role": "Tells ShapeTools a shape was clicked, so its parameters show in the SHAPE panel. `activated` (double-click) asks for it to be added to the model.",
+   "how": "Emitted by the list's `item_selected` / `item_activated` with the shape id stored as the item's metadata.",
+   "why": "Keeps the browser free of editing logic: ShapeTools decides what picking and adding mean.",
+   "change": "ShapeTools.setup connects both; a new gesture gets its own signal here and a handler there."
+  },
+  "const ShapeLibrary": {
+   "hash": "ab839ad5f1f0",
+   "role": "The shape library's script, preloaded for its type and its static helpers `key_of` and `mesh_of`.",
+   "change": "Must stay the same script ShapeTools passes in as `lib`."
+  },
+  "var lib": {
+   "hash": "28f762c8700e",
+   "role": "The browser's state: the library and picture maker it was given (`lib`, `thumbs`), the category shown (`cat`), its widgets, and `_look`, the painted-armour material every picture is drawn in.",
+   "change": "`lib` and `thumbs` are set only by `setup`; everything that reads them guards against null so the panel survives being built first."
+  },
+  "func setup": {
+   "hash": "287af2625f7d",
+   "role": "Hands the browser its library and its own MeshThumbs, and listens for finished pictures.",
+   "how": "Stores both and connects `thumbs.made` to `_made`.",
+   "why": "ShapeTools makes the thumbnail maker its own (separate from the models list's), so the two lists draw independently.",
+   "change": "Call before the browser enters the tree: `_ready` fills the grid from `lib`."
+  },
+  "func _ready": {
+   "hash": "eee4491a4f6b",
+   "role": "Builds the panel: search box, category drop-down and the icon grid.",
+   "how": "Creates the widgets, wires selection and double-click to the signals, forwards drags to `_drag`, and attaches TurntableHover so the picture under the mouse turns using `thumbs.frames`.",
+   "why": "Fixed icon and column sizes keep the grid tidy whatever the names; text is held at 14 px, the game's minimum.",
+   "change": "Grid sizes are the `fixed_icon_size` / `fixed_column_width` numbers; keep fonts at 14 or more (tests/test_fonts.gd)."
+  },
+  "func fill_cats": {
+   "hash": "ef61ae550c64",
+   "role": "Fills the category drop-down from the library and redraws the grid.",
+   "how": "Lists \"All\" plus every library category, falls back to All if the current one has gone, then calls `refill`.",
+   "why": "ShapeTools calls it after saving, renaming or deleting a shape, since categories can appear or vanish.",
+   "change": "Call it whenever the library's contents change; just a filter change needs only `refill`."
+  },
+  "func set_cat": {
+   "hash": "93341eb16ae5",
+   "role": "Shows one category (or all, for \"\"), from the drop-down or from code.",
+   "how": "Sets `cat`, moves the drop-down to match if needed, and refills.",
+   "why": "Keeps the drop-down and the grid in step whichever side changed it.",
+   "change": "The drop-down's ids come from EditorIcons.fill_drop's \"ids\" meta; keep using that helper."
+  },
+  "func _key": {
+   "hash": "064a8b917faf",
+   "role": "The picture key of a shape id.",
+   "how": "Looks the entry up and asks ShapeLibrary.key_of.",
+   "why": "`_made` and the hover turntable match pictures to items by this key.",
+   "change": "Must stay the same key `refill` asks pictures under."
+  },
+  "func refill": {
+   "hash": "37aae7ff2c6c",
+   "role": "Rebuilds the grid for the current library, category and search, keeping the selection.",
+   "how": "Clears the picture queue, adds an item per matching id with its cached picture (or a placeholder icon, asking MeshThumbs to make the mesh on a worker from a deep copy of the entry), with a tooltip and green text for your own shapes.",
+   "why": "Clearing the queue means only pictures still on screen get drawn; the deep copy keeps the worker off a dictionary the editor may change.",
+   "change": "Keep the mesh maker thread-safe (ShapeLibrary.mesh_of is). New tooltip facts go in the format string; your-shape colour is the `Color(0.55, 1.0, 0.6)`."
+  },
+  "func selected": {
+   "hash": "d48a86cd8ead",
+   "role": "The id of the selected shape, or \"\".",
+   "how": "Reads the first selected item's metadata.",
+   "why": "`refill` uses it to keep the selection across a rebuild.",
+   "change": "Ids live in item metadata; keep that if the list changes."
+  },
+  "func select_id": {
+   "hash": "d6c9f8391391",
+   "role": "Selects a shape by id and scrolls to it.",
+   "how": "Walks the items for the matching metadata.",
+   "why": "After saving or renaming, ShapeTools shows you the shape you just made.",
+   "change": "Doesn't emit `picked` (select() is silent); call ShapeTools.pick yourself if the panel must follow."
+  },
+  "func _made": {
+   "hash": "3ecec9bdf77a",
+   "role": "Puts a finished picture on its item.",
+   "how": "Ignores keys that aren't shapes, then sets the icon of every item whose key matches.",
+   "why": "Pictures arrive later, from a worker or from disk; the grid shows placeholders until then.",
+   "change": "The \"shape\" prefix must match ShapeLibrary.key_of's (\"shape2|\", \"shapemesh|\")."
+  },
+  "func _drag": {
+   "hash": "addc663ecbc4",
+   "role": "Starts dragging a shape into the 3D view.",
+   "how": "Finds the item under the mouse, shows its picture as the drag preview, and returns `{\"mesh_shape\": id}`.",
+   "why": "The mesh editor's drop handler (me_files.gd) adds the shape where it lands.",
+   "change": "Change the payload key only together with me_files.gd's drop check and handler."
+  }
+ }
+}

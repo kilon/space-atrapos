@@ -1,0 +1,290 @@
+{
+ "file": {
+  "role": "The sandbox's ways of earning on foot: the ore buyer, the courier's office (packages), the local pilot and the landing pads' pilots (rides), the scanner (Z) and raider bounties. A child node of Cosmos; Cosmos's talk, life and traffic files call into it, and the HUD draws its `scan_marks`.",
+  "principles": "- Every deal is a conversation: a function builds `[lines, choices]` and hands them to `cosmos.converse`; choices are labels with lambdas that do the deal.\n- State that must survive a save lives in `CosmosGame.extra` (\"package\", \"bounties\", \"deliveries\"); the node itself only holds what is on screen (the set-down box, the hired ride, scan marks).\n- A fine owed to a town's empire (CosmosLaw) closes every service in its towns; only the courier's office takes the payment.\n- Places are worked out from the live scene (planets, towns, stations, gates), so offers always match what exists.",
+  "change": "- Prices: `VENDOR_PAY`, `_fee`, `JUMP_FEE`/`JUMP_BASE` and the reward formula in `jobs_from`; the tutorial's first-ship cost assumes about 30 deliveries' pay.\n- A new service: a role in `ROLES`, a spot in `spots`, a branch in `talk`; CosmosTown places the people at `spots`.\n- Tests: tests/test_landing_field.gd (courier, rides, pads), tests/test_cosmos.gd (scan, bounties), tests/test_fines.gd (refusals)."
+ },
+ "blocks": {
+  "const ROLES": {
+   "hash": "87065b7c89a0",
+   "role": "The services' names and the scanner's tuning: what each role is called in prompts, how long scan marks stay, how far the scanner sees ore and places, and how much above market the ore buyer pays.",
+   "change": "Distances are metres. A new role needs an entry here, a spot in `spots` and a branch in `talk`. Raising `SCAN_FAR` adds marks to the HUD; keep it below the planet's scale."
+  },
+  "var cosmos": {
+   "hash": "de827c5ace5b",
+   "role": "The live state on screen: the Cosmos it belongs to, the scan marks and pulse the HUD draws, the package set down (`_box` and where it sits) and the ride you hired.",
+   "change": "None of this is saved: the package's existence is in `CosmosGame.extra`, so after a load it is in your hands. A mark is `[local position, planet, label, kind, until]` - the HUD reads that order."
+  },
+  "func _process": {
+   "hash": "5353a6304ac2",
+   "role": "Per-frame upkeep: fades the scan pulse, drops expired marks, and keeps a set-down package on its deck or world as they move.",
+   "how": "Marks are filtered only when the oldest has expired (they all share one `until`). The box's transform is rebuilt from its deck or planet each frame, upright on the planet's surface; if both are gone it returns to your hands.",
+   "why": "Planets turn and decks fly with floating origin, so a box placed once in world space would drift away.",
+   "change": "Keep it cheap - it runs every frame. If marks ever get different lifetimes, filter them every frame instead of testing only the first."
+  },
+  "func spots": {
+   "hash": "30d05ce62b1b",
+   "role": "Where the service people stand round a city's landing field, relative to the field's middle.",
+   "how": "A fixed list of `[role, offset]`; the courier's spot is the clerk behind the logistics house's counter.",
+   "why": "CosmosTown, the town lamps, the planet map and Cosmos's talk code all place or find the people from this one list.",
+   "change": "Moving the courier must match CosmosTown.LOGISTICS's counter. Keep the spots clear of the field's pads and buildings."
+  },
+  "func prompt_for": {
+   "hash": "9ade53796d22",
+   "role": "The interaction prompt shown when you face a service person.",
+   "how": "Returns the text and an action id `svc:<instance id>`; a pad's pilot is called by his own name.",
+   "why": "The id lets Cosmos's life code find the person again when you press the key.",
+   "change": "Keep the `svc:` prefix in step with the code in cw_life.gd that parses it."
+  },
+  "func talk": {
+   "hash": "01b43504aa09",
+   "role": "Starts a conversation with a service person.",
+   "how": "Shows the refusal if a fine is owed, otherwise dispatches on the person's role.",
+   "why": "One entry point means the fine check can't be forgotten for any service.",
+   "change": "Add a new role's branch here, after the refusal check."
+  },
+  "func _who": {
+   "hash": "5341db44e66a",
+   "role": "The speaker's name in a conversation.",
+   "how": "A pad's pilot uses his `who` meta; others are \"The\" plus their role's name.",
+   "why": "Lines and refusals all speak through it, so names stay consistent.",
+   "change": "Keep `ROLES` covering every role, or speakers become \"The townsman\"."
+  },
+  "func empire_of": {
+   "hash": "001a352a019f",
+   "role": "The empire a town belongs to.",
+   "how": "Reads the town's `site` dictionary, defaulting to \"minoa\"; \"\" for no town.",
+   "why": "Fines are owed per empire, so the town's empire decides who refuses you.",
+   "change": "Static, used by tests too; the default must match the one town generation assumes."
+  },
+  "func refused_in": {
+   "hash": "9ddd7d139e2a",
+   "role": "Why a town's people won't deal with you, or \"\" if they will.",
+   "how": "Asks CosmosLaw.refusal for the town's empire.",
+   "why": "Used by `refused_talk` and again at hire time, so a fine taken on mid-conversation still blocks a ride.",
+   "change": "The wording lives in CosmosLaw; change it there."
+  },
+  "func refused_talk": {
+   "hash": "761ae4d5f2ba",
+   "role": "The conversation of a service person who refuses you because of a fine.",
+   "how": "Returns `[lines, choices]`: his refusal, and at the courier's office the choices to pay the fine; `[]` when there is no fine.",
+   "why": "The courier's office is the one place to settle the debt, so a player is never stuck.",
+   "change": "Keep the `[]` meaning \"no refusal\" - `talk` and `courier_talk` test `is_empty()`."
+  },
+  "func _bye": {
+   "hash": "f1fdc53bf137",
+   "role": "The \"Farewell\" choice ending a conversation.",
+   "how": "A choice whose lambda shows a parting line.",
+   "why": "Every conversation offers a way out.",
+   "change": "Add it last in every choice list."
+  },
+  "func _ore_in_pack": {
+   "hash": "de273d7e758d",
+   "role": "The raw minerals you carry, by id and count.",
+   "how": "Counts each id in Mining.MINERALS in your pack.",
+   "why": "The ore buyer only takes minerals, not gear or goods.",
+   "change": "A new mineral is picked up automatically once it is in Mining.MINERALS."
+  },
+  "func ore_price": {
+   "hash": "e79efa3505fa",
+   "role": "What the ore buyer pays for one unit of a mineral.",
+   "how": "The item's value times `VENDOR_PAY`, at least 1.",
+   "why": "Paying above market makes selling raw ore in town worth the walk.",
+   "change": "Tune `VENDOR_PAY`; tests/test_tutor.gd reads this price."
+  },
+  "func _vendor": {
+   "hash": "0d47b401008d",
+   "role": "The ore buyer's conversation: sell all your ore, or ask what he buys.",
+   "how": "Totals the pack's ore at `ore_price`; the sell choice removes it, pays you and logs `ore_sold`.",
+   "why": "Selling all at once keeps the talk short; the logged event drives the tutorial.",
+   "change": "The price list shows the first eight minerals only; widen the slice if more matter."
+  },
+  "func package": {
+   "hash": "18bc1938d9be",
+   "role": "The package you are carrying, or `{}`.",
+   "how": "Reads `CosmosGame.extra[\"package\"]`.",
+   "why": "Keeping it in the save's extras means a package survives saving and loading.",
+   "change": "Its keys are `dest`, `reward`, `from`; `_accept` writes them."
+  },
+  "func holding": {
+   "hash": "c71bae9c3ebd",
+   "role": "Shows or hides the package in your walker's hands.",
+   "how": "Sets the walker's carry pose, but only if a package exists.",
+   "why": "Called after loads, boarding and set-downs so the pose always matches the save.",
+   "change": "Cosmos's ship code calls it on boarding; keep it safe to call with no walker."
+  },
+  "func jobs_from": {
+   "hash": "4c72da9eeed5",
+   "role": "The delivery jobs a city's logistics house offers: up to three parcels for other cities or the system's stations.",
+   "how": "Seeds a random generator from the town's name and the five-minute slot of `Galaxy.time`, lists every other city and station with its distance, and draws as many as the house has parcels in store (CosmosCaravans). Pay grows with distance, plus a bonus for stations.",
+   "why": "The seed keeps the offers stable while you talk and refreshes them every five minutes; stock ties jobs to the caravan economy.",
+   "change": "The reward formula is tuned so about 30 jobs buy a first ship; change it with the tutorial's numbers in mind."
+  },
+  "func courier_talk": {
+   "hash": "ab7df1b6c583",
+   "role": "The courier's office conversation: deliver, give back, or take a package.",
+   "how": "With a package for this house it asks you to hand it over (if carried); with one for elsewhere it says how to get there or lets you return it; without one it lists `jobs_from`. Returns `[lines, choices]`.",
+   "why": "Returning data rather than talking directly lets tests read the conversation.",
+   "change": "Keep the return shape; `_courier` and the tests rely on it. The racks' stock is changed through CosmosLandingField.parcel_in."
+  },
+  "func _courier": {
+   "hash": "daa520613787",
+   "role": "Shows the courier's office conversation.",
+   "how": "Passes `courier_talk`'s lines and choices to `cosmos.converse`.",
+   "why": "Keeps the talk testable without a dialogue on screen.",
+   "change": "Put logic in `courier_talk`, not here."
+  },
+  "func _accept": {
+   "hash": "98b24ce2a090",
+   "role": "Takes a delivery job.",
+   "how": "Takes a parcel off the house's racks, records the package in the save, plays the pick-up animation, and logs `package_taken`.",
+   "why": "The parcel count keeps the economy honest: the house can't hand out more than it has.",
+   "change": "The drop key's text comes from Keybinds, so it follows rebinding."
+  },
+  "func _deliver": {
+   "hash": "246c331bc49a",
+   "role": "Hands a package over at its destination and pays for it.",
+   "how": "Clears the package, puts the parcel on the receiving house's racks (towns only), plays the put-down, pays, counts deliveries and logs `package_delivered`.",
+   "why": "Shared by town clerks and station harbour officers (`x` null means a station).",
+   "change": "`deliveries` in the save counts toward progress; keep incrementing it."
+  },
+  "func port_choices": {
+   "hash": "52302c7842fe",
+   "role": "The extra choices a station's harbour officer offers: take a package for this station, and cash bounty vouchers.",
+   "how": "Only for the `officer` role; if the station's empire is owed a fine, the only choices are to pay it.",
+   "why": "Bounties are handed in at a harbour office, so they live with the station's talk rather than a town's.",
+   "change": "Called from cw_talk.gd and cw_life.gd; any new station service can append choices here."
+  },
+  "func drop_or_pick": {
+   "hash": "9ded426d168e",
+   "role": "The drop key (H): sets the package down, or picks it back up when you are near it.",
+   "how": "Ignored while busy or with no package; plays the hand animation and does the work in its callback.",
+   "why": "Lets you free your hands (to climb, fight or board) without losing the job.",
+   "change": "The pick-up reach 2.2 m is shared with `box_near`; change both."
+  },
+  "func box_near": {
+   "hash": "29e48e334b27",
+   "role": "Whether you can pick the set-down package up now - the prompt's test.",
+   "how": "Your hands are empty and the box is within 2.2 m.",
+   "why": "The HUD shows the pick-up prompt from it.",
+   "change": "Keep the distance in step with `drop_or_pick`."
+  },
+  "func _set_down": {
+   "hash": "ff5a8e497561",
+   "role": "Puts the package down as a crate in front of you.",
+   "how": "Makes a crate mesh from EmpireKit, and stores where it sits: deck-local on the deck's floor, or planet-local on the ground's height.",
+   "why": "Local positions let `_process` keep it on a moving deck or turning world.",
+   "change": "The crate's scale and material are here; it uses a shared mesh, so keep it that way for frame rate."
+  },
+  "func _clear_box": {
+   "hash": "0227213fb4a9",
+   "role": "Removes the set-down package's crate and forgets where it was.",
+   "how": "Frees the node and clears the three references.",
+   "why": "Called whenever the package is picked up, delivered or given back.",
+   "change": "Clear any new reference to the box here too."
+  },
+  "func field_of": {
+   "hash": "fc0c32f23a51",
+   "role": "Where a hired ride lands at a town: the middle of its landing field, level, in planet-local space.",
+   "how": "Takes the town's frame and moves along its x axis by the town's half size plus 38 m - the same spot CosmosTown calls the `port`.",
+   "why": "Rides, arriving ships and the field's people all agree on one middle of the field.",
+   "change": "The 85/45 m halves and the 38 m must match CosmosTown's layout (its `port`); Cosmos's traffic, ship and life code call it too."
+  },
+  "func pilot_busy": {
+   "hash": "821e6044915a",
+   "role": "Whether a ride you hired from a town is still arriving or waiting there.",
+   "how": "Checks the ride's town and its hire state.",
+   "why": "Cosmos's talk code uses it to hold back a new pilot until the old ride is gone.",
+   "change": "Keep the state names in step with CosmosNpcShip.hire_state."
+  },
+  "func _fee": {
+   "hash": "78c34e0e243b",
+   "role": "A ride's fee within the system, by distance.",
+   "how": "25 dr plus one per 2.5 km, capped at 140.",
+   "why": "Short hops stay cheap while far worlds cost more, below a jump's price.",
+   "change": "Keep it under `JUMP_BASE + JUMP_FEE` so a jump always costs more."
+  },
+  "func _pilot": {
+   "hash": "1f22bd33ea39",
+   "role": "The local pilot's conversation: a ride for a fee.",
+   "how": "If you already hired him he says to board; otherwise lists `ride_offers` as choices that call `_hire`.",
+   "why": "Rides are how you travel before you own a ship.",
+   "change": "Offers come from `ride_offers`; change destinations there."
+  },
+  "const RIDE_JUMPS": {
+   "hash": "0daa109a8977",
+   "role": "How far rides reach beyond the system: up to two gate jumps, and their price per jump plus a base.",
+   "change": "Raising `RIDE_JUMPS` widens `systems_near`'s search; the list is still cut to four systems."
+  },
+  "func ride_offers": {
+   "hash": "f71b211a651c",
+   "role": "Where a pilot of a town will fly you and for how much: `[[label, fee, destination]]`.",
+   "how": "Your package's place first (if on another world), a city on each other world, the system's stations (up to six), then systems through the gates from `systems_near`. Destinations whose node isn't found are dropped.",
+   "why": "Putting the package first makes the courier loop smooth.",
+   "change": "Destinations are dicts with `kind` town/station/system; `ride_to` and `_dest_node` must handle any new kind."
+  },
+  "func systems_near": {
+   "hash": "ac78956f8a53",
+   "role": "The systems a ride can reach through gates, one or two jumps away.",
+   "how": "A breadth-first walk over the gate graph, remembering the first gate of each route (`via`); skips systems with no station to land at and first-ring systems whose gate isn't in the scene.",
+   "why": "The ride flies to `via`'s gate, so every offer must start with a gate the ship can actually reach.",
+   "change": "Sorted by jumps and cut to four; change the slice to offer more."
+  },
+  "func _dest_node": {
+   "hash": "c213fc117a2d",
+   "role": "The scene node a destination points at: a station, the first gate, or a planet.",
+   "how": "Looks it up by id, gate target or planet name.",
+   "why": "Used for distances (fees) and to check the place exists.",
+   "change": "Uses Cosmos's private `_station_by_id` and `_gate_to`; renaming those breaks this."
+  },
+  "func ride_to": {
+   "hash": "72c9fa57b12b",
+   "role": "Turns a destination into what a hired ship needs to fly there (CosmosNpcShip.hire_ride's `to`).",
+   "how": "A station node, a gate plus the target system, or a planet with the town's field transform; `{}` if it isn't there.",
+   "why": "Separates offers (labels and fees) from flight orders.",
+   "change": "A new destination kind needs a branch here that CosmosNpcShip understands."
+  },
+  "func _hire": {
+   "hash": "b0bbea5fa0d8",
+   "role": "Hires the local pilot: takes the fee and calls a small trader down on the field for you.",
+   "how": "Rechecks the fine, spends the fee, makes a CosmosNpcShip of the town's empire, orders it to land by the field and fly to `to`, and records the pilot and town on its hire.",
+   "why": "The pilot then walks to the ship and up its ramp - no teleporting, as the game's rules require.",
+   "change": "If `ride_to` fails it refunds silently; give the player a line there if that case shows up. CosmosNpc's pilot walk (to the ship, up its ramp) reads the `pilot` and `town` set here."
+  },
+  "func _captain": {
+   "hash": "77149f1f77a1",
+   "role": "A landing pad's ship pilot's conversation: a ride in his own shuttle.",
+   "how": "Answers if already hired, if his ship is due off, or if it's a courier skiff (no passengers); otherwise lists `ride_offers` that call `hire_captain`.",
+   "why": "Pad traffic gives rides from any town with pads, not only from the local pilot.",
+   "change": "The pad's details come from the pilot's metas set by CosmosLandingField."
+  },
+  "func hire_captain": {
+   "hash": "bd6592c3c0be",
+   "role": "Hires a pad's pilot and his ship for a ride; returns whether it worked.",
+   "how": "Checks the fine, the destination and your money, then asks CosmosLandingField to turn his ship into a hired ride; refunds if it can't.",
+   "why": "Returning a bool lets tests check the hire.",
+   "change": "Keep the checks before spending; the refund covers only the landing field's failure."
+  },
+  "func scan": {
+   "hash": "bf8d155e358e",
+   "role": "The scanner (Z on foot): marks nearby ore, veins underground, towns, landing pads, caves, camps, lairs and hostile creatures for a minute.",
+   "how": "Collects each kind in planet-local positions, keeps those within range (`SCAN_ORE` for ore, `SCAN_FAR` for places, 4 km for pads, 400 m for creatures), stores them in `scan_marks` with one expiry time, and flashes a count.",
+   "why": "Planet-local marks stay right as the planet turns; the HUD draws them and the pulse ring.",
+   "change": "A new kind of place: append it to `places` with a kind the HUD knows (`ore`, `town`, `cave`, `foe`). Reads `s[\"h\"]` directly where other code uses `get(\"h\", 0.0)`."
+  },
+  "func bounties": {
+   "hash": "35e828fbc05a",
+   "role": "Your unclaimed bounty vouchers: `{n, dr}`.",
+   "how": "Reads `CosmosGame.extra[\"bounties\"]`.",
+   "why": "In the save, so vouchers survive until handed in.",
+   "change": "Keys `n` and `dr` are read by `port_choices` and tests."
+  },
+  "func add_bounty": {
+   "hash": "0425fc01436b",
+   "role": "Adds a voucher when you kill a raider.",
+   "how": "Bumps the count and total and writes them back to the save's extras.",
+   "why": "Called by Cosmos's traffic code; paid out at a harbour office.",
+   "change": "The amount is decided by the caller; this only records it."
+  }
+ }
+}

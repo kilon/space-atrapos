@@ -1,0 +1,219 @@
+{
+ "file": {
+  "role": "Cosmos 7/10: conversations (port crews, townsfolk, station hails, Kilon Alios and the main quest), what the left click does on foot, space monsters coming out of their lairs, and towns - built as you near a planet, peopled as you walk in, with their floors and edges for walkers and animals.",
+  "principles": "- One dialogue box (`_dialogue`) and one choice panel (`_talk_menu`) on a CanvasLayer, made on first use; the game pauses while you choose, and the UI runs with PROCESS_MODE_ALWAYS.\n- Talk is a chain of callbacks: each line set plays, then calls the function that offers the next choices.\n- Towns and monsters exist only near you: ticked from cw_frame.gd, created within a range, freed past a larger one (hysteresis, so nothing flickers in and out).",
+  "change": "- Port crews' words: `PORT_LINES` in cw_base.gd; Kilon's: QuestData.GIVER; townsfolk's lives: People.\n- For a new conversation from elsewhere, use `converse(lines, choices)` instead of writing another menu builder.\n- Town and lair ranges: `TOWN_NEAR`, `LAIR_NEAR` (cw_base.gd); how many people walk a town: `want` in `_town_people`.\n- Every talk path must end in `_talk_end` (or `_port_end`), or the game stays paused."
+ },
+ "blocks": {
+  "func talk_kilon": {
+   "hash": "8f3aa5c72ddd",
+   "role": "Starts a conversation with Kilon Alios, the quest giver.",
+   "how": "Opens the talk UI and plays his greeting, then his choices.",
+   "why": "The main quest begins here.",
+   "change": "Nothing in the game calls it now (no grep hit): wire it to his NPC's interaction, or remove it with `_talk_choices` / `_quest_choice`."
+  },
+  "func _talk_ui": {
+   "hash": "3eb306a1480b",
+   "role": "Makes the dialogue box and choice panel the first time, and readies them for a conversation.",
+   "how": "Builds a CanvasLayer (layer 6, always processing) with the Dialogue node and a themed panel holding a VBox; each call takes the walker's control away and hides the panel.",
+   "why": "Built once and reused, so talking costs no node churn.",
+   "change": "Panel size and place are the offsets; style comes from NeonTheme. Every caller expects `_talk_menu.get_child(0)` to be the VBox."
+  },
+  "func talk_port": {
+   "hash": "df3eda4261cc",
+   "role": "Starts talking to person `i` of the port's crew.",
+   "how": "Turns them to face you, opens the talk UI and plays their role's hello.",
+   "why": "Called by cw_life.gd when you use a \"talk:port:\" spot.",
+   "change": "Their words come from `PORT_LINES` by role."
+  },
+  "func _talker_name": {
+   "hash": "055bad17e585",
+   "role": "The speaker label for the crew member you're talking to: name and role.",
+   "how": "Reads `hangar.people` and the hangar's role name.",
+   "why": "Every line in a port conversation carries it.",
+   "change": "Relies on `_talker` being valid."
+  },
+  "func _port_line": {
+   "hash": "f77cdf35dac8",
+   "role": "A crew line of one kind for one role, with the station's name filled in.",
+   "how": "Looks it up in `PORT_LINES` and fills `%s` if present.",
+   "why": "One line can be reused at every station.",
+   "change": "Add lines in `PORT_LINES`; a missing role gives an empty line."
+  },
+  "func _port_choices": {
+   "hash": "aa93a5f979ac",
+   "role": "Offers what you can ask a crew member: who they are, news, work, packages and bounties, farewell.",
+   "how": "Builds buttons; \"Who are you?\" plays their life story from People if they have one; the sandbox adds its own choices by role. Clears the choice panel, adds a button per choice (each hides the panel and runs its callback), pauses the game, shows the mouse and focuses the first button.",
+   "why": "Each answer plays and comes back here, so the conversation loops until farewell.",
+   "change": "New topics: another `add.call` line. Guards don't offer work."
+  },
+  "func _port_news": {
+   "hash": "3d906054a6af",
+   "role": "The latest sector news, said by whoever you're talking to.",
+   "how": "Joins the last two items of Galaxy.news, or a quiet-lanes line.",
+   "why": "Lets the simulation's events reach you through people.",
+   "change": "How many items: the range's `- 3`."
+  },
+  "func _port_work": {
+   "hash": "dbae59944d92",
+   "role": "Offers one of the station's missions.",
+   "how": "Refuses if you owe its empire a fine; picks a mission by the talker's index, checks you're trusted enough, then offers Accept / Not now.",
+   "why": "Each crew member offers a different mission, steadily, so asking around pays.",
+   "change": "Missions come from CosmosGame.missions (`offers_for`, `available`, `accept`)."
+  },
+  "func hail_station": {
+   "hash": "4345b3e6a6f7",
+   "role": "A station in trouble calls you: under siege it asks for guns, damaged it asks for materials.",
+   "how": "Names its besiegers if any, plays the call, then `_hail_choices`.",
+   "why": "Called by CosmosLaw when you come near a besieged or burning station.",
+   "change": "Wording here; the jobs are Missions.crisis_offers."
+  },
+  "func _hail_choices": {
+   "hash": "1bc447635c07",
+   "role": "Offers up to three crisis jobs, and Not now.",
+   "how": "Takes the station's crisis offers not already accepted. Clears the choice panel, adds a button per choice (each hides the panel and runs its callback), pauses the game, shows the mouse and focuses the first button.",
+   "why": "The pause stops the world while you read; the buttons keep working because they process always.",
+   "change": "The cap is `slice(0, 3)`."
+  },
+  "func talk_person": {
+   "hash": "bbcefe4d9ab8",
+   "role": "Starts talking to a townsperson by People id.",
+   "how": "Remembers them, opens the talk UI, greets you, then `_person_choices`.",
+   "why": "Called by cw_life.gd for \"talk:person:\" spots.",
+   "change": "Their life story is People.story."
+  },
+  "func _person_title": {
+   "hash": "c5cd467ea11f",
+   "role": "A townsperson's speaker label: full name and job.",
+   "how": "From People.",
+   "why": "Shown on each of their lines.",
+   "change": "Format with People's helpers."
+  },
+  "func _person_choices": {
+   "hash": "464286b7fc66",
+   "role": "Offers a townsperson's topics: who they are, news, farewell.",
+   "how": "Clears the choice panel, adds a button per choice (each hides the panel and runs its callback), pauses the game, shows the mouse and focuses the first button.",
+   "why": "The pause stops the world while you read; the buttons keep working because they process always.",
+   "change": "New topics: another entry in the list."
+  },
+  "func _port_end": {
+   "hash": "178672fcc38c",
+   "role": "Ends a port conversation, letting the crew member turn away.",
+   "how": "Stops them facing you, forgets the talker, then `_talk_end`.",
+   "why": "Without it they would keep staring after you.",
+   "change": "Use it, not `_talk_end`, for port talk."
+  },
+  "func _talk_choices": {
+   "hash": "8f3d78c24a61",
+   "role": "Kilon Alios's topics, and the main quest: offered, its current thread, or done.",
+   "how": "Topics come from QuestData.GIVER; the quest button depends on the quest's stage. Clears the choice panel, adds a button per choice (each hides the panel and runs its callback), pauses the game, shows the mouse and focuses the first button.",
+   "why": "Keeps his talk data-driven, so it's written in QuestData, not code.",
+   "change": "Reached only through `talk_kilon`, which nothing calls."
+  },
+  "func _quest_choice": {
+   "hash": "d9a56eb2a1c8",
+   "role": "Accept or decline the main quest.",
+   "how": "Accepting sets the quest to stage 0, flashes its title and plays the acceptance plus the first stage's dialogue.",
+   "why": "The quest's state lives in CosmosGame.quest, which the save keeps.",
+   "change": "Unlike the other menus it doesn't show the mouse or focus a button; add that if it's ever reached."
+  },
+  "func converse": {
+   "hash": "f56f431bce93",
+   "role": "The general conversation call: some lines, then a set of choices.",
+   "how": "Opens the talk UI and plays the lines, then `_offer`.",
+   "why": "Lets other systems (harbour office, sandbox) talk without writing menus.",
+   "change": "Choices are [text, Callable]; each callable must end with another `converse` or nothing (which ends the talk)."
+  },
+  "func _offer": {
+   "hash": "076f38a50027",
+   "role": "Shows `converse`'s choices, or ends the talk if there are none.",
+   "how": "Clears the choice panel, adds a button per choice (each hides the panel and runs its callback), pauses the game, shows the mouse and focuses the first button.",
+   "why": "The pause stops the world while you read; the buttons keep working because they process always.",
+   "change": "The other menu builders in this file do the same by hand; this is the one to reuse."
+  },
+  "func interaction": {
+   "hash": "403ef80e6060",
+   "role": "What a left click on foot would do here: a terminal, the pilot's seat, or nothing.",
+   "how": "Asks `terminal_here`, then checks whether you stand at your ship's seat.",
+   "why": "An empty answer lets the click fire your gun instead.",
+   "change": "CosmosHud works out the same thing itself for the grab hand (cosmos_hud.gd); keep the two in step."
+  },
+  "func interact": {
+   "hash": "d73d9f8f2685",
+   "role": "The left click on foot: does what's in reach, or returns false so the click fires.",
+   "how": "Boards at the seat, else uses the terminal.",
+   "why": "Called from cosmos.gd's input handler.",
+   "change": "A new action kind needs a branch here and in `interaction`."
+  },
+  "func note_event": {
+   "hash": "1a5e5c7f3e1d",
+   "role": "Tells the tutorial something happened (boarded, called the ship...).",
+   "how": "Passes the event name to the tutor, if any.",
+   "why": "The tutorial advances on what you do, not on timers.",
+   "change": "Event names must match CosmosTutor's."
+  },
+  "func _talk_end": {
+   "hash": "c2ae5a49dab2",
+   "role": "Ends any conversation: hides the panel, unpauses, gives the walker back control.",
+   "how": "Three lines.",
+   "why": "Every talk path must reach it, or the game stays paused.",
+   "change": "Anything a conversation takes away must be restored here."
+  },
+  "func _lairs_tick": {
+   "hash": "2a3c7f3a22f8",
+   "role": "Brings space monsters out of their lairs as you come near, and puts them away when you're far.",
+   "how": "Within `LAIR_NEAR` an empty lair gets a CosmosMonster made from its signal and seed; past 2.2x, with the monster also far, it's freed.",
+   "why": "Monsters only cost anything near you; the gap between ranges stops them popping in and out.",
+   "change": "Called from cw_frame.gd. Skipped while docked."
+  },
+  "func monster_died": {
+   "hash": "e164bb21e0ce",
+   "role": "A monster is killed: pays its bounty and closes its lair.",
+   "how": "Drops it from lists and the target, pays 4000 times its multiplier, marks its signal done and frees its lair.",
+   "why": "Marking the signal done keeps it gone after a save.",
+   "change": "The bounty is the 4000."
+  },
+  "func _towns_tick": {
+   "hash": "106c6b1dfcf3",
+   "role": "Builds the towns of a planet as you near it, frees them as you leave, and peoples the close ones.",
+   "how": "Within the planet's radius + 2x `TOWN_NEAR` each town gets a CosmosTown node on the planet; each wants its mesh built (on a worker) within `TOWN_NEAR` and lets it go past 1.4x; built towns get people.",
+   "why": "Parenting to the planet means towns ride its orbit and spin for free. Lamps and landing fields are made here too, so a hot reload restores them.",
+   "change": "Called from cw_frame.gd. Townsfolk whose town is gone are freed at the end."
+  },
+  "func _town_people": {
+   "hash": "88920bf1a6cb",
+   "role": "A town's people: the field's workers (ore buyer, courier, pilot) and its residents walk out within 400 m, gone past 600.",
+   "how": "Adds any missing field role at its spot, then one resident per tick, up to 9 in a city or 5 in a town, picked from People's residents not already out.",
+   "why": "One a tick spreads the cost of making people over frames.",
+   "change": "Ranges are 400/600, counts 9/5. Field roles come from CosmosSandbox.ROLES and `spots`."
+  },
+  "func _indoor_light": {
+   "hash": "48f7e68d84a9",
+   "role": "A warm lamp over you when you're indoors on foot (dungeons, town buildings, your builds).",
+   "how": "Works out if you're inside, makes one shadowless OmniLight the first time, and moves it with you.",
+   "why": "Interiors are dark under the sun's shadow; one light that follows you is cheaper than lighting every room.",
+   "change": "Colour, energy and range are set where it's made. Called each frame from cw_frame.gd."
+  },
+  "func town_floor": {
+   "hash": "723480ddc483",
+   "role": "The highest walkable floor under a point: town steps and roofs, your builds, dungeon floors.",
+   "how": "Checks every built town near the point, your builds and live dungeons, and returns the highest height above the planet radius, or -INF.",
+   "why": "The walker's ground height (cosmos_walker.gd) adds it to the terrain's.",
+   "change": "Called often: keep checks cheap and bounded (the town box test comes first)."
+  },
+  "func town_keep_out": {
+   "hash": "897adefae2f5",
+   "role": "Keeps animals out of towns: the way out if a point is within `margin` of a town's edge, else zero.",
+   "how": "Uses the towns' site data (direction and radius), so it works even when the town isn't built.",
+   "why": "Creatures and herds (cw_life.gd) must never wander through streets.",
+   "change": "The comment above it, \"The town that `p` is in\", belongs to `town_at` below."
+  },
+  "func town_at": {
+   "hash": "6263415a895d",
+   "role": "The built town a global point is in, or null.",
+   "how": "Tests the point against each built town's square site, up to 40 m high.",
+   "why": "The walker, weather and the ship's landing spot ask it.",
+   "change": "Only built towns count; use `town_keep_out` for site-level checks."
+  }
+ }
+}

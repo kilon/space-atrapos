@@ -1,0 +1,194 @@
+{
+ "file": {
+  "role": "Ship weapons in sizes and the hardpoints they fit: a weapon is an item \"wpn:<kind>:<size>\" whose numbers scale from Items.WEAPONS by size, and each ship class has a row of hardpoints of given sizes. It fits and unfits your weapons (PlayerData.weapons), refits them when you change ships, names, prices and draws them; CosmosShip reads `stats` to fire them, and the station and equipment menus buy and fit through it.",
+  "principles": "- One rule for every size: each step up multiplies damage, interval, range, speed and price by the `*_STEP` constants, so only size S is written in Items.WEAPONS.\n- A weapon fits any hardpoint its size or bigger; free slots are filled smallest-first so big hardpoints stay open.\n- Weapons are plain item ids, so they move through the hold, shops and saves like any item.",
+  "change": "- Balance with the `*_STEP` constants (all sizes at once) or Items.WEAPONS (one kind at size S).\n- A new kind: Items.WEAPONS and Items.EQUIPMENT entries, plus `MADE_IN` and `KINDS` here (and `NPC_KINDS` if NPCs carry it).\n- A new ship class: a `LAYOUT` row, biggest first; EnemyTypes' \"class\" names map to it.\n- Item ids are saved: never change `PREFIX` or the size numbering."
+ },
+ "blocks": {
+  "const PREFIX": {
+   "hash": "7eb5f7991fa2",
+   "role": "The weapon rules: the item prefix, the size names, the size Items.WEAPONS' numbers are for (S), how much each size step scales damage, interval, range, projectile speed and price, the sizes each kind is made in, the outfitter's order, your first ship's weapons, and every class's hardpoint sizes.",
+   "change": "Steps compound per size (`pow(step, size - BASE)`): a small change makes XXL very different. `START` must have one entry per `LAYOUT[\"player\"]` hardpoint."
+  },
+  "func item_id": {
+   "hash": "a3e3a7179dc9",
+   "role": "Makes a weapon's item id from its kind and size.",
+   "how": "\"wpn:<kind>:<size>\", the size clamped to the known sizes.",
+   "why": "All weapon items are made through it.",
+   "change": "The format is saved in players' holds: don't change it."
+  },
+  "func is_weapon": {
+   "hash": "c28c1c4292d8",
+   "role": "Says whether an item id is a weapon.",
+   "how": "Checks the prefix.",
+   "why": "Items, inventory and menus branch on it.",
+   "change": "Keep in step with `PREFIX`."
+  },
+  "func parse": {
+   "hash": "1bb349806570",
+   "role": "Splits a weapon id into [kind, size], or [] if it isn't a valid one.",
+   "how": "Checks the prefix, two parts and a kind Items.WEAPONS knows; clamps the size.",
+   "why": "Every other function reads ids through it, so bad or retired ids are treated as \"not a weapon\".",
+   "change": "Removing a kind from Items.WEAPONS makes its saved items invalid."
+  },
+  "func kind": {
+   "hash": "ce32e8996f7b",
+   "role": "Gives a weapon's kind (\"\" if not a weapon).",
+   "how": "From `parse`.",
+   "why": "The toolbar switches weapons by kind; CosmosShip groups guns by it.",
+   "change": "Returns \"\" safely for non-weapons."
+  },
+  "func size_of": {
+   "hash": "21ddf22a018f",
+   "role": "Gives a weapon's size index.",
+   "how": "From `parse`; 0 for non-weapons.",
+   "why": "Fitting and sorting by size use it.",
+   "change": "0 is XS, so check `is_weapon` first where it matters."
+  },
+  "func sizes": {
+   "hash": "5242241cff50",
+   "role": "Lists the sizes a kind is made in.",
+   "how": "A range over `MADE_IN`, S only for unknown kinds.",
+   "why": "The outfitter offers only these.",
+   "change": "Keep `MADE_IN` complete for every kind."
+  },
+  "func title": {
+   "hash": "5caf413b98f5",
+   "role": "Names a weapon: its kind's name and size (\"Plasma Cannon L\").",
+   "how": "Items.EQUIPMENT's name plus the size letter.",
+   "why": "Shown in every list, tooltip and log line.",
+   "change": "The kind must have an Items.EQUIPMENT entry."
+  },
+  "func price": {
+   "hash": "edc025515986",
+   "role": "Gives a weapon's price at its size.",
+   "how": "The kind's price (the Pulse Cannon's fixed at 400) times `PRICE_STEP` per size from S, to the nearest 10.",
+   "why": "Bigger guns cost steeply more; the Pulse Cannon's equipment entry is free (your starting gun), so it needs its own base.",
+   "change": "Selling uses `Gear.SELL_SHARE` of this."
+  },
+  "func stats": {
+   "hash": "1d1b2d69799b",
+   "role": "Gives a weapon's numbers at its size: damage, interval, range, speed and size, scaled from Items.WEAPONS.",
+   "how": "Copies the kind's entry and multiplies by each step to the power of the sizes above S.",
+   "why": "CosmosShip fires with these; the menus describe them.",
+   "change": "An invalid id returns Items.WEAPONS[\"laser\"] itself, not a copy - don't change the result."
+  },
+  "func info": {
+   "hash": "8f9f5b569e11",
+   "role": "Gives a weapon's item info for Items: name, kind, sell value, price and description.",
+   "how": "Combines `title`, `price` and the kind's description with `describe`.",
+   "why": "Lets weapons show in the hold and shops like any item.",
+   "change": "Keep the keys Items.info returns for other items."
+  },
+  "func describe": {
+   "hash": "dfab43fb7fae",
+   "role": "Says a weapon's numbers in words.",
+   "how": "Damage per second and reach for beams; damage, interval and reach otherwise.",
+   "why": "Players compare weapons by it.",
+   "change": "A new firing style might need its own wording."
+  },
+  "func draw_icon": {
+   "hash": "b4a7917964a6",
+   "role": "Draws a weapon's icon with its size letter in the corner.",
+   "how": "Items.draw_icon for the kind, then the size in gold (dim when unusable), never under the minimum font size.",
+   "why": "One icon per kind serves every size.",
+   "change": "Text size clamps to `Settings.MIN_FONT`."
+  },
+  "func layout": {
+   "hash": "685e02f1e5fd",
+   "role": "Gives a ship class's hardpoint sizes.",
+   "how": "\"player\" (or \"\") is your starting ship; anything else maps through EnemyTypes' class, defaulting to a fighter's.",
+   "why": "Fitting, menus and refits all size the weapon list by it.",
+   "change": "A design id whose class isn't in `LAYOUT` silently gets a fighter's hardpoints."
+  },
+  "func summary": {
+   "hash": "dddcb8bb48e5",
+   "role": "Writes a layout in short: \"2×L 4×M 4×S\".",
+   "how": "Counts each size and lists them biggest first.",
+   "why": "Shipyard listings compare ships by it.",
+   "change": "Uses the size letters from `SIZES`."
+  },
+  "func fits": {
+   "hash": "8ba4aa3d85ac",
+   "role": "Says whether a weapon fits a hardpoint size.",
+   "how": "A valid weapon no bigger than the slot.",
+   "why": "The one fitting rule everywhere.",
+   "change": "Change the rule here and every menu follows."
+  },
+  "func mount": {
+   "hash": "04ca0765dc81",
+   "role": "Places hardpoint `i` of `n` on a hull's outline: pairs side by side from the nose back, an odd last one on the spine.",
+   "how": "Spreads rows between the nose and stern, widening outwards as they go back.",
+   "why": "Was for drawing guns on the 2D hull.",
+   "change": "Nothing calls it in the 3D game - CosmosShip places its own guns."
+  },
+  "func fitted": {
+   "hash": "5ef6100b2767",
+   "role": "Gives the player's fitted weapons, one entry per hardpoint (\"\" empty), sized to the current class.",
+   "how": "Resizes `data.weapons` to the layout and fills new entries with \"\".",
+   "why": "Every fitting function starts here, so the list always matches the ship.",
+   "change": "Shrinking drops weapons past the new size - change ships through `refit`, which keeps them."
+  },
+  "func free_slot_for": {
+   "hash": "a6ca9689328c",
+   "role": "Finds the smallest empty hardpoint a weapon fits, or -1.",
+   "how": "Scans the layout for empty slots that fit, keeping the smallest.",
+   "why": "Leaves big hardpoints free for big guns.",
+   "change": "Shops call it before buying to decide hardpoint or hold."
+  },
+  "func fit": {
+   "hash": "4f8ee604e8ff",
+   "role": "Fits a weapon to a hardpoint (or the best free one), from the hold or straight from a purchase.",
+   "how": "Checks the fit, takes it from the hold if asked, moves any weapon already there to the hold, records the kind as discovered, puts the kind on the toolbar and signals a change.",
+   "why": "One path for every fitting keeps the hold, toolbar and discovery in step.",
+   "change": "The weapon it replaces goes to the hold without checking room (`Inventory.add`'s result is ignored): with a full hold it's lost."
+  },
+  "func unfit": {
+   "hash": "162856468d9c",
+   "role": "Takes a hardpoint's weapon out into the hold.",
+   "how": "Refuses when empty or the hold has no room; otherwise moves it and signals.",
+   "why": "Weapons are never lost by unfitting.",
+   "change": "Callers show the \"no room\" case from the false return."
+  },
+  "func has_kind": {
+   "hash": "55b498f25d85",
+   "role": "Says whether a weapon of a kind is fitted.",
+   "how": "Scans the fitted list.",
+   "why": "PlayerData counts a weapon kind on the toolbar as owned only while one is fitted.",
+   "change": "Reads through `fitted`, which may resize the list."
+  },
+  "func _toolbar_has": {
+   "hash": "e46ca2436eb3",
+   "role": "Puts a weapon kind on the toolbar the first time one is fitted.",
+   "how": "Adds the kind to the first empty slot if it isn't there.",
+   "why": "The toolbar key switches all weapons of that kind on and off.",
+   "change": "A full toolbar just doesn't get it."
+  },
+  "func refit": {
+   "hash": "2a738ba7624f",
+   "role": "Moves your weapons to a newly bought ship: those that fit stay fitted (biggest first), the rest go to the hold, or are sold if there's no room.",
+   "how": "Clears the weapon list to the new layout, sorts the old weapons by size and places each in its best free slot, else the hold, else sells it.",
+   "why": "Changing ships never silently destroys weapons; the caller pays out the returned drachmas.",
+   "change": "Call with the old list before anything else touches `data.weapons`."
+  },
+  "func from_equipment": {
+   "hash": "7fa2024c251d",
+   "role": "Converts an older save's weapons (one of each kind owned) to fitted weapons.",
+   "how": "In outfitter order (the Pulse Cannon always), fits each kind at the biggest size its hardpoint takes, or puts one in the hold.",
+   "why": "Old saves load with sensible guns instead of none.",
+   "change": "Only PlayerData's loading calls it; keep it while old saves may exist."
+  },
+  "const NPC_KINDS": {
+   "hash": "970dfcfa406f",
+   "role": "The weapon kinds other ships carry, by their job: warships the heavy ones, civilians only lasers.",
+   "change": "Only `loadout` reads it - which nothing in the 3D game calls."
+  },
+  "func loadout": {
+   "hash": "eda163fc3fc9",
+   "role": "Draws a ship's weapons for its class and job, the same for the same seed (civilians fill half the hardpoints).",
+   "how": "A seeded RNG picks a kind per hardpoint, falling back to a laser where the kind isn't made that small, sized to the slot.",
+   "why": "Meant for other ships' guns, repeatable so a ship keeps its loadout.",
+   "change": "Not called in the 3D game (NPC ships use CosmosNpcShip's lasers); wire it in to give them sized weapons."
+  }
+ }
+}

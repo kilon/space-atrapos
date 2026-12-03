@@ -1,0 +1,297 @@
+{
+ "file": {
+  "role": "Your own ship in the 3D game: its flight model (virtual-stick steering, throttle, thrusters, the Hyperion drive), its guns, shields and hull, its landing and take-off, and its look (the MinoanShip hull, engine glows, landing legs, the walkable interior). Cosmos owns it as `ship` and drives docking, bumps, aiming and the HUD around it.",
+  "principles": "- State machine on `state`: only \"fly\" runs the flight model; \"landing\", \"takeoff\" and \"landed\" are scripted moves (`_ground_states`); Cosmos also sets \"remote\" and \"elsewhere\" for a called or left-behind ship.\n- Everything slow is off the frame: the hull's arrays are built once a run on a worker (`start_hull`), a plain box stands in until they're in (`parts_in`).\n- Stats are the 2D game's fittings scaled to 3D (`apply_upgrades`), so the shipyard, modules and weapons keep working.\n- Cosmos supplies the world: `clearance`, `steer`, `gravity`, `bump`, `ship_aim`; tests drive it through `drive` instead of the devices.",
+  "change": "- Feel of flight: the consts at the top (`MAX_SPEED`, `ACCEL`, `RATES`, the `CRUISE_*` numbers).\n- Combat: `MAX_SHIELD` / `MAX_HULL`, `DAMAGE_K`, `KIND_COLOR`; regen is in `_process` (3 s wait, 12/s).\n- The hull's shape lives in MinoanShip; `HULL_R`, `GEAR` and the legs Cosmos pushes you off (cw_ship.gd `walker_bumps`) must follow it.\n- Test with tests/test_cosmos.gd and `fps_test.py 3d`; anything added per frame here runs every frame you fly."
+ },
+ "blocks": {
+  "const MAX_SPEED": {
+   "hash": "823ef033005b",
+   "role": "The flight model's tuning: normal top speed, boost, acceleration, turn rates, the Hyperion drive's charge time, speeds and drop-out distances, the steering assist, stick dead zone, thruster speed, and `HULL_R`, the ship's radius for bumps.",
+   "change": "Speeds are m/s, rates rad/s. `CRUISE_SHARE` sets how hard the drive brakes as you near a target; `HULL_R` is also used by Cosmos to pick pads big enough (x 2.6), so change it with the hull."
+  },
+  "var velocity": {
+   "hash": "12ac9fbaba49",
+   "role": "The ship's motion now: velocity in m/s and `throttle`, which stays where you leave it.",
+   "change": "Throttle runs from `-REVERSE` to 1; anything setting it directly (take-off, tests) should keep inside that range."
+  },
+  "const REVERSE": {
+   "hash": "b9f9b03abaf3",
+   "role": "How much of the throttle can go backwards (a quarter).",
+   "change": "Raise it for stronger reverse thrust; `_set_throttle` clamps to it."
+  },
+  "var stick": {
+   "hash": "da23001c6df5",
+   "role": "The pilot's inputs and the drive's state: stick, roll, boost, thrusters, cruise phase and timer, the assist's aim, the gravity well shown on the HUD, the Cosmos link, `control`, engine glow nodes, and `drive` - a test's inputs replacing the devices.",
+   "change": "`control` false freezes the pilot's input (menus, cutscenes) while the ship still moves. `drive` also takes `lift`, `strafe` and `fire`, though its comment lists only four keys."
+  },
+  "const MAX_SHIELD": {
+   "hash": "92f99f6a731d",
+   "role": "The starting ship's shields, hull and fallback laser (rate and damage).",
+   "change": "These are the baseline `apply_upgrades` scales every class from; changing them rescales every ship."
+  },
+  "var max_shield": {
+   "hash": "8986541af256",
+   "role": "Combat state: current maxima and speed factor from your fittings, shield and hull now, the trigger, timers for alternate wingtip fire and shield regen, and `state` - fly, landing, landed or takeoff.",
+   "change": "`laser_damage` is written but nothing reads it. `state` is also set by Cosmos (\"remote\", \"elsewhere\"); keep any new value out of the \"fly\" branch of `_process`."
+  },
+  "const LAND_TIME": {
+   "hash": "08b944da896a",
+   "role": "Landing's length (s) and `GEAR`, the height of the hull's middle over the ground when on its legs.",
+   "change": "`GEAR` is used by Cosmos to place the ship on pads and fields; change it with the legs' length in MinoanShip."
+  },
+  "var _land_from": {
+   "hash": "c2bfab020f54",
+   "role": "The landing's start and end transforms and its progress.",
+   "change": "`_land_to` is also the up direction for take-off, and Cosmos writes it after a called ship lands."
+  },
+  "func _ready": {
+   "hash": "581dda022078",
+   "role": "Names the ship, makes it solid to the camera and builds its look.",
+   "how": "Joins the \"cam_solid\" group with a 60 m reach, then calls `_build`.",
+   "why": "The camera must never clip into the hull when you walk round it.",
+   "change": "Raise `cam_reach` if the hull grows."
+  },
+  "func _unhandled_input": {
+   "hash": "7268c120577f",
+   "role": "Turns mouse motion into the virtual stick and handles the one-press keys: Hyperion, stop, centre.",
+   "how": "Mouse motion moves the stick (260 px = full), clamped to a unit circle, unless the right button is held; the middle button centres it; keys are Keybinds actions, read only while flying.",
+   "why": "A stick that stays where you put it lets you hold a turn without moving the mouse forever.",
+   "change": "Sensitivity is the 260. New keys go into Keybinds first, then here as `Keybinds.pressed(event, ...)`."
+  },
+  "var guns": {
+   "hash": "0c286006c80b",
+   "role": "Your guns as fitted (one dict each: damage, interval, cooldown, colour, ammo) and the toolbar's pick (-1 fires all).",
+   "change": "Filled only by `apply_upgrades`; the HUD reads it to list them."
+  },
+  "const DAMAGE_K": {
+   "hash": "2f058693b04d",
+   "role": "Scales the 2D game's weapon damage to 3D hulls, and gives each weapon kind its bolt colour.",
+   "change": "A new weapon kind gets a colour here, or it fires the pulse-cannon blue."
+  },
+  "func apply_upgrades": {
+   "hash": "67c7f295fc5d",
+   "role": "Works out the ship's maxima, speed and guns from your class, modules, tech and weapons.",
+   "how": "Divides the class's stats (plus `PlayerData.mod` bonuses) by the starter's and multiplies the 3D baselines; then makes a gun entry per fitted weapon from Hardpoints, beams' damage scaled by their interval; with none, one pair of pulse lasers.",
+   "why": "Keeps the 2D game's shipyard and upgrade data the single source of truth.",
+   "change": "Called on load, after buying and refitting. A new stat: read its mod here and use it in `_process`."
+  },
+  "func _fire_guns": {
+   "hash": "c2964dc4e02f",
+   "role": "Fires every ready gun (or the picked one) at what the sights are on.",
+   "how": "Counts each gun's cooldown down, skips switched-off kinds and guns out of ammo (a missile from the hold each), and fires a CosmosBolt from alternating wingtips, carried on the ship's own velocity.",
+   "why": "Adding your velocity keeps bolts ahead of you at speed.",
+   "change": "Muzzle offsets (17 m out, 8 m forward) follow the hull. Bolt speed and life come from CosmosBolt's PULSE_ consts."
+  },
+  "func up": {
+   "hash": "63c2ec9bd32b",
+   "role": "The ship's up direction.",
+   "how": "Its basis's y.",
+   "why": "Shared with walkers and NPCs, so Cosmos can ask anything its up.",
+   "change": "Keep the name: callers treat ships and walkers alike."
+  },
+  "func hurt": {
+   "hash": "5653d0d05060",
+   "role": "Takes a hit: shields first, the rest to the hull.",
+   "how": "Ignored unless flying; resets the regen timer, flashes the HUD, knocks you out of the Hyperion drive, and calls `cosmos.ship_lost` at zero hull.",
+   "why": "Landed or docked you're safe; being dropped from cruise means attackers can catch you.",
+   "change": "Called by bolts, creatures and travellers with (damage, source). Armour or resistances would go here."
+  },
+  "var heat": {
+   "hash": "bed2f0a1a57e",
+   "role": "How hot the star is making you (0 to 1), set by Cosmos and shown on the HUD.",
+   "change": "Written in cw_frame.gd each frame; only the HUD reads it."
+  },
+  "func burn": {
+   "hash": "2bbc02adde62",
+   "role": "The star's heat damage: shields, then hull.",
+   "how": "Like `hurt` but without the HUD flash or dropping you from cruise.",
+   "why": "Heat is steady, not a blow: flashing every frame would be noise, and you need the drive to escape.",
+   "change": "Cosmos (cw_frame.gd) sets the rate with `HEAT_DPS`."
+  },
+  "func toggle_cruise": {
+   "hash": "a7a005cbe91d",
+   "role": "J: starts charging the Hyperion drive, or drops out of it.",
+   "how": "Off goes to charging (phase 1); any other phase drops to normal speed.",
+   "why": "One key both ways.",
+   "change": "Engaging happens in `_process` once charged and aligned."
+  },
+  "func _drop_cruise": {
+   "hash": "362fa9cfafaf",
+   "role": "Leaves the Hyperion drive, capping your speed.",
+   "how": "Sets cruise off and clamps the velocity's length, keeping its direction.",
+   "why": "Leaving at 250 km/s would fling you past everything.",
+   "change": "Callers pass the cap (`MAX_SPEED`, or 1.4x on arrival)."
+  },
+  "func land_at": {
+   "hash": "aa43660e185e",
+   "role": "Begins setting down onto a spot (on a planet or a pad).",
+   "how": "Stores from/to transforms, zeroes motion and controls, and starts the legs out.",
+   "why": "The landing is scripted, so it ends exactly level on its legs.",
+   "change": "The spot's origin must be `GEAR` over the ground; Cosmos's callers build it so."
+  },
+  "func take_off": {
+   "hash": "52fba2a497ae",
+   "role": "Lifts off from landed.",
+   "how": "Switches to \"takeoff\" and pulls the legs up; `_ground_states` does the climb.",
+   "why": "A short scripted climb clears the ground before you get control.",
+   "change": "Docked ships undock through Cosmos instead."
+  },
+  "func _ground_states": {
+   "hash": "fc7139ffcf2b",
+   "role": "Runs the scripted moves: easing down onto the spot, or climbing straight up.",
+   "how": "Landing interpolates transforms over `LAND_TIME`; take-off accelerates along the spot's up for 1.6 s, then hands back flight at 30% throttle.",
+   "why": "No physics: the result is always clean and repeatable.",
+   "change": "Climb speed is the 4 + 14 t (max 26 m/s)."
+  },
+  "func _process": {
+   "hash": "93289160b146",
+   "role": "The flight model, each frame you fly.",
+   "how": "Reads input, regenerates shields, fires (or mines), eases turning toward the stick, lets the drive's assist turn the nose to the target, then sets a target velocity - normal, charging, or in cruise capped by distance left, clearance and gravity - and moves toward it; finally bumps and engines.",
+   "why": "Cruise speed as a share of distance makes it slow itself on arrival and drop out before hitting anything.",
+   "change": "Delta is capped at 0.05. Cruise tuning is the `CRUISE_*` consts; the world queries are Cosmos's, so keep them cheap."
+  },
+  "func _read_input": {
+   "hash": "dac6d4026ce7",
+   "role": "Reads throttle, roll, boost and thrusters from keys and gamepad - or from `drive` in tests.",
+   "how": "Keybinds actions plus gamepad axes; the left stick replaces the mouse stick when pushed.",
+   "why": "One place to read input means tests and the gamepad drive the same model.",
+   "change": "Actions are named in Keybinds (\"use\" is also strafe right). Without `control`, only non-latching inputs are cleared."
+  },
+  "var _detent": {
+   "hash": "8ff0cce3bb75",
+   "role": "Whether the throttle is held at zero until you let go.",
+   "change": "Set and cleared only by `_set_throttle`."
+  },
+  "const SNAP": {
+   "hash": "661ec65806a2",
+   "role": "How close to zero the throttle snaps to stop when you let go.",
+   "change": "Raise it for a wider stop zone."
+  },
+  "func _set_throttle": {
+   "hash": "659beb239a44",
+   "role": "Moves the throttle with W/S, with a stop at zero.",
+   "how": "Changes at 0.7 per second; crossing zero stops there until you let go; letting go near zero snaps to it.",
+   "why": "Stopping is one press, not a balancing act.",
+   "change": "Rate is the 0.7."
+  },
+  "func speed": {
+   "hash": "71d1b0dc0d64",
+   "role": "Your speed in m/s.",
+   "how": "The velocity's length.",
+   "why": "The HUD and Cosmos ask it like any ship's.",
+   "change": "Keep it: callers treat it as the shared ship interface."
+  },
+  "func _engines": {
+   "hash": "0fd649a48de0",
+   "role": "Makes the engine glows and plumes follow the thrust.",
+   "how": "Picks a level from throttle, boost, cruise phase or ground state, and sets it as an instance shader parameter on each glow and plume, stretching plumes too.",
+   "why": "Instance parameters change the look without new materials, so no shader recompiles.",
+   "change": "Skipped headless (the dummy renderer has no instance parameters). Levels are the numbers in the chain of ifs."
+  },
+  "var _hull": {
+   "hash": "aa64a7d765fe",
+   "role": "The node holding the hull's meshes, and the walkable interior.",
+   "change": "ShipRig keeps its rig in `_hull`'s meta; Cosmos reaches the inside as `ship.interior`."
+  },
+  "func _build": {
+   "hash": "b09a5a7326f0",
+   "role": "Builds the ship's look: hull (or a stand-in), engine glow and plume per nacelle, and the interior.",
+   "how": "If the worker's hull is ready it adds it, else a 52 m box; nozzles come from MinoanShip.NACELLES; the interior builds now if its dress is ready, else later in `parts_in`.",
+   "why": "The game never waits for the hull: you see a stand-in for a moment instead.",
+   "change": "Engine colour is in `_engine_mat`; plume size here. Keep nozzle positions tied to MinoanShip's consts."
+  },
+  "var _accent": {
+   "hash": "25c923556733",
+   "role": "The home empire's colour for the interior, and the stand-in box until the hull is in.",
+   "change": "`parts_in` swaps the stand-in out; nothing else should free it."
+  },
+  "func _body": {
+   "hash": "0a95e82c7ffd",
+   "role": "Puts the real hull in: body, windows, legs.",
+   "how": "Adds MinoanShip's meshes, binds the body to the LOD driver, attaches ShipRig for the moving parts and frees the stand-in.",
+   "why": "Called once the worker is done, so building meshes here is light.",
+   "change": "`_gear_shown = -1` forces the rig to repose; keep that if you rebuild."
+  },
+  "func parts_in": {
+   "hash": "290080350942",
+   "role": "Each frame until done: brings in the hull and rooms as their workers finish, or right now if `now`.",
+   "how": "Makes sure both builds have started, swaps the body in and builds the interior when ready (waiting if `now`), and returns true once both are in.",
+   "why": "`now` is for boarding before the rooms were ready: you can't walk into an empty hull.",
+   "change": "Cosmos calls it from cw_frame.gd until it returns true; the walker calls it with `now`."
+  },
+  "var _arrays": {
+   "hash": "abfb3c7c7cf6",
+   "role": "The hull's mesh data, built once a run and shared by every CosmosShip, and its worker task.",
+   "change": "Static: survives scene changes. Don't clear it unless you want a rebuild (it takes a while)."
+  },
+  "func start_hull": {
+   "hash": "770054c57a51",
+   "role": "Starts building the hull's arrays on a worker, if not already.",
+   "how": "Queues `MinoanShip.build` with Jobs; `soon` puts it ahead of low-priority work.",
+   "why": "CosmosWarm starts it at the title so the ship is ready when you play.",
+   "change": "Pass `soon` when the ship is needed now."
+  },
+  "func hull_ready": {
+   "hash": "248a1405243e",
+   "role": "Whether the hull's arrays exist.",
+   "how": "True once stored or the task is done.",
+   "why": "Lets `_build` / `parts_in` avoid waiting on the worker.",
+   "change": "Must stay non-blocking."
+  },
+  "func finish_tasks": {
+   "hash": "0b6da2c28802",
+   "role": "Waits for the hull's build when leaving the game.",
+   "how": "Waits on the task and forgets it.",
+   "why": "No worker task may be left running at exit (ProcArt calls every class's `finish_tasks`).",
+   "change": "Any new worker task here needs the same."
+  },
+  "func hull_arrays": {
+   "hash": "e0c4293c33e2",
+   "role": "The hull's arrays, waiting for them if needed.",
+   "how": "Starts the build if needed and blocks on it.",
+   "why": "MinoanShip.meshes needs the data and is only called once it's ready (or to force it).",
+   "change": "Blocking: don't call it on the main thread before `hull_ready`, or the frame stalls."
+  },
+  "func set_legs": {
+   "hash": "abb54eb304d6",
+   "role": "Legs and ramp down (landed) or up (flying).",
+   "how": "Sets the legs' goal (`_gear_step` animates) and opens or shuts the ramp.",
+   "why": "One call keeps legs and ramp in step.",
+   "change": "Called by landing, docking and the ship call; the ramp's own animation is CosmosShipInterior's."
+  },
+  "var _gear_to": {
+   "hash": "f7d79966f5ca",
+   "role": "The legs' goal, their current position, and the position last posed.",
+   "change": "`_gear_shown` saves reposing every frame; set it to -1 to force a pose."
+  },
+  "func _gear_step": {
+   "hash": "e518e9ffc3f7",
+   "role": "Moves the legs toward their goal and poses the rig, and turns the radar while landed.",
+   "how": "Moves `_gear_k` at 0.5/s and calls ShipRig.pose only when it changed.",
+   "why": "Posing rebuilds part transforms; skipping unchanged frames keeps it free in flight.",
+   "change": "Speed is the 0.5 (two seconds)."
+  },
+  "func door_box": {
+   "hash": "cf8bdebf9029",
+   "role": "The tail doorway's box while the door is open, so the walker can pass through the hull's solid.",
+   "how": "Built from MinoanShip.DOOR and the interior's ramp, long enough to reach out over the ramp; empty when shut.",
+   "why": "The hull's collision grid would otherwise block the open door.",
+   "change": "Must match the door in MinoanShip and CosmosShipInterior.RAMP; cw_foot.gd uses it."
+  },
+  "func _engine_mat": {
+   "hash": "f06ad59e375b",
+   "role": "A material for a glow or a plume.",
+   "how": "engine.gdshader with `glow` on or off and a blue tint.",
+   "why": "One shader for both; the level comes per instance.",
+   "change": "A new shader look must be added to CosmosWarm."
+  },
+  "func _add": {
+   "hash": "6c605d79b9d3",
+   "role": "Adds a mesh with a material under the hull node.",
+   "how": "Makes a MeshInstance3D and parents it.",
+   "why": "Keeps every hull piece under `_hull`, which ShipRig poses.",
+   "change": "Used by `_build` and `_body` only."
+  }
+ }
+}

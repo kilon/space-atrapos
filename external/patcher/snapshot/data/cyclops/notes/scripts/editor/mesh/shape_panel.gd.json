@@ -1,0 +1,75 @@
+{
+ "file": {
+  "role": "The ECurves / mesh editor's SHAPE panel: the parameters of the picked library shape (with a turning preview) or of the selected part made from a shape, as fields and sliders, plus buttons to add, save, rename and delete shapes. Owned by ShapeTools (shape_tools.gd), which listens to its signals and does the work.",
+  "principles": "- A view only: it emits signals; ShapeTools rebuilds parts, edits the library and makes preview meshes on a worker.\n- The fields come from the generator's spec (`Shapes.GENS[gen][\"params\"]`), so a new generator needs no panel code.\n- The preview is its own small world, redrawn only on change or while hovered, at most 30 times a second.",
+  "change": "- New parameter: add it to the generator's spec in shapes.gd; the panel builds its field.\n- New button: add a row to the list in `_ready` and a matching signal; connect it in ShapeTools.\n- Test through `set_param` and the node names `Param_<key>` / `Shape_<button>`."
+ },
+ "blocks": {
+  "signal param_changed": {
+   "hash": "e1b1a75b38ce",
+   "role": "What the panel tells ShapeTools: a parameter moved (`final` false while a slider is dragged, true on release or typing), or a button asked to add, save, rename or delete a shape.",
+   "how": "Emitted from the field callbacks and the buttons' `pressed` lambdas in `_ready`.",
+   "why": "Signals keep the panel free of editor logic: ShapeTools decides whether to rebuild the part, update the library or make undo steps.",
+   "change": "Keep `final` meaningful - ShapeTools uses it to make heavy rebuilds and undo steps only once per drag."
+  },
+  "const Shapes": {
+   "hash": "6eae2a4ef44e",
+   "role": "The shape generators' module (shapes.gd): their parameter specs and `full_params` defaults.",
+   "change": "The panel reads each spec as [key, label, min, max, step, default]; keep that order if the spec format changes."
+  },
+  "var mode": {
+   "hash": "50c5ddae5c02",
+   "role": "What is shown - `mode` (library / part / mesh / nothing), the generator `gen` and the current `params` - and the panel's widgets, buttons, a guard against slider-spinbox echo, and the preview's hover clock.",
+   "change": "ShapeTools reads `mode`, `gen` and `params`; set them only through `show_shape` so the fields and buttons stay in step."
+  },
+  "func _ready": {
+   "hash": "38fca420ebee",
+   "role": "Builds the panel: the title, preview, field list and the four icon buttons.",
+   "how": "Adds the widgets, then for each button row dresses it with EditorIcons, names it `Shape_<id>`, and wires `pressed` to the matching signal; it ends by showing nothing.",
+   "why": "Icon-only buttons keep the narrow right panel compact; names make them findable by tests.",
+   "change": "Tooltips mention the built-in library size (\"120\"): update the text if the library grows."
+  },
+  "func _build_preview": {
+   "hash": "5728aafa02fb",
+   "role": "Makes the turning preview of the picked shape.",
+   "how": "A SubViewport with its own world, a clear background, ambient plus key and rim lights, a camera and a pivot holding one MeshInstance3D; it renders once and only again when asked.",
+   "why": "Its own world keeps the preview out of the model's scene; rendering on demand keeps the editor cheap when idle.",
+   "change": "Lighting numbers are here; keep `UPDATE_ONCE` - a continuously updating viewport costs a frame's render all the time."
+  },
+  "func show_shape": {
+   "hash": "da7e2657de80",
+   "role": "Switches the panel to a shape: sets the title, preview visibility, fields and which buttons work.",
+   "how": "Fills `params` with the generator's full defaults, rebuilds one field per spec entry (none for a plain mesh) and enables add / rename / delete only for library shapes, and save / rename / delete only when EditTarget is writable.",
+   "why": "One entry point keeps the fields, buttons and `mode` consistent, whichever way the selection changed.",
+   "change": "ShapeTools calls it whenever the pick or the selected part changes; don't call it every frame - it frees and rebuilds the fields."
+  },
+  "func _field": {
+   "hash": "33edbb3bd744",
+   "role": "One parameter's row: a label with a spin box, and a slider under it.",
+   "how": "Reads the spec's range and step (whole numbers when the step and min are integers), syncs the two widgets with `_syncing` so they don't echo, writes `params` and emits `param_changed` - not final while dragging, final on typing or drag end.",
+   "why": "Typing allows values past the max (non-whole ones), the slider stays in range; drags stay light until released.",
+   "change": "Font sizes stay at 14 (the game's minimum). Keep the `Param_<key>` name - `set_param` and tests find fields by it."
+  },
+  "func set_param": {
+   "hash": "918921691e30",
+   "role": "Sets a parameter as if the user typed it.",
+   "how": "Finds the spin box `Param_<key>` and sets its value, which fires the normal change path.",
+   "why": "Lets tests and live scripts drive the panel exactly like a user.",
+   "change": "Depends on the field's node name in `_field`."
+  },
+  "func set_preview": {
+   "hash": "5d708806dae5",
+   "role": "Shows a mesh, made on a worker by ShapeTools, in the preview and frames it.",
+   "how": "Gives a material-less mesh a preset material, centres it on its box and places the camera so the bounding sphere fits the field of view; then renders once.",
+   "why": "Framing by the bounding sphere fits any size of shape without settings.",
+   "change": "The preset override is never cleared, so it stays on later meshes that bring their own material; reset `material_override` first if that matters."
+  },
+  "func _process": {
+   "hash": "a5676051d447",
+   "role": "Turns the preview while the mouse is over it.",
+   "how": "Advances a clock, and at most 30 times a second rotates the pivot and asks for one render.",
+   "why": "Paced by time, not frames, so a fast monitor doesn't render the preview hundreds of times a second.",
+   "change": "Change the 0.9 rad/s turn or the 1/30 s cadence here; it does nothing when hidden or not hovered."
+  }
+ }
+}

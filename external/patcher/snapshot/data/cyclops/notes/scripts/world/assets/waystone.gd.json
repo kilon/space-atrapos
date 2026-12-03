@@ -1,0 +1,21 @@
+{
+ "file": {
+  "role": "A custom asset: a carved boundary stele (stepped plinth, banded tapering shaft, capital, lamp) in an empire's look. Listed in data/assets.json, so CustomAssets builds it, Morpheas shows it and `spawn_near` can place one.",
+  "principles": "- The custom-asset contract: a `PARAMS` dict of knobs and one static `build(seed, params)`.\n- Runs on a worker: returns plain mesh arrays and a material name, never nodes.\n- Built in EmpireKit's words (`MAIN`, `ACCENT`, `GOLD`, `LAMP` slots), so the empire's shader colours it.",
+  "change": "- Add a knob to `PARAMS` and read it in `build`; Morpheas shows it as a slider or list automatically.\n- Sizes are metres; keep the stone's slots EmpireKit's so empire recolouring works.\n- Look at it in Morpheas, or live: `CustomAssets.spawn_near(tree, \"waystone\")`."
+ },
+ "blocks": {
+  "const PARAMS": {
+   "hash": "6466afeb818a",
+   "role": "The stele's knobs for Morpheas and spawners: each `[default, min, max]`, and `empire` a choice from the list.",
+   "change": "A new empire must be added to the `empire` options to be pickable; it also needs a look in EmpireKit.LOOKS or its `hull:` material falls back."
+  },
+  "func build": {
+   "hash": "a7f1b566afbc",
+   "role": "Makes one waystone's mesh for a given seed and knobs.",
+   "how": "A seeded RNG varies the height; an EmpireKit.Mesher stacks two plinth boxes, `courses` tapering cylinders each capped by a painted band (all offset by a random `lean`), then a gold capital and a lamp; it returns the arrays with the empire's `hull:` material and the height as `size`.",
+   "why": "Same seed, same stone - placements are reproducible without saving meshes; plain data keeps it safe to run off the main thread.",
+   "change": "Proportions are fractions of `r` (from the height); `sides` drives every cylinder, so keep it low for distant scatter. Never touch the scene tree here."
+  }
+ }
+}

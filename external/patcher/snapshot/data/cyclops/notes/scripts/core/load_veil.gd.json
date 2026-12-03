@@ -1,0 +1,59 @@
+{
+ "file": {
+  "role": "Changes to the game scene (new game, a save loaded, a jump, back from Talos) and follows the load until the world is ready. On desktop it shows nothing - the space scene appears as it's built - but in a browser it shows a title and progress bar. Callers: the title menu, SaveGame, Cosmos's jumps and gates, Morpheas's preview.",
+  "principles": "- No loading screen on desktop: the scene is built a piece a frame under an invisible veil, never in one frozen frame.\n- It watches rather than drives: done means the new scene reports `build_settled` (space) or `is_built` / `world_settled` (a surface) and SaveGame isn't travelling.\n- Always ends: a time-out closes it whatever happened.",
+  "change": "- Progress split: `SPACE_SHARE` for space, the rest for a planet's surface.\n- A new game-scene type must have `get_save_data` and `build_settled` (or `is_built` + `build_progress`) for the veil to see it finish.\n- `fps_test.py loading` measures what happens under it."
+ },
+ "blocks": {
+  "const TIMEOUT": {
+   "hash": "438a685ec21f",
+   "role": "Timing: the safety time-out (much longer in a browser), the fade-out length, and the share of the bar given to building space.",
+   "change": "Raise `WEB_TIMEOUT` if web builds close the veil early; `TIMEOUT` only matters if a scene never reports ready."
+  },
+  "var _bar": {
+   "hash": "a97b74f62178",
+   "role": "The veil's widgets and progress state: bar, stage line, root, clock, the shown fraction, ready-frame count, the scene it started from (`_from`) and whether the change has happened; `watch` lets tests point it at a scene.",
+   "change": "`_from` matters when loading from inside a game: only a new scene counts as the target. Keep `watch` - tests use it."
+  },
+  "func change_to": {
+   "hash": "3b1ae913b5d2",
+   "role": "The entry point: put up the veil and change to a scene under it, optionally running a preparation first (a new game's galaxy).",
+   "how": "Adds a LoadVeil to the root, builds it, stores the prepare callable and stage text, and defers `_go`.",
+   "why": "Deferring lets the caller finish its frame and the veil exist before the long work begins.",
+   "change": "`prepare` must be awaitable and take a progress callable (share 0..1)."
+  },
+  "var _prepare": {
+   "hash": "73a00986a30e",
+   "role": "The preparation coroutine and its progress, plus two leftovers from waiting for art: `_art_wait` (never set true now) and `_art_part` (always 0).",
+   "change": "If art waiting returns, these are its hooks; otherwise they could go (the time-out check reads `_art_wait`)."
+  },
+  "func _build": {
+   "hash": "f91a95c56cde",
+   "role": "Builds the veil's screen: dark background, title, progress bar and stage line, on the top canvas layer.",
+   "how": "Plain Controls styled with NeonTheme and NeonBox; then hides the root and lets clicks through unless in a browser.",
+   "why": "It processes even while paused (`PROCESS_MODE_ALWAYS`) so it follows loads that pause the tree.",
+   "change": "Layer 128 keeps it above every HUD; text sizes stay above the 14 px floor."
+  },
+  "func _go": {
+   "hash": "25639fca621c",
+   "role": "Does the change: waits two frames, runs the preparation, unpauses and switches scene.",
+   "how": "Awaits the prepare callable, feeding its share into `_prep_share`, restarts the time-out clock, records `_from`, then `UI.switch_scene`.",
+   "why": "The two frames get the veil on screen before any long frame; restarting the clock stops a slow galaxy build eating the time-out.",
+   "change": "Anything that must happen before the scene changes belongs in the caller's `prepare`, not here."
+  },
+  "func _process": {
+   "hash": "b173d19e95ff",
+   "role": "Follows the load: moves the bar and decides when the game is ready.",
+   "how": "Once the current (or watched) scene is new and saveable, it reads surface progress or space settledness and SaveGame.travelling; three ready frames, or the time-out, close it.",
+   "why": "Waiting a few frames after ready lets the first picture draw before the veil goes.",
+   "change": "The checks use duck typing (`has_method`, `get`): rename `build_settled`, `world_settled`, `is_built` or `build_progress` and the veil only closes on time-out."
+  },
+  "func _close": {
+   "hash": "d0c5741a3493",
+   "role": "Fades the veil out and frees it.",
+   "how": "Marks closing and tweens the root's alpha to 0 over `FADE`, then `queue_free`.",
+   "why": "`_closing` stops `_process` re-triggering during the fade.",
+   "change": "Tests wait for the node to go; keep the free at the end."
+  }
+ }
+}

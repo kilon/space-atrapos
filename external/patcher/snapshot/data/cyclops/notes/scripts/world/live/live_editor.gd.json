@@ -1,0 +1,248 @@
+{
+ "file": {
+  "role": "The Live Editor (F10 in a game): a panel down the right of the screen over the running Cosmos; click anything in the world to pick it, then edit it in tabs - Object, Model, Materials, Animation, Particles, Collision. SaveGame opens it; the tabs are plug-ins in scripts/world/live/tabs/; LiveEdits keeps the edits and puts them back on every thing of that kind.",
+  "principles": "- The editor is a host: it picks, holds the selection and its kind (`anchor`, `key` from LiveEdits.anchor_of) and offers services; each tab does the editing.\n- Edits apply to a kind, not one object: a moment after an edit they spread to every thing with the same key (`apply_everywhere`).\n- The game goes on underneath (it runs with PROCESS_MODE_ALWAYS, so Pause and the speed work).\n- Picking is by ray against drawn meshes' triangles - no physics bodies needed.",
+  "change": "- A new tab: write `<id>_tab.gd` in tabs/ (static `handles`, `TITLE`, `ICON`; `bind`, `unbind`, optional `live_process`, `save`, `pick_in_world`) and add its id to `TABS`.\n- Tabs reach the editor only through the API in the header comment - keep it stable.\n- Nothing is written until Save (LiveEdits.save, into the game or a mod - EditTarget).\n- Try it: F10 in a game; the docs page is F1 inside it."
+ },
+ "blocks": {
+  "const TABS": {
+   "hash": "555c5b66cbc6",
+   "role": "The editor's fixed settings: the tab ids in order, the panel's width, its accent colour and the folder the tab scripts are loaded from.",
+   "change": "A new tab: add its id here and put `<id>_tab.gd` in `DIR`. A tab missing or not compiling is skipped, not fatal."
+  },
+  "var current": {
+   "hash": "1691d99b0ae1",
+   "role": "The editor's state: the open editor (`current`, one at a time), the game, the selection with its `anchor` and `key` (what edits apply to), the panel's widgets, the loaded tab scripts and the showing tab, the selection box, the mouse mode to restore and the triangle cache for picking.",
+   "change": "`selected`, `anchor`, `key` and `cosmos` are read by tabs - keep the names. `current` is set in `_ready` and cleared on close; SaveGame checks it before opening another."
+  },
+  "func toggle": {
+   "hash": "c6de3068e519",
+   "role": "Opens the Live Editor over a game, or closes the open one.",
+   "how": "If one exists, asks it to close; otherwise makes one and adds it to the game scene.",
+   "why": "Being the game scene's child, it goes away with the scene.",
+   "change": "Called by SaveGame on the live_edit key; the open editor also handles F10 itself (`_input`)."
+  },
+  "func _ready": {
+   "hash": "14e9837f2470",
+   "role": "Sets the editor up: its layer, always-processing, the tab scripts, the panel, the mouse and the selection box.",
+   "how": "Loads each tab script that exists and has a static `handles`, builds the panel, frees the mouse (remembering its old mode) and adds a top-level line mesh for the box.",
+   "why": "Loading tabs by path lets a broken tab be skipped and a new one added without touching this file.",
+   "change": "Layer 45 sits under the dialogs (50). LiveEdits.hook makes things built later get the saved edits."
+  },
+  "func box_material": {
+   "hash": "b7440efdd150",
+   "role": "The selection box's material: unshaded coloured lines drawn over everything.",
+   "how": "Made once and shared (static); no depth test so the box shows through walls.",
+   "why": "CosmosWarm draws it at the title, so the first pick doesn't hitch compiling a shader.",
+   "change": "Keep CosmosWarm's use in step if its settings change."
+  },
+  "func close": {
+   "hash": "24fbf13302e2",
+   "role": "Closes the editor, first asking about unsaved edits.",
+   "how": "With LiveEdits dirty, offers keep editing, close, or save and close; else closes at once.",
+   "why": "Unsaved edits live only until the game closes, so leaving should be a choice.",
+   "change": "The dialog's wording names the save target from EditTarget."
+  },
+  "func _close_now": {
+   "hash": "457842047c12",
+   "role": "Closes the editor for good, putting the game back as it was.",
+   "how": "Unbinds the tab, drops the outline, unpauses, resets the speed and the mouse mode, frees itself.",
+   "why": "The editor changes global state (pause, time scale, mouse); leaving any of it would break play.",
+   "change": "Anything else the editor changes globally must be undone here (and in `_exit_tree`)."
+  },
+  "func _exit_tree": {
+   "hash": "a569066c2bad",
+   "role": "Cleans up if the editor is freed some other way (the scene changing).",
+   "how": "Clears `current` and resets the game's speed.",
+   "why": "Otherwise `current` would point at a freed editor and the game could stay slowed.",
+   "change": "It doesn't unpause the tree or restore the mouse mode as `_close_now` does - add those if the editor can be freed while paused."
+  },
+  "func _build": {
+   "hash": "f568f90f19b2",
+   "role": "Builds the panel: header (title, unsaved mark, close), pause, speed and save, the save target, the selection's name, kind and parts, the tab bar, the tab's page and the status line.",
+   "how": "Plain containers anchored to the right edge; the tab's page is a scroll container whose content `show_tab` fills.",
+   "why": "Built in code like the rest of the game's UI, in NeonTheme's look via UI helpers.",
+   "change": "Widths: `W`. The panel grows into the screen if a tab's content is wider."
+  },
+  "func _fill_targets": {
+   "hash": "e3e54329da6d",
+   "role": "Fills the save target list: the game itself (or read-only) and each installed mod.",
+   "how": "One item each, the mod id as metadata; selects the current EditTarget.mod_id.",
+   "why": "Exported games can't write into res://, so edits go into a mod.",
+   "change": "The choice sets EditTarget.mod_id for every editor, not only this one."
+  },
+  "func _btn": {
+   "hash": "95ce2105c88e",
+   "role": "A small icon button with a tooltip and optional text.",
+   "how": "A UI.button dressed by EditorIcons, not focusable.",
+   "why": "Unfocusable buttons keep keys (Ctrl+S, F10) going to the editor.",
+   "change": "Tabs and `open_tool` use it too."
+  },
+  "func set_paused": {
+   "hash": "bf4f63729fe0",
+   "role": "Pauses or resumes the game while the editor keeps working.",
+   "how": "Sets the tree's pause and the Pause button's state and text.",
+   "why": "The editor runs with PROCESS_MODE_ALWAYS, so it is untouched by the pause.",
+   "change": "Unpausing on close is `_close_now`'s job."
+  },
+  "func say": {
+   "hash": "dfd4c797d0ec",
+   "role": "Shows a message in the status line at the bottom.",
+   "how": "Sets the label's text if built.",
+   "why": "Tabs use it to report what happened.",
+   "change": "Part of the tab API - keep the name."
+  },
+  "func edited": {
+   "hash": "c58e814ecc91",
+   "role": "Called by a tab after any change: marks it to save and schedules spreading it to every thing of that kind.",
+   "how": "Tells LiveEdits the key is touched and sets `_spread_t` to 0.3 s; shows \"unsaved\".",
+   "why": "Waiting a moment means a slider drag spreads once, not every frame.",
+   "change": "Part of the tab API; `sec` is unused. Things not under a key are edited alone."
+  },
+  "var _spread_t": {
+   "hash": "ca58d54a4b83",
+   "role": "The countdown (seconds) before an edit spreads to every thing of its kind; below 0, nothing pending.",
+   "change": "Set by `edited`, run down in `_process` in real time."
+  },
+  "func apply_everywhere": {
+   "hash": "867d019de11b",
+   "role": "Puts the selection's kind's edits on every other thing of that kind in the game, and counts them.",
+   "how": "Walks the whole game tree, works out each node's key (meta, scene file or script path) and applies LiveEdits to those matching.",
+   "why": "One edit should change every crate or every guard, not just the picked one.",
+   "change": "The key rules must match LiveEdits.anchor_of; a walk of the whole tree is fine a few times a second, not every frame."
+  },
+  "func open_tool": {
+   "hash": "0ae93e3dbe0e",
+   "role": "Opens a Talos tool (mesh, anim, fx) in a window over the running game, with the caller's buttons above it.",
+   "how": "Instantiates the tool's scene embedded, adds a bar of buttons calling back with the tool, a Close that asks about unsaved work, and returns the tool (for \"mesh\", Morpheas's ECurves editor).",
+   "why": "Reuses the full editors instead of building small ones for the Live Editor.",
+   "change": "Scene paths come from TalosNav.SCENES / ALIASES; the tool must accept `embedded`."
+  },
+  "func save": {
+   "hash": "11fa9593f911",
+   "role": "Saves every live edit into the game or the chosen mod.",
+   "how": "Lets the tab save its own data first, then LiveEdits.save; reports success or asks for a mod.",
+   "why": "Saved edits are put back each time such a thing is made.",
+   "change": "Ctrl+S calls it too."
+  },
+  "func camera": {
+   "hash": "d3c0ac19b312",
+   "role": "The camera the game is seen through.",
+   "how": "The viewport's current 3D camera.",
+   "why": "Picking and tabs need it to turn the mouse into rays.",
+   "change": "Part of the tab API."
+  },
+  "func pick_ray": {
+   "hash": "2e6a589baec3",
+   "role": "The ray under a screen point: origin and direction.",
+   "how": "Projects through the camera; a harmless default without one.",
+   "why": "Tabs use it to pick inside a thing (faces, bones).",
+   "change": "Takes a viewport position (the mouse event's)."
+  },
+  "func _input": {
+   "hash": "286d0d1458c1",
+   "role": "The editor's keys and world clicks: F10 / Esc close, Ctrl+S saves, F1 opens the docs; a left click in the world picks.",
+   "how": "Ignores clicks on the panel, in dialogs and on other UI; lets the tab handle the click first (`pick_in_world`), else picks and selects.",
+   "why": "Clicks in the world would otherwise also go to the game (shooting, steering).",
+   "change": "Esc is left to a focused text field (`_has_dialog`)."
+  },
+  "func _has_dialog": {
+   "hash": "7d6c5617abc8",
+   "role": "Tells whether a text field has the keyboard.",
+   "how": "Checks the focus owner's class.",
+   "why": "Typing into a field shouldn't close the editor on Esc or pick the world.",
+   "change": "Named for dialogs but checks only text focus."
+  },
+  "func _over_gui": {
+   "hash": "a26cca4ba5a7",
+   "role": "Tells whether a click lands on a real control (a dialog, its backdrop, a HUD button) rather than a full-screen holder.",
+   "how": "Takes the hovered control; full-screen ones count only if they're a ColorRect (a dimming backdrop).",
+   "why": "Many screens are full-screen holders that let clicks through; they mustn't block picking.",
+   "change": "If a new full-screen UI should block picks, make it a ColorRect or give it a non-full size."
+  },
+  "func pick": {
+   "hash": "9620eb7acee9",
+   "role": "What a ray first hits in the game world: the nearest drawn mesh, or null.",
+   "how": "Walks the scene tree skipping hidden and 2D nodes, tests each geometry's box, then its triangles (cached), keeping the nearest hit.",
+   "why": "No colliders are needed, so anything drawn can be picked - flora, rocks, the ground.",
+   "change": "Huge boxes around the camera (sky, sea) are skipped; MultiMeshes are picked by box only."
+  },
+  "func _triangles": {
+   "hash": "0d3732cb1fef",
+   "role": "A mesh's triangles for ray tests, cached.",
+   "how": "Counts vertices and builds a TriangleMesh if under 400,000; caches the result (or null).",
+   "why": "Building one is slow, so each mesh is done once; the cap stops a frame-long freeze on vast meshes.",
+   "change": "The cache holds meshes until the editor closes. Counting copies each surface's arrays - `surface_get_array_len` would be cheaper."
+  },
+  "func select": {
+   "hash": "ca6dd05a3416",
+   "role": "Picks a node: outlines it, works out its kind and shows the tabs that can edit it.",
+   "how": "Gets anchor and key from LiveEdits.anchor_of, fills the title, kind and parts list, adds a button for each tab whose `handles` accepts it, and shows the last-used tab if possible.",
+   "why": "Keeping the same tab across picks makes editing many things quick.",
+   "change": "Tabs decide for themselves what they handle; part of the tab API."
+  },
+  "func show_tab": {
+   "hash": "c3f92dc04427",
+   "role": "Shows one tab for the selection.",
+   "how": "Unbinds the old tab, presses its button, makes a fresh instance of the tab script and binds it to the editor.",
+   "why": "A fresh tab per pick means no stale state from the last selection.",
+   "change": "Tabs must clean up in `unbind`."
+  },
+  "func tab": {
+   "hash": "7a26407203e8",
+   "role": "The tab showing now, or null.",
+   "how": "Returns `_tab`.",
+   "why": "Lets callers (tests, other tabs) reach the live tab.",
+   "change": "Read-only access; switch tabs with `show_tab`."
+  },
+  "func _unbind": {
+   "hash": "531a8de1a3a6",
+   "role": "Removes the showing tab.",
+   "how": "Calls its `unbind` and frees it.",
+   "why": "Tabs hold signals and live state that must be dropped first.",
+   "change": "Called before every pick, tab switch and close."
+  },
+  "func _fill_parts": {
+   "hash": "adb1facab582",
+   "role": "Fills the parts list with the selection's 3D children, up to 60.",
+   "how": "Item metadata is each child's instance id.",
+   "why": "Lets you pick a part that's hard to click.",
+   "change": "The 60 cap keeps the list usable on big scenes."
+  },
+  "func _name_of": {
+   "hash": "661e557982ed",
+   "role": "A readable name for a node: its name, or its class for engine-generated names, plus its model id.",
+   "how": "Replaces names with \"@\" by the class.",
+   "why": "Generated names like \"@MeshInstance3D@42\" mean nothing to a reader.",
+   "change": "Static; tabs use it too."
+  },
+  "func kind_name": {
+   "hash": "f5872008297c",
+   "role": "A key in words: \"every Cosmos Creature\", \"every town: athens port\".",
+   "how": "Script or scene paths become their file name capitalised; \"a/b\" keys become \"a: b\".",
+   "why": "Tells you what an edit will apply to.",
+   "change": "Static; keep in step with LiveEdits' key forms."
+  },
+  "func _process": {
+   "hash": "361195e69c48",
+   "role": "Each frame: notices a vanished selection, runs the tab's live work, spreads pending edits and redraws the box.",
+   "how": "The spread timer runs in real time (divided by the game's speed).",
+   "why": "Things can be destroyed while picked; the tab must be dropped then.",
+   "change": "Keep per-frame work small: the box and a tab's `live_process` run every frame."
+  },
+  "func _draw_box": {
+   "hash": "10ca4b7a45f3",
+   "role": "Draws the selection's box as 12 lines.",
+   "how": "Rebuilds an ImmediateMesh from `_aabb_of` each frame.",
+   "why": "Things move, so the box is redrawn as they go.",
+   "change": "Uses `ACCENT`; for selections with many parts `_aabb_of` walks up to 200 children every frame."
+  },
+  "func _aabb_of": {
+   "hash": "48b273c7fad3",
+   "role": "A node's box in world space: its own drawn box, or its drawn parts' together.",
+   "how": "Merges up to 200 visual children's boxes; a 1 m box at its position if nothing is drawn.",
+   "why": "Picked nodes are often containers without a mesh of their own.",
+   "change": "The 200 cap bounds the per-frame cost."
+  }
+ }
+}

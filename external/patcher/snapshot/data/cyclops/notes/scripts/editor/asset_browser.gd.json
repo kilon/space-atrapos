@@ -1,0 +1,112 @@
+{
+ "file": {
+  "role": "A browser of every asset in the game (from AssetCatalog), grouped by owner (each empire, the Independents, you, monsters, wildlife, the galaxy, the interface) and category, with thumbnail cards and a details pane. Built for the old Library editor; nothing in the current editor creates one (only AssetCatalog's comments mention it), so it is effectively unused.",
+  "principles": "- Three columns built in code: owners' tree with search, a flow of cards, the selected asset's preview and details.\n- All content comes from AssetCatalog - the browser holds no asset lists of its own.\n- It doesn't open anything itself: \"View live\" emits `view_live(room, spot)` for its host to handle.",
+  "change": "- To bring it back, add it to a Talos screen and connect `view_live`; `open(owner, category)` selects a category from code.\n- New categories need an icon in `category_icon`; entries need the AssetCatalog fields (`key`, `title`, `sub`, `info`, `tex`, `swatch`, `room`, `spot`).\n- Keep text at 14 px or more (UI.label clamps smaller sizes up)."
+ },
+ "blocks": {
+  "signal view_live": {
+   "hash": "bc487a084cad",
+   "role": "Asks the host to show the selected asset in a live room.",
+   "how": "Emitted by `_open_live` with the entry's `room` and `spot`.",
+   "why": "Keeps the browser independent of how live views are made.",
+   "change": "No one connects to it now; a host must handle the room names AssetCatalog uses."
+  },
+  "var _tree": {
+   "hash": "dd73a891ce8c",
+   "role": "The panel's widgets (tree, search, cards' grid, preview, labels, the live button) and its state: the selected entry, the entries shown and the cards by key.",
+   "change": "`_cards` is rebuilt by `_show`; `_sel` is read by `selected`."
+  },
+  "func _ready": {
+   "hash": "6f324f0ced3b",
+   "role": "Builds the three-column layout and fills the owners' tree, then shows the first category.",
+   "how": "Creates the controls in code; each owner gets a tree row with its total count and colour dot, each category a child row with its icon; wildlife and galaxy start collapsed.",
+   "why": "Everything comes from AssetCatalog, so new assets appear without touching this layout.",
+   "change": "Column widths are the 320 / 400 minimum sizes. Selecting the first row also fires `item_selected`, so the first category is built twice - harmless but wasteful."
+  },
+  "func category_icon": {
+   "hash": "4142c8b7fc25",
+   "role": "A category's tree icon and tint.",
+   "how": "Terrain-like names get a tinted icon by keyword; others map from a name table to EditorIcons names, \"zoo\" by default; bosses tinted orange.",
+   "why": "Icons make the long tree quicker to scan.",
+   "change": "Add new category names to the table; icon names must exist in EditorIcons."
+  },
+  "func _dot": {
+   "hash": "336b2e0d3c05",
+   "role": "A small soft coloured dot for an owner's tree row.",
+   "how": "Draws a 14 px anti-aliased disc into an image.",
+   "why": "Shows each owner's colour next to its name.",
+   "change": "Made per owner at startup - cheap."
+  },
+  "func _disc_control": {
+   "hash": "6e838fc89284",
+   "role": "A shaded disc standing in for assets that have no picture (planets, suns, nebulae, asteroids).",
+   "how": "A Control that draws a glow, a dark disc and lit highlights in the colour kept in its `color` meta.",
+   "why": "Procedural assets have only a swatch colour; this gives them a card.",
+   "change": "Change the colour through the meta and call `queue_redraw`; alpha 0 draws nothing."
+  },
+  "func _on_tree": {
+   "hash": "89184de6ba9b",
+   "role": "Shows the selected tree row: one category, or all of an owner's.",
+   "how": "Clears the search, gathers the entries and builds a heading with the count.",
+   "why": "The tree is the main way to browse.",
+   "change": "Headings are upper case; counts come from the entries."
+  },
+  "func _show_search": {
+   "hash": "0c797fe83ccd",
+   "role": "Shows every asset matching the search box.",
+   "how": "Case-insensitive match on title, key or owner name over all entries; empty search goes back to the tree's choice.",
+   "why": "Finding one asset among hundreds without knowing its owner.",
+   "change": "Runs on each keystroke over every entry and rebuilds all cards - fine for hundreds, slow for many thousands."
+  },
+  "func _show": {
+   "hash": "06edf894a7a2",
+   "role": "Fills the middle with cards for some entries and selects the first.",
+   "how": "Clears the grid, adds a card per entry, scrolls to the top.",
+   "why": "One path for the tree and the search.",
+   "change": "Every card loads its texture now; for very large lists consider making cards lazily."
+  },
+  "func _card": {
+   "hash": "f468452484b3",
+   "role": "One asset's card: thumbnail (or a disc), title, tooltip; click selects, double-click views live.",
+   "how": "A toggle Button holding a texture or disc and a two-line label.",
+   "why": "A compact visual grid of the assets.",
+   "change": "Card size is 160 x 186. The 13 px label is clamped to 14 by UI.label."
+  },
+  "func select": {
+   "hash": "96f93824a251",
+   "role": "Selects an entry: lights its card and fills the right-hand details.",
+   "how": "Sets each card's pressed state, shows the texture (or a swatch disc), title, subtitle with pixel size, info, file path and the live button's state.",
+   "why": "Lets you see what an asset is and where its file lives.",
+   "change": "An empty dictionary clears the pane. The file line guesses data/sprites/<name>.png for bare texture names."
+  },
+  "func selected": {
+   "hash": "25da3b5fcafd",
+   "role": "The selected entry.",
+   "how": "Returns `_sel`.",
+   "why": "For a host or tests.",
+   "change": "Empty when nothing is selected."
+  },
+  "func _open_live": {
+   "hash": "4ba3fee4870e",
+   "role": "Asks for the selected asset in a live room.",
+   "how": "Emits `view_live` if the entry has a room.",
+   "why": "The button and double-click share it.",
+   "change": "Entries without a room do nothing."
+  },
+  "func open": {
+   "hash": "8c52aedbe8f9",
+   "role": "Selects an owner (and optionally a category) by id and name, from code.",
+   "how": "Walks the tree's rows, expands the owner and selects the match.",
+   "why": "Meant for tests and LiveLink.",
+   "change": "Returns false if not found. Selecting fires `item_selected` too, so the list is built twice."
+  },
+  "func shown": {
+   "hash": "70405ee50752",
+   "role": "The entries currently shown as cards.",
+   "how": "Returns `_cur`.",
+   "why": "For tests.",
+   "change": "Set by `_show`."
+  }
+ }
+}

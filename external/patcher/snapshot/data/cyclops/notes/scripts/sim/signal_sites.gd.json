@@ -1,0 +1,80 @@
+{
+ "file": {
+  "role": "The rules for signal sources: points of interest in every star system (distress calls, wrecks, monsters, anomalies...) - what kinds exist, how a system's set is generated each epoch and how hard each one is. Galaxy.signals_in keeps them; the scanners, the target view and the monster lairs read them.",
+  "principles": "- Deterministic: a system and epoch always give the same signals (seeded by their names).\n- A signal is a plain dictionary, so it saves as is.\n- One level per signal (easy to insane) scales its enemies, hazards and rewards by `mult`.",
+  "change": "- New kinds go in `KINDS`; `generate` gives every kind at least once, so the minimum count must stay at or above the number of kinds.\n- Odds of each level are `LEVEL_ODDS` (percent, summing to 100).\n- Changing `generate`'s random draws changes every system's signals (saves keep found ones)."
+ },
+ "blocks": {
+  "const EPOCH": {
+   "hash": "7920e57056a9",
+   "role": "`EPOCH` is how many seconds of galaxy time a system's set of signals lasts; `KINDS` names each kind with its title, description and colour (\"ring\" is a planet ring's beacon, not a signal).",
+   "change": "A new kind needs its entry here plus code that plays it out. Shorter epochs mean fresher sites but more regeneration in Galaxy."
+  },
+  "func signal_kinds": {
+   "hash": "41168f88ea31",
+   "role": "The kinds signal sources come as: every key of `KINDS` but \"ring\".",
+   "how": "Filters the keys.",
+   "why": "`generate` draws from it; rings are placed by the planets, not as signals.",
+   "change": "Exclude any other non-signal entry you add to `KINDS` here too."
+  },
+  "const COUNT": {
+   "hash": "7867ef7f9de4",
+   "role": "How many signals a system has each epoch (`COUNT`), how far from the star they lie (`RING`, map units) and how far apart they must be (`APART`).",
+   "change": "`COUNT[0]` must not drop below the number of kinds. A wider `RING` with a big `APART` keeps the 40 placement tries succeeding."
+  },
+  "func generate": {
+   "hash": "3cca67aaff83",
+   "role": "Makes a system's signals for one epoch.",
+   "how": "Seeds a generator from the system and epoch, shuffles the kinds so each appears once, tops up with random kinds, then places each at a random spot in the ring, retrying up to 40 times to keep `APART`. Each gets an id, a seed and its level.",
+   "why": "The same seed gives the same signals every time, so nothing but the found and finished ones needs saving.",
+   "change": "Adding fields to a signal is safe; changing the order of random calls reshuffles every system."
+  },
+  "const LEVELS": {
+   "hash": "5df54b16d197",
+   "role": "The four difficulty levels with their name, multiplier and colour, and the odds of each (`LEVEL_ODDS`, percent).",
+   "change": "Keep the odds summing to 100, or the leftover falls to \"moderate\". The multipliers scale enemies, hazards and rewards alike."
+  },
+  "func level": {
+   "hash": "54593724e9eb",
+   "role": "A signal's difficulty level.",
+   "how": "Returns the stored level if valid; else hashes the signal's seed (or id) to a 0-99 roll and walks `LEVEL_ODDS`.",
+   "why": "Hashing rather than storing means signals from old saves without a level get a stable one.",
+   "change": "Changing the hash text or odds changes the level of saved signals that don't store one."
+  },
+  "func level_info": {
+   "hash": "55c88b3b91cf",
+   "role": "A signal's level entry (name, multiplier, colour).",
+   "how": "Looks up `level` in `LEVELS`.",
+   "why": "The target view, monsters and lairs read the name and multiplier from here.",
+   "change": "Keep `LEVELS` entries carrying `name`, `mult` and `color`."
+  },
+  "func mult": {
+   "hash": "2b32cfe8a09c",
+   "role": "The level's multiplier for hull, shields, damage and rewards.",
+   "how": "Reads `mult` from `level_info`.",
+   "why": "One number to scale everything about a site.",
+   "change": "Callers today read `level_info` directly; keep the two in step."
+  },
+  "func title": {
+   "hash": "dcf29b5d11a9",
+   "role": "A signal's display title, e.g. \"Unknown bio-signature (Hard)\".",
+   "how": "Joins the kind's name and the level's name.",
+   "why": "The scanner lists signals by it.",
+   "change": "Unknown kinds fall back to the wreck's name via `info`."
+  },
+  "func info": {
+   "hash": "8d2817c74479",
+   "role": "A kind's entry from `KINDS`.",
+   "how": "Looks it up, falling back to \"wreck\".",
+   "why": "The fallback means a save with a removed kind still shows something.",
+   "change": "Keep the fallback kind in `KINDS`."
+  },
+  "func pos": {
+   "hash": "16dba8b95a49",
+   "role": "A signal's position in the system as a Vector2.",
+   "how": "Reads the saved `[x, y]` pair.",
+   "why": "Signals are stored as plain arrays so they save as JSON.",
+   "change": "Keep `pos` a two-number array in `generate`."
+  }
+ }
+}

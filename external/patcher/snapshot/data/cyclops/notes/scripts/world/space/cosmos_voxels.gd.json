@@ -1,0 +1,89 @@
+{
+ "file": {
+  "role": "A planet's dug ground as voxels: where you dig (or a cave is carved) the heightfield can't show pits, tunnels or overhangs, so this node meshes chunks of the ground round each carve from PlanetShape's density. CosmosPlanet makes it on the first dig (`redig`), calls `update` on its LOD visits and waits on `ready_at` before hiding the old ground there; the mesher itself is VoxelsLook (editable in Morpheas).",
+  "principles": "- Only round carves: elsewhere the heightfield draws the ground, and the two meet at the carves' rims.\n- Every chunk is meshed on a worker, at most `AT_ONCE` at a time, nearest the camera first; the main thread only adds the finished mesh.\n- A chunk is a cube on a grid fixed to the planet, keyed by Vector3i, rebuilt when a carve touches it (`dirty`).",
+  "change": "- Sizes and resolution are VoxelsLook's (`CHUNK`, `VOXEL`, `N`, `RIM`); change them there.\n- Reach: `NEAR` (carves meshed), `KEEP` (chunks kept), `DEEP_SEEN` (caves' draw distance).\n- Run `fps_test.py 3d` after changing `AT_ONCE` or sizes; test_cosmos waits on `building`."
+ },
+ "blocks": {
+  "const CHUNK": {
+   "hash": "94cbc97c4b36",
+   "role": "The voxel grid's sizes (VoxelsLook's), how near carves are meshed (`NEAR`) and chunks kept (`KEEP`), how many build at once, how far a cave chunk is drawn, and the rim width.",
+   "change": "Keep `KEEP` above `NEAR` or chunks are dropped as soon as made. Raising `AT_ONCE` uses more workers and finishes sooner, but competes with the planet's own builds."
+  },
+  "var planet": {
+   "hash": "1f6351c1092d",
+   "role": "The owning planet, the chunks (mesh instance, worker task, its result, dirty flag), the build queue, the count building, and where `update` last looked.",
+   "change": "Edit `chunks` only on the main thread; workers write only into their chunk's `out` array."
+  },
+  "func _ready": {
+   "hash": "041a1cd4b461",
+   "role": "Names the node \"Voxels\".",
+   "how": "Sets `name`.",
+   "why": "Makes it easy to find in the tree and the live inspector.",
+   "change": "Nothing else is set up here; `planet` is assigned by CosmosPlanet."
+  },
+  "func _exit_tree": {
+   "hash": "72eeda097631",
+   "role": "Waits for every chunk still building before the node goes.",
+   "how": "`wait_for_task_completion` on each live task.",
+   "why": "A worker still writing into a freed node's data would crash; the project's rule is every worker task waited for.",
+   "change": "Keep this whenever tasks are added elsewhere."
+  },
+  "func carve": {
+   "hash": "635a25fd2eca",
+   "role": "A new carve: every chunk it touches is (re)built.",
+   "how": "Works out the chunk range covering the carve plus a metre and wants each, marked again.",
+   "why": "Chunks already drawn must be remeshed to show the new hole.",
+   "change": "Called by CosmosPlanet.redig; `carve_chunks` is the same without forcing a rebuild."
+  },
+  "func _want": {
+   "hash": "8c52b78516d9",
+   "role": "Asks for a chunk: new ones are created and queued; with `again`, existing clean ones are marked dirty and queued.",
+   "how": "A dictionary entry plus a queue append, never twice for the same pending chunk.",
+   "why": "Guards against queuing a chunk many times when several carves touch it.",
+   "change": "A chunk mid-build that gets dirty is re-queued when its build finishes (`_process`)."
+  },
+  "func update": {
+   "hash": "900233423c55",
+   "role": "On the planet's LOD visits: wants chunks for carves near you and drops far ones.",
+   "how": "Skips unless you've moved 25 m; asks PlanetShape for carves within `NEAR`; frees idle chunks beyond `KEEP`.",
+   "why": "Keeps memory and node count bounded as you walk across a dug world.",
+   "change": "Chunks with a running task are never dropped here (the task must be waited for first)."
+  },
+  "func ready_at": {
+   "hash": "d4361e66aaf5",
+   "role": "Whether every chunk round a carve is built, so the planet can stop drawing the old ground there.",
+   "how": "Checks each chunk in range has no running task and isn't dirty.",
+   "why": "Without it the sky would show through the hole until the new ground arrives.",
+   "change": "CosmosPlanet.cuts_settle also gives up after 2 s, so a slow chunk can't hold it forever."
+  },
+  "func carve_chunks": {
+   "hash": "878c33307964",
+   "role": "Wants the chunks round a known carve without forcing rebuilds.",
+   "how": "Same range as `carve`, with `again` false.",
+   "why": "Coming back near old digs only builds chunks that aren't there.",
+   "change": "Called by `update`."
+  },
+  "func _process": {
+   "hash": "9d23bc9d4661",
+   "role": "Each frame: takes in finished chunks and starts new builds.",
+   "how": "Turns completed results into a MeshInstance3D with the planet's terrain material (deep cave chunks get a short draw range; `patch_info` tells the shader its centre), re-queues dirty ones, lets the planet settle its cuts, then starts the nearest queued chunks, dropping those no carve reaches.",
+   "why": "Meshing on workers and only adding nodes here keeps each frame light.",
+   "change": "Capture plain values for the worker lambda (`shape`, `o`, `pk`), never the node. Sorting the queue each frame is fine while it's short."
+  },
+  "func building": {
+   "hash": "3e01f8ed4cc0",
+   "role": "Whether chunks are still being made (tests wait on it).",
+   "how": "Busy count or a non-empty queue.",
+   "why": "Tests need to know when dug ground is complete.",
+   "change": "Keep it true while anything is queued."
+  },
+  "func mesh_chunk": {
+   "hash": "1dc722968b9e",
+   "role": "(Worker) Meshes one chunk - a thin wrapper over VoxelsLook.mesh_chunk.",
+   "how": "Passes the shape, the chunk's origin and the nearby digs.",
+   "why": "The look lives in VoxelsLook so Morpheas can edit it; this keeps the game's call site stable.",
+   "change": "Runs on a worker: no scene-tree access in the mesher."
+  }
+ }
+}

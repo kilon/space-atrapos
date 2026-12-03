@@ -1,0 +1,164 @@
+{
+ "file": {
+  "role": "Lets a look's code build ECurve objects: it draws curves in ECurves' own format and turns them into solids (extrude, revolve, loft, pipe, sweep, fill) with ECurves' own builders (ct_solids.gd), so the game's mesh and the editor's are the same. Each part carries its recipe as meta, so Morpheas can make it live and editable; your curve edits are kept per asset and replayed on every build.",
+  "principles": "- Plain data in, a mesh out, on any thread; meshes are cached by recipe and shared.\n- Never ask the renderer from a worker: mesh data is kept on the mesh as meta (`arrays_of`, `of_arrays`).\n- Your edits are separate from the generator: stored as changed curve points by \"<part>/<curve>\" in the asset's recipe layers, applied in `recipe`.\n- Every worker task it starts is tracked and waited for (`wait_all` at exit).",
+  "change": "- A new solid kind: add it to the `match` in `mesh_of` (using a CTS builder) and describe it in `part`'s comment.\n- Anything that changes a mesh must be in `mesh_of`'s cache key, or stale meshes are reused.\n- Finish functions (opts.finish) must read data with `arrays_of`, never `surface_get_arrays`.\n- In the game today only Morpheas (morpheas_model.gd) and ECurves' files call it; tests/test_morpheas.gd covers it."
+ },
+ "blocks": {
+  "const CTS": {
+   "hash": "d61e1383fd04",
+   "role": "The ECurves solid builders (ct_solids.gd) it calls, and `META`: the meta name a part's recipe is stored under.",
+   "change": "`META` (\"ecurve\") is read by ECurves, Morpheas and model files; renaming it breaks saved models."
+  },
+  "var _cache": {
+   "hash": "20b97a006881",
+   "role": "Shared state behind one Mutex: built meshes by recipe hash, and the edits per asset with which assets' edits have been read.",
+   "change": "Touch only with `_lock` held; `set_edits` and `reload` clear the cache so new edits show."
+  },
+  "func circle": {
+   "hash": "e65f35c80f25",
+   "role": "A circle curve: centre, radius, the normal of its plane, and how many points round it.",
+   "how": "Stored as ECurves stores circles: centre plus one point on the rim.",
+   "why": "The same data ECurves edits, so a generator's circle can be dragged in Morpheas.",
+   "change": "Lower `steps` for thin tubes (fewer triangles); 64 matches ECurves' own."
+  },
+  "func outline": {
+   "hash": "899b438e0a02",
+   "role": "A closed straight-sided outline through given points, in a plane.",
+   "how": "A closed `line` curve with its plane's normal.",
+   "why": "The basic profile for extrusions and fills.",
+   "change": "Points must lie in the plane with normal `n`."
+  },
+  "func rect": {
+   "hash": "16706919ae07",
+   "role": "A rectangle w by h centred on a point, in a plane.",
+   "how": "Builds two axes across the normal and passes four corners to `outline`.",
+   "why": "The commonest profile, written in one call.",
+   "change": "The in-plane axes are picked from the normal, so the rectangle's turn depends on `n`."
+  },
+  "func part": {
+   "hash": "4201aaf4a754",
+   "role": "Makes one solid as a MeshInstance3D: a named part of `kind` from `curves`, with the recipe on it as meta.",
+   "how": "Builds the recipe (with your edits), gets its cached mesh, and sets material and transform from `opts`.",
+   "why": "In the game it's just a mesh; in Morpheas the recipe lets ECurves make it editable.",
+   "change": "Part and curve names form the edit keys (\"<part>/<curve>\"): renaming either drops the user's edits to it."
+  },
+  "func recipe": {
+   "hash": "8d97263bc86f",
+   "role": "A part's recipe without the node, with your edits applied to its curves.",
+   "how": "Copies each curve, keeps the generator's points as `orig`, and swaps in edited points by key.",
+   "why": "`orig` lets the editor tell what you changed from what the code made.",
+   "change": "New opts that affect the mesh must be stored here and used in `mesh_of`'s key."
+  },
+  "func lean": {
+   "hash": "b798f633c0a8",
+   "role": "The recipe as a model file keeps it (glTF extras): kind, value, segments, axis and finish, without curves.",
+   "how": "Turns vectors and finish args into text with `var_to_str`.",
+   "why": "The model file holds the curves itself; this keeps only how to build from them.",
+   "change": "Keep in step with `unlean`; the asset id isn't kept."
+  },
+  "func unlean": {
+   "hash": "dabf19e2b1f8",
+   "role": "Reads a recipe back from a model file's extras (curves supplied later).",
+   "how": "Parses axis and finish with `str_to_var` and fills defaults.",
+   "why": "Lets ECurves rebuild a saved solid the same way.",
+   "change": "Mirror of `lean`."
+  },
+  "func rebuild": {
+   "hash": "8d81aa6fe386",
+   "role": "Remakes a part's mesh from its curves as they are now (after an edit in ECurves).",
+   "how": "Copies the recipe with new curves and calls `mesh_of`.",
+   "why": "Edits show at once, with the same finish as the game.",
+   "change": "Curves must be in the recipe's order (a sweep's profile then path)."
+  },
+  "func warm": {
+   "hash": "6555d57011f3",
+   "role": "Builds a generator's solids' meshes into the cache ahead of its first build.",
+   "how": "Runs `mesh_of(recipe(...))` for each [name, kind, curves, value, opts].",
+   "why": "The first real build then finds every mesh ready.",
+   "change": "Call it on a worker through `start_warm`, never on the main thread for big sets."
+  },
+  "var _tasks": {
+   "hash": "fd4dbbbdd88f",
+   "role": "The warm-up tasks still running.",
+   "change": "Added by `start_warm`, removed by `wait` / `wait_all` under `_lock`."
+  },
+  "func start_warm": {
+   "hash": "e6d527bf979d",
+   "role": "Runs `warm` on a worker and tracks its task.",
+   "how": "Adds a WorkerThreadPool task and records its id.",
+   "why": "A task never waited for aborts Godot on quit; tracking lets Settings wait at exit.",
+   "change": "Returns the id; a look waits on it (`wait`) before its first build."
+  },
+  "func wait_all": {
+   "hash": "b80283895661",
+   "role": "Waits for every warm-up (Settings at quit).",
+   "how": "Takes the list under the lock, then waits outside it.",
+   "why": "Waiting outside the lock lets the tasks themselves use `_lock`.",
+   "change": "Keep the wait outside the lock or it can deadlock."
+  },
+  "func wait": {
+   "hash": "a168cfdf70e9",
+   "role": "Waits for one warm-up, if still tracked.",
+   "how": "Removes the id under the lock and waits only if it was there.",
+   "why": "A task may be waited for only once.",
+   "change": "Use this, not WorkerThreadPool directly, for ids from `start_warm`."
+  },
+  "func mesh_of": {
+   "hash": "2a294b82cc91",
+   "role": "The mesh a recipe makes, from ECurves' builders, cached.",
+   "how": "Hashes kind, curve data, value, segments, axis, both and finish; on a miss builds with the matching CTS function, runs the finish script if any, and stores it (clearing the cache past 512).",
+   "why": "Same recipe, same mesh: parts are shared and rebuilds are instant.",
+   "change": "Two threads may build the same miss at once (only wasted work). A finish with `curves_in` gets the curves as `_curves`. Pipes always have 16 sides."
+  },
+  "func arrays_of": {
+   "hash": "11124306202c",
+   "role": "A mesh's surface data, safely on any thread.",
+   "how": "Uses the `arrays` meta builders keep; on the main thread falls back to `surface_get_arrays`; off it, errors.",
+   "why": "`surface_get_arrays` on a worker waits for the renderer, and a main thread waiting for that worker would deadlock.",
+   "change": "Any mesh made for workers should go through `of_arrays` so the meta exists."
+  },
+  "func of_arrays": {
+   "hash": "823747cda3f2",
+   "role": "Makes a mesh from surface arrays and keeps the arrays on it.",
+   "how": "Adds one triangle surface and sets the `arrays` meta.",
+   "why": "So `arrays_of` can read it back anywhere.",
+   "change": "`flags` must match the arrays (compression, custom formats)."
+  },
+  "func edits": {
+   "hash": "8bac3c569932",
+   "role": "An asset's curve edits, read once from its recipe layers.",
+   "how": "Collects each layer's `curves` record (points by \"<part>/<curve>\") from Recipes.layers_for, then caches.",
+   "why": "Read once per asset, then served from memory to every build on any thread.",
+   "change": "Call `reload` after recipes change on disk."
+  },
+  "func set_edits": {
+   "hash": "bb6a94670881",
+   "role": "Morpheas's way to set an asset's edits as you make them.",
+   "how": "Stores a deep copy, marks it read, clears the mesh cache.",
+   "why": "The next build shows your edits.",
+   "change": "Clearing the whole cache rebuilds every part; fine for editing."
+  },
+  "func reload": {
+   "hash": "0c5d7df5a5ef",
+   "role": "Forgets all edits and meshes so they are read and built again.",
+   "how": "Resets the dictionaries under the lock.",
+   "why": "For when recipes are saved or registered.",
+   "change": "No caller today; call it from wherever recipes change on disk."
+  },
+  "func points_json": {
+   "hash": "5907bc1d7559",
+   "role": "Curve points as a recipe stores them: [[x, y, z]...].",
+   "how": "Unpacks each vector.",
+   "why": "JSON has no vectors.",
+   "change": "Pair with `points_of`."
+  },
+  "func points_of": {
+   "hash": "9b0d03270158",
+   "role": "Points back from a recipe's JSON (or passed through if already packed).",
+   "how": "Builds a PackedVector3Array from triples.",
+   "why": "Edits read from files and from memory take the same path.",
+   "change": "Each entry must have three numbers."
+  }
+ }
+}

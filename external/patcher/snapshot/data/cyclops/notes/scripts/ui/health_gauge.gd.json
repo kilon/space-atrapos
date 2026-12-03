@@ -1,0 +1,73 @@
+{
+ "file": {
+  "role": "The HUD's health gauge: your ship's (or, on foot, the automaton's) outline filled with red liquid as high as its hull, inside a blue shield ring, with an outer ring for fuel or stamina; numbers only in the tooltip. hud.gd makes it; Cosmos switches what it reads between ship and walker.",
+  "principles": "- Reads by callables (`read`, `fuel`, `shape_source`) ten times a second, so it knows nothing about ships or walkers.\n- Shader uniforms change only when a value does; the liquids move in the shaders (gauge_fill, gauge_ring).\n- Sizes are fixed pixels the HUD was laid out around.",
+  "change": "- Point it at something else by swapping the callables and names (see Cosmos._gauge_on_walker).\n- The fuel ring exists only if `fuel` is set before it enters the tree.\n- Sizes: `RING`, `MARGIN`, `FUEL_W`; the HUD's layout must still fit."
+ },
+ "blocks": {
+  "const RING": {
+   "hash": "81aa60d106a7",
+   "role": "The gauge's sizes in pixels (ring diameter, margin, fuel ring width) and its two shaders.",
+   "change": "Changing sizes moves the HUD's layout; the shaders' uniforms (`level`, `inner`, `outer`, `liquid`, `rim`, `seed`, `px`) must keep their names."
+  },
+  "var which": {
+   "hash": "e8eabf5e046b",
+   "role": "The gauge's setup and state: what it shows (`which` is a label only - set by hud and Cosmos, read nowhere here), the reading callables, names and colours for tooltips and the outer ring, the silhouette (setting it refits the shape), its child nodes and the last shown values.",
+   "change": "Set `fuel` before adding the gauge to the tree. `_shown` / `_fuel_shown` start at -1 so the first refresh always writes the shaders."
+  },
+  "func _outer": {
+   "hash": "b4d955f9dc68",
+   "role": "The diameter of the outermost ring.",
+   "how": "The shield ring, plus two fuel widths when there's a fuel ring.",
+   "why": "The control's size and the fuel ring's size both follow from it.",
+   "change": "Depends on `fuel` being set; it is only meaningful from `_ready` on."
+  },
+  "func _ready": {
+   "hash": "fa06a749a28f",
+   "role": "Builds the gauge: the optional fuel ring, the shield ring and the filled outline.",
+   "how": "Sizes itself to the outer ring plus margins, adds ColorRects with ring shaders (the fuel one just outside the shield's) and a TextureRect with the fill shader, each with a random wave seed, then refreshes.",
+   "why": "Built once; afterwards only shader values change, which is cheap.",
+   "change": "Rings only take the mouse for their tooltips; the gauge itself ignores it, so it never blocks the HUD."
+  },
+  "func _fit_shape": {
+   "hash": "38a42b8aa2a2",
+   "role": "Sizes and centres the outline inside the ring and tells the fill shader its pixel size.",
+   "how": "The shape takes 74% of the ring; `px` is a 2.5 px step relative to the silhouette's aspect, for the shader's edge.",
+   "why": "A new silhouette (another ship, the automaton) has a different shape and aspect.",
+   "change": "Called by the silhouette setter; keep the 0.74 in step with the ring's inner edge."
+  },
+  "func _process": {
+   "hash": "ec445a81d6fe",
+   "role": "Refreshes ten times a second.",
+   "how": "A countdown timer of 0.1 s.",
+   "why": "Health changes are slow to the eye; polling every frame would waste time.",
+   "change": "Paced by time, not frames; call `refresh` for an instant update."
+  },
+  "func refresh": {
+   "hash": "88ea7bc61a7f",
+   "role": "Refreshes now, for callers that just changed something.",
+   "how": "Calls `_refresh`.",
+   "why": "Public entry point, so the timer stays private.",
+   "change": "Keep it as a thin wrapper."
+  },
+  "func _refresh": {
+   "hash": "ff5d4a733d08",
+   "role": "Reads the values and updates the liquids and tooltips when anything changed.",
+   "how": "Picks up a new silhouette, reads hull and shields as fractions (no shields reads as empty), writes `level` uniforms only on change; does the same for fuel, turning the rim red below the jump reserve.",
+   "why": "Writing uniforms only on change keeps the material untouched most frames.",
+   "change": "`read` must return [hull, max, shields, max]; `fuel` [value, max, low threshold]."
+  },
+  "var _fuel_f": {
+   "hash": "426fcd40cdff",
+   "role": "The last fuel reading, kept for the tooltip.",
+   "change": "Written by `_refresh` when the fuel ring updates; `_retip` reads it."
+  },
+  "func _retip": {
+   "hash": "12b2fbb079c2",
+   "role": "Writes the numbers into the rings' tooltips.",
+   "how": "Hull, shields and (with a fuel ring) fuel as value / max, with a low-fuel note, then a line saying what each ring is.",
+   "why": "The gauge draws no numbers, so the tooltip is where exact values live.",
+   "change": "Uses the gauge's own `tooltip_text` as the second line when set; names come from `hull_name`, `shield_name`, `fuel_name`."
+  }
+ }
+}

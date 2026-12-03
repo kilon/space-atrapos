@@ -1,0 +1,152 @@
+{
+ "file": {
+  "role": "The station's commodity market page (Station menu > MARKET): a table of the goods by category with prices, the galactic average, supply and demand, and a detail panel to buy, sell and find where a good sells best. The station menu builds it with `setup` and passes keys to `handle_key`.",
+  "principles": "- Rebuilt whole after every change (`menu.refresh()`); the selection, quantity and category are static so they survive the rebuild.\n- Prices come from TradeRoutes' table (Galaxy's price cache); trading goes through Galaxy.player_buy / player_sell, then `TradeRoutes.invalidate()`.\n- Keys come from Keybinds actions, so the page works with keyboard, pad and rebinding; row buttons don't take focus.",
+  "change": "- Columns: `COLS` (header text and width) and the matching `_cell`/`_bars` calls in `_row` must stay in the same order.\n- Sizes scale with the menu text scale `_k`; keep text 14 px or more.\n- See it at any station's MARKET tab; trade rules live in Galaxy, not here."
+ },
+ "blocks": {
+  "const GREEN": {
+   "hash": "f3311b1b7c76",
+   "role": "The colours for prices above/below average, and `COLS`, the table's columns with their widths at text scale 1.",
+   "change": "A new column needs an entry here and a cell in `_row` in the same place."
+  },
+  "var selected": {
+   "hash": "55d338bee788",
+   "role": "The page's state: the selected good, the quantity and the category tab (static, kept across rebuilds), plus the station menu, the player's data, the station id, the row buttons and the text scale.",
+   "change": "Keep `selected`, `qty` and `category` static, or every trade resets the page."
+  },
+  "func setup": {
+   "hash": "4eab7c3e4239",
+   "role": "Builds the page for the station menu: the table on the left, the detail on the right.",
+   "how": "Reads the menu's data and station, clamps the category, makes sure the selected good is one sold here, then adds both halves.",
+   "why": "The selection might point to a good this station doesn't trade after moving between stations.",
+   "change": "When no good of the category is stocked it falls back to the first commodity, which may not be stocked either (see `_detail`)."
+  },
+  "func _goods": {
+   "hash": "e026d62ea51f",
+   "role": "The goods of the shown category that this station trades.",
+   "how": "Filters the category's list by the station's stock keys.",
+   "why": "Rows, key navigation and the selection all use the same list.",
+   "change": "Categories come from TradeRoutes.CATEGORIES."
+  },
+  "func _table": {
+   "hash": "d762d333236c",
+   "role": "The left half: category tabs, the header and a row per good.",
+   "how": "Tabs (with counts of goods here) switch `category` and refresh; then a header and one `_row` each, or a note when nothing is traded.",
+   "why": "Tabs keep the table short enough to fit on screen.",
+   "change": "Tabs come from the station menu's `_sub_tabs` so all its pages look alike."
+  },
+  "func _header": {
+   "hash": "1e9eb3877346",
+   "role": "The column titles above the table.",
+   "how": "A title per `COLS` entry at its width, aligned like the cells below.",
+   "why": "Widths from `COLS` keep titles over their columns.",
+   "change": "The 46 px left pad matches the row's icon; change both together."
+  },
+  "func _row": {
+   "hash": "488e8a5d879d",
+   "role": "One good's row: icon, name, sell, buy, average and difference, supply and demand bars, your cargo.",
+   "how": "A flat button holding an HBox of cells; clicking selects. The selected row uses inked text. Buy shows \"-\" when out of stock.",
+   "why": "The button gives hover and click; cells ignore the mouse so the button gets it.",
+   "change": "Cells must follow `COLS` order. The percentage compares this station's sell price with the average."
+  },
+  "func _row_box": {
+   "hash": "bef0c5f84f4f",
+   "role": "A row's background: lit when selected, faint on hover, a hairline otherwise.",
+   "how": "NeonTheme's lit box or a flat box with a bottom border.",
+   "why": "Rows read as a table, with the selection clear.",
+   "change": "Style via NeonTheme to keep one look."
+  },
+  "func _cell": {
+   "hash": "fe8f5e6c3b76",
+   "role": "A fixed-width text cell of a row.",
+   "how": "A label at the column width times the text scale.",
+   "why": "Same widths as the header keep columns aligned.",
+   "change": "Width comes from `COLS`."
+  },
+  "func _bars": {
+   "hash": "eb3b02fcd6b2",
+   "role": "Three rising bars showing supply or demand, with the stock count for supply.",
+   "how": "Drawn in a `draw` callback: `n` of the bars lit; the count beside them.",
+   "why": "Drawing is cheaper and tidier than many small controls per row.",
+   "change": "`count` < 0 hides the number (demand)."
+  },
+  "func _short_tag": {
+   "hash": "5f4fda5211c8",
+   "role": "\"MADE HERE\" beside goods the station's economy produces.",
+   "how": "Asks Galaxy.makes.",
+   "why": "The core trading hint: buy where it's made.",
+   "change": "Pairs with `_tag`'s longer text."
+  },
+  "func _tag": {
+   "hash": "c4a6862cecbf",
+   "role": "The row tooltip's line on whether the good is made, used or neither here.",
+   "how": "Galaxy.makes / Galaxy.uses on the station's economy.",
+   "why": "Explains the price without a manual.",
+   "change": "Wording only."
+  },
+  "func _detail": {
+   "hash": "bed123663c50",
+   "role": "The right half: the selected good's prices, the quantity and Buy/Sell, and the best stations to sell it within two jumps.",
+   "how": "Works out the most you can buy (stock, hold room, credits), builds the quantity row and the buttons, then lists TradeRoutes.best_sellers with profit and a plot-route button.",
+   "why": "Everything for one decision in one place: how many, at what price, and where to take it.",
+   "change": "Reads `TradeRoutes.table()[sid][c]` - the good must be one this station trades, or it fails."
+  },
+  "func _small": {
+   "hash": "de00238bf03f",
+   "role": "A small square button for the quantity row (−, +, MAX).",
+   "how": "A UI button without focus, with a tooltip.",
+   "why": "No focus, so keys stay with the page's own handling.",
+   "change": "Sizes scale with `_k`."
+  },
+  "func _select": {
+   "hash": "f2ecea59d6c0",
+   "role": "Selects a good and rebuilds the page.",
+   "how": "Sets `selected` and refreshes the menu.",
+   "why": "The detail panel depends on it.",
+   "change": "Skips when already selected, saving a rebuild."
+  },
+  "func _set_qty": {
+   "hash": "6b0298e2e502",
+   "role": "Sets the quantity (1-999) and rebuilds.",
+   "how": "Clamps and refreshes.",
+   "why": "The buttons' labels show the quantity.",
+   "change": "Change the bounds here."
+  },
+  "func _buy": {
+   "hash": "ab8e9d8abd0e",
+   "role": "Buys the quantity of the selected good.",
+   "how": "Galaxy.player_buy does the trade (fewer if stock, money or room run out); then routes are invalidated and a log line posted.",
+   "why": "Prices move with each unit, so routes must be worked out again.",
+   "change": "Trade rules are in Galaxy; this only reports."
+  },
+  "func _sell": {
+   "hash": "10501e8087c0",
+   "role": "Sells up to the quantity of the selected good you carry.",
+   "how": "Galaxy.player_sell, then invalidate routes and log the earnings.",
+   "why": "Selling lowers the price here; routes must refresh.",
+   "change": "Trade rules are in Galaxy."
+  },
+  "func _plot": {
+   "hash": "0121b68d875f",
+   "role": "Plots a route to another system for selling there.",
+   "how": "Sets Galaxy.route from the current system and logs it.",
+   "why": "The HUD then points the way after undocking.",
+   "change": "Same route the galaxy map would plot."
+  },
+  "func handle_key": {
+   "hash": "0862788e2b3b",
+   "role": "The page's keys, passed on by the station menu: up/down pick a good, left/right the quantity, accept buys, secondary sells.",
+   "how": "Tests Keybinds actions in turn; returns true when it used the event.",
+   "why": "Rebindable and pad-friendly; Shift gives steps of 10 (`pressed_loose` ignores the modifier).",
+   "change": "Unused events fall back to the station menu, so don't return true for others."
+  },
+  "func _step": {
+   "hash": "1324ed761650",
+   "role": "Moves the selection up or down the list, wrapping.",
+   "how": "Finds the current good in `_goods` and steps with `wrapi`.",
+   "why": "Same order as the rows shown.",
+   "change": "Follows `_goods`."
+  }
+ }
+}

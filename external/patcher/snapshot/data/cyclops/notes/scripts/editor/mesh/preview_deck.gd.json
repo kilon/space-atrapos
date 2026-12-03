@@ -1,0 +1,101 @@
+{
+ "file": {
+  "role": "Makes a model previewed in the game (ModelPreview, Morpheas's Preview in game) walkable: a deck for the walker, read off the model's own triangles - floors to stand on, walls in the way, ceilings overhead - so an interior being edited can be walked through as your automaton. A child of the model's copy; the walker and camera use it as they use a ship's interior.",
+  "principles": "- The deck interface the walker expects (`floor_y`, `ceiling_y`, `confine`, `floorless`, `on_ramp`) answered by ray casts against the model's TriangleMeshes - no colliders built.\n- Everything in the deck's own space (the copy's); see-through parts (a ghost hull) are skipped.\n- Walls are tested at knee and chest height along each move, sliding along a wall by trying each axis alone.",
+  "change": "- Body sizes: `STEP`, `KNEE`, `CHEST`; the wall margin comes from the walker.\n- Keep the interface in step with ship interiors and CosmosWalker (which call these by name).\n- Test: tests/test_morpheas.gd (test_preview_deck_walks_an_interior), or Preview in game from Morpheas."
+ },
+ "blocks": {
+  "const STEP": {
+   "hash": "51993dd34c9f",
+   "role": "Body heights: `STEP` the step up taken without a jump, `KNEE` the height under which things are stepped over, `CHEST` the second wall test height.",
+   "change": "Raising `STEP` lets you climb taller ledges; keep `KNEE` below it so a step isn't also a wall."
+  },
+  "var _meshes": {
+   "hash": "d48ab9c1c03a",
+   "role": "The model's surfaces as [TriangleMesh, its part's frame in deck space], and where you were last (for wall tests along a move).",
+   "change": "Filled once in `setup`; a model changed after that needs a new deck."
+  },
+  "func setup": {
+   "hash": "5b306f59d568",
+   "role": "Gathers the previewed model's triangles into the deck.",
+   "how": "Every visible MeshInstance3D in the copy, not marked `see_through`, gives a TriangleMesh and its transform relative to the copy; the deck joins the camera's solids.",
+   "why": "A ghost hull drawn round an interior must not be a wall.",
+   "change": "Mark any part that shouldn't be solid with the `see_through` meta. `cam_reach` 400 m covers big models."
+  },
+  "func ray": {
+   "hash": "1ffbef967cc6",
+   "role": "The nearest surface along a ray in deck space, within a limit, or INF.",
+   "how": "Casts into each part's TriangleMesh in its own space and keeps the closest hit, measured back in deck space.",
+   "why": "Every question - floor, ceiling, wall, camera - is one ray.",
+   "change": "It tests every part each time; a huge model with many parts makes walking cost more per frame."
+  },
+  "func floor_y": {
+   "hash": "7af6ba2341d0",
+   "role": "The floor under you: the highest surface below a step above your feet, or -INF.",
+   "how": "A ray straight down from `STEP` above you.",
+   "why": "Starting a step up lets you walk up steps; a drop below is fallen down.",
+   "change": "-INF means off the deck (out of its door), which the walker treats as floating or as leaving."
+  },
+  "func floorless": {
+   "hash": "d7d6c45746df",
+   "role": "Whether there's no floor under you.",
+   "how": "`floor_y` is -INF.",
+   "why": "The walker asks it to decide weightlessness.",
+   "change": "Keep it the same test as `floor_y`."
+  },
+  "func ceiling_y": {
+   "hash": "192192cc8580",
+   "role": "The ceiling over you.",
+   "how": "A ray up from just above the floor; at least 2 m above the floor, 60 m if none.",
+   "why": "The walker and camera stay under it.",
+   "change": "The 2 m minimum stops a low beam from crushing you; lower it for crawl spaces."
+  },
+  "func confine": {
+   "hash": "ce8a33968e10",
+   "role": "Keeps your move out of the model's walls, a margin `m` from them.",
+   "how": "Tests the level move from your last place; if blocked, tries each axis alone and keeps the longest - so you slide along walls.",
+   "why": "Without sliding, touching a wall at an angle would stop you dead.",
+   "change": "Its memory of your last place is reset when you step back onto the deck; keep that or you'd be pulled back."
+  },
+  "func _clear": {
+   "hash": "529f50751683",
+   "role": "How much of a level move is clear of walls.",
+   "how": "Two rays (knee and chest height above the floor, or your own height when afloat) along the move; the nearest hit less the margin.",
+   "why": "Two heights catch both low walls and overhangs while stepping over anything under the knee.",
+   "change": "Add a third height if thin rails at other heights get missed."
+  },
+  "func on_ramp": {
+   "hash": "b0dadfacef79",
+   "role": "Whether you're on a ramp - never on a preview deck.",
+   "how": "Always false.",
+   "why": "Part of the deck interface the walker calls; previews have no ramp logic.",
+   "change": "Keep the method; the walker expects every deck to have it."
+  },
+  "var _box": {
+   "hash": "17fee16b0da9",
+   "role": "The model's rough bounds, worked out on first need.",
+   "change": "Used to skip the floor test when you're nowhere near the model."
+  },
+  "func _process": {
+   "hash": "99b475f8e969",
+   "role": "Takes you off the deck when you walk out onto a world's ground, and back on when you walk back in over its floor.",
+   "how": "On the deck and floorless with a world below: hands you to the world. Off it, on a world and inside the model's bounds, with a floor at your height: puts you back on the deck.",
+   "why": "A preview stands on a planet in the game; you should be able to walk out and in like a docked ship.",
+   "change": "Reads the scene's `walker` and `planet_below` by name; keep those in step with Cosmos."
+  },
+  "func _bounds": {
+   "hash": "2219b5eb9b4a",
+   "role": "The model's rough bounds in deck space.",
+   "how": "Expands a box over a sample of each mesh's faces (about 600 per part).",
+   "why": "A cheap test before ray casting; the sample keeps it quick on big meshes.",
+   "change": "Sampling can miss far corners; `_process` grows the box by 0.5 m to cover that."
+  },
+  "func cam_hit": {
+   "hash": "32b4a49aaff5",
+   "role": "The camera's ray stopped short of the model's walls.",
+   "how": "Casts the world ray in deck space; returns the distance less 0.25 m (at least 0.2), or INF.",
+   "why": "The camera never clips through the model's walls, as with a station's parts.",
+   "change": "Called through the `cam_solid` group; the 0.25 m keeps the near plane off the wall."
+  }
+ }
+}

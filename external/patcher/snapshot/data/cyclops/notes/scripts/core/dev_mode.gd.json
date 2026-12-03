@@ -1,0 +1,237 @@
+{
+ "file": {
+  "role": "Talos's data editor (class DevMode): pages for the main quest's stages and dialogue, chapter titles, lore, the Minoan citizens' lines, and a browser of every sprite. EditorScreen builds it a piece a frame and wires its signals; it edits QuestData and Planets in place and saves them to data/main_quest.json and data/interactions.json.",
+  "principles": "- Edits apply at once to the live data (QuestData.STAGES, LORE, CHAPTERS, Planets.NPC_LINES); saving only writes them to file.\n- Each page is built once into its own box and kept; a page is rebuilt only when shown after an edit (`_edits` counter), so switching pages is instant.\n- One look with the rest of Talos: TalosNav for the rail and header, UI / EditorIcons for widgets, every field with a tooltip.\n- Leaving with unsaved edits always asks (save / discard / stay).",
+  "change": "- A new page: add its name to `TABS`, a note to `PAGE_NOTES`, its id to TalosNav.DATA_PAGES, a docs id in `_input`'s F1 list and a `_page_*` branch in `_refresh` - all in the same order.\n- A new stage field: add a `_cell` in `_page_dialogue` (writing into `s`) and its tooltip in `FIELD_TIPS`.\n- Anything that changes data must set `dirty`, or leaving won't ask and the edit can be lost.\n- Open it from the title: Talos, then Ctrl+2..6 for the pages."
+ },
+ "blocks": {
+  "signal closed": {
+   "hash": "080d790dd721",
+   "role": "Tells the host what happened: the editor closed, or the user asked for another tool (the bestiary, a scenario, effects, Morpheas's modelling, animation).",
+   "how": "Emitted by `close` and the F-key shortcuts in `_input`.",
+   "why": "DevMode doesn't own the other tools; EditorScreen does and switches to them.",
+   "change": "EditorScreen connects `closed`, `mesh_requested`, `fx_requested` and `anim_requested`; `zoo_requested` and `scenario_requested` have no listener (and nothing emits `scenario_requested`)."
+  },
+  "const TABS": {
+   "hash": "d0b94392bace",
+   "role": "The page titles in order, and the editor's accent colour.",
+   "change": "Keep `TABS` in the same order and length as `PAGE_NOTES`, TalosNav.DATA_PAGES and `_refresh`'s match."
+  },
+  "var dialogue": {
+   "hash": "5193300142fe",
+   "role": "The editor's state: the dialogue box for previews, whether to pause the game, the dirty flag (which bumps `_edits`), the built pages, header and scroll nodes, the current page, stage and lore entry, the kept sprite grid, and whether it paused the game itself.",
+   "change": "Set `dirty = true` after any data change: its setter is what marks built pages stale. `dialogue` is given by EditorScreen; previews are disabled without it."
+  },
+  "func _ready": {
+   "hash": "96f2e8b25a0b",
+   "role": "Starts hidden, full-screen, and running even while the game is paused.",
+   "how": "Hides, fills the parent and sets process mode Always.",
+   "why": "It can open over a paused game and must still take input.",
+   "change": "The UI itself is built later by `_build`, not here, so opening Talos stays smooth."
+  },
+  "func open": {
+   "hash": "9cde3ed295d7",
+   "role": "Shows the editor on the page TalosNav remembers, pausing the game if asked.",
+   "how": "Builds if needed, picks the page, pauses the tree only if it wasn't paused (and remembers that), shows and builds/shows the page.",
+   "why": "Remembering who paused means closing never unpauses a game something else paused.",
+   "change": "EditorScreen calls it after `_build`; keep the order."
+  },
+  "func leave": {
+   "hash": "51ea28f47044",
+   "role": "Leaves the editor (or runs `then`), asking first about unsaved changes.",
+   "how": "With edits, UI.unsaved offers save, discard (reload) or stay; then runs `then` or `close`.",
+   "why": "Data edits live only in memory until saved.",
+   "change": "Every way out must go through this or `guard`."
+  },
+  "func _exit_tree": {
+   "hash": "7efa73366f4d",
+   "role": "Frees the kept sprite grid if it isn't in the tree when the editor goes.",
+   "how": "Frees `_sprites` when it has no parent.",
+   "why": "The grid is detached while other pages show; without this it would leak.",
+   "change": "Any other node kept outside the tree needs the same."
+  },
+  "func guard": {
+   "hash": "57da795d677e",
+   "role": "The unsaved-changes check other code (TalosNav) calls before navigating away.",
+   "how": "Calls `leave` with the next step.",
+   "why": "TalosNav takes a guard callable for every tool.",
+   "change": "Keep its signature: one Callable."
+  },
+  "func _switch": {
+   "hash": "2d4c75ae2933",
+   "role": "Goes to another tool: straight there inside Talos, asking about edits when standalone.",
+   "how": "If TalosNav has a host, calls `to`; else `leave(to)`.",
+   "why": "Inside Talos the page stays as it is (edits kept in memory), so no need to ask.",
+   "change": "Use it for every shortcut that opens another tool."
+  },
+  "func close": {
+   "hash": "4947fa3c528a",
+   "role": "Hides the editor and unpauses the game if it paused it.",
+   "how": "Hides, restores pause, emits `closed`.",
+   "why": "EditorScreen leaves Talos on `closed`.",
+   "change": "Call through `leave` when there may be unsaved edits."
+  },
+  "func _input": {
+   "hash": "3173af960402",
+   "role": "The editor's keys: Esc out, Ctrl+1 Morpheas, Ctrl+2.. pages, Ctrl+S save, Ctrl+R reload, Ctrl+P preview, F1 docs, F3/F4/F6/F7 other tools.",
+   "how": "Esc first stops typing in a field, then leaves via TalosNav. Other keys pick a Callable, mark the event handled and run it.",
+   "why": "Marking it handled before acting matters, because leaving may free this scene.",
+   "change": "A new page gets Ctrl+N automatically from `TABS`; add its docs id to the F1 list. F3 emits `zoo_requested`, which nothing listens to."
+  },
+  "func _build": {
+   "hash": "512f3a35eb73",
+   "role": "Builds the frame: the Talos rail, the header with Save, Reload and docs, and the scrolling body the pages go into.",
+   "how": "Wraps a modal in TalosNav (its rail navigates pages or tools), adds header buttons, a ScrollContainer and the `_body` box.",
+   "why": "Built once, separately from `_ready`, so EditorScreen can spread the work over frames.",
+   "change": "Header buttons that depend on the page go in `_actions` (made per page), not here."
+  },
+  "const PAGE_NOTES": {
+   "hash": "590c68af0754",
+   "role": "One line per page saying what it edits, shown in the status line.",
+   "change": "Same order and length as `TABS`."
+  },
+  "func show_tab": {
+   "hash": "49c3b6e41a09",
+   "role": "Shows a page: rebuilt if never built or stale, else simply shown.",
+   "how": "Updates TalosNav and the title; compares the page's recorded `edits` with `_edits` to decide.",
+   "why": "Rebuilding big pages (the sprites) on every switch would be slow.",
+   "change": "Pages that read data edited elsewhere rely on `_edits` going up; set `dirty` after changes."
+  },
+  "func _refresh": {
+   "hash": "239056c38862",
+   "role": "Rebuilds the current page, keeping its scroll positions.",
+   "how": "Frees the old box and actions (detaching the sprite grid to keep it), makes new ones, calls the page's builder, records it, scales fonts and restores scroll next frame.",
+   "why": "Pages are built from live data each time, which is simpler than updating widgets in place.",
+   "change": "A new page needs a branch in the match. Fonts are scaled once for everything, then per page."
+  },
+  "var _fonts_scaled": {
+   "hash": "1775e7e989bc",
+   "role": "Whether the whole editor's fonts have been scaled once.",
+   "change": "Later pages scale only their own boxes; reset it only if the whole UI is rebuilt."
+  },
+  "func _show_page": {
+   "hash": "1194c12c909c",
+   "role": "Shows one built page's box and header buttons, hiding the others.",
+   "how": "Toggles visibility, restores the page's status and inner scroll, and turns the outer scroll off for list pages.",
+   "why": "Pages with a list on the left (dialogue, lore) scroll only their right side.",
+   "change": "Add a page index to the `[0, 2]` list if it has its own inner scroll."
+  },
+  "func _restore_scroll": {
+   "hash": "3bd875c794f1",
+   "role": "Puts the scroll positions back after a rebuild.",
+   "how": "Sets the outer and inner scroll, deferred so the new layout exists.",
+   "why": "Editing a field rebuilds the page; jumping to the top each time would be unusable.",
+   "change": "Called deferred from `_refresh`."
+  },
+  "func _save": {
+   "hash": "fd4d016c9e21",
+   "role": "Writes the quest and citizens' lines to file.",
+   "how": "QuestData.save and Planets.save_interactions; the status shows both paths or a failure.",
+   "why": "Edits already apply in the session; saving keeps them.",
+   "change": "`dirty` is cleared before saving, so a failed save leaves the editor thinking it's saved."
+  },
+  "func _reload": {
+   "hash": "ce96c93a7c32",
+   "role": "Throws away all unsaved edits and reads the files again.",
+   "how": "Clears `dirty`, bumps `_edits` so every page is stale, reloads both data sources, clamps the stage and rebuilds.",
+   "why": "The editor's undo: there is no other.",
+   "change": "Any new data source edited here needs reloading here and saving in `_save`."
+  },
+  "const FIELD_TIPS": {
+   "hash": "af4beb3659f5",
+   "role": "The tooltip for each stage and lore field, by its label.",
+   "change": "Key by the exact label passed to `_cell` / `_field`. The Chapter tip still says the titles are on the QUEST tab; that page is now CHAPTERS."
+  },
+  "func _field": {
+   "hash": "40f674ef394f",
+   "role": "A label and its control in a row, with the field's tooltip on both.",
+   "how": "Looks up `FIELD_TIPS` (or the chapter-title tip), sets a fixed label width and lets the control fill.",
+   "why": "One place for every field's look and help.",
+   "change": "Text sizes stay at 14+ (the game's minimum)."
+  },
+  "func _line": {
+   "hash": "ac2cd8b468d6",
+   "role": "A one-line text field that writes back on every change and marks the editor dirty.",
+   "how": "Connects `text_changed` to the given setter and to `dirty = true`.",
+   "why": "Edits apply live, so the setter writes straight into the data.",
+   "change": "Setters receive the raw text; validate there."
+  },
+  "func _text": {
+   "hash": "7c1f139218c2",
+   "role": "A multi-line text field that writes back on change.",
+   "how": "A wrapping TextEdit calling the setter and marking dirty.",
+   "why": "Kept for longer texts; the pages now use RichField instead.",
+   "change": "Currently unused."
+  },
+  "func _small": {
+   "hash": "ffab23c081fa",
+   "role": "A small icon button (Up, Down, Delete) that marks the editor dirty before acting.",
+   "how": "Maps the name to an icon and tooltip.",
+   "why": "Every list edit is a data change.",
+   "change": "A new icon needs an entry in the name-to-icon map."
+  },
+  "func _page_dialogue": {
+   "hash": "dac4d3574c9c",
+   "role": "The stages page: a list of stages, the chosen stage's fields, and its dialogue lines with move, delete, add and preview.",
+   "how": "Builds the list and, for the selected stage, a 4-column grid of `_cell`s whose setters parse text (positions, items, enemies, rewards, lore ids) back into the stage dictionary; then one row per dialogue line with a RichField.",
+   "why": "Writers edit the quest as text; parsing keeps the data in its real types.",
+   "change": "Fields appear only if the stage has them (`station`, `pos`, `items`, `spawn`). Enemies are checked against EnemyTypes; unknown ids are dropped."
+  },
+  "func _cell": {
+   "hash": "94705cfc8a8b",
+   "role": "Puts a label/field pair into a grid as two cells.",
+   "how": "Builds the `_field` row, moves its children into the grid, frees the row.",
+   "why": "Reuses `_field`'s tooltips in a two-pairs-per-row layout.",
+   "change": "The grid must have an even number of columns."
+  },
+  "func _set_reward": {
+   "hash": "4ba59072270b",
+   "role": "Writes one reward from text: equipment as an id, drachmas and cores as positive ints.",
+   "how": "Empty or invalid values remove the key.",
+   "why": "Missing keys mean no reward; the quest code reads them that way.",
+   "change": "A new reward type needs a field in `_page_dialogue` and a branch here if it isn't an int."
+  },
+  "func _move": {
+   "hash": "892eb9e2d35a",
+   "role": "Swaps a dialogue line with its neighbour.",
+   "how": "Bounds check, swap, mark dirty, rebuild.",
+   "why": "Dialogue plays top to bottom.",
+   "change": "Works on any Array of lines."
+  },
+  "func _preview": {
+   "hash": "e51a99f1a840",
+   "role": "Plays a stage's dialogue in the game's own dialogue box.",
+   "how": "Hides the editor and plays a copy of the lines, showing the editor again when it ends.",
+   "why": "Lets writers see formatting and pacing as players will.",
+   "change": "Needs `dialogue` set by EditorScreen."
+  },
+  "func _page_quest": {
+   "hash": "9fd9ded8eccb",
+   "role": "The chapters page: one field per chapter title.",
+   "how": "A `_field` per entry of QuestData.CHAPTERS writing back by index.",
+   "why": "Chapter titles show in the Automaton.",
+   "change": "Adding chapters means adding to QuestData; this page lists what's there."
+  },
+  "func _page_lore": {
+   "hash": "c3d0fdeecf12",
+   "role": "The lore page: a list of entries and the chosen one's title and text.",
+   "how": "Lists QuestData.LORE titles, keeps the selected id, and edits title with `_line` and text with a RichField.",
+   "why": "Lore is unlocked by stages (their lore ids), so ids are shown.",
+   "change": "New entries can't be added here; add them in data/main_quest.json."
+  },
+  "func _page_interactions": {
+   "hash": "eaeec94acaf7",
+   "role": "The citizens page: what Minoan citizens say and its translation.",
+   "how": "A row per Planets.NPC_LINES entry with two fields and delete, plus an add button.",
+   "why": "A random line is picked whenever a citizen is clicked.",
+   "change": "Saved by Planets.save_interactions to data/interactions.json."
+  },
+  "func _page_graphics": {
+   "hash": "246dbd1012f1",
+   "role": "The sprites page: every sprite as a thumbnail by group, and a button to reload them.",
+   "how": "Groups ProcArt's bake jobs by prefix and builds a grid of TextureRects with key and size tooltips, built once and kept; reload rebakes and rebuilds.",
+   "why": "About 700 thumbnails are slow to make; keeping them makes revisits instant.",
+   "change": "Sprites come from tools/extract_sprites.py cutting external/images/ into data/sprites. Its section comment still says 'Player'."
+  }
+ }
+}

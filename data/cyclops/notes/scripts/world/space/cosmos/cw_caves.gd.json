@@ -1,0 +1,198 @@
+{
+ "file": {
+  "role": "Cosmos's sixth file (cw_caves < cw_talk...): the caves and dungeons on rocky worlds - their entrances, waking their dead and chests as you come near, their floors for the walker - plus some on-foot surroundings work the frame calls (hiding the surface in a dungeon, the sun's rays, weather fog, 'am I under ground'). The life tick in cw_life.gd drives it; the shapes themselves come from PlanetShape (caves, dungeons) and CosmosDungeon.",
+  "principles": "- Everything wakes by distance and sleeps again: mouths within 600 m, a cave's foes and chest within `CAVE_NEAR`, a dungeon within `DUNGEON_NEAR`, each freed further out (hysteresis, so nothing flickers).\n- Deterministic from the site's seed: the same foes in the same places on every visit; only looted chests are saved (CosmosGame.extra \"looted\").\n- Placed on the planet node (planet-local), so they move with their world under the floating origin.",
+  "change": "- Distances: `CAVE_NEAR`, `DUNGEON_NEAR` (cw_base.gd) and the 600 / 900 m here.\n- Foes and loot: `_cave_wake`, `_dungeon_wake`, `_loot`.\n- Functions defined here but called from lower files are declared @abstract at the end of cw_base.gd; keep their signatures in step.\n- Tests: tests/test_cosmos.gd (caves, dungeons, chests); see it with the sandbox's dungeon tools."
+ },
+ "blocks": {
+  "func dungeons_of": {
+   "hash": "acbdcbdf30a7",
+   "role": "A world's caves and dungeons as sites: direction, kind, seed, name, the shape's data, and a slot for the built entrance.",
+   "how": "Lists the shape's dungeons then caves (abyss caves named from their own pool), names picked from the world's seed; cached once the world's caves are carved in.",
+   "why": "Every other function walks this list; the planet map and sandbox read it too.",
+   "change": "Entries are [site, mouth node]; the node slot is filled by `_dungeon_mouths`. Name pools are in cw_base."
+  },
+  "func _dungeon_mouths": {
+   "hash": "f8d28e8db02f",
+   "role": "Builds a site's entrance when you come within 600 m, frees it past 900 m.",
+   "how": "Measures from the entrance on the ground to you each life tick; abyss caves are skipped (their mouth is in the abyss wall).",
+   "why": "Entrances are only worth nodes when they can be seen; the gap stops build/free flicker at the edge.",
+   "change": "The two distances are here. Called from the life tick in cw_life.gd."
+  },
+  "func _build_mouth": {
+   "hash": "083b5cc7bb40",
+   "role": "The visible entrance: an arch of boulders round a cave, a stone gateway with red horns of consecration for a dungeon.",
+   "how": "A node on the planet facing in along the passage, in the camera's solid group, with a few boxes or rock meshes using CosmosStation's materials.",
+   "why": "Marks the way in from afar; `cam_solid` stops the camera passing through it.",
+   "change": "Shared meshes (`rock_mesh`, `_box`) keep it cheap; restyle here, keeping the materials shared."
+  },
+  "func _cave_life": {
+   "hash": "7c94f5ffff90",
+   "role": "Wakes a cave (foes and chest) when you come near it, puts it back to sleep when you leave.",
+   "how": "Distance to its mouth or nearest chamber against `CAVE_NEAR` (sleep at twice that); caves of another world sleep at once.",
+   "why": "Caves have no building of their own - only their dead and the chest need nodes, and only near you.",
+   "change": "Keyed by `_chest_key`, so the same key ties the live state to the save's looted list."
+  },
+  "func cave_floor": {
+   "hash": "14a548054c93",
+   "role": "The floor under a point in a cave's air, planet-local.",
+   "how": "Along the point's direction at the radius plus the shape's floor below it.",
+   "why": "Foes and chests stand on the carved floor, not the surface above.",
+   "change": "Static; tests use it to place the walker."
+  },
+  "func _cave_wake": {
+   "hash": "f414b90f2bd7",
+   "role": "Fills a cave with its dead: skeletons in the chambers, demons in the deepest, a demon lord by the chest - and the chest.",
+   "how": "A generator seeded from the site places one or two foes per chamber on the floor; the chest goes in the deepest chamber, open if already looted.",
+   "why": "Seeded, so a cave is the same each visit; the loot rule is kept in the save.",
+   "change": "Keep the random draws in order, or every cave's layout changes. Foe kinds are CosmosNpc's `cave_foe` kinds."
+  },
+  "func _cave_sleep": {
+   "hash": "a055c70581b5",
+   "role": "Frees a cave's foes and chest and forgets it.",
+   "how": "Frees whatever is still valid and erases the entry.",
+   "why": "Out of range they cost nodes and AI for nothing.",
+   "change": "Killed foes are already gone; re-waking spawns them again (only the chest is remembered)."
+  },
+  "func _cave_foe": {
+   "hash": "1388046274ff",
+   "role": "Puts one of a cave's dead into the world.",
+   "how": "A CosmosNpc set up by `cave_foe`, added to the world and the NPC list, at the planet-local spot.",
+   "why": "Shared by every cave foe so they're all registered the same way.",
+   "change": "Added under `world`, not the planet, since NPCs move by themselves."
+  },
+  "func _cave_chest": {
+   "hash": "212be6e2856e",
+   "role": "A bronze chest on a cave's floor, lid up if opened, glowing while shut.",
+   "how": "A planet-local node with a body box and a lid box; `_chest_lid` sets the lid and light.",
+   "why": "The glow draws you to it in the dark.",
+   "change": "Shares box meshes; the size is in the boxes here."
+  },
+  "func _chest_lid": {
+   "hash": "7a6ecb92bca5",
+   "role": "Opens or shuts a chest's lid, adding or removing its glow.",
+   "how": "The lid tipped back round its hinge when open; an OmniLight added while shut, freed when opened.",
+   "why": "One place for the open look, used at build and on opening.",
+   "change": "The light has no shadows (frame rate); keep it that way."
+  },
+  "func cave_chest_here": {
+   "hash": "2fb1256db741",
+   "role": "A shut cave chest within reach of you on foot, or {}.",
+   "how": "Checks each live cave on your world for a shut chest within 2.2 m.",
+   "why": "The prompt and the use key in cw_life.gd ask it.",
+   "change": "The reach is the 2.2 m here; keep it in step with the dungeon's."
+  },
+  "func open_cave_chest": {
+   "hash": "41120b2663fb",
+   "role": "Opens the cave chest beside you and gives its drachmas.",
+   "how": "Marks it open, lifts the lid, `_loot`.",
+   "why": "Called by the use key.",
+   "change": "Loot rules live in `_loot`."
+  },
+  "func _dungeon_life": {
+   "hash": "ad565df77929",
+   "role": "Builds a dungeon when you come near, wakes its dead once it's built, frees it when you leave.",
+   "how": "Within `DUNGEON_NEAR` of its gateway or middle, makes a CosmosDungeon on the planet; each tick polls it and, when built, calls `_dungeon_wake`; past 1.7 x it sleeps.",
+   "why": "A dungeon is built on a worker (rooms, walls); foes wait for it so they don't fall through missing floors.",
+   "change": "Called from the life tick; the poll is what drives the build's finishing on the main thread."
+  },
+  "func _dungeon_wake": {
+   "hash": "1e1b0e5e36e4",
+   "role": "Fills a built dungeon with its dead: skeletons in rooms, demons deeper in, the lord by the chest.",
+   "how": "Seeded from the site; one to three foes per room past the entrance, demons more likely in the deeper half, the boss by the chest; the chest open if looted.",
+   "why": "Same layout each visit; the chest only once ever.",
+   "change": "Keep the draw order stable. Room depth comes from CosmosDungeon.rooms."
+  },
+  "func _dungeon_sleep": {
+   "hash": "61cbda66e0c0",
+   "role": "Frees a dungeon and its foes.",
+   "how": "Frees the foes and node, clearing `dungeon` if you were in it.",
+   "why": "A dungeon is many nodes; they go when you're far.",
+   "change": "Clearing `dungeon` matters - the frame code reads it."
+  },
+  "func _dungeon_foe": {
+   "hash": "1128279f9e49",
+   "role": "Puts one of a dungeon's dead into the world.",
+   "how": "A CosmosNpc set up by `foe_of` with the dungeon, placed at its dungeon-local spot.",
+   "why": "Dungeon foes know their dungeon (its rooms and walls for movement).",
+   "change": "Positions are dungeon-local; y is the room's floor level 0."
+  },
+  "func _surface_shown": {
+   "hash": "2ed3855522f4",
+   "role": "In a dungeon, hides the worlds' surfaces and the star; out of it, shows them again.",
+   "how": "Hides every planet child but dungeons; the carved rock stays only near the dungeon's doorway (the passage up).",
+   "why": "Underground nothing of the surface can be seen, so drawing it was wasted frame time.",
+   "change": "Called from cw_frame.gd and the life tick; new surface things on a planet are hidden automatically as its children."
+  },
+  "func _god_rays": {
+   "hash": "ec296e140582",
+   "role": "Sets the sun's rays: where the sun is on screen and how strong, by day in a world's air.",
+   "how": "Strength from how close you are to the ground, the sun's height, facing it and being on (or near) screen, less under cloud, storm or rain; golden when low.",
+   "why": "Rays only make sense in air, facing the sun; everywhere else they're off.",
+   "change": "Not cave work - it lives here among the frame's surroundings. Called each frame by cw_frame.gd; the effect is CosmosGodRays."
+  },
+  "func _weather_fog": {
+   "hash": "b60b18797773",
+   "role": "Thickens the fog in rain, snow or ash falling round you.",
+   "how": "Density from precipitation and storm (snow and ash thicker), coloured by the fall and the light; off indoors or sheltered.",
+   "why": "A wall of rain or a whiteout reads as weather, not just particles.",
+   "change": "Called each frame by cw_frame.gd; only touches the environment when something changes (`fog_enabled` checked first)."
+  },
+  "func _under_ground": {
+   "hash": "e612078148c6",
+   "role": "Whether you're on foot in something carved, more than 2 m under the ground's face.",
+   "how": "Checks the shape has carving near you and your depth below its height.",
+   "why": "Underground gets its own soft light and no weather.",
+   "change": "Used by cw_frame.gd and CosmosWeatherFx; the 2 m is the threshold."
+  },
+  "func dungeons_live": {
+   "hash": "2c8dde3f1f6a",
+   "role": "The dungeons built round you.",
+   "how": "Live entries whose dungeon finished building.",
+   "why": "Walls for the camera, bolts, sights and the walker are taken from these.",
+   "change": "Only built ones: half-built dungeons have no walls to test yet."
+  },
+  "func dungeon_floor": {
+   "hash": "3b52c4873ed7",
+   "role": "The floor height in a built dungeon under a planet-local point, or -INF if not in one.",
+   "how": "Transforms the point into each dungeon on the world and, if inside, measures its floor top back from the centre.",
+   "why": "In a dungeon its own floors stand for the rock; the walker uses this instead of the carved ground.",
+   "change": "Height is metres above the radius, like the shape's."
+  },
+  "func _dungeon_here": {
+   "hash": "ef6dceaaa54d",
+   "role": "The dungeon you're standing in, or null.",
+   "how": "Checks each built dungeon on your world contains you.",
+   "why": "The life tick stores it in `dungeon`, which switches the surface off and more.",
+   "change": "Not on a deck only."
+  },
+  "func _chest_key": {
+   "hash": "b33d226d718f",
+   "role": "A chest's name in the save: the world's name and the site's seed.",
+   "how": "\"<world>:<seed>\".",
+   "why": "The looted list must survive saves and reloads; seeds are stable per site.",
+   "change": "Changing the format makes every looted chest full again."
+  },
+  "func open_dungeon_chest": {
+   "hash": "e2ff420768bb",
+   "role": "Opens the dungeon chest beside you and gives its drachmas.",
+   "how": "Marks it open and calls `_loot`.",
+   "why": "Called by the use key.",
+   "change": "The dungeon draws its own lid from `chest_open`."
+  },
+  "func dungeon_chest_here": {
+   "hash": "d5c0e8a561a3",
+   "role": "The dungeon whose shut chest is within reach, or null.",
+   "how": "Within 2 m in height and 2.2 m across of its chest, in dungeon space.",
+   "why": "For the prompt and the use key.",
+   "change": "Keep the reach in step with `cave_chest_here`."
+  },
+  "func _loot": {
+   "hash": "2878462b3253",
+   "role": "A chest's drachmas, once ever.",
+   "how": "Adds its key to the save's looted list, gives 800-2000 (doubled in a dungeon) and flashes it on the HUD.",
+   "why": "The save remembers it, so reloading can't farm chests.",
+   "change": "The amounts are here; `_life_rng` makes the amount vary."
+  }
+ }
+}

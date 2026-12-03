@@ -1,0 +1,14 @@
+{
+ "file": {
+  "role": "Cyclops's own dictionary of GDScript and the engine: how a call reads in plain words and what it means, for built-in functions, a few methods and classes the engine's reference leaves unsaid, operators, assignments, simple types and annotations. CyBlocks, CyExplain and the code readers look here first, then fall back to the engine's class reference (CyEngine).",
+  "principles": "- Pure data: no code, so adding a word changes nothing else.\n- Each entry has a phrase (how a line reads: {0}, {1} the arguments, {r} what it's called on) and a meaning (what it is, with a small example).\n- It covers what the reference can't: GDScript's global functions in plain words, and the gaps in the engine's own docs.",
+  "change": "- When tests/test_cyclops.gd fails on an engine function, method or class Cyclops can't explain, add it here in the matching table.\n- Keep phrases short enough to read inline, meanings one sentence; keep {n} placeholders in step with the call's arguments.\n- After a Godot upgrade, run `python3 tools/cyclops_docs.py` first - many gaps fill from the reference."
+ },
+ "blocks": {
+  "const FUNCS": {
+   "hash": "a17ded778b2b",
+   "role": "The glossary's tables: `FUNCS` (global functions: phrase and meaning), `METHODS` (methods by name, whatever they're called on - now only those the reference leaves unsaid), `CLASSES` (class meanings), `OPS` and `ASSIGN` (how operators read), `TYPES` and `ANNOS` (types and annotations).",
+   "change": "Add an entry to the right table and Cyclops uses it at once; test_cyclops checks that every engine name the game uses is explained here or in the reference. A phrase's {n} must match an argument the call really has, or the reading shows the raw placeholder."
+  }
+ }
+}

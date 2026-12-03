@@ -1,0 +1,98 @@
+{
+ "file": {
+  "role": "Navigation reports: a snapshot of a system (stations, bodies, gates, ships by side and trade, monsters, rocks, wrecks, signals) carried as an item \"navrep:<system>\" and sold in other systems, worth more the further away. Items, PlayerData and the station menu use its item side; `make` reads the 2D game's scene and nothing calls it now.",
+  "principles": "- The item id carries the system (`PREFIX` + id), so no separate record is needed to know what a report is of.\n- Price by distance: worthless at home, more per jump along the lanes, a little more per station.\n- The report's contents are kept with the galaxy (Galaxy.reports), not in the item.",
+  "change": "- Prices: `BASE`, `PER_JUMP`, `PER_STATION`.\n- `make` reads 2D groups and the 2D Main's `enemies` / `neutrals`; a 3D version must gather the same keys from Cosmos so `summary` keeps working.\n- Sell it in a station in another system to check the price."
+ },
+ "blocks": {
+  "const PREFIX": {
+   "hash": "3540983aa225",
+   "role": "The item id prefix, and the price parts: a base, an amount per jump, and per station of the reported system.",
+   "change": "Changing `PREFIX` orphans reports in old saves; the prices can change freely."
+  },
+  "func id_for": {
+   "hash": "5535c360e247",
+   "role": "The item id of a system's report.",
+   "how": "Prefix plus system id.",
+   "why": "One place builds ids so `system_of` can undo it.",
+   "change": "Keep in step with `system_of`."
+  },
+  "func is_report": {
+   "hash": "78ab3e0abcc8",
+   "role": "Whether an item id is a nav report.",
+   "how": "Checks the prefix.",
+   "why": "Items, the station menu and PlayerData ask this before treating an id specially.",
+   "change": "Cheap; safe to call on any id."
+  },
+  "func system_of": {
+   "hash": "66ef5ff690c7",
+   "role": "The system a report id is of.",
+   "how": "Strips the prefix, or \"\" for other ids.",
+   "why": "Price and name both need the system.",
+   "change": "Keep in step with `id_for`."
+  },
+  "func valid": {
+   "hash": "8884a5243cdf",
+   "role": "Whether a report id names a real system.",
+   "how": "A report id whose system is in Galaxy.SYSTEMS.",
+   "why": "Ids from old saves or mods may name systems that no longer exist.",
+   "change": "Items.exists relies on it."
+  },
+  "func info": {
+   "hash": "8c4a695055ef",
+   "role": "The item description of a report: name, kind \"report\", value 0, and its text with the summary.",
+   "how": "Builds the description from the system's name and, if made, its stored report's summary.",
+   "why": "Kind \"report\" keeps it out of 'sell all cargo'; value 0 because the price depends on where you sell.",
+   "change": "The real price is `price`; Items.info calls this for every report id."
+  },
+  "func name_of": {
+   "hash": "939930a38f32",
+   "role": "A system's display name.",
+   "how": "From Galaxy.SYSTEMS, the id if unknown.",
+   "why": "Never shows a blank name.",
+   "change": "Nothing special."
+  },
+  "func jumps": {
+   "hash": "102870b1915d",
+   "role": "Jumps between two systems along the lanes, -1 if unconnected.",
+   "how": "A breadth-first search over Galaxy.neighbors, stopping at the goal.",
+   "why": "Breadth-first gives the shortest route; the galaxy is small enough to search per call.",
+   "change": "Called for each report shown in a station list; cache it if lists grow large."
+  },
+  "func price": {
+   "hash": "77c00a0bd26d",
+   "role": "What a station in `at` pays for the report of `sys`.",
+   "how": "0 in its own system or when unconnected; else base plus per jump plus per station of the reported system.",
+   "why": "Distance makes carrying reports a small trade of its own.",
+   "change": "Tune the constants; the station menu shows this number."
+  },
+  "func make": {
+   "hash": "d68c875da511",
+   "role": "Builds a report of the current system from the scene.",
+   "how": "Reads the 2D groups (stations, planet_bodies, gates, asteroids, wrecks, signal_beacons) and Main's enemy and neutral ships, counting by side, empire and role, and monsters by name.",
+   "why": "A snapshot of what was really there when you scanned.",
+   "change": "Nothing calls it now and the 3D scene has none of these groups; a 3D beacon needs a new gatherer returning the same keys."
+  },
+  "func total": {
+   "hash": "2efe29f5cc4a",
+   "role": "Sums a dictionary of counts.",
+   "how": "Adds every value.",
+   "why": "Ship counts are kept by empire; the summary wants totals.",
+   "change": "Nothing special."
+  },
+  "func summary": {
+   "hash": "dc2a13415084",
+   "role": "A one-line summary of a report.",
+   "how": "Counts of stations, bodies, gates, hostile and other ships, monsters if any, asteroids.",
+   "why": "Shown in the item's description.",
+   "change": "Reads keys `make` writes; keep both in step."
+  },
+  "func draw_icon": {
+   "hash": "ca34fd29b016",
+   "role": "The report's inventory icon: a chart slate with an orbit, a star, a planet and a course.",
+   "how": "Rects, arcs, circles and a line scaled to the slot, faded when `dim`.",
+   "why": "Drawn by code like the other item icons (Items.draw_icon calls it).",
+   "change": "Sizes are fractions of the half size `s`; keep them so it scales with slots."
+  }
+ }
+}

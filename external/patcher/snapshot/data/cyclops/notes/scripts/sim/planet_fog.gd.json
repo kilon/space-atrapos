@@ -1,0 +1,96 @@
+{
+ "file": {
+  "role": "Fog of war on a planet: a 128 x 64 grid of longitude and latitude saying how well each patch has been seen (0-255). Galaxy keeps one per planet, reveals it as you walk or fly low, and saves it; the planet map's globe draws `texture()` over the ground.",
+  "principles": "- Planet-local directions (north +Y), so the fog turns with the world.\n- Soft-edged caps: values only rise, so seen ground never fogs again.\n- A `version` counter tells the map when to redraw; the texture is rebuilt only when dirty.",
+  "change": "- Resolution: `COLS` and `ROWS` (changing them makes saved fog unreadable - `load_from` drops it).\n- 'Explored' threshold: `SEEN`.\n- Check on the planet map (PlanetMapPage) after walking a while."
+ },
+ "blocks": {
+  "const COLS": {
+   "hash": "26d27d3931d6",
+   "role": "The grid's size (longitude by latitude) and how seen a cell must be to count as explored.",
+   "change": "Old saves of another size are ignored by `load_from`; `SEEN` decides what shows on the map."
+  },
+  "var data": {
+   "hash": "590b5677d6ac",
+   "role": "The grid's bytes, the texture and its image, whether they need rebuilding, and a change counter.",
+   "change": "Anything that writes `data` must set `_dirty` and bump `version`."
+  },
+  "func _init": {
+   "hash": "304b5ce5444d",
+   "role": "Makes an all-dark grid.",
+   "how": "Sizes `data` to `COLS * ROWS` zeros.",
+   "why": "A new planet starts unseen.",
+   "change": "Nothing special."
+  },
+  "func cell_of": {
+   "hash": "df1835646d53",
+   "role": "The grid cell of a planet-local direction.",
+   "how": "Latitude from y, longitude from atan2(x, z), scaled and clamped to the grid.",
+   "why": "One mapping for reading and writing.",
+   "change": "Keep in step with `dir_of` and the globe shader's lookup."
+  },
+  "func dir_of": {
+   "hash": "f8302024fb15",
+   "role": "A cell's centre as a direction.",
+   "how": "The inverse of `cell_of` at the cell's middle.",
+   "why": "`reveal` measures angles to cell centres.",
+   "change": "Keep in step with `cell_of`."
+  },
+  "func reveal": {
+   "hash": "e3fd5a827da3",
+   "role": "Reveals a soft-edged cap round a direction; true if anything new was seen.",
+   "how": "Visits only the rows and columns the cap can touch (all columns near the poles), raising each cell to a value that fades from the centre to the edge.",
+   "why": "Bounding the visit keeps it cheap enough to call often while you move.",
+   "change": "`soft` sets the edge width; the minimum width keeps tiny caps from missing every cell centre."
+  },
+  "func seen_at": {
+   "hash": "757ffdfa9be8",
+   "role": "How well the ground in a direction has been seen.",
+   "how": "The cell's value.",
+   "why": "For map markers and hiding things.",
+   "change": "Nothing special."
+  },
+  "func explored": {
+   "hash": "fbe572d252fd",
+   "role": "Whether a direction counts as explored.",
+   "how": "Its value is at least `SEEN`.",
+   "why": "The map shows things only on explored ground.",
+   "change": "Tune `SEEN`."
+  },
+  "func explored_share": {
+   "hash": "ac09ab602501",
+   "role": "How much of the world is explored (0-1).",
+   "how": "Counts cells at or above `SEEN`.",
+   "why": "For percentages on the map.",
+   "change": "8192 cells: fine to call now and then, not every frame."
+  },
+  "func reveal_all": {
+   "hash": "66480d3dfe74",
+   "role": "Reveals the whole planet.",
+   "how": "Fills with 255 and marks changed.",
+   "why": "For scans, cheats and tests.",
+   "change": "Nothing special."
+  },
+  "func texture": {
+   "hash": "c0c3ad54e8a1",
+   "role": "The fog as a one-channel texture for the globe.",
+   "how": "Rebuilds the image from `data` when dirty and updates the texture in place.",
+   "why": "Updating in place keeps the globe material's texture reference valid.",
+   "change": "Call on the main thread."
+  },
+  "func save": {
+   "hash": "d1a68eb873a0",
+   "role": "The fog as a compact string for the save.",
+   "how": "Deflate-compressed, then base64.",
+   "why": "Mostly dark or mostly seen grids compress very well.",
+   "change": "Keep in step with `load_from`."
+  },
+  "func load_from": {
+   "hash": "a30e98f79836",
+   "role": "Reads fog back from a save string.",
+   "how": "Decodes and decompresses; keeps it only if it is the right size.",
+   "why": "A grid of another size (an older save) is ignored rather than misread.",
+   "change": "To keep old fog across a resize, resample it here instead of dropping it."
+  }
+ }
+}

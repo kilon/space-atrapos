@@ -1,0 +1,104 @@
+{
+ "file": {
+  "role": "Talos's host: the screen that holds every editor tool (the data editor, Morpheas, the animation editor, Proteas...) over the title's starfield, or over a running game. TalosNav and the rail ask it to show a tool; LiveLink asks it to rebuild tools after their code changes; leaving goes through it so each tool can ask about unsaved work.",
+  "principles": "- Tools are built on first use and then kept: switching only parks one and shows another, so nothing is rebuilt or lost.\n- Parked, not hidden: an off Control is moved far aside and its processing disabled, which is much cheaper to bring back than re-laying out a hidden screen.\n- Opening is spread over frames (`_next_piece`) so Talos over a game doesn't hitch.",
+  "change": "- A new tool: add its scene to TalosNav.SCENES / TOOL_IDS and its doc page to `DOCS`; the host needs nothing else if the tool follows the conventions (`dirty`, `guard`, `live_state` / `live_restore`, `talos_shown`, `cam`).\n- Keep `_set_on` symmetrical: anything it turns off must be restored on.\n- Test with tests/test_editor.gd; watch the `talos` scenario of fps_test.py."
+ },
+ "blocks": {
+  "const MENU_SCENE": {
+   "hash": "55942d963603",
+   "role": "The title screen's path and how far off-screen a parked tool waits.",
+   "change": "`MENU_SCENE` is not used here any more (TalosNav.leave goes back to the title). `PARKED` only needs to be beyond any screen width."
+  },
+  "var editor": {
+   "hash": "e75ca626c970",
+   "role": "The host's state: the data editor, the built tools by id, the one showing, the tooltip scope that follows it.",
+   "change": "`tools` is filled only by `show_tool` and `rebuild_tools`; other code reads `current` and `tools` through the talos_host group."
+  },
+  "const DOCS": {
+   "hash": "aac8b47157e1",
+   "role": "Which guide page the tooltips' docs link points to for each tool (\"\" is the data editor).",
+   "change": "Add an entry when adding a tool, or its tooltips link to the overview page."
+  },
+  "var _sky": {
+   "hash": "99763a1ec12b",
+   "role": "The starfield's layer, the dimming veil over it, and whether Talos sits over a running game (`overlay`).",
+   "change": "The sky and dim are hidden for world-type tools (the Library) in `_activate`. `overlay` is set by SaveGame.open_talos before `_ready`, or later by `became_overlay`."
+  },
+  "func _add_ground": {
+   "hash": "c2ecf5eb5530",
+   "role": "Puts an opaque dark ground under every tool, so nothing of the game shows through when Talos is over it.",
+   "how": "Adds a full-screen ColorRect on a CanvasLayer below everything else.",
+   "why": "Tools have transparent parts; over a game they would show the 3D world.",
+   "change": "Named \"Ground\" so `became_overlay` doesn't add a second one."
+  },
+  "func became_overlay": {
+   "hash": "97581d646f7c",
+   "role": "Turns a Talos opened from the title into one over a game (Preview in game): adds the ground, pauses the galaxy and relabels the rail's way out \"Back\".",
+   "how": "Sets `overlay`, adds the ground if missing, rewrites the Nav_menu button's text and tooltip.",
+   "why": "The same Talos session carries on over the game instead of being rebuilt.",
+   "change": "The button is found by its node name \"Nav_menu\" - keep that name in TalosNav's rail."
+  },
+  "func _ready": {
+   "hash": "ca4f1b706548",
+   "role": "Opens Talos: the sky, then the data editor a piece a frame, then the tooltips, then the tool asked for (Morpheas by default).",
+   "how": "Builds the starfield and dimmer, then awaits a frame between creating DevMode, building it and opening it; a tool requested meanwhile waits in `_wanted`.",
+   "why": "Building it all in one frame cost 35-40 ms over a running game; spreading it keeps frames under the bar.",
+   "change": "Each `await _next_piece()` returns false if Talos was closed meanwhile - keep that check after every await. Headless runs do it all at once."
+  },
+  "func _next_piece": {
+   "hash": "c87d774dd604",
+   "role": "Waits one frame between opening steps (not headless) and says whether Talos is still open.",
+   "how": "Awaits the process frame and returns `is_inside_tree()`.",
+   "why": "Spreads work across frames without crashing if the user leaves mid-way.",
+   "change": "Use it for any new slow step in `_ready`."
+  },
+  "var _editor_ready": {
+   "hash": "cc14edecf0ac",
+   "role": "Whether the data editor is built yet, and a tool asked for before it was.",
+   "change": "`show_tool` and `exit` queue into `_wanted` until `_ready` finishes; keep that order."
+  },
+  "func show_tool": {
+   "hash": "d05aaed3c009",
+   "role": "Shows a tool or data-editor page by id, building the tool the first time; \"menu\" leaves Talos.",
+   "how": "Data pages switch the data editor's tab; aliases map to their host tool and part (\"mesh\" is Morpheas's modelling); tools are instantiated from TalosNav.SCENES once and kept.",
+   "why": "The rail, keyboard shortcuts and other tools all go through this one door.",
+   "change": "New ids belong in TalosNav's tables, not here. Before the editor is ready the request is only remembered."
+  },
+  "func _activate": {
+   "hash": "6f4b28514f63",
+   "role": "Makes one tool the visible, running one and parks the rest.",
+   "how": "Updates the tooltip docs page, turns every other tool and the data editor off, hides the sky for world-type tools (Node2D), and over a game lets the layer follow the camera only for those.",
+   "why": "Only one tool should take input and processing at a time.",
+   "change": "World-type tools are detected by being Node2D; a new world tool works the same way."
+  },
+  "func rebuild_tools": {
+   "hash": "6701ce65dfeb",
+   "role": "Rebuilds every built tool from its fresh code after a live code change, restoring what each had open; tools with unsaved work are left alone.",
+   "how": "For each tool: skips dirty ones, saves `live_state`, frees it, instantiates the scene again, parks it and restores the state deferred; then reactivates the current one.",
+   "why": "Live reload must reach Talos's tools without losing the user's place or edits.",
+   "change": "A tool joins in by offering `live_state()` / `live_restore(st)`. Returns the ids kept so LiveLink can report them."
+  },
+  "func _set_on": {
+   "hash": "d95544e7ff3d",
+   "role": "Turns a tool on (shown, processing, answering input) or off (parked and still), remembering what to restore.",
+   "how": "Saves and disables the process mode, parks Controls off to the side (dropping their focus), hides other CanvasItems, hides the tool's own CanvasLayers while remembering their visibility, calls `talos_shown`, and switches its Camera2D.",
+   "why": "Parking a Control costs ~1 ms to bring back, against ~25 ms to re-lay out a hidden one.",
+   "change": "It refuses to switch to the state it's already in, or it would forget what was visible; keep the metas paired."
+  },
+  "func exit": {
+   "hash": "23602c89721e",
+   "role": "Leaves Talos, letting each tool with unsaved changes ask first, in rail order.",
+   "how": "Lists the data editor and the built tools, then walks them through `_exit_from`; before the editor is ready it just remembers the request.",
+   "why": "Nothing should be lost on the way out, and switching never asks - so leaving must.",
+   "change": "The order is TalosNav.TOOL_IDS."
+  },
+  "func _exit_from": {
+   "hash": "7705b48157d5",
+   "role": "Asks tool i about unsaved changes, then moves on to the next; after the last, leaves.",
+   "how": "Shows a dirty tool and calls its `guard` with a callback to the next; clean tools are skipped. At the end TalosNav.leave returns to the title or the game.",
+   "why": "Callback chaining lets each tool's save / discard / stay dialog finish before the next.",
+   "change": "A tool joins in by having `dirty` and `guard(next)`. If it stays, `next` must never be called."
+  }
+ }
+}

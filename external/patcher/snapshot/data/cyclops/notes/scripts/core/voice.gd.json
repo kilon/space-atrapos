@@ -1,0 +1,61 @@
+{
+ "file": {
+  "role": "The autoload `Voice`: plays the recorded voice of a story line. The dialogue box and comms call `speak` as they show each line; the recordings are made offline by tools/voice_lines.py.",
+  "principles": "- A line finds its recording by a hash of speaker and text, so no table of lines is kept in the game.\n- Missing recordings are silent, never an error: an edited line simply goes quiet until it is recorded again.\n- One player on its own \"Voice\" bus, running while the game is paused.",
+  "change": "- After editing any quest line, re-run tools/voice_lines.py; test_audio fails on lines with no recording.\n- `key` must stay byte for byte the same as `key` in tools/voice_lines.py.\n- The volume comes from Settings.voice_volume via `apply_volume`."
+ },
+ "blocks": {
+  "const DIR": {
+   "hash": "8eb5f2fd2b2d",
+   "role": "Where the recordings live and the audio bus they play on.",
+   "change": "`DIR` must match where tools/voice_lines.py writes; renaming `BUS` also renames the bus Settings' volume slider reaches through `apply_volume`."
+  },
+  "var _player": {
+   "hash": "5764c2118a80",
+   "role": "The one audio player that speaks, and `speaking`, the key of the line now playing (\"\" when quiet); `_bb` strips BBCode tags from a line before hashing.",
+   "change": "`speaking` is cleared by the player's `finished` signal and by `stop`; keep both if you add another way to end a line."
+  },
+  "func _ready": {
+   "hash": "48019a519e9e",
+   "role": "Sets up the Voice bus and the player when the game starts.",
+   "how": "Adds a \"Voice\" bus sending to Master if the bus layout has none, makes the player on it, and applies the saved volume. Both the node and the player keep running while paused.",
+   "why": "Dialogue can show over a paused game; and a bus of its own lets voice volume be set apart from music and effects.",
+   "change": "Effects on the voice (reverb, a radio filter) belong on the bus, added here after it is made."
+  },
+  "func apply_volume": {
+   "hash": "cbc7f954c6ab",
+   "role": "Sets the Voice bus to the player's chosen voice volume.",
+   "how": "Converts the linear 0-1 setting to decibels and mutes the bus at (almost) zero.",
+   "why": "`linear_to_db(0)` is minus infinity, so near-zero is clamped and muted instead.",
+   "change": "Called by Settings.apply_volumes for every audio autoload with this method - keep the name."
+  },
+  "func key": {
+   "hash": "1842427c3dda",
+   "role": "The name of a line's recording file.",
+   "how": "Strips BBCode and spaces at the ends, joins speaker and text as \"speaker|text\", and keeps the first 16 hex digits of its SHA-1.",
+   "why": "The text itself is the link to its recording: no ids to keep in step, and any edit to a line marks it as needing a new recording.",
+   "change": "Must give the same result as `key`/`plain` in tools/voice_lines.py; change both together or every line goes silent."
+  },
+  "func recording": {
+   "hash": "0a8f63a0eec3",
+   "role": "Finds the audio for a line, or null if it was never recorded.",
+   "how": "Builds the path from `key` and loads it only if the resource exists.",
+   "why": "Checking first keeps unrecorded lines from printing load errors.",
+   "change": "Static, so tests and tools can check for recordings without the autoload."
+  },
+  "func speak": {
+   "hash": "a91058879d8e",
+   "role": "Says a line aloud in its speaker's voice; called by the dialogue box, comms and the title screen.",
+   "how": "Stops the current line, looks up the recording and plays it, noting its key in `speaking`.",
+   "why": "Only one line at a time: a new line always cuts off the old one, as the dialogue box moves on.",
+   "change": "Pass the speaker's name exactly as tools/voice_lines.py records it, or the key won't match."
+  },
+  "func stop": {
+   "hash": "4cc8fabd4a09",
+   "role": "Silences whatever is being said, e.g. when a dialogue closes.",
+   "how": "Stops the player if it plays and clears `speaking`.",
+   "why": "Closing a dialogue should not leave a voice talking over the game.",
+   "change": "Safe to call any time, even before `_ready`."
+  }
+ }
+}

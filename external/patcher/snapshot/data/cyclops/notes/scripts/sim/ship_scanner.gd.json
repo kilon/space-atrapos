@@ -1,0 +1,80 @@
+{
+ "file": {
+  "role": "The 2D game's ship scanner: right-click an asteroid or a signal-site anomaly and a laser sweeps it, then posts what it holds. Nothing in the 3D game creates it now; it remains from the 2D game (main.gd is in external/2d_game).",
+  "principles": "- A Node2D drawn in the world above ships, sizes scaled to stay constant on screen.\n- Anything with `on_scanned()` and `scan_range` can be scanned like a rock.\n- The signal range is worked out once per system and cached.",
+  "change": "- Timing and reach: `ROCK_TIME`, `ROCK_RANGE`.\n- It expects a 2D `ship` with a `message` signal and rocks with `comp`, `veins`, `hit_radius`, `display_name`.\n- Before reviving it, note the 3D game's scanning lives elsewhere; no test covers this file."
+ },
+ "blocks": {
+  "const ROCK_RANGE": {
+   "hash": "e397af0dd4c9",
+   "role": "Scan reach and duration, and the two glow colours.",
+   "change": "A rock's own `scan_range` overrides `ROCK_RANGE`."
+  },
+  "var ship": {
+   "hash": "cb03a2664bbe",
+   "role": "The ship scanning, the minimap and main scene (set by the host), the unused `paths`, and the rock being scanned with its timer (-1 = idle).",
+   "change": "`paths` is empty and unused; `_rock_t` doubles as the busy flag (see `scanning`)."
+  },
+  "func _ready": {
+   "hash": "ef96666ea759",
+   "role": "Draws the scanner above the ships.",
+   "how": "An absolute z index of 8.",
+   "why": "The beam must not be hidden by hulls.",
+   "change": "Keep it above the ships' z."
+  },
+  "func scanning": {
+   "hash": "f7c255e9424a",
+   "role": "Whether a scan is running.",
+   "how": "The timer is not negative.",
+   "why": "Lets the host refuse a second scan.",
+   "change": "Keep -1 as the idle value."
+  },
+  "func scan_rock": {
+   "hash": "1e7d6eaf2fbf",
+   "role": "Starts scanning a rock, or says it's out of range.",
+   "how": "Checks distance against the rock's `scan_range` or `ROCK_RANGE`, posts a message through the ship if too far, else starts the timer and the laser sound.",
+   "why": "The message tells you how close to fly.",
+   "change": "Returns false when it didn't start, so the host can do something else."
+  },
+  "func _process": {
+   "hash": "4d0a565feeb0",
+   "role": "Runs the scan and finishes it.",
+   "how": "Advances the timer; stops if the rock is gone; at `ROCK_TIME` calls the rock's `on_scanned`, or marks it scanned and posts its make-up and live veins to the log. Redraws every frame.",
+   "why": "The readout is what prospecting is for: which ore and how much.",
+   "change": "The readout's wording is here; the rock's fields come from Mining."
+  },
+  "func _draw": {
+   "hash": "67d1e2bf7133",
+   "role": "Draws the scan while one runs.",
+   "how": "Calls `_draw_rock_scan` if the rock and ship exist.",
+   "why": "Nothing drawn when idle.",
+   "change": "Add other scan visuals here."
+  },
+  "func _draw_rock_scan": {
+   "hash": "a349daf59e3e",
+   "role": "The scan's look: a beam from the nose sweeping the rock, a scan line, turning rings with nodes, an orange progress arc and a percentage.",
+   "how": "Every size is multiplied by `px` (one screen pixel in world units) so it looks the same at any zoom; the sweep is a sine across the rock; the last 15% fades out.",
+   "why": "Layered lines (wide faint, narrow bright) fake a glow without shaders.",
+   "change": "Keep sizes in `px` and text at least `Settings.MIN_FONT`."
+  },
+  "var _range_sys": {
+   "hash": "37d1bf7745ce",
+   "role": "The cached signal range and the system it was worked out for.",
+   "change": "Reset `_range_sys` to force a recount."
+  },
+  "func signal_range": {
+   "hash": "bf195d39755c",
+   "role": "How far signals can be seen: a third of the current system across.",
+   "how": "Finds the farthest gate, station or planet from the origin (after an odd filter against a fixed point 240000,240000) and takes two thirds of it; caches per system unless nothing was found.",
+   "why": "Bigger systems get bigger ranges; not caching an empty result avoids remembering a system before it's built.",
+   "change": "Unused in scripts/ now; the 240000 test looks like a leftover from an older map origin."
+  },
+  "func signal_visible": {
+   "hash": "b1415573c9b6",
+   "role": "Whether a signal at `at` is visible from `from`.",
+   "how": "Distance within `signal_range`.",
+   "why": "One rule for radar and map.",
+   "change": "Unused in scripts/ now."
+  }
+ }
+}

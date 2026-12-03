@@ -1,0 +1,174 @@
+{
+ "file": {
+  "role": "Makes the previews in Morpheas's lists - its model files, the shape library, the materials: each thing drawn as a turntable of pictures, in the background, kept on disk and in memory. Me_files, ShapeTools and MaterialTools each own one; TurntableHover plays the frames.",
+  "principles": "- One thing at a time: read or built on a worker, then one frame drawn a tick in a small lit world of its own - never more than a few milliseconds in a frame.\n- Made once: a strip PNG in user://cache/mesh_thumbs/, named by a hash of the key (a file's path and time, a shape's recipe); later opens read it back on a worker.\n- Asking is cheap and repeatable: `get_thumb` / `frames` return what's ready, `ask` queues the rest, `made` says when it's in.",
+  "change": "- Picture size and frames: `SIZE`, `FRAMES` (or metas \"size\" / \"frames\" set before it's added); raise `VERSION` after changing the lighting or framing so old cached strips are ignored.\n- Lighting and camera: `_ready` and `_aim`.\n- Keep the per-tick limits (one frame drawn, two textures made from disk) - batching them caused 40 ms frames.\n- See it: Morpheas's file list or shape browser; delete user://cache/mesh_thumbs/ to force a remake."
+ },
+ "blocks": {
+  "signal made": {
+   "hash": "65d53f8ad11e",
+   "role": "Says a preview is ready, so the list can put its first frame on the item.",
+   "how": "Emitted with the key and frame 0 after a turntable is drawn or read back from disk.",
+   "why": "Previews come in seconds after the list is drawn; without the signal the list would have to poll.",
+   "change": "Shape browser, material browser and me_files connect it and find their item by the key - keep keys identical to what they asked with."
+  },
+  "const SIZE": {
+   "hash": "77827e504413",
+   "role": "The default picture size (px), frames per turntable, the cache folder and the cache format version.",
+   "change": "Raising `VERSION` (or changing `SIZE` / `FRAMES`) makes new cache file names, so old strips are simply never read; TurntableHover.FPS sets how long a turn of `FRAMES` takes."
+  },
+  "var _mem": {
+   "hash": "ef052b9d44d8",
+   "role": "The made turntables in memory and the drawing state: the queue, the thing being drawn, its worker task, the small world (viewport, camera, pivot), the strip being filled and the frame count; `gate` holds off new work while the list is hidden.",
+   "change": "Internal to `_process`; `gate` is the one a caller sets. `_mem` is keyed by the caller's key alone, so a changed file needs a new key (or a cleared entry) to be redrawn."
+  },
+  "func _ready": {
+   "hash": "303ea8799c4e",
+   "role": "Builds the private little studio the previews are drawn in.",
+   "how": "A transparent SubViewport with its own world, a flat ambient fill, a key and a blue rim light, a camera and an empty pivot the model is turned on; the viewport only renders when asked.",
+   "why": "Its own world keeps previews out of the editor's scene and lights; `UPDATE_DISABLED` means it costs nothing between frames.",
+   "change": "Lighting changes here alter every preview - raise `VERSION` so the cached ones are remade."
+  },
+  "func _sz": {
+   "hash": "c0788cce2f16",
+   "role": "The picture size this instance uses: the \"size\" meta, else `SIZE`.",
+   "how": "Reads the meta each time it's needed.",
+   "why": "Lets one list (me_files: 160 px) have sharper pictures without another script.",
+   "change": "Set the meta before the node enters the tree - the viewport is sized in `_ready`."
+  },
+  "func _nf": {
+   "hash": "cf3ebf19c605",
+   "role": "How many frames a turntable has: the \"frames\" meta, else `FRAMES`.",
+   "how": "Reads the meta.",
+   "why": "Lets a single still (one frame, turned three-quarters on) share the same machinery.",
+   "change": "Set before the node is added; strips of another size are kept in their own cache files (`_disk`)."
+  },
+  "func ask_now": {
+   "hash": "deaa702bd33f",
+   "role": "Queues a preview that is drawn but never saved - for something that changes, like an object as it is being edited.",
+   "how": "Calls `_enqueue` with no disk file.",
+   "why": "Saving a picture of a moving target would fill the cache with stale files.",
+   "change": "Nothing in the game calls it at present; use a fresh key each time the thing changes, as `_mem` keeps the first picture."
+  },
+  "var _saves": {
+   "hash": "e65b046cdecf",
+   "role": "The worker tasks writing finished strips to PNG, kept so they are always waited for.",
+   "change": "Pruned after each new preview and waited for in `_exit_tree`; every task added must end up here."
+  },
+  "func _done_task": {
+   "hash": "1a4462c0fc8b",
+   "role": "Tells whether a worker task has finished, and if so collects it.",
+   "how": "Checks `is_task_completed`, then waits on it (returning at once) so the pool frees it.",
+   "why": "Godot requires every task to be waited for; this lets the list of saves be pruned without blocking.",
+   "change": "Use it in any filter over task ids."
+  },
+  "func _exit_tree": {
+   "hash": "d6e1a35ee535",
+   "role": "Waits for every background job before the node goes.",
+   "how": "Waits on the PNG saves, the build task and the disk-read task.",
+   "why": "A worker still writing into a freed node would crash, and unwaited tasks leak.",
+   "change": "Any new worker task kind must be waited for here too."
+  },
+  "func get_thumb": {
+   "hash": "69e4bfc0c3c8",
+   "role": "A preview's first frame, or null if it isn't ready.",
+   "how": "Calls `frames` and takes frame 0.",
+   "why": "Lists show frame 0 at rest; a null tells the caller to `ask` for it.",
+   "change": "Pass the same `file` as for `ask`, so the disk name (which includes the file's time) matches."
+  },
+  "func frames": {
+   "hash": "bbdf4c31e122",
+   "role": "A thing's whole turntable if it's in memory; otherwise starts reading it from disk and returns [].",
+   "how": "Memory first; failing that, if a strip for this key exists on disk it is queued for `_pump_reads`, and `made` fires when it's in.",
+   "why": "Opening a list of a hundred previews costs nothing up front - they arrive a few a frame.",
+   "change": "Called every frame by TurntableHover while hovering, so it must stay a lookup."
+  },
+  "var _reading": {
+   "hash": "644fe1a835b3",
+   "role": "The disk-read pipeline: keys waiting or being read, the queue, the worker task, its output and the images waiting to become textures.",
+   "change": "Only `frames` adds and `_pump_reads` drains; a key stays in `_reading` until its texture is made, which stops it being queued twice."
+  },
+  "func _pump_reads": {
+   "hash": "64e884ebab83",
+   "role": "Brings cached previews in from disk without hitching.",
+   "how": "Collects a finished read batch, turns at most two images a frame into textures, then starts the next batch of up to eight PNG loads on a worker - unless too many are already waiting.",
+   "why": "Loading PNGs and making textures in one go cost a 40 ms frame; splitting it keeps the editor smooth.",
+   "change": "Tune the 2 (textures a frame) and 8 (batch size) together; a strip of the wrong width is dropped, so changed sizes just get redrawn."
+  },
+  "func _cut": {
+   "hash": "5d096ff4ade6",
+   "role": "Splits a strip into its frames.",
+   "how": "One AtlasTexture per frame, each a square region of the same strip texture.",
+   "why": "One texture upload per thing instead of one per frame.",
+   "change": "Must match how `_process` lays frames out in the strip."
+  },
+  "func ask": {
+   "hash": "ecf9b7c2ba5b",
+   "role": "Queues a preview of a model file.",
+   "how": "The maker loads the file with MeshIO on a worker; the disk name includes the file's modified time.",
+   "why": "A file saved again gets a new cache name, so its old picture isn't read from disk.",
+   "change": "MeshIO is `load`ed at call time to avoid a preload cycle; keep `path` the same key the list uses."
+  },
+  "func ask_mesh": {
+   "hash": "048764ffd87d",
+   "role": "Queues a preview of anything built by code (a shape, a material ball), saved to disk under its key.",
+   "how": "`_enqueue` with a disk name from the key alone.",
+   "why": "Shapes are keyed by their recipe, so the same recipe reuses its picture across sessions.",
+   "change": "The maker runs on a worker: it must only build meshes or nodes, never touch the scene tree."
+  },
+  "func _enqueue": {
+   "hash": "099f4c024cb1",
+   "role": "Adds a request unless it's already in memory, coming from disk, being drawn or queued.",
+   "how": "Checks each of those, then appends [key, maker, disk]. Headless runs skip it (nothing can be drawn).",
+   "why": "Lists ask for every visible item each refresh; the checks keep that free.",
+   "change": "Keep the headless guard - tests open these lists with no renderer."
+  },
+  "func clear_queue": {
+   "hash": "5916094d5500",
+   "role": "Drops requests not yet started, when the list changes.",
+   "how": "Clears `_queue`; the one being drawn finishes.",
+   "why": "Scrolling or filtering a big list would otherwise leave a long backlog of things no longer shown.",
+   "change": "Callers re-ask for what they still show right after."
+  },
+  "func _disk": {
+   "hash": "69ffcf0d5c1f",
+   "role": "The cache file name for a key.",
+   "how": "An md5 of the version, the key and the file's modified time, prefixed by the size when it's not the default.",
+   "why": "Any change to the file, the format or the size gives a new name, so stale strips are never read.",
+   "change": "Add to the hashed string anything else the picture depends on."
+  },
+  "func _process": {
+   "hash": "063537d857dc",
+   "role": "The preview machine: each tick it does one small step of the job in hand.",
+   "how": "Pumps disk reads; if idle and allowed by `gate`, starts the next maker on a worker; when the worker is done, puts the model on the pivot, frames it and shoots frame 0; then copies each drawn frame into the strip and turns to the next. At the end it saves the strip on a worker, cuts it and emits `made`.",
+   "why": "Spreading the work keeps each tick to a few milliseconds even while a hundred previews are made.",
+   "change": "Don't draw more than one frame a tick. `_wait` gives the GPU two frames before reading back."
+  },
+  "var _pending_dl": {
+   "hash": "5ae369b55c01",
+   "role": "The asynchronous GPU read-back in flight, and the image it delivered.",
+   "change": "Set and cleared only by `_download` and its callback; `_process` waits while `_pending_dl` is true."
+  },
+  "func _download": {
+   "hash": "067120e89b3e",
+   "role": "Fetches the drawn frame from the GPU without stalling, when the renderer allows it.",
+   "how": "Asks the RenderingDevice for the viewport texture's data asynchronously; the callback builds the Image. Returns false (use a plain read) with no RenderingDevice or an unexpected format.",
+   "why": "A plain `get_image` waits for the GPU - one stall per frame of every preview made the editor stutter.",
+   "change": "Only 8-bit RGBA formats are handled; the compatibility renderer falls back to the slow path."
+  },
+  "func _shoot": {
+   "hash": "ce9e0a16791c",
+   "role": "Turns the model to the next angle and asks for one render.",
+   "how": "Sets the pivot's Y rotation to the frame's share of a full turn (a single still is turned 0.6 rad) and sets the viewport to render once.",
+   "why": "One render per tick, only when needed.",
+   "change": "The angle step follows `_nf()`; change the still's pose here."
+  },
+  "func _aim": {
+   "hash": "2cb1e977f0bf",
+   "role": "Frames the model so it stays fully in view all the way round.",
+   "how": "Merges every visual's bounds, centres the model on the turning axis, takes a radius that covers any rotation, and backs the camera off far enough for that radius at the camera's angle of view, slightly from above.",
+   "why": "Without it big or off-centre models would swing out of the picture.",
+   "change": "The 0.32 is the camera's height; 0.8 and 1.02 tighten or loosen the fit. Raise `VERSION` after changing them."
+  }
+ }
+}

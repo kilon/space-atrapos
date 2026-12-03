@@ -1,0 +1,119 @@
+{
+ "file": {
+  "role": "Morpheas's Steps tab: shows the open asset's recipe (MorpheasRecipe) - its base (a generator's code or your ECurve model) and the steps that run on it (your layer, code modifiers) - and lets you pick, toggle, reorder, add and remove them, edit a modifier's knobs, spawn the asset in the game, and make the recipe a layer of its generator. Morpheas (`m`) owns the recipe and the build; this panel only edits and shows.",
+  "principles": "- The recipe is the truth: every button calls a MorpheasRecipe method, then the list is rebuilt from the recipe.\n- `refresh` rebuilds only when a signature of what it shows changes, so Morpheas can call it freely.\n- Knobs are made from a modifier's PARAMS ([name, default, choices or min, max]), the same way the generator's are.",
+  "change": "- New bar action: add an `_icon` in `_ready`; new knob type: a branch in `_knob`.\n- Anything the list shows must be in `refresh`'s signature hash, or the list won't update.\n- After changing step state outside `refresh`, set `_sig = 0` to force a rebuild.\n- See it in Talos > Morpheas, Tools panel > Steps."
+ },
+ "blocks": {
+  "var m": {
+   "hash": "a8fdb8ecaa69",
+   "role": "The panel's state: Morpheas (`m`, set by Morpheas before `_ready`), the picked step (-1 base, -2 none), its containers and the signature of what it last drew.",
+   "change": "`m` must be set before the panel enters the tree. `picked` indexes steps - keep it valid when steps move or go."
+  },
+  "func _ready": {
+   "hash": "10766a722359",
+   "role": "Builds the panel: the action bar, the add-step menu, and a scrolling area with the step rows, the error line, the knobs and the guides.",
+   "how": "Creates and names each container (the names are how tests and `refresh` find them), then calls `refresh`.",
+   "why": "The layout is fixed; only the rows, knobs and guides are rebuilt later.",
+   "change": "Keep node names (\"AddLayer\", \"AddStep\") - `refresh` and `_show_add` look them up."
+  },
+  "func _icon": {
+   "hash": "57574af67ce9",
+   "role": "Makes a small named icon button with a tooltip and an action.",
+   "how": "Names it, dresses it with `EditorIcons.small` at 28 px and connects the callback.",
+   "why": "One look for the bar's and the rows' buttons.",
+   "change": "Icons must exist in EditorIcons."
+  },
+  "func refresh": {
+   "hash": "4843a4098e40",
+   "role": "Redraws the recipe list, the bar's states, the knobs and the guides - when something they show has changed.",
+   "how": "Hashes the steps, base, errors, guide names, the pick and the layer state; if unchanged, returns. Otherwise rebuilds a row for the base and each step, enables the add buttons by what the recipe allows, and refills knobs and guides.",
+   "why": "Morpheas calls it on every change of the scene or build; the signature keeps that cheap.",
+   "change": "Add anything newly shown to the hash. Guides are read live only while the tab is visible (`guides_now` otherwise) - they cost a scene walk."
+  },
+  "func _row": {
+   "hash": "d32076eb2db0",
+   "role": "Makes one step's row: its on toggle, icon, name button (red with its error), and up, down and remove.",
+   "how": "The base gets just its name; each control calls the recipe or the panel's handlers with the row's index.",
+   "why": "Each step must be controllable in place, and an erroring step must stand out.",
+   "change": "Closures capture the index `i`; rows are rebuilt after any change, so indices stay right."
+  },
+  "func _pick": {
+   "hash": "bfd05e4bd88e",
+   "role": "Picks a step: Morpheas shows the scene under it or opens its code.",
+   "how": "Sets `picked`, forces a redraw, calls `m.pick_step`.",
+   "why": "The pick decides what the viewport and code editor show.",
+   "change": "Pass -1 for the base."
+  },
+  "func _moved": {
+   "hash": "774e86d14f72",
+   "role": "Moves a step earlier or later.",
+   "how": "Asks the recipe to move it, keeps the pick on it if it was the picked one, redraws.",
+   "why": "Step order decides what each runs on.",
+   "change": "If the picked step was the neighbour swapped with it, `picked` isn't adjusted and ends up on the moved step."
+  },
+  "func _removed": {
+   "hash": "7746de63f458",
+   "role": "Takes a step out of the recipe (its file stays).",
+   "how": "Removes it, clears the pick, redraws.",
+   "why": "Steps are references to scripts; removing one doesn't delete code.",
+   "change": "Clearing the pick avoids an index pointing at a different step."
+  },
+  "func _fill_params": {
+   "hash": "a92a2be0833a",
+   "role": "Shows the picked code step's knobs and its last error.",
+   "how": "Reads the step's PARAMS through `m.recipe.params_of`, and makes a label and a `_knob` for each, with the saved value or the default.",
+   "why": "Lets a modifier be tuned without editing code.",
+   "change": "Setting a knob calls `m.recipe.set_param`, which rebuilds the asset."
+  },
+  "func _knob": {
+   "hash": "eb8b9b19294d",
+   "role": "Makes a control for one knob: a dropdown, colour, check, text or number.",
+   "how": "Chooses by the PARAMS entry (a choices array) or the value's type; numbers use the entry's min/max when given and keep ints as ints.",
+   "why": "Same knob rules as the generator's, so modifiers and generators feel alike.",
+   "change": "A new value type needs a branch here before the number fallback. Text commits on Enter or leaving the field."
+  },
+  "func _fill_guides": {
+   "hash": "13cfc63ef3ce",
+   "role": "Lists the scene's guides - named free curves - as buttons.",
+   "how": "One button per guide name with its kind and length in the tooltip; a click picks it.",
+   "why": "Generators and modifiers follow guides by name; this makes them easy to find and move.",
+   "change": "Names are made node-safe; keep the shown text as the real name."
+  },
+  "func _pick_guide": {
+   "hash": "816d983dbc9c",
+   "role": "Selects a guide's curve in ECurves.",
+   "how": "Finds the curve with that name in `curve_tools`, selects it and redraws its panel and the view.",
+   "why": "Moving the guide's points then rebuilds the asset along it.",
+   "change": "Reaches into CurveTools' private `_refresh_panel` - keep in step if that changes."
+  },
+  "func _show_add": {
+   "hash": "0e1bfef0a479",
+   "role": "Opens the add-step menu: the game's and your mod's modifiers, and new ones from a template.",
+   "how": "Fills the menu from `MorpheasNew.modifiers()` with ids by index (paths in the metadata), adds the two template items (1000, 1001) and pops it under the button.",
+   "why": "Modifiers are scripts; listing them saves typing paths.",
+   "change": "Keep the template ids above any modifier count."
+  },
+  "func _on_add": {
+   "hash": "2aa8557e7b6c",
+   "role": "Adds the chosen modifier as a step, or makes a new one from a template first.",
+   "how": "For 1000/1001 asks a name, creates the script with `MorpheasNew.create_modifier` and adds it; otherwise adds the picked path. Then picks the new step.",
+   "why": "The new step opens straight away so it can be edited.",
+   "change": "Errors from creating are shown through `m._say`."
+  },
+  "func _spawn": {
+   "hash": "8ea59031151c",
+   "role": "Places the saved asset in the running game in front of the player.",
+   "how": "Needs a saved, clean model; registers it as a recipe asset (data/assets.json through EditTarget) and asks `CustomAssets.spawn_near`.",
+   "why": "The game builds from the saved recipe, so unsaved edits wouldn't appear.",
+   "change": "Works only when Talos was opened over a game (F8); otherwise it's only listed."
+  },
+  "func _toggle_layer": {
+   "hash": "663e22e62543",
+   "role": "Makes the recipe (or stops it being) a layer of its generator: applied to every ship, rock... the game builds of that kind.",
+   "how": "Needs a saved model; sets `layer_for` in the recipe, registers or unregisters it, saves the recipe, reloads Recipes, and for ships clears EmpireHulls' cache so new ships pick it up.",
+   "why": "Already built designs stay as they are; the next ones get the layer.",
+   "change": "Other generators with caches need the same clearing as ships. Touches EmpireHulls' private `_cache` directly."
+  }
+ }
+}

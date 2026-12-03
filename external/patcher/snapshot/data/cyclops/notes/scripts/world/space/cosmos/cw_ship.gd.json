@@ -1,0 +1,121 @@
+{
+ "file": {
+  "role": "Cosmos 5/10: where your ship is when it isn't with you, and getting it back - left at a station when you ride a trader through a gate, recalled to a port (B), lifted off and called down on a planet, or flown to you mid-air. It also resumes a save on foot, and keeps the walker out of solid things outdoors (`walker_bumps`).",
+  "principles": "- Your ship's whereabouts live in the save's `CosmosGame.extra` (\"ship_at\", \"riding\", \"foot_at\", \"on_planet\"), so they survive scene changes.\n- Travel is a timer, not a simulation: recalls count down `_recall`, calls run `_call` as scripted moves in planet-local space.\n- Nothing waits in one frame: resuming aboard a trader or in a port awaits frames until the ship or hangar is built.",
+  "change": "- Recall times: the ETA numbers in `_recall_ship`; call flight: `CALL_TIME`, `CALL_ALT`, `PICK_ALT` (cw_base.gd).\n- A new \"where the ship is\" key in `extra` needs reading in `_place_ship_left` and clearing when the ship is back.\n- Test with tests/test_cosmos.gd (it uses `dry_run` to skip scene changes)."
+ },
+ "blocks": {
+  "func _bought_first_ship": {
+   "hash": "d67d0b23b507",
+   "role": "Makes a ship bought at a shipyard, when you had none, yours and brings it down this port's lift.",
+   "how": "Clears the no-ship markers, applies the class's stats at full health, and starts a 2 s recall.",
+   "why": "A new game can start without a ship; this joins the shipyard to the recall path, so no special arrival code is needed.",
+   "change": "Called from cw_life.gd after a purchase; the delay is the `t` of `_recall`."
+  },
+  "func _leave_ship_behind": {
+   "hash": "a2f2b2067c1d",
+   "role": "Records where your ship stays when you leave the system without it.",
+   "how": "Saves system, station and pad in `extra[\"ship_at\"]` - its pad if docked, else this system's first station.",
+   "why": "The next scene reads it to hide the ship or dock it where you left it.",
+   "change": "Does nothing if already elsewhere, so the first record stands."
+  },
+  "func _place_ship_left": {
+   "hash": "386f284d4692",
+   "role": "On loading a system, puts your ship where the save left it; true if it did.",
+   "how": "In another system it hides it far below and marks it elsewhere; here it finds the station and pad (or a free one), lowers the pad into its lift and sets the ship on it, landed and docked.",
+   "why": "The ship waits in the lift shaft (`LIFT_DEPTH`) like a stored ship rather than sitting on the deck.",
+   "change": "Called from cw_orbits.gd while the system is built. Pad size needs `CosmosShip.HULL_R * 2.6`."
+  },
+  "func _recall_ship": {
+   "hash": "46bf824fada8",
+   "role": "B in a port your ship isn't in: sends for it.",
+   "how": "Works out an ETA - 25 s, or by distance from another station here, or 40 s plus 45 s per jump from another system - and starts `_recall`.",
+   "why": "A short wait makes distance matter without a flown journey.",
+   "change": "The ETA numbers are here; pressing B again only reports time left."
+  },
+  "func _recalling": {
+   "hash": "34e12e2de48c",
+   "role": "Each frame: counts a recall down and, at zero, brings the ship to a free pad of the port you're in.",
+   "how": "Waits while you're not in a port or no pad is free; frees the old pad, puts the ship on the new pad and starts the docking script at phase 2 - down the lift.",
+   "why": "Reusing `_dock` means arrival looks like any docking.",
+   "change": "Retry waits are the 3 s and 5 s. The pad must belong to this hangar's platform."
+  },
+  "func _ride_through": {
+   "hash": "9daa8bf720da",
+   "role": "You're aboard a trader that reaches its gate: you go on to the next system with it, your ship left behind.",
+   "how": "Records the ship's place, marks you riding that trader, finishes the trader's leg in Galaxy and loads the next system.",
+   "why": "\"riding\" lets `_resume_on_foot` put you back aboard the same trader there.",
+   "change": "Called by cw_traffic.gd. `_jumping` guards against firing twice; `dry_run` stops before the scene change for tests."
+  },
+  "func ride_jump": {
+   "hash": "72b6a54f0eb1",
+   "role": "A hired ride (a pad pilot, a town pilot) takes you to system `to`: you arrive on foot at its first station's port.",
+   "how": "Leaves the ship behind, sets \"foot_at\" with no station (meaning the first one), and loads the system.",
+   "why": "You don't fly the jump, so you arrive standing in a port.",
+   "change": "Called by CosmosNpcShip. `note_event(\"ride_done\")` feeds the tutorial."
+  },
+  "func _resume_on_foot": {
+   "hash": "1121f55671f4",
+   "role": "After a system loads: puts you on foot where the save or the last jump says - on a world, aboard a trader, or in a port.",
+   "how": "\"start\" / \"on_planet\" set you down on a planet; \"riding\" waits up to 15 s for the trader to fly in, builds its interior and puts you in its hold; otherwise you land in a station port's hangar once built.",
+   "why": "Everything is awaited frame by frame, so the load never freezes.",
+   "change": "Called from cw_base.gd. `_resuming` tells the rest of Cosmos not to interfere."
+  },
+  "func _set_down_on_world": {
+   "hash": "fa69b9a60db9",
+   "role": "Puts you on foot on a planet: at a saved spot, or on a new game by its first city's landing field.",
+   "how": "Finds the planet by name (or the first with towns), places the walker on the ground there facing along it, and moves the floating origin to you.",
+   "why": "A new game starts on foot by people to talk to.",
+   "change": "If the named planet has no towns and no saved spot, `pl.towns[0]` fails - give such planets a spot. The -24 / 4 offset is where you stand on the field."
+  },
+  "func _make_walker": {
+   "hash": "d8c4faa88a37",
+   "role": "Puts you on foot on a deck (a hangar or a ship's interior).",
+   "how": "Creates the walker if needed, places it on the deck facing `face`, hands it the camera and the gauge, and moves the origin.",
+   "why": "Shared by both arrival paths of `_resume_on_foot`.",
+   "change": "Keep in step with `_set_down_on_world`'s similar steps."
+  },
+  "func can_save": {
+   "hash": "3f80458fac37",
+   "role": "Whether saving is allowed now: not while riding a moving ship.",
+   "how": "Checks `riding()`.",
+   "why": "A save mid-ride couldn't put you back on a moving ship.",
+   "change": "SaveGame, CosmosGame and the menu ask it; add other no-save moments here."
+  },
+  "func _deposits_here": {
+   "hash": "1acd42cf1cd8",
+   "role": "Keeps the mining deposits of the planet you're walking on, and drops them when you fly off.",
+   "how": "Makes a CosmosDeposits for the walker's planet when it changes; frees it once you're flying with no walker.",
+   "why": "Deposits only matter on foot, so they cost nothing elsewhere.",
+   "change": "Called each frame from cw_frame.gd; keep it cheap."
+  },
+  "func walker_bumps": {
+   "hash": "f4ec23f7ca61",
+   "role": "Keeps you out of solid things on foot: people, hulls, big creatures, the landed ship's legs, dungeon walls, towns, builds, bridges, deposits, dug ground and cave ceilings, boulders and the sea floor.",
+   "how": "Each test pushes your position out sideways along the ground; the total push is noted as a wall (for climbing). Aboard a ship or a preview deck it does nothing.",
+   "why": "Only the walker moves, so pushes are cheaper than physics bodies for every rock.",
+   "change": "The legs list copies MinoanShip.LEGS (its comment still says CosmosShip._build): keep the two in step. Called each step by CosmosWalker."
+  },
+  "func ship_call": {
+   "hash": "51ff7b196bd9",
+   "role": "B: calls or sends your ship, as the situation fits.",
+   "how": "In a port without it: recall. Flying high or in space: it flies to you and you're aboard. Landed near you: it lifts off and goes away. Away: it lands on the nearest clear spot.",
+   "why": "One key does the right thing everywhere.",
+   "change": "Each case sets `_call` with a kind (\"pick\", \"up\", \"down\") that `_ship_calling` plays."
+  },
+  "func _landing_spot_near": {
+   "hash": "d7e110d37083",
+   "role": "Finds a clear, level place for the ship 40-140 m from you, or a town's landing field if you're in one.",
+   "how": "Tries rings of 10 directions outward, skipping cleared town ground, and asks `_spot_why` until a spot passes; the ship faces away so its ramp points at you.",
+   "why": "Called ships mustn't land on houses or slopes.",
+   "change": "Rings are the four radii. Returns `Transform3D()` when none is found."
+  },
+  "func _ship_calling": {
+   "hash": "ea04e826e57f",
+   "role": "Each frame: plays the ship's called move - flying to pick you up, lifting away, or coming down to land.",
+   "how": "Eases between transforms in planet-local space over `CALL_TIME`; \"pick\" ends with you embarked, \"up\" hides the ship, \"down\" lands it with legs and ramp down.",
+   "why": "Planet-local space keeps the move correct while the planet turns and the origin shifts.",
+   "change": "Height and path are `CALL_ALT` and the 0.6 / 0.4 forward shares."
+  }
+ }
+}

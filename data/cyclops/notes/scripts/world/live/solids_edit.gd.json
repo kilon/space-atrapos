@@ -1,0 +1,252 @@
+{
+ "file": {
+  "role": "One common way to read and edit the game's collision, whatever kind of place keeps it: towns and your structures (CosmosSolids), dungeons, stations, hangars and ship interiors each store solids in their own form. The Live Editor's Collision tab edits through it, and each place's builder calls `installed` so saved edits come back.",
+  "principles": "- Every system's solids become one list of shapes `{kind, xf, half, on, use, ro, id}` in the node's own space; writing converts back to the system's arrays.\n- Nothing runs during play: the systems keep their own fast lookups, rebuilt once at an edit.\n- Saved edits are a difference from what the place builds (deleted, changed, added), matched by shape, so they survive a rebuild.\n- The state lives in metadata on the node (`solids_base`, `solids_now`, `solids_src`), so a fresh build is noticed and re-read.",
+  "change": "- A new kind of place: add it to `kind_of`, `_primary`, `_read` and a `_set_<kind>` writer, and call `installed` where it builds its solids.\n- Keep each `_set_*` writing exactly the fields the system reads (grids, bounds, caches cleared), or edits won't take until a rebuild.\n- tests/test_solids_edit.gd covers reading, writing, records and reverts."
+ },
+ "blocks": {
+  "const SECTION": {
+   "hash": "b7c784030801",
+   "role": "The LiveEdits section name the edits are saved under, `EPS` the tolerance for two shapes being the same, and `WALK_H` how tall a flat footprint is drawn.",
+   "change": "Changing `SECTION` orphans every saved collision edit. Raising `EPS` makes saved edits match looser builds but risks matching the wrong neighbour."
+  },
+  "func kind_of": {
+   "hash": "376f443ae641",
+   "role": "Says which collision system a node keeps itself, or \"\".",
+   "how": "Tests the node's class in turn.",
+   "why": "Every other function dispatches on this name.",
+   "change": "A new system starts here; then add it to `_primary`, `_read` and `set_boxes`."
+  },
+  "func owner_of": {
+   "hash": "faee7918edb6",
+   "role": "Finds the place whose solids a clicked node belongs to.",
+   "how": "Walks up the parents until one has a kind.",
+   "why": "The Collision tab picks any node under the mouse; edits must go to the place that owns the solids.",
+   "change": "Relies on `kind_of` alone."
+  },
+  "func rotation_of": {
+   "hash": "627e5ec00730",
+   "role": "Says how the editor may turn a place's boxes: not at all, about up only, or freely.",
+   "how": "Towns turn boxes about up (as prisms), stations take any turn, the rest are axis-aligned.",
+   "why": "Each system can only store certain shapes: a dungeon grid has no turned boxes, so the editor must not offer turning.",
+   "change": "Keep in step with what the matching `_set_*` can write."
+  },
+  "func has_solids": {
+   "hash": "18544de73547",
+   "role": "Tells whether the place has built its collision yet.",
+   "how": "Checks its primary array is a non-empty array.",
+   "why": "Places build solids in the background; editing or applying a record before then would read nothing.",
+   "change": "Uses `_primary`, so a new system just needs its array named there."
+  },
+  "func current": {
+   "hash": "dcb06ff9f628",
+   "role": "Tells whether the shapes read here still match the place's arrays.",
+   "how": "Compares the array object and its size with those noted at the last read or write.",
+   "why": "A place may rebuild its solids (a reload, a new chunk); the Collision tab then re-reads instead of showing stale boxes.",
+   "change": "Any writer must call `_mark_src` after replacing the array, or the next check reports it stale."
+  },
+  "func boxes": {
+   "hash": "3e6ea032cd5d",
+   "role": "The place's shapes as they are now, for the editor to show and change.",
+   "how": "Makes sure the base is read, then returns copies of the edited list, or of the base if nothing was edited.",
+   "why": "Copies let the editor change shapes freely without touching what the place uses until `set_boxes`.",
+   "change": "Callers own the returned list; pass it back through `set_boxes` to make changes real."
+  },
+  "func base": {
+   "hash": "b357750966c6",
+   "role": "The shapes as the place built them: the reference every saved edit is measured against.",
+   "how": "Reads the system's arrays once per build, numbers each shape with its index `id`, and caches it in `solids_base`; a new build clears the edited list.",
+   "why": "Edits must be differences from the original, so it is read before anything is replaced.",
+   "change": "The `id` numbering is what `record` uses to tell changes from additions; keep it the index in this list."
+  },
+  "func set_boxes": {
+   "hash": "21410477cac0",
+   "role": "Makes a list of shapes the place's real collision, at once.",
+   "how": "Reads the base first, then hands a copy to the system's writer and keeps it as `solids_now`, noting the new array so it counts as current.",
+   "why": "One entry point for every system; the editor never needs to know how each stores its solids.",
+   "change": "A new system needs a branch in the match; unknown kinds return without marking anything."
+  },
+  "func revert": {
+   "hash": "4a269e7cf552",
+   "role": "Undoes every edit: the place back to what it built.",
+   "how": "Writes the base list back and drops the edited one.",
+   "why": "Lets the editor throw away changes without rebuilding the place.",
+   "change": "Doesn't clear the saved record in LiveEdits; the caller does that."
+  },
+  "func record": {
+   "hash": "9a04021b6920",
+   "role": "Turns the current edit into a saveable difference: shapes deleted, changed and added.",
+   "how": "Walks the edited list: a shape with a base `id` is a change if it differs, one without is an addition; base shapes never seen are deletions. All are encoded for JSON.",
+   "why": "Saving only differences keeps the file small and lets the edit apply again to a fresh build of the same place.",
+   "change": "Returns {} for no change, which the Collision tab uses to remove the saved entry; keep that."
+  },
+  "func apply_record": {
+   "hash": "578a8e420a67",
+   "role": "Puts a saved edit back on a freshly built place.",
+   "how": "Starts from the base; finds each deleted or changed shape by its shape (`_match`), removes or replaces it, appends additions, then writes the result. Read-only prisms only take the on/off change.",
+   "why": "Matching by shape instead of index means the edit still lands if the build order changes; unmatched entries are skipped rather than breaking.",
+   "change": "Idempotent - always from the base - so it can run on every build; keep it that way."
+  },
+  "func installed": {
+   "hash": "c6cff0f8be18",
+   "role": "The hook a place's builder calls once its solids exist, to bring back its saved collision edit.",
+   "how": "Looks up the node's `edit_key` in LiveEdits (loading it if needed) and applies the \"collision\" section.",
+   "why": "Applies the edit the moment solids appear, so the player never walks a frame through the unedited collision.",
+   "change": "Called by stations, hangars, dungeons and ship interiors; a new place must set meta `edit_key` and call it after building."
+  },
+  "func _match": {
+   "hash": "c47461eee30b",
+   "role": "Finds the base shape a saved entry refers to.",
+   "how": "Returns the first unused base index whose shape matches, ignoring on/off.",
+   "why": "`used` stops two entries claiming the same base shape when shapes repeat.",
+   "change": "Matching strictness comes from `same` and `EPS`."
+  },
+  "func same": {
+   "hash": "4b37d0406233",
+   "role": "Tells whether two shapes are the same, within `EPS`.",
+   "how": "Compares kind, use, optionally on/off, centre, half size and each basis axis.",
+   "why": "Floats saved to JSON and rebuilt never match exactly; a tolerance keeps saved edits finding their shapes.",
+   "change": "The basis tolerance is a fixed 0.01; loosen both together if matches start failing."
+  },
+  "func enc_shape": {
+   "hash": "13a9aa92d0e6",
+   "role": "A shape as compact JSON for the save.",
+   "how": "Keeps kind, centre, half size and on; basis and use only when not the default. Numbers via LiveEdits.enc.",
+   "why": "Most shapes are unturned, so omitting the identity basis keeps the file small.",
+   "change": "Every field written here must be read back in `dec_shape`."
+  },
+  "func dec_shape": {
+   "hash": "9cc38d2a35f5",
+   "role": "Reads a saved shape back.",
+   "how": "Rebuilds the transform from centre and basis (identity if absent) and marks prisms read-only.",
+   "why": "The inverse of `enc_shape`.",
+   "change": "Keep the short keys in step with `enc_shape`."
+  },
+  "func make": {
+   "hash": "a3ba3174057c",
+   "role": "A plain new box, the kind the editor adds.",
+   "how": "Builds the shape dictionary with positive half sizes and `id` -1 (an addition).",
+   "why": "One constructor keeps every shape carrying all the fields the rest expects.",
+   "change": "A new shape field gets its default here."
+  },
+  "func bounds": {
+   "hash": "e4ee5a734d9b",
+   "role": "The axis-aligned box around a shape, in the node's space.",
+   "how": "Transforms the shape's local box by its transform.",
+   "why": "Hangars and interiors store only axis-aligned footprints, and the editor uses it for picking and drawing.",
+   "change": "Turned shapes grow; that's what the axis-aligned systems will store."
+  },
+  "func ray": {
+   "hash": "71dcb909739f",
+   "role": "Where a mouse ray first hits a shape, for picking in the editor.",
+   "how": "Moves the ray into the shape's own space and reuses CosmosSolids' ray-box test.",
+   "why": "One test handles turned boxes by turning the ray instead.",
+   "change": "Returns INF on a miss, as CosmosSolids._ray_box does."
+  },
+  "func distance": {
+   "hash": "d742114dd57c",
+   "role": "How far a point is from a shape (0 inside), for the editor's nearest-shape picks.",
+   "how": "Clamps the point into the box in local space and measures the gap back in node space.",
+   "why": "Measuring in node space keeps scaled or turned boxes honest.",
+   "change": "Exact for boxes; prisms are treated as their bounding box."
+  },
+  "func _primary": {
+   "hash": "760262c824a4",
+   "role": "The array each system installs its solids as.",
+   "how": "Picks `_solids`, `_boxes` or `blocks` by kind.",
+   "why": "Its identity tells a new build from ours (`current`, `base`).",
+   "change": "If a system renames its array, change it here too."
+  },
+  "func _same_src": {
+   "hash": "8ac3fb39c7de",
+   "role": "Tells whether the array is the one last noted.",
+   "how": "Same object (`is_same`) and same size.",
+   "why": "A rebuild usually makes a new array; the size check also catches one refilled in place.",
+   "change": "Pairs with `_mark_src`."
+  },
+  "func _mark_src": {
+   "hash": "49cc325a7a00",
+   "role": "Notes which array the shapes were read from or written to.",
+   "how": "Stores the array and its size as node metadata.",
+   "why": "Lets `current` and `base` notice rebuilds.",
+   "change": "Call after every write of a system's array."
+  },
+  "func _copy": {
+   "hash": "7298a62d93a2",
+   "role": "A copy of a shape list, each shape its own dictionary.",
+   "how": "Duplicates each dictionary (shallow).",
+   "why": "So callers can change shapes without altering the cached base.",
+   "change": "Shallow: transforms are values, but a prism's `src` is shared - never mutate it."
+  },
+  "func _read": {
+   "hash": "336611718a71",
+   "role": "Reads a system's own arrays into the common shape list.",
+   "how": "Per kind: town and dungeon blocks via `_from_block`; station entries as turned boxes or cylinders (rings read-only); hangar camera boxes paired with matching footprints into \"both\" shapes, the rest \"walk\"; interiors' footprints at sill height.",
+   "why": "The hangar keeps the same wall twice (for camera and feet); pairing them shows and edits it once.",
+   "change": "Every field a writer needs back must be read here (e.g. the station's `ring`)."
+  },
+  "func _foot_key": {
+   "hash": "f60910886f5f",
+   "role": "A key for a footprint rectangle, to pair hangar camera boxes with foot blocks.",
+   "how": "Rounds the corners to 5 cm.",
+   "why": "Floats from two sources rarely match exactly.",
+   "change": "Coarser rounding pairs more boxes, perhaps wrongly."
+  },
+  "func _foot": {
+   "hash": "871d1e52426e",
+   "role": "A flat footprint `[x0, z0, x1, z1]` as a box `WALK_H` tall, so it can be seen and edited.",
+   "how": "Centres a box on the rectangle starting at height `y0`.",
+   "why": "Footprints have no height; the editor needs a solid to draw and pick.",
+   "change": "Height is display only - writers keep just the rectangle."
+  },
+  "func _from_block": {
+   "hash": "124f9bc91b1f",
+   "role": "A CosmosSolids block (an AABB or a Prism) as a shape.",
+   "how": "AABBs become boxes; a flat-topped rectangular prism becomes a box turned about up; any other prism stays read-only, shown by its bounds.",
+   "why": "Only box-like solids can be moved and resized safely; odd prisms can still be turned off.",
+   "change": "To edit other prisms, the editor needs a shape kind for them and `_to_block` must rebuild them."
+  },
+  "func _to_block": {
+   "hash": "dcb4885e39b7",
+   "role": "A shape back as a CosmosSolids block (null if off).",
+   "how": "Prisms return their source; unturned boxes (or where turning isn't allowed) become AABBs; turned boxes become a four-cornered Prism.",
+   "why": "CosmosSolids can only hold AABBs and prisms, so a yaw is expressed as a rotated footprint.",
+   "change": "The yaw formula must match `_from_block`'s, or boxes spin on each round trip."
+  },
+  "func _set_solids": {
+   "hash": "f52ef9802874",
+   "role": "Writes shapes into a town's or structure's CosmosSolids.",
+   "how": "Turns each shape that is on into the system's own entry and stores the array (and any lookup it needs) on the node with `set`.",
+   "why": "The game's collision code reads only its own arrays, so writing them directly is all it takes for an edit to be felt at once.",
+   "change": "The grid must be rebuilt with every write, or the new solids aren't found."
+  },
+  "func _set_dungeon": {
+   "hash": "554814884e23",
+   "role": "Writes shapes into a dungeon's solids, as axis-aligned boxes only.",
+   "how": "Turns each shape that is on into the system's own entry and stores the array (and any lookup it needs) on the node with `set`.",
+   "why": "The game's collision code reads only its own arrays, so writing them directly is all it takes for an edit to be felt at once.",
+   "change": "Dungeons take no turned boxes (`yaw_ok` false); keep `rotation_of` saying \"none\"."
+  },
+  "func _set_station": {
+   "hash": "3f8c41daf518",
+   "role": "Writes shapes into a station's oriented boxes and cylinders, and its overall bound.",
+   "how": "Turns each shape that is on into the system's own entry and stores the array (and any lookup it needs) on the node with `set`.",
+   "why": "The game's collision code reads only its own arrays, so writing them directly is all it takes for an edit to be felt at once.",
+   "change": "Keep the entry layout `[ring, centre, radius, inverse, half, cylinder, basis]` in step with CosmosStation's `_solids`."
+  },
+  "func _set_hangar": {
+   "hash": "538e093bfe77",
+   "role": "Writes shapes into a hangar's camera boxes and foot blocks, by each shape's `use`.",
+   "how": "Turns each shape that is on into the system's own entry and stores the array (and any lookup it needs) on the node with `set`.",
+   "why": "The game's collision code reads only its own arrays, so writing them directly is all it takes for an edit to be felt at once.",
+   "change": "Clearing `_cells` makes the hangar rebuild its block lookup; keep that if its cache changes."
+  },
+  "func _set_interior": {
+   "hash": "5c979ff12010",
+   "role": "Writes shapes into a ship interior's furniture footprints.",
+   "how": "Turns each shape that is on into the system's own entry and stores the array (and any lookup it needs) on the node with `set`.",
+   "why": "The game's collision code reads only its own arrays, so writing them directly is all it takes for an edit to be felt at once.",
+   "change": "Only the rectangle is kept; height is the sill's."
+  }
+ }
+}

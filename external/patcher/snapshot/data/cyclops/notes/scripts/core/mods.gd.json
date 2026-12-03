@@ -1,0 +1,243 @@
+{
+ "file": {
+  "role": "The Mods autoload, the first one: lays players' mods (user://mods/<id>/) over the game before anything else loads, and manages them - install, create, enable, order, export, remove. The title screen's Mods screen (mods_screen.gd) and the Mod Editor drive it; main_menu.gd calls `started` once the title is up.",
+  "principles": "- Every mod's files, plus merged JSON, go into one zip mounted over res://, so file reads and directory listings see them; a front ResourceFormatLoader serves `load()`ed files from the mod's raw files (an export only knows its own imports).\n- Later mods win; `.merge` files deep-merge into the game's JSON instead of replacing it.\n- Safe by default: a start that never reaches the title runs without mods next time; `--no-mods` skips them.\n- The zip is rebuilt only when the mods' files change (a signature of names, sizes and times).",
+  "change": "- A new file type for mods: add its extension to `FRONT` and `TYPES`, and a case in `Loader._load` if Godot can't load the raw file.\n- Keep it the first autoload, and keep `_init` light: nothing else of the game is loaded yet.\n- Test with tests that make a mod in a scratch user folder; after changing the zip format, delete user://mods/.cache to force a rebuild."
+ },
+ "blocks": {
+  "const DIR": {
+   "hash": "2540b02fac4f",
+   "role": "Where mods live, the enabled list, the cache (zip and booting mark), the files subfolder; `FRONT` - extensions loaded from the mod's own file; `TYPES` - the resource type each gives.",
+   "change": "`FRONT` and `TYPES` must stay in step; images map to ImageTexture in `Loader._get_resource_type`."
+  },
+  "var active": {
+   "hash": "bff2607fc1e6",
+   "role": "What's running: the active mods' info, which mod file replaces each res:// path, which mods touch each path, problems found, safe mode, the mods' main objects, and the loader.",
+   "change": "`errors` and `touched` are what the Mods screen shows; fill them rather than pushing errors."
+  },
+  "func _init": {
+   "hash": "b328ac13e861",
+   "role": "Mounts the enabled mods as early as possible, unless this start must run without them.",
+   "how": "Skips on `--no-mods` or nothing enabled; if the booting mark is still there, the last start failed - safe mode; otherwise writes the mark and `_mount`s.",
+   "why": "`_init` of the first autoload runs before any other game script loads, so modded scripts and data are seen everywhere.",
+   "change": "Keep it free of other autoloads: they don't exist yet."
+  },
+  "func _ready": {
+   "hash": "4c3f760a4107",
+   "role": "Schedules the mods' main scripts once the game is up.",
+   "how": "Deferred `_run_mains` if any mod is active.",
+   "why": "Deferred means every autoload's `_ready` has run, so mains can use them.",
+   "change": "Nothing else should wait here."
+  },
+  "func started": {
+   "hash": "dddac986aa1b",
+   "role": "Marks this start with mods as good.",
+   "how": "Deletes the booting mark.",
+   "why": "Without it, the next start would go into safe mode.",
+   "change": "Called by main_menu.gd when the title appears; keep that call."
+  },
+  "func installed": {
+   "hash": "e2f01b5f878c",
+   "role": "Every mod in user://mods, in load order, for the Mods screen.",
+   "how": "Reads each folder's info, marks enabled ones, sorts enabled first in their order, then the rest by name.",
+   "why": "The screen shows the order that will apply.",
+   "change": "Hidden folders (like .cache) are skipped."
+  },
+  "func info": {
+   "hash": "ef1b83e5d6f7",
+   "role": "A mod's mod.json with its id and folder, or {} when there's none.",
+   "how": "Parses the file, marks broken JSON, fills missing fields with defaults.",
+   "why": "Callers can rely on every key being there; broken mods are listed but not mounted.",
+   "change": "New mod.json fields: give them defaults here and strip runtime keys in `save_info`."
+  },
+  "func save_info": {
+   "hash": "55364593bb34",
+   "role": "Writes a mod's mod.json.",
+   "how": "Drops the runtime keys (dir, enabled, broken) and writes pretty JSON.",
+   "why": "Keeps the file clean of state the game adds.",
+   "change": "Add any other runtime-only key to the erase list."
+  },
+  "func enabled": {
+   "hash": "8e8bc551fa2d",
+   "role": "The enabled mods' ids, in load order.",
+   "how": "Reads mods.cfg and keeps ids whose folder still exists.",
+   "why": "A deleted mod folder never breaks the start.",
+   "change": "The order is the precedence: later wins."
+  },
+  "func set_enabled_list": {
+   "hash": "ae2b407cb518",
+   "role": "Writes the enabled list.",
+   "how": "Loads, sets and saves mods.cfg.",
+   "why": "One writer for the file.",
+   "change": "Applies at the next start."
+  },
+  "func set_enabled": {
+   "hash": "466654fb89ee",
+   "role": "Turns one mod on (at the end) or off.",
+   "how": "Edits the list and saves it.",
+   "why": "New mods go last, so they win.",
+   "change": "Use `move` to change precedence."
+  },
+  "func move": {
+   "hash": "daddb3bcdfd1",
+   "role": "Moves an enabled mod in the load order.",
+   "how": "Removes it and reinserts `d` places away, clamped.",
+   "why": "Lets players settle which mod wins a conflict.",
+   "change": "Only enabled mods have an order."
+  },
+  "func needs_restart": {
+   "hash": "b9399040b645",
+   "role": "Whether the enabled mods differ from those running.",
+   "how": "Compares the active ids with `enabled`.",
+   "why": "Mods apply only at start; the screen offers a restart.",
+   "change": "Order matters: a reorder also needs a restart."
+  },
+  "func create": {
+   "hash": "0f29ae89ec8e",
+   "role": "Makes a new empty mod and gives its id.",
+   "how": "Turns the name into a safe, unique folder id, makes files/, writes mod.json.",
+   "why": "The Mod Editor's starting point.",
+   "change": "Ids are folder names: keep them file-safe."
+  },
+  "func remove": {
+   "hash": "879e7169ded5",
+   "role": "Deletes a mod.",
+   "how": "Turns it off and deletes its folder.",
+   "why": "Leaving it enabled would point at nothing.",
+   "change": "Irreversible - the screen asks first."
+  },
+  "func _rm_tree": {
+   "hash": "24b6a79336a4",
+   "role": "Deletes a folder and everything in it.",
+   "how": "Files, then subfolders recursively, then the folder.",
+   "why": "DirAccess has no recursive delete.",
+   "change": "Only call on paths under `DIR`."
+  },
+  "func files_dir": {
+   "hash": "4669aa23d06e",
+   "role": "A mod's game-files folder.",
+   "how": "`DIR + id + \"/files/\"`.",
+   "why": "res://x lives at that folder + x.",
+   "change": "Keep in step with `FILES`."
+  },
+  "func mod_files": {
+   "hash": "063d49c4f32f",
+   "role": "A mod's files as res:// paths, sorted.",
+   "how": "Walks its files folder.",
+   "why": "The Mod Editor and `_mount` use the same list.",
+   "change": "Merge files appear with their `.merge` suffix."
+  },
+  "func _walk": {
+   "hash": "1d26dd8137e2",
+   "role": "Collects files under a folder as res:// paths.",
+   "how": "Recursive DirAccess walk, hidden files skipped.",
+   "why": "Shared by listing and export.",
+   "change": "Paths are relative to `base`."
+  },
+  "func export_zip": {
+   "hash": "152c9cfa1e1f",
+   "role": "Packs a mod into a zip to share.",
+   "how": "Every file of the mod folder under `<id>/`.",
+   "why": "`install_zip` reads the same layout.",
+   "change": "Returns false if the zip can't be written."
+  },
+  "func install_zip": {
+   "hash": "4707cd21602a",
+   "role": "Installs a mod from a zip and gives its id, or \"\".",
+   "how": "Finds mod.json at the root or one folder down, picks the id, replaces any mod with that id, writes the files - skipping any path with \"..\".",
+   "why": "Accepts both shared zips and hand-made ones; the \"..\" check keeps files inside the mod folder.",
+   "change": "An existing mod with the same id is replaced without asking."
+  },
+  "func restart": {
+   "hash": "cb0676c1ddfc",
+   "role": "Restarts the game so the mods apply.",
+   "how": "Web: reloads the page; elsewhere restarts with the same arguments and quits.",
+   "why": "Mods mount only at start.",
+   "change": "Keep the arguments so `--bot` etc. survive."
+  },
+  "func _mount": {
+   "hash": "bed12d594bde",
+   "role": "Lays the enabled mods over the game.",
+   "how": "Collects each mod's files (later wins) and merges; builds the zip only if the signature changed - merged JSON from the game's file (or a replacing mod's) plus each `.merge`; mounts it over res://, and registers the front loader for `FRONT` files.",
+   "why": "The zip makes reads and listings see mod files; the loader makes `load()` use them. Caching the zip keeps starts fast.",
+   "change": "The signature covers the mods' files only - a game update that changes a merged file keeps the old merge until the cache is cleared."
+  },
+  "func _touch": {
+   "hash": "f32557d09322",
+   "role": "Records that a mod touches a path.",
+   "how": "Appends the id to `touched[p]` once.",
+   "why": "The Mods screen warns when two mods change the same file.",
+   "change": "Called for replaced and merged files alike."
+  },
+  "func merge": {
+   "hash": "19ecf8f25071",
+   "role": "Deep-merges one JSON value into another.",
+   "how": "Dictionaries key by key, recursively; anything else (arrays too) replaced.",
+   "why": "A mod can change a few entries of a big data file without copying it.",
+   "change": "Arrays are replaced whole - a mod must give the full array."
+  },
+  "func _run_mains": {
+   "hash": "e898c462559d",
+   "role": "Starts each mod's main script.",
+   "how": "Loads it, checks it can be instantiated, makes it, adds Nodes to the root as Mod_<id>.",
+   "why": "Gives mods a hook to run code once the game is up.",
+   "change": "Failures go to `errors`; mains are kept in `mains` by id."
+  },
+  "class Loader": {
+   "hash": "87e81b912335",
+   "role": "Godot's resource loader for mod files, put in front of its own.",
+   "how": "`over` maps res:// paths to mod files; only those paths are recognised.",
+   "why": "An exported game only has imported copies of its files; raw mod files need loading by hand.",
+   "change": "Register in `_mount`; remove merged paths so they load from the zip."
+  },
+  "Loader.func _get_recognized_extensions": {
+   "hash": "6d7af5775d4b",
+   "role": "The extensions this loader can take.",
+   "how": "`FRONT`.",
+   "why": "Godot asks loaders by extension.",
+   "change": "Keep in step with `_load`'s cases."
+  },
+  "Loader.func _recognize_path": {
+   "hash": "511ad2cda69d",
+   "role": "Claims only paths a mod replaces or adds.",
+   "how": "`over.has(path)`.",
+   "why": "Every other path falls through to Godot's loader.",
+   "change": "Must stay cheap: it runs for every load."
+  },
+  "Loader.func _handles_type": {
+   "hash": "55d0159cfd04",
+   "role": "Says it can give any type.",
+   "how": "Returns true.",
+   "why": "Recognition is by path, not type.",
+   "change": "Leave as is."
+  },
+  "Loader.func _get_resource_type": {
+   "hash": "cc246c182e4a",
+   "role": "The type a mod file loads as.",
+   "how": "Images as ImageTexture, else `TYPES`.",
+   "why": "Godot checks the type before loading.",
+   "change": "Add new extensions to `TYPES`."
+  },
+  "Loader.func _exists": {
+   "hash": "f2d4068a135b",
+   "role": "Says a mod path exists.",
+   "how": "`over.has(path)`.",
+   "why": "`ResourceLoader.exists` must see added files.",
+   "change": "Same test as `_recognize_path`."
+  },
+  "Loader.func _load": {
+   "hash": "5eab13189cd6",
+   "role": "Loads a mod file from its raw form.",
+   "how": "Scripts compiled from text; images loaded and mipmapped; glTF scenes generated and packed; Ogg, WAV, MP3 and fonts from their bytes; other resources (tscn, tres, shaders) by ResourceLoader from the user path.",
+   "why": "Raw files are all a mod has; this turns them into what the game expects.",
+   "change": "A script that doesn't compile is still returned (with an error) - callers see a broken script, not null."
+  },
+  "Loader.func _own": {
+   "hash": "805814a9f6bc",
+   "role": "Owns a generated scene's nodes by its root.",
+   "how": "Sets `owner` recursively.",
+   "why": "`PackedScene.pack` keeps only owned nodes.",
+   "change": "Needed for any generated scene packed here."
+  }
+ }
+}

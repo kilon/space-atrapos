@@ -1,0 +1,199 @@
+{
+ "file": {
+  "role": "The inside of your own ship: the bridge with the captain's seat and terminals, the quarters, the loading bay with your cargo as crates, the boarding bay's inner door, and the stern door that swings down into a ramp. CosmosShip makes it as its child; CosmosWalker walks it as a deck (`floor_y`, `ceiling_y`, `confine`). Its look and layout come from ShipInteriorLook (edited in Morpheas); this file adds what moves and how you walk.",
+  "principles": "- The rooms' static mesh is one surface, built once on a worker (from the title via CosmosWarm) and shared.\n- Moving parts (door, ramp plank, rams, inner door leaves, crates, hologram) are separate nodes posed each frame from `door_t` / `ramp_t`.\n- Walking is pure geometry in ship space: rectangles of rooms (and the ramp when down), blocks and the inner doorway - no physics.\n- Lamps and labels are on only while you're aboard.",
+  "change": "- Layout numbers (rooms, ramp, seat, terminals, lock) live in ShipInteriorLook; change them there and both the mesh and the walking follow.\n- Door and ramp timing: `DOOR_TIME`, `RAMP_TIME`. Cargo layout: `stack_cargo`.\n- tests/test_cosmos.gd and tests/test_hull_grid.gd check the deck; walk it in game (board your ship) to see."
+ },
+ "blocks": {
+  "const FLOOR": {
+   "hash": "49fdf5c4db2a",
+   "role": "The interior's layout and timings: deck and ceiling heights, the rooms, the ramp, the door, the captain's seat, the terminals, the hologram and the inner door - all taken from ShipInteriorLook - plus how long the door swings and the ramp slides.",
+   "change": "Change layout in ShipInteriorLook (one source for mesh and walking). `DOOR_TIME` / `RAMP_TIME` set the door's speed."
+  },
+  "var ramp_down": {
+   "hash": "d182d29354ea",
+   "role": "The door and ramp's state (open target, progress 0-1 of each, where the ground meets the ramp's foot) and the moving parts' nodes, lamps, labels, and the inner door's opening.",
+   "change": "`ramp_end_y` is set by the game from the ground under the ship; `door_t` goes 0 shut to 1 swung down (the comment saying \"up in the hull\" is out of date)."
+  },
+  "func start_dress": {
+   "hash": "56f57728a1e4",
+   "role": "Starts building the rooms' mesh arrays on a worker, once.",
+   "how": "Adds a Jobs task that fills `_arrays` from `dress`.",
+   "why": "The mesh is large; building it in a frame would hitch. CosmosWarm starts it at the title.",
+   "change": "`soon` raises its priority when the ship needs it now."
+  },
+  "func dress_ready": {
+   "hash": "3df687cec587",
+   "role": "Tells whether the rooms' mesh is built.",
+   "how": "Arrays filled, or the task is done.",
+   "why": "CosmosShip waits for it before calling `build`, so nothing blocks.",
+   "change": "Pairs with `start_dress`."
+  },
+  "func finish_tasks": {
+   "hash": "8c6929672047",
+   "role": "Collects the build task if one is running, when leaving the game.",
+   "how": "Waits on the task and clears it.",
+   "why": "Worker tasks must always be waited for; a dangling one at exit can crash.",
+   "change": "Called from ProcArt's cleanup."
+  },
+  "func dress_arrays": {
+   "hash": "a0c6a7dd52d4",
+   "role": "The rooms' mesh arrays, waiting for the worker if needed.",
+   "how": "Starts the build if not yet, then waits on it.",
+   "why": "A safe fallback; normally the build is already done.",
+   "change": "Waiting here can hitch a frame if the build wasn't warmed."
+  },
+  "var built": {
+   "hash": "3b366fbf2177",
+   "role": "Whether the rooms are made, and cargo asked for before they were.",
+   "change": "`stack_cargo` uses `_cargo_wait` to defer until `build`."
+  },
+  "func _ready": {
+   "hash": "df4b6158aa8b",
+   "role": "Names the node \"Interior\".",
+   "how": "Sets `name`.",
+   "why": "Other code finds it by that name.",
+   "change": "Keep the name if you rename the node elsewhere."
+  },
+  "func build": {
+   "hash": "4cc0f4441455",
+   "role": "Makes the interior: the rooms' mesh, terminal labels, the star-map hologram, the stern door and ramp, the inner door, the rams, cargo crates and lamps.",
+   "how": "One ArrayMesh from the worker's arrays with the shared inside material; moving parts as separate meshes; crates as two MultiMeshes; lamps and labels off until aboard. Applies cargo and light state that arrived early.",
+   "why": "Static parts in one surface keep draws low; only moving parts are nodes of their own.",
+   "change": "Called by CosmosShip once `dress_ready`. The `_accent` argument is unused. New 3D materials should be added to CosmosWarm."
+  },
+  "func set_lit": {
+   "hash": "9281645d54cf",
+   "role": "Turns the interior's lamps and labels on while you're aboard, off otherwise.",
+   "how": "Toggles visibility of each light and label.",
+   "why": "Lamps cost frame rate; from outside nothing inside needs lighting, and labels shouldn't show through windows.",
+   "change": "Called when you go aboard or leave (Cosmos)."
+  },
+  "func dress": {
+   "hash": "33c8dd13f3f3",
+   "role": "The rooms' mesh arrays (what the worker builds).",
+   "how": "Forwards to the same function in ShipInteriorLook.",
+   "why": "The look lives in its own file for Morpheas; the old names are kept here as forwarders.",
+   "change": "Edit ShipInteriorLook.dress, not this."
+  },
+  "func _ext_len": {
+   "hash": "7b9b99e51a55",
+   "role": "The length of the ramp's sliding second section.",
+   "how": "Forwards to the same function in ShipInteriorLook.",
+   "why": "The look lives in its own file for Morpheas; the old names are kept here as forwarders.",
+   "change": "Edit in ShipInteriorLook."
+  },
+  "func _chair": {
+   "hash": "92d7f761f36c",
+   "role": "A chair added to a mesher (a forwarder).",
+   "how": "Forwards to the same function in ShipInteriorLook.",
+   "why": "The look lives in its own file for Morpheas; the old names are kept here as forwarders.",
+   "change": "Nothing calls it any more - TraderInteriorLook calls ShipInteriorLook._chair directly; safe to remove."
+  },
+  "func _console": {
+   "hash": "8dbe7c7af8f1",
+   "role": "A console added to a mesher (a forwarder).",
+   "how": "Forwards to the same function in ShipInteriorLook.",
+   "why": "The look lives in its own file for Morpheas; the old names are kept here as forwarders.",
+   "change": "Nothing calls it any more; safe to remove."
+  },
+  "func _process": {
+   "hash": "687aedbddbe6",
+   "role": "Animates the door and ramp, turns the hologram, opens the inner door, and poses the parts.",
+   "how": "Opening: the door swings first, then the ramp slides; closing in reverse. `ramp_down` only when fully out.",
+   "why": "Sequencing keeps the ramp from sliding out of a shut door.",
+   "change": "Timing is `DOOR_TIME` and `RAMP_TIME`."
+  },
+  "func _lock_step": {
+   "hash": "baf17bacbfed",
+   "role": "Opens the boarding bay's inner door while the stern door is open, or as you walk up to it aboard; shuts it behind.",
+   "how": "Checks the walker's position on this deck against the doorway, then slides the two leaves apart with smoothing.",
+   "why": "The inner door reads as automatic and doesn't block the way.",
+   "change": "The 2.6 m approach distance and 1.5 speed are here; the doorway's size is `LOCK`."
+  },
+  "func set_ramp": {
+   "hash": "5dcc23262f43",
+   "role": "Asks the door to open (door down, then ramp out) or shut.",
+   "how": "Sets `want_open`; `_process` animates.",
+   "why": "Callers needn't drive the animation.",
+   "change": "Called by CosmosShip on landing and take-off."
+  },
+  "func _pose": {
+   "hash": "b9a6b58f91ef",
+   "role": "Places the door, the ramp's second section and the two rams from the current progress.",
+   "how": "Turns the hinge from standing to the slope reaching the ground, slides the plank out along it, and stretches each ram between its hull point and the door's face.",
+   "why": "The slope follows `ramp_end_y`, so the ramp always reaches the actual ground.",
+   "change": "The easing of the swing is the double smoothstep; skip guard stops errors while freeing."
+  },
+  "func foot_z": {
+   "hash": "2a292251a372",
+   "role": "Where the ramp's foot is along the ship (z).",
+   "how": "From the ramp's length and how far it must drop.",
+   "why": "Walking and the outside step-off use it.",
+   "change": "Follows `RAMP` and `ramp_end_y`."
+  },
+  "func stack_cargo": {
+   "hash": "30bf7fe8e024",
+   "role": "Shows your cargo as crates in the bay: one crate per few units, up to 32, two high along both walls.",
+   "how": "Lays out transforms and fills two MultiMeshes (plain and red); waits for `build` if needed.",
+   "why": "Instances of two shared meshes: no mesh is made when cargo changes.",
+   "change": "Crate count (units/4, max 32) and positions are here; keep them clear of the walk blocks."
+  },
+  "func _rects": {
+   "hash": "9c49b2f9d396",
+   "role": "The walkable floor as rectangles: each room, and the ramp when down.",
+   "how": "Room widths and z ranges from `ROOMS`; the ramp from `RAMP` to its foot.",
+   "why": "`confine` keeps the walker inside them.",
+   "change": "Follows the layout."
+  },
+  "func on_ramp": {
+   "hash": "ab34dd346d05",
+   "role": "Tells whether a point is on the lowered ramp.",
+   "how": "Within its width and past the deck's end, while it is down.",
+   "why": "The floor height slopes there.",
+   "change": "Follows `RAMP`."
+  },
+  "func floor_y": {
+   "hash": "fc3340d166e9",
+   "role": "The floor's height under a point: the deck, or the ramp's slope.",
+   "how": "Linear from the deck to `ramp_end_y` along the ramp.",
+   "why": "CosmosWalker stands on it.",
+   "change": "Part of the deck interface CosmosWalker calls."
+  },
+  "func ceiling_y": {
+   "hash": "3348f7f8cacf",
+   "role": "The ceiling's height over a point.",
+   "how": "Each room's own height; 3.2 m over the ramp; `CEIL` otherwise.",
+   "why": "The walker's camera must not clip the ceiling.",
+   "change": "Part of the deck interface."
+  },
+  "func confine": {
+   "hash": "52869cec74a1",
+   "role": "Keeps a point inside the rooms (and on the ramp), a margin in from walls, through the inner doorway only and round the bay's lockers and bench.",
+   "how": "Clamps to the nearest room rectangle (no wall where rooms join, or at the stern while open), then pushes out of the doorway's wall and any block.",
+   "why": "The interior has no physics; this is its collision.",
+   "change": "Furniture to walk round goes in ShipInteriorLook.BLOCKS."
+  },
+  "func terminal_near": {
+   "hash": "81bf114a3733",
+   "role": "The terminal within reach of a point, or [].",
+   "how": "Within 1.6 m (flat distance) of a terminal in `TERMINALS`.",
+   "why": "Opens the Automaton page or device for it.",
+   "change": "Terminal entries are `[label, tab or device, position]` in ShipInteriorLook."
+  },
+  "func at_seat": {
+   "hash": "9e0389e511c5",
+   "role": "Tells whether a point is at the captain's seat.",
+   "how": "Within 1.8 m of `SEAT`.",
+   "why": "Where you can take the controls.",
+   "change": "`SEAT` lives in ShipInteriorLook."
+  },
+  "func ramp_foot": {
+   "hash": "30689888c14c",
+   "role": "The end of the lowered ramp: stepping off it, you are outside.",
+   "how": "Ship-space point at the foot.",
+   "why": "Used to place you when you walk out.",
+   "change": "Follows `foot_z`."
+  }
+ }
+}

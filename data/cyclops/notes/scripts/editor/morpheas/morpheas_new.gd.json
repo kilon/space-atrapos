@@ -1,0 +1,84 @@
+{
+ "file": {
+  "role": "Creates new assets for Morpheas: a fresh generator from a template, a recipe step (modifier or guided part), or a copy of one of the game's generators as your own kit - written through EditTarget (the game's folder or the mod being made) and listed in data/assets.json. Called by Morpheas (New asset, Duplicate as new asset) and its Steps panel.",
+  "principles": "- New code starts from templates that already follow the asset contract: `PARAMS` plus a static `build` (or `modify`) returning plain mesh arrays, safe on a worker.\n- Copies never touch the original: the source becomes a `<id>_kit.gd` without its class_name, and a small asset script builds it the way Morpheas previews the original.\n- Every write goes through EditTarget, so the same code saves into the game or into a mod.",
+  "change": "- The templates are the first thing a user sees - keep them short, working and commented in the game's style.\n- Registry entries' fields (`id`, `label`, `category`, `script`, `kit`, `from`, `about`) are read by CustomAssets; keep them in step.\n- Each function returns `{error}` on failure instead of throwing; callers show it."
+ },
+ "blocks": {
+  "const TEMPLATE": {
+   "hash": "f3c57f7823c6",
+   "role": "The starting code of new files: a new asset (a twisted spire in an empire's colours), a copied generator's asset script (`ASSET_OF_KIT`), a recipe modifier (pushes points along normals near a guide) and a guided part (a tube along a guide curve).",
+   "change": "`{LABEL}`, `{KIT}`, `{PARAMS}` etc. are replaced when written - keep the placeholders. Each must compile and run as-is; test by making one in Morpheas."
+  },
+  "func id_for": {
+   "hash": "6ee17d2fbc88",
+   "role": "Turns a typed name into a file-safe id (lower case, words joined by `_`).",
+   "how": "Keeps ASCII letters and digits, collapses everything else to single underscores, prefixes `asset_` if empty or starting with a digit.",
+   "why": "Ids become file names and GDScript paths.",
+   "change": "Non-ASCII names all become `asset_`; `free_id` then numbers them."
+  },
+  "func free_id": {
+   "hash": "1868398fdb7c",
+   "role": "An id not used in the registry or on disk.",
+   "how": "Appends `_2`, `_3`... until neither the registry nor a script file has it.",
+   "why": "Never overwrites an existing asset.",
+   "change": "Checks the EditTarget's copy (game or mod)."
+  },
+  "func create": {
+   "hash": "bc7b4c27325a",
+   "role": "Makes a new asset from `TEMPLATE` and registers it.",
+   "how": "Picks a free id, writes scripts/world/assets/<id>.gd, adds the registry entry.",
+   "why": "Morpheas's 'New asset' - a working generator to start from.",
+   "change": "Fails with an error in an exported game (nowhere to write) unless making a mod."
+  },
+  "func create_modifier": {
+   "hash": "24e9323788bb",
+   "role": "Makes a new recipe step script (a modifier or a guided part).",
+   "how": "Picks a free file name in the recipes' modifier folder and writes the matching template.",
+   "why": "Morpheas's Steps: 'New modifier' / 'New guided part'.",
+   "change": "Steps aren't registered; `modifiers` finds them by listing the folder."
+  },
+  "func modifiers": {
+   "hash": "031b4fdcb35b",
+   "role": "Every modifier script available, game's and mod's, as res:// paths.",
+   "how": "Lists `.gd` files in the game's folder and, when making a mod, the mod's copy of it.",
+   "why": "The Steps panel offers them.",
+   "change": "Mod files are listed as res:// paths, relying on the mod being mounted over res://."
+  },
+  "func duplicate_adapter": {
+   "hash": "81d379bf34eb",
+   "role": "Copies one of the game's generators as your own asset: its code as a kit, plus an asset script that builds it.",
+   "how": "Writes the source without its class_name (MorpheasCompile.trial_source) as `<id>_kit.gd`, turns the adapter's empires and params into `PARAMS` with the current values, writes the asset script from `ASSET_OF_KIT` and registers both.",
+   "why": "Lets you start from a real game asset and change it freely without touching the game's code.",
+   "change": "Your own assets (`custom`) go through `duplicate_asset` instead. The built asset runs through MorpheasAdapters.run, so the adapter id must stay valid."
+  },
+  "func duplicate_asset": {
+   "hash": "bfe49aadedfa",
+   "role": "Copies one of your own assets (its script, and its kit if any).",
+   "how": "Copies the registry entry under a new id, copies the kit and rewrites the script's kit path to the copy.",
+   "why": "Variations of your own assets without sharing a kit.",
+   "change": "The kit path replace is a plain text replace on the script."
+  },
+  "func register": {
+   "hash": "4220bc2fa2c7",
+   "role": "Adds or replaces an entry in the asset registry (data/assets.json).",
+   "how": "Reads the target's registry (or starts one), drops any entry with the same id, appends, writes it back.",
+   "why": "CustomAssets lists assets from this file.",
+   "change": "Reads via `read_path`, writes via `write_path` - a mod gets its own registry."
+  },
+  "func unregister": {
+   "hash": "ad2fe5b2c972",
+   "role": "Removes an entry from the registry; its files stay.",
+   "how": "Filters it out and writes the file back.",
+   "why": "Lets an asset be hidden without losing its code.",
+   "change": "False if there's no registry to edit."
+  },
+  "func _write": {
+   "hash": "80a4f168e267",
+   "role": "Writes a text file through EditTarget, making folders as needed.",
+   "how": "Resolves the write path, creates the directory, writes the text.",
+   "why": "One place for all writes, so game and mod targets behave the same.",
+   "change": "Returns false on failure; callers turn that into an error message."
+  }
+ }
+}

@@ -1,0 +1,175 @@
+{
+ "file": {
+  "role": "The rules of carrying things: slot inventories (`{id: count}` dictionaries, stacks of 100), their drag-and-drop layouts, and the two nine-slot toolbars (ship and on foot). Pure static functions used by the inventory page, the transfer panel, the toolbar, station trade, Gear and Hardpoints.",
+  "principles": "- An inventory is a plain Dictionary the caller owns (PlayerData's `items`, `carried`); these functions edit it in place and return how much moved.\n- Capacity is counted in slots, not items: every id rounds up to whole stacks of `STACK`.\n- Layouts and toolbars live in the player dictionary and heal themselves: wrong sizes and old saves' keys are fixed when read.",
+  "change": "- Stack size, slot counts and starting toolbars are the consts at the top; changing `STACK` changes every hold's real capacity.\n- What may go on a toolbar is decided only by `toolbar_kind` - add new kinds there and handle them in toolbar_use.gd.\n- tests/test_toolbar.gd checks the toolbar rules; run `python3 tools/test.py toolbar`."
+ },
+ "blocks": {
+  "const STACK": {
+   "hash": "319790cc2f7e",
+   "role": "The sizes and defaults: items per slot, the most hold slots any ship has, the slots you carry on foot, toolbar length, the starting ship and foot toolbars, the automaton's five built-in tools and their texts, and the extra items usable on foot.",
+   "change": "`SHIP_TOOLBAR` / `FOOT_TOOLBAR` must have `TOOLBAR_SLOTS` entries. A new tool: add it to `TOOLS` (id starts `tool:`) and give it behaviour in the toolbar's use code. Shipyard reads `SHIP_SLOTS` and `PLAYER_SLOTS`."
+  },
+  "func is_tool_id": {
+   "hash": "95776a470c4d",
+   "role": "Tells whether an id is one of the automaton's built-in tools rather than an item.",
+   "how": "Looks it up in `TOOLS`.",
+   "why": "Tools are never counted or stored in an inventory; Items asks this to name and draw them.",
+   "change": "Keep `TOOLS` the single list of tool ids."
+  },
+  "func toolbar_kind": {
+   "hash": "f13e3c0fd2da",
+   "role": "Classifies an id for a toolbar - tool, gear, skill, consumable on foot; weapon, system, weapon item, ship gear or fuel in space - or \"\" if it can't go there.",
+   "how": "Checks the id against TOOLS, Gear, Skills, Stamina and Items / Hardpoints in a fixed order, differently for foot and ship.",
+   "why": "Every toolbar decision (can it be dropped, is it counted, what a key press does) hangs on this one answer.",
+   "change": "Order matters: the first match wins. A new kind needs a branch here, in `toolbar_count` / `toolbar_equipped` if counted, and in toolbar_use.gd."
+  },
+  "func foot_usable": {
+   "hash": "64bb530f382a",
+   "role": "Whether an id can be used on foot (a toolbar slot or a click in the field inventory).",
+   "how": "True when `toolbar_kind` gives it any foot kind.",
+   "why": "One rule for both places it is asked.",
+   "change": "Change `toolbar_kind`, not this."
+  },
+  "func slots_for": {
+   "hash": "65577578910d",
+   "role": "How many slots a count of one item takes.",
+   "how": "Rounds `n / STACK` up; zero for none.",
+   "why": "The basis of all capacity sums.",
+   "change": "Follows `STACK`."
+  },
+  "func slots_used": {
+   "hash": "56f66c1ab9ab",
+   "role": "How many slots a whole inventory fills.",
+   "how": "Sums `slots_for` over every id.",
+   "why": "Capacity checks and the transfer panel's 'used / cap' read it.",
+   "change": "It counts ids that `Items.exists` rejects too, unlike `slots` - keep that in mind if unknown ids appear."
+  },
+  "func room_for": {
+   "hash": "87f2c83b3cd7",
+   "role": "How many more of an item fit, given the inventory's slot cap.",
+   "how": "Free slots times `STACK`, plus what's left of the item's last partial stack.",
+   "why": "Buying, mining and moving all clamp to this so nothing overfills.",
+   "change": "Station trade and Hardpoints call it with their own caps; keep the signature."
+  },
+  "func add": {
+   "hash": "d92a50d1fb2b",
+   "role": "Puts up to `amount` of an item in, as much as fits.",
+   "how": "Clamps to `room_for` and adds; returns the amount actually added.",
+   "why": "Callers use the return to know what didn't fit (and leave it, or refund it).",
+   "change": "Always use the returned count, never `amount`."
+  },
+  "func take": {
+   "hash": "1a31e08a24c1",
+   "role": "Removes up to `amount` of an item; returns how many came out.",
+   "how": "Clamps to what's there, subtracts, and erases the key at zero.",
+   "why": "Erasing empty keys keeps saves and slot counts clean.",
+   "change": "Callers must check the return when they need the full amount."
+  },
+  "func move_stack": {
+   "hash": "814fbe91fce8",
+   "role": "Moves one stack's worth of an item between two inventories (a click or drag in the transfer panel).",
+   "how": "Moves the last partial stack first (else a full one), as much as the target has room for.",
+   "why": "Taking the partial stack first leaves the source with whole stacks, so it frees a slot.",
+   "change": "`to_cap` is the target's slot cap; pass the right one for hold or carried."
+  },
+  "func stacks": {
+   "hash": "512551ec9acc",
+   "role": "An inventory as the list of stacks to draw, items in name order, full stacks first.",
+   "how": "Splits each known item's count into chunks of `STACK`.",
+   "why": "A simple, unlaid-out view; the game's pages now use `slots` instead.",
+   "change": "No caller in scripts/ today."
+  },
+  "func slots": {
+   "hash": "6afb55275908",
+   "role": "The inventory laid out in `cap` slots as the player arranged them by dragging.",
+   "how": "Fills each slot the layout names with that item's next stack, empties slots of items gone, then puts leftovers into the first free slots and records them in the layout.",
+   "why": "Items stay where the player dropped them across refreshes and saves, while new items still find a place.",
+   "change": "It edits `layout` in place (resizes it to `cap`); the layout must be the player's stored array, from `layout()`."
+  },
+  "func swap": {
+   "hash": "cf8d71d553f5",
+   "role": "Swaps two slots of a layout (a drag within one inventory).",
+   "how": "Exchanges the two ids after bounds checks.",
+   "why": "Counts stay with the items; only positions change, so nothing is lost.",
+   "change": "Works on layouts only; `slots` re-lays the stacks."
+  },
+  "func move_stack_into": {
+   "hash": "d62636e624bc",
+   "role": "A drop onto a particular slot of another inventory: one stack moves across, landing in that slot if it's free.",
+   "how": "Claims the slot in the target layout, then calls `move_stack`.",
+   "why": "So a dragged stack appears where it was dropped.",
+   "change": "If nothing moves, the claimed slot is emptied again by the next `slots` call."
+  },
+  "func layout": {
+   "hash": "c682b0ce3c5a",
+   "role": "The stored slot layout of the hold or of what you carry (player `layout_hold` / `layout_carried`).",
+   "how": "Creates an empty array in the player dictionary if missing, and returns it by reference.",
+   "why": "Returned by reference so `slots` and `swap` change the saved layout directly.",
+   "change": "`which` must be \"hold\" or \"carried\"; a new inventory needs its own name."
+  },
+  "func carried": {
+   "hash": "7249c7fc226e",
+   "role": "What you carry on foot (player `carried`), created if missing.",
+   "how": "Ensures a dictionary and folds an older save's `pack` into it.",
+   "why": "Old saves load without losing items.",
+   "change": "Keep the `pack` migration while old saves exist."
+  },
+  "func toolbar": {
+   "hash": "d9d20281b829",
+   "role": "The ship or foot toolbar from the player dictionary, always `TOOLBAR_SLOTS` long.",
+   "how": "If the stored one is the wrong size or has an old `rifle`, rebuilds it from the defaults with the stored entries copied over, and saves it back.",
+   "why": "Toolbar code can index it freely; saves from other versions heal on load.",
+   "change": "Keys are `toolbar` and `toolbar_foot`; PlayerData reads them here."
+  },
+  "func toolbar_drop": {
+   "hash": "14e08619a360",
+   "role": "Handles a drop onto toolbar slot `i`: swaps two slots of the same bar, or places an allowed thing from elsewhere.",
+   "how": "Same-bar drops swap; other drops are vetted by `toolbar_id`, and if the thing is already on the bar it moves (what was in `i` goes to its old slot).",
+   "why": "One slot per thing keeps number keys unambiguous.",
+   "change": "Drag payloads are `{src, which, index, id}`; new drag sources only need an `id`."
+  },
+  "func toolbar_clear": {
+   "hash": "11d0c0ab7e3b",
+   "role": "Empties a toolbar slot (its icon dragged off the bar).",
+   "how": "Sets the slot to \"\" if the index is valid.",
+   "why": "The bar keeps its fixed length.",
+   "change": "Never remove entries; always blank them."
+  },
+  "func toolbar_id": {
+   "hash": "207ad442433b",
+   "role": "What a dragged id becomes on a toolbar, or \"\" if it can't go there.",
+   "how": "Maps the old `rifle` to `TOOL_RIFLE` on foot, rejects ship weapon kinds on foot, otherwise accepts what `toolbar_kind` knows.",
+   "why": "Keeps the foot bar free of ship controls.",
+   "change": "Extend `toolbar_kind` rather than adding special cases here."
+  },
+  "func toolbar_accepts": {
+   "hash": "5770898d972b",
+   "role": "Whether a drag payload can be dropped on this toolbar (for the drop highlight).",
+   "how": "True for slots of the same bar, else asks `toolbar_id`.",
+   "why": "Matches `toolbar_drop`'s rules so the highlight never lies.",
+   "change": "Keep it in step with `toolbar_drop`."
+  },
+  "func ship_usable": {
+   "hash": "edc38f674a70",
+   "role": "Whether an id can go on the ship's toolbar.",
+   "how": "`toolbar_kind` in space is not empty.",
+   "why": "The ship-side twin of `foot_usable`.",
+   "change": "No caller in scripts/ today; change `toolbar_kind` instead."
+  },
+  "func toolbar_count": {
+   "hash": "7dbe7a377b40",
+   "role": "The number shown on a toolbar slot: how many you have to use, or -1 for things not counted.",
+   "how": "Consumables and ship items count the hold (plus what you carry on foot); unequipped gear counts both; the missile launcher counts missiles.",
+   "why": "Shows when you are about to run out, without counting tools or systems that never run out.",
+   "change": "`data` is PlayerData (`items`, `carried`, `loadout`). A new counted kind needs a branch here."
+  },
+  "func toolbar_equipped": {
+   "hash": "a594b0737c36",
+   "role": "Whether a toolbar slot's thing is in use: gear worn by the automaton or a ship module fitted.",
+   "how": "Looks for the id in the loadout, or the module id and rating in `data.modules`.",
+   "why": "The toolbar lights equipped slots and toolbar_use toggles them.",
+   "change": "Relies on `Gear.parse` giving [id, rating]; keep it in step with how modules are stored."
+  }
+ }
+}

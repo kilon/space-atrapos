@@ -1,0 +1,215 @@
+{
+ "file": {
+  "role": "Proteas, Talos's code editor for the game's own GDScript: a browser of every script, the code editor (MorpheasCode, with GdIndex for completion and go-to-definition), compiler problems checked as you type (MorpheasCompile), find in files, new scripts from a template, and saving into the game or a mod (EditTarget) with hot reload (LiveLink). Cyclops can open over it to explain the file shown.",
+  "principles": "- The panel only wires parts together; editing lives in MorpheasCode, checking in MorpheasCompile, search in MorpheasBuild.\n- Slow work runs on workers - the index, find in files, compile checks - polled in `_process`, and always waited for on exit.\n- A check result is used only if the file's text hasn't changed since, so stale errors never show.\n- Saves go through EditTarget: the game when writable, else the mod being made.",
+  "change": "- Which folders it browses: `ROOTS`; how soon after typing it checks: `CHECK_AFTER`.\n- New toolbar buttons: `_icon` in `_build`; new keys in `_input` (mind the order: Cyclops, then the code editor, then Proteas).\n- Can be embedded (`embedded`) in another screen without Talos's frame.\n- Test with the editor tests (tests/test_editor.gd and friends) and open it from Talos (Ctrl+7)."
+ },
+ "blocks": {
+  "const ACCENT": {
+   "hash": "2db73af2db25",
+   "role": "The panel's accent colour, the folders browsed, the new-script template and the delay before a check.",
+   "change": "`ROOTS` decides what can be opened; the template must stay valid GDScript."
+  },
+  "var embedded": {
+   "hash": "aec163a33f01",
+   "role": "The panel's state: embedded or not, the code editor, the shared index, a `dirty` view of unsaved edits, the widgets, and the worker tasks with what they work on.",
+   "change": "`dirty` is computed from the editor - don't store it. Every task id here must be waited for in `_exit_tree`."
+  },
+  "func _ready": {
+   "hash": "964e6ad02b25",
+   "role": "Builds the panel and starts indexing the game's code.",
+   "how": "`_build`, an index build on a worker, then the file tree.",
+   "why": "Indexing every script takes too long for a frame; the editor works meanwhile and gets completion when it's ready.",
+   "change": "The index task is finished in `_process` (`code.index_ready`)."
+  },
+  "func _build": {
+   "hash": "a3328ee99906",
+   "role": "Lays out the panel: header buttons, the file browser, the code editor and the dock (problems, find in files).",
+   "how": "Inside Talos's modal frame (or a plain column when embedded), a header with New, Revert, Check, Save and Cyclops; a split with filter + tree on the left, code over the dock on the right; signals wired to checking and saving.",
+   "why": "Built once in code so it can be embedded and restyled like every Talos tool.",
+   "change": "Keep node names (Header, Code, Dock...) - tests and Cyclops find them by name."
+  },
+  "func _icon": {
+   "hash": "be878432c13b",
+   "role": "Makes a small icon button for the header.",
+   "how": "A UI.button dressed by EditorIcons with title, keys and help.",
+   "why": "Same look and tooltips as other Talos tools.",
+   "change": "Name comes from the title without spaces."
+  },
+  "func _add_cyclops_button": {
+   "hash": "5749efea8f67",
+   "role": "Puts Cyclops's eye at the header's right end.",
+   "how": "Marks the panel, skips if a CyEye is there, replaces any old button, installs a new one wired to `toggle_cyclops`.",
+   "why": "Also called from `_process` for a Proteas built before Cyclops existed (live reload).",
+   "change": "Self-healing: keep the meta mark and the duplicate check."
+  },
+  "func cyclops": {
+   "hash": "f1ebe169fa09",
+   "role": "This panel's Cyclops, if open.",
+   "how": "`Cyclops.of(self)`.",
+   "why": "One way for callers and tests to reach it.",
+   "change": "Cyclops keeps itself in meta."
+  },
+  "func toggle_cyclops": {
+   "hash": "0945bff38fe0",
+   "role": "Opens or closes Cyclops over the code.",
+   "how": "`Cyclops.switch`.",
+   "why": "The eye button calls it.",
+   "change": "Cyclops handles locking and its own panel."
+  },
+  "func _say": {
+   "hash": "e959b8d7d6cf",
+   "role": "Shows a short status in the header.",
+   "how": "Sets the note label's text.",
+   "why": "Feedback without popups.",
+   "change": "Keep messages short."
+  },
+  "func _fill_tree": {
+   "hash": "b8226bd7f6fa",
+   "role": "Fills the browser with every script, by folder, narrowed by the filter.",
+   "how": "Walks each root, keeps paths containing all the filter's words, builds folder items on demand, and collapses all but scripts/ when unfiltered.",
+   "why": "Filtering by words in the path finds a script quickly without knowing its folder.",
+   "change": "It reads the disk on every keystroke of the filter; cache the walk if the tree grows slow."
+  },
+  "func _folder": {
+   "hash": "516347b31ea6",
+   "role": "Makes a folder item.",
+   "how": "Text, open-folder icon, tooltip, not selectable.",
+   "why": "Folders only group; selecting them does nothing.",
+   "change": "Empty metadata marks it a folder for `_open_selected`."
+  },
+  "func _folder_for": {
+   "hash": "9291c023258d",
+   "role": "Finds or makes the folder item for a directory, with its parents.",
+   "how": "Recursive up to the root, cached in `folders`.",
+   "why": "Builds nested folders only where files exist.",
+   "change": "Collapsed unless filtering."
+  },
+  "func _walk": {
+   "hash": "9664e98c7020",
+   "role": "Collects every .gd file under a folder, sorted.",
+   "how": "Recursive DirAccess walk, hidden folders skipped.",
+   "why": "Sorted output keeps the tree stable.",
+   "change": "Static; only .gd files."
+  },
+  "func _open_selected": {
+   "hash": "1533b25e0a48",
+   "role": "Opens the file picked in the browser.",
+   "how": "Reads the item's path and calls `open_file`.",
+   "why": "Folders have no path, so they're ignored.",
+   "change": "Bound to both select and activate."
+  },
+  "func open_file": {
+   "hash": "4ac3a08d00fc",
+   "role": "Opens a script (at a line) and checks it.",
+   "how": "MorpheasCode opens it; `_check_now` starts a check.",
+   "why": "Problems are shown straight away.",
+   "change": "Public: Cyclops and other tools open files through it."
+  },
+  "func _goto": {
+   "hash": "93eb33689e2c",
+   "role": "Jumps to a problem or search result.",
+   "how": "Opens its file at its line.",
+   "why": "Rows store [path, line]; empty paths are info rows.",
+   "change": "Keep the metadata shape."
+  },
+  "func _process": {
+   "hash": "e03056dee396",
+   "role": "Polls the background work and schedules checks.",
+   "how": "Adds the Cyclops button if missing; finishes the index and search tasks; after `CHECK_AFTER` s without typing starts a check; when a check is done, applies its errors only if the text is unchanged.",
+   "why": "Polling keeps workers off the main thread's way; the text comparison drops stale results.",
+   "change": "One check at a time - `_check_task` must be cleared after use."
+  },
+  "func _check_now": {
+   "hash": "86a230671363",
+   "role": "Starts a compile check of a file on a worker.",
+   "how": "Copies its current text and starts MorpheasCompile.",
+   "why": "Compiles a copy, so the game's loaded class isn't touched.",
+   "change": "Skips non-.gd files and if a check is running; `_process` will start the next."
+  },
+  "func _show_problems": {
+   "hash": "bddce553080a",
+   "role": "Lists the compiler's problems for a file.",
+   "how": "A row per error with its line, or \"no problems\"; the tab title shows the count.",
+   "why": "Click to jump; the count is visible from the other tab.",
+   "change": "Errors are [line, message]."
+  },
+  "func save": {
+   "hash": "6d44986027e2",
+   "role": "Saves the file shown.",
+   "how": "Refuses when EditTarget isn't writable (an exported game without a mod), else MorpheasCode saves it.",
+   "why": "Players' builds can't write into the game - only into a mod.",
+   "change": "Ctrl+S and the Save button call it."
+  },
+  "func _on_saved": {
+   "hash": "1cef8223b2a3",
+   "role": "After a save: hot reload and check.",
+   "how": "Asks LiveLink to reload the file unless it watches files itself, headless or saving into a mod; then checks.",
+   "why": "The running game picks up the change at once.",
+   "change": "Mods apply at the next start, so they aren't reloaded."
+  },
+  "func save_all": {
+   "hash": "2c91b71dabf9",
+   "role": "Saves every unsaved file.",
+   "how": "Loops over open files.",
+   "why": "Used by the unsaved-changes prompt.",
+   "change": "Doesn't check EditTarget - `guard` relies on it."
+  },
+  "func discard": {
+   "hash": "f00307bac481",
+   "role": "Drops every unsaved edit.",
+   "how": "Reverts each dirty file.",
+   "why": "The prompt's Discard choice.",
+   "change": "Irreversible."
+  },
+  "func guard": {
+   "hash": "e895c0c5f097",
+   "role": "Asks about unsaved code before leaving, then continues.",
+   "how": "Calls `next` at once if nothing is dirty; else the save / discard / stay dialog.",
+   "why": "Talos's navigation calls it so edits aren't lost.",
+   "change": "Pass the action to run after."
+  },
+  "func new_script": {
+   "hash": "ccd8bfdde96b",
+   "role": "Makes a new script beside the file shown and opens it.",
+   "how": "Asks for a name if none, adds .gd, opens the file if it exists, else writes the template where EditTarget says and refreshes the tree.",
+   "why": "Quick start for new code, into the game or a mod.",
+   "change": "Template: `NEW_TEMPLATE`."
+  },
+  "func _name_dialog": {
+   "hash": "0e6f57f8d035",
+   "role": "A small dialog asking for a file name.",
+   "how": "A themed PopupPanel with a field and Create / Cancel; Enter confirms.",
+   "why": "Popups need the theme set explicitly here.",
+   "change": "It frees itself on close."
+  },
+  "func find_in_files": {
+   "hash": "7fdf1eab2ba3",
+   "role": "Searches every script and shader of the game.",
+   "how": "Switches to the Search tab and runs MorpheasBuild.search on a worker.",
+   "why": "Searching the whole game on the main thread would freeze the editor.",
+   "change": "One search at a time; results shown by `_show_find`."
+  },
+  "func _show_find": {
+   "hash": "eecf02a35f3d",
+   "role": "Lists the search results.",
+   "how": "File, line and the line's text (cut to 160 chars), or \"nothing found\".",
+   "why": "Click a row to open it there.",
+   "change": "Metadata is [path, line]."
+  },
+  "func _input": {
+   "hash": "a05db81723f6",
+   "role": "Proteas's keys: Ctrl+S save, Ctrl+N new script, Ctrl+Shift+F find in files.",
+   "how": "Ignores when hidden or parked; Cyclops first, then the code editor's own keys, then these.",
+   "why": "The order lets Cyclops and the editor claim keys before Proteas.",
+   "change": "Add keys after the editor's check so typing isn't stolen."
+  },
+  "func _exit_tree": {
+   "hash": "ee090ede0779",
+   "role": "Waits for every background task on close.",
+   "how": "Index and find tasks, and the check.",
+   "why": "A worker task never waited for can crash or abort the quit.",
+   "change": "Add any new task here."
+  }
+ }
+}

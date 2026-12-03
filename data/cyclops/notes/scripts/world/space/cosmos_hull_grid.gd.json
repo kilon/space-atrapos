@@ -1,0 +1,171 @@
+{
+ "file": {
+  "role": "Makes a landed ship's hull solid for walking round it: a grid of signed distances to the skin, so your walker is pushed off the hull, stands on wings and backs, and the camera and bolts stop at it. Cosmos's foot and frame code (cw_foot.gd, cw_frame.gd) ask for a ship's grid with `of` and probe it.",
+  "principles": "- Built once per design and size on a worker, one build at a time, and shared by every ship wearing it (the `_cache`, keyed by `solid_id` and transform).\n- Distances stored as signed bytes (1/`Q` of a cell), looked up with a trilinear blend: every probe is O(1), whatever the ship's size.\n- Inside means \"not reached by flooding in from outside\", so open meshes and touching parts still make one closed solid.\n- Everything is in the ship's own space; the doorway is left open by the callers' `door` box, not baked in.",
+  "change": "- Resolution: `CELL` (finer = more accurate, slower and bigger); `MAX_CELLS` caps big ships by growing their cells.\n- A mesh joins the solid when it carries a `verts` or `hull_verts` meta (and isn't gear or an interior); `seal` adds unseen triangles closing a doorway. Set `solid_id` on meshes that share one solid.\n- Tests: tests/test_hull_grid.gd (shapes, push, rays, digest) and tests/test_cosmos.gd; walk round a landed ship to feel it."
+ },
+ "blocks": {
+  "const CELL": {
+   "hash": "617f1d8cf2dc",
+   "role": "The grid's tuning: cell size in metres, the most cells a grid may have, the open border round the hull, the byte scale of distances, and the \"far\" value used while measuring.",
+   "change": "Smaller `CELL` sharpens edges but cubes the memory and build time; `Q` times 127 sets how many cells out distances are kept (now about 8). Change `digest`-based test expectations if you change these."
+  },
+  "var _cache": {
+   "hash": "379273c8fa14",
+   "role": "The shared store of grids by key, with the worker's output while one is building; `_stop` is the flag that tells running builds to give up.",
+   "change": "Entries are `{task, out, grid, src}` - `src` means queued, not started. `_stop` is replaced, not reset, so old workers keep seeing `true`."
+  },
+  "func of": {
+   "hash": "7849b1bcb6ab",
+   "role": "The hull grid of a ship, or null while it is being made - the one call the game uses.",
+   "how": "Caches the grid on the ship's meta; otherwise works out the key from its meshes, queues a build if new, pumps the queue, and once the worker is done turns its output into a grid. A build that gave up is dropped so it's made again when asked.",
+   "why": "Never blocks the frame: callers just get null (no collision) for the few seconds a new design takes.",
+   "change": "The `hull_grid` meta is never cleared, so a ship whose hull meshes change needs its metas removed to get a new grid."
+  },
+  "func now": {
+   "hash": "f799381c89c4",
+   "role": "Makes a ship's grid immediately and waits for it - for tests.",
+   "how": "Takes the key out of the queue, starts it, waits for the worker and builds the grid, then asks `of` again.",
+   "why": "Tests need a grid at once; the game itself never waits.",
+   "change": "It overwrites `_running`, so don't call it in the game while another grid builds."
+  },
+  "var _queue": {
+   "hash": "6c11ef76c863",
+   "role": "The keys waiting for a worker, and the one being made now.",
+   "change": "Only `_pump`, `now` and `finish_tasks` touch them; keep one build running at a time."
+  },
+  "func _pump": {
+   "hash": "0e581c41bdbc",
+   "role": "Starts the next queued grid once the last one is done.",
+   "how": "If the running task is still busy it returns; otherwise pops keys until one still waiting is found and runs it.",
+   "why": "A big hull takes a worker a few seconds; several at once would hog the pool's low-priority threads that streaming also uses.",
+   "change": "Called from `of`, so the queue only moves while something asks for grids."
+  },
+  "func _run": {
+   "hash": "81e9d1fcdb98",
+   "role": "Hands one queued grid to a worker.",
+   "how": "Removes `src` from the entry (marking it started) and adds a Jobs task that fills `out` with `make`'s result, passing the stop flag.",
+   "why": "The worker writes into a dictionary only it touches until the main thread waits for it.",
+   "change": "Don't read `out` until `Jobs.done` says the task is finished."
+  },
+  "func _sources": {
+   "hash": "a315ebd65e0c",
+   "role": "Gathers a ship's hull triangles in its own space, its seal triangles and a key naming the solid.",
+   "how": "Walks the ship's mesh instances with `verts` or `hull_verts` metas, skipping gear and interiors, and multiplies their transforms up to the ship. The key joins each mesh's `solid_id` and transform.",
+   "why": "The key makes all ships of a design share one grid; `solid_id` lets the flying and landed bodies count as one solid.",
+   "change": "A new hull part joins only if its mesh carries the metas. Returns `[]` until the hull meshes exist."
+  },
+  "func _inside": {
+   "hash": "5194b45997e4",
+   "role": "Whether a mesh belongs to a ship's interior.",
+   "how": "Climbs its parents up to the ship looking for a CosmosNpcInterior or CosmosShipInterior.",
+   "why": "The rooms are walked inside; making them solid would wall you out of the ship.",
+   "change": "A new kind of interior node must be added to this check."
+  },
+  "func finish_tasks": {
+   "hash": "b6ceaea8194f",
+   "role": "Stops and collects every build - when leaving the game or between tests.",
+   "how": "Raises the stop flag, waits for every task, drops entries that didn't finish, clears the queue and gives a fresh flag.",
+   "why": "No worker may still be running when the scene goes; ProcArt calls it on shutdown.",
+   "change": "Every new kind of task here must be waited for too."
+  },
+  "func _from": {
+   "hash": "84979c0bd428",
+   "role": "Turns a worker's output dictionary into a grid object.",
+   "how": "Copies each field across; an empty output gives an empty grid.",
+   "why": "Workers return plain data; the object is made on the main thread.",
+   "change": "Add a field to both `make`'s return and here."
+  },
+  "func make": {
+   "hash": "dd435c13b932",
+   "role": "Builds the grid from triangles - the worker's job.",
+   "how": "Transforms all triangles into ship space, sizes the cells to fit `MAX_CELLS`, marks the cells each triangle passes through (sampled every half cell), floods the outside in from the grid's border, then measures exact distances both ways with `_edt` and packs them into bytes.",
+   "why": "Flooding decides inside without needing a closed, well-made mesh; the distance transform gives smooth, accurate pushes. It checks `stop` regularly so leaving the game never waits long.",
+   "change": "Pure data in, data out: safe on any thread. The skin sits half a cell outside the true surface (the `1.0 -` term); keep that if you change the sign convention."
+  },
+  "func _edt": {
+   "hash": "8b806ad8f160",
+   "role": "The exact squared distance transform of a grid, in place.",
+   "how": "Three one-dimensional passes (x, y, z), each finding along every line the lower envelope of parabolas from the source cells.",
+   "why": "Separable passes make an exact 3D distance field in linear time, fast enough for a worker in seconds.",
+   "change": "Lines with no source or all sources are skipped; keep that, it saves most of the time on big empty grids."
+  },
+  "func _at": {
+   "hash": "8d22ff1b7746",
+   "role": "One cell's signed distance, in cells.",
+   "how": "Reads the byte as signed and divides by `Q`; off the grid it says `PAD`.",
+   "why": "Off-grid cells are open space, so a positive answer keeps the blend sane at the border.",
+   "change": "Keep in step with how `make` packs the bytes."
+  },
+  "func probe": {
+   "hash": "dd47dfef08c5",
+   "role": "The signed distance from a point to the skin, with the way out - every query builds on it.",
+   "how": "Blends the grid; if a `door` box is given and the point is deeper in the box than in the hull, the box's open space wins.",
+   "why": "The doorway cut makes ramps and doors walkable without rebuilding the grid when they open.",
+   "change": "Returns `Vector4(gradient, distance)`; the gradient isn't normalised."
+  },
+  "func _box": {
+   "hash": "f64519ba139b",
+   "role": "A box's signed distance from a point and the way out of it.",
+   "how": "The standard box distance: outside, the length past its faces; inside, the nearest face.",
+   "why": "Used for the doorway and for points off the grid.",
+   "change": "Static and tested on its own (tests/test_hull_grid.gd)."
+  },
+  "func _blend": {
+   "hash": "70d97fc77a28",
+   "role": "The trilinear blend of the eight cells round a point, with its gradient.",
+   "how": "Finds the cell, blends the corners by the fractions, and differentiates the blend for the gradient; far off the grid it gives the distance to the grid's box.",
+   "why": "Smooth distances make pushes and standing glide rather than snap between cells.",
+   "change": "The off-grid shortcut assumes the border cells are open (`PAD`)."
+  },
+  "func dist": {
+   "hash": "c14a03c2b7e2",
+   "role": "Just the distance from a point to the skin.",
+   "how": "`probe` without the gradient.",
+   "why": "Rays, `top_below` and `_escape` need only the distance.",
+   "change": "Keep it a thin wrapper; heavy work belongs in `probe`."
+  },
+  "func hits": {
+   "hash": "3aaafae80738",
+   "role": "Whether a point is inside the hull or within a margin of it.",
+   "how": "A quick bounds test first, then the probe.",
+   "why": "The bounds test makes misses nearly free.",
+   "change": "Grow the bounds by any new margin, or near points are missed."
+  },
+  "func push": {
+   "hash": "3a33f25ca4dd",
+   "role": "How far to move a walker's ball out of the hull, along the ground.",
+   "how": "Takes the way out and keeps only its sideways part, scaled so the ball clears the slope; a level skin underneath is a floor (no push); a low roof calls `_escape`; deep inside it pushes out from the middle.",
+   "why": "Pushing only sideways keeps you on the ground instead of being lifted onto the hull; standing on it is `top_below`'s job. Cosmos's `_hull_bump` uses it.",
+   "change": "The 0.3 slope threshold decides what counts as a wall; lowering it lets you be pushed off gentler slopes."
+  },
+  "func _escape": {
+   "hash": "3221b8cf3f40",
+   "role": "Gets you out from under a belly or wing too low to stand under.",
+   "how": "Searches eight directions round you at growing distances for open space, and moves a cell that way.",
+   "why": "A roof's way out points down, which a ground-bound push can't follow; without this you'd be stuck under a landed ship.",
+   "change": "The 24 m search limit covers the biggest hulls; raise it with bigger ships."
+  },
+  "func top_below": {
+   "hash": "d4a2c8047824",
+   "role": "The hull's top under a point - a wing or back you can stand on - or `-INF`.",
+   "how": "Starts a step above you; if that is already inside it's a wall, not a floor. Otherwise it steps down half a cell at a time until it crosses the skin, and interpolates the crossing.",
+   "why": "Lets you walk up onto low parts of a hull while walls still block you.",
+   "change": "`step` is the climbable height, passed by the caller; tall steps let you climb walls."
+  },
+  "func ray": {
+   "hash": "9e87804071bd",
+   "role": "Where a line first meets the hull, or INF: for the camera and bolts.",
+   "how": "Clips the line to the grid's box, then sphere-traces: steps forward by the distance to the skin (at least a quarter cell) until it is within 2 cm.",
+   "why": "Distance stepping can't skip through the hull and takes few steps in open space.",
+   "change": "The 256-step cap bounds the cost; the quarter-cell floor trades accuracy at grazing angles for speed."
+  },
+  "func digest": {
+   "hash": "be3d57f694cf",
+   "role": "A fingerprint of the grid.",
+   "how": "Hashes the bytes and the grid's shape.",
+   "why": "Tests check that the same design always gives the same grid.",
+   "change": "Include any new field that changes lookups."
+  }
+ }
+}

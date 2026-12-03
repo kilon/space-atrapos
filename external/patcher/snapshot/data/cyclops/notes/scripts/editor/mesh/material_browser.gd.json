@@ -1,0 +1,96 @@
+{
+ "file": {
+  "role": "The mesh editor's Materials tab: the material library (material_library.gd) as a grid of rendered balls with names, a group drop-down (this model, characters, presets, mine), a search box and New / Duplicate / Rename / Delete. Owned by MaterialTools, which handles its signals; pictures come from MeshThumbs.",
+  "principles": "- A view only: it emits `picked`, `activated` and `action`; MaterialTools edits the library and the model.\n- Each ball is rendered once in the background and kept by the material's settings key, so unchanged materials never re-render.\n- Click picks, double-click applies to the selection, drag applies to a surface in the 3D view.",
+  "change": "- New toolbar action: add a row to the list in `_ready`; MaterialTools handles the `action` name.\n- Group names and labels come from MaterialLibrary.GROUPS / GROUP_LABEL; add groups there.\n- Node names (`Mat_<action>`, `MaterialList`, `MaterialSearch`) are used by tests - keep them."
+ },
+ "blocks": {
+  "signal picked": {
+   "hash": "25f65cbc2277",
+   "role": "What the browser tells MaterialTools: a material was picked (clicked), activated (double-clicked), or a toolbar action was pressed.",
+   "how": "Emitted from the ItemList's selection and activation, and the buttons.",
+   "why": "Keeps the browser free of editing logic.",
+   "change": "`action` sends \"new\", \"duplicate\", \"rename\" or \"delete\" - match them in MaterialTools."
+  },
+  "const MaterialLibrary": {
+   "hash": "04dc5936e466",
+   "role": "The material library's script, for its groups, sphere mesh and slot rules.",
+   "change": "Preloaded by path (not a class_name) like the rest of the mesh editor's modules."
+  },
+  "var lib": {
+   "hash": "deb50ad54874",
+   "role": "The library and thumbnail maker it shows, the group shown, the list and search box, the group drop-down, and each material's last picture key.",
+   "change": "`_keys` maps ids to the thumbnail keys asked for, so `_made` can find which item a finished picture belongs to."
+  },
+  "func setup": {
+   "hash": "a1a5e038a6f0",
+   "role": "Gives the browser its library and thumbnail maker.",
+   "how": "Stores them and listens for finished pictures.",
+   "why": "Both are shared with the rest of the mesh editor.",
+   "change": "Call before the first `refill`."
+  },
+  "func _ready": {
+   "hash": "18edc9d95708",
+   "role": "Builds the tab: icon buttons, search, group drop-down and the ball grid.",
+   "how": "Dresses four named buttons (animated icons) emitting `action`; a search that refills as you type; the group menu with descriptions; an icon-mode ItemList with drag forwarding; and a hover turntable fed by the thumb maker's frames.",
+   "why": "Fixed 56 px icons in 74 px columns keep the grid regular whatever the names.",
+   "change": "The header still speaks of group buttons; it is a drop-down now. Text stays at 14 px."
+  },
+  "func set_group": {
+   "hash": "46b90cfd4d70",
+   "role": "Shows one group (or all).",
+   "how": "Sets `group`, syncs the drop-down, refills.",
+   "why": "MaterialTools switches to \"model\" when a model opens.",
+   "change": "Group ids must be in MaterialLibrary.GROUPS or \"\"."
+  },
+  "func refill": {
+   "hash": "4ec755e665c5",
+   "role": "Rebuilds the grid for the current library, group and search.",
+   "how": "Remembers the selection, cancels queued thumbnails, clears the list, adds each matching material and dresses it, reselecting the kept one.",
+   "why": "Clearing the thumbnail queue stops off-screen materials rendering after a search.",
+   "change": "Called on every keystroke in the search - keep `_dress` light."
+  },
+  "func _dress": {
+   "hash": "e65a7f5f51e7",
+   "role": "Fills one item: name, picture (asking for one if missing), tooltip and colour.",
+   "how": "Looks up the picture by the material's settings key; if none and none is being read from disk, queues a sphere render with the model's own material or one built from the library; writes a tooltip with group, kind, recolour slot, read-only state and wearers; tints yours green and the model's gold.",
+   "why": "Pictures appear as they're made without blocking the editor.",
+   "change": "It peeks at MeshThumbs' private `_reading`; keep in step if that class changes."
+  },
+  "func update_item": {
+   "hash": "0a04c8183cad",
+   "role": "Refreshes one material's item after its settings change.",
+   "how": "Finds it and re-dresses it - a changed key asks for a new picture.",
+   "why": "Edits show on the ball without rebuilding the grid.",
+   "change": "MaterialTools calls it after each edit."
+  },
+  "func selected": {
+   "hash": "d48a86cd8ead",
+   "role": "The picked material's id, or \"\".",
+   "how": "Reads the list's selection metadata.",
+   "why": "MaterialTools and `refill` use it.",
+   "change": "Only one item can be selected."
+  },
+  "func select_id": {
+   "hash": "007612b21e4b",
+   "role": "Selects a material by id and scrolls to it.",
+   "how": "Finds the item, selects it, makes it visible.",
+   "why": "Picking a surface's material in the view highlights it here.",
+   "change": "Doesn't emit `picked`; callers update the panel themselves."
+  },
+  "func _made": {
+   "hash": "fbec97d111d4",
+   "role": "Puts a finished picture on the items waiting for it.",
+   "how": "For material keys (`mat|...`), sets the icon on every item whose last key matches.",
+   "why": "Renders arrive later and in any order.",
+   "change": "Keys from other browsers (shapes) are ignored by the prefix."
+  },
+  "func _drag": {
+   "hash": "ebb34fed4972",
+   "role": "Starts dragging a material out of the grid.",
+   "how": "Makes a faded copy of its ball as the preview and returns `{mesh_material: id}`.",
+   "why": "The 3D view accepts that payload to give the material to the surface under the mouse.",
+   "change": "Keep the payload key in step with the view's drop handler."
+  }
+ }
+}

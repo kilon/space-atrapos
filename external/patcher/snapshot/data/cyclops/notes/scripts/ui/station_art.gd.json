@@ -1,0 +1,28 @@
+{
+ "file": {
+  "role": "The catalogue of space-station designs from the reference sheets (one sprite each in data/sprites/station_<design>.png) and which empire owns which. Today the asset catalogue (Talos's asset browser) reads it to list stations per empire; the 3D stations themselves are built by CosmosStation.",
+  "principles": "- Pure data: a design id maps to a display name and three colours (main, accent, glow).\n- Each empire owns a list of designs; a station's id picks one from it by hash, so the same station always gets the same design.\n- Ids double as file names: `station_<id>.png` must exist for every design.",
+  "change": "- A new design: add it to `DESIGNS`, its id to an empire's list in `BY_EMPIRE`, and its sprite as data/sprites/station_<id>.png.\n- Keep ids stable - the asset catalogue keys entries by them.\n- tests/test_ionia.gd checks the Ionian list; open Talos's asset browser to see the result."
+ },
+ "blocks": {
+  "const WHITE": {
+   "hash": "f6e8de9bf5a3",
+   "role": "The design table: `WHITE` the shared off-white, `DESIGNS` every design's name and colours, `BY_EMPIRE` which designs each empire (plus the independents and pirates) builds.",
+   "change": "Add a design to both `DESIGNS` and one `BY_EMPIRE` list - a list entry missing from `DESIGNS` breaks the asset catalogue. Colours are plain `Color`s; the 3D stations take their colours from EmpireKit, not from here."
+  },
+  "func design_for": {
+   "hash": "c8f0087243ea",
+   "role": "Picks the design a given station wears, from its empire's list.",
+   "how": "Hashes the station id and takes it modulo the list length; an unknown empire falls back to Athens's list.",
+   "why": "Hashing the id makes the choice stable across sessions and saves with nothing stored.",
+   "change": "Reordering or lengthening an empire's list changes which design existing stations get. Only tests call it now, so check callers before relying on it."
+  },
+  "func ids": {
+   "hash": "f613c21ef28d",
+   "role": "Lists every design id.",
+   "how": "Returns the keys of `DESIGNS`.",
+   "why": "A single place to enumerate the designs for tools that want them all.",
+   "change": "Nothing in the game calls it at present; it stays in step with `DESIGNS` by construction."
+  }
+ }
+}

@@ -1,0 +1,84 @@
+{
+ "file": {
+  "role": "The rules of mining by hand: what minerals a rock holds, where its veins lie, how heat makes a vein cut, and the \"frag:<mineral>\" fragment items. CosmosRocks calls `generate` per rock, CosmosMining runs the cutting with these constants, the HUD draws the heat band, and Items / Industry treat fragments as cargo.",
+  "principles": "- Pure rules, no visuals or nodes: every number of the minigame is a constant here.\n- A rock is seeded, so the same rock always has the same veins.\n- Fragments are not in the item table: their ids are made on the fly (`frag_id`) and described by `info`.",
+  "change": "- Tune the feel with `HEAT`, `COOL`, `BAND`, `RATE`, `RESONANCE_*` and `FRACTURE_LOSS`; the HUD's band follows `BAND`.\n- A new mineral: an entry in `MINERALS` (an Items id), shares in `COMPOSITION` and a colour in `mineral_color`.\n- Try it in a system with rocks: scan one (right-click), then hold fire on a vein."
+ },
+ "blocks": {
+  "const PREFIX": {
+   "hash": "8690e906b27b",
+   "role": "The mining numbers: the fragment id prefix, each mineral's hardness, each rock kind's usual mix, and the heat model (heating, cooling, the cutting band, cut rate, resonance, fracture loss, a fragment's sale share).",
+   "change": "`MINERALS` keys must be Items ids. `BAND` is also drawn by the HUD, so change it here only. Changing `PREFIX` orphans fragments already in saved cargo."
+  },
+  "func generate": {
+   "hash": "2b07da0d36a4",
+   "role": "Makes a rock's mineral mix and its veins from its kind, size, ore and seed.",
+   "how": "Jitters the kind's shares and normalises them; then 2-5 veins (more on big rocks) around the rock: the first is the main mineral with 45% of the ore, the rest drawn by share.",
+   "why": "Seeding with the rock's number makes a rock the same every visit without saving its veins.",
+   "change": "Vein fields (`heat`, `res`, `acc`, `len`) are read by CosmosMining; add new ones here with a default. Changing the maths reshuffles every rock."
+  },
+  "func cut_rate": {
+   "hash": "1955c3c87471",
+   "role": "How fast a vein yields at a given heat: nothing when cold, slow below the band, full in it, reduced when straining above.",
+   "how": "Four steps by `SLOW_FROM` and `BAND`.",
+   "why": "This is what makes the minigame: holding the heat in the green is the skill.",
+   "change": "CosmosMining multiplies it by `RATE`, resonance and upgrades; keep the HUD's colours in step with the steps."
+  },
+  "func in_band": {
+   "hash": "81226d09a432",
+   "role": "Whether a heat is in the green cutting band.",
+   "how": "Compares against `BAND`.",
+   "why": "Resonance only builds in the band, and the HUD lights it up.",
+   "change": "Change the band through `BAND`, never here."
+  },
+  "func frag_id": {
+   "hash": "c3ac6a8c7d32",
+   "role": "The item id of a mineral's fragments (\"frag:iron_ore\").",
+   "how": "Prefixes the mineral id.",
+   "why": "Fragments need item ids for cargo without one entry each in the item table.",
+   "change": "Use this rather than gluing strings, so the prefix stays in one place."
+  },
+  "func is_frag": {
+   "hash": "3b84bce8e941",
+   "role": "Whether an item id is a fragment.",
+   "how": "Checks the prefix.",
+   "why": "Items, PlayerData and Industry route fragments here instead of the item table.",
+   "change": "Keep in step with `PREFIX`."
+  },
+  "func mineral_of": {
+   "hash": "322cd8762e21",
+   "role": "The mineral a fragment id is made of (\"\" for any other item).",
+   "how": "Strips the prefix.",
+   "why": "The refinery and icons need the mineral behind the fragment.",
+   "change": "Returns \"rubble\" for broken rock; callers must handle it."
+  },
+  "func valid": {
+   "hash": "ef20e3356449",
+   "role": "Whether a fragment id names a real mineral or rubble.",
+   "how": "Checks the mineral against `MINERALS`.",
+   "why": "Stops stale or mistyped ids (old saves, mods) becoming phantom items.",
+   "change": "A new mineral is valid once it is in `MINERALS`."
+  },
+  "func info": {
+   "hash": "32c3757d9545",
+   "role": "A fragment's item entry: name, kind, value and description, like an Items row.",
+   "how": "Rubble is a fixed entry; other fragments borrow their mineral's name and price it at `FRAG_SHARE` of its value.",
+   "why": "Lets the rest of the game treat fragments as ordinary cargo.",
+   "change": "Selling value is tuned by `FRAG_SHARE`; refining keeps the full mineral value, which is the reason to refine."
+  },
+  "func draw_icon": {
+   "hash": "9c468881791e",
+   "role": "Draws a fragment's inventory icon: a jagged rock with a glint of its mineral's colour.",
+   "how": "A seven-point polygon jittered by the mineral's hash, an inner coloured face and a light streak, outlined; dimmed when asked.",
+   "why": "Every mineral gets a distinct, stable icon with no art files.",
+   "change": "Called by Items for fragment ids; keep line widths scaled by `s` so it reads at any size."
+  },
+  "func mineral_color": {
+   "hash": "4c928b6d69c4",
+   "role": "The colour of each mineral, for fragment icons and the HUD's vein markers.",
+   "how": "A fixed match, with a brown-grey default.",
+   "why": "One palette keeps the scan, the HUD and the cargo icons in agreement.",
+   "change": "Add a case with every new mineral, or it shows in the default colour."
+  }
+ }
+}

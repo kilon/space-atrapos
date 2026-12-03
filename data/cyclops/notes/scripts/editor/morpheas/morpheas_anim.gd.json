@@ -1,0 +1,175 @@
+{
+ "file": {
+  "role": "Morpheas's preview in motion: plays the shown asset's own animation live and builds the bar under the preview (play/pause, rewind, rate, time, and the motion's inputs and actions). MorpheasView owns one (`view.anim`), Morpheas binds it after each build and passes its state into the next build's context.",
+  "principles": "- One player for five kinds of motion - \"rig\", \"creature\", \"shader\", \"clips\", \"clock\" - chosen by the build's \"anim\" result or found (a `clock` uniform).\n- It drives the same functions the game does (Rig.step, CosmosCreature.animate, the shaders' uniforms), so the preview moves like the game.\n- Time, play state and inputs outlive a rebuild of the same asset: editing code brings the asset back moving where it was.\n- A runtime error in the edited copy pauses it instead of repeating every frame.",
+  "change": "- A new kind of motion: a branch in `_pose`, and the build's adapter returning `{kind, inputs, ...}` in its \"anim\".\n- Inputs are declared by the build (`[key, default, lo, hi]`, `[key, bool]`, `[key, default, [options]]`); the bar is made from them.\n- Shader motions must match how CosmosCreature drives the same uniforms (`_shader_step`)."
+ },
+ "blocks": {
+  "signal changed": {
+   "hash": "3bb6fe1d60f2",
+   "role": "Tells the bar's owner that what the bar shows changed (play state, time).",
+   "how": "Emitted by `_sync_bar`.",
+   "why": "Lets Morpheas refresh anything mirroring the play state.",
+   "change": "Connect where needed."
+  },
+  "var playing": {
+   "hash": "2668a11cee56",
+   "role": "The player's state: playing, rate, time, kind of motion, the inputs' definitions and values, the rig's actions, whether bones are editable, which asset it belongs to, and the error flag; then what it drives (the build's anim, root, shader materials, AnimationPlayer, clip, held act) and the bar's controls.",
+   "change": "`owner_id` decides what survives a rebuild; `_live` stops stepping between a build's clear and its showing."
+  },
+  "func bind": {
+   "hash": "a6c5e4cd1f60",
+   "role": "Attaches the player to a freshly shown build.",
+   "how": "Reads the build's \"anim\" (kind, inputs, actions), collects every shader material and its uniforms, detects a `clock` motion, sets up an AnimationPlayer for clips (manual stepping, the character's custom clips), keeps time and inputs if it's the same asset, then poses and fills the bar.",
+   "why": "Called once per build; everything it drives is fresh, but the player's own state carries over.",
+   "change": "Called by Morpheas after showing a build. Inputs whose saved value is no longer an option fall back to the default."
+  },
+  "func unbind": {
+   "hash": "1166d9d31aab",
+   "role": "Detaches before a new build replaces what's shown.",
+   "how": "Stops stepping and drops references; keeps time, inputs and play state.",
+   "why": "The old nodes are about to be freed; stepping them would error.",
+   "change": "Called by MorpheasView when it clears the preview."
+  },
+  "func ctx_for": {
+   "hash": "9fddd5c27afc",
+   "role": "The time and inputs a build should warm its rig up to - only for the same asset.",
+   "how": "Returns `{t, inputs, playing}`, or {} for another asset.",
+   "why": "The build's worker steps the new rig to the current time, so an edit doesn't restart the motion.",
+   "change": "Read by Morpheas into the build context (MorpheasAdapters._beast uses it)."
+  },
+  "func has_motion": {
+   "hash": "a8f18be8586e",
+   "role": "Tells whether the shown asset moves at all.",
+   "how": "A kind is set.",
+   "why": "The view only redraws continuously while something moves; Space only toggles then.",
+   "change": "Trivial."
+  },
+  "func advance": {
+   "hash": "8cef6c85a010",
+   "role": "Steps the motion one frame, scaled by the rate, if playing.",
+   "how": "Adds time, calls `_pose`, and pauses with an error if the copy's code reported a new runtime error meanwhile.",
+   "why": "One error stops the motion and points at the Output, rather than flooding it each frame.",
+   "change": "Called by MorpheasView each frame (also by the character model views)."
+  },
+  "func set_playing": {
+   "hash": "3f77b4143c62",
+   "role": "Plays or pauses, clearing any error.",
+   "how": "Sets the flag and updates the bar.",
+   "why": "Playing again after fixing the code clears the error state.",
+   "change": "Trivial."
+  },
+  "func toggle": {
+   "hash": "ee8464cd5f27",
+   "role": "Play/pause (the button, Space).",
+   "how": "Flips `playing`.",
+   "why": "One shortcut.",
+   "change": "Trivial."
+  },
+  "func rewind": {
+   "hash": "1e1fdc29cc85",
+   "role": "Back to the start: time 0, a clip's first frame.",
+   "how": "Resets time, seeks the clip, poses once.",
+   "why": "A rig keeps its own state, so it goes on from its pose; only clips truly rewind.",
+   "change": "Rigs would need a reset method to rewind fully."
+  },
+  "func set_input": {
+   "hash": "e6a1bed4d327",
+   "role": "Sets one of the motion's inputs from its control.",
+   "how": "Stores it; \"act\" holds a rig's act, \"clip\" switches clips at once.",
+   "why": "Most inputs are just read by `_pose` each frame.",
+   "change": "Special inputs get a branch here."
+  },
+  "func put": {
+   "hash": "eaa08b6d1146",
+   "role": "Sets an input from a script (the frame-rate tour, LiveLink) and shows it in the bar.",
+   "how": "`set_input`, then rebuilds the bar's controls.",
+   "why": "The bar must reflect values not set through it.",
+   "change": "Its comment still names \"the doc shots\", which were removed."
+  },
+  "func act": {
+   "hash": "8d5fe609a1ca",
+   "role": "Calls one of the rig's actions now (the mammoth's trumpet).",
+   "how": "Calls the method on the rig if it has it.",
+   "why": "Lets you preview one-off behaviour.",
+   "change": "Actions are listed by the build as `[method, label]`."
+  },
+  "func _pose": {
+   "hash": "a44b0451bffa",
+   "role": "Applies one step of motion by kind.",
+   "how": "Rig: `step(d, speed, size, idle, alarm)` and the leap lift. Creature: `animate`. Shader: `_shader_step`. Clips: switch, advance, restart one-off clips. Clock: set `clock` to the time.",
+   "why": "These are the same calls the game makes, so the preview is faithful.",
+   "change": "Keep argument lists in step with the rig and creature code."
+  },
+  "func _shader_step": {
+   "hash": "0bbc53402d1b",
+   "role": "Drives the dragonfly's and the aeromanta's shader uniforms as CosmosCreature does.",
+   "how": "Advances `phase` by the beat or wave rate, sets flap, flex/sway or wave/bend from the inputs.",
+   "why": "Their motion lives in the shader; without this they'd stand still in the preview.",
+   "change": "Must match CosmosCreature's driving; a new shader-moved species needs a branch."
+  },
+  "func _param": {
+   "hash": "f9ddd80cb901",
+   "role": "A shader parameter as a float (0 if unset).",
+   "how": "Reads and converts.",
+   "why": "Unset parameters return null.",
+   "change": "Trivial."
+  },
+  "func _apply_act": {
+   "hash": "d1a2f6a10472",
+   "role": "Holds a rig in one act (graze, pounce...) or lets it choose again.",
+   "how": "Sets the rig's `act` and a huge `act_t` so it never ends; for \"(any)\" resets `act_t`. Primes pounce and dust.",
+   "why": "Lets you study one behaviour without waiting for it.",
+   "change": "Relies on rig field names `act`, `act_t`, `pounce`, `dust_t`; keep them stable."
+  },
+  "func _time_text": {
+   "hash": "96ffbecc6b71",
+   "role": "The time shown in the bar: clip position and length, or seconds.",
+   "how": "Formats from the AnimationPlayer or `t`.",
+   "why": "Clip time is more useful than total time for clips.",
+   "change": "Trivial."
+  },
+  "func build_bar": {
+   "hash": "d31fd462f26a",
+   "role": "Makes the bar under the preview: play, rewind, rate and time.",
+   "how": "An HFlowContainer so inputs wrap when the preview is narrow; hidden until an asset moves.",
+   "why": "Morpheas adds it once; inputs are filled per asset.",
+   "change": "Called by Morpheas when it builds its layout."
+  },
+  "func _btn": {
+   "hash": "838c48150071",
+   "role": "A labelled action button for the bar.",
+   "how": "An icon button with a tooltip and label, no focus.",
+   "why": "Used for the rig's actions.",
+   "change": "Styling via EditorIcons."
+  },
+  "func _icon": {
+   "hash": "9cd1211ac341",
+   "role": "A small icon button for the bar.",
+   "how": "EditorIcons.small with a tooltip.",
+   "why": "Play and rewind.",
+   "change": "Styling via EditorIcons."
+  },
+  "func _sync_bar": {
+   "hash": "4854df30cb55",
+   "role": "Updates the bar's play icon and time.",
+   "how": "Swaps play/pause icon, sets the time, emits `changed`.",
+   "why": "Keeps the bar true to the state.",
+   "change": "Call after any state change."
+  },
+  "func _fill_bar": {
+   "hash": "69636f81c5eb",
+   "role": "Rebuilds the bar's input controls and action buttons for the asset.",
+   "how": "Shows the bar only if it moves, frees the old controls, makes one per input and one button per action.",
+   "why": "Each asset has its own inputs.",
+   "change": "Called by `bind` and `put`."
+  },
+  "func _input_control": {
+   "hash": "9b8b939b021d",
+   "role": "One input's control: an option list, a check box or a number field.",
+   "how": "Chosen by the definition's shape; tooltips come from the build's \"tips\".",
+   "why": "Builds declare inputs as data, so no UI code is needed per asset.",
+   "change": "Number ranges default to ±100 without `lo, hi`."
+  }
+ }
+}

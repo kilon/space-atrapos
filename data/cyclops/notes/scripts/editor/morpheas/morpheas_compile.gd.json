@@ -1,0 +1,89 @@
+{
+ "file": {
+  "role": "Compiles the code being edited in Morpheas, Proteas and Cyclops into a fresh GDScript copy on a worker, without touching the file or the game's own class. Used by MorpheasBuild, MorpheasRecipe, Proteas's checks and Cyclops's sandbox.",
+  "principles": "- The copy can't share the class's name, so `class_name` is blanked and self-references rewritten (types to Object, `X.` dropped); if that fails, the plain copy is tried.\n- Parse errors arrive through MorpheasDebug's logger into `_errs`, under a mutex.\n- Copies that ran are kept for the run: freeing a script whose lambdas ran crashes Godot 4.7 later.",
+  "change": "- The rewrite rules are the three regexes in `trial_source`; test any change on a file with inner classes.\n- Compiles can run on any thread, but `_errs` is one shared list: two compiles at once can mix their errors.\n- Call `keep` on any copy whose code you run."
+ },
+ "blocks": {
+  "const SUFFIX": {
+   "hash": "e9fb445cc1d9",
+   "role": "The path suffix the copy takes over, so it never replaces the real script's path.",
+   "change": "MorpheasDebug matches stacks by path; keep the two in step."
+  },
+  "var current_path": {
+   "hash": "bd0ac8b731a5",
+   "role": "The file being previewed or debugged, the kept copies, the errors of the running compile and the lock guarding them.",
+   "change": "`current_path` is set by Morpheas and MorpheasRecipe before a run; `_kept` grows for the whole run by design."
+  },
+  "func trial_source": {
+   "hash": "a72d5cfc37d6",
+   "role": "Rewrites a source so it compiles beside the real class.",
+   "how": "Blanks `class_name`, turns type uses of the class (`-> X`, `: X`, `as X`, `is X`) into Object, and drops `X.` so the copy's own members are used; inside inner classes only `X.Const` and `X.Inner` are rewritten.",
+   "why": "An inner class can't call its outer class's functions unqualified, so `X.f()` there must stay the game's saved one.",
+   "change": "MorpheasNew also uses it to write kits; a regex change affects both."
+  },
+  "func class_of": {
+   "hash": "69926d49ec97",
+   "role": "The class_name a source declares, or \"\".",
+   "how": "The first `class_name` line.",
+   "why": "A helper for callers naming the copy.",
+   "change": "Nothing in scripts/ outside this file calls it now."
+  },
+  "func _note": {
+   "hash": "22b359c1f717",
+   "role": "Records one parse error from the logger.",
+   "how": "Appends [line, message] under the lock.",
+   "why": "The logger runs on whatever thread compiles.",
+   "change": "Called by MorpheasDebug's logger; keep the signature."
+  },
+  "func _one": {
+   "hash": "b5bce85b9b01",
+   "role": "Compiles one source as the copy: the script or null, and its errors.",
+   "how": "Clears the error list, makes a GDScript with the source, takes over `path + SUFFIX`, reloads, then reads the errors noted.",
+   "why": "Taking over a separate path keeps the real class and its users untouched.",
+   "change": "A failure with no logged error reports line 1 'doesn't compile'."
+  },
+  "func compile": {
+   "hash": "578d7601cbe6",
+   "role": "Compiles a file's edited source: {ok, script, errors, ms, debug}.",
+   "how": "Installs the logger, tries the rewritten copy then the plain one; in debug mode also compiles the instrumented source and uses it if it compiles.",
+   "why": "The fallback keeps files whose rewrite can't compile usable; debug falls back to the plain build with a note.",
+   "change": "Safe on any thread; the timing in `ms` covers every attempt."
+  },
+  "func keep": {
+   "hash": "dcad919974fe",
+   "role": "Keeps a copy alive for the rest of the run.",
+   "how": "Adds it to `_kept` once.",
+   "why": "Freeing a script whose lambdas ran crashes Godot 4.7 a run or two later.",
+   "change": "Call it before running anything from a compiled copy."
+  },
+  "class Task": {
+   "hash": "5eaf32a8719a",
+   "role": "A compile running on a worker.",
+   "how": "Holds the worker task id and the result dictionary the worker fills.",
+   "why": "Callers poll `done` each frame instead of waiting.",
+   "change": "Always `wait` before the owner is freed (worker tasks are always waited for)."
+  },
+  "Task.func done": {
+   "hash": "eb20be809fee",
+   "role": "Whether the compile has finished.",
+   "how": "No task, or the worker reports it complete.",
+   "why": "Polled from the editor's frame.",
+   "change": "Nothing special."
+  },
+  "Task.func wait": {
+   "hash": "ff1759699ad2",
+   "role": "Blocks until the compile finishes.",
+   "how": "Waits on the task and clears the id.",
+   "why": "Every worker task must be waited for.",
+   "change": "Call on close or before starting another."
+  },
+  "func start": {
+   "hash": "bda8b5d06670",
+   "role": "Starts a compile on a worker and returns its Task.",
+   "how": "Adds a worker task that merges `compile`'s result into the Task's dictionary.",
+   "why": "Compiling a big file takes many milliseconds; off the main thread the editor never freezes.",
+   "change": "Read `result` only after `done`."
+  }
+ }
+}

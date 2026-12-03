@@ -1,0 +1,236 @@
+{
+ "file": {
+  "role": "The stations' law and guns in the 3D game, and war at stations: fines and wanted status for crimes seen by a station, turrets that shoot you or invaders, invasion fleets' ships besieging stations, distress hails and fires on damaged stations. Also empire-wide fines (static, used by stations, towns and landing fields). Cosmos makes one as its child `law`; bolts and ships report to it.",
+  "principles": "- Crime is per system: a record `{debt, wanted}` kept in CosmosGame.extra \"crime\", so it saves with the game.\n- A station must witness a crime (`NOTICE`); murder makes the whole system's stations and patrols turn on you for `WANTED_TIME`.\n- Empire fines are owed, not taken, and block that empire's services everywhere until paid (CosmosGame.extra \"fines\").\n- Guns every frame, slower checks (sieges, hails) once a second, fires at random intervals.",
+  "change": "- Balance lives in the constants at the top (fines, gun damage and range, siege hit).\n- Turret bolts and invader bolts come back through `player_bolt` / `invader_bolt` from CosmosBolt; keep their meta (`st`, `aim`) in step with CosmosNpcShip.\n- tests/test_cosmos.gd and tests/test_fines.gd cover fines, wanted, hails and paying."
+ },
+ "blocks": {
+  "const NOTICE": {
+   "hash": "e5a4654fa95f",
+   "role": "The law's numbers: how far a station sees, fines, how long you're wanted, turret range, rate and damage, how hard invaders hit stations, how many invaders fly at once, hail distance, and each empire's people's name for messages.",
+   "change": "`GUN_DAMAGE` is tuned so a few seconds under the guns is death; `FINE_TRESPASS` is also read by CosmosLandingField. Add a new empire's people to `PEOPLE` (else Galaxy.empire_name is used)."
+  },
+  "var cosmos": {
+   "hash": "f144add3e1fc",
+   "role": "The Cosmos it serves, and its working state: turret cooldowns, stations that already hailed you, timers for the slow checks and fires, and when each ship last fined you.",
+   "change": "All of it is per visit and unsaved; the record that saves is in `rec`."
+  },
+  "func _ready": {
+   "hash": "ae795440bb67",
+   "role": "Seeds the random numbers for gun spread, cooldowns and spawns.",
+   "how": "Randomises `_rng`.",
+   "why": "The law's randomness is cosmetic and needn't repeat between runs.",
+   "change": "Seed it from the system id if you ever need reproducible sieges."
+  },
+  "func rec": {
+   "hash": "fb300e913000",
+   "role": "Your crime record in a system (this one by default): debt owed and seconds still wanted.",
+   "how": "Finds or creates the entry in CosmosGame.extra \"crime\", keyed by system id.",
+   "why": "Kept in the save's extras, so being wanted or owing survives saving and loading.",
+   "change": "New per-system law state goes in this dictionary; give it a default here."
+  },
+  "func wanted": {
+   "hash": "81cfab26d653",
+   "role": "Tells whether you're wanted in this system.",
+   "how": "Seconds left above zero.",
+   "why": "Docking, guns and hails all check it.",
+   "change": "Follows `rec`."
+  },
+  "func debt": {
+   "hash": "8ba595f979db",
+   "role": "The unpaid fines owed in this system.",
+   "how": "Reads `rec`.",
+   "why": "A debt bars you from the pads until paid (`refuses`).",
+   "change": "Follows `rec`."
+  },
+  "func _witness": {
+   "hash": "9eba6fb88ea7",
+   "role": "The station that saw a crime: the nearest within `NOTICE`, or none.",
+   "how": "Scans the system's stations for the closest in range.",
+   "why": "Crimes in empty space go unpunished; the fine comes from a named station.",
+   "change": "Raise `NOTICE` to make the law see further."
+  },
+  "func player_hit": {
+   "hash": "832060893029",
+   "role": "Called by CosmosBolt when your bolt hits a ship: fines you if it was a lawful trader or patrol seen by a station.",
+   "how": "Marks the ship `by_player`, skips pirates, invaders and enemies, then fines at most once every 4 seconds per ship.",
+   "why": "The mark lets `ship_destroyed` know you killed it; the cooldown stops a burst of bolts becoming a burst of fines.",
+   "change": "The fine is `FINE_ASSAULT`; who counts as fair game is the `kind`/hostility test."
+  },
+  "func _fine": {
+   "hash": "d96fe3e550f9",
+   "role": "Charges a fine: takes what you can pay, records the rest as debt, tells you and lowers the empire's opinion.",
+   "how": "Pays from credits up to the amount, adds the remainder to `rec`'s debt, flashes on the HUD, logs it, and costs 2 reputation.",
+   "why": "An unpayable fine still counts: the debt blocks docking until settled.",
+   "change": "Reputation loss is the `-2.0` here."
+  },
+  "func ship_destroyed": {
+   "hash": "e73d3347b0b1",
+   "role": "Called when an NPC ship dies: invaders count for missions and fleets (and pay you a bounty if you shot them); lawful ships you killed make you a murderer.",
+   "how": "Invaders: reports to Missions and Fleets, pays 300-500 dr and defence reputation if `by_player`. Others: if you hit it, a station saw and it wasn't fair game, `_murder`.",
+   "why": "Keeps the war (fleet losses, defence missions) and the law in one place.",
+   "change": "The bounty and its +4 reputation are here."
+  },
+  "func station_hit": {
+   "hash": "5d8c063d5d76",
+   "role": "Called when your bolt hits a station: damages it if you're at war with it or striking it, and makes you wanted.",
+   "how": "Applies the damage to Galaxy and Missions when the attack is legitimate; then murder if you aren't already wanted.",
+   "why": "Even a legitimate attack turns the station's guns on you.",
+   "change": "Damage scales as `dmg * 0.01` of the station's condition."
+  },
+  "func _murder": {
+   "hash": "1d633ffa9a55",
+   "role": "Makes you wanted in this system: stations open fire and patrols turn hostile.",
+   "how": "Sets `wanted` to `WANTED_TIME`; the first time costs 30 reputation and announces it; every patrol in the system turns hostile.",
+   "why": "Only the first offence costs reputation, so a long fight doesn't drain it to the floor.",
+   "change": "Patrols that spawn later read `wanted` elsewhere; change both if wanted behaviour changes."
+  },
+  "func ship_lost": {
+   "hash": "26966c062c03",
+   "role": "Clears this system's record when your ship is lost.",
+   "how": "Zeroes wanted and debt.",
+   "why": "Losing the ship is the punishment; the law starts over.",
+   "change": "Called from the traffic code on your ship's death."
+  },
+  "func refuses": {
+   "hash": "7394888b0e1d",
+   "role": "Why a station won't give you a pad (\"\" if it will); pays a debt you can afford on the spot.",
+   "how": "Wanted or an enemy empire: refused. A debt is paid automatically if you have the credits, else refused.",
+   "why": "Docking is where the law catches up with you.",
+   "change": "Called when you ask for a pad (Cosmos' life code); new refusal reasons go here."
+  },
+  "func _fines": {
+   "hash": "5139938cb8ae",
+   "role": "The saved table of empire fines, created on first use.",
+   "how": "Ensures CosmosGame.extra \"fines\" exists and returns it.",
+   "why": "Only writers create it, so reading never adds empty data to the save.",
+   "change": "Use it for writes; readers use `fine_record`."
+  },
+  "func fine_record": {
+   "hash": "68030a0742e8",
+   "role": "Your fine record with an empire: owed, why, count.",
+   "how": "Reads the table without creating it.",
+   "why": "Safe to call from menus and tests.",
+   "change": "Fields must match `issue_empire_fine`."
+  },
+  "func empire_fine": {
+   "hash": "89e99147b31b",
+   "role": "What you owe an empire (0 - its services are open to you).",
+   "how": "The record's `owed`.",
+   "why": "The check every station menu, town and landing field uses.",
+   "change": "Follows `fine_record`."
+  },
+  "func fines_owed": {
+   "hash": "e4fbeaf440dc",
+   "role": "Every empire you owe, with the amount.",
+   "how": "Filters the fines table to those above zero.",
+   "why": "For listing your debts (tested in test_fines).",
+   "change": "Returns `[[emp, owed]...]`."
+  },
+  "func next_trespass_fine": {
+   "hash": "30ff8bbf3e4f",
+   "role": "The fine an empire would issue for your next trespass.",
+   "how": "`FINE_TRESPASS` times one more than its fines so far.",
+   "why": "Repeat offenders pay more each time.",
+   "change": "CosmosLandingField uses it to warn and to issue."
+  },
+  "func issue_empire_fine": {
+   "hash": "257133e9da68",
+   "role": "Issues a fine valid across all of an empire's stations and cities; returns what's owed now.",
+   "how": "Adds to `owed`, notes the reason and count, logs it.",
+   "why": "Not taken from credits: you must go and pay it, and until then that empire won't deal with you.",
+   "change": "Called by CosmosLandingField for trespassing aboard ships."
+  },
+  "func pay_empire_fine": {
+   "hash": "5e5c21a336e2",
+   "role": "Pays all or part of an empire's fine from your credits; returns the amount paid.",
+   "how": "Takes nothing if you can't cover the amount, otherwise lowers `owed` and logs it.",
+   "why": "All-or-nothing per payment keeps partial payments explicit (`pay_choices` offers them).",
+   "change": "Paying all is `amount < 0`."
+  },
+  "func people_of": {
+   "hash": "f0b5fea05fa5",
+   "role": "An empire's people's name for messages (\"the Spartans\").",
+   "how": "`PEOPLE`, falling back to the empire's name.",
+   "why": "Messages read naturally.",
+   "change": "Add new empires to `PEOPLE`."
+  },
+  "func refusal": {
+   "hash": "7436a58a64c6",
+   "role": "Why an empire's stations or cities won't deal with you, and where to pay (\"\" if they will).",
+   "how": "Builds the message from the fine record; where you pay depends on stations vs cities.",
+   "why": "One wording shared by the station menu, towns and the sandbox.",
+   "change": "`where` is \"stations\" or \"cities\"; a new place type needs its own pay hint."
+  },
+  "func pay_choices": {
+   "hash": "023492694503",
+   "role": "Conversation choices to pay an empire's fine: all of it, or what you have.",
+   "how": "Returns `[text, callable]` pairs; each pays and calls `then` with the reply.",
+   "why": "Harbour offices and logistics houses offer the same choices.",
+   "change": "The partial option appears only if you have some but not enough."
+  },
+  "func player_bolt": {
+   "hash": "5318aa16e261",
+   "role": "Tests your bolt against stations' solid parts; returns true if one was hit.",
+   "how": "For each station near the bolt, casts the bolt's segment with `cam_hit`; a hit calls `station_hit`.",
+   "why": "Stations have no physics bodies; their own solids decide hits.",
+   "change": "Called by CosmosBolt each step; the `reach + 200` range keeps it cheap."
+  },
+  "func invader_bolt": {
+   "hash": "85310933fa29",
+   "role": "Tests an invader's bolt against the point of the station it aimed at; true when it's done.",
+   "how": "Finds the closest point of the bolt's segment to the aimed point; within 30 m it damages the station and shows an explosion if you're near.",
+   "why": "Aiming at a known point is far cheaper than full collision for many siege bolts.",
+   "change": "Needs the bolt's meta `st` and `aim`, set by CosmosNpcShip from `station_point`."
+  },
+  "func station_point": {
+   "hash": "f49b4d00b0ec",
+   "role": "A random point on a station to aim at or set on fire.",
+   "how": "Picks up to six random solids, returning the first that isn't a ring.",
+   "why": "Rings are hollow; their centre would be empty space.",
+   "change": "Assumes the station has solids; callers check that first."
+  },
+  "func _process": {
+   "hash": "66107b9d037e",
+   "role": "The law's clock: wanted time runs down, guns every frame, sieges and hails once a second, fires now and then.",
+   "how": "Skips while the scene isn't built or the game is paused; slow work uses its own timers.",
+   "why": "Timers keep the costly checks off most frames.",
+   "change": "Per-frame work belongs in `_guns` only; anything heavier goes on the 1 s tick."
+  },
+  "func _guns": {
+   "hash": "3b9a04e88bd6",
+   "role": "Aims and fires each station's turrets at the nearest target: you (if wanted or an enemy) or invaders and pirates.",
+   "how": "Skips distant stations, prefers you (distance counted at 70%), leads the target by bolt speed, won't fire below the deck, and fires on a jittered cooldown per turret.",
+   "why": "Only nearby stations are worked, keeping the cost low; leading makes the guns actually dangerous.",
+   "change": "Turret nodes need the head as child 1. Damage, range and rate are the constants."
+  },
+  "func _sieges": {
+   "hash": "7ba75f4c76c4",
+   "role": "Puts invasion fleets present in the system into space as ships circling the station they attack.",
+   "how": "For each arrived invading fleet, picks the weakest enemy station near you and spawns invaders until `min(fleet size, INVADERS)` are out, once the hull is ready.",
+   "why": "A fleet is just numbers in Fleets until you're there; only a few ships are shown at once.",
+   "change": "Spawn distance is `reach + 5000`; waits for CosmosHull so no build blocks a frame."
+  },
+  "func _hails": {
+   "hash": "d3b3aed8e6fa",
+   "role": "Has a damaged or besieged station hail you as you approach, offering its jobs.",
+   "how": "Once per station per visit, when in flight within `HAIL_NEAR`, unless it's hostile or you're wanted.",
+   "why": "Draws you into the defence and repair missions.",
+   "change": "Only one hail per second (it returns after the first)."
+  },
+  "func _fires": {
+   "hash": "44283b85b44f",
+   "role": "Explosions on damaged stations near you, more the worse they are.",
+   "how": "Chance rises as health falls below 95; bigger blasts below Galaxy.DAMAGED.",
+   "why": "Shows a station's condition without any UI.",
+   "change": "Frequency is the `(100 - h) / 60` chance and the 0.6-1.6 s timer."
+  },
+  "func new_system": {
+   "hash": "ea66a797859c",
+   "role": "Resets the per-visit state for a new system.",
+   "how": "Clears hails, turret cooldowns and fine timers.",
+   "why": "So the next visit's stations hail again.",
+   "change": "Nothing in the game calls it now (the law node is made anew with the scene); call it if a jump ever keeps the scene."
+  }
+ }
+}

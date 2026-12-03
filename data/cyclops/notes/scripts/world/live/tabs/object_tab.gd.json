@@ -1,0 +1,75 @@
+{
+ "file": {
+  "role": "The Live Editor's Object tab (F10 in a game): where the picked thing is, its turn, size, visibility, shadow, and its script's own variables, all edited live. LiveEditor loads it as a plug-in; LiveEdits keeps the edits and puts them back via `apply_edit`.",
+  "principles": "- A plug-in by contract: static `handles`, `bind`, `unbind`, `live_process`, static `apply_edit` (see live_editor.gd's header).\n- Edits apply at once and are kept per kind of thing: {path under the anchor: {property: value}}.\n- Values shown refresh a few times a second, but never the field being typed in.",
+  "change": "- Show another property: add a `_prop` call in `bind` and a tooltip in `ABOUT`.\n- Script variables appear automatically if public and of a simple type; prefix with `_` to hide one.\n- Test it in a game with F10; kept edits are in LiveEdits section \"object\"."
+ },
+ "blocks": {
+  "const TITLE": {
+   "hash": "dd63fa8c7637",
+   "role": "The tab's name and icon on the Live Editor's bar, the refresh period, the properties never shown, and the place rows' tooltips.",
+   "change": "`TITLE` and `ICON` are read by LiveEditor; add to `SKIP` to hide a noisy property; `REFRESH` is seconds between live updates."
+  },
+  "var ed": {
+   "hash": "a7c07f1fee3b",
+   "role": "The editor it's bound to, the rows shown (property -> [row, object]), the refresh timer, and the picked node's path under its anchor.",
+   "change": "`_rel` is the key edits are kept under; it must be the same path `apply_edit` finds again."
+  },
+  "func handles": {
+   "hash": "c85bf46f0c74",
+   "role": "Says this tab applies to anything 3D.",
+   "how": "True for any Node3D.",
+   "why": "LiveEditor shows a tab only for things it can edit.",
+   "change": "Widen it if non-3D things should get the tab; `bind` assumes Node3D properties."
+  },
+  "func bind": {
+   "hash": "a6b455381145",
+   "role": "Builds the tab for the picked thing: place rows, render rows, its script's values, and a Forget button.",
+   "how": "Works out the path under the anchor, adds rows for position, turn, size, visibility, then shadow and see-through for geometry, then the anchor's script variables. The whole thing's own place and turn are live-only.",
+   "why": "Keeping the root's position would teleport every thing of that kind to one place, so only its parts' places are kept.",
+   "change": "New rows go through `_prop`; pass `keep=false` for values that shouldn't be saved per kind."
+  },
+  "func unbind": {
+   "hash": "eebfd499c774",
+   "role": "Lets go of the editor when the tab closes.",
+   "how": "Clears `ed`.",
+   "why": "Row callbacks check `ed`, so they stop saving once it's gone.",
+   "change": "Free anything else the tab holds here."
+  },
+  "func _prop": {
+   "hash": "305d4db3b613",
+   "role": "One editable row for property `p` of `obj`, with a tooltip and saving.",
+   "how": "Reads the value (skips nulls), makes a LiveFields row whose callback sets the property and, when kept, writes it encoded into the \"object\" section under the path, then tells the editor it's edited.",
+   "why": "Writing into LiveEdits as you edit is what makes the change come back on every thing of that kind.",
+   "change": "Values must go through `LiveEdits.enc` here and `dec` in `apply_edit`; the callback guards against the object being freed."
+  },
+  "func _script_values": {
+   "hash": "f8aff1d78eb3",
+   "role": "The picked thing's own script variables worth editing.",
+   "how": "Walks the property list for script variables of simple types, skipping `_` names and `SKIP`, at most 40.",
+   "why": "Shows what a thing is made with without any per-class code, and keeps the panel short.",
+   "change": "Add a type to the list only if LiveFields.row can edit it."
+  },
+  "func live_process": {
+   "hash": "54afc0415756",
+   "role": "Keeps the shown values current as the game runs.",
+   "how": "Every `REFRESH` seconds reads each row's property and shows it, skipping the widget that has focus.",
+   "why": "Timed, not every frame, to stay cheap; skipping the focused field stops it overwriting your typing.",
+   "change": "LiveEditor calls it each frame; keep work behind the timer."
+  },
+  "func _show": {
+   "hash": "486be202b6b9",
+   "role": "Puts a value into a row's widget without firing its change signal.",
+   "how": "Per widget kind: check box, spin box, text, colour, or a row of spin boxes (vectors) or a slider.",
+   "why": "The `_no_signal` setters stop a refresh from counting as an edit.",
+   "change": "A new widget kind in LiveFields needs a branch here."
+  },
+  "func apply_edit": {
+   "hash": "21b2abda65cc",
+   "role": "Puts kept Object edits back on a newly made thing of that kind.",
+   "how": "For each saved path finds the node under the anchor and sets each property, decoded.",
+   "why": "Called by LiveEdits whenever such a thing is made, so edits survive reloads and apply to every copy.",
+   "change": "Static, and loaded without the editor: use nothing but LiveEdits here."
+  }
+ }
+}

@@ -1,0 +1,75 @@
+{
+ "file": {
+  "role": "One person on a world's roads: a caravan's trader or guard, a courier, a pilgrim - or a raider come to rob them. CosmosCaravans makes them and steers them each frame; this file is their body: model, fighting, fleeing and walking on the turning planet. It extends CosmosNpc and reuses its animation, dressing and lazy updates.",
+  "principles": "- The caravan decides where to go (`goal`, set every frame); the traveller only decides how to react to danger.\n- `friendly` splits the road in two: travellers fight raiders, predators and you once you've shot them; raiders go for travellers and you.\n- Raiders' shots at other NPCs are cheap: a visual bolt plus a delayed, chance-based hit (`_hits`), because CosmosBolt's enemy fire only aims at you.",
+  "change": "- Damage and bolt timing are the constants at the top; health and weapons per kind are in `traveller`.\n- Reach and flee distances live in `_pick_threat` and `_think`.\n- See them by landing near a road with caravans (CosmosCaravans); tests/test_cosmos.gd covers the roads."
+ },
+ "blocks": {
+  "const RAIDER_DAMAGE": {
+   "hash": "3253938717e3",
+   "role": "Hit strengths: a raider's shot, a guard's rifle bolt, and the bolt speed used to time a raider's hit on another NPC.",
+   "change": "Keep `BOLT_SPEED` equal to CosmosBolt.SPEED, or raiders' hits land before or after their bolts arrive. The guards' bow damage (22) is inline in `_shoot`."
+  },
+  "var friendly": {
+   "hash": "c22f1e4934f1",
+   "role": "Who it is and its state: side (`friendly`), its caravan's record (`group`), cargo (`goods`), empire, walking speed, the caravan's `goal`, its current `threat`, and private timers for looking, firing, fleeing and raider hits.",
+   "change": "`group`, `goods`, `speed` and `goal` are set by CosmosCaravans; keep their names in step with it. `_gone_t` is declared but nothing uses it."
+  },
+  "func traveller": {
+   "hash": "e98a366e6efb",
+   "role": "Sets one up as a given kind (trader, guard, courier, pilgrim, raider) of an empire, before it enters the tree.",
+   "how": "Raiders get the pirate model and a rifle; others wear their empire's android (`people_id`), guards always armed, traders now and then. Health and the label follow the kind.",
+   "why": "Done before `_ready` so the model and weapon are known when the body is built; the seed keeps each traveller the same each time.",
+   "change": "A new kind: add it to the label map and decide its weapon and `max_hp` here; CosmosCaravans must also spawn it."
+  },
+  "func _ready": {
+   "hash": "29ec1941f3a9",
+   "role": "Builds the traveller's body: the model, dressed in its empire's look, with its walking and fighting clips looping.",
+   "how": "Instantiates the Stage3D scene (falling back to the player model), recolours the pirate/player with CosmosModels or dresses an android with `dress`, and finds its AnimationPlayer.",
+   "why": "Every road person shares the cached models, so a caravan costs little more than its node count.",
+   "change": "Add any new looping clip to the `loop_clips` list or it plays once and freezes."
+  },
+  "func hurt": {
+   "hash": "4ce3f10c3397",
+   "role": "Takes damage, turns the whole caravan on you if you were the shooter, and makes the unarmed or badly hurt flee.",
+   "how": "Checks whether the shot came from your direction (within 160 m, nearly aligned) and marks the caravan `angry`. At zero health it plays the knock-out and tells Cosmos a raider died.",
+   "why": "Caravans stay peaceful until you attack them, and one shot angers all of them, so fights feel fair and readable.",
+   "change": "The 0.97 alignment and 160 m decide what counts as your shot; the 25% health and 5 s set when they run."
+  },
+  "func _process": {
+   "hash": "4673dc1d9c3f",
+   "role": "The traveller's frame: lies dead for eight seconds then frees itself; otherwise lands pending hits and thinks.",
+   "how": "Clamps the frame time, then uses CosmosNpc's `_lazy_step`, which skips frames for far-away people and returns the gathered time.",
+   "why": "Many travellers walk at once; the lazy step keeps distant ones cheap so the frame rate holds.",
+   "change": "Keep heavy work behind `_lazy_step`. The 8 s corpse time is how long loot (CosmosLoot) has to be grabbed from the body."
+  },
+  "func _land_hits": {
+   "hash": "a4d11eae752a",
+   "role": "Lands a raider's shots on other NPCs after the bolt's flight time.",
+   "how": "Counts each queued hit down and, when it reaches zero, hurts the target if it is still alive.",
+   "why": "Enemy bolts only collide with you, so this fakes their effect on travellers without a physics check per bolt.",
+   "change": "Queue entries are [seconds left, target, damage]; `_shoot` fills it. Targets may be freed meanwhile, hence the validity check."
+  },
+  "func _think": {
+   "hash": "9e1d7394c6bc",
+   "role": "Decides each step what to do: fight, flee or walk to the caravan's goal, then moves the body over the curved, turning ground.",
+   "how": "Re-picks its threat every 0.35 s. Axes close in and strike; rifles and bows keep 9-32 m and fire; the unarmed run. Otherwise it walks to `goal` at a pace that catches up. It then snaps to the ground (or a bridge deck), is pushed out of buildings, and faces along the surface.",
+   "why": "Ground height is read in the planet's own frame because the world turns; without the snap travellers would float or sink.",
+   "change": "Ranges, speeds and fire intervals are inline numbers here. Keep the ground snap in step with how CosmosNpc and CosmosRoads place feet."
+  },
+  "func _shoot": {
+   "hash": "107129a243f4",
+   "role": "Fires one shot at the target: a guard's bolt that really hits, or a raider's bolt that is aimed at you or merely shown flying at a traveller.",
+   "how": "Aims from a muzzle point with spread growing by distance. Friendly bolts are fired as the player's (they strike NPCs); raiders' as enemy fire, plus a chance-based delayed hit queued when the target isn't you.",
+   "why": "Reuses CosmosBolt's two sides instead of a third, so collision rules stay simple.",
+   "change": "Hit chance falls from 80% to 25% with distance here. Bow tint and damage are inline."
+  },
+  "func _pick_threat": {
+   "hash": "9e9712cfffc5",
+   "role": "Chooses what this traveller fights or runs from: the nearest hostile thing in reach.",
+   "how": "Travellers look for NPCs that aren't friendly on the same planet (not in dungeons or caves), predator creatures, and you if their caravan is angry. Raiders pick the nearest traveller within 90 m, or you if you're within 40 m and nearly as close.",
+   "why": "Checked a few times a second rather than every frame, since it scans every NPC and creature.",
+   "change": "The filter treats any NPC without a `friendly` property as a foe - townsfolk included; add a check here if a new kind of NPC should be left alone."
+  }
+ }
+}
