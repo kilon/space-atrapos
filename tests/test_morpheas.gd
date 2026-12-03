@@ -828,8 +828,9 @@ func test_ecurves_tools_on_the_build() -> void:
 	var hull2: MeshInstance3D = m.model.base_parts()[0]
 	var MB: GDScript = load("res://scripts/editor/mesh/mesh_bool.gd")
 	check(MB.problem(MB.capped(hull2.mesh)) == "", "the asteroid capped: a solid")
-	check(ed.boolean("difference", hull2, mine, true), "a boolean with the asteroid: made")
-	check(not hull2.visible and ed.part != hull2 and not ed.part.has_meta("morpheas_part"), "... a copy of it cut in your layer, the asteroid hidden")
+	check(ed.boolean("difference", hull2, mine, true), "a Boolean modifier on the asteroid: made")
+	check(not hull2.visible and ed.part != hull2 and not ed.part.has_meta("morpheas_part") and MeshMods.stack_of(ed.part).size() == 1,
+		"... on a copy of it in your layer, the asteroid hidden")
 	ed.dirty = false
 	m.select("empire_kit")
 	check(await _built(m), "another asset built")
@@ -842,10 +843,11 @@ func test_ecurves_tools_on_the_build() -> void:
 	var box: MeshInstance3D = ed.part
 	box.global_position = part.global_transform * part.get_aabb().get_center()
 	box.scale = Vector3.ONE * part.get_aabb().size.length() * 0.2
-	check(ed.boolean("difference", part, box, true), "Difference: the part minus the box")
+	check(ed.boolean("difference", part, box, true), "Difference: the part minus the box (a modifier)")
 	var cut: MeshInstance3D = ed.part
-	check(cut != null and cut != part and not cut.has_meta("morpheas_part") and not part.visible, "cut a copy in your layer, the part hidden")
-	check(cut != null and MorpheasModel._tris(cut.mesh) != tris0, "the copy cut (%d -> %d triangles)" % [tris0, MorpheasModel._tris(cut.mesh) if cut else 0])
+	check(cut != null and cut != part and not cut.has_meta("morpheas_part") and not part.visible, "on a copy in your layer, the part hidden")
+	var res: Mesh = ed.mods.result_of(cut) if cut else null
+	check(res != null and MorpheasModel._tris(res) != tris0, "the copy's result cut (%d -> %d triangles)" % [tris0, MorpheasModel._tris(res) if res else 0])
 	check(cut != null and (cut.material_override == part.material_override or cut.mesh.surface_get_material(0) == part.material_override), "the generator.s material on it (%s, %s)" % [cut.material_override, cut.mesh.surface_get_material(0)])
 	m.reroll()
 	check(await _built(m), "rerolled again")
@@ -1427,7 +1429,8 @@ func test_tools_tabs_materials_and_tab_key() -> void:
 	var m := _open(false)
 	await tree.process_frame
 	var tabs := m.find_child("ToolTabs", true, false) as TabContainer
-	check(tabs.get_tab_count() == 4 and tabs.get_child(3) is MorpheasMaterialTab and tabs.get_node_or_null("Steps") != null, "Modelling, Inspector, Steps and Materials")
+	check(tabs.get_tab_count() == 4 and tabs.get_child(3) is MorpheasMaterialTab and tabs.get_node_or_null("Modifiers") != null \
+		and tabs.get_node("Modifiers").find_child("Steps", true, false) != null, "Modelling, Inspector, Modifiers (the recipe steps in it) and Materials")
 	for i in 4:
 		check(tabs.get_tab_title(i) == "" and tabs.get_tab_icon(i) != null and tabs.get_tab_tooltip(i) != "", "tab %d: an icon, its name in its tooltip" % i)
 	check(await _built(m), "a generator built")

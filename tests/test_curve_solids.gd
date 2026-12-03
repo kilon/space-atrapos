@@ -1,7 +1,7 @@
 extends "res://tests/curve_case.gd"
 ## Curve modeling (scripts/editor/mesh/curve_tools.gd): the curves' shapes, the solids made of them (closed,
-## facing out, the right volume), sketching by clicks, booleans of curves and live ones, the recipe and the
-## SOLID box, roles, ghosts of cut solids.
+## facing out, the right volume), sketching by clicks, booleans of curves, a Boolean modifier on a solid made of
+## edges (live), the recipe and the SOLID box, edges' roles and heights, ghosts of cut edges.
 ## (Shared helpers: tests/curve_case.gd.)
 
 
@@ -109,7 +109,7 @@ func test_tabs_and_menu() -> void:
 	var bx: MeshInstance3D = ed.add_primitive("box")
 	ed.select_part(bx)
 	ed.update_side_panel()
-	check((secs["SOLID"] as Control).visible and (secs["MATERIAL"] as Control).visible and not (secs["BOOLEAN"] as Control).visible, "a collection: its sections (not the booleans - one collection)")
+	check((secs["SOLID"] as Control).visible and (secs["MATERIAL"] as Control).visible, "a collection: its sections")
 	check(not (secs["EDIT MESH"] as Control).visible, "object mode: no mesh editing")
 	ed.select_part(null)
 	check(ed.curve_tab_shown(), "object mode: ECurves's keys work")
@@ -458,15 +458,13 @@ func test_live_boolean() -> void:
 	var a: MeshInstance3D = ct.make_part("extrude", 0.4)
 	ct.add_curve(_circle(Vector3(0.5, 0, 0.5), 0.2))
 	ct.select(1)
-	var b: MeshInstance3D = ct.make_part("extrude", 0.4)
+	var b: MeshInstance3D = ct.make_part("extrude", 0.6)
 	b.position = Vector3(0, -0.1, 0)   # (through A: taller than it, from below)
-	b.mesh = CT.extrude_mesh([ct.curves[1]], 0.6)
-	b.set_meta("curve_solid", {"kind": "extrude", "ids": [int(ct.curves[1]["id"])], "value": 0.6, "segs": 32, "axis": -1})
-	ed.shape_tools.keep_b = false
-	check(ed.shape_tools.boolean("difference", a, b, true), "the boolean ran")
-	var spec: Dictionary = a.get_meta("curve_solid", {})
-	check(str(spec.get("kind", "")) == "bool", "the result keeps a live recipe")
-	var v0 := Shapes.volume(a.mesh)
+	# B cut from A: a Boolean modifier on A, B its (hidden) operand; A keeps its own recipe and mesh
+	check(ed.boolean("difference", a, b, true), "the boolean ran")
+	check(str(a.get_meta("curve_solid", {}).get("kind", "")) == "extrude" and absf(Shapes.volume(a.mesh) - 0.4) < 1e-3, "A still its extrusion, its own mesh whole")
+	check(not b.visible and b.has_meta("curve_solid"), "B kept (hidden), still made from its edge")
+	var v0 := Shapes.volume(ed.mods.result_of(a))
 	check(absf(v0 - (1.0 - PI * 0.04) * 0.4) < 0.01, "a 1 x 1 x 0.4 block with a round hole (%.4f)" % v0)
 	# the hole's circle made bigger: the result follows
 	var before: Array = ct._state()
@@ -474,7 +472,7 @@ func test_live_boolean() -> void:
 	k[1] = Vector3(0.8, 0, 0.5)
 	ct.curves[1]["ctrl"] = k
 	ct._changed("Bigger hole", before)
-	var v1 := Shapes.volume(a.mesh)
+	var v1 := Shapes.volume(ed.mods.result_of(a))
 	check(absf(v1 - (1.0 - PI * 0.09) * 0.4) < 0.01, "the hole's edge widened: the hole is wider (%.4f)" % v1)
 	# A's curve changed: follows too
 	before = ct._state()
@@ -483,12 +481,11 @@ func test_live_boolean() -> void:
 	k[2].x = 2.0
 	ct.curves[0]["ctrl"] = k
 	ct._changed("Wider block", before)
-	check(Shapes.volume(a.mesh) > v1 + 0.3, "the block's edge widened: the result too (%.4f)" % Shapes.volume(a.mesh))
-	check(ct.owner_xfs().has(int(ct.curves[1]["id"])), "B's edges still placed (through the recipe)")
+	check(Shapes.volume(ed.mods.result_of(a)) > v1 + 0.3, "the block's edge widened: the result too (%.4f)" % Shapes.volume(ed.mods.result_of(a)))
 	ed.undo()
 	ed.undo()
 	ed.undo()
-	check(str(a.get_meta("curve_solid", {}).get("kind", "")) == "extrude", "undo the boolean: A is its extrusion again")
+	check(MeshMods.stack_of(a).is_empty() and b.visible, "undo the boolean: no modifier, B shown again")
 	await _done(ed)
 
 
@@ -719,56 +716,26 @@ func test_panel_buttons_enable_and_run() -> void:
 	await _done(ed)
 
 
-func test_negative_extrusions() -> void:
+func test_extrude_down_makes_a_solid_of_its_own() -> void:
+	# (an extrusion is always a solid of its own - no negative extrusions: a cut between solids is a Boolean modifier,
+	# a hole or pocket in one solid a Cut edge of its extrusion)
 	var ed := await _editor()
 	var ct = ed.curve_tools
 	ed.new_model(true)
-	# a block (positive), then a circle on its top
+	# a block, then a circle on its top
 	ct.add_curve(_rect(1.0, 1.0))
 	ct.select(0)
 	var block: MeshInstance3D = ct.make_part("extrude", 0.4)
 	ct.add_curve(_circle(Vector3(0.5, 0.4, 0.5), 0.2))
 	ct.select(1)
-	# extruding down: positive by default - a new solid, nothing cut
+	# extruding down into the block: a new solid, nothing cut
 	ct.begin_extrude()
 	ct.op["value"] = -0.2
 	ct._op_update()
-	check(not ct.op.get("neg", false), "positive by default")
 	ct.confirm_op()
-	check(ed.parts().size() == 2 and absf(Shapes.volume(block.mesh) - 0.4) < 1e-3, "positive: a solid of its own, the block whole")
+	check(ed.parts().size() == 2 and absf(Shapes.volume(block.mesh) - 0.4) < 1e-3, "a solid of its own, the block whole")
 	ed.undo()
 	check(ed.parts().size() == 1, "undo: gone")
-	# N: negative - cut from the block it's in, live
-	ct.select(1)
-	ct.begin_extrude()
-	ct.op["value"] = -0.2
-	_key(ct, KEY_N)
-	check(ct.op.get("neg", false) and ct.op.get("target") == block, "N: negative, cutting the block")
-	ct.confirm_op()
-	check(ed.parts().size() == 1, "the cutter's collection went into the cut")
-	var want := 0.4 - PI * 0.04 * 0.2
-	check(absf(Shapes.volume(block.mesh) - want) < 0.005, "a 0.2 deep round pocket (%.4f, want %.4f)" % [Shapes.volume(block.mesh), want])
-	check(str(block.get_meta("curve_solid", {}).get("kind", "")) == "bool", "live: the block keeps the cut as a recipe")
-	# the pocket's curve made bigger: the cut follows
-	var before: Array = ct._state()
-	var k: PackedVector3Array = ct.curves[1]["ctrl"]
-	k[1] = Vector3(0.8, 0.4, 0.5)
-	ct.curves[1]["ctrl"] = k
-	ct._changed("Bigger", before)
-	want = 0.4 - PI * 0.09 * 0.2
-	check(absf(Shapes.volume(block.mesh) - want) < 0.006, "the circle widened: the pocket too (%.4f, want %.4f)" % [Shapes.volume(block.mesh), want])
-	# made positive again: the cutter its own part, the block whole
-	ed.select_part(block)
-	ct.make_positive()
-	check(ed.parts().size() == 2 and absf(Shapes.volume(block.mesh) - 0.4) < 1e-3, "positive again: the block whole, the cutter a collection")
-	var cutter: MeshInstance3D = ed.parts()[1]
-	check(cutter.has_meta("curve_solid") and absf(Shapes.volume(cutter.mesh) - PI * 0.09 * 0.2) < 0.005, "the cutter: the 0.3-radius disc, still following its edge")
-	# and negative again, from the SOLID box's button
-	ed.select_part(cutter)
-	ct.make_negative()
-	check(ed.parts().size() == 1 and Shapes.volume(block.mesh) < 0.4 - 0.05, "Negative: cut from the block again")
-	ed.undo()
-	check(ed.parts().size() == 2, "undo: positive")
 	await _done(ed)
 
 
@@ -796,48 +763,50 @@ func test_recipe_tree_editable_any_time() -> void:
 	var ed := await _editor()
 	var ct = ed.curve_tools
 	ed.new_model(true)
+	# a block with a round pocket 0.2 deep in its top: the circle (on the top) a Cut edge of the block's
+	# extrusion, with a height of its own (down 0.2)
 	ct.add_curve(_rect(1.0, 1.0))
-	ct.select(0)
-	var block: MeshInstance3D = ct.make_part("extrude", 0.4)
 	ct.add_curve(_circle(Vector3(0.5, 0.4, 0.5), 0.2))
-	ct.select(1)
-	var cyl: MeshInstance3D = ct.make_part("extrude", -0.2)
-	ct.cut_from(cyl, block)
+	ct.select(0)
+	ct.select(1, true)
+	var block: MeshInstance3D = ct.make_part("extrude", 0.4)
 	ed.select_part(block)
+	var cid := str(int(ct.curves[1]["id"]))
+	ct._curve_role(1, [], cid)
+	ct._curve_value(-0.2, [], cid)
+	check(absf(Shapes.volume(block.mesh) - (0.4 - PI * 0.04 * 0.2)) < 0.01, "the pocket (%.4f)" % Shapes.volume(block.mesh))
 	ct._refresh_panel()
 	var recipe: VBoxContainer = ct._w("recipe")
-	check(recipe != null and (ct._w("solid_box") as Control).visible, "the recipe shows for the cut block")
+	check(recipe != null and (ct._w("solid_box") as Control).visible, "the recipe shows for the block")
 	var spins := recipe.find_children("*", "SpinBox", true, false)
 	var roles := recipe.find_children("*", "OptionButton", true, false)
-	check(spins.size() == 2 and roles.size() == 1, "two extrusions' heights and one role (%d, %d)" % [spins.size(), roles.size()])
-	# the block's own height, inside the cut: 0.4 -> 0.6 (still cut 0.2 deep from its old top: now a hole
-	# further down... the pocket stays where its curve is)
+	check(spins.size() == 3 and roles.size() == 2, "the step's height, each edge's own, and each edge's role (%d, %d)" % [spins.size(), roles.size()])
+	if spins.size() != 3 or roles.size() != 2:
+		await _done(ed)
+		return
+	# the block's height: 0.4 -> 0.6 (the pocket stays where its curve is - in the block now, not at its top)
 	var v0 := Shapes.volume(block.mesh)
 	(spins[0] as SpinBox).value = 0.6
 	check(absf(Shapes.volume(block.mesh) - (v0 + 0.2)) < 0.01, "the block's height changed inside its recipe (%.4f)" % Shapes.volume(block.mesh))
-	# the cutter's depth: 0.2 -> 0.4
-	(spins[1] as SpinBox).value = -0.4
+	# the pocket's depth: 0.2 -> 0.4
+	(spins[2] as SpinBox).value = -0.4
 	check(absf(Shapes.volume(block.mesh) - (0.6 - PI * 0.04 * 0.4)) < 0.01, "the cut's depth changed (%.4f)" % Shapes.volume(block.mesh))
-	# the role: Cut -> Join -> Common
-	(roles[0] as OptionButton).select(0)
-	(roles[0] as OptionButton).item_selected.emit(0)
-	check(str(block.get_meta("curve_solid")["op"]) == "union", "role: Join")
-	(roles[0] as OptionButton).item_selected.emit(2)
-	check(str(block.get_meta("curve_solid")["op"]) == "intersection" and absf(Shapes.volume(block.mesh) - PI * 0.04 * 0.4) < 0.01, "role: Common - only the shared cylinder (%.4f)" % Shapes.volume(block.mesh))
-	(roles[0] as OptionButton).item_selected.emit(1)
+	# its role: Cut -> Add (inside the block: the block whole) -> Cut
+	(roles[1] as OptionButton).select(0)
+	(roles[1] as OptionButton).item_selected.emit(0)
+	check(str(ct.node_at(block.get_meta("curve_solid"), [])["roles"][cid]) == "add" and absf(Shapes.volume(block.mesh) - 0.6) < 0.01, "role: Add (%.4f)" % Shapes.volume(block.mesh))
+	(roles[1] as OptionButton).item_selected.emit(1)
 	# the block back to 0.4 high; Both ways on the 0.4 cutter: centred on the block's top, half of it inside
 	(spins[0] as SpinBox).value = 0.4
 	var boths := recipe.find_children("*", "CheckBox", true, false)
-	(boths[1] as CheckBox).button_pressed = true
-	check(bool(ct.node_at(block.get_meta("curve_solid"), ["b"]).get("both", false)), "Both ways set on the cutter")
+	(boths[2] as CheckBox).button_pressed = true
+	check(bool(ct.node_at(block.get_meta("curve_solid"), [])["per"][cid].get("both", false)), "Both ways set on the cut edge")
 	check(absf(Shapes.volume(block.mesh) - (0.4 - PI * 0.04 * 0.2)) < 0.01, "both ways: only half the cut goes into the block (%.4f)" % Shapes.volume(block.mesh))
-	# undo each (height, depth, 3 roles, height, both ways), all the way back to the cut as made
-	for i in 7:
+	# undo each (height, depth, 2 roles, height, both ways), all the way back to the pocket as made
+	for i in 6:
 		ed.undo()
-	check(absf(Shapes.volume(block.mesh) - (0.4 - PI * 0.04 * 0.2)) < 0.01, "undo x5: the cut as it was made (%.4f)" % Shapes.volume(block.mesh))
-	# separate: the cutter its own part again
-	ct.separate_node([])
-	check(ed.parts().size() == 2 and str(block.get_meta("curve_solid")["kind"]) == "extrude", "separated: the block plain, the cutter a collection")
+	check(absf(Shapes.volume(block.mesh) - (0.4 - PI * 0.04 * 0.2)) < 0.01, "undo x6: the pocket as it was made (%.4f)" % Shapes.volume(block.mesh))
+	check(str(ct.node_at(block.get_meta("curve_solid"), [])["roles"][cid]) == "cut" and absf(float(ct.node_at(block.get_meta("curve_solid"), [])["per"][cid]["value"]) + 0.2) < 1e-6, "its role and depth as made")
 	await _done(ed)
 
 
@@ -871,11 +840,12 @@ func test_curve_box_properties_live() -> void:
 	await _done(ed)
 
 
-func test_roles_for_every_solid_and_curve() -> void:
+func test_roles_for_every_curve() -> void:
 	var ed := await _editor()
 	var ct = ed.curve_tools
 	ed.new_model(true)
-	# one extrusion of two overlapping circles (as the user made): each curve gets a role
+	# one extrusion of two overlapping circles (as the user made): each curve gets a role (a solid has none of its
+	# own: a cut between solids is a Boolean modifier)
 	ct.add_curve(_circle(Vector3.ZERO, 0.5))
 	ct.add_curve(_circle(Vector3(0.6, 0, 0), 0.4))
 	ct.select(0)
@@ -886,8 +856,6 @@ func test_roles_for_every_solid_and_curve() -> void:
 	var recipe: VBoxContainer = ct._w("recipe")
 	var obs := recipe.find_children("*", "OptionButton", true, false)
 	check(obs.size() == 2, "both circles listed with a role (%d)" % obs.size())
-	var role_row: Control = ct._w("role_row")
-	check(role_row.visible, "the solid's own role shown")
 	# circle 2: Cut - circle 1 with a bite, one clean closed solid
 	(obs[1] as OptionButton).item_selected.emit(1)
 	var r1 := 0.5
@@ -907,50 +875,43 @@ func test_roles_for_every_solid_and_curve() -> void:
 	ed.undo()
 	ed.undo()
 	check(not ct.node_at(p.get_meta("curve_solid"), []).has("roles"), "undo: no roles again")
-	# a solid's own role: a small cylinder inside a block - Cut the solid it's in
-	ct.add_curve(_rect(2.0, 2.0))
-	ct.curves[2]["ctrl"] = PackedVector3Array([Vector3(-1, -0.5, -1), Vector3(1, -0.5, -1), Vector3(1, -0.5, 1), Vector3(-1, -0.5, 1)])
-	ct.select(2)
-	var block: MeshInstance3D = ct.make_part("extrude", 1.0)
-	ed.select_part(p)
-	ct.set_solid_role(1)
-	check(ed.parts().size() == 1 and str(block.get_meta("curve_solid")["kind"]) == "bool", "Cut the solid it's in: the block cut, live")
-	check(str(block.get_meta("curve_solid")["op"]) == "difference", "as a cut")
 	await _done(ed)
 
 
-func test_ghosts_of_cut_solids() -> void:
+func test_ghosts_of_cut_edges() -> void:
 	var ed := await _editor()
 	var ct = ed.curve_tools
 	ed.new_model(true)
+	# a block with a pocket 0.2 deep in its top: a Cut edge with a height of its own
 	ct.add_curve(_rect(1.0, 1.0))
-	ct.select(0)
-	var block: MeshInstance3D = ct.make_part("extrude", 0.4)
 	ct.add_curve(_circle(Vector3(0.5, 0.4, 0.5), 0.2))
-	ct.select(1)
-	var cyl: MeshInstance3D = ct.make_part("extrude", -0.2)
-	ct.cut_from(cyl, block)
+	ct.select(0)
+	ct.select(1, true)
+	var block: MeshInstance3D = ct.make_part("extrude", 0.4)
+	ed.select_part(block)
+	var cid := str(int(ct.curves[1]["id"]))
+	ct._curve_role(1, [], cid)
+	ct._curve_value(-0.2, [], cid)
 	ct.update_ghosts()
 	var gs: Array = ct.get_meta("ghost_nodes", [])
-	check(gs.size() == 1, "the cutter shows as a ghost (%d)" % gs.size())
+	check(gs.size() == 1, "the cut edge shows as a ghost (%d)" % gs.size())
 	if gs.size() == 1:
 		var g: MeshInstance3D = gs[0]
 		check(g.get_parent() == ed.view.world and not ed.model.is_ancestor_of(g), "in the view, not the model (never saved)")
 		check((g.material_override as StandardMaterial3D).albedo_color.r > 0.9, "red: a cut")
-		check(absf(Shapes.volume(g.mesh) - PI * 0.04 * 0.2) < 0.005, "the cutter's shape")
-	# the role changed to Join: green
-	ed.select_part(block)
-	ct.set_node([], "op", "union")
+		check(absf(Shapes.volume(g.mesh) - PI * 0.04 * 0.2) < 0.005, "the cut's shape, its own height")
+	# the role changed to Add: no ghost (it's part of the solid)
+	ct._curve_role(0, [], cid)
 	ct.update_ghosts()
-	gs = ct.get_meta("ghost_nodes", [])
-	check(gs.size() == 1 and (gs[0].material_override as StandardMaterial3D).albedo_color.g > 0.9, "joined: green")
-	# off with the Ghosts box; separated: none
+	check((ct.get_meta("ghost_nodes", []) as Array).is_empty(), "added: no ghost")
+	ed.undo()
+	ct.update_ghosts()
+	check((ct.get_meta("ghost_nodes", []) as Array).size() == 1, "undo: a cut, its ghost back")
+	# off with the Ghosts box: none
 	ct._set_ghosts(false)
 	check((ct.get_meta("ghost_nodes", []) as Array).is_empty(), "Ghosts off: none")
 	ct._set_ghosts(true)
-	ct.separate_node([])
-	ct.update_ghosts()
-	check((ct.get_meta("ghost_nodes", []) as Array).is_empty(), "separated: no ghost (the cutter's a collection again)")
+	check((ct.get_meta("ghost_nodes", []) as Array).size() == 1, "Ghosts on: back")
 	await _done(ed)
 
 

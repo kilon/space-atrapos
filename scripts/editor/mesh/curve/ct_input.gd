@@ -211,9 +211,6 @@ func view_input(e: InputEvent) -> bool:
 			if mm.position.distance_to(_drag["press"]) >= DRAG_DEAD_PX or _drag.get("moved", false):
 				_coll_to(mm.position, mm.ctrl_pressed)
 			return true
-		if _drag.has("step"):
-			_step_to(mm.position, mm.ctrl_pressed)
-			return true
 		if not _drag.is_empty():
 			if _drag.has("surface") or _drag.has("baked_curve"):
 				if mm.position.distance_to(_drag["press"]) < DRAG_DEAD_PX:
@@ -379,17 +376,6 @@ func view_input(e: InputEvent) -> bool:
 			var at3: Vector3 = cx(curves[i], own) * (hit["p"] as Vector3) if not hit.is_empty() else cx(curves[i], own) * (curves[i]["ctrl"][0] as Vector3)
 			_drag = {"curve": i, "before": _state(), "press": mb.position, "start": at3, "orig": curves.duplicate(true), "moved": false, "own": own, "grow_c": grow_c}
 			return true
-		if not mb.shift_pressed:
-			var gh := _ghost_hit(mb.position)
-			if not gh.is_empty():
-				# (a tool step's ghost - a cut's, a join's - under the mouse: that step picked, its solid selected;
-				# a drag moves the whole step - its place in the recipe - the solid following)
-				pick_step(gh["part"], gh["step"])
-				var gp: MeshInstance3D = gh["part"]
-				var parent: Array = (gh["step"] as Array).slice(0, -1)
-				_drag = {"step": [gp, gh["step"]], "spec0": (gp.get_meta("curve_solid") as Dictionary).duplicate(true), "press": mb.position,
-					"start": _mx().affine_inverse() * (gh["world"] as Vector3), "xf0": xf_of(node_at(gp.get_meta("curve_solid"), parent).get("b_xf", [])), "moved": false}
-				return true
 		if ed.curve_tab_shown() and not mb.shift_pressed:
 			var sh := _baked_hit(mb.position)
 			if not sh.is_empty():
@@ -407,23 +393,6 @@ func view_input(e: InputEvent) -> bool:
 		if not mb.shift_pressed and (not sel.is_empty() or not picked_points().is_empty() or not (get_meta("patch", {}) as Dictionary).is_empty() or picked_solid() != null):
 			select(-1)   # (a click on nothing: everything let go - a picked solid's or patch's shading too)
 		return false
-	if _drag.has("step"):
-		var ds := _drag
-		_drag = {}
-		ed.view.hint = ""
-		var sp: MeshInstance3D = ds["step"][0]
-		if ds.get("moved", false) and is_instance_valid(sp):
-			var new_spec: Dictionary = sp.get_meta("curve_solid")
-			var apply := func(spec: Dictionary):
-				if is_instance_valid(sp):
-					sp.set_meta("curve_solid", spec)
-					refresh_solids()
-					update_ghosts()
-					_refresh_panel()
-			ed._push("Move %s" % _step_word(sp, ds["step"][1]), apply.bind(ds["spec0"]), apply.bind(new_spec.duplicate(true)))
-			ed.dirty = true
-		layer.queue_redraw()
-		return true
 	if _drag.has("coll"):
 		var dc := _drag
 		_drag = {}
@@ -661,11 +630,11 @@ func _edit_handle(at: Vector2, mine: Dictionary) -> Array:
 
 
 ## A left press as the mode has it: 1 - taken; 0 - not the edge tools' (the editor's: a solid picked, the
-## view turned); -1 - on as ever (a loose edge, a tool step, a collection, Auto).
+## view turned); -1 - on as ever (a loose edge, a collection, Auto).
 func _mode_press(mb: InputEventMouseButton) -> int:
 	var at := mb.position
 	if not ec_edit:
-		if picked_group() != null or not _ghost_hit(at).is_empty():
+		if picked_group() != null:
 			return -1
 		var h := pick_handle(at)
 		if not h.is_empty() and solid_of_curve(int(curves[int(h[0])].get("id", -1))) == null:
@@ -863,10 +832,7 @@ func baked_ids() -> Dictionary:
 
 
 static func _baked_walk(spec: Dictionary, out: Dictionary) -> void:
-	if str(spec.get("kind", "")) == "bool":
-		_baked_walk(spec.get("a", {}), out)
-		_baked_walk(spec.get("b", {}), out)
-	elif str(spec.get("kind", "")) in ["baked", "edges"]:
+	if str(spec.get("kind", "")) in ["baked", "edges"]:
 		for id in spec.get("ids", []):
 			out[int(id)] = true
 
@@ -2437,12 +2403,7 @@ func cancel_drag() -> void:
 	var d := _drag
 	_drag = {}
 	ed.view.hint = ""
-	if d.has("step"):
-		var sp0 = d["step"][0]
-		if is_instance_valid(sp0):
-			(sp0 as Node).set_meta("curve_solid", d["spec0"])
-			update_ghosts()
-	elif d.has("coll"):
+	if d.has("coll"):
 		var g = d["coll"]
 		if is_instance_valid(g):
 			(g as Node3D).transform = d["orig"]

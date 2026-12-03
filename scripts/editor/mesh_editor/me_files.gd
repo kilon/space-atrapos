@@ -444,11 +444,7 @@ func write_to(res_path: String) -> int:
 			p.skin = p.get_meta("tpose_skin")
 			p.skeleton = p.get_meta("tpose_skel")
 		p.mesh = m
-	var swapped := []
-	for p: MeshInstance3D in parts():
-		if p.has_meta("mesh_mirror"):
-			swapped.append([p, p.mesh])
-			p.mesh = mirrored_mesh(p)
+	var modded := mods.before_write()   # (each solid with modifiers written as it's drawn: its stack worked out)
 	var boned := _apply_bone_links()   # (ECurve objects written skinned to the bones they're associated with)
 	var unposed := []
 	for p: MeshInstance3D in parts():
@@ -466,7 +462,9 @@ func write_to(res_path: String) -> int:
 			draws.append([d, d.get_parent(), d.get_index()])
 			d.get_parent().remove_child(d)
 	var inked := ModelLooks.strip(model)   # (the ink's own material written, not the editor's hiding)
+	mods.take_out(modded)   # (the operands no solid shows: kept beside it, not in what the game draws)
 	var err := MeshIO.write(model, file)
+	mods.after_write(modded)
 	ModelLooks.unstrip(inked)
 	for d in draws:
 		d[1].add_child(d[0])
@@ -480,14 +478,13 @@ func write_to(res_path: String) -> int:
 	if err == OK:
 		_forget_game(res_path)
 		curve_tools.save_beside(file)   # (the model's curves: <file>.curves.json beside it)
+		mods.save_beside(file, modded)   # (the stacked solids' own meshes and hidden operands: <file>.mods.scn)
 		if host != null and host.has_method("model_saved"):
 			host.model_saved(res_path, file)   # (Morpheas: the asset's recipe beside it - <file>.recipe.json)
 	if err == OK and MeshIO.is_character(res_path):
 		_write_material_table(res_path)
 	if err == OK:
 		mat_tools.save_library()
-	for s in swapped:
-		s[0].mesh = s[1]
 	for e in saved:
 		e[0].mesh = e[1]
 		e[0].skin = e[2]
@@ -769,10 +766,17 @@ func set_left_tab(t: String) -> void:
 	c.save(LAYOUT)
 
 
-## Boolean `op` - "union", "difference", "intersection", "slice" - of parts `a` and `b` (null:
-## the two selected); `now`: worked out here (else on a worker).
+## A Boolean modifier on `a` (null: the active solid) with `b` its operand (null: the other selected) - `op`
+## "union", "difference" or "intersection"; `now`: its result worked out here (else on a worker). MeshMods.boolean.
 func boolean(op: String, a: MeshInstance3D = null, b: MeshInstance3D = null, now := false) -> bool:
-	return shape_tools.boolean(op, a, b, now)
+	if a == null or b == null:
+		var sel := selected_parts()
+		if sel.size() < 2:
+			_say("A boolean needs two solids: select the operand, then Ctrl+click the solid it works on (that one last).")
+			return false
+		a = sel[sel.size() - 1]
+		b = sel[sel.size() - 2]
+	return mods.boolean(a, b, op, now)
 
 
 ## Adds shape `id` of the library as a part, now (the browser makes it on a worker).

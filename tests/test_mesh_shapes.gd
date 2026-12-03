@@ -1,7 +1,6 @@
 extends TestCase
 ## The mesh editor's shape library (120 parametric shapes, editable, new ones saved into
-## a mod), its browser, and the boolean operations between parts (union, difference,
-## intersection, slice - undoable).
+## a mod) and its browser. (Booleans: modifiers - test_modifiers.gd.)
 
 const ECurvesAt := preload("res://tests/ecurves_at.gd")   # (ECurves: Morpheas's modelling)
 
@@ -59,89 +58,6 @@ func test_all_shapes_generate() -> void:
 	check_eq(built, 120, "120 shapes built in")
 	check(cats.size() >= 6, "in %d categories (%s)" % [cats.size(), cats])
 	print("  120 shapes made in %.0f ms (one thread); the slowest %s: %.1f ms" % [(Time.get_ticks_usec() - t_all) / 1000.0, slowest, slow_ms])
-
-
-## Two boxes a metre across, half overlapping: the union holds 1.5 m3, the difference and the
-## intersection 0.5; undo puts both back; slice makes two parts; an open mesh is refused.
-func test_booleans() -> void:
-	var ed := await _editor()
-	var results := {"union": 1.5, "difference": 0.5, "intersection": 0.5}
-	for op in results:
-		var a: MeshInstance3D = ed.add_primitive("box")
-		var b: MeshInstance3D = ed.add_primitive("box")
-		b.position = Vector3(0.5, 0, 0)
-		ed.select_part(a)
-		ed.select_part(b, true)
-		check_eq(ed.selected_parts(), [a, b], "%s: two parts selected (Ctrl+click)" % op)
-		check_eq(ed.shape_tools.bool_pair(), [a, b], "A first, B the other")
-		var n0: int = ed.parts().size()
-		check(ed.boolean(op, null, null, true), op + " done")
-		check(absf(_vol(a.mesh) - results[op]) < 1e-3, "%s: %.3f m3 (%.3f)" % [op, _vol(a.mesh), results[op]])
-		check_eq(ed.parts().size(), n0 - 1, op + ": B is gone")
-		check_eq(load("res://scripts/editor/mesh/shapes.gd").open_edges(a.mesh), 0, op + ": the result is closed")
-		var box: AABB = a.mesh.get_aabb()
-		if op == "union":
-			check(absf(box.size.x - 1.5) < 1e-3, "the union spans 1.5 m")
-		ed.undo()
-		check(absf(_vol(a.mesh) - 1.0) < 1e-3 and ed.parts().size() == n0, op + " undone: both boxes back")
-		ed.redo()
-		check(absf(_vol(a.mesh) - results[op]) < 1e-3, op + " redone")
-		ed.delete_part()
-	# slice: two parts, B kept (hidden)
-	var a: MeshInstance3D = ed.add_primitive("box")
-	var b: MeshInstance3D = ed.add_primitive("sphere")
-	b.position = Vector3(0.5, 0, 0)
-	ed.shape_tools.keep_b = true
-	var n1: int = ed.parts().size()
-	check(ed.boolean("slice", a, b, true), "slice done")
-	check_eq(ed.parts().size(), n1 + 1, "slice: a new part (the inside piece)")
-	check(not b.visible and b.is_inside_tree(), "B kept, hidden")
-	var inside: MeshInstance3D = ed.parts()[ed.parts().find(a) + 1]
-	check(absf(_vol(a.mesh) + _vol(inside.mesh) - 1.0) < 2e-3, "the two pieces make the box (%.3f + %.3f)" % [_vol(a.mesh), _vol(inside.mesh)])
-	ed.undo()
-	check(b.visible and ed.parts().size() == n1, "slice undone")
-	ed.shape_tools.keep_b = false
-	# an open mesh (a plane) can't take part
-	var pl: MeshInstance3D = ed.add_primitive("plane")
-	var before: Mesh = a.mesh
-	ed.boolean("union", a, pl, true)
-	check(a.mesh == before, "a plane: refused")
-	check(ed._note.text.contains("isn't closed"), "and why (%s)" % ed._note.text.get_slice("    ·", 0))
-	# the menu: the part selected and the part right-clicked (no clicks here: set as menu() would)
-	ed.select_part(a)
-	ed._menu_prev = a
-	ed.part = b
-	check_eq(ed.shape_tools.bool_pair(), [a, b], "the selected part and the one under the mouse")
-	ed.select_part(a)
-	ed._menu_prev = a
-	ed.part = b   # (right-clicked on b with a selected)
-	var m: PopupPanel = ed.menu(Vector2(5, 5))
-	check(m.find_child("Menu_Union", true, false) != null and m.find_child("Menu_Slice", true, false) != null, "the menu's Boolean group")
-	m.hide()
-	# on a worker: two ~2,000-triangle parts
-	for p in ed.parts():
-		ed.select_part(p)
-		ed.delete_part()
-	var s1: MeshInstance3D = ed.add_primitive("box")
-	s1.mesh = load("res://scripts/editor/mesh/shapes.gd").make("superellipsoid", {"res": 13})
-	var s2: MeshInstance3D = ed.add_primitive("sphere")
-	s2.mesh = load("res://scripts/editor/mesh/shapes.gd").make("sphere", {"segs": 46, "rings": 23})
-	s2.position = Vector3(0.4, 0.1, 0)
-	ed.select_part(s1)
-	ed.select_part(s2, true)
-	var t0 := Time.get_ticks_usec()
-	check(ed.boolean("difference"), "started on a worker")
-	check(ed.shape_tools.busy, "working")
-	var frames := 0
-	for i in patience(600):   # (a wait: longer under load)
-		if not ed.shape_tools.busy:
-			break
-		frames += 1
-		await tree.process_frame
-	var ms := (Time.get_ticks_usec() - t0) / 1000.0
-	check(not ed.shape_tools.busy and ed.parts().size() == 1, "done (%d frames)" % frames)
-	print("  boolean difference of 2,028 + 2,024 triangles: %.0f ms on a worker (%d frames)" % [ms, frames])
-	await _done(ed)
 
 
 ## A shape added as a part keeps its recipe: a parameter changed makes it again (undoable);

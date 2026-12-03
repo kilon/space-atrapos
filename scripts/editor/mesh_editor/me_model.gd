@@ -66,6 +66,7 @@ func _set_model(root: Node3D, res_path: String) -> void:
 	_redo.clear()
 	model = root
 	path = res_path
+	mods.clear()
 	ref_images.model_opened(res_path)
 	curve_tools.model_opened(res_path)
 	part = null
@@ -85,6 +86,7 @@ func _set_model(root: Node3D, res_path: String) -> void:
 			p.set_meta("morpheas_part", true)   # (a generator's part, saved: a plain mesh still)
 		if ex is Dictionary and bool(ex.get("mesh_object", false)) and not p.has_meta("curve_solid"):
 			p.set_meta(MESH_OBJECT, true)   # (a mesh object, saved: one still - not made an ECurve object)
+	mods.model_opened(model, _model_source(res_path, variant))   # (the solids' modifier stacks, their own meshes, the hidden operands)
 	ModelLooks.dress(res_path, model)   # (a model of the game's: in the materials the game dresses it in)
 	for g in model.get_children():   # (a generator's base, saved: its collection knows the generator again)
 		var gx = g.get_meta("extras", {})
@@ -165,7 +167,7 @@ func _fill_parts() -> void:
 		while n and n != model and n != g:
 			depth += 1
 			n = n.get_parent()
-		it.set_text(0, "  ".repeat(depth) + str(p.name) + ("  (mirror)" if p.has_meta("mesh_mirror") else "") + ("  (bound)" if p.has_meta("bound_part") else ""))
+		it.set_text(0, "  ".repeat(depth) + str(p.name) + ("  (%s)" % ", ".join(MeshMods.stack_of(p).map(func(m): return str(m.get("name", "")))) if not MeshMods.stack_of(p).is_empty() else "") + ("  (bound)" if p.has_meta("bound_part") else ""))
 		it.set_metadata(0, p)
 		it.set_editable(0, true)
 		it.set_tooltip_text(0, "%s - %s. Click: select (Ctrl+click: more, two for a boolean); double-click: rename;\nright-click: more." % [p.name, "a solid made from curves" if p.has_meta("curve_solid") else "a mesh"])
@@ -248,11 +250,6 @@ func _show_part() -> void:
 			var s: SpinBox = _fields[f][a]
 			s.editable = on
 			s.set_value_no_signal(v[a])
-	var mm: Dictionary = part.get_meta("mesh_mirror", {}) if on else {}
-	for a in 3:
-		(_mirror["axis%d" % a] as CheckBox).set_pressed_no_signal(bool(mm.get("axes", [false, false, false])[a]))
-	(_mirror["clip"] as CheckBox).set_pressed_no_signal(bool(mm.get("clip", true)))
-	(_mirror["merge"] as SpinBox).set_value_no_signal(float(mm.get("merge", 0.001)))
 	_fill_bones()
 	_syncing = false
 
@@ -287,7 +284,7 @@ func rename_part(t: String) -> void:
 		return
 	var p := part
 	var old := str(p.name)
-	_do("Rename", func(): p.name = t; _fill_parts(); _show_part(), func(): p.name = old; _fill_parts(); _show_part())
+	_do("Rename", func(): p.name = t; mods.renamed(old, t); _fill_parts(); _show_part(), func(): p.name = old; mods.renamed(t, old); _fill_parts(); _show_part())
 
 
 ## Mesh primitives (the Mesh tab): [kind, icon, name, what it is] - each a mesh object (MESH_OBJECT): its
@@ -413,30 +410,36 @@ func _unique(base: String) -> String:
 	return "%s%d" % [base, i]
 
 
-# --- the mirror modifier --------------------------------------------------------
+# --- the mirror modifier (one of a solid's modifiers - MeshMods) ---------------------------
 
-func _mirror_changed() -> void:
-	if _syncing or part == null:
-		return
-	var axes := [(_mirror["axis0"] as CheckBox).button_pressed, (_mirror["axis1"] as CheckBox).button_pressed, (_mirror["axis2"] as CheckBox).button_pressed]
-	var mm := {"axes": axes, "clip": (_mirror["clip"] as CheckBox).button_pressed, "merge": (_mirror["merge"] as SpinBox).value}
-	set_mirror(part, mm if axes.has(true) else {})
-
-
-## The part's mirror modifier ({axes: [x, y, z], clip, merge}; {}: none).
+## The part's mirror modifier set to `mm` ({axes: [x, y, z] bools, clip, merge}; {}: none) - its stack's first
+## mirror changed, added or taken off (one undo step).
 func set_mirror(p: MeshInstance3D, mm: Dictionary) -> void:
-	var old: Dictionary = p.get_meta("mesh_mirror", {})
-	var put := func(d: Dictionary):
-		if d.is_empty():
-			p.remove_meta("mesh_mirror")
+	var st: Array = MeshMods.stack_of(p).duplicate(true)
+	var at := -1
+	for i in st.size():
+		if str(st[i].get("type", "")) == "mirror":
+			at = i
+			break
+	var on: bool = not mm.is_empty() and (mm.get("axes", []) as Array).has(true)
+	if not on:
+		if at < 0:
+			return
+		st.remove_at(at)
+	else:
+		var m: Dictionary = st[at] if at >= 0 else MeshMods.fresh("mirror")
+		m["axes"] = (mm["axes"] as Array).duplicate()
+		m["clip"] = bool(mm.get("clip", true))
+		m["merge"] = float(mm.get("merge", 0.001))
+		m["on"] = true
+		if at >= 0:
+			st[at] = m
 		else:
-			p.set_meta("mesh_mirror", d.duplicate(true))
-		_make_ghosts(p)
-		_fill_parts()
-		if p == part:
-			_show_part()
-		view.request()
-	_do("Mirror modifier", put.bind(mm), put.bind(old))
+			st.append(m)
+	mods.set_stack(p, st, "Mirror modifier")
+	_fill_parts()
+	if p == part:
+		_show_part()
 
 
 ## The mirrored copies shown for a part with a mirror modifier: instances
@@ -444,7 +447,7 @@ func set_mirror(p: MeshInstance3D, mm: Dictionary) -> void:
 func _make_ghosts(p: MeshInstance3D) -> void:
 	_free_ghosts(p)
 	var mm: Dictionary = p.get_meta("mesh_mirror", {})
-	if mm.is_empty():
+	if mm.is_empty() or MeshMods.has_boolean(p):   # (a boolean in its stack: its whole result is drawn in its place - MeshMods)
 		return
 	var axes: Array = mm["axes"]
 	var list := []
@@ -494,28 +497,14 @@ func mirrored_mesh(p: MeshInstance3D) -> Mesh:
 	return e.to_mesh()
 
 
-## Applies the selected part's mirror into its mesh (the modifier goes).
+## Applies the selected part's mirror modifier into its mesh (the modifier goes) - MeshMods.apply.
 func apply_mirror() -> void:
-	if part == null or not part.has_meta("mesh_mirror"):
-		_say("The solid has no mirror modifier.")
-		return
-	if mode == "edit":
-		_leave_edit(true)
-	var p := part
-	var before: Mesh = p.mesh
-	var mm: Dictionary = p.get_meta("mesh_mirror")
-	var after := mirrored_mesh(p)
-	var put := func(m: Mesh, d: Dictionary):
-		p.mesh = m
-		if d.is_empty():
-			p.remove_meta("mesh_mirror")
-		else:
-			p.set_meta("mesh_mirror", d)
-		_make_ghosts(p)
-		_fill_parts()
-		_show_part()
-		view.request()
-	_do("Apply mirror", put.bind(after, {}), put.bind(before, mm))
+	var st: Array = MeshMods.stack_of(part) if part else []
+	for i in st.size():
+		if str(st[i].get("type", "")) == "mirror":
+			mods.apply(part, i)
+			return
+	_say("The solid has no mirror modifier.")
 
 
 # --- the T-pose and the weapons ----------------------------------------------------

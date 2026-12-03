@@ -81,10 +81,6 @@ func pick_part_curves() -> void:
 
 # --- the recipe: every step of a solid, editable ----------------------------------------------------
 
-const ROLES := ["union", "difference", "intersection"]
-const ROLE_NAMES := ["Join", "Cut", "Common"]
-
-
 ## The selected solid's recipe changed to `new` (made again at once; one undo step called `what`).
 func set_recipe(new: Dictionary, what: String) -> void:
 	var p: MeshInstance3D = ed.part
@@ -160,59 +156,6 @@ func _node_both(on: bool, path: Array) -> void:
 	set_node(path, "both", on)
 
 
-## A boolean step's role: join (union), cut (difference) or common (intersection).
-func _node_role(i: int, path: Array) -> void:
-	set_node(path, "op", ROLES[i])
-
-
-## The boolean step at `path` taken apart: the step becomes its first side again, and the second side
-## (the tool solid) a positive part of its own, where it was. One undo step.
-func separate_node(path: Array) -> void:
-	var p: MeshInstance3D = ed.part
-	var spec := part_spec()
-	var node := node_at(spec, path)
-	if p == null or str(node.get("kind", "")) != "bool":
-		return
-	# (where the tool sits: the part's place, through each "b" side's place on the way down)
-	var xf := Transform3D()
-	var n := spec
-	for k in path:
-		if k == "b":
-			xf = xf * xf_of(n.get("b_xf", []))
-		n = n[k]
-	xf = xf * xf_of(node.get("b_xf", []))
-	var b_spec: Dictionary = node["b"]
-	var mb := solid_of(b_spec)
-	if mb == null:
-		ed._say("Separate: its edges are gone.")
-		return
-	mb.surface_set_material(0, MeshIO.default_material())
-	var tool_part := MeshInstance3D.new()
-	tool_part.mesh = mb
-	tool_part.name = ed._unique({"extrude": "Extrusion", "baked": "Baked", "revolve": "Revolve", "pipe": "Pipe", "loft": "Loft", "sweep": "Sweep"}.get(str(b_spec.get("kind", "")), "Solid"))
-	tool_part.transform = p.transform * xf
-	tool_part.set_meta("curve_solid", b_spec)
-	tool_part.set_meta("curve_solid_key", _solid_key(b_spec))
-	var new_spec := with_node(spec, path, node["a"])
-	var model: Node3D = ed.model
-	var do_it := func():
-		p.set_meta("curve_solid", new_spec)
-		refresh_solids()
-		model.add_child(tool_part)
-		tool_part.owner = model
-		ed._fill_parts()
-		ed.select_part(p)
-	var undo_it := func():
-		p.set_meta("curve_solid", spec)
-		refresh_solids()
-		if tool_part.get_parent():
-			tool_part.get_parent().remove_child(tool_part)
-		ed._fill_parts()
-		ed.select_part(p)
-	ed._do("Separate", do_it, undo_it, [tool_part])
-	ed._say("%s separated: a solid of its own again." % tool_part.name)
-
-
 ## The recipe tree's rows: made again when its shape changes (steps added or taken apart), else just
 ## their values brought up to date (so a spin box being typed into keeps its focus).
 func _fill_recipe(box: VBoxContainer, spec: Dictionary) -> void:
@@ -231,11 +174,8 @@ func _fill_recipe(box: VBoxContainer, spec: Dictionary) -> void:
 	_recipe_values(box, spec)
 
 
-static func _recipe_shape(spec: Dictionary, path: Array) -> String:
-	var k := str(spec.get("kind", ""))
-	if k == "bool":
-		return "(" + _recipe_shape(spec.get("a", {}), path + ["a"]) + "," + _recipe_shape(spec.get("b", {}), path + ["b"]) + ")"
-	return k
+static func _recipe_shape(spec: Dictionary, _path: Array) -> String:
+	return str(spec.get("kind", ""))
 
 
 func _recipe_rows(box: VBoxContainer, node: Dictionary, path: Array, depth: int) -> void:
@@ -246,21 +186,6 @@ func _recipe_rows(box: VBoxContainer, node: Dictionary, path: Array, depth: int)
 	pad.custom_minimum_size.x = depth * 14
 	row.add_child(pad)
 	var key := "/".join(path)
-	if kind == "bool":
-		var role := OptionButton.new()
-		role.focus_mode = Control.FOCUS_NONE
-		for i in ROLE_NAMES.size():
-			role.add_item(ROLE_NAMES[i])
-		role.tooltip_text = EditorIcons.tip("Role", "", "What the second solid does to the first: Join (union - added), Cut (subtract - taken away),\nCommon (intersect - only what both share). Change it any time: worked out again at once.")
-		role.item_selected.connect(_node_role.bind(path))
-		role.set_meta("recipe", [key, "op"])
-		row.add_child(role)
-		var sep: Button = ed._small("Separate", EditorIcons.tip("Separate", "", "This step taken apart: the second solid a positive collection of its own again, where it was."), separate_node.bind(path))
-		row.add_child(sep)
-		box.add_child(row)
-		_recipe_rows(box, node.get("a", {}), path + ["a"], depth + 1)
-		_recipe_rows(box, node.get("b", {}), path + ["b"], depth + 1)
-		return
 	var name := UI.label({"extrude": "Extrusion", "baked": "Baked", "edges": "Baked", "revolve": "Revolve", "pipe": "Pipe", "loft": "Loft", "sweep": "Sweep", "fill": "Fill"}.get(kind, kind.capitalize()), 14, UI.TEXT_DIM)
 	name.custom_minimum_size.x = 64
 	name.tooltip_text = "A step of this solid made from %d edge%s." % [(node.get("ids", []) as Array).size(), "" if (node.get("ids", []) as Array).size() == 1 else "s"]
@@ -356,7 +281,6 @@ func _recipe_values(box: VBoxContainer, spec: Dictionary) -> void:
 		var path: Array = [] if str(m[0]) == "" else Array(str(m[0]).split("/"))
 		var node := node_at(spec, path)
 		match str(m[1]):
-			"op": (c as OptionButton).select(maxi(0, ROLES.find(str(node.get("op", "difference")))))
 			"value": (c as SpinBox).set_value_no_signal(float(node.get("value", 0.0)))
 			"segs": (c as SpinBox).set_value_no_signal(int(node.get("segs", segs)))
 			"both": (c as CheckBox).set_pressed_no_signal(bool(node.get("both", false)))
@@ -509,11 +433,11 @@ func _curve_box_values() -> void:
 func build_solid_box(box: VBoxContainer) -> void:
 	var _solid_box := VBoxContainer.new()
 	_solid_box.add_theme_constant_override("separation", 1)
-	_solid_box.add_child(EditorIcons.tipped(UI.section("RECIPE"), EditorIcons.tip("Recipe", "", "The selected solid: what it's made of (its recipe - every step and edge, editable any time),\nits role, and what you can do with it (pick its edges, bake it, make it a plain mesh).")))
+	_solid_box.add_child(EditorIcons.tipped(UI.section("RECIPE"), EditorIcons.tip("Recipe", "", "The selected solid: what it's made of (its recipe - every step and edge, editable any time),\nand what you can do with it (pick its edges, bake it, make it a plain mesh).")))
 	var _solid_label := UI.label("", 14, UI.TEXT_DIM)
 	_solid_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_solid_box.add_child(_solid_label)
-	# the recipe: every step of the solid, its settings and (a boolean's) role - editable any time
+	# the recipe: every step of the solid and its settings - editable any time
 	var recipe := VBoxContainer.new()
 	recipe.add_theme_constant_override("separation", 2)
 	_solid_box.add_child(recipe)
@@ -548,49 +472,11 @@ func build_solid_box(box: VBoxContainer) -> void:
 	var sb := HFlowContainer.new()
 	sb.add_theme_constant_override("h_separation", 2)
 	sb.add_child(ed._small("Pick its edges", EditorIcons.tip("Pick its edges", "", "Picks the edges this solid is made from: drag their vertices and the solid follows."), pick_part_curves))
-	sb.add_child(ed._small("Bake", EditorIcons.tip("Bake", "", "Its tools (the solids cut from it, joined to it, in common with it) and its edges worked out\ninto new edges on its surfaces - the outlines they make together, a set for each level. The tools\nand their edges go; reshape the new ones and the solid follows. A tool not touching it stays live."), _bake_btn))
-	sb.add_child(ed._small("Convert to mesh", EditorIcons.tip("Convert to mesh", "", "The solid stops following its edges: a mesh object from now on - Tab edits its vertices,\nedges and faces as a mesh (editing its mesh, or a boolean with a mesh, does this too). Undo brings the link back."), unlink_part))
-	var neg: Button = ed._small("Negative", EditorIcons.tip("Negative", "", "Solids are positive (they add) unless you say so: this one made negative - cut from the solid\nit's in, live (both made from edges: reshape either's edges and the cut follows)."), make_negative)
-	sb.add_child(neg)
-	var rr := HBoxContainer.new()
-	var rl := UI.label("Role", 14, UI.TEXT_DIM)
-	rl.custom_minimum_size.x = 48
-	rr.add_child(rl)
-	var role := OptionButton.new()
-	role.focus_mode = Control.FOCUS_NONE
-	role.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for t in ["New solid (positive)", "Cut the solid it's in", "Join the solid it's in", "Common with the solid it's in"]:
-		role.add_item(t)
-	role.tooltip_text = EditorIcons.tip("Role", "", "What this solid does: a solid of its own (positive - the default), or cut from / joined to /\nshared with the solid it's in - a live boolean, switchable later in that solid's recipe.")
-	role.item_selected.connect(set_solid_role)
-	rr.add_child(role)
-	_panel_btns["w_role_row"] = rr
-	var pos: Button = ed._small("Make the cut positive", EditorIcons.tip("Make the cut positive", "", "The latest cut in this solid undone as a cut: the cutter is a positive solid of its own again,\nwhere it was (its edges as they are)."), make_positive)
-	sb.add_child(pos)
+	sb.add_child(ed._small("Bake", EditorIcons.tip("Bake", "", "Its edges worked out into new edges on its surfaces - the outlines they make together, a set\nfor each level. Reshape the new ones and the solid follows. (Its modifiers stay as they are.)"), _bake_btn))
+	sb.add_child(ed._small("Convert to mesh", EditorIcons.tip("Convert to mesh", "", "The solid stops following its edges: a mesh object from now on - Tab edits its vertices,\nedges and faces as a mesh (editing its mesh, or applying a modifier, does this too). Undo brings the link back."), unlink_part))
 	_solid_box.add_child(sb)
-	_solid_box.add_child(rr)
-	_solid_box.move_child(rr, 2)
-	# new tools for this solid: the picked curves, or another selected solid, as a cut / join / common
-	var ar := HFlowContainer.new()
-	ar.add_theme_constant_override("h_separation", 3)
-	var al := UI.label("Add", 14, UI.TEXT_DIM)
-	al.custom_minimum_size.x = 48
-	ar.add_child(al)
-	var aro := OptionButton.new()
-	aro.focus_mode = Control.FOCUS_NONE
-	for t in ["Cut", "Join", "Common"]:
-		aro.add_item(t)
-	aro.tooltip_text = EditorIcons.tip("New tool's role", "", "What the tool you add does to this solid: Cut (subtract), Join (union) or Common (intersect).")
-	ar.add_child(aro)
-	_panel_btns["w_add_role"] = aro
-	ar.add_child(ed._small("Picked edges", EditorIcons.tip("Add the picked edges", "", "The picked edges made a new step of this solid: extruded both ways from their plane (this solid's\nheight - change it in the recipe), cutting / joined / in common as chosen. Live from then on."), add_tool_curves))
-	ar.add_child(ed._small("Other solid", EditorIcons.tip("Add the other selected solid", "", "The other selected solid (Ctrl+click it in the view or the overview) made a new step of this one,\ncutting / joined / in common as chosen. Live when both are made from edges."), add_tool_solid))
-	_solid_box.add_child(ar)
-	_solid_box.move_child(ar, 3)
 	_solid_box.visible = false
 	box.add_child(_solid_box)
-	_panel_btns["w_neg"] = neg
-	_panel_btns["w_pos"] = pos
 	var tr = _w("tree")
 	box.move_child(_solid_box, (tr as Node).get_index() + 1 if tr and (tr as Node).get_parent() == box else 0)   # (under the overview)
 	for k in [["solid_box", _solid_box], ["solid_label", _solid_label], ["solid_value_row", _solid_value_row], ["solid_value_label", _solid_value_label],
@@ -733,7 +619,6 @@ func _fill_tree() -> void:
 			_tree_steps(tree, it, p, spec, [])
 			it.collapsed = false
 		else:
-			_tree_step_rows(tree, it, p, spec, [])   # (its cuts / joins shown even folded - each a thing of its own)
 			var ph := tree.create_item(it)
 			ph.set_text(0, "%d edges" % spec_ids(spec).size())
 			ph.set_icon(0, EditorIcons.get_icon("m_cv_ol_edge"))
@@ -1054,7 +939,7 @@ func _find_row(it: TreeItem, target) -> TreeItem:
 	if target is Node:
 		if m is Node and m == target:
 			return it
-	elif m is Dictionary and not m.has("step"):
+	elif m is Dictionary:
 		var same := true
 		for k in target:
 			if not m.has(k) or typeof(m[k]) != typeof(target[k]) or m[k] != target[k]:
@@ -1083,7 +968,7 @@ func rename_selected() -> void:
 
 # --- the overview's right-click menu ------------------------------------------------------------
 
-## A right click on an overview row: its menu (what fits a solid, a tool step or a curve).
+## A right click on an overview row: its menu (what fits a collection, a solid or a curve).
 func _tree_click(_pos: Vector2, button: int, t: Tree) -> void:
 	if button != MOUSE_BUTTON_RIGHT:
 		return
@@ -1113,19 +998,6 @@ func tree_menu(m: Dictionary) -> PopupMenu:
 	for q: MeshInstance3D in ed.parts():
 		if q.has_meta("curve_solid"):
 			solids.append(q)
-	var attach := func(menu: PopupMenu, title: String, mk: Callable, skip: Node):
-		# (a submenu: each other solid, as a cut / a join / a common part)
-		var sub := PopupMenu.new()
-		sub.add_theme_font_size_override("font_size", 14)
-		for q: MeshInstance3D in solids:
-			if q == skip:
-				continue
-			for r in [["difference", "Cut from"], ["union", "Join to"], ["intersection", "Common with"]]:
-				sub.add_item("%s %s" % [r[1], q.name], acts.size())
-				acts.append(mk.call(q, r[0]))
-		sub.id_pressed.connect(_menu_act)
-		menu.add_submenu_node_item(title, sub)
-		menu.set_item_disabled(menu.item_count - 1, sub.item_count == 0)
 	if m.has("group") and is_instance_valid(m["group"]):
 		var g: Node3D = m["group"]
 		item.call(pm, "Select its solids", select_group.bind(g))
@@ -1157,22 +1029,9 @@ func tree_menu(m: Dictionary) -> PopupMenu:
 		item.call(pm, "Delete", _act_part.bind(p, "delete"))
 		pm.add_separator()
 		item.call(pm, "Pick its edges", _act_part.bind(p, "pick"), not spec.is_empty())
-		item.call(pm, "Bake (its tools into its edges)", _act_part.bind(p, "bake"), can_bake(p))
+		item.call(pm, "Bake (into its edges)", _act_part.bind(p, "bake"), can_bake(p))
 		item.call(pm, "Convert to mesh", _act_part.bind(p, "plain"), not spec.is_empty())
 		item.call(pm, "Convert to ECurve object", _act_part.bind(p, "ecurve"), ed.is_mesh_object(p))
-		item.call(pm, "Detach its last tool", _act_part.bind(p, "detach"), str(spec.get("kind", "")) == "bool")
-		attach.call(pm, "Attach to", func(q, op): return _act_attach_part.bind(p, q, op), p)
-	elif m.has("step") and is_instance_valid(m["of"]):
-		var p: MeshInstance3D = m["of"]
-		var parent: Array = (m["step"] as Array).slice(0, -1)
-		var node := node_at(p.get_meta("curve_solid", {}), parent)
-		for r in [["difference", "Role: Cut"], ["union", "Role: Join"], ["intersection", "Role: Common"]]:
-			item.call(pm, r[1] + ("  (now)" if str(node.get("op", "")) == r[0] else ""), _act_step.bind(p, parent, "role:" + r[0]))
-		pm.add_separator()
-		item.call(pm, "Show its ghost" if bool(node_at(node, ["b"]).get("ghost_hidden", false)) else "Hide its ghost", _act_step.bind(p, parent, "ghost"))
-		item.call(pm, "Detach (a solid of its own)", _act_step.bind(p, parent, "detach"))
-		attach.call(pm, "Attach to", func(q, op): return _act_step_attach.bind(p, parent, q, op), p)
-		item.call(pm, "Delete step (its edges stay)", _act_step.bind(p, parent, "delete"))
 	elif m.has("curve"):
 		var i := int(m["curve"])
 		if i >= curves.size():
@@ -1184,7 +1043,6 @@ func tree_menu(m: Dictionary) -> PopupMenu:
 		pm.add_separator()
 		var of = m.get("of")
 		item.call(pm, "Detach from %s" % (of.name if of and is_instance_valid(of) else "its solid"), _act_detach_curve.bind(i, of, m.get("leaf", [])), of != null and is_instance_valid(of))
-		attach.call(pm, "Attach to", func(q, op): return _act_attach_curve.bind(i, q, op), of if of and is_instance_valid(of) else null)
 	pm.id_pressed.connect(_menu_act)
 	pm.set_meta("acts", acts)
 	ed.add_child(pm)
@@ -1219,44 +1077,6 @@ func _act_part(p: MeshInstance3D, what: String) -> void:
 		"plain": unlink_part()
 		"ecurve": make_ecurve(p)
 		"bake": bake_solid(p)
-		"detach": separate_node([])
-
-
-## Solid `p` made a tool of solid `q` (cut from / joined to / in common with it - live).
-func _act_attach_part(p: MeshInstance3D, q: MeshInstance3D, op: String) -> void:
-	var keep: bool = ed.shape_tools.keep_b
-	ed.shape_tools.keep_b = false
-	ed.shape_tools.boolean(op, q, p, true)
-	ed.shape_tools.keep_b = keep
-
-
-## A tool step (the bool at `parent` in `p`'s recipe): its role, its ghost, detached, deleted.
-func _act_step(p: MeshInstance3D, parent: Array, what: String) -> void:
-	ed.select_part(p)
-	var spec := part_spec()
-	var node := node_at(spec, parent)
-	if what.begins_with("role:"):
-		set_node(parent, "op", what.substr(5))
-	elif what == "ghost":
-		set_node(parent + ["b"], "ghost_hidden", not bool(node_at(node, ["b"]).get("ghost_hidden", false)))
-		update_ghosts()
-	elif what == "detach":
-		separate_node(parent)
-	elif what == "delete":
-		set_recipe(with_node(spec, parent, node.get("a", {})), "Delete step")
-
-
-## A tool step moved: detached from `p`, then made a tool of `q`.
-func _act_step_attach(p: MeshInstance3D, parent: Array, q: MeshInstance3D, op: String) -> void:
-	ed.select_part(p)
-	var before: Array = ed.parts().duplicate()
-	separate_node(parent)
-	var made: MeshInstance3D = null
-	for x in ed.parts():
-		if not x in before:
-			made = x
-	if made:
-		_act_attach_part(made, q, op)
 
 
 func _act_curve(i: int, what: String) -> void:
@@ -1277,8 +1097,8 @@ func _act_curve(i: int, what: String) -> void:
 			delete_selected()
 
 
-## Curve `i` taken out of solid `p`'s step at `leaf`: the step keeps its other curves; a tool step with
-## no other curve goes; a solid's last own curve can't (delete or detach the solid instead).
+## Curve `i` taken out of solid `p`'s recipe: it keeps its other curves; a solid's last own curve can't (delete
+## the solid instead).
 func _act_detach_curve(i: int, p, leaf: Array) -> void:
 	if p == null or not is_instance_valid(p):
 		return
@@ -1296,54 +1116,14 @@ func _act_detach_curve(i: int, p, leaf: Array) -> void:
 			if n2.get(k) is Dictionary:
 				(n2[k] as Dictionary).erase(str(id))
 		set_recipe(with_node(spec, leaf, n2), "Detach edge")
-	elif not leaf.is_empty() and leaf.back() == "b":
-		var parent := leaf.slice(0, -1)
-		set_recipe(with_node(spec, parent, node_at(spec, parent).get("a", {})), "Detach edge")
 	else:
-		ed._say("%s is the only edge %s is made from - delete or detach the solid instead." % [curves[i].get("name", "This edge"), p.name])
+		ed._say("%s is the only edge %s is made from - delete the solid instead." % [curves[i].get("name", "This edge"), p.name])
 
 
-## Curve `i` added to solid `q` as a new step (cut / join / common).
-func _act_attach_curve(i: int, q: MeshInstance3D, op: String) -> void:
-	ed.select_part(q)
-	sel = [i]
-	add_tool_curves(op)
-
-
-## (a folded solid) Its tool steps' rows - each cut / join / common with its own edges under it.
-func _tree_step_rows(tree: Tree, parent: TreeItem, p: MeshInstance3D, node: Dictionary, path: Array) -> void:
-	if str(node.get("kind", "")) != "bool":
-		return
-	_tree_step_rows(tree, parent, p, node.get("a", {}), path + ["a"])
-	_tree_step_row(tree, parent, p, node, path).collapsed = true
-
-
-## The row of boolean `node`'s tool step (its b: cut / join / common) under `parent`, the step's own recipe
-## under it.
-func _tree_step_row(tree: Tree, parent: TreeItem, p: MeshInstance3D, node: Dictionary, path: Array) -> TreeItem:
-	var eye_on := EditorIcons.get_icon("eye")
-	var eye_off := EditorIcons.get_icon("eye_off")
-	var b: Dictionary = node.get("b", {})
-	var si := tree.create_item(parent)
-	si.set_text(0, "%s: %s" % [{"union": "Join", "difference": "Cut", "intersection": "Common"}.get(str(node.get("op", "")), "Tool"), _spec_words(b)])
-	si.set_metadata(0, {"step": path + ["b"], "of": p})
-	si.set_icon(0, EditorIcons.get_icon("m_cv_ol_step"))
-	si.set_meta("tip_0", "A tool step of %s. Click: select the solid and pick this step's edges. The eye hides its ghost." % p.name)   # (PinTips only - never Godot's own beside it)
-	si.add_button(1, eye_off if bool(b.get("ghost_hidden", false)) else eye_on, 0, false, "")
-	si.set_meta("btip_%d" % (0), "Hide / show this step's ghost.")
-	_tree_steps(tree, si, p, b, path + ["b"])
-	return si
-
-
-## A solid's recipe under its row: its own curves, and each tool step (cut / join / common) as a row of
-## its own with that step's curves under it - the step's eye hides its ghost.
+## A solid's recipe under its row: its own curves.
 func _tree_steps(tree: Tree, parent: TreeItem, p: MeshInstance3D, node: Dictionary, path: Array) -> void:
 	var eye_on := EditorIcons.get_icon("eye")
 	var eye_off := EditorIcons.get_icon("eye_off")
-	if str(node.get("kind", "")) == "bool":
-		_tree_steps(tree, parent, p, node.get("a", {}), path + ["a"])
-		_tree_step_row(tree, parent, p, node, path)
-		return
 	var roles: Dictionary = node.get("roles", {}) if node.get("roles") is Dictionary else {}
 	for id in spec_ids(node):
 		var i := _curve_index(int(id))
@@ -1364,8 +1144,6 @@ func _tree_steps(tree: Tree, parent: TreeItem, p: MeshInstance3D, node: Dictiona
 
 static func _spec_words(spec: Dictionary) -> String:
 	var k := str(spec.get("kind", ""))
-	if k == "bool":
-		return "%s of two solids" % {"union": "a join", "difference": "a cut", "intersection": "the common part"}.get(str(spec.get("op", "")), "a boolean")
 	return {"extrude": "an extrusion", "baked": "a baked solid", "edges": "a baked solid", "revolve": "a revolve", "pipe": "a pipe", "loft": "a loft", "sweep": "a sweep", "fill": "a fill"}.get(k, "a solid")
 
 
@@ -1425,14 +1203,6 @@ func _tree_apply() -> void:
 						parts.append(q)
 			elif m.has("curve") and not int(m["curve"]) in cidx:
 				cidx.append(int(m["curve"]))
-			elif m.has("step") and is_instance_valid(m["of"]):
-				# (a tool step: its solid selected, its curves picked)
-				if not m["of"] in parts:
-					parts.append(m["of"])
-				for id in spec_ids(node_at((m["of"] as Node).get_meta("curve_solid", {}), m["step"])):
-					var ci := _curve_index(int(id))
-					if ci >= 0 and not ci in cidx:
-						cidx.append(ci)
 		it = (t as Tree).get_next_selected(it)
 	sel = cidx
 	var only_group: Node3D = null
@@ -1502,14 +1272,6 @@ func _tree_button(it: TreeItem, _col: int, _id: int, _mb: int) -> void:
 		if t:
 			(t as Node).set_meta("sig", 0)
 		_refresh_panel()
-		return
-	if m.has("step") and is_instance_valid(m["of"]):
-		var p: MeshInstance3D = m["of"]
-		var node := node_at(p.get_meta("curve_solid", {}), m["step"])
-		if ed.part != p:
-			ed.select_part(p)
-		set_node(m["step"], "ghost_hidden", not bool(node.get("ghost_hidden", false)))
-		update_ghosts()
 		return
 	if m.has("part") and is_instance_valid(m["part"]):
 		var p: MeshInstance3D = m["part"]

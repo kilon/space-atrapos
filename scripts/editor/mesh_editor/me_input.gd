@@ -1280,14 +1280,20 @@ func mesh_menu_groups(as_mode: String) -> Array:
 			["m_bone_parts", "Solids from bone and children", "", "A body solid for that bone and for every bone below it (an arm from the shoulder down).", func(): parts_from_bones("children"), not _rig().is_empty()],
 			["m_bone_parts", "Solids from all bones", "", "A body solid for every bone of the skeleton, each skinned to its bone.", func(): parts_from_bones("all"), not _rig().is_empty()],
 		])
-		var bools := []
-		for o in shape_tools.bool_items():
-			bools.append([o[0], o[1], o[2], o[3], o[4], o[6]])
+		var bools := []   # (a Boolean modifier on the solid clicked, with the other selected one its operand - the Modifiers tab)
+		var other: MeshInstance3D = null
+		for q in selected_parts():
+			if q != part:
+				other = q
+		for o in [["m_union", "union", "Union"], ["m_difference", "difference", "Difference"], ["m_intersect", "intersection", "Intersection"]]:
+			bools.append([o[0], o[2] + " (modifier)", "", "A Boolean modifier on %s: %s %s (hidden - its operand; the Modifiers tab has it).\nSelect the operand, then Ctrl+click the solid it works on." % [
+				part.name if has else "the solid", {"union": "joined to", "difference": "cut from", "intersection": "only what it shares with"}[o[1]], other.name if other else "the other selected solid"],
+				(func(op, a, b): boolean(op, a, b)).bind(o[1], part, other), has and other != null])
 		groups.append(bools)
 		var mm: Dictionary = part.get_meta("mesh_mirror", {}) if has else {}
 		var mir := []
 		for a in 3:
-			var on: bool = has and (mm.get("axes", []) as Array).has(a)
+			var on: bool = has and bool((mm.get("axes", [false, false, false]) as Array)[a])
 			mir.append(["m_mirror_" + "xyz"[a], ("Mirror off " if on else "Mirror across ") + "XYZ"[a], "",
 				"The mirror modifier: the solid mirrored across its %s axis, live (applied when saved)." % "XYZ"[a], func(): _toggle_mirror(a), has])
 		mir.append(["m_mirror_apply", "Apply the mirror", "", "Makes the mirror modifier part of the mesh.", apply_mirror, has and not mm.is_empty()])
@@ -1417,7 +1423,7 @@ const MENU_CATS := [
 	["Add", ["Add ", "Line", "Spline", "Circle", "Arc", "Rectangle", "Polygon", "Duplicate"]],
 	["Extrude & cut", ["Extrude", "Push / pull", "Inset", "Knife", "Loop cut", "Subdivide", "Unsubdivide", "Fillet", "Offset edge", "Bridge edge", "Connect vertices", "Revolve", "Loft", "Sweep", "Pipe", "Fill"]],
 	["Merge & delete", ["Merge", "Auto merge", "Auto join", "Join edges", "Separate vertices", "Dissolve", "Delete"]],
-	["Booleans", ["Union", "Difference", "Intersection", "Slice", "Subtract edges", "Intersect edges"]],
+	["Booleans", ["Union", "Difference", "Intersection", "Subtract edges", "Intersect edges"]],
 	["Shape", ["Spherize", "Curve deform", "Flatten", "Smooth vertex", "Sharp vertex", "Manual vertex", "Simplify edge", "Reverse edge", "Close / open", "Radial array"]],
 	["Normals", ["Flip normals", "Recalculate normals"]],
 	["Symmetry", ["Symmetry", "Symmetrize", "Mirror", "Apply the mirror", "Proportional editing", "Falloff", "Connected only"]],
@@ -1451,20 +1457,14 @@ func _fit_menu() -> void:
 
 func _toggle_mirror(a: int) -> void:
 	var mm: Dictionary = part.get_meta("mesh_mirror", {}).duplicate(true)
-	var axes: Array = mm.get("axes", []).duplicate()
-	if a in axes:
-		axes.erase(a)
-	else:
-		axes.append(a)
-	if axes.is_empty():
-		set_mirror(part, {})
-	else:
-		mm["axes"] = axes
-		if not mm.has("merge"):
-			mm["merge"] = 0.001
-		if not mm.has("clip"):
-			mm["clip"] = true
-		set_mirror(part, mm)
+	var axes: Array = (mm.get("axes", [false, false, false]) as Array).duplicate()
+	axes[a] = not bool(axes[a])
+	mm["axes"] = axes
+	if not mm.has("merge"):
+		mm["merge"] = 0.001
+	if not mm.has("clip"):
+		mm["clip"] = true
+	set_mirror(part, mm if axes.has(true) else {})
 	_show_part()
 
 

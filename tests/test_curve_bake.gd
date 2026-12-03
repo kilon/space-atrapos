@@ -8,26 +8,20 @@ func test_bake_solid() -> void:
 	var ed := await _editor()
 	var ct = ed.curve_tools
 	ed.new_model(true)
-	# a block 1 x 1 x 0.4 with a pocket in it (a circle cutting 0.2 deep from the bottom)...
+	# a block 1 x 1 x 0.4 with a pocket in it (a circle cutting 0.2 deep from the bottom) and a round hole
+	# right through it (a circle cutting the step's whole height) - edge roles inside one extrusion
 	ct.add_curve(_rect(1.0, 1.0))
 	ct.add_curve(_circle(Vector3(0.3, 0, 0.3), 0.15))
+	ct.add_curve(_circle(Vector3(0.7, 0, 0.7), 0.1))
 	ct.select(0)
 	ct.select(1, true)
+	ct.select(2, true)
 	var block: MeshInstance3D = ct.make_part("extrude", 0.4)
-	var spec: Dictionary = block.get_meta("curve_solid")
-	spec["roles"] = {str(int(ct.curves[1]["id"])): "cut", str(int(ct.curves[0]["id"])): "add"}
+	var spec: Dictionary = (block.get_meta("curve_solid") as Dictionary).duplicate(true)   # (a copy: set_recipe sees the change)
+	spec["roles"] = {str(int(ct.curves[1]["id"])): "cut", str(int(ct.curves[2]["id"])): "cut", str(int(ct.curves[0]["id"])): "add"}
 	spec["per"] = {str(int(ct.curves[1]["id"])): {"value": 0.2}}
 	ed.select_part(block)
 	ct.set_recipe(spec, "pocket")
-	# ...a cylinder cut right through it, and a cutter far away (not touching it)
-	ct.add_curve(_circle(Vector3(0.7, 0, 0.7), 0.1))
-	ct.select(2)
-	var cyl: MeshInstance3D = ct.make_part("extrude", 0.4)
-	ct.cut_from(cyl, block)
-	ct.add_curve(_circle(Vector3(5, 0, 5), 0.1))
-	ct.select(3)
-	var far: MeshInstance3D = ct.make_part("extrude", 0.4)
-	ct.cut_from(far, block)
 	var v0 := Shapes.volume(block.mesh)
 	var n_parts: int = ed.parts().size()
 	ed.select_part(block)
@@ -48,7 +42,7 @@ func test_bake_solid() -> void:
 	var baked: Dictionary = block.get_meta("curve_solid")
 	check(str(baked.get("kind")) == "edges", "one solid, its curves its edges (%s)" % baked.get("kind"))
 	check(str(block.name).begins_with("Baked"), "named a baked solid (%s)" % block.name)
-	check(ed.parts().size() == n_parts, "the tool solids were steps - no collections left behind")
+	check(ed.parts().size() == n_parts, "one solid before, one after")
 	check(absf(Shapes.volume(block.mesh) - v0) < 0.002, "the same solid (%.4f vs %.4f)" % [Shapes.volume(block.mesh), v0])
 	# its edges: the block's 12 straight ones, the hole's rim top and bottom, the pocket's mouth and floor
 	var kinds := {}
@@ -94,8 +88,7 @@ func test_bake_solid() -> void:
 	check(Shapes.volume(block.mesh) > v0 + 0.01, "more solid under the raised corner")
 	# undo: the solid and its curves as before the bake
 	ed.undo()
-	ed.undo()
-	check(str(block.get_meta("curve_solid").get("kind")) == "bool", "undone: its recipe back")
+	check(str(block.get_meta("curve_solid").get("kind")) == "extrude" and block.get_meta("curve_solid").has("roles"), "undone: its recipe back")
 	await _done(ed)
 
 
@@ -103,7 +96,7 @@ func test_bake_stacked_into_one() -> void:
 	var ed := await _editor()
 	var ct = ed.curve_tools
 	ed.new_model(true)
-	# a slab, and a smaller one stacked on it (only touching), joined to it
+	# a slab, and a smaller one stacked on it (only touching): the bake takes it in
 	ct.add_curve(_rect(1.0, 1.0))
 	ct.select(0)
 	var low: MeshInstance3D = ct.make_part("extrude", 0.2)
@@ -111,11 +104,10 @@ func test_bake_stacked_into_one() -> void:
 	ct.add_curve(top)
 	ct.select(1)
 	var high: MeshInstance3D = ct.make_part("extrude", 0.3)
-	ct.cut_from(high, low)
+	var v0 := Shapes.volume(low.mesh) + Shapes.volume(high.mesh)
 	ed.select_part(low)
-	ct.set_node([], "op", "union")
-	var v0 := Shapes.volume(low.mesh)
 	check(ct.bake_solid(low), "baked")
+	check(not high.is_inside_tree() and ed.parts().size() == 1, "the stacked solid baked in")
 	var spec: Dictionary = low.get_meta("curve_solid")
 	check(str(spec.get("kind")) == "edges", "one solid, its curves its edges")
 	check(absf(Shapes.volume(low.mesh) - v0) < 0.003, "the same solid (%.4f vs %.4f)" % [Shapes.volume(low.mesh), v0])
@@ -407,15 +399,18 @@ func test_baked_recess_side_edge_stays_in_its_walls() -> void:
 	var ed := await _editor()
 	var ct = ed.curve_tools
 	ed.new_model(true)
-	# a block 1 x 1 x 1 with a recess cut in its x = 1 side, from the bottom to half way up
+	# a block 1 x 1 x 1 with a recess cut in its x = 1 side, from the bottom to half way up (the recess's
+	# outline a Cut edge of the block's extrusion, 0.5 high of its own)
 	ct.add_curve(_rect(1.0, 1.0))
-	ct.select(0)
-	var blk: MeshInstance3D = ct.make_part("extrude", 1.0)
 	ct.add_curve({"kind": "line", "ctrl": PackedVector3Array([Vector3(0.8, 0, 0.3), Vector3(1.2, 0, 0.3), Vector3(1.2, 0, 0.7), Vector3(0.8, 0, 0.7)]), "closed": true, "n": Vector3.UP})
-	ct.select(1)
-	var cut: MeshInstance3D = ct.make_part("extrude", 0.5)
-	ct.cut_from(cut, blk)
+	ct.select(0)
+	ct.select(1, true)
+	var blk: MeshInstance3D = ct.make_part("extrude", 1.0)
+	var rs: Dictionary = (blk.get_meta("curve_solid") as Dictionary).duplicate(true)
+	rs["roles"] = {str(int(ct.curves[0]["id"])): "add", str(int(ct.curves[1]["id"])): "cut"}
+	rs["per"] = {str(int(ct.curves[1]["id"])): {"value": 0.5}}
 	ed.select_part(blk)
+	ct.set_recipe(rs, "recess")
 	var v_before := Shapes.volume(blk.mesh)
 	check(ct.bake_solid(blk), "baked")
 	check(absf(Shapes.volume(blk.mesh) - v_before) < 1e-3, "the same solid - the recess kept (%.4f vs %.4f)" % [Shapes.volume(blk.mesh), v_before])
@@ -569,15 +564,17 @@ func test_baked_flat_face_follows_without_folding() -> void:
 	var ed := await _editor()
 	var ct = ed.curve_tools
 	ed.new_model(true)
-	# a block 1 x 1 x 0.4 with a round notch cut in its side; baked; the notch's top arc pushed well out
+	# a block 1 x 1 x 0.4 with a round notch cut in its side (a Cut edge of its extrusion); baked; the notch's
+	# top arc pushed well out
 	ct.add_curve(_rect(1.0, 1.0))
-	ct.select(0)
-	var blk: MeshInstance3D = ct.make_part("extrude", 0.4)
 	ct.add_curve(_circle(Vector3(1.0, 0, 0.5), 0.3))
-	ct.select(1)
-	var cut: MeshInstance3D = ct.make_part("extrude", 0.4)
-	ct.cut_from(cut, blk)
+	ct.select(0)
+	ct.select(1, true)
+	var blk: MeshInstance3D = ct.make_part("extrude", 0.4)
+	var rs: Dictionary = (blk.get_meta("curve_solid") as Dictionary).duplicate(true)
+	rs["roles"] = {str(int(ct.curves[0]["id"])): "add", str(int(ct.curves[1]["id"])): "cut"}
 	ed.select_part(blk)
+	ct.set_recipe(rs, "notch")
 	check(ct.bake_solid(blk), "baked")
 	var spec: Dictionary = blk.get_meta("curve_solid")
 	var top := -1
@@ -801,21 +798,24 @@ func test_cut_into_baked_solid_follows_its_curve() -> void:
 	var blk: MeshInstance3D = ct.make_part("extrude", 0.5)
 	ed.select_part(blk)
 	check(ct.bake_solid(blk), "baked")
-	# a new circle extruded and cut from the baked solid: a live boolean, its baked side kept
-	var ci: int = ct.add_curve(_circle(Vector3(0.5, 0, 0.5), 0.2))
+	# a new circle extruded and cut from the baked solid: a Boolean modifier (Difference) on it, the
+	# cylinder its operand - the baked solid itself kept as it is
+	ct.add_curve(_circle(Vector3(0.5, 0, 0.5), 0.2))
 	ct.select(ct.curves.size() - 1)
 	var cyl: MeshInstance3D = ct.make_part("extrude", 0.5)
-	ct.cut_from(cyl, blk)
+	var vb := Shapes.volume(blk.mesh)
+	check(ed.boolean("difference", blk, cyl, true), "a Boolean modifier on the baked solid")
 	var spec: Dictionary = blk.get_meta("curve_solid")
-	check(str(spec.get("kind", "")) == "bool" and str(spec["a"].get("kind", "")) == "edges", "a live cut in the baked solid (%s)" % spec.get("kind"))
-	var v0 := Shapes.volume(blk.mesh)
-	# the circle moved: the hole moves with it - and grown: the solid loses more
+	check(str(spec.get("kind", "")) == "edges" and absf(Shapes.volume(blk.mesh) - vb) < 1e-4, "the baked solid itself as it was (%s)" % spec.get("kind"))
+	var v0 := Shapes.volume(ed.mods.result_of(blk))
+	check(absf(v0 - (vb - PI * 0.04 * 0.5)) < 0.01, "the result: the hole cut (%.4f)" % v0)
+	# the circle grown: the hole with it - the solid loses more
 	var c: Dictionary = ct.curves[ct.curves.size() - 1]
 	var k: PackedVector3Array = c["ctrl"]
 	k[1] = k[0] + (k[1] - k[0]) * 1.5
 	c["ctrl"] = k
 	ct.refresh_solids()
-	var v1 := Shapes.volume(blk.mesh)
+	var v1 := Shapes.volume(ed.mods.result_of(blk))
 	check(v1 < v0 - 0.02, "the cut grew with its circle (%.4f -> %.4f)" % [v0, v1])
 	await _done(ed)
 
@@ -852,18 +852,19 @@ func test_bake_makes_lean_joined_curves() -> void:
 	var ed := await _editor()
 	var ct = ed.curve_tools
 	ed.new_model(true)
-	# a block, baked; a round cut through its corner; baked again (creases of curved walls, junctions)
+	# a block with a round cut through its corner (a Cut edge of its extrusion), baked (creases of curved
+	# walls, junctions). (It was: a block baked, a cylinder cut from it as a live step, baked again - a cut
+	# from a baked solid is a Boolean modifier now, which the bake leaves a modifier.)
 	ct.add_curve(_rect(1.0, 1.0))
-	ct.select(0)
-	var blk: MeshInstance3D = ct.make_part("extrude", 0.5)
-	ed.select_part(blk)
-	check(ct.bake_solid(blk), "baked")
 	ct.add_curve(_circle(Vector3(1.0, 0, 1.0), 0.3))
-	ct.select(ct.curves.size() - 1)
-	var cyl: MeshInstance3D = ct.make_part("extrude", 0.5)
-	ct.cut_from(cyl, blk)
+	ct.select(0)
+	ct.select(1, true)
+	var blk: MeshInstance3D = ct.make_part("extrude", 0.5)
+	var rs: Dictionary = (blk.get_meta("curve_solid") as Dictionary).duplicate(true)
+	rs["roles"] = {str(int(ct.curves[0]["id"])): "add", str(int(ct.curves[1]["id"])): "cut"}
 	ed.select_part(blk)
-	check(ct.bake_solid(blk), "baked again")
+	ct.set_recipe(rs, "corner cut")
+	check(ct.bake_solid(blk), "baked")
 	var spec: Dictionary = blk.get_meta("curve_solid")
 	var cs := []
 	for id in spec["ids"]:
@@ -1411,3 +1412,30 @@ func test_grid_quads_on_four_sided_faces() -> void:
 	ed.undo()
 	check(str((p.get_meta("curve_solid") as Dictionary)["mesh"]["t"]) != str(t), "undone")
 	await _done(ed)
+
+
+## A baked solid baked again keeps its new recipe (its edges' curves all there) - and undo / redo too. (The old
+## recipe was snapshotted with the step and put back over the new one: its curves gone, the solid broken.)
+func test_rebake_keeps_its_new_edges() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	ct.add_curve(_rect(1.0, 1.0))
+	ct.select(0)
+	var blk: MeshInstance3D = ct.make_part("extrude", 0.5)
+	ed.select_part(blk)
+	check(ct.bake_solid(blk), "baked once")
+	var ids1: Array = (blk.get_meta("curve_solid") as Dictionary)["ids"].duplicate()
+	check(ct.bake_solid(blk), "baked again")
+	var ids2: Array = (blk.get_meta("curve_solid") as Dictionary)["ids"].duplicate()
+	check(ids2 != ids1, "new edges")
+	for id in ids2:
+		check(not ct.curve_by_id(int(id)).is_empty(), "edge %d there" % int(id))
+	ed.undo()
+	for id in (blk.get_meta("curve_solid") as Dictionary)["ids"]:
+		check(not ct.curve_by_id(int(id)).is_empty(), "undone: edge %d there" % int(id))
+	check((blk.get_meta("curve_solid") as Dictionary)["ids"] == ids1, "undone: the first bake's edges")
+	ed.redo()
+	check((blk.get_meta("curve_solid") as Dictionary)["ids"] == ids2, "redone: the second bake's edges")
+	for id in ids2:
+		check(not ct.curve_by_id(int(id)).is_empty(), "redone: edge %d there" % int(id))

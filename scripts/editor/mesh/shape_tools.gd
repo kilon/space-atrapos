@@ -1,9 +1,8 @@
 extends Node
-## The mesh editor's shapes and booleans (a node of the editor, `ed`): the shape
-## library and its browser (the Shapes tab), the SHAPE panel (a shape's parameters;
-## a part made from a shape made again as they change), adding shapes (double-click,
-## drag into the view), saving new ones; and the BOOLEAN panel - union, difference,
-## intersection, slice of two parts (mesh_bool.gd, on a worker), undoable.
+## The mesh editor's shapes (a node of the editor, `ed`): the shape library and its
+## browser (the Shapes tab), the SHAPE panel (a shape's parameters; a part made from a
+## shape made again as they change), adding shapes (double-click, drag into the view),
+## saving new ones. (Booleans: modifiers - MeshMods.)
 ## A part made from a shape keeps its recipe in its "mesh_shape" meta
 ## ({id, name, gen, params}) - until its vertices are edited (then it's a plain mesh);
 ## saved in the glb's extras ("atrapos_shape"), read back when it's opened.
@@ -12,7 +11,6 @@ const Shapes := preload("res://scripts/editor/mesh/shapes.gd")
 const ShapeLibrary := preload("res://scripts/editor/mesh/shape_library.gd")
 const ShapeBrowser := preload("res://scripts/editor/mesh/shape_browser.gd")
 const ShapePanel := preload("res://scripts/editor/mesh/shape_panel.gd")
-const MeshBool := preload("res://scripts/editor/mesh/mesh_bool.gd")
 const MeshIO := preload("res://scripts/editor/mesh/mesh_io.gd")
 const MeshThumbs := preload("res://scripts/editor/mesh/mesh_thumbs.gd")
 
@@ -22,16 +20,6 @@ var browser: ShapeBrowser
 var panel: ShapePanel
 ## The library shape picked in the browser ("": none).
 var picked := ""
-## Booleans keep B (hidden) instead of removing it.
-var keep_b := false
-## A boolean is being worked out (on a worker).
-var busy := false
-var _bool_btns := {}
-var _bool_note: Label
-var _keep_box: CheckBox
-var _task := -1
-var _task_out: Array = []
-var _task_ctx := {}
 var _gen_task := -1
 var _gen_out: Array = []
 var _gen_cur := {}
@@ -67,87 +55,20 @@ func setup(editor: Control) -> void:
 
 
 func _exit_tree() -> void:
-	for t in [_task, _gen_task]:
-		if t >= 0:
-			WorkerThreadPool.wait_for_task_completion(t)
-	if _task_ctx.has("prep"):
-		for r in MeshBool.take(_task_ctx["prep"]):
-			r.free()
-	_task = -1
+	if _gen_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_gen_task)
 	_gen_task = -1
 
 
-## The BOOLEAN and SHAPE sections of the right panel, into `box`.
+## The SHAPE section of the right panel, into `box`.
 func build_right(box: VBoxContainer) -> void:
-	box.add_child(EditorIcons.tipped(UI.section("BOOLEAN"), EditorIcons.tip("Boolean", "", "Two parts made one, cut or trimmed - as solids: join, subtract, intersect, slice.")))
-	var row := HFlowContainer.new()
-	row.add_theme_constant_override("h_separation", 2)
-	row.add_theme_constant_override("v_separation", 2)
-	for o in bool_items():
-		var b := UI.button("", func(): pass, 14)
-		b.focus_mode = Control.FOCUS_NONE
-		EditorIcons.dress(b, o[0], EditorIcons.tip(o[1], o[2], o[3]), {"union": "Union", "difference": "Subtract", "intersection": "Intersect", "slice": "Slice"}[o[5]])
-		b.text = ""   # (an icon: its tooltip names it)
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.custom_minimum_size = Vector2(32, 30)
-		b.name = "Bool_" + str(o[5])
-		var cb: Callable = o[4]
-		b.pressed.connect(func(): cb.call())
-		_bool_btns[o[5]] = b
-		row.add_child(b)
-	_keep_box = CheckBox.new()
-	_keep_box.text = "Keep B"
-	_keep_box.focus_mode = Control.FOCUS_NONE
-	_keep_box.add_theme_font_size_override("font_size", 14)
-	_keep_box.tooltip_text = EditorIcons.tip("Keep the cutter", "", "After a boolean, part B is hidden instead of removed (the eye in the parts list shows it again).")
-	_keep_box.toggled.connect(func(on): keep_b = on)
-	row.add_child(_keep_box)   # (beside the tools: one row)
-	box.add_child(row)
-	_bool_note = UI.note("", 14, 200)   # (kept for its messages, not shown: the tools' tooltips say what they need)
-	_bool_note.visible = false
-	box.add_child(_bool_note)
 	box.add_child(EditorIcons.tipped(UI.section("SHAPE"), EditorIcons.tip("Shape", "", "The selected shape from the library: its settings, made again as you change them.")))
 	box.add_child(panel)
 	refresh()
 
 
-## [icon, name, keys, help, Callable, op, enabled] for the boolean tools (the panel and the right-click menu).
-func bool_items() -> Array:
-	var pr := bool_pair()
-	var ok := not pr.is_empty() and not busy
-	var an: String = str(pr[0].name) if not pr.is_empty() else "A"
-	var bn: String = str(pr[1].name) if not pr.is_empty() else "B"
-	var how := "Select two parts (Ctrl / Shift+click, in the view or the parts list): A is the one selected first, B the other -\nor right-click a part with another selected (A: the selected one, B: the one under the mouse)."
-	return [
-		["m_union", "Union", "", "%s and %s made one solid part (it replaces %s; %s goes).\n%s" % [an, bn, an, bn, how], func(): boolean("union"), "union", ok],
-		["m_difference", "Difference (A minus B)", "", "%s with %s cut out of it.\n%s" % [an, bn, how], func(): boolean("difference"), "difference", ok],
-		["m_intersect", "Intersection", "", "Only what %s and %s share.\n%s" % [an, bn, how], func(): boolean("intersection"), "intersection", ok],
-		["m_slice", "Slice", "", "%s cut in two by %s: the piece inside %s becomes a part of its own, the rest stays %s.\n%s" % [an, bn, bn, an, how], func(): boolean("slice"), "slice", ok],
-	]
-
-
-## The two parts a boolean works on: [A, B] - two selected (A first), or the selected one and
-## the part right-clicked; [] if there aren't two.
-func bool_pair() -> Array:
-	var sel: Array = ed.selected_parts()
-	if sel.size() >= 2:
-		return [sel[sel.size() - 2], sel[sel.size() - 1]]
-	var prev = ed.get("_menu_prev")
-	if prev is MeshInstance3D and is_instance_valid(prev) and prev.is_inside_tree() and ed.part and prev != ed.part:
-		return [prev, ed.part]
-	return []
-
-
 ## The panels follow the selection.
 func refresh() -> void:
-	var pr := bool_pair()
-	for o in bool_items():
-		if _bool_btns.has(o[5]):
-			var b: Button = _bool_btns[o[5]]
-			b.disabled = not o[6]
-			b.tooltip_text = EditorIcons.tip(o[1], o[2], o[3])
-	if _bool_note:
-		_bool_note.text = ("Working it out..." if busy else ("A: %s   B: %s" % [pr[0].name, pr[1].name] if not pr.is_empty() else "Select two parts."))
 	_show_panel()
 
 
@@ -208,20 +129,6 @@ func _process(_dt: float) -> void:
 		var e: Dictionary = _gen_cur["entry"]
 		_gen_out = []
 		_gen_task = WorkerThreadPool.add_task(func(): _gen_out = [ShapeLibrary.mesh_of(e)], false, "mesh editor: a shape")
-	if _task < 0 and _task_ctx.has("prep") and Engine.get_process_frames() > int(_task_ctx["frame"]):
-		var c := _task_ctx
-		var roots := MeshBool.take(c["prep"])
-		c.erase("prep")
-		_task = WorkerThreadPool.add_task(func(): _task_out = [MeshBool.run(c["am"], c["bm"], c["b_in_a"], c["op"], roots)], false, "mesh editor: boolean")
-	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
-		busy = false
-		var r: Dictionary = _task_out[0] if not _task_out.is_empty() else {"meshes": [], "error": "it failed"}
-		_task_out = []
-		_bool_apply(_task_ctx, r)
-		_task_ctx = {}
-		refresh()
 
 
 func _gen_done(req: Dictionary, m: Mesh) -> void:
@@ -519,145 +426,3 @@ func delete_picked(confirmed := false) -> void:
 	browser.fill_cats()
 	_show_panel()
 	ed._say(("Removed the shape %s." % e.get("name", id)) if err == OK else "Couldn't save the shape library (%s)." % error_string(err))
-
-
-# --- booleans -------------------------------------------------------------------------------
-
-## Boolean `op` (union, difference, intersection, slice) of parts `a` and `b` (null: the
-## pair selected) - worked out on a worker, then one undo step.
-func boolean(op: String, a: MeshInstance3D = null, b: MeshInstance3D = null, now := false) -> bool:
-	if a == null or b == null:
-		var pr := bool_pair()
-		if pr.is_empty():
-			ed._say("A boolean needs two parts: select one, then Ctrl+click (or Shift+click) the other.")
-			return false
-		a = pr[0]
-		b = pr[1]
-	if busy:
-		return false
-	if a.has_meta("morpheas_part") and ed.host and ed.host.has_method("base_to_layer"):
-		var why := MeshBool.problem(MeshBool.capped(a.mesh), str(a.name))   # (its holes capped when they can be)
-		if why != "":
-			ed._say("%s: can't - %s." % [MeshBool.LABEL.get(op, op), why])   # (a generated shell - a hull's skin - often is)
-			return false
-		a = ed.host.base_to_layer(a)   # (a generator's part: cut a copy of it in your layer - the cut stays through a rebuild)
-	for q in [a, b]:
-		if q.skin != null or (q.mesh and q.mesh.get_surface_count() > 0 and LodKit.fmt(q.mesh, 0) & Mesh.ARRAY_FORMAT_BONES):
-			ed._say("%s is skinned to a skeleton: a boolean would lose its weights - unbind it first (Unbind, in the PART panel)." % q.name)
-			return false
-	if ed.mode == "edit":
-		ed._leave_edit(true)
-	var am: Mesh = ed.mirrored_mesh(a)
-	var bm: Mesh = ed.mirrored_mesh(b)
-	var b_in_a: Transform3D = a.global_transform.affine_inverse() * b.global_transform
-	var ctx := {"op": op, "a": a, "b": b, "t0": Time.get_ticks_usec()}
-	if now:
-		_bool_apply(ctx, MeshBool.run(am, bm, b_in_a, op))
-		return true
-	busy = true
-	_task_ctx = ctx
-	_task_out = []
-	ctx["am"] = am
-	ctx["bm"] = bm
-	ctx["b_in_a"] = b_in_a
-	ctx["prep"] = MeshBool.prepare(2 if op == "slice" else 1)   # (the CSG roots: made ready over a frame)
-	ctx["frame"] = Engine.get_process_frames()
-	var tris := 0
-	for m in [am, bm]:
-		for s in m.get_surface_count():
-			tris += LodKit.tris(m, s)
-	ed._say("%s of %s and %s (%d triangles): working it out..." % [MeshBool.LABEL[op], a.name, b.name, tris])
-	refresh()
-	return true
-
-
-func _bool_apply(ctx: Dictionary, r: Dictionary) -> void:
-	var a: MeshInstance3D = ctx["a"]
-	var b: MeshInstance3D = ctx["b"]
-	var op: String = ctx["op"]
-	var ms := (Time.get_ticks_usec() - int(ctx["t0"])) / 1000.0
-	if str(r.get("error", "")) != "":
-		ed._say("%s: can't - %s." % [MeshBool.LABEL[op], r["error"]])
-		return
-	if not is_instance_valid(a) or not is_instance_valid(b) or not a.is_inside_tree():
-		return
-	var meshes: Array = r["meshes"]
-	var a_mesh: Mesh = a.mesh
-	var a_mirror: Dictionary = a.get_meta("mesh_mirror", {})
-	var a_shape: Dictionary = a.get_meta("mesh_shape", {})
-	var a_curves: Dictionary = a.get_meta("curve_solid", {})
-	var a_obj := a.has_meta("mesh_object")
-	# (both made from curves: the result stays live - a recipe "A op B" made again whenever either's
-	# curves change; B where it is in A now)
-	var live := {}
-	if not a_curves.is_empty() and b.has_meta("curve_solid") and op != "slice":
-		var CT: GDScript = load("res://scripts/editor/mesh/curve_tools.gd")
-		live = {"kind": "bool", "op": op, "a": a_curves, "b": b.get_meta("curve_solid"),
-			"b_xf": CT.xf_arr(a.global_transform.affine_inverse() * b.global_transform)}
-	var live_key: String = ed.curve_tools._solid_key(live) if not live.is_empty() else ""
-	var new_a: Mesh = meshes[meshes.size() - 1]
-	var piece: MeshInstance3D = null
-	if op == "slice":
-		piece = MeshInstance3D.new()
-		piece.mesh = meshes[0]
-		piece.name = ed._unique(str(a.name) + "Slice")
-		piece.transform = a.transform
-		piece.set_meta("mesh_object", true)
-	var a_parent := a.get_parent()
-	var b_parent := b.get_parent()
-	var b_at := b.get_index()
-	var b_vis := b.visible
-	var keep := keep_b
-	var model: Node3D = ed.model
-	var do_it := func():
-		a.mesh = new_a
-		a.remove_meta("mesh_mirror")
-		a.remove_meta("mesh_shape")
-		if live.is_empty():
-			a.remove_meta("curve_solid")   # (a plain mesh after a boolean with a plain mesh)
-			a.set_meta("mesh_object", true)   # (a mesh object: edited as a mesh from now on)
-		else:
-			a.set_meta("curve_solid", live)
-			a.set_meta("curve_solid_key", live_key)
-		ed._make_ghosts(a)
-		if piece:
-			a_parent.add_child(piece)
-			a_parent.move_child(piece, a.get_index() + 1)
-			piece.owner = model
-		if keep:
-			b.visible = false
-		else:
-			ed._free_ghosts(b)
-			b_parent.remove_child(b)
-		ed._fill_parts()
-		ed.select_part(a)
-	var undo_it := func():
-		a.mesh = a_mesh
-		if not a_mirror.is_empty():
-			a.set_meta("mesh_mirror", a_mirror)
-		if not a_shape.is_empty():
-			a.set_meta("mesh_shape", a_shape)
-		if not a_curves.is_empty():
-			a.set_meta("curve_solid", a_curves)
-		if not a_obj:
-			a.remove_meta("mesh_object")
-		ed._make_ghosts(a)
-		if piece and piece.get_parent():
-			piece.get_parent().remove_child(piece)
-		if keep:
-			b.visible = b_vis
-		elif b.get_parent() == null:
-			b_parent.add_child(b)
-			b_parent.move_child(b, mini(b_at, b_parent.get_child_count() - 1))
-			b.owner = model
-			if b.has_meta("mesh_mirror"):
-				ed._make_ghosts(b)
-		ed._fill_parts()
-		ed.select_part(a)
-	ed._do(MeshBool.LABEL[op], do_it, undo_it, [piece, b] if piece else [b])
-	var tris := 0
-	for m in meshes:
-		for s in m.get_surface_count():
-			tris += LodKit.tris(m, s)
-	ed._say("%s of %s and %s: done in %.0f ms (%d triangles)%s%s." % [MeshBool.LABEL[op], a.name, b.name, ms, tris,
-		(", the inside piece is " + str(piece.name)) if piece else "", " - live: it follows both solids' curves" if not live.is_empty() else ""])
