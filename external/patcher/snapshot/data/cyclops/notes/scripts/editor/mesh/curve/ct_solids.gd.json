@@ -76,11 +76,11 @@
    "change": "New recipe fields go here and must be read in `solid_of` and keyed in `_solid_key`."
   },
   "func solid_of": {
-   "hash": "b2991f9b8b47",
+   "hash": "46072e0bc43e",
    "role": "Makes the mesh a recipe describes from the curves as they are now - the one entry point for every solid kind.",
-   "how": "Dispatches on `kind`: edges (baked edge nets), bool (two recipes and a mesh boolean), baked, extrude, then revolve, pipe, loft, sweep and fill. Returns null if a curve is gone.",
+   "how": "Dispatches on `kind`: edges (baked edge nets, through the owning part's cache - found by `_holds_spec` when `p` isn't given), baked, extrude, then revolve, pipe, loft, sweep and fill (a fill with per-curve roles is combined first). Returns null if a curve is gone.",
    "why": "Everything that rebuilds solids calls this, so a recipe always gives the same mesh.",
-   "change": "Add a new kind's case here. Booleans load mesh_bool.gd at run time; keep it free of selection state beyond `p`."
+   "change": "Add a new kind's case here and a branch in `_solid_key` if its key needs more than the recipe and curves. Booleans between solids are modifiers (mesh_mods.gd), not recipe kinds."
   },
   "func edge_mesh": {
    "hash": "4f62f35050cc",
@@ -174,25 +174,25 @@
    "change": "ECurveKit uses it too; change both behaviours together. The third value (-1) means no axis curve."
   },
   "func _holds_spec": {
-   "hash": "c6ef8b520765",
-   "role": "Whether a recipe (or either side of a boolean) holds the baked solid with net `net`.",
-   "how": "Recurses into bool sides; matches kind edges and its net id.",
+   "hash": "8ad02f5e0ef5",
+   "role": "Whether a recipe is the baked solid whose edge net is `net`.",
+   "how": "Matches kind `edges` and its net id.",
    "why": "`solid_of` uses it to find the part that owns a baked solid's cache.",
-   "change": "New nesting recipe kinds must recurse here too."
+   "change": "Keep the `net` field name in step with the bake (ct_bake), which writes it."
   },
   "func _solid_key": {
-   "hash": "3d51b0623e6d",
+   "hash": "9c1926d99762",
    "role": "A text key of everything a solid's mesh depends on - same key, no rebuild.",
-   "how": "Booleans combine their sides' keys; baked edge nets use counts and a hash of their curves; others the recipe and curves as JSON.",
-   "why": "`refresh_solids` compares it every change; writing out baked meshes as text cost 120 ms a frame.",
+   "how": "Baked edge nets use their net id, face and vertex counts and a hash of their curves; other recipes the recipe and its curves as JSON.",
+   "why": "`refresh_solids` compares it on every change; writing out baked meshes as text cost 120 ms a frame.",
    "change": "Anything that affects a mesh must be in the key, or edits to it won't show."
   },
   "func refresh_solids": {
-   "hash": "846fa8e3e982",
+   "hash": "4be3e24fc865",
    "role": "Rebuilds every procedural part whose curves or recipe changed.",
-   "how": "For each part with a `curve_solid` recipe (skipping the one being edited), compares `_solid_key`; rebuilds by edge net, ECurveKit or `solid_of`, keeps materials and stores the new key.",
+   "how": "For each part with a `curve_solid` recipe (skipping the one being edited), compares `_solid_key`; rebuilds by edge net, ECurveKit or `solid_of`, keeps each surface's material and stores the new key, then refreshes outline, stats and view.",
    "why": "This is what makes solids follow curves live while you drag.",
-   "change": "During a drag `solids_only` limits the check to affected parts - keep that, or big models stall. Called after nearly every curve edit."
+   "change": "During a drag `solids_only` limits the check to the affected parts - keep that, or big models stall. Called after nearly every curve edit."
   },
   "func make_part": {
    "hash": "c35254ebcd57",

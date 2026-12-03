@@ -28,7 +28,10 @@ const SEL_COL := Color(1.0, 0.72, 0.38)
 
 var ed: Control
 var layer: Control                 # (draws over the view)
-var curves: Array = []             # the model's curves (Dictionaries)
+var curves: Array = []:             # the model's curves (Dictionaries)
+	set(v):
+		curves = v
+		_id_index = {}   # (a list swapped in - undo, a bake - may hold other curves at the same count: looked up afresh)
 var sel: Array = []                # selected curve indices, in the order picked
 ## Object mode / Edit mode (Tab - as in Blender): in Object mode clicks pick whole solids; in Edit mode the
 ## edited solids' (ec_parts - instance ids) vertices, edges or faces, by ec_kind (0 / 1 / 2 - keys 1 / 2 / 3;
@@ -79,10 +82,6 @@ func owner_xfs() -> Dictionary:
 
 
 static func _own(spec: Dictionary, xf: Transform3D, out: Dictionary) -> void:
-	if str(spec.get("kind", "")) == "bool":
-		_own(spec.get("a", {}), xf, out)
-		_own(spec.get("b", {}), xf * xf_of(spec.get("b_xf", [])), out)
-		return
 	for id in spec.get("ids", []) + [spec.get("axis", -1)]:
 		if int(id) >= 0 and not out.has(int(id)):
 			out[int(id)] = xf
@@ -687,10 +686,8 @@ func _need(n: int, what: String) -> bool:
 	return true
 
 
-## Every curve id recipe `spec` uses (a live boolean's: both sides').
+## Every curve id recipe `spec` uses.
 static func spec_ids(spec: Dictionary) -> Array:
-	if str(spec.get("kind", "")) == "bool":
-		return spec_ids(spec.get("a", {})) + spec_ids(spec.get("b", {}))
 	var out: Array = (spec.get("ids", []) as Array).duplicate()
 	if int(spec.get("axis", -1)) >= 0:
 		out.append(spec["axis"])
@@ -799,10 +796,6 @@ func _curve_index(id: int) -> int:
 @abstract func edge_solid(p: MeshInstance3D, spec: Dictionary) -> ArrayMesh
 @abstract func _all_items() -> Array
 @abstract func update_ghosts() -> void
-@abstract func _ghost_hit(at: Vector2) -> Dictionary
-@abstract func pick_step(p: MeshInstance3D, step: Array) -> void
-@abstract func _step_to(at: Vector2, stepped: bool) -> void
-@abstract func _step_word(p: MeshInstance3D, step: Array) -> String
 @abstract func _refresh_panel() -> void
 @abstract func _sync_pick_overlay() -> void
 @abstract func _begin_occ(drawing: bool) -> void

@@ -21,8 +21,8 @@
    "change": "Panel ids are those in `panels.order` in `_build`; a retired id is never shown nor switchable."
   },
   "var panels": {
-   "hash": "9856d10ee931",
-   "role": "The helpers and state behind the screen: panel frames, the code index, materials, the last build's timings, the modelling host, the recipe and Steps tab, the debugger's file, start-up focus, widgets, and the build loop's bookkeeping (`_task`, `_out`, `_want`, `_due`, `_trace`, `_pending_jump`...).",
+   "hash": "d12dfd61be2d",
+   "role": "The helpers and state behind the screen: panel frames, the code index, materials, the last build's timings, the modelling host, the recipe, the Modifiers tab's two parts (`mods_panel` - the solid's stack, `steps_panel` - the recipe steps), the debugger's file, start-up focus, widgets, and the build loop's bookkeeping (`_task`, `_out`, `_want`, `_due`, `_trace`, `_pending_jump`...).",
    "change": "Worker task ids (`_task`, `_index_task`, `_find_task`) must be -1 when idle and waited for in `live_settle` / `_exit_tree`. `start_model` is static so it survives the scene change that opens Morpheas."
   },
   "func _ready": {
@@ -101,11 +101,11 @@
    "change": "Only `_keep_clear_of_fps` should resize it."
   },
   "func _build_middle": {
-   "hash": "78e87cdde759",
+   "hash": "ebfbeb8aae54",
    "role": "Builds the panels: assets over tools on the left, viewport over the dock in the middle, code on the right; and the viewport's toolbar (seed, empire, knobs, ground, bones, make editable).",
-   "how": "Makes ECurves (`model.make`), moves its toolbar, browser and side panel into Morpheas's frames, attaches MorpheasView, the inspector, materials and the Tools tabs (Modelling, Inspector, Steps, Materials).",
+   "how": "Makes ECurves (`model.make`), moves its toolbar, browser and side panel into Morpheas's frames, attaches MorpheasView, the inspector, materials and the Tools tabs: Modelling, Inspector, Modifiers (`_modifiers_tab`) and Materials.",
    "why": "One viewport serves both a generator's build and the ECurve model, so ECurves must be built in place before its parts are borrowed.",
-   "change": "Order matters: `box` joins the tree before `model.make`. New Tools tabs need an icon in the tab icon list and a tooltip."
+   "change": "Order matters: `box` joins the tree before `model.make`, and `model.ed.mods` exists before `mods_panel.setup`. New Tools tabs need an icon in the tab icon list and a tooltip."
   },
   "func _show_params": {
    "hash": "ee5f1b11fbfc",
@@ -206,11 +206,11 @@
    "change": "Pass 0 for immediate builds (picking an asset), `DEBOUNCE` for typing."
   },
   "func _process": {
-   "hash": "9e99f7ac152a",
+   "hash": "5b8a7a4f4974",
    "role": "Morpheas's heartbeat: finishes worker tasks, starts due builds, polls the debugger, materials, model and recipe, routes output, refreshes stats.",
    "how": "Checks each task with `is_task_completed` before waiting (so it never blocks), then hands results on; stats and the Steps panel twice a second.",
    "why": "All background work lands here, a piece a frame, so the editor never freezes.",
-   "change": "New polled work goes here; pace it by time, not frames. `_heal` and the Cyclops button keep a hot-reloaded Morpheas whole."
+   "change": "New polled work goes here; pace it by time, not frames. `_heal` runs while the recipe, the steps or the modifiers panel is missing; the Cyclops button heals too."
   },
   "func _start_build": {
    "hash": "13e14595af38",
@@ -595,12 +595,26 @@
    "why": "Order matters: `select` resets params, so they are merged after.",
    "change": "Keep in step with `live_state`."
   },
+  "func _mods_tip": {
+   "hash": "0766350e9e22",
+   "role": "The Modifiers tab's tooltip, in one place.",
+   "how": "Builds it with `EditorIcons.tip`.",
+   "why": "Both the first build and `_heal` set it; one text keeps them the same.",
+   "change": "Reword the tab's help here."
+  },
+  "func _modifiers_tab": {
+   "hash": "d019fae4c02c",
+   "role": "Builds the Modifiers tab: the selected solid's modifier stack (ModifiersPanel) in a scroll area, and the asset's recipe steps (MorpheasSteps) under it.",
+   "how": "A VBox: the scroll with the panel set up on the mesh editor, a RECIPE STEPS heading, then the steps panel; sets `mods_panel` and `steps_panel`.",
+   "why": "Shared by `_build_middle` and `_heal`, so a hot-reloaded Morpheas gets the very same tab.",
+   "change": "Needs `model.ed.mods` to exist before it runs. The test looks for the names Modifiers, ModifierStack and Steps."
+  },
   "func _heal": {
-   "hash": "642ba8110373",
-   "role": "Repairs a Morpheas made by older code after a hot reload: its recipe and the Steps tab.",
-   "how": "Creates what's missing.",
-   "why": "Hot reload keeps old instances; new members would otherwise be null.",
-   "change": "Add any newly required member here."
+   "hash": "a1a328d76ab0",
+   "role": "Repairs a Morpheas made by older code after a hot reload: its recipe and the Modifiers tab (with the recipe steps in it).",
+   "how": "Makes the recipe if missing; without a Modifiers tab it takes away an old Steps tab, gives the mesh editor its `MeshMods` if it has none, and puts `_modifiers_tab` in third place with its icon and tooltip.",
+   "why": "Hot reload keeps old instances; new members would otherwise be null and the new tab never appear.",
+   "change": "Add any newly required member here, and keep the tab's look in step with `_build_middle`."
   },
   "func _ed_model": {
    "hash": "ed0e213a420e",

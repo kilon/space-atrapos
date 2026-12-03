@@ -43,7 +43,7 @@ data/docs/*.md (F1).
   the order and each file's theme in their headers, methods called below where they're defined declared @abstract in the
   chain's base; the tests: tests/test_curve_*.gd over tests/curve_case.gd): every model an ECurve
   object of solids made of faces, edges and vertices - a Blender-like workflow: Object mode (solids whole) / Edit mode (Tab:
-  vertex / edge / face select 1-2-3, CurveTools.ec_edit), no editing of loose triangles; the rules for any topology it builds: quads with a uniform layout, following the flow and shape of the edges - and the animation editor; EditTarget - where they save: the game or a mod),
+  vertex / edge / face select 1-2-3, CurveTools.ec_edit), no editing of loose triangles; booleans and mirrors are modifiers on a part's stack, Blender-like - mesh/mesh_mods.gd (MeshMods: evaluated on a worker, the result a stand-in, the part's own mesh its base; saved as the result + a `<file>.mods.scn` sidecar) and mesh/modifiers_panel.gd (the Modifiers tool tab); the rules for any topology it builds: quads with a uniform layout, following the flow and shape of the edges - and the animation editor; EditTarget - where they save: the game or a mod),
   Cyclops (scripts/editor/cyclops/: the eye in Morpheas and Proteas - Cyclops.of / switch host it over any MorpheasCode; a lesson a file, CyCode reads it,
   CyBlocks cuts it into blocks (pages: role / how / why / change), CyCalls indexes who calls what across the game, CyMap
   draws the clickable, animated maps (architecture, flow, links), a panel over the code; the file locked, Your code built as a

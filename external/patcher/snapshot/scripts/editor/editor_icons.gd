@@ -484,7 +484,7 @@ const MESH_ICONS := ["m_move", "m_rotate", "m_scale", "m_extrude", "m_subdivide"
 	"m_mirror_apply", "m_sym_x", "m_sym_y", "m_sym_z", "m_symmetrize", "m_symmetrize_back", "m_prop", "m_falloff",
 	"m_connected", "m_vertex", "m_edge", "m_face", "m_object", "m_edit", "m_frame", "m_frame_all", "m_front",
 	"m_side", "m_top", "m_ortho", "m_sel_all", "m_sel_none", "m_sel_invert", "m_icons", "m_list", "m_tpose", "m_weapons", "m_gizmo", "m_panel_left", "m_panel_right", "m_pane_assets", "m_pane_tools", "m_pane_preview", "m_pane_dock", "m_pane_code", "m_maximize", "m_minimize", "m_restore", "m_move_smart", "m_move_persp", "m_sel_material", "m_spherize", "m_curve", "m_flatten", "m_ref_image", "m_revert",
-	"m_union", "m_difference", "m_intersect", "m_slice", "m_shapes", "m_to_mesh", "m_to_ecurve", "m_shape_save", "m_shape_add",
+	"m_union", "m_difference", "m_intersect", "m_slice", "m_modifiers", "m_shapes", "m_to_mesh", "m_to_ecurve", "m_shape_save", "m_shape_add",
 	"m_knife", "m_ngons", "m_auto_select", "m_dissolve", "m_symmetrize_topo", "m_bind_auto", "m_bind_bone", "m_bone_parts",
 	"m_materials", "m_mat_new", "m_mat_duplicate", "m_mat_rename", "m_mat_delete", "m_mat_assign",
 	"m_duplicate_mesh", "m_merge_dist", "m_auto_merge", "m_inset", "m_fillet", "m_loop_cut", "m_sel_loop", "m_sel_ring"]
@@ -803,6 +803,9 @@ static func _mesh_icon(name: String) -> Array:
 			return [_f([[2, 12], [10, 7], [18, 12], [10, 17]], Color(BLUE, 0.55)), _l([[2, 12], [10, 7], [18, 12], [10, 17], [2, 12]], 1.2, W)]
 		"m_torus":
 			return [_ring(Vector2(10, 10), 6.0, 3.6, Color(BLUE, 0.7)), _ring(Vector2(10, 10), 8.0, 1.0, W), _ring(Vector2(10, 10), 4.0, 1.0, W)]
+		"m_modifiers":   # (a wrench over a stack: the modifier stack)
+			return [_f([[2, 15], [11, 15], [11, 18], [2, 18]], Color(BLUE, 0.45)), _f([[2, 10.5], [8, 10.5], [8, 13.5], [2, 13.5]], Color(BLUE, 0.7)),
+				_l([[7, 16], [14, 9]], 3.0, W), _ring(Vector2(15, 6.5), 3.6, 2.4, GOLD), _c(Vector2(17.2, 4.3), 1.7, INK)]
 		"m_mirror_x", "m_mirror_y", "m_mirror_z":
 			var a := ["m_mirror_x", "m_mirror_y", "m_mirror_z"].find(name)
 			var tri: Array = [[[8, 4], [8, 16], [2, 10]], [[4, 8], [16, 8], [10, 2]], [[8.5, 8.5], [3, 9], [8, 3]]][a]

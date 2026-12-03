@@ -240,3 +240,22 @@ static func _top_face(fs: Dictionary) -> int:
 		if v[t[ti * 3]].y > 0.999 and v[t[ti * 3 + 1]].y > 0.999 and v[t[ti * 3 + 2]].y > 0.999:
 			return (fs["face"] as PackedInt32Array)[ti]
 	return -1
+
+
+
+
+## (bakes of cut shapes) Solid `cutter` cut out of `target` - a Boolean modifier (Difference) on it, worked out - and
+## that result made `target`'s own mesh, the modifier and the cutter gone: what a live cut step used to hand the bake
+## (the bake reads a solid's own mesh; a modifier stays a modifier). Baked right after - its recipe would make it
+## again. False: the cut didn't work out.
+func _cut_into(ed: Control, ct: Node, target: MeshInstance3D, cutter: MeshInstance3D) -> bool:
+	if not ed.boolean("difference", target, cutter, true):
+		return false
+	var r := ed.mods.result_of(target) as ArrayMesh
+	if r == null or r == target.mesh:
+		return false
+	ed.mods.remove(target, 0)
+	ed.select_part(cutter)
+	ed.delete_part()
+	target.mesh = CT.auto_smooth(r)
+	return true

@@ -1,6 +1,6 @@
 {
  "file": {
-  "role": "The bake of the ECurves editor (Morpheas's modelling): turns a solid made from curves - an extrusion, a boolean of several - into one ECurve object whose own edges are curves, and keeps that object's mesh following those curves as you drag them. Part 4 of the CurveTools chain (ct_base < ... < ct_bake < ct_pick ...); the heavy geometry lives in EdgeNet (edge_net.gd).",
+  "role": "The bake of the ECurves editor (Morpheas's modelling): turns a solid made from curves (with any solids touching it) into one ECurve object whose own edges are curves, and keeps that object's mesh following those curves as you drag them. Part 4 of the CurveTools chain (ct_base < ... < ct_bake < ct_pick ...); the heavy geometry lives in EdgeNet (edge_net.gd).",
   "principles": "- A baked solid's recipe (`curve_solid` meta, kind \"edges\") holds its mesh, its edge points (`fv`: vertex, chain, place along the curve) and its curves as baked (`c0`); every edit bends the mesh from that bake (`orig`), never from the last edit, so errors don't pile up.\n- Dragging never freezes the view: weights, solver set-up and each drag frame run on WorkerThreadPool; the main thread shows the last finished frame and returns null while one is pending.\n- Letting go settles: the mesh is solved fully, untangled and re-evened (EdgeNet.settle) on a worker, then applied as one undo step.\n- Per-solid caches live in `_edge_bases()` keyed by the recipe's `net` id; anything that changes the triangles must drop `bw`, `cg`, `r_last`.",
   "change": "- Mesh density is the `sqrt(area / 380)` edge length used in `bake_edges`, `_edge_mesh` and `_settle_compute` - change all three together.\n- Any new worker job must be waited for (`_drag_job_take`, `_orphans`) and flag `edge_jobs` so curve_tools.gd's `_process` redraws when it lands.\n- Keep the one-time fix-up flags (`tied`, `qcaps`, `sealed`, `paired`, `oriented`) in step with `_orig_view` and `_settle_apply`.\n- Test with tests/test_curve_bake.gd and the other tests/test_curve_*.gd; try it live in Morpheas (F6), dragging an edge of a big baked solid to check the frame rate."
  },
@@ -49,9 +49,9 @@
    "change": "Point it elsewhere to change what Bake does everywhere; tests call it via curve_case.gd."
   },
   "func bake_solid_pieces": {
-   "hash": "a46ea967123a",
-   "role": "The older bake: an extrusion and its tools worked out into bottom/top curve pairs per piece (body, holes, recesses). Nothing calls it now.",
-   "how": "Asks `bake_plan` for the pieces, removes the curves that only the baked solid used, makes a bottom and top curve per piece, wraps any tools left live back as boolean steps, and records one undo step via `_bake_set`.",
+   "hash": "9fdde79e1307",
+   "role": "The older bake: an extrusion, and any solid touching it, worked out into bottom/top curve pairs per piece (body, holes, recesses). Nothing calls it now.",
+   "how": "Lists every other solid with its place relative to this one, asks `bake_plan` for the pieces, removes the curves only the baked solid used, makes a bottom and top curve per piece and records one undo step via `_bake_set` (the new recipe dropped from the `after` snapshot so `_bake_set` gives it).",
    "why": "Kept as the route to `bake_plan` and its helpers; the current bake (`bake_edges`) works on the mesh instead.",
    "change": "Unused - if reviving it, check `bake_plan` still matches how recipes are made in ct_solids.gd."
   },
@@ -63,10 +63,10 @@
    "change": "Keep it in step with `bake_edges`'s own checks, or the button will be live but fail."
   },
   "func bake_edges": {
-   "hash": "774f9716cbaf",
+   "hash": "dc680c189050",
    "role": "The bake: the solid as it looks, plus every solid touching it, made into one ECurve object whose edges are curves you can reshape.",
-   "how": "Unions in touching solids (MeshBool), traces the mesh's sharp edges into chains and fits a curve to each, then remeshes evenly - quad rows (`quad_mesh`) or, failing that, `remesh` + `grid_any` - and records which vertices sit where on which curve (`fv`). Old curves and merged parts go; one undo step.",
-   "why": "The resulting recipe is what `_edge_mesh` bends on every drag, so its edge points must lie exactly on the curves. Merged parts are removed, not deleted, so undo can put them back.",
+   "how": "Unions in touching solids (MeshBool), traces the mesh's sharp edges into chains and fits a curve to each, then remeshes evenly - quad rows (`quad_mesh`) or, failing that, `remesh` + `grid_any` - and records which vertices sit where on which curve (`fv`). Old curves and merged parts go; one undo step. The part's own mesh is used, so its modifiers stay modifiers.",
+   "why": "The resulting recipe is what `_edge_mesh` bends on every drag, so its edge points must lie exactly on the curves. The solid's own entry is erased from the `after` snapshot, else a re-bake's old recipe would be put back over the new one; merged parts are removed, not deleted, so undo can restore them.",
    "change": "`guides`/`only_guides` let primitives (ct_pick.gd) supply their own edges. Target density is `sqrt(area / 380)`; a quad-gridded result sets `dense` 3 and queues the full layout (`remesh_after`)."
   },
   "func edge_solid": {
@@ -250,11 +250,11 @@
    "change": "Any new thing a bake changes must be put back here too, in both directions."
   },
   "func bake_plan": {
-   "hash": "6e0dca313c55",
-   "role": "Works out what the older bake makes from an extrusion recipe and its boolean tools: the pieces, the tools left live, the curves that go.",
-   "how": "Unwinds the boolean chain, turns the base and each tool into prisms along the axis (`_bake_tree`), skips tools that don't touch or aren't along the axis, joins in touching solids, then reads off features (`_bake_features`) or else one set of curves per level.",
+   "hash": "ba2fe46d7100",
+   "role": "Works out what the older bake makes from an extrusion recipe and the solids touching it: the pieces, the solids merged in, the curves that go.",
+   "how": "Turns the base into prisms along its axis (`_bake_leaf`), repeatedly joins in each extra solid that is an extrusion along the same axis and touches it (`_bake_tree`, `_bake_touch`), then reads off features (`_bake_features`) or else one set of curves per level.",
    "why": "Gives a clean, editable result - a circle stays a circle - instead of a traced mesh. Only `bake_solid_pieces` uses it now.",
-   "change": "Works only for closed curves extruded along one axis; anything else returns an error or stays live."
+   "change": "Works only for closed curves extruded along one axis; anything else returns an error or is left out of the merge."
   },
   "func _bake_features": {
    "hash": "3e9bad3d6753",
@@ -285,10 +285,10 @@
    "change": "Shares its logic with `_bake_curves`; change both together."
   },
   "func _bake_tree": {
-   "hash": "9abf4069016b",
-   "role": "Turns a recipe into the bake's tree of prisms, placed by a transform.",
-   "how": "Recurses through boolean steps, combining their transforms; leaves go to `_bake_leaf`. Null if any part isn't an extrusion along the axis.",
-   "why": "A null tells `bake_plan` to leave that tool live.",
+   "hash": "21f9595dd627",
+   "role": "Turns a recipe into the bake's prisms, placed by a transform.",
+   "how": "Accepts only unbaked extrusions (kind `extrude` or `baked` without `pieces`) and hands them to `_bake_leaf`; anything else gives null.",
+   "why": "A null tells `bake_plan` that solid can't join the bake.",
    "change": "Add a recipe kind here only if it can be described as prisms along one axis."
   },
   "func _bake_leaf": {
@@ -307,9 +307,9 @@
   },
   "func _bake_touch": {
    "hash": "91630149b261",
-   "role": "Whether a tool touches a solid at all.",
+   "role": "Whether another solid touches the one being baked at all.",
    "how": "Tests cross-sections at every start/end height and between them, growing one side by a hair and checking polygon overlap.",
-   "why": "A tool that doesn't touch is left as a live step instead of being baked in.",
+   "why": "A solid that doesn't touch isn't merged into the bake.",
    "change": "Tolerance is 1e-4; models in very small units may need it scaled."
   },
   "func _bake_curves": {

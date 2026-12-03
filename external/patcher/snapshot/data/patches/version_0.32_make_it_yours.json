@@ -3,7 +3,7 @@
  "id": "0.32",
  "title": "Make it yours",
  "date": "2026-11-24",
- "summary": "Version 0.32 puts the game's own tools in your hands: everything in it can be changed - while it runs, in Talos, or in mods of your own - and the changes are shared as easily as they are made. Patch 0023 opened the whole game to change: mods that replace or merge into any of its files and a Mod Editor to make them; a full mesh editor in Talos (edit mode, 120 editable shapes, booleans, a knife, loop cuts, curve deform, materials, saves kept as overrides with variants, parts bound to a character's skeleton); an animation editor; particle effects as data with an Effects editor; and the Live Editor (F10), which edits anything in the world while the game runs. It also moved Patch Notes to the title screen, put a tooltip on every control, smoothed turning and animation, slung the rifle on the back and started the browser build in 6-7 seconds. Then curve modeling (patch 0024). Then ECurves (patch 0025): every model an ECurve object, fast enough for a whole character. Then quads along the edges (patch 0026): bakes in quads that follow their edges, and settings that fit. Then joined solids (patch 0027). Then clean topology (patch 0028). Then living worlds (patch 0029). Then turning worlds (patch 0030). Then pilots and the law (patch 0031). Then Morpheas and finer worlds (patch 0032): levels of detail in unseen steps, and every look the game makes live-coded in Talos. Then Morpheas, condensed (patch 0033): small icons on rows the panels already have, the room to the work. Then ECurves in Morpheas (patch 0034): one editor for code and modelling, assets as recipes. Then everything is ECurves (patch 0035). Then back to procedural (patch 0036). Then ships you can board (patch 0037). Then mesh objects (patch 0038): plain meshes with an Edit mode of their own, a knife that shows its cut, interiors walked through as you edit them. Then soft edges (patch 0039): one knife for both kinds of object, lofts made of edges, grids of quads along the edges, soft unless made sharp. Then Cyclops (patch 0040): the code explained a block at a time - what it's for, how, why, how to change it - in pictures you can click. Then notes for every script (patch 0041).",
+ "summary": "Version 0.32 puts the game's own tools in your hands: everything in it can be changed - while it runs, in Talos, or in mods of your own - and the changes are shared as easily as they are made. Patch 0023 opened the whole game to change: mods that replace or merge into any of its files and a Mod Editor to make them; a full mesh editor in Talos (edit mode, 120 editable shapes, booleans, a knife, loop cuts, curve deform, materials, saves kept as overrides with variants, parts bound to a character's skeleton); an animation editor; particle effects as data with an Effects editor; and the Live Editor (F10), which edits anything in the world while the game runs. It also moved Patch Notes to the title screen, put a tooltip on every control, smoothed turning and animation, slung the rifle on the back and started the browser build in 6-7 seconds. Then curve modeling (patch 0024). Then ECurves (patch 0025): every model an ECurve object, fast enough for a whole character. Then quads along the edges (patch 0026): bakes in quads that follow their edges, and settings that fit. Then joined solids (patch 0027). Then clean topology (patch 0028). Then living worlds (patch 0029). Then turning worlds (patch 0030). Then pilots and the law (patch 0031). Then Morpheas and finer worlds (patch 0032): levels of detail in unseen steps, and every look the game makes live-coded in Talos. Then Morpheas, condensed (patch 0033): small icons on rows the panels already have, the room to the work. Then ECurves in Morpheas (patch 0034): one editor for code and modelling, assets as recipes. Then everything is ECurves (patch 0035). Then back to procedural (patch 0036). Then ships you can board (patch 0037). Then mesh objects (patch 0038): plain meshes with an Edit mode of their own, a knife that shows its cut, interiors walked through as you edit them. Then soft edges (patch 0039): one knife for both kinds of object, lofts made of edges, grids of quads along the edges, soft unless made sharp. Then Cyclops (patch 0040): the code explained a block at a time - what it's for, how, why, how to change it - in pictures you can click. Then notes for every script (patch 0041): Cyclops explains all 352 of the game's scripts. Then booleans as modifiers (patch 0042).",
  "patches": [
   "0023",
   "0024",
@@ -23,7 +23,8 @@
   "0038",
   "0039",
   "0040",
-  "0041"
+  "0041",
+  "0042"
  ],
  "steps": [
   {
@@ -2227,7 +2228,157 @@
   {
    "patch": "0041",
    "title": "Patch 0041 - Notes for every script",
-   "text": "Cyclops now explains every script in the game: notes were written for the 224 scripts that had none, so all 352 scripts Proteas lists - the 3D world, the editors, the menus and HUD, the simulation and the engine-level services - open in Cyclops with the file's role, principles and how to change it, then each block's role, how it works, why it matters and how to change it safely (3,657 new blocks, 8,871 in all). Code left over from the 2D game with no caller is named as such.",
+   "text": "Cyclops's notes reach every script: the 224 that had none were written, so all 352 of the game's scripts - world, editors, menus, simulation, core services - open with the file's role and principles and each block's role, how, why and change (8,871 blocks). 2D leftovers with no caller are named as such.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "EVERY SCRIPT EXPLAINED",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      260,
+      100
+     ],
+     "stroke": "cyan",
+     "label": "before:\n128 scripts",
+     "size": 20,
+     "delay": 0.2
+    },
+    {
+     "t": "arrow",
+     "from": [
+      300,
+      160
+     ],
+     "to": [
+      380,
+      160
+     ],
+     "color": "gold",
+     "delay": 0.4
+    },
+    {
+     "t": "box",
+     "rect": [
+      380,
+      110,
+      240,
+      100
+     ],
+     "stroke": "gold",
+     "label": "+224 scripts",
+     "size": 20,
+     "delay": 0.5,
+     "pulse": true
+    },
+    {
+     "t": "arrow",
+     "from": [
+      620,
+      160
+     ],
+     "to": [
+      700,
+      160
+     ],
+     "color": "gold",
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      700,
+      110,
+      260,
+      100
+     ],
+     "stroke": "green",
+     "label": "all 352 scripts\n8,871 blocks",
+     "size": 20,
+     "delay": 0.8
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      300,
+      170,
+      90
+     ],
+     "stroke": "purple",
+     "label": "world",
+     "size": 18,
+     "delay": 1.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      230,
+      300,
+      170,
+      90
+     ],
+     "stroke": "purple",
+     "label": "editor",
+     "size": 18,
+     "delay": 1.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      420,
+      300,
+      170,
+      90
+     ],
+     "stroke": "purple",
+     "label": "ui",
+     "size": 18,
+     "delay": 1.2
+    },
+    {
+     "t": "box",
+     "rect": [
+      610,
+      300,
+      170,
+      90
+     ],
+     "stroke": "purple",
+     "label": "sim",
+     "size": 18,
+     "delay": 1.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      800,
+      300,
+      160,
+      90
+     ],
+     "stroke": "purple",
+     "label": "core",
+     "size": 18,
+     "delay": 1.4
+    }
+   ]
+  },
+  {
+   "patch": "0042",
+   "title": "Patch 0042 - Booleans as modifiers",
+   "text": "Booleans in Morpheas now work through modifier stacks: every solid, mesh object or ECurve object, keeps its own mesh as its base and carries a stack of modifiers worked out in order on top of it - Boolean (Union, Difference or Intersection with another solid, its operand, hidden while it's used) and Mirror (axes, clipping, merge distance). The results follow live as you edit the base or the operand, worked out on a worker.",
    "diagram": [
     {
      "t": "box",
@@ -2237,7 +2388,7 @@
       600,
       80
      ],
-     "label": "PATCH 0041\nNotes for every script",
+     "label": "PATCH 0042\nBooleans as modifiers",
      "size": 18,
      "stroke": "gold"
     },
@@ -2247,7 +2398,7 @@
       210,
       200
      ],
-     "text": "Every script explained",
+     "text": "A modifier stack on every solid",
      "color": "cyan",
      "size": 15,
      "delay": 0.3
@@ -2258,10 +2409,43 @@
       500,
       200
      ],
-     "text": "Across the game's layers",
+     "text": "Union, Difference, Intersection",
      "color": "green",
      "size": 15,
      "delay": 0.44999999999999996
+    },
+    {
+     "t": "badge",
+     "at": [
+      790,
+      200
+     ],
+     "text": "Cards like a modeller's",
+     "color": "purple",
+     "size": 15,
+     "delay": 0.6
+    },
+    {
+     "t": "badge",
+     "at": [
+      210,
+      290
+     ],
+     "text": "The old ways removed",
+     "color": "gold",
+     "size": 15,
+     "delay": 0.75
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      290
+     ],
+     "text": "Saved with the model",
+     "color": "red",
+     "size": 15,
+     "delay": 0.8999999999999999
     }
    ]
   }

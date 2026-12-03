@@ -183,9 +183,9 @@
    "change": "Pass the section name from data/docs; the tooltip text changes with `file`."
   },
   "const MESH_ICONS": {
-   "hash": "a6d2314a2e9a",
-   "role": "The mesh / ECurves editor's icon names (right-click menu, modes, views, booleans), plus axis colours `AX` and the dark `INK`.",
-   "change": "Add a new mesh tool's icon name here and draw it in `_mesh_icon`; `NAMES` includes this list so it is warmed."
+   "hash": "678b1f06b8d3",
+   "role": "The mesh / ECurves editor's icon names (right-click menu, modes, views, the Boolean operations, the modifier stack's `m_modifiers`), plus axis colours `AX` and the dark `INK`.",
+   "change": "Add a new mesh tool's icon name here and draw it in `_mesh_icon`; `NAMES` includes this list so it is warmed. Removing a name others still ask for leaves a blank icon."
   },
   "func _ball": {
    "hash": "8b679d13467b",
@@ -237,11 +237,11 @@
    "change": "`scale` lets it shrink inside icons that add a badge."
   },
   "func _mesh_icon": {
-   "hash": "d5d99050bdb5",
-   "role": "The recipes of the mesh / ECurves editor's icons (`m_` names).",
-   "how": "One match like `layers_of`, using the cube, arrow, venn and ball helpers; booleans are computed with Geometry2D.",
+   "hash": "125b950c0913",
+   "role": "The recipes of the mesh / ECurves editor's icons (`m_` names): tools, views, panels, the Boolean operations and the modifier stack.",
+   "how": "One match like `layers_of`, using the cube, arrow, venn and ball helpers; the Union / Difference / Intersect icons are the venn discs combined with Geometry2D.",
    "why": "Keeps the modelling icons together and out of the big general match.",
-   "change": "Add a case and the name to `MESH_ICONS`. Unknown names return []."
+   "change": "Add a case and the name to `MESH_ICONS`. Unknown names return []. The Modifiers panel picks its card icons by these names (MeshMods.type_icon)."
   },
   "func tipped": {
    "hash": "94c9c9a2a61c",

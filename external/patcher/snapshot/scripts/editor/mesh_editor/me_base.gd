@@ -67,7 +67,6 @@ var _falloff: OptionButton
 var _radius: SpinBox
 var _connected: Button
 var _sym_btns: Array = []
-var _mirror := {}
 var _mat := {}
 var _save_btn: Button
 var _edit_box: Control
@@ -100,6 +99,7 @@ var sel_parts: Array = []
 var _menu_prev: MeshInstance3D
 ## The shape library, its browser and panel, the booleans (mesh/shape_tools.gd).
 var shape_tools: ShapeTools
+var mods: MeshMods   # (the solids' modifier stacks: booleans, mirrors - mesh_mods.gd; Morpheas's Modifiers tab)
 var mat_tools: MaterialTools
 ## Duplicate, merge by distance, inset, loop cut, select loop / ring (mesh/mesh_ops.gd).
 var mesh_ops: MeshOps
@@ -158,8 +158,8 @@ func _compact(b: Button) -> Button:
 
 ## The side panel's sections in order: the mesh's and Curve modeling's on one page (no tabs), each shown
 ## only when it's about what's selected (update_side_panel).
-const SIDE_ORDER := ["EDIT MESH", "OVERVIEW", "SOLID", "RECIPE", "EDGES", "SKETCH", "SOLIDS FROM EDGES", "BOOLEAN", "SHAPE",
-	"MIRROR MODIFIER", "MATERIAL", "REFERENCE IMAGES"]
+const SIDE_ORDER := ["EDIT MESH", "OVERVIEW", "SOLID", "RECIPE", "EDGES", "SKETCH", "SOLIDS FROM EDGES", "SHAPE",
+	"MATERIAL", "REFERENCE IMAGES"]
 
 
 ## A section heading's text ("" - not one): a heading label, or a box that starts with one.

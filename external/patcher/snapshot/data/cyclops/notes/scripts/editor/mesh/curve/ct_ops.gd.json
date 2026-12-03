@@ -1,7 +1,7 @@
 {
  "file": {
-  "role": "The things you do to curves and solids in the ECurves editor: symmetry and mirroring, curve edits (delete, duplicate, join, offset, booleans, simplify, bridge), the keyboard, and the interactive operations that follow the mouse (move / turn / scale, extrude, offset, fillet, revolve, pipe) plus live cuts and joins between solids. Part 7 of the CurveTools chain; the mesh editor passes keys to `key`, the right-click menu (ct_view.gd) and the tab (ct_panel.gd) call the rest.",
-  "principles": "- Every change is one undo step: take `_state()` before, then `_changed` (or `ed._do` with do/undo lambdas for scene changes).\n- An interactive operation lives in the `op` dictionary: it starts from a copy of the curves (`orig`), each mouse move rebuilds the preview from that copy, Enter / click commits, Esc restores.\n- Curves are kept in their owner's space; `cx(c, owner_xfs())` places them in the model, and `baked` gives a placed copy - so moved solids carry their curves.\n- Solids made from curves follow them: editing a curve re-makes them; booleans between solids are live recipes (`kind: bool`).",
+  "role": "The things you do to curves and solids in the ECurves editor: symmetry and mirroring, curve edits (delete, duplicate, join, offset, 2D booleans of curves, simplify, bridge), the keyboard, and the interactive operations that follow the mouse (move / turn / scale, extrude, offset, fillet, revolve, pipe). Part 7 of the CurveTools chain; the mesh editor passes keys to `key`, the right-click menu (ct_view.gd) and the tab (ct_panel.gd) call the rest.",
+  "principles": "- Every change is one undo step: take `_state()` before, then `_changed` (or `ed._do` with do/undo lambdas for scene changes).\n- An interactive operation lives in the `op` dictionary: it starts from a copy of the curves (`orig`), each mouse move rebuilds the preview from that copy, Enter / click commits, Esc restores.\n- Curves are kept in their owner's space; `cx(c, owner_xfs())` places them in the model, and `baked` gives a placed copy - so moved solids carry their curves.\n- Solids made from curves follow them: editing a curve re-makes them. Booleans between solids are not done here - they are modifiers (mesh_mods.gd).",
   "change": "- A new curve operation: a function that takes `_state()`, changes `curves` / `sel`, and calls `_changed(\"Name\", before)`; then add it to the menu in ct_view.gd.\n- A new interactive one: a `begin_*` calling `_begin_op`, and cases in `_op_update`, `_op_hint`, `_op_motion` (if not distance-based) and `confirm_op`.\n- Keys live in `key` and `_sel_keys`; check the mesh editor's keys (me_input.gd) don't clash.\n- Tests: tests/test_curve_editing.gd, test_curve_solids.gd, test_curve_ecurve.gd, test_curve_overview.gd."
  },
  "blocks": {
@@ -69,7 +69,7 @@
    "change": "Called from ct_view.gd's drawing. Text uses `Settings.MIN_FONT`; keep it at 14 px or more."
   },
   "func key": {
-   "hash": "d978d46f95d4",
+   "hash": "6e62166d75ec",
    "role": "The keyboard for curve modelling: the knife, axis locks while dragging, typed numbers and keys during an operation, sketch tools' keys, and tool shortcuts.",
    "how": "Checks states in priority order - knife, drag, running operation, sketch tool, Ctrl+J, then the tool keys (only with the Curve tab showing) - and falls back to `_sel_keys`. Returns true when the key was taken.",
    "why": "The mesh editor asks it first (me_input.gd), so priority order avoids clashes with mesh keys.",
@@ -243,99 +243,10 @@
    "why": "Curves stay in their own space, so a placed solid still turns where it shows.",
    "change": "New per-curve geometric data must be transformed here too."
   },
-  "func _neg_target": {
-   "hash": "6ff95d83ceeb",
-   "role": "For a negative extrusion, finds the solid it will cut.",
-   "how": "The solid its middle is inside, else the one its box overlaps most; stored in `op[\"target\"]`.",
-   "why": "The preview and hint can show which solid will be cut before you commit.",
-   "change": "Uses `part_containing` / `part_overlapping`."
-  },
-  "func part_containing": {
-   "hash": "b8ad883a7ff6",
-   "role": "The visible part a model-space point is inside.",
-   "how": "A box check first, then a ray from the point counting surface crossings: odd means inside.",
-   "why": "Decides what a negative solid cuts or a new role applies to.",
-   "change": "The ray direction is slightly skewed to avoid hitting edges exactly; open meshes can give wrong answers."
-  },
-  "func part_overlapping": {
-   "hash": "c64a610f60df",
-   "role": "The visible part whose box overlaps a given box most.",
-   "how": "Compares intersection volumes of model-space boxes.",
-   "why": "A fallback when a point isn't clearly inside any part.",
-   "change": "`skip` excludes parts, usually the solid itself."
-  },
-  "func _tri_mesh": {
-   "hash": "94d89949ac7d",
-   "role": "A cached collision TriangleMesh of a part's mesh, for the inside test.",
-   "how": "Keyed by the mesh's instance id in a meta; the cache is cleared past 32.",
-   "why": "Building one is slow; the inside test runs every mouse move during an extrude.",
-   "change": "The cache cap is 32."
-  },
-  "func cut_from": {
-   "hash": "0857bf5cdb34",
-   "role": "Cuts one solid from another as a live boolean.",
-   "how": "Calls the shape tools' difference without keeping the cutter's part.",
-   "why": "The target keeps a recipe \"it minus the cutter\", so either's curves can still be edited.",
-   "change": "Restores `keep_b` afterwards; keep that pattern when calling the boolean."
-  },
-  "const SOLID_ROLES": {
-   "hash": "c6e9c184e5f2",
-   "role": "The roles a solid can have toward the one it's in, in the order of the Role list in the tab: new (positive), cut, join, common.",
-   "change": "The index comes from the OptionButton in ct_panel.gd; add a role in both, in the same order."
-  },
-  "func set_solid_role": {
-   "hash": "3c008bd09e00",
-   "role": "Sets the selected solid's role toward the solid it's in: cut from it, joined to it, or in common.",
-   "how": "Finds the containing (or overlapping) solid and makes a live boolean with that role.",
-   "why": "Booleans as recipes stay editable.",
-   "change": "Connected to the Role list in ct_panel.gd; uses `SOLID_ROLES` by index."
-  },
-  "func _add_role": {
-   "hash": "7f3b2d153736",
-   "role": "The role chosen in the tab's Add row.",
-   "how": "Reads the `add_role` option button's selection.",
-   "why": "Shared by both Add buttons.",
-   "change": "The list order must match the OptionButton's items in ct_panel.gd."
-  },
-  "func _spec_height": {
-   "hash": "6eba13cc008a",
-   "role": "A solid's extrusion height from its recipe, for sizing a new tool added to it.",
-   "how": "Looks through a boolean's first operand to an extrude or baked recipe; else 0.5.",
-   "why": "An added cut should go through the solid, not be a sliver.",
-   "change": "New recipe kinds with a height should be added here."
-  },
-  "func add_tool_curves": {
-   "hash": "85764c2697a0",
-   "role": "Adds the picked curves to the selected solid as a new recipe step: extruded both ways, then cut, joined or in common.",
-   "how": "Collects curves not already in the recipe and wraps the recipe in a `bool` step with an extrude tool placed relative to the solid.",
-   "why": "Builds features into a solid while keeping its history editable.",
-   "change": "Called from the tab; a test in test_curve_overview.gd covers it."
-  },
-  "func add_tool_solid": {
-   "hash": "5276ee26502c",
-   "role": "Adds another selected solid to this one as a boolean step.",
-   "how": "Finds the other selected part and calls the shape tools' boolean with the chosen role.",
-   "why": "Combines two existing solids live.",
-   "change": "Live only when both are made from curves."
-  },
-  "func make_negative": {
-   "hash": "c3920e285908",
-   "role": "Makes the selected solid negative: cut from the solid it's in.",
-   "how": "Finds the containing or overlapping solid and calls `cut_from`.",
-   "why": "A quick way to make holes with a shape.",
-   "change": "Called from the tab's Negative button."
-  },
-  "func make_positive": {
-   "hash": "a56f1e93b150",
-   "role": "Undoes the latest cut as a cut: the solid goes back to before it and the cutter is a solid again.",
-   "how": "Rebuilds both recipe halves, gives the cutter its own part where it was, and records do/undo lambdas.",
-   "why": "Lets the user change their mind without losing the cutter.",
-   "change": "Only handles a top-level `difference` step."
-  },
   "func begin_extrude": {
    "hash": "bc04c1c13927",
    "role": "Starts extruding the selected curves, 0.2 m to begin with.",
-   "how": "Calls `_begin_op(\"extrude\", 0.2)`; N during it toggles negative.",
+   "how": "Checks something is picked, then calls `_begin_op(\"extrude\", 0.2)`.",
    "why": "The mouse then sets the height.",
    "change": "Like the other `begin_*` functions: a new operation also needs a case in `_op_update`, `_op_hint`'s names and `confirm_op`."
   },
@@ -375,11 +286,11 @@
    "change": "The first selected curve defines the plane and centre."
   },
   "func _op_hint": {
-   "hash": "03541cce9704",
+   "hash": "3016210da624",
    "role": "The line of help in the view while an operation runs: its value, its keys, what's typed.",
-   "how": "Formats a message by the operation's kind into `ed.view.hint`.",
+   "how": "Move / turn / scale get their own line with the axis lock; every other kind is formatted from the `names` table into `ed.view.hint`.",
    "why": "The user always sees the exact number and how to finish or cancel.",
-   "change": "A new operation needs its name in the `names` table."
+   "change": "A new operation needs its name in the `names` table, or the lookup fails."
   },
   "func _op_motion": {
    "hash": "48cb13e8fc66",
@@ -389,16 +300,16 @@
    "change": "Called from ct_input.gd on mouse motion. Snap steps are here."
   },
   "func _op_update": {
-   "hash": "b36a9e4f6433",
+   "hash": "15c093e2e0b0",
    "role": "Rebuilds the operation's preview from the starting curves and the current value.",
-   "how": "Restores `orig`, then applies the transform, offsets copies, sets fillet radii, or shows a preview solid.",
+   "how": "Restores `orig`, then applies the transform, previews a face extrude, adds offset copies, sets fillet radii, or shows the solid it would make (`_show_preview`).",
    "why": "Starting from the copy every time avoids accumulating changes.",
-   "change": "Add the new operation's preview here."
+   "change": "Add the new operation's preview here; kinds that change curves call `refresh_solids` so solids follow."
   },
   "func confirm_op": {
-   "hash": "b76c2cdcb83b",
+   "hash": "e71f9e8442fd",
    "role": "Commits the running operation as one undo step.",
-   "how": "Clears the preview and `op`, then records the curve change, applies a face extrude, or makes the part (and cuts it if negative).",
+   "how": "Clears the preview and `op`, then records the curve change, applies a face extrude, or restores the curves and makes the part (`make_part`).",
    "why": "One place where every operation becomes permanent.",
    "change": "Make sure the new operation's result is recorded with `_changed` or `make_part`."
   },
@@ -410,11 +321,11 @@
    "change": "Anything an operation changes outside `curves` / `sel` must be restored here too."
   },
   "func _show_preview": {
-   "hash": "546c2236190a",
-   "role": "Shows the solid an operation would make as a see-through orange part (red when it cuts).",
-   "how": "Makes one preview node on first use and swaps its mesh and colour each update.",
-   "why": "One reused node avoids node churn during mouse moves.",
-   "change": "Colours are set here; the node lives in `_preview`."
+   "hash": "c40288106ab1",
+   "role": "Shows the solid an operation would make as a see-through orange part.",
+   "how": "Makes one preview node in the view's world on first use, then swaps its mesh and placement each update.",
+   "why": "One reused node avoids node churn during mouse moves, and the view's world keeps it out of the saved model.",
+   "change": "The colour is set where the node is made; the node lives in `_preview`, removed by `_clear_preview`."
   },
   "func _clear_preview": {
    "hash": "086d23016f9a",

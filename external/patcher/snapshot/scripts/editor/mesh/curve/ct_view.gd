@@ -32,9 +32,8 @@ func ghost_sig() -> int:
 	return sig
 
 
-## Every solid used inside a recipe (a cut, joined or common one) shown where it is, see-through: red
-## for a cut, green joined, blue common - drawn through the solid, never saved (in the view's world,
-## not the model).
+## The edges with the Cut role inside a solid's step (a hole or a bite in its outline) shown where they cut,
+## see-through red - drawn through the solid, never saved (in the view's world, not the model).
 func update_ghosts() -> void:
 	for n in get_meta("ghost_nodes", []):
 		if is_instance_valid(n):
@@ -44,63 +43,28 @@ func update_ghosts() -> void:
 		for p: MeshInstance3D in ed.parts():
 			var spec: Dictionary = p.get_meta("curve_solid", {})
 			if not spec.is_empty() and p.is_visible_in_tree():
-				_ghost_walk(spec, p.global_transform, nodes, p, [])
+				_ghost_walk(spec, p.global_transform, nodes)
 	set_meta("ghost_nodes", nodes)
 	if ed and ed.view:
 		ed.view.request()
 
 
-func _ghost_walk(spec: Dictionary, xf: Transform3D, nodes: Array, part: MeshInstance3D = null, path := []) -> void:
+func _ghost_walk(spec: Dictionary, xf: Transform3D, nodes: Array) -> void:
 	if str(spec.get("kind", "")) == "baked":
-		return   # (a baked solid is one solid: its curves shape it - no tools, no ghosts)
-	if str(spec.get("kind", "")) != "bool":
-		# (a step's curves with the Cut role: each one made as the step would make it alone - a red ghost)
-		var roles: Dictionary = spec.get("roles", {}) if spec.get("roles") is Dictionary else {}
-		for id in roles:
-			if str(roles[id]) == "cut" and not _all_hidden([id]):
-				var one := spec.duplicate(true)
-				one.erase("roles")
-				one.erase("per")
-				one["ids"] = [int(id)]
-				var per: Dictionary = spec.get("per", {}) if spec.get("per") is Dictionary else {}
-				if per.has(str(id)):
-					one["value"] = float(per[str(id)].get("value", one.get("value", 0.0)))
-					one["both"] = bool(per[str(id)].get("both", one.get("both", false)))
-				_ghost_add(solid_of(one), xf, "difference", nodes)
-		return
-	_ghost_walk(spec.get("a", {}), xf, nodes, part, path + ["a"])
-	var bx := xf * xf_of(spec.get("b_xf", []))
-	var b: Dictionary = spec.get("b", {})
-	if not bool(b.get("ghost_hidden", false)) and not _all_hidden(spec_ids(b)):
-		var picked_step := false
-		if part != null and has_meta("step_pick"):
-			var spk: Array = get_meta("step_pick")
-			picked_step = spk.size() == 2 and spk[0] == part and spk[1] == path + ["b"]
-		_ghost_add(solid_of(b), bx, str(spec.get("op", "difference")) + ("_picked" if picked_step else ""), nodes)
-		if not nodes.is_empty() and part != null:
-			(nodes.back() as Node).set_meta("step", [part, path + ["b"]])   # (clicked in the view: this step picked)
-	_ghost_walk(spec.get("b", {}), bx, nodes, part, path + ["b"])
-
-
-## The tool step whose ghost is under `at` (the nearest, when several): {part, step, world} ({} - none).
-func _ghost_hit(at: Vector2) -> Dictionary:
-	if ed == null or ed.view == null or not ghosts_on():
-		return {}
-	var o: Vector3 = ed.view.cam.project_ray_origin(at)
-	var dir: Vector3 = ed.view.cam.project_ray_normal(at)
-	var best := INF
-	var got := {}
-	for g in get_meta("ghost_nodes", []):
-		if not is_instance_valid(g) or not (g as Node).has_meta("step"):
-			continue
-		var st: Array = (g as Node).get_meta("step")
-		if not is_instance_valid(st[0]) or locked(st[0]):
-			continue
-		var d := _ray_mesh(g, o, dir)
-		if d < best:
-			best = d
-			got = {"part": st[0], "step": st[1], "world": o + dir * d}
-	return got   # (ghosts are drawn over everything: one seen under the mouse is the one clicked, a solid in front or not)
+		return   # (a baked solid is one solid: its curves shape it - no ghosts)
+	# (a step's curves with the Cut role: each one made as the step would make it alone - a red ghost)
+	var roles: Dictionary = spec.get("roles", {}) if spec.get("roles") is Dictionary else {}
+	for id in roles:
+		if str(roles[id]) == "cut" and not _all_hidden([id]):
+			var one := spec.duplicate(true)
+			one.erase("roles")
+			one.erase("per")
+			one["ids"] = [int(id)]
+			var per: Dictionary = spec.get("per", {}) if spec.get("per") is Dictionary else {}
+			if per.has(str(id)):
+				one["value"] = float(per[str(id)].get("value", one.get("value", 0.0)))
+				one["both"] = bool(per[str(id)].get("both", one.get("both", false)))
+			_ghost_add(solid_of(one), xf, "difference", nodes)
 
 
 ## How far along the ray (world space) mesh instance `mi` is first hit (INF: missed) - its triangles kept per mesh.
@@ -118,60 +82,6 @@ func _ray_mesh(mi: MeshInstance3D, o: Vector3, dir: Vector3) -> float:
 	if r.is_empty():
 		return INF
 	return o.distance_to(mi.global_transform * (r["position"] as Vector3))
-
-
-## Tool step `step` (a path in solid `p`'s recipe) picked: its solid selected, the step's edges picked - as
-## its row in the overview does.
-func pick_step(p: MeshInstance3D, step: Array) -> void:
-	set_meta("patch", {})
-	set_meta("solid", 0)
-	set_meta("group_pick", 0)
-	set_meta("points", [])
-	if ed.part != p:
-		ed.select_part(p)
-	var cidx := []
-	for id in spec_ids(node_at(p.get_meta("curve_solid", {}), step)):
-		var ci := _curve_index(int(id))
-		if ci >= 0:
-			cidx.append(ci)
-	sel = cidx
-	set_meta("step_pick", [p, step])
-	update_ghosts()
-	_refresh_panel()
-	layer.queue_redraw()
-	ed.view.request()
-	var node := node_at(p.get_meta("curve_solid", {}), step.slice(0, -1))
-	ed._say("%s's %s step picked - drag it to move the %s whole (its edges reshape it)." % [p.name, {"union": "join", "difference": "cut", "intersection": "common"}.get(str(node.get("op", "")), "tool"),
-		{"union": "join", "difference": "cut", "intersection": "common part"}.get(str(node.get("op", "")), "tool")])
-
-
-## (dragging a tool step) The step moved whole - its placement in the recipe, not its edges: a revolved
-## cut keeps its shape and goes where it's dragged; along the axis nearest the drag, as any drag.
-func _step_to(at: Vector2, stepped: bool) -> void:
-	var p = _drag["step"][0]
-	if not is_instance_valid(p):
-		return
-	var d := _drag_delta(at, stepped)
-	if d == Vector3.INF:
-		return
-	_drag["moved"] = true
-	var rel: Transform3D = _mx().affine_inverse() * (p as Node3D).global_transform
-	var dl: Vector3 = rel.basis.inverse() * d
-	var step: Array = _drag["step"][1]
-	var parent := step.slice(0, -1)
-	var spec: Dictionary = (_drag["spec0"] as Dictionary).duplicate(true)
-	var node := node_at(spec, parent).duplicate(true)
-	node["b_xf"] = xf_arr(Transform3D(Basis.IDENTITY, dl) * (_drag["xf0"] as Transform3D))
-	(p as Node).set_meta("curve_solid", with_node(spec, parent, node))
-	refresh_solids()
-	update_ghosts()
-	layer.queue_redraw()
-
-
-## A tool step's word: cut, join or common part.
-func _step_word(p: MeshInstance3D, step: Array) -> String:
-	var node := node_at(p.get_meta("curve_solid", {}), step.slice(0, -1))
-	return {"union": "join", "difference": "cut", "intersection": "common part"}.get(str(node.get("op", "")), "tool step")
 
 
 ## Every one of these curves hidden in the overview (a ghost made only of hidden curves isn't shown).
@@ -463,8 +373,7 @@ func _refresh_panel() -> void:
 			var ids := spec_ids(spec)
 			cs = curves_of(ids)
 			_solid_label.text = "%s · %d edge%s · %s" % [
-				{"extrude": "Extrusion", "baked": "Baked", "edges": "Baked", "revolve": "Revolve", "pipe": "Pipe", "loft": "Loft", "sweep": "Sweep", "fill": "Fill",
-					"bool": "Live " + {"union": "join", "difference": "cut", "intersection": "common"}.get(str(spec.get("op", "")), "boolean")}.get(kind, "Solid"),
+				{"extrude": "Extrusion", "baked": "Baked", "edges": "Baked", "revolve": "Revolve", "pipe": "Pipe", "loft": "Loft", "sweep": "Sweep", "fill": "Fill"}.get(kind, "Solid"),
 				ids.size(), "" if ids.size() == 1 else "s", "follows its edges" if not cs.is_empty() else "edges gone: kept as is"]
 			_solid_label.tooltip_text = "Made from its edges: it's made again whenever they (or its settings below) change."
 			_solid_label.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -479,23 +388,12 @@ func _refresh_panel() -> void:
 			_solid_value.set_value_no_signal(float(spec.get("value", 0.0)))
 			_solid_value.set_block_signals(false)
 			_solid_segs_row.visible = kind == "revolve"
-			var rrow = _w("role_row")
-			if rrow:
-				(rrow as Control).visible = kind != "bool"   # (a boolean's role: in its recipe below)
-				var ob: OptionButton = (rrow as Node).get_child(1)
-				ob.select(0)
 			var recipe = _w("recipe")
 			if recipe:
 				# (the recipe tree shows every setting: the single rows aren't needed)
 				_solid_value_row.visible = false
 				_solid_segs_row.visible = false
 				_fill_recipe(recipe, spec)
-			var nb = _w("neg")
-			var pb = _w("pos")
-			if nb:
-				(nb as Control).visible = true
-			if pb:
-				(pb as Control).visible = kind == "bool" and str(spec.get("op", "")) == "difference"
 			_solid_segs.set_value_no_signal(int(spec.get("segs", segs)))
 	_curve_box_values()
 	_fill_tree()
@@ -1095,8 +993,6 @@ func edge_clips() -> Dictionary:
 		return out
 	for p: MeshInstance3D in ed.parts():
 		var spec: Dictionary = p.get_meta("curve_solid", {})
-		while str(spec.get("kind", "")) == "bool":
-			spec = spec.get("a", {})
 		if not spec.has("pieces"):
 			continue
 		var bodies := []   # each body outline: [bottom points, top points, its piece]

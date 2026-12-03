@@ -308,7 +308,8 @@ func test_recipe_saved_reopened_rebuilt() -> void:
 	m.select("ship")
 	check(await _settled(m), "the ship built")
 	var ed: Control = m.model.ed
-	check(m.find_child("ToolTabs", true, false).get_node_or_null("Steps") == m.steps_panel, "the Steps tab beside Modelling and the Inspector")
+	var mt: Node = m.find_child("ToolTabs", true, false).get_node_or_null("Modifiers")
+	check(mt != null and m.steps_panel != null and mt.is_ancestor_of(m.steps_panel), "the recipe steps in the Modifiers tab")
 	check(m.recipe.steps().size() == 1 and m.recipe.steps()[0]["kind"] == "layer", "a generator's scene: your layer its one step")
 	var box: MeshInstance3D = ed.add_primitive("box")
 	box.position = Vector3(0, 4, 0)

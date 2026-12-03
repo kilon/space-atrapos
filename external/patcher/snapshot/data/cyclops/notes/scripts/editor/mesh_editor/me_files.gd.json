@@ -1,7 +1,7 @@
 {
  "file": {
   "role": "Part 3 of the ECurves editor's chain (me_base < me_model < me_files < ...): undo and redo, opening and saving models (over their own file or a numbered variant of it, or a mod's copy), the models list, the status corner, multi-selection, and objects or shapes dragged into the view. Morpheas hosts it; the game reads what it writes.",
-  "principles": "- Saving never overwrites the game's original model: edits go to a variant (art/overrides/ via `ModelOverride`) or the mod's copy (`EditTarget`); the latest variant is what the game draws.\n- Anything slow - reading a dropped model, working out skin weights, writing a store - runs on a worker; per-frame `_..._step` functions (called from mesh_editor.gd) collect the results.\n- After writing, the game's caches of that model are forgotten (`_forget_game`) so the running game shows the change.\n- Editor-only state (outlines, mirror previews, T-pose, hidden weapons) is undone before writing and restored after.",
+  "principles": "- Saving never overwrites the game's original model: edits go to a variant (art/overrides/ via `ModelOverride`) or the mod's copy (`EditTarget`); the latest variant is what the game draws.\n- Anything slow - reading a dropped model, working out skin weights, writing a store - runs on a worker; per-frame `_..._step` functions (called from mesh_editor.gd) collect the results.\n- After writing, the game's caches of that model are forgotten (`_forget_game`) so the running game shows the change.\n- Editor-only state (outlines, modifier bases and hidden operands, T-pose, hidden weapons) is undone before writing and restored after.",
   "change": "- Where a file is written or read is decided only in `_write_target`, `_read_source` and `_model_source`; change them together.\n- New per-part data that must survive a save goes in the extras loop of `write_to`, and is read back in `_add_read_model` / on open.\n- Worker tasks here are always waited for (`_read_done`, the step functions); keep scene nodes off the worker side.\n- Test: tests/test_morpheas.gd and the curve tests; try a save, a variant and a drop in Morpheas."
  },
  "blocks": {
@@ -180,11 +180,11 @@
    "change": "Only glb and gltf are saved directly; other formats go through Save as."
   },
   "func write_to": {
-   "hash": "8647ca721cdb",
+   "hash": "7b9139faed6f",
    "role": "Writes the model to a file, as the game should see it, and tells the game.",
-   "how": "Stores each part's recipe in its extras, temporarily puts back hidden weapons, the rest pose, mirrored halves, bone skins and generated parts, strips the editor's looks, writes, then undoes all that; on success saves the curves, the recipe, the material table and the library, and forgets the game's copies.",
-   "why": "The view shows editing aids the file must not contain, and the file needs data (recipes, skins) the view keeps in metadata.",
-   "change": "Each temporary change has its undo after the write - add new ones in pairs. New per-part data: add it to the extras loop."
+   "how": "Stores each part's recipe in its extras, puts in hidden weapons and the rest pose, writes each modifier stack's result in place of its part's mesh (taking out hidden operands), bone skins and generated parts, strips the editor's looks, writes, then undoes all that; on success saves the curves, the modifiers sidecar, the recipe, the material table and the library.",
+   "why": "The view shows editing aids the file must not contain, and the file needs data (recipes, skins, modifier results) the view keeps in metadata.",
+   "change": "Each temporary change has its undo after the write - add new ones in pairs. Keep `mods.before_write` / `take_out` / `after_write` / `save_beside` in that order. New per-part data: add it to the extras loop."
   },
   "func save_as": {
    "hash": "2293991ec063",
@@ -255,11 +255,11 @@
    "change": "Hosts add tabs through the `extra_tabs` meta; an unknown tab falls back to models."
   },
   "func boolean": {
-   "hash": "d62efe83ec52",
-   "role": "Runs a boolean (union, difference, intersection, slice) on two parts.",
-   "how": "Passes to `shape_tools.boolean`.",
-   "why": "A stable entry point for menus, keys and tests.",
-   "change": "Change the operation in ShapeTools, not here."
+   "hash": "72eef2fa62a0",
+   "role": "The editor's boolean command: a Boolean modifier on one solid with another as its operand.",
+   "how": "Without explicit parts, takes the last two selected (the last is worked on, the one before is the operand) and passes to `mods.boolean`.",
+   "why": "A stable entry point for the right-click menu and tests.",
+   "change": "`op` is union, difference or intersection. The modifier's logic lives in MeshMods, not here."
   },
   "func add_shape_now": {
    "hash": "564aaf9e488d",

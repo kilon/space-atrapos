@@ -328,7 +328,7 @@ func test_bake_lays_out_in_background() -> void:
 	ct.select(1)
 	var small: MeshInstance3D = ct.make_part("revolve", 360.0)
 	small.position = Vector3(0.6, 0, 0)
-	check(ct.cut_from(small, blk), "cut")
+	check(_cut_into(ed, ct, blk, small), "cut (a Boolean modifier's result)")
 	ed.select_part(blk)
 	var t0 := Time.get_ticks_msec()
 	check(ct.bake_solid(blk), "baked")

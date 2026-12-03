@@ -697,64 +697,6 @@ func test_right_click_cancels_a_drag() -> void:
 	await _done(ed)
 
 
-func test_cut_picked_from_its_ghost() -> void:
-	var ed := await _editor()
-	var ct = ed.curve_tools
-	ed.new_model(true)
-	ct.add_curve(_rect(1.0, 1.0))
-	ct.select(0)
-	var blk: MeshInstance3D = ct.make_part("extrude", 0.5)
-	# a tall cylinder cut out of the block: it stands out of the block's top - its ghost there
-	ct.add_curve(_circle(Vector3(0.5, 0, 0.5), 0.2))
-	ct.select(ct.curves.size() - 1)
-	var cyl: MeshInstance3D = ct.make_part("extrude", 1.5)
-	check(ct.cut_from(cyl, blk), "cut")
-	ct.select(-1)
-	ed.select_part(null)
-	ct.update_ghosts()
-	ed.frame_all()
-	await tree.process_frame
-	var top: Vector3 = blk.global_transform * Vector3(0.5, 1.3, 0.5)
-	var at: Vector2 = ed.view.project(top)
-	var gh: Dictionary = ct._ghost_hit(at)
-	check(not gh.is_empty() and gh["part"] == blk, "the cut's ghost found under the mouse")
-	# pressed there: the cut step picked - its solid selected, the circle picked
-	var b := InputEventMouseButton.new()
-	b.button_index = MOUSE_BUTTON_LEFT
-	b.pressed = true
-	b.position = at
-	ct.view_input(b)
-	check(ed.part == blk, "its solid selected")
-	check(ct.sel.size() == 1 and int(ct.curves[ct.sel[0]].get("id", -1)) == int(ct.spec_ids(blk.get_meta("curve_solid")["b"])[0]), "the cut's edge picked (%s)" % [ct.sel])
-	check(ct.has_meta("step_pick"), "its ghost shown picked")
-	# dragged: the cut moves whole - its place in the recipe, its edge's shape kept
-	var k0: PackedVector3Array = (ct.curves[ct.sel[0]]["ctrl"] as PackedVector3Array).duplicate()
-	var xf0: Array = (blk.get_meta("curve_solid")["b_xf"] as Array).duplicate()
-	var v0 := Shapes.volume(blk.mesh)
-	for i in 6:
-		var m := InputEventMouseMotion.new()
-		m.position = at + Vector2(8 + i * 6, 0)
-		ct.view_input(m)
-	b.pressed = false
-	b.position = at + Vector2(44, 0)
-	ct.view_input(b)
-	check(ct.curves[ct.sel[0]]["ctrl"] == k0, "the cut's edge kept its shape")
-	check(blk.get_meta("curve_solid")["b_xf"] != xf0, "the cut moved")
-	ed.undo()
-	check(blk.get_meta("curve_solid")["b_xf"] == xf0, "undone: back where it was (%.4f vs %.4f)" % [Shapes.volume(blk.mesh), v0])
-	# the overview lists the step even with the solid folded
-	ct._unfolded().erase(blk.get_instance_id())
-	ct._refresh_panel()
-	var found := false
-	var it: TreeItem = (ct._w("tree") as Tree).get_root()
-	while it:
-		if it.get_text(0).begins_with("Cut:"):
-			found = true
-		it = it.get_next_in_tree()
-	check(found, "the cut's row in the overview, the solid folded")
-	await _done(ed)
-
-
 func test_revolve_near_axis_is_closed_and_cuts() -> void:
 	var ed := await _editor()
 	var ct = ed.curve_tools
@@ -769,32 +711,6 @@ func test_revolve_near_axis_is_closed_and_cuts() -> void:
 	box.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, big.get_mesh_arrays())
 	var r: Dictionary = MB.run(box, m, Transform3D(), "difference")
 	check(str(r.get("error", "")) == "", "cut from a box: a solid (%s)" % r.get("error", ""))
-	await _done(ed)
-
-
-func test_lines_follow_a_moved_step() -> void:
-	var ed := await _editor()
-	var ct = ed.curve_tools
-	ed.new_model(true)
-	ct.add_curve(_rect(1.0, 1.0))
-	ct.select(0)
-	var blk: MeshInstance3D = ct.make_part("extrude", 0.5)
-	ct.add_curve(_circle(Vector3(0.5, 0, 0.5), 0.2))
-	ct.select(ct.curves.size() - 1)
-	var cyl: MeshInstance3D = ct.make_part("extrude", 1.5)
-	ct.cut_from(cyl, blk)
-	ct.select(-1)
-	await tree.process_frame
-	await tree.process_frame
-	var mi: MeshInstance3D = ct.get_meta("lines_mi")
-	var sig0 = mi.get_meta("sig", 0)
-	var spec: Dictionary = blk.get_meta("curve_solid").duplicate(true)
-	spec["b_xf"] = ct.xf_arr(Transform3D(Basis.IDENTITY, Vector3(0.1, 0, 0)) * ct.xf_of(spec["b_xf"]))
-	blk.set_meta("curve_solid", spec)
-	ct.layer.queue_redraw()
-	await tree.process_frame
-	await tree.process_frame
-	check(mi.get_meta("sig", 0) != sig0, "the cut's edge lines drawn where it went")
 	await _done(ed)
 
 
@@ -834,7 +750,7 @@ func test_baked_cut_sphere_has_few_slivers() -> void:
 	ct.select(1)
 	var small: MeshInstance3D = ct.make_part("revolve", 360.0)
 	small.position = Vector3(0.6, 0, 0)
-	check(ct.cut_from(small, big), "cut")
+	check(_cut_into(ed, ct, big, small), "cut (a Boolean modifier's result)")
 	ed.select_part(big)
 	check(ct.bake_solid(big), "baked")
 	var sp: Dictionary = big.get_meta("curve_solid")
@@ -866,7 +782,7 @@ func test_bake_lays_quads_along_the_edges() -> void:
 	var cut: MeshInstance3D = ct.make_part("extrude", 0.5)
 	cut.position = Vector3(0.75, 0.35, 0.75)
 	cut.rotation = Vector3(0.3, 0.5, 0.2)
-	check(ct.cut_from(cut, blk), "cut")
+	check(_cut_into(ed, ct, blk, cut), "cut (a Boolean modifier's result)")
 	ed.select_part(blk)
 	check(ct.bake_solid(blk), "baked")
 	var st := _quad_stats(blk)
@@ -887,7 +803,7 @@ func test_baked_dome_rings_follow_its_rim() -> void:
 	ct.select(1)
 	var small: MeshInstance3D = ct.make_part("revolve", 360.0)
 	small.position = Vector3(0.6, 0, 0)
-	check(ct.cut_from(small, big), "cut")
+	check(_cut_into(ed, ct, big, small), "cut (a Boolean modifier's result)")
 	ed.select_part(big)
 	check(ct.bake_solid(big), "baked")
 	var st := _quad_stats(big)
@@ -909,7 +825,7 @@ func test_baked_tunnel_rows_run_between_its_rims() -> void:
 	ct.select(1)
 	var bore: MeshInstance3D = ct.make_part("extrude", 3.0)
 	bore.position = Vector3(0.0, 0.68, -1.5)
-	check(ct.cut_from(bore, big), "bored")
+	check(_cut_into(ed, ct, big, bore), "bored (a Boolean modifier's result)")
 	ed.select_part(big)
 	check(ct.bake_solid(big), "baked")
 	var st := _quad_stats(big)

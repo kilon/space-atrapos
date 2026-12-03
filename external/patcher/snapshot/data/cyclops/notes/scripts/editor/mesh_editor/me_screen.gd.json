@@ -6,11 +6,11 @@
  },
  "blocks": {
   "func _build": {
-   "hash": "ee8236a7d13d",
+   "hash": "5f6456261596",
    "role": "Builds the whole editor screen once, when it opens.",
-   "how": "Creates the helper tools (shapes, materials, mesh ops, deform, reference images, curve tools), the header buttons and variant picker, then a split of left browser | toolbar + 3D view | side panel, with the maximise and panel toggles in the view's corner; loads the saved layout after.",
+   "how": "Creates the helper tools (shapes, modifier stacks `mods`, materials, mesh ops, deform, reference images, curve tools), the header buttons and variant picker, then a split of left browser | toolbar + 3D view | side panel, with the maximise and panel toggles in the view's corner; loads the saved layout after.",
    "why": "One builder keeps the order of setup clear: tools exist before panels that use them.",
-   "change": "Hosted (Morpheas), the header isn't added here - the host takes its buttons. Add new tools before the panels that call them."
+   "change": "Hosted (Morpheas), the header isn't added here - the host takes its buttons. Add new tools before the panels that call them; `mods` must exist before Morpheas's ModifiersPanel is set up."
   },
   "var _splits": {
    "hash": "ccdc03a05781",
@@ -156,11 +156,11 @@
    "change": "Keys are handled in me_input.gd - change both together. Buttons marked `keep_shown` stay visible when hosted."
   },
   "func _build_right": {
-   "hash": "28b71842bd2d",
-   "role": "Builds the side panel: the solid's name and transform, primitives, binding, shapes, mirror, Edit-mode tools, material, reference images and the curve modelling page.",
+   "hash": "8fc149f9d474",
+   "role": "Builds the side panel: the solid's name and transform, primitives, binding, shapes, Edit-mode tools, material, reference images and the curve modelling page.",
    "how": "Built as two tab pages (mesh and curve modelling), then merged into one by `merge_side_panel`.",
    "why": "Each section is a heading plus content, so the merge can sort and show them by selection.",
-   "change": "Start each new section with `UI.section(\"TITLE\")`; its title drives order (`SIDE_ORDER`) and visibility (`update_side_panel`)."
+   "change": "Start each new section with `UI.section(\"TITLE\")`; its title drives order (`SIDE_ORDER`) and visibility (`update_side_panel`). Modifiers aren't here: Morpheas's Modifiers tab."
   },
   "func show_right_tab": {
    "hash": "6e4a10e784f1",
@@ -191,11 +191,11 @@
    "change": "Stored in the `side_secs` meta by `merge_side_panel`."
   },
   "func update_side_panel": {
-   "hash": "722774a33d14",
+   "hash": "5a6446c21a4f",
    "role": "Shows only the side panel sections about the current selection.",
    "how": "Works out what's picked (a part, curves, points, a drawing tool, nothing) and shows each section by a rule table; unlisted sections show.",
    "why": "Keeps the panel short and relevant.",
-   "change": "A new section: add its rule here. Called after selection changes (me_files.gd, ct_view.gd)."
+   "change": "A new section: add its rule here and its title to `SIDE_ORDER`. Called after selection changes (me_files.gd, ct_view.gd)."
   },
   "func _tip_pics": {
    "hash": "6dab91e578a7",

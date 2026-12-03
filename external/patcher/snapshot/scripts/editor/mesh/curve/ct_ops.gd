@@ -305,12 +305,6 @@ func key(k: InputEventKey) -> bool:
 				typed = typed.substr(0, maxi(0, typed.length() - 1))
 				_op_hint()
 				return true
-			KEY_N:
-				if str(op.get("kind", "")) == "extrude":
-					op["neg"] = not bool(op.get("neg", false))
-					_op_update()
-					_op_hint()
-					return true
 			KEY_X, KEY_Y, KEY_Z:
 				if str(op.get("kind", "")) in ["move", "turn", "scale"]:
 					# (an axis: again - free again)
@@ -1052,249 +1046,6 @@ func _xf_apply() -> void:
 			c["radii"] = r
 
 
-## The solid an extrusion of height `v` cuts when negative: the one its middle is inside (else the one
-## its box overlaps most) - op["target"].
-func _neg_target(v: float) -> void:
-	if not op.get("neg", false):
-		op["target"] = null
-		return
-	var x := xf_of(op.get("x", []))
-	var c: Vector3 = op["centre"]
-	var n: Vector3 = op["n"]
-	var mid := c + n * v * 0.5
-	var t := part_containing(mid)
-	if t == null:
-		var m := _solid("extrude", v)
-		if m:
-			t = part_overlapping(x * m.get_aabb())
-	op["target"] = t
-
-
-## The visible part model-space point `pm` is inside (null: none) - a ray from it crosses its skin an
-## odd number of times. `skip`: parts not to count.
-func part_containing(pm: Vector3, skip := []) -> MeshInstance3D:
-	var inv := _mx().affine_inverse()
-	for p: MeshInstance3D in ed.parts():
-		if p in skip or not p.visible or p.mesh == null:
-			continue
-		var lp: Vector3 = (inv * p.global_transform).affine_inverse() * pm
-		if not p.mesh.get_aabb().grow(1e-4).has_point(lp):
-			continue
-		var tm := _tri_mesh(p)
-		if tm == null:
-			continue
-		var d := Vector3(0.5773, 0.5774, 0.5772)
-		var q := lp
-		var hits := 0
-		for i in 64:
-			var h := tm.intersect_ray(q, d)
-			if h.is_empty():
-				break
-			hits += 1
-			q = (h["position"] as Vector3) + d * 1e-5
-		if hits % 2 == 1:
-			return p
-	return null
-
-
-## The visible part whose box (model space) overlaps `box` most (null: none).
-func part_overlapping(box: AABB, skip := []) -> MeshInstance3D:
-	var inv := _mx().affine_inverse()
-	var best: MeshInstance3D = null
-	var most := 0.0
-	for p: MeshInstance3D in ed.parts():
-		if p in skip or not p.visible or p.mesh == null:
-			continue
-		var pb: AABB = (inv * p.global_transform) * p.mesh.get_aabb()
-		var i := pb.intersection(box)
-		var vol := i.size.x * i.size.y * i.size.z
-		if vol > most:
-			most = vol
-			best = p
-	return best
-
-
-func _tri_mesh(p: MeshInstance3D) -> TriangleMesh:
-	var cache: Dictionary = get_meta("tri_cache", {})
-	var k := p.mesh.get_instance_id()
-	if not cache.has(k):
-		if cache.size() > 32:
-			cache.clear()
-		cache[k] = p.mesh.generate_triangle_mesh()
-		set_meta("tri_cache", cache)
-	return cache[k]
-
-
-## Solid `cutter` made negative: cut from `target` - a live subtraction when both are made from curves
-## (`target` keeps the recipe "it minus the cutter", following both's curves; the cutter's part goes,
-## its curves stay). One undo step (with the cutter's own: two).
-func cut_from(cutter: MeshInstance3D, target: MeshInstance3D) -> bool:
-	if cutter == null or target == null or cutter == target:
-		return false
-	var keep: bool = ed.shape_tools.keep_b
-	ed.shape_tools.keep_b = false
-	var ok: bool = ed.shape_tools.boolean("difference", target, cutter, true)
-	ed.shape_tools.keep_b = keep
-	return ok
-
-
-const SOLID_ROLES := ["new", "difference", "union", "intersection"]
-
-
-## The selected solid's role toward the solid it's in: "new" (a solid of its own - positive), or cut /
-## join / common with it (a live boolean: the solid it's in keeps the recipe, its role switchable there).
-func set_solid_role(i: int) -> void:
-	var role: String = SOLID_ROLES[i]
-	if role == "new":
-		return
-	var p: MeshInstance3D = ed.part
-	if p == null or not p.has_meta("curve_solid"):
-		return
-	var inv := _mx().affine_inverse()
-	var box: AABB = (inv * p.global_transform) * p.mesh.get_aabb()
-	var t := part_containing(box.get_center(), [p])
-	if t == null:
-		t = part_overlapping(box, [p])
-	if t == null:
-		ed._say("%s isn't in another solid - nothing to %s." % [p.name, {"difference": "cut", "union": "join", "intersection": "share"}[role]])
-		_refresh_panel()
-		return
-	var keep: bool = ed.shape_tools.keep_b
-	ed.shape_tools.keep_b = false
-	ed.shape_tools.boolean(role, t, p, true)
-	ed.shape_tools.keep_b = keep
-
-
-func _add_role() -> String:
-	var o = _w("add_role")
-	return ["difference", "union", "intersection"][(o as OptionButton).selected if o else 0]
-
-
-## The selected solid's first extrusion height found in its recipe (else 0.5): a new tool's height.
-static func _spec_height(spec: Dictionary) -> float:
-	if str(spec.get("kind", "")) == "bool":
-		return _spec_height(spec.get("a", {}))
-	if str(spec.get("kind", "")) in ["extrude", "baked"]:
-		return absf(float(spec.get("value", 0.5)))
-	return 0.5
-
-
-## The picked curves added to the selected solid as a new step (extruded both ways from their plane to
-## the solid's height), cutting / joined / in common as the Add row says. One undo step.
-func add_tool_curves(role := "") -> void:
-	var p: MeshInstance3D = ed.part
-	var spec := part_spec()
-	if p == null or spec.is_empty():
-		ed._say("Add: select a solid made from edges first (and pick the edges to add).")
-		return
-	if role == "":
-		role = _add_role()
-	var mine := spec_ids(spec)
-	var ids := []
-	for i in sel:
-		var id := int(curves[i].get("id", -1))
-		if not id in mine:
-			ids.append(id)
-	if ids.is_empty():
-		ed._say("Add: pick the edges to add (edges this solid isn't made from).")
-		return
-	var own := owner_xfs()
-	var cx0 := cx(curve_by_id(ids[0]), own)
-	var inv := _mx().affine_inverse()
-	var px: Transform3D = inv * p.global_transform
-	var tool := {"kind": "extrude", "ids": ids, "value": _spec_height(spec), "both": true, "segs": segs, "axis": -1}
-	var new := {"kind": "bool", "op": role, "a": spec, "b": tool, "b_xf": xf_arr(px.affine_inverse() * cx0)}
-	set_recipe(new, {"difference": "Add a cut", "union": "Add a join", "intersection": "Add a common part"}[role])
-	sel = []
-	_refresh_panel()
-	ed._say("%s: %d edge%s added as a %s - its height and role in the recipe." % [p.name, ids.size(), "" if ids.size() == 1 else "s", {"difference": "cut", "union": "join", "intersection": "common part"}[role]])
-
-
-## The other selected solid added to the selected one as a new step (as the Add row says).
-func add_tool_solid(role := "") -> void:
-	var p: MeshInstance3D = ed.part
-	if p == null:
-		ed._say("Add: select the solid, then Ctrl+click the solid to add to it.")
-		return
-	var other: MeshInstance3D = null
-	for q in ed.selected_parts():
-		if q != p:
-			other = q
-	if other == null:
-		ed._say("Add: Ctrl+click the other solid too (in the view or the overview) - the last one clicked is this one.")
-		return
-	if role == "":
-		role = _add_role()
-	var keep: bool = ed.shape_tools.keep_b
-	ed.shape_tools.keep_b = false
-	ed.shape_tools.boolean(role, p, other, true)
-	ed.shape_tools.keep_b = keep
-
-
-## The selected solid made negative: cut from the solid it's in (live, both made from curves).
-func make_negative() -> void:
-	var p: MeshInstance3D = ed.part
-	if p == null or not p.has_meta("curve_solid"):
-		ed._say("Negative: select a solid made from edges.")
-		return
-	var inv := _mx().affine_inverse()
-	var box: AABB = (inv * p.global_transform) * p.mesh.get_aabb()
-	var t := part_containing(box.get_center(), [p])
-	if t == null:
-		t = part_overlapping(box, [p])
-	if t == null:
-		ed._say("Negative: %s isn't in another solid - nothing to cut." % p.name)
-		return
-	cut_from(p, t)
-
-
-## The latest cut of the selected solid made positive again: it gets back what it was before that cut,
-## and the cutter its own part (where it was) - one undo step.
-func make_positive() -> void:
-	var p: MeshInstance3D = ed.part
-	var spec := part_spec()
-	if p == null or str(spec.get("kind", "")) != "bool" or str(spec.get("op", "")) != "difference":
-		ed._say("Make the cut positive: select a solid with a cut in it.")
-		return
-	var a_spec: Dictionary = spec["a"]
-	var b_spec: Dictionary = spec["b"]
-	var ma := solid_of(a_spec)
-	var mb := solid_of(b_spec)
-	if ma == null or mb == null:
-		ed._say("Make the cut positive: its edges are gone.")
-		return
-	var mat: Material = p.mesh.surface_get_material(0) if p.mesh.get_surface_count() > 0 else null
-	ma.surface_set_material(0, mat if mat else MeshIO.default_material())
-	mb.surface_set_material(0, MeshIO.default_material())
-	var cutter := MeshInstance3D.new()
-	cutter.mesh = mb
-	cutter.name = ed._unique("Extrusion" if str(b_spec.get("kind", "")) == "extrude" else "Solid")
-	cutter.transform = p.transform * xf_of(spec.get("b_xf", []))
-	cutter.set_meta("curve_solid", b_spec)
-	cutter.set_meta("curve_solid_key", _solid_key(b_spec))
-	var old_mesh: Mesh = p.mesh
-	var old_key: String = p.get_meta("curve_solid_key", "")
-	var model: Node3D = ed.model
-	var do_it := func():
-		p.mesh = ma
-		p.set_meta("curve_solid", a_spec)
-		p.set_meta("curve_solid_key", _solid_key(a_spec))
-		model.add_child(cutter)
-		cutter.owner = model
-		ed._fill_parts()
-		ed.select_part(cutter)
-	var undo_it := func():
-		p.mesh = old_mesh
-		p.set_meta("curve_solid", spec)
-		p.set_meta("curve_solid_key", old_key)
-		if cutter.get_parent():
-			cutter.get_parent().remove_child(cutter)
-		ed._fill_parts()
-		ed.select_part(p)
-	ed._do("Make the cut positive", do_it, undo_it, [cutter])
-	ed._say("%s is a positive solid again (%s no longer cut by it)." % [cutter.name, p.name])
-
-
 func begin_extrude() -> void:
 	if not _need(1, "Extrude"):
 		return
@@ -1351,16 +1102,6 @@ func _op_hint() -> void:
 		var what: String = {"move": "Move edges: %.3f m", "turn": "Turn edges: %.1f°", "scale": "Scale edges: x%.3f"}[op["kind"]] % op["value"]
 		ed.view.hint = what + ("  along " + "XYZ"[ax] if ax >= 0 and op["kind"] != "turn" else ("  about " + "XYZ"[ax] if ax >= 0 else "")) \
 			+ "   (X / Y / Z: an axis · type a number · Ctrl: no snapping · click or Enter: done · Esc: cancel)" + (("   typed: " + typed) if typed != "" else "")
-		ed.view.queue_redraw()
-		return
-	if str(op.get("kind", "")) == "extrude":
-		var t = op.get("target")
-		var cut := ""
-		if op.get("neg", false):
-			cut = "   NEGATIVE: cuts %s (N: positive)" % (t.name if t and is_instance_valid(t) else "nothing here - it's in no solid")
-		else:
-			cut = "   positive (N: negative - cut it from the solid it's in)"
-		ed.view.hint = "Extrude: %.3f m%s   (mouse / type a number · click or Enter: done · Esc: cancel)%s" % [op["value"], cut, ("   typed: " + typed) if typed != "" else ""]
 		ed.view.queue_redraw()
 		return
 	var names := {"face_extrude": "Extrude face: %.3f m (minus: pushed in)", "extrude": "Extrude: %.3f m", "offset": "Offset: %.3f m", "fillet": "Fillet corners: radius %.3f m", "revolve": "Revolve: %.0f°", "pipe": "Pipe: radius %.3f m"}
@@ -1434,8 +1175,6 @@ func _op_update() -> void:
 					r.fill(v)
 					c["radii"] = r
 		_:
-			if kind == "extrude":
-				_neg_target(v)
 			_show_preview(_solid(kind, v))
 	if kind in ["fillet", "offset"]:
 		refresh_solids()
@@ -1445,8 +1184,6 @@ func _op_update() -> void:
 func confirm_op() -> void:
 	if op.is_empty():
 		return
-	var neg := bool(op.get("neg", false))   # (an extrusion made negative: it cuts this solid)
-	var target = op.get("target") if neg else null
 	var kind: String = op["kind"]
 	var v: float = op["value"]
 	var before: Array = op["before"]
@@ -1471,9 +1208,7 @@ func confirm_op() -> void:
 			curves = before[0].duplicate(true)
 			if kind == "pipe":
 				pipe_r = v
-			var made := make_part(kind, v)
-			if made and neg and target and is_instance_valid(target):
-				cut_from(made, target)
+			make_part(kind, v)
 
 
 func cancel_op() -> void:
@@ -1500,8 +1235,6 @@ func _show_preview(m: ArrayMesh) -> void:
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_preview.material_override = mat
 		ed.view.world.add_child(_preview)
-	# (a negative solid - it cuts: red)
-	(_preview.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.25, 0.2, 0.55) if op.get("neg", false) else Color(1.0, 0.72, 0.38, 0.55)
 	_preview.global_transform = _mx() * xf_of(op.get("x", []))
 	_preview.mesh = m
 	ed.view.request()

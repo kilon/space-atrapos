@@ -21,6 +21,10 @@ func _build() -> void:
 	shape_tools = ShapeTools.new()
 	add_child(shape_tools)
 	shape_tools.setup(self)
+	mods = MeshMods.new()
+	mods.name = "MeshMods"
+	add_child(mods)
+	mods.setup(self)
 	mat_tools = MaterialTools.new()
 	add_child(mat_tools)
 	mat_tools.setup(self)
@@ -753,40 +757,6 @@ func _build_right() -> Control:
 	_build_bind(box)
 	shape_tools.build_right(box)
 
-	box.add_child(EditorIcons.tipped(UI.section("MIRROR MODIFIER"), EditorIcons.tip("Mirror modifier", "", "The selected solid mirrored across its own X / Y / Z: you shape one side, the other follows\n(applied when saved).")))
-	var mrow := HBoxContainer.new()
-	for a in 3:
-		var c := CheckBox.new()
-		c.text = "XYZ"[a]
-		c.focus_mode = Control.FOCUS_NONE
-		c.add_theme_font_size_override("font_size", 14)
-		c.tooltip_text = EditorIcons.tip("Mirror across " + "XYZ"[a], "", "The solid shows a mirrored copy across its own %s axis - live while you edit; it's applied into\nthe mesh when you save (or with Apply)." % "XYZ"[a])
-		c.toggled.connect(func(_on): _mirror_changed())
-		_mirror["axis%d" % a] = c
-		mrow.add_child(c)
-	var clip := CheckBox.new()
-	clip.text = "Clip"
-	clip.focus_mode = Control.FOCUS_NONE
-	clip.add_theme_font_size_override("font_size", 14)
-	clip.tooltip_text = EditorIcons.tip("Clip at the seam", "", "Points can't cross the mirror's plane; points on it stay on it.")
-	clip.button_pressed = true
-	clip.toggled.connect(func(_on): _mirror_changed())
-	_mirror["clip"] = clip
-	mrow.add_child(clip)
-	box.add_child(mrow)
-	var mrow2 := mrow
-	mrow2.add_child(UI.label("Merge", 14, UI.TEXT_DIM))
-	var merge := SpinBox.new()
-	merge.min_value = 0.0
-	merge.max_value = 1.0
-	merge.step = 0.0001
-	merge.value = 0.001
-	merge.custom_minimum_size.x = 70
-	merge.tooltip_text = EditorIcons.tip("Merge distance", "", "Points this close to the mirror's plane are joined with their twins when it's applied (no seam).")
-	merge.value_changed.connect(func(_v): _mirror_changed())
-	_mirror["merge"] = merge
-	mrow2.add_child(merge)
-	mrow2.add_child(_small("Apply", EditorIcons.tip("Apply the mirror", "", "Makes the mirrored copy part of the mesh, and removes the modifier."), apply_mirror))
 
 	_edit_box = VBoxContainer.new()
 	_edit_box.add_child(EditorIcons.tipped(UI.section("EDIT MESH"), EditorIcons.tip("Edit mesh", "Tab", "Edit mode's operations on the selected vertices, edges and faces.")))
@@ -957,9 +927,7 @@ func update_side_panel() -> void:
 		"EDGES": curve_pick,
 		"SKETCH": drawing or nothing or (ct != null and not ct.sel.is_empty()) or (ct != null and not ct.picked_points().is_empty()),
 		"SOLIDS FROM EDGES": ct != null and not ct.sel.is_empty() and ct.picked_patch().is_empty() and ct.picked_solid() == null,
-		"BOOLEAN": mode == "object" and selected_parts().size() >= 2,
 		"SHAPE": has_part and mode == "object" and part.has_meta("mesh_shape"),
-		"MIRROR MODIFIER": has_part,
 		"MATERIAL": has_part,
 		"REFERENCE IMAGES": nothing,
 		"ON THE MESH": false,

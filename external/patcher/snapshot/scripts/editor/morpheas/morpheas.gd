@@ -64,6 +64,7 @@ var recipe: MorpheasRecipe
 ## The Tools panel's Steps tab (MorpheasSteps).
 var mat_tab: MorpheasMaterialTab
 var steps_panel: MorpheasSteps
+var mods_panel: ModifiersPanel   # (the Modifiers tab's top: the selected solid's modifier stack)
 ## The file the debugger is on (the generator's source, or one of the recipe's modifiers).
 var _dbg_path := ""
 ## What to open on: "" a generator (the first), "model" ECurves (F6 from elsewhere, the Mod Editor, tests).
@@ -421,7 +422,7 @@ func _build_middle(split: HSplitContainer) -> void:
 	inspect.bone_selected.connect(func(sk, b): view.select_bone(sk, b))
 	inspect.bone_edited.connect(_on_bone_edited)
 	mats.attach(self, vbox, row)
-	# The tools: ECurves' side panel (the solid, its edges, booleans, mirror, material...) and the inspector.
+	# The tools: ECurves' side panel (the solid, its edges, material...), the inspector, the modifiers, the materials.
 	var tabs := TabContainer.new()
 	tabs.name = "ToolTabs"
 	tabs.custom_minimum_size = Vector2(220, 160)
@@ -433,20 +434,17 @@ func _build_middle(split: HSplitContainer) -> void:
 	side.name = "Modelling"
 	tabs.add_child(side)
 	tabs.add_child(inspect)
-	steps_panel = MorpheasSteps.new()
-	steps_panel.name = "Steps"
-	steps_panel.m = self
-	tabs.add_child(steps_panel)
-	tabs.set_tab_tooltip(0, EditorIcons.tip("Modelling", "Ctrl+]", "ECurves' panel: the selected solid, its edges, solids from edges, booleans, the mirror,\nits material, reference images - what's about the selection."))
+	tabs.add_child(_modifiers_tab())
+	tabs.set_tab_tooltip(0, EditorIcons.tip("Modelling", "Ctrl+]", "ECurves' panel: the selected solid, its edges, solids from edges, its material, reference images -\nwhat's about the selection."))
 	tabs.set_tab_tooltip(1, EditorIcons.tip("Inspector", "", "What the generator built: every node, its mesh, its material's values, the script's constants -\nevery value live."))
-	tabs.set_tab_tooltip(2, EditorIcons.tip("Steps", "", "The asset's recipe: its base (a generator's code, or your ECurve model), then your layer and code\nmodifiers in order - each on or off, moved, removed. Changing one reruns what comes after it.\nSaved beside the model; opening it again rebuilds it."))
+	tabs.set_tab_tooltip(2, _mods_tip())
 	mat_tab = MorpheasMaterialTab.new()
 	mat_tab.setup(model.ed, side.find_child("Sec_MATERIAL", true, false))   # (ECurves' material editor: a tab of its own)
 	tabs.add_child(mat_tab)
 	tabs.set_tab_tooltip(3, EditorIcons.tip("Materials", "", "The picked solid's materials: its own (colour, metal, roughness, glow, textures - saved with\nthe model) or the game's shader for it (its parameters, live)."))
 	# (the tabs as icons: each one's name and what it is in its tooltip)
 	for ti in tabs.get_tab_count():
-		tabs.set_tab_icon(ti, EditorIcons.get_icon(["m_object", "eye", "m_list", "m_materials"][ti]))
+		tabs.set_tab_icon(ti, EditorIcons.get_icon(["m_object", "eye", "m_modifiers", "m_materials"][ti]))
 		tabs.set_tab_title(ti, "")
 	var assets: Control = MorpheasModel.detach(model.ed._left_panel)
 	assets.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -701,7 +699,7 @@ func request_build(after := DEBOUNCE) -> void:
 
 
 func _process(delta: float) -> void:
-	if recipe == null or steps_panel == null:
+	if recipe == null or steps_panel == null or mods_panel == null:
 		_heal()   # (hot reloaded over a Morpheas made before recipes: what it lacks made now)
 	if _built and not has_meta("cy_button"):
 		_add_cyclops_button()   # (Cyclops's eye: made here too, for a Morpheas made before it)
@@ -1500,16 +1498,57 @@ func live_restore(st: Dictionary) -> void:
 
 # --- Recipes: the asset's steps (MorpheasRecipe), ECurves' hooks ------------------------------------
 
-## What a Morpheas made by older code lacks (hot reload): its recipe, the Tools panel's Steps tab.
+## The Modifiers tab's tooltip.
+func _mods_tip() -> String:
+	return EditorIcons.tip("Modifiers", "", "The selected solid's modifiers - Boolean (with another solid: Intersect, Union, Difference) and\nMirror - worked out live in order on top of it (its own mesh stays as it is); Add Modifier, then each\ncard's settings. Under them the asset's recipe steps (its base, your layer, code modifiers).")
+
+
+## The Modifiers tab: the selected solid's stack (booleans, mirrors - ModifiersPanel), the asset's recipe steps under it.
+func _modifiers_tab() -> Control:
+	var mods_tab := VBoxContainer.new()
+	mods_tab.name = "Modifiers"
+	mods_tab.add_theme_constant_override("separation", 6)
+	var msc := ScrollContainer.new()
+	msc.name = "ModifierScroll"
+	msc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	msc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	msc.size_flags_stretch_ratio = 1.4
+	mods_tab.add_child(msc)
+	mods_panel = ModifiersPanel.new()
+	mods_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mods_panel.setup(model.ed)
+	msc.add_child(mods_panel)
+	mods_tab.add_child(EditorIcons.tipped(UI.section("RECIPE STEPS"), EditorIcons.tip("Recipe steps", "", "The asset's recipe: its base (a generator's code, or your ECurve model), then your layer and code\nmodifiers in order - each on or off, moved, removed. Changing one reruns what comes after it.\nSaved beside the model; opening it again rebuilds it.")))
+	steps_panel = MorpheasSteps.new()
+	steps_panel.name = "Steps"
+	steps_panel.m = self
+	mods_tab.add_child(steps_panel)
+	return mods_tab
+
+
+## What a Morpheas made by older code lacks (hot reload): its recipe, the Tools panel's Modifiers tab (the steps in it).
 func _heal() -> void:
 	if recipe == null:
 		recipe = MorpheasRecipe.new(self)
 	var tabs := find_child("ToolTabs", true, false) as TabContainer
-	if steps_panel == null and tabs != null:
-		steps_panel = MorpheasSteps.new()
-		steps_panel.name = "Steps"
-		steps_panel.m = self
-		tabs.add_child(steps_panel)
+	if tabs != null and model and model.ed and tabs.get_node_or_null("Modifiers") == null:
+		# (made before the Modifiers tab: an old Steps tab of its own taken away, the tab put in its place)
+		var old := tabs.get_node_or_null("Steps")
+		if old:
+			tabs.remove_child(old)
+			old.queue_free()
+		if model.ed.get("mods") == null:
+			var mm := MeshMods.new()
+			mm.name = "MeshMods"
+			model.ed.add_child(mm)
+			mm.setup(model.ed)
+			model.ed.mods = mm
+		tabs.add_child(_modifiers_tab())
+		tabs.move_child(tabs.get_node("Modifiers"), mini(2, tabs.get_tab_count() - 1))
+		var ti := tabs.get_node("Modifiers").get_index()
+		tabs.set_tab_tooltip(ti, _mods_tip())
+		tabs.set_tab_icon(ti, EditorIcons.get_icon("m_modifiers"))
+		tabs.set_tab_title(ti, "")
 
 
 ## (ECurves opened a model - "" a new one) Its recipe read: a generator's rebuilt into it, the steps run.

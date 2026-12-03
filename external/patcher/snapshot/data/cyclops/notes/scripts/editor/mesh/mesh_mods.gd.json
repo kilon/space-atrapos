@@ -1,0 +1,376 @@
+{
+ "file": {
+  "role": "The modifier stacks of the mesh editor's solids: each part can carry Booleans (with another solid as operand) and Mirrors, worked out in order on top of its own mesh, which stays editable. The mesh editor owns one (`ed.mods`, made in me_screen); ModifiersPanel draws it in Morpheas's Modifiers tab; MeshBool does the CSG.",
+  "principles": "- Non-destructive: the stack is meta `modifiers` on the part; its own mesh is never touched until Apply.\n- The result is worked out on a worker, one stack at a time, only when its signature (`_sig`) changes; a stand-in draws it while the part itself is hidden (layers 0).\n- Every stack change is one undo step through `set_stack`; operands are hidden while used and shown again when no longer.\n- Saved as the game sees it: the result in the glb, the stack in extras, the bases and hidden operands in `<file>.mods.scn`.",
+  "change": "- A new modifier kind: add it to `TYPES`, its defaults to `fresh`, its step to `run`, its card to ModifiersPanel, and (if it needs inputs from the scene) to `_inputs` and `_sig`.\n- Anything a result depends on must be in `_sig`, or the stand-in goes stale.\n- `run` executes on a worker: give it only plain data and meshes prepared in `_inputs`.\n- Tests: tests/test_modifiers.gd, and the boolean cases in test_curve_solids / test_curve_bake / test_morpheas."
+ },
+ "blocks": {
+  "const MeshBool": {
+   "hash": "fae79f3576f5",
+   "role": "The tools and names it works with: MeshBool (the CSG), EditMesh (for mirroring), the meta key `META`, the sidecar suffix `SIDE`, the boolean operations `OPS` with their labels, the modifier kinds `TYPES` (for the Add menu) and `CHECK_S`, how often stacks are looked over.",
+   "change": "A new kind goes in `TYPES` as [type, name, icon, tooltip]. Renaming `META` or `SIDE` breaks saved models; `OPS` names must match what MeshBool.run understands."
+  },
+  "var ed": {
+   "hash": "b2d9c048c829",
+   "role": "Its state: the mesh editor, the eyedropper's target `picking`, the results and their signatures `_results`, the stand-ins `_shown`, and the one stack being worked out (`_job`, `_task`, `_out`), with the next check time.",
+   "change": "`_results` and `_shown` are keyed by the part node: `clear` empties them when a model changes. Only one `_job` runs at a time - keep it so, the CSG roots are prepared per job."
+  },
+  "signal changed": {
+   "hash": "c776ef0da4c9",
+   "role": "Says that a part's stack or its result changed, so the Modifiers panel redraws its cards.",
+   "how": "Emitted by `_put`, `_finish` (when errors change or a first result arrives), `set_open`, `renamed` and the eyedropper.",
+   "why": "The panel only rebuilds when told or on its slow poll; without it, errors and new cards would lag.",
+   "change": "Emit it from any new code that changes a stack outside `set_stack`."
+  },
+  "func setup": {
+   "hash": "e4e1a203dff7",
+   "role": "Ties the stacks to their mesh editor.",
+   "how": "Keeps the editor in `ed`; everything else is reached through it (parts, undo, view, messages).",
+   "why": "MeshMods is a plain node made by the editor, so it needs to be told whose stacks it handles.",
+   "change": "Called once from me_screen right after `MeshMods.new()`; call it before anything else."
+  },
+  "func _exit_tree": {
+   "hash": "2f625fa03b64",
+   "role": "Leaves nothing behind when the editor closes: waits for a running job and frees CSG roots not yet handed out.",
+   "how": "Waits on `_task`, then takes and frees the prepared roots still in `_job`.",
+   "why": "A worker task must always be waited for, and CSG nodes made for a job leak if never freed.",
+   "change": "Anything else a new job prepares on the main thread must be freed here too."
+  },
+  "func stack_of": {
+   "hash": "44d9eaf6a102",
+   "role": "Reads a part's modifiers: the list every other function works from.",
+   "how": "Returns the part's `modifiers` meta, or [] for none or an invalid node.",
+   "why": "One safe getter means callers never trip on missing meta or freed nodes.",
+   "change": "It returns the stored array itself: copy it before changing, and change stacks through `set_stack`."
+  },
+  "func fresh": {
+   "hash": "675668046621",
+   "role": "A new modifier of a kind, with its fields' defaults - what Add puts on a stack.",
+   "how": "Builds the common fields (type, name, on, open) and merges in the kind's own: a difference with no operand, or a mirror across X with clipping.",
+   "why": "Every card and `run` can then rely on the fields being there.",
+   "change": "A new kind needs its defaults here; me_model also uses it for the mirror buttons."
+  },
+  "func type_name": {
+   "hash": "d9d6ab16eea1",
+   "role": "The display name of a modifier kind.",
+   "how": "Looks it up in `TYPES`, falling back to the type capitalised.",
+   "why": "Used for new modifiers' names, undo labels and the card's tooltip.",
+   "change": "Keep names in `TYPES`, not here."
+  },
+  "func type_icon": {
+   "hash": "dde7d3e64f5b",
+   "role": "The icon a modifier's card shows: the boolean's operation, or the mirror.",
+   "how": "Picks by type and, for a boolean, by its op.",
+   "why": "The icon tells the operation at a glance, even with the card folded.",
+   "change": "Icons are EditorIcons names; a new kind needs a branch here."
+  },
+  "func has_boolean": {
+   "hash": "48ee9d3446db",
+   "role": "Whether a part's result must be drawn by a stand-in (it has an enabled boolean).",
+   "how": "Scans the stack for an enabled boolean.",
+   "why": "A stack of mirrors only is drawn as the old live mirrored copies; booleans need the worked-out result. me_model's ghosts rely on this.",
+   "change": "If a new kind can't be drawn as copies, count it here too."
+  },
+  "func set_stack": {
+   "hash": "181c62343e79",
+   "role": "Replaces a part's whole stack as one undo step - the way every edit to a stack is made.",
+   "how": "Snapshots the old stack, then registers do/undo closures with the editor's `_do` that put the new or old stack, plus optional extra actions (e.g. hiding an operand).",
+   "why": "Keeps undo exact and every change going through `_put`, which updates the mirror meta, ghosts, stand-in and panel.",
+   "change": "Pass `also`/`also_undo` in pairs. Never mutate the meta directly if it should be undoable."
+  },
+  "func _put": {
+   "hash": "b69277667318",
+   "role": "Stores a stack on a part and brings everything that depends on it up to date.",
+   "how": "Sets or removes the meta, syncs `mesh_mirror`, remakes ghosts, forces a check, updates the stand-in, emits `changed` and redraws.",
+   "why": "One place to keep the mirror copies, stand-in and panel in step with the stack.",
+   "change": "Add any new derived state here, not in the callers."
+  },
+  "func sync_mirror": {
+   "hash": "4decdfbc3762",
+   "role": "Keeps the old `mesh_mirror` meta (read by edit-mode clipping and the mirrored copies) matching the stack's first enabled mirror.",
+   "how": "Copies the axes, clip and merge of the first enabled mirror with an axis on, or removes the meta.",
+   "why": "Edit mode and the ghost copies predate the stack and still read `mesh_mirror`.",
+   "change": "Only the first mirror counts for editing; if that should change, change it here and in me_model."
+  },
+  "func add": {
+   "hash": "77ca825cd2f1",
+   "role": "Adds a modifier of a kind at the end of a part's stack, giving it a unique name.",
+   "how": "Moves a generator's part into your layer first (`_own`), names it `Boolean.001` etc. if taken, appends it and, if it names a visible operand, hides that in the same undo step.",
+   "why": "A modifier on a generated part would vanish on rebuild; the copy in your layer keeps it.",
+   "change": "Returns the index (-1: none). `fields` overrides the defaults - used by `boolean`."
+  },
+  "func boolean": {
+   "hash": "1229c37be3d0",
+   "role": "Puts a Boolean modifier on `a` with `b` as operand - the editor's boolean command (me_files' `boolean`).",
+   "how": "Refuses with a message for bad pairs or skinned solids, leaves edit mode, owns both parts, adds the modifier and optionally works it out at once (`now`, used by tests).",
+   "why": "Booleans would drop bone weights, so skinned solids are refused rather than silently broken.",
+   "change": "Messages go through `ed._say`; keep `op` one of `OPS`."
+  },
+  "func set_field": {
+   "hash": "427b69ac0dd3",
+   "role": "Sets one field of one modifier as an undo step - what every card control calls.",
+   "how": "Copies the stack, changes the field, and sets it back with a label for the field; a newly picked visible operand is hidden in the same step.",
+   "why": "Unchanged values are ignored, so spin boxes and toggles don't flood the undo list.",
+   "change": "A new field gets its undo label in the dictionary at the end."
+  },
+  "func set_open": {
+   "hash": "46affa18bfa5",
+   "role": "Folds or unfolds a card.",
+   "how": "Writes `open` straight into the stored stack (no undo) and emits `changed`.",
+   "why": "Folding is only how it's shown, so it shouldn't be an undo step.",
+   "change": "`open` is part of the stack's JSON, so it is in `_sig` too: folding makes the result be worked out again."
+  },
+  "func move": {
+   "hash": "ce7e4b2d5dd3",
+   "role": "Moves a modifier up or down the stack (the order they're worked out).",
+   "how": "Swaps its place in a copy and sets the stack.",
+   "why": "Order matters: a mirror before or after a boolean gives different shapes.",
+   "change": "`d` is -1 or +1; out-of-range moves do nothing."
+  },
+  "func remove": {
+   "hash": "79d537a52df2",
+   "role": "Deletes a modifier; a boolean's operand is shown again if no other stack uses it.",
+   "how": "Removes it from a copy and, if its operand is hidden and unused elsewhere, shows it in the same undo step.",
+   "why": "An operand hidden for a boolean that no longer exists would look lost.",
+   "change": "`_used_elsewhere` decides; keep the show/hide pair matched."
+  },
+  "func duplicate_mod": {
+   "hash": "c0ef7099760f",
+   "role": "Duplicates a modifier right after itself.",
+   "how": "Deep-copies it, gives it the next free numbered name and inserts it below.",
+   "why": "Like a modeller's duplicate: try a variant without retyping.",
+   "change": "The copy's name gets the first free `.001`, `.002`... suffix: keep that check if names start to matter elsewhere (operands are found by part name, not modifier name)."
+  },
+  "func apply": {
+   "hash": "90d14c5a60ec",
+   "role": "Bakes one modifier into the part's own mesh and takes it off the stack, as one undo step.",
+   "how": "Works out that modifier alone on the base mesh, then swaps the mesh in, drops the ECurve and shape metas (it becomes a mesh object) and sets the shorter stack; the undo puts every meta back.",
+   "why": "Applying out of order is how modellers work: later modifiers then act on the baked mesh.",
+   "change": "A switched-off modifier is refused, as it would show nothing that's on screen. Runs on the main thread, so a heavy boolean stalls briefly; any new meta tying a mesh to its source must be saved and restored here."
+  },
+  "func _own": {
+   "hash": "dd3bbcba1f79",
+   "role": "Makes sure a generator's part is in your layer before a modifier goes on it.",
+   "how": "Asks the host (Morpheas `base_to_layer`) for the layer copy.",
+   "why": "Generated parts are rebuilt from code; a stack on them would be lost.",
+   "change": "Outside Morpheas there's no host and the part is used as is."
+  },
+  "func _skinned": {
+   "hash": "db44ea3d750e",
+   "role": "Whether a solid is skinned to bones.",
+   "how": "Checks for a skin or bone weights in the first surface's format.",
+   "why": "CSG output has no weights, so a boolean would break the rig.",
+   "change": "Called by `boolean` only."
+  },
+  "func _used_elsewhere": {
+   "hash": "dbbbe4c3a9fb",
+   "role": "Whether a solid is still the operand of an enabled boolean (on another part, or in `p`'s new stack).",
+   "how": "Looks through every part's stack, using `st` in place of `p`'s own.",
+   "why": "`remove` must not show an operand another boolean still hides.",
+   "change": "Only enabled booleans count, so a switched-off one gives its operand back to the view."
+  },
+  "func operand_named": {
+   "hash": "06ae5de24330",
+   "role": "Finds an operand by name among the model's solids.",
+   "how": "Searches `ed.parts()` for that name, excluding the part itself.",
+   "why": "Stacks store operands by name so they survive saving and undo; names are resolved when needed.",
+   "change": "Renames must go through `renamed`, or stacks lose their operands."
+  },
+  "func operands": {
+   "hash": "eeca5c3736b2",
+   "role": "Every solid used as an operand by any stack.",
+   "how": "Collects each boolean's resolved operand once.",
+   "why": "Saving takes the hidden ones out of the written model.",
+   "change": "Includes operands of disabled booleans."
+  },
+  "func renamed": {
+   "hash": "7a4807b041fd",
+   "role": "Keeps stacks pointing at an operand after it's renamed.",
+   "how": "Rewrites matching `object` fields in place and emits `changed`.",
+   "why": "Stacks hold names, not nodes; without this a rename would break the boolean.",
+   "change": "me_model's Rename calls it in both do and undo; it isn't an undo step of its own."
+  },
+  "func _inputs": {
+   "hash": "2b8ec937cf8f",
+   "role": "Gathers on the main thread everything `run` needs: the base mesh and each modifier with its operand's mesh and placement.",
+   "how": "Copies each step; for enabled booleans adds the operand's drawn mesh and its transform relative to the part.",
+   "why": "The worker must not touch nodes; this freezes the scene's state into plain data.",
+   "change": "`st` lets `apply` run a single modifier. New scene-dependent inputs go here and in `_sig`."
+  },
+  "func drawn_mesh": {
+   "hash": "8a8b46013e9a",
+   "role": "The mesh an operand shows: its own stack's result if it has one, else its mirrored or plain mesh.",
+   "how": "Uses `_results`, else the editor's `mirrored_mesh`.",
+   "why": "So booleans chain: an operand with modifiers works with what you see.",
+   "change": "Keep in step with how parts are drawn in the view."
+  },
+  "func run": {
+   "hash": "6252b2307be9",
+   "role": "Works out a stack: the result mesh and which modifiers were skipped and why. Runs on a worker or here.",
+   "how": "Folds the steps over the base: a mirror through EditMesh, a boolean through MeshBool with one prepared CSG root each; a failing step is recorded and skipped; unused roots are freed.",
+   "why": "Static and data-only so it is safe off the main thread; a bad step doesn't sink the rest.",
+   "change": "Roots are consumed in order of enabled booleans - must match `_bools`. Errors are keyed by the modifier's index."
+  },
+  "func _bools": {
+   "hash": "a59ae15fbde4",
+   "role": "How many CSG roots a stack's run needs.",
+   "how": "Counts enabled booleans in the inputs.",
+   "why": "The roots are made on the main thread before the worker starts.",
+   "change": "Must count exactly what `run` consumes."
+  },
+  "func _sig": {
+   "hash": "498d622c0c4c",
+   "role": "A signature of everything a part's result depends on, to tell when it must be worked out again.",
+   "how": "Joins the stack (`_stack_sig`: folds and names left out), the base mesh's signature and, per enabled boolean, the operand's mesh, stack, result signature and relative placement.",
+   "why": "Checking a string each tick is cheap; running CSG isn't.",
+   "change": "Add any new input of `run` here, or results go stale."
+  },
+  "func _stack_sig": {
+   "hash": "4d2d6bed5334",
+   "role": "A stack as its result depends on it: the card's fold and the modifier's name left out.",
+   "how": "Copies each modifier without `open` and `name` and joins them as JSON.",
+   "why": "Folding or renaming a card must not run the boolean again - nor every solid that uses this one as an operand.",
+   "change": "A new field that only affects how a card looks belongs in the erased list too."
+  },
+  "func _mesh_sig": {
+   "hash": "5445472b5f56",
+   "role": "A cheap fingerprint of a mesh.",
+   "how": "Instance id, surface and vertex counts and bounds.",
+   "why": "Edits replace or resize meshes, which this notices without hashing vertices.",
+   "change": "An in-place edit that keeps all four would be missed."
+  },
+  "func refresh_now": {
+   "hash": "c88d2f67e4af",
+   "role": "Works out a part's stack here and now and shows it.",
+   "how": "Runs `run` without prepared roots and hands the result to `_finish`.",
+   "why": "Saving, applying and tests need the result immediately.",
+   "change": "Blocks the main thread; use sparingly."
+  },
+  "func result_of": {
+   "hash": "0d198c2043a8",
+   "role": "The part's up-to-date result - what's saved and what tests measure.",
+   "how": "Returns the base for no stack; otherwise refreshes now if the stored result's signature is out of date.",
+   "why": "Saving must never write a stale result.",
+   "change": "Callers get a Mesh; don't modify it, it's what the stand-in draws."
+  },
+  "func error_of": {
+   "hash": "905b6d388686",
+   "role": "Why a modifier was skipped last time (\"\" if it wasn't) - shown in red on its card.",
+   "how": "Reads the stored errors by index.",
+   "why": "The user needs to know why a boolean shows nothing.",
+   "change": "Indexes follow the stack at the time of the run."
+  },
+  "func _process": {
+   "hash": "b36e03c4c019",
+   "role": "The heartbeat: picks the eyedropper's solid, starts and finishes worker jobs, keeps stand-ins placed and looks for stacks to work out.",
+   "how": "Hands a prepared job to a worker a frame later, collects a finished one, moves stand-ins, then every `CHECK_S` finds the first part whose signature changed and prepares its job; finally drops stand-ins of removed parts.",
+   "why": "One job at a time, started from a quiet frame, keeps the editor smooth while results follow edits.",
+   "change": "Timing is by clock, not frames. Stand-ins of freed parts are skipped before the clean-up drops them. Keep heavy work in `run`, never here."
+  },
+  "func _finish": {
+   "hash": "16bd3a9a492e",
+   "role": "Stores a result and shows it.",
+   "how": "Saves mesh, signature and errors, updates the stand-in and emits `changed` only if the errors changed or it's the first result.",
+   "why": "Avoids rebuilding the panel on every result.",
+   "change": "Called from the worker's completion and `refresh_now`, always on the main thread."
+  },
+  "func _wants_stand_in": {
+   "hash": "9e2c08fc1973",
+   "role": "Whether the result should be drawn in place of the part right now.",
+   "how": "Yes if it has a boolean and a result, is in the tree, and isn't being edited (edit mode or ECurve editing).",
+   "why": "While editing, the base must show so you see what you edit.",
+   "change": "Add any new editing mode to the `editing` test."
+  },
+  "func _show": {
+   "hash": "8c5ddf38ed4f",
+   "role": "Makes, updates or removes a part's stand-in.",
+   "how": "Creates a MeshInstance3D in the view's scene, hides the part by setting its layers to 0 (remembered in `mod_layers`), and gives it the result mesh.",
+   "why": "The part stays in place for picking and editing; only its drawing is swapped.",
+   "change": "Restoring the layers is `_drop`'s job; keep the pair."
+  },
+  "func _place": {
+   "hash": "37cd917b745f",
+   "role": "Keeps a stand-in where its part is and looking like it (visibility, outline, material).",
+   "how": "Copies transform, visibility and overlay/override materials each frame.",
+   "why": "Moving or selecting the part must show on the result.",
+   "change": "Copy any new per-part look here."
+  },
+  "func _drop": {
+   "hash": "a92d58367046",
+   "role": "Removes a stand-in and draws the part itself again.",
+   "how": "Frees the node and restores the part's saved layers.",
+   "why": "Leaves no invisible parts when a stack goes or a model closes.",
+   "change": "Safe with freed parts; keep it so."
+  },
+  "func clear": {
+   "hash": "23e5cd2da87c",
+   "role": "Forgets everything when a model is closed or opened.",
+   "how": "Drops every stand-in, clears results and the eyedropper.",
+   "why": "Results are keyed by nodes of the old model.",
+   "change": "Called by me_model and `model_opened`."
+  },
+  "func pick_operand": {
+   "hash": "cce6e79bcf70",
+   "role": "Turns a boolean card's eyedropper on or off.",
+   "how": "Sets or clears `picking` and says what to do.",
+   "why": "Clicking the operand in the view is quicker than finding its name.",
+   "change": "`_pick_operand` does the picking."
+  },
+  "func _pick_operand": {
+   "hash": "0b29ac791a24",
+   "role": "Completes the eyedropper: the next solid selected becomes the operand.",
+   "how": "When the selection moves to another part, reselects the stacked part and sets its `object` field.",
+   "why": "Uses the editor's own selection, so the view and the solids list both work.",
+   "change": "Cancelled if the stacked part leaves the model."
+  },
+  "func before_write": {
+   "hash": "d951d433f043",
+   "role": "Prepares the model for writing: each stacked part carries its result and its stack in extras.",
+   "how": "Copies the stack into `extras`, swaps in `result_of`, restores layers, and lists hidden operands to take out; returns what to undo.",
+   "why": "The game should draw the result and never see editor-only operands.",
+   "change": "Pair with `take_out`, `after_write` and `save_beside` in me_files' save."
+  },
+  "func after_write": {
+   "hash": "2de33bfd1319",
+   "role": "Puts the model back after writing.",
+   "how": "Re-adds hidden operands at their places, restores each part's base mesh and layers and strips the stack's copy from its extras.",
+   "why": "The editor keeps working on bases, not results.",
+   "change": "The extras copy is only for the file: leaving it would write an emptied stack into the next save."
+  },
+  "func take_out": {
+   "hash": "b2465a633741",
+   "role": "Removes hidden operands from the tree just before writing.",
+   "how": "Detaches each listed operand from its parent.",
+   "why": "Written models shouldn't contain them; they go in the sidecar.",
+   "change": "Must be followed by `after_write`."
+  },
+  "func save_beside": {
+   "hash": "f64369c8c24f",
+   "role": "Writes the sidecar `<file>.mods.scn`: each stacked part's base mesh and the hidden operands - or removes an old one.",
+   "how": "Packs a scene of base meshes tagged with their part's path and copies of the operands tagged with parent path and index, and saves it.",
+   "why": "The glb holds only results; this keeps the editable state.",
+   "change": "Paths are relative to the model: must match `model_opened`."
+  },
+  "func _own_all": {
+   "hash": "7a202aa12fea",
+   "role": "Sets a subtree's owner so it's packed or saved with its root.",
+   "how": "Recurses through children setting `owner`.",
+   "why": "PackedScene only saves owned nodes.",
+   "change": "Used for the sidecar and reopening."
+  },
+  "func model_opened": {
+   "hash": "404e1c8586dd",
+   "role": "Restores the stacks after a model is opened: bases and hidden operands from the sidecar, stacks from extras.",
+   "how": "Loads the sidecar, puts the hidden operands back first (they can carry stacks of their own), then finds every stacked part, restores the bases by path, sets the stacks and strips the extras.",
+   "why": "Without the sidecar the saved results stay as plain meshes - nothing breaks.",
+   "change": "Keep the path scheme in step with `save_beside`; a part without its base keeps the saved result and loses its stack."
+  },
+  "func _drop_extras": {
+   "hash": "1db2c4322f30",
+   "role": "Removes the stack copy from a part's extras.",
+   "how": "Erases the key, removing extras if empty.",
+   "why": "The live stack lives in meta `modifiers`; the extras copy is only for the file.",
+   "change": "Called for every stacked part on open."
+  }
+ }
+}

@@ -1,19 +1,19 @@
 {
  "file": {
-  "role": "The mesh editor's helper for library shapes and booleans: the SHAPE panel (a shape's parameters, its part made again as they change), adding shapes by double-click or drag, saving them, and the BOOLEAN panel (union, subtract, intersect, slice of two parts). The editor (`ed`, mesh_editor) creates it in `setup` and calls into it; MeshBool does the cutting, ShapeLibrary the making.",
-  "principles": "- Heavy work on workers: shapes made and booleans worked out off the main thread, collected in `_process`, so the editor never freezes.\n- A part made from a shape keeps its recipe in the `mesh_shape` meta until its vertices are edited; then it's a plain mesh.\n- Every change is one undo step (`ed._do` / `ed._push`), with both directions captured as closures.",
-  "change": "- New boolean operation: add a row to `bool_items` and teach MeshBool.run and `_bool_apply` about it (LABEL too).\n- Keep the worker hand-off rules: CSG roots come from MeshBool.prepare a frame before the task, and every task is waited for (`_exit_tree`).\n- The old shape browser is hidden now (the Shapes tab shows ECurve primitives); dropping still goes through `drop_point` / `drop_hit`.\n- Tests: `ed.boolean(op, a, b, true)` and `add_shape_now` run without workers; see tests/test_mesh_editor*.gd."
+  "role": "The mesh editor's helper for library shapes: the SHAPE panel (a shape's parameters, its part made again as they change), adding shapes by double-click or drag, and saving, renaming and deleting them in the library. The editor (`ed`) creates it in me_screen and calls into it; ShapeLibrary makes the meshes. Booleans are no longer here - they are modifiers (MeshMods).",
+  "principles": "- Heavy work on a worker: shapes are made off the main thread, queued and collected in `_process`, so the editor never freezes.\n- A part made from a shape keeps its recipe in the `mesh_shape` meta until its vertices are edited; then it's a plain mesh.\n- Every change is one undo step (`ed._do` / `ed._push`), with both directions captured as closures.",
+  "change": "- Keep the worker hand-off rules: one shape task at a time, newer previews replace older ones in `_gen_queue`, and the task is always waited for (`_exit_tree`).\n- The old shape browser is hidden now (the Shapes tab shows ECurve primitives); dropping still goes through `drop_point` / `drop_hit`.\n- Tests: `add_shape_now` and `set_part_param(..., now = true)` run without workers; see tests/test_mesh_editor*.gd."
  },
  "blocks": {
   "const Shapes": {
-   "hash": "386e8f22e52f",
-   "role": "The helper scripts this node drives: the shape generators, the library and its browser and panel, the boolean maker, mesh loading and thumbnails.",
+   "hash": "77260c0b95e0",
+   "role": "The helper scripts this node drives: the shape generators, the library and its browser and panel, mesh loading and thumbnails.",
    "change": "Preloaded so the file works in scripts run with `-s` too; rename a path here if one of those files moves."
   },
   "var ed": {
-   "hash": "300a0a73531c",
-   "role": "The node's state: the editor it serves, the library, browser and panel, the picked shape, the Keep B option, and the two worker pipelines (`_task*` for booleans, `_gen*` for shapes) with their queue and the before-state of a shape being changed.",
-   "change": "Only touch the task fields through `_process` and `boolean` / `_gen`: they track one running task each, and a stray reset leaks a worker task."
+   "hash": "9ec433a2ec39",
+   "role": "The node's state: the editor it serves, the library, browser and panel, the picked shape, and the shape-making pipeline (`_gen*`: the running task, its result, the request it's for and the queue) with the before-state of a shape being changed.",
+   "change": "Only touch the `_gen*` fields through `_gen` and `_process`: they track one running task, and a stray reset leaks a worker task."
   },
   "func setup": {
    "hash": "447de68f8eb2",
@@ -23,38 +23,24 @@
    "change": "Called once by me_screen.gd. A new panel button: add its signal in ShapePanel and connect it here."
   },
   "func _exit_tree": {
-   "hash": "34511e11e460",
-   "role": "Cleans up when the editor closes: waits for any running worker task and frees CSG roots still prepared.",
-   "how": "Waits on both task ids, then frees the holders `MeshBool.take` hands back.",
-   "why": "Leaving a task running while its node is freed crashes the engine; un-taken CSG roots would leak.",
-   "change": "Any new worker task in this file must be added to the list waited for here."
+   "hash": "a8138ecbfce0",
+   "role": "Cleans up when the editor closes: waits for a shape still being made.",
+   "how": "Waits on `_gen_task` and marks it idle.",
+   "why": "Leaving a worker task running while its node is freed crashes the engine.",
+   "change": "Any new worker task in this file must be waited for here too."
   },
   "func build_right": {
-   "hash": "e779bbc8d619",
-   "role": "Builds the BOOLEAN and SHAPE sections of the editor's right panel.",
-   "how": "One icon button per `bool_items` entry, the Keep B check box beside them, a hidden note label, then the SHAPE panel; `refresh` sets their state.",
-   "why": "The buttons are icons with tooltips so the row stays one line; the tooltip carries what each tool needs.",
-   "change": "Called by me_screen.gd when it lays out the right panel. Button names (`Bool_<op>`) are what tests find them by - keep them."
-  },
-  "func bool_items": {
-   "hash": "3470d67e3896",
-   "role": "The one list of boolean tools, used by both the panel's buttons and the right-click menu.",
-   "how": "Each row is [icon, name, keys, help, action, op, enabled], with A and B's names put into the help text and enabled only when a pair exists and nothing is busy.",
-   "why": "One source means the panel and the menu never disagree about what a tool does or when it works.",
-   "change": "Add a tool here as a new row; the panel and the menu pick it up. Keep the field order, callers index it."
-  },
-  "func bool_pair": {
-   "hash": "e8b290f13918",
-   "role": "Works out the two parts a boolean acts on: A and B.",
-   "how": "The last two selected parts (A first), or else the selected part plus the one right-clicked (`_menu_prev`).",
-   "why": "Booleans aren't symmetric (A minus B), so the order has to follow what the user did.",
-   "change": "If selection rules change in the editor, keep `selected_parts` ordered by when each was picked, or A and B swap."
+   "hash": "e19d23b2da04",
+   "role": "Builds the SHAPE section of the editor's side panel.",
+   "how": "Adds the section heading with its tooltip and the shape panel, then `refresh` fills it.",
+   "why": "The heading's text (`SHAPE`) is how the merged side panel orders and shows it (`SIDE_ORDER`, `update_side_panel`).",
+   "change": "Called by me_screen's `_build_right`; keep the heading text in step with `SIDE_ORDER`."
   },
   "func refresh": {
-   "hash": "3f6cdf0973fd",
-   "role": "Brings the boolean buttons and the SHAPE panel up to date with the selection.",
-   "how": "Re-reads `bool_items` to enable/disable each button and reset its tooltip, updates the note, then `_show_panel`.",
-   "why": "The editor calls it whenever the selection or the busy state changes, so the tools never offer something that can't run.",
+   "hash": "225740841f58",
+   "role": "Brings the SHAPE panel up to date with the selection.",
+   "how": "Calls `_show_panel`.",
+   "why": "The editor calls it when the selection changes (me_files), so the panel always shows the right shape.",
    "change": "Keep it cheap: it runs on every selection change."
   },
   "func _show_panel": {
@@ -79,11 +65,11 @@
    "change": "Requests are dictionaries with `kind` and `entry`; `_gen_done` must handle any new kind."
   },
   "func _process": {
-   "hash": "2a326e3f0522",
-   "role": "Runs the worker pipelines each frame: collects finished shapes and booleans and starts the next ones.",
-   "how": "Finishes a done shape task (`_gen_done`), starts the next queued one; starts a prepared boolean once a frame has passed since `MeshBool.prepare`, and applies it when done.",
-   "why": "Workers keep the editor responsive; the one-frame delay before a boolean lets CSG roots settle on the main thread, avoiding a crash when the worker touches them.",
-   "change": "Always `wait_for_task_completion` a finished task. Don't start the boolean task in the same frame as `prepare`."
+   "hash": "1668a90cc953",
+   "role": "Runs the shape-making pipeline each frame: collects a finished shape and starts the next queued one.",
+   "how": "When the task is done it waits on it, hands the mesh to `_gen_done`, then pops the next request and makes its mesh on a worker with ShapeLibrary.mesh_of.",
+   "why": "Workers keep the editor responsive while shapes with many segments are made.",
+   "change": "Always `wait_for_task_completion` a finished task; give the worker only the entry data, never nodes."
   },
   "func _gen_done": {
    "hash": "0d27aa97d6d6",
@@ -182,20 +168,6 @@
    "how": "Asks first for a built-in shape (calling itself again confirmed), then removes and saves.",
    "why": "Same guard as renaming: built-in shapes need a deliberate yes; in a mod it only hides it there.",
    "change": "The confirm text names the count of built-in shapes; update it if the library's size changes."
-  },
-  "func boolean": {
-   "hash": "edb04da3b433",
-   "role": "Starts a boolean (union, difference, intersection, slice) of two parts.",
-   "how": "Picks the pair, refuses skinned parts and generated hulls with holes, turns a generator's part into a layer copy, then either runs MeshBool now or prepares CSG roots for a worker started next frame by `_process`.",
-   "why": "Booleans on big meshes take time; on a worker the editor stays live. Skinned parts would lose their weights.",
-   "change": "`now` is for tests. Keep the `prep` / `frame` hand-off: starting the worker before CSG roots settle crashes."
-  },
-  "func _bool_apply": {
-   "hash": "fa72c463e46a",
-   "role": "Applies a boolean's result to the model as one undo step.",
-   "how": "Swaps A's mesh, drops its mirror/shape metas (or keeps a live `curve_solid` recipe if both parts came from curves), adds the slice piece, hides or removes B; `undo_it` restores all of it.",
-   "why": "Undo needs every piece of state captured before the change; the live recipe keeps curve-made results editable.",
-   "change": "Any new meta a part carries must be saved and restored here too, or undo loses it."
   }
  }
 }

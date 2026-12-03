@@ -11,9 +11,9 @@
    "change": "A new sketch tool needs a `TOOLS` entry and handling in ct_input; the pixel distances change how easily things are picked and snapped."
   },
   "var ed": {
-   "hash": "60bfb4054632",
+   "hash": "452809442860",
    "role": "The editor's state: the host editor `ed`, the overlay `layer`, the model's `curves` and selection, Object/Edit mode and its select kind, the active sketch tool and its points, snapping and plane settings, the running operation `op`, the drag, and caches.",
-   "change": "Don't add members casually: a new member doesn't reach an editor already open on hot reload - keep extra state in metas, as the SOLID box's controls and the next curve id do."
+   "change": "Don't add members casually: a new member doesn't reach an editor already open on hot reload - keep extra state in metas. Assigning a new `curves` list clears `_id_index` (its setter), so id lookups never return a stale index after an undo or a bake."
   },
   "func owner_xfs": {
    "hash": "b6ae36764787",
@@ -23,11 +23,11 @@
    "change": "Call once per operation and pass the result down (`cx`): it walks every part, so it is not free in a loop."
   },
   "func _own": {
-   "hash": "77ff9af80751",
+   "hash": "69d69604add3",
    "role": "Records one recipe's transform for each curve id it uses.",
-   "how": "For a live boolean it recurses into both sides, B multiplied by its placement in A; otherwise it maps each id (and the axis) to the transform, first owner wins.",
-   "why": "Booleans nest; the B side's curves must show where B sits inside A.",
-   "change": "New recipe kinds that nest other recipes need a branch here and in `spec_ids`."
+   "how": "Maps each id in the recipe's `ids` (and its revolve `axis`) to the transform; the first owner wins.",
+   "why": "`owner_xfs` builds its map through it, so a moved solid's curves draw where the solid is.",
+   "change": "A new recipe field holding curve ids needs adding here and in `spec_ids`."
   },
   "func cx": {
    "hash": "cd363c7fa705",
@@ -61,7 +61,7 @@
    "hash": "631e72a8eb13",
    "role": "Reads a transform back from 12 numbers.",
    "how": "Rebuilds basis and origin; anything malformed gives identity.",
-   "why": "Saved recipes and boolean `b_xf` fields come back through it.",
+   "why": "Saved recipes and an operation's preview placement come back through it.",
    "change": "Keep in step with `xf_arr`."
   },
   "func _nid": {
@@ -301,11 +301,11 @@
    "change": "Use at the start of each curve operation."
   },
   "func spec_ids": {
-   "hash": "6a914b5e6ecf",
-   "role": "Every curve id a recipe uses, including both sides of a live boolean and an axis.",
-   "how": "Recurses through booleans and collects ids and the axis.",
+   "hash": "543e1450bf4f",
+   "role": "Every curve id a recipe uses: its `ids` plus a revolve axis.",
+   "how": "Copies `ids` and appends `axis` when it is set.",
    "why": "Deleting or moving curves needs to know which solids depend on them.",
-   "change": "Keep in step with `_own` for new recipe kinds."
+   "change": "Keep in step with `_own` for any new recipe field holding curve ids."
   },
   "func part_spec": {
    "hash": "0cf73e6dee3a",
@@ -316,9 +316,9 @@
   },
   "func node_at": {
    "hash": "2aa485552abd",
-   "role": "The step of a recipe at a path down a boolean's sides.",
-   "how": "Follows the \"a\"/\"b\" keys.",
-   "why": "The recipe tree addresses nested steps this way.",
+   "role": "The step of a recipe at a path of keys; the empty path (what the recipe rows use) is the recipe itself.",
+   "how": "Follows each key in turn, giving {} where one is missing.",
+   "why": "The recipe rows and the overview address a step by path, so their handlers need not know the recipe's shape.",
    "change": "Paths are arrays of keys; keep the same shape in `with_node`."
   },
   "func with_node": {
@@ -526,35 +526,7 @@
   },
   "func update_ghosts": {
    "hash": "6745c7b33b2a",
-   "role": "Shows the solids used inside recipes (cuts, joins, commons) as see-through ghosts.",
-   "how": "Declared here without a body; the real one is in ct_view.gd.",
-   "why": "Code in files lower down the chain (nearer ct_base) calls it; this declaration lets that code compile without seeing the file that defines it.",
-   "change": "Change the definition in ct_view.gd; keep this line's signature identical, or the chain fails to compile."
-  },
-  "func _ghost_hit": {
-   "hash": "ab36cf90d362",
-   "role": "The tool step whose ghost is under the mouse.",
-   "how": "Declared here without a body; the real one is in ct_view.gd.",
-   "why": "Code in files lower down the chain (nearer ct_base) calls it; this declaration lets that code compile without seeing the file that defines it.",
-   "change": "Change the definition in ct_view.gd; keep this line's signature identical, or the chain fails to compile."
-  },
-  "func pick_step": {
-   "hash": "af70725369f6",
-   "role": "Picks a recipe step: selects its solid and its edges.",
-   "how": "Declared here without a body; the real one is in ct_view.gd.",
-   "why": "Code in files lower down the chain (nearer ct_base) calls it; this declaration lets that code compile without seeing the file that defines it.",
-   "change": "Change the definition in ct_view.gd; keep this line's signature identical, or the chain fails to compile."
-  },
-  "func _step_to": {
-   "hash": "7eebdd7e1d16",
-   "role": "Moves a dragged recipe step as a whole.",
-   "how": "Declared here without a body; the real one is in ct_view.gd.",
-   "why": "Code in files lower down the chain (nearer ct_base) calls it; this declaration lets that code compile without seeing the file that defines it.",
-   "change": "Change the definition in ct_view.gd; keep this line's signature identical, or the chain fails to compile."
-  },
-  "func _step_word": {
-   "hash": "bde1cdb6ff21",
-   "role": "A step's word: cut, join or common part.",
+   "role": "Shows the Cut-role edges inside solids (holes, pockets) as see-through red ghosts.",
    "how": "Declared here without a body; the real one is in ct_view.gd.",
    "why": "Code in files lower down the chain (nearer ct_base) calls it; this declaration lets that code compile without seeing the file that defines it.",
    "change": "Change the definition in ct_view.gd; keep this line's signature identical, or the chain fails to compile."

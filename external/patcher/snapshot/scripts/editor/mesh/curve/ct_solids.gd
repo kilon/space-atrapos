@@ -293,7 +293,7 @@ func spec_of(kind: String, v: float) -> Dictionary:
 
 
 ## The mesh recipe `spec` makes of the curves as they are now (null: it can't - a curve gone...). `p`: the
-## part it's for (a baked solid inside a boolean is moved with its edges through that part's cache).
+## part it's for (a baked solid is moved with its edges through that part's cache).
 func solid_of(spec: Dictionary, p: MeshInstance3D = null) -> ArrayMesh:
 	if str(spec.get("kind", "")) == "edges":
 		if p == null and ed and ed.model:
@@ -301,16 +301,6 @@ func solid_of(spec: Dictionary, p: MeshInstance3D = null) -> ArrayMesh:
 				if _holds_spec(q.get_meta("curve_solid", {}), int(spec.get("net", 0))):
 					p = q
 		return edge_solid(p, spec) if p else null
-	if str(spec.get("kind", "")) == "bool":
-		# (a live boolean: both solids made from their curves, then A op B - B where it was in A)
-		var ma := solid_of(spec.get("a", {}), p)
-		var mb := solid_of(spec.get("b", {}), p)
-		if ma == null or mb == null:
-			return null
-		var MB: GDScript = load("res://scripts/editor/mesh/mesh_bool.gd")
-		var r: Dictionary = MB.run(ma, mb, xf_of(spec.get("b_xf", [])), str(spec.get("op", "difference")))
-		var ms: Array = r.get("meshes", [])
-		return auto_smooth(ms[ms.size() - 1]) if str(r.get("error", "")) == "" and not ms.is_empty() else null
 	var cs := curves_of(spec.get("ids", []))
 	if cs.is_empty():
 		return null
@@ -794,17 +784,12 @@ static func default_axis(c: Dictionary) -> Array:
 
 
 ## What a solid's mesh is made from, as text (the same text: no need to make it again).
-## A recipe (a boolean's sides too) holding the baked solid whose net is `net`.
+## A recipe holding the baked solid whose net is `net`.
 static func _holds_spec(spec: Dictionary, net: int) -> bool:
-	if str(spec.get("kind", "")) == "bool":
-		return _holds_spec(spec.get("a", {}), net) or _holds_spec(spec.get("b", {}), net)
 	return str(spec.get("kind", "")) == "edges" and int(spec.get("net", 0)) == net
 
 
 func _solid_key(spec: Dictionary) -> String:
-	if str(spec.get("kind", "")) == "bool":
-		# (a live boolean: each side's own key - a baked side by its brief, not its whole mesh)
-		return "bool %s %s %s %s" % [str(spec.get("op", "")), str(spec.get("b_xf", [])), _solid_key(spec.get("a", {})), _solid_key(spec.get("b", {}))]
 	if str(spec.get("kind", "")) == "edges":
 		# (its edges by a hash of what they are, not written out as text: 91 solids' keys were 120 ms a frame)
 		return "edges %d %d %d %d" % [int(spec.get("net", 0)), (spec.get("faces", []) as Array).size(), (spec.get("mesh", {}).get("v", []) as Array).size(), hash(curves_of(spec.get("ids", [])))]
@@ -828,12 +813,12 @@ func refresh_solids() -> void:
 		if not p.has_meta("curve_solid") or (ed.mode == "edit" and p == ed.part):
 			continue
 		var spec: Dictionary = p.get_meta("curve_solid")
-		if not only.is_empty() and not only.has(p) and str(spec.get("kind", "")) != "bool":
+		if not only.is_empty() and not only.has(p):
 			continue   # (a drag: only the solids its points can change looked at - not ninety keys a frame, twice)
 		var key := _solid_key(spec)
 		if key == str(p.get_meta("curve_solid_key", "")):
 			continue
-		# (made again at once, live booleans too - no waiting while a curve's dragged)
+		# (made again at once - no waiting while a curve's dragged)
 		var m: ArrayMesh
 		if str(spec.get("kind", "")) == "edges":
 			m = edge_solid(p, spec)

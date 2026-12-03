@@ -578,11 +578,11 @@
    "change": "For any visible vertex use `_any_handle`. The radius is `HANDLE_PX` (ct_base)."
   },
   "func select": {
-   "hash": "0fd66e39f672",
+   "hash": "e7bce1c0f5a5",
    "role": "Selects a curve (or with `add`, toggles it into the selection); -1 clears.",
    "how": "Refuses locked edges, clears the other picks unless adding (keeping locked solids' edges), updates `sel`, and makes the curve's solid finer for editing (`_finer_for_edit`).",
    "why": "The single entry point keeps picks of curves, points, faces, solids and collections exclusive.",
-   "change": "Anything new that can be picked should be cleared here too."
+   "change": "Anything new that can be picked should be cleared here too; the panel and pick overlay are refreshed at the end."
   },
   "const LINE_CHUNK": {
    "hash": "96c5ccff22fc",

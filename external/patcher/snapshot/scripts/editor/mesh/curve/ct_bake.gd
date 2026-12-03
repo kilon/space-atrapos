@@ -101,13 +101,8 @@ const SETTLE_RELAYOUT := false   # (the user: no remesh after a vertex move - an
 
 # --- bake: a solid's recipe worked out into curves of its own ------------------------------------
 
-## Bake solid `p` (the selected one): its tools (the solids cut from it / joined to it / in common
-## with it) and the curves it's made from worked out into the outlines they make together - new
-## curves on its surfaces, one set a level (a pocket, a step: a level of its own), each level an
-## extrusion of them. The tools go, and the curves they and it were made from (unless another solid
-## uses them); the new curves are ordinary curves - reshape them and the solid follows. A tool that
-## doesn't touch the solid isn't baked (it stays a step of it, its curves kept), nor one that's
-## not an extrusion along the solid's own axis (it - and the steps after it - stay live). One undo step.
+## Bake solid `p` (the selected one): the curves it's made from worked out into edges of its own on its surfaces
+## (bake_edges) - reshape them and the solid follows. One undo step.
 func bake_solid(p: MeshInstance3D = null) -> bool:
 	return bake_edges(p)
 
@@ -180,19 +175,16 @@ func bake_solid_pieces(p: MeshInstance3D = null) -> bool:
 			ends.append(int(nc["id"]))
 		pieces.append({"role": item["role"], "loops": [ends]})
 	var core := {"kind": "baked", "ids": ids, "pieces": pieces, "segs": int(plan["segs"]), "axis": -1}
-	for st: Dictionary in plan["live"]:
-		core = {"kind": "bool", "op": st["op"], "a": core, "b": st["b"], "b_xf": st["b_xf"]}
 	curves = kept
 	sel = []
 	var after := _state()
+	(after[2] as Dictionary).erase(p.get_instance_id())   # (its new recipe is _bake_set's to give: a snapshot of the old one (a re-bake) would put it back)
 	var out := []   # (the solids baked in: out of the model - undo puts them back where they were)
 	for q: MeshInstance3D in merged:
 		out.append([q, q.get_parent(), q.get_index()])
 	_bake_set(p, after, core, new_name, out, true)
 	ed._push("Bake solid", _bake_set.bind(p, before, spec, old_name, out, false), _bake_set.bind(p, after, core, new_name, out, true))
-	var left := int(plan["skipped"])
-	ed._say("Baked: one solid, its %d edges%s." % [ids.size(),
-		(" - %d tool%s left live (not touching it, or not along its axis)" % [left, "" if left == 1 else "s"]) if left > 0 else ""])
+	ed._say("Baked: one solid, its %d edges." % ids.size())
 	return true
 
 
@@ -202,7 +194,7 @@ func can_bake(p: MeshInstance3D) -> bool:
 	return not spec.is_empty()
 
 
-## Bake solid `p` (the selected one): the solid as it is - its tools worked in - and every other solid
+## Bake solid `p` (the selected one): the solid as it is (its own mesh - modifiers stay modifiers) and every other solid
 ## touching it (overlapping or meeting it) joined into one mesh, and that mesh's edges (where its faces
 ## meet at an angle) traced into curves - each edge one curve, corner to corner or a closed loop, with as
 ## few points as keep its shape. The curves are the solid's edges: move a point and that edge of the
@@ -238,7 +230,7 @@ func bake_edges(p: MeshInstance3D = null, guides := [], alone := false, only_gui
 		m = u
 		box = m.get_aabb()
 		merged.append(q)
-	var base := auto_smooth(m) if not merged.is_empty() or str(spec.get("kind", "")) == "bool" else m
+	var base := auto_smooth(m) if not merged.is_empty() else m
 	for si in base.get_surface_count():
 		base.surface_set_material(si, p.mesh.surface_get_material(mini(si, p.mesh.get_surface_count() - 1)))
 	var EN: GDScript = load("res://scripts/editor/mesh/edge_net.gd")
@@ -365,6 +357,7 @@ func bake_edges(p: MeshInstance3D = null, guides := [], alone := false, only_gui
 	curves = kept
 	sel = []
 	var after := _state()
+	(after[2] as Dictionary).erase(p.get_instance_id())   # (its new recipe is _bake_set's to give: a snapshot of the old one (a re-bake) would put it back)
 	var out := []   # (the solids baked in: out of the model - undo puts them back where they were)
 	for q: MeshInstance3D in merged:
 		out.append([q, q.get_parent(), q.get_index()])
@@ -1354,16 +1347,11 @@ func _bake_set(p: MeshInstance3D, st: Array, spec: Dictionary, nm := "", parts_o
 	_refresh_panel()
 
 
-## What baking recipe `spec` makes: {levels: [{lo, hi, curves}], live: [steps kept], gone_ids, keep_ids,
-## skipped, segs} or {error}.
+## What baking recipe `spec` makes: {items, gone_ids, keep_ids, merged, segs} or {error}.
 func bake_plan(spec: Dictionary, extra := []) -> Dictionary:
-	var chain := []   # the steps on top of the base, first to last: {op, b, b_xf}
 	var base := spec
-	while str(base.get("kind", "")) == "bool":
-		chain.push_front({"op": str(base.get("op", "difference")), "b": base.get("b", {}), "b_xf": base.get("b_xf", [])})
-		base = base.get("a", {})
 	if base.has("pieces"):
-		if chain.is_empty() and extra.is_empty():
+		if extra.is_empty():
 			return {"error": "it's baked already - its edges are its own: reshape them."}
 		return {"error": "it's baked already: its edges are its own (bake the other solids into it from them)."}
 	if not str(base.get("kind", "")) in ["extrude", "baked"]:
@@ -1380,22 +1368,6 @@ func bake_plan(spec: Dictionary, extra := []) -> Dictionary:
 		return {"error": "its edges must be closed and flat across its axis."}
 	var gone := spec_ids(base)
 	var keep := []
-	var live := []
-	var skipped := 0
-	var stop := false
-	for st: Dictionary in chain:
-		var b_tree = null if stop else _bake_tree(st["b"], xf_of(st["b_xf"]), bk)
-		if b_tree == null:
-			stop = true   # (not along the axis / not an extrusion: it - and all after it - stay live)
-		elif not _bake_touch(bt, b_tree, bk):
-			b_tree = null   # (it doesn't touch the solid: not part of the bake)
-		if b_tree == null:
-			live.append(st)
-			keep.append_array(spec_ids(st["b"]))
-			skipped += 1
-			continue
-		bt = {"op": st["op"], "a": bt, "b": b_tree}
-		gone.append_array(spec_ids(st["b"]))
 	# other solids touching it (or touching one that does): joined in - their parts go
 	var merged := []
 	var more := true
@@ -1434,7 +1406,7 @@ func bake_plan(spec: Dictionary, extra := []) -> Dictionary:
 			levels.back()["hi"] = hi
 		else:
 			levels.append({"lo": lo, "hi": hi, "key": key})
-	if chain.size() == skipped and merged.is_empty() and not base.has("roles") and not base.has("per") and cs0.size() == 1:
+	if merged.is_empty() and not base.has("roles") and not base.has("per") and cs0.size() == 1:
 		return {"error": "nothing to bake - it's made of one edge already."}
 	var items := _bake_features(bt, bk)   # (its features: one body outline, the cuts in it)
 	if items.is_empty():
@@ -1444,7 +1416,7 @@ func bake_plan(spec: Dictionary, extra := []) -> Dictionary:
 				items.append({"c": c, "role": "cut" if c.get("hole", false) else "add", "h": float(lv["hi"]) - float(lv["lo"])})
 	if items.is_empty():
 		return {"error": "nothing's left of it to bake."}
-	return {"items": items, "live": live, "gone_ids": gone, "keep_ids": keep, "skipped": skipped, "merged": merged, "segs": int(base.get("segs", segs))}
+	return {"items": items, "gone_ids": gone, "keep_ids": keep, "merged": merged, "segs": int(base.get("segs", segs))}
 
 
 ## The bake as the solid's features (what it was made as - one body, the cuts in it), not slices:
@@ -1608,12 +1580,6 @@ func _loop_curve(f: PackedVector2Array, t: float, bk: Dictionary, polys: Array, 
 
 ## Recipe `spec` placed by `xf` as the bake's tree (null: it can't bake - not extrusions along the axis).
 func _bake_tree(spec: Dictionary, xf: Transform3D, bk: Dictionary):
-	if str(spec.get("kind", "")) == "bool":
-		var a = _bake_tree(spec.get("a", {}), xf, bk)
-		var b = _bake_tree(spec.get("b", {}), xf * xf_of(spec.get("b_xf", [])), bk)
-		if a == null or b == null:
-			return null
-		return {"op": str(spec.get("op", "difference")), "a": a, "b": b}
 	if not str(spec.get("kind", "")) in ["extrude", "baked"] or spec.has("pieces"):
 		return null
 	return _bake_leaf(spec, xf, bk)

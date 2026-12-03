@@ -2332,9 +2332,6 @@ func pick_handle(at: Vector2) -> Array:
 func select(i: int, add := false) -> void:
 	if i >= 0 and i < curves.size() and _locked_ids().has(int(curves[i].get("id", -1))):
 		return   # (an edge of a solid that can't be picked: left as it is)
-	if has_meta("step_pick"):
-		remove_meta("step_pick")   # (a tool step no longer the pick: its ghost back to its own colour)
-		update_ghosts()
 	if not add:
 		sel = _kept_sel()
 		remove_meta("last_handle")
