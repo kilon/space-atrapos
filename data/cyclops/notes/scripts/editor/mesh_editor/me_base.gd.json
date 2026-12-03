@@ -21,9 +21,9 @@
    "change": "Raising them costs memory - edit-mode steps hold whole mesh snapshots, so big meshes reach the byte cap first."
   },
   "var _note": {
-   "hash": "19bb242c18d1",
-   "role": "The editor's UI widgets and private working state: the status label, file list, parts tree, panel fields, tool buttons, background tasks (`_task*`, `_scan*`), ghosts, the cached triangle mesh for picking, variants, the selected parts and the tool helpers (`shape_tools`, `mat_tools`, `mesh_ops`, `deform`, `ref_images`, `curve_tools`).",
-   "change": "Widgets are built in me_screen.gd; anything that keeps a node must handle it being freed (check `is_instance_valid`). `_menu_tab` and `_art_ok` appear unused."
+   "hash": "5899c8b0a91f",
+   "role": "The editor's UI widgets and private working state: the status label, file list, parts tree, panel fields, tool buttons, background tasks (`_task*`, `_scan*`), ghosts, the cached triangle mesh for picking, variants, the selected parts and the tool helpers (`shape_tools`, `mods` - the modifier stacks, `mat_tools`, `mesh_ops`, `deform`, `ref_images`, `curve_tools`).",
+   "change": "Widgets are built in me_screen.gd; anything that keeps a node must handle it being freed (check `is_instance_valid`). A new helper is declared here and made in me_screen's `_build`, before the panels that use it."
   },
   "func _btn": {
    "hash": "ed469ae59a06",
@@ -52,9 +52,9 @@
    "change": "Change the sizes here to restyle every tool button at once."
   },
   "const SIDE_ORDER": {
-   "hash": "20b12f1266ab",
-   "role": "The order of the side panel's sections, each shown only when relevant to the selection.",
-   "change": "Add a new section's heading text here, or `update_side_panel` won't place it; the heading text must match exactly."
+   "hash": "15ad1ba19d33",
+   "role": "The order of the side panel's sections (edit mesh, overview, solid, recipe, edges, sketch, solids from edges, shape, material, reference images), each shown only when relevant to the selection.",
+   "change": "Add a new section's heading text here, or `update_side_panel` won't place it; the heading text must match exactly. Modifiers aren't here: they have their own Morpheas tab."
   },
   "func _section_title": {
    "hash": "d19549122b77",

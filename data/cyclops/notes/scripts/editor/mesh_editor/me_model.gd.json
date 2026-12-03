@@ -1,7 +1,7 @@
 {
  "file": {
-  "role": "The ECurves editor's model: opening and installing a model, its parts list and selection, adding, duplicating and deleting parts, the mirror modifier, the T-pose and hidden weapons, surface materials, binding parts to a character's skeleton and making parts from bones. Link 2 of 7 in the MeshEditor chain (me_base < me_model < me_files < me_edit < me_input < me_screen < mesh_editor.gd).",
-  "principles": "- Every change is one undo step: `_do` / `_push` with a do and an undo closure, often swapping whole state snapshots.\n- Settings are kept, not baked: mirror, T-pose, bone links and hidden weapons are metas undone on save, so files hold the real model.\n- Slow work (reading files, posing meshes) runs on a worker; the result is installed on the main thread.\n- Generator parts (Morpheas's base) are replaced on rebuild; the editor lets go of them cleanly.",
+  "role": "The ECurves editor's model: opening and installing a model, its solids list and selection, adding, duplicating and deleting parts, the mirror buttons (over MeshMods' Mirror modifier), the T-pose and hidden weapons, surface materials, binding parts to a character's skeleton and making parts from bones. Link 2 of 7 in the MeshEditor chain (me_base < me_model < me_files < me_edit < me_input < me_screen < mesh_editor.gd).",
+  "principles": "- Every change is one undo step: `_do` / `_push` with a do and an undo closure, often swapping whole state snapshots.\n- Settings are kept, not baked: modifiers, T-pose, bone links and hidden weapons are metas undone on save, so files hold the real model.\n- Slow work (reading files, posing meshes) runs on a worker; the result is installed on the main thread.\n- Generator parts (Morpheas's base) are replaced on rebuild; the editor lets go of them cleanly.",
   "change": "- New per-part data: a meta here, saved and restored through glTF extras (me_files.gd and `_set_model`).\n- Keep the meta key lists (`_bind_state`, `_tpose_done`) in step with what save reads.\n- After adding or removing parts call `_fill_parts`; after selection changes `_selected_now`.\n- Test: tests/test_mesh_editor.gd and tests/test_curve_ecurve.gd."
  },
  "blocks": {
@@ -34,11 +34,11 @@
    "change": "Returns false (with a message) if the file can't be read."
   },
   "func _set_model": {
-   "hash": "85b9c788a0e5",
+   "hash": "c78a9686cc5d",
    "role": "Installs a model in the editor: the single place a model becomes the one being edited.",
-   "how": "Leaves Edit mode, frees the old model, ghosts and undo history, then restores each part's saved metadata (shape recipes, ECurve data, mesh-object flags, generator bases), dresses it in the game's materials, resets skeletons and animations, collects materials, fills the panels and frames the view. Plain meshes are converted to ECurve objects in the background.",
-   "why": "Saved files keep editor data in glTF \"extras\"; turning them back into metas here is what makes a reopened model editable as it was.",
-   "change": "A new per-part saved setting: read it from `extras` here and write it where models are saved (me_files.gd). Keep `host.model_opened` last - Morpheas rebuilds its recipe from the loaded model."
+   "how": "Leaves Edit mode, frees the old model, ghosts, undo history and modifier stand-ins, then restores each part's saved metadata (shape recipes, ECurve data, mesh-object flags), the modifier stacks (`mods.model_opened`), generator bases; dresses it in the game's materials, resets skeletons, collects materials, fills the panels and frames the view. Plain meshes become ECurve objects in the background.",
+   "why": "Saved files keep editor data in glTF extras and the modifiers sidecar; turning them back into metas here makes a reopened model editable as it was.",
+   "change": "A new per-part saved setting: read it from `extras` here and write it in me_files' `write_to`. Keep `mods.model_opened` before `ModelLooks.dress`, and `host.model_opened` last."
   },
   "func parts": {
    "hash": "b9f7b8431119",
@@ -48,11 +48,11 @@
    "change": "It walks the whole tree each call: cache the result in hot loops."
   },
   "func _fill_parts": {
-   "hash": "65fff1b6bc63",
-   "role": "Rebuilds the parts list (outliner) on the right.",
-   "how": "Adds rows for groups (CurveTools' groups) nested by parent, then each part under its group, indented by depth and marked mirror or bound, with an eye button; re-selects the current selection.",
-   "why": "The tree is the way to pick hidden or nested parts and see what's in the model.",
-   "change": "Wrapped in `_syncing` so selecting rows doesn't fire selection changes back. Call it after anything that adds, removes or renames parts."
+   "hash": "ca0bb79b76ad",
+   "role": "Rebuilds the solids list (outliner).",
+   "how": "Adds rows for groups (CurveTools' groups) nested by parent, then each part under its group, indented by depth, with its modifiers' names and a bound mark, and an eye button; re-selects the current selection.",
+   "why": "The tree is the way to pick hidden or nested parts (operands hidden by a boolean included) and see what's in the model.",
+   "change": "Wrapped in `_syncing` so selecting rows doesn't fire selection changes back. Call it after anything that adds, removes, renames or hides parts."
   },
   "func select_part": {
    "hash": "e682d2a751f1",
@@ -76,8 +76,8 @@
    "change": "Add new panels that depend on the selection here."
   },
   "func _show_part": {
-   "hash": "c5027a2fa835",
-   "role": "Fills the transform, name and mirror fields from the active part.",
+   "hash": "a13e3da9bfec",
+   "role": "Fills the name and transform fields from the active part.",
    "how": "Sets the values without signals, under `_syncing`; then refreshes the bone list.",
    "why": "Setting fields without signals avoids feeding the values back as an edit (and an undo step).",
    "change": "New per-part fields: add them here and to `_field_changed`."
@@ -97,11 +97,11 @@
    "change": "Call after any change to a part's transform."
   },
   "func rename_part": {
-   "hash": "76f4e1365f14",
-   "role": "Renames the active part, with undo.",
-   "how": "Cleans the text into a valid node name and records both names.",
-   "why": "Part names are how materials, overrides and the game find parts.",
-   "change": "Renaming parts of game models can break code that finds them by name - say so if you rename them in bulk."
+   "hash": "02a63c8b4d18",
+   "role": "Renames the active part, with undo; modifier stacks that use it as an operand follow.",
+   "how": "Cleans the text into a valid node name and records both names; do and undo call `mods.renamed`.",
+   "why": "Part names are how materials, overrides, the game and Boolean operands find parts.",
+   "change": "Renaming parts of game models can break code that finds them by name. Any other name reference must be updated in both closures, like `mods.renamed`."
   },
   "const MESH_PRIMS": {
    "hash": "5328ddeda9bd",
@@ -143,26 +143,19 @@
    "why": "Duplicate names would confuse saving and name-based lookups.",
    "change": "Checks parts only, not groups."
   },
-  "func _mirror_changed": {
-   "hash": "15f89da970dd",
-   "role": "Applies the mirror panel's ticks to the active part.",
-   "how": "Reads axes, clip and merge; no axis ticked means no modifier.",
-   "why": "The panel is the UI for `set_mirror`.",
-   "change": "Ignored while `_syncing`; field names must match `_mirror` built in me_screen.gd."
-  },
   "func set_mirror": {
-   "hash": "7660cc88723b",
-   "role": "Sets or removes a part's mirror modifier, with undo.",
-   "how": "Stores the settings in the `mesh_mirror` meta and rebuilds its ghosts.",
-   "why": "Keeping the mirror as a setting (not baked) lets you model one half and see both.",
-   "change": "Settings: {axes, clip, merge}. The mirror is baked in only on save (`mirrored_mesh`) or by `apply_mirror`."
+   "hash": "ef0f788872da",
+   "role": "Sets or removes a part's Mirror modifier from plain settings {axes, clip, merge} - what the mirror buttons use.",
+   "how": "Finds the first Mirror in the part's stack and updates it, adds a fresh one, or removes it when no axis is on; then `mods.set_stack` makes it one undo step.",
+   "why": "The mirror lives in the modifier stack now; this keeps the old one-call API for menus and tests.",
+   "change": "Only the first Mirror is touched. `mods.set_stack` refreshes `mesh_mirror` and the ghosts."
   },
   "func _make_ghosts": {
-   "hash": "bffcd7e17bdc",
+   "hash": "e2c55deecdaa",
    "role": "Shows a mirrored part's reflected copies.",
-   "how": "For every combination of ticked axes (up to seven) adds an instance of the same mesh, tagged with its combination, into the view.",
+   "how": "Skips parts with a Boolean (their stand-in draws the whole result); otherwise for every combination of ticked axes (up to seven) adds an instance of the same mesh, tagged with its combination, into the view.",
    "why": "Sharing the mesh means the ghosts update for free as you edit; nothing is baked until save.",
-   "change": "Ghosts live in the view, not the model, so they are never saved or picked. Always free old ones first."
+   "change": "Ghosts live in the view, not the model, so they are never saved or picked. Always free old ones first; keep the `has_boolean` test in step with MeshMods' stand-ins."
   },
   "func _free_ghosts": {
    "hash": "cae2fca86e05",
@@ -186,11 +179,11 @@
    "change": "Used by me_files.gd on save and by shape_tools; keep its result matching the ghosts."
   },
   "func apply_mirror": {
-   "hash": "528f9ff5789f",
-   "role": "Bakes the active part's mirror into its mesh and drops the modifier, with undo.",
-   "how": "Builds the mirrored mesh and swaps mesh and meta together in one undo step.",
+   "hash": "678def940252",
+   "role": "Bakes the active part's Mirror modifier into its mesh.",
+   "how": "Finds the first Mirror in the stack and calls `mods.apply`, or says there's none.",
    "why": "Needed before editing both halves differently.",
-   "change": "Undo restores both the old mesh and the modifier."
+   "change": "MeshMods.apply makes it one undo step and turns an ECurve object into a mesh object."
   },
   "const TPose": {
    "hash": "4ed64c354734",

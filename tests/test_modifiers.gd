@@ -219,3 +219,41 @@ func test_panel() -> void:
 	panel._refresh()
 	check_eq(cards.get_child_count(), 1, "deleted")
 	await _done(ed)
+
+
+## A card's eye switches its modifier off and on again (each click from the stack as it is now); folding or renaming
+## a card works nothing out again; a duplicate gets a name of its own; a switched-off modifier isn't applied.
+func test_card_details() -> void:
+	var ed := await _editor()
+	var m: Node = ed.host
+	var tabs := m.find_child("ToolTabs", true, false) as TabContainer
+	var mods_tab := tabs.get_node_or_null("Modifiers")
+	tabs.current_tab = mods_tab.get_index()
+	var panel: ModifiersPanel = mods_tab.find_child("ModifierStack", true, false)
+	var a: MeshInstance3D = ed.add_primitive("box")
+	var b: MeshInstance3D = ed.add_primitive("box")
+	b.position = Vector3(0.5, 0, 0)
+	ed.select_part(b)
+	ed.select_part(a, true)
+	check(ed.boolean("difference", null, null, true), "a Boolean modifier")
+	panel._refresh()
+	var cards := panel.find_child("ModCards", true, false)
+	for want in [false, true, false]:
+		(cards.get_child(0).find_child("Show", true, false) as Button).pressed.emit()
+		panel._refresh()
+		check_eq(bool(MeshMods.stack_of(a)[0].get("on", true)), want, "the eye: on = %s" % want)
+	(cards.get_child(0).find_child("Show", true, false) as Button).pressed.emit()
+	panel._refresh()
+	var sig: String = ed.mods._sig(a)
+	ed.mods.set_open(a, 0, false)
+	ed.mods.set_field(a, 0, "name", "Cut")
+	check_eq(ed.mods._sig(a), sig, "folded and renamed: the same inputs")
+	ed.mods.duplicate_mod(a, 0)
+	ed.mods.duplicate_mod(a, 0)
+	var names := MeshMods.stack_of(a).map(func(x): return str(x["name"]))
+	check_eq(names, ["Cut", "Cut.002", "Cut.001"], "duplicates named apart")
+	ed.mods.set_field(a, 1, "on", false)
+	var before: Mesh = a.mesh
+	ed.mods.apply(a, 1)
+	check(a.mesh == before and MeshMods.stack_of(a).size() == 3, "a switched-off modifier not applied")
+	await _done(ed)

@@ -1,7 +1,7 @@
 {
  "file": {
   "role": "The mouse in ECurves' view: sketching new curves (line, spline, circle, arc, rectangle, polygon), clicking and dragging vertices, edges and faces, Object mode and Edit mode (Tab), and the knife that cuts a new edge across a solid. Part 6 of the CurveTools chain; MeshEditor's `_view_input` asks `view_input` first, the panel and drawing live further up the chain.",
-  "principles": "- `view_input` answers true when the event was the curve tools': otherwise the editor gets it (turning the view, picking a solid).\n- A drag is one dictionary, `_drag`, whose keys say what kind it is (`handle`, `curve`, `group`, `coll`, `step`, `surface`, `grab`); the press records `before`, the release makes one undo step.\n- Drags measure from the press (nothing jumps), lock to an axis after a few pixels and line up with guides - levels made ahead while idle, so the first drag frame stays fast.\n- Heavy work is spread over frames (`drag_due`, `knife_due`, warm-ups) - on a character a single frame once took ~90 ms.",
+  "principles": "- `view_input` answers true when the event was the curve tools': otherwise the editor gets it (turning the view, picking a solid).\n- A drag is one dictionary, `_drag`, whose keys say what kind it is (`handle`, `curve`, `group`, `coll`, `surface`, `grab`); the press records `before`, the release makes one undo step.\n- Drags measure from the press (nothing jumps), lock to an axis after a few pixels and line up with guides - levels made ahead while idle, so the first drag frame stays fast.\n- Heavy work is spread over frames (`drag_due`, `knife_due`, warm-ups) - on a character a single frame once took ~90 ms.",
   "change": "- New sketch tool: add it to `TOOLS` (ct_base), then a branch in `click`, `_draft` and `_hint`.\n- New drag kind: give `_drag` a new key, handle it in motion, release and `cancel_drag`.\n- Pixel thresholds are consts here (`DRAG_DEAD_PX`, `GUIDE_PX`) and in ct_base (`SNAP_PX`, `HANDLE_PX`).\n- Tests: tests/test_curve_modes.gd, test_curve_solids.gd, test_curve_ecurve.gd and test_curve_bake.gd (the knife)."
  },
  "blocks": {
@@ -62,11 +62,11 @@
    "change": "Called on Enter from ct_ops' keys. Add a `match` branch for a new tool that should take numbers."
   },
   "func view_input": {
-   "hash": "c14921de961e",
+   "hash": "55b580af03f1",
    "role": "The view's mouse handler for the curve tools: true means the event was theirs.",
-   "how": "Routes in order: the knife, a running operation, a drag in progress (motion), the sketch tool, an extrude grab, Object / Edit mode presses (`_mode_press`), then picking points, curves, tool-step ghosts and baked faces. The release ends the drag: an undo step if it moved, else the click's pick (grow, patch).",
+   "how": "Routes in order: the knife, a running operation, a drag in progress (motion), the sketch tool, an extrude grab, Object / Edit mode presses (`_mode_press`), then picking points, curves and baked faces. The release ends the drag: an undo step if it moved, else the click's pick (grow, patch).",
    "why": "The order is the priority - what's active must win before ordinary picking. Returning false keeps middle-button and Alt turning of the view.",
-   "change": "Add a new mode near the top, a new drag kind as a `_drag` key handled in motion and release. Never return true for events the view needs, or it can't turn."
+   "change": "Add a new mode near the top, a new drag kind as a `_drag` key handled in motion and release (and `cancel_drag`). Never return true for events the view needs, or it can't turn."
   },
   "const EC_KIND_NAMES": {
    "hash": "b5ae1f1fd9ef",
@@ -144,9 +144,9 @@
    "change": "The occlusion test is set up by `_begin_occ` / `_end_occ` - keep them paired."
   },
   "func _mode_press": {
-   "hash": "f44369c5d9d3",
+   "hash": "038a21612735",
    "role": "Handles a left press according to the mode: Object mode picks solids whole, Edit mode picks and starts dragging vertices, edges or faces.",
-   "how": "Returns 1 (taken), 0 (left to the editor: pick a solid or turn the view) or -1 (go on with the ordinary picking - loose edges, steps, collections, Auto). Each select kind sets up its own `_drag`.",
+   "how": "Returns 1 (taken), 0 (left to the editor: pick a solid or turn the view) or -1 (go on with the ordinary picking - loose edges, collections, Auto). Each select kind sets up its own `_drag`.",
    "why": "This is where Object / Edit mode behaviour lives; `view_input` stays generic.",
    "change": "A new select kind needs a `match` branch here. Keep the `_drag` keys the same as `view_input`'s, so release and cancel work."
   },
@@ -200,15 +200,15 @@
   "func baked_ids": {
    "hash": "f06a383fe67d",
    "role": "The ids of every curve that is an edge of a baked or edge-made solid.",
-   "how": "Walks every solid's recipe through `_baked_walk`, booleans included.",
+   "how": "Passes every solid's recipe through `_baked_walk`.",
    "why": "Those curves are part of a surface: dragging them reshapes the solid instead of moving them off it.",
    "change": "Walks all solids per call; fine per click, not per frame."
   },
   "func _baked_walk": {
-   "hash": "46754df3b82b",
-   "role": "Collects a recipe's baked edge ids, going into both sides of booleans.",
-   "how": "Recursion over `bool` nodes; `baked` and `edges` kinds add their ids.",
-   "why": "Booleans nest recipes, so a flat check would miss baked parts inside them.",
+   "hash": "a92a181afc7e",
+   "role": "Collects a recipe's baked edge ids into `out`.",
+   "how": "Recipes of kind `baked` or `edges` add every id in `ids`; others add nothing.",
+   "why": "`baked_ids` uses it to tell a baked solid's own edges from loose curves.",
    "change": "A new recipe kind that owns edges must be added here."
   },
   "func _any_baked": {
@@ -533,9 +533,9 @@
    "change": "Must keep `chains`, `ids`, `c0` and `fv` consistent - they're read together by the bake."
   },
   "func cancel_drag": {
-   "hash": "3c5f3b657941",
+   "hash": "06da9bd8a469",
    "role": "Right-click during a drag: everything back as it was when it began, no undo step.",
-   "how": "Restores a tool step's spec, a collection's place, or the curves and selection; only solids using changed curves are rebuilt, and their pending drag job is dropped.",
+   "how": "Restores a collection's place, or the curves and selection; only solids using changed curves are rebuilt, and their pending drag job is dropped.",
    "why": "Restoring the whole state remade all ninety solids of a character; this stays cheap.",
    "change": "A new drag kind needs its own restore branch here."
   }

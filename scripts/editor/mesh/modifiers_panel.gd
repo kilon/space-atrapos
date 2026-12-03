@@ -85,7 +85,8 @@ func _shape() -> String:
 	var st: Array = MeshMods.stack_of(p)
 	for i in st.size():
 		var m: Dictionary = st[i]
-		k.append([m.get("type"), m.get("open", true), mods.error_of(p, i)])
+		var q := mods.operand_named(p, str(m.get("object", ""))) if str(m.get("type", "")) == "boolean" else null
+		k.append([m.get("type"), m.get("open", true), m.get("on", true), mods.error_of(p, i), q != null and q.visible])
 	k.append(ed.parts().map(func(q): return str(q.name)))
 	k.append(mods.picking.get("index", -1) if mods.picking.get("part") == p else -1)
 	return str(k)
@@ -146,12 +147,19 @@ func _card(p: MeshInstance3D, i: int, m: Dictionary) -> Control:
 	nm.size_flags_horizontal = SIZE_EXPAND_FILL
 	nm.custom_minimum_size.x = 60
 	nm.tooltip_text = EditorIcons.tip("Name", "Enter", "The modifier's name (yours to choose).")
-	nm.text_submitted.connect(func(t): mods.set_field(p, i, "name", t.strip_edges()); nm.release_focus())
+	var was := str(m.get("name", ""))   # (its name when the card was made: a card made stale by a rebuild renames nothing)
+	var mine := func() -> bool: return is_instance_valid(p) and i < MeshMods.stack_of(p).size() and str(MeshMods.stack_of(p)[i].get("name", "")) == was
+	nm.text_submitted.connect(func(t):
+		if mine.call():
+			mods.set_field(p, i, "name", t.strip_edges())
+		nm.release_focus())
 	nm.focus_exited.connect(func():
-		if is_instance_valid(p) and i < MeshMods.stack_of(p).size() and nm.text.strip_edges() != str(MeshMods.stack_of(p)[i].get("name", "")):
+		if mine.call() and nm.text.strip_edges() != was:
 			mods.set_field(p, i, "name", nm.text.strip_edges()))
 	head.add_child(nm)
-	var on := _icon("Show", "eye" if m.get("on", true) else "eye_off", "Show in the view", "The modifier on (worked out, shown and saved) or off (skipped).", func(): mods.set_field(p, i, "on", not m.get("on", true)))
+	var on := _icon("Show", "eye" if m.get("on", true) else "eye_off", "Show in the view", "The modifier on (worked out, shown and saved) or off (skipped).", func():
+		if is_instance_valid(p) and i < MeshMods.stack_of(p).size():
+			mods.set_field(p, i, "on", not MeshMods.stack_of(p)[i].get("on", true)))
 	head.add_child(on)
 	head.add_child(_icon("Up", "up", "Move up", "Worked out earlier.", func(): mods.move(p, i, -1)))
 	head.add_child(_icon("Down", "down", "Move down", "Worked out later.", func(): mods.move(p, i, 1)))

@@ -1,0 +1,105 @@
+{
+ "file": {
+  "role": "The top of Morpheas's Modifiers tab: the selected solid's modifier stack as cards (Add Modifier, then one card per modifier with its settings). It draws MeshMods' data and calls its functions; Morpheas places it above the recipe steps.",
+  "principles": "- A view only: every change goes through MeshMods, which makes it an undo step.\n- The cards are rebuilt only when the stack's shape (`_shape`) changes; otherwise `_values` updates the controls without signals, so typing keeps its focus.\n- Text 14 px or larger, icons and tooltips from EditorIcons, colours from NeonTheme.",
+  "change": "- A new modifier kind: a `_<kind>_body` builder, a branch in `_card`, and its controls synced in `_values`.\n- Anything that changes how a card is built must be in `_shape`, or the card goes stale.\n- Node names (`Name`, `Show`, `Operand`, `Axes`...) are looked up by `_values` and tests - keep them."
+ },
+ "blocks": {
+  "var ed": {
+   "hash": "71993a7273b4",
+   "role": "The editor and its MeshMods, and the panel's fixed controls (title, Add menu, card column, empty-state label) with the last shape key `_key`.",
+   "change": "Set by `setup` and `_ready`; clearing `_key` forces a rebuild."
+  },
+  "func setup": {
+   "hash": "497d306f9df9",
+   "role": "Connects the panel to the mesh editor and its stacks.",
+   "how": "Stores `ed` and `mods`, and listens to `mods.changed`.",
+   "why": "A method (not a lambda) is connected so hot reload keeps working.",
+   "change": "Called by Morpheas once."
+  },
+  "func _on_changed": {
+   "hash": "b449a3062aca",
+   "role": "Redraws when a stack or result changes.",
+   "how": "Calls `_refresh`.",
+   "why": "Immediate feedback instead of waiting for the poll.",
+   "change": "Keep it a named method for hot reload."
+  },
+  "func _ready": {
+   "hash": "51387f6c1baf",
+   "role": "Builds the fixed parts: the solid's name, the Add Modifier menu and the empty message.",
+   "how": "Creates the header with an icon, title and a MenuButton filled from `MeshMods.TYPES`; picking an item adds that kind to the selected part.",
+   "why": "The menu follows `TYPES`, so a new kind appears without panel changes.",
+   "change": "Tooltips use `TYPES`' fourth field."
+  },
+  "func _process": {
+   "hash": "c37a635dc3ec",
+   "role": "Keeps the panel current while visible.",
+   "how": "Every sixth frame calls `_refresh`.",
+   "why": "Selection changes and renames aren't signalled; the poll catches them cheaply.",
+   "change": "Hidden tabs cost nothing."
+  },
+  "func _shape": {
+   "hash": "2a193caf07df",
+   "role": "The key that decides whether the cards must be rebuilt.",
+   "how": "A string of the part, each modifier's type, fold, on/off, error and its operand's visibility, the model's solid names and the eyedropper state.",
+   "why": "Rebuilding loses focus and is costlier; values alone are updated otherwise.",
+   "change": "A card feature that depends on other data (its border's brightness on `on`, the operand's eye) must be in this key, or it goes stale."
+  },
+  "func _refresh": {
+   "hash": "eec3bea2a0a0",
+   "role": "Rebuilds the cards if needed, then syncs their values.",
+   "how": "Compares `_shape` with `_key`.",
+   "why": "One entry point for signals and polling.",
+   "change": "Set `_key = \"\"` to force a rebuild."
+  },
+  "func _build": {
+   "hash": "2dfb83be4e54",
+   "role": "Makes the cards for the selected solid.",
+   "how": "Frees old cards, sets the title and Add button, shows the empty message, and makes a card per modifier.",
+   "why": "Cards are cheap to remake when the stack changes shape.",
+   "change": "Closures in cards capture `p` and `i`; they're valid until the next rebuild."
+  },
+  "func _card": {
+   "hash": "184fdcf29695",
+   "role": "One modifier's card: the header controls and, unfolded, its body and error.",
+   "how": "Builds a styled panel with fold, icon, name field, show eye, up/down, the More menu and delete, then the kind's body and a red error if any.",
+   "why": "Mirrors a modeller's familiar modifier cards.",
+   "change": "Callbacks read the live stack (the eye flips the stored `on`); the name field renames only while its modifier still has the name it was built with, so a stale card renames nothing."
+  },
+  "func _boolean_body": {
+   "hash": "783d3fbb028b",
+   "role": "The Boolean card's settings: the operation and the operand.",
+   "how": "Three toggle buttons for the ops, an option list of the other solids, the eyedropper and the operand's eye.",
+   "why": "Picking by list, by click, and seeing the hidden operand are all needed to work with it.",
+   "change": "Operand list refreshes on rebuild (solid names are in `_shape`)."
+  },
+  "func _mirror_body": {
+   "hash": "633e37e037be",
+   "role": "The Mirror card's settings: axes, clipping and merge distance.",
+   "how": "Toggle buttons per axis (reading the live stack), a clip checkbox and a spin box.",
+   "why": "Matches the mirror fields in MeshMods.fresh.",
+   "change": "Values are set by `_values`, not here."
+  },
+  "func _values": {
+   "hash": "fd12364cf6ff",
+   "role": "Brings the cards' controls up to the stack's current values.",
+   "how": "Finds each control by name and sets it without emitting signals; skips fields with focus.",
+   "why": "Undo and other edits change values without changing the stack's shape.",
+   "change": "Add new controls here by name."
+  },
+  "func _more": {
+   "hash": "ef1fd781c16e",
+   "role": "Handles the card's More menu: Apply, Duplicate, Delete.",
+   "how": "Calls MeshMods by item id.",
+   "why": "Keeps rare actions out of the header.",
+   "change": "Ids match those in `_card`."
+  },
+  "func _icon": {
+   "hash": "a968052470c7",
+   "role": "Makes a small icon button with a tooltip and action.",
+   "how": "Uses EditorIcons.small and connects the callback.",
+   "why": "One look for all the card's buttons.",
+   "change": "The name is how `_values` and tests find it."
+  }
+ }
+}

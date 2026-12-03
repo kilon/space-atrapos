@@ -236,7 +236,12 @@ func duplicate_mod(p: MeshInstance3D, i: int) -> void:
 	if i < 0 or i >= st.size():
 		return
 	var m: Dictionary = st[i].duplicate(true)
-	m["name"] = str(m["name"]) + ".001"
+	var names := st.map(func(x): return str(x.get("name", "")))
+	var base := str(m["name"])
+	var k := 1
+	while names.has("%s.%03d" % [base, k]):
+		k += 1
+	m["name"] = "%s.%03d" % [base, k]
 	st.insert(i + 1, m)
 	set_stack(p, st, "Duplicate modifier")
 
@@ -250,7 +255,9 @@ func apply(p: MeshInstance3D, i: int) -> void:
 	if ed.mode == "edit":
 		ed._leave_edit(true)
 	var m: Dictionary = st[i].duplicate(true)
-	m["on"] = true
+	if not m.get("on", true):
+		ed._say("Apply %s: it's switched off - switch it on first." % m["name"])
+		return
 	var r := run(_inputs(p, [m]), [])
 	var errs: Dictionary = r["errors"]
 	if not errs.is_empty():
@@ -304,7 +311,7 @@ static func _skinned(q: MeshInstance3D) -> bool:
 func _used_elsewhere(q: MeshInstance3D, p: MeshInstance3D, st: Array) -> bool:
 	for o: MeshInstance3D in ed.parts():
 		for m: Dictionary in (st if o == p else stack_of(o)):
-			if str(m.get("type", "")) == "boolean" and str(m.get("object", "")) == str(q.name):
+			if str(m.get("type", "")) == "boolean" and m.get("on", true) and str(m.get("object", "")) == str(q.name):
 				return true
 	return false
 
@@ -415,15 +422,26 @@ static func _bools(inputs: Dictionary) -> int:
 
 ## What the result of `p` depends on, as text: the stack, its mesh, each operand's mesh and place.
 func _sig(p: MeshInstance3D) -> String:
-	var parts := [JSON.stringify(stack_of(p)), _mesh_sig(p.mesh)]
+	var parts := [_stack_sig(stack_of(p)), _mesh_sig(p.mesh)]
 	for m: Dictionary in stack_of(p):
 		if str(m.get("type", "")) == "boolean" and m.get("on", true):
 			var q := operand_named(p, str(m.get("object", "")))
 			if q:   # (its own mesh and stack, and its result's - not a mirrored copy made just to look)
-				parts.append(_mesh_sig(q.mesh) + JSON.stringify(stack_of(q)) + str(_results.get(q, {}).get("sig", "")).md5_text() + str(p.global_transform.affine_inverse() * q.global_transform if q.is_inside_tree() and p.is_inside_tree() else Transform3D()))
+				parts.append(_mesh_sig(q.mesh) + _stack_sig(stack_of(q)) + str(_results.get(q, {}).get("sig", "")).md5_text() + str(p.global_transform.affine_inverse() * q.global_transform if q.is_inside_tree() and p.is_inside_tree() else Transform3D()))
 			else:
 				parts.append("-")
 	return "|".join(parts)
+
+
+## A stack as what its result depends on: its folds and names left out (folding or renaming a card works nothing out again).
+static func _stack_sig(st: Array) -> String:
+	var k := []
+	for m: Dictionary in st:
+		var c := m.duplicate()
+		c.erase("open")
+		c.erase("name")
+		k.append(c)
+	return JSON.stringify(k)
 
 
 static func _mesh_sig(m: Mesh) -> String:
@@ -475,8 +493,9 @@ func _process(_dt: float) -> void:
 			_finish(p, str(_job["sig"]), _out[0])
 		_out = []
 		_job = {}
-	for p: MeshInstance3D in _shown.keys():
-		_place(p)
+	for p in _shown.keys():
+		if is_instance_valid(p):
+			_place(p)
 	var now := Time.get_ticks_msec() / 1000.0
 	if now < _check_at or not _job.is_empty():
 		return
@@ -636,6 +655,7 @@ func after_write(st: Dictionary) -> void:
 	for e in st.get("put", []):
 		(e[0] as MeshInstance3D).mesh = e[1]
 		(e[0] as MeshInstance3D).layers = int(e[2])
+		_drop_extras(e[0])   # (the stack's copy only for the file: an emptied stack never written again)
 
 
 ## The hidden operands taken out of the model for writing (it's written without them).
@@ -687,46 +707,45 @@ static func _own_all(n: Node, root: Node) -> void:
 ## operands from beside it (without that file the saved results are kept and the stacks dropped - nothing breaks).
 func model_opened(model: Node3D, src: String) -> void:
 	clear()
+	var side := src + SIDE
+	var ps := ResourceLoader.load(side, "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene if ResourceLoader.exists(side) else null
+	var root: Node = ps.instantiate() if ps else null
+	# (the hidden operands back in the model first: they can have stacks of their own, their bases found by path)
+	if root:
+		for q in root.get_children():
+			if q.has_meta("operand_in"):
+				var at := model if str(q.get_meta("operand_in")) == "." else model.get_node_or_null(NodePath(str(q.get_meta("operand_in"))))
+				if at == null:
+					continue
+				_own_all(q, null)   # (owned by the model it joins, not the file it came from)
+				root.remove_child(q)
+				at.add_child(q)
+				at.move_child(q, mini(int(q.get_meta("operand_at")), at.get_child_count() - 1))
+				q.remove_meta("operand_in")
+				q.remove_meta("operand_at")
+				_own_all(q, model)
 	var stacked := []
 	for p in model.find_children("*", "MeshInstance3D", true, false):
 		var ex = p.get_meta("extras", {})
-		if ex is Dictionary and ex.get("atrapos_modifiers") is Array:
+		if (ex is Dictionary and ex.get("atrapos_modifiers") is Array) or p.has_meta(META):
 			stacked.append(p)
-	var side := src + SIDE
-	if stacked.is_empty() or not ResourceLoader.exists(side):
-		for p in stacked:
-			_drop_extras(p)
-		return
-	var ps := ResourceLoader.load(side, "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
-	var root: Node = ps.instantiate() if ps else null
-	if root == null:
-		for p in stacked:
-			_drop_extras(p)
-		return
 	var based := {}
-	for b in root.get_children():
-		if b.has_meta("base_of"):
-			var p := model.get_node_or_null(NodePath(str(b.get_meta("base_of")))) as MeshInstance3D
-			if p and p in stacked:
-				p.mesh = (b as MeshInstance3D).mesh
-				based[p] = true
-	for q in root.get_children():
-		if q.has_meta("operand_in"):
-			var at := model if str(q.get_meta("operand_in")) == "." else model.get_node_or_null(NodePath(str(q.get_meta("operand_in"))))
-			if at == null:
-				continue
-			root.remove_child(q)
-			at.add_child(q)
-			at.move_child(q, mini(int(q.get_meta("operand_at")), at.get_child_count() - 1))
-			q.remove_meta("operand_in")
-			q.remove_meta("operand_at")
-			_own_all(q, model)
-	root.free()
+	if root:
+		for b in root.get_children():
+			if b.has_meta("base_of"):
+				var p := model.get_node_or_null(NodePath(str(b.get_meta("base_of")))) as MeshInstance3D
+				if p and p in stacked:
+					p.mesh = (b as MeshInstance3D).mesh
+					based[p] = true
+		root.free()
 	for p in stacked:
-		var ex: Dictionary = p.get_meta("extras")
-		if based.has(p):
-			p.set_meta(META, (ex["atrapos_modifiers"] as Array).duplicate(true))
+		var ex = p.get_meta("extras", {})
+		var st = ex.get("atrapos_modifiers") if ex is Dictionary and ex.get("atrapos_modifiers") is Array else p.get_meta(META, [])
+		if based.has(p) and st is Array and not (st as Array).is_empty():
+			p.set_meta(META, (st as Array).duplicate(true))
 			sync_mirror(p)
+		else:   # (without its base the saved result is kept, the stack dropped - nothing breaks)
+			p.remove_meta(META)
 		_drop_extras(p)
 
 

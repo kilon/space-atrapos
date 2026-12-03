@@ -1,13 +1,13 @@
 {
  "file": {
-  "role": "The ECurves editor's view layer (file 9 of the CurveTools chain, under ct_panel): what you see while modelling - the see-through ghosts of a recipe's tools, the edges drawn as lines in 3D, picked points and faces, the construction plane's grid - plus the right-click menu's item lists and the side panel's refresh. The mesh editor (Morpheas's modelling) calls it through curve_tools.gd.",
+  "role": "The ECurves editor's view layer (file 9 of the CurveTools chain, under ct_panel): what you see while modelling - the see-through ghosts of the Cut-role edges (holes, pockets), the edges drawn as lines in 3D, picked points and faces, the construction plane's grid - plus the right-click menu's item lists and the side panel's refresh. The mesh editor (Morpheas's modelling) calls it through curve_tools.gd.",
   "principles": "- Nothing here is saved: ghosts, lines and overlays live beside the model in the view's world, never in it.\n- Remade only when something changed: signatures and hashes (`ghost_sig`, per-strip keys, line chunks) turn \"nothing changed\" into one hash a frame.\n- Big models stay smooth: edge lines in chunks of `LINE_CHUNK`, at most ~6 ms of new strips a frame, occlusion tests cached per camera.\n- State kept as metas on the node so a hot reload of the script keeps the editor's state.",
   "change": "- Menu items are arrays `[icon, name, keys, help, callable, enabled, needs]`; add tools in `edit_items` / `solid_items` / `mesh_items`, and to `every_menu_item` if they're new kinds.\n- Colours are the consts of the chain's base (`PICKED_PT_COL`, `SEL_COL`, `CURVE_COL`).\n- A function used higher in the chain must be declared @abstract at the end of ct_base.gd.\n- Tests: tests/test_curve_*.gd (python3 tools/test.py curve); check big-model drags stay smooth."
  },
  "blocks": {
   "func ghosts_on": {
    "hash": "e6664c733045",
-   "role": "Whether the tools' ghosts are shown (the panel's Ghosts box).",
+   "role": "Whether the Cut-role edges' ghosts are shown (the panel's Ghosts box).",
    "how": "Reads a node meta, on by default.",
    "why": "A meta, not a var, so the setting survives a hot reload of the script.",
    "change": "Toggle through `_set_ghosts` so the view is redrawn."
@@ -16,7 +16,7 @@
    "hash": "6eaa854e78c2",
    "role": "The Ghosts box's handler: turns ghosts on or off.",
    "how": "Stores the meta and rebuilds the ghosts.",
-   "why": "Ghosts help aim a cut but clutter the view.",
+   "why": "Ghosts help aim a hole or pocket but clutter the view.",
    "change": "Connected in ct_panel.gd."
   },
   "func ghost_sig": {
@@ -27,53 +27,25 @@
    "change": "If ghosts start depending on anything new, add it to the hash, or they won't update."
   },
   "func update_ghosts": {
-   "hash": "3c0ddd6147ab",
-   "role": "Rebuilds the see-through ghosts of every tool inside each solid's recipe.",
+   "hash": "101dac116feb",
+   "role": "Rebuilds the see-through red ghosts of the Cut-role edges inside each solid's step (its holes and pockets).",
    "how": "Frees the old ghost nodes, walks each visible recipe solid with `_ghost_walk`, stores the new nodes in a meta and asks the view to draw.",
-   "why": "Shows where cuts, joins and common parts sit, even inside the solid.",
-   "change": "Ghosts are added to the view's world, never the model, so they're never saved."
+   "why": "Shows where a cut goes, even inside the solid, while you shape it.",
+   "change": "Ghosts are added to the view's world, never the model, so they're never saved; `ghost_sig` decides when this runs."
   },
   "func _ghost_walk": {
-   "hash": "020a9f73c7e7",
-   "role": "Walks a solid's recipe tree and adds a ghost for each tool step.",
-   "how": "For a plain step, each curve with the Cut role becomes a red ghost made alone; for a boolean, it recurses into `a`, ghosts `b` at its placement (highlighted if picked) and recurses into `b`, tagging each ghost with its step path.",
-   "why": "The step path on each ghost is what lets a click in the view pick that step.",
-   "change": "Baked solids have no ghosts. New recipe node kinds need a branch here."
-  },
-  "func _ghost_hit": {
-   "hash": "0190434342a6",
-   "role": "Which tool step's ghost is under the mouse, if any.",
-   "how": "Casts the mouse ray against every tagged ghost and keeps the nearest hit, skipping locked parts.",
-   "why": "Ghosts draw over everything, so the one you see is the one you click, even through the solid.",
-   "change": "Called from ct_input.gd on clicks and hover."
+   "hash": "b7d9b356b161",
+   "role": "Adds a ghost for each Cut-role edge in one solid's recipe.",
+   "how": "Skips baked solids; for each curve whose role is `cut`, makes a copy of the recipe with only that curve (its own height and both-ways setting from `per`), builds it with `solid_of` and adds it as a red ghost.",
+   "why": "Made alone, a cut's shape shows where it bites into the solid, which the finished mesh hides.",
+   "change": "Keep the `per` keys (`value`, `both`) in step with `_extrude_step` in ct_solids, or the ghost won't match the cut."
   },
   "func _ray_mesh": {
    "hash": "1c57a1079c8f",
-   "role": "How far along a ray a mesh instance is first hit.",
+   "role": "How far along a ray a mesh instance is first hit. Nothing in the curve tools calls it now; kept as a helper.",
    "how": "Builds the mesh's TriangleMesh once (cached in a meta per mesh), intersects in the part's own space and converts back.",
    "why": "Generating a TriangleMesh is costly: once per mesh, not per click.",
    "change": "The cache resets itself when the mesh changes."
-  },
-  "func pick_step": {
-   "hash": "03c2dc393ebb",
-   "role": "Picks a tool step of a solid's recipe: its solid selected and its edges picked.",
-   "how": "Clears other picks, selects the part, picks the step's curves, stores `step_pick`, refreshes ghosts, panel and view, and says what to do next.",
-   "why": "Same result as clicking the step's row in the overview.",
-   "change": "Called from a ghost click (ct_input.gd); Morpheas has its own `pick_step` for its step list."
-  },
-  "func _step_to": {
-   "hash": "ec2e2228f2dd",
-   "role": "Drags a picked tool step whole: moves where it sits in the recipe, not its edges.",
-   "how": "Turns the mouse move into a model-space delta, applies it to the step's `b_xf` placement in a copy of the recipe, then re-makes the solids and ghosts.",
-   "why": "Moving a cut by its placement keeps its shape; moving its edges would reshape it.",
-   "change": "Works from `spec0` / `xf0` stored at drag start, so the undo step (ct_input.gd) can restore it."
-  },
-  "func _step_word": {
-   "hash": "f801789b8cb2",
-   "role": "A tool step's name for messages: cut, join or common part.",
-   "how": "Looks at the parent boolean's op.",
-   "why": "Used in the undo step's name.",
-   "change": "Keep the words in step with `pick_step`'s."
   },
   "func _all_hidden": {
    "hash": "1b9a3f2cdc20",
@@ -91,10 +63,10 @@
   },
   "func _ghost_mat": {
    "hash": "d04641c48ff5",
-   "role": "The see-through material per op: red cut, green join, blue common, picked brighter.",
+   "role": "The see-through ghost material per op: red for `difference`, the only one made now (the join, common and picked colours are left over).",
    "how": "Unshaded, transparent, no depth test, both sides; made once per op and cached in a meta.",
    "why": "No depth test means the ghost shows through the solid.",
-   "change": "Change the colours here; alpha 0.16 keeps them faint."
+   "change": "Change the colours here; alpha 0.16 keeps them faint. `_ghost_walk` asks for `difference` only."
   },
   "func _set_segs": {
    "hash": "c002ce3f105c",
@@ -179,11 +151,11 @@
    "change": "Max 3: each level quadruples quads."
   },
   "func _refresh_panel": {
-   "hash": "0c8cfca17641",
+   "hash": "f06cc89a2525",
    "role": "Brings the side panel up to date with what's picked: buttons, the solid's settings box, recipe tree, rows and the info line.",
-   "how": "Defers while a drag starts; otherwise re-enables buttons by name, fills the solid box per kind (ranges, labels), the recipe and overview trees, and writes the info text.",
+   "how": "Defers while a drag starts; otherwise re-enables buttons by name, fills the solid box per kind (its label, value and segment rows, or the recipe tree when there is one), the overview tree, and writes the info text.",
    "why": "Refilling the trees costs ~10 ms, so it waits until a drag ends.",
-   "change": "New per-kind settings go in the solid box branch; keep `set_value_no_signal` so filling it isn't an edit."
+   "change": "New per-kind settings go in the solid box branch, and a new kind's label in its name map; keep `set_value_no_signal` so filling it isn't an edit."
   },
   "func _draw_layer": {
    "hash": "a7d8bf4089ed",
@@ -277,9 +249,9 @@
    "change": "The hair is 0.4% of the distance."
   },
   "func edge_clips": {
-   "hash": "740fa429f8da",
+   "hash": "5b587f608371",
    "role": "For baked solids: where each hole and recess edge should show (only on or in the body).",
-   "how": "For each body piece, slices it at the edge's height; cut edges show inside, body edges hide inside other bodies.",
+   "how": "For each part whose recipe has `pieces`, takes each body piece's cross-section at the edge's height; cut edges show inside, body edges hide inside other bodies.",
    "why": "Without it, cut edges would draw as floating loops.",
    "change": "Read by `_sync_curve_lines` and `_draw_curve` through `_in_clip`."
   },
