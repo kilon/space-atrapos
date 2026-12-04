@@ -5,31 +5,26 @@
   "change": "- Move or resize rooms in `ROOMS`; CosmosShipInterior, CosmosShip and the foot code (cw_foot.gd) read `ROOMS`, `RAMP` and the floor, and the hull (MinoanShip) must still enclose them.\n- Anything you can't walk through in the boarding bay belongs in `BLOCKS`; terminals in `TERMINALS` become usable consoles.\n- Edit live in Morpheas; walk it in the game to check doorways and the ramp."
  },
  "blocks": {
-  "const FLOOR": {
-   "hash": "c7af20e998b9",
-   "role": "The layout of your ship's insides: floor and ceiling heights, the rooms (half width, z span, ceiling), the ramp (half width, hinge z, length), door thickness, the throne's seat, the terminals and what they open, the star map's pedestal, the boarding bay's inner door, and the bay's furniture blocks.",
-   "change": "These are the walker's deck as well as the look: CosmosShipInterior copies them. Keep rooms touching end to end along z; a terminal's label and target are what the console opens (an Automaton tab number or a device name)."
-  },
   "func build": {
-   "hash": "50faa64cf515",
-   "role": "Morpheas's and the game's entry point: the rooms' arrays plus the door, ramp plank and door-leaf meshes.",
-   "how": "Calls `dress` and the three small mesh makers, sized from the aft room and `RAMP`.",
-   "why": "One call gives everything CosmosShipInterior needs.",
-   "change": "Keep the keys (`rooms`, `door`, `plank`, `leaf`): the game reads them."
+   "hash": "0c9750c3b5f9",
+   "role": "Everything Morpheas shows of the insides: the rooms' arrays, the door, the ramp's plank, the inner door's leaf, the layout they were made for - and, split, the rooms in their pieces.",
+   "how": "Lays the rooms out from the values (`layout`), dresses them, sizes the door and ramp to the aft room; with \"split\" it starts the layout's marks first and cuts the rooms' arrays where they say (`_pieces`).",
+   "why": "The same layout drives every piece, so the door fits its doorway however the hull is shaped; the pieces are the very same triangles as the rooms.",
+   "change": "The game builds its pieces itself (CosmosShipInterior) from the constants and never asks for the split."
   },
   "func dress": {
-   "hash": "0e4cd528802c",
-   "role": "The rooms' whole mesh, as arrays.",
-   "how": "One Mesher through `_shell`, `_bridge`, `_quarters`, `_bay` and `_lock`.",
-   "why": "Arrays can be made on a worker and turned into a mesh later.",
-   "change": "A new room's furniture gets its own function called here."
+   "hash": "00f68d5b8916",
+   "role": "The rooms' mesh arrays for a layout (none: the game's).",
+   "how": "Builds the shell, bridge, quarters, hold and boarding bay into one mesher.",
+   "why": "One mesh in the inside material is cheap to draw.",
+   "change": "The game calls it with no layout; keep that the constants' layout."
   },
   "func _shell": {
-   "hash": "37271e8d86ba",
-   "role": "Every room's floor, ceiling and walls, with bands, lit deck edges, ribs and ceiling lamps; the end walls open where rooms join, the bridge's front open as the windows; the nose's lower deck; the tail's door frame.",
-   "how": "Loops over `ROOMS`, filling the step where neighbouring rooms differ in width or height.",
-   "why": "Driven by `ROOMS`, so changing the layout reshapes the walls automatically.",
-   "change": "Window posts and the nose deck use fixed numbers: move them if you resize the bridge."
+   "hash": "c20debf3c5a1",
+   "role": "Floors, ceilings, walls, ribs, the wall band, deck and ceiling lamps, end walls with their openings, the nose's lower deck and its two consoles (pieces of their own) and the tail's door frame.",
+   "how": "Walks the laid-out rooms; rib spacing and sizes, the band and lamps from the properties; nose pieces through `place`; the consoles marked, then back to the shell.",
+   "why": "The shell follows the rooms exactly, so it always closes round them.",
+   "change": "Sizes are the originals times their property, so defaults stay exact."
   },
   "func _chair": {
    "hash": "d0a89b2d7296",
@@ -39,11 +34,11 @@
    "change": "It faces -z only; turning it would need a basis argument."
   },
   "func _plant": {
-   "hash": "3136735513ca",
-   "role": "A potted plant with nine broad leaves.",
-   "how": "A cylinder pot and leaning thin boxes in the LEAVES zone.",
-   "why": "Softens the rooms.",
-   "change": "`s` scales it."
+   "hash": "3175407c05df",
+   "role": "A potted plant of nine broad leaves.",
+   "how": "A pot cylinder and leaves rotated round it, scaled by `s` (0: none).",
+   "why": "Cheap greenery from boxes.",
+   "change": "Pass positions through `place` and multiply sizes by their property, so the defaults stay exact."
   },
   "func _console": {
    "hash": "5715ac1aeb59",
@@ -53,46 +48,46 @@
    "change": "`side` is the wall's x sign."
   },
   "func _banner": {
-   "hash": "7d2cf76a31dc",
-   "role": "A hanging banner on a steel rod, painted with the empire's banner zone.",
-   "how": "A panel facing `facing` and a thin cylinder over it.",
-   "why": "The bull's banners on the walls.",
-   "change": "Banners sway in the inside material (EmpireKit.mat)."
+   "hash": "dba213c10562",
+   "role": "A hanging banner on a rod.",
+   "how": "A panel facing `facing` and a rod over it; a zero width draws nothing.",
+   "why": "The empire's banner in every room.",
+   "change": "Pass positions through `place` and multiply sizes by their property, so the defaults stay exact."
   },
   "func _bridge": {
-   "hash": "787dd7858f6e",
-   "role": "The bridge: the throne on its lit dais, consoles under the windows with crew seats, banners, plants, the star map's pedestal, the other front terminals, the floor medallion and the runner into the quarters.",
-   "how": "Placed by `SEAT`, `HOLO` and `TERMINALS`; terminals with z > 0 are left to `_bay`.",
-   "why": "The consts tie the furniture to where CosmosShipInterior puts its interactions.",
-   "change": "Move the throne or map by `SEAT` / `HOLO`, not here, so the interactions follow."
+   "hash": "fbb1ebf5a2c7",
+   "role": "The bridge: the dais and the throne, the console bank and its screens, the crew's seats, banners, plants, the star map's pedestal, the fabricator, the medallion and the runner - each marked as a piece of its own.",
+   "how": "Places each through `place` (the room as shaped); counts (screens, seats) and sizes from the properties, the default lists otherwise.",
+   "why": "The bridge's things follow the nose as the hull stretches and widens.",
+   "change": "Keep the drawing order (the game's triangles) and mark any new thing."
   },
   "func _quarters": {
-   "hash": "5e64acb963cb",
-   "role": "The quarters: the arch from the bridge, bed, bedside lamp, shelves of goods, couch, table, plants, rug and a banner over the way to the bay.",
-   "how": "Fixed positions in the quarters' z span.",
-   "why": "Purely decoration; nothing here is walked round.",
-   "change": "If you resize the quarters in `ROOMS`, move these too."
+   "hash": "715a8d17e7d1",
+   "role": "The quarters: the arch, the bed and its bedside lamp, the shelves, the couch, the table, plants, the rug, a banner - each marked as a piece of its own.",
+   "how": "Places each through `place`; sizes and counts from the properties.",
+   "why": "The furniture follows the room as the hull is shaped.",
+   "change": "Keep the drawing order and mark any new thing."
   },
   "func _bay": {
-   "hash": "9cefa2c5b9f9",
-   "role": "The loading bay: its terminals, an overhead crane with a crate on the hook, hazard stripes at both ends and two banners.",
-   "how": "Consoles for terminals with z > 0, then fixed pieces.",
-   "why": "Gives the hold a working look.",
-   "change": "The hazard stripes sit at the hold's ends (z 2.4 and 17.6): keep them with `ROOMS`."
+   "hash": "23b0f1700719",
+   "role": "The hold: its terminals, the crane and the crate on its hook (pieces of their own), the hazard stripes (the shell's), the banners.",
+   "how": "Places each through `place`; the crane's position and the stripes' width from the properties.",
+   "why": "The hold's things follow the room as the hull is shaped.",
+   "change": "Mark any new thing; the stripes go back to the shell."
   },
   "func _lock": {
-   "hash": "2c7302a4264f",
-   "role": "The boarding bay: the wall with the inner doorway and its frame, hazard sill, red warning lights, the lit door controls, suit lockers with helmets, a bench with packs, a handrail.",
-   "how": "Sized from `LOCK` and the aft room; lockers and bench fill the `BLOCKS` rectangles; lamp colours set by `m.tone`.",
-   "why": "The furniture uses the same rectangles the walker is kept out of, so they always agree.",
-   "change": "Change `BLOCKS` to move the lockers or bench. Reset `m.tone` after lit parts."
+   "hash": "51914692ff48",
+   "role": "The boarding bay: the bulkhead with its doorway, the warning lights, the door's controls, the suit lockers and each helmet over them, the bench, two packs and the handrail - each marked as a piece of its own.",
+   "how": "The bulkhead from the lock's width and height; lockers along the left wall at their pitch (the lockers one piece, each helmet its own), the bench along the right.",
+   "why": "The inner door's leaves (CosmosShipInterior) slide in the doorway this leaves.",
+   "change": "Lockers and helmets alternate in the loop: mark both each time round."
   },
   "func _leaf_mesh": {
-   "hash": "2c59b193a7db",
-   "role": "One leaf of the inner sliding door, sized from `LOCK`.",
-   "how": "A steel slab with accent band, window, handle and hazard edge, built along +x from its inner edge.",
-   "why": "CosmosShipInterior mirrors two and slides them open.",
-   "change": "Keep the inner edge at x 0 for the sliding."
+   "hash": "3089fc6d1ea9",
+   "role": "One leaf of the inner door, the doorway's half width wide and its height tall.",
+   "how": "Boxes: the leaf, a red band, a window, a handle, a hazard edge.",
+   "why": "Two leaves slide apart (CosmosShipInterior).",
+   "change": "Defaults are LOCK's, the game's."
   },
   "func _door_mesh": {
    "hash": "567e624164fb",
@@ -109,11 +104,58 @@
    "change": "Its length comes from `_ext_len`."
   },
   "func _ext_len": {
-   "hash": "f213c8983b1d",
-   "role": "How long the ramp's plank is.",
-   "how": "The ramp length minus the door's, plus a little overlap.",
-   "why": "So door plus plank make the full `RAMP` length.",
-   "change": "Change `RAMP`, not this."
+   "hash": "793082a38ef8",
+   "role": "The ramp's second section's length.",
+   "how": "The ramp's length less the door's (the opening's height), plus an overlap; from a layout or the constants.",
+   "why": "The door and plank together make the whole ramp.",
+   "change": "Pass positions through `place` and multiply sizes by their property, so the defaults stay exact."
+  },
+  "const PROPS_FROM": {
+   "role": "The insides' layout as the game walks it (floor, ceiling, rooms, ramp, seat, terminals, the boarding bay's door and blocks), the ship whose properties they share (`PROPS_FROM`) and their own properties (`PROPS`: layout, shell, each room's furnishing).",
+   "change": "CosmosShipInterior reads the layout constants directly - change them together with it. Each property's default must leave the insides as the game makes them; their keys must not clash with MinoanShip's.",
+   "hash": "252813be5f2b"
+  },
+  "func layout": {
+   "role": "Where the rooms are in the hull as the ship's properties and the insides' own shape it.",
+   "how": "Asks MinoanShip.fit for the shaped hull and doorway, moves the walls between rooms (the stretch, then each room's own length), widens and heightens each room by how much the hull grew round it, and makes the boarding bay the doorway's size.",
+   "why": "The inside matches the outside: the hull grown for headroom or beam makes the rooms bigger, and the deck sits at the doorway's sill.",
+   "change": "`same` is what keeps the game's layout bit-exact; clamps keep every room at least 4 m long.",
+   "hash": "8aa46e005981"
+  },
+  "func place": {
+   "role": "Moves a point placed for the constant layout to where it belongs in the layout given.",
+   "how": "Finds its room, maps its z between the moved walls, pushes it out sideways as its room widened (more near the walls), and lifts it with the deck - or with the ceiling when `up`.",
+   "why": "The furniture keeps its hand-placed positions and follows the rooms without being redrawn by hand.",
+   "change": "Things hung from the ceiling (the crane, its rails) pass `up`.",
+   "hash": "47ac3e7f61f6"
+  },
+  "func _wider": {
+   "role": "How much wider each side a room is than the constant layout.",
+   "how": "The difference of half widths (0 when unchanged).",
+   "why": "Pieces spanning a room (consoles, lintels) grow with it.",
+   "change": "Pass positions through `place` and multiply sizes by their property, so the defaults stay exact.",
+   "hash": "e7b1b421f26e"
+  },
+  "func _longer": {
+   "role": "How much longer a room is than the constant layout (a factor).",
+   "how": "Ratio of lengths, exactly 1 when unchanged.",
+   "why": "Pieces running along a room (rails, the runner) stretch with it.",
+   "change": "Pass positions through `place` and multiply sizes by their property, so the defaults stay exact.",
+   "hash": "34b7e8ec1fdd"
+  },
+  "func _mark": {
+   "role": "Says that what's drawn from here on is a named thing (the throne, a seat, a helmet).",
+   "how": "Notes the name and the Mesher's triangle count in the layout's \"marks\" - only when the layout has them (a split build).",
+   "why": "The rooms are one Mesher; noting where each thing starts cuts them later without changing a triangle.",
+   "change": "Mark before the first triangle of a thing and again (\"shell\") when the rooms' own structure resumes.",
+   "hash": "d301e9910982"
+  },
+  "func _pieces": {
+   "role": "The rooms' arrays cut where the marks say: a name to its arrays.",
+   "how": "Slices each mark's stretch of corners (three a triangle) out of every channel and joins the stretches of a name marked more than once.",
+   "why": "Slicing in order keeps every triangle exactly as drawn.",
+   "change": "Non-indexed arrays only (the Mesher's).",
+   "hash": "a1944c9f3a86"
   }
  }
 }

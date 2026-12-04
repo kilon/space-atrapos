@@ -44,6 +44,18 @@ var dirty: bool:
 var code: MorpheasCode
 var view: MorpheasView
 var inspect: MorpheasInspect
+var props_tab: MorpheasPropsTab     # (Tools > Properties: the asset's PROPS as sliders)
+var prop_schema: Array = []         # (the asset's PROPS, from its last compiled build)
+var prop_script: Script             # (that build's script: its parts' properties - AssetParts)
+var prop_group := ""                # (whose properties: assets sharing them share their values - AssetProps.group_of)
+## Values set on an asset's properties, by group: one set for the assets sharing them (a ship and its insides - what's
+## changed on one is changed on the other), put in when either is picked.
+static var shared_props := {}
+var parts: MorpheasParts            # (the Parts tab: parts added, made again, snapped)
+var curves: MorpheasCurves          # (a part's shape curves: Tab on a part - its Edit mode)
+var _gen_thumbs: MorpheasThumbs     # (the Generated and Parts tabs' turntables: gen_thumbs())
+var _props_ctx := ""                # (what the Properties tab shows: "" the asset, else a part)
+var _props_node: Node3D             # (a part on its own the Properties tab shows: its changes made on it)
 var dbg := MorpheasDebugPanel.new()
 ## The panels closed when Morpheas opens (their switches in the header open them).
 const DEFAULT_CLOSED := ["code", "dock"]
@@ -367,6 +379,7 @@ func _build_middle(split: HSplitContainer) -> void:
 	_params_btn.name = "ParamsButton"
 	row.add_child(_params_btn)
 	row.add_child(_toggle("Ground", "Ground", "ground", "", "A dark floor under the scene (off: it floats, as in space).", true, func(on): view.set_ground(on)))
+	row.add_child(_toggle("Sockets", "Show snapping points", "parts", "", "Shows or hides the parts' snapping points: each socket a small diamond - a mount gold, a plug\nblue - a line out along the way the parts join. The selected part's lit, and the sockets it would\nsnap onto; moving a part, a green line to where it will snap.", true, func(on): view.set_sockets(on)))
 	row.add_child(_toggle("Bones", "Show bones", "bones", "K", "Shows or hides the skeleton over what's in the viewport - a generator's build or a model of\nyours (a character's rig): each bone to its parent, its joints. On a generator's build, click a\njoint to pick its bone; drag the picked one to move it (in the code's BONES).", true, func(on): view.set_bones(on)))
 	var mk := _icon("Make editable solids", "m_curve", "", "The selected generated parts (none selected: all of them) copied into your layer as ECurve\nsolids - made so in the background - for ECurves' tools to reshape. Lossy: plain meshes, the\ngenerator's shaders and data left behind; the parts themselves hidden, in every rebuild too.", func(): model.make_editable())
 	mk.name = "MakeEditable"
@@ -442,9 +455,13 @@ func _build_middle(split: HSplitContainer) -> void:
 	mat_tab.setup(model.ed, side.find_child("Sec_MATERIAL", true, false))   # (ECurves' material editor: a tab of its own)
 	tabs.add_child(mat_tab)
 	tabs.set_tab_tooltip(3, EditorIcons.tip("Materials", "", "The picked solid's materials: its own (colour, metal, roughness, glow, textures - saved with\nthe model) or the game's shader for it (its parameters, live)."))
+	props_tab = MorpheasPropsTab.new()
+	props_tab.changed.connect(_on_prop_changed)   # (a property is a knob: the asset rebuilt, kept with the scene - or a part on its own made again)
+	tabs.add_child(props_tab)
+	tabs.set_tab_tooltip(4, EditorIcons.tip("Properties", "", "The generated asset's properties - what it's like (a ship's wings, cockpit, frame, emblem...):\neach a slider by category, its default a click away."))
 	# (the tabs as icons: each one's name and what it is in its tooltip)
 	for ti in tabs.get_tab_count():
-		tabs.set_tab_icon(ti, EditorIcons.get_icon(["m_object", "eye", "m_modifiers", "m_materials"][ti]))
+		tabs.set_tab_icon(ti, EditorIcons.get_icon(["m_object", "eye", "m_modifiers", "m_materials", "knobs"][ti]))
 		tabs.set_tab_title(ti, "")
 	var assets: Control = MorpheasModel.detach(model.ed._left_panel)
 	assets.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -454,6 +471,7 @@ func _build_middle(split: HSplitContainer) -> void:
 	left.add_child(panels.frame(assets, "assets", "Assets", assets.find_child("LeftTabs", true, false) as Container))
 	left.add_child(panels.frame(tabs, "tools", "Tools"))   # (under the browser: the code has the right)
 	model.build_gen_tab()
+	_make_parts()
 	var dock := _build_dock()
 	dock.custom_minimum_size.y = 220
 	vs.add_child(panels.frame(dock, "dock", "Debugger and output", dock.get_node("DebugRow")))   # (folded: the viewport takes its room)
@@ -594,6 +612,12 @@ func select(id: String, set := {}, whose: Variant = null) -> void:
 	params = MorpheasAdapters.defaults(a)
 	for k in set:
 		params[k] = set[k]
+	var src_path := str(a["source"])
+	prop_group = AssetProps.group_of(load(src_path)) if ResourceLoader.exists(src_path) and not a.get("custom", false) else ""
+	var shared: Dictionary = shared_props.get(prop_group, {})
+	for k in shared:   # (what was set on an asset sharing its properties: a ship's on its insides, and back)
+		params[k] = shared[k]
+	_props_ctx = "?"
 	mats.selected(a)
 	var es: Array = a.get("empires", [])
 	if whose != null and str(whose) in es:
@@ -718,6 +742,16 @@ func _process(delta: float) -> void:
 	if _want and _task < 0 and Time.get_ticks_msec() >= _due and not adapter.is_empty():
 		_start_build(bool(_pending_jump.get("trace", false)))
 	_poll_debug()
+	if parts == null and model and model.ed and _built:
+		_make_parts()   # (hot reloaded over a Morpheas made before parts)
+	if parts:
+		parts.poll()
+	if curves == null and parts:
+		curves = MorpheasCurves.new()   # (hot reloaded over a Morpheas made before the shape curves)
+		curves.setup(self)
+	if curves:
+		curves.poll()
+	_props_context()
 	mats.poll()
 	model.poll()
 	if recipe:
@@ -792,6 +826,10 @@ func _finish_build(out: Dictionary) -> void:
 		return
 	if c.has("debug_error"):
 		dbg.say(str(c["debug_error"]), "warning")
+	if c.get("script") is Script:   # (the asset's properties as its code has them now: the Properties tab)
+		prop_script = c["script"]
+		prop_schema = AssetProps.of(c["script"])
+		_props_ctx = "?"   # (shown again: the asset's, or the selected part's)
 	var r: Dictionary = out.get("result", {})
 	recipe.base_asked = out.get("asked", [])
 	if out.has("guides_all"):
@@ -853,6 +891,8 @@ var _held: Array = []
 
 ## (ECurves' view, before ECurves) A joint of the generator's skeleton picked or dragged: taken.
 func viewport_input(e: InputEvent) -> bool:
+	if curves and curves.view_input(e):   # (a part's shape curves open: their points first)
+		return true
 	return view != null and view.view_input(e)
 
 
@@ -1220,7 +1260,12 @@ func _on_param_edited(k: String, v: Variant) -> void:
 		if not rw.is_empty():
 			code.rewrite_line(str(adapter["source"]), int(rw[0]), str(rw[1]))
 	params[k] = v
+	if prop_group != "" and prop_script and AssetProps.values_of(AssetProps.full(prop_script), {}).has(k):
+		if not shared_props.has(prop_group):
+			shared_props[prop_group] = {}
+		shared_props[prop_group][k] = v   # (the assets sharing these properties: the same value there)
 	_fill_params()
+	_props_ctx = "?"   # (its value and default button as they are now)
 	request_build(0.05)
 
 
@@ -1362,7 +1407,7 @@ func _input(event: InputEvent) -> void:
 	if k.keycode == KEY_TAB and not k.ctrl_pressed and not k.alt_pressed and not (f is LineEdit or f is TextEdit) and model.ed:
 		# (Tab: Object / Edit mode - before the GUI takes it to move the focus)
 		get_viewport().set_input_as_handled()
-		model.ed.curve_tools.toggle_edit_mode()
+		model.ed.curve_tools.toggle_edit_mode()   # (a generated asset's part: its shape curves - part_edit_mode)
 		return
 	var act := Callable()
 	var modelling := model.stage == "model"
@@ -1680,12 +1725,15 @@ func cyclops() -> Cyclops:
 func toggle_cyclops(on: bool) -> void:
 	var cs := find_child("CodeSplit", true, false) as SplitContainer
 	if on:
+		var pc := find_child("Panel_code", true, false) as Control
+		var shown := model.stage != "model" and pc != null and pc.is_visible_in_tree()   # (laid out already: its size true)
 		if model.stage == "model":
 			focus("code")
 		panels.open("code")
 		if cs and not has_meta("cy_split"):
 			set_meta("cy_split", cs.split_offset)
-			_cyclops_room.call_deferred()
+			if not (shown and _cyclops_widen()):   # (now, with the outline's fold: the code re-wraps once - a frame later, twice)
+				_cyclops_room.call_deferred()
 		if code.current == "" and not adapter.is_empty():
 			code.open_file(str(adapter["source"]))
 	elif cs and has_meta("cy_split"):
@@ -1699,13 +1747,20 @@ func toggle_cyclops(on: bool) -> void:
 func _cyclops_room() -> void:
 	for f in 2:
 		await get_tree().process_frame
-		var cs := find_child("CodeSplit", true, false) as SplitContainer
-		var pc := find_child("Panel_code", true, false) as Control
-		if cs == null or pc == null or cs.size.x < 600 or not pc.visible:
+		if not _cyclops_widen():
 			return
-		var want := cs.size.x * 0.6
-		if pc.size.x < want - 12.0:
-			cs.split_offset -= int(want - pc.size.x)
+
+
+## The code panel widened to about 60% now - false if it isn't laid out yet (just opened: no size to go by).
+func _cyclops_widen() -> bool:
+	var cs := find_child("CodeSplit", true, false) as SplitContainer
+	var pc := find_child("Panel_code", true, false) as Control
+	if cs == null or pc == null or cs.size.x < 600 or not pc.is_visible_in_tree() or pc.size.x <= 0.0:
+		return false
+	var want := cs.size.x * 0.6
+	if pc.size.x < want - 12.0:
+		cs.split_offset -= int(want - pc.size.x)
+	return true
 
 
 ## Where Preview in game stands you in what's shown, if it's an interior (its build gave an "eye"): [your eyes'
@@ -1737,3 +1792,104 @@ func _fresh_adapters() -> void:
 	var a := MorpheasAdapters.find(adapters, id)
 	if not a.is_empty():
 		adapter = a   # (its knobs, its empire, its seed kept)
+
+
+# --- Parts (AssetParts): the Parts tab, the Properties tab's context ----------------------------------
+
+func _make_parts() -> void:
+	parts = MorpheasParts.new()
+	parts.setup(self, model.ed)
+	parts.build_tab()
+	curves = MorpheasCurves.new()
+	curves.setup(self)
+
+
+## The Properties tab shows what's selected: one part (or its pieces) - that part's own properties and its shape
+## and warp (a generated one: the asset's knobs; one on its own: its own, it's made again); else - the asset's
+## collection, several parts, nothing - the asset's properties.
+func _props_context() -> void:
+	if props_tab == null or model == null or model.ed == null:
+		return
+	var ed: Control = model.ed
+	var sel: Array = ed.selected_parts() if ed.has_method("selected_parts") else []
+	var id := ""
+	var node: Node3D = null
+	for p in sel:
+		if not is_instance_valid(p) or not (p as Node).has_meta("asset_part"):
+			id = ""
+			break
+		var pid := str((p as Node).get_meta("asset_part"))
+		var own: bool = (p as Node).has_meta("asset_ref")
+		if id != "" and (pid != id or own != (node != null)):
+			id = ""
+			break
+		id = pid
+		if own:
+			node = p
+	var key := "%s|%s|%d" % [id, str(node.get_instance_id()) if node else "", prop_schema.size()]
+	if key == _props_ctx:
+		return
+	_props_ctx = key
+	_props_node = node
+	if node != null:   # (a part on its own: its asset's parts, its own values)
+		var ref: Dictionary = node.get_meta("asset_ref")
+		var s: Variant = load(str(ref["source"])) if ResourceLoader.exists(str(ref["source"])) else null
+		var ps := AssetParts.of(s) if s is Script else []
+		props_tab.show_props(AssetParts.schema_of(ps, id), ref["params"], "%s (on its own)" % AssetParts.label_of(ps, id))
+	elif id != "" and prop_script:
+		var ps2 := AssetParts.of(prop_script)
+		props_tab.show_props(AssetParts.schema_of(ps2, id), params, AssetParts.label_of(ps2, id))
+	else:
+		props_tab.show_props(prop_schema, params, str(adapter.get("label", "")))
+
+
+func _on_prop_changed(k: String, v: Variant) -> void:
+	if _props_node != null and is_instance_valid(_props_node):
+		parts.set_prop(_props_node, k, v)
+		_props_ctx = "?"
+		return
+	_on_param_edited(k, v)
+
+
+## (ECurves: a double-click on part `p` - into its Edit mode) A generated asset's part: its shape curves opened
+## (MorpheasCurves) - true; else false (ECurves' own Edit mode).
+func part_edit_mode(p: Node) -> bool:
+	if curves == null or not p.has_meta("asset_cage"):
+		return false
+	model.ed.select_part(p)
+	if curves.on:
+		curves.close()
+	return curves.open(p)
+
+
+## The generated assets' and their parts' turntables (made the first time they're wanted).
+func gen_thumbs() -> MorpheasThumbs:
+	if _gen_thumbs == null:
+		_gen_thumbs = MorpheasThumbs.new()
+		_gen_thumbs.setup(self)
+	return _gen_thumbs
+
+
+## (ECurves) A part's shape curves open: its Edit mode.
+func part_editing() -> bool:
+	return curves != null and curves.on
+
+
+## (ECurves: back to Object mode) A part's shape curves open: closed - true; none - false.
+func part_edit_close() -> bool:
+	if curves == null or not curves.on:
+		return false
+	curves.close()
+	return true
+
+
+## (ECurves: parts being moved - each step) Snapped onto a socket of their kind as they go, if right up to one.
+func snap_while_moving(nodes: Array) -> void:
+	if parts:
+		parts.snap_while_moving(nodes)
+
+
+## (ECurves: parts just moved) Snapped onto a socket of their kind, if one's near.
+func snap_after_move(nodes: Array) -> void:
+	if parts:
+		parts.snap_after_move(nodes)

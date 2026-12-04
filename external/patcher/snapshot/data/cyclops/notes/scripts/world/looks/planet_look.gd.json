@@ -6,15 +6,15 @@
  },
  "blocks": {
   "const TERRAIN": {
-   "hash": "18a7c0bb3a06",
-   "role": "The planet shaders (terrain, water, atmosphere, clouds, gas giant, ring), how Greek the close-up ground is per world type (`GREEK`), the three cloud layers' settings, and the rings' segment count.",
-   "change": "A `CLOUD_LAYERS` row is [node name, height x highest ground, + metres, scale, speed, stretch, softness, opacity, share of cover, weather strength, storm darkness]; the header comment lists one column fewer. CosmosPlanet re-exports these constants, so rename nothing."
+   "hash": "d55d0bbb95db",
+   "role": "The planet shaders (terrain, water, atmosphere, clouds, gas giant, ring), how Greek the close-up ground is per world type (`GREEK`), the three cloud layers' settings, the rings' segment count - then Morpheas's properties: PROPS (the whole world's hue and how high its air reaches) and PARTS (the ground's colours and cover, the sea's water and colours, the cloud layers - three instances, clouds#low / #mid / #high - and the atmosphere's shell, colour and make-up).",
+   "change": "A `CLOUD_LAYERS` row is [node name, height x highest ground, + metres, scale, speed, stretch, softness, opacity, share of cover, weather strength, storm darkness]. CosmosPlanet re-exports these constants, so rename nothing. A new property goes in PROPS or PARTS, in build (or tuned_look / TINTS for a colour) and must leave the planet as it was at its default - the check tool reports one that doesn't, or one that changes nothing."
   },
   "func build": {
-   "hash": "e70278ecb7ba",
-   "role": "Morpheas's entry point: all of a planet's looks for a shape, as one dictionary.",
-   "how": "For a gas giant: bands, a thin atmosphere at 1.04 x radius and rings if it has any. Otherwise terrain, a sea if it's ice or lava, clouds on rocky worlds with enough air, and the atmosphere out to 2.5 x the highest ground (at least 6% of the radius).",
-   "why": "Lets Morpheas show a whole planet with the same materials the game uses.",
+   "hash": "67f086de0840",
+   "role": "Morpheas's entry point: all of a planet's looks for a shape, as one dictionary, shaped by its properties (params.props).",
+   "how": "Tints a copy of the look (tuned_look). For a gas giant: bands, a thin atmosphere and rings if it has any. Otherwise terrain (its Greek ground scaled), a sea if it's ice or lava, as many cloud layers as asked on rocky worlds with enough air (each material tuned, raised or spread out), and the atmosphere out to 2.5 x the highest ground (x the air's height). Properties that act on the adapter's spheres - the sea's radius, oblateness and detail, the clouds' and air's detail - come back as keys of their own, only when moved.",
+   "why": "Lets Morpheas show a whole planet with the same materials the game uses; at the defaults every step is the game's.",
    "change": "It repeats CosmosPlanet's decisions (atmosphere radius, when clouds appear) - change both together, or Morpheas and the game disagree."
   },
   "func gas_material": {
@@ -72,6 +72,46 @@
    "how": "Sets the two ring colours, density, seed and planet radius on the ring shader.",
    "why": "The planet radius lets the shader shade the part of the rings in the planet's shadow.",
    "change": "New ring looks go into ring.gdshader with a key from the look here."
+  },
+  "func tuned_look": {
+   "role": "Morpheas: the world's look with the colour properties done - the land's four colours, the patches, ice, lava, water, the air and what's in it, the clouds.",
+   "how": "Returns the look itself unless a TINTS key is moved; else a copy: the land's colours pulled from or pushed to their mean (contrast), turned and scaled; cover added; the water's colours turned; the air's colour turned then mixed with each AIRS colour by its amount; the clouds warmed or cooled and darkened; everything turned by palette_hue.",
+   "why": "The materials read their colours from the look, so one tinted copy feeds them all.",
+   "change": "A new colour property needs its key and default in TINTS, or it won't trigger the copy.",
+   "hash": "62d7c471f837"
+  },
+  "const TINTS": {
+   "role": "The colour properties and their defaults (tuned_look makes a look of its own when any is moved), and AIRS - what the air may hold, each with the colour it gives the sky.",
+   "change": "Keep TINTS' defaults equal to PARTS' and PROPS'.",
+   "hash": "4328814c7eae"
+  },
+  "func water_tuned": {
+   "role": "Morpheas: a water material's murk, clearness, light's fading and the sky it mirrors, by the sea's properties.",
+   "how": "Scales murk, clear_k and absorb (their shader defaults where unset) when moved; sets sky_top and sky_low from the tuned look's water_sky, as WatersLook.material derives them.",
+   "why": "These aren't in the look's water colours, so they're set on the material the sea was made with.",
+   "change": "Called by the adapter for a water sea and by build for ice or lava.",
+   "hash": "ed83b69a7ebd"
+  },
+  "func _cloud_tuned": {
+   "role": "One cloud layer's material with the cloud properties done.",
+   "how": "Scales cover, scale, softness, opacity, speed, weather and storm strength, stretches the shapes along the winds, offsets the noise's seed - each only when moved.",
+   "why": "The same properties shape all three layers (the kind's), each keeping its own character.",
+   "change": "Parameters must exist on clouds.gdshader: an unset one reads as null.",
+   "hash": "259d25f1996d"
+  },
+  "func _atmo_tuned": {
+   "role": "The atmosphere's material with where its scattering begins moved.",
+   "how": "Sets r_planet to the radius times atmo_inner, only when moved.",
+   "why": "The shell's other properties go through its colour and strength in build.",
+   "change": "More of atmosphere.gdshader's parameters can be tuned here.",
+   "hash": "8ab8468fdfdf"
+  },
+  "func _hsv": {
+   "role": "A colour turned round the colour wheel and scaled in saturation and lightness.",
+   "how": "Returns the colour itself when nothing's moved, else Color.from_hsv, clamped, its alpha kept.",
+   "why": "The early return keeps unmoved colours bit for bit the same.",
+   "change": "Shared by tuned_look and its helpers.",
+   "hash": "90326aa7f6b8"
   }
  }
 }

@@ -65,26 +65,532 @@ const LOOKS := {
 		"wear": 1.0, "blocks": 0.0, "marble": 0.0, "panel": 2.2}}
 static var _mats := {}
 
+## The look board's properties (AssetProps - Morpheas's Properties tab), each at a default that is the look as the game
+## has it: the empire's material as the board wears it (its colours, its marks, its wear - a material of the board's
+## own: the game's shared ones untouched) and the whole board.
+const PROPS := [
+	["Colours", [
+		["main_hue", 0.0, -0.5, 0.5, "The main paint's colour turned round the colour wheel (a whole turn is 1)."],
+		["main_value", 1.0, 0.3, 1.6, "How light the main paint is (x its own)."],
+		["accent_hue", 0.0, -0.5, 0.5, "The accent's colour turned round the colour wheel."],
+		["accent_value", 1.0, 0.3, 1.6, "How light the accent is (x its own)."],
+		["second_hue", 0.0, -0.5, 0.5, "The second accent's colour turned round the colour wheel."],
+		["metal_value", 1.0, 0.3, 2.0, "How light the bare iron and the steel are (x their own)."],
+		["gold_value", 1.0, 0.3, 1.6, "How light the gilding is (x its own)."],
+		["lamp_hue", 0.0, -0.5, 0.5, "The lamps' own colour turned round the colour wheel."],
+	]],
+	["Marks", [
+		["emblem_design", 0, ["the empire's own", "the triskelion and bull", "the owl", "the lambda", "the rosette", "the lyre",
+			"the spiral", "the skull", "the independents' mark"], "The emblem its roundels bear: its own or another empire's."],
+		["frieze_design", 0, ["the empire's own", "the running wave", "the meander", "the lambdas", "the rosettes", "the spirals",
+			"the raiders' band"], "The pattern its friezes run: its own or another empire's."],
+		["emblem_ink_hue", 0.0, -0.5, 0.5, "The emblem's ink turned round the colour wheel."],
+		["frieze_ink_hue", 0.0, -0.5, 0.5, "The frieze's ink turned round the colour wheel."],
+		["flood", 0.0, 0.0, 1.0, "Its emblems, friezes and banners floodlit: bright on their unlit sides too."],
+	]],
+	["Wear", [
+		["wear", 1.0, 0.0, 3.0, "How worn its paint is: grime, streaks, chips to the bare metal (x its own)."],
+		["stone_blocks", 0.0, 0.0, 1.0, "Masonry in its paint (added to its own): each block a tone of its own, deep joints."],
+		["marble", 0.0, 0.0, 1.0, "Veined marble in its paint (added to its own)."],
+		["seam_spacing", 1.0, 0.3, 3.0, "The room between its plates' seams (x its own)."],
+		["sway", 0.0, 0.0, 2.0, "How far its banners sway at their foot (m, added to their own)."],
+		["glow", 1.0, 0.0, 3.0, "How bright its lamps and screens glow (x their own)."],
+	]],
+	["Whole board", [
+		["board_scale", 1.0, 0.25, 3.0, "The whole board's size: the wall, everything on it and before it (x its own)."],
+		["board_turn", 0.0, -180.0, 180.0, "The whole board turned round (degrees)."],
+	]],
+]
+
+## The swatches on the wall, one a zone (each its own part: "swatches#<name>").
+const SWATCHES := ["main", "accent", "second", "iron", "steel", "gold", "lamp", "screen", "leather", "cloth", "wood", "hazard"]
+
+## The board's parts (AssetParts): the wall (its frieze painted along its top), the swatches on it, the roundel, the
+## banner, the armoured loft before it and the crates.
+const PARTS := [
+	["board", "Wall", "Look boards", [
+		["Wall", [
+			["board_width", 1.0, 0.3, 2.0, "The wall's width (x its own): the swatches keep their places."],
+			["board_height", 1.0, 0.3, 2.0, "The wall's height (x its own), its foot on the floor."],
+			["board_depth", 1.0, 0.2, 4.0, "The wall's thickness (x its own), its face where it was."],
+			["board_lift", 0.0, -2.0, 4.0, "The wall raised off the floor (m), everything on it with it."],
+			["board_shift", 0.0, -6.0, 6.0, "The wall moved sideways (m), everything on it with it."],
+			["board_lean", 0.0, -30.0, 30.0, "The wall leaning back (degrees, about its foot), everything on it with it."],
+			["board_zone", 0, ["iron", "steel", "the main paint", "wood", "the accent"], "What the wall itself is made of or painted in."],
+			["board_feet", 0, 0, 6, "Stands under the wall's foot, holding it up."],
+			["board_trim", 0, ["none", "gold", "steel"], "A raised border round the wall's face."],
+		]],
+		["Frieze", [
+			["frieze_height", 1.0, 0.3, 3.0, "The frieze's height (x its own)."],
+			["frieze_width", 1.0, 0.2, 1.2, "The frieze's length along the wall (x its own)."],
+			["frieze_lift", 0.0, -5.0, 0.3, "The frieze moved down the wall from its top (m, under 0)."],
+			["frieze_out", 0.0, 0.0, 0.3, "The frieze stood off the wall's face (m)."],
+			["frieze_repeats", 40, 1, 40, "How many times its pattern repeats along it."],
+			["frieze_zone", 0, ["the frieze", "the hazard band", "gold", "the accent"], "What runs along the wall's top: the empire's frieze or a plain band."],
+			["frieze_foot", 0, ["none", "a second along its foot"], "A second frieze along the wall's foot."],
+		]],
+	]],
+	["swatches", "Swatches", "Look swatches", [
+		["Size", [
+			["swatch_width", 1.0, 0.2, 1.1, "Each swatch's width (x its own)."],
+			["swatch_height", 1.0, 0.2, 2.0, "Each swatch's height (x its own)."],
+			["swatch_spacing", 1.0, 0.5, 1.5, "The room between the swatches (x its own)."],
+			["swatch_count", 12, 1, 12, "How many of the zones are shown, from the first."],
+			["swatch_raise", 0.0, 0.0, 0.3, "Each swatch a block standing off the wall (m deep), not flat paint."],
+		]],
+		["Placing", [
+			["swatch_lift", 0.0, -0.6, 4.0, "The row of swatches raised up the wall (m)."],
+			["swatch_out", 0.0, 0.0, 0.3, "The swatches stood off the wall's face (m)."],
+			["swatch_tilt", 0.0, -45.0, 45.0, "Each swatch tilted on its middle, its top out (degrees)."],
+			["swatch_turn", 0.0, -45.0, 45.0, "Each swatch turned on the wall's face (degrees)."],
+			["swatch_arc", 0.0, -1.5, 1.5, "The row bowed: its ends raised (over 0) or dropped (m)."],
+			["swatch_step", 0.0, -0.3, 0.3, "Each swatch higher than the last (m): a stair."],
+			["swatch_order", 0, ["as listed", "reversed", "shuffled"], "The order of the zones along the row."],
+		]],
+		["Finish", [
+			["swatch_frame", 0, ["none", "steel", "gold", "iron"], "A frame round each swatch."],
+			["swatch_flash", 0.0, 0.0, 1.0, "The lamp swatch a beacon, flashing (its place in the beat; 0 steady)."],
+			["swatch_tone", 0, ["the empire's own", "red", "green", "white", "blue"], "The lamp swatch's light: the empire's own or a ship's light."],
+		]],
+	], SWATCHES],
+	["emblem", "Roundel", "Look emblems", [
+		["Disc", [
+			["emblem_size", 1.0, 0.3, 2.5, "The roundel's radius (x its own)."],
+			["emblem_segments", 40, 6, 96, "The edges round it: fewer for a faceted shield."],
+			["emblem_squash", 1.0, 0.4, 2.0, "Its height against its width (1 round)."],
+			["emblem_boss", 0.0, -0.3, 0.3, "Its middle raised into a boss (over 0) or dished in (x its radius)."],
+			["emblem_hole", 0.0, 0.0, 0.8, "A hole through its middle (its share of the radius): a ring."],
+			["emblem_sunburst", 0, ["whole", "a sunburst"], "Whole, or every second wedge left out: rays."],
+			["emblem_zone", 0, ["the emblem", "gold", "the accent", "the banner's"], "What it shows: the empire's emblem or plain paint."],
+		]],
+		["Placing", [
+			["emblem_x", 0.0, -4.0, 8.0, "The roundel moved along the wall (m)."],
+			["emblem_y", 0.0, -2.0, 2.4, "The roundel moved up or down the wall (m)."],
+			["emblem_out", 0.0, 0.0, 0.5, "The roundel stood off the wall's face (m)."],
+			["emblem_tilt", 0.0, -60.0, 60.0, "The roundel tilted, its top out (degrees)."],
+			["emblem_turn", 0.0, -60.0, 60.0, "The roundel turned to one side (degrees)."],
+			["emblem_spin", 0.0, -180.0, 180.0, "The roundel turned on its own face (degrees)."],
+		]],
+		["Mounting", [
+			["emblem_rim", 0.0, 0.0, 0.4, "A gold rim round it (m wide; 0 none)."],
+			["emblem_backing", 0, ["none", "a square plate", "a diamond plate"], "A steel plate behind it."],
+		]],
+	]],
+	["banner", "Banner", "Look banners", [
+		["Cloth", [
+			["banner_width", 1.0, 0.3, 2.5, "The banner's width (x its own)."],
+			["banner_length", 1.0, 0.3, 2.5, "How far it hangs from its top (x its own)."],
+			["banner_taper", 1.0, 0.2, 1.8, "Its foot's width (x its top's)."],
+			["banner_tail", 0, ["square", "a swallowtail", "pointed"], "The shape of its foot."],
+			["banner_folds", 0, 0, 8, "Folds down it: the cloth pleated, not flat."],
+			["banner_zone", 0, ["the banner", "plain cloth", "the emblem", "the accent"], "What it shows: the empire's banner, plain cloth, its emblem or paint."],
+			["banner_tassels", 0, 0, 8, "Gold tassels along its foot."],
+		]],
+		["Hanging", [
+			["banner_x", 0.0, -8.0, 4.0, "The banner moved along the wall (m)."],
+			["banner_y", 0.0, -2.0, 1.4, "The banner moved up or down the wall (m)."],
+			["banner_out", 0.0, 0.0, 0.5, "The banner hung off the wall's face (m)."],
+			["banner_swing", 0.0, -60.0, 60.0, "Its foot swung out from the wall about its top (degrees)."],
+			["banner_turn", 0.0, -60.0, 60.0, "The banner turned to one side (degrees)."],
+			["banner_spin", 0.0, -30.0, 30.0, "The banner hung aslant on the wall (degrees)."],
+			["banner_rod", 0, ["none", "gold", "iron", "wood"], "A rod along its top it hangs from."],
+			["banner_poles", 0, ["none", "one", "two"], "Staffs standing beside it."],
+		]],
+	]],
+	["hull", "Armoured loft", "Look hulls", [
+		["Size", [
+			["hull_length", 1.0, 0.3, 3.0, "The loft's length (x its own), from its back end."],
+			["hull_width", 1.0, 0.3, 3.0, "The loft's width (x its own)."],
+			["hull_height", 1.0, 0.3, 3.0, "The loft's height (x its own), from the floor."],
+			["hull_chamfer", 1.0, 0.0, 3.0, "Its edges' bevel (x its own): boxy (0) or cut further off."],
+			["hull_tail", 1.0, 0.2, 2.0, "Its back end's breadth (x its own)."],
+			["hull_waist", 1.0, 0.2, 2.0, "Its middle's breadth (x its own)."],
+			["hull_nose", 1.0, 0.2, 2.0, "Its front end's breadth (x its own)."],
+			["hull_sections", 3, 2, 9, "Its sections, end to end: more for a smoother run between them."],
+		]],
+		["Placing", [
+			["hull_x", 0.0, -6.0, 6.0, "The loft moved sideways (m)."],
+			["hull_y", 0.0, 0.0, 3.0, "The loft raised off the floor (m)."],
+			["hull_z", 0.0, -1.0, 4.0, "The loft moved out from the wall (m)."],
+			["hull_turn", 0.0, -180.0, 180.0, "The loft turned round its back end (degrees)."],
+		]],
+		["Paint", [
+			["hull_top_zone", 0, ["the accent", "the main paint", "the second accent", "gold", "iron"], "What its top is painted in."],
+			["hull_side_zone", 0, ["the main paint", "steel", "iron", "the accent"], "What its sides are painted in."],
+			["hull_belly_zone", 0, ["as its sides", "iron", "steel", "the hazard band"], "What its underside is painted in."],
+			["hull_caps", 0, ["both ends", "its back only", "its front only", "open"], "Which of its ends are closed."],
+		]],
+	]],
+	["crates", "Crates", "Look crates", [
+		["Crate", [
+			["crate_width", 1.0, 0.3, 3.0, "Each crate's width (x its own)."],
+			["crate_height", 1.0, 0.3, 3.0, "Each crate's height (x its own)."],
+			["crate_depth", 1.0, 0.3, 3.0, "Each crate's depth (x its own)."],
+			["crate_edges", 1.0, 0.0, 4.0, "Its steel corners' thickness (x their own)."],
+			["crate_marks", 1.0, 0.0, 1.5, "The emblems on its sides (x their own size)."],
+			["crate_mark_segments", 20, 4, 48, "The edges round each emblem on it."],
+			["crate_mark_zone", 0, ["the emblem", "gold", "the banner's"], "What the marks on its sides show."],
+		]],
+		["Stack", [
+			["crate_count", 2, 1, 8, "How many crates stand in the row."],
+			["crate_gap", 1.0, 0.8, 3.0, "The room between them (x its own)."],
+			["crate_stack", 1, 1, 4, "Crates piled on each other, the row's height."],
+			["crate_red", 0, ["every second", "none", "all", "every third"], "Which crates are in the accent."],
+			["crate_x", 0.0, -12.0, 4.0, "The row moved sideways (m)."],
+			["crate_z", 0.0, -1.0, 4.0, "The row moved out from the wall (m)."],
+			["crate_turn", 0.0, -90.0, 90.0, "Each crate turned (degrees)."],
+			["crate_stagger", 0.0, -40.0, 40.0, "Every second crate turned the other way (degrees): a careless pile."],
+		]],
+	]],
+]
+
 
 ## The empires' look board (Morpheas's "Empire looks" entry; any thread): a wall of panels,
 ## one a zone - paint, accent, iron, steel, gold, lamps, a screen, leather, cloth, wood, the
 ## hazard band - the frieze along its top, the roundel (its emblem) and a banner on it,
-## an armoured loft and a crate before it. {arrays}.
-static func build(_seed: int, _params: Dictionary) -> Dictionary:
-	var m := Mesher.new()
+## an armoured loft and crates before it. params {props (its properties' values - AssetProps.values; none: the board
+## as it is), split (each part its own arrays), kind, empire (the material's: one of its own if a property moves it)}.
+## {arrays (all of it), parts [[id, arrays]...] (split), joints, material (one of its own, or null: the shared one)}.
+static func build(seed: int, params: Dictionary) -> Dictionary:
+	var P: Dictionary = params.get("props", {})
+	var ms := {}   # (part -> its Mesher)
+	var joints: Array = []
+	var w := 1.6 * _f(P, "swatch_spacing", 1.0)
 	var zones := [MAIN, ACCENT, ACCENT2, IRON, STEEL, GOLD, LAMP, SCREEN, LEATHER, CLOTH, WOOD, HAZARD]
-	var w := 1.6
 	var x0 := -w * (zones.size() - 1) * 0.5
-	m.box(Vector3(w * zones.size() + 0.6, 6.4, 0.3), Transform3D(Basis.IDENTITY, Vector3(0, 3.2, -0.25)), IRON)
-	for i in zones.size():
-		m.panel(Vector3(x0 + i * w, 1.2, -0.09), Vector3(w * 0.45, 0, 0), Vector3(0, -1.0, 0), zones[i], Vector3(0, 0, 1))
-	m.panel(Vector3(0, 5.6, -0.09), Vector3(w * zones.size() * 0.5, 0, 0), Vector3(0, -0.45, 0), FRIEZE, Vector3(0, 0, 1), 1.0)
-	m.disc(Vector3(-2.5, 3.6, -0.08), Vector3(0, 0, 1), Vector3.UP, 1.2, ROUNDEL, 40)
-	m.panel(Vector3(2.5, 3.6, -0.09), Vector3(0.8, 0, 0), Vector3(0, -1.3, 0), BANNER, Vector3(0, 0, 1))
-	m.loft([[1.0, 0.5, 1.1, 0.3, 0.15], [3.0, 0.9, 1.6, 0.2, 0.25], [5.0, 0.6, 1.2, 0.3, 0.15]], func(_k: int, f: int) -> int: return ACCENT if f == TOP else MAIN)
-	crate(m, Vector3(5.5, 0, 1.6), Vector3(1.2, 0.88, 1.3))
-	crate(m, Vector3(7.0, 0, 1.6), Vector3(1.2, 0.88, 1.3), true)
-	return {"arrays": m.arrays()}
+	var out := Vector3(0.37, 0.61, 1.0).normalized()   # (a mounted part's frame: aslant, a flat one has depth to shape)
+	# (the wall and its frieze)
+	var m := _mesher(ms, "board")
+	var bh := _f(P, "board_height", 1.0)
+	var bd := _f(P, "board_depth", 1.0)
+	var bwid := (1.6 * zones.size() + 0.6) * _f(P, "board_width", 1.0)
+	m.box(Vector3(bwid, 6.4 * bh, 0.3 * bd), Transform3D(Basis.IDENTITY, Vector3(0, 3.2 * bh, -0.25 if bd == 1.0 else -0.1 - 0.15 * bd)),
+		[IRON, STEEL, MAIN, WOOD, ACCENT][int(P.get("board_zone", 0))])
+	var fz: int = [FRIEZE, HAZARD, GOLD, ACCENT][int(P.get("frieze_zone", 0))]
+	var fg := float(int(P.get("frieze_repeats", 40))) / 40.0
+	var fr := Vector3(1.6 * zones.size() * 0.5 * _f(P, "frieze_width", 1.0), 0, 0)
+	var fd := Vector3(0, -0.45 * _f(P, "frieze_height", 1.0), 0)
+	var fo := -0.09 + _f(P, "frieze_out", 0.0)
+	m.panel(Vector3(0, 5.6 + _f(P, "frieze_lift", 0.0), fo), fr, fd, fz, Vector3(0, 0, 1), fg)
+	if int(P.get("frieze_foot", 0)) == 1:
+		m.panel(Vector3(0, -fd.y + 0.1, fo), fr, fd, fz, Vector3(0, 0, 1), fg)
+	if int(P.get("board_trim", 0)) > 0:
+		var tz: int = [GOLD, STEEL][int(P["board_trim"]) - 1]
+		var top := 6.4 * bh
+		for y in [0.08, top - 0.08]:
+			m.box(Vector3(bwid, 0.16, 0.08), Transform3D(Basis.IDENTITY, Vector3(0, y, -0.06)), tz)
+		for x in [-bwid * 0.5 + 0.08, bwid * 0.5 - 0.08]:
+			m.box(Vector3(0.16, top - 0.32, 0.08), Transform3D(Basis.IDENTITY, Vector3(x, top * 0.5, -0.06)), tz)
+	for i in int(P.get("board_feet", 0)):
+		var t := (i + 0.5) / float(P["board_feet"])
+		m.box(Vector3(0.4, 0.3, 1.4), Transform3D(Basis.IDENTITY, Vector3(lerpf(-bwid * 0.45, bwid * 0.45, t), 0.15, -0.25)), IRON)
+	# (the swatches, one a zone)
+	var order := range(zones.size())
+	match int(P.get("swatch_order", 0)):
+		1:
+			order.reverse()
+		2:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = seed
+			for i in range(order.size() - 1, 0, -1):
+				var j := rng.randi_range(0, i)
+				var t: int = order[i]
+				order[i] = order[j]
+				order[j] = t
+	var tone := float(int(P.get("swatch_tone", 0))) * 0.25
+	var flash := _f(P, "swatch_flash", 0.0)
+	for i in mini(int(P.get("swatch_count", zones.size())), zones.size()):
+		var k: int = order[i]
+		var id := "swatches#" + str(SWATCHES[k])
+		var sm := _mesher(ms, id)
+		var x := x0 + i * w
+		var mid := Vector3(x, 1.2 + _f(P, "swatch_lift", 0.0) + _f(P, "swatch_arc", 0.0) * pow(x / x0, 2.0) + _f(P, "swatch_step", 0.0) * i,
+			-0.09 + _f(P, "swatch_out", 0.0) + _f(P, "swatch_raise", 0.0))
+		var right := Vector3(1.6 * _f(P, "swatch_spacing", 1.0) * 0.45 * _f(P, "swatch_width", 1.0), 0, 0)
+		var down := Vector3(0, -1.0 * _f(P, "swatch_height", 1.0), 0)
+		var facing := Vector3(0, 0, 1)
+		var b := Basis.IDENTITY
+		if _f(P, "swatch_turn", 0.0) != 0.0:
+			b = Basis(Vector3.BACK, deg_to_rad(_f(P, "swatch_turn", 0.0)))
+		if _f(P, "swatch_tilt", 0.0) != 0.0:
+			b = Basis(Vector3.RIGHT, -deg_to_rad(_f(P, "swatch_tilt", 0.0))) * b
+		if b != Basis.IDENTITY:
+			right = b * right
+			down = b * down
+			facing = b * facing
+		var raise := _f(P, "swatch_raise", 0.0)
+		if raise > 0.0:
+			sm.box(Vector3(right.length() * 2.0, down.length() * 2.0, raise), Transform3D(b, mid - facing * (raise * 0.5 + 0.005)), zones[k])
+		if int(P.get("swatch_frame", 0)) > 0:
+			sm.panel(mid - facing * 0.004, right * 1.12 + right.normalized() * 0.04, down * 1.06 + down.normalized() * 0.04,
+				[STEEL, GOLD, IRON][int(P["swatch_frame"]) - 1], facing)
+		sm.tone = tone if zones[k] == LAMP else 0.0
+		sm.panel(mid, right, down, zones[k], facing, flash)
+		sm.tone = 0.0
+		joints.append(["board", id, Vector3(mid.x, mid.y, -0.1), out, Vector3.UP])
+	# (the roundel)
+	m = _mesher(ms, "emblem")
+	var emid := Vector3(-2.5 + _f(P, "emblem_x", 0.0), 3.6 + _f(P, "emblem_y", 0.0), -0.08 + _f(P, "emblem_out", 0.0))
+	var eb := _turned(_f(P, "emblem_tilt", 0.0), _f(P, "emblem_turn", 0.0), _f(P, "emblem_spin", 0.0))
+	var en := eb * Vector3(0, 0, 1)
+	var eu := eb * Vector3.UP
+	var er := 1.2 * _f(P, "emblem_size", 1.0)
+	var eseg := int(P.get("emblem_segments", 40))
+	if int(P.get("emblem_backing", 0)) > 0:
+		var bb := eb if int(P["emblem_backing"]) == 1 else eb * Basis(Vector3.BACK, PI * 0.25)
+		m.panel(emid - en * 0.012, bb * Vector3(er * 1.15, 0, 0), bb * Vector3(0, -er * 1.15, 0), STEEL, en)
+	if _f(P, "emblem_rim", 0.0) > 0.0:
+		m.disc(emid - en * 0.006, en, eu, er + _f(P, "emblem_rim", 0.0), GOLD, eseg)
+	_roundel(m, emid, en, eu, er, [ROUNDEL, GOLD, ACCENT, BANNER][int(P.get("emblem_zone", 0))], eseg, P)
+	joints.append(["board", "emblem", Vector3(emid.x, emid.y, -0.1), out, Vector3.UP])
+	# (the banner)
+	m = _mesher(ms, "banner")
+	_banner(m, P)
+	var btop := Vector3(2.5 + _f(P, "banner_x", 0.0), 4.9 + _f(P, "banner_y", 0.0), -0.1)
+	joints.append(["board", "banner", btop, out, Vector3.UP])
+	# (the armoured loft before it)
+	m = _mesher(ms, "hull")
+	var hx := _loft(m, P)
+	var hdir := (hx.basis * Vector3(0.2, 0.3, 1.0)).normalized()
+	joints.append(["board", "hull", hx * Vector3(0, 0.7, 1.0), hdir, Vector3.UP])
+	# (the crates)
+	var cs := Vector3(1.2 * _f(P, "crate_width", 1.0), 0.88 * _f(P, "crate_height", 1.0), 1.3 * _f(P, "crate_depth", 1.0))
+	var n := 0
+	for i in int(P.get("crate_count", 2)):
+		var below := ""
+		for h in int(P.get("crate_stack", 1)):
+			var id := "crates#%d" % n
+			var at := Vector3(5.5 + _f(P, "crate_x", 0.0) + i * 1.5 * _f(P, "crate_gap", 1.0), h * cs.y, 1.6 + _f(P, "crate_z", 0.0))
+			var red := false
+			match int(P.get("crate_red", 0)):
+				0:
+					red = n % 2 == 1
+				2:
+					red = true
+				3:
+					red = n % 3 == 2
+			var yaw := deg_to_rad(_f(P, "crate_turn", 0.0) + (_f(P, "crate_stagger", 0.0) if n % 2 == 1 else 0.0))
+			crate(_mesher(ms, id), at, cs, red, yaw, 0.08 * _f(P, "crate_edges", 1.0), 0.32 * _f(P, "crate_marks", 1.0),
+				int(P.get("crate_mark_segments", 20)), [ROUNDEL, GOLD, BANNER][int(P.get("crate_mark_zone", 0))])
+			joints.append([below if below != "" else "board", id, at, Vector3(0.37, 1.0, 0.61).normalized(), Vector3.BACK])
+			below = id
+			n += 1
+	# (what's on the wall goes where the wall goes; all of it where the board goes)
+	var wall := Transform3D.IDENTITY
+	if _f(P, "board_lean", 0.0) != 0.0:
+		var foot := Vector3(0, 0, -0.1)
+		wall = Transform3D(Basis(Vector3.RIGHT, -deg_to_rad(_f(P, "board_lean", 0.0))), foot) * Transform3D(Basis.IDENTITY, -foot)
+	wall = Transform3D(Basis.IDENTITY, Vector3(_f(P, "board_shift", 0.0), _f(P, "board_lift", 0.0), 0)) * wall
+	var whole := Transform3D.IDENTITY
+	if _f(P, "board_scale", 1.0) != 1.0 or _f(P, "board_turn", 0.0) != 0.0:
+		whole = Transform3D(Basis(Vector3.UP, deg_to_rad(_f(P, "board_turn", 0.0))).scaled(Vector3.ONE * _f(P, "board_scale", 1.0)), Vector3.ZERO)
+	var parts: Array = []
+	for id: String in ms:
+		var a: Array = (ms[id] as Mesher).arrays()
+		var on_wall := id == "board" or id == "emblem" or id == "banner" or id.begins_with("swatches")
+		var xf := whole * wall if on_wall else (whole * hx if id == "hull" else whole)
+		if xf != Transform3D.IDENTITY:
+			_moved(a, xf)
+		parts.append([id, a])
+	for j: Array in joints:
+		var xf := whole * wall if str(j[0]) == "board" and str(j[1]) != "hull" and not str(j[1]).begins_with("crates") else whole
+		if xf != Transform3D.IDENTITY:
+			j[2] = xf * (j[2] as Vector3)
+			j[3] = (xf.basis * (j[3] as Vector3)).normalized()
+			j[4] = (xf.basis * (j[4] as Vector3)).normalized()
+	var r := {"joints": joints, "material": null}
+	if bool(params.get("split", false)):
+		r["parts"] = parts
+	else:
+		r["arrays"] = _joined(parts)
+	if _paint_moved(P):
+		r["material"] = make_mat(str(params.get("kind", "hull")), str(params.get("empire", "minoa")), P)
+	return r
+
+
+## Property `k`'s value (a float; `d` when it isn't given).
+static func _f(P: Dictionary, k: String, d: float) -> float:
+	return float(P.get(k, d))
+
+
+## Part `id`'s Mesher (made the first time it's asked for).
+static func _mesher(ms: Dictionary, id: String) -> Mesher:
+	if not ms.has(id):
+		ms[id] = Mesher.new()
+	return ms[id]
+
+
+## A turn: tilted (its top out), turned to one side, spun on its face (degrees; none: no turn).
+static func _turned(tilt: float, turn: float, spin: float) -> Basis:
+	var b := Basis.IDENTITY
+	if spin != 0.0:
+		b = Basis(Vector3.BACK, deg_to_rad(spin))
+	if tilt != 0.0:
+		b = Basis(Vector3.RIGHT, -deg_to_rad(tilt)) * b
+	if turn != 0.0:
+		b = Basis(Vector3.UP, deg_to_rad(turn)) * b
+	return b
+
+
+## The roundel: a disc (Mesher.disc, as it is when none of its shape's properties moved), or one squashed, bossed,
+## holed or cut into rays.
+static func _roundel(m: Mesher, mid: Vector3, normal: Vector3, up: Vector3, r: float, zone: int, seg: int, P: Dictionary) -> void:
+	var squash := _f(P, "emblem_squash", 1.0)
+	var boss := _f(P, "emblem_boss", 0.0)
+	var hole := _f(P, "emblem_hole", 0.0)
+	var burst := int(P.get("emblem_sunburst", 0)) == 1
+	if squash == 1.0 and boss == 0.0 and hole == 0.0 and not burst:
+		m.disc(mid, normal, up, r, zone, seg)
+		return
+	var right := up.cross(normal).normalized() * r
+	var u2 := normal.cross(right).normalized() * r * squash
+	var top := mid + normal * boss * r
+	for i in seg:
+		if burst and i % 2 == 1:
+			continue
+		var a0 := TAU * i / seg
+		var a1 := TAU * (i + 1) / seg
+		var p0 := mid + right * cos(a0) + u2 * sin(a0)
+		var p1 := mid + right * cos(a1) + u2 * sin(a1)
+		var t0 := Vector2(0.5 + 0.5 * cos(a0), 0.5 - 0.5 * sin(a0))
+		var t1 := Vector2(0.5 + 0.5 * cos(a1), 0.5 - 0.5 * sin(a1))
+		if hole > 0.0:
+			var q0 := top + (p0 - mid) * hole
+			var q1 := top + (p1 - mid) * hole
+			var s0 := Vector2(0.5, 0.5).lerp(t0, hole)
+			var s1 := Vector2(0.5, 0.5).lerp(t1, hole)
+			m.tri(q0, p0, p1, zone, mid - normal, [s0, t0, t1])
+			m.tri(q0, p1, q1, zone, mid - normal, [s0, t1, s1])
+		else:
+			m.tri(top, p0, p1, zone, mid - normal, [Vector2(0.5, 0.5), t0, t1])
+
+
+## The banner on the wall (a panel, as it is when none of its cloth's properties moved; or pleated, tapered, tailed),
+## its rod, staffs and tassels.
+static func _banner(m: Mesher, P: Dictionary) -> void:
+	var bl := _f(P, "banner_length", 1.0)
+	var mid := Vector3(2.5 + _f(P, "banner_x", 0.0), (3.6 if bl == 1.0 else 4.9 - 1.3 * bl) + _f(P, "banner_y", 0.0), -0.09 + _f(P, "banner_out", 0.0))
+	var right := Vector3(0.8 * _f(P, "banner_width", 1.0), 0, 0)
+	var down := Vector3(0, -1.3 * bl, 0)
+	var facing := Vector3(0, 0, 1)
+	var top := mid - down
+	var b := _turned(_f(P, "banner_swing", 0.0), _f(P, "banner_turn", 0.0), _f(P, "banner_spin", 0.0))
+	if b != Basis.IDENTITY:
+		right = b * right
+		down = b * down
+		facing = b * facing
+		mid = top + down
+	var zone: int = [BANNER, CLOTH, ROUNDEL, ACCENT][int(P.get("banner_zone", 0))]
+	var taper := _f(P, "banner_taper", 1.0)
+	var folds := int(P.get("banner_folds", 0))
+	var tail := int(P.get("banner_tail", 0))
+	if folds == 0 and tail == 0 and taper == 1.0:
+		m.panel(mid, right, down, zone, facing)
+	else:
+		var at := func(u: float, v: float, k: int) -> Vector3:
+			return top + right * u * lerpf(1.0, taper, v) + down * 2.0 * v + facing * (0.08 if k % 2 == 1 else 0.0)
+		var cols := folds + 1
+		for c in cols:
+			var u0 := -1.0 + 2.0 * c / cols
+			var u1 := -1.0 + 2.0 * (c + 1) / cols
+			var a: Vector3 = at.call(u0, 0.0, c)
+			var bb: Vector3 = at.call(u1, 0.0, c + 1)
+			var cc: Vector3 = at.call(u1, 1.0, c + 1)
+			var d: Vector3 = at.call(u0, 1.0, c)
+			var inner := (a + cc) * 0.5 - facing
+			var s0 := (u0 + 1.0) * 0.5
+			var s1 := (u1 + 1.0) * 0.5
+			m.tri(a, bb, cc, zone, inner, [Vector2(s0, 0), Vector2(s1, 0), Vector2(s1, 1)])
+			m.tri(a, cc, d, zone, inner, [Vector2(s0, 0), Vector2(s1, 1), Vector2(s0, 1)])
+		var lf: Vector3 = at.call(-1.0, 1.0, 0)
+		var rt: Vector3 = at.call(1.0, 1.0, cols)
+		var cn := (lf + rt) * 0.5
+		var foot := down.normalized() * 0.35 * 1.3 * bl
+		if tail == 1:
+			m.tri(lf, cn, lf + foot, zone, cn - facing, [Vector2(0, 1), Vector2(0.5, 1), Vector2(0, 1.3)])
+			m.tri(cn, rt, rt + foot, zone, cn - facing, [Vector2(0.5, 1), Vector2(1, 1), Vector2(1, 1.3)])
+		elif tail == 2:
+			m.tri(lf, rt, cn + foot, zone, cn - facing, [Vector2(0, 1), Vector2(1, 1), Vector2(0.5, 1.3)])
+	var tassels := int(P.get("banner_tassels", 0))
+	for i in tassels:
+		var u := -1.0 + 2.0 * (i + 0.5) / tassels
+		var p := top + right * u * taper + down * 2.0 + down.normalized() * 0.09
+		m.box(Vector3(0.07, 0.18, 0.07), Transform3D(b, p), GOLD)
+	if int(P.get("banner_rod", 0)) > 0:
+		m.cyl(top - right * 1.15, top + right * 1.15, 0.045, 0.045, [GOLD, IRON, WOOD][int(P["banner_rod"]) - 1], 10)
+	for s in [-1.0, 1.0].slice(0, int(P.get("banner_poles", 0))):
+		var p: Vector3 = top + right * (1.3 * s)
+		m.cyl(Vector3(p.x, 0.0, p.z), p + Vector3(0, 0.3, 0), 0.05, 0.05, WOOD, 10)
+
+
+## The armoured loft (Mesher.loft through its three sections, as they are when none of its properties moved), placed;
+## its placing (the transform its mesh is moved by after - identity: none).
+static func _loft(m: Mesher, P: Dictionary) -> Transform3D:
+	var secs := [[1.0, 0.5, 1.1, 0.3, 0.15], [3.0, 0.9, 1.6, 0.2, 0.25], [5.0, 0.6, 1.2, 0.3, 0.15]]
+	var L := _f(P, "hull_length", 1.0)
+	var W := _f(P, "hull_width", 1.0)
+	var H := _f(P, "hull_height", 1.0)
+	var C := _f(P, "hull_chamfer", 1.0)
+	var k3 := [_f(P, "hull_tail", 1.0), _f(P, "hull_waist", 1.0), _f(P, "hull_nose", 1.0)]
+	for i in secs.size():
+		var s: Array = secs[i]
+		if L != 1.0:
+			s[0] = 1.0 + (float(s[0]) - 1.0) * L
+		var k: float = k3[i]
+		if k != 1.0:
+			var mid := (float(s[2]) + float(s[3])) * 0.5
+			s[1] = float(s[1]) * k
+			s[2] = mid + (float(s[2]) - mid) * k
+			s[3] = mid + (float(s[3]) - mid) * k
+		s[1] = float(s[1]) * W
+		s[2] = float(s[2]) * H
+		s[3] = float(s[3]) * H
+		s[4] = float(s[4]) * C
+	var n := int(P.get("hull_sections", 3))
+	if n != 3:
+		var z0: float = secs[0][0]
+		var z1: float = secs[2][0]
+		var ss: Array = []
+		for i in n:
+			ss.append(section_at(secs, lerpf(z0, z1, float(i) / (n - 1))))
+		secs = ss
+	var tz: int = [ACCENT, MAIN, ACCENT2, GOLD, IRON][int(P.get("hull_top_zone", 0))]
+	var sz: int = [MAIN, STEEL, IRON, ACCENT][int(P.get("hull_side_zone", 0))]
+	var bz: int = [sz, IRON, STEEL, HAZARD][int(P.get("hull_belly_zone", 0))]
+	var caps := int(P.get("hull_caps", 0))
+	m.loft(secs, func(_k: int, f: int) -> int: return tz if f == TOP else (bz if f >= 3 and f <= 5 else sz), caps == 0 or caps == 1, caps == 0 or caps == 2)
+	var xf := Transform3D.IDENTITY
+	if _f(P, "hull_turn", 0.0) != 0.0:
+		var back := Vector3(0, 0, 1.0)
+		xf = Transform3D(Basis(Vector3.UP, deg_to_rad(_f(P, "hull_turn", 0.0))), back) * Transform3D(Basis.IDENTITY, -back)
+	return Transform3D(Basis.IDENTITY, Vector3(_f(P, "hull_x", 0.0), _f(P, "hull_y", 0.0), _f(P, "hull_z", 0.0))) * xf
+
+
+## Surface arrays (`a`, in place) moved by `xf`: their points and their normals.
+static func _moved(a: Array, xf: Transform3D) -> void:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	for i in v.size():
+		v[i] = xf * v[i]
+	a[Mesh.ARRAY_VERTEX] = v
+	if a[Mesh.ARRAY_NORMAL] is PackedVector3Array:
+		var nb := xf.basis.inverse().transposed()
+		var nr: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		for i in nr.size():
+			nr[i] = (nb * nr[i]).normalized()
+		a[Mesh.ARRAY_NORMAL] = nr
+
+
+## Parts' arrays ([[id, arrays]...]) as one surface's.
+static func _joined(parts: Array) -> Array:
+	var out: Array = (parts[0][1] as Array).duplicate()
+	for p in parts.slice(1):
+		var a: Array = p[1]
+		for i in out.size():
+			if out[i] != null and a[i] != null:
+				var x: Variant = out[i]
+				x.append_array(a[i])
+				out[i] = x
+	return out
 
 
 static func look(empire: String) -> Dictionary:
@@ -116,6 +622,14 @@ static func mat(kind := "hull", empire := "minoa") -> ShaderMaterial:
 	var key := kind + "|" + empire
 	if _mats.has(key):
 		return _mats[key]
+	var m := make_mat(kind, empire)
+	_mats[key] = m
+	return m
+
+
+## A material of its own (not shared): the empire's `kind` (as `mat`) with the look board's paint properties `P`
+## (PROPS: its colours, marks and wear - none moved: the same as `mat`'s).
+static func make_mat(kind := "hull", empire := "minoa", P := {}) -> ShaderMaterial:
 	var L := look(empire)
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
@@ -137,8 +651,40 @@ static func mat(kind := "hull", empire := "minoa") -> ShaderMaterial:
 		m.set_shader_parameter("panel", float(L["panel"]) * 4.0)
 		m.set_shader_parameter("flood", 0.45)
 		m.set_shader_parameter("sway", 1.4)
-	_mats[key] = m
+	if _paint_moved(P):
+		for c in [["cream", "main_hue", "main_value"], ["red", "accent_hue", "accent_value"], ["accent2", "second_hue", ""],
+				["iron", "", "metal_value"], ["steel", "", "metal_value"], ["gold", "", "gold_value"], ["amber", "lamp_hue", ""],
+				["emblem_ink", "emblem_ink_hue", ""], ["frieze_ink", "frieze_ink_hue", ""]]:
+			var h := float(P.get(c[1], 0.0)) if c[1] != "" else 0.0
+			var v := float(P.get(c[2], 1.0)) if c[2] != "" else 1.0
+			if h != 0.0 or v != 1.0:
+				var col: Color = m.get_shader_parameter(c[0])
+				m.set_shader_parameter(c[0], Color.from_hsv(fposmod(col.h + h, 1.0), col.s, col.v * v))
+		if int(P.get("emblem_design", 0)) > 0:
+			m.set_shader_parameter("emblem", int(P["emblem_design"]) - 1)
+		if int(P.get("frieze_design", 0)) > 0:
+			m.set_shader_parameter("frieze", int(P["frieze_design"]) - 1)
+		for c in [["wear", "wear", 1.0, true], ["blocks", "stone_blocks", 0.0, false], ["marble", "marble", 0.0, false],
+				["panel", "seam_spacing", 1.0, true], ["sway", "sway", 0.0, false], ["flood", "flood", 0.0, false], ["glow", "glow", 1.0, true]]:
+			var x := float(P.get(c[1], c[2]))
+			if x != float(c[2]):
+				var own: Variant = m.get_shader_parameter(c[0])
+				var o := float(own) if own != null else (1.0 if c[0] == "glow" else 0.0)
+				m.set_shader_parameter(c[0], o * x if c[3] else clampf(o + x, 0.0, 4.0))
 	return m
+
+
+## Whether any of the look board's paint properties (PROPS but the whole board's) is moved from its default.
+static func _paint_moved(P: Dictionary) -> bool:
+	if P.is_empty():
+		return false
+	for c: Array in PROPS:
+		if str(c[0]) == "Whole board":
+			continue
+		for d: Array in c[1]:
+			if P.has(d[0]) and P[d[0]] != d[1]:
+				return true
+	return false
 
 
 ## A material that's one zone all over (for meshes without the zone colours).
@@ -291,16 +837,17 @@ class Mesher:
 			var p1 := mid + right * cos(a1) + u2 * sin(a1)
 			tri(mid, p0, p1, zone, mid - normal, [Vector2(0.5, 0.5), Vector2(0.5 + 0.5 * cos(a0), 0.5 - 0.5 * sin(a0)), Vector2(0.5 + 0.5 * cos(a1), 0.5 - 0.5 * sin(a1))])
 
-	## A cylinder between `a` and `b` (radii ra, rb), `caps` closed.
-	func cyl(a: Vector3, b: Vector3, ra: float, rb: float, zone: int, seg := 12, caps := true) -> void:
+	## A cylinder between `a` and `b` (radii ra, rb), `caps` closed; `phase` turns it on its axis (rad: where its
+	## edges fall).
+	func cyl(a: Vector3, b: Vector3, ra: float, rb: float, zone: int, seg := 12, caps := true, phase := 0.0) -> void:
 		if a.distance_squared_to(b) < 1e-8:
 			return
 		var ax := (b - a).normalized()
 		var side := ax.cross(Vector3.UP if absf(ax.y) < 0.9 else Vector3.RIGHT).normalized()
 		var up := ax.cross(side)
 		for i in seg:
-			var a0 := TAU * i / seg
-			var a1 := TAU * (i + 1) / seg
+			var a0 := TAU * i / seg + phase
+			var a1 := TAU * (i + 1) / seg + phase
 			var d0 := side * cos(a0) + up * sin(a0)
 			var d1 := side * cos(a1) + up * sin(a1)
 			quad(a + d0 * ra, a + d1 * ra, b + d1 * rb, b + d0 * rb, zone, (a + b) * 0.5)
@@ -447,16 +994,17 @@ static func crate_mesh(red: bool) -> ArrayMesh:
 	return _crate_meshes[red]
 
 
-## A crate of an empire's stores: steel-cornered, in its main colour or its accent, its emblem on the sides.
-static func crate(m: Mesher, at: Vector3, size: Vector3, red := false, yaw := 0.0) -> void:
+## A crate of an empire's stores: steel-cornered (`edge` thick), in its main colour or its accent, its emblem on the
+## sides (`mark` of its height across, `seg` round, in `mark_zone`).
+static func crate(m: Mesher, at: Vector3, size: Vector3, red := false, yaw := 0.0, edge := 0.08, mark := 0.32, seg := 20, mark_zone := ROUNDEL) -> void:
 	var b := Basis(Vector3.UP, yaw)
 	var xf := Transform3D(b, at + Vector3(0, size.y * 0.5, 0))
 	m.box(size, xf, ACCENT if red else MAIN)
 	# (steel edges)
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
-			m.box(Vector3(0.08, size.y + 0.02, 0.08), Transform3D(b, xf * Vector3(sx * size.x * 0.5, 0, sz * size.z * 0.5)), STEEL)
-	var r := minf(size.y, size.z) * 0.32
+			m.box(Vector3(edge, size.y + 0.02, edge), Transform3D(b, xf * Vector3(sx * size.x * 0.5, 0, sz * size.z * 0.5)), STEEL)
+	var r := minf(size.y, size.z) * mark
 	for sx in [-1.0, 1.0]:
 		var nrm := b * Vector3(sx, 0, 0)
-		m.disc(xf * Vector3(sx * (size.x * 0.5 + 0.012), 0, 0), nrm, Vector3.UP, r, ROUNDEL, 20)
+		m.disc(xf * Vector3(sx * (size.x * 0.5 + 0.012), 0, 0), nrm, Vector3.UP, r, mark_zone, seg)

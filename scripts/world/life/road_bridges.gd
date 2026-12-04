@@ -44,6 +44,113 @@ const BCELL := 16.0             # m: the hash's cells
 const STEP_UP := 0.6            # m: a deck this far above the feet is stepped onto
 const ROWS_PER_PT := 2          # mesh rows a road point (1.5 m apart)
 
+## Its properties (AssetProps: Morpheas's sliders; their defaults the bridges as the game builds them) - how it's laid
+## out (PROPS), and each part's (PARTS: the deck, each side's railings, the horns over the piers, each cutwater, each
+## lamp post and its flame - TownLamps' posts and flames). Values in a bridge's "v" (of_road) - none: the game's.
+const PROPS := [
+	["Layout", [
+		["clearance", 1.0, 0.5, 3.0, "How high the deck stands over the water (x its own)."],
+		["ramp_grade", 1.0, 0.4, 3.0, "How steeply its approaches climb from the banks (x their own)."],
+		["span", 1.0, 0.4, 2.5, "How far apart its piers stand (x their own): longer arches, fewer piers."],
+		["rows_per_point", 2, 1, 4, "Its mesh's rows between two of the road's points (finer follows its curve closer)."],
+	]],
+	["Lamps", [
+		["lamp_every", 2, 1, 4, "A lamp each side on every this many piers."],
+		["end_lamps", 0, ["both ends", "none"], "The lamp posts at the bridge's two ends, either side."],
+		["pier_lamps", 0, ["on the piers", "none"], "The lamp posts on the piers' cutwaters."],
+	]],
+]
+
+## Its parts (AssetParts).
+const PARTS := [
+	["deck", "Deck", "Bridges", [
+		["Deck", [
+			["slab", 1.0, 0.3, 3.0, "How thick the deck's slab is (x its own)."],
+			["deck_kerb", 1.0, 0.0, 3.0, "How far the stone deck reaches beyond the road to its parapets (x its own)."],
+			["deck_drop", 0.0, 0.0, 0.5, "The deck's stone sunk under the road's (m): its bed."],
+			["parapet_thickness", 1.0, 0.3, 3.0, "How thick its parapets and kerbs are (x their own)."],
+			["kerb_height", 1.0, 0.3, 3.0, "How tall the low kerbs under the railings stand (x their own)."],
+			["ends", 0, ["closed", "open"], "Its ends where it meets the banks: walled, or left open."],
+		]],
+		["Walls", [
+			["band_depth", 1.0, 0.3, 2.0, "How deep the frieze band along its edge is (x its own)."],
+			["batter", 0.0, 0.0, 2.0, "Its walls and piers splayed out towards their feet (m in 10)."],
+			["pier_thickness", 1.0, 0.4, 2.5, "How thick its piers are along the road (x their own)."],
+			["pier_sink", 1.0, 0.0, 4.0, "How deep its piers stand in the river's bed (x their own)."],
+			["footing", 1.0, 0.0, 4.0, "How deep its walls' feet go into the banks (x their own)."],
+			["arch_height", 1.0, 0.1, 1.6, "How high its arches rise from their springs (x their own; the water keeps them over it)."],
+			["arch_shape", 0, ["round", "pointed", "flat"], "Its arches' shape: round, pointed, or flat lintels."],
+			["wall_paint", 0, ["the empire's own", "stone", "white", "red", "the walls' plaster"], "What its walls and piers are built of."],
+			["band_paint", 0, ["the empire's own", "none", "bronze", "red"], "The frieze band along its edge: the empire's, none, bronze or red."],
+		]],
+	]],
+	["railings", "Railings", "Bridges", [
+		["Posts", [
+			["rail_post_size", 1.0, 0.4, 3.0, "The railings' posts' thickness (x their own)."],
+			["rail_post_height", 1.0, 0.4, 2.5, "How tall the posts stand (x their own)."],
+			["rail_post_every", 1, 1, 4, "A post on every this many of the road's points."],
+			["rail_post_shape", 0, ["square", "round"], "The posts' shape."],
+			["rail_post_turn", 0.0, 0.0, 45.0, "The square posts turned (degrees)."],
+			["rail_post_cap", 0.0, 0.0, 0.2, "A cap on each post (m tall; 0 none)."],
+			["rail_post_paint", 0, ["stone", "red", "white", "black"], "What the posts are made of."],
+		]],
+		["Rails", [
+			["rail_count", 2, 1, 4, "How many rails run between the posts."],
+			["rail_low", 1.0, 0.3, 1.5, "How high the lowest rail runs (x its own)."],
+			["rail_high", 1.0, 0.5, 1.6, "How high the top rail runs (x its own)."],
+			["rail_width", 1.0, 0.4, 3.0, "How wide the rails are (x their own)."],
+			["rail_depth", 1.0, 0.4, 3.0, "How deep the rails are (x their own)."],
+			["rail_sag", 0.0, 0.0, 0.3, "How much the rails sag between the posts (m)."],
+			["rail_inset", 0.0, -0.3, 0.3, "The railings moved in (under 0) or out over the edge (m)."],
+			["rail_paint", 0, ["red timber", "dark timber", "bronze", "white"], "What the rails are."],
+		]],
+	], ["left", "right"]],
+	["horns", "Horns of consecration", "Bridges", [
+		["Horns", [
+			["horn_size", 1.0, 0.4, 3.0, "The horns over the piers (x their own)."],
+			["horn_height", 0.0, -0.5, 1.0, "How high over the deck they stand (m over their own)."],
+			["horn_spread", 1.0, 0.4, 2.5, "How far apart the two horns stand (x their own)."],
+			["horn_rise", 1.0, 0.4, 2.5, "How tall the horns rise (x their own)."],
+			["horn_curl", 1.0, 0.0, 4.0, "How far out the horns curl (x their own)."],
+			["horn_root", 1.0, 0.4, 2.5, "How thick the horns are at their roots (x their own)."],
+			["horn_tip", 1.0, 0.2, 4.0, "How thick the horns' tips are (x their own)."],
+			["horn_sides", 6, 3, 12, "How round the horns are: their sides."],
+			["horn_tilt", 0.0, -30.0, 30.0, "The horns tilted out over the river or in (degrees)."],
+			["horn_turn", 0.0, 0.0, 90.0, "The horns turned round (degrees): 90 across the road."],
+			["horn_paint", 0, ["white", "red", "bronze", "black"], "What the horns are painted."],
+		]],
+		["Base", [
+			["horn_base_length", 1.0, 0.3, 2.5, "The horns' base's length (x its own)."],
+			["horn_base_height", 1.0, 0.3, 4.0, "How tall the base is (x its own)."],
+			["horn_base_depth", 1.0, 0.3, 4.0, "How deep the base is (x its own)."],
+			["horn_base_paint", 0, ["white", "red", "stone", "black"], "What the base is painted."],
+		]],
+	]],
+	["cutwaters", "Cutwaters", "Bridges", [
+		["Wedge", [
+			["cut_reach", 1.0, 0.3, 3.0, "How far out of the piers the cutwaters reach (x their own)."],
+			["cut_width", 1.0, 0.4, 2.0, "How wide they are where they meet the pier (x their own)."],
+			["cut_height", 0.0, -1.5, 1.0, "Their tops raised (m) over their own, under the slab."],
+			["cut_sink", 0.0, 0.0, 2.0, "How much deeper their feet go (m)."],
+			["cut_skew", 0.0, -1.0, 1.0, "Their points moved along the road (m)."],
+			["cut_lean", 0.0, -1.0, 1.0, "Their points at the top leaning out (over 0) or in (m)."],
+			["cut_taper", 1.0, 0.3, 1.5, "How wide they are at the top (x their foot)."],
+			["cut_point", 0, ["pointed", "rounded"], "Their noses: pointed wedges or rounded."],
+			["cut_tiers", 1, 1, 3, "Stacked in tiers, each stepping in."],
+			["cut_starling", 0.0, 0.0, 1.5, "A low, wide wedge round each one's foot at the water (m tall; 0 none)."],
+			["cut_sides", 0, ["both sides", "one side"], "Cutwaters on both sides of the piers, or on one."],
+			["cut_paint", 0, ["the empire's own", "stone", "white", "red"], "What they're built of."],
+		]],
+		["Cap", [
+			["cut_cap", 0, ["a platform", "none"], "The little platform on each one's top."],
+			["cut_cap_lip", 0.0, 0.0, 0.5, "How far its cap reaches out over it (m)."],
+			["cap_paint", 0, ["stone", "white", "red", "bronze"], "What its cap is made of."],
+		]],
+	]],
+	["posts", "Lamp posts", "Bridges", TownLamps.POST_LOOK],
+	["flames", "Flames", "Bridges", TownLamps.FLAMES],
+]
+
 
 # --- Where (on the network's worker) ------------------------------------------------------
 
@@ -71,7 +178,7 @@ static func water_at(shape: PlanetShape, d: Vector3) -> float:
 
 
 ## A road's bridges (see the header).
-static func of_road(shape: PlanetShape, road: Dictionary, emp: String) -> Array:
+static func of_road(shape: PlanetShape, road: Dictionary, emp: String, v := {}) -> Array:
 	var out: Array = []
 	if shape.sea != 1 and shape.sea != 3:
 		return out
@@ -127,6 +234,7 @@ static func of_road(shape: PlanetShape, road: Dictionary, emp: String) -> Array:
 		for j in range(a, b + 1):
 			lv = maxf(lv, Wl[j])
 		var clear := CLEAR_SEA if lv < 0.05 else CLEAR_RIVER
+		clear *= float(v.get("clearance", 1.0))
 		var ga := G[maxi(a - 1, 0)]
 		var gb := G[mini(b + 1, n - 1)]
 		for k in range(1, 7):
@@ -144,7 +252,7 @@ static func of_road(shape: PlanetShape, road: Dictionary, emp: String) -> Array:
 			var e := ea if side < 0 else eb
 			var se := sa if side < 0 else sb
 			while jr >= 0 and jr < n:
-				var target := e - RAMP * absf(float(S.call(jr)) - se)
+				var target := e - RAMP * float(v.get("ramp_grade", 1.0)) * absf(float(S.call(jr)) - se)
 				if G[jr] >= target - 0.05:
 					H[jr] = maxf(H[jr], G[jr] + 0.05)   # (on the bank: the deck meets the ground)
 					break
@@ -178,7 +286,9 @@ static func of_road(shape: PlanetShape, road: Dictionary, emp: String) -> Array:
 		if rise < 1.0:
 			continue
 		var br := {"i0": dr.x + a, "i1": dr.x + b, "s0": float(S.call(a)), "h": H.slice(a, b + 1), "g": G.slice(a, b + 1),
-			"wl": lvmax, "half": float(road.get("width", 4.4)) * 0.5 + KERB, "emp": emp}
+			"wl": lvmax, "half": float(road.get("width", 4.4)) * 0.5 + KERB * float(v.get("deck_kerb", 1.0)), "emp": emp}
+		if not v.is_empty():
+			br["v"] = v   # (its properties: its parts' looks - none, the game's)
 		_piers(br, cum)
 		out.append(br)
 	return out
@@ -188,6 +298,8 @@ static func of_road(shape: PlanetShape, road: Dictionary, emp: String) -> Array:
 ## SPAN apart (the open stretch's ends among them), each span an arch from its
 ## spring (just over the water, or the ground) up to its crown under the deck.
 static func _piers(br: Dictionary, cum: PackedFloat32Array) -> void:
+	var slab := SLAB * float(_bv(br, "slab", 1.0))
+	var ph := PIER_H * float(_bv(br, "pier_thickness", 1.0))
 	var h: PackedFloat32Array = br["h"]
 	var g: PackedFloat32Array = br["g"]
 	var i0: int = br["i0"]
@@ -197,18 +309,18 @@ static func _piers(br: Dictionary, cum: PackedFloat32Array) -> void:
 	var q := 0
 	var n := h.size()
 	while q < n:
-		if h[q] - SLAB - g[q] <= OPEN:
+		if h[q] - slab - g[q] <= OPEN:
 			q += 1
 			continue
 		var a := q
-		while q < n and h[q] - SLAB - g[q] > OPEN:
+		while q < n and h[q] - slab - g[q] > OPEN:
 			q += 1
 		var b := q - 1
 		var sa := cum[i0 + maxi(a - 1, 0)]
 		var sb := cum[i0 + mini(b + 1, n - 1)]
 		if sb - sa < 8.0:
 			continue
-		var m := maxi(1, roundi((sb - sa) / SPAN))
+		var m := maxi(1, roundi((sb - sa) / (SPAN * float(_bv(br, "span", 1.0)))))
 		for k in m + 1:
 			piers.append(sa + (sb - sa) * k / m)
 		for k in m:
@@ -224,8 +336,8 @@ static func _piers(br: Dictionary, cum: PackedFloat32Array) -> void:
 			if lo == INF:
 				lo = h[a]
 				base = g[a]
-			var crown := lo - SLAB - 0.45
-			var spring := maxf(base + 0.7, crown - (p1 - p0 - 2.0 * PIER_H) * 0.5)
+			var crown := lo - slab - 0.45
+			var spring := maxf(base + 0.7, crown - (p1 - p0 - 2.0 * ph) * 0.5 * float(_bv(br, "arch_height", 1.0)))
 			if crown - spring < 0.6:
 				spring = crown   # (too low for an arch: a flat lintel)
 			spans.append_array([p0, p1, spring, crown])
@@ -254,22 +366,35 @@ static func deck_h(br: Dictionary, cum: PackedFloat32Array, s: float) -> float:
 ## The structure's underside `s` m along (m above the radius) where the ground is `gr`:
 ## an arch's curve, a pier's foot (sunk into the bed), the embankment's (into the ground).
 static func under(br: Dictionary, s: float, gr: float, top: float) -> float:
+	var ph := PIER_H * float(_bv(br, "pier_thickness", 1.0))
 	var piers: PackedFloat32Array = br["piers"]
 	for sp in piers:
-		if absf(s - sp) < PIER_H:
-			return gr - 1.0
+		if absf(s - sp) < ph:
+			return gr - 1.0 * float(_bv(br, "pier_sink", 1.0))
 	var spans: PackedFloat32Array = br["spans"]
-	var u := gr - 0.4
+	var ft := 0.4 * float(_bv(br, "footing", 1.0))
+	var u := gr - ft
+	var shape := int(_bv(br, "arch_shape", 0))
 	for k in range(0, spans.size(), 4):
 		var p0 := spans[k]
 		var p1 := spans[k + 1]
 		if s >= p0 and s <= p1:
-			var L := maxf(p1 - p0 - 2.0 * PIER_H, 0.1)
-			var t := clampf((s - p0 - PIER_H) / L, 0.0, 1.0)
-			var arc := spans[k + 2] + (spans[k + 3] - spans[k + 2]) * sqrt(maxf(0.0, 1.0 - (2.0 * t - 1.0) * (2.0 * t - 1.0)))
-			u = maxf(arc, gr - 0.4)
+			var L := maxf(p1 - p0 - 2.0 * ph, 0.1)
+			var t := clampf((s - p0 - ph) / L, 0.0, 1.0)
+			var f := sqrt(maxf(0.0, 1.0 - (2.0 * t - 1.0) * (2.0 * t - 1.0)))
+			if shape == 1:   # (pointed: two arcs meeting at the crown)
+				f = pow(maxf(0.0, 1.0 - absf(2.0 * t - 1.0)), 0.6)
+			elif shape == 2:   # (flat: a lintel)
+				f = 1.0
+			var arc := spans[k + 2] + (spans[k + 3] - spans[k + 2]) * f
+			u = maxf(arc, gr - ft)
 			break
-	return minf(u, top - SLAB * 0.6)
+	return minf(u, top - SLAB * float(_bv(br, "slab", 1.0)) * 0.6)
+
+
+## A bridge's property `key` (its "v" - of_road's; `d` its default when it has none: the game's).
+static func _bv(br: Dictionary, key: String, d: Variant) -> Variant:
+	return d if not br.has("v") else (br["v"] as Dictionary).get(key, d)
 
 
 ## The ground under it `s` m along (the stored heights, interpolated).
@@ -477,8 +602,9 @@ static func decks(road: Dictionary, i0: int, i1: int) -> PackedFloat32Array:
 ## The bridges' parts on points i0..i1 of a road (its piece's: the same frame as its
 ## ribbon - `centre`, planet-local): [arrays, LOD chain, its basis, its lamps' lights (piece-local),
 ## their glows on the deck (TownLamps' pool arrays)] or [] if none there.
-## `stop`: give up (the world left).
-static func piece(shape: PlanetShape, road: Dictionary, i0: int, i1: int, centre: Vector3, stop: Array = [false]) -> Array:
+## `stop`: give up (the world left). `split` (Morpheas): its parts kept apart - a sixth: {parts: {id: arrays},
+## joints} (AssetParts).
+static func piece(shape: PlanetShape, road: Dictionary, i0: int, i1: int, centre: Vector3, stop: Array = [false], split := false) -> Array:
 	var bl: Array = road.get("bridges", [])
 	if bl.is_empty():
 		return []
@@ -493,6 +619,7 @@ static func piece(shape: PlanetShape, road: Dictionary, i0: int, i1: int, centre
 	var inv := basis.transposed()
 	var b = CosmosTown.Builder.new()
 	b.rng.seed = hash([i0, i1, int(road.get("a", 0)), int(road.get("b", 0))])
+	b.split = split
 	var made := false
 	var lamps: Array = []   # [[flame, the deck's spot under its light]...] (piece-local)
 	for br: Dictionary in bl:
@@ -503,6 +630,7 @@ static func piece(shape: PlanetShape, road: Dictionary, i0: int, i1: int, centre
 		if z - a < 1:
 			continue
 		b.emp = str(br["emp"])
+		b.props = br.get("v", {})   # (its properties: its lamps' look too - TownLamps reads them)
 		_build(b, shape, road, br, a, z, centre, inv, lamps)
 		made = true
 	if not made or b.verts.is_empty() or CosmosRoads._quit:
@@ -518,42 +646,60 @@ static func piece(shape: PlanetShape, road: Dictionary, i0: int, i1: int, centre
 	for L in lamps:
 		lit.append((L[0] as Vector3) + Vector3.UP * 0.3)
 		pools.append([L[0], TownLamps.POST, (L[0] as Vector3) + Vector3.UP * 0.3, L[1]])
-	return [arr, {}, basis, lit, TownLamps._pools(pools)]   # (its levels of detail: LodKit.later when its mesh is made - one at a time, after the ground's work)   # (its levels of detail, morphing - LodMorph)
+	var out := [arr, {}, basis, lit, TownLamps._pools(pools)]   # (its levels of detail: LodKit.later when its mesh is made - one at a time, after the ground's work)   # (its levels of detail, morphing - LodMorph)
+	if split:
+		out.append({"parts": b.parts(), "joints": b.joints})
+	return out
 
 
 ## One bridge's points a..z: the swept section row by row (its walls, deck, parapets, the
-## arches' and piers' undersides), its railings or coping, cutwaters, lamps.
+## arches' and piers' undersides), its railings or coping, cutwaters, lamps. Its parts' looks its properties
+## (br's "v": PARTS - none, the game's); split (b.split), each part's faces its own (b.use).
 static func _build(b, shape: PlanetShape, road: Dictionary, br: Dictionary, a: int, z: int, centre: Vector3, inv: Basis, lamps: Array) -> void:
 	var R := shape.radius
 	var pts: PackedVector3Array = road["pts"]
 	var cum: PackedFloat32Array = road["cum"]
 	var emp: String = br["emp"]
 	var look: Array = LOOK.get(emp, LOOK[""])
+	var v: Dictionary = br.get("v", {})
+	var g := func(k: String, d: Variant) -> Variant: return v.get(k, d)
+	var slab := SLAB * float(g.call("slab", 1.0))
+	var ph := PIER_H * float(g.call("pier_thickness", 1.0))
 	var W: float = br["half"]
-	var Wo := W + PARA_T
+	var Wo := W + PARA_T * float(g.call("parapet_thickness", 1.0))
 	var rails: bool = look[4]
+	var rpp := int(g.call("rows_per_point", ROWS_PER_PT))
+	var kh := 0.32 * float(g.call("kerb_height", 1.0))
+	var wall: int = look[0]
+	if int(g.call("wall_paint", 0)) > 0:
+		wall = [_STONE, _PALE, _RED, 0][int(g.call("wall_paint", 0)) - 1]
+	var band: int = look[3]
+	if int(g.call("band_paint", 0)) > 0:
+		band = [-1, _TRIM, _RED][int(g.call("band_paint", 0)) - 1]
 	var piers: PackedFloat32Array = br["piers"]
+	b.use("deck")
 	# The rows: every 1.5 m, and each pier's faces twice (the arch's side, the pier's) - its vertical faces.
 	var ss: Array = []   # [s, pier side: -1 outside / 1 in / 0 as it falls]
 	var s_a := cum[a]
 	var s_z := cum[z]
 	for i in range(a, z + 1):
-		for k in (ROWS_PER_PT if i < z else 1):
-			var s := lerpf(cum[i], cum[mini(i + 1, z)], float(k) / ROWS_PER_PT)
+		for k in (rpp if i < z else 1):
+			var s := lerpf(cum[i], cum[mini(i + 1, z)], float(k) / rpp)
 			var near_face := false
 			for sp in piers:
-				if absf(absf(s - sp) - PIER_H) < 0.35:
+				if absf(absf(s - sp) - ph) < 0.35:
 					near_face = true
 			if not near_face:
 				ss.append([s, 0])
 	for sp in piers:
-		for f in [sp - PIER_H, sp + PIER_H]:
+		for f in [sp - ph, sp + ph]:
 			if f > s_a + 0.05 and f < s_z - 0.05:
 				var into := 1 if f < sp else -1   # (going on along: into the pier at its near face, out at its far one)
 				ss.append([f, -into])
 				ss.append([f + 0.0001, into])
 	ss.sort_custom(func(p, q): return p[0] < q[0] or (p[0] == q[0] and p[1] < q[1]))
 	# Each row's frame: its middle on the deck, across (x), up; the deck's top, the underside.
+	var sink := 1.0 * float(g.call("pier_sink", 1.0))
 	var rows: Array = []
 	for e in ss:
 		if CosmosRoads._quit:
@@ -569,11 +715,19 @@ static func _build(b, shape: PlanetShape, road: Dictionary, br: Dictionary, a: i
 		var side := d.cross(fwd).normalized()
 		var top := lerpf((br["h"] as PackedFloat32Array)[i - int(br["i0"])], (br["h"] as PackedFloat32Array)[i + 1 - int(br["i0"])], t)
 		var gr := shape.height(d)
-		var u := gr - 1.0 if int(e[1]) == 1 else under(br, s, gr, top)   # (a face's pair: the pier's foot, the arch's spring)
+		var u := gr - sink if int(e[1]) == 1 else under(br, s, gr, top)   # (a face's pair: the pier's foot, the arch's spring)
 		rows.append({"s": s, "d": d, "x": inv * side, "u3": inv * d, "c": inv * (d * (R + top) - centre), "top": top, "u": u, "g": gr})
 	var P := func(row: Dictionary, x: float, y: float) -> Vector3:
 		return (row["c"] as Vector3) + (row["x"] as Vector3) * x + (row["u3"] as Vector3) * (y - float(row["top"]))
-	var band: int = look[3]
+	var bat := float(g.call("batter", 0.0))
+	if bat != 0.0:   # (its walls splayed out towards their feet: their outer faces under the slab)
+		var P0 := P
+		P = func(row: Dictionary, x: float, y: float) -> Vector3:
+			if absf(x) >= Wo - 0.001:
+				x += signf(x) * bat * maxf(0.0, float(row["top"]) - slab - y) * 0.1
+			return P0.call(row, x, y)
+	var bd := 0.5 * float(g.call("band_depth", 1.0))
+	var drop := float(g.call("deck_drop", 0.0))
 	for k in rows.size() - 1:
 		var r0: Dictionary = rows[k]
 		var r1: Dictionary = rows[k + 1]
@@ -587,18 +741,18 @@ static func _build(b, shape: PlanetShape, road: Dictionary, br: Dictionary, a: i
 			var hi := maxf(float(r0["u"]), float(r1["u"]))
 			if hi - lo > 0.01:
 				var nrm := upn.cross(xn).normalized() * (1.0 if float(r0["u"]) > float(r1["u"]) else -1.0)   # (up x across: back along the road - the face into the pier looks back)
-				_q(b, P.call(r0, -Wo, lo), P.call(r0, Wo, lo), P.call(r0, Wo, hi), P.call(r0, -Wo, hi), nrm, look[0], lo)
+				_q(b, P.call(r0, -Wo, lo), P.call(r0, Wo, lo), P.call(r0, Wo, hi), P.call(r0, -Wo, hi), nrm, wall, lo)
 			continue
 		var below_g := float(r0["u"]) < float(r0["g"]) - 0.35 and float(r1["u"]) < float(r1["g"]) - 0.35   # (underground: the embankment's foot - no underside to see)
 		for sg in [-1.0, 1.0]:
 			var on: Vector3 = xn * sg
-			var ys: Array = [[r0["u"], r1["u"]], [t0 - SLAB, t1 - SLAB]]
+			var ys: Array = [[r0["u"], r1["u"]], [t0 - slab, t1 - slab]]
 			if band >= 0:
-				ys.append([t0 - 0.5, t1 - 0.5])
+				ys.append([t0 - bd, t1 - bd])
 			ys.append([t0, t1])
 			for m in range(1, ys.size()):   # (each band's foot no lower than the last's top: a low underside)
 				ys[m] = [maxf(float(ys[m][0]), float(ys[m - 1][0])), maxf(float(ys[m][1]), float(ys[m - 1][1]))]
-			var slots: Array = [look[0], look[0] if band < 0 else _STONE]
+			var slots: Array = [wall, wall if band < 0 else _STONE]
 			if band >= 0:
 				slots.append(band)
 			for m in ys.size() - 1:   # (its outer face in bands: the wall or pier, the slab's edge, the frieze)
@@ -608,43 +762,79 @@ static func _build(b, shape: PlanetShape, road: Dictionary, br: Dictionary, a: i
 					continue
 				_q(b, P.call(r0, sg * Wo, ya[0]), P.call(r1, sg * Wo, ya[1]), P.call(r1, sg * Wo, yb[1]), P.call(r0, sg * Wo, yb[0]), on, slots[m], minf(float(ya[0]), float(ya[1])))
 			if rails:   # (a low stone kerb: the railings' posts on it)
-				var kh := 0.32
-				_q(b, P.call(r0, sg * Wo, t0), P.call(r1, sg * Wo, t1), P.call(r1, sg * Wo, t1 + kh), P.call(r0, sg * Wo, t0 + kh), on, look[0], t0)
+				_q(b, P.call(r0, sg * Wo, t0), P.call(r1, sg * Wo, t1), P.call(r1, sg * Wo, t1 + kh), P.call(r0, sg * Wo, t0 + kh), on, wall, t0)
 				_q(b, P.call(r0, sg * Wo, t0 + kh), P.call(r1, sg * Wo, t1 + kh), P.call(r1, sg * W, t1 + kh), P.call(r0, sg * W, t0 + kh), upn, look[2], t0 + kh)
-				_q(b, P.call(r0, sg * W, t0 + kh), P.call(r1, sg * W, t1 + kh), P.call(r1, sg * W, t1), P.call(r0, sg * W, t0), -on, look[0], t0)
+				_q(b, P.call(r0, sg * W, t0 + kh), P.call(r1, sg * W, t1 + kh), P.call(r1, sg * W, t1), P.call(r0, sg * W, t0), -on, wall, t0)
 			else:   # (a solid parapet, its coping)
 				_q(b, P.call(r0, sg * Wo, t0), P.call(r1, sg * Wo, t1), P.call(r1, sg * Wo, t1 + PARAPET), P.call(r0, sg * Wo, t0 + PARAPET), on, look[1], t0)
 				_q(b, P.call(r0, sg * (Wo + 0.06), t0 + PARAPET), P.call(r1, sg * (Wo + 0.06), t1 + PARAPET), P.call(r1, sg * (W - 0.06), t1 + PARAPET), P.call(r0, sg * (W - 0.06), t0 + PARAPET), upn, look[2], t0 + PARAPET)
 				_q(b, P.call(r0, sg * W, t0 + PARAPET), P.call(r1, sg * W, t1 + PARAPET), P.call(r1, sg * W, t1), P.call(r0, sg * W, t0), -on, look[1], t0)
 		# The deck's stone (the road's ribbon over its middle) and the underside.
-		_q(b, P.call(r0, -W, t0 - 0.02), P.call(r0, W, t0 - 0.02), P.call(r1, W, t1 - 0.02), P.call(r1, -W, t1 - 0.02), upn, look[0], t0)
+		_q(b, P.call(r0, -W, t0 - 0.02 - drop), P.call(r0, W, t0 - 0.02 - drop), P.call(r1, W, t1 - 0.02 - drop), P.call(r1, -W, t1 - 0.02 - drop), upn, wall, t0)
 		if not below_g:
-			_q(b, P.call(r0, -Wo, r0["u"]), P.call(r1, -Wo, r1["u"]), P.call(r1, Wo, r1["u"]), P.call(r0, Wo, r0["u"]), -upn, look[0], float(r0["u"]))
+			_q(b, P.call(r0, -Wo, r0["u"]), P.call(r1, -Wo, r1["u"]), P.call(r1, Wo, r1["u"]), P.call(r0, Wo, r0["u"]), -upn, wall, float(r0["u"]))
 	# Its ends (where it meets the bank): the section closed.
 	for e in [[rows[0], -1.0, int(br["i0"]) >= a], [rows[rows.size() - 1], 1.0, int(br["i1"]) <= z]]:
 		var row: Dictionary = e[0]
-		if not e[2]:
+		if not e[2] or int(g.call("ends", 0)) == 1:
 			continue
 		var fn: Vector3 = (row["u3"] as Vector3).cross(row["x"] as Vector3).normalized() * -float(e[1])
 		var t: float = row["top"]
-		_q(b, P.call(row, -Wo, row["u"]), P.call(row, Wo, row["u"]), P.call(row, Wo, t + (0.32 if rails else PARAPET)), P.call(row, -Wo, t + (0.32 if rails else PARAPET)), fn, look[0], float(row["u"]))
+		_q(b, P.call(row, -Wo, row["u"]), P.call(row, Wo, row["u"]), P.call(row, Wo, t + (kh if rails else PARAPET)), P.call(row, -Wo, t + (kh if rails else PARAPET)), fn, wall, float(row["u"]))
 	# Railings (Minoa): red timber on stone posts, every road point; horns over the piers.
+	var rx := W + PARA_T * 0.5 + float(g.call("rail_inset", 0.0))
+	var side_id := {-1.0: "railings#left", 1.0: "railings#right"}
 	if rails:
+		var every := int(g.call("rail_post_every", 1))
+		var post_h := 0.85 * float(g.call("rail_post_height", 1.0))
+		var post_w := 0.22 * float(g.call("rail_post_size", 1.0))
+		var post_slot: int = [_STONE, _RED, _PALE, 4][int(g.call("rail_post_paint", 0))]
+		var rail_slot: int = [_RED, 9, _TRIM, _PALE][int(g.call("rail_paint", 0))]
+		var nr := int(g.call("rail_count", 2))
+		var lo_h := 0.62 * float(g.call("rail_low", 1.0))
+		var hi_h := 1.0 * float(g.call("rail_high", 1.0))
+		var rw := 0.12 * float(g.call("rail_width", 1.0))
+		var rd := 0.13 * float(g.call("rail_depth", 1.0))
+		var sag := float(g.call("rail_sag", 0.0))
 		var prev := {}
+		var pn := 0   # (split: each post its own part, each span of rails between two posts its own)
+		var post_of := func(sg: float, k: int) -> String: return side_id[sg] if k == 0 else "%s-post%d" % [side_id[sg], k]
 		for i in range(a, z + 1):
 			var row := _row_at(shape, road, br, i, 0.0, centre, inv)
-			for sg in [-1.0, 1.0] if (i < z or z == int(br["i1"])) else []:   # (the piece's last point: the next piece's first post)
-				var foot: Vector3 = P.call(row, sg * (W + PARA_T * 0.5), float(row["top"]) + 0.32)
-				_obox(b, foot, row["u3"], row["x"], 0.22, 0.22, 0.85, _STONE)
-			if not prev.is_empty():
-				for sg in [-1.0, 1.0]:
-					for hy in [0.62, 1.0]:
-						var p0: Vector3 = P.call(prev, sg * (W + PARA_T * 0.5), float(prev["top"]) + hy)
-						var p1: Vector3 = P.call(row, sg * (W + PARA_T * 0.5), float(row["top"]) + hy)
-						_rail(b, p0, p1, row["u3"], 0.12, 0.13, _RED)
-			prev = row
+			if (i - a) % every == 0 or i == z:
+				for sg in [-1.0, 1.0] if (i < z or z == int(br["i1"])) else []:   # (the piece's last point: the next piece's first post)
+					var foot: Vector3 = P.call(row, sg * rx, float(row["top"]) + kh)
+					if b.split:
+						var pid: String = post_of.call(sg, pn)
+						b.use(pid)
+						if not b.joints.any(func(j): return j[1] == pid):
+							b.joints.append(["deck", pid, foot, row["u3"], row["x"]])
+					_rail_post(b, foot, row["u3"], row["x"], post_w, post_h, post_slot, g)
+				if not prev.is_empty():
+					for sg in [-1.0, 1.0]:
+						if b.split:
+							var sid := "%s-span%d" % [side_id[sg], pn]
+							b.use(sid)
+							b.joints.append([post_of.call(sg, pn - 1), sid, P.call(prev, sg * rx, float(prev["top"]) + lo_h), (row["x"] as Vector3).cross(row["u3"] as Vector3).normalized(), row["u3"]])
+						for hk in nr:
+							var hy := lo_h if hk == 0 else (hi_h if hk == nr - 1 else lerpf(lo_h, hi_h, float(hk) / (nr - 1)))
+							if nr == 1:
+								hy = hi_h
+							var p0: Vector3 = P.call(prev, sg * rx, float(prev["top"]) + hy)
+							var p1: Vector3 = P.call(row, sg * rx, float(row["top"]) + hy)
+							if sag > 0.0:
+								var pm := (p0 + p1) * 0.5 - (row["u3"] as Vector3) * sag
+								_rail(b, p0, pm, row["u3"], rw, rd, rail_slot)
+								_rail(b, pm, p1, row["u3"], rw, rd, rail_slot)
+							else:
+								_rail(b, p0, p1, row["u3"], rw, rd, rail_slot)
+				prev = row
+				pn += 1
+		b.use("deck")
 	# Over each pier: cutwaters in the water, lamps on every other one; lamps at the bridge's ends.
 	var lamp_n := 0
+	var every_l := int(g.call("lamp_every", LAMP_PIERS))
+	var cut := CUT * float(g.call("cut_reach", 1.0))
 	for sp in piers:
 		if sp < s_a or sp > s_z:
 			lamp_n += 1
@@ -652,27 +842,126 @@ static func _build(b, shape: PlanetShape, road: Dictionary, br: Dictionary, a: i
 		var row := _row_at_s(shape, road, br, sp, centre, inv)
 		var t: float = row["top"]
 		var gr: float = row["g"]
-		var wet_pier := float(br["wl"]) > -INF and gr < float(br["wl"]) and t - SLAB - gr > OPEN
+		var wet_pier := float(br["wl"]) > -INF and gr < float(br["wl"]) and t - slab - gr > OPEN
 		if wet_pier:
 			var fwl: Vector3 = (row["u3"] as Vector3).cross(row["x"] as Vector3).normalized()
 			for sg in [-1.0, 1.0]:
-				_cutwater(b, P, row, sg, Wo, fwl, gr - 1.0, t - SLAB, look[0], _STONE)
+				if sg > 0.0 or int(g.call("cut_sides", 0)) == 0:
+					var cw := _part(b, "cutwaters")
+					if b.split:
+						b.joints.append(["deck", cw[0], P.call(row, sg * Wo, t - slab), (row["x"] as Vector3) * sg, row["u3"]])
+					_cutwater(b, P, row, sg, Wo, fwl, gr - 1.0, t - slab, look[0], _STONE, g, ph)
+					_unpart(b, cw)
 				if rails:
-					TownLamps._little_horns(b, P.call(row, sg * (W + PARA_T * 0.5), t + 1.12))
-				if lamp_n % LAMP_PIERS == 0:
-					var foot: Vector3 = P.call(row, sg * (Wo + CUT * 0.5), t - SLAB + 0.02)
-					lamps.append([_lamp(b, foot, emp), P.call(row, sg * (W - 2.0), t)])
+					var hn := _part(b, "horns")
+					var hat: Vector3 = P.call(row, sg * rx, t + 1.12 + float(g.call("horn_height", 0.0)))
+					if b.split:
+						b.joints.append([side_id[sg], hn[0], hat, row["u3"], row["x"]])
+					_horns(b, hat, row["u3"], row["x"], g)
+					_unpart(b, hn)
+				if lamp_n % every_l == 0 and int(g.call("pier_lamps", 0)) == 0:
+					var foot: Vector3 = P.call(row, sg * (Wo + cut * 0.5), t - slab + 0.02)
+					lamps.append([_lamp_on(b, foot, emp), P.call(row, sg * (W - 2.0), t)])
 		lamp_n += 1
-	for e in [[int(br["i0"]), 1], [int(br["i1"]), -1]]:
-		var ie: int = e[0]
-		if ie < a or ie > z:
-			continue
-		var row := _row_at(shape, road, br, ie, 0.0, centre, inv)
-		for sg in [-1.0, 1.0]:
-			var post_at: Vector3 = P.call(row, sg * (Wo + 0.55), float(row["top"]))
-			var g2 := shape.height(((row["d"] as Vector3) * R + _side_of(road, ie) * sg * (Wo + 0.55)).normalized())
-			post_at += (row["u3"] as Vector3) * (g2 - float(row["top"]))
-			lamps.append([_lamp(b, post_at, emp), P.call(row, sg * (W - 2.0), float(row["top"]))])
+	if int(g.call("end_lamps", 0)) == 0:
+		for e in [[int(br["i0"]), 1], [int(br["i1"]), -1]]:
+			var ie: int = e[0]
+			if ie < a or ie > z:
+				continue
+			var row := _row_at(shape, road, br, ie, 0.0, centre, inv)
+			for sg in [-1.0, 1.0]:
+				var post_at: Vector3 = P.call(row, sg * (Wo + 0.55), float(row["top"]))
+				var g2 := shape.height(((row["d"] as Vector3) * R + _side_of(road, ie) * sg * (Wo + 0.55)).normalized())
+				post_at += (row["u3"] as Vector3) * (g2 - float(row["top"]))
+				lamps.append([_lamp_on(b, post_at, emp), P.call(row, sg * (W - 2.0), float(row["top"]))])
+	b.use("")
+
+
+## (Split) A part of kind `kind` begun: [its id, the part it was in] (unsplit: nothing).
+static func _part(b, kind: String) -> Array:
+	if not b.split:
+		return ["", ""]
+	var id: String = b.next(kind)
+	return [id, b.use(id)]
+
+
+static func _unpart(b, w: Array) -> void:
+	if b.split:
+		b.use(w[1])
+
+
+## A lamp post on `foot` (_lamp) - split, joined to the deck where it stands.
+static func _lamp_on(b, foot: Vector3, emp: String) -> Vector3:
+	var n0 := int(b._count.get("posts", 0))
+	var fl := _lamp(b, foot, emp)
+	if b.split and int(b._count.get("posts", 0)) > n0:
+		b.joints.append(["deck", "posts#%d" % int(b._count["posts"]), foot, Vector3.UP, Vector3(1, 0, 0)])
+	return fl
+
+
+## A railing's post on `foot` (`uv` up, `xv` across): `w` thick, `h` tall - square or round, turned, capped, as `g` (its
+## properties) say.
+static func _rail_post(b, foot: Vector3, uv: Vector3, xv: Vector3, w: float, h: float, slot: int, g: Callable) -> void:
+	var turn := float(g.call("rail_post_turn", 0.0))
+	if turn != 0.0:
+		xv = xv.rotated(uv, deg_to_rad(turn))
+	if int(g.call("rail_post_shape", 0)) == 1:
+		b.tube([foot, foot + uv * h], [w * 0.55, w * 0.5], 8, slot)
+	else:
+		_obox(b, foot, uv, xv, w, w, h, slot)
+	var cap := float(g.call("rail_post_cap", 0.0))
+	if cap > 0.0:
+		_obox(b, foot + uv * h, uv, xv, w * 1.3, w * 1.3, cap, slot)
+
+
+## Horns of consecration over a pier at `at`: a base, two horns curving up and out (TownLamps' little horns, at
+## their defaults) - their shape as `g` (the horns' properties) says.
+static func _horns(b, at: Vector3, _uv: Vector3, _xv: Vector3, g: Callable) -> void:
+	var own := true   # (every property at its default: TownLamps' little horns, as the game builds them)
+	for e in PARTS[2][3]:
+		for d: Array in e[1]:
+			if g.call(str(d[0]), d[1]) != d[1]:
+				own = false
+	if own:
+		TownLamps._little_horns(b, at)
+		return
+	var k := float(g.call("horn_size", 1.0))
+	var bs := Basis(Vector3.UP, deg_to_rad(float(g.call("horn_turn", 0.0)))) * Basis(Vector3.RIGHT, deg_to_rad(float(g.call("horn_tilt", 0.0))))
+	var Pt := func(q: Vector3) -> Vector3: return at + bs * (q * k)
+	var bl := float(g.call("horn_base_length", 1.0))
+	var bh := float(g.call("horn_base_height", 1.0))
+	var bd := float(g.call("horn_base_depth", 1.0))
+	var base_slot: int = [CosmosTown.HORNS, CosmosTown.RED, CosmosTown.STONE, CosmosTown.BLACK][int(g.call("horn_base_paint", 0))]
+	var horn_slot: int = [CosmosTown.HORNS, CosmosTown.RED, CosmosTown.TRIM, CosmosTown.BLACK][int(g.call("horn_paint", 0))]
+	_hbox(b, Pt, Vector3(-0.26 * bl, -0.1 * bh, -0.07 * bd), Vector3(0.26 * bl, 0.0, 0.07 * bd), base_slot)
+	var sp := float(g.call("horn_spread", 1.0))
+	var rs := float(g.call("horn_rise", 1.0))
+	var cu := float(g.call("horn_curl", 1.0))
+	var r0 := 0.055 * float(g.call("horn_root", 1.0))
+	var r1 := 0.018 * float(g.call("horn_tip", 1.0))
+	for s in [-1.0, 1.0]:
+		var pts: Array = []
+		var radii: Array = []
+		for j in 5:
+			var q := j / 4.0
+			pts.append(Pt.call(Vector3(s * (0.13 * sp + 0.07 * cu * q * q), 0.32 * rs * q - 0.02, 0)))
+			radii.append(lerpf(r0, r1, q) * k)
+		b.tube(pts, radii, int(g.call("horn_sides", 6)), horn_slot)
+
+
+## A box from `a` to `c` (its own frame - `Pt` maps a point to the bridge's): its six faces.
+static func _hbox(b, Pt: Callable, a: Vector3, c: Vector3, slot: int) -> void:
+	var p := [Vector3(a.x, a.y, a.z), Vector3(c.x, a.y, a.z), Vector3(c.x, a.y, c.z), Vector3(a.x, a.y, c.z),
+		Vector3(a.x, c.y, a.z), Vector3(c.x, c.y, a.z), Vector3(c.x, c.y, c.z), Vector3(a.x, c.y, c.z)]
+	var w: Array = p.map(func(q): return Pt.call(q))
+	var mid: Vector3 = Pt.call((a + c) * 0.5)
+	for f in [[4, 5, 6, 7], [0, 3, 2, 1], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [3, 0, 4, 7]]:
+		var q0: Vector3 = w[f[0]]
+		var q1: Vector3 = w[f[1]]
+		var q2: Vector3 = w[f[2]]
+		var q3: Vector3 = w[f[3]]
+		var n := ((q0 + q1 + q2 + q3) * 0.25 - mid).normalized()
+		b.quad(q0, q1, q2, q3, n, Color(slot / 255.0, b.rng.randf(), fposmod(mid.y, 8.0) / 8.0))
 
 
 static func _side_of(road: Dictionary, i: int) -> Vector3:
@@ -737,27 +1026,71 @@ static func _rail(b, p0: Vector3, p1: Vector3, uv: Vector3, w: float, h: float, 
 
 
 ## A pier's cutwater on side `sg`: a wedge out of its face (CUT m), from `y0` up to `y1`,
-## its top a little platform (a lamp's place).
-static func _cutwater(b, P: Callable, row: Dictionary, sg: float, Wo: float, fwl: Vector3, y0: float, y1: float, slot: int, cap: int) -> void:
+## its top a little platform (a lamp's place). Its shape as `g` (the cutwaters' properties) says - in tiers, rounded,
+## a starling round its foot; `ph` the pier's half thickness.
+static func _cutwater(b, P: Callable, row: Dictionary, sg: float, Wo: float, fwl: Vector3, y0: float, y1: float, slot: int, cap: int, g := func(_k, d): return d, ph := PIER_H) -> void:
+	if int(g.call("cut_paint", 0)) > 0:
+		slot = [_STONE, _PALE, _RED][int(g.call("cut_paint", 0)) - 1]
+	if int(g.call("cap_paint", 0)) > 0:
+		cap = [_STONE, _PALE, _RED, _TRIM][int(g.call("cap_paint", 0))]
+	y0 -= float(g.call("cut_sink", 0.0))
+	y1 += float(g.call("cut_height", 0.0))
+	var cut := CUT * float(g.call("cut_reach", 1.0))
+	var w := ph * float(g.call("cut_width", 1.0))
+	var st := float(g.call("cut_starling", 0.0))
+	if st > 0.0:   # (a low, wide wedge round its foot)
+		_wedge(b, P, row, sg, Wo, fwl, y0, y0 + 1.0 + st, cut * 1.6, w * 1.3, slot, cap, g, true)
+	var n := int(g.call("cut_tiers", 1))
+	for t in n:
+		var ya := y0 if t == 0 else lerpf(y0, y1, float(t) / n)
+		var yb := y1 if t == n - 1 else lerpf(y0, y1, float(t + 1) / n)
+		_wedge(b, P, row, sg, Wo, fwl, ya, yb, cut * (1.0 - 0.25 * t), w * (1.0 - 0.15 * t), slot, cap, g, t == n - 1)
+
+
+## One wedge of a cutwater (`cut` out, `w` its half width at the pier), from `y0` up to `y1`; `top`: its cap on it.
+static func _wedge(b, P: Callable, row: Dictionary, sg: float, Wo: float, fwl: Vector3, y0: float, y1: float, cut: float, w: float, slot: int, cap: int, g: Callable, top: bool) -> void:
 	var xv: Vector3 = row["x"]
 	var uv: Vector3 = row["u3"]
 	var base0: Vector3 = P.call(row, sg * Wo, y0)
 	var hgt := y1 - y0
-	var pa := base0 - fwl * PIER_H
-	var pb := base0 + fwl * PIER_H
-	var pc := base0 + xv * sg * CUT
-	var ta := pa + uv * hgt
-	var tb := pb + uv * hgt
-	var tc := pc + uv * hgt
+	var pa := base0 - fwl * w
+	var pb := base0 + fwl * w
+	var pc := base0 + xv * sg * cut + fwl * float(g.call("cut_skew", 0.0))
+	var tp := 1.0 - float(g.call("cut_taper", 1.0))   # (narrower at the top: its corners drawn towards its point)
+	var ta := pa + uv * hgt + (pc - pa) * tp * 0.5
+	var tb := pb + uv * hgt + (pc - pb) * tp * 0.5
+	var tc := pc + uv * hgt + xv * sg * float(g.call("cut_lean", 0.0))
 	var na := ((pc - pa).cross(uv)).normalized()
 	if na.dot(xv * sg) < 0.0:
 		na = -na
 	var nb := ((pc - pb).cross(uv)).normalized()
 	if nb.dot(xv * sg) < 0.0:
 		nb = -nb
-	_q(b, pa, pc, tc, ta, na, slot, y0)
-	_q(b, pc, pb, tb, tc, nb, slot, y0)
+	if int(g.call("cut_point", 0)) == 1:   # (rounded: its nose an arc of faces)
+		var arc: Array = []
+		var tarc: Array = []
+		for k in 5:
+			var f := k / 4.0
+			var ang := PI * f
+			var o := -fwl * cos(ang) * w + xv * sg * sin(ang) * cut
+			arc.append(base0 + o)
+			tarc.append(base0 + o + uv * hgt)
+		for k in 4:
+			var nrm := ((arc[k] as Vector3) + (arc[k + 1] as Vector3) - base0 * 2.0).normalized()
+			_q(b, arc[k], arc[k + 1], tarc[k + 1], tarc[k], nrm, slot, y0)
+		tc = tarc[2]
+	else:
+		_q(b, pa, pc, tc, ta, na, slot, y0)
+		_q(b, pc, pb, tb, tc, nb, slot, y0)
+	if not top or int(g.call("cut_cap", 0)) == 1:
+		return
 	# (its cap: a little triangle platform)
+	var lip := float(g.call("cut_cap_lip", 0.0))
+	if lip > 0.0:
+		var cen := (ta + tb + tc) / 3.0
+		ta += (ta - cen).normalized() * lip
+		tb += (tb - cen).normalized() * lip
+		tc += (tc - cen).normalized() * lip
 	var base: int = b.verts.size()
 	b.verts.append_array([ta, tb, tc])
 	b.norms.append_array([uv, uv, uv])

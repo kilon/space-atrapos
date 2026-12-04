@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const CHUNK": {
-   "hash": "e073ebcba137",
-   "role": "The voxel grid: chunk size (m), voxel size (m), voxels a side, and `RIM` - how close to a carve a quad must be to be drawn.",
-   "change": "`CHUNK` must equal `N` x `VOXEL`. CosmosVoxels reuses all four, so they change for the game too; a smaller `VOXEL` means more detail but far more work per chunk."
+   "hash": "38b1bb73cbe3",
+   "role": "The voxel grid: chunk size (m), voxel size (m), voxels a side, `RIM` - how close to a carve a quad must be to be drawn - then Morpheas's properties: PROPS (the whole dig's size, sink, lean and stretch; the voxels' size and blockiness) and PARTS (the mouth's and the shaft's carves and detail).",
+   "change": "`CHUNK` must equal `N` x `VOXEL`. CosmosVoxels reuses all four, so they change for the game too. A new property goes in plan / _group (or mesh_chunk) and must leave the dig as it was at its default."
   },
   "func build": {
    "hash": "0cd021d297ae",
@@ -18,11 +18,44 @@
    "change": "Keep the reach (`CHUNK + 1`) in step with what CosmosVoxels passes, or Morpheas shows different rims."
   },
   "func mesh_chunk": {
-   "hash": "6f2e69faad2c",
-   "role": "Builds one chunk's mesh arrays from the ground's heights and the carves near it; [] if nothing is drawn.",
-   "how": "Samples ground heights on a small grid on the chunk's tangent plane (bilinear between) and the carved density at every voxel corner, one voxel beyond the chunk for seams. Then surface nets: a vertex in each crossed cell at the mean of its edge crossings, its normal from the density's slope, and a quad across each crossed edge the chunk owns, kept only near a carve and wound to face the air.",
-   "why": "A local height grid avoids a costly height lookup per voxel. Owning only its own edges and sampling one voxel past the border make neighbouring chunks meet without gaps or doubles.",
+   "hash": "b2bdb2f7e6ee",
+   "role": "Builds one chunk's mesh arrays from the ground's heights and the carves near it; [] if nothing is drawn (Morpheas may pass its own voxel size and blockiness).",
+   "how": "Samples ground heights on a small grid on the chunk's tangent plane (bilinear between) and the carved density at every voxel corner, one voxel beyond the chunk for seams. Then surface nets: a vertex in each crossed cell at the mean of its edge crossings (pulled towards the cell's middle by `blocky`), its normal from the density's slope, and a quad across each crossed edge the chunk owns, kept only near a carve and wound to face the air.",
+   "why": "A local height grid avoids a costly height lookup per voxel. Owning only its own edges and sampling one voxel past the border make neighbouring chunks meet without gaps or doubles. The game passes neither extra, so its chunks are as before.",
    "change": "Runs on a worker: only arrays, no nodes. UV.x carries height over the radius and UV.y = 1 marks dug ground (terrain.gdshader shows vein ore there) - keep them for the shader."
+  },
+  "func plan": {
+   "role": "Morpheas's dig: the carves of a pit, a trench or a tunnel, split into the mouth's (its first third) and the shaft's, shaped by the properties.",
+   "how": "Lays out the kind's carves as the preview always did, then per part: unmoved, its carves as they are; moved, each carve's point stretched and leant about where the dig breaks the ground and handed to _group.",
+   "why": "Lives in the look so the dig is edited where the mesher is; the game digs its own and never calls it.",
+   "change": "The adapter (MorpheasAdaptersWorld._voxels) adds the carves to a flat stand-in world and meshes the chunks round them.",
+   "hash": "dd0fec3f37a8"
+  },
+  "func _group": {
+   "role": "One part's carves shaped by its properties: [dir, r, top] each.",
+   "how": "Adds carves along its line (extend), spaces them from the ground over its first, moves, leans, wobbles and jitters them (a seeded rng), tapers their radii, splits each in two or into a cluster (rough), then adds a bowl at its top, a niche off its last and steps down into it.",
+   "why": "Carving is all the dig can do, so every property is a way of placing or adding carves.",
+   "change": "Keep each step identity at its default; plan skips this when nothing's moved.",
+   "hash": "3f39b37fcc18"
+  },
+  "func _gv": {
+   "role": "A part's property by its short name (its default if missing).",
+   "how": "Reads `<part>_<key>` from the properties.",
+   "why": "Both parts share the same set of keys under their own prefix.",
+   "change": "-",
+   "hash": "15337f8413e4"
+  },
+  "const DEFAULTS": {
+   "role": "The part properties whose default isn't 0 (plan: a part with none moved is left exactly as it was).",
+   "change": "Add any new part property defaulting to other than 0.",
+   "hash": "531e71280277"
+  },
+  "func _carve": {
+   "role": "A carve from its middle point: [direction, radius, height over the ground].",
+   "how": "Normalises the point and measures its height over the radius.",
+   "why": "PlanetShape.add_dig takes carves in that form.",
+   "change": "-",
+   "hash": "928ea8fe3e0c"
   }
  }
 }

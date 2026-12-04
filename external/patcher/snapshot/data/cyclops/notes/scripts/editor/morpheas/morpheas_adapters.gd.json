@@ -65,39 +65,39 @@
    "change": "A new param form needs a branch here and handling in Morpheas's knob panel."
   },
   "func _ship": {
-   "hash": "6fc246db50cc",
-   "role": "Builds an empire's ship design: small, big, or a ship class at its true size, flying or landed.",
-   "how": "Calls the edited EmpireHulls `design`, then outputs hull, glass and, when landed, each moving part placed at its landed pose by ShipKit.frames.",
-   "why": "Calling through `s` means the preview shows your edited copy of the code, not the class the game loaded.",
-   "change": "Sizes: `SMALL` / `BIG` in empire_hulls.gd, or CosmosHull.size_of x 11 for a class. New poses go into the frames dict."
+   "hash": "fcd2d64ee639",
+   "role": "Builds an empire's ship design: small, big, or a ship class at its true size, flying or landed - as one surface per part.",
+   "how": "Calls the edited EmpireHulls `design` with the Properties tab's values (AssetProps.values) and split on, then gathers each part's own arrays and adds its moving parts placed by ShipKit.frames (at rest when flying, gear and ramp down when landed). Each part becomes a surface named by its PARTS label and tagged with its `part` id; the glass goes with the cockpit. The joints are passed on for the sockets.",
+   "why": "Calling through `s` means the preview shows your edited copy of the code, not the class the game loaded. One surface per part is what lets Morpheas's Parts tab pick, move and reshape each piece.",
+   "change": "Sizes: `SMALL` / `BIG` in empire_hulls.gd, or CosmosHull.size_of x 11 for a class. New poses go into the frames dict. A moving part's `of` decides which part's surface it joins."
   },
   "func _minoan": {
-   "hash": "21209a84d591",
-   "role": "Builds your ship's hull, flying or landed.",
-   "how": "Calls the edited MinoanShip `build`; landed uses the body without legs plus the legs placed down.",
-   "why": "Calling through `s` means the preview shows your edited copy of the code, not the class the game loaded.",
-   "change": "The 32 m framing size follows the hull's length."
+   "hash": "310f05580770",
+   "role": "Your ship in Morpheas: built from its properties' values in parts, one surface a part, its glass a part of its own, and the joints.",
+   "how": "Calls MinoanShip.build with the values and split on, makes its surfaces with `design_parts` (its legs out if landed) and adds the glass as `cockpit#glass`.",
+   "why": "The game's ship as the properties shape it, every piece pickable.",
+   "change": "The part ids are the build's; the glass's joint is in its joints too."
   },
   "func _station": {
-   "hash": "dd0d16cb722f",
-   "role": "Builds an empire's space station.",
-   "how": "Instantiates the edited CosmosStation off the tree with a made-up record; it lays itself out and bakes on its own worker.",
-   "why": "Stations are nodes with their own building logic, so the preview gets the node itself.",
-   "change": "The record needs \"id\", \"name\", \"empire\"; add fields here if `setup` starts reading more."
+   "hash": "cbaf442178b3",
+   "role": "Builds an empire's space station, in its parts, with where they meet.",
+   "how": "Makes the station with `station_node` and returns it with its reach as the framing size and its `joints`.",
+   "why": "Stations are nodes with their own building logic, so the preview gets the node itself; built in parts, every piece is its own mesh to pick, shape and snap.",
+   "change": "The joints come from CosmosStation's `joints` (AssetParts' format, the station's space)."
   },
   "func _monster": {
-   "hash": "ff2a27c09d9c",
-   "role": "Builds a space monster's body.",
-   "how": "Runs the edited script's `Body` kit's `_<kind>` with the monster's length and colour, and returns its arrays with a sway shader material made on the main thread.",
-   "why": "Calling through `s` means the preview shows your edited copy of the code, not the class the game loaded.",
-   "change": "Length and colour come from EnemyTypes.MONSTERS. The format must keep CUSTOM0 as RGBA float (the shader reads it)."
+   "hash": "43d3accb8172",
+   "role": "A space monster as the game builds it (CosmosMonster.Body), shaped by its properties and cut into its parts - each entity its own (fins#3, eyes#L, tail#R) - with where they meet.",
+   "how": "Its length and accent from EnemyTypes times its properties; Body.build_parts builds it tagged; by_part cuts it; a part its kind didn't join is joined to the body where it comes nearest the body's middle.",
+   "why": "The same kit the game uses, so the preview is the game's monster; parts let you shape and snap each piece.",
+   "change": "The material is made per surface (a Callable): each part gets its own copy of the shader."
   },
   "func _town": {
-   "hash": "132451726ffd",
+   "hash": "7ff0ced8313c",
    "role": "Builds a town or city in an empire's architecture as one mesh.",
-   "how": "Repeats CosmosTown._make's steps with the edited script's Builder and layout: palace, shrine, storehouse, streets, blocks, ground, landing field, lamps.",
+   "how": "Repeats CosmosTown._make's steps with the edited script's Builder and layout: palace, shrine, storehouse, streets, blocks, ground, landing field, lamps. The ground, each house and garden, the shrine, the storehouse and each lamp are parts; every part without a joint of its own is joined to the ground at its foot. The square's and the field's paving and kerbs read the ground's properties. The landing field's paving is a part of its own (\"ground#field\"); the town's buildings come in their pieces (Builder.sub). A city's palace and logistics house are buildings of their own (`begin_as`). Pieces left without faces (a crown the dice left off) are dropped from the joints, and whatever sat on them is joined to the part below.",
    "why": "One mesh without LOD or chunks is enough for a preview.",
-   "change": "If CosmosTown._make gains a step, add it here too, or the preview will lack it."
+   "change": "If CosmosTown._make gains a step, add it here too, or the preview will lack it. Defaults (no properties set) build the game's asset; the parts only from here."
   },
   "class StubShape": {
    "hash": "efcb4dc1ba9a",
@@ -121,11 +121,11 @@
    "change": "Keep it above the bed."
   },
   "func _bridge": {
-   "hash": "6b9e78079594",
+   "hash": "89e47b45b864",
    "role": "Builds a road's bridge over the stand-in river.",
-   "how": "Makes a road along x over the StubShape, asks the edited RoadBridges `of_road` where bridges go, then `piece` for the mesh.",
+   "how": "Makes a road along x over the StubShape, asks the edited RoadBridges `of_road` where bridges go, then `piece` for the mesh. Its properties' values (AssetProps.values of the params) go to the generator; it builds split, one surface a part (\"part\": id), and returns the joints - the parts and their sockets in Morpheas.",
    "why": "Calling through `s` means the preview shows your edited copy of the code, not the class the game loaded.",
-   "change": "Too shallow a river gives no bridge (an error message); the road is 4.4 m wide."
+   "change": "Too shallow a river gives no bridge (an error message); the road is 4.4 m wide. Defaults (no properties set) build the game's asset; the parts only from here."
   },
   "const FLORA_LOOK": {
    "hash": "ed45a347e3f6",
@@ -133,32 +133,32 @@
    "change": "Add keys if CosmosFlora._species starts reading more of a planet's look."
   },
   "func _flora": {
-   "hash": "bad453df8c1a",
-   "role": "Builds a plant species for a type of world.",
-   "how": "Calls the edited CosmosFlora `_species` and draws it with `_plant`.",
-   "why": "Calling through `s` means the preview shows your edited copy of the code, not the class the game loaded.",
-   "change": "World types are the adapter's options."
+   "hash": "65478b569579",
+   "role": "Morpheas's \"Plants\" entry: one species built as the game builds it, with its properties.",
+   "how": "Seeds an RNG from the build's seed and calls the source's `_species` with the design, a stand-in land colour, the world type and the properties (AssetProps.values), then draws it with `_plant`.",
+   "why": "Calling through the source script means live edits to CosmosFlora show at once; with no property moved it is the game's plant.",
+   "change": "`FLORA_LOOK` stands in for a planet's palette."
   },
   "func _flora_lods": {
-   "hash": "1f9edf1b43a8",
-   "role": "Builds a plant's chain of LOD levels, to watch it simplify as you zoom out.",
-   "how": "Makes the species with the game's CosmosFlora, then reruns the edited FloraLods `chain` on it.",
-   "why": "The edited file here is flora_lods.gd, so only `chain` comes from your copy.",
-   "change": "Grasses and flowers have no chain and return an error."
+   "hash": "1a19444e06b7",
+   "role": "Morpheas's \"Plants' levels of detail\" entry: a species' chain rebuilt with the chain's properties.",
+   "how": "Builds the species with CosmosFlora (its entities kept: the parts), refuses grasses and flowers (no chain), then rebuilds the chain with the source's `chain` and its properties before drawing it.",
+   "why": "Rebuilding through the source lets you edit FloraLods live and see the levels change.",
+   "change": "The species itself comes from CosmosFlora, not the edited file."
   },
   "func _plant": {
-   "hash": "442c59edea63",
-   "role": "Draws a plant as the planet does: each LOD level as a one-plant MultiMesh, or its one mesh.",
-   "how": "Puts the plant's height and a huge reach in the custom data, so the leaf shader picks the level by distance.",
-   "why": "The preview's levels switch exactly like the game's.",
-   "change": "Materials are CustomAssets' \"flora:leaf\" / \"flora:plain\"."
+   "hash": "6d291baf5610",
+   "role": "Draws a species as the planet does - its chain of levels, or its one mesh - cut into its parts: each stem, limb and clump of leaves its own, joined where it grows.",
+   "how": "Names each of the species' entities (\"trunk\", \"branches#3\", \"foliage#12\"; the chain's entry: \"wood#trunk\", \"wood#3\", \"foliage#12\"), cuts every level by its vertices' entities (a plant without them: its wood and its leaves) with `split_by_vertex`, joins each part's pieces from all levels into one surface (each vertex keeps the levels it draws at in its colour's alpha), and joins each entity to its parent where it grows from.",
+   "why": "The level meshes share a vertex format and a material, so one surface a part draws as the levels did; nothing is doubled, so the plant is the game's to the millimetre.",
+   "change": "The custom data (size, a huge reach) is what the flora shader reads per instance."
   },
   "func _fauna": {
-   "hash": "2a676fe472d9",
-   "role": "Builds an animal as the game does: a CosmosCreature from the kit's parts.",
-   "how": "Gets the species from the edited CosmosFauna and sets up a creature with no planet; returns it as a node with speed, idle and alarm inputs.",
-   "why": "Creatures move by their own code; MorpheasAnim drives those inputs.",
-   "change": "Input ranges come from the species' run speed."
+   "hash": "73c721a044b6",
+   "role": "An animal species built as the game builds it (CosmosCreature), shaped by its properties (CosmosFauna.shaped: its own and its parts'), with its parts' joints and its gait's inputs.",
+   "how": "shaped() then setup(); the joints from the body's asset_joints meta; the animation inputs for the preview.",
+   "why": "The preview is the game's moving animal; the parts are tagged on its meshes.",
+   "change": "Rigged models (the fox, the mammoth) aren't in parts: they have entries of their own."
   },
   "func _beast_params": {
    "hash": "d2a5f78cec41",
@@ -168,11 +168,11 @@
    "change": "If `CosmosFauna.SPECIES` entries change shape, fix the indices."
   },
   "func _beast": {
-   "hash": "50e40dd7370d",
-   "role": "Builds an animal with a model of its own, and how the preview moves it: a skeleton with its Rig, or shader inputs.",
-   "how": "Takes the edited script's mesh with its materials; if it has BONES, skeleton, skin and rig, builds them and steps the rig up to the preview's time on the worker; the dragonfly and aeromanta get shader knobs instead.",
-   "why": "Stepping on the worker means an edit to `Rig.step` resumes where it was, and a breakpoint stops the build, not the preview.",
-   "change": "Each species' act list is the dictionary in the middle. Formats keep custom channels and 8 bone weights; widen `keep` if the mesh uses more."
+   "hash": "6021b3724b00",
+   "role": "An animal with a model of its own in Morpheas: its mesh (in its parts, with its properties, when it has build_parts) and its motion.",
+   "how": "build_parts(values): each part's arrays through an ArrayMesh (stored as the game's), tagged with its part and material, with the joints; else mesh()'s surfaces. A skeleton and a warmed-up Rig for the rigged ones, shader inputs for the others.",
+   "why": "The parts stay skinned to the same skeleton, so the rig moves them; the game's own mesh is untouched.",
+   "change": "A new animal with parts needs build_parts and PROPS/PARTS in its script; nothing here."
   },
   "func _has_fn": {
    "hash": "8b9c326ca04c",
@@ -196,18 +196,18 @@
    "change": "Clips are played by MorpheasAnim (kind \"clips\")."
   },
   "func _rock": {
-   "hash": "4035db80cb40",
-   "role": "Builds an asteroid in a mineral's tone.",
-   "how": "Calls the edited CosmosRocks `_rock_mesh` and makes its shader material, with the shared noise, on the main thread.",
-   "why": "Calling through `s` means the preview shows your edited copy of the code, not the class the game loaded.",
-   "change": "Tones come from the script's `TONES`."
+   "hash": "bda2c33c6e1f",
+   "role": "Morpheas's \"Asteroids\" entry: one rock with its properties, in its field's tone, at a chosen size - its one part, its body.",
+   "how": "Builds the mesh with the source's `_rock_mesh` and the properties (AssetProps.values), picks the tone for the field kind, and gives it a material callable that sets the rock shader's noise and tone.",
+   "why": "The material is made on the main thread (the callable); the mesh can be built on a worker.",
+   "change": "The custom colour is the rock's per-instance data in the field's multimesh."
   },
   "func _custom": {
-   "hash": "6ff3ca2842ce",
-   "role": "Builds one of your own assets.",
-   "how": "CustomAssets.make with the seed and params, naming the surfaces.",
+   "hash": "3162f28b4460",
+   "role": "Builds one of your own assets (in its parts when its script has PARTS).",
+   "how": "CustomAssets.make with the seed and params (`_split` set when it has parts), naming the surfaces by part, passing its joints on.",
    "why": "Your assets go through the same pipeline as the game's.",
-   "change": "The asset script's contract is CustomAssets'."
+   "change": "The asset script's contract is CustomAssets'; a script with PARTS reads `_split`."
   },
   "func material": {
    "hash": "5beb99bc8039",
@@ -248,6 +248,41 @@
    "how": "Works out each array's components per vertex from its length, and copies them in order.",
    "why": "Keeps normals, UVs, colours, custom data and bones together with their vertices.",
    "change": "Arrays whose length isn't a whole multiple of the vertex count would come out wrong."
+  },
+  "func design_parts": {
+   "role": "A ship's design built in its parts as one surface a part, its moving parts with them (at rest or landed) or its body alone.",
+   "how": "Starts from the design's split arrays, adds each moving part's arrays posed by ShipKit.frames to its owner part, and joins each part's list into one surface tagged with its id.",
+   "why": "Your ship, its insides' ghost and the traders' ghosts share the grouping.",
+   "change": "Body alone (`moving` false) is the design's core: no legs' doors or radar dish.",
+   "hash": "ce761e9da98b"
+  },
+  "func _plant_parts": {
+   "role": "The PARTS a plant's parts are labelled from: CosmosFlora's, or FloraLods's for the chain's entry.",
+   "how": "Returns the class's constant.",
+   "why": "The two entries name their parts differently (a limb is \"branches#3\" or \"wood#3\").",
+   "change": "Nothing to change.",
+   "hash": "96d8ca543f17"
+  },
+  "func _joined_indexed": {
+   "role": "Joins indexed triangle arrays into one.",
+   "how": "Appends every array the first one has and offsets each list's indices by the vertices before it (a list without indices: its vertices in order).",
+   "why": "A part's pieces from every level drawn as one surface.",
+   "change": "Arrays the first list lacks are dropped: keep the lists alike.",
+   "hash": "da4037ae82b1"
+  },
+  "func split_by_vertex": {
+   "role": "Cuts indexed triangle arrays into pieces by their vertices: each piece its own vertices, re-indexed, and its triangles.",
+   "how": "Gives each kept vertex its index in its piece, sends each triangle to its first vertex's piece, and copies every vertex array (CUSTOM0's four floats a vertex too) for each piece's vertices.",
+   "why": "The generated assets are cut into their parts without doubling or losing a vertex, so the parts are the asset exactly.",
+   "change": "Cut only where no triangle crosses two pieces (separate tubes, clumps, lumps).",
+   "hash": "c95f26b6fc0c"
+  },
+  "func station_node": {
+   "role": "A station as Morpheas builds it: the edited CosmosStation off the tree, laid out from a made-up record with its properties' values, in parts.",
+   "how": "Instantiates the script and calls `setup` with an id from the seed, the empire, `props` (AssetProps.values) and `split` true, then clears its turn.",
+   "why": "The station entry and the hangar entry both need the very same station: the port inside is fitted to the platform the station's properties make, and the station is shown round the port.",
+   "change": "The record needs \"id\", \"name\", \"empire\"; add fields here if `setup` starts reading more. Zero turn keeps the parts' joints in the preview's frame.",
+   "hash": "1c98265a3ec9"
   }
  }
 }

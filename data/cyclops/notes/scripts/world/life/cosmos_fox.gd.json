@@ -49,11 +49,11 @@
    "change": "If bones ever get rest rotations, the bind transforms must include them."
   },
   "func material": {
-   "hash": "4f24c77a39b7",
-   "role": "A coat material in two colours (the fur and the pale parts).",
-   "how": "A ShaderMaterial on fox.gdshader with `c1`, `c2` and the shared noise texture.",
-   "why": "Per species colours without a new mesh.",
-   "change": "New coat parameters go in fox.gdshader and here. CosmosWarm makes one at the title to compile the shader."
+   "hash": "14055c74a5ed",
+   "role": "A fox's material in its species' two colours.",
+   "how": "A ShaderMaterial with `c1`, `c2` and the game's noise; `_vals` (its properties) unused - its looks are in the mesh.",
+   "why": "Each fox can tint its own while sharing the mesh.",
+   "change": "New shader parameters go here; CosmosWarm draws it once to compile."
   },
   "func skeleton": {
    "hash": "9fb6162b82e8",
@@ -84,11 +84,11 @@
    "change": "Trivial."
   },
   "class Builder": {
-   "hash": "dd8dff945859",
-   "role": "Builds the fox's body on a worker, counting its parts.",
-   "how": "Fills one FoxPart through the part functions below.",
-   "why": "One part means one surface and one draw call.",
-   "change": "The counters exist for tests/test_fox.gd."
+   "hash": "74f7e6335f17",
+   "role": "Builds the fox's mesh from its parts, with counts; its properties in `pv`.",
+   "how": "`run` calls each part maker; `jl` the joints `_part` adds; `hoff` how far the neck moved the head.",
+   "why": "Runs on a worker: plain data only.",
+   "change": "Add a part by a method that starts with `_part`, called from `run`."
   },
   "Builder.func run": {
    "hash": "733884f7c5fa",
@@ -105,18 +105,18 @@
    "change": "Trivial."
   },
   "Builder.func loft": {
-   "hash": "4be643e29981",
-   "role": "A tube through points with elliptical cross-sections, each ring bound to bones and coloured by a callback.",
-   "how": "Carries an up vector along the curve to orient each ring, adds rings with UVs (round, along in metres), joins them with triangles and caps the ends with fans.",
-   "why": "Every body part is one of these, so the whole fox is one connected style of mesh with fur UVs the shader can use.",
-   "change": "`sides` sets roundness and cost. The colour callback gets (ring, outward dir, position, along 0..1) - use those for markings."
+   "hash": "8c587fc83b42",
+   "role": "A tube through points with elliptical rings, skinned to bones, coloured per vertex.",
+   "how": "Frames carried along the path; each vertex gets its colour (through `_coat`), UV and bone pair; quads between rings, fans to close the ends.",
+   "why": "One routine for every part keeps the mesh consistent.",
+   "change": "Keep vertices in rest pose: the rig moves them."
   },
   "Builder.func blob": {
-   "hash": "94999e2dbb7c",
-   "role": "An ellipsoid bound to one bone: skull, cheeks, nose, eyes.",
-   "how": "A loft whose rings follow a half circle along `axis`.",
-   "why": "Reuses `loft`, so blobs share the fur UVs and binding.",
-   "change": "`rings`/`sides` are the cost knobs."
+   "hash": "ed3f54c2e33b",
+   "role": "An ellipsoid of rings round `at`: the fox's small round pieces (eyes, nose, ruffs).",
+   "how": "Rings from pole to pole along `axis`, each an ellipse of the radii; `taper` (a back and a front scale) narrows one half.",
+   "why": "One helper for every rounded piece, the same vertex order as the game's when `taper` is empty.",
+   "change": "Pass `taper` to make a piece egg-shaped."
   },
   "Builder.func coat": {
    "hash": "25c372547c13",
@@ -126,32 +126,32 @@
    "change": "Change with the shader."
   },
   "Builder.func _torso": {
-   "hash": "a01a3792bbb1",
-   "role": "The body from rump to chest: deep chest, tucked waist, white belly and chest.",
-   "how": "A loft through ten fixed points, blended from pelvis to chest bone along z.",
-   "why": "The blend lets the spine flex in the gallop.",
-   "change": "Body shape: `zs`, `ys`, `rs`."
+   "hash": "aadfd25d2552",
+   "role": "The body part: deep chest, tucked waist, white belly and bib.",
+   "how": "Ten sections from rump to chest, their places and radii shaped by its properties (length, width, depth, haunches, waist, chest, arch), weighted from pelvis to chest.",
+   "why": "Section by section, so each property shapes its own stretch.",
+   "change": "Add a section property with an identity default."
   },
   "Builder.func _neck_head": {
-   "hash": "8e249a3b7d5c",
-   "role": "Neck, skull, cheek ruffs, muzzle, nose, eyes, whiskers and ears.",
-   "how": "Lofts and blobs bound to the neck, head and ear bones, each with its own colour rule (white throat and chin, black nose and ear backs, eye depth in alpha).",
-   "why": "The head carries the fox's character; ears on their own bones can flick.",
-   "change": "Eyes' alpha runs 0..1 toward the pupil - the shader draws the slit from it. Whiskers are very thin tubes; keep their sides low."
+   "hash": "9ee6173905d3",
+   "role": "The neck and head part, then the ruffs (ruffs#L, ruffs#R) at the cheeks.",
+   "how": "The neck and skull swept from their properties (rings, sides, lift, arch, tilt, cheek white); then per side `_part` and a blob for the ruff, its size, place, angle and coat colours from the ruffs' rows.",
+   "why": "The ruffs are separate objects the user picks; at the defaults the same points as the game's.",
+   "change": "Shape the head with its rows, the ruffs with theirs."
   },
   "Builder.func _legs": {
-   "hash": "8bbca2ccc087",
-   "role": "The four legs, black-stockinged below.",
-   "how": "Each leg a loft through its four bones' positions, from the body to the toe, rings blended between neighbouring bones.",
-   "why": "Building through the bone positions keeps knees and hocks where the rig bends them.",
-   "change": "Radii lists shape the legs; the stocking height is the `0.4 .. 0.28` smoothstep."
+   "hash": "df5f285cf87e",
+   "role": "Four slender legs, each a part of its own, black stockings below.",
+   "how": "Per leg a loft through its bones' rest points (stance, spacing, knees, hocks, paws from its properties), weighted along its four bones.",
+   "why": "The rig swings the bones; the stockings are colour.",
+   "change": "Leg joints come from `BONES`."
   },
   "Builder.func _tail": {
-   "hash": "b816e265dc39",
-   "role": "The big bushy tail with a white tip.",
-   "how": "Sixteen rings along the four tail bones, the radius swelling then tapering, blended between bones.",
-   "why": "Four bones let it sway and stream in a curve.",
-   "change": "Bushiness: the `r` formula; tip colour: the `0.8 .. 0.86` smoothstep."
+   "hash": "3609d6aee272",
+   "role": "The bushy brush with its white tip.",
+   "how": "Rings along the four tail bones (length, bush, carriage from its properties), weighted between neighbours.",
+   "why": "The rig sways it bone by bone.",
+   "change": "Shape it with the brush's rows."
   },
   "class Rig": {
    "hash": "67e9f5e313f3",
@@ -208,6 +208,81 @@
    "how": "Leg phase offsets per gait (lateral walk, diagonal trot, rotary gallop); adds sit and pounce poses on top; keeps the head level against the body's pitch; lays ears back when alarmed; tail sways at rest and streams when running.",
    "why": "Layering gaits, acts and leap on one set of bones gives smooth transitions between all of them.",
    "change": "Phase offsets are the `offs` table; the leap's fixed limb angles are in the `leap_pose` branches."
+  },
+  "const PROPS": {
+   "role": "The fox's properties: PROPS (its coat's white and black) and PARTS - the body, the head, each ruff, each eye, the muzzle, its nose, each side's whiskers, the ears, the legs and the brush, every kind with its own sliders.",
+   "change": "Each row's default is the game's fox: a new property needs a default that changes nothing, and code in the Builder that reads it. A kind with several pieces lists their names as the row's fifth element.",
+   "hash": "7a1d86e07ee2"
+  },
+  "func build_parts": {
+   "role": "Morpheas's build of the fox: its properties applied, cut into its parts.",
+   "how": "A Builder with `pv` = the values, run on the calling worker; its mesh cut by its marks (Part.split) into each part's arrays, with the joints.",
+   "why": "The game keeps its one shared mesh (mesh()); Morpheas needs the parts separately, shaped by its sliders, still skinned to the same bones.",
+   "change": "New parts appear by themselves once the builder marks them with `_part`.",
+   "hash": "4350194adb7c"
+  },
+  "Builder.func pf": {
+   "role": "A property of the build: its value from `pv`, or `d` (the game's own) when not set.",
+   "how": "`pv` is AssetProps.values from Morpheas; the game builds with `pv` empty, so every property reads its default.",
+   "why": "The values travel with the build (a worker each): no shared state, the game's asset untouched.",
+   "change": "Read a new property with it, its default the number the code had; add its row to PARTS or PROPS.",
+   "hash": "ef9bf335284b"
+  },
+  "Builder.func pn": {
+   "role": "A whole-number property of the build (counts, points round a ring).",
+   "how": "As `pf`, as an int.",
+   "why": "Counts must be whole for the loops that use them.",
+   "change": "Use it for ring and point counts; their rows in PARTS take int defaults.",
+   "hash": "005553f28f1c"
+  },
+  "Builder.func joints": {
+   "role": "Where the parts meet: the build's joints for AssetParts.",
+   "how": "The list `_part` filled as the parts were made: [parent, child, at, the way out, up].",
+   "why": "Morpheas's shared shaping and snapping work about these points.",
+   "change": "Each new part gets its joint through `_part`.",
+   "hash": "ebbecf85d863"
+  },
+  "Builder.func _part": {
+   "role": "Starts a part: what's made from here on is part `id`'s, and where it meets its parent.",
+   "how": "Marks the mesh (Part.use) and adds a joint unless it's the root.",
+   "why": "One mesh for the game; Morpheas cuts it into these parts (Part.split).",
+   "change": "Call it before a part's geometry; a separate piece (one ear, one leg) gets an id `<kind>#<name>`.",
+   "hash": "5e61265a7aa1"
+  },
+  "Builder.func about": {
+   "role": "Points moved `k` times as far from `o`: a length property.",
+   "how": "The same array back when `k` is 1 (exactly the game's points), else each scaled about `o`.",
+   "why": "Scaling about a part's root keeps it attached where it starts.",
+   "change": "Use it for lengths along a chain of points.",
+   "hash": "8c84303a3164"
+  },
+  "Builder.func scaled": {
+   "role": "Radii scaled: by `k0`, or tapered from `k0` at the first to `k1` at the last.",
+   "how": "The same array back at 1, else each radius times a lerp along the list.",
+   "why": "Thickness and taper properties without touching the game's numbers when unmoved.",
+   "change": "Use it for any list of ring radii.",
+   "hash": "7e675c78e02b"
+  },
+  "Builder.func _coat": {
+   "role": "A coat colour as the whole-asset properties have it: more or less white and black.",
+   "how": "The eyes (b) and the nose (a 0.5) as they are; the coat's r and g scaled when moved.",
+   "why": "The shader reads those channels as white and black fur.",
+   "change": "Add a whole-coat property here.",
+   "hash": "41ba5d51e147"
+  },
+  "Builder.func _muzzle": {
+   "role": "The muzzle part, then its nose, the eyes (eyes#L, eyes#R) and the whiskers (whiskers#L, whiskers#R), each a part of its own.",
+   "how": "The muzzle swept forward (root, bridge, middle, lift, tip from its properties); then `_part` and the geometry for the nose, each eye (size, place, slant, pupil, amber) and each side's whiskers (count, fan, length, droop, curve).",
+   "why": "Each eye, the nose and each side's whiskers are separate objects; a side's whiskers are one run, like a railing's balusters.",
+   "change": "Shape each with its kind's rows; keep `_part` before each piece.",
+   "hash": "44460d1630ba"
+  },
+  "Builder.func _ears": {
+   "role": "Two upright ears, each a part of its own: black backs and tips, pale insides.",
+   "how": "Per side a flat loft from base to tip (height, spread, lean, spacing, widths, cup from its properties) on its ear bone.",
+   "why": "Each ear on its own bone so the rig flicks them.",
+   "change": "Shape them with the ear rows.",
+   "hash": "6d7898266805"
   }
  }
 }

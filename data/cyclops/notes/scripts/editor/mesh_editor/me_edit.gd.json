@@ -273,11 +273,11 @@
    "change": "Called on every mouse move: keep it free of allocations over the whole mesh. Speeds of rotate/scale come from screen distances to the pivot."
   },
   "func confirm_transform": {
-   "hash": "05adf1246120",
+   "hash": "b690a9331e84",
    "role": "Click / Enter: keeps the transform as one undo step.",
-   "how": "Object mode pushes before/after node transforms. Edit mode recalculates normals of the moved vertices, lets `mesh_ops` weld points moved onto others (Auto merge) and records an undo step named by the kind.",
-   "why": "Splitting 'move' and 'keep' gives live preview with a clean single undo.",
-   "change": "A tool can name its step via `xf.name`; normals are only recalculated for touched vertices, so keep `verts` right."
+   "how": "Object mode first lets the host snap what moved (Morpheas: `snap_after_move` puts a part dropped near a socket of its kind onto it), then pushes before/after node transforms if anything changed. Edit mode recalculates normals of the moved vertices, lets `mesh_ops` weld points moved onto others (Auto merge) and records an undo step named by the kind.",
+   "why": "Splitting 'move' and 'keep' gives live preview with a clean single undo; reading the transforms after the snap makes the snap part of that same step.",
+   "change": "A tool can name its step via `xf.name`; normals are only recalculated for touched vertices, so keep `verts` right. The host hook is optional (`has_method`)."
   },
   "func xf_nodes": {
    "hash": "9163fe8028d0",
@@ -287,11 +287,11 @@
    "change": "Groups come from curve_tools (`group_of`, `group_parts`)."
   },
   "func _set_xfs": {
-   "hash": "b566d69f502a",
-   "role": "Sets each moving node to the transform applied to its start.",
-   "how": "For each node: `t * original`.",
-   "why": "Applying to originals keeps the drag exact.",
-   "change": "Skips freed nodes."
+   "hash": "10b399b766a1",
+   "role": "Sets each moving node to the transform applied to its start - and lets the host snap them as they move.",
+   "how": "For each node: `t * original`; then, hosted in Morpheas, `snap_while_moving` with the nodes.",
+   "why": "Applying to originals keeps the drag exact; snapping during the move shows where a part will land before it is let go.",
+   "change": "Skips freed nodes. Called every mouse move during a transform, so the host's snap must stay cheap."
   },
   "func _put_xfs": {
    "hash": "faa98c3eca01",

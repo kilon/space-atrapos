@@ -887,3 +887,36 @@ func test_knife_cut_ending_inside_a_face_stays_in_the_mesh() -> void:
 		await tree.process_frame
 	on_mesh.call("remeshed")
 	await _done(ed)
+
+
+## The right-click menu in Object mode, an ECurve object or a mesh object selected: what's done to whole solids
+## (Delete, Duplicate...) - not Edit mode's merging, knife or symmetry; nothing selected: drawing and adding.
+func test_object_menu_context() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ed.new_model(true)
+	var ec: MeshInstance3D = ed.add_primitive("box")
+	await _convert_and_wait(ct, ec)
+	var me: MeshInstance3D = ed.add_primitive("sphere")
+	me.set_meta("mesh_object", true)
+	me.position = Vector3(3, 0, 0)
+	var edit_only := ["Merge", "Merge by distance", "Merge edges", "Knife", "Symmetry X", "Extrude"]
+	for p: MeshInstance3D in [ec, me]:
+		ed.select_part(p)
+		if p == ec:
+			ct.solid_chosen(p)
+		var m: PopupPanel = ed.menu(Vector2(-100, -100))
+		var names: Array = m.find_children("Menu_*", "Button", true, false).map(func(b): return str(b.name).trim_prefix("Menu_"))
+		var what := "an ECurve object" if p == ec else "a mesh object"
+		for want in ["Delete solid", "Duplicate solid", "Move"]:
+			check(want.validate_node_name() in names, "%s selected: %s in the menu" % [what, want])
+		for no in edit_only:
+			check(not names.any(func(n): return n.begins_with(no.validate_node_name())), "%s selected: no %s (Edit mode's)" % [what, no])
+		m.hide()
+	ed.select_part(null)
+	ct.solid_chosen(null)
+	var m0: PopupPanel = ed.menu(Vector2(-100, -100))
+	var none: Array = m0.find_children("Menu_*", "Button", true, false).map(func(b): return str(b.name).trim_prefix("Menu_"))
+	check("Line" in none and not "Delete solid".validate_node_name() in none and not none.any(func(n): return n.begins_with("Merge")), "nothing selected: drawing, no Delete, no merging")
+	m0.hide()
+	await _done(ed)

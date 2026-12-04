@@ -215,10 +215,10 @@
    "change": "With no pose callables it costs almost nothing."
   },
   "func warm": {
-   "hash": "ee55da734aff",
-   "role": "Loads every character model, builds its materials and draws it once unseen, on the loading screen.",
-   "how": "For each art/*_3d folder: an override is built and pre-merged on a worker; otherwise the .glb is loaded threaded (directly when headless); then it claims a cell, draws four frames, releases.",
-   "why": "Loading and shader compiling cost long frames; doing it under the veil means characters never hitch the game.",
+   "hash": "8cfdd85abf43",
+   "role": "Loads every character model, builds its materials and draws it once unseen, and merges its armed variants, on the loading screen.",
+   "how": "For each art/*_3d folder: an override is built and pre-merged on a worker; otherwise the .glb is loaded threaded (directly when headless); then it claims a cell, draws four frames, releases; then CosmosModels.warm_variants merges its weapon variants on a worker.",
+   "why": "Loading, shader compiling and merging cost long frames; doing it under the veil means characters never hitch the game.",
    "change": "Awaited by ProcArt at start-up. A new model folder is picked up automatically; keep its work off the main thread."
   }
  }

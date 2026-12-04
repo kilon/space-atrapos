@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const SIGHT": {
-   "hash": "5d0dc31ccf22",
-   "role": "Its combat tuning and identity: how far it notices you (m), how long an attack charges and the pause between them (s), the orbs' speed (m/s), the shader, and every monster kind's id.",
-   "change": "`KINDS` order matters: CosmosLair picks a lair's monster by seed modulo its size, so reordering changes which monster existing signals hold. Each id needs a `Body._<id>`."
+   "hash": "efede9e45b12",
+   "role": "Its combat tuning and identity - how far it notices you (m), how long an attack charges and the pause between them (s), the orbs' speed (m/s), the shader, every monster kind's id - and what Morpheas lets you change about a monster: PROPS (the whole beast: length, bulk, smoothness, stretch, its skin's colours, its pose) and PARTS (the body, head, jaw, eyes, fins and limbs, tail, each with its own properties in categories).",
+   "change": "`KINDS` order matters: CosmosLair picks a lair's monster by seed modulo its size. Each id needs a `Body._<id>`. Every property's default must leave the kind as the game builds it, and every key must be unique across PROPS and PARTS; Body.kv reads them by key, so rename a key in both places. tools/asset_props_check.gd checks each one changes the default cetus."
   },
   "var kind": {
    "hash": "aeb1d8927581",
@@ -107,25 +107,25 @@
    "change": "Trivial."
   },
   "class Body": {
-   "hash": "1ae564026147",
-   "role": "The monster body kit: builds one mesh from tubes, balls, cones, fins, heads, crowns and bands, each vertex carrying its sway.",
-   "how": "Appends to plain arrays; `sway` and `glow` set what the next parts carry in CUSTOM0 (phase, amplitude, glow, group).",
-   "why": "The shader animates from that data, so the whole creature moves with no bones and no per-frame CPU work.",
-   "change": "Set `_sway(...)` before each limb; reset to group 0 for still parts. Colour alpha is 1 - metallic (gold uses 0)."
+   "hash": "71f9a2635869",
+   "role": "The body kit: builds one monster's mesh on a worker - vertices, normals, colours, sway data, indices, hit spheres - and, in Morpheas, which part each vertex belongs to and where the parts meet.",
+   "how": "Kit functions (tube, ball, cone, fin, eyes, head, crown, bands) append to shared arrays; `_v` writes each vertex with the current sway and glow and, when building in parts, tags it with the current entity (`part`). The properties live in `props` (empty in the game: every kv() is its default).",
+   "why": "One mesh per monster keeps a 400 m creature one draw; the same code serves Morpheas's parts without a second builder, so what you edit is what the game draws.",
+   "change": "New state for a build goes here as a var (no statics: builds run on workers side by side). Morpheas-only work must stay behind `split` or a moved property so the game's mesh is unchanged."
   },
   "Body.func make": {
    "hash": "356cdd6476cc",
-   "role": "Builds a monster's mesh and hit spheres (on a worker).",
-   "how": "Calls `_<kind>` by name, packs the arrays with CUSTOM0 as RGBA floats, and queues its LODs (morphing).",
-   "why": "Called from `setup`'s job; returns plain data so the main thread only adds a node.",
-   "change": "The kind name must match a `_<kind>` function exactly."
+   "role": "The game's entry: builds kind `kind` at length `L` and returns its mesh (with its levels of detail) and hit spheres.",
+   "how": "Calls the kind's function, packs the arrays into one ArrayMesh with a float CUSTOM0, and hands it to LodKit for levels of detail.",
+   "why": "One surface, one material - and no properties: the monster exactly as its kind makes it.",
+   "change": "Leave properties out of here: Morpheas builds through build_parts."
   },
   "Body.func _v": {
-   "hash": "5a3c0d473f58",
-   "role": "Adds a vertex with the current sway and glow.",
-   "how": "The amplitude grows from root to tip by `pow(t, 1.4)`; the phase shifts along the limb.",
-   "why": "The phase shift turns a sine into a travelling wave along tails and tentacles.",
-   "change": "Trivial."
+   "hash": "6828ea92adf2",
+   "role": "Appends one vertex: position, normal, colour, sway (phase, amplitude, glow, group) - posed, tinted and tagged with its part when Morpheas's properties ask.",
+   "how": "Pose and tint only when they moved (build_parts notes it); the tint skips glowing vertices, which the accent colours. The sway amplitude grows from the root amplitude to the tip's by t^1.4 along a limb.",
+   "why": "Every vertex goes through here, so whole-beast properties are one place.",
+   "change": "Add per-vertex data here and to `make`'s arrays and by_part together."
   },
   "Body.func _tri": {
    "hash": "aff87b598d03",
@@ -135,9 +135,9 @@
    "change": "Trivial."
   },
   "Body.func tube": {
-   "hash": "95be7ea9055d",
-   "role": "The main part: a tube lofted along points with radii, capped at both ends, optionally recording hit spheres.",
-   "how": "Smooths curves of 4+ points with a Catmull-Rom spline (three rings a span), carries a normal along the curve for steady rings, squashes them by `flat`, and adds a pointed tip and a root cap.",
+   "hash": "24011f8ec5be",
+   "role": "The main part: a tube lofted along points with radii, capped at both ends, optionally recording hit spheres - and shaped by the whole beast's bulk and smoothness and the current part's own loft.",
+   "how": "Smooths curves of 4+ points with a Catmull-Rom spline (`smoothness` rings a span, 3 in the game), carries a normal along the curve for steady rings, squashes them by `flat`, sags the belly and draws up a ridge when the body asks, and adds a pointed tip and a root cap.",
    "why": "Bodies, necks, legs, tentacles and horns are all tubes, so one function gives smooth limbs everywhere.",
    "change": "`seg` 8+ is raised by half for roundness - watch triangle counts. `hit` spheres are added every 2nd (or 5th, if smoothed) ring with radius over 4 m."
   },
@@ -156,11 +156,11 @@
    "change": "Trivial."
   },
   "Body.func ball": {
-   "hash": "684969693f96",
-   "role": "A sphere, as a short tube.",
-   "how": "Seven rings on a half circle.",
-   "why": "Reuses `tube`, so balls sway like the rest.",
-   "change": "Trivial."
+   "hash": "82f1ec2377ef",
+   "role": "A ball - a short tube of seven rings - along z, or along `ax` (its axis and length: an eye drawn out or tilted).",
+   "how": "Rings at even angles round a half circle, radii from the sine.",
+   "why": "Eyes, heads, knobs, clubs: all tubes, all one mesh.",
+   "change": "`ax` zero keeps the game's ball exactly."
   },
   "Body.func cone": {
    "hash": "e388f7a269c2",
@@ -170,39 +170,39 @@
    "change": "Trivial."
   },
   "Body.func fin": {
-   "hash": "1d66621f5c59",
-   "role": "A thin two-sided blade from a root edge to a tip.",
-   "how": "Two triangles offset either side of the blade's plane.",
-   "why": "Fins and flukes need to be flat and cheap.",
-   "change": "Give fins group 2 (`_sway`) to make them beat."
+   "hash": "354ea1db73b3",
+   "role": "A fin or a fluke: a thin blade from its root out to its tip, shaped by its part's own properties (reach, sweep, root, thickness, tilt, outline, shade, spines) and joined to the body along the blade. Each spine along its edge is its own part (<fin>ray<n>).",
+   "how": "Picks the fins' or the flukes' keys by the current part, moves the tip only when a property moved (so the game's tip is exact), draws the blade, then a broad or hooked second blade and spines along the leading edge if asked.",
+   "why": "The same blade serves dorsal fins, side fins and flukes; their properties differ by part.",
+   "change": "A blade has no middle vertices: its joint runs along it so the shared warps reach its chord's far end."
   },
   "Body.func eyes": {
-   "hash": "d34f557e7a77",
-   "role": "A pair of glowing eyes.",
-   "how": "Two small balls with glow 2.5, then the previous glow restored.",
-   "why": "The glow channel makes them emissive in the shader.",
-   "change": "Trivial."
+   "hash": "7c63e9c9975b",
+   "role": "Eyes: glowing balls either side of `at`, each its own part (eyes#L, eyes#R, eyes#L2...), shaped by the eyes' own properties - size, spacing, height, bulge, pairs, length and tilt, lids, pupils, rings, sockets, stalks.",
+   "how": "Works out the eyes' side, up and forward from `side`, then for each pair and each side builds the ball and its surrounds and joins it to the head (or the body) where it sits.",
+   "why": "Every kind's eyes come through here, so their properties work on every monster.",
+   "change": "Surrounds are built with no glow; only the eye itself shines."
   },
   "Body.func head": {
-   "hash": "cc5445f83ef6",
-   "role": "A head: skull tapering to a snout, optional jaw with teeth, eyes, optional horns.",
-   "how": "Built in a frame from `dir`; teeth are cones along the jaw; horns curve back from the skull.",
-   "why": "Shared by Cetus, the Hydra, Cerberus, the Chimera and the Minotaur.",
-   "change": "`size`, `snout` and `horns` are the knobs. The skull records hit spheres."
+   "hash": "32bcb5be6b3e",
+   "role": "A head along `dir` from `at` - its own part (head, or head#N on a many-headed beast) - a skull tapering to the snout, a lower jaw with teeth (the jaw part), eyes, horns, and what the head's and jaw's properties add: a brow, cheeks, nostrils, a crest, frills, tusks, lower teeth, fangs, a chin. Each tooth, lower tooth, fang, horn, crest spike, frill spike and tusk is its own part on the jaw or the head (_piece).",
+   "how": "Joins the head to whatever part was being built (the body, a neck, a tail), lofts the skull and jaw with their own properties, places teeth by count, spacing and spread, then the eyes and the horns, then the extras - each only when moved.",
+   "why": "One head function gives every monster's heads the same properties.",
+   "change": "The game's order of tubes is kept (skull, jaw, teeth, eyes, horns) - extras go after."
   },
   "Body.func crown": {
-   "hash": "de6981af7c32",
-   "role": "A gold band with spikes.",
-   "how": "A ring tube and eight cones, gold (fully metallic).",
+   "hash": "13942ee341c6",
+   "role": "A gold band with spikes. The crown is its own part on the head it sits on.",
+   "how": "A gold ring tube and eight spike cones round its axis, as one piece (_piece: <head>crown).",
    "why": "Marks the royal monsters: Skylla, Cerberus, Echidna, the Minotaur.",
    "change": "Trivial."
   },
   "Body.func bands": {
-   "hash": "3a5c5dbb17d7",
-   "role": "Armour rings around a body tube at intervals.",
-   "how": "A short, slightly wider tube every `every` points.",
-   "why": "Plating without changing the body tube.",
-   "change": "The band colour's alpha sets its metalness."
+   "hash": "324b236caa91",
+   "role": "Armour bands round a body tube - rings at intervals along it - spaced, widened, raised and shaded by the body's own properties. Each band is its own part on the body (body#band<n>).",
+   "how": "A short tube from each chosen spine point a fraction of the way to the next.",
+   "why": "Plating reads at a distance without its own geometry kind.",
+   "change": "The 1.06 lift is kept exact at the default."
   },
   "Body.func _sway": {
    "hash": "0acec2c1ef72",
@@ -212,74 +212,179 @@
    "change": "Groups must match monster.gdshader."
   },
   "Body.func _void_leviathan": {
-   "hash": "a316f3e5794c",
-   "role": "The Void Leviathan: a vast plated whale-serpent with glowing veins, two pairs of fins and tentacles round its maw.",
-   "how": "An 18-point swimming body tube (group 1), bands, a glowing vein along the back, beating fins (group 2), six writhing tentacles (group 3) and eyes.",
-   "why": "Group 1 makes the whole body swim in a wave; the tentacles' phases differ so they don't move together.",
-   "change": "Proportions are fractions of `L`, its length in metres."
+   "hash": "9e62c9cc0f38",
+   "role": "Void Leviathan: a whale-serpent with a plated, veined body, two pairs of fins, tentacles round its maw - each fin and tentacle its own part. Its glowing vein is its own part (body#vein).",
+   "how": "Curves, radii and kit calls in the kind's proportions (fractions of L); `_at` names each entity before it's built and `_joint` says where it meets its parent.",
+   "why": "Each kind is its own function so its anatomy reads top to bottom.",
+   "change": "Keep the game's order of kit calls - property extras after - so its mesh is unchanged; name every new separate piece with _at."
   },
   "Body.func _cetus": {
-   "hash": "4f47b2c11203",
-   "role": "Cetus: an armoured whale-serpent with a row of dorsal fins, a tail fluke and a jawed head.",
-   "how": "A 24-point swimming body with bands, fins whose phase follows the body wave, a fluke and `head`.",
-   "why": "Setting each fin's phase from its place on the spine keeps them riding the body's wave.",
-   "change": "Fractions of `L`."
+   "hash": "35232831ab43",
+   "role": "Cetus: an armoured whale-serpent - banded body, a row of dorsal fins (each its own part, spaced, started, ended, paired, lifted, staggered and tapered by the fins' properties), tail flukes (tail#L, tail#R: split, moved, drooping, drawn out on a stalk) and a great head with jaws.",
+   "how": "Curves, radii and kit calls in the kind's proportions (fractions of L); `_at` names each entity before it's built and `_joint` says where it meets its parent.",
+   "why": "Each kind is its own function so its anatomy reads top to bottom.",
+   "change": "Keep the game's order of kit calls - property extras after - so its mesh is unchanged; name every new separate piece with _at."
   },
   "Body.func _charybdis": {
-   "hash": "9b67af6674db",
-   "role": "Charybdis: a ring of flesh and teeth round a turning vortex, tentacles at the rim, a funnel behind.",
-   "how": "A ring tube with inward teeth, five glowing spiral arms in group 4 (spinning), a funnel body and twelve tentacles.",
-   "why": "Group 4 rotates the vortex in the shader round the z axis, so the maw must face -z centred on it.",
-   "change": "Fractions of `L`; `R` is the ring's radius."
+   "hash": "723c55917df2",
+   "role": "Charybdis: a ring of flesh (the body) with teeth pointing in (the jaw), a glowing vortex, a funnel behind and tentacles at its rim (each its own part). Each of its 36 teeth is its own part (jaw#t<n>).",
+   "how": "Curves, radii and kit calls in the kind's proportions (fractions of L); `_at` names each entity before it's built and `_joint` says where it meets its parent.",
+   "why": "Each kind is its own function so its anatomy reads top to bottom.",
+   "change": "Keep the game's order of kit calls - property extras after - so its mesh is unchanged; name every new separate piece with _at."
   },
   "Body.func _skylla": {
-   "hash": "6b50ca3ecf40",
-   "role": "Skylla: a crowned sea witch on eight great tentacles.",
-   "how": "A body ball (with its own hit sphere), eight tentacles, a torso with arms, a head with eyes, crown and hair.",
-   "why": "Its ball is added to `spheres` by hand, since balls don't record hits.",
-   "change": "Fractions of `L`."
+   "hash": "2a4fa22eeb10",
+   "role": "Skylla: a sea witch on eight great tentacles (each its own part) - torso, arms, a head with hair, eyes and a gold crown. Each lock of hair is its own part on the head.",
+   "how": "Curves, radii and kit calls in the kind's proportions (fractions of L); `_at` names each entity before it's built and `_joint` says where it meets its parent.",
+   "why": "Each kind is its own function so its anatomy reads top to bottom.",
+   "change": "Keep the game's order of kit calls - property extras after - so its mesh is unchanged; name every new separate piece with _at."
   },
   "Body.func _hydra": {
-   "hash": "eb75ae0b6459",
-   "role": "The Hydra: eight necks with serpent heads rising from a knot of coils.",
-   "how": "A coiled tube, a tail, then eight writhing necks each with a head that sways with its neck's tip.",
-   "why": "Each head's sway is set to its neck's tip phase so heads stay on their necks.",
-   "change": "Fractions of `L`; every third head is horned."
+   "hash": "988acb62d5ae",
+   "role": "The Hydra: a knot of coils (the body), a tail, and eight necks each with its serpent head - every neck and head one part (head#1...).",
+   "how": "Curves, radii and kit calls in the kind's proportions (fractions of L); `_at` names each entity before it's built and `_joint` says where it meets its parent.",
+   "why": "Each kind is its own function so its anatomy reads top to bottom.",
+   "change": "Keep the game's order of kit calls - property extras after - so its mesh is unchanged; name every new separate piece with _at."
   },
   "Body.func _beast": {
-   "hash": "8b1cb7375cbe",
-   "role": "The shared four-legged body for Cerberus and the Chimera; returns its spine, radii and tail curve.",
-   "how": "A body tube, four striding legs (group 5, diagonal pairs out of phase) with claws, and a tail curve for the caller to dress.",
-   "why": "Two monsters share one body, each adding heads and tail of its own.",
-   "change": "Leg phases make the gait; change them together."
+   "hash": "2f25950d9940",
+   "role": "A quadruped's frame (Cerberus, the Chimera): a body tube on four legs (each leg and its claws one part) and the tail's curve. Each claw is its own part on its leg.",
+   "how": "Curves, radii and kit calls in the kind's proportions (fractions of L); `_at` names each entity before it's built and `_joint` says where it meets its parent.",
+   "why": "Each kind is its own function so its anatomy reads top to bottom.",
+   "change": "Keep the game's order of kit calls - property extras after - so its mesh is unchanged; name every new separate piece with _at."
   },
   "Body.func _cerberus": {
-   "hash": "d1a6f069afcf",
-   "role": "Cerberus: the black three-headed hound, banded and crowned in gold.",
-   "how": "`_beast`, a tail, gold bands, then three necks with heads, ears and crowns.",
-   "why": "Each head's sway follows its neck.",
-   "change": "Fractions of `L`."
+   "hash": "e05082025050",
+   "role": "Cerberus: the three-headed hound in gold bands - three necks with heads (head#1..3), ears and crowns with them. Each ear and crown is its own part on its head.",
+   "how": "Curves, radii and kit calls in the kind's proportions (fractions of L); `_at` names each entity before it's built and `_joint` says where it meets its parent.",
+   "why": "Each kind is its own function so its anatomy reads top to bottom.",
+   "change": "Keep the game's order of kit calls - property extras after - so its mesh is unchanged; name every new separate piece with _at."
   },
   "Body.func _chimera": {
-   "hash": "54f7f0f0067b",
-   "role": "The Chimera: a lion with a mane, a goat's head from its back, a serpent tail with its own head.",
-   "how": "`_beast`, a lion head and spiked mane, a goat neck and horned head, and a serpent tail tube ending in a head.",
-   "why": "Three creatures on one body, each part its own sway.",
-   "change": "Fractions of `L`."
+   "hash": "7152342dbce7",
+   "role": "The Chimera: a lion in front (its head and mane one part), a goat's neck and head from its back, a serpent's tail with its own head. Each spike of the lion's mane is its own part on the lion's head.",
+   "how": "Curves, radii and kit calls in the kind's proportions (fractions of L); `_at` names each entity before it's built and `_joint` says where it meets its parent.",
+   "why": "Each kind is its own function so its anatomy reads top to bottom.",
+   "change": "Keep the game's order of kit calls - property extras after - so its mesh is unchanged; name every new separate piece with _at."
   },
   "Body.func _echidna": {
-   "hash": "02c1144f4de8",
-   "role": "Echidna: half woman, half serpent, coiled in gold-banded scales.",
-   "how": "A coiled tail rising to a torso with arms, head, eyes and crown.",
-   "why": "The coil is reversed so its thick end meets the torso.",
-   "change": "Fractions of `L`."
+   "hash": "c5ba7219cc30",
+   "role": "Echidna: a serpent coil with gold bands (the body), a woman's torso, arms (each its own part), head, eyes and crown.",
+   "how": "Curves, radii and kit calls in the kind's proportions (fractions of L); `_at` names each entity before it's built and `_joint` says where it meets its parent.",
+   "why": "Each kind is its own function so its anatomy reads top to bottom.",
+   "change": "Keep the game's order of kit calls - property extras after - so its mesh is unchanged; name every new separate piece with _at."
   },
   "Body.func _minotaur": {
-   "hash": "15f72f2ac713",
-   "role": "The Minotaur: a bull-headed giant in bronze bands, with great horns and a glowing crest.",
-   "how": "Torso, striding legs (group 5) with hooves, arms, a head, horns, a crown and a glowing ball.",
-   "why": "Its legs share the beasts' striding group.",
-   "change": "Fractions of `L`."
+   "hash": "6fa6524ba616",
+   "role": "The Minotaur: a torso in bronze bands, legs and arms (each its own part), a bull's head with great horns, a crown and a glowing crest. His hooves and great horns are each their own part.",
+   "how": "Curves, radii and kit calls in the kind's proportions (fractions of L); `_at` names each entity before it's built and `_joint` says where it meets its parent.",
+   "why": "Each kind is its own function so its anatomy reads top to bottom.",
+   "change": "Keep the game's order of kit calls - property extras after - so its mesh is unchanged; name every new separate piece with _at."
+  },
+  "Body.func build_parts": {
+   "role": "Morpheas's entry: builds kind `kind` with its property values, every vertex tagged with its part, then the extras the parts' properties add.",
+   "how": "Stores the values, length and accent, notes whether the pose or the tint moved (so _v does nothing extra otherwise), calls the kind's function and _extras, and - for a beast with one head - renames its head's parts plainly (head, jaw, eyes#L).",
+   "why": "Instances must be stable names the Parts tab and the shared shape/warp keys can address; a one-headed beast's parts read better without numbers.",
+   "change": "If a kind gains a second head, its parts keep their numbers (head#1, head#2...).",
+   "hash": "007fa24d5167"
+  },
+  "Body.func _plain": {
+   "role": "An instance id of a one-headed beast without its head's number: head#1 to head, jaw#1 to jaw, and the pieces on them too (head#1horn2 to head#horn2, jaw#1t3L to jaw#t3L, eyes#1L to eyes#L).",
+   "how": "For the head, jaw and eyes kinds: the bare \"#1\" becomes the kind, a \"#1\" prefix is dropped.",
+   "why": "Single entities keep their kind's plain id (the parts framework's rule); their pieces read better without numbers.",
+   "change": "If a kind gains a second head, its parts keep their numbers (head#1, head#2...).",
+   "hash": "cf3185fc1806"
+  },
+  "Body.func by_part": {
+   "role": "Cuts the built arrays by part: one set of arrays per entity, each with its own vertices and indices.",
+   "how": "Walks the vertices once, copying each into its part's lists and remembering its new index, then copies each triangle into the part of its first vertex.",
+   "why": "Every triangle is made inside one kit call, so its three vertices share a part; the cut keeps every point and colour, so the asset is the same however it's split.",
+   "change": "If a kit function ever mixes parts in one triangle, tag at the triangle instead.",
+   "hash": "854864a7f4e8"
+  },
+  "Body.func kv": {
+   "role": "A property's value, or its default when not set (always, in the game).",
+   "how": "Looks the key up in `props`.",
+   "why": "One reader for every property keeps the defaults beside their use.",
+   "change": "Keep the default here equal to the one in PROPS/PARTS.",
+   "hash": "55eb2fd66cf3"
+  },
+  "Body.func _at": {
+   "role": "Makes what's built next part of entity `id`.",
+   "how": "Sets `part`; _v tags each vertex with it.",
+   "why": "Kinds name their entities as they build them, so tagging costs nothing in the game.",
+   "change": "Call it before every separate piece - a fin, a tentacle, a head.",
+   "hash": "049db6f2100e"
+  },
+  "Body.func _fin_id": {
+   "role": "The next fin's or limb's own instance id (fins#1, fins#2...).",
+   "how": "Counts up.",
+   "why": "Each fin, tentacle, leg and arm is a separate entity: its own part.",
+   "change": "Numbers follow build order, so they shift if a kind's order changes.",
+   "hash": "37131fc550fd"
+  },
+  "Body.func _joint": {
+   "role": "Records where an entity meets its parent: [parent, child, at, dir, up] (posed with the whole beast).",
+   "how": "Skipped in the game, for an entity joined to itself, and for one already joined (its first piece wins).",
+   "why": "Joints give the parts' shaping a frame and their sockets a place to snap.",
+   "change": "`dir` should run out of the parent along the child - for a blade, along the blade, so every vertex sits somewhere along it.",
+   "hash": "d35e9c25c7bb"
+  },
+  "Body.func _pose": {
+   "role": "The whole beast's pose on a point: stretched along its length, arched, curved to one side.",
+   "how": "Measures how far along it the point is (-L/2..L/2 to 0..1) and offsets it by a sine (arch) and a parabola (coil).",
+   "why": "One pose for every vertex keeps the parts joined.",
+   "change": "Normals aren't turned with it - fine for the small poses its ranges allow.",
+   "hash": "8a405354184a"
+  },
+  "Body.func _shade": {
+   "role": "A colour lighter (over 0) or darker (under 0); 0 leaves it exactly as it was.",
+   "how": "Color.lightened / darkened.",
+   "why": "Shades of a part's colour are its own properties (bands, fins, teeth, skull).",
+   "change": "The 0 short cut keeps the default exact.",
+   "hash": "edc66e95552f"
+  },
+  "Body.func _loft": {
+   "role": "Sets the part about to be lofted's own properties for tube(): the body's flatness, sides, belly and ridge; the skull's and jaw's girth, flatness and sides.",
+   "how": "Fills `tk` from the values (nothing in the game); the caller clears it after its tubes.",
+   "why": "Tube is shared by every piece; this says which part's knobs apply to the next ones.",
+   "change": "Clear `tk` before building another part's tubes (the cetus does before its fins).",
+   "hash": "a47d9ae87584"
+  },
+  "Body.func _body": {
+   "role": "The body's spine radii shaped by the body's own properties - girth, taper, swell, ribs - and its spine, radii and skin noted for the extras along it.",
+   "how": "Multiplies each radius by the girth, a taper from root to tail, a swell in the middle and ribbing, only when any moved; records the spine's end as the tail's.",
+   "why": "Shaping the radii (not the tube) keeps what sits on the body - bands, fins - on its skin.",
+   "change": "Call it in a kind before its body tube and use the radii it returns.",
+   "hash": "3537fc04d4f5"
+  },
+  "Body.func _n": {
+   "role": "Points along the body's spine: the kind's own times the body's detail.",
+   "how": "Rounds, at least 4.",
+   "why": "A smoother or cruder body from one property.",
+   "change": "Indices into the spine (fins, flukes) follow the new count.",
+   "hash": "71af3e808bb5"
+  },
+  "Body.func _blade": {
+   "role": "One blade: two triangles offset either side of its plane by `thick`.",
+   "how": "The normal from its root direction and its tip.",
+   "why": "The fin's geometry on its own, for fins' second blades and the tail's fin.",
+   "change": "Keep it two-sided (two triangles) - the shader doesn't cull.",
+   "hash": "904ff080f666"
+  },
+  "Body.func _extras": {
+   "role": "What the parts' properties add along the body (nothing at their defaults): knobs and glowing veins on its back, pairs of side fins out of its flanks, the tail's tip - a club, spikes, an upright fin. Each knob, vein, tail spike and the tail's fin its own part.",
+   "how": "Uses the spine, radii and skin _body noted; each extra is tagged with its part (side fins each their own, the tail's tip `tail#tip`) and joined to the body.",
+   "why": "Shared across kinds: any monster with a body spine gets them.",
+   "change": "Keep it a no-op at the defaults (the game never calls it).",
+   "hash": "c587a1c8ddb5"
+  },
+  "Body.func _piece": {
+   "role": "Makes a separate piece growing from the current part - a horn, a tooth, a tusk, a spike, a claw, a band, a crown - its own part (\"<part><name>\": head#horn1, jaw#2t3L, fins#4claw1, body#band3), joined to that part where it grows.",
+   "how": "Builds the id from the current part, records the joint, sets `part`; returns the part to go back to (the caller restores it after the piece's tubes).",
+   "why": "Every recognisable object is its own part you can pick, shape and snap, while the kind's own properties still shape it.",
+   "change": "Always restore `part` after the piece, or what's built next joins it.",
+   "hash": "5f082df222f7"
   }
  }
 }

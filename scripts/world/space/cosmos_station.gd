@@ -18,6 +18,356 @@ extends Node3D
 const PAD_SMALL := 90.0        # m across: ships up to ~70 m
 const PAD_LARGE := 230.0       # the big freighters
 
+## Its properties (AssetProps - Morpheas's Properties tab), each at a default that is the station as the game makes
+## it (the game passes none: x 1, 0, "the empire's own"): the whole station's - what its ports need of it (the
+## docks: HangarLook shares these, so the port inside fits the platform outside, and the other way round) - and its
+## parts' (PARTS: each kind's own - every one of its pieces, each its own part "<kind>#<n>"; AssetParts adds each
+## one's shape and warp).
+const PROPS := [
+	["Docks", [
+		["dock_headroom", 1.0, 0.7, 1.6, "The ports' halls' height under the platforms (x their own): the lifts' shafts deeper with them."],
+		["dock_rooms", 1.0, 0.6, 2.0, "How far the ports' rooms reach out past the platforms (x their own): deeper rooms, the windows further out."],
+		["dock_inset", 1.0, 0.0, 3.0, "How far in from the platforms' inner edges the ports' inner walls stand (x their own)."],
+		["pad_small", 1.0, 0.7, 1.6, "The small landing pads' size (x their own): their platforms and the ports under them with them."],
+		["pad_large", 1.0, 0.7, 1.4, "The big freighters' pads' size (x their own): their platforms with them."],
+		["pad_gap", 1.0, 0.0, 4.0, "The deck between the pads side by side on a platform (x its own)."],
+	]],
+	["Whole station", [
+		["layout", 0, 0, 9, "Another of the empire's layouts (0 the station's own): its ring's size and its irregular pieces laid out afresh."],
+		["lamp_colour", 0, ["the empire's own", "red", "green", "white", "blue"], "The colour of its pads' lamps and its beacon's glow."],
+		["platform_count", 4, 2, 8, "The landing platforms round the ring (half of them the big freighters')."],
+		["platform_turn", 0.0, -45.0, 45.0, "The platforms turned round the ring from where the empire puts them (degrees)."],
+	]],
+]
+
+## The generic shapings a kind of part can have (keys "<kind>_<suffix>" in its PARTS rows): done to its pieces after
+## they're laid out (_shape_parts) - each kind lists those that suit it.
+## Its parts (AssetParts): [kind, label, the Parts browser's category, its own properties, its pieces' names] - each
+## piece of a kind its own part ("spokes#0", "spokes#1"...; a kind with one piece: its plain id).
+const PARTS := [
+	["hub", "Hub", "Station hubs", [
+		["Tower", [
+			["hub_girth", 1.0, 0.4, 2.0, "The hub's width (x its own): its drums and discs wider or slimmer."],
+			["hub_tall", 1.0, 0.4, 2.0, "The hub's height (x its own), drums taller with it."],
+			["hub_spacing", 1.0, 0.6, 1.6, "Its drums moved apart (over 1) or together (x their own spacing), each as tall as it was."],
+			["hub_taper", 1.0, 0.3, 2.0, "Its top narrower (under 1) or broader (over 1) than its foot: a spire or a mushroom."],
+			["hub_swell", 1.0, 0.5, 2.0, "Its middle fuller (over 1) or pinched in (under 1)."],
+			["hub_flare", 1.0, 0.4, 2.0, "Each drum's top wider (over 1) or narrower (under 1) than it was."],
+			["hub_point", 1.0, 0.4, 2.0, "Each drum's foot wider (over 1) or narrower (under 1) than it was."],
+			["hub_sides", 0, ["their own", "six", "eight", "twelve", "twenty-four", "forty-eight"], "The sides round its drums: round, or many-sided."],
+		]],
+		["Place", [
+			["hub_lift", 0.0, -300.0, 300.0, "The hub raised or lowered against the ring (m)."],
+			["hub_shift", 0.0, -300.0, 300.0, "The hub moved off the ring's middle (m)."],
+			["hub_turn", 0.0, -170.0, 170.0, "The hub turned on its axis (degrees)."],
+			["hub_tilt", 0.0, -30.0, 30.0, "The hub leaning from upright (degrees)."],
+			["hub_jitter", 0.0, 0.0, 30.0, "Its drums set unevenly, each a little off true (m): an old, patched tower."],
+			["hub_stagger", 0.0, -40.0, 40.0, "Every other drum turned on the axis (degrees): their seams out of line."],
+		]],
+		["Finish", [
+			["hub_look", 0, ["the empire's own", "its main colour", "its accent", "iron", "gold"], "The colour its drums are clad in."],
+			["hub_lights", 1.0, 0.0, 4.0, "Its lit bands of windows (x their height; 0 none)."],
+			["hub_band_out", 1.0, 0.9, 1.3, "How far its lit bands stand out from the drums (x their own)."],
+		]],
+	]],
+	["spire", "Spire", "Station spires", [
+		["Spire", [
+			["spire_girth", 1.0, 0.4, 2.5, "The spire's width (x its own)."],
+			["spire_tall", 1.0, 0.3, 2.0, "The spire's height (x its own)."],
+			["spire_spacing", 1.0, 0.6, 1.6, "Its stages moved apart or together (x their own spacing)."],
+			["spire_taper", 1.0, 0.2, 2.0, "Its top narrower (under 1) or broader (over 1) than its foot."],
+			["spire_swell", 1.0, 0.5, 2.0, "Its middle fuller (over 1) or pinched in (under 1)."],
+			["spire_flare", 1.0, 0.3, 2.0, "Each stage's top wider (over 1) or narrower (under 1)."],
+			["spire_point", 1.0, 0.3, 2.0, "Each stage's foot wider (over 1) or narrower (under 1)."],
+			["spire_sides", 0, ["their own", "six", "eight", "twelve", "twenty-four", "forty-eight"], "The sides round its stages."],
+		]],
+		["Place", [
+			["spire_lift", 0.0, -200.0, 400.0, "The spire raised off the hub or sunk into it (m)."],
+			["spire_shift", 0.0, -150.0, 150.0, "The spire moved off the axis (m)."],
+			["spire_turn", 0.0, -170.0, 170.0, "The spire turned on its axis (degrees)."],
+			["spire_tilt", 0.0, -30.0, 30.0, "The spire leaning from upright (degrees)."],
+			["spire_jitter", 0.0, 0.0, 20.0, "Its stages set unevenly (m)."],
+			["spire_stagger", 0.0, -40.0, 40.0, "Every other stage turned on the axis (degrees)."],
+		]],
+		["Finish", [
+			["spire_look", 0, ["the empire's own", "its main colour", "its accent", "iron", "gold"], "The colour the spire is clad in."],
+			["spire_beacon", 1.0, 0.0, 4.0, "The beacon's size at its top (x its own; 0 none)."],
+		]],
+	]],
+	["keel", "Keel", "Station keels", [
+		["Keel", [
+			["keel_girth", 1.0, 0.3, 2.5, "The keel's width (x its own)."],
+			["keel_tall", 1.0, 0.3, 2.5, "How far the keel hangs (x its own)."],
+			["keel_spacing", 1.0, 0.6, 1.6, "Its stages moved apart or together (x their own spacing)."],
+			["keel_taper", 1.0, 0.2, 2.0, "Its foot narrower or broader than where it hangs from (x its own)."],
+			["keel_swell", 1.0, 0.5, 2.0, "Its middle fuller (over 1) or pinched in (under 1)."],
+			["keel_flare", 1.0, 0.3, 2.0, "Each stage's upper end wider or narrower (x its own)."],
+			["keel_point", 1.0, 0.0, 2.0, "Each stage's lower end wider or narrower (x its own; 0 a point)."],
+			["keel_sides", 0, ["their own", "six", "eight", "twelve", "twenty-four", "forty-eight"], "The sides round its stages."],
+		]],
+		["Place", [
+			["keel_lift", 0.0, -300.0, 300.0, "The keel raised into the hub or dropped below it (m)."],
+			["keel_shift", 0.0, -150.0, 150.0, "The keel moved off the axis (m)."],
+			["keel_turn", 0.0, -170.0, 170.0, "The keel turned on its axis (degrees)."],
+			["keel_tilt", 0.0, -30.0, 30.0, "The keel swung from straight down (degrees)."],
+			["keel_jitter", 0.0, 0.0, 20.0, "Its stages set unevenly (m)."],
+			["keel_stagger", 0.0, -40.0, 40.0, "Every other stage turned on the axis (degrees)."],
+			["keel_look", 0, ["the empire's own", "its main colour", "its accent", "iron", "gold"], "The colour the keel is clad in."],
+		]],
+	]],
+	["masts", "Masts", "Station masts", [
+		["Masts", [
+			["masts_girth", 1.0, 0.3, 4.0, "Each mast's thickness (x its own)."],
+			["masts_tall", 1.0, 0.3, 3.0, "Each mast's height (x its own)."],
+			["masts_flare", 1.0, 0.0, 3.0, "Each mast's top thicker or thinner (x its own; 0 a point)."],
+			["masts_point", 1.0, 0.2, 3.0, "Each mast's foot thicker or thinner (x its own)."],
+			["masts_sides", 0, ["their own", "six", "eight", "twelve", "twenty-four", "forty-eight"], "The sides round each mast."],
+			["masts_taper", 1.0, 0.3, 2.0, "The higher masts thinner (under 1) or thicker (over 1) than the lower."],
+			["masts_swell", 1.0, 0.5, 2.0, "The masts in the middle of their heights thicker (over 1) or thinner."],
+			["masts_spacing", 1.0, 0.5, 2.0, "Each mast set higher or lower on its foot (x its own)."],
+		]],
+		["Place", [
+			["masts_lift", 0.0, -100.0, 200.0, "The masts raised or lowered (m)."],
+			["masts_shift", 0.0, -60.0, 60.0, "The masts moved sideways (m)."],
+			["masts_turn", 0.0, -170.0, 170.0, "Each mast turned on its axis (degrees)."],
+			["masts_tilt", 0.0, -45.0, 45.0, "Each mast leaning from upright (degrees)."],
+			["masts_jitter", 0.0, 0.0, 20.0, "The masts set unevenly, each a little off true (m)."],
+			["masts_stagger", 0.0, -40.0, 40.0, "Every other mast turned on its axis (degrees)."],
+			["masts_look", 0, ["the empire's own", "its main colour", "its accent", "iron", "gold"], "The colour the masts are."],
+		]],
+	]],
+	["spokes", "Spokes", "Station spokes", [
+		["Spokes", [
+			["spokes_count", 0, ["the empire's own", "three", "four", "six", "eight", "twelve"], "The spokes out from the hub to the ring."],
+			["spokes_length", 1.0, 0.5, 1.2, "Each spoke's length (x its own), about its middle."],
+			["spokes_width", 1.0, 0.3, 3.0, "Each spoke's width (x its own)."],
+			["spokes_depth", 1.0, 0.3, 3.0, "Each spoke's depth, top to bottom (x its own)."],
+			["spokes_girth", 1.0, 0.5, 1.5, "Each spoke's width and length together, about where it leaves the hub (x its own)."],
+			["spokes_tall", 1.0, 0.3, 3.0, "Each spoke's height and how far apart its pieces stand (x its own)."],
+			["spokes_spacing", 1.0, 0.0, 3.0, "Each spoke's pieces (its beam, its lamps, its strut) set apart up and down (x their own)."],
+		]],
+		["Place", [
+			["spokes_lift", 0.0, -150.0, 150.0, "The spokes raised or lowered (m)."],
+			["spokes_shift", 0.0, -100.0, 100.0, "The spokes moved sideways (m)."],
+			["spokes_turn", 0.0, -30.0, 30.0, "Each spoke swung round where it leaves the hub (degrees)."],
+			["spokes_tilt", 0.0, -30.0, 30.0, "Each spoke tipped up or down (degrees)."],
+			["spokes_jitter", 0.0, 0.0, 20.0, "The spokes' pieces set unevenly (m)."],
+			["spokes_stagger", 0.0, -20.0, 20.0, "Every other piece of them turned (degrees)."],
+		]],
+		["Finish", [
+			["spokes_look", 0, ["the empire's own", "its main colour", "its accent", "iron", "gold"], "The colour the spokes are clad in."],
+			["spokes_lights", 1.0, 0.0, 4.0, "The lit strips along the spokes (x their height; 0 none)."],
+		]],
+	]],
+	["ring", "Ring", "Station rings", [
+		["Ring", [
+			["ring_radius", 1.0, 0.6, 1.4, "How far out the ring stands (x its own): its platforms out with it."],
+			["ring_width", 1.0, 0.4, 2.0, "The ring's width, inside to outside (x its own)."],
+			["ring_height", 1.0, 0.5, 2.0, "The ring's height (x its own)."],
+			["ring_segments", 1.0, 0.5, 2.0, "The segments round the ring (x their number): fewer, longer ones or more, shorter ones."],
+			["ring_gaps", 1.0, 0.5, 1.2, "Each segment's length along the ring (x its own): under 1 leaves gaps between them."],
+			["ring_depth", 1.0, 0.4, 2.0, "Each segment's depth across the ring (x its own), its middle where it was."],
+			["ring_thick", 1.0, 0.4, 2.0, "Each segment's height (x its own), its middle where it was."],
+		]],
+		["Place", [
+			["ring_lift", 0.0, -200.0, 200.0, "The ring raised or lowered against the hub (m)."],
+			["ring_girth", 1.0, 0.7, 1.3, "The ring stretched out from the axis (x its own), its segments longer with it."],
+			["ring_tall", 1.0, 0.5, 2.0, "The ring's height and its pieces' heights together (x their own)."],
+			["ring_turn", 0.0, -170.0, 170.0, "The ring turned round the axis (degrees)."],
+			["ring_tilt", 0.0, -20.0, 20.0, "The ring tipped from level (degrees)."],
+			["ring_jitter", 0.0, 0.0, 20.0, "Its segments set unevenly, each a little off true (m): an old, patched ring."],
+		]],
+		["Finish", [
+			["ring_look", 0, ["the empire's own", "its main colour", "its accent", "iron", "gold"], "The colour its segments are clad in."],
+			["ring_lights", 1.0, 0.0, 4.0, "Its rows of lit windows (x their height; 0 none)."],
+			["ring_frieze", 1.0, 0.0, 3.0, "The frieze along it (x its height; 0 none)."],
+		]],
+	]],
+	["towers", "Ornaments", "Station ornaments", [
+		["Ornaments", [
+			["towers_girth", 1.0, 0.3, 3.0, "Each ornament's width (x its own): towers, temples, bastions, drums, wings."],
+			["towers_tall", 1.0, 0.3, 3.0, "Each ornament's height (x its own)."],
+			["towers_spacing", 1.0, 0.5, 2.0, "Each ornament's pieces set apart up and down (x their own)."],
+			["towers_length", 1.0, 0.3, 3.0, "Each ornament's boxes' length (x their own)."],
+			["towers_depth", 1.0, 0.3, 3.0, "Each ornament's boxes' depth (x their own)."],
+			["towers_thick", 1.0, 0.3, 3.0, "Each ornament's boxes' height, their middles where they were (x their own)."],
+			["towers_flare", 1.0, 0.0, 3.0, "Their masts' and drums' tops wider or narrower (x their own; 0 a point)."],
+			["towers_point", 1.0, 0.2, 3.0, "Their masts' and drums' feet wider or narrower (x their own)."],
+			["towers_sides", 0, ["their own", "six", "eight", "twelve", "twenty-four", "forty-eight"], "The sides round their masts and drums."],
+		]],
+		["Place", [
+			["towers_lift", 0.0, -100.0, 200.0, "The ornaments raised off the ring or sunk into it (m)."],
+			["towers_shift", 0.0, -100.0, 100.0, "The ornaments moved sideways (m)."],
+			["towers_turn", 0.0, -170.0, 170.0, "Each ornament turned where it stands (degrees)."],
+			["towers_tilt", 0.0, -45.0, 45.0, "Each ornament leaning (degrees)."],
+			["towers_jitter", 0.0, 0.0, 20.0, "Their pieces set unevenly (m)."],
+			["towers_stagger", 0.0, -40.0, 40.0, "Every other piece of them turned (degrees)."],
+			["towers_look", 0, ["the empire's own", "its main colour", "its accent", "iron", "gold"], "The colour the ornaments are clad in."],
+		]],
+	]],
+	["emblems", "Banners and emblems", "Station emblems", [
+		["Hanging", [
+			["emblems_length", 1.0, 0.2, 2.5, "Each banner's length, hung from its top (x its own)."],
+			["emblems_width", 1.0, 0.3, 3.0, "Each banner's width (x its own)."],
+			["emblems_size", 1.0, 0.3, 3.0, "Each banner and emblem's size about where it hangs (x its own)."],
+			["emblems_design", 0, ["its own", "the emblem", "the frieze", "plain colour", "the accent"], "What's painted on each: the banner's design, the empire's emblem, its frieze, or plain."],
+			["emblems_out", 0.0, -1.0, 10.0, "How far each stands out from what it hangs on (m)."],
+			["emblems_pair", 0, ["single", "two side by side"], "Each banner alone, or two side by side."],
+		]],
+		["Fittings", [
+			["emblems_rod", 0.0, 0.0, 3.0, "A rod along each banner's top (its thickness, m; 0 none)."],
+			["emblems_backing", 0.0, 0.0, 4.0, "A board behind each (its thickness, m; 0 none)."],
+			["emblems_tail", 0.0, 0.0, 1.0, "A swallow-tail point under each banner (x its width; 0 none)."],
+		]],
+		["Place", [
+			["emblems_lift", 0.0, -60.0, 60.0, "The banners and emblems raised or lowered (m)."],
+			["emblems_shift", 0.0, -40.0, 40.0, "Each moved sideways (m)."],
+			["emblems_turn", 0.0, -90.0, 90.0, "Each turned where it hangs (degrees)."],
+			["emblems_tilt", 0.0, -45.0, 45.0, "Each leaning out at its foot (degrees)."],
+			["emblems_tall", 1.0, 0.3, 3.0, "Each stretched down from its top (x its own)."],
+			["emblems_jitter", 0.0, 0.0, 10.0, "Each hung a little off true (m)."],
+		]],
+	]],
+	["platforms", "Platforms", "Station platforms", [
+		["Deck", [
+			["platforms_reach", 0.0, -60.0, 200.0, "The platforms moved out from the ring (m)."],
+			["platforms_deck", 1.0, 0.3, 3.0, "The decks' thickness (x their own)."],
+			["platforms_roof", 1.0, 0.3, 3.0, "The ports' roofs' thickness under the decks (x their own)."],
+		]],
+		["Port", [
+			["platforms_windows", 1.0, 0.3, 2.5, "The band of windows along each port's outer wall (x its height)."],
+			["platforms_mullions", 1.0, 0.4, 3.0, "How far apart the windows' mullions stand (x their own)."],
+			["platforms_lamps", 6, 0, 16, "The lamps down each port's outer wall."],
+			["platforms_wall", 1.0, 0.5, 4.0, "The ports' walls' thickness (x their own)."],
+		]],
+		["Place", [
+			["platforms_lift", 0.0, -80.0, 80.0, "The platforms raised or lowered (m)."],
+			["platforms_shift", 0.0, -60.0, 60.0, "Each platform moved along the ring (m)."],
+			["platforms_turn", 0.0, -30.0, 30.0, "Each platform swung round where it leaves the ring (degrees)."],
+			["platforms_tilt", 0.0, -15.0, 15.0, "Each platform tipped up or down (degrees)."],
+			["platforms_jitter", 0.0, 0.0, 6.0, "Their pieces set unevenly (m)."],
+			["platforms_look", 0, ["the empire's own", "its main colour", "its accent", "iron", "gold"], "The colour the decks and ports are clad in."],
+			["platforms_taper", 1.0, 0.3, 2.0, "Each platform's deck broader (over 1) or narrower than the port's roof under it."],
+			["platforms_spacing", 1.0, 0.3, 3.0, "Each deck and the port's roof under it moved apart (over 1) or together."],
+			["platforms_stagger", 0.0, -40.0, 40.0, "Every other slab of the decks turned (degrees): a patched, uneven deck."],
+		]],
+	]],
+	["port", "Ports", "Station ports", [
+		["Size", [
+			["port_girth", 1.0, 0.5, 2.0, "Each port's width and depth under its platform (x its own)."],
+			["port_tall", 1.0, 0.5, 2.0, "Each port's height (x its own), from where it hangs."],
+			["port_length", 1.0, 0.5, 2.0, "Each of its wall plates' length (x its own)."],
+			["port_height", 1.0, 0.5, 2.0, "Each of its wall plates' height (x its own)."],
+			["port_depth", 1.0, 0.5, 3.0, "Each of its wall plates' thickness (x its own)."],
+			["port_spacing", 1.0, 0.5, 2.0, "Its floor, walls and window band moved apart (over 1) or together, up and down."],
+			["port_taper", 1.0, 0.5, 2.0, "Its top broader (over 1) or narrower than its floor."],
+			["port_swell", 1.0, 0.5, 2.0, "Its middle fuller (over 1) or pinched in."],
+		]],
+		["Place", [
+			["port_lift", 0.0, -40.0, 40.0, "Each port raised or lowered under its platform (m)."],
+			["port_shift", 0.0, -40.0, 40.0, "Each port moved sideways under its platform (m)."],
+			["port_turn", 0.0, -30.0, 30.0, "Each port turned under its platform (degrees)."],
+			["port_tilt", 0.0, -15.0, 15.0, "Each port tipped (degrees)."],
+			["port_jitter", 0.0, 0.0, 4.0, "Its plates set unevenly (m): a patched-up module."],
+			["port_stagger", 0.0, -20.0, 20.0, "Every other plate turned (degrees)."],
+			["port_look", 0, ["the empire's own", "its main colour", "its accent", "iron", "gold"], "The colour its walls are clad in."],
+		]],
+	]],
+	["rails", "Railings", "Station railings", [
+		["Railing", [
+			["rails_height", 1.0, 0.0, 3.0, "The rails' height over the decks (x their own; 0 none, the lit strip left)."],
+			["rails_posts", 1.0, 0.3, 3.0, "How far apart their posts stand (x their own)."],
+			["rails_thick", 1.0, 0.3, 4.0, "The top rail's thickness (x its own)."],
+			["rails_post_width", 1.0, 0.3, 4.0, "The posts' thickness (x their own)."],
+			["rails_strip", 1.0, 0.0, 3.0, "The lit strip along the deck's edge (x its thickness; 0 none)."],
+			["rails_sides", 6, 3, 16, "The sides round the rail and the strip: 4 a square bar, many a round tube."],
+		]],
+		["Shape", [
+			["rails_girth", 1.0, 0.5, 3.0, "Each railing's bars thicker or thinner (x their own)."],
+			["rails_tall", 1.0, 0.5, 3.0, "Each railing taller or lower (x its own)."],
+			["rails_spacing", 1.0, 0.5, 2.0, "Its rail, posts and strip moved apart up and down (x their own)."],
+			["rails_taper", 1.0, 0.5, 2.0, "Its top drawn out (over 1) or in from where it stands."],
+			["rails_swell", 1.0, 0.5, 2.0, "Its middle bowed out (over 1) or in."],
+		]],
+		["Place", [
+			["rails_lift", 0.0, -4.0, 10.0, "Each railing raised or lowered (m)."],
+			["rails_shift", 0.0, -6.0, 6.0, "Each railing moved in or out from the deck's edge (m)."],
+			["rails_turn", 0.0, -20.0, 20.0, "Each railing swung on its middle (degrees)."],
+			["rails_tilt", 0.0, -30.0, 30.0, "Each railing leaning out or in (degrees)."],
+			["rails_jitter", 0.0, 0.0, 1.0, "Its bars set unevenly (m): a bent, knocked railing."],
+		]],
+	]],
+	["lamps", "Lamps", "Station lamps", [
+		["Lamp", [
+			["lamps_lights", 1.0, 0.0, 3.0, "Each lamp's lit panel (x its height; 0 none)."],
+			["lamps_width", 1.0, 0.3, 4.0, "Each lamp's width along the wall (x its own)."],
+			["lamps_height", 1.0, 0.3, 2.0, "Each lamp's height (x its own)."],
+			["lamps_depth", 1.0, 0.3, 4.0, "How far each lamp stands out (x its own)."],
+			["lamps_out", 0.0, 0.0, 4.0, "The lamps stood off the wall (m)."],
+			["lamps_spread", 1.0, 0.2, 1.1, "How much of the wall's length the row of lamps covers (x its own)."],
+		]],
+		["Shape", [
+			["lamps_girth", 1.0, 0.3, 3.0, "Each lamp broader or slimmer (x its own)."],
+			["lamps_tall", 1.0, 0.3, 2.0, "Each lamp taller or shorter (x its own), from its foot."],
+			["lamps_spacing", 1.0, 0.5, 2.0, "Each lamp raised from its foot (over 1) or lowered (x its own)."],
+		]],
+		["Place", [
+			["lamps_lift", 0.0, -10.0, 10.0, "Each lamp raised or lowered (m)."],
+			["lamps_shift", 0.0, -6.0, 6.0, "Each lamp moved along the wall (m)."],
+			["lamps_turn", 0.0, -45.0, 45.0, "Each lamp turned (degrees)."],
+			["lamps_tilt", 0.0, -45.0, 45.0, "Each lamp tipped (degrees)."],
+			["lamps_jitter", 0.0, 0.0, 2.0, "The lamps set unevenly (m)."],
+			["lamps_stagger", 0.0, -45.0, 45.0, "Every other lamp turned (degrees)."],
+		]],
+	]],
+	["pads", "Pads", "Station pads", [
+		["Deck", [
+			["pads_deck", 1.0, 0.3, 4.0, "Each pad's deck's thickness (x its own)."],
+			["pads_lift", 0.0, -1.0, 6.0, "Each pad's deck raised (m) over the platform."],
+			["pads_turn", 0.0, -45.0, 45.0, "Each pad's deck turned (degrees): its markings with it."],
+			["pads_look", 0, ["dark", "steel", "light", "rust"], "The colour of the pads' decks."],
+		]],
+		["Markings", [
+			["pads_marking", 0, ["axis and chevrons", "axis only", "cross"], "What's painted on each deck to land by."],
+			["pads_axis", 1.0, 0.2, 1.4, "The axis line's length (x its own)."],
+			["pads_axis_width", 1.0, 0.3, 4.0, "The axis line's width (x its own)."],
+			["pads_chevrons", 1.0, 0.3, 3.0, "The chevrons' size at the axis's top (x their own)."],
+			["pads_chevron_angle", 45.0, 15.0, 75.0, "How sharply the chevrons point (degrees)."],
+		]],
+		["Rim", [
+			["pads_rim_height", 1.0, 0.3, 4.0, "The lit strips round each pad (x their height)."],
+			["pads_rim_width", 1.0, 0.3, 4.0, "The lit strips' width (x their own)."],
+			["pads_rim_gap", 1.0, 0.3, 5.0, "How far out from the deck's edge the strips run (x their own)."],
+			["pads_rim_length", 0.96, 0.3, 1.2, "The strips' length along each side (x the pad's)."],
+			["pads_shutters", 1.0, 0.5, 3.0, "The shutters' slats over each shaft (x their number)."],
+			["pads_axis_offset", 0.05, -0.3, 0.3, "Where the axis line lies along the pad, from its middle (x the pad's size)."],
+		]],
+	]],
+	["turrets", "Turrets", "Station turrets", [
+		["Mount", [
+			["turrets_drum", 1.0, 0.5, 2.0, "Each turret's drum's width (x its own)."],
+			["turrets_drum_height", 1.0, 0.4, 3.0, "Each turret's drum's height (x its own)."],
+			["turrets_head_lift", 5.0, 2.0, 12.0, "How high each head sits over its drum (m)."],
+			["turrets_inset", 9.0, 4.0, 40.0, "How far in from the platform's corners each turret stands (m)."],
+			["turrets_rest", 0.4, -1.5, 1.5, "Where each head points at rest: out over the edge (rad, from the platform's way out)."],
+			["turrets_lamp", 1.0, 0.0, 3.0, "The lit ring round each drum (x its height; 0 none)."],
+		]],
+		["Head", [
+			["turrets_head_width", 1.0, 0.5, 2.0, "Each head's width (x its own)."],
+			["turrets_head_height", 1.0, 0.5, 2.0, "Each head's height (x its own)."],
+			["turrets_head_depth", 1.0, 0.5, 2.5, "Each head's depth, front to back (x its own)."],
+			["turrets_sight", 1.0, 0.0, 3.0, "The sight's screen on each head (x its size; 0 none)."],
+			["turrets_paint", 0, ["the empire's own", "iron", "its accent", "gold"], "The colour each head is clad in."],
+		]],
+		["Guns", [
+			["turrets_barrels", 0, ["two", "one", "three", "four"], "The barrels on each head."],
+			["turrets_barrel_length", 1.0, 0.3, 2.5, "Each barrel's length (x its own)."],
+			["turrets_barrel_width", 1.0, 0.4, 3.0, "Each barrel's thickness (x its own)."],
+			["turrets_muzzle", 1.0, 0.0, 3.0, "The muzzles at the barrels' ends (x their size; 0 none)."],
+		]],
+	]],
+]
+
 var record := {}
 var reach := 1300.0            # (the HUD, clearances)
 var bay := Vector3.ZERO        # (kept for old callers: the first pad)
@@ -38,6 +388,16 @@ const PORT_CEIL := -14.0               # its hall's ceiling (the platform's unde
 const PORT_INSET := 6.0                # m in from the platform's inner edge (where it meets the ring) the port's inner wall stands - clear of the ring
 const PORT_ROOMS := 40.0               # m out past the platform: the concourse, the rooms, their windows
 var _finished := false
+## Morpheas: its properties' values (AssetProps.values - none in the game: the station as it's made), whether it's
+## built in parts (each part a mesh of its own, tagged "asset_part"; the game: one baked mesh) and where its parts
+## meet (AssetParts' joints: [parent, child, at, dir, up], the station's space).
+var _props := {}
+var _split := false
+var joints: Array = []
+var _tag := "hub"              # the part what's laid out now belongs to
+var _frames := {}              # part -> [at, dir, up]: where it meets its parent (the hub: its middle)
+var _n_emb := 0
+var _ring_id := "ring"         # (the ring the platforms stand out from)
 
 
 ## A part of the station: a box, a cylinder or the beacon's ball - where it
@@ -50,6 +410,8 @@ class Part:
 	var position := Vector3.ZERO
 	var basis := Basis.IDENTITY
 	var name := ""
+	var tag := ""                 # the part it belongs to (Morpheas: built in parts)
+	var phase := 0.0              # a cylinder turned on its own axis (rad)
 	var rotation: Vector3:
 		get:
 			return basis.get_euler()
@@ -63,37 +425,44 @@ class Part:
 ## The decoration, recorded as it's laid out (EmpireKit.Mesher's calls, by
 ## name): the worker that bakes the station plays it back into the mesh.
 class Dress:
-	var ops: Array = []
+	var ops: Array = []            # [call, args, part]
+	var tag := ""
 
 	func panel(mid: Vector3, right: Vector3, down: Vector3, zone: int, facing: Vector3, g := 0.0) -> void:
-		ops.append(["panel", [mid, right, down, zone, facing, g]])
+		ops.append(["panel", [mid, right, down, zone, facing, g], tag])
 
 	func disc(mid: Vector3, normal: Vector3, up: Vector3, r: float, zone: int, seg := 32) -> void:
-		ops.append(["disc", [mid, normal, up, r, zone, seg]])
+		ops.append(["disc", [mid, normal, up, r, zone, seg], tag])
 
 	func cyl(a: Vector3, b: Vector3, ra: float, rb: float, zone: int, seg := 12, caps := true) -> void:
-		ops.append(["cyl", [a, b, ra, rb, zone, seg, caps]])
+		ops.append(["cyl", [a, b, ra, rb, zone, seg, caps], tag])
 
 	func boxat(size: Vector3, at: Vector3, zone: int, yaw := 0.0) -> void:
-		ops.append(["boxat", [size, at, zone, yaw]])
+		ops.append(["boxat", [size, at, zone, yaw], tag])
 
 	func slab(pts: PackedVector2Array, xf: Transform3D, t: float, zone: int, edge: int) -> void:
-		ops.append(["slab", [pts, xf, t, zone, edge]])
+		ops.append(["slab", [pts, xf, t, zone, edge], tag])
 
 
 ## `staged`: only its parts laid out now (a loading step) - `finish` does the
 ## rest (its solids, the bake's start, the pads' lights) in the next.
 func setup(st: Dictionary, staged := false) -> void:
 	record = st
+	_props = st.get("props", {})
+	_split = bool(st.get("split", false))
 	add_to_group("cam_solid")   # (the camera stops short of its parts)
 	set_meta("cam_reach", 2200.0)
 	name = str(st.get("name", "Station")).replace(" ", "_")
 	set_meta("edit_key", "station/%s/%s" % [str(st.get("empire", "")), str(st.get("id", name))])   # (the Live Editor's edits: this station - its id seeds its layout)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(str(st.get("id", name)))
+	if int(_props.get("layout", 0)) != 0:
+		rng.seed = hash([str(st.get("id", name)), int(_props["layout"])])
 	var emp := str(st.get("empire", ""))
-	_mats = {"pad": _mat(Color(0.2, 0.21, 0.23), 0.4, 0.7)}
+	_mats = {"pad": _mat(PAD_LOOKS[int(_props.get("pads_look", 0))], 0.4, 0.7)}
 	_empire(rng, emp if EmpireKit.LOOKS.has(emp) else "")
+	if not _props.is_empty():
+		_shape_parts()
 	rotation.y = rng.randf() * TAU
 	if not staged:
 		finish()
@@ -107,15 +476,21 @@ func finish() -> void:
 	if _finished:
 		return
 	_finished = true
-	if not _glass.is_empty():
+	var by_part := {}   # (Morpheas, in parts: each platform's windows its own; the game: one mesh)
+	for g in _glass:
+		var key := str(g[3]) if _split else ""
+		if not by_part.has(key):
+			by_part[key] = []
+		by_part[key].append(g)
+	for key: String in by_part:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for g in _glass:
+		for g in by_part[key]:
 			var c: Vector3 = g[0]
 			var bb: Basis = g[1]
 			var sz: Vector2 = g[2]
 			var r: Vector3 = bb.z * sz.x * 0.5
-			var u: Vector3 = Vector3.UP * sz.y * 0.5
+			var u: Vector3 = (Vector3.UP if bb.y.is_equal_approx(Vector3.UP) else bb.y) * sz.y * 0.5
 			for v in [c - r - u, c + r - u, c + r + u, c - r - u, c + r + u, c - r + u]:
 				st.set_normal(bb.x)
 				st.add_vertex(v)
@@ -127,6 +502,8 @@ func finish() -> void:
 		gi.material_override = gm
 		gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		gi.set_meta("keep", true)
+		if key != "":
+			gi.set_meta("asset_part", key)
 		add_child(gi)
 	_shutters()
 	_turrets()
@@ -136,6 +513,393 @@ func finish() -> void:
 	_bake()
 	set_process(true)   # (till the bake's in: _process - it may have stopped itself a frame ago, staged)
 	_merge()   # (the pads' lights, a mesh a pad)
+
+
+# --- Its parts (Morpheas) ---------------------------------------------------------------
+# What's laid out is tagged with the part it belongs to (_at, _part: a kind's pieces each a part of its own -
+# "spokes#0", "emblems#3"), each part's frame recorded where it meets its parent (joints). With properties
+# (Morpheas), _shape_parts does each kind's shapings (PARTS: "<kind>_<suffix>") to its pieces after they're laid
+# out - parents first, each part carried along by where it meets its parent (nothing comes apart).
+
+## The pads' decks' colours (PARTS "pads_look").
+const PAD_LOOKS := [Color(0.2, 0.21, 0.23), Color(0.5, 0.52, 0.55), Color(0.75, 0.74, 0.7), Color(0.42, 0.24, 0.14)]
+## "<kind>_look": the empire's own (as laid out), or every solid piece of the part one of its colours.
+const LOOK_OF := ["", "hull", "paint", "dark", "trim"]
+## "<kind>_sides": the sides round its round pieces (0: their own).
+const SIDES_OF := [0, 6, 8, 12, 24, 48]
+## The kinds whose boxes' sizes are properties: [along (x), height (y), depth (z)].
+const BOX_KEYS := {"spokes": ["spokes_length", "spokes_depth", "spokes_width"], "ring": ["ring_gaps", "ring_thick", "ring_depth"],
+	"towers": ["towers_length", "towers_thick", "towers_depth"], "port": ["port_length", "port_height", "port_depth"],
+	"lamps": ["lamps_width", "lamps_height", "lamps_depth"]}
+## "emblems_design": what's painted on a banner or an emblem (-1: its own).
+const DESIGN_OF := [-1, EmpireKit.ROUNDEL, EmpireKit.FRIEZE, EmpireKit.MAIN, EmpireKit.ACCENT]
+
+
+## Property `key`'s value (x 1 when it isn't given: a multiplier).
+func _k(key: String) -> float:
+	return float(_props.get(key, 1.0))
+
+
+## Property `key`'s value (`d` when it isn't given).
+func _v(key: String, d: float) -> float:
+	return float(_props.get(key, d))
+
+
+## The ring's segments: `n` (the empire's), as "ring_segments" has it.
+func _segs(n: int) -> int:
+	var k := _k("ring_segments")
+	return n if k == 1.0 else maxi(3, int(round(n * k)))
+
+
+## The spokes: `own` (the empire's), or as many as "spokes_count" says.
+func _spokes(own: int) -> int:
+	var c := int(_props.get("spokes_count", 0))
+	return own if c <= 0 else [3, 4, 6, 8, 12][c - 1]
+
+
+## What's laid out next belongs to part `tag`.
+func _at(tag: String) -> void:
+	_tag = tag
+	if _dress:
+		_dress.tag = tag
+
+
+## Part `id` begins (what's laid out next is its): on `parent` at `at`, `dir` the way out of it, `up` its up.
+func _part(id: String, parent: String, at: Vector3, dir: Vector3, up: Vector3) -> void:
+	joints.append([parent, id, at, dir.normalized(), up.normalized()])
+	_frames[id] = [at, dir.normalized(), up.normalized()]
+	_at(id)
+
+
+## A part's kind ("spokes#2" -> "spokes").
+static func _kind(tag: String) -> String:
+	return tag.get_slice("#", 0)
+
+
+## A part's frame: at its joint, z along `dir`, y its `up` (as AssetParts makes it).
+static func _frame_of(f: Array) -> Basis:
+	var z: Vector3 = f[1]
+	var y: Vector3 = (f[2] as Vector3) - z * (f[2] as Vector3).dot(z)
+	if y.length() < 0.01:
+		y = Vector3.BACK if absf(z.y) > 0.9 else Vector3.UP
+		y = y - z * y.dot(z)
+	y = y.normalized()
+	return Basis(y.cross(z).normalized(), y, z)
+
+
+## (Morpheas) Each kind's shapings done to its parts' pieces, parents first.
+func _shape_parts() -> void:
+	# (each kind's height range: its taper and swell go from its foot to its top)
+	var span := {}
+	for p: Part in _parts:
+		_grow(span, _kind(p.tag), p.position.y)
+		if p.kind == 1:   # (a drum's ends: its taper and swell done at each)
+			_grow(span, _kind(p.tag), (p.position + p.basis.y * p.size.y * 0.5).y)
+			_grow(span, _kind(p.tag), (p.position - p.basis.y * p.size.y * 0.5).y)
+	for op in _dress.ops:
+		_grow(span, _kind(str(op[2])), _op_point(op).y)
+	# Each part's motion: its own (about where it meets its parent), carried by its parent's (turned with it, kept on it).
+	var motion := {}
+	var radius := {}
+	var order: Array = ["hub"]
+	for j in joints:
+		order.append(str(j[1]))
+	for id: String in order:
+		var kind := _kind(id)
+		var f: Array = _frames.get(id, [Vector3.ZERO, Vector3.UP, Vector3.BACK])
+		var at: Vector3 = f[0]
+		var fb := _frame_of(f)
+		var g := _v(kind + "_girth", 1.0) * _v(kind + "_size", 1.0)
+		var t := _v(kind + "_tall", 1.0) * _v(kind + "_size", 1.0)
+		var own := Transform3D.IDENTITY
+		if g != 1.0 or t != 1.0:
+			own = Transform3D(Basis.from_scale(Vector3(g, t, g)), Vector3.ZERO)
+		var tilt := _v(kind + "_tilt", 0.0)
+		if tilt != 0.0:
+			own = Transform3D(Basis(fb.x, deg_to_rad(tilt)), Vector3.ZERO) * own
+		var turn := _v(kind + "_turn", 0.0)
+		if turn != 0.0:
+			own = Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3.ZERO) * own
+		var m := Transform3D.IDENTITY
+		if own != Transform3D.IDENTITY:
+			m = Transform3D(Basis.IDENTITY, at) * own * Transform3D(Basis.IDENTITY, -at)
+		var off := Vector3(0, _v(kind + "_lift", 0.0), 0) + fb.x * _v(kind + "_shift", 0.0)
+		if off != Vector3.ZERO:
+			m = Transform3D(Basis.IDENTITY, off) * m
+		var j := _joint_to(id)
+		if not j.is_empty() and motion.has(str(j[0])) and motion[str(j[0])] != Transform3D.IDENTITY:
+			var pm: Transform3D = motion[str(j[0])]
+			var carry := Transform3D(Basis.IDENTITY, pm * at) * Transform3D(pm.basis.orthonormalized(), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -at)
+			m = carry * m
+			j[2] = pm * at
+			j[3] = (pm.basis * (j[3] as Vector3)).normalized()
+			j[4] = (pm.basis * (j[4] as Vector3)).normalized()
+		motion[id] = m
+		radius[id] = g
+	# The pieces: each kind's own shapings first (about its frame), then its motion.
+	var keep: Array = []
+	var nth := {}
+	for p: Part in _parts:
+		var kind := _kind(p.tag)
+		var f: Array = _frames.get(p.tag, [Vector3.ZERO, Vector3.UP, Vector3.BACK])
+		var i: int = nth.get(kind, 0)
+		nth[kind] = i + 1
+		if not _shape_piece(p, kind, f[0], span.get(kind, [0.0, 0.0]), i):
+			continue
+		var m: Transform3D = motion.get(p.tag, Transform3D.IDENTITY)
+		if m != Transform3D.IDENTITY:
+			p.position = m * p.position
+			p.basis = m.basis * p.basis
+		if p.kind == 1 and float(radius.get(p.tag, 1.0)) != 1.0:
+			p.size.x *= float(radius[p.tag])
+			p.size.z *= float(radius[p.tag])
+		if p.kind == 1 and _v(kind + "_turn", 0.0) != 0.0:   # (a drum turned with its part: its edges round with it)
+			p.phase += deg_to_rad(_v(kind + "_turn", 0.0))
+		keep.append(p)
+	_parts = keep
+	var ops: Array = []
+	for op in _dress.ops:
+		var tag := str(op[2])
+		var kind := _kind(tag)
+		var f: Array = _frames.get(tag, [Vector3.ZERO, Vector3.UP, Vector3.BACK])
+		var i: int = nth.get(kind, 0)
+		nth[kind] = i + 1
+		for o in _shape_op(op, kind, f[0], span.get(kind, [0.0, 0.0]), i):
+			var m: Transform3D = motion.get(tag, Transform3D.IDENTITY)
+			if m != Transform3D.IDENTITY or float(radius.get(tag, 1.0)) != 1.0:
+				_op_map(o, m, float(radius.get(tag, 1.0)))
+			ops.append(o)
+	_dress.ops = ops
+	# What's placed as nodes: the ports' windows, the platforms (the turrets go on them), the pads.
+	for gl in _glass:
+		var m: Transform3D = motion.get(str(gl[3]), Transform3D.IDENTITY)
+		gl[0] = m * (gl[0] as Vector3)
+		gl[1] = m.basis.orthonormalized() * (gl[1] as Basis)
+	for pi in platforms.size():
+		var m: Transform3D = motion.get("platforms#%d" % pi, Transform3D.IDENTITY)
+		if m != Transform3D.IDENTITY:
+			platforms[pi]["centre"] = m * (platforms[pi]["centre"] as Vector3)
+			platforms[pi]["yaw"] = _yaw_after(m, float(platforms[pi]["yaw"]))
+	for pd in pads:
+		var m: Transform3D = motion.get("pads#%d" % int(pd["id"]), Transform3D.IDENTITY)
+		if m == Transform3D.IDENTITY:
+			continue
+		var r := Transform3D(m.basis.orthonormalized(), m.origin)
+		for n: Node3D in [pd["deck"], pd["label"]] + (pd["glows"] as Array):
+			n.transform = r * n.transform
+		pd["at"] = r * (pd["at"] as Vector3)
+		pd["yaw"] = _yaw_after(r, float(pd["yaw"]))
+		for e in pd["slats"]:
+			e["basis"] = r.basis * (e["basis"] as Basis)
+
+
+## A heading (`yaw` about up) as transform `m` turns it.
+static func _yaw_after(m: Transform3D, yaw: float) -> float:
+	var v := m.basis * Vector3(cos(yaw), 0, -sin(yaw))
+	return atan2(-v.z, v.x)
+
+
+## Part `id`'s joint ([parent, id, at, dir, up]; [] - a part with none: the hub).
+func _joint_to(id: String) -> Array:
+	for j in joints:
+		if str(j[1]) == id:
+			return j
+	return []
+
+
+## A kind's height range (`span`'s [low, high]) widened to take in `y`.
+static func _grow(span: Dictionary, kind: String, y: float) -> void:
+	if not span.has(kind):
+		span[kind] = [y, y]
+	else:
+		span[kind] = [minf(span[kind][0], y), maxf(span[kind][1], y)]
+
+
+## A piece's own shapings (its kind's look, lights, sides, flare, boxes' sizes, spacing, taper, swell, stagger,
+## jitter) - `at` its part's frame's point, `span` its kind's height range, `i` its index in its kind. False: gone.
+func _shape_piece(p: Part, kind: String, at: Vector3, span: Array, i: int) -> bool:
+	var lk := int(_props.get(kind + "_look", 0))
+	if lk > 0 and p.look != "lights" and p.look != "glow":
+		p.look = LOOK_OF[lk]
+	if p.look == "lights":
+		var l := _v(kind + "_lights", 1.0)
+		if l == 0.0:
+			return false
+		p.size.y *= l
+		if p.kind == 1:
+			var bo := _v(kind + "_band_out", 1.0)
+			p.size.x *= bo
+			p.size.z *= bo
+	if p.kind == 2:
+		var b := _v(kind + "_beacon", 1.0)
+		if b == 0.0:
+			return false
+		p.size *= b
+	if p.kind == 1:
+		var sd := int(_props.get(kind + "_sides", 0))
+		if sd > 0:
+			p.seg = SIDES_OF[sd]
+		p.size.x *= _v(kind + "_flare", 1.0)
+		p.size.z *= _v(kind + "_point", 1.0)
+	if p.kind == 0 and BOX_KEYS.has(kind):
+		var bk: Array = BOX_KEYS[kind]
+		p.size = p.size * Vector3(_k(bk[0]), _k(bk[1]), _k(bk[2]))
+	var d := _moved(kind, at, span, i, p.position)
+	var s := _girth_at(kind, span, p.position.y)
+	if p.kind == 1:   # (a drum: each end as wide as its height has it)
+		var st0 := _girth_at(kind, span, (p.position + p.basis.y * p.size.y * 0.5).y)
+		var sb0 := _girth_at(kind, span, (p.position - p.basis.y * p.size.y * 0.5).y)
+		p.size.x *= st0
+		p.size.z *= sb0
+	elif s != 1.0:
+		p.basis = Basis.from_scale(Vector3(s, 1.0, s)) * p.basis
+	if s != 1.0:
+		d += Vector3(p.position.x - at.x, 0, p.position.z - at.z) * (s - 1.0)
+	p.position += d
+	var st := _v(kind + "_stagger", 0.0)
+	if st != 0.0 and i % 2 == 1:
+		if p.kind == 1:
+			p.phase += deg_to_rad(st)
+		else:
+			p.basis = p.basis * Basis(Vector3.UP, deg_to_rad(st))
+	return true
+
+
+## How far a piece of `kind` at `pos` is moved by its spacing (about `at`) and its jitter.
+func _moved(kind: String, at: Vector3, _span: Array, i: int, pos: Vector3) -> Vector3:
+	var d := Vector3.ZERO
+	var sp := _v(kind + "_spacing", 1.0)
+	if sp != 1.0:
+		d.y += (pos.y - at.y) * (sp - 1.0)
+	var jt := _v(kind + "_jitter", 0.0)
+	if jt != 0.0:
+		var h := hash([kind, i])
+		d += Vector3(float(h & 1023) / 511.5 - 1.0, float((h >> 10) & 1023) / 511.5 - 1.0, float((h >> 20) & 1023) / 511.5 - 1.0) * jt
+	return d
+
+
+## Its kind's taper and swell at height `y`: how much wider (x) a piece there is.
+func _girth_at(kind: String, span: Array, y: float) -> float:
+	var tp := _v(kind + "_taper", 1.0)
+	var sw := _v(kind + "_swell", 1.0)
+	if tp == 1.0 and sw == 1.0:
+		return 1.0
+	var f := clampf((y - float(span[0])) / maxf(float(span[1]) - float(span[0]), 0.001), 0.0, 1.0)
+	return lerpf(1.0, tp, f) * (1.0 + (sw - 1.0) * sin(PI * f))
+
+
+## A drawn piece's own shapings (as _shape_piece; and the banners' and emblems' own): the ops it makes now ([] gone).
+func _shape_op(op: Array, kind: String, at: Vector3, span: Array, i: int) -> Array:
+	var a: Array = op[1]
+	if str(op[0]) == "panel" and int(a[3]) == EmpireKit.FRIEZE and kind == "ring":
+		var fz := _v("ring_frieze", 1.0)
+		if fz == 0.0:
+			return []
+		a[2] = (a[2] as Vector3) * fz
+	var out: Array = [op]
+	if kind == "emblems":
+		out = _emblem_ops(op)
+	var p := _op_point(op)
+	var d := _moved(kind, at, span, i, p)
+	var s := _girth_at(kind, span, p.y)
+	if s != 1.0:
+		d += Vector3(p.x - at.x, 0, p.z - at.z) * (s - 1.0)
+	if d != Vector3.ZERO:
+		for o in out:
+			_op_map(o, Transform3D(Basis.IDENTITY, d), 1.0)
+	return out
+
+
+## A banner's or an emblem's shapings (PARTS "emblems"): its design, length, width, standing out, pairs, rod, board, tail.
+func _emblem_ops(op: Array) -> Array:
+	var a: Array = op[1]
+	var out: Array = [op]
+	var ds: int = DESIGN_OF[int(_props.get("emblems_design", 0))]
+	var face := Vector3.ZERO
+	if str(op[0]) == "panel":
+		if ds >= 0:
+			a[3] = ds
+		var ln := _v("emblems_length", 1.0)
+		if ln != 1.0:   # (hung from its top: that stays)
+			var top: Vector3 = (a[0] as Vector3) - (a[2] as Vector3)
+			a[2] = (a[2] as Vector3) * ln
+			a[0] = top + (a[2] as Vector3)
+		a[1] = (a[1] as Vector3) * _v("emblems_width", 1.0)
+		face = (a[4] as Vector3).normalized()
+	elif str(op[0]) == "disc":
+		if ds >= 0:
+			a[4] = ds
+		face = (a[1] as Vector3).normalized()
+	var o := _v("emblems_out", 0.0)
+	if o != 0.0:
+		_op_map(op, Transform3D(Basis.IDENTITY, face * o), 1.0)
+	if str(op[0]) != "panel":
+		return out
+	var mid: Vector3 = a[0]
+	var right: Vector3 = a[1]
+	var down: Vector3 = a[2]
+	if int(_props.get("emblems_pair", 0)) == 1:   # (two side by side)
+		var b := op.duplicate(true)
+		_op_map(op, Transform3D(Basis.IDENTITY, -right * 1.1), 1.0)
+		_op_map(b, Transform3D(Basis.IDENTITY, right * 1.1), 1.0)
+		out.append(b)
+		right *= 2.2
+	var rod := _v("emblems_rod", 0.0)
+	if rod > 0.0:
+		out.append(["cyl", [mid - down - right * 1.15, mid - down + right * 1.15, rod, rod, EmpireKit.GOLD, 8, true], op[2]])
+	var bk := _v("emblems_backing", 0.0)
+	if bk > 0.0 and right.length() > 0.0 and down.length() > 0.0:
+		var bas := Basis(right.normalized(), -down.normalized(), face)
+		out.append(["box", [Vector3(right.length() * 2.0 + 2.0, down.length() * 2.0 + 2.0, bk), Transform3D(bas, mid - face * (bk * 0.5 + 0.2)), EmpireKit.IRON], op[2]])
+	var tl := _v("emblems_tail", 0.0)
+	if tl > 0.0 and down.length() > 0.0:
+		var foot := mid + down
+		out.append(["tri", [foot - right, foot + right, foot + down.normalized() * right.length() * 2.0 * tl, int(a[3]), foot - face], op[2]])
+	return out
+
+
+## A drawn piece's main point (where it is).
+static func _op_point(op: Array) -> Vector3:
+	var a: Array = op[1]
+	match str(op[0]):
+		"cyl":
+			return ((a[0] as Vector3) + (a[1] as Vector3)) * 0.5
+		"boxat":
+			return a[1]
+		"box", "slab":
+			return (a[1] as Transform3D).origin
+	return a[0]
+
+
+## A drawn piece moved by `m` (its round parts' radii x `rk`).
+static func _op_map(op: Array, m: Transform3D, rk: float) -> void:
+	var a: Array = op[1]
+	if str(op[0]) == "boxat":   # (as a box placed by a transform: it can lean now)
+		op[0] = "box"
+		op[1] = [a[0], Transform3D(Basis(Vector3.UP, float(a[3])), a[1]), a[2]]
+		a = op[1]
+	match str(op[0]):
+		"panel":
+			a[0] = m * (a[0] as Vector3)
+			a[1] = m.basis * (a[1] as Vector3)
+			a[2] = m.basis * (a[2] as Vector3)
+			a[4] = m.basis * (a[4] as Vector3)
+		"disc":
+			a[0] = m * (a[0] as Vector3)
+			a[1] = (m.basis * (a[1] as Vector3)).normalized()
+			a[2] = m.basis * (a[2] as Vector3)
+			a[3] = float(a[3]) * rk
+		"cyl":
+			a[0] = m * (a[0] as Vector3)
+			a[1] = m * (a[1] as Vector3)
+			a[2] = float(a[2]) * rk
+			a[3] = float(a[3]) * rk
+		"box", "slab":
+			a[1] = m * (a[1] as Transform3D)
+		"tri":
+			for k in 3:
+				a[k] = m * (a[k] as Vector3)
+			a[4] = m * (a[4] as Vector3)
 
 
 # --- The empires' stations ------------------------------------------------------------
@@ -157,12 +921,16 @@ func _empire(rng: RandomNumberGenerator, emp: String) -> void:
 			["trim", EmpireKit.GOLD], ["steel", EmpireKit.STEEL]]:
 		_mats[k[0]] = EmpireKit.zone_mat(k[1], "station", emp)
 	var lamp: Color = L["lamp"]
+	if int(_props.get("lamp_colour", 0)) != 0:
+		lamp = [lamp, Color(1.0, 0.25, 0.2), Color(0.3, 1.0, 0.45), Color(1.0, 0.97, 0.9), Color(0.35, 0.6, 1.0)][int(_props["lamp_colour"])]
 	_mats["glow"] = _mat(lamp, 0.0, 0.5, lamp * 3.0)
 	_mats["lights"] = _mat(lamp, 0.0, 0.5, lamp * 2.4)
 	_ring = Node3D.new()
 	_ring.name = "Ring"
 	add_child(_ring)
 	_dress = Dress.new()
+	_frames["hub"] = [Vector3.ZERO, Vector3.UP, Vector3.BACK]
+	_at("hub")
 	var at: Array   # [the radius its platforms stand out from, their decks' height]
 	match emp:
 		"athens": at = _athens(rng)
@@ -233,14 +1001,27 @@ func _frieze(a: float, r: float, y: float, half_len: float, half_h: float, reps:
 	_dress.panel(_out(a) * r + Vector3(0, y, 0), o.cross(Vector3.UP) * half_len, Vector3(0, -half_h, 0), EmpireKit.FRIEZE, o, reps / 40.0)
 
 
-## A banner hung with its top at `top`, facing `o`.
+## A banner hung with its top at `top`, facing `o` (a part of its own: "emblems#<n>", on what it hangs from).
 func _banner(top: Vector3, o: Vector3, half_w: float, h: float) -> void:
+	var was := _tag
+	_part("emblems#%d" % _n_emb, was, top, Vector3.DOWN, o)
+	_n_emb += 1
 	_dress.panel(top - Vector3(0, h * 0.5, 0), o.cross(Vector3.UP).normalized() * half_w, Vector3(0, -h * 0.5, 0), EmpireKit.BANNER, o)
+	_at(was)
 
 
 ## The emblem on a disc, flat, facing up (or down).
 func _roundel(at: Vector3, r: float, down := false) -> void:
-	_dress.disc(at, Vector3.DOWN if down else Vector3.UP, Vector3.FORWARD, r, EmpireKit.ROUNDEL, 40)
+	_emblem_on(at, Vector3.DOWN if down else Vector3.UP, Vector3.FORWARD, r, 40)
+
+
+## The emblem on a disc facing `normal` (a part of its own: "emblems#<n>", on what it's set in).
+func _emblem_on(at: Vector3, normal: Vector3, up: Vector3, r: float, seg: int) -> void:
+	var was := _tag
+	_part("emblems#%d" % _n_emb, was, at, normal, up)
+	_n_emb += 1
+	_dress.disc(at, normal, up, r, EmpireKit.ROUNDEL, seg)
+	_at(was)
 
 
 ## A row of columns (drawn only): `n` from `from` every `step`, `h` high.
@@ -255,18 +1036,28 @@ func _columns(from: Vector3, step: Vector3, n: int, r: float, h: float, zone := 
 ## decks at `y` - railed, lamps along their rims, floodlit, a banner under each.
 func _ring_platforms(r_out: float, y: float) -> void:
 	var pad_id := 1
-	for i in 4:
-		var a := TAU * i / 4.0 + PI * 0.25
+	var count := int(_props.get("platform_count", 4))
+	var small := PAD_SMALL * _k("pad_small")
+	var large := PAD_LARGE * _k("pad_large")
+	var gap := 20.0 * _k("pad_gap")
+	var out := _v("platforms_reach", 0.0)
+	var rail := 4.5 * _k("rails_height")
+	var rsg := int(_props.get("rails_sides", 6))
+	var ring_id := _ring_id
+	for i in count:
+		var a := TAU * i / float(count) + PI * 0.25 + deg_to_rad(_v("platform_turn", 0.0))
 		var dir := _out(a)
 		var big := i % 2 == 0
-		var pw := PAD_LARGE + 60.0 if big else PAD_SMALL * 3.0 + 80.0
-		var pd := PAD_LARGE + 60.0 if big else PAD_SMALL + 70.0
-		var centre := dir * (r_out + pd * 0.5 - 4.0) + Vector3(0, y, 0)
+		var pw := large + 60.0 if big else small * 3.0 + 80.0 + (gap - 20.0) * 2.0
+		var pd := large + 60.0 if big else small + 70.0
+		var centre := dir * (r_out + pd * 0.5 - 4.0 + out) + Vector3(0, y, 0)
 		var side := dir.cross(Vector3.UP)
+		var pid := "platforms#%d" % i
+		_part(pid, ring_id, dir * (r_out - 4.0 + out) + Vector3(0, y, 0), dir, Vector3.UP)
 		var n := 1 if big else 3
 		var holes: Array = []
 		for j in n:
-			holes.append([(j - (n - 1) * 0.5) * (PAD_SMALL + 20.0), PAD_LARGE if big else PAD_SMALL])
+			holes.append([(j - (n - 1) * 0.5) * (small + gap), large if big else small])
 		_platform(centre, -a, pd, pw, holes)
 		var rec := {"centre": centre, "yaw": -a, "pd": pd, "pw": pw, "big": big, "pads": [], "holes": holes}
 		for h in holes:
@@ -277,16 +1068,22 @@ func _ring_platforms(r_out: float, y: float) -> void:
 			pad_id += 1
 		platforms.append(rec)
 		var top := centre + Vector3(0, 12.0, 0)
-		for e in [[dir * (pd * 0.5 - 2.0), side * (pw * 0.5)], [side * (pw * 0.5 - 2.0), dir * (pd * 0.5)], [-side * (pw * 0.5 - 2.0), dir * (pd * 0.5)]]:
+		for e in [[dir * (pd * 0.5 - 2.0), side * (pw * 0.5), "out"], [side * (pw * 0.5 - 2.0), dir * (pd * 0.5), "left"], [-side * (pw * 0.5 - 2.0), dir * (pd * 0.5), "right"]]:
 			var o: Vector3 = top + e[0]
 			var half: Vector3 = e[1]
-			_dress.cyl(o - half + Vector3(0, 4.5, 0), o + half + Vector3(0, 4.5, 0), 0.35, 0.35, EmpireKit.STEEL, 6, false)
-			_dress.cyl(o - half + Vector3(0, 0.4, 0), o + half + Vector3(0, 0.4, 0), 0.5, 0.5, EmpireKit.LAMP, 6, false)
-			var posts := int(half.length() * 2.0 / 12.0)
+			var edge := (e[0] as Vector3).normalized()   # (each railing a part of its own: on its deck's edge, its frame aslant)
+			_part("rails#%d%s" % [i, e[2]], pid, o, (Vector3.UP + edge * 0.37 + half.normalized() * 0.61).normalized(), edge)
+			if rail > 0.0:
+				_dress.cyl(o - half + Vector3(0, rail, 0), o + half + Vector3(0, rail, 0), 0.35 * _k("rails_thick"), 0.35 * _k("rails_thick"), EmpireKit.STEEL, rsg, false)
+			if _k("rails_strip") > 0.0:
+				_dress.cyl(o - half + Vector3(0, 0.4, 0), o + half + Vector3(0, 0.4, 0), 0.5 * _k("rails_strip"), 0.5 * _k("rails_strip"), EmpireKit.LAMP, rsg, false)
+			var posts := int(half.length() * 2.0 / (12.0 * _k("rails_posts")))
 			for q in posts + 1:
 				var pp := o - half + half * 2.0 * q / maxf(posts, 1)
-				_dress.cyl(pp, pp + Vector3(0, 4.5, 0), 0.3, 0.3, EmpireKit.STEEL, 4, false)
-		_banner(centre + dir * (pd * 0.5 + PORT_ROOMS + 1.0) - Vector3(0, 14.0, 0), dir, 12.0, 26.0)   # (on the port's outer wall)
+				if rail > 0.0:
+					_dress.cyl(pp, pp + Vector3(0, rail, 0), 0.3 * _k("rails_post_width"), 0.3 * _k("rails_post_width"), EmpireKit.STEEL, 4, false)
+		_at(pid)
+		_banner(centre + dir * (pd * 0.5 + PORT_ROOMS * _k("dock_rooms") + 1.0) - Vector3(0, 14.0, 0), dir, 12.0, 26.0)   # (on the port's outer wall)
 		var flood := OmniLight3D.new()
 		flood.light_color = (EmpireKit.look(_emp)["lamp"] as Color).lerp(Color(1.0, 0.9, 0.75), 0.6)
 		flood.light_energy = 3.0
@@ -302,12 +1099,14 @@ func _ring_platforms(r_out: float, y: float) -> void:
 ## a tower of stacked discs - a spire above, one hanging below - the bull's
 ## banners hung from the ring and the hub.
 func _minoan(rng: RandomNumberGenerator) -> Array:
-	var ring_r := rng.randf_range(820.0, 920.0)
-	var W := 120.0                 # (the ring's section: wide, tall)
-	var H := 110.0
+	var ring_r := rng.randf_range(820.0, 920.0) * _k("ring_radius")
+	var W := 120.0 * _k("ring_width")    # (the ring's section: wide, tall)
+	var H := 110.0 * _k("ring_height")
 	var C := 22.0                  # (its chamfers)
-	var segs := 32
+	var segs := _segs(32)
 	var seg_len := ring_r * TAU / segs
+	_part("ring", "hub", Vector3.ZERO, Vector3.UP, Vector3.BACK)
+	var nt := 0
 	for i in segs:
 		var a := TAU * (i + 0.5) / segs
 		var out := _out(a)
@@ -328,30 +1127,41 @@ func _minoan(rng: RandomNumberGenerator) -> Array:
 		if i % 2 == 0:
 			_frieze(a, ring_r + W * 0.5 + 0.8, 18.0, seg_len * 0.48, 10.0, 6)
 		if i % 8 == 3:   # (towers on the ring, now and then)
+			_part("towers#%d" % nt, "ring", at + Vector3(0, H * 0.5, 0), Vector3.UP, out)
+			nt += 1
 			_arc(a, ring_r, H * 0.5 + 23.0, Vector3(34, 46, 34), "hull")
 			_piece(_pc(1.5, 2.5, 90, 6), "dark", at + Vector3(8, H * 0.5 + 90.0, 0))
+			_at("ring")
 		if i % 4 == 2:   # (banners under it)
 			_banner(at + out * (W * 0.5 + 2.0) - Vector3(0, H * 0.5, 0), out, 16.0, 88.0)
 	# The tower: discs stacked on a column, a spire up, one hanging down.
+	_at("hub")
 	_tiers([[-520.0, 30.0, 20.0, 160.0, "dark"], [-380.0, 120.0, 60.0, 140.0, "hull"], [-240.0, 200.0, 50.0, 130.0, "paint"],
 		[-40.0, 260.0, 120.0, 260.0, "hull"], [90.0, 150.0, 150.0, 150.0, "hull"], [200.0, 230.0, 40.0, 230.0, "paint"],
 		[320.0, 110.0, 200.0, 110.0, "hull"], [460.0, 160.0, 36.0, 160.0, "hull"]])
+	_part("spire", "hub", Vector3(0, 478.0, 0), Vector3.UP, Vector3.BACK)
 	_piece(_pc(60.0, 90.0, 200.0, 16), "hull", Vector3(0, 580.0, 0))
 	_piece(_pc(18.0, 40.0, 260.0, 12), "hull", Vector3(0, 800.0, 0))
 	_piece(_pc(3.0, 14.0, 220.0, 8), "dark", Vector3(0, 1040.0, 0))
 	_piece(_ps(10.0), "glow", Vector3(0, 1160.0, 0)).name = "Beacon"
 	for k in 6:
 		var a := TAU * k / 6.0
-		_piece(_pc(1.2, 3.0, 120.0 + 40.0 * (k % 3), 6), "dark", Vector3(cos(a) * 75.0, 680.0 + 20.0 * (k % 3), sin(a) * 75.0))
+		var mh := 120.0 + 40.0 * (k % 3)
+		_part("masts#%d" % k, "spire", Vector3(cos(a) * 75.0, 680.0 + 20.0 * (k % 3) - mh * 0.5, sin(a) * 75.0), Vector3.UP + _out(a) * 0.3, _out(a))
+		_piece(_pc(1.2, 3.0, mh, 6), "dark", Vector3(cos(a) * 75.0, 680.0 + 20.0 * (k % 3), sin(a) * 75.0))
+	_part("keel", "hub", Vector3(0, -530.0, 0), Vector3.DOWN + Vector3.RIGHT * 0.2, Vector3.BACK)
 	_piece(_pc(30.0, 120.0, 240.0, 16), "hull", Vector3(0, -720.0, 0))
 	_piece(_pc(4.0, 30.0, 240.0, 12), "dark", Vector3(0, -960.0, 0))
+	_at("hub")
 	for k in 4:   # (the hub's banners)
 		var o := _out(TAU * (k + 0.5) / 4.0)
 		_banner(o * 262.0 + Vector3(0, -105.0, 0), o, 22.0, 120.0)
 	# Spokes and bridges out to the ring.
-	for k in 6:
-		var a := TAU * k / 6.0
+	var ns := _spokes(6)
+	for k in ns:
+		var a := TAU * k / float(ns)
 		var r1 := ring_r - W * 0.5
+		_part("spokes#%d" % k, "hub", _out(a) * 140.0 + Vector3(0, -10.0 if k % 2 else 18.0, 0), _out(a), Vector3.UP)
 		var sp := _radial(a, 140.0, r1, -10.0 if k % 2 else 18.0, 36.0, 30.0, "hull")
 		_radial(a, 140.0 + (r1 - 140.0) * 0.05, r1 - (r1 - 140.0) * 0.05, sp.position.y + 4.0, 37.0, 4.0, "lights")
 		_radial(a + 0.08, 150.0, r1, 40.0, 14.0, 8.0, "dark")
@@ -385,7 +1195,7 @@ func _temple(a: float, r: float, y0: float, w: float, d: float, h: float) -> voi
 		var org: Vector3 = at + o * sd * (d * 0.5 + 1.0) + Vector3(0, ey + 14.5, 0)
 		_dress.slab(PackedVector2Array([Vector2(-hw, 0), Vector2(hw, 0), Vector2(0, rise)]), Transform3D(Basis(tan, o * sd, Vector3.UP), org), 3.0,
 			EmpireKit.MAIN, EmpireKit.GOLD)
-		_dress.disc(org + Vector3(0, rise * 0.36, 0) + o * sd * 2.0, o * sd, Vector3.UP, rise * 0.3, EmpireKit.ROUNDEL, 24)
+		_emblem_on(org + Vector3(0, rise * 0.36, 0) + o * sd * 2.0, o * sd, Vector3.UP, rise * 0.3, 24)
 
 
 ## Athens': a marble ring under navy roofs with gold cornices and the meander
@@ -393,11 +1203,12 @@ func _temple(a: float, r: float, y0: float, w: float, d: float, h: float) -> voi
 ## under a cone of a roof, the owl on its crown - on stoas (colonnaded arms)
 ## out to the temples.
 func _athens(rng: RandomNumberGenerator) -> Array:
-	var R := rng.randf_range(830.0, 900.0)
-	var W := 96.0
-	var H := 72.0
-	var segs := 36
+	var R := rng.randf_range(830.0, 900.0) * _k("ring_radius")
+	var W := 96.0 * _k("ring_width")
+	var H := 72.0 * _k("ring_height")
+	var segs := _segs(36)
 	var sl := R * TAU / segs
+	_part("ring", "hub", Vector3.ZERO, Vector3.UP, Vector3.BACK)
 	for i in segs:
 		var a := TAU * (i + 0.5) / segs
 		_arc(a, R, 0.0, Vector3(sl * 1.01, H, W), "hull")
@@ -407,8 +1218,10 @@ func _athens(rng: RandomNumberGenerator) -> Array:
 			_arc(a, R + side * (W * 0.5 + 0.4), -16.0, Vector3(sl * 0.8, 6.0, 1.5), "lights")
 		_frieze(a, R + W * 0.5 + 0.8, 14.0, sl * 0.5, 9.0, 8)
 	for k in 4:
+		_part("towers#%d" % k, "ring", _out(TAU * k / 4.0) * R + Vector3(0, H * 0.5 + 10.0, 0), Vector3.UP, _out(TAU * k / 4.0))
 		_temple(TAU * k / 4.0, R, H * 0.5 + 10.0, 170.0, 130.0, 80.0)
 	# The tholos.
+	_at("hub")
 	_tiers([[-470.0, 30.0, 24.0, 120.0, "dark"], [-380.0, 150.0, 70.0, 110.0, "hull"], [-270.0, 220.0, 50.0, 160.0, "paint"],
 		[-170.0, 180.0, 90.0, 180.0, "hull"], [-70.0, 240.0, 110.0, 240.0, "hull"], [-9.0, 248.0, 12.0, 248.0, "trim", false]])
 	_piece(_pc(150.0, 150.0, 120.0, 32), "hull", Vector3(0, 57.0, 0))
@@ -420,15 +1233,18 @@ func _athens(rng: RandomNumberGenerator) -> Array:
 		[204.0, 118.0, 6.0, 118.0, "trim", false]])
 	_roundel(Vector3(0, 207.4, 0), 108.0)
 	_roundel(Vector3(0, -482.5, 0), 26.0, true)
+	_part("spire", "hub", Vector3(-150.0, 130.0, 0), Vector3.UP, Vector3.BACK)
 	_piece(_pc(6.0, 10.0, 240.0, 8), "trim", Vector3(-150.0, 250.0, 0))   # (a mast beside the crown, its lamp)
 	_piece(_ps(9.0), "glow", Vector3(-150.0, 376.0, 0)).name = "Beacon"
+	_part("keel", "hub", Vector3(0, -482.0, 0), Vector3.DOWN, Vector3.BACK)
 	_piece(_pc(4.0, 30.0, 200.0, 12), "dark", Vector3(0, -582.0, 0))
 	# The stoas out to the temples; struts to the platforms' sides.
-	for k in 4:
-		var a := TAU * k / 4.0
+	for k in _spokes(4):
+		var a := TAU * k / float(_spokes(4))
 		var o := _out(a)
 		var tan := o.cross(Vector3.UP)
 		var r1 := R - W * 0.5
+		_part("spokes#%d" % k, "hub", o * 235.0 + Vector3(0, -30.0, 0), o, Vector3.UP)
 		_radial(a, 235.0, r1, -30.0, 52.0, 34.0, "hull")
 		_radial(a, 235.0, r1, -10.0, 60.0, 6.0, "paint")
 		_radial(a, 250.0, r1 - 10.0, -32.0, 53.0, 4.0, "lights")
@@ -444,13 +1260,16 @@ func _athens(rng: RandomNumberGenerator) -> Array:
 ## spear tips out from four of them; in the middle an eight-sided keep, the
 ## lambda great on its roof.
 func _sparta(rng: RandomNumberGenerator) -> Array:
-	var R := rng.randf_range(820.0, 880.0)      # (the wall's sides this far out)
-	var W := 130.0
-	var H := 100.0
-	var side := 2.0 * R * tan(PI / 8.0)
-	var Rv := R / cos(PI / 8.0)
-	for i in 8:
-		var a := TAU * (i + 0.5) / 8.0
+	var R := rng.randf_range(820.0, 880.0) * _k("ring_radius")      # (the wall's sides this far out)
+	var W := 130.0 * _k("ring_width")
+	var H := 100.0 * _k("ring_height")
+	var nw := _segs(8)
+	var side := 2.0 * R * tan(PI / nw)
+	var Rv := R / cos(PI / nw)
+	_part("ring", "hub", Vector3.ZERO, Vector3.UP, Vector3.BACK)
+	for i in nw:
+		_at("ring")
+		var a := TAU * (i + 0.5) / nw
 		_arc(a, R, 0.0, Vector3(side + W * 0.3, H, W), "dark")
 		for j in 5:   # (its armour: plates out and on top, cream and crimson in turn)
 			var off := (j - 2) * side / 5.0
@@ -461,8 +1280,9 @@ func _sparta(rng: RandomNumberGenerator) -> Array:
 			_arc(a, R - W * 0.5 - 0.4, -6.0, Vector3(side / 5.0 - 40.0, 4.0, 1.5), "lights", off)
 		_frieze(a, R + W * 0.5 + 5.6, 36.0, side * 0.46, 6.0, 30)
 		# (a bastion at the corner, the lambda on its roof, a turret; a spear tip from every other)
-		var av := TAU * i / 8.0
+		var av := TAU * i / nw
 		var o := _out(av)
+		_part("towers#%d" % i, "ring", o * Rv + Vector3(0, -H * 0.5, 0), Vector3.UP, o)
 		_piece(_pc(108.0, 118.0, H + 70.0, 8), "paint", o * Rv + Vector3(0, 10.0, 0))
 		_piece(_pc(122.0, 122.0, 16.0, 8), "hull", o * Rv + Vector3(0, H * 0.5 + 40.0, 0))
 		_roundel(o * Rv + Vector3(0, H * 0.5 + 48.6, 0), 92.0)
@@ -473,17 +1293,21 @@ func _sparta(rng: RandomNumberGenerator) -> Array:
 		if i % 2 == 0:
 			_spike(o * (Rv + 116.0), o, 260.0, 26.0, "trim")
 	# The keep.
+	_at("hub")
 	_tiers([[-420.0, 40.0, 30.0, 150.0, "dark"], [-320.0, 180.0, 80.0, 150.0, "paint"], [-200.0, 230.0, 70.0, 200.0, "dark"],
 		[0.0, 250.0, 150.0, 250.0, "paint"], [-40.0, 257.0, 26.0, 257.0, "hull", false], [81.0, 236.0, 12.0, 236.0, "dark", false]], 8)
 	_roundel(Vector3(0, 87.6, 0), 196.0)
 	_roundel(Vector3(0, -435.5, 0), 34.0, true)
 	for k in 4:
 		var o := _out(TAU * (k + 0.5) / 4.0)
+		_part("masts#%d" % k, "hub", o * 214.0 + Vector3(0, 45.0, 0), Vector3.UP, o)
 		_piece(_pc(26.0, 30.0, 130.0, 8), "dark", o * 214.0 + Vector3(0, 110.0, 0))
 		_piece(_ps(7.0), "glow", o * 214.0 + Vector3(0, 180.0, 0))
+	_part("keel", "hub", Vector3(0, -435.0, 0), Vector3.DOWN, Vector3.BACK)
 	_piece(_pc(4.0, 34.0, 220.0, 8), "dark", Vector3(0, -545.0, 0))
-	for k in 4:
-		var a := TAU * k / 4.0
+	for k in _spokes(4):
+		var a := TAU * k / float(_spokes(4))
+		_part("spokes#%d" % k, "hub", _out(a) * 240.0, _out(a), Vector3.UP)
 		_radial(a, 240.0, Rv - 100.0, 0.0, 72.0, 52.0, "dark")
 		_radial(a, 260.0, Rv - 110.0, 28.5, 60.0, 5.0, "paint")
 		_radial(a, 260.0, Rv - 110.0, 4.0, 73.0, 4.0, "lights")
@@ -496,15 +1320,17 @@ func _sparta(rng: RandomNumberGenerator) -> Array:
 ## corbelled dome of the old tombs, gold on its crown; gold shields on the
 ## stone arms out to the wall.
 func _mycenae(rng: RandomNumberGenerator) -> Array:
-	var R := rng.randf_range(830.0, 890.0)
-	var W := 120.0
-	var segs := 24
+	var R := rng.randf_range(830.0, 890.0) * _k("ring_radius")
+	var W := 120.0 * _k("ring_width")
+	var hk := _k("ring_height")
+	var segs := _segs(24)
 	var sl := R * TAU / segs
+	_part("ring", "hub", Vector3.ZERO, Vector3.UP, Vector3.BACK)
 	for i in segs:
 		var a := TAU * (i + 0.5) / segs
-		var h := rng.randf_range(84.0, 132.0)
+		var h := rng.randf_range(84.0, 132.0) * hk
 		var w := W + rng.randf_range(-8.0, 26.0)
-		_arc(a, R, -5.0, Vector3(sl * 1.02, 76.0, W * 0.8), "dark")
+		_arc(a, R, -5.0, Vector3(sl * 1.02, 76.0 * hk, W * 0.8), "dark")
 		_arc(a, R + (w - W) * 0.25, h * 0.5 - 50.0, Vector3(sl * 0.955, h, w), "hull")
 		var ro := R + (w - W) * 0.25 + w * 0.5
 		if i % 3 == 1:
@@ -517,19 +1343,24 @@ func _mycenae(rng: RandomNumberGenerator) -> Array:
 			_arc(a, ro + 0.4, -22.0, Vector3(9.0, 12.0, 1.5), "lights", q * sl * 0.22)
 			_arc(a, R - W * 0.4 - 0.4, -18.0, Vector3(sl * 0.3, 5.0, 1.5), "lights", q * sl * 0.22)
 	# The tholos.
+	_at("hub")
 	_tiers([[-460.0, 40.0, 30.0, 140.0, "dark"], [-360.0, 170.0, 80.0, 140.0, "hull"], [-240.0, 250.0, 60.0, 180.0, "dark"],
 		[-130.0, 200.0, 100.0, 200.0, "hull"], [-40.0, 300.0, 80.0, 300.0, "hull"]])
 	var top := _dome(0.0, 292.0, 10, "hull", 0.93)
 	_piece(_pc(262.0, 262.0, 9.0, 32), "paint", Vector3(0, 62.0, 0))
 	_piece(_pc(180.0, 180.0, 7.0, 32), "trim", Vector3(0, 196.0, 0))
+	_part("spire", "hub", Vector3(0, top, 0), Vector3.UP, Vector3.BACK)
 	_piece(_pc(8.0, 30.0, 70.0, 12), "trim", Vector3(0, top + 35.0, 0))
 	_piece(_ps(9.0), "glow", Vector3(0, top + 80.0, 0)).name = "Beacon"
+	_at("hub")
 	_roundel(Vector3(0, -475.5, 0), 34.0, true)
+	_part("keel", "hub", Vector3(0, -475.0, 0), Vector3.DOWN, Vector3.BACK)
 	_piece(_pc(4.0, 34.0, 200.0, 12), "dark", Vector3(0, -575.0, 0))
-	for k in 4:
-		var a := TAU * k / 4.0
+	for k in _spokes(4):
+		var a := TAU * k / float(_spokes(4))
 		var o := _out(a)
 		var r1 := R - W * 0.5
+		_part("spokes#%d" % k, "hub", o * 290.0 + Vector3(0, -12.0, 0), o, Vector3.UP)
 		_radial(a, 290.0, r1, -12.0, 92.0, 62.0, "hull")
 		_radial(a, 300.0, r1 - 10.0, -14.0, 93.0, 4.0, "lights")
 		for q in 3:   # (gold bands across it, a gold shield on it: the rosette)
@@ -546,11 +1377,12 @@ func _mycenae(rng: RandomNumberGenerator) -> Array:
 ## ring within, a lapis dome in the middle with gold rings turned round it,
 ## arms out to the great ring ending in Ionic volutes, lapis panels between.
 func _ionia(rng: RandomNumberGenerator) -> Array:
-	var R := rng.randf_range(840.0, 900.0)
-	var W := 74.0
-	var H := 52.0
-	var segs := 40
+	var R := rng.randf_range(840.0, 900.0) * _k("ring_radius")
+	var W := 74.0 * _k("ring_width")
+	var H := 52.0 * _k("ring_height")
+	var segs := _segs(40)
 	var sl := R * TAU / segs
+	_part("ring#outer", "hub", Vector3.ZERO, Vector3.UP, Vector3.BACK)
 	for i in segs:
 		var a := TAU * (i + 0.5) / segs
 		_arc(a, R, 0.0, Vector3(sl * 1.01, H, W), "hull")
@@ -561,21 +1393,28 @@ func _ionia(rng: RandomNumberGenerator) -> Array:
 		if i % 2 == 0:
 			_frieze(a, R + W * 0.5 + 0.8, 10.0, sl * 0.5, 7.0, 8)
 	var r2 := R * 0.6
-	var sl2 := r2 * TAU / 32.0
-	for i in 32:
-		var a := TAU * (i + 0.5) / 32.0
+	var segs2 := _segs(32)
+	var sl2 := r2 * TAU / segs2
+	_part("ring#inner", "hub", Vector3.ZERO, Vector3.UP, Vector3.BACK)
+	for i in segs2:
+		var a := TAU * (i + 0.5) / segs2
 		_arc(a, r2, 0.0, Vector3(sl2 * 1.01, 24.0, 30.0), "hull")
 		_arc(a, r2, 13.5, Vector3(sl2 * 1.012, 3.0, 18.0), "paint")
 		_arc(a, r2 + 15.4, 0.0, Vector3(sl2 * 0.8, 3.0, 1.2), "lights")
 	# The dome.
+	_at("hub")
 	_tiers([[-330.0, 30.0, 30.0, 110.0, "dark"], [-250.0, 130.0, 70.0, 110.0, "hull"], [0.0, 172.0, 92.0, 172.0, "hull"],
 		[49.0, 180.0, 8.0, 180.0, "trim", false]])
 	_dome(-46.0, 168.0, 7, "hull", 0.85, true)
 	var top := _dome(53.0, 164.0, 9, "paint", 0.94)
+	_part("spire", "hub", Vector3(0, top, 0), Vector3.UP, Vector3.BACK)
 	_piece(_pc(4.0, 22.0, 110.0, 12), "trim", Vector3(0, top + 55.0, 0))
 	_piece(_ps(9.0), "glow", Vector3(0, top + 118.0, 0)).name = "Beacon"
+	_at("hub")
 	_roundel(Vector3(0, -345.5, 0), 26.0, true)
+	_part("keel", "hub", Vector3(0, -345.0, 0), Vector3.DOWN, Vector3.BACK)
 	_piece(_pc(3.0, 26.0, 180.0, 12), "trim", Vector3(0, -435.0, 0))
+	_at("hub")
 	for k in 3:   # (the armillary's rings, gold, each turned its own way)
 		var bs := Basis(Vector3(1, 0, 0.3 * k).normalized(), 0.5 + 0.55 * k) * Basis(Vector3.UP, k * 1.1)
 		for j in 56:
@@ -583,10 +1422,12 @@ func _ionia(rng: RandomNumberGenerator) -> Array:
 			var p1 := bs * (_out(TAU * (j + 1) / 56.0) * (300.0 + 26.0 * k))
 			_dress.cyl(p0, p1, 4.5, 4.5, EmpireKit.GOLD, 6, false)
 	# The arms, their volutes over the ring; lapis panels between them.
-	for k in 4:
-		var a := TAU * k / 4.0
+	var na := _spokes(4)
+	for k in na:
+		var a := TAU * k / float(na)
 		var o := _out(a)
 		var tan := o.cross(Vector3.UP)
+		_part("spokes#%d" % k, "hub", o * 172.0, o, Vector3.UP)
 		_radial(a, 172.0, R + W * 0.5 + 30.0, 0.0, 54.0, 38.0, "hull")
 		_radial(a, 180.0, R + W * 0.5 + 20.0, 20.5, 34.0, 3.0, "paint")
 		_radial(a, 190.0, R - W * 0.5, 4.0, 55.0, 3.0, "lights")
@@ -604,10 +1445,12 @@ func _ionia(rng: RandomNumberGenerator) -> Array:
 				_dress.disc(vc + o * fs * 41.4, o * fs, Vector3.UP, 9.0, EmpireKit.ACCENT, 16)
 	for k in 8:
 		var a := TAU * (k + 0.5) / 8.0
+		_part("spokes#%d" % (na + k), "hub", _out(a) * 172.0, _out(a), Vector3.UP)
 		_radial(a, 172.0, R - W * 0.5, 0.0, 12.0, 12.0, "dark")
 		if k % 2 == 1:
 			_radial(a, r2 + 40.0, R - W * 0.5 - 30.0, 10.0, 120.0, 5.0, "paint")
 			_radial(a, r2 + 36.0, R - W * 0.5 - 26.0, 9.0, 128.0, 3.0, "trim")
+	_ring_id = "ring#outer"
 	return [R + W * 0.5, -H * 0.5 + 12.0]
 
 
@@ -615,11 +1458,12 @@ func _ionia(rng: RandomNumberGenerator) -> Array:
 ## smooth dome to a slim ring, a lamp's line along them; on the dome an idol,
 ## tall and plain, its arms folded; spirals in terracotta on drums on the ring.
 func _cyclades(rng: RandomNumberGenerator) -> Array:
-	var R := rng.randf_range(830.0, 890.0)
-	var W := 80.0
-	var H := 52.0
-	var segs := 36
+	var R := rng.randf_range(830.0, 890.0) * _k("ring_radius")
+	var W := 80.0 * _k("ring_width")
+	var H := 52.0 * _k("ring_height")
+	var segs := _segs(36)
 	var sl := R * TAU / segs
+	_part("ring", "hub", Vector3.ZERO, Vector3.UP, Vector3.BACK)
 	for i in segs:
 		var a := TAU * (i + 0.5) / segs
 		_arc(a, R, 0.0, Vector3(sl * 1.01, H, W), "hull")
@@ -632,9 +1476,11 @@ func _cyclades(rng: RandomNumberGenerator) -> Array:
 			_frieze(a, R + W * 0.5 + 0.8, -2.0, sl * 0.48, 8.0, 6)
 	for k in 4:
 		var o := _out(TAU * k / 4.0)
+		_part("towers#%d" % k, "ring", o * R + Vector3(0, H * 0.5, 0), Vector3.UP, o)
 		_piece(_pc(74.0, 74.0, 16.0, 28), "hull", o * R + Vector3(0, H * 0.5 + 8.0, 0))
 		_roundel(o * R + Vector3(0, H * 0.5 + 16.6, 0), 68.0)
 	for arm in 2:   # (the spiral's two arms)
+		_part("spokes#arm%d" % arm, "hub", _out(arm * PI) * 215.0, _out(arm * PI + 0.2), Vector3.UP)
 		var n := 40
 		for j in n:
 			var t := (j + 0.5) / n
@@ -646,9 +1492,12 @@ func _cyclades(rng: RandomNumberGenerator) -> Array:
 			var lp := _arc(ang, r, lerpf(60.0, 36.0, t) * 0.5 + 1.2, Vector3(ds.length() * 1.2, 2.4, 8.0), "lights")
 			lp.rotation.y += atan2(ds.y, ds.x)
 	# The dome, the idol on it; a bowl under it.
+	_at("hub")
 	_tiers([[-14.0, 222.0, 60.0, 222.0, "hull"]])
 	var top := _dome(16.0, 214.0, 10, "hull", 0.8)
+	_part("keel", "hub", Vector3(0, -44.0, 0), Vector3.DOWN, Vector3.BACK)
 	_dome(-44.0, 214.0, 8, "hull", 0.9, true)
+	_part("spire", "hub", Vector3(0, top, 0), Vector3.UP, Vector3.BACK)
 	_piece(_pc(20.0, 30.0, 150.0, 16), "hull", Vector3(0, top + 75.0, 0))                       # (its legs and body)
 	_piece(_pb(Vector3(86.0, 60.0, 30.0)), "hull", Vector3(0, top + 170.0, 0))                   # (shoulders, the arms folded)
 	_piece(_pb(Vector3(88.0, 8.0, 32.0)), "paint2", Vector3(0, top + 158.0, 0))
@@ -656,8 +1505,11 @@ func _cyclades(rng: RandomNumberGenerator) -> Array:
 	var head := _piece(_pc(30.0, 26.0, 62.0, 16), "hull", Vector3(0, top + 252.0, 6.0))            # (the head: a long oval, tipped back)
 	head.rotation.x = -0.22
 	_piece(_ps(8.0), "glow", Vector3(0, top + 296.0, 12.0)).name = "Beacon"
-	for k in 4:
-		_radial(TAU * (k + 0.5) / 4.0, 214.0, R - W * 0.5, -14.0, 18.0, 14.0, "dark")
+	var ns := _spokes(4)
+	for k in ns:
+		var a := TAU * (k + 0.5) / float(ns)
+		_part("spokes#%d" % k, "hub", _out(a) * 214.0 + Vector3(0, -14.0, 0), _out(a), Vector3.UP)
+		_radial(a, 214.0, R - W * 0.5, -14.0, 18.0, 14.0, "dark")
 	return [R + W * 0.5, -H * 0.5 + 12.0]
 
 
@@ -665,27 +1517,37 @@ func _cyclades(rng: RandomNumberGenerator) -> Array:
 ## and up, red plates, the skull's banners hung under it, teeth along it; in
 ## the middle a crooked stack, the skull on its roof, masts and red flags.
 func _pirates(rng: RandomNumberGenerator) -> Array:
-	var R := rng.randf_range(820.0, 880.0)
-	var W := 110.0
-	var segs := 28
+	var R := rng.randf_range(820.0, 880.0) * _k("ring_radius")
+	var W := 110.0 * _k("ring_width")
+	var hk := _k("ring_height")
+	var segs := _segs(28)
 	var sl := R * TAU / segs
+	_part("ring", "hub", Vector3.ZERO, Vector3.UP, Vector3.BACK)
+	var nt := 0
 	for i in segs:
+		_at("ring")
 		var a := TAU * (i + 0.5) / segs
 		var near_pad := absf(fposmod(a - PI * 0.25, PI * 0.5) - 0.0) < 0.3 or absf(fposmod(a - PI * 0.25, PI * 0.5) - PI * 0.5) < 0.3
 		if not near_pad and rng.randf() < 0.14:
 			continue   # (a gap: the ring's broken)
-		var h := rng.randf_range(66.0, 112.0)
+		var h := rng.randf_range(66.0, 112.0) * hk
 		var off := 0.0 if near_pad else rng.randf_range(-14.0, 14.0)
 		var o := _out(a)
 		_arc(a, R + off, 0.0, Vector3(sl * rng.randf_range(0.96, 1.04), h, W + (0.0 if near_pad else rng.randf_range(-12.0, 16.0))), "hull")
-		_arc(a, R + off, -4.0, Vector3(sl * 1.02, 44.0, W * 0.7), "dark")
+		_arc(a, R + off, -4.0, Vector3(sl * 1.02, 44.0 * hk, W * 0.7), "dark")
 		var ro := R + off + W * 0.5
 		if i % 3 == 0:
 			_arc(a, ro + 2.0, 6.0, Vector3(sl * 0.7, h * 0.6, 5.0), "paint")
 		if i % 2 == 0 and not near_pad:
+			_part("towers#%d" % nt, "ring", o * (ro + 4.0), o, Vector3.UP)
+			nt += 1
 			_spike(o * (ro + 4.0), (o + Vector3(0, rng.randf_range(-0.2, 0.3), 0)).normalized(), rng.randf_range(90.0, 190.0), 13.0, "paint2")
+			_at("ring")
 		if i % 3 == 1:
+			_part("towers#%d" % nt, "ring", o * (R + off) + Vector3(0, h * 0.5, 0), Vector3.UP, o)
+			nt += 1
 			_spike(o * (R + off) + Vector3(0, h * 0.5, 0), (Vector3.UP + o * rng.randf_range(-0.3, 0.3)).normalized(), rng.randf_range(50.0, 110.0), 9.0, "paint2")
+			_at("ring")
 		if i % 2 == 1:
 			_frieze(a, ro + 0.9, -h * 0.5 + 14.0, sl * 0.46, 9.0, 12)
 		if i % 4 == 2 and not near_pad:
@@ -693,23 +1555,33 @@ func _pirates(rng: RandomNumberGenerator) -> Array:
 		_arc(a, ro + 0.4, 18.0, Vector3(sl * 0.3, 4.0, 1.5), "lights", sl * 0.2)
 		_arc(a, R + off - W * 0.5 - 0.4, 0.0, Vector3(sl * 0.4, 4.0, 1.5), "lights")
 	# The stack in the middle.
+	_at("hub")
 	_tiers([[-420.0, 30.0, 40.0, 130.0, "dark"], [-320.0, 190.0, 90.0, 120.0, "hull"], [-210.0, 150.0, 70.0, 230.0, "dark"],
 		[-70.0, 250.0, 160.0, 210.0, "hull"], [30.0, 215.0, 40.0, 262.0, "paint"], [70.0, 200.0, 36.0, 200.0, "dark", false]], 10)
 	_roundel(Vector3(0, 88.6, 0), 180.0)
 	for k in 7:   # (spikes hanging under it)
 		var o := _out(TAU * k / 7.0 + 0.4)
+		_part("keel#%d" % k, "hub", o * 120.0 + Vector3(0, -440.0, 0), (Vector3.DOWN + o * 0.35).normalized(), o)
 		_spike(o * 120.0 + Vector3(0, -440.0, 0), (Vector3.DOWN + o * 0.35).normalized(), rng.randf_range(120.0, 240.0), 16.0, "paint2")
 	for k in 3:   # (masts, crooked, a red flag on each)
 		var o := _out(TAU * k / 3.0 + 0.9)
 		var foot := o * 215.0 + Vector3(0, 80.0, 0)
 		var up := (Vector3.UP + o * 0.18).normalized()
+		_part("masts#%d" % k, "hub", foot, up, o)
 		_spike(foot, up, 330.0, 7.0, "dark")
 		_banner(foot + up * 300.0, o.cross(Vector3.UP), 26.0, 110.0)
 		_piece(_ps(6.0), "glow", foot + up * 334.0)
-	for k in 4:
-		_radial(TAU * (k + 0.5) / 4.0 + rng.randf_range(-0.03, 0.03), 205.0, R - W * 0.5, rng.randf_range(-24.0, 6.0), 30.0, 26.0, "dark")
+	var n4 := _spokes(4)
+	for k in n4:
+		var a := TAU * (k + 0.5) / float(n4) + rng.randf_range(-0.03, 0.03)
+		var y := rng.randf_range(-24.0, 6.0)
+		_part("spokes#%d" % k, "hub", _out(a) * 205.0 + Vector3(0, y, 0), _out(a), Vector3.UP)
+		_radial(a, 205.0, R - W * 0.5, y, 30.0, 26.0, "dark")
 	for k in 3:
-		_radial(TAU * k / 3.0 + rng.randf_range(0.0, 0.5), 205.0, R - W * 0.5 - 10.0, rng.randf_range(-10.0, 20.0), 14.0, 12.0, "dark")
+		var a := TAU * k / 3.0 + rng.randf_range(0.0, 0.5)
+		var y := rng.randf_range(-10.0, 20.0)
+		_part("spokes#%d" % (n4 + k), "hub", _out(a) * 205.0 + Vector3(0, y, 0), _out(a), Vector3.UP)
+		_radial(a, 205.0, R - W * 0.5 - 10.0, y, 14.0, 12.0, "dark")
 	return [R + W * 0.5, -30.0]
 
 
@@ -726,28 +1598,36 @@ func _plain(rng: RandomNumberGenerator) -> Array:
 		_piece(_pc(r * 1.04, r * 1.04, 6.0, 24), "lights", Vector3(0, y + h * 0.5, 0))   # (a band of windows)
 		y += h
 		k += 1
+	_part("spire", "hub", Vector3(0, y, 0), Vector3.UP, Vector3.BACK)
 	_piece(_pc(core_r * 0.3, core_r * 0.6, 140.0, 12), "dark", Vector3(0, y + 70.0, 0))
 	_piece(_pc(4.0, 4.0, 260.0, 6), "dark", Vector3(0, y + 270.0, 0))
 	_piece(_ps(12.0), "glow", Vector3(0, y + 405.0, 0)).name = "Beacon"
+	_at("hub")
 	_roundel(Vector3(0, y + 0.6, 0), core_r * 0.5)
-	var ring_r := rng.randf_range(800.0, 900.0)
-	var segs := 36
+	var ring_r := rng.randf_range(800.0, 900.0) * _k("ring_radius")
+	var segs := _segs(36)
 	var sl := ring_r * TAU / segs
+	var wk := _k("ring_width")
+	var hk := _k("ring_height")
+	_part("ring", "hub", Vector3.ZERO, Vector3.UP, Vector3.BACK)
 	for i in segs:
 		var a := TAU * (i + 0.5) / segs
 		var painted := i % 4 == 0   # (a touch bigger than its plain neighbours: their faces never meet in one plane)
-		_arc(a, ring_r, 0.0, Vector3(sl * 1.02, 70.6 if painted else 70.0, 90.6 if painted else 90.0), "paint" if painted else "hull")
-		_arc(a, ring_r + 46.0, 0.4, Vector3(sl * 0.8, 8.0, 2.0), "lights")
+		_arc(a, ring_r, 0.0, Vector3(sl * 1.02, (70.6 if painted else 70.0) * hk, (90.6 if painted else 90.0) * wk), "paint" if painted else "hull")
+		_arc(a, ring_r + 46.0 * wk, 0.4, Vector3(sl * 0.8, 8.0, 2.0), "lights")
 		if i % 6 == 3:
-			_frieze(a, ring_r + 46.2, 22.0, sl * 0.48, 7.0, 6)
-	for i in 4:
-		_radial(TAU * i / 4.0, core_r * 0.7, ring_r - 45.0, 0.0, 30.0, 26.0, "dark")
+			_frieze(a, ring_r + 46.2 * wk, 22.0, sl * 0.48, 7.0, 6)
+	var ns := _spokes(4)
+	for i in ns:
+		_part("spokes#%d" % i, "hub", _out(TAU * i / float(ns)) * core_r * 0.7, _out(TAU * i / float(ns)), Vector3.UP)
+		_radial(TAU * i / float(ns), core_r * 0.7, ring_r - 45.0 * wk, 0.0, 30.0, 26.0, "dark")
 	for sd in [-1.0, 1.0]:   # (solar wings)
+		_part("towers#%d" % (0 if sd < 0.0 else 1), "hub", Vector3(0, 420.0, sd * core_r), Vector3(0, 0, sd), Vector3.UP)
 		var wing := _piece(_pb(Vector3(30, 30, 520)), "dark", Vector3(0, 420.0, sd * (core_r + 240.0)))
 		for q in 3:
 			var p := _piece(_pb(Vector3(220, 4, 150)), "paint2", wing.position + Vector3(0, 0, sd * (-150.0 + q * 160.0)))
 			p.rotation = Vector3(0, 0, 0.4)
-	return [ring_r + 45.0, -35.0 + 12.0]
+	return [ring_r + 45.0 * wk, -35.0 + 12.0]
 
 
 ## An empire's station's parts (boxes, cylinders) as one mesh in its
@@ -763,21 +1643,50 @@ func _bake() -> void:
 		"trim": EmpireKit.GOLD, "paint2": EmpireKit.ACCENT2, "steel": EmpireKit.STEEL}
 	var data: Array = []
 	for p: Part in _parts:   # (plain numbers for the worker)
-		data.append([p.kind, p.size, Transform3D(p.basis, p.position), int(zone.get(p.look, EmpireKit.MAIN)), p.seg])
+		data.append([p.kind, p.size, Transform3D(p.basis, p.position), int(zone.get(p.look, EmpireKit.MAIN)), p.seg, p.tag, p.phase])
 	var ops: Array = _dress.ops if _dress else []
 	_dress = null
+	if _split:   # (Morpheas: each part its own mesh, now - tagged, to pick, shape and snap)
+		var by := {}
+		for d in data:
+			_bake_piece(_mesher(by, str(d[5])), d)
+		for op in ops:
+			_mesher(by, str(op[2]) if op.size() > 2 else "hub").callv(op[0], op[1])
+		for id: String in by:
+			var mi := MeshInstance3D.new()
+			mi.name = "Body " + id
+			mi.mesh = (by[id] as EmpireKit.Mesher).commit()
+			mi.material_override = EmpireKit.mat("station", _emp)
+			mi.set_meta("asset_part", id)
+			mi.set_meta("keep", true)
+			add_child(mi)
+		return
 	_bake_task = Jobs.add(func():
 		var m := EmpireKit.Mesher.new()
 		for d in data:
-			var xf: Transform3D = d[2]
-			var sz: Vector3 = d[1]
-			match int(d[0]):
-				0: m.box(sz, xf, d[3])
-				1: m.cyl(xf * Vector3(0, -sz.y * 0.5, 0), xf * Vector3(0, sz.y * 0.5, 0), sz.z, sz.x, d[3], d[4])
-				_: m.box(Vector3.ONE * sz.x * 1.6, xf, d[3])
+			_bake_piece(m, d)
 		for op in ops:
 			m.callv(op[0], op[1])
 		_bake_out = m.arrays(), false, "station")
+
+
+## A part's piece into mesher `m`: [kind, size, transform, zone, segments, part, phase].
+static func _bake_piece(m: EmpireKit.Mesher, d: Array) -> void:
+	var xf: Transform3D = d[2]
+	var sz: Vector3 = d[1]
+	match int(d[0]):
+		0: m.box(sz, xf, d[3])
+		1: m.cyl(xf * Vector3(0, -sz.y * 0.5, 0), xf * Vector3(0, sz.y * 0.5, 0), sz.z, sz.x, d[3], d[4], true, d[6] if d.size() > 6 else 0.0)
+		_: m.box(Vector3.ONE * sz.x * 1.6, xf, d[3])
+
+
+## Part `id`'s Mesher in `by` (made the first time it's asked for; no part: the hub's).
+static func _mesher(by: Dictionary, id: String) -> EmpireKit.Mesher:
+	if id == "":
+		id = "hub"
+	if not by.has(id):
+		by[id] = EmpireKit.Mesher.new()
+	return by[id]
 
 
 func _bake_poll() -> void:
@@ -825,6 +1734,8 @@ func _merge() -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = (g[2] as SurfaceTool).commit()
 		mi.material_override = g[1]
+		if _split and str(g[3]).begins_with("pad"):
+			mi.set_meta("asset_part", "pads#" + str(g[3]).substr(3))
 		(g[0] as Node3D).add_child(mi)
 		if str(g[3]) != "":
 			for p in pads:
@@ -955,8 +1866,11 @@ func _platform(centre: Vector3, yaw: float, pd: float, pw: float, holes: Array) 
 		_piece(_pb(size), look, centre + b * local).rotation.y = yaw
 	var hs := holes.duplicate()
 	hs.sort_custom(func(x, y): return float(x[0]) < float(y[0]))
+	var rooms := PORT_ROOMS * _k("dock_rooms")
+	var deck := 24.0 * _k("platforms_deck")
+	var roof := (-12.0 - PORT_CEIL) * _k("platforms_roof")
 	# The deck, and under it the port's roof - both round the pads' holes.
-	for layer in [[0.0, 24.0, "hull", pd, 0.0], [(PORT_CEIL - 12.0) * 0.5, -12.0 - PORT_CEIL, "dark", pd + PORT_ROOMS, PORT_ROOMS * 0.5]]:
+	for layer in [[0.0, deck, "hull", pd, 0.0], [(PORT_CEIL - 12.0) * 0.5 if roof == -12.0 - PORT_CEIL else -12.0 - roof * 0.5, roof, "dark", pd + rooms, rooms * 0.5]]:
 		var y: float = layer[0]
 		var th: float = layer[1]
 		var depth: float = layer[3]
@@ -977,26 +1891,37 @@ func _platform(centre: Vector3, yaw: float, pd: float, pw: float, holes: Array) 
 	# The port: a module hung under the platform - its floor (the lifts come down
 	# onto it), walls, the rooms' strip past the platform's edge with a band of
 	# windows along its outer wall. Inside: CosmosHangar.
-	var x0 := -pd * 0.5 + PORT_INSET
-	var x1 := pd * 0.5 + PORT_ROOMS
-	var yf := PORT_FLOOR - 0.1         # (the lifts' decks a little proud of the floor)
+	var x0 := -pd * 0.5 + PORT_INSET * _k("dock_inset")
+	var x1 := pd * 0.5 + rooms
+	var yf := port_floor() - 0.1         # (the lifts' decks a little proud of the floor)
 	var h := PORT_CEIL - yf
 	var mid := (x0 + x1) * 0.5
+	var plat := _tag
+	var port := "port#" + plat.get_slice("#", 1)   # (a part of its own: hung under its platform, its frame aslant)
+	_part(port, plat, centre + Vector3(0, PORT_CEIL, 0), b * Vector3(0.37, -1.0, 0.61).normalized(), b.x)
+	var t := 2.0 * _k("platforms_wall")   # (the walls' thickness)
 	put.call(Vector3(x1 - x0 + 4.0, 3.0, pw + 4.0), Vector3(mid, yf - 1.5, 0), "dark")
-	put.call(Vector3(2.0, h, pw + 4.0), Vector3(x0 - 1.0, yf + h * 0.5, 0), "hull")
+	put.call(Vector3(t, h, pw + 4.0), Vector3(x0 - t * 0.5, yf + h * 0.5, 0), "hull")
 	for sz in [-1.0, 1.0]:
-		put.call(Vector3(x1 - x0 + 4.0, h, 2.0), Vector3(mid, yf + h * 0.5, sz * (pw * 0.5 + 1.0)), "hull")
+		put.call(Vector3(x1 - x0 + 4.0, h, t), Vector3(mid, yf + h * 0.5, sz * (pw * 0.5 + t * 0.5)), "hull")
 	var w0 := 1.3                     # (the windows: from 1.3 m over the floor to 4.7 m)
-	var w1 := 4.7
-	put.call(Vector3(2.0, w0, pw + 4.0), Vector3(x1 + 1.0, yf + w0 * 0.5, 0), "hull")
-	put.call(Vector3(2.0, h - w1, pw + 4.0), Vector3(x1 + 1.0, yf + w1 + (h - w1) * 0.5, 0), "hull")
-	put.call(Vector3(2.4, 0.5, pw + 4.4), Vector3(x1 + 1.0, yf + w1 + 0.25, 0), "trim")
-	var n := int(pw / 14.0)
+	var w1 := 4.7 if _k("platforms_windows") == 1.0 else w0 + 3.4 * _k("platforms_windows")
+	put.call(Vector3(t, w0, pw + 4.0), Vector3(x1 + t * 0.5, yf + w0 * 0.5, 0), "hull")
+	put.call(Vector3(t, h - w1, pw + 4.0), Vector3(x1 + t * 0.5, yf + w1 + (h - w1) * 0.5, 0), "hull")
+	put.call(Vector3(t + 0.4, 0.5, pw + 4.4), Vector3(x1 + t * 0.5, yf + w1 + 0.25, 0), "trim")
+	var n := maxi(int(pw / (14.0 * _k("platforms_mullions"))), 1)
 	for k in n + 1:   # (mullions)
-		put.call(Vector3(2.2, w1 - w0, 0.6), Vector3(x1 + 1.0, yf + (w0 + w1) * 0.5, -pw * 0.5 + pw * k / n), "steel")
-	for k in 6:       # (its lamps down the outer wall)
-		put.call(Vector3(0.6, h - w1 - 6.0, 1.2), Vector3(x1 + 2.2, yf + w1 + 3.0 + (h - w1 - 6.0) * 0.5, -pw * 0.45 + pw * 0.9 * k / 5.0), "lights")
-	_glass.append([centre + b * Vector3(x1 + 1.0, yf + (w0 + w1) * 0.5, 0), b, Vector2(pw, w1 - w0)])
+		put.call(Vector3(t + 0.2, w1 - w0, 0.6), Vector3(x1 + t * 0.5, yf + (w0 + w1) * 0.5, -pw * 0.5 + pw * k / n), "steel")
+	var gl := [centre + b * Vector3(x1 + t * 0.5, yf + (w0 + w1) * 0.5, 0), b, Vector2(pw, w1 - w0), _tag]
+	var nl := int(_props.get("platforms_lamps", 6))
+	var sp := _k("lamps_spread")
+	for k in nl:       # (its lamps down the outer wall - each a part of its own, on the port)
+		var lh := h - w1 - 6.0
+		var at := Vector3(x1 + (2.2 if t == 2.0 else t + 0.2) + _v("lamps_out", 0.0), yf + w1 + 3.0 + lh * 0.5, -pw * 0.45 * sp + pw * 0.9 * sp * k / maxf(nl - 1, 1))
+		_part("lamps#%s_%d" % [plat.get_slice("#", 1), k], port, centre + b * (at - Vector3(0, lh * 0.5, 0)), b * Vector3(1.0, 0.37, 0.61).normalized(), Vector3.UP)
+		put.call(Vector3(0.6, lh, 1.2), at, "lights")
+	_glass.append(gl)
+	_at(plat)
 
 
 ## A landing pad: its deck (the lift), its rim lights, its number, and the
@@ -1004,30 +1929,54 @@ func _platform(centre: Vector3, yaw: float, pd: float, pw: float, holes: Array) 
 ## (`margin` deep), sliding out over the hole, one under another, to meet in
 ## the middle (set_hatch).
 func _pad(id: int, at: Vector3, size: float, yaw: float, margin := 30.0) -> void:
-	var deck := _node(_box(Vector3(size, 2.0, size)), _mats["pad"], at - Vector3(0, 1.0, 0))
+	var pid := "pads#%d" % id
+	_part(pid, _tag, at, Vector3.UP, Vector3(cos(yaw), 0, -sin(yaw)))
+	var th := 2.0 * _k("pads_deck")
+	var deck := _node(_box(Vector3(size, th, size)), _mats["pad"], at - Vector3(0, th * 0.5 - _v("pads_lift", 0.0), 0))
 	deck.name = "Pad%d" % id
 	deck.set_meta("keep", true)
-	deck.rotation.y = yaw
+	deck.rotation.y = yaw + deg_to_rad(_v("pads_turn", 0.0))
 	# (its axis painted on it, a chevron at its top end - toward the station: where a ship's nose goes)
+	var mk := int(_props.get("pads_marking", 0))
+	var aw := 1.4 * _k("pads_axis_width")
 	var axis := MeshInstance3D.new()
-	axis.mesh = _box(Vector3(size * 0.7, 0.06, 1.4))
+	axis.mesh = _box(Vector3(size * 0.7 * _k("pads_axis"), 0.06, aw))
 	axis.material_override = _mats["glow"]
-	axis.position = Vector3(size * 0.05, 1.03, 0)
+	var lay := 1.03 if th == 2.0 else th * 0.5 + 0.03   # (the markings just over the deck)
+	axis.position = Vector3(size * _v("pads_axis_offset", 0.05), lay, 0)
 	deck.add_child(axis)
-	for sz in [-1.0, 1.0]:
+	if mk == 2:   # (a cross: a second line across the first)
+		var across := MeshInstance3D.new()
+		across.mesh = _box(Vector3(aw, 0.06, size * 0.7 * _k("pads_axis")))
+		across.material_override = _mats["glow"]
+		across.position = Vector3(size * _v("pads_axis_offset", 0.05), lay, 0)
+		deck.add_child(across)
+	var ck := _k("pads_chevrons")
+	var ca := deg_to_rad(_v("pads_chevron_angle", 45.0))
+	for sz in ([-1.0, 1.0] if mk == 0 else []):
 		var chev := MeshInstance3D.new()
-		chev.mesh = _box(Vector3(size * 0.16, 0.06, 1.4))
+		chev.mesh = _box(Vector3(size * 0.16 * ck, 0.06, aw))
 		chev.material_override = _mats["glow"]
-		chev.position = Vector3(-size * 0.34 + size * 0.055, 1.03, sz * size * 0.055)
-		chev.rotation.y = sz * PI * 0.25
+		chev.position = Vector3(-size * 0.34 + size * 0.055 * ck, lay, sz * size * 0.055 * ck)
+		chev.rotation.y = sz * PI * 0.25 if _v("pads_chevron_angle", 45.0) == 45.0 else sz * ca
 		deck.add_child(chev)
+	for c in deck.get_children():
+		c.set_meta("asset_part", pid)
+	deck.set_meta("asset_part", pid)
 	var glows: Array = []
+	var rh := 0.6 * _k("pads_rim_height")
+	var rw := 2.0 * _k("pads_rim_width")
 	for e in 4:
 		var a := yaw + e * PI * 0.5
 		var d := Vector3(cos(a), 0, -sin(a))
-		var strip := _node(_box(Vector3(size * 0.96, 0.6, 2.0)), _mats["glow"], at + d.cross(Vector3.UP) * (size * 0.5 + 1.6) + Vector3(0, 0.3, 0))
+		var strip := _node(_box(Vector3(size * _v("pads_rim_length", 0.96), rh, rw)), _mats["glow"], at + d.cross(Vector3.UP) * (size * 0.5 + 1.6 * _k("pads_rim_gap")) + Vector3(0, rh * 0.5, 0))
 		strip.rotation.y = a
 		strip.set_meta("group", "pad%d" % id)
+		if _split:   # (Morpheas: each strip a lamp of its own, on its pad)
+			var lid := "lamps#pad%d_%d" % [id, e]
+			strip.set_meta("keep", true)
+			strip.set_meta("asset_part", lid)
+			joints.append([pid, lid, strip.position - Vector3(0, rh * 0.5, 0), (d.cross(Vector3.UP) + Vector3(0, 0.37, 0) + d * 0.61).normalized(), Vector3.UP])
 		glows.append(strip)
 	var l := Label3D.new()
 	l.text = str(id)
@@ -1042,6 +1991,8 @@ func _pad(id: int, at: Vector3, size: float, yaw: float, margin := 30.0) -> void
 	var slats: Array = []
 	var half := size * 0.5 + 0.5
 	var n := maxi(1, ceili(half / maxf(margin - 5.0, 8.0)))
+	if _k("pads_shutters") != 1.0:
+		n = maxi(1, int(round(n * _k("pads_shutters"))))
 	var sl := half / n + 1.5
 	var b := Basis(Vector3.UP, yaw)
 	for sx in [-1.0, 1.0]:
@@ -1061,38 +2012,78 @@ func _pad(id: int, at: Vector3, size: float, yaw: float, margin := 30.0) -> void
 ## deck, a head that turns (armoured, twin long barrels) - in the empire's look.
 static var _gun_meshes: Array = []
 
+## The turrets' properties (PARTS "turrets") and their defaults: the game's guns.
+const GUN_KEYS := {"turrets_drum": 1.0, "turrets_drum_height": 1.0, "turrets_lamp": 1.0, "turrets_head_width": 1.0, "turrets_head_height": 1.0,
+	"turrets_head_depth": 1.0, "turrets_sight": 1.0, "turrets_paint": 0, "turrets_barrels": 0, "turrets_barrel_length": 1.0,
+	"turrets_barrel_width": 1.0, "turrets_muzzle": 1.0}
 
-static func gun_meshes() -> Array:
-	if _gun_meshes.is_empty():
-		var m := EmpireKit.Mesher.new()
-		m.cyl(Vector3.ZERO, Vector3(0, 2.6, 0), 5.2, 4.6, EmpireKit.IRON, 16)
-		m.cyl(Vector3(0, 2.6, 0), Vector3(0, 3.1, 0), 4.7, 4.7, EmpireKit.ACCENT, 16)
-		m.cyl(Vector3(0, 0.6, 0), Vector3(0, 0.9, 0), 5.3, 5.3, EmpireKit.LAMP, 16, false)
-		var base := m.commit()
-		var h := EmpireKit.Mesher.new()
-		h.boxat(Vector3(6.4, 3.4, 7.0), Vector3(0, 0, 0.6), EmpireKit.MAIN)
-		h.boxat(Vector3(5.6, 1.0, 6.0), Vector3(0, 2.1, 0.8), EmpireKit.ACCENT)
-		h.boxat(Vector3(6.6, 0.3, 0.3), Vector3(0, 1.0, -2.95), EmpireKit.GOLD)
-		for sx in [-1.2, 1.2]:
-			h.cyl(Vector3(sx, 0.2, -2.6), Vector3(sx, 0.2, -16.0), 0.55, 0.42, EmpireKit.STEEL, 10)
-			h.cyl(Vector3(sx, 0.2, -16.0), Vector3(sx, 0.2, -17.2), 0.62, 0.62, EmpireKit.IRON, 10)
-			h.disc(Vector3(sx, 0.2, -17.25), Vector3(0, 0, -1), Vector3.UP, 0.4, EmpireKit.LAMP, 10)
-		h.boxat(Vector3(1.4, 0.8, 1.6), Vector3(2.4, 1.9, 2.4), EmpireKit.SCREEN)
-		_gun_meshes = [base, h.commit()]
-	return _gun_meshes
+
+## A gun's meshes [base, head]: the game's (made once, shared), or as properties `P` shape them (Morpheas: made afresh);
+## `split`: [base, head, barrels] - the barrels a mesh of their own (Morpheas, in parts).
+static func gun_meshes(P: Dictionary = {}, split := false) -> Array:
+	var own := true
+	for k in GUN_KEYS:
+		if P.has(k) and P[k] != GUN_KEYS[k]:
+			own = false
+	if own and not split and not _gun_meshes.is_empty():
+		return _gun_meshes
+	var g := func(k: String) -> float: return float(P.get(k, GUN_KEYS[k]))
+	var dr: float = g.call("turrets_drum")
+	var dh: float = g.call("turrets_drum_height")
+	var lk: float = g.call("turrets_lamp")
+	var m := EmpireKit.Mesher.new()
+	m.cyl(Vector3.ZERO, Vector3(0, 2.6 * dh, 0), 5.2 * dr, 4.6 * dr, EmpireKit.IRON, 16)
+	m.cyl(Vector3(0, 2.6 * dh, 0), Vector3(0, 3.1 if dh == 1.0 else 2.6 * dh + 0.5, 0), 4.7 * dr, 4.7 * dr, EmpireKit.ACCENT, 16)
+	if lk > 0.0:
+		m.cyl(Vector3(0, 0.6, 0), Vector3(0, 0.9 if lk == 1.0 else 0.6 + 0.3 * lk, 0), 5.3 * dr, 5.3 * dr, EmpireKit.LAMP, 16, false)
+	var base := m.commit()
+	var hw: float = g.call("turrets_head_width")
+	var hh: float = g.call("turrets_head_height")
+	var hd: float = g.call("turrets_head_depth")
+	var paint: int = [EmpireKit.MAIN, EmpireKit.IRON, EmpireKit.ACCENT, EmpireKit.GOLD][int(P.get("turrets_paint", 0))]
+	var h := EmpireKit.Mesher.new()
+	h.boxat(Vector3(6.4 * hw, 3.4 * hh, 7.0 * hd), Vector3(0, 0, 0.6 * hd), paint)
+	h.boxat(Vector3(5.6 * hw, 1.0, 6.0 * hd), Vector3(0, 2.1 if hh == 1.0 else 1.7 * hh + 0.4, 0.8 * hd), EmpireKit.ACCENT)
+	h.boxat(Vector3(6.6 * hw, 0.3, 0.3), Vector3(0, 1.0 * hh, -2.95 * hd), EmpireKit.GOLD)
+	var bl: float = g.call("turrets_barrel_length")
+	var bw: float = g.call("turrets_barrel_width")
+	var mz: float = g.call("turrets_muzzle")
+	var front := -2.6 * hd
+	var tip := -16.0 if bl == 1.0 and hd == 1.0 else front - 13.4 * bl
+	var end := -17.2 if tip == -16.0 and mz == 1.0 else tip - 1.2 * mz
+	var bm := EmpireKit.Mesher.new() if split else h
+	for sx in [[-1.2, 1.2], [0.0], [-1.8, 0.0, 1.8], [-2.1, -0.7, 0.7, 2.1]][int(P.get("turrets_barrels", 0))]:
+		var x: float = sx * hw
+		bm.cyl(Vector3(x, 0.2, front), Vector3(x, 0.2, tip), 0.55 * bw, 0.42 * bw, EmpireKit.STEEL, 10)
+		if mz > 0.0:
+			bm.cyl(Vector3(x, 0.2, tip), Vector3(x, 0.2, end), 0.62 * bw * mz, 0.62 * bw * mz, EmpireKit.IRON, 10)
+			bm.disc(Vector3(x, 0.2, -17.25 if end == -17.2 else end - 0.05), Vector3(0, 0, -1), Vector3.UP, 0.4 * bw * mz, EmpireKit.LAMP, 10)
+	var sg: float = g.call("turrets_sight")
+	if sg > 0.0:
+		h.boxat(Vector3(1.4, 0.8, 1.6) * sg, Vector3(2.4 * hw, 1.9 * hh, 2.4 * hd), EmpireKit.SCREEN)
+	var out := [base, h.commit()]
+	if split:
+		out.append(bm.commit())
+	if own and not split:
+		_gun_meshes = out
+	return out
 
 
 func _turrets() -> void:
-	var ms := gun_meshes()
+	var ms := gun_meshes(_props, _split)
 	var mat := EmpireKit.mat("station", _emp)
-	for pf in platforms:
+	var inset := _v("turrets_inset", 9.0)
+	for pi in platforms.size():
+		var pf: Dictionary = platforms[pi]
 		var b := Basis(Vector3.UP, float(pf["yaw"]))
 		for sz in [-1.0, 1.0]:
-			var at: Vector3 = (pf["centre"] as Vector3) + b * Vector3(float(pf["pd"]) * 0.5 - 9.0, 12.0, sz * (float(pf["pw"]) * 0.5 - 9.0))
+			var at: Vector3 = (pf["centre"] as Vector3) + b * Vector3(float(pf["pd"]) * 0.5 - inset, 12.0, sz * (float(pf["pw"]) * 0.5 - inset))
 			var t := Node3D.new()
 			t.name = "Gun%d" % turrets.size()
 			t.position = at
 			add_child(t)
+			var tid := "turrets#%d" % turrets.size()
+			joints.append(["platforms#%d" % pi, tid, at, Vector3.UP, b.x])
 			var base := MeshInstance3D.new()
 			base.mesh = ms[0]
 			base.material_override = mat
@@ -1101,10 +2092,21 @@ func _turrets() -> void:
 			var head := MeshInstance3D.new()
 			head.mesh = ms[1]
 			head.material_override = mat
-			head.position = Vector3(0, 5.0, 0)
-			head.rotation.y = float(pf["yaw"]) - PI * 0.5 + sz * 0.4   # (resting: out over the platform's edge)
+			head.position = Vector3(0, _v("turrets_head_lift", 5.0), 0)
+			head.rotation.y = float(pf["yaw"]) - PI * 0.5 + sz * _v("turrets_rest", 0.4)   # (resting: out over the platform's edge)
 			head.visibility_range_end = 9000.0
 			t.add_child(head)
+			if _split:   # (Morpheas: its base, its head on it, the barrels in the head - each a part of its own)
+				base.set_meta("asset_part", tid)
+				head.set_meta("asset_part", tid + "head")
+				var bar := MeshInstance3D.new()
+				bar.mesh = ms[2]
+				bar.material_override = mat
+				bar.set_meta("asset_part", tid + "barrels")
+				head.add_child(bar)
+				var hx := t.transform * head.transform
+				joints.append([tid, tid + "head", hx.origin, (Vector3.UP + b.x * 0.37 + b.z * 0.61).normalized(), b.x])
+				joints.append([tid + "head", tid + "barrels", hx * Vector3(0, 0.2, -2.6 * _k("turrets_head_depth")), (hx.basis * Vector3(0, 0, -1)).normalized(), Vector3.UP])
 			turrets.append(t)
 
 
@@ -1178,7 +2180,13 @@ func free_pad(length: float, near := Vector3.ZERO) -> Dictionary:
 ## platform, x out, z along its pads (CosmosHangar's frame).
 func port_transform(i: int) -> Transform3D:
 	var pf: Dictionary = platforms[i]
-	return Transform3D(Basis(Vector3.UP, float(pf["yaw"])), (pf["centre"] as Vector3) + Vector3(0, PORT_FLOOR, 0))
+	return Transform3D(Basis(Vector3.UP, float(pf["yaw"])), (pf["centre"] as Vector3) + Vector3(0, port_floor(), 0))
+
+
+## The ports' floor (platform space): PORT_FLOOR, or deeper / higher as the docks' headroom has it (Morpheas).
+func port_floor() -> float:
+	var k := _k("dock_headroom")
+	return PORT_FLOOR if k == 1.0 else PORT_CEIL - (PORT_CEIL - PORT_FLOOR) * k
 
 
 ## The pad's top, as a transform in the world (its up: the station's).
@@ -1210,6 +2218,7 @@ func _piece(shape: Array, look: String, at: Vector3) -> Part:
 	p.seg = shape[2]
 	p.look = look
 	p.position = at
+	p.tag = _tag
 	_parts.append(p)
 	return p
 

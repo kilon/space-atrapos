@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const CLEAR_SEA": {
-   "hash": "6acb687c7098",
-   "role": "The bridges' dimensions and rules: deck heights over water, the approach grade, when a road point counts as wet, deck/parapet/pier sizes, lamp spacing, the hash's cell size and the step-up height for walkers.",
-   "change": "All in metres (except `RAMP`, a grade, and the counts). Raising `CLEAR_SEA` or `MAX_RISE` lengthens the ramps; `BCELL` must stay larger than a road segment plus its pad or `probe` misses bridges. `ROWS_PER_PT` trades mesh smoothness for triangles."
+   "hash": "dc3894993f61",
+   "role": "The bridges' dimensions and rules: deck heights over water, the approach grade, when a road point counts as wet, deck/parapet/pier sizes, lamp spacing, the hash's cell size and the step-up height for walkers. Then the bridges' properties (PROPS: layout, lamps) and parts (PARTS: deck, railings - left and right -, horns, cutwaters, and the lamps' posts and flames, TownLamps' rows).",
+   "change": "All in metres (except `RAMP`, a grade, and the counts). Raising `CLEAR_SEA` or `MAX_RISE` lengthens the ramps; `BCELL` must stay larger than a road segment plus its pad or `probe` misses bridges. `ROWS_PER_PT` trades mesh smoothness for triangles. A new property: a row with a default that leaves the bridge as it is, read with `_bv` where it's built."
   },
   "func make": {
    "hash": "ae0f326a46da",
@@ -25,18 +25,18 @@
    "change": "A new liquid kind of world: add its `sea` code here and in `of_road`'s early return."
   },
   "func of_road": {
-   "hash": "b8517a763860",
+   "hash": "dbb0931e50d9",
    "role": "Works out one road's bridges: where they start and end, and the deck's height at every road point.",
-   "how": "Marks road points under water by more than `WET_DEPTH`, joins wet runs closer than `MERGE_GAP`, sets a level deck between the banks (clamped between `CLEAR_*` and `MAX_RISE` over the water), ramps down at `RAMP` until it meets the bank, smooths it, then keeps only stretches that really rise a metre and adds their piers.",
+   "how": "Marks road points under water by more than `WET_DEPTH`, joins wet runs closer than `MERGE_GAP`, sets a level deck between the banks (clamped between `CLEAR_*` and `MAX_RISE` over the water), ramps down at `RAMP` until it meets the bank, smooths it, then keeps only stretches that really rise a metre and adds their piers. Its values (`v`, Morpheas's) are kept in the bridge (\"v\") for everything that builds it; the clearance, grade, span and lamp spacing read them.",
    "why": "Roads are laid on the ground and would otherwise run under water; this lifts them clear while meeting the banks with no step. The smoothing removes kinks walkers and carts would bump over.",
-   "change": "The bridge dictionary's keys are its contract with the rest of the file and CosmosRoads. The deck is never below the ground plus 5 cm or the water plus 1.5 m - keep those floors if you change the shape logic."
+   "change": "The bridge dictionary's keys are its contract with the rest of the file and CosmosRoads. The deck is never below the ground plus 5 cm or the water plus 1.5 m - keep those floors if you change the shape logic. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "func _piers": {
-   "hash": "6bb3407cae4b",
+   "hash": "f990b2064610",
    "role": "Places a bridge's piers and the arches between them.",
-   "how": "Finds stretches with more than `OPEN` m clear under the slab, divides each into spans of about `SPAN` m, and for each span picks a crown under the deck and a spring just above the water or ground (flat lintel if too low for an arch).",
+   "how": "Finds stretches with more than `OPEN` m clear under the slab, divides each into spans of about `SPAN` m, and for each span picks a crown under the deck and a spring just above the water or ground (flat lintel if too low for an arch). The piers' spacing, width and arch shape (round, pointed, flat) read the deck's properties.",
    "why": "Only high enough stretches get open arches; low ones stay solid embankments, which look right and keep the collision simple.",
-   "change": "Results go in `piers` (m along the road) and `spans` (4 floats each: from, to, spring, crown) - `under`, `push` and `_build` read that layout."
+   "change": "Results go in `piers` (m along the road) and `spans` (4 floats each: from, to, spring, crown) - `under`, `push` and `_build` read that layout. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "func deck_h": {
    "hash": "bf307085b648",
@@ -46,11 +46,11 @@
    "change": "Assumes points roughly 3 m apart only for the first guess; the walk corrects it, so other spacings still work."
   },
   "func under": {
-   "hash": "c08877a8c1a9",
+   "hash": "e8bfd0a1f883",
    "role": "The height of the bridge's underside at a point: the arch's curve, a pier's foot, or the embankment's.",
-   "how": "Inside a pier it is under the ground; inside a span it follows an elliptical arch from spring to crown; never higher than just under the slab.",
+   "how": "Inside a pier it is under the ground; inside a span it follows an elliptical arch from spring to crown; never higher than just under the slab. The arches' shape and height read the bridge's properties.",
    "why": "Both the mesh (where the walls stop) and collision (whether you can walk under) use it, so what you see is what blocks you.",
-   "change": "Change the arch shape here only - the mesh and `push`/`solid` follow automatically."
+   "change": "Change the arch shape here only - the mesh and `push`/`solid` follow automatically. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "func ground_h": {
    "hash": "d1bef980f8e6",
@@ -107,18 +107,18 @@
    "change": "Called on the piece's worker in CosmosRoads `_piece_job`; an empty result means the piece has no bridge mesh to build."
   },
   "func piece": {
-   "hash": "8f5b42a7b6f0",
+   "hash": "cf106154b73c",
    "role": "Builds the bridges' mesh arrays for one road piece, plus its lamp lights and their glow pools.",
-   "how": "Sets a piece-local frame around the piece's middle, feeds each overlapping bridge into a CosmosTown.Builder via `_build`, and returns the arrays, an (empty) LOD slot, the basis, light positions and TownLamps pools. Gives up if `stop` or `_quit` is set.",
+   "how": "Sets a piece-local frame around the piece's middle, feeds each overlapping bridge into a CosmosTown.Builder via `_build`, and returns the arrays, an (empty) LOD slot, the basis, light positions and TownLamps pools. Gives up if `stop` or `_quit` is set. Its builder gets the bridge's values; `split` keeps each part's faces apart and appends {parts, joints} as a sixth element.",
    "why": "Runs on the road pieces' workers so meshing never costs a frame; the main thread only turns arrays into a mesh.",
-   "change": "The return layout is read by CosmosRoads - change both together. The seed is from the points and towns, so the stone's random tint is stable between visits."
+   "change": "The return layout is read by CosmosRoads - change both together. The seed is from the points and towns, so the stone's random tint is stable between visits. Split only from Morpheas; the game's pieces are one mesh as before."
   },
   "func _build": {
-   "hash": "e9100b185cd0",
+   "hash": "56efc81c4602",
    "role": "Sweeps one bridge's section along its stretch: outer walls in bands, slab edge and frieze, parapets or railings, deck, underside, end caps, pier faces, cutwaters, horns and lamps.",
-   "how": "Makes rows every 1.5 m / `ROWS_PER_PT`, plus doubled rows at each pier face for sharp vertical edges; each row has a frame (centre, across, up) and its top and underside; quads join neighbouring rows. Then it adds per-point railings, per-pier extras and end lamps.",
+   "how": "Makes rows every 1.5 m / `ROWS_PER_PT`, plus doubled rows at each pier face for sharp vertical edges; each row has a frame (centre, across, up) and its top and underside; quads join neighbouring rows. Then it adds per-point railings, per-pier extras and end lamps. Reads the deck, railing, horns and cutwater properties as it goes; split, the deck, each side's railings (\"railings#left\"/\"#right\"), the horns, each cutwater and each lamp are parts of their own, joined to the deck. The emission order is the old one, so the defaults draw the same faces. Split, each railing post and each span of rails between two posts is a part of its own (\"railings#left-post3\", \"railings#left-span3\"), the posts on the deck, the spans on the post they start from.",
    "why": "One swept section keeps the mesh light and seamless, and reading `under` for the underside means the arches you see are the ones collision uses.",
-   "change": "Each `_q` carries a colour slot, so restyling is usually changing `LOOK` slots. Watch the triangle count: every extra band is two quads a row on every bridge."
+   "change": "Each `_q` carries a colour slot, so restyling is usually changing `LOOK` slots. Watch the triangle count: every extra band is two quads a row on every bridge. Keep the order of what's drawn: the builder's colours use its dice in turn. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "func _side_of": {
    "hash": "333812e6a45c",
@@ -163,11 +163,11 @@
    "change": "Trivial helper; width and depth are passed in from `_build`."
   },
   "func _cutwater": {
-   "hash": "e689d1d0af79",
+   "hash": "4db9a3f23e0c",
    "role": "The wedge on a pier's upstream/downstream side that parts the water, with a small flat top for a lamp.",
-   "how": "Two slanted quads from the pier's face out to a point `CUT` m away, from the bed to under the slab, and a triangle cap, its normals and winding checked to face outwards.",
+   "how": "Two slanted quads from the pier's face out to a point `CUT` m away, from the bed to under the slab, and a triangle cap, its normals and winding checked to face outwards. Hands its shape to `_wedge` with the cutwater properties (tiers, rounding, starling, cap) and its phase.",
    "why": "Makes the piers read as stone bridge piers rather than plain blocks, and gives lamps a footing.",
-   "change": "Its reach is `CUT`; `index` pads by it, so grow both together."
+   "change": "Its reach is `CUT`; `index` pads by it, so grow both together. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "func _lamp": {
    "hash": "ac44adb0d850",
@@ -175,6 +175,62 @@
    "how": "Calls TownLamps.post (Minoa's bridges use the default style).",
    "why": "Bridges share the towns' lamps, so they light up with them at night.",
    "change": "Change lamp looks in TownLamps, not here."
+  },
+  "func _bv": {
+   "role": "A bridge's property value: `key` from its values, or `d` when there are none (the game).",
+   "how": "Looks the key up in the bridge's \"v\" dictionary.",
+   "why": "One place for every builder function to read the properties, with the game's defaults when there are none.",
+   "change": "Keys are the PROPS and PARTS rows' ids.",
+   "hash": "ffbf98a519d4"
+  },
+  "func _part": {
+   "role": "Starts a bridge part (split builds): what's drawn next goes to part `id`.",
+   "how": "Makes `id` the builder's part and returns the one it replaced.",
+   "why": "Railings, horns and cutwaters are drawn among the deck's faces; this keeps them apart.",
+   "change": "Unsplit it does nothing; pair with `_unpart`.",
+   "hash": "a34c54ab0df3"
+  },
+  "func _unpart": {
+   "role": "Ends a bridge part: back to the part before.",
+   "how": "Restores the part `_part` returned.",
+   "why": "So the deck's faces after a railing go back to the deck.",
+   "change": "Unsplit it does nothing.",
+   "hash": "d391aba3b344"
+  },
+  "func _lamp_on": {
+   "role": "A lamp post on the bridge as a part of its own, joined to the deck where it stands.",
+   "how": "Split: a new \"posts#n\" instance with a joint from the deck at its foot, the post drawn (TownLamps.post), the part restored.",
+   "why": "Each lamp is its own entity that rides the deck.",
+   "change": "The post's look is TownLamps' (the posts' rows).",
+   "hash": "a3a8b29b8490"
+  },
+  "func _rail_post": {
+   "role": "One post of a railing, as the railing properties size it.",
+   "how": "A box at `at`, its width and height from the railing rows.",
+   "why": "The posts of both sides drawn the same way.",
+   "change": "Defaults the old post.",
+   "hash": "84ee701a2e50"
+  },
+  "func _horns": {
+   "role": "Horns of consecration on the bridge's ends, as the horn properties shape them.",
+   "how": "At their defaults it calls TownLamps' own small horns exactly; otherwise draws them from boxes and tubes sized, spread and raised by the horn rows.",
+   "why": "The shortcut keeps the default bridge exactly the game's; the long way lets every horn property act.",
+   "change": "Any new horn property must join the at-default test.",
+   "hash": "97ea527bb9bd"
+  },
+  "func _hbox": {
+   "role": "A box turned to the bridge's heading: the horns' and cutwaters' blocks.",
+   "how": "Corners from a centre, half-sizes and the deck's frame; drawn as quads.",
+   "why": "The bridge's pieces sit along its heading, not the world's axes.",
+   "change": "Used where the builder's axis-aligned box won't do.",
+   "hash": "85b6f68f8a99"
+  },
+  "func _wedge": {
+   "role": "A cutwater's body: a pointed prism before a pier, in tiers, rounded or sharp, on a starling, under a cap.",
+   "how": "Builds each tier's outline (a point and two flanks, rounded by the property), joins the rings with quads, adds the starling below and the lip on top.",
+   "why": "One maker for every cutwater shape the properties allow.",
+   "change": "Defaults give the old single wedge.",
+   "hash": "f0a7db41fb97"
   }
  }
 }

@@ -32,7 +32,7 @@ external/patcher/pending.md is the plain-language log of what changed and why.
 
 Run from the project folder.
 """
-import datetime, difflib, hashlib, json, os, shutil, sys
+import datetime, difflib, hashlib, json, os, re, shutil, sys
 
 ROOT = "."
 TRACK = os.path.join("external", "patcher")
@@ -207,10 +207,31 @@ def open_version():
     return (best[1], best[2]) if best else (None, None)
 
 
+VERSION_SIZE = 24   # patches in a version: the 25th starts a new one (the user's rule, 2026-12-03)
+
+
+def new_version(old_path, old, first_title):
+    """The open version is full (VERSION_SIZE patches): a new one after it - id + 0.01, named after its first
+    patch, open - and the old one closed. (path, data)."""
+    num = round(float(old.get("id", "0")) + 0.01, 2)
+    vid = "%.2f" % num
+    title = first_title or ("Version " + vid)
+    slug = re.sub(r"[^a-z0-9]+", "_", title.lower()).strip("_")
+    path = os.path.join(PATCHES, "version_%s_%s.json" % (vid, slug))
+    v = {"kind": "version", "id": vid, "title": title, "date": datetime.date.today().isoformat(),
+         "summary": "Version %s follows version %s." % (vid, old.get("id", "")), "patches": [], "steps": [], "open": True}
+    old.pop("open", None)
+    json.dump(old, open(old_path, "w"), indent=1, ensure_ascii=False)
+    json.dump(v, open(path, "w"), indent=1, ensure_ascii=False)
+    print("version %s full (%d patches): version %s started (%s)" % (old.get("id"), VERSION_SIZE, vid, os.path.basename(path)))
+    return path, v
+
+
 def assign_to_version(patch_id):
     """A patch being published joins the open version (unless it's in a
     version already): its id, a page (its title, its steps as badges, its
-    summary's opening), and a line in the version's summary."""
+    summary's opening), and a line in the version's summary. A version holds
+    VERSION_SIZE patches: when the open one is full, a new one is started."""
     patch_file = next((f for f in os.listdir(PATCHES) if f.startswith(patch_id + "_") and f.endswith(".json")), None)
     if patch_file is None:
         return
@@ -223,6 +244,8 @@ def assign_to_version(patch_id):
         return
     p = json.load(open(os.path.join(PATCHES, patch_file)))
     title = p.get("title", patch_id)
+    if len(v.get("patches", [])) >= VERSION_SIZE:
+        path, v = new_version(path, v, title)
     sentences = p.get("summary", "").replace("\n", " ").split(". ")
     text = ". ".join(sentences[:2]).strip()
     text = text if text.endswith(".") else text + "."
@@ -234,8 +257,9 @@ def assign_to_version(patch_id):
         diagram.append({"t": "text", "at": [500, 400], "text": "... and %d more steps" % (len(p["steps"]) - 6), "size": 15, "color": "dim", "align": "center"})
     v.setdefault("patches", []).append(patch_id)
     v.setdefault("steps", []).append({"patch": patch_id, "title": "Patch %s - %s" % (patch_id, title), "text": text, "diagram": diagram})
-    v["summary"] = v.get("summary", "").rstrip() + " Then %s (patch %s)." % (title[0].lower() + title[1:] if title else title, patch_id)
-    json.dump(v, open(path, "w"), indent=1)
+    first = len(v["patches"]) == 1
+    v["summary"] = v.get("summary", "").rstrip() + (" It starts with %s (patch %s)." if first else " Then %s (patch %s).") % (title[0].lower() + title[1:] if title else title, patch_id)
+    json.dump(v, open(path, "w"), indent=1, ensure_ascii=False)
     print("version %s: patch %s added (%s)" % (v.get("id"), patch_id, os.path.basename(path)))
 
 

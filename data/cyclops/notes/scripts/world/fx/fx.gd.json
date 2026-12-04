@@ -6,14 +6,14 @@
  },
  "blocks": {
   "const FILE": {
-   "hash": "c51148491ba6",
-   "role": "The data file, the pool size, the allowed materials, meshes and shapes, the three shaders, and the parameter tables: every emitter, effect and light key with its type, default, range, label and help text.",
-   "change": "The editors read `PARAMS` to build their UI, and `val` reads defaults from it: a new key here plus its use in `configure` is all it needs. Keep help text short."
+   "hash": "dcefab0ad473",
+   "role": "The data file, the pool size, the allowed materials, meshes and shapes, the three shaders, the parameter tables (every emitter, effect and light key with its type, default, range, label and help text) and PROPS: the whole effect's look moved at once in Morpheas - amounts, sizes, speeds, colours, each family's (sparks, glows, smoke) and a flash.",
+   "change": "The editors read `PARAMS` to build their UI, and `val` reads defaults from it: a new key here plus its use in `configure` is all it needs. A new PROPS row needs its use in `_moved_onto` (or `rebuild` for the light), and must change mining_sparks, the preview's default effect."
   },
   "var defs": {
-   "hash": "4d4c3654955c",
-   "role": "Shared state (definitions, file order, unsaved flag, caches and pool) and each Fx node's own: effect name, attached or one-shot, keep, scale, tint, playing, emitting, its timer, light and emitters.",
-   "change": "Statics live for the whole run; clear the pool only by freeing its nodes. `keep` is for editor previews."
+   "hash": "aa25f939662d",
+   "role": "Shared state (definitions, file order, unsaved flag, caches and pool) and each Fx node's own: effect name, attached or one-shot, keep, scale, its PROPS moved (`props`), tint, playing, emitting, its timer, light and emitters.",
+   "change": "Statics live for the whole run; clear the pool only by freeing its nodes. `keep` and `props` are for editor previews: the game leaves `props` empty."
   },
   "func load_all": {
    "hash": "b7bc80894b57",
@@ -226,25 +226,25 @@
    "change": "The setter of `emitting`."
   },
   "func set_tint": {
-   "hash": "1f839115644a",
+   "hash": "241a10c5d02a",
    "role": "Colours the effect: its particles times a colour and their emissive strength.",
-   "how": "Sets each emitter's colour; emitters with `tinted` off keep white.",
+   "how": "Sets each emitter's colour; emitters with `tinted` off keep white. With PROPS moved, the strength is times `bright_of` (the whole effect's brightness and its family's).",
    "why": "One effect serves many colours: a gun's bolt, the ground's dust.",
    "change": "Call after `play`."
   },
   "func rebuild": {
-   "hash": "bae2ae064714",
+   "hash": "46b54b9d4def",
    "role": "Remakes the emitters and light from the current definition, keeping nodes where it can.",
-   "how": "Removes extra emitters, adds missing ones, configures each, works out how long the effect lasts, and adds or removes the light.",
+   "how": "Removes extra emitters, adds missing ones, configures each (with `props`), works out how long the effect lasts, and adds or removes the light - its energy plus the `flash` property when moved.",
    "why": "Makes live editing possible without respawning.",
    "change": "Restarts if it was playing."
   },
   "func configure": {
-   "hash": "e98344975423",
-   "role": "Applies an emitter's settings to a CPUParticles3D node.",
-   "how": "Maps each key to the node's properties, clamping to safe ranges; picks the shared mesh and material.",
+   "hash": "762f7bc51d09",
+   "role": "Applies an emitter's settings to a CPUParticles3D node, then the effect's PROPS moved (`m`).",
+   "how": "Maps each key to the node's properties, clamping to safe ranges; picks the shared mesh and material; with `m` not empty `_moved_onto` moves the result.",
    "why": "One place where data turns into particles.",
-   "change": "A new `PARAMS` key is applied here. Shadows stay off for speed."
+   "change": "A new `PARAMS` key is applied here. Shadows stay off for speed. CosmosWarm calls it without `m`."
   },
   "func _process": {
    "hash": "48df3a961ea3",
@@ -287,6 +287,41 @@
    "how": "For each unique material/billboard/mesh combination, adds a small looping emitter to the parent.",
    "why": "Without it, the first explosion in play would hitch while shaders compile.",
    "change": "CosmosWarm calls it per shader, one compile a frame."
+  },
+  "func moved": {
+   "role": "The PROPS values off their defaults.",
+   "how": "Walks PROPS and keeps each key whose value differs.",
+   "why": "An empty result means the effect as defined: nothing extra is done (the game sets none).",
+   "change": "Morpheas passes AssetProps.values; any dictionary of keys works.",
+   "hash": "9e646cbc26df"
+  },
+  "func prop": {
+   "role": "One property's value: moved, or its default.",
+   "how": "Looks in `m`, else finds the row in PROPS.",
+   "why": "`_moved_onto` reads every property; most are at their defaults.",
+   "change": "Returns a float: type rows aren't used here.",
+   "hash": "252e8a12105d"
+  },
+  "func family": {
+   "role": "An emitter's family for the family properties: spark, smoke or glow.",
+   "how": "By its material: spark and debris are sparks, smoke is smoke, the rest glows.",
+   "why": "The Sparks, Glow and Smoke categories move only their own emitters.",
+   "change": "A new material goes to one of the three here.",
+   "hash": "0de2a7cf817f"
+  },
+  "func bright_of": {
+   "role": "How much brighter an emitter is with the PROPS moved.",
+   "how": "The whole effect's brightness times its family's (sparks or glows).",
+   "why": "Brightness lives in the particle colour, set by `set_tint`, not in `configure`.",
+   "change": "Smoke has no brightness of its own: its darkness changes its colours instead.",
+   "hash": "35f14399281a"
+  },
+  "func _moved_onto": {
+   "role": "The PROPS moved onto one configured emitter.",
+   "how": "Multiplies amount, lifetime, size and speed (the whole effect's and its family's), adds spread, tilt, gravity, radial, spin, area, burst, lifetime randomness and warm-up, lengthens a spark's streak on its own mesh copy, and turns, saturates, fades or darkens its colour ramp.",
+   "why": "Each emitter keeps its own design; the properties move them all alike, so every effect answers to the same sliders.",
+   "change": "Never change the shared meshes or materials here: copy them (as the streak is).",
+   "hash": "95040d72d762"
   }
  }
 }

@@ -2,11 +2,9 @@
  "kind": "version",
  "id": "0.32",
  "title": "Make it yours",
- "date": "2026-11-24",
- "summary": "Version 0.32 puts the game's own tools in your hands: everything in it can be changed - while it runs, in Talos, or in mods of your own - and the changes are shared as easily as they are made. Patch 0023 opened the whole game to change: mods that replace or merge into any of its files and a Mod Editor to make them; a full mesh editor in Talos (edit mode, 120 editable shapes, booleans, a knife, loop cuts, curve deform, materials, saves kept as overrides with variants, parts bound to a character's skeleton); an animation editor; particle effects as data with an Effects editor; and the Live Editor (F10), which edits anything in the world while the game runs. It also moved Patch Notes to the title screen, put a tooltip on every control, smoothed turning and animation, slung the rifle on the back and started the browser build in 6-7 seconds. Then curve modeling (patch 0024). Then ECurves (patch 0025): every model an ECurve object, fast enough for a whole character. Then quads along the edges (patch 0026): bakes in quads that follow their edges, and settings that fit. Then joined solids (patch 0027). Then clean topology (patch 0028). Then living worlds (patch 0029). Then turning worlds (patch 0030). Then pilots and the law (patch 0031). Then Morpheas and finer worlds (patch 0032): levels of detail in unseen steps, and every look the game makes live-coded in Talos. Then Morpheas, condensed (patch 0033): small icons on rows the panels already have, the room to the work. Then ECurves in Morpheas (patch 0034): one editor for code and modelling, assets as recipes. Then everything is ECurves (patch 0035). Then back to procedural (patch 0036). Then ships you can board (patch 0037). Then mesh objects (patch 0038): plain meshes with an Edit mode of their own, a knife that shows its cut, interiors walked through as you edit them. Then soft edges (patch 0039): one knife for both kinds of object, lofts made of edges, grids of quads along the edges, soft unless made sharp. Then Cyclops (patch 0040): the code explained a block at a time - what it's for, how, why, how to change it - in pictures you can click. Then notes for every script (patch 0041): Cyclops explains all 352 of the game's scripts. Then booleans as modifiers (patch 0042): a Blender-like stack on every solid. Then booleans you can trust (patch 0043).",
+ "date": "2026-11-26",
+ "summary": "Version 0.32 puts the game's own tools in your hands: everything in it can be changed - while it runs, in Talos, or in mods of your own - and the changes are shared as easily as they are made. It starts with ECurves (patch 0025): every model an ECurve object, fast enough for a whole character. Then quads along the edges (patch 0026): bakes in quads that follow their edges, and settings that fit. Then joined solids (patch 0027). Then clean topology (patch 0028). Then living worlds (patch 0029). Then turning worlds (patch 0030). Then pilots and the law (patch 0031). Then Morpheas and finer worlds (patch 0032): levels of detail in unseen steps, and every look the game makes live-coded in Talos. Then Morpheas, condensed (patch 0033): small icons on rows the panels already have, the room to the work. Then ECurves in Morpheas (patch 0034): one editor for code and modelling, assets as recipes. Then everything is ECurves (patch 0035). Then back to procedural (patch 0036). Then ships you can board (patch 0037). Then mesh objects (patch 0038): plain meshes with an Edit mode of their own, a knife that shows its cut, interiors walked through as you edit them. Then soft edges (patch 0039): one knife for both kinds of object, lofts made of edges, grids of quads along the edges, soft unless made sharp. Then Cyclops (patch 0040): the code explained a block at a time - what it's for, how, why, how to change it - in pictures you can click. Then notes for every script (patch 0041): Cyclops explains all 352 of the game's scripts. Then booleans as modifiers (patch 0042): a Blender-like stack on every solid. Then booleans you can trust (patch 0043): cuts that keep everything they don't touch, keep their paint, follow generated parts through every build and are quick enough to drag. Then every asset in parts (patch 0044).",
  "patches": [
-  "0023",
-  "0024",
   "0025",
   "0026",
   "0027",
@@ -25,282 +23,10 @@
   "0040",
   "0041",
   "0042",
-  "0043"
+  "0043",
+  "0044"
  ],
  "steps": [
-  {
-   "patch": "0023",
-   "title": "Patch 0023 - Mods, meshes and the Live Editor",
-   "text": "Mods that change any file of the game and a Mod Editor to make them; a mesh editor, an animation editor and an effects editor in Talos; the Live Editor (F10) for anything in the running world, its edits kept for every thing of that kind. Also: Patch Notes on the title screen, a tooltip on every control (about 215 were missing), smooth turns and mended clips, the slung rifle, and the browser build in 6-7 s instead of up to 140.",
-   "diagram": [
-    {
-     "t": "text",
-     "at": [
-      500,
-      45
-     ],
-     "text": "PATCH 0023 - MODS, MESHES AND THE LIVE EDITOR",
-     "size": 22,
-     "color": "gold",
-     "align": "center"
-    },
-    {
-     "t": "box",
-     "rect": [
-      30,
-      90,
-      300,
-      110
-     ],
-     "label": "mods: replace or\nmerge any file",
-     "size": 16,
-     "stroke": "green"
-    },
-    {
-     "t": "box",
-     "rect": [
-      350,
-      90,
-      300,
-      110
-     ],
-     "label": "the Mod Editor",
-     "size": 16,
-     "stroke": "green"
-    },
-    {
-     "t": "box",
-     "rect": [
-      670,
-      90,
-      300,
-      110
-     ],
-     "label": "Patch Notes on\nthe title screen",
-     "size": 16,
-     "stroke": "cyan"
-    },
-    {
-     "t": "box",
-     "rect": [
-      30,
-      225,
-      300,
-      110
-     ],
-     "label": "mesh editor:\n120 shapes, booleans,\nknife, loop cut",
-     "size": 16,
-     "stroke": "purple",
-     "pulse": true
-    },
-    {
-     "t": "box",
-     "rect": [
-      350,
-      225,
-      300,
-      110
-     ],
-     "label": "animation editor,\neffects editor",
-     "size": 16,
-     "stroke": "purple"
-    },
-    {
-     "t": "box",
-     "rect": [
-      670,
-      225,
-      300,
-      110
-     ],
-     "label": "the Live Editor  F10:\nedit the running world",
-     "size": 16,
-     "stroke": "gold",
-     "pulse": true
-    },
-    {
-     "t": "box",
-     "rect": [
-      30,
-      360,
-      300,
-      110
-     ],
-     "label": "a tooltip on\nevery control",
-     "size": 16,
-     "stroke": "cyan"
-    },
-    {
-     "t": "box",
-     "rect": [
-      350,
-      360,
-      300,
-      110
-     ],
-     "label": "smooth turns,\nthe slung rifle",
-     "size": 16,
-     "stroke": "cyan"
-    },
-    {
-     "t": "box",
-     "rect": [
-      670,
-      360,
-      300,
-      110
-     ],
-     "label": "the browser:\n6-7 s to play",
-     "size": 16,
-     "stroke": "green"
-    },
-    {
-     "t": "badge",
-     "at": [
-      260,
-      515
-     ],
-     "text": "14 steps",
-     "color": "gold",
-     "size": 16
-    },
-    {
-     "t": "badge",
-     "at": [
-      740,
-      515
-     ],
-     "text": "176 files",
-     "color": "cyan",
-     "size": 16
-    }
-   ]
-  },
-  {
-   "patch": "0024",
-   "title": "Patch 0024 - Curve modeling",
-   "text": "Patch 0024 brings curve modelling to the mesh editor: curves sketched on any surface become solids that stay tied to them, every step editable; a solid can be baked into one clean mesh of quads whose curves are its edges - drag any point and the faces follow, settling into a tidy grid when you let go - with smart dragging and guides, a wireframe view and a preview in the running game.",
-   "diagram": [
-    {
-     "t": "text",
-     "at": [
-      500,
-      45
-     ],
-     "text": "PATCH 0024 - CURVE MODELING",
-     "size": 22,
-     "color": "gold",
-     "align": "center"
-    },
-    {
-     "t": "box",
-     "rect": [
-      40,
-      110,
-      260,
-      120
-     ],
-     "stroke": "gold",
-     "label": "sketch curves\non any surface",
-     "size": 18
-    },
-    {
-     "t": "arrow",
-     "from": [
-      310,
-      170
-     ],
-     "to": [
-      370,
-      170
-     ],
-     "color": "gold"
-    },
-    {
-     "t": "box",
-     "rect": [
-      380,
-      110,
-      260,
-      120
-     ],
-     "stroke": "cyan",
-     "label": "solids that\nfollow them",
-     "size": 18
-    },
-    {
-     "t": "arrow",
-     "from": [
-      650,
-      170
-     ],
-     "to": [
-      710,
-      170
-     ],
-     "color": "cyan"
-    },
-    {
-     "t": "box",
-     "rect": [
-      720,
-      110,
-      240,
-      120
-     ],
-     "stroke": "green",
-     "label": "bake: one mesh,\nits curves its edges",
-     "size": 18
-    },
-    {
-     "t": "box",
-     "rect": [
-      40,
-      280,
-      280,
-      100
-     ],
-     "stroke": "purple",
-     "label": "drag: axis from\nyour drag, guides",
-     "size": 16
-    },
-    {
-     "t": "box",
-     "rect": [
-      360,
-      280,
-      280,
-      100
-     ],
-     "stroke": "green",
-     "label": "let go: it settles\ninto quads",
-     "size": 16
-    },
-    {
-     "t": "box",
-     "rect": [
-      680,
-      280,
-      280,
-      100
-     ],
-     "stroke": "cyan",
-     "label": "wireframe,\npreview in game",
-     "size": 16
-    },
-    {
-     "t": "badge",
-     "at": [
-      500,
-      470
-     ],
-     "text": "a CAD-style way to model, in Talos",
-     "color": "gold",
-     "size": 18,
-     "pulse": true
-    }
-   ]
-  },
   {
    "patch": "0025",
    "title": "Patch 0025 - ECurves",
@@ -2515,8 +2241,106 @@
   },
   {
    "patch": "0043",
-   "title": "Patch 0043 - Booleans you can trust",
-   "text": "Booleans in Morpheas, reworked for generated hulls. Each side is cut piece by piece: open sheets are capped or thickened a hair, and only the pieces the cutter really touches go through the solver - everything else is kept exactly.",
+   "title": "Booleans you can trust",
+   "text": "Booleans reworked for generated hulls: only what the cutter really touches is solved, the rest kept exactly; no stray faces, paint and shading kept; modifiers on generated parts live through every build; dragging a cutter 3-4 times faster with a quick preview; Apply on a generated part kept and undoable; no crash from a hot reload under a running cut.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "PATCH 0043 - BOOLEANS YOU CAN TRUST",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      100,
+      290,
+      110
+     ],
+     "stroke": "cyan",
+     "label": "only the touched\npieces solved",
+     "size": 18,
+     "delay": 0.2
+    },
+    {
+     "t": "box",
+     "rect": [
+      355,
+      100,
+      290,
+      110
+     ],
+     "stroke": "green",
+     "label": "no stray faces,\npaint kept",
+     "size": 18,
+     "delay": 0.35
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      100,
+      290,
+      110
+     ],
+     "stroke": "purple",
+     "label": "live on\ngenerated parts",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      280,
+      290,
+      110
+     ],
+     "stroke": "gold",
+     "label": "drag: 1.1 s -> 0.34 s\nquick preview",
+     "size": 18,
+     "delay": 0.65,
+     "pulse": true
+    },
+    {
+     "t": "box",
+     "rect": [
+      355,
+      280,
+      290,
+      110
+     ],
+     "stroke": "green",
+     "label": "Apply kept,\nundoable",
+     "size": 18,
+     "delay": 0.8
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      280,
+      290,
+      110
+     ],
+     "stroke": "cyan",
+     "label": "hot reload waits\nfor running cuts",
+     "size": 18,
+     "delay": 0.95
+    }
+   ]
+  },
+  {
+   "patch": "0044",
+   "title": "Patch 0044 - Every asset in parts",
+   "text": "Every asset made by code now comes apart into parts. A ship's wings, engines, emblems, legs and horns, a house's roof, doors and windows, a creature's eyes - each its own part, with its own properties in Morpheas's new Properties tab (sliders, defaults and resets; a ship has 110, each part 21 more for its shape and warp).",
    "diagram": [
     {
      "t": "box",
@@ -2526,7 +2350,7 @@
       600,
       80
      ],
-     "label": "PATCH 0043\nBooleans you can trust",
+     "label": "PATCH 0044\nEvery asset in parts",
      "size": 18,
      "stroke": "gold"
     },
@@ -2536,7 +2360,7 @@
       210,
       200
      ],
-     "text": "Open hulls, cut piece by piece",
+     "text": "Every generated asset in parts, ea",
      "color": "cyan",
      "size": 15,
      "delay": 0.3
@@ -2547,7 +2371,7 @@
       500,
       200
      ],
-     "text": "No stray faces, nothing lost",
+     "text": "The Parts tab, sockets and snappin",
      "color": "green",
      "size": 15,
      "delay": 0.44999999999999996
@@ -2558,7 +2382,7 @@
       790,
       200
      ],
-     "text": "Paint and shading kept",
+     "text": "Shape curves in a part's Edit mode",
      "color": "purple",
      "size": 15,
      "delay": 0.6
@@ -2569,7 +2393,7 @@
       210,
       290
      ],
-     "text": "Modifiers on generated parts stay ",
+     "text": "Every asset turns in the asset bro",
      "color": "gold",
      "size": 15,
      "delay": 0.75
@@ -2580,7 +2404,7 @@
       500,
       290
      ],
-     "text": "Fast enough to drag a cutter",
+     "text": "Cities and forests without lag spi",
      "color": "red",
      "size": 15,
      "delay": 0.8999999999999999
@@ -2591,21 +2415,10 @@
       790,
       290
      ],
-     "text": "A quick preview while dragging",
+     "text": "Menus, materials, Patch Notes, ver",
      "color": "blue",
      "size": 15,
      "delay": 1.05
-    },
-    {
-     "t": "text",
-     "at": [
-      500,
-      400
-     ],
-     "text": "... and 3 more steps",
-     "size": 15,
-     "color": "dim",
-     "align": "center"
     }
    ]
   }

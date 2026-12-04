@@ -31,6 +31,11 @@ var edits := {}
 
 var _task := -1
 var _made: Array = []          # (the worker's lesson)
+var _task_path := ""
+var _task_hash := 0             # (its source's hash)
+## Lessons still being read that nobody waits for (Cyclops closed, another file opened): [task, path, out, source hash] -
+## waited for once done (never blocking: a big file's takes seconds), taken back if their file's opened again.
+var _orphans: Array = []
 var _play_t := 0.0
 var _snip_due := -1.0
 var _setting := false          # (the snippet's text set by Cyclops, not typed)
@@ -121,31 +126,26 @@ static func switch(host: Control, on: bool) -> Cyclops:
 	var b := host.find_child("CyclopsButton", true, false) as Button
 	if b:
 		b.set_pressed_no_signal(on)
+	var ob := code.get("_outline_box") as Control
 	if on:
 		panel.visible = true
 		panel.move_to_front()
-		cy._fold_outline.call_deferred()
+		if ob and not host.has_meta("cy_outline"):   # (folded now, in the frame the panel widens: one re-wrap of the code)
+			host.set_meta("cy_outline", [ob.visible, code.get("_outline_auto")])
+			if ob.visible:
+				code.toggle_outline()
 		cy.start(code.current)
 	else:
 		cy.stop()
 		panel.visible = false
-		if host.has_meta("cy_outline"):
+		if host.has_meta("cy_outline"):   # (the outline as it was - with the width as it was, nothing for the code to re-fit)
+			var was: Variant = host.get_meta("cy_outline")
 			host.remove_meta("cy_outline")
-			var ob := code.get("_outline_box") as Control
-			if ob and not ob.visible:
+			if ob and was is Array and bool(was[0]) != ob.visible:
 				code.toggle_outline()
+			if was is Array:
+				code.set("_outline_auto", bool(was[1]))
 	return cy
-
-
-## (Cyclops opened) The outline folded away - a few frames on, after a widening that may have shown it.
-func _fold_outline() -> void:
-	for f in 3:
-		await get_tree().process_frame
-	var ob := code.get("_outline_box") as Control
-	if active and ob and ob.visible:
-		m.set_meta("cy_outline", true)
-		code.toggle_outline()
-		code.set("_outline_auto", false)
 
 
 ## The file the host's viewport builds ("" - none, or a host without one).
@@ -365,18 +365,37 @@ func open_file(p: String) -> void:
 		_lock_all()   # (a file opened while Cyclops is on: read-only like the rest)
 	_title.text = "Reading %s..." % p.get_file()
 	_body.text = ""
-	_wait_task()
+	_let_go()
 	var src := code.text_of(p) if code and code.docs.has(p) else FileAccess.get_file_as_string(p)
+	for o: Array in _orphans:   # (its lesson already on the way - closed and opened again: that one, not a new read)
+		if o[1] == p and o[3] == src.hash():
+			_orphans.erase(o)
+			_task = o[0]
+			_made = o[2]
+			_task_path = p
+			_task_hash = o[3]
+			return
 	var idx := m.get("index") as GdIndex
-	var out := _made
-	out.clear()
+	var out: Array = []
+	_made = out
+	_task_path = p
+	_task_hash = src.hash()
 	_task = WorkerThreadPool.add_task(func(): out.append(CyLesson.make(p, src, idx)), false, "cyclops lesson")
+
+
+## The lesson being read, not waited for: on its own till it's done (then dropped, or taken if its file comes back).
+func _let_go() -> void:
+	if _task >= 0:
+		_orphans.append([_task, _task_path, _made, _task_hash])
+		_task = -1
+		_made = []
 
 
 func stop() -> void:
 	_tip_hide()
 	active = false
 	playing = false
+	_let_go()   # (not waited for: a big file's lesson takes seconds - closing would freeze till then)
 	_wait_task()
 	_save_now()
 	_drop_edits(true)
@@ -390,6 +409,9 @@ func stop() -> void:
 
 func _exit_tree() -> void:
 	_wait_task()
+	for o: Array in _orphans:   # (gone: every task waited for)
+		WorkerThreadPool.wait_for_task_completion(int(o[0]))
+	_orphans.clear()
 	_unlight()
 	if _overlay and is_instance_valid(_overlay) and not _overlay.is_inside_tree():
 		_overlay.free()
@@ -612,6 +634,10 @@ func _process(delta: float) -> void:
 		set_meta("cy_tips", true)
 		_hook_tips(self)
 	_tip_tick(delta)
+	for k in range(_orphans.size() - 1, -1, -1):
+		if WorkerThreadPool.is_task_completed(int(_orphans[k][0])):
+			WorkerThreadPool.wait_for_task_completion(int(_orphans[k][0]))
+			_orphans.remove_at(k)
 	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1

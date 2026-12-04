@@ -11,9 +11,9 @@
    "change": "MorpheasMaterials compares against it to show the texture view; change it only here."
   },
   "func list": {
-   "hash": "b7d6707abd5b",
+   "hash": "e5d585083e4f",
    "role": "The texture entries Morpheas lists.",
-   "how": "One dictionary each: id, label, source file, about text, empires, params ([name, default, choices]), the build function and the function to focus.",
+   "how": "One dictionary each: id, label, source file (each texture's look file, holding its PROPS), about text, empires, params ([name, default, choices]), the build function and the function to focus.",
    "why": "Same shape as every adapter, so Morpheas needs no special case to list them.",
    "change": "Param choices are read from the generators (PlanetGen.TEMPLATES, StarGen.TEMPLATES), so new templates appear by themselves."
   },
@@ -32,37 +32,37 @@
    "change": "Every build must return through here (or an `error`)."
   },
   "func _noise": {
-   "hash": "9e53f3ce92b2",
+   "hash": "fd1b08985561",
    "role": "The shared 3D noise as a 3D texture.",
-   "how": "Calls the edited `noise_images`, makes sure every slice is L8, reports its size.",
+   "how": "Calls the edited NoiseLook `images` with its properties' values, makes sure every slice is L8, reports its size.",
    "why": "Most world shaders sample this noise; seeing it shows edits to it at once.",
    "change": "Keep slices L8 (one channel), as the game's shaders expect."
   },
   "func _sky": {
-   "hash": "94f1e86be5b2",
+   "hash": "981133151797",
    "role": "A system's sky in the owner's colour, seen from the system's middle.",
-   "how": "Returns a viewport description whose `make` builds a WorldEnvironment with the edited `sky_material` and a wide camera looking at the horizon, up or down; it starts the shared noise if it isn't ready.",
+   "how": "Returns a viewport description whose `make` builds a WorldEnvironment with the edited SkyLook `material` (its properties' values) and a wide camera looking at the horizon, up or down; it starts the shared noise if it isn't ready.",
    "why": "A sky is a shader, so it is drawn in a viewport rather than made as an image.",
    "change": "New view directions go in the `look` param and the camera angle map."
   },
   "func _impostors": {
-   "hash": "ecca8a76d9ae",
+   "hash": "d3b27a19538d",
    "role": "The far trees' impostor atlas, colours and normals, for a kind of world.",
-   "how": "Makes the flora species for the world with a seeded RNG, chains their levels with the edited code, then calls the edited `bake`.",
-   "why": "Shows exactly the atlas the game would bake, from the code as edited.",
+   "how": "Makes the flora species for the world with a seeded RNG, chains their levels (FloraLods), then calls the edited ImpostorLook `bake` with its properties' values.",
+   "why": "Shows the atlas the game would bake, worked on by the properties.",
    "change": "Uses CosmosFlora internals (`_designs_of`, `_species`); keep them in step if they change."
   },
   "func _planet": {
-   "hash": "b9a73c3a5541",
+   "hash": "42567d5c4b8a",
    "role": "A planet as the maps draw it, by template and seed.",
-   "how": "Generates its parameters with the edited code, and a viewport whose `make` builds the canvas node.",
+   "how": "Generates its parameters with the edited PlanetMapLook (PlanetGen's, moved by its properties), and a viewport whose `make` builds the canvas node (PlanetGen.make).",
    "why": "Map planets are canvas shaders, so they are drawn in a viewport.",
    "change": "The seed is folded to 0-999, as the game's variants are."
   },
   "func _star": {
-   "hash": "9ca985b360ca",
+   "hash": "d7abd5423fd0",
    "role": "A sun as the maps draw it, by template and seed.",
-   "how": "Like `_planet`, with the sun centred in a 512 px holder and sized by its `disc`.",
+   "how": "Like `_planet` (SunMapLook over StarGen), with the sun centred in a 512 px holder and sized by its `disc`.",
    "why": "Suns draw around their origin, so they need centring.",
    "change": "Keep the centring if StarGen.make changes its anchor."
   }

@@ -62,11 +62,11 @@
    "change": "Safe to call repeatedly; it does nothing after the first time."
   },
   "func noise_images": {
-   "hash": "c88ef3f75b96",
+   "hash": "661edcba59bd",
    "role": "Makes the noise's slices: a seamless 64-cubed simplex volume.",
-   "how": "FastNoiseLite, three octaves, sampled as a tiling 3D image stack.",
-   "why": "Tiling lets shaders sample it at any scale without seams.",
-   "change": "Changing frequency or octaves changes every surface's look; preview in Morpheas (Textures > Shared 3D noise)."
+   "how": "NoiseLook.images with no properties: FastNoiseLite, three octaves, sampled as a tiling 3D image stack.",
+   "why": "Tiling lets shaders sample it at any scale without seams; the look file is what Morpheas edits.",
+   "change": "Change it in NoiseLook (scripts/world/looks/noise_look.gd); preview in Morpheas (Textures > Shared 3D noise)."
   },
   "func finish_tasks": {
    "hash": "301e43501ab2",
@@ -97,11 +97,11 @@
    "change": "Only `_build` uses it."
   },
   "func sky_material": {
-   "hash": "29bdf1851a8d",
+   "hash": "5a00cc9b2146",
    "role": "A system's sky: nebulae seeded by the system id and tinted by its owner's colour.",
-   "how": "Sets sky.gdshader's noise, seed, two nebula colours (the tint and a contrasting hue) and a band axis.",
+   "how": "SkyLook.material with no properties: sky.gdshader's noise, seed, two nebula colours (the tint and a contrasting hue) and a band axis.",
    "why": "Each system looks different but always the same on return; Morpheas previews the same function.",
-   "change": "Shader parameters added to sky.gdshader get set here."
+   "change": "Change it in SkyLook (scripts/world/looks/sky_look.gd)."
   },
   "func _environment": {
    "hash": "612ff2c1a509",
@@ -125,9 +125,9 @@
    "change": "Nothing to tune."
   },
   "const SCENE": {
-   "hash": "31b444c34eff",
-   "role": "Scene-wide settings: the scene path (for jumps), when to shift the floating origin, how often LOD updates run, the noise size, how slow orbits run, and the sky shader.",
-   "change": "`SHIFT_AT` too large brings float jitter; too small shifts too often. `NOISE_SIZE` is used by shaders' sampling: keep it 64 unless they change."
+   "hash": "0334efc73e1d",
+   "role": "Scene-wide settings: the scene path (for jumps), when to shift the floating origin, how often LOD updates run, the noise size (NoiseLook's), how slow orbits run, and the sky shader.",
+   "change": "`SHIFT_AT` too large brings float jitter; too small shifts too often. `NOISE_SIZE` is used by shaders' sampling: keep NoiseLook's at 64 unless they change."
   },
   "var arrive_from": {
    "hash": "e1aa74511f95",

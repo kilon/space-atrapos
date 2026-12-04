@@ -84,7 +84,7 @@
    "change": "Redraw the points freely, but keep `KNIFE_TIP` on the blade's tip."
   },
   "const NAMES": {
-   "hash": "d05343c7ec49",
+   "hash": "eb1a080190e5",
    "role": "Every icon name used by the screens, so `warm` can paint them all ahead of time.",
    "change": "Add a new icon's name here (mesh icons to `MESH_ICONS`), or it is painted the first time a screen opens - a small hitch."
   },
@@ -96,7 +96,7 @@
    "change": "Keep it skipping headless: tests would otherwise leave threads running at exit. Icons.wait_all waits for the tasks."
   },
   "func layers_of": {
-   "hash": "ab3ca5d8cb2f",
+   "hash": "79ebc317ac36",
    "role": "The recipe of every icon: its name to a list of drawing layers.",
    "how": "Sends `m_cv_` names to curve_icons.gd and `m_` names to `_mesh_icon`; the rest is one big match of layer lists built from the shape helpers, on a 20 x 20 grid.",
    "why": "Keeping icons as code makes them easy to restyle, theme and mod, with no art files to keep in step.",

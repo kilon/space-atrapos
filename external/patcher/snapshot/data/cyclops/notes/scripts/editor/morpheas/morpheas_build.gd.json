@@ -11,11 +11,11 @@
    "change": "Bigger pieces mean fewer nodes but slower picking meshes and bigger single uploads. Add a folder to `SEARCH_ROOTS` to search it too; the search stops at 2000 hits."
   },
   "func work": {
-   "hash": "77206ed23bc8",
-   "role": "The whole build on a worker: compile, build, run the recipe's pre-steps, and prepare surfaces for the main thread.",
-   "how": "Compiles the source (stopping on errors), runs the adapter's build with the compiled script while the debugger and curve guides know which thread is building, runs any code steps before your layer, then splits each surface into `PIECE`-sized pieces with a TriangleMesh each.",
-   "why": "Doing it all off the main thread keeps Morpheas responsive while you type; triangle meshes made here make clicking on the model instant.",
-   "change": "A new surface form (beside `mesh` and `arrays`) needs a branch in the loop. Keep resetting `MorpheasDebug.build_thread` on every path, or breakpoints fire on the wrong thread. A `mesh` surface's triangle count is read from its first surface only."
+   "hash": "0fad15686d69",
+   "role": "The whole build on a worker, one at a time: compile, build, run the recipe's pre-steps, and prepare surfaces for the main thread.",
+   "how": "Takes `lock`, runs `_work`, and releases it.",
+   "why": "Generators keep static caches; two threads filling one at once corrupt it - and with turntable previews building in the background beside the scene's own build, that would happen.",
+   "change": "Keep `_work` free of early exits that skip the unlock - it returns normally on every path, so the unlock here always runs."
   },
   "var _later": {
    "hash": "ae4bb5618194",
@@ -84,6 +84,18 @@
    "how": "Reads each matching file's lines and tests them, then recurses into folders not starting with a dot.",
    "why": "Skipping dot folders keeps the engine's caches out of the results.",
    "change": "Stops as soon as 2000 hits are found."
+  },
+  "var lock": {
+   "hash": "5a3ee3033721",
+   "role": "The lock that lets only one generator build run at a time - the scene's, a part's or a preview's.",
+   "change": "Every build goes through `work`, which holds it. Godot's Mutex is recursive, so a build that starts another build on the same thread is fine; a build waiting on another thread that also builds would deadlock."
+  },
+  "func _work": {
+   "hash": "3ab3534668dc",
+   "role": "The build itself: compile, build, parts, the recipe's pre-steps, and the surfaces cut into pick-ready pieces.",
+   "how": "Compiles the source (stopping on errors), runs the adapter's build with the compiled script while the debugger and curve guides know which thread is building, lets AssetParts finish the parts (their shared properties and sockets), runs any code steps before your layer, then splits each surface into `PIECE`-sized pieces with a TriangleMesh each.",
+   "why": "Doing it all off the main thread keeps Morpheas responsive while you type; triangle meshes made here make clicking on the model instant.",
+   "change": "A new surface form (beside `mesh` and `arrays`) needs a branch in the loop. Keep resetting `MorpheasDebug.build_thread` on every path, or breakpoints fire on the wrong thread. A `mesh` surface's triangle count is read from its first surface only."
   }
  }
 }

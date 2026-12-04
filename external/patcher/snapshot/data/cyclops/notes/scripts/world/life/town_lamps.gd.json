@@ -16,9 +16,9 @@
    "change": "A new kind: add it here and a radius to `GLOW_R` in the same position."
   },
   "const GLOW_R": {
-   "hash": "7c8558321c9b",
-   "role": "Each lamp kind's ground glow radius (m), indexed by the enum above; and the wall thickness used to set sconces just off a wall.",
-   "change": "Keep `GLOW_R` the same length and order as the enum. `WALL_T` should match the town's wall thickness, or sconces float or sink."
+   "hash": "18745ad4120d",
+   "role": "Each lamp kind's ground glow radius (m), indexed by the enum above; and the wall thickness used to set sconces just off a wall. Then the lamps' properties: where they stand (STREETS, GATES, FIELD) and each kind's look (POST_LOOK + HORNED = POSTS, BRAZIERS, HANGING, FLAMES, SCONCES), and PARTS - the asset's parts; a town shares these rows (CosmosTown.PROPS / PARTS).",
+   "change": "Keep `GLOW_R` the same length and order as the enum. `WALL_T` should match the town's wall thickness, or sconces float or sink. A new property: a row with a default that changes nothing, read through the builder's `pv` where the lamp is drawn."
   },
   "var _pool_mat": {
    "hash": "63b15ce0548e",
@@ -96,18 +96,18 @@
    "change": "Test helper."
   },
   "func place": {
-   "hash": "f8de5c629ccc",
+   "hash": "7fa2e8984620",
    "role": "Places a town's lamps into its builder: posts along streets, by gates and round the landing field, braziers and hanging lamps at the palace and shrine, sconces by doors. Returns the lamps list and the ground glows' arrays.",
-   "how": "Uses the town's layout and TownStreets; a `_Placer` rejects spots on solids, doorways, sandbox spots or paving. Each lamp entry is [flame, kind, light position, ground spot].",
+   "how": "Uses the town's layout and TownStreets; a `_Placer` rejects spots on solids, doorways, sandbox spots or paving. Each lamp entry is [flame, kind, light position, ground spot]. Reads its placing properties through the builder (`b.pv`: the step, offset, sides, the horned share, the gates' and the field's lamps); with none (the game) every one is its default.",
    "why": "Runs on the town's worker after its buildings, so lamps fit around what's built and cost the main thread nothing.",
-   "change": "Positions are town-local metres; spacing is `STEP`. Changes in CosmosTown's layout (palace size, shrine, port) need the hard-coded offsets here updated."
+   "change": "Positions are town-local metres; spacing is `STEP`. Changes in CosmosTown's layout (palace size, shrine, port) need the hard-coded offsets here updated. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "func _try_post": {
-   "hash": "25ea1f376a48",
+   "hash": "1ded6689864c",
    "role": "Puts a lamp post at a spot if it's clear.",
-   "how": "Checks the placer, builds the post (40% of Minoan-style ones get the hanging lamp variant), marks the spot taken and records the lamp.",
+   "how": "Checks the placer, builds the post (40% of Minoan-style ones get the hanging lamp variant), marks the spot taken and records the lamp. Its offset from the paving's edge is the lamp_offset property's (0 the default).",
    "why": "Keeps posts out of walls, doorways and each other.",
-   "change": "The clearance (0.75 m) and the variant chance are the knobs."
+   "change": "The clearance (0.75 m) and the variant chance are the knobs. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "func _try_brazier": {
    "hash": "5d021a6bda3d",
@@ -159,46 +159,46 @@
    "change": "Trivial."
   },
   "func flame": {
-   "hash": "1314c0c00563",
+   "hash": "49b0f546556d",
    "role": "A flame shape on a lamp: a teardrop lathed in rings.",
-   "how": "Quads around a fixed profile; each vertex colour carries the `FLAME` slot, how far up the flame it is, and its height.",
+   "how": "Quads around a fixed profile; each vertex colour carries the `FLAME` slot, how far up the flame it is, and its height. Its size, height, segments, flicker shape and colour come from the FLAMES properties (defaults the old numbers).",
    "why": "The building shader uses those to sway the tip, glow it, and sink it into the bowl by day - no node or light per flame.",
-   "change": "The colour packing is the shader's contract. `segs` is the roundness - keep it low, there are hundreds of flames."
+   "change": "The colour packing is the shader's contract. `segs` is the roundness - keep it low, there are hundreds of flames. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "func bowl": {
-   "hash": "115ab52b1927",
+   "hash": "4e786bc17c8f",
    "role": "A bronze lamp bowl; returns where its flame sits.",
-   "how": "Lathes a shallow profile in the given slot.",
+   "how": "Lathes a shallow profile in the given slot. Its slot, depth and flare are parameters (the brazier's and the post's properties).",
    "why": "Every lamp kind ends in one, so they share a look.",
-   "change": "Trivial; `slot` lets the Cyclades use pale stone."
+   "change": "Trivial; `slot` lets the Cyclades use pale stone. Defaults keep the old bowl."
   },
   "func _plinth": {
-   "hash": "3dea63ea781f",
+   "hash": "24be952933d2",
    "role": "A lamp's plinth: foot, a frieze band in the empire's fresco, a cornice; returns its height.",
-   "how": "Three boxes.",
+   "how": "Three boxes. Its size and steps read the posts' plinth properties.",
    "why": "The fresco slot shows each empire's pattern on it.",
-   "change": "Trivial."
+   "change": "Trivial. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "func post": {
-   "hash": "ce04d8c5c209",
+   "hash": "fb115c3d696c",
    "role": "A lamp post in the empire's style; returns the flame's foot.",
-   "how": "One `match` branch per empire builds plinth, shaft, capital and lamp from boxes, lathes and tubes; the default is the Minoan red column (variant 1 adds horns and a hanging lamp). Adds a solid box for collision.",
+   "how": "One `match` branch per empire builds plinth, shaft, capital and lamp from boxes, lathes and tubes; the default is the Minoan red column (variant 1 adds horns and a hanging lamp). Adds a solid box for collision. Its style (post_style), height, width and the lamp on it read the post properties; a style override draws another empire's post. Split, its bowl or lantern, a horned post's horns and arm are pieces of their own; its flame sits on the bowl.",
    "why": "Each empire keeps its own look; bridges and towns share these posts.",
-   "change": "Edit an empire's branch; keep `top` and the solid box roughly the post's size. Every part adds triangles to every town, so keep segment counts low."
+   "change": "Edit an empire's branch; keep `top` and the solid box roughly the post's size. Every part adds triangles to every town, so keep segment counts low. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "func _aegean": {
-   "hash": "7d088c437ef2",
+   "hash": "93be869a43fd",
    "role": "A Minoan-style column: red shaft wider at the top, black cushion capital, block.",
-   "how": "A tapering lathe, a lathed capital profile and a box.",
+   "how": "A tapering lathe, a lathed capital profile and a box. Its column's taper and capital read the posts' column properties.",
    "why": "Shared by the Minoan and Mycenaean posts.",
-   "change": "`taper` is how much wider the top is."
+   "change": "`taper` is how much wider the top is. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "func _little_horns": {
-   "hash": "de382cdcee17",
+   "hash": "4bea1817cc91",
    "role": "Small horns of consecration on a post or bridge pier.",
-   "how": "A base box and two curved tubes.",
+   "how": "A base box and two curved tubes. `k` scales them (the bridges' and the horned posts' horn properties); 1 the old size.",
    "why": "The Minoan sign, used here and on bridges.",
-   "change": "Trivial."
+   "change": "Trivial. Keep `k` = 1 the default."
   },
   "func _lantern": {
    "hash": "fdf9bd563c5f",
@@ -208,25 +208,25 @@
    "change": "Roof and post slots are passed in per empire."
   },
   "func sconce": {
-   "hash": "8128e3191638",
+   "hash": "9fbdf8c39412",
    "role": "A wall lamp beside a door; returns its flame's foot.",
-   "how": "A plate in the empire's colour, a bronze arm out along the wall's normal, a bowl and flame.",
+   "how": "A plate in the empire's colour, a bronze arm out along the wall's normal, a bowl and flame. Its bracket, bowl and flame read the SCONCES properties; split, each sconce is its own part (\"sconces#n\"). Split, its arm and its bowl are pieces of their own; the flame on the bowl.",
    "why": "Lights doorways without a post in the way.",
-   "change": "Height (1.98 m) and reach out from the wall are set here; plate colours per empire in the dictionary."
+   "change": "Height (1.98 m) and reach out from the wall are set here; plate colours per empire in the dictionary. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "func hang": {
-   "hash": "a9c162b56d27",
+   "hash": "b8a867b759fe",
    "role": "An oil lamp hung on a chain; returns its flame's foot.",
-   "how": "A thin box chain, a cap and a bowl with a flame.",
+   "how": "A thin box chain, a cap and a bowl with a flame. Its chains, lamp and flame read the HANGING properties; split, each its own part. Split, its bowl is a piece of its own under the chain; the flame on the bowl.",
    "why": "Used in the palace colonnade and on Minoan posts.",
-   "change": "Trivial; the empire is unused."
+   "change": "Trivial; the empire is unused. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "func brazier": {
-   "hash": "8be14c5564d7",
+   "hash": "c9850ad69fef",
    "role": "A brazier in the empire's style; returns its flame's foot.",
-   "how": "One branch per empire (tripod, stone block, drum, pedestal, dark stand), a big bowl and a large flame, and a solid box.",
+   "how": "One branch per empire (tripod, stone block, drum, pedestal, dark stand), a big bowl and a large flame, and a solid box. Its legs, bowl and fire read the BRAZIERS properties; split, each its own part, its flame a part on it.",
    "why": "Bigger fires for gates, altars and shrines.",
-   "change": "Edit the empire's branch; keep the solid box covering it."
+   "change": "Edit the empire's branch; keep the solid box covering it. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "func _pools": {
    "hash": "2948830dbb73",
@@ -234,6 +234,41 @@
    "how": "A quad per lamp at its ground spot, sized by `GLOW_R`, with UVs -1..1 for the shader's falloff.",
    "why": "Far lamps light the ground for the cost of one draw instead of a light each.",
    "change": "Disc size per kind is `GLOW_R`; the falloff and fade are in lamp_pool.gdshader."
+  },
+  "func _begin": {
+   "role": "Starts a lamp as a part of its own (split builds): a new instance of `kind` (\"posts#3\").",
+   "how": "Asks the builder for the next instance id and makes it the part being built; returns it with the part it replaced.",
+   "why": "Each lamp is its own entity - its own part to pick, shape and move in Morpheas.",
+   "change": "Unsplit (the game) it does nothing; pair every call with `_end`.",
+   "hash": "d9de44efb7f2"
+  },
+  "func _end": {
+   "role": "Ends a lamp's part: what's built next goes back to the part before it.",
+   "how": "Restores the part `_begin` returned.",
+   "why": "Lamps are drawn inside other parts' runs (a town's houses); this keeps their faces apart.",
+   "change": "Unsplit it does nothing.",
+   "hash": "982820a13b8a"
+  },
+  "func _flame_on": {
+   "role": "A lamp's flame as a part of its own on lamp `owner`, joined where it stands in its bowl.",
+   "how": "Split: a new \"flames#n\" instance, a joint from the lamp to it at the flame's foot, the flame drawn, the part restored; unsplit, just the flame.",
+   "why": "Every flame is its own entity, riding its lamp when the lamp is shaped (the joint).",
+   "change": "Flames' look is `flame`'s (the FLAMES rows).",
+   "hash": "f7699999a2af"
+  },
+  "func _shape": {
+   "role": "Shapes what a lamp has just drawn (from vertex `v0`): scaled, leant and turned about its foot by the kind's properties.",
+   "how": "Each vertex from `v0` moved about `at`: scaled by `k` (and `w` across), leant by `lean`, turned by `turn`; normals turned with it.",
+   "why": "Gives every kind the same size, lean and turn properties without rewriting their makers.",
+   "change": "At the defaults it returns at once - nothing moves, so the game's lamps don't change.",
+   "hash": "e16de8e024ed"
+  },
+  "func _sub": {
+   "role": "(Split) What a lamp draws next is a piece of its own - \"posts#3-lamp\", \"-arm\", \"-horns\", a wall lamp's arm and bowl - joined to the lamp at `at`.",
+   "how": "Makes the id from the lamp's, adds the joint the first time and makes it the part being built.",
+   "why": "A lamp's post, its arm, its bowl or lantern and its horns are separate objects to pick and shape.",
+   "change": "Not split it does nothing; `_end` restores the part the lamp began in.",
+   "hash": "5ff46f2bd7c8"
   }
  }
 }

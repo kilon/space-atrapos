@@ -104,7 +104,15 @@ func _row(m: ShaderMaterial, n: String, type: int, hint: String, hint_kind: int)
 	var v: Variant = m.get_shader_parameter(n)
 	if v == null:
 		v = RenderingServer.shader_get_parameter_default(m.shader.get_rid(), n)
-	var set_v := func(x): m.set_shader_parameter(n, x)
+	# its value as the look gave it (the first time it's shown here) - what Reset puts back
+	var orig: Dictionary = m.get_meta("morpheas_orig", {})
+	if not orig.has(n):
+		orig[n] = v
+		m.set_meta("morpheas_orig", orig)
+	var set_v := func(x):
+		m.set_shader_parameter(n, x)
+		if ed and is_instance_valid(ed.view):
+			ed.view.request()   # (the view draws on request: the change shown at once - a colour as it's dragged)
 	var c: Control = null
 	match type:
 		TYPE_COLOR:
@@ -157,4 +165,15 @@ func _row(m: ShaderMaterial, n: String, type: int, hint: String, hint_kind: int)
 		if (sub as Control).tooltip_text == "":
 			(sub as Control).tooltip_text = c.tooltip_text
 	row.add_child(c)
+	if type in [TYPE_COLOR, TYPE_FLOAT, TYPE_INT, TYPE_BOOL, TYPE_VECTOR2, TYPE_VECTOR3, TYPE_VECTOR4]:
+		var rb := Button.new()
+		rb.name = "Reset"
+		rb.icon = EditorIcons.get_icon("undo")
+		rb.custom_minimum_size = Vector2(26, 26)
+		rb.focus_mode = Control.FOCUS_NONE
+		rb.tooltip_text = EditorIcons.tip("Reset " + n.capitalize(), "", "Back to its value as the model's look gave it.")
+		rb.pressed.connect(func():
+			set_v.call(orig[n])
+			_shown = 0)   # (the rows built again next frame: the control shows the value put back)
+		row.add_child(rb)
 	return row

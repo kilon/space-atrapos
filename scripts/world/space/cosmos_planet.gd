@@ -132,6 +132,7 @@ class Patch:
 	var rocks_new: Array = []   # (while building: the next rocks - swapped in when it's in)
 	var digs := PackedFloat64Array()   # (the digs near it, a snapshot for its build)
 	var again := false          # (dug again while building: built once more)
+	var redo := false           # (in the planet's _redo queue: built again a few a frame)
 	var parent: Patch
 	var dead := false           # (merged away: its parent's drawn again)
 	var hs := PackedFloat32Array()   # its ground's heights (its grid, PATCH + 3 a side - its plants stand on it)
@@ -526,6 +527,25 @@ func _rebuild_near(local: Vector3, r: float) -> void:
 			if p.stand_ok:   # (the coarser ones' trees: placed again, their ground as it was)
 				_want_stands(p)
 			continue
+		if not p.redo:   # (queued: started a few a frame - _redo_some; a road's ground was 300 patches in one 45 ms frame)
+			p.redo = true
+			_redo.append(p)
+
+
+var _redo: Array = []   # patches to build again (_rebuild_near), started REDO_US a frame
+const REDO_US := 1500
+
+
+## The patches _rebuild_near asked for: started until REDO_US are spent this frame (the rest the next).
+func _redo_some() -> void:
+	if _redo.is_empty():
+		return
+	var until := Time.get_ticks_usec() + REDO_US
+	while not _redo.is_empty() and Time.get_ticks_usec() < until:
+		var p: Patch = _redo.pop_front()
+		p.redo = false
+		if p.dead or not p.ready:
+			continue   # (merged away, or not built yet: built as it is when it is)
 		if p.task != -1:
 			p.again = true
 		else:
@@ -1254,6 +1274,7 @@ func collect_only() -> void:
 
 
 func _collect() -> void:
+	_redo_some()
 	_water_in()
 	_caves_in()
 	if _flora_task != -1 and WorkerThreadPool.is_task_completed(_flora_task):

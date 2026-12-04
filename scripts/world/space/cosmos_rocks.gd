@@ -21,6 +21,64 @@ const KINDS := ["iron", "iron", "titanium", "platinum"]
 const TONES := {"iron": Color(0.42, 0.36, 0.31), "titanium": Color(0.46, 0.46, 0.47), "platinum": Color(0.5, 0.47, 0.4)}
 const ORE_PER_M := 12.0          # ore units a metre of radius
 
+## An asteroid's properties (AssetProps - Morpheas's Properties tab: _rock_mesh's `p`), each at a default that is
+## the rock as the game makes it (the game passes none): the whole rock's shape and pose here, its body's surface
+## (PARTS - an asteroid is one piece: its body).
+const PROPS := [
+	["Shape", [
+		["squash", 1.0, 0.3, 2.0, "How tall the rock is (x its own): a flattened slab .. a tall lump."],
+		["stretch", 1.0, 0.4, 3.0, "How long the rock is (x its own): a round lump .. a long shard."],
+		["thickness", 1.0, 0.3, 2.0, "How thick it is front to back (x its own)."],
+		["bend", 0.0, -0.8, 0.8, "The rock bent like a bean, its ends up (over 0) or down."],
+		["twist", 0.0, -2.0, 2.0, "The rock twisted along its length (rad at its ends)."],
+		["taper", 1.0, 0.2, 2.0, "One end thinner (under 1) or fatter (over 1) than the other."],
+		["pinch", 0.0, -0.6, 0.7, "A waist pinched in round its middle (over 0) - two lobes stuck together - or a bulge (under 0)."],
+		["shear", 0.0, -1.0, 1.0, "Its top slid along its length (m for every metre up)."],
+		["skew", 0.0, -1.0, 1.0, "Its top slid sideways (m for every metre up)."],
+		["flat_side", 0.0, 0.0, 0.8, "How much of its underside is sheared flat, a face split off a bigger rock."],
+	]],
+	["Pose", [
+		["spin", 0.0, -180.0, 180.0, "The rock turned about its upright (degrees)."],
+		["tilt", 0.0, -90.0, 90.0, "The rock tipped forward or back (degrees)."],
+		["roll", 0.0, -90.0, 90.0, "The rock rolled to one side (degrees)."],
+	]],
+	["Mesh", [
+		["segments", 20, 6, 48, "The sides round the rock's sphere: smooth, or faceted."],
+		["rings", 10, 4, 24, "The rings from its top to its bottom."],
+	]],
+]
+
+## Its parts (AssetParts): one piece of rock - its body (its surface's own properties).
+const PARTS := [
+	["body", "Body", "Asteroid bodies", [
+		["Surface", [
+			["rough", 1.0, 0.0, 2.2, "How lumpy the rock is (x its own)."],
+			["grain", 1.0, 0.3, 3.0, "How fine its lumps are: many small ones (over 1) or a few broad ones (x their own)."],
+			["grain_stretch", 1.0, 0.3, 3.0, "Its lumps drawn out up and down (under 1) or squeezed flat (over 1): strata."],
+			["frequency", 1.0, 0.3, 3.0, "How fast its rock's noise changes over it (x its own)."],
+			["octaves", 3, 1, 8, "How many layers of ever finer bumps its noise has."],
+			["lacunarity", 2.0, 1.2, 4.0, "How much finer each layer of bumps is than the one before."],
+			["gain", 0.5, 0.1, 0.9, "How strong each finer layer of bumps is against the one before."],
+			["variant", 0, 0, 60, "Another rock of the same kind (its noise's seed moved on this many)."],
+			["offset", 0.0, -3.0, 3.0, "Its noise sampled further along: another rock's lumps on the same shape."],
+			["noise_type", 0, ["the design's own (smooth simplex)", "simplex", "perlin", "value", "cellular"], "The kind of noise its lumps come from."],
+			["fractal", 0, ["the design's own (layered)", "ridged", "ping-pong"], "How its noise's layers are put together."],
+			["ridged", 0.0, 0.0, 1.0, "Its lumps turned into sharp ridges and creases."],
+			["billow", 0.0, 0.0, 1.0, "Its lumps turned into soft, billowing domes."],
+			["asymmetry", 0.0, -1.0, 1.0, "One end rougher than the other (over 0: its far end)."],
+		]],
+		["Marks", [
+			["craters", 0, 0, 12, "Big, shallow impact craters on it."],
+			["pits", 0, 0, 30, "Small, deep pits all over it."],
+			["knobs", 0, 0, 12, "Knobs of harder rock standing out of it."],
+			["terraces", 0.0, 0.0, 1.0, "Its surface stepped in layers, as if built of strata."],
+			["grit", 0.0, 0.0, 0.15, "Fine, sharp grit all over it."],
+			["groove", 0.0, 0.0, 0.3, "A groove round its middle, worn by something that circled it."],
+			["scrapes", 0, 0, 8, "Long scrapes along its top, gouged by another rock glancing off it."],
+		]],
+	]],
+]
+
 var rocks: Array = []           # [local position, radius] (the radius shrinks as it's mined; 0: gone)
 var kind := "iron"
 var key := ""                   # (the save's: system and field)
@@ -114,23 +172,27 @@ static func rock_mesh(seed: int) -> Array:
 
 
 ## A lumpy unit rock: a sphere's vertices pushed in and out by noise -
-## [mesh, its noise, its scale] (the surface's radius: _radius()).
-static func _rock_mesh(seed: int, layered := false) -> Array:
+## [mesh, its noise, its scale] (the surface's radius: _radius()). `p`: its properties (AssetProps.values -
+## none: as the game makes it - Morpheas's; a field's rocks are carved by their noise and scale alone).
+static func _rock_mesh(seed: int, layered := false, p := {}) -> Array:
 	var s := SphereMesh.new()
 	s.radius = 1.0
 	s.height = 2.0
-	s.radial_segments = 20
-	s.rings = 10
+	s.radial_segments = int(p.get("segments", 20))
+	s.rings = int(p.get("rings", 10))
 	var arr := s.get_mesh_arrays()
 	var n := FastNoiseLite.new()
-	n.seed = seed
-	n.frequency = 0.9
-	n.fractal_octaves = 3
+	n.seed = seed + int(p.get("variant", 0))
+	n.frequency = 0.9 * float(p.get("frequency", 1.0))
+	n.fractal_octaves = int(p.get("octaves", 3))
 	var sc := Vector3(1.0, 0.75 + 0.2 * (seed % 3) / 2.0, 0.9)
 	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-	for i in verts.size():
-		var d := verts[i].normalized()
-		verts[i] = d * (1.0 + n.get_noise_3dv(d * 1.3) * 0.45) * sc
+	if p.is_empty():
+		for i in verts.size():
+			var d := verts[i].normalized()
+			verts[i] = d * (1.0 + n.get_noise_3dv(d * 1.3) * 0.45) * sc
+	else:
+		_rock_shaped(verts, n, sc, seed, p)
 	arr[Mesh.ARRAY_VERTEX] = verts
 	arr[Mesh.ARRAY_NORMAL] = null
 	arr[Mesh.ARRAY_TANGENT] = null
@@ -144,6 +206,117 @@ static func _rock_mesh(seed: int, layered := false) -> Array:
 		if la[Mesh.ARRAY_NORMAL] == null:
 			st.generate_normals()
 	return [LodKit.commit(st), n, sc]   # (with its levels of detail - LodKit)
+
+
+## (Morpheas) A rock's sphere `verts` pushed about by its noise `n` and shaped by its properties `p` (_rock_mesh).
+static func _rock_shaped(verts: PackedVector3Array, n: FastNoiseLite, sc: Vector3, seed: int, p: Dictionary) -> void:
+	var g := func(k: String, d: float) -> float: return float(p.get(k, d))
+	var lac := float(p.get("lacunarity", 2.0))
+	if lac != n.fractal_lacunarity:
+		n.fractal_lacunarity = lac
+	var gain := float(p.get("gain", 0.5))
+	if gain != n.fractal_gain:
+		n.fractal_gain = gain
+	var nt := int(p.get("noise_type", 0))
+	if nt > 0:
+		n.noise_type = [FastNoiseLite.TYPE_SIMPLEX_SMOOTH, FastNoiseLite.TYPE_SIMPLEX, FastNoiseLite.TYPE_PERLIN, FastNoiseLite.TYPE_VALUE, FastNoiseLite.TYPE_CELLULAR][nt]
+	var ft := int(p.get("fractal", 0))
+	if ft > 0:
+		n.fractal_type = [FastNoiseLite.FRACTAL_FBM, FastNoiseLite.FRACTAL_RIDGED, FastNoiseLite.FRACTAL_PING_PONG][ft]
+	var grain := 1.3 * float(g.call("grain", 1.0))
+	var gs := float(g.call("grain_stretch", 1.0))
+	var off := float(g.call("offset", 0.0))
+	var amp := 0.45 * float(g.call("rough", 1.0))
+	var ridged := float(g.call("ridged", 0.0))
+	var billow := float(g.call("billow", 0.0))
+	var asym := float(g.call("asymmetry", 0.0))
+	var k := sc * Vector3(float(g.call("stretch", 1.0)), float(g.call("squash", 1.0)), float(g.call("thickness", 1.0)))
+	var grit := float(g.call("grit", 0.0))
+	var gn: FastNoiseLite = null
+	if grit > 0.0:
+		gn = FastNoiseLite.new()
+		gn.seed = seed + 101
+		gn.frequency = 9.0
+	var terr := float(g.call("terraces", 0.0))
+	var groove := float(g.call("groove", 0.0))
+	# (its marks: craters dug in, pits, knobs standing out - [centre, radius, depth (under 0: a knob)])
+	var marks: Array = []
+	var mr := RandomNumberGenerator.new()
+	mr.seed = seed * 17 + 3
+	var scrapes: Array = []   # (each [its line across the top, depth])
+	for i in int(p.get("scrapes", 0)):
+		scrapes.append([mr.randf_range(-0.6, 0.6), mr.randf_range(0.04, 0.08)])
+	for e in [["craters", 0.45, 0.6, 0.16], ["pits", 0.12, 0.2, 0.12], ["knobs", 0.2, 0.32, -0.14]]:
+		for i in int(p.get(e[0], 0)):
+			var dir := Vector3(mr.randf_range(-1, 1), mr.randf_range(-1, 1), mr.randf_range(-1, 1)).normalized()
+			marks.append([dir, mr.randf_range(e[1], e[2]), float(e[3]) * mr.randf_range(0.7, 1.2)])
+	for i in verts.size():
+		var d := verts[i].normalized()
+		var at := d * grain
+		if gs != 1.0:
+			at.y *= gs
+		if off != 0.0:
+			at += Vector3(off, off * 0.7, -off * 0.4)
+		var nv := n.get_noise_3dv(at)
+		if ridged > 0.0:
+			nv = lerpf(nv, 0.6 - 2.0 * absf(nv), ridged)
+		if billow > 0.0:
+			nv = lerpf(nv, 2.0 * absf(nv) - 0.4, billow)
+		var a := amp
+		if asym != 0.0:
+			a *= maxf(1.0 + asym * d.x, 0.0)
+		var r := 1.0 + nv * a
+		if gn:
+			r += grit * gn.get_noise_3dv(d)
+		if terr > 0.0:
+			r = lerpf(r, round(r * 7.0) / 7.0, terr)
+		if groove > 0.0:
+			r -= groove * exp(-pow(d.y / 0.14, 2.0))
+		for sk: Array in scrapes:
+			if d.y > 0.0:
+				r -= float(sk[1]) * exp(-pow((d.z - float(sk[0])) / 0.05, 2.0)) * smoothstep(0.0, 0.3, d.y)
+		for m: Array in marks:
+			var dd := d.distance_to(m[0])
+			if dd < float(m[1]):
+				var f := 1.0 - dd / float(m[1])
+				r -= float(m[2]) * f * f * (3.0 - 2.0 * f)
+		verts[i] = _rock_posed(d * r * k, sc * k, p)
+
+
+## A rock's point `v` bent, twisted, tapered and posed by the whole rock's properties (`sk` its scale).
+static func _rock_posed(v: Vector3, sk: Vector3, p: Dictionary) -> Vector3:
+	var u := clampf(v.x / maxf(sk.x, 0.01), -1.5, 1.5)   # (along its length, -1 .. 1)
+	var taper := float(p.get("taper", 1.0))
+	if taper != 1.0:
+		var t := lerpf(1.0, taper, (u + 1.0) * 0.5)
+		v.y *= t
+		v.z *= t
+	var pinch := float(p.get("pinch", 0.0))
+	if pinch != 0.0:
+		var w := 1.0 - pinch * exp(-u * u * 6.0)
+		v.y *= w
+		v.z *= w
+	var flat := float(p.get("flat_side", 0.0))
+	if flat > 0.0:
+		v.y = maxf(v.y, -sk.y * (1.0 - flat))
+	var tw := float(p.get("twist", 0.0)) * u
+	if tw != 0.0:
+		v = Vector3(v.x, v.y * cos(tw) - v.z * sin(tw), v.y * sin(tw) + v.z * cos(tw))
+	var bend := float(p.get("bend", 0.0))
+	if bend != 0.0:
+		v.y += bend * u * u * sk.x
+	var shear := float(p.get("shear", 0.0))
+	if shear != 0.0:
+		v.x += shear * v.y
+	var skew := float(p.get("skew", 0.0))
+	if skew != 0.0:
+		v.z += skew * v.y
+	var spin := float(p.get("spin", 0.0))
+	var tilt := float(p.get("tilt", 0.0))
+	var roll := float(p.get("roll", 0.0))
+	if spin != 0.0 or tilt != 0.0 or roll != 0.0:
+		v = Basis.from_euler(Vector3(deg_to_rad(tilt), deg_to_rad(spin), deg_to_rad(roll))) * v
+	return v
 
 
 # --- Where things are on a rock (its tumble) ---------------------------------------------

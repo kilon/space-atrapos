@@ -87,6 +87,139 @@ const TOWN_NAMES := {
 		"Panormos", "Arkesine", "Aigiale", "Zas"],
 }
 
+## Its properties (AssetProps: Morpheas's sliders; the defaults the town as the game builds it): its lamps' placing
+## (TownLamps': the same keys), its layout, and each part's (PARTS: the ground, each house and garden, the shrine, the
+## storehouse - its buildings the building kit's pieces, their insides and outsides one: a wall's window is a window
+## through it - and its lamps, TownLamps' parts). Read through the builder (Builder.pv / pk); none - the game's.
+const LAYOUT := ["Layout", [
+	["garden_share", 0.14, 0.0, 1.0, "How many of the lots are gardens instead of houses (of them)."],
+	["lot_size", 15.0, 9.0, 30.0, "How big the lots between the streets are (m): bigger lots, fewer and bigger houses."],
+	["lot_gap", 2.0, 0.5, 6.0, "The lanes between the lots (m)."],
+	["house_least", 6.0, 4.0, 12.0, "The smallest a house is across (m)."],
+]]
+const PROPS := [LAYOUT, TownLamps.STREETS, TownLamps.GATES, TownLamps.FIELD]
+const _PAINT := BuildKit._PAINT_SLOTS   # (a "paint" type's slots: 0 the design's own)
+const PARTS := [
+	["ground", "Square and streets", "Town ground", [
+		["Square", [
+			["square_size", 1.0, 0.6, 1.6, "How big the paved square under the town is (x its own)."],
+			["square_depth", 1.0, 0.2, 4.0, "How deep its paving goes (x its own)."],
+			["square_raise", 0.0, -0.3, 0.6, "Its paving raised over the ground (m more than its own)."],
+			["square_paint", 0, ["the design's own", "stone", "white", "red", "black", "timber", "plaster"], "What it is paved with."],
+			["square_kerb", 0.0, 0.0, 0.8, "A kerb round its edge (m tall; 0 none)."],
+		]],
+		["Landing field", [
+			["port_size", 1.0, 0.5, 1.6, "How big the landing field's paving is (x its own)."],
+			["port_depth", 1.0, 0.2, 4.0, "How deep its paving goes (x its own)."],
+			["port_raise", 0.0, -0.3, 0.6, "Its paving raised over the ground (m more than its own)."],
+			["port_paint", 0, ["the design's own", "stone", "white", "red", "black", "timber", "plaster"], "What it is paved with."],
+			["port_kerb", 0.0, 0.0, 0.8, "A kerb round its edge (m tall; 0 none)."],
+		]],
+		["Streets", [
+			["street_width", 1.0, 0.4, 1.6, "How wide the streets are (x their own)."],
+			["street_raise", 0.0, -0.06, 0.5, "Their paving raised over the square (m more than its own)."],
+			["street_depth", 1.0, 0.2, 4.0, "How deep their paving goes (x its own)."],
+			["street_paint", 0, ["the design's own", "stone", "white", "red", "black", "timber", "plaster"], "What they are paved with."],
+			["street_kerb", 0.0, 0.0, 0.6, "Kerbs along their edges (m tall; 0 none)."],
+		]],
+	]],
+	["houses", "Houses", "Town buildings", [
+		["Shape", [
+			["house_storeys", 0, ["the lot's own", "one", "two", "three"], "How many storeys the houses have: each its own, or all alike."],
+			["house_width", 1.0, 0.4, 1.0, "How wide the houses are on their lots (x their own)."],
+			["house_depth", 1.0, 0.4, 1.0, "How deep the houses are on their lots (x their own)."],
+			["house_upper", 0, ["now and then", "never", "always"], "A smaller storey on part of the roof."],
+			["house_pergola", 0, ["now and then", "never", "always"], "A pergola on the roof (where there is no upper storey)."],
+		]],
+		["Walls and roof", [
+			["house_windows", 1.0, 0.0, 2.5, "How many windows the houses have (x their own chance)."],
+			["house_window_size", 1.0, 0.5, 1.5, "How big their windows are (x their own)."],
+			["house_door_size", 1.0, 0.6, 1.4, "How big their doorways are (x their own)."],
+			["house_door_shift", 0.0, -1.0, 1.0, "Their doorways moved along the front wall (as much of its length)."],
+			["house_parapet", 1.0, 0.0, 4.0, "How tall the parapet round their roofs is (x its own)."],
+			["house_parapet_out", 1.0, 0.2, 3.0, "How far the parapet stands out from the walls (x its own)."],
+			["house_cornice", 1.0, 0.0, 3.0, "How deep the cornice under the roof is (x its own)."],
+			["house_base_course", 1.0, 0.0, 3.0, "How tall the stone course at the walls' foot is (x its own)."],
+			["house_wall_paint", 0, ["the design's own", "stone", "white", "red", "black", "timber", "plaster"], "What their walls are."],
+			["house_roof_paint", 0, ["the design's own", "stone", "white", "red", "black", "timber", "plaster"], "What their floors' and roofs' slabs and the parapet are."],
+			["house_furnish", 0, ["furnished", "empty"], "What's inside them: furnished as the town lives in them, or bare rooms."],
+		]],
+	]],
+	["gardens", "Gardens", "Town buildings", [
+		["Walls", [
+			["garden_wall_height", 1.0, 0.0, 3.0, "How tall the gardens' walls are (x their own)."],
+			["garden_wall_thickness", 1.0, 0.3, 3.0, "How thick their walls are (x their own)."],
+			["garden_walls", 0, ["along the front", "front and back", "all round", "none"], "Which sides of a garden are walled."],
+			["garden_wall_paint", 0, ["the design's own", "stone", "white", "red", "black", "timber", "plaster"], "What their walls are."],
+			["garden_wall_cap", 0.0, 0.0, 0.4, "A coping along the walls' tops (m tall; 0 none)."],
+		]],
+		["Planting", [
+			["garden_jars", 1.0, 0.0, 3.0, "How many storage jars stand in a garden (x their own)."],
+			["garden_jar_size", 1.0, 0.5, 2.0, "How big the jars are (x their own)."],
+			["garden_beds", 0, 0, 4, "Raised beds of earth in each garden."],
+			["garden_jar_spread", 1.0, 0.2, 1.0, "How far over the garden its jars are spread (x their own): drawn together in its middle."],
+			["garden_trees", 0, 0, 4, "Trees in each garden (olive and fig: a trunk, a crown)."],
+			["garden_wall_length", 1.0, 0.2, 1.0, "How much of the garden's front its wall runs along (x its own), from the middle out."],
+			["garden_gate", 0.0, 0.0, 3.0, "A gateway through the front wall, in its middle (m wide; 0 none)."],
+			["garden_bench", 0, ["none", "a stone bench"], "A bench along the garden's back."],
+			["garden_well", 0, ["none", "a well"], "A well in the garden's middle: a stone ring, a beam over it."],
+			["garden_path", 0.0, 0.0, 2.5, "A paved path from the front to the back (m wide; 0 none)."],
+		]],
+	]],
+	["shrine", "Shrine", "Town buildings", [
+		["Shrine", [
+			["shrine_platform", 1.0, 0.7, 1.6, "How big the platform it stands on is (x its own)."],
+			["shrine_platform_height", 1.0, 0.0, 3.0, "How tall the platform is (x its own)."],
+			["shrine_middle", 1.0, 1.0, 2.5, "How big its middle room is (x its own): bigger, two storeys."],
+			["shrine_side_rooms", 0, ["both", "none"], "The rooms either side of its middle one."],
+			["shrine_columns", 4, 0, 8, "The columns before it."],
+			["shrine_column_height", 1.0, 0.6, 2.0, "How tall its columns are (x their own); the porch's beam on them."],
+			["shrine_porch", 1.0, 0.4, 2.0, "How deep its porch is (x its own)."],
+			["shrine_horns", 0, ["on every room", "the middle only", "none"], "Horns of consecration on its roofs."],
+			["shrine_steps", 2, 0, 6, "The steps up to it."],
+			["shrine_step_rise", 1.0, 0.5, 2.5, "How tall each step is (x its own)."],
+		]],
+		["Walls and roof", [
+			["shrine_windows", 1.0, 0.0, 2.5, "How many windows its rooms have (x their own chance)."],
+			["shrine_window_size", 1.0, 0.5, 1.5, "How big their windows are (x their own)."],
+			["shrine_door_size", 1.0, 0.6, 1.4, "How big their doorways are (x their own)."],
+			["shrine_parapet", 1.0, 0.0, 4.0, "How tall the parapet round their roofs is (x its own)."],
+			["shrine_parapet_out", 1.0, 0.2, 3.0, "How far the parapet stands out from the walls (x its own)."],
+			["shrine_cornice", 1.0, 0.0, 3.0, "How deep the cornice under the roof is (x its own)."],
+			["shrine_base_course", 1.0, 0.0, 3.0, "How tall the stone course at the walls' foot is (x its own)."],
+			["shrine_wall_paint", 0, ["the design's own", "stone", "white", "red", "black", "timber", "plaster"], "What their walls are."],
+			["shrine_roof_paint", 0, ["the design's own", "stone", "white", "red", "black", "timber", "plaster"], "What their floors' and roofs' slabs and the parapet are."],
+			["shrine_furnish", 0, ["furnished", "empty"], "What's inside them: furnished as the town lives in them, or bare rooms."],
+		]],
+	]],
+	["storehouse", "Storehouse", "Town buildings", [
+		["Building", [
+			["store_length", 1.0, 0.6, 1.6, "How long the storehouse is (x its own)."],
+			["store_depth", 1.0, 1.0, 2.0, "How deep it is (x its own)."],
+			["store_jars", 5, 0, 10, "The storage jars in the row before it."],
+			["store_jar_rows", 0, ["one, a second now and then", "one row", "two rows"], "The rows of jars before it."],
+			["store_jar_size", 1.0, 0.5, 2.0, "How big its jars are (x their own)."],
+		]],
+		["Walls and roof", [
+			["store_windows", 1.0, 0.0, 2.5, "How many windows its rooms have (x their own chance)."],
+			["store_window_size", 1.0, 0.5, 1.5, "How big their windows are (x their own)."],
+			["store_door_size", 1.0, 0.6, 1.4, "How big their doorways are (x their own)."],
+			["store_door_shift", 0.0, -1.0, 1.0, "Their doorways moved along the front wall (as much of its length)."],
+			["store_parapet", 1.0, 0.0, 4.0, "How tall the parapet round their roofs is (x its own)."],
+			["store_parapet_out", 1.0, 0.2, 3.0, "How far the parapet stands out from the walls (x its own)."],
+			["store_cornice", 1.0, 0.0, 3.0, "How deep the cornice under the roof is (x its own)."],
+			["store_base_course", 1.0, 0.0, 3.0, "How tall the stone course at the walls' foot is (x its own)."],
+			["store_wall_paint", 0, ["the design's own", "stone", "white", "red", "black", "timber", "plaster"], "What their walls are."],
+			["store_roof_paint", 0, ["the design's own", "stone", "white", "red", "black", "timber", "plaster"], "What their floors' and roofs' slabs and the parapet are."],
+			["store_furnish", 0, ["furnished", "empty"], "What's inside them: furnished as the town lives in them, or bare rooms."],
+		]],
+	]],
+	["posts", "Lamp posts", "Town lamps", TownLamps.POSTS],
+	["braziers", "Braziers", "Town lamps", TownLamps.BRAZIERS],
+	["flames", "Flames", "Town lamps", TownLamps.FLAMES],
+	["sconces", "Wall lamps", "Town lamps", TownLamps.SCONCES],
+]
+
 var site := {}                 # {dir, h, r, kind, seed, yaw, empire, name}
 var planet: CosmosPlanet
 var spots: Array = []          # open ground (town-local): where people walk
@@ -612,6 +745,111 @@ class Builder:
 	var taken: Array = []        # Rect2s (ground taken)
 	var doors: Array = []        # [threshold (town-local), out] - each building's way in
 	var morph := false           # (a town's blocks: levels of detail that morph - LodMorph)
+	var props := {}              # (Morpheas: the asset's properties' values - AssetProps.values; {} the game's: every default)
+	var split := false           # (Morpheas: its faces kept apart by part - use, parts)
+	var part := ""               # (the part being built)
+	var _marks: Array = []       # [part, first vertex, first index]: where each run of a part's faces starts
+	var joints: Array = []       # (split: where its parts meet - AssetParts' [parent, child, at, dir, up])
+	var _count := {}             # (split: each kind's instances so far)
+	var _bid := ""               # (split: the building being built's part - its pieces' parts on it)
+	var _bid_free := false       # (split: its first block is the building itself)
+	var _blk := ""               # (split: the block being built's part)
+	var root := ""               # (split: a kit piece's own part - its pieces' parts on it: BuildKit._sub)
+	var _bp := ""                # (the building being built's properties' prefix: "house_", "shrine_", "store_"; "" none)
+	var _jar_k := 1.0            # (its jars' size)
+
+	## (Split) A new instance of part kind `kind`: "<kind>#<n>".
+	func next(kind: String) -> String:
+		_count[kind] = int(_count.get(kind, 0)) + 1
+		return "%s#%d" % [kind, int(_count[kind])]
+
+	## Property `key`'s value (`d`, its default, when it isn't set: the game's).
+	func pv(key: String, d: Variant) -> Variant:
+		return d if props.is_empty() else props.get(key, d)
+
+	## The building being built's property `key` (its prefix's: "house_" + key...; `d` - none).
+	func pk(key: String, d: Variant) -> Variant:
+		return d if _bp == "" or props.is_empty() else props.get(_bp + key, d)
+
+	## A palette slot from a "paint" property `key` (pv: 0 - `own`).
+	func paint(key: String, own: int) -> int:
+		var to: int = _PAINT[clampi(int(pv(key, 0)), 0, _PAINT.size() - 1)]
+		return own if to < 0 else to
+
+	## (Split) What's built from here on: a new part, joined to the ground at `foot` (its id; "" - not split).
+	func begin(kind: String, foot: Vector3) -> String:
+		if not split:
+			return ""
+		var id := kind if kind in ["shrine", "storehouse"] else next(kind)
+		joints.append(["ground", id, foot, Vector3.UP, Vector3(1, 0, 0)])
+		use(id)
+		_bid = id
+		_bid_free = true
+		return id
+
+	## (Split) What's built from here on: building `id` (a city's palace - "houses#palace" -, its logistics house -
+	## "storehouse#logistics": instances of the kinds that fit), joined to the ground at `foot`.
+	func begin_as(id: String, foot: Vector3) -> void:
+		if not split:
+			return
+		joints.append(["ground", id, foot, Vector3.UP, Vector3(1, 0, 0)])
+		use(id)
+		_bid = id
+		_bid_free = true
+
+	## (Split) What's built from here on: `parent`'s piece `name` - a part of its own ("houses#3-window2", "shrine#column1"),
+	## joined to it at `at` (out along `dir`; once). Its id ("" - not split).
+	func sub(parent: String, name: String, at: Vector3, dir := Vector3.UP) -> String:
+		if not split or parent == "":
+			return ""
+		var id := "%s%s%s" % [parent, "-" if parent.contains("#") else "#", name]
+		if not _count.has(id):
+			_count[id] = 0
+			joints.append([parent, id, at, dir, Vector3(1, 0, 0) if absf(dir.y) > 0.9 else Vector3.UP])
+		use(id)
+		return id
+
+	## What's built from here on is part `id` (AssetParts; kept apart only when split). The part it was.
+	func use(id: String) -> String:
+		var was := part
+		part = id
+		if split:
+			_marks.append([id, verts.size(), idx.size()])
+		return was
+
+	## Its faces by part: {id: mesh arrays} ("" - what was built before any part).
+	func parts() -> Dictionary:
+		var runs: Array = [["", 0, 0]] + _marks + [["", verts.size(), idx.size()]]
+		var acc := {}
+		for k in runs.size() - 1:
+			var id := str(runs[k][0])
+			var v0: int = runs[k][1]
+			var v1: int = runs[k + 1][1]
+			var i0: int = runs[k][2]
+			var i1: int = runs[k + 1][2]
+			if v1 <= v0:
+				continue
+			if not acc.has(id):
+				acc[id] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedInt32Array()]
+			var a: Array = acc[id]
+			var base: int = (a[0] as PackedVector3Array).size()
+			a[0].append_array(verts.slice(v0, v1))
+			a[1].append_array(norms.slice(v0, v1))
+			a[2].append_array(cols.slice(v0, v1))
+			var ii := idx.slice(i0, i1)
+			for j in ii.size():
+				ii[j] += base - v0
+			a[3].append_array(ii)
+		var out := {}
+		for id in acc:
+			var arr := []
+			arr.resize(Mesh.ARRAY_MAX)
+			arr[Mesh.ARRAY_VERTEX] = acc[id][0]
+			arr[Mesh.ARRAY_NORMAL] = acc[id][1]
+			arr[Mesh.ARRAY_COLOR] = acc[id][2]
+			arr[Mesh.ARRAY_INDEX] = acc[id][3]
+			out[id] = arr
+		return out
 
 	func mesh() -> ArrayMesh:
 		var arr := []
@@ -960,19 +1198,41 @@ class Builder:
 		var at := func(i: float, j: float, y: float) -> Vector3:
 			return Vector3(mn.x + i * C, y, mn.y + j * C)
 		var stair_r := 0 if nz >= 2 else 3   # (up along +z - or +x in a one-cell-deep block)
+		var ds := float(pk("door_shift", 0.0))
+		if ds != 0.0:
+			door_at = clampf(door_at + ds, 0.0, 1.0)
+		var wk := float(pk("windows", 1.0))
+		var rp := ROOF
+		if _bp != "":
+			rp = paint(_bp + "roof_paint", ROOF)
 		var dlen := nz if door < 2 else nx
 		var dcell := clampi(roundi(door_at * (dlen - 1)), 0, dlen - 1)
 		if storeys > 1 and dcell == 0 and dlen > 1 and door in [0, 2]:
 			dcell = 1   # (not into the stairs' side)
+		var bid := ""   # (split: the block's part - the building's own, or a room of it - its pieces parts on it)
+		if split and _bid != "":
+			if _bid_free:
+				bid = _bid
+				_bid_free = false
+				use(bid)
+			else:
+				_count[_bid + "/rooms"] = int(_count.get(_bid + "/rooms", 0)) + 1
+				bid = sub(_bid, "room%d" % int(_count[_bid + "/rooms"]), Vector3((mn.x + mx.x) * 0.5, y0, (mn.y + mx.y) * 0.5))
+		var was_blk := _blk
+		_blk = bid
 		var pcs := []
-		var pc := func(t: String, p: Vector3, r: int) -> void:
+		var names := []   # (split: each piece's part - [name, at, out])
+		var pc := func(t: String, p: Vector3, r: int, nm: String, out: Vector3) -> void:
 			pcs.append({"t": t, "p": [p.x, p.y, p.z], "r": r, "m": 1, "s": emp, "c": 0})
+			names.append([nm, p, out])
 		var o3 := BuildKit.WALL_T * 0.5   # (the slabs out to the walls' outer faces: no slit round it between its storeys)
 		for st in storeys + 1:   # (its floors and its roof: the kit's slabs, one a storey - the stairwell's cell left open)
 			var y := base + st * BuildKit.WALL_H
-			var sl: int = ROOF if st == storeys else PALE
+			var sl: int = rp if st == storeys else (PALE if rp == ROOF else rp)
 			var a0: Vector3 = at.call(0, 0, y) - Vector3(o3, 0, o3)
 			var a1: Vector3 = at.call(nx, nz, y) + Vector3(o3, 0, o3)
+			if bid != "" and st > 0:   # (its upper floors, its roof: parts of their own)
+				sub(bid, "roof" if st == storeys else "floor%d" % st, Vector3((a0.x + a1.x) * 0.5, y - BuildKit.SLAB, (a0.z + a1.z) * 0.5))
 			if st == 0 or st == storeys:
 				box(Vector3(a0.x, y - BuildKit.SLAB, a0.z), a1, sl, true, 2 if st == 0 else 0)
 			elif stair_r == 0:
@@ -987,7 +1247,7 @@ class Builder:
 		for st in storeys:
 			var y := base + st * BuildKit.WALL_H
 			if st < storeys - 1:
-				pc.call("stairs", at.call(0.5, 0.5, y), stair_r)
+				pc.call("stairs", at.call(0.5, 0.5, y), stair_r, "stairs%d" % (st + 1), Vector3.UP)
 			for side in 4:
 				var n := nz if side < 2 else nx
 				for k in n:
@@ -1003,9 +1263,11 @@ class Builder:
 						t = "doorway"
 					elif st == 0 and side == door and k in arches:
 						t = "arch"   # (a warehouse's loading arches)
-					elif rng.randf() < (0.4 if st > 0 else 0.25) and not (st < storeys - 1 and k == 0 and side in [0, 2]):
+					elif rng.randf() < (0.4 if st > 0 else 0.25) * wk and not (st < storeys - 1 and k == 0 and side in [0, 2]):
 						t = "window"
-					pc.call(t, e, r)
+					var outd: Vector3 = [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK][side]
+					# (each window, door, arch its own part; a side's plain walls one a storey)
+					pc.call(t, e, r, ("wall%d_%d" % [side, st]) if t == "wall" else ("%s%d_%d_%d" % [t, side, st, k] if t != "doorway" else "door%d" % side), outd)
 			if rooms:   # (partitions every two cells along its length, a doorway in each)
 				var along_x := nx >= nz
 				var L := nx if along_x else nz
@@ -1013,11 +1275,23 @@ class Builder:
 				for cut in range(2, L, 2):
 					for k in W:
 						var e2: Vector3 = at.call(cut, k + 0.5, y) if along_x else at.call(k + 0.5, cut, y)
-						pc.call("doorway" if k == W / 2 else "wall", e2, 3 if along_x else 0)
-		for q: Dictionary in pcs:
+						pc.call("doorway" if k == W / 2 else "wall", e2, 3 if along_x else 0, "partition%d_%d" % [cut, st], Vector3.UP)
+		var own := props
+		if _bp != "" and not props.is_empty():   # (the building's pieces as its properties shape them: the kit's keys)
+			var ws := float(pk("window_size", 1.0))
+			var dz := float(pk("door_size", 1.0))
+			props = {"window_width": ws, "window_height": ws, "door_width": dz, "door_height": dz,
+				"cornice_height": float(pk("cornice", 1.0)), "base_course": float(pk("base_course", 1.0)), "wall_paint": int(pk("wall_paint", 0))}
+		for qi in pcs.size():
+			var q: Dictionary = pcs[qi]
+			if bid != "":
+				sub(bid, names[qi][0], names[qi][1], names[qi][2])
 			var res := BuildKit.emit(self, q, false, false)
 			for so in res["solids"]:
 				solids.append(so)
+		props = own
+		if bid != "":
+			sub(bid, "corners", Vector3((mn.x + mx.x) * 0.5, base, (mn.y + mx.y) * 0.5))   # (the posts where its walls meet)
 		for pt in BuildPlan.new(pcs, false).posts():
 			var lb := Builder.new()
 			lb.rng.seed = rng.randi()
@@ -1028,12 +1302,23 @@ class Builder:
 			doors.append([dp, [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK][door]])
 		# Outside the walls (their faces half a wall out from the cells' edges): the parapet, the beams' ends, the crown.
 		var o := Vector2(BuildKit.WALL_T * 0.5, BuildKit.WALL_T * 0.5)
-		ring(mn - o, mx + o, top, top + 0.5, 0.25, ROOF)   # (the parapet - low: stepped over)
+		if bid != "":
+			sub(bid, "roof", Vector3((mn.x + mx.x) * 0.5, top - BuildKit.SLAB, (mn.y + mx.y) * 0.5))
+		ring(mn - o, mx + o, top, top + 0.5 * float(pk("parapet", 1.0)), 0.25 * float(pk("parapet_out", 1.0)), rp)   # (the parapet - low: stepped over)
 		if kind in ["wing", "throne"]:
 			_beam_ends(mn - o, mx + o, top - BuildKit.SLAB - 0.62)
+		var n0 := [verts.size(), idx.size(), solids.size(), _marks.size(), joints.size()]
 		_furnish(mn, mx, base, storeys, kind)
+		if int(pk("furnish", 0)) == 1:   # (empty: what it put in taken out again - the dice thrown the same)
+			verts.resize(n0[0]); norms.resize(n0[0]); cols.resize(n0[0]); idx.resize(n0[1])
+			solids.resize(n0[2]); _marks.resize(n0[3]); joints.resize(n0[4])
 		if roof_horns or emp in ["sparta", "mycenae"]:
+			if bid != "":
+				sub(bid, "crown", Vector3((mn.x + mx.x) * 0.5, top, (mn.y + mx.y) * 0.5))
 			_crown(mn - o, mx + o, base, top, kind)
+		if bid != "":
+			use(bid)
+		_blk = was_blk
 		return top
 
 
@@ -1064,28 +1349,39 @@ class Builder:
 		var c := (mn + mx) * 0.5
 		match kind:
 			"house":
+				sub(_blk, "hearth", Vector3(c.x, y0, mx.y - T - 0.5))
 				box(Vector3(c.x - 0.6, y0, mx.y - T - 1.0), Vector3(c.x + 0.6, y0 + 0.5, mx.y - T), STONE)          # (the hearth)
 				box(Vector3(c.x - 0.25, y0 + 0.5, mx.y - T - 0.6), Vector3(c.x + 0.25, y0 + 0.55, mx.y - T - 0.4), RED, false)
+				sub(_blk, "bench", Vector3(mx.x - T - 0.25, y0, (mn.y + mx.y) * 0.5))
 				box(Vector3(mx.x - T - 0.5, y0, mn.y + T + 1.0), Vector3(mx.x - T, y0 + 0.45, mx.y - T - 1.5), WOOD)  # (a bench)
+				sub(_blk, "jar", Vector3(mx.x - T - 0.6, y0, mx.y - T - 0.6))
 				_jar(Vector3(mx.x - T - 0.6, y0, mx.y - T - 0.6))
 				if storeys > 1:
 					var ys := y0 + BuildKit.WALL_H
+					sub(_blk, "bed", Vector3(mx.x - T - 0.5, ys, mx.y - T - 1.1))
 					box(Vector3(mx.x - T - 1.0, ys, mx.y - T - 2.2), Vector3(mx.x - T, ys + 0.45, mx.y - T), WOOD)     # (a bed)
 					box(Vector3(mx.x - T - 0.95, ys + 0.45, mx.y - T - 2.15), Vector3(mx.x - T - 0.05, ys + 0.55, mx.y - T - 0.05), PALE, false)
 			"wing":
+				sub(_blk, "bench", Vector3(mn.x + T + 0.25, y0, (mn.y + mx.y) * 0.5))
 				box(Vector3(mn.x + T, y0, mn.y + T + (BuildKit.CELL if storeys > 1 else 1.0)), Vector3(mn.x + T + 0.5, y0 + 0.45, mx.y - T - 1.0), STONE)
 				for k in 3:
+					sub(_blk, "jar%d" % (k + 1), Vector3(mx.x - T - 0.6, y0, mn.y + T + 1.0 + k * 1.3))
 					_jar(Vector3(mx.x - T - 0.6, y0, mn.y + T + 1.0 + k * 1.3))
 			"throne":
 				# The throne against the back wall, gypsum, benches either side, griffins painted behind it.
 				var b := Vector3(mn.x + T, y0, c.y)
+				sub(_blk, "throne", b)
 				box(b + Vector3(0, 0, -0.5), b + Vector3(0.7, 0.5, 0.5), PALE)
 				box(b + Vector3(0, 0.5, -0.5), b + Vector3(0.15, 1.6, 0.5), PALE)
 				for sd in [-1.0, 1.0]:
+					sub(_blk, "bench%d" % (1 if sd < 0.0 else 2), b + Vector3(0.25, 0, 2.2 * sd))
 					box(b + Vector3(0, 0, 0.9 * sd), b + Vector3(0.5, 0.45, 3.5 * sd), STONE)
+					sub(_blk, "fresco%d" % (1 if sd < 0.0 else 2), Vector3(mn.x + BuildKit.WALL_T * 0.5, y0 + 1.0, c.y + 1.85 * sd), Vector3.RIGHT)
 					box(Vector3(mn.x + BuildKit.WALL_T * 0.5, y0 + 1.0, c.y + 0.7 * sd), Vector3(mn.x + BuildKit.WALL_T * 0.5 + 0.03, y0 + 2.4, c.y + 3.0 * sd), FRESCO, false)
 			"shrine":
+				sub(_blk, "altar", Vector3(c.x, y0, c.y))
 				box(Vector3(c.x - 0.8, y0, c.y - 0.5), Vector3(c.x + 0.8, y0 + 1.0, c.y + 0.5), HORNS)
+				sub(_blk, "offering", Vector3(c.x, y0 + 1.0, c.y))
 				_sacred(Vector3(c.x, y0 + 1.0, c.y))
 			"logistics":
 				_warehouse(mn, mx, y0)
@@ -1107,13 +1403,17 @@ class Builder:
 		var cz := 12.0
 		taken.append(Rect2(c.x - cx - 18, c.z - cz - 18, (cx + 18) * 2, (cz + 18) * 2))
 		box(Vector3(c.x - cx, -0.3, c.z - cz), Vector3(c.x + cx, 0.08, c.z + cz), PALE, false)   # (the court's gypsum)
+		_bid_free = false   # (split: the court the palace itself, its wings rooms on it)
 		# West wing: three storeys, stepped; the colonnade before it.
 		# (blocks that would touch stand 0.6 m apart: their cornices meet, never overlap)
 		var west := [[Vector2(-cx - 16, -cz - 14), Vector2(-cx, -4.3), 3, "throne", 0.85], [Vector2(-cx - 16, -3.7), Vector2(-cx, cz + 14), 2, "wing", 0.3]]
 		for wg in west:
 			block(wg[0] + Vector2(c.x, c.z), wg[1] + Vector2(c.x, c.z), wg[2], 0.0, 1, true, true, wg[3], wg[4])
+		var pb := _bid
 		for i in 6:
+			sub(pb, "column%d" % (i + 1), Vector3(c.x - cx + 2.6, 0.08, c.z - cz + 2.0 + i * 4.0))
 			column(Vector3(c.x - cx + 2.6, 0.08, c.z - cz + 2.0 + i * 4.0), STOREY)
+		sub(pb, "colonnade", Vector3(c.x - cx + 1.8, STOREY, c.z))
 		box(Vector3(c.x - cx, STOREY, c.z - cz), Vector3(c.x - cx + 3.6, STOREY + 0.45, c.z + cz), TRIM, false)
 		# East wing: two storeys; north and south wings, a gap for the way in.
 		block(Vector2(c.x + cx, c.z - cz - 14), Vector2(c.x + cx + 14, c.z + cz + 14), 2, 0.0, 0, true, true, "wing")
@@ -1122,14 +1422,21 @@ class Builder:
 		var s_top := block(Vector2(c.x - cx + 0.6, c.z + cz), Vector2(c.x - 5, c.z + cz + 14), 1, 0.0, 2, true, false, "wing", 0.2)
 		block(Vector2(c.x + 5, c.z + cz), Vector2(c.x + cx - 0.6, c.z + cz + 14), 1, 0.0, 2, true, false, "wing")
 		# The gateways (north and south): columns and a lintel.
+		var gn := 0
 		for z in [c.z + cz + 7.0, c.z - cz - 7.0]:
 			for x in [c.x - 2.0, c.x + 2.0]:
+				gn += 1
+				sub(pb, "gate_column%d" % gn, Vector3(x, 0, z))
 				column(Vector3(x, 0, z), STOREY)
+		sub(pb, "gate_lintel", Vector3(c.x, STOREY, c.z + cz + 7.0))
 		box(Vector3(c.x - 5, STOREY, c.z + cz), Vector3(c.x + 5, STOREY + 0.6, c.z + cz + 14), TRIM, false)
 		# The grand staircase: from the court up onto the south wing's roof.
+		sub(pb, "staircase", Vector3(c.x - 6.5, 0.08, c.z + cz - 5.6), Vector3.BACK)
 		stairs(Vector3(c.x - 6.5, 0.08, c.z + cz - 5.6), Vector3(0, 0, 1), 10, 3.0, (s_top - 0.08) / 10.0, 0.56)
 		# The altar in the court, with horns.
+		sub(pb, "altar", Vector3(c.x, 0, c.z))
 		box(Vector3(c.x - 1.2, 0, c.z - 1.2), Vector3(c.x + 1.2, 1.0, c.z + 1.2), HORNS)
+		sub(pb, "altar_horns", Vector3(c.x, 1.0, c.z))
 		_sacred(Vector3(c.x, 1.0, c.z))
 		for p in [Vector3(c.x + 8, 0, c.z + 6), Vector3(c.x - 8, 0, c.z - 6), Vector3(c.x + 10, 0, c.z - 8), Vector3(c.x - 10, 0, c.z + 8)]:
 			spots.append(p)
@@ -1138,10 +1445,29 @@ class Builder:
 
 	## Its streets (TownStreets): paved, a little over the square - the people's spots along them.
 	func streets(kind: String) -> void:
+		var sw := float(pv("street_width", 1.0))
+		var kerb := float(pv("street_kerb", 0.0))
+		var sn := 0
 		for st in TownStreets.pieces(kind, emp):
 			var r: Rect2 = st["r"]
-			box(Vector3(r.position.x, -0.3, r.position.y), Vector3(r.end.x, 0.075, r.end.y), STONE, false, 2)
 			var ax: int = st["along"]
+			sn += 1
+			sub("ground", "street%d" % sn, Vector3(r.get_center().x, 0, r.get_center().y))   # (split: each street its own)
+			var rs := r
+			if sw != 1.0:   # (wider or narrower across)
+				var g := r.size[1 - ax] * (sw - 1.0) * 0.5
+				rs = r.grow_individual(g if ax == 1 else 0.0, g if ax == 0 else 0.0, g if ax == 1 else 0.0, g if ax == 0 else 0.0)
+			box(Vector3(rs.position.x, -0.3 * float(pv("street_depth", 1.0)), rs.position.y), Vector3(rs.end.x, 0.075 + float(pv("street_raise", 0.0)), rs.end.y), paint("street_paint", STONE), false, 2)
+			if kerb > 0.0:   # (its kerbs: the dice kept for what comes after)
+				var keep := rng.state
+				var y := 0.075 + float(pv("street_raise", 0.0))
+				if ax == 0:   # (along x: its edges at its two z's)
+					box(Vector3(rs.position.x, y, rs.position.y), Vector3(rs.end.x, y + kerb, rs.position.y + 0.25), STONE, false)
+					box(Vector3(rs.position.x, y, rs.end.y - 0.25), Vector3(rs.end.x, y + kerb, rs.end.y), STONE, false)
+				else:
+					box(Vector3(rs.position.x, y, rs.position.y), Vector3(rs.position.x + 0.25, y + kerb, rs.end.y), STONE, false)
+					box(Vector3(rs.end.x - 0.25, y, rs.position.y), Vector3(rs.end.x, y + kerb, rs.end.y), STONE, false)
+				rng.state = keep
 			var n := maxi(1, int(r.size[ax] / 14.0))
 			for k in n:
 				var t := (k + 0.5) / n
@@ -1155,15 +1481,17 @@ class Builder:
 		for cell in TownStreets.cells(kind, emp):
 			var r: Rect2 = cell["r"]
 			var sides: Array = cell["sides"]
-			var nx := mini(maxi(1, ceili((r.size.x + 2.0) / 15.0)), floori((r.size.x + 2.0) / 8.5))
-			var nz := mini(maxi(1, ceili((r.size.y + 2.0) / 15.0)), floori((r.size.y + 2.0) / 8.5))
+			var ls := float(pv("lot_size", 15.0))
+			var lg := float(pv("lot_gap", 2.0))
+			var nx := mini(maxi(1, ceili((r.size.x + lg) / ls)), floori((r.size.x + lg) / 8.5))
+			var nz := mini(maxi(1, ceili((r.size.y + lg) / ls)), floori((r.size.y + lg) / 8.5))
 			if nx < 1 or nz < 1:
 				continue
-			var lw := (r.size.x - (nx - 1) * 2.0) / nx
-			var ld := (r.size.y - (nz - 1) * 2.0) / nz
+			var lw := (r.size.x - (nx - 1) * lg) / nx
+			var ld := (r.size.y - (nz - 1) * lg) / nz
 			for i in nx:
 				for j in nz:
-					var lot := Rect2(r.position.x + i * (lw + 2.0), r.position.y + j * (ld + 2.0), lw, ld)
+					var lot := Rect2(r.position.x + i * (lw + lg), r.position.y + j * (ld + lg), lw, ld)
 					if taken.any(func(t: Rect2): return t.intersects(lot.grow(1.5))):
 						continue
 					var ways: Array = []
@@ -1176,16 +1504,22 @@ class Builder:
 					if j == nz - 1 and sides[3]:
 						ways.append(3)
 					var door: int = ways[rng.randi() % ways.size()] if not ways.is_empty() else rng.randi() % 4
-					if rng.randf() < 0.86:
+					var was := _bp
+					if rng.randf() < 1.0 - float(pv("garden_share", 0.14)):
+						begin("houses", Vector3(lot.get_center().x, 0, lot.get_center().y))
+						_bp = "house_"
 						_house(lot, door)
 					else:
+						begin("gardens", Vector3(lot.get_center().x, 0, lot.get_center().y))
 						_garden(lot)
+					_bp = was
 
 	func _house(r: Rect2, door := -1) -> void:
 		if door < 0:
 			door = rng.randi() % 4
-		var w := rng.randf_range(6.0, r.size.x)
-		var d := rng.randf_range(6.0, r.size.y)
+		var least := float(pv("house_least", 6.0))
+		var w := minf(r.size.x, rng.randf_range(least, r.size.x) * float(pk("width", 1.0)))
+		var d := minf(r.size.y, rng.randf_range(least, r.size.y) * float(pk("depth", 1.0)))
 		var mn := r.position + Vector2(rng.randf() * (r.size.x - w), rng.randf() * (r.size.y - d))
 		match door:   # (its front on the lot's street side)
 			0: mn.x = r.position.x
@@ -1194,11 +1528,24 @@ class Builder:
 			3: mn.y = r.end.y - d
 		var mx := mn + Vector2(w, d)
 		var st := 1 if rng.randf() < 0.45 else (2 if rng.randf() < 0.8 else 3)
+		if int(pk("storeys", 0)) > 0:
+			st = int(pk("storeys", 0))
 		var top := block(mn, mx, st, 0.0, door)
 		# A smaller storey on part of it, now and then; or a pergola on the roof.
-		if st < 3 and rng.randf() < 0.35:
+		var up := st < 3 and rng.randf() < 0.35
+		match int(pk("upper", 0)):
+			1: up = false
+			2: up = st < 3
+		var pg := false
+		if not up:
+			pg = rng.randf() < 0.3
+			match int(pk("pergola", 0)):
+				1: pg = false
+				2: pg = true
+		if up:
 			block(mn + Vector2(0.5, 0.5), mn + Vector2(w * 0.5, d * 0.6), 1, top, -1, false, false, "none")
-		elif rng.randf() < 0.3:
+		elif pg:
+			sub(_bid, "pergola", Vector3(mx.x - 2.0, top, mx.y - 2.0))
 			for k in 4:
 				var p := Vector3(mx.x - 0.6 - (k % 2) * minf(3.0, w - 1.5), top, mx.y - 0.6 - (k / 2) * minf(3.0, d - 1.5))
 				box(p - Vector3(0.12, 0, 0.12), p + Vector3(0.12, 2.4, 0.12), WOOD, false)
@@ -1206,13 +1553,94 @@ class Builder:
 
 	## A garden: storage jars and a low wall.
 	func _garden(r: Rect2) -> void:
-		box(Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0.9, r.position.y + 0.4), STONE)
-		for k in rng.randi_range(2, 5):
-			_jar(Vector3(r.position.x + rng.randf_range(1.0, r.size.x - 1.0), 0, r.position.y + rng.randf_range(1.5, r.size.y - 1.0)))
+		var wh := 0.9 * float(pv("garden_wall_height", 1.0))
+		var wt := 0.4 * float(pv("garden_wall_thickness", 1.0))
+		var sides := int(pv("garden_walls", 0))
+		var ws := paint("garden_wall_paint", STONE)
+		var wl := float(pv("garden_wall_length", 1.0))
+		var gate := float(pv("garden_gate", 0.0))
+		var fx0 := r.position.x
+		var fx1 := r.end.x
+		if wl != 1.0:   # (shorter: from the middle out)
+			fx0 = r.get_center().x - r.size.x * 0.5 * wl
+			fx1 = r.get_center().x + r.size.x * 0.5 * wl
+		if sides != 3 and gate > 0.0:   # (two lengths, the gateway between)
+			box(Vector3(fx0, 0, r.position.y), Vector3(minf(fx1, r.get_center().x - gate * 0.5), wh, r.position.y + wt), ws)
+			box(Vector3(maxf(fx0, r.get_center().x + gate * 0.5), 0, r.position.y), Vector3(fx1, wh, r.position.y + wt), ws)
+		elif sides != 3:
+			box(Vector3(fx0, 0, r.position.y), Vector3(fx1, wh, r.position.y + wt), ws)
+		_jar_k = float(pv("garden_jar_size", 1.0))
+		var jk := float(pv("garden_jars", 1.0))
+		var js := float(pv("garden_jar_spread", 1.0))
+		var n := rng.randi_range(2, 5)
+		for k in n:
+			var at := Vector3(r.position.x + rng.randf_range(1.0, r.size.x - 1.0), 0, r.position.y + rng.randf_range(1.5, r.size.y - 1.0))
+			if js != 1.0:   # (drawn in towards its middle)
+				at = Vector3(r.get_center().x + (at.x - r.get_center().x) * js, 0, r.get_center().y + (at.z - r.get_center().y) * js)
+			if jk == 1.0 or k < roundi(n * jk):
+				sub(_bid, "jar%d" % (k + 1), at)
+				_jar(at)
+		if jk > 1.0:   # (more of them: the dice kept for what comes after)
+			var keep2 := rng.state
+			for k in roundi(n * jk) - n:
+				sub(_bid, "jar%d" % (n + k + 1), Vector3(r.get_center().x, 0, r.get_center().y))
+				_jar(Vector3(r.position.x + rng.randf_range(1.0, r.size.x - 1.0), 0, r.position.y + rng.randf_range(1.5, r.size.y - 1.0)))
+			rng.state = keep2
+		_jar_k = 1.0
+		var keep := rng.state   # (what's more: the dice as they were after it)
+		var walls: Array = []   # (its other walls)
+		if sides == 1 or sides == 2:
+			walls.append([Vector3(r.position.x, 0, r.end.y - wt), Vector3(r.end.x, wh, r.end.y)])
+		if sides == 2:
+			walls.append([Vector3(r.position.x, 0, r.position.y + wt), Vector3(r.position.x + wt, wh, r.end.y - wt)])
+			walls.append([Vector3(r.end.x - wt, 0, r.position.y + wt), Vector3(r.end.x, wh, r.end.y - wt)])
+		var wn := 0
+		for w in walls:
+			wn += 1
+			sub(_bid, "wall%d" % wn, Vector3(((w[0] as Vector3) + (w[1] as Vector3)).x * 0.5, 0, ((w[0] as Vector3) + (w[1] as Vector3)).z * 0.5))
+			box(w[0], w[1], ws)
+		var cap := float(pv("garden_wall_cap", 0.0))
+		if cap > 0.0 and sides != 3:
+			sub(_bid, "coping", Vector3(r.get_center().x, wh, r.position.y))
+			walls.append([Vector3(fx0, 0, r.position.y), Vector3(fx1, wh, r.position.y + wt)])
+			for w in walls:
+				box(Vector3(w[0].x - 0.06, wh, w[0].z - 0.06), Vector3(w[1].x + 0.06, wh + cap, w[1].z + 0.06), PALE, false)
+		var c := r.get_center()
+		var pw := float(pv("garden_path", 0.0))
+		if pw > 0.0:
+			sub(_bid, "path", Vector3(r.get_center().x, 0, r.get_center().y))
+			box(Vector3(c.x - pw * 0.5, 0, r.position.y + wt), Vector3(c.x + pw * 0.5, 0.06, r.end.y), PALE, false)
+		var nb := int(pv("garden_beds", 0))
+		for k in nb:   # (raised beds of earth, side by side across it)
+			var x0 := r.position.x + 0.8 + (r.size.x - 1.6) * k / nb
+			var x1 := r.position.x + 0.8 + (r.size.x - 1.6) * (k + 1) / nb - 0.5
+			var bh := 0.3
+			sub(_bid, "bed%d" % (k + 1), Vector3((x0 + x1) * 0.5, 0, r.position.y + 1.9))
+			box(Vector3(x0, 0, r.position.y + 1.2), Vector3(x1, bh, r.position.y + 2.6), STONE)
+			box(Vector3(x0 + 0.1, bh, r.position.y + 1.3), Vector3(x1 - 0.1, bh + 0.04, r.position.y + 2.5), DARK, false)
+		var nt := int(pv("garden_trees", 0))
+		var th := 3.5
+		var cr := 1.4
+		for k in nt:   # (trees along its back)
+			var at := Vector3(r.position.x + r.size.x * (k + 0.5) / nt, 0, r.end.y - 1.8)
+			sub(_bid, "tree%d" % (k + 1), at)
+			lathe(at, [Vector2(0.16, 0.0), Vector2(0.12, th * 0.6), Vector2(0.08, th * 0.7)], 6, WOOD)
+			lathe(at + Vector3(0, th * 0.5, 0), [Vector2(0.1, 0.0), Vector2(cr, th * 0.18), Vector2(cr * 0.9, th * 0.38), Vector2(0.0, th * 0.5)], 9, [DARK, DARK, DARK], false)
+		if int(pv("garden_bench", 0)) == 1:
+			sub(_bid, "bench", Vector3(c.x, 0, r.end.y - 0.65))
+			box(Vector3(c.x - 1.2, 0, r.end.y - 0.9), Vector3(c.x + 1.2, 0.45, r.end.y - 0.4), PALE)
+		if int(pv("garden_well", 0)) == 1:
+			sub(_bid, "well", Vector3(c.x, 0, c.y))
+			lathe(Vector3(c.x, 0, c.y), [Vector2(0.9, 0.0), Vector2(0.9, 0.8), Vector2(0.7, 0.8), Vector2(0.7, 0.1)], 12, STONE)
+			box(Vector3(c.x - 0.05, 0.1, c.y - 0.05), Vector3(c.x + 0.05, 0.12, c.y + 0.05), DARK, false)
+			for sx: float in [-1.0, 1.0]:
+				box(Vector3(c.x + sx * 0.95 - 0.08, 0, c.y - 0.08), Vector3(c.x + sx * 0.95 + 0.08, 1.9, c.y + 0.08), WOOD, false)
+			box(Vector3(c.x - 1.1, 1.9, c.y - 0.08), Vector3(c.x + 1.1, 2.04, c.y + 0.08), WOOD, false)
+		rng.state = keep
 
 	## A pithos: a storage jar on the lathe, its rope bands (the trim).
 	func _jar(at: Vector3) -> void:
-		var h := rng.randf_range(1.1, 1.6)
+		var h := rng.randf_range(1.1, 1.6) * _jar_k
 		var R := h * 0.34
 		var pr: Array = [Vector2(R * 0.45, 0.0), Vector2(R * 0.8, h * 0.18), Vector2(R, h * 0.42), Vector2(R * 0.96, h * 0.58),
 			Vector2(R * 0.75, h * 0.8), Vector2(R * 0.5, h * 0.9), Vector2(R * 0.52, h * 0.95), Vector2(R * 0.62, h)]
@@ -1253,23 +1681,37 @@ class Builder:
 	## before it; Sparta's plain hall hung with shields.
 	func shrine(c: Vector3) -> void:
 		taken.append(TownStreets.shrine_rect(c))
+		var was := _bp
+		_bp = "shrine_"
 		match emp:
 			"athens", "ionia":
 				for k in 3:   # (the stepped platform)
 					box(Vector3(c.x - 11 + k * 0.5, k * 0.3, c.z - 7 + k * 0.5), Vector3(c.x + 11 - k * 0.5, (k + 1) * 0.3, c.z + 8 - k * 0.5), STONE)
+				_bid_free = false
 				var y := 0.9
 				block(Vector2(c.x - 6.5, c.z - 4), Vector2(c.x + 6.5, c.z + 4.5), 1, y, 3, false, false, "shrine")
 				var h := STOREY + 0.5
+				var cn := 0
 				for i in 7:   # (the peristyle: columns down both long sides, across both ends)
 					var x := c.x - 9.0 + i * 3.0
+					cn += 1
+					sub(_bid, "column%d" % cn, Vector3(x, y, c.z - 5.6))
 					column(Vector3(x, y, c.z - 5.6), h, 0.36)
+					cn += 1
+					sub(_bid, "column%d" % cn, Vector3(x, y, c.z + 6.4))
 					column(Vector3(x, y, c.z + 6.4), h, 0.36)
 				for z in [c.z - 2.6, c.z + 0.4, c.z + 3.4]:
+					cn += 1
+					sub(_bid, "column%d" % cn, Vector3(c.x - 9.0, y, z))
 					column(Vector3(c.x - 9.0, y, z), h, 0.36)
+					cn += 1
+					sub(_bid, "column%d" % cn, Vector3(c.x + 9.0, y, z))
 					column(Vector3(c.x + 9.0, y, z), h, 0.36)
+				sub(_bid, "entablature", Vector3(c.x, y + h, c.z + 0.4))
 				box(Vector3(c.x - 9.8, y + h, c.z - 6.4), Vector3(c.x + 9.8, y + h + 0.5, c.z + 7.2), PALE, false)      # (the architrave)
 				ring(Vector2(c.x - 9.8, c.z - 6.4), Vector2(c.x + 9.8, c.z + 7.2), y + h + 0.5, y + h + 1.0, 0.02, FRESCO)  # (the frieze)
 				box(Vector3(c.x - 10.1, y + h + 1.0, c.z - 6.7), Vector3(c.x + 10.1, y + h + 1.2, c.z + 7.5), TRIM, false)
+				sub(_bid, "roof", Vector3(c.x, y + h + 1.2, c.z + 0.4))
 				gable(Vector2(c.x - 10.1, c.z - 6.7), Vector2(c.x + 10.1, c.z + 7.5), y + h + 1.2, 2.6)
 			"mycenae":
 				# The tholos: a beehive of stone on a round wall, the passage to its door.
@@ -1280,43 +1722,84 @@ class Builder:
 					var a := PI * 0.5 * (k + 1) / 9.0
 					prof.append(Vector2(R * cos(a), 2.0 + 7.5 * sin(a)))
 				lathe(at, prof, 20, STONE, false)
+				sub(_bid, "cap", at + Vector3(0, 9.5, 0))
 				lathe(at, [Vector2(0.9, 9.5), Vector2(0.5, 10.1), Vector2(0.0, 10.3)], 10, BLACK, false)
 				solids.append(AABB(at - Vector3(R * 0.8, 0, R * 0.8), Vector3(R * 1.6, 8.0, R * 1.6)))
 				for sx in [-1.0, 1.0]:   # (the passage's walls, stepping down outward)
+					sub(_bid, "passage%d" % (1 if sx < 0.0 else 2), Vector3(c.x + sx * 2.1, 0, c.z + 4.6), Vector3.BACK)
 					box(Vector3(c.x + sx * 1.6, 0, c.z + 4.6), Vector3(c.x + sx * 2.6, 3.6, c.z + 8.0), STONE)
 					box(Vector3(c.x + sx * 1.6, 0, c.z + 8.0), Vector3(c.x + sx * 2.6, 2.2, c.z + 10.0), STONE)
+				sub(_bid, "door", Vector3(c.x, 0, c.z + 4.2), Vector3.BACK)
 				box(Vector3(c.x - 1.5, 0, c.z + 4.2), Vector3(c.x + 1.5, 3.2, c.z + 4.7), DARK)                          # (the doorway, dark)
+				sub(_bid, "lintel", Vector3(c.x, 3.2, c.z + 4.3), Vector3.BACK)
 				box(Vector3(c.x - 2.2, 3.2, c.z + 4.3), Vector3(c.x + 2.2, 3.8, c.z + 4.9), STONE, false)                 # (its great lintel)
+				sub(_bid, "triangle", Vector3(c.x, 3.8, c.z + 4.92), Vector3.BACK)
 				quad(Vector3(c.x - 1.6, 3.8, c.z + 4.92), Vector3(c.x + 1.6, 3.8, c.z + 4.92), Vector3(c.x, 5.6, c.z + 4.92), Vector3(c.x, 5.6, c.z + 4.92),
 					Vector3(0, 0, 1), Color(RED / 255.0, rng.randf(), 0.0))
+				sub(_bid, "band", at + Vector3(0, 2.0, R), Vector3.BACK)
 				lathe(at + Vector3(0, 2.0, 0), [Vector2(R + 0.06, 0.0), Vector2(R + 0.06, 0.22)], 20, TRIM, false)        # (a gold band round it)
 			"cyclades":
 				box(Vector3(c.x - 8, 0, c.z - 6), Vector3(c.x + 8, 0.4, c.z + 7), STONE)
+				_bid_free = false
 				var t2 := block(Vector2(c.x - 5, c.z - 5), Vector2(c.x + 5, c.z + 2), 1, 0.4, 3, false, false, "shrine")
+				sub(_bid, "dome", Vector3(c.x, t2 + 0.5, c.z - 1.5))
 				dome(Vector3(c.x, t2 + 0.5, c.z - 1.5), 3.4, RED)
+				sub(_bid, "figure1", Vector3(c.x - 3.6, 0.4, c.z + 4.6))
 				_figure(Vector3(c.x - 3.6, 0.4, c.z + 4.6), 2.2)
+				sub(_bid, "figure2", Vector3(c.x + 3.6, 0.4, c.z + 4.6))
 				_figure(Vector3(c.x + 3.6, 0.4, c.z + 4.6), 2.2)
 				for x in [-6.5, 6.5]:
+					sub(_bid, "column%d" % (1 if x < 0.0 else 2), Vector3(c.x + x, 0.4, c.z + 4.0))
 					column(Vector3(c.x + x, 0.4, c.z + 4.0), STOREY)
 			"sparta":
 				box(Vector3(c.x - 11, 0, c.z - 6), Vector3(c.x + 11, 0.6, c.z + 8), STONE)
+				_bid_free = false
 				block(Vector2(c.x - 8, c.z - 5), Vector2(c.x + 8, c.z + 1), 1, 0.6, 3, false, false, "shrine")
+				var sn := 0
 				for x in [-6.0, -2.0, 2.0, 6.0]:
+					sn += 1
+					sub(_bid, "column%d" % sn, Vector3(c.x + x, 0.6, c.z + 4))
 					column(Vector3(c.x + x, 0.6, c.z + 4), STOREY)
+				sub(_bid, "porch", Vector3(c.x, 0.6 + STOREY, c.z + 3))
 				box(Vector3(c.x - 8.4, 0.6 + STOREY, c.z + 1), Vector3(c.x + 8.4, 0.6 + STOREY + 0.5, c.z + 5), PALE, false)
+				sub(_bid, "roof", Vector3(c.x, 0.6 + STOREY + 0.5, c.z))
 				gable(Vector2(c.x - 8.4, c.z - 5.2), Vector2(c.x + 8.4, c.z + 5.0), 0.6 + STOREY + 0.5, 1.8)
 			_:
-				box(Vector3(c.x - 11, 0, c.z - 6), Vector3(c.x + 11, 0.6, c.z + 8), STONE)
-				block(Vector2(c.x - 9, c.z - 5), Vector2(c.x - 3.6, c.z + 1), 1, 0.6, -1, false, false, "none")
-				var t := block(Vector2(c.x - 3, c.z - 5), Vector2(c.x + 3, c.z + 1), 2, 0.6, 3, false, false, "shrine")
-				block(Vector2(c.x + 3.6, c.z - 5), Vector2(c.x + 9, c.z + 1), 1, 0.6, -1, false, false, "none")
-				horns(Vector3(c.x, t, c.z - 2), true)
-				horns(Vector3(c.x - 6, 0.6 + STOREY, c.z - 2), true)
-				horns(Vector3(c.x + 6, 0.6 + STOREY, c.z - 2), true)
-				for x in [-7.0, -2.0, 2.0, 7.0]:
-					column(Vector3(c.x + x, 0.6, c.z + 4), STOREY)
-				box(Vector3(c.x - 9, 0.6 + STOREY, c.z + 1), Vector3(c.x + 9, 0.6 + STOREY + 0.4, c.z + 5), TRIM, false)
-		stairs(Vector3(c.x - 3, 0, c.z + 9.6), Vector3(0, 0, -1), 2, 6.0, 0.3, 0.8)
+				var pf := float(pv("shrine_platform", 1.0))
+				var ph := 0.6 * float(pv("shrine_platform_height", 1.0))
+				var mk := float(pv("shrine_middle", 1.0))
+				var sides := int(pv("shrine_side_rooms", 0)) == 0
+				var hr := int(pv("shrine_horns", 0))
+				var ch := STOREY * float(pv("shrine_column_height", 1.0))
+				var pd := float(pv("shrine_porch", 1.0))
+				box(Vector3(c.x - 11 * pf, 0, c.z - 6 * pf), Vector3(c.x + 11 * pf, ph, c.z + 8 * pf), STONE)
+				_bid_free = false   # (the platform the shrine itself: its rooms parts on it)
+				if sides:
+					block(Vector2(c.x - 9, c.z - 5), Vector2(c.x - 3.6, c.z + 1), 1, ph, -1, false, false, "none")
+				var t := block(Vector2(c.x - 3 * mk, c.z - 5 - 6 * (mk - 1)), Vector2(c.x + 3 * mk, c.z + 1), 2, ph, 3, false, false, "shrine")
+				if sides:
+					block(Vector2(c.x + 3.6, c.z - 5), Vector2(c.x + 9, c.z + 1), 1, ph, -1, false, false, "none")
+				if hr < 2:
+					sub(_bid, "horns2", Vector3(c.x, t, c.z - 2))
+					horns(Vector3(c.x, t, c.z - 2), true)
+				if hr == 0 and sides:
+					sub(_bid, "horns1", Vector3(c.x - 6, ph + STOREY, c.z - 2))
+					horns(Vector3(c.x - 6, ph + STOREY, c.z - 2), true)
+					sub(_bid, "horns3", Vector3(c.x + 6, ph + STOREY, c.z - 2))
+					horns(Vector3(c.x + 6, ph + STOREY, c.z - 2), true)
+				var nc := int(pv("shrine_columns", 4))
+				var xs: Array = [-7.0, -2.0, 2.0, 7.0] if nc == 4 else range(nc).map(func(i): return -7.0 + 14.0 * i / maxf(nc - 1, 1))
+				var cn := 0
+				for x in xs:
+					cn += 1
+					sub(_bid, "column%d" % cn, Vector3(c.x + x, ph, c.z + 4 + 3 * (pd - 1)))
+					column(Vector3(c.x + x, ph, c.z + 4 + 3 * (pd - 1)), ch)
+				sub(_bid, "porch", Vector3(c.x, ph + ch, c.z + 3))
+				box(Vector3(c.x - 9, ph + ch, c.z + 1), Vector3(c.x + 9, ph + ch + 0.4, c.z + 5 + 4 * (pd - 1)), TRIM, false)
+		var sr := 0.3 * float(pv("shrine_step_rise", 1.0))
+		sub(_bid, "steps", Vector3(c.x, 0, c.z + 9.6), Vector3.BACK)
+		stairs(Vector3(c.x - 3, 0, c.z + 9.6), Vector3(0, 0, -1), int(pv("shrine_steps", 2)), 6.0, sr, 0.8)
+		_bp = was
 		spots.append(Vector3(c.x, 0, c.z + 12))
 
 	## A city's logistics house (CosmosTown.LOGISTICS): a warehouse 16 x 24 m by the
@@ -1329,30 +1812,40 @@ class Builder:
 		var mx := Vector2(c.x + 8.0, c.z + 12.0)
 		var top := block(mn, mx, 1, 0.0, 1, false, false, "logistics", 0.4, [4, 5])
 		var y := FLOOR + BuildKit.WALL_H
+		var lb := _bid
+		sub(lb, "sign", Vector3(mx.x + 0.15, y - 0.5, c.z - 2.0), Vector3.RIGHT)
 		box(Vector3(mx.x + 0.15, y - 0.75, c.z - 3.4), Vector3(mx.x + 0.32, y - 0.2, c.z - 0.6), TRIM, false)    # (the sign board over the door)
 		box(Vector3(mx.x + 0.3, y - 0.66, c.z - 3.2), Vector3(mx.x + 0.36, y - 0.29, c.z - 0.8), RED, false)
 		disc(Vector3(mx.x + 0.37, y - 0.475, c.z - 2.0), Vector3.RIGHT, 0.15, 0.03, TRIM, 10)
 		# Its lantern: a long raised roof along its middle, louvred (dark slits) - a warehouse's, seen from across the town.
 		var lx := 3.2
+		sub(lb, "lantern", Vector3(c.x, top, c.z))
 		box(Vector3(c.x - lx, top, mn.y + 1.5), Vector3(c.x + lx, top + 1.5, mx.y - 1.5), WALL)
 		for sd in [-1.0, 1.0]:
 			var z := mn.y + 2.4
 			while z < mx.y - 2.6:
 				box(Vector3(c.x + sd * lx - 0.03, top + 0.45, z), Vector3(c.x + sd * lx + 0.03, top + 1.15, z + 1.3), DARK, false)
 				z += 1.9
+		sub(lb, "lantern_roof", Vector3(c.x, top + 1.5, c.z))
 		box(Vector3(c.x - lx - 0.3, top + 1.5, mn.y + 1.2), Vector3(c.x + lx + 0.3, top + 1.75, mx.y - 1.2), ROOF)
+		sub(lb, "lantern", Vector3(c.x, top, c.z))
 		ring(Vector2(c.x - lx, mn.y + 1.5), Vector2(c.x + lx, mx.y - 1.5), top + 1.3, top + 1.5, 0.04, FRESCO)
 		# The awning over its loading arches, on brackets out from the wall.
 		var a0 := c.z + 2.3
 		var a1 := mx.y - 0.4
+		sub(lb, "awning", Vector3(mx.x + 0.15, y, (a0 + a1) * 0.5), Vector3.RIGHT)
 		box(Vector3(mx.x + 0.15, y - 0.05, a0), Vector3(mx.x + 2.2, y + 0.12, a1), WOOD, false)
 		box(Vector3(mx.x + 2.05, y - 0.35, a0), Vector3(mx.x + 2.25, y + 0.12, a1), RED, false)
 		var bz := a0 + 0.2
+		var kn := 0
 		while bz < a1:
+			kn += 1
+			sub(lb, "bracket%d" % kn, Vector3(mx.x + 0.15, y - 0.5, bz), Vector3.RIGHT)
 			box(Vector3(mx.x + 0.15, y - 0.9, bz - 0.08), Vector3(mx.x + 0.35, y - 0.05, bz + 0.08), WOOD, false)
 			box(Vector3(mx.x + 0.35, y - 0.25, bz - 0.06), Vector3(mx.x + 2.05, y - 0.05, bz + 0.06), WOOD, false)
 			bz += 2.15
 		for z in [c.z + 4.0, c.z + 10.0]:   # (a stone step before each loading arch, worn by the carts)
+			sub(lb, "step%d" % (1 if z < c.z + 5.0 else 2), Vector3(mx.x + 0.6, 0, z), Vector3.RIGHT)
 			box(Vector3(mx.x + 0.15, 0.0, z - 1.6), Vector3(mx.x + 1.1, FLOOR, z + 1.6), STONE)
 		spots.append(Vector3(mx.x + 1.6, 0, c.z - 2.0))   # (before its door, its first arch: the couriers' way in)
 		spots.append(Vector3(mx.x + 1.6, 0, c.z + 6.0))
@@ -1361,24 +1854,34 @@ class Builder:
 	## racks of crates and amphorae in rows, jars along the back wall, the pallet inside
 	## the loading arch where the parcels come in (CosmosLandingField stacks them), crates stacked by it.
 	func _warehouse(mn: Vector2, mx: Vector2, y0: float) -> void:
+		sub(_blk, "counter", Vector3(mn.x + 11.25, y0, mn.y + 6.0))
 		box(Vector3(mn.x + 10.9, y0, mn.y + 3.6), Vector3(mn.x + 11.6, y0 + 1.02, mn.y + 8.4), STONE)            # (the counter)
 		box(Vector3(mn.x + 10.8, y0 + 1.02, mn.y + 3.5), Vector3(mn.x + 11.7, y0 + 1.1, mn.y + 8.5), WOOD, false)
+		sub(_blk, "ledger", Vector3(mn.x + 11.2, y0 + 1.1, mn.y + 5.55))
 		box(Vector3(mn.x + 11.0, y0 + 1.1, mn.y + 5.2), Vector3(mn.x + 11.45, y0 + 1.16, mn.y + 5.9), PALE, false)   # (the ledger)
+		sub(_blk, "scales", Vector3(mn.x + 11.2, y0 + 1.1, mn.y + 6.97))
 		box(Vector3(mn.x + 11.15, y0 + 1.1, mn.y + 6.9), Vector3(mn.x + 11.3, y0 + 1.5, mn.y + 7.05), TRIM, false)  # (the scales' post, its beam, its pans)
 		box(Vector3(mn.x + 11.1, y0 + 1.5, mn.y + 6.55), Vector3(mn.x + 11.35, y0 + 1.54, mn.y + 7.4), TRIM, false)
 		for dz in [6.6, 7.35]:
 			box(Vector3(mn.x + 11.05, y0 + 1.3, mn.y + dz - 0.14), Vector3(mn.x + 11.4, y0 + 1.33, mn.y + dz + 0.14), TRIM, false)
 		for k in 3:   # (the racks: rows along it)
+			sub(_blk, "rack%d" % (k + 1), Vector3(mn.x + 4.75, y0, mn.y + 12.5 + k * 4.5))
 			_rack(mn.x + 1.0, mn.x + 8.5, mn.y + 12.5 + k * 4.5, y0)
 		var x := mn.x + 2.0
+		var jn := 0
 		while x < mn.x + 9.0:   # (big jars along the back wall, behind the counter)
+			jn += 1
+			sub(_blk, "jar%d" % jn, Vector3(x, y0, mn.y + 0.9))
 			_jar(Vector3(x, y0, mn.y + 0.9))
 			x += 1.45
+		sub(_blk, "pallet", Vector3(mx.x - 2.9, y0, mn.y + 18.1))
 		box(Vector3(mx.x - 4.0, y0, mn.y + 17.0), Vector3(mx.x - 1.8, y0 + 0.14, mn.y + 19.2), WOOD)   # (the pallet: PALLET)
 		for i in 2:   # (crates waiting by the far arch)
 			for j in 2:
 				var a := Vector3(mx.x - 2.5 + j * 0.85, y0 + i * 0.7, mn.y + 21.6 + (i % 2) * 0.1)
+				sub(_blk, "crate%d" % (i * 2 + j + 1), a)
 				_crate(a, Vector3(0.75, 0.68, 0.8), false)
+		sub(_blk, "crate5", Vector3(mx.x - 2.1, y0, mn.y + 23.2))
 		_crate(Vector3(mx.x - 2.1, y0, mn.y + 23.2), Vector3(0.8, 0.7, 0.75), true)
 
 	## A crate: its boards (wood), a dark band round its middle, its lid. Foot's middle at `at`.
@@ -1420,9 +1923,22 @@ class Builder:
 	## A storehouse: a long block, a loading porch, jars in rows.
 	func storehouse(c: Vector3) -> void:
 		taken.append(TownStreets.store_rect(c))
-		block(Vector2(c.x - 10, c.z - 7), Vector2(c.x + 10, c.z + 1), 1, 0.0, 3, false, true, "wing")
-		for x in [-8.0, -4.0, 0.0, 4.0, 8.0]:
+		var was := _bp
+		_bp = "store_"
+		var L := float(pv("store_length", 1.0))
+		block(Vector2(c.x - 10 * L, c.z - 7 - 8 * (float(pv("store_depth", 1.0)) - 1.0)), Vector2(c.x + 10 * L, c.z + 1), 1, 0.0, 3, false, true, "wing")
+		var nj := int(pv("store_jars", 5))
+		var rows := int(pv("store_jar_rows", 0))
+		_jar_k = float(pv("store_jar_size", 1.0))
+		var jn := 0
+		for x in ([-8.0, -4.0, 0.0, 4.0, 8.0] if nj == 5 else range(nj).map(func(i): return -8.0 * L + 16.0 * L * i / maxf(nj - 1, 1))):
+			jn += 1
+			sub(_bid, "jar%d" % jn, Vector3(c.x + x, 0, c.z + 4.0))
 			_jar(Vector3(c.x + x, 0, c.z + 4.0))
-			if rng.randf() < 0.6:
+			var second := rng.randf() < 0.6
+			if (second and rows == 0) or rows == 2:
+				sub(_bid, "jar%d_back" % jn, Vector3(c.x + x + 1.6, 0, c.z + 6.0))
 				_jar(Vector3(c.x + x + 1.6, 0, c.z + 6.0))
+		_jar_k = 1.0
+		_bp = was
 		spots.append(Vector3(c.x, 0, c.z + 9))

@@ -2,22 +2,22 @@
  "file": {
   "role": "Builds the geometry of a dungeon or cave under a planet's ground: rooms, corridors, torches, pillars or boulders, the chest. CosmosDungeon runs it on a worker and then adds the materials, lights, solids and people; Morpheas shows it as the \"Dungeons and caves\" entry.",
   "principles": "- One plan, two users: the rooms come from CosmosDungeon.layout, the same plan PlanetShape carves out of the ground, so walls always meet the carved rock.\n- Worker-only data: boxes into a CosmosTown.Builder (one mesh, the town shader's slots), a separate glowing flames mesh, a cave's boulders as a raw MultiMesh buffer.\n- Everything by the seed: the layout's own random generator carries on into the dressing, so a dungeon is the same every visit.",
-  "change": "- Sizes (cell, ceiling, wall thickness) live in CosmosDungeon (`CELL`, `H`, `WALL`); room sizes and the tree in its `layout`.\n- Dressing (pillars, rocks, the chest) is in `make`; materials come from CosmosTown slot constants (`STONE`, `WALL`, `HORNS`...).\n- Keep every key of the returned dictionary: CosmosDungeon reads each one.\n- See it in Morpheas (style dungeon / cave, any seed); tests/test_cosmos.gd covers dungeons."
+  "change": "- Sizes default to CosmosDungeon's (`CELL`, `H`, `WALL`); the properties (PROPS, PARTS) reshape them in Morpheas only.\n- Dressing (pillars, rocks, the chest) is in `make` and its helpers; materials come from CosmosTown slot constants (`STONE`, `WALL`, `HORNS`...).\n- Keep every key of the returned dictionary: CosmosDungeon reads each one.\n- Check the properties with tools/asset_props_check.gd -- check dungeon; tests/test_cosmos.gd covers dungeons."
  },
  "blocks": {
   "func build": {
-   "hash": "497198bbe846",
-   "role": "Morpheas's entry point: a dungeon of the chosen style by seed.",
-   "how": "Reads `style` from the params and calls `make`.",
-   "why": "Every look has one `build(seed, params)` so Morpheas can show any of them the same way.",
+   "hash": "2c128973640c",
+   "role": "Morpheas's entry point: a dungeon of the chosen style by seed, with its properties and, for Morpheas, in parts.",
+   "how": "Reads `style`, `props` and `split` from the params and calls `make`.",
+   "why": "Every look has one `build(seed, params)` so Morpheas can show any of them the same way; the properties travel with the call (no shared state - builds run on workers).",
    "change": "Add a param here if `make` grows a new option worth trying in Morpheas."
   },
   "func make": {
-   "hash": "4d53151b7be4",
-   "role": "Builds the whole dungeon on a worker: its mesh, flames, boulders, solids, walk grid, and the spots the game needs (rooms with depth, start, exit, chest, torch lights).",
-   "how": "Takes the plan from `CosmosDungeon.layout`, lays floor and roof over the grid, then per room: walls with doorways where the tree links it (and west for the entrance), corridors to the east/south neighbours, two torches, and the style's dressing (cave rocks and stalagmites, or four red pillars in big labyrinth rooms). The chest sits on a dais in the deepest room.",
-   "why": "Doing it all in one worker pass gives one mesh (one draw) and keeps the main thread free; the shared layout keeps geometry and carving in step.",
-   "change": "Style options branch on `st`. Draws from `rng` continue the layout's sequence, so adding or reordering draws changes the dressing of every existing dungeon (harmless - nothing is saved). New output keys must be read in CosmosDungeon's build step."
+   "hash": "399d59340f7d",
+   "role": "Builds the whole dungeon on a worker: its mesh, flames, boulders, solids, walk grid, and the spots the game needs (rooms with depth, start, exit, chest, torch lights) - in Morpheas every separate object a part of its own, with where it joins.",
+   "how": "Takes the plan from `CosmosDungeon.layout` and reshapes it by the properties (rooms cut past max_depth, rooms scaled, spaced, varied), lays floor and roof, then per room: its four walls with doorways, its corridors' two walls, its extras, torches, and the style's dressing (cave stones, stalactites and boulders, or pillars in big labyrinth rooms); the chest in the deepest room; the flames as their own mesh. With `split`, `bk` gives each object its builder - \"halls#room<n>_<side>\", \"halls#corridor<n>_left\", \"pillars#<n>_shaft\", \"torches#<n>_bracket\", \"chest#lid\"... - all sharing the one rng, and a joint for each: walls, corridors' walls, pillars' bases, stones and the dais on the floor; shafts on bases, capitals on shafts; brackets on their walls, flames in their brackets; box on the dais, lid on the box, horns on the dais; stalactites and beams under the roof; the roof on the entrance room's north wall. Joints of parts not built (a property's extras) are dropped.",
+   "why": "One worker pass gives one mesh (one draw) for the game; the shared rng keeps the build in parts the same dungeon point for point and colour for colour, and every property at its default leaves the plan as it was.",
+   "change": "Draws from `rng` continue the layout's sequence: extras a property adds are drawn aside (the rng's state put back). The flames' builder is seeded, so a dungeon is the same every build. A new object: draw it into `bk.call(\"<kind>#<name>\")` and append its joint (its parent another instance if it sits on one). In the game the ground's carve (boxes_of) always follows the default plan - properties reach Morpheas's builds only. New output keys must be read in CosmosDungeon."
   },
   "func _dress": {
    "hash": "fea64fe5366c",
@@ -34,18 +34,91 @@
    "change": "Keep the 12-float layout: CosmosDungeon divides the buffer by 12 for the instance count."
   },
   "func _room_wall": {
-   "hash": "3336a1643279",
-   "role": "One side of a room's walls, with a 3 m doorway in the middle if a corridor meets it.",
-   "how": "Works out the wall's box for the side (west and east walls cover the corners), then either places it whole or as two halves either side of the gap.",
-   "why": "Doorways line up with the corridors because both centre on the room's middle.",
-   "change": "`gap` must match `_corridor`'s and the carving's 3 m corridor in CosmosDungeon.boxes_of, or walls block the way."
+   "hash": "56e7b7560343",
+   "role": "One side of a room's walls (0 -x, 1 +x, 2 -z, 3 +z), with a doorway in its middle if `open`.",
+   "how": "A box along the side, the wall's thickness out from the room; when open, two boxes either side of a gap `gap` wide. Height and thickness are the properties' (the game's constants by default).",
+   "why": "Doorways where the corridors meet keep the walls solid everywhere else (solids for walking).",
+   "change": "The doorway's width is the doorway_width property; walls are `CosmosTown.WALL`."
   },
   "func _corridor": {
-   "hash": "439e75f679a5",
-   "role": "The two side walls of a corridor from a room to its east or south neighbour.",
-   "how": "Runs two wall boxes along the room centres' line, from this room's wall to the next one's, 3 m apart.",
-   "why": "Each link is drawn once, from the west/north room, so corridors are never doubled.",
-   "change": "Keep `gap` equal to `_room_wall`'s and to CosmosDungeon.boxes_of's corridor width."
+   "hash": "c9bf6f779a7d",
+   "role": "The two walls of the way from one room to the next (east or south) - each into its own builder (`b`, `b2`) - and a kerb along their foot if asked.",
+   "how": "Two boxes either side of a `gap`-wide passage from one room's wall to the other's; the kerbs drawn aside, each with its wall.",
+   "why": "Corridors are just walls between rooms - the floor and roof slabs already cover them.",
+   "change": "The corridor's width is corridor_width; its height the ceiling's. Without `b2` both walls go into `b` (the game)."
+  },
+  "const PROPS": {
+   "role": "The dungeon's properties as Morpheas's sliders, and its parts (PARTS: one row a kind - halls, pillars, torches, chest - with its own properties and its entities' names): the plan (room size and shape, spacing, depth, entrance, ceiling) and every kind's details. The game passes none, so every default is the dungeon as it always was.",
+   "change": "- A row is [key, default, min, max, about] (a type: [key, index, [names], about]); its default must leave the build as it was.\n- Read a new key in `make` or its helpers with `P.get(key, default)`, and run tools/asset_props_check.gd -- check dungeon: a key that changes nothing is reported DEAD.\n- Keys are unique across PROPS and PARTS; each kind keeps 15 or more of its own. The fifth field names entities for the Parts browser (instances are \"<kind>#<name>\"); a new kind of piece goes in as an instance of the kind it fits.",
+   "hash": "1b84742845c8"
+  },
+  "func _hall_extras": {
+   "role": "A room's extras the halls' properties add: a raised floor slab, plinths and cornices along its walls, lintels over its doorways, pilasters in its closed walls, beams under its roof - each in its part (a wall's bands on that wall; the slab, each lintel, pilaster and beam a part of its own with its joint).",
+   "how": "Returns at once when none is set; else draws them as boxes, each into its part's builder, the rng's state put back after.",
+   "why": "Kept apart from the walls themselves so the game's dungeon (no properties) is drawn exactly as before.",
+   "change": "Add another extra here with its property in PARTS' halls; draw it aside so the colours of what follows don't shift, and give it a joint if it's a part of its own.",
+   "hash": "ed9e71bc07f7"
+  },
+  "func _pillar_spots": {
+   "role": "Where a big room's pillars stand: four in a square (the old labyrinths'), two in a row, six in two rows or eight round.",
+   "how": "By pillar_layout, places them at pillar_inset of the room's size in from its walls.",
+   "why": "One place for the layouts keeps `make` short and the default the old four.",
+   "change": "Add a layout to the names in PARTS and a branch here.",
+   "hash": "26d1d2a418f8"
+  },
+  "func _column": {
+   "role": "An Aegean column - the town's (CosmosTown.Builder.column, its Minoan one) in the pillars' proportions: dark base, red shaft wider at the top, cushion capital and square block - its base, shaft and capital each drawn into its own builder.",
+   "how": "Lathes the base (extra tiers drawn aside) into the first builder, the shaft (with its swell) into the second, the capital's roll and block into the third; adds its solid box; returns the heights the shaft and the capital start at (their joints).",
+   "why": "The town's column has fixed proportions; a copy that reads the properties gives the same column at the defaults and any other when moved.",
+   "change": "Keep its default draws in the same order as the town's column - the colours follow the rng.",
+   "hash": "f179c668f9e7"
+  },
+  "func _torch": {
+   "role": "A torch's bracket on its wall, and the extras the torches' properties add: an arm to the wall, a cup, a back plate.",
+   "how": "One box for the bracket; the extras as boxes drawn aside (rng state put back).",
+   "why": "The flames are their own glowing mesh; the bracket belongs to the torches' part with them.",
+   "change": "New torch details go here, drawn aside.",
+   "hash": "60daab805312"
+  },
+  "func _flame": {
+   "role": "A torch's flame: one box as the game has it, or in tiers narrowing up and leaning out from its wall.",
+   "how": "Draws into the flames' builder; tiers and lean only when moved.",
+   "why": "The flames glow (a material of their own), so they are a mesh apart from the stone.",
+   "change": "Shape changes here; the colour is flame_material's.",
+   "hash": "ccf881fa59ea"
+  },
+  "func flame_material": {
+   "role": "The flames' glowing material as Morpheas shows them, turned by flame_hue and as bright as flame_glow.",
+   "how": "A StandardMaterial3D, orange, its emission's hue turned and scaled.",
+   "why": "A Material (not a callable) so a change to it counts as a change to the build; the game's flames use CosmosDungeon's own material.",
+   "change": "Change the base colours here to change the preview's.",
+   "hash": "b5094fbfa020"
+  },
+  "func _chest": {
+   "role": "The deepest room's dais (and its steps), the chest's box on it with its bands, its lid, the horns of consecration behind it in a labyrinth - each a part (chest#dais, #box, #lid, #horns) with its joint.",
+   "how": "Boxes into each part's builder, sized by the chest's properties (turned: width and depth swapped); the steps and bands drawn aside; returns the chest's place.",
+   "why": "The chest is the dungeon's goal: its pieces apart, so each can be reshaped or moved alone.",
+   "change": "Keep the dais, the box and the lid in this order - the colours follow the rng.",
+   "hash": "3072c1172585"
+  },
+  "func _horns": {
+   "role": "Horns of consecration behind the chest: a base and two horns curving up and out (the town's, in the properties' size).",
+   "how": "A box for the base and a tube for each horn, scaled by horns_size; rise and spread from their properties.",
+   "why": "The town's horns have fixed sizes; this copy gives the same at the defaults.",
+   "change": "Turn them (along z) by swapping the axis `w` as the town's do.",
+   "hash": "b7f6f30c998c"
+  },
+  "const SIDES": {
+   "role": "A room's sides' names, in _room_wall's order (0 west, 1 east, 2 north, 3 south): its walls' part ids end with them.",
+   "change": "Keep the order in step with _room_wall's side numbers.",
+   "hash": "838d6c5e79ad"
+  },
+  "func _wall_foot": {
+   "role": "The middle of the foot of a room's wall on one side, in the wall's thickness: where that wall's part joins the floor.",
+   "how": "By side, the room's edge out by half the wall's thickness at its middle, at floor height.",
+   "why": "A wall's socket at its own foot lets it be shaped and snapped about where it stands.",
+   "change": "Change with _room_wall if walls move.",
+   "hash": "995d5334dcbc"
   }
  }
 }

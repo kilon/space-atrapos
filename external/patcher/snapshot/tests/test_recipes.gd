@@ -360,12 +360,13 @@ func test_recipe_saved_reopened_rebuilt() -> void:
 		m.free()
 		return
 	glass.visible = false
+	var built: int = m.model.base_parts().size()   # (the ship in its parts: hull, cockpit, each wing...)
 	m.recipe.add_code(SCATTER)
 	m.recipe.set_param(1, "over", "surface")
 	m.recipe.set_param(1, "count", 25)
 	check(await _settled(m), "the steps ran")
 	check(_over(m, "Studs") != null, "the studs drawn over the scene (after your layer)")
-	check(m.model.base_parts().size() == 2 and not m.model.base_parts().any(func(p): return str(p.name) == "Studs"), "not a part of the scene: the generator's parts as built")
+	check(built > 2 and m.model.base_parts().size() == built and not m.model.base_parts().any(func(p): return str(p.name) == "Studs"), "not a part of the scene: the generator's parts as built")
 	var model := "res://models/test_recipe_ed.glb"
 	check(ed.write_to(model) == OK, "saved")
 	var file := EditTarget.read_path(model)

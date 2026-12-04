@@ -82,7 +82,10 @@ static func make(s: Script, seed: int, params := {}) -> Dictionary:
 			out.append(sf)
 	if out.is_empty():
 		return {"error": "no surfaces: build() must return {\"surfaces\": [{\"arrays\": ...}]}"}
-	return {"surfaces": out, "size": float(r.get("size", 0.0))}
+	var made := {"surfaces": out, "size": float(r.get("size", 0.0))}
+	if r.get("joints") is Array:
+		made["joints"] = r["joints"]   # (built in its parts: where they meet - AssetParts)
+	return made
 
 
 static func _has_static(s: Script, m: String) -> bool:

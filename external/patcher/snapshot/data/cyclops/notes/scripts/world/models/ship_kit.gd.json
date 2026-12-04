@@ -102,18 +102,18 @@
    "change": "If something hangs lower than the keel (a pod, a gun), the design must lower `lay.ground` itself."
   },
   "class Design": {
-   "hash": "313a7490e40c",
-   "role": "One ship being built: its size, empire and variant, the meshes being drawn into, its moving parts and its layout.",
-   "how": "`core` collects the painted body, `glass` the canopies, `shell` the bare fuselage skin, `parts` the moving pieces, `lay` engines, legs, ground height and door.",
-   "why": "Every kit function takes a Design, so pieces just add themselves; `finish` turns it into what the game uses.",
-   "change": "A new kind of layout info goes in `lay` - and must be read by whoever needs it (ShipRig, CosmosNpcInterior). `shell` feeds the interior fitting; don't put fittings in it."
+   "hash": "53c014cd9da4",
+   "role": "One ship being built: its size, empire and variant, the meshes being drawn into, its moving parts, its layout - and, for Morpheas, the build's properties and the parts it is split into.",
+   "how": "`core` collects the painted body, `glass` the canopies, `shell` the bare fuselage skin, `parts` the moving pieces, `lay` engines, legs, ground height and door. `props` holds the property values (empty for the game: every default). When `split` is on, `meshers` keeps one mesher per part id and `cur` says which one `core` is now; `joints` records where the parts meet.",
+   "why": "Every kit function takes a Design, so pieces just add themselves; `finish` turns it into what the game uses. Splitting is optional so the game's own builds stay one mesher and cost nothing extra.",
+   "change": "A new kind of layout info goes in `lay` - and must be read by whoever needs it (ShipRig, CosmosNpcInterior). `shell` feeds the interior fitting; don't put fittings in it. New properties are read with `p()` and declared in EmpireHulls.PROPS; new parts with `use()` and `joint()`."
   },
   "Design.func part": {
-   "hash": "a33a483393f7",
+   "hash": "93085a0a2ab0",
    "role": "Starts a moving part: a pivot, how it moves and two meshes to draw into.",
-   "how": "Appends a dictionary: `m` holds what is hidden at rest (a leg), `skin` what shows at rest (a bay door); `moves` lists [channel, from, to, kind, value].",
-   "why": "Moving bits are separate meshes posed each frame by ShipRig; the rest of the ship stays one merged mesh.",
-   "change": "The name matters: \"Leg...\" parts are left out of the landed solid in `finish`. `parent` is an index into `parts` - parent before child."
+   "how": "Appends a dictionary: `m` holds what is hidden at rest (a leg), `skin` what shows at rest (a bay door); `moves` lists [channel, from, to, kind, value]; `of` records which split part (`cur`) it belongs to.",
+   "why": "Moving bits are separate meshes posed each frame by ShipRig; the rest of the ship stays one merged mesh. `of` lets Morpheas hide or show a moving part with the part it belongs to.",
+   "change": "The name matters: \"Leg...\" parts are left out of the landed solid in `finish`. `parent` is an index into `parts` - parent before child. Call `use()` first if the moving part should belong to a part other than the current one."
   },
   "Design.func u": {
    "hash": "65e80214b8bc",
@@ -130,11 +130,11 @@
    "change": "`step` sets how dense the stations are (fraction of `S`, at most 10 per gap). Add a cut for any paint edge that must be crisp along the ship."
   },
   "func fuselage": {
-   "hash": "d10b58164e34",
+   "hash": "d2a7d1236731",
    "role": "Makes the ship's main body: the lofted skin, painted by zone, the nose closed and the stern's transom with its doorway.",
-   "how": "Rings of `RING` points at every station, smooth normals, and a quad per cell whose zone comes from `zone_of` (-1 a hole, -2 glass). Also records the bare skin in `d.shell`. The transom is fanned around a rectangle where the door goes.",
-   "why": "The one piece every design starts from; the returned `Hull` is what everything else stands on.",
-   "change": "Paint schemes are the caller's `zone_of`, not here. The \"door\" option must match the `ramp` call's width, height and sill, or the door won't fit its opening."
+   "how": "First lets the properties reshape the sections (`_shaped`) and the paint (`_cockpit`, then `_painted`). Then rings of `RING` points at every station, smooth normals, and a quad per cell whose zone comes from `zone_of` (-1 a hole, -2 glass). Also records the bare skin in `d.shell`. The transom is fanned around a rectangle where the door goes.",
+   "why": "The one piece every design starts from; the returned `Hull` is what everything else stands on, so reshaping the sections here moves every plate, band and engine set on the skin with it.",
+   "change": "Paint schemes are the caller's `zone_of`, not here (the property-driven overrides are in `_cockpit` and `_painted`). The \"door\" option must match the `ramp` call's width, height and sill, or the door won't fit its opening."
   },
   "func frame": {
    "hash": "62810bbb9fa9",
@@ -144,23 +144,23 @@
    "change": "`lift` moves the frame out along the normal; used by strips, windows, vents and the rest."
   },
   "func plates": {
-   "hash": "f949a61cccda",
-   "role": "Armour plating: a grid of raised plates following the skin, with seams between them.",
-   "how": "Each plate is a small grid of skin points lifted along their normals, with its edges closed back down to the skin; `zone` may be a function to paint or skip plates.",
-   "why": "Plates give a hull the panelled, armoured look of the reference art while staying on any shape.",
-   "change": "`gap` widens the seams, `lift` raises the plates. Each plate is up to 4 x 5 cells: many plates on many ships add triangles fast."
+   "hash": "ef7abd7988ce",
+   "role": "Armour plating: a grid of raised plates following the skin, with seams between them - each flank's a part of its own when given `ids`.",
+   "how": "`plate_columns` and `plate_gap` scale the columns and seams; the plating's own properties (EmpireHulls.PARTS \"plating\") move the run's ends and edges, add rows, set the pattern, colour, edge colour, bevel, stagger (every other plate round the hull), missing plates, rivets, taper and uneven lift - each only when moved. Each plate is a small grid of skin points lifted along their normals (bevelled: its face drawn in), its edges closed back down to the skin; `zone` may be a function to paint or skip plates (called in the same order always). With `ids`, each flank's plates go to their part (Design.use) and it goes back after.",
+   "why": "Plates give a hull the panelled, armoured look of the reference art while staying on any shape; at the defaults the very same triangles as before.",
+   "change": "`gap` widens the seams, `lift` raises the plates. Each plate is up to 4 x 5 cells: many plates add triangles fast. Keep new property work behind a default check."
   },
   "func band": {
-   "hash": "ecb595826c4b",
+   "hash": "b867fd262cc5",
    "role": "A painted ring or collar round the hull (or part of the way round, mirrored).",
-   "how": "Quads over the skin lifted by `lift`, closed at their fore, aft and side edges.",
+   "how": "The `band_width` property widens or narrows it about its middle. Quads over the skin lifted by `lift`, closed at their fore, aft and side edges.",
    "why": "Rings of colour are a key part of each empire's livery.",
    "change": "Ends in z must lie on the hull; with `t0..t1` less than all round it is drawn on both flanks."
   },
   "func strip": {
-   "hash": "17219fa1a820",
-   "role": "A line along the hull - a paint stripe, or dashed into a row of lamps.",
-   "how": "Thin boxes laid along the skin at `t`, each turned to follow the line, with the lamp's tone and flash in the vertex colour.",
+   "hash": "dcda11dfc6de",
+   "role": "A line along the hull - a paint stripe, or dashed into a row of lamps - each flank's a part of its own when given `ids`.",
+   "how": "Its width scaled by `strip_width`, then thin boxes laid along the skin at `t`, each turned to follow the line, with the lamp's tone and flash in the vertex colour. With `ids` each flank switches part (the tone cleared on the mesher left, set on the next) and it goes back after.",
    "why": "Running lights and pinstripes that follow the hull's curve.",
    "change": "`fill` below 1 makes dashes; `tone` and `flash` set the lamps' colour and blink (read by empire.gdshader)."
   },
@@ -172,18 +172,18 @@
    "change": "Relies on Mesher's colour packing (zone / 16 in red, flash in green, tone in blue) - keep in step with EmpireKit.Mesher._c."
   },
   "func windows": {
-   "hash": "ca83913d7c91",
-   "role": "Rows of lit windows down both flanks at one height.",
-   "how": "Along z it finds where the skin is at height `y` (`t_at`) and sets a lit pane in an iron frame there; skips where the hull is too low or too high.",
+   "hash": "af27a6e38955",
+   "role": "Rows of lit windows down both flanks at one height - each flank's row a part of its own when given `ids`.",
+   "how": "Along z it finds where the skin is at height `y` (`t_at`) and sets a lit pane in an iron frame there on both flanks; skips where the hull is too low or too high. With `ids` the panes at t go to the first id, those at 1 - t to the second; back to the part before at the end.",
    "why": "Lit windows give big ships scale and life.",
    "change": "`pitch` is the spacing in metres; `zone` LAMP makes them glow."
   },
   "func roundel": {
-   "hash": "c28a11e640f4",
-   "role": "The empire's emblem: a disc on the skin with a gold rim.",
-   "how": "Sinks the rim as deep as the skin curves away beneath it, so its edge never floats; the disc carries the ROUNDEL zone the shader draws the emblem on.",
-   "why": "Each empire's mark on its ships, part of keeping the empires' looks.",
-   "change": "The emblem picture comes from EmpireKit / the shader, not here; `r` is in metres."
+   "hash": "75e822d237c2",
+   "role": "The empire's emblem: a disc on the skin with a rim - each one a part of its own.",
+   "how": "The emblem properties set its size (top and flank apart), shift, rim width and colour, depth, tilt, sides and extra pairs in a row. Each emblem goes into its own part (\"emblem#N\", joined to the hull at its centre); the rim is sunk as deep as the skin curves away beneath it, so its edge never floats; the disc carries the ROUNDEL zone the shader draws the emblem on.",
+   "why": "Each empire's mark on its ships, part of keeping the empires' looks; as separate parts, emblems can be moved or hidden in Morpheas.",
+   "change": "The emblem picture comes from EmpireKit / the shader, not here; `r` is in metres, and a size of 0 skips it. It restores the previous part when done - keep that if you add drawing after the loop."
   },
   "func _nearest": {
    "hash": "826d0823fab7",
@@ -193,16 +193,16 @@
    "change": "Approximate; fine for small fittings, not for collision."
   },
   "func vent": {
-   "hash": "0ab69bf8fd90",
+   "hash": "7d25e81780bb",
    "role": "A vent: a dark grille with steel louvres on the skin.",
-   "how": "A box in a skin frame with tilted slats across it.",
+   "how": "Its size scaled by the `vent_size` property; a box in a skin frame with tilted slats across it.",
    "why": "Small surface detail that makes a hull read as machinery.",
    "change": "`w` runs along the ship, `ht` round it; mirrored by default."
   },
   "func rcs": {
-   "hash": "3c61f842b6ac",
+   "hash": "351b04bd13d5",
    "role": "A manoeuvring thruster block with four small nozzles.",
-   "how": "A box in a skin frame with four cones pointing out in four directions.",
+   "how": "Its size scaled by the `thruster_size` property; a box in a skin frame with four cones pointing out in four directions.",
    "why": "Detail that says the ship can steer; matches the reference sheets.",
    "change": "`s` is the block's size in metres; mirrored by default."
   },
@@ -263,11 +263,11 @@
    "change": "Profile order sets which way faces point (outward on the right, going along +z); `tone` colours its lamps."
   },
   "func nacelle": {
-   "hash": "76ef0d2b5d46",
-   "role": "A complete engine: intake spike, cowl with bands, radiator fins, nozzle petals and a lit throat - and its place for the glow.",
-   "how": "Two lathe profiles in fractions of its length and radius, boxes for petals and fins; it notes [x, y, z, r] in `lay.engines`.",
-   "why": "The game reads `lay.engines` to put the engine glows and trails, so every nacelle drawn is also a working engine.",
-   "change": "The profile numbers are fractions of `L` and `r` - change shape there. Engines drawn some other way must add themselves to `lay.engines` too."
+   "hash": "00a4589eff87",
+   "role": "A complete engine: intake spike, cowl with bands, radiator fins, nozzle petals and a lit throat - and its place for the glow. Each engine is a part of its own.",
+   "how": "The engine properties first scale, lengthen, spread, lift and shift it. It draws into its own part (\"engines#N\", joined to the hull at its front), then two lathe profiles in fractions of its length and radius, boxes for petals and fins (their counts, sizes and angles also properties); it notes [x, y, z, r] in `lay.engines` and returns to the previous part.",
+   "why": "The game reads `lay.engines` to put the engine glows and trails, so every nacelle drawn is also a working engine; a part per engine lets Morpheas select and move each one.",
+   "change": "The profile numbers are fractions of `L` and `r` - change shape there. Engines drawn some other way must add themselves to `lay.engines` too. The part's number comes from `lay.engines`' size, so append to it last."
   },
   "func pylon": {
    "hash": "bac2c96178a6",
@@ -319,11 +319,11 @@
    "change": "`at` is the first container's inner lower fore corner and `sx` the side; the size is in metres."
   },
   "func leg": {
-   "hash": "28980461cac9",
+   "hash": "270cb767c57d",
    "role": "A landing leg that folds into a bay in the belly, with its bay door and a pad that stands on the ground.",
-   "how": "Finds the belly under it (a bisection with `hw_at`), makes a \"Leg\" part rotated up into the bay at rest and swung down by the \"gear\" channel, its length reaching `lay.ground`; records its foot in `lay.legs`.",
+   "how": "Its thickness scaled by `leg_size`. Finds the belly under it (a bisection with `hw_at`), makes a \"Leg\" part rotated up into the bay at rest and swung down by the \"gear\" channel, its length reaching `lay.ground`; the door on its `skin` is sized by `bay_size`, the dark bay rim drawn on the current part; records its foot in `lay.legs`.",
    "why": "Ships land standing on their legs at the right height, which the landing code and the walkable deck depend on.",
-   "change": "Set `d.lay.ground` before calling it. `fwd` is which way it folds. The part name must start with \"Leg\" (`finish` relies on it)."
+   "change": "Set `d.lay.ground` before calling it. `fwd` is which way it folds. The part name must start with \"Leg\" (`finish` relies on it). Call `use()` before it to put the leg in a part of its own (EmpireHulls uses \"fittings#legN\")."
   },
   "func ramp": {
    "hash": "418dd382daab",
@@ -375,11 +375,60 @@
    "change": "Callers check for empty arrays; keep that contract."
   },
   "func finish": {
-   "hash": "99841066af59",
-   "role": "Turns a finished Design into what the game takes: the flying mesh, the body, glass, parts, landed solid, its bounds, the shell and the layout.",
-   "how": "Poses the parts at rest and with gear down; bakes visible parts into the flying mesh, and everything but legs into the landed solid.",
-   "why": "A flying ship is one mesh (cheap); a landed one is body plus posed parts. The solid and box are what you walk on and around.",
-   "change": "EmpireHulls and MinoanShip read these keys - rename none without them. Runs on workers: data only."
+   "hash": "beb7582458f9",
+   "role": "Turns a finished Design into what the game takes: the flying mesh, the body, glass, parts, landed solid, its bounds, the shell, the layout - and, when split, each part's own arrays and the joints.",
+   "how": "When split, stores the current mesher and turns each part's mesher into arrays (`split`), the body being all of them joined. Poses the moving parts at rest and with gear down; bakes visible parts into the flying mesh, and everything but legs into the landed solid.",
+   "why": "A flying ship is one mesh (cheap); a landed one is body plus posed parts. The solid and box are what you walk on and around. The split arrays and joints are what Morpheas's parts are made from.",
+   "change": "EmpireHulls, MinoanShip and Morpheas read these keys - rename none without them. Runs on workers: data only."
+  },
+  "Design.func use": {
+   "hash": "aa839f44b781",
+   "role": "Switches where drawing goes: from now on `core` is the mesher of part `id`.",
+   "how": "When the design is split and `id` differs from `cur`, stores the current mesher under `cur`, makes one for `id` if it has none yet and points `core` at it; always sets `cur` and returns the part that was current before.",
+   "why": "Kit functions all draw into `d.core`, so swapping that one field lets any piece land in its own part without changing how it draws. Returning the old id lets a caller put things back with `d.use(was)`.",
+   "change": "Always restore the previous part when a function is done (`var was := d.use(...)` ... `d.use(was)`), or later pieces end up in the wrong part. Unsplit (the game), only `cur` changes."
+  },
+  "Design.func joint": {
+   "hash": "93fbcc528896",
+   "role": "Records where part `child` meets its `parent`: a point, a direction out of the parent, an up, and whether it is mirrored.",
+   "how": "Skips the call if `child` already has a joint, otherwise appends [parent, child, at, dir, up, mirror] to `joints`.",
+   "why": "Morpheas's parts (AssetParts) need sockets to place, snap and move parts against each other; the first place a part is drawn is the natural place for its socket, so later calls for the same part are ignored.",
+   "change": "Call it right after `use()` for a new part, at the spot it hangs from. Part ids with \"#\" (\"engines#0\", \"wings#L\") are per-entity instances; keep their names stable, since saved part edits are keyed by them."
+  },
+  "Design.func p": {
+   "hash": "320ea67c9a5c",
+   "role": "Reads property `k` of the build, or `def` when it is not set.",
+   "how": "A plain lookup in `props` with a default of 1.0 (a scale that changes nothing).",
+   "why": "The game builds with empty `props`, so every property falls back to its default and the ships come out exactly as before; Morpheas's Properties tab fills `props` to reshape them.",
+   "change": "Use a default that leaves the ship unchanged: 1.0 for scales, 0.0 for offsets, 0 for choices. Declare the property in EmpireHulls.PROPS so Morpheas shows it."
+  },
+  "func _shaped": {
+   "hash": "45c234692282",
+   "role": "The fuselage's sections as the frame properties reshape them: width, height, nose and tail length and taper, belly depth, spine lift, squareness, and the room the insides want.",
+   "how": "Reads the properties once and returns the sections untouched when all are at their defaults. Otherwise scales each section's z by the nose or tail length, its half width by the frame width and a taper toward the ends, top and bottom by the height (and belly depth), lifts its middle, grows the fullest sections by `beam` and `headroom`, and scales the squareness columns when present.",
+   "why": "One place reshapes every design's hull, so a property like nose length works on every empire's ship without touching their numbers; the early return keeps the game's ships bit-for-bit the same.",
+   "change": "Add a new frame property to the defaults check as well as the loop, or it will be ignored whenever the others are at default. Sections are in unit space (fractions of `d.S`)."
+  },
+  "func _cockpit": {
+   "hash": "ae8f82308288",
+   "role": "Wraps the paint scheme so the cockpit's glass follows the `cockpit_type` property: the design's own, longer, wider, a bubble (both), or armoured (no glass).",
+   "how": "Samples `zone_of` over the hull to find where the glass is (its z range and how far round it reaches), then returns a new function: glass (-2) inside the stretched or widened area, and elsewhere the original zone - with any original glass replaced by the paint just beyond it. Type 4 paints over all glass the same way.",
+   "why": "Every design defines its canopy inside its own paint function; wrapping that function changes the canopy for all of them at once without rewriting any design.",
+   "change": "New cockpit types are new branches in the returned function, plus a choice in EmpireHulls.PROPS. Type 0 must return `zone_of` unchanged (the game's ships)."
+  },
+  "func _painted": {
+   "hash": "fa6c9270ad3f",
+   "role": "Wraps the paint scheme by the `paint_scheme` property: the empire's own, plain, banded, or dark.",
+   "how": "Type 0 returns `zone_of` as it is; otherwise a function that keeps holes and glass (negative zones) and repaints everything else: MAIN for plain, MAIN and ACCENT in bands along the ship, IRON for dark.",
+   "why": "A quick way to try a ship in another livery in Morpheas without touching any empire's paint function.",
+   "change": "Add a scheme as a new `match` case and a choice in EmpireHulls.PROPS. The band count is the `8.0` in the banded case."
+  },
+  "func zone_pick": {
+   "role": "The zones the parts' colour pickers choose from.",
+   "how": "Index 1..6: the hull's colour, its accent, gold, iron, the second accent, steel (0 and out of range clamp).",
+   "why": "One list for the horns', fins' and plating's colour choices.",
+   "change": "A new colour: add it at the end and to the choices' names in EmpireHulls.PARTS.",
+   "hash": "38274c772469"
   }
  }
 }

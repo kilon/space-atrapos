@@ -16,9 +16,9 @@
    "change": "Must match `BONES` exactly; code relies on order too (`up + 1`, `up + 2` for a leg's lower bone and foot, `TRUNK0 + i`)."
   },
   "const ANKLE_Y": {
-   "hash": "196e41a432e8",
-   "role": "Where the ankles stand at rest, and the mammoth's bulk as two ellipsoids (body, head) for the camera and shots.",
-   "change": "`ANKLE_Y` sets the feet's ground height in the IK; change it with the legs' bone positions. `BULK` should roughly fit the mesh, or the camera stops short or clips."
+   "hash": "07972e2bcc9f",
+   "role": "Where the ankles stand, the mammoth's bulk for the camera, and its properties: PROPS (its skin's marks) and PARTS - the body, the head, each eye, the trunk, the tusks, the ears, the legs and each toenail, the tail and its tuft, the fungus, its cap and each sprout, every kind with its own sliders.",
+   "change": "`ANKLE_Y` sets the feet's ground height in the IK; `BULK` should fit the mesh. Each PARTS row's default is the game's mammoth: a new property needs a default that changes nothing, and code in the Builder that reads it. A kind with several pieces lists their names as the row's fifth element."
   },
   "var _mesh": {
    "hash": "9ab9b59c4d31",
@@ -54,9 +54,9 @@
    "change": "Rest positions have no rotation; if bones gain rest rotations, the binds must too."
   },
   "func material": {
-   "hash": "4f24c77a39b7",
+   "hash": "14055c74a5ed",
    "role": "A mammoth's material in its species' two colours.",
-   "how": "A ShaderMaterial with `c1` (skin) and `c2` (fungus) and the game's noise texture.",
+   "how": "A ShaderMaterial with `c1` (skin) and `c2` (fungus) and the game's noise texture; `_vals` (its properties) unused - its looks are in the mesh.",
    "why": "Each creature can tint its own while sharing the mesh.",
    "change": "New shader parameters go here; CosmosWarm also draws it once to compile the shader."
   },
@@ -96,18 +96,18 @@
    "change": "Normals are computed at rest; skinning turns them."
   },
   "class Builder": {
-   "hash": "df6a55149022",
-   "role": "Builds the mammoth's mesh: body parts, then arrays and LODs, with counts.",
-   "how": "`run` calls each part maker; the counters (legs, nails...) record what was made.",
+   "hash": "3ccaf26cdbaf",
+   "role": "Builds the mammoth's mesh: body parts, then arrays and LODs, with counts; its properties in `pv`.",
+   "how": "`run` calls each part maker; the counters record what was made; `jl` the joints `_part` adds.",
    "why": "Runs on a worker: plain data only, no nodes or scene access.",
-   "change": "Add a part by writing a method and calling it in `run`; count it if tests should check it."
+   "change": "Add a part by writing a method that starts with `_part` and calling it in `run`."
   },
   "Builder.func run": {
-   "hash": "fd794c2e3a39",
-   "role": "Builds every part, then the arrays and LODs, timing it.",
-   "how": "Torso, head, trunk, tusks, ears, legs, tail, fungus; then `arrays` and `_lod`.",
-   "why": "The worker's entry point.",
-   "change": "Order doesn't matter for the look; `ms` is reported in `made`."
+   "hash": "0cebcc95d2a8",
+   "role": "Makes the whole mesh in order, then its arrays and (for the game) its levels of detail.",
+   "how": "Torso, head, trunk, tusks, ears, legs, tail, fungus; `lod` false for Morpheas's parts.",
+   "why": "The order is the game's vertex order: keep it.",
+   "change": "A new part's maker goes in this list."
   },
   "Builder.func _lod": {
    "hash": "1110d63523a1",
@@ -124,11 +124,11 @@
    "change": "Only two bone influences are used; the other two are zero."
   },
   "Builder.func sweep": {
-   "hash": "003a455cefc7",
-   "role": "The mesh's core: a surface swept through rings.",
-   "how": "Each ring has a centre, axes and a superellipse exponent; vertices around it get colours, bones (per ring, or per vertex via `skf`) and optional warping; quads join rings and fans close the ends.",
-   "why": "One tool makes the body, head, ears and cap, all with even quads that bend well.",
-   "change": "Keep each ring's frame right-handed or faces turn inside out; `sides` sets smoothness and cost."
+   "hash": "b6dfc0b8bfeb",
+   "role": "Rings of vertices joined into a skin - the base of every part.",
+   "how": "Each ring a superellipse in its frame, optionally warped; vertices get colour (through `_skinned`), UV, bones and rest; quads between rings, fans to close the ends.",
+   "why": "One routine for body, head, ears and cap keeps the mesh consistent.",
+   "change": "Pass `skf`/`warp` for per-vertex bones or shape instead of adding special cases."
   },
   "Builder.func tube": {
    "hash": "275b028686c2",
@@ -171,60 +171,60 @@
    "change": "Keep its exponent the same as `_torso`'s (2.25)."
   },
   "Builder.func _torso": {
-   "hash": "6cae7faf49bc",
-   "role": "The body, from chest to rump.",
-   "how": "Twenty-one superellipse rings from the profile tables, weighted from pelvis to chest; folds on the belly, hair on the hump.",
-   "why": "The bulk everything else hangs on.",
-   "change": "Reshape it with the `TZ`... tables, not here."
+   "hash": "8dc31da80121",
+   "role": "The main body: a domed shoulder, sloping back, hanging belly.",
+   "how": "Rings from `_tf` (its properties), weighted between pelvis and chest, colour with belly folds and hump hair.",
+   "why": "The skin shader reads those channels.",
+   "change": "Shape it through `_tf` and the body's PARTS rows."
   },
   "Builder.func _head": {
-   "hash": "49168c6461e1",
-   "role": "Neck, skull, lip and eyes.",
-   "how": "A folded neck tube, a domed skull swept along -z, a pink lip on the jaw and small eyes in wrinkled lids.",
-   "why": "The eyes count is checked by the tests.",
-   "change": "The eyes' colour code is r 0.8, with g their depth."
+   "hash": "d4eeebc24625",
+   "role": "The head part and its two eyes (eyes#L, eyes#R): skull, brow, cheeks and lip, then each eye with its lid.",
+   "how": "The skull's sections swept from its properties (lip width and pink, crown hair, rings); then per side `_part` starts the eye and its lid and eyeball are made at the eye's place, size, angle and tilt.",
+   "why": "Each eye a part of its own, so Morpheas can pick and shape it; at the defaults the same points in the same order as the game's.",
+   "change": "Shape the head with its rows, the eyes with the eyes' rows; keep `_part` before each eye's geometry."
   },
   "Builder.func _trunk": {
-   "hash": "c9185c6d0164",
-   "role": "The trunk: from the brow down to the ground, ending in a finger.",
-   "how": "A spline through the trunk bones' rests, tapering, each ring blended between its two trunk bones; a tip blob.",
-   "why": "Six bones give a trunk that swings, curls and reaches.",
-   "change": "Rings are weighted along the bones; keep `n` high enough to bend smoothly."
+   "hash": "0c69d9603cd7",
+   "role": "The trunk: from the brow to the ground, tapering, ringed, with a finger at the tip.",
+   "how": "A spline through the trunk bones (its length scaled about the root, reach, sway and curl added), its radii from root to tip; each ring weighted along the six trunk bones; the finger follows the tip.",
+   "why": "Weights along the chain let the rig curl it.",
+   "change": "Keep it to six bones; shape it with the trunk's rows."
   },
   "Builder.func _tusks": {
-   "hash": "ad4102009422",
-   "role": "The two curved tusks with sheaths at the root.",
-   "how": "A spline out, down and forward then up and in, tapering; ivory code r 0.6.",
-   "why": "Bound to the head so they move with it.",
-   "change": "Change the keys to reshape the curve."
+   "hash": "6d20bce79645",
+   "role": "Two tusks, each a part of its own, with sheaths at their roots.",
+   "how": "Per side: the keys (its own, straight, curled or short), spread and length about the root, droop, curve, reach and spiral added; an ivory tube and a skin sheath, all on the head bone.",
+   "why": "Bound to the head only: they move with it.",
+   "change": "New shapes are another `tusk_type`."
   },
   "Builder.func _ears": {
-   "hash": "45d2c11bec3e",
-   "role": "The big fan ears.",
-   "how": "A thin swept sheet per side, warped for a ragged, cupped edge, bound from head to two ear bones by distance.",
-   "why": "Two bones per ear let them fan as a wave.",
-   "change": "Ears are thin and two-sided in look; pinkness (b) lets the shader show light through."
+   "hash": "a54a3f380161",
+   "role": "Two fan ears, each a part of its own, lying back along the neck.",
+   "how": "Per side: rings down the ear (its height, widths, flare, thickness, ragged edge, cup from its properties); vertices weighted from head to the two ear bones by distance.",
+   "why": "Two bones per ear let the rig fan them.",
+   "change": "Shape them with the ear rows; keep the bone weights."
   },
   "Builder.func _legs": {
-   "hash": "bd9720493915",
-   "role": "The four pillar legs with round feet and toenails.",
-   "how": "A tube from body to sole per leg, bound to parent, upper, lower and foot bones; folds at the joints; nails around the front of each foot.",
-   "why": "Feet sit at `ANKLE_Y` so the IK can plant them.",
-   "change": "Leg points come from `BONES`; move joints there, not here."
+   "hash": "33d6bae63a42",
+   "role": "The four legs, each a part, and their toenails, each a part of its own (nails#FL1...).",
+   "how": "Per leg its column swept from hip to sole (lean, rake, sole size from its properties); then the nails round the sole's front - their count, spread, turn, size and tilt from the nails' rows - each after its own `_part` with the leg as parent.",
+   "why": "Toenails are separate objects the user picks one by one; skinned to the foot's bone like the leg.",
+   "change": "A new nail count changes the instance names: the PARTS row lists the game's (4 fore, 3 hind)."
   },
   "Builder.func _tail": {
-   "hash": "a9d66ea9e2d7",
-   "role": "A short tail with a tuft of hair.",
-   "how": "A tapering tube on two tail bones and seven thin hair tubes.",
-   "why": "Swishes in `_pose`.",
-   "change": "The hair code is a = 1."
+   "hash": "428b08352833",
+   "role": "The tail part and its tuft (a part of its own).",
+   "how": "The tail swept along its points (root, middle, tip, flatten, kink, pink from its properties); then `_part` starts the tuft at its end and its strands are lofted out (count, length, spread, curl, twist, sway from the tuft's rows).",
+   "why": "The tuft is one recognisable object: its strands stay one part.",
+   "change": "Shape the tail with its rows, the tuft with the tuft's."
   },
   "Builder.func _fungus": {
-   "hash": "25adf19f8bf1",
-   "role": "The fungus on its back: stalk, ring, cap with gills, and small mushrooms.",
-   "how": "A stalk tube from the back to the cap bones, a ring, the cap swept from its crown round the rim and in under, warped wavy; growths planted with `torso_top`.",
-   "why": "The species' signature; its own bones let it jiggle on the stalk.",
-   "change": "Fungus code: r 0.2, g 0 stalk / 0.5 gills / 1 cap."
+   "hash": "196c1f66eecf",
+   "role": "The fungus on its back: the stalk part, its cap (a part of its own) and the sprouts (a part each).",
+   "how": "The stalk swept up from the back (height, thickness, flare, ring from its properties); `_part` then starts the cap, a lathed dome with its rim, ripple, lobes and gills; then each sprout.",
+   "why": "Colour r marks the fungus for the shader; the cap and sprouts are separate objects to pick.",
+   "change": "Shape the stalk with the fungus's rows, the cap with the cap's, the sprouts with theirs."
   },
   "class Rig": {
    "hash": "139eaba8404a",
@@ -309,6 +309,69 @@
    "how": "Legs from the four-beat gait; the body rides over the stance legs with sway; then neck and head, jaw, ears, trunk, tail and the cap's spring jiggle.",
    "why": "All the mammoth's life is here: grazing, chewing, fanning, dust, calls.",
    "change": "Amplitudes are the inline numbers; foot phase offsets are in `offs` - keep each fore foot behind its hind in the cycle."
+  },
+  "func build_parts": {
+   "role": "Morpheas's build of the mammoth: its properties applied, cut into its parts.",
+   "how": "A Builder with `pv` = the values, run on the calling worker; its mesh cut by its marks (Part.split) into each part's arrays, with the joints.",
+   "why": "The game keeps its one shared mesh (mesh()); Morpheas needs the parts separately, shaped by its sliders, still skinned to the same bones.",
+   "change": "New parts appear by themselves once the builder marks them with `_part`.",
+   "hash": "6d69dbe00df9"
+  },
+  "Builder.func pf": {
+   "role": "A property of the build: its value from `pv`, or `d` (the game's own) when not set.",
+   "how": "`pv` is AssetProps.values from Morpheas; the game builds with `pv` empty, so every property reads its default.",
+   "why": "The values travel with the build (a worker each): no shared state, the game's asset untouched.",
+   "change": "Read a new property with it, its default the number the code had; add its row to PARTS or PROPS.",
+   "hash": "ef9bf335284b"
+  },
+  "Builder.func pn": {
+   "role": "A whole-number property of the build (counts, points round a ring).",
+   "how": "As `pf`, as an int.",
+   "why": "Counts must be whole for the loops that use them.",
+   "change": "Use it for ring and point counts; their rows in PARTS take int defaults.",
+   "hash": "005553f28f1c"
+  },
+  "Builder.func joints": {
+   "role": "Where the parts meet: the build's joints for AssetParts.",
+   "how": "The list `_part` filled as the parts were made: [parent, child, at, the way out, up].",
+   "why": "Morpheas's shared shaping and snapping work about these points.",
+   "change": "Each new part gets its joint through `_part`.",
+   "hash": "ebbecf85d863"
+  },
+  "Builder.func _part": {
+   "role": "Starts a part: what's made from here on is part `id`'s, and where it meets its parent.",
+   "how": "Marks the mesh (Part.use) and adds a joint unless it's the root.",
+   "why": "One mesh for the game; Morpheas cuts it into these parts (Part.split).",
+   "change": "Call it before a part's geometry; a separate piece (one ear, one leg) gets an id `<kind>#<name>`.",
+   "hash": "5e61265a7aa1"
+  },
+  "Builder.func about": {
+   "role": "Points moved `k` times as far from `o`: a length property.",
+   "how": "The same array back when `k` is 1 (exactly the game's points), else each scaled about `o`.",
+   "why": "Scaling about a part's root keeps it attached where it starts.",
+   "change": "Use it for lengths along a chain of points.",
+   "hash": "7b0cb622ae02"
+  },
+  "Builder.func _skinned": {
+   "role": "A vertex colour as the skin properties have it: folds, pink, hair, the fungus's amount.",
+   "how": "Nails, tusks and eyes (r 0.3 or more) as they are; the fungus (r over 0) its amount scaled; the skin's g, b, a scaled - each only when moved.",
+   "why": "The colour channels are the shader's data; scaling them changes the look without new shader code.",
+   "change": "Add a whole-asset skin property here.",
+   "hash": "c16a47d84496"
+  },
+  "Builder.func _tf": {
+   "role": "The body's section at f (chest to rump) as its properties shape it.",
+   "how": "The splines TZ/TTOP/TBOT/TW, then length, widths, bulge, shoulder and rump heights, sag and belly applied - nothing when unmoved.",
+   "why": "The torso and what grows on it (`_top`) read the same shape.",
+   "change": "Add a body shape property here, its default an identity.",
+   "hash": "08821434b705"
+  },
+  "Builder.func _top": {
+   "role": "The body's top at (x, z) as its properties shape it.",
+   "how": "Its section at z (`_tf`), then the superellipse's height at x.",
+   "why": "The fungus and sprouts stand on the body however it's shaped.",
+   "change": "Keep it in step with `_torso`'s exponent.",
+   "hash": "54ab103c8de7"
   }
  }
 }

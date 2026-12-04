@@ -98,32 +98,32 @@
    "change": "Used by entries with empire looks."
   },
   "func _hangar": {
-   "hash": "31dfacedca84",
-   "role": "Builds a station port (HangarLook) for the preview: rooms, windows, hall deck and lamps.",
-   "how": "Calls the look's `build`, cuts away above the room height, adds the window panes and a deck (and roof without cutaway) that the station gives in the game, and lights each room like CosmosHangar.",
-   "why": "The look alone lacks the station round it; these stand-ins make it read as in the game.",
-   "change": "Lamp colours by room type mirror CosmosHangar; keep them in step."
+   "hash": "9d61bf903f11",
+   "role": "Builds a station port (HangarLook) for the preview, fitted into the very station its properties make: rooms, windows, hall deck and lamps, and the station round it as a ghost in its parts.",
+   "how": "Builds the station with the same values (MorpheasAdapters.station_node) and takes its first small platform: the port's depth and width scale with that platform's, its pad hole with the small pad's size; calls the look's `build` with the values, in parts (every object of the port its own part, `port#1` its shell), cuts each away above the rooms' height, adds the window panes and the hall's deck (`port#deck`, and a roof without cutaway) the station gives in the game. The station's tagged meshes are added in the port's space as locked, see-through ghosts with their parts (plain-coloured ones tinted by `_ghost_of`; each pad's shutters, open), and its joints moved into that space with the port's own; each room is lit like CosmosHangar.",
+   "why": "The port and the station share their dock properties (HangarLook's PROPS_FROM): seeing both at once shows the interior matching the exterior when either is changed.",
+   "change": "Lamp colours by room type mirror CosmosHangar; keep them in step. The platform index (1) must be a small-pad platform."
   },
   "func _weather": {
-   "hash": "74d354a47ae7",
-   "role": "Builds the weather preview: falling particles, or a lightning bolt.",
-   "how": "Lightning is harvested into surfaces; other kinds return the particle node itself.",
+   "hash": "f4aaa1c48cd5",
+   "role": "Builds the weather preview: falling particles, or a lightning bolt - with its properties.",
+   "how": "Passes AssetProps.values and the kind to the look's build; lightning is harvested into surfaces; other kinds return the particle node itself.",
    "why": "Particles must run as a node; a bolt is just geometry.",
    "change": "The box size comes from the look's `BOX` constant."
   },
   "func _loot": {
-   "hash": "33792e198631",
-   "role": "Builds the loot pouch preview.",
-   "how": "Calls the look's entry point with the compiled copy `s` of its source, wraps what comes back as surfaces with materials and a frame, and returns {surfaces, size, note}.",
-   "why": "A simple one-surface look.",
-   "change": "The material comes from the look's own `material()`."
+   "hash": "f91eaf24690a",
+   "role": "Morpheas's \"Loot pouch\" entry: the pouch with its properties, in its two parts - the sack and the clasp.",
+   "how": "Builds the arrays with the source's `build` and the properties, cuts them where the clasp's vertices start (`split_by_vertex`) and joins the clasp to the sack where it sits on the cord.",
+   "why": "The material is a callable so it's created on the main thread.",
+   "change": "The 0.35 size frames the camera on a pouch about 0.36 m across."
   },
   "func _deposit": {
-   "hash": "a8791306a2b8",
-   "role": "Builds a mineral outcrop: a crystal cluster or an ore boulder.",
-   "how": "Picks crystal or ore from CosmosDeposits.LOOK, scales it, and passes tint, metal and glow as instance uniforms.",
-   "why": "The game tints deposits by instance uniforms, so one mesh serves every mineral.",
-   "change": "New minerals: add them to CosmosDeposits.LOOK; the list fills itself."
+   "hash": "f2737fc62cab",
+   "role": "Morpheas's \"Mineral deposits\" entry: the deposit mesh for a chosen mineral, with its properties, in its parts - the boulder and its side lump, or a cluster's stub and each crystal - in its tint, metal and glow, at a chosen size.",
+   "how": "Builds with the source's `build` (split), takes the crystal parts or the ore parts by the mineral's look, scales their joints with the surfaces, and passes the look as instance uniforms with a fresh deposit material.",
+   "why": "The game shares the two meshes and varies only instance uniforms, so Morpheas shows exactly that.",
+   "change": "Look values come from CosmosDeposits.LOOK; a new mineral needs an entry there."
   },
   "class FlatShape": {
    "hash": "03baad21fd87",
@@ -147,11 +147,11 @@
    "change": "Keep -INF."
   },
   "func _veins": {
-   "hash": "f92da434a642",
-   "role": "Builds a mineral vein's body as the scanner's hologram.",
-   "how": "Builds on a flat stand-in planet, centres the mesh on its bounds, and uses the look's hologram material fully shown.",
-   "why": "The vein is seen as at the scan's moment.",
-   "change": "Reports an error if the seed gives an empty vein."
+   "hash": "a3c6e8139b21",
+   "role": "Morpheas's \"Mineral veins\" entry: one vein's hologram on the flat ground, centred, fully shown, with its properties - the lode and each tendril its own part.",
+   "how": "Builds a vein in the mineral's colour with the properties, measures and centres it, cuts the skin into its chains (each chain's first vertex: the mesh's meta chain_from), and joins each tendril to its parent chain where it leaves it.",
+   "why": "Showing it at full reveal lets you judge the whole shape at once.",
+   "change": "The hologram's materials are shared; this duplicates them so the reveal setting stays local."
   },
   "func bake": {
    "hash": "0e52fc832fd3",
@@ -210,53 +210,53 @@
    "change": "Marked `locked`/`see_through` so it isn't picked."
   },
   "func _ship_interior": {
-   "hash": "31cff9ecb4e9",
-   "role": "Builds your ship's insides: rooms, the door let down, the ramp, the hull as a ghost, and the lamps.",
-   "how": "Builds via the look, cuts away above the ceiling, places door and ramp from the look's constants, adds MinoanShip's hull, and lights it like CosmosShipInterior.",
-   "why": "Shows the interior as you'd walk into it.",
-   "change": "Lamp positions mirror CosmosShipInterior; keep them in step."
+   "hash": "cbdfd1cb7d70",
+   "role": "Builds your ship's insides from the shared values: the rooms' shell, each thing in them a part of its own, the door let down, the ramp, the hull round them in its parts as a ghost, the lamps.",
+   "how": "Builds via the look with the values, split (its layout follows MinoanShip.fit); each piece cut away above the lowest ceiling (one wholly above it dropped), the shell tagged `hull`, every other piece `fittings#<name>` with a joint from `_set_in`; door and ramp from the layout; MinoanShip with the same values in parts (its body alone) as ghosts; lit like CosmosShipInterior.",
+   "why": "One set of values for the ship and its insides: the rooms match the hull as it's shaped. The insides' things share the ship's part kinds (its PARTS - PROPS_FROM), as fittings.",
+   "change": "The pieces are the same triangles as the rooms: the default build is unchanged. A new thing in the look is a new part here with no change."
   },
   "func _trader_interior": {
-   "hash": "ad803a085336",
-   "role": "Builds any NPC ship's insides fitted to its hull.",
-   "how": "Makes a CosmosNpcShip off the tree to get its hull, gets the fitting args from CosmosNpcInterior, builds the rooms, frees the ship, and adds the hull ghost and a lamp per room.",
-   "why": "Rooms are fitted to the real hull, so the preview needs the real ship.",
-   "change": "Errors if a hull is too small for rooms; the ship must always be freed."
+   "hash": "b553b5030a5b",
+   "role": "Builds an empire ship's insides fitted to its hull, from the shared values.",
+   "how": "Builds the hull's design (EmpireHulls.design) in parts with the values, fits the rooms to its skin with the look (the insides' own values too), adds the hull's parts as ghosts (as it flies) and a lamp per room.",
+   "why": "Rooms are fitted to the real hull as the properties shape it; tagged with the hull's part, they follow its shape and warp too.",
+   "change": "Errors if a hull is too small for rooms."
   },
   "func _dungeon": {
-   "hash": "c05036f1d83a",
-   "role": "Builds a dungeon or cave: halls, torches, boulders, torch lights.",
-   "how": "Builds via the look, cuts away above the wall height, bakes the boulders and adds the flames.",
-   "why": "Seen from above, every room reads at once.",
-   "change": "The eye starts in the first room."
+   "hash": "825ec4d0a9d0",
+   "role": "Builds a dungeon or cave as every recognisable object a part of its own: the floor, the roof, each room's four walls, each corridor wall, each pillar's base, shaft and capital, each torch's bracket and flame, the chest's dais, box, lid and horns (a cave's stones, drips and boulders too) - shaped by its properties; and the torches' lights.",
+   "how": "Passes AssetProps.values to the look with split on, takes its parts and joints, a surface per part cut away above the ceiling (a roof cut away whole stays as a see-through ghost), each flame with the look's flame material, a cave's boulders a surface a room (rock_rooms); labels from AssetParts.label_of.",
+   "why": "Seen from above, every room reads at once; each object its own part so it can be picked, shaped and snapped (AssetParts). The parts together are the game's mesh exactly.",
+   "change": "The cutaway height follows the ceiling property. The eye starts in the first room."
   },
   "func _planet": {
-   "hash": "e844a42b8dcc",
-   "role": "Builds a whole planet from afar: ground, sea, clouds, air, rings.",
-   "how": "Makes the shape from a record, gets PlanetLook's materials, builds the globe and the spheres round it, and lights them from the preview's sun.",
-   "why": "The same materials as the game's planet.",
-   "change": "`detail` sets the globe's resolution; framing reaches the rings."
+   "hash": "47306aa2e127",
+   "role": "Builds a whole planet from afar in its parts: ground, sea, each cloud layer (clouds#low / #mid / #high), the atmosphere - shaped by its properties.",
+   "how": "Makes the shape from a record, gets PlanetLook's materials with AssetProps.values (its tinted look for the water sea, tuned by water_tuned), builds the globe and the spheres round it (their radius, detail and oblateness as the look says), tags each with its part, joins the shells to the ground at its middle, and lights them from the preview's sun.",
+   "why": "The same materials as the game's planet; the shells share the ground's middle, so each is shaped about it and stays round it.",
+   "change": "`detail` sets the globe's resolution; framing reaches the rings. A gas giant's bands are its ground part; rings aren't a part."
   },
   "func _ground": {
-   "hash": "2f63743b0638",
-   "role": "Builds a world's height field: the globe, or a close-up patch on its highest ground.",
-   "how": "Runs the edited PlanetShape's `height`, with the game's terrain material; close-up searches 24 random spots for the highest.",
-   "why": "Lets you edit the terrain code and see it at both scales.",
-   "change": "Source here is planet_shape.gd itself, built with `setup`."
+   "hash": "65fa765b75d9",
+   "role": "Builds a world's ground from the shape's own height field: the whole globe, or a patch close up on its highest ground - the ground and its sea parts, shaped by the properties.",
+   "how": "Makes the shape's copy, shapes it (PlanetShape.shaped with AssetProps.values), takes the terrain material from the look as look_shaped tints it, its relief, radius and sea from the shaped copy, and the sea's material tuned (sea_tuned); then a globe, or a patch on the highest of 24 seeded points with a water plane. The sea joins the ground at its middle (a patch: over the patch's middle).",
+   "why": "Shows the edited height function, with the game's materials, as the properties shape it.",
+   "change": "Both views stand the ground up for the preview."
   },
   "func _waters": {
-   "hash": "68b1cd02fa11",
-   "role": "Builds a sea world's lakes and rivers on its ground.",
-   "how": "Makes PlanetWater for the shape, builds the bodies via the look, and adds the ground and sea.",
-   "why": "Water surfaces only make sense on their ground.",
-   "change": "Errors if the seed gives none; try another seed."
+   "hash": "542d73e6861c",
+   "role": "Builds a sea world's lakes and rivers on its ground, the sea round them - each river stretch and each lake a part of its own, shaped by the properties.",
+   "how": "Makes the shape and its water, gets the bodies from the look with AssetProps.values (their vertices already on the world: no placing), one material for lakes and one for rivers, joins each stretch to what it runs into (a lake below it, else the sea) at its mouth and each lake to the river leaving it at its outflow, then adds the sea sphere (its radius, detail and oblateness the properties').",
+   "why": "Errors if the seed's world has none. The joints follow the water's flow.",
+   "change": "The ground globe is 96 quads a face and isn't a part."
   },
   "func _voxels": {
-   "hash": "992e5ed379cf",
-   "role": "Builds dug ground (a pit, a trench or a tunnel) as voxel chunks.",
-   "how": "Adds digs to a flat stand-in, works out the chunks they touch, builds each through the look and places it.",
-   "why": "Shows the surface-nets mesher on a known shape.",
-   "change": "Chunk size comes from the look's `CHUNK`."
+   "hash": "1f8bffc06789",
+   "role": "Builds a dug pit, trench or tunnel as voxel chunks on a flat stand-in world: the mouth's chunks and the shaft's, shaped by the properties.",
+   "how": "Lays out the carves with VoxelsLook.plan (AssetProps.values), adds them, meshes every chunk round them with the voxel size and blockiness asked, tags the chunks at and above the ground's level the mouth's and those below the shaft's, and hangs the shaft under the mouth at the chunk boundary.",
+   "why": "Digging needs carves in the shape; the flat ground keeps the carving clear.",
+   "change": "Chunks are centred on the ground's top; DIGS lists the kinds."
   },
   "const FLORA_LOOK": {
    "hash": "eb45c84e531a",
@@ -264,10 +264,10 @@
    "change": "Adjust for a different preview ground; it doesn't affect the game."
   },
   "func _sea_life": {
-   "hash": "5f2a5992ca89",
-   "role": "Builds a sea world's life: plants, fish, a ray, an eel, a jellyfish, a rock - one kind or all in a row.",
-   "how": "Builds via the look, gives each its material, and lays them out side by side centred.",
-   "why": "Compare every species at a glance.",
+   "hash": "be6f7d8fc32b",
+   "role": "Builds a sea world's life: plants, fish, a ray, an eel, a jellyfish, a rock - one kind or all in a row - each creature's recognisable pieces parts of their own (fronds, branches, heads, tubes, spines, fins, tails, eyes, tentacles, arms), shaped by the properties.",
+   "how": "Passes AssetProps.values to the look asking for the pieces, gives each its material (the rock's made here, its tone the properties'), tags each piece with its part and returns their joints, laying the creatures out side by side centred.",
+   "why": "Compare every species at a glance; the creatures stand apart, their pieces joined where they grow from each other.",
    "change": "`kind` matches names by prefix; keep `SEA_LIFE` in step."
   },
   "class HillShape": {
@@ -299,67 +299,88 @@
    "change": "Keep -INF."
   },
   "func _road": {
-   "hash": "368af5a4f48c",
+   "hash": "08de0e400d71",
    "role": "Builds a stretch of road on stand-in hills, with its ground.",
-   "how": "Makes a bending line of points, builds the road piece through the look and a ground patch below, both stood upright.",
+   "how": "Makes a bending line of points, builds the road piece through the look and a ground patch below, both stood upright. Its properties' values go to the road's mesher; its one surface is the part \"road\".",
    "why": "Shows ruts, paving and draping together.",
-   "change": "Step length comes from CosmosRoads.STEP."
+   "change": "Step length comes from CosmosRoads.STEP. Defaults (no properties set) build the game's asset; the parts only from here."
   },
   "func _landing": {
-   "hash": "2c41cc641d6b",
+   "hash": "f4abae273850",
    "role": "Builds a town's landing pads and control tower.",
-   "how": "Builds via the look for a site, adds lamps lit, and centres on the pads.",
+   "how": "Builds via the look for a site, adds lamps lit, and centres on the pads. Its properties' values (AssetProps.values of the params) go to the generator; it builds split, one surface a part (\"part\": id), and returns the joints - the parts and their sockets in Morpheas. The framing box covers every part's deck faces, as the single mesh's did.",
    "why": "Paint and lamps in the empire's look.",
-   "change": "Village seeds are nudged so the village has a pad (CosmosLandingField.pads_of's rule)."
+   "change": "Village seeds are nudged so the village has a pad (CosmosLandingField.pads_of's rule). Defaults (no properties set) build the game's asset; the parts only from here."
   },
   "func _lamps": {
-   "hash": "65e0e2d6067a",
+   "hash": "2659fcb8760c",
    "role": "Builds a town's street lamps, lit.",
-   "how": "Places them with a CosmosTown.Builder and makes one surface.",
+   "how": "Places them with a CosmosTown.Builder and makes one surface. Its properties' values (AssetProps.values of the params) go to the generator; it builds split, one surface a part (\"part\": id), and returns the joints - the parts and their sockets in Morpheas.",
    "why": "Each empire's lamp posts at a glance.",
-   "change": "The lamp material is the town's (`lamp_lit` 1)."
+   "change": "The lamp material is the town's (`lamp_lit` 1). Defaults (no properties set) build the game's asset; the parts only from here."
   },
   "func _build_kit": {
-   "hash": "837259ecc555",
+   "hash": "d8dadf2bdb07",
    "role": "Builds the building kit's pieces in a style and tier, one or all in a grid.",
-   "how": "Emits each piece into one Builder at its grid spot.",
+   "how": "Emits each piece into one Builder at its grid spot. Its properties' values ride the builder into every piece; each piece is a part of its own (\"walls#window\": its kind by its category, KIND_OF), the finish's paint, wear and turn set on each piece placed.",
    "why": "Compare every piece side by side.",
-   "change": "New pieces in BuildKit.PIECES appear automatically."
+   "change": "New pieces in BuildKit.PIECES appear automatically. Defaults (no properties set) build the game's asset; the parts only from here."
   },
   "func _star": {
-   "hash": "a14363911cac",
-   "role": "Builds a system's star.",
-   "how": "Builds the look's node for the star kind's radius and colour, then harvests it.",
-   "why": "Same as the game's star.",
+   "hash": "3e6a937982de",
+   "role": "Builds a system's star, in its parts.",
+   "how": "Builds the look's node for the star kind's radius and colour with its properties' values, harvests it, tags each surface with its part (`_tag_parts`) and returns the look's joints.",
+   "why": "Same as the game's star at the defaults; its body and glows are parts to pick and shape.",
    "change": "Kinds come from Galaxy.STARS."
   },
   "func _gate": {
-   "hash": "4f618db22089",
-   "role": "Builds a jump gate in its owner's colour.",
-   "how": "Builds the look's node and harvests it.",
-   "why": "Same as the game's gate.",
+   "hash": "42c9592f21c4",
+   "role": "Builds a jump gate in its owner's colour, in its parts.",
+   "how": "Builds the look's node with its properties' values, harvests it, tags each surface with its part and takes the joints the look left in the root's meta.",
+   "why": "Same as the game's gate at the defaults; its ring, band, field and pods are parts to pick and shape.",
    "change": "Framing uses the look's `RADIUS`."
   },
   "func _empire_kit": {
-   "hash": "28fe71112f9d",
-   "role": "Builds an empire's look board: every material zone on one panel.",
-   "how": "Builds the board and uses the look's `mat` for the chosen kind.",
-   "why": "Restyle an empire's materials and see them all at once.",
+   "hash": "6e0eccdcf521",
+   "role": "Builds an empire's look board, in its parts: every material zone on one wall, with its roundel, banner, loft and crates.",
+   "how": "Builds the board split, with its properties' values, the kind and the empire; one surface a part, each under the look's shared `mat` - or under the material of its own the board returns when a paint property moved; returns its joints, framed by the whole board's scale.",
+   "why": "Restyle an empire's materials and see them all at once, without touching the material its ships share.",
    "change": "Kinds: hull, station, inside."
   },
   "func _creature": {
-   "hash": "9743b71cc6fb",
-   "role": "Builds an animal from the shared parts kit.",
-   "how": "Gets the species from CosmosFauna, builds the look's node and harvests it.",
-   "why": "One kit makes every species.",
-   "change": "Species with a model of their own are skipped (their own entry)."
+   "hash": "e3770c9370b1",
+   "role": "The animals' kit (CreatureLook) building a species with its properties: harvested into surfaces, each with its part (the meshes' asset_part) and the parts' joints.",
+   "how": "build() with props, harvest(), then the same walk over the meshes tags each surface in order; the joints from the body's meta.",
+   "why": "The kit as a static model, its parts tagged for the Parts tab.",
+   "change": "Harvest's order must stay the find_children order this walk follows."
   },
   "func _fx": {
-   "hash": "ab6f138460d1",
-   "role": "Shows a particle effect playing.",
-   "how": "Makes the Fx node, sets the effect, rebuilds its emitters and returns the node.",
+   "hash": "21b97d763ba7",
+   "role": "Shows a particle effect playing, its properties moved.",
+   "how": "Makes the Fx node, sets the effect and its `props` (the edited code's `moved` of the values), rebuilds its emitters and returns the node.",
    "why": "Particles start only once in the preview's tree.",
    "change": "Effect numbers are edited in Talos > Effects (data/effects.json)."
+  },
+  "func _tag_parts": {
+   "role": "Harvested surfaces tagged with their parts: each mesh's `asset_part` meta, matched by its node's name.",
+   "how": "Maps each MeshInstance3D's name to its meta, then sets each surface's `part` from its name (or the name's first word, for surfaces named with a suffix).",
+   "why": "`harvest` reads meshes, not metas; this carries a look's own tagging into the surfaces AssetParts works on.",
+   "change": "Node names must be unique within a look for this to tell its parts apart.",
+   "hash": "a2d88665404b"
+  },
+  "func _ghost_of": {
+   "role": "The hangar's ghost for a station mesh's material: the plain ghost, or one tinted with a plain material's colour.",
+   "how": "An empire (shader) material gets the shared ghost; a StandardMaterial3D a ghost of its own, its colour mixed towards the original's, lit ones less see-through - made once a material in the build (`tints`).",
+   "why": "The station's lamp colour and pad decks show through the ghost round the port, so changing them outside is seen from in here.",
+   "change": "Keep the ghosts faint: they mustn't hide the port inside them.",
+   "hash": "644a14fb7cf7"
+  },
+  "func _set_in": {
+   "role": "Where a thing in the rooms joins them: on the deck at its foot, hung from the ceiling at its top, or on a wall at its back.",
+   "how": "Its corners' box: its bottom on the deck - the deck; off the deck and reaching the ceiling - hung; else the nearer side wall, or for something in the middle the wall ahead of it.",
+   "why": "Each thing needs a joint to snap back where the look put it.",
+   "change": "The heights are metres over the deck (`floor_y`).",
+   "hash": "f5a1e1f53cc5"
   }
  }
 }

@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const RADIUS": {
-   "hash": "eeb3a8df1d45",
-   "role": "The gate's inner radius in metres, and the field's shader. CosmosGate re-exports both, so its fly-through test matches the ring you see.",
-   "change": "Changing `RADIUS` resizes the ring, band, field and pods together; the jump trigger follows automatically. A new field look: edit gate.gdshader rather than swapping `SHADER`."
+   "hash": "c782651fd908",
+   "role": "The gate's inner radius in metres and the field's shader (CosmosGate re-exports both, so its fly-through test matches the ring you see), and its properties: PROPS (the whole gate - size, tilt, the owner's colour) and PARTS (the ring, the band and field, the pods - each with its own shape, finish and layout).",
+   "change": "Changing `RADIUS` resizes the ring, band, field and pods together; the jump trigger follows automatically. Every property's default must leave the gate as the game makes it (the game passes none); a new one needs a use in `dress` that changes the default gate, or the check tool calls it dead."
   },
   "func build": {
    "hash": "f45489ed2094",
@@ -18,11 +18,25 @@
    "change": "The seed is unused - every gate is the same shape. Add new parts in `dress`, not here."
   },
   "func dress": {
-   "hash": "27c236669676",
-   "role": "Hangs the gate's parts on a node: the grey ring, the glowing band, the field quad and eight pods.",
-   "how": "Two `TorusMesh`es turned to face along z (the outer structure and a thinner emissive band in `accent`), a `QuadMesh` spanning the ring with the gate shader, and boxes spaced every 45 degrees just outside the ring.",
-   "why": "The field faces along the node's z, which is the axis CosmosGate's `crossing` measures, so the visible plane is where the jump happens. The field casts no shadow so it never darkens ships passing through.",
-   "change": "Ring thickness: the `+ 34.0` and the band's `- 3.0 / + 2.0`. Pod count/size: the `8` and `_box(Vector3(40, 40, 60))`. Keep `rings` modest - the ring is visible from far but is still one draw each."
+   "hash": "829e46630b5f",
+   "role": "Hangs the gate's parts on a node: the grey ring, the glowing band, the field quad and the pods, shaped by its properties (params' `props`; none: the game's gate).",
+   "how": "The ring a `TorusMesh` turned to face along z (`_arc` opens, squashes, facets or wobbles it), its metal from the Finish properties; the band one or more thinner emissive tori in `accent`; a `QuadMesh` (or a gridded, diamond, stretched sheet) spanning the ring with the gate shader; pods (`_pod`: a box, a drum or a ball) spaced round just outside the ring, singly or in pairs. Each node is tagged with its part (ring, band#light, band#field, pods#n) and, when properties are given, the joints where they meet go in the root's meta `joints` (each pod's at its foot).",
+   "why": "The field faces along the node's z, which is the axis CosmosGate's `crossing` measures, so the visible plane is where the jump happens. With no properties the branches keep the game's exact transforms, so the game's gate is unchanged.",
+   "change": "Keep the `P.is_empty()` paths as they are: they are the game's gate. Keep `rings` modest - the ring is visible from far but is still one draw each."
+  },
+  "func _arc": {
+   "role": "The ring's mesh: the game's torus as it is, or one reshaped - squashed along the way through, its inner face faceted, its circle wobbled, opened to part of a circle.",
+   "how": "Returns the torus untouched at the defaults; else takes its arrays, moves each point (squash, facets, wobble) and its normal, and for an open ring keeps only the triangles inside the arc - de-indexed, each kept corner its own point, the rest gone.",
+   "why": "Dropping triangles by their index alone would leave the points behind: the mesh would look open but still hold every point, so the change couldn't be seen by anything reading its points.",
+   "change": "A new reshaping goes in the per-point loop; keep the untouched early return for the game's ring.",
+   "hash": "e0d1e3b8e3e7"
+  },
+  "func _pod": {
+   "role": "A pod's mesh by its shape property: the game's box, a drum or a ball, at `size`.",
+   "how": "The game's box (CosmosStation._box) at the size; a 16-sided CylinderMesh as wide as the pod stands out and as tall as it runs along the ring; or a SphereMesh of those two.",
+   "why": "The pods' shape is one of the gate's choices; the box stays the game's.",
+   "change": "`size` is (out from the ring, along it, length): keep that order with `dress`.",
+   "hash": "99245faf425b"
   }
  }
 }

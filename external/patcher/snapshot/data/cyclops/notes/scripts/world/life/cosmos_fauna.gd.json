@@ -6,16 +6,16 @@
  },
  "blocks": {
   "const COUNT_BY_TYPE": {
-   "hash": "ca0b16c6a931",
-   "role": "The fauna's tables: how many invented species a planet type gets, the name syllables, the body plans, every hand-made species with its 2D numbers, which species belong to each world set, and how the 2D tempers map to 3D behaviours.",
-   "change": "`SPECIES` rows are [plan, name, height px, walk, run, temper, hp, bite, c1, c2, pattern, extras]; heights / 55 give metres, speeds / 30 give m/s. Extras override the plan's fields."
+   "hash": "976646f7894f",
+   "role": "Species counts by world type, name syllables, the body plans, the 2D game's species and sets - and what Morpheas lets you change about an animal: PROPS (its plan and size, its coat's and markings' colours, glow, eyes) and PARTS (the kit's: CreatureLook.PARTS).",
+   "change": "A species row's fields are positional ([plan, name, px, walk, run, temper, hp, bite, c1, c2, pattern, extras]). Property defaults must leave the species as it is; keys mustn't clash with CreatureLook.PARTS'."
   },
   "func species": {
-   "hash": "2e7cfde26b70",
-   "role": "One hand-made species as the dictionary CosmosCreature builds from.",
-   "how": "Starts from its plan, lays its extras over it, converts height to a size factor (from leg length plus body height) and speeds to m/s, maps the temper, and sets colours, eye colour (glowing species' eyes take their glow colour), hp and bite; grazers may herd.",
-   "why": "Keeps the 2D game's tuning while turning it into 3D proportions.",
-   "change": "The rng only decides herding here. Caravans also use it (the donkey)."
+   "hash": "d2351aca02dd",
+   "role": "One of the 2D game's species as a CosmosCreature kind: its plan's numbers, its own extras, its size from its 2D height, colours, temper, speeds, health - on another plan if `plan` names one (Morpheas).",
+   "how": "Duplicates the plan, merges the species' extras, works out size and the rest.",
+   "why": "One function turns the table into what the kit and the creature read.",
+   "change": "`plan` defaults to the species' own: the game never passes it."
   },
   "func set_of": {
    "hash": "c21c3c0bf2cf",
@@ -37,6 +37,13 @@
    "how": "Chooses by whether the kind has an `id`.",
    "why": "For the HUD, scans and caravan messages.",
    "change": "New tempers need a word in its little table."
+  },
+  "func shaped": {
+   "role": "(Morpheas) A species as its properties make it: on its plan, its size, colours, markings, glow and eyes as they say, then its parts' own (CreatureLook.prepared).",
+   "how": "species() on the chosen plan, then each property only when moved.",
+   "why": "The Animals entry's own properties are about the species; its parts' are the kit's.",
+   "change": "Same RNG as species(): the herd roll stays the same.",
+   "hash": "69069960c523"
   }
  }
 }

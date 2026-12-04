@@ -11,9 +11,9 @@
    "change": "Lower `DEBOUNCE` for snappier previews at the cost of more wasted builds while typing; `DOCS` must match a section id in data/docs/editor.md."
   },
   "var embedded": {
-   "hash": "02e1d320bb17",
-   "role": "What is open and its knobs: `embedded` (inside the Mod Editor, no frame of its own), the generator list and the current one, its seed, empire, parameters, Debug on, the `dirty` flag (code or model unsaved), and the main panels' objects.",
-   "change": "`adapter` is a dictionary from MorpheasAdapters (id, source, build, params, empires...); change its shape there. `dirty` must cover every unsaved store, or leaving loses work."
+   "hash": "3f546a0c24ab",
+   "role": "What is open and its knobs: `embedded` (inside the Mod Editor, no frame of its own), the generator list and the current one, its seed, empire, parameters, Debug on, the `dirty` flag (code or model unsaved), the main panels' objects - and the asset's properties: the Properties tab, the schema and script of the last compiled build, the property group and the values shared across it (`shared_props`), the Parts tab and shape curves helpers, the turntables, and what the Properties tab is showing now.",
+   "change": "`adapter` is a dictionary from MorpheasAdapters (id, source, build, params, empires...); change its shape there. `dirty` must cover every unsaved store, or leaving loses work. `shared_props` is static on purpose: a ship and its insides share their values across switches. Set `_props_ctx` to \"?\" to make the Properties tab refresh."
   },
   "const DEFAULT_CLOSED": {
    "hash": "ca4a4bc8f8c9",
@@ -101,9 +101,9 @@
    "change": "Only `_keep_clear_of_fps` should resize it."
   },
   "func _build_middle": {
-   "hash": "ebfbeb8aae54",
-   "role": "Builds the panels: assets over tools on the left, viewport over the dock in the middle, code on the right; and the viewport's toolbar (seed, empire, knobs, ground, bones, make editable).",
-   "how": "Makes ECurves (`model.make`), moves its toolbar, browser and side panel into Morpheas's frames, attaches MorpheasView, the inspector, materials and the Tools tabs: Modelling, Inspector, Modifiers (`_modifiers_tab`) and Materials.",
+   "hash": "8b7df0154845",
+   "role": "Builds the panels: assets over tools on the left, viewport over the dock in the middle, code on the right; and the viewport's toolbar (seed, empire, knobs, ground, sockets, bones, make editable).",
+   "how": "Makes ECurves (`model.make`), moves its toolbar, browser and side panel into Morpheas's frames, attaches MorpheasView, the inspector, materials and the Tools tabs: Modelling, Inspector, Modifiers (`_modifiers_tab`), Materials and Properties (MorpheasPropsTab, wired to `_on_prop_changed`); then the Generated tab and the Parts tab (`_make_parts`).",
    "why": "One viewport serves both a generator's build and the ECurve model, so ECurves must be built in place before its parts are borrowed.",
    "change": "Order matters: `box` joins the tree before `model.make`, and `model.ed.mods` exists before `mods_panel.setup`. New Tools tabs need an icon in the tab icon list and a tooltip."
   },
@@ -157,10 +157,10 @@
    "change": "Only valid once ECurves exists (`model.ed`)."
   },
   "func select": {
-   "hash": "7f6fda7febf6",
-   "role": "Opens a generator: its code, its knobs (defaults plus an entry's `set`), its empire, and builds it.",
-   "how": "Cancels a debugged build, resets params and trace, opens the source, refills empires and knobs, syncs breakpoints, opens the generator's scene and requests a build.",
-   "why": "The single entry point for switching assets, so every panel moves together.",
+   "hash": "3853e9a91bae",
+   "role": "Opens a generator: its code, its knobs (defaults plus an entry's `set`, plus property values shared with its group), its empire, and builds it.",
+   "how": "Cancels a debugged build, resets params and trace, finds the property group of its source (AssetProps.group_of - your own assets have none) and puts in the values shared with that group, marks the Properties tab for a refresh, opens the source, refills empires and knobs, syncs breakpoints, opens the generator's scene and requests a build.",
+   "why": "The single entry point for switching assets, so every panel moves together. Sharing values by group means a ship's properties carry over to its insides and back.",
    "change": "Called by the browser, `open_first`, `live_restore`, `open_recipe` and tests. Add per-asset setup here."
   },
   "func _fill_empires": {
@@ -206,11 +206,11 @@
    "change": "Pass 0 for immediate builds (picking an asset), `DEBOUNCE` for typing."
   },
   "func _process": {
-   "hash": "5b8a7a4f4974",
-   "role": "Morpheas's heartbeat: finishes worker tasks, starts due builds, polls the debugger, materials, model and recipe, routes output, refreshes stats.",
-   "how": "Checks each task with `is_task_completed` before waiting (so it never blocks), then hands results on; stats and the Steps panel twice a second.",
+   "hash": "b702c0a1472d",
+   "role": "Morpheas's heartbeat: finishes worker tasks, starts due builds, polls the debugger, the Parts tab, shape curves, Properties tab, materials, model and recipe, routes output, refreshes stats.",
+   "how": "Checks each task with `is_task_completed` before waiting (so it never blocks), then hands results on; makes the parts and curves helpers if a hot reload left them missing and polls them; checks what the Properties tab should show; stats and the Steps panel twice a second.",
    "why": "All background work lands here, a piece a frame, so the editor never freezes.",
-   "change": "New polled work goes here; pace it by time, not frames. `_heal` runs while the recipe, the steps or the modifiers panel is missing; the Cyclops button heals too."
+   "change": "New polled work goes here; pace it by time, not frames. `_heal` runs while the recipe, the steps or the modifiers panel is missing; the Cyclops button, the parts and the curves heal too. `_props_context` runs every frame, so it must stay cheap (it returns early when nothing changed)."
   },
   "func _start_build": {
    "hash": "13e14595af38",
@@ -220,10 +220,10 @@
    "change": "New inputs to a build go into `ctx` (and the adapter's `build` must read them). Don't pass nodes to the worker."
   },
   "func _finish_build": {
-   "hash": "f07fb8a60017",
-   "role": "Takes a finished build: marks errors, keeps the old preview on failure, otherwise updates constants, knobs, recipe state and shows the result.",
-   "how": "Drops stale results (another asset, or code changed since), sets compile errors, records step errors and guides, then `view.show_result` or holds it until the scene is the generator's.",
-   "why": "Stale and failed builds must never replace a good preview.",
+   "hash": "3818b62a6716",
+   "role": "Takes a finished build: marks errors, keeps the old preview on failure, otherwise updates the properties, constants, knobs, recipe state and shows the result.",
+   "how": "Drops stale results (another asset, or code changed since), sets compile errors, reads the asset's properties from the compiled script (AssetProps.of) for the Properties tab, records step errors and guides, then `view.show_result` or holds it until the scene is the generator's.",
+   "why": "Stale and failed builds must never replace a good preview; the properties come from the build's own script so they follow your edits to its PROPS.",
    "change": "Order matters: the stale checks first. A pending trace jump is resolved at the end."
   },
   "func show_held": {
@@ -239,10 +239,10 @@
    "change": "Empty when nothing waits; set only by `_finish_build`."
   },
   "func viewport_input": {
-   "hash": "e8855ec3eb15",
-   "role": "Lets the generator's skeleton joints take viewport input before ECurves does.",
-   "how": "Forwards to `view.view_input`.",
-   "why": "Picking and dragging a bone must win over ECurves' tools.",
+   "hash": "c50268f3bbc7",
+   "role": "Lets a part's open shape curves, then the generator's skeleton joints, take viewport input before ECurves does.",
+   "how": "Offers the event to `curves.view_input` first, then to `view.view_input`.",
+   "why": "Dragging a shape curve's point or a bone must win over ECurves' tools.",
    "change": "ECurves calls it first; return true only when used."
   },
   "func base_to_layer": {
@@ -449,10 +449,10 @@
    "change": "Untracked meshes (a node's own, other files) say so instead."
   },
   "func _on_param_edited": {
-   "hash": "1751f6d348fa",
-   "role": "A knob edited in the inspector: stored, and for your own asset written back into its PARAMS line.",
-   "how": "`MorpheasInspect.rewrite_param` finds the line; `code.rewrite_line` changes it as an edit.",
-   "why": "Your asset's defaults live in code; the inspector edits them there.",
+   "hash": "1adfe5fea3ac",
+   "role": "A knob or property edited: stored, shared with the assets in its group, and for your own asset written back into its PARAMS line.",
+   "how": "`MorpheasInspect.rewrite_param` finds the line; `code.rewrite_line` changes it as an edit. If the key is one of the asset's properties and it has a group, the value goes into `shared_props` too. Then the knobs and the Properties tab refresh and a rebuild is requested.",
+   "why": "Your asset's defaults live in code; the inspector edits them there. Properties are knobs too, so one path keeps them in step.",
    "change": "Built-in generators only change the live value, not their code."
   },
   "func _on_const_edited": {
@@ -694,18 +694,18 @@
    "change": "Cyclops works on any MorpheasCode host."
   },
   "func toggle_cyclops": {
-   "hash": "179e6926edaa",
-   "role": "Turns Cyclops on (code shown, widened, read-only) or off (width restored).",
-   "how": "Saves the split offset in a meta, opens the code panel, then `Cyclops.switch`.",
-   "why": "Cyclops needs room for words and pictures.",
-   "change": "Restore the split only when it was saved."
+   "hash": "04e83055d976",
+   "role": "Cyclops on or off in Morpheas: the code panel shown and widened, the file opened, then Cyclops.switch.",
+   "how": "On: notes whether the code panel was already laid out, focuses and opens it, keeps the split's offset (`cy_split` meta) and widens it at once (`_cyclops_widen`) - or a frame or two on (`_cyclops_room`) when the panel has just been opened; opens the generator's file if none is. Off: the split put back. Then Cyclops.switch.",
+   "why": "Widening in the same frame as Cyclops folds the outline makes the code editor change width once - every change re-wraps all its lines, ~55 ms a big file.",
+   "change": "What's changed here on opening must be put back on closing (`cy_split`)."
   },
   "func _cyclops_room": {
-   "hash": "4371931172d9",
-   "role": "Widens the code panel to about 60% for Cyclops.",
-   "how": "Waits two frames for layout, then moves the split.",
-   "why": "Sizes aren't known until layout runs.",
-   "change": "Change the 0.6 to adjust."
+   "hash": "44200b1cf091",
+   "role": "Widens the code panel for Cyclops once it's laid out (it had just been opened).",
+   "how": "Waits a frame, widens (`_cyclops_widen`), twice - stopping when there's no layout to go by.",
+   "why": "A panel just opened has no true size until layout runs.",
+   "change": "The width itself is `_cyclops_widen`'s."
   },
   "func preview_eye": {
    "hash": "bd9110e53117",
@@ -720,6 +720,76 @@
    "how": "Hashes the three adapter scripts' source; a change reloads and reselects the current asset.",
    "why": "Old entries hold the old code's build functions; builds would run stale code.",
    "change": "Add new adapter files to the list."
+  },
+  "func _make_parts": {
+   "hash": "da05f78e0cd9",
+   "role": "Makes the Parts tab and the shape curves helper.",
+   "how": "A MorpheasParts set up on Morpheas and ECurves with its tab built, and a MorpheasCurves set up on Morpheas.",
+   "why": "Both need ECurves to exist, so they're made after it in `_build_middle` - and from `_process` after a hot reload over an older Morpheas.",
+   "change": "Anything else the parts need at start goes here, so both paths get it."
+  },
+  "func _props_context": {
+   "hash": "87de60289e19",
+   "role": "Decides what the Properties tab shows: the selected part's own properties, a part on its own's values, or the whole asset's properties.",
+   "how": "Looks at ECurves' selection: if every selected node is the same part (all generated, or all one placed-on-its-own node with `asset_ref`), that part's id; anything mixed means the asset. Builds a key from the part, the node and the schema size and returns when it hasn't changed. A part on its own shows its source's part schema with its own params; a generated part shows its schema with the asset's params; otherwise the asset's whole schema.",
+   "why": "Selecting a wing should show wing properties; the key check makes running it every frame cheap.",
+   "change": "Set `_props_ctx` to \"?\" anywhere the tab must refresh. A new kind of selectable part needs a case here."
+  },
+  "func _on_prop_changed": {
+   "hash": "a38220216639",
+   "role": "A property changed in the Properties tab.",
+   "how": "A part on its own gets the value on itself (MorpheasParts.set_prop, which makes it again) and the tab refreshes; otherwise it is a knob of the asset, passed to `_on_param_edited`.",
+   "why": "A part placed on its own carries its own values; generated parts read the asset's.",
+   "change": "Keep the on-its-own check first, or edits to a placed part would change the whole asset."
+  },
+  "func part_edit_mode": {
+   "hash": "9bad6a87beda",
+   "role": "ECurves' hook for a double-click or Tab on a part: a generated part's Edit mode is its shape curves.",
+   "how": "Returns false if there's no curves helper or the part has no `asset_cage`; otherwise selects the part, closes any open curves and opens this part's (MorpheasCurves.open).",
+   "why": "Generated parts aren't ECurve objects; their editable shape is the cage of curves the generator follows.",
+   "change": "Returning false lets ECurves fall back to its own Edit mode."
+  },
+  "func gen_thumbs": {
+   "hash": "d08f53c9f449",
+   "role": "The turntables of the generated assets and their parts, made the first time they're wanted.",
+   "how": "Makes and sets up one MorpheasThumbs on first call and returns it after.",
+   "why": "The Generated and Parts tabs share one builder and one cache; making it lazily costs nothing until a list asks.",
+   "change": "Call this rather than reading `_gen_thumbs` directly."
+  },
+  "func part_editing": {
+   "hash": "041c1f4eb961",
+   "role": "ECurves' hook: whether a part's shape curves are open (that part's Edit mode).",
+   "how": "True when the curves helper exists and is on.",
+   "why": "ECurves' Tab uses it to know which way to toggle.",
+   "change": "Keep in step with `part_edit_close`."
+  },
+  "func part_edit_close": {
+   "hash": "f2af37b51ad4",
+   "role": "ECurves' hook for going back to Object mode: closes a part's open shape curves.",
+   "how": "Returns false when none are open; otherwise closes them and returns true.",
+   "why": "True tells ECurves the switch is handled, so it doesn't leave an Edit mode of its own.",
+   "change": "Anything to do on leaving a part's Edit mode belongs in MorpheasCurves.close."
+  },
+  "func snap_while_moving": {
+   "hash": "6181b496861b",
+   "role": "ECurves' hook during a move: parts snap onto a socket of their kind as they come right up to it.",
+   "how": "Passes the nodes to MorpheasParts.snap_while_moving.",
+   "why": "Seeing the snap while dragging shows where the part will land.",
+   "change": "Called on every mouse move of a transform: keep what it calls cheap."
+  },
+  "func snap_after_move": {
+   "hash": "1e0d9ae0d3cf",
+   "role": "ECurves' hook after a move: parts let go near a socket of their kind snap onto it.",
+   "how": "Passes the nodes to MorpheasParts.snap_after_move.",
+   "why": "The snap becomes part of the same undo step as the move (ECurves reads the transforms after it).",
+   "change": "The reach is MorpheasParts'; change it there."
+  },
+  "func _cyclops_widen": {
+   "role": "Widens the code panel to about 60% of the split for Cyclops.",
+   "how": "Finds the split and the code panel; with a real size (wide enough, shown) moves the split's offset by what's missing, and says whether it could.",
+   "why": "Cyclops's words, picture and your code need the room; false lets the caller try again after layout.",
+   "change": "Change the 0.6 to adjust the share.",
+   "hash": "f0cfafc1b20d"
   }
  }
 }

@@ -16,9 +16,9 @@
    "change": "Set by CosmosPlanet from Settings; tests change it and must put it back to 1.0."
   },
   "const D0": {
-   "hash": "1184499bface",
-   "role": "Reach and the impostor atlas's layout: the distance inside which every plant draws (`D0`), each kind's furthest reach, how far a quadtree patch's plants may reach (`LEVEL_REACH`), the atlas cell size and views, and the float count of a plant record (`REC`).",
-   "change": "Raising the reaches or `D0` costs frame rate; run `fps_test.py 3d`. `REC` must match the record written in `own` and read in `build`/`inherit`; `COLS` must stay `VIEWS + 1`."
+   "hash": "af19cff90aa8",
+   "role": "Reach and the impostor atlas's layout: the distance inside which every plant draws (`D0`), each kind's furthest reach, how far a quadtree patch's plants may reach (`LEVEL_REACH`), the atlas cell size and views, the float count of a plant record (`REC`) - and the chain's properties for Morpheas (PROPS: where each level starts; PARTS: the wood's limbs and twigs, the foliage's leaves, crown and far clumps).",
+   "change": "Raising the reaches or `D0` costs frame rate; run `fps_test.py 3d`. `REC` must match the record written in `own` and read in `build`/`inherit`; `COLS` must stay `VIEWS + 1`. The properties change the meshes only (the shader keeps its own copies of LOD_K and the X_ constants)."
   },
   "func is_stand": {
    "hash": "2575aff462ec",
@@ -70,18 +70,18 @@
    "change": "Nothing to tune here; it follows `LOD_K`."
   },
   "func chain": {
-   "hash": "99ae178ab3a3",
-   "role": "Prepares a species for distance drawing: its level meshes, its low mesh, its size on screen and how far it is seen.",
+   "hash": "055f07a07624",
+   "role": "Prepares a species for distance drawing: its level meshes, its low mesh, its size on screen and how far it is seen (`lp`: the chain's properties - Morpheas's).",
    "how": "Calls `organic` for the levels and `_low` for the lobes-and-trunk mesh, measures the far mesh for `h`, and picks a reach by kind.",
    "why": "Everything later (bands, impostors, placement) reads these keys from the species.",
    "change": "Runs on a worker from CosmosFlora._species: no scene nodes. A new kind needs its reach chosen here."
   },
   "func organic": {
-   "hash": "d19136047d89",
-   "role": "Builds a species' nested level meshes from its most detailed mesh and its part list.",
-   "how": "Takes the near mesh (or the mid one if there is no near), hands it with its parts to `_Tree`, and returns its `levels`.",
+   "hash": "e08604df910a",
+   "role": "Builds a species' nested level meshes from its most detailed mesh, its part list and (tracked) its entities.",
+   "how": "Takes the near mesh (or the mid one if there is no near), hands it with its parts, entities, the chain's properties and the plant's to `_Tree`, and returns its `levels`.",
    "why": "One ranked tree gives levels that agree with each other, so switches are invisible.",
-   "change": "The part data comes from CosmosFlora.M (`parts0`/`parts1`); change part kinds there and in `_Tree._rank`."
+   "change": "The part data comes from CosmosFlora.M (`parts0`/`parts1`: [el, els, ent?]); change part kinds there and in `_Tree._rank`."
   },
   "func part_code": {
    "hash": "8b111ad0c266",
@@ -140,37 +140,37 @@
    "change": "Keep the 0.45 in step with the shader."
   },
   "class _Tree": {
-   "hash": "be68386152fe",
+   "hash": "ce6c0cd6dfdb",
    "role": "One plant's mesh with every part ranked by when it goes, and the levels cut from it.",
-   "how": "Holds its own copy of the arrays, a per-vertex part index (`el`), and per-part `born`, `gone` and `anchor`.",
+   "how": "Holds its own copy of the arrays, a per-vertex part index (`el`) and entity (`ent`, tracked), per-part `born`, `gone` and `anchor`, and the chain's and the plant's properties.",
    "why": "Ranking once and cutting nested levels from it is what makes the levels agree.",
    "change": "Worker-only and throwaway: built in `organic`, dropped after `levels`."
   },
   "_Tree.func _init": {
-   "hash": "641955f2f5a0",
-   "role": "Sets up the tree: copies the mesh, checks the part map, ranks the parts, adds the far crown and writes the part codes.",
-   "how": "Deep-copies the arrays, fills a missing part map with -1 (all body), then runs `_rank`, `_clumps`, `_custom`.",
+   "hash": "9944e7aa99c7",
+   "role": "Sets up the tree: copies the mesh, checks the part map and the entities, ranks the parts, adds the far crown and writes the part codes.",
+   "how": "Deep-copies the arrays, fills a missing part map with -1 (all body), keeps the entities if they match the vertices, then runs `_rank`, `_clumps`, `_custom`.",
    "why": "The species' near mesh is shared, so it must not be changed in place.",
    "change": "Keep the order: `_clumps` adds vertices that `_custom` must cover."
   },
   "_Tree.func _rank": {
-   "hash": "785d35a04fcb",
-   "role": "Decides when each part goes: twigs at random times, each twig's leaf cards just before it, limbs by depth.",
-   "how": "Seeded shuffle of the twigs spread over `X_C0`..`X_C1` by `P_C`; cards a little before their twig; loose cards (a spire's sprays) spread the same way.",
-   "why": "Random but repeatable thinning reads as natural and is the same each visit.",
+   "hash": "942f87228a1d",
+   "role": "Decides when each part goes: twigs in an order, each twig's leaf cards just before it, limbs by depth - moved by the chain's properties.",
+   "how": "Twigs ranked by a seeded shuffle (or another variant, or by height, reach or clump size) and spread over `X_C0`..`X_C1` (x twigs_first / twigs_last) by `P_C` (twig_ranks), the last `twigs_kept` never going, each lingering a little after its cards; cards a little before their twig (card_lead); limbs at `X_B0` / `X_B1` (x their properties, in limb_order, plus limb_linger, spread one by one), the longest `limbs_kept` never going; loose cards (a spire's sprays) spread like the twigs.",
+   "why": "Random but repeatable thinning reads as natural and is the same each visit; at the defaults the draws and the numbers are the old ones exactly.",
    "change": "The seed is the design's hash: a change in the design reshuffles. New part kinds need a case in the match."
   },
   "_Tree.func _clumps": {
-   "hash": "cc3859f6daa3",
-   "role": "Adds the far crown: a lumpy clump where each near leaf clump is, timed to grow in as leaves go and then thin to `LOBES`.",
-   "how": "Sorts clumps by volume, gives the biggest the earliest `born` and the smallest the earliest `gone`, and builds them with CosmosFlora._clump.",
+   "hash": "667a33105d9a",
+   "role": "Adds the far crown: a lumpy clump where each near leaf clump is, timed to grow in as leaves go and then thin to its lobes - moved by the foliage's properties.",
+   "how": "Orders the clumps (by volume, or the smallest, the highest first, or at random), gives the first the earliest `born` (X_G0..X_G1, its window) and the last the earliest `gone` (X_M0..X_M1, its window) - `lobes` never going - and builds them with CosmosFlora._clump (their size, flatness, lift, shade and detail by the far-clump properties; each under its near clump's entity).",
    "why": "Clumps replace thousands of leaf cards at mid range for a fraction of the triangles.",
-   "change": "`LOBES`, `X_G*` and `X_M*` tune it; clumps are built with CosmosFlora's far settings (lod 2)."
+   "change": "`LOBES`, `X_G*` and `X_M*` tune it; clumps are built with CosmosFlora's far settings (lod 2) and the plant's own properties (their lumpiness)."
   },
   "_Tree.func _append": {
-   "hash": "27e59f32cc72",
+   "hash": "9fd6ed68ffd8",
    "role": "Merges a built mesh (the clumps) into the tree's arrays.",
-   "how": "Appends each vertex array, offsets the indices, and extends the part map.",
+   "how": "Appends each vertex array, offsets the indices, and extends the part map (and the entities, tracked).",
    "why": "One set of arrays lets `levels` cut every level from the same vertices.",
    "change": "If CosmosFlora.M gains a vertex array, add its key to `keys`."
   },
@@ -182,23 +182,23 @@
    "change": "Meshes using it need `FMT` when added to an ArrayMesh."
   },
   "_Tree.func levels": {
-   "hash": "05e941f245c7",
+   "hash": "5d1ea83841c5",
    "role": "Cuts the tree into level meshes 0..`LOW`, each holding the parts alive somewhere in its band plus a simplified body.",
-   "how": "Groups triangles by part, keeps the parts whose life overlaps each band, merges levels that come out identical, then compacts and tags each with `_band`.",
+   "how": "Groups triangles by part, keeps the parts whose life overlaps each band (the bands' starts LOD_K, moved by the levels' properties), merges levels that come out identical, then compacts and tags each with `_band` - tracked, each level also gets its vertices' entities.",
    "why": "Each level carries only what can be seen in it, so far levels are cheap; merged levels save draw calls.",
-   "change": "The result is [[arrays, lo, hi]...]; CosmosPlanet and Morpheas read that shape."
+   "change": "The result is [[arrays, lo, hi]...] (+ ents, tracked); CosmosPlanet and Morpheas read that shape."
   },
   "_Tree.func _bodies": {
-   "hash": "fa9218484c65",
+   "hash": "eaa88bbd4a5a",
    "role": "The trunk and big limbs simplified for each level, to the share in `BODY`.",
-   "how": "LodKit's simplifier makes a ladder of reductions; each level takes the one nearest its target count. Small bodies (under 200 triangles) stay whole.",
+   "how": "LodKit's simplifier makes a ladder of reductions; each level takes the one nearest its target count. Small bodies (under body_least - 200 - triangles) stay whole.",
    "why": "The body is never shrunk away, so it must get cheaper another way.",
    "change": "Tune `BODY`; the 24 is how many simplification steps LodKit tries."
   },
   "_Tree.func _compact": {
-   "hash": "1fb083c72e28",
-   "role": "Makes a stand-alone mesh holding only the vertices a level uses.",
-   "how": "Remaps used vertices to new indices and copies each attribute.",
+   "hash": "2627bd71b26f",
+   "role": "Makes a stand-alone mesh holding only the vertices a level uses (remembering which: `keep`).",
+   "how": "Remaps used vertices to new indices and copies each attribute; `keep` lists the original vertices kept (the entities follow them).",
    "why": "Without it every level would carry the full tree's vertex buffers.",
    "change": "Copy any new vertex attribute here too."
   },
@@ -323,6 +323,13 @@
    "how": "`band_x` times the smallest size at the near end and the largest at the far end.",
    "why": "CosmosPlanet sets MultiMesh visibility ranges from it, so no plant is culled early.",
    "change": "Pass the real size range of the buffer, or big trees will vanish too soon."
+  },
+  "_Tree.func k": {
+   "role": "Reads one of the chain's properties, its default when not set.",
+   "how": "`lp.get` as a float.",
+   "why": "With no properties (the game) every one is its default: the constants as they are.",
+   "change": "Ints and types come back as floats: cast them where used.",
+   "hash": "4bfc37692b39"
   }
  }
 }

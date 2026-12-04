@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const COUNT": {
-   "hash": "5210a7230dec",
-   "role": "The field's shape and material: how many rocks, how wide, the shader, the field kinds (iron twice as likely), their stone tones, and ore per metre of radius.",
-   "change": "Raise `COUNT` with care: every rock is a multimesh instance and a loop step in `ray`. A new kind needs a tone and a Mining recipe for it."
+   "hash": "b32f3c909a01",
+   "role": "The field's shape and material: how many rocks, how wide, the shader, the field kinds (iron twice as likely), their stone tones, ore per metre of radius - and an asteroid's properties for Morpheas: PROPS (its shape, pose and mesh) and PARTS (one piece - its body: its surface's noise and its marks).",
+   "change": "Raise `COUNT` with care: every rock is a multimesh instance and a loop step in `ray`. A new kind needs a tone and a Mining recipe for it. A new property: a row (its default the rock as the game makes it) and its use in `_rock_shaped` or `_rock_posed`."
   },
   "var rocks": {
    "hash": "c13d4f413158",
@@ -49,11 +49,11 @@
    "change": "The layers must suit the rock's shader (one surface)."
   },
   "func _rock_mesh": {
-   "hash": "3c382028d4fb",
-   "role": "Makes one lumpy unit rock: a sphere pushed in and out by noise and squashed a little.",
-   "how": "Moves each sphere vertex along its direction by 3D noise, scales it, regenerates normals, optionally applies recipe layers, then commits with levels of detail (LodKit). Returns the mesh, the noise and the scale.",
-   "why": "The noise and scale are kept so `surface_at` and the carved mesh can recompute the exact same surface.",
-   "change": "The noise numbers (frequency 0.9, octaves 3, `* 1.3`, `* 0.45`) are repeated in `surface_at`, `unit_surface` and `_fine_arrays`: change them all together."
+   "hash": "48d24dba16ef",
+   "role": "Makes one lumpy unit rock: a sphere pushed in and out by noise and squashed a little - or, given properties (Morpheas), shaped by them.",
+   "how": "With no properties, moves each sphere vertex along its direction by 3D noise and scales it, as always; with them, `_rock_shaped` does (the sphere's segments and rings, the noise's seed, frequency and octaves from them too). Then regenerates normals, optionally applies recipe layers, and commits with levels of detail (LodKit). Returns the mesh, the noise and the scale.",
+   "why": "The noise and scale are kept so `surface_at` and the carved mesh can recompute the same surface; the game's path is untouched by the properties (the field's rocks are carved by their noise and scale alone).",
+   "change": "The noise numbers (frequency 0.9, octaves 3, `* 1.3`, `* 0.45`) are repeated in `surface_at`, `unit_surface` and `_fine_arrays`: change them together."
   },
   "func _turn": {
    "hash": "58c692c2cd04",
@@ -166,6 +166,20 @@
    "how": "Brings the line into field space and tests it against each rock as a sphere of 85% its radius.",
    "why": "Sphere tests over a few hundred rocks are cheap and good enough for aiming at lumpy rocks.",
    "change": "Returns [rock, distance] or []. A finer hit test would need `surface_at`."
+  },
+  "func _rock_shaped": {
+   "role": "Morpheas's rock: the sphere's points pushed about by its noise and shaped by its body's properties - lacunarity, gain, noise and fractal kind, grain, offset, ridges, billows, asymmetry, grit, terraces, a groove, scrapes, craters, pits and knobs.",
+   "how": "Sets the noise up from the properties (only what's moved), makes its marks from a seeded RNG (craters and pits dug in, knobs out, scrapes along the top), then for each point: samples the noise (grain, strata, offset), turns it ridged or billowy, scales it by roughness and asymmetry, adds grit, steps it into terraces, cuts the groove and the marks, and hands the point to `_rock_posed`.",
+   "why": "At the defaults it is the game's arithmetic exactly (x 1, + 0), so Morpheas's rock with no property moved is the game's rock.",
+   "change": "Marks are smooth bowls (smoothstep): their sizes and depths are the numbers in the marks' list.",
+   "hash": "961656997c73"
+  },
+  "func _rock_posed": {
+   "role": "A rock's point bent, twisted, tapered, pinched, sheared, flattened and turned by the whole rock's properties.",
+   "how": "Works along its length (`u`, -1..1 over its scale's x): tapers and pinches across it, cuts its underside flat, twists about it, bends it up, shears and skews it by height, then rotates the result by spin, tilt and roll - each step skipped at its default.",
+   "why": "Shape and pose are whole-rock properties; doing them after the noise keeps the lumps where they were on the surface.",
+   "change": "Steps run in this order: a new one goes where its effect makes sense (before the pose).",
+   "hash": "126937e5f156"
   }
  }
 }

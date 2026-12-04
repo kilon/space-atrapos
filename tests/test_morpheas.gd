@@ -1435,9 +1435,9 @@ func test_tools_tabs_materials_and_tab_key() -> void:
 	var m := _open(false)
 	await tree.process_frame
 	var tabs := m.find_child("ToolTabs", true, false) as TabContainer
-	check(tabs.get_tab_count() == 4 and tabs.get_child(3) is MorpheasMaterialTab and tabs.get_node_or_null("Modifiers") != null \
+	check(tabs.get_tab_count() == 5 and tabs.get_child(3) is MorpheasMaterialTab and tabs.get_child(4) is MorpheasPropsTab and tabs.get_node_or_null("Modifiers") != null \
 		and tabs.get_node("Modifiers").find_child("Steps", true, false) != null, "Modelling, Inspector, Modifiers (the recipe steps in it) and Materials")
-	for i in 4:
+	for i in 5:
 		check(tabs.get_tab_title(i) == "" and tabs.get_tab_icon(i) != null and tabs.get_tab_tooltip(i) != "", "tab %d: an icon, its name in its tooltip" % i)
 	check(await _built(m), "a generator built")
 	var ed: Control = m.model.ed
@@ -1453,6 +1453,29 @@ func test_tools_tabs_materials_and_tab_key() -> void:
 	check(sh != null and sh.visible and mt._rows.get_child_count() > 0, "its shader's parameters (%d)" % mt._rows.get_child_count())
 	var sec := mt.find_child("Sec_MATERIAL", true, false) as Control
 	check(sec != null and not sec.visible, "the standard editor hidden for a shader's solid")
+	# a colour changed: on the material, the view drawn again at once; Reset: back to the look's value
+	var cps := mt._rows.find_children("*", "ColorPickerButton", true, false)
+	check(not cps.is_empty(), "a colour among its parameters")
+	if not cps.is_empty():
+		var cp: ColorPickerButton = cps[0]
+		var mat: ShaderMaterial = MorpheasMaterialTab._material_of(ed.part)
+		var pname: String = ""
+		for u in mat.shader.get_shader_uniform_list():
+			if int(u["type"]) == TYPE_COLOR:
+				pname = str(u["name"])
+				break
+		var was: Variant = mat.get_shader_parameter(pname)
+		ed.view.sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		cp.color_changed.emit(Color(0.1, 0.9, 0.2))
+		check(mat.get_shader_parameter(pname) == Color(0.1, 0.9, 0.2), "a colour picked: on the material")
+		check(ed.view.sv.render_target_update_mode == SubViewport.UPDATE_ONCE, "... and the view drawn again at once")
+		var rb: Button = cp.get_parent().get_node("Reset")
+		rb.pressed.emit()
+		check(mat.get_shader_parameter(pname) == (was if was != null else mat.get_shader_parameter(pname)), "Reset: the look's colour back")
+		for i in 2:
+			await tree.process_frame
+		var cp2: Array = mt._rows.find_children("*", "ColorPickerButton", true, false)
+		check(not cp2.is_empty() and is_instance_valid(cp2[0]) and (cp2[0] as ColorPickerButton).color.is_equal_approx(was if was is Color else (cp2[0] as ColorPickerButton).color), "... shown in its row")
 	var box: MeshInstance3D = ed.curve_tools.add_curve_primitive("box", Vector3(5, 0, 0))
 	ed.select_part(box)
 	var k := InputEventKey.new()
@@ -1601,7 +1624,8 @@ func test_box_in_insides_selected_alone_and_editable() -> void:
 	check(not hull in ed._outlined_more and ed._outlined != hull, "the hull not outlined")
 	var ct = ed.curve_tools
 	ct.set_meta("occlusion", {})
-	check(ct._occluders().size() == ed.parts().size() - 1, "the see-through hull hides nothing (%d occluders of %d parts)" % [ct._occluders().size(), ed.parts().size()])
+	var solid: Array = ed.parts().filter(func(p): return not (p as Node).has_meta("see_through"))   # (the hull's ghost: one a part of it)
+	check(hull.has_meta("see_through") and ct._occluders().size() == solid.size(), "the see-through hull hides nothing (%d occluders of %d parts, %d solid)" % [ct._occluders().size(), ed.parts().size(), solid.size()])
 	m.queue_free()
 	await tree.process_frame
 

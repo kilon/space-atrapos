@@ -133,7 +133,9 @@ func test_in_morpheas() -> void:
 	await tree.process_frame
 	var btn := m.find_child("CyclopsButton", true, false) as Button
 	check(btn is CyEye and btn.get_index() == btn.get_parent().get_child_count() - 1, "the eye at the header's right end")
+	var outline_was: bool = m.code.get("_outline_box").visible
 	m.toggle_cyclops(true)
+	check(not m.code.get("_outline_box").visible, "the outline folded at once")
 	var cy: Cyclops = m.cyclops()
 	check(await _wait(func(): return cy.lesson != null, 600), "the lesson read")
 	var path := str(m.adapter["source"])
@@ -194,6 +196,20 @@ func test_in_morpheas() -> void:
 	check(c.editable and not m.code.has_meta("cy_locked"), "closed: the file editable again")
 	check(c.find_child("CyclopsOverlay", false, false) == null, "the overlay gone")
 	check(not panel.visible and not m.has_meta("cy_split"), "the panel hidden, the code's width back")
+	# Opened and closed before its lesson is read: closing doesn't wait for it (a big file's takes seconds),
+	# opening again takes the same lesson back, and it's waited for once done.
+	cy._made = []
+	m.toggle_cyclops(true)
+	var t0 := Time.get_ticks_usec()
+	m.toggle_cyclops(false)
+	check(cy._orphans.size() == 1 and cy._task < 0, "closed while reading: the lesson let go (%d)" % cy._orphans.size())
+	check(Time.get_ticks_usec() - t0 < 100000, "closing didn't wait for the lesson (%.0f ms)" % ((Time.get_ticks_usec() - t0) / 1000.0))
+	var task: int = cy._orphans[0][0]
+	m.toggle_cyclops(true)
+	check(cy._task == task and cy._orphans.is_empty(), "opened again: the same lesson taken back")
+	m.toggle_cyclops(false)
+	check(await _wait(func(): return cy._orphans.is_empty(), 900), "the let-go lesson waited for once done")
+	check(m.code.get("_outline_box").visible == outline_was, "the outline as it was")
 	m.free()
 
 

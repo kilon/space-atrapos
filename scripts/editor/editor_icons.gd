@@ -81,7 +81,7 @@ static func knife_cursor() -> Texture2D:
 
 
 ## Every icon's name (warm(): painted ahead, in the background).
-const NAMES := ["ui_industry", "ui_journal", "ui_cargo", "ui_tech", "ui_codex", "ui_guide", "ui_system", "ui_galaxy", "save", "reload", "undo", "redo", "paste", "gui", "back", "forward", "exit", "add", "up", "down", "delete", "play", "stop", "anim", "library", "zoo", "dialogue", "quest", "lore", "chat", "sprites", "characters", "ships", "stations", "planets", "nebulae", "suns", "buildings", "effects", "terrain", "building", "wall", "column", "npc", "prop", "erase", "enemy", "neutral", "asteroid", "tool", "buy", "sell", "sellall", "accept", "turnin", "abandon", "undock", "pledge", "repair", "remove", "apply", "paint", "close", "land", "next", "skip", "restart", "menu", "rating", "ship", "bake", "fit_all", "duplicate", "rename", "key", "keypose", "keydel", "prevkey", "nextkey", "docs", "help", "patch", "mesh", "mod", "select", "node", "rect", "ellipse", "star_tool", "pen", "pencil", "text", "picker", "export", "open", "new", "grid", "eye", "eye_off", "lock", "unlock", "snap", "morpheas", "wrap", "pause", "wire", "ground", "bones", "debug", "knobs", "generated"] + MESH_ICONS
+const NAMES := ["ui_industry", "ui_journal", "ui_cargo", "ui_tech", "ui_codex", "ui_guide", "ui_system", "ui_galaxy", "save", "reload", "undo", "redo", "paste", "gui", "back", "forward", "exit", "add", "up", "down", "delete", "play", "stop", "anim", "library", "zoo", "dialogue", "quest", "lore", "chat", "sprites", "characters", "ships", "stations", "planets", "nebulae", "suns", "buildings", "effects", "terrain", "building", "wall", "column", "npc", "prop", "erase", "enemy", "neutral", "asteroid", "tool", "buy", "sell", "sellall", "accept", "turnin", "abandon", "undock", "pledge", "repair", "remove", "apply", "paint", "close", "land", "next", "skip", "restart", "menu", "rating", "ship", "bake", "fit_all", "duplicate", "rename", "key", "keypose", "keydel", "prevkey", "nextkey", "docs", "help", "patch", "mesh", "mod", "select", "node", "rect", "ellipse", "star_tool", "pen", "pencil", "text", "picker", "export", "open", "new", "grid", "eye", "eye_off", "lock", "unlock", "snap", "morpheas", "wrap", "pause", "wire", "ground", "bones", "debug", "knobs", "generated", "parts"] + MESH_ICONS
 
 
 ## Paints every icon not yet on disk, on worker threads - at start-up, so no
@@ -267,6 +267,9 @@ static func layers_of(name: String) -> Array:
 			layers = [_f([[8, 7], [14, 10], [8, 13], [2, 10]], GOLD), _f([[2, 10], [8, 13], [8, 19], [2, 16]], BLUE), _f([[14, 10], [8, 13], [8, 19], [14, 16]], Color(0.75, 0.42, 0.14)),
 				_l([[2, 10], [8, 13], [14, 10]], 1.0, INK), _l([[8, 13], [8, 19]], 1.0, INK),
 				_f([[15.5, 0.5], [16.6, 3.4], [19.5, 4.5], [16.6, 5.6], [15.5, 8.5], [14.4, 5.6], [11.5, 4.5], [14.4, 3.4]], W)]
+		"parts":   # two blocks meeting at a socket: a plug into its mount, gold where they join
+			layers = [_f([[2, 3], [10, 3], [10, 8], [13, 8], [13, 12], [10, 12], [10, 17], [2, 17]], BLUE), _f([[11, 7], [18, 7], [18, 13], [11, 13]], Color(0.75, 0.42, 0.14)),
+				_l([[10, 8], [13, 8], [13, 12], [10, 12]], 1.0, INK), _c(Vector2(11.5, 10), 1.6, GOLD)]
 		_: return []
 	return layers
 

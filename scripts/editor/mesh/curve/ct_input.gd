@@ -484,13 +484,22 @@ func _parts_to_edit() -> Array:
 
 
 func toggle_edit_mode() -> void:
-	set_edit_mode(not (ec_edit or ed.mode == "edit"))
+	var host: Variant = ed.get("host")
+	var hosted: bool = host != null and is_instance_valid(host) and host.has_method("part_editing") and host.part_editing()   # (Morpheas: a part's shape curves open)
+	set_edit_mode(not (ec_edit or ed.mode == "edit" or hosted))
 
 
 ## Edit mode on (the solids `parts` - none given: what's picked) or off (back to Object mode: the edited
 ## solid picked whole). A mesh object picked: the mesh's own Edit mode (its vertices, edges and faces as
 ## they are - MeshEditor.enter_edit); other plain meshes are made ECurve objects first, in the background.
 func set_edit_mode(on: bool, parts: Array = []) -> void:
+	var host: Variant = ed.get("host")
+	if host != null and is_instance_valid(host) and host.has_method("part_edit_mode"):
+		# (hosted - Morpheas: a generated asset's part's Edit mode is its shape curves; Object mode closes them)
+		if not on and host.part_edit_close():
+			return
+		if on and parts.is_empty() and ed.mode != "edit" and not ec_edit and ed.part != null and is_instance_valid(ed.part) and host.part_edit_mode(ed.part):
+			return
 	if not on and ed.mode == "edit":
 		ed._leave_edit(true)   # (a mesh object's Edit mode: back to Object mode, its edits one step)
 		_sync_mode_ui()

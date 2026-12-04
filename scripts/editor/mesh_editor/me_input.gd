@@ -184,6 +184,8 @@ func _double_click_mode(e: InputEvent) -> bool:
 		return true
 	if p == null:
 		return false
+	if host and host.has_method("part_edit_mode") and host.part_edit_mode(p):
+		return true   # (a generated asset's part: its Edit mode is its shape curves - Morpheas)
 	var li: int = ct.pick(at)
 	if li >= 0 and ct.solid_of_curve(int(ct.curves[li].get("id", -1))) == null:
 		return false   # (a loose edge: its own double-click)
@@ -1094,20 +1096,24 @@ func menu(at: Vector2) -> PopupPanel:
 	box.add_theme_constant_override("separation", 4)
 	_menu.add_child(box)
 	var groups := mesh_menu_groups(mode)
-	# One page, only what fits what's picked: an ECurve object's faces, edges or vertices picked - their
-	# tools; a solid selected - the solid's; nothing - drawing and adding; the view's and history's always.
+	# One page, only what fits the mode and what's picked: Edit mode - the tools for the vertices, edges or
+	# faces picked (a mesh object's or an ECurve object's); Object mode with a solid selected - what's done to
+	# whole solids, mesh objects and ECurve objects alike (no merging, knife or symmetry - Edit mode's);
+	# nothing selected - drawing and adding; a sketch going on - its own; the view's always.
 	var ct = curve_tools
-	var curve_pick: bool = not ct.sel.is_empty() or not ct.picked_points().is_empty() or not ct.picked_patch().is_empty() or ct.picked_solid() != null or not ct.point_items(at).is_empty() or ct.active()
 	var general: Array = groups[groups.size() - 1]
 	var page_groups := []
-	if curve_pick or part == null:
+	if ct.active() or not ct.sel.is_empty():   # (a sketch going on, curves picked: their tools)
 		page_groups = ct.menu_groups(at)
-	else:
+	elif mode == "edit":   # (a mesh object's Edit mode)
 		page_groups = groups.slice(0, groups.size() - 1)
-		for g in ct.menu_groups(at):
-			for it in g:
-				if str(it[1]) in ["Bake solid", "Auto join", "Merge by distance", "Remesh"]:
-					page_groups.append([it])
+	elif ct.ec_edit:   # (an ECurve object's Edit mode)
+		page_groups = ct.menu_groups(at)
+	elif part != null:   # (Object mode, a solid selected)
+		page_groups = groups.slice(0, groups.size() - 1)
+		page_groups.append(ct.object_items())
+	else:   # (Object mode, nothing selected)
+		page_groups = ct.menu_groups(at)
 	page_groups.append(general)
 	var page := VBoxContainer.new()
 	page.add_theme_constant_override("separation", 4)
@@ -1260,8 +1266,8 @@ func mesh_menu_groups(as_mode: String) -> Array:
 	var has := part != null
 	if as_mode == "object":
 		groups.append([
-			["m_tpose", "T-pose" + (" off" if is_tposed() else ""), "Ctrl+T", "A character laid out for editing: arms out, its weapon beside it (saved in its own pose).", toggle_tpose, true],
-			["m_weapons", "Hide weapons" if weapons_shown else "Show weapons", "Ctrl+W", "The model's weapons hidden or shown (still saved).", func(): set_weapons(not weapons_shown), true],
+			["m_tpose", "T-pose" + (" off" if is_tposed() else ""), "Ctrl+T", "A character laid out for editing: arms out, its weapon beside it (saved in its own pose).", toggle_tpose, not _rig().is_empty()],
+			["m_weapons", "Hide weapons" if weapons_shown else "Show weapons", "Ctrl+W", "The model's weapons hidden or shown (still saved).", func(): set_weapons(not weapons_shown), not _rig().is_empty()],
 			["m_move", "Move", "G", "Moves the solid with the mouse (X / Y / Z: along an axis; click keeps, right-click cancels).", func(): begin_transform("G"), has],
 			["m_rotate", "Turn", "R", "Turns the solid with the mouse (X / Y / Z: about an axis).", func(): begin_transform("R"), has],
 			["m_scale", "Scale", "S", "Scales the solid with the mouse (X / Y / Z: along an axis).", func(): begin_transform("S"), has],

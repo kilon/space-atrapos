@@ -540,6 +540,7 @@ static func warm(tree: SceneTree) -> void:
 			if not _scenes.has(id):
 				_scenes[id] = got[0]
 			CosmosModels.keep(id, got[1])
+			await CosmosModels.warm_variants(tree, id, _scenes.get(id), [CosmosNpc.WEAPONS] + CosmosNpc.WEAPON_HIDE.values())
 			continue
 		if DisplayServer.get_name() == "headless":
 			_scenes[id] = load(path)
@@ -560,3 +561,5 @@ static func warm(tree: SceneTree) -> void:
 			st.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 			await tree.process_frame
 		st.release(int(c["slot"]))
+		# (its people's variants - a weapon shown, the others hidden; unarmed - merged now, not in a town)
+		await CosmosModels.warm_variants(tree, id, _scenes.get(id), [CosmosNpc.WEAPONS] + CosmosNpc.WEAPON_HIDE.values())

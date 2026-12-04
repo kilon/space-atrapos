@@ -181,10 +181,10 @@
    "change": "Called from cw_frame.gd. Townsfolk whose town is gone are freed at the end."
   },
   "func _town_people": {
-   "hash": "88920bf1a6cb",
+   "hash": "eab48a6fcb30",
    "role": "A town's people: the field's workers (ore buyer, courier, pilot) and its residents walk out within 400 m, gone past 600.",
-   "how": "Adds any missing field role at its spot, then one resident per tick, up to 9 in a city or 5 in a town, picked from People's residents not already out.",
-   "why": "One a tick spreads the cost of making people over frames.",
+   "how": "Adds the first missing field role at its spot and stops there for this tick; else one resident per tick, up to 9 in a city or 5 in a town, picked from People's residents not already out.",
+   "why": "One person a tick spreads the cost of making and dressing people over frames - the three field workers and a resident in one frame were a long stutter arriving in a city.",
    "change": "Ranges are 400/600, counts 9/5. Field roles come from CosmosSandbox.ROLES and `spots`."
   },
   "func _indoor_light": {

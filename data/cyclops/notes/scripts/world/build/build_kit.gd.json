@@ -21,9 +21,9 @@
    "change": "Order matters: the shader reads these numbers from the vertex colour. Add a slot only together with the shader and CosmosTown's looks."
   },
   "const TIERS": {
-   "hash": "cbf15d718a84",
-   "role": "The game data of the kit: the four material tiers (span = how far a piece reaches unsupported, hp = toughness), the empire styles, the paints, the menu's categories and every piece with its kind, cost units and nature flags.",
-   "change": "A new piece needs an entry here plus a case in `_piece` and `draw_icon`. Flags (`bear`, `post`, `hang`, `mover`, `use`, `light`...) are read by BuildPlan and CosmosStructure, so a new flag needs code there. Never rename ids: saves hold them."
+   "hash": "bbe41d74fa9b",
+   "role": "The game data of the kit: the four material tiers (span = how far a piece reaches unsupported, hp = toughness), the empire styles, the paints, the menu's categories and every piece with its kind, cost units and nature flags. Then the kit's properties (PROPS: finish, placing) and its parts (PARTS: floors, walls, roofs, stairs, supports, furniture - each piece an instance, \"walls#window\"), `_PAINT_SLOTS` and `KIND_OF` (a category's part kind).",
+   "change": "A new piece needs an entry here plus a case in `_piece` and `draw_icon`. Flags (`bear`, `post`, `hang`, `mover`, `use`, `light`...) are read by BuildPlan and CosmosStructure, so a new flag needs code there. Never rename ids: saves hold them. A new property: a row with a default that leaves the pieces as they are, read with the piece's builder `lb.pv`."
   },
   "func info": {
    "hash": "31dabb281c42",
@@ -227,11 +227,11 @@
    "change": "Tune colours here; a new state needs a colour and a CosmosWarm entry."
   },
   "func emit": {
-   "hash": "1ac339b25a13",
+   "hash": "11a6e7164ca0",
    "role": "Turns one piece record into faces in a builder, plus what is solid, what swings, its lights and its uses.",
-   "how": "Builds the piece in its own frame in a fresh Builder (`_piece`), merges it turned and placed with paint and wear, then moves solids, movers, lights and uses into the frame.",
+   "how": "Builds the piece in its own frame in a fresh Builder (`_piece`), merges it turned and placed with paint and wear, then moves solids, movers, lights and uses into the frame. The builder's properties (Morpheas's) go to the piece's builder; after the piece is made, `_reshape` applies its kind's whole-piece properties. Split (the builder `out` split, a part being built), the piece's builder is split too: its own pieces (a frame, a handrail, a ladder) become parts on the piece's part, their runs and joints carried over to `out` where the piece is put.",
    "why": "The single entry point for building anything: CosmosStructure on workers, CosmosTown, previews and Morpheas all call it.",
-   "change": "Pure data, no nodes - keep it so it stays safe on workers. `leaves` false (towns) skips doors' leaves."
+   "change": "Pure data, no nodes - keep it so it stays safe on workers. `leaves` false (towns) skips doors' leaves. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "func merge": {
    "hash": "572fea5d2205",
@@ -255,18 +255,18 @@
    "change": "Restyle a tier here. `band` -1 means no frieze; code checks for it."
   },
   "func _piece": {
-   "hash": "973c2a921c18",
+   "hash": "1af8e0efaf9d",
    "role": "The shapes of every piece: one case per id.",
-   "how": "Each case lays boxes, prisms, lathes and quads into the builder at its storey height `y`, appends solids, and adds movers, lights and uses where the piece has them.",
+   "how": "Each case lays boxes, prisms, lathes and quads into the builder at its storey height `y`, appends solids, and adds movers, lights and uses where the piece has them. Each piece reads its kind's properties through `lb.pv` (the foundations' depth and rim, the floors' thickness and hatch, the walls' openings, the steps, stairs, ramp and ladder, the pillars' style and size, the beams, balustrades, fences, and the furniture's sizes). Split, a wall's opening frames, the stairs' handrails and the spiral's column and handrail are pieces of their own (`_sub`).",
    "why": "One place to see and change how each piece looks and collides; everything is in local metres around the anchor.",
-   "change": "Anchors differ by kind (plate top, edge middle at foot...); keep them. Solids should match what you see or walkers clip."
+   "change": "Anchors differ by kind (plate top, edge middle at foot...); keep them. Solids should match what you see or walkers clip. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "func wall": {
-   "hash": "bbd5ae510566",
+   "hash": "2ea26307d68b",
    "role": "A wall body with its openings, base course, frieze band and cornice.",
-   "how": "Cuts the body around the holes (`holed`), runs bands broken at the openings (`strip`), and adds timber framing or bronze bands by tier.",
+   "how": "Cuts the body around the holes (`holed`), runs bands broken at the openings (`strip`), and adds timber framing or bronze bands by tier. The base course, band and cornice read the walls' properties.",
    "why": "Every wall-like piece (doors, windows, arches, gates) shares it, so they all line up.",
-   "change": "Bands' heights are fractions of `h`. The returned blocks are the solids - keep them."
+   "change": "Bands' heights are fractions of `h`. The returned blocks are the solids - keep them. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "func holed": {
    "hash": "cb3f84b0a82f",
@@ -283,11 +283,11 @@
    "change": "The 2 cm margin keeps bands off the frames."
   },
   "func _frame": {
-   "hash": "a976238671df",
+   "hash": "5797663c5343",
    "role": "An opening's frame: jambs, lintel, window sill, threshold, and Mycenae's relieving triangle.",
-   "how": "Boxes around the hole in the tier's frame slot.",
+   "how": "Boxes around the hole in the tier's frame slot. The jambs' width and the lintel's height read the walls' properties.",
    "why": "Openings read as built, not cut.",
-   "change": "Gate and arch have their own sizes; keep the hole rectangles in `_piece` and this in step."
+   "change": "Gate and arch have their own sizes; keep the hole rectangles in `_piece` and this in step. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "func _rim": {
    "hash": "1c29866a2b7d",
@@ -325,18 +325,18 @@
    "change": "Six sides is enough for a thin rail; raise for close-ups."
   },
   "func _ladder": {
-   "hash": "d7fa9cbd6676",
+   "hash": "274014c715d4",
    "role": "A ladder: two rails and rungs every 30 cm.",
-   "how": "Boxes up to `top`.",
+   "how": "Boxes up to `top`. `wide` and `rungs` scale its width and its rungs' spacing (1 the old ladder).",
    "why": "Shared by the ladder piece and the floor hatch.",
-   "change": "Metal from marble up, else wood."
+   "change": "Metal from marble up, else wood. Keep the defaults 1."
   },
   "func _pillar": {
-   "hash": "9fb359dcb1f3",
+   "hash": "2badb447d0f0",
    "role": "A pillar per tier: timber post, the style's column, a marble column, a bronze shaft.",
-   "how": "Boxes or lathes; stone asks CosmosTown's Builder for the style's column.",
+   "how": "Boxes or lathes; stone asks CosmosTown's Builder for the style's column. `k` scales its radius (the pillar_radius property).",
    "why": "Supports keep their empire's character.",
-   "change": "`_piece` clears the builder's own solids after it and adds one box."
+   "change": "`_piece` clears the builder's own solids after it and adds one box. Keep `k` = 1 the default."
   },
   "func post": {
    "hash": "04a80fb39047",
@@ -346,11 +346,11 @@
    "change": "Its size is `POST`; walls are shortened to leave room for it."
   },
   "func _roof": {
-   "hash": "070015fd9c41",
+   "hash": "4008af5d12c6",
    "role": "Every roof shape: sloped, hip, valley, pyramid and triangle.",
-   "how": "Builds the top as triangles, an underside, the eaves round the outline, then one prism solid whose top is the slope planes.",
+   "how": "Builds the top as triangles, an underside, the eaves round the outline, then one prism solid whose top is the slope planes. Its rise, thickness, lift, eaves' drop, the tip's shift, a ridge beam, a finial, the horns and its three paints read the roofs' properties; the slopes' planes follow the rise.",
    "why": "Walkable, exact roofs from a single solid.",
-   "change": "Mode 1 takes the lowest plane (ridges), 2 the highest (valleys), as CosmosSolids.Prism reads them."
+   "change": "Mode 1 takes the lowest plane (ridges), 2 the highest (valleys), as CosmosSolids.Prism reads them. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "func _h_at": {
    "hash": "19dc176d6b73",
@@ -360,11 +360,11 @@
    "change": "Only works at vertices, not between them."
   },
   "func _hatch": {
-   "hash": "56f63923ca56",
+   "hash": "82caf6c2a6ac",
    "role": "A floor with a hatch, its ladder down, and the lid that swings up.",
-   "how": "Four slab pieces round the hole, a ladder to the floor below, step solids to climb, and a hinged lid as a mover.",
+   "how": "Four slab pieces round the hole, a ladder to the floor below, step solids to climb, and a hinged lid as a mover. Its opening's size, the plate's size and the ladder's rungs read the floors' properties. Split, its ladder is a piece of its own.",
    "why": "Lets you go between storeys inside a building.",
-   "change": "The lid's `walk` lets you stand on it closed."
+   "change": "The lid's `walk` lets you stand on it closed. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "func _door_leaf": {
    "hash": "7331b4d38381",
@@ -388,11 +388,11 @@
    "change": "Size matches the gate's hole in `_piece`."
   },
   "func _fence": {
-   "hash": "f1f03026458a",
+   "hash": "7a8aede882f3",
    "role": "A run of fence for one tier: timber rails, dry stone, marble balusters, bronze railings.",
-   "how": "Boxes along x0..x1 with one solid box.",
+   "how": "Boxes along x0..x1 with one solid box. A stone fence's height and thickness read the supports' properties.",
    "why": "Fence gates call it twice around the gap.",
-   "change": "Skips runs shorter than 10 cm."
+   "change": "Skips runs shorter than 10 cm. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "func _fence_leaf": {
    "hash": "3b0c9350ee23",
@@ -407,6 +407,34 @@
    "how": "Per id, a few polygons and lines in a unit square scaled to the rect.",
    "why": "Icons from code: no image files to keep in step.",
    "change": "A new piece gets a case here, otherwise it shows a plain square."
+  },
+  "func _sized": {
+   "role": "An outline grown about its middle by `k` (the floors' plate size).",
+   "how": "Each point times `k`; at 1 the outline itself.",
+   "why": "Floors and foundations share one way to be sized.",
+   "change": "Returns the same array at 1 so nothing moves.",
+   "hash": "5c220c2f9aa5"
+  },
+  "func _reshape": {
+   "role": "A piece's faces as its kind's properties shape them all over: the walls' height, thickness and length, the roofs' span, the furniture's size, and each kind's paints.",
+   "how": "Scales the vertices about the anchor's height (normals by the inverse transpose) and repaints the faces of some slots to the chosen one.",
+   "why": "Whole-piece changes in one place instead of in every maker.",
+   "change": "Nothing when every one is at its default; only called with properties.",
+   "hash": "6b1e241d3b78"
+  },
+  "func _paint": {
+   "role": "Repaints the faces of slots `from` to slot `to`.",
+   "how": "Rewrites the colours' red channel (the slot) where it matches.",
+   "why": "Paint properties change what a piece is made of, not its shape.",
+   "change": "Slots are CosmosTown's palette.",
+   "hash": "ebdb7dbda28f"
+  },
+  "func _sub": {
+   "role": "(Split) What a piece draws next is a piece of its own - \"walls#window-frame\", \"stairs#stairs-handrail_left\" - joined to the piece at `at`; \"\" goes back to the piece itself.",
+   "how": "Makes the id from the piece's part (`lb.root`), adds the joint the first time and makes it the part being built.",
+   "why": "Every separate object in a piece (a window's frame, the stairs' handrails, a hatch's ladder) can be picked and shaped on its own.",
+   "change": "Not split it does nothing, so the game's pieces don't change. Pair each one with `_sub(lb, \"\")` before drawing the piece's own faces again.",
+   "hash": "6b661c5b0b49"
   }
  }
 }

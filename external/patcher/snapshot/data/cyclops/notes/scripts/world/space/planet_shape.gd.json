@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const PX_TO_M": {
-   "hash": "84a823e2af2a",
-   "role": "Unit conversions from the 2D map: map units to metres (10), and a planet's 2D size to its radius in metres.",
-   "change": "Changing either rescales every orbit, station distance and planet in the game."
+   "hash": "45a6e0c7e5db",
+   "role": "Unit conversions from the 2D map (map units to metres, a 2D size to a radius), then Morpheas's properties for the \"Planet ground\" entry: PROPS (the whole world - its size, another lay of the land) and PARTS (the ground's relief, continents and detail; the sea's water, abysses and colours).",
+   "change": "Changing PX_TO_M or SIZE_TO_R rescales every orbit and planet. A property added to PROPS or PARTS must be done in shaped() (or look_shaped / sea_tuned) and keep its default the ground as setup made it - the check tool (tools/asset_props_check.gd) reports a default that changes the world or a property that does nothing."
   },
   "var radius": {
    "hash": "62b5f0069174",
@@ -321,6 +321,34 @@
    "how": "Tangent-warps the face coordinates and normalises.",
    "why": "The warp evens out patch sizes across a face.",
    "change": "Changing the warp moves every placed plant and patch."
+  },
+  "func shaped": {
+   "role": "Morpheas only: the ground shaped by its properties after setup - its size and relief, its noises' scales and octaves, another seed, its sea's kind and level, its abysses.",
+   "how": "Multiplies or adds each property onto the numbers setup chose (the radius, amp, ridges, the land shapes' strengths, each noise's frequency, octaves, gain and warp), re-seeds every noise for a terrain variant, sets the sea, then finds the abysses again on the ground as it now is and keeps, widens or deepens them.",
+   "why": "The game never calls it, so the height field's hot path (raw_height, height) is untouched: properties only change the numbers it reads. At the defaults every step leaves its number as it was, so the build is the game's ground exactly.",
+   "change": "Keep each step identity at its default (x 1.0, + 0). Anything setup derives from a number changed here must be made again here, as the abysses are.",
+   "hash": "1311e1dbb6f6"
+  },
+  "func look_shaped": {
+   "role": "Morpheas only: the world's look with the sea's colour properties done - the shallows, the deep water and the sky it mirrors.",
+   "how": "Returns the look itself when none is moved; else a copy with water_shallow, water_deep and atmosphere turned in hue and scaled in saturation and lightness.",
+   "why": "The terrain's and the sea's materials read their colours from the look, so tinting a copy tints both without touching the materials' makers.",
+   "change": "Add a colour key here and its properties to PARTS together; the early return keeps the look shared at the defaults.",
+   "hash": "17df439fc871"
+  },
+  "func sea_tuned": {
+   "role": "Morpheas only: a water material's murk and how fast light fades into it, by the sea's properties.",
+   "how": "Scales the material's murk and absorb parameters (their shader defaults where unset), only for a property that's moved.",
+   "why": "These aren't in the look, so they're set on the material the sea was made with.",
+   "change": "Other water_surface.gdshader parameters can be tuned the same way: read the current value, scale it, only when moved.",
+   "hash": "d02524b90a4a"
+  },
+  "func _hsv": {
+   "role": "A colour turned round the colour wheel and scaled in saturation and lightness.",
+   "how": "Through Color.from_hsv, clamped, its alpha kept.",
+   "why": "Every colour property is one of these three moves, so they share one helper.",
+   "change": "Used only by look_shaped.",
+   "hash": "1c8a604de5fa"
   }
  }
 }

@@ -1,7 +1,7 @@
 {
  "file": {
   "role": "Makes your own ship: the 58 m Minoan armoured hauler, as data built with the ships' kit (ShipKit). CosmosShip builds it once on a worker (started at the title by CosmosWarm) and places the shared meshes; ShipRig poses its legs; Morpheas shows it as your ship's entry.",
-  "principles": "- Written in ship space, metres, -z the nose: the envelope tables (`HULL`, `SPINE`) are real sizes, divided by `S` for the kit.\n- Built once a run on a worker (`build` returns arrays only); `meshes` turns them into meshes once and every use shares them.\n- The hull's envelope is also the frame for the rooms inside (CosmosShipInterior) and the door (`DOOR`), so outside and inside must agree.",
+  "principles": "- Written in ship space, metres, -z the nose: the envelope tables (`HULL`, `SPINE`) are real sizes, divided by `S` for the kit.\n- Built once a run on a worker (`build` returns arrays only); `meshes` turns them into meshes once and every use shares them.\n- Its properties (`PROPS`, `PARTS`) shape it in Morpheas; each default is the game's ship exactly, and the game calls `build()` with none.\n- The hull's envelope is also the frame for the rooms inside (CosmosShipInterior, ShipInteriorLook via `fit`) and the door (`DOOR`), so outside and inside must agree.",
   "change": "- Reshape the hull by editing `HULL` / `SPINE` rows; move details by their z (metres) in `build`.\n- Colours are EmpireKit slots (`MAIN`, `ACCENT`, `IRON`...), so the paint scheme comes from the home empire's look.\n- If you move the tail, door, nacelles or legs, check the interior, the engine glow in CosmosShip and landing (`GROUND` = CosmosShip.GEAR).\n- See it in Morpheas (flying / landed) or `tools/ship_sheet.gd -- yours`; tests/test_cosmos.gd and test_ships.gd check it."
  },
  "blocks": {
@@ -16,23 +16,23 @@
    "change": "Leave it to `meshes`; empty it to force a rebuild after changing the design live."
   },
   "const DOOR": {
-   "hash": "cf794a5eaa20",
-   "role": "The tail doorway's size: half width and bottom/top heights - the aft room's door and ramp fit it.",
-   "change": "Change it with the interior's aft room and ramp (CosmosShipInterior) and the boarding box in CosmosShip, which read it too."
+   "hash": "9452caf43a05",
+   "role": "The tail doorway's size, the masts' and pods' tables, and the ship's properties: `PROPS` (the whole ship's - what the rooms inside need of the hull, its paint, its lights) and `PARTS` (each kind of part - hull, armour plates, bridge windows, spine, rigging, nacelles, emblems, fittings, pods - with its own properties and its entities' names).",
+   "change": "Every property's default must leave the ship as the game makes it (x 1, + 0, type 0); keys are unique across the asset and the insides read the Insides ones too. Renaming a key loses what people saved for it; moving a row to another kind is safe (the key stays). Change `DOOR` with the interior's aft room and ramp and CosmosShip's boarding box."
   },
   "func build": {
-   "hash": "0489a1dd24dd",
-   "role": "Builds the whole ship as data on a worker: hull, glass, armour, spine with masts and radar, nacelles, pods, lights, legs - finished by ShipKit into flying, landed and solid forms.",
-   "how": "Converts the envelope rows into the kit's unit sections and skins them with `ShipKit.fuselage`, choosing a colour per spot through the `paint` function (nose faces become glass, bands red and gold). Then it adds details with kit helpers in metres, the legs, and `ShipKit.finish` packs it all.",
-   "why": "Describing the ship as tables plus kit calls keeps it readable and lets the same kit make every other ship. Running on a worker keeps the title and launch smooth.",
-   "change": "The `cuts` list must include every z where `paint` changes colour, or bands come out jagged. Keep it free of nodes (worker thread). `out[\"hull\"]` just repeats \"full\" under the old name (nothing in the current code seems to read it)."
+   "hash": "dfd5071da079",
+   "role": "Builds the whole ship as data on a worker, shaped by its property values: hull, bridge windows, plates, spine and rigging, emblems, fittings, pods, nacelles, legs - in parts when `split` (Morpheas), each separate thing a part of its own.",
+   "how": "Fills every property's default under the given values (`_filled`), works out the shaped hull and doorway (`_fit`), skins the hull through the stretched `paint` function, then each themed helper draws into its own part (`d.use(id)`) and says where it joins (`d.joint`). After `ShipKit.finish` it folds the kit's own part names into the ones it chose (`alias`), cuts what was drawn as one but is several things into parts (`_pieces`), and keeps only its own joints.",
+   "why": "One function serves the game (no values, one mesh) and Morpheas (values, in parts) so the preview is the game's ship. Running on a worker keeps the title and launch smooth.",
+   "change": "The `cuts` list must include every z where `paint` changes colour, or bands come out jagged. Each new entity needs its own part id, a joint and geometry. Keep it free of nodes (worker thread)."
   },
   "func _plates": {
-   "hash": "6607e455eb23",
-   "role": "Lays the raised armour plates over the flanks and shoulders, mostly cream, some red, with gaps.",
-   "how": "Four rows of `ShipKit.plates`, each plate's colour picked by a fixed-seed generator: about a fifth left bare, a few red, none over the roundel.",
-   "why": "Plates with seams and gaps give the worn armoured look; the fixed seed keeps your ship the same every run.",
-   "change": "Change the rows' z ranges and heights (the 0.1-0.44 values are around the hull's ring) or the odds in `pick`. Keep the roundel's gap (z 7) in step with `ShipKit.roundel` in `build`."
+   "hash": "a0f9b85dcecf",
+   "role": "Armour plates over the flanks and shoulders, mostly cream, some red, some missing; none round the flank emblems - each row a part of its own (`plating#belt`...; a side each by `_pieces`).",
+   "how": "A seeded random pick per plate (`plate_pattern`), four rows of `ShipKit.plates` along the stretched hull, each row's start, end, count and rows from its properties, all moved round the hull by `plate_drop`.",
+   "why": "A fixed seed makes the same pattern every time; the pick order must not change or the default pattern shifts.",
+   "change": "Keep the rows' order and the pick's draws; a row with no plates is skipped (its picks too - another pattern for the rest)."
   },
   "func meshes": {
    "hash": "10ee5481bb26",
@@ -49,11 +49,158 @@
    "change": "Follows `HULL` and `DOOR` automatically; if the door stops being at the last section, change the z here."
   },
   "func _tail": {
-   "hash": "c019fd711089",
-   "role": "Dresses the tail doorway: a steel frame, a hazard sill, lit strips each side and a red beacon above.",
-   "how": "Places boxes and a lamp around the `DOOR` rectangle at the hull's last section.",
-   "why": "Marks the way in from outside; the door itself belongs to the interior, so only the frame is here.",
-   "change": "Moves with `DOOR` and `HULL` on its own; adjust the box sizes for a heavier or lighter frame."
+   "hash": "08ea4c3cbd01",
+   "role": "The tail's door frame (the door itself is the inside's), and as parts of their own the lamps up its sides and the red beacon over it.",
+   "how": "Steel lintel, hazard sill and posts round the doorway the shaped hull leaves; each side's lamp switches to its own part (`fittings#door_lamp_R`/`_L`) and back, the beacon to `fittings#tail_beacon`, each jointed on the frame.",
+   "why": "The frame must match the doorway (`f.door`) the insides use.",
+   "change": "Keep the post-then-lamp order per side: the game's triangles stay in the same order."
+  },
+  "func _filled": {
+   "role": "Every property's default with the given values over them: what the build reads.",
+   "how": "Walks `PROPS` and every part's categories in `PARTS`, then merges the values in.",
+   "why": "ShipKit's helpers read `d.p(key)`; filling the defaults means the game's call (no values) and Morpheas's (all values) take the same path.",
+   "change": "Nothing to do when properties are added - it reads the tables.",
+   "hash": "9eb567f2ce4f"
+  },
+  "func fit": {
+   "role": "How the properties shape the hull, without building it: for the insides (ShipInteriorLook.layout).",
+   "how": "Makes an empty Design with the values and asks `_fit`.",
+   "why": "The rooms must follow the hull as it's shaped - one source of truth for both.",
+   "change": "Keep it cheap: no geometry here.",
+   "hash": "f97cf008f107"
+  },
+  "func _fit": {
+   "role": "The hull's sections as shaped and as drawn, the doorway as the transom leaves room for it, the deck's height, the stern's z.",
+   "how": "Turns `HULL` into unit sections, shapes them with `ShipKit._shaped`, and only when something moved works out a doorway from the last section (the sill raised, the door scaled, kept inside the transom).",
+   "why": "At the defaults it returns `DOOR` itself, so the game's ship is unchanged to the last bit.",
+   "change": "The door must stay inside the transom (0.45 m from its sides, 0.4 m under its top).",
+   "hash": "839a852a469e"
+  },
+  "func grown": {
+   "role": "How much the hull has grown at a point along it (half width, top, bottom), compared with as drawn.",
+   "how": "Interpolates both section lists straight between sections, the drawn one at the point's unstretched z.",
+   "why": "What sits on the hull (spine, pods) or in it (rooms) moves by this so nothing floats or sinks.",
+   "change": "Returns zero when nothing moved - keep that, it keeps the defaults exact.",
+   "hash": "6e809d348fd3"
+  },
+  "func _lin": {
+   "role": "One column of a section list at a z, straight between sections.",
+   "how": "Finds the two sections around `zu` and lerps.",
+   "why": "A cheap, exact-at-defaults stand-in for the skin's smooth curve.",
+   "change": "Clamps at the ends.",
+   "hash": "f812442f24a8"
+  },
+  "func _z": {
+   "role": "A z along the ship as the nose and tail stretch it.",
+   "how": "Multiplies by `nose_length` forward of the middle, `tail_length` aft.",
+   "why": "Everything placed by z follows the hull's stretch.",
+   "change": "Multiplying by 1 is exact: defaults unchanged.",
+   "hash": "f84a1fe77d52"
+  },
+  "func _scl": {
+   "role": "A value scaled about a centre.",
+   "how": "Returns the value itself when the factor is 1.",
+   "why": "Skipping the arithmetic at 1 keeps defaults bit-exact.",
+   "change": "Use it for any 'about the middle' scaling.",
+   "hash": "b00000fc832b"
+  },
+  "func _span": {
+   "role": "A stretch widened or narrowed about its middle (a band's width).",
+   "how": "Returns the stretch itself at 1; 0 makes it empty.",
+   "why": "Bands and lines scale about their middles without moving.",
+   "change": "An empty span draws nothing - that's how 0 means none.",
+   "hash": "ba461d5b6a39"
+  },
+  "func _into": {
+   "role": "Sends what a kit helper draws into a chosen part, whatever part name the kit uses inside.",
+   "how": "Switches to the part, notes the meshers there, calls the helper, then renames any mesher the helper made to a key aliased to the part.",
+   "why": "ShipKit's nacelle and roundel pick their own part names; each of these entities must be a part of its own.",
+   "change": "The alias map is folded back in `build` after `ShipKit.finish`.",
+   "hash": "91945baabd95"
+  },
+  "func _cockpit": {
+   "role": "The bridge's window frames (ribs round and along the nose) and a brow - the frame, on the glass - and the lit side windows down the flanks, a row a side.",
+   "how": "Ribs as bands round the glass, strips along it, windows down both flanks (into `cockpit#windows`, split a side each by `_pieces`); counts and spacing from the properties, the defaults' exact lists otherwise. The glass (the hull's painted windows, Morpheas's own surface) is `cockpit#glass`, the frame jointed on it.",
+   "why": "The glass itself is painted by the hull's `paint`; its frames follow the same glass edge (`ge`).",
+   "change": "Rib positions default to the hand-placed list; a moved count spreads them evenly.",
+   "hash": "77f7eb794571"
+  },
+  "func _sz": {
+   "role": "A z on the spine as its length, shift and the hull's stretch place it.",
+   "how": "Scales about the spine's middle, shifts, then stretches.",
+   "why": "The spine and everything on it move together.",
+   "change": "Use it for anything standing on the spine.",
+   "hash": "87648f343b9a"
+  },
+  "func _spine": {
+   "role": "The raised spine on the hull's back (`spine#body`): its fuselage riding the hull as it grows, trim, a red band - and its windows and lamps, a row a side each.",
+   "how": "Builds its sections from `SPINE` with its own width, height, length and shape, lifted by how much the hull's top grew; skins it with the hull's frame properties switched off (only the paint scheme kept); the windows and lamps drawn into their own parts (`spine#windows`, `spine#lamps` - split a side each by `_pieces`).",
+   "why": "The spine is a body of its own: shaped like the hull but not by the hull's frame properties.",
+   "change": "Restore `d.props` after the fuselage - everything after reads the ship's values.",
+   "hash": "ebcff25a84db"
+  },
+  "func _rigging": {
+   "role": "On the spine, each a part of its own: the masts, the equipment housing, the sensor dome, the radar turning, the beacon.",
+   "how": "Each piece switches to its own part and joins `spine#body` where it stands (`on`); masts from the table or spread evenly for another count; sizes and shifts from the properties.",
+   "why": "Each is a separate thing to pick, shape and snap back onto the spine.",
+   "change": "The radar's dish is a moving part (ShipKit.radar); its post stays in the rigging part.",
+   "hash": "71d4516a22f2"
+  },
+  "func _emblems": {
+   "role": "The roundels on the flanks (one part a side) and, if asked, one on its back.",
+   "how": "Draws each side alone with `ShipKit.roundel` (not mirrored) through `_into`; the left side's `t` is set so the kit's side shift lands mirrored.",
+   "why": "Each emblem is its own part (the user's rule).",
+   "change": "Keep both sides' positions mirror images.",
+   "hash": "8b993a12a632"
+  },
+  "func _fittings": {
+   "role": "What's set on the skin, each a part of its own: the flank lamps (a row a side), the quarters' windows, vents, hatches, thrusters, running lights, the belly beacon, and the tail's door frame (with its lamps and beacon: `_tail`).",
+   "how": "Each piece switches to its own part and joins the hull at its place on the skin (`on`); the kit's helpers are called one side at a time (mirror off) so each side is its own part.",
+   "why": "Mirrored kit calls would put both sides in one part.",
+   "change": "Keep the drawing order: the game's mesh is the same triangles in the same order.",
+   "hash": "f40cf1b6770c"
+  },
+  "func _windows": {
+   "role": "A row of lit windows down one flank (the kit's windows, one side).",
+   "how": "The same loop as ShipKit.windows for side 0 (right) or 1 (left).",
+   "why": "ShipKit.windows always draws both sides.",
+   "change": "Keep it in step with ShipKit.windows.",
+   "hash": "d51c55f089e3"
+  },
+  "func _pods": {
+   "role": "The cargo pods under the belly, each its own part, their tops on the belly as it's shaped.",
+   "how": "Default table or an even row by count, scaled, shifted, lowered by how much the belly grew; rails and a bottom plate, the middle one lit.",
+   "why": "Following the belly keeps them attached when the hull is reshaped.",
+   "change": "Offsets are added to the original heights so defaults stay exact.",
+   "hash": "c059b07ce0bc"
+  },
+  "func _engines": {
+   "role": "The four nacelles, each on its pylon from the hull's flank: the pylon, the nacelle, the lit strip along it and (by `_pieces`) its fins, each a part of its own.",
+   "how": "Works out where the kit puts each nacelle as the properties move it, joints the pylon on the hull and the nacelle on the pylon's tip, draws the nacelle (`ShipKit.nacelle` through `_into`), then the pylon and the lamp into their own parts.",
+   "why": "The pylon must reach the nacelle wherever its properties put it, and the nacelle hangs from the pylon so moving one carries the other.",
+   "change": "Keep the placement maths in step with ShipKit.nacelle's.",
+   "hash": "6d1d26578303"
+  },
+  "func _legs": {
+   "role": "The three landing legs, each its own part (folded in flight; ShipRig swings them out).",
+   "how": "Sets the ground under the keel as the hull's keel moved and the stance, spreads and reaches the legs, then `ShipKit.leg` each.",
+   "why": "The ground decides the legs' length; it must follow the keel.",
+   "change": "Landed pose in Morpheas shows them out.",
+   "hash": "a11df3d3f7b8"
+  },
+  "func _pieces": {
+   "role": "Splits parts drawn in one go but made of several things: each row of plates, the bridge's and the spine's windows and the spine's lamps become a part a side (`_R`, `_L`); each nacelle's radiator fins a part each.",
+   "how": "Takes each such part's arrays apart into connected pieces (`_apart`), groups them by which side of x = 0 their middle is, and joins each side as a part with a joint to what it sits on at its middle. For a nacelle, the last pieces it drew (as many as it has fins: 6 plus `extra_fins`) are its fins, each jointed on the cowl's radius at its own angle.",
+   "why": "ShipKit draws both flanks, or a nacelle with its fins, in one call; cutting the result afterwards keeps every triangle exactly as drawn, so splitting doesn't change the ship.",
+   "change": "It relies on ShipKit.nacelle drawing its fins last; if the kit changes that order, pick the fins another way (by place). Runs only when split: the game never pays for it.",
+   "hash": "b4132e3a84d5"
+  },
+  "func _apart": {
+   "role": "Cuts arrays of triangles into their separate pieces: triangles that share a corner (to a millimetre) are one piece.",
+   "how": "A union-find over the triangles keyed by their rounded corners (the first-drawn triangle each set's root), then each set's triangles copied out with their normals, colours and UVs, with its middle and corner count.",
+   "why": "Boxes, plates and fins don't share corners with each other, so the pieces are the things as drawn, in the order drawn.",
+   "change": "Non-indexed arrays only (the Mesher's). It's a worker's cost proportional to the corners: keep it to the parts that need it.",
+   "hash": "064a5c0b1af9"
   }
  }
 }

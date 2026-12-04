@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const SHADER": {
-   "hash": "127755a5e372",
-   "role": "The skin shader, how brightly eyes glow, and `SEEN`: the distance (m) beyond which body parts stop drawing.",
-   "change": "Lower `SEEN` if herds cost too much; the cap's own 220 in `dress` is a separate number - keep them together."
+   "hash": "dc0270a9b668",
+   "role": "The kit's skin shader, the eyes' glow, how far a part is drawn - and what Morpheas lets you change: PROPS (the kit's skin, eyes and stance) and PARTS (the body, neck, head, horns, limbs and tail, each with its own properties in categories; every separate entity an instance - legs#FL, horns#L).",
+   "change": "Each property's default must leave the species as the game builds it; keys are unique across PROPS and PARTS (the Animals entry - CosmosFauna - shares PARTS). tools/asset_props_check.gd checks each changes the goat."
   },
   "var _ball": {
    "hash": "3eb1b4867ed1",
@@ -16,11 +16,11 @@
    "change": "Made by `meshes`; their segment counts set how smooth every animal is, so raise them sparingly."
   },
   "func build": {
-   "hash": "1a912c710af6",
-   "role": "Morpheas's entry point: one species standing, as a node.",
-   "how": "Scales a holder by the species' size, raises the body to hip height (legs, or half the body for legless ones) and calls `dress`.",
-   "why": "Mirrors what CosmosCreature.setup does so Morpheas shows what the game shows.",
-   "change": "If you change how setup scales or raises the body, change it here too. The seed is unused: a species looks the same every time."
+   "hash": "17914b57d908",
+   "role": "Builds a species standing, off the tree - Morpheas's Animals' kit entry. With properties (params.props) the species is prepared with them first, then crouched and leaning as they say.",
+   "how": "A root, a holder scaled to the species' size (pitched by lean), a body node at hip height (lowered by crouch), then dress().",
+   "why": "The kit's entry needs a node with the same parts the game's creatures have, without CosmosCreature's behaviour.",
+   "change": "CosmosCreature does its own setup (its body's height from the same numbers): keep the two in step."
   },
   "func material": {
    "hash": "2577329400ad",
@@ -37,18 +37,95 @@
    "change": "Unit sizes (radius 0.5, height 1 or 2) are assumed by `dress`'s scales - keep them."
   },
   "func dress": {
-   "hash": "9b7e85f55489",
-   "role": "Builds a species' parts under its body node and returns the pivots that move: legs with gait phases, head, tail, wings and tentacles.",
-   "how": "Places the body ball, then adds each feature the species has - leg pairs spread along the body (alternate phases), neck and head with snout, glowing eyes, ears, antlers, shell, cap, wings, tentacles, horns, tail - each a scaled unit mesh via `_part`. Forward is -z.",
-   "why": "Building from the table means one function makes every ordinary species; returning pivots lets CosmosCreature animate without knowing the build.",
-   "change": "Sizes are in the body's units (the root is scaled by size x scale). Keep the returned dictionary's keys - CosmosCreature reads them all. Gait phases are set here: change them to change how legs pair up."
+   "hash": "400b853bac41",
+   "role": "A species' parts into its body node: body, crest, legs on hip pivots, neck and head (snout, eyes, ears, antlers), shell, cap, wings, tentacles, horns, tail - each mesh tagged with its part (meta asset_part: body, neck, head, horns#L, legs#FL...), and in Morpheas their joints (the body's meta asset_joints). Separate pieces are parts of their own: each eye and ear (head#eyeL, head#earR), the crest, shell and cap (body#crest...).",
+   "how": "Unit meshes scaled into place; each property moves, scales or adds only when moved; extras come from _body_extras, _neck, _horns, _head_extras, _tail, _leg_extras. The joints are made in the body's space and carried into the space of the node it's built under. Pieces with no joint of their own get one from _piece_joints.",
+   "why": "CosmosCreature animates the pivots it returns, so everything a property adds hangs from the same nodes and moves with the gait.",
+   "change": "Keep the game's order of nodes; don't set what the gait sets each frame (legs' rotation.x, the head's position.z and rotation.x, the tail's rotation.y, wings' rotation.z)."
   },
   "func _part": {
-   "hash": "bfe3fcefa39f",
-   "role": "Adds one scaled mesh part with the skin, culled far away.",
-   "how": "Makes a MeshInstance3D at `at`, scaled to `size`, with `SEEN` as its draw distance; small parts cast no shadow.",
-   "why": "Every part goes through here, so draw distance and shadows are decided in one place.",
-   "change": "Change the shadow threshold (0.5) or `SEEN` here to tune cost for all animals at once."
+   "hash": "c80ad2282679",
+   "role": "One piece: a unit mesh scaled into place under `parent`, in the skin, drawn within SEEN, tagged with its part.",
+   "how": "A piece of no size (a species without that feature) isn't tagged: it can't be shaped.",
+   "why": "Every piece goes through here, so tagging is one place.",
+   "change": "Small pieces (under 0.5) cast no shadow."
+  },
+  "func prepared": {
+   "role": "A species shaped by a build's property values: a copy with the proportions and features they set (body size, neck, head, snout, tail, legs, stance, crest, shell, cap, antlers, wings, tentacles, ears, horns), its skin and eyes - and the values kept as k[\"look\"] for dress().",
+   "how": "Each property applied only when moved; numbers multiply or add to the species' own, types pick a value.",
+   "why": "CosmosCreature reads the species' numbers too (its gait puts the head back where the neck says, its body at the legs' height): shaping the species keeps the moving animal and its parts in step.",
+   "change": "Things the gait doesn't read go in dress() instead, read with _lk.",
+   "hash": "b238a023c5cf"
+  },
+  "func _lk": {
+   "role": "A property of a prepared species (its default when none is set - the game's species).",
+   "how": "Reads k[\"look\"].",
+   "why": "The game's species have no look: every property is its default and nothing changes.",
+   "change": "Keep each default equal to the one in PROPS/PARTS.",
+   "hash": "8f4ad2316076"
+  },
+  "func _unit": {
+   "role": "A unit mesh with its own number of sides (and rings): the shared one when they're its own, else a copy of its own.",
+   "how": "Duplicates the shared PrimitiveMesh and sets radial_segments (a ball's rings in proportion).",
+   "why": "Shared meshes keep the game cheap; a moved detail needs its own.",
+   "change": "The shared meshes' sides are in the table [[14, 8], [8, 2], [8, 0]] - keep it in step with meshes().",
+   "hash": "2837f77a05ca"
+  },
+  "func _leg_name": {
+   "role": "A leg's instance name: a pair L / R, two pairs front and hind (FL, HR), more numbered from the front (L1, R3).",
+   "how": "From the pair count, the pair's index and the side.",
+   "why": "Each leg is its own part, named so it reads in the Parts tab.",
+   "change": "Names are ids saved with the parts' shape/warp keys: renaming breaks them.",
+   "hash": "54450e859dc6"
+  },
+  "func _body_extras": {
+   "role": "The body's extras: a hump, a belly, a chest, haunches, a ridge of spikes, spines and plates along its back, a mane round its shoulders. Each ridge spike, spine and plate is its own part (body#spine3...), the mane one.",
+   "how": "Balls and cones on the body node, each only when its property moved.",
+   "why": "Features any species can grow, from the body's own properties.",
+   "change": "Tag new pieces \"body\".",
+   "hash": "55e27dbed63d"
+  },
+  "func _neck": {
+   "role": "The neck: a limb (or several pieces) from the body to the head, shaped by its own properties - thickness, flatness, angle, roll, lift, sides and rings - and its folds, dewlap, mane, bulge, collar and spines; its joint at its root. Its spines are each their own part (neck#spine<n>), its mane one.",
+   "how": "One capsule at the game's place and turn, or pieces along the same axis; extras along it.",
+   "why": "The neck's length is the species' own (prepared), so the head is carried with it.",
+   "change": "Its angle doesn't move the head: lean the head with the neck's length, not here.",
+   "hash": "8ea300338d62"
+  },
+  "func _horns": {
+   "role": "The horns, each its own part (horns#L, horns#R, a second pair horns#L2...): count, length, thickness, lean, rake, twist, roots - in pieces curling back - with rings and knobs; each joined to the head at its root.",
+   "how": "The game's single cone per horn at its defaults; otherwise a pivot-less chain of cones, each turned further by the curl.",
+   "why": "Horns read as separate entities and are shaped one by one in the Parts tab.",
+   "change": "A cone is centred on its position: its root is half its length back along its axis.",
+   "hash": "522a8c7b1a6b"
+  },
+  "func _head_extras": {
+   "role": "The head's extras: a nose, a heavy jaw, a beard, a brow, cheeks. The beard and each cheek are parts of their own.",
+   "how": "Balls and a cone on the head node, only when moved.",
+   "why": "They ride the head as it nods with the gait.",
+   "change": "Tag new pieces \"head\".",
+   "hash": "cf03d334caae"
+  },
+  "func _tail": {
+   "role": "The tail: a cone from its root (or pieces drooping in turn), shaped by its own properties, with a tuft, a club, a fin, spikes and a thick root; returns its direction for its joint. Its spikes are each their own part (tail#spike<n>), its fin one.",
+   "how": "The game's cone at its defaults; otherwise the same cone turned, or a chain of cones.",
+   "why": "The tail node swings with the gait; everything hangs from it.",
+   "change": "Don't set the tail node's rotation.y: the gait does.",
+   "hash": "6653607e069d"
+  },
+  "func _leg_extras": {
+   "role": "Each leg's extras: a thigh, a knee, its foot - hooves, paws or claws. A foot is its own part (<leg>foot), each claw too (<leg>claw<n>).",
+   "how": "Balls, a capsule and cones on the leg's pivot (turned with the leg's rake), tagged with the leg's part.",
+   "why": "On the pivot they swing with the leg.",
+   "change": "The foot sits at the limb's end: -leg length - a tenth of the body's height.",
+   "hash": "bab2b910069e"
+  },
+  "func _piece_joints": {
+   "role": "Joins every separate piece that has no joint yet (an eye, an ear, a spine, a plate, a claw...) to the part whose id begins its own (head#eyeL on head, legs#FLclaw1 on legs#FL) where it sits, along its own axis.",
+   "how": "Walks the tagged meshes, finds the longest other id that prefixes the piece's, carries the mesh's transform up to the body's space; the body itself is the root and is skipped.",
+   "why": "Naming a piece after what it grows from is enough to place its socket - no joint written by hand for each.",
+   "change": "Never join the body (or anything) to itself: the parts' ordering then finds no root and nothing is shaped.",
+   "hash": "7ca3ab42fbde"
   }
  }
 }

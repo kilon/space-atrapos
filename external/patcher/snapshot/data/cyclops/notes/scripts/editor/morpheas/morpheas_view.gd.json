@@ -18,9 +18,9 @@
    "change": "The meta names are read by ECurves, MorpheasModel and saved scenes: renaming them breaks old scene files and the keep-your-edits logic."
   },
   "var ed": {
-   "hash": "092f0cb27132",
-   "role": "The view's state: links to ECurves (`ed`, `ev`, `vp`, `cam`), the base collection `root` and its `parts`, the build queue, the ghost and highlight meshes, the motion, bone picking and dragging, and caches of skeletons and carried parts.",
-   "change": "`parts` entries are indexed by `pick` and `highlight`: keep their keys in step with `_add_piece`. Caches (`_skels`, `_carriers`) must be cleared in both `clear` and `_lost`."
+   "hash": "ab6eb84bd71d",
+   "role": "The view's state: links to ECurves (`ed`, `ev`, `vp`, `cam`), the base collection `root` and its `parts`, the build queue, the ghost and highlight meshes, the motion, bone picking and dragging, caches of skeletons and carried parts, the socket markers (`sockets_on`, their mesh, the nodes found with sockets, a timer and a change signature) and the build's parts' sockets and shape-curve cages.",
+   "change": "`parts` entries are indexed by `pick` and `highlight`: keep their keys in step with `_add_piece`. Caches (`_skels`, `_carriers`) must be cleared in both `clear` and `_lost`; `_sock_nodes` refreshes itself every half second and skips freed nodes. `_sockets` and `_cages` are keyed by part id, as AssetParts gives them."
   },
   "func _init": {
    "hash": "02f3fd5bb1e3",
@@ -98,10 +98,10 @@
    "change": "Relies on every generated node carrying `PART_META`."
   },
   "func show_result": {
-   "hash": "e850834155a8",
+   "hash": "56e0100aefda",
    "role": "Shows a finished build: replaces the base's parts with the new ones.",
-   "how": "Clears, stamps the base metas (knobs saved as text for the scene file; `morpheas_built` - whose build it is), adds a node-built asset directly, queues every surface piece for `_process`, adds an interior's lamps, then frames the camera if asked.",
-   "why": "Queuing a mesh a frame keeps the editor smooth however big the asset; the base metas let a saved scene know its generator, and `morpheas_built` tells MorpheasModel when the parts in view are another generator's.",
+   "how": "Clears, stamps the base metas (knobs saved as text for the scene file; `morpheas_built` - whose build it is), keeps the build's sockets and cages, adds a node-built asset directly - giving each of its part meshes its sockets and cage in its own space - queues every surface piece for `_process`, adds an interior's lamps, then frames the camera if asked.",
+   "why": "Queuing a mesh a frame keeps the editor smooth however big the asset; the base metas let a saved scene know its generator, and `morpheas_built` tells MorpheasModel when the parts in view are another generator's. Sockets and cages ride on each part as metas so snapping and shape editing work on the nodes themselves.",
    "change": "Called by Morpheas when the worker's build is ready. New fields in a build result are read here; keep `frame_it` false for rebuilds from knob changes so the camera stays put."
   },
   "func _mark": {
@@ -112,11 +112,11 @@
    "change": "Any node a build adds without going through here or `_add_piece` will survive rebuilds."
   },
   "func _process": {
-   "hash": "b43119b43a74",
-   "role": "The view's per-frame work: adding queued pieces, advancing the motion, syncing carried parts, drawing bones and placing the floor.",
-   "how": "Detects a lost scene, adds one queued mesh, steps the animation, redraws bones, re-places the ground every half second, and asks ECurves for a frame only while something moves.",
+   "hash": "8d4311038712",
+   "role": "The view's per-frame work: adding queued pieces, advancing the motion, syncing carried parts, drawing bones and socket markers, and placing the floor.",
+   "how": "Detects a lost scene, adds one queued mesh, steps the animation, redraws bones, counts down the sockets' timer and redraws them (only when something changed), re-places the ground every half second, and asks ECurves for a frame only while something moves.",
    "why": "ECurves' view draws on request; asking only when needed keeps Talos cheap and the frame rate high.",
-   "change": "Keep it light: no searches here (skeletons are cached). Pace anything periodic by time, as the ground is."
+   "change": "Keep it light: no searches here (skeletons are cached, socket nodes are looked for every half second). Pace anything periodic by time, as the ground is."
   },
   "func _done_showing": {
    "hash": "3142c061f4ca",
@@ -126,10 +126,10 @@
    "change": "Called from `show_result` (nothing queued) or `_process` (last piece)."
   },
   "func _add_piece": {
-   "hash": "0396ed637200",
+   "hash": "76692e00f322",
    "role": "Turns one queued surface piece into a part in the scene.",
-   "how": "Makes the mesh from its arrays, a MeshInstance3D with the surface's material, scale and place, and the metas ECurves and Recipes read; per-instance data gets a one-instance MultiMesh child that draws it; skinned surfaces bind to the build's skeleton. Records it in `parts`.",
-   "why": "Every part is a plain mesh ECurves can select and edit, while plants and rocks still draw with their per-instance shader data.",
+   "how": "Makes the mesh from its arrays, a MeshInstance3D with the surface's material, scale and place, and the metas ECurves and Recipes read; per-instance data gets a one-instance MultiMesh child that draws it; a surface with a `part` id gets it as `asset_part`, with its sockets and shape-curve cage in its own space; skinned surfaces bind to the build's skeleton. Records it in `parts`.",
+   "why": "Every part is a plain mesh ECurves can select and edit, while plants and rocks still draw with their per-instance shader data; the part metas are what the Properties and Parts tabs, snapping and Edit mode's shape curves read.",
    "change": "New surface options from MorpheasAdapters belong here. Keep the `parts` entry keys in step with `pick` and `highlight`."
   },
   "func _unique": {
@@ -353,6 +353,20 @@
    "how": "Centres on the bounds and sets the distance so the radius fits the field of view; shows the grid again.",
    "why": "New builds should appear whole in view.",
    "change": "Change 1.1 for a tighter or looser framing."
+  },
+  "func set_sockets": {
+   "hash": "c1279c91a723",
+   "role": "The viewport toolbar's Sockets switch: shows or hides the socket markers.",
+   "how": "Sets `sockets_on`, clears the signature so the next frame redraws, and asks the view for a frame.",
+   "why": "The markers are drawn only when something changes; forgetting the signature forces that one redraw.",
+   "change": "Anything else that should redraw the markers at once can clear `_sock_sig` the same way."
+  },
+  "func _draw_sockets": {
+   "hash": "218ea47e0983",
+   "role": "Draws the parts' sockets over the model - only the selected part's and the ones it could snap onto - with those ready to snap glowing green, and while moving a line to where it will snap.",
+   "how": "Every half second looks again for nodes carrying `asset_sockets`. Finds the pairs ready to snap (same kind, plug to mount, within MorpheasParts.reach_of) and a blink for them; hashes everything that affects the picture and stops if nothing changed. Otherwise rebuilds one ImmediateMesh: soft glow discs facing the camera for ready sockets, diamonds with a line out along their direction and a tick for up for the others (blue plugs, gold mounts, partners lighter and bigger), and, during a move, a green line from each plug to the spot AssetParts.snap would put it.",
+   "why": "Showing every socket of every part cluttered the view; following the selection shows just what matters for placing the part in hand, and the glow says when letting go will snap. The signature keeps it from rebuilding a mesh every frame.",
+   "change": "Colours and sizes are in the `marks` entries (size `r` from the model's radius). The snap line must use the same reach and rule as MorpheasParts' snapping, or it will promise a snap that doesn't happen. Add to the signature anything new the picture depends on."
   }
  }
 }

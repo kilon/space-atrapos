@@ -11,8 +11,8 @@
    "change": "`READ_WPS` sets Play's pace (see `_duration`); `SNIP_AFTER` trades responsiveness against builds started mid-word. `FS` must stay at 14 or more (the font rule)."
   },
   "var m": {
-   "hash": "9bb3fe4e4223",
-   "role": "The panel's state: the host (`m`, Morpheas or Proteas) and its code editor, the lesson and step `i`, your `edits`, the worker and build/trace bookkeeping, the lit mesh `_hl`, the saved places, and every control built in `_build`.",
+   "hash": "2669f4bdcb7a",
+   "role": "The panel's state: the host (`m`, Morpheas or Proteas) and its code editor, the lesson and step `i`, your `edits`, the worker (its task, file and source hash, and the orphans - lessons still being read that nobody waits for) and build/trace bookkeeping, the lit mesh `_hl`, the saved places, and every control built in `_build`.",
    "change": "`m` is typed Control and read with `get`/`call` so the same class works over both hosts - keep new host calls tolerant of a missing member (Proteas has no `view`). `edits` keys are the file's line numbers as it is."
   },
   "func make": {
@@ -30,18 +30,11 @@
    "change": "The panel's height is remembered as the host's meta `cy_top` (set by `_grip_input`). Restyle the panel here."
   },
   "func switch": {
-   "hash": "2bc3a964375b",
+   "hash": "6a54c67c7563",
    "role": "Turns Cyclops on or off over a host's code - what the host's `toggle_cyclops` calls.",
-   "how": "On: shows the panel, folds the outline away (deferred) and `start`s on the current file. Off: `stop`s, hides it, and reopens the outline if Cyclops had folded it.",
-   "why": "Everything Cyclops changes about the editor is undone here, so closing it leaves the editor exactly as it was.",
+   "how": "On: shows the panel, folds the outline away at once (its state kept in the host's `cy_outline` meta: shown, and whether it was folded by width) and `start`s on the current file. Off: `stop`s, hides it, and puts the outline back exactly as it was.",
+   "why": "Everything Cyclops changes about the editor is undone here, so closing it leaves the editor exactly as it was. The fold is done in the same frame the host widens the code panel: every change to the code editor's width re-wraps all its lines (~55 ms a 1500-line file), so one change instead of two or three - and the width as it was on closing means nothing to re-fit.",
    "change": "Anything new Cyclops changes in the host on opening must be put back in the off branch (the `cy_outline` meta is the model)."
-  },
-  "func _fold_outline": {
-   "hash": "f1437e6ba93c",
-   "role": "Hides the code's outline when Cyclops opens (its chapters do the outline's job).",
-   "how": "Waits 3 frames, then if the outline is visible marks `cy_outline` on the host and toggles it off, turning off its auto-show.",
-   "why": "Opening Cyclops can widen the editor, which may show the outline after the fact; waiting catches that.",
-   "change": "The mark is what `switch` uses to restore it - keep them in step."
   },
   "func _gen_path": {
    "hash": "9e39d5ae37b0",
@@ -86,23 +79,23 @@
    "change": "Called by `switch`; pair anything new here with `stop`."
   },
   "func open_file": {
-   "hash": "8f1f6a8778ea",
+   "hash": "18f5a0d39e98",
    "role": "Reads a file into a lesson on a worker (the file shown changed, or Cyclops started).",
-   "how": "Drops edits made on another file, locks the new file too when Cyclops is on (`_lock_all`), takes the source from the open editor (or disk), and runs CyLesson.make on the WorkerThreadPool into `_made`; `_process` picks it up.",
-   "why": "Reading a big file into steps takes longer than a frame; the worker keeps the editor smooth.",
-   "change": "Always `_wait_task` before starting another task. CyLesson.make must stay thread-safe (no nodes)."
+   "how": "Drops edits made on another file, locks the new file too when Cyclops is on (`_lock_all`), lets go of a lesson still being read (`_let_go`), takes the source from the open editor (or disk); a lesson of that same source already on the way (closed and opened again) is taken back from the orphans, else CyLesson.make runs on the WorkerThreadPool into a new `_made`; `_process` picks it up.",
+   "why": "Reading a big file into steps takes seconds; the worker keeps the editor smooth, and never waiting for one (or reading the same file twice) keeps opening, closing and switching files instant.",
+   "change": "Each task its own output array (an orphan may still write to its own). CyLesson.make must stay thread-safe (no nodes)."
   },
   "func stop": {
-   "hash": "21a0b79d9787",
+   "hash": "7c729daf173c",
    "role": "Turns Cyclops off: saves your place, drops your changes, unlocks the editors and clears the viewport light.",
-   "how": "Hides the tip, waits for tasks, saves, `_drop_edits(true)` (rebuilding the file as it is), unlocks, unlights, and detaches the overlay.",
+   "how": "Hides the tip, lets go of the lesson being read (not waited for), waits for a compile check, saves, `_drop_edits(true)` (rebuilding the file as it is), unlocks, unlights, and detaches the overlay.",
    "why": "Closing must leave no copy building, no locked editor, and no lit mesh behind.",
    "change": "The mirror of `start`; anything new Cyclops holds must be released here."
   },
   "func _exit_tree": {
-   "hash": "64f840c9c437",
+   "hash": "dc1f037b6576",
    "role": "Clean-up when the panel leaves the tree (the editor closed).",
-   "how": "Waits for tasks, removes the light, and frees the overlay if it's detached.",
+   "how": "Waits for tasks - the orphans too -, removes the light, and frees the overlay if it's detached.",
    "why": "A worker task left running, or a detached overlay, would leak or crash at exit.",
    "change": "Keep it to cleanup that is safe to run twice."
   },
@@ -233,9 +226,9 @@
    "change": "Trivial; colours follow the panel's green/red convention."
   },
   "func _process": {
-   "hash": "808ce950e5a1",
+   "hash": "2cbbf47a4a09",
    "role": "The panel's heartbeat: tooltips, picking up the finished lesson, Play's timer, the delayed build of Your code, the delayed save, and polling builds and traces.",
-   "how": "Hooks tooltips once, collects the worker's lesson when done, then (while active) advances timers and polls.",
+   "how": "Hooks tooltips once, waits for the orphan lessons that are done (dropping them), collects the worker's lesson when done, then (while active) advances timers and polls.",
    "why": "Polling keeps every slow job off the main thread with nothing blocking a frame.",
    "change": "Keep per-frame work light: timers are in seconds, not frames, and each poll returns early when idle."
   },
@@ -434,6 +427,13 @@
    "how": "Sums each line's wrap count.",
    "why": "`_tip_spots` needs Your code's true used height.",
    "change": "Trivial; used only by `_tip_spots`."
+  },
+  "func _let_go": {
+   "role": "Lets the lesson being read go on without anyone waiting for it.",
+   "how": "Moves the task, its file, its output array and source hash to `_orphans`; `_process` waits for each once it's done (no wait then), `open_file` can take one back, `_exit_tree` waits for the rest.",
+   "why": "Waiting for a big file's lesson on closing Cyclops froze the editor for seconds.",
+   "change": "Every task must still be waited for once: keep the orphans list the only place a let-go task lives.",
+   "hash": "dee91560bbea"
   }
  }
 }

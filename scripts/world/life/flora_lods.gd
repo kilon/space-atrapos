@@ -79,6 +79,73 @@ const LEAF_SHADE := 0.965      # (the crown's clumps' mean shade in the shader -
 const REC := 15                # floats a plant record: a, b, dir xyz, h, sink, sc, turn, lean xz, squash xyz, reach
 const LOW_SPRAY := 1.6         # (an ellipsoid's radii: this many of its points' spread)
 
+## The chain's properties (AssetProps - Morpheas's Properties tab: chain's `lp`), each at a default that is the
+## chain as the game makes it (the game passes none - and the shader, flora.gdshaderinc, keeps its own copies of
+## these: here they change which parts each level's mesh carries, and when they go): where each level starts, its
+## parts' (PARTS) - how the wood is simplified and when the limbs and twigs go, when the leaves and the crown's
+## clumps go and come.
+const PROPS := [
+	["Levels", [
+		["levels_scale", 1.0, 0.4, 2.5, "Every level starting further off (over 1) or nearer (x its distance over the plant's size)."],
+		["level_1", 1.0, 0.4, 1.5, "Where level 1 starts (the leaves thinning: x its own)."],
+		["level_2", 1.0, 0.4, 1.5, "Where level 2 starts (x its own)."],
+		["level_3", 1.0, 0.4, 1.5, "Where level 3 starts (x its own)."],
+		["level_4", 1.0, 0.4, 1.5, "Where level 4 starts: the far tier (x its own)."],
+		["level_5", 1.0, 0.4, 1.5, "Where level 5 starts (x its own)."],
+		["level_6", 1.0, 0.4, 1.5, "Where level 6 starts (x its own)."],
+		["level_7", 1.0, 0.4, 1.3, "Where level 7 starts: a few lobes on a trunk (x its own)."],
+	]],
+]
+
+## Its parts (AssetParts): the wood (the trunk - "wood#trunk", each stem "wood#trunk<n>" - and each limb, "wood#<n>")
+## and the foliage (each clump of leaves with its twigs, "foliage#<n>"), as CosmosFlora's entities.
+const PARTS := [
+	["wood", "Wood", "Tree wood levels", [
+		["Limbs", [
+			["small_limbs_gone", 1.0, 0.3, 3.0, "How far off the smallest limbs are gone by (x its own)."],
+			["big_limbs_gone", 1.0, 0.3, 2.5, "How far off the next limbs are gone by (x its own)."],
+			["small_limbs_spread", 0.0, 0.0, 6.0, "The smallest limbs going one by one over this much further, not all at once."],
+			["big_limbs_spread", 0.0, 0.0, 6.0, "The next limbs going one by one over this much further, not all at once."],
+			["limb_order", 0, ["the design's own (the smallest first)", "all together", "the biggest first", "never"], "Which limbs go first."],
+			["limbs_kept", 0, 0, 20, "The longest limbs that never go: a far tree's bare bones."],
+			["limb_linger", 0.0, -2.0, 6.0, "Every limb staying this much further off (over 0) or going this much nearer."],
+			["body_least", 200, 20, 300, "The fewest triangles the trunk and the big limbs need before the far levels simplify them."],
+		]],
+		["Twigs", [
+			["twigs_first", 1.0, 0.2, 4.0, "How far off the first twigs and their leaves go (x its own)."],
+			["twigs_last", 1.0, 0.4, 2.0, "How far off the last twigs and their leaves go (x its own)."],
+			["twig_ranks", 2.0, 0.5, 5.0, "How early most twigs go: over 1, most of them soon after the first."],
+			["twig_linger", 1.0, 0.0, 6.0, "How long a twig stays after its leaves have gone (x its own)."],
+			["twig_order", 0, ["the design's own (at random)", "the lowest first", "the outermost first", "the smallest clumps' first"], "Which twigs go first."],
+			["twig_variant", 0, 0, 30, "Another random order for the twigs to go in."],
+			["twigs_kept", 0, 0, 40, "The twigs that never go (the last to go, kept): leaves to the last level."],
+		]],
+	]],
+	["foliage", "Foliage", "Tree foliage levels", [
+		["Leaves", [
+			["card_lead", 1.0, 0.0, 4.0, "How long before its twig each leaf goes (x its own)."],
+			["card_window", 1.0, 0.0, 4.0, "How long a leaf takes to shrink away (x its own): the first twigs' go later with it."],
+		]],
+		["Crown", [
+			["clumps_from", 1.0, 0.4, 1.8, "How far off the crown's clumps start growing in (x its own)."],
+			["clumps_to", 1.0, 0.5, 1.8, "How far off the last of them has grown in (x its own)."],
+			["clump_window", 1.0, 0.0, 2.5, "How long each clump takes to grow in (x its own)."],
+			["shrink_from", 1.0, 0.4, 1.6, "How far off the small clumps start going (x its own)."],
+			["shrink_to", 1.0, 0.5, 1.6, "How far off the last of them has gone (x its own)."],
+			["shrink_window", 1.0, 0.0, 3.0, "How long each small clump takes to go (x its own)."],
+			["lobes", 4, 1, 12, "The clumps that never go: the crown's lobes at the last level."],
+			["clump_order", 0, ["the design's own (the biggest first)", "the smallest first", "highest first", "at random"], "Which clumps grow in first (and go last)."],
+		]],
+		["Far clumps", [
+			["far_clump_size", 1.0, 0.4, 2.0, "How big the crown's clumps are seen from afar (x their own)."],
+			["far_clump_flat", 1.0, 0.4, 2.0, "How tall they are against their width (x their own)."],
+			["far_clump_shade", 0.0, -0.5, 0.5, "Their colour lighter (over 0) or darker (under 0)."],
+			["far_clump_lift", 0.0, -1.0, 1.5, "Them raised (over 0) or lowered, as much of their size."],
+			["far_clump_detail", 0, ["the design's own (coarse)", "fine"], "How finely they're made: a few big facets, or rounder."],
+		]],
+	]],
+]
+
 
 static func is_stand(sp: Dictionary) -> bool:
 	return not (str(sp["kind"]) in ["grass", "flower"])
@@ -125,9 +192,10 @@ static func level_at(x: float) -> int:
 ## (Worker) A species' chain of meshes: sp["lods"] = [[arrays, lo, hi], ...] -
 ## its levels (organic()), its low mesh, its size (m, for the bands) and how far
 ## it's seen.
-static func chain(sp: Dictionary) -> void:
+## `lp`: its properties (AssetProps.values - none: as the game makes it; Morpheas's).
+static func chain(sp: Dictionary, lp := {}) -> void:
 	var far: Array = sp["far"]
-	sp["lods"] = organic(sp)
+	sp["lods"] = organic(sp, lp)
 	sp["low"] = _low(far)
 	var b := _bounds(far)
 	sp["h"] = maxf(b.y, b.x * 1.4)   # (its size on screen: the larger of its height and (most of) its spread)
@@ -138,11 +206,13 @@ static func chain(sp: Dictionary) -> void:
 ## The ranked tree (its near mesh - or its mid one, a plant without - and its parts
 ## from CosmosFlora.M) as nested level meshes, levels 0..LOW: [[arrays, lo, hi], ...]
 ## - each with CUSTOM0 (where each vertex's part grows from, and when it goes:
-## part_code) for the shader to shrink and grow the parts by.
-static func organic(sp: Dictionary) -> Array:
+## part_code) for the shader to shrink and grow the parts by. A species tracking its entities (CosmosFlora's
+## props): each level its vertices' entities too ([arrays, lo, hi, ents] - Morpheas's parts). `lp`: the chain's
+## properties (none: as the game makes it).
+static func organic(sp: Dictionary, lp := {}) -> Array:
 	var base: Array = sp["near"] if sp.has("near") else sp["arrays"]
 	var parts: Array = sp.get("parts0" if sp.has("near") else "parts1", [PackedInt32Array(), []])
-	var t := _Tree.new(base, parts[0], parts[1], hash(str(sp["design"])))
+	var t := _Tree.new(base, parts[0], parts[1], hash(str(sp["design"])), parts[2] if parts.size() > 2 else PackedInt32Array(), lp, sp.get("props", {}))
 	return t.levels()
 
 
@@ -232,10 +302,17 @@ class _Tree:
 	var born := PackedFloat32Array()
 	var anchor := PackedVector3Array()
 	var verts := 0
+	var ent := PackedInt32Array()   # (each vertex's entity - CosmosFlora.M's: empty, not tracked)
+	var lp := {}                    # (the chain's properties: none - as the game makes it)
+	var pp := {}                    # (the plant's: its far clumps')
+	var keep := PackedInt32Array()  # (_compact's last: the vertices it kept)
 
-	func _init(a: Array, e: PackedInt32Array, parts: Array, seed: int) -> void:
+	func _init(a: Array, e: PackedInt32Array, parts: Array, seed: int, en := PackedInt32Array(), lprops := {}, plant := {}) -> void:
 		arr = a.duplicate(true)   # (its own: the species' near mesh as it was)
 		verts = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		lp = lprops
+		pp = plant
+		ent = en.duplicate() if en.size() == verts else PackedInt32Array()
 		el = e.duplicate() if e.size() == verts else PackedInt32Array()
 		if el.is_empty():
 			el.resize(verts)
@@ -244,6 +321,10 @@ class _Tree:
 		_rank(seed)
 		_clumps()
 		_custom()
+
+	## Property `key` of the chain's (its default `d`: not set).
+	func k(key: String, d: float) -> float:
+		return float(lp.get(key, d))
 
 	## When each part goes (and the clumps come): twigs ranked at random, each one's
 	## cards just before it; limbs by size; clumps by size.
@@ -263,31 +344,75 @@ class _Tree:
 			if e["kind"] == "twig":
 				twigs.append(i)
 		var order: Array = []
+		var tw_rng := RandomNumberGenerator.new()
+		tw_rng.seed = seed + int(k("twig_variant", 0.0))
+		var tw_order := int(k("twig_order", 0.0))
 		for i in twigs.size():
-			order.append([rng.randf(), twigs[i]])
+			var key := rng.randf()
+			if int(k("twig_variant", 0.0)) != 0:
+				key = tw_rng.randf()
+			if tw_order > 0:
+				var e: Dictionary = els[twigs[i]]
+				var at: Vector3 = e["at"]
+				var cl := int(e.get("clump", -1))
+				key = at.y if tw_order == 1 else -Vector2(at.x, at.z).length() if tw_order == 2 else ((els[cl]["r"] as Vector3).length() if cl >= 0 else 0.0)
+			order.append([key, twigs[i]])
 		order.sort()
+		var c0 := FloraLods.X_C0 * k("twigs_first", 1.0)
+		var c1 := FloraLods.X_C1 * k("twigs_last", 1.0)
+		var wc := FloraLods.W_C * k("card_window", 1.0)
+		var pc := k("twig_ranks", FloraLods.P_C)
+		var lead := 0.6 * k("card_lead", 1.0)
+		var kept := int(k("twigs_kept", 0.0))
 		for i in order.size():
-			twig_x[order[i][1]] = lerpf(X_C0 + W_C, X_C1, pow((i + 0.5) / order.size(), P_C))
+			twig_x[order[i][1]] = lerpf(c0 + wc, c1, pow((i + 0.5) / order.size(), pc)) if i < order.size() - kept else 999.0
 		var loose: Array = []   # (cards on no twig: a spire's sprays)
 		for i in els.size():
 			var e: Dictionary = els[i]
 			match str(e["kind"]):
 				"twig":
-					gone[i] = float(twig_x[i]) + 0.3
+					gone[i] = minf(float(twig_x[i]) + 0.3 * k("twig_linger", 1.0), 999.0)
 				"card":
 					var tw: int = e.get("twig", -1)
 					if tw >= 0 and twig_x.has(tw):
-						gone[i] = float(twig_x[tw]) - rng.randf() * 0.6
+						gone[i] = float(twig_x[tw]) - rng.randf() * lead
 					else:
 						loose.append(i)
 				"branch":
-					gone[i] = X_B0 if int(e.get("depth", 1)) <= 0 else X_B1
+					var small := int(e.get("depth", 1)) <= 0
+					var lo_x := FloraLods.X_B0 * k("small_limbs_gone", 1.0)
+					var hi_x := FloraLods.X_B1 * k("big_limbs_gone", 1.0)
+					match int(k("limb_order", 0.0)):
+						1:
+							lo_x = hi_x
+						2:
+							var t := lo_x
+							lo_x = hi_x
+							hi_x = t
+						3:
+							lo_x = 999.0
+							hi_x = 999.0
+					gone[i] = lo_x if small else hi_x
+					if gone[i] < 999.0:
+						gone[i] = maxf(gone[i] + k("limb_linger", 0.0), 0.0)
+					var spread := k("small_limbs_spread" if small else "big_limbs_spread", 0.0)
+					if spread > 0.0 and gone[i] < 999.0:
+						gone[i] += spread * float(hash(i) % 1000) / 1000.0
+		var lk := int(k("limbs_kept", 0.0))
+		if lk > 0:   # (the longest limbs kept)
+			var limbs: Array = []
+			for i in els.size():
+				if str(els[i]["kind"]) == "branch":
+					limbs.append([-float(els[i].get("len", 0.0)), i])
+			limbs.sort()
+			for j in mini(lk, limbs.size()):
+				gone[limbs[j][1]] = 999.0
 		var lo: Array = []
 		for i in loose:
 			lo.append([rng.randf(), i])
 		lo.sort()
-		for k in lo.size():
-			gone[lo[k][1]] = lerpf(X_C0 + W_C, X_C1, pow((k + 0.5) / lo.size(), P_C))
+		for j in lo.size():
+			gone[lo[j][1]] = lerpf(c0 + wc, c1, pow((j + 0.5) / lo.size(), pc))
 
 	## The far crown: a lumpy clump where each near clump is (its leaves' cloud),
 	## grown from its centre - the biggest first - then gone, the smallest first,
@@ -297,36 +422,69 @@ class _Tree:
 		for i in els.size():
 			if els[i]["kind"] == "clump":
 				var r: Vector3 = els[i]["r"]
-				cl.append([-(r.x * r.y * r.z), i])
+				var order := int(k("clump_order", 0.0))
+				var key := -(r.x * r.y * r.z)
+				if order == 1:
+					key = -key
+				elif order == 2:
+					key = -(els[i]["at"] as Vector3).y
+				elif order == 3:
+					key = float(hash(i) % 1000)
+				cl.append([key, i])
 		if cl.is_empty():
 			return
 		cl.sort()
 		var n := cl.size()
 		var m := CosmosFlora.M.new()
 		m.lod = 2
-		m.far = true
-		for k in n:
-			var i: int = cl[k][1]
+		m.far = int(k("far_clump_detail", 0.0)) == 0
+		m.p = pp
+		m.track = not ent.is_empty()
+		var g0 := FloraLods.X_G0 * k("clumps_from", 1.0)
+		var g1 := FloraLods.X_G1 * k("clumps_to", 1.0)
+		var wg := FloraLods.W_G * k("clump_window", 1.0)
+		var m0 := FloraLods.X_M0 * k("shrink_from", 1.0)
+		var m1 := FloraLods.X_M1 * k("shrink_to", 1.0)
+		var wm := FloraLods.W_M * k("shrink_window", 1.0)
+		var lobes := int(k("lobes", float(FloraLods.LOBES)))
+		var fs := k("far_clump_size", 1.0)
+		var ff := k("far_clump_flat", 1.0)
+		var fsh := k("far_clump_shade", 0.0)
+		var fl := k("far_clump_lift", 0.0)
+		for j in n:
+			var i: int = cl[j][1]
 			var e: Dictionary = els[i]
-			born[i] = lerpf(X_G0, X_G1 - W_G, float(k) / maxf(n - 1, 1))
-			gone[i] = 999.0 if k < LOBES else lerpf(X_M1, X_M0 + W_M, float(k - LOBES) / maxf(n - LOBES - 1, 1))
+			born[i] = lerpf(g0, g1 - wg, float(j) / maxf(n - 1, 1))
+			gone[i] = 999.0 if j < lobes else lerpf(m1, m0 + wm, float(j - lobes) / maxf(n - lobes - 1, 1))
 			m.cur = i
-			CosmosFlora._clump(m, int(e["seed"]), e["at"], e["r"], e["col"], e["cc"], e["cr"], 0, float(e["fleck"]), e["fleck_col"])
+			m.cur_ent = int(e.get("ent", -1))
+			var r: Vector3 = e["r"]
+			var at: Vector3 = e["at"]
+			var col: Color = e["col"]
+			if fs != 1.0 or ff != 1.0:
+				r = r * Vector3(fs, fs * ff, fs)
+			if fl != 0.0:
+				at.y += fl * r.y
+			if fsh != 0.0:
+				col = col.lightened(fsh) if fsh > 0.0 else col.darkened(-fsh)
+			CosmosFlora._clump(m, int(e["seed"]), at, r, col, e["cc"], e["cr"], 0, float(e["fleck"]), e["fleck_col"])
 		_append(m)
 
 	func _append(m) -> void:
 		var base := verts
 		var keys := [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]
 		var src := m.arrays() as Array
-		for k in keys:
-			var a = arr[k]
-			a.append_array(src[k])
-			arr[k] = a
+		for kk in keys:
+			var a = arr[kk]
+			a.append_array(src[kk])
+			arr[kk] = a
 		var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 		for i in (src[Mesh.ARRAY_INDEX] as PackedInt32Array):
 			ix.append(base + i)
 		arr[Mesh.ARRAY_INDEX] = ix
 		el.append_array(m.el)
+		if not ent.is_empty():
+			ent.append_array(m.ent)
 		verts = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 
 	func _custom() -> void:
@@ -360,37 +518,48 @@ class _Tree:
 		var bodies := _bodies(body)
 		var out: Array = []
 		var last_key := ""
-		for k in FloraLods.LOW + 1:
-			var a: float = FloraLods.LOD_K[k]
-			var b: float = FloraLods.LOD_K[k + 1]
-			var li := PackedInt32Array(bodies[k])
+		var lk: Array = FloraLods.LOD_K
+		if not lp.is_empty():
+			lk = lk.duplicate()
+			for j in range(1, lk.size()):
+				lk[j] = float(lk[j]) * k("levels_scale", 1.0) * k("level_%d" % j, 1.0)
+		for j in FloraLods.LOW + 1:
+			var a: float = lk[j]
+			var b: float = lk[j + 1]
+			var li := PackedInt32Array(bodies[j])
 			for p in tris_of:
 				if gone[p] > a and born[p] < b:
 					li.append_array(tris_of[p])
 			var key := str(li.size()) + ":" + str(hash(li))
 			if key == last_key:   # (the same as the level before: that one covers this band too)
-				out[out.size() - 1][2] = k
+				out[out.size() - 1][2] = j
 				continue
 			last_key = key
-			out.append([li, k, k])
+			out.append([li, j, j])
 		for o: Array in out:
 			o[0] = FloraLods._band(_compact(o[0]), o[1], o[2])
+			if not ent.is_empty():   # (its vertices' entities: Morpheas's parts)
+				var oe := PackedInt32Array()
+				oe.resize(keep.size())
+				for v in keep.size():
+					oe[v] = ent[keep[v]]
+				o.append(oe)
 		return out
 
 	## The body at each level's BODY share: [indices per level].
 	func _bodies(body: PackedInt32Array) -> Array:
 		var out: Array = []
 		var n := body.size() / 3
-		if n < 200:
-			for k in FloraLods.LOW + 1:
+		if n < int(k("body_least", 200.0)):
+			for j in FloraLods.LOW + 1:
 				out.append(body)
 			return out
 		var ba := arr.duplicate()
 		ba[Mesh.ARRAY_INDEX] = body
 		var tg := LodKit._Targeted.new(ba, false)
 		var lv := tg.levels(n, 24)
-		for k in FloraLods.LOW + 1:
-			var want := n * float(FloraLods.BODY[k])
+		for j in FloraLods.LOW + 1:
+			var want := n * float(FloraLods.BODY[j])
 			if want >= n * 0.98 or lv.is_empty():
 				out.append(body)
 				continue
@@ -406,7 +575,7 @@ class _Tree:
 		var remap := PackedInt32Array()
 		remap.resize(verts)
 		remap.fill(-1)
-		var keep := PackedInt32Array()
+		keep = PackedInt32Array()
 		var ni := PackedInt32Array()
 		ni.resize(li.size())
 		for i in li.size():

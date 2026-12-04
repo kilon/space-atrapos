@@ -44,11 +44,11 @@
    "change": "Group headers aren't listed (the default uniform list)."
   },
   "func _row": {
-   "hash": "e810d650d510",
-   "role": "One parameter's row: its name and a control that sets it live.",
-   "how": "Reads the current value (or the shader default); colour picker, spin box (range from the hint), tick box or one spin box per vector axis; other types (textures) a read-only label. Tooltips spread to every sub-control.",
-   "why": "Live edits on the material show at once in the viewport.",
-   "change": "Always returns a row (the comment's \"null\" case doesn't happen). Integers and vectors are converted back to the uniform's type before setting."
+   "hash": "65a42e482eaa",
+   "role": "One parameter's row: its name, a control that sets it live, and Reset.",
+   "how": "Reads the current value (or the shader default) and records it on the material (meta morpheas_orig) the first time - the look's value; colour picker, spin box (range from the hint), tick box or one spin box per vector axis; other types (textures) a read-only label. Every change also asks the view to draw (it draws on request). Reset puts the recorded value back and has the rows built again to show it. Tooltips spread to every sub-control.",
+   "why": "Live edits on the material show at once in the viewport - before, the view kept the old colour until something else made it draw. The look's own value is what Reset means: the shader's default is often just white or zero.",
+   "change": "Always returns a row. Integers and vectors are converted back to the uniform's type before setting. The recorded values live on the material, so they outlast the rows."
   }
  }
 }

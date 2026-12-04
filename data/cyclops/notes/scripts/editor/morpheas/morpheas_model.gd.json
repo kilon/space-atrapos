@@ -61,9 +61,9 @@
    "change": "Sizes are 28 px buttons, 64 px fields - keep text at 14 px or more (the font rule)."
   },
   "const NOT_TYPES": {
-   "hash": "bf3d8cd7a632",
-   "role": "Rules for the Generated tab: which knobs aren't a type (`NOT_TYPES`), values not listed (`NOT_ENTRIES`), each generator's insides (`INSIDES`), generators not listed (`NOT_GENERATED`), and interiors shown from inside (`INTERIORS`).",
-   "change": "A new generator with an interior: add it to `INSIDES` ([interior generator, knob its value goes to]) and the interior to `NOT_GENERATED` and `INTERIORS`."
+   "hash": "01941ac61e63",
+   "role": "Rules for the Generated tab: which knobs aren't a type (`NOT_TYPES`) and the values of a type knob not listed (`NOT_ENTRIES`).",
+   "change": "A knob that only poses or shows an asset (not another one) goes in NOT_TYPES; a value that's a stand-in for others in NOT_ENTRIES."
   },
   "func whose": {
    "hash": "a69b00aed4fe",
@@ -101,9 +101,9 @@
    "change": "Put the type knob first among list knobs in an adapter, or add the other to `NOT_TYPES`."
   },
   "func entries": {
-   "hash": "8c6d6ba20514",
+   "hash": "0734b53673c2",
    "role": "Everything the Generated tab lists: one entry per generator, type value and empire, each followed by its insides.",
-   "how": "Loops adapters (minus `NOT_GENERATED`), their type values and their empires, building {id, set, emp, label, cat, about, inside, source}.",
+   "how": "Loops adapters (minus `NOT_GENERATED`), their type values (those _entry keeps) and their empires, building {id, set, emp, label, cat, about, inside, source}.",
    "why": "Double-clicking an entry calls `Morpheas.select` with its id, knob settings and empire - this is the browser's whole data.",
    "change": "New generators appear automatically once in the adapters. Morpheas and tests read these keys - keep them."
   },
@@ -122,18 +122,18 @@
    "change": "Only words; the tab itself is ECurves'."
   },
   "func list_view": {
-   "hash": "9e14c66f6a72",
+   "hash": "259115cf3cf4",
    "role": "Switches the Generated list between icons and details, as the Static list is.",
-   "how": "Sets the ItemList's icon mode, sizes and line count, then refills.",
-   "why": "Both tabs follow ECurves' one view setting.",
+   "how": "Sets the ItemList's icon mode, sizes and line count (icons: 72 px turntables in 128 px columns, three lines of text), then refills.",
+   "why": "Both tabs follow ECurves' one view setting; the icons are as big as the Static tab's so the turntables read.",
    "change": "Icon sizes and column width here; `_wrapped` matches the 128 px column."
   },
   "func fill_gens": {
-   "hash": "bb5e130a67d7",
-   "role": "Fills the Generated list for the current empire, category and search words.",
-   "how": "Filters `entries`, updates the category counts, adds each match with an icon, tooltip and colour (green yours, blue an inside), and selects the one shown now.",
-   "why": "Called on every filter change and when the view changes.",
-   "change": "Search matches label, category and source file; add fields to `hay` to search more."
+   "hash": "aa1217fc761b",
+   "role": "Fills the Generated list for the current empire, category and search words, each entry with its turntable.",
+   "how": "Filters `entries`, updates the category counts, hooks the list to Morpheas's turntables once (MorpheasThumbs.attach) and clears their queue, then adds each match with an icon, tooltip and colour (green yours, blue an inside), asks for its turntable - built in the background as the entry builds it - and selects the one shown now.",
+   "why": "Called on every filter change and when the view changes; clearing the queue first means only the entries now listed get built.",
+   "change": "Search matches label, category and source file; add fields to `hay` to search more. Turntables are cached by `gen_key`."
   },
   "func _wrapped": {
    "hash": "61a641a4111d",
@@ -283,11 +283,11 @@
    "change": "The \"Add the generator\" button calls it."
   },
   "func before_rebuild": {
-   "hash": "031da0f75f90",
-   "role": "Prepares for a new build: updates the base info and records your edits to the base.",
-   "how": "`info_now` then `record_layer`.",
-   "why": "So the coming rebuild can put your changes back.",
-   "change": "Called by Morpheas before replacing the base."
+   "hash": "2d7195e9c9ae",
+   "role": "Prepares for a new build: updates the base info, records your edits to the base, and remembers which of the generator's parts are picked.",
+   "how": "`info_now`, then `record_layer`, then each selected base part's path and \"asset_part\" id into `_was_picked`.",
+   "why": "The coming rebuild replaces every generated part's node: your changes and your selection would be lost without a record.",
+   "change": "Called by Morpheas before replacing the base. Anything else that should survive a rebuild is recorded here and put back in `after_rebuild`."
   },
   "func record_layer": {
    "hash": "e5c37866459f",
@@ -311,10 +311,10 @@
    "change": "Called by MorpheasRecipe when saving. A new record kind's paths go in the list."
   },
   "func after_rebuild": {
-   "hash": "eba8a7da576e",
-   "role": "Puts your changes back on a fresh build: hidden and taken parts hidden, moves reapplied, materials restored, modifier stacks on the parts they were on.",
-   "how": "Links curves, notes each part's generator transform and material, matches recorded paths to the new parts (`Recipes.match_paths`), applies the edits - a stack set as the part's meta, MeshMods works it out on the new mesh - and lists unmatched records in `recipe.unmatched` (kept for a later build).",
-   "why": "The base can change under you (reroll, code edit); matching by key keeps your edits on the right parts, and a stack on a generated part stays live.",
+   "hash": "97ab2d2d7b85",
+   "role": "Puts your changes back on a fresh build: hidden and taken parts hidden, moves reapplied, materials restored, modifier stacks on the parts they were on, and the parts you had picked picked again.",
+   "how": "Links curves, notes each part's generator transform and material, matches recorded paths to the new parts (`Recipes.match_paths`), applies the edits - a stack set as the part's meta, MeshMods works it out on the new mesh - lists unmatched records in `recipe.unmatched` (kept for a later build), refills the Parts list and calls `_pick_again`.",
+   "why": "The base can change under you (reroll, code edit, a property's slider); matching by key keeps your edits on the right parts, a stack on a generated part stays live, and the part you're shaping stays selected.",
    "change": "Mirror any new record kind of `record_layer` here. Ends with `base_changed`."
   },
   "func make_editable": {
@@ -379,6 +379,37 @@
    "why": "The game has no scene to place the operand from: it puts it where `xf` says on every build of the part.",
    "change": "`after_rebuild` strips `xf` again: in the editor the operand is placed where it is.",
    "hash": "fecc79691d8e"
+  },
+  "func gen_key": {
+   "hash": "2ec1cfefc808",
+   "role": "The cache key of an entry's turntable.",
+   "how": "Joins its generator id, empire, settings and the source file's modified time (MorpheasThumbs.stamp).",
+   "why": "Any of these changing gives a new picture; anything else reuses the cached one.",
+   "change": "Add to the key anything else the entry's look depends on, or its turntable will go stale."
+  },
+  "var _was_picked": {
+   "role": "The generator's parts that were picked when a rebuild began: each as [its path under the view's root, its asset_part id].",
+   "change": "Filled by `before_rebuild`, used and emptied by `_pick_again`.",
+   "hash": "c1e5ec428bbf"
+  },
+  "func _pick_again": {
+   "role": "Picks again, on the new build, the generator's parts that were picked before it.",
+   "how": "Indexes the new base's meshes by their \"asset_part\" id; for each remembered pick takes the node at the same path if it is still the same part, else the first node of that part; selects them all at once (`select_parts`).",
+   "why": "A property change rebuilds the asset and frees the old part nodes: without this the wing you were widening got deselected and the Properties tab fell back to the whole asset's.",
+   "change": "Match by something else (a part's index among its kind) by extending the lookup; the path comes first so twin parts (mirrored wings) keep which one was picked.",
+   "hash": "a20b5a34f0af"
+  },
+  "func _entry": {
+   "role": "Whether one value of a generator's type knob gets an entry in the Generated tab.",
+   "how": "Not when NOT_ENTRIES lists it; for the plants' levels of detail, only the plants with a chain of levels (FloraLods.is_stand by the species' kind).",
+   "why": "The grasses and flowers have no chain - they fade out instead - so their entries could only fail: an error in the view and no picture in the list.",
+   "change": "A new rule for leaving entries out goes here, not in entries().",
+   "hash": "3d702dc1e245"
+  },
+  "const INSIDES": {
+   "role": "Each generator's insides (`INSIDES`), generators not listed (`NOT_GENERATED`), and interiors shown from inside (`INTERIORS`).",
+   "change": "A new generator with an interior: add it to `INSIDES` ([interior generator, knob its value goes to]) and the interior to `NOT_GENERATED` and `INTERIORS`.",
+   "hash": "77874388f293"
   }
  }
 }

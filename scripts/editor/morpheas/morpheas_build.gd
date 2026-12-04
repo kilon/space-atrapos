@@ -14,7 +14,18 @@ const SEARCH_EXT := ["gd", "gdshader", "gdshaderinc", "md"]
 
 
 ## (Worker) Compile, build, prepare: into `out` - compile {ok, script, errors, ms}, result, build_ms, surface_tris.
+## One generator build at a time (the scene's, a part's, a preview's: generators keep static caches - two threads
+## filling one corrupt it). Recursive: a build inside a build is fine.
+static var lock := Mutex.new()
+
+
 static func work(out: Dictionary, path: String, src: String, debug: bool, build: Callable, ctx: Dictionary) -> void:
+	lock.lock()
+	_work(out, path, src, debug, build, ctx)
+	lock.unlock()
+
+
+static func _work(out: Dictionary, path: String, src: String, debug: bool, build: Callable, ctx: Dictionary) -> void:
 	var c := MorpheasCompile.compile(path, src, debug)
 	out["compile"] = c
 	if not c["ok"]:
@@ -34,6 +45,7 @@ static func work(out: Dictionary, path: String, src: String, debug: bool, build:
 	if res.has("error"):
 		out["result"] = res
 		return
+	AssetParts.after_build(c["script"], res, ctx.get("params", {}))   # (its parts: their shared properties, their sockets)
 	var pre: Array = ctx.get("pre", [])
 	if not pre.is_empty():   # (the recipe's code steps before your layer: on the build, here)
 		if res.get("node") is Node3D:

@@ -144,10 +144,11 @@ The user's words for releasing work (since 2026-12-03); each one does all of its
   Linux zips, run inside the repo). The itch route is in memory (release-builds-itch); the user logs in to itch themselves.
   Unpublished pending changes aren't in it - say so if there are any.
 - **"publish"** - both: "publish change", then "publish game".
-- **"new version"** - a new version that the next patches join: write `data/patches/version_<next id>_<name>.json`
-  (kind "version", id - the open one's + 0.01, e.g. 0.32 -> 0.33 -, title and name from the user's words or else picked to
-  fit, date, a summary that grows as patches join, `patches` [], `steps` [], `"open": true`) and remove `"open"` from the
-  old one; run test_patcher. Commit it with the next "publish change".
+- **"new version"** - since 2026-12-03 a version holds exactly 24 patches (the user's rule): the 25th starts the next
+  version by itself (`patch.py baseline` - VERSION_SIZE; id + 0.01, named after its first patch, `"open": true`, the old
+  one closed). So "new version" (the user's words, maybe a name) gives the open version - the one being filled - its
+  title and name (rename its file `version_<id>_<name>.json`, title, summary's opening); it never closes a version
+  early. Run test_patcher; commit with the next "publish change".
 
 ## Patches: track every change, publish when asked
 
@@ -185,5 +186,5 @@ them). When asked to make a version (or add patches to one), write / update
 `data/patches/version_<id>_<name>.json`: kind "version", id, title, date, a
 one-paragraph summary, `patches` (the patch ids), and `steps` - one page per patch,
 each with `patch` (its id), title, text and a diagram (like a patch step: what that
-patch brought, at a glance; see version_0.1_planets_come_alive.json). Screenshot the
-pages, run test_patcher. Patches not in any version show at the top level. **New patches join the open version automatically**: `patch.py baseline <id>` (step 5) appends the patch, a page for it and a line in the summary to the version file marked `"open": true` (else the newest; now 0.32) - then polish that page (its text, a real diagram). To start a new version ("new version"), create its file with `"open": true` and remove `"open"` from the old one.
+patch brought, at a glance; see version_0.31_worlds_empires_and_3d.json). Screenshot the
+pages, run test_patcher. Patches not in any version show at the top level. **New patches join the open version automatically**: `patch.py baseline <id>` (step 5) appends the patch, a page for it and a line in the summary to the version file marked `"open": true` (else the newest; now 0.32) - then polish that page (its text, a real diagram). **24 patches a version, no fewer, no more** (since 2026-12-03): when the open version is full, the next patch starts a new one automatically (patch.py new_version) - polish its title and summary then. 0.31 "Worlds, empires and 3D" is patches 0001-0024, 0.32 "Make it yours" 0025-0048.

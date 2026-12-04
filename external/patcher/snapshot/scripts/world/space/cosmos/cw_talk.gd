@@ -447,7 +447,7 @@ func _towns_tick() -> void:
 	citizens = citizens.filter(func(x): return is_instance_valid(x) and is_instance_valid(x.town))
 
 
-## A town's people: out about its streets within 400 m (one more a tick), gone past 600.
+## A town's people: out about its streets within 400 m (one more a tick - the field's first), gone past 600.
 func _town_people(t: CosmosTown, d: float) -> void:
 	citizens = citizens.filter(func(x): return is_instance_valid(x) and not x.is_queued_for_deletion())
 	var mine := citizens.filter(func(x): return x.town == t)
@@ -465,7 +465,7 @@ func _town_people(t: CosmosTown, d: float) -> void:
 			world.add_child(k)
 			k.global_position = t.to_global(t.port + (sp[1] as Vector3))
 			citizens.append(k)
-			mine.append(k)
+			return   # (one person a tick: each made and dressed in a frame of its own, not four in one)
 	mine = mine.filter(func(x): return not x.role in CosmosSandbox.ROLES and x.role != "captain" and x.role != "warden")   # (its own people: not the field's, nor the pilots ashore off its pads)
 	var want := 9 if str(t.site["kind"]) == "city" else 5
 	if d < 400.0 and mine.size() < want and not t.spots.is_empty():

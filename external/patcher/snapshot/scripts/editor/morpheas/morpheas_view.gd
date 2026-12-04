@@ -64,8 +64,20 @@ var _skels_key: Array = []       # (the scene they were found in: its id, its ch
 var _carriers: Array = []        # [part MeshInstance3D, its MultiMeshInstance3D]
 var _ground_t := 0.0
 var _ground_on := true
+## The parts' snapping points drawn over the model (the viewport toolbar's Sockets switch): each socket a small
+## diamond - a mount gold, a plug blue - with a line out along its joint's way and a tick for its up; the selected
+## part's lit and bigger, and the sockets it would snap onto; a part being moved: a line from its plug to the mount
+## it will snap onto (within reach).
+var sockets_on := true
+var _socks: MeshInstance3D
+var _sock_nodes: Array = []      # (the nodes with sockets: looked for again every half second, not every frame)
+var _sock_t := 0.0
+var _sock_sig := 0
 ## The base's info (BASE_META) set on the collection each build.
 var base_info := {}
+## The build's parts' sockets ({part id: [socket...]}, the asset's space - AssetParts.finish).
+var _sockets := {}
+var _cages := {}        # (the build's parts' shape curves: AssetParts' cages)
 
 static var _mats := {}
 
@@ -258,9 +270,16 @@ func show_result(r: Dictionary, frame_it: bool) -> void:
 	var label := str(base_info.get("label", ""))
 	root.name = ("%s (generated)" % label).validate_node_name() if label != "" else "Generated"
 	_t_show = Time.get_ticks_usec()
+	_sockets = r.get("sockets", {})
+	_cages = r.get("cages", {})
 	if r.get("node") is Node3D:
 		var n: Node3D = r["node"]
 		_mark(n)
+		for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):   # (its parts' sockets, in each one's space)
+			if mi.has_meta("asset_part"):
+				mi.set_meta("asset_sockets", AssetParts.local_sockets(_sockets.get(str(mi.get_meta("asset_part")), []), n.transform * AssetParts._to_root(mi, n)))
+				if _cages.has(str(mi.get_meta("asset_part"))):   # (its shape curves' cage, its space: Tab edits them - MorpheasCurves)
+					mi.set_meta("asset_cage", AssetParts.local_cage(_cages[str(mi.get_meta("asset_part"))], n.transform * AssetParts._to_root(mi, n)))
 		root.add_child(n)
 	var an: Dictionary = r.get("anim", {})
 	if an.get("skeleton") is Skeleton3D and an.get("skin") is Skin:
@@ -318,6 +337,8 @@ func _process(dt: float) -> void:
 		_sync_carriers()
 	if _draw_bones():
 		moving = true
+	_sock_t -= dt
+	_draw_sockets()
 	_ground_t -= dt
 	if _ground_t <= 0.0:
 		_ground_t = 0.5   # (paced by time: the scene's bounds, under them the ground)
@@ -383,6 +404,11 @@ func _add_piece(q: Dictionary) -> void:
 		drawn = mmi
 	for k in sf.get("instance", {}):     # (instance uniforms: a deposit's mineral)
 		drawn.set_instance_shader_parameter(k, sf["instance"][k])
+	if sf.has("part"):   # (a part of the asset: its properties in the Properties tab, its sockets to snap to)
+		mi.set_meta("asset_part", str(sf["part"]))
+		mi.set_meta("asset_sockets", AssetParts.local_sockets(_sockets.get(str(sf["part"]), []), mi.transform))
+		if _cages.has(str(sf["part"])):   # (its shape curves' cage, its space: Tab edits them - MorpheasCurves)
+			mi.set_meta("asset_cage", AssetParts.local_cage(_cages[str(sf["part"])], mi.transform))
 	mi.set_meta("morpheas_surface", int(q["si"]))
 	mi.set_meta("morpheas_mat_key", Recipes.mat_kind(sf.get("material", "plain")))   # (its kind: found again after a reroll - Recipes.match_paths)
 	mi.set_meta(PART_META, true)
@@ -609,6 +635,152 @@ func outline(n: Node, on: bool) -> void:
 
 
 # --- The skeleton -----------------------------------------------------------------------
+
+func set_sockets(on: bool) -> void:
+	sockets_on = on
+	_sock_sig = 0
+	if ev:
+		ev.request()
+
+
+## The sockets of the scene's parts drawn (only when something about them changed: where they are, what's picked).
+func _draw_sockets() -> void:
+	var scene: Node = ed.model if ed and is_instance_valid(ed.model) else null
+	if _sock_t <= 0.0:
+		_sock_t = 0.5
+		_sock_nodes = []
+		if scene:
+			for n in scene.find_children("*", "Node3D", true, false):
+				if n.has_meta("asset_sockets") and not (n.get_meta("asset_sockets") as Array).is_empty():
+					_sock_nodes.append(n)
+	var shown: Array = _sock_nodes.filter(func(n): return is_instance_valid(n) and (n as Node).is_inside_tree() and (n as Node3D).is_visible_in_tree()) if sockets_on else []
+	var sel: Array = ed.selected_parts() if ed and ed.has_method("selected_parts") else []
+	var moving: bool = ed != null and ed.get("xf") is Dictionary and not (ed.get("xf") as Dictionary).is_empty()
+	# (ready to snap: a selected part's socket right up to one of its kind - both glow, blinking green)
+	var ready := {}
+	for n in sel:
+		if not is_instance_valid(n) or not (n as Node).has_meta("asset_sockets") or not n is Node3D:
+			continue
+		var reach := MorpheasParts.reach_of(n)
+		var gx0 := (n as Node3D).global_transform
+		for o: Node3D in shown:
+			if o == n:
+				continue
+			var ox := o.global_transform
+			var theirs: Array = o.get_meta("asset_sockets")
+			var mine0: Array = (n as Node).get_meta("asset_sockets")
+			for ai in mine0.size():
+				var a: Dictionary = mine0[ai]
+				for bi in theirs.size():
+					var b: Dictionary = theirs[bi]
+					if str(a["kind"]) == str(b["kind"]) and bool(a["plug"]) != bool(b["plug"]) and (gx0 * (a["at"] as Vector3)).distance_to(ox * (b["at"] as Vector3)) <= reach:
+						ready[[n.get_instance_id(), ai]] = true
+						ready[[o.get_instance_id(), bi]] = true
+	var blink := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012) if not ready.is_empty() else 0.0
+	var sig := hash([shown.map(func(n): return (n as Node3D).global_transform), sel.map(func(n): return n.get_instance_id() if is_instance_valid(n) else 0), moving, radius, ready.keys(), snappedf(blink, 0.05)])
+	if sig == _sock_sig:
+		return
+	_sock_sig = sig
+	if shown.is_empty() or not sel.any(func(n): return is_instance_valid(n) and (n as Node).has_meta("asset_sockets")):
+		if _socks and _socks.visible:
+			_socks.visible = false
+			ev.request()
+		return
+	if _socks == null or not is_instance_valid(_socks):
+		_socks = MeshInstance3D.new()
+		_socks.name = "SocketMarks"
+		_socks.mesh = ImmediateMesh.new()
+		_socks.material_override = studio_materials()[3]
+		_socks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		vp.add_child(_socks)
+	_socks.visible = true
+	var kinds := {}   # (the kinds the selected parts plug into or take: their partners lit)
+	for n in sel:
+		if is_instance_valid(n) and (n as Node).has_meta("asset_sockets"):
+			for sk: Dictionary in (n as Node).get_meta("asset_sockets"):
+				kinds[[str(sk["kind"]), not bool(sk["plug"])]] = true
+	var r := clampf(radius * 0.005, 0.0125, 0.75)   # (small: a quarter of what they were - the user's call)
+	var marks: Array = []   # [at, dir, up, colour, size]
+	for n: Node3D in shown:
+		var gx := n.global_transform
+		var mine := n in sel
+		var socks: Array = n.get_meta("asset_sockets")
+		for si in socks.size():
+			var sk: Dictionary = socks[si]
+			if ready.has([n.get_instance_id(), si]):   # (ready to snap: glowing, blinking green - a halo round it)
+				var at0 := gx * (sk["at"] as Vector3)
+				var d0 := (gx.basis * (sk["dir"] as Vector3)).normalized()
+				var u0 := (gx.basis * (sk["up"] as Vector3)).normalized()
+				marks.append([at0, d0, u0, Color(0.3, 1.0, 0.45, 0.35 + 0.35 * blink), r * (2.2 + 0.8 * blink), "glow"])
+				marks.append([at0, d0, u0, Color(0.3, 1.0, 0.45).lerp(Color(0.85, 1.0, 0.9), blink), r * 1.1])
+				continue
+			var plug := bool(sk["plug"])
+			if not mine and not kinds.has([str(sk["kind"]), plug]):
+				continue   # (only what the picked part has, and where it could snap: the markers follow what's selected)
+			var c := (Color(0.3, 0.75, 1.0) if plug else Color(1.0, 0.78, 0.2))
+			if not mine:
+				c = c.lightened(0.35)   # (a partner's: where it would go)
+			marks.append([gx * (sk["at"] as Vector3), (gx.basis * (sk["dir"] as Vector3)).normalized(), (gx.basis * (sk["up"] as Vector3)).normalized(), c, r * (1.3 if not mine else 1.0)])
+	var im := _socks.mesh as ImmediateMesh
+	im.clear_surfaces()
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cb := cam.global_transform.basis if cam else Basis.IDENTITY
+	for mk: Array in marks:   # (a glow: a disc facing you, bright in its middle, fading to nothing at its edge - soft)
+		if mk.size() < 6:
+			continue
+		var at1: Vector3 = mk[0]
+		var s1: float = mk[4]
+		var c1: Color = mk[3]
+		for k in 20:
+			var a0 := TAU * float(k) / 20.0
+			var a1 := TAU * float(k + 1) / 20.0
+			im.surface_set_color(c1)
+			im.surface_add_vertex(at1)
+			im.surface_set_color(Color(c1, 0.0))
+			im.surface_add_vertex(at1 + (cb.x * cos(a0) + cb.y * sin(a0)) * s1)
+			im.surface_set_color(Color(c1, 0.0))
+			im.surface_add_vertex(at1 + (cb.x * cos(a1) + cb.y * sin(a1)) * s1)
+	for mk: Array in marks:   # (a diamond: six points round the socket)
+		if mk.size() > 5:
+			continue
+		var at: Vector3 = mk[0]
+		var s: float = mk[4]
+		var ax := [Vector3.RIGHT * s, Vector3.UP * s, Vector3.BACK * s]
+		for sx in [-1.0, 1.0]:
+			for sy in [-1.0, 1.0]:
+				for sz in [-1.0, 1.0]:
+					var a: Vector3 = at + ax[0] * sx
+					var b: Vector3 = at + ax[1] * sy
+					var cc: Vector3 = at + ax[2] * sz
+					for v in [a, b, cc]:
+						im.surface_set_color(mk[3] * Color(1, 1, 1, 0.85))
+						im.surface_add_vertex(v)
+	im.surface_end()
+	im.surface_begin(Mesh.PRIMITIVE_LINES)
+	for mk: Array in marks:   # (its way out, its up)
+		if mk.size() > 5:
+			continue
+		var at2: Vector3 = mk[0]
+		for v in [at2, at2 + (mk[1] as Vector3) * float(mk[4]) * 4.0, at2, at2 + (mk[2] as Vector3) * float(mk[4]) * 2.0]:
+			im.surface_set_color(mk[3])
+			im.surface_add_vertex(v)
+	if moving:   # (a part being moved: where it will snap)
+		for n in sel:
+			if not is_instance_valid(n) or not (n as Node).has_meta("asset_sockets"):
+				continue
+			var s2 := AssetParts.snap(n, shown, MorpheasParts.reach_of(n))   # (as MorpheasParts snaps it)
+			if s2.is_empty():
+				continue
+			for sk2: Dictionary in (n as Node).get_meta("asset_sockets"):
+				if str(sk2["kind"]) == str(s2["kind"]):
+					var from: Vector3 = (n as Node3D).global_transform * (sk2["at"] as Vector3)
+					var to: Vector3 = (s2["xform"] as Transform3D) * (sk2["at"] as Vector3)
+					for v in [from, to]:
+						im.surface_set_color(Color(0.4, 1.0, 0.5))
+						im.surface_add_vertex(v)
+	im.surface_end()
+	ev.request()
+
 
 func set_bones(on: bool) -> void:
 	bones_on = on

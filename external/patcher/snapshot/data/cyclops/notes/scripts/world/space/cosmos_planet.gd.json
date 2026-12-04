@@ -33,11 +33,11 @@
    "change": "Change the seed or maker in CosmosRocks; the rocks' material is `_rock_mat` set up in `setup`."
   },
   "class Patch": {
-   "hash": "3cc0fac855f0",
+   "hash": "04a6be2922dc",
    "role": "One square of ground in the quadtree: its place on a cube face (`face`, `a0`, `b0`, `span`), level, mesh, children, and what stands on it (boulders, plants, collision rocks).",
-   "how": "Plain data: workers fill `arrays`, `hs`, buffers and `rad_new`; the main thread turns them into nodes. Flags (`ready`, `shown`, `sub`, `dead`, `again`) track its life through build, display and merge.",
+   "how": "Plain data: workers fill `arrays`, `hs`, buffers and `rad_new`; the main thread turns them into nodes. Flags (`ready`, `shown`, `sub`, `dead`, `again`, `redo`) track its life through build, display, rebuild and merge.",
    "why": "Keeping worker results in fields (not nodes) lets builds run off the main thread safely; `hs` also feeds its plants without resampling noise.",
-   "change": "Add a field for any new per-patch result, set it on the worker, consume and clear it in `_collect`. Clear big arrays after use - thousands of patches live at once."
+   "change": "Add a field for any new per-patch result, set it on the worker, consume and clear it in `_collect`."
   },
   "var towns": {
    "hash": "c1ca4905ce89",
@@ -238,11 +238,11 @@
    "change": "Called each frame by CosmosVoxels; keep it cheap when nothing waits."
   },
   "func _rebuild_near": {
-   "hash": "bd364d6e12e1",
-   "role": "Rebuilds the finest patches around a point (after a dig, a cave or a structure), and re-places coarser ones' trees.",
-   "how": "Walks the tree near the point; a finest patch mid-build is flagged `again`, else restarted; coarser ones get `_want_stands`.",
-   "why": "Their boulders and plants must go where ground was dug or built over.",
-   "change": "Building on a patch already building would race: always use `again` for those."
+   "hash": "74371d61f299",
+   "role": "Asks for the finest patches around a point to be built again (after a dig, a cave, a structure, a road's plants cleared), and re-places coarser ones' trees.",
+   "how": "Walks the tree near the point; coarser ones get `_want_stands`; each finest one is queued once (`redo`) for `_redo_some`.",
+   "why": "Their boulders and plants must go where ground was dug or built over; queued, not started here - a road's clearing asked for 300 patches at once, a 45 ms frame.",
+   "change": "Started by `_redo_some` a frame at a time; a patch mid-build is flagged `again` there."
   },
   "func _build": {
    "hash": "9ec05871cff2",
@@ -388,9 +388,9 @@
    "change": "Keep it light: it runs most frames."
   },
   "func _collect": {
-   "hash": "93ba9e156977",
+   "hash": "641d935eb375",
    "role": "Turns finished worker results into scene nodes, within the frame's budget: water, caves, flora meshes, patches, trees, near field.",
-   "how": "Makes one flora species' meshes a frame; for each built patch, makes its mesh, instance uniforms, shadows, boulders and grass MultiMeshes; rebuilds if `again`, else queues its trees.",
+   "how": "First the queued rebuilds (`_redo_some`), then: Makes one flora species' meshes a frame; for each built patch, makes its mesh, instance uniforms, shadows, boulders and grass MultiMeshes; rebuilds if `again`, else queues its trees.",
    "why": "Mesh creation must be on the main thread; the `deadline_us` check spreads it over frames.",
    "change": "New per-patch nodes go here as children of the patch's instance (freed with it). Keep `tasks` decremented exactly once per build."
   },
@@ -706,6 +706,23 @@
    "how": "Sets the stop flags and waits on each task.",
    "why": "A worker still running on a freed planet would crash; the stop flags make queued ones end at once, so the waits are short.",
    "change": "Any new worker task gets a wait here (and a poll in `still_working`). Also disconnects the pre-draw hook."
+  },
+  "var _redo": {
+   "role": "Patches waiting to be built again (`_rebuild_near`), started a few a frame by `_redo_some`.",
+   "change": "A patch is in it at most once (its `redo` flag).",
+   "hash": "d6e5e83f8336"
+  },
+  "func _redo_some": {
+   "role": "Starts the queued rebuilds until REDO_US are spent this frame; the rest wait for the next.",
+   "how": "Pops patches in order; skips ones merged away or not built; one building gets `again`, else `_start`.",
+   "why": "Each start costs a dig lookup and a parent copy - hundreds in one frame stuttered.",
+   "change": "Called first in `_collect` each frame.",
+   "hash": "6b3e5f6f0349"
+  },
+  "const REDO_US": {
+   "role": "How long a frame may spend starting queued rebuilds (microseconds).",
+   "change": "Raise it to catch up faster, at the cost of longer frames.",
+   "hash": "61c5cf6b4695"
   }
  }
 }

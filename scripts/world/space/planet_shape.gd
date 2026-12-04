@@ -12,6 +12,68 @@ extends RefCounted
 const PX_TO_M := 10.0       # the 2D map's units -> metres (orbits, stations)
 const SIZE_TO_R := 4.0      # a 2D planet's size (px across) -> its radius (m)
 
+## Morpheas's properties for the "Planet ground" entry (AssetProps; done by shaped() after setup - the game never
+## calls it: its worlds are their records' own). The whole world's here; the ground's and the sea's in PARTS.
+const PROPS := [
+	["World", [
+		["world_size", 1.0, 0.4, 2.5, "The world's radius (x its own) - its relief grows with it."],
+		["terrain_variant", 0, 0, 50, "Another lay of the land with the same settings (0: the world's own seed)."],
+	]],
+]
+## Its parts (AssetParts): the ground (the height field) and its sea.
+const PARTS := [
+	["ground", "Ground", "Planet ground", [
+		["Relief", [
+			["relief", 1.0, 0.2, 3.0, "How high the land rises and how deep the sea floor sinks (x its own)."],
+			["ridge_peaks", 0.0, -0.5, 1.0, "Ridged mountain ranges added (over 0) or worn down (under 0) inland."],
+			["mountain_chains", 1.0, 0.0, 3.0, "How high the long belts of peaks stand (x their own; 0 none)."],
+			["valley_depth", 1.0, 0.0, 3.0, "How deep the valleys cut into the high ground (x their own; 0 none)."],
+			["canyon_depth", 1.0, 0.0, 3.0, "How deep the terraced canyons cut (x their own; 0 none)."],
+			["crater_field", 0.0, 0.0, 1.5, "Craters pitted over the ground, rims and bowls (added to its own)."],
+		]],
+		["Continents", [
+			["continent_scale", 1.0, 0.3, 3.0, "How many continents (over 1: more and smaller; under 1: fewer, broader)."],
+			["continent_detail", 7, 1, 9, "Octaves of the continents' noise: smooth blobs (few) or ragged coasts (many)."],
+			["continent_rough", 0.45, 0.2, 0.7, "How much each finer octave of the continents counts: rougher land over 0.45."],
+			["coast_warp", 1.0, 0.0, 3.0, "How swirled and twisted the coastlines are (x their own)."],
+			["warp_scale", 1.0, 0.3, 3.0, "How tight the coastlines' swirls are (over 1: smaller, more of them)."],
+		]],
+		["Detail", [
+			["range_scale", 1.0, 0.3, 3.0, "How close together the ridged ranges run (x their own)."],
+			["range_detail", 5, 1, 8, "Octaves of the ridged ranges: smooth humps (few) or jagged crests (many)."],
+			["belt_scale", 1.0, 0.3, 3.0, "How often the mountain chains wind round the world (x their own)."],
+			["valley_scale", 1.0, 0.3, 3.0, "How close together the valleys branch (x their own)."],
+			["canyon_scale", 1.0, 0.3, 3.0, "How close together the canyons run (x their own)."],
+			["canyon_winding", 1.0, 0.0, 3.0, "How much the canyons wind and meander (x their own)."],
+			["hill_scale", 1.0, 0.3, 3.0, "How close together the hills between the big shapes are (x their own)."],
+			["ground_grain", 1.0, 0.3, 3.0, "How fine the ground's grain underfoot is (x its own)."],
+		]],
+	]],
+	["sea", "Sea", "Planet seas", [
+		["Water", [
+			["sea_level", 0.0, -0.6, 0.6, "The sea higher (over 0: more of the world drowned) or lower (under 0)."],
+			["sea_kind", 0, ["the world's own", "water", "ice sheet", "lava", "none"], "What fills its basins: the world's own, water, ice, lava, or nothing."],
+			["sea_murk", 1.0, 0.2, 4.0, "How murky the water is: its own colour scattered back (x its own)."],
+			["sea_absorb", 1.0, 0.2, 4.0, "How fast the light fades into the water, reds first (x its own)."],
+		]],
+		["Abysses", [
+			["abysses", 3, 0, 3, "The deep sinkholes in the sea floor (at most three)."],
+			["abyss_size", 1.0, 0.4, 2.5, "How wide the abysses are (x their own)."],
+			["abyss_depth", 1.0, 0.3, 2.5, "How deep the abysses' floors are (x their own)."],
+		]],
+		["Colour", [
+			["shallow_hue", 0.0, -0.5, 0.5, "The shallows' hue turned round the colour wheel."],
+			["shallow_sat", 1.0, 0.0, 2.0, "How vivid the shallows are (x their own)."],
+			["shallow_light", 1.0, 0.3, 2.0, "How light the shallows are (x their own)."],
+			["deep_hue", 0.0, -0.5, 0.5, "The deep water's hue turned round the colour wheel."],
+			["deep_sat", 1.0, 0.0, 2.0, "How vivid the deep water is (x its own)."],
+			["deep_light", 1.0, 0.3, 3.0, "How light the deep water is (x its own)."],
+			["sky_hue", 0.0, -0.5, 0.5, "The sky the water mirrors: its hue turned round the colour wheel."],
+			["sky_light", 1.0, 0.3, 2.0, "How bright the mirrored sky is (x its own)."],
+		]],
+	]],
+]
+
 var radius := 3000.0
 var amp := 80.0             # the relief's scale (m): continents +-amp, ranges up to ~2 amp more
 var sea := 0                # 0 none, 1 water, 2 ice sheet, 3 lava
@@ -207,6 +269,101 @@ func setup(rec: Dictionary, with_caves := true) -> void:
 			water = PlanetWater.make(me)
 			make_caves()
 			merge_caves()
+
+
+## (Morpheas only - the game never calls it) Its ground shaped by properties `P` (PROPS and PARTS' keys; any missing:
+## its own) after setup(rec, false): the noises and the relief's numbers, its sea, its abysses made again on that
+## ground. All at their defaults: the very ground setup made.
+func shaped(rec: Dictionary, P: Dictionary) -> void:
+	var ws := float(P.get("world_size", 1.0))
+	radius *= ws
+	amp *= ws * float(P.get("relief", 1.0))
+	ridges += float(P.get("ridge_peaks", 0.0))
+	mountains *= float(P.get("mountain_chains", 1.0))
+	valleys *= float(P.get("valley_depth", 1.0))
+	canyons *= float(P.get("canyon_depth", 1.0))
+	craters += float(P.get("crater_field", 0.0))
+	var tv := int(P.get("terrain_variant", 0))
+	if tv != 0:   # (every noise seeded afresh: another lay of the land)
+		var sd := int(rec.get("seed", 1)) + tv * 104729
+		for n: FastNoiseLite in [_cont, _ridge, _mid, _fine, _crater, _belt, _valley, _canyon]:
+			n.seed = sd
+			sd = sd * 7919 + 13
+		_crumble.seed = _crater.seed + 7
+	_cont.frequency *= float(P.get("continent_scale", 1.0))
+	_cont.fractal_octaves = int(P.get("continent_detail", 7))
+	_cont.fractal_gain = float(P.get("continent_rough", 0.45))
+	_cont.domain_warp_amplitude *= float(P.get("coast_warp", 1.0))
+	_cont.domain_warp_frequency *= float(P.get("warp_scale", 1.0))
+	_ridge.frequency *= float(P.get("range_scale", 1.0))
+	_ridge.fractal_octaves = int(P.get("range_detail", 5))
+	_belt.frequency *= float(P.get("belt_scale", 1.0))
+	_valley.frequency *= float(P.get("valley_scale", 1.0))
+	_canyon.frequency *= float(P.get("canyon_scale", 1.0))
+	_canyon.domain_warp_amplitude *= float(P.get("canyon_winding", 1.0))
+	_mid.frequency *= float(P.get("hill_scale", 1.0))
+	_fine.frequency *= float(P.get("ground_grain", 1.0))
+	match int(P.get("sea_kind", 0)):
+		1: sea = 1
+		2: sea = 2
+		3: sea = 3
+		4:
+			sea = 0
+			shift = -0.25
+	shift += float(P.get("sea_level", 0.0))
+	# (its abysses found again on the ground as it is now - the same ones when nothing's moved)
+	_ab_dir.clear()
+	_ab_cos.clear()
+	_ab_r.clear()
+	_ab_floor.clear()
+	if kind == "rocky":
+		_make_abysses(int(rec.get("seed", 1)) * 13 + 5)
+	var keep := mini(int(P.get("abysses", ABYSSES)), _ab_dir.size())
+	_ab_dir.resize(keep)
+	_ab_cos.resize(keep)
+	_ab_r.resize(keep)
+	_ab_floor.resize(keep)
+	var ak := float(P.get("abyss_size", 1.0))
+	var dk := float(P.get("abyss_depth", 1.0))
+	for i in keep:
+		if ak != 1.0:
+			_ab_r[i] *= ak
+			_ab_cos[i] = cos(_ab_r[i] * 1.3 / radius)
+		_ab_floor[i] *= dk
+
+
+## (Morpheas) Look `L` with the sea's colour properties `P` done (a copy; `L` itself at their defaults).
+static func look_shaped(L: Dictionary, P: Dictionary) -> Dictionary:
+	var moved := false
+	for k in ["shallow_hue", "deep_hue", "sky_hue"]:
+		moved = moved or float(P.get(k, 0.0)) != 0.0
+	for k in ["shallow_sat", "shallow_light", "deep_sat", "deep_light", "sky_light"]:
+		moved = moved or float(P.get(k, 1.0)) != 1.0
+	if not moved:
+		return L
+	var o := L.duplicate()
+	o["water_shallow"] = _hsv(o.get("water_shallow", Color(0.12, 0.5, 0.6)), float(P.get("shallow_hue", 0.0)), float(P.get("shallow_sat", 1.0)), float(P.get("shallow_light", 1.0)))
+	o["water_deep"] = _hsv(o.get("water_deep", Color(0.03, 0.12, 0.3)), float(P.get("deep_hue", 0.0)), float(P.get("deep_sat", 1.0)), float(P.get("deep_light", 1.0)))
+	o["atmosphere"] = _hsv(o.get("atmosphere", Color(0.5, 0.75, 1.0)), float(P.get("sky_hue", 0.0)), 1.0, float(P.get("sky_light", 1.0)))
+	return o
+
+
+## (Morpheas) A water material's murk and light's fading by properties `P` (left as made at their defaults).
+static func sea_tuned(m: Material, P: Dictionary) -> void:
+	if not m is ShaderMaterial:
+		return
+	var mk := float(P.get("sea_murk", 1.0))
+	if mk != 1.0:
+		var mv: Variant = (m as ShaderMaterial).get_shader_parameter("murk")
+		(m as ShaderMaterial).set_shader_parameter("murk", (float(mv) if mv != null else 0.06) * mk)
+	var ab := float(P.get("sea_absorb", 1.0))
+	if ab != 1.0:
+		var av: Variant = (m as ShaderMaterial).get_shader_parameter("absorb")
+		(m as ShaderMaterial).set_shader_parameter("absorb", (av as Vector3 if av is Vector3 else Vector3(0.32, 0.07, 0.045)) * ab)
+
+
+static func _hsv(c: Color, dh: float, ks: float, kv: float) -> Color:
+	return Color.from_hsv(fposmod(c.h + dh, 1.0), clampf(c.s * ks, 0.0, 1.0), clampf(c.v * kv, 0.0, 1.0), c.a)
 
 
 # --- Abysses and caves --------------------------------------------------------------------

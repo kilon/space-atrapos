@@ -233,9 +233,25 @@ static func _emp(c: Dictionary) -> String:
 
 static func _hangar(s: GDScript, c: Dictionary) -> Dictionary:
 	var emp := _emp(c)
-	var port: Object = s.call("build", int(c["seed"]), {"emp": emp, "pd": float(c["params"].get("pd", 160.0)), "pw": float(c["params"].get("pw", 350.0))})
-	var cut := float(s.get_script_constant_map().get("ROOM_H", 7.5)) - 0.1 if bool(c["params"].get("cutaway", true)) else -INF
-	var sf: Array = [{"arrays": _cut_mesh(port.get("mesh"), cut), "material": "inside:" + (emp if emp != "" else "minoa"), "name": "Port"}]
+	# (the station it's in, built with the same values - the port under its first small platform, made to fit it: the
+	# platform's size, its pads, the lifts' depth; the station round it as a ghost, in its parts - what's changed
+	# outside is changed in here, and back)
+	var stn := MorpheasAdapters.station_node(load("res://scripts/world/space/cosmos_station.gd"), c)
+	var pf: Dictionary = (stn.get("platforms") as Array)[1]
+	var vals := AssetProps.values(s, c["params"])
+	var pd := float(c["params"].get("pd", 160.0)) * (float(pf["pd"]) / (CosmosStation.PAD_SMALL + 70.0))
+	var pw := float(c["params"].get("pw", 350.0)) * (float(pf["pw"]) / (CosmosStation.PAD_SMALL * 3.0 + 80.0))
+	var holes := [[0.0, CosmosStation.PAD_SMALL * float(vals.get("pad_small", 1.0))]]
+	var port: Object = s.call("build", int(c["seed"]), {"emp": emp, "pd": pd, "pw": pw, "holes": holes, "props": vals, "split": true, "base": "port#1"})
+	var cut := float(port.get("room_h")) - 0.1 if bool(c["params"].get("cutaway", true)) else -INF
+	var sf: Array = []   # (every object of it a part of its own: its walls, pillars, lamps, crates, furniture...)
+	var inside := "inside:" + (emp if emp != "" else "minoa")
+	var pparts: Dictionary = port.get("parts")
+	for id: String in pparts:
+		var a: Array = cutaway(pparts[id], cut) if cut > -1000.0 else pparts[id]
+		if a.is_empty() or a[Mesh.ARRAY_VERTEX] == null or (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+			continue
+		sf.append({"arrays": a, "material": inside, "name": "Port: " + id, "part": id})
 	# (its windows: the panes CosmosHangar puts in, as one surface)
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
@@ -249,31 +265,54 @@ static func _hangar(s: GDScript, c: Dictionary) -> Dictionary:
 			v.append(p)
 			n.append(nr)
 	if not v.is_empty():
-		sf.append({"arrays": _arrays(v, n), "material": func(): return CosmosHangar._glass_mat(), "name": "Windows"})
+		sf.append({"arrays": _arrays(v, n), "material": func(): return CosmosHangar._glass_mat(), "name": "Windows", "part": "port#1"})
 	var W := float(port.get("W"))
 	var H := float(port.get("H"))
 	var xi := float(port.get("xi"))
+	var hall_h := float(port.get("hall_h"))
 	# (the hall's deck and roof - the station's own in the game, round its port: here, so it's stood on and closed over)
 	var hall := EmpireKit.Mesher.new()
 	hall.boxat(Vector3(H * 2.0 + 4.0, 1.0, W * 2.0), Vector3(2.0, -0.5, 0.0), EmpireKit.STEEL)
 	if not bool(c["params"].get("cutaway", true)):
-		hall.boxat(Vector3(H * 2.0 + 4.0, 1.0, W * 2.0), Vector3(2.0, HangarLook.HALL_H + 0.5, 0.0), EmpireKit.IRON)
-	sf.append({"arrays": hall.arrays(), "material": "inside:" + (emp if emp != "" else "minoa"), "name": "Hall deck"})
+		hall.boxat(Vector3(H * 2.0 + 4.0, 1.0, W * 2.0), Vector3(2.0, hall_h + 0.5, 0.0), EmpireKit.IRON)
+	sf.append({"arrays": hall.arrays(), "material": "inside:" + (emp if emp != "" else "minoa"), "name": "Hall deck", "part": "port#deck"})
+	# (the station round it, a ghost in its parts - in the port's space)
+	var inv: Transform3D = (stn.call("port_transform", 1) as Transform3D).affine_inverse()
+	var tints := {}   # (a ghost a plain material: tinted with its colour - the pads' decks, the lamps)
+	for mi: MeshInstance3D in stn.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh and mi.has_meta("asset_part"):
+			sf.append({"mesh": mi.mesh, "material": _ghost_of(mi.material_override, tints), "xform": inv * _rel(mi, stn),
+				"name": "Station: %s" % str(mi.get_meta("asset_part")), "part": str(mi.get_meta("asset_part")), "locked": true, "see_through": true})
+	for pad: Dictionary in stn.get("pads"):   # (the shafts' shutters, open: the station draws them as instances)
+		var sm := EmpireKit.Mesher.new()
+		for e: Dictionary in pad["slats"]:
+			var o: Vector2 = e["open"]
+			sm.box(e["size"], Transform3D(e["basis"], (pad["at"] as Vector3) + (e["basis"] as Basis) * Vector3(o.x, o.y, 0)), EmpireKit.IRON)
+		sf.append({"arrays": sm.arrays(), "material": _ghost, "xform": inv, "name": "Station: shutters %d" % int(pad["id"]), "part": "pads#%d" % int(pad["id"]),
+			"locked": true, "see_through": true})
+	var joints: Array = [["port#1", "port#deck", Vector3(2.0, 0.0, 0.0), Vector3(0.37, 1.0, 0.61).normalized(), Vector3.BACK]]
+	joints.append_array(port.get("joints"))
+	for jj: Array in stn.get("joints"):
+		joints.append([jj[0], jj[1], inv * (jj[2] as Vector3), inv.basis * (jj[3] as Vector3), inv.basis * (jj[4] as Vector3)])
+	_drop(stn)
 	# (its lamps as the game lights it - each room's (CosmosHangar); the hall's, overhead)
 	var lights: Array = []
 	for l: Array in port.get("_lamps"):
 		lights.append([l[0], 20.0, 1.4, {"bar": Color(1.0, 0.72, 0.45), "offices": Color(0.85, 0.92, 1.0), "lounge": Color(1.0, 0.86, 0.7)}.get(str(l[1]), Color(1.0, 0.95, 0.88))])
 	for x in [-H * 0.6, 0.0, H * 0.6]:   # (the hall: lit from overhead - in the game the station's own light; here its lamps)
 		for z in [-W * 0.75, -W * 0.375, 0.0, W * 0.375, W * 0.75]:
-			lights.append([Vector3(x, HangarLook.HALL_H - 4.0, z), 80.0, 2.6, Color(0.95, 0.97, 1.0)])
-	return {"surfaces": sf, "size": W * 0.8, "eye": [Vector3(xi + 6.0, 1.7, 0.0), Vector3(1, -0.05, 0)], "lights": lights, "note": "%d rooms, %d terminals, %d seats" % [(port.get("rooms") as Array).size(), (port.get("terminals") as Array).size(), (port.get("seats") as Array).size()]}
+			lights.append([Vector3(x, hall_h - 4.0, z), 80.0, 2.6, Color(0.95, 0.97, 1.0)])
+	return {"surfaces": sf, "size": W * 0.8, "eye": [Vector3(xi + 6.0, 1.7, 0.0), Vector3(1, -0.05, 0)], "lights": lights, "joints": joints,
+		"note": "%d rooms, %d terminals, %d seats" % [(port.get("rooms") as Array).size(), (port.get("terminals") as Array).size(), (port.get("seats") as Array).size()]}
 
 
 # --- Effects -----------------------------------------------------------------------------
 
 static func _weather(s: GDScript, c: Dictionary) -> Dictionary:
 	var kind := str(c["params"].get("kind", "rain"))
-	var root: Node3D = s.call("build", int(c["seed"]), {"kind": kind})
+	var p := AssetProps.values(s, c["params"])   # (its properties: what falls, moved)
+	p["kind"] = kind
+	var root: Node3D = s.call("build", int(c["seed"]), p)
 	if kind == "lightning":
 		var sf := harvest(root)
 		_drop(root)
@@ -284,8 +323,17 @@ static func _weather(s: GDScript, c: Dictionary) -> Dictionary:
 # --- Items -------------------------------------------------------------------------------
 
 static func _loot(s: GDScript, c: Dictionary) -> Dictionary:
-	var d: Dictionary = s.call("build", int(c["seed"]), c["params"])
-	return {"surfaces": [{"arrays": d["arrays"], "material": func(): return s.call("material"), "name": "Pouch"}], "size": 0.35}
+	var d: Dictionary = s.call("build", int(c["seed"]), AssetProps.values(s, c["params"]))
+	# (its parts: the sack's vertices, then the clasp's - AssetParts)
+	var arr: Array = d["arrays"]
+	var own := PackedInt32Array()
+	own.resize((arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+	for i in own.size():
+		own[i] = 0 if i < int(d["clasp_from"]) else 1
+	var cut := MorpheasAdapters.split_by_vertex(arr, own, 2)
+	var mat := func(): return s.call("material")
+	return {"surfaces": [{"arrays": cut[0], "material": mat, "name": "Sack", "part": "sack"}, {"arrays": cut[1], "material": mat, "name": "Clasp", "part": "clasp"}],
+		"size": 0.35, "joints": [["sack", "clasp", d["joint"], d["out"], Vector3.UP]]}
 
 
 # --- Minerals ----------------------------------------------------------------------------
@@ -293,16 +341,31 @@ static func _loot(s: GDScript, c: Dictionary) -> Dictionary:
 static func _deposit(s: GDScript, c: Dictionary) -> Dictionary:
 	var mineral := str(c["params"].get("mineral", "iron_ore"))
 	var look: Array = CosmosDeposits.LOOK.get(mineral, CosmosDeposits.LOOK["iron_ore"])
-	var d: Dictionary = s.call("build", int(c["seed"]), c["params"])
-	var st: SurfaceTool = d["crystal" if look[3] else "ore"]
+	var d: Dictionary = s.call("build", int(c["seed"]), AssetProps.values(s, c["params"]), true)
 	var size := float(c["params"].get("size", 2.0))
 	var shader: Shader = s.get_script_constant_map().get("SHADER")
 	var mat := func() -> Material:
 		var m := ShaderMaterial.new()
 		m.shader = shader
 		return m
-	return {"surfaces": [{"arrays": st.commit_to_arrays(), "material": mat, "scale": size,
-		"instance": {"tint": look[0], "metal": look[1], "glow": look[2]}, "name": "Crystals" if look[3] else "Ore"}], "size": size * 1.4,
+	var inst := {"tint": look[0], "metal": look[1], "glow": look[2]}
+	# (in its parts - AssetParts: the boulder and its side lump, or the cluster's stub and each crystal)
+	var sf: Array = []
+	var joints: Array = []
+	if look[3]:
+		var cp: Array = d["crystal_parts"]
+		sf.append({"arrays": cp[0], "material": mat, "scale": size, "instance": inst, "name": "Stub", "part": "base"})
+		for k in (cp[1] as Array).size():
+			sf.append({"arrays": cp[1][k], "material": mat, "scale": size, "instance": inst, "name": "Crystal %d" % (k + 1), "part": "growth#%d" % (k + 1)})
+		joints = d["crystal_joints"]
+	else:
+		var op: Array = d["ore_parts"]
+		sf.append({"arrays": op[0], "material": mat, "scale": size, "instance": inst, "name": "Boulder", "part": "base"})
+		sf.append({"arrays": op[1], "material": mat, "scale": size, "instance": inst, "name": "Side lump", "part": "growth"})
+		joints = d["ore_joints"]
+	for j: Array in joints:   # (the asset's space: as the surfaces are scaled)
+		j[2] = (j[2] as Vector3) * size
+	return {"surfaces": sf, "size": size * 1.4, "joints": joints,
 		"note": "%s: %s" % [mineral, "a crystal cluster" if look[3] else "an ore boulder"]}
 
 
@@ -321,13 +384,14 @@ static func _veins(s: GDScript, c: Dictionary) -> Dictionary:
 	var mineral := str(c["params"].get("mineral", "copper_ore"))
 	var col: Color = CosmosDeposits.LOOK.get(mineral, CosmosDeposits.LOOK["iron_ore"])[0]
 	col.a = 1.0
-	var d: Dictionary = s.call("build", int(c["seed"]), {"shape": sh, "start": Vector3(0, sh.radius - 6.0, 0), "color": col})
+	var d: Dictionary = s.call("build", int(c["seed"]), {"shape": sh, "start": Vector3(0, sh.radius - 6.0, 0), "color": col, "props": AssetProps.values(s, c["params"])})
 	var m: ArrayMesh = d["mesh"]
 	if m.get_surface_count() == 0:
 		return {"error": "the vein came out empty"}
+	var skin := m.surface_get_arrays(0)
 	var box := AABB()
 	var first := true
-	for v: Vector3 in m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+	for v: Vector3 in skin[Mesh.ARRAY_VERTEX]:
 		box = AABB(v, Vector3.ZERO) if first else box.expand(v)
 		first = false
 	var xf := Transform3D(Basis.IDENTITY, -box.get_center())   # (centred)
@@ -335,8 +399,32 @@ static func _veins(s: GDScript, c: Dictionary) -> Dictionary:
 		var hm: ShaderMaterial = (s.call("holo_mats") as Array)[i].duplicate()
 		hm.set_shader_parameter("k", 1.0)   # (fully shown: the scan's moment)
 		return hm
-	var sf: Array = [{"arrays": m.surface_get_arrays(0), "material": mats.bind(0), "xform": xf, "name": "Ore body"}]
-	return {"surfaces": sf, "size": maxf(box.size.length() * 0.5, 4.0), "note": "%d chains, %.0f m of ore" % [(d["chains"] as Array).size(), float(d["length"])]}
+	# (in its parts - AssetParts: the lode, and each tendril its own, joined where it leaves the lode or its tendril)
+	var chains: Array = d["chains"]
+	var parents: Array = d.get("parents", [])
+	var from: PackedInt32Array = m.get_meta("chain_from", PackedInt32Array())
+	var ids: Array = []
+	for i in chains.size():
+		ids.append("lode" if i == 0 else "tendrils#%d" % i)
+	var own := PackedInt32Array()
+	own.resize((skin[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+	for i in from.size():
+		var end := from[i + 1] if i + 1 < from.size() else own.size()
+		for v in range(from[i], end):
+			own[v] = i
+	var cut := MorpheasAdapters.split_by_vertex(skin, own, chains.size())
+	var sf: Array = []
+	var joints: Array = []
+	for i in chains.size():
+		if (cut[i] as Array).is_empty():
+			continue
+		sf.append({"arrays": cut[i], "material": mats.bind(0), "xform": xf, "name": "Lode" if i == 0 else "Tendril %d" % i, "part": ids[i]})
+		if i > 0 and i < parents.size() and int(parents[i]) >= 0 and (chains[i] as Array).size() >= 2:
+			var q0: Vector4 = chains[i][0]
+			var q1: Vector4 = chains[i][1]
+			var a := Vector3(q0.x, q0.y, q0.z)
+			joints.append([ids[int(parents[i])], ids[i], xf * a, (Vector3(q1.x, q1.y, q1.z) - a).normalized(), a.normalized()])
+	return {"surfaces": sf, "size": maxf(box.size.length() * 0.5, 4.0), "joints": joints, "note": "%d chains, %.0f m of ore" % [chains.size(), float(d["length"])]}
 
 
 # --- More helpers (workers) -------------------------------------------------------------
@@ -500,49 +588,96 @@ static func _ghost() -> Material:
 
 
 static func _ship_interior(s: GDScript, c: Dictionary) -> Dictionary:
-	var d: Dictionary = s.call("build", int(c["seed"]), c["params"])
-	var k: Dictionary = s.get_script_constant_map()
-	var floor_y := float(k.get("FLOOR", -1.4))
-	var ramp: Array = k.get("RAMP", [3.0, 22.4, 6.6])
-	var aft: Array = (k.get("ROOMS", []) as Array).back()
+	# (the rooms laid out in the hull as the ship's properties and their own shape it - ShipInteriorLook.layout, MinoanShip.fit:
+	# one set for the two - and the hull round them made from the same values)
+	var vals := AssetProps.values(s, c["params"])
+	var d: Dictionary = s.call("build", int(c["seed"]), {"props": vals, "split": true})
+	var lay: Dictionary = d["layout"]
+	var floor_y := float(lay["floor"])
+	var ramp: Array = lay["ramp"]
+	var aft: Array = (lay["rooms"] as Array).back()
 	var hinge := Transform3D(Basis.IDENTITY, Vector3(0, floor_y, float(ramp[1])))
 	var down := Transform3D(Basis(Vector3.RIGHT, 0.32), Vector3.ZERO)   # (the door let down, the ramp out on it)
-	var rooms: Array = d["rooms"]
+	var cut := -INF
 	if bool(c["params"].get("cutaway", true)):
-		rooms = cutaway(rooms, float(k.get("CEIL", 2.0)) - 0.1)
-	var sf: Array = [{"arrays": rooms, "material": "inside:minoa", "name": "Rooms"},
-		{"mesh": d["door"], "material": "hull:minoa", "xform": hinge * down, "name": "Door"},
-		{"mesh": d["plank"], "material": "hull:minoa", "xform": hinge * down * Transform3D(Basis.IDENTITY, Vector3(0, 0, float(aft[4]) - floor_y - 0.3)), "name": "Ramp"}]
-	var hull: Dictionary = MinoanShip.build()   # (its hull round its rooms, see-through - not picked by a click: you're working on the insides)
-	sf.append({"arrays": hull["core"], "material": _ghost, "name": "Hull (ghost)", "locked": true, "see_through": true, "in_game": "hull:minoa"})
+		var low := 2.0
+		if not bool(lay["same"]):
+			low = INF
+			for r: Array in lay["rooms"]:
+				low = minf(low, float(r[4]))
+		cut = low - 0.1
+	# (the rooms - their floors, walls and ribs - the door and its ramp go with the hull they're in: its shape and warp shape
+	# them too; each thing in them a part of its own, set on them - fittings#throne, fittings#bed...)
+	var parts := AssetParts.of(s)
+	var sf: Array = []
+	var joints: Array = []
+	for k: String in d["pieces"]:
+		var a: Array = d["pieces"][k]
+		var kept: Array = cutaway(a, cut) if cut > -INF else a
+		if kept[Mesh.ARRAY_INDEX] is PackedInt32Array and (kept[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():
+			continue   # (all of it over the cut)
+		var id := "hull" if k == "shell" else "fittings#" + k
+		sf.append({"arrays": kept, "material": "inside:minoa", "name": "Rooms" if id == "hull" else AssetParts.label_of(parts, id), "part": id})
+		if id != "hull":
+			joints.append(_set_in(id, a[Mesh.ARRAY_VERTEX], floor_y))
+	sf.append_array([{"mesh": d["door"], "material": "hull:minoa", "xform": hinge * down, "name": "Door", "part": "hull"},
+		{"mesh": d["plank"], "material": "hull:minoa", "xform": hinge * down * Transform3D(Basis.IDENTITY, Vector3(0, 0, float(aft[4]) - floor_y - 0.3)), "name": "Ramp", "part": "hull"}])
+	var hull: Dictionary = MinoanShip.build(vals, true)   # (its hull round its rooms, in its parts, see-through - not picked by a click: you're working on the insides)
+	for g: Dictionary in MorpheasAdapters.design_parts(s, hull, "hull:minoa", false):
+		g.merge({"material": _ghost, "name": str(g["name"]) + " (ghost)", "locked": true, "see_through": true, "in_game": "hull:minoa"}, true)
+		sf.append(g)
 	var lights: Array = []   # (its lamps - CosmosShipInterior's: the bridge, the quarters, the bay - and the boarding bay's)
 	for l in [[Vector3(0, 1.9, -14.5), 10.0, 0.7], [Vector3(0, 1.6, -3.5), 7.0, 0.5], [Vector3(0, 2.3, 10.0), 11.0, 0.6], [Vector3(0, 1.6, 20.2), 5.0, 0.5]]:
-		lights.append([l[0], l[1], l[2], Color(1.0, 0.78, 0.55)])
+		lights.append([s.call("place", lay, l[0], true), l[1], l[2], Color(1.0, 0.78, 0.55)])
 	return {"surfaces": sf, "size": 24.0, "lights": lights, "eye": [Vector3(0, floor_y + 1.65, float(ramp[1]) - 1.0), Vector3(0, -0.05, -1)],   # (in the boarding bay, looking forward into the hold)
-		"note": "%d rooms" % (k.get("ROOMS", []) as Array).size()}
+		"joints": (hull["joints"] as Array) + joints, "note": "%d rooms" % (lay["rooms"] as Array).size()}
+
+
+## A thing's joint to the rooms it's in (`vs` its corners; `floor_y` the deck's height): stood on the deck (its foot), hung
+## from the ceiling (its top), else on a wall (its back - the side wall nearer, or the wall ahead of it in the middle).
+static func _set_in(id: String, vs: PackedVector3Array, floor_y: float) -> Array:
+	var box := AABB(vs[0], Vector3.ZERO)
+	for v in vs:
+		box = box.expand(v)
+	var c := box.get_center()
+	if box.position.y <= floor_y + 0.08:
+		return ["hull", id, Vector3(c.x, box.position.y, c.z), Vector3.UP, Vector3.FORWARD]
+	if box.position.y > floor_y + 0.6 and box.end.y > floor_y + 3.2:
+		return ["hull", id, Vector3(c.x, box.end.y, c.z), Vector3.DOWN, Vector3.FORWARD]
+	if absf(c.x) < 0.5:
+		return ["hull", id, Vector3(c.x, c.y, box.end.z), Vector3.FORWARD, Vector3.UP]
+	var sx := signf(c.x)
+	return ["hull", id, Vector3(box.end.x if sx > 0.0 else box.position.x, c.y, c.z), Vector3(-sx, 0, 0), Vector3.UP]
 
 
 static func _trader_interior(s: GDScript, c: Dictionary) -> Dictionary:
 	var emp := str(c["emp"]) if str(c["emp"]) != "" else Galaxy.HOME_EMPIRE
-	var ship := CosmosNpcShip.new()
 	var hk := str(c["params"].get("hull", "trader"))
-	ship.setup("trader" if hk in EmpireHulls.BIG_KINDS or hk == "shuttle" else "patrol", null, int(c["seed"]), emp, hk)
-	ship.call("_make_gear")
-	var hull := CosmosNpcInterior.hull_of(ship)
-	if hull == null or ship.get("_ramp") == null:
-		_drop(ship)
+	# (the hull the game gives such a ship - CosmosNpcShip.setup, CosmosHull.build, EmpireHulls.place - made from its
+	# design with the ship's properties: the same set as the ship's, so its insides fit the hull as it's shaped)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(c["seed"])
+	rng.randf()
+	var v := absi(rng.randi()) % EmpireHulls.VARIANTS
+	var reach := CosmosHull.size_of(hk, emp) * 11.0
+	var big: bool = str(CosmosHull.DESIGN.get(hk, hk)) in EmpireHulls.BIG_KINDS
+	var vals := AssetProps.values(s, c["params"])
+	var dz := EmpireHulls.design(EmpireHulls._emp(emp), big, v, reach, vals, true)   # (in its parts: the ship's own)
+	var door: Dictionary = (dz["lay"] as Dictionary).get("door", {})
+	if door.is_empty():
 		return {"error": "no hull to fit rooms in"}
-	var args := CosmosNpcInterior.args_of(ship, hull)
-	var out: Dictionary = s.call("build", int(c["seed"]), {"args": args})
-	var reach := float(ship.reach)
-	var hull_xf: Transform3D = args[1]
-	var hull_mesh: Mesh = hull.mesh
-	_drop(ship)
+	var args := [dz["shell"], Transform3D.IDENTITY, dz["box"], float(door["sill"]), float(door["z"]), float(door["hw"]), float(door["h"])]
+	var out: Dictionary = s.call("build", int(c["seed"]), {"args": args, "props": vals})
 	if out.is_empty():
 		return {"error": "this hull's too slight for any room"}
 	var cut := float(args[3]) + 2.3 if bool(c["params"].get("cutaway", true)) else -INF
-	return {"surfaces": [{"arrays": _cut_mesh(out["mesh"], cut), "material": "inside:" + emp, "name": "Rooms"},
-		{"mesh": hull_mesh, "material": _ghost, "xform": hull_xf, "name": "Hull (ghost)", "locked": true, "see_through": true, "in_game": "hull:" + emp}],
+	# (the rooms go with the hull they're in - its shape and warp shape them too; the hull round them in its parts,
+	# see-through, as it flies - not picked by a click: you're working on the insides)
+	var sf: Array = [{"arrays": _cut_mesh(out["mesh"], cut), "material": "inside:" + emp, "name": "Rooms", "part": "hull"}]
+	for g: Dictionary in MorpheasAdapters.design_parts(s, dz, "hull:" + emp, true):
+		g.merge({"material": _ghost, "name": str(g["name"]) + " (ghost)", "locked": true, "see_through": true, "in_game": "hull:" + emp}, true)
+		sf.append(g)
+	return {"surfaces": sf, "joints": dz["joints"],
 		"size": reach * 0.9, "eye": [Vector3(0, float(args[3]) + 1.65, float(args[4]) - 0.8), Vector3(0, -0.05, -1)],   # (in its boarding bay, looking forward)
 		"lights": (out["rooms"] as Array).map(func(r): return [Vector3(0, float(args[3]) + 2.3, (float(r[1]) + float(r[2])) * 0.5), maxf(float(r[2]) - float(r[1]), 6.0), 1.3,
 			Color(1.0, 0.86, 0.68) if r[0] != "Bridge" else Color(0.85, 0.92, 1.0)]),   # (a lamp a room, as CosmosNpcInterior lights them)
@@ -551,25 +686,37 @@ static func _trader_interior(s: GDScript, c: Dictionary) -> Dictionary:
 
 static func _dungeon(s: GDScript, c: Dictionary) -> Dictionary:
 	var style := str(c["params"].get("style", "dungeon"))
-	var d: Dictionary = s.call("build", absi(int(c["seed"])) + 1, {"style": style})
-	var cut := CosmosDungeon.H - 0.3 if bool(c["params"].get("cutaway", true)) else -INF
-	var sf: Array = [{"arrays": _cut_mesh(d["mesh"], cut), "material": func(): return CosmosTown.material(style), "name": "Halls"}]
-	var fl: Mesh = d.get("flames")
-	if fl and fl.get_surface_count() > 0:
-		sf.append({"mesh": fl, "material": func() -> Material:
-			var fm := StandardMaterial3D.new()
-			fm.albedo_color = Color(1.0, 0.5, 0.12)
-			fm.emission_enabled = true
-			fm.emission = Color(1.0, 0.42, 0.08) * 2.5
-			return fm, "name": "Torches"})
+	var vals := AssetProps.values(s, c["params"])
+	# (in its parts - AssetParts: each entity a part of its own - the floor, the roof, each wall, each pillar's base,
+	# shaft and capital, each torch's bracket and flame, the chest's dais, box, lid and horns, a cave's stones)
+	var d: Dictionary = s.call("build", absi(int(c["seed"])) + 1, {"style": style, "props": vals, "split": true})
+	var cut := float(vals.get("ceiling", CosmosDungeon.H)) - 0.3 if bool(c["params"].get("cutaway", true)) else -INF
+	var parts: Dictionary = d.get("parts", {"halls": d["mesh"]})
+	var sf: Array = []
+	var stone := func(): return CosmosTown.material(style)
+	for id: String in parts:
+		var arr := _cut_mesh(parts[id], cut)
+		var e := {"arrays": arr, "material": stone, "name": AssetParts.label_of(s.get_script_constant_map().get("PARTS", []), id), "part": id}
+		if (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() < 3:   # (the roof, cut away whole: a ghost over the halls, seen through)
+			e.merge({"arrays": _cut_mesh(parts[id], -INF), "material": _ghost, "name": str(e["name"]) + " (ghost)", "see_through": true}, true)
+		sf.append(e)
+	var flame := s.call("flame_material", vals) as Material
+	var fparts: Dictionary = d.get("flame_parts", {"torches": d.get("flames")})
+	for id: String in fparts:
+		var fl: Variant = fparts[id]
+		if fl is Mesh and (fl as Mesh).get_surface_count() > 0:
+			sf.append({"mesh": fl, "material": flame, "name": AssetParts.label_of(s.get_script_constant_map().get("PARTS", []), id), "part": id})
 	var rocks: PackedFloat32Array = d.get("rocks", PackedFloat32Array())
-	if rocks.size() >= 12:
-		sf.append({"arrays": bake(CosmosPlanet.rock_mesh(), rocks), "material": func(): return CosmosStation._mat(Color(0.3, 0.26, 0.22), 0.0, 0.92), "name": "Boulders"})
+	var rock_mat := func(): return CosmosStation._mat(Color(0.3, 0.26, 0.22), 0.0, 0.92)
+	for e: Array in d.get("rock_rooms", []):   # (a cave's boulders: a room's a part)
+		if int(e[2]) - int(e[1]) >= 12:
+			sf.append({"arrays": bake(CosmosPlanet.rock_mesh(), rocks.slice(int(e[1]), int(e[2]))), "material": rock_mat, "name": AssetParts.label_of(s.get_script_constant_map().get("PARTS", []), str(e[0])), "part": str(e[0])})
 	var first: Rect2 = (d["rooms"] as Array)[0][0] if not (d["rooms"] as Array).is_empty() else Rect2()
 	var lights: Array = []
 	for lp: Vector3 in d.get("lights", []):   # (its torches' light - CosmosDungeon's: all of them here)
 		lights.append([lp, 12.0, 4.0, Color(1.0, 0.62, 0.3)])
-	return {"surfaces": sf, "size": CosmosDungeon.CELL * 3.0, "lights": lights, "eye": [Vector3(first.get_center().x, 1.7, first.get_center().y), Vector3(1, -0.05, 0)], "note": "%d rooms, %d torches" % [(d["rooms"] as Array).size(), (d["lights"] as Array).size()]}
+	return {"surfaces": sf, "size": CosmosDungeon.CELL * 3.0, "lights": lights, "joints": d.get("joints", []), "eye": [Vector3(first.get_center().x, 1.7, first.get_center().y), Vector3(1, -0.05, 0)],
+		"note": "%d rooms, %d torches" % [(d["rooms"] as Array).size(), (d["lights"] as Array).size()]}
 
 
 # --- Planets ----------------------------------------------------------------------------
@@ -578,19 +725,48 @@ static func _planet(s: GDScript, c: Dictionary) -> Dictionary:
 	var type := str(c["params"].get("type", "ocean"))
 	var rec := _rec(type, float(c["params"].get("size", 700.0)), int(c["seed"]))
 	var shape := PlanetShape.of(rec, false)
-	var looks: Dictionary = s.call("build", int(c["seed"]), {"shape": shape, "type": type, "noise": Cosmos.noise_ready()})
+	var vals := AssetProps.values(s, c["params"])   # (its properties: PlanetLook.build tints and shapes its looks by them)
+	var looks: Dictionary = s.call("build", int(c["seed"]), {"shape": shape, "type": type, "noise": Cosmos.noise_ready(), "props": vals})
+	var L: Dictionary = looks.get("look", shape.look)
 	var sf: Array = []
 	var r := shape.radius
 	if looks.has("terrain"):
 		var res := clampi(int(c["params"].get("detail", 48.0)), 8, 160)
 		var m: ShaderMaterial = looks["terrain"]
 		m.set_shader_parameter("planet_inv", Projection.IDENTITY)
-		sf.append({"arrays": globe(shape.height, r, res), "material": m, "format": CosmosPlanet.MORPH_FMT, "name": "Ground"})
+		sf.append({"arrays": globe(shape.height, r, res), "material": m, "format": CosmosPlanet.MORPH_FMT, "name": "Ground", "part": "ground"})
 		if shape.sea == 1:
-			sf.append({"mesh": CosmosPlanet.unit_sphere(64, 32), "scale": r, "material": CosmosWaters.sea_material(shape.look, r), "name": "Sea"})
+			var wm := CosmosWaters.sea_material(L, r)
+			s.call("water_tuned", wm, vals, L)
+			var sr := float(looks.get("sea_radius", r))
+			var e := {"mesh": CosmosPlanet.unit_sphere(int(looks.get("sea_detail", 64)), int(looks.get("sea_detail", 64)) / 2), "scale": sr, "material": wm, "name": "Sea", "part": "sea"}
+			if looks.has("sea_oblate"):
+				e["xform"] = Transform3D(Basis.from_scale(Vector3(1.0, 1.0 - float(looks["sea_oblate"]), 1.0)), Vector3.ZERO)
+			sf.append(e)
 	sf.append_array(_round_ground(looks, r))
+	# (its parts - shells round the ground's middle, each shaped about it: the sea, each cloud layer, the air)
+	var joints: Array = []
+	var layer := ["low", "mid", "high"]
+	var ci := 0
+	for e: Dictionary in sf:
+		match str(e["name"]):
+			"Bands":
+				e["part"] = "ground"
+			"Sea":
+				e["part"] = "sea"
+			"Clouds":
+				e["part"] = "clouds#" + layer[mini(ci, 2)]
+				ci += 1
+				if looks.has("cloud_detail"):
+					e["mesh"] = CosmosPlanet.unit_sphere(int(looks["cloud_detail"]), int(looks["cloud_detail"]) / 2)
+			"Atmosphere":
+				e["part"] = "atmosphere"
+				if looks.has("atmo_detail"):
+					e["mesh"] = CosmosPlanet.unit_sphere(int(looks["atmo_detail"]), int(looks["atmo_detail"]) / 2)
+		if e.has("part") and str(e["part"]) != "ground":
+			joints.append(["ground", str(e["part"]), Vector3.ZERO, Vector3.UP, Vector3.BACK])
 	var far := r * (float(shape.look.get("ring_outer", 2.2)) if not (looks.get("rings", []) as Array).is_empty() else 1.15)
-	return {"surfaces": sunlit(sf), "size": far, "note": "%s: %s, radius %d m" % [type, str(rec["template"]), int(r)]}
+	return {"surfaces": sunlit(sf), "size": far, "joints": joints, "note": "%s: %s, radius %d m" % [type, str(rec["template"]), int(r)]}
 
 
 static func _ground(s: GDScript, c: Dictionary) -> Dictionary:
@@ -598,18 +774,27 @@ static func _ground(s: GDScript, c: Dictionary) -> Dictionary:
 	var rec := _rec(type, float(c["params"].get("size", 700.0)), int(c["seed"]))
 	var sh: Object = s.new()
 	sh.call("setup", rec, false)
+	var vals := AssetProps.values(s, c["params"])   # (its properties: the ground's noises and relief, its sea - PlanetShape.shaped)
+	sh.call("shaped", rec, vals)
 	var r := float(sh.get("radius"))
 	var height := func(d: Vector3) -> float: return float(sh.call("height", d))
-	var game := PlanetShape.of(rec, false)   # (its material's look: the record's)
-	var m := PlanetLook.terrain_material(game.look, type, game, Cosmos.noise_ready())
+	var game := PlanetShape.of(rec, false)   # (its material's look: the record's, its sea's colours as the properties tint them)
+	var L: Dictionary = s.call("look_shaped", game.look, vals)
+	var m := PlanetLook.terrain_material(L, type, game, Cosmos.noise_ready())
 	m.set_shader_parameter("amp", float(sh.get("amp")))
+	m.set_shader_parameter("radius", r)
+	m.set_shader_parameter("sea", int(sh.get("sea")))
 	m.set_shader_parameter("planet_inv", Projection.IDENTITY)
 	var sea := int(sh.get("sea"))
 	if str(c["params"].get("view", "globe")) == "globe":
-		var sf: Array = [{"arrays": globe(height, r, 64), "material": m, "format": CosmosPlanet.MORPH_FMT, "name": "Ground"}]
+		var sf: Array = [{"arrays": globe(height, r, 64), "material": m, "format": CosmosPlanet.MORPH_FMT, "name": "Ground", "part": "ground"}]
+		var joints: Array = []
 		if sea > 0:
-			sf.append({"mesh": CosmosPlanet.unit_sphere(64, 32), "scale": r, "material": CosmosWaters.sea_material(game.look, r) if sea == 1 else PlanetLook.sea_material(game.look, sea, r, null), "name": "Sea"})
-		return {"surfaces": sunlit(sf), "size": r * 1.1, "note": "%s: radius %d m, relief %d m" % [type, int(r), int(float(sh.get("amp")))]}
+			var sm: Material = CosmosWaters.sea_material(L, r) if sea == 1 else PlanetLook.sea_material(L, sea, r, null)
+			s.call("sea_tuned", sm, vals)
+			sf.append({"mesh": CosmosPlanet.unit_sphere(64, 32), "scale": r, "material": sm, "name": "Sea", "part": "sea"})
+			joints.append(["ground", "sea", Vector3.ZERO, Vector3.UP, Vector3.BACK])   # (a shell round the ground's middle: shaped about it)
+		return {"surfaces": sunlit(sf), "size": r * 1.1, "joints": joints, "note": "%s: radius %d m, relief %d m" % [type, int(r), int(float(sh.get("amp")))]}
 	# Close up: a patch on its highest ground near the seed's spot.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(c["seed"])
@@ -626,7 +811,8 @@ static func _ground(s: GDScript, c: Dictionary) -> Dictionary:
 	var centre: Vector3 = pc[1]
 	var xf := _stand(centre)
 	var sf2: Array = [{"arrays": pc[0], "material": m, "format": CosmosPlanet.MORPH_FMT, "name": "Ground", "xform": Transform3D(xf.basis, Vector3.ZERO),
-		"instance": {"patch_info": Vector4(centre.x, centre.y, centre.z, 0.0)}}]
+		"instance": {"patch_info": Vector4(centre.x, centre.y, centre.z, 0.0)}, "part": "ground"}]
+	var joints2: Array = []
 	if sea > 0:
 		var water := PackedVector3Array()
 		var wn := PackedVector3Array()
@@ -639,24 +825,31 @@ static func _ground(s: GDScript, c: Dictionary) -> Dictionary:
 			wn.append(up)
 		var wm := func() -> Material:
 			var mm := StandardMaterial3D.new()
-			mm.albedo_color = (game.look.get("water_shallow", Color(0.1, 0.4, 0.5)) as Color) * Color(1, 1, 1, 0.7)
+			mm.albedo_color = (L.get("water_shallow", Color(0.1, 0.4, 0.5)) as Color) * Color(1, 1, 1, 0.7)
 			mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			mm.roughness = 0.1
 			mm.cull_mode = BaseMaterial3D.CULL_DISABLED
 			return mm
-		sf2.append({"arrays": _arrays(water, wn), "material": wm, "xform": Transform3D(xf.basis, Vector3.ZERO), "name": "Water level"})
-	return {"surfaces": sunlit(sf2), "size": size * 0.5, "note": "%d m of ground round its highest point found (%d m up)" % [int(size), int(best_h)]}
+		sf2.append({"arrays": _arrays(water, wn), "material": wm, "xform": Transform3D(xf.basis, Vector3.ZERO), "name": "Water level", "part": "sea"})
+		joints2.append(["ground", "sea", xf.basis * o, Vector3.UP, Vector3.BACK])   # (the water's level over the patch's middle)
+	return {"surfaces": sunlit(sf2), "size": size * 0.5, "joints": joints2, "note": "%d m of ground round its highest point found (%d m up)" % [int(size), int(best_h)]}
 
 
 static func _waters(s: GDScript, c: Dictionary) -> Dictionary:
 	var rec := _rec("ocean", float(c["params"].get("size", 500.0)), int(c["seed"]))
 	var shape := PlanetShape.of(rec, false)
 	shape.water = PlanetWater.make(shape)
-	var bodies: Array = s.call("build", int(c["seed"]), {"shape": shape})
+	var vals := AssetProps.values(s, c["params"])   # (its properties: WatersLook.make shapes the bodies by them, material tints them)
+	var bodies: Array = s.call("build", int(c["seed"]), {"shape": shape, "props": vals})
 	var r := shape.radius
 	var gm := PlanetLook.terrain_material(shape.look, "ocean", shape, Cosmos.noise_ready())
 	gm.set_shader_parameter("planet_inv", Projection.IDENTITY)
 	var sf: Array = [{"arrays": globe(shape.height, r, 96), "material": gm, "format": CosmosPlanet.MORPH_FMT, "name": "Ground"}]
+	var L := shape.look
+	var w := shape.water
+	var mats := [s.call("material", L, 2, vals), s.call("material", L, 3, vals)]
+	var joints: Array = []
+	var outflow := {}   # (a lake's id -> [its river's id, where it leaves the lake, the way downstream])
 	var rivers := 0
 	var lakes := 0
 	for b: Array in bodies:
@@ -664,16 +857,45 @@ static func _waters(s: GDScript, c: Dictionary) -> Dictionary:
 		if arr.is_empty() or arr[Mesh.ARRAY_VERTEX] == null or (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
 			continue
 		var body := 3 if str(b[0]) == "river" else 2
-		var L := shape.look
-		sf.append({"arrays": arr, "material": func(): return s.call("material", L, body), "xform": Transform3D(Basis.IDENTITY, b[2]), "name": "River" if body == 3 else "Lake"})
+		# (each river's stretch and each lake a part of its own; their vertices already on the world - no placing)
+		var id := ("rivers#%d" % rivers) if body == 3 else ("lakes#%d" % int(b[3]))
+		sf.append({"arrays": arr, "material": mats[body - 2], "name": "River" if body == 3 else "Lake", "part": id})
 		if body == 3:
 			rivers += 1
+			# (where it meets what it runs into: a lake below it, else the sea - its mouth, upstream into it)
+			var i0 := int(b[3][0])
+			var i1 := int(b[3][1])
+			var at := w.pts[i1].normalized() * (w.radius + w.lvl[i1] + 0.03)
+			var up := w.pts[i1].normalized()
+			var dn := w.pts[i1] - w.pts[maxi(i1 - 1, i0)]
+			var into := -1
+			if i1 + 1 < w.pts.size():
+				into = w.lake_at(w.pts[i1 + 1] / w.radius)
+			joints.append(["lakes#%d" % into if into >= 0 else "sea", id, at, (-dn - up * (-dn).dot(up)).normalized(), up])
+			if i0 > 0:
+				var from := w.lake_at(w.pts[i0 - 1] / w.radius)
+				if from >= 0 and not outflow.has(from):
+					outflow[from] = [id, w.pts[i0].normalized() * (w.radius + w.lvl[i0] + 0.03), w.pts[i0].normalized()]
 		else:
 			lakes += 1
-	if sf.size() == 1:
+	if rivers + lakes == 0:
 		return {"error": "this world has no lakes or rivers (another seed)"}
-	sf.append({"mesh": CosmosPlanet.unit_sphere(64, 32), "scale": r, "material": CosmosWaters.sea_material(shape.look, r), "name": "Sea"})
-	return {"surfaces": sunlit(sf), "size": r * 1.05, "note": "%d rivers, %d lakes" % [rivers, lakes]}
+	for li: int in outflow:   # (a lake on the river that leaves it: at its outflow)
+		var o: Array = outflow[li]
+		var lc := (w.lakes[li]["dir"] as Vector3) * (w.radius + float(w.lakes[li]["level"]))
+		var way := lc - (o[1] as Vector3)
+		joints.append([o[0], "lakes#%d" % li, o[1], (way - (o[2] as Vector3) * way.dot(o[2])).normalized(), o[2]])
+	var made := {"sea": true}
+	for e: Dictionary in sf:
+		made[str(e.get("part", ""))] = true
+	joints = joints.filter(func(j): return made.has(str(j[0])) and made.has(str(j[1])))
+	var sm: Material = s.call("sea_material", L, r, vals)
+	var sd := int(vals.get("sea_detail", 64))
+	var se := {"mesh": CosmosPlanet.unit_sphere(sd, sd / 2), "scale": r + float(vals.get("sea_rise", 0.0)), "material": sm, "name": "Sea", "part": "sea"}
+	if float(vals.get("sea_oblate", 0.0)) != 0.0:
+		se["xform"] = Transform3D(Basis.from_scale(Vector3(1.0, 1.0 - float(vals["sea_oblate"]), 1.0)), Vector3.ZERO)
+	sf.append(se)
+	return {"surfaces": sunlit(sf), "size": r * 1.05, "joints": joints, "note": "%d rivers, %d lakes" % [rivers, lakes]}
 
 
 static func _voxels(s: GDScript, c: Dictionary) -> Dictionary:
@@ -682,26 +904,17 @@ static func _voxels(s: GDScript, c: Dictionary) -> Dictionary:
 	var r := float(c["params"].get("r", 3.0))
 	var kind := str(c["params"].get("dig", "pit"))
 	var up := Vector3.UP
-	var along := Vector3.RIGHT
-	var spots: Array = []   # [direction, its middle's height]
-	match kind:
-		"trench":
-			for i in 7:
-				spots.append([(up * sh.radius + along * (i - 3) * r * 0.9).normalized(), -r * 0.4])
-		"tunnel":
-			for i in 9:
-				spots.append([(up * sh.radius + along * i * r * 0.8).normalized(), -r * 0.3 - i * r * 0.45])
-		_:
-			for i in 3:
-				spots.append([up, -r * 0.5 - i * r * 0.8])
-	for e: Array in spots:
-		sh.add_dig(e[0], r, e[1])
+	var vals := AssetProps.values(s, c["params"])   # (its properties: VoxelsLook.plan's carves, the mesher's voxels and rim)
+	var dig: Dictionary = s.call("plan", kind, r, sh.radius, vals, up, Vector3.RIGHT)
+	var carves: Array = (dig["mouth"] as Array) + (dig["shaft"] as Array)
+	for e: Array in carves:
+		sh.add_dig(e[0], e[1], e[2])
 	var C: float = s.get_script_constant_map().get("CHUNK", 8.0)
 	var keys := {}
-	for e: Array in spots:
-		var p: Vector3 = (e[0] as Vector3) * (sh.radius + float(e[1]))
-		var lo := ((p - Vector3.ONE * (r + 2.0)) / C).floor()
-		var hi := ((p + Vector3.ONE * (r + 2.0)) / C).floor()
+	for e: Array in carves:
+		var p: Vector3 = (e[0] as Vector3) * (sh.radius + float(e[2]))
+		var lo := ((p - Vector3.ONE * (float(e[1]) + 2.0)) / C).floor()
+		var hi := ((p + Vector3.ONE * (float(e[1]) + 2.0)) / C).floor()
 		for x in range(int(lo.x), int(hi.x) + 1):
 			for y in range(int(lo.y), int(hi.y) + 1):
 				for z in range(int(lo.z), int(hi.z) + 1):
@@ -711,16 +924,26 @@ static func _voxels(s: GDScript, c: Dictionary) -> Dictionary:
 		var m := PlanetLook.terrain_material(FLORA_LOOK, "rocky", sh, null)
 		m.set_shader_parameter("planet_inv", Projection.IDENTITY)
 		return m
+	var vox := float(vals.get("voxel_size", 0.5))
+	var blocky := float(vals.get("blocky", 0.0))
 	var sf: Array = []
+	var ground_cy := floori(sh.radius / C) - 1   # (the chunks the ground's face runs through and above: the mouth's; below them the shaft's)
 	for k: Vector3i in keys:
 		var o := Vector3(k) * C
-		var arr: Array = s.call("build", 0, {"shape": sh, "corner": o})
+		var arr: Array = s.call("mesh_chunk", sh, o, sh.digs_near(o + Vector3.ONE * C * 0.5, C + 1.0), vox, blocky)
 		if arr.is_empty():
 			continue
-		sf.append({"arrays": arr, "material": mat, "xform": Transform3D(Basis.IDENTITY, o - top), "instance": {"patch_info": Vector4(o.x, o.y, o.z, 0.0)}, "name": "Chunk %d,%d,%d" % [k.x, k.y, k.z]})
+		sf.append({"arrays": arr, "material": mat, "xform": Transform3D(Basis.IDENTITY, o - top), "instance": {"patch_info": Vector4(o.x, o.y, o.z, 0.0)},
+			"name": "Chunk %d,%d,%d" % [k.x, k.y, k.z], "part": "mouth" if k.y >= ground_cy else "shaft"})
 	if sf.is_empty():
 		return {"error": "the carves cut nothing"}
-	return {"surfaces": sunlit(sf), "size": r * 4.0 + (r * 6.0 if kind != "pit" else 0.0), "note": "a %s: %d chunks" % [kind, sf.size()]}
+	# (the shaft hangs under the mouth: where the first carve below the mouth's chunks meets them, straight down)
+	var joints: Array = []
+	if sf.any(func(e): return e["part"] == "shaft") and sf.any(func(e): return e["part"] == "mouth"):
+		var e0: Array = (dig["shaft"] as Array)[0] if not (dig["shaft"] as Array).is_empty() else carves[carves.size() - 1]
+		var axis := (e0[0] as Vector3) * (sh.radius + float(e0[2])) - top
+		joints.append(["mouth", "shaft", Vector3(axis.x, ground_cy * C - sh.radius, axis.z), Vector3.DOWN, Vector3.RIGHT])
+	return {"surfaces": sunlit(sf), "size": r * 4.0 + (r * 6.0 if kind != "pit" else 0.0), "joints": joints, "note": "a %s: %d chunks" % [kind, sf.size()]}
 
 
 ## A stand-in world's look (land colours) for the previews that need one.
@@ -732,7 +955,9 @@ const FLORA_LOOK := {"land_low": Color(0.42, 0.36, 0.27), "land_mid": Color(0.36
 static func _sea_life(s: GDScript, c: Dictionary) -> Dictionary:
 	var sh := PlanetShape.new()
 	sh.look = {"land_mid": Color(0.3, 0.45, 0.25), "land_low": Color(0.7, 0.65, 0.5)}
-	var dz: Dictionary = s.call("build", int(c["seed"]), {"shape": sh})
+	var vals := AssetProps.values(s, c["params"])   # (its properties - each kind a part, AssetParts)
+	vals["_split"] = true   # (its meshes made with their pieces: each separate object a part of its own)
+	var dz: Dictionary = s.call("build", int(c["seed"]), {"shape": sh, "props": vals})
 	var want := str(c["params"].get("kind", "all"))
 	var k: Dictionary = s.get_script_constant_map()
 	var plants_sh: Shader = k.get("PLANTS")
@@ -741,26 +966,23 @@ static func _sea_life(s: GDScript, c: Dictionary) -> Dictionary:
 		m.shader = plants_sh
 		m.set_shader_parameter("current", Vector3(0.3, 0, 0))
 		return m
-	var items: Array = []   # [name, arrays, material, size, custom]
+	var items: Array = []   # [name, arrays, material, size, custom, part]
 	for p: Dictionary in dz["plants"]:
-		items.append([str(p["kind"]), p["arrays"], plant_mat, float(p["h"]), Color(0.5, 0.5, 0.5, 0.5)])
+		items.append([str(p["kind"]), p["arrays"], plant_mat, float(p["h"]), Color(0.5, 0.5, 0.5, 0.5), str(p["kind"])])
 	var i := 0
 	for f: Dictionary in dz["fish"]:
 		var sz := float(f["size"])
-		items.append(["fish" if i == 0 else "fish %d" % i, f["arrays"], func(): return s.call("life_material", 0, sz, 0.0), sz, Color(0.5, 0.5, 0.5, 0.3)])
+		items.append(["fish" if i == 0 else "fish %d" % i, f["arrays"], func(): return s.call("life_material", 0, sz, 0.0), sz, Color(0.5, 0.5, 0.5, 0.3), "fish#" + ["shoal", "reef_a", "reef_b"][mini(i, 2)]])   # (each fish its own instance of the kind)
 		i += 1
-	items.append(["ray", dz["ray"]["arrays"], func(): return s.call("life_material", 1, 1.0, 0.0), 2.0, null])
+	items.append(["ray", dz["ray"]["arrays"], func(): return s.call("life_material", 1, 1.0, 0.0), 2.0, null, "ray"])
 	var eel_s := float(dz["eel"]["size"])
-	items.append(["eel", dz["eel"]["arrays"], func(): return s.call("life_material", 2, 1.0, 0.0), eel_s, null])
+	items.append(["eel", dz["eel"]["arrays"], func(): return s.call("life_material", 2, 1.0, 0.0), eel_s, null, "eel"])
 	var jl := float(dz["jelly"]["size"])
-	items.append(["jelly", dz["jelly"]["arrays"], func(): return s.call("life_material", 3, jl, 0.0), jl * 2.0, Color(0.5, 0.5, 0.5, 0.3)])
-	var tone: Color = dz["rock_tone"]
-	var rock_sh: Shader = k.get("ROCK")
-	items.append(["rock", (s.call("rock_mesh") as Mesh).surface_get_arrays(0), func() -> Material:
-		var m := ShaderMaterial.new()
-		m.shader = rock_sh
-		m.set_shader_parameter("tone", tone)
-		return m, 1.4, Color(0.5, 0.5, 0.5, 0.5)])
+	items.append(["jelly", dz["jelly"]["arrays"], func(): return s.call("life_material", 3, jl, 0.0), jl * 2.0, Color(0.5, 0.5, 0.5, 0.3), "jelly"])
+	var rock_m := ShaderMaterial.new()   # (made here, not later: its tone is the boulder's colour properties')
+	rock_m.shader = k.get("ROCK")
+	rock_m.set_shader_parameter("tone", dz["rock_tone"])
+	items.append(["rock", s.call("rock_arrays", vals), rock_m, 1.4, Color(0.5, 0.5, 0.5, 0.5), "rock"])
 	var sf: Array = []
 	var x := 0.0
 	for it: Array in items:
@@ -768,19 +990,40 @@ static func _sea_life(s: GDScript, c: Dictionary) -> Dictionary:
 		if want != "all" and not nm.begins_with(want):
 			continue
 		var sz := float(it[3])
-		var e := {"arrays": it[1], "material": it[2], "name": nm}
+		var xf := Transform3D.IDENTITY
 		if want == "all":
-			e["xform"] = Transform3D(Basis.IDENTITY, Vector3(x + sz * 0.5, 0, 0))
+			xf = Transform3D(Basis.IDENTITY, Vector3(x + sz * 0.5, 0, 0))
 			x += maxf(sz, 1.0) + 0.8
-		if it[4] != null:
-			e["custom"] = it[4]
-		sf.append(e)
+		# (each thing its parts: the thing itself - its kind's part, or an instance of it ("fish#shoal") - and every
+		# separate object on it an instance of its kind ("fish#shoal_tail", "kelp#frond0"), joined where it sits)
+		var root := str(it[5])
+		var kind := root.get_slice("#", 0)
+		var inst := root.get_slice("#", 1) + "_" if "#" in root else ""
+		for pc: Array in s.call("pieces_of", it[1]):
+			var pid := root if str(pc[0]) == "" else "%s#%s%s" % [kind, inst, str(pc[0])]
+			var e := {"arrays": pc[1], "material": it[2], "name": nm if str(pc[0]) == "" else "%s %s" % [nm, str(pc[0]).replace("_", " ")], "part": pid}
+			if want == "all":
+				e["xform"] = xf
+			if it[4] != null:
+				e["custom"] = it[4]
+			var j: Array = pc[2]
+			if not j.is_empty():
+				var par := root if str(j[0]) == "" else "%s#%s%s" % [kind, inst, str(j[0])]
+				e["_joint"] = [par, pid, j[1], j[2], j[3]]
+			sf.append(e)
 	if sf.is_empty():
 		return {"error": "no %s in this sea" % want}
 	if want == "all":   # (the row centred)
 		for e: Dictionary in sf:
 			e["xform"] = (e["xform"] as Transform3D).translated(Vector3(-x * 0.5, 0, 0))
-	return {"surfaces": sf, "size": (maxf(x * 0.3, 3.0) if want == "all" else maxf(float(items.filter(func(it): return str(it[0]).begins_with(want))[0][3]), 0.5)),
+	var joints: Array = []   # (in the asset's space: where each piece sits on its thing)
+	for e: Dictionary in sf:
+		if e.has("_joint"):
+			var j: Array = e["_joint"]
+			e.erase("_joint")
+			var t: Transform3D = e.get("xform", Transform3D.IDENTITY)
+			joints.append([j[0], j[1], t * (j[2] as Vector3), t.basis * (j[3] as Vector3), t.basis * (j[4] as Vector3)])
+	return {"surfaces": sf, "joints": joints, "size": (maxf(x * 0.3, 3.0) if want == "all" else maxf(float(items.filter(func(it): return str(it[0]).begins_with(want))[0][3]), 0.5)),
 		"note": "%d kinds of plants, 3 of fish, a ray, an eel, a jellyfish" % (dz["plants"] as Array).size()}
 
 
@@ -812,7 +1055,8 @@ static func _road(s: GDScript, c: Dictionary) -> Dictionary:
 		pts.append(Vector3(sin(a), cos(a), 0.12 * sin(a * 9.0)).normalized())   # (a gentle bend)
 	var length := (n - 1) * step
 	var paved := float(c["params"].get("paved", 120.0))
-	var res: Array = s.call("build", int(c["seed"]), {"shape": sh, "pts": pts, "pave": Vector2(paved, -1.0), "length": length, "width": float(c["params"].get("width", 4.4))})
+	var res: Array = s.call("build", int(c["seed"]), {"shape": sh, "pts": pts, "pave": Vector2(paved, -1.0), "length": length, "width": float(c["params"].get("width", 4.4)),
+		"props": AssetProps.values(s, c["params"])})
 	if res.is_empty():
 		return {"error": "no road piece"}
 	var centre: Vector3 = res[1]
@@ -822,7 +1066,7 @@ static func _road(s: GDScript, c: Dictionary) -> Dictionary:
 	gm.set_shader_parameter("planet_inv", Projection.IDENTITY)
 	var gxf := Transform3D(Basis.IDENTITY, (gp[1] as Vector3) - centre)
 	var xf := _stand(centre)
-	return {"surfaces": sunlit([{"arrays": res[0], "material": func(): return s.call("material", L), "xform": Transform3D(xf.basis, Vector3.ZERO), "name": "Road"},
+	return {"surfaces": sunlit([{"arrays": res[0], "material": func(): return s.call("material", L), "xform": Transform3D(xf.basis, Vector3.ZERO), "name": "Road", "part": "road"},
 		{"arrays": gp[0], "material": gm, "format": CosmosPlanet.MORPH_FMT, "xform": Transform3D(xf.basis, Vector3.ZERO) * gxf,
 			"instance": {"patch_info": Vector4((gp[1] as Vector3).x, (gp[1] as Vector3).y, (gp[1] as Vector3).z, 0.0)}, "name": "Ground"}]),
 		"size": length * 0.4, "note": "%d m, paved %s" % [int(length), ("the first %d m" % int(paved)) if paved >= 0.0 else "nowhere"]}
@@ -835,19 +1079,30 @@ static func _landing(s: GDScript, c: Dictionary) -> Dictionary:
 	if kind == "village" and (seed / 7) % 2 == 0:
 		seed += 7   # (a village with its pad: seed / 7 odd - CosmosLandingField.pads_of)
 	var site := {"kind": kind, "seed": seed, "r": 420.0, "empire": emp}
-	var d: Dictionary = s.call("build", seed, {"site": site})
-	var sf: Array = [{"arrays": d["deck"], "material": "hull:" + emp, "name": "Pads"}]
-	var la: Array = d["lamps"]
-	if la[Mesh.ARRAY_VERTEX] != null and not (la[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
-		sf.append({"arrays": la, "material": func(): return CosmosTown.material(emp), "instance": {"lamp_lit": 1.0}, "name": "Lamps"})
-	if (d["deck"][Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+	var d: Dictionary = s.call("build", seed, {"site": site, "props": AssetProps.values(s, c["params"]), "split": true})
+	var sf: Array = []
+	var box := AABB()
+	var first := true
+	for id: String in d["parts"]:   # (each part its own surfaces - a pad, a beacon, the tower: AssetParts)
+		var pr: Array = d["parts"][id]
+		if not (pr[0][Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+			sf.append({"arrays": pr[0], "material": "hull:" + emp, "name": id.capitalize(), "part": id})
+			for p: Vector3 in pr[0][Mesh.ARRAY_VERTEX]:   # (framed on everything but its lamps, as the game's one deck mesh)
+				box = AABB(p, Vector3.ZERO) if first else box.expand(p)
+				first = false
+		var la: Array = pr[1]
+		if la[Mesh.ARRAY_VERTEX] != null and not (la[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+			sf.append({"arrays": la, "material": func(): return CosmosTown.material(emp), "instance": {"lamp_lit": 1.0}, "name": id.capitalize() + " lamps", "part": id})
+	if first:
 		return {"error": "no pads on this town's ground (another seed)"}
-	var box := AABB((d["deck"][Mesh.ARRAY_VERTEX] as PackedVector3Array)[0], Vector3.ZERO)
-	for p: Vector3 in d["deck"][Mesh.ARRAY_VERTEX]:
-		box = box.expand(p)
+	var off := -box.get_center() * Vector3(1, 0, 1)
 	for e: Dictionary in sf:
-		e["xform"] = Transform3D(Basis.IDENTITY, -box.get_center() * Vector3(1, 0, 1))
-	return {"surfaces": sf, "size": box.size.length() * 0.45, "note": "%d pads%s" % [CosmosLandingField.pads_of(site).size(), ", a control tower" if CosmosLandingField.tower_of(site) != null else ""]}
+		e["xform"] = Transform3D(Basis.IDENTITY, off)
+	var joints: Array = []
+	for j: Array in d["joints"]:
+		joints.append([j[0], j[1], (j[2] as Vector3) + off, j[3], j[4]])
+	return {"surfaces": sf, "size": box.size.length() * 0.45, "joints": joints,
+		"note": "%d pads%s" % [CosmosLandingField.pads_of(site).size(), ", a control tower" if CosmosLandingField.tower_of(site) != null else ""]}
 
 
 static func _lamps(s: GDScript, c: Dictionary) -> Dictionary:
@@ -857,13 +1112,20 @@ static func _lamps(s: GDScript, c: Dictionary) -> Dictionary:
 	b.rng.seed = int(c["seed"])
 	b.emp = emp
 	b.taper = float((CosmosTown.LOOKS.get(emp, CosmosTown.LOOKS[""]) as Array)[12])
+	b.props = AssetProps.values(s, c["params"])
+	b.split = true   # (each lamp a part of its own, each flame one on it: AssetParts)
 	s.call("place", b, kind, emp)
 	if b.verts.is_empty():
 		return {"error": "no lamps"}
-	var arr := _arrays(b.verts, b.norms, b.cols, b.idx)
+	var sf: Array = []
+	var by: Dictionary = b.parts()
+	for id: String in by:
+		var e := {"arrays": by[id], "material": func(): return CosmosTown.material(emp), "instance": {"lamp_lit": 1.0}, "name": id.capitalize() if id != "" else "Lamps"}
+		if id != "":
+			e["part"] = id
+		sf.append(e)
 	var half: float = CosmosTown.layout(kind)["half"]
-	return {"surfaces": [{"arrays": arr, "material": func(): return CosmosTown.material(emp), "instance": {"lamp_lit": 1.0}, "name": "Lamps"}],
-		"size": half, "note": "lit (as by night)"}
+	return {"surfaces": sf, "joints": b.joints, "size": half, "note": "lit (as by night) - %d lamps" % sf.filter(func(e): return not str(e.get("part", "")).begins_with("flames")).size()}
 
 
 # --- Building ---------------------------------------------------------------------------
@@ -874,16 +1136,28 @@ static func _build_kit(s: GDScript, c: Dictionary) -> Dictionary:
 	var want := str(c["params"].get("piece", "all"))
 	var ids: Array = BuildKit.PIECES.keys() if want == "all" else [want]
 	var b := CosmosTown.Builder.new()
+	var v := AssetProps.values(s, c["params"])
+	b.props = v
+	b.split = true
 	var cols := ceili(sqrt(float(ids.size())))
 	var gap := 9.0
 	var i := 0
+	var wear: float = [1.0, 0.6, 0.4, 0.1][clampi(int(v.get("kit_wear", 0)), 0, 3)]
 	for id in ids:
 		var at := Vector3((i % cols) * gap - (cols - 1) * gap * 0.5, 0.0, (i / cols) * gap - (cols - 1) * gap * 0.5) if ids.size() > 1 else Vector3.ZERO
-		s.call("emit", b, {"t": id, "s": emp, "m": tier, "p": [at.x, 0.0, at.z]}, false, true)
+		var pc := {"t": id, "s": emp, "m": tier, "p": [at.x, 0.0, at.z], "c": int(v.get("kit_paint", 0)), "r": int(v.get("kit_turn", 0))}
+		if wear < 1.0:   # (worn: its toughness part gone)
+			pc["hp"] = BuildKit.hp_of(str(id), tier) * wear
+		b.use("%s#%s" % [BuildKit.KIND_OF.get(str(BuildKit.info(str(id)).get("cat", "")), "furniture"), id])
+		s.call("emit", b, pc, false, true)
 		i += 1
 	if b.verts.is_empty():
 		return {"error": "%s made no faces" % want}
-	return {"surfaces": [{"arrays": _arrays(b.verts, b.norms, b.cols, b.idx), "material": func(): return CosmosTown.material(emp, true), "name": "Pieces" if ids.size() > 1 else want}],
+	var sf: Array = []
+	var by: Dictionary = b.parts()
+	for pid: String in by:
+		sf.append({"arrays": by[pid], "material": func(): return CosmosTown.material(emp, true), "name": pid, "part": pid})
+	return {"surfaces": sf, "joints": [],
 		"size": (cols * gap * 0.6) if ids.size() > 1 else 5.0, "note": "%d piece(s), %s, tier %s" % [ids.size(), emp, str(tier)]}
 
 
@@ -893,26 +1167,62 @@ static func _star(s: GDScript, c: Dictionary) -> Dictionary:
 	var kind := str(c["params"].get("star", "yellow"))
 	var t: Dictionary = Galaxy.STARS.get(kind, Galaxy.STARS["yellow"])
 	var radius := float(t["radius"]) * CosmosStar.SIZE_TO_R
-	var root: Node3D = s.call("build", int(c["seed"]), {"radius": radius, "color": t["color"], "spec": {}, "noise": Cosmos.noise_ready()})
-	var sf := harvest(root)
+	var root: Node3D = s.call("build", int(c["seed"]), {"radius": radius, "color": t["color"], "spec": {}, "noise": Cosmos.noise_ready(), "props": AssetProps.values(s, c["params"])})
+	var sf := _tag_parts(root, harvest(root))
 	_drop(root)
-	return {"surfaces": sf, "size": radius * 1.6, "note": "%s, radius %d m" % [str(t["name"]), int(radius)]}
+	return {"surfaces": sf, "size": radius * 1.6, "joints": s.call("joints"), "note": "%s, radius %d m" % [str(t["name"]), int(radius)]}
 
 
 static func _gate(s: GDScript, c: Dictionary) -> Dictionary:
 	var emp := str(c["emp"])
 	var accent: Color = Galaxy.empire_color(emp) if emp != "" else Color(0.6, 0.8, 1.0)
-	var root: Node3D = s.call("build", int(c["seed"]), {"accent": accent, "noise": Cosmos.noise_ready()})
-	var sf := harvest(root)
+	var root: Node3D = s.call("build", int(c["seed"]), {"accent": accent, "noise": Cosmos.noise_ready(), "props": AssetProps.values(s, c["params"])})
+	var sf := _tag_parts(root, harvest(root))
+	var joints: Array = root.get_meta("joints", [])
 	_drop(root)
-	return {"surfaces": sf, "size": float(s.get_script_constant_map().get("RADIUS", 320.0)) * 1.2}
+	return {"surfaces": sf, "size": float(s.get_script_constant_map().get("RADIUS", 320.0)) * 1.2, "joints": joints}
+
+
+## The hangar's ghost of a station mesh's material: the plain ghost, or (a material of one colour - the pads' decks, the
+## lamps) the ghost tinted with it, lit ones brighter (`tints`: those made in this build, by material).
+static func _ghost_of(m: Material, tints: Dictionary) -> Variant:
+	if not m is StandardMaterial3D:
+		return _ghost
+	if not tints.has(m):
+		var b := m as StandardMaterial3D
+		var g := _ghost() as StandardMaterial3D
+		var c := Color(0.6, 0.75, 0.9).lerp(b.albedo_color, 0.6)
+		g.albedo_color = Color(c.r, c.g, c.b, 0.35 if b.emission_enabled else 0.12)
+		tints[m] = g
+	return tints[m]
+
+
+## Surfaces `sf` harvested from `root` tagged with their parts (each mesh's meta "asset_part", by its node's name).
+static func _tag_parts(root: Node3D, sf: Array) -> Array:
+	var by := {}
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if mi.has_meta("asset_part"):
+			by[str(mi.name)] = str(mi.get_meta("asset_part"))
+	for e: Dictionary in sf:
+		var nm := str(e.get("name", ""))
+		if not by.has(nm) and nm.contains(" "):
+			nm = nm.get_slice(" ", 0)
+		if by.has(nm):
+			e["part"] = by[nm]
+	return sf
 
 
 static func _empire_kit(s: GDScript, c: Dictionary) -> Dictionary:
 	var emp := _emp(c)
 	var kind := str(c["params"].get("kind", "hull"))
-	var d: Dictionary = s.call("build", int(c["seed"]), c["params"])
-	return {"surfaces": [{"arrays": d["arrays"], "material": func(): return s.call("mat", kind, emp if emp != "" else "minoa"), "name": "Board"}], "size": 11.0,
+	var e := emp if emp != "" else "minoa"
+	var props := AssetProps.values(s, c["params"])
+	var d: Dictionary = s.call("build", int(c["seed"]), {"props": props, "split": true, "kind": kind, "empire": e})
+	var own: Variant = d.get("material")   # (a material of its own when a paint property moved; else the shared one)
+	var sf: Array = []
+	for p: Array in d["parts"]:
+		sf.append({"arrays": p[1], "material": own if own != null else func(): return s.call("mat", kind, e), "name": "Board " + str(p[0]), "part": p[0]})
+	return {"surfaces": sf, "size": 11.0 * float(props.get("board_scale", 1.0)), "joints": d["joints"],
 		"note": "%s's look, its %s material" % [emp if emp != "" else "the independents", kind]}
 
 
@@ -925,10 +1235,23 @@ static func _creature(s: GDScript, c: Dictionary) -> Dictionary:
 	var k := CosmosFauna.species(id, rng)
 	if str(k.get("model", "")) != "":
 		return {"error": "the %s has a model of its own (its own entry)" % id}
-	var root: Node3D = s.call("build", int(c["seed"]), {"kind": k})
+	var root: Node3D = s.call("build", int(c["seed"]), {"kind": k, "props": AssetProps.values(s, c["params"])})
 	var sf := harvest(root)
+	# (each surface its part - the meshes' "asset_part", in harvest's order - and where the parts meet)
+	var i := 0
+	var joints: Array = []
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null or not _shown(mi, root):
+			continue
+		for j in mi.mesh.get_surface_count():
+			if i < sf.size() and mi.has_meta("asset_part"):
+				sf[i]["part"] = str(mi.get_meta("asset_part"))
+			i += 1
+	for n: Node in root.find_children("*", "Node3D", true, false):
+		if n.has_meta("asset_joints"):
+			joints = n.get_meta("asset_joints")
 	_drop(root)
-	return {"surfaces": sf, "size": maxf(2.0, float(k.get("size", 1.0)) * 2.0), "note": str(k.get("name", id))}
+	return {"surfaces": sf, "joints": joints, "size": maxf(2.0, float(k.get("size", 1.0)) * 2.0), "note": str(k.get("name", id))}
 
 
 static func _fx(s: GDScript, c: Dictionary) -> Dictionary:
@@ -936,6 +1259,7 @@ static func _fx(s: GDScript, c: Dictionary) -> Dictionary:
 	fx.set("effect", str(c["params"].get("effect", "explosion")))
 	fx.set("keep", true)
 	fx.set("attached", true)
+	fx.set("props", s.call("moved", AssetProps.values(s, c["params"])))   # (its properties: the effect's look, moved)
 	fx.name = "Fx"
 	fx.call("rebuild")   # (its emitters made; started by its own _process once it's in the preview - off the tree they can't)
 	fx.set("playing", true)

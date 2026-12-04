@@ -1,21 +1,35 @@
 {
  "file": {
-  "role": "A custom asset: a carved boundary stele (stepped plinth, banded tapering shaft, capital, lamp) in an empire's look. Listed in data/assets.json, so CustomAssets builds it, Morpheas shows it and `spawn_near` can place one.",
+  "role": "A custom asset: a carved boundary stele (stepped plinth, banded tapering shaft, capital, lamp) in an empire's look - with properties (PROPS) and parts (PARTS: plinth, shaft, capital, lamp, and each piece a property adds as an instance of them) that Morpheas shows as sliders and pieces. Listed in data/assets.json, so CustomAssets builds it, Morpheas shows it and `spawn_near` can place one.",
   "principles": "- The custom-asset contract: a `PARAMS` dict of knobs and one static `build(seed, params)`.\n- Runs on a worker: returns plain mesh arrays and a material name, never nodes.\n- Built in EmpireKit's words (`MAIN`, `ACCENT`, `GOLD`, `LAMP` slots), so the empire's shader colours it.",
   "change": "- Add a knob to `PARAMS` and read it in `build`; Morpheas shows it as a slider or list automatically.\n- Sizes are metres; keep the stone's slots EmpireKit's so empire recolouring works.\n- Look at it in Morpheas, or live: `CustomAssets.spawn_near(tree, \"waystone\")`."
  },
  "blocks": {
   "const PARAMS": {
-   "hash": "6466afeb818a",
-   "role": "The stele's knobs for Morpheas and spawners: each `[default, min, max]`, and `empire` a choice from the list.",
-   "change": "A new empire must be added to the `empire` options to be pickable; it also needs a look in EmpireKit.LOOKS or its `hull:` material falls back."
+   "hash": "77cd833093a7",
+   "role": "The stele's knobs (height, courses, sides, lean, empire), the finishes its properties pick from, and its properties: PROPS (the whole stone, its paint) and PARTS (plinth, shaft, capital, lamp - each with its own, and the names of the pieces its properties add: feet, collar, flutes, neck, horns, volutes, beads, socket, finial, ring, cage, more lamps).",
+   "change": "A new empire must be added to the `empire` options and EmpireKit.LOOKS. A new property needs its use in `build`, must change the default stone, and its default must leave it as it was."
   },
   "func build": {
-   "hash": "a7f1b566afbc",
-   "role": "Makes one waystone's mesh for a given seed and knobs.",
-   "how": "A seeded RNG varies the height; an EmpireKit.Mesher stacks two plinth boxes, `courses` tapering cylinders each capped by a painted band (all offset by a random `lean`), then a gold capital and a lamp; it returns the arrays with the empire's `hull:` material and the height as `size`.",
-   "why": "Same seed, same stone - placements are reproducible without saving meshes; plain data keeps it safe to run off the main thread.",
-   "change": "Proportions are fractions of `r` (from the height); `sides` drives every cylinder, so keep it low for distant scatter. Never touch the scene tree here."
+   "hash": "eb2b8f3d3cd9",
+   "role": "Makes one waystone's mesh for a given seed, knobs and properties - in its parts when params `_split` says so.",
+   "how": "A seeded RNG varies the height; the plinth's blocks are stacked (square, round or eight-sided), the shaft's courses taper and lean with painted bands, then the capital's tiers and ornaments and the lamps. Each part, and each piece a property adds (\"plinth#foot0\", \"capital#horn1\", \"lamp#finial\"...), goes to its own Mesher when split (M: one when not), with its joint where it sits; the capital and lamp sit along the shaft's leaning axis.",
+   "why": "Same seed, same stone; every property at its default draws exactly the old stone, so the game's is unchanged. Plain data keeps it safe off the main thread.",
+   "change": "Draw only through `rng` what the old stone drew: the properties' own randomness is `jit`. Never touch the scene tree here."
+  },
+  "func values": {
+   "role": "Every property's value: the defaults, then what params sets.",
+   "how": "Walks PROPS and each part's categories in PARTS.",
+   "why": "The game calls build without properties; Morpheas with them.",
+   "change": "Shared part properties (shape, warp) are done after the build by AssetParts: not read here.",
+   "hash": "f204b17ae2ba"
+  },
+  "func _block": {
+   "role": "A block of the stone: a box, a drum or an eight-sided one.",
+   "how": "A box directly; a drum built by a Mesher's cylinder, stretched to the width and depth and moved into place, its normals turned with it.",
+   "why": "The plinth and capital share their shape choice.",
+   "change": "An ellipse when width and depth differ.",
+   "hash": "d0f666f15b21"
   }
  }
 }

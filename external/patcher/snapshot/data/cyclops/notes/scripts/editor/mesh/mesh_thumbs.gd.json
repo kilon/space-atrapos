@@ -131,23 +131,23 @@
    "change": "Callers re-ask for what they still show right after."
   },
   "func _disk": {
-   "hash": "69ffcf0d5c1f",
+   "hash": "7577c9fb181a",
    "role": "The cache file name for a key.",
-   "how": "An md5 of the version, the key and the file's modified time, prefixed by the size when it's not the default.",
-   "why": "Any change to the file, the format or the size gives a new name, so stale strips are never read.",
+   "how": "An md5 of the version, the key and the file's modified time, prefixed by the size when it's not the default and by the \"fill\" framing when that meta is set.",
+   "why": "Any change to the file, the format, the size or the framing gives a new name, so stale or differently framed strips are never read.",
    "change": "Add to the hashed string anything else the picture depends on."
   },
   "func _process": {
-   "hash": "063537d857dc",
+   "hash": "2bb38cb51a4f",
    "role": "The preview machine: each tick it does one small step of the job in hand.",
-   "how": "Pumps disk reads; if idle and allowed by `gate`, starts the next maker on a worker; when the worker is done, puts the model on the pivot, frames it and shoots frame 0; then copies each drawn frame into the strip and turns to the next. At the end it saves the strip on a worker, cuts it and emits `made`.",
-   "why": "Spreading the work keeps each tick to a few milliseconds even while a hundred previews are made.",
-   "change": "Don't draw more than one frame a tick. `_wait` gives the GPU two frames before reading back."
+   "how": "Pumps disk reads; if idle and allowed by `gate`, starts the next maker on a worker; when the worker is done, puts the model on the pivot (noting its place and the time), frames it and shoots frame 0. Each drawn frame is copied into the strip and the next one turned to - except a first frame with nothing in it while SETTLE_MS hasn't passed: then the model is framed again and drawn again. At the end it saves the strip on a worker, cuts it and emits `made`.",
+   "why": "Spreading the work keeps each tick to a few milliseconds even while a hundred previews are made. Some models finish themselves a moment after they're put in (a mammoth's mesh built on a worker, a new shader compiling, particles starting): pictured at once, the list's icon - frame 0 - came out empty.",
+   "change": "Don't draw more than one frame a tick. `_wait` gives the GPU two frames before reading back. SETTLE_MS caps the wait for a model that never draws (it's pictured empty then)."
   },
   "var _pending_dl": {
-   "hash": "5ae369b55c01",
-   "role": "The asynchronous GPU read-back in flight, and the image it delivered.",
-   "change": "Set and cleared only by `_download` and its callback; `_process` waits while `_pending_dl` is true."
+   "hash": "f073b8afc27a",
+   "role": "The asynchronous GPU read-back in flight and the image it delivered; the model's own place and when it went on the turntable (the wait for one drawing nothing yet).",
+   "change": "`_pending_dl` / `_dl_img` are set and cleared only by `_download` and its callback; `_process` waits while `_pending_dl` is true. `_at` / `_t_model` are set when a model goes on."
   },
   "func _download": {
    "hash": "067120e89b3e",
@@ -164,11 +164,23 @@
    "change": "The angle step follows `_nf()`; change the still's pose here."
   },
   "func _aim": {
-   "hash": "2cb1e977f0bf",
+   "hash": "a180a05a400c",
    "role": "Frames the model so it stays fully in view all the way round.",
-   "how": "Merges every visual's bounds, centres the model on the turning axis, takes a radius that covers any rotation, and backs the camera off far enough for that radius at the camera's angle of view, slightly from above.",
-   "why": "Without it big or off-centre models would swing out of the picture.",
-   "change": "The 0.32 is the camera's height; 0.8 and 1.02 tighten or loosen the fit. Raise `VERSION` after changing them."
+   "how": "Merges the boxes (_box_of) of the drawn geometry only - visible, on a layer, not empty; lights and the like left out - centres the model on the turning axis, takes a radius that covers any rotation, and backs the camera off far enough for that radius at the camera's angle of view, slightly from above - divided by the \"fill\" meta when set, to frame it closer.",
+   "why": "Without it big or off-centre models would swing out of the picture. A light's box is its reach: counted, a town's lamps were framed by their glow, specks in a field. Morpheas's generated assets and parts set \"fill\" so they fill their tiles.",
+   "change": "The 0.32 is the camera's height; 0.8 and 1.02 tighten or loosen the fit, \"fill\" for one strip only. Raise `VERSION` after changing them."
+  },
+  "func _box_of": {
+   "role": "A drawn thing's box in its own space, also for a MultiMesh the renderer hasn't measured yet.",
+   "how": "Its own box when it has one; else, for a MultiMeshInstance3D, its mesh's box moved by each instance's transform (up to 256), merged.",
+   "why": "A MultiMesh's box stays empty until the renderer has seen it, and the preview frames it before that: a plant (drawn as the planet draws it, a one-instance MultiMesh) was framed by the 2 m default - a grass tuft a speck in a corner.",
+   "change": "Only MultiMeshes are measured by hand; other kinds come from get_aabb().",
+   "hash": "b18368711441"
+  },
+  "const SETTLE_MS": {
+   "role": "How long a model that draws nothing yet is waited for before it's pictured as it is.",
+   "change": "Longer for slower models (a big mesh from a worker); each try costs a frame or two, only for a model drawing nothing.",
+   "hash": "230af308f9c0"
   }
  }
 }

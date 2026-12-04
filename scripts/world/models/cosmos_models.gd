@@ -166,6 +166,7 @@ static func _wear(m: ShaderMaterial) -> void:
 
 
 static func merged(id: String, src: Mesh, hide: Array = []) -> ArrayMesh:
+	hide = hides_in(src, hide)   # (only what it has: a model with no such parts shares its plain merge)
 	var key := id + ("|" + ",".join(hide) if not hide.is_empty() else "")
 	if _meshes.has(key):
 		return _meshes[key]
@@ -174,10 +175,24 @@ static func merged(id: String, src: Mesh, hide: Array = []) -> ArrayMesh:
 	return out
 
 
+## Of prefixes `hide`, those some surface of `src` is named by (its material) - what hiding them changes.
+static func hides_in(src: Mesh, hide: Array) -> Array:
+	if hide.is_empty() or src == null:
+		return []
+	var out: Array = []
+	for h in hide:
+		for i in src.get_surface_count():
+			var mt := src.surface_get_material(i)
+			if mt and mt.resource_name.begins_with(str(h)):
+				out.append(h)
+				break
+	return out
+
+
 ## (worker) A character's merged mesh made from its scene `ps` - its Body and the parts skinned with it
 ## (an ECurve object's solids) - nothing remembered: Stage3D.warm makes it there, keep() keeps it.
 ## Stage3D.info(id) read before (on the main thread).
-static func premerge(ps: PackedScene, id: String) -> ArrayMesh:
+static func premerge(ps: PackedScene, id: String, hide: Array = []) -> ArrayMesh:
 	if ps == null:
 		return null
 	var root := ps.instantiate()
@@ -185,15 +200,44 @@ static func premerge(ps: PackedScene, id: String) -> ArrayMesh:
 	var out: ArrayMesh = null
 	if body and body.mesh:
 		var extra := _bound_parts(root, body)
-		out = _merge(id, _with_parts(body, extra) if not extra.is_empty() else body.mesh, [])
+		out = _merge(id, _with_parts(body, extra) if not extra.is_empty() else body.mesh, hide)
 	root.free()
 	return out
 
 
-## A merged mesh premerge() made kept as `id`'s (unless one's been made meanwhile).
-static func keep(id: String, m: ArrayMesh) -> void:
-	if m != null and not _meshes.has(id):
-		_meshes[id] = m
+## A merged mesh premerge() made kept as `id`'s (`hide`: the variant with those parts hidden) - unless
+## one's been made meanwhile.
+static func keep(id: String, m: ArrayMesh, hide: Array = []) -> void:
+	var key := id + ("|" + ",".join(hide) if not hide.is_empty() else "")
+	if m != null and not _meshes.has(key):
+		_meshes[key] = m
+
+
+## (Loading) `id`'s variants with parts hidden (`hides`: each a list of prefixes - a person's weapons)
+## merged on a worker, as merged() would make them in play - the first armed android out in a town was
+## a frame of 20 ms. Only the variants its model has parts for (hides_in); awaitable.
+static func warm_variants(tree: SceneTree, id: String, ps: PackedScene, hides: Array) -> void:
+	if ps == null:
+		return
+	var names: Array = (Stage3D.info(id).get("materials", {}) as Dictionary).keys()   # (its surfaces' materials; read here: _merge reads it too)
+	var want: Array = []
+	for h: Array in hides:
+		var hh: Array = h.filter(func(x): return names.any(func(nm): return str(nm).begins_with(str(x))))
+		var key := id + ("|" + ",".join(hh) if not hh.is_empty() else "")
+		if not hh.is_empty() and not _meshes.has(key) and not want.any(func(w): return w == hh):
+			want.append(hh)
+	if want.is_empty():
+		return
+	var got: Array = []
+	got.resize(want.size())
+	var tk := WorkerThreadPool.add_task(func():
+		for i in want.size():
+			got[i] = premerge(ps, id, want[i]), false, "CosmosModels: a person's variants")
+	while not WorkerThreadPool.is_task_completed(tk):
+		await tree.process_frame
+	WorkerThreadPool.wait_for_task_completion(tk)
+	for i in want.size():
+		keep(id, got[i], want[i])
 
 
 static func _merge(id: String, src: Mesh, hide: Array) -> ArrayMesh:

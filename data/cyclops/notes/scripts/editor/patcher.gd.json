@@ -113,16 +113,16 @@
    "change": "Keep its rules identical to tools/patch.py's `tracked()`."
   },
   "func _build": {
-   "hash": "a6843f84d629",
+   "hash": "9df61ed38d71",
    "role": "Builds the whole screen: header buttons, the tree of entries, title, date, summary, the Infographic / Code review tabs and the step navigation.",
-   "how": "Plain containers inside `UI.modal`, with buttons through `_btn`; the code review half is built by `_build_review`.",
+   "how": "Plain containers inside `UI.modal`, with buttons through `_btn`; the summary and the step's caption are each in a box of a few lines that scrolls past them (`_capped`); the code review half is built by `_build_review`.",
    "why": "Built once by code, so the scene file stays tiny and the layout lives in one place.",
-   "change": "Add a button with `_btn` (icon, key, help) and give it a key in `_unhandled_input` too. Text sizes must stay at 14 or more."
+   "change": "Add a button with `_btn` (icon, key, help) and give it a key in `_unhandled_input` too. Text sizes must stay at 14 or more. A text that can run long goes in `_capped`, or it pushes the rest off the window."
   },
   "func _build_review": {
-   "hash": "477c0de87ad1",
+   "hash": "f42f8b1e75d5",
    "role": "Builds the code review half: intro, the file list, the sound player bar and the diff viewer with its bubble layer.",
-   "how": "A `RichTextLabel` with a monospace system font shows the diffs; `Bubbles` is a full-size child over it.",
+   "how": "The intro in a box of 3 lines that scrolls (`_capped`); a `RichTextLabel` with a monospace system font shows the diffs; `Bubbles` is a full-size child over it.",
    "why": "Bubbles being a child of the viewer means they share its rectangle and clipping, so they scroll and resize with it.",
    "change": "The monospace font list falls back through common fonts; `Bubbles` measures code with the same font, so change both together."
   },
@@ -489,6 +489,20 @@
    "how": "Offsets placements by the margin and scroll, skips those off screen, starts each one's fade when it first appears (staggered), then draws line box, curve, arrowhead and styled panel.",
    "why": "Bubbles appearing as you scroll to them draw the eye to each explanation in turn.",
    "change": "Colours and fade timing are here; the arrow starts from the top for cramped bubbles."
+  },
+  "func _capped": {
+   "role": "Puts a label that may run long in a box of at most a few lines, with a scrollbar past them.",
+   "how": "A ScrollContainer (no sideways scrolling) holding the label at full width; its height refitted (`_fit_capped`) when the box or the label resizes.",
+   "why": "A version's summary - three versions' merged - ran so long it pushed the infographic off the window, with nothing to scroll.",
+   "change": "The number of lines is the box's cap; `_summary`, `_step_text` and `_review_intro` are its labels (their parent is now the ScrollContainer).",
+   "hash": "fad60895e883"
+  },
+  "func _fit_capped": {
+   "role": "Sizes a capped box to its text, up to its lines.",
+   "how": "The label's needed height (its minimum size at its width) against lines x the line height plus spacing; the box's minimum height set to the smaller, only when it changes.",
+   "why": "A short text takes only its own lines; a long one stops at the cap and scrolls.",
+   "change": "Called from the resized signals of the box and the label - no per-frame work.",
+   "hash": "53bdb05f2058"
   }
  }
 }

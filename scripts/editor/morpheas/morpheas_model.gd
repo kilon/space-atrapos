@@ -152,6 +152,16 @@ func take_toolbar(row: Container) -> void:
 const NOT_TYPES := ["pose", "view", "look", "cutaway"]
 ## (Ship sizes in Morpheas's own scale - small / big - not entries: the classes at their true size are.)
 const NOT_ENTRIES := {"ship": ["small", "big"]}
+## Whether type `v` of generator `id` is an entry of the Generated tab: not in NOT_ENTRIES, and - the plants' levels
+## of detail - a plant with a chain of levels (the grasses and flowers fade out instead: nothing to show).
+static func _entry(id: String, v: Variant) -> bool:
+	if str(v) in NOT_ENTRIES.get(id, []):
+		return false
+	if id == "flora_lods":
+		return FloraLods.is_stand({"kind": CosmosFlora.KIND_OF.get(str(v), "")})
+	return true
+
+
 ## A generator's insides, an entry of its own under each of its entries: [the insides' generator, the knob
 ## its entry's value goes to] ("": none - one inside for all).
 const INSIDES := {"ship": ["trader_interior", "hull"], "minoan_ship": ["ship_interior", ""], "station": ["hangar", ""]}
@@ -234,7 +244,7 @@ func entries() -> Array:
 		if id in NOT_GENERATED:
 			continue
 		var knob := type_knob(a)
-		var values: Array = (knob[2] as Array).filter(func(x): return not str(x) in NOT_ENTRIES.get(id, [])) if not knob.is_empty() else [null]
+		var values: Array = (knob[2] as Array).filter(func(x): return _entry(id, x)) if not knob.is_empty() else [null]
 		var emps: Array = a.get("empires", [])
 		for e_id in (emps if not emps.is_empty() else [null]):
 			for v in values:
@@ -318,7 +328,7 @@ func list_view(v: String) -> void:
 	if v == "icons":
 		gen_list.icon_mode = ItemList.ICON_MODE_TOP
 		gen_list.max_columns = 0
-		gen_list.fixed_icon_size = Vector2i(40, 40)
+		gen_list.fixed_icon_size = Vector2i(72, 72)   # (its turntable, as big as the Static tab's)
 		gen_list.fixed_column_width = 128
 		gen_list.same_column_width = true
 		gen_list.max_text_lines = 3   # (the generator's name and the type or size under it: wrapped, not cut)
@@ -337,6 +347,11 @@ func fill_gens() -> void:
 		return
 	var all := entries().filter(func(e): return gen_emp == "all" or (gen_emp == "common" and e.get("emp") == null) or (e.get("emp") != null and str(e["emp"]) == gen_emp))
 	_gen_cats_bar(all)
+	var th: MorpheasThumbs = m.gen_thumbs()
+	if not gen_list.has_meta("turntables"):
+		gen_list.set_meta("turntables", true)
+		th.attach(gen_list, func(e): return gen_key(e) if e is Dictionary else "")
+	th.clear_queue(gen_list)
 	gen_list.clear()
 	var words := gen_search.text.to_lower().split(" ", false)
 	var icons := str(ed.list_view) == "icons"
@@ -355,6 +370,11 @@ func fill_gens() -> void:
 		var icon := "building" if e.get("inside", false) else str(CAT_ICONS.get(c, "morpheas"))
 		var i := gen_list.add_item(_wrapped(label, 13) if icons else "%s  ·  %s" % [label, c], EditorIcons.get_icon(icon))
 		gen_list.set_item_metadata(i, e)
+		var ad := MorpheasAdapters.find(m.adapters, str(e["id"]))
+		if not ad.is_empty():   # (its turntable: built as this entry builds it, in the background)
+			var emp: Variant = e.get("emp")
+			var st: Dictionary = e["set"]
+			th.icon(gen_list, i, gen_key(e), func(): return MorpheasThumbs.make(ad, emp, st))
 		gen_list.set_item_tooltip(i, EditorIcons.tip(label, "double-click", "%s\n%s - %s" % [e["about"], c, e["source"]]))
 		if e.get("custom", false):
 			gen_list.set_item_custom_fg_color(i, Color(0.55, 1.0, 0.6))   # (yours)
@@ -363,6 +383,11 @@ func fill_gens() -> void:
 		if is_current(e):
 			gen_list.select(i)
 			gen_list.ensure_current_is_visible.call_deferred()   # (scrolled to: the row of what the viewport shows)
+
+
+## Entry `e`'s turntable's key (its generator, empire, type; its file's time).
+static func gen_key(e: Dictionary) -> String:
+	return "gen|%s|%s|%s|%s" % [str(e["id"]), str(e.get("emp")), var_to_str(e.get("set", {})), MorpheasThumbs.stamp(str(e["source"]))]
 
 
 ## `t` broken into lines of about `n` characters at its spaces (the icons view: the list's own wrapping cuts
@@ -672,6 +697,35 @@ func generate_into() -> void:
 func before_rebuild() -> void:
 	m.view.base_info = info_now()
 	record_layer()
+	_was_picked = []   # (the generator's parts picked now: picked again on the new build - a property changed keeps them)
+	if ed and ed.has_method("selected_parts") and m.view.placed():
+		for p in ed.selected_parts():
+			if is_instance_valid(p) and (p as Node).has_meta(PART_META) and m.view.root.is_ancestor_of(p):
+				_was_picked.append([str(m.view.root.get_path_to(p)), str((p as Node).get_meta("asset_part", ""))])
+
+
+var _was_picked: Array = []   # [[path, asset_part]...] - the base parts picked before a rebuild
+
+
+## The base parts picked before the rebuild, on the new one: the same path, else the same part (its id).
+func _pick_again() -> void:
+	var v: MorpheasView = m.view
+	if _was_picked.is_empty() or ed == null or not ed.has_method("select_parts"):
+		return
+	var by_part := {}
+	for p in v.root.find_children("*", "MeshInstance3D", true, false):
+		if p.has_meta(PART_META) and p.has_meta("asset_part") and not by_part.has(str(p.get_meta("asset_part"))):
+			by_part[str(p.get_meta("asset_part"))] = p
+	var got: Array = []
+	for w: Array in _was_picked:
+		var n := v.root.get_node_or_null(NodePath(str(w[0])))
+		if not (n is MeshInstance3D and n.has_meta(PART_META) and str(n.get_meta("asset_part", "")) == str(w[1])):
+			n = by_part.get(str(w[1])) if str(w[1]) != "" else null
+		if n is MeshInstance3D and not n in got:
+			got.append(n)
+	_was_picked = []
+	if not got.is_empty():
+		ed.select_parts(got)
 
 
 ## What you did to the base's parts now, into the scene's record (layer_info) - before a rebuild, and
@@ -791,6 +845,7 @@ func after_rebuild() -> void:
 	m.recipe.unmatched = []
 	if not m.recipe.layer_on():
 		ed._fill_parts()
+		_pick_again()
 		base_changed.emit(v.root)
 		return
 	var keys: Dictionary = (li.get("keys", {}) as Dictionary).duplicate()
@@ -856,6 +911,7 @@ func after_rebuild() -> void:
 	if not missed.is_empty():
 		m._say("%d of your changes to the build found no part in it now (kept: a build that has it gets it back): %s" % [missed.size(), ", ".join(missed.keys().slice(0, 4))])
 	ed._fill_parts()
+	_pick_again()
 	base_changed.emit(v.root)
 
 

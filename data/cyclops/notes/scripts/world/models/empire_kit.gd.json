@@ -21,11 +21,11 @@
    "change": "Filled only by the material functions. Changing `LOOKS` live needs this cleared, or old materials keep their colours."
   },
   "func build": {
-   "hash": "28c0c8905ab4",
-   "role": "The \"Empire looks\" board in Morpheas: a wall of panels, one per zone, with the frieze, roundel, banner, a loft and two crates.",
-   "how": "Adds every kind of part to one Mesher and returns its arrays; Morpheas puts them under the chosen empire's material.",
-   "why": "One view shows how an empire's livery treats every zone, so colour changes can be judged without flying to a ship.",
-   "change": "Add a panel here when you add a zone, so it shows on the board. Any thread may call it: keep it free of nodes."
+   "hash": "2a9813dafbdd",
+   "role": "The \"Empire looks\" board in Morpheas: a wall of panels, one a zone, with the frieze, roundel, banner, a loft and crates - shaped by its properties and cut into parts.",
+   "how": "Each part gets a Mesher of its own (`_mesher`): the wall and its frieze, a swatch a zone (ordered, sized, placed, raised or framed by the swatch properties), the roundel (`_roundel`), the banner (`_banner`), the loft (`_loft`) and the crates (each its own part, stacked on the one below), with a joint for each on the wall (aslant, so a flat part has depth to shape). What's on the wall then moves with the wall (lift, shift, lean), the loft by its own placing, and all of it by the whole board's scale and turn. Returns the parts' arrays (split) or all of them joined, the joints, and a material of its own when a paint property moved.",
+   "why": "One view shows how an empire's livery treats every zone, and every piece of it can be picked, shaped and snapped like any asset's part. At the defaults every call is the one it always was, so the board prints the same.",
+   "change": "Add a swatch here (and its name in SWATCHES) when you add a zone. Any thread may call it: keep it free of nodes and shared state."
   },
   "func look": {
    "hash": "a38c1f9fabd7",
@@ -47,11 +47,11 @@
    "change": "No game code sets `cut_lo` / `cut_hi` now (only the warm-up uses it); if you use it, set those instance uniforms on the MeshInstance3D."
   },
   "func mat": {
-   "hash": "67b5559c3df6",
+   "hash": "007509ea33aa",
    "role": "The shared material of an empire for a kind of model: \"hull\" (outside, worn), \"inside\" (cleaner, banners stirring) or \"station\" (bigger plates, floodlit).",
-   "how": "Copies the look's colours and numbers into the empire shader's parameters, then adjusts wear, panel size, flood and sway for the kind; cached by kind and empire.",
+   "how": "Cached by kind and empire; made once by `make_mat` (no properties).",
    "why": "One material per empire and kind means every ship of that empire batches together and the shader compiles once.",
-   "change": "A new look field needs a matching uniform in empire.gdshader and a line here. Call it on the main thread (it touches the noise texture) and add new kinds to CosmosWarm."
+   "change": "Never pass properties here: the cache is the game's. Call it on the main thread (it touches the noise texture) and add new kinds to CosmosWarm."
   },
   "func zone_mat": {
    "hash": "07cf507c01c3",
@@ -164,11 +164,11 @@
    "change": "Fewer segments for small or far discs; keep `up` not parallel to `normal`."
   },
   "Mesher.func cyl": {
-   "hash": "e1548d672a2a",
-   "role": "A cylinder or cone between two points, optionally capped.",
-   "how": "Picks a side axis perpendicular to the line, then adds `seg` quads and the cap fans.",
-   "why": "Pipes, posts and legs.",
-   "change": "Lower `seg` on small parts to save triangles."
+   "hash": "79e953fad117",
+   "role": "A cylinder or cone between two points, optionally capped, turned on its axis by `phase`.",
+   "how": "Picks a side axis perpendicular to the line, then adds `seg` quads (their angles offset by `phase`) and the cap fans.",
+   "why": "Pipes, posts and legs; the phase lets a turned part's edges turn with it (a cylinder otherwise ignores turns about its own axis).",
+   "change": "Lower `seg` on small parts to save triangles. `phase` 0 is the cylinder as it always was."
   },
   "Mesher.func lathe": {
    "hash": "2a25331c04d4",
@@ -244,11 +244,86 @@
    "change": "Main-thread only (it commits a mesh). Wear it with `mat`'s material."
   },
   "func crate": {
-   "hash": "28ba07fcc06c",
+   "hash": "ad8a2e15f99d",
    "role": "Adds an empire's cargo crate to a Mesher: a box with steel corner posts and its roundel on two sides.",
-   "how": "One box in MAIN or ACCENT, four thin STEEL boxes at the corners, two discs just off the side faces.",
-   "why": "Used both inside bigger meshes and as the shared crate mesh.",
-   "change": "Its foot sits at `at`; resize through `size`. Keep the discs a little off the face to avoid z-fighting."
+   "how": "One box in MAIN or ACCENT, four STEEL posts `edge` thick at the corners, two discs (`mark` of the smaller of its height and depth, `seg` round, in `mark_zone`) just off the side faces.",
+   "why": "Used inside bigger meshes, as the shared crate mesh and on the look board (whose properties pass the last four).",
+   "change": "Its foot sits at `at`; resize through `size`. Keep the discs a little off the face to avoid z-fighting; the new parameters' defaults are the crate as it was."
+  },
+  "const PROPS": {
+   "role": "The look board's properties and parts for Morpheas: PROPS - the empire's material as the board wears it (colours, marks, wear) and the whole board's size and turn; SWATCHES - the names of the zones' swatches; PARTS - the wall (with its frieze), the swatches, the roundel, the banner, the armoured loft and the crates, each with its own shape, placing and paint.",
+   "change": "Every default must build the board as it was (the baseline print). The paint properties only ever touch a material of the board's own (`make_mat`), never the game's shared ones. A new property needs a use in `build` (or `make_mat`) that changes the default board, or the check tool calls it dead.",
+   "hash": "3905d1893e82"
+  },
+  "func _f": {
+   "role": "A property's value as a float, its default when not given.",
+   "how": "Reads `P` with the default.",
+   "why": "Every shape reads its properties this way; the defaults written once at the call.",
+   "change": "Use it only for numbers; choices are read with `int(P.get(...))`.",
+   "hash": "c10b8d6b79b7"
+  },
+  "func _mesher": {
+   "role": "A part's Mesher, made the first time the part is asked for.",
+   "how": "Looks the id up in the dictionary, adding a new Mesher if it's missing.",
+   "why": "Each part (each swatch, each crate) collects its own faces, so it can be a surface of its own.",
+   "change": "The dictionary's order is the parts' order in the result.",
+   "hash": "133b51c9eb8b"
+  },
+  "func _turned": {
+   "role": "A turn made of a tilt (top out), a turn to one side and a spin on the face, in degrees.",
+   "how": "Builds the basis from the spin, then the tilt about x, then the turn about y, each skipped at zero.",
+   "why": "The roundel and the banner both turn this way; skipping the zero turns keeps their default vectors exact.",
+   "change": "Keep the order: spin on the face first, so the face's own axis stays the spin's.",
+   "hash": "282246ee3e1e"
+  },
+  "func _roundel": {
+   "role": "The roundel: Mesher.disc as it always was, or a disc squashed, bossed or dished, holed into a ring, or cut into rays.",
+   "how": "At the defaults calls `m.disc` unchanged. Else lays out the same edge points (the up axis scaled by the squash), raises the middle by the boss, and per wedge adds a fan triangle - or, with a hole, two triangles between the inner and outer edge - skipping every second wedge for a sunburst; UVs as the disc's, so the emblem lands the same.",
+   "why": "The emblem shader reads the disc's UVs; laid out as Mesher.disc lays them, the empire's emblem shows whatever the shape.",
+   "change": "Keep the default path calling Mesher.disc: it is the board's baseline.",
+   "hash": "63ad5bb881c7"
+  },
+  "func _banner": {
+   "role": "The banner on the wall: Mesher.panel as it always was, or a cloth tapered, pleated, swallowtailed or pointed, turned, swung and hung aslant; its rod, staffs and tassels.",
+   "how": "Works out its middle, its half-width and half-length vectors from its top (length keeps the top where it is), turns them with `_turned`; with no cloth shaping draws one panel, else a column of quads per fold (alternate edges stood out), then the tail's triangles under its foot. Tassels are small gold boxes along the foot, the rod a cylinder along its top, the staffs posts from the floor beside it.",
+   "why": "Its top is where it hangs, so every turn and stretch keeps the top fixed - as the wall's joint for it says.",
+   "change": "The cloth's UVs run 0..1 across and down its body (the tails past 1): the shader's banner design reads them.",
+   "hash": "9c14dc947b2d"
+  },
+  "func _loft": {
+   "role": "The armoured loft before the wall: Mesher.loft through its three sections, reshaped and painted by its properties, and how it's placed.",
+   "how": "Scales each section's length from its back end, its breadth about its middle (tail, waist, nose), its width, height and chamfer; resamples more or fewer sections between its ends with `section_at`; paints its top, sides and belly by zone and closes the ends asked for. Returns the transform (sideways, up, out, turned about its back end) the build moves its mesh by.",
+   "why": "Moving it afterwards keeps the loft's own geometry exact and lets the joint be placed by the same transform.",
+   "change": "Keep the three-section path untouched at the defaults: it is the board's baseline.",
+   "hash": "ae8eace06d65"
+  },
+  "func _moved": {
+   "role": "A part's arrays moved by a transform, in place.",
+   "how": "Every point by the transform, every normal by its inverse transpose (renormalised).",
+   "why": "What's on the wall follows the wall, everything follows the whole board's scale and turn - after the faces are made.",
+   "change": "Only call it when the transform isn't identity: the default board must stay bit for bit.",
+   "hash": "ee2c76b7f1c8"
+  },
+  "func _joined": {
+   "role": "The parts' arrays joined into one surface's.",
+   "how": "Appends each part's packed arrays to a copy of the first's.",
+   "why": "Called without `split`, the board is one surface, as it always was.",
+   "change": "Every part's arrays must carry the same channels (they all come from Meshers).",
+   "hash": "eb05314455f6"
+  },
+  "func make_mat": {
+   "role": "A fresh (unshared) empire material: the kind's as `mat` makes it, with the look board's paint properties on top.",
+   "how": "Copies the look's colours and numbers into the empire shader's parameters and adjusts them for the kind; then, if any paint property moved, turns the colours' hues and values, swaps the emblem and frieze designs, scales or adds to wear, masonry, marble, seams, sway, flood and glow.",
+   "why": "Morpheas's board can try another livery without touching the material every ship of that empire shares.",
+   "change": "A new look field needs a matching uniform in empire.gdshader and a line here; a new paint property a line in its loops.",
+   "hash": "90706a23b67c"
+  },
+  "func _paint_moved": {
+   "role": "Whether any paint property (PROPS but the whole board's) is off its default.",
+   "how": "Walks PROPS's categories, skipping \"Whole board\", comparing each given value with its default.",
+   "why": "The board keeps the shared material (a callable in Morpheas) unless its paint changed - the default board then prints as it always did.",
+   "change": "A new non-paint category in PROPS needs skipping here too.",
+   "hash": "12606525d752"
   }
  }
 }

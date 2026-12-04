@@ -39,6 +39,20 @@ func test_patcher() -> void:
 		await tree.process_frame
 		check(p._review_box.visible and p._tabs.is_tab_disabled(0), "unpublished changes open on the review (no infographic yet)")
 		check(p._review.get_parsed_text().contains("Pending changes") and p._files.item_count > 0, "with the log and the changed files")
+	# A long summary (a version's) stays in a box of a few lines, scrolled - the infographic below it on screen.
+	var longest := -1
+	for i in p.patches.size():
+		if longest < 0 or str(p.patches[i].get("summary", "")).length() > str(p.patches[longest].get("summary", "")).length():
+			longest = i
+	if longest >= 0:
+		p.show_patch(longest)
+		for k in 3:
+			await tree.process_frame
+		var sc: ScrollContainer = p._summary.get_parent() as ScrollContainer
+		var lab: Label = p._summary
+		check(sc != null and sc.size.y <= (lab.get_line_height() + lab.get_theme_constant("line_spacing")) * 5 + 2.0,
+			"the longest summary in a box of 5 lines (%.0f px, its text %.0f px)" % [sc.size.y if sc else -1.0, lab.size.y])
+		check(sc != null and lab.size.y > sc.size.y and sc.get_v_scroll_bar().visible, "... with a scrollbar for the rest")
 	var published: Array = p.patches.filter(func(x): return not x.get("pending", false) and x.get("kind", "") != "version")
 	check(not published.is_empty(), "there are published patches")
 	# Versions: each with its own summary and a page per patch, its patches under it in the tree.

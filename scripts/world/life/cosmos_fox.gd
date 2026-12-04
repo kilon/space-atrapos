@@ -53,6 +53,251 @@ enum { PELVIS, CHEST, NECK, HEAD, EAR_L, EAR_R, TAIL0, TAIL1, TAIL2, TAIL3,
 	FL_UP, FL_LOW, FL_WRIST, FL_PAW, FR_UP, FR_LOW, FR_WRIST, FR_PAW,
 	HL_HIP, HL_STIFLE, HL_HOCK, HL_PAW, HR_HIP, HR_STIFLE, HR_HOCK, HR_PAW }
 
+## What it's like (AssetProps - Morpheas's sliders; each at its default the game's fox): its coat's colours.
+const PROPS := [
+	["Coat", [
+		["white_amount", 1.0, 0.0, 1.6, "How much of its coat is white: the belly, the chest, the throat, the tail's tip (x its own)."],
+		["black_amount", 1.0, 0.0, 1.6, "How much of its coat is black: the stockings, the ears' backs (x its own)."],
+	]],
+]
+
+## Its parts (AssetParts): the body, the head, its ruffs and eyes, the muzzle, its nose and whiskers, the ears,
+## the legs and the brush - each with its own properties (and the shared shape and warp); each separate piece (an
+## ear, an eye, a leg, a ruff) a part of its own.
+const PARTS := [
+	["body", "Body", "Animal bodies", [
+		["Frame", [
+			["body_length", 1.0, 0.7, 1.5, "The body's length from the rump to the chest (x its own)."],
+			["body_width", 1.0, 0.6, 1.6, "The body's width (x its own)."],
+			["body_depth", 1.0, 0.6, 1.6, "The body's depth from the back to the belly (x its own)."],
+			["rump_end", 1.0, 0.3, 3.0, "How full the rump's end is, under the tail (x its own)."],
+			["rump_size", 1.0, 0.6, 1.6, "The haunches' size (x their own)."],
+			["waist", 1.0, 0.6, 1.5, "The tucked waist: slimmer (under 1) or fuller (over 1)."],
+			["chest_depth", 1.0, 0.6, 1.6, "The deep chest's size (x its own)."],
+			["chest_end", 1.0, 0.4, 2.0, "How full the chest is where the neck joins (x its own)."],
+		]],
+		["Line", [
+			["back_arch", 0.0, -0.06, 0.08, "The back arched up (over 0) or sagging (under 0) (units)."],
+			["chest_drop", 0.0, -0.06, 0.1, "The chest carried lower (over 0) or higher (under 0) (units)."],
+			["hip_height", 0.0, -0.06, 0.08, "The hips raised (over 0) or lowered (under 0) (units)."],
+			["body_sides", 26, 10, 48, "Points round each of the body's rings."],
+		]],
+		["Coat", [
+			["belly_white", 1.0, 0.0, 1.17, "How white the belly is (x its own)."],
+			["chest_white", 1.0, 0.0, 1.0, "The white bib on the chest (x its own; 0 none)."],
+			["white_line", 0.0, -0.4, 0.3, "How far up the flanks the belly's white reaches (over 0 higher)."],
+		]],
+	]],
+	["head", "Head", "Animal heads", [
+		["Neck", [
+			["neck_length", 1.0, 0.6, 1.8, "The neck's length (x its own): the head carried further out."],
+			["neck_thickness", 1.0, 0.6, 1.6, "The neck's thickness (x its own)."],
+			["throat_white", 1.0, 0.0, 1.0, "The white throat (x its own; 0 none)."],
+		]],
+		["Skull", [
+			["skull_size", 1.0, 0.7, 1.5, "The skull's size (x its own)."],
+			["skull_width", 1.0, 0.7, 1.5, "The skull's width (x its own)."],
+			["skull_height", 1.0, 0.7, 1.5, "The skull's height (x its own)."],
+			["skull_length", 1.0, 0.7, 1.5, "The skull's length (x its own)."],
+			["head_sides", 16, 8, 32, "Points round each of the skull's rings."],
+		]],
+		["Shape", [
+			["skull_rings", 10, 4, 24, "Rings along the skull."],
+			["neck_sides", 20, 8, 40, "Points round each of the neck's rings."],
+			["skull_lift", 0.0, -0.03, 0.03, "The skull set higher or lower on the neck (units)."],
+			["skull_forward", 0.0, -0.03, 0.04, "The skull set further forward (units)."],
+			["cheek_white", 1.0, 0.0, 1.0, "The white of the cheeks and chin (x its own)."],
+			["neck_arch", 0.0, -0.04, 0.05, "The neck arched up (over 0) or down in its middle (units)."],
+			["neck_tilt", 0.0, -0.05, 0.05, "The neck's middle drawn back (over 0) or forward (units)."],
+		]],
+	]],
+	["ruffs", "Ruff", "Animal fur", [
+		["Shape", [
+			["ruff_size", 1.0, 0.3, 2.0, "The ruffs of fur on the cheeks (x their own)."],
+			["ruff_width", 1.0, 0.5, 2.0, "The ruffs' width (x their own)."],
+			["ruff_height", 1.0, 0.5, 2.0, "The ruffs' height (x their own)."],
+			["ruff_length", 1.0, 0.5, 2.0, "The ruffs' length, front to back (x their own)."],
+			["ruff_rings", 6, 3, 16, "Rings round each ruff."],
+			["ruff_sides", 10, 4, 24, "Points round each of a ruff's rings."],
+		]],
+		["Set", [
+			["ruff_spread", 1.0, 0.5, 1.8, "How far out the ruffs stand (x their own)."],
+			["ruff_drop", 0.0, -0.03, 0.04, "The ruffs hanging lower (over 0) or higher (units)."],
+			["ruff_forward", 0.0, -0.04, 0.04, "The ruffs set further forward (units)."],
+			["ruff_tilt", 0.0, -0.6, 0.6, "The ruffs tipped up or down."],
+			["ruff_angle", 0.0, -0.6, 0.6, "The ruffs turned out (over 0) or in."],
+		]],
+		["Coat", [
+			["ruff_white", 1.0, 0.0, 1.0, "How white the ruffs are (x their own)."],
+			["ruff_dark", 0.0, 0.0, 1.0, "Dark fur through the ruffs."],
+			["ruff_line", 0.0, -0.4, 0.4, "How far up the ruffs the white reaches (under 0 higher)."],
+			["ruff_soft", 1.0, 0.2, 2.5, "How softly the white fades into the red (x its own)."],
+		]],
+	], ["L", "R"]],
+	["eyes", "Eye", "Animal eyes", [
+		["Shape", [
+			["eye_size", 1.0, 0.5, 2.2, "The eyes' size (x their own)."],
+			["eye_width", 1.0, 0.5, 2.0, "The eyes' width (x their own)."],
+			["eye_tall", 1.0, 0.5, 2.0, "The eyes' height (x their own)."],
+			["eye_depth", 1.0, 0.5, 2.0, "The eyes' depth (x their own)."],
+			["eye_rings", 6, 3, 16, "Rings round each eye."],
+			["eye_sides", 12, 4, 24, "Points round each of an eye's rings."],
+		]],
+		["Set", [
+			["eye_spacing", 1.0, 0.7, 1.4, "How far apart the eyes are (x their own)."],
+			["eye_height", 0.0, -0.03, 0.03, "The eyes higher or lower on the head (units)."],
+			["eye_forward", 0.0, -0.03, 0.03, "The eyes set further forward (units)."],
+			["eye_angle", 1.0, 0.0, 2.0, "How far out to the sides the eyes look (x their own)."],
+			["eye_tilt", 0.0, -0.5, 0.5, "The eyes looking up (over 0) or down."],
+			["eye_slant", 0.0, -0.02, 0.02, "The eyes slanted: one side higher than the other (units)."],
+			["eye_sink", 0.0, -0.01, 0.015, "The eyes sunk into the head (over 0) or standing out (units)."],
+		]],
+		["Colour", [
+			["eye_pupil", 1.0, 0.3, 2.0, "How far the dark pupil reaches over the eye (x its own)."],
+			["eye_amber", 1.0, 0.0, 1.0, "How amber the eyes are (x their own)."],
+		]],
+	], ["L", "R"]],
+	["muzzle", "Muzzle", "Animal snouts", [
+		["Shape", [
+			["muzzle_length", 1.0, 0.5, 1.8, "The muzzle's length (x its own)."],
+			["muzzle_width", 1.0, 0.6, 1.8, "The muzzle's width (x its own)."],
+			["muzzle_depth", 1.0, 0.6, 1.8, "The muzzle's depth (x its own)."],
+			["muzzle_taper", 1.0, 0.4, 2.0, "The muzzle sharper (under 1) or blunter (over 1) towards the nose."],
+			["muzzle_tip", 1.0, 0.4, 2.5, "The very tip of the muzzle (x its own)."],
+			["muzzle_droop", 0.0, -0.04, 0.06, "The muzzle curving down (over 0) or up (under 0) towards the nose (units)."],
+			["muzzle_sides", 14, 6, 28, "Points round each of the muzzle's rings."],
+		]],
+		["Marks", [
+			["jaw_white", 1.0, 0.0, 1.0, "The white lower jaw and chin (x their own; 0 none)."],
+			["dark_tip", 1.0, 0.0, 1.6, "The dark top of the muzzle by the nose (x its own)."],
+			["muzzle_white_line", 0.0, -0.3, 0.3, "How far up the muzzle's sides the white reaches (under 0 higher)."],
+		]],
+		["Section", [
+			["muzzle_root", 1.0, 0.6, 1.5, "The muzzle's thickness at its root (x its own)."],
+			["muzzle_bridge", 1.0, 0.6, 1.6, "The bridge of the muzzle (x its own)."],
+			["muzzle_mid", 1.0, 0.6, 1.6, "The muzzle's thickness in its middle (x its own)."],
+			["muzzle_lift", 0.0, -0.03, 0.03, "The whole muzzle set higher or lower (units)."],
+			["muzzle_tip_up", 0.0, -0.03, 0.04, "The muzzle's tip turned up (over 0) or down (units)."],
+		]],
+	]],
+	["nose", "Nose", "Animal noses", [
+		["Shape", [
+			["nose_size", 1.0, 0.4, 2.2, "The black nose's size (x its own)."],
+			["nose_width", 1.0, 0.5, 2.0, "The nose's width (x its own)."],
+			["nose_height", 1.0, 0.5, 2.0, "The nose's height (x its own)."],
+			["nose_depth", 1.0, 0.5, 2.0, "The nose's depth (x its own)."],
+			["nose_front", 1.0, 0.4, 1.8, "The nose's front half (x its own)."],
+			["nose_back", 1.0, 0.4, 1.8, "The nose's back half (x its own)."],
+			["nose_flat", 1.0, 0.4, 1.8, "The nose's front flatter (under 1) or deeper (over 1)."],
+			["nose_flare", 1.0, 0.5, 2.0, "The nostrils flared wider (over 1) or pinched (under 1)."],
+			["nose_rings", 5, 3, 12, "Rings round the nose."],
+			["nose_sides", 10, 4, 24, "Points round each of its rings."],
+		]],
+		["Set", [
+			["nose_lift", 0.0, -0.02, 0.02, "The nose higher or lower on the muzzle (units)."],
+			["nose_forward", 0.0, -0.01, 0.02, "The nose standing further forward (units)."],
+			["nose_tilt", 0.0, -0.6, 0.6, "The nose tipped up (over 0) or down."],
+		]],
+		["Colour", [
+			["nose_black", 1.0, 0.0, 1.0, "How black the nose is (x its own)."],
+			["nose_white", 0.0, 0.0, 1.0, "Pale patches on the nose."],
+		]],
+	]],
+	["whiskers", "Whiskers", "Animal fur", [
+		["Count", [
+			["whiskers", 3, 1, 8, "Whiskers on each side of the muzzle."],
+			["whisker_gap", 1.0, 0.0, 3.0, "How far apart the whiskers' roots are, up and down (x their own)."],
+			["whisker_fan", 1.0, -1.0, 3.0, "How far apart the whiskers' roots are, front to back (x their own)."],
+			["whisker_root", 0.0, -0.02, 0.03, "The whiskers' roots further back (over 0) or forward (units)."],
+			["whisker_lift", 0.0, -0.02, 0.02, "The whiskers' roots higher or lower (units)."],
+		]],
+		["Shape", [
+			["whisker_length", 1.0, 0.3, 2.5, "The whiskers' length (x their own)."],
+			["whisker_spread", 1.0, -1.0, 3.0, "How far the whiskers fan apart (x their own)."],
+			["whisker_out", 1.0, 0.3, 2.0, "How far out to the sides the whiskers reach (x their own)."],
+			["whisker_back", 1.0, -1.0, 3.0, "How far back the whiskers sweep (x their own)."],
+			["whisker_droop", 0.0, -0.05, 0.08, "The whiskers drooping (over 0) or raised (under 0) at their ends (units)."],
+			["whisker_curve", 0.0, -0.02, 0.02, "The whiskers bowed up (over 0) or down in their middle (units)."],
+		]],
+		["Look", [
+			["whisker_thickness", 1.0, 0.5, 3.0, "The whiskers' thickness (x their own)."],
+			["whisker_tip", 1.0, 0.5, 4.0, "The whiskers' thickness at their tips (x their own)."],
+			["whisker_sides", 4, 3, 8, "Points round each whisker."],
+			["whisker_pale", 1.0, 0.0, 1.1, "How pale the whiskers are (x their own)."],
+			["whisker_dark", 0.0, 0.0, 1.0, "Dark whiskers."],
+		]],
+	], ["L", "R"]],
+	["ears", "Ear", "Animal ears", [
+		["Shape", [
+			["ear_height", 1.0, 0.5, 1.8, "How tall the ears stand (x their own)."],
+			["ear_width", 1.0, 0.5, 1.8, "The ears' width (x their own)."],
+			["ear_thickness", 1.0, 0.5, 2.5, "The ears' thickness (x their own)."],
+			["ear_base", 1.0, 0.5, 1.6, "How broad the ears are at their base (x their own)."],
+			["ear_point", 1.0, 0.4, 2.0, "How broad the ears are towards their tips (x their own)."],
+			["ear_round", 1.0, 1.0, 15.0, "How rounded the ears' tips are (x their own; 1 pointed)."],
+			["ear_cup", 0.0, -0.04, 0.04, "The ears cupped back (over 0) or forward (under 0) in the middle (units)."],
+		]],
+		["Set", [
+			["ear_spread", 1.0, 0.0, 3.0, "How far out to the sides the ears lean (x their own)."],
+			["ear_lean", 0.0, -0.08, 0.1, "The ears leaning back (over 0) or forward (under 0) (units)."],
+			["ear_spacing", 1.0, 0.6, 1.5, "How far apart the ears are set (x their own)."],
+			["ear_set", 0.0, -0.04, 0.03, "The ears set higher or lower on the head (units)."],
+		]],
+		["Marks", [
+			["ear_black", 1.0, 0.0, 1.17, "How black the ears' backs are (x their own)."],
+			["tip_black", 1.0, 0.0, 1.0, "The black tips of the ears (x their own; 0 none)."],
+			["ear_white", 1.0, 0.0, 1.25, "The pale insides of the ears (x their own)."],
+			["ear_sides", 10, 4, 24, "Points round each of the ears' rings."],
+		]],
+	], ["L", "R"]],
+	["legs", "Leg", "Animal legs", [
+		["Build", [
+			["leg_thickness", 1.0, 0.6, 1.6, "All the legs' thickness (x their own)."],
+			["fore_thickness", 1.0, 0.6, 1.6, "The forelegs' thickness (x their own)."],
+			["hind_thickness", 1.0, 0.6, 1.6, "The hind legs' thickness (x their own)."],
+			["thigh_size", 1.0, 0.6, 1.6, "The upper arms and thighs (x their own)."],
+			["lower_leg", 1.0, 0.6, 1.6, "The forearms and shins (x their own)."],
+			["paw_size", 1.0, 0.5, 2.0, "The paws (x their own)."],
+			["paw_length", 1.0, 0.4, 2.5, "How long the paws reach forward (x their own)."],
+		]],
+		["Stance", [
+			["stance_width", 1.0, 0.6, 1.6, "How far apart the legs stand, side to side (x their own)."],
+			["leg_spacing", 0.0, -0.1, 0.12, "The fore and hind legs further apart (over 0) or closer (under 0) (units)."],
+			["shoulder_top", 0.0, -0.08, 0.06, "How high up the body the legs begin (units)."],
+			["knees_out", 0.0, -0.03, 0.05, "The elbows and knees turned out (over 0) or in (under 0) (units)."],
+			["hock_angle", 0.0, -0.08, 0.08, "The hocks set further back (over 0) or under the body (under 0) (units)."],
+		]],
+		["Stockings", [
+			["stocking_height", 0.0, -0.2, 0.25, "How far up the legs the black stockings reach (units)."],
+			["stocking_black", 1.0, 0.0, 1.0, "How black the stockings are (x their own; 0 none)."],
+			["leg_sides", 12, 5, 24, "Points round each of the legs' rings."],
+		]],
+	], ["FL", "FR", "HL", "HR"]],
+	["tail", "Brush", "Animal tails", [
+		["Shape", [
+			["tail_length", 1.0, 0.4, 1.8, "The brush's length (x its own)."],
+			["tail_bush", 1.0, 0.2, 2.0, "How bushy the brush is (x its own)."],
+			["tail_base", 1.0, 0.4, 2.0, "Its thickness at the root (x its own)."],
+			["tail_peak", 1.0, 0.3, 3.0, "Where it's bushiest: nearer the root (under 1) or the tip (over 1)."],
+			["tail_tip_size", 1.0, 0.0, 3.0, "How full the very tip is (x its own)."],
+			["tail_flatten", 1.0, 0.5, 1.05, "The brush rounder (1) or flatter (under 1) in section."],
+			["tail_rings", 16, 6, 40, "Rings along the brush."],
+			["tail_sides", 18, 6, 36, "Points round each of its rings."],
+		]],
+		["Carriage", [
+			["tail_set", 0.0, -0.1, 0.1, "The brush set higher or lower on the rump (units)."],
+			["tail_droop", 0.0, -0.3, 0.3, "The brush hanging lower (over 0) or carried higher (under 0) (units)."],
+			["tail_curl", 0.0, -0.3, 0.5, "The brush's end curled up (units)."],
+			["tail_swing", 0.0, -0.3, 0.3, "The brush swung to one side (units)."],
+		]],
+		["Marks", [
+			["tip_white", 1.0, 0.05, 2.5, "How long the white tip is (x its own)."],
+			["tail_white_under", 1.0, 0.0, 2.5, "The pale fur under the brush (x its own)."],
+			["tail_dark_top", 1.0, 0.0, 4.0, "The dark fur along the brush's top (x its own)."],
+		]],
+	]],
+]
+
 static var _mesh: ArrayMesh
 static var _skin: Skin
 static var _task := -1
@@ -88,6 +333,20 @@ static func mesh() -> ArrayMesh:
 	return _mesh
 
 
+## (Morpheas: a worker) A fox built with properties `vals` (AssetProps.values - the game's has none) in its parts
+## (AssetParts): {"surfaces": [[part id, arrays, surface]...], "joints"} - each part's own vertices of the one
+## skinned mesh, at rest (its rig moves them as it moves the game's).
+static func build_parts(vals: Dictionary) -> Dictionary:
+	var b := Builder.new()
+	b.pv = vals
+	b.run()
+	var out: Array = []
+	var by: Dictionary = b.body.split(b.body.arrays())
+	for id: String in by:
+		out.append([id, by[id], 0])
+	return {"surfaces": out, "joints": b.joints()}
+
+
 ## The skin binding the mesh to a rig (shared).
 static func skin() -> Skin:
 	if _skin == null:
@@ -97,7 +356,7 @@ static func skin() -> Skin:
 	return _skin
 
 
-static func material(c1: Color, c2: Color) -> ShaderMaterial:
+static func material(c1: Color, c2: Color, _vals := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
 	m.set_shader_parameter("c1", c1)
@@ -147,6 +406,9 @@ class Builder:
 	var whiskers := 0
 	var tail_rings := 0
 	var ms := 0.0
+	var pv := {}            # (the build's properties - AssetProps.values; {} the game's: each one its default)
+	var jl := []            # (where its parts meet: joints())
+	var hoff := Vector3.ZERO   # (how far the head sits from its own place: the neck's length)
 
 	func run() -> void:
 		var t0 := Time.get_ticks_usec()
@@ -155,6 +417,52 @@ class Builder:
 		_legs()
 		_tail()
 		ms = (Time.get_ticks_usec() - t0) / 1000.0
+
+	## Property `k` of the build (`d` its default - the game's fox).
+	func pf(k: String, d := 1.0) -> float:
+		return float(pv.get(k, d))
+
+	func pn(k: String, d: int) -> int:
+		return int(pv.get(k, d))
+
+	## Where its parts meet (AssetParts: [parent, child, at, the way out, up]).
+	func joints() -> Array:
+		return jl
+
+	## What's made from here on is part `id`'s, on `parent` at `at` (the way out `dir`, its up `up`).
+	func _part(id: String, parent: String, at: Vector3, dir: Vector3, up: Vector3) -> void:
+		body.use(id)
+		if parent != "":
+			jl.append([parent, id, at, dir.normalized(), up])
+
+	## `keys` (Vector3s) moved `k` times as far from `o` (themselves at 1).
+	static func about(keys: Array, o: Vector3, k: float) -> Array:
+		if k == 1.0:
+			return keys
+		return keys.map(func(q): return o + (q - o) * k)
+
+	## `rad` (Vector2s) each times `k` (lerped from `k0` at the first to `k1` at the last: a taper).
+	static func scaled(rad: Array, k0: float, k1 := INF) -> Array:
+		if k1 == INF:
+			k1 = k0
+		if k0 == 1.0 and k1 == 1.0:
+			return rad
+		var out := []
+		for i in rad.size():
+			out.append((rad[i] as Vector2) * lerpf(k0, k1, float(i) / maxf(rad.size() - 1, 1)))
+		return out
+
+	## A coat colour as the asset's properties have it (its white, its black) - the eyes and the nose as they are.
+	func _coat(c: Color) -> Color:
+		if c.b != 0.0 or c.a != 1.0:
+			return c
+		var w := pf("white_amount")
+		var k := pf("black_amount")
+		if w != 1.0:
+			c.r = minf(c.r * w, 1.0)
+		if k != 1.0:
+			c.g = minf(c.g * k, 1.0)
+		return c
 
 	func _vert(q: Vector3, c: Color, uv: Vector2, sk: Vector3) -> int:
 		var i := body.add(q, c, uv, Vector2.ZERO)
@@ -195,7 +503,7 @@ class Builder:
 				var a := TAU * j / sides
 				var dir := side * cos(a) + up * sin(a)
 				var q: Vector3 = pts[i] + side * cos(a) * r.x + up * sin(a) * r.y
-				_vert(q, col.call(i, dir, q, along / maxf(total, 1e-5)), Vector2(float(j) / sides, along), sk[i])
+				_vert(q, _coat(col.call(i, dir, q, along / maxf(total, 1e-5))), Vector2(float(j) / sides, along), sk[i])
 		for i in n - 1:
 			for j in sides:
 				var a := base + i * (sides + 1) + j
@@ -217,7 +525,8 @@ class Builder:
 					body.tri(c, ring + j, ring + j + 1)
 
 	## An ellipsoid round `at` along `axis`, bound to one bone.
-	func blob(at: Vector3, r: Vector3, axis: Vector3, bone: int, col: Callable, rings: int, sides: int) -> void:
+	## `taper` (optional): its back and front halves' radii scaled, [back (x, y), front (x, y)].
+	func blob(at: Vector3, r: Vector3, axis: Vector3, bone: int, col: Callable, rings: int, sides: int, taper := []) -> void:
 		axis = axis.normalized()
 		var pts := []
 		var rad := []
@@ -229,137 +538,330 @@ class Builder:
 			pts.append(at - axis * cos(th) * ra)
 			rad.append(other * maxf(sin(th), 0.0))
 			sk.append(Vector3(bone, bone, 0))
+		if not taper.is_empty():
+			for i in rad.size():
+				rad[i] = (rad[i] as Vector2) * (taper[0] as Vector2).lerp(taper[1], float(i) / rings)
 		loft(pts, rad, sk, col, sides)
 
 	static func coat(white := 0.0, black := 0.0) -> Color:
 		return Color(white, black, 0.0, 1.0)
 
 	func _torso() -> void:
+		_part("body", "", Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
 		# From the rump to the chest: deep chest, tucked waist; the belly and chest white.
 		var zs := [0.7, 0.62, 0.48, 0.3, 0.1, -0.1, -0.3, -0.45, -0.56, -0.62]
 		var ys := [0.76, 0.76, 0.76, 0.75, 0.75, 0.75, 0.72, 0.72, 0.75, 0.78]
 		var rs := [Vector2(0.03, 0.03), Vector2(0.11, 0.11), Vector2(0.15, 0.15), Vector2(0.15, 0.16), Vector2(0.125, 0.13),
 			Vector2(0.135, 0.17), Vector2(0.15, 0.21), Vector2(0.14, 0.2), Vector2(0.11, 0.15), Vector2(0.05, 0.07)]
+		var L := pf("body_length")
+		var arch := pf("back_arch", 0.0)
+		var drop := pf("chest_drop", 0.0)
+		var hip := pf("hip_height", 0.0)
+		var kw := pf("body_width")
+		var kd := pf("body_depth")
+		var ks := [pf("rump_end"), pf("rump_size"), pf("rump_size"), pf("waist"), pf("waist"), pf("chest_depth"), pf("chest_depth"), pf("chest_depth"), pf("chest_depth"), pf("chest_end")]
 		var pts := []
 		var sk := []
 		for i in zs.size():
-			pts.append(Vector3(0, ys[i], zs[i]))
-			sk.append(Vector3(PELVIS, CHEST, smoothstep(0.35, -0.35, zs[i])))
+			var f := i / 9.0
+			var z: float = zs[i] * L
+			var y: float = ys[i]
+			if arch != 0.0 or drop != 0.0 or hip != 0.0:
+				y += arch * sin(PI * f) - drop * smoothstep(0.5, 0.8, f) + hip * (1.0 - smoothstep(0.1, 0.4, f))
+			pts.append(Vector3(0, y, z))
+			var r: Vector2 = rs[i]
+			if kw != 1.0 or kd != 1.0 or float(ks[i]) != 1.0:
+				r = Vector2(r.x * kw * float(ks[i]), r.y * kd * float(ks[i]))
+			rs[i] = r
+			sk.append(Vector3(PELVIS, CHEST, smoothstep(0.35, -0.35, z)))
+		var bw := 0.85 * pf("belly_white")
+		var cw := pf("chest_white")
+		var wl := pf("white_line", 0.0)
 		var col := func(_i: int, dir: Vector3, q: Vector3, _f: float) -> Color:
-			var belly := smoothstep(-0.35, -0.75, dir.y)
-			var chest := smoothstep(-0.35, -0.6, q.z) * smoothstep(0.0, -0.5, dir.y)
-			return coat(maxf(belly * 0.85, chest))
-		loft(pts, rs, sk, col, 26)
+			var belly := smoothstep(-0.35 + wl, -0.75 + wl, dir.y)
+			var chest := smoothstep(-0.35, -0.6, q.z) * smoothstep(0.0, -0.5, dir.y) * cw
+			return coat(maxf(belly * bw, chest))
+		loft(pts, rs, sk, col, pn("body_sides", 26))
 
 	func _neck_head() -> void:
+		_part("head", "body", Vector3(0, 0.79, -0.5), Vector3(0, 0.6, -1), Vector3.UP)
 		# The neck: chest to head, its throat white.
 		var npts := [Vector3(0, 0.79, -0.5), Vector3(0, 0.86, -0.6), Vector3(0, 0.94, -0.68), Vector3(0, 1.0, -0.75)]
-		var nr := [Vector2(0.11, 0.14), Vector2(0.1, 0.125), Vector2(0.09, 0.105), Vector2(0.08, 0.085)]
+		var end0: Vector3 = npts[3]
+		npts = about(npts, npts[0], pf("neck_length"))
+		hoff = (npts[3] as Vector3) - end0
+		var arch := pf("neck_arch", 0.0)
+		var ntilt := pf("neck_tilt", 0.0)
+		if arch != 0.0 or ntilt != 0.0:
+			for i in [1, 2]:
+				npts[i] = (npts[i] as Vector3) + Vector3(0, arch, ntilt)
+		var nr := scaled([Vector2(0.11, 0.14), Vector2(0.1, 0.125), Vector2(0.09, 0.105), Vector2(0.08, 0.085)], pf("neck_thickness"))
 		var nsk := [Vector3(CHEST, NECK, 0.3), Vector3(CHEST, NECK, 0.9), Vector3(NECK, HEAD, 0.4), Vector3(NECK, HEAD, 1.0)]
+		var tw := pf("throat_white")
 		var throat := func(_i: int, dir: Vector3, _q: Vector3, _f: float) -> Color:
-			return coat(smoothstep(-0.1, -0.5, dir.y))
-		loft(npts, nr, nsk, throat, 20)
+			return coat(smoothstep(-0.1, -0.5, dir.y) * tw)
+		loft(npts, nr, nsk, throat, pn("neck_sides", 20))
+		var cw := pf("cheek_white")
 		var head := func(_i: int, dir: Vector3, q: Vector3, _f: float) -> Color:   # (the cheeks and chin white)
-			return coat(smoothstep(0.0, -0.5, dir.y) * smoothstep(-0.8, -0.86, q.z))
-		# The skull, and cheek ruffs either side.
-		blob(Vector3(0, 1.04, -0.8), Vector3(0.1, 0.088, 0.105), Vector3.BACK, HEAD, head, 10, 16)
+			return coat(smoothstep(0.0, -0.5, dir.y) * smoothstep(-0.8, -0.86, q.z - hoff.z) * cw)
+		# The skull, and cheek ruffs either side (each a part of its own).
+		var hs := pf("skull_size")
+		var hsides := pn("head_sides", 16)
+		var sat := Vector3(0, 1.04 + pf("skull_lift", 0.0), -0.8 - pf("skull_forward", 0.0)) + hoff
+		blob(sat, Vector3(0.1 * pf("skull_width"), 0.088 * pf("skull_height"), 0.105 * pf("skull_length")) * hs, Vector3.BACK, HEAD, head, pn("skull_rings", 10), hsides)
+		var rf := pf("ruff_size")
+		var rsp := pf("ruff_spread")
+		var rw := pf("ruff_white")
+		var rr := Vector3(0.06 * pf("ruff_width"), 0.055 * pf("ruff_height"), 0.07 * pf("ruff_length")) * rf
+		var rdrop := pf("ruff_drop", 0.0)
+		var rfwd := pf("ruff_forward", 0.0)
+		var rtilt := pf("ruff_tilt", 0.0)
+		var rang := pf("ruff_angle", 0.0)
+		var rdark := pf("ruff_dark", 0.0)
+		var rline := pf("ruff_line", 0.0)
+		var rsoft := pf("ruff_soft")
+		var redge := -0.4 if rsoft == 1.0 else 0.1 - 0.5 * rsoft
 		for side in [-1.0, 1.0]:
+			var at := Vector3(side * 0.07 * rsp, 0.99 - rdrop, -0.79 - rfwd) + hoff
+			var axis := Vector3.BACK if rtilt == 0.0 and rang == 0.0 else Vector3(side * rang, rtilt, 1.0)
+			_part("ruffs#" + ("L" if side < 0.0 else "R"), "head", at, Vector3(side, 0, 0), Vector3.UP)
 			var ruff := func(_i: int, dir: Vector3, _q: Vector3, _f: float) -> Color:
-				return coat(smoothstep(0.1, -0.4, dir.y))
-			blob(Vector3(side * 0.07, 0.99, -0.79), Vector3(0.06, 0.055, 0.07), Vector3.BACK, HEAD, ruff, 6, 10)
-		# The muzzle: long, narrow, pointed; the lower jaw white.
+				return coat(smoothstep(0.1 + rline, redge + rline, dir.y) * rw, rdark)
+			blob(at, rr, axis, HEAD, ruff, pn("ruff_rings", 6), pn("ruff_sides", 10))
+		_muzzle()
+		_ears()
+
+	## The muzzle: long, narrow, pointed; the lower jaw white; then the black nose, the eyes and the whiskers
+	## (each a part of its own, made in the game's order).
+	func _muzzle() -> void:
+		_part("muzzle", "head", Vector3(0, 1.025, -0.85) + hoff, Vector3.FORWARD, Vector3.UP)
 		var mpts := [Vector3(0, 1.025, -0.85), Vector3(0, 1.008, -0.92), Vector3(0, 0.995, -0.98), Vector3(0, 0.985, -1.03), Vector3(0, 0.98, -1.065)]
+		var tip0: Vector3 = mpts[4]
+		mpts = about(mpts, mpts[0], pf("muzzle_length"))
+		var droop := pf("muzzle_droop", 0.0)
+		var mlift := pf("muzzle_lift", 0.0)
+		var tipup := pf("muzzle_tip_up", 0.0)
+		for i in mpts.size():
+			mpts[i] = (mpts[i] as Vector3) + hoff
+			if droop != 0.0:
+				mpts[i] = (mpts[i] as Vector3) + Vector3(0, -droop * pow(i / 4.0, 2.0), 0)
+			if mlift != 0.0 or (tipup != 0.0 and i == 4):
+				mpts[i] = (mpts[i] as Vector3) + Vector3(0, mlift + (tipup if i == 4 else 0.0), 0)
+		var toff: Vector3 = (mpts[4] as Vector3) - tip0
 		var mr := [Vector2(0.07, 0.066), Vector2(0.054, 0.05), Vector2(0.04, 0.038), Vector2(0.028, 0.028), Vector2(0.017, 0.019)]
+		var mw := pf("muzzle_width")
+		var md := pf("muzzle_depth")
+		if mw != 1.0 or md != 1.0:
+			mr = mr.map(func(r): return Vector2(r.x * mw, r.y * md))
+		mr = scaled(mr, 1.0, pf("muzzle_taper"))
+		var ks := [pf("muzzle_root"), pf("muzzle_bridge"), pf("muzzle_mid"), 1.0, pf("muzzle_tip")]
+		for i in 5:
+			if float(ks[i]) != 1.0:
+				mr[i] = (mr[i] as Vector2) * float(ks[i])
 		var msk := [Vector3(HEAD, HEAD, 0), Vector3(HEAD, HEAD, 0), Vector3(HEAD, HEAD, 0), Vector3(HEAD, HEAD, 0), Vector3(HEAD, HEAD, 0)]
+		var jw := pf("jaw_white")
+		var wl0 := pf("muzzle_white_line", 0.0)
+		var dt := 0.6 * pf("dark_tip")
 		var muzzle := func(_i: int, dir: Vector3, _q: Vector3, f: float) -> Color:
-			return coat(smoothstep(0.05, -0.35, dir.y), smoothstep(0.85, 1.0, f) * smoothstep(-0.2, 0.3, dir.y) * 0.6)
-		loft(mpts, mr, msk, muzzle, 14)
+			return coat(smoothstep(0.05 + wl0, -0.35 + wl0, dir.y) * jw, smoothstep(0.85, 1.0, f) * smoothstep(-0.2, 0.3, dir.y) * dt)
+		loft(mpts, mr, msk, muzzle, pn("muzzle_sides", 14))
 		# The black nose, glossy.
+		var nat := Vector3(0, 0.985 + pf("nose_lift", 0.0), -1.07 - pf("nose_forward", 0.0)) + toff
+		_part("nose", "muzzle", nat, Vector3.FORWARD, Vector3.UP)
+		var nb := pf("nose_black")
+		var nw := pf("nose_white", 0.0)
 		var nose := func(_i: int, _d: Vector3, _q: Vector3, _f: float) -> Color:
-			return Color(0, 1, 0, 0.5)
-		blob(Vector3(0, 0.985, -1.07), Vector3(0.021, 0.017, 0.016), Vector3.BACK, HEAD, nose, 5, 10)
-		# Amber eyes looking forward and out (COLOR.a: how far toward the pupil).
+			return Color(nw, nb, 0, 0.5)
+		var ntilt := pf("nose_tilt", 0.0)
+		var fr := pf("nose_front")
+		var bk := pf("nose_back")
+		var flat := pf("nose_flat")
+		var flare := pf("nose_flare")
+		var taper := [] if fr == 1.0 and bk == 1.0 and flat == 1.0 and flare == 1.0 else [Vector2(bk, bk), Vector2(fr * flare, fr * flat)]
+		blob(nat, Vector3(0.021 * pf("nose_width"), 0.017 * pf("nose_height"), 0.016 * pf("nose_depth")) * pf("nose_size"), Vector3.BACK if ntilt == 0.0 else Vector3(0, -ntilt, 1.0),
+			HEAD, nose, pn("nose_rings", 5), pn("nose_sides", 10), taper)
+		# Amber eyes looking forward and out (COLOR.a: how far toward the pupil) - each a part of its own.
+		var es := pf("eye_size")
+		var er := Vector3(0.016 * pf("eye_width"), 0.014 * pf("eye_tall"), 0.016 * pf("eye_depth")) * es
+		var ex := 0.047 * pf("eye_spacing")
+		var eh := pf("eye_height", 0.0)
+		var ea := 0.5 * pf("eye_angle")
+		var et := 0.05 + pf("eye_tilt", 0.0)
+		var ef := pf("eye_forward", 0.0)
+		var slant := pf("eye_slant", 0.0)
+		var sink := pf("eye_sink", 0.0)
+		var pupil := pf("eye_pupil")
+		var amber := pf("eye_amber")
 		for side in [-1.0, 1.0]:
+			var axis := Vector3(side * ea, et, -1.0)
+			var at := Vector3(side * ex, 1.062 + eh + side * slant, -0.875 - ef) + hoff
+			if sink != 0.0:
+				at -= axis.normalized() * sink
+			_part("eyes#" + ("L" if side < 0.0 else "R"), "head", at, axis, Vector3.UP)
 			var eye := func(i: int, _d: Vector3, _q: Vector3, _f: float) -> Color:
-				return Color(0, 0, 1, float(i) / 6.0)
-			blob(Vector3(side * 0.047, 1.062, -0.875), Vector3(0.016, 0.014, 0.016), Vector3(side * 0.5, 0.05, -1.0), HEAD, eye, 6, 12)
+				return Color(0, 0, amber, minf(float(i) / 6.0 * pupil, 1.0))
+			blob(at, er, axis, HEAD, eye, pn("eye_rings", 6), pn("eye_sides", 12))
 			eyes += 1
-		# Whiskers: three a side, fine and pale.
+		# Whiskers: three a side, fine and pale (each side's a part of its own).
+		var wpale := 0.9 * pf("whisker_pale")
+		var wdark := pf("whisker_dark", 0.0)
 		var pale := func(_i: int, _d: Vector3, _q: Vector3, _f: float) -> Color:
-			return coat(0.9)
+			return coat(minf(wpale, 1.0), wdark)
+		var wl := pf("whisker_length")
+		var wsp := pf("whisker_spread")
+		var wt := pf("whisker_thickness")
+		var wd := pf("whisker_droop", 0.0)
+		var wroot := pf("whisker_root", 0.0)
+		var wlift := pf("whisker_lift", 0.0)
+		var wgap := 0.008 * pf("whisker_gap")
+		var wfan := 0.01 * pf("whisker_fan")
+		var wout := 0.1 * pf("whisker_out")
+		var wback := 0.05 * pf("whisker_back")
+		var wcurve := pf("whisker_curve", 0.0)
+		var wtip := pf("whisker_tip")
+		var wsides := pn("whisker_sides", 4)
 		for side in [-1.0, 1.0]:
-			for w in 3:
-				var a := Vector3(side * 0.03, 0.99 - w * 0.008, -0.99 + w * 0.01)
-				var b := a + Vector3(side * 0.1, 0.01 - w * 0.02, 0.05)
-				loft([a, a.lerp(b, 0.5), b], [Vector2(0.0022, 0.0022), Vector2(0.0015, 0.0015), Vector2(0.0004, 0.0004)],
-					[Vector3(HEAD, HEAD, 0), Vector3(HEAD, HEAD, 0), Vector3(HEAD, HEAD, 0)], pale, 4)
+			_part("whiskers#" + ("L" if side < 0.0 else "R"), "muzzle", Vector3(side * 0.03, 0.99, -0.99) + toff, Vector3(side, 0, 0.5), Vector3.UP)
+			for w in pn("whiskers", 3):
+				var a := Vector3(side * 0.03, 0.99 - w * wgap + wlift, -0.99 + w * wfan + wroot) + toff
+				var d := Vector3(side * wout, 0.01 - w * 0.02 * wsp - wd, wback)
+				var b := a + d * wl
+				loft([a, a.lerp(b, 0.5) + Vector3(0, wcurve, 0), b], [Vector2(0.0022, 0.0022) * wt, Vector2(0.0015, 0.0015) * wt, Vector2(0.0004, 0.0004) * wt * wtip],
+					[Vector3(HEAD, HEAD, 0), Vector3(HEAD, HEAD, 0), Vector3(HEAD, HEAD, 0)], pale, wsides)
 				whiskers += 1
-		# Big upright ears: thin triangles, black backs and tips, pale insides.
+
+	## Big upright ears: thin triangles, black backs and tips, pale insides.
+	func _ears() -> void:
+		var hgt := pf("ear_height")
+		var spread := pf("ear_spread")
+		var lean := pf("ear_lean", 0.0)
+		var cup := pf("ear_cup", 0.0)
+		var gap := pf("ear_spacing")
+		var set_y := pf("ear_set", 0.0)
+		var kw := pf("ear_width")
+		var kt := pf("ear_thickness")
+		var eb := 0.85 * pf("ear_black")
+		var tb := pf("tip_black")
+		var ew := 0.8 * pf("ear_white")
 		for side in [-1.0, 1.0]:
 			var bone := EAR_L if side < 0 else EAR_R
-			var b0 := Vector3(side * 0.07, 1.08, -0.78)
-			var tip := Vector3(side * 0.115, 1.25, -0.765)
+			var b0 := Vector3(side * 0.07 * gap, 1.08 + set_y, -0.78) + hoff
+			var tip := Vector3(side * 0.115, 1.25, -0.765) + hoff
+			if gap != 1.0 or set_y != 0.0 or hgt != 1.0 or spread != 1.0 or lean != 0.0:
+				var d := Vector3(side * 0.045 * spread, 0.17 * hgt, 0.015 + lean)
+				tip = b0 + d
+			_part("ears#" + ("L" if side < 0.0 else "R"), "head", b0, tip - b0, Vector3.BACK)
+			var pts := [b0, b0.lerp(tip, 0.35), b0.lerp(tip, 0.7), tip]
+			if cup != 0.0:
+				pts[1] = (pts[1] as Vector3) + Vector3(0, 0, cup * 0.7)
+				pts[2] = (pts[2] as Vector3) + Vector3(0, 0, cup)
+			var rad := [Vector2(0.068, 0.018), Vector2(0.055, 0.015), Vector2(0.032, 0.01), Vector2(0.002, 0.002)]
+			if kw != 1.0 or kt != 1.0:
+				rad = rad.map(func(r): return Vector2(r.x * kw, r.y * kt))
+			var ks := [pf("ear_base"), 1.0, pf("ear_point"), pf("ear_round")]
+			for i in 4:
+				if float(ks[i]) != 1.0:
+					rad[i] = (rad[i] as Vector2) * float(ks[i])
 			var ear := func(_i: int, dir: Vector3, _q: Vector3, f: float) -> Color:
 				var back := smoothstep(-0.1, 0.3, dir.z)
-				return coat(smoothstep(0.0, -0.4, dir.z) * 0.8 * (1.0 - f), maxf(back * 0.85, smoothstep(0.7, 0.85, f)))
-			loft([b0, b0.lerp(tip, 0.35), b0.lerp(tip, 0.7), tip], [Vector2(0.068, 0.018), Vector2(0.055, 0.015), Vector2(0.032, 0.01), Vector2(0.002, 0.002)],
-				[Vector3(bone, bone, 0), Vector3(bone, bone, 0), Vector3(bone, bone, 0), Vector3(bone, bone, 0)], ear, 10)
+				return coat(smoothstep(0.0, -0.4, dir.z) * ew * (1.0 - f), maxf(back * eb, smoothstep(0.7, 0.85, f) * tb))
+			loft(pts, rad, [Vector3(bone, bone, 0), Vector3(bone, bone, 0), Vector3(bone, bone, 0), Vector3(bone, bone, 0)], ear, pn("ear_sides", 10))
 			ears += 1
 
 	## Slender legs: the fronts with upper arm, forearm, wrist and paw; the hinds
 	## with a muscled thigh, shin, hock and paw - black stockings below.
 	func _legs() -> void:
+		var sh := pf("stocking_height", 0.0)
+		var sb := pf("stocking_black")
 		var stock := func(_i: int, dir: Vector3, q: Vector3, _f: float) -> Color:
-			return coat(0.0, smoothstep(0.4, 0.28, q.y))
+			return coat(0.0, smoothstep(0.4 + sh, 0.28 + sh, q.y) * sb)
+		var stw := pf("stance_width")
+		var sp := pf("leg_spacing", 0.0)
+		var top_y := pf("shoulder_top", 0.0)
+		var hock := pf("hock_angle", 0.0)
+		var knees := pf("knees_out", 0.0)
+		var pl := pf("paw_length")
+		var lt := pf("leg_thickness")
+		var gk := [pf("thigh_size"), pf("thigh_size"), pf("thigh_size"), pf("lower_leg"), pf("lower_leg"), pf("lower_leg"), pf("paw_size"), pf("paw_size")]
+		var sides := pn("leg_sides", 12)
 		for side in [-1.0, 1.0]:
 			var o := 0 if side < 0 else 4
-			var b: Array = []
-			for k in 4:
-				b.append(BONES[FL_UP + o + k][2])
-			var top := Vector3(side * 0.065, 0.8, -0.43)
-			var toe := Vector3(side * 0.1, 0.018, -0.47)
-			loft([top, b[0], b[0].lerp(b[1], 0.5), b[1], b[1].lerp(b[2], 0.5), b[2], b[3], toe],
-				[Vector2(0.055, 0.075), Vector2(0.058, 0.07), Vector2(0.045, 0.05), Vector2(0.036, 0.04), Vector2(0.028, 0.03), Vector2(0.022, 0.024), Vector2(0.026, 0.02), Vector2(0.018, 0.012)],
-				[Vector3(CHEST, FL_UP + o, 0.6), Vector3(FL_UP + o, FL_UP + o, 0), Vector3(FL_UP + o, FL_UP + o, 0), Vector3(FL_UP + o, FL_LOW + o, 0.5),
-				Vector3(FL_LOW + o, FL_LOW + o, 0), Vector3(FL_LOW + o, FL_WRIST + o, 0.5), Vector3(FL_WRIST + o, FL_PAW + o, 0.6), Vector3(FL_PAW + o, FL_PAW + o, 0)],
-				stock, 12)
-			legs += 1
-			var h: Array = []
-			for k in 4:
-				h.append(BONES[HL_HIP + o + k][2])
-			var htop := Vector3(side * 0.05, 0.82, 0.44)
-			var htoe := Vector3(side * 0.11, 0.018, 0.38)
-			loft([htop, h[0], h[0].lerp(h[1], 0.5), h[1], h[1].lerp(h[2], 0.5), h[2], h[3], htoe],
-				[Vector2(0.07, 0.09), Vector2(0.08, 0.105), Vector2(0.06, 0.08), Vector2(0.04, 0.045), Vector2(0.03, 0.035), Vector2(0.024, 0.026), Vector2(0.024, 0.02), Vector2(0.018, 0.012)],
-				[Vector3(PELVIS, HL_HIP + o, 0.6), Vector3(HL_HIP + o, HL_HIP + o, 0), Vector3(HL_HIP + o, HL_HIP + o, 0), Vector3(HL_HIP + o, HL_STIFLE + o, 0.5),
-				Vector3(HL_STIFLE + o, HL_STIFLE + o, 0), Vector3(HL_STIFLE + o, HL_HOCK + o, 0.5), Vector3(HL_HOCK + o, HL_PAW + o, 0.6), Vector3(HL_PAW + o, HL_PAW + o, 0)],
-				stock, 12)
-			legs += 1
+			for front in [true, false]:
+				var first := (FL_UP if front else HL_HIP) + o
+				var b: Array = []
+				for k in 4:
+					b.append(BONES[first + k][2])
+				var top := Vector3(side * 0.065, 0.8, -0.43) if front else Vector3(side * 0.05, 0.82, 0.44)
+				var toe := Vector3(side * 0.1, 0.018, -0.47) if front else Vector3(side * 0.11, 0.018, 0.38)
+				if top_y != 0.0:
+					top.y += top_y
+				if knees != 0.0:
+					b[1] = (b[1] as Vector3) + Vector3(side * knees, 0, 0)
+				if not front and hock != 0.0:
+					b[2] = (b[2] as Vector3) + Vector3(0, 0, hock)
+				if pl != 1.0:
+					toe = (b[3] as Vector3) + (toe - (b[3] as Vector3)) * pl
+				var pts := [top, b[0], b[0].lerp(b[1], 0.5), b[1], b[1].lerp(b[2], 0.5), b[2], b[3], toe]
+				var dz := -sp if front else sp
+				if stw != 1.0 or sp != 0.0:
+					pts = pts.map(func(q): return Vector3(q.x * stw, q.y, q.z + dz))
+				_part("legs#%s%s" % ["F" if front else "H", "L" if side < 0.0 else "R"], "body", pts[0], Vector3.DOWN, Vector3.FORWARD)
+				var rad: Array
+				if front:
+					rad = [Vector2(0.055, 0.075), Vector2(0.058, 0.07), Vector2(0.045, 0.05), Vector2(0.036, 0.04), Vector2(0.028, 0.03), Vector2(0.022, 0.024), Vector2(0.026, 0.02), Vector2(0.018, 0.012)]
+				else:
+					rad = [Vector2(0.07, 0.09), Vector2(0.08, 0.105), Vector2(0.06, 0.08), Vector2(0.04, 0.045), Vector2(0.03, 0.035), Vector2(0.024, 0.026), Vector2(0.024, 0.02), Vector2(0.018, 0.012)]
+				var k := lt * pf("fore_thickness" if front else "hind_thickness")
+				for i in rad.size():
+					var g: float = k * float(gk[i])
+					if g != 1.0:
+						rad[i] = (rad[i] as Vector2) * g
+				var u := first
+				var sk := [Vector3(CHEST if front else PELVIS, u, 0.6), Vector3(u, u, 0), Vector3(u, u, 0), Vector3(u, u + 1, 0.5),
+					Vector3(u + 1, u + 1, 0), Vector3(u + 1, u + 2, 0.5), Vector3(u + 2, u + 3, 0.6), Vector3(u + 3, u + 3, 0)]
+				loft(pts, rad, sk, stock, sides)
+				legs += 1
 
 	## The brush: big and bushy, held low at rest, a white tip.
 	func _tail() -> void:
+		var chain := [BONES[TAIL0][2], BONES[TAIL1][2], BONES[TAIL2][2], BONES[TAIL3][2], Vector3(0, 0.34, 1.3)]
+		var set_y := pf("tail_set", 0.0)
+		_part("tail", "body", (chain[0] as Vector3) + Vector3(0, set_y, 0), Vector3.BACK, Vector3.UP)
+		chain = about(chain, chain[0], pf("tail_length"))
+		var droop := pf("tail_droop", 0.0)
+		var curl := pf("tail_curl", 0.0)
+		var swing := pf("tail_swing", 0.0)
+		var base := 0.045 * pf("tail_base")
+		var bush := 0.1 * pf("tail_bush")
+		var peak := 0.6 * pf("tail_peak")
+		var tipk := pf("tail_tip_size")
+		var flat := 0.95 * pf("tail_flatten")
 		var pts := []
 		var rad := []
 		var sk := []
-		var chain := [BONES[TAIL0][2], BONES[TAIL1][2], BONES[TAIL2][2], BONES[TAIL3][2], Vector3(0, 0.34, 1.3)]
-		var n := 16
+		var n := pn("tail_rings", 16)
 		for i in n + 1:
 			var f := float(i) / n
 			var seg := mini(int(f * 4.0), 3)
 			var k := f * 4.0 - seg
 			var p: Vector3 = (chain[seg] as Vector3).lerp(chain[seg + 1], k)
+			if set_y != 0.0 or droop != 0.0 or curl != 0.0 or swing != 0.0:
+				p += Vector3(swing * f * f, set_y - droop * f * f + curl * pow(f, 3.0), -curl * 0.5 * pow(f, 4.0))
 			pts.append(p)
-			var r := 0.045 + 0.1 * sin(PI * pow(f, 0.6)) + 0.02 * f
+			var r := base + bush * sin(PI * pow(f, peak)) + 0.02 * f
 			if f > 0.92:
-				r *= (1.0 - f) / 0.08 * 0.8 + 0.2
-			rad.append(Vector2(r, r * 0.95))
+				r *= ((1.0 - f) / 0.08 * 0.8 + 0.2) * tipk if tipk != 1.0 else (1.0 - f) / 0.08 * 0.8 + 0.2
+			rad.append(Vector2(r, r * flat))
 			var b0 := TAIL0 + seg
 			var b1 := mini(b0 + 1, TAIL3)
 			sk.append(Vector3(b0, b1, smoothstep(0.5, 1.0, k)))
 			tail_rings += 1
+		var tw := pf("tip_white")
+		var wu := 0.4 * pf("tail_white_under")
+		var dk := 0.25 * pf("tail_dark_top")
 		var col := func(_i: int, dir: Vector3, _q: Vector3, f: float) -> Color:
-			return coat(maxf(smoothstep(0.8, 0.86, f), smoothstep(-0.4, -0.9, dir.y) * 0.4 * (1.0 - f)), smoothstep(0.2, 0.6, dir.y) * 0.25 * (1.0 - f))
-		loft(pts, rad, sk, col, 18)
+			return coat(maxf(smoothstep(1.0 - 0.2 * tw, 1.0 - 0.14 * tw, f) if tw != 1.0 else smoothstep(0.8, 0.86, f), smoothstep(-0.4, -0.9, dir.y) * wu * (1.0 - f)), smoothstep(0.2, 0.6, dir.y) * dk * (1.0 - f))
+		loft(pts, rad, sk, col, pn("tail_sides", 18))
 
 
 ## One fox's rig and its motion.

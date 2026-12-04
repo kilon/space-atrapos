@@ -37,9 +37,9 @@
    "change": "Keep the PARAMS format described in the file's header; Morpheas builds its sliders from it."
   },
   "func make": {
-   "hash": "ef137b3164e9",
-   "role": "Runs a generator: on any thread, returns {surfaces, size}, {node, size}, or {error}.",
-   "how": "Merges params over defaults, calls `build`, accepts a bare arrays result, and keeps only surfaces with a ready mesh or valid, non-empty arrays.",
+   "hash": "3c82433eb3e8",
+   "role": "Runs a generator: on any thread, returns {surfaces, size}, {node, size}, or {error} - and its joints when it was built in parts.",
+   "how": "Merges params over defaults, calls `build`, accepts a bare arrays result, and keeps only surfaces with a ready mesh or valid, non-empty arrays; passes `joints` through.",
    "why": "Checking the shape of the result here gives authors a readable error instead of a crash later on the main thread.",
    "change": "Must stay free of node and scene work (it runs on workers). A new surface field must be passed through and used in `node`."
   },

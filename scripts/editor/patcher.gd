@@ -66,6 +66,28 @@ const FONTS := ["ttf", "otf"]
 const CODE := ["gd", "py", "gdshader", "glsl", "cs", "sh", "cpp", "h", "c"]   # (listed first in a review)
 
 
+## A text that may run long, in a box of at most `lines` lines - a scrollbar past that (a version's summary once ran
+## so long it pushed the infographic off the window).
+func _capped(l: Label, lines: int) -> ScrollContainer:
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.set_meta("lines", lines)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(l)
+	sc.resized.connect(_fit_capped.bind(sc))
+	l.resized.connect(_fit_capped.bind(sc))   # (new text: a new height)
+	return sc
+
+
+## (its text or width changed) The box as tall as its text, up to its lines.
+func _fit_capped(sc: ScrollContainer) -> void:
+	var l := sc.get_child(0) as Label
+	var cap := float(l.get_line_height() + l.get_theme_constant("line_spacing")) * int(sc.get_meta("lines"))
+	var want := minf(l.get_minimum_size().y, cap)
+	if not is_equal_approx(sc.custom_minimum_size.y, want):
+		sc.custom_minimum_size.y = want
+
+
 ## Patch Notes over `parent` (a menu): on a layer of its own above it, running
 ## while the game under it is paused. Back frees it.
 static func open_over(parent: Node) -> Control:
@@ -310,7 +332,7 @@ func _build() -> void:
 	_summary = UI.label("", 15, Color(0.92, 0.9, 0.85))
 	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_summary.custom_minimum_size = Vector2(400, 0)
-	sp.add_child(_summary)
+	sp.add_child(_capped(_summary, 5))
 	right.add_child(sp)
 	# Two views of the patch: the infographic and the code review.
 	_tabs = TabBar.new()
@@ -349,7 +371,7 @@ func _build() -> void:
 	_step_text = UI.label("", 15, Color(0.85, 0.88, 0.95))
 	_step_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_step_text.custom_minimum_size = Vector2(400, 0)
-	_info_box.add_child(_step_text)
+	_info_box.add_child(_capped(_step_text, 4))
 	UI.scale_fonts(root, "menu", 1.2)
 
 
@@ -360,7 +382,7 @@ func _build_review() -> void:
 	_review_intro = UI.label("", 14, UI.TEXT_DIM)
 	_review_intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_review_intro.custom_minimum_size = Vector2(400, 0)
-	_review_box.add_child(_review_intro)
+	_review_box.add_child(_capped(_review_intro, 3))
 	var split := HBoxContainer.new()
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	split.add_theme_constant_override("separation", 10)

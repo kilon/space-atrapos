@@ -256,13 +256,9 @@ static func start_noise() -> void:
 
 
 ## (Any thread) The shared noise's slices: NOISE_SIZE images, NOISE_SIZE px square, seamless
-## (Morpheas's Textures > Shared 3D noise previews them as this code makes them).
+## (NoiseLook makes them - Morpheas's Textures > Shared 3D noise previews them, its properties too).
 static func noise_images() -> Array[Image]:
-	var n := FastNoiseLite.new()
-	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	n.frequency = 4.0 / NOISE_SIZE
-	n.fractal_octaves = 3
-	return n.get_seamless_image_3d(NOISE_SIZE, NOISE_SIZE, NOISE_SIZE, false, 0.1)
+	return NoiseLook.images()
 
 
 ## Its build collected if it was started (leaving the game: no task left in the pool).
@@ -310,18 +306,9 @@ func _make_noise() -> Texture3D:
 
 
 ## A system's sky (sky.gdshader): its nebulae by `key` (the system's id) in its owner's `tint`
-## (Morpheas's Textures > Space sky previews it).
+## (SkyLook makes it - Morpheas's Textures > Space sky previews it, its properties too).
 static func sky_material(key: String, tint: Color, noise_tex: Texture3D) -> ShaderMaterial:
-	var sky_mat := ShaderMaterial.new()
-	sky_mat.shader = SKY
-	sky_mat.set_shader_parameter("noise_tex", noise_tex)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(key + ":sky")
-	sky_mat.set_shader_parameter("seed", float(rng.randi() % 997))
-	sky_mat.set_shader_parameter("neb_a", tint.darkened(0.3))
-	sky_mat.set_shader_parameter("neb_b", Color.from_hsv(fmod(tint.h + 0.5 + rng.randf() * 0.2, 1.0), 0.6, 0.6))
-	sky_mat.set_shader_parameter("band_axis", Vector3(rng.randf_range(-0.4, 0.4), 1.0, rng.randf_range(-0.4, 0.4)))
-	return sky_mat
+	return SkyLook.material(key, tint, noise_tex)
 
 
 func _environment() -> void:
@@ -402,7 +389,7 @@ const SCENE := "res://scenes/world/cosmos.tscn"
 const SHIFT_AT := 2500.0
 const LOD_HZ := 30.0
 const LOD_SLOW_HZ := 8.0
-const NOISE_SIZE := 64
+const NOISE_SIZE := NoiseLook.NOISE_SIZE
 const ORBIT_SLOWDOWN := 4.0   # (the galaxy map's orbits: periods as the old game had them)
 const SKY := preload("res://shaders/world/sky.gdshader")
 ## The system you came from (arriving through its gate), "" at a start.

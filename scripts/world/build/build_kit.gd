@@ -122,6 +122,170 @@ const PIECES := {
 }
 const CHEST_SLOTS := 12
 
+## Its properties (AssetProps: Morpheas's sliders - their defaults the pieces as you build them): the kit's own, and
+## each kind of piece's (PARTS: each piece a part of its own - "walls#window"). Read from the builder's props (pv);
+## a town's buildings' none (their pieces as the kit's).
+const PROPS := [
+	["Finish", [
+		["kit_paint", 0, ["none", "ochre", "red", "blue", "white", "black", "green", "saffron", "purple"], "The pieces painted (PAINTS) - as you'd paint them."],
+		["kit_wear", 0, 0, 3, "How worn they show: 0 sound, 3 nearly broken (cracks, soot)."],
+	]],
+	["Placing", [
+		["kit_turn", 0, 0, 11, "Each piece turned on its anchor (30 degree steps)."],
+	]],
+]
+const _PAINT_SLOTS := [-1, STONE, PALE, RED, BLACK, WOOD, WALL]   # (a "paint" type's slots: 0 the tier's own)
+const PARTS := [
+	["floors", "Foundations and floors", "Building: floors", [
+		["Foundations", [
+			["found_depth", 1.0, 0.5, 3.0, "How deep the foundations go (x their own)."],
+			["found_deck", 1.0, 0.3, 4.0, "How thick the foundations' top layer is (x its own)."],
+			["found_rim_height", 1.0, 0.3, 4.0, "How tall the moulding round the foundations is (x its own)."],
+			["found_rim_out", 1.0, 0.0, 6.0, "How far the moulding stands out (x its own)."],
+			["found_paint", 0, ["the tier's own", "stone", "white", "red", "black", "timber", "plaster"], "What the foundations are built of."],
+		]],
+		["Floors", [
+			["plate_size", 1.0, 0.6, 1.2, "The plates' size across (x their own): foundations, floors, the hatch's."],
+			["floor_thickness", 1.0, 0.3, 3.0, "How thick the floors are (x their own)."],
+			["floor_paint", 0, ["the tier's own", "stone", "white", "red", "black", "timber", "plaster"], "What the floors are laid with."],
+			["hatch_size", 1.0, 0.5, 1.3, "The floor hatch's opening (x its own)."],
+			["hatch_rungs", 1.0, 0.5, 2.5, "How far apart its ladder's rungs are (x their own)."],
+		]],
+		["Front steps", [
+			["steps_count", 4, 2, 8, "How many steps there are."],
+			["steps_rise", 1.0, 0.5, 2.0, "How tall each step is (x its own)."],
+			["steps_run", 1.0, 0.5, 2.0, "How deep each step is (x its own)."],
+			["steps_width", 1.0, 0.5, 1.5, "How wide the steps are (x their own)."],
+			["steps_cheeks", 0, ["both sides", "none"], "The low walls either side of the steps."],
+		]],
+	], ["foundation", "foundation_tri", "foundation_half", "foundation_quarter", "steps", "floor", "floor_tri", "floor_half", "floor_quarter", "hatch"]],
+	["walls", "Walls and openings", "Building: walls", [
+		["Wall", [
+			["wall_height", 1.0, 0.5, 1.5, "How tall the walls stand (x their own)."],
+			["wall_thickness", 1.0, 0.4, 3.0, "How thick they are (x their own)."],
+			["wall_length", 1.0, 0.6, 1.2, "How long each is (x its own)."],
+			["wall_paint", 0, ["the tier's own", "stone", "white", "red", "black", "timber", "plaster"], "What their faces are."],
+		]],
+		["Courses", [
+			["base_course", 1.0, 0.3, 3.0, "How tall the base course along their feet is (x its own)."],
+			["base_out", 1.0, 0.0, 4.0, "How far the base course stands out (x its own)."],
+			["band_height", 1.0, 0.3, 2.0, "How tall the frieze band is (x its own)."],
+			["cornice_height", 1.0, 0.3, 3.0, "How tall the cornice along their tops is (x its own)."],
+			["cornice_out", 1.0, 0.0, 4.0, "How far the cornice stands out (x its own)."],
+		]],
+		["Openings", [
+			["door_width", 1.0, 0.6, 1.5, "The doorways' width (x their own)."],
+			["door_height", 1.0, 0.7, 1.15, "The doorways' height (x their own)."],
+			["window_width", 1.0, 0.4, 2.0, "The windows' width (x their own)."],
+			["window_height", 1.0, 0.4, 1.6, "The windows' height (x their own)."],
+			["window_sill", 0.0, -0.6, 0.6, "The windows set higher or lower (m)."],
+			["arch_width", 1.0, 0.6, 1.2, "The archways' and gates' width (x their own)."],
+			["lintel_height", 1.0, 0.3, 3.0, "How tall the lintels over the openings are (x their own)."],
+			["jamb_width", 1.0, 0.3, 4.0, "How wide the openings' jambs are (x their own)."],
+		]],
+	], ["wall", "half_wall", "wall_top", "wall_slope", "doorway", "door", "window", "arch", "gate"]],
+	["roofs", "Roofs", "Building: roofs", [
+		["Slopes", [
+			["roof_rise", 1.0, 0.3, 2.5, "How steeply the roofs rise (x their own)."],
+			["roof_thickness", 1.0, 0.3, 4.0, "How thick the roof slabs are (x their own)."],
+			["roof_span", 1.0, 0.8, 1.4, "How far the roofs reach across (x their own): their eaves out over the walls."],
+			["roof_lift", 0.0, 0.0, 0.5, "The roofs raised over the walls' tops (m)."],
+			["eave_drop", 0.0, 0.0, 0.4, "The eaves' edges hanging lower (m)."],
+			["apex_shift", 0.0, -1.0, 1.0, "The pyramid's and the triangle's tips moved off their middles (m)."],
+			["ridge_beam", 0.0, 0.0, 0.4, "A ridge beam along the sloped roof's top (m thick; 0 none)."],
+		]],
+		["Colours", [
+			["roof_paint", 0, ["the tier's own", "stone", "white", "red", "black", "timber", "plaster"], "What the roofs are covered with."],
+			["eave_paint", 0, ["the tier's own", "stone", "white", "red", "black", "timber", "plaster"], "What their edges are."],
+			["underside_paint", 0, ["the tier's own", "stone", "white", "red", "black", "timber", "plaster"], "What their undersides are."],
+		]],
+		["Flat roof", [
+			["flat_thickness", 1.0, 0.3, 3.0, "How thick the flat roof is (x its own)."],
+			["flat_rim_out", 1.0, 0.0, 6.0, "How far the flat roof's rim stands out (x its own)."],
+			["flat_rim_height", 1.0, 0.3, 4.0, "How tall its rim is (x its own)."],
+			["peak_horns", 0, ["the design's own", "none", "always"], "Horns of consecration on the pyramid roof: the Minoans' stone ones, none, or on every one."],
+			["peak_finial", 0.0, 0.0, 1.0, "A finial on the pyramid roof's tip (m tall; 0 none)."],
+		]],
+	], ["roof", "roof_hip", "roof_valley", "roof_peak", "roof_tri", "roof_flat"]],
+	["stairs", "Stairs", "Building: stairs", [
+		["Stairs", [
+			["stair_width", 1.0, 0.5, 1.4, "How wide the stairs are (x their own)."],
+			["stair_steps", 8, 4, 16, "How many steps a flight has."],
+			["stair_paint", 0, ["the tier's own", "stone", "white", "red", "black", "timber", "plaster"], "What the steps are."],
+			["handrail_height", 1.0, 0.5, 1.6, "How high the handrails run (x their own)."],
+			["handrail_thickness", 1.0, 0.4, 3.0, "How thick the handrails are (x their own)."],
+			["newel_posts", 3, 0, 6, "The posts under each handrail."],
+			["stair_build", 0, ["the tier's own", "solid blocks", "treads on stringers"], "How a flight is built: masonry blocks down to the floor, or treads between sloping stringers."],
+		]],
+		["Spiral", [
+			["spiral_radius", 1.0, 0.6, 1.1, "How wide the spiral stairs turn (x their own)."],
+			["spiral_steps", 12, 6, 24, "How many steps the spiral has."],
+			["spiral_column", 1.0, 0.4, 3.0, "How thick its middle column is (x its own)."],
+		]],
+		["Ramp and ladder", [
+			["ramp_width", 1.0, 0.5, 1.3, "How wide the ramp is (x its own)."],
+			["ramp_rails", 0, ["both sides", "none"], "The ramp's handrails."],
+			["ladder_width", 1.0, 0.5, 2.5, "How wide the ladder is (x its own)."],
+			["ladder_rungs", 1.0, 0.5, 2.5, "How far apart the ladder's rungs are (x their own)."],
+			["ladder_top", 1.0, 0.0, 2.5, "How far the ladder reaches over the floor it climbs to (x its own)."],
+		]],
+	], ["stairs", "stairs_spiral", "ramp", "ladder"]],
+	["supports", "Supports and fences", "Building: supports", [
+		["Pillars", [
+			["pillar_radius", 1.0, 0.5, 2.0, "How thick the pillars are (x their own)."],
+			["pillar_height", 1.0, 0.5, 1.5, "How tall the pillars stand (x their own)."],
+			["pillar_style", 0, ["the style's own", "Minoan", "Athenian", "Spartan", "Mycenaean", "Ionian", "Cycladic"], "Whose columns the pillars are."],
+		]],
+		["Beams", [
+			["beam_depth", 1.0, 0.4, 2.5, "How deep the beams are (x their own)."],
+			["beam_width", 1.0, 0.4, 2.5, "How wide the beams are (x their own)."],
+			["beam_ends", 6, 0, 12, "The round ends of the joists over a beam."],
+			["beam_end_size", 1.0, 0.4, 2.5, "The joists' ends' size (x their own)."],
+		]],
+		["Fences", [
+			["balusters", 9, 3, 18, "How many balusters a balustrade has."],
+			["baluster_bulge", 1.0, 0.5, 2.0, "How full the balusters' bellies are (x their own)."],
+			["railing_height", 1.0, 0.5, 1.5, "How high the balustrades' top rail runs (x its own)."],
+			["railing_posts", 1.0, 0.4, 2.5, "How thick the balustrades' end posts are (x their own)."],
+			["fence_height", 1.0, 0.4, 2.0, "How tall the fences' walls stand (x their own)."],
+			["fence_thickness", 1.0, 0.4, 2.5, "How thick the fences' walls are (x their own)."],
+			["gate_gap", 1.0, 0.5, 1.5, "How wide the fence gate's gap is (x its own)."],
+			["support_paint", 0, ["the tier's own", "stone", "white", "red", "black", "timber", "plaster"], "What the supports and fences are, all over."],
+		]],
+	], ["pillar", "beam", "railing", "fence", "fence_gate"]],
+	["furniture", "Furniture", "Building: furniture", [
+		["All", [
+			["furn_scale", 1.0, 0.5, 1.6, "Every piece of furniture's size (x its own)."],
+			["furn_wood", 0, ["the tier's own", "stone", "white", "red", "black", "timber", "plaster"], "What the furniture's timber is."],
+		]],
+		["Lights", [
+			["kit_brazier_height", 1.0, 0.5, 2.0, "How tall the braziers stand (x their own)."],
+			["kit_brazier_bowl", 1.0, 0.5, 2.0, "The braziers' bowls (x their own)."],
+		]],
+		["Chests and beds", [
+			["chest_size", 1.0, 0.5, 2.0, "The chests' size (x their own)."],
+			["chest_lid", 1.0, 0.3, 3.0, "How thick the chests' lids are (x their own)."],
+			["bed_length", 1.0, 0.7, 1.4, "How long the beds are (x their own)."],
+			["bed_width", 1.0, 0.6, 2.0, "How wide the beds are (x their own)."],
+		]],
+		["Tables", [
+			["table_height", 1.0, 0.6, 1.5, "How high the tables' and workbenches' tops stand (x their own)."],
+			["table_size", 1.0, 0.6, 2.0, "How big the tables' and workbenches' tops are (x their own)."],
+			["bench_length", 1.0, 0.5, 2.0, "How long the benches are (x their own)."],
+			["bench_height", 1.0, 0.6, 1.6, "How high the benches' seats are (x their own)."],
+		]],
+		["Jars and kilns", [
+			["jar_height", 1.0, 0.5, 1.8, "How tall the storage jars are (x their own)."],
+			["jar_belly", 1.0, 0.6, 1.6, "How full their bellies are (x their own)."],
+			["kiln_height", 1.0, 0.6, 1.8, "How tall the kilns are (x their own)."],
+			["kiln_width", 1.0, 0.6, 1.6, "How wide the kilns are (x their own)."],
+		]],
+	], ["lamp", "sconce", "chest", "bed", "workbench", "kiln", "table", "bench", "pithos"]],
+]
+## Each piece's kind among PARTS (its category's).
+const KIND_OF := {"found": "floors", "floor": "floors", "wall": "walls", "open": "walls", "roof": "roofs", "stair": "stairs",
+	"support": "supports", "fence": "supports", "furn": "furniture"}
+
 
 static func info(id: String) -> Dictionary:
 	return PIECES.get(id, {})
@@ -241,6 +405,16 @@ static func r_along(e: Vector3) -> int:
 
 
 ## A plate's outline, its own (x, z).
+## Outline `poly` grown by `k` about its middle (1: itself, untouched).
+static func _sized(poly: PackedVector2Array, k: float) -> PackedVector2Array:
+	if k == 1.0:
+		return poly
+	var o := PackedVector2Array()
+	for q in poly:
+		o.append(q * k)
+	return o
+
+
 static func outline(shape: String) -> PackedVector2Array:
 	if shape == "tri":
 		return PackedVector2Array([Vector2(-CELL * 0.5, -TRI_R), Vector2(CELL * 0.5, -TRI_R), Vector2(0, TRI_H - TRI_R)])
@@ -349,16 +523,89 @@ static func emit(out, pc: Dictionary, at_origin := false, leaves := true) -> Dic
 	lb.emp = s
 	lb.taper = float((CosmosTown.LOOKS.get(s, CosmosTown.LOOKS[""]) as Array)[12])
 	lb.rng.seed = hash([id, roundi(p.x * 10), roundi(p.y * 10), roundi(p.z * 10)])
+	if out.get("props") is Dictionary:
+		lb.props = out.props   # (its properties' values, if it has them: Morpheas's)
+	var sp: bool = out.get("split") == true and str(out.get("part")) != ""
+	if sp:   # (split: its own pieces - a frame, a handrail - parts of their own on the piece's part)
+		lb.split = true
+		lb.root = out.part
+		lb.part = out.part
+	var base: int = out.verts.size() if sp else 0
+	var ib: int = out.idx.size() if sp else 0
 	var res := {"solids": [], "movers": [], "lights": [], "uses": [], "leaves": leaves}
 	_piece(lb, id, p.y, int(pc.get("m", 1)), s, pc, res)
+	if not lb.props.is_empty():
+		_reshape(lb, id, p.y)
 	merge(out, lb, r, p, int(pc.get("c", 0)), wear_level(pc))
 	var xf := Transform3D(turn(r), Vector3(p.x, 0.0, p.z))
+	if sp:   # (its pieces' runs and joints, where it's put)
+		for mk: Array in lb._marks:
+			out._marks.append([mk[0], int(mk[1]) + base, int(mk[2]) + ib])
+		for j: Array in lb.joints:
+			out.joints.append([j[0], j[1], xf * (j[2] as Vector3), xf.basis * (j[3] as Vector3), xf.basis * (j[4] as Vector3)])
+		out.use(lb.root)
 	res["solids"] = res["solids"].map(func(so): return place_solid(so, r, p))
 	for mv: Dictionary in res["movers"]:
 		mv["xf"] = xf * (mv["xf"] as Transform3D)
 	res["lights"] = res["lights"].map(func(l): return xf * (l as Vector3))
 	res["uses"] = res["uses"].map(func(u): return [u[0], xf * (u[1] as Vector3)])
 	return res
+
+
+## (Split) What's drawn next is the piece's own piece `name` ("walls#window-frame"), joined to the piece at `at`
+## (out along `dir`); "" - the piece itself again. Not split: nothing.
+static func _sub(lb: CosmosTown.Builder, name: String, at := Vector3.ZERO, dir := Vector3.UP) -> void:
+	if not lb.split:
+		return
+	if name == "":
+		lb.use(lb.root)
+		return
+	var id := "%s-%s" % [lb.root, name]
+	if not lb._count.has(id):
+		lb._count[id] = 1
+		lb.joints.append([lb.root, id, at, dir, Vector3(1, 0, 0) if absf(dir.y) > 0.9 else Vector3.UP])
+	lb.use(id)
+
+
+## A piece's faces (`lb`, its own frame: `y` its anchor's height) as its kind's properties shape them all over -
+## the walls' height, thickness and length, the roofs' span, the furniture's size; their paints. None moved: untouched.
+static func _reshape(lb: CosmosTown.Builder, id: String, y: float) -> void:
+	var kind: String = KIND_OF.get(str(info(id).get("cat", "")), "")
+	var sc := Vector3.ONE
+	var paints: Array = []   # [[from slots], paint row]
+	match kind:
+		"floors":
+			paints = [[[STONE, RED, BLACK], "found_paint"], [[PALE, WOOD], "floor_paint"]]
+		"walls":
+			sc = Vector3(float(lb.pv("wall_length", 1.0)), float(lb.pv("wall_height", 1.0)), float(lb.pv("wall_thickness", 1.0)))
+			paints = [[[WALL], "wall_paint"]]
+		"roofs":
+			sc = Vector3(float(lb.pv("roof_span", 1.0)), 1.0, float(lb.pv("roof_span", 1.0)))
+		"stairs":
+			paints = [[[STONE, PALE, RED, BLACK, WOOD], "stair_paint"]]
+		"supports":
+			paints = [[[STONE, RED, BLACK, PALE, WOOD, TRIM], "support_paint"]]
+		"furniture":
+			sc = Vector3.ONE * float(lb.pv("furn_scale", 1.0))
+			paints = [[[WOOD], "furn_wood"]]
+	if sc != Vector3.ONE:
+		var nb := Basis.from_scale(sc).inverse().transposed()
+		for i in lb.verts.size():
+			var v := lb.verts[i]
+			lb.verts[i] = Vector3(v.x * sc.x, y + (v.y - y) * sc.y, v.z * sc.z)
+			lb.norms[i] = (nb * lb.norms[i]).normalized()
+	for pr: Array in paints:
+		var to: int = _PAINT_SLOTS[int(lb.pv(str(pr[1]), 0))]
+		if to >= 0:
+			_paint(lb, pr[0], to)
+
+
+## Faces of `lb` in any of `from` (palette slots) painted slot `to`.
+static func _paint(lb: CosmosTown.Builder, from: Array, to: int) -> void:
+	for i in lb.cols.size():
+		var c := lb.cols[i]
+		if roundi(c.r * 255.0) in from:
+			lb.cols[i] = Color(to / 255.0, c.g, c.b, c.a)
 
 
 ## `src`'s faces turned by `r` round the vertical and moved to `p` (x, z: its
@@ -427,24 +674,28 @@ static func _piece(lb: CosmosTown.Builder, id: String, y: float, m: int, s: Stri
 	var t := WALL_T * 0.5
 	match id:
 		"foundation", "foundation_tri", "foundation_half", "foundation_quarter":
-			var poly := outline(str(info(id)["shape"]))
-			var d := maxf(0.6, float(pc.get("d", 1.2)))
-			var top := y - (0.08 if m != 0 else 0.12)
+			var poly := _sized(outline(str(info(id)["shape"])), float(lb.pv("plate_size", 1.0)))
+			var d := maxf(0.6, float(pc.get("d", 1.2))) * float(lb.pv("found_depth", 1.0))
+			var top := y - (0.08 if m != 0 else 0.12) * float(lb.pv("found_deck", 1.0))
 			prism(lb, poly, y - d, top, S["base"] if m != 3 else STONE, false)
 			prism(lb, poly, top, y, S["deck"] if m != 0 else WOOD)
+			var rh := float(lb.pv("found_rim_height", 1.0))
+			var ro := float(lb.pv("found_rim_out", 1.0))
 			if m == 3:   # (a bronze kerb round its top)
-				_rim(lb, poly, y - 0.32, y - 0.1, 0.03, TRIM)
+				_rim(lb, poly, y - 0.32 - 0.22 * (rh - 1.0), y - 0.1, 0.03 * ro, TRIM)
 			elif m != 0:
-				_rim(lb, poly, y - 0.5, y - 0.38, 0.025, S["cap"] if m == 1 else STONE)
+				_rim(lb, poly, y - 0.5 - 0.12 * (rh - 1.0), y - 0.38, 0.025 * ro, S["cap"] if m == 1 else STONE)
 			sol.append(_poly_solid(poly, y - d, y))
 		"floor", "floor_tri", "floor_half", "floor_quarter", "roof_flat":
 			var poly := outline(str(info(id)["shape"]))
 			if id == "roof_flat":
-				prism(lb, poly, y - SLAB, y - 0.06, S["floor"])
+				var ft := SLAB * float(lb.pv("flat_thickness", 1.0))
+				prism(lb, poly, y - ft, y - 0.06, S["floor"])
 				prism(lb, poly, y - 0.06, y, S["roof"] if m != 0 else WOOD)
-				_rim(lb, poly, y - 0.16, y + 0.02, 0.05, S["cap"] if m != 0 else WOOD)
+				_rim(lb, poly, y - 0.16 - 0.18 * (float(lb.pv("flat_rim_height", 1.0)) - 1.0), y + 0.02, 0.05 * float(lb.pv("flat_rim_out", 1.0)), S["cap"] if m != 0 else WOOD)
 			else:
-				prism(lb, poly, y - SLAB, y, S["floor"])
+				poly = _sized(poly, float(lb.pv("plate_size", 1.0)))
+				prism(lb, poly, y - SLAB * float(lb.pv("floor_thickness", 1.0)), y, S["floor"])
 				if m == 3:
 					_rim(lb, poly, y - SLAB, y - SLAB + 0.08, 0.02, TRIM)
 			sol.append(_poly_solid(poly, y - SLAB, y))
@@ -452,15 +703,21 @@ static func _piece(lb: CosmosTown.Builder, id: String, y: float, m: int, s: Stri
 			_hatch(lb, y, m, S, res)
 		"wall", "doorway", "door", "window", "arch", "gate":
 			var holes := []
+			var dw := float(lb.pv("door_width", 1.0))
+			var dh := float(lb.pv("door_height", 1.0))
+			var ww := float(lb.pv("window_width", 1.0))
+			var aw := float(lb.pv("arch_width", 1.0))
 			match id:
-				"doorway", "door": holes = [Rect2(-DOOR_W * 0.5, 0.0, DOOR_W, DOOR_H)]
-				"window": holes = [Rect2(-0.7, 1.0, 1.4, 1.0)]
-				"arch": holes = [Rect2(-1.35, 0.0, 2.7, 2.55)]
-				"gate": holes = [Rect2(-1.62, 0.0, 3.24, 2.72)]
+				"doorway", "door": holes = [Rect2(-DOOR_W * 0.5 * dw, 0.0, DOOR_W * dw, DOOR_H * dh)]
+				"window": holes = [Rect2(-0.7 * ww, 1.0 + float(lb.pv("window_sill", 0.0)), 1.4 * ww, 1.0 * float(lb.pv("window_height", 1.0)))]
+				"arch": holes = [Rect2(-1.35 * aw, 0.0, 2.7 * aw, 2.55)]
+				"gate": holes = [Rect2(-1.62 * aw, 0.0, 3.24 * aw, 2.72)]
 			for b in wall(lb, y, m, s, holes):
 				sol.append(b)
 			for hole: Rect2 in holes:
+				_sub(lb, "frame", Vector3(hole.get_center().x, y + hole.position.y, 0), Vector3.BACK)
 				_frame(lb, y, hole, m, s, S, id)
+				_sub(lb, "")
 			if res["leaves"]:
 				match id:
 					"door": _door_leaf(y, m, s, res)
@@ -500,21 +757,25 @@ static func _piece(lb: CosmosTown.Builder, id: String, y: float, m: int, s: Stri
 				var x1 := -L * 0.5 + L * (k + 1) / n
 				sol.append(AABB(Vector3(x0, y - SLAB, -t), Vector3(x1 - x0, SLAB + RISE * ((x1 + CELL * 0.5) / CELL), WALL_T)))
 		"steps":
-			var w := 2.6
-			for k in 4:
-				var top := y - 0.16 * (k + 1)
-				lb.box(Vector3(-w * 0.5, y - 1.6, t + k * 0.36), Vector3(w * 0.5, top, t + (k + 1) * 0.36), S["base"] if m != 0 else WOOD, false)
-				sol.append(AABB(Vector3(-w * 0.5, y - 2.0, t + k * 0.36), Vector3(w, top - y + 2.0, 0.36)))
-			for sx: float in [-1.0, 1.0]:   # (its cheeks)
-				lb.box(Vector3(sx * w * 0.5 - 0.12, y - 1.0, t), Vector3(sx * w * 0.5 + 0.12, y - 0.05, t + 1.44), S["base"] if m != 0 else WOOD, false)
+			var w := 2.6 * float(lb.pv("steps_width", 1.0))
+			var sr := 0.16 * float(lb.pv("steps_rise", 1.0))
+			var sn := 0.36 * float(lb.pv("steps_run", 1.0))
+			var nst := int(lb.pv("steps_count", 4))
+			for k in nst:
+				var top := y - sr * (k + 1)
+				lb.box(Vector3(-w * 0.5, y - 1.6, t + k * sn), Vector3(w * 0.5, top, t + (k + 1) * sn), S["base"] if m != 0 else WOOD, false)
+				sol.append(AABB(Vector3(-w * 0.5, y - 2.0, t + k * sn), Vector3(w, top - y + 2.0, sn)))
+			for sx: float in ([-1.0, 1.0] if int(lb.pv("steps_cheeks", 0)) == 0 else []):   # (its cheeks)
+				lb.box(Vector3(sx * w * 0.5 - 0.12, y - 1.0, t), Vector3(sx * w * 0.5 + 0.12, y - 0.05, t + sn * nst), S["base"] if m != 0 else WOOD, false)
 		"roof", "roof_hip", "roof_valley", "roof_peak", "roof_tri":
 			_roof(lb, id, y, m, s, S, sol)
 		"stairs":
 			# Masonry (stone, marble): each step a block down to the floor; timber and
 			# bronze: treads between sloping stringers. A handrail either side.
-			var w := 2.3
-			var n := 8
-			var solid_steps := m == 1 or m == 2
+			var w := 2.3 * float(lb.pv("stair_width", 1.0))
+			var n := int(lb.pv("stair_steps", 8))
+			var sb := int(lb.pv("stair_build", 0))
+			var solid_steps := (m == 1 or m == 2) if sb == 0 else sb == 1
 			for k in n:
 				var z0 := -CELL * 0.5 + k * CELL / n
 				var top := y + (k + 1) * WALL_H / n
@@ -528,18 +789,26 @@ static func _piece(lb: CosmosTown.Builder, id: String, y: float, m: int, s: Stri
 				sol.append(AABB(Vector3(-w * 0.5, y, z0), Vector3(w, top - y, CELL / n)))
 			for sx: float in [-1.0, 1.0]:
 				var a := Vector3(sx * (w * 0.5 + 0.09), y, -CELL * 0.5)
+				_sub(lb, "")
 				if not solid_steps:   # (the stringers)
 					_beam_between(lb, a + Vector3(0, -0.05, 0), a + Vector3(0, WALL_H - 0.05, CELL), 0.16, 0.36, S["post"])
 				var rs: int = [WOOD, STONE, PALE, TRIM][clampi(m, 0, 3)]
-				_rail(lb, a + Vector3(0, 0.95, 0.2), a + Vector3(0, WALL_H + 0.95, CELL), 0.06, rs)
-				for t2: float in [0.2, 2.0, CELL]:   # (its posts)
+				_sub(lb, "handrail_left" if sx < 0.0 else "handrail_right", a, Vector3(sx, 0, 0))
+				var hh := float(lb.pv("handrail_height", 1.0))
+				_rail(lb, a + Vector3(0, 0.95 * hh, 0.2), a + Vector3(0, WALL_H + 0.95 * hh, CELL), 0.06 * float(lb.pv("handrail_thickness", 1.0)), rs)
+				var nps := int(lb.pv("newel_posts", 3))
+				for t2: float in ([0.2, 2.0, CELL] if nps == 3 else range(nps).map(func(j): return 0.2 + (CELL - 0.2) * j / maxf(nps - 1, 1))):   # (its posts)
 					var q := a + Vector3(0, t2 / CELL * WALL_H, t2)
-					lb.box(q + Vector3(-0.035, 0, -0.035), q + Vector3(0.035, 0.97, 0.035), rs, false)
+					lb.box(q + Vector3(-0.035, 0, -0.035), q + Vector3(0.035, 0.97 * hh, 0.035), rs, false)
+			_sub(lb, "")
 		"stairs_spiral":
-			var n := 12
-			var R := 1.8
+			var n := int(lb.pv("spiral_steps", 12))
+			var R := 1.8 * float(lb.pv("spiral_radius", 1.0))
 			var col: int = S["floor"] if m != 3 else PALE
-			lb.lathe(Vector3(0, y, 0), [Vector2(0.22, 0.0), Vector2(0.2, WALL_H + 1.0), Vector2(0.28, WALL_H + 1.06)], 10, S["post"])
+			var pr := float(lb.pv("spiral_column", 1.0))
+			_sub(lb, "column", Vector3(0, y, 0))
+			lb.lathe(Vector3(0, y, 0), [Vector2(0.22 * pr, 0.0), Vector2(0.2 * pr, WALL_H + 1.0), Vector2(0.28 * pr, WALL_H + 1.06)], 10, S["post"])
+			_sub(lb, "")
 			var rail: Array = []
 			var radii: Array = []
 			for k in n:
@@ -553,14 +822,16 @@ static func _piece(lb: CosmosTown.Builder, id: String, y: float, m: int, s: Stri
 				var a := TAU * k / 24.0
 				rail.append(Vector3(cos(a) * (R - 0.05), y + WALL_H * k / 24.0 + 1.0, sin(a) * (R - 0.05)))
 				radii.append(0.04)
+			_sub(lb, "handrail", rail[0], Vector3.UP)
 			lb.tube(rail, radii, 6, S["metal"] if m >= 2 else WOOD)
-			for k in range(0, 12, 2):   # (its balusters)
+			for k in range(0, n, 2):   # (its balusters)
 				var a := TAU * (k + 0.5) / n
 				var at := Vector3(cos(a) * (R - 0.05), y + (k + 1) * WALL_H / n, sin(a) * (R - 0.05))
 				lb.box(at - Vector3(0.025, 0, 0.025), at + Vector3(0.025, 1.0 - WALL_H / 24.0, 0.025), S["metal"] if m >= 2 else WOOD, false)
 			sol.append(AABB(Vector3(-0.22, y, -0.22), Vector3(0.44, WALL_H + 1.0, 0.44)))
+			_sub(lb, "")
 		"ramp":
-			var w := 3.0
+			var w := 3.0 * float(lb.pv("ramp_width", 1.0))
 			var a0 := Vector3(-w * 0.5, y, -CELL * 0.5)
 			var col := Color(S["floor"] / 255.0, lb.rng.randf(), fposmod(y, 8.0) / 8.0)
 			var nrm := Vector3(0, CELL, -WALL_H).normalized()
@@ -570,56 +841,70 @@ static func _piece(lb: CosmosTown.Builder, id: String, y: float, m: int, s: Stri
 				var o := Vector3(sx, 0, 0)
 				var n2 := Vector3.LEFT if sx == 0.0 else Vector3.RIGHT
 				lb.quad(a0 + o, a0 + o + Vector3(0, 0, CELL), a0 + o + Vector3(0, WALL_H, CELL), a0 + o + Vector3(0, WALL_H, CELL), n2, side)
-				_rail(lb, a0 + o + Vector3(0, 1.0, 0), a0 + o + Vector3(0, WALL_H + 1.0, CELL), 0.05, S["metal"] if m >= 2 else WOOD)
-				lb.box(a0 + o + Vector3(-0.04, 0, -0.04), a0 + o + Vector3(0.04, 1.0, 0.04), S["metal"] if m >= 2 else WOOD, false)
+				if int(lb.pv("ramp_rails", 0)) == 0:
+					_rail(lb, a0 + o + Vector3(0, 1.0, 0), a0 + o + Vector3(0, WALL_H + 1.0, CELL), 0.05, S["metal"] if m >= 2 else WOOD)
+					lb.box(a0 + o + Vector3(-0.04, 0, -0.04), a0 + o + Vector3(0.04, 1.0, 0.04), S["metal"] if m >= 2 else WOOD, false)
 			lb.quad(a0 + Vector3(0, 0, CELL), a0 + Vector3(w, 0, CELL), a0 + Vector3(w, WALL_H, CELL), a0 + Vector3(0, WALL_H, CELL), Vector3.BACK, col)
 			var k := WALL_H / CELL
 			sol.append(["prism", PackedVector2Array([Vector2(-w * 0.5, -CELL * 0.5), Vector2(w * 0.5, -CELL * 0.5), Vector2(w * 0.5, CELL * 0.5), Vector2(-w * 0.5, CELL * 0.5)]),
 				y, y + WALL_H, [Vector3(0.0, k, y + WALL_H * 0.5)], 1])
 		"ladder":
-			_ladder(lb, Vector3(0, y, t + 0.12), y + WALL_H + 0.9, m, S)
+			_ladder(lb, Vector3(0, y, t + 0.12), y + WALL_H + 0.9 * float(lb.pv("ladder_top", 1.0)), m, S, float(lb.pv("ladder_width", 1.0)), float(lb.pv("ladder_rungs", 1.0)))
 			for k in 8:   # (climbed: steep steps in front of it, each nearer the wall)
 				var top := y + (k + 1) * WALL_H / 8.0
 				sol.append(AABB(Vector3(-0.35, y, t), Vector3(0.7, top - y, maxf(0.12, 0.95 - k * 0.11))))
 		"pillar":
-			_pillar(lb, Vector3(0, y, 0), H, m, s, S)
+			var ps := int(lb.pv("pillar_style", 0))
+			if ps > 0:   # (another style's columns)
+				s = STYLES[ps - 1]
+				lb.emp = s
+				lb.taper = float((CosmosTown.LOOKS.get(s, CosmosTown.LOOKS[""]) as Array)[12])
+			_pillar(lb, Vector3(0, y, 0), H * float(lb.pv("pillar_height", 1.0)), m, s, S, float(lb.pv("pillar_radius", 1.0)))
 			lb.solids.clear()
 			sol.append(AABB(Vector3(-0.3, y, -0.3), Vector3(0.6, H, 0.6)))
 		"beam":
 			var L := CELL - 0.5
-			lb.box(Vector3(-L * 0.5, y + H - 0.42, -0.17), Vector3(L * 0.5, y + H, 0.17), S["frame"] if m != 2 else PALE, false)
+			var bw := 0.17 * float(lb.pv("beam_width", 1.0))
+			lb.box(Vector3(-L * 0.5, y + H - 0.42 * float(lb.pv("beam_depth", 1.0)), -bw), Vector3(L * 0.5, y + H, bw), S["frame"] if m != 2 else PALE, false)
 			if m == 1 and s in ["minoa", "mycenae"]:
-				for k in 6:   # (the round ends of the joists over it)
-					lb.disc(Vector3(-L * 0.5 + L * (k + 0.5) / 6.0, y + H - 0.2, 0.17), Vector3.BACK, 0.09, 0.06, WOOD, 7)
+				var ne := int(lb.pv("beam_ends", 6))
+				for k in ne:   # (the round ends of the joists over it)
+					lb.disc(Vector3(-L * 0.5 + L * (k + 0.5) / ne, y + H - 0.2, bw), Vector3.BACK, 0.09 * float(lb.pv("beam_end_size", 1.0)), 0.06, WOOD, 7)
 			elif m >= 1:
 				lb.box(Vector3(-L * 0.5, y + H - 0.62, -0.19), Vector3(L * 0.5, y + H - 0.42, 0.19), S["cap"], false)
 			sol.append(AABB(Vector3(-L * 0.5, y + H - 0.62, -0.19), Vector3(L, 0.62, 0.38)))
 		"railing":
 			var L := CELL - 0.36
-			lb.box(Vector3(-L * 0.5, y + 0.98, -0.1), Vector3(L * 0.5, y + 1.1, 0.1), S["cap"], false)
+			var rh := float(lb.pv("railing_height", 1.0))
+			var top := 0.98 + 0.84 * (rh - 1.0)   # (the balusters stretched with it)
+			lb.box(Vector3(-L * 0.5, y + top, -0.1), Vector3(L * 0.5, y + top + 0.12, 0.1), S["cap"], false)
 			lb.box(Vector3(-L * 0.5, y, -0.08), Vector3(L * 0.5, y + 0.14, 0.08), S["base"] if m != 0 else WOOD, false)
-			for k in 9:
-				var x := -L * 0.5 + L * (k + 0.5) / 9.0
+			var nb := int(lb.pv("balusters", 9))
+			var bb := float(lb.pv("baluster_bulge", 1.0))
+			for k in nb:
+				var x := -L * 0.5 + L * (k + 0.5) / nb
 				if m == 0 or m == 3:
-					lb.box(Vector3(x - 0.035, y + 0.14, -0.035), Vector3(x + 0.035, y + 0.98, 0.035), S["frame"] if m == 0 else TRIM, false)
+					lb.box(Vector3(x - 0.035, y + 0.14, -0.035), Vector3(x + 0.035, y + top, 0.035), S["frame"] if m == 0 else TRIM, false)
 				else:   # (turned balusters)
-					lb.lathe(Vector3(x, y + 0.14, 0), [Vector2(0.06, 0.0), Vector2(0.04, 0.12), Vector2(0.075, 0.42), Vector2(0.035, 0.76), Vector2(0.06, 0.84)], 6, S["body"] if m == 1 else PALE, false)
+					lb.lathe(Vector3(x, y + 0.14, 0), [Vector2(0.06, 0.0), Vector2(0.04, 0.12 * rh), Vector2(0.075 * bb, 0.42 * rh), Vector2(0.035, 0.76 * rh), Vector2(0.06, 0.84 * rh)], 6, S["body"] if m == 1 else PALE, false)
+			var pw := 0.1 * float(lb.pv("railing_posts", 1.0))
 			for sx: float in [-1.0, 1.0]:
-				lb.box(Vector3(sx * L * 0.5 - 0.1, y, -0.12), Vector3(sx * L * 0.5 + 0.1, y + 1.16, 0.12), S["post"], false)
+				lb.box(Vector3(sx * L * 0.5 - pw, y, -pw - 0.02), Vector3(sx * L * 0.5 + pw, y + top + 0.18, pw + 0.02), S["post"], false)
 			sol.append(AABB(Vector3(-L * 0.5 - 0.1, y, -0.1), Vector3(L + 0.2, 1.16, 0.2)))
 		"fence", "fence_gate":
 			var L := CELL - 0.2
-			var gap := 2.4 if id == "fence_gate" else 0.0
+			var gap := 2.4 * float(lb.pv("gate_gap", 1.0)) if id == "fence_gate" else 0.0
 			_fence(lb, y, -L * 0.5, -gap * 0.5, m, S, sol)
 			_fence(lb, y, gap * 0.5, L * 0.5, m, S, sol)
 			if id == "fence_gate" and res["leaves"]:
 				_fence_leaf(y, gap, m, s, res)
 		"lamp":
-			var h := 1.25
+			var h := 1.25 * float(lb.pv("kit_brazier_height", 1.0))
+			var kb := float(lb.pv("kit_brazier_bowl", 1.0))
 			for k in 3:
 				var a := TAU * k / 3.0
 				_beam_between(lb, Vector3(cos(a) * 0.32, y, sin(a) * 0.32), Vector3(cos(a) * 0.12, y + h - 0.1, sin(a) * 0.12), 0.05, 0.05, S["metal"] if m != 0 else WOOD)
-			lb.lathe(Vector3(0, y + h - 0.15, 0), [Vector2(0.1, 0.0), Vector2(0.36, 0.14), Vector2(0.42, 0.26), Vector2(0.4, 0.3)], 12, TRIM if m != 0 else BLACK, false)
+			lb.lathe(Vector3(0, y + h - 0.15, 0), [Vector2(0.1 * kb, 0.0), Vector2(0.36 * kb, 0.14 * kb), Vector2(0.42 * kb, 0.26 * kb), Vector2(0.4 * kb, 0.3 * kb)], 12, TRIM if m != 0 else BLACK, false)
 			lb.lathe(Vector3(0, y + h + 0.05, 0), [Vector2(0.3, 0.0), Vector2(0.16, 0.3), Vector2(0.0, 0.55)], 8, FLAME, false)
 			sol.append(AABB(Vector3(-0.35, y, -0.35), Vector3(0.7, h + 0.2, 0.7)))
 			res["lights"].append(Vector3(0, y + h + 0.6, 0))
@@ -631,9 +916,9 @@ static func _piece(lb: CosmosTown.Builder, id: String, y: float, m: int, s: Stri
 			lb.lathe(Vector3(0, y + 2.1, 0.32), [Vector2(0.1, 0.0), Vector2(0.05, 0.12), Vector2(0.0, 0.24)], 6, FLAME, false)
 			res["lights"].append(Vector3(0, y + 2.4, 0.4))
 		"chest":
-			var w := Vector3(0.55, 0.0, 0.33)
+			var w := Vector3(0.55, 0.0, 0.33) * float(lb.pv("chest_size", 1.0))
 			lb.box(Vector3(-w.x, y, -w.z), Vector3(w.x, y + 0.5, w.z), WOOD if m != 3 else TRIM, false)
-			lb.box(Vector3(-w.x - 0.02, y + 0.5, -w.z - 0.02), Vector3(w.x + 0.02, y + 0.66, w.z + 0.02), WOOD if m != 3 else TRIM, false)
+			lb.box(Vector3(-w.x - 0.02, y + 0.5, -w.z - 0.02), Vector3(w.x + 0.02, y + 0.5 + 0.16 * float(lb.pv("chest_lid", 1.0)), w.z + 0.02), WOOD if m != 3 else TRIM, false)
 			for x: float in [-0.36, 0.36]:   # (its bands)
 				lb.box(Vector3(x - 0.05, y - 0.005, -w.z - 0.03), Vector3(x + 0.05, y + 0.67, w.z + 0.03), TRIM if m != 3 else BLACK, false)
 			lb.box(Vector3(-0.07, y + 0.36, w.z), Vector3(0.07, y + 0.52, w.z + 0.04), TRIM, false)
@@ -641,6 +926,7 @@ static func _piece(lb: CosmosTown.Builder, id: String, y: float, m: int, s: Stri
 			res["uses"].append(["chest", Vector3(0, y, w.z + 0.6)])
 		"bed":
 			var fs: int = WOOD if m != 3 else TRIM
+			var bv := lb.verts.size()
 			lb.box(Vector3(-0.55, y + 0.25, -1.05), Vector3(0.55, y + 0.45, 1.05), fs, false)
 			for k in 4:
 				var q := Vector3(0.5 * (1 if k % 2 else -1), y, 1.0 * (1 if k < 2 else -1))
@@ -649,11 +935,15 @@ static func _piece(lb: CosmosTown.Builder, id: String, y: float, m: int, s: Stri
 			lb.box(Vector3(-0.5, y + 0.45, -1.0), Vector3(0.5, y + 0.6, 1.0), PALE, false)
 			lb.box(Vector3(-0.5, y + 0.6, -0.15), Vector3(0.5, y + 0.64, 1.0), RED if s != "athens" else FRESCO, false)   # (a cover)
 			lb.box(Vector3(-0.35, y + 0.6, -0.95), Vector3(0.35, y + 0.72, -0.6), PALE, false)
+			var bsc := Vector3(float(lb.pv("bed_width", 1.0)), 1.0, float(lb.pv("bed_length", 1.0)))
+			if bsc != Vector3.ONE:   # (longer, wider)
+				for i in range(bv, lb.verts.size()):
+					lb.verts[i] = Vector3(lb.verts[i].x * bsc.x, lb.verts[i].y, lb.verts[i].z * bsc.z)
 			sol.append(AABB(Vector3(-0.56, y, -1.12), Vector3(1.12, 0.64, 2.17)))
 			res["uses"].append(["bed", Vector3(0.95, y, 0)])
 		"workbench", "table":
-			var w := Vector3(0.9, 0.0, 0.45) if id == "workbench" else Vector3(0.75, 0.0, 0.5)
-			var top := 0.9 if id == "workbench" else 0.78
+			var w := (Vector3(0.9, 0.0, 0.45) if id == "workbench" else Vector3(0.75, 0.0, 0.5)) * float(lb.pv("table_size", 1.0))
+			var top := (0.9 if id == "workbench" else 0.78) * float(lb.pv("table_height", 1.0))
 			lb.box(Vector3(-w.x, y + top - 0.08, -w.z), Vector3(w.x, y + top, w.z), WOOD if m != 2 else PALE, false)
 			for k in 4:
 				var q := Vector3((w.x - 0.08) * (1 if k % 2 else -1), y, (w.z - 0.08) * (1 if k < 2 else -1))
@@ -666,18 +956,22 @@ static func _piece(lb: CosmosTown.Builder, id: String, y: float, m: int, s: Stri
 				res["uses"].append(["fabricator", Vector3(0, y, w.z + 0.65)])
 			sol.append(AABB(Vector3(-w.x, y, -w.z), Vector3(w.x * 2.0, top, w.z * 2.0)))
 		"bench":
-			lb.box(Vector3(-0.8, y + 0.38, -0.2), Vector3(0.8, y + 0.45, 0.2), WOOD if m < 2 else S["body"], false)
+			var bl := float(lb.pv("bench_length", 1.0))
+			var bh := float(lb.pv("bench_height", 1.0))
+			lb.box(Vector3(-0.8 * bl, y + 0.38 * bh, -0.2), Vector3(0.8 * bl, y + 0.45 * bh, 0.2), WOOD if m < 2 else S["body"], false)
 			for x: float in [-0.65, 0.65]:
-				lb.box(Vector3(x - 0.06, y, -0.17), Vector3(x + 0.06, y + 0.38, 0.17), WOOD if m < 2 else S["base"], false)
+				lb.box(Vector3(x * bl - 0.06, y, -0.17), Vector3(x * bl + 0.06, y + 0.38 * bh, 0.17), WOOD if m < 2 else S["base"], false)
 			sol.append(AABB(Vector3(-0.8, y, -0.2), Vector3(1.6, 0.45, 0.4)))
 		"pithos":
-			var h := 1.35
-			var R := h * 0.34
+			var h := 1.35 * float(lb.pv("jar_height", 1.0))
+			var R := 1.35 * 0.34 * float(lb.pv("jar_belly", 1.0))
 			lb.lathe(Vector3(0, y, 0), [Vector2(R * 0.45, 0.0), Vector2(R * 0.8, h * 0.18), Vector2(R, h * 0.42), Vector2(R * 0.96, h * 0.58),
 				Vector2(R * 0.75, h * 0.8), Vector2(R * 0.5, h * 0.9), Vector2(R * 0.52, h * 0.95), Vector2(R * 0.62, h)], 12, [JAR, JAR, TRIM, JAR, JAR, JAR, TRIM], false)
 			sol.append(AABB(Vector3(-R, y, -R), Vector3(R * 2.0, h, R * 2.0)))
 		"kiln":
-			lb.lathe(Vector3(0, y, 0), [Vector2(0.75, 0.0), Vector2(0.78, 0.5), Vector2(0.7, 1.1), Vector2(0.45, 1.5), Vector2(0.18, 1.7), Vector2(0.16, 2.0)], 14, STONE if m != 3 else TRIM, false)
+			var kw := float(lb.pv("kiln_width", 1.0))
+			var kh := float(lb.pv("kiln_height", 1.0))
+			lb.lathe(Vector3(0, y, 0), [Vector2(0.75 * kw, 0.0), Vector2(0.78 * kw, 0.5 * kh), Vector2(0.7 * kw, 1.1 * kh), Vector2(0.45 * kw, 1.5 * kh), Vector2(0.18 * kw, 1.7 * kh), Vector2(0.16 * kw, 2.0 * kh)], 14, STONE if m != 3 else TRIM, false)
 			lb.box(Vector3(-0.26, y + 0.18, 0.62), Vector3(0.26, y + 0.62, 0.8), FLAME, false)   # (its mouth, glowing)
 			lb.box(Vector3(-0.34, y + 0.62, 0.6), Vector3(0.34, y + 0.72, 0.84), STONE if m != 3 else BLACK, false)
 			sol.append(AABB(Vector3(-0.75, y, -0.75), Vector3(1.5, 1.6, 1.5)))
@@ -693,10 +987,10 @@ static func wall(lb: CosmosTown.Builder, y: float, m: int, s: String, holes: Arr
 	var L := CELL - WALL_T - 0.04
 	var t := WALL_T * 0.5
 	var blocks := holed(lb, -L * 0.5, L * 0.5, y, y + h, -t, t, holes, S["body"])
-	strip(lb, -L * 0.5, L * 0.5, y, y + (0.45 if m != 3 else 0.35), t + 0.04, holes, S["base"], y)
+	strip(lb, -L * 0.5, L * 0.5, y, y + (0.45 if m != 3 else 0.35) * float(lb.pv("base_course", 1.0)), t + 0.04 * float(lb.pv("base_out", 1.0)), holes, S["base"], y)
 	if S["band"] >= 0:
-		strip(lb, -L * 0.5, L * 0.5, y + h - 1.05, y + h - 0.55, t + 0.03, holes, S["band"], y)   # (half a metre: one repeat of the frieze's pattern, whole)
-	strip(lb, -L * 0.5, L * 0.5, y + h - 0.28, y + h, t + 0.07, holes, S["cap"], y)
+		strip(lb, -L * 0.5, L * 0.5, y + h - 1.05, y + h - 0.55 + 0.5 * (float(lb.pv("band_height", 1.0)) - 1.0), t + 0.03, holes, S["band"], y)   # (half a metre: one repeat of the frieze's pattern, whole)
+	strip(lb, -L * 0.5, L * 0.5, y + h - 0.28 * float(lb.pv("cornice_height", 1.0)), y + h, t + 0.07 * float(lb.pv("cornice_out", 1.0)), holes, S["cap"], y)
 	if m == 0:   # (timber framing: sill, top plate, a rail, studs - in the daub's face)
 		strip(lb, -L * 0.5, L * 0.5, y + h - 0.5, y + h - 0.32, t + 0.03, holes, WOOD, y)
 		strip(lb, -L * 0.5, L * 0.5, y + 1.3, y + 1.45, t + 0.03, holes, WOOD, y)
@@ -775,16 +1069,17 @@ static func _frame(lb: CosmosTown.Builder, y: float, hole: Rect2, m: int, s: Str
 	var x0 := hole.position.x
 	var x1 := hole.end.x
 	var top := y + hole.end.y
-	var j := 0.1 if id == "gate" else 0.07
+	var j := (0.1 if id == "gate" else 0.07) * float(lb.pv("jamb_width", 1.0))
+	var lh := (0.32 if id == "gate" else 0.22) * float(lb.pv("lintel_height", 1.0))
 	lb.box(Vector3(x0, y + hole.position.y, -t), Vector3(x0 + j, top - 0.02, t), f, false)
 	lb.box(Vector3(x1 - j, y + hole.position.y, -t), Vector3(x1, top - 0.02, t), f, false)
-	lb.box(Vector3(x0 - 0.16, top - 0.04, -t - 0.01), Vector3(x1 + 0.16, top + (0.32 if id == "gate" else 0.22), t + 0.01), f if id != "arch" or m == 0 else S["cap"], false)
+	lb.box(Vector3(x0 - 0.16, top - 0.04, -t - 0.01), Vector3(x1 + 0.16, top + lh, t + 0.01), f if id != "arch" or m == 0 else S["cap"], false)
 	if id == "window":
 		lb.box(Vector3(x0 - 0.1, y + hole.position.y - 0.1, -t - 0.05), Vector3(x1 + 0.1, y + hole.position.y + 0.03, t + 0.05), S["base"] if m != 0 else WOOD, false)
 	if id == "door" or id == "doorway" or id == "gate":   # (the threshold)
 		lb.box(Vector3(x0 + j, y - 0.02, -t + 0.02), Vector3(x1 - j, y + 0.025, t - 0.02), STONE if m != 3 else TRIM, false)
 	if m >= 1 and s == "mycenae" and id != "window":
-		var yy := top + (0.32 if id == "gate" else 0.22)
+		var yy := top + lh
 		var w := (x1 - x0) * 0.45
 		for sd: float in [-1.0, 1.0]:
 			lb.quad(Vector3(-w, yy, sd * (t + 0.02)), Vector3(w, yy, sd * (t + 0.02)), Vector3(0, yy + 0.7, sd * (t + 0.02)), Vector3(0, yy + 0.7, sd * (t + 0.02)),
@@ -867,27 +1162,28 @@ static func _rail(lb: CosmosTown.Builder, a: Vector3, b: Vector3, r: float, slot
 
 
 ## A ladder: two rails and rungs, its foot at `at`, up to `top`.
-static func _ladder(lb: CosmosTown.Builder, at: Vector3, top: float, m: int, S: Dictionary) -> void:
+static func _ladder(lb: CosmosTown.Builder, at: Vector3, top: float, m: int, S: Dictionary, wide := 1.0, rungs := 1.0) -> void:
 	var slot: int = S["metal"] if m >= 2 else WOOD
-	for sx: float in [-0.26, 0.26]:
+	var hw := 0.26 * wide
+	for sx: float in [-hw, hw]:
 		lb.box(at + Vector3(sx - 0.03, 0, -0.03), Vector3(at.x + sx + 0.03, top, at.z + 0.03), slot, false)
-	var y := at.y + 0.3
+	var y := at.y + 0.3 * rungs
 	while y < top - 0.1:
-		lb.box(Vector3(at.x - 0.26, y - 0.02, at.z - 0.02), Vector3(at.x + 0.26, y + 0.02, at.z + 0.02), slot, false)
-		y += 0.3
+		lb.box(Vector3(at.x - hw, y - 0.02, at.z - 0.02), Vector3(at.x + hw, y + 0.02, at.z + 0.02), slot, false)
+		y += 0.3 * rungs
 
 
 ## A pillar on `at`, `h` tall: the style's column in stone (CosmosTown's -
 ## Minoan, Doric, Ionic, a Cycladic pier), a squared post in timber, a white
 ## column in marble, a bronze shaft.
-static func _pillar(lb: CosmosTown.Builder, at: Vector3, h: float, m: int, s: String, S: Dictionary) -> void:
+static func _pillar(lb: CosmosTown.Builder, at: Vector3, h: float, m: int, s: String, S: Dictionary, k := 1.0) -> void:
 	match m:
 		0:
-			lb.box(at + Vector3(-0.17, 0, -0.17), at + Vector3(0.17, h - 0.3, 0.17), WOOD, false)
-			lb.box(at + Vector3(-0.22, 0, -0.22), at + Vector3(0.22, 0.25, 0.22), STONE, false)
-			lb.box(at + Vector3(-0.3, h - 0.3, -0.22), at + Vector3(0.3, h, 0.22), WOOD, false)
+			lb.box(at + Vector3(-0.17, 0, -0.17) * k, at + Vector3(0.17 * k, h - 0.3, 0.17 * k), WOOD, false)
+			lb.box(at + Vector3(-0.22, 0, -0.22) * k, at + Vector3(0.22 * k, 0.25, 0.22 * k), STONE, false)
+			lb.box(at + Vector3(-0.3 * k, h - 0.3, -0.22 * k), at + Vector3(0.3 * k, h, 0.22 * k), WOOD, false)
 		1:
-			lb.column(at, h, 0.28)
+			lb.column(at, h, 0.28 * k)
 		2:
 			lb.lathe(at, [Vector2(0.4, 0.0), Vector2(0.4, 0.12), Vector2(0.3, 0.22), Vector2(0.27, h - 0.4), Vector2(0.36, h - 0.25), Vector2(0.4, h - 0.2)], 14, PALE)
 			lb.box(at + Vector3(-0.42, h - 0.2, -0.42), at + Vector3(0.42, h, 0.42), PALE, false)
@@ -915,9 +1211,17 @@ static func post(lb, at: Vector3, h: float, m: int, s: String) -> Array:
 static func _roof(lb: CosmosTown.Builder, id: String, y: float, m: int, s: String, S: Dictionary, sol: Array) -> void:
 	var h := CELL * 0.5
 	var k := RISE / CELL
-	var th := 0.18
+	var th := 0.18 * float(lb.pv("roof_thickness", 1.0))
 	var cover: int = S["roof"]
 	var under: int = S["floor"] if m != 3 else STONE
+	var cap: int = S["cap"] if m != 0 else WOOD
+	for pr: Array in [["roof_paint", "cover"], ["eave_paint", "cap"], ["underside_paint", "under"]]:   # (repainted)
+		var to: int = _PAINT_SLOTS[int(lb.pv(pr[0], 0))]
+		if to >= 0:
+			match pr[1]:
+				"cover": cover = to
+				"cap": cap = to
+				_: under = to
 	var tris := []   # [a, b, c] - the top's triangles (local, y up from 0)
 	var planes := []
 	var mode := 1
@@ -953,13 +1257,22 @@ static func _roof(lb: CosmosTown.Builder, id: String, y: float, m: int, s: Strin
 					inward = -inward
 				# height = kk * (distance in from the edge) = kk * ((q - a) . inward)
 				planes.append(Vector3(kk * inward.x, kk * inward.y, y - kk * a.dot(inward)))
+	var rr := float(lb.pv("roof_rise", 1.0))
+	var shift := float(lb.pv("apex_shift", 0.0))
+	var apex := Vector3(0, RISE * 0.5, 0)
+	if rr != 1.0 or shift != 0.0:   # (steeper or flatter; the tips moved over)
+		var sh := shift if id in ["roof_peak", "roof_tri"] else 0.0
+		tris = tris.map(func(tr): return tr.map(func(v): return Vector3(v.x + sh * v.y / (RISE * 0.5), v.y * rr, v.z)))
+		planes = planes.map(func(pl): return Vector3(pl.x * rr, pl.y * rr, y + (pl.z - y) * rr))
+		apex = Vector3(sh, RISE * 0.5 * rr, 0)
+	var lift := 0.02 + float(lb.pv("roof_lift", 0.0))
 	var ccol := Color(cover / 255.0, lb.rng.randf(), 0.0)
 	var ucol := Color(under / 255.0, lb.rng.randf(), 0.0)
 	var top := 0.0
 	for tr in tris:
-		var a: Vector3 = tr[0] + Vector3(0, y + 0.02, 0)
-		var b: Vector3 = tr[1] + Vector3(0, y + 0.02, 0)
-		var c: Vector3 = tr[2] + Vector3(0, y + 0.02, 0)
+		var a: Vector3 = tr[0] + Vector3(0, y + lift, 0)
+		var b: Vector3 = tr[1] + Vector3(0, y + lift, 0)
+		var c: Vector3 = tr[2] + Vector3(0, y + lift, 0)
 		var n := (b - a).cross(c - a).normalized()
 		if n.y < 0.0:
 			n = -n
@@ -970,18 +1283,26 @@ static func _roof(lb: CosmosTown.Builder, id: String, y: float, m: int, s: Strin
 	for i in poly.size():
 		var a2 := poly[i]
 		var b2 := poly[(i + 1) % poly.size()]
-		var ha := _h_at(tris, a2) + y + 0.02
-		var hb := _h_at(tris, b2) + y + 0.02
+		var ha := _h_at(tris, a2) + y + lift
+		var hb := _h_at(tris, b2) + y + lift
+		var drop := float(lb.pv("eave_drop", 0.0))
 		var e := (b2 - a2).normalized()
 		var n := Vector3(e.y, 0, -e.x)
 		if n.dot(Vector3(a2.x, 0, a2.y)) < 0.0:
 			n = -n
-		lb.quad(Vector3(a2.x, ha - th, a2.y), Vector3(b2.x, hb - th, b2.y), Vector3(b2.x, hb, b2.y), Vector3(a2.x, ha, a2.y), n, Color((S["cap"] if m != 0 else WOOD) / 255.0, lb.rng.randf(), 0.0))
-	if m == 1 and s == "minoa" and id == "roof_peak":   # (horns of consecration on a Minoan cap)
-		lb.horns(Vector3(0, y + RISE * 0.5 - 0.05, 0), true)
+		lb.quad(Vector3(a2.x, ha - th - drop, a2.y), Vector3(b2.x, hb - th - drop, b2.y), Vector3(b2.x, hb, b2.y), Vector3(a2.x, ha, a2.y), n, Color(cap / 255.0, lb.rng.randf(), 0.0))
+	var ph := int(lb.pv("peak_horns", 0))
+	if id == "roof_peak" and ((ph == 0 and m == 1 and s == "minoa") or ph == 2):   # (horns of consecration on a Minoan cap)
+		lb.horns(Vector3(apex.x, y + apex.y - 0.05 + (lift - 0.02), 0), true)
 	if m >= 1 and s == "cyclades" and id == "roof_peak":
-		lb.dome(Vector3(0, y + RISE * 0.5 - 0.1, 0), 0.6, RED)
+		lb.dome(Vector3(apex.x, y + apex.y - 0.1 + (lift - 0.02), 0), 0.6, RED)
 		lb.solids.clear()
+	var fin := float(lb.pv("peak_finial", 0.0))
+	if fin > 0.0 and id in ["roof_peak", "roof_tri"]:   # (a finial on the tip)
+		lb.lathe(apex + Vector3(0, y + lift, 0), [Vector2(0.09, 0.0), Vector2(0.05, fin * 0.7), Vector2(0.1, fin * 0.85), Vector2(0.0, fin)], 8, cap, false)
+	var rb := float(lb.pv("ridge_beam", 0.0))
+	if rb > 0.0 and id == "roof":   # (a beam along its top edge)
+		lb.box(Vector3(-h - 0.1, y + lift + RISE * rr - rb, h - rb), Vector3(h + 0.1, y + lift + RISE * rr + rb * 0.5, h + rb * 0.5), cap, false)
 	sol.append(["prism", poly, y - th, top, planes, mode])
 
 
@@ -996,11 +1317,12 @@ static func _h_at(tris: Array, q: Vector2) -> float:
 ## A floor with a hatch: the slab round a 1.5 m opening, the lid (it swings
 ## up), a ladder down to the floor under it - climbed by walking into it.
 static func _hatch(lb: CosmosTown.Builder, y: float, m: int, S: Dictionary, res: Dictionary) -> void:
-	var h := CELL * 0.5
-	var x0 := 0.25
-	var x1 := 1.75
-	var z0 := -1.75
-	var z1 := -0.25
+	var h := CELL * 0.5 * float(lb.pv("plate_size", 1.0))
+	var hs := float(lb.pv("hatch_size", 1.0))
+	var x0 := 1.0 - 0.75 * hs
+	var x1 := 1.0 + 0.75 * hs
+	var z0 := -1.0 - 0.75 * hs
+	var z1 := -1.0 + 0.75 * hs
 	var f: int = S["floor"]
 	var sol: Array = res["solids"]
 	for b in [[Vector3(-h, y - SLAB, -h), Vector3(x0, y, h)], [Vector3(x1, y - SLAB, -h), Vector3(h, y, h)],
@@ -1008,7 +1330,9 @@ static func _hatch(lb: CosmosTown.Builder, y: float, m: int, S: Dictionary, res:
 		lb.box(b[0], b[1], f, false)
 		sol.append(AABB(b[0], b[1] - b[0]))
 	lb.box(Vector3(x0 - 0.06, y - 0.02, z0 - 0.06), Vector3(x1 + 0.06, y + 0.02, z0), S["frame"], false)
-	_ladder(lb, Vector3((x0 + x1) * 0.5, y - WALL_H, z0 + 0.12), y + 0.9, m, S)
+	_sub(lb, "ladder", Vector3((x0 + x1) * 0.5, y, z0 + 0.12), Vector3.DOWN)
+	_ladder(lb, Vector3((x0 + x1) * 0.5, y - WALL_H, z0 + 0.12), y + 0.9, m, S, 1.0, float(lb.pv("hatch_rungs", 1.0)))
+	_sub(lb, "")
 	for k in 8:
 		var top := y - WALL_H + (k + 1) * WALL_H / 8.0
 		sol.append(AABB(Vector3(x0 + 0.15, y - WALL_H, z0), Vector3(x1 - x0 - 0.3, top - y + WALL_H, maxf(0.12, 1.05 - k * 0.12))))
@@ -1077,8 +1401,10 @@ static func _fence(lb: CosmosTown.Builder, y: float, x0: float, x1: float, m: in
 		return
 	match m:
 		1:
-			lb.box(Vector3(x0, y, -0.25), Vector3(x1, y + 0.95, 0.25), STONE, false)
-			lb.box(Vector3(x0 - 0.01, y + 0.95, -0.28), Vector3(x1 + 0.01, y + 1.08, 0.28), STONE, false)
+			var fh := 0.95 * float(lb.pv("fence_height", 1.0))
+			var ft := float(lb.pv("fence_thickness", 1.0))
+			lb.box(Vector3(x0, y, -0.25 * ft), Vector3(x1, y + fh, 0.25 * ft), STONE, false)
+			lb.box(Vector3(x0 - 0.01, y + fh, -0.28 * ft), Vector3(x1 + 0.01, y + fh + 0.13, 0.28 * ft), STONE, false)
 			sol.append(AABB(Vector3(x0, y, -0.28), Vector3(x1 - x0, 1.08, 0.56)))
 			return
 		2:

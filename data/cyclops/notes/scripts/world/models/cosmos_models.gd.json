@@ -63,25 +63,25 @@
    "change": "Keep names in step with pbr_vc.gdshader."
   },
   "func merged": {
-   "hash": "aabd7693e02f",
-   "role": "A character's merged mesh, made once per id and hidden parts.",
-   "how": "Looks up the cache key, else calls `_merge` and stores it.",
-   "why": "Every pirate in a crowd shares one mesh.",
-   "change": "The key must cover anything that changes the result (here: the hidden prefixes)."
+   "hash": "9d738de25a72",
+   "role": "A character's merged mesh, made once per id and the parts it hides.",
+   "how": "Keeps only the hidden prefixes the mesh actually has (`hides_in`), looks up the cache key, else calls `_merge` and stores it.",
+   "why": "Every pirate in a crowd shares one mesh; a model with no such parts (no weapons to hide) shares its plain merge instead of merging an identical copy in play.",
+   "change": "The key must cover anything that changes the result (here: the hidden prefixes it has)."
   },
   "func premerge": {
-   "hash": "305012acc383",
-   "role": "(Worker) Makes a character's merged mesh from its scene without caching it.",
-   "how": "Instantiates the scene, merges Body plus bound parts, frees the scene.",
+   "hash": "a41c216821a9",
+   "role": "(Worker) Makes a character's merged mesh from its scene without caching it - plain, or with parts hidden.",
+   "how": "Instantiates the scene, merges Body plus bound parts with `hide`, frees the scene.",
    "why": "Stage3D warms models off the main thread; `keep` stores the result on the main thread.",
    "change": "Stage3D.info(id) must be read on the main thread first; don't touch the caches from here."
   },
   "func keep": {
-   "hash": "d657b19a4dc3",
-   "role": "Stores a premerged mesh as a character's, unless one was made meanwhile.",
-   "how": "A guarded cache write.",
+   "hash": "886e11fc3e04",
+   "role": "Stores a premerged mesh as a character's (or its variant with parts hidden), unless one was made meanwhile.",
+   "how": "A guarded cache write under the same key `merged` uses.",
    "why": "Avoids replacing a mesh already in use.",
-   "change": "Main thread only."
+   "change": "Main thread only; keep the key in step with `merged`."
   },
   "func _merge": {
    "hash": "a38cd8255b19",
@@ -89,6 +89,20 @@
    "how": "For each surface not hidden, gets its look (metal, roughness, glow, overridden by model.json), then appends positions, normals, bones and weights, a linear colour, [metal, rough, glow, slot] in CUSTOM0 and the rest pose in CUSTOM1, offsetting indices. LODs are made later on a worker.",
    "why": "Materials become vertex data, so one material serves every part and one draw serves the character.",
    "change": "It assumes four bone weights a vertex (no 8-weight flag is passed here). Slot numbers 1-3 must match pbr_vc's recolour code."
+  },
+  "func hides_in": {
+   "role": "Of a list of part-name prefixes to hide, those some surface of a mesh is named by.",
+   "how": "For each prefix, checks the mesh's surfaces' material names.",
+   "why": "Hiding a part a model doesn't have changes nothing - the variant would be a second merge of the same mesh (a 20 ms frame the first time a citizen appeared).",
+   "change": "Match on the material's resource name, as `_merge` does.",
+   "hash": "3d5a38d97dbf"
+  },
+  "func warm_variants": {
+   "role": "(Loading) A character's variants with parts hidden - each weapon shown, or none - merged on a worker before play.",
+   "how": "Reads the model's material names from Stage3D.info, keeps the hide lists that hide something it has and aren't made yet, premerges them on a worker (awaited a frame at a time), keeps them.",
+   "why": "Town people are dressed with weapons hidden: their first appearance merged the variant on the main thread - several in one frame were an 87 ms stutter on arriving in a city.",
+   "change": "Called by Stage3D.warm with CosmosNpc's weapon lists; add any other hide list people are dressed with.",
+   "hash": "f6f9b6daeffd"
   }
  }
 }

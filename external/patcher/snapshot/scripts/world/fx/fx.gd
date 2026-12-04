@@ -24,6 +24,11 @@ extends Node3D
 ##    size, direction, spread, velocity [min, max], gravity [x, y, z], damping [min, max],
 ##    scale [min, max], scale_curve [[t, k]...], colors [[t, "#rrggbbaa"]...], emissive...}
 ## An effect: {about, emitters: [...], light: {color, energy, range, life}, duration}.
+##
+## Morpheas's Particle effects entry shows them with PROPS (AssetProps): the whole
+## effect's look moved at once - its amounts, sizes, speeds, colours, and each
+## family's (the sparks, the glows, the smoke). An Fx's `props` (the moved ones -
+## moved()) are on top of its definition; the game sets none.
 
 const FILE := "res://data/effects.json"
 ## One-shots kept for reuse, per effect (finished ones wait hidden in their parent).
@@ -78,6 +83,59 @@ const LIGHT_PARAMS := [
 	["life", "float", 0.5, 0.02, 10.0, "Light life", "Seconds it takes to fade."],
 ]
 
+## What an effect's like, moved as a whole (AssetProps: Morpheas's sliders; an Fx's `props`).
+const PROPS := [
+	["Whole effect", [
+		["amount", 1.0, 0.1, 4.0, "How many particles, every emitter (x its own)."],
+		["lifetime", 1.0, 0.2, 4.0, "How long each particle lives (x its own)."],
+		["size", 1.0, 0.2, 4.0, "Each particle's size (x its own)."],
+		["speed", 1.0, 0.0, 4.0, "How fast they fly out (x their own)."],
+		["spread", 0.0, -90.0, 90.0, "Degrees added to (or taken from) how wide they fly out."],
+		["tilt", 0.0, -90.0, 90.0, "Their way out tipped over (degrees)."],
+		["gravity_x", 0.0, -20.0, 20.0, "A pull sideways (m/s each second), added to their own."],
+		["gravity_y", 0.0, -20.0, 20.0, "A pull up (over 0) or down (m/s each second), added to their own."],
+		["gravity_z", 0.0, -20.0, 20.0, "A pull forward or back (m/s each second), added to their own."],
+		["damping", 1.0, 0.0, 4.0, "Air slowing them down (x their own)."],
+		["radial", 0.0, -30.0, 30.0, "Pushed out from the middle (over 0) or drawn in (m/s each second)."],
+		["spin", 0.0, 0.0, 720.0, "Turning as they fly (degrees a second either way), added to their own."],
+		["area", 0.0, 0.0, 10.0, "The area they start from, its radius (m), added to their own: a point grows into a ball."],
+		["burst", 0.0, 0.0, 1.0, "More of them at once (towards 1: all in one burst), added to their own."],
+		["lifetime_random", 0.0, 0.0, 1.0, "Some living shorter than others, added to their own."],
+		["warmup", 0.0, 0.0, 2.0, "Seconds it has already been going when it shows (the air already full)."],
+	]],
+	["Colour", [
+		["brightness", 1.0, 0.0, 4.0, "How bright every particle is (x its own)."],
+		["hue", 0.0, -0.5, 0.5, "Every colour turned round the colour wheel."],
+		["saturation", 1.0, 0.0, 2.0, "How strong the colours are (x their own): 0 grey."],
+		["opacity", 1.0, 0.0, 2.0, "How solid the particles look (x their own)."],
+	]],
+	["Sparks", [
+		["spark_amount", 1.0, 0.0, 4.0, "How many sparks and pieces (x their own)."],
+		["spark_length", 1.0, 0.2, 5.0, "A spark's streak, longer or shorter (x its own)."],
+		["spark_speed", 1.0, 0.0, 4.0, "How fast the sparks fly (x their own)."],
+		["spark_brightness", 1.0, 0.0, 4.0, "How bright the sparks are (x their own)."],
+		["spark_hue", 0.0, -0.5, 0.5, "The sparks' colours turned round the colour wheel."],
+	]],
+	["Glow", [
+		["glow_amount", 1.0, 0.0, 4.0, "How many glows, flames and rings (x their own)."],
+		["glow_size", 1.0, 0.2, 4.0, "How big the glows are (x their own)."],
+		["glow_life", 1.0, 0.2, 4.0, "How long a glow lasts (x its own)."],
+		["glow_brightness", 1.0, 0.0, 4.0, "How bright the glows are (x their own)."],
+		["glow_hue", 0.0, -0.5, 0.5, "The glows' colours turned round the colour wheel."],
+	]],
+	["Smoke", [
+		["smoke_amount", 1.0, 0.0, 4.0, "How many puffs of smoke and dust (x their own)."],
+		["smoke_size", 1.0, 0.2, 4.0, "How big the puffs are (x their own)."],
+		["smoke_life", 1.0, 0.2, 4.0, "How long the smoke hangs (x its own)."],
+		["smoke_rise", 0.0, -5.0, 10.0, "The smoke rising (over 0) or sinking (m/s each second)."],
+		["smoke_darkness", 1.0, 0.0, 2.0, "The smoke lighter (over 1) or darker (x its own colour)."],
+		["smoke_opacity", 1.0, 0.0, 3.0, "How thick the smoke is (x its own)."],
+	]],
+	["Flash", [
+		["flash", 0.0, 0.0, 20.0, "A flash of light added to its own (its energy): lighting what's round it."],
+	]],
+]
+
 static var defs := {}                 # name -> the effect's definition
 static var order: Array = []          # names, as in the file
 static var dirty := false             # changed since saved
@@ -91,6 +149,8 @@ var attached := false
 ## A one-shot kept when done (not pooled, not freed: the editors' previews play it again).
 var keep := false
 var scale_k := 1.0
+## Its PROPS moved (moved(): only those off their defaults - {} as the game plays it).
+var props := {}
 var tint := Color.WHITE
 var playing := false
 var emitting := true: set = set_emitting
@@ -437,7 +497,7 @@ func set_tint(c: Color) -> void:
 	var ems: Array = def(effect).get("emitters", [])
 	for i in _emitters.size():
 		var e: Dictionary = ems[i] if i < ems.size() else {}
-		var k := float(val(e, "emissive"))
+		var k := float(val(e, "emissive")) * (bright_of(e, props) if not props.is_empty() else 1.0)
 		var t := c if bool(val(e, "tinted")) else Color.WHITE
 		(_emitters[i] as CPUParticles3D).color = Color(t.r * k, t.g * k, t.b * k, t.a)
 
@@ -462,11 +522,14 @@ func rebuild() -> void:
 			add_child(p)
 			_emitters.append(p)
 		var e: Dictionary = ems[i] if ems[i] is Dictionary else {}
-		configure(_emitters[i], e)
+		configure(_emitters[i], e, props)
 		var life := float(val(e, "lifetime"))
 		var span := life * (2.0 - clampf(float(val(e, "explosiveness")), 0.0, 1.0)) if bool(val(e, "one_shot")) else dur + life
 		_life = maxf(_life, float(val(e, "delay")) + span + 0.05)
 	var l: Dictionary = d.get("light", {}) if d.get("light") is Dictionary else {}
+	if props.has("flash"):
+		l = l.duplicate()
+		l["energy"] = float(l.get("energy", 0.0)) + float(props["flash"])
 	if float(l.get("energy", 0.0)) > 0.0:
 		if _light == null:
 			_light = OmniLight3D.new()
@@ -483,8 +546,8 @@ func rebuild() -> void:
 		_start_all()
 
 
-## Emitter `e`'s values onto particles `p`.
-static func configure(p: CPUParticles3D, e: Dictionary) -> void:
+## Emitter `e`'s values onto particles `p` (`m`: the effect's PROPS moved - moved()).
+static func configure(p: CPUParticles3D, e: Dictionary, m := {}) -> void:
 	var mat := str(val(e, "material"))
 	p.visible = bool(val(e, "on"))
 	p.amount = clampi(int(val(e, "amount")), 1, 4096)
@@ -542,6 +605,93 @@ static func configure(p: CPUParticles3D, e: Dictionary) -> void:
 	p.mesh = mesh(str(val(e, "mesh")))
 	p.material_override = material(mat, bool(val(e, "billboard")))
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not m.is_empty():
+		_moved_onto(p, e, m)
+
+
+## `d`'s PROPS that aren't at their defaults ({} - none: the effect as it's defined).
+static func moved(d: Dictionary) -> Dictionary:
+	var out := {}
+	for c: Array in PROPS:
+		for r: Array in c[1]:
+			if d.has(r[0]) and d[r[0]] != r[1]:
+				out[r[0]] = d[r[0]]
+	return out
+
+
+## Property `k`'s value in `m` (moved()) or its default.
+static func prop(m: Dictionary, k: String) -> float:
+	if m.has(k):
+		return float(m[k])
+	for c: Array in PROPS:
+		for r: Array in c[1]:
+			if r[0] == k:
+				return float(r[1])
+	return 0.0
+
+
+## Emitter `e`'s family: "spark" (sparks, debris), "smoke" (smoke, dust) or "glow" (glows, fire, rings).
+static func family(e: Dictionary) -> String:
+	var mat := str(val(e, "material"))
+	return "spark" if mat in ["spark", "debris"] else ("smoke" if mat == "smoke" else "glow")
+
+
+## How much brighter emitter `e` is with the PROPS moved (`m`): the whole effect's, its family's.
+static func bright_of(e: Dictionary, m: Dictionary) -> float:
+	var f := family(e)
+	return prop(m, "brightness") * (prop(m, "spark_brightness") if f == "spark" else (prop(m, "glow_brightness") if f == "glow" else 1.0))
+
+
+## The PROPS moved (`m`) onto particles `p` configured as emitter `e`.
+static func _moved_onto(p: CPUParticles3D, e: Dictionary, m: Dictionary) -> void:
+	var f := family(e)
+	var amount := prop(m, "amount") * prop(m, f + "_amount")
+	p.amount = clampi(roundi(p.amount * amount), 1, 4096)
+	var life := prop(m, "lifetime") * (prop(m, "glow_life") if f == "glow" else (prop(m, "smoke_life") if f == "smoke" else 1.0))
+	p.lifetime = maxf(0.02, p.lifetime * life)
+	var size := prop(m, "size") * (prop(m, "glow_size") if f == "glow" else (prop(m, "smoke_size") if f == "smoke" else 1.0))
+	p.scale_amount_min *= size
+	p.scale_amount_max *= size
+	var speed := prop(m, "speed") * (prop(m, "spark_speed") if f == "spark" else 1.0)
+	p.initial_velocity_min *= speed
+	p.initial_velocity_max *= speed
+	p.spread = clampf(p.spread + prop(m, "spread"), 0.0, 180.0)
+	if prop(m, "tilt") != 0.0:
+		p.direction = p.direction.rotated(Vector3.RIGHT, deg_to_rad(prop(m, "tilt")))
+	p.gravity += Vector3(prop(m, "gravity_x"), prop(m, "gravity_y") + (prop(m, "smoke_rise") if f == "smoke" else 0.0), prop(m, "gravity_z"))
+	p.damping_min *= prop(m, "damping")
+	p.damping_max *= prop(m, "damping")
+	p.radial_accel_min += prop(m, "radial")
+	p.radial_accel_max += prop(m, "radial")
+	p.angular_velocity_min -= prop(m, "spin")
+	p.angular_velocity_max += prop(m, "spin")
+	if prop(m, "area") > 0.0:
+		if p.emission_shape == CPUParticles3D.EMISSION_SHAPE_POINT:
+			p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+			p.emission_sphere_radius = 0.0
+		p.emission_sphere_radius += prop(m, "area")
+		p.emission_box_extents += Vector3.ONE * prop(m, "area")
+		p.emission_ring_radius += prop(m, "area")
+	p.explosiveness = clampf(p.explosiveness + prop(m, "burst"), 0.0, 1.0)
+	p.lifetime_randomness = clampf(p.lifetime_randomness + prop(m, "lifetime_random"), 0.0, 1.0)
+	p.preprocess = prop(m, "warmup")
+	if f == "spark" and m.has("spark_length") and p.mesh is QuadMesh:
+		var q: QuadMesh = (p.mesh as QuadMesh).duplicate()
+		q.size.y *= prop(m, "spark_length")
+		p.mesh = q
+	# (the colours over its life: turned, stronger or greyer, more solid, the smoke lighter or darker)
+	var hue := prop(m, "hue") + (prop(m, "spark_hue") if f == "spark" else (prop(m, "glow_hue") if f == "glow" else 0.0))
+	var sat := prop(m, "saturation")
+	var alpha := prop(m, "opacity") * (prop(m, "smoke_opacity") if f == "smoke" else 1.0)
+	var val_k := prop(m, "smoke_darkness") if f == "smoke" else 1.0
+	if hue != 0.0 or sat != 1.0 or alpha != 1.0 or val_k != 1.0:
+		var g: Gradient = p.color_ramp
+		var cols := g.colors
+		for i in cols.size():
+			var c := cols[i]
+			var o := Color.from_hsv(fposmod(c.h + hue, 1.0), clampf(c.s * sat, 0.0, 1.0), clampf(c.v * val_k, 0.0, 1.0), clampf(c.a * alpha, 0.0, 1.0))
+			cols[i] = o
+		g.colors = cols
 
 
 func _process(delta: float) -> void:

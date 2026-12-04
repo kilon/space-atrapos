@@ -97,11 +97,11 @@
    "change": "Fillet is offered only if the mesh ops support it."
   },
   "func menu_groups": {
-   "hash": "13943acedc9c",
+   "hash": "f710d2f71fff",
    "role": "The right-click menu's Curve modeling page: only the groups that fit what's picked.",
-   "how": "Checks in order: picked vertices, a vertex under the mouse, a picked face, a whole solid, picked edges, else nothing picked (sketch tools, primitives, planes, bake, edit mode tools).",
+   "how": "Checks in order: picked vertices, a vertex under the mouse, a picked face, a whole solid, picked edges, else nothing picked: sketch tools, primitives, planes - and in Object mode only Auto join; in Edit mode bake, the knife, symmetry and the mesh tools.",
    "why": "A short menu that matches what you're doing is easier than every tool at once.",
-   "change": "Add a group in the right branch; tests/test_curve_editing.gd checks the menu's items."
+   "change": "Add a group in the right branch; Object mode with a solid selected doesn't come here (the editor's own page + `object_items`). tests/test_curve_editing.gd and test_curve_ecurve.gd check the menu's items."
   },
   "func join_item": {
    "hash": "9872d4415c27",
@@ -275,6 +275,13 @@
    "how": "About 20 lines each way on the grid, fading out from the cursor; tiny steps scaled up.",
    "why": "Shows where clicks will land.",
    "change": "Colour and spacing here."
+  },
+  "func object_items": {
+   "role": "ECurves' tools for a whole solid in the right-click menu (Object mode, a solid selected).",
+   "how": "Bake solid, Auto join and Remesh, each available only when it can run on the selected part.",
+   "why": "The editor's own Object-mode page has the rest (move, duplicate, delete, booleans); these three are ECurves' and also whole-solid operations.",
+   "change": "Only whole-solid tools here - Edit mode's (merging, knife, symmetry) belong in `menu_groups`.",
+   "hash": "0725d92622b2"
   }
  }
 }

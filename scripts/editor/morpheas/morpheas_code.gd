@@ -79,8 +79,8 @@ var _outline_auto := false
 
 func _fit() -> void:
 	var w := size.x
-	if w <= 0.0 or _outline_box == null:
-		return
+	if w <= 0.0 or _outline_box == null or has_meta("cy_locked"):
+		return   # (Cyclops on: it lays the panel out itself - each change here re-wraps every line, ~55 ms a big file)
 	if w < OUTLINE_FROM and _outline_box.visible:
 		toggle_outline()
 		_outline_auto = true

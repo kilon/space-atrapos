@@ -236,6 +236,9 @@ func menu_groups(at := Vector2(-1e6, -1e6)) -> Array:
 	out.append(sketch)
 	out.append(prim_items())
 	out.append(planes)
+	if not ec_edit and ed.mode != "edit":   # (Object mode, nothing selected: no merging, knife or symmetry - Edit mode's)
+		out.append([join_item()])
+		return out
 	out.append(bake + [knife_item()])
 	out.append(sym_items())
 	if ed.mode == "edit":
@@ -244,6 +247,14 @@ func menu_groups(at := Vector2(-1e6, -1e6)) -> Array:
 			grp.append([it[0], it[1], it[2], it[3], it[4], it[5]])
 		out.append(grp)
 	return out
+
+
+## The right-click menu's ECurves tools for a whole solid (Object mode, a solid selected - beside the editor's own:
+## move, duplicate, delete, booleans...): bake, auto join, remesh.
+func object_items() -> Array:
+	var p: MeshInstance3D = ed.part
+	return [["bake", "Bake solid", "", "The selected solid's tools and edges worked out into new edges on its surfaces: one Baked\nsolid, shaped by them only. Tools not touching it stay live.", _bake_btn, p != null and can_bake(p)],
+		join_item(), _remesh_of(p)]
 
 
 ## The menu's Auto join.

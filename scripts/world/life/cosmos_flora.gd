@@ -62,6 +62,112 @@ const KIND_OF := {
 	"poppy": "flower", "daisy": "flower", "asphodel": "flower", "anemone": "flower", "thistle": "flower",
 	"crystal": "crystal", "fungus": "fungus", "cactus": "cactus",
 }
+## A plant's properties (AssetProps - Morpheas's Properties tab: _species's `p`), each at a default that is the
+## plant as the game makes it (the game passes none): its colours here, its parts' own in PARTS. They shape the
+## broadleaf trees (olive, oak, plane, carob, fig, the pines, the snag, the glow tree - TREE and _broadleaf);
+## the colours every plant.
+const PROPS := [
+	["Colours", [
+		["leaf_hue", 0.0, -0.5, 0.5, "The leaves' colour turned round the colour wheel."],
+		["leaf_saturation", 1.0, 0.0, 2.0, "How rich the leaves' colour is (x its own): grey-green .. vivid."],
+		["leaf_brightness", 0.0, -0.5, 0.5, "The leaves lighter (over 0) or darker (under 0)."],
+		["bark_tone", 0.0, -0.5, 0.5, "The bark lighter (over 0) or darker (under 0)."],
+		["bark_warmth", 0.0, -1.0, 1.0, "The bark warmer, redder (over 0) or colder, greyer (under 0)."],
+	]],
+]
+
+## Its parts (AssetParts): the trunk (each stem its own - "trunk#<n>" when there are more), the branches (each limb
+## its own: "branches#<n>", joined to the trunk or the limb it grows from) and the foliage (each clump of leaves at a
+## limb's tip its own, with its twigs: "foliage#<n>"). Plants with no limbs: their stems and their leaves.
+const PARTS := [
+	["trunk", "Trunk", "Tree trunks", [
+		["Form", [
+			["trunk_height", 1.0, 0.3, 3.0, "How tall the trunk is up to where it forks (x its own)."],
+			["trunk_girth", 1.0, 0.3, 3.0, "How thick the trunk is (x its own)."],
+			["stems", 0, 0, 5, "How many stems grow from the root (0: the design's own)."],
+			["trunk_lean", 1.0, 0.0, 3.0, "How far the trunk leans (x its own)."],
+			["trunk_heading", 0.0, -180.0, 180.0, "The way the trunk leans (degrees round)."],
+			["trunk_sinuous", 1.0, 0.0, 4.0, "How much the trunk winds as it rises (x its own)."],
+			["trunk_rise", 1.0, 0.0, 6.0, "How hard the trunk straightens towards the sky as it rises (x its own)."],
+			["trunk_bends", 4, 2, 10, "The bends up the trunk: a few straight runs, or a smooth curve."],
+		]],
+		["Bark", [
+			["trunk_flare", 1.0, 0.0, 3.0, "How much the trunk flares out at its foot (x its own)."],
+			["trunk_taper", 1.0, 0.0, 2.5, "How much it narrows to where it forks (x its own)."],
+			["trunk_sides", 0, -4, 9, "More (over 0) or fewer sides round the trunk."],
+			["trunk_lobes", 1.0, 0.0, 4.0, "How gnarled the trunk is: ridges standing out of it (x its own)."],
+			["trunk_twist", 1.0, 0.0, 4.0, "How much its ridges twist round it as they rise (x their own)."],
+			["trunk_ridges", 3.0, 1.0, 9.0, "How many ridges run round the trunk."],
+			["bark_streaks", 1.0, 0.0, 3.0, "How streaked the bark is, light and dark down its length (x its own)."],
+			["trunk_mottle", 0.0, 0.0, 0.6, "Patches of paler bark, flaking off it."],
+		]],
+		["Fork", [
+			["forks", 0, -1, 5, "More (over 0) or fewer limbs where the trunk forks."],
+			["fork_angle", 1.0, 0.2, 2.5, "How wide the limbs spread from the fork (x their own)."],
+		]],
+	]],
+	["branches", "Branches", "Tree branches", [
+		["Limbs", [
+			["branch_length", 1.0, 0.3, 2.5, "How long the limbs are (x their own)."],
+			["branch_levels", 0, -1, 1, "More (over 0) or fewer times the limbs branch again."],
+			["branch_kids", 0, -1, 3, "More (over 0) or fewer limbs off each limb."],
+			["branch_spread", 1.0, 0.2, 2.5, "How wide the limbs spread from one another (x their own)."],
+			["branch_rise", 1.0, -2.0, 5.0, "How hard the limbs turn upwards (x their own; under 0 they droop)."],
+			["branch_wiggle", 1.0, 0.0, 3.0, "How crooked the limbs are (x their own)."],
+			["branch_shrink", 1.0, 0.6, 1.4, "How long each limb is against the one it grows from (x its own)."],
+			["branch_from", 0.0, -0.4, 0.5, "Limbs growing from further out (over 0) or further in (under 0) along their limb."],
+			["branch_turn", 1.0, 0.0, 3.0, "How far round each next limb grows from the one before (x its own)."],
+			["branch_jitter", 1.0, 0.0, 3.0, "How unevenly the limbs are set round their limb (x its own)."],
+		]],
+		["Wood", [
+			["branch_girth", 1.0, 0.3, 2.5, "How thick the limbs are where they leave the trunk (x their own)."],
+			["kid_girth", 1.0, 0.4, 1.3, "How thick each limb is against the one it grows from (x its own)."],
+			["branch_taper", 1.0, 0.2, 1.6, "How thick the limbs are at their ends (x their own)."],
+			["branch_segments", 0, -2, 5, "More (over 0) or fewer bends along each limb."],
+			["branch_sides", 0, -2, 6, "More (over 0) or fewer sides round the limbs."],
+			["branch_lobes", 1.0, 0.0, 4.0, "How gnarled the limbs are (x their own)."],
+			["branch_twist", 1.0, 0.0, 4.0, "How much the limbs' ridges twist along them (x their own)."],
+		]],
+	]],
+	["foliage", "Foliage", "Tree foliage", [
+		["Crown", [
+			["crown_size", 1.0, 0.3, 2.5, "How big the clumps of leaves are (x their own)."],
+			["crown_flatness", 1.0, 0.3, 2.0, "How tall the clumps are against their width (x their own)."],
+			["crown_fill", 0, -3, 6, "More (over 0) or fewer clumps filling the crown's middle."],
+			["crown_clumps", 16, 3, 40, "The most clumps the crown has (the limbs' tips gathered into so many)."],
+			["clump_variety", 1.0, 0.0, 3.0, "How different the clumps' sizes are (x their own)."],
+			["clump_lift", 1.0, -1.0, 4.0, "How far the clumps sit out beyond the limbs' tips (x their own)."],
+			["clump_weight", 1.0, 0.0, 3.0, "How much bigger the clumps gathered from many tips are (x their own)."],
+			["fill_spread", 1.0, 0.0, 2.0, "How far the filling clumps spread through the crown (x their own)."],
+			["crown_tint", 1.0, 0.0, 4.0, "How much the clumps' colours vary (x their own)."],
+			["fill_shade", 1.0, 0.0, 5.0, "How much darker the clumps inside the crown are (x their own)."],
+			["clump_lumps", 1.0, 0.0, 3.0, "How lumpy the clumps are seen from afar (x their own)."],
+		]],
+		["Leaves", [
+			["leaf_shape", 0, ["the design's own", "lance", "oval", "broad", "needles", "fan"], "The leaves' shape."],
+			["leaf_size", 1.0, 0.3, 2.5, "How big the leaves are (x their own)."],
+			["leaf_count", 1.0, 0.2, 3.0, "How many leaves each clump has (x its own)."],
+			["leaf_width", 1.0, 0.3, 2.5, "How wide the leaves are (x their own)."],
+			["leaf_length", 1.0, 0.3, 2.5, "How long the leaves are (x their own)."],
+			["leaf_spread", 1.0, 0.0, 1.5, "How far out to the clump's skin the leaves grow (x their own): a full crown, or a ball of twigs."],
+			["leaf_scatter", 1.0, 0.0, 1.6, "How every way the leaves point, against along their twigs (x their own)."],
+			["leaf_flatness", 1.0, 0.0, 1.4, "How flat the leaves lie, facing out of the crown (x their own)."],
+			["leaf_base", 1.0, 0.0, 2.5, "How far back along their twigs the leaves are set (x their own)."],
+			["leaf_light", 1.0, 0.0, 2.0, "How much lighter the leaves on top of the crown are (x their own)."],
+			["leaf_variation", 1.0, 0.0, 3.0, "How much each leaf's shade varies (x its own)."],
+			["leaf_fleck", 1.0, 0.0, 4.0, "How many leaves are flecked paler (x their own)."],
+			["fleck_colour", 0, ["the design's own", "white", "gold", "pink", "purple"], "The flecks' colour: pale undersides, or blossom."],
+		]],
+		["Twigs", [
+			["twig_count", 5, 1, 12, "The twigs through each clump."],
+			["twig_girth", 1.0, 0.2, 3.0, "How thick the twigs are (x their own)."],
+			["twig_length", 1.0, 0.3, 2.0, "How far the twigs reach through their clump (x their own)."],
+			["twig_rise", 1.0, -2.0, 4.0, "How hard the twigs turn upwards (x their own)."],
+		]],
+	]],
+]
+const FLECKS := [Color(0.95, 0.95, 0.92), Color(0.95, 0.78, 0.2), Color(0.95, 0.6, 0.72), Color(0.6, 0.38, 0.72)]
+
 const GRASS_FADE := 44.0     # m: grass shrinks away by here (and isn't drawn past it)
 const FLOWER_FADE := 36.0
 
@@ -129,7 +235,9 @@ static func _tint(c: Color, L: Dictionary, rng: RandomNumberGenerator, k := 0.2)
 ##   and saplings beyond); band: its heights [lo, hi] (x the relief's amp);
 ##   wood: +1 in the woods, -1 in the open, 0 either; group: its territories' size (m);
 ##   green: 1 only on the green lowlands, -1 the drier hills; shore: by the sea only.
-static func _species(dname: String, rng: RandomNumberGenerator, L: Dictionary, type: String) -> Dictionary:
+## `p`: its properties (AssetProps.values - none: as the game makes it; Morpheas's) - with them each mesh's
+## entities too (M.ents: its parts - Morpheas's).
+static func _species(dname: String, rng: RandomNumberGenerator, L: Dictionary, type: String, p := {}) -> Dictionary:
 	var kind: String = KIND_OF.get(dname, "tree")
 	var sp := {"kind": kind, "design": dname, "color": Color(0.3, 0.45, 0.2), "density": 1.0, "min_h": 0.04, "max_h": 1.6,
 		"max_slope": 0.4, "size": Vector2(0.8, 1.2), "solid": 0.0, "glow": 0.0, "range": 0.0, "wood": 0.0,
@@ -241,6 +349,9 @@ static func _species(dname: String, rng: RandomNumberGenerator, L: Dictionary, t
 		"cactus":
 			sp.merge({"color": hue.lerp(L.get("land_mid", hue), 0.5).darkened(0.15), "density": 0.9, "size": Vector2(0.6, 1.5), "solid": 0.35,
 				"band": [-0.3, 1.6], "group": 150.0, "wood": -0.4, "tall": 3.0, "lone": 0.2}, true)
+	if not p.is_empty():
+		sp["props"] = p
+		_coloured(sp, p)
 	var band: Array = sp.get("band", [0.04, 1.6])
 	sp["min_h"] = float(band[0])
 	sp["max_h"] = float(band[1])
@@ -254,12 +365,37 @@ static func _species(dname: String, rng: RandomNumberGenerator, L: Dictionary, t
 	return sp
 
 
+## A species' colours moved by its properties (the leaves' hue, richness, brightness; the bark's tone, warmth).
+static func _coloured(sp: Dictionary, p: Dictionary) -> void:
+	var c: Color = sp["color"]
+	var hue := float(p.get("leaf_hue", 0.0))
+	var sat := float(p.get("leaf_saturation", 1.0))
+	if hue != 0.0 or sat != 1.0:
+		c = Color.from_hsv(fposmod(c.h + hue, 1.0), clampf(c.s * sat, 0.0, 1.0), c.v, c.a)
+	var lb := float(p.get("leaf_brightness", 0.0))
+	if lb != 0.0:
+		c = c.lightened(lb) if lb > 0.0 else c.darkened(-lb)
+	sp["color"] = c
+	if sp.has("bark"):
+		var b: Color = sp["bark"]
+		var bt := float(p.get("bark_tone", 0.0))
+		if bt != 0.0:
+			b = b.lightened(bt) if bt > 0.0 else b.darkened(-bt)
+		var bw := float(p.get("bark_warmth", 0.0))
+		if bw != 0.0:
+			var to := Color(0.55, 0.3, 0.2) if bw > 0.0 else Color(0.45, 0.46, 0.48)
+			b = Color(lerpf(b.r, to.r, absf(bw) * 0.6), lerpf(b.g, to.g, absf(bw) * 0.6), lerpf(b.b, to.b, absf(bw) * 0.6), b.a)
+		sp["bark"] = b
+
+
 static func _make(dname: String, seed: int, lod: int, sp: Dictionary, L: Dictionary) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var m := M.new()
 	m.lod = lod
 	m.far = lod == 2
+	m.p = sp.get("props", {})
+	m.track = not m.p.is_empty()
 	var c: Color = sp["color"]
 	match dname:
 		"olive", "plane", "oak", "carob", "fig", "aleppo_pine", "stone_pine", "snag", "glowtree":
@@ -306,7 +442,9 @@ static func _make(dname: String, seed: int, lod: int, sp: Dictionary, L: Diction
 			return _fungus(rng, c, sp["stem"], float(sp["glow"]))
 		"cactus":
 			return _cactus(rng, c)
-	sp["parts%d" % lod] = [m.el, m.els]   # (its parts: FloraLods.organic)
+	sp["parts%d" % lod] = [m.el, m.els, m.ent] if m.track else [m.el, m.els]   # (its parts: FloraLods.organic)
+	if m.track and lod == 0 or m.track and not sp.has("ents"):
+		sp["ents"] = m.ents   # (its entities: Morpheas's parts - the near mesh's, else the mid one's)
 	return m.arrays()
 
 
@@ -337,6 +475,27 @@ class M:
 	var el := PackedInt32Array()
 	var els: Array = []
 	var cur := -1
+	# Its properties (CosmosFlora.PROPS / PARTS: AssetProps.values - none: as the game makes it) and, with them, its
+	# entities (Morpheas's parts): each vertex's (ent; -1 none), each {kind: trunk / branches / foliage, at, dir,
+	# parent (an entity, -1 none)}; the tips' limbs (tip_ents: as the tips).
+	var p := {}
+	var track := false
+	var ent := PackedInt32Array()
+	var ents: Array = []
+	var cur_ent := -1
+	var tip_ents: Array = []
+
+	## Property `key` (its default `d`: not set).
+	func k(key: String, d: float) -> float:
+		return float(p.get(key, d))
+
+	## A new entity from here on (tracking): its index (-1 not tracking).
+	func entity(kind: String, at: Vector3, dir: Vector3, parent: int) -> int:
+		if not track:
+			return -1
+		ents.append({"kind": kind, "at": at, "dir": dir, "parent": parent})
+		cur_ent = ents.size() - 1
+		return cur_ent
 
 	## A new part from here on (its vertices): its index.
 	func part(kind: String, at: Vector3, extra := {}) -> int:
@@ -347,12 +506,14 @@ class M:
 		cur = els.size() - 1
 		return cur
 
-	func add(p: Vector3, n: Vector3, col: Color) -> int:
+	func add(q: Vector3, n: Vector3, col: Color) -> int:
 		el.append(cur)
-		v.append(p)
+		if track:
+			ent.append(cur_ent)
+		v.append(q)
 		nr.append(n)
 		c.append(col)
-		uv.append(Vector2(glow, maxf(p.y, 0.0) * sway))
+		uv.append(Vector2(glow, maxf(q.y, 0.0) * sway))
 		uv2.append(Vector2(leaf, fade))
 		return v.size() - 1
 
@@ -368,17 +529,19 @@ class M:
 		tri(a, b, d)
 		tri(a, d, e)
 
-	## A leaf card: a quad from `p` along `up` (`l` long, `w` wide across `side`)
+	## A leaf card: a quad from `at` along `up` (`l` long, `w` wide across `side`)
 	## the shader cuts into leaves of `type` (CARD_*) - UV2.x 3 + u (5 + u: pale
 	## beneath), UV2.y -(1 + 2 type + v).
-	func card(p: Vector3, side: Vector3, up: Vector3, w: float, l: float, n: Vector3, col: Color, type: int) -> void:
+	func card(at: Vector3, side: Vector3, up: Vector3, w: float, l: float, n: Vector3, col: Color, type: int) -> void:
 		var base := v.size()
 		var ux := 5.0 if silver else 3.0
-		for k in 4:
+		for i in 4:
 			el.append(cur)
-			var u := float(k == 1 or k == 2)
-			var t := float(k >= 2)
-			var pt := p + side * (u - 0.5) * w + up * t * l
+			if track:
+				ent.append(cur_ent)
+			var u := float(i == 1 or i == 2)
+			var t := float(i >= 2)
+			var pt := at + side * (u - 0.5) * w + up * t * l
 			v.append(pt)
 			nr.append(n)
 			c.append(col * (0.8 + 0.25 * t))
@@ -409,7 +572,7 @@ static func _rdir(rng: RandomNumberGenerator) -> Vector3:
 ## A smooth tube along `pts` (radii `rs`), `sides` round: lobes (a gnarled
 ## trunk's ridges, twisting up it), bark streaks, mottled patches.
 static func _tube(m: M, seed: int, pts: PackedVector3Array, rs: PackedFloat32Array, sides: int, col: Color,
-		lobe := 0.0, twist := 0.0, mottle := 0.0, patch := Color()) -> void:
+		lobe := 0.0, twist := 0.0, mottle := 0.0, patch := Color(), ridges := 3.0, streaks := 1.0) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = seed
 	var n := pts.size()
@@ -417,7 +580,8 @@ static func _tube(m: M, seed: int, pts: PackedVector3Array, rs: PackedFloat32Arr
 		return
 	var streak := PackedFloat32Array()
 	for s in sides:
-		streak.append(r.randf_range(0.78, 1.12))
+		var st := r.randf_range(0.78, 1.12)
+		streak.append(st if streaks == 1.0 else maxf(0.95 + (st - 0.95) * streaks, 0.05))
 	var ph := r.randf() * TAU
 	var p := _perp((pts[1] - pts[0]).normalized())
 	var base := m.v.size()
@@ -429,7 +593,7 @@ static func _tube(m: M, seed: int, pts: PackedVector3Array, rs: PackedFloat32Arr
 		for s in sides:
 			var a := TAU * s / sides
 			var dv := p * cos(a) + q * sin(a)
-			var k := 1.0 + lobe * sin(3.0 * a + twist * tt + ph) + lobe * 0.5 * sin(5.0 * a - twist * tt * 1.3)
+			var k := 1.0 + lobe * sin(ridges * a + twist * tt + ph) + lobe * 0.5 * sin(5.0 * a - twist * tt * 1.3)
 			var cc := col * (streak[s] * r.randf_range(0.92, 1.05))
 			if mottle > 0.0 and r.randf() < mottle:
 				cc = patch * r.randf_range(0.9, 1.08)
@@ -459,6 +623,8 @@ static func _limb(m: M, rng: RandomNumberGenerator, at: Vector3, dir: Vector3, l
 		rs.append(lerpf(r0, r0 * taper, float(s + 1) / segs))
 	var seed := rng.randi()
 	var was := m.cur
+	var was_ent := m.cur_ent
+	var me := m.entity("branches", at, dir, was_ent)   # (each limb its own: Morpheas's parts)
 	if depth <= 1:   # (the small limbs: parts that go with distance - the bigger ones the body)
 		m.part("branch", at, {"depth": depth, "len": length})
 	if not (m.lod >= 1 and depth == 0):   # (the twigs: only up close - inside the clumps further off)
@@ -467,8 +633,11 @@ static func _limb(m: M, rng: RandomNumberGenerator, at: Vector3, dir: Vector3, l
 	m.cur = was
 	if depth <= 0:
 		tips.append([cur, d, length])
+		if m.track:
+			m.tip_ents.append(me)
+		m.cur_ent = was_ent
 		return
-	var kids := rng.randi_range(int(P.get("kids", Vector2i(2, 3)).x), int(P.get("kids", Vector2i(2, 3)).y))
+	var kids := maxi(rng.randi_range(int(P.get("kids", Vector2i(2, 3)).x), int(P.get("kids", Vector2i(2, 3)).y)) + int(P.get("more_kids", 0)), 1)
 	var from: float = P.get("from", 0.45)
 	var turn0 := rng.randf() * TAU
 	for k in kids:
@@ -479,11 +648,12 @@ static func _limb(m: M, rng: RandomNumberGenerator, at: Vector3, dir: Vector3, l
 		var pt := pts[i0].lerp(pts[i0 + 1], f)
 		var tan := (pts[i0 + 1] - pts[i0]).normalized()
 		var rr := lerpf(rs[i0], rs[i0 + 1], f)
-		var side := _perp(tan).rotated(tan, turn0 + k * 2.4 + rng.randf_range(-0.4, 0.4))
+		var side := _perp(tan).rotated(tan, turn0 + k * float(P.get("turn_step", 2.4)) + rng.randf_range(-0.4, 0.4) * float(P.get("turn_jit", 1.0)))
 		var sa: float = float(P.get("spread", 0.7)) * rng.randf_range(0.75, 1.2)
 		var kd := (tan * cos(sa) + side * sin(sa)).normalized()
 		_limb(m, rng, pt, kd, length * float(P.get("shrink", 0.7)) * rng.randf_range(0.8, 1.15), rr * float(P.get("kid_r", 0.75)),
 			depth - 1, P, tips, col, maxi(sides - 1, 3))
+	m.cur_ent = was_ent
 
 
 ## An icosphere (unit): subdivisions 0 or 1 - [verts, tris].
@@ -529,7 +699,7 @@ static func _clump(m: M, seed: int, c: Vector3, r: Vector3, col: Color, cc: Vect
 	rr.seed = seed
 	if m.lod == 0 and m.leaf_shape != "":
 		var was := m.cur
-		m.part("clump", c, {"r": r, "col": col, "cc": cc, "cr": cr, "seed": seed, "fleck": fleck, "fleck_col": fleck_col})
+		m.part("clump", c, {"r": r, "col": col, "cc": cc, "cr": cr, "seed": seed, "fleck": fleck, "fleck_col": fleck_col, "ent": m.cur_ent})
 		_leaf_cloud(m, rr, c, r, col, cc, cr, fleck, fleck_col)
 		m.cur = was
 		return
@@ -538,7 +708,7 @@ static func _clump(m: M, seed: int, c: Vector3, r: Vector3, col: Color, cc: Vect
 	var fs: Array = ico[1]
 	var base := m.v.size()
 	var ph := Vector3(rr.randf() * TAU, rr.randf() * TAU, rr.randf() * TAU)
-	var lumpy := rr.randf_range(0.14, 0.26)
+	var lumpy := rr.randf_range(0.14, 0.26) * m.k("clump_lumps", 1.0)
 	m.leaf = 1.0
 	for u: Vector3 in vs:
 		var k := 1.0 + lumpy * (sin(u.x * 3.1 + ph.x) * sin(u.y * 2.7 + ph.y) + 0.6 * sin(u.z * 4.3 + ph.z + u.x * 2.0))
@@ -607,8 +777,13 @@ static func _crown(m: M, rng: RandomNumberGenerator, tips: Array, size: Vector2,
 	for t in tips:
 		lo = lo.min(t[0])
 		hi = hi.max(t[0])
-	var rad := rng.randf_range(size.x, size.y)
+	var rad := rng.randf_range(size.x, size.y) * m.k("crown_size", 1.0)
 	var cc := (lo + hi) * 0.5
+	var was_ent := m.cur_ent
+	var variety := m.k("clump_variety", 1.0)
+	var weight := 0.4 * m.k("clump_weight", 1.0)
+	var lift := 0.3 * m.k("clump_lift", 1.0)
+	var tint := 0.07 * m.k("crown_tint", 1.0)
 	if m.far and tips.size() > MAX_CLUMPS:   # (far: a crown of so many clumps at most)
 		tips = tips.duplicate()
 		for i in tips.size():
@@ -619,16 +794,31 @@ static func _crown(m: M, rng: RandomNumberGenerator, tips: Array, size: Vector2,
 		tips.resize(MAX_CLUMPS)
 	var cr := ((hi - lo) * 0.5 + Vector3.ONE * rad).max(Vector3.ONE * 0.5)
 	for t in tips:
-		var r := rad * rng.randf_range(0.75, 1.2) * (minf(pow(float(t[3]), 0.4), 1.7) if t.size() > 3 else 1.0)
+		var rv := rng.randf_range(0.75, 1.2)
+		if variety != 1.0:
+			rv = maxf(0.975 + (rv - 0.975) * variety, 0.1)
+		var r := rad * rv * (minf(pow(float(t[3]), weight), 1.7) if t.size() > 3 else 1.0)
 		var seed := rng.randi()
-		var tint := col.lightened(rng.randf_range(-0.07, 0.07))
-		_clump(m, seed, t[0] + (t[1] as Vector3) * r * 0.3, Vector3(r, r * flat, r), tint, cc, cr, sprays, fleck, fleck_col)
+		var tl := col.lightened(rng.randf_range(-tint, tint))
+		var at: Vector3 = t[0] + (t[1] as Vector3) * r * lift
+		m.entity("foliage", at, t[1], int(t[4]) if t.size() > 4 else was_ent)   # (each clump its own: Morpheas's parts)
+		_clump(m, seed, at, Vector3(r, r * flat, r), tl, cc, cr, sprays, fleck, fleck_col)
 	# (fill: clumps inside the crown - no see-through holes)
-	for i in extra:
-		var p := cc + Vector3(rng.randf_range(-0.6, 0.6) * (cr.x - rad), rng.randf_range(-0.2, 0.5) * (cr.y - rad * flat), rng.randf_range(-0.6, 0.6) * (cr.z - rad))
+	var fs := m.k("fill_spread", 1.0)
+	for i in maxi(extra + int(m.k("crown_fill", 0.0)), 0):
+		var p := cc + Vector3(rng.randf_range(-0.6, 0.6) * fs * (cr.x - rad), rng.randf_range(-0.2, 0.5) * fs * (cr.y - rad * flat), rng.randf_range(-0.6, 0.6) * fs * (cr.z - rad))
 		var r := rad * rng.randf_range(0.9, 1.3)
 		var seed := rng.randi()
-		_clump(m, seed, p, Vector3(r, r * flat, r), col.darkened(0.08), cc, cr, sprays / 2, fleck, fleck_col)
+		if m.track:   # (on the limb of the nearest tip)
+			var near := was_ent
+			var nd := INF
+			for t in tips:
+				if t.size() > 4 and p.distance_to(t[0]) < nd:
+					nd = p.distance_to(t[0])
+					near = int(t[4])
+			m.entity("foliage", p, (p - cc).normalized() if p != cc else Vector3.UP, near)
+		_clump(m, seed, p, Vector3(r, r * flat, r), col.darkened(0.08 * m.k("fill_shade", 1.0)), cc, cr, sprays / 2, fleck, fleck_col)
+	m.cur_ent = was_ent
 
 
 # --- Leaves (the near meshes) -------------------------------------------------------
@@ -651,22 +841,43 @@ const LEAVES := {"olive": "lance", "oak": "oval", "carob": "oval", "plane": "bro
 ## needles in crossed tufts; turned every way, facing out of the crown.
 static func _leaf_cloud(m: M, rr: RandomNumberGenerator, c: Vector3, r: Vector3, col: Color, cc: Vector3, cr: Vector3, fleck: float, fleck_col: Color) -> void:
 	var type: int = CARD_OF.get(m.leaf_shape, CARD_OVAL)
-	var twigs := 5
+	var shape := int(m.k("leaf_shape", 0.0))
+	if shape > 0:
+		type = [CARD_LANCE, CARD_OVAL, CARD_BROAD, CARD_NEEDLES, CARD_FAN][shape - 1]
+	var twigs := int(m.k("twig_count", 5.0))
+	var t_rise := 0.3 * m.k("twig_rise", 1.0)
+	var t_len := 0.7 * m.k("twig_length", 1.0)
+	var t_girth := 0.035 * m.k("twig_girth", 1.0)
 	var starts: Array = []
 	var ends: Array = []
 	var twig_el: Array = []
 	var clump := m.cur
+	var clump_ent := m.cur_ent
 	var out0 := ((c - cc) / cr)
 	for k in twigs:
-		var d := (_rdir(rr) + Vector3.UP * 0.3 + out0 * 0.8).normalized()
+		var d := (_rdir(rr) + Vector3.UP * t_rise + out0 * 0.8).normalized()
 		var a := c - d * minf(r.x, r.y) * 0.4
-		var e := c + d * r * 0.7
+		var e := c + d * r * t_len
 		starts.append(a)
 		ends.append(e)
 		twig_el.append(m.part("twig", a, {"clump": clump}))
-		_tube(m, rr.randi(), PackedVector3Array([a, e]), PackedFloat32Array([0.035 * minf(r.x, 2.0), 0.012]), 3, m.bark)
-	var size: float = {CARD_LANCE: 0.6, CARD_OVAL: 0.62, CARD_BROAD: 0.4, CARD_NEEDLES: 0.62}[type]
+		if m.track and clump_ent >= 0:   # (each twig its own: a small branch on the clump's limb - Morpheas's parts)
+			m.entity("branches", a, d, int(m.ents[clump_ent]["parent"]))
+		_tube(m, rr.randi(), PackedVector3Array([a, e]), PackedFloat32Array([t_girth * minf(r.x, 2.0), 0.012]), 3, m.bark)
+		m.cur_ent = clump_ent
+	var size: float = float({CARD_LANCE: 0.6, CARD_OVAL: 0.62, CARD_BROAD: 0.4, CARD_NEEDLES: 0.62}.get(type, 0.6)) * m.k("leaf_size", 1.0)
 	var cards := int(clampf(r.x * r.z * 26.0, 20.0, 64.0 if type != CARD_NEEDLES else 40.0))
+	var lc_k := m.k("leaf_count", 1.0)
+	if lc_k != 1.0:
+		cards = maxi(int(round(cards * lc_k)), 1)
+	var l_spread := 0.65 * m.k("leaf_spread", 1.0)
+	var l_scatter := 0.6 * m.k("leaf_scatter", 1.0)
+	var l_flat := 0.7 * m.k("leaf_flatness", 1.0)
+	var l_base := 0.35 * m.k("leaf_base", 1.0)
+	var l_light := 0.55 * m.k("leaf_light", 1.0)
+	var l_var := m.k("leaf_variation", 1.0)
+	var l_w := m.k("leaf_width", 1.0)
+	var l_l := m.k("leaf_length", 1.0)
 	m.leaf = 1.0
 	for s in cards:
 		var k := s % twigs
@@ -674,22 +885,25 @@ static func _leaf_cloud(m: M, rr: RandomNumberGenerator, c: Vector3, r: Vector3,
 		var at: Vector3 = (starts[k] as Vector3).lerp(ends[k], t)
 		# (out to the clump's skin, mostly: a full crown, not a ball of twigs)
 		var off := _rdir(rr)
-		at = at.lerp(c + off * r * rr.randf_range(0.55, 1.0), 0.65)
+		at = at.lerp(c + off * r * rr.randf_range(0.55, 1.0), l_spread)
 		var cn := ((at - cc) / cr)
 		var hy := clampf((at.y - (cc.y - cr.y)) / (2.0 * cr.y), 0.0, 1.0)
-		var shade := (0.55 + 0.55 * pow(hy, 0.8)) * (0.72 + 0.32 * minf(cn.length(), 1.0))
-		var lc := col * shade * rr.randf_range(0.88, 1.12)
+		var shade := (0.55 + l_light * pow(hy, 0.8)) * (0.72 + 0.32 * minf(cn.length(), 1.0))
+		var lv := rr.randf_range(0.88, 1.12)
+		if l_var != 1.0:
+			lv = maxf(1.0 + (lv - 1.0) * l_var, 0.05)
+		var lc := col * shade * lv
 		if fleck > 0.0 and rr.randf() < fleck * 0.5:
 			lc = lc.lerp(fleck_col, 0.4)
 		lc.a = 1.0
 		var nrm := cn.normalized().lerp(off, 0.3).lerp(Vector3.UP, 0.25).normalized()
-		var up := ((ends[k] - starts[k]) as Vector3).normalized().lerp(off, 0.6).normalized()
-		up = (up - nrm * up.dot(nrm) * 0.7).normalized()
+		var up := ((ends[k] - starts[k]) as Vector3).normalized().lerp(off, l_scatter).normalized()
+		up = (up - nrm * up.dot(nrm) * l_flat).normalized()
 		var side := nrm.cross(up).normalized()
 		var l := size * rr.randf_range(0.8, 1.2)
-		var p0 := at - up * l * 0.35
+		var p0 := at - up * l * l_base
 		m.part("card", p0, {"twig": twig_el[k], "clump": clump, "area": l * l})
-		m.card(p0, side, up, l, l, nrm, lc, type)
+		m.card(p0, side, up, l * l_w, l * l_l, nrm, lc, type)
 		if type == CARD_NEEDLES and s % 2 == 0:   # (a tuft: two cards crossed - one part)
 			m.card(p0, (up.cross(side) - nrm * 0.0).normalized(), up, l, l, nrm, lc * 0.92, type)
 	m.leaf = 0.0
@@ -702,11 +916,13 @@ const MAX_CLUMPS := 15
 const TIP_BUDGET := 16    # (a crown's clumps at most: the nearest tips' clumps merged into bigger ones)
 
 
-## Tips merged, nearest first, down to `budget` - each [point, direction, length, weight].
-static func _merge_tips(tips: Array, budget: int) -> Array:
+## Tips merged, nearest first, down to `budget` - each [point, direction, length, weight] (+ its limb's entity,
+## `ents` given: the heavier one's).
+static func _merge_tips(tips: Array, budget: int, ents: Array = []) -> Array:
 	var out: Array = []
-	for t in tips:
-		out.append([t[0], t[1], t[2], 1.0])
+	for i in tips.size():
+		var t: Array = tips[i]
+		out.append([t[0], t[1], t[2], 1.0, ents[i]] if ents.size() == tips.size() and not ents.is_empty() else [t[0], t[1], t[2], 1.0])
 	while out.size() > budget:
 		var best := INF
 		var bi := 0
@@ -722,6 +938,8 @@ static func _merge_tips(tips: Array, budget: int) -> Array:
 		var b: Array = out[bj]
 		var w: float = a[3] + b[3]
 		out[bi] = [(a[0] * a[3] + b[0] * b[3]) / w, ((a[1] as Vector3) + (b[1] as Vector3)).normalized(), maxf(a[2], b[2]), w]
+		if a.size() > 4:
+			out[bi].append(a[4] if a[3] >= b[3] else b[4])
 		out.remove_at(bj)
 	return out
 
@@ -768,52 +986,70 @@ static func _broadleaf(m: M, rng: RandomNumberGenerator, dname: String, sp: Dict
 	m.bark = bark
 	m.leaf_shape = LEAVES.get(dname, "")
 	m.silver = dname == "olive"
-	var h := rng.randf_range(D["h"].x, D["h"].y)
-	var r0 := rng.randf_range(D["r"].x, D["r"].y)
+	# (the trunk's own, then the limbs' - their properties: none moved, the design's)
+	var t_lobe := float(P.get("lobe", 0.0)) * 1.4 * m.k("trunk_lobes", 1.0)
+	var t_twist := float(P.get("twist", 0.0)) * m.k("trunk_twist", 1.0)
+	var t_mottle := float(P.get("mottle", 0.0)) + m.k("trunk_mottle", 0.0)
+	var t_patch: Color = P.get("patch", bark if m.k("trunk_mottle", 0.0) == 0.0 else bark.lightened(0.35))
+	if not m.p.is_empty():
+		_limb_props(P, m)
+	var h := rng.randf_range(D["h"].x, D["h"].y) * m.k("trunk_height", 1.0)
+	var r0 := rng.randf_range(D["r"].x, D["r"].y) * m.k("trunk_girth", 1.0)
 	var stems := rng.randi_range(D["stems"].x, D["stems"].y)
+	if m.k("stems", 0.0) > 0.0:
+		stems = int(m.k("stems", 0.0))
 	var tips: Array = []
 	var sides := 5 if m.far else 7
-	var turn := rng.randf() * TAU
+	var t_sides := maxi(sides + int(m.k("trunk_sides", 0.0)), 3)
+	var b_sides := maxi(sides - 2 + int(m.k("branch_sides", 0.0)), 3)
+	var turn := rng.randf() * TAU + deg_to_rad(m.k("trunk_heading", 0.0))
+	var flare := 1.45 if m.k("trunk_flare", 1.0) == 1.0 else 1.0 + 0.45 * m.k("trunk_flare", 1.0)
+	var t_top := 0.72 if m.k("trunk_taper", 1.0) == 1.0 else 1.0 - 0.28 * m.k("trunk_taper", 1.0)
+	var rise := 0.05 * m.k("trunk_rise", 1.0)
+	var sinuous := float(D.get("sinuous", 0.12)) * m.k("trunk_sinuous", 1.0)
 	for s in stems:
-		var lean: float = float(D["lean"]) * (1.0 if stems > 1 else rng.randf_range(0.2, 1.0))
+		var lean: float = float(D["lean"]) * m.k("trunk_lean", 1.0) * (1.0 if stems > 1 else rng.randf_range(0.2, 1.0))
 		var away := Vector3(cos(turn + s * TAU / stems), 0, sin(turn + s * TAU / stems))
 		var dir := (Vector3.UP + away * lean).normalized()
 		var rs := r0 / sqrt(float(stems))
 		# The trunk: a bending tube, flared at its foot.
 		var pts := PackedVector3Array([Vector3.ZERO + away * rs * 0.5 * float(stems > 1)])
-		var rad := PackedFloat32Array([rs * 1.45])
+		var rad := PackedFloat32Array([rs * flare])
 		var cur: Vector3 = pts[0]
 		var d := dir
-		var n := 4
+		var n := int(m.k("trunk_bends", 4.0))
 		for i in n:
-			d = (d + _rdir(rng) * float(D.get("sinuous", 0.12)) + Vector3.UP * 0.05).normalized()
+			d = (d + _rdir(rng) * sinuous + Vector3.UP * rise).normalized()
 			cur += d * h / n
 			pts.append(cur)
-			rad.append(rs * lerpf(1.0, 0.72, float(i + 1) / n))
+			rad.append(rs * lerpf(1.0, t_top, float(i + 1) / n))
 		rad[1] = rs * 1.08
 		var seed := rng.randi()
-		_tube(m, seed, pts, rad, sides, bark, float(P.get("lobe", 0.0)) * 1.4, float(P.get("twist", 0.0)),
-			float(P.get("mottle", 0.0)), P.get("patch", bark))
+		m.entity("trunk", pts[0], dir, -1)   # (each stem its own: Morpheas's parts)
+		_tube(m, seed, pts, rad, t_sides, bark, t_lobe, t_twist, t_mottle, t_patch, m.k("trunk_ridges", 3.0), m.k("bark_streaks", 1.0))
 		# The limbs: from the top (and up the trunk), spreading.
-		var forks: int = rng.randi_range(D.get("fork", Vector2i(2, 3)).x, D.get("fork", Vector2i(2, 3)).y)
+		var forks: int = maxi(rng.randi_range(D.get("fork", Vector2i(2, 3)).x, D.get("fork", Vector2i(2, 3)).y) + int(m.k("forks", 0.0)), 1)
+		var fa := m.k("fork_angle", 1.0)
+		var b_r := m.k("branch_girth", 1.0)
 		if dname == "stone_pine":
 			for k in forks:
 				var side := _perp(d).rotated(d, k * TAU / forks + rng.randf_range(-0.3, 0.3))
-				var a: float = float(D["fork_spread"]) * rng.randf_range(0.8, 1.2)
-				_limb(m, rng, cur, (d * cos(a) + side * sin(a)).normalized(), float(P["len"]) * rng.randf_range(0.8, 1.2), rad[n] * 0.8,
-					int(P["depth"]), P, tips, bark, sides - 2)
+				var a: float = float(D["fork_spread"]) * rng.randf_range(0.8, 1.2) * fa
+				_limb(m, rng, cur, (d * cos(a) + side * sin(a)).normalized(), float(P["len"]) * rng.randf_range(0.8, 1.2), rad[n] * 0.8 * b_r,
+					int(P["depth"]), P, tips, bark, b_sides)
 		else:
 			for k in forks:
 				var side := _perp(d).rotated(d, k * TAU / forks + rng.randf_range(-0.4, 0.4))
-				var a: float = float(P["spread"]) * rng.randf_range(0.4, 0.9)
-				_limb(m, rng, cur, (d * cos(a) + side * sin(a)).normalized(), float(P["len"]) * rng.randf_range(0.8, 1.15), rad[n] * 0.85,
-					int(P["depth"]), P, tips, bark, sides - 2)
+				var a: float = float(P["spread"]) * rng.randf_range(0.4, 0.9) * fa
+				_limb(m, rng, cur, (d * cos(a) + side * sin(a)).normalized(), float(P["len"]) * rng.randf_range(0.8, 1.15), rad[n] * 0.85 * b_r,
+					int(P["depth"]), P, tips, bark, b_sides)
 			if dname == "aleppo_pine":   # (its limbs up the trunk too)
 				for k in rng.randi_range(2, 3):
 					var t := rng.randf_range(0.55, 0.85)
 					var at := pts[0].lerp(cur, t)
 					var side := _perp(d).rotated(d, rng.randf() * TAU)
-					_limb(m, rng, at, (side + Vector3.UP * 0.35).normalized(), float(P["len"]) * 0.7, rs * 0.4, 1, P, tips, bark, sides - 2)
+					_limb(m, rng, at, (side + Vector3.UP * 0.35).normalized(), float(P["len"]) * 0.7, rs * 0.4 * b_r, 1, P, tips, bark, b_sides)
+		m.cur_ent = -1
 	match dname:
 		"snag":
 			return
@@ -821,13 +1057,43 @@ static func _broadleaf(m: M, rng: RandomNumberGenerator, dname: String, sp: Dict
 			m.glow = 0.85
 			if tips.size() > MAX_CLUMPS:
 				tips.resize(MAX_CLUMPS)
-			for t in tips:
+			for i in tips.size():
+				var t: Array = tips[i]
 				var seed := rng.randi()
-				var r := rng.randf_range(D["crown"].x, D["crown"].y)
-				_clump(m, seed, t[0], Vector3(r, r * 1.3, r), leaf.lightened(rng.randf_range(-0.1, 0.15)), t[0], Vector3.ONE * r, 4)
+				var r := rng.randf_range(D["crown"].x, D["crown"].y) * m.k("crown_size", 1.0)
+				if m.track:
+					m.entity("foliage", t[0], t[1], int(m.tip_ents[i]) if i < m.tip_ents.size() else -1)
+				_clump(m, seed, t[0], Vector3(r, r * 1.3 * m.k("crown_flatness", 1.0), r), leaf.lightened(rng.randf_range(-0.1, 0.15)), t[0], Vector3.ONE * r, 4)
+			m.cur_ent = -1
 			m.glow = 0.0
 		_:
-			_crown(m, rng, _merge_tips(tips, TIP_BUDGET), D["crown"], float(D["flat"]), leaf, int(D["fill"]), float(D.get("fleck", 0.0)), D.get("fleck_col", leaf))
+			var fleck_col: Color = D.get("fleck_col", leaf)
+			var fc := int(m.k("fleck_colour", 0.0))
+			if fc > 0:
+				fleck_col = FLECKS[fc - 1]
+			_crown(m, rng, _merge_tips(tips, int(m.k("crown_clumps", float(TIP_BUDGET))), m.tip_ents if m.track else []), D["crown"], float(D["flat"]) * m.k("crown_flatness", 1.0),
+				leaf, int(D["fill"]), float(D.get("fleck", 0.0)) * m.k("leaf_fleck", 1.0), fleck_col)
+
+
+## A broadleaf tree's limbs (P) moved by their properties (`m.p`: the branches' - none moved: as they were).
+static func _limb_props(P: Dictionary, m: M) -> void:
+	for e in [["len", "branch_length"], ["spread", "branch_spread"], ["rise", "branch_rise"], ["wiggle", "branch_wiggle"], ["shrink", "branch_shrink"],
+			["taper", "branch_taper"], ["kid_r", "kid_girth"], ["lobe", "branch_lobes"], ["twist", "branch_twist"]]:
+		var v := m.k(e[1], 1.0)
+		if v != 1.0:
+			P[e[0]] = float(P.get(e[0], {"spread": 0.7, "rise": 0.2, "wiggle": 0.3, "shrink": 0.7, "taper": 0.55, "kid_r": 0.75}.get(e[0], 0.0))) * v
+	if m.k("branch_from", 0.0) != 0.0:
+		P["from"] = clampf(float(P.get("from", 0.45)) + m.k("branch_from", 0.0), 0.0, 0.95)
+	if m.k("branch_levels", 0.0) != 0.0:
+		P["depth"] = maxi(int(P.get("depth", 2)) + int(m.k("branch_levels", 0.0)), 0)
+	if m.k("branch_kids", 0.0) != 0.0:
+		P["more_kids"] = int(m.k("branch_kids", 0.0))
+	if m.k("branch_segments", 0.0) != 0.0:
+		P["segs"] = maxi(int(P.get("segs", 3)) + int(m.k("branch_segments", 0.0)), 1)
+	if m.k("branch_turn", 1.0) != 1.0:
+		P["turn_step"] = 2.4 * m.k("branch_turn", 1.0)
+	if m.k("branch_jitter", 1.0) != 1.0:
+		P["turn_jit"] = m.k("branch_jitter", 1.0)
 
 
 ## Mediterranean cypress: a tall dark flame of a column on a short trunk.

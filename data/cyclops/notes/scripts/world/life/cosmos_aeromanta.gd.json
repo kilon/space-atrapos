@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const SHADER": {
-   "hash": "112fcf1934fe",
-   "role": "The skin-and-motion shader, the half wingspan `SPAN` and the tail length `TAIL` (unit space).",
-   "change": "`SPAN` is also the shader's `span` (set in `material`) and part of the culling box - change it in this one place and both follow."
+   "hash": "c9246ce7db99",
+   "role": "The aeromanta's shader, span and tail, and its properties: PROPS (its marks) and PARTS - the disc, each eye, each cephalic fin, each pelvic fin, the dorsal fin and the whip tail, every kind with its own sliders.",
+   "change": "Each row's default is the game's aeromanta: a new property needs a default that changes nothing, and code in the Builder that reads it. A kind with several pieces lists their names as the row's fifth element."
   },
   "var _mesh": {
    "hash": "86c549a4cfa2",
@@ -37,11 +37,11 @@
    "change": "Calling it before `is_ready` blocks the frame - only CosmosWarm and the tests should. Grow the AABB if you add bigger waves."
   },
   "func material": {
-   "hash": "7767a416fd38",
-   "role": "Makes one aeromanta's own material: its colours, span and noise.",
-   "how": "A new ShaderMaterial on the aeromanta shader with `c1`, `c2`, `span` and the shared noise texture.",
-   "why": "Each animal needs its own copy because its wave phase and hit flash are set per animal.",
-   "change": "New per-animal looks (a glow, a pattern) go here as uniforms of aeromanta.gdshader."
+   "hash": "3a5f7e9e258a",
+   "role": "An aeromanta's material in its species' colours.",
+   "how": "The shader with `c1`, `c2`, the span (times its `wing_span` property) and noise.",
+   "why": "The wave reaches the tips only if `span` matches the mesh.",
+   "change": "New shader parameters go here."
   },
   "func edges": {
    "hash": "666fdf1ba7de",
@@ -72,32 +72,67 @@
    "change": "A new part: write its function and call it here. Runs on a worker - no nodes."
   },
   "Builder.func _disc": {
-   "hash": "301ca4229ae1",
-   "role": "Builds the wing-disc: a closed loft of airfoil rings across the span.",
-   "how": "Puts 49 stations across the span (bunched at the body), each a 32-sided closed airfoil between `edges` front and back, `thick` deep, domed on top and flatter below, tips drooping; then joins neighbouring rings with triangles. UV holds (span, chord) for the shader.",
-   "why": "Being one closed surface, the disc can bend as a whole in the shader without seams.",
-   "change": "`n` and `sides` are the detail (cost grows with both). The shader's waves assume UV.x across the span - keep it."
+   "hash": "18e3dcdfb8a4",
+   "role": "The disc part: the body and wings in one closed loft across the span.",
+   "how": "Stations across x (count and how they crowd at the body from its properties), each an airfoil between `_edges`, thick by `_thick`, its head's front rounded, its belly depth and tip droop from its properties.",
+   "why": "One continuous skin waves cleanly in the shader.",
+   "change": "Shape it with the disc's rows."
   },
   "Builder.func _head": {
-   "hash": "a4637d08de13",
-   "role": "Adds the two eyes at the head's sides.",
-   "how": "Two small blobs marked green in vertex colour.",
-   "why": "The green mark tells the shader to draw them as glossy eyes.",
-   "change": "Move them with the head if `edges` changes the front (z -0.53)."
+   "hash": "36744daf7b94",
+   "role": "The two eyes (eyes#L, eyes#R), each a part of its own on the disc.",
+   "how": "Per side `_part` and a blob at the head's side - size, width, depth, bulge, place, tilt and turn from the eyes' rows; green marks them; then back to the disc.",
+   "why": "The eyes are separate objects the user picks; they ride the disc's waves.",
+   "change": "Shape them with the eyes' rows."
   },
   "Builder.func _fins": {
-   "hash": "c8780e15befd",
-   "role": "Adds the cephalic fins before the mouth, the pelvic fins by the tail's root and a small dorsal fin.",
-   "how": "Lofts short tapering tubes along hand-placed points, marked blue in vertex colour.",
-   "why": "The fins make it read as a manta; the blue mark gives them the back's skin in the shader.",
-   "change": "Points are unit-space offsets: scrolling and lengths are in the point lists."
+   "hash": "74325fc51617",
+   "role": "The cephalic and pelvic fins, each a part of its own, and the dorsal fin.",
+   "how": "Per side a scrolled cephalic lobe and a pelvic flap, their offsets and radii from their properties; then the dorsal fin; blue marks them all.",
+   "why": "Small lofts: cheap, and the shader moves them with the disc.",
+   "change": "Shape them with their rows."
   },
   "Builder.func _tail": {
-   "hash": "86a0e8da54d8",
-   "role": "Adds the long, thin whip tail.",
-   "how": "Lofts a tapering tube back from the body, then writes UV2.x on its vertices as how far along the tail each is (0 elsewhere).",
-   "why": "The shader ripples and bends only vertices with UV2.x > 0, more towards the tip.",
-   "change": "`TAIL` sets its length; keep the UV2 pass after the loft, as the loft writes its own UV2."
+   "hash": "8c5dde0685b3",
+   "role": "The whip tail part.",
+   "how": "Rings along z (length, rise, taper, carriage from its properties); UV2.x how far along it, for the shader's ripple.",
+   "why": "The shader ripples it by UV2.x: keep it 0..1.",
+   "change": "Shape it with the tail's rows."
+  },
+  "func build_parts": {
+   "role": "Morpheas's build of the aeromanta: its properties applied, cut into its parts.",
+   "how": "A Builder with `pv` = the values, run on the calling worker; its mesh cut by its marks (Part.split) into each part's arrays, with the joints.",
+   "why": "The game keeps its one shared mesh (mesh()); Morpheas needs the parts separately, shaped by its sliders, still skinned to the same bones.",
+   "change": "New parts appear by themselves once the builder marks them with `_part`.",
+   "hash": "4350194adb7c"
+  },
+  "Builder.func _tint": {
+   "role": "A colour as the whole-asset properties have it: the eyes' and fins' marks.",
+   "how": "Green (eyes) and blue (fins) scaled when moved.",
+   "why": "The shader reads those channels.",
+   "change": "Add a whole-asset mark here.",
+   "hash": "b40277109648"
+  },
+  "Builder.func span": {
+   "role": "The disc's half span as its properties have it.",
+   "how": "SPAN times `wing_span`.",
+   "why": "The disc and material agree on one number.",
+   "change": "Use it wherever the span is needed.",
+   "hash": "2c0d2d6af5a0"
+  },
+  "Builder.func _edges": {
+   "role": "edges() as the build's properties shape them.",
+   "how": "The game's edges() when unmoved; else the sweep, curve, trailing edge and mouth scaled.",
+   "why": "Unmoved, exactly the game's outline.",
+   "change": "Change the outline here and in edges() together.",
+   "hash": "13f10baa0de8"
+  },
+  "Builder.func _thick": {
+   "role": "thick() as the build's properties shape it.",
+   "how": "The game's thick() when unmoved; else the wings' thickness and the body's dome scaled.",
+   "why": "Unmoved, exactly the game's profile.",
+   "change": "Change the profile here and in thick() together.",
+   "hash": "36585c5ad59c"
   }
  }
 }

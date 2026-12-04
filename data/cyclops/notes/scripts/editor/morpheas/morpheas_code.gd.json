@@ -54,10 +54,10 @@
    "change": "Only `_fit` sets it; an outline you hid by hand stays hidden."
   },
   "func _fit": {
-   "hash": "c54c241b78ea",
+   "hash": "d6d44232844b",
    "role": "Adapts the panel to its width.",
-   "how": "Below `OUTLINE_FROM` it folds the outline away (noting it did so); back above, it restores it. Each editor's minimap is shown only from `MINIMAP_FROM`.",
-   "why": "Morpheas squeezes the code beside its viewport and panels; without this the code area would be too narrow to read.",
+   "how": "Off while Cyclops is on (the `cy_locked` meta: it lays the panel out itself). Otherwise, narrower than OUTLINE_FROM the outline folds (marked auto), wide again an auto-folded one comes back; the minimap shows from MINIMAP_FROM.",
+   "why": "Each change to the editor's width - the outline, the minimap - re-wraps every line (~55 ms a big file); under Cyclops these would come one after another on opening and closing.",
    "change": "Connected to `resized` by `ensure_built`. Thresholds are the two constants."
   },
   "func _build": {

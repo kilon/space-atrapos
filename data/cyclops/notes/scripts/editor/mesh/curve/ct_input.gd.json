@@ -102,18 +102,18 @@
    "change": "Add a new way of picking here if it should count for Tab."
   },
   "func toggle_edit_mode": {
-   "hash": "c55cd692a0f3",
+   "hash": "8c3691ed619d",
    "role": "Tab: flips between Object mode and Edit mode.",
-   "how": "Calls `set_edit_mode` with the opposite of the current state (a mesh object's own Edit mode counts too).",
-   "why": "One entry point for the key and Morpheas' button.",
-   "change": "Change the behaviour in `set_edit_mode`, not here."
+   "how": "Calls `set_edit_mode` with the opposite of the current state - an ECurve object's Edit mode, a mesh object's own, or (hosted in Morpheas) a part's shape curves being open all count as on.",
+   "why": "One entry point for the key and Morpheas' button; asking the host keeps Tab working the same on a generated asset's parts.",
+   "change": "Change the behaviour in `set_edit_mode`, not here. A new kind of Edit mode must be counted here too, or Tab will only ever turn it on."
   },
   "func set_edit_mode": {
-   "hash": "f88e640af22d",
+   "hash": "3a69f57c8669",
    "role": "Switches Edit mode on (for the given or picked solids) or off, back to Object mode.",
-   "how": "Mesh objects go to the mesh editor's own Edit mode. Off: stops the knife, clears the pick, picks the edited solid whole. On: plain meshes are converted to ECurve objects in the background; the rest become `ec_parts`.",
-   "why": "Edit mode only makes sense on ECurve objects; converting first keeps every model editable the same way.",
-   "change": "Keep `_sync_mode_ui` at the ends so the toolbar matches. A plain mesh needs a second Tab once converted - the message says so."
+   "how": "Hosted in Morpheas, the host goes first: turning off closes a part's open shape curves (`part_edit_close`), turning on with a generated asset's part picked opens its shape curves (`part_edit_mode`) - either one that answers ends the call. Otherwise mesh objects go to the mesh editor's own Edit mode. Off: stops the knife, clears the pick, picks the edited solid whole. On: plain meshes are converted to ECurve objects in the background; the rest become `ec_parts`.",
+   "why": "Edit mode only makes sense on ECurve objects; converting first keeps every model editable the same way. A generated part is not an ECurve object - its editable shape is its curves, which Morpheas owns, so the host decides.",
+   "change": "Keep `_sync_mode_ui` at the ends so the toolbar matches. A plain mesh needs a second Tab once converted - the message says so. The host hooks are checked with `has_method`, so the editor still works standalone."
   },
   "func set_edit_kind": {
    "hash": "0427c11e684c",

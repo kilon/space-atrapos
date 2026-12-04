@@ -1,0 +1,2980 @@
+{
+ "kind": "version",
+ "id": "0.31",
+ "title": "Worlds, empires and 3D",
+ "date": "2026-11-06",
+ "summary": "Version 0.31 gathers the game's first 24 patches: planets brought to life, the sector filled with myth, a galaxy of empires, the game turned 3D, and the first tools to change it. Planets come alive: Planet surfaces became a hundred times bigger, streamed around you as you walk (patch 0001). Pirate raiders came to every planet (patch 0002), then became a 3D model with smooth animations that fights back and runs when badly hurt (patch 0003). The sector found its voice: synthesised sound and music, a spoken story begun by Kilon Alios, a rebalanced economy, missions, fog of war and the ship's scanner (patch 0004). The scanner now finds signal sources with six encounters, including the Void Leviathan; dying keeps your progress; and the title screen plays itself under an arcade-Greek PLEASE INSERT DRACHMA and a CRT filter (patch 0005). Finally the game took the map-console look, with one teal-and-orange GUI, a console-style planet map, map icons, anime exhaust trails and 80s-anime sprites (patch 0006). Along the way the Patcher arrived in Talos, and every change is tracked between patches. Myths and worlds: Creatures from Greek myth came out of your art: Skylla, the Minotaur as the main quest's last boss, and Cerberus (patch 0007), then Cetus, Echidna, the Hydra, the Chimera and Charybdis, each fighting in its own patterns and hunting you across the system (patch 0008). Then the planets were rebuilt from tile sets in real elevation - forest, ice, the volcanic Akrotiri and the gas giant Dikte's platforms - with wildlife, teleport gates and furnished buildings, the Minoan androids returned, inventories became slots with 9-slot toolbars and drag and drop, the sector was renamed, and the game reached 240 FPS everywhere, even on a quad core (patch 0009). Empires at war: Patch 0010 grew it to 58 systems and six empires with the Cycladic Isles, gave every empire its own stations and ships beside the neutral Independents, and replaced pledges with a reputation you earn. It added a commodities market and trade routes on the maps, war fleets that besiege stations until they burn or fall, gear with damage types, and landable planets and moons everywhere. It also redesigned the interface in amber, made every control rebindable with gamepad support, and turned the Library into an asset browser, all at 240 FPS or more. Patch 0011 gave wars teeth - combined invasions, distress calls and war missions - and added wrecks to salvage, fuel, the rings' local spaces, equipment screens by area, five new arms, save slots and autosaves, and a Talos reorganised around one rail that switches tools in a millisecond. Patch 0012 gave every empire its own story, look and people, made Kilon Alios the narrator of New Hellas with every line voiced, and added a loading screen and screens that fit at any text size. Then wounds, repairs and industry (patch 0013). Patch 0014 made everything stream: the game in a browser and on phones, no loading screens, procedural placeholders, chunked planets, streamed systems with surfaces built ahead, a memory pool with its console, and a liquid health gauge. Patch 0015 brought navigation reports to sell across the galaxy, placeholders on planets, a fuel ring on the gauge, one tabbed console and probes moved as a group. Then patch 0016 turned the game 3D: planets of real ground to land on and walk, stations docked by hand, towns, caves and dungeons, photoreal characters. Then mining, digging and the Minoan look (patch 0017). Then living stations and the law (patch 0018). Then a sandbox galaxy (patch 0019). Then build your own (patch 0020). Then the web build starts (patch 0021). Then loading in the browser (patch 0022). And the game opened to change: Patch 0023 opened the whole game to change: mods that replace or merge into any of its files and a Mod Editor to make them; a full mesh editor in Talos (edit mode, 120 editable shapes, booleans, a knife, loop cuts, curve deform, materials, saves kept as overrides with variants, parts bound to a character's skeleton); an animation editor; particle effects as data with an Effects editor; and the Live Editor (F10), which edits anything in the world while the game runs. It also moved Patch Notes to the title screen, put a tooltip on every control, smoothed turning and animation, slung the rifle on the back and started the browser build in 6-7 seconds. Then curve modeling (patch 0024).",
+ "patches": [
+  "0001",
+  "0002",
+  "0003",
+  "0004",
+  "0005",
+  "0006",
+  "0007",
+  "0008",
+  "0009",
+  "0010",
+  "0011",
+  "0012",
+  "0013",
+  "0014",
+  "0015",
+  "0016",
+  "0017",
+  "0018",
+  "0019",
+  "0020",
+  "0021",
+  "0022",
+  "0023",
+  "0024"
+ ],
+ "steps": [
+  {
+   "patch": "0001",
+   "title": "Patch 0001 - Streamed planets: 880 x 880 tiles",
+   "text": "Planets became a hundred times bigger, with villages all over them. A worker thread plans the whole planet while you land; the world is then made around you as you walk - scenery in chunks grown on worker threads, buildings and citizens as you come near, a path grid that follows you. Landing takes about 4 s without a stalled frame.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      40,
+      70,
+      170,
+      170
+     ],
+     "label": "88 x 88",
+     "size": 20,
+     "stroke": "dim"
+    },
+    {
+     "t": "arrow",
+     "from": [
+      215,
+      155
+     ],
+     "to": [
+      300,
+      155
+     ],
+     "color": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      300,
+      40,
+      230,
+      230
+     ],
+     "label": "880 x 880\ntiles",
+     "size": 24,
+     "stroke": "green",
+     "pulse": true
+    },
+    {
+     "t": "text",
+     "at": [
+      415,
+      300
+     ],
+     "text": "x100 the area",
+     "size": 16,
+     "color": "green",
+     "align": "center"
+    },
+    {
+     "t": "box",
+     "rect": [
+      600,
+      50,
+      360,
+      60
+     ],
+     "label": "worker thread plans the planet",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "box",
+     "rect": [
+      600,
+      125,
+      360,
+      60
+     ],
+     "label": "16 x 16-tile chunks stream in / out",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "box",
+     "rect": [
+      600,
+      200,
+      360,
+      60
+     ],
+     "label": "a path grid that follows you",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "bar",
+     "rect": [
+      60,
+      380,
+      880,
+      30
+     ],
+     "value": 0.4,
+     "color": "gold",
+     "label": "landing: ~4 s, no stalled frame",
+     "size": 15
+    },
+    {
+     "t": "badge",
+     "at": [
+      250,
+      470
+     ],
+     "text": "villages everywhere",
+     "color": "green",
+     "size": 16
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      470
+     ],
+     "text": "planet map: go anywhere",
+     "color": "cyan",
+     "size": 16
+    },
+    {
+     "t": "badge",
+     "at": [
+      760,
+      470
+     ],
+     "text": "7 files changed",
+     "color": "dim",
+     "size": 16
+    }
+   ]
+  },
+  {
+   "patch": "0002",
+   "title": "Patch 0002 - Pirate raiders",
+   "text": "Pirate raiders came to every planet - about 320 in 90 bands - shooting you and the citizens while guards and archers shoot back. Everyone on foot got health: fall, and you wake by your ship a tenth of your credits poorer. Fallen pirates drop loot; fighting is a click (or F). And every change began to be tracked between patches, for the Patcher.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      40,
+      60,
+      280,
+      150
+     ],
+     "label": "~320 pirates\nin 90 bands\nper planet",
+     "size": 18,
+     "stroke": "red",
+     "pulse": true
+    },
+    {
+     "t": "box",
+     "rect": [
+      360,
+      60,
+      280,
+      150
+     ],
+     "label": "health for\neveryone on foot",
+     "size": 18,
+     "stroke": "green"
+    },
+    {
+     "t": "box",
+     "rect": [
+      680,
+      60,
+      280,
+      150
+     ],
+     "label": "loot chests:\ncredits & cargo",
+     "size": 18,
+     "stroke": "gold"
+    },
+    {
+     "t": "arrow",
+     "from": [
+      180,
+      215
+     ],
+     "to": [
+      180,
+      290
+     ],
+     "color": "red"
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      290,
+      280,
+      90
+     ],
+     "label": "they shoot you and\nthe citizens",
+     "size": 16,
+     "stroke": "red"
+    },
+    {
+     "t": "arrow",
+     "from": [
+      500,
+      215
+     ],
+     "to": [
+      500,
+      290
+     ],
+     "color": "green"
+    },
+    {
+     "t": "box",
+     "rect": [
+      360,
+      290,
+      280,
+      90
+     ],
+     "label": "knocked out:\n-10% credits",
+     "size": 16,
+     "stroke": "green"
+    },
+    {
+     "t": "arrow",
+     "from": [
+      820,
+      215
+     ],
+     "to": [
+      820,
+      290
+     ],
+     "color": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      680,
+      290,
+      280,
+      90
+     ],
+     "label": "click / F to attack",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "text",
+     "at": [
+      500,
+      450
+     ],
+     "text": "every change tracked between patches: external/patcher, tools/patch.py",
+     "size": 15,
+     "color": "dim",
+     "align": "center"
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      505
+     ],
+     "text": "50 files changed",
+     "color": "dim",
+     "size": 16
+    }
+   ]
+  },
+  {
+   "patch": "0003",
+   "title": "Patch 0003 - The pirate in 3D",
+   "text": "The pirate became a 3D model - your Tripo pirate and rifle, rigged and animated in Blender and rendered into 320 sprites: a 12-frame attack and a 28-frame walk, about 25 frames a second. Pirates now fight back and run when badly hurt, shots can't be dodged, and the Patcher shows pictures, sounds and fonts in its code review.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      30,
+      60,
+      170,
+      120
+     ],
+     "label": "Tripo\nmodels",
+     "size": 17,
+     "stroke": "purple"
+    },
+    {
+     "t": "arrow",
+     "from": [
+      200,
+      120
+     ],
+     "to": [
+      240,
+      120
+     ],
+     "color": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      240,
+      50,
+      200,
+      140
+     ],
+     "label": "Blender\nrig, poses, walk",
+     "size": 17,
+     "stroke": "gold",
+     "pulse": true
+    },
+    {
+     "t": "arrow",
+     "from": [
+      440,
+      120
+     ],
+     "to": [
+      480,
+      120
+     ],
+     "color": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      480,
+      60,
+      200,
+      120
+     ],
+     "label": "320 sprites\n8 views",
+     "size": 17,
+     "stroke": "green"
+    },
+    {
+     "t": "box",
+     "rect": [
+      720,
+      40,
+      250,
+      70
+     ],
+     "label": "fights back",
+     "size": 17,
+     "stroke": "red"
+    },
+    {
+     "t": "box",
+     "rect": [
+      720,
+      125,
+      250,
+      70
+     ],
+     "label": "runs when badly hurt",
+     "size": 17,
+     "stroke": "red"
+    },
+    {
+     "t": "bar",
+     "rect": [
+      60,
+      260,
+      880,
+      28
+     ],
+     "value": 0.3333333333333333,
+     "color": "dim",
+     "label": "attack before: 4 frames",
+     "size": 15
+    },
+    {
+     "t": "bar",
+     "rect": [
+      60,
+      298,
+      880,
+      28
+     ],
+     "value": 1.0,
+     "color": "cyan",
+     "label": "attack now: 12 frames",
+     "size": 15
+    },
+    {
+     "t": "bar",
+     "rect": [
+      60,
+      348,
+      880,
+      28
+     ],
+     "value": 0.2857142857142857,
+     "color": "dim",
+     "label": "walk first: 8 frames",
+     "size": 15
+    },
+    {
+     "t": "bar",
+     "rect": [
+      60,
+      386,
+      880,
+      28
+     ],
+     "value": 1.0,
+     "color": "green",
+     "label": "walk now: 28 frames  (~25 fps)",
+     "size": 15
+    },
+    {
+     "t": "badge",
+     "at": [
+      260,
+      480
+     ],
+     "text": "homing shots: 2600 px/s",
+     "color": "cyan",
+     "size": 16
+    },
+    {
+     "t": "badge",
+     "at": [
+      560,
+      480
+     ],
+     "text": "Patcher shows assets",
+     "color": "gold",
+     "size": 16
+    },
+    {
+     "t": "badge",
+     "at": [
+      820,
+      480
+     ],
+     "text": "343 files changed",
+     "color": "dim",
+     "size": 16
+    }
+   ]
+  },
+  {
+   "patch": "0004",
+   "title": "Patch 0004 - The sector speaks",
+   "text": "The game got its sound, all synthesised: effects for every ship, weapon, station and planet, and three ambient tracks that follow you from the title screen to space and the planets. The story is spoken, each character in their own voice, and Kilon Alios on Thalassa now gives the main quest. Trading moves prices and bounties pay more, side quests became missions in reputation tiers, the maps have fog of war and the ship got a scanner.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      40,
+      50,
+      280,
+      110
+     ],
+     "label": "SOUND\nsynthesised effects,\n3 ambient tracks",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      360,
+      50,
+      280,
+      110
+     ],
+     "label": "THE STORY SPOKEN\nPiper voices,\none per character",
+     "size": 16,
+     "stroke": "purple"
+    },
+    {
+     "t": "box",
+     "rect": [
+      680,
+      50,
+      280,
+      110
+     ],
+     "label": "KILON ALIOS\ngives the main quest\non Thalassa",
+     "size": 16,
+     "stroke": "green"
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      200,
+      280,
+      110
+     ],
+     "label": "ECONOMY\ntrades move prices,\nbounties x2+",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "box",
+     "rect": [
+      360,
+      200,
+      280,
+      110
+     ],
+     "label": "MISSIONS\nin reputation tiers",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "box",
+     "rect": [
+      680,
+      200,
+      280,
+      110
+     ],
+     "label": "FOG OF WAR\nmaps clear where\nyou've been",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "bar",
+     "rect": [
+      60,
+      360,
+      880,
+      28
+     ],
+     "value": 0.7,
+     "color": "#2a6a8a",
+     "label": "the ship's scanner: right-click scans rocks and the system",
+     "size": 15
+    },
+    {
+     "t": "badge",
+     "at": [
+      250,
+      460
+     ],
+     "text": "furnished buildings",
+     "color": "gold",
+     "size": 16
+    },
+    {
+     "t": "badge",
+     "at": [
+      520,
+      460
+     ],
+     "text": "Patcher versions",
+     "color": "purple",
+     "size": 16
+    },
+    {
+     "t": "badge",
+     "at": [
+      780,
+      460
+     ],
+     "text": "following ships",
+     "color": "green",
+     "size": 16
+    }
+   ]
+  },
+  {
+   "patch": "0005",
+   "title": "Patch 0005 - Signals and drachmas",
+   "text": "The scanner finds signal sources that lead to six encounters in empty pockets of space, including the Void Leviathan and its bullet-hell orbs and a deathtrap field. Dying now respawns you with your progress kept. Left alone, the title screen plays the game itself under a blinking arcade-Greek PLEASE INSERT DRACHMA and an old-CRT filter, which is also in Settings with its own page. Fixes cover followed ships flying back and forth, dialogues keeping the mouse hidden, and quiet voices.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      40,
+      50,
+      300,
+      120
+     ],
+     "label": "SIGNAL SOURCES\nfound by the scanner,\nentered like planets",
+     "size": 16,
+     "stroke": "cyan",
+     "pulse": true
+    },
+    {
+     "t": "box",
+     "rect": [
+      360,
+      50,
+      280,
+      120
+     ],
+     "label": "6 ENCOUNTERS\nstranded, attacked, wreck,\ncreature, anomaly, deathtrap",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      660,
+      50,
+      300,
+      120
+     ],
+     "label": "VOID LEVIATHAN\nbullet-hell orbs:\nhard, never impossible",
+     "size": 16,
+     "stroke": "purple"
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      210,
+      450,
+      100
+     ],
+     "label": "RESPAWN\ndying keeps your progress (cargo + 10 % lost)",
+     "size": 16,
+     "stroke": "green"
+    },
+    {
+     "t": "box",
+     "rect": [
+      510,
+      210,
+      450,
+      100
+     ],
+     "label": "ATTRACT MODE\nthe title screen plays itself after 30 s",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "text",
+     "at": [
+      500,
+      360
+     ],
+     "text": "ΡLΣΛSΣ ΙΝSΣRΤ ΔRΛCΗΜΛ  -  arcade Greek letters  ·  CRT filter (Settings, its own page)",
+     "size": 17,
+     "color": "gold",
+     "align": "center"
+    },
+    {
+     "t": "badge",
+     "at": [
+      250,
+      460
+     ],
+     "text": "followed ships fly steady",
+     "color": "green",
+     "size": 16
+    },
+    {
+     "t": "badge",
+     "at": [
+      520,
+      460
+     ],
+     "text": "voices 50 % louder",
+     "color": "purple",
+     "size": 16
+    },
+    {
+     "t": "badge",
+     "at": [
+      790,
+      460
+     ],
+     "text": "dialogues free the mouse",
+     "color": "cyan",
+     "size": 16
+    }
+   ]
+  },
+  {
+   "patch": "0006",
+   "title": "Patch 0006 - The console look",
+   "text": "The whole GUI took the map-console reference's look: dark teal glass, glowing cyan borders and orange highlights, the same everywhere. It brought a planet card, a planet map like the console's terrain map, and matching icons for the system and galaxy maps and the tabs. Every ship leaves an anime-style exhaust trail, the sprites got an 80s-anime cel look, and the scanner draws glowing routes, rings and sweeps.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      40,
+      50,
+      440,
+      130
+     ],
+     "label": "ONE CONSOLE LOOK\ndark teal glass, cyan borders,\norange highlights - no per-empire palettes",
+     "size": 16,
+     "stroke": "cyan",
+     "pulse": true
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      50,
+      440,
+      130
+     ],
+     "label": "PLANET MAP\nglowing coasts, orange routes,\ncircled icons, layers, planet card",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      210,
+      280,
+      110
+     ],
+     "label": "EXHAUST TRAILS\nblue / orange / magenta",
+     "size": 16,
+     "stroke": "purple"
+    },
+    {
+     "t": "box",
+     "rect": [
+      360,
+      210,
+      280,
+      110
+     ],
+     "label": "80s-ANIME SPRITES\ncel tones, ink outlines\n339 sprites",
+     "size": 16,
+     "stroke": "red"
+    },
+    {
+     "t": "box",
+     "rect": [
+      680,
+      210,
+      280,
+      110
+     ],
+     "label": "MAP ICONS\nsystem + galaxy maps,\ntab icons that fit",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "bar",
+     "rect": [
+      60,
+      360,
+      880,
+      28
+     ],
+     "value": 1.0,
+     "color": "#7a4a14",
+     "label": "the scanner: glowing signal routes, rings and sweeps",
+     "size": 15
+    },
+    {
+     "t": "badge",
+     "at": [
+      250,
+      460
+     ],
+     "text": "planet card",
+     "color": "cyan",
+     "size": 16
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      460
+     ],
+     "text": "Rajdhani headings",
+     "color": "gold",
+     "size": 16
+    },
+    {
+     "t": "badge",
+     "at": [
+      760,
+      460
+     ],
+     "text": "105 tests pass",
+     "color": "green",
+     "size": 16
+    }
+   ]
+  },
+  {
+   "patch": "0007",
+   "title": "Patch 0007 - Monsters of myth",
+   "text": "Three creatures from Greek myth came alive from your art. Skylla, traced from her reference picture into a rig, sweeps with tentacles and drags you through an ink cloud; the Minotaur became the main quest's final boss at the heart of the Labyrinth; Cerberus joined the monster signals, with a room in the Library for them all. Signal paths show by the signal they lead to.",
+   "diagram": [
+    {
+     "t": "circle",
+     "at": [
+      200,
+      200
+     ],
+     "r": 85,
+     "fill": "dark",
+     "stroke": "purple",
+     "label": "SKYLLA\ntentacles · ink",
+     "pulse": true
+    },
+    {
+     "t": "circle",
+     "at": [
+      500,
+      200
+     ],
+     "r": 85,
+     "fill": "dark",
+     "stroke": "red",
+     "label": "THE MINOTAUR\nthe last boss",
+     "pulse": true
+    },
+    {
+     "t": "circle",
+     "at": [
+      800,
+      200
+     ],
+     "r": 85,
+     "fill": "dark",
+     "stroke": "gold",
+     "label": "CERBERUS\nthree heads",
+     "pulse": true
+    },
+    {
+     "t": "text",
+     "at": [
+      500,
+      380
+     ],
+     "text": "traced from the reference art into living rigs",
+     "size": 17,
+     "color": "white",
+     "align": "center"
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      450
+     ],
+     "text": "the Labyrinth: the main quest's end",
+     "color": "red",
+     "size": 15
+    }
+   ]
+  },
+  {
+   "patch": "0008",
+   "title": "Patch 0008 - Beasts of the deep",
+   "text": "Five more monsters from myth, each cut from your art into a rig with its own bullet patterns: Cetus breaching out of the void, Echidna and her brood, the Hydra whose cut heads grow back double, the Chimera's three heads, and Charybdis's whirlpool. Shields became spheres that cover everything, creatures hunt you across the system, and signals got levels and room for their loot.",
+   "diagram": [
+    {
+     "t": "badge",
+     "at": [
+      160,
+      120
+     ],
+     "text": "Cetus",
+     "color": "cyan",
+     "size": 15
+    },
+    {
+     "t": "badge",
+     "at": [
+      330,
+      120
+     ],
+     "text": "Echidna",
+     "color": "green",
+     "size": 15
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      120
+     ],
+     "text": "Hydra",
+     "color": "purple",
+     "size": 15
+    },
+    {
+     "t": "badge",
+     "at": [
+      670,
+      120
+     ],
+     "text": "Chimera",
+     "color": "red",
+     "size": 15
+    },
+    {
+     "t": "badge",
+     "at": [
+      840,
+      120
+     ],
+     "text": "Charybdis",
+     "color": "blue",
+     "size": 15
+    },
+    {
+     "t": "box",
+     "rect": [
+      80,
+      200,
+      380,
+      130
+     ],
+     "label": "every creature\nits own bullet patterns",
+     "size": 17,
+     "stroke": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      540,
+      200,
+      380,
+      130
+     ],
+     "label": "they hunt you\nacross the system",
+     "size": 17,
+     "stroke": "red"
+    },
+    {
+     "t": "text",
+     "at": [
+      500,
+      420
+     ],
+     "text": "sphere shields · signal levels · room for the loot",
+     "size": 16,
+     "color": "white",
+     "align": "center"
+    }
+   ]
+  },
+  {
+   "patch": "0009",
+   "title": "Patch 0009 - Androids, tiled worlds and 240 FPS",
+   "text": "The Minoan androids returned with rifle, bow and labrys; planets were rebuilt from tile sets in real elevation - forest Amnissos, icy Ida and Kamares, volcanic Akrotiri, the gas giant Dikte's platforms - full of wildlife, teleport gates and furnished buildings. Slot inventories, 9-slot toolbars and drag and drop; lost items you can win back; the sector renamed. And the game runs at 240 FPS or more everywhere, even on a quad core, with tests that keep it so.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      60,
+      80,
+      270,
+      130
+     ],
+     "label": "ANDROIDS\nrifle · bow · labrys",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "box",
+     "rect": [
+      365,
+      80,
+      270,
+      130
+     ],
+     "label": "TILED WORLDS\n5 planets · wildlife\ngates · furniture",
+     "size": 16,
+     "stroke": "green"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      80,
+      270,
+      130
+     ],
+     "label": "SLOTS & TOOLBARS\ndrag and drop\nlost items",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "text",
+     "at": [
+      330,
+      288
+     ],
+     "text": "frame rate",
+     "size": 16,
+     "color": "white",
+     "align": "right"
+    },
+    {
+     "t": "bar",
+     "rect": [
+      350,
+      270,
+      560,
+      30
+     ],
+     "value": 1.0,
+     "color": "green",
+     "label": ""
+    },
+    {
+     "t": "text",
+     "at": [
+      630,
+      340
+     ],
+     "text": "240+ FPS everywhere  ·  a quad core too",
+     "size": 17,
+     "color": "green",
+     "align": "center"
+    },
+    {
+     "t": "text",
+     "at": [
+      500,
+      440
+     ],
+     "text": "the sector renamed after its empires' famous places",
+     "size": 16,
+     "color": "dim",
+     "align": "center"
+    }
+   ]
+  },
+  {
+   "patch": "0010",
+   "title": "Patch 0010 - Empires, trade and war",
+   "text": "58 systems and six empires (the Cycladic Isles new), each with its own stations and ships, and the Independents between them. Reputation instead of pledges. A commodities market and trade routes. War fleets, sieges, burning and destroyed stations. Gear with damage types, landable planets and moons, the amber Helm interface, rebindable keys and a gamepad, and the Library as an asset browser.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      200,
+      30,
+      600,
+      70
+     ],
+     "label": "PATCH 0010\nEmpires, trade and war",
+     "size": 18,
+     "stroke": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      140,
+      290,
+      120
+     ],
+     "label": "GALAXY\n58 systems · 6 empires\nplanets and moons",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "box",
+     "rect": [
+      355,
+      140,
+      290,
+      120
+     ],
+     "label": "EMPIRES\nown stations and ships\nIndependents · reputation",
+     "size": 16,
+     "stroke": "purple"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      140,
+      290,
+      120
+     ],
+     "label": "WAR\nfleets of 3-12\nsieges · burning stations",
+     "size": 16,
+     "stroke": "red"
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      290,
+      290,
+      120
+     ],
+     "label": "TRADE\ncommodities market\nroutes on the maps",
+     "size": 16,
+     "stroke": "green"
+    },
+    {
+     "t": "box",
+     "rect": [
+      355,
+      290,
+      290,
+      120
+     ],
+     "label": "GEAR\nqualities E-A\ndamage types",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      290,
+      290,
+      120
+     ],
+     "label": "HELM\namber interface\nkeys · gamepad",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "badge",
+     "at": [
+      260,
+      470
+     ],
+     "text": "asset browser",
+     "color": "purple",
+     "size": 15
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      470
+     ],
+     "text": "240+ FPS",
+     "color": "green",
+     "size": 15
+    },
+    {
+     "t": "badge",
+     "at": [
+      740,
+      470
+     ],
+     "text": "205 tests",
+     "color": "cyan",
+     "size": 15
+    }
+   ]
+  },
+  {
+   "patch": "0011",
+   "title": "Patch 0011 - Salvage, new arms and a new Talos",
+   "text": "Wars that call for help: invasions combine fleets, besieged stations call allies, four war missions. Wrecks to salvage, fuel and the Star Energizer, the rings' local spaces, equipment screens by area, five new arms, save slots and autosaves, pages that never scroll - and Talos reorganised around one rail, every tool kept alive.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      250,
+      30,
+      500,
+      70
+     ],
+     "label": "PATCH 0011\nSalvage, new arms and a new Talos",
+     "size": 17,
+     "stroke": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      140,
+      300,
+      120
+     ],
+     "label": "WAR\ninvasions gather fleets\ndistress calls · 4 missions",
+     "size": 15,
+     "stroke": "red"
+    },
+    {
+     "t": "box",
+     "rect": [
+      350,
+      140,
+      300,
+      120
+     ],
+     "label": "SALVAGE · FUEL\nwrecks · Salvage Rig\ntanks · Star Energizer",
+     "size": 15,
+     "stroke": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      140,
+      300,
+      120
+     ],
+     "label": "RINGS\nlocal space · ice\nminers · pirates",
+     "size": 15,
+     "stroke": "cyan"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      290,
+      300,
+      120
+     ],
+     "label": "ARMS\nElectro · Bouncer · Beam\nCloak · Projection Array",
+     "size": 15,
+     "stroke": "purple"
+    },
+    {
+     "t": "box",
+     "rect": [
+      350,
+      290,
+      300,
+      120
+     ],
+     "label": "SAVES\n6 slots · on planets\nquick · auto",
+     "size": 15,
+     "stroke": "green"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      290,
+      300,
+      120
+     ],
+     "label": "TALOS\none rail · tools kept\nVersions on top",
+     "size": 15,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      220,
+      470
+     ],
+     "text": "equipment by area",
+     "color": "cyan",
+     "size": 15
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      470
+     ],
+     "text": "no page scrolls",
+     "color": "green",
+     "size": 15
+    },
+    {
+     "t": "badge",
+     "at": [
+      780,
+      470
+     ],
+     "text": "91 scenarios ≥ 240 FPS",
+     "color": "gold",
+     "size": 15
+    }
+   ]
+  },
+  {
+   "patch": "0012",
+   "title": "Patch 0012 - The empires' stories",
+   "text": "Each empire gained its own main quest, told in the old poets' manner, with its own procedurally drawn buildings, furniture and dinosaur citizens. Kilon Alios became the narrator on every world, with 303 voiced lines. Quests keep their ships waiting in other systems, saves load behind a loading screen, and every page fits at 150% text.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      250,
+      30,
+      500,
+      70
+     ],
+     "label": "PATCH 0012\nThe empires' stories",
+     "size": 18,
+     "stroke": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      140,
+      175,
+      110
+     ],
+     "label": "ATHENS\nits quest,\nbuildings, people",
+     "size": 16,
+     "stroke": "blue"
+    },
+    {
+     "t": "box",
+     "rect": [
+      222,
+      140,
+      175,
+      110
+     ],
+     "label": "SPARTA\nits quest,\nbuildings, people",
+     "size": 16,
+     "stroke": "red"
+    },
+    {
+     "t": "box",
+     "rect": [
+      414,
+      140,
+      175,
+      110
+     ],
+     "label": "MYCENAE\nits quest,\nbuildings, people",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      606,
+      140,
+      175,
+      110
+     ],
+     "label": "IONIA\nits quest,\nbuildings, people",
+     "size": 16,
+     "stroke": "purple"
+    },
+    {
+     "t": "box",
+     "rect": [
+      798,
+      140,
+      175,
+      110
+     ],
+     "label": "CYCLADES\nits quest,\nbuildings, people",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      300,
+      450,
+      110
+     ],
+     "label": "KILON ALIOS\nnarrator on every world\n303 voiced lines",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      300,
+      450,
+      110
+     ],
+     "label": "QUESTS THAT WAIT\nships and items kept\nin other systems",
+     "size": 16,
+     "stroke": "green"
+    },
+    {
+     "t": "badge",
+     "at": [
+      190,
+      480
+     ],
+     "text": "loading screen",
+     "color": "cyan",
+     "size": 16
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      480
+     ],
+     "text": "fits at 150% text",
+     "color": "green",
+     "size": 16
+    },
+    {
+     "t": "badge",
+     "at": [
+      810,
+      480
+     ],
+     "text": "Esc closes windows",
+     "color": "purple",
+     "size": 16
+    }
+   ]
+  },
+  {
+   "patch": "0013",
+   "title": "Patch 0013 - Wounds, repairs and industry",
+   "text": "Damage got a body: damaged parts become afflictions you can see, the screen fails near death, and every shot can miss. Repairs are hands-on - a Repair Bay of rendered machinery and surgery through the automaton's anatomy - or bought from a station after an itemised evaluation, along with upgrades to 48 stats. A probe scanner finds what hides in a system, mining became a cutting game of veins and heat feeding an on-board refinery and fabricator, ships carry up to 24 sized weapons, and the game runs at 600 frames a second.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      45
+     ],
+     "text": "WOUNDS, REPAIRS AND INDUSTRY",
+     "size": 22,
+     "color": "gold",
+     "align": "center"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      100,
+      300,
+      90
+     ],
+     "label": "DAMAGE\nparts, afflictions,\nfailing screen",
+     "size": 16,
+     "stroke": "red"
+    },
+    {
+     "t": "box",
+     "rect": [
+      350,
+      100,
+      300,
+      90
+     ],
+     "label": "REPAIR\nby hand, surgery,\nstation service",
+     "size": 16,
+     "stroke": "green"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      100,
+      300,
+      90
+     ],
+     "label": "UPGRADES\n48 stats,\n5 levels",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      240,
+      300,
+      90
+     ],
+     "label": "ACCURACY\nevery shot\ncan miss",
+     "size": 16,
+     "stroke": "red"
+    },
+    {
+     "t": "box",
+     "rect": [
+      350,
+      240,
+      300,
+      90
+     ],
+     "label": "PROBES\nfind anomalies,\nships, bodies",
+     "size": 16,
+     "stroke": "blue"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      240,
+      300,
+      90
+     ],
+     "label": "INDUSTRY\nmine, refine,\nfabricate",
+     "size": 16,
+     "stroke": "purple"
+    },
+    {
+     "t": "badge",
+     "at": [
+      170,
+      410
+     ],
+     "text": "24 hardpoints, 6 sizes",
+     "color": "gold",
+     "size": 16
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      410
+     ],
+     "text": "140 market goods",
+     "color": "green",
+     "size": 16
+    },
+    {
+     "t": "badge",
+     "at": [
+      830,
+      410
+     ],
+     "text": "600 FPS",
+     "color": "gold",
+     "size": 16
+    },
+    {
+     "t": "text",
+     "at": [
+      500,
+      510
+     ],
+     "text": "347 files changed, 619 code hunks reviewed",
+     "size": 16,
+     "color": "dim",
+     "align": "center"
+    }
+   ]
+  },
+  {
+   "patch": "0014",
+   "title": "Patch 0014 - Everything streams",
+   "text": "The game plays in a browser and on phones as well as on Linux and Windows, with no loading screens: every sprite shows first as a procedural placeholder, planets are made chunk by chunk, a solar system streams in nearest first and every planet's surface is built ahead. One memory pool keeps what you use, a loading console maps it, and a liquid gauge of your ship's outline inside a shield ring shows hull and shields - the automaton has a shield too.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      45
+     ],
+     "text": "EVERYTHING STREAMS",
+     "size": 22,
+     "color": "gold",
+     "align": "center"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      100,
+      300,
+      100
+     ],
+     "label": "web, Linux,\nWindows,\ntouch",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "box",
+     "rect": [
+      350,
+      100,
+      300,
+      100
+     ],
+     "label": "no loading\nscreens",
+     "size": 16,
+     "stroke": "green"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      100,
+      300,
+      100
+     ],
+     "label": "placeholders\nfirst",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      240,
+      300,
+      100
+     ],
+     "label": "planets chunk\nby chunk",
+     "size": 16,
+     "stroke": "green"
+    },
+    {
+     "t": "box",
+     "rect": [
+      350,
+      240,
+      300,
+      100
+     ],
+     "label": "systems stream\nin, surfaces\nbuilt ahead",
+     "size": 16,
+     "stroke": "purple"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      240,
+      300,
+      100
+     ],
+     "label": "memory pool\nand console",
+     "size": 16,
+     "stroke": "blue"
+    },
+    {
+     "t": "circle",
+     "at": [
+      380,
+      450
+     ],
+     "r": 40,
+     "fill": "blue",
+     "stroke": "cyan"
+    },
+    {
+     "t": "circle",
+     "at": [
+      380,
+      450
+     ],
+     "r": 22,
+     "fill": "red"
+    },
+    {
+     "t": "box",
+     "rect": [
+      460,
+      410,
+      510,
+      80
+     ],
+     "label": "the health gauge and\nthe automaton's shield",
+     "size": 16,
+     "stroke": "red"
+    }
+   ]
+  },
+  {
+   "patch": "0015",
+   "title": "Patch 0015 - Navigation reports",
+   "text": "Scanning a nav beacon gives you a navigation report of the system - its stations, gates, planets and moons, the ships about - which stations in other systems buy, paying more the further away. Planets show at once with placeholders for their pictures. The gauge gained a fuel ring and lost its panel, the log and the loading console became one tabbed console, probes move as a group, and shields and hull burn fuel to recharge.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      45
+     ],
+     "text": "NAVIGATION REPORTS",
+     "size": 22,
+     "color": "gold",
+     "align": "center"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      100,
+      300,
+      100
+     ],
+     "label": "scan the\nbeacon:\na report",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "arrow",
+     "from": [
+      332,
+      150.0
+     ],
+     "to": [
+      348,
+      150.0
+     ],
+     "color": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      350,
+      100,
+      300,
+      100
+     ],
+     "label": "sell it in\nother systems",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "arrow",
+     "from": [
+      652,
+      150.0
+     ],
+     "to": [
+      668,
+      150.0
+     ],
+     "color": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      100,
+      300,
+      100
+     ],
+     "label": "the further,\nthe more",
+     "size": 16,
+     "stroke": "green"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      250,
+      300,
+      100
+     ],
+     "label": "planets show\nat once",
+     "size": 16,
+     "stroke": "purple"
+    },
+    {
+     "t": "box",
+     "rect": [
+      350,
+      250,
+      300,
+      100
+     ],
+     "label": "fuel ring,\none console",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      250,
+      300,
+      100
+     ],
+     "label": "probes as\na group",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      450
+     ],
+     "text": "shields and hull burn fuel",
+     "color": "red",
+     "size": 16
+    }
+   ]
+  },
+  {
+   "patch": "0016",
+   "title": "Patch 0016 - The game turns 3D",
+   "text": "The game turned 3D-only: star systems flown from behind your ship, planets of real procedural ground you land on and walk, big stations with pads docked by hand, Minoan towns you walk into with their people, the 2D game's animals, raiders and space monsters, caves and dungeons with skeleton warriors and demons - every character a photoreal model from one Blender kit.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      45
+     ],
+     "text": "THE GAME TURNS 3D",
+     "size": 22,
+     "color": "gold",
+     "align": "center"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      100,
+      300,
+      110
+     ],
+     "label": "fly a system\nfrom behind\nyour ship",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "arrow",
+     "from": [
+      332,
+      155.0
+     ],
+     "to": [
+      348,
+      155.0
+     ],
+     "color": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      350,
+      100,
+      300,
+      110
+     ],
+     "label": "land and walk:\nreal ground,\ntowns, life",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "arrow",
+     "from": [
+      652,
+      155.0
+     ],
+     "to": [
+      668,
+      155.0
+     ],
+     "color": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      100,
+      300,
+      110
+     ],
+     "label": "stations, pads,\ndocking\nby hand",
+     "size": 16,
+     "stroke": "green"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      290,
+      450,
+      90
+     ],
+     "label": "caves and dungeons:\nskeletons, demons, a chest",
+     "size": 16,
+     "stroke": "purple"
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      290,
+      450,
+      90
+     ],
+     "label": "photoreal characters\nfrom one Blender kit",
+     "size": 16,
+     "stroke": "green"
+    },
+    {
+     "t": "badge",
+     "at": [
+      260,
+      460
+     ],
+     "text": "2D game kept as reference",
+     "color": "cyan",
+     "size": 16
+    },
+    {
+     "t": "badge",
+     "at": [
+      740,
+      460
+     ],
+     "text": "600 FPS bar",
+     "color": "gold",
+     "size": 16
+    }
+   ]
+  },
+  {
+   "patch": "0017",
+   "title": "Patch 0017 - Mining, digging and the Minoan look",
+   "text": "Patch 0017 gave the 3D game its first trades and a new look for the Minoans: a mining beam that scans asteroids, cuts their veins in a heat band and carves the rock; deposits cut into your pack on foot; a terrain digger carving the ground into voxels; a landing display for station pads with R / F thrusters and a throttle stop at zero; a live window of your target; your ship rebuilt as a walkable Minoan hauler, the Minoans' ships and stations in the same worn cream and red; a loading door that swings into the ramp and pad shafts closed by sliding shutters.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      45
+     ],
+     "text": "MINING, DIGGING, THE MINOAN LOOK",
+     "size": 22,
+     "color": "gold",
+     "align": "center"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      95,
+      300,
+      105
+     ],
+     "label": "mining beam:\nscan, veins, heat",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      350,
+      95,
+      300,
+      105
+     ],
+     "label": "deposits on foot,\nthe mineral itself",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      95,
+      300,
+      105
+     ],
+     "label": "the terrain digger:\nvoxel ground",
+     "size": 16,
+     "stroke": "green"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      230,
+      300,
+      105
+     ],
+     "label": "the landing display,\nR / F, a zero stop",
+     "size": 16,
+     "stroke": "purple"
+    },
+    {
+     "t": "box",
+     "rect": [
+      350,
+      230,
+      300,
+      105
+     ],
+     "label": "the target's window:\nlive, with its stats",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      230,
+      300,
+      105
+     ],
+     "label": "faster pulse bolts\n(x3)",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      365,
+      300,
+      105
+     ],
+     "label": "your ship: a Minoan\nhauler, walkable",
+     "size": 16,
+     "stroke": "green"
+    },
+    {
+     "t": "box",
+     "rect": [
+      350,
+      365,
+      300,
+      105
+     ],
+     "label": "Minoan ships and\nstations, worn look",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      365,
+      300,
+      105
+     ],
+     "label": "doors: the ramp,\nthe pads' shutters",
+     "size": 16,
+     "stroke": "purple"
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      515
+     ],
+     "text": "142 hunks in 67 files",
+     "color": "cyan",
+     "size": 16
+    }
+   ]
+  },
+  {
+   "patch": "0018",
+   "title": "Living stations and the law",
+   "text": "Docking takes you down the pad's lift into a port under the platform - a hall, a concourse and rooms with windows to space, the empire's own people working, sitting, carrying, ready to talk and give you work; each terminal its own service. Stations are armed and keep the law, enemy fleets besiege them, and they call you to their defence. Every empire has its own people, ships, stations and towns; the jet pack reaches space.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      45
+     ],
+     "text": "PATCH 0018",
+     "size": 22,
+     "color": "gold",
+     "align": "center"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      100,
+      300,
+      110
+     ],
+     "label": "down the lift\ninto the port",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "arrow",
+     "from": [
+      332,
+      155.0
+     ],
+     "to": [
+      348,
+      155.0
+     ],
+     "color": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      350,
+      100,
+      300,
+      110
+     ],
+     "label": "bar, lounge,\noffices, services",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "arrow",
+     "from": [
+      652,
+      155.0
+     ],
+     "to": [
+      668,
+      155.0
+     ],
+     "color": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      100,
+      300,
+      110
+     ],
+     "label": "people: talk,\nwork, sit",
+     "size": 16,
+     "stroke": "green"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      290,
+      300,
+      110
+     ],
+     "label": "fines, WANTED,\nstation guns",
+     "size": 16,
+     "stroke": "purple"
+    },
+    {
+     "t": "box",
+     "rect": [
+      350,
+      290,
+      300,
+      110
+     ],
+     "label": "sieges and\nhails for help",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      290,
+      300,
+      110
+     ],
+     "label": "each empire\nits own look",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      260,
+      470
+     ],
+     "text": "no cut when docking",
+     "color": "green",
+     "size": 16
+    },
+    {
+     "t": "badge",
+     "at": [
+      740,
+      470
+     ],
+     "text": "insides follow outsides",
+     "color": "cyan",
+     "size": 16
+    }
+   ]
+  },
+  {
+   "patch": "0019",
+   "title": "Patch 0019 - A sandbox galaxy",
+   "text": "Patch 0019 turns the game into a sandbox. A new game starts you on foot on Amnissos, by a city's landing field, with no ship and no story to follow: the cities' ore buyers, couriers and local pilots are how you make your first drachmas and get about, a scanner finds ore and places, and an interactive tutorial - a small panel, never in the way, kept in your saves - pays you step by step toward your first ship and then teaches you to fly, dock and fight.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      200,
+      40,
+      600,
+      80
+     ],
+     "label": "PATCH 0019\nA sandbox galaxy",
+     "size": 18,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      210,
+      200
+     ],
+     "text": "A sandbox: start on foot",
+     "color": "cyan",
+     "size": 15,
+     "delay": 0.3
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      200
+     ],
+     "text": "Making a living",
+     "color": "green",
+     "size": 15,
+     "delay": 0.44999999999999996
+    },
+    {
+     "t": "badge",
+     "at": [
+      790,
+      200
+     ],
+     "text": "Hired rides",
+     "color": "purple",
+     "size": 15,
+     "delay": 0.6
+    },
+    {
+     "t": "badge",
+     "at": [
+      210,
+      290
+     ],
+     "text": "The scanner",
+     "color": "gold",
+     "size": 15,
+     "delay": 0.75
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      290
+     ],
+     "text": "The interactive tutorial",
+     "color": "red",
+     "size": 15,
+     "delay": 0.8999999999999999
+    },
+    {
+     "t": "badge",
+     "at": [
+      790,
+      290
+     ],
+     "text": "Your first ship",
+     "color": "blue",
+     "size": 15,
+     "delay": 1.05
+    },
+    {
+     "t": "text",
+     "at": [
+      500,
+      400
+     ],
+     "text": "... and 10 more steps",
+     "size": 15,
+     "color": "dim",
+     "align": "center"
+    }
+   ]
+  },
+  {
+   "patch": "0020",
+   "title": "Patch 0020 - Build your own",
+   "text": "You build now: a builder and 43 snapping pieces in four tiers and six empire styles, held up by what's under them, worn down by fire - and the towns are built from the same kit. The game gets its own typeface and a new flight HUD, a free mouse and HUD buttons, veins seen as holograms as you dig, maps that open on you, swimming and diving, mended rides, and the automaton you shaped yourself.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      45
+     ],
+     "text": "PATCH 0020 - BUILD YOUR OWN",
+     "size": 22,
+     "color": "gold",
+     "align": "center"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      100,
+      300,
+      110
+     ],
+     "label": "43 pieces,\n4 tiers, 6 styles",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "arrow",
+     "from": [
+      332,
+      155.0
+     ],
+     "to": [
+      348,
+      155.0
+     ],
+     "color": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      350,
+      100,
+      300,
+      110
+     ],
+     "label": "held up or\nthey fall",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "arrow",
+     "from": [
+      652,
+      155.0
+     ],
+     "to": [
+      668,
+      155.0
+     ],
+     "color": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      100,
+      300,
+      110
+     ],
+     "label": "drag runs, modes,\nfree building",
+     "size": 16,
+     "stroke": "green"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      290,
+      300,
+      110
+     ],
+     "label": "towns from\nthe kit",
+     "size": 16,
+     "stroke": "purple"
+    },
+    {
+     "t": "box",
+     "rect": [
+      350,
+      290,
+      300,
+      110
+     ],
+     "label": "Atrapos Sans,\na new flight HUD",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      290,
+      300,
+      110
+     ],
+     "label": "veins as holograms,\nswimming, maps",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      260,
+      470
+     ],
+     "text": "builder on 5",
+     "color": "green",
+     "size": 16
+    },
+    {
+     "t": "badge",
+     "at": [
+      740,
+      470
+     ],
+     "text": "200 files",
+     "color": "gold",
+     "size": 16
+    }
+   ]
+  },
+  {
+   "patch": "0021",
+   "title": "Patch 0021 - The web build starts",
+   "text": "The browser version mended: a title that answers at once, a loading screen with its bar while the world builds, terrain that no longer runs the web renderer out of its instance slots, and blue skies again.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      45
+     ],
+     "text": "PATCH 0021 - THE WEB BUILD STARTS",
+     "size": 22,
+     "color": "gold",
+     "align": "center"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      100,
+      300,
+      110
+     ],
+     "label": "title: 60 FPS\nat once",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "arrow",
+     "from": [
+      332,
+      155.0
+     ],
+     "to": [
+      348,
+      155.0
+     ],
+     "color": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      350,
+      100,
+      300,
+      110
+     ],
+     "label": "shaders compile\nunder the loading",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "arrow",
+     "from": [
+      652,
+      155.0
+     ],
+     "to": [
+      668,
+      155.0
+     ],
+     "color": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      100,
+      300,
+      110
+     ],
+     "label": "a loading screen\nin the browser",
+     "size": 16,
+     "stroke": "green"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      290,
+      300,
+      110
+     ],
+     "label": "terrain: no instance\nslots on the web",
+     "size": 16,
+     "stroke": "purple"
+    },
+    {
+     "t": "box",
+     "rect": [
+      350,
+      290,
+      300,
+      110
+     ],
+     "label": "depth read in\nOpenGL's range",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      290,
+      300,
+      110
+     ],
+     "label": "a blue sky\nagain",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      260,
+      470
+     ],
+     "text": "0 errors",
+     "color": "green",
+     "size": 16
+    },
+    {
+     "t": "badge",
+     "at": [
+      740,
+      470
+     ],
+     "text": "web",
+     "color": "gold",
+     "size": 16
+    }
+   ]
+  },
+  {
+   "patch": "0022",
+   "title": "Patch 0022 - Loading in the browser",
+   "text": "The browser build loads reliably: eight worker threads instead of four, and a loading screen that waits for the world.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      45
+     ],
+     "text": "PATCH 0022 - LOADING IN THE BROWSER",
+     "size": 22,
+     "color": "gold",
+     "align": "center"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      100,
+      300,
+      110
+     ],
+     "label": "4 worker threads:\nheld by long jobs",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "arrow",
+     "from": [
+      332,
+      155.0
+     ],
+     "to": [
+      348,
+      155.0
+     ],
+     "color": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      350,
+      100,
+      300,
+      110
+     ],
+     "label": "terrain queued\nup to 140 s",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "arrow",
+     "from": [
+      652,
+      155.0
+     ],
+     "to": [
+      668,
+      155.0
+     ],
+     "color": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      100,
+      300,
+      110
+     ],
+     "label": "8 threads now",
+     "size": 16,
+     "stroke": "green"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      290,
+      300,
+      110
+     ],
+     "label": "13-23 s to\nthe game",
+     "size": 16,
+     "stroke": "purple"
+    },
+    {
+     "t": "box",
+     "rect": [
+      350,
+      290,
+      300,
+      110
+     ],
+     "label": "loading screen\nwaits",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      290,
+      300,
+      110
+     ],
+     "label": "up to 4 min",
+     "size": 16,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      260,
+      470
+     ],
+     "text": "8 threads",
+     "color": "green",
+     "size": 16
+    },
+    {
+     "t": "badge",
+     "at": [
+      740,
+      470
+     ],
+     "text": "web",
+     "color": "gold",
+     "size": 16
+    }
+   ]
+  },
+  {
+   "patch": "0023",
+   "title": "Patch 0023 - Mods, meshes and the Live Editor",
+   "text": "Mods that change any file of the game and a Mod Editor to make them; a mesh editor, an animation editor and an effects editor in Talos; the Live Editor (F10) for anything in the running world, its edits kept for every thing of that kind. Also: Patch Notes on the title screen, a tooltip on every control (about 215 were missing), smooth turns and mended clips, the slung rifle, and the browser build in 6-7 s instead of up to 140.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      45
+     ],
+     "text": "PATCH 0023 - MODS, MESHES AND THE LIVE EDITOR",
+     "size": 22,
+     "color": "gold",
+     "align": "center"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      90,
+      300,
+      110
+     ],
+     "label": "mods: replace or\nmerge any file",
+     "size": 16,
+     "stroke": "green"
+    },
+    {
+     "t": "box",
+     "rect": [
+      350,
+      90,
+      300,
+      110
+     ],
+     "label": "the Mod Editor",
+     "size": 16,
+     "stroke": "green"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      90,
+      300,
+      110
+     ],
+     "label": "Patch Notes on\nthe title screen",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      225,
+      300,
+      110
+     ],
+     "label": "mesh editor:\n120 shapes, booleans,\nknife, loop cut",
+     "size": 16,
+     "stroke": "purple",
+     "pulse": true
+    },
+    {
+     "t": "box",
+     "rect": [
+      350,
+      225,
+      300,
+      110
+     ],
+     "label": "animation editor,\neffects editor",
+     "size": 16,
+     "stroke": "purple"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      225,
+      300,
+      110
+     ],
+     "label": "the Live Editor  F10:\nedit the running world",
+     "size": 16,
+     "stroke": "gold",
+     "pulse": true
+    },
+    {
+     "t": "box",
+     "rect": [
+      30,
+      360,
+      300,
+      110
+     ],
+     "label": "a tooltip on\nevery control",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "box",
+     "rect": [
+      350,
+      360,
+      300,
+      110
+     ],
+     "label": "smooth turns,\nthe slung rifle",
+     "size": 16,
+     "stroke": "cyan"
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      360,
+      300,
+      110
+     ],
+     "label": "the browser:\n6-7 s to play",
+     "size": 16,
+     "stroke": "green"
+    },
+    {
+     "t": "badge",
+     "at": [
+      260,
+      515
+     ],
+     "text": "14 steps",
+     "color": "gold",
+     "size": 16
+    },
+    {
+     "t": "badge",
+     "at": [
+      740,
+      515
+     ],
+     "text": "176 files",
+     "color": "cyan",
+     "size": 16
+    }
+   ]
+  },
+  {
+   "patch": "0024",
+   "title": "Patch 0024 - Curve modeling",
+   "text": "Patch 0024 brings curve modelling to the mesh editor: curves sketched on any surface become solids that stay tied to them, every step editable; a solid can be baked into one clean mesh of quads whose curves are its edges - drag any point and the faces follow, settling into a tidy grid when you let go - with smart dragging and guides, a wireframe view and a preview in the running game.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      45
+     ],
+     "text": "PATCH 0024 - CURVE MODELING",
+     "size": 22,
+     "color": "gold",
+     "align": "center"
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      260,
+      120
+     ],
+     "stroke": "gold",
+     "label": "sketch curves\non any surface",
+     "size": 18
+    },
+    {
+     "t": "arrow",
+     "from": [
+      310,
+      170
+     ],
+     "to": [
+      370,
+      170
+     ],
+     "color": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      380,
+      110,
+      260,
+      120
+     ],
+     "stroke": "cyan",
+     "label": "solids that\nfollow them",
+     "size": 18
+    },
+    {
+     "t": "arrow",
+     "from": [
+      650,
+      170
+     ],
+     "to": [
+      710,
+      170
+     ],
+     "color": "cyan"
+    },
+    {
+     "t": "box",
+     "rect": [
+      720,
+      110,
+      240,
+      120
+     ],
+     "stroke": "green",
+     "label": "bake: one mesh,\nits curves its edges",
+     "size": 18
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      280,
+      280,
+      100
+     ],
+     "stroke": "purple",
+     "label": "drag: axis from\nyour drag, guides",
+     "size": 16
+    },
+    {
+     "t": "box",
+     "rect": [
+      360,
+      280,
+      280,
+      100
+     ],
+     "stroke": "green",
+     "label": "let go: it settles\ninto quads",
+     "size": 16
+    },
+    {
+     "t": "box",
+     "rect": [
+      680,
+      280,
+      280,
+      100
+     ],
+     "stroke": "cyan",
+     "label": "wireframe,\npreview in game",
+     "size": 16
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      470
+     ],
+     "text": "a CAD-style way to model, in Talos",
+     "color": "gold",
+     "size": 18,
+     "pulse": true
+    }
+   ]
+  }
+ ]
+}

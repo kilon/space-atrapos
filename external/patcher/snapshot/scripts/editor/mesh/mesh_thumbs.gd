@@ -196,6 +196,8 @@ func clear_queue() -> void:
 func _disk(key: String, file: String) -> String:
 	var t := FileAccess.get_modified_time(file) if file != "" and FileAccess.file_exists(file) else 0
 	var sz := "" if _sz() == SIZE and _nf() == FRAMES else "%dx%d|" % [_sz(), _nf()]   # (a big one apart from the list's)
+	if has_meta("fill"):
+		sz += "fill%s|" % str(get_meta("fill"))   # (framed closer: apart from the others)
 	return DIR + (sz + "%d|%s|%d" % [VERSION, key, t]).md5_text() + ".png"
 
 
@@ -231,6 +233,8 @@ func _process(_dt: float) -> void:
 		_model = n
 		_pivot.rotation = Vector3.ZERO
 		_pivot.add_child(_model)
+		_at = _model.position
+		_t_model = Time.get_ticks_msec()
 		_aim()
 		_strip = Image.create_empty(_sz() * _nf(), _sz(), false, Image.FORMAT_RGBA8)
 		_frame = 0
@@ -245,6 +249,11 @@ func _process(_dt: float) -> void:
 		return
 	var img: Image = _dl_img if _dl_img != null else _vp.get_texture().get_image()
 	_dl_img = null
+	if _frame == 0 and (img == null or img.is_empty() or img.is_invisible()) and Time.get_ticks_msec() - _t_model < SETTLE_MS:
+		_model.position = _at   # (nothing drawn yet: a model that finishes itself a moment later - its mesh from a
+		_aim()                  # worker, its shader compiling - waited for, framed again)
+		_shoot()
+		return
 	if img and not img.is_empty():
 		img.convert(Image.FORMAT_RGBA8)
 		_strip.blit_rect(img, Rect2i(0, 0, _sz(), _sz()), Vector2i(_frame * _sz(), 0))
@@ -268,6 +277,10 @@ func _process(_dt: float) -> void:
 
 var _pending_dl := false
 var _dl_img: Image = null
+
+var _at := Vector3.ZERO      # the model's own place (framed from there each time)
+var _t_model := 0           # when it was put on the turntable
+const SETTLE_MS := 4000     # how long a model drawing nothing yet is waited for before it's pictured as it is
 
 
 ## The drawn frame fetched from the GPU without waiting for it (the GPU hands it over a frame or two
@@ -305,14 +318,32 @@ func _shoot() -> void:
 	_wait = 2
 
 
+## `vi`'s box in its own space - a MultiMesh's from its mesh and its instances (its own box is empty until the
+## renderer has seen it: a plant drawn as the planet draws it).
+static func _box_of(vi: GeometryInstance3D) -> AABB:
+	var mmi := vi as MultiMeshInstance3D
+	if mmi == null or mmi.multimesh == null or mmi.multimesh.mesh == null or vi.get_aabb().size != Vector3.ZERO:
+		return vi.get_aabb()
+	var mm := mmi.multimesh
+	var mb := mm.mesh.get_aabb()
+	var out := AABB()
+	for i in mini(mm.instance_count, 256):
+		var ib := mm.get_instance_transform(i) * mb
+		out = ib if i == 0 else out.merge(ib)
+	return out
+
+
 ## The camera framing the thing (centred on the turntable's axis): from the front,
 ## a little above, far enough for it to stay in view all the way round.
 func _aim() -> void:
 	var box := AABB()
 	var first := true
-	for v in _model.find_children("*", "VisualInstance3D", true, false) + ([_model] if _model is VisualInstance3D else []):
-		var vi := v as VisualInstance3D
-		var b: AABB = vi.global_transform * vi.get_aabb() if vi.is_inside_tree() else vi.get_aabb()
+	for v in _model.find_children("*", "GeometryInstance3D", true, false) + ([_model] if _model is GeometryInstance3D else []):
+		var vi := v as GeometryInstance3D   # (what's drawn: not a light's reach - a town's lamps framed, not their glow)
+		var own := _box_of(vi)
+		if vi.layers == 0 or not vi.visible or own.size == Vector3.ZERO:
+			continue   # (not drawn, or nothing yet)
+		var b: AABB = vi.global_transform * own if vi.is_inside_tree() else own
 		box = b if first else box.merge(b)
 		first = false
 	if first:
@@ -322,7 +353,7 @@ func _aim() -> void:
 	var r := maxf(Vector2(box.size.x, box.size.z).length() * 0.5, box.size.y * 0.5)
 	r = maxf(Vector3(r, box.size.y * 0.5, r).length() * 0.8, 0.05)
 	var dir := Vector3(0.0, 0.32, 1.0).normalized()
-	var dist := r / sin(deg_to_rad(_cam.fov * 0.5)) * 1.02
+	var dist := r / sin(deg_to_rad(_cam.fov * 0.5)) * 1.02 / float(get_meta("fill", 1.0))   # (meta "fill": framed closer - Morpheas's generated assets)
 	var look := Vector3(0, c.y, 0)
 	_cam.look_at_from_position(look + dir * dist, look, Vector3.UP)
 	_cam.near = maxf(dist * 0.01, 0.001)

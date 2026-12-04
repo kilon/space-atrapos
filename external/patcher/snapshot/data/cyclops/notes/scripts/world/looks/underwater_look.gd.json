@@ -6,23 +6,23 @@
  },
  "blocks": {
   "const PLANTS": {
-   "hash": "639cd0537cd3",
-   "role": "The shaders the meshes are drawn with (swaying plants, swimming animals, rocks) and the scatter's two distances: `CELL`, the size of a scatter cube, and `RANGE`, how far round the eye the floor is filled.",
-   "change": "CosmosUnderwater reads `CELL` and `RANGE` from here. A bigger `RANGE` fills further but costs instances; the murk hides the edge, so raise the fog with it."
+   "hash": "d80e72cae4a6",
+   "role": "The shaders the meshes are drawn with (swaying plants, swimming animals, rocks), the scatter's two distances - `CELL`, the size of a scatter cube, and `RANGE`, how far round the eye the floor is filled - and its properties for Morpheas: `PROPS`, the whole sea's colours, and `PARTS`, each kind of life a part with its own form and colour properties (the fish's fifth field names its three instances, \"fish#shoal\" and two reef fish).",
+   "change": "CosmosUnderwater reads `CELL` and `RANGE` from here. A property row is [key, default, min, max, description] (a type: [key, index, [names], description]); its default must leave the kind exactly as the game makes it, and the maker that reads the key must use the same default. Keys are unique across the asset - each kind's begin with its id."
   },
   "func build": {
-   "hash": "1a6696546932",
-   "role": "Morpheas's entry point: makes a sea's life from a seed and a stand-in planet.",
-   "how": "Passes `params[\"shape\"]` and the seed on to `design_of`.",
-   "why": "Every look file has one `build(seed, params)` so Morpheas can call any of them the same way.",
+   "hash": "2bd32b6419e6",
+   "role": "Morpheas's entry point: makes a sea's life from a seed, a stand-in planet and the properties' values.",
+   "how": "Passes `params[\"shape\"]`, the seed and `params[\"props\"]` (AssetProps.values - none in the game) on to `design_of`.",
+   "why": "Every look file has one `build(seed, params)` so Morpheas can call any of them the same way; the properties travel with the build, never through shared state.",
    "change": "Leave it a one-liner; change `design_of` instead."
   },
   "func design_of": {
-   "hash": "2c48e869e917",
-   "role": "Designs a whole sea world's life: seven plant kinds with their scatter rules, three fish, a ray, an eel, a jellyfish, the boulders' density and tone.",
-   "how": "Seeds one RNG from the world's seed, takes leaf and sand colours from the planet's look, builds each mesh's arrays and packs them into a dictionary with the numbers CosmosUnderwater scatters by.",
-   "why": "Runs on a worker when you reach a sea world, so building dozens of meshes never stalls a frame; the dictionary is everything the scene needs.",
-   "change": "The `_kind` columns are listed in the comment above them. Keep fish at three (CosmosUnderwater indexes meshes as plants, then fish, then ray, eel, jelly)."
+   "hash": "b43d4ff44af9",
+   "role": "Designs a whole sea world's life: seven plant kinds with their scatter rules, three fish, a ray, an eel, a jellyfish, the boulders' density and tone - shaped by the properties `P` when Morpheas gives them.",
+   "how": "Seeds one RNG from the world's seed, takes leaf and sand colours from the planet's look, builds each kind's arrays through `_made` (its maker with `P`) and `_tint` (its colours), and packs them into a dictionary with the numbers CosmosUnderwater scatters by.",
+   "why": "Runs on a worker when you reach a sea world, so building dozens of meshes never stalls a frame. `_made` keeps the RNG's order: moving one kind's properties never reshuffles the others.",
+   "change": "The `_kind` columns are listed in the comment above them. Keep fish at three (CosmosUnderwater indexes meshes as plants, then fish, then ray, eel, jelly). A new kind: its maker takes `P`, its call goes through `_made` and `_tint`, its part goes in `PARTS`."
   },
   "func _kind": {
    "hash": "05c4cada3af7",
@@ -44,11 +44,11 @@
    "change": "Cleared only by restarting (or live reload); `rock_mesh` builds it on first use."
   },
   "func rock_mesh": {
-   "hash": "c75a8724d0d1",
-   "role": "Gives the sea floor's boulder: a lumpy, slightly squashed ball.",
-   "how": "Takes a low-poly sphere, pushes each vertex out by 3D noise, flattens it a little and recomputes normals; caches it in `_rock`.",
-   "why": "Hundreds of boulders are drawn at once in the murk, so it has fewer faces than land rocks and is built only once.",
-   "change": "Raise `radial_segments`/`rings` for smoother rocks (costs triangles per boulder); the noise strength 0.35 sets how lumpy."
+   "hash": "64d612e137f1",
+   "role": "Gives the sea floor's boulder as the game draws it: a lumpy, slightly squashed ball.",
+   "how": "`_rock_made` with no properties, cached in `_rock`.",
+   "why": "Hundreds of boulders are drawn at once in the murk, so it's built only once.",
+   "change": "Its shape is `_rock_made`'s."
   },
   "func life_material": {
    "hash": "ac079bbfa9fe",
@@ -58,11 +58,11 @@
    "change": "A new kind of animal needs a new `kind` branch in underwater_life.gdshader as well as here."
   },
   "class Kit": {
-   "hash": "a7970d117cda",
+   "hash": "71c5c9254c59",
    "role": "The small mesh builder every sea thing is made with.",
-   "how": "Wraps a SurfaceTool, writing every vertex with its colour, UV.x = `flex`, UV.y = height up the thing and UV2.x = its height `h`; offers triangle, quad, tube, ribbon and lump.",
+   "how": "Wraps a SurfaceTool, writing every vertex with its colour, UV.x = `flex`, UV.y = height up the thing and UV2.x = its height `h`; offers triangle, quad, tube, ribbon and lump. Split (Morpheas's), it also keeps which piece each triangle belongs to (`part`).",
    "why": "Both shaders read exactly these channels to sway plants and move animals; one builder keeps every mesh in that format.",
-   "change": "Set `flex` before adding parts that should sway (1) or stay stiff (0). If you change the channels, change both shaders too."
+   "change": "Set `flex` before adding parts that should sway (1) or stay stiff (0). If you change the channels, change both shaders too. Call `part` before each separate object of a thing so Morpheas can pick it."
   },
   "Kit.func _init": {
    "hash": "4981ade04277",
@@ -72,9 +72,9 @@
    "change": "Pass the thing's real height, or the sway bends the wrong part."
   },
   "Kit.func v": {
-   "hash": "a29e0ba0eef5",
+   "hash": "80b3237629b4",
    "role": "Adds one vertex in the shared format.",
-   "how": "Sets colour, UV (flex, height fraction) and UV2 (height), then the position.",
+   "how": "Sets colour, UV (flex, height fraction) and UV2 (height), then the position; split, it notes the current piece once every third vertex (a triangle).",
    "why": "This is the one place the vertex format is defined.",
    "change": "Change the format here and in both shaders together."
   },
@@ -107,109 +107,200 @@
    "change": "`pts` and `w` must have the same length."
   },
   "Kit.func lump": {
-   "hash": "beba8a489043",
+   "hash": "3568e394c800",
    "role": "Adds a bumpy ball (or half ball): holdfasts, brain corals, urchins' bodies, eyes.",
-   "how": "Walks a sphere grid with a gentle sine bump, darkens it towards its foot and, with `grooves`, adds a brain coral's ridges in the colours.",
+   "how": "Walks a sphere grid with a gentle sine bump (x `bumpy`), darkens it towards its foot and, with `grooves`, adds a brain coral's ridges in the colours.",
    "why": "One function gives many rounded shapes, with shading baked into the colours rather than textures.",
-   "change": "`seg` sets the detail; `half` stops at the equator for things sitting on the floor."
+   "change": "`seg` sets the detail; `half` stops at the equator for things sitting on the floor; `bumpy` scales its lumps."
   },
   "Kit.func done": {
-   "hash": "e238dffb5a59",
-   "role": "Finishes the mesh and returns its arrays.",
-   "how": "Optionally indexes (shares vertices, for smooth shading), generates normals and commits to arrays.",
-   "why": "Arrays, not a Mesh, so the work stays on the worker and the main thread only wraps them.",
+   "hash": "04c7954d8f7f",
+   "role": "Finishes the mesh and returns its arrays - split, with its pieces after them.",
+   "how": "Optionally indexes (shares vertices, for smooth shading), generates normals and commits to arrays; split, appends {names, joints, tris} past the arrays' end for `pieces_of`.",
+   "why": "Arrays, not a Mesh, so the work stays on the worker and the main thread only wraps them. The pieces ride along with the arrays through `_made` and `_tint` untouched.",
    "change": "Pass `smooth` for organic shapes; leave it off where faceting is wanted."
   },
   "func _kelp": {
-   "hash": "44b50090a2bf",
+   "hash": "534b05ae3190",
    "role": "Makes a kelp plant: a few tall stipes with drooping blades all the way up.",
-   "how": "A holdfast lump, then 2-3 wavy stems of tubes; blades are ribbons spaced by the golden angle, sagging and wrinkled.",
+   "how": "A holdfast lump, then 2-3 wavy stems of tubes (or `kelp_stipes`); blades are ribbons spaced by the golden angle, sagging and wrinkled - height, spacing, blade size, droop, rise, lean, wave and girth all its properties. Split, each stipe with its blades is a piece (\"frond0\"...) on the holdfast.",
    "why": "Kelp forests are the tallest thing in the sea; fully supple (`flex` 1) so the whole plant sways in the current.",
    "change": "`tall` comes from `design_of` (9 m); CosmosUnderwater shrinks plants that would break the surface."
   },
   "func _seagrass": {
-   "hash": "83f1c373cdf6",
+   "hash": "91544187c8de",
    "role": "Makes a tuft of sea grass.",
-   "how": "9-15 curving ribbon blades of random height and lean, all supple.",
+   "how": "9-15 curving ribbon blades (or `seagrass_blades`) of random height and lean, their widths spread over `seagrass_segments` joints, curled sideways by `seagrass_curl`.",
    "why": "Meadows of it cover the shallows; it's cheap, so it's scattered thickly.",
-   "change": "Also called by CosmosUnderwater (its own wrapper). Blade count and widths set its density and look."
+   "change": "Also called by CosmosUnderwater (its own wrapper, no properties). Blade count and widths set its density and look."
   },
   "func _coral_branch": {
-   "hash": "f3e1ff140b36",
+   "hash": "4243bb60ec0a",
    "role": "Makes a staghorn coral: stems forking up and out, pale tips.",
-   "how": "Three main stems from `_branch`, two forks deep, on a small base lump.",
+   "how": "`coral_branch_stems` main stems from `_branch`, `coral_branch_depth` forks deep, on a small base lump. Split, each branch is a piece of its own (\"branch0\", its forks \"branch0_1\"...), the base crust the coral itself.",
    "why": "Stiff stone (`flex` 0), so it doesn't sway.",
-   "change": "Raise the depth passed to `_branch` for bushier coral - each level doubles the tubes."
+   "change": "Each level of depth multiplies the tubes by the forks; keep both low."
   },
   "func _branch": {
-   "hash": "f2f9485673d6",
+   "hash": "c969c23f69f7",
    "role": "Grows one forking branch of a staghorn coral.",
-   "how": "A tube, then two shorter, thinner branches turned randomly and lifted; at depth 0 a blunt lighter tip.",
+   "how": "A tube, then `coral_branch_forks` shorter, thinner branches turned randomly (by the fork angle) and lifted (by the rise); at depth 0 a blunt lighter tip. Each call is its own piece (`name`), on the branch it forks from (`parent`).",
    "why": "Recursion gives a natural branching shape from a few numbers.",
-   "change": "Triangles grow as 2^depth; keep depth low."
+   "change": "Triangles grow as forks^depth; keep depth low."
   },
   "func _coral_dome": {
-   "hash": "af979a39e050",
+   "hash": "d0eb8ea1c05c",
    "role": "Makes boulder corals: a squat grooved head with a few smaller ones beside it.",
-   "how": "Half-lumps with `grooves` for the brain-coral ridges, slightly shifted in hue.",
+   "how": "Lumps with `grooves` for the brain-coral ridges, slightly shifted in hue - half lumps (domes) or whole (balls); sizes, spacing, grooves and bumps its properties. Split, each smaller head is a piece (\"head0\"...) beside the big one.",
    "why": "Gives reefs solid mass; its `solid` value in `design_of` makes it a bump the walker meets.",
    "change": "Lump sizes set the footprint; keep the collision `solid` in step if you make it much bigger."
   },
   "func _coral_fan": {
-   "hash": "3f12725057e8",
+   "hash": "839aa64918e4",
    "role": "Makes a sea fan: a flat lace of thin branches.",
-   "how": "Calls `_fan` five levels deep in one plane, with a little suppleness (`flex` 0.3).",
+   "how": "Calls `_fan` `coral_fan_depth` levels deep (five), its trunk `coral_fan_stem` x the branches' length, with a little suppleness (`flex` 0.3).",
    "why": "The flat plane reads as a fan from the side and costs few triangles.",
-   "change": "Depth 5 gives 63 tubes; lower it for a sparser fan."
+   "change": "Depth 5 gives 63 tubes; each level doubles them."
   },
   "func _fan": {
-   "hash": "b4bf1a131775",
+   "hash": "6b9df7080aae",
    "role": "Grows one branch of a sea fan and its two children.",
-   "how": "A thin tube, then two branches turned left and right in the fan's plane, nudged upward.",
-   "why": "Rotating only about one axis keeps the whole fan flat.",
+   "how": "A thin tube, then two branches turned left and right in the fan's plane, nudged upward and - with `coral_fan_curve` - forward, more the further out; the trunk's children take `len0`, the length an untouched trunk would give.",
+   "why": "Rotating only about one axis keeps the fan flat unless it's cupped on purpose.",
    "change": "Change the turn range (0.3-0.75) to make the lace wider or narrower."
   },
   "func _sponge": {
-   "hash": "d045f448d4f9",
+   "hash": "7dae8670154a",
    "role": "Makes a cluster of barrel and tube sponges.",
-   "how": "3-5 open tubes that bulge in the middle and flare at the lip; the shader darkens back faces, so their insides read as hollow.",
+   "how": "3-5 open tubes (or `sponge_tubes`) that bulge in the middle and flare at the lip, each part of it a property; the shader darkens back faces, so their insides read as hollow. Split, every tube after the first is a piece (\"tube1\"...) on it.",
    "why": "Open tubes are cheap and look right only because the inside is shaded darker.",
    "change": "Keep the tubes open-ended, or the hollow look is lost."
   },
   "func _urchin": {
-   "hash": "4ac4dcb01810",
+   "hash": "2473b9c936a6",
    "role": "Makes a sea urchin: a dark ball of spines.",
-   "how": "A small lump, then 18 spines spread by the golden angle, skipping the underside.",
+   "how": "A small lump, then `urchin_spines` spines spread by the golden angle (turned by the whorl), down to `urchin_cover`, skipping the underside. Split, its spines are one piece (\"spines\") on its shell.",
    "why": "Small detail in the shallows; skipping hidden spines saves triangles.",
    "change": "Spine count is the main cost; the colour comes from `design_of`."
   },
   "func _fish": {
-   "hash": "b6ff2c368ef5",
+   "hash": "baf182c1db54",
    "role": "Makes a fish one metre long (scaled per kind): body, forked tail, fins, eyes.",
-   "how": "Lofts rings along z (nose at -z) with a dark back, pale belly and optional stripe; the body is `flex` 1, the fins 0, which the life shader uses for silver and the swim wave.",
+   "how": "Lofts rings along z (nose at -z) with a dark back, pale belly and optional stripe; the body is `flex` 1, the fins 0, which the life shader uses for silver and the swim wave. Depth, girth, sides, fins and eyes are its properties; `fish_length` stretches it along z (`_stretched`). Split, its tail, dorsal and belly fins, side fins and eyes are pieces on its body.",
    "why": "The three fish kinds of a world share this shape with different depths, colours and stripes.",
-   "change": "Keep the nose at -z and length 1: the shader and CosmosUnderwater's steering assume it. Also wrapped by CosmosUnderwater."
+   "change": "Keep the nose at -z and length 1 at the defaults: the shader and CosmosUnderwater's steering assume it. Also wrapped by CosmosUnderwater (no properties)."
   },
   "func _ray": {
-   "hash": "a2e9ded4cd36",
+   "hash": "00e71a98d5db",
    "role": "Makes a ray: a broad swept diamond of wings, a pale belly, spots, a thin tail.",
-   "how": "Two grids (top and bottom) over span -1..1 thinning to the wing tips, a tube for the tail, lumps for eyes.",
-   "why": "Span -1..1 lets the shader flap the wings by their x.",
-   "change": "Keep the span in -1..1, or change the ray's branch in underwater_life.gdshader."
+   "how": "Two grids (top and bottom) over span -1..1 (x `ray_span`) thinning to the wing tips, a tube for the tail from the body's back edge, lumps for eyes; chord, sweep, thickness, tips, tail, spots and the fins by its mouth are its properties. Split, its tail, eyes and mouth fins are pieces on its body.",
+   "why": "Span -1..1 at the default lets the shader flap the wings by their x.",
+   "change": "Keep the span in -1..1 at the default, or change the ray's branch in underwater_life.gdshader."
   },
   "func _eel": {
-   "hash": "975afc47ffc1",
+   "hash": "fe2621c44fe4",
    "role": "Makes an eel (big ones serve as sea serpents): a long mottled body with a back fin.",
-   "how": "28 rings along a metre, thick behind the head and thinning to the tail, with random dark mottling and a short ribbon fin.",
+   "how": "`eel_segments` rings along a metre, thick behind the head and thinning to the tail, with random dark mottling (`eel_spots`) and a short ribbon fin riding its back; girth, flatness, swell, taper and fin are its properties. Split, its back fin and eyes are pieces on its body.",
    "why": "Many rings give the shader enough points to bend the body into a smooth swimming wave.",
-   "change": "Fewer rings make the wave look jointed; size is set by `design_of`."
+   "change": "Fewer rings make the wave look jointed; size is set by `design_of` (x `eel_length`)."
   },
   "func _jelly": {
-   "hash": "f8737d01e95d",
+   "hash": "90257eca5d69",
    "role": "Makes a jellyfish: a domed bell, trailing tentacles and frilled arms.",
-   "how": "A dome of rings (`flex` 0), then ten thin and four wide wavy ribbons hanging down (`flex` 1); the glow comes from the shader.",
+   "how": "A dome of rings (`flex` 0), its width, height, rim scallops and flare its properties, then `jelly_tentacles` thin and `jelly_arms` wide wavy ribbons hanging down (`flex` 1); the glow comes from the shader. Split, each tentacle and arm is a piece on its bell.",
    "why": "UV.x separates bell from tentacles so the shader pulses one and trails the other.",
    "change": "It is the one mesh finished without `smooth` (faces shaded flat). Tentacle lengths (1.6-2.8) set how far it trails."
+  },
+  "func _f": {
+   "role": "Reads a number property from `P`, its default when it isn't there.",
+   "how": "`P.get` cast to a float.",
+   "why": "The game passes no properties: every maker reads its knobs through this with the same default as its `PARTS` row.",
+   "change": "Keep the default in the call equal to the row's.",
+   "hash": "c10b8d6b79b7"
+  },
+  "func _i": {
+   "role": "Reads a whole-number (or type) property from `P`, its default when it isn't there.",
+   "how": "`P.get` cast to an int.",
+   "why": "Counts and types must stay whole.",
+   "change": "Keep the default in the call equal to the row's.",
+   "hash": "9e60e0d19d3f"
+  },
+  "func _moved": {
+   "role": "Says whether any of one part's own properties is away from its default.",
+   "how": "Walks that part's rows in `PARTS` and compares `P`'s value with each default.",
+   "why": "`_made` and `rock_arrays` take the game's own path when nothing of the kind is moved.",
+   "change": "Nothing to tune; it follows `PARTS`.",
+   "hash": "685cc00aea40"
+  },
+  "func _made": {
+   "role": "Builds one kind's mesh with its maker, keeping the shared RNG's order whatever its properties do.",
+   "how": "Nothing moved: the maker on the shared RNG, as ever. Something moved: the maker on a copy of the RNG (same seed and state), then the maker once more with no properties on the shared one, its result thrown away, so the RNG ends where the game's would.",
+   "why": "A count property (more stipes, more spines) draws more numbers; without this every kind after it would change too.",
+   "change": "Makers must draw only from the RNG they're handed.",
+   "hash": "340c675da059"
+  },
+  "func _recolour": {
+   "role": "Recolours one vertex colour by a kind's colour properties and the whole sea's.",
+   "how": "Turns its hue and scales saturation and value, lightens or darkens it by `t` (its height up the kind), darkens its foot, blotches it by a smooth pattern of its position, then warms or cools it and draws it towards the murk.",
+   "why": "Colour lives in the vertex colours, so one pass over the arrays changes it without new materials.",
+   "change": "The strengths (0.6, 0.7, 0.35) set how far each property can go at its end.",
+   "hash": "9a145ac0331b"
+  },
+  "func _tint": {
+   "role": "Recolours a kind's mesh arrays by its colour properties and the sea's.",
+   "how": "Returns the arrays untouched when every one is at its default; else a copy with each colour through `_recolour`, `t` its height between the mesh's lowest and highest point.",
+   "why": "Untouched at the defaults, so the game's meshes are exactly as before.",
+   "change": "A new colour property: add its key and default to the list here and its effect in `_recolour`.",
+   "hash": "b79b5e783e9e"
+  },
+  "func _rock_tone": {
+   "role": "The boulders' stone colour as the boulder's colour properties and the sea's have it.",
+   "how": "Draws it towards moss green by `rock_moss`, then through `_recolour` at mid height.",
+   "why": "The boulder's colour is its shader's `tone`, not vertex colours.",
+   "change": "Its moss colour is the green here.",
+   "hash": "a6c4e81f9438"
+  },
+  "func rock_arrays": {
+   "role": "The boulder's mesh arrays as the boulder's properties have it (Morpheas's).",
+   "how": "At the defaults `rock_mesh`'s own; else a new one from `_rock_made`.",
+   "why": "The cached mesh is the game's: a moved boulder must never replace it.",
+   "change": "Nothing to tune here.",
+   "hash": "673b9355083d"
+  },
+  "func _rock_made": {
+   "role": "Makes a boulder: a low-poly sphere pushed out by noise, squashed, shaped by the boulder's properties.",
+   "how": "A sphere of `rock_segments` x `rock_rings`, each vertex pushed out by 3D noise (its seed, grain, layers, strength the properties'), scaled, its top pinched, sunk; normals recomputed.",
+   "why": "Few faces, many boulders: detail comes from the noise, not the triangle count.",
+   "change": "Raise `radial_segments`/`rings` for smoother rocks (costs triangles per boulder); the noise strength 0.35 sets how lumpy.",
+   "hash": "ce80c3e5f9c0"
+  },
+  "func _sc": {
+   "role": "Moves a point away from an anchor by a factor (a fin grown or shrunk about its root).",
+   "how": "The point itself at 1, else anchor + (point - anchor) x k.",
+   "why": "Returning the point untouched at 1 keeps the defaults exact to the last bit.",
+   "change": "Nothing to tune.",
+   "hash": "3a09434836ff"
+  },
+  "func _stretched": {
+   "role": "Stretches mesh arrays along z (a fish longer or shorter).",
+   "how": "Scales each vertex's z by k and its normal's z by 1/k, renormalised; untouched at 1. Split arrays' joints are stretched with it.",
+   "why": "One pass after the build instead of every z in the maker.",
+   "change": "Nothing to tune.",
+   "hash": "5a39f667d57f"
+  },
+  "Kit.func part": {
+   "role": "Says that what's made next is a separate piece of the thing - a fin, an eye, a tentacle, a branch - and where it sits on its parent piece.",
+   "how": "Only when split: finds or adds the piece by name with its joint [parent, at, dir, up] and makes it the current one.",
+   "why": "The game never splits, so this costs it nothing; Morpheas gets each object of a creature as a part of its own.",
+   "change": "Name pieces by what they are (\"eye_l\", \"tentacle3\"); \"\" is the thing itself. `at` must lie on the piece, where it meets its parent.",
+   "hash": "c8b00099523c"
+  },
+  "func pieces_of": {
+   "role": "Cuts a split kind's arrays into its pieces for Morpheas: [name, arrays, joint] each.",
+   "how": "Gives each triangle to its piece (by its index, or by vertex order when unindexed) and copies the vertices it uses into the piece's own arrays - every per-vertex array by its stride.",
+   "why": "The points stay where they were, so the asset cut into parts prints the same shape as the game's (no vertex is shared between two pieces).",
+   "change": "Not split (the game, a boulder): one piece, the arrays as they are.",
+   "hash": "b43bb2d67e36"
   }
  }
 }

@@ -16,9 +16,9 @@
    "change": "Order must match `LOOKS` entries and building.gdshader's arrays; slots 12-13 (lamp flame, lamp metal) are added in `material`. Add a slot at the end, everywhere at once."
   },
   "const LOOKS": {
-   "hash": "4a7ac7e71193",
-   "role": "Each empire's palette (and the dungeon's and cave's): twelve colours in slot order, then the column taper (> 1 wider at the top, the Aegean way); also each slot's roughness (`ROUGH`), the fresco band pattern (`BANDS`) and town names.",
-   "change": "Retint an empire by editing its row - every town and BuildKit piece follows, since colours are shader parameters. Keep 13 entries a row. Names are picked by seed, so editing a list renames existing towns."
+   "hash": "99152f8fc702",
+   "role": "Each empire's palette (and the dungeon's and cave's): twelve colours in slot order, then the column taper (> 1 wider at the top, the Aegean way); also each slot's roughness (`ROUGH`), the fresco band pattern (`BANDS`) and town names. Then the town's properties (PROPS: LAYOUT and TownLamps' placing rows) and parts (PARTS: the ground - square, landing field, streets -, houses, gardens, the shrine, the storehouse, and TownLamps' posts, braziers, flames and wall lamps).",
+   "change": "Retint an empire by editing its row - every town and BuildKit piece follows, since colours are shader parameters. Keep 13 entries a row. Names are picked by seed, so editing a list renames existing towns. A new property: a row with a default that leaves the town as it is; read with the builder's `pv` (the town's) or `pk` (a building's, prefixed)."
   },
   "var site": {
    "hash": "7587159421eb",
@@ -193,11 +193,11 @@
    "change": "Expensive (a full build) - call on a worker, as the map does."
   },
   "class Builder": {
-   "hash": "b7453301bb1d",
+   "hash": "68497297e1d8",
    "role": "The town's mesh and solid maker: boxes, columns, lathes, roofs, whole buildings, also used by BuildKit and the dungeons.",
-   "how": "Collects vertices, normals, colours (slot, variation, base height) and indices, plus solids, walk spots, taken ground and doors.",
+   "how": "Collects vertices, normals, colours (slot, variation, base height) and indices, plus solids, walk spots, taken ground and doors. For Morpheas it carries the properties' values (`props`), whether parts are kept apart (`split`, `use`, `parts`), the joints, each kind's count, the building being built's prefix (`_bp`) and its jars' size. Split, it also tracks the building being built (`_bid`, whether its first block is the building itself), the block being built (`_blk`) and a kit piece's own part (`root`).",
    "why": "One builder means towns, your buildings and dungeons share the building shader and collision.",
-   "change": "Every piece must write colour as (slot/255, random, height) - the shader depends on it."
+   "change": "Every piece must write colour as (slot/255, random, height) - the shader depends on it. The game leaves props empty and split off: every default, one mesh."
   },
   "Builder.func mesh": {
    "hash": "add9877a96d7",
@@ -305,11 +305,11 @@
    "change": "Change the curve in the point loop."
   },
   "Builder.func block": {
-   "hash": "934d5b2e7726",
+   "hash": "8b8a86faf210",
    "role": "Builds a walk-in building from BuildKit's pieces: floors, walls with a doorway and windows, inner rooms, stairs, roof, parapet, crown and furniture. Returns its roof height.",
-   "how": "Snaps the footprint to whole kit cells against the door's side, lays slabs (leaving the stairwell open), emits wall/doorway/window/arch pieces and stairs through BuildKit, adds corner posts, then the parapet, beam ends, furniture and crown.",
+   "how": "Snaps the footprint to whole kit cells against the door's side, lays slabs (leaving the stairwell open), emits wall/doorway/window/arch pieces and stairs through BuildKit, adds corner posts, then the parapet, beam ends, furniture and crown. Its building's properties (`pk`: windows, door shift, parapet, roof paint, furnishing) shape it; the kit's pieces get the building's window, door, cornice, base and wall-paint values in place of the town's, so its walls - inside and out - change together. Empty: the furniture is built and taken out again, so the dice fall the same. Split, the block is the building's part (or a room of it): its upper floors, its roof (the parapet and crown on it), its stairs, each window, door and arch, each side's plain walls a storey, its partitions, its corner posts and each piece of furniture are parts of their own on it; emptied, their parts go with them.",
    "why": "Town buildings are made of the same pieces you build with, so they can be entered and edited consistently.",
-   "change": "Door side 0 -x, 1 +x, 2 -z, 3 +z. Changing piece names or sizes means changing BuildKit too; the window chance is in the wall loop."
+   "change": "Door side 0 -x, 1 +x, 2 -z, 3 +z. Changing piece names or sizes means changing BuildKit too; the window chance is in the wall loop. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "Builder.func _beam_ends": {
    "hash": "b9eeee75d724",
@@ -326,9 +326,9 @@
    "change": "Not solid; `o` is how far it stands out."
   },
   "Builder.func _furnish": {
-   "hash": "ed0dd7fcd3d4",
+   "hash": "d9b62d393368",
    "role": "Puts furniture in a building by kind.",
-   "how": "Houses: hearth, bench, jar, a bed upstairs; wings: bench and jars; throne room: throne, benches, painted griffins; shrine: altar; logistics: the warehouse fit-out.",
+   "how": "Houses: hearth, bench, jar, a bed upstairs; wings: bench and jars; throne room: throne, benches, painted griffins; shrine: altar; logistics: the warehouse fit-out. Split, each piece (the hearth, a bench, each jar, the bed, the altar) is a part of its own on the block. The throne room's throne, its benches and frescoes, and the shrine's offering are parts of their own too.",
    "why": "Makes interiors worth walking into; solid furniture can be bumped.",
    "change": "Positions are offsets from the walls (`T`); keep them clear of the doorway cell."
   },
@@ -340,46 +340,46 @@
    "change": "Keep `rise` within what the walker can step (about 0.4 m)."
   },
   "Builder.func palace": {
-   "hash": "2003d08dd644",
+   "hash": "e0eeef063daa",
    "role": "Builds a city's palace: wings round a court, a colonnade, gateways, a grand staircase, an altar.",
-   "how": "Reserves its ground, paves the court, places west wings (throne room), east, north and south wings, columns and lintels, stairs to the south wing's roof, the altar and walk spots.",
+   "how": "Reserves its ground, paves the court, places west wings (throne room), east, north and south wings, columns and lintels, stairs to the south wing's roof, the altar and walk spots. Split, the court is the palace's part; each wing is a room on it (its pieces as a house's), and each colonnade column, the colonnade's beam, each gateway column, the gateway's lintel, the grand staircase, the altar and its horns are parts of their own.",
    "why": "The city's centrepiece and its HUD name.",
    "change": "Numbers are metres from the palace centre; `taken` keeps houses off it."
   },
   "Builder.func streets": {
-   "hash": "5607f2af0c7b",
+   "hash": "ea0a26b82c1e",
    "role": "Paves the streets and puts walk spots along them.",
-   "how": "Boxes for TownStreets' pieces, a spot every ~14 m.",
+   "how": "Boxes for TownStreets' pieces, a spot every ~14 m. Their width, height, depth, paint and kerbs are the ground's street properties; the kerbs keep the dice as they were. Split, each street is a part of its own on the ground.",
    "why": "People need spots to walk to; streets need to sit just over the square.",
-   "change": "Street layout itself is TownStreets'."
+   "change": "Street layout itself is TownStreets'. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "Builder.func blocks": {
-   "hash": "f42d430b2426",
+   "hash": "1bb8a9f65e31",
    "role": "Fills each street block with house lots, doors onto a street.",
-   "how": "Divides each block into lots about 15 m, skips taken ground, picks a door on a street side, and builds a house (86%) or a garden.",
+   "how": "Divides each block into lots about 15 m, skips taken ground, picks a door on a street side, and builds a house (86%) or a garden. The lot size, lane width and gardens' share are the layout properties; split, each house and garden starts a part of its own (`begin`) and a house is built with the \"house_\" properties.",
    "why": "Streets lined with houses whose doors face them.",
-   "change": "Lot size and the house chance are the knobs; changing them moves every house in every town."
+   "change": "Lot size and the house chance are the knobs; changing them moves every house in every town. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "Builder.func _house": {
-   "hash": "550acabc1bb3",
+   "hash": "b1e0adf8edb6",
    "role": "A house on a lot: 1-3 storeys, sometimes an upper room or roof pergola.",
-   "how": "Random size within the lot, front set to the door side, `block`, then an extra storey or pergola by chance.",
+   "how": "Random size within the lot, front set to the door side, `block`, then an extra storey or pergola by chance. Its width, depth, storeys, upper storey and pergola can be set by the house properties - the dice still thrown as before. Split, its pergola is a part of its own.",
    "why": "Variety along streets from one routine.",
-   "change": "Storey odds are in the `st` line."
+   "change": "Storey odds are in the `st` line. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "Builder.func _garden": {
-   "hash": "9eb2df8e5a0d",
+   "hash": "99df125876d7",
    "role": "A garden lot: a low wall and storage jars.",
-   "how": "A wall box and 2-5 jars.",
+   "how": "A wall box and 2-5 jars. Its walls (height, thickness, length, sides, gate, coping, paint), its jars (count, size, spread) and what's more (beds, trees, bench, well, path) are the garden properties; what's added keeps the dice as they were. Split, the front wall is the garden's part; each jar, other wall, bed, tree, the bench, the well and the path are parts of their own on it.",
    "why": "Breaks up rows of houses.",
-   "change": "Its wall is solid; keep jars inside the lot so they don't block the street."
+   "change": "Its wall is solid; keep jars inside the lot so they don't block the street. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "Builder.func _jar": {
-   "hash": "18d171c7e8ee",
+   "hash": "1b0cc4e2d516",
    "role": "A pithos, the big storage jar, with rope bands.",
-   "how": "A lathe profile in jar and trim slots; a solid.",
+   "how": "A lathe profile in jar and trim slots; a solid. Its height times the builder's jar size (`_jar_k`: the garden's or the storehouse's property).",
    "why": "Storehouses and houses are full of them.",
-   "change": "Profile points set the shape."
+   "change": "Profile points set the shape. Keep `_jar_k` 1 outside their making."
   },
   "Builder.func _sacred": {
    "hash": "748b957ed5b6",
@@ -396,23 +396,23 @@
    "change": "`k` scales it."
   },
   "Builder.func shrine": {
-   "hash": "82b198b6034f",
+   "hash": "8f9c9715c729",
    "role": "Builds the town's shrine, the empire's way.",
-   "how": "A temple with a peristyle and gable (Athens, Ionia), a tholos (Mycenae), a domed chapel (Cyclades), a shielded hall (Sparta), or the Minoan three rooms; then steps and a walk spot.",
+   "how": "A temple with a peristyle and gable (Athens, Ionia), a tholos (Mycenae), a domed chapel (Cyclades), a shielded hall (Sparta), or the Minoan three rooms; then steps and a walk spot. Built with the \"shrine_\" properties; the Minoan shrine's platform, middle room, side rooms, horns, columns, porch and steps read them. Split, the platform is the shrine; each room, each horns, each column, the porch's beam and the steps are parts of their own on it. Every empire's: Athens' and Ionia's columns each, the entablature and the roof; Mycenae's tholos cap, the passage's walls, the door, the lintel, the relieving triangle and the gold band; the Cyclades' dome, figures and columns; Sparta's columns, porch and roof.",
    "why": "The most distinct building of each empire's towns.",
-   "change": "Its ground is reserved by TownStreets.shrine_rect - keep the building within it."
+   "change": "Its ground is reserved by TownStreets.shrine_rect - keep the building within it. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "Builder.func logistics": {
-   "hash": "0c6c6ed8ca0c",
+   "hash": "92868eafc7bc",
    "role": "Builds a city's logistics house: a warehouse by the field with loading arches, sign, raised lantern roof and awning.",
-   "how": "A one-storey `block` with door and arches on +x, then sign, lantern, awning and steps; walk spots for couriers.",
+   "how": "A one-storey `block` with door and arches on +x, then sign, lantern, awning and steps; walk spots for couriers. Split, its sign, the lantern and the lantern's roof, the awning, each bracket and each step are parts of their own on it.",
    "why": "Couriers' parcels go here.",
    "change": "Size and arches tie to `LOGISTICS`, `PALLET` and CosmosLandingField."
   },
   "Builder.func _warehouse": {
-   "hash": "29281679a0af",
+   "hash": "fec4ad469dc0",
    "role": "Fits out the warehouse: clerk's counter, racks, jars, the pallet, crates.",
-   "how": "Boxes and racks placed from the building's corner.",
+   "how": "Boxes and racks placed from the building's corner. Split, the counter, the ledger, the scales, each rack, each jar, the pallet and each crate are parts of their own on the block.",
    "why": "Gives the courier job a believable place.",
    "change": "The pallet box must stay at `PALLET`."
   },
@@ -438,11 +438,74 @@
    "change": "Goods mix is in the `k` chances."
   },
   "Builder.func storehouse": {
-   "hash": "2a600052cb04",
+   "hash": "12baad8b6027",
    "role": "Builds the storehouse: a long block with rows of jars before it.",
-   "how": "A `block` with rooms, two rows of jars, a walk spot.",
+   "how": "A `block` with rooms, two rows of jars, a walk spot. Built with the \"store_\" properties: its length, depth, the jars in the row before it, their rows and size. Split, each jar before it is a part of its own.",
    "why": "Every town has one; villages' couriers drop parcels at its door.",
-   "change": "Its ground is reserved by TownStreets.store_rect."
+   "change": "Its ground is reserved by TownStreets.store_rect. Every property's default leaves the build exactly as the game makes it (the game passes none)."
+  },
+  "Builder.func next": {
+   "role": "A new instance id of part kind `kind`: \"houses#4\".",
+   "how": "Counts the kind's instances so far and appends the count.",
+   "why": "Each entity (a house, a lamp) is its own part.",
+   "change": "Ids only need to be unique within the build.",
+   "hash": "393bcd7e3cd2"
+  },
+  "Builder.func pv": {
+   "role": "A property's value: `key` from the values, `d` when there are none (the game).",
+   "how": "One dictionary look-up, or the default.",
+   "why": "Every maker reads its properties the same way, safe on workers (no shared state).",
+   "change": "Keys are the PROPS and PARTS rows' ids.",
+   "hash": "47af968e9471"
+  },
+  "Builder.func pk": {
+   "role": "The building being built's property: its prefix (\"house_\", \"shrine_\", \"store_\") and `key`.",
+   "how": "With no building prefix or no values, the default; else the prefixed key's value.",
+   "why": "`block` builds houses, the shrine and the storehouse; one set of keys each lets them be shaped apart.",
+   "change": "Set `_bp` round a building's making, and restore it after.",
+   "hash": "6095649eb1e8"
+  },
+  "Builder.func paint": {
+   "role": "A palette slot from a \"paint\" property: 0 the design's own slot `own`, others stone, white, red, black, timber, plaster.",
+   "how": "Looks the property's index up in the kit's paint slots (BuildKit._PAINT_SLOTS).",
+   "why": "Every paint property in the town shares one list.",
+   "change": "The list is the kit's: change it there.",
+   "hash": "e2080db5bf7e"
+  },
+  "Builder.func begin": {
+   "role": "Starts a part standing on the ground (split builds): a house, a garden, the shrine, the storehouse.",
+   "how": "Makes the instance id (the shrine and the storehouse keep their kind's), joins it to the ground at `foot`, and makes it the part being built. It becomes the building whose pieces follow (`_bid`).",
+   "why": "Each building is its own part that rides the ground when it's shaped.",
+   "change": "Unsplit (the game) it does nothing.",
+   "hash": "28a611f29023"
+  },
+  "Builder.func use": {
+   "role": "What's built from here on is part `id`; returns the part it was.",
+   "how": "Split, it marks where the part's run of faces starts (the vertex and index counts).",
+   "why": "Faces are appended in one stream; the marks cut it into parts afterwards.",
+   "change": "Unsplit it only remembers the id.",
+   "hash": "a0de9cb89512"
+  },
+  "Builder.func parts": {
+   "role": "The built faces cut into parts: {id: mesh arrays}.",
+   "how": "Walks the runs between the marks, copying each run's vertices, normals, colours and its indices (re-based) into its part's arrays.",
+   "why": "One builder, appended in order, still gives one surface a part.",
+   "change": "\"\" holds whatever was built before the first part.",
+   "hash": "6fa1db014ef7"
+  },
+  "Builder.func sub": {
+   "role": "(Split) What's built next is a piece of `parent` - a part of its own (\"houses#3-window0_0_1\", \"shrine#column2\") joined to it at `at`.",
+   "how": "Makes the id (parent + \"-\" or \"#\" + name), adds the joint once and makes it the part being built; returns the id.",
+   "why": "Every recognisable object in the town - a room, a wall, a window, a door, a roof, a jar, a column - can be picked, shaped and snapped on its own.",
+   "change": "Not split (the game) it does nothing; tagging never touches the dice, so the town's faces are the same split or not.",
+   "hash": "da51ae47aba1"
+  },
+  "Builder.func begin_as": {
+   "role": "(Split) Starts a building with an id of its own - a city's palace (\"houses#palace\"), its logistics house (\"storehouse#logistics\") - joined to the ground at `foot`.",
+   "how": "Adds the joint, makes it the part being built and the building whose pieces follow (`_bid`), its first block the building itself.",
+   "why": "They're one of a kind, not a numbered house; as instances of the kinds that fit they need no property rows of their own (they'd be dead in the default village).",
+   "change": "Not split (the game) it does nothing.",
+   "hash": "67e8d482fff2"
   }
  }
 }

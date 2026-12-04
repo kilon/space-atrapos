@@ -1,0 +1,170 @@
+{
+	"aeromanta": {
+		"hash": "4955133067245",
+		"same": true
+	},
+	"asset:waystone": {
+		"hash": "2487961292636",
+		"same": true
+	},
+	"bridge": {
+		"hash": "43435377614962",
+		"same": true
+	},
+	"build_kit": {
+		"hash": "18850167134548",
+		"same": true
+	},
+	"creature": {
+		"hash": "3248708243935",
+		"same": true
+	},
+	"deposits": {
+		"hash": "2814204153078",
+		"same": true
+	},
+	"dragonfly": {
+		"hash": "8696117396544",
+		"same": true
+	},
+	"dungeon": {
+		"hash": "28944930781464",
+		"same": false
+	},
+	"empire_kit": {
+		"hash": "2057339937070",
+		"same": true
+	},
+	"fauna": {
+		"hash": "3248708243935",
+		"same": true
+	},
+	"flora": {
+		"hash": "21902416973221",
+		"same": true
+	},
+	"flora_lods": {
+		"hash": "43758923527091",
+		"same": true
+	},
+	"fox": {
+		"hash": "4348833606269",
+		"same": true
+	},
+	"fx": {
+		"hash": "815776961",
+		"same": true
+	},
+	"gate": {
+		"hash": "5484586147969",
+		"same": true
+	},
+	"hangar": {
+		"hash": "673047985541365",
+		"same": true
+	},
+	"landing_field": {
+		"hash": "5325670250215",
+		"same": true
+	},
+	"loot": {
+		"hash": "433739079540",
+		"same": true
+	},
+	"mammoth": {
+		"hash": "8718954631089",
+		"same": true
+	},
+	"minoan_ship": {
+		"hash": "85362952475744",
+		"same": true
+	},
+	"monster": {
+		"hash": "5311812382326",
+		"same": true
+	},
+	"planet": {
+		"hash": "94914862358194",
+		"same": true
+	},
+	"planet_ground": {
+		"hash": "59296554629569",
+		"same": true
+	},
+	"road": {
+		"hash": "21848356919827",
+		"same": true
+	},
+	"rock": {
+		"hash": "557721348101",
+		"same": true
+	},
+	"sea_life": {
+		"hash": "7027537012029",
+		"same": true
+	},
+	"ship": {
+		"hash": "54731739690840",
+		"same": true
+	},
+	"ship_interior": {
+		"hash": "120196243507992",
+		"same": true
+	},
+	"star": {
+		"hash": "10734284097246",
+		"same": true
+	},
+	"station": {
+		"hash": "98261948169577",
+		"same": false
+	},
+	"tex_impostors": {
+		"hash": "9185016899",
+		"same": true
+	},
+	"tex_noise": {
+		"hash": "17291116164",
+		"same": true
+	},
+	"tex_planet": {
+		"hash": "16788144790",
+		"same": true
+	},
+	"tex_sky": {
+		"hash": "13348987135",
+		"same": true
+	},
+	"tex_star": {
+		"hash": "15800668945",
+		"same": true
+	},
+	"town": {
+		"hash": "262603756299517",
+		"same": true
+	},
+	"town_lamps": {
+		"hash": "215408958994911",
+		"same": true
+	},
+	"trader_interior": {
+		"hash": "140119540419704",
+		"same": true
+	},
+	"veins": {
+		"hash": "5774571596608",
+		"same": true
+	},
+	"voxels": {
+		"hash": "5387651909902",
+		"same": true
+	},
+	"waters": {
+		"hash": "142257071839889",
+		"same": true
+	},
+	"weather": {
+		"hash": "123578510",
+		"same": true
+	}
+}

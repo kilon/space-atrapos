@@ -83,6 +83,10 @@ func _wanted(section: String) -> bool:
 
 
 ## Measures `name` for SECONDS (after WARMUP), calling _drive every frame.
+var _sn := 0
+var _sr := 0
+
+
 func _measure(name: String, seconds := SECONDS) -> void:
 	if _filter != "" and not name.contains(_filter):
 		return
@@ -104,6 +108,17 @@ func _measure(name: String, seconds := SECONDS) -> void:
 		var now := Time.get_ticks_usec()
 		frames.append((now - last) / 1000.0)
 		last = now
+		if frames[-1] > 30.0:   # (a stutter: what it was - scripts or drawing, and what appeared in it)
+			var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+			var res := int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT))
+			print("       stutter %.1f ms at %.2f s: scripts %.1f ms, render cpu %.1f ms, gpu %.1f ms; nodes %+d, resources %+d, video mem %.0f MB" % [
+				frames[-1], frames.reduce(func(a, b): return a + b, 0.0) / 1000.0,
+				Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+				RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(),
+				RenderingServer.viewport_get_measured_render_time_gpu(vp), nodes - _sn, res - _sr,
+				Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
+		_sn = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+		_sr = int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT))
 		cost["script"] += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 		cost["physics"] += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 		cost["render_cpu"] += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
@@ -305,6 +320,17 @@ func _space3d() -> void:
 		c.walker.global_position = tpl.to_global(txf * Vector3(0, 0.3, 40))
 		c.walker.heading = (tpl.global_basis * txf.basis) * Vector3(0, 0, -1)
 		c.walker.velocity = Vector3.ZERO
+		# Running in from outside it (as you arrive: the town built round you as you come) - its loading.
+		var out_at: Vector3 = txf * Vector3(0, 0.3, 520)
+		var od: Vector3 = out_at.normalized()
+		c.walker.global_position = tpl.to_global(od * (tpl.radius + tpl.ground_at(od) + 0.5))
+		c.walker.heading = (tpl.global_basis * txf.basis) * Vector3(0, 0, -1)
+		c.walker.drive = {"move": Vector2(0.0, 1.0), "run": true}
+		await _measure("3d space: running into a town", 16.0)
+		c.walker.drive = {}
+		c.walker.global_position = tpl.to_global(txf * Vector3(0, 0.3, 40))
+		c.walker.heading = (tpl.global_basis * txf.basis) * Vector3(0, 0, -1)
+		c.walker.velocity = Vector3.ZERO
 		for i in 300:
 			c._towns_tick()
 			await process_frame
@@ -315,6 +341,43 @@ func _space3d() -> void:
 		for i in 60:
 			await process_frame
 		await _measure("3d space: walking through a town")
+		# Out of the town into the thickest woods near it: the trees and the undergrowth all round.
+		var fl := load("res://scripts/world/life/cosmos_flora.gd")
+		for i in 300:
+			if tpl.flora_ready:
+				break
+			await process_frame
+		var tdir: Vector3 = (tpl.towns[0]["dir"] as Vector3).normalized()
+		var side := tdir.cross(Vector3.UP if absf(tdir.y) < 0.9 else Vector3.RIGHT).normalized()
+		var best := tdir
+		var best_s := -1.0
+		for ring in [300.0, 500.0, 800.0, 1200.0]:
+			for a in 24:
+				var wd: Vector3 = (tdir + (side.rotated(tdir, TAU * a / 24.0)) * (ring / tpl.radius)).normalized()
+				if tpl.shape.height(wd) < 3.0:
+					continue   # (the sea, a lake)
+				var sc: float = 0.0
+				for sp: Dictionary in tpl.flora:
+					if str(sp.get("kind", "")) == "tree":
+						sc += float(fl.cluster(sp, wd, tpl.radius)) * float(sp.get("density", 1.0))
+				if sc > best_s:
+					best_s = sc
+					best = wd
+		var wood_at: Vector3 = best * (tpl.radius + tpl.ground_at(best * tpl.radius) + 1.0)
+		var back: Vector3 = (tdir * (tpl.radius + tpl.ground_at(tdir * tpl.radius))) - wood_at
+		var up := best
+		var ahead := (back - up * back.dot(up)).normalized() * -1.0   # (facing away from the town: deeper in)
+		c.walker.global_position = tpl.to_global(wood_at - ahead * 30.0)
+		c.walker.heading = tpl.global_basis * ahead
+		c.walker.velocity = Vector3.ZERO
+		c.walker.drive = {}
+		for i in 240:
+			await process_frame
+		c.walker.drive = {"move": Vector2(0.0, 1.0), "run": true}
+		for i in 30:
+			await process_frame
+		print("forest: tree cover %.2f, %d species" % [best_s, tpl.flora.size()])
+		await _measure("3d space: running into a forest", 12.0)
 		# The Automaton's planet map (the globe, the town walked into marked), then its plan.
 		c.walker.drive = {}
 		c.open_computer(1)

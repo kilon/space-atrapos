@@ -2,13 +2,13 @@
  "file": {
   "role": "A planet's plants: which species grow on it (Greek trees, shrubs, grasses and flowers on green worlds; crystals, fungi and cacti elsewhere), each species' meshes, and the rules for where it grows. CosmosPlanet calls `design` on a worker when a planet loads and `scatter` on its patch workers; FloraLods takes the trees and shrubs on to lower levels of detail and the horizon.",
   "principles": "- Plain data, safe on workers: a species is a dictionary of numbers and mesh arrays; the noise is only read.\n- Seeded all through: the planet's seed picks species and shapes, each cell's seed its plants, so a coarse and a fine patch put the same tree in the same place.\n- One surface a species: wood and leaves in one mesh with the vertex format of `M` (colour, UV glow and sway, UV2 leaf flag and fade), animated in the shader.\n- Cheap first: placement throws most candidates away with noise lookups before touching the terrain's height.",
-  "change": "- A species' habitat and density: its line in `_species`. Its shape: `TREE` (broadleaf trees) or its own builder (`_cypress`, `_mound`, `_grass_clump`...).\n- A new species: name it in `KIND_OF` and a world's list (`_designs_of` / `ALIEN`), add a `_species` case and a `_make` case.\n- Keep the RNG draw order in mind: an extra draw early reshuffles every planet's flora.\n- See it in Morpheas (the flora and flora LOD entries); tests/test_trees.gd checks species and rules; run `fps_test.py 3d` after adding geometry."
+  "change": "- A species' habitat and density: its line in `_species`. Its shape: `TREE` (broadleaf trees) or its own builder (`_cypress`, `_mound`, `_grass_clump`...).\n- A new species: name it in `KIND_OF` and a world's list (`_designs_of` / `ALIEN`), add a `_species` case and a `_make` case.\n- Keep the RNG draw order in mind: an extra draw early reshuffles every planet's flora.\n- Its properties (PROPS / PARTS) are Morpheas's: read them through `M.k`, defaults the plant as it is. See it in Morpheas (the flora and flora LOD entries, their Properties and Parts); tests/test_trees.gd checks species and rules; run `fps_test.py 3d` after adding geometry."
  },
  "blocks": {
   "const KINDS_BY_TYPE": {
-   "hash": "e6ab41392a11",
-   "role": "The catalogue: which designs each world type can have (`GREEK_*` for green worlds, `ALIEN` as [always, maybe, how many maybe]), each design's kind (`KIND_OF`: tree, spire, bush, grass...), and how far grass and flowers are drawn before they shrink away (`GRASS_FADE`, `FLOWER_FADE`).",
-   "change": "`KIND_OF` decides how a design is placed and drawn, so a new design must be listed there. `KINDS_BY_TYPE` is not read anywhere now. Longer fades draw more grass - check `fps_test.py 3d`."
+   "hash": "64ce6f71802d",
+   "role": "The catalogue: which designs each world type can have (`GREEK_*` for green worlds, `ALIEN` as [always, maybe, how many maybe]), each design's kind (`KIND_OF`: tree, spire, bush, grass...); a plant's properties for Morpheas (PROPS: its colours; PARTS: the trunk's, the branches' and the foliage's own, with FLECKS the fleck colours they pick from); and how far grass and flowers are drawn before they shrink away (`GRASS_FADE`, `FLOWER_FADE`).",
+   "change": "`KIND_OF` decides how a design is placed and drawn, so a new design must be listed there. `KINDS_BY_TYPE` is not read anywhere now. Longer fades draw more grass - check `fps_test.py 3d`. A new property: its row (default: the plant as it is - x 1, + 0, the design's own) and its read through `M.k` in a builder; tools/asset_props_check.gd -- check flora checks it moves the olive."
   },
   "func design": {
    "hash": "fbb17a6c9a59",
@@ -39,25 +39,25 @@
    "change": "Raise `k` for plants that should follow the planet's palette more."
   },
   "func _species": {
-   "hash": "c56e8836cf33",
-   "role": "Defines one species: its colours, density, height band, slopes, woods-or-open preference, territory size, collision, draw range, and builds its meshes.",
-   "how": "Starts from defaults, merges the design's own numbers, then makes the mid mesh (`arrays`), a far mesh for solid ones and, for trees with leaf cards, a near mesh; trees and shrubs get FloraLods' chain.",
-   "why": "One place holds every habitat rule, so placement code stays generic. Morpheas calls it to show one species.",
+   "hash": "1e793f4f000d",
+   "role": "Defines one species: its colours, density, height band, slopes, woods-or-open preference, territory size, collision, draw range, and builds its meshes - with properties `p` (Morpheas), shaped and coloured by them, its meshes' entities kept.",
+   "how": "Starts from defaults, merges the design's own numbers, applies the colour properties (`_coloured`) and keeps `p` as sp[\"props\"] for the builders, then makes the mid mesh (`arrays`), a far mesh for solid ones and, for trees with leaf cards, a near mesh; trees and shrubs get FloraLods' chain.",
+   "why": "One place holds every habitat rule, so placement code stays generic. Morpheas calls it to show one species; the game passes no properties, so nothing changes for it.",
    "change": "The keys are explained in the comment above. `band` is in multiples of the relief's height; `solid` > 0 makes it something you bump into and gives it a far mesh."
   },
   "func _make": {
-   "hash": "e85018ec29d5",
+   "hash": "bb5d79144139",
    "role": "Builds one level of a species' mesh (0 near, 1 mid, 2 far).",
-   "how": "Seeds an RNG from the species' seed (so every level is the same plant), sets the level on a fresh `M` and calls the design's builder; keeps the parts list for FloraLods.",
+   "how": "Seeds an RNG from the species' seed (so every level is the same plant), sets the level and the properties on a fresh `M` (tracking its entities when there are properties) and calls the design's builder; keeps the parts list (and the entities) for FloraLods, the entities as sp[\"ents\"] for Morpheas's parts.",
    "why": "The same seed at every level means the near and far meshes match, so switching between them doesn't change the tree.",
    "change": "A new design needs a case here. Builders must respect `m.lod`/`m.far` to keep far meshes light."
   },
   "class M": {
-   "hash": "395be856e4bb",
-   "role": "The mesh builder all plants share, and the vertex format the flora shaders read.",
-   "how": "Packed arrays with indices; each vertex gets colour, UV (glow, height x `sway`) and UV2 (leaf flag, fade distance). It also records which part each vertex belongs to (`el`, `els`) for FloraLods.",
-   "why": "The shader sways plants, lights leaves through and fades them from these channels alone, and FloraLods simplifies trees by their parts - so every builder must go through `M`.",
-   "change": "Set `sway`, `leaf`, `glow`, `fade` before adding vertices and reset them after. Changing the channels means changing the flora shaders and FloraLods too."
+   "hash": "04e6f0a4181e",
+   "role": "The mesh builder all plants share, and the vertex format the flora shaders read; it also carries the plant's properties and, with them, its entities.",
+   "how": "Packed arrays with indices; each vertex gets colour, UV (glow, height x `sway`) and UV2 (leaf flag, fade distance). It records which part each vertex belongs to (`el`, `els`) for FloraLods and, tracking, which entity (`ent`, `ents`: a stem, a limb, a clump) for Morpheas.",
+   "why": "The shader sways plants, lights leaves through and fades them from these channels alone, FloraLods simplifies trees by their parts and Morpheas cuts them into parts by their entities - so every builder must go through `M`.",
+   "change": "Set `sway`, `leaf`, `glow`, `fade` before adding vertices and reset them after. Open an entity (`entity`) before a separate piece's vertices; restore `cur_ent` after."
   },
   "M.func part": {
    "hash": "ea1e4f0122cf",
@@ -67,9 +67,9 @@
    "change": "Restore `m.cur` afterwards, as the callers do, or later vertices join the wrong part."
   },
   "M.func add": {
-   "hash": "cb20694b885e",
+   "hash": "9647e0fdeb97",
    "role": "Adds one vertex in the flora format; returns its index.",
-   "how": "Stores position, normal, colour, the current part, UV (glow, height x sway) and UV2 (leaf, fade).",
+   "how": "Stores position, normal, colour, the current part (and entity, tracking), UV (glow, height x sway) and UV2 (leaf, fade).",
    "why": "The single place the vertex format is written.",
    "change": "Change the format here, in `card`, and in the shaders together."
   },
@@ -88,9 +88,9 @@
    "change": "Corners go round in order."
   },
   "M.func card": {
-   "hash": "37b030e9d20a",
+   "hash": "b7a8529d558d",
    "role": "Adds a leaf card: a quad that the leaf shader cuts into leaves of a shape.",
-   "how": "Writes four vertices whose UV2 codes the card's corner and leaf shape (UV2.x 3+u, or 5+u for leaves pale beneath; UV2.y negative by type).",
+   "how": "Writes four vertices (their part and entity) whose UV2 codes the card's corner and leaf shape (UV2.x 3+u, or 5+u for leaves pale beneath; UV2.y negative by type).",
    "why": "One quad looks like a spray of leaves, far cheaper than modelling each leaf.",
    "change": "The codes must match leaf_flora.gdshader; a new leaf shape needs a `CARD_*` value and a branch there."
   },
@@ -116,18 +116,18 @@
    "change": "Draws three numbers from the RNG - keep that in mind for draw order."
   },
   "func _tube": {
-   "hash": "e833450f5445",
+   "hash": "c4fa7e694a4f",
    "role": "Builds a bark tube along a path: trunks, limbs, stems.",
-   "how": "Rings of `sides` vertices carried along the path with a twist-free frame; lobes and twist make gnarled ridges, per-side streaks and random mottle colour the bark.",
+   "how": "Rings of `sides` vertices carried along the path with a twist-free frame; lobes (`ridges` round it) and twist make gnarled ridges, per-side streaks (`streaks` how strong) and random mottle colour the bark.",
    "why": "Every woody part of every plant comes from here; the lobes give olives their twisted trunks.",
-   "change": "Has its own seeded RNG, so it doesn't disturb the caller's draws. Keep `sides` low on small parts."
+   "change": "Has its own seeded RNG, so it doesn't disturb the caller's draws. Keep `sides` low on small parts. `ridges` 3 and `streaks` 1 are the old look."
   },
   "func _limb": {
-   "hash": "56a5c536290a",
-   "role": "Grows a limb and its sub-limbs recursively, collecting the tips where leaves go.",
-   "how": "Bends a tube in a few segments (wiggle and rise), then spawns 2-3 child limbs along it, shorter and thinner, until `depth` is 0; tips go into `tips`. Small limbs become parts; the finest are skipped beyond the near level.",
-   "why": "Real branching geometry is what makes trees read as trees up close; the parts let FloraLods thin them with distance.",
-   "change": "Tune through the `P` dictionary (`TREE`'s entries): kids, spread, shrink, wiggle, depth. Triangles grow fast with `depth` and `kids`."
+   "hash": "7367971e1dfc",
+   "role": "Grows a limb and its sub-limbs recursively, collecting the tips where leaves go; each limb an entity of its own (tracking).",
+   "how": "Opens its entity (its parent the limb or stem it grows from), bends a tube in a few segments (wiggle and rise), then spawns 2-3 child limbs along it (more with `more_kids`; round it by `turn_step`, jittered by `turn_jit`), shorter and thinner, until `depth` is 0; tips go into `tips` (their limbs into `m.tip_ents`). Small limbs become parts; the finest are skipped beyond the near level.",
+   "why": "Real branching geometry is what makes trees read as trees up close; the parts let FloraLods thin them with distance, the entities let Morpheas pick each limb.",
+   "change": "Tune through the `P` dictionary (`TREE`'s entries, moved by `_limb_props`): kids, spread, shrink, wiggle, depth. Triangles grow fast with `depth` and `kids`."
   },
   "func _ico": {
    "hash": "f12f6515b9a1",
@@ -149,18 +149,18 @@
    "change": "Only 0 and 1 exist; asking for more needs another preloaded var beside `_ico0`."
   },
   "func _clump": {
-   "hash": "520257a4ed05",
+   "hash": "be4059e53083",
    "role": "Builds a foliage clump: a lumpy ball of leaves shaded as part of the whole crown.",
-   "how": "Deforms an icosphere; bends each normal toward the crown's and darkens inside and below; adds leaf sprays (bushes) or leaf cards (trees) to break the outline. At the near level for trees it calls `_leaf_cloud` instead.",
+   "how": "Deforms an icosphere (its lumpiness times clump_lumps); bends each normal toward the crown's and darkens inside and below; adds leaf sprays (bushes) or leaf cards (trees) to break the outline. At the near level for trees it calls `_leaf_cloud` instead, recording the clump's part and its entity (for FloraLods' far clump).",
    "why": "Bending normals toward the crown's makes many clumps light as one tree, not a pile of balls.",
    "change": "`sprays` sets outline detail; the 0.55 normal blend sets how much the crown reads as one shape."
   },
   "func _crown": {
-   "hash": "1fcdcfda0983",
-   "role": "Places foliage clumps at a tree's tips, all shaded as one crown.",
-   "how": "Finds the crown's bounds from the tips, puts a clump on each (fewer on far meshes) and fills the middle with a few darker ones so you can't see through.",
+   "hash": "f9420633ec39",
+   "role": "Places foliage clumps at a tree's tips, all shaded as one crown - each clump an entity of its own (tracking).",
+   "how": "Finds the crown's bounds from the tips, puts a clump on each (its size, variety, weight, lift and tint by the foliage's properties; its entity's parent the tip's limb), and fills the middle with a few darker ones (more or fewer, spread and shaded by the properties; each on the nearest tip's limb).",
    "why": "Shared crown centre and radii are what `_clump` shades against.",
-   "change": "`extra` (the `fill` in `TREE`) closes holes; `MAX_CLUMPS` caps far crowns."
+   "change": "`extra` (the `fill` in `TREE`) closes holes; `MAX_CLUMPS` caps far crowns. The RNG draws stay in the same order whatever the properties."
   },
   "const CARD_LANCE": {
    "hash": "d4a184f3b63c",
@@ -168,11 +168,11 @@
    "change": "Numbers must match leaf_flora.gdshader. A tree listed in `LEAVES` gets a near mesh with real leaf cards."
   },
   "func _leaf_cloud": {
-   "hash": "252ec21a6542",
-   "role": "Builds a clump up close: twigs through it and leaf cards along them.",
-   "how": "Five short twig tubes pointing outwards, then 20-64 cards spread mostly to the clump's skin, each shaded by its place in the crown; pine needles as crossed pairs.",
-   "why": "Up close a ball looks fake; individual leaves on twigs make a believable crown.",
-   "change": "Card count scales with clump size (clamped); raising the cap costs fill rate near the camera."
+   "hash": "b235382e0544",
+   "role": "Builds a clump up close: twigs through it and leaf cards along them - each twig its own entity (a small branch on the clump's limb), the cards the clump's.",
+   "how": "Short twig tubes pointing outwards (how many, how thick, how far, how upward: the twig properties; tracking, each opens a branches entity on the clump's limb, then the clump's entity is current again), then 20-64 cards (x leaf_count) spread mostly to the clump's skin, each shaded by its place in the crown, sized, shaped, tilted and set back by the leaf properties; pine needles as crossed pairs.",
+   "why": "Up close a ball looks fake; individual leaves on twigs make a believable crown. The twigs are separate objects you can pick in Morpheas; the cards, by the dozen, stay their clump.",
+   "change": "Card count scales with clump size (clamped); raising the cap costs fill rate near the camera. A leaf shape picked by property overrides the design's (LEAVES)."
   },
   "const MAX_CLUMPS": {
    "hash": "479d0e27c4f4",
@@ -180,11 +180,11 @@
    "change": "Lower for cheaper trees, higher for fuller crowns; check `fps_test.py 3d`."
   },
   "func _merge_tips": {
-   "hash": "d380265ab299",
-   "role": "Reduces a tree's many limb tips to at most `budget` clumps.",
-   "how": "Repeatedly merges the two closest tips into one at their weighted middle, keeping a weight that later sizes the clump.",
-   "why": "Keeps crown triangle counts bounded however branchy the tree is, without leaving gaps.",
-   "change": "Quadratic per merge, fine for tens of tips; raise `TIP_BUDGET` for leafier crowns."
+   "hash": "7be03ac9bea9",
+   "role": "Reduces a tree's many limb tips to at most `budget` clumps (keeping, given `ents`, each one's limb).",
+   "how": "Repeatedly merges the two closest tips into one at their weighted middle, keeping a weight that later sizes the clump and the heavier tip's limb.",
+   "why": "Keeps crown triangle counts bounded however branchy the tree is, without leaving gaps; the limb gives each clump its joint in Morpheas.",
+   "change": "Quadratic per merge, fine for tens of tips; raise `TIP_BUDGET` (crown_clumps in Morpheas) for leafier crowns."
   },
   "const TREE": {
    "hash": "981f56aebcb6",
@@ -192,10 +192,10 @@
    "change": "Tune a tree here (e.g. olive's `lobe`/`twist` for gnarl, stone pine's `flat` for its umbrella). A new tree needs an entry here and a name in `_make`'s broadleaf list."
   },
   "func _broadleaf": {
-   "hash": "3c1de4d228d6",
-   "role": "Builds the broadleaf trees and pines (olive, plane, oak, carob, fig, pines, snag, glowtree) from `TREE`.",
-   "how": "Grows one or more flared, bending trunks, forks limbs from the top (stone pine as an umbrella, Aleppo pine also up the trunk), then crowns: none for a snag, glowing balls for glowtrees, `_crown` for the rest.",
-   "why": "One routine with per-tree numbers gives many distinct species cheaply.",
+   "hash": "fd1150e42bda",
+   "role": "Builds the broadleaf trees and pines (olive, plane, oak, carob, fig, pines, snag, glowtree) from `TREE`, shaped by the trunk's, branches' and foliage's properties.",
+   "how": "Moves the limbs' numbers by their properties (`_limb_props`), grows one or more flared, bending trunks (height, girth, stems, lean and heading, sinuousness, rise, bends, flare, taper, sides, ridges, streaks, mottle - each stem an entity), forks limbs from the top (how many, how wide; stone pine as an umbrella, Aleppo pine also up the trunk), then crowns: none for a snag, glowing balls for glowtrees, `_crown` for the rest (its tips merged to crown_clumps, the flecks' colour picked).",
+   "why": "One routine with per-tree numbers gives many distinct species cheaply; every property is x 1 or + 0 at its default (or its old literal) so the game's trees are unchanged.",
    "change": "Prefer editing `TREE`; special shapes are the `dname` branches here."
   },
   "func _cypress": {
@@ -386,6 +386,34 @@
    "how": "Samples the cell's 3x3 chances to bound candidate counts, then per species draws candidates from its own seed, rejects cheaply by `cluster`, then by cleared/dug/bare ground and `site`, and keeps a sized, turned, tilted transform.",
    "why": "Runs on CosmosPlanet's patch workers; per-species seeds make a coarse cell place trees exactly where its finer cells will, so nothing jumps when detail changes.",
    "change": "Trees and shrubs normally go through FloraLods (`stands` false). Keep the RNG order: it is what keeps coarse and fine placements identical."
+  },
+  "func _coloured": {
+   "role": "A species' colours moved by its properties: the leaves' hue, richness and brightness, the bark's tone and warmth.",
+   "how": "Through HSV for hue and saturation, lightened or darkened for brightness and tone, lerped towards a red-brown or a grey for warmth - each step skipped at its default.",
+   "why": "The colours are the species' before any mesh is built, so every level and every part agrees.",
+   "change": "Skipping at the defaults matters: an HSV round trip isn't exact.",
+   "hash": "c8190996a39f"
+  },
+  "M.func k": {
+   "role": "Reads one of the plant's properties, its default when not set.",
+   "how": "`p.get` as a float.",
+   "why": "Builders read every property this way: with no properties (the game) each is its default and the plant is unchanged.",
+   "change": "Ints and types come back as floats: cast them where used.",
+   "hash": "b04d4325fe2e"
+  },
+  "M.func entity": {
+   "role": "Opens a new entity - a stem, a limb, a clump - for the vertices added from here on (tracking only).",
+   "how": "Appends {kind, at, dir, parent} to `ents` and makes it current.",
+   "why": "Morpheas makes each entity a part of its own, joined to its parent at `at` along `dir`.",
+   "change": "Returns -1 when not tracking (the game): nothing is recorded.",
+   "hash": "8678e905cd5c"
+  },
+  "func _limb_props": {
+   "role": "A tree's limb numbers (`P`, a copy of TREE's) moved by the branches' properties.",
+   "how": "Multiplies length, spread, rise, wiggle, shrink, taper, child girth, lobes and twist; shifts where kids grow from; adds levels, kids and segments; sets the turn step and jitter - each only when moved.",
+   "why": "`_limb` reads only `P`, so moving its numbers here reaches every limb at every depth.",
+   "change": "A P key missing from a design gets the default `_limb` uses (the dictionary here).",
+   "hash": "8c32aa5b64d7"
   }
  }
 }

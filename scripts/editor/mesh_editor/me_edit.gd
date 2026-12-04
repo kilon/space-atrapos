@@ -916,6 +916,9 @@ func confirm_transform() -> void:
 		var nodes: Array = x.get("nodes", [part])
 		var before: Array = x.get("origs", [x["orig"]])
 		var after := nodes.map(func(n: Node3D): return n.global_transform)
+		if host and host.has_method("snap_after_move"):
+			host.snap_after_move(nodes)   # (Morpheas: a part moved near a socket of its kind snapped onto it)
+			after = nodes.map(func(n: Node3D): return n.global_transform)
 		if before != after:
 			_push("Transform", _put_xfs.bind(nodes, before), _put_xfs.bind(nodes, after))
 		_transformed()
@@ -952,6 +955,8 @@ func _set_xfs(x: Dictionary, t: Transform3D) -> void:
 	for i in nodes.size():
 		if is_instance_valid(nodes[i]):
 			(nodes[i] as Node3D).global_transform = t * (origs[i] as Transform3D)
+	if host and host.has_method("snap_while_moving"):
+		host.snap_while_moving(nodes)   # (Morpheas: a part brought right up to a socket of its kind snaps there as it moves)
 
 
 func _put_xfs(nodes: Array, xfs: Array) -> void:

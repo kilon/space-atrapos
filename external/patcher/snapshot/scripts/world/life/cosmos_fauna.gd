@@ -10,6 +10,32 @@ extends RefCounted
 ##   var kinds := CosmosFauna.design(shape, seed, type)
 
 const COUNT_BY_TYPE := {"ocean": 4, "ice": 3, "volcanic": 3, "moon": 1, "rocky": 2}
+
+## What an animal is like (AssetProps: Morpheas's sliders; the defaults are the species as the game makes it): its
+## body plan and size, its coat's and markings' colours, its glow and eyes. Its parts are the kit's (CreatureLook's
+## PARTS - the body, the neck, the head, each horn, each leg, the tail - with their own properties): shaped() puts
+## both into a species.
+const PROPS := [
+	["Species", [
+		["plan", 0, ["the species' own", "hoofed", "small", "canine", "heavy", "serpent", "shelled", "insect", "bird", "flyer", "drifter", "grub"], "The body plan it's built on (its species' own features kept)."],
+		["species_size", 1.0, 0.25, 4.0, "Its size (x the species' own)."],
+	]],
+	["Colours", [
+		["coat_hue", 0.0, -0.5, 0.5, "Its coat's colour turned round the colour wheel."],
+		["coat_saturation", 1.0, 0.0, 2.0, "How rich its coat's colour is (x its own)."],
+		["coat_value", 1.0, 0.3, 2.0, "How light its coat is (x its own)."],
+		["marking_hue", 0.0, -0.5, 0.5, "Its markings' colour turned round the colour wheel."],
+		["marking_saturation", 1.0, 0.0, 2.0, "How rich its markings' colour is (x its own)."],
+		["marking_value", 1.0, 0.3, 2.0, "How light its markings are (x their own)."],
+		["markings", 0, ["the species' own", "plain", "stripes", "spots"], "The pattern its markings make."],
+	]],
+	["Glow", [
+		["glow", 0.0, 0.0, 3.0, "A glow in its skin, on top of the species' own."],
+		["eye_colour", 0.0, -0.5, 0.5, "Its eyes' colour turned round the colour wheel."],
+		["eye_brightness", 1.0, 0.2, 4.0, "How bright its eyes are (x their own)."],
+	]],
+]
+const PARTS := CreatureLook.PARTS
 const SYL := ["ka", "ro", "the", "mi", "so", "ny", "xa", "dra", "phi", "lo", "ki", "ta", "ser", "on", "ix", "py", "gro", "la", "ze", "mo"]
 const TAILS := ["don", "ros", "ax", "ops", "ion", "yx", "eus", "as"]
 
@@ -107,10 +133,10 @@ const SETS := {
 const TEMPERS := {"calm": "calm", "grazer": "grazer", "skittish": "skittish", "predator": "predator", "slow": "grazer", "bird": "skittish", "soar": "skittish", "drift": "grazer"}
 
 
-## One of the 2D game's species, built for CosmosCreature.
-static func species(id: String, rng: RandomNumberGenerator) -> Dictionary:
+## One of the 2D game's species, built for CosmosCreature (`plan`: on another body plan - Morpheas's).
+static func species(id: String, rng: RandomNumberGenerator, plan := "") -> Dictionary:
 	var sp: Array = SPECIES[id]
-	var k: Dictionary = (PLANS[sp[0]] as Dictionary).duplicate()
+	var k: Dictionary = (PLANS[plan if PLANS.has(plan) else sp[0]] as Dictionary).duplicate()
 	k.merge(sp[11], true)
 	var b: Vector3 = k["body"]
 	var height_m := float(sp[2]) / 55.0
@@ -122,6 +148,34 @@ static func species(id: String, rng: RandomNumberGenerator) -> Dictionary:
 		"walk": maxf(float(sp[3]) / 30.0, 0.3), "run": maxf(float(sp[4]) / 30.0, 0.4), "hp": float(sp[6]), "bite": float(sp[7]),
 		"scale": 1.0, "herd": bool(k.get("herd", false)) or (sp[5] == "grazer" and rng.randf() < 0.4)}, true)
 	return k
+
+
+## (Morpheas) Species `id` as its properties `vals` (AssetProps.values) make it: on its plan, its size, colours, glow
+## and eyes as they say, then its parts' own (CreatureLook.prepared). Each only when moved: the species as it is.
+static func shaped(id: String, rng: RandomNumberGenerator, vals: Dictionary) -> Dictionary:
+	var pi := int(vals.get("plan", 0))
+	var k := species(id, rng, str(PLANS.keys()[pi - 1]) if pi > 0 else "")
+	var f := func(key: String, def: float) -> float: return float(vals.get(key, def))
+	if f.call("species_size", 1.0) != 1.0:
+		k["size"] = float(k["size"]) * f.call("species_size", 1.0)
+	for e in [["c1", "coat"], ["c2", "marking"]]:
+		var h: float = f.call(e[1] + "_hue", 0.0)
+		var sat: float = f.call(e[1] + "_saturation", 1.0)
+		var val: float = f.call(e[1] + "_value", 1.0)
+		if h != 0.0 or sat != 1.0 or val != 1.0:
+			var c: Color = k[e[0]]
+			k[e[0]] = Color.from_hsv(fposmod(c.h + h, 1.0), clampf(c.s * sat, 0.0, 1.0), clampf(c.v * val, 0.0, 1.0))
+	if int(vals.get("markings", 0)) != 0:
+		k["pattern"] = int(vals["markings"]) - 1
+	if f.call("glow", 0.0) != 0.0:
+		k["glow"] = float(k.get("glow", 0.0)) + f.call("glow", 0.0)
+	if f.call("eye_colour", 0.0) != 0.0 or f.call("eye_brightness", 1.0) != 1.0:
+		var ec: Color = k["eyes"]
+		if f.call("eye_colour", 0.0) != 0.0:
+			ec = Color.from_hsv(fposmod(ec.h + f.call("eye_colour", 0.0), 1.0), maxf(ec.s, 0.5), maxf(ec.v, 0.1))
+		var eb: float = f.call("eye_brightness", 1.0)
+		k["eyes"] = Color(ec.r * eb, ec.g * eb, ec.b * eb, ec.a)
+	return CreatureLook.prepared(k, vals)
 
 
 ## Which of the 2D game's sets live on a planet of this type.
