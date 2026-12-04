@@ -6,14 +6,14 @@
  },
  "blocks": {
   "const COUNT_BY_TYPE": {
-   "hash": "976646f7894f",
-   "role": "Species counts by world type, name syllables, the body plans, the 2D game's species and sets - and what Morpheas lets you change about an animal: PROPS (its plan and size, its coat's and markings' colours, glow, eyes) and PARTS (the kit's: CreatureLook.PARTS).",
-   "change": "A species row's fields are positional ([plan, name, px, walk, run, temper, hp, bite, c1, c2, pattern, extras]). Property defaults must leave the species as it is; keys mustn't clash with CreatureLook.PARTS'."
+   "hash": "bb348ddb4bee",
+   "role": "Species counts by world type, name syllables, the body plans, the 2D game's species and sets - and what Morpheas lets you change about an animal: PROPS (its plan and size, its coat's and markings' colours, glow, eyes) and PARTS (the kit's: CreatureLook.PARTS). A species' extras (its last field) also carry its look for the kit: coat, horn_kind / horn_len / horn_fat, ears, mane, beard, tufts, quills, shrooms, moss, ornament, eyespots, pack, c3 (its accent colour), tail_kind, wing_kind, eye_size.",
+   "change": "A species row's fields are positional ([plan, name, px, walk, run, temper, hp, bite, c1, c2, pattern, extras]). Looks go in extras - CreatureLook reads each with a default, so a species without one is unchanged. Property defaults must leave the species as it is; keys mustn't clash with CreatureLook.PARTS'."
   },
   "func species": {
-   "hash": "d2351aca02dd",
-   "role": "One of the 2D game's species as a CosmosCreature kind: its plan's numbers, its own extras, its size from its 2D height, colours, temper, speeds, health - on another plan if `plan` names one (Morpheas).",
-   "how": "Duplicates the plan, merges the species' extras, works out size and the rest.",
+   "hash": "765f23fd3f29",
+   "role": "One of the 2D game's species as a CosmosCreature kind: its plan's numbers and name (`plan` - the kit picks its torso, coat and feet by it), its own extras, its size from its 2D height, colours, temper, speeds, health - on another plan if `plan` names one (Morpheas).",
+   "how": "Duplicates the plan, records its name, merges the species' extras, works out size and the rest.",
    "why": "One function turns the table into what the kit and the creature read.",
    "change": "`plan` defaults to the species' own: the game never passes it."
   },

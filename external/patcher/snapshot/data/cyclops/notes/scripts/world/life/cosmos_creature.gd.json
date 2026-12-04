@@ -11,16 +11,16 @@
    "change": "`SHADER` is unused here - CreatureLook loads the material. `SIGHT` keys must cover every temper in CosmosFauna."
   },
   "var _turn": {
-   "hash": "f90dd89ceceb",
-   "role": "The animal's state: its species (`kind`), planet and game, health, motion (velocity, facing), behaviour state and timers, its kit parts, and the per-model handles and animation values (dragonfly, aeromanta, rigged fox / mammoth).",
-   "change": "Public fields (`kind`, `hp`, `dead`, `state`, `reach`, `facing`) are read by Cosmos, the HUD and the caravans - keep their names. The `_*_wait` flags must be cleared by their attach functions."
+   "hash": "8a01af8345e4",
+   "role": "The animal's state: its species (`kind`), planet and game, health, motion (velocity, facing), behaviour state and timers, its kit parts (legs, head, tail, wings, tentacles), the kit's meshes still being made (`_kit`, `_kit_groups`), its gait's eased swing and wing fold, and the per-model handles and animation values (dragonfly, aeromanta, rigged fox / mammoth).",
+   "change": "Public fields (`kind`, `hp`, `dead`, `state`, `reach`, `facing`) are read by Cosmos, the HUD and the caravans - keep their names. The `_*_wait` flags must be cleared by their attach functions; `_kit` is cleared once its meshes are hung."
   },
   "func setup": {
-   "hash": "1d4407d42ef4",
+   "hash": "a70651ebc8b1",
    "role": "Builds the animal from its species: health, name, size, its body, and its first goal.",
-   "how": "Makes a scaled root and a body pivot at hip height, then branches on the species' `model` (dragonfly, fox / mammoth, aeromanta) or dresses it with CreatureLook's kit; sets `reach` from the body size.",
-   "why": "One entry point for every species keeps spawning code simple.",
-   "change": "Call before adding to the tree. A mammoth also joins \"cam_solid\" so the camera stops short of it."
+   "how": "Makes a scaled root and a body pivot at hip height, then branches on the species' `model` (dragonfly, fox / mammoth, aeromanta) or dresses it with CreatureLook's kit. On a planet the kit's meshes are the species' shared ones: if a worker is still making them, `_kit` and `_kit_groups` are kept and `_process` hangs them when ready. Sets `reach` from the body size.",
+   "why": "One entry point for every species keeps spawning code simple, and no animal's mesh is ever built in the frame it appears.",
+   "change": "Call before adding to the tree. A mammoth also joins \"cam_solid\" so the camera stops short of it. With no planet (Morpheas, tools) the kit is meshed at once."
   },
   "func _dragonfly": {
    "hash": "420d4def7640",
@@ -157,18 +157,18 @@
    "change": "Set and cleared in `_process`."
   },
   "func _process": {
-   "hash": "6e03fda9a42e",
-   "role": "Each frame: attaches finished meshes, plays death, then behaviour (wander, flee, hunt and bite), keeps out of towns, moves over the ground, flies or floats, faces its way and animates.",
+   "hash": "7298da2d8e37",
+   "role": "Each frame: attaches finished meshes (its model's, or the kit's when CreatureLook says they're ready), plays death, then behaviour (wander, flee, hunt and bite), keeps out of towns, moves over the ground, flies or floats, faces its way and animates.",
    "how": "States steer a wanted direction and speed; velocity eases towards it; the position is put on the ground (or a bridge), turned back at the sea, raised by its flying height, pushed out of buildings; then the right motion function runs.",
    "why": "Everything about a creature in one pass, no physics, so hundreds stay cheap.",
    "change": "Keep heavy work out of it. Order matters: behaviour, then ground, then facing, then animation."
   },
   "func _gait": {
-   "hash": "672546bfbff2",
-   "role": "The kit's walk: legs swinging, the body bobbing, the tail, wings, tentacles and head moving with its speed.",
-   "how": "A phase advanced by speed over size; each part's pivot turned by a sine of it.",
-   "why": "Turning pivots is cheaper than skinning, and every kit animal walks with no animation data.",
-   "change": "Part lists come from CreatureLook.dress; the rest height is `_body_base`."
+   "hash": "8ba648d32dca",
+   "role": "The kit's walk: legs swinging and their knees bending, the body bobbing, the tail, wings (beating in the air, folded on the ground), tentacles and head moving with its speed.",
+   "how": "`_swing` eases towards how hard the legs should swing for this speed. The phase advances so that one swing covers exactly the ground a leg of that length reaches (`reach_m`): the planted foot stays where it is. Walkers turn hips about x and bend the knee as the foot comes forward; splayed (insect) legs turn about y. `_fold` eases the wings between folded along the flanks and spread.",
+   "why": "Turning pivots is cheaper than skinning, and every kit animal walks with no animation data; matching pace to stride is what stops feet sliding.",
+   "change": "Part lists come from CreatureLook.dress (a leg: [hip, phase, knee or null, side when splayed]); the rest height is `_body_base`."
   },
   "func animate": {
    "hash": "7257cb512571",

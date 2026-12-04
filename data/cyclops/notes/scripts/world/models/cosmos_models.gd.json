@@ -1,7 +1,7 @@
 {
  "file": {
   "role": "Makes the Blender characters (the automaton, pirate, androids, citizens) cheap to draw: each model's many material surfaces are merged once into one skinned PBR surface drawn by shaders/pbr_vc.gdshader. Everyone who shows a character calls `apply`; Stage3D loads the models and can premerge them on a worker; the mesh editor calls `forget` after saving one.",
-  "principles": "- One surface, one draw per character: each part's colour goes in COLOR, its metal / roughness / glow / recolour slot in CUSTOM0.\n- The rest pose (position and normal's up) in CUSTOM1 keeps wear (grime, chips, scratches) fixed to the parts as they animate.\n- Merged meshes and materials are cached per run and shared; recolours are materials, not new meshes.\n- Skinning is kept as it is: same bones, same weights.",
+  "principles": "- One surface, one draw per character: each part's colour goes in COLOR, its metal / roughness / glow / recolour slot in CUSTOM0.\n- The rest pose (position and normal's up) in CUSTOM1 keeps wear (grime, chips, scratches) fixed to the parts as they animate.\n- Merged meshes and materials are cached per run and shared; recolours are materials, not new meshes.\n- Skinning is kept as it is: same bones, same weights.\n- The model's own shape shades it: ModelShade bakes the dark of its gaps and its sharp edges on LodKit's worker, and the mesh with them is swapped in when ready.",
   "change": "- Material looks come from Stage3D.surface_look and the model's model.json table; change those, not this.\n- Recolour slots are found by material name prefix (AUT_Armor / AUT_Red / AUT_Glow): keep those names stable in Blender.\n- A change to the vertex layout must match pbr_vc.gdshader.\n- After editing a model's materials, call `forget(id)` so it merges again."
  },
  "blocks": {
@@ -28,10 +28,10 @@
    "change": "Each distinct recolour list makes one material; keep the set of colours small (empire palettes) so this stays small."
   },
   "func apply": {
-   "hash": "20bce17eb485",
+   "hash": "9994587877a7",
    "role": "Dresses a character's model: replaces its Body mesh with the merged one and gives it the shared or recoloured material.",
-   "how": "Finds the Body, folds in any extra parts skinned to its skeleton (hiding them), gets the merged mesh, picks or makes the material for the recolour list (converted to linear), passes the noise if ready, and sets it on every surface.",
-   "why": "One call turns a dozen-surface import into a one-draw, wearable, recolourable character.",
+   "how": "Finds the Body, folds in any extra parts skinned to its skeleton (hiding them), gets the merged mesh, turns its shadow on, picks or makes the material for the recolour list (converted to linear), passes the noise if ready, and sets it on every surface.",
+   "why": "One call turns a dozen-surface import into a one-draw, wearable, recolourable character. The shadow puts the character on the ground instead of floating over it.",
    "change": "`recolor` is [main, accent, glow]; `hide` lists material-name prefixes to leave out (the Minoan android's weapons). Must run on the main thread with the model in a scene tree or instanced."
   },
   "func _bound_parts": {
@@ -84,11 +84,11 @@
    "change": "Main thread only; keep the key in step with `merged`."
   },
   "func _merge": {
-   "hash": "a38cd8255b19",
+   "hash": "634bc83451a9",
    "role": "The merge itself: every visible part's surface into one, with its look in the vertices.",
-   "how": "For each surface not hidden, gets its look (metal, roughness, glow, overridden by model.json), then appends positions, normals, bones and weights, a linear colour, [metal, rough, glow, slot] in CUSTOM0 and the rest pose in CUSTOM1, offsetting indices. LODs are made later on a worker.",
-   "why": "Materials become vertex data, so one material serves every part and one draw serves the character.",
-   "change": "It assumes four bone weights a vertex (no 8-weight flag is passed here). Slot numbers 1-3 must match pbr_vc's recolour code."
+   "how": "For each surface not hidden, gets its look (metal, roughness, glow, overridden by model.json), then appends positions, normals, bones and weights, a linear colour (alpha 1: open to the sky), [metal, rough, glow, slot + a flat edge] in CUSTOM0, the rest pose in CUSTOM1 and 'no sharp edge' (ModelShade.FAR) in CUSTOM2, offsetting indices. Then LodKit.later makes the LODs on a worker, with ModelShade.bake run first there (not headless) to fill in the occlusion and the edges.",
+   "why": "Materials become vertex data, so one material serves every part and one draw serves the character. The baked shading is slow to make, so it arrives later and the first frames draw the plain mesh.",
+   "change": "It assumes four bone weights a vertex (no 8-weight flag is passed here). Slot numbers 1-3 must match pbr_vc's recolour code. The format flags must name every CUSTOM channel given, here and in what ModelShade returns."
   },
   "func hides_in": {
    "role": "Of a list of part-name prefixes to hide, those some surface of a mesh is named by.",

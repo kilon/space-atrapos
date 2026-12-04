@@ -55,6 +55,10 @@ var _fox: MeshInstance3D         # (a model on its own rig - a red fox's (Cosmos
 var _rig                         # (... its Rig: CosmosFox.Rig / CosmosMammoth.Rig)
 var _fox_wait := false
 var _pace := 1.0
+var _kit: CreatureLook.Baked     # (the kit's meshes on their way from a worker - CreatureLook.dress)
+var _kit_groups: Array = []      # (... the pivots they hang on)
+var _swing := 0.0                # (how far its legs swing now: eased, no snap between a walk and a stand)
+var _fold := 1.0                 # (its wings: 1 folded along its flanks, 0 spread)
 
 
 
@@ -96,7 +100,9 @@ func setup(k: Dictionary, pl: CosmosPlanet, seed: int) -> void:
 		reach = maxf(b.z, b.x) * 0.55 * s + 0.2
 		_new_goal()
 		return
-	var parts := CreatureLook.dress(_body, k, _mat)   # (its body, legs, head, tail... - CreatureLook's kit, edited in Morpheas)
+	var parts := CreatureLook.dress(_body, k, _mat, pl != null)   # (its body, legs, head, tail... - CreatureLook's kit, edited in Morpheas)
+	_kit = parts.get("kit")   # (the game's: its species' meshes being made on a worker - hung on its pivots when they're done)
+	_kit_groups = parts.get("groups", [])
 	_legs = parts["legs"]
 	_head = parts["head"]
 	_tail = parts["tail"]
@@ -345,6 +351,10 @@ func _process(delta: float) -> void:
 		_ray_attach()
 	if _fox_wait and _rigged().is_ready():
 		_fox_attach()
+	if _kit and CreatureLook.ready(_kit):
+		CreatureLook.attach(_kit_groups, _kit.meshes, _mat)
+		_kit = null
+		_kit_groups = []
 	if planet == null:
 		return
 	var u := up()
@@ -511,16 +521,29 @@ func _process(delta: float) -> void:
 ## The kit's gait at speed `v` (m/s): the legs swinging on their pivots, the body bobbing, the
 ## tail, the wings, the tentacles, the head - its parts' nodes turned, no skeleton.
 func _gait(delta: float, v: float) -> void:
-	_phase += delta * (2.0 + v * 2.2 / maxf(float(kind["size"]) * float(kind["scale"]), 0.5))
-	var swing := clampf(v / maxf(float(kind["walk"]), 0.5), 0.0, 1.6) * 0.45
+	var size := maxf(float(kind["size"]) * float(kind["scale"]), 0.05)
+	var b: Vector3 = kind["body"]
+	_swing = lerpf(_swing, clampf(v / maxf(float(kind["walk"]), 0.5), 0.0, 1.6) * 0.45, minf(1.0, delta * 8.0))
+	# Its pace: a stride as long as its legs reach at this swing - its feet keep their ground, they don't slide.
+	var reach_m := 2.0 * (float(kind["leg_len"]) + b.y * 0.35) * size * sin(_swing)
+	_phase += delta * (clampf(v * PI / maxf(reach_m, 0.05), 2.0, 26.0) if v > 0.05 and not _legs.is_empty() else 2.0 + v * 2.2 / maxf(size, 0.5))
 	for l in _legs:
-		(l[0] as Node3D).rotation.x = sin(_phase + l[1]) * swing
-	_body.position.y += (absf(sin(_phase)) * 0.06 * swing - (_body.position.y - _body_base())) * minf(1.0, delta * 10.0)
+		var s := sin(_phase + l[1]) * _swing
+		if l.size() > 3 and float(l[3]) != 0.0:   # (splayed - an insect's: swung about its hip, fore and aft)
+			(l[0] as Node3D).rotation.y = float(l[3]) * s * 0.9
+			continue
+		(l[0] as Node3D).rotation.x = s
+		if l.size() > 2 and l[2] != null:   # (its knee: bent as the foot comes forward off the ground)
+			(l[2] as Node3D).rotation.x = -maxf(0.0, cos(_phase + l[1])) * _swing * 1.5
+	_body.position.y += (absf(sin(_phase)) * 0.06 * _swing - (_body.position.y - _body_base())) * minf(1.0, delta * 10.0)
 	if _tail:
 		_tail.rotation.y = sin(_phase * 0.5) * 0.4
-	var flying := _alt > 0.5
-	for w in _wings:
-		(w[0] as Node3D).rotation.z = float(w[1]) * (sin(_phase * (2.5 if flying else 0.6)) * (0.6 if flying else 0.08) + (0.0 if flying else 0.9))
+	var flying := _alt > 0.5 or float(kind.get("alt", 0.0)) > 0.0
+	_fold = lerpf(_fold, 0.0 if flying else 1.0, minf(1.0, delta * 5.0))
+	for w in _wings:   # (beating in the air; on the ground folded back along its flanks)
+		var p := w[0] as Node3D
+		p.rotation = Vector3(1.2 * _fold, -float(w[1]) * 1.35 * _fold, float(w[1]) * (sin(_phase * (2.5 if flying else 0.6)) * lerpf(0.6, 0.04, _fold) + 0.12 * _fold))
+		p.scale.x = lerpf(1.0, 0.5, _fold)
 	for t in _tentacles:
 		(t[0] as Node3D).rotation = Vector3(sin(_phase * 0.8 + float(t[1])) * 0.3, 0, cos(_phase * 0.7 + float(t[1])) * 0.3)
 	_head.rotation.x = sin(_phase * 0.5) * 0.08 + (0.25 if state == "idle" else 0.0)

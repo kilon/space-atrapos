@@ -139,9 +139,9 @@
    "change": "Never wait on the task here."
   },
   "func material": {
-   "hash": "d0e3a3751598",
+   "hash": "4719e927d095",
    "role": "The building material in an empire's palette, shared by all its towns (and, with `kit`, by your own building pieces).",
-   "how": "Converts the 12 colours to linear, sets roughness/metal per slot (bronze trim for some empires), adds the lamp flame and metal slots, then ashlar, cyclopean masonry, band pattern and ink; cached by empire.",
+   "how": "Converts the 12 colours to linear, sets roughness/metal per slot (bronze trim for some empires), adds the lamp flame and metal slots, then ashlar, cyclopean masonry, band pattern and ink; cached by empire. `rich` is on for Minoa's towns (not for kit pieces): flagstone paving, painted jars and the dressed slots (pictures, gilt, glass, leaves, frieze, painted walls), whose looks the shader holds itself.",
    "why": "One material per empire keeps draw calls and shader compiles down; changing a parameter recolours every town.",
    "change": "Add new looks per empire here; CosmosWarm's `_town` draws it at the title - check a new parameter doesn't need a fresh warm-up there."
   },
@@ -193,9 +193,9 @@
    "change": "Expensive (a full build) - call on a worker, as the map does."
   },
   "class Builder": {
-   "hash": "68497297e1d8",
+   "hash": "f51925e4845b",
    "role": "The town's mesh and solid maker: boxes, columns, lathes, roofs, whole buildings, also used by BuildKit and the dungeons.",
-   "how": "Collects vertices, normals, colours (slot, variation, base height) and indices, plus solids, walk spots, taken ground and doors. For Morpheas it carries the properties' values (`props`), whether parts are kept apart (`split`, `use`, `parts`), the joints, each kind's count, the building being built's prefix (`_bp`) and its jars' size. Split, it also tracks the building being built (`_bid`, whether its first block is the building itself), the block being built (`_blk`) and a kit piece's own part (`root`).",
+   "how": "Collects vertices, normals, colours (slot, variation, base height) and indices, plus solids, walk spots, taken ground and doors. For Morpheas it carries the properties' values (`props`), whether parts are kept apart (`split`, `use`, `parts`), the joints, each kind's count, the building being built's prefix (`_bp`) and its jars' size. Split, it also tracks the building being built (`_bid`, whether its first block is the building itself), the block being built (`_blk`) and a kit piece's own part (`root`). `_dice` and `_odice` let ornaments throw dice of their own (`dress` / `dressed`) without disturbing the layout's.",
    "why": "One builder means towns, your buildings and dungeons share the building shader and collision.",
    "change": "Every piece must write colour as (slot/255, random, height) - the shader depends on it. The game leaves props empty and split off: every default, one mesh."
   },
@@ -235,9 +235,9 @@
    "change": "Corners in order."
   },
   "Builder.func lathe": {
-   "hash": "1254f76b801e",
+   "hash": "7f6f0c4da365",
    "role": "Turns a profile round a vertical axis: columns, jars, domes, the tholos.",
-   "how": "Averages each profile point's normal, keeps flat ledges crisp, makes `segs` quads per stretch, each stretch in its own slot, and an optional flat top.",
+   "how": "Averages each profile point's normal, keeps flat ledges crisp, makes `segs` quads per stretch, each stretch in its own slot, and an optional flat top. A jar's vertices also carry the height of its foot in the colour's blue, so the shader can paint its bands from the ground up.",
    "why": "Round architecture from a list of radius-height points.",
    "change": "Profiles go bottom to top; more `segs` is smoother but costs triangles in every town."
   },
@@ -263,11 +263,11 @@
    "change": "Pass `solid = false` for ornaments too small to collide with; use `skip` to save faces against walls or the ground."
   },
   "Builder.func column": {
-   "hash": "c77316cb3810",
+   "hash": "efc7fa85941e",
    "role": "A column in the empire's order.",
-   "how": "Doric for Athens and Sparta, Ionic with volutes for Ionia, a square pillar for the Cyclades; otherwise the Aegean column, wider at the top (`taper`), with cushion capital. Adds a solid.",
+   "how": "Doric for Athens and Sparta, Ionic with volutes for Ionia, a square pillar for the Cyclades; otherwise the Aegean column, wider at the top (`taper`), with cushion capital. Adds a solid. `rich` (Minoa's palace and shrine) gilds the base's moulding and the cushion.",
    "why": "Columns are the most visible mark of each empire's style.",
-   "change": "Add an empire's own column as a new branch; keep the solid."
+   "change": "Add an empire's own column as a new branch; keep the solid. The gilt is only a slot change: no extra triangles."
   },
   "Builder.func gable": {
    "hash": "9646a43dab93",
@@ -298,18 +298,18 @@
    "change": "Add a new empire's branch here."
   },
   "Builder.func horns": {
-   "hash": "4a2b5c2f74f9",
+   "hash": "b081f25e1be5",
    "role": "Horns of consecration: a base and two horns curving up.",
-   "how": "A box and two tapered tubes.",
+   "how": "A box and two tapered tubes. `slot` lets them be gilt, `segs` how round the horns are (fewer for the rows along a palace roof).",
    "why": "The Minoan roof and altar symbol.",
    "change": "Change the curve in the point loop."
   },
   "Builder.func block": {
-   "hash": "8b8a86faf210",
+   "hash": "c7b5f366cd11",
    "role": "Builds a walk-in building from BuildKit's pieces: floors, walls with a doorway and windows, inner rooms, stairs, roof, parapet, crown and furniture. Returns its roof height.",
-   "how": "Snaps the footprint to whole kit cells against the door's side, lays slabs (leaving the stairwell open), emits wall/doorway/window/arch pieces and stairs through BuildKit, adds corner posts, then the parapet, beam ends, furniture and crown. Its building's properties (`pk`: windows, door shift, parapet, roof paint, furnishing) shape it; the kit's pieces get the building's window, door, cornice, base and wall-paint values in place of the town's, so its walls - inside and out - change together. Empty: the furniture is built and taken out again, so the dice fall the same. Split, the block is the building's part (or a room of it): its upper floors, its roof (the parapet and crown on it), its stairs, each window, door and arch, each side's plain walls a storey, its partitions, its corner posts and each piece of furniture are parts of their own on it; emptied, their parts go with them.",
+   "how": "Snaps the footprint to whole kit cells against the door's side, lays slabs (leaving the stairwell open), emits wall/doorway/window/arch pieces and stairs through BuildKit, adds corner posts, then the parapet, beam ends, furniture and crown. Its building's properties (`pk`: windows, door shift, parapet, roof paint, furnishing) shape it; the kit's pieces get the building's window, door, cornice, base and wall-paint values in place of the town's, so its walls - inside and out - change together. Empty: the furniture is built and taken out again, so the dice fall the same. Split, the block is the building's part (or a room of it): its upper floors, its roof (the parapet and crown on it), its stairs, each window, door and arch, each side's plain walls a storey, its partitions, its corner posts and each piece of furniture are parts of their own on it; emptied, their parts go with them. In a rich town (Minoa) each wall piece is repainted (`_repaint`, the block's colour from `_wall_hue`) and dressed (`_dress_piece`: glass or bars in the windows, frescoes on the walls); the parapet becomes a frieze of beam ends under a pale coping; and `_dress_block` adds what stands by the door and on the roof.",
    "why": "Town buildings are made of the same pieces you build with, so they can be entered and edited consistently.",
-   "change": "Door side 0 -x, 1 +x, 2 -z, 3 +z. Changing piece names or sizes means changing BuildKit too; the window chance is in the wall loop. Every property's default leaves the build exactly as the game makes it (the game passes none)."
+   "change": "Door side 0 -x, 1 +x, 2 -z, 3 +z. Changing piece names or sizes means changing BuildKit too; the window chance is in the wall loop. Every property's default leaves the build exactly as the game makes it (the game passes none). The dressing draws its dice through `dress` / `dressed`, so it never changes the layout."
   },
   "Builder.func _beam_ends": {
    "hash": "b9eeee75d724",
@@ -340,9 +340,9 @@
    "change": "Keep `rise` within what the walker can step (about 0.4 m)."
   },
   "Builder.func palace": {
-   "hash": "e0eeef063daa",
+   "hash": "0a4055b00ed7",
    "role": "Builds a city's palace: wings round a court, a colonnade, gateways, a grand staircase, an altar.",
-   "how": "Reserves its ground, paves the court, places west wings (throne room), east, north and south wings, columns and lintels, stairs to the south wing's roof, the altar and walk spots. Split, the court is the palace's part; each wing is a room on it (its pieces as a house's), and each colonnade column, the colonnade's beam, each gateway column, the gateway's lintel, the grand staircase, the altar and its horns are parts of their own.",
+   "how": "Reserves its ground, paves the court, places west wings (throne room), east, north and south wings, columns and lintels, stairs to the south wing's roof, the altar and walk spots. Split, the court is the palace's part; each wing is a room on it (its pieces as a house's), and each colonnade column, the colonnade's beam, each gateway column, the gateway's lintel, the grand staircase, the altar and its horns are parts of their own. Minoa's is then dressed by `_dress_palace`; its columns are the gilt kind.",
    "why": "The city's centrepiece and its HUD name.",
    "change": "Numbers are metres from the palace centre; `taken` keeps houses off it."
   },
@@ -361,16 +361,16 @@
    "change": "Lot size and the house chance are the knobs; changing them moves every house in every town. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "Builder.func _house": {
-   "hash": "b1e0adf8edb6",
+   "hash": "8f412feb9c07",
    "role": "A house on a lot: 1-3 storeys, sometimes an upper room or roof pergola.",
-   "how": "Random size within the lot, front set to the door side, `block`, then an extra storey or pergola by chance. Its width, depth, storeys, upper storey and pergola can be set by the house properties - the dice still thrown as before. Split, its pergola is a part of its own.",
+   "how": "Random size within the lot, front set to the door side, `block`, then an extra storey or pergola by chance. Its width, depth, storeys, upper storey and pergola can be set by the house properties - the dice still thrown as before. Split, its pergola is a part of its own. Minoa's pergola gets a flowering vine over it.",
    "why": "Variety along streets from one routine.",
    "change": "Storey odds are in the `st` line. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "Builder.func _garden": {
-   "hash": "99df125876d7",
+   "hash": "40db5011548a",
    "role": "A garden lot: a low wall and storage jars.",
-   "how": "A wall box and 2-5 jars. Its walls (height, thickness, length, sides, gate, coping, paint), its jars (count, size, spread) and what's more (beds, trees, bench, well, path) are the garden properties; what's added keeps the dice as they were. Split, the front wall is the garden's part; each jar, other wall, bed, tree, the bench, the well and the path are parts of their own on it.",
+   "how": "A wall box and 2-5 jars. Its walls (height, thickness, length, sides, gate, coping, paint), its jars (count, size, spread) and what's more (beds, trees, bench, well, path) are the garden properties; what's added keeps the dice as they were. Split, the front wall is the garden's part; each jar, other wall, bed, tree, the bench, the well and the path are parts of their own on it. Minoa's gets two cypresses at the back, a flower bed inside the wall and a bench, drawn with the ornaments' dice.",
    "why": "Breaks up rows of houses.",
    "change": "Its wall is solid; keep jars inside the lot so they don't block the street. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
@@ -396,16 +396,16 @@
    "change": "`k` scales it."
   },
   "Builder.func shrine": {
-   "hash": "8f9c9715c729",
+   "hash": "cb3ac08c39fe",
    "role": "Builds the town's shrine, the empire's way.",
-   "how": "A temple with a peristyle and gable (Athens, Ionia), a tholos (Mycenae), a domed chapel (Cyclades), a shielded hall (Sparta), or the Minoan three rooms; then steps and a walk spot. Built with the \"shrine_\" properties; the Minoan shrine's platform, middle room, side rooms, horns, columns, porch and steps read them. Split, the platform is the shrine; each room, each horns, each column, the porch's beam and the steps are parts of their own on it. Every empire's: Athens' and Ionia's columns each, the entablature and the roof; Mycenae's tholos cap, the passage's walls, the door, the lintel, the relieving triangle and the gold band; the Cyclades' dome, figures and columns; Sparta's columns, porch and roof.",
+   "how": "A temple with a peristyle and gable (Athens, Ionia), a tholos (Mycenae), a domed chapel (Cyclades), a shielded hall (Sparta), or the Minoan three rooms; then steps and a walk spot. Built with the \"shrine_\" properties; the Minoan shrine's platform, middle room, side rooms, horns, columns, porch and steps read them. Split, the platform is the shrine; each room, each horns, each column, the porch's beam and the steps are parts of their own on it. Every empire's: Athens' and Ionia's columns each, the entablature and the roof; Mycenae's tholos cap, the passage's walls, the door, the lintel, the relieving triangle and the gold band; the Cyclades' dome, figures and columns; Sparta's columns, porch and roof. Minoa's is then dressed by `_dress_shrine`, with gilt columns.",
    "why": "The most distinct building of each empire's towns.",
    "change": "Its ground is reserved by TownStreets.shrine_rect - keep the building within it. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "Builder.func logistics": {
-   "hash": "92868eafc7bc",
+   "hash": "a6a79b0e8c14",
    "role": "Builds a city's logistics house: a warehouse by the field with loading arches, sign, raised lantern roof and awning.",
-   "how": "A one-storey `block` with door and arches on +x, then sign, lantern, awning and steps; walk spots for couriers. Split, its sign, the lantern and the lantern's roof, the awning, each bracket and each step are parts of their own on it.",
+   "how": "A one-storey `block` with door and arches on +x, then sign, lantern, awning and steps; walk spots for couriers. Split, its sign, the lantern and the lantern's roof, the awning, each bracket and each step are parts of their own on it. In Minoa a striped cloth lies over the awning's boards.",
    "why": "Couriers' parcels go here.",
    "change": "Size and arches tie to `LOGISTICS`, `PALLET` and CosmosLandingField."
   },
@@ -506,6 +506,142 @@
    "why": "They're one of a kind, not a numbered house; as instances of the kinds that fit they need no property rows of their own (they'd be dead in the default village).",
    "change": "Not split (the game) it does nothing.",
    "hash": "67e8d482fff2"
+  },
+  "const PIC": {
+   "role": "Slot numbers past the palette that only the rich towns (Minoa's) use, all drawn by the building shader: a picture on one quad, gilt, glowing blue glass, leaves, blossoms, the frieze of round beam ends, and a painted wall (a dado of running waves under the house's colour).",
+   "change": "Each number must match the slot the building shader tests for. 12-14 are taken by the flames and the lamps; a new one goes after 21, with its look written in the shader.",
+   "hash": "1994d563c77f"
+  },
+  "enum { #2": {
+   "role": "The pictures the shader can paint on a PIC quad: four wall frescoes (dolphins, bull leapers, lilies, shields), the double-axe banner, the floor medallion and the awning's stripes.",
+   "change": "The number travels in the quad's colour alpha (`picture`); the shader's picture code must have a branch for each. Frescoes are 2 wide by 1 high, the banner 1 by 2, the medallion square.",
+   "hash": "c6db8b162c55"
+  },
+  "Builder.func picture": {
+   "role": "Adds one quad that the shader paints a picture on: a fresco, a banner, a medallion, an awning.",
+   "how": "Four vertices in the PIC slot whose green and blue run 0-1 across the quad (the picture's coordinates) and whose alpha carries which picture (1 - id/64); winds the two triangles so the quad faces `n`.",
+   "why": "A whole painting costs two triangles; the detail is in the shader, not the mesh.",
+   "change": "Corners go a, b, c, d round the quad with a-b the bottom edge. A picture seen from both sides needs two quads (see `banner`).",
+   "hash": "00ec9d07f254"
+  },
+  "Builder.func hang": {
+   "role": "A picture hung upright: centred at a point, a width and height, facing `n`.",
+   "how": "Works out the right and up half-extents from `n` and calls `picture` with the four corners.",
+   "why": "Wall frescoes and banners are always upright rectangles; this saves spelling out corners.",
+   "change": "Only for vertical pictures - a floor or a sloping awning calls `picture` directly.",
+   "hash": "c1402d4b869b"
+  },
+  "Builder.func dress": {
+   "role": "Switches to the ornaments' own dice, seeded by where the ornament is.",
+   "how": "The first call puts the layout's generator aside and swaps in a spare one; every call seeds it from the position rounded to 10 cm.",
+   "why": "Ornaments were added after the towns were laid out: if they drew from the layout's dice, every house after them would move. Seeding by place also keeps an ornament the same whatever is built before it.",
+   "change": "Always pair with `dressed`. Anything random added to a rich town's decoration belongs between the two.",
+   "hash": "90cab4765de7"
+  },
+  "Builder.func dressed": {
+   "role": "Gives the layout its dice back after `dress`.",
+   "how": "Restores the generator put aside, if any.",
+   "why": "So the town's streets, houses and furniture come out exactly as before the ornaments existed.",
+   "change": "Safe to call when `dress` wasn't.",
+   "hash": "c87e01af7245"
+  },
+  "Builder.func _wall_hue": {
+   "role": "Picks which colour a rich town's block is painted: 0 the house's own ochre, 1 red ochre, 3 lime white, 4 a blue wash.",
+   "how": "The throne room is always red; otherwise a hash of the block's corner picks from odds that differ for palace wings and shrines (more red) and houses (mostly ochre).",
+   "why": "A street of one colour looks flat; hashing by place keeps each house's colour fixed without using the dice.",
+   "change": "The numbers index the shader's wall colours - add one there before returning a new number.",
+   "hash": "160dbbad6bfa"
+  },
+  "Builder.func _repaint": {
+   "role": "Turns a just-built kit piece's plain wall into a painted one, and its wooden frames gilt.",
+   "how": "Walks the vertices added since `v0`: those in the WALL slot move to PAINTED with the hue packed beside the old variation in green and the storey's foot height in blue; for windows and doors, WOOD becomes GILT.",
+   "why": "The kit builds every empire's walls the same way; repainting afterwards dresses Minoa's without a second set of pieces.",
+   "change": "Green holds hue x 32 + variation (0-31): the shader unpacks it the same way. Only touches the slots named.",
+   "hash": "986c89f456fe"
+  },
+  "Builder.func dsub": {
+   "role": "Names an ornament as a part of the building or block being built (Morpheas only).",
+   "how": "When parts are kept apart, counts this kind under its parent and calls `sub` with a numbered name; otherwise does nothing.",
+   "why": "So each planter, banner or fresco can be picked and moved on its own in Morpheas, at no cost in the game.",
+   "change": "Call it just before building the ornament. Names must stay stable - saved edits refer to them.",
+   "hash": "451c88679b51"
+  },
+  "Builder.func _dress_piece": {
+   "role": "Dresses one outer wall piece of a rich town: glass or bars in a window, a fresco on a plain wall.",
+   "how": "Skips partitions. From a hash of the piece's place: grand buildings' windows and most upper ones get gilt glazing bars and a pane of glowing glass (both faces); the rest get dark bars. A plain wall gets a 2 x 1 m fresco at eye height by chance - twice as often on palaces and shrines, half as often upstairs.",
+   "why": "Windows were empty holes and walls bare; this is where most of the new detail a street shows comes from.",
+   "change": "Odds are the `k <` thresholds (per thousand). The window's size follows the building's `window_size` property.",
+   "hash": "bc25b115570d"
+  },
+  "Builder.func _dress_block": {
+   "role": "Dresses a rich town's whole building: what stands by its door and on its roof.",
+   "how": "Either side of the door, by dice: a cypress planter, a flower planter, a jar, a brazier or a bench (palaces and shrines favour braziers); houses sometimes get a striped awning over the door. A big house's free roof corner may get a skylight, a roof garden or an awning with a bench. Palace wings get light wells down the middle and rows of horns along the long edges.",
+   "why": "Gives each building its own character and the streets things at walking height.",
+   "change": "Everything added has a solid where you could walk into it. Keep door ornaments 1.45 m to the side so the doorway stays clear.",
+   "hash": "55ef7e51b8af"
+  },
+  "Builder.func skylight": {
+   "role": "A glass light well on a roof.",
+   "how": "A box of the glowing glass slot on a pale kerb, crossed by two gilt bars.",
+   "why": "Breaks up the flat roofs seen from the air and glows at night.",
+   "change": "`r` is its half-width; it is low enough to step over and has no solid.",
+   "hash": "cd178c753648"
+  },
+  "Builder.func planter": {
+   "role": "A painted stone planter with a small cypress (0) or a flowering bush (1).",
+   "how": "A box in the fresco slot (half a metre high so the band's spirals fit whole) with a pale rim, then a lathe of leaves - tall and pointed, or low with blossom on top - and a solid.",
+   "why": "Green and colour at street level from a few dozen triangles.",
+   "change": "`k` scales it. 7 segments keep it cheap; many stand in every town.",
+   "hash": "bbc93e0aa001"
+  },
+  "Builder.func cypress": {
+   "role": "A cypress growing from the ground.",
+   "how": "A thin trunk and a tall pointed lathe of leaves, with a slim solid.",
+   "why": "The gardens' skyline.",
+   "change": "`h` is its height; the profile's radii are fractions of it.",
+   "hash": "e99c60b67244"
+  },
+  "Builder.func brazier": {
+   "role": "A gilt tripod brazier with coals and a flame.",
+   "how": "Three tube legs, a lathed bowl, a dark disc of coals and two lathed flames in the kit's flame slot (lit by the shader), plus a solid.",
+   "why": "Fire by the doors of palaces and shrines; it glows at night without a light of its own.",
+   "change": "`k` scales it. The flame slot is BuildKit.FLAME - the same as the kit's torches.",
+   "hash": "545df60a2b23"
+  },
+  "Builder.func bench": {
+   "role": "A stone bench.",
+   "how": "A pale slab on two stone feet, along x or z, with a solid.",
+   "why": "Street furniture that reads at a glance.",
+   "change": "`L` is its length.",
+   "hash": "194f09639870"
+  },
+  "Builder.func banner": {
+   "role": "A standing banner: a gilt pole with the double-axe cloth.",
+   "how": "A stone foot, a gilt pole with a finial and a crossbar, and the banner picture hung on both faces.",
+   "why": "Marks the palace gates and the shrine from across the square.",
+   "change": "`n` is the way it faces; `h` the pole's height.",
+   "hash": "bdf042a1b0ba"
+  },
+  "Builder.func awning": {
+   "role": "A striped cloth awning sloping out from a wall on two poles.",
+   "how": "One picture quad (both faces) from the wall edge down and out by `d`, and two thin wooden struts.",
+   "why": "Shade over doors and stalls: the stripes are the shader's.",
+   "change": "`at` is the middle of its wall edge, `n` points out from the wall.",
+   "hash": "f7a31d155d94"
+  },
+  "Builder.func _dress_palace": {
+   "role": "Dresses Minoa's palace court and gates.",
+   "how": "A painted medallion on the court floor, braziers by the altar, cypress planters in the corners, benches, banners outside both gateways and gilt horns over their lintels, plastered roofs on the gateway and colonnade, a row of jars, and a gilt rail on pale posts up the grand staircase.",
+   "why": "The palace is the town's centre and was a bare paved yard.",
+   "change": "Positions are metres from the palace centre, like `palace` - move them together. Each is its own part in Morpheas (`dsub`).",
+   "hash": "fdb3656cbda8"
+  },
+  "Builder.func _dress_shrine": {
+   "role": "Dresses Minoa's shrine.",
+   "how": "A medallion on the porch floor, a brazier, a banner and a cypress planter either side, three gilt horns along the porch roof, and a plastered roof on the porch.",
+   "why": "The shrine should be the richest building after the palace.",
+   "change": "`pf` is the platform's scale property: the banners and planters move out with it.",
+   "hash": "1b76539c03b0"
   }
  }
 }

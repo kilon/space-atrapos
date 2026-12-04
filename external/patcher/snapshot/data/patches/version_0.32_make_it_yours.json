@@ -3,7 +3,7 @@
  "id": "0.32",
  "title": "Make it yours",
  "date": "2026-11-26",
- "summary": "Version 0.32 puts the game's own tools in your hands: everything in it can be changed - while it runs, in Talos, or in mods of your own - and the changes are shared as easily as they are made. It starts with ECurves (patch 0025): every model an ECurve object, fast enough for a whole character. Then quads along the edges (patch 0026): bakes in quads that follow their edges, and settings that fit. Then joined solids (patch 0027). Then clean topology (patch 0028). Then living worlds (patch 0029). Then turning worlds (patch 0030). Then pilots and the law (patch 0031). Then Morpheas and finer worlds (patch 0032): levels of detail in unseen steps, and every look the game makes live-coded in Talos. Then Morpheas, condensed (patch 0033): small icons on rows the panels already have, the room to the work. Then ECurves in Morpheas (patch 0034): one editor for code and modelling, assets as recipes. Then everything is ECurves (patch 0035). Then back to procedural (patch 0036). Then ships you can board (patch 0037). Then mesh objects (patch 0038): plain meshes with an Edit mode of their own, a knife that shows its cut, interiors walked through as you edit them. Then soft edges (patch 0039): one knife for both kinds of object, lofts made of edges, grids of quads along the edges, soft unless made sharp. Then Cyclops (patch 0040): the code explained a block at a time - what it's for, how, why, how to change it - in pictures you can click. Then notes for every script (patch 0041): Cyclops explains all 352 of the game's scripts. Then booleans as modifiers (patch 0042): a Blender-like stack on every solid. Then booleans you can trust (patch 0043): cuts that keep everything they don't touch, keep their paint, follow generated parts through every build and are quick enough to drag. Then every asset in parts (patch 0044).",
+ "summary": "Version 0.32 puts the game's own tools in your hands: everything in it can be changed - while it runs, in Talos, or in mods of your own - and the changes are shared as easily as they are made. It starts with ECurves (patch 0025): every model an ECurve object, fast enough for a whole character. Then quads along the edges (patch 0026): bakes in quads that follow their edges, and settings that fit. Then joined solids (patch 0027). Then clean topology (patch 0028). Then living worlds (patch 0029). Then turning worlds (patch 0030). Then pilots and the law (patch 0031). Then Morpheas and finer worlds (patch 0032): levels of detail in unseen steps, and every look the game makes live-coded in Talos. Then Morpheas, condensed (patch 0033): small icons on rows the panels already have, the room to the work. Then ECurves in Morpheas (patch 0034): one editor for code and modelling, assets as recipes. Then everything is ECurves (patch 0035). Then back to procedural (patch 0036). Then ships you can board (patch 0037). Then mesh objects (patch 0038): plain meshes with an Edit mode of their own, a knife that shows its cut, interiors walked through as you edit them. Then soft edges (patch 0039): one knife for both kinds of object, lofts made of edges, grids of quads along the edges, soft unless made sharp. Then Cyclops (patch 0040): the code explained a block at a time - what it's for, how, why, how to change it - in pictures you can click. Then notes for every script (patch 0041): Cyclops explains all 352 of the game's scripts. Then booleans as modifiers (patch 0042): a Blender-like stack on every solid. Then booleans you can trust (patch 0043): cuts that keep everything they don't touch, keep their paint, follow generated parts through every build and are quick enough to drag. Then every asset in parts (patch 0044): every generated asset comes apart into parts with their own properties and shape curves, dragged in from a Parts tab and snapped onto their sockets. Then worn armour, living animals, painted towns (patch 0045): characters shaded by their own shape, the animals rebuilt with coats and a walk that fits their legs, and Minoa's towns painted and dressed.",
  "patches": [
   "0025",
   "0026",
@@ -24,7 +24,8 @@
   "0041",
   "0042",
   "0043",
-  "0044"
+  "0044",
+  "0045"
  ],
  "steps": [
   {
@@ -2340,85 +2341,218 @@
   {
    "patch": "0044",
    "title": "Patch 0044 - Every asset in parts",
-   "text": "Every asset made by code now comes apart into parts. A ship's wings, engines, emblems, legs and horns, a house's roof, doors and windows, a creature's eyes - each its own part, with its own properties in Morpheas's new Properties tab (sliders, defaults and resets; a ship has 110, each part 21 more for its shape and warp).",
+   "text": "Every asset made by code comes apart into parts you can pick - wings, engines, emblems, roofs, eyes - each with its properties in the Properties tab and its shape curves in Edit mode. The Parts tab drags parts in, snapping onto their sockets with no gap. Every asset and part turns in the browser, cities and forests no longer stutter, and Cyclops opens and closes without freezing.",
    "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "EVERY ASSET IN PARTS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
     {
      "t": "box",
      "rect": [
-      200,
       40,
-      600,
-      80
+      90,
+      280,
+      110
      ],
-     "label": "PATCH 0044\nEvery asset in parts",
+     "stroke": "cyan",
+     "label": "parts + properties\n(110 on a ship)",
      "size": 18,
-     "stroke": "gold"
+     "delay": 0.2
     },
     {
-     "t": "badge",
-     "at": [
-      210,
-      200
+     "t": "box",
+     "rect": [
+      360,
+      90,
+      280,
+      110
      ],
-     "text": "Every generated asset in parts, ea",
-     "color": "cyan",
-     "size": 15,
-     "delay": 0.3
+     "stroke": "gold",
+     "label": "Parts tab:\nsnap onto sockets",
+     "size": 18,
+     "delay": 0.4,
+     "pulse": true
     },
     {
-     "t": "badge",
-     "at": [
-      500,
-      200
+     "t": "box",
+     "rect": [
+      680,
+      90,
+      280,
+      110
      ],
-     "text": "The Parts tab, sockets and snappin",
-     "color": "green",
-     "size": 15,
-     "delay": 0.44999999999999996
-    },
-    {
-     "t": "badge",
-     "at": [
-      790,
-      200
-     ],
-     "text": "Shape curves in a part's Edit mode",
-     "color": "purple",
-     "size": 15,
+     "stroke": "green",
+     "label": "shape curves\nin Edit mode",
+     "size": 18,
      "delay": 0.6
     },
     {
-     "t": "badge",
-     "at": [
-      210,
-      290
+     "t": "box",
+     "rect": [
+      40,
+      260,
+      280,
+      110
      ],
-     "text": "Every asset turns in the asset bro",
-     "color": "gold",
-     "size": 15,
-     "delay": 0.75
+     "stroke": "purple",
+     "label": "1227 previews\nturning",
+     "size": 18,
+     "delay": 0.8
+    },
+    {
+     "t": "box",
+     "rect": [
+      360,
+      260,
+      280,
+      110
+     ],
+     "stroke": "purple",
+     "label": "city: worst frame\n90 -> 19 ms",
+     "size": 18,
+     "delay": 1.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      680,
+      260,
+      280,
+      110
+     ],
+     "stroke": "purple",
+     "label": "Cyclops: no\nfreeze on close",
+     "size": 18,
+     "delay": 1.2
     },
     {
      "t": "badge",
      "at": [
       500,
-      290
+      450
      ],
-     "text": "Cities and forests without lag spi",
-     "color": "red",
-     "size": 15,
-     "delay": 0.8999999999999999
+     "text": "the game's assets unchanged by default",
+     "color": "gold",
+     "size": 18,
+     "delay": 1.4
+    }
+   ]
+  },
+  {
+   "patch": "0045",
+   "title": "Patch 0045 - Worn armour, living animals, painted towns",
+   "text": "The automaton, Minoa's people, the animals and Minoa's towns look far better. Characters are shaded by their own shape: paint chipped along the edges that stick out, dirt along the inner corners, darker gaps, each surface with its own relief, and shadows under their feet. The animals are rebuilt - smooth bodies, knees, hooves and paws, eyes, horns that sweep and spiral, coats of fur, wool, scales and feathers - and walk without sliding. Minoa's buildings are painted and dressed: wave dados, frescoes, blue glass, friezes, planters, braziers, banners, gilt horns.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "WORN ARMOUR, LIVING ANIMALS, PAINTED TOWNS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      90,
+      280,
+      110
+     ],
+     "stroke": "cyan",
+     "label": "characters: chipped\nedges, dirty corners",
+     "size": 18,
+     "delay": 0.2
+    },
+    {
+     "t": "box",
+     "rect": [
+      360,
+      90,
+      280,
+      110
+     ],
+     "stroke": "gold",
+     "label": "animals: lofted\nbodies, 8 coats",
+     "size": 18,
+     "delay": 0.4,
+     "pulse": true
+    },
+    {
+     "t": "box",
+     "rect": [
+      680,
+      90,
+      280,
+      110
+     ],
+     "stroke": "red",
+     "label": "Minoa's towns:\npainted and dressed",
+     "size": 18,
+     "delay": 0.6
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      260,
+      280,
+      110
+     ],
+     "stroke": "purple",
+     "label": "baked on a worker,\n0.3 s once a model",
+     "size": 18,
+     "delay": 0.8
+    },
+    {
+     "t": "box",
+     "rect": [
+      360,
+      260,
+      280,
+      110
+     ],
+     "stroke": "purple",
+     "label": "a species' meshes\nmade once, shared",
+     "size": 18,
+     "delay": 1.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      680,
+      260,
+      280,
+      110
+     ],
+     "stroke": "purple",
+     "label": "a city: +16%\ntriangles, same meshes",
+     "size": 18,
+     "delay": 1.2
     },
     {
      "t": "badge",
      "at": [
-      790,
-      290
+      500,
+      450
      ],
-     "text": "Menus, materials, Patch Notes, ver",
-     "color": "blue",
-     "size": 15,
-     "delay": 1.05
+     "text": "models untouched: all of it shading and code",
+     "color": "gold",
+     "size": 18,
+     "delay": 1.4
     }
    ]
   }

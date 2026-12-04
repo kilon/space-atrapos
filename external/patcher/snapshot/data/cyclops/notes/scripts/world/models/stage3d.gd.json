@@ -152,11 +152,11 @@
    "change": "Used by `_make` and model_view.gd; clear `_mats` to rebuild after changing a look."
   },
   "func surface_look": {
-   "hash": "07856ba2478f",
+   "hash": "2643bbe86416",
    "role": "How a part's surface takes light, from its material's name and kind: metal, roughness, glow, hidden.",
-   "how": "Matches name fragments in order (ink, glow/eye, matte organics, gold/bronze/gun, armour, grey/red, joints, leather...) with a neutral default.",
-   "why": "The Blender kit's material names carry the meaning, so photoreal looks need no per-material data. CosmosModels uses it for the merged characters too.",
-   "change": "Order matters - the first match wins. Keep material names stable in Blender; renaming one changes its look."
+   "how": "Matches name fragments in order (ink, glow/eye, woven cloth, bone and hide, gold/bronze, gunmetal, lacquered armour, enamel colours, bare grey alloy, rubber joints, leather...) with a neutral default. Painted parts are given no metal and a low roughness, bare metals a high metal value.",
+   "why": "The Blender kit's material names carry the meaning, so photoreal looks need no per-material data. CosmosModels uses it for the merged characters too, and pbr_vc tells the surface kinds apart from these two numbers (paint gets a clear coat and chips, rough non-metals a weave, metals a polish).",
+   "change": "Order matters - the first match wins. Keep material names stable in Blender; renaming one changes its look. pbr_vc's thresholds (metal 0.25-0.5, roughness 0.56-0.68) decide the surface kind: keep new looks clear of them."
   },
   "func _lin": {
    "hash": "110e16285a29",

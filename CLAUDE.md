@@ -65,6 +65,17 @@ data/docs/*.md (F1).
   never under 14 px (Settings.MIN_FONT - the helpers clamp; tests/test_fonts.gd); no helper text (the tutorial's icon); walk in and out of ships
   through doors, no teleporting; the camera never clips.
 
+## Windows: mine upper-left, the user's playtests lower-left (a rule - always)
+
+Since 2026-12-04 (the user: "make a rule and always follow it, your playtests up left, my playtests low left"), and the
+game enforces it (Settings.window_at): **every window I open passes the user arg `--bot`** - it goes to the upper-left
+(0,30) by itself, takes no focus and no mouse - plus `--mute`; **a playtest opened for the user passes `--playtest`** - it
+goes to the lower-left by itself (their resolution setting, kept on screen) - plus `--mute --live`, never `--bot`, no
+`--resolution`, their user data backed up first and never restored. Forms:
+`godot --path . --position 0,30 --resolution 1600x900 [-s <script>] -- --bot --mute <args>` (mine) and
+`godot --path . -- --playtest --mute --live` (theirs). No window of mine without `--bot`: check the command before every
+windowed run, and spell the form out in every brief to an agent that may open one.
+
 ## Frame rate: fast enough, nothing loads in the foreground
 
 Since 2026-11-30 the bar is "fast enough", not 600 FPS (the user: "i dont care about the FPS limit, instead
@@ -117,7 +128,7 @@ LoadVeil (CosmosGame.begin / begin_state). Saves: the old format (SaveGame slots
 CosmosGame.snapshot: player, galaxy, missions, quest, ship position in map units, "cosmos3d" extras).
 Scale: 10 m a map unit (PlanetShape.PX_TO_M). New 3D materials: add one to CosmosWarm (no compile hitches);
 share meshes; characters through CosmosModels. Tests: tests/test_cosmos.gd; frame rate: `fps_test.py 3d`
-and `loading`; my own windows always pass the user arg `--bot` (no focus, no mouse capture).
+and `loading`; my own windows always pass the user arg `--bot` (the upper-left, no focus, no mouse capture - "Windows" above).
 Done since: big stations (CosmosStation: pads, lifts, solid parts - push_out / cam_hit), manual docking (F a pad,
 thrusters Space/Ctrl/Q/E, touchdown, the lift), traders on pads (haulers); towns (CosmosTown: palace, houses,
 shrine, storehouse, landing field - one mesh, building.gdshader slots; PlanetShape.flats level their ground;

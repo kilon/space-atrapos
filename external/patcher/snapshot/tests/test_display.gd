@@ -24,3 +24,15 @@ func test_window_kept_on_screen() -> void:
 	check_eq(Settings.on_screen(Vector2i(0, 1020), Vector2i(1920, 1080), usable), Vector2i(0, 1019), "1080p at the bottom-left: moved up just enough")
 	check_eq(Settings.on_screen(Vector2i(100, 100), Vector2i(1920, 1080), usable), Vector2i(100, 100), "one that fits: where it was asked for")
 	check_eq(Settings.on_screen(Vector2i(3000, 50), Vector2i(1600, 900), usable), Vector2i(2240, 50), "off the right edge: moved left")
+
+
+## The rule for where a run's window goes: Claude's windows (--bot) at the upper-left, a playtest opened
+## for you (--playtest) at the lower-left, a place given outright wins, anything else the centre.
+func test_window_place_by_who_opened_it() -> void:
+	check_eq(Settings.window_at(PackedStringArray(["--bot", "--mute"])), Settings.UP_LEFT, "a bot's window: the upper-left")
+	check_eq(Settings.window_at(PackedStringArray(["--playtest", "--mute", "--live"])), Settings.LOW_LEFT, "your playtest: the lower-left")
+	check_eq(Settings.window_at(PackedStringArray(["--bot", "--window-at=40,50"])), Vector2i(40, 50), "a place given: there")
+	check_eq(Settings.window_at(PackedStringArray([])), Vector2i(-1, -1), "the game started by itself: the centre")
+	var usable := Rect2i(0, 0, 3840, 2099)
+	check_eq(Settings.on_screen(Settings.LOW_LEFT, Vector2i(1920, 1080), usable), Vector2i(0, 1019), "the lower-left: as low as the screen lets a 1080p window")
+	check_eq(Settings.on_screen(Settings.UP_LEFT, Vector2i(1600, 900), usable), Vector2i(0, 30), "the upper-left: under the title bar's height")

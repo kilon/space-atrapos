@@ -43,6 +43,19 @@ const STOREY := FLOOR + BuildKit.WALL_H   # (a storey's top: the kit's)
 const SHADER := preload("res://shaders/world/building.gdshader")
 ## Slots (the vertices' red channel): the palette's parts.
 enum { WALL, STONE, PALE, RED, BLACK, FRESCO, TRIM, DARK, HORNS, WOOD, JAR, ROOF }
+## Past the palette (12 the kit's flames, 13 and 14 the lamps' - TownLamps): what the rich towns (Minoa's) are dressed
+## in, made by the building shader - a picture painted on one quad (Builder.picture: its PICTURES), gilt, glowing blue
+## glass, leaves, blossoms, a frieze of round beam ends, a painted wall (a dado of running waves under the house's colour).
+const PIC := 15
+const GILT := 16
+const GLASS := 17
+const LEAF := 18
+const BLOOM := 19
+const FRIEZE := 20
+const PAINTED := 21
+## The shader's pictures: wall frescoes (2 x 1: dolphins, the bull leapers, lilies, figure-of-eight shields), a banner
+## (1 x 2: the double axe), a floor's medallion (1 x 1), an awning's stripes (any).
+enum { P_NONE, P_DOLPHINS, P_BULL, P_LILIES, P_SHIELDS, P_BANNER, P_MEDALLION, P_AWNING }
 ## The empires' looks: [wall, stone, pale, column, capital, fresco, trim, dark, horns, wood, jar, roof],
 ## and the columns' taper (> 1: wider at the top, the Aegean way).
 const LOOKS := {
@@ -617,6 +630,7 @@ static func material(empire: String, kit := false) -> ShaderMaterial:
 	m.set_shader_parameter("ashlar", 0.0 if empire == "cave" else (2.0 if empire in ["dungeon", "athens", "ionia", "sparta", "mycenae"] else 1.0))
 	m.set_shader_parameter("cyclopean", 1.0 if empire == "mycenae" else 0.0)
 	m.set_shader_parameter("band_style", int(BANDS.get(empire, 0)))
+	m.set_shader_parameter("rich", 1.0 if empire == "minoa" and not kit else 0.0)   # (its paving in flagstones, its jars painted)
 	var ink: Array = L[TRIM] if empire in ["sparta", "mycenae"] else [0.93, 0.88, 0.74]
 	m.set_shader_parameter("band_ink", Color(ink[0], ink[1], ink[2]).srgb_to_linear())
 	if kit:
@@ -757,6 +771,8 @@ class Builder:
 	var root := ""               # (split: a kit piece's own part - its pieces' parts on it: BuildKit._sub)
 	var _bp := ""                # (the building being built's properties' prefix: "house_", "shrine_", "store_"; "" none)
 	var _jar_k := 1.0            # (its jars' size)
+	var _dice: RandomNumberGenerator = null   # (dress: the layout's dice, kept while the ornaments throw their own)
+	var _odice := RandomNumberGenerator.new()
 
 	## (Split) A new instance of part kind `kind`: "<kind>#<n>".
 	func next(kind: String) -> String:
@@ -900,6 +916,40 @@ class Builder:
 		else:
 			idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
 
+	## A picture (the building shader's - PICTURES: `id`) painted on one quad: a its lower left, b its lower right, c, d
+	## above them, facing `n` (its corners carry the picture's own coordinates in their colours' green and blue).
+	func picture(id: int, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3) -> void:
+		var base := verts.size()
+		verts.append_array([a, b, c, d])
+		var al := 1.0 - id / 64.0
+		var r := PIC / 255.0
+		cols.append_array([Color(r, 0, 0, al), Color(r, 1, 0, al), Color(r, 1, 1, al), Color(r, 0, 1, al)])
+		for k in 4:
+			norms.append(n)
+		if (b - a).cross(c - a).dot(n) > 0.0:
+			idx.append_array([base, base + 2, base + 1, base, base + 3, base + 2])
+		else:
+			idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+
+	## A picture hung flat on a wall: its middle at `at`, `w` x `h`, facing out along `n` (level).
+	func hang(id: int, at: Vector3, w: float, h: float, n: Vector3) -> void:
+		var rt := Vector3.UP.cross(n).normalized() * (w * 0.5)
+		var up := Vector3(0, h * 0.5, 0)
+		picture(id, at - rt - up, at + rt - up, at + rt + up, at - rt + up, n)
+
+	## Ornaments from here on (a rich town's dress - `at`: where, their own dice's seed): the layout's dice put by, so
+	## the town stays laid out as it was whatever is hung on it. `dressed` when done.
+	func dress(at: Vector3) -> void:
+		if _dice == null:
+			_dice = rng
+			rng = _odice
+		rng.seed = hash([roundi(at.x * 10.0), roundi(at.y * 10.0), roundi(at.z * 10.0)])
+
+	func dressed() -> void:
+		if _dice != null:
+			rng = _dice
+			_dice = null
+
 	## A quad with a normal at each corner (smooth shading: lathes, tubes).
 	func quad_n(a: Vector3, b: Vector3, c: Vector3, d: Vector3, na: Vector3, nb: Vector3, nc: Vector3, nd: Vector3, col: Color) -> void:
 		var base := verts.size()
@@ -928,7 +978,7 @@ class Builder:
 			if p0.distance_to(p1) < 0.0001:
 				continue
 			var sl: int = slots if slots is int else slots[mini(i, slots.size() - 1)]
-			var col := Color(sl / 255.0, rng.randf(), 0.0)
+			var col := Color(sl / 255.0, rng.randf(), fposmod(at.y, 8.0) / 8.0 if sl == JAR else 0.0)   # (b: a jar's foot, for its painted bands)
 			var n0: Vector2 = nrm2[i]
 			var n1: Vector2 = nrm2[i + 1]
 			if absf(p1.x - p0.x) > 2.0 * absf(p1.y - p0.y):   # (a flat ledge: its own normal, crisp)
@@ -1019,7 +1069,7 @@ class Builder:
 	## An Aegean column on `at` (a lathe): a dark stone base, the red shaft
 	## (wider at the top when taper > 1), the round cushion capital and its
 	## square block - dark, the Minoan way.
-	func column(at: Vector3, h: float, r := 0.32) -> void:
+	func column(at: Vector3, h: float, r := 0.32, rich := false) -> void:
 		match emp:
 			"athens", "sparta":
 				# Doric: no base, a white shaft narrowing upward with a little swell, the echinus, a square abacus.
@@ -1050,7 +1100,8 @@ class Builder:
 				return
 		var r1 := r * taper
 		var shaft := h - 0.75
-		lathe(at, [Vector2(r * 1.45, 0.0), Vector2(r * 1.45, 0.14), Vector2(r * 1.15, 0.2)], 12, BLACK)
+		var gilt := GILT if rich else BLACK   # (a rich town's - Minoa's palace and shrine: the base's moulding and the cushion gilt)
+		lathe(at, [Vector2(r * 1.45, 0.0), Vector2(r * 1.45, 0.14), Vector2(r * 1.15, 0.2)], 12, [BLACK, gilt, gilt])
 		lathe(at, [Vector2(r, 0.2), Vector2(lerpf(r, r1, 0.5), 0.2 + shaft * 0.5), Vector2(r1, 0.2 + shaft)], 12, RED, false)
 		var cy := 0.2 + shaft
 		var cap: Array = [Vector2(r1, cy), Vector2(r1 * 1.25, cy + 0.04)]
@@ -1058,7 +1109,7 @@ class Builder:
 			var a := PI * (0.25 + 0.5 * k / 4.0)
 			cap.append(Vector2(r1 * 1.05 + r1 * 0.35 * sin(a), cy + 0.12 - 0.12 * cos(a) + 0.04))
 		cap.append(Vector2(r1 * 1.1, cy + 0.3))
-		lathe(at, cap, 12, BLACK)
+		lathe(at, cap, 12, [gilt, gilt, gilt, gilt, gilt, BLACK, BLACK])
 		box(at + Vector3(-r1 * 1.55, cy + 0.3, -r1 * 1.55), at + Vector3(r1 * 1.55, h, r1 * 1.55), BLACK, false)
 		solids.append(AABB(at - Vector3(r1, 0, r1), Vector3(r1 * 2.0, h, r1 * 2.0)))
 
@@ -1162,10 +1213,10 @@ class Builder:
 
 	## Horns of consecration at `at` (facing along x or z): a base, two horns
 	## curving up and out from it (tubes).
-	func horns(at: Vector3, along_x: bool) -> void:
+	func horns(at: Vector3, along_x: bool, slot := HORNS, segs := 8) -> void:
 		var w := Vector3(1, 0, 0) if along_x else Vector3(0, 0, 1)
 		var t := Vector3(0, 0, 0.2) if along_x else Vector3(0.2, 0, 0)
-		box(at - w * 0.85 - t, at + w * 0.85 + t + Vector3(0, 0.28, 0), HORNS, false)
+		box(at - w * 0.85 - t, at + w * 0.85 + t + Vector3(0, 0.28, 0), HORNS, false, 2)
 		for s in [-1.0, 1.0]:
 			var pts: Array = []
 			var radii: Array = []
@@ -1173,7 +1224,7 @@ class Builder:
 				var q := k / 5.0
 				pts.append(at + w * s * (0.45 + 0.22 * q * q) + Vector3(0, 0.24 + 0.85 * q, 0))
 				radii.append(lerpf(0.17, 0.05, q))
-			tube(pts, radii, 8, HORNS)
+			tube(pts, radii, segs, slot)
 
 	## A building of `storeys` from y0 put together from the building kit's
 	## pieces (BuildKit - the same pieces you build with) in the town's style -
@@ -1282,13 +1333,19 @@ class Builder:
 			var dz := float(pk("door_size", 1.0))
 			props = {"window_width": ws, "window_height": ws, "door_width": dz, "door_height": dz,
 				"cornice_height": float(pk("cornice", 1.0)), "base_course": float(pk("base_course", 1.0)), "wall_paint": int(pk("wall_paint", 0))}
+		var rich := emp == "minoa"
+		var hue := _wall_hue(mn, kind) if rich else 0
 		for qi in pcs.size():
 			var q: Dictionary = pcs[qi]
 			if bid != "":
 				sub(bid, names[qi][0], names[qi][1], names[qi][2])
+			var v0 := verts.size()
 			var res := BuildKit.emit(self, q, false, false)
 			for so in res["solids"]:
 				solids.append(so)
+			if rich and str(q["t"]) != "stairs":
+				_repaint(v0, float(q["p"][1]), hue, str(q["t"]) != "wall")
+				_dress_piece(str(q["t"]), names[qi][1], names[qi][2], base, kind)
 		props = own
 		if bid != "":
 			sub(bid, "corners", Vector3((mn.x + mx.x) * 0.5, base, (mn.y + mx.y) * 0.5))   # (the posts where its walls meet)
@@ -1304,7 +1361,13 @@ class Builder:
 		var o := Vector2(BuildKit.WALL_T * 0.5, BuildKit.WALL_T * 0.5)
 		if bid != "":
 			sub(bid, "roof", Vector3((mn.x + mx.x) * 0.5, top - BuildKit.SLAB, (mn.y + mx.y) * 0.5))
-		ring(mn - o, mx + o, top, top + 0.5 * float(pk("parapet", 1.0)), 0.25 * float(pk("parapet_out", 1.0)), rp)   # (the parapet - low: stepped over)
+		if rich and rp == ROOF:   # (the parapet - low: stepped over; Minoa's: a frieze of beam ends under a pale coping, stepped out)
+			ring(mn - o, mx + o, top, top + 0.3 * float(pk("parapet", 1.0)), 0.2 * float(pk("parapet_out", 1.0)), FRIEZE)
+			dress(Vector3(mn.x, top, mx.y))   # (the dice as they were: one band's throws)
+			ring(mn - o, mx + o, top + 0.3 * float(pk("parapet", 1.0)), top + 0.5 * float(pk("parapet", 1.0)), 0.3 * float(pk("parapet_out", 1.0)), PALE)
+			dressed()
+		else:
+			ring(mn - o, mx + o, top, top + 0.5 * float(pk("parapet", 1.0)), 0.25 * float(pk("parapet_out", 1.0)), rp)
 		if kind in ["wing", "throne"]:
 			_beam_ends(mn - o, mx + o, top - BuildKit.SLAB - 0.62)
 		var n0 := [verts.size(), idx.size(), solids.size(), _marks.size(), joints.size()]
@@ -1316,11 +1379,248 @@ class Builder:
 			if bid != "":
 				sub(bid, "crown", Vector3((mn.x + mx.x) * 0.5, top, (mn.y + mx.y) * 0.5))
 			_crown(mn - o, mx + o, base, top, kind)
+		if rich:
+			_dress_block(mn, mx, y0, top, kind, door, dcell, roof_horns)
 		if bid != "":
 			use(bid)
 		_blk = was_blk
 		return top
 
+
+	## (Rich towns) A building's wall colour (the painted walls' field - the shader's): 0 ochre plaster, 1 red ochre,
+	## 3 lime white, 4 a blue wash - by where it stands; the palace's throne room red.
+	func _wall_hue(mn: Vector2, kind: String) -> int:
+		if kind == "throne":
+			return 1
+		var k := hash([roundi(mn.x * 10.0), roundi(mn.y * 10.0), 77]) % 100
+		if kind in ["wing", "shrine"]:
+			return 1 if k < 45 else (3 if k < 60 else 0)
+		return 0 if k < 46 else (1 if k < 72 else (3 if k < 90 else 4))
+
+	## (Rich towns) A kit piece's faces (from vertex `v0` on) dressed: its plaster a painted wall (the storey's foot `y`
+	## and the house's colour `hue` in its colours - the shader paints it by them), an opening's timber frame gilt.
+	func _repaint(v0: int, y: float, hue: int, opening: bool) -> void:
+		var wall := WALL / 255.0
+		var wood := WOOD / 255.0
+		var foot := fposmod(y, 8.0) / 8.0
+		for k in range(v0, verts.size()):
+			var c := cols[k]
+			if absf(c.r - wall) < 0.001:
+				cols[k] = Color(PAINTED / 255.0, (hue * 32 + int(c.g * 31.0)) / 255.0, foot, c.a)
+			elif opening and absf(c.r - wood) < 0.001:
+				cols[k] = Color(GILT / 255.0, c.g, c.b, c.a)
+
+	## (Rich towns, split) What's drawn next: the block's (or the building's) ornament `name`, a part of its own
+	## ("houses#3-planter1"), joined at `at`.
+	func dsub(name: String, at: Vector3, dir := Vector3.UP) -> void:
+		var par := _blk if _blk != "" else _bid
+		if not split or par == "":
+			return
+		var key := par + "/" + name
+		_count[key] = int(_count.get(key, 0)) + 1
+		sub(par, "%s%d" % [name, int(_count[key])], at, dir)
+
+	## (Rich towns) A kit piece just put (`t`, at `p`, its outside along `out`) dressed: a window barred (the ground
+	## floor's) or glazed in a gilt cross (upstairs, the palace's - blue glass, lit from within by night); a plain
+	## outer wall now and then a fresco - more on the palace and the shrine, fewer upstairs.
+	func _dress_piece(t: String, p: Vector3, out: Vector3, base: float, kind: String) -> void:
+		if absf(out.y) > 0.5:
+			return   # (a partition)
+		var grand := kind in ["wing", "throne", "shrine"]
+		var k := hash([roundi(p.x * 10.0), roundi(p.y * 10.0), roundi(p.z * 10.0), 5]) % 1000
+		var up := p.y > base + 0.5
+		dress(p)
+		if t == "window":
+			var ws := float(pk("window_size", 1.0))
+			var rt := Vector3.UP.cross(out).normalized().abs()
+			var th := out.abs() * 0.03
+			var c := p + Vector3(0, 1.0 + 0.5 * ws, 0)
+			var hw := 0.7 * ws - 0.06
+			var hh := 0.5 * ws - 0.01
+			var ends := (16 | 32) if rt.x > 0.5 else (4 | 8)
+			if grand or (up and k < 620):
+				box(c - rt * 0.03 - th - Vector3(0, hh, 0), c + rt * 0.03 + th + Vector3(0, hh, 0), GILT, false, 1 | 2)
+				box(c - rt * hw - th - Vector3(0, 0.03, 0), c + rt * hw + th + Vector3(0, 0.03, 0), GILT, false, ends)
+				var a := c - rt * hw - Vector3(0, hh, 0)
+				var b := c + rt * hw - Vector3(0, hh, 0)
+				var col := Color(GLASS / 255.0, rng.randf(), 0.0)
+				quad(a + out * 0.01, b + out * 0.01, b + out * 0.01 + Vector3(0, hh * 2.0, 0), a + out * 0.01 + Vector3(0, hh * 2.0, 0), out, col)
+				quad(a - out * 0.01, b - out * 0.01, b - out * 0.01 + Vector3(0, hh * 2.0, 0), a - out * 0.01 + Vector3(0, hh * 2.0, 0), -out, col)
+			else:
+				for sx: float in [-0.34, 0.0, 0.34]:
+					var cb := c + rt * (sx * ws)
+					box(cb - rt * 0.022 - th * 0.7 - Vector3(0, hh, 0), cb + rt * 0.022 + th * 0.7 + Vector3(0, hh, 0), DARK, false, 1 | 2)
+				box(c - rt * hw - th * 0.7 - Vector3(0, 0.022, 0), c + rt * hw + th * 0.7 + Vector3(0, 0.022, 0), DARK, false, ends)
+		elif t == "wall" and k < 1000.0 * (0.5 if grand else 0.26) * (0.5 if up else 1.0):
+			var at := p + Vector3(0, 1.62, 0) + out * (BuildKit.WALL_T * 0.5 + 0.008)
+			dsub("painting", at, out)
+			hang([P_DOLPHINS, P_BULL, P_LILIES, P_SHIELDS][(k / 7) % 4], at, 2.0, 1.0, out)
+		dressed()
+
+	## (Rich towns) A block dressed once it stands: what's by its door (planters - a cypress, a flowering bush -, a jar,
+	## a brazier, a bench; an awning over it now and then), on a house's roof (a skylight of blue glass, a roof garden,
+	## an awning over a bench), along a palace wing's (rows of horns).
+	func _dress_block(mn: Vector2, mx: Vector2, y0: float, top: float, kind: String, door: int, dcell: int, crowned: bool) -> void:
+		var C := BuildKit.CELL
+		var grand := kind in ["wing", "throne", "shrine"]
+		dress(Vector3(mn.x, top, mn.y))
+		if door >= 0 and kind != "logistics":
+			var out: Vector3 = [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK][door]
+			var dp: Vector3 = [Vector3(mn.x, y0, mn.y + (dcell + 0.5) * C), Vector3(mx.x, y0, mn.y + (dcell + 0.5) * C),
+				Vector3(mn.x + (dcell + 0.5) * C, y0, mn.y), Vector3(mn.x + (dcell + 0.5) * C, y0, mx.y)][door]
+			var rt := Vector3.UP.cross(out).normalized()
+			for sd: float in [-1.0, 1.0]:
+				var at: Vector3 = dp + out * 0.78 + rt * (sd * 1.45)
+				var roll := rng.randi() % 10
+				if grand and roll >= 6:
+					roll = 5   # (the palace's, the shrine's: fire by their doors)
+				match roll:
+					0, 1:
+						dsub("planter", at)
+						planter(at, 0)
+					2, 3:
+						dsub("planter", at)
+						planter(at, 1)
+					4:
+						dsub("door_jar", at)
+						_jar(at)
+					5:
+						dsub("brazier", at)
+						brazier(at)
+					6:
+						var bt: Vector3 = dp + out * 0.52 + rt * (sd * 2.0)
+						dsub("bench", bt)
+						bench(bt, absf(rt.x) > 0.5, 1.5)
+			if kind == "house" and rng.randf() < 0.34:
+				var top_at := dp + Vector3(0, FLOOR + DOOR_H + 0.42, 0) + out * (BuildKit.WALL_T * 0.5 + 0.02)
+				dsub("awning", top_at, out)
+				awning(top_at, out, 2.5, 1.4)
+		if kind == "house" and mx.x - mn.x >= 7.9 and mx.y - mn.y >= 7.9:
+			# (on its roof - the corner an upper storey and a pergola leave free)
+			var rc := Vector3(mx.x - 2.1, top, mn.y + 2.1)
+			var roll := rng.randf()
+			if roll < 0.24:
+				dsub("skylight", rc)
+				skylight(rc, 0.8)
+			elif roll < 0.5:
+				dsub("roof_garden", rc)
+				planter(rc + Vector3(1.2, 0, -1.2), 1)
+				planter(rc + Vector3(-0.1, 0, -1.2), 0, 0.75)
+				planter(rc + Vector3(1.2, 0, 0.1), 1)
+			elif roll < 0.7:
+				dsub("roof_awning", rc)
+				for qx: float in [-1.2, 1.2]:
+					for qz: float in [-1.2, 1.2]:
+						var pp: Vector3 = rc + Vector3(qx, 0, qz)
+						box(pp - Vector3(0.05, 0, 0.05), pp + Vector3(0.05, 2.15 if qz < 0.0 else 1.85, 0.05), WOOD, false, 1 | 2)
+				var a := rc + Vector3(-1.35, 1.87, 1.35)
+				var b := rc + Vector3(1.35, 1.87, 1.35)
+				var c := rc + Vector3(1.35, 2.17, -1.35)
+				var d := rc + Vector3(-1.35, 2.17, -1.35)
+				picture(P_AWNING, a, b, c, d, Vector3(0, 1, 0.11).normalized())
+				picture(P_AWNING, a, b, c, d, Vector3(0, -1, -0.11).normalized())
+				bench(rc + Vector3(0, 0, -0.7), true, 1.6)
+		if kind in ["wing", "throne"] and crowned:
+			# (horns in rows along its roof's longer edges - not its middle: the crown's; light wells down its middle)
+			var along := (mx.x - mn.x) > (mx.y - mn.y)
+			var L := (mx.x - mn.x) if along else (mx.y - mn.y)
+			var nw := int(L / 9.0)
+			for i in nw:
+				var u := (i + 0.5) / nw
+				var wc := Vector3(lerpf(mn.x, mx.x, u) if along else (mn.x + mx.x) * 0.5, top, (mn.y + mx.y) * 0.5 if along else lerpf(mn.y, mx.y, u))
+				dsub("light_well", wc)
+				skylight(wc, 1.1)
+			var n := int(L / 8.0)
+			var rows := 0
+			for i in n:
+				var u := (i + 0.5) / n
+				if absf(u - 0.5) * L < 2.2:
+					continue
+				for e in 2:
+					rows += 1
+					var at: Vector3 = Vector3(lerpf(mn.x, mx.x, u), top, mn.y + 0.5 if e == 0 else mx.y - 0.5) if along else Vector3(mn.x + 0.5 if e == 0 else mx.x - 0.5, top, lerpf(mn.y, mx.y, u))
+					if rows == 1:
+						dsub("horn_rows", at)
+					horns(at, along, GILT if kind == "throne" else HORNS, 5)
+		dressed()
+
+	## A skylight on a roof at `at` (a light well's top): a low lantern of blue glass, `r` half across, a gilt cross
+	## over it, a pale kerb round its foot - lit from within by night.
+	func skylight(at: Vector3, r := 0.8) -> void:
+		box(at + Vector3(-r, 0, -r), at + Vector3(r, 0.42, r), GLASS, true, 2)
+		box(at + Vector3(-r - 0.1, 0, -r - 0.1), at + Vector3(r + 0.1, 0.1, r + 0.1), PALE, false, 1 | 2)
+		box(at + Vector3(-r - 0.06, 0.42, -0.05), at + Vector3(r + 0.06, 0.47, 0.05), GILT, false, 2)
+		box(at + Vector3(-0.05, 0.42, -r - 0.06), at + Vector3(0.05, 0.47, r + 0.06), GILT, false, 2)
+
+	## A planter at `at`: a stone trough banded with spirals, a cypress in it (`what` 0) or a flowering bush (1);
+	## `k` its size.
+	func planter(at: Vector3, what: int, k := 1.0) -> void:
+		var r := 0.42 * k
+		box(at + Vector3(-r, 0, -r), at + Vector3(r, 0.5, r), FRESCO, false, 1 | 2)   # (half a metre: the band's spirals whole)
+		box(at + Vector3(-r - 0.04, 0.5, -r - 0.04), at + Vector3(r + 0.04, 0.58, r + 0.04), PALE, false)
+		var soil := at + Vector3(0, 0.58, 0)
+		if what == 0:
+			lathe(soil, [Vector2(0.14 * k, 0.0), Vector2(0.3 * k, 0.45 * k), Vector2(0.28 * k, 1.3 * k), Vector2(0.14 * k, 2.4 * k), Vector2(0.0, 3.0 * k)], 7, LEAF, false)
+			solids.append(AABB(at - Vector3(r, 0, r), Vector3(r * 2.0, 2.6 * k, r * 2.0)))
+		else:
+			lathe(soil, [Vector2(0.24 * k, 0.0), Vector2(0.46 * k, 0.26 * k), Vector2(0.38 * k, 0.52 * k), Vector2(0.0, 0.7 * k)], 7, [LEAF, BLOOM, BLOOM], false)
+			solids.append(AABB(at - Vector3(r, 0, r), Vector3(r * 2.0, 1.1, r * 2.0)))
+
+	## A cypress standing in the ground at `at`, `h` tall.
+	func cypress(at: Vector3, h := 4.2) -> void:
+		box(at + Vector3(-0.07, 0, -0.07), at + Vector3(0.07, h * 0.14, 0.07), WOOD, false, 1 | 2)
+		lathe(at + Vector3(0, h * 0.1, 0), [Vector2(0.12, 0.0), Vector2(h * 0.105, h * 0.14), Vector2(h * 0.095, h * 0.45), Vector2(h * 0.05, h * 0.75), Vector2(0.0, h * 0.9)], 7, LEAF, false)
+		solids.append(AABB(at - Vector3(0.3, 0, 0.3), Vector3(0.6, h * 0.8, 0.6)))
+
+	## A tripod brazier at `at`, burning: three gilt legs, its bowl, the flame.
+	func brazier(at: Vector3, k := 1.0) -> void:
+		for j in 3:
+			var a := TAU * j / 3.0 + 0.5
+			var d := Vector3(cos(a), 0, sin(a))
+			tube([at + d * (0.36 * k), at + d * (0.1 * k) + Vector3(0, 0.8 * k, 0)], [0.035 * k, 0.03 * k], 4, GILT)
+		lathe(at + Vector3(0, 0.72 * k, 0), [Vector2(0.08 * k, 0.0), Vector2(0.3 * k, 0.16 * k), Vector2(0.37 * k, 0.3 * k), Vector2(0.3 * k, 0.3 * k)], 8, GILT, false)
+		lathe(at + Vector3(0, 1.0 * k, 0), [Vector2(0.3 * k, 0.0), Vector2(0.0, 0.03 * k)], 8, DARK, false)   # (its coals)
+		lathe(at + Vector3(0.03 * k, 1.0 * k, 0), [Vector2(0.2 * k, 0.0), Vector2(0.21 * k, 0.1 * k), Vector2(0.1 * k, 0.3 * k), Vector2(0.035 * k, 0.48 * k), Vector2(0.0, 0.62 * k)], 6, BuildKit.FLAME, false)
+		lathe(at + Vector3(-0.1 * k, 1.0 * k, 0.06 * k), [Vector2(0.11 * k, 0.0), Vector2(0.09 * k, 0.14 * k), Vector2(0.0, 0.36 * k)], 5, BuildKit.FLAME, false)
+		solids.append(AABB(at - Vector3(0.36, 0, 0.36) * k, Vector3(0.72 * k, 1.1 * k, 0.72 * k)))
+
+	## A stone bench at `at` (its middle, on the ground), along x or z, `L` long.
+	func bench(at: Vector3, along_x: bool, L := 1.8) -> void:
+		var a := Vector3(L * 0.5, 0, 0.23) if along_x else Vector3(0.23, 0, L * 0.5)
+		box(at - a + Vector3(0, 0.36, 0), at + a + Vector3(0, 0.47, 0), PALE, false)
+		for sd: float in [-1.0, 1.0]:
+			var c := at + (Vector3(sd * (L * 0.5 - 0.25), 0, 0) if along_x else Vector3(0, 0, sd * (L * 0.5 - 0.25)))
+			var q := Vector3(0.11, 0, 0.19) if along_x else Vector3(0.19, 0, 0.11)
+			box(c - q, c + q + Vector3(0, 0.36, 0), STONE, false, 1 | 2)
+		solids.append(AABB(at - a, a * 2.0 + Vector3(0, 0.47, 0)))
+
+	## A banner on a gilt pole at `at`: the double axe on red cloth, facing `n` (level) and the other way.
+	func banner(at: Vector3, n: Vector3, h := 4.4) -> void:
+		var rt := Vector3.UP.cross(n).normalized().abs()
+		box(at + Vector3(-0.15, 0, -0.15), at + Vector3(0.15, 0.22, 0.15), STONE, false, 2)
+		box(at + Vector3(-0.04, 0.22, -0.04), at + Vector3(0.04, h, 0.04), GILT, false, 1 | 2)
+		var top := at + Vector3(0, h - 0.3, 0)
+		box(top - rt * 0.52 - n.abs() * 0.03 - Vector3(0, 0.03, 0), top + rt * 0.52 + n.abs() * 0.03 + Vector3(0, 0.03, 0), GILT, false)
+		lathe(at + Vector3(0, h, 0), [Vector2(0.04, 0.0), Vector2(0.11, 0.1), Vector2(0.0, 0.26)], 6, GILT, false)
+		var mid := top - Vector3(0, 0.03 + 0.95, 0)
+		hang(P_BANNER, mid + n * 0.05, 0.95, 1.9, n)
+		hang(P_BANNER, mid - n * 0.05, 0.95, 1.9, -n)
+		solids.append(AABB(at - Vector3(0.15, 0, 0.15), Vector3(0.3, h, 0.3)))
+
+	## An awning out from a wall: striped cloth from `at` (the wall's face, the cloth's top edge's middle) out along
+	## `n` and down a little, `w` wide, `d` out - on two struts.
+	func awning(at: Vector3, n: Vector3, w := 2.6, d := 1.5) -> void:
+		var rt := Vector3.UP.cross(n).normalized() * (w * 0.5)
+		var drop := Vector3(0, -0.42, 0)
+		var a := at - rt
+		var b := at + rt
+		var c := b + n * d + drop
+		var e := a + n * d + drop
+		var nn := (Vector3.UP * d + n * 0.42).normalized()
+		picture(P_AWNING, e, c, b, a, nn)
+		picture(P_AWNING, e, c, b, a, -nn)
+		for q in [[a, e], [b, c]]:
+			tube([(q[0] as Vector3) - Vector3(0, 0.95, 0), (q[1] as Vector3)], [0.03, 0.025], 4, WOOD)
 
 	## The palace's frieze: the round ends of its roof beams in a row round
 	## the top of its walls, under the cornice.
@@ -1412,7 +1712,7 @@ class Builder:
 		var pb := _bid
 		for i in 6:
 			sub(pb, "column%d" % (i + 1), Vector3(c.x - cx + 2.6, 0.08, c.z - cz + 2.0 + i * 4.0))
-			column(Vector3(c.x - cx + 2.6, 0.08, c.z - cz + 2.0 + i * 4.0), STOREY)
+			column(Vector3(c.x - cx + 2.6, 0.08, c.z - cz + 2.0 + i * 4.0), STOREY, 0.32, emp == "minoa")
 		sub(pb, "colonnade", Vector3(c.x - cx + 1.8, STOREY, c.z))
 		box(Vector3(c.x - cx, STOREY, c.z - cz), Vector3(c.x - cx + 3.6, STOREY + 0.45, c.z + cz), TRIM, false)
 		# East wing: two storeys; north and south wings, a gap for the way in.
@@ -1427,7 +1727,7 @@ class Builder:
 			for x in [c.x - 2.0, c.x + 2.0]:
 				gn += 1
 				sub(pb, "gate_column%d" % gn, Vector3(x, 0, z))
-				column(Vector3(x, 0, z), STOREY)
+				column(Vector3(x, 0, z), STOREY, 0.32, emp == "minoa")
 		sub(pb, "gate_lintel", Vector3(c.x, STOREY, c.z + cz + 7.0))
 		box(Vector3(c.x - 5, STOREY, c.z + cz), Vector3(c.x + 5, STOREY + 0.6, c.z + cz + 14), TRIM, false)
 		# The grand staircase: from the court up onto the south wing's roof.
@@ -1438,10 +1738,59 @@ class Builder:
 		box(Vector3(c.x - 1.2, 0, c.z - 1.2), Vector3(c.x + 1.2, 1.0, c.z + 1.2), HORNS)
 		sub(pb, "altar_horns", Vector3(c.x, 1.0, c.z))
 		_sacred(Vector3(c.x, 1.0, c.z))
+		if emp == "minoa":
+			_dress_palace(c, cx, cz, pb, s_top)
 		for p in [Vector3(c.x + 8, 0, c.z + 6), Vector3(c.x - 8, 0, c.z - 6), Vector3(c.x + 10, 0, c.z - 8), Vector3(c.x - 10, 0, c.z + 8)]:
 			spots.append(p)
 		spots.append(Vector3(c.x, 0, c.z + cz + 20))
 		spots.append(Vector3(c.x, 0, c.z - cz - 20))
+
+	## (Rich towns) The palace's court and gates dressed: a medallion in the paving under the altar, braziers by it,
+	## cypresses in great planters at the court's corners, benches and a row of jars along its walls, the double axe's
+	## banners by the gateways and gilt horns over them, a gilt rail up the grand staircase.
+	func _dress_palace(c: Vector3, cx: float, cz: float, pb: String, s_top: float) -> void:
+		var was := _blk
+		_blk = pb
+		dress(c)
+		var y := 0.08
+		dsub("medallion", c + Vector3(0, y, 0))
+		picture(P_MEDALLION, c + Vector3(-5.5, y + 0.012, 5.5), c + Vector3(5.5, y + 0.012, 5.5), c + Vector3(5.5, y + 0.012, -5.5), c + Vector3(-5.5, y + 0.012, -5.5), Vector3.UP)
+		for sd: float in [-1.0, 1.0]:
+			dsub("brazier", c + Vector3(0, y, sd * 3.4))
+			brazier(c + Vector3(0, y, sd * 3.4), 1.25)
+			for sx: float in [-1.0, 1.0]:
+				var pc := Vector3(c.x + (cx - 2.2 if sx > 0.0 else -cx + 5.6), y, c.z + sd * (cz - 2.2))
+				dsub("cypress", pc)
+				planter(pc, 0, 1.5)
+			dsub("bench", Vector3(c.x + cx - 0.75, y, c.z + sd * 8.0))
+			bench(Vector3(c.x + cx - 0.75, y, c.z + sd * 8.0), false, 2.4)
+			# (the gateways: banners outside them, horns over their lintels)
+			var gz := c.z + sd * (cz + 14.9)
+			for sx: float in [-1.0, 1.0]:
+				dsub("banner", Vector3(c.x + sx * 6.2, 0, gz))
+				banner(Vector3(c.x + sx * 6.2, 0, gz), Vector3(0, 0, sd), 5.0)
+			dsub("gate_horns", Vector3(c.x, STOREY + 0.6, c.z + sd * (cz + 13.0)))
+			horns(Vector3(c.x, STOREY + 0.6, c.z + sd * (cz + 13.0)), true, GILT)
+		# (the gateway's and the colonnade's roofs: plastered like the wings' inside their red edges)
+		dsub("porch_roofs", Vector3(c.x, STOREY + 0.6, c.z + cz + 7.0))
+		box(Vector3(c.x - 4.7, STOREY + 0.6, c.z + cz + 0.3), Vector3(c.x + 4.7, STOREY + 0.63, c.z + cz + 13.7), ROOF, false, 2)
+		box(Vector3(c.x - cx + 0.25, STOREY + 0.45, c.z - cz + 0.25), Vector3(c.x - cx + 3.35, STOREY + 0.48, c.z + cz - 0.25), ROOF, false, 2)
+		for k in 5:
+			var jp := Vector3(c.x + 5.5 + k * 2.3, y, c.z - cz + 1.1)
+			dsub("court_jar", jp)
+			_jar(jp)
+		# (the staircase's rail: gilt, on pale posts - either side)
+		var s0 := Vector3(c.x - 6.5, y, c.z + cz - 5.6)
+		dsub("stair_rail", s0)
+		for sx: float in [-1.0, 1.0]:
+			var a := s0 + Vector3(sx * 1.62, 0, 0)
+			var b := Vector3(a.x, s_top, a.z + 5.6)
+			tube([a + Vector3(0, 1.0, -0.2), b + Vector3(0, 0.95, 0)], [0.05, 0.05], 5, GILT)
+			for i in 4:
+				var q := a.lerp(b, i / 3.0)
+				box(q + Vector3(-0.09, 0, -0.09), q + Vector3(0.09, 1.0 if i == 0 else 0.93, 0.09), PALE, false, 2)
+		dressed()
+		_blk = was
 
 	## Its streets (TownStreets): paved, a little over the square - the people's spots along them.
 	func streets(kind: String) -> void:
@@ -1550,6 +1899,13 @@ class Builder:
 				var p := Vector3(mx.x - 0.6 - (k % 2) * minf(3.0, w - 1.5), top, mx.y - 0.6 - (k / 2) * minf(3.0, d - 1.5))
 				box(p - Vector3(0.12, 0, 0.12), p + Vector3(0.12, 2.4, 0.12), WOOD, false)
 			box(Vector3(mx.x - 0.8 - minf(3.0, w - 1.5), top + 2.4, mx.y - 0.8 - minf(3.0, d - 1.5)), Vector3(mx.x - 0.4, top + 2.55, mx.y - 0.4), WOOD, false)
+			if emp == "minoa":   # (Minoa's: a vine in flower over it, a bench under it)
+				dress(Vector3(mx.x, top, mx.y))
+				box(Vector3(mx.x - 0.95 - minf(3.0, w - 1.5), top + 2.55, mx.y - 0.95 - minf(3.0, d - 1.5)), Vector3(mx.x - 0.25, top + 2.7, mx.y - 0.25), BLOOM, false)
+				for k in 2:
+					var vp := Vector3(mx.x - 0.6 - k * minf(3.0, w - 1.5), top, mx.y - 0.6)
+					lathe(vp, [Vector2(0.16, 0.0), Vector2(0.2, 1.2), Vector2(0.28, 2.4)], 5, LEAF, false)
+				dressed()
 
 	## A garden: storage jars and a low wall.
 	func _garden(r: Rect2) -> void:
@@ -1587,6 +1943,22 @@ class Builder:
 				_jar(Vector3(r.position.x + rng.randf_range(1.0, r.size.x - 1.0), 0, r.position.y + rng.randf_range(1.5, r.size.y - 1.0)))
 			rng.state = keep2
 		_jar_k = 1.0
+		if emp == "minoa":   # (Minoa's: cypresses at its back, a bed of flowers inside its wall, a bench)
+			dress(Vector3(r.position.x, 0, r.position.y))
+			var was_blk := _blk
+			_blk = ""
+			for sd: float in [0.0, 1.0]:
+				var tp := Vector3(lerpf(r.position.x + 0.5, r.end.x - 0.5, sd), 0, r.end.y - 0.45)
+				dsub("cypress", tp)
+				cypress(tp, rng.randf_range(3.6, 5.0))
+			var bz := r.position.y + wt + 0.12
+			dsub("flowers", Vector3(r.get_center().x, 0, bz + 0.3))
+			box(Vector3(r.position.x + 0.6, 0, bz), Vector3(r.end.x - 0.6, 0.24, bz + 0.62), STONE, false, 2)
+			box(Vector3(r.position.x + 0.68, 0.24, bz + 0.08), Vector3(r.end.x - 0.68, 0.36, bz + 0.54), BLOOM, false, 2)
+			dsub("bench", Vector3(r.position.x + 0.5, 0, r.get_center().y))
+			bench(Vector3(r.position.x + 0.5, 0, r.get_center().y), false, 1.8)
+			_blk = was_blk
+			dressed()
 		var keep := rng.state   # (what's more: the dice as they were after it)
 		var walls: Array = []   # (its other walls)
 		if sides == 1 or sides == 2:
@@ -1793,14 +2165,40 @@ class Builder:
 				for x in xs:
 					cn += 1
 					sub(_bid, "column%d" % cn, Vector3(c.x + x, ph, c.z + 4 + 3 * (pd - 1)))
-					column(Vector3(c.x + x, ph, c.z + 4 + 3 * (pd - 1)), ch)
+					column(Vector3(c.x + x, ph, c.z + 4 + 3 * (pd - 1)), ch, 0.32, emp == "minoa")
 				sub(_bid, "porch", Vector3(c.x, ph + ch, c.z + 3))
 				box(Vector3(c.x - 9, ph + ch, c.z + 1), Vector3(c.x + 9, ph + ch + 0.4, c.z + 5 + 4 * (pd - 1)), TRIM, false)
+				if emp == "minoa":
+					_dress_shrine(c, ph, ph + ch + 0.4, pf)
 		var sr := 0.3 * float(pv("shrine_step_rise", 1.0))
 		sub(_bid, "steps", Vector3(c.x, 0, c.z + 9.6), Vector3.BACK)
 		stairs(Vector3(c.x - 3, 0, c.z + 9.6), Vector3(0, 0, -1), int(pv("shrine_steps", 2)), 6.0, sr, 0.8)
 		_bp = was
 		spots.append(Vector3(c.x, 0, c.z + 12))
+
+	## (Rich towns) The shrine dressed: a medallion in its porch's floor, braziers and the double axe's banners at
+	## its platform's front, gilt horns in a row on its porch, cypresses either side of its steps.
+	func _dress_shrine(c: Vector3, ph: float, porch_top: float, pf: float) -> void:
+		var was := _blk
+		_blk = ""
+		dress(c)
+		dsub("medallion", Vector3(c.x, ph, c.z + 2.9))
+		picture(P_MEDALLION, Vector3(c.x - 1.5, ph + 0.012, c.z + 4.4), Vector3(c.x + 1.5, ph + 0.012, c.z + 4.4), Vector3(c.x + 1.5, ph + 0.012, c.z + 1.4),
+			Vector3(c.x - 1.5, ph + 0.012, c.z + 1.4), Vector3.UP)
+		for sd: float in [-1.0, 1.0]:
+			dsub("brazier", Vector3(c.x + sd * 4.4, ph, c.z + 6.6))
+			brazier(Vector3(c.x + sd * 4.4, ph, c.z + 6.6), 1.2)
+			dsub("banner", Vector3(c.x + sd * 10.0 * pf, ph, c.z + 7.0 * pf))
+			banner(Vector3(c.x + sd * 10.0 * pf, ph, c.z + 7.0 * pf), Vector3.BACK)
+			dsub("cypress", Vector3(c.x + sd * 8.2, 0, c.z + 8.0 * pf + 0.9))
+			planter(Vector3(c.x + sd * 8.2, 0, c.z + 8.0 * pf + 0.9), 0, 1.3)
+			dsub("porch_horns", Vector3(c.x + sd * 4.5, porch_top, c.z + 4.4))
+			horns(Vector3(c.x + sd * 4.5, porch_top, c.z + 4.4), true, GILT, 6)
+		dsub("porch_horns", Vector3(c.x, porch_top, c.z + 4.4))
+		horns(Vector3(c.x, porch_top, c.z + 4.4), true, GILT, 6)
+		box(Vector3(c.x - 8.7, porch_top, c.z + 1.3), Vector3(c.x + 8.7, porch_top + 0.03, c.z + 3.9), ROOF, false, 2)   # (its porch's roof: plastered inside its red edge)
+		dressed()
+		_blk = was
 
 	## A city's logistics house (CosmosTown.LOGISTICS): a warehouse 16 x 24 m by the
 	## landing field - its doorway and two loading arches on the field's side (+x),
@@ -1836,6 +2234,8 @@ class Builder:
 		sub(lb, "awning", Vector3(mx.x + 0.15, y, (a0 + a1) * 0.5), Vector3.RIGHT)
 		box(Vector3(mx.x + 0.15, y - 0.05, a0), Vector3(mx.x + 2.2, y + 0.12, a1), WOOD, false)
 		box(Vector3(mx.x + 2.05, y - 0.35, a0), Vector3(mx.x + 2.25, y + 0.12, a1), RED, false)
+		if emp == "minoa":   # (striped cloth over its boards)
+			picture(P_AWNING, Vector3(mx.x + 0.15, y + 0.128, a0), Vector3(mx.x + 0.15, y + 0.128, a1), Vector3(mx.x + 2.25, y + 0.128, a1), Vector3(mx.x + 2.25, y + 0.128, a0), Vector3.UP)
 		var bz := a0 + 0.2
 		var kn := 0
 		while bz < a1:

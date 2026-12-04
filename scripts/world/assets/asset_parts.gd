@@ -563,7 +563,7 @@ static func _commit(q: Dictionary) -> void:
 			var old: Mesh = q["sf"]["mesh"]
 			var m := ArrayMesh.new()
 			for i in arrs.size():
-				m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrs[i])
+				m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrs[i], [], {}, _custom_flags(old, i))
 				m.surface_set_material(i, old.surface_get_material(i))
 			for k in old.get_meta_list():
 				m.set_meta(k, old.get_meta(k))
@@ -573,9 +573,20 @@ static func _commit(q: Dictionary) -> void:
 			var old2: Mesh = mi.mesh
 			var m2 := ArrayMesh.new()
 			for i in arrs.size():
-				m2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrs[i])
+				m2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrs[i], [], {}, _custom_flags(old2, i))
 				m2.surface_set_material(i, old2.surface_get_material(i))
 			mi.mesh = m2
+
+
+## What a surface's custom channels hold (their formats): kept when its arrays are put back - an animal's resting
+## places (CreatureMesh: floats) stay what they were.
+static func _custom_flags(m: Mesh, i: int) -> int:
+	if not m is ArrayMesh:
+		return 0
+	var keep := 0
+	for sh: int in [Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT, Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT, Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT, Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT]:
+		keep |= Mesh.ARRAY_FORMAT_CUSTOM_MASK << sh
+	return (m as ArrayMesh).surface_get_format(i) & keep
 
 
 ## Sockets `socks` (the asset's space) in the space of a node placed at `xf` in it.

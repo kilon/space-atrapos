@@ -65,31 +65,31 @@
    "change": "Pass the full count for meshes without a chain."
   },
   "func later": {
-   "hash": "68c7965b3383",
+   "hash": "2d7864ee3fb6",
    "role": "Asks for a mesh's chain to be made in the background and swapped in later - the call every builder uses.",
-   "how": "Under the lock, skips meshes already done, records a job [task, weak mesh, arrays, out, fmt, morph] and starts a worker task; morphing jobs wait for `pump` to start them.",
-   "why": "Building chains takes far longer than a frame; the mesh draws at full detail until its chain arrives.",
-   "change": "Main thread only. Pass `morph` true only for meshes whose shader includes lod_morph.gdshaderinc and whose nodes LodDriver binds."
+   "how": "Under the lock, skips meshes already done, records a job [task, weak mesh, arrays, out, fmt, morph, pre] and starts a worker task; morphing jobs wait for `pump` to start them. `pre` is an optional function the worker calls on each surface's arrays before making its chain.",
+   "why": "Building chains takes far longer than a frame; the mesh draws at full detail until its chain arrives. `pre` lets other slow per-mesh work (a character's baked shading) ride on the same worker and the same swap.",
+   "change": "Main thread only. Pass `morph` true only for meshes whose shader includes lod_morph.gdshaderinc and whose nodes LodDriver binds. A `pre` must be safe on a worker thread: arrays only, no scene access."
   },
   "func _work": {
-   "hash": "055b4273f52b",
+   "hash": "f23f2c15eeeb",
    "role": "The worker task: makes the chain of each surface of one job.",
-   "how": "Calls `LodMorph.cached` or `lods` per surface into the job's out array; stops early when leaving.",
-   "why": "Keeps the heavy work off the main thread.",
-   "change": "No scene access here; the result is read by `pump` only after the task completes."
+   "how": "For each surface: calls the job's `pre` if it has one (it may change the arrays in place and may return finer arrays), then `LodMorph.cached` or `lods` into the job's out array; if finer arrays came back, copies them over the surface's arrays so they are what gets swapped in. Stops early when leaving.",
+   "why": "Keeps the heavy work off the main thread. The chain is made from the arrays before the finer ones replace them, so its levels keep using the shared vertices.",
+   "change": "No scene access here; the result is read by `pump` only after the task completes. Finer arrays must keep the original vertices first and unchanged, or the chain's indices point at the wrong vertices."
   },
   "func pump": {
-   "hash": "e32e0311800a",
+   "hash": "ef9819f63ebf",
    "role": "Each frame, starts waiting morphing chains and swaps finished chains into their meshes, within `PUMP_US`.",
-   "how": "Starts morphing jobs up to `MORPH_TASKS` unless `hold`; then walks the jobs, takes completed ones out under the lock, waits on the task (already done) and swaps the chain in, until the time runs out.",
+   "how": "Starts morphing jobs up to `MORPH_TASKS` unless `hold`; then walks the jobs, takes completed ones out under the lock, waits on the task (already done) and swaps the chain in - telling `_swap` the arrays changed when the job had a `pre` - until the time runs out.",
    "why": "Swapping surfaces costs main-thread time; pacing it keeps frames even while a whole town's chains arrive.",
    "change": "Called by Cosmos every frame. Keep the time check before each swap; the lock must never be held during `_swap`."
   },
   "func _swap": {
-   "hash": "f3bdb3574601",
+   "hash": "766c8fb54551",
    "role": "Rebuilds a mesh's surfaces with their chains, keeping materials and names.",
-   "how": "Skips meshes that changed or have blend shapes or got no chains; otherwise clears the surfaces and adds each back with its chain (morphing ones with their slide channels and LodMorph's format), and updates the counters.",
-   "why": "A chain can only be given when a surface is added, so the surfaces are rebuilt.",
+   "how": "Skips meshes that changed or have blend shapes, and ones that got no chain unless `changed` says their arrays were rewritten; otherwise clears the surfaces and adds each back with its chain (morphing ones with their slide channels and LodMorph's format), and updates the counters.",
+   "why": "A chain can only be given when a surface is added, so the surfaces are rebuilt. A small mesh gets no chain but may still have new arrays to show (a baked character).",
    "change": "Any surface property besides material and name is lost here - add it if a builder starts setting one."
   },
   "func commit": {

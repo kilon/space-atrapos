@@ -60,23 +60,23 @@ const PLANS := {
 }
 const SPECIES := {
 	# Forest worlds (the 2D "fo" set: ocean worlds).
-	"goat": ["hoof", "Cretan wild goat", 74, 40, 150, "grazer", 30, 6, Color(0.55, 0.42, 0.3), Color(0.85, 0.78, 0.65), 0, {"horns": 2, "herd": true}],
-	"sheep": ["hoof", "sheep", 58, 28, 90, "grazer", 30, 0, Color(0.9, 0.88, 0.82), Color(0.25, 0.22, 0.2), 0, {"body": Vector3(0.8, 0.8, 1.3), "neck": 0.3, "herd": true}],
-	"deer": ["hoof", "red deer", 118, 45, 170, "grazer", 40, 8, Color(0.55, 0.3, 0.16), Color(0.85, 0.7, 0.5), 0, {"antlers": 1.0, "leg_len": 1.1}],
-	"donkey": ["hoof", "donkey", 96, 30, 80, "grazer", 50, 7, Color(0.48, 0.45, 0.42), Color(0.85, 0.82, 0.78), 0, {"ears": 0.4}],
-	"hare": ["small", "brown hare", 34, 50, 210, "skittish", 10, 0, Color(0.55, 0.42, 0.28), Color(0.9, 0.85, 0.75), 0, {"ears": 0.5}],
+	"goat": ["hoof", "Cretan wild goat", 74, 40, 150, "grazer", 30, 6, Color(0.55, 0.42, 0.3), Color(0.85, 0.78, 0.65), 0, {"horns": 2, "herd": true, "horn_kind": "swept", "horn_len": 2.3, "horn_fat": 1.25, "beard": 0.7, "mane": 1.0, "ears": 0.2, "tail_kind": "plume", "c3": Color(0.16, 0.5, 0.55), "ornament": 0.45}],
+	"sheep": ["hoof", "mossy ram", 62, 28, 90, "grazer", 30, 0, Color(0.2, 0.19, 0.2), Color(0.55, 0.5, 0.42), 0, {"body": Vector3(0.8, 0.8, 1.3), "neck": 0.3, "snout": 0.24, "leg_len": 0.6, "leg_w": 0.15, "ears": 0.18, "herd": true, "coat": "wool", "horns": 2, "horn_kind": "spiral", "horn_len": 3.2, "horn_fat": 1.7, "moss": 0.85, "shrooms": 6, "shroom_glow": 1.0, "c3": Color(0.3, 0.7, 1.0)}],
+	"deer": ["hoof", "red deer", 118, 45, 170, "grazer", 40, 8, Color(0.55, 0.3, 0.16), Color(0.85, 0.7, 0.5), 0, {"antlers": 1.0, "leg_len": 1.1, "neck": 0.75, "ears": 0.24, "ornament": 0.35, "c3": Color(0.95, 0.8, 0.55)}],
+	"donkey": ["hoof", "donkey", 96, 30, 80, "grazer", 50, 7, Color(0.48, 0.45, 0.42), Color(0.85, 0.82, 0.78), 0, {"ears": 0.45, "ear_kind": "long", "pack": 1.0, "c3": Color(0.62, 0.22, 0.14)}],
+	"hare": ["small", "brown hare", 34, 50, 210, "skittish", 10, 0, Color(0.55, 0.42, 0.28), Color(0.9, 0.85, 0.75), 0, {"ears": 0.7, "ear_kind": "long", "c3": Color(0.85, 0.5, 0.3)}],
 	"fox": ["canine", "red fox", 46, 55, 180, "skittish", 20, 0, Color(0.85, 0.42, 0.15), Color(0.95, 0.92, 0.88), 0, {"ears": 0.25, "tail": 1.0, "model": "fox"}],
-	"tortoise": ["shell", "Greek tortoise", 24, 9, 9, "slow", 40, 0, Color(0.42, 0.4, 0.22), Color(0.7, 0.6, 0.35), 2, {}],
-	"owl": ["bird", "little owl", 30, 0, 170, "bird", 10, 0, Color(0.5, 0.4, 0.3), Color(0.9, 0.85, 0.7), 2, {"wings": 1.2}],
-	"eagle": ["bird", "golden eagle", 56, 0, 120, "soar", 30, 0, Color(0.35, 0.24, 0.14), Color(0.85, 0.65, 0.3), 0, {"wings": 2.4, "alt": 9.0}],
-	"wolf": ["canine", "grey wolf", 66, 45, 165, "predator", 45, 9, Color(0.45, 0.45, 0.45), Color(0.82, 0.8, 0.75), 0, {"ears": 0.2, "herd": true}],
-	"boar": ["heavy", "wild boar", 62, 35, 205, "predator", 60, 11, Color(0.28, 0.2, 0.15), Color(0.5, 0.4, 0.32), 0, {"horns": 2, "snout": 0.4}],
+	"tortoise": ["shell", "Greek tortoise", 24, 9, 9, "slow", 40, 0, Color(0.42, 0.4, 0.22), Color(0.7, 0.6, 0.35), 2, {"shrooms": 4, "moss": 0.5, "c3": Color(0.9, 0.5, 0.2)}],
+	"owl": ["bird", "little owl", 30, 0, 170, "bird", 10, 0, Color(0.5, 0.4, 0.3), Color(0.9, 0.85, 0.7), 2, {"wings": 1.2, "snout": 0.11, "head": 0.4, "tufts": 0.16, "eye_size": 1.35, "eyes_front": true, "eyespots": 0.8, "c3": Color(0.25, 0.55, 0.75)}],
+	"eagle": ["bird", "golden eagle", 56, 0, 120, "soar", 30, 0, Color(0.35, 0.24, 0.14), Color(0.85, 0.65, 0.3), 0, {"wings": 2.4, "alt": 9.0, "snout": 0.26, "tufts": 0.2, "eyespots": 0.6, "c3": Color(0.2, 0.5, 0.7)}],
+	"wolf": ["canine", "grey wolf", 66, 45, 165, "predator", 45, 9, Color(0.45, 0.45, 0.45), Color(0.82, 0.8, 0.75), 0, {"ears": 0.2, "herd": true, "mane": 1.1, "c3": Color(0.2, 0.24, 0.32)}],
+	"boar": ["heavy", "wild boar", 62, 35, 205, "predator", 60, 11, Color(0.28, 0.2, 0.15), Color(0.5, 0.4, 0.32), 0, {"horns": 2, "horn_kind": "tusk", "horn_len": 0.6, "horn_fat": 1.2, "snout": 0.55, "head": 0.56, "muzzle": "hoof", "coat": "fur", "quills": 8, "ears": 0.2, "c3": Color(0.85, 0.42, 0.12)}],
 	"snake": ["serpent", "Aesculapian snake", 26, 22, 30, "predator", 15, 7, Color(0.35, 0.32, 0.15), Color(0.85, 0.75, 0.3), 1, {}],
-	"tigrokeros": ["hoof", "striped tigrokeros", 76, 42, 160, "grazer", 35, 7, Color(0.9, 0.55, 0.2), Color(0.12, 0.1, 0.08), 1, {"horns": 2, "herd": true}],
+	"tigrokeros": ["hoof", "striped tigrokeros", 76, 42, 160, "grazer", 35, 7, Color(0.9, 0.55, 0.2), Color(0.12, 0.1, 0.08), 1, {"horns": 2, "horn_kind": "prong", "horn_len": 1.6, "ears": 0.2, "herd": true}],
 	"mykelephas": ["heavy", "mushroom mammoth", 780, 60, 150, "calm", 600, 35, Color(0.45, 0.4, 0.38), Color(0.75, 0.2, 0.15), 2, {"cap": 1.0, "snout": 0.9, "horns": 2, "leg_len": 0.9, "herd": true, "model": "mammoth"}],   # (towering - 14 m; calm: it lets you walk among them)
-	"selas": ["hoof", "glowing selas stag", 116, 44, 175, "grazer", 40, 9, Color(0.88, 0.92, 0.95), Color(0.4, 0.9, 1.0), 2, {"antlers": 1.2, "glow": 1.5}],
+	"selas": ["hoof", "glowing selas stag", 116, 44, 175, "grazer", 40, 9, Color(0.88, 0.92, 0.95), Color(0.4, 0.9, 1.0), 2, {"antlers": 1.2, "ears": 0.22, "glow": 1.5}],
 	"capslug": ["grub", "capped slug", 66, 12, 12, "grazer", 50, 0, Color(0.5, 0.35, 0.55), Color(0.9, 0.6, 0.3), 2, {"cap": 1.0}],
-	"toad": ["small", "bubble toad", 40, 40, 170, "skittish", 12, 0, Color(0.35, 0.55, 0.25), Color(0.9, 0.85, 0.4), 2, {"neck": 0.0, "leg_len": 0.25}],
+	"toad": ["small", "bubble toad", 40, 40, 170, "skittish", 12, 0, Color(0.35, 0.55, 0.25), Color(0.9, 0.85, 0.4), 2, {"neck": 0.0, "leg_len": 0.25, "tail": 0.0}],
 	"pangolin": ["shell", "moss pangolin", 40, 20, 20, "slow", 50, 0, Color(0.3, 0.45, 0.22), Color(0.55, 0.7, 0.35), 2, {"tail": 0.8}],
 	"aeromanta": ["flyer", "aeromanta", 50, 0, 140, "soar", 30, 0, Color(0.2, 0.35, 0.6), Color(0.85, 0.9, 1.0), 0, {"wings": 2.6, "alt": 6.0, "model": "aeromanta"}],
 	"jelly": ["drift", "sky jelly", 70, 14, 14, "drift", 20, 0, Color(0.9, 0.5, 0.75), Color(0.6, 0.85, 1.0), 2, {"glow": 1.2}],
@@ -84,8 +84,8 @@ const SPECIES := {
 	"hoplorhino": ["heavy", "hoplorhino", 88, 28, 190, "predator", 130, 14, Color(0.55, 0.45, 0.3), Color(0.8, 0.65, 0.3), 1, {"horns": 1, "shell": 0.6}],
 	"mantis": ["insect", "giant mantis", 80, 30, 120, "predator", 40, 10, Color(0.4, 0.65, 0.25), Color(0.75, 0.85, 0.35), 0, {"neck": 0.6, "legs": 4}],
 	"drakaina": ["serpent", "drakaina serpent", 62, 26, 60, "predator", 45, 10, Color(0.18, 0.32, 0.2), Color(0.7, 0.55, 0.2), 1, {"crest": true}],
-	"scarab": ["shell", "horned scarab", 54, 22, 60, "grazer", 40, 6, Color(0.15, 0.4, 0.35), Color(0.4, 0.8, 0.6), 0, {"legs": 6, "horns": 1, "splay": true}],
-	"rhinobeetle": ["shell", "rhinoceros beetle", 58, 24, 60, "grazer", 45, 9, Color(0.12, 0.1, 0.1), Color(0.35, 0.25, 0.15), 0, {"legs": 6, "horns": 1, "splay": true}],
+	"scarab": ["shell", "horned scarab", 54, 22, 60, "grazer", 40, 6, Color(0.15, 0.4, 0.35), Color(0.4, 0.8, 0.6), 0, {"legs": 6, "horns": 1, "splay": true, "coat": "chitin"}],
+	"rhinobeetle": ["shell", "rhinoceros beetle", 58, 24, 60, "grazer", 45, 9, Color(0.12, 0.1, 0.1), Color(0.35, 0.25, 0.15), 0, {"legs": 6, "horns": 1, "splay": true, "coat": "chitin"}],
 	"pillbug": ["shell", "mushroom pillbug", 48, 16, 16, "slow", 50, 0, Color(0.45, 0.45, 0.48), Color(0.85, 0.3, 0.2), 2, {"legs": 6, "cap": 0.6}],
 	"leafbug": ["insect", "leaf bug", 46, 20, 20, "slow", 30, 0, Color(0.35, 0.6, 0.2), Color(0.6, 0.8, 0.3), 1, {"shell": 0.5}],
 	"moth": ["flyer", "peacock moth", 52, 30, 30, "drift", 8, 0, Color(0.5, 0.35, 0.25), Color(0.3, 0.5, 0.9), 2, {"wings": 1.8, "alt": 1.6}],
@@ -97,20 +97,20 @@ const SPECIES := {
 	"mykospider": ["insect", "myko spider", 60, 25, 130, "predator", 40, 9, Color(0.9, 0.88, 0.82), Color(0.8, 0.3, 0.2), 2, {"legs": 8, "cap": 0.7}],
 	"grub": ["grub", "grub", 36, 12, 12, "grazer", 25, 0, Color(0.9, 0.85, 0.7), Color(0.75, 0.6, 0.45), 1, {}],
 	# Ice worlds ("ic").
-	"icestag": ["hoof", "ice stag", 120, 44, 175, "grazer", 45, 9, Color(0.78, 0.85, 0.92), Color(0.5, 0.75, 1.0), 0, {"antlers": 1.3, "glow": 0.6, "herd": true}],
+	"icestag": ["hoof", "ice stag", 120, 44, 175, "grazer", 45, 9, Color(0.78, 0.85, 0.92), Color(0.5, 0.75, 1.0), 0, {"antlers": 1.3, "ears": 0.22, "glow": 0.6, "herd": true}],
 	"shardcrawler": ["shell", "shard crawler", 40, 20, 60, "grazer", 40, 0, Color(0.6, 0.75, 0.9), Color(0.85, 0.95, 1.0), 2, {"legs": 6, "crest": true}],
 	"icehare": ["small", "ice hare", 34, 50, 210, "skittish", 10, 0, Color(0.95, 0.96, 0.98), Color(0.75, 0.82, 0.9), 0, {"ears": 0.5}],
 	"starcrawler": ["insect", "star crawler", 36, 25, 60, "grazer", 30, 0, Color(0.2, 0.3, 0.55), Color(0.6, 0.85, 1.0), 2, {"glow": 1.0}],
-	"frostray": ["flyer", "frost ray", 48, 0, 120, "soar", 25, 0, Color(0.7, 0.82, 0.95), Color(0.95, 0.98, 1.0), 0, {"wings": 2.4, "alt": 4.0}],
+	"frostray": ["flyer", "frost ray", 48, 0, 120, "soar", 25, 0, Color(0.7, 0.82, 0.95), Color(0.95, 0.98, 1.0), 0, {"wings": 2.4, "alt": 4.0, "wing_kind": "ray"}],
 	"wisp": ["drift", "ice wisp", 40, 14, 30, "drift", 10, 0, Color(0.7, 0.95, 1.0), Color(0.9, 1.0, 1.0), 0, {"glow": 2.0, "herd": true}],
-	"frostbeast": ["heavy", "frost beast", 140, 22, 140, "predator", 220, 20, Color(0.9, 0.92, 0.95), Color(0.55, 0.65, 0.75), 0, {"horns": 2, "leg_len": 0.9, "monster": true}],
-	"frostwolf": ["canine", "frost wolf", 70, 45, 170, "predator", 50, 10, Color(0.88, 0.92, 0.96), Color(0.6, 0.7, 0.85), 0, {"ears": 0.2, "herd": true}],
+	"frostbeast": ["heavy", "frost beast", 140, 22, 140, "predator", 220, 20, Color(0.9, 0.92, 0.95), Color(0.55, 0.65, 0.75), 0, {"horns": 2, "horn_kind": "swept", "horn_len": 1.4, "coat": "wool", "leg_len": 0.9, "monster": true}],
+	"frostwolf": ["canine", "frost wolf", 70, 45, 170, "predator", 50, 10, Color(0.88, 0.92, 0.96), Color(0.6, 0.7, 0.85), 0, {"ears": 0.2, "herd": true, "mane": 0.8, "c3": Color(0.75, 0.85, 0.95)}],
 	"strider": ["insect", "ice strider", 110, 35, 90, "grazer", 40, 0, Color(0.6, 0.7, 0.8), Color(0.3, 0.4, 0.55), 0, {"legs": 4, "leg_len": 1.6, "splay": false}],
 	"scuttler": ["insect", "scuttler", 36, 30, 150, "skittish", 15, 0, Color(0.4, 0.5, 0.6), Color(0.8, 0.85, 0.9), 2, {"legs": 6}],
 	"bubblespider": ["insect", "bubble spider", 50, 25, 120, "predator", 35, 8, Color(0.55, 0.75, 0.9), Color(0.9, 0.95, 1.0), 2, {"legs": 8, "glow": 0.5}],
 	"icewyrm": ["serpent", "ice wyrm", 80, 26, 80, "predator", 90, 14, Color(0.75, 0.85, 0.95), Color(0.4, 0.55, 0.8), 1, {"crest": true, "horns": 2}],
 	# Volcanic worlds ("vo"): fierce.
-	"magmabehemoth": ["heavy", "magma behemoth", 180, 20, 110, "predator", 400, 28, Color(0.15, 0.12, 0.12), Color(1.0, 0.4, 0.1), 1, {"glow": 1.5, "horns": 2, "monster": true}],
+	"magmabehemoth": ["heavy", "magma behemoth", 180, 20, 110, "predator", 400, 28, Color(0.15, 0.12, 0.12), Color(1.0, 0.4, 0.1), 1, {"glow": 1.5, "horns": 2, "coat": "rock", "monster": true}],
 	"cinderstalker": ["canine", "cinder stalker", 80, 45, 180, "predator", 90, 14, Color(0.2, 0.15, 0.13), Color(1.0, 0.5, 0.15), 1, {"glow": 0.8}],
 	"obsidianmantis": ["insect", "obsidian mantis", 90, 30, 130, "predator", 80, 16, Color(0.08, 0.08, 0.1), Color(0.9, 0.3, 0.1), 0, {"neck": 0.6, "legs": 4, "glow": 0.5}],
 	"bloater": ["drift", "ash bloater", 70, 10, 20, "drift", 40, 0, Color(0.35, 0.3, 0.28), Color(1.0, 0.55, 0.2), 2, {"glow": 0.8}],
@@ -118,10 +118,10 @@ const SPECIES := {
 	"ventcrab": ["shell", "vent crab", 50, 22, 80, "grazer", 70, 10, Color(0.45, 0.2, 0.12), Color(0.9, 0.5, 0.2), 0, {"legs": 6, "splay": true}],
 	"pyrohound": ["canine", "pyrohound", 70, 50, 190, "predator", 80, 13, Color(0.2, 0.12, 0.1), Color(1.0, 0.35, 0.1), 1, {"glow": 1.0, "herd": true, "ears": 0.2}],
 	"ashwraith": ["drift", "ash wraith", 110, 20, 60, "predator", 70, 12, Color(0.2, 0.2, 0.22), Color(0.9, 0.5, 0.3), 2, {"glow": 0.6}],
-	"basaltgolem": ["heavy", "basalt golem", 210, 20, 120, "predator", 480, 32, Color(0.18, 0.17, 0.18), Color(1.0, 0.45, 0.15), 1, {"glow": 1.0, "monster": true, "leg_len": 0.9}],
+	"basaltgolem": ["heavy", "basalt golem", 210, 20, 120, "predator", 480, 32, Color(0.18, 0.17, 0.18), Color(1.0, 0.45, 0.15), 1, {"glow": 1.0, "coat": "rock", "monster": true, "leg_len": 0.9}],
 	"emberqueen": ["flyer", "ember swarm queen", 160, 44, 210, "predator", 200, 12, Color(0.25, 0.12, 0.08), Color(1.0, 0.6, 0.2), 0, {"wings": 3.0, "alt": 3.0, "glow": 1.5, "monster": true}],
-	"cratermaw": ["grub", "crater maw", 140, 22, 110, "predator", 160, 18, Color(0.3, 0.22, 0.18), Color(1.0, 0.4, 0.15), 1, {"glow": 0.8, "monster": true}],
-	"fumaroletitan": ["heavy", "fumarole titan", 220, 22, 165, "predator", 560, 36, Color(0.22, 0.2, 0.2), Color(1.0, 0.55, 0.2), 1, {"glow": 1.2, "horns": 2, "monster": true}],
+	"cratermaw": ["grub", "crater maw", 140, 22, 110, "predator", 160, 18, Color(0.3, 0.22, 0.18), Color(1.0, 0.4, 0.15), 1, {"glow": 0.8, "coat": "rock", "monster": true}],
+	"fumaroletitan": ["heavy", "fumarole titan", 220, 22, 165, "predator", 560, 36, Color(0.22, 0.2, 0.2), Color(1.0, 0.55, 0.2), 1, {"glow": 1.2, "horns": 2, "coat": "rock", "monster": true}],
 }
 const SETS := {
 	"fo": ["goat", "sheep", "deer", "donkey", "hare", "fox", "tortoise", "owl", "eagle", "wolf", "boar", "snake", "tigrokeros", "mykelephas",
@@ -137,6 +137,7 @@ const TEMPERS := {"calm": "calm", "grazer": "grazer", "skittish": "skittish", "p
 static func species(id: String, rng: RandomNumberGenerator, plan := "") -> Dictionary:
 	var sp: Array = SPECIES[id]
 	var k: Dictionary = (PLANS[plan if PLANS.has(plan) else sp[0]] as Dictionary).duplicate()
+	k["plan"] = plan if PLANS.has(plan) else sp[0]   # (CreatureLook: its torso, its coat, its feet)
 	k.merge(sp[11], true)
 	var b: Vector3 = k["body"]
 	var height_m := float(sp[2]) / 55.0

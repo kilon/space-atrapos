@@ -12,11 +12,11 @@
 		"same": true
 	},
 	"build_kit": {
-		"hash": "18850167134548",
+		"hash": "18843206299625",
 		"same": true
 	},
 	"creature": {
-		"hash": "3248708243935",
+		"hash": "4069003719989",
 		"same": true
 	},
 	"deposits": {
@@ -28,15 +28,15 @@
 		"same": true
 	},
 	"dungeon": {
-		"hash": "28944930781464",
-		"same": false
+		"hash": "29007250689735",
+		"same": true
 	},
 	"empire_kit": {
 		"hash": "2057339937070",
 		"same": true
 	},
 	"fauna": {
-		"hash": "3248708243935",
+		"hash": "4069003719989",
 		"same": true
 	},
 	"flora": {
@@ -117,7 +117,7 @@
 	},
 	"station": {
 		"hash": "98261948169577",
-		"same": false
+		"same": true
 	},
 	"tex_impostors": {
 		"hash": "9185016899",
@@ -140,7 +140,7 @@
 		"same": true
 	},
 	"town": {
-		"hash": "262603756299517",
+		"hash": "309178556791517",
 		"same": true
 	},
 	"town_lamps": {

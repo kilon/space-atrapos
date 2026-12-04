@@ -1,0 +1,145 @@
+{
+ "file": {
+  "role": "The shapes the animals are made of. CreatureLook asks for a shape by a key (\"torso:hoof:16\", \"horn:spiral:8:0.80:0.04:1.00\") and hangs it on a pivot; this file makes it - a smooth skin drawn through a few cross-sections - once, and keeps it. It also joins an animal's pieces into its few meshes (Bin).",
+  "principles": "- Almost everything is a loft: a list of sections (a centre, a half width, a half height) and a smooth skin through them. A new body part is a new table of numbers, not new mesh code.\n- A shape is plain arrays - [vertices, normals, uvs, colours, indices] - never a node or a Mesh, so workers can make and join them.\n- Shapes are cached by their key behind a lock: any thread may ask.\n- Simple shapes are made in a unit box and scaled by the piece; curved ones (a serpent's coils, legs, horns, antlers) are made at their true size, their numbers in the key, because squashing a curve flattens its rings.\n- Vertex colours carry meaning for creature.gdshader: r a pale or inner side, g what it's made of, a a hard or marked end.",
+  "change": "- A new shape: a branch in `_make` returning a loft of your sections; name it in a key from CreatureLook.\n- Reshape an animal: edit the rows of TORSO / SKULL / MUZZLE / LEG (each row is one cross-section, front to back or top to bottom).\n- Triangles: a loft costs about 2 x sides x rows. Sides come from the key, rows from the call - `tools/creature_sheet.gd` prints each species' count.\n- Never modify a shape you got from `shape()`: it is shared. Copy first (as the bird's toes do with a fresh loft)."
+ },
+ "blocks": {
+  "const CACHE": {
+   "hash": "08c21cd1d89a",
+   "role": "How many shapes are kept, and the profile tables: TORSO by body plan (rows front to back: z, centre height, half width, half height, how much fuller below, squareness), SKULL and MUZZLE (likewise), LEG by foot and fore / hind (rows hip to ground: down, back, half width, half depth) and KNEE (which row of a leg is its knee).",
+   "change": "A row is one cross-section in a unit box: move a number and the skin follows smoothly. Keep a leg's KNEE row a real joint (the leg is cut there into thigh and shin). CACHE only matters in Morpheas, where a slider makes many shapes."
+  },
+  "var _cache": {
+   "hash": "e84c3196e647",
+   "role": "The shapes made so far (key -> shape) and the lock that guards them.",
+   "change": "Read and write `_cache` only between `_lock.lock()` and `unlock()`: workers and the main thread both come here."
+  },
+  "class Bin": {
+   "hash": "cb29ce50f104",
+   "role": "What an animal's pieces are joined into: one mesh's arrays growing as shapes are added - vertices, normals, uvs, colours, indices, and for each vertex where it rests in the whole animal.",
+   "how": "Packed arrays appended to; `mesh()` turns them into an ArrayMesh at the end.",
+   "why": "One mesh a pivot instead of one a piece: a tenth of the draws. The resting place lets the shader paint stripes across pieces that move apart.",
+   "change": "A new per-vertex value: another packed array here, filled in `add`, passed in `mesh` (and the shader reads it)."
+  },
+  "Bin.func add": {
+   "hash": "588390da8474",
+   "role": "Adds one shape, placed by `xf`; `rest_xf` carries it on into the animal's space; `kind`, `mask` and `tone` (when 0 or more) overwrite the shape's own colour channels.",
+   "how": "Each vertex is transformed; normals by the inverse-transpose so stretched shapes stay lit right; the resting place is `rest_xf * xf * vertex`. A mirrored placement (negative determinant - a left horn) has each triangle's last two corners swapped so it still faces out.",
+   "why": "Mirroring by a -1 scale is how one horn or antler shape serves both sides - but it flips faces, hence the swap.",
+   "change": "Keep the three writes a vertex in step (v, n, c and three floats of rest)."
+  },
+  "Bin.func arrays": {
+   "hash": "e05520a54aab",
+   "role": "The joined pieces as a shape again ([vertices, normals, uvs, colours, indices]).",
+   "how": "Returns the arrays as they are.",
+   "why": "Compound shapes (an antler with its tines, a paw with its foot) are built with a Bin and then cached like any other shape.",
+   "change": "No resting places here: they're only meaningful in a finished animal."
+  },
+  "Bin.func mesh": {
+   "hash": "64136d6271a5",
+   "role": "The finished mesh: one surface with colours and a custom channel (CUSTOM0, three floats) holding each vertex's resting place.",
+   "how": "Fills a surface array and adds it with the flag that says CUSTOM0 is RGB float.",
+   "why": "The custom channel is the only standard slot for extra per-vertex vectors the shader can read.",
+   "change": "The vertex format decides the render pipeline: CosmosWarm draws a Bin mesh at the title so this exact format is compiled before the first animal is seen."
+  },
+  "func shape": {
+   "hash": "03e355c1f44b",
+   "role": "The shape for a key, made once. Safe from any thread.",
+   "how": "Looks in the cache under the lock; if missing, makes it outside the lock (two threads may both make it - harmless, the result is the same) and stores it; a full cache is emptied first.",
+   "why": "A herd, and every species sharing a body plan, reuse the same torso, legs and eyes: made once in a session.",
+   "change": "Keys must fully describe the shape - anything that changes it must be in the key."
+  },
+  "func _f": {
+   "hash": "4f2503fcce83",
+   "role": "A number from a key's parts, or a default when the key is shorter.",
+   "how": "`p[i]` as a float if it exists.",
+   "why": "Keys can leave trailing numbers out.",
+   "change": "Nothing to change."
+  },
+  "func _make": {
+   "hash": "fb325d8d81a4",
+   "role": "Makes the shape a key names: ball, limb, cone, eye, torso (by plan), skull, muzzle, neck, ear, blade, crest, tail, wing, shell, cap, shroom, tentacle, horn, antler, leg.",
+   "how": "Splits on the key's name; most branches fill a table of sections and call `loft` (with a mask or ripple where the shape has a hard end or rings); the compound ones call their own maker.",
+   "why": "One switch is the whole catalogue of animal parts - easy to see what exists and add to.",
+   "change": "Add a branch; the second key part is usually the kind or the number of sides. Return a loft (or a Bin's arrays)."
+  },
+  "func _z": {
+   "hash": "2d702a904f3e",
+   "role": "Turns rows [z, centre y, half width, half height, fuller below, squareness] into sections along z (a torso, a skull).",
+   "how": "Each row becomes [centre, half width, half height, under, squareness] with defaults for the last two.",
+   "why": "Tables are shorter to write and read than lists of vectors.",
+   "change": "A new column needs loft to read it."
+  },
+  "func _y": {
+   "hash": "83a507e11988",
+   "role": "Turns rows [y, half width, half depth, z offset] into sections up y (a horn stub, a mushroom, an ear).",
+   "how": "Each row becomes [centre, half width, half depth].",
+   "why": "As `_z`, for upright shapes.",
+   "change": "As `_z`."
+  },
+  "func _x": {
+   "hash": "ae325210dcdf",
+   "role": "Turns rows [x, z offset, half chord, half thickness] into sections along x (a wing from root to tip).",
+   "how": "Each row becomes [centre, half chord, half thickness].",
+   "why": "As `_z`, for wings.",
+   "change": "As `_z`."
+  },
+  "func loft": {
+   "hash": "bb4a5529bed8",
+   "role": "The skin maker: a smooth tube through the given sections, `rows` rings of `sides` points, closed at both ends.",
+   "how": "The centres and sizes are interpolated with a Catmull-Rom curve, so few sections give a smooth body. Each ring is laid in a frame carried along the path (so a curling horn doesn't twist); a ring is an ellipse that can be fuller below (a belly) or squarer. Normals come from neighbouring points; the ends are fans. Options write colour masks along the length (a hoof, a pale tail tip), mark the lower half of each ring, or add ripples (a grub's rings). The winding is checked at the end and flipped if the skin came out inside-out.",
+   "why": "Real animals are smooth and asymmetric - deep chest, tucked waist. Scaled balls and cones can't do that; a loft does it with the same triangle budget.",
+   "change": "Cost is about 2 x sides x rows triangles. New per-vertex marks: add an option and write it into the colour here."
+  },
+  "func _eye": {
+   "hash": "b5d1f7768d57",
+   "role": "An eyeball: a part-sphere looking along +y, its pole marked (colour a) so the shader can draw iris, pupil and glint around it.",
+   "how": "Rings from the pole outward; uv and a both measure the angle from the pole.",
+   "why": "The iris must sit exactly where the eye looks, whatever its size: measuring from the pole does that with no texture.",
+   "change": "The shader's iris and pupil sizes are in units of this a - change both together."
+  },
+  "func _serpent": {
+   "hash": "381828f3783d",
+   "role": "A serpent's body at its true size: lying in S-curves on the ground, thick in the middle, tapering to the tail, its front raised to the head.",
+   "how": "21 sections along z, pushed sideways by a sine (stronger mid-body), thinned at both ends, the first few lifted; then a loft of 48 rows.",
+   "why": "Made at true size because a unit shape stretched to a snake's proportions turned its round coils into ribbons.",
+   "change": "The sideways wave is 4 half-turns (`t * PI * 4`); the shader's `slither` animates on top of it."
+  },
+  "func _grub": {
+   "hash": "a7a7f8c31387",
+   "role": "A grub's body: fat, ringed, lying on the ground.",
+   "how": "Seven round sections low to the ground, lofted with a ripple of nine bulges.",
+   "why": "The rings are geometry, so its silhouette is lumpy too - not just painted.",
+   "change": "Ripple: (how many, how deep)."
+  },
+  "func _horn": {
+   "hash": "10eec293fbf5",
+   "role": "A horn from its root up, at its true length and thickness: a cone with a slight curve, a long swept arc, a ram's spiral curling beside the head, a tusk, a straight prong, a nose horn.",
+   "how": "Steps along an arc that bends back a little more each step (`arc` sets how much in all), the radius shrinking to a point; the spiral instead walks a shrinking circle while moving out sideways. Lofted with its frame's up to the back so the ridges the shader draws run round it.",
+   "why": "The horn's sweep is the animal's silhouette at a distance - worth real curves.",
+   "change": "A new kind: its `arc` in the table, or its own path like the spiral's."
+  },
+  "func _antler": {
+   "hash": "dbaac70b06d6",
+   "role": "An antler (the right one): a beam curving up and out, with four tines.",
+   "how": "The beam is a loft through five points; each tine is a small three-section loft starting at a point along the beam; all joined in a Bin.",
+   "why": "One shape serves both sides (the left is mirrored when placed) and every antlered species (scaled by `a`).",
+   "change": "Tines: [where along the beam, which way and how long]."
+  },
+  "func _leg": {
+   "hash": "e20d3efeed97",
+   "role": "Half a leg at its true size: the thigh from hip to knee, or the shin from knee to ground with its foot - a hoof (masked hard), a paw, a pillar's flat foot, a bird's shank and toes; or an insect's thigh or pointed shin.",
+   "how": "Takes the leg's profile rows above or below its knee row, adds a rounded cap at the cut so the joint looks like a joint when it bends, lofts them; then adds what the foot needs - a ball for a paw, four toes with claws for a bird.",
+   "why": "Two pieces on two pivots give a knee that bends; the rounded caps hide the gap.",
+   "change": "Reshape a leg in LEG; move its knee with KNEE. Rows here (7 lower, 6 upper) are the main cost of a four-legged animal."
+  },
+  "func knee": {
+   "hash": "e0a8b360097b",
+   "role": "Where a leg's knee is, as fractions of its drop: how far down, how far back.",
+   "how": "Reads the knee row of the leg's profile (falling back to a hind or paw profile when a kind has no such leg).",
+   "why": "CreatureLook puts the knee pivot exactly where the two leg pieces were cut.",
+   "change": "Keep the fallback the same as `_leg`'s."
+  }
+ }
+}

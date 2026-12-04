@@ -1,19 +1,50 @@
 {
  "file": {
-  "role": "The animals' construction kit: turns a species from CosmosFauna's table (body size, legs, neck, horns, wings...) into a body of scaled simple parts in the species' patterned skin. CosmosCreature calls `material` and `dress` for every animal without a model of its own, then animates the pivots `dress` returns; Morpheas shows it as the \"Animals' kit\" entry.",
-  "principles": "- Three shared unit meshes (ball, limb, cone), scaled per part: thousands of animals, three meshes.\n- The species dictionary drives everything; a feature appears only when its number is above zero.\n- `dress` builds and hands back the moving pivots (legs, head, tail, wings, tentacles); CosmosCreature does all the motion.\n- Far parts vanish (`SEEN`) and small ones cast no shadow, to keep herds cheap.",
-  "change": "- New species: add a row to CosmosFauna's table using the existing keys - no code change needed.\n- New feature (fins, a mane): read a new key with `k.get(..., 0.0)` in `dress` so older species stay valid; return a pivot if it should move.\n- Skin colours and patterns live in creature.gdshader (`c1`, `c2`, `pattern`, `glow`).\n- See it in Morpheas (\"Animals' kit\", each species), or walk a world with fauna."
+  "role": "The animals' construction kit: turns a species from CosmosFauna's table (its body plan, size, legs, neck, horns, wings, its coat and extras) into an animal - a torso, neck, skull and muzzle, eyes, ears, horns, jointed legs, a tail, wings - in the species' coat. CosmosCreature calls `material` and `dress` for every animal without a model of its own, then animates the pivots `dress` returns; Morpheas shows it as the \"Animals' kit\" entry.",
+  "principles": "- The shapes are CreatureMesh's (lofted skins, made once and cached by a key); this file only says which shape goes where: a Piece hung on a pivot.\n- Pieces are joined into one mesh a pivot. In the game the joining is done once a species on a worker, the meshes made of it on the main thread (one species a frame) and shared by its herd (`_bakes`); in Morpheas at once, a mesh a part so each can be picked.\n- The species dictionary drives everything; a feature appears only when its number is above zero, and a body plan gives the defaults (coat, feet, tail, eyes).\n- `dress` hands back the moving pivots (legs with their knees, head, tail, wings, tentacles); CosmosCreature does all the motion.\n- What a piece is made of (horn, eye, feather...) travels in its vertex colours: one shader, one material an animal.",
+  "change": "- New species: a row in CosmosFauna's table using the existing keys - no code change needed.\n- New feature (fins, a frill): read a new key with `k.get(..., 0.0)` in `dress` or `_species_extras` so older species stay valid; a new shape goes in CreatureMesh, a new material kind in the enum and creature.gdshader.\n- Keep part ids stable (body, neck, head, horns#L, legs#FL...): saved recipes and Morpheas's Parts tab name them.\n- See it in Morpheas (\"Animals' kit\"), or `tools/creature_sheet.gd` for pictures and triangle counts of every species."
  },
  "blocks": {
   "const SHADER": {
-   "hash": "dc0270a9b668",
-   "role": "The kit's skin shader, the eyes' glow, how far a part is drawn - and what Morpheas lets you change: PROPS (the kit's skin, eyes and stance) and PARTS (the body, neck, head, horns, limbs and tail, each with its own properties in categories; every separate entity an instance - legs#FL, horns#L).",
-   "change": "Each property's default must leave the species as the game builds it; keys are unique across PROPS and PARTS (the Animals entry - CosmosFauna - shares PARTS). tools/asset_props_check.gd checks each changes the goat."
+   "hash": "ab795d0a6137",
+   "role": "The kit's coat shader, the eyes' glow, how far a part is drawn (`SEEN`) and how many species' finished meshes the game keeps (`KEPT`).",
+   "change": "`SEEN` is every kit animal's draw distance - raise it and herds cost more. `KEPT` only bounds memory: past it the cache is emptied once no worker is busy."
   },
-  "var _ball": {
-   "hash": "3eb1b4867ed1",
-   "role": "The three shared unit meshes every animal is built from: a ball, a capsule limb and a cone.",
-   "change": "Made by `meshes`; their segment counts set how smooth every animal is, so raise them sparingly."
+  "enum {": {
+   "hash": "ac87467d3b51",
+   "role": "What a piece is made of - coat, horn, claw, bare skin, eye, membrane, shell, mushroom cap, glowing cap, plume, flight feather, pack, ear. The number is written into each vertex's colour (green) and creature.gdshader branches on it.",
+   "change": "Add at the end only (the shader compares the numbers), and add the matching branch in creature.gdshader. Sixteen at most: the code is stored as kind / 16."
+  },
+  "const COATS": {
+   "hash": "81b1c0fc156c",
+   "role": "The coats' numbers for the shader (`COATS`), what each body plan gives by default - its coat, feet, tail, iris colour and pupil (`PLAN_*`) - the dark eye colour that means \"not turned in Morpheas\", and what Morpheas lets you change: PROPS (the kit's skin, eyes and stance) and PARTS (the body, neck, head, horns, limbs and tail, each with its own properties; every separate entity an instance - legs#FL, horns#L).",
+   "change": "A species' own key (\"coat\", \"foot\", \"tail_kind\", \"iris\", \"pupil\") wins over its plan's. Each property's default must leave the species as the game builds it; keys are unique across PROPS and PARTS (the Animals entry - CosmosFauna - shares PARTS). tools/asset_props_check.gd checks each one changes the goat."
+  },
+  "var _bakes": {
+   "hash": "3224ec11c46b",
+   "role": "The game's finished animals: a species' hash -> its Baked (what a worker joined, then its meshes). Every animal of the species hangs the same meshes. `_made_frame`: the frame a species' meshes were last made in.",
+   "change": "Touched on the main thread only (dress, ready, _sweep). It is keyed by the whole species dictionary: don't put per-animal values into a species, or each animal bakes its own."
+  },
+  "class Piece": {
+   "hash": "dd82a67ba7f9",
+   "role": "One piece of an animal before it's a mesh: which shape (CreatureMesh's key), which pivot (`g`), which part it belongs to, where, turned how, how big, made of what.",
+   "how": "Plain values only - no nodes, no meshes - so a list of them can be handed to a worker thread.",
+   "why": "Describing the animal first and meshing later is what lets the game build the mesh off the main thread and reuse it for a herd.",
+   "change": "`mask` and `tone` under 0 keep the shape's own; set them after `_part` returns (a tusk: mask 1 - smooth ivory)."
+  },
+  "class Kit": {
+   "hash": "f2867fd3b07c",
+   "role": "An animal while it's being dressed: its pieces and the pivots they hang on, in the order they were first used.",
+   "how": "`skip` is set when the species' meshes exist already: `_part` still registers pivots (same order every time) but makes no pieces - it returns `dummy`, a piece nobody reads.",
+   "why": "The second goat of a herd only needs its pivots; the pivot order is how its meshes find them.",
+   "change": "Don't reorder how dress() visits pivots between two animals of a species: mesh n hangs on pivot n."
+  },
+  "class Baked": {
+   "hash": "a6f01ac8fe0f",
+   "role": "A species' meshes in the making: `bins` is what a worker joined ([[pivot index, part id, Bin]...], there when `done`), `meshes` what the main thread made of them ([[pivot index, part id, mesh, casts a shadow]...], there when `made`), `task` the worker's id until it's collected.",
+   "how": "The worker fills `bins` then sets `done`; the main thread sees `done`, makes `meshes`, drops `bins`, sets `made`.",
+   "why": "A tiny shared box is all two threads need - no lock: one writes once, the other reads after. The meshes themselves are made on the main thread because that's where the renderer is safest to talk to (the test runner's has no locks at all).",
+   "change": "Always collect the task (`ready` or `_sweep`): worker tasks are never left unwaited."
   },
   "func build": {
    "hash": "17914b57d908",
@@ -22,110 +53,173 @@
    "why": "The kit's entry needs a node with the same parts the game's creatures have, without CosmosCreature's behaviour.",
    "change": "CosmosCreature does its own setup (its body's height from the same numbers): keep the two in step."
   },
-  "func material": {
-   "hash": "2577329400ad",
-   "role": "Makes a species' skin: its two colours, pattern and glow on the creature shader.",
-   "how": "A new ShaderMaterial with the species' values and the shared noise texture.",
-   "why": "The skin carries the species' identity; one shader for all keeps compiles to one (warmed at the title by CosmosWarm).",
-   "change": "A new skin feature: add the uniform to creature.gdshader and set it here from a species key."
-  },
-  "func meshes": {
-   "hash": "17f394475ab0",
-   "role": "Makes the shared ball, limb and cone once and returns them.",
-   "how": "Builds them on first call into static variables; later calls return the same three.",
-   "why": "Sharing the meshes means every animal's parts are just scaled instances, cheap to make and draw.",
-   "change": "Unit sizes (radius 0.5, height 1 or 2) are assumed by `dress`'s scales - keep them."
-  },
-  "func dress": {
-   "hash": "400b853bac41",
-   "role": "A species' parts into its body node: body, crest, legs on hip pivots, neck and head (snout, eyes, ears, antlers), shell, cap, wings, tentacles, horns, tail - each mesh tagged with its part (meta asset_part: body, neck, head, horns#L, legs#FL...), and in Morpheas their joints (the body's meta asset_joints). Separate pieces are parts of their own: each eye and ear (head#eyeL, head#earR), the crest, shell and cap (body#crest...).",
-   "how": "Unit meshes scaled into place; each property moves, scales or adds only when moved; extras come from _body_extras, _neck, _horns, _head_extras, _tail, _leg_extras. The joints are made in the body's space and carried into the space of the node it's built under. Pieces with no joint of their own get one from _piece_joints.",
-   "why": "CosmosCreature animates the pivots it returns, so everything a property adds hangs from the same nodes and moves with the gait.",
-   "change": "Keep the game's order of nodes; don't set what the gait sets each frame (legs' rotation.x, the head's position.z and rotation.x, the tail's rotation.y, wings' rotation.z)."
-  },
-  "func _part": {
-   "hash": "c80ad2282679",
-   "role": "One piece: a unit mesh scaled into place under `parent`, in the skin, drawn within SEEN, tagged with its part.",
-   "how": "A piece of no size (a species without that feature) isn't tagged: it can't be shaped.",
-   "why": "Every piece goes through here, so tagging is one place.",
-   "change": "Small pieces (under 0.5) cast no shadow."
-  },
   "func prepared": {
-   "role": "A species shaped by a build's property values: a copy with the proportions and features they set (body size, neck, head, snout, tail, legs, stance, crest, shell, cap, antlers, wings, tentacles, ears, horns), its skin and eyes - and the values kept as k[\"look\"] for dress().",
-   "how": "Each property applied only when moved; numbers multiply or add to the species' own, types pick a value.",
+   "hash": "e89520e8246b",
+   "role": "A species shaped by a build's property values: a copy with the proportions and features they set (body size, neck, head, snout, tail, legs, stance, crest, shell, cap, antlers, wings, tentacles, ears and their kind, horns), its skin and eyes - and the values kept as k[\"look\"] for dress().",
+   "how": "Each property applied only when moved; numbers multiply or add to the species' own, types pick a value (an ear type sets both its length and its `ear_kind` shape).",
    "why": "CosmosCreature reads the species' numbers too (its gait puts the head back where the neck says, its body at the legs' height): shaping the species keeps the moving animal and its parts in step.",
-   "change": "Things the gait doesn't read go in dress() instead, read with _lk.",
-   "hash": "b238a023c5cf"
+   "change": "Things the gait doesn't read go in dress() instead, read with _lk."
   },
   "func _lk": {
+   "hash": "8f4ad2316076",
    "role": "A property of a prepared species (its default when none is set - the game's species).",
    "how": "Reads k[\"look\"].",
    "why": "The game's species have no look: every property is its default and nothing changes.",
-   "change": "Keep each default equal to the one in PROPS/PARTS.",
-   "hash": "8f4ad2316076"
+   "change": "Keep each default equal to the one in PROPS/PARTS."
   },
-  "func _unit": {
-   "role": "A unit mesh with its own number of sides (and rings): the shared one when they're its own, else a copy of its own.",
-   "how": "Duplicates the shared PrimitiveMesh and sets radial_segments (a ball's rings in proportion).",
-   "why": "Shared meshes keep the game cheap; a moved detail needs its own.",
-   "change": "The shared meshes' sides are in the table [[14, 8], [8, 2], [8, 0]] - keep it in step with meshes().",
-   "hash": "2837f77a05ca"
+  "func plan_of": {
+   "hash": "420d203e6fc7",
+   "role": "The body plan a species is built on: its \"plan\" (CosmosFauna sets it), or - a made-up species with none - guessed from its limbs.",
+   "how": "No legs: a drifter with tentacles, a flyer with wings, else a serpent; two legs: a bird; six or more: an insect; otherwise a hoofed beast.",
+   "why": "The plan picks the torso's profile, the coat, the feet and the eyes, so every species needs one - even invented ones.",
+   "change": "A new plan: a torso profile in CreatureMesh.TORSO and its defaults in the PLAN_* tables."
+  },
+  "func material": {
+   "hash": "f8de583ccfd7",
+   "role": "Makes a species' coat: its colours (two, an accent, its bare skin), markings, coat style, glow, eyes (iris, pupil shape, glow), moss, ornaments and eye-spots, and its sizes for the shader.",
+   "how": "A new ShaderMaterial on the creature shader. Lit eyes (a glowing species') keep their colour; others get an iris by plan. `orn`, `unit`, `tall` tell the shader where the flanks are, how big a metre is and how tall it stands (markings, dust on its legs, a darker back); `slither` is a serpent's sideways wave.",
+   "why": "The coat carries the species' identity; one shader for all keeps compiles to one (warmed at the title by CosmosWarm).",
+   "change": "A new coat feature: add the uniform to creature.gdshader and set it here from a species key with a default, so old species stay as they are."
+  },
+  "func dress": {
+   "hash": "b089a031c3c5",
+   "role": "A species' parts into its body node: torso, crest, legs on hip and knee pivots, neck, skull and muzzle (a nose, a beak), eyes, ears, tufts, feelers, antlers, shell, cap, wings, tentacles, horns, tail and the species' extras. Returns the pivots the gait turns. Each part keeps its id (body, neck, head, horns#L, legs#FL, head#eyeL, body#shell...), and in Morpheas its joints (the body's meta asset_joints).",
+   "how": "Every piece goes through `_part` into a Kit. Then: not the game - meshed at once, a mesh a part (`_bake` by part) and hung; the game - the species looked up in `_bakes`: `ready`, its meshes hung; else a worker joins its pieces (`_bake_task`, started for the first of its species) and the result carries \"kit\" and \"groups\" for CosmosCreature to `attach` when `ready`. A serpent's torso is made at its true size (its key carries the size) because squashing a curved skin would flatten it. An insect's leg is one piece on its hip (its knee stiff); a walker's shin hangs on a knee pivot.",
+   "why": "CosmosCreature animates the pivots it returns, so everything hangs from the same nodes and moves with the gait; a mesh a pivot keeps an animal to about ten draws, and making it once a species keeps a herd cheap and the frame free.",
+   "change": "Keep the order pivots are first used the same for every animal of a species. Don't set what the gait sets each frame (legs' and knees' rotation.x, the head's position.z and rotation.x, the tail's rotation.y, the wings' rotation and scale.x)."
+  },
+  "func attach": {
+   "hash": "23d92089c7f1",
+   "role": "Hangs finished meshes on their pivots: a MeshInstance each, in the animal's material, drawn within SEEN, small ones casting no shadow, tagged with its part when it has one.",
+   "how": "Each entry names its pivot by index into `groups`; a pivot freed meanwhile (the animal died) is skipped.",
+   "why": "The same few lines serve the game (later, when the worker is done) and Morpheas (at once).",
+   "change": "Meshes are shared between animals: never edit one here - change the instance."
+  },
+  "func _bake": {
+   "hash": "6637a1285436",
+   "role": "Pieces into meshes here and now (Morpheas, tools): joined, then made.",
+   "how": "`_meshes(_join(...))`.",
+   "why": "Outside the game there's one animal and someone waiting to see it: no worker needed.",
+   "change": "The game doesn't come through here - it splits the two halves between a worker and the main thread."
+  },
+  "func _join": {
+   "hash": "8bf1f71aaa17",
+   "role": "Joins pieces into Bins: one a pivot, or (`by_part`) one a pivot and part. Runs on any thread.",
+   "how": "A CreatureMesh.Bin for each group, in the order first met; each piece's shape is fetched by its key and added with its transform, its pivot's resting place, its kind, mask and tone.",
+   "why": "This is the long part - making shapes, placing every vertex - so it's what goes to a worker. Fewer, bigger meshes mean fewer draws; the resting place stored in each vertex lets the shader lay stripes and belly shading over the whole animal though it is drawn in pieces.",
+   "change": "Touch no nodes and no meshes here - it runs on workers. New per-vertex data goes through Bin.add."
+  },
+  "func _meshes": {
+   "hash": "ed3570b1ef3d",
+   "role": "Bins into meshes, on the main thread: [[pivot index, part id, mesh, casts a shadow]...].",
+   "how": "`Bin.mesh()` for each (about 0.04 ms); a mesh under 0.4 across casts no shadow.",
+   "why": "Handing arrays to the renderer is quick; doing it on the main thread keeps every renderer call on one thread.",
+   "change": "Keep it light: it runs inside a frame (`ready` lets one species through a frame)."
+  },
+  "func _bake_task": {
+   "hash": "8877fd00a960",
+   "role": "The worker's job: join a species' pieces into its Baked box and mark it done.",
+   "how": "Calls `_join` (a Bin a pivot), stores the result, then sets `done` - in that order.",
+   "why": "A named function bound with its arguments is a safer worker task than an inline lambda.",
+   "change": "`done` must be the last thing set: the main thread reads `bins` as soon as it sees it."
+  },
+  "func _rests": {
+   "hash": "7378888a417f",
+   "role": "Where each pivot rests when the animal stands, measured from the ground under it.",
+   "how": "Walks from the pivot up to the body node multiplying transforms, then adds the body's height.",
+   "why": "Legs swing and heads nod, but markings must stay put: the shader paints from these resting places, not from where the vertex is this frame.",
+   "change": "Call it before the gait has turned anything (dress does, straight after building)."
+  },
+  "func _sweep": {
+   "hash": "80612e5800b4",
+   "role": "Housekeeping on the main thread: collects finished worker tasks and empties the cache when it holds too many species.",
+   "how": "For each Baked with a task: done - wait for it (returns at once) and forget the id; not done - count it. Over KEPT species and nothing pending: clear.",
+   "why": "Godot wants every worker task waited for; and a long journey through many worlds shouldn't keep every species' meshes forever.",
+   "change": "Never clear while a task is pending: its Baked would be dropped while a worker still writes to it."
+  },
+  "func ready": {
+   "hash": "d7f882699b99",
+   "role": "Whether a species' meshes are made - making them, when its worker has finished, from what it joined.",
+   "how": "True once `made`. Else false until `done`; then the task is collected (it has finished, so no stall) and - unless another species' meshes were made this very frame - the meshes are made, the Bins dropped.",
+   "why": "CosmosCreature polls this each frame while its meshes are on the way: a cheap check, no blocking, and never two species' meshes in one frame.",
+   "change": "Don't wait for a task that isn't done here - that would freeze the frame."
+  },
+  "func _aim": {
+   "hash": "151f81204db4",
+   "role": "The turn (Euler angles) that points a piece's long axis (+y) along `dir`, with its front (+z) as near `up` as it can be.",
+   "how": "Takes `up`, removes its part along `dir`, normalises: that's z; x is dir cross z; the three make a basis.",
+   "why": "Eyes, necks and tusks are shapes made along y; this lays them along any direction without a mirrored frame.",
+   "change": "If `dir` is `up` itself it falls back to +z-back: pass a different `up` when you care."
+  },
+  "func _piece_joints": {
+   "hash": "a546f684cb89",
+   "role": "Joins every separate piece that has no joint yet (an eye, an ear, a spine, a plate, a claw...) to the part whose id begins its own (head#eyeL on head, legs#FLclaw1 on legs#FL) where it sits, along its own axis.",
+   "how": "Walks the kit's pieces, finds the longest other id that prefixes the piece's, and places the joint from the piece's pivot rest (`_rests`) and its own position and turn; the body itself is the root and is skipped.",
+   "why": "Naming a piece after what it grows from is enough to place its socket - no joint written by hand for each.",
+   "change": "Never join the body (or anything) to itself: the parts' ordering then finds no root and nothing is shaped."
   },
   "func _leg_name": {
+   "hash": "54450e859dc6",
    "role": "A leg's instance name: a pair L / R, two pairs front and hind (FL, HR), more numbered from the front (L1, R3).",
    "how": "From the pair count, the pair's index and the side.",
    "why": "Each leg is its own part, named so it reads in the Parts tab.",
-   "change": "Names are ids saved with the parts' shape/warp keys: renaming breaks them.",
-   "hash": "54450e859dc6"
+   "change": "Names are ids saved with the parts' shape/warp keys: renaming breaks them."
   },
   "func _body_extras": {
+   "hash": "40489f3d300e",
    "role": "The body's extras: a hump, a belly, a chest, haunches, a ridge of spikes, spines and plates along its back, a mane round its shoulders. Each ridge spike, spine and plate is its own part (body#spine3...), the mane one.",
-   "how": "Balls and cones on the body node, each only when its property moved.",
-   "why": "Features any species can grow, from the body's own properties.",
-   "change": "Tag new pieces \"body\".",
-   "hash": "55e27dbed63d"
+   "how": "Ball and cone pieces on the body node, each only when its property moved; spikes are horn, plates shell.",
+   "why": "Features any species can grow, from the body's own properties in Morpheas.",
+   "change": "Tag new pieces \"body\" (or body#<name> to make them parts of their own)."
   },
   "func _neck": {
-   "role": "The neck: a limb (or several pieces) from the body to the head, shaped by its own properties - thickness, flatness, angle, roll, lift, sides and rings - and its folds, dewlap, mane, bulge, collar and spines; its joint at its root. Its spines are each their own part (neck#spine<n>), its mane one.",
-   "how": "One capsule at the game's place and turn, or pieces along the same axis; extras along it.",
-   "why": "The neck's length is the species' own (prepared), so the head is carried with it.",
-   "change": "Its angle doesn't move the head: lean the head with the neck's length, not here.",
-   "hash": "8ea300338d62"
+   "hash": "1c2363078e8c",
+   "role": "The neck: a skin from the shoulders, where it's broad, to the head - shaped by its own properties (thickness, flatness, angle, roll, lift, sides, rings, segments) - and its folds, dewlap, mane, bulge, collar and spines; its joint at its root. Its spines are each their own part (neck#spine<n>), its mane one.",
+   "how": "One `neck:` shape between the shoulder point and the back of the skull, aimed with `_aim`; extras along the same axis.",
+   "why": "The neck's length is the species' own (prepared), so the head is carried with it; a neck that flares into the chest hides the join.",
+   "change": "Its angle doesn't move the head: lean the head with the neck's length, not here."
   },
   "func _horns": {
-   "role": "The horns, each its own part (horns#L, horns#R, a second pair horns#L2...): count, length, thickness, lean, rake, twist, roots - in pieces curling back - with rings and knobs; each joined to the head at its root.",
-   "how": "The game's single cone per horn at its defaults; otherwise a pivot-less chain of cones, each turned further by the curl.",
-   "why": "Horns read as separate entities and are shaped one by one in the Parts tab.",
-   "change": "A cone is centred on its position: its root is half its length back along its axis.",
-   "hash": "522a8c7b1a6b"
+   "hash": "5b266f660964",
+   "role": "The horns, each its own part (horns#L, horns#R, a second pair horns#L2...): their kind - a cone, swept back, a ram's spiral, tusks at the mouth's corners, a prong, a nose horn (one alone on a heavy beast) - count, length, thickness, lean, rake, twist, roots; in pieces curling back when asked; rings and knobs; each joined to the head at its root.",
+   "how": "One `horn:` shape a horn made at its true length and radius (in its key: a curve can't be stretched), mirrored for the left by a -1 x scale; tusks are aimed out and forward and masked smooth (ivory); segments and curl switch to a chain of cones.",
+   "why": "Horns read as separate entities and are shaped one by one in the Parts tab; a species picks its kind with one word (`horn_kind`) and scales it (`horn_len`, `horn_fat`).",
+   "change": "A new kind: a branch in CreatureMesh._horn and, if it sits somewhere else, its root and turn here."
   },
   "func _head_extras": {
-   "role": "The head's extras: a nose, a heavy jaw, a beard, a brow, cheeks. The beard and each cheek are parts of their own.",
-   "how": "Balls and a cone on the head node, only when moved.",
+   "hash": "ccfc9bcfab02",
+   "role": "The head's extras: a nose, a heavy jaw, a beard (a property's or the species' own \"beard\"), a brow, cheeks. The beard and each cheek are parts of their own.",
+   "how": "Ball pieces and a blade (the beard, hanging under the chin) on the head node, only when asked.",
    "why": "They ride the head as it nods with the gait.",
-   "change": "Tag new pieces \"head\".",
-   "hash": "cf03d334caae"
+   "change": "Tag new pieces \"head\"."
   },
   "func _tail": {
-   "role": "The tail: a cone from its root (or pieces drooping in turn), shaped by its own properties, with a tuft, a club, a fin, spikes and a thick root; returns its direction for its joint. Its spikes are each their own part (tail#spike<n>), its fin one.",
-   "how": "The game's cone at its defaults; otherwise the same cone turned, or a chain of cones.",
+   "hash": "8f8dd3413b02",
+   "role": "The tail: by its kind - a whip, a brush, a puff, a fan of feathers, a plume held up in the accent colour, a plain taper (the plan's, or the species' \"tail_kind\") - or pieces drooping in turn; with a tuft, a club, a fin, spikes and a thick root; returns its direction for its joint. Its spikes are each their own part (tail#spike<n>), its fin one.",
+   "how": "One `tail:` shape (a plume: a blade) along the tail's direction, level on a body that lies on the ground; segments or droop switch to a chain of cones.",
    "why": "The tail node swings with the gait; everything hangs from it.",
-   "change": "Don't set the tail node's rotation.y: the gait does.",
-   "hash": "6653607e069d"
+   "change": "Don't set the tail node's rotation.y: the gait does."
   },
   "func _leg_extras": {
+   "hash": "a4c18581ee5a",
    "role": "Each leg's extras: a thigh, a knee, its foot - hooves, paws or claws. A foot is its own part (<leg>foot), each claw too (<leg>claw<n>).",
-   "how": "Balls, a capsule and cones on the leg's pivot (turned with the leg's rake), tagged with the leg's part.",
-   "why": "On the pivot they swing with the leg.",
-   "change": "The foot sits at the limb's end: -leg length - a tenth of the body's height.",
-   "hash": "bab2b910069e"
+   "how": "Ball, limb and cone pieces on the leg's hip pivot (turned with the leg's rake), tagged with the leg's part; hooves and claws are made of CLAW, unmasked.",
+   "why": "On the pivot they swing with the leg. (The leg's own hoof or paw is already part of its shape - these are Morpheas's additions.)",
+   "change": "The foot sits at the leg's end: -leg length - 0.35 of the body's height."
   },
-  "func _piece_joints": {
-   "role": "Joins every separate piece that has no joint yet (an eye, an ear, a spine, a plate, a claw...) to the part whose id begins its own (head#eyeL on head, legs#FLclaw1 on legs#FL) where it sits, along its own axis.",
-   "how": "Walks the tagged meshes, finds the longest other id that prefixes the piece's, carries the mesh's transform up to the body's space; the body itself is the root and is skipped.",
-   "why": "Naming a piece after what it grows from is enough to place its socket - no joint written by hand for each.",
-   "change": "Never join the body (or anything) to itself: the parts' ordering then finds no root and nothing is shaped.",
-   "hash": "7ca3ab42fbde"
+  "func _species_extras": {
+   "hash": "06198d673953",
+   "role": "What a species alone has (CosmosFauna's extras): quills along its back, a mane of tufts down its neck, mushrooms growing on it (lit when \"shroom_glow\"), a pack with two baskets.",
+   "how": "Blades leaning back for quills and mane (each its own part: body#quill3, neck#mane2), `shroom:` shapes scattered by fixed sines over the back and tilted outward, a shell shape and two limbs for the pack. `top` is the back's height - lower on a body that lies on the ground, higher under a shell.",
+   "why": "These are what make the sheet's animals themselves - the boar's ridge, the ram's mushrooms, the pack beast's load - without a model each.",
+   "change": "No random numbers here: an animal must come out the same every time (the herd shares one mesh). Counts cost triangles - a blade about 40, a mushroom about 70."
+  },
+  "func _part": {
+   "hash": "a621a6c26c11",
+   "role": "One piece: shape `key` hung on `parent` at `at`, `size` big, belonging to `part`, made of `kind`. Returns the Piece so the caller can turn or mask it.",
+   "how": "Registers the pivot (its index is the piece's group) first; then, when the kit is skipping or the size is zero, returns the dummy piece instead of adding one.",
+   "why": "Every piece goes through here, so pivot order, part ids and the skip rule live in one place.",
+   "change": "Register the pivot before any early return: animals whose meshes exist already must list the same pivots."
   }
  }
 }

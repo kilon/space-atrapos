@@ -287,9 +287,9 @@
    "change": "Skipped if the model isn't built. New effects on the walker go here."
   },
   "func _creature": {
-   "hash": "bf8d99b22338",
-   "role": "Warms the creatures: the generic creature shader, the dragonfly, aeromanta, and the skinned fox and mammoth.",
-   "how": "Draws each creature's own shared mesh and materials; the fox and mammoth on their skeletons, as the game skins them.",
+   "hash": "8bf997e2c8fa",
+   "role": "Warms the creatures: the kit's coat shader, the dragonfly, aeromanta, and the skinned fox and mammoth.",
+   "how": "The kit's shader is drawn on a mesh made the way its own are (CreatureMesh.Bin: colours and a custom channel a vertex) so the pipeline compiled is the one the game uses; the others draw their own shared mesh and materials, the fox and mammoth on their skeletons, as the game skins them.",
    "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
    "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
   },

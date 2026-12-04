@@ -398,11 +398,11 @@
    "change": "The 3D game checks it before capturing the mouse."
   },
   "func window_at_arg": {
-   "hash": "48a331544135",
-   "role": "The `--window-at=X,Y` position, or (-1, -1).",
-   "how": "Parses the user arg.",
-   "why": "Lets playtests open the window where the developer wants it.",
-   "change": "Used by `_resize_window`."
+   "hash": "2b0c5266873b",
+   "role": "Where this run's window should go, or (-1, -1) for the centre.",
+   "how": "Passes the run's user args to `window_at`.",
+   "why": "One place decides the window's position, so the rule (Claude's windows upper-left, your playtests lower-left) holds for every run.",
+   "change": "Used by `_resize_window`. The rule itself is in `window_at`."
   },
   "func save_settings": {
    "hash": "ba461206ee5a",
@@ -422,6 +422,18 @@
    "how": "Each value with its default; choices not in their list fall back; anti-aliasing and detail applied deferred. No file on a phone: bigger text.",
    "why": "A hand-edited or old file never puts the game in an invalid state.",
    "change": "Validate any new value the same way."
+  },
+  "const UP_LEFT": {
+   "role": "The two fixed window places: the upper-left for windows opened by Claude's tools, and 'as low as possible' on the left for your playtests.",
+   "change": "LOW_LEFT's huge y is on purpose: `on_screen` brings it up until the window fits above the panel, whatever the screen and window size.",
+   "hash": "afce93a1bfbd"
+  },
+  "func window_at": {
+   "role": "The rule for a window's place from the run's user args.",
+   "how": "`--window-at=X,Y` wins; otherwise `--bot` gives the upper-left and `--playtest` the lower-left; anything else (-1, -1).",
+   "why": "The place used to depend on remembering an extra argument; now the argument that says who opened the window decides it.",
+   "change": "Takes the args as a parameter so the test can call it (tests/test_display.gd). Add new kinds of run as new branches.",
+   "hash": "139820bd3add"
   }
  }
 }

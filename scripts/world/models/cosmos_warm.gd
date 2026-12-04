@@ -571,8 +571,12 @@ func _walker() -> void:
 
 
 func _creature() -> void:
+	# The animals' kit (CreatureLook): its coat shader on a mesh made as its own are (CreatureMesh: colours, the
+	# resting place a vertex - the same vertex format, so the same pipeline).
 	var m := _shader("res://shaders/world/creature.gdshader")
-	_put(CosmosPlanet.unit_sphere(64, 32), m, Vector3(0.3, -0.3, 0.5), true)
+	var kit := CreatureMesh.Bin.new()
+	kit.add(CreatureMesh.shape("ball:14"), Transform3D.IDENTITY)
+	_put(kit.mesh(), m, Vector3(0.3, -0.3, 0.5), true)
 	# The dragonfly's own model (CosmosDragonfly): its body and glassy wings (two shaders), the shared mesh made now.
 	var dm := CosmosDragonfly.materials(Color(0.2, 0.45, 0.7), Color(0.6, 0.85, 0.9))
 	var df := _put(CosmosDragonfly.mesh(), null, Vector3(-0.3, -0.3, 0.5), true)

@@ -510,12 +510,27 @@ static func bot_arg() -> bool:
 	return "--bot" in OS.get_cmdline_user_args()
 
 
+## Where this run's window goes (the rule, since 2026-12-04: Claude's windows at the upper-left, your
+## playtests at the lower-left - the rest of the screen left to what you're working on):
+## `--window-at=X,Y` there; else `--bot` (Claude's tools) the upper-left, `--playtest` (a playtest opened
+## for you) the lower-left - _resize_window keeps it on the screen, above the panel. (-1, -1): the centre.
 static func window_at_arg() -> Vector2i:
-	for a in OS.get_cmdline_user_args():
+	return window_at(OS.get_cmdline_user_args())
+
+
+const UP_LEFT := Vector2i(0, 30)
+const LOW_LEFT := Vector2i(0, 1 << 20)   # (as low as the screen lets it: on_screen brings it up to fit)
+
+static func window_at(args: PackedStringArray) -> Vector2i:
+	for a in args:
 		if a.begins_with("--window-at="):
 			var xy := a.trim_prefix("--window-at=").split(",")
 			if xy.size() == 2:
 				return Vector2i(int(xy[0]), int(xy[1]))
+	if "--bot" in args:
+		return UP_LEFT
+	if "--playtest" in args:
+		return LOW_LEFT
 	return Vector2i(-1, -1)
 
 

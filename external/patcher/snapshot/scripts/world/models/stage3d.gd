@@ -388,18 +388,25 @@ static func surface_look(nm: String, kind: String) -> Dictionary:
 		return {"metal": 0.0, "rough": 1.0, "emit": 0.0, "hidden": true}
 	if kind == "glow" or n.contains("glow") or n.contains("eye"):
 		return {"metal": 0.0, "rough": 0.3, "emit": 3.0, "hidden": false}
-	for k in ["bone", "hide", "wing", "skin", "crest", "cloth"]:
+	for k in ["cloth", "cape", "sash"]:
 		if n.contains(k):
-			return {"metal": 0.0, "rough": 0.7, "emit": 0.0, "hidden": false}   # (bone, hide, cloth: matte)
-	for k in ["gold", "bronze", "gun"]:
+			return {"metal": 0.0, "rough": 0.82, "emit": 0.0, "hidden": false}   # (woven cloth)
+	for k in ["bone", "hide", "wing", "skin", "crest", "claw", "horn"]:
 		if n.contains(k):
-			return {"metal": 0.9, "rough": 0.28, "emit": 0.0, "hidden": false}
+			return {"metal": 0.0, "rough": 0.62, "emit": 0.0, "hidden": false}   # (bone, horn, hide: matte)
+	for k in ["gold", "bronze"]:
+		if n.contains(k):
+			return {"metal": 1.0, "rough": 0.24, "emit": 0.0, "hidden": false}   # (polished gold and bronze)
+	if n.contains("gun"):
+		return {"metal": 0.9, "rough": 0.34, "emit": 0.0, "hidden": false}       # (gunmetal)
 	if n.contains("armor") or n.contains("armour"):
-		return {"metal": 0.55, "rough": 0.32, "emit": 0.0, "hidden": false}   # (painted metal plates)
-	if n.contains("grey") or n.contains("red"):
-		return {"metal": 0.45, "rough": 0.38, "emit": 0.0, "hidden": false}
+		return {"metal": 0.0, "rough": 0.36, "emit": 0.0, "hidden": false}   # (lacquered plates: pbr_vc's clear coat over paint)
+	if n.contains("red") or n.contains("navy") or n.contains("blue") or n.contains("orange") or n.contains("body") or n.contains("dark"):
+		return {"metal": 0.0, "rough": 0.3, "emit": 0.0, "hidden": false}    # (enamel paint)
+	if n.contains("grey"):
+		return {"metal": 0.85, "rough": 0.4, "emit": 0.0, "hidden": false}   # (bare alloy)
 	if n.contains("joint") or n.contains("cable"):
-		return {"metal": 0.2, "rough": 0.6, "emit": 0.0, "hidden": false}     # (rubber, braided cable)
+		return {"metal": 0.0, "rough": 0.66, "emit": 0.0, "hidden": false}   # (rubber, braided cable)
 	if n.contains("leather") or n.contains("coat") or n.contains("hat"):
 		return {"metal": 0.0, "rough": 0.75, "emit": 0.0, "hidden": false}    # (leather, cloth)
 	return {"metal": 0.4, "rough": 0.45, "emit": 0.0, "hidden": false}
