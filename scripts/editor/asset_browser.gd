@@ -147,7 +147,7 @@ static func category_icon(cat: String) -> Array:
 	return [{"Ships": "ships", "Ship": "ship", "Pilot": "characters", "Stations": "stations", "Station": "stations", "Characters": "characters", "Portraits": "npc",
 		"Buildings": "buildings", "Furniture": "prop", "Effects": "effects", "Creatures of myth": "enemy",
 		"Bosses": "enemy", "Planets": "planets", "Suns": "suns", "Nebulae": "nebulae", "Asteroids": "asteroid",
-		"Jump gates": "star_tool", "Skies": "eye", "Widgets": "gui", "Interface": "gui", "Others": "neutral"}.get(cat, "zoo"),
+		"Jump gates": "star_tool", "Skies": "visible", "Widgets": "gui", "Interface": "gui", "Others": "neutral"}.get(cat, "zoo"),
 		Color(1.0, 0.75, 0.5) if cat == "Bosses" else white]
 
 

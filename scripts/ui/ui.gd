@@ -445,9 +445,7 @@ static var _reset_icon: Texture2D
 static func reset_icon() -> Texture2D:
 	if _reset_icon == null:
 		var col := Color(1.0, 0.86, 0.68)
-		_reset_icon = Icons.paint(24, 24, [
-			{"pts": Icons.arc(Vector2(12, 13), 7.0, -1.25, 4.1), "closed": false, "stroke": col, "width": 2.4},
-			{"pts": Icons.poly([[6.4, 3.6], [12.4, 5.6], [7.6, 10.4]]), "fill": col}])
+		_reset_icon = Icons.paint(24, 24, EditorIcons._turn(Vector2(12, 12.5), 7.2, PI + 0.35, -PI * 0.45, 2.5, col, 6.6))   # (the editors' turning arrow, a size up)
 	return _reset_icon
 
 

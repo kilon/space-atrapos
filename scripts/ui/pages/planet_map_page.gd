@@ -136,7 +136,7 @@ func _ready() -> void:
 	_plan_btn = EditorIcons.dress(UI.button("Town plan", func(): open_plan(_view.selected_key), 15), "buildings", EditorIcons.tip("Town plan", "click  ·  zoom in",
 		"The town from above: its buildings, its square and landing field, and its people's places named - the palace, the shrine, the storehouse, the ore buyer, the courier's office, the local pilot."))
 	_plan_btn.size_flags_horizontal = SIZE_EXPAND_FILL
-	_look = EditorIcons.dress(UI.button("", func(): _view.look_at_selected(), 15), "eye", EditorIcons.tip("Look at it", "double click", "Turns the globe to it."))
+	_look = EditorIcons.dress(UI.button("", func(): _view.look_at_selected(), 15), "visible", EditorIcons.tip("Look at it", "double click", "Turns the globe to it."))
 	for b in [_plan_btn, _look]:
 		b.focus_mode = FOCUS_NONE
 		btns.add_child(b)
@@ -1440,21 +1440,18 @@ class GlobeView extends Map3DView:
 			var white := Color(1, 1, 1, fa)
 			var hot: bool = k == selected_key or k == hover_key
 			match str(o["kind"]):
+				# (the marks the compass bar and the system map use: MapIcons - a house, a walled city, a cave's mouth,
+				# a dungeon's steps, a camp's tent, your ship's dart)
 				"town":
-					var rr := 7.0 if o["city"] else 5.0
-					draw_rect(Rect2(sp - Vector2(rr, rr), Vector2(rr, rr) * 2.0), Color(col, 0.95), false, 2.0)
-					if o["city"]:
-						draw_line(sp + Vector2(-rr, -rr - 4), sp + Vector2(rr, -rr - 4), col, 2.0)
-					if o["visited"]:
-						draw_rect(Rect2(sp - Vector2(2, 2), Vector2(4, 4)), col)
+					MapIcons.glyph(self, sp, 9.0 if o["city"] else 7.5, col, "city" if o["city"] else "village")
+					if o["visited"]:   # (been there: its door lit)
+						draw_rect(Rect2(sp + Vector2(-2, 1.5), Vector2(4, 4.5)), col)
 				"cave", "dungeon":
-					draw_arc(sp, 6.0, PI, TAU, 10, col, 2.0)
-					draw_line(sp + Vector2(-6, 0), sp + Vector2(6, 0), col, 2.0)
+					MapIcons.glyph(self, sp, 7.5, col, str(o["kind"]))
 				"camp":
-					draw_line(sp + Vector2(-5, -5), sp + Vector2(5, 5), col, 2.0)
-					draw_line(sp + Vector2(-5, 5), sp + Vector2(5, -5), col, 2.0)
+					MapIcons.glyph(self, sp, 7.5, col, "camp")
 				"ship":
-					draw_colored_polygon(PackedVector2Array([sp + Vector2(0, -9), sp + Vector2(7, 7), sp + Vector2(-7, 7)]), col)
+					MapIcons.glyph(self, sp, 9.0, col, "ship")
 				"you":
 					draw_circle(sp, 6.0, white)
 					# (your heading: along the ground, as the globe shows it)
@@ -1648,7 +1645,7 @@ class TownPlan extends Control:
 				var sp3: Vector3 = _frame.affine_inverse() * node.to_local(c.ship.global_position)
 				if absf(sp3.y) < 400.0:
 					var sp := to_screen(Vector2(sp3.x, sp3.z))
-					draw_colored_polygon(PackedVector2Array([sp + Vector2(0, -9), sp + Vector2(7, 7), sp + Vector2(-7, 7)]), info)
+					MapIcons.glyph(self, sp, 9.0, info, "ship")
 					_label(sp + Vector2(10, 5), "Your ship", 15, info, taken, font)
 			if c.walker and c.walker.planet == node:
 				var wl: Vector3 = _frame.affine_inverse() * node.to_local(c.walker.global_position)

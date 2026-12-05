@@ -80,7 +80,7 @@ func _ready() -> void:
 	_course = EditorIcons.dress(UI.button("Set course", plot, 15), "next", EditorIcons.tip("Set course", "Enter  ·  Space  ·  A",
 		"Makes it your target: the HUD points the way and the Hyperion drive (J) takes you there."))
 	_course.size_flags_horizontal = SIZE_EXPAND_FILL
-	_look = EditorIcons.dress(UI.button("", func(): _view.look_at_selected(), 15), "eye", EditorIcons.tip("Look at it", "double click", "Flies the view to it."))
+	_look = EditorIcons.dress(UI.button("", func(): _view.look_at_selected(), 15), "visible", EditorIcons.tip("Look at it", "double click", "Flies the view to it."))
 	_clear = EditorIcons.dress(UI.button("", clear_course, 15), "abandon", EditorIcons.tip("Clear course", "", "Drops your target: no course."))
 	_globe = EditorIcons.dress(UI.button("", show_planet_map, 15), "planets", EditorIcons.tip("Planet map", "", "The world on its own map: a globe of what you've explored of it, its towns and their plans."))
 	for b in [_course, _look, _globe, _clear]:
@@ -850,7 +850,7 @@ class SolarView extends Map3DView:
 					if hi:
 						tag(p + Vector2(0, 24), "ASTEROIDS", small, col, taken, font)
 				"lair":
-					MapIcons.glyph(self, p, 7.5, col.lightened(0.25), "signal")
+					MapIcons.glyph(self, p, 7.5, col.lightened(0.25), "lair")   # (as the compass bar marks one)
 					tag(p + Vector2(0, 26), str(o["name"]), small, col.lightened(0.3), taken, font)
 				"marker":
 					MapIcons.glyph(self, p, 7.5, MapIcons.CYAN, "mountain")
