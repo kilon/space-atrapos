@@ -283,8 +283,18 @@ static func display_name(id: String) -> String:
 # outfitter's 70 cards) costs one draw call a slot instead of half a dozen.
 # Until a texture is ready - and with no renderer (headless) - the slots draw
 # the icon itself (draw_icon).
+# The picture: the drawing as the slots lay it out (ICON_UNIT points across), drawn ICON_SUPER times
+# as big and brought down to ICON_BAKE pixels - twice a slot's points, so it's sharp on a 4K screen, its
+# edges smooth - then lit (icon_light, on a worker: every shape's upper edges catch the light, its lower
+# ones fall into shade, the whole a little lighter above than below) - one light for every item's icon.
 
-const ICON_BAKE := 64
+const ICON_UNIT := 64      # the size the drawings are laid out for (their line widths, their letters)
+const ICON_BAKE := 128     # the picture's pixels
+const ICON_SUPER := 4      # drawn this many times ICON_UNIT, then brought down
+const ICON_EDGE := 2       # px: how far the light looks for a shape's edge
+const ICON_LIFT := 0.34    # an upper edge: this much lighter
+const ICON_SHADE := 0.4    # a lower edge: this much darker
+const ICON_SKY := 0.09     # the top of the picture lighter, its foot darker, by this much
 static var _icon_tex := {}         # "id|dim" -> Texture2D, or null while baking / when it can't be
 static var _icon_queue: Array = []
 static var _icon_baking := false
@@ -320,13 +330,16 @@ static func _bake_icons() -> void:
 	var vps := []
 	for j in jobs:
 		var vp := SubViewport.new()
-		vp.size = Vector2i(ICON_BAKE, ICON_BAKE)
+		vp.size = Vector2i(ICON_UNIT, ICON_UNIT) * ICON_SUPER
 		vp.transparent_bg = true
 		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		if "oversampling_override" in vp:
+			vp.set("oversampling_override", float(ICON_SUPER))   # (its letters drawn at the picture's size, not stretched)
 		var d := IconDraw.new()
 		d.id = j[1]
 		d.dim = j[2]
-		d.size = Vector2(ICON_BAKE, ICON_BAKE)
+		d.size = Vector2(ICON_UNIT, ICON_UNIT)
+		d.scale = Vector2(ICON_SUPER, ICON_SUPER)
 		vp.add_child(d)
 		tree.root.add_child(vp)
 		vps.append(vp)
@@ -336,12 +349,88 @@ static func _bake_icons() -> void:
 		var img: Image = vps[i].get_texture().get_image()
 		vps[i].queue_free()
 		if img != null and not img.is_empty():
-			img.generate_mipmaps()
-			_icon_tex[jobs[i][0]] = ImageTexture.create_from_image(img)
+			# (brought down and lit off the main thread; the texture made back on it)
+			var key: String = jobs[i][0]
+			Icons.tasks.append(WorkerThreadPool.add_task(func():
+				var out := icon_finish(img)
+				_icon_done.call_deferred(key, out)))
 	_icon_baking = false
-	tree.call_group("item_slots", "queue_redraw")
 	if not _icon_queue.is_empty():
 		_bake_icons()
+
+
+static func _icon_done(key: String, img: Image) -> void:
+	_icon_tex[key] = ImageTexture.create_from_image(img)
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree:
+		tree.call_group("item_slots", "queue_redraw")
+
+
+## A drawn icon made the slots' picture: brought down to ICON_BAKE pixels, lit, with its smaller copies.
+static func icon_finish(img: Image) -> Image:
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	if img.get_width() != ICON_BAKE:
+		img.resize(ICON_BAKE, ICON_BAKE, Image.INTERPOLATE_BILINEAR)
+	var out := icon_light(img)
+	out.generate_mipmaps()
+	return out
+
+
+## The light every item's icon is under: where a shape ends above a pixel (less of it ICON_EDGE px up) the
+## pixel is lighter - an edge catching the light; where it ends below, darker; and the whole a little
+## lighter at its top than at its foot. By the picture's alpha alone: colours kept, nothing moved.
+static func icon_light(img: Image) -> Image:
+	var w := img.get_width()
+	var h := img.get_height()
+	var src := img.get_data()
+	var dst := src.duplicate()
+	var e := ICON_EDGE * w * 4
+	var n := src.size()
+	for y in h:
+		var sky := ICON_SKY * (1.0 - 2.0 * (y + 0.5) / h)
+		var row := y * w * 4
+		for x in w:
+			var i := row + x * 4
+			var a := src[i + 3]
+			if a == 0:
+				continue
+			var up := src[i + 3 - e] if i >= e else 0
+			var dn := src[i + 3 + e] if i + e < n else 0
+			var k := sky
+			if up < a:
+				k += ICON_LIFT * (a - up) / 255.0
+			if dn < a:
+				k -= ICON_SHADE * (a - dn) / 255.0
+			if k > 0.0:   # (towards white)
+				dst[i] = src[i] + int((255 - src[i]) * k)
+				dst[i + 1] = src[i + 1] + int((255 - src[i + 1]) * k)
+				dst[i + 2] = src[i + 2] + int((255 - src[i + 2]) * k)
+			elif k < 0.0:
+				var m := 1.0 + k
+				dst[i] = int(src[i] * m)
+				dst[i + 1] = int(src[i + 1] * m)
+				dst[i + 2] = int(src[i + 2] * m)
+	return Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, dst)
+
+## A rifle, side on, its muzzle up and to the right: the stock, the body with its sight, the grip, the
+## magazine, the barrel - `s` its half length; the muzzle's glow in `hot`. (The rifle tool's icon, and a
+## gear weapon's.)
+static func draw_rifle(ci: CanvasItem, c: Vector2, s: float, metal: Color, hot: Color) -> void:
+	var P := func(pts: Array) -> PackedVector2Array:
+		var out := PackedVector2Array()
+		for q in pts:
+			out.append(c + Vector2(q[0], q[1]).rotated(-0.24) * s)
+		return out
+	var dark := Color(metal.darkened(0.45), metal.a)
+	ci.draw_colored_polygon(P.call([[0.2, -0.2], [0.92, -0.2], [0.92, -0.08], [0.2, -0.08]]), metal)              # the barrel
+	ci.draw_colored_polygon(P.call([[-0.42, -0.3], [-0.92, -0.2], [-0.92, 0.24], [-0.74, 0.24], [-0.42, 0.04]]), dark)   # the stock
+	ci.draw_colored_polygon(P.call([[-0.3, 0.02], [-0.1, 0.02], [-0.2, 0.46], [-0.4, 0.46]]), dark)               # the grip
+	ci.draw_colored_polygon(P.call([[0.02, 0.02], [0.2, 0.02], [0.26, 0.36], [0.08, 0.36]]), dark)                # the magazine
+	ci.draw_colored_polygon(P.call([[-0.46, -0.3], [0.3, -0.3], [0.36, -0.2], [0.36, 0.04], [-0.46, 0.04]]), metal)   # the body
+	ci.draw_colored_polygon(P.call([[-0.28, -0.46], [0.12, -0.46], [0.12, -0.36], [-0.28, -0.36]]), metal)        # the sight
+	ci.draw_circle(c + Vector2(0.94, -0.14).rotated(-0.24) * s, s * 0.1, hot)
+
 
 ## The automaton's tools (Inventory.TOOLS): the rifle, the mining beam's
 ## cutting ray, the digger's bit, the scanner's rings.
@@ -353,10 +442,7 @@ static func _tool_icon(ci: CanvasItem, id: String, rect: Rect2, dim: bool) -> vo
 	var glow := Color(0.45, 1.0, 1.0, a)
 	match id:
 		"tool:rifle":
-			ci.draw_line(c + Vector2(-0.75, 0.1) * s, c + Vector2(0.75, -0.2) * s, metal, s * 0.2, true)
-			ci.draw_line(c + Vector2(-0.75, 0.1) * s, c + Vector2(-0.8, 0.45) * s, metal, s * 0.22, true)
-			ci.draw_line(c + Vector2(-0.15, 0.0) * s, c + Vector2(-0.25, 0.5) * s, metal, s * 0.14, true)
-			ci.draw_circle(c + Vector2(0.8, -0.21) * s, s * 0.1, Color(1.0, 0.6, 0.25, a))
+			draw_rifle(ci, c, s * 0.92, metal, Color(1.0, 0.6, 0.25, a))
 		"tool:beam":
 			ci.draw_line(c + Vector2(-0.75, 0.55) * s, c + Vector2(0.35, -0.35) * s, Color(glow, 0.35 * a), s * 0.32, true)
 			ci.draw_line(c + Vector2(-0.75, 0.55) * s, c + Vector2(0.35, -0.35) * s, glow, s * 0.1, true)

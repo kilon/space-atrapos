@@ -343,33 +343,49 @@ static func roll(rng: RandomNumberGenerator, side_ := "", level := 0.3) -> Strin
 
 # --- Icons --------------------------------------------------------------------------------
 
-## A gear item's icon: a glyph for its slot in a ring of its quality's colour.
+## A gear item's icon: a medallion in its quality's colour (as a skill's is in its school's) - a solid
+## glyph for its slot on it, the quality's letter on a tag at its upper right.
 static func draw_icon(ci: CanvasItem, id: String, rect: Rect2, dim := false) -> void:
 	var c := rect.get_center()
 	var r := minf(rect.size.x, rect.size.y) * 0.5
 	var qc: Color = QUALITY_COLORS[quality(id)]
 	if dim:
 		qc = qc.darkened(0.5)
-	ci.draw_arc(c, r * 0.92, 0, TAU, 32, Color(qc, 0.9), maxf(1.5, r * 0.08), true)
 	var g := Color(0.92, 0.94, 1.0) if not dim else Color(0.5, 0.52, 0.56)
-	var w := maxf(1.5, r * 0.1)
+	ci.draw_circle(c, r * 0.96, Color(qc.darkened(0.82), 0.95), true, -1.0, true)
+	ci.draw_arc(c, r * 0.92, 0, TAU, 40, Color(qc, 0.95), maxf(1.5, r * 0.09), true)
+	var w := maxf(1.5, r * 0.12)
+	var m := c + Vector2(-r * 0.06, r * 0.08)   # (the glyph's middle: clear of the tag)
 	match slot_of(id):
 		"weapon":
-			ci.draw_line(c + Vector2(-r * 0.6, r * 0.25), c + Vector2(r * 0.6, -r * 0.25), g, w * 1.6, true)
-			ci.draw_line(c + Vector2(-r * 0.2, r * 0.1), c + Vector2(-r * 0.3, r * 0.5), g, w, true)
-		"mod":
-			for k in 6:
-				var a := TAU * k / 6.0
-				ci.draw_line(c + Vector2.from_angle(a) * r * 0.25, c + Vector2.from_angle(a) * r * 0.55, g, w, true)
-			ci.draw_arc(c, r * 0.25, 0, TAU, 16, g, w, true)
-		"armour", "internal":
-			ci.draw_polyline(PackedVector2Array([c + Vector2(-r * 0.5, -r * 0.45), c + Vector2(r * 0.5, -r * 0.45),
-				c + Vector2(r * 0.45, r * 0.15), c + Vector2(0, r * 0.6), c + Vector2(-r * 0.45, r * 0.15), c + Vector2(-r * 0.5, -r * 0.45)]), g, w, true)
-		"core":
-			ci.draw_arc(c, r * 0.45, 0, TAU, 20, g, w, true)
-			ci.draw_circle(c, r * 0.18, Color(qc, 0.9))
-		_:   # passive, utility
-			ci.draw_polyline(PackedVector2Array([c + Vector2(0, -r * 0.55), c + Vector2(r * 0.5, 0), c + Vector2(0, r * 0.55),
-				c + Vector2(-r * 0.5, 0), c + Vector2(0, -r * 0.55)]), g, w, true)
-	ci.draw_string(ThemeDB.fallback_font, rect.position + Vector2(rect.size.x - r * 0.55, r * 0.55), QUALITY[quality(id)],
-		HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(Settings.MIN_FONT, int(r * 0.42)), qc)
+			Items.draw_rifle(ci, m, r * 0.6, g, qc)
+		"mod":   # a cog
+			for k in 8:
+				var a := TAU * k / 8.0
+				ci.draw_line(m + Vector2.from_angle(a) * r * 0.3, m + Vector2.from_angle(a) * r * 0.56, g, w * 1.5, true)
+			ci.draw_circle(m, r * 0.4, g, true, -1.0, true)
+			ci.draw_circle(m, r * 0.16, Color(qc.darkened(0.7), 1.0), true, -1.0, true)
+		"armour", "internal":   # a shield, its boss
+			ci.draw_colored_polygon(PackedVector2Array([m + Vector2(-r * 0.46, -r * 0.48), m + Vector2(r * 0.46, -r * 0.48),
+				m + Vector2(r * 0.46, r * 0.08), m + Vector2(0, r * 0.6), m + Vector2(-r * 0.46, r * 0.08)]), g)
+			ci.draw_colored_polygon(PackedVector2Array([m + Vector2(-r * 0.24, -r * 0.26), m + Vector2(r * 0.24, -r * 0.26),
+				m + Vector2(r * 0.24, r * 0.02), m + Vector2(0, r * 0.3), m + Vector2(-r * 0.24, r * 0.02)]), Color(qc.darkened(0.25), g.a))
+		"core":   # a reactor: its ring, the fire in it
+			ci.draw_arc(m, r * 0.46, 0, TAU, 28, g, w * 1.2, true)
+			ci.draw_circle(m, r * 0.22, Color(qc.lightened(0.2), 1.0), true, -1.0, true)
+			for k in 4:
+				var a := PI * 0.25 + k * PI * 0.5
+				ci.draw_line(m + Vector2.from_angle(a) * r * 0.5, m + Vector2.from_angle(a) * r * 0.66, g, w, true)
+		_:   # passive, utility: a chip
+			ci.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -r * 0.56), m + Vector2(r * 0.5, 0), m + Vector2(0, r * 0.56),
+				m + Vector2(-r * 0.5, 0)]), g)
+			ci.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -r * 0.26), m + Vector2(r * 0.23, 0), m + Vector2(0, r * 0.26),
+				m + Vector2(-r * 0.23, 0)]), Color(qc.darkened(0.25), g.a))
+	# The quality's letter, on a tag of its colour.
+	var font := ThemeDB.fallback_font
+	var fs := maxi(Settings.MIN_FONT, int(r * 0.42))
+	var letter: String = QUALITY[quality(id)]
+	var tag := c + Vector2(r * 0.64, -r * 0.64)
+	ci.draw_circle(tag, r * 0.33, Color(qc, 1.0), true, -1.0, true)
+	var tw := font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	ci.draw_string(font, tag + Vector2(-tw * 0.5, fs * 0.36), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.06, 0.05, 0.04))

@@ -99,6 +99,7 @@ func _row(id: String, n: int, mine: bool) -> HBoxContainer:
 	h.add_theme_constant_override("separation", 8)
 	var ic := TextureRect.new()
 	ic.texture = Items.icon_texture(id)
+	ic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	ic.custom_minimum_size = Vector2(32, 32)
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

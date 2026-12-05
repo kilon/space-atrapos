@@ -1273,7 +1273,7 @@ func mesh_menu_groups(as_mode: String) -> Array:
 			["m_scale", "Scale", "S", "Scales the solid with the mouse (X / Y / Z: along an axis).", func(): begin_transform("S"), has],
 			["duplicate", "Duplicate solid", "Shift+D", "A copy of the solid, beside it.", duplicate_part, has],
 			["rename", "Rename solid", "", "Its name, in the panel on the right.", func(): (_fields["name"] as LineEdit).grab_focus(), has],
-			["eye_off" if has and part.visible else "eye", "Hide / show solid", "", "Hides the solid in the view (or shows it again).", func():
+			["eye_off" if has and part.visible else "visible", "Hide / show solid", "", "Hides the solid in the view (or shows it again).", func():
 				part.visible = not part.visible; _place_ghosts(); _fill_parts(); view.request(), has],
 			["delete", "Delete solid", "X / Delete", "Removes the solid.", delete_part, has],
 			["m_edit", "Edit mesh", "Tab", "The mesh object's vertices, edges and faces (1 / 2 / 3): extrude, inset, knife, loop cut, bevel...", func(): curve_tools.set_edit_mode(true), is_mesh_object(part)],
