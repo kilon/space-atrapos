@@ -86,6 +86,12 @@ static func list() -> Array:
 		{"id": "weather", "label": "Weather", "category": "Effects", "source": "res://scripts/world/looks/weather_look.gd",
 			"about": "What falls round you (WeatherLook): rain, snow, ash, the rain's splashes - GPU particles - and a storm's lightning bolt.",
 			"empires": [], "params": [["kind", "rain", ["rain", "snow", "ash", "splash", "lightning"]]], "build": _weather},
+		{"id": "twister", "label": "Twister", "category": "Effects", "source": "res://scripts/world/looks/twister_look.gd",
+			"about": "A twister (TwisterLook): the funnel from the cloud base to the ground - bent, boiling, streaked the way it spins - the dust at its foot and the debris it carries; a waterspout, a fire whirl, a snow devil, a dust devil.",
+			"empires": [], "params": [["kind", "twister", TwisterLook.KINDS.keys()]], "build": _twister},
+		{"id": "solar_storm", "label": "Solar storm", "category": "Effects", "source": "res://scripts/world/looks/solar_storm_look.gd",
+			"about": "A solar storm on a world without air (SolarStormLook): the horizon's glow and curtains, the stream's streaks round you, glints on the ground, the static on your eyes.",
+			"empires": [], "params": [], "build": _solar_storm},
 		# --- Items ---
 		{"id": "loot", "label": "Loot pouch", "category": "Items", "source": "res://scripts/world/looks/loot_look.gd",
 			"about": "The pouch the dead drop (LootLook): a lathed leather sack tied with cord, a bronze clasp that glints.",
@@ -318,6 +324,17 @@ static func _weather(s: GDScript, c: Dictionary) -> Dictionary:
 		_drop(root)
 		return {"surfaces": sf, "size": 40.0, "note": "a bolt with its branches"}
 	return {"node": root, "size": 4.0, "note": "%s falling round the camera (a box %d m across)" % [kind, int(float(s.get_script_constant_map().get("BOX", 26.0)) * 2.0)]}
+
+
+static func _twister(s: GDScript, c: Dictionary) -> Dictionary:
+	var kind := str(c["params"].get("kind", "twister"))
+	var root: Node3D = s.call("build", int(c["seed"]), {"kind": kind, "noise": Cosmos.noise_ready(), "height": 340.0, "r0": 16.0, "props": AssetProps.values(s, c["params"])})
+	return {"node": root, "size": 420.0, "note": "a %s: 340 m to the cloud, 16 m across at the ground" % kind}
+
+
+static func _solar_storm(s: GDScript, c: Dictionary) -> Dictionary:
+	var root: Node3D = s.call("build", int(c["seed"]), {"noise": Cosmos.noise_ready(), "screen": false, "props": AssetProps.values(s, c["params"])})
+	return {"node": root, "size": 30.0, "note": "the sky's glow, the stream, the glints, the static (a panel here; in the game over the whole view)"}
 
 
 # --- Items -------------------------------------------------------------------------------

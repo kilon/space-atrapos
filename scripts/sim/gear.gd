@@ -103,6 +103,8 @@ const FOOT := {
 		"desc": "Passive: heat resistance (and Akrotiri's heat wears on you less)."},
 	"thermal_lining": {"slot": "passive", "name": "Thermal Lining", "price": 300, "effects": {"resist_cold": 0.08},
 		"desc": "Passive: cold resistance (and the ice slows you less)."},
+	"lead_lining": {"slot": "passive", "name": "Lead Lining", "price": 320, "effects": {"resist_radiation": 0.1},
+		"desc": "Passive: radiation shielding (a solar storm's rays burn you less)."},
 	"targeting_ai": {"slot": "passive", "name": "Targeting AI", "price": 460, "effects": {"damage_mult": 0.03, "range_mult": 0.03},
 		"desc": "Passive: a little more damage and reach."},
 	"reinforced_frame": {"slot": "passive", "name": "Reinforced Frame", "price": 340, "effects": {"max_hp": 9.0},

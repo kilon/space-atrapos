@@ -355,6 +355,7 @@ func _weather() -> void:   # (the rain, the snow, the ash, a bolt of lightning: 
 		gp.emitting = true
 		_vp.add_child(gp)
 	_put(QuadMesh.new(), CosmosWeatherFx.bolt_mat(), Vector3(0.5, 0.5, 0))
+	CosmosStorms.warm_into(_vp)   # (a twister's funnel and what it carries, a solar storm's sky, stream and static)
 
 
 func _gas() -> void:

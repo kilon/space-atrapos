@@ -250,6 +250,7 @@ func floor_at(local: Vector3) -> float:
 ## it is - and the wading's drag (_wade_k: deep water slows a walk); white water
 ## thrown up round you where it runs fast.
 var current := Vector3.ZERO      # (the water's push on you now: world, m/s)
+var wind := Vector3.ZERO         # (the wind's push on you now: world, m/s - a cyclone's, a twister's: CosmosStorms sets it)
 var water_depth := 0.0           # (m of water over the ground where you stand; 0 dry)
 var _wade_k := 1.0
 var _stroke_k := 1.0             # (swimming in fast water: the stroke worth less)
@@ -368,6 +369,23 @@ func hurt(dmg: float, _from: Variant = null) -> void:
 	hp -= dmg
 	if cosmos and cosmos.hud:
 		cosmos.hud.hit_flash = 0.5
+	if hp <= 0.0:
+		hp = 0.0
+		downed = true
+		_play("down")
+		if cosmos:
+			cosmos.walker_downed()
+
+
+## A slow burn (a solar storm's rays - CosmosStorms): the shield first, then health; no flash, no knock - it only
+## keeps both from coming back while it lasts.
+func burn(dmg: float) -> void:
+	if downed or dmg <= 0.0:
+		return
+	_since_hit = 0.0
+	var sh := minf(shield, dmg)
+	shield -= sh
+	hp -= dmg - sh
 	if hp <= 0.0:
 		hp = 0.0
 		downed = true
@@ -534,7 +552,7 @@ func _process(delta: float) -> void:
 	if jetting:
 		var far := free_fly and alt > maxf(planet.atmo_radius - planet.radius, 400.0) * 0.5
 		top = RUN * 1.6 if not free_fly else clampf(alt * 0.9, RUN * 2.0, SPACE_TOP) * (2.0 if running and far else 1.0)
-	var want := (heading * mv.y + right * mv.x) * top + current   # (in a river: carried along)
+	var want := (heading * mv.y + right * mv.x) * top + current + wind   # (in a river: carried along; in a storm's wind: pushed)
 	var vert := velocity.dot(u)
 	var flat := velocity - u * vert
 	var acc := ACCEL if on_ground or swimming else (maxf(14.0, top * 0.6) if jetting else AIR_ACCEL)

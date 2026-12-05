@@ -8,6 +8,9 @@ extends Node3D
 ## struck), the rain's hiss and the wind; none of it falling indoors, under the
 ## ground, aboard, in a hangar or under the sea. `now`: the weather where you
 ## are (the HUD's readout: the weather, the temperature, the radioactivity).
+## Its great storms - twisters, a cyclone's wind, a solar storm on a world
+## without air - are CosmosStorms' (`storms`, its child): their looks, their push
+## and their harm; here a cyclone's wind slants the rain and raises the wind's sound.
 
 const TICK_S := 0.25            # s between looks at the weather where you are
 const WORLDS_S := 1.5           # s between the worlds' cells sent to their clouds and ground
@@ -17,7 +20,9 @@ const KINDS := ["rain", "snow", "ash", "splash"]
 var cosmos: Node
 var now := {}                   # the weather where you are (PlanetWeather.at), {} off a world
 var planet: CosmosPlanet = null # the world it's from
-var sheltered := false          # (indoors, under the ground, aboard, docked, under the sea)
+var sheltered := false          # (indoors, under the ground, aboard, docked, under the sea - or above the air: nothing falls on you)
+var covered := false            # (something between you and the sky: indoors, under the ground, aboard, docked, under the sea)
+var storms: CosmosStorms        # (the great storms round you)
 var _t := 0.0
 var _worlds_t := 0.0
 var _parts := {}                # kind -> GPUParticles3D
@@ -35,6 +40,9 @@ var _rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	name = "WeatherFx"
 	_rng.randomize()
+	storms = CosmosStorms.new()
+	storms.fx = self
+	add_child(storms)
 
 
 func _process(delta: float) -> void:
@@ -96,8 +104,12 @@ func _eye_under(cam: Camera3D) -> bool:
 func _look(cam: Camera3D) -> void:
 	planet = null
 	now = {}
+	covered = cosmos.get("docked") == true or cosmos.get("dungeon") != null
 	var focus: Node3D = cosmos.focus() if cosmos.has_method("focus") else cam
 	var pl: CosmosPlanet = cosmos.planet_below(focus.global_position, 6000.0)
+	var on: Variant = focus.get("planet")   # (on foot: the world under your feet - not a bigger one close by, a moon's)
+	if on is CosmosPlanet and is_instance_valid(on):
+		pl = on
 	if pl == null or pl.weather == null:
 		return
 	planet = pl
@@ -121,6 +133,7 @@ func _look(cam: Camera3D) -> void:
 	var uw = cosmos.get("underwater")
 	if uw and uw.get("under"):
 		sheltered = true
+	covered = sheltered
 	if float(now["alt"]) > (pl.atmo_radius - pl.radius):
 		sheltered = true   # (out of the air: nothing falls up here)
 
@@ -141,7 +154,18 @@ func _follow(gp: GPUParticles3D, cam: Camera3D, k: String, precip: float, storm:
 	gp.amount_ratio = clampf(precip * (1.0 + storm), 0.05, 1.0)
 	var pm := gp.process_material as ParticleProcessMaterial
 	var wind := Vector3(0.6, 0.0, 0.25) * storm * (3.0 if k == "rain" else 6.0)   # (in a storm, slanting; a blizzard driven)
-	pm.gravity = -u * (22.0 if k == "rain" else 1.2) + gp.global_basis * wind
+	var blow := gp.global_basis * wind
+	var gale := float(now.get("wind", 0.0))
+	var slant := Vector3.ZERO
+	if gale > 0.02:   # (a cyclone's wind: the rain driven flat before it, harder towards the eyewall)
+		var wd: Vector3 = planet.global_basis * (now.get("wind_dir", Vector3.ZERO) as Vector3)
+		blow = blow * (1.0 - gale) + wd * gale * (34.0 if k == "rain" else 16.0)
+		slant = gp.global_basis.inverse() * wd * gale * (1.5 if k == "rain" else 3.0)
+		gp.global_position -= wd * gale * (14.0 if k == "rain" else 6.0)   # (from upwind: it lands round you)
+	var dir := (Vector3(0, -1, 0) + slant).normalized()
+	if not pm.direction.is_equal_approx(dir):
+		pm.direction = dir
+	pm.gravity = -u * (22.0 if k == "rain" else 1.2) + blow
 
 
 ## A storm's lightning: now and then a bolt from the cloud base to the ground, its
@@ -203,7 +227,7 @@ func _sounds(delta: float, precip: float, storm: float, falls: String) -> void:
 	if _headless():
 		return
 	var want_rain := -60.0 if falls != "rain" or precip < 0.03 else lerpf(-26.0, -8.0, precip)
-	var want_wind := -60.0 if planet == null or sheltered else lerpf(-34.0, -6.0, maxf(storm, precip * (0.6 if falls == "snow" else 0.3)))
+	var want_wind := -60.0 if planet == null or sheltered else lerpf(-34.0, -6.0, maxf(maxf(storm, float(now.get("wind", 0.0)) * 1.15), precip * (0.6 if falls == "snow" else 0.3)))
 	_rain_snd = _loop(_rain_snd, "weather/rain", want_rain, delta)
 	_wind_snd = _loop(_wind_snd, "weather/wind", want_wind, delta)
 

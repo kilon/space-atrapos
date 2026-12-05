@@ -55,6 +55,8 @@ static func _cloud(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
 ## The weather's icon in a box `s` across round `c`: `st` "clear", "cloudy", "rain", "storm", "snow",
 ## "blizzard", "ash" or "ash storm"; by day the sun, by night the moon.
 static func weather(ci: CanvasItem, c: Vector2, s: float, st: String, day: bool) -> void:
+	if StormIcons.draw(ci, c, s, st):   # (a twister, a cyclone, a solar storm: their own)
+		return
 	var w := _w(s)
 	if st == "clear":
 		if day:
