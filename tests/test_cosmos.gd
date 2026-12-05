@@ -1650,7 +1650,7 @@ func test_caves_in_the_ground() -> void:
 	var w := _on_foot(c)
 	var pl := w.planet
 	var sh := pl.shape
-	check(pl.caves_ready and sh.caves.size() >= 3 and sh.cave_n > 300, "its caves carved into its ground (%d caves, %d carves)" % [sh.caves.size(), sh.cave_n])
+	check(pl.caves_ready and sh.caves.size() >= 3 and sh.cave_n > 60 and sh.cav != null and sh.cav.count() > 300, "its caves carved into its ground (%d caves, %d carves at their mouths, %d shapes of their systems)" % [sh.caves.size(), sh.cave_n, sh.cav.count() if sh.cav else 0])
 	var site := {}
 	for e in c.dungeons_of(pl):
 		if e[0]["kind"] == "cave" and not e[0]["under"]:

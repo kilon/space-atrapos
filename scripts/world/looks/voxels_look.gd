@@ -191,65 +191,142 @@ static func _carve(p: Vector3, r: float, radius: float) -> Array:
 ## nothing of it's drawn: the density on its grid (and a voxel round it, for
 ## the seams), the heights from a grid of their own over its patch of ground.
 ## (`vox`, `blocky`: Morpheas's - the voxels' size, how far each point's pulled to its voxel's middle; the game's VOXEL, 0.)
+## The dug ground's alone (the planet's own material) - a cave's rock is mesh_all's second.
 static func mesh_chunk(shape: PlanetShape, o: Vector3, pk: PackedFloat64Array, vox := VOXEL, blocky := 0.0) -> Array:
+	return mesh_all(shape, o, pk, vox, blocky)[0]
+
+
+const NO_CAVES: PackedInt32Array = [0, 0]   # (PlanetShape.carve's `cand`: none of the caves' shapes)
+const PRE := 4                  # (the caves' air looked up first every this many samples - mesh_all)
+
+
+## (Worker) The chunk at corner `o`, `size` m a side, its voxels `vox` m: [the dug ground's arrays (the planet's
+## material: what's been dug, the ground's face round it), a cave's rock's (CaveLook's material: the walls of
+## the caves - PlanetCaves - and of their own carves, their mouths; UV.x how open to the sky it is, 0 deep in), is it
+## all deep under the ground] - each [] if none of it. `cand`: the caves' shapes that reach it (PlanetCaves.
+## shapes_in; null: looked up). `ext`: the sides (bits: -x +x -y +y -z +z) it's meshed a voxel past - a coarse
+## chunk's, where its neighbour's fine: the two overlap there, no gap between their different steps.
+## `only`: 0 all of it; 1 all but the caves' own walls (the game's dug-ground chunks - CosmosVoxels meshes those in
+## cells of their own); 2 the caves' own walls alone (those cells).
+static func mesh_all(shape: PlanetShape, o: Vector3, pk: PackedFloat64Array, vox := VOXEL, blocky := 0.0, size := CHUNK, cand: Variant = null, ext := 0, only := 0) -> Array:
 	var R := shape.radius
-	var nn := int(round(CHUNK / vox))
-	var S := nn + 3                   # samples a side: -1 .. nn + 1
-	# The ground's heights: on the chunk's tangent plane, every half voxel's
+	var nn := int(round(size / vox))
+	var pad := 2 if ext != 0 else 1
+	var S := nn + 1 + 2 * pad         # samples a side: -pad .. nn + pad
+	var cv: PlanetCaves = shape.cav
+	var shapes := NO_CAVES
+	if cv != null:
+		shapes = cand if cand != null else cv.shapes_in(o, size)
+	var caves := shapes.size() > 2
+	var deep := caves and shapes[0] == 1 and pk.is_empty()
+	# The ground's heights: on the chunk's tangent plane, every voxel's
 	# worth, bilinear between (a cube's few metres of ground: smooth enough).
-	var cc := o + Vector3.ONE * CHUNK * 0.5
+	var cc := o + Vector3.ONE * size * 0.5
 	var up := cc.normalized()
 	var t1 := up.cross(Vector3.UP if absf(up.y) < 0.9 else Vector3.RIGHT).normalized()
 	var t2 := up.cross(t1)
 	var HS := vox
-	var half := CHUNK * 0.95 + 1.5
+	var half := size * 0.95 + 1.5 + (pad - 1) * vox
 	var HN := int(ceil(half * 2.0 / HS)) + 1
 	var hg := PackedFloat32Array()
-	hg.resize(HN * HN)
 	var base := cc.normalized() * R
-	for j in HN:
-		for i in HN:
-			var q := base + t1 * (-half + i * HS) + t2 * (-half + j * HS)
-			hg[j * HN + i] = shape.height(q.normalized())
+	if not deep:
+		hg.resize(HN * HN)
+		for j in HN:
+			for i in HN:
+				var q := base + t1 * (-half + i * HS) + t2 * (-half + j * HS)
+				hg[j * HN + i] = shape.height(q.normalized())
+	var plain := pk.is_empty()   # (no carve, no dungeon near: the caves' air alone)
+	for i in shape._dg_c.size():
+		if cc.distance_to(shape._dg_c[i]) < shape._dg_reach[i] + size:
+			plain = false
 	var dens := PackedFloat32Array()
 	dens.resize(S * S * S)
+	var kind := PackedByteArray()     # (what made each sample air: 0 over the ground's face, 1 a carve, 2 a cave)
+	kind.resize(S * S * S)
+	# (the caves' air first on a lattice PRE samples apart: a sample whose lattice cell is all deep in the rock, or all
+	# well in the air, takes the lattice's value - the field looked up only near its walls)
+	var PN := int(ceil(float(S - 1) / PRE)) + 1 if caves and nn >= 2 * PRE else 0
+	var pre := PackedFloat32Array()
+	if PN > 0:
+		pre.resize(PN * PN * PN)
+		for k in PN:
+			for j in PN:
+				for i in PN:
+					pre[(k * PN + j) * PN + i] = cv.air(o + Vector3(i * PRE - pad, j * PRE - pad, k * PRE - pad) * vox, shapes)
+	var far := PRE * vox * 1.25    # (m: the field's no steeper than about this over a lattice cell)
 	for k in S:
 		for j in S:
 			for i in S:
-				var p := o + Vector3(i - 1, j - 1, k - 1) * vox
-				var r0 := p.length()
-				var d := p / r0 * R
-				var a := clampf(((d - base).dot(t1) + half) / HS, 0.0, HN - 1.001)
-				var b := clampf(((d - base).dot(t2) + half) / HS, 0.0, HN - 1.001)
-				var ia := int(a)
-				var ib := int(b)
-				var fa := a - ia
-				var fb := b - ib
-				var h := lerpf(lerpf(hg[ib * HN + ia], hg[ib * HN + ia + 1], fa), lerpf(hg[(ib + 1) * HN + ia], hg[(ib + 1) * HN + ia + 1], fa), fb)
-				dens[(k * S + j) * S + i] = shape.carve(p, r0 - (R + h), pk)
-	# Surface nets: a vertex in each cell (cells -1 .. nn) the surface crosses.
+				var p := o + Vector3(i - pad, j - pad, k - pad) * vox
+				var hdn := -1000.0
+				if not deep:
+					var r0 := p.length()
+					var d := p / r0 * R
+					var a := clampf(((d - base).dot(t1) + half) / HS, 0.0, HN - 1.001)
+					var b := clampf(((d - base).dot(t2) + half) / HS, 0.0, HN - 1.001)
+					var ia := int(a)
+					var ib := int(b)
+					var fa := a - ia
+					var fb := b - ib
+					hdn = r0 - (R + lerpf(lerpf(hg[ib * HN + ia], hg[ib * HN + ia + 1], fa), lerpf(hg[(ib + 1) * HN + ia], hg[(ib + 1) * HN + ia + 1], fa), fb))
+				var dg := hdn if plain else shape.carve(p, hdn, pk, NO_CAVES)
+				var cf := -1000.0
+				if PN > 0:
+					var li := mini(i / PRE, PN - 2)
+					var lj := mini(j / PRE, PN - 2)
+					var lk := mini(k / PRE, PN - 2)
+					var c0 := (lk * PN + lj) * PN + li
+					var lo8 := INF
+					var hi8 := -INF
+					for q in 8:
+						var f8 := pre[c0 + (q & 1) + ((q >> 1) & 1) * PN + ((q >> 2) & 1) * PN * PN]
+						lo8 = minf(lo8, f8)
+						hi8 = maxf(hi8, f8)
+					if hi8 < -far:
+						cf = hi8
+					elif lo8 > far:
+						cf = lo8
+					else:
+						cf = cv.air(p, shapes)
+				elif caves:
+					cf = cv.air(p, shapes)
+				var at := (k * S + j) * S + i
+				if cf > dg:
+					dens[at] = cf
+					kind[at] = 0 if hdn > 0.0 else 2
+				else:
+					dens[at] = dg
+					kind[at] = 0 if hdn > 0.0 else 1
+	# Surface nets: a vertex in each cell the surface crosses.
 	var C := S - 1
 	var vid := PackedInt32Array()
 	vid.resize(C * C * C)
 	vid.fill(-1)
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
-	var uvs := PackedVector2Array()
 	var corner := [Vector3i(0, 0, 0), Vector3i(1, 0, 0), Vector3i(0, 1, 0), Vector3i(1, 1, 0), Vector3i(0, 0, 1), Vector3i(1, 0, 1), Vector3i(0, 1, 1), Vector3i(1, 1, 1)]
 	var edges := [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]
+	var v := PackedFloat32Array()
+	v.resize(8)
+	var SS := S * S
 	for k in C:
 		for j in C:
+			var row := (k * S + j) * S
 			for i in C:
-				var v := PackedFloat32Array()
-				v.resize(8)
-				var inside := 0
-				for q in 8:
-					var cq: Vector3i = corner[q]
-					v[q] = dens[((k + cq.z) * S + j + cq.y) * S + i + cq.x]
-					if v[q] < 0.0:
-						inside += 1
-				if inside == 0 or inside == 8:
+				var b0 := row + i
+				var neg := dens[b0] < 0.0   # (all eight corners one side: nothing here - most cells, looked at first)
+				if (dens[b0 + 1] < 0.0) == neg and (dens[b0 + S] < 0.0) == neg and (dens[b0 + S + 1] < 0.0) == neg and (dens[b0 + SS] < 0.0) == neg \
+						and (dens[b0 + SS + 1] < 0.0) == neg and (dens[b0 + SS + S] < 0.0) == neg and (dens[b0 + SS + S + 1] < 0.0) == neg:
 					continue
+				v[0] = dens[b0]
+				v[1] = dens[b0 + 1]
+				v[2] = dens[b0 + S]
+				v[3] = dens[b0 + S + 1]
+				v[4] = dens[b0 + SS]
+				v[5] = dens[b0 + SS + 1]
+				v[6] = dens[b0 + SS + S]
+				v[7] = dens[b0 + SS + S + 1]
 				var sum := Vector3.ZERO
 				var n := 0
 				for e in edges:
@@ -259,9 +336,9 @@ static func mesh_chunk(shape: PlanetShape, o: Vector3, pk: PackedFloat64Array, v
 						var t := a / (a - b)
 						sum += Vector3(corner[e[0]]).lerp(Vector3(corner[e[1]]), t)
 						n += 1
-				var lp := (Vector3(i - 1, j - 1, k - 1) + sum / n) * vox
+				var lp := (Vector3(i - pad, j - pad, k - pad) + sum / n) * vox
 				if blocky != 0.0:
-					lp = (Vector3(i - 1, j - 1, k - 1) + (sum / n).lerp(Vector3.ONE * 0.5, blocky)) * vox
+					lp = (Vector3(i - pad, j - pad, k - pad) + (sum / n).lerp(Vector3.ONE * 0.5, blocky)) * vox
 				# (its normal: the density's slope across the cell - out to the air)
 				var g := Vector3((v[1] + v[3] + v[5] + v[7]) - (v[0] + v[2] + v[4] + v[6]),
 					(v[2] + v[3] + v[6] + v[7]) - (v[0] + v[1] + v[4] + v[5]),
@@ -269,49 +346,119 @@ static func mesh_chunk(shape: PlanetShape, o: Vector3, pk: PackedFloat64Array, v
 				vid[(k * C + j) * C + i] = verts.size()
 				verts.append(lp)
 				norms.append(g.normalized() if g.length() > 0.0001 else (o + lp).normalized())
-				uvs.append(Vector2((o + lp).length() - R, 1.0))   # (y 1: the carved ground - terrain.gdshader shows a vein's ore in it)
-	# Quads: across each crossed edge this chunk owns (from samples 0 .. nn-1 of it).
-	var idx := PackedInt32Array()
-	var near_carve := func(p: Vector3) -> bool:
-		for c in range(0, pk.size(), 6):
-			var m := Vector3(pk[c], pk[c + 1], pk[c + 2]) * (R + pk[c + 4])
-			if p.distance_to(m) < pk[c + 3] + RIM:
-				return true
-		return false
-	for k in range(1, nn + 1):
-		for j in range(1, nn + 1):
-			for i in range(1, nn + 1):
-				var d0 := dens[(k * S + j) * S + i]
+	# Quads: across each crossed edge this chunk owns (from samples 0 .. nn-1 of it - and a voxel past, the sides of `ext`).
+	var idx_g := PackedInt32Array()   # (the dug ground's)
+	var idx_c := PackedInt32Array()   # (a cave's rock)
+	var lo := Vector3i(pad - (ext & 1), pad - ((ext >> 2) & 1), pad - ((ext >> 4) & 1))
+	var hi := Vector3i(pad + nn + ((ext >> 1) & 1), pad + nn + ((ext >> 3) & 1), pad + nn + ((ext >> 5) & 1))
+	var steps := [Vector3i(1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, 0, 1)]
+	for k in range(lo.z, hi.z):
+		for j in range(lo.y, hi.y):
+			for i in range(lo.x, hi.x):
+				var s0 := (k * S + j) * S + i
+				var d0 := dens[s0]
 				for ax in 3:
-					var s1: Vector3i = Vector3i(i, j, k) + [Vector3i(1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, 0, 1)][ax]
-					var d1 := dens[(s1.z * S + s1.y) * S + s1.x]
+					var st: Vector3i = steps[ax]
+					var s1 := ((k + st.z) * S + j + st.y) * S + i + st.x
+					var d1 := dens[s1]
 					if (d0 < 0.0) == (d1 < 0.0):
 						continue
 					# (the four cells round the edge: the cell index = the sample's, less one along the other two axes)
-					var cs: Array
+					var q0: int
+					var q1: int
+					var q2: int
+					var q3: int
 					match ax:
-						0: cs = [Vector3i(i, j - 1, k - 1), Vector3i(i, j, k - 1), Vector3i(i, j, k), Vector3i(i, j - 1, k)]
-						1: cs = [Vector3i(i - 1, j, k - 1), Vector3i(i - 1, j, k), Vector3i(i, j, k), Vector3i(i, j, k - 1)]
-						_: cs = [Vector3i(i - 1, j - 1, k), Vector3i(i, j - 1, k), Vector3i(i, j, k), Vector3i(i - 1, j, k)]
-					var q4 := PackedInt32Array()
-					for c: Vector3i in cs:
-						q4.append(vid[(c.z * C + c.y) * C + c.x])
-					if q4.has(-1):
+						0:
+							q0 = vid[((k - 1) * C + j - 1) * C + i]
+							q1 = vid[((k - 1) * C + j) * C + i]
+							q2 = vid[(k * C + j) * C + i]
+							q3 = vid[(k * C + j - 1) * C + i]
+						1:
+							q0 = vid[((k - 1) * C + j) * C + i - 1]
+							q1 = vid[(k * C + j) * C + i - 1]
+							q2 = vid[(k * C + j) * C + i]
+							q3 = vid[((k - 1) * C + j) * C + i]
+						_:
+							q0 = vid[(k * C + j - 1) * C + i - 1]
+							q1 = vid[(k * C + j - 1) * C + i]
+							q2 = vid[(k * C + j) * C + i]
+							q3 = vid[(k * C + j) * C + i - 1]
+					if q0 < 0 or q1 < 0 or q2 < 0 or q3 < 0:
 						continue
-					var mid := (verts[q4[0]] + verts[q4[1]] + verts[q4[2]] + verts[q4[3]]) * 0.25
-					if not near_carve.call(o + mid):
-						continue   # (the ground as it was: the heightfield's)
-					var tri := [q4[0], q4[1], q4[2], q4[0], q4[2], q4[3]]
-					var fn := (verts[q4[1]] - verts[q4[0]]).cross(verts[q4[2]] - verts[q4[0]])
-					if fn.dot(norms[q4[0]] + norms[q4[2]]) > 0.0:
-						tri = [q4[0], q4[2], q4[1], q4[0], q4[3], q4[2]]   # (Godot's front faces wind clockwise)
-					idx.append_array(tri)
-	if idx.is_empty():
-		return []
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = verts
-	arr[Mesh.ARRAY_NORMAL] = norms
-	arr[Mesh.ARRAY_TEX_UV] = uvs
-	arr[Mesh.ARRAY_INDEX] = idx
-	return arr
+					var what := kind[s0] if d0 >= 0.0 else kind[s1]   # (what made the air on its open side)
+					var rock := what == 2
+					if (only == 1 and rock) or (only == 2 and not rock):
+						continue
+					if not rock:
+						# (the ground's face is the heightfield's, but by a carve: there both, overlapping; a carve's wall is the dug ground's - or a cave's own carve's, its mouth: the cave's rock)
+						var mid := o + (verts[q0] + verts[q1] + verts[q2] + verts[q3]) * 0.25
+						var near := false
+						var best := -INF
+						for c in range(0, pk.size(), 6):
+							var gap := pk[c + 3] - mid.distance_to(Vector3(pk[c], pk[c + 1], pk[c + 2]) * (R + pk[c + 4]))
+							if gap > -RIM:
+								near = true
+								if gap > best:
+									best = gap
+									rock = what == 1 and pk[c + 5] >= 2.0
+						if not near:
+							continue   # (the ground as it was: the heightfield's)
+					var fn := (verts[q1] - verts[q0]).cross(verts[q2] - verts[q0])
+					var flip := fn.dot(norms[q0] + norms[q2]) > 0.0   # (Godot's front faces wind clockwise)
+					if flip:
+						var sw := q1
+						q1 = q3
+						q3 = sw
+					if rock:
+						idx_c.append(q0)
+						idx_c.append(q1)
+						idx_c.append(q2)
+						idx_c.append(q0)
+						idx_c.append(q2)
+						idx_c.append(q3)
+					else:
+						idx_g.append(q0)
+						idx_g.append(q1)
+						idx_g.append(q2)
+						idx_g.append(q0)
+						idx_g.append(q2)
+						idx_g.append(q3)
+	var out := [[], [], deep]
+	for which in 2:
+		var idx := idx_g if which == 0 else idx_c
+		if idx.is_empty():
+			continue
+		var map := PackedInt32Array()
+		map.resize(verts.size())
+		map.fill(-1)
+		var vs := PackedVector3Array()
+		var ns := PackedVector3Array()
+		var uvs := PackedVector2Array()
+		for t in idx.size():
+			var a := idx[t]
+			if map[a] < 0:
+				map[a] = vs.size()
+				var lp := verts[a]
+				vs.append(lp)
+				ns.append(norms[a])
+				var wp := o + lp
+				var alt := wp.length() - R
+				if which == 0:
+					uvs.append(Vector2(alt, 1.0))   # (y 1: the carved ground - terrain.gdshader shows a vein's ore in it)
+				elif deep:
+					uvs.append(Vector2(0.0, alt))
+				else:   # (how open to the sky: the daylight in a cave's mouth, under a skylight's rim)
+					var d := wp.normalized() * R
+					var a2 := clampf(((d - base).dot(t1) + half) / HS, 0.0, HN - 1.001)
+					var b2 := clampf(((d - base).dot(t2) + half) / HS, 0.0, HN - 1.001)
+					uvs.append(Vector2(clampf(1.0 - (hg[int(b2) * HN + int(a2)] - alt - 1.5) / 7.0, 0.0, 1.0), alt))
+			idx[t] = map[a]
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = vs
+		arr[Mesh.ARRAY_NORMAL] = ns
+		arr[Mesh.ARRAY_TEX_UV] = uvs
+		arr[Mesh.ARRAY_INDEX] = idx
+		out[which] = arr
+	return out

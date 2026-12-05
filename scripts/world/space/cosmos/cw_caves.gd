@@ -337,6 +337,8 @@ func _god_rays(lp: CosmosPlanet, w: Dictionary, inside: bool) -> void:
 ## The weather's veil: rain, snow, ash falling round you close the distance in - a grey
 ## wall of rain, a blizzard's whiteout, an ash storm's murk (the environment's fog).
 func _weather_fog(w: Dictionary, indoors: bool) -> void:
+	if _cave_air(indoors):
+		return   # (in a cave: its haze, not the weather's)
 	var p := 0.0 if indoors or weather_fx == null or weather_fx.sheltered else float(w.get("precip", 0.0))
 	var falls := str(w.get("falls", "rain"))
 	var storm := float(w.get("storm", 0.0))
@@ -351,6 +353,94 @@ func _weather_fog(w: Dictionary, indoors: bool) -> void:
 	_env.fog_density = dens
 	_env.fog_sky_affect = 0.85
 	_env.fog_sun_scatter = 0.0
+
+
+var _cave_t := 0.0
+var _cave_in := false
+var _cave_drip_t := 2.0
+var _cave_snd: AudioStreamPlayer = null
+var _cave_verb := -1          # (the SFX bus's cave reverb: its index, -1 till first needed)
+var _cave_kind := "dry"
+
+## (Each frame, by the weather's fog) Down in a cave: its haze (the far walls of a great cavern fading into a cool dark
+## murk: its size reads, your lamp's light short of it), its sound - the air's slow breathing, drops falling into pools
+## now and then where it's wet - and the rock's echo on every sound (the SFX bus's reverb). True while under.
+func _cave_air(indoors: bool) -> bool:
+	var dt := get_process_delta_time()
+	_cave_t -= dt
+	if _cave_t <= 0.0:
+		_cave_t = 0.25
+		_cave_in = not indoors and dungeon == null and _under_ground()
+		if _cave_in and walker.planet.voxels:
+			_cave_kind = walker.planet.voxels._kind_at(walker.planet.to_local(walker.global_position))
+		_cave_echo(_cave_in)
+	var want := -14.0 if _cave_in else -60.0
+	if _cave_snd != null or _cave_in:
+		if _cave_snd == null:
+			Sfx.warm("cave")
+			var takes: Array = Sfx.takes("cave/air")
+			if not takes.is_empty():
+				var st: AudioStream = (takes[0] as AudioStream).duplicate()
+				if st is AudioStreamOggVorbis:
+					st.loop = true
+				_cave_snd = AudioStreamPlayer.new()
+				_cave_snd.stream = st
+				_cave_snd.bus = Sfx.BUS
+				_cave_snd.volume_db = -50.0
+				add_child(_cave_snd)
+				_cave_snd.play()
+		if _cave_snd != null:
+			_cave_snd.volume_db = move_toward(_cave_snd.volume_db, want, dt * 20.0)
+			if not _cave_in and _cave_snd.volume_db <= -55.0:
+				_cave_snd.queue_free()
+				_cave_snd = null
+	if not _cave_in:
+		return false
+	var wet: float = CaveLook.KINDS.get(_cave_kind, {}).get("wet", 0.0)
+	_cave_drip_t -= dt
+	if _cave_drip_t <= 0.0:
+		_cave_drip_t = _life_rng.randf_range(0.6, 3.5) / maxf(wet, 0.15)
+		if wet > 0.2:
+			Sfx.play("cave/drip", _life_rng.randf_range(-22.0, -8.0), 0.15)
+	var col := Color(0.05, 0.06, 0.07) if _cave_kind != "ice" else Color(0.08, 0.12, 0.16)
+	if _cave_kind == "lava":
+		col = Color(0.09, 0.04, 0.03)
+	if not _env.fog_enabled:
+		_env.fog_enabled = true
+	_env.fog_light_color = col
+	_env.fog_density = 0.012
+	_env.fog_sky_affect = 0.0
+	_env.fog_sun_scatter = 0.0
+	return true
+
+
+## The rock's echo: a reverb on the SFX bus, on while you're in a cave.
+func _cave_echo(on: bool) -> void:
+	var bus := AudioServer.get_bus_index(Sfx.BUS)
+	if bus < 0:
+		return
+	if _cave_verb < 0:
+		if not on:
+			return
+		var rv := AudioEffectReverb.new()
+		rv.room_size = 0.75
+		rv.damping = 0.35
+		rv.spread = 0.8
+		rv.wet = 0.28
+		rv.dry = 1.0
+		rv.predelay_msec = 40.0
+		AudioServer.add_bus_effect(bus, rv)
+		_cave_verb = AudioServer.get_bus_effect_count(bus) - 1
+		tree_exiting.connect(_cave_echo_off)
+	if _cave_verb < AudioServer.get_bus_effect_count(bus) and AudioServer.is_bus_effect_enabled(bus, _cave_verb) != on:
+		AudioServer.set_bus_effect_enabled(bus, _cave_verb, on)
+
+
+func _cave_echo_off() -> void:
+	var bus := AudioServer.get_bus_index(Sfx.BUS)
+	if _cave_verb >= 0 and bus >= 0 and _cave_verb < AudioServer.get_bus_effect_count(bus):
+		AudioServer.remove_bus_effect(bus, _cave_verb)   # (the bus is the game's, not this scene's)
+		_cave_verb = -1
 
 
 ## You on foot under the ground: down in what's carved (a cave, a tunnel, a pit) more
