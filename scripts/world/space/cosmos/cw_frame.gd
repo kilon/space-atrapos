@@ -48,6 +48,10 @@ func _process(delta: float) -> void:
 		var near0 := 1.0 - smoothstep(0.2, 1.0, (up0.length() - lp.radius) / (lp.atmo_radius - lp.radius))
 		dusk = (1.0 - smoothstep(0.0, 0.4, up0.normalized().dot(lp.sun_dir))) * near0
 	var sun_col := Color(1.0, 0.97, 0.93).lerp(Color(1.0, 0.52, 0.28), dusk)
+	var in_gas := gas != null and gas.inside > 0.0 and not inside_ship and not hall
+	if in_gas:   # (in a gas giant's air: the sun through its clouds - dimmer and redder the deeper, none on its night side)
+		light.light_energy *= gas.sun_k
+		sun_col = sun_col.lerp(gas.sun_tint, gas.inside)
 	if not light.light_color.is_equal_approx(sun_col):
 		light.light_color = sun_col
 	light.shadow_enabled = not inside_ship and not hall   # (the hull would shade it all; in a port, its roof)
@@ -83,6 +87,8 @@ func _process(delta: float) -> void:
 				amb = amb.lerp(AMBIENT_DUSK, exp(-pow((e - 0.03) / 0.16, 2.0)) * near * 0.7)
 		if overcast > 0.0 and not inside_ship and not hall and not below:   # (overcast: the light in the shade even, grey)
 			amb = amb.lerp(Color(0.3, 0.32, 0.35) * (0.5 + 0.5 * day), overcast * 0.6)
+		if in_gas:   # (in a gas giant's air: its clouds' own light all round, darker with the depth)
+			amb = amb.lerp(gas.ambient, gas.inside)
 		_weather_fog(wnow, inside_ship or hall or below)
 		if not _env.ambient_light_color.is_equal_approx(amb):
 			_env.ambient_light_color = amb
@@ -353,8 +359,8 @@ func bump(s: CosmosShip) -> void:
 	for pl: CosmosPlanet in planets:
 		var local := pl.to_local(p)   # (its ground in its own frame)
 		var r := local.length()
-		if r > pl.radius + pl.shape.top() + 50.0:
-			continue
+		if r > pl.radius + pl.shape.top() + 50.0 or pl.shape.kind == "gas":
+			continue   # (a gas giant: no ground - the ship dives into its air; CosmosGas: its pressure)
 		var up := (p - pl.global_position) / r
 		var ground := pl.radius + pl.ground_at(local) + CosmosShip.HULL_R * 0.4
 		if r < ground:
@@ -590,7 +596,7 @@ func keep_above_ground(p: Vector3, m: float) -> Vector3:
 	for pl: CosmosPlanet in planets:
 		var local := pl.to_local(p)   # (its ground in its own frame)
 		var r := local.length()
-		if r > pl.radius + pl.shape.top() + m + 10.0:
+		if r > pl.radius + pl.shape.top() + m + 10.0 or pl.shape.kind == "gas":
 			continue
 		if pl.shape.carved_near(local):
 			if dungeon != null and dungeon.planet == pl:
@@ -619,6 +625,10 @@ func bodies() -> Array:
 	for m in monsters:
 		if is_instance_valid(m) and not m.dead and m.global_position.distance_to(focus().global_position) < 30000.0:
 			out.append(m)
+	if gas:
+		for w in gas.whales:   # (the sky whales of the gas giant you're in)
+			if is_instance_valid(w) and not w.dead:
+				out.append(w)
 	if mining and is_instance_valid(mining.proxy):
 		out.append(mining.proxy)   # (the rock you're mining)
 	for list in _towns.values():   # (the towns of the planet you're near)
@@ -645,7 +655,7 @@ func label_of(b: Node3D) -> String:
 		return b.title()
 	if b is CosmosLair:
 		return b.title()
-	if b is CosmosMonster:
+	if b is CosmosMonster or b is CosmosSkyWhale:
 		return b.label
 	return b.name
 
@@ -659,7 +669,7 @@ func radius_of(b: Node3D) -> float:
 		return 0.0
 	if b is CosmosStation:
 		return b.reach * 0.5
-	if b is CosmosNpcShip or b is CosmosMonster:
+	if b is CosmosNpcShip or b is CosmosMonster or b is CosmosSkyWhale:
 		return b.reach
 	if b.has_meta("rock_radius"):
 		return float(b.get_meta("rock_radius"))
@@ -698,6 +708,10 @@ func where_text() -> String:
 		return ""
 	var t: Dictionary = Planets.TYPES.get(str(best.rec.get("type", "")), {})
 	var kind := str(t.get("label", "planet"))
+	if best.shape.kind == "gas" and bd < best.radius * 0.6:   # (no ground: over its cloud tops, or so deep in its air)
+		if bd >= 0.0:
+			return "Altitude %s over the cloud tops of %s (%s)" % [CosmosHud._dist(bd), best.rec.get("name", ""), kind]
+		return "In the clouds of %s (%s) - %s deep" % [best.rec.get("name", ""), kind, CosmosHud._dist(-bd)]
 	if bd < best.radius * 0.6:
 		var alt := ship.global_position.distance_to(best.global_position) - best.radius - best.ground_at(best.to_local(ship.global_position))
 		return "Altitude %s over %s (%s)" % [CosmosHud._dist(alt), best.rec.get("name", ""), kind]

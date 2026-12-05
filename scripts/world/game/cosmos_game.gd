@@ -139,6 +139,7 @@ static func snapshot(c: Node) -> Dictionary:
 		st["ship"] = ship
 	extra["hull"] = c.ship.hull
 	extra["shield"] = c.ship.shield
+	CosmosGas.save_into(c, extra)   # (in a gas giant's air: where, to come back to it)
 	st["cosmos3d"] = extra.duplicate(true)
 	return st
 

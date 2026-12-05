@@ -220,6 +220,8 @@ func test_other_systems_build() -> void:
 			check(parent != null and p.global_position.distance_to(parent.global_position) > parent.radius + p.radius, "%s orbits outside its planet" % p.name)
 	for s: CosmosStation in c.stations:
 		for p: CosmosPlanet in c.planets:
+			if s is CosmosGasBase and (s as CosmosGasBase).planet_id == str(p.rec["id"]):
+				continue   # (a gas giant's floating base: in its giant's clouds - test_gas_giants)
 			check(s.global_position.distance_to(p.global_position) > p.radius + s.reach, "%s isn't inside %s" % [s.name, p.name])
 	c.queue_free()
 	await _frames(2)
@@ -3048,11 +3050,18 @@ func test_worlds_orbit_and_carry_you() -> void:
 	var places := Cosmos.system_places(c.system_id, Galaxy.time)
 	for s in c.stations:
 		var key := "station:" + str(s.record.get("id", ""))
-		check((s.global_position + c.origin).distance_to(places[key]) < 1.0, "%s: the map's place is the game's" % key)
+		var floating := s is CosmosGasBase   # (a gas giant's floating base: on the maps at its giant - in the game, in its clouds)
+		var tol := 1.0
+		for p: CosmosPlanet in c.planets:
+			if floating and (s as CosmosGasBase).planet_id == str(p.rec["id"]):
+				tol = p.radius * 1.05   # (the maps show it at its giant)
+		check((s.global_position + c.origin).distance_to(places[key]) < tol, "%s: the map's place is the game's" % key)
 		if near.has(s):
 			var d: float = s.global_position.distance_to(near[s][0].global_position)
 			check(absf(d - float(near[s][1])) < 300.0, "a station co-orbits its world (%.0f -> %.0f m)" % [near[s][1], d])
 		for p: CosmosPlanet in c.planets:
+			if floating and (s as CosmosGasBase).planet_id == str(p.rec["id"]):
+				continue
 			check(s.global_position.distance_to(p.global_position) > p.radius * 1.2, "%s clear of %s" % [key, p.rec["name"]])
 	# On the side of a world facing its moon (within the moon's reach): you ride the world, not the moon.
 	for m in moons:
