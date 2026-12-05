@@ -19,6 +19,8 @@ extends RefCounted
 ## forward -z); CosmosCreature scales it by the species' size.
 
 const SHADER := preload("res://shaders/world/fox.gdshader")
+## Its mesh's extra channel: CUSTOM0 - each vertex's rest place and how far it faces up (the coat's detail and shading).
+const FORMAT := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 
 ## The bones: [name, parent, rest position (unit space, global)].
 const BONES := [
@@ -324,8 +326,8 @@ static func mesh() -> ArrayMesh:
 		_task = -1
 		var m := ArrayMesh.new()
 		var body: Array = _built.body.arrays()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, body)
-		LodKit.later(m, [body])   # (its levels of detail - LodKit)
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, body, [], {}, FORMAT)
+		LodKit.later(m, [body], FORMAT)   # (its levels of detail - LodKit)
 		m.custom_aabb = AABB(Vector3(-1.2, -0.3, -1.8), Vector3(2.4, 3.2, 3.8))   # (leaping, sitting, its tail streaming)
 		made = {"legs": _built.legs, "ears": _built.ears, "eyes": _built.eyes, "whiskers": _built.whiskers, "tail_rings": _built.tail_rings, "build_ms": _built.ms}
 		_built = null
@@ -344,7 +346,7 @@ static func build_parts(vals: Dictionary) -> Dictionary:
 	var by: Dictionary = b.body.split(b.body.arrays())
 	for id: String in by:
 		out.append([id, by[id], 0])
-	return {"surfaces": out, "joints": b.joints()}
+	return {"surfaces": out, "joints": b.joints(), "format": FORMAT}
 
 
 ## The skin binding the mesh to a rig (shared).
@@ -390,15 +392,26 @@ static func rig(sk: Skeleton3D, seed: int) -> Rig:
 class FoxPart extends CosmosDragonfly.Part:
 	var bones := PackedInt32Array()
 	var weights := PackedFloat32Array()
+	var rest := PackedFloat32Array()   # (CUSTOM0: each vertex's rest place - the coat's detail rides with the bones; the fox's: and how far it faces up)
+	var melt := PackedFloat32Array()   # ([vertex, a normal x y z, how much of it]...: where one part grows out of another its normals turn to the other's - no crease in the fur)
 
 	func arrays() -> Array:
 		var arr := super()
 		arr[Mesh.ARRAY_BONES] = bones
 		arr[Mesh.ARRAY_WEIGHTS] = weights
+		if not rest.is_empty():
+			arr[Mesh.ARRAY_CUSTOM0] = rest
+		if not melt.is_empty():   # (a limb growing out of the body: lit as one with it)
+			var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+			for k in range(0, melt.size(), 5):
+				var i := int(melt[k])
+				n[i] = n[i].lerp(Vector3(melt[k + 1], melt[k + 2], melt[k + 3]), melt[k + 4]).normalized()
+			arr[Mesh.ARRAY_NORMAL] = n
 		return arr
 
 
 class Builder:
+	const EAR := 0.75        # (COLOR.a of an ear: thin - light through it)
 	var body := FoxPart.new()
 	var legs := 0
 	var ears := 0
@@ -409,6 +422,8 @@ class Builder:
 	var pv := {}            # (the build's properties - AssetProps.values; {} the game's: each one its default)
 	var jl := []            # (where its parts meet: joints())
 	var hoff := Vector3.ZERO   # (how far the head sits from its own place: the neck's length)
+	var skull_c := Vector3(0, 1.04, -0.8)       # (the skull's middle and radii: what grows out of it is lit with it - _melt)
+	var skull_r := Vector3(0.1, 0.088, 0.105)
 
 	func run() -> void:
 		var t0 := Time.get_ticks_usec()
@@ -454,7 +469,7 @@ class Builder:
 
 	## A coat colour as the asset's properties have it (its white, its black) - the eyes and the nose as they are.
 	func _coat(c: Color) -> Color:
-		if c.b != 0.0 or c.a != 1.0:
+		if c.b != 0.0 or (c.a != 1.0 and c.a != EAR):
 			return c
 		var w := pf("white_amount")
 		var k := pf("black_amount")
@@ -464,14 +479,28 @@ class Builder:
 			c.g = minf(c.g * k, 1.0)
 		return c
 
-	func _vert(q: Vector3, c: Color, uv: Vector2, sk: Vector3) -> int:
+	## A vertex at `q`: its colour, its UV, its bones (a, b, the weight of b); `up`: how far it faces up at rest
+	## (-1 the belly .. 1 the back - CUSTOM0.w beside its rest place: the coat's shading).
+	func _vert(q: Vector3, c: Color, uv: Vector2, sk: Vector3, up := 0.0) -> int:
 		var i := body.add(q, c, uv, Vector2.ZERO)
 		var w := clampf(sk.z, 0.0, 1.0)
 		if int(sk.x) == int(sk.y):
 			w = 0.0
 		body.bones.append_array([int(sk.x), int(sk.y), 0, 0])
 		body.weights.append_array([1.0 - w, w, 0.0, 0.0])
+		body.rest.append_array([q.x, q.y, q.z, up])
 		return i
+
+	## The vertices made since `from` lit as the round part they grow out of (its middle `c`, its radii `r` - a
+	## long one: a huge radius along it): each one's normal turned towards that part's there, by `wf`(its place) 0..1.
+	func _melt(from: int, c: Vector3, r: Vector3, wf: Callable) -> void:
+		for i in range(from, body.v.size()):
+			var q := body.v[i]
+			var w: float = wf.call(q)
+			if w <= 0.0:
+				continue
+			var d := ((q - c) / (r * r)).normalized()
+			body.melt.append_array([i, d.x, d.y, d.z, minf(w, 1.0)])
 
 	## A tube through `pts` (ellipse radii `rad`: x across, y up), its rings
 	## bound to bones `sk` (Vector3(bone a, bone b, weight of b)), each vertex's
@@ -503,7 +532,7 @@ class Builder:
 				var a := TAU * j / sides
 				var dir := side * cos(a) + up * sin(a)
 				var q: Vector3 = pts[i] + side * cos(a) * r.x + up * sin(a) * r.y
-				_vert(q, _coat(col.call(i, dir, q, along / maxf(total, 1e-5))), Vector2(float(j) / sides, along), sk[i])
+				_vert(q, _coat(col.call(i, dir, q, along / maxf(total, 1e-5))), Vector2(float(j) / sides, along), sk[i], dir.y)
 		for i in n - 1:
 			for j in sides:
 				var a := base + i * (sides + 1) + j
@@ -517,7 +546,8 @@ class Builder:
 			if r2.length() < 1e-5:
 				continue
 			var ring: int = base + e * (sides + 1)
-			var c := _vert(pts[e], body.col[ring], Vector2(0.5, along if e > 0 else 0.0), sk[e])
+			var out: Vector3 = (pts[0] - pts[1]) if e == 0 else (pts[n - 1] - pts[n - 2])
+			var c := _vert(pts[e], body.col[ring], Vector2(0.5, along if e > 0 else 0.0), sk[e], out.normalized().y)
 			for j in sides:
 				if e == 0:
 					body.tri(c, ring + j + 1, ring + j)
@@ -531,7 +561,7 @@ class Builder:
 		var pts := []
 		var rad := []
 		var sk := []
-		var ra := absf(axis.dot(r))
+		var ra := axis.abs().dot(r)   # (its reach along the axis - the same either side)
 		var other := Vector2(r.x, r.y) if absf(axis.z) > 0.5 else (Vector2(r.z, r.y) if absf(axis.x) > 0.5 else Vector2(r.x, r.z))
 		for i in rings + 1:
 			var th := PI * i / rings
@@ -600,7 +630,9 @@ class Builder:
 		var tw := pf("throat_white")
 		var throat := func(_i: int, dir: Vector3, _q: Vector3, _f: float) -> Color:
 			return coat(smoothstep(-0.1, -0.5, dir.y) * tw)
+		var nfrom := body.v.size()
 		loft(npts, nr, nsk, throat, pn("neck_sides", 20))
+		_melt(nfrom, Vector3(0, 0.74, -0.4), Vector3(0.15, 0.2, 0.26), func(q: Vector3) -> float: return smoothstep(-0.64, -0.5, q.z) * 0.85)   # (out of the chest)
 		var cw := pf("cheek_white")
 		var head := func(_i: int, dir: Vector3, q: Vector3, _f: float) -> Color:   # (the cheeks and chin white)
 			return coat(smoothstep(0.0, -0.5, dir.y) * smoothstep(-0.8, -0.86, q.z - hoff.z) * cw)
@@ -608,7 +640,10 @@ class Builder:
 		var hs := pf("skull_size")
 		var hsides := pn("head_sides", 16)
 		var sat := Vector3(0, 1.04 + pf("skull_lift", 0.0), -0.8 - pf("skull_forward", 0.0)) + hoff
-		blob(sat, Vector3(0.1 * pf("skull_width"), 0.088 * pf("skull_height"), 0.105 * pf("skull_length")) * hs, Vector3.BACK, HEAD, head, pn("skull_rings", 10), hsides)
+		skull_c = sat
+		skull_r = Vector3(0.1 * pf("skull_width"), 0.088 * pf("skull_height"), 0.105 * pf("skull_length")) * hs
+		_melt(nfrom, skull_c, skull_r, func(q: Vector3) -> float: return smoothstep(-0.66, -0.75, q.z - hoff.z) * 0.7)   # (the neck into the head)
+		blob(sat, skull_r, Vector3.BACK, HEAD, head, pn("skull_rings", 10), hsides)
 		var rf := pf("ruff_size")
 		var rsp := pf("ruff_spread")
 		var rw := pf("ruff_white")
@@ -627,7 +662,9 @@ class Builder:
 			_part("ruffs#" + ("L" if side < 0.0 else "R"), "head", at, Vector3(side, 0, 0), Vector3.UP)
 			var ruff := func(_i: int, dir: Vector3, _q: Vector3, _f: float) -> Color:
 				return coat(smoothstep(0.1 + rline, redge + rline, dir.y) * rw, rdark)
+			var rfrom := body.v.size()
 			blob(at, rr, axis, HEAD, ruff, pn("ruff_rings", 6), pn("ruff_sides", 10))
+			_melt(rfrom, skull_c + Vector3(0, -0.02, 0.02), skull_r * 1.25, func(_q: Vector3) -> float: return 0.6)   # (fur of the head's: no lump)
 		_muzzle()
 		_ears()
 
@@ -664,7 +701,10 @@ class Builder:
 		var dt := 0.6 * pf("dark_tip")
 		var muzzle := func(_i: int, dir: Vector3, _q: Vector3, f: float) -> Color:
 			return coat(smoothstep(0.05 + wl0, -0.35 + wl0, dir.y) * jw, smoothstep(0.85, 1.0, f) * smoothstep(-0.2, 0.3, dir.y) * dt)
+		var mfrom := body.v.size()
 		loft(mpts, mr, msk, muzzle, pn("muzzle_sides", 14))
+		var mz0: float = (mpts[0] as Vector3).z
+		_melt(mfrom, skull_c, skull_r, func(q: Vector3) -> float: return smoothstep(mz0 - 0.09, mz0 - 0.01, q.z) * 0.8)   # (out of the skull)
 		# The black nose, glossy.
 		var nat := Vector3(0, 0.985 + pf("nose_lift", 0.0), -1.07 - pf("nose_forward", 0.0)) + toff
 		_part("nose", "muzzle", nat, Vector3.FORWARD, Vector3.UP)
@@ -682,7 +722,7 @@ class Builder:
 			HEAD, nose, pn("nose_rings", 5), pn("nose_sides", 10), taper)
 		# Amber eyes looking forward and out (COLOR.a: how far toward the pupil) - each a part of its own.
 		var es := pf("eye_size")
-		var er := Vector3(0.016 * pf("eye_width"), 0.014 * pf("eye_tall"), 0.016 * pf("eye_depth")) * es
+		var er := Vector3(0.02 * pf("eye_width"), 0.0175 * pf("eye_tall"), 0.0095 * pf("eye_depth")) * es   # (the eye and its dark rim - the lids)
 		var ex := 0.047 * pf("eye_spacing")
 		var eh := pf("eye_height", 0.0)
 		var ea := 0.5 * pf("eye_angle")
@@ -764,8 +804,13 @@ class Builder:
 					rad[i] = (rad[i] as Vector2) * float(ks[i])
 			var ear := func(_i: int, dir: Vector3, _q: Vector3, f: float) -> Color:
 				var back := smoothstep(-0.1, 0.3, dir.z)
-				return coat(smoothstep(0.0, -0.4, dir.z) * ew * (1.0 - f), maxf(back * eb, smoothstep(0.7, 0.85, f) * tb))
+				var c := coat(smoothstep(0.0, -0.4, dir.z) * ew * (1.0 - f * 0.6), maxf(back * eb, smoothstep(0.7, 0.85, f) * tb))
+				c.a = EAR   # (thin: light through it, its inside bare - the shader's)
+				return c
+			var efrom := body.v.size()
 			loft(pts, rad, [Vector3(bone, bone, 0), Vector3(bone, bone, 0), Vector3(bone, bone, 0), Vector3(bone, bone, 0)], ear, pn("ear_sides", 10))
+			var ey0 := b0.y
+			_melt(efrom, skull_c, skull_r, func(q: Vector3) -> float: return (1.0 - smoothstep(ey0, ey0 + 0.05, q.y)) * 0.6)   # (its root in the head's fur)
 			ears += 1
 
 	## Slender legs: the fronts with upper arm, forearm, wrist and paw; the hinds
@@ -819,7 +864,13 @@ class Builder:
 				var u := first
 				var sk := [Vector3(CHEST if front else PELVIS, u, 0.6), Vector3(u, u, 0), Vector3(u, u, 0), Vector3(u, u + 1, 0.5),
 					Vector3(u + 1, u + 1, 0), Vector3(u + 1, u + 2, 0.5), Vector3(u + 2, u + 3, 0.6), Vector3(u + 3, u + 3, 0)]
+				var lfrom := body.v.size()
 				loft(pts, rad, sk, stock, sides)
+				# (the shoulder and the haunch: muscle under the body's fur - lit as the body is, no crease)
+				if front:
+					_melt(lfrom, Vector3(0, 0.73, 0), Vector3(0.15, 0.2, 1e3), func(q: Vector3) -> float: return smoothstep(0.5, 0.72, q.y) * 0.9)
+				else:
+					_melt(lfrom, Vector3(0, 0.76, 0), Vector3(0.15, 0.16, 1e3), func(q: Vector3) -> float: return smoothstep(0.5, 0.76, q.y) * 0.85)
 				legs += 1
 
 	## The brush: big and bushy, held low at rest, a white tip.
@@ -861,7 +912,10 @@ class Builder:
 		var dk := 0.25 * pf("tail_dark_top")
 		var col := func(_i: int, dir: Vector3, _q: Vector3, f: float) -> Color:
 			return coat(maxf(smoothstep(1.0 - 0.2 * tw, 1.0 - 0.14 * tw, f) if tw != 1.0 else smoothstep(0.8, 0.86, f), smoothstep(-0.4, -0.9, dir.y) * wu * (1.0 - f)), smoothstep(0.2, 0.6, dir.y) * dk * (1.0 - f))
+		var tfrom := body.v.size()
 		loft(pts, rad, sk, col, pn("tail_sides", 18))
+		var tz0: float = (pts[0] as Vector3).z
+		_melt(tfrom, Vector3(0, 0.76, 0.48), Vector3(0.15, 0.15, 0.22), func(q: Vector3) -> float: return (1.0 - smoothstep(tz0, tz0 + 0.16, q.z)) * 0.7)   # (out of the rump)
 
 
 ## One fox's rig and its motion.

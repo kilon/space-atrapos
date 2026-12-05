@@ -116,6 +116,10 @@ func _run() -> void:
 			cr.call("animate", 1.0 / 60.0, 0.0, true, false)
 			await process_frame
 		var box := _box(cr)
+		if box.position.y < -0.02:   # (a floater's tentacles, a flier's wings: clear of the ground)
+			cr.position.y = -box.position.y + 0.25 * box.size.y
+			await process_frame
+			box = _box(cr)
 		var c := box.get_center()
 		var r := maxf(box.size.length() * 0.5, 0.15)
 		var tris := 0

@@ -21,7 +21,7 @@ const SEEN := 220.0             # m: a part drawn within this
 const KEPT := 64                # species' meshes kept (the game's)
 
 ## What a piece is made of (creature.gdshader - COLOR g).
-enum {COAT, HORN, CLAW, SKIN, EYE, MEMBRANE, SHELL, CAP, GLOWCAP, PLUME, FEATHER, PACK, EAR}
+enum {COAT, HORN, CLAW, SKIN, EYE, MEMBRANE, SHELL, CAP, GLOWCAP, PLUME, FEATHER, PACK, EAR, CRYSTAL, VENT}
 const COATS := {"fur": 0, "wool": 1, "scales": 2, "chitin": 3, "hide": 4, "feathers": 5, "jelly": 6, "rock": 7}
 ## What each body plan (CosmosFauna.PLANS) is made of, stands on, trails and looks out of - a species' own
 ## ("coat", "foot", "tail_kind", "iris", "pupil") over them.
@@ -310,9 +310,14 @@ static func prepared(k: Dictionary, vals: Dictionary) -> Dictionary:
 
 
 ## A look value of a prepared species (its default: none set - the game's).
+## (A species' own - CosmosFauna's extras, "own": any of the kit's part properties, a hump, a brow, spines... -
+## under what Morpheas sets.)
 static func _lk(k: Dictionary, key: String, def: Variant) -> Variant:
 	var l: Variant = k.get("look")
-	return (l as Dictionary).get(key, def) if l is Dictionary else def
+	if l is Dictionary and (l as Dictionary).has(key):
+		return (l as Dictionary)[key]
+	var o: Variant = k.get("own")
+	return (o as Dictionary).get(key, def) if o is Dictionary else def
 
 
 ## The body plan a species is built on (CosmosFauna.PLANS - its "plan"; a made-up species': told by its limbs).
@@ -362,7 +367,12 @@ static func material(k: Dictionary) -> ShaderMaterial:
 	m.set_shader_parameter("orn", Vector4(-b.z * 0.3, b.z * 0.3, base + b.y * 0.05, b.y * 0.42))
 	m.set_shader_parameter("unit", float(k["size"]) * float(k["scale"]))
 	m.set_shader_parameter("tall", base + b.y * 0.5)
-	m.set_shader_parameter("dusty", 1.0 if legged and float(k.get("alt", 0.0)) <= 0.0 else 0.0)
+	m.set_shader_parameter("dusty", float(k.get("dusty", 0.0)) if legged and float(k.get("alt", 0.0)) <= 0.0 else 0.0)   # (a clean coat unless a species asks)
+	m.set_shader_parameter("wet", float(k.get("wet", 0.0)))
+	m.set_shader_parameter("molten", float(k.get("molten", 0.0)))
+	m.set_shader_parameter("spot_size", float(k.get("spot_size", 1.0)))
+	m.set_shader_parameter("scale_size", float(k.get("scale_size", 1.0)))
+	m.set_shader_parameter("horn_c", k.get("horn_c", Color(0.78, 0.68, 0.5)))
 	m.set_shader_parameter("slither", b.x * 0.16 if plan == "serpent" else 0.0)
 	return m
 
@@ -394,7 +404,7 @@ static func dress(body: Node3D, k: Dictionary, mat: Material, game := false) -> 
 	var tail: Node3D = null
 	var ll: float = k["leg_len"]
 	var grounded := int(k["legs"]) == 0 and float(k.get("alt", 0.0)) <= 0.0 and plan in ["serpent", "grub"]
-	var bm := _part(kit, "torso:%s:%d" % [plan, int(lk.call("body_detail", 16))], body, Vector3.ZERO, b, "body")
+	var bm := _part(kit, "torso:%s:%d" % [str(k.get("torso", plan)), int(lk.call("body_detail", 16))], body, Vector3.ZERO, b, "body")
 	if plan == "serpent":   # (its coils made at their true size)
 		bm.key += ":%.3f:%.3f:%.3f" % [b.x, b.y, b.z]
 		bm.scale = Vector3.ONE
@@ -418,8 +428,10 @@ static func dress(body: Node3D, k: Dictionary, mat: Material, game := false) -> 
 	var tilt := deg_to_rad(float(lk.call("leg_angle", 0.0)))
 	var rb := Basis.from_euler(Vector3(rake, 0, 0))
 	var drop := ll + b.y * 0.35 + b.y * float(lk.call("hip_height", 0.0))   # (a hip above the ground)
+	var lspan: Vector2 = k.get("leg_span", Vector2(-0.32, 0.32))   # (where along the body its legs are: a spider's all at its front)
+	var fan := float(k.get("leg_fan", 0.0))                        # (its legs fanned out: the front ones forward, the hind ones back)
 	for i in pairs:
-		var z := 0.0 if pairs == 1 else lerpf(-b.z * 0.32 * sp, b.z * 0.32 * sp, float(i) / (pairs - 1))
+		var z := 0.0 if pairs == 1 else lerpf(b.z * lspan.x * sp, b.z * lspan.y * sp, float(i) / (pairs - 1))
 		if float(lk.call("leg_forward", 0.0)) != 0.0:
 			z -= b.z * float(lk.call("leg_forward", 0.0))
 		var which := "hind" if pairs < 2 or i >= pairs / 2 else "fore"
@@ -429,7 +441,15 @@ static func dress(body: Node3D, k: Dictionary, mat: Material, game := false) -> 
 			piv.position = Vector3(side * b.x * (0.38 if k.get("splay", false) else 0.32) * float(lk.call("leg_spread", 1.0)), 0.0, z)
 			if float(lk.call("hip_height", 0.0)) != 0.0:
 				piv.position.y += b.y * float(lk.call("hip_height", 0.0))
-			body.add_child(piv)
+			if fan != 0.0 and pairs > 1:   # (turned about its hip, under the pivot the gait swings)
+				var hold := Node3D.new()
+				hold.position = piv.position
+				hold.rotation.y = side * fan * (1.0 - 2.0 * float(i) / (pairs - 1))
+				piv.position = Vector3.ZERO
+				body.add_child(hold)
+				hold.add_child(piv)
+			else:
+				body.add_child(piv)
 			if k.get("splay", false):   # (an insect's: out to the side, then down - one piece on its hip, its knee stiff)
 				var lean := 1.15
 				var thigh := drop * 0.55
@@ -453,7 +473,7 @@ static func dress(body: Node3D, k: Dictionary, mat: Material, game := false) -> 
 			if tilt != 0.0:
 				piv.rotation.z += side * tilt
 			_leg_extras(piv, k, kit, ll, b, id, rb)
-			joints.append(["body", id, piv.position, piv.basis * Vector3.DOWN, Vector3.FORWARD])
+			joints.append(["body", id, (piv.get_parent() as Node3D).position if piv.get_parent() != body else piv.position, piv.basis * Vector3.DOWN, Vector3.FORWARD])
 	# Neck and head (forward is -z).
 	var neck: float = k["neck"]
 	var hs: float = k["head"]
@@ -461,6 +481,7 @@ static func dress(body: Node3D, k: Dictionary, mat: Material, game := false) -> 
 	head.position = Vector3(0, b.y * 0.25 + neck * 0.7, -b.z * 0.5 - neck * 0.3)
 	if grounded and plan == "grub":
 		head.position.y = -b.y * 0.42 + hs * 0.2
+	head.position += Vector3(0, b.y * float(k.get("head_y", 0.0)), b.z * float(k.get("head_z", 0.0)))   # (a species' own: tucked low, pushed out)
 	body.add_child(head)
 	var has_neck := neck > 0.15
 	if has_neck:
@@ -469,12 +490,13 @@ static func dress(body: Node3D, k: Dictionary, mat: Material, game := false) -> 
 	var hdir := (head.position - Vector3(0, b.y * 0.25, -b.z * 0.4)).normalized() if has_neck else Vector3.FORWARD
 	joints.append([hp, "head", head.position - hdir * hs * 0.5, hdir, Vector3.UP])
 	var round_head := plan in ["bird", "insect", "flyer"]
+	var hsh: Vector3 = k.get("head_shape", Vector3.ONE)   # (a species' own skull: a mantis's wide and flat, a toad's broad)
 	_part(kit, "skull:%s:%d" % ["round" if round_head else "beast", int(lk.call("head_detail", 14))], head, Vector3.ZERO,
-		Vector3(hs * float(lk.call("head_width", 1.0)), hs * 0.85 * float(lk.call("head_height", 1.0)), hs * 1.1 * float(lk.call("head_length", 1.0))), "head")
+		Vector3(hs * hsh.x * float(lk.call("head_width", 1.0)), hs * 0.85 * hsh.y * float(lk.call("head_height", 1.0)), hs * 1.1 * hsh.z * float(lk.call("head_length", 1.0))), "head")
 	if float(k["snout"]) > 0.1:
 		var mz := str(k.get("muzzle", {"hoof": "hoof", "heavy": "heavy", "bird": "bird", "serpent": "serpent", "shell": "serpent", "grub": "serpent"}.get(plan, "canine")))
 		var beak := mz == "bird"
-		var ms := Vector3(hs * (0.36 if beak else 0.7) * float(lk.call("snout_width", 1.0)), hs * (0.42 if beak else 0.66) * float(lk.call("snout_height", 1.0)), float(k["snout"]) * (1.0 if beak else 0.85) + hs * (0.08 if beak else 0.32))
+		var ms := Vector3(hs * (0.36 if beak else 0.7) * (1.0 if beak else hsh.x) * float(lk.call("snout_width", 1.0)), hs * (0.42 if beak else 0.66) * (1.0 if beak else hsh.y) * float(lk.call("snout_height", 1.0)), float(k["snout"]) * (1.0 if beak else 0.85) + hs * (0.08 if beak else 0.32))
 		var sn := _part(kit, "muzzle:%s:10" % mz, head, Vector3(0, -hs * (0.1 + float(lk.call("snout_drop", 0.0))), -hs * 0.38 - ms.z * 0.3 if beak else -hs * 0.55), ms, "head")
 		if beak:
 			sn.kind = CLAW
@@ -483,13 +505,25 @@ static func dress(body: Node3D, k: Dictionary, mat: Material, game := false) -> 
 			_part(kit, "ball:8", head, sn.position + Vector3(0, sn.scale.y * (0.06 if mz == "canine" else -0.06), -sn.scale.z * 0.475), Vector3(sn.scale.x * (0.3 if mz == "canine" else 0.4), sn.scale.y * 0.26, sn.scale.z * 0.07), "head", SKIN)
 	# Its eyes: out to the sides (what's hunted) or to the front (what hunts), each turned to look out.
 	var front := plan in ["canine", "bird", "insect", "flyer"] or bool(k.get("eyes_front", false))
-	var es := hs * 0.24 * float(lk.call("eye_size", 1.0)) * float(k.get("eye_size", 1.0)) * (1.7 if plan in ["insect", "flyer"] else 1.0)
+	var es := hs * 0.24 * float(lk.call("eye_size", 1.0)) * float(k.get("eye_size", 1.0)) * (1.45 if plan in ["insect", "flyer"] else 1.0)
+	var stalk := float(k.get("eye_stalks", 0.0)) * hs   # (eyes on stalks: a slug's, a crab's)
 	for side in [-1.0, 1.0]:
 		var at := Vector3(side * hs * 0.3, hs * 0.18, -hs * 0.42) if front else Vector3(side * hs * 0.4, hs * 0.14, -hs * 0.2)
-		at = Vector3(at.x * float(lk.call("eye_spacing", 1.0)), at.y + hs * float(lk.call("eye_height", 0.0)), at.z)
+		at = Vector3(at.x * hsh.x * float(lk.call("eye_spacing", 1.0)), at.y * hsh.y + hs * (float(lk.call("eye_height", 0.0)) + float(k.get("eye_up", 0.0))), at.z * hsh.z)
 		var dir := (Vector3(side * 0.5, 0.15, -0.85) if front else Vector3(side * 0.88, 0.15, -0.45)).normalized()
+		if stalk > 0.0:
+			var sfoot := Vector3(side * hs * 0.2, hs * 0.25, -hs * 0.2)
+			var tip := sfoot + Vector3(side * 0.22, 1.0, -0.12).normalized() * stalk
+			var st := _part(kit, "limb:6:1", head, (sfoot + tip) * 0.5, Vector3(es * 0.42, (stalk + es) * 0.5, es * 0.42), "head")
+			st.rotation = _aim((tip - sfoot).normalized(), Vector3.BACK)
+			at = tip + dir * es * 0.2
 		var e := _part(kit, "eye:8", head, at - dir * es * (0.18 if front else 0.32), Vector3.ONE * es, "head#eye" + ("L" if side < 0 else "R") if hs > 0.0 else "", EYE)
 		e.rotation = _aim(dir, Vector3.UP)
+		# (a spider's: more of them, smaller, in rows above and beside)
+		for j in (int(k.get("eyes_n", 2)) - 2) / 2:
+			var d2 := (Vector3(side * (0.25 + 0.35 * j), 0.5 + 0.15 * j, -0.8 + 0.25 * j)).normalized()
+			var e2 := _part(kit, "eye:6", head, d2 * Vector3(hs * 0.47 * hsh.x, hs * 0.4 * hsh.y, hs * 0.52 * hsh.z), Vector3.ONE * es * (0.62 - 0.1 * j), "head#eye%s%d" % ["L" if side < 0 else "R", j + 2], EYE)
+			e2.rotation = _aim(d2, Vector3.UP)
 	if float(k.get("ears", 0.0)) > 0.0:
 		var el: float = k["ears"]
 		var ek := str(k.get("ear_kind", "long" if el > hs * 1.2 else "leaf"))
@@ -505,12 +539,14 @@ static func dress(body: Node3D, k: Dictionary, mat: Material, game := false) -> 
 			var rot := Vector3(0.5, 0, -side * 0.45)
 			var tf := _part(kit, "blade:4", head, Vector3(side * hs * 0.26, hs * 0.3, hs * 0.1) + Basis.from_euler(rot) * Vector3(0, tl * 0.5, 0), Vector3(tl * 0.34, tl, tl * 0.1), "head#tuft" + ("L" if side < 0 else "R"), PLUME)
 			tf.rotation = rot
-	if plan in ["insect", "flyer"] and hs > 0.0:   # (feelers, jaws)
+	var feel := float(k.get("antenna", 1.0 if plan in ["insect", "flyer"] else 0.0))   # (feelers: a species' own length, none - a spider's)
+	if (plan in ["insect", "flyer"] or feel > 0.0) and hs > 0.0:   # (feelers, jaws)
 		for side in [-1.0, 1.0]:
 			var s := "L" if side < 0 else "R"
 			var rot := Vector3(-0.9, 0, -side * 0.5)
-			var an := _part(kit, "cone:5", head, Vector3(side * hs * 0.14, hs * 0.3, -hs * 0.3) + Basis.from_euler(rot) * Vector3(0, hs * 0.6, 0), Vector3(hs * 0.07, hs * 1.2, hs * 0.07), "head#antenna" + s)
-			an.rotation = rot
+			if feel > 0.0:
+				var an := _part(kit, "cone:5", head, Vector3(side * hs * 0.14 * hsh.x, hs * 0.3 * hsh.y, -hs * 0.3 * hsh.z) + Basis.from_euler(rot) * Vector3(0, hs * 0.6 * feel, 0), Vector3(hs * 0.07, hs * 1.2 * feel, hs * 0.07), "head#antenna" + s)
+				an.rotation = rot
 			if plan == "insect":
 				var rj := Vector3(-1.45, 0, side * 0.45)
 				var jw := _part(kit, "cone:5", head, Vector3(side * hs * 0.2, -hs * 0.2, -hs * 0.45) + Basis.from_euler(rj) * Vector3(0, hs * 0.2, 0), Vector3(hs * 0.14, hs * 0.45, hs * 0.1), "head#jaw" + s, CLAW)
@@ -520,13 +556,19 @@ static func dress(body: Node3D, k: Dictionary, mat: Material, game := false) -> 
 		var a: float = k["antlers"]
 		for side in [-1.0, 1.0]:
 			var aid := "horns#antler" + ("L" if side < 0 else "R")
-			_part(kit, "antler:5:%.4f" % a, head, Vector3(side * hs * 0.22, hs * 0.34, hs * 0.2), Vector3(side, 1, 1), aid, HORN)
+			_part(kit, "antler:5:%.4f" % a, head, Vector3(side * hs * 0.22, hs * 0.34, hs * 0.2), Vector3(side, 1, 1), aid, CRYSTAL if str(k.get("antler_kind", "")) == "crystal" else HORN)
 			joints.append(["head", aid, head.position + Vector3(side * hs * 0.3, hs * 0.45, hs * 0.2), Vector3(side * 0.5, 1, 0.3).normalized(), Vector3.FORWARD])
 	if float(k.get("shell", 0.0)) > 0.0:
 		var sh: float = k["shell"]
-		_part(kit, "shell:14", body, Vector3(0, b.y * (-0.3 if grounded else 0.2), 0), Vector3(b.x * 1.18, b.y * (0.6 + 0.5 * sh), b.z * 1.08), "body#shell", SHELL)
+		var shp := _part(kit, "shell:14", body, Vector3(0, b.y * (-0.3 if grounded else 0.2), 0), Vector3(b.x * 1.18, b.y * (0.6 + 0.5 * sh), b.z * 1.08), "body#shell", SHELL)
+		shp.mask = {"bands": 1.0, "leaf": 0.5}.get(str(k.get("shell_kind", "")), -1.0)
+		if float(k.get("pronotum", 0.0)) > 0.0:   # (a beetle's: a shield over its shoulders, ahead of its wing cases)
+			_part(kit, "shell:12", body, Vector3(0, b.y * 0.16, -b.z * 0.42), Vector3(b.x * 0.98, b.y * (0.5 + 0.4 * sh), b.z * 0.4) * float(k["pronotum"]), "body#pronotum", SHELL)
 	if float(k.get("cap", 0.0)) > 0.0:
-		_part(kit, "cap:14", body, Vector3(0, b.y * (0.1 if grounded else 0.55), 0), Vector3(b.x * 1.8, 0.35 + b.y * 0.3, b.z * 1.15) * float(k["cap"]), "body#cap", CAP)
+		if grounded:   # (a slug's: a mushroom grown from the middle of its back - a stalk, a dome)
+			_part(kit, "cap:14", body, Vector3(0, b.y * 0.42, b.z * 0.04), Vector3(b.x * 1.5, b.y * 1.5, b.x * 1.5) * float(k["cap"]), "body#cap", CAP)
+		else:
+			_part(kit, "cap:14", body, Vector3(0, b.y * 0.55, b.z * float(k.get("cap_z", 0.0))), Vector3(b.x * 1.8, 0.35 + b.y * 0.3, b.z * 1.15) * float(k["cap"]), "body#cap", CAP)
 	if float(k.get("wings", 0.0)) > 0.0:
 		var span: float = k["wings"]
 		var wk := str(k.get("wing_kind", "feather" if plan == "bird" else "moth"))
@@ -536,7 +578,7 @@ static func dress(body: Node3D, k: Dictionary, mat: Material, game := false) -> 
 			piv.position = Vector3(side * b.x * 0.35, b.y * 0.2, -b.z * 0.05)
 			body.add_child(piv)
 			var wl := span * (0.62 if wk == "feather" else 1.0)   # (a feathered wing: broad, set back from its leading edge)
-			var chord := b.z * (1.5 if wk == "moth" else (0.95 if wk == "feather" else 0.75))
+			var chord := b.z * (1.5 if wk == "moth" else (0.95 if wk == "feather" else 1.7)) * float(k.get("wing_chord", 1.0))
 			_part(kit, "wing:%s:8" % wk, piv, Vector3(side * wl * 0.5, 0, chord * 0.36 if wk == "feather" else 0.0), Vector3(side * wl, 0.5 if wk != "moth" else 0.35, chord), wid,
 				FEATHER if wk == "feather" else (MEMBRANE if wk == "moth" else COAT))
 			wings.append([piv, side])
@@ -547,9 +589,19 @@ static func dress(body: Node3D, k: Dictionary, mat: Material, game := false) -> 
 		var piv := Node3D.new()
 		piv.position = Vector3(cos(a) * b.x * 0.3, -b.y * 0.2, sin(a) * b.z * 0.3)
 		body.add_child(piv)
-		_part(kit, "tentacle:6", piv, Vector3(0, -0.6, 0), Vector3(0.09, 0.6, 0.09), tid)
+		var tlen := float(k.get("tentacle_len", 0.6)) * (0.85 + 0.3 * fposmod(i * 0.618, 1.0))
+		if str(k.get("tentacle_kind", "")) == "ribbon":   # (a ribbon: flat, waving, turned to face out)
+			_part(kit, "ribbon:5", piv, Vector3(0, -tlen, 0), Vector3(0.11, tlen, 0.1), tid).rotation.y = PI * 0.5 - a
+		else:
+			_part(kit, "tentacle:6", piv, Vector3(0, -tlen, 0), Vector3(0.09, tlen, 0.09), tid)
 		tentacles.append([piv, a])
 		joints.append(["body", tid, piv.position, Vector3.DOWN, Vector3.FORWARD])
+	for i in int(k.get("frill", 0)):   # (a jelly's mouth arms: short ruffled ribbons under the middle of its bell)
+		var a := TAU * (i + 0.5) / float(k["frill"])
+		var fl := float(k.get("tentacle_len", 0.6)) * 0.55
+		var fr := _part(kit, "ribbon:5", body, Vector3(cos(a) * b.x * 0.1, -b.y * 0.2 - fl, sin(a) * b.z * 0.1), Vector3(0.2, fl, 0.16), "body#frill%d" % (i + 1))
+		fr.rotation.y = PI * 0.5 - a
+		fr.tone = 0.8
 	_horns(head, k, kit, hs, joints)
 	_head_extras(head, k, kit, hs)
 	if float(k["tail"]) > 0.15:
@@ -560,6 +612,11 @@ static func dress(body: Node3D, k: Dictionary, mat: Material, game := false) -> 
 		body.add_child(tail)
 		var dirn := _tail(tail, k, kit, b, grounded)
 		joints.append(["body", "tail", tail.position, dirn, Vector3.UP])
+		if float(k.get("stinger", 0.0)) > 0.0:   # (at its tail's end: a sting)
+			var stl := b.z * 0.22 * float(k["stinger"])
+			var stg := _part(kit, "cone:6", tail, dirn * (float(k["tail"]) * 0.92 + stl * 0.5), Vector3(b.x * 0.16, stl, b.x * 0.16), "tail#sting", CLAW)
+			stg.rotation = _aim(dirn, Vector3.UP)
+			stg.mask = 0.0
 	_species_extras(body, head, k, kit, b, hs, grounded)
 	if k.has("look"):   # (Morpheas: where its parts meet, in the space it's built in)
 		_piece_joints(body, joints, kit)
@@ -781,7 +838,7 @@ static func _neck(body: Node3D, k: Dictionary, kit: Kit, hpos: Vector3, b: Vecto
 	var axis := (p1 - p0).normalized()
 	if v.call("neck_angle", 0.0) != 0.0 or v.call("neck_roll", 0.0) != 0.0:
 		axis = Basis.from_euler(Vector3(-deg_to_rad(v.call("neck_angle", 0.0)), 0, deg_to_rad(v.call("neck_roll", 0.0)))) * axis
-	var thick: float = v.call("neck_thickness", 1.0)
+	var thick: float = v.call("neck_thickness", 1.0) * float(k.get("neck_fat", 1.0))
 	var size := Vector3(hs * 0.62 * thick, (p1 - p0).length() * 0.5, hs * 0.62 * thick * v.call("neck_flat", 1.0))
 	var rot := _aim(axis, Vector3(0, 1, 1))
 	var n := _part(kit, "neck:%d:%d:%d" % [int(_lk(k, "neck_detail", 8)), int(_lk(k, "neck_rings", 2)), int(_lk(k, "neck_segments", 1))], body, at, size, "neck")
@@ -966,9 +1023,89 @@ static func _leg_extras(piv: Node3D, k: Dictionary, kit: Kit, ll: float, b: Vect
 
 ## What a species alone has (CosmosFauna's extras): quills or plates of the accent colour along its back
 ## ("quills": how many, "quill_size"), a mane of tufts down its neck ("mane"), mushrooms growing on it ("shrooms":
-## how many; "shroom_glow": lit), a pack on its back ("pack").
+## how many; "shroom_glow": lit), a pack on its back ("pack"); crystals standing on its back ("shards": how many,
+## "shard_size" - ice, a fire world's obsidian), vents ("vents"), a leaf or folded wings over its back ("leaf"), a
+## mantis's folded arms ("raptor"), a crab's claws ("pincers"), small legs along a long body ("leglets": pairs), a
+## ring of teeth round its mouth ("maw"), a sac under its chin ("bubble"), a lamp in its tail ("lamp"), tails behind
+## it ("cerci").
 static func _species_extras(body: Node3D, head: Node3D, k: Dictionary, kit: Kit, b: Vector3, hs: float, grounded: bool) -> void:
 	var top := b.y * ((0.0 if grounded else 0.4) + (0.25 * float(k.get("shell", 0.0)) if float(k.get("shell", 0.0)) > 0.0 else 0.0))
+	var floor_y := -((float(k["leg_len"]) if int(k["legs"]) > 0 else b.y * 0.45) + b.y * 0.35)   # (the ground, from the body)
+	# Crystals, vents: scattered over its back, leaning out from its middle.
+	for e: Array in [["shards", "shard:5", CRYSTAL, "shard", 0.5], ["vents", "vent:7", VENT, "vent", 0.62]]:
+		var n := int(k.get(e[0], 0))
+		var sz := float(k.get(str(e[3]) + "_size", 1.0))
+		for i in n:
+			var t := (i + 0.5) / n
+			var x := sin(i * 2.4 + 0.5) * b.x * 0.3
+			var z := lerpf(-b.z * 0.3, b.z * 0.34, fposmod(t * 3.0 + 0.21 * i, 1.0)) if n > 3 else lerpf(-b.z * 0.26, b.z * 0.3, t)
+			var s := b.y * (0.34 + 0.3 * fposmod(i * 0.41 + 0.2, 1.0)) * sz
+			var y := (b.y * 0.02 if grounded else maxf(top, b.y * 0.3) * sqrt(maxf(0.1, 1.0 - pow(x / (b.x * 0.56), 2.0) - pow(z / (b.z * 0.6), 2.0)))) - s * 0.2
+			var rot := Vector3(z / b.z * 0.9 + sin(i * 1.7) * 0.2, i * 1.3, -x / b.x * 1.5)
+			var pc := _part(kit, e[1], body, Vector3(x, y, z) + Basis.from_euler(rot) * Vector3(0, s * 0.5, 0), Vector3(s * float(e[4]), s, s * float(e[4])), "body#%s%d" % [e[3], i + 1], e[2])
+			pc.rotation = rot
+	if float(k.get("leaf", 0.0)) > 0.0:   # (a leaf over its back, or wings folded flat: veined - SHELL, a 0.5)
+		var lf := _part(kit, "leaf:10", body, Vector3(0, top + b.y * 0.04, b.z * 0.12), Vector3(b.x * 1.5, b.y * 0.5, b.z * 1.05) * float(k["leaf"]), "body#leaf", SHELL)
+		lf.mask = 0.5
+	if float(k.get("raptor", 0.0)) > 0.0:   # (a mantis's arms: held up before it, folded - a thigh, a spined shin)
+		var w := float(k["leg_w"]) * 1.7
+		var ln := float(k["leg_len"]) * 0.95 * float(k["raptor"])
+		for side in [-1.0, 1.0]:
+			var id := "legs#arm" + ("L" if side < 0 else "R")
+			var at := Vector3(side * b.x * 0.24, b.y * 0.2 + float(k["neck"]) * 0.3, -b.z * 0.44 - float(k["neck"]) * 0.12)
+			var d1 := Vector3(side * 0.28, 0.5, -0.82).normalized()
+			var el := at + d1 * ln
+			var th := _part(kit, "limb:6:2", body, (at + el) * 0.5, Vector3(w, ln * 0.52, w * 1.3), id)
+			th.rotation = _aim(d1, Vector3.UP)
+			var d2 := Vector3(-side * 0.1, -0.9, 0.42).normalized()
+			var sh := _part(kit, "blade:5", body, el + d2 * ln * 0.42, Vector3(w * 1.1, ln * 0.9, w * 0.55), id)
+			sh.rotation = _aim(d2, Vector3.FORWARD)
+			sh.tone = 0.5
+	if float(k.get("pincers", 0.0)) > 0.0:   # (a crab's claws: an arm out and forward, a fist, two fingers)
+		var ps := float(k["pincers"])
+		for side in [-1.0, 1.0]:
+			var id := "legs#claw" + ("L" if side < 0 else "R")
+			var at := Vector3(side * b.x * 0.42, -b.y * 0.1, -b.z * 0.34)
+			var d1 := Vector3(side * 0.75, -0.1, -0.65).normalized()
+			var el := at + d1 * b.x * 0.5 * ps
+			var arm := _part(kit, "limb:6:1", body, (at + el) * 0.5, Vector3(b.x * 0.13, b.x * 0.3, b.x * 0.13) * ps, id)
+			arm.rotation = _aim(d1, Vector3.UP)
+			var d2 := Vector3(-side * 0.25, 0.05, -0.97).normalized()
+			var fist := _part(kit, "ball:10", body, el + d2 * b.x * 0.2 * ps, Vector3(b.x * 0.3, b.x * 0.24, b.x * 0.46) * ps, id)
+			fist.rotation.y = side * 0.25
+			for f in 2:
+				var d3 := (d2 + Vector3(-side * (0.3 if f == 0 else -0.12), 0, 0)).normalized()
+				var fg := _part(kit, "cone:6", body, el + d2 * b.x * 0.34 * ps + d3 * b.x * 0.13 * ps + Vector3(side * (0.08 if f == 0 else -0.07) * b.x * ps, 0, 0), Vector3(b.x * (0.14 if f == 0 else 0.1), b.x * 0.28, b.x * 0.14) * ps, id, CLAW)
+				fg.rotation = _aim(d3, Vector3.UP)
+				fg.mask = 0.0
+	var nl := int(k.get("leglets", 0))   # (small legs down a long body, between the ones that step)
+	for i in nl:
+		var z := lerpf(-b.z * 0.4, b.z * 0.42, (i + 0.5) / nl)
+		for side in [-1.0, 1.0]:
+			var at := Vector3(side * b.x * 0.3, floor_y * 0.45, z)
+			var tip := Vector3(side * b.x * 1.0, floor_y, z + b.x * 0.2 * sin(i * 1.9))
+			var lg := _part(kit, "cone:5", body, (at + tip) * 0.5, Vector3(float(k["leg_w"]) * 0.8, (tip - at).length(), float(k["leg_w"]) * 0.8), "body#leglet")
+			lg.rotation = _aim((tip - at).normalized(), Vector3.UP)
+	if float(k.get("maw", 0.0)) > 0.0:   # (a round mouth open at its front, ringed with teeth)
+		var mr := hs * 0.36 * float(k["maw"])
+		_part(kit, "ball:10", head, Vector3(0, -hs * 0.02, -hs * 0.5), Vector3(mr * 2.0, mr * 2.0, hs * 0.2), "head#maw", GLOWCAP if float(k.get("glow", 0.0)) > 0.0 else SKIN).mask = 1.0
+		for i in 10:
+			var a := TAU * i / 10.0
+			var out := Vector3(cos(a), sin(a), 0.0)
+			var d := (Vector3(0, 0, -1.0) - out * 0.35).normalized()
+			var tooth := _part(kit, "cone:5", head, Vector3(0, -hs * 0.02, -hs * 0.52) + out * mr + d * hs * 0.13, Vector3(hs * 0.1, hs * 0.3, hs * 0.1), "head#tooth%d" % (i + 1), HORN)
+			tooth.rotation = _aim(d, Vector3.UP)
+			tooth.mask = 1.0
+	if float(k.get("bubble", 0.0)) > 0.0:   # (a sac under its chin, blown up)
+		_part(kit, "ball:10", head, Vector3(0, -hs * 0.36, -hs * 0.22), Vector3(hs * 0.82, hs * 0.6, hs * 0.8) * float(k["bubble"]), "head#bubble", MEMBRANE)
+	if float(k.get("lamp", 0.0)) > 0.0:   # (the end of its body lit)
+		_part(kit, "ball:10", body, Vector3(0, -b.y * 0.04, b.z * 0.36), Vector3(b.x * 0.62, b.y * 0.56, b.z * 0.36) * float(k["lamp"]), "body#lamp", GLOWCAP).mask = 1.0
+	if float(k.get("cerci", 0.0)) > 0.0:   # (two tails behind it, apart)
+		for side in [-1.0, 1.0]:
+			var d := Vector3(side * 0.4, 0.12, 0.9).normalized()
+			var cl := b.z * 0.3 * float(k["cerci"])
+			var c := _part(kit, "cone:5", body, Vector3(side * b.x * 0.12, floor_y * 0.3 if grounded else 0.0, b.z * 0.46) + d * cl * 0.5, Vector3(float(k["leg_w"]) * 0.8, cl, float(k["leg_w"]) * 0.8), "body#cercus" + ("L" if side < 0 else "R"))
+			c.rotation = _aim(d, Vector3.UP)
 	var nq := int(k.get("quills", 0))
 	var qs := float(k.get("quill_size", 1.0))
 	for i in nq:

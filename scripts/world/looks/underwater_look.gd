@@ -529,10 +529,12 @@ static func life_material(kind: int, size: float, spread: float) -> ShaderMateri
 # --- Meshes ------------------------------------------------------------------------------------
 
 ## A mesh being made: vertex colours; UV.x how supple (plants) or which part
-## (animals), UV.y the height up the thing (0..1 of `h`), UV2.x `h`.
+## (animals), UV.y the height up the thing (0..1 of `h`), UV2.x `h`, UV2.y what an animal's part is made of
+## (underwater_life.gdshader: 0 skin, 1 a fin's membrane, 2 an eye, 3 and over patterned skin).
 class Kit:
 	var st := SurfaceTool.new()
 	var flex := 0.0
+	var made := 0.0
 	var h := 1.0
 	## (Morpheas's: `split` - each triangle's piece kept, its separate objects to be parts - pieces_of)
 	var split := false
@@ -560,7 +562,7 @@ class Kit:
 	func v(p: Vector3, c: Color) -> void:
 		st.set_color(c)
 		st.set_uv(Vector2(flex, p.y / h))
-		st.set_uv2(Vector2(h, 0.0))
+		st.set_uv2(Vector2(h, made))
 		st.add_vertex(p)
 		if split:
 			_nv += 1
@@ -577,6 +579,33 @@ class Kit:
 	func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, out: Vector3, ca: Color, cb: Color) -> void:
 		tri(a, b, c, out, ca, cb, cb)
 		tri(a, c, d, out, ca, cb, ca)
+
+	## A fin: a fan from its root `o` round its edge `rim` (points in order), `ca` at the root, `cb` at the edge.
+	func fan(o: Vector3, rim: Array, out: Vector3, ca: Color, cb: Color) -> void:
+		for i in rim.size() - 1:
+			tri(o, rim[i], rim[i + 1], out, ca, cb, cb)
+
+	## An eye: a smooth ball (`seg` rows), its colour its iris's (the shader's: an iris, a pupil, a glint).
+	func eye(rng: RandomNumberGenerator, c: Vector3, r: float, col: Color, seg := 4) -> void:
+		rng.randf(); rng.randf(); rng.randf()   # (as many draws as the lump it was: the kinds made after it unchanged)
+		var was := made
+		made = 2.0
+		for j in seg:
+			var t0 := PI * j / seg
+			var t1 := PI * (j + 1) / seg
+			for i in seg * 2:
+				var p0 := TAU * i / (seg * 2)
+				var p1 := TAU * (i + 1) / (seg * 2)
+				var a := c + Vector3(sin(t0) * cos(p0), cos(t0), sin(t0) * sin(p0)) * r
+				var b := c + Vector3(sin(t0) * cos(p1), cos(t0), sin(t0) * sin(p1)) * r
+				var d := c + Vector3(sin(t1) * cos(p0), cos(t1), sin(t1) * sin(p0)) * r
+				var e := c + Vector3(sin(t1) * cos(p1), cos(t1), sin(t1) * sin(p1)) * r
+				var out := (a + e) * 0.5 - c
+				if j > 0:
+					tri(a, b, e, out, col, col, col)
+				if j < seg - 1:
+					tri(a, e, d, out, col, col, col)
+		made = was
 
 	## A tapered tube from `a` to `b` (radii ra, rb), n sides; open ends.
 	func tube(a: Vector3, b: Vector3, ra: float, rb: float, n: int, ca: Color, cb: Color) -> void:
@@ -945,27 +974,32 @@ static func _fish(rng: RandomNumberGenerator, back: Color, belly: Color, stripe:
 			var out: Vector3 = (rings[j][i] + rings[j + 1][i2]) * 0.5 - Vector3(0, 0, (zs[j] + zs[j + 1]) * 0.5)
 			k.tri(rings[j][i], rings[j][i2], rings[j + 1][i2], out, cols[j][i], cols[j][i2], cols[j + 1][i2])
 			k.tri(rings[j][i], rings[j + 1][i2], rings[j + 1][i], out, cols[j][i], cols[j + 1][i2], cols[j + 1][i])
-	k.flex = 0.0   # (fins)
+	k.flex = 0.0   # (fins: membranes - each a fan round its edge)
+	k.made = 1.0
 	var fin := back.darkened(0.15)
 	var tailc := fin.lerp(stripe, 0.4 if striped else 0.1)
 	var t0 := Vector3(0, 0, 0.31)
 	var tl := _f(P, "fish_tail", 1.0)
 	k.part("tail", "", t0, Vector3.BACK, Vector3.UP)
-	k.tri(t0, _sc(t0, Vector3(0, 0.16 * deep, 0.52), tl), _sc(t0, Vector3(0, 0.02, 0.44), tl), Vector3.RIGHT, fin, tailc, tailc)
-	k.tri(t0, _sc(t0, Vector3(0, -0.16 * deep, 0.52), tl), _sc(t0, Vector3(0, -0.02, 0.44), tl), Vector3.RIGHT, fin, tailc, tailc)
+	for s: float in [1.0, -1.0]:   # (its two lobes: a fork, each edge bowed)
+		k.fan(t0, [_sc(t0, Vector3(0, s * 0.07 * deep, 0.4), tl), _sc(t0, Vector3(0, s * 0.125 * deep, 0.47), tl), _sc(t0, Vector3(0, s * 0.16 * deep, 0.54), tl),
+			_sc(t0, Vector3(0, s * 0.1 * deep, 0.5), tl), _sc(t0, Vector3(0, s * 0.045 * deep, 0.455), tl), _sc(t0, Vector3(0, 0.0, 0.43), tl)], Vector3.RIGHT, fin, tailc)
 	var ry := 0.085 * deep * (girth if girth != 1.0 else 1.0)
+	var dh := 0.08 * deep * _f(P, "fish_dorsal", 1.0)
 	k.part("dorsal", "", Vector3(0, ry * 0.95, -0.02), Vector3.UP)
-	k.tri(Vector3(0, ry * 0.95, -0.16), Vector3(0, ry + 0.08 * deep * _f(P, "fish_dorsal", 1.0), -0.02), Vector3(0, ry * 0.8, 0.12), Vector3.RIGHT, fin, tailc, fin)
+	k.fan(Vector3(0, ry * 0.9, -0.02), [Vector3(0, ry * 0.95, -0.17), Vector3(0, ry + dh * 0.8, -0.1), Vector3(0, ry + dh, -0.02), Vector3(0, ry + dh * 0.6, 0.07), Vector3(0, ry * 0.8, 0.13)], Vector3.RIGHT, fin, tailc)
+	var bh := 0.04 * deep * _f(P, "fish_belly_fin", 1.0)
 	k.part("belly_fin", "", Vector3(0, -ry * 0.9, 0.1), Vector3.DOWN)
-	k.tri(Vector3(0, -ry * 0.9, 0.02), Vector3(0, -ry - 0.04 * deep * _f(P, "fish_belly_fin", 1.0), 0.12), Vector3(0, -ry * 0.6, 0.18), Vector3.RIGHT, fin, fin, fin)
+	k.fan(Vector3(0, -ry * 0.8, 0.08), [Vector3(0, -ry * 0.9, 0.02), Vector3(0, -ry - bh * 0.8, 0.07), Vector3(0, -ry - bh, 0.13), Vector3(0, -ry * 0.6, 0.19)], Vector3.RIGHT, fin, fin)
 	var pf := _f(P, "fish_pectoral", 1.0)
 	for s: float in [-1.0, 1.0]:
 		var p0 := Vector3(s * 0.07, -0.02, -0.2)
 		var lr := "l" if s < 0.0 else "r"
 		k.part("fin_" + lr, "", p0, Vector3(s, 0, 0), Vector3.UP)
-		k.tri(p0, _sc(p0, Vector3(s * 0.16, -0.06, -0.08), pf), _sc(p0, Vector3(s * 0.07, -0.04, -0.1), pf), Vector3.UP, fin, tailc, fin)
+		k.fan(p0, [_sc(p0, Vector3(s * 0.11, -0.02, -0.14), pf), _sc(p0, Vector3(s * 0.16, -0.05, -0.085), pf), _sc(p0, Vector3(s * 0.13, -0.065, -0.07), pf), _sc(p0, Vector3(s * 0.075, -0.045, -0.1), pf)], Vector3.UP, fin, tailc)
 		k.part("eye_" + lr, "", Vector3(s * 0.042, 0.022 * deep, -0.4), Vector3(s, 0, 0), Vector3.UP)
-		k.lump(rng, Vector3(s * 0.042, 0.022 * deep, -0.4), Vector3.ONE * (0.016 * _f(P, "fish_eyes", 1.0)), Color(0.02, 0.02, 0.03), 3)
+		k.eye(rng, Vector3(s * 0.04, 0.022 * deep, -0.4), 0.019 * _f(P, "fish_eyes", 1.0), Color(0.82, 0.74, 0.46))
+	k.made = 0.0
 	return _stretched(k.done(true), _f(P, "fish_length", 1.0))
 
 
@@ -1027,15 +1061,11 @@ static func _ray(rng: RandomNumberGenerator, col: Color, P: Dictionary = {}) -> 
 				var th := thick * pow(1.0 - au, 1.5) * sin(PI * s)
 				var p := Vector3(u * span, side * th * (1.0 if side > 0 else 0.55), lead + chord * s)
 				row.append(p)
-				var c := col
-				if side < 0:
-					c = belly
-				elif spots and fmod(absf(sin(u * 37.0 + s * 19.0) * 43758.5), 1.0) > 0.78:
-					c = col.lightened(0.45)
-				crow.append(c)
+				crow.append(col if side > 0 else belly)   # (its spots: the shader's - soft, round)
 			grid.append(row)
 			cg.append(crow)
 		var out := Vector3.UP * side
+		k.made = 3.0 if spots and side > 0 else 0.0
 		for i in nu:
 			for j in ns:
 				k.tri(grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], out, cg[i][j], cg[i + 1][j], cg[i + 1][j + 1])
@@ -1044,16 +1074,19 @@ static func _ray(rng: RandomNumberGenerator, col: Color, P: Dictionary = {}) -> 
 	var tg := _f(P, "ray_tail_girth", 1.0)
 	var root := Vector3(0, 0, 0.6) if chord_k == 1.0 else Vector3(0, 0, -0.5 + 1.1 * chord_k)   # (the tail from the body's back edge)
 	var end := Vector3(0, 0.0, 1.9) if tl == 1.0 and chord_k == 1.0 else root + Vector3(0, 0, 1.3 * tl)
+	k.made = 0.0
 	k.part("tail", "", root, Vector3.BACK, Vector3.UP)
 	k.tube(root, end, 0.03 * tg, 0.004 * tg, 4, col, col.darkened(0.3))
 	var hn := _f(P, "ray_horns", 1.0)
 	for s: float in [-1.0, 1.0]:
 		var side := "l" if s < 0.0 else "r"
 		k.part("eye_" + side, "", Vector3(s * 0.12, 0.07, -0.32), Vector3.UP)
-		k.lump(rng, Vector3(s * 0.12, 0.07, -0.32), Vector3.ONE * (0.025 * _f(P, "ray_eyes", 1.0)), Color(0.03, 0.03, 0.03), 3)
+		k.eye(rng, Vector3(s * 0.12, 0.066, -0.32), 0.03 * _f(P, "ray_eyes", 1.0), Color(0.5, 0.4, 0.16))
 		var h0 := Vector3(s * 0.08, 0.0, -0.46)
 		k.part("horn_" + side, "", h0, Vector3.FORWARD, Vector3.UP)   # (the fins either side of its mouth)
-		k.tri(h0, _sc(h0, Vector3(s * 0.16, -0.01, -0.62), hn), _sc(h0, Vector3(s * 0.2, 0.0, -0.42), hn), Vector3.UP, col, col.darkened(0.2), col)
+		k.made = 1.0
+		k.fan(h0, [_sc(h0, Vector3(s * 0.11, -0.005, -0.56), hn), _sc(h0, Vector3(s * 0.16, -0.01, -0.62), hn), _sc(h0, Vector3(s * 0.2, -0.005, -0.54), hn), _sc(h0, Vector3(s * 0.2, 0.0, -0.42), hn)], Vector3.UP, col, col.darkened(0.2))
+		k.made = 0.0
 	return k.done(true)
 
 
@@ -1071,21 +1104,19 @@ static func _eel(rng: RandomNumberGenerator, col: Color, belly: Color, P: Dictio
 	var spot := 0.8 if _f(P, "eel_spots", 1.0) == 1.0 else 1.0 - 0.2 * _f(P, "eel_spots", 1.0)
 	var rings: Array = []
 	var cols: Array = []
+	k.made = 3.0 + clampf(1.0 - spot, 0.0, 1.0) * 2.5 * 0.5   # (its flecks: the shader's - as thick as its spots say)
 	for j in n + 1:
 		var f := float(j) / n
 		var z := -0.5 + f
 		var r := 0.032 * girth * (0.75 + swell * sin(minf(f * 6.0, PI * 0.5))) * (1.0 - pow(f, 2.2) * taper)
-		if f < 0.04:
-			r *= f / 0.04 * 0.7 + 0.3
+		if f < 0.06:   # (its snout: rounded)
+			r *= sqrt(f / 0.06) * 0.8 + 0.2
 		var row: Array = []
 		var crow: Array = []
 		for i in sides:
 			var a := TAU * i / sides
 			row.append(Vector3(cos(a) * r, sin(a) * r * tall, z))
-			var c: Color = belly.lerp(col, smoothstep(-0.4, 0.3, sin(a)))
-			if fmod(absf(sin(f * 91.0 + a * 3.0) * 43758.5), 1.0) > spot:
-				c = c.darkened(0.35)
-			crow.append(c)
+			crow.append(belly.lerp(col, smoothstep(-0.4, 0.3, sin(a))))
 		rings.append(row)
 		cols.append(crow)
 	for j in n:
@@ -1105,13 +1136,15 @@ static func _eel(rng: RandomNumberGenerator, col: Color, belly: Color, P: Dictio
 	var hgt := 0.014 * _f(P, "eel_fin", 1.0)
 	if not fin.is_empty():
 		k.part("fin", "", fin[0], Vector3.UP)
+	k.made = 1.0
 	for j in fin.size() - 1:
 		var a: Vector3 = fin[j]
 		var b: Vector3 = fin[j + 1]
 		k.quad(a, a + Vector3(0, hgt, 0), b + Vector3(0, hgt, 0), b, Vector3.RIGHT, col.darkened(0.2), col.lightened(0.1))
 	for s: float in [-1.0, 1.0]:
 		k.part("eye_" + ("l" if s < 0.0 else "r"), "", Vector3(s * 0.02 * girth, 0.016 * back, -0.475), Vector3(s, 0, 0), Vector3.UP)
-		k.lump(rng, Vector3(s * 0.02 * girth, 0.016 * back, -0.475), Vector3.ONE * (0.007 * _f(P, "eel_eyes", 1.0)), Color(0.85, 0.75, 0.2), 3)
+		k.eye(rng, Vector3(s * 0.0185 * girth, 0.015 * back, -0.468), 0.0065 * _f(P, "eel_eyes", 1.0), Color(0.85, 0.75, 0.2))
+	k.made = 0.0
 	return k.done(true)
 
 
@@ -1167,4 +1200,4 @@ static func _jelly(rng: RandomNumberGenerator, col: Color, P: Dictionary = {}) -
 			ws.append(aw * (1.0 - f * 0.6))
 		k.part("arm%d" % i, "", pts3[0], Vector3.DOWN, Vector3(cos(a), 0, sin(a)))
 		k.ribbon(pts3, ws, Vector3(-sin(a), 0, cos(a)), col.lightened(0.25), col)
-	return k.done()
+	return k.done(true)

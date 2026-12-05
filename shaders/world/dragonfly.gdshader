@@ -1,10 +1,9 @@
-// The dragonfly's body (CosmosDragonfly): metallic and iridescent - its
-// species' two colours shifting with the angle it's seen at, a thin film's
-// rainbow over them; the abdomen's ten segments with dark joints, pale
-// dorsal spots and a darker belly (UV.y: segment + place in it), flexing
-// (UV.x: how far along it); the thorax's pale stripes; the compound eyes'
-// facets (UV2: hexagons, a dark pseudopupil where you look straight in) -
-// COLOR: r eye, g dark chitin, b thorax. A flash when hit.
+// The dragonfly's body (CosmosDragonfly), physically based: chitin under a clear polished coat - its species' two
+// colours shifting with the angle it's seen at, a thin film's hues in the sheen, finely pitted; the abdomen's ten
+// segments with dark joints, pale dorsal spots, a dark line down the back and a darker belly (UV.y: segment +
+// place in it), flexing (UV.x: how far along it); the thorax's pale stripes and its down; the legs polished
+// black; the compound eyes - facets (UV2: hexagons) under one wet dome, deep on top and paler below, a dark
+// pseudopupil where you look straight in - COLOR: r eye, g dark chitin, b thorax. A flash when hit.
 shader_type spatial;
 render_mode cull_back;
 
@@ -50,16 +49,22 @@ void fragment() {
 	float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float g = 1.0 - ndv;
 	float n = texture(noise_tex, v_obj * 4.0).r;
+	float grain = texture(noise_tex, v_obj * 31.0 + 0.4).r;
 	float eye = COLOR.r;
 	float dark = COLOR.g;
 	float thorax = COLOR.b;
-	// The iridescent ground: c1 face-on, toward c2 at a slant, a thin film's hues over it.
+	// The ground: chitin in c1, its colour made by its layers - toward c2 at a slant, a thin film's hues in the
+	// sheen; finely pitted.
 	vec3 film = 0.5 + 0.5 * cos(6.2832 * (vec3(0.0, 0.33, 0.67) + g * 0.85 + n * 0.25 + v_obj.z * 0.6));
-	vec3 base = mix(c1.rgb, c2.rgb, smoothstep(0.15, 0.95, g) * 0.65);
-	base = mix(base, base * film * 1.7, 0.32 + 0.25 * g);
-	float metal = 0.75;
-	float rough = 0.26 + n * 0.08;
-	// The abdomen: its segments' joints dark, pale spots on top (S2-S8), the belly darker.
+	vec3 base = mix(c1.rgb, c2.rgb, smoothstep(0.15, 0.95, g) * 0.55);
+	base = mix(base, base * film * 1.7, 0.14 + 0.22 * g);
+	base *= 0.9 + 0.2 * grain;
+	float metal = 0.4;
+	float rough = 0.24 + grain * 0.12;
+	float coat = 0.7;
+	float rim = 0.0;
+	// The abdomen: its segments' joints dark, pale spots on top (S2-S8), a fine dark line down its back, the
+	// belly darker.
 	float seg = UV.y;
 	if (seg >= 0.0 && eye < 0.5) {
 		float f = fract(seg);
@@ -67,37 +72,54 @@ void fragment() {
 		float dorsal = smoothstep(0.35, 0.85, v_on.y);
 		float spot = dorsal * step(1.5, seg) * step(seg, 8.0) * (1.0 - smoothstep(0.12, 0.2, abs(f - 0.3))) * smoothstep(0.35, 0.0, abs(v_on.x) - 0.15);
 		base = mix(base, c2.rgb * 1.15, spot * 0.75);
+		base *= mix(1.0, 0.5, (1.0 - smoothstep(0.03, 0.09, abs(v_on.x))) * dorsal * (1.0 - spot));
 		base *= mix(1.0, 0.4, smoothstep(-0.05, -0.75, v_on.y));
 		base *= mix(0.18, 1.0, joint);
 		rough = mix(0.5, rough, joint);
+		coat *= joint;
 	}
-	// The thorax: two pale stripes up each side.
+	// The thorax: two pale stripes up each side; downy - short pale hairs catching the light at its edge.
 	float sd = abs(fract((v_obj.z + v_obj.y * 0.6) * 9.0) - 0.5);
 	float stripe = (1.0 - smoothstep(0.06, 0.1, sd)) * smoothstep(0.2, 0.6, abs(v_on.x));
 	base = mix(base, c2.rgb * 1.1, stripe * thorax * 0.8);
-	// Dark chitin: the legs, the mouthparts, the claspers.
-	base = mix(base, vec3(0.025, 0.025, 0.03) + film * 0.03, dark);
-	metal = mix(metal, 0.35, dark);
-	rough = mix(rough, 0.42, dark);
-	// The compound eyes: thousands of facets, a dark pseudopupil looking back at you.
+	float down = thorax * (0.6 + 0.8 * texture(noise_tex, v_obj * vec3(90.0, 14.0, 90.0)).r);
+	base = mix(base, base * 0.82 + c2.rgb * 0.1, clamp(down, 0.0, 1.0) * 0.35);
+	rough = mix(rough, 0.5, thorax * 0.6);
+	coat *= 1.0 - thorax * 0.6;
+	rim = thorax * 0.5;
+	// Dark chitin: the legs, the mouthparts, the claspers - polished.
+	base = mix(base, vec3(0.022, 0.022, 0.027) + film * 0.03, dark);
+	metal = mix(metal, 0.2, dark);
+	rough = mix(rough, 0.34, dark);
+	rim *= 1.0 - dark;
+	// The compound eyes: thousands of facets under one wet dome - deep colour on top, paler and greener below, a
+	// dark pseudopupil looking back at you.
 	if (eye > 0.5) {
 		vec2 h = hex(UV2);
 		float aa = fwidth(UV2.x) + fwidth(UV2.y);
 		float edge = smoothstep(0.0, 0.06 + aa, h.x);
 		float fade = clamp(1.0 - aa * 1.5, 0.0, 1.0);   // (facets under a pixel: the eye just glossy)
-		vec3 ec = mix(c2.rgb, c1.rgb, 0.35 + 0.3 * smoothstep(0.0, -0.6, v_on.y)) * (0.75 + 0.35 * h.y * fade);
-		ec = mix(ec, ec * film * 1.6, 0.25);
-		ec *= mix(1.0, mix(0.35, 1.0, edge), fade);
-		ec *= mix(1.0, 0.35, smoothstep(0.965, 0.995, ndv));
+		vec3 deep = c1.rgb * vec3(0.5, 0.62, 0.62) + vec3(0.07, 0.05, 0.0);
+		vec3 pale = mix(c1.rgb, c2.rgb, 0.5) * vec3(0.78, 1.0, 0.6);
+		vec3 ec = mix(pale, deep, smoothstep(-0.45, 0.55, v_on.y)) * (0.8 + 0.3 * h.y * fade);
+		ec = mix(ec, ec * film * 1.6, 0.16);
+		ec *= mix(1.0, mix(0.4, 1.0, edge), fade);
+		ec *= mix(1.0, 0.25, smoothstep(0.972, 0.997, ndv));
 		float seam = (1.0 - smoothstep(0.003, 0.009, abs(v_obj.x))) * smoothstep(0.2, 0.6, v_on.y);   // (where the two eyes meet)
-		ec = mix(ec, c1.rgb * 0.25, seam);
+		ec = mix(ec, c1.rgb * 0.2, seam);
 		base = ec;
-		metal = 0.15;
-		rough = mix(0.32, 0.08, edge * fade);
+		metal = 0.0;
+		rough = mix(0.36, 0.16, edge * fade);
+		coat = 1.0;
+		rim = 0.0;
 	}
 	ALBEDO = base;
 	METALLIC = metal;
 	ROUGHNESS = rough;
 	SPECULAR = 0.6;
+	CLEARCOAT = coat;
+	CLEARCOAT_ROUGHNESS = 0.07;
+	RIM = rim;
+	RIM_TINT = 0.4;
 	EMISSION = vec3(1.0, 0.25, 0.15) * flash;
 }

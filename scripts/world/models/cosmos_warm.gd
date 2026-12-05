@@ -540,13 +540,8 @@ func _hulls() -> void:
 	# A space monster's (monster.gdshader: its sway in CUSTOM0; its levels morphing - LodMorph).
 	var mm := ShaderMaterial.new()
 	mm.shader = CosmosMonster.SHADER
-	var ma := BoxMesh.new().get_mesh_arrays()
-	var c0 := PackedFloat32Array()
-	c0.resize((ma[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 4)
-	ma[Mesh.ARRAY_CUSTOM0] = c0
-	var bm := ArrayMesh.new()
-	bm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ma, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-	_morph_put(bm, mm, Vector3(0.5, -0.5, 0))
+	# (a scrap of a body with the real thing's channels - colour, UV, CUSTOM0 - and each kind of surface on it)
+	_morph_put(CosmosMonster.warm_mesh(), mm, Vector3(0.5, -0.5, 0))
 
 
 func _walker() -> void:

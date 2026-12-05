@@ -1,9 +1,11 @@
-// The red fox's coat (CosmosFox): soft wrapped light as fur takes it, strands
-// running along each part (UV: round it, along it), a rim of light at its edge
-// and a little through the thin parts; its colours from COLOR - r white (chin,
-// throat, chest, belly, the tail's tip), g black (the stockings, the ears'
-// backs, the nose); b an eye: amber, a slit pupil (a: how far toward it); the
-// nose (a 0.5) glossy. A flash when hit.
+// The red fox's coat (CosmosFox), physically based: fur in strands along each part (UV: round it, along it) and
+// in clumps where it rests (CUSTOM0 xyz - the detail rides with the bones), each strand banded - a dark root, the
+// coat's colour, a pale tip; deeper red along the back, golden down the flanks (CUSTOM0 w: how far a place faces
+// up); the white (COLOR r: chin, throat, chest, belly, the tail's tip) and the black (g: the stockings, the ears'
+// backs) meeting the red in a ragged line of hairs; a soft rim of light where the fur stands against it. The
+// ears (a 0.75) thin - their insides bare and pink, the light coming through them; the nose (a 0.5) black, wet,
+// pebbled; the eyes (b; a: how far round to the front) - a dark rim, an amber iris with its fibres and a darker
+// edge, a slit pupil, wet. A flash when hit.
 shader_type spatial;
 render_mode diffuse_lambert_wrap, cull_back;
 
@@ -12,40 +14,122 @@ uniform vec4 c2 : source_color = vec4(0.95, 0.92, 0.88, 1.0);
 uniform float flash = 0.0;
 uniform sampler3D noise_tex : filter_linear, repeat_enable;
 
+varying vec3 rest;
+varying float upk;
+
+void vertex() {
+	rest = CUSTOM0.xyz;
+	upk = CUSTOM0.w;
+}
+
+// The normal `nrm` tilted by the relief `h` (`amt` high) - from how h changes across the screen.
+vec3 relief(vec3 nrm, vec3 pos, float h, float amt) {
+	vec3 dpx = dFdx(pos);
+	vec3 dpy = dFdy(pos);
+	vec3 r1 = cross(dpy, nrm);
+	vec3 r2 = cross(nrm, dpx);
+	float det = dot(dpx, r1);
+	vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2) * amt;
+	return normalize(abs(det) * nrm - g);
+}
+
 void fragment() {
 	float white = COLOR.r;
 	float black = COLOR.g;
-	// Fur: fine strands along the part, a coarser clumping, the tips paler.
-	float strand = texture(noise_tex, vec3(UV.x * 16.0, UV.y * 2.5, 0.37)).r;
-	float clump = texture(noise_tex, vec3(UV.x * 3.0, UV.y * 0.6, 0.71)).r;
-	float fur = 0.86 + 0.24 * strand * (0.7 + 0.6 * clump);
-	vec3 orange = c1.rgb * mix(0.8, 1.15, clump);
-	orange = mix(orange, orange * vec3(0.75, 0.7, 0.65), smoothstep(0.6, 0.8, strand) * 0.4);   // (darker guard hairs)
-	vec3 base = mix(orange, c2.rgb, smoothstep(0.2, 0.8, white));
-	base = mix(base, vec3(0.035, 0.03, 0.028), smoothstep(0.2, 0.8, black));
-	base *= fur;
-	float rough = 0.85;
-	float spec = 0.25;
-	// The nose: black, wet.
-	if (black > 0.5 && COLOR.a > 0.4 && COLOR.a < 0.6) {
-		base = vec3(0.02);
-		rough = 0.25;
-		spec = 0.5;
+	float ear = smoothstep(0.7, 0.72, COLOR.a) * (1.0 - smoothstep(0.78, 0.8, COLOR.a)) * (1.0 - step(0.5, COLOR.b));
+	// How fine a detail still reads here (fading what would shimmer far off).
+	float px = length(fwidth(rest));
+	float fine = 1.0 - smoothstep(0.0015, 0.007, px);
+	float mid = 1.0 - smoothstep(0.006, 0.03, px);
+	// The fur: long strands along the part, finer ones between them, clumps and broad tone where it rests.
+	float strand = texture(noise_tex, vec3(UV.x * 19.0, UV.y * 3.1, 0.37)).r;
+	float hair = texture(noise_tex, vec3(UV.x * 53.0, UV.y * 8.5, 0.11)).r;
+	float clump = texture(noise_tex, rest * 3.3 + vec3(0.2, 0.5, 0.1)).r;
+	float tone = texture(noise_tex, rest * 1.1 + vec3(0.7, 0.1, 0.4)).r;
+	float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	float fres = pow(1.0 - ndv, 3.0);
+
+	// The red coat: deeper along the spine, golden low on the flanks; each hair dark at its root, pale at its tip.
+	vec3 red = c1.rgb;
+	vec3 gold = mix(red, vec3(0.93, 0.68, 0.38), 0.34);
+	vec3 deep = red * vec3(0.74, 0.6, 0.52);
+	vec3 coat = mix(gold, red, smoothstep(-0.55, 0.15, upk));
+	coat = mix(coat, deep, smoothstep(0.5, 0.95, upk) * 0.55);
+	coat *= (0.9 + 0.2 * tone) * mix(1.0, 0.84 + 0.32 * clump, mid);
+	coat = mix(coat, coat * 0.6, smoothstep(0.58, 0.8, hair) * 0.4 * fine);            // (the dark guard hairs)
+	coat = mix(coat, coat * 1.22 + 0.025, smoothstep(0.55, 0.85, strand) * 0.3 * fine);  // (the pale tips)
+	// The white: cream, shaded cool between its strands. The black: a brown-black, the hairs catching a little light.
+	vec3 cream = c2.rgb * mix(1.0, 0.86 + 0.16 * strand, fine) * (0.94 + 0.08 * clump);
+	vec3 sable = vec3(0.04, 0.032, 0.028) * (0.75 + 0.6 * strand * fine);
+	// (where they meet the red: a ragged line - the hairs of one lying over the other)
+	float rag = (strand - 0.5) * 0.42 * mid;
+	vec3 base = mix(coat, cream, smoothstep(0.3, 0.7, white + rag));
+	base = mix(base, sable, smoothstep(0.3, 0.7, black + rag * 0.8));
+	float rough = 0.78;
+	float spec = 0.3;
+	float rim = 0.55;
+	float h = strand * 0.55 + hair * 0.45;
+	float amt = 0.0022 * fine;
+	vec3 back = mix(c1.rgb, c2.rgb, white) * 0.1 * (1.0 - black);
+	vec3 emit = vec3(0.0);
+	float coatk = 1.0;
+
+	// The ears: thin - their insides bare, pink-grey behind pale hairs; the sun through them.
+	if (ear > 0.0) {
+		vec3 inside = mix(vec3(0.72, 0.5, 0.45), c2.rgb, 0.45 + 0.4 * smoothstep(0.45, 0.8, strand));
+		base = mix(base, inside, ear * smoothstep(0.25, 0.7, white) * (1.0 - smoothstep(0.3, 0.7, black)));
+		back = mix(back, vec3(0.95, 0.38, 0.24) * 0.55, ear);
+		rim *= 1.0 - 0.4 * ear;
 	}
-	// The eyes: amber, a black vertical slit, glassy.
+	// The nose: black, wet, finely pebbled.
+	if (COLOR.b < 0.5 && COLOR.a > 0.4 && COLOR.a < 0.6) {
+		float peb = texture(noise_tex, rest * 60.0).r;
+		base = mix(vec3(0.016, 0.014, 0.014), vec3(0.2, 0.17, 0.16), white) * (0.8 + 0.4 * peb);
+		h = peb;
+		amt = 0.0008 * fine;
+		rough = 0.2 + 0.1 * peb;
+		spec = 0.6;
+		rim = 0.0;
+		back = vec3(0.0);
+		coatk = 0.0;
+	}
+	// The eyes: a dark rim, the amber iris - its fibres, a darker edge - a slit pupil; wet.
 	if (COLOR.b > 0.5) {
 		float k = COLOR.a;
-		vec3 amber = mix(vec3(0.75, 0.45, 0.08), vec3(0.95, 0.7, 0.2), smoothstep(0.5, 0.95, k));
-		float slit = smoothstep(0.7, 0.8, k) * (1.0 - smoothstep(0.18, 0.32, abs(cos(UV.x * 6.2832))));
-		base = mix(amber * mix(0.4, 1.0, smoothstep(0.3, 0.6, k)), vec3(0.01), slit);
-		rough = 0.05;
-		spec = 0.7;
+		float sn = sin(3.14159 * clamp(k, 0.0, 1.0));
+		float front = smoothstep(0.5, 0.56, k);
+		vec2 q = vec2(cos(UV.x * 6.2832), sin(UV.x * 6.2832)) * sn;
+		float r = length(q);
+		float iris = (1.0 - smoothstep(0.74, 0.82, r)) * front;
+		float fibre = texture(noise_tex, vec3(UV.x * 9.0, 0.3, 0.6)).r;
+		vec3 amber = mix(vec3(0.92, 0.6, 0.13), vec3(0.6, 0.27, 0.035), smoothstep(0.2, 0.78, r)) * (0.78 + 0.44 * fibre);
+		amber *= mix(1.0, 0.45, smoothstep(0.6, 0.8, r));                       // (the iris's darker edge)
+		float pupil = 1.0 - smoothstep(0.85, 1.12, length(q / vec2(0.15, 0.5)));
+		vec3 ec = mix(vec3(0.02, 0.016, 0.014), amber * COLOR.b, iris);
+		ec = mix(ec, vec3(0.004), pupil * front);
+		ec = mix(ec, vec3(1.0), (1.0 - smoothstep(0.05, 0.1, length(q - vec2(0.2, 0.3)))) * front * 0.85);   // (a glint)
+		base = ec;
+		h = 0.0;
+		amt = 0.0;
+		rough = 0.04;
+		spec = 0.85;
+		rim = 0.0;
+		back = vec3(0.0);
+		coatk = 0.0;
 	}
-	float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	float rim = pow(1.0 - ndv, 3.0);
-	ALBEDO = base + mix(c1.rgb, c2.rgb, white) * rim * 0.18 * (1.0 - COLOR.b);
+	if (amt > 0.0) {
+		NORMAL = relief(NORMAL, VERTEX, h, amt);
+	}
+	// Fur against the light: its tips lit - a soft bright edge.
+	ALBEDO = base + base * fres * rim * 0.55 * coatk;
 	ROUGHNESS = rough;
 	SPECULAR = spec;
-	BACKLIGHT = mix(c1.rgb, c2.rgb, white) * 0.12 * (1.0 - black);
-	EMISSION = vec3(1.0, 0.25, 0.15) * flash;
+	RIM = rim * 0.45 * coatk;
+	RIM_TINT = 0.75;
+	BACKLIGHT = back;
+	if (coatk < 0.5) {
+		CLEARCOAT = 0.6;
+		CLEARCOAT_ROUGHNESS = 0.08;
+	}
+	EMISSION = emit + vec3(1.0, 0.25, 0.15) * flash;
 }
