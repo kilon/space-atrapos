@@ -160,16 +160,16 @@
    "change": "Called at phase 4 of `_docking`."
   },
   "func terminal_here": {
-   "hash": "94ebf811c58d",
+   "hash": "02a1fa70d371",
    "role": "Says what the E key would do where you stand: [prompt, id], or [] for nothing.",
-   "how": "Checks in order: your ship's terminals, chests, a trader's passenger seat, cave chests, loot, packages, your builds, the towns' service people and residents, then the hangar's seats, terminals and staff.",
+   "how": "Checks in order: your ship's terminals, dungeon chests, a trader's passenger seat, the sea's prompts (harbourmaster, a sea ship's benches - nothing else aboard one), cave chests, loot, packages, your builds, the towns' service people and residents, then the hangar's seats, terminals and staff.",
    "why": "One function decides the prompt the HUD shows and the action, so they can never disagree; the order is the priority.",
    "change": "Add a new interaction where its priority belongs and give it a unique id prefix; then handle that id in `use_terminal`."
   },
   "func use_terminal": {
-   "hash": "4dfe3bb393fd",
-   "role": "Does what a terminal id from `terminal_here` means: opens a menu, sits, stands, talks, takes loot.",
-   "how": "Matches the id's prefix; service ids (numbers) open the station menu, except when a fine is owed, when only the harbour office (8) and tab 6 remain.",
+   "hash": "2ea9aea864e2",
+   "role": "Does what a terminal id from `terminal_here` means: opens a menu, sits, stands, talks, takes loot, uses the sea's services.",
+   "how": "Matches the id's prefix (`sea:` ids go to CosmosSea.use); service ids (numbers) open the station menu, except when a fine is owed, when only the harbour office (8) and tab 6 remain.",
    "why": "Keeps ids as plain strings so the HUD prompt and the action are tied by data.",
    "change": "New ids need a branch before the final `open_service`. Station tab numbers are the station menu's own."
   },

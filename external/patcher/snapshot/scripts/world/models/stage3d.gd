@@ -382,34 +382,39 @@ static func materials(id: String, mesh: Mesh) -> Array:
 
 ## How a part's surface takes the light, by its material's name (the kit's
 ## names: AUT_Armor, PIR_Leather, KIT_Ink...) and kind: {metal, rough, emit, hidden}.
+## pbr_vc tells the surfaces apart by these two numbers: not metal and smooth (under 0.56) - lacquer, enamel,
+## glass: a clear coat over the colour; not metal and rough - rubber, cloth, leather, bone; metal - polished
+## (under 0.3) or brushed. The first rule a name meets is its look (a gold claw is gold, not horn).
 static func surface_look(nm: String, kind: String) -> Dictionary:
 	var n := nm.to_lower()
 	if kind == "ink" or n.contains("ink"):
 		return {"metal": 0.0, "rough": 1.0, "emit": 0.0, "hidden": true}
 	if kind == "glow" or n.contains("glow") or n.contains("eye"):
 		return {"metal": 0.0, "rough": 0.3, "emit": 3.0, "hidden": false}
-	for k in ["cloth", "cape", "sash"]:
-		if n.contains(k):
-			return {"metal": 0.0, "rough": 0.82, "emit": 0.0, "hidden": false}   # (woven cloth)
-	for k in ["bone", "hide", "wing", "skin", "crest", "claw", "horn"]:
-		if n.contains(k):
-			return {"metal": 0.0, "rough": 0.62, "emit": 0.0, "hidden": false}   # (bone, horn, hide: matte)
-	for k in ["gold", "bronze"]:
-		if n.contains(k):
-			return {"metal": 1.0, "rough": 0.24, "emit": 0.0, "hidden": false}   # (polished gold and bronze)
-	if n.contains("gun"):
-		return {"metal": 0.9, "rough": 0.34, "emit": 0.0, "hidden": false}       # (gunmetal)
-	if n.contains("armor") or n.contains("armour"):
-		return {"metal": 0.0, "rough": 0.36, "emit": 0.0, "hidden": false}   # (lacquered plates: pbr_vc's clear coat over paint)
-	if n.contains("red") or n.contains("navy") or n.contains("blue") or n.contains("orange") or n.contains("body") or n.contains("dark"):
-		return {"metal": 0.0, "rough": 0.3, "emit": 0.0, "hidden": false}    # (enamel paint)
-	if n.contains("grey"):
-		return {"metal": 0.85, "rough": 0.4, "emit": 0.0, "hidden": false}   # (bare alloy)
-	if n.contains("joint") or n.contains("cable"):
-		return {"metal": 0.0, "rough": 0.66, "emit": 0.0, "hidden": false}   # (rubber, braided cable)
-	if n.contains("leather") or n.contains("coat") or n.contains("hat"):
-		return {"metal": 0.0, "rough": 0.75, "emit": 0.0, "hidden": false}    # (leather, cloth)
-	return {"metal": 0.4, "rough": 0.45, "emit": 0.0, "hidden": false}
+	for rule: Array in LOOKS:
+		for k: String in rule[0]:
+			if n.contains(k):
+				return {"metal": rule[1], "rough": rule[2], "emit": 0.0, "hidden": false}
+	return {"metal": 0.0, "rough": 0.34, "emit": 0.0, "hidden": false}   # (a name it doesn't know: plain enamel)
+
+
+## surface_look's rules, in order: [words in a material's name, metal, roughness].
+const LOOKS := [
+	[["visor", "glass", "lens"], 0.0, 0.08],                          # dark glass
+	[["cloth", "cape", "sash", "crest"], 0.0, 0.82],                 # woven cloth, a helmet's horsehair
+	[["gold", "bronze", "trim"], 1.0, 0.24],                         # polished gold and bronze
+	[["blade"], 1.0, 0.2],                                           # a honed blade
+	[["marble"], 0.0, 0.42],                                         # polished stone
+	[["bone", "hide", "wing", "skin", "claw", "horn"], 0.0, 0.62],   # bone, horn, hide: matte
+	[["leather", "coat", "hat", "haft", "quiver"], 0.0, 0.75],       # leather, heavy cloth, a wrapped haft
+	[["boot"], 0.0, 0.6],                                            # a boot's moulded sole and upper
+	[["orange", "body", "line"], 0.0, 0.3],                          # enamel paint (the rifles' bodies, the painted lines)
+	[["gun"], 0.9, 0.34],                                            # gunmetal, brushed
+	[["armor", "armour"], 0.0, 0.34],                                # lacquered plates
+	[["red", "navy", "blue", "dark"], 0.0, 0.3],                     # enamel paint
+	[["grey"], 0.85, 0.4],                                           # bare alloy, brushed
+	[["joint", "cable"], 0.0, 0.66],                                 # rubber, braided cable
+]
 
 
 static func _lin(x: float) -> float:
@@ -433,6 +438,9 @@ func _make(id: String) -> Dictionary:
 	var mats := materials(id, mesh.mesh)
 	for i in mats.size():
 		mesh.set_surface_override_material(i, mats[i])
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		if n != mesh:
+			(n as MeshInstance3D).visible = false   # (a model's layers - "Detail": the 3D game's, merged into the Body by CosmosModels)
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mesh.extra_cull_margin = 4.0           # (posed far from its rest box: a leap, a fall)
 	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL

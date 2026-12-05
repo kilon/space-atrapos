@@ -53,10 +53,10 @@
    "change": "Change what may go in a chest in the filter here; `UI.scale_fonts` keeps menu text sizing consistent."
   },
   "func _row": {
-   "hash": "1460d5646fc4",
+   "hash": "96a70aba1fd2",
    "role": "One item row: icon, name and count, and Store/Take buttons for one and for all.",
-   "how": "Loops over the amounts [1, n] (just one button when n is 1), each with a tooltip saying what moves where.",
-   "why": "Clear wording for single items (\"the X\") vs stacks.",
+   "how": "The icon is the item's baked texture shown at 32 px with linear filtering and mipmaps; loops over the amounts [1, n] (just one button when n is 1), each with a tooltip saying what moves where.",
+   "why": "Item icons are baked large (Items.ICON_BAKE) with mipmaps; without the mipmap filter they'd shimmer when shrunk this small. Clear wording for single items (\"the X\") vs stacks.",
    "change": "Buttons call `move`; keep focus off so keyboard input stays with the game."
   },
   "func move": {

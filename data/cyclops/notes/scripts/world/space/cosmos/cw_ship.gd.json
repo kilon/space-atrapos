@@ -90,9 +90,9 @@
    "change": "Called each frame from cw_frame.gd; keep it cheap."
   },
   "func walker_bumps": {
-   "hash": "f4ec23f7ca61",
-   "role": "Keeps you out of solid things on foot: people, hulls, big creatures, the landed ship's legs, dungeon walls, towns, builds, bridges, deposits, dug ground and cave ceilings, boulders and the sea floor.",
-   "how": "Each test pushes your position out sideways along the ground; the total push is noted as a wall (for climbing). Aboard a ship or a preview deck it does nothing.",
+   "hash": "4cc022c52199",
+   "role": "Keeps you out of solid things on foot: people, hulls, big creatures, the landed ship's legs, dungeon walls, towns, builds, bridges, harbours, deposits, dug ground and cave ceilings, boulders and the sea floor.",
+   "how": "Each test pushes your position out sideways along the ground; the total push is noted as a wall (for climbing). Aboard a ship or a preview deck it does nothing; a harbour's buildings and cargo come from `CosmosSea.push_walker`.",
    "why": "Only the walker moves, so pushes are cheaper than physics bodies for every rock.",
    "change": "The legs list copies MinoanShip.LEGS (its comment still says CosmosShip._build): keep the two in step. Called each step by CosmosWalker."
   },

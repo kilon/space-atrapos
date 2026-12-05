@@ -353,9 +353,9 @@
    "change": "Matching is by icon texture: two tools sharing an icon both hide. Mark a button with the `keep_shown` meta to keep it."
   },
   "func mesh_menu_groups": {
-   "hash": "43972d47fe17",
+   "hash": "12ebe3190dbc",
    "role": "The list of the editor's own tools for the right-click menu, by mode: each row [icon, name, keys, tooltip, action, available now].",
-   "how": "Object mode: T-pose and weapons (a character's - a skeleton there), transforms, duplicate, rename, hide, delete, convert, rig, then Union / Difference / Intersection as Boolean modifiers (the clicked solid worked on, the other selected one the operand) and the mirror axes. Edit mode: select kinds, transforms, mesh operations (plus `mesh_ops.menu_items`), proportional editing and symmetry. Both: view and move-mode items.",
+   "how": "Object mode: T-pose and weapons (a character's - a skeleton there), transforms, duplicate, rename, hide/show (its icon \"eye_off\" or \"visible\" by the solid's state), delete, convert, rig, then Union / Difference / Intersection as Boolean modifiers (the clicked solid worked on, the other selected one the operand) and the mirror axes. Edit mode: select kinds, transforms, mesh operations (plus `mesh_ops.menu_items`), proportional editing and symmetry. Both: view and move-mode items.",
    "why": "One table drives the menu, its categories and `hide_menu_twins`, so a tool is added once.",
    "change": "Add a row here; the 6th field says when it shows. Name it so it starts with a `MENU_CATS` entry, and keep icon names stable (twins are matched by icon)."
   },

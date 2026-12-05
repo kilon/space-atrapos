@@ -211,11 +211,11 @@
    "change": "Drawn once by `reset_icon`; shared."
   },
   "func reset_icon": {
-   "hash": "9c2511729381",
-   "role": "A circular-arrow \"reset\" icon, 24 px.",
-   "how": "Paints an arc and an arrowhead with Icons, once.",
-   "why": "Drawn in code like every icon, so no image file is needed.",
-   "change": "Change the arc and arrow points to restyle it."
+   "hash": "2274f8152f48",
+   "role": "A turning-arrow \"reset\" icon, 24 px, warm white.",
+   "how": "Paints the editors' own turning arrow (EditorIcons._turn: an arc and an arrowhead at its end) a size up through Icons.paint, once, and keeps the texture.",
+   "why": "One arrow shape for every reset/undo-like button in the game and its editors; drawn in code, so no image file is needed.",
+   "change": "The centre, radius, start/end angles, stroke width and head size are _turn's arguments here."
   },
   "func fade_change_scene": {
    "hash": "90bf9176bd2f",

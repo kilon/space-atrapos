@@ -37,13 +37,28 @@ const STATION_LORE := {
 	"Nyx Relay": "A communications relay on the edge of charted space. Couriers come and go at all hours.",
 }
 
+## The sea worlds' harbours and ships (CosmosSea): open to read.
+const SEA := [
+	["harbours", "Harbours and jetties", "On the worlds with a sea, a coastal city builds a [b]harbour[/b] where the shore allows it: a stone quay along the water, two piers running out to deep water with their berths, bollards and steps down to the sea, cranes, warehouses, stacked amphorae and crates, benches for those waiting, a harbourmaster's office and a lighthouse whose flame is lit at night. A village by the sea has a [b]jetty[/b]: one pier, two berths. A paved way runs from the harbour gate up to the town. Harbours show on the planet map and the compass with an anchor. A world with no sea has none, and a shore of cliffs or shallows gets no harbour."],
+	["ships", "Merchantmen, ferries and fishing boats", "Ships sail between the harbours of a world on [b]sea routes[/b] that keep to deep water round the land. A route has two ships: a [b]merchantman[/b] - broad and slow, one great square sail with its empire's emblem, its hold's goods stacked on deck - and a [b]ferry[/b], a galley with a bank of oars on each side and an awning over its passengers' benches. Each harbour also has its [b]fishing boats[/b], which go out to their grounds and come home. They keep a timetable by the galaxy's clock: in port for a while, loading and boarding, then the crossing. At night their lanterns are lit."],
+	["trade", "Sea trade", "The merchantmen carry the goods of the towns, as the caravans do on the roads: in port, a ship loads what its town has plenty of and the other town lacks, and unloads it at the other end. Dockers carry the jars aboard and the cranes swing over the berths while she loads. Nothing is made or lost at sea: what leaves one town's stores arrives in the other's."],
+	["passage", "Passage", "Talk to a [b]harbourmaster[/b] to hear which ships sail from there, where to and when, and buy a [b]passage[/b] in drachmas (a ferry costs more than a merchantman; a longer crossing costs more). Walk up the gangway while she is moored - without a passage the crew turns you back. Walk her deck during the voyage, or sit on a bench to rest and let the hours pass more quickly. Walk down the gangway at the harbour you are bound for. Fall overboard and you swim: the ship won't wait. Your own ship stays where you left it."],
+]
 const CELESTIAL := [
-	["Dikte (gas giant)", Color(0.95, 0.7, 0.45), "[b]Landable.[/b] A banded world of hydrogen and ammonia storms, far larger than any rocky planet. It has no solid surface: you land on the refinery platforms hovering in its upper clouds, metal decks linked by bridges, with the gas works' tanks, stacks and cranes - and nothing but cloud beyond the railings. Named after Mount Dikte, whose cave hid the infant Zeus from his father, the Titan Kronos - Saturn to the Romans; and like Saturn it wears bright rings.", "kronos"],
+	["Dikte (gas giant)", Color(0.95, 0.7, 0.45), "[b]Not landable - dive into it.[/b] A banded world of hydrogen and ammonia storms, far larger than any rocky planet. It has no solid surface: under its cloud tops lies a clear layer of towering clouds over a cloud sea, where floating refinery bases hang - platform cities on gasbags and lifters, docked at like stations - and pods of glowing sky whales swim. Deeper, the pressure crushes any hull. Named after Mount Dikte, whose cave hid the infant Zeus from his father, the Titan Kronos - Saturn to the Romans; and like Saturn it wears bright rings.", "kronos"],
 	["Amnissos (ocean world)", Color(0.25, 0.55, 0.45), "[b]Landable.[/b] Shallow seas, beaches, grassland and forest. Home to the amphibious Tritonids and a Minoan palace by the sea. Named after Amnissos, the harbour town of Knossos, where the Minoan fleets put out to sea.", "thalassa"],
 	["Kamares (moon)", Color(0.6, 0.6, 0.62), "[b]Landable.[/b] Amnissos's small grey moon: regolith, rock and craters. Pale, three-eyed Selenites live around a Minoan peak palace. Named after the Kamares cave, a Minoan sanctuary high on Mount Ida.", "selene"],
 	["Ida (ice world)", Color(0.85, 0.92, 1.0), "[b]Landable.[/b] Snowfields and blue ice cut by deep crevasses, with crystal spires and a Minoan palace in the ice. Named after Mount Ida, the highest peak of Crete, snow-capped half the year.", "krystallos"],
 	["Akrotiri (volcanic world)", Color(0.95, 0.4, 0.1), "[b]Landable.[/b] The innermost planet, Venus-like: a scorched world of basalt and ash plains and yellow sulphur flats under a thick orange haze, crossed by rivers and lakes of glowing magma, with fumaroles, obsidian spires and the soot-blackened ruins of an older age. Named after Akrotiri, the Minoan town on Thera buried by the great eruption.", "akrotiri"],
+	["Caves", Color(0.55, 0.5, 0.42), "Under the hills of every rocky world run cave systems: passages that wind, branch and rejoin over several levels, chambers, and great caverns a hundred metres across where the ceiling is lost in the dark. Water seeping through limestone leaves dripstone - stalactites hanging from the roofs, stalagmites rising under them, columns where the two meet, curtains of it under sloping roofs - a few millimetres a century. On the ice worlds the caves are ice, blue and clear; on the volcanic worlds they are lava tubes, the hollows left when a flow's crust set and the lava ran on out of it; where the rock holds crystal, it glows. The Minoans held caves sacred: Kamares, Psychro, Eileithyia's at Amnissos - places of birth, offerings and the dead."],
 	["Nebulae", Color(0.6, 0.3, 0.8), "Vast clouds of glowing gas lit by distant stars. Beautiful, harmless, and far behind the battlefield."],
+]
+
+## The sky whales (GasGiants.SPECIES, in order): [name, colour, text].
+const SKY_WHALES := [
+	["Cloud leviathan", Color(0.25, 0.95, 1.0), "The greatest of the sky whales, 240 to 400 m long: a long dark body with long swept wings, a row of fins along its back and eight tentacles trailing from its belly. Rows of cyan lights run along its flanks, and pulses of light run down its tentacles - brighter in the dark of the deep or the giant's night. Its pods are small, two or three, led by a bull. Peaceful; fired on, the pod scatters and dives, but the bull turns and rams."],
+	["Lantern whale", Color(1.0, 0.72, 0.25), "A stout sky whale, 140 to 240 m long, with a tall sail on its back and five tentacles, each ending in a glowing lantern that swings as it swims. Big amber lamps glow along its flanks. It swims in pods of up to five, singing to one another through the clouds."],
+	["Veil drifter", Color(0.8, 0.35, 1.0), "The smallest sky whale, 100 to 170 m: flat and wide as a ray, its broad wings rippling, a veil of a dozen thin tentacles trailing behind it. Violet and teal stripes of light ripple along its body. Shy - it flees at the first shot."],
 ]
 
 
@@ -112,12 +127,33 @@ static func categories(tree: SceneTree) -> Array:
 			lore.append({"id": "lore:" + str(id), "title": "? ? ?", "kind": "lore", "unlocked": false,
 				"text": "[i]Locked.[/i] Continue the main quest, [b]The Thread of Ariadne[/b], to unlock this entry about ancient Greece."})
 	cats.append({"title": "Lore: Ancient Greece", "hint": "", "entries": lore})
+	var sea := []
+	for e: Array in SEA:
+		sea.append({"id": "sea:" + str(e[0]), "title": e[1], "kind": "lore", "unlocked": true, "text": e[2]})
+	cats.append({"title": "The Sea", "hint": "", "entries": sea})
 	var space := []
 	for c in CELESTIAL:
 		var key := ("planet:" + str(c[3])) if c.size() > 3 else "nebula"
 		_add(space, _gated(tree, key, {"title": c[0], "kind": "planet", "color": c[1], "text": c[2], "planet": c[3] if c.size() > 3 else ""}))
 	cats.append({"title": "Celestial Bodies", "hint": HINTS["planet"], "entries": space})
+	var storms := []
+	for w in WEATHER:
+		_add(storms, _gated(tree, "weather:" + str(w[0]), {"title": w[1], "kind": "weather", "state": w[2], "text": w[3]}))
+	cats.append({"title": "Great Storms", "hint": "None met yet: they come to the worlds now and then - a twister under a storm, a cyclone over a sea, a solar storm on a world without air.", "entries": storms})
+	var whales := []
+	for i in SKY_WHALES.size():
+		var w: Array = SKY_WHALES[i]
+		_add(whales, _gated(tree, "creature:sky_whale:%d" % i, {"title": w[0], "kind": "lore", "color": w[1], "text": w[2]}))
+	cats.append({"title": "Life of the Gas Giants", "hint": "None met yet: dive into a gas giant's clouds and find a pod.", "entries": whales})
 	return cats
+
+
+## The great storms (Discovery "weather:<id>" - CosmosStorms marks them): [id, title, icon (StormIcons' state), text].
+const WEATHER := [
+	["twister", "Twisters", "twister", "A funnel of wind reaching down from the base of a storm cloud to the ground, turning fast, carrying dust and debris round its foot. Born under the strongest storm cells, each lives a few minutes, wandering along its path, then ropes out and dies. On a sea world over water it's a waterspout; on the volcanic worlds a fire whirl, on the ice worlds a snow devil, on the dry worlds a dust devil.\n\n[b]Danger[/b]: near it the wind pulls you in and round; inside it lifts you, spins you, hurts you and throws you out. Ships flying low are dragged and battered too. Its rain-free base and its roar give it away - keep clear."],
+	["cyclone", "Cyclones", "cyclone", "A great storm a third of a world across: rain bands spiralling in to a wall of cloud round a calm, clear eye, plain to see from orbit. It forms in the low latitudes, drifts west and towards the pole as it turns, deepens and dies over an hour or so.\n\n[b]On the ground[/b]: the wind rises towards the eyewall (up to about 140 km/h), the rain driven flat and torrential, lightning in the bands; then the eerie calm of the eye - and the far wall after it. The wind pushes you on foot and buffets a ship flying low."],
+	["solar", "Solar storms", "solar storm", "Now and then a star flares and a storm of charged particles sweeps its system: a warning first (the flare seen, about a minute before it arrives), the storm for a couple of minutes, then its fading. Air stops it; on a world without air it reaches the ground on the sunlit side - the horizon glows, the stream of particles streaks past, the radioactivity climbs hundreds of times.\n\n[b]Danger[/b]: in the open it burns you over time, your shield first. Shelter aboard your ship, indoors, in a cave or under the ground, or go round to the night side. Radiation shielding (a Lead Lining) burns you less. Flying in it, or in open space near the star, your ship's shields take it, slowly."],
+]
 
 
 ## Known: the entry (with its discovery key as its id); else {} (it isn't listed).
@@ -185,6 +221,8 @@ class Preview extends Control:
 				draw_circle(c, rad * 0.3, NeonTheme.TEXT_DIM)
 				draw_arc(c, rad * 0.22, 0, TAU, 32, col, 3.0, true)
 				draw_circle(c, rad * 0.08, col)
+			"weather":
+				StormIcons.draw(self, c, size.x * 0.6, str(entry.get("state", "")))
 			"lore":
 				var gold := Color(1.0, 0.82, 0.38)
 				draw_arc(c, size.x * 0.4, 0, TAU, 64, Color(gold, 0.35), 2.0, true)

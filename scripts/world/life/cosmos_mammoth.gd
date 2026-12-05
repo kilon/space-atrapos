@@ -507,7 +507,6 @@ static func ray_hit(o: Vector3, dir: Vector3, limit: float, size: float) -> floa
 
 ## The mesh's vertices with their bones and weights, and each one's rest place (CUSTOM0: the skin's detail).
 class MamPart extends CosmosFox.FoxPart:
-	var rest := PackedFloat32Array()
 	var seams := PackedInt32Array()   # (pairs: a ring's first and last vertex - one normal)
 
 	func arrays() -> Array:
@@ -697,7 +696,7 @@ class Builder:
 		var pts := []
 		var rad := []
 		var sk := []
-		var ra := absf(axis.dot(r))
+		var ra := axis.abs().dot(r)   # (its reach along the axis - the same either side)
 		var other := Vector2(r.x, r.y) if absf(axis.z) > 0.5 else (Vector2(r.z, r.y) if absf(axis.x) > 0.5 else Vector2(r.x, r.z))
 		for i in rings + 1:
 			var th := PI * i / rings
@@ -1255,7 +1254,7 @@ class Builder:
 			for p: Vector2 in gp:
 				grings.append([top + Vector3(0, p.y, 0), Vector3(p.x, 0, 0), Vector3(0, 0, p.x), Vector3(0, 0, p.x), 2.0, Vector3(bone, bone, 0)])
 			var gcol := func(i: int, _d: Vector3, _q: Vector3, _f: float) -> Color:
-				return Color(minf(0.2 * bloom, 0.25), 1.0 if i <= 2 else 0.5, 0.0, 0.0)
+				return Color(minf(0.2 * bloom, 0.25), 1.0 if i <= 2 else 0.5, 0.0, 0.8 if i <= 2 else 0.0)   # (a: a small cap - its warts fine)
 			sweep(grings, gcol, pn("sprout_sides", 10), false, false)
 			growths += 1
 

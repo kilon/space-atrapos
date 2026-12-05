@@ -25,6 +25,7 @@ func _ready() -> void:
 	var count := Inventory.TOOLBAR_SLOTS
 	custom_minimum_size = Vector2(count * SLOT + (count - 1) * GAP, SLOT)
 	mouse_exited.connect(func(): _hover = -1)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS   # (the items' pictures are bigger than a slot: brought down smoothly, as ItemSlot's)
 
 
 var _shown := ""
@@ -246,7 +247,7 @@ func _draw() -> void:
 
 		# Lock for equipment not bought yet.
 		if not owned:
-			_draw_lock(r.position + Vector2(r.size.x - 16, 16))
+			HudIcons.lock(self, r.position + Vector2(r.size.x - 16, 16), NeonTheme.TEXT)
 
 	# The hovered slot's name above it.
 	if _hover >= 0:
@@ -299,12 +300,6 @@ func _text(font: Font, r: Rect2, text: String, align: HorizontalAlignment, y: fl
 	var pos := Vector2(r.position.x + 6, r.position.y + y)
 	draw_string_outline(font, pos, text, align, r.size.x - 12, _hud_size(size), 4, Color(0, 0, 0, 0.9))
 	draw_string(font, pos, text, align, r.size.x - 12, _hud_size(size), col)
-
-
-func _draw_lock(c: Vector2) -> void:
-	draw_arc(c + Vector2(0, -3), 5.0, PI, TAU, 12, NeonTheme.TEXT, 2.0, true)
-	draw_rect(Rect2(c + Vector2(-7, -3), Vector2(14, 10)), NeonTheme.TEXT)
-	draw_circle(c + Vector2(0, 2), 1.8, Color(0.2, 0.2, 0.25))
 
 
 ## HUD text size, capped at 160% so numbers stay inside the 76 px slots.

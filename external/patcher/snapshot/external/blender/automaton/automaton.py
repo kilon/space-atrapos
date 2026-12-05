@@ -646,6 +646,214 @@ def holster():
         tube("HolsterLidHinge", G @ Vector((hx, y0, hz)), G @ Vector((hx, y1, hz)), 0.007, mat="grey", seg=8)
 
 
+# ---------------------------------------------------------------- the detail layer
+# What makes the automaton read as a machine built of parts, laid over the frame above (kit.layer("Detail"): parts
+# of their own - "HeadDetail", "TorsoDetail", "ArmDetail.L/.R", "LegDetail.L/.R" - so the frame's parts keep their
+# names and shapes, and a part of yours that replaces one still wears this): a second layer of armour plates with
+# bevelled edges and gaps between them (kit.shell: hugging the lofts), ribbed rubber gaiters at the joints, bolts,
+# grilles, actuators, hoses, the jet nozzles of the boots and the back. The automaton's alone: the other skins on
+# this frame don't call it.
+
+def _ring(name, lf, t, grow=0.006, half=0.009, mat="joint", seg=20):
+    """A rib round the loft `lf` at t: a band swelling `grow` out of it."""
+    p1, p2 = lf[0], lf[1]
+    c = p1 + (p2 - p1) * t
+    a = (kit.surf(lf, t, kit.way(90))[0] - c).length
+    b = (kit.surf(lf, t, kit.way(0))[0] - c).length
+    ax = (p2 - p1).normalized()
+    loft(name, c - ax * half, c + ax * half, [(0, a - 0.002, b - 0.002, 3), (0.5, a + grow, b + grow, 3), (1, a - 0.002, b - 0.002, 3)],
+         mat=mat, seg=seg, outline=0.0)
+
+
+def _nozzle(name, a, b, r):
+    """A jet's nozzle from a (in the part) to b (its mouth): a flared alloy bell, dark inside, a lit throat."""
+    a, b = Vector(a), Vector(b)
+    d = (b - a).normalized()
+    tube(name, a, b, r * 0.78, r, mat="grey", seg=12, outline=0.0)
+    tube(name + "Lip", b - d * 0.006, b + d * 0.002, r * 1.08, r * 1.08, mat="gun", seg=12, outline=0.0)
+    tube(name + "In", b - d * 0.012, b + d * 0.003, r * 0.8, mat="joint", seg=10, outline=0.0)
+    tube(name + "Glow", b - d * 0.004, b + d * 0.004, r * 0.42, mat="glow", seg=8, outline=0.0)
+
+
+def _disc_bolts(name, c, axis, r, n, size=0.005, start=0.0):
+    """n bolts in a circle of radius r round c, on a face looking along `axis`."""
+    ax = Vector(axis).normalized()
+    u = ax.orthogonal().normalized()
+    v = ax.cross(u)
+    for k in range(n):
+        a = start + math.tau * k / n
+        kit.bolt(name, Vector(c) + (u * math.cos(a) + v * math.sin(a)) * r, ax, size, 0.004)
+
+
+def leg_detail(sx, sf):
+    hx = kit.HIP_X * sx
+    # ---- thigh: plates behind and inside, a gaiter over the knee, the hip's bolts
+    bone("thigh" + sf)
+    th = kit.lofted("ThighArmor", sx)
+    kit.shell("ThighRearPlate", th, 0.10, 0.45, 125, 235, sx, nu=7, nv=4, cut=0.16)
+    kit.shell("ThighRearPlate", th, 0.59, 0.82, 130, 230, sx, nu=7, nv=3, cut=0.2, mat="armor2")
+    kit.shell("ThighInnerPlate", th, 0.2, 0.76, -62, -122, sx, nu=5, nv=5, cut=0.14)
+    kit.bolts("ThighBolt", th, [(0.15, 140), (0.15, 220), (0.4, 140), (0.4, 220), (0.27, -92), (0.69, -92)], sx, lift=0.008)
+    for dz in (0.096, -0.082):
+        kit.bolt("ThighPlateBolt", Vector((hx + 0.022 * sx, -0.092, 0.80 + dz)) + Vector((0.12 * sx, -1, 0.05)).normalized() * 0.01,
+                 (0.12 * sx, -1, 0.05), 0.005)
+    kit.bellows("KneeGaiter", (hx, 0.0, KNEE_Z + 0.062), (hx, 0.0, KNEE_Z + 0.028), 0.05, 0.054, ribs=2, depth=0.006)
+    _disc_bolts("HipBolt", (hx + 0.112 * sx, 0.0, kit.HIP_Z - 0.035), (sx, 0, 0), 0.037, 6)
+    # ---- shin: the greave's second layer round the sides and the calf, struts down to the ankle, the knee's bolts
+    bone("shin" + sf)
+    gr = kit.lofted("Greave", sx)
+    kit.shell("GreaveOuterPlate", gr, 0.07, 0.60, 96, 150, sx, nu=5, nv=5, cut=0.14)
+    kit.shell("GreaveInnerPlate", gr, 0.07, 0.60, -42, -94, sx, nu=5, nv=5, cut=0.14)
+    kit.shell("GreaveCalfPlate", gr, 0.07, 0.60, -104, -152, sx, nu=5, nv=5, cut=0.14)
+    kit.shell("GreaveBand", gr, 0.77, 0.87, 100, 260, sx, nu=10, nv=3, mat="armor2", thick=0.005)
+    kit.bolts("GreaveBolt", gr, [(0.13, 123), (0.54, 123), (0.13, -68), (0.54, -68), (0.13, -128), (0.54, -128)], sx, lift=0.008)
+    for c in (112, -116):
+        a, n = kit.surf(gr, 0.63, kit.way(c, sx))
+        b, n2 = kit.surf(gr, 0.9, kit.way(c, sx))
+        kit.piston("AnkleStrut", a + n * 0.016, b + n2 * 0.02, 0.009, across=kit.way(c + 90, sx))
+    _disc_bolts("KneeBolts", (hx + 0.064 * sx, 0, KNEE_Z), (sx, 0, 0), 0.017, 5, 0.004)
+    _disc_bolts("KneeBolts", (hx - 0.064 * sx, 0, KNEE_Z), (-sx, 0, 0), 0.017, 5, 0.004)
+    plate("KneePlate", [(-0.03, 0.03), (0.03, 0.03), (0.022, -0.016), (-0.022, -0.016)], (hx, -0.088, KNEE_Z + 0.034), (0, -1, 0.14),
+          thick=0.012, mat="armor2", outline=0.0, bevel=0.003)
+    for dz in (0.088, -0.094):
+        kit.bolt("ShinBolt", (hx, -0.092, 0.345 + dz), (0, -1, 0.06), 0.005)
+    cuff = kit.lofted("AnkleCuff", sx)
+    kit.bolts("CuffBolt", cuff, [(0.5, c) for c in (40, 90, 140, -40, -90, -140)], sx, r=0.005)
+    # ---- foot: the jet's nozzle in the heel, a grille inside the boot, a bumper round the toe
+    bone("foot" + sf)
+    _nozzle("HeelJet", (hx, 0.085, 0.078), (hx, 0.128, 0.058), 0.026)
+    kit.vent("BootVent", (hx - 0.053 * sx, -0.06, 0.082), (-sx, 0, 0.1), (0, 0, 1), 0.07, 0.032, slats=3)
+    box("ToeBumper", (0.094, 0.014, 0.024), (hx, -0.232, 0.05), mat="grey", bevel=0.004, outline=0.0)
+    box("HeelGuard", (0.112, 0.02, 0.03), (hx, 0.088, 0.128), mat="armor2", bevel=0.005, outline=0.0, r=rot(-14))
+    for dx in (-0.03, 0.03):
+        kit.bolt("BootBolt", (hx + dx, -0.079, AZ + 0.066), (0, -1, 0.25), 0.005)
+
+
+def body_detail():
+    # ---- pelvis: the belt in segments
+    bone("pelvis")
+    belt = kit.lofted("Belt")
+    for sx in (1.0, -1.0):
+        kit.shell("BeltPlate", belt, 0.08, 0.92, 26, 60, sx, nu=4, nv=3, thick=0.005, bevel=0.002)
+        kit.shell("BeltPlate", belt, 0.08, 0.92, 120, 154, sx, nu=4, nv=3, thick=0.005, bevel=0.002)
+        kit.bolts("BeltBolt", belt, [(0.5, 34), (0.5, 52), (0.5, 128), (0.5, 146)], sx, r=0.0045, lift=0.007)
+        kit.bolt("TassetBolt", (0.092 * sx, -0.113, 1.04), (0, -1, 0.14), 0.005)
+    kit.shell("BeltBack", belt, 0.04, 0.96, 164, 196, 1.0, nu=4, nv=3, thick=0.008, bevel=0.003, mat="grey")
+    box("BeltCell", (0.05, 0.016, 0.03), (0, 0.126, 1.077), mat="joint", bevel=0.003, outline=0.0)
+    box("BeltCellLight", (0.03, 0.006, 0.006), (0, 0.135, 1.077), mat="glow", bevel=0.0, outline=0.0)
+    # ---- spine: the waist's ribs, grilles in the flanks, hoses down the back
+    bone("spine")
+    waist = kit.lofted("Waist")
+    for t in (0.14, 0.27, 0.40, 0.66, 0.79):
+        _ring("WaistRib", waist, t, grow=0.005)
+    for sx in (1.0, -1.0):
+        kit.vent("FlankVent", (0.131 * sx, 0.0, 1.19), (sx, 0, 0), (0, 0, 1), 0.07, 0.06, slats=4)
+        cable("AbHose", [(0.082 * sx, -0.066, 1.285), (0.1 * sx, -0.062, 1.2), (0.094 * sx, -0.072, 1.1)], 0.009, mat="grey", seg=6, steps=3)
+        cable("SpineHose", [(0.1 * sx, 0.06, 1.292), (0.108 * sx, 0.07, 1.2), (0.1 * sx, 0.066, 1.09)], 0.011, mat="grey", seg=6, steps=3)
+    # ---- chest: plates over the breast and the blades, the neck's ring, the back's jets and their hoses
+    bone("chest")
+    for sx in (1.0, -1.0):
+        pec = kit.lofted("Pec", sx)
+        kit.shell("PecPlate", pec, 0.07, 0.36, -34, 52, sx, nu=7, nv=4, cut=0.16)
+        kit.bolts("PecBolt", pec, [(0.14, -22), (0.14, 40), (0.3, 40)], sx, r=0.005, lift=0.008)
+        kit.shell("PecShoulder", pec, 0.86, 0.985, -30, 50, sx, nu=6, nv=3, mat="armor2", thick=0.005)
+        bl = kit.lofted("Blade", sx)
+        kit.shell("BladePlate", bl, 0.34, 0.9, 138, 204, sx, nu=6, nv=5, cut=0.15)
+        kit.bolts("BladeBolt", bl, [(0.42, 148), (0.82, 148), (0.42, 194), (0.82, 194)], sx, r=0.005, lift=0.008)
+        p, n = kit.surf(bl, 0.17, kit.way(176, sx))
+        kit.vent("BladeVent", p + n * 0.001, n, (0, 0, 1), 0.075, 0.04, slats=3)
+        _nozzle("BackJet", (0.07 * sx, 0.085, 1.332), (0.078 * sx, 0.128, 1.282), 0.027)
+        cable("NeckHose", [(0.046 * sx, 0.118, 1.34), (0.045 * sx, 0.128, 1.45), (0.047 * sx, 0.112, 1.56), (0.05 * sx, 0.07, 1.6)], 0.009,
+              mat="grey", seg=6, steps=3)
+        for z in (1.375, 1.445):
+            kit.bolt("SideBolt", (0.207 * sx, 0.05, z), (sx, 0, 0), 0.005)
+            kit.bolt("SideBolt", (0.207 * sx, -0.05, z), (sx, 0, 0), 0.005)
+    loft("CollarRing", (0, 0.01, 1.604), (0, 0.01, 1.622), [(0, 0.064, 0.07, 2.4), (1, 0.06, 0.066, 2.4)], mat="grey", seg=20, outline=0.0)
+    _disc_bolts("ChestBolt", (0, -0.147, 1.40), (0, -1, 0), 0.0365, 8, 0.0035, start=0.39)
+
+
+def head_detail():
+    """Laid where any helmet on this head has the same shape: the dome's top, sides and back, the nape, the neck."""
+    bone("head")
+    dome = kit.lofted("Dome")
+    for sx in (1.0, -1.0):
+        kit.shell("TemplePlate", dome, 0.37, 0.7, 52, 128, sx, nu=6, nv=3, cut=0.18, thick=0.004, bevel=0.002)
+        box("JawCan", (0.022, 0.034, 0.022), (0.043 * sx, -0.058, 1.668), mat="grey", bevel=0.005, outline=0.0, r=rot(24, 0, -14 * sx))
+    kit.shell("OcciputPlate", dome, 0.08, 0.6, 152, 208, 1.0, nu=6, nv=4, cut=0.16, thick=0.004, bevel=0.002)
+    # the crest: a low fin from above the brow, over the top, down the back
+    pts = [kit.surf(dome, t, kit.way(c))[0] for (t, c) in ((0.8, 0), (0.93, 0))]
+    pts.append(dome[1] + Vector((0, 0, 0.002)))
+    pts += [kit.surf(dome, t, kit.way(180))[0] for t in (0.93, 0.8, 0.66)]
+    cable("Crest", pts, 0.0065, 0.005, mat="armor2", seg=6, steps=3, flat=1.5)
+    kit.bellows("NeckGaiter", (0, 0.011, 1.616), (0, 0.008, 1.652), 0.05, 0.05, ribs=2, depth=0.005)
+    nape = kit.lofted("Nape")
+    p, n = kit.surf(nape, 0.5, kit.way(180))
+    kit.vent("NapeVent", p + n * 0.001, n, (0, 0, 1), 0.05, 0.032, slats=3)
+    # the aerial on its right ear
+    tube("Aerial", (-0.106, 0.036, 1.79), (-0.116, 0.07, 1.893), 0.0042, 0.003, mat="grey", seg=6, outline=0.0)
+    tube("AerialBase", (-0.103, 0.033, 1.782), (-0.108, 0.04, 1.806), 0.008, 0.007, mat="gun", seg=8, outline=0.0)
+    ball("AerialTip", (-0.1165, 0.0715, 1.897), 0.0055, "glow", seg=8, outline=0.0)
+
+
+def arm_detail(sx, sf):
+    S = kit.SHOULDER
+    x = S.x * sx
+    ez = S.z - kit.UPPER
+    wz = ez - kit.FORE
+    # ---- pauldron: plates before and behind the mark, the rim's bolts
+    bone("pauldron" + sf)
+    pd = kit.lofted("Pauldron", sx)
+    kit.shell("PauldronFrontPlate", pd, 0.32, 0.86, -14, 42, sx, nu=5, nv=5, cut=0.15)
+    kit.shell("PauldronBackPlate", pd, 0.32, 0.86, 138, 194, sx, nu=5, nv=5, cut=0.15)
+    rim = kit.lofted("PauldronRim", sx)
+    kit.bolts("PauldronBolt", rim, [(0.5, c) for c in (0, 45, 135, 180)], sx, r=0.005)
+    # ---- upper arm: plates front and back, a gaiter over the elbow
+    bone("upper" + sf)
+    ua = kit.lofted("UpperArmor", sx)
+    kit.shell("BicepPlate", ua, 0.2, 0.9, -38, 38, sx, nu=5, nv=4, cut=0.16, thick=0.005)
+    kit.shell("TricepPlate", ua, 0.2, 0.9, 142, 218, sx, nu=5, nv=4, cut=0.16, thick=0.005)
+    kit.bellows("ElbowGaiter", (x, 0, ez + 0.064), (x, 0, ez + 0.034), 0.041, 0.045, ribs=2, depth=0.005)
+    # ---- forearm: the vambrace's back plate, the elbow's guard, a panel inside the wrist, the cuff's bolts
+    bone("fore" + sf)
+    fa = kit.lofted("Gauntlet", sx)
+    kit.shell("VambracePlate", fa, 0.1, 0.74, 122, 238, sx, nu=7, nv=5, cut=0.14)
+    kit.bolts("VambraceBolt", fa, [(0.18, 140), (0.18, 220), (0.66, 140), (0.66, 220)], sx, r=0.005, lift=0.008)
+    box("ElbowGuard", (0.056, 0.022, 0.07), (x, 0.054, ez - 0.006), bevel=0.008, outline=0.0, taper=((0.7, 1.0), (0.8, 1.0)))
+    p, n = kit.surf(fa, 0.5, kit.way(-38, sx))
+    plate("WristPanel", [(-0.016, -0.03), (0.016, -0.03), (0.016, 0.03), (-0.016, 0.03)], p + n * 0.001, n, thick=0.008, mat="visor",
+          outline=0.0, bevel=0.002)
+    for k in range(3):
+        plate("WristPanelLight", [(-0.008, -0.004), (0.008, -0.004), (0.008, 0.004), (-0.008, 0.004)],
+              p + n * 0.005 + Vector((0, 0, 0.016 - k * 0.016)), n, thick=0.003, mat="glow" if k else "glow_y", outline=0.0)
+    cuff = kit.lofted("Cuff", sx)
+    kit.bolts("WristBolt", cuff, [(0.5, c) for c in (45, 135, -45, -135)], sx, r=0.0045)
+    # ---- hand: a plate on its back, the knuckles' pin, the wrist's gaiter
+    bone("hand" + sf)
+    kit.bellows("WristGaiter", (x, 0, wz + 0.016), (x, 0, wz - 0.008), 0.0365, 0.0365, ribs=2, depth=0.004, seg=10)
+    plate("HandPlate", [(-0.03, 0.02), (0.03, 0.02), (0.024, -0.02), (-0.024, -0.02)], (x + 0.034 * sx, -0.004, wz - 0.026), (sx, 0, 0),
+          thick=0.007, mat="armor2", outline=0.0, bevel=0.002)
+    plate("HandLight", [(-0.008, 0.004), (0.008, 0.004), (0.008, -0.004), (-0.008, -0.004)], (x + 0.038 * sx, -0.004, wz - 0.022), (sx, 0, 0),
+          thick=0.003, mat="glow", outline=0.0)
+    tube("KnucklePin", (x + 0.004 * sx, -0.047, wz - 0.059), (x + 0.004 * sx, 0.04, wz - 0.059), 0.0095, mat="gun", seg=8, outline=0.0)
+    # ---- fingers: two plates down the back of each
+    bone("fingers" + sf)
+    for k in range(4):
+        y = -0.036 + k * 0.0212
+        ln = 0.056 - 0.006 * abs(k - 1.2)
+        for (dz, h) in ((-0.014, 0.02), (0.012, 0.022)):
+            box("FingerPlate", (0.006, 0.0155, h * ln / 0.056), (x + 0.0175 * sx, y, wz - 0.084 - dz * ln / 0.056), mat="armor", bevel=0.0,
+                outline=0.0)
+
+
+def detail():
+    kit.layer("Detail")
+    mirror(leg_detail)
+    body_detail()
+    head_detail()
+    mirror(arm_detail)
+    kit.layer("")
+
+
 def build():
     materials()
     mirror(legs)
@@ -654,6 +862,7 @@ def build():
     mirror(arms)
     rifle()
     holster()
+    detail()
 
 
 # Where the hands hold the rifle (the gun bone's axes: x side, y muzzle, z top), for the wrists.

@@ -136,7 +136,7 @@ func _ready() -> void:
 	_plan_btn = EditorIcons.dress(UI.button("Town plan", func(): open_plan(_view.selected_key), 15), "buildings", EditorIcons.tip("Town plan", "click  ·  zoom in",
 		"The town from above: its buildings, its square and landing field, and its people's places named - the palace, the shrine, the storehouse, the ore buyer, the courier's office, the local pilot."))
 	_plan_btn.size_flags_horizontal = SIZE_EXPAND_FILL
-	_look = EditorIcons.dress(UI.button("", func(): _view.look_at_selected(), 15), "eye", EditorIcons.tip("Look at it", "double click", "Turns the globe to it."))
+	_look = EditorIcons.dress(UI.button("", func(): _view.look_at_selected(), 15), "visible", EditorIcons.tip("Look at it", "double click", "Turns the globe to it."))
 	for b in [_plan_btn, _look]:
 		b.focus_mode = FOCUS_NONE
 		btns.add_child(b)
@@ -489,6 +489,14 @@ func gather() -> Dictionary:
 		var city := str(s["kind"]) == "city"
 		out["town:%d" % i] = {"kind": "town", "name": ("Palace of %s" if city else "%s") % str(s["name"]), "town": str(s["name"]), "dir": d,
 			"pos": on_globe(sh, d, 0.15), "ground": on_globe(sh, d), "r": 14.0, "site": s, "city": city, "visited": visited, "color": TOWN_COL}
+	if sh.sea == 1 and not towns.is_empty():   # (its harbours: SeaPorts - seen as its towns are)
+		var ports: Variant = SeaPorts.cached(_t["rec"], towns)
+		for i in (ports as Array).size() if ports != null else 0:
+			var p: Dictionary = ports[i]
+			var d: Vector3 = p["dir"]
+			if fog.explored(d) or Galaxy.town_visited(pid, str(towns[int(p["town"])]["name"])):
+				out["port:%d" % i] = {"kind": "port", "name": str(p["name"]), "dir": d, "pos": on_globe(sh, d, 0.15), "r": 10.0,
+					"color": TOWN_COL, "site": p}
 	var c := cosmos()
 	var node: Node = _t["node"]
 	if c and node and not gas:
@@ -563,6 +571,8 @@ func _kind_name(o: Dictionary) -> String:
 			return "Dungeon"
 		"camp":
 			return "Pirate camp"
+		"port":
+			return "Harbour" if str(o["site"].get("kind", "")) == "harbour" else "Jetty"
 	return ""
 
 
@@ -614,6 +624,9 @@ func describe(o: Dictionary) -> String:
 			lines.append("A dungeon: a stone gateway down.")
 		"camp":
 			lines.append("Sea Peoples' raiders camp here.")
+		"port":
+			lines.append(("A harbour: two piers, ships for the other harbours across the sea - passage from its harbourmaster." if str(o["site"].get("kind", "")) == "harbour"
+				else "A jetty: a pier, a ship or fishing boats - passage from its harbourmaster."))
 		"ship":
 			lines.append("Altitude %d m" % roundi(maxf(float(o.get("alt", 0.0)), 0.0)))
 		"you":
@@ -892,7 +905,7 @@ static func bake_plan(kind: String, seed: int, empire: String, ways: Array = [])
 	img.fill_rect(px.call(port.x - 34, port.z - 34, port.x + 34, port.z + 34), Color(0.13, 0.13, 0.14))
 	img.fill_rect(px.call(port.x - 30, port.z - 0.4, port.x + 30, port.z + 0.4), Color(0.45, 0.4, 0.3))
 	img.fill_rect(px.call(port.x - 0.4, port.z - 30, port.x + 0.4, port.z + 30), Color(0.45, 0.4, 0.3))
-	var solids: Array = CosmosTown.plan_of(kind, seed, empire)
+	var solids: Array = CosmosTown.plan_of(kind, seed, empire).filter(func(s): return s is AABB)   # (a canal bridge's deck, a prism: not drawn)
 	solids.sort_custom(func(a: AABB, b: AABB): return a.end.y < b.end.y)
 	var edge := Color(0.05, 0.04, 0.03)
 	for b: AABB in solids:
@@ -1440,21 +1453,20 @@ class GlobeView extends Map3DView:
 			var white := Color(1, 1, 1, fa)
 			var hot: bool = k == selected_key or k == hover_key
 			match str(o["kind"]):
+				# (the marks the compass bar and the system map use: MapIcons - a house, a walled city, a cave's mouth,
+				# a dungeon's steps, a camp's tent, your ship's dart)
 				"town":
-					var rr := 7.0 if o["city"] else 5.0
-					draw_rect(Rect2(sp - Vector2(rr, rr), Vector2(rr, rr) * 2.0), Color(col, 0.95), false, 2.0)
-					if o["city"]:
-						draw_line(sp + Vector2(-rr, -rr - 4), sp + Vector2(rr, -rr - 4), col, 2.0)
-					if o["visited"]:
-						draw_rect(Rect2(sp - Vector2(2, 2), Vector2(4, 4)), col)
+					MapIcons.glyph(self, sp, 9.0 if o["city"] else 7.5, col, "city" if o["city"] else "village")
+					if o["visited"]:   # (been there: its door lit)
+						draw_rect(Rect2(sp + Vector2(-2, 1.5), Vector2(4, 4.5)), col)
 				"cave", "dungeon":
-					draw_arc(sp, 6.0, PI, TAU, 10, col, 2.0)
-					draw_line(sp + Vector2(-6, 0), sp + Vector2(6, 0), col, 2.0)
+					MapIcons.glyph(self, sp, 7.5, col, str(o["kind"]))
+				"port":   # (a harbour: an anchor)
+					MapIcons.glyph(self, sp, 8.0, col, "port")
 				"camp":
-					draw_line(sp + Vector2(-5, -5), sp + Vector2(5, 5), col, 2.0)
-					draw_line(sp + Vector2(-5, 5), sp + Vector2(5, -5), col, 2.0)
+					MapIcons.glyph(self, sp, 7.5, col, "camp")
 				"ship":
-					draw_colored_polygon(PackedVector2Array([sp + Vector2(0, -9), sp + Vector2(7, 7), sp + Vector2(-7, 7)]), col)
+					MapIcons.glyph(self, sp, 9.0, col, "ship")
 				"you":
 					draw_circle(sp, 6.0, white)
 					# (your heading: along the ground, as the globe shows it)
@@ -1487,7 +1499,7 @@ class GlobeView extends Map3DView:
 	func _rank(k: String) -> int:
 		if k == selected_key:
 			return 9
-		return {"you": 5, "ship": 4, "town": 3, "dungeon": 2, "cave": 2, "camp": 1}.get(all[k]["kind"], 0)
+		return {"you": 5, "ship": 4, "town": 3, "port": 2, "dungeon": 2, "cave": 2, "camp": 1}.get(all[k]["kind"], 0)
 
 	func _brackets(p: Vector2, r: float, col: Color) -> void:
 		for sx in [-1.0, 1.0]:
@@ -1648,7 +1660,7 @@ class TownPlan extends Control:
 				var sp3: Vector3 = _frame.affine_inverse() * node.to_local(c.ship.global_position)
 				if absf(sp3.y) < 400.0:
 					var sp := to_screen(Vector2(sp3.x, sp3.z))
-					draw_colored_polygon(PackedVector2Array([sp + Vector2(0, -9), sp + Vector2(7, 7), sp + Vector2(-7, 7)]), info)
+					MapIcons.glyph(self, sp, 9.0, info, "ship")
 					_label(sp + Vector2(10, 5), "Your ship", 15, info, taken, font)
 			if c.walker and c.walker.planet == node:
 				var wl: Vector3 = _frame.affine_inverse() * node.to_local(c.walker.global_position)

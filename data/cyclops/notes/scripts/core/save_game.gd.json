@@ -103,11 +103,11 @@
    "change": "For saves the player doesn't wait on, use `save_in_background`. Keep the wrapper keys in step with `_read_head` and `read_save`."
   },
   "func save_in_background": {
-   "hash": "bfedf45853e2",
-   "role": "Writes a save on a worker thread (the autosaves).",
-   "how": "Deep-copies the state, then a worker writes `<file>.part` and renames it over the real file.",
-   "why": "The JSON of the whole galaxy was ~13 ms of a frame. The copy stops the game changing data mid-write; the rename means a crash never leaves a half-written save.",
-   "change": "Anything added to the wrapper in `save_game` must be added here too. Don't touch nodes in the task - it runs off the main thread."
+   "hash": "52b6016c8d05",
+   "role": "Writes a save off the frame (the autosaves): the state copied a part at a time, then the JSON written on a worker. A coroutine - callers don't await it.",
+   "how": "Builds the wrapper (version, time, summary), splits the state with `_split`, then copies parts (deep duplicates) for up to 4 ms a frame, waiting a frame between. With the copy whole, `_reap` and a pool task writes `<file>.part` and renames it over the real file.",
+   "why": "A deep duplicate of the whole galaxy at once was a 30-40 ms frame, and the JSON ~13 ms. The copy stops the game changing data mid-write; the rename means a crash never leaves a half-written save.",
+   "change": "Anything added to the wrapper in `save_game` must be added here too. Parts are copied over several frames, so the save mixes a few frames of state - fine for an autosave. Don't touch nodes in the task - it runs off the main thread."
   },
   "func summarize": {
    "hash": "a63adb3a8ed3",
@@ -282,6 +282,13 @@
    "how": "A temporary CanvasLayer with a centred Label that a tween fades and frees.",
    "why": "Feedback that works whatever scene is up, with no HUD needed.",
    "change": "Font and colour come from NeonTheme; keep the size at or above Settings.MIN_FONT. Layer 90 sits above the HUD but under Talos."
+  },
+  "func _split": {
+   "hash": "0cf7ac4166b3",
+   "role": "Cuts the state into parts to copy: a big dictionary's entries, down to three levels.",
+   "how": "For each entry: a dictionary of more than 8 entries (and depth under 3) gets an empty copy in `into` and is split in turn; anything else becomes a part [into, key, value].",
+   "why": "The galaxy's tables are a few huge dictionaries; split into their entries, the copy can stop between them and go on next frame.",
+   "change": "The 8 and the depth 3 set how fine the parts are; a single part (one huge array) still copies in one go."
   }
  }
 }

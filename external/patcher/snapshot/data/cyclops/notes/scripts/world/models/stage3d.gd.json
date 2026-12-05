@@ -152,11 +152,11 @@
    "change": "Used by `_make` and model_view.gd; clear `_mats` to rebuild after changing a look."
   },
   "func surface_look": {
-   "hash": "2643bbe86416",
-   "role": "How a part's surface takes light, from its material's name and kind: metal, roughness, glow, hidden.",
-   "how": "Matches name fragments in order (ink, glow/eye, woven cloth, bone and hide, gold/bronze, gunmetal, lacquered armour, enamel colours, bare grey alloy, rubber joints, leather...) with a neutral default. Painted parts are given no metal and a low roughness, bare metals a high metal value.",
-   "why": "The Blender kit's material names carry the meaning, so photoreal looks need no per-material data. CosmosModels uses it for the merged characters too, and pbr_vc tells the surface kinds apart from these two numbers (paint gets a clear coat and chips, rough non-metals a weave, metals a polish).",
-   "change": "Order matters - the first match wins. Keep material names stable in Blender; renaming one changes its look. pbr_vc's thresholds (metal 0.25-0.5, roughness 0.56-0.68) decide the surface kind: keep new looks clear of them."
+   "hash": "083c1e55eaae",
+   "role": "How a part's surface takes light, from its material's name and kind: {metal, rough, emit, hidden}.",
+   "how": "Ink parts are hidden; glow and eye parts get emission; otherwise the first rule in `LOOKS` whose word is in the name gives metal and roughness; a name it doesn't know is plain enamel (no metal, roughness 0.34).",
+   "why": "The Blender kit's material names carry the meaning, so photoreal looks need no per-material data. CosmosModels uses it for the merged characters too, and pbr_vc tells the surface kinds apart from these two numbers (lacquer and enamel get a clear coat, rough non-metals a fine grain, brushed metals a grain along the part) - all clean, no wear.",
+   "change": "Add or reorder looks in `LOOKS`, not here. Keep material names stable in Blender; renaming one changes its look."
   },
   "func _lin": {
    "hash": "110e16285a29",
@@ -173,11 +173,11 @@
    "change": "Normally filled by `warm` beforehand; called first in play it would load in the foreground."
   },
   "func _make": {
-   "hash": "030e083f8481",
-   "role": "Makes a fresh model instance ready for the stage.",
-   "how": "Instantiates it, sets the shared materials, turns shadows off, widens the cull margin, sets the AnimationPlayer to manual, sets clip loops and lengths and puts in the clip files.",
-   "why": "Manual animation lets the owner pose it exactly when needed.",
-   "change": "The model must have nodes named Body, Skeleton3D and AnimationPlayer (the Blender export)."
+   "hash": "c469540ee44f",
+   "role": "Makes a fresh model instance ready for posing.",
+   "how": "Instantiates it, sets the shared materials on the Body, hides the model's other meshes (its layers such as \"Detail\", which CosmosModels merges into the body in the 3D game), turns shadows off, widens the cull margin, sets the AnimationPlayer to manual, sets clip loops and lengths (except clips replaced by clip files) and puts in the clip files.",
+   "why": "Manual animation lets the owner pose it exactly when needed; the layers would be drawn twice if left visible here.",
+   "change": "The model must have nodes named Body, Skeleton3D and AnimationPlayer (the Blender export). Returns the gun bone too - keep a \"gun\" bone in the rig."
   },
   "func claim": {
    "hash": "0868e5322ed2",
@@ -220,6 +220,11 @@
    "how": "For each art/*_3d folder: an override is built and pre-merged on a worker; otherwise the .glb is loaded threaded (directly when headless); then it claims a cell, draws four frames, releases; then CosmosModels.warm_variants merges its weapon variants on a worker.",
    "why": "Loading, shader compiling and merging cost long frames; doing it under the veil means characters never hitch the game.",
    "change": "Awaited by ProcArt at start-up. A new model folder is picked up automatically; keep its work off the main thread."
+  },
+  "const LOOKS": {
+   "role": "`surface_look`'s rules in order: [words found in a material's name, metal, roughness], from dark glass and cloth through gold, bone, leather and enamel to brushed alloy and rubber.",
+   "change": "Order matters - the first match wins, so put the more specific words first (a gold claw is gold because gold comes before claw). pbr_vc's thresholds (metal 0.25-0.5, roughness 0.56-0.68 for soft, 0.29-0.34 for brushed) decide the surface kind: keep new values clear of them.",
+   "hash": "070a30be180c"
   }
  }
 }

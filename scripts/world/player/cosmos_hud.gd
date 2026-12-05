@@ -154,6 +154,8 @@ func _draw_all() -> void:
 		_draw_compass(vs, hd)
 	draw_usec = Time.get_ticks_usec() - t0
 	_draw_weather(vs)
+	if cosmos.get("gas"):
+		cosmos.gas.draw_hud(self, vs)   # (in a gas giant's air: the depth, the pressure)
 	if cosmos.walker:
 		_draw_scan(vs, c)
 		_draw_foot(vs, c)
@@ -561,7 +563,7 @@ func _draw_foot(vs: Vector2, c: Vector2) -> void:
 	var inside: bool = ship.interior != null and w.get("deck") == ship.interior
 	var act := str(term[0]) if not term.is_empty() else ("Take the controls" if inside and ship.interior.at_seat(ship.interior.to_local(w.global_position)) else "")
 	if act != "":
-		_grab_hand(vs * 0.5)   # (the left click does something here: the hand at the crosshair)
+		HudIcons.hand(self, vs * 0.5, ACCENT)   # (the left click does something here: the hand at the crosshair)
 		var tx := c + Vector2(28, 40)
 		if act.begins_with("Locked"):   # (a padlock before it)
 			var lk := tx + Vector2(0, -12)
@@ -799,25 +801,28 @@ func _draw_weather(vs: Vector2) -> void:
 	var day := true
 	if pl and cam:
 		day = (cam.global_position - pl.global_position).normalized().dot(pl.sun_dir) > -0.05
-	_weather_icon(at + Vector2(s * 0.5, s * 0.5), s, st, day)
+	HudIcons.weather(self, at + Vector2(s * 0.5, s * 0.5), s, st, day)
 	var col := ACCENT
 	var txt_y := at.y + s * 0.5 + 7.0
 	var label: String = {"clear": "Clear", "cloudy": "Cloudy", "rain": "Rain", "storm": "Storm", "snow": "Snow",
 		"blizzard": "Blizzard", "ash": "Ash fall", "ash storm": "Ash storm"}.get(st, st.capitalize())
+	if StormIcons.label(w) != "":   # (a twister, a cyclone, a solar storm: their own words)
+		label = StormIcons.label(w)
+		col = WARN if st != "cyclone eye" and st != "solar shadow" else ACCENT
 	_text(Vector2(at.x + s + 8.0, txt_y), label, 17, col)
 	# The temperature.
 	var tx := at.x + s + 8.0 + _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 14.0 * k
 	var temp := float(w.get("temp", 15.0))
 	var tc := Color(0.55, 0.8, 1.0) if temp < 0.0 else (WARN if temp > 38.0 else ACCENT)
-	_thermo_icon(Vector2(tx + s * 0.25, at.y + s * 0.5), s, tc, clampf((temp + 40.0) / 100.0, 0.05, 1.0))
+	HudIcons.thermo(self, Vector2(tx + s * 0.25, at.y + s * 0.5), s, tc, clampf((temp + 40.0) / 100.0, 0.05, 1.0))
 	var ts := "%d°C" % roundi(temp)
 	_text(Vector2(tx + s * 0.55, txt_y), ts, 17, tc)
 	# The radioactivity.
 	var rx := tx + s * 0.55 + _font.get_string_size(ts, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 14.0 * k
 	var rad := float(w.get("rad", 0.1))
 	var rc := Color(1.0, 0.35, 0.25) if rad > 50.0 else (WARN if rad > 5.0 else ACCENT)
-	_trefoil(Vector2(rx + s * 0.5, at.y + s * 0.5), s * 0.5, rc)
-	var rs := ("%.2f µSv/h" if rad < 10.0 else "%.0f µSv/h") % rad
+	HudIcons.trefoil(self, Vector2(rx + s * 0.5, at.y + s * 0.5), s * 0.5, rc)
+	var rs := StormIcons.rad_text(rad)
 	_text(Vector2(rx + s + 8.0, txt_y), rs, 17, rc)
 	# The sun: how long to its rising and to its setting here (the line under it).
 	if pl:
@@ -829,7 +834,7 @@ func _draw_weather(vs: Vector2) -> void:
 			sx = rx + s + 8.0 + _font.get_string_size(rs, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 18.0 * k
 		for e in [[true, sun[0]], [false, sun[1]]]:
 			var ic := Color(1.0, 0.72, 0.3) if e[0] else Color(1.0, 0.5, 0.32)
-			_horizon_icon(Vector2(sx + s * 0.5, y2 + s * 0.5), s, e[0], ic)
+			HudIcons.horizon(self, Vector2(sx + s * 0.5, y2 + s * 0.5), s, e[0], ic)
 			var tt := ("Sunrise " if e[0] else "Sunset ") + _span(float(e[1]))
 			_text(Vector2(sx + s + 8.0, y2 + s * 0.5 + 7.0), tt, 17, ACCENT)
 			sx += s + 8.0 + _font.get_string_size(tt, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 18.0 * k
@@ -903,86 +908,7 @@ static func _span(sec: float) -> String:
 	return "%ds" % int(sec)
 
 
-## The sun on the horizon: half a sun over a line, an arrow up (rising) or down (setting).
-func _horizon_icon(c: Vector2, s: float, rising: bool, col: Color) -> void:
-	var base := c + Vector2(-s * 0.08, s * 0.16)
-	draw_line(base + Vector2(-s * 0.42, 0), base + Vector2(s * 0.42, 0), col, 2.0)
-	var pts := PackedVector2Array()
-	for i in 13:
-		pts.append(base + Vector2.from_angle(PI + PI * i / 12.0) * s * 0.2)
-	draw_colored_polygon(pts, col)
-	for i in 5:
-		var d := Vector2.from_angle(PI + PI * (i + 0.5) / 5.0)
-		draw_line(base + d * s * 0.27, base + d * s * 0.37, col, 2.0)
-	var ax := c.x + s * 0.4
-	var y0 := c.y + (s * 0.2 if rising else -s * 0.3)
-	var y1 := c.y + (-s * 0.3 if rising else s * 0.2)
-	draw_line(Vector2(ax, y0), Vector2(ax, y1), col, 2.0)
-	var tip := Vector2(ax, y1)
-	var back := s * (0.12 if rising else -0.12)
-	draw_line(tip, tip + Vector2(-s * 0.09, back), col, 2.0)
-	draw_line(tip, tip + Vector2(s * 0.09, back), col, 2.0)
-
-
-func _cloud_shape(c: Vector2, s: float, col: Color) -> void:
-	draw_circle(c + Vector2(-s * 0.18, -s * 0.02), s * 0.2, col)
-	draw_circle(c + Vector2(s * 0.06, -s * 0.12), s * 0.26, col)
-	draw_circle(c + Vector2(s * 0.27, s * 0.02), s * 0.17, col)
-	draw_rect(Rect2(c + Vector2(-s * 0.38, 0.0), Vector2(s * 0.82, s * 0.19)), col)
-
-
-func _weather_icon(c: Vector2, s: float, st: String, day: bool) -> void:
-	var sunc := Color(1.0, 0.82, 0.35)
-	if st == "clear":
-		if day:
-			draw_circle(c, s * 0.22, sunc)
-			for i in 8:
-				var d := Vector2.from_angle(i * TAU / 8.0)
-				draw_line(c + d * s * 0.3, c + d * s * 0.45, sunc, 2.0)
-		else:
-			draw_circle(c, s * 0.3, Color(0.85, 0.88, 1.0))
-			draw_circle(c + Vector2(s * 0.13, -s * 0.08), s * 0.26, Color(0.05, 0.07, 0.1))
-		return
-	var ash := st.begins_with("ash")
-	var cc := Color(0.55, 0.52, 0.5) if ash else (Color(0.62, 0.66, 0.72) if st in ["storm", "blizzard"] else Color(0.86, 0.9, 0.95))
-	if st == "cloudy" and day:
-		draw_circle(c + Vector2(s * 0.18, -s * 0.2), s * 0.17, sunc)
-	_cloud_shape(c + Vector2(0, -s * 0.1), s, cc)
-	match st:
-		"rain", "storm":
-			for i in 3:
-				var x := -s * 0.22 + i * s * 0.22
-				draw_line(c + Vector2(x, s * 0.2), c + Vector2(x - s * 0.08, s * 0.42), Color(0.5, 0.75, 1.0), 2.0)
-		"snow", "blizzard":
-			for i in 3:
-				draw_circle(c + Vector2(-s * 0.22 + i * s * 0.22, s * 0.3 + (i % 2) * s * 0.08), s * 0.05, Color.WHITE)
-		_:
-			for i in 4:
-				draw_circle(c + Vector2(-s * 0.27 + i * s * 0.18, s * 0.3 + (i % 2) * s * 0.07), s * 0.04, Color(0.35, 0.33, 0.3))
-	if st in ["storm", "blizzard", "ash storm"]:
-		var z := PackedVector2Array([c + Vector2(s * 0.06, s * 0.05), c + Vector2(-s * 0.06, s * 0.27), c + Vector2(s * 0.05, s * 0.27), c + Vector2(-s * 0.05, s * 0.5)])
-		draw_polyline(z, WARN, 2.5)
-
-
-func _thermo_icon(c: Vector2, s: float, col: Color, level: float) -> void:
-	var w := s * 0.16
-	var top := c + Vector2(0, -s * 0.42)
-	var bulb := c + Vector2(0, s * 0.3)
-	draw_rect(Rect2(top - Vector2(w * 0.5, 0), Vector2(w, bulb.y - top.y)), Color(col, 0.35), false, 1.5)
-	draw_circle(bulb, s * 0.15, col)
-	var fill := lerpf(bulb.y, top.y + 2.0, level)
-	draw_rect(Rect2(Vector2(c.x - w * 0.3, fill), Vector2(w * 0.6, bulb.y - fill)), col)
-
-
-func _trefoil(c: Vector2, r: float, col: Color) -> void:
-	for i in 3:   # (three blades round a dot)
-		var a0 := -PI * 0.5 + i * TAU / 3.0 - PI / 6.0
-		var pts := PackedVector2Array([c + Vector2.from_angle(a0) * r * 0.3])
-		for j in 7:
-			pts.append(c + Vector2.from_angle(a0 + PI / 3.0 * j / 6.0) * r)
-		pts.append(c + Vector2.from_angle(a0 + PI / 3.0) * r * 0.3)
-		draw_colored_polygon(pts, col)
-	draw_circle(c, r * 0.17, col)
+# (The weather's icons, the thermometer, the horizon's sun, the trefoil, the grab hand: HudIcons.)
 
 
 ## Whether the ground is between the camera and global `p` - a hill near, or the
@@ -1052,18 +978,6 @@ func _ground_between(a: Vector3, b: Vector3) -> bool:
 			return true
 		t += clampf(t * 0.05, 2.0, 400.0)
 	return false
-
-
-## The grab hand: a palm and four fingers and a thumb, at the crosshair - the left click takes, talks, sits, uses.
-func _grab_hand(c: Vector2) -> void:
-	var col := ACCENT
-	var palm := Rect2(c + Vector2(-9, -2), Vector2(18, 16))
-	draw_rect(palm, Color(col, 0.25), true)
-	draw_rect(palm, col, false, 2.0)
-	for k in 4:
-		var x := c.x - 8.0 + k * 5.4
-		draw_line(Vector2(x, c.y - 2), Vector2(x, c.y - 13 + absf(k - 1.5) * 2.0), col, 3.0)
-	draw_line(c + Vector2(-9, 6), c + Vector2(-16, -1), col, 3.0)
 
 
 # --- The compass bar and the ship's sights ----------------------------------------------------
@@ -1632,6 +1546,11 @@ func compass_marks() -> Array:
 					col = WARN
 			out.append([brg, kind, col, false, at.distance_to(p)])
 			names.append(name)
+	for m: Array in CosmosSea.marks(cosmos):   # (the harbours near you: their anchors)
+		var brg := bearing(fr, (m[0] as Vector3) - at)
+		if brg >= 0.0 and out.size() < COMPASS_MARKS:
+			out.append([brg, "port", ACCENT, false, at.distance_to(m[0])])
+			names.append(str(m[1]))
 	var dest: Variant = package_dest()
 	if dest != null and out.size() < COMPASS_MARKS:
 		var brg := bearing(fr, (dest as Vector3) - at)

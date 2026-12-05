@@ -262,6 +262,8 @@ func bump_npc(s: Node3D) -> void:
 	for pl: CosmosPlanet in planets:
 		var d := s.global_position - pl.global_position
 		var r := pl.radius + pl.shape.top() + 300.0
+		if pl.shape.kind == "gas":   # (a gas giant: down into its safe layer - its floating bases - never the depths)
+			r = pl.radius * (1.0 - GasGiants.NPC_DEPTH)
 		if d.length() < r:
 			s.global_position = pl.global_position + d.normalized() * r
 	if s is CosmosNpcShip and not (s as CosmosNpcShip).pad.is_empty():

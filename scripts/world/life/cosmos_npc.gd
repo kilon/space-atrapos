@@ -37,6 +37,10 @@ var label := "Pirate android"
 var town: CosmosTown = null      # (a citizen's)
 var _tl := Vector3.ZERO          # (a citizen's place, town-local)
 var _wait := 0.0
+var _via: Array = []             # (a citizen's way over its town's canals to its goal: a bridge's ends - CosmosTown.route)
+var _haunt: Array = []           # (where it's going to stop a while: one of its town's haunts - a bench, a stall, a fountain, a parapet)
+var _sit := false                # (sat on a bench)
+var _face_to := Vector3.ZERO     # (what it turns to look at, stopped there)
 
 
 var model_id := "pirate"
@@ -358,6 +362,7 @@ func _citizen(delta: float) -> void:
 	if not is_instance_valid(town) or not town.built:
 		return
 	_tl = town.to_local(global_position)
+	var y_was := _tl.y
 	_tl.y = 0.0
 	# (across town, out past FAR_TOWN: not drawn, not animated - they walk on unseen)
 	var cam := get_viewport().get_camera_3d()
@@ -425,22 +430,52 @@ func _citizen(delta: float) -> void:
 	elif near:
 		var to: Vector3 = town.to_local(me.global_position) - _tl
 		to.y = 0.0
-		if to.length() > 0.1:
-			facing = _turn.step(facing, to, Vector3.UP, delta)   # (round smoothly - never snapped)
-		_play("gun_idle" if armed else "idle")
+		if to.length() > 0.1 and not _sit:
+			facing = _turn.step(facing, to, Vector3.UP, delta)   # (round smoothly - never snapped; sat: stays sat)
+		_play("sit" if _sit else ("gun_idle" if armed else "idle"))
 	elif role in ["captain", "warden"]:   # (ashore: round the town's stops - the square, a door, the colonnade, the logistics house - a while at each)
 		move = _round_step(delta)
 	elif role in ["vendor", "courier", "pilot"] or _wait > 0.0:
 		_wait -= delta
-		_play("gun_idle" if armed else "idle")
+		if _face_to != Vector3.ZERO:   # (stopped at a haunt: turned to what it came for)
+			facing = _turn.step(facing, _face_to, Vector3.UP, delta)
+		_play("sit" if _sit else ("gun_idle" if armed else "idle"))
 	else:
-		var g := _goal - _tl
+		_sit = false
+		_face_to = Vector3.ZERO
+		var tgt: Vector3 = _via[0] if not _via.is_empty() else _goal
+		var g := tgt - _tl
 		g.y = 0.0
 		_t -= delta
-		if g.length() < 1.0 or _t <= 0.0:
-			_goal = _next_spot() + Vector3(_rng.randf_range(-1.5, 1.5), 0, _rng.randf_range(-1.5, 1.5))
-			_t = 25.0
-			_wait = _rng.randf_range(1.0, 6.0) if _rng.randf() < 0.6 else 0.0
+		if not _via.is_empty() and (g.length() < 0.8 or _t <= 0.0):
+			_via.pop_front()   # (a bridge's end reached: on over it - then the next canal in the way, if any)
+			if _via.is_empty() and _t > 0.0:
+				_via = town.route(_tl, _goal)
+		elif g.length() < ((0.9 if int(_haunt[2]) == 1 else 0.5) if not _haunt.is_empty() else 1.0) or _t <= 0.0:
+			if not _haunt.is_empty() and (_t > 0.0 or g.length() < 1.6):   # (there - or as near as the crowd lets him)
+				# (there: a while looking at what it came for - the fountain, the stall's goods, the water - or sat on the bench)
+				var look: Vector3 = (_haunt[1] as Vector3) - _tl
+				look.y = 0.0
+				_face_to = look.normalized() if look.length() > 0.1 else Vector3.ZERO
+				_sit = int(_haunt[2]) == 1
+				if _sit:
+					_tl = Vector3((_haunt[3] as Vector3).x, 0.0, (_haunt[3] as Vector3).z)
+					if _face_to != Vector3.ZERO:
+						facing = _face_to
+				_wait = _rng.randf_range(10.0, 30.0) if _sit else _rng.randf_range(4.0, 14.0)
+				_haunt = []
+			else:
+				_haunt = []
+				if not town.haunts.is_empty() and _rng.randf() < 0.45:   # (to one of its squares', parks' and canals' haunts - a near one)
+					_haunt = _near_haunt()
+				if not _haunt.is_empty():
+					_goal = _haunt[0]
+					_t = 50.0
+				else:
+					_goal = _next_spot() + Vector3(_rng.randf_range(-1.5, 1.5), 0, _rng.randf_range(-1.5, 1.5))
+					_t = 25.0
+					_wait = _rng.randf_range(1.0, 6.0) if _rng.randf() < 0.6 else 0.0
+				_via = town.route(_tl, _goal)
 		else:
 			move = g.normalized()
 			facing = _turn.step(facing, move, Vector3.UP, delta)
@@ -451,18 +486,49 @@ func _citizen(delta: float) -> void:
 					_t = 0.0
 				_stuck_t = 0.0
 				_stuck_at = _tl
+	var before := _tl
+	var over := not town.wet.is_empty() and town.is_wet(_tl)   # (over a canal: on its bridge - its height kept, so the deck's a floor, not a wall)
+	if over:
+		_tl.y = maxf(y_was, 0.0)
 	_tl += move * speed * delta
-	_tl += town.push(_tl, 0.4)
+	if not _sit:   # (sat: on the bench - not pushed off it)
+		_tl += town.push(_tl, 0.4)
 	var r: float = town.site["r"]
 	_tl.x = clampf(_tl.x, -r, r)
 	_tl.z = clampf(_tl.z, -r, r)
-	_tl.y = town.floor_top(Vector3(_tl.x, 0.0, _tl.z))   # (on what he stands on: the paving, a pad's deck, a building's floor - not sunk in it)
+	var wet := over or (not town.wet.is_empty() and town.is_wet(_tl))
+	_tl.y = town.floor_top(Vector3(_tl.x, maxf(y_was, 0.0) if wet else 0.0, _tl.z))   # (on what he stands on: the paving, a pad's deck, a building's floor - not sunk in it)
+	if wet and (_tl.y < -0.2 or _tl.y > maxf(y_was, 0.0) + 0.4):   # (a canal's edge: not into the water, nor up onto a bridge's parapet - back, and another way: over a bridge)
+		_tl = Vector3(before.x, 0.0, before.z)
+		_tl.y = town.floor_top(Vector3(_tl.x, maxf(y_was, 0.0), _tl.z))
+		_via = town.route(_tl, _goal)
+		_t = minf(_t, 4.0) if _via.is_empty() else _t
+		_off_goal = Vector3.INF   # (ashore - a pilot's round: his way worked out afresh from here)
+	if _sit:
+		_tl.y = 0.06   # (sat: its feet on the ground, the seat under it - the clip's)
 	global_position = town.to_global(_tl)
 	var u := town.global_basis.y
 	var f := town.global_basis * facing
 	f = (f - u * f.dot(u)).normalized()
 	if f.length() > 0.5:
 		global_basis = Basis.looking_at(f, u)
+
+
+## One of its town's haunts near (of a few looked at): [stand at, look at, sit, seat] - or [] (none).
+func _near_haunt() -> Array:
+	var hs: Array = town.haunts
+	var best: Array = []
+	var bd := INF
+	for k in 5:
+		var h: Array = hs[_rng.randi() % hs.size()]
+		var d := Vector2((h[0] as Vector3).x - _tl.x, (h[0] as Vector3).z - _tl.z).length()
+		if d >= 90.0:
+			continue
+		d *= 0.4 if int(h[2]) == 1 else 1.0   # (a bench to sit on: rather that)
+		if d < bd:
+			bd = d
+			best = h
+	return best
 
 
 ## Where to walk next in its town: one of its spots near (the next along a street,
@@ -1293,7 +1359,7 @@ func _walk_ramp(delta: float) -> void:
 func _ashore_step(goal: Vector3, delta: float) -> Vector3:
 	if _off_goal == Vector3.INF or Vector2(_off_goal.x - goal.x, _off_goal.z - goal.z).length() > 0.75:   # (a new goal - not the same one a hair off: his ship's ramp foot is worked out afresh each frame from the turning world, and a way re-routed every frame walks on the spot)
 		_off_goal = goal
-		_off_path = _route(_tl, goal)
+		_off_path = _over_canals(_tl, _route(_tl, goal), goal)
 		_off_end = goal
 		if not _off_path.is_empty() and not _clear(_off_path[_off_path.size() - 1], goal):
 			_off_end = _off_path[_off_path.size() - 1]   # (no way to it from the streets: as near as they go)
@@ -1321,6 +1387,21 @@ func _ashore_step(goal: Vector3, delta: float) -> Vector3:
 	var mv := g.normalized()
 	facing = _turn.step(facing, mv, Vector3.UP, delta)
 	return mv
+
+
+## A way (`path` from `a`, then `goal`) over its town's canals: each hop that crosses one by a bridge's (or a
+## crossing's) ends - the way itself, `goal` left off as it came.
+func _over_canals(a: Vector3, path: Array, goal: Vector3) -> Array:
+	if not is_instance_valid(town) or town.wet.is_empty():
+		return path
+	var out: Array = []
+	var prev := a
+	for p: Vector3 in path + [goal]:
+		out.append_array(town.route(prev, p))
+		out.append(p)
+		prev = p
+	out.pop_back()
+	return out
 
 
 ## A way across the town from `a` to `b` (town-local): along its spots (its streets'),

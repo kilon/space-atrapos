@@ -159,7 +159,7 @@ static func _with_base_clips(ps: PackedScene, model_path: String, graft := true)
 	var ap: AnimationPlayer = root.find_child("AnimationPlayer", true, false)
 	var bap: AnimationPlayer = base.find_child("AnimationPlayer", true, false)
 	var sk: Skeleton3D = root.find_child("Skeleton3D", true, false)
-	var added := _graft(root, base) if graft else 0
+	var added := (_graft(root, base) + _graft_layers(root, base)) if graft else 0
 	if ap and bap:
 		if not ap.has_animation_library(""):
 			ap.add_animation_library("", AnimationLibrary.new())
@@ -332,6 +332,50 @@ static func _graft(root: Node, base: Node) -> int:
 		var g := MeshInstance3D.new()
 		g.name = "Grafted"
 		g.mesh = out
+		g.skin = skin
+		body.get_parent().add_child(g)
+		g.owner = root
+		g.transform = body.transform
+		g.skeleton = g.get_path_to(sk)
+		changed += 1
+	return changed
+
+
+## The model's layers: its skinned meshes beside the Body, by name - "Detail", what a character wears over its
+## frame (the automaton's second layer of plates, its bolts, gaiters, jets: automaton.py detail(), build.py export) -
+## built with the model, so an override shows them as they are now, like the rifle.
+const LAYERS := ["Detail"]
+
+
+## The game's own model's layers (LAYERS) put in the override `root`, in place of its own of those names: each the
+## model's mesh as it is, on the override's skeleton - a skin of its own that names the bones (the model's binds, by
+## name), so the mesh's bone numbers stand. The number of things changed (0: none).
+static func _graft_layers(root: Node, base: Node) -> int:
+	var sk: Skeleton3D = root.find_child("Skeleton3D", true, false)
+	var bsk: Skeleton3D = base.find_child("Skeleton3D", true, false)
+	var body: MeshInstance3D = root.find_child("Body", true, false)
+	if sk == null or bsk == null or body == null:
+		return 0
+	var changed := 0
+	for n in base.find_children("*", "MeshInstance3D", true, false):
+		var src := n as MeshInstance3D
+		if not LAYERS.has(str(src.name)) or src.mesh == null or src.skin == null:
+			continue
+		var old: Node = root.find_child(str(src.name), true, false)
+		if old and old != body:
+			old.get_parent().remove_child(old)
+			old.free()
+		var skin := Skin.new()
+		for k in src.skin.get_bind_count():
+			var nm := str(src.skin.get_bind_name(k))
+			if nm == "":
+				nm = bsk.get_bone_name(src.skin.get_bind_bone(k))
+			if sk.find_bone(nm) < 0:
+				nm = sk.get_bone_name(0)   # (a bone the override hasn't got: nothing of the layer should be on it)
+			skin.add_named_bind(nm, src.skin.get_bind_pose(k))
+		var g := MeshInstance3D.new()
+		g.name = src.name
+		g.mesh = src.mesh
 		g.skin = skin
 		body.get_parent().add_child(g)
 		g.owner = root

@@ -19,6 +19,9 @@ Run it after anything that changes what runs each frame.
                                               # cores, told it has 4); judged by the same bar
     python3 tools/fps_test.py --render-thread separate   # try Godot's other rendering thread model
                                               # (2026-11: errors - screen read-backs - and no gain)
+    python3 tools/fps_test.py --cold          # a first launch: no compiled shaders kept from the last run
+                                              # (by default they are, as for a player who has played
+                                              # before - and the exports bake them in: shader_baker)
     python3 tools/fps_test.py --save-baseline # store this run as the baseline (after a speed-up,
                                               # or on another machine)
     python3 tools/fps_test.py space --shots   # + a screenshot of each scenario (fps/shots/)
@@ -38,6 +41,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.expanduser("~/.cache/space-atrapos-tests")
+SHADERS = os.path.join(WORK, "fps_shaders")   # (the compiled shaders, kept between runs: shader_cache, vulkan)
+CACHES = ("shader_cache", "vulkan")
 BASE = os.path.join(WORK, "base")
 DATA = os.path.join(WORK, "fps")
 APP = os.path.join("godot", "app_userdata", "Space Atrapos")
@@ -84,10 +89,17 @@ def main():
         i = args.index("--cores")
         cores = int(args[i + 1])
         del args[i:i + 2]
+    cold = "--cold" in args
+    if cold:
+        args.remove("--cold")
     shutil.rmtree(DATA, ignore_errors=True)
     if os.path.isdir(BASE):
         shutil.copytree(BASE, DATA, symlinks=True)
     os.makedirs(os.path.join(DATA, APP), exist_ok=True)
+    for c in CACHES:   # (the last run's compiled shaders, unless measuring a first launch)
+        if not cold and os.path.isdir(os.path.join(SHADERS, c)):
+            shutil.copytree(os.path.join(SHADERS, c), os.path.join(DATA, APP, c), symlinks=True)
+    print("Shaders: " + ("cold (a first launch)" if cold else "kept from the last run (--cold for a first launch)"))
     env = dict(os.environ, XDG_DATA_HOME=DATA)
     cmd = ["godot"] + extra + ["--path", ROOT, "--resolution", res, "--position", "0,30", "-s", "tests/fps_tour.gd", "--", "--mute", "--bot", "--window-at=0,30"] + args   # (bot runs: upper-left, muted)
     prof = None
@@ -105,6 +117,10 @@ def main():
         # thread each), told it has that many (BgWork: its background threads).
         cmd = ["taskset", "-c", "0-%d" % (cores - 1)] + cmd + ["--cores=%d" % cores]
     p = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=1800)
+    for c in CACHES:   # (kept for the next run)
+        if os.path.isdir(os.path.join(DATA, APP, c)):
+            shutil.rmtree(os.path.join(SHADERS, c), ignore_errors=True)
+            shutil.copytree(os.path.join(DATA, APP, c), os.path.join(SHADERS, c), symlinks=True)
     show = False
     for line in p.stdout.splitlines():
         if line.startswith("FPS tour"):

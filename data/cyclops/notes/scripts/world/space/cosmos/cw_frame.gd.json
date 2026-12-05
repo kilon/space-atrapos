@@ -6,11 +6,11 @@
  },
  "blocks": {
   "func _process": {
-   "hash": "ad1f871e2931",
+   "hash": "1027dc884ca3",
    "role": "The world's heartbeat: each frame it moves the origin, lights the scene for where you are, refines the ground and runs the world's slower ticks.",
-   "how": "Works out where you are (on foot, inside your ship, in a port's hall, under ground) and sets the sun's direction, strength, colour and shadows and the ambient light to suit; then the LOD, collisions-adjacent checks, and timed ticks: life every 0.5 s, traffic every 1 s.",
+   "how": "Works out where you are (on foot, inside your ship, in a port's hall, under ground, inside a gas giant) and sets the sun's direction, strength, colour and shadows and the ambient light to suit - dimmed by the weather's cloud cover and storms, tinted and darkened by a gas giant's air (`gas.sun_k`, `sun_tint`, `ambient`); then the LOD, the per-frame checks, and timed ticks: life every 0.5 s, traffic every 1 s.",
    "why": "Everything that changes with your place in the world is decided in one spot, so lighting never disagrees between systems; the timers keep heavy ticks out of most frames.",
-   "change": "Add new per-frame work at the end and pace it by a timer when it can wait. Lighting constants are in cw_base; check `fps_test.py 3d` after any addition."
+   "change": "Add new per-frame work at the end and pace it by a timer when it can wait. Lighting constants are in cw_base; a new kind of place with its own light blends in here like `in_gas`. Check `fps_test.py 3d` after any addition."
   },
   "func _update_lod": {
    "hash": "3f520375ef1c",
@@ -104,11 +104,11 @@
    "change": "Called by CosmosShip; wording only. Names come from `label_of`."
   },
   "func bump": {
-   "hash": "2326686e4232",
+   "hash": "bf6d91f3cbac",
    "role": "Keeps your flying ship out of the ground, trees, boulders, buildings, stations, asteroids and the star.",
-   "how": "Near a planet it lifts the ship onto the ground; low over it, five balls on the hull test rocks, towns and your builds; stations use their `push_out`; rock fields and the star are spheres.",
+   "how": "Near a planet it lifts the ship onto the ground; low over it, five balls on the hull test rocks, towns and your builds; stations use their `push_out`; rock fields and the star are spheres. Gas giants are skipped: they have no ground, you dive into their air.",
    "why": "There is no physics engine for the ship: this is its whole collision, cheap enough to run every physics step.",
-   "change": "Hull ball points and `HULL_BALL` set the ship's solid shape. A new solid thing needs a `push_ball`-style test here; collisions cancel cruise."
+   "change": "Hull ball points and `HULL_BALL` set the ship's solid shape. A new solid thing needs a `push_ball`-style test here; collisions cancel cruise. A gas giant's depth limit is CosmosGas's, not here."
   },
   "func _ship_push": {
    "hash": "9077b28bfa89",
@@ -139,30 +139,30 @@
    "change": "Pure maths, used by `camera_clear`; returns INF for no hit, which callers rely on."
   },
   "func keep_above_ground": {
-   "hash": "24058426fb5c",
+   "hash": "4e9aa89c870c",
    "role": "Keeps the camera above the ground - or, aboard a ship, between its floors and ceilings.",
-   "how": "Inside a ship's rooms it clamps the camera under the lowest ceiling between you and it (and out of a trader's hull at the doorway); docked, inside the hangar; on a planet, above ground (or out of tunnel walls, or down with you when diving).",
+   "how": "Inside a ship's rooms it clamps the camera under the lowest ceiling between you and it (and out of a trader's hull at the doorway); docked, inside the hangar; on a planet, above ground (or out of tunnel walls, or down with you when diving). Gas giants are skipped - no ground to keep above.",
    "why": "Paired with `camera_clear`, it enforces that the camera never clips into the world.",
    "change": "Room heights come from the deck's `floor_y`/`ceiling_y`; changing an interior's shape needs those to stay right. Called by CosmosCam every frame."
   },
   "func bodies": {
-   "hash": "256fc877eca4",
-   "role": "The list of things the HUD marks and you can target: star, planets, stations, gates, nearby ships, lairs, monsters, the mined rock, towns.",
-   "how": "Gathers them, keeping ships within 20 km and monsters within 30 km of you.",
+   "hash": "83c52d29942d",
+   "role": "The list of things the HUD marks and you can target: star, planets, stations, gates, nearby ships, lairs, monsters, sky whales, the mined rock, towns.",
+   "how": "Gathers them, keeping ships within 20 km and monsters within 30 km of you; the sky whales are those of the gas giant you're in (`gas.whales`).",
    "why": "The HUD markers, radar and `pick_target` all read this one list, so they always agree.",
    "change": "A new targetable thing goes here, with a case in `label_of` and `radius_of`."
   },
   "func label_of": {
-   "hash": "0e1223aedf55",
+   "hash": "a392af033c92",
    "role": "The name shown for any body.",
-   "how": "Picks the name by type: planet and station records, gate destinations, the system for the star, labels and titles for the rest.",
+   "how": "Picks the name by type: planet and station records, gate destinations, the system for the star, labels and titles for the rest (monsters and sky whales their `label`).",
    "why": "HUD markers and messages need one consistent name for each thing.",
    "change": "Add a branch for each new kind of body in `bodies`."
   },
   "func radius_of": {
-   "hash": "39ac584b0478",
+   "hash": "77bd8901775b",
    "role": "How big a body is, so distances are shown to its surface, not its centre.",
-   "how": "Returns the radius by type (a station half its reach, ships and monsters their reach, rocks their meta).",
+   "how": "Returns the radius by type (a station half its reach; ships, monsters and sky whales their reach; rocks their meta).",
    "why": "The HUD, target view and NPC ships' approach distances subtract it.",
    "change": "Add a branch for each new kind of body; 0 means distances to its centre."
   },
@@ -174,9 +174,9 @@
    "change": "Wording only; the data is Galaxy's."
   },
   "func where_text": {
-   "hash": "f2f214cfc6ee",
-   "role": "A line saying where you are: aboard a ship, in a dungeon or hangar, on foot on a planet, or altitude / nearest planet.",
-   "how": "Checks your situation in order and formats it, with distances by `CosmosHud._dist`.",
+   "hash": "1cdf89369f5e",
+   "role": "A line saying where you are: aboard a ship, in a dungeon or hangar, on foot on a planet, over or inside a gas giant's clouds, or altitude / nearest planet.",
+   "how": "Checks your situation in order and formats it, with distances by `CosmosHud._dist`; near a gas giant it gives the height over its cloud tops or how deep in them you are.",
    "why": "Meant as the HUD's location line; no caller in the project uses it at present.",
    "change": "Keep it in step with new places you can be (a new deck kind), or remove it if the HUD never needs it."
   },

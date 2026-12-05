@@ -1,14 +1,14 @@
 {
  "file": {
   "role": "The red fox: its own skinned model and its own motion. CosmosCreature uses it for fauna whose kind has `model: \"fox\"` - one shared mesh and skin, a skeleton and `Rig` per fox; CosmosWarm starts the build at the title. CosmosMammoth reuses its `FoxPart` for its own mesh.",
-  "principles": "- One mesh for every fox: built once on a worker (`start`), one surface, one draw call; each fox only owns a cheap skeleton.\n- The body is lofted tubes and blobs bound to two bones each; colours are data in the vertex colour (white, black, eye) and fox.gdshader turns them into fur.\n- Motion is procedural: `Rig.step` blends walk, trot and gallop by speed and adds idle acts - no animation clips.",
+  "principles": "- One mesh for every fox: built once on a worker (`start`), one surface, one draw call; each fox only owns a cheap skeleton.\n- The body is lofted tubes and blobs bound to two bones each; colours are data in the vertex colour (white, black, eye; alpha the ear's thinness, the nose's gloss) and CUSTOM0 holds each vertex's rest place and how far it faces up - fox.gdshader turns them into fur that rides with the bones.\n- Where a limb, the neck or an ear grows out of the body, its normals are turned towards the body's (`_melt`) so the fur shows no crease.\n- Motion is procedural: `Rig.step` blends walk, trot and gallop by speed and adds idle acts - no animation clips.",
   "change": "- Shape: the point and radius lists in the Builder's functions (unit space: y up, forward -z, about 1 unit tall at the shoulder).\n- Bones: `BONES` and the enum must stay in the same order; the bind poses come from `BONES`.\n- Motion: the numbers in `Rig.step`, `_leg` and `_pose` (radians, seconds).\n- tests/test_fox.gd reads `made`; see one in the game where foxes live, or at the title warm-up."
  },
  "blocks": {
   "const SHADER": {
-   "hash": "2b469266dcf7",
-   "role": "The fox's coat shader and its 26 bones: name, parent and rest position in unit space.",
-   "change": "Rest positions are global (not relative to the parent) - `skeleton` subtracts the parent's. Adding a bone means adding it to the enum in the same place and binding mesh parts to it."
+   "hash": "692ff44e3f25",
+   "role": "The fox's coat shader, its mesh's extra channel (CUSTOM0 as RGBA floats: rest place and facing-up) and its 26 bones: name, parent and rest position in unit space.",
+   "change": "Rest positions are global (not relative to the parent) - `skeleton` subtracts the parent's. Adding a bone means adding it to the enum in the same place and binding mesh parts to it. The mesh format (FORMAT) must be passed wherever the arrays become a surface."
   },
   "enum {": {
    "hash": "46e438572fcc",
@@ -35,9 +35,9 @@
    "change": "Trivial."
   },
   "func mesh": {
-   "hash": "b41f197ace31",
+   "hash": "c79c2e64b422",
    "role": "The shared fox mesh, finishing it if needed.",
-   "how": "Waits for the worker (if needed), makes an ArrayMesh from the body arrays, queues its LODs (`LodKit.later`), sets a big custom AABB and records `made`.",
+   "how": "Waits for the worker (if needed), makes an ArrayMesh from the body arrays with FORMAT (the CUSTOM0 channel), queues its LODs (`LodKit.later`, same format), sets a big custom AABB and records `made`.",
    "why": "The custom AABB covers leaps, sitting and the streaming tail, so the skinned fox isn't culled while its bones move it outside the rest shape.",
    "change": "Only call it after `is_ready` in game code, or it blocks. Grow the AABB if a new pose reaches further."
   },
@@ -70,23 +70,23 @@
    "change": "Trivial."
   },
   "class FoxPart": {
-   "hash": "48b73b895805",
-   "role": "A mesh part that also stores each vertex's bones and weights.",
-   "how": "Extends the dragonfly's Part with bone and weight arrays.",
-   "why": "Needed for a skinned mesh; the mammoth extends it too.",
-   "change": "Four bones per vertex; only two are used."
+   "hash": "b8dbc391d9da",
+   "role": "A mesh part that also stores each vertex's bones and weights, its rest place (CUSTOM0) and normal blends where parts melt into each other.",
+   "how": "Extends the dragonfly's Part with bone, weight and rest arrays, and `melt`: runs of five floats [vertex, normal x y z, amount].",
+   "why": "Needed for a skinned mesh whose fur detail stays put on the body as it moves; the mammoth extends it too.",
+   "change": "Four bones per vertex; only two are used. `rest` is filled per vertex by `_vert`, `melt` by `_melt`."
   },
   "FoxPart.func arrays": {
-   "hash": "bab93a3fb454",
-   "role": "The mesh arrays including bones and weights.",
-   "how": "The parent's arrays plus `ARRAY_BONES` and `ARRAY_WEIGHTS`.",
-   "why": "So `add_surface_from_arrays` makes a skinned surface.",
-   "change": "Trivial."
+   "hash": "58af6ec759e6",
+   "role": "The mesh arrays including bones, weights, rest places and melted normals.",
+   "how": "The parent's arrays plus `ARRAY_BONES`, `ARRAY_WEIGHTS` and, when filled, `ARRAY_CUSTOM0`; then each melt entry lerps that vertex's normal towards the given one by its amount.",
+   "why": "So `add_surface_from_arrays` makes a skinned surface whose joins are lit as one piece.",
+   "change": "Melt is applied after the parent computed normals, so it must stay last."
   },
   "class Builder": {
-   "hash": "74f7e6335f17",
+   "hash": "31b117f1208c",
    "role": "Builds the fox's mesh from its parts, with counts; its properties in `pv`.",
-   "how": "`run` calls each part maker; `jl` the joints `_part` adds; `hoff` how far the neck moved the head.",
+   "how": "`run` calls each part maker; `jl` the joints `_part` adds; `hoff` how far the neck moved the head; `skull_c` / `skull_r` the skull's middle and radii, so what grows out of it can be lit with it (`_melt`). EAR is the alpha marking an ear's thin skin.",
    "why": "Runs on a worker: plain data only.",
    "change": "Add a part by a method that starts with `_part`, called from `run`."
   },
@@ -98,25 +98,25 @@
    "change": "Add new body parts here."
   },
   "Builder.func _vert": {
-   "hash": "0d8fc3837a93",
-   "role": "Adds one vertex with its two bones and blend weight.",
-   "how": "`sk` is (bone a, bone b, weight of b); a same-bone pair gets weight 0.",
-   "why": "Two-bone blends are enough for smooth joints and keep the data simple.",
-   "change": "Trivial."
+   "hash": "58d6acb91886",
+   "role": "Adds one vertex with its two bones, blend weight and rest data.",
+   "how": "`sk` is (bone a, bone b, weight of b); a same-bone pair gets weight 0. Also appends its rest place and `up` (-1 belly .. 1 back) to `rest`.",
+   "why": "Two-bone blends are enough for smooth joints; the rest place lets the shader's fur detail ride with the bones, and `up` shades back and belly.",
+   "change": "Every vertex must go through here so the arrays stay the same length."
   },
   "Builder.func loft": {
-   "hash": "8c587fc83b42",
+   "hash": "4082d3cee1b9",
    "role": "A tube through points with elliptical rings, skinned to bones, coloured per vertex.",
-   "how": "Frames carried along the path; each vertex gets its colour (through `_coat`), UV and bone pair; quads between rings, fans to close the ends.",
+   "how": "Frames carried along the path; each vertex gets its colour (through `_coat`), UV (round, along in units) and bone pair, and its outward direction's y as `up`; quads between rings, fans with a centre vertex to close the ends.",
    "why": "One routine for every part keeps the mesh consistent.",
-   "change": "Keep vertices in rest pose: the rig moves them."
+   "change": "Keep vertices in rest pose: the rig moves them. Pass close_start / close_end false where a part opens into another."
   },
   "Builder.func blob": {
-   "hash": "ed3f54c2e33b",
-   "role": "An ellipsoid of rings round `at`: the fox's small round pieces (eyes, nose, ruffs).",
-   "how": "Rings from pole to pole along `axis`, each an ellipse of the radii; `taper` (a back and a front scale) narrows one half.",
-   "why": "One helper for every rounded piece, the same vertex order as the game's when `taper` is empty.",
-   "change": "Pass `taper` to make a piece egg-shaped."
+   "hash": "0e49630699d2",
+   "role": "An ellipsoid round `at` along `axis`, bound to one bone: skull, nose, eyes, ruffs.",
+   "how": "Rings from pole to pole; its reach along the axis is the radii dotted with the axis' absolute value, the ring radii the other two; `taper` ([back, front] scales) lerps the radii from one end to the other. Built through `loft`.",
+   "why": "One helper for every rounded piece; with no taper the same points as before.",
+   "change": "Pass `taper` to make a piece egg-shaped (the nose)."
   },
   "Builder.func coat": {
    "hash": "25c372547c13",
@@ -133,23 +133,23 @@
    "change": "Add a section property with an identity default."
   },
   "Builder.func _neck_head": {
-   "hash": "9ee6173905d3",
-   "role": "The neck and head part, then the ruffs (ruffs#L, ruffs#R) at the cheeks.",
-   "how": "The neck and skull swept from their properties (rings, sides, lift, arch, tilt, cheek white); then per side `_part` and a blob for the ruff, its size, place, angle and coat colours from the ruffs' rows.",
+   "hash": "135af669db69",
+   "role": "The head part: the neck, the skull and the cheek ruffs (ruffs#L, ruffs#R), then the muzzle and ears.",
+   "how": "The neck lofted from the chest (length, arch, tilt, thickness from its properties; `hoff` records how far it moved the head) with a white throat and its root melted into the chest; the skull a blob placed by its properties (its centre and radii kept for later melts) with white cheeks; per side `_part` and a blob for the ruff, shaped and coloured by the ruffs' rows and melted into the head's fur.",
    "why": "The ruffs are separate objects the user picks; at the defaults the same points as the game's.",
-   "change": "Shape the head with its rows, the ruffs with theirs."
+   "change": "Shape the head with its rows, the ruffs with theirs; anything that grows from the skull should `_melt` towards `skull_c` / `skull_r`."
   },
   "Builder.func _legs": {
-   "hash": "df5f285cf87e",
+   "hash": "6507aa57bcd5",
    "role": "Four slender legs, each a part of its own, black stockings below.",
-   "how": "Per leg a loft through its bones' rest points (stance, spacing, knees, hocks, paws from its properties), weighted along its four bones.",
-   "why": "The rig swings the bones; the stockings are colour.",
-   "change": "Leg joints come from `BONES`."
+   "how": "Per leg a loft from the shoulder or haunch through its bones' rest points to the toe (stance, spacing, shoulder top, knees out, hock angle, paw length, thicknesses from its properties), weighted along its four bones and the chest or pelvis at the top; the top's normals melted into the body's.",
+   "why": "The rig swings the bones; the stockings are colour; melting the top hides the join with the body.",
+   "change": "Leg joints come from `BONES`; leg proportions from the thickness rows."
   },
   "Builder.func _tail": {
-   "hash": "3609d6aee272",
+   "hash": "65cdeef0e958",
    "role": "The bushy brush with its white tip.",
-   "how": "Rings along the four tail bones (length, bush, carriage from its properties), weighted between neighbours.",
+   "how": "Rings along the four tail bones plus an end point (length, set, droop, curl, swing, base, bush, peak, flatten, tip size from its properties), weighted between neighbours; colours give the white tip, a pale underside and a darker top; its root melted into the rump.",
    "why": "The rig sways it bone by bone.",
    "change": "Shape it with the brush's rows."
   },
@@ -215,11 +215,11 @@
    "hash": "7a1d86e07ee2"
   },
   "func build_parts": {
+   "hash": "82ab99c6ee14",
    "role": "Morpheas's build of the fox: its properties applied, cut into its parts.",
-   "how": "A Builder with `pv` = the values, run on the calling worker; its mesh cut by its marks (Part.split) into each part's arrays, with the joints.",
-   "why": "The game keeps its one shared mesh (mesh()); Morpheas needs the parts separately, shaped by its sliders, still skinned to the same bones.",
-   "change": "New parts appear by themselves once the builder marks them with `_part`.",
-   "hash": "4350194adb7c"
+   "how": "A Builder with `pv` = the values, run on the calling worker; its mesh cut by its marks (Part.split) into each part's arrays, returned with the joints and the mesh format.",
+   "why": "The game keeps its one shared mesh (mesh()); Morpheas needs the parts separately, shaped by its sliders, still skinned to the same bones - and the format so the CUSTOM0 channel survives.",
+   "change": "New parts appear by themselves once the builder marks them with `_part`."
   },
   "Builder.func pf": {
    "role": "A property of the build: its value from `pv`, or `d` (the game's own) when not set.",
@@ -264,25 +264,32 @@
    "hash": "7e675c78e02b"
   },
   "Builder.func _coat": {
+   "hash": "f962807cfba5",
    "role": "A coat colour as the whole-asset properties have it: more or less white and black.",
-   "how": "The eyes (b) and the nose (a 0.5) as they are; the coat's r and g scaled when moved.",
-   "why": "The shader reads those channels as white and black fur.",
-   "change": "Add a whole-coat property here.",
-   "hash": "41ba5d51e147"
+   "how": "Leaves eyes (b set) and the nose (alpha 0.5) as they are; for coat colours (alpha 1, or an ear's EAR) scales r and g when the properties moved.",
+   "why": "The shader reads those channels as white and black fur; ears are coat too.",
+   "change": "Add a whole-coat property here; a new special alpha must be skipped here too."
   },
   "Builder.func _muzzle": {
+   "hash": "854b24395df6",
    "role": "The muzzle part, then its nose, the eyes (eyes#L, eyes#R) and the whiskers (whiskers#L, whiskers#R), each a part of its own.",
-   "how": "The muzzle swept forward (root, bridge, middle, lift, tip from its properties); then `_part` and the geometry for the nose, each eye (size, place, slant, pupil, amber) and each side's whiskers (count, fan, length, droop, curve).",
-   "why": "Each eye, the nose and each side's whiskers are separate objects; a side's whiskers are one run, like a railing's balusters.",
-   "change": "Shape each with its kind's rows; keep `_part` before each piece.",
-   "hash": "44460d1630ba"
+   "how": "The muzzle lofted forward (length, droop, lift, tip, width, depth, taper and per-ring sizes from its properties; white jaw, darker tip) and melted out of the skull; then `_part` and the geometry for the nose (a glossy tapered blob), each eye (size, place, angle, slant, sink, pupil, amber - colour alpha grows toward the pupil) and each side's whiskers (count, gap, fan, length, droop, curve, tip).",
+   "why": "Each eye, the nose and each side's whiskers are separate objects; a side's whiskers are one run, like a railing's balusters. `toff` keeps the nose and whiskers on the muzzle's moved tip.",
+   "change": "Shape each with its kind's rows; keep `_part` before each piece."
   },
   "Builder.func _ears": {
-   "role": "Two upright ears, each a part of its own: black backs and tips, pale insides.",
-   "how": "Per side a flat loft from base to tip (height, spread, lean, spacing, widths, cup from its properties) on its ear bone.",
+   "hash": "b35b864e714f",
+   "role": "Two upright ears, each a part of its own: black backs and tips, pale insides, thin enough for light through them.",
+   "how": "Per side a flat loft from base to tip (height, spread, lean, spacing, set, widths, cup from its properties) on its ear bone; the colour's alpha is EAR so the shader treats it as thin skin; the root is melted into the skull's fur.",
    "why": "Each ear on its own bone so the rig flicks them.",
-   "change": "Shape them with the ear rows.",
-   "hash": "6d7898266805"
+   "change": "Shape them with the ear rows."
+  },
+  "Builder.func _melt": {
+   "role": "Lights the vertices made since `from` as the round part they grow out of: each normal turned towards that part's surface normal there.",
+   "how": "The part is an ellipsoid (middle `c`, radii `r` - a huge radius along a long one); for each vertex `wf` gives an amount 0..1, and the ellipsoid's normal at it ((q - c) / r^2) is recorded in `melt`.",
+   "why": "Where a neck, leg, ear or ruff joins the body the two surfaces' normals differ, which shows as a crease in the fur; blending them hides the seam without merging geometry.",
+   "change": "Tune the falloff in each caller's `wf` (usually a smoothstep along the part); an amount near 1 makes the root look painted on.",
+   "hash": "a32f21f72498"
   }
  }
 }

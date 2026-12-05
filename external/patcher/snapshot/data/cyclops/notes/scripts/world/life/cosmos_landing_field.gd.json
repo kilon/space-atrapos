@@ -297,11 +297,11 @@
    "change": "Jobs must always be waited for (`Jobs.wait`), here and in `_exit_tree`. A live-reloaded look rebuilds only after the node is removed."
   },
   "func _exit_tree": {
-   "hash": "c0bb67963fa8",
-   "role": "Waits for any pad-building jobs still running when the node leaves the scene.",
-   "how": "Calls `Jobs.wait` on each.",
-   "why": "A worker writing into a freed dictionary would crash.",
-   "change": "Keep it if you add other jobs."
+   "hash": "e12d30113ebc",
+   "role": "Lets go of the pad-build jobs still out when the field leaves.",
+   "how": "Drops each job through `Jobs.drop` and clears the list.",
+   "why": "Waiting on them stalled a jump's first frame 260 ms on one still queued (the pool runs it on the waiting thread). Dropped, they're collected once done.",
+   "change": "The build functions must write only into what they captured, not into the field."
   },
   "func _mesh_of": {
    "hash": "162410b2f123",

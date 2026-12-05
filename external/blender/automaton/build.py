@@ -97,8 +97,11 @@ def points(clip):
 
 def export(name, art_id):
     """The model itself for the game (SheetPuppet's model mode): art/<id>_3d/<id>.glb -
-    every part joined into ONE mesh, each part's vertices held by its bone, the ink
-    outlines as geometry, all the actions as animations - and model.json: the clips
+    every part joined into ONE mesh ("Body"), each part's vertices held by its bone, the ink
+    outlines as geometry, all the actions as animations; a skin's detail layer (kit.layer:
+    its "...Detail" parts) joined into a second mesh, "Detail", on the same skeleton - the game
+    draws the two as one (CosmosModels), and a model saved from the game's mesh editor before
+    the layer changed still gets it (ModelOverride) - and model.json: the clips
     (frames, loop, marks, how high off the ground per frame, the rifle's muzzle and the
     hands as 3D points), the materials (the cel shading's colours: the game makes its own
     shaders from them) and the size it stands."""
@@ -154,9 +157,11 @@ def export(name, art_id):
     bpy.context.view_layer.update()
     dg = bpy.context.evaluated_depsgraph_get()
     made = []
+    layered = []        # (the detail layer's parts: a mesh of their own)
     for ob in list(kit.coll().objects):
         if ob.type != "MESH" or ob.parent != arm:
             continue
+        is_layer = "Detail" in ob.name
         if ob.parent_type == "BONE":         # (an older model: rigid parts on bones)
             me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
             me.transform(ob.matrix_world)
@@ -181,23 +186,41 @@ def export(name, art_id):
             ink = t.vertex_groups.get("ink")
             if ink:
                 t.vertex_groups.remove(ink)
-        made.append(t)
-    bpy.ops.object.select_all(action="DESELECT")
-    for t in made:
-        t.select_set(True)
-    bpy.context.view_layer.objects.active = made[0]
-    bpy.ops.object.join()
-    body = bpy.context.view_layer.objects.active
-    body.name = "Body"
-    body.parent = arm
-    am = body.modifiers.new("Armature", "ARMATURE")
-    am.object = arm
+        (layered if is_layer else made).append(t)
+
+    def joined(parts, name):
+        bpy.ops.object.select_all(action="DESELECT")
+        for t in parts:
+            t.select_set(True)
+        bpy.context.view_layer.objects.active = parts[0]
+        if len(parts) > 1:
+            bpy.ops.object.join()
+        o = bpy.context.view_layer.objects.active
+        o.name = name
+        o.data.name = name
+        o.parent = arm
+        am = o.modifiers.new("Armature", "ARMATURE")
+        am.object = arm
+        return o
+    body = joined(made, "Body")
+    extra = joined(layered, "Detail") if layered else None
+    if extra is not None:        # (no outline on the layer: its zero-thick shell left out)
+        ink_i = extra.data.materials.find("KIT_Ink")
+        if ink_i >= 0:
+            import bmesh
+            bm = bmesh.new()
+            bm.from_mesh(extra.data)
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index == ink_i], context="FACES")
+            bm.to_mesh(extra.data)
+            bm.free()
     arm.data.pose_position = "POSE"
     bpy.context.view_layer.update()
     out_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))), "art", art_id + "_3d")
     os.makedirs(out_dir, exist_ok=True)
     bpy.ops.object.select_all(action="DESELECT")
     body.select_set(True)
+    if extra is not None:
+        extra.select_set(True)
     arm.select_set(True)
     bpy.context.view_layer.objects.active = arm
     bpy.ops.export_scene.gltf(filepath=os.path.join(out_dir, art_id + ".glb"), export_format="GLB", use_selection=True,
@@ -237,11 +260,15 @@ def export(name, art_id):
         info[cname] = {"n": n, "loop": loop, "gun": bool(a.get("gun", old.get("gun", False))), "marks": old.get("marks", {}) if n == old.get("n") else {},
                        "air": old.get("air", [0.0] * n) if n == old.get("n") else [0.0] * n, "points": old.get("points", {}) if n == old.get("n") else {},
                        "override": True}
-    used = sorted({m.name for m in body.data.materials if m})
+    used = sorted({m.name for o in ((body, extra) if extra is not None else (body,)) for m in o.data.materials if m})
+    tris = sum(len(p.vertices) - 2 for p in body.data.polygons)
+    facts = {"fps": kit.FPS, "elevation": kit.ELEVATION, "clips": info, "overrides": ovr,
+             "materials": {k: mats[k] for k in used if k in mats}, "triangles": tris}
+    if extra is not None:
+        facts["detail"] = sum(len(p.vertices) - 2 for p in extra.data.polygons)   # (the layer's triangles: the "Detail" mesh)
+        facts["triangles"] = tris + facts["detail"]
     with open(os.path.join(out_dir, "model.json"), "w") as fh:
-        json.dump({"fps": kit.FPS, "elevation": kit.ELEVATION, "clips": info, "overrides": ovr,
-                   "materials": {k: mats[k] for k in used if k in mats}, "triangles": sum(len(p.vertices) - 2 for p in body.data.polygons)},
-                  fh, separators=(",", ":"))
+        json.dump(facts, fh, separators=(",", ":"))
     print("EXPORTED %s: %d verts, %d materials (%s), %d clips" % (art_id, len(body.data.vertices), len(used),
                                                                ",".join(k for k in used if k not in mats) or "all known", len(info)))
 

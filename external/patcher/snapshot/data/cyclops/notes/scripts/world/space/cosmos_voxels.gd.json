@@ -1,40 +1,40 @@
 {
  "file": {
-  "role": "A planet's dug ground as voxels: where you dig (or a cave is carved) the heightfield can't show pits, tunnels or overhangs, so this node meshes chunks of the ground round each carve from PlanetShape's density. CosmosPlanet makes it on the first dig (`redig`), calls `update` on its LOD visits and waits on `ready_at` before hiding the old ground there; the mesher itself is VoxelsLook (editable in Morpheas).",
-  "principles": "- Only round carves: elsewhere the heightfield draws the ground, and the two meet at the carves' rims.\n- Every chunk is meshed on a worker, at most `AT_ONCE` at a time, nearest the camera first; the main thread only adds the finished mesh.\n- A chunk is a cube on a grid fixed to the planet, keyed by Vector3i, rebuilt when a carve touches it (`dirty`).",
-  "change": "- Sizes and resolution are VoxelsLook's (`CHUNK`, `VOXEL`, `N`, `RIM`); change them there.\n- Reach: `NEAR` (carves meshed), `KEEP` (chunks kept), `DEEP_SEEN` (caves' draw distance).\n- Run `fps_test.py 3d` after changing `AT_ONCE` or sizes; test_cosmos waits on `building`."
+  "role": "A planet's carved ground as voxels: where you dig, and the planet's cave systems. The heightfield can't show pits, tunnels or overhangs, so this node meshes the ground round each dig in CHUNK cubes, and the caves' walls in cells of their own (CELL, PlanetCaves) - fine ones for passages, coarse ones for great caverns - with their dripstone and crystals, plus each system's lakes, skylights and glow while you're near. CosmosPlanet makes it, calls `update` on its LOD visits and waits on `ready_at` before hiding the old ground at a dig; the meshers are VoxelsLook and CaveLook (editable in Morpheas).",
+  "principles": "- Two grids, both fixed to the planet and keyed by Vector3i: dug-ground chunks (`chunks`) and cave cells (`cells`), each with its own queue, busy count and reach.\n- Every chunk and cell is meshed on a worker, a few at a time, nearest the camera first; the main thread only turns finished arrays into nodes.\n- Dug ground is drawn with the planet's terrain material; cave rock with CaveLook's materials by the cave's kind, made once a world (`_mats_of`) and told the planet's transform each frame (`_pre_draw`).\n- Coarse cave cells mesh a voxel past the sides that touch a fine cell, so the two overlap and no gap shows between their steps.",
+  "change": "- Sizes and resolution are VoxelsLook's (`CHUNK`, `VOXEL`, `N`, `RIM`) and PlanetCaves's (`CELL`); change them there.\n- Reach: `NEAR` / `KEEP` for digs, `CAVE_NEAR` / `CAVE_NEAR_BIG` / `CAVE_KEEP` for cave cells, the `*_SEEN` draw ranges, `PROPS_NEAR` for lakes and lights.\n- Run `fps_test.py 3d` after changing `AT_ONCE`, `CAVE_AT_ONCE`, sizes or reaches; test_cosmos waits on `building`."
  },
  "blocks": {
   "const CHUNK": {
-   "hash": "94cbc97c4b36",
-   "role": "The voxel grid's sizes (VoxelsLook's), how near carves are meshed (`NEAR`) and chunks kept (`KEEP`), how many build at once, how far a cave chunk is drawn, and the rim width.",
-   "change": "Keep `KEEP` above `NEAR` or chunks are dropped as soon as made. Raising `AT_ONCE` uses more workers and finishes sooner, but competes with the planet's own builds."
+   "hash": "c57937d7f72a",
+   "role": "The two grids' sizes and reaches. Dug ground: VoxelsLook's sizes, how near digs get chunks (`NEAR`) and how far chunks are kept (`KEEP`), builds at once, how far a deep (cave) chunk is drawn. Caves: the cell size, how near a passage's and a great cavern's cells are made and how far kept, builds at once, how far rock and dripstone are drawn, and how near a system you must be for its lakes and lights.",
+   "change": "Keep each KEEP above its NEAR or cells are dropped as soon as made. The `*_SEEN` ranges trade distance seen in a cave for draw cost; crystals and great caverns get double the dripstone range (`_caves_process`)."
   },
   "var planet": {
-   "hash": "1f6351c1092d",
-   "role": "The owning planet, the chunks (mesh instance, worker task, its result, dirty flag), the build queue, the count building, and where `update` last looked.",
-   "change": "Edit `chunks` only on the main thread; workers write only into their chunk's `out` array."
+   "hash": "6e9234a8db92",
+   "role": "State: the owning planet; dug-ground chunks, their queue and busy count, and where `update` last looked; the cave cells, their queue and busy count; `_how` (every cell the caves' walls cross: passage or great cavern, and which system); the cave materials by kind; each system's props node; the skylight timer.",
+   "change": "Edit `chunks` and `cells` only on the main thread; workers write only into their entry's `out` array. `_how` is built once (`_how_made`); clear it if a world's caves can change."
   },
   "func _ready": {
-   "hash": "041a1cd4b461",
-   "role": "Names the node \"Voxels\".",
-   "how": "Sets `name`.",
-   "why": "Makes it easy to find in the tree and the live inspector.",
-   "change": "Nothing else is set up here; `planet` is assigned by CosmosPlanet."
+   "hash": "d05c9c3f939f",
+   "role": "Names the node \"Voxels\" and hooks the cave materials' per-frame update.",
+   "how": "Sets `name`; connects RenderingServer.frame_pre_draw to `_pre_draw`.",
+   "why": "The name makes it easy to find in the tree and the live inspector; the hook runs after the floating origin has moved the planet, just before drawing.",
+   "change": "Disconnect anything connected here in `_exit_tree` - the RenderingServer outlives the node."
   },
   "func _exit_tree": {
-   "hash": "72eeda097631",
-   "role": "Waits for every chunk still building before the node goes.",
-   "how": "`wait_for_task_completion` on each live task.",
-   "why": "A worker still writing into a freed node's data would crash; the project's rule is every worker task waited for.",
-   "change": "Keep this whenever tasks are added elsewhere."
+   "hash": "6f52c410e40d",
+   "role": "Disconnects the pre-draw hook, waits for the chunks still building, and lets go of the cave cells' tasks.",
+   "how": "`wait_for_task_completion` on each live chunk task. For the cells: sets `_stop` (a task not started yet then does nothing) and hands each live task to `Jobs.adopt`, which collects it once done.",
+   "why": "A dangling signal would call into a freed node. Waiting on a cave cell not yet started ran its whole build on the main thread - a long frame on leaving a world; the cell workers write only into their own `out` array, so they can finish after the node is gone.",
+   "change": "Keep this in step whenever a new kind of task or signal is added; a task that writes into the node must still be waited for."
   },
   "func carve": {
-   "hash": "635a25fd2eca",
-   "role": "A new carve: every chunk it touches is (re)built.",
-   "how": "Works out the chunk range covering the carve plus a metre and wants each, marked again.",
-   "why": "Chunks already drawn must be remeshed to show the new hole.",
-   "change": "Called by CosmosPlanet.redig; `carve_chunks` is the same without forcing a rebuild."
+   "hash": "983ea3a380fb",
+   "role": "A new carve: every dug-ground chunk it touches is (re)built, and so is every cave cell it touches.",
+   "how": "Works out the chunk range covering the carve plus a metre and wants each again; does the same over the cave cells, marking existing clean ones dirty and queuing them.",
+   "why": "Chunks and cells already drawn must be remeshed to show the new hole - digging into a cave wall changes the cell's rock.",
+   "change": "Called by CosmosPlanet.redig. Cave cells not built yet aren't created here: `_caves_update` makes them when you're near, and they'll see the carve then."
   },
   "func _want": {
    "hash": "8c52b78516d9",
@@ -44,10 +44,10 @@
    "change": "A chunk mid-build that gets dirty is re-queued when its build finishes (`_process`)."
   },
   "func update": {
-   "hash": "900233423c55",
-   "role": "On the planet's LOD visits: wants chunks for carves near you and drops far ones.",
-   "how": "Skips unless you've moved 25 m; asks PlanetShape for carves within `NEAR`; frees idle chunks beyond `KEEP`.",
-   "why": "Keeps memory and node count bounded as you walk across a dug world.",
+   "hash": "a66d48dd29ea",
+   "role": "On the planet's LOD visits: wants chunks for digs near you, drops far ones, then does the same for the caves.",
+   "how": "Skips unless you've moved 25 m; asks PlanetShape for carves within `NEAR`; frees idle chunks beyond `KEEP`; then `_caves_update`.",
+   "why": "Keeps memory and node count bounded as you walk across a dug world or through a cave system.",
    "change": "Chunks with a running task are never dropped here (the task must be waited for first)."
   },
   "func ready_at": {
@@ -65,25 +65,128 @@
    "change": "Called by `update`."
   },
   "func _process": {
-   "hash": "9d23bc9d4661",
-   "role": "Each frame: takes in finished chunks and starts new builds.",
-   "how": "Turns completed results into a MeshInstance3D with the planet's terrain material (deep cave chunks get a short draw range; `patch_info` tells the shader its centre), re-queues dirty ones, lets the planet settle its cuts, then starts the nearest queued chunks, dropping those no carve reaches.",
-   "why": "Meshing on workers and only adding nodes here keeps each frame light.",
+   "hash": "b3330a802f89",
+   "role": "Each frame: takes in finished dug-ground chunks, starts new builds, then runs the caves' half (`_caves_process`).",
+   "how": "A finished result is [dug ground, cave-mouth rock, deep]: the rock goes in a node with the cave's rock material (`_mesh_node`), the ground in a MeshInstance3D with the planet's terrain material (deep ones get a short draw range; `patch_info` tells the shader its centre). Dirty ones are re-queued, the planet settles its cuts, then the nearest queued chunks start on workers (VoxelsLook.mesh_all with `only` 1 - the caves' own walls are the cells' job), dropping those no dig reaches.",
+   "why": "Meshing on workers and only adding nodes here keeps each frame light; splitting a chunk's cave rock from its ground lets each have its own material.",
    "change": "Capture plain values for the worker lambda (`shape`, `o`, `pk`), never the node. Sorting the queue each frame is fine while it's short."
   },
   "func building": {
-   "hash": "3e01f8ed4cc0",
-   "role": "Whether chunks are still being made (tests wait on it).",
-   "how": "Busy count or a non-empty queue.",
-   "why": "Tests need to know when dug ground is complete.",
-   "change": "Keep it true while anything is queued."
+   "hash": "f22395441705",
+   "role": "Whether chunks or cave cells are still being made (tests wait on it).",
+   "how": "Either busy count, or either queue non-empty.",
+   "why": "Tests need to know when dug ground and the caves round you are complete.",
+   "change": "Keep it true while anything is queued in either grid."
   },
   "func mesh_chunk": {
    "hash": "1dc722968b9e",
    "role": "(Worker) Meshes one chunk - a thin wrapper over VoxelsLook.mesh_chunk.",
    "how": "Passes the shape, the chunk's origin and the nearby digs.",
    "why": "The look lives in VoxelsLook so Morpheas can edit it; this keeps the game's call site stable.",
-   "change": "Runs on a worker: no scene-tree access in the mesher."
+   "change": "Runs on a worker: no scene-tree access in the mesher. `_process` itself now calls VoxelsLook.mesh_all directly (to split off the caves' walls); this stays for callers that want a whole chunk."
+  },
+  "func _pre_draw": {
+   "hash": "1fb9be21b972",
+   "role": "Just before each frame is drawn, tells every cave material where the planet is.",
+   "how": "Sets `planet_inv` (the planet's inverse transform) on each rock, dripstone and crystal material made so far.",
+   "why": "The cave shaders sample their noise in planet-local space so the rock pattern stays on the rock as the floating origin and the planet's spin move it.",
+   "change": "Add any new cave material to `_mats` so it gets this too. Returns early when no cave material has been made."
+  },
+  "func _free_chunk": {
+   "hash": "023e4001c4d4",
+   "role": "Frees a chunk's nodes - its dug ground (`mi`) and its cave-mouth rock (`mi2`).",
+   "how": "queue_free on each that's still valid, then clears the slot.",
+   "why": "A chunk is rebuilt or dropped as a whole; both its nodes must go together.",
+   "change": "Add any new per-chunk node name to the list here."
+  },
+  "func _mesh_node": {
+   "hash": "b63ed04cb927",
+   "role": "Makes a mesh node from arrays: one surface, a material, a position and a draw range, no shadows.",
+   "how": "ArrayMesh from the arrays, a MeshInstance3D added under this node.",
+   "why": "Shared by the cave-mouth rock in chunks and the cave cells' rock. Caves are lit by your lamp, which casts no shadows, so casting them would be cost for nothing.",
+   "change": "Call only on the main thread."
+  },
+  "func _mats_of": {
+   "hash": "f2eec796ac53",
+   "role": "The materials of a cave kind: [rock, dripstone, crystal], made once a world.",
+   "how": "CaveLook's material makers with the planet's radius and the shared noise texture, cached by kind.",
+   "why": "Every cell of a kind shares the same three materials, so they batch and `_pre_draw` has few to update.",
+   "change": "New cave materials go in this list (and their shaders into CosmosWarm)."
+  },
+  "func _kind_at": {
+   "hash": "71fda8937c41",
+   "role": "The cave kind at a planet-local point: its cell's system's, or the nearest mouth's system's if no cave wall crosses that cell.",
+   "how": "Looks the cell up in `_how`; otherwise picks the system whose mouth is closest. \"dry\" when the world has no caves.",
+   "why": "A chunk's cave-mouth rock and the cave air (cw_caves `_cave_air`) need a kind even outside the cells that hold walls.",
+   "change": "Called from cw_caves too; keep it cheap - it runs a few times a second while you're underground."
+  },
+  "func _how_made": {
+   "hash": "4c744fa6a85d",
+   "role": "Builds `_how`: every cell the caves' walls cross, with whether it's a passage's (1) or a great cavern's (2) and which system.",
+   "how": "Walks PlanetCaves.cells_of for each system (flat runs of x, y, z, how); the first system to claim a cell keeps it.",
+   "why": "One dictionary lookup then answers \"is there cave here, and what kind\" for `_kind_at` and the coarse cells' neighbour check.",
+   "change": "Runs once; it's a no-op after the first fill."
+  },
+  "func _caves_update": {
+   "hash": "770a379ea6b7",
+   "role": "On the LOD visit: wants the cave cells round you, upgrades nearby passage cells to fine, drops far cells, and makes or frees each system's props.",
+   "how": "For each system within `CAVE_NEAR_BIG` of its bounds, walks its cells: a passage cell nearer than `CAVE_NEAR` is fine (0.5 m voxels), everything else coarse (1 m); new cells within `CAVE_NEAR_BIG` are queued, existing coarse ones that become fine are re-queued. Props come within `PROPS_NEAR` and go beyond 1.5x that. Idle cells beyond `CAVE_KEEP` are freed and their dripstone solids cleared.",
+   "why": "Far passages drawn coarse mean a great cavern's far wall never shows a hole where a passage meets it; fine detail only where you can see it.",
+   "change": "A fine cell is never turned back to coarse - it stays fine until dropped. Clear `set_drips` whenever a cell goes, or invisible dripstone would still block you."
+  },
+  "func _caves_process": {
+   "hash": "c34b234fbdf0",
+   "role": "Each frame: puts in finished cave cells (rock, dripstone, its solids), updates the skylights every half second, and starts the nearest queued cells.",
+   "how": "A finished cell's old nodes are freed, its rock added with the kind's material, each dripstone kind as a MultiMesh of CaveLook's shared meshes from the worker-made buffer, and the big ones' solids handed to PlanetCaves.set_drips. A coarse cell next to a fine passage cell gets the `ext` bit for that side so it meshes a voxel past it. Workers run `cell_mesh` into the cell's `out` array, unless `_stop` is set by then.",
+   "why": "Building the rock and placing the dripstone on the same worker keeps the main thread to node making; MultiMesh buffers made there need only assigning here. The stop check lets `_exit_tree` drop queued cells instead of waiting for them.",
+   "change": "Capture plain values (and `_stop`, `out`) for the worker lambda, never the node. The `ext` side order (-x +x -y +y -z +z) must match VoxelsLook.mesh_all's bits."
+  },
+  "func cell_mesh": {
+   "hash": "945e25ef8e19",
+   "role": "(Worker) One cave cell: its rock's mesh arrays and its dripstone.",
+   "how": "VoxelsLook.mesh_all over the cell with `only` 2 (the caves' walls alone), 0.5 m voxels or 1 m for coarse ones (meshed past the `ext` sides), with the cave shapes reaching the cell; then CaveLook.place grows dripstone from the rock's vertices and normals.",
+   "why": "Static and given plain values so it's safe on a worker and callable from tests and Morpheas.",
+   "change": "No scene-tree access. The dictionary's keys (`rock`, `drips` with cone / column / curtain / gem / solids) are what `_caves_process` reads."
+  },
+  "func _make_props": {
+   "hash": "e66534a59715",
+   "role": "A cave system's extras: its lakes (water, lava or ice, a lava one lighting the roof), its skylights (a light shaft, a spotlight of daylight on the floor, a bounce light, plants round the foot) and a faint glow in great caverns of karst, crystal or ice caves.",
+   "how": "Builds them under one Node3D per system, planet-local, positions unwarped from PlanetCaves's data; the skylight pieces are named Shaft / Daylight / Bounce so `_props_light` can find them. No shadows on any of the lights.",
+   "why": "These are few and big, so they're made per system when you're near rather than per cell.",
+   "change": "Keep the Shaft / Daylight / Bounce names if you change the skylight. Lights here cost per pixel; keep their ranges tight."
+  },
+  "func _plants": {
+   "hash": "a6591d5445c6",
+   "role": "Ferns and moss under a skylight: 40 small plants in a ring round the rock fall, set on the cave floor.",
+   "how": "A seeded MultiMesh of CaveLook's curtain mesh, each scaled and turned to lie along the floor found by PlanetShape.floor_below, in a green double-sided material.",
+   "why": "Daylight reaching a cave floor is where plants would grow; it makes the skylight's foot read as lit.",
+   "change": "Seeded from the system so the same plants come back each visit; the material is made per call - share it if skylights get many."
+  },
+  "func _props_light": {
+   "hash": "f9197dd78251",
+   "role": "Every half second, turns each skylight's shaft and lights up or down with the sun over that spot on the world.",
+   "how": "Strength from how high the sun stands over the skylight's direction; sets the shaft's `strength`, the daylight's and bounce's energy, and hides them at night.",
+   "why": "A skylight should go dark when its side of the world turns away from the sun.",
+   "change": "Paced by `_sun_t` in `_caves_process`; the 6.0 and 0.9 energies are here."
+  },
+  "func _frame": {
+   "hash": "7e0a09b2dad3",
+   "role": "A basis whose y axis is `up`.",
+   "how": "Takes a side vector from `_side` and completes the frame with a cross product.",
+   "why": "Lakes, shafts and plants are all laid on a surface facing `up`.",
+   "change": "Not orthonormal-checked: pass a unit vector."
+  },
+  "func _side": {
+   "hash": "10e2cea8c91b",
+   "role": "A unit vector at right angles to `up`.",
+   "how": "Crosses `up` with world up, or world right when `up` is nearly vertical.",
+   "why": "Avoids a zero-length cross product near the poles.",
+   "change": "Used by `_frame` and to aim the skylight's spotlight."
+  },
+  "var _stop": {
+   "hash": "e3b2683faa00",
+   "role": "The cave cells' stop flag, shared with their workers: set when the node leaves.",
+   "change": "An array so the worker lambdas share it (a bool would be captured as a copy). Never cleared: a node that left doesn't build caves again."
   }
  }
 }

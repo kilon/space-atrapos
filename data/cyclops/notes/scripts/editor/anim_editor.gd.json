@@ -44,11 +44,11 @@
    "change": "Any new field must check `_syncing` in its signal and be filled in `_sync_clip_fields`."
   },
   "func _build_view": {
-   "hash": "195d6eda2ea7",
-   "role": "Builds the 3D view: a SubViewport with its own world, lights, a floor grid, a camera, and the overlay that draws bones and takes input.",
-   "how": "Renders on demand (`UPDATE_ONCE`), key and rim lights, filmic tonemapping; the Overlay sits on top for picking.",
-   "why": "Rendering only when something changes keeps Talos light while the editor is open.",
-   "change": "Lighting and background are here. Anything that changes the view must call `_redraw` or it won't show."
+   "hash": "894f9e613370",
+   "role": "Builds the 3D view: a row of Front / Side / Top buttons and the controls hint, then a SubViewport with its own world, lights, a floor grid, a camera, and the overlay that draws bones and takes input.",
+   "how": "The view buttons use the shared \"visible\" eye icon; the SubViewport renders on demand (`UPDATE_ONCE`) with 4x MSAA, a flat dark background, a shadowed key light from the upper left and a cool rim light from behind, filmic tonemapping. The Overlay fills the holder on top of the viewport and catches the mouse.",
+   "why": "Rendering only when something changes keeps Talos light while the editor is open; the rim light picks out the metal's edges.",
+   "change": "Lighting and background are here. Anything that changes the view must call `_redraw` or it won't show. Icon names must exist in EditorIcons (\"eye\" is Cyclops's emblem - use \"visible\" for an eye)."
   },
   "func _grid": {
    "hash": "02ff98c8cd9c",

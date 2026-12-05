@@ -15,6 +15,10 @@ shader_type spatial;
 // stripes), 16 gilt, 17 glowing blue glass, 18 leaves, 19 blossoms, 20 a frieze
 // of round beam ends, 21 a painted wall (by the height over its storey's foot:
 // a dado of running waves, the field in the house's colour, white under the cornice).
+// The towns' places (TownPlaces - squares, parks, canals): 22 still water in a basin (a fountain's, a pond's -
+// COLOR.g over a half: ice), 23 packed earth and gravel (COLOR.g: dark soil .. pale sand), 24 a lawn (COLOR.g
+// over a half: a cold world's frosted gravel); pictures 8 an awning's cloth in the empire's colours, 9 a pebble
+// floor's roundel in them.
 render_mode cull_back;
 #include "res://shaders/world/lod_morph.gdshaderinc"
 
@@ -386,6 +390,47 @@ vec4 picture(int id, vec2 uv, float aa) {
 		col = mix(srgb(0.6, 0.1, 0.07), srgb(0.93, 0.88, 0.74), k);
 		col = mix(col, srgb(0.16, 0.34, 0.66), inked(abs(fract(uv.x * 9.0) - 0.5) - 0.06, aa * 9.0) * k);
 		col *= 0.88 + 0.12 * sin(uv.y * 14.0);
+	} else if (id == 8) {
+		// An awning's cloth in the empire's colours: broad stripes of its accent on pale, a thin line between.
+		float k = mod(floor(uv.x * 7.0), 2.0);
+		col = mix(slot_color[3].rgb * 1.15, slot_color[2].rgb * 0.95, k);
+		col = mix(col, slot_color[6].rgb, inked(abs(fract(uv.x * 7.0) - 0.5) - 0.07, aa * 7.0) * k);
+		col *= 0.86 + 0.14 * sin(uv.y * 13.0);
+	} else if (id == 9) {
+		// A pebble floor's roundel (1 x 1) in the empire's colours: a star of sixteen rays in rings, a running
+		// wave round it, a square border.
+		vec2 q = uv - 0.5;
+		float r = length(q);
+		float a = atan(q.y, q.x) / 6.2831853;
+		vec3 pale = slot_color[2].rgb, acc = slot_color[3].rgb, trim = slot_color[6].rgb, dark = slot_color[7].rgb * 3.0;
+		col = pale * 0.92;
+		float e = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
+		col = mix(col, acc, inked(abs(e - 0.035) - 0.016, aa));
+		col = mix(col, dark, inked(abs(e - 0.065) - 0.004, aa));
+		vec2 cq = abs(q) - 0.4;
+		col = mix(col, trim, inked(length(cq) - 0.035, aa) * step(0.47, r));
+		if (r < 0.46) {
+			col = acc;
+			float t = (r - 0.36) / 0.1;
+			if (t > 0.0) {
+				col = mix(pale, acc, wave(a * 20.0, t, aa * 10.0));
+			}
+			col = mix(col, dark, inked(abs(r - 0.46) - 0.005, aa));
+			col = mix(col, dark, inked(abs(r - 0.36) - 0.004, aa));
+		}
+		if (r < 0.36) {
+			col = pale;
+			float sa = abs(fract(a * 16.0 + 0.5) - 0.5) * 2.0;
+			float big = step(0.5, fract(a * 8.0 + 0.25));
+			float reach = mix(0.33, 0.23, big);
+			float star = r - 1.0 / mix(1.0 / reach, 1.0 / 0.09, sa);
+			col = mix(col, mix(acc, trim, big), inked(star, aa));
+			col = mix(col, trim, inked(r - 0.07, aa));
+			col = mix(col, dark, inked(abs(r - 0.07) - 0.004, aa));
+			col = mix(col, acc, inked(r - 0.035, aa));
+		}
+		float peb = hash(vec3(floor(uv * 90.0), 2.0));   // (its pebbles: each a little its own)
+		col *= 0.86 + 0.22 * peb;
 	}
 	return vec4(col, gilt);
 }
@@ -410,7 +455,7 @@ void fragment() {
 		i = 2;
 	}
 	float n = texture(noise_tex, v_obj * 0.22).r * 0.55 + texture(noise_tex, v_obj * 1.05).r * 0.3 + texture(noise_tex, v_obj * 4.6).r * 0.15;
-	float tone = (raw == 15 || raw == 21) ? 0.5 : COLOR.g;   // (those: something else in their green)
+	float tone = (raw == 15 || raw >= 21) ? 0.5 : COLOR.g;   // (those: something else in their green)
 	vec3 mott = vec3((0.86 + 0.24 * n) * (0.93 + 0.14 * tone));
 	vec3 c = slot_color[i].rgb * mott;
 	int code = raw == 15 ? 0 : int((1.0 - COLOR.a) * 64.0 + 0.5);   // (built pieces: paint + 9 x wear)
@@ -421,6 +466,7 @@ void fragment() {
 	}
 	float rough = slot_look[i].x + (n - 0.5) * 0.15;
 	float metal = slot_look[i].y;
+	float spec = 0.25;   // (plaster and stone: little of the sky mirrored - shaded sides not blue; still water: all of it)
 	vec3 glow = vec3(0.0);
 	float bh = 0.0;   // (relief: the pattern's height, how deep)
 	float bk = 0.0;
@@ -456,6 +502,42 @@ void fragment() {
 		float m = texture(noise_tex, v_obj * 9.0).r;
 		c = mix(leaf_color * 1.2, petal, smoothstep(0.38, 0.5, m));
 		rough = 0.7;
+	} else if (raw == 22) {
+		// Still water in a basin: dark and clear, the sky in it, faint ripples drifting (a cold world's: ice).
+		float rip = texture(noise_tex, vec3(v_obj.xz * 0.55, TIME * 0.07)).r;
+		if (COLOR.g > 0.5) {
+			c = vec3(0.5, 0.63, 0.7) * (0.75 + 0.4 * n);
+			rough = 0.22 + 0.3 * n;
+		} else {
+			c = mix(vec3(0.012, 0.045, 0.05), vec3(0.03, 0.1, 0.1), rip);
+			rough = 0.03;
+			spec = 0.9;
+			bh = rip;
+			bk = 0.05 * fine;
+		}
+	} else if (raw == 23) {
+		// Packed earth, gravel, sand: speckled with small stones.
+		float gr = texture(noise_tex, v_obj * 6.5).r;
+		float st = smoothstep(0.62, 0.7, texture(noise_tex, v_obj * 17.0).r);
+		c = mix(srgb(0.36, 0.27, 0.18), srgb(0.78, 0.7, 0.54), COLOR.g) * (0.7 + 0.35 * n + 0.25 * gr);
+		c = mix(c, c * 1.35 + 0.02, st * 0.5);
+		rough = 0.95;
+		bh = gr + st;
+		bk = 0.01 * fine;
+	} else if (raw == 24) {
+		// A lawn: kept grass, mottled, lighter where the blades catch the light (a cold world's: frosted gravel).
+		float g1 = texture(noise_tex, v_obj * 0.35).r;
+		float g2 = texture(noise_tex, v_obj * 9.0).r;
+		if (COLOR.g > 0.5) {
+			c = mix(srgb(0.55, 0.57, 0.6), srgb(0.86, 0.9, 0.94), g1) * (0.8 + 0.3 * g2);
+			rough = 0.8;
+		} else {
+			c = mix(srgb(0.2, 0.33, 0.1), srgb(0.38, 0.5, 0.17), g1) * (0.7 + 0.5 * g2);
+			c = mix(c, srgb(0.5, 0.5, 0.2), smoothstep(0.6, 0.8, texture(noise_tex, v_obj * 1.3).r) * 0.25);
+			rough = 0.92;
+		}
+		bh = g2;
+		bk = 0.012 * fine;
 	} else if (raw == 20) {
 		// The frieze: round beam ends in a row on the trim's red, pale lines over and under.
 		float y = mod(v_obj.y - COLOR.b * 8.0 + 8.0, 8.0);
@@ -563,7 +645,9 @@ void fragment() {
 		dark = max(dark, 1.0 - smoothstep(0.012, 0.012 + aa, abs(abs(y - 0.55) - 0.045)));
 		c = mix(c, slip, dark * 0.9);
 	}
-	c *= mix(0.72, 1.0, smoothstep(0.0, 1.6, v_obj.y));   // (grime splashed up from the ground)
+	if (raw < 22) {
+		c *= mix(0.72, 1.0, smoothstep(0.0, 1.6, v_obj.y));   // (grime splashed up from the ground)
+	}
 	if (wear > 0 && raw != 12 && raw != 14) {   // (worn: soot and grime, then cracks across it - more, wider, the worse it is)
 		vec2 pg = polygons(face_uv(v_obj, v_n) / (0.55 - 0.1 * float(wear)) + vec2(float(i) * 3.1, 0.0));
 		float crack = (1.0 - smoothstep(0.0, 0.012 + 0.012 * float(wear), pg.x)) * step(0.45 - 0.15 * float(wear), pg.y);
@@ -588,5 +672,5 @@ void fragment() {
 	EMISSION = glow;
 	ROUGHNESS = clamp(rough, 0.05, 1.0);
 	METALLIC = metal;
-	SPECULAR = 0.25;   // (plaster and stone: little of the sky mirrored - shaded sides not blue)
+	SPECULAR = spec;
 }

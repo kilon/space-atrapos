@@ -139,14 +139,20 @@ static func snapshot(c: Node) -> Dictionary:
 		st["ship"] = ship
 	extra["hull"] = c.ship.hull
 	extra["shield"] = c.ship.shield
+	CosmosGas.save_into(c, extra)   # (in a gas giant's air: where, to come back to it)
 	st["cosmos3d"] = extra.duplicate(true)
 	return st
 
 
-static func save(c: Node) -> bool:
+## `background`: written on a worker (an autosave - the galaxy's JSON was a frame of 0.17 s).
+static func save(c: Node, background := false) -> bool:
 	if c.has_method("can_save") and not c.can_save():
 		return false   # (aboard a moving ship: not now)
 	var st := snapshot(c)
+	if background:
+		SaveGame.save_in_background(st, SLOT)
+		state = st
+		return true
 	var ok := SaveGame.save_game(st, SLOT)
 	if ok:
 		state = st

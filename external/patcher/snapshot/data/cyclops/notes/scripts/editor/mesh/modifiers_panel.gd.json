@@ -60,16 +60,16 @@
    "change": "Closures in cards capture `p` and `i`; they're valid until the next rebuild."
   },
   "func _card": {
-   "hash": "184fdcf29695",
+   "hash": "4be1a4a24be9",
    "role": "One modifier's card: the header controls and, unfolded, its body and error.",
-   "how": "Builds a styled panel with fold, icon, name field, show eye, up/down, the More menu and delete, then the kind's body and a red error if any.",
+   "how": "Builds a styled panel with fold, icon, name field, the show toggle (\"visible\" / \"eye_off\"), up/down, the More menu and delete, then the kind's body and a red error if any.",
    "why": "Mirrors a modeller's familiar modifier cards.",
-   "change": "Callbacks read the live stack (the eye flips the stored `on`); the name field renames only while its modifier still has the name it was built with, so a stale card renames nothing."
+   "change": "Callbacks read the live stack (the eye flips the stored `on`); the name field renames only while its modifier still has the name it was built with, so a stale card renames nothing. Controls are named (\"Show\", \"Operation\"...) so `_values` can find them."
   },
   "func _boolean_body": {
-   "hash": "783d3fbb028b",
+   "hash": "e131a1bc6f1e",
    "role": "The Boolean card's settings: the operation and the operand.",
-   "how": "Three toggle buttons for the ops, an option list of the other solids, the eyedropper and the operand's eye.",
+   "how": "Three toggle buttons for the ops, an option list of the other solids, the eyedropper and the operand's eye (\"visible\" while the operand shows, else \"eye_off\") that flips the operand's visibility.",
    "why": "Picking by list, by click, and seeing the hidden operand are all needed to work with it.",
    "change": "Operand list refreshes on rebuild (solid names are in `_shape`)."
   },
@@ -81,9 +81,9 @@
    "change": "Values are set by `_values`, not here."
   },
   "func _values": {
-   "hash": "fd12364cf6ff",
+   "hash": "7c4e7ac02df0",
    "role": "Brings the cards' controls up to the stack's current values.",
-   "how": "Finds each control by name and sets it without emitting signals; skips fields with focus.",
+   "how": "Finds each control by name and sets it without emitting signals (the Show button's icon swapped between \"visible\" and \"eye_off\"); skips fields with focus.",
    "why": "Undo and other edits change values without changing the stack's shape.",
    "change": "Add new controls here by name."
   },

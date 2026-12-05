@@ -561,7 +561,7 @@ func _fill_tree() -> void:
 	set_meta("idx_of", idx_of)
 	tree.clear()
 	var root := tree.create_item()
-	var eye_on := EditorIcons.get_icon("eye")
+	var eye_on := EditorIcons.get_icon("visible")
 	var eye_off := EditorIcons.get_icon("eye_off")
 	var used := {}
 	var selp: Array = ed.selected_parts()
@@ -1122,7 +1122,7 @@ func _act_detach_curve(i: int, p, leaf: Array) -> void:
 
 ## A solid's recipe under its row: its own curves.
 func _tree_steps(tree: Tree, parent: TreeItem, p: MeshInstance3D, node: Dictionary, path: Array) -> void:
-	var eye_on := EditorIcons.get_icon("eye")
+	var eye_on := EditorIcons.get_icon("visible")
 	var eye_off := EditorIcons.get_icon("eye_off")
 	var roles: Dictionary = node.get("roles", {}) if node.get("roles") is Dictionary else {}
 	for id in spec_ids(node):

@@ -45,7 +45,9 @@ static func system_places(sid: String, t: float) -> Dictionary:
 	var sys: Dictionary = Galaxy.system(sid)
 	for stid in sys.get("stations", []):
 		var st: Dictionary = Galaxy.stations.get(stid, {})
-		if not st.is_empty():
+		if bool(st.get("floating", false)) and where.has(str(st.get("planet", ""))):
+			out["station:" + str(stid)] = where[str(st["planet"])]   # (a gas giant's floating base: in its giant - the maps' scale: at it)
+		elif not st.is_empty():
 			out["station:" + str(stid)] = co_orbit(sid, "station:" + str(stid), _map3(st["pos"], hash(stid)), STATION_CLEAR, t, where)
 	var i := 0
 	for f in sys.get("fields", []):
@@ -63,6 +65,8 @@ func _orbit_watch() -> void:
 	var is_body := {}
 	for b in _bodies:
 		is_body[b[0]] = true
+	for f in _floating:
+		is_body[f[0]] = true   # (a gas giant's floating base: placed in its giant's frame each step - _orbit_tick)
 	for c in world.get_children():
 		if not is_body.has(c) and c is Node3D:
 			_movers.append(c)
@@ -136,6 +140,8 @@ func _orbit_tick(_delta: float) -> void:
 		moved[i] = d
 		if n is CosmosLair and is_instance_valid(n.monster):
 			n.monster.lair += d   # (its monster's home ground goes with it)
+	for f in _floating:   # (the gas giants' floating bases: each where it hangs in its giant, turned with it)
+		(f[0] as CosmosGasBase).follow(f[1])
 	for n in _ride_new:   # (newly added: their body)
 		if is_instance_valid(n):
 			_rides[n] = _ride_of(n)
@@ -283,6 +289,8 @@ func _clear_of_planets(p: Vector3, gap: float) -> Vector3:
 
 func _place_ship() -> void:
 	if _place_ship_left():
+		return
+	if CosmosGas.place_saved(self):   # (a save made in a gas giant's air: back there, as deep)
 		return
 	var at := Vector3(0, 0, 60000)
 	var face := Vector3.ZERO

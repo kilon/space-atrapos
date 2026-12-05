@@ -157,7 +157,7 @@ func _card(p: MeshInstance3D, i: int, m: Dictionary) -> Control:
 		if mine.call() and nm.text.strip_edges() != was:
 			mods.set_field(p, i, "name", nm.text.strip_edges()))
 	head.add_child(nm)
-	var on := _icon("Show", "eye" if m.get("on", true) else "eye_off", "Show in the view", "The modifier on (worked out, shown and saved) or off (skipped).", func():
+	var on := _icon("Show", "visible" if m.get("on", true) else "eye_off", "Show in the view", "The modifier on (worked out, shown and saved) or off (skipped).", func():
 		if is_instance_valid(p) and i < MeshMods.stack_of(p).size():
 			mods.set_field(p, i, "on", not MeshMods.stack_of(p)[i].get("on", true)))
 	head.add_child(on)
@@ -239,7 +239,7 @@ func _boolean_body(col: VBoxContainer, p: MeshInstance3D, i: int, m: Dictionary)
 	pick.set_pressed_no_signal(mods.picking.get("part") == p and int(mods.picking.get("index", -1)) == i)
 	row.add_child(pick)
 	var q := mods.operand_named(p, str(m.get("object", "")))
-	var eye := _icon("OperandEye", "eye" if q and q.visible else "eye_off", "Show the operand", "The operand shown in the view (to move or reshape it) or hidden.", func():
+	var eye := _icon("OperandEye", "visible" if q and q.visible else "eye_off", "Show the operand", "The operand shown in the view (to move or reshape it) or hidden.", func():
 		var o := mods.operand_named(p, str(MeshMods.stack_of(p)[i].get("object", "")))
 		if o:
 			o.visible = not o.visible
@@ -311,7 +311,7 @@ func _values() -> void:
 			nm.text = str(m.get("name", ""))
 		var on := card.find_child("Show", true, false) as Button
 		if on:
-			on.icon = EditorIcons.get_icon("eye" if m.get("on", true) else "eye_off")
+			on.icon = EditorIcons.get_icon("visible" if m.get("on", true) else "eye_off")
 		var ops := card.find_child("Operation", true, false)
 		if ops:
 			for b: Button in ops.get_children():

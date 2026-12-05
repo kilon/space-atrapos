@@ -7,13 +7,10 @@ extends RefCounted
 ## (Stage3D.surface_look), the old ink outline left out - drawn by pbr_vc.
 ## Skinning kept (bones, weights, the same skin). A crowd of characters is
 ## one draw each instead of a dozen and more.
-## Worn: each vertex at rest (and its normal's up) in CUSTOM1 - pbr_vc's grime,
-## dust, chipped paint and scratches stay put on the parts as they move; the
-## shared noise (Cosmos.noise_ready) given to the materials once it's made.
-## Shaded by its own shape (ModelShade, on LodKit's worker, swapped in when made):
-## the gaps between its parts darker (COLOR's alpha), the paint chipped along the
-## edges that stick out and dirt along the inner corners (CUSTOM2: each triangle's
-## distances to its sharp edges).
+## Clean, as new (pbr_vc): each part exactly its own colour - nothing baked into the
+## vertices but the look; each vertex at rest in CUSTOM1 - the surfaces' fine relief
+## (brushed metal, rubber, cloth) stays put on the parts as they move; the shared
+## noise (Cosmos.noise_ready) given to the materials once it's made.
 ## Recolourable: each vertex's slot in CUSTOM0.w (1 armour, 2 accent, 3 glow)
 ## - apply(root, id, colours) gives the model a material that sets them
 ## (pbr_vc's recolor_* parameters): the towns' people in their empire's colours.
@@ -72,7 +69,7 @@ static func apply(root: Node, id: String, recolor: Array = [], hide: Array = [])
 				var l := c.srgb_to_linear()
 				mt.set_shader_parameter(["recolor_main", "recolor_accent", "recolor_glow"][k], Color(l.r, l.g, l.b, c.a))
 			if _noise != null:
-				_wear(mt)
+				_grain(mt)
 			_tinted[key] = mt
 		mat = _tinted[key]
 	_give_noise()
@@ -154,7 +151,7 @@ static func _with_parts(body: MeshInstance3D, extra: Array) -> ArrayMesh:
 	return out
 
 
-## The noise for the wear, once Cosmos has made it (till then pbr_vc's own).
+## The noise for the surfaces' fine relief, once Cosmos has made it (till then pbr_vc's own).
 static func _give_noise() -> void:
 	if _noise != null:
 		return
@@ -162,10 +159,10 @@ static func _give_noise() -> void:
 	if _noise == null:
 		return
 	for m in _mats + _tinted.values():
-		_wear(m)
+		_grain(m)
 
 
-static func _wear(m: ShaderMaterial) -> void:
+static func _grain(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("noise_tex", _noise)
 	m.set_shader_parameter("has_noise", 1.0)
 
@@ -285,9 +282,9 @@ static func _merge(id: String, src: Mesh, hide: Array) -> ArrayMesh:
 		weights.append_array(a[Mesh.ARRAY_WEIGHTS])
 		var slot := 1.0 if nm.begins_with("AUT_Armor") else (2.0 if nm.begins_with("AUT_Red") else (3.0 if nm.begins_with("AUT_Glow") else 0.0))
 		for k in vs.size():
-			cols.append(col)   # (alpha 1: open to the sky, till ModelShade bakes it)
-			custom.append_array([look["metal"], look["rough"], emit, slot + ModelShade.EDGE_SPAN * 0.5])
-			rest.append_array([vs[k].x, vs[k].y, vs[k].z, ns[k].y])
+			cols.append(col)
+			custom.append_array([look["metal"], look["rough"], emit, slot])
+			rest.append_array([vs[k].x, vs[k].y, vs[k].z])
 		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 		for k in ix:
 			idx.append(k + base)
@@ -298,19 +295,11 @@ static func _merge(id: String, src: Mesh, hide: Array) -> ArrayMesh:
 	arr[Mesh.ARRAY_COLOR] = cols
 	arr[Mesh.ARRAY_CUSTOM0] = custom
 	arr[Mesh.ARRAY_CUSTOM1] = rest
-	var far := PackedFloat32Array()   # (no sharp edge near, till ModelShade finds them)
-	far.resize(verts.size() * 3)
-	far.fill(ModelShade.FAR)
-	arr[Mesh.ARRAY_CUSTOM2] = far
 	arr[Mesh.ARRAY_BONES] = bones
 	arr[Mesh.ARRAY_WEIGHTS] = weights
 	arr[Mesh.ARRAY_INDEX] = idx
-	var fmt := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT \
-			| Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT
+	var fmt := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, fmt)
 	out.surface_set_name(0, "pbr")
-	# (its levels of detail: made on a worker, swapped in - LodKit; its baked shading first - ModelShade: the gaps'
-	# dark and the sharp edges, a third of a second of a worker a model the first time, read back from then on; the
-	# mesh swapped in has corners of its own for the sharp-edged triangles, 2-3 times the vertices. Nothing to see headless.)
-	LodKit.later(out, [arr], fmt, false, ModelShade.bake if DisplayServer.get_name() != "headless" else Callable())
+	LodKit.later(out, [arr], fmt)   # (its levels of detail: made on a worker, swapped in - LodKit)
 	return out

@@ -317,7 +317,7 @@ func build_right(box: VBoxContainer) -> void:
 	row.add_child(ed._btn("Add reference image", "m_ref_image", "", "A picture from anywhere on this computer (png, jpg, webp) shown in the view to model from -\nlined up with the front view at first, behind the model. Kept with this model.", open_dialog))
 	_remove = ed._btn("Remove reference image", "delete", "", "Takes the picked reference image away (the picture file isn't touched).", func(): remove(_sel))
 	row.add_child(_remove)
-	_eye = ed._btn("Show / hide reference image", "eye", "", "Shows or hides the picked reference image (kept either way).", func():
+	_eye = ed._btn("Show / hide reference image", "visible", "", "Shows or hides the picked reference image (kept either way).", func():
 		if _sel >= 0:
 			set_value(_sel, "shown", not bool(images[_sel]["shown"])))
 	row.add_child(_eye)

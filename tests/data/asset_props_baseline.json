@@ -15,6 +15,10 @@
 		"hash": "18843206299625",
 		"same": true
 	},
+	"caves": {
+		"hash": "39740852004084",
+		"same": true
+	},
 	"creature": {
 		"hash": "4069003719989",
 		"same": true
@@ -48,11 +52,19 @@
 		"same": true
 	},
 	"fox": {
-		"hash": "4348833606269",
+		"hash": "4333628411355",
 		"same": true
 	},
 	"fx": {
 		"hash": "815776961",
+		"same": true
+	},
+	"gas_base": {
+		"hash": "155118874567737",
+		"same": true
+	},
+	"gas_sky": {
+		"hash": "4702054877713",
 		"same": true
 	},
 	"gate": {
@@ -61,6 +73,10 @@
 	},
 	"hangar": {
 		"hash": "673047985541365",
+		"same": true
+	},
+	"harbour": {
+		"hash": "32852286686033",
 		"same": true
 	},
 	"landing_field": {
@@ -72,7 +88,7 @@
 		"same": true
 	},
 	"mammoth": {
-		"hash": "8718954631089",
+		"hash": "8682776684224",
 		"same": true
 	},
 	"minoan_ship": {
@@ -80,7 +96,7 @@
 		"same": true
 	},
 	"monster": {
-		"hash": "5311812382326",
+		"hash": "8320576011203",
 		"same": true
 	},
 	"planet": {
@@ -100,7 +116,11 @@
 		"same": true
 	},
 	"sea_life": {
-		"hash": "7027537012029",
+		"hash": "6171734269542",
+		"same": true
+	},
+	"sea_ships": {
+		"hash": "32977601090679",
 		"same": true
 	},
 	"ship": {
@@ -109,6 +129,14 @@
 	},
 	"ship_interior": {
 		"hash": "120196243507992",
+		"same": true
+	},
+	"sky_whale": {
+		"hash": "8505285535411",
+		"same": true
+	},
+	"solar_storm": {
+		"hash": "4776335424132",
 		"same": true
 	},
 	"star": {
@@ -140,7 +168,7 @@
 		"same": true
 	},
 	"town": {
-		"hash": "309178556791517",
+		"hash": "339917568186994",
 		"same": true
 	},
 	"town_lamps": {
@@ -151,12 +179,16 @@
 		"hash": "140119540419704",
 		"same": true
 	},
+	"twister": {
+		"hash": "8532459035506",
+		"same": true
+	},
 	"veins": {
 		"hash": "5774571596608",
 		"same": true
 	},
 	"voxels": {
-		"hash": "5387651909902",
+		"hash": "2556224052982",
 		"same": true
 	},
 	"waters": {

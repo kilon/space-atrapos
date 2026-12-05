@@ -4,6 +4,7 @@ class_name EditorIcons
 ## a title, the shortcut in brackets, and a description.
 
 static var _cache := {}
+const CYCLOPS_EYE := "eye"   # (Cyclops's emblem: the one icon left as it was - the rest say "visible" for an eye)
 const W := Color(1.0, 0.92, 0.82)
 const BLUE := Color(1.0, 0.6, 0.2)        # (the GUI's main colour - amber; the name is older)
 const GOLD := Color(1.0, 0.84, 0.5)       # (the GUI's highlight - pale gold)
@@ -48,6 +49,56 @@ static func _gring(c: Vector2, r: float, w := 1.6, col := BLUE, a0 := 0.0, a1 :=
 	return _gl(arr, w, col)
 
 
+## An arc with an arrowhead at its end (the turning arrows: reload, undo, redo, restart): from angle a0 round to a1.
+static func _turn(c: Vector2, r: float, a0: float, a1: float, w := 2.0, col := W, head := 5.6) -> Array:
+	var way := signf(a1 - a0)
+	var end := c + Vector2.from_angle(a1) * r
+	var t := Vector2(-sin(a1), cos(a1)) * way   # (along the arc, onward)
+	var n := t.orthogonal()
+	var tip := end + t * head * 0.62
+	var back := end - t * head * 0.38
+	return [{"pts": Icons.arc(c, r, a0, a1, 24), "stroke": col, "width": w, "closed": false},
+		{"pts": PackedVector2Array([tip, back + n * head * 0.6, back - n * head * 0.6]), "fill": col, "flat": true}]
+
+
+## An ellipse's points (a0 to a1).
+static func _ell(c: Vector2, rx: float, ry: float, a0 := 0.0, a1 := TAU, n := 24) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in n + 1:
+		var a := lerpf(a0, a1, float(i) / n)
+		out.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	return out
+
+
+## A cubic curve's points, as [x, y] pairs.
+static func _bez(a: Array, b: Array, c: Array, d: Array, n := 16) -> Array:
+	var out := []
+	for i in n + 1:
+		var t := float(i) / n
+		var u := 1.0 - t
+		out.append([a[0] * u * u * u + b[0] * 3.0 * u * u * t + c[0] * 3.0 * u * t * t + d[0] * t * t * t,
+			a[1] * u * u * u + b[1] * 3.0 * u * u * t + c[1] * 3.0 * u * t * t + d[1] * t * t * t])
+	return out
+
+
+## A spanner: its handle, its open jaw up and to the right.
+static func _wrench(col: Color) -> Array:
+	return [_l([[4.5, 15.5], [11.3, 8.7]], 3.0, col), {"pts": Icons.arc(Vector2(13.8, 6.2), 3.4, -0.1, PI * 1.55, 16), "stroke": col, "width": 2.5, "closed": false}]
+
+
+## A head and shoulders (people: characters, an NPC).
+static func _bust(head: Color, body: Color) -> Array:
+	return [{"pts": _ell(Vector2(10, 18), 7.0, 7.5, PI, TAU, 20), "fill": body}, _c(Vector2(10, 5.6), 3.4, head)]
+
+
+## An eye's almond: two lids meeting at its corners.
+static func _almond() -> PackedVector2Array:
+	return Icons.arc(Vector2(10, 14.86), 9.36, PI + 0.546, TAU - 0.546, 14) + Icons.arc(Vector2(10, 5.14), 9.36, 0.546, PI - 0.546, 14)
+
+
+const STAR := [[10, 1.5], [12.4, 7.5], [18.5, 7.8], [13.7, 11.8], [15.3, 18], [10, 14.5], [4.7, 18], [6.3, 11.8], [1.5, 7.8], [7.6, 7.5]]
+
+
 ## The icon called `name` (20 x 20; null for unknown names).
 static func get_icon(name: String) -> Texture2D:
 	if _cache.has(name):
@@ -55,7 +106,8 @@ static func get_icon(name: String) -> Texture2D:
 	var layers := layers_of(name)
 	if layers.is_empty():
 		return null
-	_cache[name] = Icons.paint(20, 20, layers)
+	# ("eye" is Cyclops's emblem, at the head of its panel: kept exactly as it was - the old painter's picture)
+	_cache[name] = Icons.paint_v1(20, 20, layers) if name == CYCLOPS_EYE else Icons.paint(20, 20, layers)
 	return _cache[name]
 
 
@@ -76,12 +128,12 @@ static func knife_cursor() -> Texture2D:
 	out.append(_f(blade, Color(0.95, 0.96, 1.0)))
 	out.append(_f(handle, GOLD))
 	out.append(_f(guard, Color(0.35, 0.38, 0.45)))
-	_cache["@knife_cursor"] = Icons.paint(32, 32, out)
+	_cache["@knife_cursor"] = Icons.paint(32, 32, out, 1)   # (a pointer: the screen's own pixels)
 	return _cache["@knife_cursor"]
 
 
 ## Every icon's name (warm(): painted ahead, in the background).
-const NAMES := ["ui_industry", "ui_journal", "ui_cargo", "ui_tech", "ui_codex", "ui_guide", "ui_system", "ui_galaxy", "save", "reload", "undo", "redo", "paste", "gui", "back", "forward", "exit", "add", "up", "down", "delete", "play", "stop", "anim", "library", "zoo", "dialogue", "quest", "lore", "chat", "sprites", "characters", "ships", "stations", "planets", "nebulae", "suns", "buildings", "effects", "terrain", "building", "wall", "column", "npc", "prop", "erase", "enemy", "neutral", "asteroid", "tool", "buy", "sell", "sellall", "accept", "turnin", "abandon", "undock", "pledge", "repair", "remove", "apply", "paint", "close", "land", "next", "skip", "restart", "menu", "rating", "ship", "bake", "fit_all", "duplicate", "rename", "key", "keypose", "keydel", "prevkey", "nextkey", "docs", "help", "patch", "mesh", "mod", "select", "node", "rect", "ellipse", "star_tool", "pen", "pencil", "text", "picker", "export", "open", "new", "grid", "eye", "eye_off", "lock", "unlock", "snap", "morpheas", "wrap", "pause", "wire", "ground", "bones", "debug", "knobs", "generated", "parts"] + MESH_ICONS
+const NAMES := ["ui_industry", "ui_journal", "ui_cargo", "ui_tech", "ui_codex", "ui_guide", "ui_system", "ui_galaxy", "save", "reload", "undo", "redo", "paste", "gui", "back", "forward", "exit", "add", "up", "down", "delete", "play", "stop", "anim", "library", "zoo", "dialogue", "quest", "lore", "chat", "sprites", "characters", "ships", "stations", "planets", "nebulae", "suns", "buildings", "effects", "terrain", "building", "wall", "column", "npc", "prop", "erase", "enemy", "neutral", "asteroid", "tool", "buy", "sell", "sellall", "accept", "turnin", "abandon", "undock", "pledge", "repair", "remove", "apply", "paint", "close", "land", "next", "skip", "restart", "menu", "rating", "ship", "bake", "fit_all", "duplicate", "rename", "key", "keypose", "keydel", "prevkey", "nextkey", "docs", "help", "patch", "mesh", "mod", "select", "node", "rect", "ellipse", "star_tool", "pen", "pencil", "text", "picker", "export", "open", "new", "grid", "eye", "visible", "eye_off", "lock", "unlock", "snap", "morpheas", "wrap", "pause", "wire", "ground", "bones", "debug", "knobs", "generated", "parts"] + MESH_ICONS
 
 
 ## Paints every icon not yet on disk, on worker threads - at start-up, so no
@@ -90,7 +142,8 @@ static func warm() -> void:
 	if DisplayServer.get_name() == "headless":
 		return   # (no screen: nothing to paint for - and no threads left running at exit)
 	for n in NAMES:
-		Icons.warm(20, 20, layers_of(n))
+		if n != CYCLOPS_EYE:
+			Icons.warm(20, 20, layers_of(n))
 
 
 ## What icon `name` is drawn with ([] for unknown names).
@@ -114,9 +167,10 @@ static func layers_of(name: String) -> Array:
 		"ui_codex":     # the encyclopedia: an open book
 			layers = _gl([[10, 5], [6, 3], [2, 4], [2, 16], [6, 15], [10, 17], [14, 15], [18, 16], [18, 4], [14, 3], [10, 5], [10, 17]], 1.5) \
 				+ _gl([[4.5, 7], [7.5, 6.3]], 1.1) + _gl([[12.5, 6.3], [15.5, 7]], 1.1) + _gl([[4.5, 10], [7.5, 9.3]], 1.1) + _gl([[12.5, 9.3], [15.5, 10]], 1.1)
-		"ui_industry":  # industry: a factory with a smoking stack and a gear
-			layers = _gl([[2, 18], [2, 9], [7, 12], [7, 9], [12, 12], [12, 3], [16, 3], [16, 18], [2, 18]], 1.5, BLUE, true) \
-				+ _gring(Vector2(7, 15), 1.8, 1.2, GOLD) + [_c(Vector2(14, 1.5), 1.1, Color(GOLD, 0.7)), _c(Vector2(17, 0.8), 0.8, Color(GOLD, 0.45))]
+		"ui_industry":  # industry: a factory - its saw-tooth roof, its stack and smoke, two lit windows
+			layers = _gl([[2.5, 17.5], [2.5, 10], [7, 12.5], [7, 10], [11.5, 12.5], [11.5, 4.5], [15.5, 4.5], [15.5, 17.5]], 1.5, BLUE, true) \
+				+ [_f([[4.5, 14], [6.5, 14], [6.5, 16], [4.5, 16]], GOLD), _f([[8.5, 14], [10.5, 14], [10.5, 16], [8.5, 16]], GOLD),
+				_c(Vector2(16.3, 2.4), 1.3, Color(GOLD, 0.75)), _c(Vector2(18.5, 1.2), 0.9, Color(GOLD, 0.45))]
 		"ui_guide":     # how to play: an info badge
 			layers = _gring(Vector2(10, 10), 7.5, 1.6) + [_c(Vector2(10, 6), 1.5, GOLD)] + _gl([[10, 9], [10, 15]], 2.0, W)
 		"ui_system":    # the system map: a planet, its orbit and a moon
@@ -131,9 +185,9 @@ static func layers_of(name: String) -> Array:
 				arm2.append([10 - cos(a) * r, 10 - sin(a) * r * 0.8])
 			layers = _gl(arm1, 1.5) + _gl(arm2, 1.5) + [_c(Vector2(10, 10), 2.0, GOLD)]
 		"save": layers = [_f([[2, 2], [15, 2], [18, 5], [18, 18], [2, 18]], BLUE), _f([[5, 2], [14, 2], [14, 8], [5, 8]], Color(0.1, 0.12, 0.18)), _f([[5, 11], [15, 11], [15, 17], [5, 17]], W)]
-		"reload": layers = [{"pts": Icons.arc(Vector2(10, 10), 6.5, -PI * 0.2, PI * 1.5, 16), "stroke": W, "width": 2.0, "closed": false}, _f([[16, 1], [17, 8], [10, 5]])]
-		"undo": layers = [{"pts": Icons.arc(Vector2(11, 11), 6.0, PI * 1.1, PI * 2.25, 14), "stroke": W, "width": 2.0, "closed": false}, _f([[1, 9], [8, 5], [8, 13]])]
-		"redo": layers = [{"pts": Icons.arc(Vector2(9, 11), 6.0, PI * 0.75, PI * 1.9, 14), "stroke": W, "width": 2.0, "closed": false}, _f([[19, 9], [12, 5], [12, 13]])]
+		"reload": layers = _turn(Vector2(10, 10.5), 6.0, -0.35, PI * 1.45, 2.0, W)
+		"undo": layers = _turn(Vector2(11, 12), 6.0, PI * 0.2, -PI * 0.92, 2.0, W)
+		"redo": layers = _turn(Vector2(9, 12), 6.0, PI * 0.8, PI * 1.92, 2.0, W)
 		"paste": layers = [_f([[4, 4], [16, 4], [16, 19], [4, 19]], BLUE), _f([[7, 2], [13, 2], [13, 6], [7, 6]], GOLD), _l([[7, 10], [13, 10]], 1.3, Color(0.1, 0.12, 0.18)), _l([[7, 14], [13, 14]], 1.3, Color(0.1, 0.12, 0.18))]
 		"gui": layers = [_l([[2, 3], [18, 3], [18, 17], [2, 17], [2, 3]], 1.6), _f([[2, 3], [18, 3], [18, 7], [2, 7]], BLUE), _f([[5, 10], [11, 10], [11, 14], [5, 14]], GOLD), _l([[13, 11], [16, 11]], 1.4, GREEN), _l([[13, 14], [16, 14]], 1.4, GREEN)]
 		"back": layers = [_f([[2, 10], [10, 3], [10, 7], [18, 7], [18, 13], [10, 13], [10, 17]])]
@@ -145,8 +199,9 @@ static func layers_of(name: String) -> Array:
 		"delete": layers = [_l([[4, 4], [16, 16]], 2.6, RED), _l([[16, 4], [4, 16]], 2.6, RED)]
 		"play": layers = [_f([[5, 3], [17, 10], [5, 17]], GREEN)]
 		"stop": layers = [_f([[4, 4], [16, 4], [16, 16], [4, 16]], RED)]
-		"anim": layers = [_l([[2, 14], [18, 14]], 1.4, BLUE), _f([[5, 10], [8, 14], [5, 18], [2, 14]], GOLD), _f([[15, 10], [18, 14], [15, 18], [12, 14]], GOLD),
-			_l([[4, 7], [9, 3], [14, 6]], 1.8), _c(Vector2(9, 3), 1.8)]
+		"anim":   # a move's curve between two keys: slow out, slow in
+			layers = [_l([[2.5, 17.5], [17.5, 17.5]], 1.0, Color(BLUE, 0.6)), _l(_bez([3.5, 14.5], [10, 14.5], [10, 5], [16.5, 5]), 2.0, W),
+				_f([[3.5, 11.6], [6.4, 14.5], [3.5, 17.4], [0.6, 14.5]], GOLD), _f([[16.5, 2.1], [19.4, 5], [16.5, 7.9], [13.6, 5]], GOLD)]
 		# The Library (every asset of the game): a shelf of books - spines of
 		# different heights and colours, one leaning on the others.
 		"library": layers = [_f([[2, 5], [5.5, 5], [5.5, 17], [2, 17]], BLUE), _l([[2, 8], [5.5, 8]], 1.0, Color(0.1, 0.12, 0.18)), _l([[2, 14], [5.5, 14]], 1.0, Color(0.1, 0.12, 0.18)),
@@ -160,27 +215,31 @@ static func layers_of(name: String) -> Array:
 		"lore": layers = [_f([[2, 4], [9, 3], [10, 5], [10, 17], [9, 15], [2, 16]], BLUE), _f([[18, 4], [11, 3], [10, 5], [10, 17], [11, 15], [18, 16]], W)]
 		"chat": layers = [_f([[1, 3], [12, 3], [12, 10], [6, 10], [3, 13], [4, 10], [1, 10]], BLUE), _f([[8, 8], [19, 8], [19, 15], [16, 15], [17, 18], [13, 15], [8, 15]], GOLD)]
 		"sprites": layers = [_l([[2, 3], [18, 3], [18, 17], [2, 17], [2, 3]], 1.6), _f([[3, 16], [8, 9], [11, 13], [14, 10], [17, 16]], GREEN), _c(Vector2(13, 7), 1.8, GOLD)]
-		"characters": layers = [_c(Vector2(10, 5), 3.2), _f([[4, 18], [6, 10], [14, 10], [16, 18]])]
+		"characters": layers = _bust(W, W)
 		"ships": layers = [_f([[10, 1], [15, 16], [10, 13], [5, 16]], BLUE), _f([[8, 17], [12, 17], [10, 20]], Color(1.0, 0.6, 0.3))]
-		"stations": layers = [_ring(Vector2(10, 10), 7.0, 2.0, BLUE), _l([[10, 1], [10, 19]], 1.6), _l([[1, 10], [19, 10]], 1.6), _c(Vector2(10, 10), 2.6, GOLD)]
+		"stations":   # a station as the compass marks one: a spire through a ring, its hub lit
+			layers = [_l([[10, 1.5], [10, 18.5]], 2.0), {"pts": _ell(Vector2(10, 10), 8.0, 3.0), "stroke": BLUE, "width": 2.0, "fill": Color(0, 0, 0, 0)},
+				_c(Vector2(10, 10), 2.6, GOLD)]
 		"planets": layers = [_c(Vector2(10, 10), 5.5, Color(0.45, 0.75, 1.0)), {"pts": Icons.poly([[1, 13], [5, 9], [19, 7], [15, 11]]), "stroke": GOLD, "width": 1.4}]
 		"nebulae": layers = [_c(Vector2(7, 9), 5.5, Color(0.85, 0.3, 0.6)), _c(Vector2(13, 11), 5.0, Color(0.35, 0.55, 1.0)), _c(Vector2(10, 9), 2.2, Color(1.0, 0.92, 0.85))]
 		"suns": layers = [_l([[10, 1], [10, 19]], 1.4, GOLD), _l([[1, 10], [19, 10]], 1.4, GOLD), _l([[4, 4], [16, 16]], 1.4, GOLD), _l([[16, 4], [4, 16]], 1.4, GOLD),
 			_c(Vector2(10, 10), 5.5, Color(1.0, 0.7, 0.25)), _c(Vector2(10, 10), 3.0, Color(1.0, 0.93, 0.6))]
 		"buildings": layers = [_f([[2, 9], [10, 3], [18, 9]], RED), _f([[4, 9], [16, 9], [16, 18], [4, 18]], W), _f([[8, 12], [12, 12], [12, 18], [8, 18]], Color(0.3, 0.35, 0.45))]
 		"effects": layers = [_f([[10, 1], [12, 8], [19, 10], [12, 12], [10, 19], [8, 12], [1, 10], [8, 8]], GOLD)]
-		"terrain": layers = [_l([[3, 17], [11, 9]], 3.0, Color(0.75, 0.55, 0.35)), _f([[11, 9], [17, 3], [19, 5], [13, 11]], GREEN)]
+		"terrain":   # a peak with its snow behind a green hill, on the ground
+			layers = [_f([[5.5, 17], [12, 4.5], [18.5, 17]], Color(0.75, 0.55, 0.35)), _f([[12, 4.5], [14, 8.4], [12.6, 7.6], [11.6, 9], [10.3, 7.8]], W),
+				{"pts": Icons.arc(Vector2(7.5, 17), 6.0, PI, TAU, 20), "fill": GREEN}, _l([[1.5, 17.5], [18.5, 17.5]], 1.5, Color(0.5, 0.36, 0.22))]
 		"building": layers = [_f([[2, 9], [10, 3], [18, 9]], RED), _f([[4, 9], [16, 9], [16, 18], [4, 18]], W)]
 		"wall": layers = [_f([[2, 4], [18, 4], [18, 17], [2, 17]], Color(0.9, 0.75, 0.55)), _l([[2, 8], [18, 8]], 1.0, Color(0.4, 0.3, 0.2)), _l([[2, 12.5], [18, 12.5]], 1.0, Color(0.4, 0.3, 0.2)),
 			_l([[10, 4], [10, 8]], 1.0, Color(0.4, 0.3, 0.2)), _l([[6, 8], [6, 12.5]], 1.0, Color(0.4, 0.3, 0.2)), _l([[14, 8], [14, 12.5]], 1.0, Color(0.4, 0.3, 0.2))]
 		"column": layers = [_f([[5, 2], [15, 2], [15, 5], [5, 5]], Color(0.2, 0.2, 0.22)), _f([[7, 5], [13, 5], [12, 17], [8, 17]], RED), _f([[5, 17], [15, 17], [15, 19], [5, 19]], GOLD)]
-		"npc": layers = [_c(Vector2(10, 5), 3.2, GOLD), _f([[4, 18], [6, 10], [14, 10], [16, 18]], RED)]
+		"npc": layers = _bust(GOLD, RED)
 		"prop": layers = [_f([[9, 13], [11, 13], [11, 19], [9, 19]], Color(0.55, 0.38, 0.22)), _c(Vector2(10, 8), 6.0, GREEN)]
 		"erase": layers = [_f([[3, 13], [11, 5], [17, 11], [9, 19]], Color(1.0, 0.55, 0.65)), _f([[3, 13], [7, 9], [13, 15], [9, 19]], W)]
 		"enemy": layers = [_f([[10, 1], [16, 17], [10, 13], [4, 17]], RED)]
 		"neutral": layers = [_f([[10, 1], [16, 17], [10, 13], [4, 17]], BLUE)]
-		"asteroid": layers = [_f([[4, 6], [10, 2], [17, 5], [18, 12], [12, 18], [4, 15], [2, 10]], Color(0.6, 0.55, 0.5))]
-		"tool": layers = [_c(Vector2(10, 10), 4.0, BLUE)]
+		"asteroid": layers = [_f([[4, 6], [10, 2], [17, 5], [18, 12], [12, 18], [4, 15], [2, 10]], Color(0.6, 0.55, 0.5)), _c(Vector2(8, 8), 1.8, Color(0.4, 0.36, 0.33)), _c(Vector2(12.5, 12.5), 2.3, Color(0.4, 0.36, 0.33))]
+		"tool": layers = _wrench(BLUE)
 		"buy": layers = [_l([[1, 3], [4, 3], [6, 13], [16, 13], [18, 6], [5, 6]], 1.8), _c(Vector2(7, 17), 1.6), _c(Vector2(15, 17), 1.6), _f([[10, 7], [12, 7], [12, 9], [14, 9], [14, 11], [12, 11], [12, 13], [10, 13], [10, 11], [8, 11], [8, 9], [10, 9]], GREEN)]
 		"sell": layers = [_c(Vector2(10, 10), 7.5, GOLD), _ring(Vector2(10, 10), 5.0, 1.2, Color(0.55, 0.4, 0.1)), _f([[9, 6], [11, 6], [11, 14], [9, 14]], Color(0.55, 0.4, 0.1))]
 		"sellall": layers = [_c(Vector2(7, 12), 5.5, Color(0.85, 0.65, 0.2)), _c(Vector2(13, 8), 5.5, GOLD), _ring(Vector2(13, 8), 3.5, 1.0, Color(0.55, 0.4, 0.1))]
@@ -189,19 +248,19 @@ static func layers_of(name: String) -> Array:
 		"abandon": layers = [_ring(Vector2(10, 10), 7.5, 2.0, RED), _l([[5, 15], [15, 5]], 2.2, RED)]
 		"undock": layers = [_ring(Vector2(7, 10), 5.0, 1.6, BLUE), _f([[19, 10], [12, 5], [12, 8], [8, 8], [8, 12], [12, 12], [12, 15]], GOLD)]
 		"pledge": layers = [_l([[4, 2], [4, 18]], 2.0), _f([[5, 3], [17, 3], [14, 7], [17, 11], [5, 11]], RED), _c(Vector2(10, 7), 1.6, GOLD)]
-		"repair": layers = [_l([[4, 16], [12, 8]], 3.0, Color(0.7, 0.75, 0.8)), _ring(Vector2(14, 6), 3.5, 2.4, Color(0.7, 0.75, 0.8))]
+		"repair": layers = _wrench(Color(0.7, 0.75, 0.8))
 		"remove": layers = [_f([[3, 9], [17, 9], [17, 12], [3, 12]], RED)]
-		"apply": layers = [_f([[3, 3], [13, 3], [13, 8], [3, 8]], Color(0.9, 0.4, 0.5)), _l([[8, 8], [8, 11], [11, 11], [11, 18]], 2.2), _l([[11, 13], [18, 6]], 2.0, GREEN)]
+		"apply": layers = [_ring(Vector2(10, 10), 8.0, 1.5, GREEN), _l([[5.8, 10.4], [8.8, 13.4], [14.4, 6.8]], 2.5, GREEN)]   # (done: a tick in a ring)
 		"paint": layers = [_f([[3, 17], [6, 11], [10, 15]], Color(0.9, 0.4, 0.5)), _l([[8, 13], [17, 3]], 2.6, Color(0.75, 0.55, 0.35))]
 		"close": layers = [_l([[4, 4], [16, 16]], 2.6, W), _l([[16, 4], [4, 16]], 2.6, W)]
-		"land": layers = [_c(Vector2(10, 14), 6.0, Color(0.45, 0.75, 1.0)), _f([[10, 1], [13, 6], [11, 6], [11, 10], [9, 10], [9, 6], [7, 6]], GOLD)]
+		"land": layers = [{"pts": Icons.arc(Vector2(10, 21), 9.5, PI, TAU, 28), "fill": Color(0.45, 0.75, 1.0)}, _f([[8.5, 1.5], [11.5, 1.5], [11.5, 5.5], [14.2, 5.5], [10, 10.2], [5.8, 5.5], [8.5, 5.5]], GOLD)]
 		"next": layers = [_f([[4, 3], [14, 10], [4, 17]]), _f([[14, 3], [17, 3], [17, 17], [14, 17]])]
 		"skip": layers = [_f([[2, 4], [9, 10], [2, 16]]), _f([[10, 4], [17, 10], [10, 16]])]
-		"restart": layers = [{"pts": Icons.arc(Vector2(10, 10), 6.5, PI * 0.2, PI * 1.9, 16), "stroke": GREEN, "width": 2.2, "closed": false}, _f([[2, 2], [9, 3], [3, 9]], GREEN)]
+		"restart": layers = _turn(Vector2(10, 10.5), 6.0, PI + 0.35, -PI * 0.45, 2.0, GREEN)
 		"menu": layers = [_f([[3, 4], [17, 4], [17, 6.5], [3, 6.5]]), _f([[3, 9], [17, 9], [17, 11.5], [3, 11.5]]), _f([[3, 14], [17, 14], [17, 16.5], [3, 16.5]])]
 		# Word wrap: a line running to the edge, turning back under itself (an arrow), a short line below.
 		"wrap": layers = [_l([[2, 4], [18, 4]], 2.0), _l([[2, 10], [14, 10]], 2.0), {"pts": Icons.arc(Vector2(14, 13), 3.0, -PI * 0.5, PI * 0.5, 10), "stroke": W, "width": 2.0, "closed": false}, _f([[11, 16], [8, 13.2], [8, 18.8]], GOLD), _l([[2, 16], [7, 16]], 2.0)]
-		"rating": layers = [_f([[10, 2], [12.4, 7.5], [18, 8], [13.7, 11.8], [15, 17.5], [10, 14.5], [5, 17.5], [6.3, 11.8], [2, 8], [7.6, 7.5]], GOLD)]
+		"rating": layers = [_f(STAR, GOLD)]
 		"ship": layers = [_f([[10, 1], [15, 16], [10, 13], [5, 16]], BLUE)]
 		"bake": layers = [_f([[3, 8], [17, 8], [17, 18], [3, 18]], Color(0.55, 0.6, 0.7)), _f([[5, 11], [15, 11], [15, 16], [5, 16]], Color(0.12, 0.1, 0.1)),
 			_f([[8, 16], [10, 12], [12, 16]], Color(1.0, 0.55, 0.15)), _f([[9, 16], [10, 14], [11, 16]], GOLD), _f([[2, 5], [18, 5], [18, 8], [2, 8]], Color(0.7, 0.75, 0.85))]
@@ -224,7 +283,7 @@ static func layers_of(name: String) -> Array:
 		"node": layers = [_l([[3, 16], [8, 5], [17, 9]], 1.4, BLUE), _f([[1, 14], [5, 14], [5, 18], [1, 18]]), _f([[6, 3], [10, 3], [10, 7], [6, 7]], GOLD), _f([[15, 7], [19, 7], [19, 11], [15, 11]])]
 		"rect": layers = [_f([[3, 5], [17, 5], [17, 15], [3, 15]], BLUE), _l([[3, 5], [17, 5], [17, 15], [3, 15], [3, 5]], 1.4)]
 		"ellipse": layers = [{"pts": Icons.arc(Vector2(10, 10), 7.5, 0, TAU, 24), "fill": BLUE}, _ring(Vector2(10, 10), 7.5, 1.4)]
-		"star_tool": layers = [_f([[10, 1.5], [12.4, 7.5], [18.5, 7.8], [13.7, 11.8], [15.3, 18], [10, 14.5], [4.7, 18], [6.3, 11.8], [1.5, 7.8], [7.6, 7.5]], GOLD)]
+		"star_tool": layers = [_f(STAR, GOLD)]
 		"pen": layers = [_l([[2, 18], [7, 6], [18, 4]], 1.4, BLUE), _f([[12, 2], [17, 7], [9, 15], [5, 15], [5, 11]], W), _c(Vector2(9, 11), 1.3, Color(0.1, 0.12, 0.18))]
 		"pencil": layers = [_f([[3, 14], [13, 4], [16, 7], [6, 17], [2, 18]], GOLD), _f([[13, 4], [15, 2], [18, 5], [16, 7]], RED), _l([[2, 18], [4, 16]], 1.4, Color(0.1, 0.12, 0.18))]
 		"text": layers = [_f([[3, 3], [17, 3], [17, 7], [15, 7], [14, 5], [11.5, 5], [11.5, 16], [13.5, 17], [6.5, 17], [8.5, 16], [8.5, 5], [6, 5], [5, 7], [3, 7]])]
@@ -235,8 +294,9 @@ static func layers_of(name: String) -> Array:
 		"grid": layers = [_l([[2, 7], [18, 7]], 1.2, BLUE), _l([[2, 13], [18, 13]], 1.2, BLUE), _l([[7, 2], [7, 18]], 1.2, BLUE), _l([[13, 2], [13, 18]], 1.2, BLUE)]
 		"eye": layers = [{"pts": Icons.arc(Vector2(10, 16), 10.0, PI * 1.2, PI * 1.8, 12) + Icons.arc(Vector2(10, 4), 10.0, PI * 0.2, PI * 0.8, 12), "fill": W},
 			_c(Vector2(10, 10), 3.4, Color(0.15, 0.35, 0.6)), _c(Vector2(10, 10), 1.6, Color(0.05, 0.06, 0.1))]
-		"eye_off": layers = [{"pts": Icons.arc(Vector2(10, 16), 10.0, PI * 1.2, PI * 1.8, 12) + Icons.arc(Vector2(10, 4), 10.0, PI * 0.2, PI * 0.8, 12), "fill": Color(0.45, 0.48, 0.55)},
-			_l([[3, 17], [17, 3]], 2.2, RED)]
+		"eye_off": layers = [{"pts": _almond(), "fill": Color(0.45, 0.48, 0.55)}, _c(Vector2(10, 10), 3.2, Color(0.28, 0.3, 0.36)), _l([[3.5, 16.5], [16.5, 3.5]], 2.0, RED)]
+		# An eye open: shown, or "look at it" (the name "eye" is Cyclops's own emblem, kept as it was).
+		"visible": layers = [{"pts": _almond(), "fill": W}, _c(Vector2(10, 10), 3.4, BLUE), _c(Vector2(10, 10), 1.5, INK), _c(Vector2(8.9, 8.9), 0.7, W)]
 		"lock": layers = [{"pts": Icons.arc(Vector2(10, 8), 4.5, PI, TAU, 10), "stroke": GOLD, "width": 2.0, "closed": false}, _l([[5.5, 8], [5.5, 10]], 2.0, GOLD), _l([[14.5, 8], [14.5, 10]], 2.0, GOLD),
 			_f([[3.5, 10], [16.5, 10], [16.5, 18], [3.5, 18]], GOLD), _c(Vector2(10, 13.5), 1.4, Color(0.2, 0.15, 0.05))]
 		"unlock": layers = [{"pts": Icons.arc(Vector2(14, 6), 4.5, PI, TAU, 10), "stroke": Color(0.45, 0.48, 0.55), "width": 2.0, "closed": false}, _l([[18.5, 6], [18.5, 9]], 2.0, Color(0.45, 0.48, 0.55)),
@@ -780,12 +840,14 @@ static func _mesh_icon(name: String) -> Array:
 		"m_box":
 			return _cube()
 		"m_cylinder":
-			return [_f([[4, 5], [16, 5], [16, 15], [4, 15]], Color(BLUE, 0.55)), {"pts": Icons.arc(Vector2(10, 15), 6, 0, PI, 12), "fill": Color(BLUE, 0.55)},
-				_ring(Vector2(10, 5), 6, 1.2, W), _l([[4, 5], [4, 15]], 1.2, W), _l([[16, 5], [16, 15]], 1.2, W),
-				{"pts": Icons.arc(Vector2(10, 15), 6, 0, PI, 12), "stroke": W, "width": 1.2, "closed": false}]
+			var body := PackedVector2Array([Vector2(4, 5.5)]) + _ell(Vector2(10, 15), 6.0, 2.5, PI, 0.0, 12) + PackedVector2Array([Vector2(16, 5.5)])
+			return [{"pts": body, "fill": Color(BLUE, 0.55)}, {"pts": _ell(Vector2(10, 5.5), 6.0, 2.5), "fill": Color(GOLD, 0.75), "stroke": W, "width": 1.0},
+				_l([[4, 5.5], [4, 15]], 1.0, W), _l([[16, 5.5], [16, 15]], 1.0, W),
+				{"pts": _ell(Vector2(10, 15), 6.0, 2.5, 0.0, PI, 12), "stroke": W, "width": 1.0, "closed": false}]
 		"m_cone":
-			return [_f([[10, 2], [17, 15], [3, 15]], Color(BLUE, 0.55)), {"pts": Icons.arc(Vector2(10, 15), 7, 0, PI, 12), "fill": Color(BLUE, 0.55)},
-				_l([[3, 15], [10, 2], [17, 15]], 1.2, W), {"pts": Icons.arc(Vector2(10, 15), 7, 0, PI, 12), "stroke": W, "width": 1.2, "closed": false}]
+			var body := PackedVector2Array([Vector2(10, 2)]) + _ell(Vector2(10, 15), 6.5, 2.5, PI, 0.0, 12)
+			return [{"pts": body, "fill": Color(BLUE, 0.55)}, _l([[3.5, 15], [10, 2], [16.5, 15]], 1.0, W),
+				{"pts": _ell(Vector2(10, 15), 6.5, 2.5, 0.0, PI, 12), "stroke": W, "width": 1.0, "closed": false}]
 		"m_materials":   # three shaded balls: the material library
 			return _ball(Vector2(6, 13), 4.5, BLUE) + _ball(Vector2(14, 13), 4.5, Color(0.75, 0.42, 0.14)) + _ball(Vector2(10, 6), 4.5, GOLD)
 		"m_mat_new":   # a ball and a plus

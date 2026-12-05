@@ -184,11 +184,11 @@
    "change": "Add standard-material properties to the list as needed."
   },
   "func _value_buttons": {
-   "hash": "c6517a6924d7",
-   "role": "Adds a material row's buttons: a texture's thumbnail, view and swap, and write back (greyed with the reason when it can't).",
+   "hash": "2941be412c3a",
+   "role": "Adds a material row's buttons: a texture's thumbnail, view (the \"visible\" eye) and swap, and write back (greyed with the reason when it can't).",
    "how": "Asks `home_of` where the value would be written; the save button is disabled and the name dimmed if nowhere.",
    "why": "Edits are live only until written back; showing where they'd go avoids surprises.",
-   "change": "`home_of` comes from MorpheasMaterials."
+   "change": "`home_of` comes from MorpheasMaterials. Button ids (BTN_VIEW, BTN_SWAP, BTN_SAVE) are handled in the tree's button handler."
   },
   "func _tex_text": {
    "hash": "0599728338c9",

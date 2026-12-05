@@ -233,16 +233,16 @@
    "change": "The home planets' seeds (101...505) are listed here; add to it if a new hand-made world gets a fixed seed."
   },
   "func _generate": {
-   "hash": "38f4a9cd11ef",
+   "hash": "8338e46c4f00",
    "role": "Generates every system's contents in one go.",
-   "how": "`_generate_start`, `_generate_one` per system, then the guest stations.",
-   "why": "Guests need every system's owner known first.",
+   "how": "`_generate_start`, `_generate_one` per system, then the guest stations, then the gas giants' floating bases.",
+   "why": "Guests need every system's owner known first; floating bases come last so their station ids don't disturb the counter the other stations' ids are drawn from.",
    "change": "Keep it equivalent to `_generate_async`."
   },
   "func _generate_async": {
-   "hash": "706ffe4010d2",
+   "hash": "91e60b02dc56",
    "role": "The same generation a few systems a frame.",
-   "how": "Yields a frame whenever the budget is spent.",
+   "how": "Yields a frame whenever the budget is spent; then guests and floating bases, as `_generate` does.",
    "why": "Keeps the loading screen moving.",
    "change": "Keep in step with `_generate`."
   },
@@ -1153,6 +1153,20 @@
    "how": "Makes a fresh galaxy with `new_game`, then overlays the save: added stations in order, relations, fogs, stocks, owners, traders (old roles and types mapped), destroyed stations removed and traders rehomed, knowledge; then re-plans goods and recaches prices.",
    "why": "Rebuilding then overlaying means old saves gain new content (goods, fields) with defaults.",
    "change": "Read every key with `.get` and a default so old saves load. Order matters: added stations before stocks, destroyed after."
+  },
+  "func _generate_floating_all": {
+   "hash": "9939f655ea0c",
+   "role": "Adds the gas giants' floating bases to every system as stations: refineries hanging in a giant's upper clouds, owned by the system's owner.",
+   "how": "For each system, asks GasGiants.bases_of which of its giants carry bases (none in unowned systems). Each becomes a station record with an id \"<system>:gas<n>\", the giant's orbit position, the refinery economy, and the extra fields \"floating\", \"planet\", \"dir\", \"yaw\" and \"k\" that place it on the giant. Its opening stock is rolled from a generator seeded by its own id.",
+   "why": "Ids of their own and their own dice leave the galaxy's station counter and random draws untouched, so existing saves keep every other station where it was - and since saves store changes over a regenerated galaxy, old saves gain the bases too.",
+   "change": "Never change the id format: saves key stock and impact by station id. Cosmos reads \"floating\" to build a CosmosGasBase instead of an orbital station."
+  },
+  "func system_planets": {
+   "hash": "73b20bdd6c6f",
+   "role": "A system's planets and moons as records (id, name, type, template, size, orbit, phase, seed, moon_of).",
+   "how": "Returns the system's own `planets` when it has them; for the home system builds them from HOME_ORBITS and Planets.PLANETS, mapping each template to a planet type (the giants to gas_giant); otherwise an empty list.",
+   "why": "The home system's planets are hand-placed and not stored on its record; the floating bases need every system's giants, the home's included.",
+   "change": "Keep it matching Cosmos.planet_records, or a base would hang on a giant the 3D world places differently."
   }
  }
 }

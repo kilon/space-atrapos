@@ -1,7 +1,7 @@
 {
  "file": {
   "role": "The look of a sea world's life: every plant, coral, boulder and animal under the water, made as mesh arrays from the world's seed and palette. CosmosUnderwater calls it on a worker, then scatters, schools and steers what it returns; Morpheas shows it as the \"Sea life\" entry.",
-  "principles": "- Pure looks: one call (`design_of`) returns data - mesh arrays and numbers - and no nodes, so it runs safely on a worker.\n- Deterministic: one seeded RNG drawn in a fixed order, so the same world always grows the same sea.\n- Every mesh is made with `Kit` in one vertex format (colour, UV.x suppleness or part, UV.y height, UV2.x height) that the two shaders animate - no bones, no per-frame CPU work.",
+  "principles": "- Pure looks: one call (`design_of`) returns data - mesh arrays and numbers - and no nodes, so it runs safely on a worker.\n- Deterministic: one seeded RNG drawn in a fixed order, so the same world always grows the same sea.\n- Every mesh is made with `Kit` in one vertex format (colour, UV.x suppleness or part, UV.y height, UV2.x height, UV2.y what an animal's part is made of) that the two shaders animate and shade - no bones, no per-frame CPU work.\n- Fine detail (a ray's spots, an eel's flecks, an eye's iris and glint) is the shader's, from UV2.y, not baked into vertex colours.",
   "change": "- Tune a plant's numbers (density, depth band, size) in its `_kind` line in `design_of`; tune its shape in its `_kelp`, `_coral_fan`... function.\n- A new plant: write its mesh function, add a `_kind` line; CosmosUnderwater scatters every entry of `plants` by itself.\n- The order of `rng` draws decides every world's sea: adding a draw early changes all of them (fine, but expect it).\n- See it in Morpheas (Talos > Morpheas, \"Sea life\", one kind or all) and edit live."
  },
  "blocks": {
@@ -58,11 +58,11 @@
    "change": "A new kind of animal needs a new `kind` branch in underwater_life.gdshader as well as here."
   },
   "class Kit": {
-   "hash": "71c5c9254c59",
+   "hash": "96f313dcb3a3",
    "role": "The small mesh builder every sea thing is made with.",
-   "how": "Wraps a SurfaceTool, writing every vertex with its colour, UV.x = `flex`, UV.y = height up the thing and UV2.x = its height `h`; offers triangle, quad, tube, ribbon and lump. Split (Morpheas's), it also keeps which piece each triangle belongs to (`part`).",
-   "why": "Both shaders read exactly these channels to sway plants and move animals; one builder keeps every mesh in that format.",
-   "change": "Set `flex` before adding parts that should sway (1) or stay stiff (0). If you change the channels, change both shaders too. Call `part` before each separate object of a thing so Morpheas can pick it."
+   "how": "Wraps a SurfaceTool, writing every vertex with its colour, UV.x = `flex`, UV.y = height up the thing, UV2.x = its height `h` and UV2.y = `made` (0 skin, 1 a fin's membrane, 2 an eye, 3 and over patterned skin); offers triangle, quad, fan, eye, tube, ribbon and lump. Split (Morpheas's), it also keeps which piece each triangle belongs to (`part`).",
+   "why": "Both shaders read exactly these channels to sway plants, move animals and shade their parts; one builder keeps every mesh in that format.",
+   "change": "Set `flex` before adding parts that should sway (1) or stay stiff (0), and `made` before a part of another material (set it back to 0 after). If you change the channels, change both shaders too. Call `part` before each separate object of a thing so Morpheas can pick it."
   },
   "Kit.func _init": {
    "hash": "4981ade04277",
@@ -72,9 +72,9 @@
    "change": "Pass the thing's real height, or the sway bends the wrong part."
   },
   "Kit.func v": {
-   "hash": "80b3237629b4",
+   "hash": "408bcca063fe",
    "role": "Adds one vertex in the shared format.",
-   "how": "Sets colour, UV (flex, height fraction) and UV2 (height), then the position; split, it notes the current piece once every third vertex (a triangle).",
+   "how": "Sets colour, UV (flex, height fraction) and UV2 (height, `made`), then the position; split, it notes the current piece once every third vertex (a triangle).",
    "why": "This is the one place the vertex format is defined.",
    "change": "Change the format here and in both shaders together."
   },
@@ -184,32 +184,32 @@
    "change": "Spine count is the main cost; the colour comes from `design_of`."
   },
   "func _fish": {
-   "hash": "baf182c1db54",
+   "hash": "2eb360a8b350",
    "role": "Makes a fish one metre long (scaled per kind): body, forked tail, fins, eyes.",
-   "how": "Lofts rings along z (nose at -z) with a dark back, pale belly and optional stripe; the body is `flex` 1, the fins 0, which the life shader uses for silver and the swim wave. Depth, girth, sides, fins and eyes are its properties; `fish_length` stretches it along z (`_stretched`). Split, its tail, dorsal and belly fins, side fins and eyes are pieces on its body.",
-   "why": "The three fish kinds of a world share this shape with different depths, colours and stripes.",
+   "how": "Lofts rings along z (nose at -z) with a dark back, pale belly and optional stripe; the body is `flex` 1, the fins 0 and `made` 1 (membranes), each a `fan` with a bowed edge (the tail two lobes); eyes are `Kit.eye`s. Depth, girth, sides, fins and eyes are its properties; `fish_length` stretches it along z (`_stretched`). Split, its tail, dorsal and belly fins, side fins and eyes are pieces on its body.",
+   "why": "The three fish kinds of a world share this shape with different depths, colours and stripes; marking the fins lets the shader make them thin and see-through.",
    "change": "Keep the nose at -z and length 1 at the defaults: the shader and CosmosUnderwater's steering assume it. Also wrapped by CosmosUnderwater (no properties)."
   },
   "func _ray": {
-   "hash": "00e71a98d5db",
-   "role": "Makes a ray: a broad swept diamond of wings, a pale belly, spots, a thin tail.",
-   "how": "Two grids (top and bottom) over span -1..1 (x `ray_span`) thinning to the wing tips, a tube for the tail from the body's back edge, lumps for eyes; chord, sweep, thickness, tips, tail, spots and the fins by its mouth are its properties. Split, its tail, eyes and mouth fins are pieces on its body.",
-   "why": "Span -1..1 at the default lets the shader flap the wings by their x.",
+   "hash": "196f83d71dbb",
+   "role": "Makes a ray: a broad swept diamond of wings, a pale belly, spots, a thin tail, fins by its mouth.",
+   "how": "Two grids (top and bottom) over span -1..1 (x `ray_span`) thinning to the wing tips - the top `made` 3 when spotted, so the shader paints soft round spots; a tube for the tail from the body's back edge; `Kit.eye`s; the mouth fins as fans (`made` 1). Chord, sweep, thickness, tips, tail, spots and the mouth fins are its properties. Split, its tail, eyes and mouth fins are pieces on its body.",
+   "why": "Span -1..1 at the default lets the shader flap the wings by their x; spots from the shader are round at any mesh density.",
    "change": "Keep the span in -1..1 at the default, or change the ray's branch in underwater_life.gdshader."
   },
   "func _eel": {
-   "hash": "fe2621c44fe4",
-   "role": "Makes an eel (big ones serve as sea serpents): a long mottled body with a back fin.",
-   "how": "`eel_segments` rings along a metre, thick behind the head and thinning to the tail, with random dark mottling (`eel_spots`) and a short ribbon fin riding its back; girth, flatness, swell, taper and fin are its properties. Split, its back fin and eyes are pieces on its body.",
-   "why": "Many rings give the shader enough points to bend the body into a smooth swimming wave.",
+   "hash": "2d8d52b3207f",
+   "role": "Makes an eel (big ones serve as sea serpents): a long body with a rounded snout, flecks and a back fin.",
+   "how": "`eel_segments` rings along a metre, thick behind the head and thinning to the tail, belly to back shaded in the colours; its skin is `made` 3 and over, the extra saying how thick the shader's flecks are (from `eel_spots`). A short ribbon fin rides its back (`made` 1); eyes are `Kit.eye`s. Girth, flatness, swell, taper and fin are its properties. Split, its back fin and eyes are pieces on its body.",
+   "why": "Many rings give the shader enough points to bend the body into a smooth swimming wave; flecks from the shader stay sharp however few rings there are.",
    "change": "Fewer rings make the wave look jointed; size is set by `design_of` (x `eel_length`)."
   },
   "func _jelly": {
-   "hash": "90257eca5d69",
+   "hash": "a0ee5aa3b432",
    "role": "Makes a jellyfish: a domed bell, trailing tentacles and frilled arms.",
-   "how": "A dome of rings (`flex` 0), its width, height, rim scallops and flare its properties, then `jelly_tentacles` thin and `jelly_arms` wide wavy ribbons hanging down (`flex` 1); the glow comes from the shader. Split, each tentacle and arm is a piece on its bell.",
+   "how": "A dome of rings (`flex` 0), its width, height, rim scallops and flare its properties, then `jelly_tentacles` thin and `jelly_arms` wide wavy ribbons hanging down (`flex` 1); the glow comes from the shader. Finished smooth like the other animals. Split, each tentacle and arm is a piece on its bell.",
    "why": "UV.x separates bell from tentacles so the shader pulses one and trails the other.",
-   "change": "It is the one mesh finished without `smooth` (faces shaded flat). Tentacle lengths (1.6-2.8) set how far it trails."
+   "change": "Tentacle lengths (1.6-2.8) set how far it trails."
   },
   "func _f": {
    "role": "Reads a number property from `P`, its default when it isn't there.",
@@ -301,6 +301,20 @@
    "why": "The points stay where they were, so the asset cut into parts prints the same shape as the game's (no vertex is shared between two pieces).",
    "change": "Not split (the game, a boulder): one piece, the arrays as they are.",
    "hash": "b43bb2d67e36"
+  },
+  "Kit.func fan": {
+   "role": "Adds a fin: a fan of triangles from its root point round its edge.",
+   "how": "One triangle from `o` to each pair of neighbouring rim points, coloured `ca` at the root and `cb` at the edge.",
+   "why": "A few rim points give a fin a curved, forked or bowed edge instead of a single flat triangle.",
+   "change": "Give the rim points in order round the edge; more points make a smoother edge at one triangle each.",
+   "hash": "38d4f5c37de4"
+  },
+  "Kit.func eye": {
+   "role": "Adds an eye: a smooth ball of `seg` rows, marked as an eye (`made` 2) so the shader draws an iris, a pupil and a glint on it.",
+   "how": "Lat-long rows of triangles round centre `c`, with no slivers at the poles; it first draws three numbers from `rng` and puts `made` back afterwards.",
+   "why": "The three draws match what the old lump eye took, so every kind made after it in a world keeps its numbers - the same seed grows the same sea.",
+   "change": "Keep the three `rng` draws unless you accept every world's sea changing. `col` is the iris colour.",
+   "hash": "7e2b26497102"
   }
  }
 }

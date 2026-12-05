@@ -1,51 +1,119 @@
 {
 	"3d space: a dogfight with raiders": {
-		"fps": 804.3,
-		"p95_ms": 1.89
+		"fps": 516.3,
+		"p95_ms": 2.92
 	},
 	"3d space: a fight at a pirate camp": {
-		"fps": 573.7,
-		"p95_ms": 2.83
+		"fps": 123.2,
+		"p95_ms": 10.82
+	},
+	"3d space: a harbour, its ships loading": {
+		"fps": 162.9,
+		"p95_ms": 9.12
+	},
+	"3d space: a solar storm on an airless world": {
+		"fps": 241.3,
+		"p95_ms": 6.23
 	},
 	"3d space: a space monster's attack": {
-		"fps": 964.0,
-		"p95_ms": 1.46
+		"fps": 700.4,
+		"p95_ms": 2.05
+	},
+	"3d space: a town's plan open": {
+		"fps": 196.5,
+		"p95_ms": 6.46
+	},
+	"3d space: aboard a ship": {
+		"fps": 217.6,
+		"p95_ms": 7.15
+	},
+	"3d space: among sky whales": {
+		"fps": 255.8,
+		"p95_ms": 4.46
+	},
+	"3d space: by a floating base": {
+		"fps": 262.7,
+		"p95_ms": 4.46
 	},
 	"3d space: by the station": {
-		"fps": 852.5,
-		"p95_ms": 1.75
+		"fps": 584.7,
+		"p95_ms": 2.5
+	},
+	"3d space: in a cyclone's rain": {
+		"fps": 236.2,
+		"p95_ms": 6.61
 	},
 	"3d space: in a dungeon": {
-		"fps": 656.4,
-		"p95_ms": 1.86
+		"fps": 329.5,
+		"p95_ms": 4.06
+	},
+	"3d space: in a great cavern": {
+		"fps": 148.1,
+		"p95_ms": 8.04
 	},
 	"3d space: in a station's hangar": {
-		"fps": 882.6,
-		"p95_ms": 1.4
+		"fps": 545.0,
+		"p95_ms": 2.66
+	},
+	"3d space: inside a gas giant": {
+		"fps": 264.7,
+		"p95_ms": 4.13
 	},
 	"3d space: low over the sea": {
-		"fps": 594.4,
-		"p95_ms": 2.85
+		"fps": 140.3,
+		"p95_ms": 10.12
 	},
 	"3d space: on foot among plants and animals": {
-		"fps": 694.3,
-		"p95_ms": 2.02
+		"fps": 201.9,
+		"p95_ms": 7.0
+	},
+	"3d space: on foot by a twister": {
+		"fps": 310.9,
+		"p95_ms": 5.75
 	},
 	"3d space: over a volcanic world": {
-		"fps": 707.9,
-		"p95_ms": 2.19
+		"fps": 259.5,
+		"p95_ms": 6.24
 	},
 	"3d space: over an ocean world": {
-		"fps": 894.1,
-		"p95_ms": 1.59
+		"fps": 292.2,
+		"p95_ms": 5.49
+	},
+	"3d space: running into a forest": {
+		"fps": 152.2,
+		"p95_ms": 8.81
+	},
+	"3d space: running into a town": {
+		"fps": 147.2,
+		"p95_ms": 9.44
 	},
 	"3d space: the Hyperion drive down to a planet": {
-		"fps": 893.9,
-		"p95_ms": 1.83
+		"fps": 691.5,
+		"p95_ms": 2.33
+	},
+	"3d space: the galaxy map open": {
+		"fps": 687.5,
+		"p95_ms": 1.95
+	},
+	"3d space: the planet map open": {
+		"fps": 184.9,
+		"p95_ms": 6.8
+	},
+	"3d space: the solar map open": {
+		"fps": 624.9,
+		"p95_ms": 2.58
+	},
+	"3d space: under the sea": {
+		"fps": 205.9,
+		"p95_ms": 7.01
+	},
+	"3d space: walking through a cave system": {
+		"fps": 141.6,
+		"p95_ms": 8.39
 	},
 	"3d space: walking through a town": {
-		"fps": 532.7,
-		"p95_ms": 2.64
+		"fps": 193.4,
+		"p95_ms": 8.08
 	},
 	"landing on thalassa (animation, the surface building)": {
 		"fps": 555.6,
@@ -372,24 +440,24 @@
 		"p95_ms": 2.42
 	},
 	"talos: animation editor": {
-		"fps": 1230.0,
-		"p95_ms": 0.9
+		"fps": 1115.7,
+		"p95_ms": 1.02
 	},
 	"talos: chapters": {
-		"fps": 2083.6,
-		"p95_ms": 0.58
+		"fps": 1980.6,
+		"p95_ms": 0.61
 	},
 	"talos: citizens": {
-		"fps": 1595.3,
-		"p95_ms": 0.69
+		"fps": 1487.2,
+		"p95_ms": 0.78
 	},
 	"talos: dialogue": {
-		"fps": 1465.6,
-		"p95_ms": 0.74
+		"fps": 1347.8,
+		"p95_ms": 0.88
 	},
 	"talos: effects editor": {
-		"fps": 1109.0,
-		"p95_ms": 1.0
+		"fps": 1202.1,
+		"p95_ms": 1.02
 	},
 	"talos: library room asteroids": {
 		"fps": 1523.8,
@@ -440,31 +508,39 @@
 		"p95_ms": 0.74
 	},
 	"talos: lore": {
-		"fps": 2085.8,
-		"p95_ms": 0.54
+		"fps": 1977.4,
+		"p95_ms": 0.61
+	},
+	"talos: morpheas": {
+		"fps": 956.9,
+		"p95_ms": 1.2
 	},
 	"talos: morpheas modelling (ECurves)": {
-		"fps": 460.0,
-		"p95_ms": 2.5
+		"fps": 436.3,
+		"p95_ms": 2.58
+	},
+	"talos: morpheas, the mammoth walking, its bones drawn": {
+		"fps": 437.3,
+		"p95_ms": 2.66
 	},
 	"talos: patch notes, infographic animating": {
-		"fps": 945.0,
-		"p95_ms": 1.1
+		"fps": 979.5,
+		"p95_ms": 1.17
 	},
 	"talos: scenarios": {
 		"fps": 877.6,
 		"p95_ms": 1.22
 	},
 	"talos: sprites": {
-		"fps": 1543.2,
-		"p95_ms": 0.7
+		"fps": 1443.5,
+		"p95_ms": 0.79
 	},
 	"talos: switching tools on the rail": {
-		"fps": 876.1,
-		"p95_ms": 3.65
+		"fps": 727.9,
+		"p95_ms": 4.7
 	},
 	"title screen": {
-		"fps": 1373.8,
-		"p95_ms": 0.77
+		"fps": 639.5,
+		"p95_ms": 3.34
 	}
 }

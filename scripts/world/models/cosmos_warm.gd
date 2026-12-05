@@ -31,6 +31,30 @@ static var _kept: Array = []
 var _vp: SubViewport
 var _queue: Array = []          # Callables, each adding one thing
 var _wait := 3                  # frames to draw after the last one
+const REVEAL_PER_FRAME := 2
+var _reveal: Array = []         # drawn by the last one, hidden: shown REVEAL_PER_FRAME a frame (their shaders' compiles spread out)
+var _log := OS.has_environment("ATRAPOS_WARM_LOG")   # (each one's own time printed)
+## The heavy ones built on a worker - into `_dest`, a Node3D not yet in the tree (nodes, meshes and materials may be
+## made off the main thread there), put into the viewport when done: their tens of milliseconds off the title's frames.
+const ON_WORKER := ["_terrain", "_caves", "_water", "_weather", "_storms", "_rocks", "_deposit", "_minoan", "_flora", "_creature",
+	"_underwater", "_hulls", "_walker", "_pirate", "_citizen", "_town", "_roads", "_loot", "_builds", "_maps", "_morpheas"]
+var _dest: Node                 # where the one being drawn puts its things: the viewport, or (on a worker) a holder
+var _job := -1
+var _job_name := ""
+var _job_t := 0
+var _ending: Variant = null      # (done) what's drawn, being let go FREE_PER_FRAME a frame before the viewport goes
+const FREE_PER_FRAME := 6
+var _text_left := 0             # the HUD's text sizes still to draw (_text: one a frame)
+var _text_c: Control
+var _post: Array = []           # (a worker's) what must be done on the main thread once it's in: Callables
+
+
+## `f` now - or, on a worker, on the main thread when it's done (what touches nodes or resources in the tree).
+func _on_main(f: Callable) -> void:
+	if _dest != _vp:
+		_post.append(f)
+	else:
+		f.call()
 
 
 ## (A browser) A few of the drawings, under the loading screen while the 3D scene builds
@@ -69,6 +93,7 @@ func _ready() -> void:
 	for k in [[64, 32], [384, 192], [128, 64]]:
 		CosmosPlanet.unit_sphere(k[0], k[1]).get_rid()   # (made now, not in a build)
 	_vp = SubViewport.new()
+	_dest = _vp
 	_vp.size = Vector2i(96, 96)
 	_vp.own_world_3d = true
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -95,6 +120,21 @@ func _ready() -> void:
 	spot.spot_range = 10.0
 	spot.shadow_enabled = false
 	_vp.add_child(spot)
+	# The ship's mask (CosmosHud: drawn alone, on a clear see-through ground) - the same world seen in its own
+	# viewport, from the start: each thing's pipelines for it made as that thing's first drawn (made last, they
+	# were all made in one frame of 0.1 s).
+	var mvp := SubViewport.new()
+	mvp.size = Vector2i(48, 48)
+	mvp.transparent_bg = true
+	mvp.positional_shadow_atlas_size = 0
+	mvp.world_3d = _vp.find_world_3d()
+	mvp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var mcam := Camera3D.new()
+	mcam.environment = Environment.new()
+	mcam.environment.background_mode = Environment.BG_CLEAR_COLOR
+	mcam.position = Vector3(0, 0, 6)
+	mvp.add_child(mcam)
+	add_child(mvp)
 	if not draw_only.is_empty():
 		for f in draw_only:
 			_queue.append(Callable(self, f))
@@ -105,14 +145,48 @@ func _ready() -> void:
 		# loading screen (draw_in) and the rest as they're first seen; the loads above still run.)
 		_queue.append(_text)
 		return
+	_queue.append(_premerge)   # (the people's merged meshes made on a worker meanwhile - _walker's merge was 0.8 s of the title)
 	_queue.append(_sky)
-	for f in [_terrain, _water, _atmosphere, _clouds, _weather, _gas, _ring, _star, _glow, _gate, _engine, _fx, _fx_smoke, _fx_debris, _rocks, _deposit, _minoan, _flora, _creature, _veins, _underwater, _hulls, _walker, _pirate, _citizen, _town, _roads, _loot, _builds, _maps, _morpheas, _text]:
+	for f in [_terrain, _caves, _water, _atmosphere, _clouds, _weather, _storms, _gas, _ring, _star, _glow, _gate, _engine, _fx, _fx_smoke, _fx_debris, _rocks, _deposit, _minoan, _flora, _creature, _veins, _underwater, _hulls, _premerged, _walker, _pirate, _citizen, _town, _roads, _loot, _builds, _maps, _morpheas, _text]:
 		_queue.append(f)
 
 
 func _process(_delta: float) -> void:
 	tick_loads()   # (the background loads: taken as they finish, the later ones asked for after the first)
-	if _queue.is_empty():
+	if _ending != null:
+		for i in FREE_PER_FRAME:
+			if (_ending as Array).is_empty():
+				queue_free()
+				return
+			var n: Node = (_ending as Array).pop_back()
+			if is_instance_valid(n):
+				n.free()
+		return
+	if _job >= 0:   # (one on a worker: its holder put in when it's done)
+		if not WorkerThreadPool.is_task_completed(_job):
+			return
+		WorkerThreadPool.wait_for_task_completion(_job)
+		_job = -1
+		if _log:
+			print("CosmosWarm %s (worker): %.1f ms" % [_job_name, (Time.get_ticks_usec() - _job_t) / 1000.0])
+		var held := _dest
+		_dest = _vp
+		var t0 := Time.get_ticks_usec()
+		_vp.add_child(held)
+		var t1 := Time.get_ticks_usec()
+		for f: Callable in _post:
+			f.call()
+		_post.clear()
+		if _log:
+			print("CosmosWarm %s put in: %.1f ms, then %.1f ms" % [_job_name, (t1 - t0) / 1000.0, (Time.get_ticks_usec() - t1) / 1000.0])
+		for n in held.find_children("*", "GeometryInstance3D", true, false):
+			if (n as Node3D).visible:
+				(n as Node3D).visible = false
+				_reveal.append(n)
+		return
+	if _text_left > 0 and is_instance_valid(_text_c):
+		_text_c.queue_redraw()
+	if _queue.is_empty() and _reveal.is_empty() and _text_left <= 0:
 		_wait -= 1
 		if _wait <= 0 and _preloads_in():
 			for n in _vp.find_children("*", "GeometryInstance3D", true, false):
@@ -130,15 +204,40 @@ func _process(_delta: float) -> void:
 					keep.add_child(n)
 			if not draw_only.is_empty():
 				drawn = true
-			queue_free()
+			_ending = _vp.find_children("*", "GeometryInstance3D", true, false)   # (let go a few a frame: all at once was a frame of 0.1 s)
 		return
 	var noise := Cosmos.noise_ready()
 	if noise == null:
 		return   # (most of them sample it)
+	if not _reveal.is_empty():   # (what the last one drew: shown a few a frame - each first draw compiles its pipelines)
+		for i in REVEAL_PER_FRAME:
+			if _reveal.is_empty():
+				break
+			var g: Node = _reveal.pop_front()
+			if is_instance_valid(g):
+				g.visible = true
+		return
 	for i in PER_FRAME:
 		if _queue.is_empty():
 			break
-		(_queue.pop_front() as Callable).call()
+		var before := {}
+		for n in _vp.find_children("*", "GeometryInstance3D", true, false):
+			before[n] = true
+		var f: Callable = _queue.pop_front()
+		if str(f.get_method()) in ON_WORKER and not OS.has_feature("web"):
+			_dest = Node3D.new()
+			_job_name = str(f.get_method())
+			_job_t = Time.get_ticks_usec()
+			_job = WorkerThreadPool.add_task(f, true, "CosmosWarm " + _job_name)
+			return
+		var t0 := Time.get_ticks_usec()
+		f.call()
+		if _log:
+			print("CosmosWarm %s: %.1f ms" % [f.get_method(), (Time.get_ticks_usec() - t0) / 1000.0])
+		for n in _vp.find_children("*", "GeometryInstance3D", true, false):
+			if not before.has(n) and (n as Node3D).visible:
+				(n as Node3D).visible = false
+				_reveal.append(n)
 
 
 ## The background loads all taken (or failed: not waited for).
@@ -237,7 +336,7 @@ func _put(mesh: Mesh, mat: Material, at := Vector3.ZERO, shadow := false) -> Mes
 	mi.material_override = mat
 	mi.position = at
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_vp.add_child(mi)
+	_dest.add_child(mi)
 	return mi
 
 
@@ -286,7 +385,7 @@ func _sky() -> void:
 	env.adjustment_enabled = true
 	var we := WorldEnvironment.new()
 	we.environment = env
-	_vp.add_child(we)
+	_dest.add_child(we)
 
 
 func _terrain() -> void:
@@ -317,6 +416,39 @@ func _terrain() -> void:
 	pm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, CosmosPlanet.MORPH_FMT)
 	var pmi := _put(pm, _shader("res://shaders/world/terrain.gdshader"), Vector3(0.5, 0, 0), true)
 	pmi.set_instance_shader_parameter("patch_info", Vector4(0, 0, 1000, 0))
+
+
+## The caves' (CaveLook): the rock (a chunk's layout: vertices, normals, UVs, an index), the dripstone and the
+## crystals instanced, a lake's surface, a skylight's beam.
+func _caves() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for v in [Vector3(-1, -1, 0), Vector3(1, 1, 0), Vector3(1, -1, 0)]:
+		st.set_normal(Vector3.BACK)
+		st.set_uv(Vector2(1.0, 0.0))
+		st.add_vertex(v)
+	st.index()
+	var noise := Cosmos.noise_ready()
+	_put(st.commit(), CaveLook.rock_material("karst", 1.0, noise), Vector3(-0.5, 0, 0))
+	var ms := CaveLook.meshes()
+	var mats := [CaveLook.drip_material("karst", 1.0, noise), CaveLook.gem_material(1.0, noise)]
+	for k in 2:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = ms["cone"] if k == 0 else ms["gem"]
+		mm.instance_count = 1
+		mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.3), Vector3(k * 0.4, 0, 0)))
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = mats[k]
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_dest.add_child(mmi)
+	var wm := CaveLook.water_material("water")
+	wm.set_shader_parameter("noise_tex", noise)
+	_put(CaveLook.lake_mesh(0.5), wm, Vector3(0, -0.5, 0))
+	var sm := CaveLook.shaft_material()
+	sm.set_shader_parameter("noise_tex", noise)
+	_put(CaveLook.shaft_mesh(0.3, 1.0), sm, Vector3(0.5, 0.5, 0))
 
 
 func _water() -> void:
@@ -353,8 +485,12 @@ func _weather() -> void:   # (the rain, the snow, the ash, a bolt of lightning: 
 		gp.amount = 8
 		gp.position = Vector3(0, 0, 2)
 		gp.emitting = true
-		_vp.add_child(gp)
+		_dest.add_child(gp)
 	_put(QuadMesh.new(), CosmosWeatherFx.bolt_mat(), Vector3(0.5, 0.5, 0))
+
+
+func _storms() -> void:
+	CosmosStorms.warm_into(_dest)   # (a twister's funnel and what it carries, a solar storm's sky, stream and static)
 
 
 func _gas() -> void:
@@ -388,15 +524,15 @@ func _engine() -> void:
 ## The particle effects' materials (Fx: data/effects.json), as their emitters draw them
 ## (a shader a frame).
 func _fx() -> void:
-	Fx.warm_into(_vp, "add")
+	Fx.warm_into(_dest, "add")
 
 
 func _fx_smoke() -> void:
-	Fx.warm_into(_vp, "smoke")
+	Fx.warm_into(_dest, "smoke")
 
 
 func _fx_debris() -> void:
-	Fx.warm_into(_vp, "debris")
+	Fx.warm_into(_dest, "debris")
 
 
 func _rocks() -> void:
@@ -410,7 +546,7 @@ func _rocks() -> void:
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = _shader("res://shaders/world/rock.gdshader")
-	_vp.add_child(mmi)
+	_dest.add_child(mmi)
 
 
 func _deposit() -> void:
@@ -420,7 +556,7 @@ func _deposit() -> void:
 		mi.mesh = ms[k]
 		mi.material_override = CosmosDeposits._mat
 		CosmosDeposits._mat.set_shader_parameter("noise_tex", Cosmos.noise_ready())
-		_vp.add_child(mi)
+		_dest.add_child(mi)
 		mi.position = Vector3(-0.6 + k * 1.2, -0.3, 0)
 		mi.scale = Vector3.ONE * 0.4
 
@@ -454,7 +590,7 @@ func _minoan() -> void:
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		mmi.material_override = mat
-		_vp.add_child(mmi)
+		_dest.add_child(mmi)
 
 
 func _flora() -> void:
@@ -471,7 +607,7 @@ func _flora() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/world/flora.gdshader")
 	mmi.material_override = mat
-	_vp.add_child(mmi)
+	_dest.add_child(mmi)
 	# (the trees' own shader - their leaf cards cut into leaves - and their vertex layout: UV2)
 	var lm := ArrayMesh.new()
 	lm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, CosmosFlora.warm_arrays())
@@ -482,7 +618,7 @@ func _flora() -> void:
 	lmi.material_override = lmat
 	lmi.scale = Vector3.ONE * 0.4
 	lmi.position = Vector3(0.5, -0.5, 0.5)
-	_vp.add_child(lmi)
+	_dest.add_child(lmi)
 	# (the trees' and shrubs' levels of detail: a MultiMesh with custom data - each plant's size and
 	# reach - and the impostor's cards, from its atlas: FloraLods)
 	var im := MultiMesh.new()
@@ -495,7 +631,7 @@ func _flora() -> void:
 	var imi := MultiMeshInstance3D.new()
 	imi.multimesh = im
 	imi.material_override = lmat
-	_vp.add_child(imi)
+	_dest.add_child(imi)
 	# (the trees' level meshes: their parts' anchors and timings in CUSTOM0 - another vertex layout)
 	var oa := CosmosFlora.warm_arrays()
 	var ocu := PackedFloat32Array()
@@ -514,7 +650,7 @@ func _flora() -> void:
 	ommi.multimesh = omm
 	ommi.material_override = lmat
 	ommi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	_vp.add_child(ommi)
+	_dest.add_child(ommi)
 
 
 func _veins() -> void:
@@ -524,12 +660,12 @@ func _veins() -> void:
 	var mats := CosmosVeins.holo_mats()
 	mi.set_surface_override_material(0, mats[0])
 	mi.set_surface_override_material(1, mats[1])
-	_vp.add_child(mi)
+	_dest.add_child(mi)
 
 
 func _underwater() -> void:
 	# (under a sea: the full-screen look, its specks, the plants' and animals' shaders)
-	CosmosUnderwater.warm(_vp)
+	CosmosUnderwater.warm(_dest)
 
 
 func _hulls() -> void:
@@ -540,13 +676,66 @@ func _hulls() -> void:
 	# A space monster's (monster.gdshader: its sway in CUSTOM0; its levels morphing - LodMorph).
 	var mm := ShaderMaterial.new()
 	mm.shader = CosmosMonster.SHADER
-	var ma := BoxMesh.new().get_mesh_arrays()
-	var c0 := PackedFloat32Array()
-	c0.resize((ma[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 4)
-	ma[Mesh.ARRAY_CUSTOM0] = c0
-	var bm := ArrayMesh.new()
-	bm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ma, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-	_morph_put(bm, mm, Vector3(0.5, -0.5, 0))
+	# (a scrap of a body with the real thing's channels - colour, UV, CUSTOM0 - and each kind of surface on it)
+	_morph_put(CosmosMonster.warm_mesh(), mm, Vector3(0.5, -0.5, 0))
+	# A sky whale's (sky_whale.gdshader: its sway and lights in CUSTOM0 - the same vertex format), and a gas
+	# giant's air seen from inside it (gas_inside.gdshader: the volume, reading the depth).
+	var wm := SkyWhaleLook.Mesher.new()   # (a ball made as a whale is: its vertex format)
+	wm.sway(3, 0.0, 1.0, 0.0, 0.1)
+	wm.ball(Vector3.ZERO, 0.4, Color(0.2, 0.3, 0.4), 1.0)
+	_put(SkyWhaleLook.mesh_of(wm.arrays()), SkyWhaleLook.material({}), Vector3(0.5, 0.5, 0), true)
+	var air := SphereMesh.new()
+	air.radial_segments = 16
+	air.rings = 8
+	_put(air, GasSkyLook.material({}, 1.0, null), Vector3(-0.5, 0.5, 0))
+
+
+## The people the warm-up draws (_walker, _pirate, _citizen): their merged meshes made on a worker
+## (CosmosModels.premerge) while the rest is drawn - kept by _premerged, so apply() finds them made.
+const PEOPLE := [["player", []], ["pirate", []], ["minoan", ["MIN_Bow", "MIN_Axe"]], ["minoan", ["MIN_Rifle", "MIN_Axe"]],
+	["minoan", ["MIN_Rifle", "MIN_Bow"]], ["guard", []], ["kilon", []], ["skeleton", []], ["demon", []]]
+var _merge_task := -1
+var _merge_jobs: Array = []     # [id, PackedScene, hide]
+var _merged: Array = []         # their meshes (the worker's)
+
+
+func _premerge() -> void:
+	for v in PEOPLE:
+		if not Stage3D.has_model(v[0]):
+			continue
+		var names: Array = (Stage3D.info(v[0]).get("materials", {}) as Dictionary).keys()   # (read here, on the main thread)
+		var hh: Array = (v[1] as Array).filter(func(x): return names.any(func(nm): return str(nm).begins_with(str(x))))
+		_merge_jobs.append([v[0], Stage3D._scene(v[0]), hh])
+	_merged.resize(_merge_jobs.size())
+	var jobs := _merge_jobs
+	var got := _merged
+	_merge_task = WorkerThreadPool.add_task(func():
+		for i in jobs.size():
+			got[i] = CosmosModels.premerge(jobs[i][1], jobs[i][0], jobs[i][2]), false, "CosmosWarm: the people's meshes")
+
+
+## (Before _walker) The worker's meshes kept - waited for a frame at a time.
+func _premerged() -> void:
+	if _merge_task < 0:
+		return
+	if not WorkerThreadPool.is_task_completed(_merge_task):
+		_queue.push_front(_premerged)
+		return
+	WorkerThreadPool.wait_for_task_completion(_merge_task)
+	_merge_task = -1
+	for i in _merge_jobs.size():
+		CosmosModels.keep(_merge_jobs[i][0], _merged[i], _merge_jobs[i][2])
+
+
+func _exit_tree() -> void:
+	if _job >= 0:
+		WorkerThreadPool.wait_for_task_completion(_job)
+		_job = -1
+		if is_instance_valid(_dest) and _dest != _vp and not _dest.is_inside_tree():
+			_dest.free()   # (its holder, never put in)
+	if _merge_task >= 0:   # (worker tasks always waited for)
+		WorkerThreadPool.wait_for_task_completion(_merge_task)
+		_merge_task = -1
 
 
 func _walker() -> void:
@@ -555,9 +744,9 @@ func _walker() -> void:
 		return
 	var model: Node3D = Stage3D._scene("player").instantiate()
 	model.scale = Vector3.ONE * 0.5
-	_vp.add_child(model)
+	_dest.add_child(model)
 	CosmosModels.apply(model, "player")   # (the merged mesh made now, its shaders compiled)
-	Stage3D.smooth_clips(model.find_child("AnimationPlayer", true, false), "player")
+	_on_main(Stage3D.smooth_clips.bind(model.find_child("AnimationPlayer", true, false), "player"))
 	# (its landing dust, its jet's heat haze; a port's glass, seen from both sides)
 	_put(CosmosWalker.puff_mesh(), CosmosWalker.shimmer_mat(), Vector3(0.3, 0.2, 0.4))
 	_put(QuadMesh.new(), CosmosHangar._glass_mat(), Vector3(0.0, -0.2, 0.4))
@@ -588,7 +777,7 @@ func _creature() -> void:
 	var fox_sk := CosmosFox.skeleton()
 	fox_sk.position = Vector3(-0.6, -0.6, 0.5)
 	fox_sk.scale = Vector3.ONE * 0.5
-	_vp.add_child(fox_sk)
+	_dest.add_child(fox_sk)
 	var fox := MeshInstance3D.new()
 	fox.mesh = CosmosFox.mesh()
 	fox.skin = CosmosFox.skin()
@@ -599,7 +788,7 @@ func _creature() -> void:
 	var mam_sk := CosmosMammoth.skeleton()
 	mam_sk.position = Vector3(0.6, -0.6, 0.4)
 	mam_sk.scale = Vector3.ONE * 0.3
-	_vp.add_child(mam_sk)
+	_dest.add_child(mam_sk)
 	var mam := MeshInstance3D.new()
 	mam.mesh = CosmosMammoth.mesh()
 	mam.skin = CosmosMammoth.skin()
@@ -614,9 +803,9 @@ func _pirate() -> void:
 	var model: Node3D = Stage3D._scene("pirate").instantiate()
 	model.scale = Vector3.ONE * 0.5
 	model.position = Vector3(0.6, -1, 0)
-	_vp.add_child(model)
+	_dest.add_child(model)
 	CosmosModels.apply(model, "pirate")   # (the merged mesh made now, its shaders compiled)
-	Stage3D.smooth_clips(model.find_child("AnimationPlayer", true, false), "pirate")   # (its clips' glitches mended now, not when one first appears)
+	_on_main(Stage3D.smooth_clips.bind(model.find_child("AnimationPlayer", true, false), "pirate"))   # (its clips' glitches mended now, not when one first appears)
 
 
 func _citizen() -> void:
@@ -625,16 +814,16 @@ func _citizen() -> void:
 		return
 	var model: Node3D = Stage3D._scene("player").instantiate()
 	model.position = Vector3(1.0, -1.0, 0)
-	_vp.add_child(model)
+	_dest.add_child(model)
 	CosmosModels.apply(model, "player", [Color(0.9, 0.8, 0.6, 0.85), Color(0.6, 0.1, 0.07), Color(1, 0.6, 0.2, 0.8)])
 	# The towns' people: the Minoan android with each weapon, the guard, Kilon Alios.
 	for v in [["minoan", ["MIN_Bow", "MIN_Axe"]], ["minoan", ["MIN_Rifle", "MIN_Axe"]], ["minoan", ["MIN_Rifle", "MIN_Bow"]], ["guard", []], ["kilon", []], ["skeleton", []], ["demon", []]]:
 		if Stage3D.has_model(v[0]):
 			var m2: Node3D = Stage3D._scene(v[0]).instantiate()
 			m2.position = Vector3(-1.0, -1.0, 0)
-			_vp.add_child(m2)
+			_dest.add_child(m2)
 			CosmosModels.apply(m2, v[0], [], v[1])
-			Stage3D.smooth_clips(m2.find_child("AnimationPlayer", true, false), v[0])
+			_on_main(Stage3D.smooth_clips.bind(m2.find_child("AnimationPlayer", true, false), v[0]))
 
 
 func _town() -> void:
@@ -643,6 +832,8 @@ func _town() -> void:
 	_morph_put(BoxMesh.new(), CosmosTown.material("minoa"), Vector3(-1.5, 0.5, 0)).set_instance_shader_parameter("lamp_lit", 1.0)   # (their blocks' morphing levels - LodMorph)
 	# Their lamps' glows on the ground by night (TownLamps: added on, unshaded).
 	_put(QuadMesh.new(), TownLamps.pool_material(), Vector3(1.5, 0, 0)).set_instance_shader_parameter("lamp_lit", 1.0)
+	# The sea ships' wakes (CosmosSea: their hulls and harbours are on the empires' and towns' shaders).
+	_put(QuadMesh.new(), CosmosSea.wake_material(), Vector3(0, -1.0, 0)).set_instance_shader_parameter("speed_k", 1.0)
 
 
 func _builds() -> void:
@@ -658,12 +849,12 @@ func _maps() -> void:
 	# glows, the reference plane (with a fog texture), the planet map's globe and points.
 	var L := MapKit.Lines.new()
 	L.seg(Vector3(-1, 0, 0), Vector3(1, 0, 0), Color.WHITE, 2.0, 3.0, 1.0)
-	_vp.add_child(L.into(null))
+	_dest.add_child(L.into(null))
 	_put(MapKit.sphere(), MapKit.body_material({"color_light": Color.WHITE}), Vector3(-1.5, 0, 0))
 	_put(MapKit.sphere(), MapKit.body_material({}, true), Vector3(1.5, 0, 0))
 	var g := MapKit.glows(1)
 	MapKit.set_glow(g, 0, Vector3.ZERO, 1.0, Color.WHITE)
-	_vp.add_child(g)
+	_dest.add_child(g)
 	var pm := PlaneMesh.new()
 	var mat := MapKit.plane_material()
 	mat.set_shader_parameter("has_fog", 1.0)
@@ -686,7 +877,7 @@ func _maps() -> void:
 	var pts := MeshInstance3D.new()
 	pts.mesh = MapKit.points(PackedVector3Array([Vector3.ZERO]), PackedColorArray([Color.WHITE]), PackedFloat32Array([1.0]))
 	pts.material_override = MapKit.points_material()
-	_vp.add_child(pts)
+	_dest.add_child(pts)
 
 
 func _text() -> void:
@@ -694,14 +885,23 @@ func _text() -> void:
 	# and plain - the glyphs made now, not in the game's first frame. A pad's number too (a Label3D).
 	var c := Control.new()
 	c.size = Vector2(96, 96)
-	c.draw.connect(func():
-		var f := c.get_theme_default_font()
+	_text_left = 2 * CosmosHud.SIZES.size()
+	var k := [0]
+	c.draw.connect(func():   # (one font at one size a frame: all of them in one was a frame of 0.09 s)
+		var f0 := c.get_theme_default_font()
+		var fonts: Array = [f0, ThemeDB.fallback_font] if f0 != ThemeDB.fallback_font else [f0]
 		var chars := "0123456789 abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ .,:;-+()/%'!?<>=°x·"
-		for font in ([f, ThemeDB.fallback_font] if f != ThemeDB.fallback_font else [f]):
-			for fs in CosmosHud.SIZES:
-				c.draw_string_outline(font, Vector2(0, 40), chars, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color.BLACK)
-				c.draw_string(font, Vector2(0, 40), chars, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE))
-	_vp.add_child(c)
+		var i: int = k[0]
+		if i >= fonts.size() * CosmosHud.SIZES.size():
+			return
+		var font: Font = fonts[i / CosmosHud.SIZES.size()]
+		var fs: int = CosmosHud.SIZES[i % CosmosHud.SIZES.size()]
+		c.draw_string_outline(font, Vector2(0, 40), chars, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color.BLACK)
+		c.draw_string(font, Vector2(0, 40), chars, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+		k[0] = i + 1
+		_text_left = fonts.size() * CosmosHud.SIZES.size() - k[0])
+	_text_c = c   # (redrawn once a frame by _process till all are done)
+	_dest.add_child(c)
 	# The flight sights' cut (CosmosHud: the ship over them) - its canvas shader on lines, arcs,
 	# polygons and text; and the ship's mask drawn as it is (alone, on a clear, see-through ground).
 	var m := Control.new()
@@ -713,19 +913,7 @@ func _text() -> void:
 		m.draw_multiline(PackedVector2Array([Vector2(0, 5), Vector2(9, 5)]), Color.WHITE, 1.0)
 		m.draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(9, 0), Vector2(5, 9)]), Color.WHITE)
 		m.draw_string(m.get_theme_default_font(), Vector2(0, 60), "0", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE))
-	_vp.add_child(m)
-	var mvp := SubViewport.new()
-	mvp.size = Vector2i(48, 48)
-	mvp.transparent_bg = true
-	mvp.positional_shadow_atlas_size = 0
-	mvp.world_3d = _vp.find_world_3d()
-	mvp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	var mcam := Camera3D.new()
-	mcam.environment = Environment.new()
-	mcam.environment.background_mode = Environment.BG_CLEAR_COLOR
-	mcam.position = Vector3(0, 0, 6)
-	mvp.add_child(mcam)
-	add_child(mvp)
+	_dest.add_child(m)
 	for billboard in [false, true]:   # (a pad's number; a terminal's name, turned to you)
 		var l := Label3D.new()
 		l.text = "0123456789"
@@ -735,7 +923,7 @@ func _text() -> void:
 		if billboard:
 			l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		l.set_meta("keep", true)
-		_vp.add_child(l)
+		_dest.add_child(l)
 
 
 ## The roads between the towns (CosmosRoads: their ribbons' shader).

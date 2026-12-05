@@ -195,11 +195,11 @@
    "change": "Add any new bulky recipe key to the skip list."
   },
   "func _fill_tree": {
-   "hash": "7c96cadeec08",
+   "hash": "a9734265a887",
    "role": "Rebuilds the overview's rows when `_tree_sig` changed.",
-   "how": "Creates the three groups (objects, meshes, loose edges), collections with eye and lock buttons, each part under its collection, a folded object's \"N edges\" placeholder (or its edges via `_tree_steps` if opened), then unused curves; sizes the tree to 3-9 rows.",
-   "why": "Folding objects avoids listing thousands of edges of a converted character.",
-   "change": "Wrap selection changes in `tree_sync` as here, or the handlers fire on the rebuild."
+   "how": "Creates the three groups (objects, meshes, loose edges), collections with eye (\"visible\" / \"eye_off\") and lock buttons, each part under its collection, a folded object's \"N edges\" placeholder (or its edges via `_tree_steps` if opened), then unused curves; sizes the tree to 3-9 rows.",
+   "why": "Folding objects avoids listing thousands of edges of a converted character; the signature check skips rebuilding a tree that hasn't changed.",
+   "change": "Wrap selection changes in `tree_sync` as here, or the handlers fire on the rebuild. Tooltips go in `tip_0` / `btip_N` metas (PinTips), never Godot's own."
   },
   "func groups": {
    "hash": "ac0167240bf9",
@@ -370,9 +370,9 @@
    "change": "If a step gains other per-edge keys, erase them here too."
   },
   "func _tree_steps": {
-   "hash": "53071854a3d0",
+   "hash": "c48a93fb5156",
    "role": "An opened object's edges under its row.",
-   "how": "Adds a row per edge with {curve, of, leaf}, an eye button, and \"(cut)\" after Cut-role edges of unbaked steps; edges missing from `curves` are skipped.",
+   "how": "Adds a row per edge with {curve, of, leaf}, an eye button (\"visible\" or \"eye_off\" by the curve's `hidden`), and \"(cut)\" after Cut-role edges of unbaked steps; edges missing from `curves` are skipped.",
    "why": "The `leaf` path lets detach and rename find the step an edge sits in.",
    "change": "Row metadata must stay as `_tree_apply`, `tree_menu` and `_tree_edited` read it; the \"  (cut)\" suffix is stripped on rename."
   },

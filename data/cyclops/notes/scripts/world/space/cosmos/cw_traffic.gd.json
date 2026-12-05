@@ -97,10 +97,10 @@
    "change": "Any penalty for losing your ship would go here."
   },
   "func bump_npc": {
-   "hash": "e6d13adf1f3f",
+   "hash": "ad7f883dd1bb",
    "role": "Keeps other ships out of planets, out of your ship and out of stations' solid parts.",
-   "how": "Pushes a ship out of each world's highest ground plus 300 m; skips the rest while it's on a pad; pushes it off your hull; then asks nearby stations to push it out of their solids.",
-   "why": "NPC ships fly simple steering, not physics; this stops them passing through things.",
+   "how": "Pushes a ship out of each world's highest ground plus 300 m - in a gas giant, out of anything deeper than `GasGiants.NPC_DEPTH` of its radius; skips the rest while it's on a pad; pushes it off your hull; then asks nearby stations to push it out of their solids.",
+   "why": "NPC ships fly simple steering, not physics; this stops them passing through things. In a gas giant they stay in the upper layer where the floating bases hang.",
    "change": "Called by every NPC ship each frame - keep it cheap; it uses `reach` as a ship's size."
   },
   "func ride_next": {

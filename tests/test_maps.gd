@@ -475,6 +475,8 @@ func test_orbits_clear_of_stations_and_fields() -> void:
 			for key in pl:
 				if str(key).begins_with("planet:"):
 					continue
+				if bool(Galaxy.stations.get(str(key).trim_prefix("station:"), {}).get("floating", false)):
+					continue   # (a gas giant's floating base: in its giant's clouds by design)
 				for pk in radius:
 					var d: float = (pl[key] as Vector3).distance_to(pl[pk])
 					if d < float(radius[pk]) * 1.1 + 1200.0:

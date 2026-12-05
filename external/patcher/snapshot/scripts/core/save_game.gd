@@ -156,15 +156,40 @@ func save_game(state: Dictionary, slot := -1) -> bool:
 ## arriving in a system - the JSON of the whole galaxy was ~13 ms of that
 ## frame). The state is copied first (the game goes on changing it); the file
 ## is written aside and moved into place whole.
+## (save_in_background) `src`'s entries as parts to copy into `into` - a big dictionary's own split out in turn.
+func _split(src: Dictionary, into: Dictionary, parts: Array, depth: int) -> void:
+	for k in src:
+		var v = src[k]
+		if v is Dictionary and (v as Dictionary).size() > 8 and depth < 3:
+			var sub := {}
+			into[k] = sub
+			_split(v, sub, parts, depth + 1)
+		else:
+			parts.append([into, k, v])
+
+
 func save_in_background(state: Dictionary, slot: int) -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	var data := {
 		"version": VERSION,
 		"saved_at": Time.get_datetime_string_from_system(false, true),
 		"summary": summarize(state),
-		"state": state.duplicate(true),
 	}
+	# The state copied a part at a time, a few milliseconds a frame (a deep duplicate of the whole galaxy at once
+	# was a frame of 30-40 ms), then written on a worker.
+	var copy := {}
+	var parts: Array = []   # [into, key, value]: a big dictionary's entries split out, three levels down
+	_split(state, copy, parts, 0)
 	var path := slot_path(slot)
+	while not parts.is_empty():
+		var t0 := Time.get_ticks_usec()
+		while not parts.is_empty() and Time.get_ticks_usec() - t0 < 4000:
+			var p: Array = parts.pop_front()
+			var v = p[2]
+			p[0][p[1]] = v.duplicate(true) if (v is Dictionary or v is Array) else v
+		if not parts.is_empty():
+			await get_tree().process_frame
+	data["state"] = copy
 	_reap()
 	_tasks.append(WorkerThreadPool.add_task(func():
 		var f := FileAccess.open(path + ".part", FileAccess.WRITE)

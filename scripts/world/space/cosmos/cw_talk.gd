@@ -520,7 +520,7 @@ func town_floor(pl: CosmosPlanet, local: Vector3) -> float:
 		if absf(tl.x) > r or absf(tl.z) > r or tl.y > 40.0 or tl.y < -3.0:
 			continue
 		var top: float = t.floor_top(tl)
-		if top > 0.01:
+		if top > 0.01 or (top > -3.0 and t.is_wet(tl)):   # (down in a canal: its bed, its steps - CosmosTown.floor_top)
 			best = maxf(best, (t.to_global(Vector3(tl.x, top, tl.z)) - pl.global_position).length() - pl.radius)
 	if builds:   # (and what you've built)
 		best = maxf(best, builds.floor_at(pl, local))

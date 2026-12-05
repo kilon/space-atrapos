@@ -18,9 +18,9 @@
    "change": "Nothing calls it in the 3D game yet; wire it into ship damage before tuning `SHIELD_HULL`."
   },
   "const RESIST_CAP": {
-   "hash": "33e8926419ef",
-   "role": "The ceiling on any resistance, the automaton's loadout slots, which kind each takes, their names, the starting loadout (the standard rifle), where each slot sits on the automaton, and the `FOOT` catalogue of automaton gear.",
-   "change": "Slot names are saved in the player's \"loadout\" - add slots, don't rename them; a new slot needs `SLOT_KIND`, `SLOT_NAMES` and `AREA_OF_SLOT` entries (EquipDoll draws by area). Weapons need damage, interval, range, type and color."
+   "hash": "605874392832",
+   "role": "The ceiling on any resistance, the automaton's loadout slots, which kind each takes, their names, the starting loadout (the standard rifle), where each slot sits on the automaton, and the `FOOT` catalogue of automaton gear - weapons, mods, armour, cores and passives (Lead Lining's radiation shielding among them).",
+   "change": "Slot names are saved in the player's \"loadout\" - add slots, don't rename them; a new slot needs `SLOT_KIND`, `SLOT_NAMES` and `AREA_OF_SLOT` entries (EquipDoll draws by area). Weapons need damage, interval, range, type and color. A new `resist_<type>` effect only matters where the game reads it (resist_radiation: SolarStorm.protection)."
   },
   "func item_id": {
    "hash": "7bca7035ba17",
@@ -191,11 +191,11 @@
    "change": "Nothing calls it at present; thresholds 0.55 / 0.85 / 1.12 / 1.38 set the quality odds."
   },
   "func draw_icon": {
-   "hash": "a1760f41e054",
-   "role": "Draws a gear icon: a glyph for its slot in a ring of its quality's colour, with the quality letter.",
-   "how": "Plain 2D drawing calls on the given CanvasItem; dimmed variant for unavailable items.",
-   "why": "Gear needs no image files and stays readable at any size.",
-   "change": "Text is clamped to Settings.MIN_FONT; a new slot kind gets a glyph in the match."
+   "hash": "53787ca944f5",
+   "role": "Draws a gear icon: a medallion in its quality's colour with a solid glyph for its slot, and the quality's letter on a round tag at its upper right.",
+   "how": "Plain 2D drawing calls on the given CanvasItem: a dark disc and a ring in the quality colour, then the slot's glyph a little down and left of centre to clear the tag - the shared rifle drawing (Items.draw_rifle) for weapons, a cog for mods, a shield with its boss for armour and internals, a reactor ring for cores, a chip for passives and utilities. The letter is centred on the tag, dark on the colour. A dimmed variant darkens everything for unavailable items.",
+   "why": "Gear needs no image files and stays readable at any size; it matches the skills' medallions so equipment and skills read as one family.",
+   "change": "Text is clamped to Settings.MIN_FONT; a new slot kind gets a glyph in the match, drawn round `m`. These icons are baked through Items' icon pipeline, so the drawing is laid out for its ICON_UNIT size."
   }
  }
 }

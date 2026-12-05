@@ -125,6 +125,11 @@ func step(a: Vector3, b: Vector3) -> bool:
 				if is_instance_valid(m) and not m.dead and m.bolt_hit(a, (b - a).normalized(), a.distance_to(b)):
 					m.hurt(damage, a)
 					return true
+			if cosmos.gas:
+				for w in cosmos.gas.whales:   # (the sky whales of a gas giant's air)
+					if is_instance_valid(w) and not w.dead and w.bolt_hit(a, (b - a).normalized(), a.distance_to(b)):
+						w.hurt(damage, a)
+						return true
 			if cosmos.law and cosmos.law.player_bolt(a, b, damage):   # (a station's parts: a crime, or war)
 				return true
 		else:

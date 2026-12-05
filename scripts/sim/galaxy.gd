@@ -859,6 +859,7 @@ func _generate() -> void:
 	for id in SYSTEMS:
 		_generate_one(id)
 	_generate_guests_all()
+	_generate_floating_all()
 
 
 ## The same a few systems a frame (a new game from the title).
@@ -871,6 +872,7 @@ func _generate_async(budget_us: int) -> void:
 			await get_tree().process_frame
 			t0 = Time.get_ticks_usec()
 	_generate_guests_all()
+	_generate_floating_all()
 
 
 func _generate_start() -> void:
@@ -938,6 +940,50 @@ func _generate_guests_all() -> void:
 	for id in systems:
 		if id != HOME:
 			_generate_guests(systems[id])
+
+
+## The gas giants' floating bases (GasGiants.bases_of: which giants carry them, where on each): each a station
+## of its system - a refinery in the giant's upper clouds, the system's owner's - its record a station's with
+## "floating", "planet" (the giant's id), "dir" (where it hangs, in the giant's own frame), "yaw", "k" (its depth
+## x the radius). Ids of their own ("<system>:gas<n>": the other stations' ids come from a counter old saves know -
+## those stay as they were), its first stock from its id (the galaxy's own dice left alone).
+func _generate_floating_all() -> void:
+	for id in systems:
+		var sys: Dictionary = systems[id]
+		var recs := system_planets(str(id))
+		for b: Dictionary in GasGiants.bases_of(str(sys["owner"]), recs):
+			var sid := "%s:gas%d" % [id, int(b["n"])]
+			var pr: Dictionary = {}
+			for r: Dictionary in recs:
+				if str(r["id"]) == str(b["planet"]):
+					pr = r
+			var rng := RandomNumberGenerator.new()
+			rng.seed = hash(sid)
+			var st := {"id": sid, "system": id, "name": b["name"], "economy": "refinery", "pos": Vector2.from_angle(float(pr["phase"])) * float(pr["orbit"]),
+				"stock": {}, "last": {}, "impact": {}, "empire": str(sys["owner"]), "health": 100.0,
+				"floating": true, "planet": str(b["planet"]), "dir": b["dir"], "yaw": float(b["yaw"]), "k": float(b["k"])}
+			var e: Dictionary = ECONOMIES["refinery"]
+			for c in BASE_COMMODITIES:
+				var base := 160.0 if e["produce"].has(c) else (25.0 if e["consume"].has(c) else 100.0)
+				st["stock"][c] = base * rng.randf_range(0.7, 1.3) if c != "alien_alloy" else 2.0
+			sys["stations"].append(sid)
+			stations[sid] = st
+
+
+## A system's planets and moons as records (the home system's from HOME_ORBITS - as Cosmos.planet_records).
+func system_planets(sid: String) -> Array:
+	var sys: Dictionary = systems.get(sid, {})
+	if not sys.get("planets", []).is_empty():
+		return sys["planets"]
+	var out: Array = []
+	if sid == HOME:
+		var types := {"inferno": "volcanic", "ocean": "ocean", "glacier": "ice", "barren": "moon", "ringed_giant": "gas_giant", "storm_giant": "gas_giant"}
+		for o in HOME_ORBITS:
+			var pd: Dictionary = Planets.PLANETS.get(o[0], {})
+			var tpl := str(pd.get("template", "barren"))
+			out.append({"id": o[0], "name": pd.get("name", o[0]), "type": types.get(tpl, "moon"), "template": tpl, "size": o[3], "orbit": o[1],
+				"phase": o[2], "seed": int(pd.get("seed", hash(o[0]) % 100000)), "moon_of": o[4]})
+	return out
 
 
 const STATION_NAMES := {

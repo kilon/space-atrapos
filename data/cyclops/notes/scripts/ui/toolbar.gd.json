@@ -23,10 +23,10 @@
    "change": "The HUD sets `ship` and `data`; `foot` is recomputed in `_process`, so don't set it by hand."
   },
   "func _ready": {
-   "hash": "132684639686",
-   "role": "Sizes the bar for its slots and clears the hover when the mouse leaves.",
-   "how": "Sets the minimum size from `SLOT`, `GAP` and the slot count.",
-   "why": "The HUD lays out around its minimum size.",
+   "hash": "9ed86c93a7ec",
+   "role": "Sizes the bar for its slots, clears the hover when the mouse leaves, and sets smooth texture filtering.",
+   "how": "Sets the minimum size from `SLOT`, `GAP` and the slot count; linear filtering with mipmaps for the item pictures.",
+   "why": "The HUD lays out around its minimum size; the items' pictures are bigger than a slot, so unfiltered they'd shimmer when scaled down (ItemSlot does the same).",
    "change": "Change the slot count in Inventory, not here."
   },
   "var _shown": {
@@ -140,11 +140,11 @@
    "change": "A new kind of slot content needs a type in Inventory.toolbar_kind."
   },
   "func _draw": {
-   "hash": "5fdba30c2e74",
-   "role": "Draws the bar: each slot's frame, glow when on, icon (greyed if unusable), cooldown curtain, number, count, lock, and the hovered slot's name.",
-   "how": "Uses NeonTheme colours and baked item icons where they exist.",
-   "why": "Code-drawn so the whole bar is a handful of draw calls.",
-   "change": "Text goes through `_text` so it scales with the HUD font setting and never drops below the minimum."
+   "hash": "1d9a6f394d82",
+   "role": "Draws the bar: empty slots dim with just their number; filled ones with a frame, a lit inside, glow rings and a foot bar when on, the icon (greyed if unusable), a cooldown curtain and the afterburner's tint, the number, the count, a padlock when not bought, and the hovered slot's name above it.",
+   "how": "Uses NeonTheme colours, the baked item icon where there is one (one draw call) or Items.draw_icon, and HudIcons.lock for the padlock.",
+   "why": "Code-drawn so the whole bar is a handful of draw calls; the active slot is made obvious with several layers because it's read at a glance in a fight.",
+   "change": "Text goes through `_text` so it scales with the HUD font setting and never drops below the minimum. Anything new drawn from state must be in `_signature` too."
   },
   "func _lit": {
    "hash": "1000d28fc6bd",
@@ -173,13 +173,6 @@
    "how": "Draws an outline then the text, sized by `_hud_size`.",
    "why": "Readable over any background.",
    "change": "Sizes passed in are base sizes; the HUD font setting scales them."
-  },
-  "func _draw_lock": {
-   "hash": "0ecc4dd38638",
-   "role": "Draws a small padlock on a slot not yet bought.",
-   "how": "An arc, a rectangle and a keyhole.",
-   "why": "No texture needed.",
-   "change": "Position is given by `_draw`."
   },
   "func _hud_size": {
    "hash": "a6ff49a09d4b",

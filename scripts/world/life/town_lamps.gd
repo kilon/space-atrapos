@@ -410,7 +410,10 @@ static func place(b, kind: String, emp: String) -> Dictionary:
 	P.avoid_spots(b.spots)
 	for sp in CosmosSandbox.spots():
 		P.avoid_spots([port + (sp[1] as Vector3)])
+	for cn: Dictionary in b.plan.get("canals", []):
+		P.avoid_spots(TownCanal.approaches(cn))   # (no post in the way onto a bridge)
 	var out: Array = []
+	out.append_array(b.place_lamps)   # (its squares' and canals' own: braziers by a centrepiece, at a bridge's ends)
 	var rng: RandomNumberGenerator = b.rng
 	# Along the streets: posts every STEP m, the sides taking turns (the main ones both sides) - beside the
 	# paving, never on it (a crossing street's either).

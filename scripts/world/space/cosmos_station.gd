@@ -931,18 +931,23 @@ func _empire(rng: RandomNumberGenerator, emp: String) -> void:
 	_dress = Dress.new()
 	_frames["hub"] = [Vector3.ZERO, Vector3.UP, Vector3.BACK]
 	_at("hub")
-	var at: Array   # [the radius its platforms stand out from, their decks' height]
-	match emp:
-		"athens": at = _athens(rng)
-		"sparta": at = _sparta(rng)
-		"mycenae": at = _mycenae(rng)
-		"ionia": at = _ionia(rng)
-		"cyclades": at = _cyclades(rng)
-		"pirates": at = _pirates(rng)
-		"minoa": at = _minoan(rng)
-		_: at = _plain(rng)
+	var at := _layout(rng, emp)   # [the radius its platforms stand out from, their decks' height]
 	_ring_platforms(at[0], at[1])
 	reach = float(at[0]) + PAD_LARGE + 80.0
+
+
+## Its parts laid out, the empire's own design: [the radius its platforms stand out from, their decks' height].
+## (A kind of station of its own lays out its own: CosmosGasBase, a gas giant's floating base.)
+func _layout(rng: RandomNumberGenerator, emp: String) -> Array:
+	match emp:
+		"athens": return _athens(rng)
+		"sparta": return _sparta(rng)
+		"mycenae": return _mycenae(rng)
+		"ionia": return _ionia(rng)
+		"cyclades": return _cyclades(rng)
+		"pirates": return _pirates(rng)
+		"minoa": return _minoan(rng)
+	return _plain(rng)
 
 
 static func _out(a: float) -> Vector3:

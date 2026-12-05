@@ -82,11 +82,11 @@
    "change": "Inputs are in the creature's local space, in metres; `size` converts units."
   },
   "class MamPart": {
-   "hash": "6f495396cd1e",
-   "role": "The mesh being built: vertices with bones, weights and their rest positions.",
-   "how": "Extends the fox's part; adds `rest` (CUSTOM0) and `seams` (pairs of ring vertices that share a normal).",
-   "why": "Reusing the fox's part shares the array layout and the skinning format.",
-   "change": "Every vertex must add to `rest`, bones and weights together - `_vert` does that."
+   "hash": "7491758fe896",
+   "role": "The mesh being built: the fox's part (vertices with bones, weights, rest positions in CUSTOM0 and melted normals) plus `seams`.",
+   "how": "Extends CosmosFox.FoxPart and adds one list: pairs of vertex indices, a ring's first and last vertex, which `arrays` gives one shared normal.",
+   "why": "A lathed ring repeats its first vertex at the end for the texture's wrap; without the shared normal that seam would show as a crease down the body.",
+   "change": "Every vertex must add to `rest`, bones and weights together - `_vert` does that; a new lathed ring should record its seam pair as the body's does."
   },
   "MamPart.func arrays": {
    "hash": "8b99be4021b4",
@@ -138,10 +138,10 @@
    "change": "Radii are (across, the other way)."
   },
   "Builder.func blob": {
-   "hash": "8beca7d65216",
-   "role": "An ellipsoid bound to one bone.",
-   "how": "A tube whose radii follow a sine along an axis.",
-   "why": "Eyes, lids, lip, toenails, the tusk sheath.",
+   "hash": "261363946f97",
+   "role": "An ellipsoid bound to one bone: eyes, lids, lip, toenails, the tusk sheath.",
+   "how": "A tube along `axis` whose ring radii follow a sine from pole to pole; its reach along the axis is the radii dotted with the axis' absolute value, the radii across it the other two components.",
+   "why": "One small helper for every rounded piece, on any axis, rigid on its bone.",
    "change": "Keep `rings`/`sides` small: many blobs are made."
   },
   "Builder.func spline": {
@@ -220,11 +220,11 @@
    "change": "Shape the tail with its rows, the tuft with the tuft's."
   },
   "Builder.func _fungus": {
-   "hash": "196c1f66eecf",
-   "role": "The fungus on its back: the stalk part, its cap (a part of its own) and the sprouts (a part each).",
-   "how": "The stalk swept up from the back (height, thickness, flare, ring from its properties); `_part` then starts the cap, a lathed dome with its rim, ripple, lobes and gills; then each sprout.",
-   "why": "Colour r marks the fungus for the shader; the cap and sprouts are separate objects to pick.",
-   "change": "Shape the stalk with the fungus's rows, the cap with the cap's, the sprouts with theirs."
+   "hash": "409c60bcefac",
+   "role": "The fungus on its back: the stalk part with its ring (skirt), its cap (a part of its own) and the sprouts (a part each).",
+   "how": "The stalk is a tube swept up from the back, skinned from the pelvis and chest up to the cap's bones, shaped by its properties (height, thickness, flare, middle, top, a sideways shift); the ring is a short flared tube on it. `_part` then starts the cap: a profile from crown over the rim and in under to the gills, each point scaled by the cap's properties, swept round the stalk and warped by `warp` into lobes, ripples and a tilt. Then up to four sprouts on the shoulders and back, each a small stalk and a lathed cap. Colours carry shader data (r: the fungus' tint, g: shade, a: fine warts).",
+   "why": "Colour channels mark the fungus for the shader so one material does fur and fungus; the cap and sprouts are separate parts so Morpheas can pick and edit them. Untouched properties keep the exact default profile (the scaling is skipped).",
+   "change": "Shape the stalk with the fungus's rows, the cap with the cap's, the sprouts with theirs; `sprouts` is capped by the four spots listed here."
   },
   "class Rig": {
    "hash": "139eaba8404a",

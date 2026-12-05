@@ -11,8 +11,8 @@
    "change": "Only the camp pirates (`_process`'s last branch) use these; town guards and the dead have their own numbers in their step functions. Raising `SIGHT` wakes camps from further away."
   },
   "var _turn": {
-   "hash": "d78094ceecf7",
-   "role": "Its state: the smooth turner, its frame (`planet`, `town`), the pirate camp, health, facing, timers, clip, label, and who it is (`model_id`, `weapon`, `pid`, `role`) plus a guard's current foe.",
+   "hash": "305e53aa1cc3",
+   "role": "Its state: the smooth turner, its frame (`planet`, `town`), the pirate camp, health, facing, timers, clip, label, and who it is (`model_id`, `weapon`, `pid`, `role`) plus a guard's current foe. A citizen also keeps its way over the canals (`_via`: bridge ends still to reach), the haunt it's heading for (`_haunt`), whether it's sitting (`_sit`) and what it turns to look at when stopped (`_face_to`).",
    "change": "`role` picks its behaviour, `model_id` its model; set both before it enters the tree (`_ready` builds the model from them). `_turn`'s rates decide how unhurried citizens look."
   },
   "const WEAPON_HIDE": {
@@ -139,11 +139,11 @@
    "change": "It still walks unseen, so lowering it is safe for speed; raise it if people pop in visibly."
   },
   "func _citizen": {
-   "hash": "a6dc8b82c70c",
-   "role": "A town person's day: guards fight pirates and beasts (and warned trespassers), pilots walk back to their ships, people near you turn to look, others walk between spots, pausing.",
-   "how": "Works in town space (`_tl`): picks a branch by role and state, moves, is pushed out of buildings by `town.push`, kept inside the town and set on the floor by `floor_top`, then faces its way.",
-   "why": "Town space means the town carries them as the planet turns, and the town's own collision keeps them out of walls cheaply.",
-   "change": "Branch order is the priority. Speeds (1.3 walk, 4.5 run), reach and weapon damage are literals here. Check with many towns loaded: this runs for every citizen."
+   "hash": "bd3563d7dddb",
+   "role": "A town person's day: guards fight pirates and beasts (and warned trespassers), pilots walk back to their ships, people near you turn to look, others walk between spots or go to a haunt (a bench, a stall, a fountain, a parapet) and stop there a while, sitting on benches.",
+   "how": "Works in town space (`_tl`): picks a branch by role and state. A walker heads for the next bridge end in `_via` before its goal, and on arriving at a haunt faces what it came for and, at a bench, snaps onto the seat and plays \"sit\". Then it moves, is pushed out of buildings by `town.push` (not while sitting), is kept inside the town and set on the floor by `floor_top`. Over a canal it keeps its height so a bridge deck is a floor; if a step would drop it into the water or climb a parapet it steps back and routes over a bridge (`town.route`).",
+   "why": "Town space means the town carries them as the planet turns, and the town's own collision keeps them out of walls cheaply. Haunts make squares and canals look used; the wet check keeps people out of the canals without any physics.",
+   "change": "Branch order is the priority. Speeds (1.3 walk, 4.5 run), reach, weapon damage, the haunt odds (0.45) and stay times are literals here. Check with many towns loaded: this runs for every citizen."
   },
   "func _next_spot": {
    "hash": "cb86f64ff0c0",
@@ -419,11 +419,11 @@
    "change": "Speeds are the crew's."
   },
   "func _ashore_step": {
-   "hash": "80cdc0b4c2b4",
+   "hash": "9249d87a6ac9",
    "role": "A step of a pilot's walk through town toward a goal.",
-   "how": "Re-routes only for a new goal (over 0.75 m off), follows the route's spots, and if stuck 1.5 s skips a spot or stops where he is; returns the move direction or zero.",
+   "how": "Re-routes only for a new goal (over 0.75 m off): along the streets (`_route`), with each hop that crosses a canal sent over a bridge (`_over_canals`). Follows the route's spots, and if stuck 1.5 s skips a spot or stops where he is; returns the move direction or zero.",
    "why": "Re-routing every frame made him walk on the spot; the stuck rule stops endless pushing into walls.",
-   "change": "Tolerances (0.35, 1.2, 0.75) are here."
+   "change": "Tolerances (0.35, 1.2, 0.75) are here. `_citizen` clears `_off_goal` when a canal turns him back, which forces a fresh route."
   },
   "const HOP": {
    "hash": "aaaf11d9a090",
@@ -455,6 +455,20 @@
    "how": "Checks three points along it against the street rectangles grown by 1.5 m.",
    "why": "Street hops are trusted without ray casts, which is cheaper.",
    "change": "Depends on `town.streets` from the town builder."
+  },
+  "func _near_haunt": {
+   "role": "Picks one of its town's haunts near it: [stand at, look at, sit, seat], or [] if none of those it looked at is within 90 m.",
+   "how": "Tries five random haunts and keeps the nearest, counting a bench's distance at 0.4 so a seat is preferred.",
+   "why": "Sampling a few instead of scanning them all keeps it cheap with many haunts and many citizens, and still sends people somewhere close.",
+   "change": "The haunt layout comes from CosmosTown (`haunts`). Change the bench preference (0.4) or the reach (90 m) here.",
+   "hash": "7b8afe522053"
+  },
+  "func _over_canals": {
+   "role": "Takes a route and adds bridge crossings wherever a hop would cross one of its town's canals.",
+   "how": "For each hop from the previous point to the next (ending at the goal), inserts `town.route`'s bridge ends, then the point; the goal itself is left off again. Towns without canals get the route unchanged.",
+   "why": "The street route doesn't know about water; fixing it up hop by hop keeps the street routing simple.",
+   "change": "Bridge choice is CosmosTown.route's; this only stitches its answers in.",
+   "hash": "e643299d6914"
   }
  }
 }

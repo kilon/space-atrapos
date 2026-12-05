@@ -1,8 +1,8 @@
 {
  "file": {
-  "role": "Meshes the ground where it has been dug or carved (pits, tunnels, caves, overhangs) as voxels, one 8 m chunk at a time. CosmosVoxels keeps the chunks round you and calls `mesh_chunk` on workers; it uses PlanetShape's heights and carves. Morpheas shows it as the \"Dug ground\" entry.",
-  "principles": "- Only round the carves: away from them the heightfield draws the ground, and the terrain shader hides the heightfield inside them, so the two meet at the rims.\n- Surface nets: one vertex per voxel the surface crosses, one quad per crossed edge - smooth, all quads, cheap.\n- Pure arrays on a worker; drawn with the planet's own terrain material so dug walls match the ground.\n- The same carve maths (PlanetShape.carve) as the walker and the shader, so what you see is what you collide with.",
-  "change": "- Resolution: `VOXEL` and `N` (keep `CHUNK` = `N` x `VOXEL`); finer voxels cost cubically more.\n- How carves cut (crumble, dungeon boxes): PlanetShape.carve, not here.\n- `RIM` decides how far past a carve dug ground is drawn - too small leaves gaps at the rim, too big doubles the ground.\n- See it in Morpheas (\"Dug ground\") or dig in a game; CosmosVoxels re-exports these constants."
+  "role": "Meshes the ground where it has been dug or carved (pits, tunnels, overhangs) and the walls of a planet's caves, as voxels. CosmosVoxels keeps the chunks round you and the caves' cells, and calls `mesh_all` on workers; it uses PlanetShape's heights and carves and PlanetCaves' air. Morpheas shows it as the \"Dug ground\" entry (through `mesh_chunk`).",
+  "principles": "- Only round the carves: away from them the heightfield draws the ground, and the terrain shader hides the heightfield inside them, so the two meet at the rims.\n- Surface nets: one vertex per voxel the surface crosses, one quad per crossed edge - smooth, all quads, cheap.\n- Two outputs from one density: the dug ground (the planet's terrain material) and a cave's rock (the caves' material), split by what made each bit of air.\n- Pure arrays on a worker; the same carve maths (PlanetShape.carve) as the walker and the shader, so what you see is what you collide with.",
+  "change": "- Resolution: `VOXEL` and `N` (keep `CHUNK` = `N` x `VOXEL`); finer voxels cost cubically more.\n- How carves cut (crumble, dungeon boxes): PlanetShape.carve; the caves' shapes: PlanetCaves - not here.\n- `RIM` decides how far past a carve dug ground is drawn - too small leaves gaps at the rim, too big doubles the ground.\n- See it in Morpheas (\"Dug ground\"), dig in a game or walk into a cave; CosmosVoxels re-exports these constants."
  },
  "blocks": {
   "const CHUNK": {
@@ -18,11 +18,11 @@
    "change": "Keep the reach (`CHUNK + 1`) in step with what CosmosVoxels passes, or Morpheas shows different rims."
   },
   "func mesh_chunk": {
-   "hash": "b2bdb2f7e6ee",
-   "role": "Builds one chunk's mesh arrays from the ground's heights and the carves near it; [] if nothing is drawn (Morpheas may pass its own voxel size and blockiness).",
-   "how": "Samples ground heights on a small grid on the chunk's tangent plane (bilinear between) and the carved density at every voxel corner, one voxel beyond the chunk for seams. Then surface nets: a vertex in each crossed cell at the mean of its edge crossings (pulled towards the cell's middle by `blocky`), its normal from the density's slope, and a quad across each crossed edge the chunk owns, kept only near a carve and wound to face the air.",
-   "why": "A local height grid avoids a costly height lookup per voxel. Owning only its own edges and sampling one voxel past the border make neighbouring chunks meet without gaps or doubles. The game passes neither extra, so its chunks are as before.",
-   "change": "Runs on a worker: only arrays, no nodes. UV.x carries height over the radius and UV.y = 1 marks dug ground (terrain.gdshader shows vein ore there) - keep them for the shader."
+   "hash": "b55764886ea7",
+   "role": "One chunk's dug-ground arrays, [] if none - the entry Morpheas's preview calls, with its own voxel size and blockiness.",
+   "how": "Calls `mesh_all` with the defaults and keeps its first result (the dug ground; the cave rock is dropped).",
+   "why": "Keeps the old one-result call for the preview and CosmosVoxels' wrapper while `mesh_all` grew the caves.",
+   "change": "New outputs go in `mesh_all`; keep this returning the dug ground alone."
   },
   "func plan": {
    "role": "Morpheas's dig: the carves of a pit, a trench or a tunnel, split into the mouth's (its first third) and the shaft's, shaped by the properties.",
@@ -56,6 +56,18 @@
    "why": "PlanetShape.add_dig takes carves in that form.",
    "change": "-",
    "hash": "928ea8fe3e0c"
+  },
+  "const NO_CAVES": {
+   "role": "An empty cave-shape list for PlanetShape.carve (no cave's shape counted), and `PRE` - how many samples apart `mesh_all` first looks up the caves' air on a coarse lattice.",
+   "change": "A bigger `PRE` looks up the caves' field less often but risks missing thin walls; it relies on the field changing no faster than about one metre per metre (`far` in `mesh_all`).",
+   "hash": "aefa08395fbd"
+  },
+  "func mesh_all": {
+   "role": "Meshes one cube of ground (`size` m a side at corner `o`): returns [dug ground's arrays, cave rock's arrays, is it all deep underground], each [] if there's none.",
+   "how": "Heights on a tangent-plane grid (skipped when the cube is all deep in a cave and nothing is dug); each sample's density is the larger of the carved ground's (PlanetShape.carve, or just the height when no carve or dungeon is near) and the caves' air (PlanetCaves.air, read from a coarse lattice `PRE` samples apart wherever that lattice cell is plainly solid or plainly open, looked up exactly only near walls). It also records what made each sample air (the ground's face, a carve, a cave). Then surface nets: a vertex per crossed cell, a quad per crossed edge this cube owns (one voxel further on the sides in `ext`). A quad goes to the cave rock when a cave opened its air (or a cave's own carve at a mouth), else to the dug ground - kept there only within `RIM` of a carve. `only` filters to all, all but the cave walls, or the cave walls alone. Each output gets its own compacted vertex list; UV carries height and, for cave rock, how open to the sky it is.",
+   "why": "One density field for digs and caves makes them cut into each other cleanly. The lattice pre-pass skips most of the expensive cave look-ups, since most samples are far from a wall. `ext` lets a coarse cell overlap a fine neighbour so different voxel sizes leave no gap.",
+   "change": "Runs on workers: arrays only. The `kind` codes (0 face, 1 carve, 2 cave) and the UV meanings are read by terrain.gdshader and the cave material - change them together. Quads wind clockwise for Godot's front faces (the `flip` test).",
+   "hash": "c7a8db79b296"
   }
  }
 }

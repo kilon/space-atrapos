@@ -1,6 +1,6 @@
 {
  "file": {
-  "role": "The ground of a planet as numbers: `height(dir)` gives metres above the radius anywhere on the sphere, from orbit to underfoot. CosmosPlanet builds its terrain patches from it, collisions and placement read it, and it also holds what is cut into the ground: caves, dungeons, digging, and the levelled town sites.",
+  "role": "The ground of a planet as numbers: `height(dir)` gives metres above the radius anywhere on the sphere, from orbit to underfoot. CosmosPlanet builds its terrain patches from it, collisions and placement read it, and it also holds what is cut into the ground: the cave systems (a PlanetCaves it grows), dungeons, digging, and the levelled town and harbour sites with their canals.",
   "principles": "- One height field for every distance, so the planet seen from orbit and the ground you walk on agree.\n- Read-only once set up, so workers can sample it in parallel; lists the main thread changes are replaced whole, never edited in place.\n- Everything is seeded from the planet record: the same planet comes back identical, and caves are not saved.\n- Solid below the height field except inside carves (`density`), which gives true 3D pits and tunnels.",
   "change": "- Terrain character: `TERRAIN` per type, the noises in `setup`, the features in `raw_height`.\n- Any change to `raw_height` moves towns, caves and saved digs relative to the ground: check a saved game.\n- Preview in Morpheas (the \"Planet ground\" entry); tests/test_cosmos.gd, test_terrain_morph.gd and test_water.gd cover it.\n- `height` runs hundreds of times a frame: keep it cheap."
  },
@@ -11,9 +11,9 @@
    "change": "Changing PX_TO_M or SIZE_TO_R rescales every orbit and planet. A property added to PROPS or PARTS must be done in shaped() (or look_shaped / sea_tuned) and keep its default the ground as setup made it - the check tool (tools/asset_props_check.gd) reports a default that changes the world or a property that does nothing."
   },
   "var radius": {
-   "hash": "62b5f0069174",
-   "role": "The planet's shape parameters (radius, relief scale, sea kind, look, ridges, craters, sea shift, mountain/valley/canyon strengths), plus the abysses, caves and dungeons found for it.",
-   "change": "Set in `setup` from the record; don't change them after ground is built, or patches won't match."
+   "hash": "6acca59f060d",
+   "role": "The planet's shape parameters (radius, relief scale, sea kind, look, ridges, craters, sea shift, mountain/valley/canyon strengths), the abysses, and what lies under the ground: the cave sites (`caves`), the cave systems themselves (`cav`, a PlanetCaves), the world type that picks the caves' kind, and the dungeons with their packed lookups. The `_new` fields hold what a worker made before `merge_caves` publishes it.",
+   "change": "Set in `setup` from the record; don't change them after ground is built, or patches won't match. `cav` is swapped in whole once and then only read - never edit it in place, workers read it."
   },
   "const DUNGEONS": {
    "hash": "e636d1b81abe",
@@ -21,16 +21,16 @@
    "change": "More dungeons means more sites to find; less rock risks the surface showing through."
   },
   "var _cave_dig_new": {
-   "hash": "14b84f7be0e4",
-   "role": "The cave carves made but not yet merged, and the levelled town sites packed for fast lookup.",
-   "change": "Fill flats only through `set_flats`, before any ground is built."
+   "hash": "905d19f581c0",
+   "role": "The carves made but not yet merged (cave mouths, skylight tops, dungeon passages: six floats each), and the levelled sites packed for fast lookup: each town's or harbour's direction, flat and blend cosines, height, no-plants cosine, its canals' dug rectangles (`_fdug`), and whether it is levelled round the world at sea height (`_fround`, harbours) or as a flat plane (towns).",
+   "change": "Fill the flat arrays only through `set_flats`. A new per-site field needs a packed array here, filled in `set_flats` and read in `height`."
   },
   "func set_flats": {
-   "hash": "29df56e42bfb",
-   "role": "Levels the ground for towns: each site's direction, its flat part, its blend edge, height and no-plants radius.",
-   "how": "Unpacks the list into packed arrays that `height` and `cleared` loop over.",
-   "why": "Packed arrays keep `height` fast, and setting them once before building keeps workers safe.",
-   "change": "Called by the town placement. Calling it after patches exist leaves old patches unlevelled."
+   "hash": "a43f25641496",
+   "role": "Levels the ground for towns and harbours: each site's direction, its flat part, its blend edge, height, no-plants radius, and an optional sixth item.",
+   "how": "Clears and refills the packed arrays from the list. The sixth item is either a dictionary of the town's canals (its x and z axes, dug rectangles, depth - TownPlaces.ground) or `true` for a harbour, which is levelled as a round shell at one height instead of a flat plane. Then builds `_fgrid`: for each flat, the cells of the directions' cube within its reach (the chord of its wider of blend edge and clear radius, plus half a cell's diagonal) get its index.",
+   "why": "Packed arrays and the grid keep `height` fast: it looked at every town and harbour per sample, and it's the hottest function, called by every terrain worker. The whole set is rebuilt each call so the list stays consistent; it should run before ground patches are built so every patch sees the same levelling.",
+   "change": "CosmosPlanet calls it for the towns, then again with the harbours added once they are known. Patches built between the two calls won't have the harbour levelling. A packed array is a value: put it back in the grid after appending."
   },
   "var _cont": {
    "hash": "89dde788f106",
@@ -50,11 +50,11 @@
    "change": "Pass `with_caves` false when caves will be made on a worker."
   },
   "func setup": {
-   "hash": "56f3fcd20e75",
-   "role": "Turns a planet record into its ground: look, size, sea, feature strengths, and the tuned noises.",
-   "how": "Reads the PlanetGen look (tinted for the owning empire), derives relief and sea from the type, seeds and configures each noise, then for rocky worlds places abysses and (optionally) water, caves and dungeons.",
-   "why": "Everything about the ground comes from the seed, so it's identical on every visit without saving.",
-   "change": "Noise settings change every planet; the domain-warp octaves are kept low because the defaults made spiky ground. Caves need water made first."
+   "hash": "f70afc8b2fbc",
+   "role": "Turns a planet record into its ground: look, size, sea, feature strengths, and the tuned noises; on rocky worlds also the abysses and the seeds for caves and dungeons.",
+   "how": "Reads the PlanetGen look (tinted for the owning empire), remembers the world type, derives relief and sea from the type, seeds and configures each noise, then for rocky worlds places abysses and sets `cave_seed` and `dungeon_seed`. With `with_caves` it makes the water and the caves right here; otherwise CosmosPlanet does that later on a worker.",
+   "why": "Everything about the ground comes from the seed, so it's identical on every visit without saving. Making caves is slow, so the game defers it off the main thread.",
+   "change": "Noise settings change every planet; the domain-warp octaves are kept low because the defaults made spiky ground. Caves need water made first. The seed formulas must stay as they are or old saves' cave and dungeon places move."
   },
   "func _make_abysses": {
    "hash": "6b1873746502",
@@ -69,11 +69,11 @@
    "change": "Derived from the planet seed in `setup`; changing the formula moves every cave."
   },
   "func make_caves": {
-   "hash": "8a97d364b5c6",
-   "role": "Finds and carves the caves (into hillsides, and into each abyss wall) and the dungeons, without touching shared state.",
-   "how": "Seeded tries for hillside spots of the right slope, apart from each other, then `_cave` for each; dungeons via `_make_dungeons`; one cave per abyss. All carves go to a pending list.",
-   "why": "It can run on a worker; `merge_caves` applies the result on the main thread.",
-   "change": "Keep it reading only noises and the pending lists, or it won't be thread-safe."
+   "hash": "2ba16e7703ca",
+   "role": "Finds the cave sites (into hillsides, and into each abyss wall) and the dungeons, then grows the cave systems for them, without touching shared state.",
+   "how": "Seeded tries for hillside spots of the right slope, apart from each other, then `_cave` for each; dungeons via `_make_dungeons`; one cave per abyss. Finally `PlanetCaves.grow` builds the passages, chambers and caverns into `_cav_new`; mouths go to the pending carves.",
+   "why": "It runs on a worker; `merge_caves` applies the result on the main thread. Sites are found exactly the old way so saved games still have their caves in the same places.",
+   "change": "Keep it reading only noises and the pending lists, or it won't be thread-safe. Changing the order of random draws moves every cave mouth."
   },
   "func _make_dungeons": {
    "hash": "7932d46d7119",
@@ -95,25 +95,25 @@
    "change": "Kept as the old sites' seed so dungeons stay where they were."
   },
   "func merge_caves": {
-   "hash": "42f7271ac2af",
-   "role": "Applies the pending caves and dungeons on the main thread.",
-   "how": "Adds each carve with `add_dig`, appends the caves, and replaces the dungeon arrays with new copies.",
-   "why": "Workers may be reading the old arrays; swapping whole lists avoids changing them under their feet.",
-   "change": "Main thread only."
+   "hash": "904906c0df4b",
+   "role": "Publishes the pending caves, cave systems and dungeons on the main thread.",
+   "how": "Adds each pending carve with `add_dig` (bumping its flag by 2 to mark it as a cave's own carve), appends the cave sites, swaps in the new PlanetCaves, and replaces the dungeon arrays with new copies.",
+   "why": "Workers may be reading the old arrays; swapping whole lists and objects avoids changing them under their feet.",
+   "change": "Main thread only. The +2 flag is how VoxelsLook tells cave rock from dug rock: keep the two in step."
   },
   "func _cave": {
-   "hash": "833063c02baf",
-   "role": "Makes one cave: a tunnel system from its mouth with a great hall at its deepest chamber.",
-   "how": "Runs `_tunnel`, finds the chamber deepest under the ground, and widens it with five more carves.",
-   "why": "The deepest hall holds the cave's lord and chest; it needs room to fight in.",
-   "change": "Tunnel length and radius are the `_tunnel` arguments here."
+   "hash": "7bf562af3bb6",
+   "role": "Records one cave site: its mouth, direction in, whether it's under the sea, its seed and its dry level.",
+   "how": "Draws the seed, then walks the old tunnel (`_tunnel`) and the old hall's draws only to use up the same random numbers as before, and stores the site for PlanetCaves to grow.",
+   "why": "The caves used to be carved here; now PlanetCaves grows them. Consuming the same draws keeps every later mouth (and each cave's seed, its chest's key) where old saves expect it.",
+   "change": "Don't remove the dummy draws unless you accept moving all caves on existing worlds."
   },
   "func _tunnel": {
-   "hash": "2f41e55b48da",
-   "role": "Carves a winding passage: level at first, then down and wandering, with side branches and a chamber at the end.",
-   "how": "Steps forward in small carves, steering pitch toward a target depth and yawing at random; branches spawn shorter tunnels; ends in a few overlapping chamber carves.",
-   "why": "Spheres along a path make a natural tunnel that the voxel mesher can draw.",
-   "change": "Capped by `CAVE_CARVES`. `dry` keeps sea-world caves above sea level."
+   "hash": "39ab756772be",
+   "role": "The old caves' tunnel walk, kept only for its random draws; it carves nothing now.",
+   "how": "Steps forward, steering pitch toward a target depth and yawing at random, with recursive side branches, then draws the old end chamber's numbers. Each draw depends on the ground, so the walk itself has to be repeated.",
+   "why": "The number of draws depends on the path, so it can't be replaced by a fixed count without moving the caves that follow.",
+   "change": "Leave it alone. If cave places may move (a new world format), delete it and `_cave`'s dummy draws together."
   },
   "func _cave_dig": {
    "hash": "63d414fad55a",
@@ -135,11 +135,11 @@
    "change": "Gas giants are skipped (mode 1). Add more look keys to `pairs` to tint them too."
   },
   "func height": {
-   "hash": "c317cd55de43",
-   "role": "The ground's height at a direction: the land with lakes, rivers and town sites applied.",
-   "how": "`raw_height`, then the water's carving, then each town's flat plane blended in.",
-   "why": "The single source for terrain meshes, collisions and placement; carves are separate (`density`).",
-   "change": "Called hundreds of times a frame on many threads: keep it allocation-free."
+   "hash": "fcd89568191b",
+   "role": "The ground's height at a direction: the land with lakes, rivers, town and harbour sites applied.",
+   "how": "`raw_height`, then the water's carving, then each site from `_flats_at` blended in: towns as a flat plane through their middle, harbours as a round shell level with the sea. Inside a town's flat part, a point in one of its canal rectangles is lowered by the canal depth.",
+   "why": "The single source for terrain meshes, collisions and placement; carves and caves are separate (`density`). Only the sites whose grid cell holds them are checked, not all of them.",
+   "change": "Called hundreds of times a frame on many threads: keep it allocation-free. Canal rectangles are checked one by one: keep their number small. A site that reaches further must widen its reach in `set_flats`."
   },
   "const DIG_CELL": {
    "hash": "0307b192921a",
@@ -180,9 +180,9 @@
    "change": "Only finds carves near the surface point under `p`."
   },
   "func carved_near": {
-   "hash": "9a3f56cd1689",
-   "role": "Whether anything is cut near a point (dungeon rooms or carves).",
-   "how": "Checks dungeon reaches, then the hash cell.",
+   "hash": "bc8f33cc03f3",
+   "role": "Whether anything is cut near a point: dungeon rooms, carves, or the cave systems.",
+   "how": "Checks dungeon reaches, then the carve hash cell, then the caves' lookup cell.",
    "why": "Lets callers skip the slower solid test on untouched ground.",
    "change": "Main thread only."
   },
@@ -194,32 +194,32 @@
    "change": "Nothing to tune."
   },
   "func digs_near": {
-   "hash": "bd55f32c21b4",
+   "hash": "ae672e384b9f",
    "role": "A snapshot of carves within a reach, for a worker.",
-   "how": "Walks the hash cells in range, de-duplicates, optionally keeps only surface-breaking ones.",
+   "how": "Walks the hash cells in range, de-duplicates, optionally keeps only carves that break the ground's face (odd flag).",
    "why": "Workers must not read the live hash; a packed copy is safe.",
-   "change": "Make the snapshot on the main thread before starting the worker."
+   "change": "Make the snapshot on the main thread before starting the worker. The flag test uses `fmod(.., 2)` because cave carves carry +2."
   },
   "func cuts_near": {
-   "hash": "8e422ccb5960",
+   "hash": "00a6ffd2b3f0",
    "role": "The nearest carves to a point, for the terrain shader's cuts.",
-   "how": "Scans all carves, keeps those in reach, sorts by distance, returns the first `most`.",
+   "how": "Scans all carves (optionally only those opening the ground), keeps those in reach, sorts by distance, returns the first `most`.",
    "why": "The shader can only take a few cuts; nearest first matters most.",
-   "change": "Scans every carve: call it rarely, not per frame per object."
+   "change": "Scans every carve: call it rarely, not per frame per object. `fmod(.., 2)` reads the opening bit past the cave mark."
   },
   "func density": {
-   "hash": "f60dcd4694c5",
+   "hash": "5352f3f6a503",
    "role": "Whether a point is air or rock: positive is air, negative solid.",
-   "how": "Distance above the height field, then the carves cut out by `carve`.",
-   "why": "The voxels, walker and collisions all read this, so they agree on holes.",
+   "how": "Distance above the height field - skipped deep inside a cave cell, where the surface is far overhead - then `carve` cuts caves, dungeons and carves out of it.",
+   "why": "The voxels, walker and collisions all read this, so they agree on holes; skipping the height lookup deep down keeps cave meshing cheap.",
    "change": "Pass a snapshot on a worker; without one it reads the live hash (main thread only)."
   },
   "func carve": {
-   "hash": "5091be13224b",
-   "role": "Cuts dungeon boxes and carves out of a density value.",
-   "how": "Box distance for dungeon rooms, then each sphere with a crumble noise on its wall; skips spheres that can't win.",
-   "why": "Rough walls look like dug rock, not perfect balls; the early skip saves noise lookups.",
-   "change": "Same function for voxels, walker and shader expectations: keep `CRUMBLE` in step."
+   "hash": "98d6d86bc66d",
+   "role": "Cuts the caves, dungeon boxes and carves out of a density value.",
+   "how": "Takes the caves' air if it beats the rock (and on the main thread, without `cand`, the big dripstones put back), then box distance for dungeon rooms, then each sphere with a crumble noise on its wall; skips spheres that can't win.",
+   "why": "Rough walls look like dug rock, not perfect balls; the early skip saves noise lookups. Dripstones are main-thread data, so workers leave them out.",
+   "change": "Same function for voxels, walker and shader expectations: keep `CRUMBLE` in step. Workers pass `cand` (the chunk's cave shapes) to avoid the shared lookup."
   },
   "func floor_below": {
    "hash": "9f89c61074b3",
@@ -262,10 +262,10 @@
    "change": "Workers use FloraLods' copy with a snapshot list."
   },
   "func cleared": {
-   "hash": "551030cc8021",
+   "hash": "ac00fab2c52c",
    "role": "Whether a direction is in a town or water: no plants or boulders.",
-   "how": "Town clear radii, then lakes and rivers.",
-   "why": "Trees through houses or in rivers look wrong.",
+   "how": "The clear radii of the sites from `_flats_at`, then lakes and rivers.",
+   "why": "Trees through houses or in rivers look wrong; the grid keeps it from checking every site per scatter point.",
    "change": "Worker-safe."
   },
   "var water": {
@@ -349,6 +349,23 @@
    "why": "Every colour property is one of these three moves, so they share one helper.",
    "change": "Used only by look_shaped.",
    "hash": "1c8a604de5fa"
+  },
+  "const FGRID": {
+   "hash": "f2344c3c9394",
+   "role": "The flats grid's cells along each side of the unit cube (24, so 13824 cells).",
+   "change": "Finer: fewer flats checked per sample but more memory and a longer `set_flats`; a site's reach covers several cells either way."
+  },
+  "var _fgrid": {
+   "hash": "4d9c706dc1e1",
+   "role": "The flats grid: per cell of the unit cube, the indices of the flats that can reach it, or null for none.",
+   "change": "Built only by `set_flats`; empty when there are no flats. Read from many threads, never written after."
+  },
+  "func _flats_at": {
+   "hash": "cc4e05bc3dee",
+   "role": "The flats that can reach a direction: its grid cell's list, or null.",
+   "how": "Maps the direction's x, y, z from -1..1 to a cell index, clamped, and returns that cell.",
+   "why": "One lookup instead of a dot product per town and harbour, for every height sample.",
+   "change": "Worker-safe (reads only). Callers must handle null."
   }
  }
 }

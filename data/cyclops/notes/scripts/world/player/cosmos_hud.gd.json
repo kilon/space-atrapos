@@ -1,7 +1,7 @@
 {
  "file": {
   "role": "The 3D game's heads-up display: markers on bodies, the compass bar, the ship's sights (VEL, ALT, crosshair), the flight readout, the landing display, and the on-foot, mining, digging, building, scan and weather panels. Cosmos creates it and sets `cosmos`, `ship` and `cam`; game code calls `flash` and sets `hit_flash`.",
-  "principles": "- Drawn by script over the game, paced by UI.redraw_due, never per-frame heavy work.\n- Fixed lines painted once on layers; only moving parts redraw.\n- Costly look-ups (occlusion, terminals, compass marks, sun times) cached and time-paced.\n- The ship's hull hides the sights via a small mask render.",
+  "principles": "- Drawn by script over the game, paced by UI.redraw_due, never per-frame heavy work.\n- Fixed lines painted once on layers; only moving parts redraw.\n- Costly look-ups (occlusion, terminals, compass marks, sun times) cached and time-paced.\n- The ship's hull hides the sights via a small mask render.\n- Small pictures (the hand, weather, thermometer, trefoil, sunrise) are HudIcons' and StormIcons', shared with other screens; the compass marks are CompassIcons'.",
   "change": "- New panels: add a `_draw_*` function, call it from `_draw_all` or `_draw_foot`.\n- Draw text via `_text` / `_text_c`, sizes in `SIZES`, never under 14 px.\n- Run `fps_test.py 3d` after adding work; tests/test_cosmos.gd uses `texts` and `draw_usec`."
  },
  "blocks": {
@@ -85,10 +85,10 @@
    "change": "Set by `_draw_all` when `compass_heading` is valid; `_draw` shows the layer to match."
   },
   "func _draw_all": {
-   "hash": "a59a6f5bde11",
-   "role": "The HUD's main drawing pass: markers, the pad, compass, weather, then either the on-foot view or the flight view (streaks, lead mark, sights, readout, mining, prompt, note).",
-   "how": "Loops the bodies Cosmos lists, skips unmarked or off-screen ones (the target gets an edge arrow), hides those behind the ground, and draws a diamond, name and distance for the rest.",
-   "why": "Off-screen bodies are skipped before the costly ground test, which keeps marker drawing cheap with many bodies.",
+   "hash": "4af50e7f2a51",
+   "role": "The HUD's main drawing pass: markers, the pad, compass, weather, a gas giant's depth panel, then either the on-foot view or the flight view (streaks, gravity well, lead mark, sights, readout, mining, prompt, note).",
+   "how": "Loops the bodies Cosmos lists, skips unmarked or off-screen ones (the target gets an edge arrow), hides those behind the ground, and draws a diamond, name and distance for the rest. Inside a gas giant it lets CosmosGas draw its own panel (`cosmos.gas.draw_hud`).",
+   "why": "Off-screen bodies are skipped before the costly ground test, which keeps marker drawing cheap with many bodies. The gas giant draws its own readout so the HUD needn't know its physics.",
    "change": "A new flight element: add a `_draw_*` call in the flight branch. Time the compass and sights with `draw_usec` (tests check it)."
   },
   "func _draw_readout": {
@@ -144,9 +144,9 @@
    "change": "Refreshed ten times a second by `_draw_foot`; asking Cosmos every frame would be wasteful."
   },
   "func _draw_foot": {
-   "hash": "91a424136ed2",
+   "hash": "c708a52efd1c",
    "role": "The on-foot HUD: the hand and action word at the crosshair, the way back to your ship, the dig, build and jet panels, the aim's name and health, the hit flash and the note.",
-   "how": "Looks up `terminal_here` ten times a second; shows the ship's marker only when you're airborne and away from it; draws a small reticle and the aimed creature's health bar.",
+   "how": "Looks up `terminal_here` ten times a second; draws HudIcons.hand at the crosshair when a click does something; shows the ship's marker only when you're airborne and away from it; draws a small reticle and the aimed creature's health bar.",
    "why": "On foot the screen stays nearly empty; tips belong to the tutorial, not here.",
    "change": "New on-foot panels go beside `_draw_dig` / `_draw_build`; keep them clear of the crosshair."
   },
@@ -221,11 +221,11 @@
    "change": "Colours per kind are here and in `compass_marks`; keep them in step."
   },
   "func _draw_weather": {
-   "hash": "d9133f83a398",
-   "role": "The weather where you are, under your gauge: icon, temperature, radioactivity, and the times to sunrise and sunset.",
-   "how": "Reads CosmosWeatherFx.now; colours warn for cold, heat and radiation; scales with screen height; the sun times come from `sun_times`.",
-   "why": "Weather and radiation affect you on a world; a glance shows when night comes.",
-   "change": "Thresholds (0 °C, 38 °C, 5 and 50 µSv/h) are the knobs; new weather states need a label here and a picture in `_weather_icon`."
+   "hash": "363c51cc6a56",
+   "role": "The weather where you are, under your gauge: icon, temperature, radioactivity, and the times to sunrise and sunset; a storm's own name (a twister, a cyclone, a solar storm).",
+   "how": "Reads CosmosWeatherFx.now; draws HudIcons' weather, thermometer, trefoil and horizon pictures; StormIcons gives a storm's label (warning colour, but the accent for a cyclone's eye or a solar storm's shadow) and the radiation's wording; colours warn for cold, heat and radiation; scales with screen height; the sun times come from `sun_times`.",
+   "why": "Weather and radiation affect you on a world; a glance shows when night comes and what kind of storm you're in.",
+   "change": "Thresholds (0 °C, 38 °C, 5 and 50 µSv/h) are the knobs; new weather states need a label here and a picture in HudIcons.weather; storm kinds go in StormIcons."
   },
   "var _sun_at": {
    "hash": "e74702c49980",
@@ -245,41 +245,6 @@
    "how": "INF or over 100 h becomes '-'.",
    "why": "Polar days and nights have no sunrise soon.",
    "change": "Only for the weather line."
-  },
-  "func _horizon_icon": {
-   "hash": "e6863bdb5c83",
-   "role": "The sunrise / sunset icon: half a sun on a line with an arrow up or down.",
-   "how": "Plain canvas shapes (circles, lines, polygons) scaled by `s`.",
-   "why": "Drawn by code: no textures to load, sharp at any screen size.",
-   "change": "Sizes are fractions of `s`; keep line widths at 2 so icons match the HUD's strokes."
-  },
-  "func _cloud_shape": {
-   "hash": "3e2b65c1070b",
-   "role": "A cloud made of three circles and a base, used by the weather icons.",
-   "how": "Plain canvas shapes (circles, lines, polygons) scaled by `s`.",
-   "why": "Drawn by code: no textures to load, sharp at any screen size.",
-   "change": "Sizes are fractions of `s`; keep line widths at 2 so icons match the HUD's strokes."
-  },
-  "func _weather_icon": {
-   "hash": "362e41e4355d",
-   "role": "The weather picture: sun or moon, clouds, rain, snow, ash and a storm's bolt.",
-   "how": "Clear shows sun or moon by day; otherwise a cloud (grey for storms, dark for ash) with drops, flakes or ash and a bolt for storms.",
-   "why": "Drawn by code: no textures to load, sharp at any screen size.",
-   "change": "A new weather state needs a branch here and a label in `_draw_weather`."
-  },
-  "func _thermo_icon": {
-   "hash": "9a7f34206e54",
-   "role": "A thermometer filled to the temperature.",
-   "how": "Plain canvas shapes (circles, lines, polygons) scaled by `s`.",
-   "why": "Drawn by code: no textures to load, sharp at any screen size.",
-   "change": "Sizes are fractions of `s`; keep line widths at 2 so icons match the HUD's strokes."
-  },
-  "func _trefoil": {
-   "hash": "edfecfb122d3",
-   "role": "The radiation trefoil.",
-   "how": "Plain canvas shapes (circles, lines, polygons) scaled by `s`.",
-   "why": "Drawn by code: no textures to load, sharp at any screen size.",
-   "change": "Sizes are fractions of `s`; keep line widths at 2 so icons match the HUD's strokes."
   },
   "var _occ": {
    "hash": "acffc30fb678",
@@ -309,13 +274,6 @@
    "how": "In the planet's frame: first whether the line passes through the world's body, then samples heights along it, close near you and wider apart far off, skipping heights above the highest ground and carved caves.",
    "why": "A small rise near you hides as much as a mountain far away, so sampling is dense near and sparse far.",
    "change": "The step (5% of distance, 2-400 m) trades accuracy for cost. Only rocky worlds; gas giants never hide."
-  },
-  "func _grab_hand": {
-   "hash": "e4e0b350f7f8",
-   "role": "The hand at the crosshair meaning 'click to use'.",
-   "how": "Plain canvas shapes (circles, lines, polygons) scaled by `s`.",
-   "why": "Drawn by code: no textures to load, sharp at any screen size.",
-   "change": "Sizes are fractions of `s`; keep line widths at 2 so icons match the HUD's strokes."
   },
   "const SIGHTS_R": {
    "hash": "f4f4921a0d07",
@@ -563,11 +521,11 @@
    "change": "Made on first use."
   },
   "func compass_marks": {
-   "hash": "f6ba88ca9a83",
-   "role": "Everything known around you on the compass bar: bodies, the scanner's finds on foot, and the package's destination.",
-   "how": "Bearings in the compass frame, colour by hostility, kind for the icon; each entry then gets its atlas cell, drawn colour and name.",
+   "hash": "b2b8a5d9a44c",
+   "role": "Everything known around you on the compass bar: bodies, harbours near you, the scanner's finds on foot, and the package's destination.",
+   "how": "Bearings in the compass frame, colour by hostility, kind for the icon (harbours from CosmosSea.marks as \"port\"); each entry then gets its atlas cell, drawn colour and name, up to `COMPASS_MARKS`.",
    "why": "Lets you navigate by heading without looking at the map.",
-   "change": "New kinds need an icon in CompassIcons and a case in `_kind_of` or the scan match."
+   "change": "New kinds need an icon in CompassIcons (and MapIcons.glyph) and a case in `_kind_of`, the scan match, or a loop like the harbours'."
   },
   "func _kind_of": {
    "hash": "c3f7b2775902",

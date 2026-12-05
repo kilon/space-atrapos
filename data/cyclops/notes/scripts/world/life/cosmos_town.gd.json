@@ -1,6 +1,6 @@
 {
  "file": {
-  "role": "A town on a planet: where a world's cities and villages stand, and the node that builds one - palace, houses, shrine, storehouse, logistics house, landing field - in its empire's style. CosmosPlanet finds the sites, Cosmos (cw_talk, cw_frame) creates the towns near you and asks them to build; the map page, roads, lamps, the landing field and the building kit (BuildKit) all reuse its layout, `Builder` and `material`.",
+  "role": "A town on a planet: where a world's cities and villages stand, and the node that builds one - palace, houses, shrine, storehouse, logistics house, landing field, and its places (squares, parks, Minoa's canals - TownPlaces) - in its empire's style. CosmosPlanet finds the sites, Cosmos (cw_talk, cw_frame) creates the towns near you and asks them to build; the map page, roads, lamps, the places, the landing field and the building kit (BuildKit) all reuse its layout, `Builder` and `material`. Its citizens (CosmosNpc) walk its spots, stop at its haunts and cross its canals by its ways.",
   "principles": "- Seeded: a site's seed lays out the whole town, so it is the same every visit, on the map and in Talos's Live Editor.\n- Built on a worker into plain arrays and boxes; put into the scene one mesh block a frame (`poll`), so arriving never stalls.\n- One shader for all buildings: each vertex carries its palette slot, and an empire's colours are shader parameters (`LOOKS`, `material`) - recolour without rebuilding.\n- Every box can also be a solid: what you see is what you walk on, bump into and the camera stops at (CosmosSolids).",
   "change": "- An empire's colours: `LOOKS`; its architecture: the `match emp` branches in `column`, `_crown`, `_sacred` and `shrine`.\n- Moving the shrine, storehouse or field: `layout` (the map, streets and couriers read it - keep `LOGISTICS`/`PALLET`/`DROP` in step).\n- Sites are saved-world facts: new ones are only ever appended (`_more_sites`, `_second_city`), so existing towns stay put.\n- See it in Morpheas (the town entries) and test with tests/test_cosmos.gd, test_roads.gd, test_maps.gd; run `fps_test.py 3d` after adding pieces."
  },
@@ -16,14 +16,14 @@
    "change": "Order must match `LOOKS` entries and building.gdshader's arrays; slots 12-13 (lamp flame, lamp metal) are added in `material`. Add a slot at the end, everywhere at once."
   },
   "const LOOKS": {
-   "hash": "99152f8fc702",
-   "role": "Each empire's palette (and the dungeon's and cave's): twelve colours in slot order, then the column taper (> 1 wider at the top, the Aegean way); also each slot's roughness (`ROUGH`), the fresco band pattern (`BANDS`) and town names. Then the town's properties (PROPS: LAYOUT and TownLamps' placing rows) and parts (PARTS: the ground - square, landing field, streets -, houses, gardens, the shrine, the storehouse, and TownLamps' posts, braziers, flames and wall lamps).",
+   "hash": "f37e6556601a",
+   "role": "Each empire's palette (and the dungeon's and cave's): twelve colours in slot order, then the column taper (> 1 wider at the top, the Aegean way); also each slot's roughness (`ROUGH`), the fresco band pattern (`BANDS`) and town names. Then the town's properties (PROPS: LAYOUT and TownLamps' placing rows) and parts (PARTS: the ground - square, landing field, streets -, houses, gardens, the shrine, the storehouse, the town places - squares, parks, canals, their rows TownPlaces' -, and TownLamps' posts, braziers, flames and wall lamps).",
    "change": "Retint an empire by editing its row - every town and BuildKit piece follows, since colours are shader parameters. Keep 13 entries a row. Names are picked by seed, so editing a list renames existing towns. A new property: a row with a default that leaves the town as it is; read with the builder's `pv` (the town's) or `pk` (a building's, prefixed)."
   },
   "var site": {
-   "hash": "7587159421eb",
-   "role": "A town's state: its site record, planet, the open ground people walk (`spots`), the landing field, doorways, lamps, streets, night light, and the build's task, output and stop flag; `_mats` caches one material per empire.",
-   "change": "`spots`, `doors`, `port` are town-local; NPCs and couriers read them. `_out` is a separate dictionary so a worker never writes into a freed town."
+   "hash": "c2c750a98ae7",
+   "role": "A town's state: its site record, planet, the open ground people walk (`spots`), the landing field, doorways, lamps, streets, where its people stop (`haunts`), its canals' water (`wet`) and the ways over them (`ways`), night light, and the build's task, output and stop flag; `_mats` caches one material per empire.",
+   "change": "`spots`, `doors`, `port`, `haunts`, `wet`, `ways` are town-local; NPCs and couriers read them. `_out` is a separate dictionary so a worker never writes into a freed town."
   },
   "func sites": {
    "hash": "5ee5f65294af",
@@ -71,11 +71,11 @@
    "change": "The 1.2 m height is the waterline used here; sampling finer costs time on the worker."
   },
   "func flats_of": {
-   "hash": "3cb62d3dd0fe",
-   "role": "Turns the town sites into PlanetShape's levelled patches.",
-   "how": "For each town: its direction, inner and outer radii as cosines (flat inside, blended over 60 m), its height.",
-   "why": "The terrain under a town must be flat for buildings to stand on it.",
-   "change": "Change the 60 m blend to make towns sit more or less abruptly in the land."
+   "hash": "4c59860e06eb",
+   "role": "Turns the town sites into PlanetShape's levelled patches, with each town's canals' dug ground.",
+   "how": "For each town: its direction, inner and outer radii as cosines (flat inside, blended over 60 m), its height, a cosine 12 m past its edge, and TownPlaces.ground (where its canals cut down).",
+   "why": "The terrain under a town must be flat for buildings to stand on it, and dug out under its canals so there's room for the water.",
+   "change": "Change the 60 m blend to make towns sit more or less abruptly in the land. The array's layout is PlanetShape.set_flats' - change both."
   },
   "func frame": {
    "hash": "d034a88ec3c7",
@@ -92,10 +92,10 @@
    "change": "If a town's layout ever depends on more than its seed, put it in the edit key too."
   },
   "func want": {
-   "hash": "5dd52a76a505",
+   "hash": "9fe2042ff90a",
    "role": "Builds the town when you come near, and drops its meshes when you leave.",
-   "how": "On: starts `_make` on a worker writing into a local dictionary, with a shared stop flag. Off: frees children (not lights) and clears solids and lamps.",
-   "why": "Only nearby towns hold meshes and solids; the worker writes into `out`, never into the town, because the town may be freed first.",
+   "how": "On: notes whether its planet is an ice world (`sea` 2 - frozen water, frosted lawns, conifers), starts `_make` on a worker writing into a local dictionary, with a shared stop flag. Off: frees children (not lights) and clears solids and lamps.",
+   "why": "Only nearby towns hold meshes and solids; the worker writes into `out`, never into the town, because the town may be freed first. The cold flag is read here, on the main thread, so the worker needn't touch the planet.",
    "change": "Cosmos calls it with hysteresis (near / 1.4x). Keep the worker free of node access."
   },
   "func title": {
@@ -106,9 +106,9 @@
    "change": "Change the wording here."
   },
   "func poll": {
-   "hash": "6e1c00352029",
+   "hash": "218d247007ba",
    "role": "Puts the finished build into the scene, a mesh block a frame.",
-   "how": "When the worker is done it takes the meshes, solids, spots, doors, lamps and streets, applies Live Editor edits, then adds one block per call until none remain.",
+   "how": "When the worker is done it takes the meshes, solids, spots, doors, lamps, streets, haunts, water and canal ways, applies Live Editor edits, then adds one block per call until none remain.",
    "why": "Each mesh is a GPU upload; doing all at once made a long frame (worst in a browser).",
    "change": "Called every frame by Cosmos until it returns true. Anything new from `_make` must be copied out here."
   },
@@ -153,11 +153,11 @@
    "change": "Must stay true only once `poll` has set `built` - it overrides CosmosSolids' own check."
   },
   "func _make": {
-   "hash": "03b778606a62",
-   "role": "Builds a whole town on a worker: meshes in blocks, solids, the grid, spots, doors, lamps, streets and a plan for the map.",
-   "how": "A seeded `Builder` lays out the palace (cities), shrine, storehouse, logistics, streets and houses, the square and landing field; then lamps, and merges the wall boxes into long blocks.",
-   "why": "All the heavy work, off the main thread; checks `stop` between stages so leaving a town ends it early.",
-   "change": "Add new pieces in the right order - the RNG order is the layout, so an early insert reshuffles every town of that kind."
+   "hash": "bf47ec91ca30",
+   "role": "Builds a whole town on a worker: meshes in blocks, solids, the grid, spots, doors, lamps, streets, its places and their haunts, water and ways.",
+   "how": "A seeded `Builder` first takes its places' plan (`places_plan`: the lots squares and parks take, the canals' channels), then lays out the palace (cities), shrine, storehouse, logistics, streets and houses, then builds the squares, parks and canals (`places`), then the paving (cut round the canals) and landing field; then lamps, and merges the wall boxes into long blocks.",
+   "why": "All the heavy work, off the main thread; checks `stop` between stages so leaving a town ends it early. The places are built after the houses so the houses' dice fall as before.",
+   "change": "Add new pieces in the right order - the RNG order is the layout, so an early insert reshuffles every town of that kind. `places` keeps the RNG state, so changes inside it don't move the houses."
   },
   "func layout": {
    "hash": "d7a23fe50434",
@@ -193,10 +193,10 @@
    "change": "Expensive (a full build) - call on a worker, as the map does."
   },
   "class Builder": {
-   "hash": "f51925e4845b",
-   "role": "The town's mesh and solid maker: boxes, columns, lathes, roofs, whole buildings, also used by BuildKit and the dungeons.",
-   "how": "Collects vertices, normals, colours (slot, variation, base height) and indices, plus solids, walk spots, taken ground and doors. For Morpheas it carries the properties' values (`props`), whether parts are kept apart (`split`, `use`, `parts`), the joints, each kind's count, the building being built's prefix (`_bp`) and its jars' size. Split, it also tracks the building being built (`_bid`, whether its first block is the building itself), the block being built (`_blk`) and a kit piece's own part (`root`). `_dice` and `_odice` let ornaments throw dice of their own (`dress` / `dressed`) without disturbing the layout's.",
-   "why": "One builder means towns, your buildings and dungeons share the building shader and collision.",
+   "hash": "0674dc2ab881",
+   "role": "The town's mesh and solid maker: boxes, columns, lathes, roofs, whole buildings and its places, also used by BuildKit and the dungeons.",
+   "how": "Collects vertices, normals, colours (slot, variation, base height) and indices, plus solids, walk spots, taken ground and doors. It also holds the town places' plan, the canals' channels to pave round (`holes`), the places' own lamps for TownLamps (`place_lamps`) and whether it's an ice world (`cold`). For Morpheas it carries the properties' values (`props`), whether parts are kept apart (`split`, `use`, `parts`), the joints, each kind's count, the building being built's prefix (`_bp`) and its jars' size; split, it also tracks the building, block and kit piece being built. `_dice` and `_odice` let ornaments throw dice of their own without disturbing the layout's.",
+   "why": "One builder means towns, their places, your buildings and dungeons share the building shader and collision.",
    "change": "Every piece must write colour as (slot/255, random, height) - the shader depends on it. The game leaves props empty and split off: every default, one mesh."
   },
   "Builder.func mesh": {
@@ -347,17 +347,17 @@
    "change": "Numbers are metres from the palace centre; `taken` keeps houses off it."
   },
   "Builder.func streets": {
-   "hash": "ea0a26b82c1e",
+   "hash": "6503950a42e9",
    "role": "Paves the streets and puts walk spots along them.",
-   "how": "Boxes for TownStreets' pieces, a spot every ~14 m. Their width, height, depth, paint and kerbs are the ground's street properties; the kerbs keep the dice as they were. Split, each street is a part of its own on the ground.",
-   "why": "People need spots to walk to; streets need to sit just over the square.",
+   "how": "Boxes for TownStreets' pieces, each cut round any canal channel (`holes`), a spot every ~14 m. Their width, height, depth, paint and kerbs are the ground's street properties; the kerbs keep the dice as they were. Split, each street is a part of its own on the ground.",
+   "why": "People need spots to walk to; streets need to sit just over the square and stop at a canal's edge.",
    "change": "Street layout itself is TownStreets'. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "Builder.func blocks": {
-   "hash": "1bb8a9f65e31",
+   "hash": "12e1a4372cb9",
    "role": "Fills each street block with house lots, doors onto a street.",
-   "how": "Divides each block into lots about 15 m, skips taken ground, picks a door on a street side, and builds a house (86%) or a garden. The lot size, lane width and gardens' share are the layout properties; split, each house and garden starts a part of its own (`begin`) and a house is built with the \"house_\" properties.",
-   "why": "Streets lined with houses whose doors face them.",
+   "how": "Divides each block into lots about 15 m, skips taken ground, picks a door on a street side, and builds a house (86%) or a garden. A lot the places took (a square, a park) is still laid out - the same dice thrown - but into a throwaway builder, so nothing of it is kept. The lot size, lane width and gardens' share are the layout properties; split, each house and garden starts a part of its own (`begin`) and a house is built with the \"house_\" properties.",
+   "why": "Streets lined with houses whose doors face them; building the taken lots off to the side keeps every other house exactly where it was before the places existed.",
    "change": "Lot size and the house chance are the knobs; changing them moves every house in every town. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "Builder.func _house": {
@@ -508,14 +508,14 @@
    "hash": "67e8d482fff2"
   },
   "const PIC": {
-   "role": "Slot numbers past the palette that only the rich towns (Minoa's) use, all drawn by the building shader: a picture on one quad, gilt, glowing blue glass, leaves, blossoms, the frieze of round beam ends, and a painted wall (a dado of running waves under the house's colour).",
-   "change": "Each number must match the slot the building shader tests for. 12-14 are taken by the flames and the lamps; a new one goes after 21, with its look written in the shader.",
-   "hash": "1994d563c77f"
+   "role": "Slot numbers past the palette, all drawn by the building shader: a picture on one quad, gilt, glowing blue glass, leaves, blossoms, the frieze of round beam ends and a painted wall (the rich Minoan towns'); then the places' surfaces - still water (ice on a cold world), packed earth and gravel, a lawn (frosted on a cold world).",
+   "change": "Each number must match the slot the building shader tests for. 12-14 are taken by the flames and the lamps; a new one goes after 24 (LAWN), with its look written in the shader. The green channel's meaning differs per slot (water vs ice, soil vs sand).",
+   "hash": "c2e1b539aaa9"
   },
   "enum { #2": {
-   "role": "The pictures the shader can paint on a PIC quad: four wall frescoes (dolphins, bull leapers, lilies, shields), the double-axe banner, the floor medallion and the awning's stripes.",
-   "change": "The number travels in the quad's colour alpha (`picture`); the shader's picture code must have a branch for each. Frescoes are 2 wide by 1 high, the banner 1 by 2, the medallion square.",
-   "hash": "c6db8b162c55"
+   "role": "The pictures the shader can paint on a PIC quad: four wall frescoes (dolphins, bull leapers, lilies, shields), the double-axe banner, the floor medallion, the awning's stripes, a market awning's cloth in the empire's colours and a pebble floor's roundel.",
+   "change": "The number travels in the quad's colour alpha (`picture`); the shader's picture code must have a branch for each. Frescoes are 2 wide by 1 high, the banner 1 by 2, the medallion and the roundel square, the stripes and cloth any size. Add at the end.",
+   "hash": "ef7d8c5dab38"
   },
   "Builder.func picture": {
    "role": "Adds one quad that the shader paints a picture on: a fresco, a banner, a medallion, an awning.",
@@ -642,6 +642,48 @@
    "why": "The shrine should be the richest building after the palace.",
    "change": "`pf` is the platform's scale property: the banners and planters move out with it.",
    "hash": "1b76539c03b0"
+  },
+  "func floor_top": {
+   "role": "The highest floor under town-local `p`; over a canal's water, what's down in it (its bed, its steps, a bridge over it).",
+   "how": "Over water it lowers the town's `ground` to the canal bed for the one call to CosmosSolids' `floor_top` and puts it back; elsewhere it just calls the parent.",
+   "why": "The town's ground is a flat floor at paving height everywhere; over a canal there is no paving, so walkers must fall to the bed or stand on the bridge.",
+   "change": "Main thread only - it changes `ground` for the duration of the call. The bed's height is TownPlaces.BED_Y.",
+   "hash": "a11159807607"
+  },
+  "func is_wet": {
+   "role": "Whether town-local `p` is over one of its canals' water.",
+   "how": "Tests each `wet` rectangle against p's x and z.",
+   "why": "Walkers, citizens and the floor check use it to keep people out of the water.",
+   "change": "Few rectangles a town, so a plain loop is enough; empty in towns without canals.",
+   "hash": "d1f2ee103452"
+  },
+  "func route": {
+   "role": "The way from `a` to `b` over its canals: [] when nothing is in the way, else the two ends of the best crossing over the first canal in the way, in walking order.",
+   "how": "Hands its water and ways to TownPlaces.route.",
+   "why": "Citizens and pilots call it on the town; the routing itself lives with the places' plan.",
+   "change": "Change how a crossing is chosen in TownPlaces.route.",
+   "hash": "80814e3233c5"
+  },
+  "Builder.func places_plan": {
+   "role": "Takes the town's places plan (TownPlaces.plan) before anything is built, and notes the canals' channels and whether it's cold.",
+   "how": "Stores the plan, the cold flag, and each canal's outer rectangle in `holes`.",
+   "why": "Streets and blocks need to know up front which lots are given over and where the paving must stop.",
+   "change": "Call it before `streets` and `blocks`.",
+   "hash": "eedfeee3e71f"
+  },
+  "Builder.func places": {
+   "role": "Builds the town's squares, parks and canals, and moves any walk spot that fell in a canal onto its quay.",
+   "how": "Saves the RNG state; TownSquare, TownPark and TownCanal build each one into this builder (squares and canals hand back their lamps into `place_lamps`); spots inside a canal are pushed out to the quay, alternating sides; then the RNG state is put back.",
+   "why": "Restoring the dice means adding or changing a place never moves anything built after it; no citizen is ever sent to stand in the water.",
+   "change": "Runs after `blocks`. The places' looks are in TownSquare / TownPark / TownCanal and their property rows.",
+   "hash": "bf16cfb81662"
+  },
+  "Builder.func canal_ways": {
+   "role": "All the ways over the town's canals (bridges and the crossings at their ends), as [a, b] pairs.",
+   "how": "Joins each canal's `ways` from the plan.",
+   "why": "The town keeps them as one list for `route`.",
+   "change": "TownCanal decides the ways.",
+   "hash": "da789e282b6c"
   }
  }
 }

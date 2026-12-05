@@ -11,9 +11,9 @@
    "change": "Keep `PLANET_TYPES` in step with Planets.TYPES and `SEA_LIFE` with UnderwaterLook's kinds (each name matches by prefix in `_sea_life`)."
   },
   "func list": {
-   "hash": "5e248c79425f",
-   "role": "Morpheas's catalogue of the world's looks: each entry's name, category, source script, description, empires, parameters and build function.",
-   "how": "Returns an array of entry dictionaries; some empire lists are worked out from CosmosTown.LOOKS and EmpireKit.LOOKS.",
+   "hash": "49d4c8d67cf2",
+   "role": "Morpheas's catalogue of the world's looks: each entry's name, category, source script, description, empires, parameters and build function - interiors, planets, caves, gas giants' air, sea life, roads, towns' fields, lamps and harbours, sea ships, the building kit, space, floating bases, sky whales, animals, effects (particles, weather, twisters, solar storms), loot and minerals.",
+   "how": "Returns an array of entry dictionaries; some empire lists are worked out from CosmosTown.LOOKS and EmpireKit.LOOKS. Floating bases reuse MorpheasAdapters._station (they are stations).",
    "why": "This is all Morpheas needs to show, edit and rebuild a look; the source is the file Proteas opens for it.",
    "change": "Add or edit an entry here; `source` must be the script whose entry point `build` calls."
   },
@@ -381,6 +381,55 @@
    "why": "Each thing needs a joint to snap back where the look put it.",
    "change": "The heights are metres over the deck (`floor_y`).",
    "hash": "f5a1e1f53cc5"
+  },
+  "func _twister": {
+   "hash": "da37ba8bfc07",
+   "role": "Builds the twister preview: a funnel of the chosen kind (twister, waterspout, fire whirl, snow or dust devil).",
+   "how": "Calls the look's build with the kind, the shared noise, a 340 m height and a 16 m foot, plus its properties, and returns the node as it is.",
+   "why": "The funnel, dust and debris are shader-driven and moving, so the node itself is shown rather than harvested surfaces.",
+   "change": "Kinds come from TwisterLook.KINDS; the framing size (420) follows the height."
+  },
+  "func _solar_storm": {
+   "hash": "f69de03660e5",
+   "role": "Builds the solar storm preview: the horizon's glow and curtains, the stream's streaks, the glints and the static.",
+   "how": "Calls the look's build with the shared noise and `screen` off, and returns the node.",
+   "why": "In the game the static covers the whole view; in the preview it's kept to a panel so the rest can be seen.",
+   "change": "Its properties go through AssetProps.values like every look's."
+  },
+  "func _caves": {
+   "hash": "6104ebdab463",
+   "role": "Builds a cave preview: one kind's dripstones (cones, columns, curtains, crystals) grown between a floor and a roof, as the game grows them in its caverns.",
+   "how": "Runs the look's build for its instance buffers, then bakes each kind's shared mesh into every instance (each 12 floats a MultiMesh transform: basis rows and origin; normals by the inverse transpose), one surface a kind, plus a floor and a roof quad. Materials are made on the main thread through callables, lit with the preview's sun and set on a 3 km world for the shaders' up and beds.",
+   "why": "The game draws them as MultiMeshes; the preview wants plain surfaces it can pick and show, so the instances are baked out here.",
+   "change": "The buffer layout must match the look's (12 floats an instance). The floor and roof heights (-3.2, 3.6) frame the default cave."
+  },
+  "func _harbour": {
+   "hash": "ce4956b468f8",
+   "role": "Builds a coastal town's harbour or a village's jetty in an empire's look, its cranes in place.",
+   "how": "Makes a stand-in port record (flat, the kind, the run out to deep water) and calls the look's build on a huge radius (flat ground); the harbour is one surface lit as by night, each crane its own surface from `crane` placed by its position and quarter turn. Frames on the plan's head (SeaPorts.plan).",
+   "why": "The game places harbours on a real coast; a flat stand-in shows the same pieces without a planet.",
+   "change": "Minoa when no empire is picked. Port fields must match what SeaPorts and the look read."
+  },
+  "func _sea_ship": {
+   "hash": "1bdad03446c8",
+   "role": "Builds a sea ship (merchantman, ferry, fishing boat) in an empire's look, its sail set or furled.",
+   "how": "Calls the look's build and makes a surface each of the hull, the sail (or the furled one), the lanterns and each side's oars, skipping empty ones, all with the empire's hull material; counts triangles for the note.",
+   "why": "Each piece a surface of its own so they can be picked in the preview; the waterline is at 0.",
+   "change": "Minoa when no empire is picked. A new piece from the look needs a row in `parts`."
+  },
+  "func _gas_sky": {
+   "hash": "112a6d5f4908",
+   "role": "Builds a gas giant's air as seen inside: a ball of it for a small giant, in its bands' colours.",
+   "how": "Calls the look's build for its material and shell radius, and puts that material on a unit sphere scaled to the shell. The note gives the layers' depths from GasGiants (deck, safe, cloud sea).",
+   "why": "The look is all shader - haze, cloud decks and the deep - so one sphere is enough to show it.",
+   "change": "The radius param sets the giant's size; the layers are fractions of it in GasGiants."
+  },
+  "func _sky_whale": {
+   "hash": "b0ea4e074bec",
+   "role": "Builds a sky whale of the chosen species at the chosen length.",
+   "how": "Calls the look's build (laid out one unit long), scales its vertices and the sway in CUSTOM0's second channel by the length, and returns it as one surface with the look's material and the custom-channel format flag.",
+   "why": "The look is built at unit length so the game can size whales freely; the sway is in lengths too, so it must be scaled with the body.",
+   "change": "Species are by index (the look's KINDS, their names in GasGiants.SPECIES) - keep the option list in the same order. The format flag must match how the look packs CUSTOM0."
   }
  }
 }

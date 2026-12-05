@@ -68,5 +68,5 @@ lod_g={
 
 [threading]
 
-worker_pool/low_priority_thread_ratio=0.6
+worker_pool/low_priority_thread_ratio=0.3
 worker_pool/low_priority_thread_ratio.web=0.6

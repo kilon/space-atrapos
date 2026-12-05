@@ -1,21 +1,21 @@
 {
  "file": {
-  "role": "The Encyclopedia book of the Archive: builds its categories (your ship, enemy and neutral ships, stations, asteroids, weapons, systems, items, lore, celestial bodies) from the game's data, listing only what you've discovered, and draws each entry's picture. archive.gd calls `categories` and shows `Preview`.",
+  "role": "The Encyclopedia book of the Archive: builds its categories (your ship, enemy and neutral ships, stations, asteroids, weapons, systems, items, lore, the sea, celestial bodies, great storms, the gas giants' sky whales) from the game's data, listing only what you've discovered, and draws each entry's picture. archive.gd calls `categories` and shows `Preview`.",
   "principles": "- Entries are made fresh each time from the data classes (EnemyTypes, Items, QuestData), so they follow balance changes.\n- Discovery gates every entry: `_gated` drops what you haven't met; an empty category shows its hint instead.\n- Much of it is still the 2D game's: the stations come from a 2D node group, the texts speak of 2D controls, and pictures are 2D drawings.",
   "change": "- A new category: build its entries in `categories` with discovery keys, add a hint to `HINTS`, and a way to draw its `kind` in `Preview._draw`.\n- Discovery keys (\"ship:<id>\", \"gear:<id>\"...) must match what the game records in Discovery.\n- Open the Archive (Automaton > Archive) to check; text is BBCode."
  },
  "blocks": {
   "const ASTEROID_KINDS": {
-   "hash": "12c892c3ae5f",
-   "role": "The texts and pictures' raw material: the asteroid kinds (name, ore, colours, rarity weight), the empty-category hints, each station's lore, and the celestial bodies [title, colour, text, planet id].",
-   "change": "`ASTEROID_KINDS` ores must exist in Items.ITEMS; a new kind also needs a rarity word in `categories`. A celestial body's fourth field is both its Planets spec and its discovery key."
+   "hash": "1cc612d7abab",
+   "role": "The texts and pictures' raw material: the asteroid kinds (name, ore, colours, rarity weight), the empty-category hints, each station's lore, the sea worlds' pages (harbours, ships, sea trade, passage), the celestial bodies [title, colour, text, planet id] - caves among them - and the sky whales [name, colour, text] in GasGiants.SPECIES' order.",
+   "change": "`ASTEROID_KINDS` ores must exist in Items.ITEMS; a new kind also needs a rarity word in `categories`. A celestial body's fourth field is both its Planets spec and its discovery key (no fourth field: the shared \"nebula\" key). SKY_WHALES' index is the discovery key, so keep it in step with GasGiants.SPECIES."
   },
   "func categories": {
-   "hash": "b210ade549c3",
+   "hash": "ba9b1b69cccb",
    "role": "Builds the whole encyclopedia: a list of {title, hint, entries} with only known entries.",
-   "how": "One block per category reads its data source and formats BBCode text; lore is always unlocked (no main quest), and planets / nebulae use their discovery keys.",
+   "how": "One block per category reads its data source and formats BBCode text; each entry goes through `_gated` with its discovery key. Lore and the sea pages are always open (no main quest to unlock them); planets, storms and sky whales use their own keys (\"planet:<id>\", \"weather:<id>\", \"creature:sky_whale:<i>\").",
    "why": "Generated text means numbers in entries never go stale.",
-   "change": "Stations are read from the `stations` node group, which the 3D game doesn't fill, so that category stays empty. The lore's locked branch and `quest` are unused while the game is a sandbox."
+   "change": "Stations are read from the `stations` node group, which the 3D game doesn't fill, so that category stays empty. The lore's locked branch and `quest` are unused while the game is a sandbox. A new category needs a hint (or \"\") and a `kind` Preview can draw."
   },
   "func _gated": {
    "hash": "4783aa41b91f",
@@ -53,11 +53,11 @@
    "change": "Entries of kind texture need `texture` set (a Texture2D or path)."
   },
   "Preview.func _draw": {
-   "hash": "8e6eadace0a6",
+   "hash": "54a67e7650ba",
    "role": "Draws the frame and the entry's picture by kind.",
-   "how": "Scales textures to fit, uses Items.draw_icon for gear and items, draws a simple station, the labrys, or a shaded disc for planets without a model.",
+   "how": "Scales textures to fit, uses Items.draw_icon for gear and items, draws a simple station, the storm's icon (StormIcons, as the HUD shows it), the labrys for lore, or a shaded disc for planets without a model (those with one are a child node).",
    "why": "Code-drawn pictures need no art files.",
-   "change": "Called with `entry` empty at first; branches must tolerate missing keys."
+   "change": "Called with `entry` empty at first; branches must tolerate missing keys. A new kind needs a `match` case."
   },
   "func draw_labrys": {
    "hash": "6e7aa44e8310",
@@ -65,6 +65,11 @@
    "how": "A shaft line, two blade polygons with outlines and a hub; `t` > 0 adds a breathing halo.",
    "why": "Static so other UI could reuse the emblem.",
    "change": "Only the lore picture uses it now; `size` is roughly the blade span."
+  },
+  "const WEATHER": {
+   "role": "The great storms' pages: [id, title, StormIcons state, text] for twisters, cyclones and solar storms - what each is, how it behaves, and the danger.",
+   "change": "The id is the discovery key (\"weather:<id>\") the storms record when you meet one; the third field must be a state StormIcons.draw knows.",
+   "hash": "2686b4cb6e5e"
   }
  }
 }

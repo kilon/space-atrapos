@@ -93,11 +93,11 @@
    "change": "The material is made per surface (a Callable): each part gets its own copy of the shader."
   },
   "func _town": {
-   "hash": "7ff0ced8313c",
-   "role": "Builds a town or city in an empire's architecture as one mesh.",
-   "how": "Repeats CosmosTown._make's steps with the edited script's Builder and layout: palace, shrine, storehouse, streets, blocks, ground, landing field, lamps. The ground, each house and garden, the shrine, the storehouse and each lamp are parts; every part without a joint of its own is joined to the ground at its foot. The square's and the field's paving and kerbs read the ground's properties. The landing field's paving is a part of its own (\"ground#field\"); the town's buildings come in their pieces (Builder.sub). A city's palace and logistics house are buildings of their own (`begin_as`). Pieces left without faces (a crown the dice left off) are dropped from the joints, and whatever sat on them is joined to the part below.",
-   "why": "One mesh without LOD or chunks is enough for a preview.",
-   "change": "If CosmosTown._make gains a step, add it here too, or the preview will lack it. Defaults (no properties set) build the game's asset; the parts only from here."
+   "hash": "4bfa9625cf19",
+   "role": "Builds a town or city in an empire's architecture as one mesh in parts.",
+   "how": "Repeats CosmosTown._make's steps with the edited script's Builder and layout: first `places_plan` (the squares', parks' and canals' lots, by seed), then palace, shrine, storehouse, streets, blocks, the places themselves (`places`), ground, landing field, lamps. The square's paving is laid in the rectangles `TownPlaces.cut` leaves round the canals' holes. The ground, each house and garden, the shrine, the storehouse and each lamp are parts; every part without a joint of its own is joined to the ground at its foot. The square's and the field's paving and kerbs read the ground's properties. The landing field's paving is a part of its own (\"ground#field\"); a city's palace and logistics house are buildings of their own (`begin_as`). Pieces left without faces are dropped from the joints, and whatever sat on them is joined to the part below.",
+   "why": "One mesh without LOD or chunks is enough for a preview; the plan comes first because the streets and blocks leave room for the places it reserves.",
+   "change": "If CosmosTown._make gains a step, add it here too in the same order, or the preview will differ from the game. Defaults (no properties set) build the game's asset; the parts only from here."
   },
   "class StubShape": {
    "hash": "efcb4dc1ba9a",

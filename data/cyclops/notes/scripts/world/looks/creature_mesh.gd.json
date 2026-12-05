@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const CACHE": {
-   "hash": "08c21cd1d89a",
-   "role": "How many shapes are kept, and the profile tables: TORSO by body plan (rows front to back: z, centre height, half width, half height, how much fuller below, squareness), SKULL and MUZZLE (likewise), LEG by foot and fore / hind (rows hip to ground: down, back, half width, half depth) and KNEE (which row of a leg is its knee).",
-   "change": "A row is one cross-section in a unit box: move a number and the skin follows smoothly. Keep a leg's KNEE row a real joint (the leg is cut there into thigh and shin). CACHE only matters in Morpheas, where a slider makes many shapes."
+   "hash": "d21170254171",
+   "role": "How many shapes are kept, and the profile tables: TORSO by body plan (hoof, canine, small, heavy, shell, insect, bird, spider, toad, disc, flyer - rows front to back: z, centre height, half width, half height, how much fuller below, squareness), SKULL and MUZZLE (likewise; a muzzle row's sixth number squares it off), LEG by foot and fore / hind (rows hip to ground: down, back, half width, half depth) and KNEE (which row of a leg is its knee).",
+   "change": "A row is one cross-section in a unit box: move a number and the skin follows smoothly. Pinched rows make a waist (the insect's and spider's segments). Keep a leg's KNEE row a real joint (the leg is cut there into thigh and shin). CACHE only matters in Morpheas, where a slider makes many shapes."
   },
   "var _cache": {
    "hash": "e84c3196e647",
@@ -58,11 +58,11 @@
    "change": "Nothing to change."
   },
   "func _make": {
-   "hash": "fb325d8d81a4",
-   "role": "Makes the shape a key names: ball, limb, cone, eye, torso (by plan), skull, muzzle, neck, ear, blade, crest, tail, wing, shell, cap, shroom, tentacle, horn, antler, leg.",
-   "how": "Splits on the key's name; most branches fill a table of sections and call `loft` (with a mask or ripple where the shape has a hard end or rings); the compound ones call their own maker.",
+   "hash": "f4237357cf9f",
+   "role": "Makes the shape a key names: ball, limb, cone, eye, torso (by plan, or a serpent, grub or drifting jelly), skull, muzzle, neck, ear, blade, crest, tail, wing (bird, moth, ray), shell, cap, shroom, ribbon, shard, vent, leaf, tentacle, horn, antler, leg.",
+   "how": "Splits on the key's first part; most branches give a table of sections to `loft` (with a ripple for a neck's rings, an `rmask` for a soft end such as a brush tail, `under` for thin flaps); compound ones join several shapes in a Bin (a crest of blades, a bird's wing of arm skin plus fanned feathers, a moth's two wings, a mushroom's stalk and cap) or call their own maker (serpent, grub, horn, antler, leg). Anything unknown is a plain spindle.",
    "why": "One switch is the whole catalogue of animal parts - easy to see what exists and add to.",
-   "change": "Add a branch; the second key part is usually the kind or the number of sides. Return a loft (or a Bin's arrays)."
+   "change": "Add a branch; the second key part is usually the kind or the number of sides. Return a loft (or a Bin's arrays). Shapes reused inside (\"blade:4\" as a feather) come from the shared cache: don't modify them."
   },
   "func _z": {
    "hash": "2d702a904f3e",

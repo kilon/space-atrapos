@@ -57,8 +57,18 @@ func build_settled() -> bool:
 	return true
 
 
+var _stage_t := 0
+var _stage_log := OS.has_environment("ATRAPOS_WARM_LOG")   # (a step over 25 ms printed: where)
+
+
 func _stage() -> void:
+	if _stage_log:
+		var now := Time.get_ticks_usec()
+		if _stage_t > 0 and now - _stage_t > 25000:
+			var st := get_stack()
+			print("Cosmos build step to line %s: %.1f ms" % [str(st[1]["line"]) if st.size() > 1 else "?", (now - _stage_t) / 1000.0])
 	await get_tree().process_frame
+	_stage_t = Time.get_ticks_usec()
 
 
 func _build() -> void:
@@ -109,11 +119,19 @@ func _build() -> void:
 		var st: Dictionary = Galaxy.stations.get(sid, {})
 		if st.is_empty():
 			continue
-		var s := CosmosStation.new()
+		var host: CosmosPlanet = null   # (a gas giant's floating base: the giant it hangs in)
+		for p: CosmosPlanet in planets:
+			if bool(st.get("floating", false)) and str(p.rec.get("id", "")) == str(st.get("planet", "")):
+				host = p
+		var s: CosmosStation = CosmosGasBase.new() if host else CosmosStation.new()
 		s.setup(st, true)   # (its parts laid out: a loading step; its solids and the bake's start: the next)
 		world.add_child(s)
-		s.position = co_orbit(system_id, "station:" + str(sid), _map3(st["pos"], hash(sid)), STATION_CLEAR, Galaxy.time, planet_places(system_id, Galaxy.time)) - origin
-		_orbit_body(s, "station:" + str(sid), _map3(st["pos"], hash(sid)), STATION_CLEAR, s.reach + 2500.0)
+		if host:
+			(s as CosmosGasBase).place(host)   # (in its giant's clouds, carried round with it: _orbit_tick)
+			_floating.append([s, host])
+		else:
+			s.position = co_orbit(system_id, "station:" + str(sid), _map3(st["pos"], hash(sid)), STATION_CLEAR, Galaxy.time, planet_places(system_id, Galaxy.time)) - origin
+			_orbit_body(s, "station:" + str(sid), _map3(st["pos"], hash(sid)), STATION_CLEAR, s.reach + 2500.0)
 		stations.append(s)
 		await _stage()
 		s.finish()
@@ -189,13 +207,17 @@ func _build() -> void:
 	sandbox = CosmosSandbox.new()
 	sandbox.set("cosmos", self)   # (set, not typed-assigned: the script reloads live - its own type is a new one then)
 	add_child(sandbox)
-	CosmosCaravans.attach(self)   # (the roads between the towns, their travellers, the loot of the dead: CosmosRoads, CosmosLoot)
+	CosmosCaravans.attach(self)
+	CosmosSea.attach(self)   # (the seas' harbours, ships and passage: CosmosSea)   # (the roads between the towns, their travellers, the loot of the dead: CosmosRoads, CosmosLoot)
 	builds = CosmosBuilds.new()   # (your buildings: raised on their world as you come to it)
 	builds.cosmos = self
 	add_child(builds)
 	veins = CosmosVeins.new()   # (ore veins in the ground: dug with the terrain digger, shown by the scanner)
 	veins.cosmos = self
 	world.add_child(veins)
+	gas = CosmosGas.new()   # (the gas giants: their air round you inside one, its pressure, the sky whales)
+	gas.cosmos = self
+	add_child(gas)
 	weather_fx = CosmosWeatherFx.new()   # (the weather: the worlds' clouds and ground, what falls round you, storms)
 	weather_fx.cosmos = self
 	add_child(weather_fx)
@@ -244,7 +266,7 @@ func _build() -> void:
 		# (the arrival's autosave: a moment on - not in the frame the game's HUD is made)
 		get_tree().create_timer(0.4).timeout.connect(func():
 			if is_inside_tree() and built:
-				CosmosGame.save(self))
+				CosmosGame.save(self, true))
 
 
 static func start_noise() -> void:
@@ -467,6 +489,8 @@ var builds: CosmosBuilds         # your buildings on the world you're on, and th
 var underwater: CosmosUnderwater # the look under the sea and its life (kelp, corals, fish...)
 var _rays: CosmosGodRays          # (the sun's rays: _god_rays)
 var weather_fx: CosmosWeatherFx  # the weather (PlanetWeather): rain, snow, ash round you, storms - `now` where you are
+var gas: CosmosGas               # the gas giants' air, pressure and whales (inside one: `planet`, `depth`)
+var _floating: Array = []        # [CosmosGasBase, its giant]: the floating bases - carried with their giants (_orbit_tick)
 var _traffic_t := 0.0
 var _pirate_cd := 120.0
 const TRAFFIC_NEAR := 3500.0

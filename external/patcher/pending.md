@@ -1,1 +1,1 @@
-# Pending changes (since patch 0045, 2026-12-05)
+# Pending changes (since patch 0046, 2026-12-05)

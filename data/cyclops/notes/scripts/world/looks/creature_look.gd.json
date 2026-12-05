@@ -11,9 +11,9 @@
    "change": "`SEEN` is every kit animal's draw distance - raise it and herds cost more. `KEPT` only bounds memory: past it the cache is emptied once no worker is busy."
   },
   "enum {": {
-   "hash": "ac87467d3b51",
-   "role": "What a piece is made of - coat, horn, claw, bare skin, eye, membrane, shell, mushroom cap, glowing cap, plume, flight feather, pack, ear. The number is written into each vertex's colour (green) and creature.gdshader branches on it.",
-   "change": "Add at the end only (the shader compares the numbers), and add the matching branch in creature.gdshader. Sixteen at most: the code is stored as kind / 16."
+   "hash": "a6aecbd35c27",
+   "role": "What a piece is made of - coat, horn, claw, bare skin, eye, membrane, shell, mushroom cap, glowing cap, plume, flight feather, pack, ear, crystal (ice or obsidian on a back, crystal antlers), vent (a lit chimney). The number is written into each vertex's colour (green) and creature.gdshader branches on it.",
+   "change": "Add at the end only (the shader compares the numbers), and add the matching branch in creature.gdshader. Sixteen at most: the code is stored as kind / 16 - two places are left."
   },
   "const COATS": {
    "hash": "81b1c0fc156c",
@@ -61,11 +61,11 @@
    "change": "Things the gait doesn't read go in dress() instead, read with _lk."
   },
   "func _lk": {
-   "hash": "8f4ad2316076",
-   "role": "A property of a prepared species (its default when none is set - the game's species).",
-   "how": "Reads k[\"look\"].",
-   "why": "The game's species have no look: every property is its default and nothing changes.",
-   "change": "Keep each default equal to the one in PROPS/PARTS."
+   "hash": "b14b2afda64e",
+   "role": "A look value of a prepared species: what Morpheas set, else the species' own (its \"own\" extras from CosmosFauna), else the default.",
+   "how": "Reads k[\"look\"] if it has the key, then k[\"own\"], then returns `def`.",
+   "why": "Lets a species in the table set any of the kit's part properties (a hump, a brow, spines) the same way Morpheas does, while Morpheas still wins over both. Species with neither get the defaults and build as before.",
+   "change": "Keep each default equal to the one in PROPS/PARTS. A key in \"own\" uses the same names as the kit's properties."
   },
   "func plan_of": {
    "hash": "420d203e6fc7",
@@ -75,18 +75,18 @@
    "change": "A new plan: a torso profile in CreatureMesh.TORSO and its defaults in the PLAN_* tables."
   },
   "func material": {
-   "hash": "f8de583ccfd7",
-   "role": "Makes a species' coat: its colours (two, an accent, its bare skin), markings, coat style, glow, eyes (iris, pupil shape, glow), moss, ornaments and eye-spots, and its sizes for the shader.",
-   "how": "A new ShaderMaterial on the creature shader. Lit eyes (a glowing species') keep their colour; others get an iris by plan. `orn`, `unit`, `tall` tell the shader where the flanks are, how big a metre is and how tall it stands (markings, dust on its legs, a darker back); `slither` is a serpent's sideways wave.",
-   "why": "The coat carries the species' identity; one shader for all keeps compiles to one (warmed at the title by CosmosWarm).",
+   "hash": "bfe1ced37812",
+   "role": "Makes a species' coat: its colours (two, an accent, its bare skin, its horns), markings and their sizes, coat style, glow, eyes (iris, pupil shape, glow), moss, ornaments and eye-spots, wetness, molten cracks, and its sizes for the shader.",
+   "how": "A new ShaderMaterial on the creature shader. Lit eyes (a glowing species') keep their colour; others get an iris by plan (or the colour Morpheas turned them to). `orn`, `unit`, `tall` tell the shader where the flanks are, how big a metre is and how tall it stands; `slither` is a serpent's sideways wave. Dust, wet and molten are 0 unless the species asks.",
+   "why": "The coat carries the species' identity; one shader for all keeps compiles to one (warmed at the title by CosmosWarm). A coat is clean by default - dust on the legs only for a species that sets \"dusty\".",
    "change": "A new coat feature: add the uniform to creature.gdshader and set it here from a species key with a default, so old species stay as they are."
   },
   "func dress": {
-   "hash": "b089a031c3c5",
-   "role": "A species' parts into its body node: torso, crest, legs on hip and knee pivots, neck, skull and muzzle (a nose, a beak), eyes, ears, tufts, feelers, antlers, shell, cap, wings, tentacles, horns, tail and the species' extras. Returns the pivots the gait turns. Each part keeps its id (body, neck, head, horns#L, legs#FL, head#eyeL, body#shell...), and in Morpheas its joints (the body's meta asset_joints).",
-   "how": "Every piece goes through `_part` into a Kit. Then: not the game - meshed at once, a mesh a part (`_bake` by part) and hung; the game - the species looked up in `_bakes`: `ready`, its meshes hung; else a worker joins its pieces (`_bake_task`, started for the first of its species) and the result carries \"kit\" and \"groups\" for CosmosCreature to `attach` when `ready`. A serpent's torso is made at its true size (its key carries the size) because squashing a curved skin would flatten it. An insect's leg is one piece on its hip (its knee stiff); a walker's shin hangs on a knee pivot.",
-   "why": "CosmosCreature animates the pivots it returns, so everything hangs from the same nodes and moves with the gait; a mesh a pivot keeps an animal to about ten draws, and making it once a species keeps a herd cheap and the frame free.",
-   "change": "Keep the order pivots are first used the same for every animal of a species. Don't set what the gait sets each frame (legs' and knees' rotation.x, the head's position.z and rotation.x, the tail's rotation.y, the wings' rotation and scale.x)."
+   "hash": "9b2236c3054d",
+   "role": "A species' parts into its body node: torso, crest, legs on hip and knee pivots (fanned or bunched where the species says), neck, skull and muzzle (a nose, a beak), eyes (on stalks, or extra rows of them), ears, tufts, feelers and jaws, antlers (bone or crystal), shell and a beetle's shield, cap, wings, tentacles or ribbons and a jelly's frill, horns, tail and its sting, and the species' extras. Returns the pivots the gait turns. Each part keeps its id (body, neck, head, horns#L, legs#FL, head#eyeL, body#shell...), and in Morpheas its joints (the body's meta asset_joints).",
+   "how": "Every piece goes through `_part` into a Kit. A species can override the torso table (\"torso\"), where its legs sit (\"leg_span\"), fan them (\"leg_fan\" - each hip pivot under a turned holder, so the gait still swings it), move and reshape the head (\"head_y\", \"head_z\", \"head_shape\" scales skull, snout and eye spots). Then: not the game - meshed at once, a mesh a part and hung; the game - the species looked up in `_bakes`: `ready`, its meshes hung; else a worker joins its pieces (`_bake_task`) and the result carries \"kit\" and \"groups\" for CosmosCreature to `attach`. A serpent's torso is made at its true size. An insect's leg is one piece on its hip (its knee stiff); a walker's shin hangs on a knee pivot.",
+   "why": "CosmosCreature animates the pivots it returns, so everything hangs from the same nodes and moves with the gait; a mesh a pivot keeps an animal to about ten draws, and making it once a species keeps a herd cheap and the frame free. Every new key defaults to the old shape, so earlier species are unchanged.",
+   "change": "Keep the order pivots are first used the same for every animal of a species. Don't set what the gait sets each frame (legs' and knees' rotation.x, the head's position.z and rotation.x, the tail's rotation.y, the wings' rotation and scale.x) - that is why a fanned leg's turn sits on its holder. Tentacle lengths vary by a golden-ratio step, not randomly: the herd shares one mesh."
   },
   "func attach": {
    "hash": "23d92089c7f1",
@@ -173,8 +173,8 @@
    "change": "Tag new pieces \"body\" (or body#<name> to make them parts of their own)."
   },
   "func _neck": {
-   "hash": "1c2363078e8c",
-   "role": "The neck: a skin from the shoulders, where it's broad, to the head - shaped by its own properties (thickness, flatness, angle, roll, lift, sides, rings, segments) - and its folds, dewlap, mane, bulge, collar and spines; its joint at its root. Its spines are each their own part (neck#spine<n>), its mane one.",
+   "hash": "85f74ba9a2e9",
+   "role": "The neck: a skin from the shoulders, where it's broad, to the head - shaped by its own properties (thickness, flatness, angle, roll, lift, sides, rings, segments) and the species' \"neck_fat\" - and its folds, dewlap, mane, bulge, collar and spines; its joint at its root. Its spines are each their own part (neck#spine<n>), its mane one.",
    "how": "One `neck:` shape between the shoulder point and the back of the skull, aimed with `_aim`; extras along the same axis.",
    "why": "The neck's length is the species' own (prepared), so the head is carried with it; a neck that flares into the chest hides the join.",
    "change": "Its angle doesn't move the head: lean the head with the neck's length, not here."
@@ -208,11 +208,11 @@
    "change": "The foot sits at the leg's end: -leg length - 0.35 of the body's height."
   },
   "func _species_extras": {
-   "hash": "06198d673953",
-   "role": "What a species alone has (CosmosFauna's extras): quills along its back, a mane of tufts down its neck, mushrooms growing on it (lit when \"shroom_glow\"), a pack with two baskets.",
-   "how": "Blades leaning back for quills and mane (each its own part: body#quill3, neck#mane2), `shroom:` shapes scattered by fixed sines over the back and tilted outward, a shell shape and two limbs for the pack. `top` is the back's height - lower on a body that lies on the ground, higher under a shell.",
-   "why": "These are what make the sheet's animals themselves - the boar's ridge, the ram's mushrooms, the pack beast's load - without a model each.",
-   "change": "No random numbers here: an animal must come out the same every time (the herd shares one mesh). Counts cost triangles - a blade about 40, a mushroom about 70."
+   "hash": "5e7b8efa1cda",
+   "role": "What a species alone has (CosmosFauna's extras): crystals or vents standing on its back, a leaf or folded wings over it, a mantis's folded arms, a crab's claws, small legs along a long body, a ring of teeth round its mouth, a sac under its chin, a lit tail end, two tail filaments, quills along its back, a mane of tufts down its neck, mushrooms growing on it (lit when \"shroom_glow\"), a pack with two baskets.",
+   "how": "Each is a few CreatureMesh shapes placed by fixed formulas: shards and vents scattered with sines over the back's dome and leaning out; arms and claws as limbs, balls and cones aimed with `_aim`; leglets reaching from the flank to `floor_y` (the ground below the body); teeth in a ring; quills and mane blades leaning back (each its own part: body#quill3, neck#mane2). `top` is the back's height - lower on a body that lies on the ground, higher under a shell. `mask` and `tone` mark hard tips and darker pieces for the shader.",
+   "why": "These are what make the sheet's animals themselves - the boar's ridge, the mantis's arms, the crab's claws, the ice beast's crystals - without a model each.",
+   "change": "No random numbers here: an animal must come out the same every time (the herd shares one mesh). Counts cost triangles - a blade about 40, a mushroom about 70. A new extra: read its key with a 0 default so other species stay as they are."
   },
   "func _part": {
    "hash": "a621a6c26c11",

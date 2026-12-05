@@ -60,7 +60,7 @@ func _ready() -> void:
 	_plot.size_flags_horizontal = SIZE_EXPAND_FILL
 	_way = EditorIcons.dress(UI.button("", func(): add_to_route(selected), 15), "add", EditorIcons.tip("Add waypoint", "Shift + click",
 		"Adds this system to the end of your route: the route goes on from where it ends now - round several systems in one trip."))
-	_look = EditorIcons.dress(UI.button("", func(): _view.look_at_system(selected), 15), "eye", EditorIcons.tip("Look at it", "double click", "Flies the view to it."))
+	_look = EditorIcons.dress(UI.button("", func(): _view.look_at_system(selected), 15), "visible", EditorIcons.tip("Look at it", "double click", "Flies the view to it."))
 	var fit := EditorIcons.dress(UI.button("", func(): _view.fit(), 15), "fit_all", EditorIcons.tip("Whole galaxy", "Home  ·  middle click", "Turns and zooms the map to show every system you know."))
 	for b in [_plot, _way, _look, fit]:
 		b.focus_mode = FOCUS_NONE

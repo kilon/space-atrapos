@@ -11,11 +11,11 @@
    "change": "`world` is how the page finds the 3D game; `data` and `ship` are passed to every map page and unused here. `_list_sig` avoids rewriting the list's text when nothing changed - keep it if you change the list."
   },
   "func _ready": {
-   "hash": "dd008a5c1a13",
-   "role": "Builds the page: the title bar with the legend and buttons (TRADE, fit, find ship), the 3D view, the SELECTED panel with its buttons, and the KNOWN list.",
-   "how": "Plain containers from the UI helpers; buttons dressed with EditorIcons and tips; the view's `selected` signal and the list's links call back to update the panel.",
+   "hash": "b6fa8263f631",
+   "role": "Builds the page: the title bar with the legend and buttons (TRADE, whole system, find your ship), the 3D view, the SELECTED panel with its buttons (set course, look at it, planet map, clear course), and the KNOWN list.",
+   "how": "Plain containers from the UI helpers; buttons dressed with EditorIcons and tips naming their keys; the view's `selected` signal and the list's links (select, then fly to it) call back to update the panel.",
    "why": "Everything the map needs is made once here; the view does its own drawing after.",
-   "change": "Text sizes stay at 14 px or more (NeonTheme rules). New buttons should set `focus_mode = FOCUS_NONE`, or keyboard input meant for the map goes to them."
+   "change": "Text sizes stay at 14 px or more (NeonTheme rules). New buttons should set `focus_mode = FOCUS_NONE`, or keyboard input meant for the map goes to them; their enabled state is set in `_update_info`."
   },
   "func _legend": {
    "hash": "f65e3ee44df2",
@@ -340,11 +340,11 @@
    "change": "Multi-select would use the ignored `_add`."
   },
   "SolarView.func draw_overlay": {
-   "hash": "13a41da03281",
-   "role": "Draws the 2D layer over the 3D picture: glyphs and names, ship arrows, your marker, course and selection brackets, trade runs and the scale line.",
-   "how": "Sorts visible objects by `_rank` so the selection, target and you claim label space first; `tag` skips labels that would overlap.",
+   "hash": "7b099fe56ee1",
+   "role": "Draws the 2D layer over the 3D picture: glyphs and names (star, planets and moons, stations, gates, asteroid fields, lairs, survey markers), ship and monster arrows, your marker, course and selection brackets, trade runs and the scale line.",
+   "how": "Sorts visible objects by `_rank` so the selection, target and you claim label space first; `tag` skips labels that would overlap. Moons are named only when selected, hovered or close; a gate on your route is named in orange; the scale line gives the grid's ring size and how wide the view is.",
    "why": "Script drawing is the costly part, so Map3DView calls it only when the view moves or a few times a second.",
-   "change": "A new kind needs a `match` case. Fonts come from Settings and never go below `Settings.MIN_FONT`."
+   "change": "A new kind needs a `match` case (and a glyph in MapIcons). Fonts come from Settings and never go below `Settings.MIN_FONT`."
   },
   "SolarView.func _rank": {
    "hash": "73ae35a765b2",

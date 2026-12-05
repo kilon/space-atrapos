@@ -5,6 +5,11 @@
 // tips), an eel or sea serpent (a wave down its length), a bloom of
 // jellyfish (their bells pulsing, tentacles trailing; they glow). Vertex
 // colours; the script moves only each group's node.
+// Physically based: what each part is made of (UV2.y - UnderwaterLook's Kit.made: 0 skin, 1 a fin's membrane -
+// rays, the light through it - 2 an eye: an iris, a pupil, a wet glint - 3 and over patterned skin, a ray's pale
+// spots, an eel's flecks, as thick as it's over 3) - a fish's rows of scales and silver flanks, a ray's fine
+// shagreen, an eel's slime; a jellyfish's bell a glass of its own light: its rim, the canals out from its crown,
+// the four rings at its heart, beads of light running down its tentacles. Detail fades with distance.
 shader_type spatial;
 render_mode cull_disabled;
 
@@ -16,6 +21,10 @@ uniform float glow = 0.0;
 uniform vec3 fill = vec3(0.0);   // the water's own light, all round
 
 varying float v_part;
+varying float v_made;
+varying vec3 v_pos;              // (where it is in the animal, at rest: its own unit)
+varying vec3 v_n;
+varying float v_pulse;
 
 vec3 yaw(vec3 v, float a) {
 	float c = cos(a);
@@ -23,8 +32,52 @@ vec3 yaw(vec3 v, float a) {
 	return vec3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
 }
 
+// (whole numbers hashed as integers: the same at a cell's corner whichever cell asks - a sine's hash isn't, this
+// far from the origin, and its cells show)
+float hash(vec3 p) {
+	uvec3 q = uvec3(ivec3(floor(p + 0.5)) + ivec3(32768)) * uvec3(1597334673u, 3812015801u, 2798796415u);
+	uint n = (q.x ^ q.y ^ q.z) * 1597334673u;
+	n ^= n >> 15u;
+	n *= 2246822519u;
+	n ^= n >> 13u;
+	return float(n >> 8u) * (1.0 / 16777216.0);
+}
+
+float vnoise(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y);
+	float b = mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y);
+	return mix(a, b, f.z);
+}
+
+// Rows of round-ended scales lapping down the flow (+y): 1 at each one's middle, 0 at its edge.
+float scales(vec2 p) {
+	vec2 a = vec2(fract(p.x) - 0.5, fract(p.y) - 0.5);
+	vec2 b = vec2(fract(p.x + 0.5) - 0.5, fract(p.y + 0.5) - 0.5);
+	float ha = (1.0 - length(a) / 0.66) * (0.7 + 0.6 * (a.y + 0.5));
+	float hb = (1.0 - length(b) / 0.66) * (0.7 + 0.6 * (b.y + 0.5));
+	return clamp(max(ha, hb), 0.0, 1.0);
+}
+
+// The normal `nrm` tilted by the relief `h` (`amt` metres high) - from how h changes across the screen.
+vec3 relief(vec3 nrm, vec3 pos, float h, float amt) {
+	vec3 dpx = dFdx(pos);
+	vec3 dpy = dFdy(pos);
+	vec3 r1 = cross(dpy, nrm);
+	vec3 r2 = cross(nrm, dpx);
+	float det = dot(dpx, r1);
+	vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2) * amt;
+	return normalize(abs(det) * nrm - g);
+}
+
 void vertex() {
 	v_part = UV.x;
+	v_made = UV2.y;
+	v_pos = VERTEX;
+	v_n = NORMAL;
+	v_pulse = 0.0;
 	float t = TIME * pace;
 	if (kind == 0) {
 		vec4 cd = INSTANCE_CUSTOM;
@@ -54,6 +107,7 @@ void vertex() {
 		float ph = cd.a * 6.2831;
 		vec3 v = VERTEX;
 		float pulse = sin(t * 1.9 + ph);
+		v_pulse = pulse;
 		if (UV.x < 0.5) {
 			// (the bell: its rim squeezes in, then opens)
 			float rim = smoothstep(0.35, 0.0, v.y + 0.05);
@@ -71,20 +125,124 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = COLOR.rgb;
+	vec3 n = normalize(v_n);
+	vec3 base = COLOR.rgb;
+	float px = length(fwidth(v_pos));      // (the animal's own units a pixel)
+	float ndv = clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0);
+	float rough = 0.5;
+	float metal = 0.0;
+	float spec = 0.6;
+	float h = 0.0;
+	float amt = 0.0;
+	vec3 emit = vec3(0.0);
+	vec3 back = vec3(0.0);
 	if (kind == 3) {
-		float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-		ALBEDO = COLOR.rgb * 0.35;
-		EMISSION = COLOR.rgb * glow * (0.35 + 1.3 * rim * rim) * (v_part > 0.5 ? 0.7 : 1.0);
-		ROUGHNESS = 0.2;
-		SPECULAR = 0.8;
+		// A jellyfish: a glass bell lit from inside - its rim, the canals out from its crown, the four rings at
+		// its heart; its tentacles beaded with light running down them.
+		float rim = 1.0 - ndv;
+		float lit = 0.1 + 1.25 * rim * rim;
+		if (v_part < 0.5) {
+			float ang = atan(v_pos.z, v_pos.x);
+			float rad = length(v_pos.xz);
+			float canal = smoothstep(0.8, 1.0, abs(cos(ang * 8.0))) * smoothstep(0.2, 0.55, rad);
+			float ring = length(abs(v_pos.xz) - vec2(0.22)) - 0.12;
+			float heart = smoothstep(0.045, 0.0, abs(ring));
+			float edge = smoothstep(0.82, 1.0, rad);
+			lit = (lit + 0.45 * canal + 1.5 * heart + 0.5 * edge) * (0.85 + 0.25 * v_pulse);
+		} else {
+			float hang = max(-v_pos.y, 0.0);
+			float bead = smoothstep(0.6, 1.0, sin(hang * 14.0 - TIME * 2.2));
+			lit = (0.35 + 0.8 * rim * rim + 0.9 * bead) * (1.0 - 0.22 * hang);
+		}
+		base = COLOR.rgb * 0.22;
+		emit = COLOR.rgb * glow * max(lit, 0.0);
+		back = COLOR.rgb * 0.6;
+		rough = 0.14;
+		spec = 0.8;
+	} else if (v_made > 1.5 && v_made < 2.5) {
+		// An eye, looking out to its side (a ray's: up and out): the iris in its colour, a round pupil, wet.
+		vec3 dir = normalize(vec3(sign(v_pos.x) * (kind == 1 ? 0.5 : 1.0), kind == 1 ? 0.8 : 0.14, -0.22));
+		float f = dot(n, dir);
+		float iris = smoothstep(0.2, 0.36, f);
+		float pupil = smoothstep(0.74, 0.84, f);
+		float fibre = vnoise(n * 9.0);
+		base = mix(COLOR.rgb * 0.12, COLOR.rgb * (0.75 + 0.5 * fibre) * mix(0.6, 1.15, smoothstep(0.3, 0.6, f)), iris);   // (darker round its edge)
+		base = mix(base, vec3(0.012), pupil);
+		rough = mix(0.4, 0.05, iris);
+		metal = 0.35 * iris * (1.0 - pupil) * float(kind == 0);    // (a fish's: a silvered ring)
+		spec = 1.0;
+	} else if (v_made > 0.5 && v_made < 1.5) {
+		// A fin: rays fanned back through a thin membrane - the light comes through it.
+		float c = abs(v_pos.y) * 0.8 - v_pos.z * 0.6 + abs(v_pos.x) * 0.5;
+		float r = abs(fract(c * 70.0) - 0.5) * 2.0;
+		float f_ray = 1.0 - smoothstep(0.003, 0.011, px);
+		float ray = (1.0 - smoothstep(0.1, 0.5, r)) * f_ray;
+		base = mix(base * 1.1, base * 0.84, ray);
+		back = base * (0.9 - 0.5 * ray);
+		h = ray;
+		amt = 0.0012 * size;
+		rough = 0.38;
+		spec = 0.55;
+	} else if (kind == 0) {
+		// A fish: rows of scales down its flanks, each its own glint - silver where its sides catch the light; a
+		// gill's edge behind its head.
+		float body = step(0.5, v_part);
+		vec2 st = vec2(v_pos.y * 62.0, v_pos.z * 62.0);
+		float f_sc = (1.0 - smoothstep(0.004, 0.02, px)) * body;
+		float sc = scales(st);
+		float id = hash(vec3(floor(st * 0.5), 1.0));
+		float flank = smoothstep(0.85, 0.25, abs(n.y)) * body;
+		float gill = smoothstep(0.014, 0.0, abs(v_pos.z + 0.3 - v_pos.y * v_pos.y * 9.0)) * smoothstep(0.075, 0.03, abs(v_pos.y)) * body;
+		base *= mix(1.0, (0.86 + 0.2 * sc) * (0.94 + 0.12 * id), f_sc);
+		base *= 1.0 - 0.3 * gill;
+		h = sc * f_sc;
+		amt = 0.0016 * size;
+		rough = mix(0.4, 0.24 + 0.12 * id, flank) + 0.12 * (1.0 - sc) * f_sc;
+		metal = 0.38 * flank;
+		spec = 0.7;
+	} else if (kind == 1) {
+		// A ray: fine shagreen, pale spots on its back (the spotted ones), its wings' edges thin.
+		float topside = smoothstep(0.0, 0.3, n.y);
+		float f_sp = 1.0 - smoothstep(0.01, 0.05, px);
+		float grain = vnoise(v_pos * 120.0);
+		float f_gr = 1.0 - smoothstep(0.002, 0.01, px);
+		if (v_made > 2.5) {
+			float sp = vnoise(vec3(v_pos.xz * 8.5, 0.5));
+			float spot = smoothstep(0.64, 0.7, sp) * topside * f_sp;
+			float halo = (smoothstep(0.58, 0.64, sp) - smoothstep(0.64, 0.7, sp)) * topside * f_sp;
+			base = mix(base, base * 1.7 + 0.06, spot);
+			base *= 1.0 - 0.2 * halo;
+		}
+		base *= 0.94 + 0.12 * vnoise(v_pos * 4.0);
+		back = base * 0.35 * smoothstep(0.45, 1.0, abs(v_pos.x));
+		h = grain * f_gr;
+		amt = 0.0015;
+		rough = mix(0.4, 0.52, topside);
+		spec = 0.55;
 	} else {
-		ROUGHNESS = kind == 0 ? 0.32 : 0.5;
-		METALLIC = kind == 0 ? 0.25 * v_part : 0.0;   // (a fish's silver flanks)
-		SPECULAR = 0.6;
+		// An eel: slick with slime, pale flecks over its back and flanks (the flecked ones).
+		float topside = smoothstep(-0.5, 0.3, n.y);
+		float f_sp = 1.0 - smoothstep(0.003, 0.012, px);
+		if (v_made > 2.5) {
+			float dens = clamp((v_made - 3.0) * 2.0, 0.0, 1.0);
+			float sp = vnoise(v_pos * vec3(75.0, 75.0, 34.0));
+			float fleck = smoothstep(0.72 - 0.16 * dens, 0.78 - 0.16 * dens, sp) * topside * f_sp;
+			base = mix(base, base * 1.55 + vec3(0.05, 0.05, 0.02), fleck);
+		}
+		base *= 0.92 + 0.16 * vnoise(v_pos * vec3(18.0, 18.0, 7.0));
+		rough = 0.2;
+		spec = 0.85;
 	}
+	if (amt > 0.0) {
+		NORMAL = relief(NORMAL, VERTEX, h, amt);
+	}
+	ALBEDO = base;
+	ROUGHNESS = rough;
+	METALLIC = metal;
+	SPECULAR = spec;
+	BACKLIGHT = back;
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;   // (fins, tentacles: both sides)
 	}
-	EMISSION += ALBEDO * fill;
+	EMISSION = emit + ALBEDO * fill;
 }
