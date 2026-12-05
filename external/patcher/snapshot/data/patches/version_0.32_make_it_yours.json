@@ -2560,13 +2560,13 @@
   {
    "patch": "0046",
    "title": "Patch 0046 - Storms, gas giants, seas and caverns",
-   "text": "Worlds grow wilder and busier. Twisters touch down under the strongest storms and pull you in, cyclones spiral round a clear eye, and on airless worlds solar storms burn anyone caught in the open.",
+   "text": "Worlds grow wilder and busier: twisters, cyclones and solar storms; gas giants to dive into, with floating bases and sky whales; town squares, parks and Minoan canals; great caverns and cave systems full of dripstone; harbours with ships you can ride. Characters are clean, the automaton more detailed, every animal and icon remade - and every part of the game runs at 120 FPS or more.",
    "diagram": [
     {
      "t": "box",
      "rect": [
       200,
-      40,
+      30,
       600,
       80
      ],
@@ -2575,81 +2575,132 @@
      "stroke": "gold"
     },
     {
-     "t": "badge",
-     "at": [
-      210,
-      200
+     "t": "box",
+     "rect": [
+      40,
+      140,
+      290,
+      70
      ],
-     "text": "Clean characters, a more detailed ",
-     "color": "cyan",
-     "size": 15,
+     "stroke": "gold",
+     "label": "twisters, cyclones",
+     "size": 18,
+     "delay": 0.2
+    },
+    {
+     "t": "box",
+     "rect": [
+      355,
+      140,
+      290,
+      70
+     ],
+     "stroke": "cyan",
+     "label": "solar storms",
+     "size": 18,
      "delay": 0.3
     },
     {
-     "t": "badge",
-     "at": [
-      500,
-      200
+     "t": "box",
+     "rect": [
+      670,
+      140,
+      290,
+      70
      ],
-     "text": "Animals and monsters made anew",
-     "color": "green",
-     "size": 15,
-     "delay": 0.44999999999999996
+     "stroke": "purple",
+     "label": "gas giants, sky whales",
+     "size": 18,
+     "delay": 0.4
     },
     {
-     "t": "badge",
-     "at": [
-      790,
-      200
+     "t": "box",
+     "rect": [
+      40,
+      230,
+      290,
+      70
      ],
-     "text": "Icons: one family, sharp at 4K",
-     "color": "purple",
-     "size": 15,
+     "stroke": "green",
+     "label": "squares, parks, canals",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      355,
+      230,
+      290,
+      70
+     ],
+     "stroke": "gold",
+     "label": "caverns, dripstone",
+     "size": 18,
      "delay": 0.6
     },
     {
+     "t": "box",
+     "rect": [
+      670,
+      230,
+      290,
+      70
+     ],
+     "stroke": "cyan",
+     "label": "harbours and ships",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      320,
+      290,
+      70
+     ],
+     "stroke": "purple",
+     "label": "clean characters",
+     "size": 18,
+     "delay": 0.8
+    },
+    {
+     "t": "box",
+     "rect": [
+      355,
+      320,
+      290,
+      70
+     ],
+     "stroke": "green",
+     "label": "animals remade",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      320,
+      290,
+      70
+     ],
+     "stroke": "gold",
+     "label": "icons redrawn",
+     "size": 18,
+     "delay": 1.0
+    },
+    {
      "t": "badge",
      "at": [
-      210,
-      290
+      500,
+      470
      ],
-     "text": "Great storms: twisters, cyclones, ",
+     "text": "every place in play at 120 FPS or more",
      "color": "gold",
-     "size": 15,
-     "delay": 0.75
-    },
-    {
-     "t": "badge",
-     "at": [
-      500,
-      290
-     ],
-     "text": "Gas giants: the dive, the pressure",
-     "color": "red",
-     "size": 15,
-     "delay": 0.8999999999999999
-    },
-    {
-     "t": "badge",
-     "at": [
-      790,
-      290
-     ],
-     "text": "Towns: squares, parks and Minoa's ",
-     "color": "blue",
-     "size": 15,
-     "delay": 1.05
-    },
-    {
-     "t": "text",
-     "at": [
-      500,
-      400
-     ],
-     "text": "... and 3 more steps",
-     "size": 15,
-     "color": "dim",
-     "align": "center"
+     "size": 18,
+     "delay": 1.2
     }
    ]
   }
