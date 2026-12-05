@@ -57,6 +57,9 @@ func _ready() -> void:
 	RenderingServer.frame_pre_draw.connect(_pre_draw)
 
 
+var _stop := [false]             # (the cave cells' workers: set as it goes)
+
+
 func _exit_tree() -> void:
 	if RenderingServer.frame_pre_draw.is_connected(_pre_draw):
 		RenderingServer.frame_pre_draw.disconnect(_pre_draw)
@@ -64,9 +67,10 @@ func _exit_tree() -> void:
 		if int(chunks[k]["task"]) != -1:
 			WorkerThreadPool.wait_for_task_completion(chunks[k]["task"])
 			chunks[k]["task"] = -1
+	_stop[0] = true   # (the cave cells not started: nothing; those under way let go - Jobs collects them, no frame waits)
 	for k in cells:
 		if int(cells[k]["task"]) != -1:
-			WorkerThreadPool.wait_for_task_completion(cells[k]["task"])
+			Jobs.adopt(int(cells[k]["task"]))
 			cells[k]["task"] = -1
 
 
@@ -402,7 +406,10 @@ func _caves_process(delta: float) -> void:
 		var pk := shape.digs_near(o + Vector3.ONE * CELL * 0.5, CELL * 0.87 + 1.0)
 		var out := []
 		c["out"] = out
-		c["task"] = WorkerThreadPool.add_task(func(): out.append(cell_mesh(shape, o, pk, how, ext, kind)), false, "cave cell")
+		var stop := _stop
+		c["task"] = WorkerThreadPool.add_task(func():
+			if not stop[0]:   # (let go: one not started yet does nothing)
+				out.append(cell_mesh(shape, o, pk, how, ext, kind)), false, "cave cell")
 		_cbusy += 1
 
 

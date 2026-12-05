@@ -461,7 +461,7 @@ func _build_middle(split: HSplitContainer) -> void:
 	tabs.set_tab_tooltip(4, EditorIcons.tip("Properties", "", "The generated asset's properties - what it's like (a ship's wings, cockpit, frame, emblem...):\neach a slider by category, its default a click away."))
 	# (the tabs as icons: each one's name and what it is in its tooltip)
 	for ti in tabs.get_tab_count():
-		tabs.set_tab_icon(ti, EditorIcons.get_icon(["m_object", "eye", "m_modifiers", "m_materials", "knobs"][ti]))
+		tabs.set_tab_icon(ti, EditorIcons.get_icon(["m_object", "visible", "m_modifiers", "m_materials", "knobs"][ti]))
 		tabs.set_tab_title(ti, "")
 	var assets: Control = MorpheasModel.detach(model.ed._left_panel)
 	assets.size_flags_horizontal = Control.SIZE_EXPAND_FILL

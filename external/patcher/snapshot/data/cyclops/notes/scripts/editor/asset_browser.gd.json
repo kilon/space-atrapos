@@ -25,11 +25,11 @@
    "change": "Column widths are the 320 / 400 minimum sizes. Selecting the first row also fires `item_selected`, so the first category is built twice - harmless but wasteful."
   },
   "func category_icon": {
-   "hash": "4142c8b7fc25",
+   "hash": "68cf8e1fa53d",
    "role": "A category's tree icon and tint.",
-   "how": "Terrain-like names get a tinted icon by keyword; others map from a name table to EditorIcons names, \"zoo\" by default; bosses tinted orange.",
+   "how": "Terrain-like names (forest, ice, volcanic, gas giant) get a tinted icon by keyword; the others map from a name table to EditorIcons names (Skies take the \"visible\" eye), \"zoo\" by default; bosses tinted orange.",
    "why": "Icons make the long tree quicker to scan.",
-   "change": "Add new category names to the table; icon names must exist in EditorIcons."
+   "change": "Add new category names to the table; icon names must exist in EditorIcons (an eye is \"visible\" - \"eye\" is kept for Cyclops's emblem)."
   },
   "func _dot": {
    "hash": "336b2e0d3c05",

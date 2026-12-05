@@ -307,6 +307,7 @@ static func _town(s: GDScript, c: Dictionary) -> Dictionary:
 	b.emp = emp
 	b.props = AssetProps.values(s, c["params"])
 	b.split = true
+	b.places_plan(kind, int(c["seed"]))   # (its squares', parks' and canals' lots and channels - TownPlaces)
 	var lay: Dictionary = s.call("layout", kind)
 	var half: float = lay["half"]
 	b.use("ground")   # (the palace and a city's logistics house too: the town's own, standing on it)
@@ -325,10 +326,13 @@ static func _town(s: GDScript, c: Dictionary) -> Dictionary:
 	b.streets(kind)
 	b.blocks(kind)
 	b.use("ground")
+	b.places(kind)
+	b.use("ground")
 	var port: Vector3 = lay["port"]
 	var sq := half * float(b.pv("square_size", 1.0))
 	var sy := 0.04 + float(b.pv("square_raise", 0.0))
-	b.box(Vector3(-sq, -0.6 * float(b.pv("square_depth", 1.0)), -sq), Vector3(sq, sy, sq), b.paint("square_paint", int(k["PALE"])), false)
+	for q: Rect2 in TownPlaces.cut(Rect2(-sq, -sq, sq * 2.0, sq * 2.0), b.holes):   # (round its canals)
+		b.box(Vector3(q.position.x, -0.6 * float(b.pv("square_depth", 1.0)), q.position.y), Vector3(q.end.x, sy, q.end.y), b.paint("square_paint", int(k["PALE"])), false)
 	var ps := 34.0 * float(b.pv("port_size", 1.0))
 	b.sub("ground", "field", port)   # (the landing field's paving: a part of its own)
 	var py := 0.05 + float(b.pv("port_raise", 0.0))

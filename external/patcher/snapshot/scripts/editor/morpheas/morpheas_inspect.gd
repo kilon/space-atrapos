@@ -454,7 +454,7 @@ func _value_buttons(it: TreeItem, kind: String, name: String, v: Variant, sample
 			it.set_icon(1, v)
 			it.set_icon_max_width(1, 40)
 		if v is Texture:
-			it.add_button(1, EditorIcons.get_icon("eye"), BTN_VIEW, false, EditorIcons.tip("Look at it", "", "The texture in the 2D preview: zoom, tiling, channels."))
+			it.add_button(1, EditorIcons.get_icon("visible"), BTN_VIEW, false, EditorIcons.tip("Look at it", "", "The texture in the 2D preview: zoom, tiling, channels."))
 		it.add_button(1, EditorIcons.get_icon("picker"), BTN_SWAP, false, EditorIcons.tip("Swap the texture", "", "Another of the project's textures, or a procedural one, on the preview's copy."))
 	var home: Array = home_of.call(kind, name, mat) if home_of.is_valid() else [false, "nothing to write into"]
 	it.add_button(1, EditorIcons.get_icon("save"), BTN_SAVE, not bool(home[0]), EditorIcons.tip("Write it back" if home[0] else "Live only", "",

@@ -156,9 +156,9 @@
    "change": "Keys starting with `_` are skipped; keep run-time data named that way."
   },
   "func build_right": {
-   "hash": "8b9ed7fd5a1c",
+   "hash": "54a3d96dec7b",
    "role": "Builds the REFERENCE IMAGES panel: add, remove, show/hide, the list, and the selected image's settings.",
-   "how": "Buttons through the editor's `_btn`, an ItemList, and a grid of a view picker, layer picker, opacity slider and number fields, each calling `set_value`.",
+   "how": "Buttons through the editor's `_btn` (the show/hide one with the \"visible\" eye), an ItemList, and a grid of a view picker, layer picker, opacity slider and number fields (size, offsets, turn, tilt), each calling `set_value` on the picked image.",
    "why": "Every setting saved in `_defaults` has a control here.",
    "change": "A new setting: add its field to the loop (or its own control) and fill it in `_fill_fields`. Text at 14 px, the minimum."
   },

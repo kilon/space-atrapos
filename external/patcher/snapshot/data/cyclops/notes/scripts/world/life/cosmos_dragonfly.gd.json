@@ -93,11 +93,11 @@
    "change": "Pass `facet` for faceted surfaces."
   },
   "Builder.func blob": {
-   "hash": "98050f8113b8",
+   "hash": "ee3424a5a9e9",
    "role": "An ellipsoid round `at`, its poles along `axis`: the heads' and eyes' round pieces (the aeromanta's too).",
-   "how": "Rings from pole to pole, each an ellipse of the radii across the axis; `stretch` scales how far the front half and the back half reach along it.",
-   "why": "One helper for every rounded piece; unstretched, the same points as the game's.",
-   "change": "Pass `stretch` to bulge one half of a piece."
+   "how": "Its reach along the axis is the radii dotted with the axis' absolute value; the two radii across it are the other two components. Rings go from pole to pole, each an ellipse of those radii scaled by sin; `stretch` scales how far the front half (x) and the back half (y) reach. The rings go to `loft`.",
+   "why": "One helper for every rounded piece, on any axis; unstretched, the same points as the game's.",
+   "change": "Pass `stretch` to bulge one half of a piece; `facet` and `sides` set how faceted it looks."
   },
   "Builder.func _head": {
    "hash": "b375b2640489",

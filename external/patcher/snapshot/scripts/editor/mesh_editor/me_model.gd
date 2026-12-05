@@ -145,7 +145,7 @@ func _fill_parts() -> void:
 	_syncing = true
 	_parts.clear()
 	var root := _parts.create_item()
-	var eye := EditorIcons.get_icon("eye")
+	var eye := EditorIcons.get_icon("visible")
 	var eye_off := EditorIcons.get_icon("eye_off")
 	# parts (groups of solids, curve_tools.is_group) as rows with what's in them under them
 	var rows := {}

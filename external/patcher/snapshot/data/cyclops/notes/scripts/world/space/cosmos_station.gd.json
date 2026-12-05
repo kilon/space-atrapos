@@ -106,11 +106,11 @@
    "change": "`_dress` is handed to the bake and cleared; don't use it after `finish`."
   },
   "func _empire": {
-   "hash": "26c544c59b2f",
+   "hash": "d58f25cb61fb",
    "role": "Builds the empire's design and its platforms.",
-   "how": "Makes the look's materials from EmpireKit, starts the hub part, calls the empire's function, then `_ring_platforms` at the radius it returns (from the ring), and sets `reach`.",
-   "why": "One switch from empire to design; unknown empires get `_plain`.",
-   "change": "A new empire: write its function (tagging its pieces with `_part`) and add it to the match."
+   "how": "Makes the look's materials from EmpireKit, starts the hub part, asks `_layout` for the design, then `_ring_platforms` at the radius it returns (from the ring), and sets `reach`.",
+   "why": "Materials, hub and platforms are the same for every station; only the middle differs.",
+   "change": "Lamp colours come from the station's props. A new design goes in `_layout`, not here."
   },
   "func _out": {
    "hash": "3b1878c9781b",
@@ -638,6 +638,13 @@
    "why": "A taller hall goes down, as the lifts' shafts do: the port inside and the station agree.",
    "change": "Keep it in step with HangarLook's hall height.",
    "hash": "34c9770de01e"
+  },
+  "func _layout": {
+   "role": "Builds the station's own middle for its empire and says where its platforms stand.",
+   "how": "Matches the empire to its function (`_athens`, `_sparta`, ...; unknown ones `_plain`), each returning [platform radius, deck height].",
+   "why": "Split out of `_empire` so a subclass can build a different body on the same platforms: CosmosGasBase overrides it with a floating city deck.",
+   "change": "A new empire: write its function (tagging its pieces with `_part`) and add it here. A new kind of station overrides this.",
+   "hash": "03abcaaf7d0a"
   }
  }
 }

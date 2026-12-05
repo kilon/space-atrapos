@@ -29,7 +29,7 @@ static var _dropped: Array = []   # ids let go (drop): collected once done
 static func add(f: Callable, high_priority := false, description := "") -> int:
 	_n += 1
 	if high_priority or not OS.has_feature("web"):
-		_jobs[_n] = {"task": WorkerThreadPool.add_task(f, high_priority, description)}
+		_jobs[_n] = {"task": WorkerThreadPool.add_task(f, high_priority, description), "name": description}
 		return _n
 	_jobs[_n] = {"task": -1, "f": f, "name": description}
 	_queue.append(_n)
@@ -46,6 +46,16 @@ static func _hook() -> void:
 
 ## Let go: its result not wanted - not waited for now (it may still be queued); collected
 ## once done (each frame's _pump). One not started yet (a browser's queue) never runs.
+## A WorkerThreadPool task made elsewhere let go as drop() lets go of a job: collected once done.
+static var _log := OS.has_environment("ATRAPOS_WARM_LOG")   # (a wait over 5 ms printed)
+
+
+static func adopt(task: int) -> void:
+	_n += 1
+	_jobs[_n] = {"task": task}
+	drop(_n)
+
+
 static func drop(id: int) -> void:
 	var j = _jobs.get(id)
 	if j == null:
@@ -95,7 +105,10 @@ static func wait(id: int) -> void:
 	if int(j["task"]) < 0:
 		_queue.erase(id)
 		j["task"] = WorkerThreadPool.add_task(j["f"], true, str(j["name"]))
+	var t0 := Time.get_ticks_usec()
 	WorkerThreadPool.wait_for_task_completion(int(j["task"]))
+	if _log and Time.get_ticks_usec() - t0 > 5000:
+		print("Jobs.wait %s: %.1f ms" % [j.get("name", "?"), (Time.get_ticks_usec() - t0) / 1000.0])
 	_jobs.erase(id)
 	if _running == id:
 		_running = -1

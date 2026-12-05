@@ -163,19 +163,30 @@ def bone(name):
     _bone[0] = name
 
 
-def mesh_object(name, bm, mats, smooth=False, outline=0.007, bevel=0.0, auto=40.0):
+LAYER = [""]       # the layer the parts being made belong to ("": the body itself; "Detail": laid over it)
+
+
+def layer(name=""):
+    """Parts made from now on belong to this layer: merged into parts of their own (merge_parts: "HeadDetail",
+    "ArmDetail.L" ...) - new names beside the body's, which stay as they are (your overrides replace parts by name)."""
+    LAYER[0] = name
+
+
+def mesh_object(name, bm, mats, smooth=False, outline=0.007, bevel=0.0, auto=40.0, recalc=True):
     k = 2
     base = name
     while name in bpy.data.objects:
         name = "%s.%d" % (base, k)
         k += 1
     me = bpy.data.meshes.new(name)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if recalc:
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(me)
     bm.free()
     for p in me.polygons:
         p.use_smooth = smooth
     ob = bpy.data.objects.new(name, me)
+    ob["layer"] = LAYER[0]
     coll().objects.link(ob)
     for m in mats:
         me.materials.append(M[m])
@@ -257,6 +268,7 @@ def loft(name, p1, p2, secs, mat="armor", front=(0, -1, 0), seg=20, n=2.6, outli
     bm = bmesh.new()
     rows = []
     secs = list(secs)
+    given = (p1.copy(), p2.copy(), [tuple(x) for x in secs], Vector(front), n)
     if cap > 0:                           # (a smaller ring before / after: rounded ends)
         s0, s1 = secs[0], secs[-1]
         d = cap * min(s0[1], s0[2]) / L
@@ -277,7 +289,178 @@ def loft(name, p1, p2, secs, mat="armor", front=(0, -1, 0), seg=20, n=2.6, outli
             bm.faces.new((rows[k][i], rows[k][(i + 1) % seg], rows[k + 1][(i + 1) % seg], rows[k + 1][i]))
     bm.faces.new(rows[0][::-1])
     bm.faces.new(rows[-1])
-    return mesh_object(name, bm, [mat], smooth=smooth, outline=outline)
+    ob = mesh_object(name, bm, [mat], smooth=smooth, outline=outline)
+    LOFTS[ob.name] = given
+    return ob
+
+
+# ---------------------------------------------------------------- detail laid on the parts
+# A loft's surface is known (LOFTS: what it was made from), so more can be laid ON it exactly: surf() gives a
+# point of it and its normal, shell() an armour plate hugging it - raised, its edge bevelled, a real gap
+# between it and its neighbours - and the small things: bolt(), vent(), bellows(), piston().
+
+LOFTS = {}          # a loft's object name -> (p1, p2, sections, front, n)
+
+
+def lofted(name, sx=1.0):
+    """The loft called `name` - the left one (sx > 0: made first) or the right one (made second: "name.2")."""
+    return LOFTS[name if sx > 0 else name + ".2"]
+
+
+def surf(lf, t, d):
+    """Where the loft `lf` (LOFTS' entry) has its surface at t (0..1 along its axis) in the direction d (world,
+    out from its axis): (the point, the normal there)."""
+    p1, p2, secs, front, n0 = lf
+    fr = frame(p2 - p1, front)
+    L = (p2 - p1).length
+    dl = fr.inverted() @ Vector(d)
+    th = math.atan2(dl.z, dl.x)
+
+    def at(tt, a):
+        tt = max(secs[0][0], min(secs[-1][0], tt))
+        k = 0
+        while k < len(secs) - 2 and tt > secs[k + 1][0]:
+            k += 1
+        s0, s1 = secs[k], secs[k + 1]
+        f = (tt - s0[0]) / max(s1[0] - s0[0], 1e-9)
+
+        def g(s, i, dflt):
+            return s[i] if len(s) > i and s[i] else dflt
+        ra = s0[1] + (s1[1] - s0[1]) * f
+        rb = s0[2] + (s1[2] - s0[2]) * f
+        nn = g(s0, 3, n0) + (g(s1, 3, n0) - g(s0, 3, n0)) * f
+        dx = g(s0, 4, 0.0) + (g(s1, 4, 0.0) - g(s0, 4, 0.0)) * f
+        dy = g(s0, 5, 0.0) + (g(s1, 5, 0.0) - g(s0, 5, 0.0)) * f
+        c, sn = math.cos(a), math.sin(a)
+        r = (abs(c / ra) ** nn + abs(sn / rb) ** nn) ** (-1.0 / nn)
+        return p1 + fr @ Vector((dx + r * c, tt * L, dy + r * sn))
+    p = at(t, th)
+    e = 1e-3
+    du = at(t, th + e) - at(t, th - e)
+    dv = at(min(t + e, secs[-1][0]), th) - at(max(t - e, secs[0][0]), th)
+    nrm = du.cross(dv)
+    out = fr @ Vector((math.cos(th), 0.0, math.sin(th)))
+    if nrm.length < 1e-12:
+        nrm = out
+    nrm.normalize()
+    if nrm.dot(out) < 0:
+        nrm = -nrm
+    return p, nrm
+
+
+def way(c, sx=1.0):
+    """A direction round the character (degrees): 0 its front, 90 its outer side (sx: +1 left, -1 right), 180 behind."""
+    a = math.radians(c)
+    return Vector((math.sin(a) * sx, -math.cos(a), 0.0))
+
+
+def shell(name, lf, t0, t1, c0, c1, sx=1.0, proud=0.002, thick=0.006, bevel=0.003, mat="armor", nu=6, nv=4, cut=0.0,
+          sink=0.004):
+    """An armour plate laid on the loft `lf`: from t0 to t1 along it, from c0 to c1 round it (way()'s degrees),
+    `proud` of its surface and `thick`; its edge chamfered `bevel` wide (kept sharp where it meets the plate's
+    face: it catches the light), its corners cut (cut: that share of its length and width). No underside: the
+    wall goes down into the part."""
+    us = [i / nu for i in range(nu + 1)]
+    vs = [j / nv for j in range(nv + 1)]
+    if cut > 0:
+        us = [0.0, cut] + [cut + (1 - 2 * cut) * i / (nu - 2) for i in range(1, nu - 2)] + [1 - cut, 1.0]
+        vs = [0.0, cut] + [cut + (1 - 2 * cut) * j / (nv - 2) for j in range(1, nv - 2)] + [1 - cut, 1.0]
+    h = proud + thick
+    bm = bmesh.new()
+    grid, nrm = {}, {}
+    for i, u in enumerate(us):
+        for j, v in enumerate(vs):
+            if cut > 0 and i in (0, nu) and j in (0, nv):
+                continue                              # (its corners cut off)
+            p, n = surf(lf, t0 + (t1 - t0) * v, way(c0 + (c1 - c0) * u, sx))
+            grid[(i, j)] = bm.verts.new(p + n * h)
+            nrm[(i, j)] = n
+    top = []
+    for i in range(nu):
+        for j in range(nv):
+            q = [grid.get(k) for k in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]
+            q = [x for x in q if x is not None]
+            top.append(bm.faces.new(q))
+    # the rim: round the plate's edge - out and down a bevel, then down into the part
+    loop = [(i, 0) for i in range(nu + 1)] + [(nu, j) for j in range(1, nv + 1)] + [(i, nv) for i in range(nu - 1, -1, -1)] \
+        + [(0, j) for j in range(nv - 1, 0, -1)]
+    loop = [k for k in loop if k in grid]
+    mid = sum((grid[k].co for k in loop), Vector()) / len(loop)
+    ring_b, ring_c = [], []
+    m = len(loop)
+    for q, k in enumerate(loop):
+        a, b_ = grid[loop[q - 1]].co, grid[loop[(q + 1) % m]].co
+        n = nrm[k]
+        o = (b_ - a).cross(n)
+        o = (o - n * o.dot(n)).normalized()
+        if o.dot(grid[k].co - mid) < 0:
+            o = -o
+        ring_b.append(bm.verts.new(grid[k].co + o * bevel - n * bevel))
+        ring_c.append(bm.verts.new(grid[k].co + o * bevel - n * (h + sink)))
+    for q in range(m):
+        r = (q + 1) % m
+        f = bm.faces.new((grid[loop[q]], grid[loop[r]], ring_b[r], ring_b[q]))
+        bm.faces.new((ring_b[q], ring_b[r], ring_c[r], ring_c[q]))
+        for e in f.edges:
+            if e.verts[0] in (grid[loop[q]], grid[loop[r]]) and e.verts[1] in (grid[loop[q]], grid[loop[r]]):
+                e.smooth = False
+    inside = mid - nrm[loop[0]] * 0.0   # (a point within the plate: every face turned away from it)
+    c_in = sum((v.co for v in ring_c), Vector()) / m
+    inside = (mid + c_in) * 0.5
+    bm.normal_update()
+    for f in bm.faces:
+        if f.normal.dot(f.calc_center_median() - inside) < 0:
+            f.normal_flip()
+    return mesh_object(name, bm, [mat], smooth=True, outline=0.0, recalc=False)
+
+
+def bolt(name, at, normal, r=0.006, h=0.004, mat="grey", seg=6):
+    """A fastener's head on a surface: at `at`, standing h out along `normal`."""
+    n = Vector(normal).normalized()
+    return tube(name, Vector(at) - n * 0.003, Vector(at) + n * h, r, r * 0.86, mat=mat, seg=seg, outline=0.0, smooth=False)
+
+
+def bolts(name, lf, spots, sx=1.0, r=0.006, h=0.004, mat="grey", lift=0.0):
+    """Fasteners on a loft: at each (t, c) of spots (lift: on a plate that high over it)."""
+    for (t, c) in spots:
+        p, n = surf(lf, t, way(c, sx))
+        bolt(name, p + n * lift, n, r, h, mat)
+
+
+def bellows(name, p1, p2, a, b, ribs=4, depth=0.006, mat="joint", seg=12):
+    """A ribbed rubber gaiter from p1 to p2: an ellipse (a side to side, b front to back) swelling `ribs` times."""
+    secs = []
+    for k in range(2 * ribs + 1):
+        d = depth if k % 2 else 0.0
+        secs.append((k / (2.0 * ribs), a + d, b + d, 2))
+    return loft(name, p1, p2, secs, mat=mat, seg=seg, outline=0.0)
+
+
+def vent(name, at, normal, up, w, h, slats=3, deep=0.004, frame_mat="joint", slat_mat="grey"):
+    """A grille: a dark recess w x h at `at` facing `normal`, slats across it."""
+    n = Vector(normal).normalized()
+    fr = frame(n, up)
+    upv = fr @ Vector((0, 0, 1))
+    hw, hh = w * 0.5, h * 0.5
+    plate(name, [(-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh)], Vector(at), n, up=up, thick=deep, mat=frame_mat, outline=0.0)
+    sh = h / slats
+    for k in range(slats):
+        c = Vector(at) + upv * (-hh + sh * (k + 0.5)) + n * (deep * 0.5)
+        plate(name + "Slat", [(-hw * 0.9, -sh * 0.28), (hw * 0.9, -sh * 0.28), (hw * 0.9, sh * 0.28), (-hw * 0.9, sh * 0.28)], c,
+              (n + upv * 0.5).normalized(), up=up, thick=deep, mat=slat_mat, outline=0.0)
+
+
+def piston(name, a, b, r=0.011, across=(1, 0, 0), body="gun", rod="grey", eye="joint", split=0.55):
+    """An actuator from a to b (both on one bone: it doesn't telescope): its cylinder, a collar, the polished
+    rod, an eye at each end (their pins `across`)."""
+    a, b = Vector(a), Vector(b)
+    m = a + (b - a) * split
+    x = Vector(across).normalized()
+    tube(name, a, m, r, mat=body, seg=10, outline=0.0)
+    tube(name + "Collar", m - (b - a).normalized() * r * 0.6, m + (b - a).normalized() * r * 0.5, r * 1.25, mat=rod, seg=10, outline=0.0)
+    tube(name + "Rod", m, b, r * 0.5, mat=rod, seg=8, outline=0.0)
+    for e in (a, b):
+        tube(name + "Eye", e - x * r * 1.3, e + x * r * 1.3, r * 1.15, mat=eye, seg=8, outline=0.0)
 
 
 def tube(name, p1, p2, r1, r2=None, mat="joint", seg=12, outline=0.006, smooth=True):
@@ -462,6 +645,9 @@ def merge_parts():
         for own in OWN_REGIONS:              # (a part of its own: the holster, on the thigh - not the leg's, which may be overridden)
             if ob.name.startswith(own):
                 reg = own
+        lay = ob.get("layer", "")
+        if lay:                              # (a layer over the body: parts of its own - "HeadDetail", "ArmDetail.L")
+            reg = reg[:-2] + lay + reg[-2:] if reg[-2:] in (".L", ".R") else reg + lay
         pieces.setdefault(reg, []).append(t)
         old = ob.data
         bpy.data.objects.remove(ob, do_unlink=True)
@@ -1516,6 +1702,8 @@ def clear():
             bpy.data.objects.remove(ob, do_unlink=True)
     PARTS.clear()
     DECALS.clear()
+    LOFTS.clear()
+    LAYER[0] = ""
 
 
 def preview(path, poses_dirs, res=420, bg=(0.2, 0.22, 0.3, 1.0), ortho=None, cols=0, crop=0.0):

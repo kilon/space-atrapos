@@ -1,11 +1,12 @@
-// The aeromanta (CosmosAeromanta): a sky manta's skin and its motion.
-// Moving: waves travelling from the body out to the wing tips (`phase` the
-// beat, `wave` how deep: a glide ~0.15, swimming hard 1), the normals bent with
-// them; the whip tail (UV2.x: how far along it) rippling and trailing a turn
-// (`bend`). Its skin: the back dark in c1, mottled, pale shoulder marks in c2;
-// the belly pale (c2) with a few dark spots near the middle and darker margins;
-// five gill slits each side under the head, the wide mouth dark; the eyes dark
-// glass (COLOR.g); the fins (COLOR.b) as the back. A flash when hit.
+// The aeromanta (CosmosAeromanta): a sky manta's skin and its motion, physically based.
+// Moving: waves travelling from the body out to the wing tips (`phase` the beat, `wave` how deep: a glide ~0.15,
+// swimming hard 1), the normals bent with them; the whip tail (UV2.x: how far along it) rippling and trailing a
+// turn (`bend`). Its skin: wet and smooth, set with fine denticles; the back deep in c1, a shade lighter along
+// the spine and darker at the tips, clean pale shoulder marks in c2 (a chevron swept back along the wings); the
+// belly pale (c2), shaded toward the margins - no blotches; the fin's rays showing as faint ribs out along the
+// wings, and the wings thin: the sun comes through them, strongest toward the edges; five gill slits each side
+// under the head, the wide mouth dark; the eyes (COLOR.g) dark glass ringed with a pale iris; the fins (COLOR.b)
+// as the back, pale inside. A flash when hit.
 shader_type spatial;
 render_mode cull_back;
 
@@ -51,44 +52,81 @@ void fragment() {
 	float a = clamp(ax / span, 0.0, 1.0);
 	float z = v_obj.z;
 	float top = smoothstep(-0.25, 0.25, v_on.y);
-	// The back: dark, mottled, the pale shoulder marks (a chevron behind the head).
-	vec3 back = c1.rgb * 0.25 * (0.75 + 0.45 * n2) * (0.85 + 0.3 * n);
-	float zc = -0.32 + ax * 0.55 + (n - 0.5) * 0.08;   // (a chevron: its arms swept back along the wings)
-	float chev = 1.0 - smoothstep(0.03, 0.16 * (1.0 - ax), abs(z - zc));
-	chev *= smoothstep(0.08, 0.2, ax) * (1.0 - smoothstep(0.3, 0.6 + 0.15 * n, ax)) * smoothstep(0.2, 0.5, n2 + 0.2);
-	back = mix(back, c2.rgb * 0.7 * (0.85 + 0.2 * n2), chev * 0.55);
-	back *= mix(1.0, 0.7, smoothstep(0.75, 1.0, a));   // (the tips darker)
-	// The belly: pale, darker toward the margins, a few spots near the middle.
-	vec3 belly = c2.rgb * (0.88 + 0.12 * n);
-	belly = mix(belly, c1.rgb * 0.45, smoothstep(0.55, 1.0, a) * 0.65);
-	float spots = smoothstep(0.66, 0.7, texture(noise_tex, v_obj * 4.0 + 7.3).r) * (1.0 - smoothstep(0.12, 0.3, ax)) * step(-0.3, z);
-	belly = mix(belly, c1.rgb * 0.25, spots * 0.8);
+	float px = length(fwidth(v_obj));
+	float fine = 1.0 - smoothstep(0.002, 0.008, px);
+	float mid = 1.0 - smoothstep(0.008, 0.03, px);
+	float dent = texture(noise_tex, v_obj * 43.0 + 1.7).r;   // (the denticles: a fine tooth to the skin)
+	float tail = step(0.0001, UV2.x);
+	// How thin it is here: the body's dome thick, the wings thin - thinnest at their edges.
+	float chordk = 1.0 - smoothstep(0.0, 0.35, min(UV.y, 1.0 - UV.y) * 2.0) * 0.6;
+	float thin = smoothstep(0.06, 0.6, a) * chordk * (1.0 - tail);
+	// The fin's rays: faint ribs running out along the wings.
+	float ray = sin(UV.y * 6.2832 * 22.0 + n * 1.5);
+	float rays = (ray * 0.5 + 0.5) * smoothstep(0.14, 0.4, a) * (1.0 - tail) * (1.0 - smoothstep(0.005, 0.014, px));
+	// The back: deep, a shade lighter along the spine, the tips darker; the pale shoulder marks - a clean chevron.
+	vec3 back = c1.rgb * 0.3 * (0.88 + 0.24 * n) * mix(1.0, 0.94 + 0.12 * dent, fine);
+	back *= mix(1.18, 1.0, smoothstep(0.0, 0.22, a));
+	float zc = -0.32 + ax * 0.55;   // (its arms swept back along the wings)
+	float chev = 1.0 - smoothstep(0.035, 0.11 * (1.0 - a * 0.6) + 0.02, abs(z - zc + (n - 0.5) * 0.03));
+	chev *= smoothstep(0.07, 0.17, ax) * (1.0 - smoothstep(0.42, 0.66, ax));
+	back = mix(back, c2.rgb * 0.72 * (0.9 + 0.14 * n2), chev * 0.6);
+	back *= mix(1.0, 0.66, smoothstep(0.7, 1.0, a));
+	back *= 1.0 - rays * 0.07;
+	// The belly: pale, shaded toward the margins.
+	vec3 belly = c2.rgb * (0.9 + 0.1 * n) * mix(1.0, 0.96 + 0.08 * dent, fine);
+	belly = mix(belly, mix(c2.rgb, c1.rgb, 0.55) * 0.75, smoothstep(0.5, 1.0, a) * 0.6);
+	belly *= 1.0 - rays * 0.05;
 	// Its gill slits (five each side under the head) and the mouth.
 	float below = 1.0 - top;
 	float slit_band = smoothstep(0.08, 0.1, ax) * (1.0 - smoothstep(0.19, 0.21, ax)) * step(-0.39, z) * step(z, -0.2);
 	float slit = (1.0 - smoothstep(0.003, 0.006, abs(fract((z + 0.39) / 0.038) - 0.5) * 0.038)) * slit_band;
 	float mouth = (1.0 - smoothstep(0.1, 0.12, ax)) * smoothstep(-0.49, -0.53, z) * smoothstep(0.4, -0.2, v_on.y);
-	belly = mix(belly, vec3(0.04, 0.04, 0.05), max(slit * below, mouth));
+	float hole = max(slit * below, mouth);
+	belly = mix(belly, vec3(0.04, 0.035, 0.04), hole);
 	vec3 col = mix(belly, back, top);
-	if (UV2.x > 0.0) {
-		col = c1.rgb * 0.4 * (0.8 + 0.3 * n2);   // (the tail: dark all round)
+	if (tail > 0.5) {
+		col = c1.rgb * 0.36 * (0.85 + 0.25 * n2);   // (the tail: dark all round)
 	}
-	float rough = 0.48 + 0.12 * n2;
-	// The eyes: dark glass.
-	if (COLOR.g > 0.5) {
-		col = vec3(0.02, 0.02, 0.025);
-		rough = 0.08;
-	}
+	float rough = 0.34 + 0.14 * dent * fine + 0.06 * n2;
+	float spec = 0.45;
+	float coat = 0.45 * (1.0 - hole);
+	float h = rays * 0.6 + dent * 0.25 * fine - hole;
+	float amt = 0.004 * mid;
 	// The fins: the back's colour, a paler inside to the cephalic fins.
 	if (COLOR.b > 0.5) {
-		col = mix(c1.rgb * 0.45 * (0.8 + 0.3 * n2), c2.rgb * 0.7, smoothstep(0.3, 0.9, -v_on.y) * 0.7);
+		col = mix(c1.rgb * 0.36 * (0.85 + 0.25 * n2), c2.rgb * 0.72, smoothstep(0.3, 0.9, -v_on.y) * 0.7);
+		thin = 0.5;
+		h = dent * 0.25 * fine;
 	}
-	ALBEDO = col;
-	ROUGHNESS = rough;
-	METALLIC = 0.0;
-	SPECULAR = 0.35;
+	// The eyes: dark glass, a pale iris round the pupil - looking out to the side.
+	if (COLOR.g > 0.5) {
+		float outk = abs(normalize(v_on).x);
+		float iris = smoothstep(0.5, 0.62, outk) * (1.0 - smoothstep(0.78, 0.86, outk));
+		col = mix(vec3(0.015, 0.015, 0.02), mix(c2.rgb, vec3(0.75, 0.62, 0.3), 0.6) * 0.32 * (0.8 + 0.4 * n2), iris);
+		rough = 0.05;
+		spec = 0.8;
+		coat = 1.0;
+		thin = 0.0;
+		amt = 0.0;
+	}
+	if (amt > 0.0) {
+		vec3 dpx = dFdx(VERTEX);
+		vec3 dpy = dFdy(VERTEX);
+		vec3 r1 = cross(dpy, NORMAL);
+		vec3 r2 = cross(NORMAL, dpx);
+		float det = dot(dpx, r1);
+		vec3 gr = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2) * amt;
+		NORMAL = normalize(abs(det) * NORMAL - gr);
+	}
 	// (a wet, living sheen at a slant)
 	float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	ALBEDO += c2.rgb * pow(1.0 - ndv, 4.0) * 0.08;
+	ALBEDO = col + c2.rgb * pow(1.0 - ndv, 4.0) * 0.07;
+	ROUGHNESS = rough;
+	METALLIC = 0.0;
+	SPECULAR = spec;
+	CLEARCOAT = coat;
+	CLEARCOAT_ROUGHNESS = 0.1;
+	// The sun through the wings: seen from under it they glow in its own colours, the rays darker lines.
+	BACKLIGHT = mix(c2.rgb, c1.rgb, 0.62) * thin * (0.6 - 0.2 * rays);
 	EMISSION = vec3(1.0, 0.25, 0.15) * flash;
 }

@@ -6,10 +6,10 @@
  },
  "blocks": {
   "func system_places": {
-   "hash": "da065e5c47e3",
+   "hash": "67d681c23719",
    "role": "Where every moving thing of a system is at a given galaxy time - for the maps, away from the game's nodes.",
-   "how": "Worlds from `planet_places`; stations and asteroid fields from `co_orbit` with the same seeds and clearances the game uses when it lays them out.",
-   "why": "The maps must show exactly what the game shows, even for systems not loaded.",
+   "how": "Worlds from `planet_places`; stations and asteroid fields from `co_orbit` with the same seeds and clearances the game uses when it lays them out. A floating base is put at its gas giant's centre.",
+   "why": "The maps must show exactly what the game shows, even for systems not loaded; at map scale a base inside its giant is simply at it.",
    "change": "Keep the keys and seeds (`hash(stid)`, `i * 31`, the clearances) identical to cw_base.gd's `_orbit_body` calls, or the maps and the game disagree."
   },
   "func _orbit_body": {
@@ -20,10 +20,10 @@
    "change": "Called from cw_base.gd as the system builds; a new kind of orbiting thing needs a key `co_orbit` understands."
   },
   "func _orbit_watch": {
-   "hash": "ab2229a67403",
+   "hash": "4bbf0f050370",
    "role": "Keeps the list of possible riders up to date as nodes come and go in the world.",
-   "how": "Lists the world's current non-body children, then hooks `child_entered_tree` / `child_exiting_tree` to add new ones (to be given a body next step) and forget freed ones.",
-   "why": "No code that spawns a ship or creature has to remember to register it.",
+   "how": "Lists the world's current children that are neither bodies nor floating bases, then hooks `child_entered_tree` / `child_exiting_tree` to add new ones (to be given a body next step) and forget freed ones.",
+   "why": "No code that spawns a ship or creature has to remember to register it. Floating bases are placed in their giant's frame directly, so they must not also ride.",
    "change": "Only direct children of `world` ride; something parented deeper rides with its parent."
   },
   "func _ride_of": {
@@ -34,9 +34,9 @@
    "change": "Reach is a sphere around the body's centre; surface distance uses the radius stored at registration (0 for stations and fields)."
   },
   "func _orbit_tick": {
-   "hash": "bbd053803eff",
+   "hash": "6bfbdc42aa77",
    "role": "Moves the worlds along their orbits and turns them to Galaxy.time, and carries everything riding with them.",
-   "how": "At most `ORBIT_HZ` times a second (or when the day length changes): computes every body's new place, moves and spins worlds, records each body's move and turn, re-checks a few riders' bodies (yours every step), then carries each rider - turned with a world or just shifted. Twice a second it re-aims each world's sunlight.",
+   "how": "At most `ORBIT_HZ` times a second (or when the day length changes): computes every body's new place, moves and spins worlds, records each body's move and turn, puts each floating base back in its giant's frame (`follow`), re-checks a few riders' bodies (yours every step), then carries each rider - turned with a world or just shifted. Twice a second it re-aims each world's sunlight.",
    "why": "Without carrying, you'd be swept off a world's ground by its orbit; stepping keeps the cost low while the same-step move hides it.",
    "change": "Runs every frame from cw_frame.gd. Ship landings in progress (`_land_from` / `_land_to`) must move with their body too - keep that if you add similar in-flight targets."
   },
@@ -76,9 +76,9 @@
    "change": "`gap` is extra metres past the air."
   },
   "func _place_ship": {
-   "hash": "9eeeee1e9918",
+   "hash": "8beae5c3b4f6",
    "role": "Puts your ship where it should be when a system loads.",
-   "how": "A ship left aboard something is handled by `_place_ship_left`; from a save, at its saved map position (cleared of planets), facing the first station; through a gate, 1.4 km inside it facing in; else beside the first station, lit by the star.",
+   "how": "A ship left aboard something is handled by `_place_ship_left`; a save made in a gas giant's air goes back there, as deep (`CosmosGas.place_saved`); from a save, at its saved map position (cleared of planets), facing the first station; through a gate, 1.4 km inside it facing in; else beside the first station, lit by the star.",
    "why": "Arriving somewhere sensible and well-lit - never inside a world or facing nothing.",
    "change": "Saved positions are 2D map units x `PlanetShape.PX_TO_M`; always end with `_shift_origin(true)` so the floating origin follows. The `look` line just repeats `face`."
   },

@@ -1,6 +1,6 @@
 {
  "file": {
-  "role": "Cosmos's sixth file (cw_caves < cw_talk...): the caves and dungeons on rocky worlds - their entrances, waking their dead and chests as you come near, their floors for the walker - plus some on-foot surroundings work the frame calls (hiding the surface in a dungeon, the sun's rays, weather fog, 'am I under ground'). The life tick in cw_life.gd drives it; the shapes themselves come from PlanetShape (caves, dungeons) and CosmosDungeon.",
+  "role": "Cosmos's sixth file (cw_caves < cw_talk...): the caves and dungeons on rocky worlds - their entrances, waking their dead and chests as you come near, their floors for the walker - plus some on-foot surroundings work the frame calls (hiding the surface in a dungeon, the sun's rays, weather fog, the caves' air - hum, drips, echo and haze - and 'am I under ground'). The life tick in cw_life.gd drives it; the shapes themselves come from PlanetShape (caves, dungeons) and CosmosDungeon.",
   "principles": "- Everything wakes by distance and sleeps again: mouths within 600 m, a cave's foes and chest within `CAVE_NEAR`, a dungeon within `DUNGEON_NEAR`, each freed further out (hysteresis, so nothing flickers).\n- Deterministic from the site's seed: the same foes in the same places on every visit; only looted chests are saved (CosmosGame.extra \"looted\").\n- Placed on the planet node (planet-local), so they move with their world under the floating origin.",
   "change": "- Distances: `CAVE_NEAR`, `DUNGEON_NEAR` (cw_base.gd) and the 600 / 900 m here.\n- Foes and loot: `_cave_wake`, `_dungeon_wake`, `_loot`.\n- Functions defined here but called from lower files are declared @abstract at the end of cw_base.gd; keep their signatures in step.\n- Tests: tests/test_cosmos.gd (caves, dungeons, chests); see it with the sandbox's dungeon tools."
  },
@@ -132,11 +132,11 @@
    "change": "Not cave work - it lives here among the frame's surroundings. Called each frame by cw_frame.gd; the effect is CosmosGodRays."
   },
   "func _weather_fog": {
-   "hash": "b60b18797773",
-   "role": "Thickens the fog in rain, snow or ash falling round you.",
-   "how": "Density from precipitation and storm (snow and ash thicker), coloured by the fall and the light; off indoors or sheltered.",
-   "why": "A wall of rain or a whiteout reads as weather, not just particles.",
-   "change": "Called each frame by cw_frame.gd; only touches the environment when something changes (`fog_enabled` checked first)."
+   "hash": "64d2be838b25",
+   "role": "Thickens the fog in rain, snow or ash falling round you - unless you're in a cave, where the cave's own haze takes over.",
+   "how": "First asks `_cave_air`; if it handled the fog, stops. Otherwise density from precipitation and storm (snow and ash thicker), coloured by the fall and the light; off indoors or sheltered.",
+   "why": "A wall of rain or a whiteout reads as weather, not just particles; underground the weather outside mustn't leak in, so the cave wins.",
+   "change": "Called each frame by cw_frame.gd; only toggles `fog_enabled` when it changes. Cave fog is in `_cave_air`."
   },
   "func _under_ground": {
    "hash": "e612078148c6",
@@ -193,6 +193,32 @@
    "how": "Adds its key to the save's looted list, gives 800-2000 (doubled in a dungeon) and flashes it on the HUD.",
    "why": "The save remembers it, so reloading can't farm chests.",
    "change": "The amounts are here; `_life_rng` makes the amount vary."
+  },
+  "var _cave_t": {
+   "hash": "3f9751843a95",
+   "role": "The cave air's state: the quarter-second check timer, whether you're in a cave, the next drip's timer, the looping cave-air sound, the reverb's index on the SFX bus (-1 till first needed) and the cave's kind.",
+   "change": "`_cave_verb` is an index into the SFX bus's effects; anything else adding or removing effects on that bus while you're underground would shift it."
+  },
+  "func _cave_air": {
+   "hash": "b795381e969d",
+   "role": "The cave's air while you walk underground: a looping hum, dripping water, an echo, and a dark haze tinted by the cave's kind. Returns whether it took over the fog.",
+   "how": "Four times a second decides if you're in a cave (on foot, not in a dungeon, `_under_ground`), reads the kind from the planet's voxels (`_kind_at`) and turns the echo on or off. The air sound is made on first need and faded in or out at 20 dB a second, freed once silent. Drips come at random intervals shorter in wetter kinds (CaveLook.KINDS `wet`). The fog is near-black, bluer in ice caves and red in lava ones.",
+   "why": "Sound and haze are most of what makes a cave feel enclosed; checking where you are only a few times a second keeps it cheap.",
+   "change": "Volumes, the drip pacing and the fog colours and density are here. The air sound and drips come from Sfx's \"cave\" set (sounds/cave/)."
+  },
+  "func _cave_echo": {
+   "hash": "3211a25ec2c4",
+   "role": "Turns the cave reverb on the SFX bus on or off.",
+   "how": "On first need adds an AudioEffectReverb to the bus and remembers its index, hooking `_cave_echo_off` to the scene leaving; after that only enables or disables it when the state changes.",
+   "why": "Every game sound - steps, shots, drips - echoes in a cave without each player needing its own bus.",
+   "change": "The reverb's room size, damping and wet level are here. Never added until you first enter a cave."
+  },
+  "func _cave_echo_off": {
+   "hash": "900ccc9807be",
+   "role": "Removes the cave reverb from the SFX bus when the game scene goes.",
+   "how": "Removes the effect at the remembered index if it's still in range, then forgets it.",
+   "why": "The SFX bus is the game's, not this scene's: left in, the title screen and the next game would echo.",
+   "change": "Connected once in `_cave_echo` to `tree_exiting`."
   }
  }
 }

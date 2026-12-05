@@ -11,11 +11,11 @@
    "change": "`selected` and `routes` are read by GalaxyView; keep their names in step. `_plain_box` lists what hides while trading - add new sections there if they should too."
   },
   "func _ready": {
-   "hash": "43f133527074",
-   "role": "Builds the page: the map on the left, and the right column - system details, route buttons, the trade toggle and goods list, trade runs, diplomacy and news.",
-   "how": "Creates the GalaxyView and connects its selection, then the column's widgets with icon buttons and tooltips.",
-   "why": "Made once when the Automaton builds its pages; `refresh` fills it each time it's shown.",
-   "change": "A new button goes in `btns`; keep text sizes at 14 px or more. The goods list's order must match Galaxy.COMMODITIES (its index maps back)."
+   "hash": "d192205a9501",
+   "role": "Builds the page: the map on the left, and the right column - system details, the route buttons (plot, add waypoint, look at it, whole galaxy), the trade toggle and goods list, trade runs, diplomacy and news.",
+   "how": "Creates the GalaxyView and connects its selection, then the column's widgets: icon buttons dressed by EditorIcons with tooltips naming their keys, a goods OptionButton whose index 0 means all goods, the trade box (hidden until trade is on) and the diplomacy/news pieces collected in `_plain_box` so `toggle_trade` can swap them for the trade runs.",
+   "why": "Made once when the Automaton builds its pages; `refresh` fills it each time it's shown. Swapping the lower half keeps the column one screen tall.",
+   "change": "A new button goes in `btns`; keep text sizes at 14 px or more. The goods list's order must match Galaxy.COMMODITIES (its index - 1 maps back)."
   },
   "func _rich": {
    "hash": "2a02c1351d0e",

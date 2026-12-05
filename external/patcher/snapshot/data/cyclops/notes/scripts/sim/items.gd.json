@@ -1,7 +1,7 @@
 {
  "file": {
   "role": "The catalogue of everything you can carry, fit or use - loot, ore, trade goods, kits, ammo, consumables, ship equipment, weapons and ship systems - and the one place to ask any item id for its name, description, value and icon. Inventories, markets, menus and the toolbar read it; for gear, hardpoint weapons, ore fragments, nav reports, skills and tools it delegates to their own classes.",
-  "principles": "- Items are plain dictionaries keyed by a string id; the id is what saves and inventories store.\n- `info`, `display_name`, `draw_icon` and `exists` are dispatchers: each special id family (gear:..., fragments, reports, skills, tools) answers for itself, the catalogue covers the rest.\n- Icons are drawn by code, then baked once into small textures a few at a time, so a page of slots is one draw each.",
+  "principles": "- Items are plain dictionaries keyed by a string id; the id is what saves and inventories store.\n- `info`, `display_name`, `draw_icon` and `exists` are dispatchers: each special id family (gear:..., fragments, reports, skills, tools) answers for itself, the catalogue covers the rest.\n- Icons are drawn by code, then baked once into textures a few at a time - drawn large, brought down and lit on a worker (one light for every icon) - so a page of slots is one draw each.",
   "change": "- A new item: an entry in `BASE_ITEMS` (name, kind, value, desc), and an icon case in `draw_icon` (or it shows blank).\n- Never rename an id: saves and inventories hold it.\n- A new family of generated ids: add its check to `info`, `exists`, `display_name` and `draw_icon` together.\n- Equipment needs matching entries in `WEAPONS` or `SYSTEMS` to do anything; PlayerData reads them."
  },
  "blocks": {
@@ -55,11 +55,6 @@
    "why": "Names appear in logs, markets and menus; one function keeps them consistent.",
    "change": "Same families as `info`; a new one goes in all of them."
   },
-  "const ICON_BAKE": {
-   "hash": "d30c96350105",
-   "role": "The size, in pixels, of each baked icon texture.",
-   "change": "Raising it gives sharper icons on big slots but costs more memory and read-back time per bake; slots scale the texture to fit either way."
-  },
   "var _icon_tex": {
    "hash": "693f3e5397df",
    "role": "The baking state: baked textures by id and dim (null while pending), the queue of icons waiting, and whether a batch is running.",
@@ -87,16 +82,16 @@
    "change": "Callers (item slots, toolbar, ship menu, chest) must handle null and draw `draw_icon` meanwhile."
   },
   "func _bake_icons": {
-   "hash": "9dde0d4508f1",
+   "hash": "3d2501263544",
    "role": "Bakes queued icons into textures, four at a time.",
-   "how": "Makes a 64 px transparent SubViewport per icon, waits two drawn frames, reads the images back, stores them with mipmaps, then redraws every `item_slots` node and bakes the next batch.",
-   "why": "Baking a whole screen at once caused a long frame; small batches keep the frame rate smooth.",
-   "change": "Raise the batch size cautiously (run `fps_test.py`). Slots must join the `item_slots` group to pick up baked icons."
+   "how": "Makes a transparent SubViewport per icon at ICON_UNIT x ICON_SUPER pixels, the IconDraw scaled up to fill it (with oversampling so its letters are drawn at that size, not stretched); waits two drawn frames and reads the images back. Each image is then brought down and lit on a worker (`icon_finish`) whose result comes back through `_icon_done`; then the next batch.",
+   "why": "Baking a whole screen at once caused a long frame; small batches keep the frame rate smooth, and the resize and lighting are pixel loops that belong off the main thread.",
+   "change": "Raise the batch size cautiously (run `fps_test.py`). The worker tasks go in Icons.tasks so they are waited for at exit."
   },
   "func _tool_icon": {
-   "hash": "fe8456ac0a20",
+   "hash": "388dc836191a",
    "role": "Draws the automaton's tools' icons: rifle, mining beam, digger, building trowel, scanner.",
-   "how": "Lines, polygons and arcs in a box scaled to the rect, dimmed by alpha.",
+   "how": "The rifle through `draw_rifle`; the rest from lines, polygons and arcs in a box scaled to the rect, dimmed by alpha.",
    "why": "Tools are not catalogue items but appear in the same slots.",
    "change": "A new tool in Inventory.TOOLS needs a case here. Icons draw in a rect centred on `c` with half-size `s`, using `a` for the dimmed look; keep that convention."
   },
@@ -113,6 +108,39 @@
    "how": "Copies the points and appends the first.",
    "why": "Lets icon outlines be drawn with `draw_polyline` without a gap.",
    "change": "Used by icon cases in `draw_icon`."
+  },
+  "const ICON_UNIT": {
+   "hash": "8ec7efea78b5",
+   "role": "The icon pipeline's sizes and light: the size the drawings are laid out for (64), the baked picture's pixels (128 - twice a slot's points, sharp on a 4K screen), the supersampling factor, and the shared light (how far it looks for an edge, how much an upper edge lifts, a lower edge darkens, and the top-to-foot gradient).",
+   "change": "ICON_UNIT fixes line widths and letter sizes in every drawing - change it and icons get thicker or thinner. ICON_BAKE costs memory per icon; ICON_SUPER costs viewport size per bake (64 x 4 = 256 px). The light values restyle every item and gear icon at once."
+  },
+  "func _icon_done": {
+   "hash": "d3396ab70489",
+   "role": "Takes a finished icon picture back on the main thread: stores its texture and redraws the item slots.",
+   "how": "Makes an ImageTexture from the image under its key, then calls `queue_redraw` on the `item_slots` group.",
+   "why": "Textures are made on the main thread; slots drew the icon live (or nothing) until now and must look again.",
+   "change": "Slots must join the `item_slots` group to pick up baked icons."
+  },
+  "func icon_finish": {
+   "hash": "da797c408942",
+   "role": "Turns a read-back icon into the final picture: RGBA8, ICON_BAKE pixels, lit, with mipmaps.",
+   "how": "Converts the format if needed, resizes bilinearly from the supersampled size, runs `icon_light`, then generates mipmaps.",
+   "why": "Drawing big and bringing down gives smooth edges; mipmaps keep icons clean when shown small (the chest's 32 px rows).",
+   "change": "Pure image work: safe on a worker. Keep it free of scene or texture calls."
+  },
+  "func icon_light": {
+   "hash": "f5036f5bf137",
+   "role": "Lights an icon's picture: every shape's upper edges lighter, its lower edges darker, the whole a little lighter at the top than the foot.",
+   "how": "For each covered pixel, compares its alpha with the pixel ICON_EDGE rows above and below: more covered than above means an upper edge (lifted toward white by ICON_LIFT), more covered than below a lower edge (darkened by ICON_SHADE); plus a sky term from +ICON_SKY at the top to -ICON_SKY at the foot. Works on the raw byte array and returns a new image.",
+   "why": "One light over every item and gear icon makes flat code-drawn shapes look raised and consistent, without each drawing shading itself.",
+   "change": "Expects RGBA8 (4 bytes a pixel). Tune the ICON_* consts rather than the loop."
+  },
+  "func draw_rifle": {
+   "hash": "11b968c455ca",
+   "role": "Draws a rifle: the automaton's rifle tool and the gear weapons' glyph.",
+   "how": "Polygons for the barrel, stock, grip, magazine, body and sight on a unit layout, tilted slightly and scaled by `s` round `c`; the body and barrel in the metal colour, the rest darker; a dot of the hot colour at the muzzle.",
+   "why": "One rifle shape for both tools and gear (Gear.draw_icon calls it), so they read as the same weapon.",
+   "change": "Points are in units of `s` from the centre; keep them within about +-1 so the rifle fits its rect."
   }
  }
 }

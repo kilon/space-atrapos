@@ -1,28 +1,28 @@
 {
  "file": {
-  "role": "The compass bar's little icons (CosmosHud): one white line drawing per kind of mark - stars, worlds, stations, gates, ships, monsters in space; villages, cities, caves, ore, creatures, the package on foot.",
-  "principles": "- Drawn once into one small atlas (a SubViewport updated once); each mark is then a single region draw.\n- White art, tinted at draw time (orange, hostile red, ore gold), so one atlas serves every colour.\n- Unknown kinds fall back to the last icon (a rock).",
-  "change": "- A new kind: append it to `KINDS` (before \"rock\", which must stay last) and add its `match` branch in `paint`.\n- Shapes are in pixels round the cell's centre, about 8 px out; keep them inside the `CELL` square.\n- See it on the HUD's compass in a game."
+  "role": "The compass bar's little icons (CosmosHud): one white mark per kind of thing it shows - in space the star, worlds, moons, gas giants, stations, gates, traders, pirates, monsters, lairs, your ship; on foot villages, cities, caves, dungeons, pirate camps, ore, veins, creatures, the package, harbours.",
+  "principles": "- The drawings are the maps' own (MapIcons.glyph), so a kind looks the same on the compass and the maps.\n- Drawn once into one small atlas (a SubViewport updated once) at PX pixels a point, so the marks stay sharp on a 4K screen; each mark is then a single region draw, CELL points wide.\n- White art, tinted at draw time (orange, hostile red, ore gold), so one atlas serves every colour.\n- Unknown kinds fall back to the last icon (a rock).",
+  "change": "- A new kind: append it to `KINDS` (before \"rock\", which must stay last) and give it a drawing in MapIcons.glyph.\n- See it on the HUD's compass in a game."
  },
  "blocks": {
   "const CELL": {
-   "hash": "61f96694b575",
-   "role": "Atlas layout: the cell size in pixels, the kinds in atlas order, and the columns.",
-   "change": "The atlas order is the index CosmosHud uses; adding a kind is fine, but keep \"rock\" last as `index`'s fallback."
+   "hash": "576d0d552203",
+   "role": "Atlas layout: the cell size in points, the kinds in atlas order, the columns, and PX - the pixels painted per point.",
+   "change": "The atlas order is the index CosmosHud uses; adding a kind is fine, but keep \"rock\" last as `index`'s fallback. Raise PX for sharper marks (the atlas grows with its square)."
   },
   "func make": {
-   "hash": "d7ef9e5a92ed",
+   "hash": "2595f76fba95",
    "role": "Draws the atlas and returns its texture.",
-   "how": "A transparent 2D-only SubViewport sized for all cells, updated once, with a Control whose draw paints every kind in its cell; kept under `parent`.",
-   "why": "One texture and one region per mark costs far less than drawing lines for every mark every frame.",
+   "how": "A transparent 2D-only SubViewport sized for all cells times PX, updated once, with a Control whose draw scales by PX and paints every kind at its cell's centre; kept under `parent`.",
+   "why": "One texture and one region per mark costs far less than drawing lines for every mark every frame; painting at twice the size keeps them crisp when the HUD scales up.",
    "change": "The viewport must stay in the tree (under `parent`) or the texture goes blank."
   },
   "func cell": {
-   "hash": "2ccf7c7ad83f",
-   "role": "Where kind number `i` sits in the atlas.",
-   "how": "Row and column from `COLS` times `CELL`.",
+   "hash": "c0efb3c181c6",
+   "role": "Where kind number `i` sits in the atlas, in the atlas's pixels.",
+   "how": "Row and column from `COLS` times `CELL` times `PX`.",
    "why": "Shared by `make` and the HUD so both agree.",
-   "change": "Keep `make` and the HUD using this, not their own maths."
+   "change": "Keep `make` and the HUD using this, not their own maths; the HUD draws the region CELL points wide, not at its pixel size."
   },
   "func index": {
    "hash": "f1c56bbd7f7f",
@@ -32,11 +32,11 @@
    "change": "Keep the fallback icon last in `KINDS`."
   },
   "func paint": {
-   "hash": "e9ba8ddeddb2",
+   "hash": "02ad9178885f",
    "role": "Draws one icon round point `p` on any CanvasItem.",
-   "how": "A `match` on the kind with circles, arcs, polylines and polygons in white, about 8 px from the centre.",
-   "why": "Plain draw calls keep every icon procedural and crisp at its small size.",
-   "change": "Stay within the cell; line widths of 1-2.5 px read best at 20 px."
+   "how": "Hands the kind to MapIcons.glyph at radius 8 in white.",
+   "why": "One drawing per kind, shared with the maps, so the compass and the maps never disagree.",
+   "change": "Change a mark's shape in MapIcons.glyph; it shows on the maps too."
   }
  }
 }

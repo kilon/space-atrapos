@@ -71,14 +71,14 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if _resting:
 		Engine.time_scale = 1.0
-	for k in _mesh_jobs:
-		Jobs.wait(int(_mesh_jobs[k][0]))
+	for k in _mesh_jobs:   # (let go, not waited for: a jump's first frame stopped for the route search - Jobs collects them)
+		Jobs.drop(int(_mesh_jobs[k][0]))
 	_mesh_jobs.clear()
 	for pl in _w:
 		var W: Dictionary = _w[pl]
 		if int(W.get("job", -1)) >= 0:
-			(W["stop"] as Array)[0] = true
-			Jobs.wait(int(W["job"]))
+			(W["stop"] as Array)[0] = true   # (the search gives up at its next step)
+			Jobs.drop(int(W["job"]))
 
 
 # --- A world's sea traffic ------------------------------------------------------------------

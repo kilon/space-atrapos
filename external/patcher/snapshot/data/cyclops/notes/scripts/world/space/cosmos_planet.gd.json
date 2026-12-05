@@ -45,11 +45,11 @@
    "change": "Their flats level the ground and water keeps off them, so they must be set before the first patch or the water task starts."
   },
   "func setup": {
-   "hash": "1dfd7a70c74e",
+   "hash": "04edc38a3181",
    "role": "Makes the planet from its galaxy record: shape, saved digs, its look and every layer around it, and starts the background builds.",
-   "how": "Gas giants get a banded ball, maybe rings, and air, then stop. Rocky worlds get the terrain material, towns and their flats, water and caves tasks, flora designed on a worker, six root patches (built once water is in), sea, clouds, weather and atmosphere.",
-   "why": "The order matters: towns before water and ground (both avoid them), water before the ground (rivers carve it), the saved digs before any patch.",
-   "change": "Called once by Cosmos per world. A new layer goes here as an `_add_*` call; a new worker task needs its wait in `_exit_tree` and its poll in `still_working`."
+   "how": "Gas giants get a banded ball, maybe rings, and air, then stop. Rocky worlds get the terrain material, towns (and any harbours worked out ahead, stored with SeaPorts) and the towns' flats, then the water - from the cache (and the harbours levelled by `_sea_dry`) or a worker task - the caves task once water is ready, flora designed on a worker, six root patches (built once water is in), sea, clouds, weather and atmosphere.",
+   "why": "The order matters: towns before water and ground (both avoid them), water before the harbours (a river through a yard drops it) and before the ground (rivers carve it), the saved digs before any patch.",
+   "change": "Called once by Cosmos per world. A new layer goes here as an `_add_*` call; a new worker task needs its wait in `_exit_tree` and its poll in `still_working`. Anything that levels ground must be in `set_flats` before the first `_start`."
   },
   "var _sites_ahead": {
    "hash": "87e108a75863",
@@ -64,9 +64,9 @@
    "change": "If sites ever depend on anything else, add it here and in the callers."
   },
   "func sites_ahead": {
-   "hash": "1b2fca3b21c1",
-   "role": "Starts working out the town sites of a whole system's worlds on a worker.",
-   "how": "Makes each world's PlanetShape on the main thread, then one Jobs task runs CosmosTown.sites for all of them into a shared dictionary.",
+   "hash": "7adbaefe6251",
+   "role": "Starts working out the town and harbour sites of a whole system's worlds on a worker.",
+   "how": "Makes each world's PlanetShape on the main thread, then one Jobs task runs CosmosTown.sites and SeaPorts.sites (keyed `<key>|sea`) for all of them into a shared dictionary.",
    "why": "Sites look at hundreds of heights - about 45 ms on a rugged world, which was a gate jump's worst frame.",
    "change": "Cosmos._build calls it and polls `Jobs.done`; then `sites_in`. Keep the worker part free of scene nodes."
   },
@@ -186,10 +186,10 @@
    "change": "Add anything else water depends on, or stale rivers will be reused."
   },
   "func _water_in": {
-   "hash": "379a02937332",
+   "hash": "cb7020918ab4",
    "role": "Takes in finished lakes and rivers and lets the ground build.",
-   "how": "When the task is done, stores the water on the shape (only if complete), caches it, then starts the root patches, the caves and the water surfaces.",
-   "why": "Rivers cut the ground, so no patch may build before them or it would be built twice.",
+   "how": "When the task is done, stores the water on the shape (only if complete) and caches it, settles the harbours (`_sea_dry`), then starts the root patches, the caves and the water surfaces.",
+   "why": "Rivers cut the ground and decide the harbours, so no patch may build before them or it would be built twice.",
    "change": "Called from `settled` and `_collect`; it must stay cheap when there's nothing to do."
   },
   "func _caves_start": {
@@ -513,9 +513,9 @@
    "change": "Heights are in PlanetLook.cloud_height."
   },
   "func weather_tick": {
-   "hash": "172030c04984",
-   "role": "Moves the weather: sends its cells to the clouds and ground, and orders the layers for where you are.",
-   "how": "Gets the cells in the planet's frame, sets them on cloud and terrain materials, and sets render priority so the nearest layer draws last.",
+   "hash": "07c2e8d0b958",
+   "role": "Moves the weather: sends its cells to the clouds and ground, updates the great storms, and orders the layers for where you are.",
+   "how": "Gets the cells in the planet's frame, runs `storms_tick`, sets the cells on cloud and terrain materials, and sets render priority so the nearest layer draws last.",
    "why": "Transparent layers drawn in the wrong order look wrong from below.",
    "change": "Called by CosmosWeatherFx; keep it cheap."
   },
@@ -723,6 +723,20 @@
    "role": "How long a frame may spend starting queued rebuilds (microseconds).",
    "change": "Raise it to catch up faster, at the cost of longer frames.",
    "hash": "61c5cf6b4695"
+  },
+  "func _sea_dry": {
+   "role": "Settles a sea world's harbours once its lakes and rivers are known, and levels their yards.",
+   "how": "Takes the harbours for the towns (SeaPorts.of), drops those whose yard a river or lake runs through (SeaPorts.dry), stores the kept ones on the record, and resets the flats as towns plus harbours.",
+   "why": "A harbour can't be judged before the water exists, and its yard must be levelled before any ground patch is built, or the patches would miss it.",
+   "change": "Only for rocky worlds with a water sea. Called from `setup` (cached water) and `_water_in`, both before the root patches start.",
+   "hash": "6a46c9d3ef83"
+  },
+  "func storms_tick": {
+   "role": "Sends the great storms to the cloud layers: the cyclone's spiral and the dark cloud over a twister.",
+   "how": "Asks PlanetWeather for the cyclone uniforms at time `t` and the twister uniforms near the eye's direction, and sets them (plus the twister's angular size) on every cloud material.",
+   "why": "Storms move every frame, while the weather cells change slowly; CosmosStorms calls this each frame for the world you're at, `weather_tick` with the cells.",
+   "change": "Worlds without air or clouds skip it. A new storm uniform needs adding to the cloud shader too. `260.0 / radius` is the twister cloud's radius in metres over the planet's.",
+   "hash": "db43a25b57b0"
   }
  }
 }

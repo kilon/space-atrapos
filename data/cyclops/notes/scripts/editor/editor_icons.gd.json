@@ -10,11 +10,6 @@
    "role": "Icons already made this session, by name, so each texture is created once and shared by every button.",
    "change": "Clear it only if icon recipes change at run time (a live reload); the disk cache under `Icons.CACHE_DIR` is separate."
   },
-  "const W": {
-   "hash": "ad482cfe0afa",
-   "role": "The icon palette: off-white lines, amber main colour (`BLUE` is a historic name), pale gold highlight, a glow, red and green.",
-   "change": "These follow NeonTheme's amber look; change them together with the theme so icons and buttons still match. Changing a value repaints every icon (new cache keys)."
-  },
   "func tip": {
    "hash": "78ae40a554c8",
    "role": "Formats every tooltip the same way: the title, the shortcut in brackets, then the help.",
@@ -65,10 +60,10 @@
    "change": "`a0` / `a1` give partial arcs; keep the point format `_gl` expects."
   },
   "func get_icon": {
-   "hash": "98e4bd8be5a5",
+   "hash": "57d239012492",
    "role": "The texture for an icon name, or null for an unknown one.",
-   "how": "Returns the session cache if present; else asks `layers_of` for the recipe and has `Icons.paint` draw it (which loads it from disk if painted before).",
-   "why": "Every button calls this; caching makes repeated icons free.",
+   "how": "Returns the session cache if present; else asks `layers_of` for the recipe and paints it - `Icons.paint_v1` for Cyclops's emblem (`CYCLOPS_EYE`), `Icons.paint` for everything else (which loads it from disk if painted before).",
+   "why": "Every button calls this; caching makes repeated icons free. Cyclops's eye is kept exactly as it was, so the old painter draws it.",
    "change": "Unknown names return null: `dress` then leaves the button as text, so typos show up as missing icons."
   },
   "const KNIFE_TIP": {
@@ -77,30 +72,30 @@
    "change": "Must match the blade's tip point in `knife_cursor` if you redraw it; callers pass it as the cursor hotspot."
   },
   "func knife_cursor": {
-   "hash": "e27932a394b0",
+   "hash": "7d87c9882c7b",
    "role": "The mouse pointer shown while the mesh / ECurves knife is on.",
-   "how": "Paints a 32 px blade, spine, handle and guard over a dark rim, cached under a special name.",
-   "why": "The dark rim keeps it visible over any surface colour.",
+   "how": "Paints a 32 px blade, spine, handle and guard over a dark rim (INK) at density 1, cached under a special name.",
+   "why": "A pointer is drawn in the screen's own pixels, so it's painted 1:1 rather than at the icons' double density; the dark rim keeps it visible over any surface colour.",
    "change": "Redraw the points freely, but keep `KNIFE_TIP` on the blade's tip."
   },
   "const NAMES": {
-   "hash": "eb1a080190e5",
-   "role": "Every icon name used by the screens, so `warm` can paint them all ahead of time.",
+   "hash": "46e558e895ac",
+   "role": "Every icon name used by the screens, so `warm` can paint them all ahead of time - \"visible\" (the eye for show / look) beside Cyclops's \"eye\".",
    "change": "Add a new icon's name here (mesh icons to `MESH_ICONS`), or it is painted the first time a screen opens - a small hitch."
   },
   "func warm": {
-   "hash": "09da42735c35",
+   "hash": "fd42f24c08e9",
    "role": "Paints every icon not yet on disk, on worker threads, at start-up.",
-   "how": "Called from ProcArt; skips headless runs, then asks `Icons.warm` per name, which starts a task only for missing PNGs.",
-   "why": "Painting one icon in script costs ~10 ms; a screen of them would freeze. Done once, later starts just load PNGs.",
+   "how": "Called from ProcArt; skips headless runs, then asks `Icons.warm` per name (all but Cyclops's eye, which the old painter draws on demand), which starts a task only for missing PNGs.",
+   "why": "Painting one icon in script costs a few ms; a screen of them would freeze. Done once, later starts just load PNGs.",
    "change": "Keep it skipping headless: tests would otherwise leave threads running at exit. Icons.wait_all waits for the tasks."
   },
   "func layers_of": {
-   "hash": "79ebc317ac36",
+   "hash": "e3696abb80f9",
    "role": "The recipe of every icon: its name to a list of drawing layers.",
-   "how": "Sends `m_cv_` names to curve_icons.gd and `m_` names to `_mesh_icon`; the rest is one big match of layer lists built from the shape helpers, on a 20 x 20 grid.",
+   "how": "Sends `m_cv_` names to curve_icons.gd and `m_` names to `_mesh_icon`; the rest is one big match of layer lists built from the shape helpers (`_turn` for the turning arrows, `_bust` for people, `_wrench`, `_almond` for the eyes, `STAR`), on a 20 x 20 grid.",
    "why": "Keeping icons as code makes them easy to restyle, theme and mod, with no art files to keep in step.",
-   "change": "Add a case with its name and draw in 0-20 coordinates; then add the name to `NAMES`. Unknown names return [] (no icon)."
+   "change": "Add a case with its name and draw in 0-20 coordinates; then add the name to `NAMES`. Unknown names return [] (no icon). Changing \"eye\" changes Cyclops's emblem - an eye for show / hide is \"visible\"."
   },
   "func dress": {
    "hash": "f3aa9b11d620",
@@ -237,9 +232,9 @@
    "change": "`scale` lets it shrink inside icons that add a badge."
   },
   "func _mesh_icon": {
-   "hash": "125b950c0913",
-   "role": "The recipes of the mesh / ECurves editor's icons (`m_` names): tools, views, panels, the Boolean operations and the modifier stack.",
-   "how": "One match like `layers_of`, using the cube, arrow, venn and ball helpers; the Union / Difference / Intersect icons are the venn discs combined with Geometry2D.",
+   "hash": "8e0c72337030",
+   "role": "The recipes of the mesh / ECurves editor's icons (`m_` names): tools, views, panels, primitives, the Boolean operations and the modifier stack.",
+   "how": "One match like `layers_of`, using the cube, arrow, venn and ball helpers; the cylinder and cone are drawn with `_ell` ends seen at an angle; the Union / Difference / Intersect icons are the venn discs combined with Geometry2D.",
    "why": "Keeps the modelling icons together and out of the big general match.",
    "change": "Add a case and the name to `MESH_ICONS`. Unknown names return []. The Modifiers panel picks its card icons by these names (MeshMods.type_icon)."
   },
@@ -249,6 +244,58 @@
    "how": "Sets the tip and makes the label take the mouse.",
    "why": "Labels ignore the mouse by default, so their tooltip would never show.",
    "change": "Use it for section headings that explain their section."
+  },
+  "const CYCLOPS_EYE": {
+   "hash": "bb8b333ff983",
+   "role": "The name of Cyclops's emblem icon (\"eye\") - the one icon still painted by the old painter - and the icon palette: off-white lines, amber main colour (`BLUE` is a historic name), pale gold highlight, a glow, red and green.",
+   "change": "Every other eye (show / hide, look at it) is \"visible\"; don't use \"eye\" for those. The colours follow NeonTheme's amber look; change them together with the theme so icons and buttons still match. Changing a value repaints every icon (new cache keys)."
+  },
+  "func _turn": {
+   "hash": "ee2e80ad12a7",
+   "role": "A turning arrow: an arc with a filled arrowhead at its end - reload, undo, redo, restart.",
+   "how": "Strokes the arc from a0 to a1, then works out the direction along the arc at its end (the tangent, signed by which way it turns) and places a triangle there, its tip ahead of the arc's end and its base across it. The head is `flat` so it isn't shaded.",
+   "why": "The four turning icons were each drawn by hand with heads that didn't sit on their arcs; one helper makes them match and point the right way.",
+   "change": "Angles are in radians from +X, y down; a1 < a0 turns the other way. `head` sets the arrowhead's size."
+  },
+  "func _ell": {
+   "hash": "5b81ace774b3",
+   "role": "An ellipse's outline points, or part of it from angle a0 to a1.",
+   "how": "Samples n+1 points of cos/sin scaled by the two radii.",
+   "why": "Rings seen at an angle (a station's ring, a cylinder's or cone's ends) and the busts' shoulders need ellipses, which Icons.arc doesn't make.",
+   "change": "Returns a PackedVector2Array, usable straight as a layer's `pts`."
+  },
+  "func _bez": {
+   "hash": "6e85b42479e6",
+   "role": "A cubic Bezier curve's points, as [x, y] pairs.",
+   "how": "Evaluates the Bernstein form at n+1 even steps between the four control points.",
+   "why": "The animation icon's eased curve between two keys is a smooth S; [x, y] pairs fit straight into `_l` / `_gl`.",
+   "change": "Raise n for a smoother curve on long spans."
+  },
+  "func _wrench": {
+   "hash": "dad1160555c1",
+   "role": "A spanner in a colour: the tool and repair icons.",
+   "how": "A thick line for the handle and an open arc for the jaw at its upper right.",
+   "why": "Both icons are the same shape in different colours.",
+   "change": "Coordinates are on the 20 x 20 grid."
+  },
+  "func _bust": {
+   "hash": "23d5c6907ee4",
+   "role": "A head and shoulders in two colours: the characters and NPC icons.",
+   "how": "The shoulders are the top half of an ellipse at the foot; the head a circle above them.",
+   "why": "One shape for people, coloured per use.",
+   "change": "Coordinates are on the 20 x 20 grid."
+  },
+  "func _almond": {
+   "hash": "8c2e64f86bad",
+   "role": "An eye's outline: two arcs meeting at sharp corners - the eye icons (\"visible\", \"eye_off\").",
+   "how": "Joins a lower lid and an upper lid, each an arc of a 9.36-radius circle offset up or down from the centre, cut where the two circles cross.",
+   "why": "Both eye icons share one almond so shown and hidden read as the same eye.",
+   "change": "The radius, offsets and 0.546 cut angle go together: change one and the lids no longer meet at the corners."
+  },
+  "const STAR": {
+   "hash": "e0e3c742735c",
+   "role": "A five-pointed star's points on the 20 x 20 grid: the rating and star tool icons.",
+   "change": "Both icons change with it."
   }
  }
 }

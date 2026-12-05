@@ -48,9 +48,9 @@
    "change": "It walks the whole tree each call: cache the result in hot loops."
   },
   "func _fill_parts": {
-   "hash": "ca0bb79b76ad",
+   "hash": "8c45e3f268c0",
    "role": "Rebuilds the solids list (outliner).",
-   "how": "Adds rows for groups (CurveTools' groups) nested by parent, then each part under its group, indented by depth, with its modifiers' names and a bound mark, and an eye button; re-selects the current selection.",
+   "how": "Adds rows for groups (CurveTools' groups) nested by parent, then each part under its group, indented by depth, with its modifiers' names and a bound mark, and an eye button (\"visible\" or \"eye_off\"); re-selects the current selection.",
    "why": "The tree is the way to pick hidden or nested parts (operands hidden by a boolean included) and see what's in the model.",
    "change": "Wrapped in `_syncing` so selecting rows doesn't fire selection changes back. Call it after anything that adds, removes, renames or hides parts."
   },

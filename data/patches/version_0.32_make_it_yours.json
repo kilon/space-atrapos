@@ -3,7 +3,7 @@
  "id": "0.32",
  "title": "Make it yours",
  "date": "2026-11-26",
- "summary": "Version 0.32 puts the game's own tools in your hands: everything in it can be changed - while it runs, in Talos, or in mods of your own - and the changes are shared as easily as they are made. It starts with ECurves (patch 0025): every model an ECurve object, fast enough for a whole character. Then quads along the edges (patch 0026): bakes in quads that follow their edges, and settings that fit. Then joined solids (patch 0027). Then clean topology (patch 0028). Then living worlds (patch 0029). Then turning worlds (patch 0030). Then pilots and the law (patch 0031). Then Morpheas and finer worlds (patch 0032): levels of detail in unseen steps, and every look the game makes live-coded in Talos. Then Morpheas, condensed (patch 0033): small icons on rows the panels already have, the room to the work. Then ECurves in Morpheas (patch 0034): one editor for code and modelling, assets as recipes. Then everything is ECurves (patch 0035). Then back to procedural (patch 0036). Then ships you can board (patch 0037). Then mesh objects (patch 0038): plain meshes with an Edit mode of their own, a knife that shows its cut, interiors walked through as you edit them. Then soft edges (patch 0039): one knife for both kinds of object, lofts made of edges, grids of quads along the edges, soft unless made sharp. Then Cyclops (patch 0040): the code explained a block at a time - what it's for, how, why, how to change it - in pictures you can click. Then notes for every script (patch 0041): Cyclops explains all 352 of the game's scripts. Then booleans as modifiers (patch 0042): a Blender-like stack on every solid. Then booleans you can trust (patch 0043): cuts that keep everything they don't touch, keep their paint, follow generated parts through every build and are quick enough to drag. Then every asset in parts (patch 0044): every generated asset comes apart into parts with their own properties and shape curves, dragged in from a Parts tab and snapped onto their sockets. Then worn armour, living animals, painted towns (patch 0045): characters shaded by their own shape, the animals rebuilt with coats and a walk that fits their legs, and Minoa's towns painted and dressed.",
+ "summary": "Version 0.32 puts the game's own tools in your hands: everything in it can be changed - while it runs, in Talos, or in mods of your own - and the changes are shared as easily as they are made. It starts with ECurves (patch 0025): every model an ECurve object, fast enough for a whole character. Then quads along the edges (patch 0026): bakes in quads that follow their edges, and settings that fit. Then joined solids (patch 0027). Then clean topology (patch 0028). Then living worlds (patch 0029). Then turning worlds (patch 0030). Then pilots and the law (patch 0031). Then Morpheas and finer worlds (patch 0032): levels of detail in unseen steps, and every look the game makes live-coded in Talos. Then Morpheas, condensed (patch 0033): small icons on rows the panels already have, the room to the work. Then ECurves in Morpheas (patch 0034): one editor for code and modelling, assets as recipes. Then everything is ECurves (patch 0035). Then back to procedural (patch 0036). Then ships you can board (patch 0037). Then mesh objects (patch 0038): plain meshes with an Edit mode of their own, a knife that shows its cut, interiors walked through as you edit them. Then soft edges (patch 0039): one knife for both kinds of object, lofts made of edges, grids of quads along the edges, soft unless made sharp. Then Cyclops (patch 0040): the code explained a block at a time - what it's for, how, why, how to change it - in pictures you can click. Then notes for every script (patch 0041): Cyclops explains all 352 of the game's scripts. Then booleans as modifiers (patch 0042): a Blender-like stack on every solid. Then booleans you can trust (patch 0043): cuts that keep everything they don't touch, keep their paint, follow generated parts through every build and are quick enough to drag. Then every asset in parts (patch 0044): every generated asset comes apart into parts with their own properties and shape curves, dragged in from a Parts tab and snapped onto their sockets. Then worn armour, living animals, painted towns (patch 0045): characters shaded by their own shape, the animals rebuilt with coats and a walk that fits their legs, and Minoa's towns painted and dressed. Then storms, gas giants, seas and caverns (patch 0046).",
  "patches": [
   "0025",
   "0026",
@@ -25,7 +25,8 @@
   "0042",
   "0043",
   "0044",
-  "0045"
+  "0045",
+  "0046"
  ],
  "steps": [
   {
@@ -2553,6 +2554,153 @@
      "color": "gold",
      "size": 18,
      "delay": 1.4
+    }
+   ]
+  },
+  {
+   "patch": "0046",
+   "title": "Patch 0046 - Storms, gas giants, seas and caverns",
+   "text": "Worlds grow wilder and busier: twisters, cyclones and solar storms; gas giants to dive into, with floating bases and sky whales; town squares, parks and Minoan canals; great caverns and cave systems full of dripstone; harbours with ships you can ride. Characters are clean, the automaton more detailed, every animal and icon remade - and every part of the game runs at 120 FPS or more.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      200,
+      30,
+      600,
+      80
+     ],
+     "label": "PATCH 0046\nStorms, gas giants, seas and caverns",
+     "size": 18,
+     "stroke": "gold"
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      140,
+      290,
+      70
+     ],
+     "stroke": "gold",
+     "label": "twisters, cyclones",
+     "size": 18,
+     "delay": 0.2
+    },
+    {
+     "t": "box",
+     "rect": [
+      355,
+      140,
+      290,
+      70
+     ],
+     "stroke": "cyan",
+     "label": "solar storms",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      140,
+      290,
+      70
+     ],
+     "stroke": "purple",
+     "label": "gas giants, sky whales",
+     "size": 18,
+     "delay": 0.4
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      230,
+      290,
+      70
+     ],
+     "stroke": "green",
+     "label": "squares, parks, canals",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      355,
+      230,
+      290,
+      70
+     ],
+     "stroke": "gold",
+     "label": "caverns, dripstone",
+     "size": 18,
+     "delay": 0.6
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      230,
+      290,
+      70
+     ],
+     "stroke": "cyan",
+     "label": "harbours and ships",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      320,
+      290,
+      70
+     ],
+     "stroke": "purple",
+     "label": "clean characters",
+     "size": 18,
+     "delay": 0.8
+    },
+    {
+     "t": "box",
+     "rect": [
+      355,
+      320,
+      290,
+      70
+     ],
+     "stroke": "green",
+     "label": "animals remade",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      670,
+      320,
+      290,
+      70
+     ],
+     "stroke": "gold",
+     "label": "icons redrawn",
+     "size": 18,
+     "delay": 1.0
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      470
+     ],
+     "text": "every place in play at 120 FPS or more",
+     "color": "gold",
+     "size": 18,
+     "delay": 1.2
     }
    ]
   }

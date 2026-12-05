@@ -432,7 +432,7 @@ func _process(delta: float) -> void:
 		firing = false
 	var dep: CosmosDeposits = cosmos.deposits if cosmos and deck == null else null
 	var aim_req := false
-	if dep and dep.planet == planet and dep.step(delta, firing):
+	if dep and dep.planet == planet and cosmos.walker == self and dep.step(delta, firing):   # (not in the frame it's let go - boarded, freed)
 		_gun_t = 3.0   # (the mining beam on a deposit: the rifle holds its fire)
 		aim_req = true
 	elif firing:

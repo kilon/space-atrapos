@@ -851,7 +851,7 @@ func _meshes() -> void:
 
 func _exit_tree() -> void:
 	for t in _jobs:
-		Jobs.wait(int(_jobs[t]["id"]))   # (no worker left running)
+		Jobs.drop(int(_jobs[t]["id"]))   # (let go, collected once done - waited for, a jump's first frame stopped for a queued build)
 	_jobs = {}
 
 

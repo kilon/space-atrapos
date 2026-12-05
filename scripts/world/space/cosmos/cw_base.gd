@@ -57,8 +57,18 @@ func build_settled() -> bool:
 	return true
 
 
+var _stage_t := 0
+var _stage_log := OS.has_environment("ATRAPOS_WARM_LOG")   # (a step over 25 ms printed: where)
+
+
 func _stage() -> void:
+	if _stage_log:
+		var now := Time.get_ticks_usec()
+		if _stage_t > 0 and now - _stage_t > 25000:
+			var st := get_stack()
+			print("Cosmos build step to line %s: %.1f ms" % [str(st[1]["line"]) if st.size() > 1 else "?", (now - _stage_t) / 1000.0])
 	await get_tree().process_frame
+	_stage_t = Time.get_ticks_usec()
 
 
 func _build() -> void:
@@ -256,7 +266,7 @@ func _build() -> void:
 		# (the arrival's autosave: a moment on - not in the frame the game's HUD is made)
 		get_tree().create_timer(0.4).timeout.connect(func():
 			if is_inside_tree() and built:
-				CosmosGame.save(self))
+				CosmosGame.save(self, true))
 
 
 static func start_noise() -> void:

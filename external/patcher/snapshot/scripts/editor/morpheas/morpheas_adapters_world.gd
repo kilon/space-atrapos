@@ -47,6 +47,9 @@ static func list() -> Array:
 		{"id": "voxels", "label": "Dug ground", "category": "Planets", "source": "res://scripts/world/looks/voxels_look.gd",
 			"about": "Carved ground as voxels (VoxelsLook: surface nets) - a pit, a trench, a tunnel - on a stand-in flat world.",
 			"empires": [], "params": [["dig", "pit", DIGS], ["r", 3.0, 1.0, 6.0]], "build": _voxels},
+		{"id": "caves", "label": "Caves", "category": "Planets", "source": "res://scripts/world/looks/cave_look.gd",
+			"about": "A cave's rock and dripstone by its kind (CaveLook): stalactites from straws to spears, stalagmites, columns, draperies, crystals - grown between a floor and a roof as the game grows them in its caverns.",
+			"empires": [], "params": [], "build": _caves},
 		# --- Underwater ---
 		{"id": "sea_life", "label": "Sea life", "category": "Underwater", "source": "res://scripts/world/looks/underwater_look.gd",
 			"about": "A sea world's life (UnderwaterLook.design_of): kelp, sea grass, corals, sponges, urchins, boulders, fish, a ray, an eel, a jellyfish - or all of them.",
@@ -61,6 +64,12 @@ static func list() -> Array:
 		{"id": "town_lamps", "label": "Town lamps", "category": "Towns", "source": "res://scripts/world/life/town_lamps.gd",
 			"about": "A town's street lamps (TownLamps.place) - each empire's lamp posts, lit by night.",
 			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != ""), "params": [["kind", "city", ["city", "village"]]], "build": _lamps},
+		{"id": "harbour", "label": "Harbours", "category": "Towns", "source": "res://scripts/world/looks/harbour_look.gd",
+			"about": "A coastal town's harbour (HarbourLook): the quay, the piers out to deep water, bollards, steps, warehouses, the harbourmaster's office, cargo stacks, the lighthouse, the cranes - or a village's jetty.",
+			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != ""), "params": [["kind", "harbour", ["harbour", "jetty"]], ["run", 20.0, 0.0, 84.0]], "build": _harbour},
+		{"id": "sea_ships", "label": "Sea ships", "category": "Ships", "source": "res://scripts/world/looks/sea_ship_look.gd",
+			"about": "The sea worlds' ships (SeaShipLook): a merchantman, a ferry (a galley with its oars) and a fishing boat - lofted hulls, decks, the sail with the empire's emblem, lanterns.",
+			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != "" and EmpireKit.LOOKS.has(str(k))), "params": [["kind", "merchant", ["merchant", "ferry", "fisher"]], ["sail", "set", ["set", "furled"]]], "build": _sea_ship},
 		# --- Building ---
 		{"id": "build_kit", "label": "Building pieces", "category": "Building", "source": "res://scripts/world/build/build_kit.gd",
 			"about": "The building kit's pieces (BuildKit.emit) - foundations, floors, walls, doors, windows, roofs, stairs - in a style and a tier; or all of them.",
@@ -69,6 +78,15 @@ static func list() -> Array:
 		{"id": "star", "label": "Stars", "category": "Space", "source": "res://scripts/world/looks/star_look.gd",
 			"about": "A system's star (StarLook): its boiling sphere and glows, in its kind's colours.",
 			"empires": [], "params": [["star", "yellow", Galaxy.STARS.keys()]], "build": _star},
+		{"id": "gas_sky", "label": "Gas giant's air", "category": "Planets", "source": "res://scripts/world/looks/gas_sky_look.gd",
+			"about": "A gas giant's air as you see it inside (GasSkyLook): the haze over the tops, the broken deck, the clear layer and its towers of cloud, the cloud sea, the deep - a small giant's ball of it, in its bands' colours.",
+			"empires": [], "params": [["radius", 600.0, 200.0, 2000.0]], "build": _gas_sky},
+		{"id": "gas_base", "label": "Floating bases", "category": "Stations", "source": "res://scripts/world/space/cosmos_gas_base.gd",
+			"about": "A gas giant's floating base (CosmosGasBase): the city deck and its refinery, the keel and intake scoops, the landing platforms, the lifter pods (gasbags or ducted lifters) on their bridges - in each empire's look.",
+			"empires": emps, "params": [], "build": MorpheasAdapters._station},
+		{"id": "sky_whale", "label": "Sky whales", "category": "Fauna", "source": "res://scripts/world/looks/sky_whale_look.gd",
+			"about": "A sky whale of the gas giants (SkyWhaleLook): the body, its wings and flukes, the dorsal fins or sail, the glowing tentacles - one mesh swaying and lit in its shader.",
+			"empires": [], "params": [["species", "Cloud leviathan", ["Cloud leviathan", "Lantern whale", "Veil drifter"]], ["length", 240.0, 100.0, 400.0]], "build": _sky_whale},
 		{"id": "gate", "label": "Jump gates", "category": "Space", "source": "res://scripts/world/looks/gate_look.gd",
 			"about": "A jump gate (GateLook): the ring, its lit band in its owner's colour, its field, its pods.",
 			"empires": emps, "params": [], "build": _gate},
@@ -86,6 +104,12 @@ static func list() -> Array:
 		{"id": "weather", "label": "Weather", "category": "Effects", "source": "res://scripts/world/looks/weather_look.gd",
 			"about": "What falls round you (WeatherLook): rain, snow, ash, the rain's splashes - GPU particles - and a storm's lightning bolt.",
 			"empires": [], "params": [["kind", "rain", ["rain", "snow", "ash", "splash", "lightning"]]], "build": _weather},
+		{"id": "twister", "label": "Twister", "category": "Effects", "source": "res://scripts/world/looks/twister_look.gd",
+			"about": "A twister (TwisterLook): the funnel from the cloud base to the ground - bent, boiling, streaked the way it spins - the dust at its foot and the debris it carries; a waterspout, a fire whirl, a snow devil, a dust devil.",
+			"empires": [], "params": [["kind", "twister", TwisterLook.KINDS.keys()]], "build": _twister},
+		{"id": "solar_storm", "label": "Solar storm", "category": "Effects", "source": "res://scripts/world/looks/solar_storm_look.gd",
+			"about": "A solar storm on a world without air (SolarStormLook): the horizon's glow and curtains, the stream's streaks round you, glints on the ground, the static on your eyes.",
+			"empires": [], "params": [], "build": _solar_storm},
 		# --- Items ---
 		{"id": "loot", "label": "Loot pouch", "category": "Items", "source": "res://scripts/world/looks/loot_look.gd",
 			"about": "The pouch the dead drop (LootLook): a lathed leather sack tied with cord, a bronze clasp that glints.",
@@ -318,6 +342,17 @@ static func _weather(s: GDScript, c: Dictionary) -> Dictionary:
 		_drop(root)
 		return {"surfaces": sf, "size": 40.0, "note": "a bolt with its branches"}
 	return {"node": root, "size": 4.0, "note": "%s falling round the camera (a box %d m across)" % [kind, int(float(s.get_script_constant_map().get("BOX", 26.0)) * 2.0)]}
+
+
+static func _twister(s: GDScript, c: Dictionary) -> Dictionary:
+	var kind := str(c["params"].get("kind", "twister"))
+	var root: Node3D = s.call("build", int(c["seed"]), {"kind": kind, "noise": Cosmos.noise_ready(), "height": 340.0, "r0": 16.0, "props": AssetProps.values(s, c["params"])})
+	return {"node": root, "size": 420.0, "note": "a %s: 340 m to the cloud, 16 m across at the ground" % kind}
+
+
+static func _solar_storm(s: GDScript, c: Dictionary) -> Dictionary:
+	var root: Node3D = s.call("build", int(c["seed"]), {"noise": Cosmos.noise_ready(), "screen": false, "props": AssetProps.values(s, c["params"])})
+	return {"node": root, "size": 30.0, "note": "the sky's glow, the stream, the glints, the static (a panel here; in the game over the whole view)"}
 
 
 # --- Items -------------------------------------------------------------------------------
@@ -946,6 +981,56 @@ static func _voxels(s: GDScript, c: Dictionary) -> Dictionary:
 	return {"surfaces": sunlit(sf), "size": r * 4.0 + (r * 6.0 if kind != "pit" else 0.0), "joints": joints, "note": "a %s: %d chunks" % [kind, sf.size()]}
 
 
+static func _caves(s: GDScript, c: Dictionary) -> Dictionary:
+	var vals := AssetProps.values(s, c["params"])
+	var got: Dictionary = s.call("build", int(c["seed"]), {"props": vals})
+	var kind: String = got["kind"]
+	var noise := Cosmos.noise_ready()
+	var ms: Dictionary = s.call("meshes")
+	var sf: Array = []
+	var lit := func(m: ShaderMaterial) -> ShaderMaterial:
+		m.set_shader_parameter("sky_k", 1.0)   # (the preview's sun on it, as on a cave's mouth)
+		m.set_shader_parameter("planet_inv", Projection(Transform3D(Basis.IDENTITY, Vector3(0, 3000.0, 0))))   # (on a world 3 km round: its up, its beds)
+		return m
+	for name in ["cone", "column", "curtain", "gem"]:
+		var buf: PackedFloat32Array = got["instances"][name]
+		if buf.is_empty():
+			continue
+		var src: Array = (ms[name] as Mesh).surface_get_arrays(0)
+		var vs := PackedVector3Array()
+		var ns := PackedVector3Array()
+		for i in range(0, buf.size(), 12):
+			var t := Transform3D(Basis(Vector3(buf[i], buf[i + 4], buf[i + 8]), Vector3(buf[i + 1], buf[i + 5], buf[i + 9]), Vector3(buf[i + 2], buf[i + 6], buf[i + 10])), Vector3(buf[i + 3], buf[i + 7], buf[i + 11]))
+			for v: Vector3 in src[Mesh.ARRAY_VERTEX]:
+				vs.append(t * v)
+			for n: Vector3 in src[Mesh.ARRAY_NORMAL]:
+				ns.append((t.basis.inverse().transposed() * n).normalized())
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = vs
+		arr[Mesh.ARRAY_NORMAL] = ns
+		var gem: bool = name == "gem"
+		sf.append({"arrays": arr, "name": name.capitalize(), "material": func() -> Material:
+			var m: ShaderMaterial = s.call("gem_material", 3000.0, noise) if gem else s.call("drip_material", kind, 3000.0, noise)
+			return lit.call(m)})
+	for y in [-3.2, 3.6]:   # (its floor and its roof)
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		var q := PackedVector3Array([Vector3(-5.5, y, -5.5), Vector3(5.5, y, -5.5), Vector3(5.5, y, 5.5), Vector3(-5.5, y, -5.5), Vector3(5.5, y, 5.5), Vector3(-5.5, y, 5.5)])
+		if y > 0.0:
+			q = PackedVector3Array([q[0], q[2], q[1], q[3], q[5], q[4]])
+		arr[Mesh.ARRAY_VERTEX] = q
+		var nn := PackedVector3Array()
+		nn.resize(6)
+		nn.fill(Vector3.UP if y < 0.0 else Vector3.DOWN)
+		arr[Mesh.ARRAY_NORMAL] = nn
+		sf.append({"arrays": arr, "name": "Floor" if y < 0.0 else "Roof", "material": func() -> Material: return lit.call(s.call("rock_material", kind, 3000.0, noise))})
+	var n_all := 0
+	for name in ["cone", "column", "curtain", "gem"]:
+		n_all += (got["instances"][name] as PackedFloat32Array).size() / 12
+	return {"surfaces": sf, "size": 9.0, "note": "%s: %d dripstones" % [kind, n_all]}
+
+
 ## A stand-in world's look (land colours) for the previews that need one.
 const FLORA_LOOK := {"land_low": Color(0.42, 0.36, 0.27), "land_mid": Color(0.36, 0.42, 0.24), "land_high": Color(0.4, 0.38, 0.35), "land_peak": Color(0.8, 0.8, 0.78)}
 
@@ -1128,6 +1213,42 @@ static func _lamps(s: GDScript, c: Dictionary) -> Dictionary:
 	return {"surfaces": sf, "joints": b.joints, "size": half, "note": "lit (as by night) - %d lamps" % sf.filter(func(e): return not str(e.get("part", "")).begins_with("flames")).size()}
 
 
+static func _harbour(s: GDScript, c: Dictionary) -> Dictionary:
+	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
+	var kind := str(c["params"].get("kind", "harbour"))
+	var p := {"dir": Vector3.UP, "x": Vector3.RIGHT, "z": Vector3.BACK, "kind": kind, "run": float(c["params"].get("run", 20.0)), "empire": emp}
+	var d: Dictionary = s.call("build", int(c["seed"]), {"port": p, "radius": 1.0e6, "empire": emp})
+	var mat := func(): return CosmosTown.material(emp)
+	var sf: Array = [{"arrays": d["arrays"], "material": mat, "instance": {"lamp_lit": 1.0}, "name": "Harbour"}]
+	var crane: Array = s.call("crane", emp)
+	var i := 0
+	for cr: Array in d["cranes"]:
+		sf.append({"arrays": crane, "material": mat, "name": "Crane %d" % (i + 1), "xform": Transform3D(Basis(Vector3.UP, PI * 0.5 * float(cr[1])), cr[0])})
+		i += 1
+	var head: float = SeaPorts.plan(p)["head"]
+	return {"surfaces": sf, "size": head * 0.8, "note": "%s: %d triangles, %d cranes (lit, as by night)" % [kind, int(d["tris"]), i]}
+
+
+static func _sea_ship(s: GDScript, c: Dictionary) -> Dictionary:
+	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
+	var kind := str(c["params"].get("kind", "merchant"))
+	var d: Dictionary = s.call("build", int(c["seed"]), {"kind": kind, "empire": emp})
+	var sf: Array = []
+	var tris := 0
+	var parts := [["hull", "Hull"], ["sail" if str(c["params"].get("sail", "set")) == "set" else "furled", "Sail"], ["lamps", "Lanterns"]]
+	for k in (d["oars"] as Array).size():
+		parts.append([k, "Oars " + ["port", "starboard"][k]])
+	for pr: Array in parts:
+		var arr: Array = d["oars"][pr[0]] if pr[0] is int else d[pr[0]]
+		if arr[Mesh.ARRAY_VERTEX] == null or (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+			continue
+		var e := {"arrays": arr, "material": "hull:" + emp, "name": pr[1]}
+		sf.append(e)
+		tris += (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if arr[Mesh.ARRAY_INDEX] != null else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	var deck: Dictionary = d["deck"]
+	return {"surfaces": sf, "size": float(deck["len"]) * 0.7, "note": "%s: %.0f m, %d triangles (waterline at 0)" % [kind, float(deck["len"]), tris]}
+
+
 # --- Building ---------------------------------------------------------------------------
 
 static func _build_kit(s: GDScript, c: Dictionary) -> Dictionary:
@@ -1171,6 +1292,40 @@ static func _star(s: GDScript, c: Dictionary) -> Dictionary:
 	var sf := _tag_parts(root, harvest(root))
 	_drop(root)
 	return {"surfaces": sf, "size": radius * 1.6, "joints": s.call("joints"), "note": "%s, radius %d m" % [str(t["name"]), int(radius)]}
+
+
+## A gas giant's air: a small giant's ball of it (GasSkyLook.build: its material, its shell's radius).
+static func _gas_sky(s: GDScript, c: Dictionary) -> Dictionary:
+	var r := float(c["params"].get("radius", 600.0))
+	var d: Dictionary = s.call("build", int(c["seed"]), {"radius": r, "noise": Cosmos.noise_ready()})
+	var sm := SphereMesh.new()
+	sm.radius = 1.0
+	sm.height = 2.0
+	sm.radial_segments = 64
+	sm.rings = 32
+	var sh := float(d["shell"])
+	return {"surfaces": [{"arrays": sm.get_mesh_arrays(), "material": d["material"], "name": "Air", "part": "air", "xform": Transform3D(Basis.from_scale(Vector3.ONE * sh), Vector3.ZERO)}],
+		"size": sh * 1.2, "note": "radius %d m: tops, deck to %d m, safe to %d m, the cloud sea to %d m" % [int(r), int(r * GasGiants.DECK), int(r * GasGiants.SAFE), int(r * GasGiants.SEA)]}
+
+
+## A sky whale as the game builds it (SkyWhaleLook.build), at its length.
+static func _sky_whale(s: GDScript, c: Dictionary) -> Dictionary:
+	var sp := maxi(["Cloud leviathan", "Lantern whale", "Veil drifter"].find(str(c["params"].get("species", ""))), 0)
+	var L := float(c["params"].get("length", 240.0))
+	var d: Dictionary = s.call("build", int(c["seed"]), {"species": sp})
+	var mat: Material = s.call("material", d)
+	var a: Array = d["arrays"]
+	var vs: PackedVector3Array = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
+	for i in vs.size():
+		vs[i] *= L
+	a[Mesh.ARRAY_VERTEX] = vs
+	var cu: PackedFloat32Array = (a[Mesh.ARRAY_CUSTOM0] as PackedFloat32Array).duplicate()
+	for i in range(1, cu.size(), 4):
+		cu[i] *= L   # (its sway, in lengths: in metres now)
+	a[Mesh.ARRAY_CUSTOM0] = cu
+	var made: Dictionary = d["made"]
+	return {"surfaces": [{"arrays": a, "material": mat, "format": Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT, "name": "Body", "part": "body"}],
+		"size": L * 0.7, "note": "%s, %d m - %d tentacles, %d triangles, built in %.0f ms" % [str(GasGiants.SPECIES[sp][0]), int(L), int(made["arms"]), int(made["tris"]), float(made["build_ms"])]}
 
 
 static func _gate(s: GDScript, c: Dictionary) -> Dictionary:

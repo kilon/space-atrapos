@@ -96,11 +96,11 @@
    "change": "Test helper."
   },
   "func place": {
-   "hash": "7fa2e8984620",
-   "role": "Places a town's lamps into its builder: posts along streets, by gates and round the landing field, braziers and hanging lamps at the palace and shrine, sconces by doors. Returns the lamps list and the ground glows' arrays.",
-   "how": "Uses the town's layout and TownStreets; a `_Placer` rejects spots on solids, doorways, sandbox spots or paving. Each lamp entry is [flame, kind, light position, ground spot]. Reads its placing properties through the builder (`b.pv`: the step, offset, sides, the horned share, the gates' and the field's lamps); with none (the game) every one is its default.",
-   "why": "Runs on the town's worker after its buildings, so lamps fit around what's built and cost the main thread nothing.",
-   "change": "Positions are town-local metres; spacing is `STEP`. Changes in CosmosTown's layout (palace size, shrine, port) need the hard-coded offsets here updated. Every property's default leaves the build exactly as the game makes it (the game passes none)."
+   "hash": "ecd2bca802e8",
+   "role": "Places a town's lamps into its builder: the squares' and canals' own (already gathered in `b.place_lamps`), posts along streets, by gates and round the landing field, braziers and hanging lamps at the palace and shrine, sconces by doors. Returns the lamps list and the ground glows' arrays.",
+   "how": "Uses the town's layout and TownStreets; a `_Placer` rejects spots on solids, doorways, sandbox spots and the approaches to canal bridges. Street posts alternate sides (both on main streets) and skip any spot on a street's paving, so a crossing street never gets a post in its middle. Gate posts stand wide of the wider of the street and the main road. Each lamp entry is [flame, kind, light position, ground spot]. Reads its placing properties through `b.pv`; with none (the game) each is its default.",
+   "why": "Runs on the town's worker after its buildings, squares and canals, so lamps fit around what's built and cost the main thread nothing.",
+   "change": "Positions are town-local metres; spacing is `STEP`. Changes in CosmosTown's layout (palace size, shrine, port) need the hard-coded offsets here updated. Lamps a square or canal brings are added where those are built, into `b.place_lamps`. Every property's default leaves the build as the game makes it."
   },
   "func _try_post": {
    "hash": "1ded6689864c",

@@ -195,10 +195,10 @@
    "change": "Colour, energy and range are set where it's made. Called each frame from cw_frame.gd."
   },
   "func town_floor": {
-   "hash": "723480ddc483",
-   "role": "The highest walkable floor under a point: town steps and roofs, your builds, dungeon floors.",
-   "how": "Checks every built town near the point, your builds and live dungeons, and returns the highest height above the planet radius, or -INF.",
-   "why": "The walker's ground height (cosmos_walker.gd) adds it to the terrain's.",
+   "hash": "1a72cf9353cb",
+   "role": "The highest walkable floor under a point: town steps, roofs and canal beds, your builds, dungeon floors.",
+   "how": "Checks every built town near the point (a floor below the street counts only where the town is wet - down in a canal), your builds and live dungeons, and returns the highest height above the planet radius, or -INF.",
+   "why": "The walker's ground height (cosmos_walker.gd) adds it to the terrain's; canals are dug below the street, so their beds need the negative floors.",
    "change": "Called often: keep checks cheap and bounded (the town box test comes first)."
   },
   "func town_keep_out": {

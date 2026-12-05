@@ -1,7 +1,7 @@
 {
  "file": {
-  "role": "The weather you feel in the 3D game: it feeds every world's moving weather cells to its clouds and ground, and round the camera makes the rain, snow or ash, the splashes at your feet, a storm's lightning and thunder, and the rain and wind sounds. A child node of Cosmos; `now` is read by the HUD for its weather readout.",
-  "principles": "- Weather itself is simulated by PlanetWeather; this file only asks it where you are (`_look`, four times a second) and shows the answer.\n- Effects follow the camera in a small box, square to the world's up, so the whole planet never needs particles.\n- Nothing falls where you're sheltered: indoors, underground, aboard, docked, under water or above the air.\n- The looks (particles, bolt mesh) are WeatherLook's, editable in Morpheas and warmed by CosmosWarm.",
+  "role": "The weather you feel in the 3D game: it feeds every world's moving weather cells to its clouds and ground, and round the camera makes the rain, snow or ash, the splashes at your feet, a storm's lightning and thunder, and the rain and wind sounds. A child node of Cosmos; `now` is read by the HUD for its weather readout. The great storms (twisters, a cyclone's push, solar storms) are handled by its child CosmosStorms, which reads `now` and `covered` from here; this file only lets a cyclone's wind slant the rain and raise the wind's sound.",
+  "principles": "- Weather itself is simulated by PlanetWeather; this file only asks it where you are (`_look`, four times a second) and shows the answer.\n- Effects follow the camera in a small box, square to the world's up, so the whole planet never needs particles.\n- Nothing falls where you're sheltered: indoors, underground, aboard, docked, under water or above the air. `covered` is the narrower \"something over your head\" (not counting being above the air) that the storms' harm uses.\n- The looks (particles, bolt mesh) are WeatherLook's, editable in Morpheas and warmed by CosmosWarm.",
   "change": "- Timings are the consts at the top; how often worlds get their cells is `WORLDS_S`.\n- A new kind of precipitation: add it to `KINDS`, to WeatherLook.make_particles, and make PlanetWeather report it in `falls`.\n- New shelter (a new indoor place): add a check in `_look`.\n- Test by flying to a stormy world; headless runs skip all sound."
  },
  "blocks": {
@@ -11,16 +11,16 @@
    "change": "`BOX` comes from WeatherLook so particles and placement agree. Shorter ticks cost more per second, never per frame."
   },
   "var cosmos": {
-   "hash": "181fe2581e64",
-   "role": "The state: the Cosmos it serves, the weather here (`now`) and its world, shelter, timers, the particle systems by kind, the lightning's light, bolt and pending thunder, the sound loops and an RNG.",
-   "change": "`cosmos` is set by Cosmos when it adds this node. `now` is {} off a world; readers must use `.get` with defaults."
+   "hash": "a4b3a8d6b044",
+   "role": "The state: the Cosmos it serves, the weather here (`now`) and its world, two shelter flags (`sheltered`: nothing falls on you; `covered`: something between you and the sky), the CosmosStorms child, timers, the particle systems by kind, the lightning's light, bolt and pending thunder, the sound loops and an RNG.",
+   "change": "`cosmos` is set by Cosmos when it adds this node. `now` is {} off a world; readers must use `.get` with defaults. CosmosStorms reads `covered` to decide whether storms can hurt you, and the caves read `sheltered`."
   },
   "func _ready": {
-   "hash": "31a6e655e4fb",
-   "role": "Names the node and seeds the RNG.",
-   "how": "Sets `name` to WeatherFx and randomises `_rng`.",
-   "why": "The fixed name lets live tools find it; a random seed gives each session its own strikes.",
-   "change": "Other code may look it up by the name WeatherFx; keep it."
+   "hash": "67cf7e75669c",
+   "role": "Names the node, seeds the RNG and adds the great storms' node.",
+   "how": "Sets `name` to WeatherFx, randomises `_rng`, makes a CosmosStorms, points it back here (`fx`) and adds it as a child.",
+   "why": "The fixed name lets live tools find it; a random seed gives each session its own strikes. The storms live under this node because they need the same `now` and shelter answers each tick.",
+   "change": "Other code may look it up by the name WeatherFx; keep it. Storm behaviour (twisters, cyclone wind, solar burn) is in cosmos_storms.gd."
   },
   "func _process": {
    "hash": "07c82cdae86d",
@@ -37,18 +37,18 @@
    "change": "Uses `planet` from the last `_look`; the 0.05 m margins avoid flicker at the surface."
   },
   "func _look": {
-   "hash": "4239dc020eaf",
-   "role": "Finds the weather where you are and whether you're sheltered from it.",
-   "how": "Picks the planet within 6 km of the focus, asks `weather.at` with the camera's planet-local direction, then checks docking, dungeons, the walker's deck, diving, being underground, town interiors, your own buildings, underwater and altitude above the air.",
-   "why": "Planet-local so the cells turn with the world; the shelter checks keep rain out of rooms and ships.",
-   "change": "A new place that should be dry needs a check here. It relies on Cosmos methods (`focus`, `planet_below`, `town_at`, `_under_ground`) and the walker's properties; keep the names in step."
+   "hash": "4ea601bd5678",
+   "role": "Finds the weather where you are and whether you're sheltered from it or covered from the sky.",
+   "how": "Picks the world under your feet when on foot, else the planet within 6 km of the focus, and asks `weather.at` with the camera's planet-local direction (adding the altitude). Then checks docking, dungeons, the walker's deck, diving or swimming below sea level, being underground, town interiors, your own buildings and the underwater scene; `covered` copies that result, and only `sheltered` also turns on above the air.",
+   "why": "Planet-local so the cells turn with the world; preferring the walker's own planet stops a big moon nearby stealing the weather. Two flags because being above the air keeps rain off you but not a solar storm.",
+   "change": "A new place that should be dry needs a check here. It relies on Cosmos methods (`focus`, `planet_below`, `town_at`, `_under_ground`) and the walker's properties; keep the names in step. Off a world it returns early with `sheltered` left at its last value - harmless now since `now` is empty, but don't read it alone."
   },
   "func _follow": {
-   "hash": "f5a37cbc5ca6",
-   "role": "Places a particle system over the camera (or, for splashes, on the ground at your feet) and sets how much falls and the wind.",
-   "how": "Builds a basis square to the world's up, sets `amount_ratio` from precipitation and storm, and tilts gravity sideways in a storm.",
-   "why": "Following the camera gives the look of rain everywhere for the price of one small box.",
-   "change": "The heights (16 m for rain, 3 m for others) and wind strengths are the numbers here; keep the box from WeatherLook big enough for them."
+   "hash": "093c2db6db5c",
+   "role": "Places a particle system over the camera (or, for splashes, on the ground at your feet) and sets how much falls and how the wind drives it.",
+   "how": "Builds a basis square to the world's up and sets `amount_ratio` from precipitation and storm. In a storm gravity is tilted sideways; in a cyclone's wind the gravity is blended towards the wind direction, the emission direction slants, and the box is moved upwind so the driven rain still lands round you.",
+   "why": "Following the camera gives the look of rain everywhere for the price of one small box; shifting it upwind keeps horizontal rain from missing the camera entirely.",
+   "change": "The heights (16 m for rain, 3 m for others) and wind strengths are the numbers here; keep the box from WeatherLook big enough for them. The direction is only written when it changes, to avoid re-uploading the material."
   },
   "func _lightning": {
    "hash": "19d266bb1817",
@@ -65,11 +65,11 @@
    "change": "The bolt's look is WeatherLook's (`bolt_mesh`, `bolt_mat`); flash colour and range are here."
   },
   "func _sounds": {
-   "hash": "4e1d36a2e55f",
+   "hash": "7c206d4a915d",
    "role": "Sets the volumes the rain hiss and wind loops should have.",
-   "how": "Rain follows precipitation when rain falls; wind follows the storm (or snow), silent off a world or sheltered.",
-   "why": "Sound tells you about the weather even when you're not looking at it.",
-   "change": "Volumes are dB ranges in `lerpf`; -60 means off. Sounds are the Sfx keys weather/rain and weather/wind."
+   "how": "Rain follows precipitation when rain falls; wind follows the strongest of the storm, a cyclone's wind (a little boosted) or the precipitation (more for snow), and is silent off a world or sheltered.",
+   "why": "Sound tells you about the weather even when you're not looking at it - a cyclone's gale is heard even between rain bands.",
+   "change": "Volumes are dB ranges in `lerpf`; -60 means off. Sounds are the Sfx keys weather/rain and weather/wind; twisters' roar is CosmosStorms'."
   },
   "func _loop": {
    "hash": "6ad64e0d67b2",

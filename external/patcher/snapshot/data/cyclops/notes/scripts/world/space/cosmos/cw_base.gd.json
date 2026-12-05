@@ -41,18 +41,18 @@
    "change": "Something new that must be ready before play: add its check here."
   },
   "func _stage": {
-   "hash": "113352eb8cb6",
-   "role": "Waits one frame between build steps.",
-   "how": "Awaits the tree's next process frame.",
-   "why": "Spreading the build keeps every loading frame short, as the frame-rate bar requires.",
-   "change": "Tests and tools may wait on it; keep it a single-frame wait."
+   "hash": "7c66515bb221",
+   "role": "Waits one frame between build steps; with the log on, prints a step that took over 25 ms and the line it ended at.",
+   "how": "Times from the last step's start to now; over 25 ms, prints the caller's line from `get_stack()`. Then awaits the tree's next process frame and notes the new start.",
+   "why": "Spreading the build keeps every loading frame short, as the frame-rate bar requires; the log names the step to split when one isn't.",
+   "change": "Tests and tools may wait on it; keep it a single-frame wait. The line printed is where the slow step ended (its `await _stage()`)."
   },
   "func _build": {
-   "hash": "6fc4f8416dfa",
+   "hash": "18a366a60aee",
    "role": "Builds the whole star system and the player's view, a piece a frame, under the loading veil.",
-   "how": "Waits for the title's background loads, starts hull and noise work on workers, then adds the environment, star, planets, stations, lairs, gates, rock fields, ship, camera, HUDs and helper systems, awaiting `_stage` between pieces; finally reveals the HUD piece by piece and sets `built`.",
-   "why": "Doing it all in one frame would freeze the game for seconds; each step's first draw and compile gets its own frame.",
-   "change": "Add new parts in order with an `await _stage()` after anything heavy; register moving things with `_orbit_body`. Run `fps_test.py loading` after."
+   "how": "Waits for the title's background loads, starts your hull, rooms and the flying empires' hulls on workers, then adds the environment, star, planets (their town sites worked out on a worker first), stations, lairs, gates, rock fields, ship, camera, HUDs and the helper systems (sandbox, caravans, sea, builds, veins, gas giants, weather, underwater, tutorial), awaiting `_stage` between pieces. A station marked `floating` becomes a CosmosGasBase placed in its gas giant and kept in `_floating` instead of on an orbit. Last it reveals the HUD piece by piece, sets `built`, and after a gate jump starts the arrival autosave 0.4 s on, in the background (`CosmosGame.save(self, true)`).",
+   "why": "Doing it all in one frame would freeze the game for seconds; each step's first draw and compile gets its own frame. Floating bases ride inside their giant's frame, so they can't use the free co-orbit the other stations use. The arrival autosave written at once was a 174 ms frame.",
+   "change": "Add new parts in order with an `await _stage()` after anything heavy; register moving things with `_orbit_body` (or, for something hanging in a world, a pair in `_floating`). Run `fps_test.py loading` after (ATRAPOS_WARM_LOG shows the slow steps)."
   },
   "func start_noise": {
    "hash": "10974177760e",
@@ -180,9 +180,9 @@
    "change": "Raising caps or distances costs frame rate (each animal is animated)."
   },
   "var npc_ships": {
-   "hash": "bc861b79d3f3",
-   "role": "The world's other systems: other ships, your bounty, the sandbox, tutorial, ore veins, your buildings, underwater, sun rays, weather, and traffic timers.",
-   "change": "Each is created in `_build`; a new system goes there too."
+   "hash": "774966a57ccb",
+   "role": "The world's other systems: other ships, your bounty, the sandbox, tutorial, ore veins, your buildings, underwater, sun rays, weather, the gas giants (CosmosGas), the floating bases carried with their giants, and the traffic timers.",
+   "change": "Each is created in `_build`; a new system goes there too. `_floating` holds [base, giant] pairs, moved by `_orbit_tick`."
   },
   "const TRAFFIC_NEAR": {
    "hash": "fa7a12deed4d",
@@ -684,6 +684,11 @@
    "how": "Declared `@abstract` here; the body is in cosmos.gd.",
    "why": "Lets earlier files in the chain call it while its body lives with the code it belongs to.",
    "change": "Change the body in cosmos.gd; if the signature changes, change it here too."
+  },
+  "var _stage_t": {
+   "hash": "7b2aa18c3f32",
+   "role": "When the last build step's frame began, and whether a step over 25 ms is printed (the env var ATRAPOS_WARM_LOG set).",
+   "change": "Only for finding slow loading steps; the 25 ms is half the frame bar's 50 ms hitch."
   }
  }
 }

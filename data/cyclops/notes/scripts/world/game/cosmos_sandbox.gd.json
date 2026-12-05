@@ -114,10 +114,10 @@
    "change": "Cosmos's ship code calls it on boarding; keep it safe to call with no walker."
   },
   "func jobs_from": {
-   "hash": "4c72da9eeed5",
+   "hash": "8bd523ca7c1d",
    "role": "The delivery jobs a city's logistics house offers: up to three parcels for other cities or the system's stations.",
-   "how": "Seeds a random generator from the town's name and the five-minute slot of `Galaxy.time`, lists every other city and station with its distance, and draws as many as the house has parcels in store (CosmosCaravans). Pay grows with distance, plus a bonus for stations.",
-   "why": "The seed keeps the offers stable while you talk and refreshes them every five minutes; stock ties jobs to the caravan economy.",
+   "how": "Seeds a random generator from the town's name and the five-minute slot of `Galaxy.time`, lists every other city (first) and every station with its distance, and draws as many as the house has parcels in store (CosmosCaravans) - the first draw from the cities when there are any. Pay grows with distance, plus a bonus for stations.",
+   "why": "The seed keeps the offers stable while you talk and refreshes them every five minutes; stock ties jobs to the caravan economy; stations far outnumber cities, so without the first pick a city job would be rare.",
    "change": "The reward formula is tuned so about 30 jobs buy a first ship; change it with the tutorial's numbers in mind."
   },
   "func courier_talk": {

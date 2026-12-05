@@ -82,6 +82,9 @@ func _clear_twisters() -> void:
 		if is_instance_valid(_tw[id]):
 			(_tw[id] as Node).queue_free()
 	_tw.clear()
+	for id in _tw_jobs:
+		_tw_gone.append(_tw_jobs[id])
+	_tw_jobs.clear()
 	_tw_planet = null
 
 
@@ -107,7 +110,9 @@ func _twisters(_delta: float, pl: CosmosPlanet, cam: Camera3D) -> void:
 		keep[id] = true
 		var n: Node3D = _tw.get(id)
 		if n == null or not is_instance_valid(n):
-			n = TwisterLook.build(id, {"kind": t["kind"], "noise": Cosmos.noise_ready()})
+			n = _twister_made(id, {"kind": t["kind"], "noise": Cosmos.noise_ready()})
+			if n == null:
+				continue   # (being made on a worker: drawn when it's done)
 			pl.add_child(n)
 			_tw[id] = n
 		var x := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
@@ -123,6 +128,52 @@ func _twisters(_delta: float, pl: CosmosPlanet, cam: Camera3D) -> void:
 			if is_instance_valid(_tw[id]):
 				(_tw[id] as Node).queue_free()
 			_tw.erase(id)
+	for id in _tw_jobs.keys():   # (one being made that's no longer wanted: freed once made)
+		if not keep.has(id):
+			_tw_gone.append(_tw_jobs[id])
+			_tw_jobs.erase(id)
+	_reap_twisters()
+
+
+var _tw_jobs := {}              # twister id -> {job (Jobs), out: [its node]}: being made on a worker
+var _tw_gone: Array = []        # those no longer wanted, freed once made
+
+
+## Twister `id`'s look (TwisterLook.build) - made on a worker (its funnel, its motes, its debris: a frame of 30 ms
+## on the main thread); null till it's done. (Headless - the tests: made at once.)
+func _twister_made(id: int, params: Dictionary) -> Node3D:
+	if DisplayServer.get_name() == "headless":
+		return TwisterLook.build(id, params)
+	var j: Variant = _tw_jobs.get(id)
+	if j == null:
+		var out: Array = []
+		_tw_jobs[id] = {"job": Jobs.add(func(): out.append(TwisterLook.build(id, params)), true, "twister"), "out": out}
+		return null
+	if not Jobs.done(int(j["job"])):
+		return null
+	Jobs.wait(int(j["job"]))
+	_tw_jobs.erase(id)
+	return j["out"][0] if not (j["out"] as Array).is_empty() else null
+
+
+func _exit_tree() -> void:
+	for id in _tw_jobs:
+		_tw_gone.append(_tw_jobs[id])
+	_tw_jobs.clear()
+	for j: Dictionary in _tw_gone:   # (worker tasks always waited for: a twister's is high priority - begun, short)
+		Jobs.wait(int(j["job"]))
+		for n in j["out"]:
+			(n as Node).free()
+	_tw_gone.clear()
+
+
+func _reap_twisters() -> void:
+	for j: Dictionary in _tw_gone.duplicate():
+		if Jobs.done(int(j["job"])):
+			Jobs.wait(int(j["job"]))
+			for n in j["out"]:
+				(n as Node).free()   # (never in the tree)
+			_tw_gone.erase(j)
 
 
 func _sun_col() -> Color:

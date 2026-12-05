@@ -104,16 +104,16 @@
    "change": "Always use this, not `deck =`, or `_dl` is stale and you jump."
   },
   "func floor_at": {
-   "hash": "d3ff6f3340fc",
-   "role": "The height to stand at under a planet-local point: the highest of ground, dug floor, town, boulder, landed hull and bridge - or the water's swim level.",
-   "how": "Takes the max over each floor source, then handles water: afloat at swim depth (riding waves at sea) unless diving; frozen and lava seas give fixed levels.",
+   "hash": "7827acc302e1",
+   "role": "The height to stand at under a planet-local point: the highest of ground, dug floor, town, boulder, landed hull, bridge and harbour quay or pier - or the water's swim level.",
+   "how": "Takes the max over each floor source (CosmosSea.floor_at for the harbours), then handles water: afloat at swim depth (riding waves at sea) unless diving; frozen and lava seas give fixed levels.",
    "why": "One function gives walking, climbing ledges and the HUD a single answer for \"where is the floor\".",
    "change": "Add a new walkable surface with another `maxf`. The doc comment above `set_deck` belongs to this function."
   },
   "var current": {
-   "hash": "3b496cb69f30",
-   "role": "Water state: the current pushing you, the depth here, wading drag, stroke penalty, and timers.",
-   "change": "Updated by `_water_step`; `water_depth` is read by others (the HUD)."
+   "hash": "08abe66e2126",
+   "role": "Water and weather state: the current pushing you, the storm wind pushing you (`wind`, set by CosmosStorms), the depth here, wading drag, stroke penalty, and timers.",
+   "change": "`current` is updated by `_water_step`, `wind` by CosmosStorms; both are added straight to the wanted velocity in `_process`. `water_depth` is read by others (the HUD)."
   },
   "func _water_step": {
    "hash": "08793171ee8e",
@@ -130,11 +130,11 @@
    "change": "The effect is in data/effects.json; skipped when headless."
   },
   "func _rise": {
-   "hash": "bd4f64ed16cf",
+   "hash": "ac2b4b3eef13",
    "role": "How steep the ground is under you and which way is uphill.",
-   "how": "Samples the heightfield 0.8 m ahead and to the right; returns zero in dug ground, towns and on bridges, whose own surfaces apply.",
-   "why": "Decides whether a slope is walked (slower), climbed or slid down.",
-   "change": "Compare its length to `STEEP`; the 0.8 m sample spacing smooths small bumps."
+   "how": "Samples the heightfield 0.8 m ahead and to the right; returns zero in dug ground, towns, on bridges and on harbour quays, whose own surfaces apply.",
+   "why": "Decides whether a slope is walked (slower), climbed or slid down; a quay over a steep shore must not make you slide.",
+   "change": "Compare its length to `STEEP`; the 0.8 m sample spacing smooths small bumps. A new built floor needs its own test here too."
   },
   "func _covered": {
    "hash": "78400a9e11e1",
@@ -165,9 +165,9 @@
    "change": "Pass a source (node or position) for anything that should hit the shield."
   },
   "func _process": {
-   "hash": "0433667d32c4",
+   "hash": "9b3ebfd44877",
    "role": "The walker's whole frame: input, health, rifle, water, climbing, slopes, jets, gravity, ground contact, facing and the clip.",
-   "how": "Builds a wanted flat velocity from input times the current top speed, then each mode (slide, climb, jump, jet, dive, weightless) adjusts flat and vertical parts; moves, snaps to the floor or deck, lets Cosmos push it out of solids, faces, then animates.",
+   "how": "Builds a wanted flat velocity from input times the current top speed, plus the river's current and a storm's wind; then each mode (slide, climb, jump, jet, dive, weightless) adjusts flat and vertical parts; moves, snaps to the floor or deck, lets Cosmos push it out of solids, faces, then animates.",
    "why": "One ordered pass avoids modes fighting; the order matters (seated and escorted return early, ground after movement).",
    "change": "Add a mode by deciding where in the order it overrides `flat` / `vert`. Delta is capped at 0.05 s so a hitch never tunnels you through the ground."
   },
@@ -438,6 +438,13 @@
    "how": "Deck: above its floor; else above `floor_at`.",
    "why": "For the HUD, jet dust and tests.",
    "change": "Follows `floor_at`."
+  },
+  "func burn": {
+   "role": "A slow, steady hurt (a solar storm's rays, from CosmosStorms): shield first, then health; no flash and no knock-back.",
+   "how": "Resets the time since a hit (so neither recovers while it lasts), takes from the shield then health, and if health runs out goes down and tells Cosmos.",
+   "why": "A hit's flash and shove every frame would be unbearable for damage that ticks continuously.",
+   "change": "Pass damage per call (already times delta). Sudden damage goes through the hit path instead.",
+   "hash": "10e6892339f4"
   }
  }
 }

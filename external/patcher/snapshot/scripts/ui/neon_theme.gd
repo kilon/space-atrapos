@@ -203,10 +203,99 @@ static func menu_button_styles() -> Dictionary:
 
 ## A cut-corner frame: fill, outline, optional inner shape.
 static func _frame_icon(w: int, h: int, outline: Array, fill: Color, stroke: Color, inner: Array = [], inner_col := Color(0, 0, 0, 0)) -> ImageTexture:
-	var layers := [{"pts": Icons.poly(outline), "fill": fill, "stroke": stroke, "width": 2.0}]
+	var layers := [{"pts": Icons.poly(outline), "fill": fill, "stroke": stroke, "width": 2.0, "flat": true}]
 	if not inner.is_empty():
 		layers.append({"pts": Icons.poly(inner), "fill": inner_col})
 	return Icons.paint(w, h, layers)
+
+
+## A tick box (the cut-corner box, a tick in it) or a choice of one (`radio`: a ring, a dot in it), `px` points wide;
+## `off`: dimmed - it can't be changed.
+static func check_icon(px: int, on: bool, radio := false, off := false) -> ImageTexture:
+	var k := px / 22.0
+	var rim := Color(DISABLED, 0.55) if off else (CYAN if on else Color(CYAN, 0.75))
+	var mark := Color(DISABLED, 0.9) if off else PINK
+	var bg := Color(BG_LIGHT if on else BG, 1.0)
+	var layers := []
+	var sw := 2.0 if px >= 20 else 1.5
+	if radio:
+		layers.append({"pts": Icons.arc(Vector2(11, 11) * k, 8.5 * k, 0.0, TAU, 32), "fill": bg, "stroke": rim, "width": sw, "flat": true})
+		if on:
+			layers.append({"pts": Icons.arc(Vector2(11, 11) * k, 4.2 * k, 0.0, TAU, 24), "fill": mark})
+	else:
+		var box := [[5, 2], [20, 2], [20, 17], [17, 20], [2, 20], [2, 5]]
+		layers.append({"pts": Icons.poly(box.map(func(q): return [q[0] * k, q[1] * k])), "fill": bg, "stroke": rim, "width": sw, "flat": true})
+		if on:
+			layers.append({"pts": Icons.poly([[6.5 * k, 11 * k], [10 * k, 14.5 * k], [16 * k, 7 * k]]), "closed": false, "stroke": mark, "width": 2.5 if px >= 20 else 2.0})
+	return Icons.paint(px, px, layers)
+
+
+## A switch: its track, the knob at the left (off) or lit at the right (on); `off`: dimmed.
+static func switch_icon(on: bool, off := false) -> ImageTexture:
+	var track := [[8, 2], [44, 2], [44, 16], [38, 22], [2, 22], [2, 8]]
+	var rim := Color(DISABLED, 0.5) if off else (CYAN if on else Color(CYAN, 0.5))
+	var knob := Color(DISABLED, 0.6 if on else 0.4) if off else (PINK if on else Color(DISABLED, 0.8))
+	var fill := (hi_bg(1.0, 0.25) if on and not off else Color(BG, 1.0))
+	var k := [[30, 6], [40, 6], [40, 16], [38, 18], [28, 18], [28, 8]] if on else [[8, 6], [18, 6], [18, 18], [6, 18], [6, 8]]
+	return Icons.paint(46, 24, [{"pts": Icons.poly(track), "fill": fill, "stroke": rim, "width": 2.0, "flat": true}, {"pts": Icons.poly(k), "fill": knob}])
+
+
+## A small arrowhead in a w x h box: "down", "up", "right" or "left" - an open chevron, its ends round.
+static func chevron_icon(w: int, h: int, way: String, col: Color, sw := 2.0) -> ImageTexture:
+	var c := Vector2(w, h) * 0.5
+	var r := minf(w, h) * 0.5 - sw * 0.5 - 0.5      # (the arrow's half width)
+	var d := minf(r * 0.62, maxf(w, h) * 0.5 - sw)   # (its depth)
+	var dir: Vector2 = {"down": Vector2(0, 1), "up": Vector2(0, -1), "right": Vector2(1, 0), "left": Vector2(-1, 0)}[way]
+	var side := dir.orthogonal()
+	if h * 2 <= w:   # (a flat box - a number field's up and down: wide and shallow)
+		r = w * 0.5 - 4.0
+		d = h * 0.5 - sw * 0.5 - 0.5
+	return Icons.paint(w, h, [{"pts": PackedVector2Array([c - dir * d * 0.5 + side * r, c + dir * d * 0.5, c - dir * d * 0.5 - side * r]),
+		"closed": false, "stroke": col, "width": sw}])
+
+
+## The small marks the engine's own widgets draw (a drop-down's arrow, a tree's arrows and tick boxes, a menu's ticks, a
+## number field's up and down, a field's clear, the tabs' arrows, the code editor's fold marks, a window's close): the
+## engine's are 16-pixel pictures in grey - these are the theme's, the same sizes (so nothing moves), sharp at any scale.
+static func _small_marks(t: Theme) -> void:
+	var mark := Color(1, 1, 1)   # (tinted by the widget where it tints: the font's colour, the fold colour)
+	t.set_icon("arrow", "OptionButton", chevron_icon(12, 12, "down", mark))
+	t.set_constant("modulate_arrow", "OptionButton", 1)   # (the arrow in the text's colour: ink on a lit button)
+	t.set_icon("arrow", "Tree", chevron_icon(16, 16, "down", HEAD))
+	t.set_icon("arrow_collapsed", "Tree", chevron_icon(16, 16, "right", HEAD))
+	t.set_icon("arrow_collapsed_mirrored", "Tree", chevron_icon(16, 16, "left", HEAD))
+	t.set_icon("select_arrow", "Tree", chevron_icon(12, 12, "down", TEXT))
+	for type in ["Tree", "PopupMenu"]:
+		for st in ["", "_disabled"]:
+			t.set_icon("unchecked" + st, type, check_icon(16, false, false, st != ""))
+			t.set_icon("checked" + st, type, check_icon(16, true, false, st != ""))
+	for st in ["", "_disabled"]:
+		t.set_icon("radio_unchecked" + st, "PopupMenu", check_icon(16, false, true, st != ""))
+		t.set_icon("radio_checked" + st, "PopupMenu", check_icon(16, true, true, st != ""))
+	t.set_icon("submenu", "PopupMenu", chevron_icon(8, 16, "right", TEXT, 1.5))
+	t.set_icon("submenu_mirrored", "PopupMenu", chevron_icon(8, 16, "left", TEXT, 1.5))
+	for e in [["", TEXT], ["_hover", PINK], ["_pressed", PINK], ["_disabled", Color(DISABLED, 0.6)]]:
+		t.set_icon("up" + str(e[0]), "SpinBox", chevron_icon(16, 8, "up", e[1], 1.5))
+		t.set_icon("down" + str(e[0]), "SpinBox", chevron_icon(16, 8, "down", e[1], 1.5))
+	var cross := func(px: int, col: Color) -> ImageTexture:
+		var m := px * 0.28
+		return Icons.paint(px, px, [{"pts": Icons.poly([[m, m], [px - m, px - m]]), "closed": false, "stroke": col, "width": 2.0},
+			{"pts": Icons.poly([[px - m, m], [m, px - m]]), "closed": false, "stroke": col, "width": 2.0}])
+	t.set_icon("clear", "LineEdit", cross.call(16, TEXT_DIM))
+	t.set_icon("close", "TabBar", cross.call(16, TEXT_DIM))
+	t.set_icon("close", "Window", cross.call(16, TEXT))
+	t.set_icon("close_pressed", "Window", cross.call(16, PINK))
+	for type in ["TabContainer", "TabBar"]:
+		t.set_icon("increment", type, chevron_icon(16, 16, "right", TEXT_DIM))
+		t.set_icon("increment_highlight", type, chevron_icon(16, 16, "right", PINK))
+		t.set_icon("decrement", type, chevron_icon(16, 16, "left", TEXT_DIM))
+		t.set_icon("decrement_highlight", type, chevron_icon(16, 16, "left", PINK))
+	t.set_icon("can_fold", "CodeEdit", chevron_icon(16, 16, "down", mark))
+	t.set_icon("folded", "CodeEdit", chevron_icon(16, 16, "right", mark))
+	t.set_icon("can_fold_code_region", "CodeEdit", chevron_icon(12, 12, "down", mark, 1.5))
+	t.set_icon("folded_code_region", "CodeEdit", chevron_icon(12, 12, "right", mark, 1.5))
+	for e in [["expanded_arrow", "down"], ["expanded_arrow_mirrored", "down"], ["folded_arrow", "right"], ["folded_arrow_mirrored", "left"]]:
+		t.set_icon(str(e[0]), "FoldableContainer", chevron_icon(16, 16, str(e[1]), HEAD))
 
 
 ## The title's font: Atrapos Sans Bold, letter-spaced wide.
@@ -354,21 +443,16 @@ static func build() -> Theme:
 		t.set_color("font_pressed_color", type, TEXT)
 		t.set_color("font_hover_pressed_color", type, HEAD)
 		t.set_color("font_focus_color", type, TEXT)
-	var box := [[5, 2], [20, 2], [20, 17], [17, 20], [2, 20], [2, 5]]
-	var check_off := _frame_icon(22, 22, box, Color(BG, 1.0), Color(CYAN, 0.75))
-	var check_on := Icons.paint(22, 22, [{"pts": Icons.poly(box), "fill": Color(BG_LIGHT, 1.0), "stroke": CYAN, "width": 2.0},
-		{"pts": Icons.poly([[6, 11], [10, 15], [17, 6]]), "closed": false, "stroke": PINK, "width": 3.0}])
-	t.set_icon("unchecked", "CheckBox", check_off)
-	t.set_icon("checked", "CheckBox", check_on)
-	t.set_icon("radio_unchecked", "CheckBox", check_off)
-	t.set_icon("radio_checked", "CheckBox", check_on)
-	var sw_track := [[8, 2], [44, 2], [44, 16], [38, 22], [2, 22], [2, 8]]
-	var sw_off := _frame_icon(46, 24, sw_track, Color(BG, 1.0), Color(CYAN, 0.5), [[8, 6], [18, 6], [18, 18], [6, 18], [6, 8]], Color(DISABLED, 0.8))
-	var sw_on := _frame_icon(46, 24, sw_track, hi_bg(1.0, 0.25), CYAN, [[30, 6], [40, 6], [40, 16], [38, 18], [28, 18], [28, 8]], PINK)
-	for k in ["checked", "checked_mirrored"]:
-		t.set_icon(k, "CheckButton", sw_on)
-	for k in ["unchecked", "unchecked_mirrored"]:
-		t.set_icon(k, "CheckButton", sw_off)
+	# (a tick box is the theme's cut-corner box, a choice of one a ring - each with a dimmed picture for when it's off limits)
+	for st in ["", "_disabled"]:
+		var off: bool = st != ""
+		t.set_icon("unchecked" + st, "CheckBox", check_icon(22, false, false, off))
+		t.set_icon("checked" + st, "CheckBox", check_icon(22, true, false, off))
+		t.set_icon("radio_unchecked" + st, "CheckBox", check_icon(22, false, true, off))
+		t.set_icon("radio_checked" + st, "CheckBox", check_icon(22, true, true, off))
+		for m in ["", "_mirrored"]:
+			t.set_icon("checked" + st + m, "CheckButton", switch_icon(true, off))
+			t.set_icon("unchecked" + st + m, "CheckButton", switch_icon(false, off))
 
 	# Panels and popups.
 	var panel := box(Color(CYAN, 0.55), BG, 1, 6)
@@ -442,8 +526,11 @@ static func build() -> Theme:
 	var gem := [[11, 6], [16, 11], [11, 16], [6, 11]]
 	var grab := _frame_icon(22, 22, diamond, Color(BG, 1.0), CYAN, gem, CYAN)
 	var grab_hi := _frame_icon(22, 22, diamond, hi_bg(1.0, 0.18), PINK, gem, PINK)
-	t.set_icon("grabber", "HSlider", grab)
-	t.set_icon("grabber_highlight", "HSlider", grab_hi)
+	var grab_off := _frame_icon(22, 22, diamond, Color(BG, 1.0), Color(DISABLED, 0.6), gem, Color(DISABLED, 0.6))
+	for type in ["HSlider", "VSlider"]:
+		t.set_icon("grabber", type, grab)
+		t.set_icon("grabber_highlight", type, grab_hi)
+		t.set_icon("grabber_disabled", type, grab_off)
 
 	# Scroll bars.
 	for type in ["VScrollBar", "HScrollBar"]:
@@ -524,4 +611,5 @@ static func build() -> Theme:
 	t.set_font("italics_font", "RichTextLabel", slanted(body_font()))
 	t.set_font("bold_italics_font", "RichTextLabel", slanted(heavy_font()))
 	t.set_color("font_outline_color", "RichTextLabel", Color(0, 0, 0, 0.5))
+	_small_marks(t)
 	return t

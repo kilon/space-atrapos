@@ -70,6 +70,8 @@ func _run() -> void:
 	print("FPS tour: target %d FPS, %s, %s" % [TARGET, DisplayServer.window_get_size(), RenderingServer.get_video_adapter_name()])
 	await _title()
 	await _space3d()
+	await _storms_caves_gas()
+	await _sea()
 	await _talos()
 	await _loading()
 	_set_scene(null)
@@ -130,7 +132,7 @@ func _measure(name: String, seconds := SECONDS) -> void:
 	for k in cost:
 		cost[k] /= maxf(1.0, frames.size())
 	_record(name, frames, cost)
-	if _attrib and not results[-1]["ok"]:
+	if _attrib:   # (asked for: every scenario measured attributed)
 		await _attribute()
 
 
@@ -507,6 +509,233 @@ func _space3d() -> void:
 	await _set_scene(null)
 
 
+## Back aboard (the walker gone, the camera on the ship) - for a warp.
+func _to_ship(c: Node) -> void:
+	if c.walker:
+		c.walker.queue_free()
+		c.walker = null
+		c.cam.to_ship()
+	await process_frame
+
+
+## On foot on planet `i`, landed at `dir` (planet-local, unit).
+func _on_foot(c: Node, i: int, dir: Vector3) -> void:
+	await _to_ship(c)
+	c.warp_to(i, 40.0, 0.0, 0.0, dir)
+	c.land()
+	for k in 200:
+		c.ship._process(1.0 / 30.0)
+	c.disembark()
+	for k in 30:
+		await process_frame
+	c.walker.drive = {}
+	c.walker.set_deck(null)
+	c.walker.hp = 100000.0
+
+
+## The great storms (a twister near you, a cyclone's rain, a solar storm on an airless world), the caves' great
+## caverns and passages, and a gas giant's inside (its depths, a floating base, a pod of sky whales).
+func _storms_caves_gas() -> void:
+	if not _wanted("3d"):
+		return
+	await _title_warmed()
+	galaxy.current_system = galaxy.HOME
+	load("res://scripts/world/space/cosmos.gd").arrive_from = ""
+	await _set_scene(load("res://scenes/world/cosmos.tscn").instantiate())
+	while not _scene.build_settled():
+		await process_frame
+	var c: Node = _scene
+	c.ship.control = false
+	c.ship.hull = 1e9
+	c.ship.shield = 1e9
+	c._pirate_cd = 9999.0
+	var WS: GDScript = load("res://scripts/world/space/weather_storms.gd")
+	var SS: GDScript = load("res://scripts/world/space/solar_storm.gd")
+	# A twister 120 m off, on a world with air.
+	var airy := -1
+	var airless := -1
+	for k in c.planets.size():
+		var p: Node3D = c.planets[k]
+		if p.weather != null and p.weather.air and p.shape.sea == 1 and airy < 0:
+			airy = k
+		if p.weather != null and not p.weather.air and p.shape.kind == "rocky" and airless < 0:
+			airless = k
+	if airy >= 0:
+		await _on_foot(c, airy, c.land_up(airy))
+		var pl: Node3D = c.planets[airy]
+		var d: Vector3 = pl.to_local(c.walker.global_position).normalized()
+		var side := (Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).cross(d).normalized()
+		var at := d.rotated(side, 120.0 / pl.radius)
+		pl.weather.forced = {"twisters": [{"id": 1, "dir": at, "k": 1.0, "r0": 15.0, "kind": "twister", "cell": 0, "spin": 1.0,
+			"age": 60.0, "life": 200.0, "move": Vector3.ZERO}]}
+		c.walker.heading = (pl.to_global(at * pl.radius) - c.walker.global_position).normalized()
+		for k in 90:
+			await process_frame
+		await _measure("3d space: on foot by a twister")
+		# Under a cyclone's eyewall: its wind and rain.
+		var mid := d.rotated(side, -0.6 * float(WS.CYCLONE_REACH[1]))
+		pl.weather.forced = {"cyclone": {"mid": mid, "r": float(WS.CYCLONE_REACH[1]), "strong": 1.0, "eye": float(WS.CYCLONE_REACH[1]) * float(WS.CYCLONE_EYE),
+			"spin": 1.0, "angle": 0.0, "p": 0.5}}
+		for k in 90:
+			await process_frame
+		await _measure("3d space: in a cyclone's rain")
+		pl.weather.forced = {}
+	# A solar storm on an airless world's day side.
+	if airless >= 0:
+		var al: Node3D = c.planets[airless]
+		await _on_foot(c, airless, al.sun_local.normalized())
+		SS.forced = {"phase": "storm", "k": 1.0, "eta": -1.0, "left": 100.0}
+		c.walker.drive = {"move": Vector2(0.0, 0.5)}
+		for k in 90:
+			await process_frame
+		await _measure("3d space: a solar storm on an airless world")
+		SS.forced = {}
+		c.walker.drive = {}
+	# The caves: a great cavern, then walking a passage.
+	for k in c.planets.size():
+		var pl: Node3D = c.planets[k]
+		var caves: Array = pl.shape.caves.filter(func(cv): return not cv["under"] and not (cv.get("great", []) as Array).is_empty())
+		if caves.is_empty():
+			continue
+		var cave: Dictionary = caves[0]
+		await _on_foot(c, k, ((cave["mouth"] as Vector3) - (cave["way"] as Vector3) * 30.0).normalized())
+		c.walker.planet = pl
+		var cv = pl.shape.cav
+		var rm: Dictionary = cave["rooms"][cave["great"][0]]
+		var c0: Vector3 = cv.unwarped(rm["c"])
+		var up := c0.normalized()
+		var t1 := up.cross(Vector3.UP if absf(up.y) < 0.9 else Vector3.RIGHT).normalized()
+		var spot: Vector3 = c0 + t1 * float(rm["rh"]) * 0.55 + up * 2.0
+		var fl: Vector3 = spot.normalized() * (pl.radius + pl.shape.floor_below(spot))
+		c.walker.global_position = pl.to_global(fl + fl.normalized() * 0.05)
+		c.walker.velocity = Vector3.ZERO
+		var f: Vector3 = pl.to_global(c0) - c.walker.global_position
+		var wu: Vector3 = c.walker.up()
+		c.walker.heading = (f - wu * f.dot(wu)).normalized()
+		var t0 := Time.get_ticks_msec()
+		for i in 8:
+			await process_frame
+		while Time.get_ticks_msec() - t0 < 60000 and (pl.voxels == null or pl.voxels.building()):
+			await process_frame
+		print("cavern: its rock in %d ms" % (Time.get_ticks_msec() - t0))
+		await _measure("3d space: in a great cavern")
+		c.walker.drive = {"move": Vector2(0.0, 0.6)}
+		await _measure("3d space: walking through a cave system")
+		c.walker.drive = {}
+		break
+	# A gas giant: into its clouds, by a floating base, among its sky whales.
+	var gas: Node3D = null
+	for p in c.planets:
+		if p.shape.kind == "gas":
+			gas = p
+	if gas:
+		await _to_ship(c)
+		var R: float = gas.radius
+		var sun_l: Vector3 = gas.sun_local.normalized()
+		var day_up: Vector3 = sun_l.rotated(sun_l.cross(Vector3.UP).normalized(), 0.5).normalized()
+		var side: Vector3 = day_up.cross(Vector3.UP).normalized()
+		var put := func(p_local: Vector3, look_local: Vector3) -> void:
+			c.ship.global_position = gas.to_global(p_local)
+			c.ship.look_at(gas.to_global(look_local), gas.global_basis * p_local.normalized())
+			c.ship.velocity = Vector3.ZERO
+			c._shift_origin(true)
+			c.cam._q = c.ship.global_basis.get_rotation_quaternion()
+		var u: Vector3 = day_up * R * 0.95
+		put.call(u, u + side * R * 0.3)
+		c.ship.drive = {"throttle": 0.3}
+		for k in 120:
+			await process_frame
+		await _measure("3d space: inside a gas giant")
+		c.ship.drive = {}
+		for s in c.stations:
+			if str(s.get_script().resource_path).ends_with("cosmos_gas_base.gd"):
+				var bl: Vector3 = gas.to_local(s.global_position)
+				var bu: Vector3 = bl.normalized()
+				put.call(bl + bu.cross(Vector3.UP).normalized() * 700.0 + bu * 120.0, bl)
+				for k in 180:
+					await process_frame
+				await _measure("3d space: by a floating base")
+				break
+		var GG: GDScript = load("res://scripts/sim/gas_giants.gd")
+		var pods: Array = c.gas.pods if not c.gas.pods.is_empty() else GG.pods_of(gas.rec)
+		if not pods.is_empty():
+			var w0: Vector3 = GG.whale_at(R, pods[0], 0, galaxy.time)
+			var ws: Vector3 = w0.normalized().cross(Vector3.UP).normalized()
+			put.call(w0 + ws * 500.0 + w0.normalized() * 40.0, w0)
+			for k in 30:
+				await process_frame
+			c.gas.settle_whales()
+			for k in 120:
+				await process_frame
+			await _measure("3d space: among sky whales")
+	await _set_scene(null)
+
+
+## A sea world's harbour with its ships (the game's own harbours: worked out as you come near), then aboard one.
+func _sea() -> void:
+	if not _wanted("3d"):
+		return
+	await _title_warmed()
+	galaxy.current_system = galaxy.HOME
+	load("res://scripts/world/space/cosmos.gd").arrive_from = ""
+	await _set_scene(load("res://scenes/world/cosmos.tscn").instantiate())
+	while not _scene.build_settled():
+		await process_frame
+	var c: Node = _scene
+	c.ship.control = false
+	c._pirate_cd = 9999.0
+	var SP: GDScript = load("res://scripts/world/sea/sea_ports.gd")
+	var sea: Node = c.get_node("Sea")
+	for i in c.planets.size():
+		var pl: Node3D = c.planets[i]
+		if pl.shape.sea != 1:
+			continue
+		await _on_foot(c, i, c.land_up(i))
+		var W: Dictionary = {}
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 60000:
+			await process_frame
+			W = sea.world(pl)
+			if not W.is_empty() and W["ready"]:
+				break
+		if W.is_empty() or not W["ready"] or (W["ports"] as Array).is_empty():
+			continue
+		var p0: Dictionary = W["ports"][0]
+		var quay: Vector3 = SP.to_world(p0, pl.radius, Vector3(0, 0.2, SP.FRONT_Z - 6.0))
+		c.call("_set_down_on_world", str(pl.rec["name"]), [quay.x, quay.y, quay.z])
+		var ship: Node3D = null
+		t0 = Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 60000:
+			await process_frame
+			var h = (W["harbours"] as Array)[0]
+			if h == null or not h.built:
+				continue
+			var best := INF
+			for id in W["ships"]:
+				var sh: Node3D = W["ships"][id]
+				if is_instance_valid(sh) and sh.global_position.distance_to(c.walker.global_position) < best:
+					best = sh.global_position.distance_to(c.walker.global_position)
+					ship = sh
+			if ship:
+				break
+		print("sea: harbour of %s, ship %s, in %d ms" % [pl.rec["name"], ship, Time.get_ticks_msec() - t0])
+		c.walker.hp = 100000.0
+		c.walker.drive = {"move": Vector2(0.0, 0.4)}
+		for k in 60:
+			await process_frame
+		await _measure("3d space: a harbour, its ships loading")
+		if ship:
+			c.walker.drive = {}
+			c.walker.set_deck(ship)
+			c.walker.global_position = ship.to_global(ship.on_deck(Vector3(0.8, 0, 1.0)))
+			c.walker.set_deck(ship)
+			for k in 120:
+				await process_frame
+			await _measure("3d space: aboard a ship")
+		break
+	await _set_scene(null)
+
+
 # --- Title -----------------------------------------------------------------
 
 ## Under the sea (CosmosUnderwater): the camera dived 5 m under the surface
@@ -678,6 +907,12 @@ func _watch(name: String, action: Callable, done: Callable, timeout := 30.0) -> 
 		var now := Time.get_ticks_usec()
 		frames.append((now - last) / 1000.0)
 		split.append([(marks[0] - last) / 1000.0, (marks[1] - marks[0]) / 1000.0])
+		var nn := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+		var nr := int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT))
+		if frames[-1] > LOAD_MS:
+			print("       (frame %d: %.0f ms - nodes %+d, resources %+d, %s)" % [frames.size() - 1, frames[-1], nn - _sn, nr - _sr, current_scene.name if current_scene else "-"])
+		_sn = nn
+		_sr = nr
 		last = now
 		if after < 0 and done.call():
 			after = 0
@@ -702,6 +937,9 @@ func _watch(name: String, action: Callable, done: Callable, timeout := 30.0) -> 
 		"" if after >= 0 else "  (never finished)"])
 	if not long.is_empty():
 		print("       long frames (ms): %s" % ", ".join(long.slice(0, 24)))
+		var over := long.filter(func(x): return str(x).contains("scripts"))
+		if not over.is_empty():
+			print("       over %d ms: %s" % [LOAD_MS, ", ".join(over.slice(0, 8))])
 
 
 func _loading() -> void:

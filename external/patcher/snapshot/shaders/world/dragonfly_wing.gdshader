@@ -1,7 +1,8 @@
 // The dragonfly's four wings (CosmosDragonfly): glass-thin membrane with a
 // faint rainbow sheen, veined - the long veins along the span crowded toward
 // the leading edge, cross-veins between them, polygonal cells toward the
-// trailing edge - the nodus, a dark stigma near each tip, an amber base.
+// trailing edge - the nodus, a dark stigma near each tip, an amber base; pleated along its long veins, the sun
+// coming through it.
 // UV: (along the span 0 root .. 1 tip, across the chord 0 leading .. 1 trailing);
 // UV2: (side -1 / 1, 0 fore / 1 hind). Beaten round their hinges here: a
 // stroke up and down, the wing twisted along it (feathering), the tip lagging;
@@ -102,14 +103,19 @@ void fragment() {
 	vec3 vein = vec3(0.02, 0.02, 0.025) + tint.rgb * 0.03;
 	vec3 col = mix(mem, vein, v);
 	col = mix(col, stigma.rgb, stg);
-	float a = 0.07 + fres * 0.3 + amber * 0.25;
+	// (corrugated: the membrane pleated along its long veins - the light breaks on the folds)
+	float pleat = sin(c * 3.14159 * 9.0) * (1.0 - smoothstep(0.45, 0.7, c));
+	float sheen = pow(1.0 - ndv, 2.0) * (0.5 + 0.5 * pleat);
+	col += rainbow * sheen * 0.25 * (1.0 - v);
+	float a = 0.08 + fres * 0.34 + amber * 0.25 + sheen * 0.1;
 	a = max(a, v * 0.85);
 	a = max(a, stg * 0.97);
 	// (the edge of the grid: the outline is the mesh's own, softened)
 	ALBEDO = col;
 	ALPHA = clamp(a, 0.0, 1.0);
 	METALLIC = 0.0;
-	ROUGHNESS = mix(0.06, 0.6, max(v, stg));
+	ROUGHNESS = mix(0.05, 0.6, max(v, stg));
+	BACKLIGHT = (tint.rgb * 0.35 + rainbow * 0.25) * (1.0 - max(v, stg));   // (the sun through the membrane)
 	SPECULAR = mix(0.75, 0.15, max(v, stg));   // (the veins dull: the glass between them shines)
 	EMISSION = vec3(1.0, 0.25, 0.15) * flash * 0.5;
 }

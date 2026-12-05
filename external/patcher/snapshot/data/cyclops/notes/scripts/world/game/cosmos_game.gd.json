@@ -58,18 +58,18 @@
    "change": "Called from Cosmos's base at build; keep it cheap when a game exists."
   },
   "func snapshot": {
-   "hash": "4c91e971ece1",
+   "hash": "54c5be65452c",
    "role": "The game as a save dictionary, brought up to date from the running scene.",
-   "how": "Copies the loaded state, refreshes the simulation sections, writes your position in map units, and notes where you are on foot (on a planet, in a port without your ship, your ship docked elsewhere), then hull, shields and `extra`.",
+   "how": "Copies the loaded state, refreshes the simulation sections, writes your position in map units, and notes where you are on foot (on a planet, in a port without your ship, your ship docked elsewhere), then hull, shields, a gas giant's air if you're in one (CosmosGas.save_into), and `extra` as `cosmos3d`.",
    "why": "Positions on a planet are saved planet-local because the world turns while you're away.",
    "change": "A new place you can be needs its own note in `extra` here and a reader in Cosmos; erase stale notes first, as the code does."
   },
   "func save": {
-   "hash": "af357e89f6bf",
-   "role": "Saves the game to the autosave slot.",
-   "how": "Refuses when Cosmos says it can't save (aboard a moving ship), else writes `snapshot` with SaveGame and keeps it as the new state.",
-   "why": "Keeping the written state means the next save carries over exactly what's on disk.",
-   "change": "Called on docking, jumping, the Save terminal and the menu; add conditions to Cosmos's `can_save`, not here."
+   "hash": "abd9ec81de55",
+   "role": "Saves the game to the game's slot; with `background`, off the frame.",
+   "how": "Refuses when the cosmos can't save now (aboard a moving ship). Takes a snapshot; background: hands it to `SaveGame.save_in_background` and keeps it as `state` at once; else writes it now and keeps it if that worked.",
+   "why": "The arrival autosave written at once was a 174 ms frame; in the background it's spread over frames and a worker.",
+   "change": "Use background for automatic saves; the player's own saves stay immediate so they can report failure."
   }
  }
 }

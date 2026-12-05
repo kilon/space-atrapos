@@ -239,11 +239,7 @@ static func coarsest(chain: Dictionary, full: int) -> int:
 ## (Main thread) Give `mesh` its chain: `surfaces` - the arrays each of its surfaces
 ## was made from (in order) - simplified on a worker, then the surfaces swapped for
 ## ones with the chain (materials kept) by pump(), a few a frame. Once per mesh.
-## `pre` (a character's baked shading - ModelShade.bake): called on the worker with each
-## surface's arrays before its chain is made - it may change them in place, and may return
-## finer arrays (more vertices after the same first ones, so the chain's indices still fit):
-## those are the ones swapped in.
-static func later(mesh: ArrayMesh, surfaces: Array, fmt := 0, morph := false, pre := Callable()) -> void:
+static func later(mesh: ArrayMesh, surfaces: Array, fmt := 0, morph := false) -> void:
 	if mesh == null or surfaces.is_empty():
 		return
 	var id := mesh.get_instance_id()
@@ -252,7 +248,7 @@ static func later(mesh: ArrayMesh, surfaces: Array, fmt := 0, morph := false, pr
 		_lock.unlock()
 		return
 	_done[id] = true
-	var job := [-1, weakref(mesh), surfaces, [], fmt, morph, pre]   # (pre: run on the worker on each surface's arrays first - a character's baked shading)
+	var job := [-1, weakref(mesh), surfaces, [], fmt, morph]
 	if not morph:
 		job[0] = WorkerThreadPool.add_task(_work.bind(job), false, "lod chain")
 	_jobs.append(job)   # (a morphing one started by pump(), MORPH_TASKS at a time: a town's arrival not every core busy)
@@ -264,11 +260,7 @@ static func _work(job: Array) -> void:
 	for arr: Array in job[2]:
 		if _quitting:
 			return   # (leaving: a task waited for before it began runs on the waiting thread - nothing to do)
-		var fine: Variant = (job[6] as Callable).call(arr) if (job[6] as Callable).is_valid() else null
 		out.append(LodMorph.cached(arr, _stop) if job[5] else lods(arr, int(job[4])))
-		if fine is Array and not is_same(fine, arr):   # (pre's finer arrays - more vertices after arr's own, the chain's indices still fitting: the ones swapped in)
-			for k in arr.size():
-				arr[k] = (fine as Array)[k]
 
 
 ## (Each frame) Chains made swapped in, within PUMP_US.
@@ -308,10 +300,10 @@ static func pump() -> void:
 		var mesh: ArrayMesh = (job[1] as WeakRef).get_ref()
 		if mesh == null:
 			continue
-		_swap(mesh, job[2], job[3], int(job[4]), (job[6] as Callable).is_valid())
+		_swap(mesh, job[2], job[3], int(job[4]))
 
 
-static func _swap(mesh: ArrayMesh, surfaces: Array, chains: Array, fmt: int, changed := false) -> void:
+static func _swap(mesh: ArrayMesh, surfaces: Array, chains: Array, fmt: int) -> void:
 	if mesh.get_surface_count() != surfaces.size() or chains.size() != surfaces.size():
 		return   # (changed meanwhile: left as it is)
 	var any := false
@@ -320,8 +312,8 @@ static func _swap(mesh: ArrayMesh, surfaces: Array, chains: Array, fmt: int, cha
 	var morph := false
 	for c: Dictionary in chains:
 		morph = morph or c.has("custom2")
-	if not any and not changed:
-		return   # (no chain, and its arrays as they were: nothing to swap in)
+	if not any:
+		return
 	var mats: Array = []
 	var names: Array = []
 	for s in mesh.get_surface_count():

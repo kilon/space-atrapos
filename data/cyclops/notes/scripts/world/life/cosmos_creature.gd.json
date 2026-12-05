@@ -164,11 +164,11 @@
    "change": "Keep heavy work out of it. Order matters: behaviour, then ground, then facing, then animation."
   },
   "func _gait": {
-   "hash": "8ba648d32dca",
+   "hash": "a415a8f56b9b",
    "role": "The kit's walk: legs swinging and their knees bending, the body bobbing, the tail, wings (beating in the air, folded on the ground), tentacles and head moving with its speed.",
-   "how": "`_swing` eases towards how hard the legs should swing for this speed. The phase advances so that one swing covers exactly the ground a leg of that length reaches (`reach_m`): the planted foot stays where it is. Walkers turn hips about x and bend the knee as the foot comes forward; splayed (insect) legs turn about y. `_fold` eases the wings between folded along the flanks and spread.",
+   "how": "`_swing` eases towards how hard the legs should swing for this speed. While it walks on legs, the phase advances so one swing covers exactly the ground a leg of that length reaches (`reach_m`, clamped 2-26 rad/s): the planted foot stays put; standing or legless it ticks slowly. Walkers turn hips about x and bend the knee as the foot comes forward; splayed (insect) legs turn about y. `_fold` eases the wings between folded along the flanks and spread; the head nods, dips when idle and eases to its place ahead of the body.",
    "why": "Turning pivots is cheaper than skinning, and every kit animal walks with no animation data; matching pace to stride is what stops feet sliding.",
-   "change": "Part lists come from CreatureLook.dress (a leg: [hip, phase, knee or null, side when splayed]); the rest height is `_body_base`."
+   "change": "Part lists come from CreatureLook.dress (a leg: [hip, phase, knee or null, side when splayed]); the rest height is `_body_base`; the bob and nod sizes are the small constants here."
   },
   "func animate": {
    "hash": "7257cb512571",

@@ -1,6 +1,6 @@
 {
  "file": {
-  "role": "The Automaton's MAP > PLANET page: a 3D globe of a planet made from its real ground, with fog of war, its towns, caves, camps and you marked; zooming into a town you've visited dives down until a flat plan of the town takes over. MapsPage hosts it; it reads Cosmos, Galaxy (fog, visited towns), PlanetShape, CosmosTown and CosmosRoads.",
+  "role": "The Automaton's MAP > PLANET page: a 3D globe of a planet made from its real ground, with fog of war, its towns, harbours, caves, camps and you marked; zooming into a town you've visited dives down until a flat plan of the town takes over. MapsPage hosts it; it reads Cosmos, Galaxy (fog, visited towns), PlanetShape, CosmosTown, TownStreets, SeaPorts and CosmosRoads.",
   "principles": "- Heavy work on workers, cached statically: globe meshes, town plans and road networks are built once and kept (`KEEP`), adopted in `_process`.\n- The map shows what you've explored: marks and roads are filtered by the planet's fog.\n- One zoom from globe to street: the globe's camera narrows its view near the ground, and the plan is laid over it at the same north and scale until it takes over (and back).\n- It reuses the game's own data (heights, palette, town layouts, roads), so the map matches the world.",
   "change": "- Knobs are the consts at the top (`N`, `EXAG`, `PLAN_PPM`, `PLAN_FROM`, `ANIM_S`, colours).\n- A new kind of mark: `gather`, then `draw_overlay`, `_rank`, `describe` and `_kind_name`.\n- Every new worker task must be waited for in `finish_tasks`; worker code must not touch nodes.\n- tests/test_maps.gd covers the globe, plans and roads; look at it in the game with Tab > MAP > PLANET."
  },
@@ -33,9 +33,9 @@
    "change": "`_t` is the dictionary `target` returns; code reads its keys (`id`, `shape`, `towns`, `node`), so add keys there, not here."
   },
   "func _ready": {
-   "hash": "2adfa767f525",
-   "role": "Builds the page: the title and legend bar, the globe with the plan stacked over it, and the side column (selected details, its buttons, the list of known places).",
-   "how": "Plain containers and the UI/EditorIcons helpers; the plan sits over the globe with mouse input ignored until it takes over. A click in the list selects that place and turns the globe to it.",
+   "hash": "26fc37f5e090",
+   "role": "Builds the page: the title and legend bar (you, your ship, town, cave/dungeon, pirate camp) with its buttons (back to the globe, whole world, find yourself), the globe with the plan stacked over it, and the side column (selected details, town plan and look-at buttons, the list of known places).",
+   "how": "Plain containers and the UI/EditorIcons helpers; the plan sits over the globe with mouse input ignored, so the globe stays the one driven while the plan blends in. The top buttons and a click in the list first close any open plan, then select or turn the globe.",
    "why": "The globe and plan share one stack so the plan can fade in exactly over the globe's view of the town.",
    "change": "New buttons: follow the `EditorIcons.dress(UI.button(...))` pattern with `FOCUS_NONE` so keys keep driving the map. Keep text at 14 px or more (Settings.MIN_FONT)."
   },
@@ -152,11 +152,11 @@
    "change": "Shader parameter names belong to MapKit's globe shader; change both together."
   },
   "func gather": {
-   "hash": "1aaa8f14f10b",
-   "role": "Collects everything marked on the globe: seen towns, caves and dungeons, pirate camps, your ship and you.",
-   "how": "Filters places by the fog (towns you've visited always show), places each on the globe, and adds you with your heading in north/east terms, your ship only when within three radii.",
+   "hash": "bcc3f6dcecb0",
+   "role": "Collects everything marked on the globe: seen towns, harbours and jetties on sea worlds, caves and dungeons, pirate camps, your ship and you.",
+   "how": "Filters places by the fog (towns you've visited always show, and so do their harbours); harbours come from SeaPorts' cache for the planet's towns. Each mark is placed on the globe (`on_globe`); you get your heading in north/east terms, your ship only when within three radii. A gas giant has no ground places.",
    "why": "The fog of war is the point of the map: what you haven't explored stays hidden.",
-   "change": "A new kind of mark: add it here with `kind`, `dir`, `pos`, `r`, `color`, then give it a shape in `GlobeView.draw_overlay` and words in `describe` / `_kind_name`."
+   "change": "A new kind of mark: add it here with `kind`, `dir`, `pos`, `r`, `color`, then give it a shape in `GlobeView.draw_overlay`, a rank in `_rank` and words in `describe` / `_kind_name`."
   },
   "func _update_info": {
    "hash": "ea66bb10056b",
@@ -166,9 +166,9 @@
    "change": "The Town plan button is enabled only for visited towns; keep that in step with `open_plan`'s check."
   },
   "func _kind_name": {
-   "hash": "f13c3aea1e0e",
-   "role": "A mark's kind in words for the list.",
-   "how": "A match on `kind`.",
+   "hash": "cb0e29f6637d",
+   "role": "A mark's kind in words for the list: city or village (and whether visited), cave, dungeon, pirate camp, harbour or jetty.",
+   "how": "A match on `kind`; a port reads its site's kind.",
    "why": "Keeps the list short and readable.",
    "change": "Add a line for any new mark kind from `gather`."
   },
@@ -180,9 +180,9 @@
    "change": "Latitude and longitude use the same axes as the globe's 30-degree grid; keep them in step."
   },
   "func describe": {
-   "hash": "3ad03116fb62",
+   "hash": "a64e11f958af",
    "role": "A selected mark's details: what it is, where, and how far from you.",
-   "how": "A line per kind, then latitude/longitude, then the great-circle distance from you (or your ship).",
+   "how": "A line per kind (a visited town lists its places; a harbour or jetty says what sails from it), then latitude/longitude, then the great-circle distance from you (or your ship).",
    "why": "Lets you plan a walk or flight from the map.",
    "change": "Town details come from CosmosTown.places; add text for new kinds in the match."
   },
@@ -306,11 +306,11 @@
    "change": "Change the format only together with `_roads_ready`."
   },
   "func bake_plan": {
-   "hash": "ddd068f01fcf",
-   "role": "Draws a town's plan picture from above: ground, roads out, streets, landing field and buildings.",
-   "how": "Fills rectangles on an image using CosmosTown's own layout for the seed; roofs lighter the taller, low objects dim, each edged dark; mipmaps for smooth small display.",
-   "why": "Reusing the town's real layout means the plan matches the streets you walk. It runs on a worker.",
-   "change": "Scale is `PLAN_PPM`; field size (34 m) must match CosmosTown's. Pure: image work only, no nodes."
+   "hash": "eb73de017d98",
+   "role": "Draws a town's plan picture from above: ground, the roads out, its streets, the landing field and the buildings.",
+   "how": "Fills rectangles on an image: the town's square of ground, the roads out (`ways`) stamped along their lines twice - a dark casing, then the road - its paved streets from TownStreets.pieces (main ones lighter), the landing field with its cross, then CosmosTown's boxes for the seed sorted by height: roofs lighter the taller, low things dim, each edged dark. Mipmaps for smooth small display.",
+   "why": "Reusing the town's real layout and streets means the plan matches the streets you walk. It runs on a worker.",
+   "change": "Scale is `PLAN_PPM`; the field size (34 m) must match CosmosTown's. Only AABBs are drawn (a canal bridge's deck is a prism, skipped). Pure: image work only, no nodes."
   },
   "func plan_rect": {
    "hash": "1fd565aa12e4",
@@ -621,11 +621,11 @@
    "change": "Then calls `draw_overlay`."
   },
   "GlobeView.func draw_overlay": {
-   "hash": "4e40a6c9e581",
+   "hash": "d838a6447e31",
    "role": "Draws the marks and their names over the globe.",
-   "how": "Shapes per kind (squares for towns, arches for caves, crosses for camps, a triangle for the ship, a dot with heading for you), fading out as the plan comes in; names placed so they don't overlap, most important first.",
-   "why": "Drawn by script over the picture so the marks stay crisp at any zoom.",
-   "change": "A new mark kind needs a shape here and a rank in `_rank`."
+   "how": "MapIcons glyphs per kind - the same marks as the compass bar and system map: a walled city or a house (its door lit once visited), a cave's mouth, a dungeon's steps, an anchor for a harbour, a camp's tent, your ship's dart - and a dot with a heading line for you; brackets on the selected or hovered one. All fade out as the plan comes in; names are placed so they don't overlap, most important first.",
+   "why": "Drawn by script over the picture so the marks stay crisp at any zoom; one set of glyphs keeps every map speaking the same language.",
+   "change": "A new mark kind needs a case here (and a glyph in MapIcons) and a rank in `_rank`."
   },
   "GlobeView.func _fading_tag": {
    "hash": "8d915d5def9d",
@@ -635,9 +635,9 @@
    "change": "Font size 15 matches `tag`'s use here."
   },
   "GlobeView.func _rank": {
-   "hash": "948ad239e9a0",
+   "hash": "663de522c5cd",
    "role": "Which marks win the space for their names.",
-   "how": "Selected first, then you, your ship, towns, caves, camps.",
+   "how": "Selected first, then you, your ship, towns, harbours / caves / dungeons, camps.",
    "why": "Names never overlap, so the order decides which show.",
    "change": "Give new kinds a rank."
   },
@@ -726,9 +726,9 @@
    "change": "Keep in step with `to_screen`."
   },
   "TownPlan.func _draw": {
-   "hash": "f4710d4973bb",
-   "role": "Draws the plan: picture, named places, you and your ship, then title, north arrow and scale bar.",
-   "how": "Each layer fades in at its own blend (buildings first, names, then you, then the title); the scale bar picks a round length for the zoom.",
+   "hash": "a7e103963566",
+   "role": "Draws the plan: a dark ground, the picture, named places, you and your ship, then title, north arrow and scale bar.",
+   "how": "Each layer fades in at its own blend (background last, buildings first, names, then you, then the title); the picture is drawn with the plan's own transform (offset, turn, scale). Your ship is shown only within 400 m of the town's level; the scale bar picks a round length for the zoom.",
    "why": "Layered fades keep the hand-over from the globe readable.",
    "change": "Place colours: people (vendor, courier, pilot) in `NeonTheme.INFO`, buildings in `HEAD`."
   },

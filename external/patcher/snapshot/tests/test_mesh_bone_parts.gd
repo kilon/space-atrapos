@@ -184,7 +184,10 @@ func test_saved_merged_and_animated() -> void:
 	await _done(ed)
 	tree.root.add_child(n)
 	var body: MeshInstance3D = n.find_child("Body", true, false)
-	var others := n.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m != body and m.skin != null)
+	var base: Node3D = MeshIO.read("res://art/player_3d/player.glb")   # (the model's own skinned layers - its Detail - aren't parts made here)
+	var own := base.find_children("*", "MeshInstance3D", true, false).map(func(m): return str(m.name))
+	base.free()
+	var others := n.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m != body and m.skin != null and not str(m.name) in own)
 	check_eq(others.size(), want_names.size(), "the parts read back, skinned")
 	check(others.all(func(o): return str(o.name) in want_names), "with their names (%s)" % ", ".join(others.map(func(o): return str(o.name))))
 	var nv := 0

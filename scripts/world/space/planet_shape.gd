@@ -156,6 +156,41 @@ func set_flats(list: Array) -> void:
 		var g: Variant = f[5] if f.size() > 5 else null
 		_fdug.append([g["x"], g["z"], g["dug"], float(g["depth"])] if g is Dictionary else null)
 		_fround.append(1 if g is bool and g else 0)
+	_fgrid = []
+	if _fdir.is_empty():
+		return
+	# (a grid of the directions' cube: each cell the flats that can reach it - height() checks those, not every town and harbour)
+	_fgrid.resize(FGRID * FGRID * FGRID)
+	var cell := 2.0 / FGRID
+	for i in _fdir.size():
+		var reach := 2.0 * sin(acos(clampf(minf(_fout[i], _fclear[i]), -1.0, 1.0)) * 0.5) + cell * 0.87
+		var c0: Vector3 = _fdir[i]
+		var lo := Vector3i(((c0 - Vector3.ONE * reach + Vector3.ONE) / cell).floor()).clamp(Vector3i.ZERO, Vector3i.ONE * (FGRID - 1))
+		var hi := Vector3i(((c0 + Vector3.ONE * reach + Vector3.ONE) / cell).floor()).clamp(Vector3i.ZERO, Vector3i.ONE * (FGRID - 1))
+		for x in range(lo.x, hi.x + 1):
+			for y in range(lo.y, hi.y + 1):
+				for z in range(lo.z, hi.z + 1):
+					var mid := Vector3(x + 0.5, y + 0.5, z + 0.5) * cell - Vector3.ONE
+					if mid.distance_to(c0) > reach:
+						continue
+					var k := (x * FGRID + y) * FGRID + z
+					var l: PackedInt32Array = _fgrid[k] if _fgrid[k] != null else PackedInt32Array()
+					l.append(i)
+					_fgrid[k] = l   # (a packed array is a value: put back)
+
+
+const FGRID := 24
+var _fgrid: Array = []              # per cell of the unit cube (FGRID^3): PackedInt32Array of the flats reaching it, or null
+
+
+## The flats that can reach direction `d` (indices, in order) - or null: none.
+func _flats_at(d: Vector3) -> Variant:
+	if _fgrid.is_empty():
+		return null
+	var x := clampi(int((d.x + 1.0) * 0.5 * FGRID), 0, FGRID - 1)
+	var y := clampi(int((d.y + 1.0) * 0.5 * FGRID), 0, FGRID - 1)
+	var z := clampi(int((d.z + 1.0) * 0.5 * FGRID), 0, FGRID - 1)
+	return _fgrid[(x * FGRID + y) * FGRID + z]
 
 
 var _cont := FastNoiseLite.new()
@@ -680,7 +715,10 @@ func height(d: Vector3) -> float:
 	var wt := water
 	if wt != null:   # (its lakes' bowls, its rivers' beds)
 		h = wt.carve(d, h)
-	for i in _fdir.size():
+	var near: Variant = _flats_at(d)
+	if near == null:
+		return h
+	for i: int in near:
 		var c := d.dot(_fdir[i])
 		if c > _fout[i]:   # (the town's plane, through its middle, flat - not round; a harbour's: round, level with its sea)
 			h = lerpf(h, (_fh[i] if _fround[i] == 1 else _fh[i] / c) - radius, smoothstep(_fout[i], _fin[i], c))
@@ -965,9 +1003,11 @@ func bare(d: Vector3) -> bool:
 
 ## True where a town stands (no boulders or plants).
 func cleared(d: Vector3) -> bool:
-	for i in _fdir.size():
-		if d.dot(_fdir[i]) > _fclear[i]:
-			return true
+	var near: Variant = _flats_at(d)
+	if near != null:
+		for i: int in near:
+			if d.dot(_fdir[i]) > _fclear[i]:
+				return true
 	var wt := water
 	return wt != null and wt.covered(d)   # (and its lakes and rivers, their very edges)
 

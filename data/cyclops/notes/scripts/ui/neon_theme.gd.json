@@ -104,11 +104,11 @@
    "change": "Only main_menu.gd uses it; state names must be Button's stylebox names."
   },
   "func _frame_icon": {
-   "hash": "4af58a3ecce6",
-   "role": "Paints a small chamfered icon (checkbox, switch, slider grabber).",
-   "how": "Passes polygon layers - outline with fill and stroke, optional inner shape - to `Icons.paint`.",
+   "hash": "85494bf864c9",
+   "role": "Paints a small cut-corner icon from a frame and an optional inner shape: the slider grabbers.",
+   "how": "One flat layer for the outline (fill and a 2-point stroke), and the inner shape as a second, lit layer, through `Icons.paint`.",
    "why": "Icons drawn from the palette follow GUI looks; no image files to keep in step.",
-   "change": "Points are in pixels of a `w` x `h` image."
+   "change": "Points are in icon points of a `w` x `h` icon (Icons paints them at its density)."
   },
   "func title_font": {
    "hash": "6fc054a8603c",
@@ -182,11 +182,39 @@
    "change": "Fallbacks set on a cached font apply everywhere; check a new language or symbol renders and isn't slow."
   },
   "func build": {
-   "hash": "6d88a47c6a9d",
-   "role": "Builds the Theme every Control uses: buttons, checkboxes, panels, popups, fields, sliders, scroll bars, lists, tabs, labels and fonts.",
-   "how": "Installs fallbacks, then sets styleboxes (from `box`/`lit`/`railed`), colours, icons and fonts per control type from the current palette; cached in `_theme`.",
+   "hash": "3869b2c0c849",
+   "role": "Builds the Theme every Control uses: buttons, checkboxes and switches, panels, popups and tooltips, fields, sliders, scroll bars, lists and trees, progress bars, tabs, labels and fonts (code editors in the code font).",
+   "how": "Installs fallbacks, then sets styleboxes (from `box`/`lit`/`railed`), colours, icons (`check_icon`, `switch_icon`, `_frame_icon`, then `_small_marks` for the engine's small marks) and fonts per control type from the current palette; cached in `_theme`.",
    "why": "One theme on the root keeps every screen in one look and lets `_rebuild` restyle all of it live.",
    "change": "Add a control type in its section; hover/lit states need `INK` text. Cached: after editing, `_rebuild` (or `apply_look`) to see it."
+  },
+  "func check_icon": {
+   "role": "A tick box (the theme's cut-corner box with a tick) or a choice of one (`radio`: a ring with a dot), `px` points wide, on or off, dimmed when it can't be changed.",
+   "how": "Draws in a 22-point design scaled by `px / 22`: the frame flat-filled (lighter when on) with the rim in amber, then the tick as an open stroke or the dot as a filled circle in the highlight colour. Thinner lines below 20 px.",
+   "why": "The engine's checkboxes are grey pictures; these follow the palette and stay sharp at any size, with the same sizes so nothing moves.",
+   "change": "Used for CheckBox (22) and for trees' and menus' ticks (16) in `build` / `_small_marks`; the design's points are in the 22-point box.",
+   "hash": "0d91a553b726"
+  },
+  "func switch_icon": {
+   "role": "A toggle switch: its track, the knob at the left (off) or lit at the right (on); dimmed when it can't be changed.",
+   "how": "A 46 x 24 cut-corner track (lit background when on) and a knob shape, two layers through `Icons.paint`.",
+   "why": "CheckButton's on/off look in the theme's colours, painted once and cached.",
+   "change": "Track and knob points are in the 46 x 24 box; the size is fixed.",
+   "hash": "6aa3eae08af4"
+  },
+  "func chevron_icon": {
+   "role": "A small open arrowhead in a w x h box, pointing down, up, right or left, with round ends.",
+   "how": "Works out the arrow's half width and depth from the box (a wide, shallow box - a number field's up/down - gets a flatter one) and paints three points as one open stroke.",
+   "why": "Every small arrow the engine's widgets draw comes from this one shape, so they all match.",
+   "change": "Pass a thinner `sw` for the smallest boxes; `way` must be one of the four names.",
+   "hash": "b133b9f9f868"
+  },
+  "func _small_marks": {
+   "role": "The small marks the engine's own widgets draw, in the theme's hand: a drop-down's arrow, a tree's arrows and tick boxes, a menu's ticks, radios and submenu arrows, a number field's up and down, the clear and close crosses, the tabs' scroll arrows, the code editor's fold marks and FoldableContainer's arrows.",
+   "how": "Sets each icon on the Theme from `chevron_icon`, `check_icon` and a local cross painter, at the engine's own sizes; marks the widget tints (drop-down arrow, fold marks) are painted white so the widget's colour shows through.",
+   "why": "The engine's are 16-pixel grey pictures that clash with the look and blur when scaled; the same sizes mean nothing in the layout moves.",
+   "change": "A new widget mark: set it here at the engine's size. Hover/pressed variants get PINK, disabled ones DISABLED.",
+   "hash": "6b4010c715eb"
   }
  }
 }

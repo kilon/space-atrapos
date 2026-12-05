@@ -364,6 +364,7 @@ func walker_bumps(w: CosmosWalker) -> void:
 	var bp := CosmosRoads.deck_push(w.planet, w.planet.to_local(w.global_position), CosmosWalker.BODY_R)   # (a bridge's parapets, its piers and abutments)
 	if bp != Vector3.ZERO:
 		w.global_position += w.planet.dir_world(bp)
+	CosmosSea.push_walker(w)   # (a harbour's buildings, its stacked cargo)
 	if deposits and deposits.planet == w.planet:
 		deposits.push(w)
 	var lw := w.planet.to_local(w.global_position)   # (its ground in its own frame: `ul` your up there)

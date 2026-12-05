@@ -183,8 +183,11 @@ func jobs_from(t: Node) -> Array:
 		all.append({"kind": "station", "id": str(st.record.get("id", "")), "label": cosmos.label_of(st), "far": st.global_position.distance_to(t.global_position)})
 	var out: Array = []
 	var stock := CosmosCaravans.parcels(t.planet, CosmosCaravans.town_index(t))
+	var towns := all.filter(func(d): return d["kind"] == "town").size()   # (the towns first in the list)
 	for i in mini(mini(3, stock), all.size()):
 		var j := rng.randi_range(0, all.size() - 1)
+		if i == 0 and towns > 0:
+			j = rng.randi_range(0, towns - 1)   # (one for another city's house at least, if there is one - the stations are many)
 		var d: Dictionary = all[j]
 		all.remove_at(j)
 		d["reward"] = 280 + roundi(clampf(float(d["far"]) / 1000.0, 0.0, 120.0)) + rng.randi_range(0, 60) + (40 if d["kind"] == "station" else 0)   # (~30 of them and the tutorial's rewards: a first ship, ~13,800 dr)

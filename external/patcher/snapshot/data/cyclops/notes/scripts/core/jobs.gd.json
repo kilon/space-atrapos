@@ -11,11 +11,11 @@
    "change": "A job's `task` of -1 means queued, not started."
   },
   "func add": {
-   "hash": "85808523bcbf",
+   "hash": "b61ac6162c5c",
    "role": "Starts a job (or queues it in a browser) and returns its id.",
-   "how": "High priority or desktop: a pool task now. Browser low priority: stored with its function, queued, and the pump hooked and run.",
-   "why": "One way to ask for jobs everywhere, with the browser's limit hidden.",
-   "change": "Use high priority only for jobs something is about to wait on."
+   "how": "High priority or desktop: a pool task now. Browser low priority: stored with its function, queued, and the pump hooked and run. Either way the job keeps its description as `name`.",
+   "why": "One way to ask for jobs everywhere, with the browser's limit hidden. The name labels the job in `wait`'s slow-wait log.",
+   "change": "Use high priority only for jobs something is about to wait on. Give jobs a description: it's what the log prints."
   },
   "func _hook": {
    "hash": "12b66c200729",
@@ -46,11 +46,11 @@
    "change": "Still call `wait` after it says done, to collect it."
   },
   "func wait": {
-   "hash": "0ec260565a45",
+   "hash": "a56fe23a0eea",
    "role": "Waits for a job and forgets it.",
-   "how": "A queued job is started at high priority first; then waits, erases it, and if it was the browser's running job starts the next.",
-   "why": "Something waiting needs the result now, so it skips the queue.",
-   "change": "On the main thread this blocks; prefer polling `done` first."
+   "how": "A queued job is started at high priority first; then waits (timed), erases it, and if it was the browser's running job starts the next. With `_log`, a wait over 5 ms is printed with the job's name.",
+   "why": "Something waiting needs the result now, so it skips the queue. The log finds the waits that stall frames: the pool runs a not-yet-started task on the waiting thread, so a wait can cost the job's whole time.",
+   "change": "On the main thread this blocks; prefer polling `done` first, and `drop` on exit instead of waiting."
   },
   "func _pump": {
    "hash": "33bd915858aa",
@@ -65,6 +65,18 @@
    "why": "LiveLink asks before it hot reloads scripts: changing a script's code while a worker runs it corrupts memory and crashes the game.",
    "change": "Cheap - asked every frame while a reload waits. Don't wait for anything here.",
    "hash": "782f1c8cf973"
+  },
+  "var _log": {
+   "hash": "d10348c8024c",
+   "role": "Whether a wait over 5 ms is printed (the env var ATRAPOS_WARM_LOG set).",
+   "change": "Read once at start; set the env var before launching to find the waits that stall frames."
+  },
+  "func adopt": {
+   "hash": "ee7cd8ef2e30",
+   "role": "Lets go of a raw WorkerThreadPool task someone started themselves, the same way as `drop`.",
+   "how": "Gives it a job id, stores it as a started job, and drops it - collected by `_pump` once it's done.",
+   "why": "Owners leaving the tree (cave cells) had to wait for their running tasks; a task not yet started is run by the waiting thread itself, so the wait could be a whole build in one frame. Adopted, nothing waits.",
+   "change": "The task must only write into what it captured, never into its owner - it may finish after the owner is freed."
   }
  }
 }

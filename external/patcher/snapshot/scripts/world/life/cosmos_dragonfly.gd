@@ -500,7 +500,7 @@ class Builder:
 		var cols := []
 		var uvs := []
 		axis = axis.normalized()
-		var ra := absf(axis.dot(r))
+		var ra := axis.abs().dot(r)   # (its reach along the axis - the same either side)
 		var other := Vector2(r.x, r.y) if absf(axis.z) > 0.5 else (Vector2(r.z, r.y) if absf(axis.x) > 0.5 else Vector2(r.x, r.z))
 		for i in rings + 1:
 			var th := PI * i / rings

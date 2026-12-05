@@ -101,9 +101,9 @@
    "change": "Only `_keep_clear_of_fps` should resize it."
   },
   "func _build_middle": {
-   "hash": "8b7df0154845",
+   "hash": "fa80d831d819",
    "role": "Builds the panels: assets over tools on the left, viewport over the dock in the middle, code on the right; and the viewport's toolbar (seed, empire, knobs, ground, sockets, bones, make editable).",
-   "how": "Makes ECurves (`model.make`), moves its toolbar, browser and side panel into Morpheas's frames, attaches MorpheasView, the inspector, materials and the Tools tabs: Modelling, Inspector, Modifiers (`_modifiers_tab`), Materials and Properties (MorpheasPropsTab, wired to `_on_prop_changed`); then the Generated tab and the Parts tab (`_make_parts`).",
+   "how": "Makes ECurves (`model.make`), moves its toolbar, browser and side panel into Morpheas's frames, attaches MorpheasView, the inspector, materials and the Tools tabs: Modelling, Inspector, Modifiers (`_modifiers_tab`), Materials and Properties (MorpheasPropsTab, wired to `_on_prop_changed`) - shown as icons (m_object, visible, m_modifiers, m_materials, knobs) with their names in tooltips; then the Generated tab and the Parts tab (`_make_parts`).",
    "why": "One viewport serves both a generator's build and the ECurve model, so ECurves must be built in place before its parts are borrowed.",
    "change": "Order matters: `box` joins the tree before `model.make`, and `model.ed.mods` exists before `mods_panel.setup`. New Tools tabs need an icon in the tab icon list and a tooltip."
   },
