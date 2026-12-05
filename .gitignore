@@ -23,3 +23,4 @@ __pycache__/
 !/external/blender/**/*.sh
 !/external/blender/**/*.md
 !/external/blender/**/*.json
+.claude/worktrees/
