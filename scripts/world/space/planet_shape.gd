@@ -127,9 +127,10 @@ var _fin := PackedFloat32Array()    # cos of its level part's angle
 var _fout := PackedFloat32Array()   # cos of where it's blended back
 var _fh := PackedFloat32Array()     # radius + its height
 var _fclear := PackedFloat32Array() # cos of where nothing grows
+var _fdug: Array = []               # per town: [x axis, z axis, PackedFloat32Array of dug rects (town-local x0 z0 x1 z1), depth] or null (TownPlaces.ground: its canals)
 
 
-## [unit dir, cos in, cos out, height, cos clear] per town.
+## [unit dir, cos in, cos out, height, cos clear, (its canals' dug ground: TownPlaces.ground - or null)] per town.
 func set_flats(list: Array) -> void:
 	flats = list
 	_fdir.clear()
@@ -137,12 +138,15 @@ func set_flats(list: Array) -> void:
 	_fout.clear()
 	_fh.clear()
 	_fclear.clear()
+	_fdug = []
 	for f in list:
 		_fdir.append(f[0])
 		_fin.append(float(f[1]))
 		_fout.append(float(f[2]))
 		_fh.append(radius + float(f[3]))
 		_fclear.append(float(f[4]))
+		var g: Variant = f[5] if f.size() > 5 else null
+		_fdug.append([g["x"], g["z"], g["dug"], float(g["depth"])] if g is Dictionary else null)
 
 
 var _cont := FastNoiseLite.new()
@@ -678,6 +682,16 @@ func height(d: Vector3) -> float:
 		var c := d.dot(_fdir[i])
 		if c > _fout[i]:   # (the town's plane, through its middle, flat - not round)
 			h = lerpf(h, _fh[i] / c - radius, smoothstep(_fout[i], _fin[i], c))
+			if c > _fin[i] and _fdug[i] != null:   # (its canals: the ground dug out under them)
+				var g: Array = _fdug[i]
+				var k := _fh[i] / c
+				var lx := d.dot(g[0]) * k
+				var lz := d.dot(g[1]) * k
+				var r: PackedFloat32Array = g[2]
+				for j in range(0, r.size(), 4):
+					if lx > r[j] and lz > r[j + 1] and lx < r[j + 2] and lz < r[j + 3]:
+						h -= float(g[3])
+						break
 	return h
 
 

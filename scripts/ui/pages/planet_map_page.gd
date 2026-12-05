@@ -892,7 +892,7 @@ static func bake_plan(kind: String, seed: int, empire: String, ways: Array = [])
 	img.fill_rect(px.call(port.x - 34, port.z - 34, port.x + 34, port.z + 34), Color(0.13, 0.13, 0.14))
 	img.fill_rect(px.call(port.x - 30, port.z - 0.4, port.x + 30, port.z + 0.4), Color(0.45, 0.4, 0.3))
 	img.fill_rect(px.call(port.x - 0.4, port.z - 30, port.x + 0.4, port.z + 30), Color(0.45, 0.4, 0.3))
-	var solids: Array = CosmosTown.plan_of(kind, seed, empire)
+	var solids: Array = CosmosTown.plan_of(kind, seed, empire).filter(func(s): return s is AABB)   # (a canal bridge's deck, a prism: not drawn)
 	solids.sort_custom(func(a: AABB, b: AABB): return a.end.y < b.end.y)
 	var edge := Color(0.05, 0.04, 0.03)
 	for b: AABB in solids:
