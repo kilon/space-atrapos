@@ -69,6 +69,15 @@ static func list() -> Array:
 		{"id": "star", "label": "Stars", "category": "Space", "source": "res://scripts/world/looks/star_look.gd",
 			"about": "A system's star (StarLook): its boiling sphere and glows, in its kind's colours.",
 			"empires": [], "params": [["star", "yellow", Galaxy.STARS.keys()]], "build": _star},
+		{"id": "gas_sky", "label": "Gas giant's air", "category": "Planets", "source": "res://scripts/world/looks/gas_sky_look.gd",
+			"about": "A gas giant's air as you see it inside (GasSkyLook): the haze over the tops, the broken deck, the clear layer and its towers of cloud, the cloud sea, the deep - a small giant's ball of it, in its bands' colours.",
+			"empires": [], "params": [["radius", 600.0, 200.0, 2000.0]], "build": _gas_sky},
+		{"id": "gas_base", "label": "Floating bases", "category": "Stations", "source": "res://scripts/world/space/cosmos_gas_base.gd",
+			"about": "A gas giant's floating base (CosmosGasBase): the city deck and its refinery, the keel and intake scoops, the landing platforms, the lifter pods (gasbags or ducted lifters) on their bridges - in each empire's look.",
+			"empires": emps, "params": [], "build": MorpheasAdapters._station},
+		{"id": "sky_whale", "label": "Sky whales", "category": "Fauna", "source": "res://scripts/world/looks/sky_whale_look.gd",
+			"about": "A sky whale of the gas giants (SkyWhaleLook): the body, its wings and flukes, the dorsal fins or sail, the glowing tentacles - one mesh swaying and lit in its shader.",
+			"empires": [], "params": [["species", "Cloud leviathan", ["Cloud leviathan", "Lantern whale", "Veil drifter"]], ["length", 240.0, 100.0, 400.0]], "build": _sky_whale},
 		{"id": "gate", "label": "Jump gates", "category": "Space", "source": "res://scripts/world/looks/gate_look.gd",
 			"about": "A jump gate (GateLook): the ring, its lit band in its owner's colour, its field, its pods.",
 			"empires": emps, "params": [], "build": _gate},
@@ -1171,6 +1180,40 @@ static func _star(s: GDScript, c: Dictionary) -> Dictionary:
 	var sf := _tag_parts(root, harvest(root))
 	_drop(root)
 	return {"surfaces": sf, "size": radius * 1.6, "joints": s.call("joints"), "note": "%s, radius %d m" % [str(t["name"]), int(radius)]}
+
+
+## A gas giant's air: a small giant's ball of it (GasSkyLook.build: its material, its shell's radius).
+static func _gas_sky(s: GDScript, c: Dictionary) -> Dictionary:
+	var r := float(c["params"].get("radius", 600.0))
+	var d: Dictionary = s.call("build", int(c["seed"]), {"radius": r, "noise": Cosmos.noise_ready()})
+	var sm := SphereMesh.new()
+	sm.radius = 1.0
+	sm.height = 2.0
+	sm.radial_segments = 64
+	sm.rings = 32
+	var sh := float(d["shell"])
+	return {"surfaces": [{"arrays": sm.get_mesh_arrays(), "material": d["material"], "name": "Air", "part": "air", "xform": Transform3D(Basis.from_scale(Vector3.ONE * sh), Vector3.ZERO)}],
+		"size": sh * 1.2, "note": "radius %d m: tops, deck to %d m, safe to %d m, the cloud sea to %d m" % [int(r), int(r * GasGiants.DECK), int(r * GasGiants.SAFE), int(r * GasGiants.SEA)]}
+
+
+## A sky whale as the game builds it (SkyWhaleLook.build), at its length.
+static func _sky_whale(s: GDScript, c: Dictionary) -> Dictionary:
+	var sp := maxi(["Cloud leviathan", "Lantern whale", "Veil drifter"].find(str(c["params"].get("species", ""))), 0)
+	var L := float(c["params"].get("length", 240.0))
+	var d: Dictionary = s.call("build", int(c["seed"]), {"species": sp})
+	var mat: Material = s.call("material", d)
+	var a: Array = d["arrays"]
+	var vs: PackedVector3Array = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
+	for i in vs.size():
+		vs[i] *= L
+	a[Mesh.ARRAY_VERTEX] = vs
+	var cu: PackedFloat32Array = (a[Mesh.ARRAY_CUSTOM0] as PackedFloat32Array).duplicate()
+	for i in range(1, cu.size(), 4):
+		cu[i] *= L   # (its sway, in lengths: in metres now)
+	a[Mesh.ARRAY_CUSTOM0] = cu
+	var made: Dictionary = d["made"]
+	return {"surfaces": [{"arrays": a, "material": mat, "format": Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT, "name": "Body", "part": "body"}],
+		"size": L * 0.7, "note": "%s, %d m - %d tentacles, %d triangles, built in %.0f ms" % [str(GasGiants.SPECIES[sp][0]), int(L), int(made["arms"]), int(made["tris"]), float(made["build_ms"])]}
 
 
 static func _gate(s: GDScript, c: Dictionary) -> Dictionary:

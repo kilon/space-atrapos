@@ -154,6 +154,8 @@ func _draw_all() -> void:
 		_draw_compass(vs, hd)
 	draw_usec = Time.get_ticks_usec() - t0
 	_draw_weather(vs)
+	if cosmos.get("gas"):
+		cosmos.gas.draw_hud(self, vs)   # (in a gas giant's air: the depth, the pressure)
 	if cosmos.walker:
 		_draw_scan(vs, c)
 		_draw_foot(vs, c)

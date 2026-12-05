@@ -547,6 +547,16 @@ func _hulls() -> void:
 	var bm := ArrayMesh.new()
 	bm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ma, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	_morph_put(bm, mm, Vector3(0.5, -0.5, 0))
+	# A sky whale's (sky_whale.gdshader: its sway and lights in CUSTOM0 - the same vertex format), and a gas
+	# giant's air seen from inside it (gas_inside.gdshader: the volume, reading the depth).
+	var wm := SkyWhaleLook.Mesher.new()   # (a ball made as a whale is: its vertex format)
+	wm.sway(3, 0.0, 1.0, 0.0, 0.1)
+	wm.ball(Vector3.ZERO, 0.4, Color(0.2, 0.3, 0.4), 1.0)
+	_put(SkyWhaleLook.mesh_of(wm.arrays()), SkyWhaleLook.material({}), Vector3(0.5, 0.5, 0), true)
+	var air := SphereMesh.new()
+	air.radial_segments = 16
+	air.rings = 8
+	_put(air, GasSkyLook.material({}, 1.0, null), Vector3(-0.5, 0.5, 0))
 
 
 func _walker() -> void:
