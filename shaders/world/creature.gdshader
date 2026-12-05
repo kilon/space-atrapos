@@ -1,12 +1,14 @@
 // A planet's animal (CosmosCreature - CreatureLook's kit): physically based, lit as the world is. Its coat in the
 // species' two colours and markings (pattern: 0 plain, 1 stripes, 2 spots - laid over the whole animal where it
-// rests, CUSTOM0, so they stay put as it moves), paler under it, dusty down its legs, moss on its back; what the
-// coat is (coat: 0 fur, 1 wool, 2 scales, 3 chitin, 4 hide, 5 feathers, 6 jelly, 7 rock with lit cracks) drawn in
-// its colour, its roughness and its relief - fine detail fading with distance; a soft rim of light on fur, light
-// through ears and wings. COLOR g: what each piece is (0 the coat, 1 horn, 2 claw or beak, 3 bare skin, 4 an eye -
-// iris, pupil, a wet glint, 5 a wing's membrane, 6 shell plates, 7 a mushroom's cap, 8 glowing, 9 a plume in the
-// accent colour, 10 flight feathers, 11 a pack, 12 an ear); r: a pale or inner side; a: a hard end (hoof, nose).
-// A flash when it's hit.
+// rests, CUSTOM0, so they stay put as it moves - the spots round, each its own size), paler under it, moss on its
+// back (a clean coat: dust on its legs only where a species asks, `dusty`); what the coat is (coat: 0 fur, 1 wool,
+// 2 scales, 3 chitin, 4 hide, 5 feathers, 6 jelly, 7 rock with lit cracks) drawn in its colour, its roughness and
+// its relief - fine detail fading with distance; a soft rim of light on fur, light through ears and wings; `wet`: a
+// toad's, a slug's skin; `molten`: a fire world's - its markings fissures lit from within, not paint.
+// COLOR g: what each piece is (0 the coat, 1 horn, 2 claw or beak, 3 bare skin, 4 an eye - iris, pupil, a wet
+// glint, 5 a wing's membrane, 6 shell plates (a: 0 scutes, 0.5 a leaf's veins, 1 bands across), 7 a mushroom's cap,
+// 8 glowing, 9 a plume in the accent colour, 10 flight feathers, 11 a pack, 12 an ear, 13 a crystal - ice, obsidian,
+// 14 a vent lit at its mouth); r: a pale or inner side; a: a hard end (hoof, nose). A flash when it's hit.
 shader_type spatial;
 render_mode diffuse_lambert_wrap;
 
@@ -27,7 +29,12 @@ uniform float eyespot = 0.0;     // (eye-spots at its flight feathers' ends)
 uniform vec4 orn = vec4(-0.4, 0.4, 1.0, 0.25);   // (... their z, front and back, their height, their radius - units)
 uniform float unit = 1.0;        // (metres a unit: its size)
 uniform float tall = 1.5;        // (its height, units)
-uniform float dusty = 1.0;
+uniform float dusty = 0.0;        // (dust low on its legs: off - a clean coat - unless a species asks)
+uniform float wet = 0.0;          // (a wet skin: a toad's, a slug's)
+uniform float molten = 0.0;       // (a fire world's: its markings fissures lit from within)
+uniform float spot_size = 1.0;    // (its spots' size, x the usual)
+uniform float scale_size = 1.0;   // (its scales' size, x the usual)
+uniform vec4 horn_c : source_color = vec4(0.78, 0.68, 0.5, 1.0);   // (its horns, at their tips)
 uniform float slither = 0.0;     // (a serpent's body waving)
 uniform sampler3D noise_tex : filter_linear, repeat_enable;
 
@@ -40,6 +47,31 @@ void vertex() {
 	if (slither > 0.0) {
 		VERTEX.x += sin(ru.z * 5.0 - TIME * 2.6) * slither * smoothstep(-1.2, 0.2, ru.z);
 	}
+}
+
+vec3 hash3(vec3 p) {
+	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+	p += dot(p, p.yxz + 33.33);
+	return fract((p.xxy + p.yxx) * p.zyx);
+}
+
+// Round spots scattered through space (one a cell, each its own size): how far inside the nearest `p` is (over 0:
+// in it, 1 at its middle), and that spot's own number.
+vec2 spots(vec3 p) {
+	vec3 ip = floor(p - 0.5);
+	float best = -1.0;
+	float id = 0.0;
+	for (int i = 0; i < 8; i++) {
+		vec3 c = ip + vec3(float(i & 1), float((i >> 1) & 1), float((i >> 2) & 1));
+		vec3 hh = hash3(c);
+		float r = 0.2 + 0.2 * hh.x * hh.x + 0.06 * hh.y;
+		float v = 1.0 - length(p - (c + 0.3 + 0.4 * hh)) / r;
+		if (v > best) {
+			best = v;
+			id = hh.z;
+		}
+	}
+	return vec2(best, id);
 }
 
 // Rows of round-ended scales lapping down the flow (+y): 1 at each one's middle, 0 at its edge.
@@ -83,21 +115,29 @@ void fragment() {
 	float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float fres = pow(1.0 - ndv, 3.0);
 
-	// Its markings.
+	// Its markings: stripes down its flanks, or round spots - clean-edged, each spot its own size.
 	float k = 0.0;
 	float ring = 0.0;
+	float aa = clamp(px / max(unit, 0.01) * 12.0 / spot_size, 0.03, 0.6);
 	if (pattern == 1) {
 		float s = ru.z * 24.0 + ru.y * 7.0 + (n1 - 0.5) * 5.0;
-		k = smoothstep(0.56, 0.72, sin(s) * 0.5 + 0.5) * (1.0 - under * 0.85);
+		float sv = sin(s) * 0.5 + 0.5;
+		// (a fire world's: thin fissures, forking where the noise bends them)
+		k = mix(smoothstep(0.56, 0.72, sv), smoothstep(0.9, 0.99, sv) * smoothstep(0.3, 0.55, n2 + 0.25 * sv), molten) * (1.0 - under * 0.85);
 	} else if (pattern == 2) {
-		k = smoothstep(0.6, 0.635, n2) * (1.0 - under * 0.85);
-		ring = (smoothstep(0.555, 0.59, n2) - smoothstep(0.6, 0.635, n2)) * (1.0 - under);
+		vec2 sp = spots(ru * 5.2 / spot_size + (n1 - 0.5) * 0.25);
+		k = smoothstep(-aa, aa, sp.x - 0.12) * (1.0 - under * 0.85);
+		ring = (smoothstep(-aa, aa, sp.x + 0.1) - smoothstep(-aa, aa, sp.x - 0.12)) * (1.0 - under) * (1.0 - molten);
 	}
 	vec3 belly = pattern == 0 ? c2.rgb : mix(c1.rgb, vec3(0.9, 0.86, 0.78), 0.55);
-	vec3 base = mix(c1.rgb, c2.rgb, k);
-	base = mix(base, c1.rgb * 0.45, ring * 0.7);
+	if (molten > 0.0) {
+		belly = c1.rgb * 1.15;
+	}
+	// (a fire world's: the marking scorched dark - its light comes from within, EMISSION below)
+	vec3 base = mix(c1.rgb, mix(c2.rgb, c1.rgb * 0.3 + c2.rgb * 0.06, molten), k);
+	base = mix(base, c1.rgb * 0.55, ring * 0.45);
 	base = mix(base, belly, under * 0.75 * (1.0 - k));
-	base = mix(base, c2.rgb, COLOR.r * (kind == 0 ? 0.85 : 0.0));   // (a pale tip)
+	base = mix(base, c2.rgb, COLOR.r * (kind == 0 ? 0.85 : 0.0) * (1.0 - molten));   // (a pale tip)
 	base *= 0.8 + 0.4 * n1;
 	// The ringed marks: on its shoulder and its haunch, each side.
 	if (ornament > 0.0 && kind == 0) {
@@ -138,10 +178,11 @@ void fragment() {
 			spec = 0.2;
 			rim = 0.6;
 		} else if (coat == 2) {     // scales
-			float sc = scales(st / unit * 30.0);
+			vec2 sp2 = scale_size > 1.5 ? vec2(atan(ru.x, ru.y - orn.z) * 0.34, ru.z) * 30.0 / scale_size : st / unit * 30.0 / scale_size;
+			float sc = scales(sp2);
 			base *= mix(1.0, 0.58 + 0.55 * sc, mid);
 			h = sc;
-			amt = 0.004 * unit * mid;
+			amt = 0.004 * unit * min(scale_size, 2.0) * mid;
 			rough = mix(0.62, 0.38, sc);
 			spec = 0.5;
 		} else if (coat == 3) {     // chitin: glossy, a sheen of the second colour
@@ -168,22 +209,29 @@ void fragment() {
 			spec = 0.3;
 			rim = 0.35;
 		} else if (coat == 6) {     // jelly: wet, light through it
-			base = mix(base, c2.rgb, fres * 0.6);
-			rough = 0.14;
-			spec = 0.65;
-			rim = 0.8;
-			back = base * 0.6;
-			emit += base * 0.18;
+			// (a bell of glass: ribs down it from its crown, thin - pale - at its edge, light held inside it)
+			float rib = pow(abs(sin(atan(ru.x, ru.z) * 8.0)), 6.0) * smoothstep(0.1, 0.5, length(ru.xz));
+			float deep = pow(ndv, 1.5);
+			base = mix(base, c2.rgb, clamp(fres * 0.75, 0.0, 1.0) * (1.0 - 0.6 * molten));
+			base *= mix(1.0, 0.72, deep * (1.0 - k)) * (1.0 - rib * 0.22);
+			rough = 0.1;
+			spec = 0.7;
+			rim = 0.9;
+			back = base * 0.8;
+			emit += base * (0.14 + 0.2 * fres) * (1.0 - 0.7 * molten);
 		} else {                    // rock: plates, cracks lit from within
+			// (slabs of rock: its markings are where the fire shows through the cracks between them, not paint)
 			float cr = abs(n2 - 0.5) * 2.0;
-			float crack = 1.0 - smoothstep(0.03, 0.14, cr);
-			base *= 0.6 + 0.6 * grain;
-			base *= 1.0 - crack * 0.7;
-			h = smoothstep(0.0, 0.3, cr) + grain * 0.3;
+			float crack = (1.0 - smoothstep(0.012, 0.06, cr)) * smoothstep(0.4, 0.6, texture(noise_tex, ru * 0.7 + 0.4).r + 0.25 * k);
+			float slab = texture(noise_tex, ru * 1.6 + 0.6).r;
+			base = c1.rgb * (0.55 + 0.5 * slab) * (0.7 + 0.6 * grain) * (0.8 + 0.4 * n1);
+			base = mix(base, belly * 0.8, under * 0.3);
+			base *= 1.0 - (1.0 - smoothstep(0.012, 0.09, cr)) * 0.6;
+			h = smoothstep(0.0, 0.3, cr) + grain * 0.3 + slab * 0.4;
 			amt = 0.02 * mid;
-			rough = 0.92;
+			rough = 0.9;
 			spec = 0.25;
-			glowk = max(glowk, crack);
+			glowk = crack * (0.5 + 0.5 * max(k, under * 0.6)) + k * 0.6;
 		}
 		if (kind == 12) {           // an ear: its inside bare, light through it
 			vec3 inner = mix(c3.rgb, vec3(0.78, 0.5, 0.45), 0.35) * (0.75 + 0.3 * grain);
@@ -203,12 +251,13 @@ void fragment() {
 		coatk = 1.0 - hard;
 	} else if (kind == 1) {         // horn: ridged rings, pale to its tip
 		float ridge = sin(UV.y * 150.0 + grain * 2.0) * 0.5 + 0.5;
-		vec3 hc = mix(vec3(0.2, 0.15, 0.1), vec3(0.78, 0.68, 0.5), smoothstep(0.0, 0.85, UV.y + COLOR.a));
+		vec3 hc = mix(horn_c.rgb * vec3(0.26, 0.22, 0.2), horn_c.rgb, smoothstep(0.0, 0.85, UV.y + COLOR.a));
 		base = hc * (0.88 + 0.12 * ridge * (1.0 - UV.y) * (1.0 - COLOR.a)) * (0.85 + 0.3 * n1);
 		h = ridge * (1.0 - UV.y) * (1.0 - COLOR.a);
 		amt = 0.0035 * unit * mid;
 		rough = 0.48;
 		spec = 0.45;
+		emit += c2.rgb * glow * molten * 0.8 * (1.0 - smoothstep(0.0, 0.3, UV.y)) * (1.0 - COLOR.a);   // (hot at its root)
 	} else if (kind == 2) {         // a claw, a beak
 		base = mix(vec3(0.06, 0.05, 0.045), bare.rgb * mix(1.0, 0.25, smoothstep(0.0, 0.3, 0.3 - UV.y)), COLOR.a) * (0.8 + 0.4 * grain);
 		rough = 0.32;
@@ -261,8 +310,40 @@ void fragment() {
 			rough = 0.22;
 			spec = 0.7;
 			coatk = 0.3;
+		} else if (coat == 7) {     // (slabs of rock, fire in the seams between them)
+			float seam = 1.0 - smoothstep(0.015, 0.07, abs(n2 - 0.5) * 2.0);
+			base = c1.rgb * (0.5 + 0.6 * grain) * (0.75 + 0.5 * n1) * (1.0 - seam * 0.8);
+			h = (1.0 - seam) + grain * 0.4;
+			amt = 0.02 * mid;
+			rough = 0.9;
+			spec = 0.25;
+			emit += c2.rgb * vec3(1.0, 0.5, 0.25) * glow * seam * 0.7;
+			coatk = 0.0;
+		} else if (COLOR.a > 0.75) {   // (armour in bands across its back, each lapping the next)
+			float bz = ru.z * 7.0 / scale_size;
+			float f = fract(bz);
+			float lap = smoothstep(0.0, 0.12, f);
+			base = c1.rgb * (0.62 + 0.42 * f) * (0.85 + 0.3 * n1);
+			base = mix(base, c2.rgb, smoothstep(0.82, 0.98, f) * 0.45 + k * 0.5);
+			base *= 0.35 + 0.65 * lap;
+			h = f * lap;
+			amt = 0.012 * unit * mid;
+			rough = mix(0.5, 0.34, f);
+			spec = 0.5;
+			coatk = 0.8;
+		} else if (COLOR.a > 0.25) {   // (a leaf: its midrib, the veins off it, paler to its edge)
+			float side = abs(ru.x);
+			float vein = max(1.0 - smoothstep(0.0, 0.012, side), (1.0 - smoothstep(0.0, 0.5, abs(fract((ru.z + side * 0.8) * 7.0) - 0.5))) * 0.6);
+			base = mix(c1.rgb, c2.rgb, smoothstep(0.1, 0.5, side) * 0.5) * (0.85 + 0.3 * n1);
+			base = mix(base, c2.rgb * 1.1, vein * 0.55);
+			h = vein;
+			amt = 0.004 * unit * mid;
+			rough = 0.45;
+			spec = 0.45;
+			back = base * 0.45;
+			coatk = 0.3;
 		} else {
-			float sc = scales(ru.xz * 5.5 + vec2(0.25, 0.0));
+			float sc = scales(ru.xz * 5.5 / scale_size + vec2(0.25, 0.0));
 			base = mix(c1.rgb * 0.35, mix(c1.rgb, c2.rgb, smoothstep(0.35, 0.95, sc)), smoothstep(0.0, 0.16, sc));
 			base *= 0.84 + 0.2 * sin(sc * 34.0) * fine + 0.2 * (n1 - 0.5);
 			h = smoothstep(0.0, 0.3, sc) + sin(sc * 34.0) * 0.08;
@@ -317,6 +398,25 @@ void fragment() {
 		spec = 0.3;
 		rim = 0.3;
 		back = base * 0.2;
+	} else if (kind == 13) {        // a crystal: ice lit through - or, a fire world's, obsidian with embers in its tip
+		vec3 fn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+		NORMAL = dot(fn, VIEW) < 0.0 ? -fn : fn;
+		float facet = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
+		vec3 ice = mix(c2.rgb, vec3(0.95, 0.98, 1.0), 0.35 + 0.4 * UV.y);
+		vec3 obs = mix(vec3(0.02, 0.018, 0.02), c2.rgb * 0.2, pow(UV.y, 3.0));
+		base = mix(ice * (0.6 + 0.4 * facet), obs, molten);
+		rough = mix(0.06, 0.12, molten);
+		spec = 0.9;
+		back = mix(ice * 0.8, vec3(0.0), molten);
+		emit += mix(c2.rgb * (0.06 + 0.3 * glow) * (0.35 + 0.65 * UV.y), c2.rgb * vec3(1.0, 0.55, 0.3) * (0.3 + 0.5 * glow) * pow(UV.y, 4.0), molten);
+	} else if (kind == 14) {        // a vent: rock, its mouth lit by what burns inside
+		float hot = smoothstep(0.72, 0.98, UV.y);
+		base = c1.rgb * (0.5 + 0.6 * grain) * (0.8 + 0.4 * n1) * (1.0 - hot * 0.6);
+		h = grain;
+		amt = 0.01 * mid;
+		rough = 0.9;
+		spec = 0.2;
+		emit += c2.rgb * (1.0 + glow) * hot * (0.8 + 0.2 * sin(TIME * 3.1 + ru.z * 7.0));
 	} else {                        // a pack: wicker (a: its cloth, dyed)
 		float weave = sin(UV.x * TAU * 22.0) * sin(UV.y * 70.0);
 		vec3 wick = vec3(0.5, 0.36, 0.2) * (0.7 + 0.3 * weave);
@@ -334,6 +434,11 @@ void fragment() {
 	float dust = dusty * coatk * (1.0 - smoothstep(0.0, 0.2 * tall, ru.y)) * (0.35 + 0.4 * n1);
 	base = mix(base, vec3(0.22, 0.18, 0.13), dust);
 
+	if (wet > 0.0 && (kind == 0 || kind == 12)) {   // (a wet skin: smooth, shining)
+		rough = mix(rough, 0.16, wet);
+		spec = mix(spec, 0.6, wet);
+		rim *= 1.0 - wet;
+	}
 	if (amt > 0.0) {
 		NORMAL = relief(NORMAL, VERTEX, h, amt);
 	}
@@ -346,6 +451,11 @@ void fragment() {
 	if (coat == 3 && (kind == 0 || kind == 6)) {
 		CLEARCOAT = 0.5;
 		CLEARCOAT_ROUGHNESS = 0.2;
+	} else if (wet > 0.0 && kind == 0) {
+		CLEARCOAT = 0.6 * wet;
+		CLEARCOAT_ROUGHNESS = 0.15;
 	}
-	EMISSION = emit + vec3(1.0, 0.25, 0.15) * flash + c2.rgb * glow * glowk * coatk * (0.7 + 0.3 * sin(TIME * 2.0 + n1 * 6.0));
+	// Its glow: its second colour lit where it's marked - a fire world's hotter (paler) at each fissure's middle.
+	vec3 lit = mix(c2.rgb, c2.rgb * mix(vec3(0.85, 0.3, 0.1), vec3(1.25, 0.8, 0.4), smoothstep(0.4, 1.0, glowk)), molten);
+	EMISSION = emit + vec3(1.0, 0.25, 0.15) * flash + lit * glow * (1.0 + 0.4 * molten) * glowk * coatk * (0.7 + 0.3 * sin(TIME * 2.0 + n1 * 6.0));
 }

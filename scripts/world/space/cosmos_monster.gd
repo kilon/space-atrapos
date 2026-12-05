@@ -237,6 +237,7 @@ func setup(k: String, c: Node, seed: int, sig: Dictionary) -> void:
 	_mat.shader = SHADER
 	_mat.set_shader_parameter("glow_color", color)
 	_mat.set_shader_parameter("speed", 0.9 if length > 400 else 1.1)
+	_mat.set_shader_parameter("scale", 400.0 / maxf(length, 1.0))   # (its skin's detail sized to it)
 	var s := seed
 	var col := color
 	_task = Jobs.add(func(): _out = Body.make(k, length, col, s), false, "monster")
@@ -267,6 +268,25 @@ func _exit_tree() -> void:
 
 func up() -> Vector3:
 	return global_basis.y
+
+
+## (CosmosWarm) A scrap of a monster - a limb, an eye, a fin - with a mesh's own channels, drawn once at the title.
+static func warm_mesh() -> ArrayMesh:
+	var b := Body.new()
+	b.tube([Vector3(0, 0, -0.3), Vector3(0, 0, 0.3)], [0.15, 0.1], 6, Color.GRAY)
+	b.eyes(Vector3(0, 0.1, -0.2), Vector3(0.1, 0, 0), 0.05, Color.GREEN)
+	b._blade(Vector3(0, 0.1, 0), Vector3(0, 0, 0.2), Vector3(0, 0.4, 0.2), 0.01, Color.GRAY)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = b.verts
+	arr[Mesh.ARRAY_NORMAL] = b.norms
+	arr[Mesh.ARRAY_COLOR] = b.cols
+	arr[Mesh.ARRAY_TEX_UV] = b.uvs
+	arr[Mesh.ARRAY_CUSTOM0] = b.custom
+	arr[Mesh.ARRAY_INDEX] = b.idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	return m
 
 
 ## A bolt's segment a -> a + dir * L: does it meet the body? (CosmosBolt)
@@ -427,8 +447,16 @@ class Body:
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var cols := PackedColorArray()      # albedo, a = 1 - metallic (gold: 0)
-	var custom := PackedFloat32Array()  # phase, amplitude, glow, group
+	var custom := PackedFloat32Array()  # phase, amplitude, glow, group + 8 x what it's made of
+	var uvs := PackedVector2Array()     # along its limb (in rounds of its girth), round it (0..1)
 	var idx := PackedInt32Array()
+	## What's made next is made of (monster.gdshader): hide, scales, an eye, bone, a fin's membrane, a glowing
+	## organ, hair, soft skin, armour plate, wet flesh.
+	enum {HIDE, SCALE, EYE, BONE, FIN, GLOW, HAIR, SOFT, PLATE, WET}
+	var mat := HIDE
+	var lights := 0.0                  # (the lights along the flanks of the skin made next: 0 none)
+	var L2 := 0.0                      # (the beast's length: each creature notes its own)
+	var _cuts := 0                     # (a tube's spans cut in this many - 0: three, the kit's own)
 	var spheres: Array = []
 	var rng := RandomNumberGenerator.new()
 	# The sway of what's added next: [group, phase at its root, phase along it, amplitude at root, at tip]
@@ -464,6 +492,7 @@ class Body:
 		arr[Mesh.ARRAY_VERTEX] = b.verts
 		arr[Mesh.ARRAY_NORMAL] = b.norms
 		arr[Mesh.ARRAY_COLOR] = b.cols
+		arr[Mesh.ARRAY_TEX_UV] = b.uvs
 		arr[Mesh.ARRAY_CUSTOM0] = b.custom
 		arr[Mesh.ARRAY_INDEX] = b.idx
 		var m := ArrayMesh.new()
@@ -503,7 +532,7 @@ class Body:
 		var remap := {}   # part index -> [old vertex -> new]
 		var lists := {}
 		for i in ids.size():
-			lists[i] = {"v": PackedVector3Array(), "n": PackedVector3Array(), "c": PackedColorArray(), "u": PackedFloat32Array(), "i": PackedInt32Array()}
+			lists[i] = {"v": PackedVector3Array(), "n": PackedVector3Array(), "c": PackedColorArray(), "u": PackedFloat32Array(), "t": PackedVector2Array(), "i": PackedInt32Array()}
 			remap[i] = {}
 		for vi in verts.size():
 			var t: int = tags[vi]
@@ -512,6 +541,7 @@ class Body:
 			l["v"].append(verts[vi])
 			l["n"].append(norms[vi])
 			l["c"].append(cols[vi])
+			l["t"].append(uvs[vi])
 			l["u"].append_array(custom.slice(vi * 4, vi * 4 + 4))
 		for k in range(0, idx.size(), 3):
 			var t: int = tags[idx[k]]
@@ -524,6 +554,7 @@ class Body:
 			arr[Mesh.ARRAY_VERTEX] = l["v"]
 			arr[Mesh.ARRAY_NORMAL] = l["n"]
 			arr[Mesh.ARRAY_COLOR] = l["c"]
+			arr[Mesh.ARRAY_TEX_UV] = l["t"]
 			arr[Mesh.ARRAY_CUSTOM0] = l["u"]
 			arr[Mesh.ARRAY_INDEX] = l["i"]
 			out[str(ids[i])] = arr
@@ -575,7 +606,7 @@ class Body:
 			return c
 		return c.lightened(f) if f > 0.0 else c.darkened(-f)
 
-	func _v(p: Vector3, n: Vector3, c: Color, t: float) -> int:
+	func _v(p: Vector3, n: Vector3, c: Color, t: float, uv := Vector2.ZERO) -> int:
 		if _posed:
 			p = _pose(p)
 		if _tint and glow <= 0.0:
@@ -588,8 +619,9 @@ class Body:
 		verts.append(p)
 		norms.append(n)
 		cols.append(c)
+		uvs.append(uv)
 		var amp := lerpf(float(sway[3]), float(sway[4]), pow(t, 1.4))
-		custom.append_array([float(sway[1]) + float(sway[2]) * t, amp, glow, float(sway[0])])
+		custom.append_array([float(sway[1]) + float(sway[2]) * t, amp, glow if glow > 0.0 else lights, float(int(sway[0]) + 8 * mat)])
 		return verts.size() - 1
 
 	## A triangle, wound to face its vertices' normals (Godot: clockwise front).
@@ -643,11 +675,11 @@ class Body:
 	## along its second axis), `seg` round, closed at its tip; `hit`: spheres
 	## along it for bolts.
 	func tube(pts0: Array, radii0: Array, seg: int, c: Color, flat := 1.0, hit := false, up_hint := Vector3.UP) -> void:
-		var sub := 3
+		var sub := 3 if _cuts <= 0 else _cuts
 		var belly := 0.0
 		var ridge := 0.0
 		if split:   # (Morpheas: the whole beast's bulk and smoothness, the part's own loft)
-			sub = int(kv("smoothness", 3))
+			sub = int(kv("smoothness", 3)) if _cuts <= 0 else mini(_cuts, int(kv("smoothness", 3)))
 			var g := float(kv("bulk", 1.0)) * float(tk.get("girth", 1.0))
 			if g != 1.0:
 				radii0 = radii0.map(func(r): return float(r) * g)
@@ -678,8 +710,17 @@ class Body:
 		var n := pts.size()
 		var N := up_hint
 		var rings: Array = []
+		# (its skin's map: along it in rounds of its girth - scales as long as they're wide where it's thickest -
+		# and round it, the ring's first vertex made again at its end: a seam)
+		var girth := 0.001
+		for r0: float in radii:
+			girth = maxf(girth, r0)
+		girth *= TAU * (1.0 + flat) * 0.5
+		var run := 0.0
 		for i in n:
 			var p: Vector3 = pts[i]
+			if i > 0:
+				run += p.distance_to(pts[i - 1]) / girth
 			var T: Vector3 = ((pts[mini(i + 1, n - 1)] as Vector3) - (pts[maxi(i - 1, 0)] as Vector3)).normalized()
 			N = (N - T * N.dot(T))
 			if N.length() < 0.01:
@@ -689,8 +730,8 @@ class Body:
 			var r: float = radii[i]
 			var t := float(i) / (n - 1)
 			var ring: Array = []
-			for j in seg:
-				var a := TAU * j / seg
+			for j in seg + 1:
+				var a := TAU * (j % seg) / seg
 				var dn := N * cos(a) * flat + B * sin(a)
 				var dir := N * cos(a) + B * sin(a)
 				var q := p + dn * r
@@ -698,29 +739,29 @@ class Body:
 					q.y += dn.y * r * belly
 				elif ridge != 0.0 and dn.y > 0.0:
 					q.y += pow(dn.y, 6.0) * r * ridge
-				ring.append(_v(q, dir, c, t))
+				ring.append(_v(q, dir, c, t, Vector2(t if mat == EYE else run, float(j) / seg)))   # (an eye: back to front)
 			rings.append(ring)
 			if hit and r > 4.0 and i % (2 if pts0.size() < 4 else 5) == 0:
 				spheres.append([p, r * 1.1])
 		for i in n - 1:
 			for j in seg:
 				var a: int = rings[i][j]
-				var b: int = rings[i][(j + 1) % seg]
-				var cc: int = rings[i + 1][(j + 1) % seg]
+				var b: int = rings[i][j + 1]
+				var cc: int = rings[i + 1][j + 1]
 				var d: int = rings[i + 1][j]
 				_tri(a, b, cc)
 				_tri(a, cc, d)
 		# Caps: the tip a point beyond, the root a disc.
 		var last: Vector3 = pts[n - 1]
 		var tdir: Vector3 = (last - (pts[n - 2] as Vector3)).normalized()
-		var tip := _v(last + tdir * float(radii[n - 1]) * 0.6, tdir, c, 1.0)
+		var tip := _v(last + tdir * float(radii[n - 1]) * 0.6, tdir, c, 1.0, Vector2(1.0 if mat == EYE else run + float(radii[n - 1]) * 0.6 / girth, 0.5))
 		for j in seg:
-			_tri(rings[n - 1][j], rings[n - 1][(j + 1) % seg], tip)
+			_tri(rings[n - 1][j], rings[n - 1][j + 1], tip)
 		var first: Vector3 = pts[0]
 		var rdir: Vector3 = (first - (pts[1] as Vector3)).normalized()
-		var root := _v(first + rdir * float(radii[0]) * 0.3, rdir, c, 0.0)
+		var root := _v(first + rdir * float(radii[0]) * 0.3, rdir, c, 0.0, Vector2(0.0, 0.5))
 		for j in seg:
-			_tri(rings[0][j], rings[0][(j + 1) % seg], root)
+			_tri(rings[0][j], rings[0][j + 1], root)
 
 	## A curve from `a` along `dir`, bending by `bend` (each step turns it
 	## round `axis`), `n` points `step` apart.
@@ -744,15 +785,19 @@ class Body:
 			out.append(lerpf(r0, r1, t) * (1.0 + swell * sin(t * PI)))
 		return out
 
-	## A ball (`ax`: its axis and length - none: along z, round).
-	func ball(c: Vector3, r: float, col: Color, seg := 10, ax := Vector3.ZERO) -> void:
+	## A ball (`ax`: its axis and length - none: along z, round; `cuts`: its rings' spans cut in so many - 0 the kit's;
+	## `squash`: flattened across its second axis).
+	func ball(c: Vector3, r: float, col: Color, seg := 10, ax := Vector3.ZERO, cuts := 0, squash := 1.0, up_hint := Vector3.UP) -> void:
 		var pts: Array = []
 		var rr: Array = []
 		for i in 7:
 			var a := PI * (i + 0.5) / 7.0
 			pts.append(c + Vector3(0, 0, -r * cos(a)) if ax == Vector3.ZERO else c - ax * (r * cos(a)))
 			rr.append(maxf(r * sin(a), r * 0.05))
-		tube(pts, rr, seg, col)
+		var was := _cuts
+		_cuts = cuts
+		tube(pts, rr, seg, col, squash, false, up_hint)
+		_cuts = was
 
 	func cone(base: Vector3, tip: Vector3, r: float, col: Color, seg := 6) -> void:
 		tube([base, base.lerp(tip, 0.5), tip], [r, r * 0.55, r * 0.06], seg, col)
@@ -799,20 +844,49 @@ class Body:
 			cone(q, q - along.normalized() * o2.length() * 0.18 + o2.normalized() * o2.length() * 0.05, o2.length() * 0.02, col.darkened(0.3), 4)
 			part = w
 
+	## A blade - a fin's membrane (FIN): from its root (`along` long) out to `tip`, its leading edge bowed, its
+	## trailing edge cut in, its tip rounded; a lens across (thickest at its root's middle, its two faces meeting
+	## at its edges). UV: out to the tip, across from the leading edge.
 	func _blade(root: Vector3, along: Vector3, tip: Vector3, thick: float, col: Color) -> void:
+		const NS := 5
+		const NC := 4
+		var was := mat
+		mat = FIN
 		var a := root
 		var b := root + along
 		var nrm := along.cross(tip - root).normalized()
-		var off := nrm * thick
-		var ids2 := [_v(a + off, nrm, col, 0.0), _v(b + off, nrm, col, 0.0), _v(tip + off, nrm, col, 1.0),
-			_v(a - off, -nrm, col, 0.0), _v(b - off, -nrm, col, 0.0), _v(tip - off, -nrm, col, 1.0)]
-		_tri(ids2[0], ids2[1], ids2[2])
-		_tri(ids2[3], ids2[4], ids2[5])
+		var ch := along.normalized()
+		var cl := along.length()
+		var tip2 := tip + along * 0.1
+		var faces: Array = []
+		for f: float in [1.0, -1.0]:
+			var grid: Array = []
+			for i in NS + 1:
+				var s := float(i) / NS
+				var lead := a.lerp(tip, s) - ch * cl * 0.12 * sin(PI * s)
+				var trail := b.lerp(tip2, s) - ch * cl * 0.24 * sin(PI * s) * (1.0 - s * 0.5)
+				var row: Array = []
+				for j in NC + 1:
+					var c := float(j) / NC
+					var lens := sin(PI * c)
+					var q := lead.lerp(trail, c) + nrm * (f * thick * 2.2 * lens * (1.0 - 0.8 * s))
+					var nn := (nrm * f * (0.25 + lens) + ch * (c * 2.0 - 1.0) * (1.0 - lens) * 0.8).normalized()
+					row.append(_v(q, nn, col.lerp(col.lightened(0.12), s), s, Vector2(s, c)))
+				grid.append(row)
+			faces.append(grid)
+		for grid: Array in faces:
+			for i in NS:
+				for j in NC:
+					_tri(grid[i][j], grid[i + 1][j], grid[i + 1][j + 1])
+					_tri(grid[i][j], grid[i + 1][j + 1], grid[i][j + 1])
+		mat = was
 
 	## Eyes: two glowing balls either side of `at` (across `side`) - each its own part, shaped by the eyes' own.
 	func eyes(at: Vector3, side: Vector3, r: float, acc: Color) -> void:
 		var g := glow
 		glow = 2.5
+		var mwas := mat
+		mat = EYE
 		var was := part
 		var head := was if was.begins_with("head") else ""
 		var parent := was
@@ -824,8 +898,9 @@ class Body:
 			up = Vector3.BACK
 		var fw := up.cross(sd)
 		var rows := 1
-		var seg := 6
+		var seg := 8
 		var ax := Vector3.ZERO
+		var own_ax := false
 		if split:
 			r *= float(kv("eye_size", 1.0))
 			if float(kv("eye_apart", 1.0)) != 1.0:
@@ -839,6 +914,7 @@ class Body:
 			col = _shade(col, kv("eye_shade", 0.0))
 			if float(kv("eye_length", 1.0)) != 1.0 or float(kv("eye_tilt", 0.0)) != 0.0:
 				ax = Vector3(0, 0, 1).rotated(sd, deg_to_rad(float(kv("eye_tilt", 0.0)))) * float(kv("eye_length", 1.0))
+				own_ax = true
 		for row in rows:
 			var ra := at if row == 0 else at - fw * r * 3.0 * row + up * r * 1.2 * row
 			for s in [-1.0, 1.0]:
@@ -854,15 +930,22 @@ class Body:
 					if st > 0.0:
 						c += up * r * st
 						glow = 0.0
+						mat = WET
 						tube([root, c], [r * 0.35, r * 0.3], 5, acc.darkened(0.5))
+						mat = EYE
 						glow = 2.5
 					if float(kv("eye_sockets", 0.0)) > 0.0:
 						glow = 0.0
+						mat = HIDE
 						ball(c - fw * r * 0.4, r * 1.25 * float(kv("eye_sockets", 0.0)), Color(0.05, 0.04, 0.05), 6)
+						mat = EYE
 						glow = 2.5
-				ball(c, r, col, seg, ax)
+				if not own_ax:   # (each looks out and ahead: its iris and pupil that way - the ball's front)
+					ax = (sd * s * 0.72 + fw * 0.66 + up * 0.18).normalized()
+				ball(c, r, col, seg, ax, 2, 1.0, up)
 				if split:
 					glow = 0.0
+					mat = HIDE
 					if float(kv("eye_lids", 0.0)) > 0.0:
 						ball(c + up * r * 0.45, r * 1.1 * float(kv("eye_lids", 0.0)), acc.darkened(0.7), 6, sd * 1.4)
 					if float(kv("pupils", 0.0)) > 0.0:
@@ -874,8 +957,10 @@ class Body:
 							ring.append(c + fw * r * 0.3 + (sd * cos(a) + up * sin(a)) * r * 1.05)
 						tube(ring, radii(13, r * 0.15 * float(kv("eye_rings", 0.0)), r * 0.15 * float(kv("eye_rings", 0.0))), 5, acc.darkened(0.4))
 					glow = 2.5
+					mat = EYE
 				_joint(parent, id, root - sd * s * r, sd * s, up)
 		glow = g
+		mat = mwas
 		part = was
 
 	## A head along `dir` from `at`: a skull tapering to the snout, a lower
@@ -893,15 +978,21 @@ class Body:
 		_joint(was if was != hid else "body", hid, at, d, up)
 		var sn := snout * float(kv("snout_length", 1.0))
 		var sk := _shade(skin, kv("skull_shade", 0.0))
-		var pts := [at, at + d * size * 0.5, at + d * size * 1.0 * sn, at + d * size * 1.5 * sn]
-		var rad := [size * 0.45, size * 0.5, size * 0.38, size * 0.2]
+		var skin_mat := mat
+		# (the skull: from behind its joint, full over the eyes, a muzzle drawn out and a little down to the nose)
+		var pts := [at - d * size * 0.18, at + d * size * 0.28, at + d * size * 0.62, at + d * size * 1.0 * sn - up * size * 0.02,
+			at + d * size * 1.32 * sn - up * size * 0.05, at + d * size * 1.5 * sn - up * size * 0.07]
+		var rad := [size * 0.34, size * 0.5, size * 0.5, size * 0.37, size * 0.29, size * 0.19]
 		if split:
 			var hd := float(kv("head_drop", 0.0))
 			if hd != 0.0:
-				pts[2] = (pts[2] as Vector3) - up * size * hd * 0.5
-				pts[3] = (pts[3] as Vector3) - up * size * hd
+				pts[3] = (pts[3] as Vector3) - up * size * hd * 0.5
+				pts[4] = (pts[4] as Vector3) - up * size * hd * 0.8
+				pts[5] = (pts[5] as Vector3) - up * size * hd
 			rad[0] = float(rad[0]) * float(kv("skull_bulb", 1.0))
-			rad[3] = float(rad[3]) * float(kv("skull_taper", 1.0))
+			rad[1] = float(rad[1]) * float(kv("skull_bulb", 1.0))
+			rad[4] = float(rad[4]) * lerpf(1.0, float(kv("skull_taper", 1.0)), 0.5)
+			rad[5] = float(rad[5]) * float(kv("skull_taper", 1.0))
 		_loft("head")
 		tube(pts, rad, 10, sk, 0.8, true, up)
 		tk = {}
@@ -909,7 +1000,8 @@ class Body:
 			var jid := "jaw#%d" % _heads
 			_at(jid)
 			var jl := float(kv("jaw_length", 1.0))
-			var jp := [at - up * size * 0.2, at + d * size * 0.7 * sn * jl - up * size * 0.3, at + d * size * 1.35 * sn * jl - up * size * 0.25]
+			# (the lower jaw: hung a little open - its teeth showing)
+			var jp := [at - up * size * 0.2, at + d * size * 0.7 * sn * jl - up * size * 0.42, at + d * size * 1.36 * sn * jl - up * size * 0.44]
 			if split:
 				var gp := float(kv("jaw_gape", 0.0))
 				if gp != 0.0:
@@ -921,17 +1013,21 @@ class Body:
 			_loft("jaw")
 			tube(jp, [size * 0.3, size * 0.26, size * 0.12], 8, skin.darkened(0.25), 0.6, false, up)
 			tk = {}
+			mat = BONE
 			var tooth := _shade(Color(0.92, 0.9, 0.82), kv("tooth_shade", 0.0))
 			var tl := float(kv("tooth_length", 1.0))
 			var tw := float(kv("tooth_width", 1.0))
 			var tsp := float(kv("tooth_spread", 1.0))
 			var tsc := float(kv("tooth_spacing", 1.0))
 			for k in int(kv("teeth", 4)):
-				for s in [-1.0, 1.0]:
-					var tb: Vector3 = at + d * size * (0.6 + k * 0.22 * tsc) * sn + side * s * size * 0.22 * tsp - up * size * 0.08
+				for s in [-1.0, 1.0]:   # (down from the upper jaw's edge, shorter and closer in to the nose)
+					var tb: Vector3 = at + d * size * (0.6 + k * 0.22 * tsc) * sn + side * s * size * (0.25 - 0.03 * k) * tsp - up * size * (0.2 - 0.02 * k)
 					var w := _piece("t%d%s" % [k + 1, "L" if s < 0.0 else "R"], tb, -up, d)   # (each tooth its own)
-					cone(tb, tb - up * size * 0.18 * tl, size * 0.05 * tw, tooth, 5)
+					cone(tb, tb - up * size * (0.2 - 0.015 * k) * tl + d * size * 0.03, size * 0.05 * tw, tooth, 5)
 					part = w
+			for s in [-1.0, 1.0]:   # (two fangs up from the lower jaw's tip)
+				var lb0: Vector3 = (jp[2] as Vector3) + side * s * size * 0.07 + up * size * 0.05 - d * size * 0.1
+				cone(lb0, lb0 + up * size * 0.17, size * 0.04, tooth, 5)
 			if split:
 				var lt := int(kv("lower_teeth", 0))
 				for k in lt:
@@ -948,9 +1044,16 @@ class Body:
 						cone(fb, fb - up * size * 0.45 * fg, size * 0.08 * fg, tooth, 5)
 						part = w3
 				if float(kv("chin", 0.0)) > 0.0:
+					mat = skin_mat
 					ball(jp[2], size * 0.16 * float(kv("chin", 0.0)), skin.darkened(0.25), 8)
+			mat = skin_mat
 			_at(hid)
-		eyes(at + d * size * 0.55 + up * size * 0.25, side * size * 0.3, size * 0.09, acc)
+		eyes(at + d * size * 0.56 + up * size * 0.27, side * size * 0.365, size * 0.1, acc)
+		for s in [-1.0, 1.0]:   # (a brow over each eye: hooded)
+			ball(at + d * size * 0.56 + up * size * 0.385 + side * s * size * 0.33, size * 0.15, sk.darkened(0.12), 6, (d + side * s * 0.25).normalized() * 1.7, 1, 0.55, up)
+		for s in [-1.0, 1.0]:   # (its nostrils)
+			ball((pts[5] as Vector3) + side * s * size * 0.08 + up * size * 0.1 - d * size * 0.02, size * 0.045, sk.darkened(0.45), 5, Vector3.ZERO, 1)
+		mat = BONE
 		for k in horns + int(kv("horns_extra", 0)):
 			var s := -1.0 if k % 2 == 0 else 1.0
 			var hb := at + up * size * 0.35 + side * s * size * (0.25 + 0.1 * (k / 2))
@@ -958,6 +1061,7 @@ class Body:
 			var wh := _piece("horn%d" % (k + 1), hb, (hp[1] as Vector3) - hb, d)   # (each horn its own)
 			tube(hp, radii(6, size * 0.1, size * 0.02), 6, Color(0.85, 0.78, 0.6).darkened(0.2))
 			part = wh
+		mat = skin_mat
 		if split:
 			if float(kv("brow", 0.0)) > 0.0:
 				ball(at + d * size * 0.5 + up * size * 0.35, size * 0.28 * float(kv("brow", 0.0)), sk, 8, side * 1.6)
@@ -979,17 +1083,21 @@ class Body:
 				var wf := _piece("frill%d" % (k + 1), fb2, side * cos(a) + up * sin(a), d)
 				cone(fb2, fb2 + (side * cos(a) + up * sin(a)) * size * 0.4 - d * size * 0.3, size * 0.07, sk.darkened(0.15), 4)
 				part = wf
+			mat = BONE
 			for k in int(kv("tusks", 0)):
 				for s in [-1.0, 1.0]:
 					var tb2: Vector3 = at + d * size * (1.1 - 0.25 * k) * sn + side * s * size * (0.25 + 0.05 * k) - up * size * 0.15
 					var wt := _piece("tusk%d%s" % [k + 1, "L" if s < 0.0 else "R"], tb2, d, up)
 					cone(tb2, tb2 + d * size * 0.5 + side * s * size * 0.15 + up * size * 0.1, size * 0.07, Color(0.9, 0.86, 0.74), 6)
 					part = wt
+			mat = skin_mat
 		part = was
 
 	## A crown: a gold band with spikes round `at` (its axis `up`).
 	func crown(at: Vector3, up: Vector3, r: float) -> void:
 		var gold := Color(0.95, 0.72, 0.25, 0.0)
+		var mwas := mat
+		mat = PLATE
 		var was := _piece("crown", at, up, Vector3.FORWARD)   # (a crown its own part, on the head)
 		var side := up.cross(Vector3.FORWARD).normalized()
 		if side.length() < 0.5:
@@ -1004,6 +1112,7 @@ class Body:
 			var a := TAU * k / 8.0
 			var b2: Vector3 = at + (side * cos(a) + fwd * sin(a)) * r
 			cone(b2, b2 + up * r * 0.6, r * 0.1, gold, 5)
+		mat = mwas
 		part = was
 
 	## Armour bands round a body tube (rings at intervals along it) - spaced, wide, raised and shaded by the body's own.
@@ -1017,14 +1126,21 @@ class Body:
 				hk = 1.0 + 0.06 * float(kv("band_height", 1.0))
 			col = _shade(col, kv("band_shade", 0.0))
 		var n := 0
+		var mwas := mat
+		var lwas := lights
+		mat = PLATE
+		lights = 0.0
 		for i in range(1, pts.size() - 1, every):
 			var p0: Vector3 = pts[i]
 			var p1: Vector3 = (pts[i + 1] as Vector3)
 			var r: float = rr[i] * hk
+			var r1: float = float(rr[i + 1]) * hk
 			n += 1
-			var was := _piece("band%d" % n, p0, p1 - p0)   # (each band its own)
-			tube([p0, p0.lerp(p1, wd)], [r, r], 12, col)
+			var was := _piece("band%d" % n, p0, p1 - p0)   # (each band its own: a plate lapping back over the next, its rear edge raised)
+			tube([p0, p0.lerp(p1, wd * 0.5), p0.lerp(p1, wd)], [r, lerpf(r, r1, wd * 0.5) * 1.012, lerpf(r, r1, wd) * 1.03], 12, col)
 			part = was
+		mat = mwas
+		lights = lwas
 
 	## (Morpheas) What the parts' own properties add along the body (none at their defaults: the kind as it is) -
 	## knobs and veins on its back, fins out of its flanks, the tail's tip (a club, spikes, a fin).
@@ -1034,6 +1150,8 @@ class Body:
 		var n := _spine.size()
 		var was := part
 		var s0 := sway.duplicate()
+		var m0 := mat
+		mat = HIDE
 		_sway(1, 0.0, 3.0, 0.0, L * 0.02)
 		_at("body")
 		var kn := int(kv("body_knobs", 0))
@@ -1041,11 +1159,12 @@ class Body:
 			var i := clampi(int(round(lerpf(1.0, n - 2.0, (k + 0.5) / kn))), 0, n - 1)
 			var kp := (_spine[i] as Vector3) + Vector3(0, float(_rr[i]) * 0.85, 0)
 			_piece("knob%d" % (k + 1), kp, Vector3.UP)
-			ball(kp, float(_rr[i]) * 0.22, _skin.lightened(0.1), 8)
+			ball(kp, float(_rr[i]) * 0.22, _skin.lightened(0.1), 8, Vector3.ZERO, 1)
 			part = "body"
 		var vn := int(kv("body_veins", 0))
 		if vn > 0:
 			glow = 1.6
+			mat = GLOW
 			for k in vn:
 				var a := PI * 0.5 + (k - (vn - 1) * 0.5) * 0.45
 				var vein: Array = []
@@ -1056,6 +1175,7 @@ class Body:
 					tube(vein, radii(vein.size(), L * 0.006, L * 0.003), 5, accent)
 					part = "body"
 			glow = 0.0
+			mat = HIDE
 		var sf := int(kv("side_fins", 0))
 		for k in sf:
 			var i := clampi(int(round(lerpf(n * 0.2, n * 0.7, (k + 0.5) / sf))), 0, n - 1)
@@ -1083,12 +1203,15 @@ class Body:
 				var sb := te + Vector3(cos(a), sin(a), 0) * tr
 				_at("tail#tip")
 				_piece("spike%d" % (k + 1), sb, Vector3(cos(a), sin(a), 0.5))
+				mat = BONE
 				cone(sb, sb + Vector3(cos(a), sin(a), 0.5).normalized() * L * 0.04, L * 0.006, Color(0.85, 0.8, 0.7), 4)
+				mat = HIDE
 			_at("tail#tip")
 			if vf > 0.0:
 				_piece("fin", te, Vector3.UP, Vector3.BACK)
 				_blade(te, Vector3(0, 0, L * 0.03 * vf), te + Vector3(0, L * 0.09 * vf, L * 0.06 * vf), L * 0.004, _skin.lightened(0.1))
 		sway = s0
+		mat = m0
 		part = was
 
 	func _sway(group: int, ph0: float, ph_k: float, a0: float, a1: float) -> void:
@@ -1096,9 +1219,90 @@ class Body:
 
 	# --- The creatures -----------------------------------------------------------------
 
+	## A ball of light in a throat (a fire-breather's): seen between its jaws.
+	func _ember(at: Vector3, r: float, acc: Color) -> void:
+		var g := glow
+		var m := mat
+		glow = 1.5
+		mat = GLOW
+		ball(at, r, acc, 6, Vector3.ZERO, 1)
+		glow = g
+		mat = m
+
+	## A paw under a leg's end: a broad pad, three claws.
+	func _paw(id: String, at: Vector3, r: float, skin: Color) -> void:
+		var m := mat
+		ball(at + Vector3(0, -r * 0.2, -r * 0.5), r, skin, 8, Vector3(0, 0, 1.35), 1, 0.6)
+		mat = BONE
+		for c in 3:   # (claws - each its own)
+			var cb: Vector3 = at + Vector3((c - 1) * r * 0.55, -r * 0.3, -r * 1.5)
+			_at(id)
+			_piece("claw%d" % (c + 1), cb, Vector3(0, -0.5, -1))
+			cone(cb, cb + Vector3(0, -r * 0.55, -r * 0.9), r * 0.24, Color(0.15, 0.12, 0.1), 4)
+		_at(id)
+		mat = m
+
+	## A woman's figure rising from `base` (a sea witch's, Echidna's; `k` x its size): hips, a waist, shoulders, a
+	## neck, arms out with hands, a head (a chin, a nose, eyes), hair down her back, girdled and collared in gold,
+	## crowned. Its arms parts of their own, the head and what's on it.
+	func _figure(base: Vector3, k: float, body: Color, hair: Color, acc: Color) -> void:
+		var u := L2 * k
+		var gold := Color(0.95, 0.72, 0.25, 0.0)
+		mat = SOFT
+		_sway(1, 0.0, 1.0, 0.0, L2 * 0.01)
+		_at("body")
+		var torso := [base, base + Vector3(0, u * 0.035, 0), base + Vector3(0, u * 0.08, 0), base + Vector3(0, u * 0.125, -u * 0.004), base + Vector3(0, u * 0.158, 0), base + Vector3(0, u * 0.178, 0)]
+		tube(torso, [u * 0.05, u * 0.046, u * 0.033, u * 0.043, u * 0.047, u * 0.02], 12, body, 0.68, true, Vector3.FORWARD)
+		tube([base + Vector3(0, u * 0.172, 0), base + Vector3(0, u * 0.2, 0)], [u * 0.015, u * 0.013], 8, body)
+		mat = PLATE   # (a girdle where she rises from her coils, a collar)
+		tube([base + Vector3(0, u * 0.012, 0), base + Vector3(0, u * 0.03, 0)], [u * 0.054, u * 0.05], 12, gold, 0.72, false, Vector3.FORWARD)
+		tube([base + Vector3(0, u * 0.166, 0), base + Vector3(0, u * 0.176, 0)], [u * 0.03, u * 0.019], 10, gold, 0.8, false, Vector3.FORWARD)
+		mat = SOFT
+		for s in [-1.0, 1.0]:
+			_sway(3, s, 1.0, 0.0, L2 * 0.02)
+			var sh := base + Vector3(s * u * 0.05, u * 0.155, 0)
+			var arm := curve(sh, Vector3(s, 0.25, -0.45), 7, u * 0.027, 0.16, Vector3(0, 0, s))
+			var id := _fin_id()
+			_at(id)
+			_joint("body", id, arm[0], Vector3(s, 0, 0), Vector3.UP)
+			ball(sh, u * 0.02, body, 8, Vector3.ZERO, 1)
+			tube(arm, [u * 0.016, u * 0.015, u * 0.012, u * 0.0125, u * 0.011, u * 0.008, u * 0.007], 8, body)
+			var wrist: Vector3 = arm[6]
+			var reach := (wrist - (arm[5] as Vector3)).normalized()
+			sway = [3, s + 1.0, 0.0, L2 * 0.02, L2 * 0.02]
+			ball(wrist + reach * u * 0.008, u * 0.0095, body, 6, reach * 1.3, 1, 0.6)
+			for f in 4:   # (her fingers)
+				var fd := (reach + Vector3(0, (f - 1.5) * 0.28, 0)).normalized()
+				cone(wrist + reach * u * 0.014 + Vector3(0, (f - 1.5) * u * 0.004, 0), wrist + fd * u * 0.034, u * 0.003, body, 4)
+		_sway(0, 0.0, 0.0, 0.0, 0.0)
+		_at("head")
+		var hc := base + Vector3(0, u * 0.232, 0)
+		_joint("body", "head", base + Vector3(0, u * 0.2, 0), Vector3.UP, Vector3.FORWARD)
+		# (her head: a chin, a jaw, full over the brow, the crown of her skull - a face's oval)
+		var hp := [hc + Vector3(0, -u * 0.04, -u * 0.008), hc + Vector3(0, -u * 0.026, -u * 0.004), hc + Vector3(0, -u * 0.006, 0), hc + Vector3(0, u * 0.016, u * 0.002), hc + Vector3(0, u * 0.034, u * 0.004)]
+		tube(hp, [u * 0.011, u * 0.024, u * 0.032, u * 0.031, u * 0.016], 12, body, 0.92, false, Vector3.FORWARD)
+		cone(hc + Vector3(0, -u * 0.006, -u * 0.027), hc + Vector3(0, -u * 0.014, -u * 0.04), u * 0.0055, body, 5)   # (her nose)
+		eyes(hc + Vector3(0, u * 0.003, -u * 0.0255), Vector3(u * 0.0125, 0, 0), u * 0.005, acc)
+		crown(hc + Vector3(0, u * 0.03, u * 0.003), Vector3.UP, u * 0.028)
+		mat = HAIR
+		_sway(3, 0.0, 2.0, 0.0, L2 * 0.02)
+		for i in 9:   # (hair - each lock its own: down her back and over her shoulders)
+			var a := PI * 0.08 + PI * 0.84 * i / 8.0
+			var lock := curve(hc + Vector3(cos(a) * u * 0.027, u * 0.018, sin(a) * u * 0.026), Vector3(cos(a) * 0.45, -1.0, 0.35 + 0.3 * sin(a)), 7, u * (0.024 + 0.006 * sin(a * 3.0 + 1.0)), 0.09, Vector3.RIGHT)
+			sway[1] = i * 0.7
+			_at("head")
+			_piece("hair%d" % (i + 1), lock[0], (lock[1] as Vector3) - (lock[0] as Vector3))
+			tube(lock, radii(7, u * 0.011, u * 0.0025), 5, hair)
+		_at("head")
+		_sway(0, 0.0, 0.0, 0.0, 0.0)
+		ball(hc + Vector3(0, u * 0.012, u * 0.008), u * 0.033, hair, 8, Vector3(0, 0.35, 1.0).normalized() * 0.95, 1)   # (and over her skull)
+		_at("body")
+		mat = HIDE
+
 	## Void Leviathan: a vast whale-serpent swimming between stars - plated
-	## body, glowing veins, two pairs of fins, tentacles round its maw.
+	## body, glowing veins, two pairs of fins, tentacles round its maw, lights down its flanks.
 	func _void_leviathan(L: float, accent: Color) -> void:
+		L2 = L
 		var skin := Color(0.16, 0.2, 0.26)
 		var n := _n(18)
 		var spine := curve(Vector3(0, 0, -L * 0.5), Vector3(0, 0, 1), n, L / (n - 1))
@@ -1110,10 +1314,14 @@ class Body:
 		_sway(1, 0.0, 5.0, 0.0, L * 0.06)
 		_at("body")
 		_loft("body")
+		mat = HIDE
+		lights = 0.6
 		tube(spine, rr, 16, skin, 0.75, true)
 		bands(spine, rr, 2, Color(0.28, 0.3, 0.34, 0.6))
 		tk = {}
+		lights = 0.0
 		glow = 1.6
+		mat = GLOW
 		var vein: Array = []   # (along its back)
 		for i in range(1, n - 2):
 			vein.append((spine[i] as Vector3) + Vector3(0, float(rr[i]) * 0.72, 0))
@@ -1121,6 +1329,7 @@ class Body:
 		tube(vein, radii(vein.size(), L * 0.008, L * 0.004), 5, accent)
 		part = "body"
 		glow = 0.0
+		mat = HIDE
 		var fin_c := skin.lightened(0.1)
 		for pair in 2:
 			var z := -L * 0.25 + pair * L * 0.4
@@ -1131,6 +1340,8 @@ class Body:
 				_at(id)
 				fin(Vector3(s * r * 0.7, -r * 0.2, z), Vector3(0, 0, L * 0.12), Vector3(s * (r + L * 0.22), -r * 0.5, z + L * 0.14), L * 0.005, fin_c)
 		_sway(3, 0.0, 4.0, 0.0, L * 0.05)
+		mat = WET
+		lights = 0.5
 		for k in 6:
 			var a := TAU * k / 6.0
 			var base := Vector3(cos(a) * rr[0] * 0.6, sin(a) * rr[0] * 0.5, -L * 0.5)
@@ -1139,14 +1350,33 @@ class Body:
 			var id := _fin_id()   # (each tentacle its own)
 			_at(id)
 			_joint("body", id, base, (tp[1] as Vector3) - base, Vector3.UP)
-			tube(tp, radii(10, L * 0.018, L * 0.003), 6, skin.lightened(0.15))
+			tube(tp, radii(10, L * 0.018, L * 0.003), 6, skin.lightened(0.15), 1.0, false, Vector3(cos(a), sin(a), 0))
+		lights = 0.0
 		_sway(0, 0.0, 0.0, 0.0, 0.0)
 		_at("body")
-		eyes(Vector3(0, rr[1] * 0.3, -L * 0.42), Vector3(rr[1] * 0.8, 0, 0), L * 0.012, accent)
+		mat = BONE
+		for k in 12:   # (the teeth round its maw)
+			var a := TAU * (k + 0.5) / 12.0
+			var tb := Vector3(cos(a) * float(rr[0]) * 0.8, sin(a) * float(rr[0]) * 0.6, -L * 0.505)
+			cone(tb, tb + Vector3(-cos(a) * float(rr[0]) * 0.25, -sin(a) * float(rr[0]) * 0.2, -L * 0.03), L * 0.006, Color(0.9, 0.88, 0.8), 5)
+		mat = HIDE
+		eyes(Vector3(0, rr[1] * 0.34, -L * 0.42), Vector3(rr[1] * 0.74, 0, 0), L * 0.017, accent)
+		# (its flukes - at its tail's end, each its own)
+		_sway(1, 5.0, 0.0, L * 0.06, L * 0.06)
+		var te: Vector3 = spine[n - 1]
+		for s in [-1.0, 1.0]:
+			var fid := "tail#" + ("L" if s < 0.0 else "R")
+			_at(fid)
+			var tp2 := te + Vector3(s * L * 0.12, 0, L * 0.07)
+			_joint("body", fid, te - Vector3(0, 0, L * 0.03), tp2 - te, Vector3(0, 0, 1))
+			fin(te - Vector3(0, 0, L * 0.03), Vector3(0, 0, L * 0.035), tp2, L * 0.004, fin_c)
+		_sway(0, 0.0, 0.0, 0.0, 0.0)
+		_at("body")
 
 	## Cetus: an armoured whale-serpent - long, banded in plates, a great
-	## head with jaws, a row of dorsal fins, a tail fluke.
+	## head with jaws, a row of dorsal fins, flippers, a tail fluke.
 	func _cetus(L: float, accent: Color) -> void:
+		L2 = L
 		var skin := Color(0.18, 0.26, 0.36)
 		var n := _n(24)
 		var spine := curve(Vector3(0, 0, -L * 0.42), Vector3(0, 0, 1), n, L * 0.85 / (n - 1), 0.0)
@@ -1158,9 +1388,12 @@ class Body:
 		_sway(1, 0.0, 6.0, L * 0.01, L * 0.08)
 		_at("body")
 		_loft("body")
+		mat = HIDE
+		lights = 0.45
 		tube(spine, rr, 14, skin, 0.85, true)
 		bands(spine, rr, 2, Color(0.55, 0.5, 0.42, 0.5))
 		tk = {}
+		lights = 0.0
 		# (the fins down its back - each its own part: spaced, started, ended, in rows, raised, staggered, tapered by their own)
 		var step := maxi(1, 2 + int(kv("fin_spacing", 0)))
 		var first := clampi(2 + int(kv("fin_first", 0)), 0, n - 1)
@@ -1211,10 +1444,21 @@ class Body:
 		_sway(0, 0.0, 0.0, 0.0, 0.0)
 		_at("body")
 		head(Vector3(0, 0, -L * 0.4), Vector3(0, 0, -1), L * 0.12, skin.lightened(0.05), accent, 0, true, 1.0)
+		# (its flippers, behind its head - each its own)
+		var fi := clampi(int(round((n - 1) * 0.14)), 0, n - 1)
+		for s in [-1.0, 1.0]:
+			_sway(2, 1.0, 1.0, 0.0, L * 0.035)
+			var pid := _fin_id()
+			_at(pid)
+			var pr: Vector3 = (spine[fi] as Vector3) + Vector3(s * float(rr[fi]) * 0.8, -float(rr[fi]) * 0.45, 0)
+			fin(pr, Vector3(0, 0, L * 0.055), pr + Vector3(s * L * 0.1, -L * 0.035, L * 0.1), L * 0.004, skin.lightened(0.08))
+		_sway(0, 0.0, 0.0, 0.0, 0.0)
+		_at("body")
 
 	## Charybdis: the whirlpool - a ring of flesh and teeth round a turning
 	## vortex, tentacles writhing at its rim. (It faces -z: the maw.)
 	func _charybdis(L: float, accent: Color) -> void:
+		L2 = L
 		var skin := Color(0.2, 0.3, 0.32)
 		var R := L * 0.3
 		var ring: Array = []
@@ -1225,20 +1469,30 @@ class Body:
 		var rr0 := _body(ring, radii(25, L * 0.07, L * 0.07), skin)
 		_at("body")
 		_loft("body")
+		mat = WET
+		lights = 0.5
 		tube(ring, rr0, 12, skin, 1.0, true, Vector3.BACK)
 		tk = {}
+		lights = 0.0
 		_at("jaw")
 		_joint("body", "jaw", Vector3(0, 0, -L * 0.03), Vector3.FORWARD, Vector3.UP)
+		mat = BONE
 		for k in 36:   # (the teeth, pointing in)
 			var a := TAU * k / 36.0
 			var b := Vector3(cos(a), sin(a), 0) * (R - L * 0.05) + Vector3(0, 0, -L * 0.03)
 			_at("jaw")
 			_piece("t%d" % (k + 1), b, -Vector3(cos(a), sin(a), 0))   # (each tooth its own)
 			cone(b, b - Vector3(cos(a), sin(a), 0) * L * 0.07 - Vector3(0, 0, L * 0.02), L * 0.012, Color(0.9, 0.88, 0.8), 5)
+		_at("jaw")
+		for k in 24:   # (a second row behind them, down its throat)
+			var a := TAU * (k + 0.5) / 24.0
+			var b := Vector3(cos(a), sin(a), 0) * (R - L * 0.075) + Vector3(0, 0, L * 0.03)
+			cone(b, b - Vector3(cos(a), sin(a), 0) * L * 0.05 + Vector3(0, 0, L * 0.02), L * 0.009, Color(0.84, 0.8, 0.7), 4)
 		# The vortex: a spinning disc of glowing arms.
 		_at("body")
 		_sway(4, 0.0, 0.0, 0.0, 0.0)
 		glow = 1.2
+		mat = GLOW
 		for arm in 5:
 			var pts: Array = []
 			for k in 16:
@@ -1248,9 +1502,12 @@ class Body:
 			tube(pts, radii(16, L * 0.03, L * 0.005), 5, accent.darkened(0.2))
 		glow = 0.0
 		# A body behind: a funnel narrowing away.
+		mat = HIDE
 		_sway(1, 0.0, 3.0, 0.0, L * 0.03)
 		tube([Vector3(0, 0, L * 0.02), Vector3(0, 0, L * 0.25), Vector3(0, 0, L * 0.5)], [R * 0.9, R * 0.5, R * 0.1], 14, skin.darkened(0.2), 1.0, true)
 		_sway(3, 0.0, 4.0, 0.0, L * 0.06)
+		mat = WET
+		lights = 0.4
 		for k in 12:
 			var a := TAU * k / 12.0
 			var base := Vector3(cos(a), sin(a), 0) * (R + L * 0.04)
@@ -1259,17 +1516,22 @@ class Body:
 			var id := _fin_id()
 			_at(id)
 			_joint("body", id, base, (tp[1] as Vector3) - base, Vector3.BACK)
-			tube(tp, radii(10, L * 0.022, L * 0.004), 6, skin.lightened(0.1))
+			tube(tp, radii(10, L * 0.022, L * 0.004), 6, skin.lightened(0.1), 1.0, false, Vector3.FORWARD)
+		lights = 0.0
+		mat = HIDE
 
 	## Skylla: a sea witch crowned in gold, rising from eight great tentacles.
 	func _skylla(L: float, accent: Color) -> void:
+		L2 = L
 		var skin := Color(0.45, 0.3, 0.4)
 		var body := Color(0.7, 0.55, 0.6)
 		_sway(1, 0.0, 1.0, 0.0, L * 0.01)
 		_at("body")
+		mat = WET
 		ball(Vector3(0, 0, 0), L * 0.1, skin, 12)
 		spheres.append([Vector3.ZERO, L * 0.12])
 		_sway(3, 0.0, 4.5, 0.0, L * 0.07)
+		lights = 0.4
 		for k in 8:
 			var a := TAU * k / 8.0
 			var base := Vector3(cos(a) * L * 0.06, -L * 0.04, sin(a) * L * 0.06)
@@ -1279,34 +1541,13 @@ class Body:
 			_at(id)
 			_joint("body", id, base, (tp[1] as Vector3) - base, Vector3.UP)
 			tube(tp, radii(14, L * 0.03, L * 0.004), 8, skin, 1.0, true)
+		lights = 0.0
 		# The witch: a torso, arms, a head with flowing hair, a gold crown.
-		_sway(1, 0.0, 1.0, 0.0, L * 0.01)
-		var torso := [Vector3(0, L * 0.06, 0), Vector3(0, L * 0.14, 0), Vector3(0, L * 0.22, 0)]
-		_at("body")
-		tube(torso, [L * 0.05, L * 0.04, L * 0.045], 10, body, 0.7, true, Vector3.FORWARD)
-		for s in [-1.0, 1.0]:
-			_sway(3, s, 1.0, 0.0, L * 0.02)
-			var arm := curve(Vector3(s * L * 0.05, L * 0.21, 0), Vector3(s, 0.3, -0.4), 6, L * 0.03, 0.15, Vector3(0, 0, s))
-			var id := _fin_id()
-			_at(id)
-			_joint("body", id, arm[0], Vector3(s, 0, 0), Vector3.UP)
-			tube(arm, radii(6, L * 0.014, L * 0.008), 6, body)
-		_sway(0, 0.0, 0.0, 0.0, 0.0)
-		_at("head")
-		_joint("body", "head", Vector3(0, L * 0.235, 0), Vector3.UP, Vector3.FORWARD)
-		ball(Vector3(0, L * 0.27, 0), L * 0.035, body, 10)
-		eyes(Vector3(0, L * 0.275, -L * 0.03), Vector3(L * 0.012, 0, 0), L * 0.005, accent)
-		crown(Vector3(0, L * 0.3, 0), Vector3.UP, L * 0.03)
-		_sway(3, 0.0, 2.0, 0.0, L * 0.02)
-		for k in 6:   # (hair - each lock its own)
-			var a := PI * 0.2 + PI * 0.6 * k / 5.0
-			var hp := curve(Vector3(cos(a) * L * 0.03, L * 0.28, sin(a) * L * 0.03), Vector3(cos(a) * 0.3, -1.0, 0.6), 6, L * 0.025, 0.1, Vector3.RIGHT)
-			_at("head")
-			_piece("hair%d" % (k + 1), hp[0], (hp[1] as Vector3) - (hp[0] as Vector3))
-			tube(hp, radii(6, L * 0.008, L * 0.002), 5, Color(0.12, 0.06, 0.1))
+		_figure(Vector3(0, L * 0.06, 0), 1.0, body, Color(0.12, 0.06, 0.1), accent)
 
 	## The Hydra: eight long necks rising from a knot of coils, each a serpent head.
 	func _hydra(L: float, accent: Color) -> void:
+		L2 = L
 		var skin := Color(0.2, 0.36, 0.16)
 		_sway(1, 0.0, 3.0, 0.0, L * 0.02)
 		var coil: Array = []
@@ -1317,6 +1558,7 @@ class Body:
 		var crr := _body(coil, radii(30, L * 0.06, L * 0.03, 0.3), skin)
 		_at("body")
 		_loft("body")
+		mat = SCALE
 		tube(coil, crr, 12, skin, 1.0, true)
 		tk = {}
 		var tail := curve(coil[29], Vector3(0, -0.3, 1), 10, L * 0.04, 0.1, Vector3.UP)
@@ -1332,10 +1574,16 @@ class Body:
 			_sway(3, k * 0.9, 3.0, 0.0, L * 0.04)
 			_at("head#%d" % (_heads + 1))   # (each neck with its head: a part of its own)
 			_joint("body", part, base, dir, Vector3.FORWARD)
-			tube(neck, radii(10, L * 0.025, L * 0.016), 8, skin.lightened(0.05), 1.0, true)
+			tube(neck, radii(10, L * 0.025, L * 0.016), 8, skin.lightened(0.05), 1.0, true, Vector3(0, 0.6, 1))
 			var hd: Vector3 = neck[9]
 			sway = [3, k * 0.9 + 3.0, 0.0, L * 0.04, L * 0.04]
-			head(hd, ((neck[9] as Vector3) - (neck[8] as Vector3)).normalized().lerp(Vector3(0, 0, -1), 0.6), L * 0.03, skin.lightened(0.1), accent, 2 if k % 3 == 0 else 0)
+			var hdir := ((neck[9] as Vector3) - (neck[8] as Vector3)).normalized().lerp(Vector3(0, 0, -1), 0.6)
+			head(hd, hdir, L * 0.03, skin.lightened(0.1), accent, 2 if k % 3 == 0 else 0)
+			_at("head#%d" % _heads)   # (a frill either side behind its jaws)
+			var hside := hdir.normalized().cross(Vector3.UP).normalized()
+			for s in [-1.0, 1.0]:
+				_blade(hd + hside * s * L * 0.012 + Vector3(0, L * 0.008, 0), Vector3(0, -L * 0.02, 0), hd + hside * s * L * 0.036 - hdir.normalized() * L * 0.03 + Vector3(0, L * 0.004, 0), L * 0.0012, Color(0.5, 0.42, 0.14))
+		mat = HIDE
 
 	## A quadruped (Cerberus, the Chimera): a long body on four legs, a chest,
 	## a tail; the legs stride (group 5).
@@ -1353,16 +1601,15 @@ class Body:
 			var s := -1.0 if leg % 2 == 0 else 1.0
 			var hip := Vector3(s * L * 0.06, -L * 0.03, (-L * 0.2 if front else L * 0.16))
 			_sway(5, (0.0 if front else PI) + (0.0 if s < 0 else PI * 0.5), 0.5, 0.0, L * 0.04)
-			var pts := [hip, hip + Vector3(0, -L * 0.1, -L * 0.01 if front else L * 0.03), hip + Vector3(0, -L * 0.2, -L * 0.02), hip + Vector3(0, -L * 0.21, -L * 0.05)]
+			# (a shoulder or a haunch, an elbow or a hock, a pastern - bent as a beast's are)
+			var pts := [hip + Vector3(0, L * 0.03, 0), hip + Vector3(0, -L * 0.04, -L * 0.012 if front else L * 0.02), hip + Vector3(0, -L * 0.11, L * 0.004 if front else L * 0.042),
+				hip + Vector3(0, -L * 0.17, -L * 0.006 if front else L * 0.02), hip + Vector3(0, -L * 0.205, -L * 0.012)]
 			var id := _fin_id()   # (each leg, its claws with it)
 			_at(id)
 			_joint("body", id, hip, Vector3.DOWN, Vector3.FORWARD)
-			tube(pts, [L * 0.045, L * 0.03, L * 0.022, L * 0.025], 8, skin.darkened(0.1), 1.0, true)
-			for c in 3:   # (claws - each its own)
-				var cb: Vector3 = pts[3] + Vector3((c - 1) * L * 0.01, 0, -L * 0.012)
-				_at(id)
-				_piece("claw%d" % (c + 1), cb, Vector3(0, -0.5, -1))
-				cone(cb, cb + Vector3(0, -L * 0.012, -L * 0.02), L * 0.005, Color(0.15, 0.12, 0.1), 4)
+			tube(pts, [L * 0.05 if front else L * 0.056, L * 0.046 if front else L * 0.05, L * 0.03, L * 0.021, L * 0.022], 8, skin.darkened(0.1), 1.0, true)
+			sway = [5, float(sway[1]) + 0.5, 0.0, L * 0.04, L * 0.04]
+			_paw(id, hip + Vector3(0, -L * 0.21, -L * 0.012), L * 0.026, skin.darkened(0.2))
 		_sway(1, 0.0, 3.0, 0.0, L * 0.05)
 		var tail := curve(spine[n - 1], Vector3(0, 0.4, 1), 8, L * 0.035, -0.12, Vector3.RIGHT)
 		_sway(0, 0.0, 0.0, 0.0, 0.0)
@@ -1370,9 +1617,11 @@ class Body:
 		_joint("body", "tail", spine[n - 1], Vector3(0, 0.4, 1).normalized(), Vector3.UP)
 		return {"spine": spine, "rr": rr, "tail": tail}
 
-	## Cerberus: the three-headed hound, armoured in gold.
+	## Cerberus: the three-headed hound, armoured in gold, fire in its throats.
 	func _cerberus(L: float, accent: Color) -> void:
-		var skin := Color(0.05, 0.045, 0.045)
+		L2 = L
+		var skin := Color(0.075, 0.065, 0.065)
+		mat = HAIR
 		var b := _beast(L, skin, skin)
 		_sway(1, 0.0, 3.0, 0.0, L * 0.05)
 		tube(b["tail"], radii(8, L * 0.02, L * 0.004), 6, skin)
@@ -1388,8 +1637,10 @@ class Body:
 			_joint("body", part, base, Vector3(s * 0.5, 0.8, -0.6).normalized(), Vector3.FORWARD)
 			tube(neck, radii(5, L * 0.035, L * 0.03), 8, skin, 1.0, true)
 			sway = [3, k * 1.7 + 1.0, 0.0, L * 0.02, L * 0.02]
-			head(neck[4], Vector3(s * 0.2, -0.1, -1), L * 0.045, skin, accent, 0, true, 1.2)
+			var hdir := Vector3(s * 0.2, -0.1, -1)
+			head(neck[4], hdir, L * 0.045, skin, accent, 0, true, 1.2)
 			_at("head#%d" % _heads)
+			_ember((neck[4] as Vector3) + hdir.normalized() * L * 0.03 - Vector3(0, L * 0.012, 0), L * 0.011, accent)
 			for e in [-1.0, 1.0]:   # (ears - each its own)
 				var eb: Vector3 = (neck[4] as Vector3) + Vector3(e * L * 0.018, L * 0.02, 0)
 				_at("head#%d" % _heads)
@@ -1397,24 +1648,34 @@ class Body:
 				cone(eb, eb + Vector3(e * L * 0.008, L * 0.03, L * 0.01), L * 0.008, skin, 4)
 			_at("head#%d" % _heads)
 			crown((neck[2] as Vector3), (neck[3] as Vector3 - (neck[2] as Vector3)).normalized(), L * 0.04)
+		mat = HIDE
 
 	## The Chimera: a lion in front (a mane), a goat's head rising from its back,
-	## a serpent for a tail.
+	## a serpent for a tail; fire in the lion's throat.
 	func _chimera(L: float, accent: Color) -> void:
+		L2 = L
 		var skin := Color(0.62, 0.42, 0.2)
+		mat = HAIR
 		var b := _beast(L, skin, skin.lightened(0.2))
 		var chest: Vector3 = b["spine"][0]
 		_sway(3, 0.0, 1.0, 0.0, L * 0.01)
 		_at("body")
-		head(chest + Vector3(0, L * 0.06, -L * 0.06), Vector3(0, -0.15, -1), L * 0.06, skin, accent, 0, true, 0.9)
+		var ldir := Vector3(0, -0.15, -1)
+		var lat := chest + Vector3(0, L * 0.06, -L * 0.06)
+		head(lat, ldir, L * 0.06, skin, accent, 0, true, 0.9)
 		_at("head#%d" % _heads)   # (the lion's mane with its head)
+		_ember(lat + ldir.normalized() * L * 0.04 - Vector3(0, L * 0.016, 0), L * 0.014, accent)
 		var mane := Color(0.35, 0.2, 0.08)
-		for k in 18:   # (the mane: spikes round the lion's neck)
+		for k in 18:   # (the mane: locks round the lion's neck, swept back - a second, shorter row inside them)
 			var a := TAU * k / 18.0
 			var mb := chest + Vector3(cos(a) * L * 0.07, L * 0.05 + sin(a) * L * 0.07, -L * 0.04)
 			_at("head#1")
-			_piece("mane%d" % (k + 1), mb, Vector3(cos(a), sin(a), 0.6))   # (each spike of the mane its own)
-			cone(mb, mb + Vector3(cos(a), sin(a), 0.6).normalized() * L * 0.06, L * 0.015, mane, 4)
+			_piece("mane%d" % (k + 1), mb, Vector3(cos(a), sin(a), 0.6))   # (each lock of the mane its own)
+			cone(mb, mb + Vector3(cos(a), sin(a), 0.75).normalized() * L * (0.06 + 0.012 * sin(k * 2.3)), L * 0.017, mane, 5)
+			var a2 := a + TAU / 36.0
+			var mb2 := chest + Vector3(cos(a2) * L * 0.056, L * 0.05 + sin(a2) * L * 0.056, -L * 0.062)
+			cone(mb2, mb2 + Vector3(cos(a2), sin(a2), 0.5).normalized() * L * 0.045, L * 0.016, mane.lightened(0.12), 5)
+			part = "head#1"
 		_at("body")
 		# The goat: a neck from the back, its head, its curving horns.
 		var back: Vector3 = b["spine"][4]
@@ -1423,17 +1684,24 @@ class Body:
 		_at("head#%d" % (_heads + 1))
 		_joint("body", part, gneck[0], Vector3(0, 1, -0.3).normalized(), Vector3.FORWARD)
 		tube(gneck, radii(5, L * 0.025, L * 0.02), 8, Color(0.55, 0.5, 0.45), 1.0, true)
+		sway = [3, 3.0, 0.0, L * 0.02, L * 0.02]
 		head(gneck[4], Vector3(0, -0.3, -1), L * 0.035, Color(0.6, 0.56, 0.5), accent, 2, true, 1.1)
+		_at("head#%d" % _heads)
+		var gb: Vector3 = (gneck[4] as Vector3) + Vector3(0, -L * 0.022, -L * 0.03)   # (its beard)
+		cone(gb, gb + Vector3(0, -L * 0.035, L * 0.004), L * 0.008, Color(0.8, 0.78, 0.72), 5)
 		# The serpent tail, with its own head.
 		var tail: Array = b["tail"]
 		_sway(1, 0.0, 3.0, 0.0, L * 0.05)
 		_at("tail")
+		mat = SCALE
 		tube(tail, radii(8, L * 0.022, L * 0.012), 6, Color(0.25, 0.4, 0.15))
 		sway = [1, 3.0, 0.0, L * 0.05, L * 0.05]
 		head(tail[7], ((tail[7] as Vector3) - (tail[6] as Vector3)).normalized(), L * 0.02, Color(0.25, 0.4, 0.15), accent)
+		mat = HIDE
 
 	## Echidna: half woman, half serpent, coiled in gold-banded scales.
 	func _echidna(L: float, accent: Color) -> void:
+		L2 = L
 		var scales := Color(0.22, 0.38, 0.12)
 		var body := Color(0.75, 0.6, 0.5)
 		var coil: Array = []
@@ -1446,31 +1714,18 @@ class Body:
 		var rr := _body(coil, radii(28, L * 0.06, L * 0.012), scales)
 		_at("body")
 		_loft("body")
+		mat = SCALE
 		tube(coil, rr, 12, scales, 0.9, true)
 		bands(coil, rr, 3, Color(0.9, 0.7, 0.25, 0.0))
 		tk = {}
-		var top: Vector3 = coil[0]
-		_sway(1, 0.0, 1.0, 0.0, L * 0.01)
-		var torso := [top, top + Vector3(0, L * 0.08, 0), top + Vector3(0, L * 0.16, 0)]
-		tube(torso, [L * 0.06, L * 0.045, L * 0.05], 10, body, 0.7, true, Vector3.FORWARD)
-		for s in [-1.0, 1.0]:
-			_sway(3, s, 1.0, 0.0, L * 0.02)
-			var arm := curve(top + Vector3(s * L * 0.055, L * 0.15, 0), Vector3(s, 0.2, -0.5), 6, L * 0.03, 0.15, Vector3(0, 0, s))
-			var id := _fin_id()
-			_at(id)
-			_joint("body", id, arm[0], Vector3(s, 0, 0), Vector3.UP)
-			tube(arm, radii(6, L * 0.016, L * 0.009), 6, body)
-		_sway(0, 0.0, 0.0, 0.0, 0.0)
-		_at("head")
-		_joint("body", "head", top + Vector3(0, L * 0.17, 0), Vector3.UP, Vector3.FORWARD)
-		ball(top + Vector3(0, L * 0.21, 0), L * 0.04, body, 10)
-		eyes(top + Vector3(0, L * 0.215, -L * 0.035), Vector3(L * 0.014, 0, 0), L * 0.006, accent)
-		crown(top + Vector3(0, L * 0.245, 0), Vector3.UP, L * 0.03)
+		_figure(coil[0], 1.12, body, Color(0.1, 0.16, 0.07), accent)
 
 	## The Minotaur: the bull-headed giant crowned in bronze, his crest aglow.
 	func _minotaur(L: float, accent: Color) -> void:
+		L2 = L
 		var skin := Color(0.35, 0.2, 0.14)
 		var bronze := Color(0.8, 0.5, 0.25, 0.0)
+		mat = HIDE
 		_sway(1, 0.0, 1.0, 0.0, L * 0.006)
 		var torso := [Vector3(0, -L * 0.05, 0), Vector3(0, L * 0.05, 0), Vector3(0, L * 0.14, 0)]
 		var trr := _body(torso, [L * 0.07, L * 0.09, L * 0.1], skin)
@@ -1479,33 +1734,69 @@ class Body:
 		tube(torso, trr, 12, skin, 0.7, true, Vector3.FORWARD)
 		bands(torso, trr, 1, bronze)
 		tk = {}
+		# (his neck and the hump of his shoulders, his chest; a kilt hung from his belt)
+		tube([Vector3(0, L * 0.13, L * 0.012), Vector3(0, L * 0.165, L * 0.014), Vector3(0, L * 0.19, L * 0.008)], [L * 0.085, L * 0.062, L * 0.045], 10, skin.darkened(0.08), 0.85, false, Vector3.FORWARD)
+		for s in [-1.0, 1.0]:
+			ball(Vector3(s * L * 0.042, L * 0.105, -L * 0.05), L * 0.046, skin.lightened(0.04), 8, Vector3(s * 0.3, 0.2, 1.0).normalized() * 0.8, 1, 0.85)
+		tube([Vector3(0, -L * 0.035, 0), Vector3(0, -L * 0.075, 0), Vector3(0, -L * 0.125, 0)], [L * 0.078, L * 0.088, L * 0.1], 12, Color(0.4, 0.08, 0.06), 0.72, false, Vector3.FORWARD)
+		mat = PLATE
+		tube([Vector3(0, -L * 0.118, 0), Vector3(0, -L * 0.128, 0)], [L * 0.101, L * 0.102], 12, bronze, 0.72, false, Vector3.FORWARD)
+		mat = HIDE
 		for s in [-1.0, 1.0]:
 			_sway(5, 0.0 if s < 0 else PI, 0.5, 0.0, L * 0.03)
-			var leg := [Vector3(s * L * 0.045, -L * 0.07, 0), Vector3(s * L * 0.05, -L * 0.17, -L * 0.01), Vector3(s * L * 0.05, -L * 0.27, 0)]
+			# (a thigh, a knee, a shank drawn in to the fetlock, a hoof)
+			var leg := [Vector3(s * L * 0.045, -L * 0.07, 0), Vector3(s * L * 0.05, -L * 0.13, -L * 0.012), Vector3(s * L * 0.05, -L * 0.175, -L * 0.014), Vector3(s * L * 0.05, -L * 0.225, L * 0.006), Vector3(s * L * 0.05, -L * 0.27, 0)]
 			var id := _fin_id()   # (each leg and its hoof)
 			_at(id)
 			_joint("body", id, leg[0], Vector3.DOWN, Vector3.FORWARD)
-			tube(leg, [L * 0.04, L * 0.03, L * 0.028], 8, skin, 1.0, true)
-			_piece("hoof", leg[2], Vector3(0, -1, -1))
-			cone(leg[2], (leg[2] as Vector3) + Vector3(0, -L * 0.02, -L * 0.02), L * 0.03, Color(0.1, 0.08, 0.06), 6)
+			tube(leg, [L * 0.046, L * 0.04, L * 0.03, L * 0.024, L * 0.022], 8, skin, 1.0, true)
+			_piece("hoof", leg[4], Vector3(0, -1, -1))
+			sway = [5, float(sway[1]) + 0.5, 0.0, L * 0.03, L * 0.03]
+			mat = BONE
+			tube([(leg[4] as Vector3) + Vector3(0, L * 0.004, 0), (leg[4] as Vector3) + Vector3(0, -L * 0.012, -L * 0.006), (leg[4] as Vector3) + Vector3(0, -L * 0.026, -L * 0.012)], [L * 0.024, L * 0.03, L * 0.034], 8, Color(0.1, 0.08, 0.06))
+			mat = HIDE
 			_sway(3, 1.0 if s < 0 else 2.5, 1.0, 0.0, L * 0.025)
 			var arm := curve(Vector3(s * L * 0.11, L * 0.12, 0), Vector3(s * 0.4, -0.8, -0.4), 6, L * 0.035, 0.0, Vector3.RIGHT)
+			arm[3] = (arm[3] as Vector3) + Vector3(s * L * 0.008, 0, L * 0.012)   # (his elbow)
 			var id2 := _fin_id()
 			_at(id2)
 			_joint("body", id2, arm[0], Vector3(s, 0, 0), Vector3.UP)
-			tube(arm, radii(6, L * 0.03, L * 0.022), 8, skin, 1.0, true)
+			ball(arm[0], L * 0.043, skin, 8, Vector3.ZERO, 1)   # (his shoulder)
+			tube(arm, [L * 0.034, L * 0.036, L * 0.03, L * 0.024, L * 0.027, L * 0.021], 8, skin, 1.0, true)
+			sway = [3, (1.0 if s < 0 else 2.5) + 1.0, 0.0, L * 0.025, L * 0.025]
+			ball((arm[5] as Vector3) + Vector3(0, -L * 0.014, -L * 0.006), L * 0.027, skin.darkened(0.1), 8, Vector3.ZERO, 1)   # (his fist)
+			mat = PLATE
+			tube([arm[3], (arm[3] as Vector3).lerp(arm[4], 0.6)], [L * 0.0275, L * 0.03], 8, bronze)   # (a bracer)
+			mat = HIDE
 		_sway(1, 0.0, 1.0, 0.0, L * 0.006)
 		_at("body")
-		head(Vector3(0, L * 0.18, L * 0.01), Vector3(0, -0.2, -1), L * 0.07, skin.darkened(0.2), accent, 0, true, 1.0)
+		var hat := Vector3(0, L * 0.18, L * 0.01)
+		var hdir := Vector3(0, -0.2, -1)
+		head(hat, hdir, L * 0.07, skin.darkened(0.2), accent, 0, true, 1.0)
 		var hc := Vector3(0, L * 0.21, 0)
-		_at("head#%d" % _heads)   # (his horns, crown and crest with his head)
+		_at("head#%d" % _heads)   # (his horns, ears, ring, crown and crest with his head)
 		for s in [-1.0, 1.0]:   # (the bull's great horns)
 			var hp := curve(hc + Vector3(s * L * 0.04, 0, 0), Vector3(s, 0.3, -0.2), 7, L * 0.025, 0.25 * s, Vector3(0, 0, 1))
 			_at("head#%d" % _heads)
 			_piece("horn" + ("L" if s < 0.0 else "R"), hp[0], Vector3(s, 0.3, -0.2))
+			mat = BONE
 			tube(hp, radii(7, L * 0.016, L * 0.002), 6, Color(0.9, 0.85, 0.7))
+			mat = HIDE
+			_at("head#%d" % _heads)
+			var eb := hat + Vector3(s * L * 0.034, L * 0.012, L * 0.006)   # (an ear under each)
+			_blade(eb, Vector3(0, L * 0.016, 0), eb + Vector3(s * L * 0.04, -L * 0.004, L * 0.008), L * 0.0015, skin.darkened(0.1))
 		_at("head#%d" % _heads)
+		mat = PLATE   # (the ring in his nose)
+		var np := hat + hdir.normalized() * L * 0.102 - Vector3(0, L * 0.024, 0)
+		var nring: Array = []
+		for i in 9:
+			var a := TAU * i / 8.0
+			nring.append(np + Vector3(cos(a) * L * 0.011, -L * 0.008 + sin(a) * L * 0.011, 0))
+		tube(nring, radii(9, L * 0.0024, L * 0.0024), 5, Color(0.95, 0.72, 0.25, 0.0))
+		mat = HIDE
 		crown(hc + Vector3(0, L * 0.02, 0), Vector3.UP, L * 0.04)
 		glow = 2.0
+		mat = GLOW
 		ball(hc + Vector3(0, L * 0.05, -L * 0.01), L * 0.012, accent, 8)
 		glow = 0.0
+		mat = HIDE

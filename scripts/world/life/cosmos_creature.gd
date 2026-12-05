@@ -547,7 +547,7 @@ func _gait(delta: float, v: float) -> void:
 	for t in _tentacles:
 		(t[0] as Node3D).rotation = Vector3(sin(_phase * 0.8 + float(t[1])) * 0.3, 0, cos(_phase * 0.7 + float(t[1])) * 0.3)
 	_head.rotation.x = sin(_phase * 0.5) * 0.08 + (0.25 if state == "idle" else 0.0)
-	_head.position.z = lerpf(_head.position.z, -float(kind["body"].z) * 0.5 - float(kind["neck"]) * 0.3, delta * 4.0)
+	_head.position.z = lerpf(_head.position.z, float(kind["body"].z) * (float(kind.get("head_z", 0.0)) - 0.5) - float(kind["neck"]) * 0.3, delta * 4.0)
 
 
 ## Its motion with no planet under it (Morpheas's preview): moving at `v` m/s along its facing,
