@@ -47,6 +47,9 @@ static func list() -> Array:
 		{"id": "voxels", "label": "Dug ground", "category": "Planets", "source": "res://scripts/world/looks/voxels_look.gd",
 			"about": "Carved ground as voxels (VoxelsLook: surface nets) - a pit, a trench, a tunnel - on a stand-in flat world.",
 			"empires": [], "params": [["dig", "pit", DIGS], ["r", 3.0, 1.0, 6.0]], "build": _voxels},
+		{"id": "caves", "label": "Caves", "category": "Planets", "source": "res://scripts/world/looks/cave_look.gd",
+			"about": "A cave's rock and dripstone by its kind (CaveLook): stalactites from straws to spears, stalagmites, columns, draperies, crystals - grown between a floor and a roof as the game grows them in its caverns.",
+			"empires": [], "params": [], "build": _caves},
 		# --- Underwater ---
 		{"id": "sea_life", "label": "Sea life", "category": "Underwater", "source": "res://scripts/world/looks/underwater_look.gd",
 			"about": "A sea world's life (UnderwaterLook.design_of): kelp, sea grass, corals, sponges, urchins, boulders, fish, a ray, an eel, a jellyfish - or all of them.",
@@ -970,6 +973,56 @@ static func _voxels(s: GDScript, c: Dictionary) -> Dictionary:
 		var axis := (e0[0] as Vector3) * (sh.radius + float(e0[2])) - top
 		joints.append(["mouth", "shaft", Vector3(axis.x, ground_cy * C - sh.radius, axis.z), Vector3.DOWN, Vector3.RIGHT])
 	return {"surfaces": sunlit(sf), "size": r * 4.0 + (r * 6.0 if kind != "pit" else 0.0), "joints": joints, "note": "a %s: %d chunks" % [kind, sf.size()]}
+
+
+static func _caves(s: GDScript, c: Dictionary) -> Dictionary:
+	var vals := AssetProps.values(s, c["params"])
+	var got: Dictionary = s.call("build", int(c["seed"]), {"props": vals})
+	var kind: String = got["kind"]
+	var noise := Cosmos.noise_ready()
+	var ms: Dictionary = s.call("meshes")
+	var sf: Array = []
+	var lit := func(m: ShaderMaterial) -> ShaderMaterial:
+		m.set_shader_parameter("sky_k", 1.0)   # (the preview's sun on it, as on a cave's mouth)
+		m.set_shader_parameter("planet_inv", Projection(Transform3D(Basis.IDENTITY, Vector3(0, 3000.0, 0))))   # (on a world 3 km round: its up, its beds)
+		return m
+	for name in ["cone", "column", "curtain", "gem"]:
+		var buf: PackedFloat32Array = got["instances"][name]
+		if buf.is_empty():
+			continue
+		var src: Array = (ms[name] as Mesh).surface_get_arrays(0)
+		var vs := PackedVector3Array()
+		var ns := PackedVector3Array()
+		for i in range(0, buf.size(), 12):
+			var t := Transform3D(Basis(Vector3(buf[i], buf[i + 4], buf[i + 8]), Vector3(buf[i + 1], buf[i + 5], buf[i + 9]), Vector3(buf[i + 2], buf[i + 6], buf[i + 10])), Vector3(buf[i + 3], buf[i + 7], buf[i + 11]))
+			for v: Vector3 in src[Mesh.ARRAY_VERTEX]:
+				vs.append(t * v)
+			for n: Vector3 in src[Mesh.ARRAY_NORMAL]:
+				ns.append((t.basis.inverse().transposed() * n).normalized())
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = vs
+		arr[Mesh.ARRAY_NORMAL] = ns
+		var gem: bool = name == "gem"
+		sf.append({"arrays": arr, "name": name.capitalize(), "material": func() -> Material:
+			var m: ShaderMaterial = s.call("gem_material", 3000.0, noise) if gem else s.call("drip_material", kind, 3000.0, noise)
+			return lit.call(m)})
+	for y in [-3.2, 3.6]:   # (its floor and its roof)
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		var q := PackedVector3Array([Vector3(-5.5, y, -5.5), Vector3(5.5, y, -5.5), Vector3(5.5, y, 5.5), Vector3(-5.5, y, -5.5), Vector3(5.5, y, 5.5), Vector3(-5.5, y, 5.5)])
+		if y > 0.0:
+			q = PackedVector3Array([q[0], q[2], q[1], q[3], q[5], q[4]])
+		arr[Mesh.ARRAY_VERTEX] = q
+		var nn := PackedVector3Array()
+		nn.resize(6)
+		nn.fill(Vector3.UP if y < 0.0 else Vector3.DOWN)
+		arr[Mesh.ARRAY_NORMAL] = nn
+		sf.append({"arrays": arr, "name": "Floor" if y < 0.0 else "Roof", "material": func() -> Material: return lit.call(s.call("rock_material", kind, 3000.0, noise))})
+	var n_all := 0
+	for name in ["cone", "column", "curtain", "gem"]:
+		n_all += (got["instances"][name] as PackedFloat32Array).size() / 12
+	return {"surfaces": sf, "size": 9.0, "note": "%s: %d dripstones" % [kind, n_all]}
 
 
 ## A stand-in world's look (land colours) for the previews that need one.

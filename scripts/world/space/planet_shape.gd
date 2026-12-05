@@ -102,7 +102,13 @@ var _ab_floor := PackedFloat32Array()
 ## (unit: in), under (an abyss's: flooded), seed, chambers [[centre, r]...],
 ## deepest (index)}. Made with the shape (its seed): not saved.
 var caves: Array = []
-var cave_n := 0             # (the caves' carves)
+var cave_n := 0             # (the caves' carves: their mouths', their skylights' tops, the dungeons' passages)
+var world_type := "moon"    # (its record's type: the caves' kind by it)
+## The caves' systems: all of them under their mouths - passages, chambers, great caverns - one field of air in the
+## rock (PlanetCaves, grown with the caves on a worker). Set once, whole (merge_caves): then only read; null till
+## then, and on a world with none.
+var cav: PlanetCaves = null
+var _cav_new: PlanetCaves = null
 var _cave_new: Array = []   # (made, not yet merged: make_caves on a worker, merge_caves on the main thread)
 ## The dungeons: under a gateway on level ground, deep enough for the ground to
 ## roof them everywhere - each {mouth (planet-local: the gateway's ground), way
@@ -185,6 +191,7 @@ func setup(rec: Dictionary, with_caves := true) -> void:
 	_empire_tint(look, Galaxy.owner_of(str(rec.get("system", Galaxy.HOME))), str(rec.get("type", "moon")))
 	radius = float(rec.get("size", 500.0)) * SIZE_TO_R
 	var type := str(rec.get("type", "moon"))
+	world_type = type
 	kind = "gas" if int(look.get("mode", 0)) == 1 or type == "gas_giant" else "rocky"
 	var seed := int(rec.get("seed", 1))
 	var ts := float(look.get("terrain_scale", 2.2))
@@ -406,7 +413,8 @@ var cave_seed := 0
 
 ## (Worker-safe: reads only the noises) The caves made - LAND_CAVES into
 ## hillsides (dry: above the sea), one into each abyss's wall - kept aside till
-## merge_caves (the main thread) carves them.
+## merge_caves (the main thread) carves them. Their mouths are where the old caves' were (the same seed's, found
+## the same way - _cave walks the old tunnels for nothing but that); what's under each is PlanetCaves' to grow.
 func make_caves() -> void:
 	if kind != "rocky":
 		return
@@ -442,6 +450,8 @@ func make_caves() -> void:
 		var t1 := a.cross(Vector3.UP if absf(a.y) < 0.9 else Vector3.RIGHT).normalized().rotated(a, rng.randf() * TAU)
 		var d := (a + t1 * (_ab_r[i] * 0.55 / radius)).normalized()
 		_cave(rng, d * (radius + raw_height(d) + 2.5), t1, true, -INF)
+	var me: Variant = self   # (untyped: Morpheas's copy of this class isn't a PlanetShape)
+	_cav_new = PlanetCaves.grow(me, _cave_new, cave_seed, world_type)
 
 
 ## The dungeons' sites: level, dry ground away from the towns (the old
@@ -532,10 +542,14 @@ func merge_caves() -> void:
 	var a := _cave_dig_new
 	for i in range(0, a.size(), 6):
 		add_dig(Vector3(a[i], a[i + 1], a[i + 2]), a[i + 3], a[i + 4], a[i + 5])
+		_digs[_digs.size() - 1] += 2.0   # (a cave's own carve - 2 more: its walls the cave's rock, VoxelsLook)
 	cave_n += a.size() / 6
 	caves.append_array(_cave_new)
 	_cave_new = []
 	_cave_dig_new = PackedFloat64Array()
+	if _cav_new != null:
+		cav = _cav_new
+		_cav_new = null
 	if not _dg_new.is_empty():   # (the dungeons' boxes: new lists, whole - the workers read the old ones meanwhile)
 		var inv := _dg_inv.duplicate()
 		var cs := _dg_c.duplicate()
@@ -554,36 +568,25 @@ func merge_caves() -> void:
 		_dg_new = []
 
 
+## A cave's site kept ({mouth, way, under, seed, dry} - PlanetCaves grows the rest). The old caves' tunnels are
+## still walked here, carving nothing: the next site's draws come after theirs, so every mouth stays where the old
+## saves know it (and each cave's seed: its chest's key).
 func _cave(rng: RandomNumberGenerator, at: Vector3, way: Vector3, under: bool, dry: float) -> void:
-	var cave := {"mouth": at, "way": way, "under": under, "seed": rng.randi(), "chambers": []}
-	_tunnel(rng, at, way, rng.randf_range(140.0, 220.0), 2.8, 3, dry, cave)
-	var best := 0
-	var deep := -INF
-	for k in (cave["chambers"] as Array).size():
-		var c: Vector3 = cave["chambers"][k][0]
-		var dd := radius + raw_height(c.normalized()) - c.length()
-		if dd > deep:
-			deep = dd
-			best = k
-	cave["deepest"] = best
-	var hall: Array = cave["chambers"][best]   # (the deepest: a hall - room to fight its lord)
-	var hc: Vector3 = hall[0]
-	var hr: float = hall[1]
-	var hu := hc.normalized()
-	var ht := hu.cross(Vector3.UP if absf(hu.y) < 0.9 else Vector3.RIGHT).normalized()
-	for k in 5:
-		_cave_dig(hc + ht.rotated(hu, k * TAU / 5.0 + rng.randf() * 0.5) * hr * 0.9 + hu * rng.randf_range(0.0, 2.0), hr * rng.randf_range(0.8, 1.0))
-	hall[1] = hr * 1.6
+	var cave := {"mouth": at, "way": way, "under": under, "seed": rng.randi(), "dry": dry, "chambers": []}
+	_tunnel(rng, at, way, rng.randf_range(140.0, 220.0), 2.8, 3, dry)
+	for k in 5:   # (the old hall's draws)
+		rng.randf()
+		rng.randf_range(0.0, 2.0)
+		rng.randf_range(0.8, 1.0)
 	_cave_new.append(cave)
 
 
-## A winding passage from `p` along `dir` (level for its first metres, then down
-## to its depth and wandering there), `branches` side passages off it, a
-## chamber at its end (a few overlapping carves).
-func _tunnel(rng: RandomNumberGenerator, p: Vector3, dir: Vector3, length: float, r: float, branches: int, dry: float, cave: Dictionary) -> void:
+## (The old caves' walk, for its draws alone: a winding passage from `p` along `dir`, `branches` side passages
+## off it, a chamber at its end - nothing carved.)
+func _tunnel(rng: RandomNumberGenerator, p: Vector3, dir: Vector3, length: float, r: float, branches: int, dry: float) -> void:
 	var went := 0.0
 	var pitch := 0.0
-	while went < length and _cave_dig_new.size() < CAVE_CARVES * 6:
+	while went < length:
 		var u := p.normalized()
 		var gh := raw_height(u)
 		var depth := radius + gh - p.length()
@@ -598,21 +601,17 @@ func _tunnel(rng: RandomNumberGenerator, p: Vector3, dir: Vector3, length: float
 		var step := r * 0.55
 		p += (f * cos(pitch) + u * sin(pitch)) * step
 		r = clampf(r + rng.randfn(0.0, 0.12), 2.4, 3.4)
-		_cave_dig(p, r, gh)   # (the ground's height a step back: near enough to know if it opens it)
 		went += step
 		if branches > 0 and went > 25.0 and rng.randf() < step / 55.0:
 			branches -= 1
 			var turn := rng.randf_range(0.6, 1.3) * (1.0 if rng.randf() < 0.5 else -1.0)
-			_tunnel(rng, p, f.rotated(u, turn), length * rng.randf_range(0.3, 0.55), r, 0, dry, cave)
-	var u := p.normalized()
-	var cr := rng.randf_range(5.0, 7.5)
-	var c := p + u * (cr - r - 0.4)   # (its floor about the passage's)
-	_cave_dig(c, cr)
-	var t1 := u.cross(Vector3.UP if absf(u.y) < 0.9 else Vector3.RIGHT).normalized()
+			_tunnel(rng, p, f.rotated(u, turn), length * rng.randf_range(0.3, 0.55), r, 0, dry)
+	rng.randf_range(5.0, 7.5)
 	for k in 3:
-		var o := t1.rotated(u, rng.randf() * TAU) * cr * rng.randf_range(0.5, 0.8)
-		_cave_dig(c + o + u * rng.randf_range(-0.5, 1.5), cr * rng.randf_range(0.6, 0.85))
-	(cave["chambers"] as Array).append([c, cr])
+		rng.randf()
+		rng.randf_range(0.5, 0.8)
+		rng.randf_range(-0.5, 1.5)
+		rng.randf_range(0.6, 0.85)
 
 
 func _cave_dig(p: Vector3, r: float, ground := NAN) -> void:
@@ -762,7 +761,10 @@ func carved_near(p: Vector3) -> bool:
 	for i in _dg_c.size():   # (a dungeon's rooms)
 		if p.distance_to(_dg_c[i]) < _dg_reach[i]:
 			return true
-	return dig_n > 0 and not _cell_digs(p).is_empty()
+	if dig_n > 0 and not _cell_digs(p).is_empty():
+		return true
+	var cv := cav
+	return cv != null and cv.near(p)   # (a cave's passages, its caverns)
 
 
 ## The carves near planet-local `p`, packed (6 floats each) - the main thread's lookup.
@@ -794,7 +796,7 @@ func digs_near(p: Vector3, reach: float, opening := false) -> PackedFloat64Array
 					if seen.has(k):
 						continue
 					seen[k] = true
-					if opening and _digs[k * 6 + 5] < 0.5:
+					if opening and fmod(_digs[k * 6 + 5], 2.0) < 0.5:
 						continue
 					if _centre(k).distance_to(p) < reach + _digs[k * 6 + 3]:
 						out.append_array(_digs.slice(k * 6, k * 6 + 6))
@@ -806,7 +808,7 @@ func digs_near(p: Vector3, reach: float, opening := false) -> PackedFloat64Array
 func cuts_near(p: Vector3, reach: float, most: int, opening := false) -> Array:
 	var out := []
 	for k in dig_n:
-		if opening and _digs[k * 6 + 5] < 0.5:
+		if opening and fmod(_digs[k * 6 + 5], 2.0) < 0.5:
 			continue
 		var c := _centre(k)
 		var dd := c.distance_to(p)
@@ -821,7 +823,10 @@ func cuts_near(p: Vector3, reach: float, most: int, opening := false) -> Array:
 ## given: looked up here, main thread).
 func density(p: Vector3, pk: Variant = null) -> float:
 	var r0 := p.length()
-	var dn := r0 - (radius + height(p / r0))
+	var cv := cav
+	var dn := -1000.0   # (deep in a cave's rock: the ground's face far overhead - its height not looked up)
+	if cv == null or not cv.deep(p):
+		dn = r0 - (radius + height(p / r0))
 	var k: PackedFloat64Array = pk if pk != null else _near_digs(p)
 	return carve(p, dn, k)
 
@@ -830,7 +835,15 @@ func density(p: Vector3, pk: Variant = null) -> float:
 ## A carve's wall in and out by up to CRUMBLE (a noise): rough, crumbled
 ## edges, not a ball's - the same for the voxels, the walker, the shader (its
 ## cut reaches CRUMBLE further).
-func carve(p: Vector3, dn: float, pk: PackedFloat64Array) -> float:
+## `cand`: a chunk's own shapes of the caves (PlanetCaves.shapes_in - a worker's); none given: looked up.
+func carve(p: Vector3, dn: float, pk: PackedFloat64Array, cand: Variant = null) -> float:
+	var cv := cav
+	if cv != null:   # (the caves: their passages, their caverns - and their big dripstones, the main thread's)
+		var a := cv.air(p, cand)
+		if a > dn:
+			dn = a
+			if cand == null and not cv.drips.is_empty():
+				dn = minf(dn, cv.drip(p))
 	var cs := _dg_c   # (the dungeons' boxes: straight-walled, no crumble)
 	for i in cs.size():
 		if p.distance_to(cs[i]) < _dg_reach[i]:

@@ -106,7 +106,7 @@ func _ready() -> void:
 		_queue.append(_text)
 		return
 	_queue.append(_sky)
-	for f in [_terrain, _water, _atmosphere, _clouds, _weather, _gas, _ring, _star, _glow, _gate, _engine, _fx, _fx_smoke, _fx_debris, _rocks, _deposit, _minoan, _flora, _creature, _veins, _underwater, _hulls, _walker, _pirate, _citizen, _town, _roads, _loot, _builds, _maps, _morpheas, _text]:
+	for f in [_terrain, _caves, _water, _atmosphere, _clouds, _weather, _gas, _ring, _star, _glow, _gate, _engine, _fx, _fx_smoke, _fx_debris, _rocks, _deposit, _minoan, _flora, _creature, _veins, _underwater, _hulls, _walker, _pirate, _citizen, _town, _roads, _loot, _builds, _maps, _morpheas, _text]:
 		_queue.append(f)
 
 
@@ -317,6 +317,39 @@ func _terrain() -> void:
 	pm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, CosmosPlanet.MORPH_FMT)
 	var pmi := _put(pm, _shader("res://shaders/world/terrain.gdshader"), Vector3(0.5, 0, 0), true)
 	pmi.set_instance_shader_parameter("patch_info", Vector4(0, 0, 1000, 0))
+
+
+## The caves' (CaveLook): the rock (a chunk's layout: vertices, normals, UVs, an index), the dripstone and the
+## crystals instanced, a lake's surface, a skylight's beam.
+func _caves() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for v in [Vector3(-1, -1, 0), Vector3(1, 1, 0), Vector3(1, -1, 0)]:
+		st.set_normal(Vector3.BACK)
+		st.set_uv(Vector2(1.0, 0.0))
+		st.add_vertex(v)
+	st.index()
+	var noise := Cosmos.noise_ready()
+	_put(st.commit(), CaveLook.rock_material("karst", 1.0, noise), Vector3(-0.5, 0, 0))
+	var ms := CaveLook.meshes()
+	var mats := [CaveLook.drip_material("karst", 1.0, noise), CaveLook.gem_material(1.0, noise)]
+	for k in 2:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = ms["cone"] if k == 0 else ms["gem"]
+		mm.instance_count = 1
+		mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.3), Vector3(k * 0.4, 0, 0)))
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = mats[k]
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_vp.add_child(mmi)
+	var wm := CaveLook.water_material("water")
+	wm.set_shader_parameter("noise_tex", noise)
+	_put(CaveLook.lake_mesh(0.5), wm, Vector3(0, -0.5, 0))
+	var sm := CaveLook.shaft_material()
+	sm.set_shader_parameter("noise_tex", noise)
+	_put(CaveLook.shaft_mesh(0.3, 1.0), sm, Vector3(0.5, 0.5, 0))
 
 
 func _water() -> void:
