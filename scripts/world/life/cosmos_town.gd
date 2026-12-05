@@ -53,9 +53,15 @@ const LEAF := 18
 const BLOOM := 19
 const FRIEZE := 20
 const PAINTED := 21
+## The places' (TownPlaces - squares, parks, canals): still water in a basin or a canal (green over a half: ice), packed
+## earth and gravel (green: dark soil .. pale sand), a lawn (green over a half: frosted gravel).
+const WATER := 22
+const EARTH := 23
+const LAWN := 24
 ## The shader's pictures: wall frescoes (2 x 1: dolphins, the bull leapers, lilies, figure-of-eight shields), a banner
-## (1 x 2: the double axe), a floor's medallion (1 x 1), an awning's stripes (any).
-enum { P_NONE, P_DOLPHINS, P_BULL, P_LILIES, P_SHIELDS, P_BANNER, P_MEDALLION, P_AWNING }
+## (1 x 2: the double axe), a floor's medallion (1 x 1), an awning's stripes (any), a market awning's cloth in the
+## empire's colours (any), a pebble floor's roundel in them (1 x 1).
+enum { P_NONE, P_DOLPHINS, P_BULL, P_LILIES, P_SHIELDS, P_BANNER, P_MEDALLION, P_AWNING, P_CLOTH, P_ROUNDEL }
 ## The empires' looks: [wall, stone, pale, column, capital, fresco, trim, dark, horns, wood, jar, roof],
 ## and the columns' taper (> 1: wider at the top, the Aegean way).
 const LOOKS := {
@@ -231,6 +237,9 @@ const PARTS := [
 	["braziers", "Braziers", "Town lamps", TownLamps.BRAZIERS],
 	["flames", "Flames", "Town lamps", TownLamps.FLAMES],
 	["sconces", "Wall lamps", "Town lamps", TownLamps.SCONCES],
+	["plazas", "Squares", "Town places", TownPlaces.PLAZAS],
+	["parks", "Parks", "Town places", TownPlaces.PARKS],
+	["canals", "Canals", "Town places", TownPlaces.CANALS],
 ]
 
 var site := {}                 # {dir, h, r, kind, seed, yaw, empire, name}
@@ -240,6 +249,9 @@ var port := Vector3.ZERO       # the landing field's middle (town-local)
 var doors: Array = []          # [threshold, out] (town-local): its buildings' doorways
 var lamps: Array = []          # [flame, kind, light's place, ground] (town-local): its lamps (TownLamps)
 var streets: Array = []        # its streets (TownStreets.pieces)
+var haunts: Array = []         # [stand at, look at, sit 1 / 0, seat] (town-local): where its people stop (its squares, parks, canals)
+var wet: Array = []            # Rect2s (town-local): its canals' water (TownCanal)
+var ways: Array = []           # [[a, b]...] (town-local): the ways over its canals - bridges, the crossings at their ends
 var lit := -1.0                # its lamps' light now (TownLamps.night_of: 0 day .. 1 night)
 var built := false
 var _task := -1
@@ -462,7 +474,7 @@ static func flats_of(towns: Array, radius: float) -> Array:
 	var out: Array = []
 	for s in towns:
 		var r: float = s["r"]
-		out.append([s["dir"], cos(r / radius), cos((r + 60.0) / radius), float(s["h"]), cos((r + 12.0) / radius)])
+		out.append([s["dir"], cos(r / radius), cos((r + 60.0) / radius), float(s["h"]), cos((r + 12.0) / radius), TownPlaces.ground(s, radius)])   # (and its canals' dug ground)
 	return out
 
 
@@ -489,13 +501,14 @@ func want(on: bool) -> void:
 		var seed: int = site["seed"]
 		var kind: String = site["kind"]
 		var empire: String = site["empire"]
+		var cold := planet != null and planet.shape != null and planet.shape.sea == 2   # (an ice world's: frozen water, frosted lawns, conifers)
 		_stop = [false]
 		var stop := _stop
 		var out := {}   # (the worker's: into this, not into the town - it may be gone first: _exit_tree lets the job go)
 		_out = out
 		_task = Jobs.add(func():
 			if not stop[0]:
-				out.merge(_make(kind, seed, empire, stop)), false, "town")
+				out.merge(_make(kind, seed, empire, stop, cold)), false, "town")
 	elif not on and built:
 		for ch in get_children():
 			if not ch is OmniLight3D:
@@ -535,6 +548,9 @@ func poll() -> bool:
 	doors = _out["doors"]
 	lamps = _out.get("lamps", [])
 	streets = _out.get("streets", [])
+	haunts = _out.get("haunts", [])
+	wet = _out.get("wet", [])
+	ways = _out.get("ways", [])
 	_pools = _out.get("pools", [])
 	_out = {}
 	if not _blocks.is_empty():
@@ -645,6 +661,31 @@ static func material(empire: String, kit := false) -> ShaderMaterial:
 
 # (Walking, the ship's and the camera's obstacles: CosmosSolids - floor_top, push, indoors, push_ball, cam_hit.)
 
+## The highest floor under local `p` (CosmosSolids') - over a canal's water what's down in it (its bed, its steps,
+## a bridge over it): no ground at the paving's height there.
+func floor_top(p: Vector3) -> float:
+	if not wet.is_empty() and is_wet(p):
+		var g := ground
+		ground = TownPlaces.BED_Y - 0.5
+		var t := super(p)
+		ground = g
+		return t
+	return super(p)
+
+
+## Is town-local `p` over its canals' water?
+func is_wet(p: Vector3) -> bool:
+	for w: Rect2 in wet:
+		if w.has_point(Vector2(p.x, p.z)):
+			return true
+	return false
+
+
+## The way from `a` to `b` (town-local) over its canals: [] (straight there) or the two ends of the best way over
+## the first canal in the way (a bridge, the crossing at its end) - in the order to walk them.
+func route(a: Vector3, b: Vector3) -> Array:
+	return TownPlaces.route(wet, ways, a, b)
+
 func is_built() -> bool:
 	return built
 
@@ -652,11 +693,12 @@ func is_built() -> bool:
 # --- The layout and its mesh (on a worker) --------------------------------------------
 
 ## Everything built: {mesh, solids, grid, spots, port}.
-static func _make(kind: String, seed: int, empire: String, stop: Array = [false]) -> Dictionary:
+static func _make(kind: String, seed: int, empire: String, stop: Array = [false], cold := false) -> Dictionary:
 	var b := Builder.new()
 	b.rng.seed = seed
 	b.taper = float((LOOKS.get(empire, LOOKS[""]) as Array)[12])
 	b.emp = empire
+	b.places_plan(kind, seed, cold)   # (its squares', parks' and canals' lots and channels)
 	var lay := layout(kind)
 	var half: float = lay["half"]
 	if kind == "city":
@@ -673,9 +715,13 @@ static func _make(kind: String, seed: int, empire: String, stop: Array = [false]
 	b.blocks(kind)
 	if stop[0]:
 		return {}
+	b.places(kind)   # (its squares, parks and canals)
+	if stop[0]:
+		return {}
 	# The paved square and the landing field beyond the houses.
 	var port: Vector3 = lay["port"]
-	b.box(Vector3(-half, -0.6, -half), Vector3(half, 0.04, half), PALE, false)
+	for q: Rect2 in TownPlaces.cut(Rect2(-half, -half, half * 2.0, half * 2.0), b.holes):   # (round its canals)
+		b.box(Vector3(q.position.x, -0.6, q.position.y), Vector3(q.end.x, 0.04, q.end.y), PALE, false)
 	b.box(port - Vector3(34, 0.6, 34), port + Vector3(34, 0.05, 34), STONE, false)
 	for k in 4:   # (its corner lights: dark posts with red tops - solid: you walk round them, not through)
 		var c := port + Vector3(32.0 * (1 if k % 2 else -1), 0, 32.0 * (1 if k < 2 else -1))
@@ -691,7 +737,8 @@ static func _make(kind: String, seed: int, empire: String, stop: Array = [false]
 	var plan := CosmosSolids.merge_boxes(b.solids.slice(0, n0))   # (the kit's walls, piece by piece, made long blocks: fewer to look through)
 	b.solids = plan + b.solids.slice(n0)   # (and the lamps' posts, each its own)
 	return {"meshes": b.meshes_by(CHUNK), "solids": b.solids, "grid": b.grid(), "spots": b.spots, "port": port, "doors": b.doors,
-		"lamps": lmp["lamps"], "pools": lmp["pools"], "streets": TownStreets.pieces(kind, empire), "plan": plan}
+		"lamps": lmp["lamps"], "pools": lmp["pools"], "streets": TownStreets.pieces(kind, empire), "plan": plan,
+		"haunts": b.plan.get("haunts", []), "wet": b.plan.get("water", []), "ways": b.canal_ways(), "places": b.plan}
 
 
 
@@ -771,6 +818,10 @@ class Builder:
 	var root := ""               # (split: a kit piece's own part - its pieces' parts on it: BuildKit._sub)
 	var _bp := ""                # (the building being built's properties' prefix: "house_", "shrine_", "store_"; "" none)
 	var _jar_k := 1.0            # (its jars' size)
+	var plan := {}               # (its places: TownPlaces.plan - the lots they take, its squares, parks, canals)
+	var holes: Array = []        # Rect2s: its canals' channels (the paving cut round them)
+	var place_lamps: Array = []  # (the places' own lamps: TownLamps.place takes them in)
+	var cold := false            # (an ice world's town)
 	var _dice: RandomNumberGenerator = null   # (dress: the layout's dice, kept while the ornaments throw their own)
 	var _odice := RandomNumberGenerator.new()
 
@@ -1792,6 +1843,43 @@ class Builder:
 		dressed()
 		_blk = was
 
+	## Its places (TownPlaces.plan) for this town: the lots they take (blocks leaves its houses off them), its canals'
+	## channels (the paving cut round them). Before streets / blocks.
+	func places_plan(kind: String, seed: int, is_cold := false) -> void:
+		plan = TownPlaces.plan(kind, emp, seed)
+		cold = is_cold
+		holes = []
+		for c: Dictionary in plan["canals"]:
+			holes.append(c["outer"])
+
+	## Its squares, parks and canals built (after its houses: the dice the layout threw kept).
+	func places(kind: String) -> void:
+		if plan.is_empty():
+			return
+		var keep := rng.state
+		for sq: Dictionary in plan["squares"]:
+			place_lamps.append_array(TownSquare.build(self, sq, kind, emp, cold))
+		for pk: Dictionary in plan["parks"]:
+			TownPark.build(self, pk, kind, emp, cold)
+		for c: Dictionary in plan["canals"]:
+			place_lamps.append_array(TownCanal.build(self, c, kind, emp, cold))
+		# (no one sent to stand in a canal: its streets' spots onto the quays)
+		for i in spots.size():
+			var p: Vector3 = spots[i]
+			for c: Dictionary in plan["canals"]:
+				if (c["outer"] as Rect2).grow(0.3).has_point(Vector2(p.x, p.z)):
+					var sd := 1.0 if i % 2 == 0 else -1.0
+					var off: float = float(c["hw"]) + TownCanal.WALL + 1.0
+					spots[i] = Vector3(p.x, p.y, float(c["c"]) + sd * off) if int(c["ax"]) == 0 else Vector3(float(c["c"]) + sd * off, p.y, p.z)
+		rng.state = keep
+
+	## The ways over its canals (TownCanal's: bridges, the crossings at their ends).
+	func canal_ways() -> Array:
+		var out: Array = []
+		for c: Dictionary in plan.get("canals", []):
+			out.append_array(c["ways"])
+		return out
+
 	## Its streets (TownStreets): paved, a little over the square - the people's spots along them.
 	func streets(kind: String) -> void:
 		var sw := float(pv("street_width", 1.0))
@@ -1806,7 +1894,8 @@ class Builder:
 			if sw != 1.0:   # (wider or narrower across)
 				var g := r.size[1 - ax] * (sw - 1.0) * 0.5
 				rs = r.grow_individual(g if ax == 1 else 0.0, g if ax == 0 else 0.0, g if ax == 1 else 0.0, g if ax == 0 else 0.0)
-			box(Vector3(rs.position.x, -0.3 * float(pv("street_depth", 1.0)), rs.position.y), Vector3(rs.end.x, 0.075 + float(pv("street_raise", 0.0)), rs.end.y), paint("street_paint", STONE), false, 2)
+			for q: Rect2 in TownPlaces.cut(rs, holes):   # (round a canal down its middle)
+				box(Vector3(q.position.x, -0.3 * float(pv("street_depth", 1.0)), q.position.y), Vector3(q.end.x, 0.075 + float(pv("street_raise", 0.0)), q.end.y), paint("street_paint", STONE), false, 2)
 			if kerb > 0.0:   # (its kerbs: the dice kept for what comes after)
 				var keep := rng.state
 				var y := 0.075 + float(pv("street_raise", 0.0))
@@ -1854,13 +1943,22 @@ class Builder:
 						ways.append(3)
 					var door: int = ways[rng.randi() % ways.size()] if not ways.is_empty() else rng.randi() % 4
 					var was := _bp
+					# (a lot given over to a square, a park: its house laid out as before - the dice thrown the same,
+					# the rest of the town as it was - into a builder thrown away)
+					var to: Builder = self
+					if (plan.get("taken", []) as Array).any(func(t: Rect2): return t.grow(-0.5).intersects(lot)):
+						to = Builder.new()
+						to.rng = rng
+						to.emp = emp
+						to.props = props
+						to.taper = taper
 					if rng.randf() < 1.0 - float(pv("garden_share", 0.14)):
-						begin("houses", Vector3(lot.get_center().x, 0, lot.get_center().y))
-						_bp = "house_"
-						_house(lot, door)
+						to.begin("houses", Vector3(lot.get_center().x, 0, lot.get_center().y))
+						to._bp = "house_"
+						to._house(lot, door)
 					else:
-						begin("gardens", Vector3(lot.get_center().x, 0, lot.get_center().y))
-						_garden(lot)
+						to.begin("gardens", Vector3(lot.get_center().x, 0, lot.get_center().y))
+						to._garden(lot)
 					_bp = was
 
 	func _house(r: Rect2, door := -1) -> void:
