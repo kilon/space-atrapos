@@ -30,9 +30,9 @@
    "change": "New draws go in the list at the end (and in ON_WORKER if heavy); new background builds (`start()` calls) go with the others. Headless runs free it at once."
   },
   "func _process": {
-   "hash": "cbcc8b6de94c",
-   "role": "Runs the queued draws (heavy ones on a worker), shows what they added a few at a time, then tidies up and frees the drawn things a few a frame before freeing itself.",
-   "how": "Takes finished loads. Once ending, frees `FREE_PER_FRAME` of `_ending` a frame, then itself. A worker draw running: when done, puts its holder in the viewport, runs `_post`, hides the new geometry into `_reveal`. Redraws `_text`'s control while sizes are left. With all drawn and loads in, keeps every drawn material and the `keep`-marked labels in a hidden node and starts ending. Else waits for the noise texture, shows `REVEAL_PER_FRAME` of `_reveal`, or pops the next draw: an ON_WORKER one (desktop) starts a pool task into a new holder; others run now and their new geometry is hidden into `_reveal`.",
+   "hash": "76f056ad2b01",
+   "role": "Runs the queued draws (heavy ones on a worker), shows what they added a few at a time, then tidies up and frees the drawn things a few a frame before freeing itself - or, wound down, ends early the same way.",
+   "how": "Takes finished loads. Once ending, frees `FREE_PER_FRAME` of `_ending` a frame, then itself. A worker draw running: when done, puts its holder in the viewport, runs `_post`, hides the new geometry into `_reveal`. Redraws `_text`'s control while sizes are left. With all drawn and loads in, keeps every drawn material and the `keep`-marked labels in a hidden node and starts ending. Else waits for the noise texture, shows `REVEAL_PER_FRAME` of `_reveal`, or pops the next draw: an ON_WORKER one (desktop) starts a pool task into a new holder; others run now and their new geometry is hidden into `_reveal`. Wound down (wind_down): waits for a worker draw still running without blocking, drops what's left to show, and starts ending.",
    "why": "A draw that adds several things would compile all their pipelines in one frame; hiding them and showing a couple a frame spreads those compiles. Building the heavy draws on a worker takes their tens of milliseconds off the title's frames, and freeing a few a frame avoids a 0.1 s frame at the end. Keeping the materials keeps their compiled shaders alive for the run.",
    "change": "Don't free materials or nodes drawn here early; anything whose own material must persist should be marked with the `keep` meta. A draw that sets visibility itself should know it will be hidden and re-shown. `_log` prints each draw's time, and for a worker draw how long putting its holder in and its `_post` took."
   },
@@ -273,9 +273,9 @@
    "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
   },
   "func _hulls": {
-   "hash": "1b39b4eecf9a",
-   "role": "Warms the stations' and ships' plain materials, the space monster's sway shader in the morphing layout, a sky whale's shader and a gas giant's inside air.",
-   "how": "Boxes and a torus with CosmosStation materials (metal, glowing); the monster's warm mesh with its shader via `_morph_put`; a ball made by SkyWhaleLook's mesher (its vertex format) with its material; a sphere with GasSkyLook's material.",
+   "hash": "5c1caa93bfa6",
+   "role": "Warms the stations' and ships' plain materials, the space monster's sway shader in the morphing layout, a sky whale's shader, a gas giant's inside air and its lightning.",
+   "how": "Boxes and a torus with CosmosStation materials (metal, glowing); the monster's warm mesh with its shader via `_morph_put`; a ball made by SkyWhaleLook's mesher (its vertex format) with its material; a sphere with GasSkyLook's material. A strike bolt from GasLightningLook (its ribbon vertex format) with its material.",
    "why": "Drawing once compiles its shader and pipelines now, at the title, rather than the first time it comes into view.",
    "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
   },
@@ -442,6 +442,18 @@
    "hash": "e10543971837",
    "role": "For a browser's `draw_in`: whether it's done (`drawn`), and the names of the draws this instance does (`draw_only`).",
    "change": "`drawn` is static: once set, `draw_in` does nothing for the run."
+  },
+  "func wind_down": {
+   "role": "Stops the warm-up early: nothing more drawn.",
+   "how": "Empties the queue and sets `_winding`; _process then lets the worker's draw finish and frees what's drawn a few a frame.",
+   "why": "Started into a game while it's still at work, it must not be freed while a worker draws for it - that wait froze the game.",
+   "change": "Call it, never free the warm-up directly.",
+   "hash": "f3a739287b50"
+  },
+  "var _winding": {
+   "role": "Set by wind_down: the warm-up is ending early.",
+   "change": "Read only by _process.",
+   "hash": "287651a8bb3f"
   }
  }
 }

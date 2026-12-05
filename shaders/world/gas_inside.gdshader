@@ -1,7 +1,8 @@
 // A gas giant's air from inside it (CosmosGas, GasSkyLook): a shell just over its cloud tops, drawn from the
 // inside (its far side) - each pixel's view ray marched through the giant's layers, lit by its star:
 // the haze over the tops, the tops' broken deck, the clear layer with towers of cloud rising out of the cloud
-// sea under it, then the deep - thicker, darker and redder the further down, lightning in it (flash).
+// sea under it, then the deep - thicker, darker and redder the further down, lightning in it (flashes: each
+// stroke lights the clouds round it brightly and the whole sky near it softly, kilometres off).
 // Everything in the giant's own frame (it turns with it), lengths in its radii: depth d = 1 - |p|.
 // The march stops at the first solid thing (the depth buffer): bases, whales, ships fade into the haze.
 // Cheap: `steps` samples a pixel, further apart the further off, jittered; two noise taps a sample and one
@@ -19,8 +20,22 @@ uniform vec4 gas_b : source_color = vec4(0.6, 0.45, 0.3, 1.0);
 uniform vec4 gas_c : source_color = vec4(0.95, 0.9, 0.8, 1.0);
 uniform vec4 gas_d : source_color = vec4(0.4, 0.5, 0.65, 1.0);
 uniform float band_count = 7.0;
+// The clouds' own colours, cloud by cloud (as on the largest real gas giants): white ice clouds high up, cream
+// and ochre, orange-tan and rust in the belts, brown deeper, blue-grey where the deep shows through - each
+// tinted by the giant's own bands (tint_own) so every giant keeps its look.
+uniform vec3 c_cream : source_color = vec3(0.94, 0.89, 0.79);
+uniform vec3 c_ochre : source_color = vec3(0.84, 0.63, 0.38);
+uniform vec3 c_rust : source_color = vec3(0.7, 0.34, 0.2);
+uniform vec3 c_brown : source_color = vec3(0.43, 0.29, 0.21);
+uniform vec3 c_salmon : source_color = vec3(0.88, 0.6, 0.5);
+uniform vec3 c_blue : source_color = vec3(0.47, 0.56, 0.66);
+uniform float variety = 0.65;       // how much the clouds' own colours show over the bands'
+uniform float tint_own = 0.45;      // ... tinted by the giant's own colours this much
 uniform float seed = 0.0;
-uniform vec4 flash = vec4(0.0);     // a lightning stroke: where (radii, its own frame), how bright
+uniform vec4 flashes[3];            // lightning strokes: where (radii, its own frame), how bright (w; 0 - none)
+uniform float flash_near = 60.0;    // the strong light round a stroke: half at 1/sqrt(this) radii
+uniform float flash_far = 0.3;      // radii: the soft light over the sky round it falls off this fast
+uniform float flash_soft = 0.035;   // ... how strong it is (the clouds glow; the sky never washes out)
 uniform float veil = 0.0;           // the mist right over the tops, as you sink into them (CosmosGas)
 uniform int steps = 22;
 uniform float reach = 1.25;         // radii: the furthest the march goes
@@ -56,6 +71,16 @@ vec3 band(vec3 dir) {
 	float b2 = 0.5 + 0.5 * sin(v * 1.37 * PI + seed * 1.7);
 	vec3 col = mix(gas_a.rgb, gas_b.rgb, smoothstep(0.15, 0.85, b1));
 	return mix(col, gas_c.rgb, smoothstep(0.55, 0.92, b2) * 0.85);
+}
+
+// A cloud's own colour: from `h` (a slow noise, 0 .. 1) and the depth d - the palette's run through.
+vec3 cloud_colour(float h, float h2, float d) {
+	vec3 c = mix(c_rust, c_ochre, smoothstep(0.22, 0.42, h));
+	c = mix(c, c_cream, smoothstep(0.46, 0.62, h));
+	c = mix(c, c_blue, smoothstep(0.7, 0.86, h) * smoothstep(deck, safe, d));   // (the deep's blue-grey: below the deck)
+	c = mix(c, c_salmon, smoothstep(0.62, 0.85, h2) * 0.5);
+	c = mix(c, c_brown, smoothstep(safe * 0.8, sea * 1.3, d) * 0.7);           // (browner the deeper)
+	return c;
 }
 
 void fragment() {
@@ -117,14 +142,24 @@ void fragment() {
 		float shade = 1.0 - 0.8 * smoothstep(cover(ds), cover(ds) + 0.2, ns) * step(0.0, ds);
 		float day = smoothstep(-0.2, 0.25, dot(up, sun_local));
 		vec3 deep = vec3(exp(-dd * 5.0), exp(-dd * 9.0), exp(-dd * 15.0));   // (what's left of the light this far down: the red last)
-		vec3 bc = band(up);
-		vec3 alb = mix(mix(bc, vec3(1.0), 0.5), bc, smoothstep(0.0, safe * 1.4, dd));
+		// (the bands' edges torn by the clouds; each cloud its own colour, the giant's tint over it)
+		vec3 bc = band(normalize(up + vec3(n1 - 0.5, (n2 - 0.5) * 0.4, n1 - 0.5) * 0.06));
+		float h = texture(noise_tex, w * 6.3 + vec3(seed * 0.071, 0.31, -seed * 0.053) + drift * 0.8).r;   // (a cloud's colour: kilometres across)
+		float lb = max(dot(bc, vec3(0.3, 0.55, 0.15)), 0.15);
+		vec3 own = cloud_colour(clamp((h - 0.5) * 2.4 + 0.5, 0.0, 1.0), n2, dd);
+		own = mix(own, own * bc / lb, tint_own);
+		bc = mix(bc, own, variety);
+		vec3 alb = mix(mix(bc, vec3(0.97, 0.96, 0.93), 0.45), bc, smoothstep(0.0, safe * 1.4, dd));   // (the high ice clouds whiter)
 		vec3 sun = vec3(1.0, 0.95, 0.86) * deep * shade * fwd * day * (0.35 + 0.65 * exp(-dd * 6.0));
 		vec3 sky = mix(vec3(0.62, 0.7, 0.85), bc, 0.5) * deep * (0.05 + 0.5 * day) * (0.4 + 0.6 * (1.0 - cloud));
 		vec3 lit = alb * (sun * 1.25 + sky);
-		if (flash.w > 0.0) {
-			vec3 fv = p - flash.xyz;
-			lit += alb * vec3(0.75, 0.82, 1.0) * flash.w / (1.0 + dot(fv, fv) * 900.0);
+		for (int f = 0; f < 3; f++) {
+			vec4 fl = flashes[f];
+			if (fl.w > 0.0) {
+				float q = length(p - fl.xyz);
+				// (strong in the clouds round it, a soft glow over the sky kilometres off; brighter in cloud)
+				lit += mix(alb, vec3(1.0), 0.3) * vec3(0.72, 0.8, 1.0) * fl.w * (0.5 / (1.0 + q * q * flash_near) + flash_soft * exp(-q / flash_far)) * (0.4 + 0.6 * cloud);
+			}
 		}
 		float a = 1.0 - exp(-sig * dt);
 		last = lit;

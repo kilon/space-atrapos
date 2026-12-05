@@ -56,18 +56,18 @@
    "change": "Anything `open` turns on for the menu's life must be turned off here."
   },
   "func _start_warmup": {
-   "hash": "9185e28c804d",
+   "hash": "f484417638ab",
    "role": "Starts the 3D game's first-use warm-up on the title screen.",
-   "how": "Adds a CosmosWarm node, which draws each new material and effect once, unseen, a piece a frame; skipped headless or if done this run.",
-   "why": "Without it the first frames of a new game would stall compiling shaders.",
+   "how": "Adds a CosmosWarm node to the root (deferred), which draws each new material and effect once, unseen, a piece a frame; skipped headless or if done this run.",
+   "why": "Without it the first frames of a new game would stall compiling shaders. It hangs on the root, not the title: leaving the title early freed it under a worker drawing for it, and that wait froze the game.",
    "change": "New kinds of 3D visuals go into CosmosWarm, not here."
   },
   "func _exit_tree": {
-   "hash": "51eb649791d2",
-   "role": "Makes sure the CRT preview is off when the menu goes away.",
-   "how": "Clears `Settings.crt_preview`.",
-   "why": "Leaving by a scene change while the CRT page is open would otherwise leave the filter stuck on.",
-   "change": "Pair any other temporary previews with a reset here."
+   "hash": "137024626338",
+   "role": "Tidies up as the menu goes: the CRT preview off, the warm-up told to wind down.",
+   "how": "Clears `Settings.crt_preview`; calls wind_down on the warm-up if it is still there.",
+   "why": "A scene change while the CRT page is open would leave the filter on; a game started before the warm-up is through shouldn't keep drawing for it.",
+   "change": "Pair any other temporary previews or helpers with a reset here."
   },
   "var _idle": {
    "hash": "4d2cfcbf3421",
@@ -416,6 +416,11 @@
    "how": "Takes the widest page (and the widest key group) capped by the window, and the tallest page (counting the Controls groups stacked) capped by the window less the layout's chrome; hides the title while a panel shows. It also heals old pages and keeps the fullscreen switch in step.",
    "why": "One size for all tabs stops the panel jumping; the caps mean big text or a small window gives a scroll bar instead of an unreachable panel.",
    "change": "Called on tab changes, window and display changes, and Controls resizes. Change margins (48, 14, 80) here; keep the self-healing parts for menus built by older code during live reload."
+  },
+  "var _warm": {
+   "role": "The warm-up this title started, if any.",
+   "change": "Only used to wind it down when the title goes.",
+   "hash": "daec81628da7"
   }
  }
 }

@@ -128,6 +128,26 @@ func test_whale_mesh() -> void:
 		check_lt(float(d["made"]["tris"]), 60000.0, "a modest mesh (%d triangles)" % int(d["made"]["tris"]))
 
 
+func test_lightning_shapes() -> void:
+	for kind in GasLightningLook.KINDS:
+		var d := GasLightningLook.build(5, {"kind": kind})
+		var a: Array = d["arrays"]
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		check(int(d["made"]["segments"]) > 20, "%s: a jagged channel (%d segments)" % [kind, int(d["made"]["segments"])])
+		check(int(d["made"]["branches"]) >= 2, "%s: branches (%d)" % [kind, int(d["made"]["branches"])])
+		check_eq(v.size() % 4, 0, "%s: quads" % kind)
+		check_eq((a[Mesh.ARRAY_NORMAL] as PackedVector3Array).size(), v.size(), "%s: each segment's direction" % kind)
+		var top := 0.0
+		for p in v:
+			top = maxf(top, p.y)
+		check(absf(top - 1.0) < 0.25, "%s: a unit bolt up +Y (%.2f)" % [kind, top])
+		check_eq(GasLightningLook.build(5, {"kind": kind})["arrays"][Mesh.ARRAY_VERTEX], v, "%s: the same from the same seed" % kind)
+	# A stroke on the ship takes from its shields only.
+	check_eq(CosmosGas.shield_hit(120.0, 5.0), 5.0, "shields take it")
+	check_eq(CosmosGas.shield_hit(2.0, 5.0), 2.0, "no more than they have")
+	check_eq(CosmosGas.shield_hit(0.0, 5.0), 0.0, "none: harmless")
+
+
 func test_in_the_giant() -> void:
 	var c := await _cosmos()
 	c.dry_run = true
@@ -170,6 +190,24 @@ func test_in_the_giant() -> void:
 	await _frames(2)
 	for w: CosmosSkyWhale in c.gas.whales:
 		check(w.built, "its mesh in")
+	# Lightning: strokes seen round you, now and then one on your ship - its shields only.
+	var t0 := Time.get_ticks_msec()
+	while not c.gas._shapes_ready() and Time.get_ticks_msec() - t0 < patience(10000):
+		await tree.process_frame
+	check(c.gas._shapes_ready(), "the lightning's shapes made")
+	c.gas._bolt_t = 0.0
+	await _frames(2)
+	check(not c.gas._bolts.is_empty(), "a stroke seen")
+	check(not c.gas._flashes.is_empty(), "lighting the clouds")
+	ship.hull = ship.max_hull
+	ship.shield = ship.max_shield
+	c.gas.strike_ship()
+	check(ship.shield < ship.max_shield and ship.shield >= ship.max_shield - CosmosGas.STRIKE_DAMAGE.y - 0.01, "a stroke on the ship: its shields a little (%.1f)" % ship.shield)
+	check_eq(ship.hull, ship.max_hull, "never the hull")
+	ship.shield = 0.0
+	c.gas.strike_ship()
+	check_eq(ship.hull, ship.max_hull, "no shields: still not the hull")
+	ship.shield = ship.max_shield
 	# Deep: crushed, damage growing.
 	ship.global_position = pl.global_position + up * (pl.radius * (1.0 - GasGiants.SAFE * 1.6))
 	ship.hull = ship.max_hull
@@ -200,3 +238,103 @@ func test_in_the_giant() -> void:
 	c2.queue_free()
 	await _frames(2)
 	CosmosGame.begin_state({})
+
+
+## A ringed giant's rings: full of small ice asteroids, made round you as sectors (CosmosRingFields, RingIceLook) -
+## mined for ice, now and then a rock of another kind; solid; let go when you leave.
+func test_ring_ice() -> void:
+	# The sectors: tiling the ring near you, the same from the same seed, small rocks, thin, a few odd ones.
+	var cells := RingIceLook.cells_near(7800.0, 13200.0, Vector3(10000.0, 0.0, 300.0), 3200.0)
+	check(cells.size() >= 3, "sectors near you (%d)" % cells.size())
+	for c: Dictionary in cells:
+		check((c["c"] as Vector3).distance_to(Vector3(10000.0, 0.0, 300.0)) < 3200.0, "near")
+		check(float(c["length"]) < RingIceLook.SECTOR * 1.3 and float(c["width"]) <= RingIceLook.SECTOR + 1.0, "about a sector's size")
+	var odd := 0
+	var n := 0
+	for s in 12:
+		var d := RingIceLook.build(s, {"width": 1800.0, "length": 2000.0})
+		n += (d["rocks"] as Array).size()
+		odd += (d["odd"] as Dictionary).size()
+		var counts: Array = d["counts"]
+		check_eq(counts.reduce(func(a, b): return a + b, 0), (d["rocks"] as Array).size(), "every rock in a multimesh")
+		for k in counts.size():
+			check_eq((d["buffers"][k] as PackedFloat32Array).size(), int(counts[k]) * 16, "its buffer")
+		for r: Array in d["rocks"]:
+			check(float(r[1]) >= RingIceLook.SIZE.x and float(r[1]) <= RingIceLook.SIZE.y, "small rocks")
+			check(absf((r[0] as Vector3).y) <= RingIceLook.THICK * 2.5 + 0.01, "thin")
+	check_eq(RingIceLook.build(3, {})["rocks"], RingIceLook.build(3, {})["rocks"], "the same from the same seed")
+	var share := float(odd) / float(n)
+	check(share > 0.01 and share < 0.12, "rarely another kind (%.3f)" % share)
+	# In the game: near a ringed giant's ring, its ice comes in round you.
+	var c := await _cosmos()
+	c.dry_run = true
+	var pl := _giant(c)
+	check(pl != null, "a gas giant at home")
+	if pl == null:
+		c.queue_free()
+		return
+	var L: Dictionary = pl.shape.look
+	var had := float(L.get("rings", 0.0))
+	L["rings"] = maxf(had, 1.0)
+	var rf: CosmosRingFields = c.world.get_node_or_null("RingFields")
+	check(rf != null, "the rings' fields")
+	var ring := CosmosRingFields.ring_of(pl)
+	var fr := CosmosRingFields.ring_frame(pl)
+	var mid := (float(ring[0]) + float(ring[1])) * 0.5
+	var ship: CosmosShip = c.ship
+	var at := func() -> Vector3: return pl.global_position + fr * Vector3(mid, 150.0, 0.0)
+	ship.global_position = at.call()
+	ship.velocity = Vector3.ZERO
+	var t0 := Time.get_ticks_msec()
+	while (rf == null or rf.sectors.size() < 2) and Time.get_ticks_msec() - t0 < patience(20000):
+		ship.global_position = at.call()
+		if rf:
+			rf._t = 0.0
+		await tree.process_frame
+	check(rf != null and rf.sectors.size() >= 2, "sectors made round you (%d)" % (rf.sectors.size() if rf else 0))
+	if rf == null or rf.sectors.is_empty():
+		L["rings"] = had
+		c.queue_free()
+		return
+	var f: CosmosRocks = rf.sectors.values()[0]
+	check(f in c.fields, "a field like any other")
+	check_eq(f.kind, "ice", "of ice")
+	var ice := -1
+	for i in f.rocks.size():
+		if not (f.get_meta("odd", {}) as Dictionary).has(i):
+			ice = i
+			break
+	var st := f.state(ice)
+	var main := ""
+	for m in st["comp"]:
+		if main == "" or float(st["comp"][m]) > float(st["comp"][main]):
+			main = m
+	check_eq(main, "ice", "mostly ring ice")
+	for s: CosmosRocks in rf.sectors.values():
+		var odd_of: Dictionary = s.get_meta("odd", {})
+		if not odd_of.is_empty():
+			var oi: int = odd_of.keys().front()
+			check(s.rock_kind(oi) in RingIceLook.ODD_KINDS, "an odd rock: another kind's minerals (%s)" % s.rock_kind(oi))
+			break
+	# Mined by the beam's sights, solid to the ship.
+	var rp: Vector3 = f.global_position + f.rocks[ice][0]
+	var from := rp + Vector3(0, 0, 200.0)
+	var hit := c.mining.rock_under(from, (rp - from).normalized(), 400.0)
+	check(not hit.is_empty() and hit[0] is CosmosRocks and (hit[0] as CosmosRocks).has_meta("ring"), "the beam's sights find ring ice")
+	ship.state = "fly"
+	var inside := rp + Vector3(0.0, float(f.rocks[ice][1]) * 0.3, 0.0)
+	ship.global_position = inside
+	c.bump(ship)
+	check(ship.global_position.distance_to(rp) > float(f.rocks[ice][1]) * 0.85, "the ship pushed out of the rock")
+	# Away: let go.
+	var far := pl.global_position + fr * Vector3(mid, 20000.0, 0.0)
+	t0 = Time.get_ticks_msec()
+	while not rf.sectors.is_empty() and Time.get_ticks_msec() - t0 < patience(5000):
+		ship.global_position = far
+		rf._t = 0.0
+		await tree.process_frame
+	check(rf.sectors.is_empty(), "let go when you leave (%d left)" % rf.sectors.size())
+	check(c.fields.all(func(x): return not x.has_meta("ring")), "out of the fields")
+	L["rings"] = had
+	c.queue_free()
+	await _frames(2)

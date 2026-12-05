@@ -210,6 +210,8 @@ func _process(delta: float) -> void:
 	_since_hit += delta
 	if _since_hit > 4.0:
 		shield = minf(max_shield, shield + 10.0 * delta)
+	if hull > 0.0 and hull < max_hull:
+		hull = minf(max_hull, hull + CosmosShip.HULL_REGEN * delta)   # (every ship's hull mends slowly)
 	if _gear_k > 0.0:
 		ShipRig.turn(_hold, delta)   # (landed: its radar turning)
 		_lean(0.0, delta)

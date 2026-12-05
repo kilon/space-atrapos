@@ -167,6 +167,9 @@ func _build() -> void:
 	mining = CosmosMining.new()
 	mining.cosmos = self
 	world.add_child(mining)
+	var rf := CosmosRingFields.new()   # (the ringed giants' rings full of ice round you: more fields, made as you come near)
+	rf.cosmos = self
+	world.add_child(rf)
 	await _stage()
 	if not OS.has_feature("web"):
 		while not (CosmosShip.hull_ready() and CosmosShipInterior.dress_ready()):

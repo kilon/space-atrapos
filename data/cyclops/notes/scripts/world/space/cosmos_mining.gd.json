@@ -37,9 +37,9 @@
    "change": "Also used by cw_frame.gd to target the rock you look at."
   },
   "func lock": {
-   "hash": "487f2b072b85",
+   "hash": "624dd7fc9c8a",
    "role": "Makes a rock your target, with a proxy node at its middle.",
-   "how": "Re-locking the same rock just restores the target; otherwise drops the old proxy, resets the vein, scan and tally, and adds a named proxy (with the rock's radius as a meta) as the field's child.",
+   "how": "Re-locking the same rock just restores the target; otherwise drops the old proxy, resets the vein, scan and tally, and adds a proxy named for the rock's own kind (`rock_kind`: a ring's odd rock isn't ice) with the rock's radius as a meta, as the field's child.",
    "why": "The HUD, target view and auto-targeting all work on nodes - the proxy gives a rock one.",
    "change": "The proxy moves with the field; its name is what the target view shows."
   },

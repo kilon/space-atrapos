@@ -282,7 +282,7 @@ func card(t: Node3D) -> Dictionary:
 		rows.append(["Reading", "A living thing - large"])
 	elif t.has_meta("rock_radius"):
 		var st: Dictionary = cosmos.mining.rock_state() if cosmos.mining else {}
-		rows.append(["Kind", "Asteroid - %s" % (cosmos.mining.field.kind.capitalize() if cosmos.mining and cosmos.mining.field else "rock")])
+		rows.append(["Kind", "Asteroid - %s" % (cosmos.mining.field.rock_kind(cosmos.mining.rock).capitalize() if cosmos.mining and cosmos.mining.field else "rock")])
 		rows.append(["Radius", CosmosHud._dist(float(t.get_meta("rock_radius")))])
 		if not st.is_empty():
 			rows.append(["Holds", cosmos.mining.comp_text() if st["scanned"] else "Not scanned"])

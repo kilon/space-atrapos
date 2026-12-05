@@ -1,0 +1,42 @@
+{
+ "file": {
+  "role": "The look of a ringed gas giant's rings up close: the sectors the ring is cut into, the rocks in one (small ice, a few odd rocks of another kind), their shared meshes and materials.",
+  "principles": "Pure data, safe on a worker: `build` returns places, tumbles and MultiMesh buffers - no nodes. The same seed gives the same sector (its key's hash), so only mined rocks are saved. Tunables are the consts at the top.",
+  "change": "CosmosRingFields calls cells_near / meshes / build / material; Morpheas (Rocks > Ring ice) calls the same. Changing COUNT, the random calls' order or the sector layout reshuffles which rock is which - mined rocks in old saves would land on other rocks."
+ },
+ "blocks": {
+  "const SECTOR": {
+   "hash": "3f3ed7b0a512",
+   "role": "The ring's tunables: sector size, the rocks' thickness across the ring, count, sizes, the odd rocks' share and kinds, the ice's and odd rocks' tone and shading, the shared meshes.",
+   "change": "COUNT and SECTOR set the density (rocks a square km) and the cost: a few sectors are near you at once and the ship tests the rocks of the ones it's in. ODD_KINDS draw from Mining.COMPOSITION's kinds."
+  },
+  "func cells_near": {
+   "hash": "f0ff23b71d5d",
+   "role": "Which of a ring's sectors are near a point: their band, cell, middle and size.",
+   "how": "Bands of equal width from inner to outer (no wider than SECTOR); each band cut round into cells about SECTOR long; only bands near the point's radius, and cells either side of its angle, kept when their middle is within `near`.",
+   "why": "The ring is tens of km round: only the handful of sectors round you are ever made; the cells are fixed so a sector is the same every time you come back.",
+   "change": "The (band, cell) pair is the save's key for a sector - changing the cutting renames every sector."
+  },
+  "func meshes": {
+   "hash": "7f50cab6bc50",
+   "role": "The three ice rock meshes every ring shares.",
+   "how": "CosmosRocks.rock_mesh from fixed seeds; each kept with its noise, scale and seed (carving and veins need them).",
+   "why": "Made once a run on a worker: no ring sector waits on meshes, and draws share them.",
+   "change": "New seeds change every ring rock's shape (veins and craters are placed on these shapes)."
+  },
+  "func build": {
+   "hash": "672fcf285d4d",
+   "role": "One sector's rocks from its seed: their places, sizes, tumbles, which are odd, and the MultiMesh buffers.",
+   "how": "Rocks spread evenly over the cell's width and length, gaussian across the plane (THICK), radius from a power curve; one in ODD_SHARE an odd rock in the 4th multimesh with its kind; places turned by the sector's frame (the node itself unrotated - cw_frame adds places to its position); each multimesh's buffer written as Godot lays it out (12 floats of transform, 4 of custom data: the tumble).",
+   "why": "Everything heavy on a worker; the main thread only sets buffers and adds nodes.",
+   "change": "The rows of `inst` are CosmosRocks._inst's. Keep the buffer layout in step with the MultiMesh's format (TRANSFORM_3D, custom data, no colours)."
+  },
+  "func material": {
+   "hash": "3eee1d99902c",
+   "role": "The ice's material, or the odd rocks' (another kind's stone).",
+   "how": "rock.gdshader with the tone, `rough` and `frost` set: ice paler, bluer in the hollows and smoother; the odd rocks dark stone as in the fields.",
+   "why": "The rocks' own shader: same tumble as the script's (`clock`), no new shader to compile.",
+   "change": "Tones and shading are ICE_* / ODD_TONE at the top."
+  }
+ }
+}

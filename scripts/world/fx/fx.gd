@@ -747,12 +747,13 @@ static func material(kind: String, billboard := true) -> Material:
 	match kind:
 		"smoke":
 			m.shader = SMOKE
+			m.render_priority = 3   # (after a gas giant's air (2, GasSkyLook): seen inside it)
 		"debris":
 			m.shader = DEBRIS
 		_:
 			m.shader = ADD
 			m.set_shader_parameter("kind", maxi(0, ["glow", "fire", "spark", "ring"].find(kind)))
-			m.render_priority = 1   # (light over smoke: added after the blended ones)
+			m.render_priority = 4   # (light over smoke - added after the blended ones - and over a gas giant's air)
 	if kind != "debris":
 		m.set_shader_parameter("billboard", billboard)
 	_mats[key] = m

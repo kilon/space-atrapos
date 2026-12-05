@@ -393,6 +393,8 @@ class SolarView extends Map3DView:
 				"to": str(g.to), "color": MapIcons.CYAN})
 		for i in c.fields.size():
 			var f: Node3D = c.fields[i]
+			if f.has_meta("ring"):   # (a ring's ice: the ring itself is on the map)
+				continue
 			var pos: Vector3 = (f.global_position + o) / KM
 			if not _seen_at(pos):
 				continue

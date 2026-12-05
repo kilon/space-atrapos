@@ -8,7 +8,7 @@ const ASTEROID_KINDS := {
 		"vein": Color(0.4, 0.88, 1.0), "glow": true, "weight": 30},
 	"platinum": {"name": "Platinum Asteroid", "ore": "platinum_ore", "rock": Color(0.3, 0.28, 0.31),
 		"vein": Color(1.0, 0.84, 0.4), "glow": true, "weight": 10},
-	# Only in the planetary rings (their local spaces), never the open fields.
+	# Only in the ringed gas giants' rings (CosmosRingFields), never the open fields.
 	"ice": {"name": "Ice Asteroid", "ore": "ice", "rock": Color(0.72, 0.82, 0.9),
 		"vein": Color(0.6, 0.9, 1.0), "glow": true, "weight": 0},
 }
@@ -90,7 +90,7 @@ static func categories(tree: SceneTree) -> Array:
 		var ore: Dictionary = Items.ITEMS[a["ore"]]
 		var rarity: String = {"iron": "Common", "titanium": "Uncommon", "platinum": "Rare", "ice": "Ring"}[k]
 		_add(rocks, _gated(tree, "asteroid:" + str(k), {"title": a["name"], "kind": "asteroid", "id": k, "color": a["rock"], "vein": a["vein"],
-			"text": (("%s asteroid: only in planetary rings (a ringed planet's ring is a local space of its own - fly to its beacon and enter)." if k == "ice" else "%s asteroid found in the sector's asteroid fields.") + "\n\n[b]Yields[/b] %s (%d drachmas each)\n[b]Ore per rock[/b] grows with its size%s\n\nClick it to lock on: your mining beam cuts ore off it, pulled to your ship. The rock shrinks as it's mined and shatters when depleted - gone for good (mining barges work the fields too).") % [
+			"text": (("%s asteroid: only in the rings of the ringed gas giants - fly into a ring and its ice is all round you (now and then a darker rock of other minerals in it)." if k == "ice" else "%s asteroid found in the sector's asteroid fields.") + "\n\n[b]Yields[/b] %s (%d drachmas each)\n[b]Ore per rock[/b] grows with its size%s\n\nClick it to lock on: your mining beam cuts ore off it, pulled to your ship. The rock shrinks as it's mined and shatters when depleted - gone for good (mining barges work the fields too).") % [
 				rarity, ore["name"], ore["value"], " (platinum rocks hold less)" if k == "platinum" else ""]}))
 	cats.append({"title": "Asteroids", "hint": HINTS["asteroid"], "entries": rocks})
 	var weapons := []

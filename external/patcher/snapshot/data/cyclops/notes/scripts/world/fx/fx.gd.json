@@ -261,10 +261,10 @@
    "change": "`keep` skips pooling for editor previews."
   },
   "func material": {
-   "hash": "d8cf5e34e706",
+   "hash": "d1902cef671a",
    "role": "The shared material for a particle kind.",
-   "how": "Cached per kind and billboard mode; glow, fire, spark and ring use the additive shader with a kind number.",
-   "why": "Few shared materials mean few shader variants to compile.",
+   "how": "Cached per kind and billboard mode; glow, fire, spark and ring use the additive shader with a kind number, drawn last (priority 4); smoke at 3 - both after a gas giant's air (GasSkyLook, 2).",
+   "why": "Few shared materials mean few shader variants to compile. Neither writes depth, so the giant's air would cover them if drawn after them.",
    "change": "A new kind needs a branch here and a warm-up."
   },
   "func mesh": {

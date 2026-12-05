@@ -151,6 +151,16 @@ func _ready() -> void:
 		_queue.append(f)
 
 
+## The title left before it's through (MainMenu): nothing more drawn; the one on a worker finished (never waited
+## for - it may need the main thread, which would then wait on it), then let go as when done.
+func wind_down() -> void:
+	_queue.clear()
+	_winding = true
+
+
+var _winding := false
+
+
 func _process(_delta: float) -> void:
 	tick_loads()   # (the background loads: taken as they finish, the later ones asked for after the first)
 	if _ending != null:
@@ -183,6 +193,13 @@ func _process(_delta: float) -> void:
 			if (n as Node3D).visible:
 				(n as Node3D).visible = false
 				_reveal.append(n)
+		return
+	if _winding:
+		if _merge_task >= 0 and not WorkerThreadPool.is_task_completed(_merge_task):
+			return
+		_reveal.clear()
+		_text_left = 0
+		_ending = _vp.find_children("*", "GeometryInstance3D", true, false) if is_instance_valid(_vp) else []
 		return
 	if _text_left > 0 and is_instance_valid(_text_c):
 		_text_c.queue_redraw()
@@ -688,6 +705,8 @@ func _hulls() -> void:
 	air.radial_segments = 16
 	air.rings = 8
 	_put(air, GasSkyLook.material({}, 1.0, null), Vector3(-0.5, 0.5, 0))
+	# Its lightning (gas_lightning.gdshader: a bolt's ribbons, NORMAL / UV / UV2 - the same vertex format).
+	_put(GasLightningLook.mesh_of(GasLightningLook.build(1, {"kind": "strike"})["arrays"]), GasLightningLook.material(), Vector3(0.0, 0.5, 0))
 
 
 ## The people the warm-up draws (_walker, _pirate, _citizen): their merged meshes made on a worker

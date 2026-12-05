@@ -108,7 +108,7 @@ func lock(f: CosmosRocks, i: int) -> void:
 	cut = {}
 	scan_t = 0.0
 	proxy = Node3D.new()
-	proxy.name = "%s asteroid" % f.kind.capitalize()
+	proxy.name = "%s asteroid" % f.rock_kind(i).capitalize()
 	proxy.set_meta("rock_radius", float(f.rocks[i][1]))
 	f.add_child(proxy)
 	proxy.position = f.rocks[i][0]

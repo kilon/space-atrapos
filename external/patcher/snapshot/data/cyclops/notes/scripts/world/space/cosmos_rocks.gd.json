@@ -21,16 +21,16 @@
    "change": "A finer `FINE` costs worker time on every rebuild; a lower `REBUILD` rebuilds more often. Over `CRATERS`, the smallest plain crater is dropped."
   },
   "func setup": {
-   "hash": "daa670c081d7",
+   "hash": "d9d3ac30d74a",
    "role": "Builds the field from its seed: picks the kind, scatters the rocks, makes the three meshes and multimeshes, then applies what the save says was mined.",
-   "how": "Rocks go in a flattened gaussian cloud, most small (radius from a power curve); each gets a random tumble axis and speed in the instance's custom data, which the shader reads. Saved rocks get their craters back and their size set.",
+   "how": "Rocks go in a flattened gaussian cloud, most small (radius from a power curve); each gets a random tumble axis and speed in the instance's custom data, which the shader reads. Then `_restore_mined` lays the save over them.",
    "why": "Doing it from one seed makes the field the same on every visit, so only mined rocks need saving.",
    "change": "Keep the order of random calls if old saves matter: rock indices are the save's keys. Called by Cosmos when a system is built."
   },
   "func _process": {
-   "hash": "1a8b708f178c",
+   "hash": "af3447f81529",
    "role": "Advances the tumble and steps any carved rocks' rebuilds.",
-   "how": "Sets `clock` from the wall clock (wrapped each hour) into the material, then runs `_carve_step` for each carved rock.",
+   "how": "Sets `clock` from the wall clock (wrapped each hour) into the material - and a ring's other materials (meta \"mats\") - then runs `_carve_step` for each carved rock.",
    "why": "Using the ticks clock keeps the script's `clock` and the shader's identical, so `_turn` agrees with what is drawn.",
    "change": "Keep it cheap: it runs every frame for every field. The wrap at 3600 s causes one jump an hour."
   },
@@ -119,9 +119,9 @@
    "change": "Called by CosmosMining with unit-space points. Depth is capped at 0.7 for merged craters so a rock never caves through."
   },
   "func _carve_step": {
-   "hash": "e1ca5cceb0ec",
+   "hash": "d13504fb2b82",
    "role": "Keeps a carved rock's own mesh up to date, at most every `REBUILD` seconds.",
-   "how": "When the worker is done, it makes the ArrayMesh (LOD later), creates the rock's one-instance multimesh the first time or swaps its mesh; when dirty, it copies the craters and starts a new worker task.",
+   "how": "When the worker is done, it makes the ArrayMesh (LOD later), creates the rock's one-instance multimesh the first time (in its own multimesh's material - a ring's odd rock stays dark) or swaps its mesh; when dirty, it copies the craters and starts a new worker task.",
    "why": "Rebuilding a 48x24 sphere on the main thread each cut would hitch; the worker and the pacing keep mining smooth.",
    "change": "The worker only reads its copied craters and writes `out`; keep it that way (no shared state)."
   },
@@ -140,9 +140,9 @@
    "change": "Keep in step with `_size`'s 0.45 + 0.55 mapping."
   },
   "func state": {
-   "hash": "42e2e5465d69",
+   "hash": "896e75eea208",
    "role": "Rock `i`'s ore: its mineral mix, veins and units left, made the first time it's asked for.",
-   "how": "Mining.generate makes it from the kind, size and a seed from the field key and index; then the save's scanned flag, vein units and ore left are laid over it.",
+   "how": "Mining.generate makes it from the rock's kind (`rock_kind`: the field's, or a ring's odd rock's own), its size and a seed from the field key and index; then the save's scanned flag, vein units and ore left are laid over it.",
    "why": "Making ore for 320 rocks up front would waste time; most are never mined.",
    "change": "The seed uses `hash(key) + i`; changing it changes every rock's veins."
   },
@@ -180,6 +180,27 @@
    "why": "Shape and pose are whole-rock properties; doing them after the noise keeps the lumps where they were on the surface.",
    "change": "Steps run in this order: a new one goes where its effect makes sense (before the pose).",
    "hash": "126937e5f156"
+  },
+  "func setup_ring": {
+   "role": "Builds a ring's sector (CosmosRingFields: a ringed gas giant's ice) from what was made for it - its rocks, their tumbles, the shared meshes' shapes and seeds, the MultiMeshes with their buffers already in, and a material per multimesh.",
+   "how": "Takes the arrays as they are, kind \"ice\"; notes in metas what's a ring's: \"ring\", \"odd\" (rocks of another kind), \"mats\" (one per multimesh: the odd rocks' darker), \"reach\" (how near the ship must be for its rocks to be tested); adds a MultiMeshInstance3D for each non-empty multimesh, then the save's mined rocks.",
+   "why": "Everything heavy (placing hundreds of rocks, their buffers) happened on a worker (RingIceLook.build); here it's only nodes. Metas rather than new members: a running game reloads this script live.",
+   "change": "The rows of `inst` and `rocks` must be as `setup` makes them ([mesh kind, its index, axis, speed, basis, radius]) - carving, mining and the save read them. A ring field's key names its sector, so its mined rocks stay mined.",
+   "hash": "d8bb6430f3a6"
+  },
+  "func _restore_mined": {
+   "role": "Lays the save over the rocks: each mined one's size (or gone) and its craters.",
+   "how": "Reads CosmosGame.extra \"mined\" under the field's key; a rock with craters left gets them back (rebuilt on a worker as it's next stepped); every one is sized by what was left.",
+   "why": "A field is the same from its seed every visit; only what was mined is saved - shared by the system's fields and the rings' sectors.",
+   "change": "The save's per-rock entry is written by `mined`; keep the two in step.",
+   "hash": "5fc02be83237"
+  },
+  "func rock_kind": {
+   "role": "Rock `i`'s kind - which mix of minerals it holds (Mining.COMPOSITION).",
+   "how": "The field's `kind`, unless the meta \"odd\" names another for that rock (a ring's rare rocks of iron, titanium or platinum among the ice).",
+   "why": "A field has one kind; a ring is ice with now and then another rock in it - one field, rocks of two kinds.",
+   "change": "Used for the ore (state), the target's name (CosmosMining.lock) and the target card.",
+   "hash": "fa7a7310705a"
   }
  }
 }

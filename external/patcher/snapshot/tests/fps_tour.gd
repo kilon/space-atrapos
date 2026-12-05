@@ -668,6 +668,26 @@ func _storms_caves_gas() -> void:
 			for k in 120:
 				await process_frame
 			await _measure("3d space: among sky whales")
+		# Its rings: flying through their ice (CosmosRingFields streaming the sectors round you).
+		var RF: GDScript = load("res://scripts/world/space/cosmos_ring_fields.gd")
+		var L: Dictionary = gas.shape.look
+		var had := float(L.get("rings", 0.0))
+		L["rings"] = maxf(had, 1.0)
+		var ring: Array = RF.ring_of(gas)
+		var fr: Basis = RF.ring_frame(gas)
+		var mid := (float(ring[0]) + float(ring[1])) * 0.5
+		c.ship.global_position = gas.global_position + fr * Vector3(mid, 60.0, 0.0)
+		c.ship.look_at(c.ship.global_position + fr * Vector3(0.0, 0.0, 1.0), fr * Vector3.UP)
+		c.ship.velocity = Vector3.ZERO
+		c._shift_origin(true)
+		c.cam._q = c.ship.global_basis.get_rotation_quaternion()
+		c.ship.drive = {"throttle": 0.25}
+		for k in 240:
+			await process_frame
+		print("ring ice: %d sectors, %d rocks" % [c.world.get_node("RingFields").sectors.size(), c.fields.filter(func(f): return f.has_meta("ring")).reduce(func(a, f): return a + f.rocks.size(), 0)])
+		await _measure("3d space: in a gas giant's ring ice")
+		c.ship.drive = {}
+		L["rings"] = had
 	await _set_scene(null)
 
 
@@ -798,7 +818,7 @@ func _title_warmed() -> void:
 	if title == null or not is_instance_valid(title):
 		return
 	var w0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - w0 < 10000 and title.get_children().any(func(n): return n.get_script() != null and str(n.get_script().resource_path).ends_with("cosmos_warm.gd")):
+	while Time.get_ticks_msec() - w0 < 10000 and root.get_children().any(func(n): return n.get_script() != null and str(n.get_script().resource_path).ends_with("cosmos_warm.gd")):   # (on the root: MainMenu._start_warmup)
 		await process_frame
 
 
@@ -953,7 +973,7 @@ func _loading() -> void:
 		await process_frame
 	# (the title's warm-up done first - CosmosWarm, a second or so: New game is never pressed sooner)
 	var w0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - w0 < 10000 and title.get_children().any(func(n): return n.get_script() != null and str(n.get_script().resource_path).ends_with("cosmos_warm.gd")):
+	while Time.get_ticks_msec() - w0 < 10000 and root.get_children().any(func(n): return n.get_script() != null and str(n.get_script().resource_path).ends_with("cosmos_warm.gd")):   # (on the root: MainMenu._start_warmup)
 		await process_frame
 	print("  (the title's warm-up: %.1f s)" % ((Time.get_ticks_msec() - w0) / 1000.0))
 	old_id = title.get_instance_id()

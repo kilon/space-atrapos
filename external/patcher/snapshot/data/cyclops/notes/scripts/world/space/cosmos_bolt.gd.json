@@ -23,10 +23,10 @@
    "change": "`_ready` runs inside `fire` (at `add_child`), so look fields set afterwards (`big`, `tint`) don't change the glow - only motion and hit fields (`velocity`, `life`, `slack`) can be changed on the returned bolt."
   },
   "func _ready": {
-   "hash": "cff3b6e8bdf6",
+   "hash": "8cb259831be0",
    "role": "Gives the bolt its glow: one quad facing along its flight, coloured by side or tint.",
-   "how": "Creates the shared quad once, caches one ShaderMaterial per side and per tint colour, scales it up in space (orbs and heavy guns more), turns shadows off and aims the node along the velocity.",
-   "why": "Hundreds of bolts share a handful of materials, so firing costs no shader compiles and little memory.",
+   "how": "Creates the shared quad once, caches one ShaderMaterial per side and per tint colour, scales it up in space (orbs and heavy guns more), draws it after a gas giant's air (render priority 4 over GasSkyLook's 2), turns shadows off and aims the node along the velocity.",
+   "why": "Hundreds of bolts share a handful of materials, so firing costs no shader compiles and little memory. The glow writes no depth, so the giant's air - marched up to the depth buffer and drawn over the scene - would hide it unless it comes after.",
    "change": "The colours here and in `_impact` must match. New materials should be warmed in CosmosWarm if they appear first mid-fight."
   },
   "func _process": {

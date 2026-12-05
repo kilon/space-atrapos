@@ -204,14 +204,18 @@ def export(name, art_id):
         return o
     body = joined(made, "Body")
     extra = joined(layered, "Detail") if layered else None
-    if extra is not None:        # (no outline on the layer: its zero-thick shell left out)
-        ink_i = extra.data.materials.find("KIT_Ink")
+    # No outline on the layer (its zero-thick shell left out) - nor on the body while the look has no ink (kit.INK 0):
+    # the shell would be half the model's triangles, hidden in the game but merged and skinned all the same.
+    for o in ((extra,) if kit.INK > 0 else (body, extra)):
+        if o is None:
+            continue
+        ink_i = o.data.materials.find("KIT_Ink")
         if ink_i >= 0:
             import bmesh
             bm = bmesh.new()
-            bm.from_mesh(extra.data)
+            bm.from_mesh(o.data)
             bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index == ink_i], context="FACES")
-            bm.to_mesh(extra.data)
+            bm.to_mesh(o.data)
             bm.free()
     arm.data.pose_position = "POSE"
     bpy.context.view_layer.update()

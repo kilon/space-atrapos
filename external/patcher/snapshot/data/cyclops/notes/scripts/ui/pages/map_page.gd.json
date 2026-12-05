@@ -158,9 +158,9 @@
    "change": "Keys are \"kind:id\"; the list and selection rely on them staying stable between gatherings."
   },
   "SolarView.func _gather_live": {
-   "hash": "989b7c901cd7",
+   "hash": "ca36707f19be",
    "role": "Gathers what's known from the live 3D game: you (on foot or ship), the star, worlds, stations, gates, fields, signal lairs, ships and monsters.",
-   "how": "Reads Cosmos's node lists, positions in km (with the floating origin added back), keeping each if seen, known, or your target; ships and monsters only within sensor range.",
+   "how": "Reads Cosmos's node lists, positions in km (with the floating origin added back), keeping each if seen, known, or your target; ships and monsters only within sensor range. A ring's ice sectors (fields with the \"ring\" meta) are left out: the ring is its giant's.",
    "why": "Positions come from the nodes so the map matches the world exactly.",
    "change": "Each entry needs `kind`, `name`, `pos`, `color` and `node`. A lair with its monster still alive is skipped (the monster shows instead)."
   },

@@ -84,6 +84,12 @@ static func list() -> Array:
 		{"id": "gas_base", "label": "Floating bases", "category": "Stations", "source": "res://scripts/world/space/cosmos_gas_base.gd",
 			"about": "A gas giant's floating base (CosmosGasBase): the city deck and its refinery, the keel and intake scoops, the landing platforms, the lifter pods (gasbags or ducted lifters) on their bridges - in each empire's look.",
 			"empires": emps, "params": [], "build": MorpheasAdapters._station},
+		{"id": "gas_lightning", "label": "Gas giant lightning", "category": "Planets", "source": "res://scripts/world/looks/gas_lightning_look.gd",
+			"about": "A stroke of lightning in a gas giant's air (GasLightningLook): a jagged channel with forking branches - a stroke down through the layers, a crawler running sideways under the deck, a short one striking a ship.",
+			"empires": [], "params": [["kind", "vertical", ["vertical", "crawler", "strike"]], ["length", 800.0, 100.0, 4000.0]], "build": _gas_lightning},
+		{"id": "ring_ice", "label": "Ring ice", "category": "Rocks", "source": "res://scripts/world/looks/ring_ice_look.gd",
+			"about": "A patch of a ringed gas giant's rings up close (RingIceLook): small ice asteroids, thin across the ring's plane, now and then a darker rock of another kind (other minerals) - as the game streams them round you (CosmosRingFields).",
+			"empires": [], "params": [["patch", 400.0, 100.0, 2000.0], ["odd_share", RingIceLook.ODD_SHARE, 0.0, 0.5]], "build": _ring_ice},
 		{"id": "sky_whale", "label": "Sky whales", "category": "Fauna", "source": "res://scripts/world/looks/sky_whale_look.gd",
 			"about": "A sky whale of the gas giants (SkyWhaleLook): the body, its wings and flukes, the dorsal fins or sail, the glowing tentacles - one mesh swaying and lit in its shader.",
 			"empires": [], "params": [["species", "Cloud leviathan", ["Cloud leviathan", "Lantern whale", "Veil drifter"]], ["length", 240.0, 100.0, 400.0]], "build": _sky_whale},
@@ -1306,6 +1312,45 @@ static func _gas_sky(s: GDScript, c: Dictionary) -> Dictionary:
 	var sh := float(d["shell"])
 	return {"surfaces": [{"arrays": sm.get_mesh_arrays(), "material": d["material"], "name": "Air", "part": "air", "xform": Transform3D(Basis.from_scale(Vector3.ONE * sh), Vector3.ZERO)}],
 		"size": sh * 1.2, "note": "radius %d m: tops, deck to %d m, safe to %d m, the cloud sea to %d m" % [int(r), int(r * GasGiants.DECK), int(r * GasGiants.SAFE), int(r * GasGiants.SEA)]}
+
+
+## A gas giant's lightning as the game builds it (GasLightningLook.build): a unit bolt stretched to its length.
+static func _gas_lightning(s: GDScript, c: Dictionary) -> Dictionary:
+	var L := float(c["params"].get("length", 800.0))
+	var d: Dictionary = s.call("build", int(c["seed"]), {"kind": str(c["params"].get("kind", "vertical"))})
+	var a: Array = d["arrays"]
+	var vs: PackedVector3Array = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
+	for i in vs.size():
+		vs[i] *= L
+	a[Mesh.ARRAY_VERTEX] = vs
+	return {"surfaces": [{"arrays": a, "material": s.call("material"), "name": "Bolt", "part": "bolt"}],
+		"size": L * 0.6, "note": "%d segments, %d branches" % [int(d["made"]["segments"]), int(d["made"]["branches"])]}
+
+
+## A patch of ring ice as the game builds a sector (RingIceLook.build): its rocks in multimeshes, the ice's materials.
+static func _ring_ice(s: GDScript, c: Dictionary) -> Dictionary:
+	var w := float(c["params"].get("patch", 400.0))
+	var made: Array = s.call("meshes")
+	var d: Dictionary = s.call("build", int(c["seed"]), {"width": w, "length": w, "density": clampf(w * w / (RingIceLook.SECTOR * RingIceLook.SECTOR), 0.08, 1.0),
+		"odd_share": float(c["params"].get("odd_share", RingIceLook.ODD_SHARE))})
+	var n := Node3D.new()
+	n.name = "RingIce"
+	var noise := Cosmos.noise_ready()
+	var mats := [s.call("material", noise), s.call("material", noise, true)]
+	for k in (d["counts"] as Array).size():
+		if int(d["counts"][k]) == 0:
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = made[mini(k, made.size() - 1) if k < made.size() else 0][0]
+		mm.instance_count = int(d["counts"][k])
+		mm.buffer = d["buffers"][k]
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = mats[1 if k >= made.size() else 0]
+		n.add_child(mmi)
+	return {"node": n, "size": w * 0.6, "note": "%d rocks, %d of another kind" % [(d["rocks"] as Array).size(), (d["odd"] as Dictionary).size()]}
 
 
 ## A sky whale as the game builds it (SkyWhaleLook.build), at its length.

@@ -11,8 +11,8 @@
    "change": "Keep `PLANET_TYPES` in step with Planets.TYPES and `SEA_LIFE` with UnderwaterLook's kinds (each name matches by prefix in `_sea_life`)."
   },
   "func list": {
-   "hash": "49d4c8d67cf2",
-   "role": "Morpheas's catalogue of the world's looks: each entry's name, category, source script, description, empires, parameters and build function - interiors, planets, caves, gas giants' air, sea life, roads, towns' fields, lamps and harbours, sea ships, the building kit, space, floating bases, sky whales, animals, effects (particles, weather, twisters, solar storms), loot and minerals.",
+   "hash": "457d5b457e3b",
+   "role": "Morpheas's catalogue of the world's looks: each entry's name, category, source script, description, empires, parameters and build function - interiors, planets, caves, gas giants' air and lightning, the rings' ice, sea life, roads, towns' fields, lamps and harbours, sea ships, the building kit, space, floating bases, sky whales, animals, effects (particles, weather, twisters, solar storms), loot and minerals.",
    "how": "Returns an array of entry dictionaries; some empire lists are worked out from CosmosTown.LOOKS and EmpireKit.LOOKS. Floating bases reuse MorpheasAdapters._station (they are stations).",
    "why": "This is all Morpheas needs to show, edit and rebuild a look; the source is the file Proteas opens for it.",
    "change": "Add or edit an entry here; `source` must be the script whose entry point `build` calls."
@@ -430,6 +430,20 @@
    "how": "Calls the look's build (laid out one unit long), scales its vertices and the sway in CUSTOM0's second channel by the length, and returns it as one surface with the look's material and the custom-channel format flag.",
    "why": "The look is built at unit length so the game can size whales freely; the sway is in lengths too, so it must be scaled with the body.",
    "change": "Species are by index (the look's KINDS, their names in GasGiants.SPECIES) - keep the option list in the same order. The format flag must match how the look packs CUSTOM0."
+  },
+  "func _gas_lightning": {
+   "role": "Builds a gas giant's lightning bolt for Morpheas: a kind, at a length.",
+   "how": "Calls the look's build for the unit bolt and scales its vertices by the length; the note gives its segments and branches.",
+   "why": "The game places the unit bolt by a transform; scaling it here shows it at the size you'd see it.",
+   "change": "Kind and length are the params; the shape numbers are in GasLightningLook.SHAPE.",
+   "hash": "5a7cdcb1e39a"
+  },
+  "func _ring_ice": {
+   "role": "Previews a patch of a ringed giant's ice as the game builds a sector (RingIceLook.build).",
+   "how": "Builds the shared meshes and a patch `patch` m square (its density scaled to the patch, at least a few rocks), then a MultiMesh per mesh kind with the worker's buffer as is, the ice's material (the odd rocks' darker one for the last).",
+   "why": "The same functions as the game (CosmosRingFields): what Morpheas shows is what flies past you.",
+   "change": "The look's params are width / length / density / odd_share; new ones go in the entry's params and here.",
+   "hash": "a7bdda1f7dbe"
   }
  }
 }

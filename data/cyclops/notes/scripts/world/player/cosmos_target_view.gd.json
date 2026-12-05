@@ -58,9 +58,9 @@
    "change": "Keep `up` away from the view direction (the 0.98 guard), or `look_at` fails. Near/far must bracket the target or it's clipped."
   },
   "func card": {
-   "hash": "5d24425c4aad",
+   "hash": "ecc1a123bddf",
    "role": "Works out what the card says of the target: title, distance (and time at your speed), colour, bars and rows.",
-   "how": "Branches by kind: ships (shields, hull, class, flag, stance, speed, weapons, and for the economy's traders their name, captain and route), creatures, your ship, planets (type, radius, orbit, year, moons, surface, air, towns), stars, stations (trade, pads), gates, towns, lairs, rocks (ore).",
+   "how": "Branches by kind: ships (shields, hull, class, flag, stance, speed, weapons, and for the economy's traders their name, captain and route), creatures, your ship, planets (type, radius, orbit, year, moons, surface, air, towns), stars, stations (trade, pads), gates, towns, lairs, rocks (their own kind - a ring's odd rock - and ore).",
    "why": "Called ten times a second, not every frame - it reads many records.",
    "change": "Rows are [label, value] - keep labels short to fit the 92 px column. The planet's year repeats `Cosmos.orbit_period`'s formula; use that function so they can't drift apart."
   },

@@ -410,7 +410,7 @@ func bump(s: CosmosShip) -> void:
 				_ship_push(s, push)
 	for f: CosmosRocks in fields:
 		var lp := p - f.global_position
-		if lp.length() > CosmosRocks.SPREAD * 2.5:
+		if lp.length() > float(f.get_meta("reach", CosmosRocks.SPREAD * 2.5)):   # (a ring's sector: only near it)
 			continue
 		for rk in f.rocks:
 			_push(s, f.global_position + rk[0], rk[1] * 0.9 + CosmosShip.HULL_R * 0.6)

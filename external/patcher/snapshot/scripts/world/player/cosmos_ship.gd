@@ -57,6 +57,7 @@ var drive := {}
 ## sights are on (leading a targeted ship).
 const MAX_SHIELD := 120.0
 const MAX_HULL := 200.0
+const HULL_REGEN := 0.5         # hull points a second every ship's hull mends by itself, at the least (yours; CosmosNpcShip's too)
 const LASER_EVERY := 0.14
 const LASER_DAMAGE := 14.0
 var max_shield := MAX_SHIELD    # (from your fittings - apply_upgrades)
@@ -131,6 +132,7 @@ func apply_upgrades() -> void:
 	max_hull = MAX_HULL * (float(cls["hull"]) + data.mod("max_hull")) / float(base["hull"])
 	max_shield = MAX_SHIELD * (float(cls["shields"]) + data.mod("max_shields")) * maxf(0.1, 1.0 + data.mod("max_shields_mult")) / float(base["shields"])
 	speed_k = float(cls["speed"]) * (1.0 + data.mod("speed_mult")) / float(base["speed"])
+	set_meta("hull_regen", maxf(HULL_REGEN, data.mod("hull_regen")))   # (gear or an upgrade with "hull_regen" mends it faster, never slower)
 	shield = minf(shield, max_shield)
 	hull = minf(hull, max_hull)
 	guns.clear()
@@ -262,6 +264,8 @@ func _ground_states(delta: float) -> void:
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
 	_gear_step(delta)
+	if hull > 0.0 and hull < max_hull:
+		hull = minf(max_hull, hull + float(get_meta("hull_regen", HULL_REGEN)) * delta)   # (slowly, always: in flight, landed, docked)
 	if state != "fly":
 		if cosmos and cosmos.mining and cosmos.mining.active:
 			cosmos.mining.step(delta, false)   # (the beam off)

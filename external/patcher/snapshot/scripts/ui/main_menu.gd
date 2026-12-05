@@ -222,11 +222,19 @@ func _start_warmup() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	if not CosmosWarm.done:
-		add_child(CosmosWarm.new())   # (the 3D game's: its shaders, noise, spheres)
+		# (the 3D game's: its shaders, noise, spheres) - on the root, not the title: started into a game before
+		# it's through, it winds down on its own (wind_down), never freed under a worker that's drawing for it
+		_warm = CosmosWarm.new()
+		get_tree().root.add_child.call_deferred(_warm)
+
+
+var _warm: CosmosWarm = null
 
 
 func _exit_tree() -> void:
 	Settings.crt_preview = false
+	if is_instance_valid(_warm):
+		_warm.wind_down()
 
 
 ## Attract mode: the title screen left alone for AttractMode.IDLE seconds

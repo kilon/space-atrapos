@@ -5,7 +5,9 @@ extends Node
 ## banded ball hidden under a mist as you sink through them), tells Cosmos how the light falls off with the
 ## depth (sun_k, sun_tint, ambient - cw_frame), crushes your ship below its rated depth (GasGiants.crush_dps:
 ## shields first, then the hull - CosmosShip.burn; the warnings, the hull's creaks, the alarm), throws it about
-## in the wind, strikes lightning in the cloud sea, brings the sky whales near you in (CosmosSkyWhale: pods at
+## in the wind, strikes lightning (GasLightningLook: bolts down through the layers and crawling sideways under
+## the deck, lighting the clouds round them kilometres off; now and then one strikes your ship from any side -
+## its shields take a little, never the hull), brings the sky whales near you in (CosmosSkyWhale: pods at
 ## GasGiants.whale_at - made as you come within WHALE_NEAR, their meshes on a worker, let go beyond WHALE_FAR)
 ## and sings their songs; the HUD's depth and pressure (draw_hud); a save made in the air (save_into, place_saved).
 
@@ -16,7 +18,16 @@ const SEEN := 3000.0            # m: a whale this near is met (the Encyclopedia)
 const WHALE_LOOKS := 3          # meshes a kind (the pods' seeds share them)
 const GUST := Vector2(1.2, 9.0) # m/s2: the wind's push on your ship at the tops, in the deep
 const CALM_NEAR := 1500.0       # m: no wind this near a floating base (its lee: docking)
-const BOLT_EVERY := Vector2(9.0, 2.2)   # s between lightning strokes: at the tops, in the deep
+const BOLT_EVERY := Vector2(4.5, 1.1)   # s between lightning strokes: at the tops, in the deep
+const FLASH_GLARE := 0.5                 # how much a stroke's flash lights the air and clouds round you (the screen's flash; the bolts as bright)
+const STRIKE_EVERY := Vector2(32.0, 9.0) # s between strokes on your ship: just under the tops, in the cloud sea
+const STRIKE_DAMAGE := Vector2(3.0, 7.0) # shield points a stroke on your ship takes (never the hull)
+const STRIKE_FROM := Vector2(220.0, 650.0) # m: where it comes from, any side
+const BOLT_LIFE := 0.9          # s a stroke is seen
+const BOLT_LEADER := 0.07       # s its leader takes to reach its end
+const BOLTS_MAX := 8            # strokes seen at once, at most (their nodes kept and reused)
+const BOLT_LOOKS := 4           # shapes a kind (made once, on a worker)
+const CRAWLER_SHARE := 0.4      # of the strokes: crawlers, running sideways under the deck
 const SOUND_SPEED := 900.0      # m/s: a stroke's thunder comes this fast (and never later than 5 s)
 const SONG_EVERY := Vector2(14.0, 34.0) # s between the whales' songs
 const SONG_REACH := 7000.0      # m: heard this far
@@ -45,8 +56,10 @@ var _spawned := {}              # key -> CosmosSkyWhale
 var _creak_t := 3.0
 var _alarm_t := 0.0
 var _bolt_t := 5.0
-var _flash_at := Vector3.ZERO   # (radii, the giant's frame)
-var _flash_age := 9.0
+var _flashes: Array = []        # [where (radii, the giant's frame), age s, power]: the strokes lighting the clouds
+var _bolts: Array = []          # {node, age, power, ship} - the strokes seen now (ship: ending on your ship)
+var _bolt_pool: Array = []      # their nodes, kept for the next
+var _strike_t := 12.0
 var _thunder: Array = []        # [s to go, volume db]
 var _song_t := 8.0
 var _wind_snd: AudioStreamPlayer
@@ -56,6 +69,8 @@ var _rng := RandomNumberGenerator.new()
 var _alarmed_pod := ""
 
 static var _meshes := {}        # kind * 8 + look -> {task, out} then {mesh, data}: the whales' meshes, shared
+static var _bolt_shapes := {}   # kind -> [ArrayMesh...]: the lightning's shapes, shared
+static var _bolt_job := {}      # {task, out} while a worker makes them
 
 
 func _ready() -> void:
@@ -64,6 +79,9 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if _bolt_job.has("task"):
+		Jobs.drop(int(_bolt_job["task"]))
+		_bolt_job = {}
 	for k in _meshes.keys():
 		var j: Dictionary = _meshes[k]
 		if j.has("task"):   # (still being made: let go - made again when next wanted)
@@ -128,15 +146,12 @@ func _process(delta: float) -> void:
 	ambient = GasSkyLook.ambient(_tint(), k, day)
 	darkness = clampf(inside * (1.0 - day * exp(-maxf(k, 0.0) * GasSkyLook.SUN_FALL)), 0.0, 1.0)
 	# The air round you: the volume's light and mist; the banded ball gone under the mist.
-	_flash_age += delta
-	var fw := 0.0
-	if _flash_age < 0.7:
-		fw = 4.0 * exp(-_flash_age * 6.0) * (0.55 + 0.45 * sin(_flash_age * 83.0))
-		ambient += Color(0.5, 0.56, 0.7) * fw * 0.12 / (1.0 + (_flash_at * R).distance_squared_to(planet.to_local(cam.global_position)) / 4.0e6)
+	var fl := _flash_light(delta, planet.to_local(cam.global_position) / R)
+	ambient += Color(0.5, 0.56, 0.7) * fl
 	if _mat:
 		_mat.set_shader_parameter("sun_local", planet.sun_local)
 		_mat.set_shader_parameter("veil", GasSkyLook.veil(-k))
-		_mat.set_shader_parameter("flash", Vector4(_flash_at.x, _flash_at.y, _flash_at.z, fw))
+		_mat.set_shader_parameter("flashes", _flash_vecs())
 	var shown := GasSkyLook.body_shown(-k)
 	for part in ["Body", "Atmosphere", "Rings"]:
 		var n := planet.get_node_or_null(part) as Node3D
@@ -199,6 +214,15 @@ func _leave() -> void:
 	_spawned.clear()
 	pods = []
 	_thunder.clear()
+	_flashes.clear()
+	for b in _bolts:
+		_bolt_pool.append(b["node"])
+		(b["node"] as Node3D).visible = false
+	_bolts.clear()
+	for n in _bolt_pool:   # (they hang on that giant: let go with it)
+		if is_instance_valid(n):
+			n.queue_free()
+	_bolt_pool.clear()
 
 
 # --- The pressure: warnings, the hull's creaks, the alarm ----------------------------------------
@@ -250,7 +274,7 @@ func _wind(ship: CosmosShip, delta: float, k: float) -> void:
 	ship.velocity += g * force * calm * delta
 
 
-# --- Lightning, in the cloud sea -----------------------------------------------------------------
+# --- Lightning: strokes in the layers, crawlers under the deck, now and then one on your ship ---------------
 
 func _lightning(delta: float, k: float) -> void:
 	for i in range(_thunder.size() - 1, -1, -1):
@@ -258,13 +282,22 @@ func _lightning(delta: float, k: float) -> void:
 		if _thunder[i][0] <= 0.0:
 			Sfx.play("gas/thunder", float(_thunder[i][1]), 0.15)
 			_thunder.remove_at(i)
+	_bolts_tick(delta)
 	if k < -0.012:
 		return
+	if not _shapes_ready():
+		return
+	var ship: CosmosShip = cosmos.ship
+	if ship.state == "fly" and not cosmos.ship_elsewhere and cosmos.walker == null and depth > 0.0:
+		_strike_t -= delta
+		if _strike_t <= 0.0:
+			_strike_t = lerpf(STRIKE_EVERY.x, STRIKE_EVERY.y, smoothstep(GasGiants.DECK, GasGiants.SEA, depth / planet.radius)) * _rng.randf_range(0.6, 1.4)
+			strike_ship()
 	_bolt_t -= delta
 	if _bolt_t > 0.0:
 		return
 	_bolt_t = lerpf(BOLT_EVERY.x, BOLT_EVERY.y, smoothstep(0.0, GasGiants.SEA, k)) * _rng.randf_range(0.5, 1.5)
-	# (somewhere in the cloud sea round you - ahead of the camera more often than not)
+	# (somewhere in the layers round you - ahead of the camera more often than not)
 	var cam: Camera3D = cosmos.cam
 	var R := planet.radius
 	var lp := planet.to_local(cam.global_position)
@@ -274,13 +307,185 @@ func _lightning(delta: float, k: float) -> void:
 	if flat.length() < 0.5:
 		flat = up.cross(Vector3.RIGHT).normalized()
 	var side := flat.rotated(up, _rng.randf_range(-1.3, 1.3))
-	var away := _rng.randf_range(0.04, 0.22) * R
-	var kk := maxf(_rng.randf_range(GasGiants.SAFE * 0.95, GasGiants.SEA * 1.15), k + _rng.randf_range(-0.01, 0.03))
-	var p := (up * lp.length() + side * away).normalized() * R * (1.0 - kk)
-	_flash_at = p / R
-	_flash_age = 0.0
+	var away := _rng.randf_range(0.05, 0.3) * R
+	var crawler := _rng.randf() < CRAWLER_SHARE
+	var kk: float
+	if crawler:   # (under the deck, or the cloud sea's roof)
+		kk = _rng.randf_range(GasGiants.DECK * 1.3, GasGiants.SAFE * 0.8) if _rng.randf() < 0.6 else _rng.randf_range(GasGiants.SAFE * 0.9, GasGiants.SEA)
+	else:
+		kk = maxf(_rng.randf_range(GasGiants.DECK * 2.0, GasGiants.SEA * 1.15), k + _rng.randf_range(-0.02, 0.03))
+	var at_up := (up * lp.length() + side * away).normalized()
+	var p := at_up * R * (1.0 - kk)
+	var a: Vector3
+	var b: Vector3
+	if crawler:   # (sideways, along the layer)
+		var dir := side.rotated(at_up, _rng.randf_range(-1.2, 1.2)).normalized()
+		var L := _rng.randf_range(0.25, 0.7) * R
+		a = p - dir * L * 0.5
+		b = p + dir * L * 0.5 + at_up * _rng.randf_range(-0.02, 0.02) * R
+	else:   # (down through the layers, a little slanted)
+		var L := _rng.randf_range(0.08, 0.3) * R
+		var tilt := at_up.rotated(side.cross(at_up).normalized(), _rng.randf_range(-0.35, 0.35))
+		a = p + tilt * L * 0.5
+		b = p - tilt * L * 0.5
 	var d := p.distance_to(lp)
+	var power := clampf(exp(-absf(kk - k) * R / 4000.0) * 1.6, 0.35, 1.0)
+	_bolt("crawler" if crawler else "vertical", a, b, power, false, at_up)
+	_flash((a + b) * 0.5 / R, power * (1.3 if crawler else 1.0))
 	_thunder.append([clampf(d / SOUND_SPEED, 0.15, 5.0), clampf(-3.0 - d / 350.0, -28.0, -3.0)])
+
+
+## A stroke on your ship, from any side: a short bolt ending on it, a flash, thunder at once, a jolt; its
+## shields take STRIKE_DAMAGE - never the hull (none left: it passes through harmlessly).
+func strike_ship() -> void:
+	if planet == null or not _shapes_ready():
+		return
+	var ship: CosmosShip = cosmos.ship
+	var sp := planet.to_local(ship.global_position)
+	var from := Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()).normalized()   # (any side: over, under, round)
+	var a := sp + from * _rng.randf_range(STRIKE_FROM.x, STRIKE_FROM.y)
+	_bolt("strike", a, sp, 1.0, true, sp.normalized())
+	_flash((a + sp) * 0.5 / planet.radius, 0.8)   # (its light along it: a glare right at the ship washed the view out)
+	Sfx.play("gas/thunder", -1.0, 0.1)
+	var dmg := shield_hit(ship.shield, _rng.randf_range(STRIKE_DAMAGE.x, STRIKE_DAMAGE.y))
+	if dmg > 0.0:
+		ship.hurt(dmg, ship.global_position + planet.global_basis * (a - sp))
+	if cosmos.cam and cosmos.cam.has_method("shake"):
+		cosmos.cam.shake(0.35)
+
+
+## What a stroke of `dmg` takes from a ship with `shield` left: from the shields only.
+static func shield_hit(shield: float, dmg: float) -> float:
+	return clampf(dmg, 0.0, maxf(shield, 0.0))
+
+
+func _flash(at: Vector3, power: float) -> void:
+	_flashes.append([at, 0.0, power])
+	if _flashes.size() > 3:
+		_flashes.pop_front()
+
+
+## The flashes' ages on; the light they throw on what's at `cam_r` (radii, the giant's frame) - the ships', the whales'.
+func _flash_light(delta: float, cam_r: Vector3) -> float:
+	var light := 0.0
+	for i in range(_flashes.size() - 1, -1, -1):
+		var f: Array = _flashes[i]
+		f[1] = float(f[1]) + delta
+		if float(f[1]) > BOLT_LIFE:
+			_flashes.remove_at(i)
+			continue
+		var q := (f[0] as Vector3).distance_to(cam_r)
+		light += _flash_w(f) * 0.12 * FLASH_GLARE * (1.0 / (1.0 + q * q * 60.0) + 0.22 * exp(-q / 0.3))
+	return light
+
+
+func _flash_w(f: Array) -> float:
+	var t := float(f[1])
+	return 4.0 * float(f[2]) * exp(-t * 5.0) * (0.55 + 0.45 * sin(t * 83.0)) + 3.0 * float(f[2]) * exp(-t * 30.0)
+
+
+func _flash_vecs() -> PackedVector4Array:
+	var out := PackedVector4Array()
+	out.resize(3)
+	for i in _flashes.size():
+		var f: Array = _flashes[i]
+		var p: Vector3 = f[0]
+		out[i] = Vector4(p.x, p.y, p.z, _flash_w(f) * FLASH_GLARE)
+	return out
+
+
+## A bolt of `kind` seen from `a` to `b` (the giant's frame, m): a shape stretched between them. `flat_up`:
+## a crawler lies flat across it.
+func _bolt(kind: String, a: Vector3, b: Vector3, power: float, on_ship: bool, flat_up: Vector3) -> void:
+	var shapes: Array = _bolt_shapes.get(kind, [])
+	if shapes.is_empty():
+		return
+	var n: MeshInstance3D
+	if not _bolt_pool.is_empty():
+		n = _bolt_pool.pop_back()
+	elif _bolts.size() < BOLTS_MAX:
+		n = MeshInstance3D.new()
+		n.name = "Lightning"
+		n.material_override = _bolt_mat()
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		planet.add_child(n)
+	else:   # (the oldest makes way)
+		var old: Dictionary = _bolts.pop_front()
+		n = old["node"]
+	n.mesh = shapes[_rng.randi() % shapes.size()]
+	n.visible = true
+	var bd := {"node": n, "age": 0.0, "power": power, "ship": on_ship, "a": a, "up": flat_up}
+	_place(n, a, b, flat_up)
+	_bolts.append(bd)
+	_bolt_params(bd)
+
+
+func _place(n: MeshInstance3D, a: Vector3, b: Vector3, flat_up: Vector3) -> void:
+	var d := b - a
+	var L := d.length()
+	if L < 1.0:
+		return
+	var y := d / L
+	var z := flat_up - y * flat_up.dot(y)   # (the shape's flat side: crawlers spread out along the layer)
+	if z.length() < 0.1:
+		z = y.cross(Vector3.RIGHT if absf(y.x) < 0.9 else Vector3.FORWARD)
+	z = z.normalized()
+	var x := y.cross(z).normalized()
+	n.transform = Transform3D(Basis(x * L, y * L, z * L), a)
+
+
+func _bolts_tick(delta: float) -> void:
+	for i in range(_bolts.size() - 1, -1, -1):
+		var bd: Dictionary = _bolts[i]
+		bd["age"] = float(bd["age"]) + delta
+		var n: MeshInstance3D = bd["node"]
+		if float(bd["age"]) > BOLT_LIFE or not is_instance_valid(n):
+			if is_instance_valid(n):
+				n.visible = false
+				_bolt_pool.append(n)
+			_bolts.remove_at(i)
+			continue
+		if bd["ship"] and planet and cosmos.ship:   # (it follows the ship it struck)
+			_place(n, bd["a"], planet.to_local(cosmos.ship.global_position), bd["up"])
+		_bolt_params(bd)
+
+
+func _bolt_params(bd: Dictionary) -> void:
+	var n: MeshInstance3D = bd["node"]
+	var t := float(bd["age"])
+	n.set_instance_shader_parameter("age", maxf(t - BOLT_LEADER, 0.0))
+	n.set_instance_shader_parameter("reach", 1.6 * clampf(t / BOLT_LEADER, 0.0, 1.0))
+	n.set_instance_shader_parameter("power", float(bd["power"]) * (0.35 if t < BOLT_LEADER else 1.0))
+
+
+static var _bmat: ShaderMaterial
+static func _bolt_mat() -> ShaderMaterial:
+	if _bmat == null:
+		_bmat = GasLightningLook.material()
+	return _bmat
+
+
+## The lightning's shapes: made on a worker the first time a giant's air is entered (BOLT_LOOKS a kind),
+## their meshes on the main thread when done. True once they're in.
+func _shapes_ready() -> bool:
+	if not _bolt_shapes.is_empty():
+		return true
+	if _bolt_job.is_empty():
+		var out: Array = []
+		_bolt_job = {"out": out, "task": Jobs.add(func():
+			for kind in GasLightningLook.KINDS:
+				for i in BOLT_LOOKS:
+					out.append([kind, GasLightningLook.build(i * 31 + 5, {"kind": kind})["arrays"]]), false, "gas lightning")}
+		return false
+	if not Jobs.done(int(_bolt_job["task"])):
+		return false
+	Jobs.wait(int(_bolt_job["task"]))
+	for e in _bolt_job["out"]:
+		if not _bolt_shapes.has(e[0]):
+			_bolt_shapes[e[0]] = []
+		(_bolt_shapes[e[0]] as Array).append(GasLightningLook.mesh_of(e[1]))
+	_bolt_job = {}
+	return true
 
 
 # --- The sky whales ------------------------------------------------------------------------------
@@ -507,7 +712,7 @@ static func save_into(c: Node, extra: Dictionary) -> void:
 	var g: CosmosGas = c.get("gas")
 	if g == null or g.planet == null or not is_instance_valid(g.planet) or c.ship_elsewhere or not CosmosGame.has_ship():
 		return
-	var pl := g.planet
+	var pl: CosmosPlanet = g.planet
 	var ship: Node3D = c.ship
 	var xf := ship.global_transform
 	if c.docked and c.dock_station:
@@ -519,10 +724,10 @@ static func save_into(c: Node, extra: Dictionary) -> void:
 		return
 	if depth_at(pl, xf.origin) < -pl.radius * GasGiants.HAZE:
 		return
-	var p := pl.to_local(xf.origin)
-	var inv := pl.global_basis.inverse()
-	var f := inv * -xf.basis.z
-	var u := inv * xf.basis.y
+	var p: Vector3 = pl.to_local(xf.origin)
+	var inv: Basis = pl.global_basis.inverse()
+	var f: Vector3 = inv * -xf.basis.z
+	var u: Vector3 = inv * xf.basis.y
 	extra["gas_at"] = {"system": c.system_id, "planet": str(pl.rec.get("id", "")), "at": [p.x, p.y, p.z],
 		"fwd": [f.x, f.y, f.z], "up": [u.x, u.y, u.z]}
 

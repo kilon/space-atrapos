@@ -23,15 +23,18 @@ AZ = kit.ANKLE_Z
 
 
 def materials():
+    # (the palette of the user's reference sheet, 2026-12-05: cream ceramic, dark red, gold, warm dark slate, cyan and amber lights)
     kit.M.update({
-        "armor": kit.mat_toon("AUT_Armor", "#f3e4c8", shade=0.60, hi=0.05, tint=(0.95, 0.88, 0.96)),
-        "armor2": kit.mat_toon("AUT_Armor2", "#c9baa8", shade=0.62, tint=(0.93, 0.9, 1.0)),
-        "joint": kit.mat_toon("AUT_Joint", "#34384a", shade=0.62),
-        "grey": kit.mat_toon("AUT_Grey", "#646a7e", shade=0.66),
-        "red": kit.mat_toon("AUT_Red", "#e0241c", shade=0.68, hi=0.06, tint=(0.95, 0.8, 0.9)),
-        "red2": kit.mat_toon("AUT_Red2", "#9c1614", shade=0.7),
-        "glow": kit.mat_glow("AUT_Glow", "#ff8a14", 1.5),
-        "glow_y": kit.mat_glow("AUT_GlowY", "#ffd23a", 1.6),
+        "armor": kit.mat_toon("AUT_Armor", "#e8cc9c", shade=0.60, hi=0.05, tint=(0.95, 0.9, 0.96)),
+        "armor2": kit.mat_toon("AUT_Armor2", "#d2bc96", shade=0.62, tint=(0.93, 0.9, 1.0)),
+        "joint": kit.mat_toon("AUT_Joint", "#292b36", shade=0.62),
+        "grey": kit.mat_toon("AUT_Grey", "#454653", shade=0.66),
+        "red": kit.mat_toon("AUT_Red", "#8b2a2a", shade=0.68, hi=0.06, tint=(0.95, 0.85, 0.9)),
+        "red2": kit.mat_toon("AUT_Red2", "#6e1612", shade=0.7),
+        "gold": kit.mat_toon("AUT_Gold", "#d79a3c", shade=0.7, hi=0.2),
+        "glow": kit.mat_glow("AUT_Glow", "#ff6a00", 0.7),
+        "glow_y": kit.mat_glow("AUT_GlowY", "#ffa010", 0.8),
+        "glow_c": kit.mat_glow("AUT_GlowCyan", "#00d9e8", 1.4),
         "gun": kit.mat_toon("AUT_Gun", "#454a5a", shade=0.62, hi=0.12),
         "gun_o": kit.mat_toon("AUT_GunOrange", "#f29418", shade=0.72),
         "visor": kit.mat_toon("AUT_VisorGunmetal", "#171a26", shade=0.6, hi=0.2),     # (the eyes' dark glass: polished - not "AUT_Gun...", the rifle's names)
@@ -846,20 +849,24 @@ def arm_detail(sx, sf):
 
 
 def detail():
+    """The old frame's second layer of plates (leg_detail, body_detail, head_detail, arm_detail) - kept for reference;
+    the automaton's own body (aut_body) has its own: the neck's cables and gold struts."""
+    import aut_body
     kit.layer("Detail")
-    mirror(leg_detail)
-    body_detail()
-    head_detail()
-    mirror(arm_detail)
+    aut_body.head_detail()
     kit.layer("")
 
 
 def build():
+    """The automaton: its own body (aut_body - from the user's reference sheets, 2026-12-05), the rifle, the holster."""
+    import importlib
+    import aut_body
+    importlib.reload(aut_body)
     materials()
-    mirror(legs)
-    body()
-    head()
-    mirror(arms)
+    mirror(aut_body.legs)
+    aut_body.torso()
+    aut_body.head()
+    mirror(aut_body.arms)
     rifle()
     holster()
     detail()

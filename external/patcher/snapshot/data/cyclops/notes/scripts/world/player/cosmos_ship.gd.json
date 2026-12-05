@@ -26,8 +26,8 @@
    "change": "`control` false freezes the pilot's input (menus, cutscenes) while the ship still moves. `drive` also takes `lift`, `strafe` and `fire`, though its comment lists only four keys."
   },
   "const MAX_SHIELD": {
-   "hash": "92f99f6a731d",
-   "role": "The starting ship's shields, hull and fallback laser (rate and damage).",
+   "hash": "c090cdd6fe2a",
+   "role": "The starting ship's shields, hull and fallback laser (rate and damage), and how fast every ship's hull mends by itself (HULL_REGEN, a second, at the least).",
    "change": "These are the baseline `apply_upgrades` scales every class from; changing them rescales every ship."
   },
   "var max_shield": {
@@ -70,9 +70,9 @@
    "change": "A new weapon kind gets a colour here, or it fires the pulse-cannon blue."
   },
   "func apply_upgrades": {
-   "hash": "67c7f295fc5d",
+   "hash": "4cb8c4545a04",
    "role": "Works out the ship's maxima, speed and guns from your class, modules, tech and weapons.",
-   "how": "Divides the class's stats (plus `PlayerData.mod` bonuses) by the starter's and multiplies the 3D baselines; then makes a gun entry per fitted weapon from Hardpoints, beams' damage scaled by their interval; with none, one pair of pulse lasers.",
+   "how": "Divides the class's stats (plus `PlayerData.mod` bonuses) by the starter's and multiplies the 3D baselines; notes the hull's mending rate (a `hull_regen` mod, never under HULL_REGEN) as the node's meta; then makes a gun entry per fitted weapon from Hardpoints, beams' damage scaled by their interval; with none, one pair of pulse lasers.",
    "why": "Keeps the 2D game's shipyard and upgrade data the single source of truth.",
    "change": "Called on load, after buying and refitting. A new stat: read its mod here and use it in `_process`."
   },
@@ -145,10 +145,10 @@
    "change": "Climb speed is the 4 + 14 t (max 26 m/s)."
   },
   "func _process": {
-   "hash": "93289160b146",
-   "role": "The flight model, each frame you fly.",
-   "how": "Reads input, regenerates shields, fires (or mines), eases turning toward the stick, lets the drive's assist turn the nose to the target, then sets a target velocity - normal, charging, or in cruise capped by distance left, clearance and gravity - and moves toward it; finally bumps and engines.",
-   "why": "Cruise speed as a share of distance makes it slow itself on arrival and drop out before hitting anything.",
+   "hash": "9bdcbef8da61",
+   "role": "The hull's slow mending, always; then the flight model, each frame you fly.",
+   "how": "Mends the hull at its rate (meta hull_regen) in any state while it's whole. Flying: reads input, regenerates shields, fires (or mines), eases turning toward the stick, lets the drive's assist turn the nose to the target, then sets a target velocity - normal, charging, or in cruise capped by distance left, clearance and gravity - and moves toward it; finally bumps and engines.",
+   "why": "Cruise speed as a share of distance makes it slow itself on arrival and drop out before hitting anything. The rate is a meta, not a member: a live reload keeps the ship it's set on.",
    "change": "Delta is capped at 0.05. Cruise tuning is the `CRUISE_*` consts; the world queries are Cosmos's, so keep them cheap."
   },
   "func _read_input": {

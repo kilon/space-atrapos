@@ -63,9 +63,9 @@
    "change": "Called by bolts and monsters. Bounties and loot belong in Cosmos.ship_destroyed, not here."
   },
   "func _process": {
-   "hash": "01424b37ec95",
-   "role": "The ship's brain each frame: regenerates shields, then flies by its role - hire, landing field, pad docking, attacking you, besieging, trading, or patrolling.",
-   "how": "Hands off to `_hire_fly`, `traffic.fly` or `_pad_fly` when those are active. Otherwise pirates make attack runs (close in, fire when the nose is on you with lead, break off under 220 m, come round), invaders circle and shoot the station, traders head for gates, stations or planets (cruising fast when far), patrols circle home.",
+   "hash": "06a0f5187933",
+   "role": "The ship's brain each frame: regenerates shields and mends its hull slowly, then flies by its role - hire, landing field, pad docking, attacking you, besieging, trading, or patrolling.",
+   "how": "Shields back after 4 s unhit; the hull mends at CosmosShip.HULL_REGEN while it's whole. Hands off to `_hire_fly`, `traffic.fly` or `_pad_fly` when those are active. Otherwise pirates make attack runs (close in, fire when the nose is on you with lead, break off under 220 m, come round), invaders circle and shoot the station, traders head for gates, stations or planets (cruising fast when far), patrols circle home.",
    "why": "Breaking off keeps pirates from sticking to you; fast cruise over 6 km makes system-wide trade travel take seconds.",
    "change": "Tune distances and speed factors in place. Keep `delta` clamped (0.05): long frames would teleport ships. `cosmos.bump_npc` keeps them out of solid things; call it for new movement too."
   },

@@ -2368,6 +2368,38 @@ func test_jump_and_jet_pack() -> void:
 
 ## The stations' law (fines, murder: their guns on you) and war at them (an
 ## invasion fleet's ships besieging a station, its guns answering, the hail).
+## Every ship's hull mends slowly by itself (CosmosShip.HULL_REGEN a second at the least): yours, in flight and
+## landed, and the others'; never past its top, never back from destroyed.
+func test_hulls_mend_slowly() -> void:
+	var c := await _cosmos()
+	c._pirate_cd = 9999.0
+	var s: CosmosShip = c.ship
+	s.apply_upgrades()
+	s.hull = s.max_hull - 20.0
+	var h0: float = s.hull
+	var t0 := Time.get_ticks_msec()
+	await _frames(30)
+	var secs := (Time.get_ticks_msec() - t0) / 1000.0
+	check(s.hull > h0 and s.hull <= h0 + CosmosShip.HULL_REGEN * minf(secs, 1.0) * 30.0 + 0.01, "your hull mends (%.2f -> %.2f in %.2f s)" % [h0, s.hull, secs])
+	s.hull = s.max_hull - 0.01
+	await _frames(10)
+	check_eq(s.hull, s.max_hull, "never past its top")
+	var t := CosmosNpcShip.new()
+	t.setup("trader", c, 5, "minoans")
+	c.world.add_child(t)
+	t.global_position = s.global_position + Vector3(0, 0, 3000.0)
+	t.hull = t.max_hull * 0.5
+	var n0: float = t.hull
+	await _frames(30)
+	check(t.hull > n0, "another ship's hull mends too (%.2f -> %.2f)" % [n0, t.hull])
+	t.hull = 0.0
+	await _frames(5)
+	check_eq(t.hull, 0.0, "a destroyed ship doesn't mend")
+	t.queue_free()
+	c.queue_free()
+	await _frames(2)
+
+
 func test_station_law_and_siege() -> void:
 	var c := await _cosmos()
 	c.dry_run = true

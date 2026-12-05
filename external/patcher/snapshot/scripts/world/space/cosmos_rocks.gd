@@ -138,7 +138,40 @@ func setup(seed: int, noise: Texture3D, save_key := "") -> void:
 		mmi.material_override = _mat
 		add_child(mmi)
 		_mms.append(mm)
-	# Rocks mined before (the save): their size, or gone.
+	_restore_mined()
+
+
+## A ring's sector (CosmosRingFields: a ringed gas giant's ice, RingIceLook.build on a worker): its rocks, their
+## multimeshes (MultiMeshes with their buffers in) and materials (per multimesh) given. Its metas: "ring" (true),
+## "odd" ({rock: its own kind - another mineral's rock in the ice}), "mats", "reach" (m: what's near it).
+func setup_ring(d: Dictionary) -> void:
+	name = str(d.get("name", "RingIce"))
+	key = str(d.get("key", ""))
+	kind = "ice"
+	rocks = d["rocks"]
+	_inst = d["inst"]
+	_shape = d["shape"]
+	_seeds = d["seeds"]
+	var mats: Array = d["mats"]
+	_mat = mats[0]
+	set_meta("ring", true)
+	set_meta("odd", d.get("odd", {}))
+	set_meta("mats", mats)
+	set_meta("reach", float(d.get("reach", SPREAD * 2.5)))
+	for k in (d["mms"] as Array).size():
+		var mm: MultiMesh = d["mms"][k]
+		_mms.append(mm)
+		if mm.instance_count == 0:
+			continue
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = mats[mini(k, mats.size() - 1)]
+		add_child(mmi)
+	_restore_mined()
+
+
+## Rocks mined before (the save): their size, or gone.
+func _restore_mined() -> void:
 	var mined: Dictionary = CosmosGame.extra.get("mined", {}).get(key, {}) if key != "" else {}
 	for s in mined:
 		var i := int(s)
@@ -152,6 +185,8 @@ func setup(seed: int, noise: Texture3D, save_key := "") -> void:
 func _process(delta: float) -> void:
 	clock = fmod(Time.get_ticks_msec() / 1000.0, 3600.0)
 	_mat.set_shader_parameter("clock", clock)
+	for m: ShaderMaterial in get_meta("mats", []):   # (a ring's: its odd rocks' too)
+		m.set_shader_parameter("clock", clock)
 	for i in _carved:
 		_carve_step(i, delta)
 
@@ -451,7 +486,8 @@ func _carve_step(i: int, delta: float) -> void:
 			mm.set_instance_custom_data(0, Color(e[2].x, e[2].y, e[2].z, e[3]))
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = mm
-			mmi.material_override = _mat
+			var mats: Array = get_meta("mats", [])
+			mmi.material_override = mats[mini(int(e[0]), mats.size() - 1)] if not mats.is_empty() else _mat
 			add_child(mmi)
 			c["mm"] = mm
 			c["mmi"] = mmi
@@ -536,7 +572,7 @@ func state(i: int) -> Dictionary:
 		return _state[i]
 	var r0: float = _inst[i][5]
 	var total := int(r0 * ORE_PER_M)
-	var g := Mining.generate(kind, r0, total, hash(key) + i)
+	var g := Mining.generate(rock_kind(i), r0, total, hash(key) + i)
 	var st := {"comp": g["comp"], "veins": g["veins"], "ore_total": total, "ore_left": total, "scanned": false, "dmg": 0.0}
 	var saved: Dictionary = CosmosGame.extra.get("mined", {}).get(key, {}).get(str(i), {})
 	if not saved.is_empty():
@@ -547,6 +583,11 @@ func state(i: int) -> Dictionary:
 		st["ore_left"] = int(saved.get("ore", total))
 	_state[i] = st
 	return st
+
+
+## Rock `i`'s kind (its minerals' mix: Mining.COMPOSITION) - the field's, or its own (a ring's odd rocks).
+func rock_kind(i: int) -> String:
+	return str((get_meta("odd", {}) as Dictionary).get(i, kind))
 
 
 ## Rock `i` after mining: its size by the ore left, kept in the save; gone when mined out.

@@ -75,6 +75,7 @@ func _ready() -> void:
 		mi.scale = Vector3.ONE * (16.0 if orb else (11.0 if big else 5.0))
 	if mi.material_override == null:
 		mi.material_override = _mats[side]
+	mi.material_override.render_priority = 4   # (after a gas giant's air (2, GasSkyLook): seen inside it)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	look_at(global_position + velocity, Vector3.UP if absf(velocity.normalized().y) < 0.95 else Vector3.RIGHT)
