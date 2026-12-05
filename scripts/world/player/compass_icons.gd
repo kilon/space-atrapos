@@ -9,7 +9,7 @@ class_name CompassIcons
 
 const CELL := 20
 const KINDS := ["star", "planet", "moon", "gas", "station", "gate", "trader", "pirate", "monster", "lair",
-	"ship", "village", "city", "cave", "dungeon", "camp", "ore", "vein", "creature", "package", "rock"]
+	"ship", "village", "city", "cave", "dungeon", "camp", "ore", "vein", "creature", "package", "port", "rock"]
 const COLS := 7
 
 
@@ -121,5 +121,18 @@ static func paint(ci: CanvasItem, kind: String, p: Vector2) -> void:
 			ci.draw_rect(Rect2(p - Vector2(6.5, 5.5), Vector2(13, 11)), w, false, lw)
 			ci.draw_line(p + Vector2(0, -5.5), p + Vector2(0, 5.5), w, 1.0)
 			ci.draw_line(p + Vector2(-6.5, 0), p + Vector2(6.5, 0), w, 1.0)
+		"port":
+			anchor(ci, p, w, 1.0)
 		_:   # (the rock you mine, anything else)
 			ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-5, -3), p + Vector2(0, -6), p + Vector2(6, -2), p + Vector2(4, 5), p + Vector2(-4, 5)]), Color(w, 0.85))
+
+
+## A harbour's anchor (the compass's, the planet map's): its ring, shank, stock and flukes, `k` its size.
+static func anchor(ci: CanvasItem, p: Vector2, col: Color, k: float) -> void:
+	ci.draw_arc(p + Vector2(0, -6.5) * k, 1.8 * k, 0, TAU, 10, col, 1.3, true)
+	ci.draw_line(p + Vector2(0, -4.7) * k, p + Vector2(0, 7.5) * k, col, 1.6, true)
+	ci.draw_line(p + Vector2(-4, -2.5) * k, p + Vector2(4, -2.5) * k, col, 1.6, true)
+	ci.draw_arc(p + Vector2(0, 1.5) * k, 6.0 * k, PI * 0.15, PI * 0.85, 10, col, 1.6, true)
+	for sx: float in [-1.0, 1.0]:
+		var tip := p + Vector2(sx * 5.75, 3.3) * k
+		ci.draw_line(tip, tip + Vector2(sx * 0.4, -2.4) * k, col, 1.6, true)

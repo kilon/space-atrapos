@@ -643,6 +643,8 @@ func _town() -> void:
 	_morph_put(BoxMesh.new(), CosmosTown.material("minoa"), Vector3(-1.5, 0.5, 0)).set_instance_shader_parameter("lamp_lit", 1.0)   # (their blocks' morphing levels - LodMorph)
 	# Their lamps' glows on the ground by night (TownLamps: added on, unshaded).
 	_put(QuadMesh.new(), TownLamps.pool_material(), Vector3(1.5, 0, 0)).set_instance_shader_parameter("lamp_lit", 1.0)
+	# The sea ships' wakes (CosmosSea: their hulls and harbours are on the empires' and towns' shaders).
+	_put(QuadMesh.new(), CosmosSea.wake_material(), Vector3(0, -1.0, 0)).set_instance_shader_parameter("speed_k", 1.0)
 
 
 func _builds() -> void:

@@ -198,7 +198,11 @@ func setup(record: Dictionary, noise: Texture3D) -> void:
 	towns = _sites_ahead[sk] if _sites_ahead.has(sk) else CosmosTown.sites(shape, rec, emp)   # (worked out ahead: sites_ahead)
 	_sites_ahead.erase(sk)
 	_morning_start()
-	shape.set_flats(CosmosTown.flats_of(towns, radius))
+	var ports: Variant = _sites_ahead.get(sk + "|sea")   # (its harbours: SeaPorts - their yards levelled with the towns' ground)
+	_sites_ahead.erase(sk + "|sea")
+	if ports != null:
+		SeaPorts.store(rec, towns, ports)
+	shape.set_flats(CosmosTown.flats_of(towns, radius))   # (its harbours' yards levelled once its rivers are made round the towns alone: _sea_dry)
 	# (a sea world's lakes and rivers: PlanetWater, made on a worker - its towns known: kept off them - the
 	# ground built once they're in, then its caves: _water_in)
 	water_ready = not (shape.kind == "rocky" and shape.sea == 1)
@@ -207,6 +211,7 @@ func setup(record: Dictionary, noise: Texture3D) -> void:
 		if _water_cache.has(wk):
 			shape.water = _water_cache[wk]
 			water_ready = true
+			_sea_dry()
 		else:
 			var sh := shape
 			var out := {}
@@ -272,7 +277,8 @@ static func sites_ahead(recs: Array) -> Array:
 	var out := {}
 	var id := Jobs.add(func():
 		for t: Array in todo:
-			out[t[3]] = CosmosTown.sites(t[0], t[1], t[2]), true, "town sites")
+			out[t[3]] = CosmosTown.sites(t[0], t[1], t[2])
+			out[t[3] + "|sea"] = SeaPorts.sites(t[0], out[t[3]]), true, "town sites")
 	return [id, out]
 
 
@@ -410,6 +416,16 @@ func _water_key() -> String:
 	return "%s:%d:%d" % [str(rec.get("id", name)), int(rec.get("seed", 0)), towns.size()]
 
 
+## Its harbours (SeaPorts) once its lakes and rivers are known: those whose yards no river or lake runs
+## through (SeaPorts.dry), their yards levelled - before its ground is built.
+func _sea_dry() -> void:
+	if shape.sea != 1 or shape.kind != "rocky":
+		return
+	var kept := SeaPorts.dry(shape, SeaPorts.of(shape, rec, towns))
+	SeaPorts.store(rec, towns, kept)
+	shape.set_flats(CosmosTown.flats_of(towns, radius) + SeaPorts.flats_of(kept, radius))
+
+
 ## (Main) Its lakes and rivers in: the ground built from now on with them, its caves made.
 func _water_in() -> void:
 	if water_ready or _water_task == -1 or not WorkerThreadPool.is_task_completed(_water_task):
@@ -423,6 +439,7 @@ func _water_in() -> void:
 		if _water_cache.size() >= 8:
 			_water_cache.erase(_water_cache.keys()[0])
 		_water_cache[_water_key()] = w
+	_sea_dry()
 	water_ready = true
 	for p: Patch in _roots:
 		if p.task == -1 and not p.ready:

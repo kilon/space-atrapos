@@ -1632,6 +1632,11 @@ func compass_marks() -> Array:
 					col = WARN
 			out.append([brg, kind, col, false, at.distance_to(p)])
 			names.append(name)
+	for m: Array in CosmosSea.marks(cosmos):   # (the harbours near you: their anchors)
+		var brg := bearing(fr, (m[0] as Vector3) - at)
+		if brg >= 0.0 and out.size() < COMPASS_MARKS:
+			out.append([brg, "port", ACCENT, false, at.distance_to(m[0])])
+			names.append(str(m[1]))
 	var dest: Variant = package_dest()
 	if dest != null and out.size() < COMPASS_MARKS:
 		var brg := bearing(fr, (dest as Vector3) - at)

@@ -489,6 +489,14 @@ func gather() -> Dictionary:
 		var city := str(s["kind"]) == "city"
 		out["town:%d" % i] = {"kind": "town", "name": ("Palace of %s" if city else "%s") % str(s["name"]), "town": str(s["name"]), "dir": d,
 			"pos": on_globe(sh, d, 0.15), "ground": on_globe(sh, d), "r": 14.0, "site": s, "city": city, "visited": visited, "color": TOWN_COL}
+	if sh.sea == 1 and not towns.is_empty():   # (its harbours: SeaPorts - seen as its towns are)
+		var ports: Variant = SeaPorts.cached(_t["rec"], towns)
+		for i in (ports as Array).size() if ports != null else 0:
+			var p: Dictionary = ports[i]
+			var d: Vector3 = p["dir"]
+			if fog.explored(d) or Galaxy.town_visited(pid, str(towns[int(p["town"])]["name"])):
+				out["port:%d" % i] = {"kind": "port", "name": str(p["name"]), "dir": d, "pos": on_globe(sh, d, 0.15), "r": 10.0,
+					"color": TOWN_COL, "site": p}
 	var c := cosmos()
 	var node: Node = _t["node"]
 	if c and node and not gas:
@@ -563,6 +571,8 @@ func _kind_name(o: Dictionary) -> String:
 			return "Dungeon"
 		"camp":
 			return "Pirate camp"
+		"port":
+			return "Harbour" if str(o["site"].get("kind", "")) == "harbour" else "Jetty"
 	return ""
 
 
@@ -614,6 +624,9 @@ func describe(o: Dictionary) -> String:
 			lines.append("A dungeon: a stone gateway down.")
 		"camp":
 			lines.append("Sea Peoples' raiders camp here.")
+		"port":
+			lines.append(("A harbour: two piers, ships for the other harbours across the sea - passage from its harbourmaster." if str(o["site"].get("kind", "")) == "harbour"
+				else "A jetty: a pier, a ship or fishing boats - passage from its harbourmaster."))
 		"ship":
 			lines.append("Altitude %d m" % roundi(maxf(float(o.get("alt", 0.0)), 0.0)))
 		"you":
@@ -1450,6 +1463,8 @@ class GlobeView extends Map3DView:
 				"cave", "dungeon":
 					draw_arc(sp, 6.0, PI, TAU, 10, col, 2.0)
 					draw_line(sp + Vector2(-6, 0), sp + Vector2(6, 0), col, 2.0)
+				"port":
+					CompassIcons.anchor(self, sp, col, 1.0)
 				"camp":
 					draw_line(sp + Vector2(-5, -5), sp + Vector2(5, 5), col, 2.0)
 					draw_line(sp + Vector2(-5, 5), sp + Vector2(5, -5), col, 2.0)
@@ -1487,7 +1502,7 @@ class GlobeView extends Map3DView:
 	func _rank(k: String) -> int:
 		if k == selected_key:
 			return 9
-		return {"you": 5, "ship": 4, "town": 3, "dungeon": 2, "cave": 2, "camp": 1}.get(all[k]["kind"], 0)
+		return {"you": 5, "ship": 4, "town": 3, "port": 2, "dungeon": 2, "cave": 2, "camp": 1}.get(all[k]["kind"], 0)
 
 	func _brackets(p: Vector2, r: float, col: Color) -> void:
 		for sx in [-1.0, 1.0]:

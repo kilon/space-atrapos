@@ -228,6 +228,7 @@ func floor_at(local: Vector3) -> float:
 		h = maxf(h, _rock_top(local))                   # (a boulder climbed)
 		h = maxf(h, cosmos.hull_floor(planet, local))   # (a landed ship's back, a wing - jetted up onto)
 	h = maxf(h, CosmosRoads.deck_floor(planet, local))   # (a bridge's deck, over the water)
+	h = maxf(h, CosmosSea.floor_at(planet, local))       # (a harbour's quays and piers)
 	if planet.shape.sea == 1:   # (the sea, a lake, a river: its surface - the highest over the ground here)
 		var lu := local.normalized()
 		var wl := planet.shape.water_level(lu)
@@ -298,7 +299,7 @@ func _splash(at: Vector3, u: Vector3, k: float) -> void:
 ## the heightfield either side - where it's dug, flat (its own walls: walker_bumps).
 func _rise(u: Vector3, right: Vector3) -> Vector3:
 	var lp := planet.to_local(global_position)
-	if planet.shape.carved_near(lp) or (cosmos and cosmos.town_at(planet, global_position)) or CosmosRoads.deck_floor(planet, lp) > -INF:   # (on a bridge: its deck's level, not the bed under it)
+	if planet.shape.carved_near(lp) or (cosmos and cosmos.town_at(planet, global_position)) or CosmosRoads.deck_floor(planet, lp) > -INF or CosmosSea.floor_at(planet, lp) > -INF:   # (on a bridge, a quay: its level, not the ground under it)
 		return Vector3.ZERO
 	var fwd := u.cross(right)
 	var s := 0.8

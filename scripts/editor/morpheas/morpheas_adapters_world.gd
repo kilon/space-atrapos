@@ -61,6 +61,12 @@ static func list() -> Array:
 		{"id": "town_lamps", "label": "Town lamps", "category": "Towns", "source": "res://scripts/world/life/town_lamps.gd",
 			"about": "A town's street lamps (TownLamps.place) - each empire's lamp posts, lit by night.",
 			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != ""), "params": [["kind", "city", ["city", "village"]]], "build": _lamps},
+		{"id": "harbour", "label": "Harbours", "category": "Towns", "source": "res://scripts/world/looks/harbour_look.gd",
+			"about": "A coastal town's harbour (HarbourLook): the quay, the piers out to deep water, bollards, steps, warehouses, the harbourmaster's office, cargo stacks, the lighthouse, the cranes - or a village's jetty.",
+			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != ""), "params": [["kind", "harbour", ["harbour", "jetty"]], ["run", 20.0, 0.0, 84.0]], "build": _harbour},
+		{"id": "sea_ships", "label": "Sea ships", "category": "Ships", "source": "res://scripts/world/looks/sea_ship_look.gd",
+			"about": "The sea worlds' ships (SeaShipLook): a merchantman, a ferry (a galley with its oars) and a fishing boat - lofted hulls, decks, the sail with the empire's emblem, lanterns.",
+			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != "" and EmpireKit.LOOKS.has(str(k))), "params": [["kind", "merchant", ["merchant", "ferry", "fisher"]], ["sail", "set", ["set", "furled"]]], "build": _sea_ship},
 		# --- Building ---
 		{"id": "build_kit", "label": "Building pieces", "category": "Building", "source": "res://scripts/world/build/build_kit.gd",
 			"about": "The building kit's pieces (BuildKit.emit) - foundations, floors, walls, doors, windows, roofs, stairs - in a style and a tier; or all of them.",
@@ -1126,6 +1132,42 @@ static func _lamps(s: GDScript, c: Dictionary) -> Dictionary:
 		sf.append(e)
 	var half: float = CosmosTown.layout(kind)["half"]
 	return {"surfaces": sf, "joints": b.joints, "size": half, "note": "lit (as by night) - %d lamps" % sf.filter(func(e): return not str(e.get("part", "")).begins_with("flames")).size()}
+
+
+static func _harbour(s: GDScript, c: Dictionary) -> Dictionary:
+	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
+	var kind := str(c["params"].get("kind", "harbour"))
+	var p := {"dir": Vector3.UP, "x": Vector3.RIGHT, "z": Vector3.BACK, "kind": kind, "run": float(c["params"].get("run", 20.0)), "empire": emp}
+	var d: Dictionary = s.call("build", int(c["seed"]), {"port": p, "radius": 1.0e6, "empire": emp})
+	var mat := func(): return CosmosTown.material(emp)
+	var sf: Array = [{"arrays": d["arrays"], "material": mat, "instance": {"lamp_lit": 1.0}, "name": "Harbour"}]
+	var crane: Array = s.call("crane", emp)
+	var i := 0
+	for cr: Array in d["cranes"]:
+		sf.append({"arrays": crane, "material": mat, "name": "Crane %d" % (i + 1), "xform": Transform3D(Basis(Vector3.UP, PI * 0.5 * float(cr[1])), cr[0])})
+		i += 1
+	var head: float = SeaPorts.plan(p)["head"]
+	return {"surfaces": sf, "size": head * 0.8, "note": "%s: %d triangles, %d cranes (lit, as by night)" % [kind, int(d["tris"]), i]}
+
+
+static func _sea_ship(s: GDScript, c: Dictionary) -> Dictionary:
+	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
+	var kind := str(c["params"].get("kind", "merchant"))
+	var d: Dictionary = s.call("build", int(c["seed"]), {"kind": kind, "empire": emp})
+	var sf: Array = []
+	var tris := 0
+	var parts := [["hull", "Hull"], ["sail" if str(c["params"].get("sail", "set")) == "set" else "furled", "Sail"], ["lamps", "Lanterns"]]
+	for k in (d["oars"] as Array).size():
+		parts.append([k, "Oars " + ["port", "starboard"][k]])
+	for pr: Array in parts:
+		var arr: Array = d["oars"][pr[0]] if pr[0] is int else d[pr[0]]
+		if arr[Mesh.ARRAY_VERTEX] == null or (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+			continue
+		var e := {"arrays": arr, "material": "hull:" + emp, "name": pr[1]}
+		sf.append(e)
+		tris += (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if arr[Mesh.ARRAY_INDEX] != null else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	var deck: Dictionary = d["deck"]
+	return {"surfaces": sf, "size": float(deck["len"]) * 0.7, "note": "%s: %.0f m, %d triangles (waterline at 0)" % [kind, float(deck["len"]), tris]}
 
 
 # --- Building ---------------------------------------------------------------------------

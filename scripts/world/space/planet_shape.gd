@@ -127,9 +127,10 @@ var _fin := PackedFloat32Array()    # cos of its level part's angle
 var _fout := PackedFloat32Array()   # cos of where it's blended back
 var _fh := PackedFloat32Array()     # radius + its height
 var _fclear := PackedFloat32Array() # cos of where nothing grows
+var _fround := PackedByteArray()    # 1: level round the world, at one height over its sea (a harbour's - SeaPorts); 0: a plane (a town's)
 
 
-## [unit dir, cos in, cos out, height, cos clear] per town.
+## [unit dir, cos in, cos out, height, cos clear] per town (a sixth, true: level round the world - a harbour's quay).
 func set_flats(list: Array) -> void:
 	flats = list
 	_fdir.clear()
@@ -137,12 +138,14 @@ func set_flats(list: Array) -> void:
 	_fout.clear()
 	_fh.clear()
 	_fclear.clear()
+	_fround.clear()
 	for f in list:
 		_fdir.append(f[0])
 		_fin.append(float(f[1]))
 		_fout.append(float(f[2]))
 		_fh.append(radius + float(f[3]))
 		_fclear.append(float(f[4]))
+		_fround.append(1 if (f as Array).size() > 5 and f[5] else 0)
 
 
 var _cont := FastNoiseLite.new()
@@ -676,8 +679,8 @@ func height(d: Vector3) -> float:
 		h = wt.carve(d, h)
 	for i in _fdir.size():
 		var c := d.dot(_fdir[i])
-		if c > _fout[i]:   # (the town's plane, through its middle, flat - not round)
-			h = lerpf(h, _fh[i] / c - radius, smoothstep(_fout[i], _fin[i], c))
+		if c > _fout[i]:   # (the town's plane, through its middle, flat - not round; a harbour's: round, level with its sea)
+			h = lerpf(h, (_fh[i] if _fround[i] == 1 else _fh[i] / c) - radius, smoothstep(_fout[i], _fin[i], c))
 	return h
 
 
