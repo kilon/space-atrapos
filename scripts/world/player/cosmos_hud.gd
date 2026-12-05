@@ -804,6 +804,9 @@ func _draw_weather(vs: Vector2) -> void:
 	var txt_y := at.y + s * 0.5 + 7.0
 	var label: String = {"clear": "Clear", "cloudy": "Cloudy", "rain": "Rain", "storm": "Storm", "snow": "Snow",
 		"blizzard": "Blizzard", "ash": "Ash fall", "ash storm": "Ash storm"}.get(st, st.capitalize())
+	if StormIcons.label(w) != "":   # (a twister, a cyclone, a solar storm: their own words)
+		label = StormIcons.label(w)
+		col = WARN if st != "cyclone eye" and st != "solar shadow" else ACCENT
 	_text(Vector2(at.x + s + 8.0, txt_y), label, 17, col)
 	# The temperature.
 	var tx := at.x + s + 8.0 + _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 14.0 * k
@@ -817,7 +820,7 @@ func _draw_weather(vs: Vector2) -> void:
 	var rad := float(w.get("rad", 0.1))
 	var rc := Color(1.0, 0.35, 0.25) if rad > 50.0 else (WARN if rad > 5.0 else ACCENT)
 	_trefoil(Vector2(rx + s * 0.5, at.y + s * 0.5), s * 0.5, rc)
-	var rs := ("%.2f µSv/h" if rad < 10.0 else "%.0f µSv/h") % rad
+	var rs := StormIcons.rad_text(rad)
 	_text(Vector2(rx + s + 8.0, txt_y), rs, 17, rc)
 	# The sun: how long to its rising and to its setting here (the line under it).
 	if pl:
@@ -932,6 +935,8 @@ func _cloud_shape(c: Vector2, s: float, col: Color) -> void:
 
 
 func _weather_icon(c: Vector2, s: float, st: String, day: bool) -> void:
+	if StormIcons.draw(self, c, s, st):   # (a twister, a cyclone, a solar storm)
+		return
 	var sunc := Color(1.0, 0.82, 0.35)
 	if st == "clear":
 		if day:

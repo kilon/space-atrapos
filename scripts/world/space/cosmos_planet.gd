@@ -1573,6 +1573,7 @@ func weather_tick(t: float, eye_local: Vector3) -> void:
 	if weather == null or weather.cells.is_empty():
 		return
 	var sc: Array = weather.shader_cells(t, sun_local)   # (its cells in its own frame)
+	storms_tick(t, eye_local)
 	for m: ShaderMaterial in _cloud_mats:
 		m.set_shader_parameter("cell_a", sc[0])
 		m.set_shader_parameter("cell_b", sc[1])
@@ -1585,6 +1586,20 @@ func weather_tick(t: float, eye_local: Vector3) -> void:
 		var hi := (get_node_or_null(str(CLOUD_LAYERS[i][0])) as Node3D)
 		var under := hi != null and r < hi.scale.x
 		(_cloud_mats[i] as ShaderMaterial).render_priority = 1 + (n - 1 - i if under else i)
+
+
+## Its great storms to its clouds (the galaxy's clock `t`): the cyclone's spiral turning, the dark cloud over each
+## twister - with the cells, and every frame for the world you're at (CosmosStorms: they move).
+func storms_tick(t: float, eye_local: Vector3) -> void:
+	if weather == null or not weather.air or _cloud_mats.is_empty():
+		return
+	var cy: Array = weather.cyclone_uniforms(t)
+	var tw := weather.twister_uniforms(t, eye_local.normalized())
+	for m: ShaderMaterial in _cloud_mats:
+		m.set_shader_parameter("cyc_a", cy[0])
+		m.set_shader_parameter("cyc_b", cy[1])
+		m.set_shader_parameter("twist", tw)
+		m.set_shader_parameter("twist_r", 260.0 / radius)
 
 
 func _add_atmosphere(col: Color, k: float) -> void:

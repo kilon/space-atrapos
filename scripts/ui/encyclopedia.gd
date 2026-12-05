@@ -117,7 +117,19 @@ static func categories(tree: SceneTree) -> Array:
 		var key := ("planet:" + str(c[3])) if c.size() > 3 else "nebula"
 		_add(space, _gated(tree, key, {"title": c[0], "kind": "planet", "color": c[1], "text": c[2], "planet": c[3] if c.size() > 3 else ""}))
 	cats.append({"title": "Celestial Bodies", "hint": HINTS["planet"], "entries": space})
+	var storms := []
+	for w in WEATHER:
+		_add(storms, _gated(tree, "weather:" + str(w[0]), {"title": w[1], "kind": "weather", "state": w[2], "text": w[3]}))
+	cats.append({"title": "Great Storms", "hint": "None met yet: they come to the worlds now and then - a twister under a storm, a cyclone over a sea, a solar storm on a world without air.", "entries": storms})
 	return cats
+
+
+## The great storms (Discovery "weather:<id>" - CosmosStorms marks them): [id, title, icon (StormIcons' state), text].
+const WEATHER := [
+	["twister", "Twisters", "twister", "A funnel of wind reaching down from the base of a storm cloud to the ground, turning fast, carrying dust and debris round its foot. Born under the strongest storm cells, each lives a few minutes, wandering along its path, then ropes out and dies. On a sea world over water it's a waterspout; on the volcanic worlds a fire whirl, on the ice worlds a snow devil, on the dry worlds a dust devil.\n\n[b]Danger[/b]: near it the wind pulls you in and round; inside it lifts you, spins you, hurts you and throws you out. Ships flying low are dragged and battered too. Its rain-free base and its roar give it away - keep clear."],
+	["cyclone", "Cyclones", "cyclone", "A great storm a third of a world across: rain bands spiralling in to a wall of cloud round a calm, clear eye, plain to see from orbit. It forms in the low latitudes, drifts west and towards the pole as it turns, deepens and dies over an hour or so.\n\n[b]On the ground[/b]: the wind rises towards the eyewall (up to about 140 km/h), the rain driven flat and torrential, lightning in the bands; then the eerie calm of the eye - and the far wall after it. The wind pushes you on foot and buffets a ship flying low."],
+	["solar", "Solar storms", "solar storm", "Now and then a star flares and a storm of charged particles sweeps its system: a warning first (the flare seen, about a minute before it arrives), the storm for a couple of minutes, then its fading. Air stops it; on a world without air it reaches the ground on the sunlit side - the horizon glows, the stream of particles streaks past, the radioactivity climbs hundreds of times.\n\n[b]Danger[/b]: in the open it burns you over time, your shield first. Shelter aboard your ship, indoors, in a cave or under the ground, or go round to the night side. Radiation shielding (a Lead Lining) burns you less. Flying in it, or in open space near the star, your ship's shields take it, slowly."],
+]
 
 
 ## Known: the entry (with its discovery key as its id); else {} (it isn't listed).
@@ -185,6 +197,8 @@ class Preview extends Control:
 				draw_circle(c, rad * 0.3, NeonTheme.TEXT_DIM)
 				draw_arc(c, rad * 0.22, 0, TAU, 32, col, 3.0, true)
 				draw_circle(c, rad * 0.08, col)
+			"weather":
+				StormIcons.draw(self, c, size.x * 0.6, str(entry.get("state", "")))
 			"lore":
 				var gold := Color(1.0, 0.82, 0.38)
 				draw_arc(c, size.x * 0.4, 0, TAU, 64, Color(gold, 0.35), 2.0, true)
