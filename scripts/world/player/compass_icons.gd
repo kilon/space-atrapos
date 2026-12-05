@@ -10,7 +10,7 @@ class_name CompassIcons
 
 const CELL := 20
 const KINDS := ["star", "planet", "moon", "gas", "station", "gate", "trader", "pirate", "monster", "lair",
-	"ship", "village", "city", "cave", "dungeon", "camp", "ore", "vein", "creature", "package", "rock"]
+	"ship", "village", "city", "cave", "dungeon", "camp", "ore", "vein", "creature", "package", "port", "rock"]
 const COLS := 7
 const PX := 2   # pixels painted per point (a 4K screen's two)
 

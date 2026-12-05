@@ -534,6 +534,11 @@ func terminal_here() -> Array:
 			if Vector2(l.x - inn.seat_pos.x, l.z - inn.seat_pos.z).length() < 1.4:
 				return ["Sit in the passenger seat", "npc_sit"]
 		return []
+	var sp: Array = CosmosSea.of(self).prompt() if CosmosSea.of(self) else []   # (the harbourmaster, a ship's benches)
+	if not sp.is_empty():
+		return sp
+	if walker.deck is SeaShip:
+		return []
 	if not cave_chest_here().is_empty():
 		return ["Open the chest", "cave_chest"]
 	var lp := CosmosLoot.prompt(self)   # (the loot of the dead in reach)
@@ -597,6 +602,8 @@ func use_terminal(t: Array) -> void:
 	elif id == "npc_stand" and walker:
 		walker.stand_up()
 		passenger_view(false)
+	elif id.begins_with("sea:") and CosmosSea.of(self):
+		CosmosSea.of(self).use(id)
 	elif id.begins_with("talk:person:"):
 		talk_person(id.trim_prefix("talk:person:"))
 	elif id.begins_with("talk:port:"):

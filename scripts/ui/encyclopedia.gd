@@ -37,6 +37,13 @@ const STATION_LORE := {
 	"Nyx Relay": "A communications relay on the edge of charted space. Couriers come and go at all hours.",
 }
 
+## The sea worlds' harbours and ships (CosmosSea): open to read.
+const SEA := [
+	["harbours", "Harbours and jetties", "On the worlds with a sea, a coastal city builds a [b]harbour[/b] where the shore allows it: a stone quay along the water, two piers running out to deep water with their berths, bollards and steps down to the sea, cranes, warehouses, stacked amphorae and crates, benches for those waiting, a harbourmaster's office and a lighthouse whose flame is lit at night. A village by the sea has a [b]jetty[/b]: one pier, two berths. A paved way runs from the harbour gate up to the town. Harbours show on the planet map and the compass with an anchor. A world with no sea has none, and a shore of cliffs or shallows gets no harbour."],
+	["ships", "Merchantmen, ferries and fishing boats", "Ships sail between the harbours of a world on [b]sea routes[/b] that keep to deep water round the land. A route has two ships: a [b]merchantman[/b] - broad and slow, one great square sail with its empire's emblem, its hold's goods stacked on deck - and a [b]ferry[/b], a galley with a bank of oars on each side and an awning over its passengers' benches. Each harbour also has its [b]fishing boats[/b], which go out to their grounds and come home. They keep a timetable by the galaxy's clock: in port for a while, loading and boarding, then the crossing. At night their lanterns are lit."],
+	["trade", "Sea trade", "The merchantmen carry the goods of the towns, as the caravans do on the roads: in port, a ship loads what its town has plenty of and the other town lacks, and unloads it at the other end. Dockers carry the jars aboard and the cranes swing over the berths while she loads. Nothing is made or lost at sea: what leaves one town's stores arrives in the other's."],
+	["passage", "Passage", "Talk to a [b]harbourmaster[/b] to hear which ships sail from there, where to and when, and buy a [b]passage[/b] in drachmas (a ferry costs more than a merchantman; a longer crossing costs more). Walk up the gangway while she is moored - without a passage the crew turns you back. Walk her deck during the voyage, or sit on a bench to rest and let the hours pass more quickly. Walk down the gangway at the harbour you are bound for. Fall overboard and you swim: the ship won't wait. Your own ship stays where you left it."],
+]
 const CELESTIAL := [
 	["Dikte (gas giant)", Color(0.95, 0.7, 0.45), "[b]Not landable - dive into it.[/b] A banded world of hydrogen and ammonia storms, far larger than any rocky planet. It has no solid surface: under its cloud tops lies a clear layer of towering clouds over a cloud sea, where floating refinery bases hang - platform cities on gasbags and lifters, docked at like stations - and pods of glowing sky whales swim. Deeper, the pressure crushes any hull. Named after Mount Dikte, whose cave hid the infant Zeus from his father, the Titan Kronos - Saturn to the Romans; and like Saturn it wears bright rings.", "kronos"],
 	["Amnissos (ocean world)", Color(0.25, 0.55, 0.45), "[b]Landable.[/b] Shallow seas, beaches, grassland and forest. Home to the amphibious Tritonids and a Minoan palace by the sea. Named after Amnissos, the harbour town of Knossos, where the Minoan fleets put out to sea.", "thalassa"],
@@ -120,6 +127,10 @@ static func categories(tree: SceneTree) -> Array:
 			lore.append({"id": "lore:" + str(id), "title": "? ? ?", "kind": "lore", "unlocked": false,
 				"text": "[i]Locked.[/i] Continue the main quest, [b]The Thread of Ariadne[/b], to unlock this entry about ancient Greece."})
 	cats.append({"title": "Lore: Ancient Greece", "hint": "", "entries": lore})
+	var sea := []
+	for e: Array in SEA:
+		sea.append({"id": "sea:" + str(e[0]), "title": e[1], "kind": "lore", "unlocked": true, "text": e[2]})
+	cats.append({"title": "The Sea", "hint": "", "entries": sea})
 	var space := []
 	for c in CELESTIAL:
 		var key := ("planet:" + str(c[3])) if c.size() > 3 else "nebula"

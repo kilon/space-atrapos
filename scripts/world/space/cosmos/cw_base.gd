@@ -197,7 +197,8 @@ func _build() -> void:
 	sandbox = CosmosSandbox.new()
 	sandbox.set("cosmos", self)   # (set, not typed-assigned: the script reloads live - its own type is a new one then)
 	add_child(sandbox)
-	CosmosCaravans.attach(self)   # (the roads between the towns, their travellers, the loot of the dead: CosmosRoads, CosmosLoot)
+	CosmosCaravans.attach(self)
+	CosmosSea.attach(self)   # (the seas' harbours, ships and passage: CosmosSea)   # (the roads between the towns, their travellers, the loot of the dead: CosmosRoads, CosmosLoot)
 	builds = CosmosBuilds.new()   # (your buildings: raised on their world as you come to it)
 	builds.cosmos = self
 	add_child(builds)

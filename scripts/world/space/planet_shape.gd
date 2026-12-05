@@ -134,9 +134,10 @@ var _fout := PackedFloat32Array()   # cos of where it's blended back
 var _fh := PackedFloat32Array()     # radius + its height
 var _fclear := PackedFloat32Array() # cos of where nothing grows
 var _fdug: Array = []               # per town: [x axis, z axis, PackedFloat32Array of dug rects (town-local x0 z0 x1 z1), depth] or null (TownPlaces.ground: its canals)
+var _fround := PackedByteArray()    # 1: level round the world, at one height over its sea (a harbour's - SeaPorts); 0: a plane (a town's)
 
 
-## [unit dir, cos in, cos out, height, cos clear, (its canals' dug ground: TownPlaces.ground - or null)] per town.
+## [unit dir, cos in, cos out, height, cos clear, (a sixth: its canals' dug ground - TownPlaces.ground - or true: level round the world, a harbour's quay)] per town.
 func set_flats(list: Array) -> void:
 	flats = list
 	_fdir.clear()
@@ -145,6 +146,7 @@ func set_flats(list: Array) -> void:
 	_fh.clear()
 	_fclear.clear()
 	_fdug = []
+	_fround.clear()
 	for f in list:
 		_fdir.append(f[0])
 		_fin.append(float(f[1]))
@@ -153,6 +155,7 @@ func set_flats(list: Array) -> void:
 		_fclear.append(float(f[4]))
 		var g: Variant = f[5] if f.size() > 5 else null
 		_fdug.append([g["x"], g["z"], g["dug"], float(g["depth"])] if g is Dictionary else null)
+		_fround.append(1 if g is bool and g else 0)
 
 
 var _cont := FastNoiseLite.new()
@@ -679,8 +682,8 @@ func height(d: Vector3) -> float:
 		h = wt.carve(d, h)
 	for i in _fdir.size():
 		var c := d.dot(_fdir[i])
-		if c > _fout[i]:   # (the town's plane, through its middle, flat - not round)
-			h = lerpf(h, _fh[i] / c - radius, smoothstep(_fout[i], _fin[i], c))
+		if c > _fout[i]:   # (the town's plane, through its middle, flat - not round; a harbour's: round, level with its sea)
+			h = lerpf(h, (_fh[i] if _fround[i] == 1 else _fh[i] / c) - radius, smoothstep(_fout[i], _fin[i], c))
 			if c > _fin[i] and _fdug[i] != null:   # (its canals: the ground dug out under them)
 				var g: Array = _fdug[i]
 				var k := _fh[i] / c
