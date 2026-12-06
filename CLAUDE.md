@@ -80,6 +80,23 @@ goes to the lower-left by itself (their resolution setting, kept on screen) - pl
 `godot --path . -- --playtest --mute --live` (theirs). No window of mine without `--bot`: check the command before every
 windowed run, and spell the form out in every brief to an agent that may open one.
 
+## Live coding: every feature reloads into the running game - never a restart (a rule - always)
+
+Since 2026-12-06 (the user: "make a rule for living coding that everything should be able to reloading during execution
+and there will be no need to restart the game, follow this rule from now on when you implement a new feature always"):
+every change, every new feature, reaches the user's running game through LiveLink's hot reload (`python3 tools/live.py
+reload <paths>`, then `live.py log` - "restart needed" there means the rule was broken: fix the code, not the game).
+- No new member variables on scripts whose objects are alive (nodes, the Cosmos chain, NPCs, the walker...): new state in
+  `set_meta`/`get_meta` or a child node of its own (found by name, made when missing). Never remove member variables
+  mid-session either (leave an unused one till a publish).
+- No new `class_name` for new scripts: a script of its own with no class name, loaded by path (`load("res://...")`).
+- Construction-time work self-heals: what's built once (in `_ready`, a build, a world's generation) notices it's stale
+  and rebuilds itself - a plan signature in a meta (CosmosDungeon "plan"), a file's mtime watched (the walker's
+  model.json), "made if missing" (LabyrinthWalk's rope pieces); for a world's ground / caves change, rebuild it in place
+  live (e.g. sleep the dungeon, rebuild the patches near) rather than asking for a new game.
+- Then verify it in the user's game (port 6070): a screenshot (`live.py shot`) or a state read - and say what was
+  reloaded.
+
 ## Frame rate: fast enough, nothing loads in the foreground
 
 **Only on "optimise" - or a publish, which runs it first** (since 2026-12-05, the user: "do not run FPS optimisations unless i request it with command

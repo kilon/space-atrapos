@@ -196,6 +196,7 @@ static func mesh_chunk(shape: PlanetShape, o: Vector3, pk: PackedFloat64Array, v
 	return mesh_all(shape, o, pk, vox, blocky)[0]
 
 
+const CAVE_GEN := 2             # the caves' meshing: changed, the cells made by an older one are made again (live code - CosmosVoxels)
 const NO_CAVES: PackedInt32Array = [0, 0]   # (PlanetShape.carve's `cand`: none of the caves' shapes)
 const PRE := 4                  # (the caves' air looked up first every this many samples - mesh_all)
 
@@ -236,6 +237,14 @@ static func mesh_all(shape: PlanetShape, o: Vector3, pk: PackedFloat64Array, vox
 			for i in HN:
 				var q := base + t1 * (-half + i * HS) + t2 * (-half + j * HS)
 				hg[j * HN + i] = shape.height(q.normalized())
+	# (the Labyrinth's cavern: inside its dome the ground's own face is cut away - CosmosPlanet's portal - so its rock's
+	# drawn here even over the ground's face, the arch's underside and all)
+	var lab: Dictionary = shape.lab_cave if "lab_cave" in shape else {}
+	var lab_in := not lab.is_empty() and cc.distance_to(lab["c"]) < maxf(float(lab["rh"]), float(lab["rv"])) + size + 8.0
+	var lc: Vector3 = lab["c"] if lab_in else Vector3.ZERO
+	var lu: Vector3 = lab["up"] if lab_in else Vector3.UP
+	var lrh: float = float(lab["rh"]) + 4.0 if lab_in else 1.0
+	var lrv: float = float(lab["rv"]) + 4.0 if lab_in else 1.0
 	var plain := pk.is_empty()   # (no carve, no dungeon near: the caves' air alone)
 	for i in shape._dg_c.size():
 		if cc.distance_to(shape._dg_c[i]) < shape._dg_reach[i] + size:
@@ -294,7 +303,13 @@ static func mesh_all(shape: PlanetShape, o: Vector3, pk: PackedFloat64Array, vox
 				var at := (k * S + j) * S + i
 				if cf > dg:
 					dens[at] = cf
-					kind[at] = 0 if hdn > 0.0 else 2
+					var face := hdn > 0.0
+					if face and lab_in:
+						var e := p - lc
+						var v := e.dot(lu)
+						var hz := (e - lu * v).length() / lrh
+						face = hz * hz + (v / lrv) * (v / lrv) > 1.0
+					kind[at] = 0 if face else 2
 				else:
 					dens[at] = dg
 					kind[at] = 0 if hdn > 0.0 else 1

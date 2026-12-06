@@ -15,17 +15,26 @@ extends Node3D
 ## shadows). Its dead walk in it: skeleton warriors in the rooms, demons
 ## deeper in, a demon lord by the chest (CosmosNpc, roles skeleton / demon).
 ## "labyrinth" (site["dungeon"]["maze"]): the Labyrinth - one on its world (PlanetShape.labyrinth_site), in a
-## mountain behind a great cave mouth: a maze of passages (layout(seed, true): MAZE x MAZE cells, every way but one
-## a dead end), one way in and out, the Minotaur's hall at its heart - its plan the old labyrinths' stone.
+## mountain behind a great cave mouth: a maze of long, wide passages (layout(seed, true): MAZE x MAZE meeting places
+## MAZE_CELL apart, every way but one a dead end), one way in and out, the Minotaur's hall at its heart, treasure
+## rooms at its deepest dead ends (their chests: `chests`) - its plan the old labyrinths' stone. Torches all through
+## it, brighter (MAZE_LAMPS); Ariadne's thread - a golden line on its floor - follows you from its doorway, the way you
+## came (`thread`), and what you've seen of it is charted (CosmosGame.extra "labyrinth_seen": the planet map's plan).
 
 const CELL := 15.0             # m: a grid cell (a room and the way to the next)
 const H := 4.6                 # m: the ceiling's height
 const WALL := 0.6
 const LAMPS := 6               # torch lights at once (the nearest torches')
-const MAZE := 11               # the Labyrinth: cells a side ...
-const MAZE_CELL := 8.0         # ... this far apart (m) ...
-const MAZE_WAY := 4.4          # ... each a stretch of passage this wide (the ways between them 3 m)
-const MAZE_HALL := 10.5        # the hall at its heart (m across)
+const MAZE := 9                # the Labyrinth: meeting places a side ...
+const MAZE_CELL := 20.0        # ... this far apart (m): long passages between them ...
+const MAZE_WAY := 6.5          # ... each this wide ...
+const MAZE_GAP := 5.0          # ... the passages between them this wide
+const MAZE_HALL := 52.0        # the hall at its heart (m across: the 3 x 3 places there - the eight round it rock)
+const MAZE_H := 10.0           # m: its ceiling's height (the dungeons' H)
+const MAZE_ROOM := 13.0        # a treasure room (m across) ...
+const MAZE_ROOMS := 7          # ... at as many of its deepest dead ends
+const MAZE_LAMPS := 12         # its torches' lights at once
+const WALK := "res://scripts/world/life/labyrinth_walk.gd"   # (the Labyrinth's: its chests, Ariadne's thread, its chart)
 
 var style := "dungeon"
 var maze := false              # (the Labyrinth)
@@ -104,12 +113,18 @@ func poll() -> bool:
 	start = _out["start"]
 	exit_at = _out["exit"]
 	chest_at = _out["chest"]
+	set_meta("throne", _out.get("throne", {}))   # (the Labyrinth's hall: its master's throne - {at, face, seat_h}, dungeon-local)
 	lights = _out["lights"]
-	for p in lights.slice(0, LAMPS):   # (the torches' light, no shadows: moved to the ones round you)
+	if maze:   # (its treasure chests, Ariadne's thread, its chart: LabyrinthWalk - a child of its own)
+		var lw: Node = load(WALK).new()
+		lw.name = "Walk"
+		add_child(lw)
+		lw.setup(self, _out.get("chests", []))
+	for p in lights.slice(0, MAZE_LAMPS if maze else LAMPS):   # (the torches' light, no shadows: moved to the ones round you)
 		var l := OmniLight3D.new()
 		l.light_color = Color(1.0, 0.62, 0.3)
-		l.light_energy = 4.0
-		l.omni_range = 12.0
+		l.light_energy = 6.0 if maze else 4.0
+		l.omni_range = 17.0 if maze else 12.0
 		l.omni_attenuation = 1.0
 		l.shadow_enabled = false
 		l.position = p
@@ -122,7 +137,7 @@ func poll() -> bool:
 
 ## Every so often the lights go to the torches nearest the camera (paced by time).
 func _process(delta: float) -> void:
-	if not built or lights.size() <= LAMPS:
+	if not built or lights.size() <= _lamps.size():
 		return
 	_lamp_t -= delta
 	if _lamp_t > 0.0:
@@ -151,7 +166,7 @@ func floor_y(hl: Vector3) -> float:
 
 
 func ceiling_y(hl: Vector3) -> float:
-	var best := H + 3.0
+	var best := (MAZE_H if maze else H) + 3.0
 	for i in _grid.get(_cell(hl), PackedInt32Array()):
 		var b: AABB = _solids[i]
 		if hl.x > b.position.x and hl.z > b.position.z and hl.x < b.end.x and hl.z < b.end.z and b.position.y > hl.y + 1.0:
@@ -224,6 +239,40 @@ func cam_hit(o: Vector3, dir: Vector3, limit: float) -> float:
 	return best
 
 
+## The camera at global `p` kept `r` m clear of its blocks - their faces, edges and corners (the near plane's corners
+## reach past the camera's own point: no wall cut through on a slant): pushed out of each one near it; one it's got
+## into, back towards `pivot` (where it looks from - you) till it's out. Global.
+func cam_keep(p: Vector3, r: float, pivot: Vector3) -> Vector3:
+	if not built:
+		return p
+	var l := to_local(p)
+	var pv := to_local(pivot)
+	for it in 16:
+		var moved := false
+		var seen := {}
+		var c0 := _cell(l)
+		for dx in [-1, 0, 1]:
+			for dz in [-1, 0, 1]:
+				for i in _grid.get(c0 + Vector2i(dx, dz), PackedInt32Array()):
+					if seen.has(i):
+						continue
+					seen[i] = true
+					var b: AABB = _solids[i]
+					var q := l.clamp(b.position, b.end)
+					var dv := l - q
+					var dd := dv.length()
+					if dd >= r:
+						continue
+					if dd < 0.0001:   # (in it: back towards you)
+						l = l.move_toward(pv, 0.2)
+					else:
+						l = q + dv / dd * r
+					moved = true
+		if not moved:
+			break
+	return to_global(l)
+
+
 ## Indoors everywhere (the light that goes with you).
 func indoors(_p: Vector3) -> bool:
 	return true
@@ -231,7 +280,7 @@ func indoors(_p: Vector3) -> bool:
 
 ## Whether local `p` is in its rooms, its corridors or its doorway (in its ground: under its roof).
 func inside(p: Vector3) -> bool:
-	if p.y < -1.0 or p.y > H + 0.5:
+	if p.y < -1.0 or p.y > (MAZE_H if maze else H) + 0.5:
 		return false
 	for b: AABB in _boxes:
 		if b.grow(0.2).has_point(p):
@@ -303,7 +352,7 @@ static func maze_layout(seed: int) -> Dictionary:
 			var nb: Vector2i = c + d
 			if nb.x >= 0 and nb.y >= 0 and nb.x < n and nb.y < n and not depth.has(nb):
 				opts.append(nb)
-		opts = opts.filter(func(x): return x != hall)   # (the hall last: through its deepest neighbour)
+		opts = opts.filter(func(x): return absi(x.x - hall.x) > 1 or absi(x.y - hall.y) > 1)   # (the hall's block left out: the hall last)
 		if opts.is_empty():
 			stack.pop_back()
 			continue
@@ -312,20 +361,35 @@ static func maze_layout(seed: int) -> Dictionary:
 		parent[nb] = c
 		stack.append(nb)
 	var way_in := start_c
-	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:   # (the hall: one way in - from the deepest)
-		var nb: Vector2i = hall + d
+	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:   # (the hall: one way in - from the deepest place straight out from it, past its block)
+		var nb: Vector2i = hall + d * 2
 		if depth.has(nb) and int(depth[nb]) > int(depth.get(way_in, -1)):
 			way_in = nb
 	depth[hall] = int(depth[way_in]) + 1
 	parent[hall] = way_in
+	# Its treasure rooms: at its deepest dead ends (a way in, none on), none side by side, none by the hall.
+	var has_kids := {}
+	for c in parent:
+		has_kids[parent[c]] = true
+	var ends: Array = depth.keys().filter(func(c): return not has_kids.has(c) and c != start_c and c != hall)
+	ends.sort_custom(func(a, b): return int(depth[a]) > int(depth[b]))
+	var loot: Array = []
+	for c: Vector2i in ends:
+		if loot.size() >= MAZE_ROOMS:
+			break
+		if absi(c.x - hall.x) <= 2 and absi(c.y - hall.y) <= 2:
+			continue
+		if loot.any(func(o: Vector2i): return absi(o.x - c.x) <= 1 and absi(o.y - c.y) <= 1):
+			continue
+		loot.append(c)
 	var rects := {}
 	for c in depth:
-		var size := Vector2(MAZE_HALL, MAZE_HALL) if c == hall else Vector2(MAZE_WAY, MAZE_WAY)
+		var w := MAZE_HALL if c == hall else (MAZE_ROOM if c in loot else MAZE_WAY)
 		var ctr := Vector2((c.x + 0.5) * MAZE_CELL, (c.y + 0.5) * MAZE_CELL)
-		rects[c] = Rect2(ctr - size * 0.5, size)
+		rects[c] = Rect2(ctr - Vector2(w, w) * 0.5, Vector2(w, w))
 	var sr: Rect2 = rects[start_c]
 	return {"n": n, "depth": depth, "parent": parent, "start_c": start_c, "deepest": hall, "hall": hall, "rects": rects, "rng": rng,
-		"door": Vector3(sr.position.x - WALL, 0.0, sr.get_center().y), "w": MAZE_CELL * n}
+		"door": Vector3(sr.position.x - WALL, 0.0, sr.get_center().y), "w": MAZE_CELL * n, "loot": loot}
 
 
 ## Its insides as boxes (dungeon-local): each room, each corridor from room to
@@ -336,26 +400,39 @@ static func boxes_of(seed: int, labyrinth := false) -> Array:
 	var rects: Dictionary = L["rects"]
 	var out: Array = []
 	var g := 0.3
+	var hh := MAZE_H if labyrinth else H   # (the Labyrinth's ceiling higher)
 	for c in rects:
 		var r: Rect2 = rects[c]
-		out.append(AABB(Vector3(r.position.x - g, -g, r.position.y - g), Vector3(r.size.x + g * 2.0, H + g * 2.0, r.size.y + g * 2.0)))
+		out.append(AABB(Vector3(r.position.x - g, -g, r.position.y - g), Vector3(r.size.x + g * 2.0, hh + g * 2.0, r.size.y + g * 2.0)))
 	for c in L["parent"]:
 		var a: Rect2 = rects[c]
 		var b: Rect2 = rects[L["parent"][c]]
 		var lo := Vector2(minf(a.get_center().x, b.get_center().x), minf(a.get_center().y, b.get_center().y))
 		var hi := Vector2(maxf(a.get_center().x, b.get_center().x), maxf(a.get_center().y, b.get_center().y))
-		var half := 1.5 + g   # (the corridor's 3 m, into its walls)
+		var half := (MAZE_GAP if labyrinth else 3.0) * 0.5 + g   # (the corridor's 3 m - the Labyrinth's wider - into its walls)
 		if absf(a.get_center().y - b.get_center().y) < 0.01:
-			out.append(AABB(Vector3(lo.x, -g, lo.y - half), Vector3(hi.x - lo.x, H + g * 2.0, half * 2.0)))
+			out.append(AABB(Vector3(lo.x, -g, lo.y - half), Vector3(hi.x - lo.x, hh + g * 2.0, half * 2.0)))
 		else:
-			out.append(AABB(Vector3(lo.x - half, -g, lo.y), Vector3(half * 2.0, H + g * 2.0, hi.y - lo.y)))
+			out.append(AABB(Vector3(lo.x - half, -g, lo.y), Vector3(half * 2.0, hh + g * 2.0, hi.y - lo.y)))
 	var d: Vector3 = L["door"]
-	out.append(AABB(Vector3(d.x - 1.5, -g, d.z - 1.5 - g), Vector3(2.5, H + g * 2.0, 3.0 + g * 2.0)))   # (the doorway west: the passage comes in there)
+	var dw := MAZE_GAP if labyrinth else 3.0
+	out.append(AABB(Vector3(d.x - 1.5, -g, d.z - dw * 0.5 - g), Vector3(2.5, hh + g * 2.0, dw + g * 2.0)))   # (the doorway west: the passage comes in there)
 	return out
 
 
 ## (A worker) Its mesh, its torches' flames, a cave's boulders, its solids and spots: DungeonLook's (edited in Morpheas).
 static func _make(st: String, seed: int) -> Dictionary:
-	if st == "labyrinth":   # (a torch every other stretch of passage: a long, dim maze)
-		return DungeonLook.make(st, seed, {"torches_per_room": 1})
+	if st == "labyrinth":   # (its ways wide; its torches DungeonLook's maze placing - one at every meeting place, more in its rooms)
+		return DungeonLook.make(st, seed, {"doorway_width": MAZE_GAP, "corridor_width": MAZE_GAP, "ceiling": MAZE_H, "torch_height": 3.4})
 	return DungeonLook.make(st, seed)
+
+
+
+## The Labyrinth's walk (LabyrinthWalk: its chests, Ariadne's thread, its chart), or null (not the Labyrinth, not built).
+func walk() -> Node:
+	return get_node_or_null("Walk")
+
+
+## The place (its plan's cell) under dungeon-local `p` (the Labyrinth's).
+static func maze_cell(p: Vector3) -> Vector2i:
+	return Vector2i(floori(p.x / MAZE_CELL), floori(p.z / MAZE_CELL))

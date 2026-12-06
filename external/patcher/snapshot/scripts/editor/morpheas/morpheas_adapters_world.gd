@@ -415,7 +415,7 @@ static func _deposit(s: GDScript, c: Dictionary) -> Dictionary:
 
 ## A flat ground of its own for the veins (the planet's radius `radius`, no relief).
 class FlatShape extends PlanetShape:
-	func height(_d: Vector3) -> float:
+	func height(_d: Vector3, _cliff := true) -> float:
 		return 0.0
 
 	func water_level(_d: Vector3) -> float:
@@ -1127,7 +1127,7 @@ static func _sea_life(s: GDScript, c: Dictionary) -> Dictionary:
 class HillShape extends PlanetShape:
 	var hills := 6.0
 
-	func height(d: Vector3) -> float:
+	func height(d: Vector3, _cliff := true) -> float:
 		return hills * (0.5 + 0.5 * sin(d.x * radius / 90.0) * cos(d.z * radius / 140.0))
 
 	func surface(d: Vector3) -> float:

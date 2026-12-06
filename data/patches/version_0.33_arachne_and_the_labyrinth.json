@@ -1,95 +1,215 @@
 {
- "kind": "version",
- "id": "0.33",
- "title": "Arachne and the Labyrinth",
- "date": "2026-12-06",
- "summary": "Version 0.33, \"Arachne and the Labyrinth\", is where the worlds grow teeth. It opens with Arachne - a giant spider shown by lightning in a gas giant's night, her 3D web full of captured ships, who can catch yours and spit acid that halves your shields - and the Labyrinth on Amnissos, a maze of dead ends in a mountain's cave with the Minotaur at its heart (patch 0049).",
- "patches": [
-  "0049"
- ],
- "steps": [
-  {
-   "patch": "0049",
-   "title": "Patch 0049 - Arachne and the Labyrinth",
-   "text": "Two new terrors. Arachne shows in the lightning of a gas giant's dark air - a 3D spider in a web of captured ships - and sometimes catches your ship, charges and spits acid that halves your shields. On Amnissos a great mountain cave hides the Labyrinth, a maze of dead ends full of deadly dead, with the Minotaur at its heart: beat him nearly to death and he yields and pays. Gas giants also show the HUD's weather and sun, and pirates keep out of their night air.",
-   "diagram": [
-    {
-     "t": "text",
-     "at": [
-      500,
-      50
-     ],
-     "text": "PATCH 0049 - ARACHNE AND THE LABYRINTH",
-     "size": 22,
-     "color": "gold",
-     "align": "center",
-     "delay": 0.0
-    },
-    {
-     "t": "box",
-     "rect": [
-      60,
-      150,
-      400,
-      100
-     ],
-     "stroke": "purple",
-     "label": "Arachne in the lightning",
-     "size": 18,
-     "delay": 0.2
-    },
-    {
-     "t": "box",
-     "rect": [
-      540,
-      150,
-      400,
-      100
-     ],
-     "stroke": "gold",
-     "label": "the Labyrinth on Amnissos",
-     "size": 18,
-     "delay": 0.4
-    },
-    {
-     "t": "box",
-     "rect": [
-      60,
-      300,
-      400,
-      100
-     ],
-     "stroke": "green",
-     "label": "caught: acid, shields 50%",
-     "size": 18,
-     "delay": 0.6
-    },
-    {
-     "t": "box",
-     "rect": [
-      540,
-      300,
-      400,
-      100
-     ],
-     "stroke": "cyan",
-     "label": "the Minotaur yields, pays",
-     "size": 18,
-     "delay": 0.8
-    },
-    {
-     "t": "badge",
-     "at": [
-      500,
-      470
-     ],
-     "text": "gas giants: HUD weather, no pirates at night",
-     "color": "gold",
-     "size": 18,
-     "delay": 1.0
-    }
-   ]
-  }
- ],
- "open": true
+	"kind": "version",
+	"id": "0.33",
+	"title": "Arachne and the Labyrinth",
+	"date": "2026-12-06",
+	"summary": "Version 0.33, \"Arachne and the Labyrinth\", is where the worlds grow teeth. It opens with Arachne - a giant spider shown by lightning in a gas giant's night, her 3D web full of captured ships, who can catch yours and spit acid that halves your shields - and the Labyrinth on Amnissos, a maze of dead ends in a mountain's cave with the Minotaur at its heart (patch 0049). Then the Labyrinth's mountain and its Minotaur (patch 0050).",
+	"patches": [
+		"0049",
+		"0050"
+	],
+	"steps": [
+		{
+			"patch": "0049",
+			"title": "Patch 0049 - Arachne and the Labyrinth",
+			"text": "Two new terrors. Arachne shows in the lightning of a gas giant's dark air - a 3D spider in a web of captured ships - and sometimes catches your ship, charges and spits acid that halves your shields. On Amnissos a great mountain cave hides the Labyrinth, a maze of dead ends full of deadly dead, with the Minotaur at its heart: beat him nearly to death and he yields and pays. Gas giants also show the HUD's weather and sun, and pirates keep out of their night air.",
+			"diagram": [
+				{
+					"t": "text",
+					"at": [
+						500,
+						50
+					],
+					"text": "PATCH 0049 - ARACHNE AND THE LABYRINTH",
+					"size": 22,
+					"color": "gold",
+					"align": "center",
+					"delay": 0.0
+				},
+				{
+					"t": "box",
+					"rect": [
+						60,
+						150,
+						400,
+						100
+					],
+					"stroke": "purple",
+					"label": "Arachne in the lightning",
+					"size": 18,
+					"delay": 0.2
+				},
+				{
+					"t": "box",
+					"rect": [
+						540,
+						150,
+						400,
+						100
+					],
+					"stroke": "gold",
+					"label": "the Labyrinth on Amnissos",
+					"size": 18,
+					"delay": 0.4
+				},
+				{
+					"t": "box",
+					"rect": [
+						60,
+						300,
+						400,
+						100
+					],
+					"stroke": "green",
+					"label": "caught: acid, shields 50%",
+					"size": 18,
+					"delay": 0.6
+				},
+				{
+					"t": "box",
+					"rect": [
+						540,
+						300,
+						400,
+						100
+					],
+					"stroke": "cyan",
+					"label": "the Minotaur yields, pays",
+					"size": 18,
+					"delay": 0.8
+				},
+				{
+					"t": "badge",
+					"at": [
+						500,
+						470
+					],
+					"text": "gas giants: HUD weather, no pirates at night",
+					"color": "gold",
+					"size": 18,
+					"delay": 1.0
+				}
+			]
+		},
+		{
+			"patch": "0050",
+			"title": "Patch 0050 - The Labyrinth's mountain and its Minotaur",
+			"text": "The Labyrinth opens at its mountain's foot through an arch in a cliff, into a great cavern of giant dripstone and glow-worms. Behind it lies a lit maze with treasure rooms, a chart that fills in as you walk and Ariadne's golden rope. The armoured Minotaur rises from his throne to fight.",
+			"diagram": [
+				{
+					"t": "text",
+					"at": [
+						500,
+						40
+					],
+					"text": "PATCH 0050: THE LABYRINTH'S MOUNTAIN",
+					"size": 22,
+					"color": "gold",
+					"align": "center",
+					"delay": 0.0
+				},
+				{
+					"t": "box",
+					"rect": [
+						40,
+						180,
+						280,
+						90
+					],
+					"stroke": "gold",
+					"label": "cliff and cavern",
+					"size": 18,
+					"delay": 0.0
+				},
+				{
+					"t": "arrow",
+					"from": [
+						324,
+						225
+					],
+					"to": [
+						356,
+						225
+					],
+					"color": "cyan",
+					"delay": 0.1
+				},
+				{
+					"t": "box",
+					"rect": [
+						360,
+						180,
+						280,
+						90
+					],
+					"stroke": "purple",
+					"label": "the lit maze",
+					"size": 18,
+					"delay": 0.2
+				},
+				{
+					"t": "arrow",
+					"from": [
+						644,
+						225
+					],
+					"to": [
+						676,
+						225
+					],
+					"color": "cyan",
+					"delay": 0.3
+				},
+				{
+					"t": "box",
+					"rect": [
+						680,
+						180,
+						280,
+						90
+					],
+					"stroke": "cyan",
+					"label": "the Minotaur",
+					"size": 18,
+					"delay": 0.4
+				},
+				{
+					"t": "text",
+					"at": [
+						500,
+						340
+					],
+					"text": "glow-worms ~520; stalactites to the floor",
+					"size": 18,
+					"color": "cyan",
+					"align": "center",
+					"delay": 0.7
+				},
+				{
+					"t": "text",
+					"at": [
+						500,
+						380
+					],
+					"text": "throne, labrys blows, the leap and slam",
+					"size": 18,
+					"color": "cyan",
+					"align": "center",
+					"delay": 0.8
+				},
+				{
+					"t": "badge",
+					"at": [
+						500,
+						460
+					],
+					"text": "all of it reloads live",
+					"color": "gold",
+					"size": 18,
+					"delay": 0.9
+				}
+			]
+		}
+	],
+	"open": true
 }

@@ -188,11 +188,11 @@
    "change": "Ranges are 400/600, counts 9/5. Field roles come from CosmosSandbox.ROLES and `spots`."
   },
   "func _indoor_light": {
-   "hash": "48f7e68d84a9",
-   "role": "A warm lamp over you when you're indoors on foot (dungeons, town buildings, your builds).",
-   "how": "Works out if you're inside, makes one shadowless OmniLight the first time, and moves it with you.",
-   "why": "Interiors are dark under the sun's shadow; one light that follows you is cheaper than lighting every room.",
-   "change": "Colour, energy and range are set where it's made. Called each frame from cw_frame.gd."
+   "hash": "aaad196e6b12",
+   "role": "A warm lamp over you when you're indoors on foot (dungeons, town buildings, your builds); brighter and further in the Labyrinth.",
+   "how": "Works out if you're inside, makes one shadowless OmniLight the first time, shows it while inside and keeps it 2.3 m over you; in a maze dungeon its energy and range go up (2.6, 16 m) from the usual 1.6, 11 m.",
+   "why": "Interiors are dark under the sun's shadow; one light that follows you is cheaper than lighting every room. The Labyrinth's passages are long and its ceiling high, so the usual lamp wouldn't reach.",
+   "change": "Colour is set where it's made; energy and range per place in the `maze` lines. Called each frame from cw_frame.gd."
   },
   "func town_floor": {
    "hash": "1a72cf9353cb",

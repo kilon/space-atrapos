@@ -45,7 +45,7 @@ var _mid := PackedVector3Array()    # (round it, all of it - with the noise's re
 var _reach := PackedFloat32Array()
 var _sys := PackedInt32Array()      # (its system)
 # What stands in the air: pillars (0) and mounds (1).
-var _st := PackedByteArray()
+var _st := PackedByteArray()      # (2: a stalagmite - a cone up from the floor; 3: a stalactite - down from the roof)
 var _sa := PackedVector3Array()     # its foot's middle
 var _su := PackedVector3Array()
 var _sp := PackedVector3Array()     # a pillar's (radius, height, -); a mound's (its flat top's radius, its height, its slope's run)
@@ -82,6 +82,18 @@ static func grow(shape: Variant, sites: Array, seed: int, type: String) -> Plane
 	var land := 0
 	for i in sites.size():
 		var s: Dictionary = sites[i]
+		if s.get("labyrinth", false):   # (the Labyrinth's great cavern: limestone, grown its own way)
+			s["kind"] = "karst"
+			s["system"] = i
+			s["far"] = 330.0   # (its walls drawn from far off: its mouth seen across the valley - CosmosVoxels)
+			var gl := Grower.new()
+			gl.pc = pc
+			gl.sh = shape
+			gl.R = pc.radius
+			gl.si = i
+			gl.grow_cavern(s)
+			pc.systems.append(s)
+			continue
 		s["kind"] = "karst" if bool(s["under"]) else str(kinds[land % kinds.size()])
 		if not bool(s["under"]):
 			land += 1
@@ -215,6 +227,11 @@ func air(p: Vector3, cand: Variant = null) -> float:
 		if _st[k] == 0:   # (a pillar: wider at its foot and under the roof)
 			var t := clampf(v / par.y, 0.0, 1.0) * 2.0 - 1.0
 			var s := dh - par.x * (1.0 + 1.1 * t * t * t * t) + rg * 0.5
+			if s < best:
+				best = s
+		elif _st[k] >= 2:   # (a giant dripstone: a cone along its axis, from its root in the rock to its point)
+			var t := clampf(v / par.y, 0.0, 1.0)
+			var s := maxf(dh - (par.x * pow(1.0 - t, 1.4) + 0.15) + rg * 0.3 * par.x * 0.25, v - par.y)
 			if s < best:
 				best = s
 		elif v > -2.5:   # (a mound: the floor raised - a boulder fall, a ledge and its ramp)
@@ -379,6 +396,16 @@ func _pillar(foot: Vector3, r: float, h: float) -> void:
 	_sp.append(Vector3(r, h, 0.0))
 	_smid.append(foot + foot.normalized() * h * 0.5)
 	_sreach.append(h * 0.5 + r * 2.2 + 1.5)
+
+
+## A giant dripstone: a cone `h` m long from its root `foot` along `axis` (up: a stalagmite; down: a stalactite), `r` round at its root.
+func _cone(foot: Vector3, axis: Vector3, r: float, h: float, down: bool) -> void:
+	_st.append(3 if down else 2)
+	_sa.append(foot)
+	_su.append(axis)
+	_sp.append(Vector3(r, h, 0.0))
+	_smid.append(foot + axis * h * 0.5)
+	_sreach.append(h * 0.5 + r + 2.0)
 
 
 func _mound(foot: Vector3, flat: float, h: float, run: float) -> void:
@@ -629,6 +656,129 @@ class Grower:
 			cave["skylights"] = []
 		if not cave.has("exits"):
 			cave["exits"] = []
+
+	## The Labyrinth's great cavern (PlanetShape._labyrinth_at - `c["hall"]`): one dome, its floor level with the
+	## mountain's foot, out through the cliff (its mouth), a way on from its back down to the maze's doorway; giant
+	## stalagmites on its floor and stalactites from its roof (the way across from its mouth to the way on kept clear),
+	## a few columns where they've met. Nothing else of a cave's (no chambers: none of a cave's dead or its chest).
+	func grow_cavern(c: Dictionary) -> void:
+		cave = c
+		kind = str(c["kind"])
+		rng.seed = hash(int(c["seed"]) * 31 + 7)
+		var H: Dictionary = c["hall"]
+		var d: Vector3 = H["d"]
+		var way: Vector3 = H["way"]
+		var side: Vector3 = H["side"]
+		var hf: float = H["hf"]
+		var xc: float = H["xc"]
+		var rh: float = H["rh"]
+		var rv: float = H["rv"]
+		var mid: float = H["mid"]
+		var face: float = H["face"]
+		var pt := func(x: float, s: float, a: float) -> Vector3: return (d * R + way * x + side * s).normalized() * (R + a)
+		var ctr: Vector3 = pt.call(xc, 0.0, hf + mid)
+		pc._blob(ctr, rh, rv, -mid, si)
+		# The way on: from its back wall, narrowing, to the maze's doorway (its floor down to the maze's if it's lower).
+		var x0 := xc + rh - 12.0
+		var x1: float = float(H["x_door"]) + 0.6
+		var f1: float = H["door_floor"]
+		var n := 4
+		for i in n:
+			var ta := float(i) / n
+			var tb := float(i + 1) / n
+			var ra := lerpf(8.5, 4.0, ta)
+			var rb := lerpf(8.5, 4.0, tb)
+			pc._tube(pt.call(lerpf(x0, x1, ta), 0.0, lerpf(hf, f1, ta) + ra * FLOOR_K), pt.call(lerpf(x0, x1, tb), 0.0, lerpf(hf, f1, tb) + rb * FLOOR_K), ra, rb, 1.5, FLOOR_K, si)
+		var roof := func(x: float, s: float) -> float:   # (its dome's roof over its floor at (x, s) - 0 past its wall)
+			var q := (Vector2(x - xc, s).length()) / rh
+			return mid + rv * sqrt(maxf(1.0 - q * q, 0.0)) if q < 1.0 else 0.0
+		var clear := func(x: float, s: float, r: float) -> bool:   # (off the way across - mouth to way on - and its mouth)
+			return absf(s) > 12.0 + r and x > face + 4.0 + r
+		var taken: Array = []
+		var free := func(x: float, s: float, r: float) -> bool:
+			for t: Vector3 in taken:
+				if Vector2(x - t.x, s - t.y).length() < r + t.z + 3.0:
+					return false
+			return true
+		var mites := 0
+		for k in 90:   # (stalagmites: up to 26 m, wide at the foot)
+			if mites >= 18:
+				break
+			var a := rng.randf() * TAU
+			var rr := rh * sqrt(rng.randf_range(0.04, 0.8))
+			var x := xc + cos(a) * rr
+			var s := sin(a) * rr
+			var hgt := rng.randf_range(4.0, 26.0) * (0.6 + 0.4 * rr / rh)
+			var r := hgt * rng.randf_range(0.17, 0.26) + 0.8
+			if not clear.call(x, s, r) or not free.call(x, s, r) or roof.call(x, s) < hgt + 8.0:
+				continue
+			pc._cone(pt.call(x, s, hf - 2.0), (pt.call(x, s, hf) as Vector3).normalized(), r * 1.08, hgt + 2.0, false)
+			taken.append(Vector3(x, s, r))
+			mites += 1
+		var tites := 0
+		for k in 160:   # (stalactites: from its roof, the longest near its crown - their points kept well over the floor)
+			if tites >= 34:
+				break
+			var a := rng.randf() * TAU
+			var rr := rh * sqrt(rng.randf_range(0.0, 0.72))
+			var x := xc + cos(a) * rr
+			var s := sin(a) * rr
+			if x < face + 10.0:
+				continue   # (not over its mouth: no rock there)
+			var top: float = roof.call(x, s)
+			var len := minf(rng.randf_range(6.0, 34.0) * (1.0 - 0.5 * rr / rh), top - 12.0)
+			if len < 4.0:
+				continue
+			var r := len * rng.randf_range(0.13, 0.2) + 0.7
+			var up: Vector3 = (pt.call(x, s, hf) as Vector3).normalized()
+			pc._cone(pt.call(x, s, hf + top + 3.0), -up, r * 1.1, len + 3.0, true)
+			tites += 1
+		var reach := 0
+		for k in 400:   # (and a few great ones: from its high roof down almost to its floor - off the way across, clear of the rest)
+			if reach >= 6:
+				break
+			var a := rng.randf() * TAU
+			var rr := rh * sqrt(rng.randf_range(0.04, 0.62))
+			var x := xc + cos(a) * rr
+			var s := sin(a) * rr
+			var top: float = roof.call(x, s)
+			var r := rng.randf_range(3.0, 4.6)
+			if x < face + 10.0 or top < 26.0 or not clear.call(x, s, r) or not free.call(x, s, r):
+				continue
+			var up: Vector3 = (pt.call(x, s, hf) as Vector3).normalized()
+			var len := top - rng.randf_range(1.6, 3.2)   # (its point a man's height or less off the floor)
+			pc._cone(pt.call(x, s, hf + top + 3.0), -up, r, len + 3.0, true)
+			taken.append(Vector3(x, s, r))
+			reach += 1
+			tites += 1
+		for k in 40:   # (columns: where the two have met - a few, by its walls)
+			if (cave.get("columns", 0) as int) >= 3:
+				break
+			var a := rng.randf() * TAU
+			var rr := rh * rng.randf_range(0.55, 0.78)
+			var x := xc + cos(a) * rr
+			var s := sin(a) * rr
+			var pr := rng.randf_range(2.6, 4.2)
+			if not clear.call(x, s, pr * 2.0) or not free.call(x, s, pr * 2.0):
+				continue
+			var h: float = roof.call(x, s)
+			if h < 12.0:
+				continue
+			pc._pillar(pt.call(x, s, hf - 1.0), pr, h + 3.0)
+			taken.append(Vector3(x, s, pr * 2.0))
+			cave["columns"] = int(cave.get("columns", 0)) + 1
+		nodes.append(pt.call(xc, 0.0, hf))
+		cave["chambers"] = []
+		cave["deepest"] = 0
+		cave["rooms"] = []
+		cave["great"] = []
+		cave["nodes"] = nodes
+		cave["edges"] = []
+		cave["trunk"] = [0]
+		cave["lakes"] = []
+		cave["skylights"] = []
+		cave["exits"] = []
+		cave["giants"] = [mites, tites, reach]   # (stalagmites, stalactites - of them the great ones, down almost to the floor)
 
 	## A room of class `cls` grown from node `from` along `dir`, `drop` m lower if the rock allows, the passage to
 	## it made: its node, or -1 (no rock for it there).

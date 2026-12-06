@@ -75,14 +75,14 @@ const PARTS := [
 			["torches_per_room", 2, 1, 4, "Torches on each room's walls."],
 			["torch_height", 2.6, 1.5, 3.8, "How high the torches burn over the floor (m)."],
 			["torch_along", 0.3, 0.1, 0.5, "Where the first torch is along its wall (as much of the room's length)."],
-			["wall_gap", 0.25, 0.0, 0.8, "How far the torches stand off the wall (m)."],
+			["wall_gap", 0.25, 0.0, 0.8, "How far the torches stand off the wall's face (m): an arm reaches out to them."],
 		]],
 		["Bracket", [
 			["bracket_drop", 0.5, 0.15, 1.2, "How far the bracket reaches down under the flame (m)."],
 			["bracket_width", 0.08, 0.03, 0.2, "The bracket's half width (m)."],
-			["bracket_arm", 0.0, 0.0, 0.5, "An arm from the wall to the bracket, this thick (m; 0 none)."],
+			["bracket_arm", 0.06, 0.0, 0.5, "An arm from the wall to the bracket, this thick (m; 0 none)."],
 			["bracket_cup", 0.0, 0.0, 0.2, "A cup round the flame's foot, this far out round it (m; 0 none)."],
-			["back_plate", 0.0, 0.0, 0.4, "A plate on the wall behind each torch, this big (half width, m; 0 none)."],
+			["back_plate", 0.12, 0.0, 0.4, "A plate on the wall behind each torch, this big (half width, m; 0 none)."],
 		]],
 		["Flame", [
 			["flame_width", 0.1, 0.04, 0.3, "The flame's half width (m)."],
@@ -186,17 +186,31 @@ static func make(st: String, seed: int, props: Dictionary = {}, split := false) 
 	var fl_t := float(P.get("floor_thickness", 0.6))
 	var rf_t := float(P.get("roof_thickness", 0.6))
 	var mg := float(P.get("slab_margin", 2.0))
-	# The floor and the roof over all of it.
-	(bk.call("halls#floor") as CosmosTown.Builder).box(Vector3(-mg, -fl_t, -mg), Vector3(W + mg, 0.0, W + mg), CosmosTown.STONE)
-	(bk.call("halls#roof") as CosmosTown.Builder).box(Vector3(-mg, H, -mg), Vector3(W + mg, H + rf_t, W + mg), CosmosTown.ROOF)
+	# The floor and the roof over all of it (the Labyrinth's: over its rooms and ways only - none out past its doorway
+	# into the cave passage that comes to it).
+	var lo := Vector2(-mg, -mg)
+	var hi := Vector2(W + mg, W + mg)
+	if maze:
+		lo = Vector2(INF, INF)
+		hi = -lo
+		for c in rects:
+			var r: Rect2 = rects[c]
+			lo = Vector2(minf(lo.x, r.position.x), minf(lo.y, r.position.y))
+			hi = Vector2(maxf(hi.x, r.end.x), maxf(hi.y, r.end.y))
+		lo -= Vector2(WALL, WALL)
+		hi += Vector2(WALL, WALL)
+	(bk.call("halls#floor") as CosmosTown.Builder).box(Vector3(lo.x, -fl_t, lo.y), Vector3(hi.x, 0.0, hi.y), CosmosTown.STONE)
+	(bk.call("halls#roof") as CosmosTown.Builder).box(Vector3(lo.x, H, lo.y), Vector3(hi.x, H + rf_t, hi.y), CosmosTown.ROOF)
 	var out_rooms: Array = []
 	for c in depth:
 		out_rooms.append([rects[c], int(depth[c])])
 	# Walls round every room, a doorway where a corridor meets it; the corridors' walls.
 	var links := {}
 	for c in parent:
-		links[[c, parent[c]]] = true
-		links[[parent[c], c]] = true
+		var pc: Vector2i = parent[c]
+		var dv := Vector2i(signi(pc.x - c.x), signi(pc.y - c.y))   # (the Labyrinth's hall: its one way in from two places out, past its block of rock)
+		links[[c, c + dv]] = true
+		links[[pc, pc - dv]] = true
 	var gap := float(P.get("doorway_width", 3.0))
 	var cgap := float(P.get("corridor_width", 3.0))
 	var flames: Array = []
@@ -229,7 +243,7 @@ static func make(st: String, seed: int, props: Dictionary = {}, split := false) 
 			if open and (side == 1 or side == 3):
 				var cid := "halls#corridor%d" % corridor_n
 				corridor_n += 1
-				var r2: Rect2 = rects[c + d]
+				var r2: Rect2 = rects[c + d] if rects.has(c + d) else rects[c + d * 2]
 				var a_id := cid + "_left"
 				var b_id := cid + "_right"
 				var mid := Vector3((r.end.x + r2.position.x) * 0.5, 0.0, r.get_center().y) if side == 1 else Vector3(r.get_center().x, 0.0, (r.end.y + r2.position.y) * 0.5)
@@ -239,20 +253,39 @@ static func make(st: String, seed: int, props: Dictionary = {}, split := false) 
 				joints.append(["halls#floor", b_id, mid + across * half, Vector3.UP, -across])
 				_corridor(bk.call(a_id), r, r2, side == 1, H, WALL, cgap, float(P.get("corridor_kerb", 0.0)), bk.call(b_id))
 		_hall_extras(bk, rid, r, c, links, start_c, P, H, WALL, gap, joints)
-		# Its torches (two a room), its dressing.
-		for k in (0 if maze and (c.x + c.y) % 2 == 1 else per_room):   # (the Labyrinth: a torch every other stretch)
-			var west := k % 2 == 0   # (west, east, west, east: the first at torch_along, the second three fifths along)
-			var along: float = [t_al, 0.6, 1.0 - t_al, 0.25][k]
-			var wx := r.position.x if west else r.end.x
-			var tp := Vector3(r.position.x + WALL + t_gap if west else r.end.x - WALL - t_gap, t_h, r.position.y + r.size.y * along)
+		# Its torches (two a room - the Labyrinth's: one at each meeting place on a closed wall, two a wall in its halls),
+		# each on its wall's face (an arm out to it), never in a doorway.
+		for sp: Array in _torch_spots(r, c, links, start_c, maze, per_room, t_al, gap):
+			var side: int = sp[0]
+			var wall_at := _wall_face(r, side, sp[1], t_h)
+			var out_d := _into(side)
+			var tp := wall_at + out_d * t_gap
 			var tid := "torches#%d" % flames.size()
-			_torch(bk.call(tid + "_bracket"), tp, Vector3(wx, tp.y, tp.z), Vector3(1.0 if west else -1.0, 0, 0), P)
-			var wall_at := Vector3(wx, tp.y, tp.z)   # (on its wall: out from it to the bracket's middle)
-			joints.append(["%s_%s" % [rid, SIDES[0 if west else 1]], tid + "_bracket", wall_at, tp - Vector3(0, float(P.get("bracket_drop", 0.5)) * 0.5, 0) - wall_at, Vector3.UP])
-			joints.append([tid + "_bracket", tid + "_flame", tp, Vector3.UP, Vector3(1.0 if west else -1.0, 0, 0)])   # (the flame in its bracket)
+			_torch(bk.call(tid + "_bracket"), tp, wall_at, out_d, P)
+			joints.append(["%s_%s" % [rid, SIDES[side]], tid + "_bracket", wall_at, tp - Vector3(0, float(P.get("bracket_drop", 0.5)) * 0.5, 0) - wall_at, Vector3.UP])
+			joints.append([tid + "_bracket", tid + "_flame", tp, Vector3.UP, out_d])   # (the flame in its bracket)
 			flames.append(tp)
-			torch_pos.append(tp + Vector3(0, 0.3, 0))
-			walls_at.append([Vector3(wx, tp.y, tp.z), Vector3(1.0 if west else -1.0, 0, 0)])
+			torch_pos.append(tp + Vector3(0, 0.3, 0) + out_d * 0.3)
+			walls_at.append([wall_at, out_d])
+		if maze:   # (the Labyrinth's long passages: a torch half-way along each, on its wall)
+			for side in [1, 3]:
+				var d2: Vector2i = [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)][side]
+				if not links.has([c, c + d2]):
+					continue
+				var r2: Rect2 = rects[c + d2] if rects.has(c + d2) else rects[c + d2 * 2]
+				var cg := float(P.get("corridor_width", 3.0))
+				var wall_at := Vector3((r.end.x + r2.position.x) * 0.5, t_h, r.get_center().y - cg * 0.5) if side == 1 else Vector3(r.get_center().x - cg * 0.5, t_h, (r.end.y + r2.position.y) * 0.5)
+				var out_d := Vector3(0, 0, 1) if side == 1 else Vector3(1, 0, 0)
+				if (c.x + c.y) % 2 == 1:   # (the other wall, every other one)
+					wall_at += out_d * cg
+					out_d = -out_d
+				var tp := wall_at + out_d * t_gap
+				var tid := "torches#%d" % flames.size()
+				_torch(bk.call(tid + "_bracket"), tp, wall_at, out_d, P)
+				joints.append([tid + "_bracket", tid + "_flame", tp, Vector3.UP, out_d])
+				flames.append(tp)
+				torch_pos.append(tp + Vector3(0, 0.3, 0) + out_d * 0.3)
+				walls_at.append([wall_at, out_d])
 		if st == "cave":
 			var rock0 := rocks.size()
 			var per := 2.0 * (r.size.x + r.size.y)
@@ -324,9 +357,25 @@ static func make(st: String, seed: int, props: Dictionary = {}, split := false) 
 			var x0 := sr.position.x - WALL - 0.4 * (k + 1)
 			hb.box(Vector3(x0, -0.18 * (k + 1), sr.get_center().y - gap * 0.5), Vector3(x0 + 0.4, -0.18 * k, sr.get_center().y + gap * 0.5), CosmosTown.STONE)
 		hb.rng.state = s0
-	# The chest in the deepest room, on a dais; horns on it in the labyrinth.
+	# The chest in the deepest room, on a dais; horns on it in the labyrinth - the Labyrinth's beside its master's throne.
 	var dr: Rect2 = rects[deepest]
-	var chest := _chest(bk, Vector3(dr.get_center().x, 0.0, dr.get_center().y) + (Vector3(0, 0, -3.2) if maze else Vector3.ZERO), st != "cave", P, joints)   # (the Labyrinth's: behind its master)
+	var chest_p := Vector3(dr.get_center().x, 0.0, dr.get_center().y)
+	var throne := {}
+	if maze and parent.has(deepest):
+		var wi: Vector2i = parent[deepest]
+		var fw := Vector3(signi(wi.x - deepest.x), 0.0, signi(wi.y - deepest.y))   # (towards its one way in)
+		var t_at := chest_p - fw * (dr.size.x * 0.5 - 7.0)
+		throne = _throne(bk.call("halls#throne"), t_at, fw, P)
+		joints.append(["halls#floor", "halls#throne", t_at, Vector3.UP, fw])
+		chest_p = t_at + fw.cross(Vector3.UP) * 8.5 + fw * 2.0
+	var chest := _chest(bk, chest_p, st != "cave", P, joints)
+	var chests: Array = []   # (the Labyrinth's treasure rooms: a chest in each, the old ones' bones and jars round it)
+	for lc: Vector2i in L.get("loot", []):
+		if not rects.has(lc):
+			continue
+		var lr: Rect2 = rects[lc]
+		chests.append(_chest(bk, Vector3(lr.get_center().x, 0.0, lr.get_center().y), false, P, joints))
+		_dress(bk.call("halls#dress"), rng, lr)
 	# The flames: a separate mesh (they glow).
 	var fb := CosmosTown.Builder.new()
 	fb.rng.seed = seed + 2   # (its colours by the seed too: the same dungeon every time)
@@ -339,7 +388,7 @@ static func make(st: String, seed: int, props: Dictionary = {}, split := false) 
 			fbs["torches#%d_flame" % i] = f
 		_flame(f, flames[i], walls_at[i][1], P)
 	var out := {"mesh": b.mesh() if not split else ArrayMesh.new(), "flames": fb.mesh() if not split else ArrayMesh.new(), "solids": b.solids, "grid": b.grid(), "spots": b.spots, "rooms": out_rooms,
-		"start": start, "exit": exit, "chest": chest, "lights": torch_pos, "rocks": rocks}
+		"start": start, "exit": exit, "chest": chest, "lights": torch_pos, "rocks": rocks, "chests": chests, "throne": throne}
 	if split:
 		# (each part's mesh, the flames' apart - they glow; the parts' solids together, as the game's)
 		var parts := {}
@@ -372,6 +421,54 @@ static func make(st: String, seed: int, props: Dictionary = {}, split := false) 
 
 ## A room's sides' names (its walls' parts: "halls#room<n>_west"...), as _room_wall numbers them.
 const SIDES := ["west", "east", "north", "south"]
+
+
+## Where a room's torches go: [side, along (0..1 of its wall)] - never in a doorway. A dungeon's: `per_room` on its
+## west and east walls (west, east, west, east), moved off a doorway onto the wall beside it; the Labyrinth's: one on
+## a closed wall of each meeting place (none where four ways meet), two on each wall of its halls and rooms.
+static func _torch_spots(r: Rect2, c: Vector2i, links: Dictionary, start_c: Vector2i, maze: bool, per_room: int, t_al: float, gap: float) -> Array:
+	var out: Array = []
+	var open := func(side: int) -> bool:
+		var d: Vector2i = [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)][side]
+		return links.has([c, c + d]) or (c == start_c and side == 0)
+	if maze and r.size.x < CosmosDungeon.MAZE_WAY + 1.0:
+		for k in 4:
+			var side := (k + c.x * 3 + c.y) % 4
+			if not open.call(side):
+				out.append([side, 0.5])
+				break
+		return out
+	if maze:   # (its rooms: two a wall - its hall, four)
+		for side in 4:
+			for along in ([0.12, 0.31, 0.69, 0.88] if r.size.x > 30.0 else [0.2, 0.8]):
+				out.append([side, along])
+		return out
+	for k in per_room:
+		var side := 0 if k % 2 == 0 else 1
+		var along: float = [t_al, 0.6, 1.0 - t_al, 0.25][k]
+		var len := r.size.y
+		if open.call(side) and absf(along - 0.5) * len < gap * 0.5 + 0.4:   # (in the doorway: onto the wall beside it)
+			var stub := (len - gap) * 0.5
+			if stub < 1.0:
+				continue
+			var off := (gap * 0.5 + stub * 0.5) / len
+			along = 0.5 + (off if along >= 0.5 else -off)
+		out.append([side, along])
+	return out
+
+
+## The point on room `r`'s wall face on `side`, `along` it (0..1), `h` up.
+static func _wall_face(r: Rect2, side: int, along: float, h: float) -> Vector3:
+	match side:
+		0: return Vector3(r.position.x, h, r.position.y + r.size.y * along)
+		1: return Vector3(r.end.x, h, r.position.y + r.size.y * along)
+		2: return Vector3(r.position.x + r.size.x * along, h, r.position.y)
+	return Vector3(r.position.x + r.size.x * along, h, r.end.y)
+
+
+## Into the room from its wall on `side`.
+static func _into(side: int) -> Vector3:
+	return [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)][side]
 
 
 ## The middle of the foot of room `r`'s wall on `side` (in its thickness).
@@ -449,9 +546,71 @@ static func _hall_extras(bk: Callable, rid: String, r: Rect2, c: Vector2i, links
 
 
 ## Where a big room's pillars stand (pillar_layout, pillar_inset).
+## The Minotaur's throne (the Labyrinth's hall): at `at` on the floor, facing `fw` (its way in) - a dais of three steps,
+## the seat (pale stone, a red front), its high back's wavy crest (the old throne's, of gypsum), gilt bands and lines of
+## glowing blue glass on its edges (its master's age's), red arms, horns of consecration on its crest, two red columns
+## by it. Where he sits: {at (his feet's place on the dais - the seat's front THRONE_SEAT_BACK m behind it), face}.
+const THRONE_SEAT_H := 0.88     # m: the seat over the dais (his seated pose's: throne_idle)
+const THRONE_SEAT_BACK := 0.51  # m: the seat's front behind his feet
+const THRONE_SEAT_D := 0.75     # m: the seat's depth - its back where his is, 1.24 m behind his feet
+static func _throne(b: CosmosTown.Builder, at: Vector3, fw: Vector3, P: Dictionary) -> Dictionary:
+	var rt := fw.cross(Vector3.UP)
+	var bx := func(u0: float, u1: float, y0: float, y1: float, v0: float, v1: float, slot: int, solid := true) -> void:
+		var a := at + rt * u0 + fw * v0 + Vector3(0, y0, 0)
+		var c := at + rt * u1 + fw * v1 + Vector3(0, y1, 0)
+		b.box(a.min(c), a.max(c), slot, solid)
+	var sh := float(P.get("throne_seat", THRONE_SEAT_H))
+	var sb := float(P.get("throne_seat_back", THRONE_SEAT_BACK))
+	var steps := [[6.5, -4.0, 4.4], [5.5, -3.8, 3.5], [4.5, -3.6, 2.6]]
+	for k in 3:   # (the dais: three steps, gilt-edged, a line of glass along each tread's front)
+		var st: Array = steps[k]
+		bx.call(-st[0], st[0], k * 0.4, k * 0.4 + 0.4, st[1], st[2], CosmosTown.STONE)
+		bx.call(-st[0], st[0], k * 0.4 + 0.36, k * 0.4 + 0.42, st[2] - 0.08, st[2] + 0.02, CosmosTown.GLASS, false)
+	var top := 1.2
+	var seat_f := -sb   # (the seat's front: behind his feet)
+	bx.call(-1.7, 1.7, top, top + sh, seat_f - THRONE_SEAT_D, seat_f, CosmosTown.PALE)   # (the seat)
+	bx.call(-1.5, 1.5, top + 0.15, top + sh - 0.15, seat_f - 0.02, seat_f + 0.04, CosmosTown.RED, false)
+	bx.call(-1.75, 1.75, top + sh - 0.08, top + sh + 0.06, seat_f - THRONE_SEAT_D - 0.05, seat_f + 0.05, CosmosTown.GILT, false)
+	for sd in [-1.0, 1.0]:   # (its arms)
+		bx.call(sd * 1.7, sd * 2.3, top, top + sh + 1.1, seat_f - THRONE_SEAT_D, seat_f + 0.2, CosmosTown.RED)
+		bx.call(sd * 1.66, sd * 2.34, top + sh + 1.1, top + sh + 1.22, seat_f - THRONE_SEAT_D - 0.04, seat_f + 0.24, CosmosTown.GILT, false)
+	var bk0 := seat_f - THRONE_SEAT_D
+	var crest := [[1.9, 6.0], [1.5, 6.6], [1.0, 6.25], [0.5, 6.9], [0.0, 7.2]]   # (its back's wavy crest: half-widths, heights over the seat)
+	for k in crest.size():
+		var w0: float = crest[k][0]
+		var w1: float = crest[k - 1][0] if k > 0 else 2.0
+		var hk: float = crest[k][1]
+		for sd in ([-1.0, 1.0] if k < crest.size() - 1 else [1.0]):
+			var u0: float = sd * w0 if k < crest.size() - 1 else -0.5
+			var u1: float = sd * w1 if k < crest.size() - 1 else 0.5
+			bx.call(minf(u0, u1), maxf(u0, u1), top + sh, top + sh + hk, bk0 - 0.7, bk0, CosmosTown.PALE)
+	for sd in [-1.0, 1.0]:   # (glass up its edges, gilt on its face)
+		bx.call(sd * 1.95, sd * 2.05, top + sh, top + sh + 6.0, bk0 + 0.0, bk0 + 0.06, CosmosTown.GLASS, false)
+	bx.call(-1.4, 1.4, top + sh + 2.2, top + sh + 2.45, bk0, bk0 + 0.05, CosmosTown.GILT, false)
+	bx.call(-0.12, 0.12, top + sh + 0.3, top + sh + 5.6, bk0, bk0 + 0.06, CosmosTown.GLASS, false)
+	for sd in [-1.0, 1.0]:   # (horns of consecration on its crest)
+		bx.call(sd * 0.55, sd * 1.05, top + sh + 7.2, top + sh + 8.6, bk0 - 0.55, bk0 - 0.15, CosmosTown.HORNS, false)
+	bx.call(-1.1, 1.1, top + sh + 6.9, top + sh + 7.25, bk0 - 0.6, bk0 - 0.1, CosmosTown.HORNS, false)
+	for sd in [-1.0, 1.0]:   # (two red columns by it)
+		b.column(at + rt * sd * 5.2 + fw * -2.6 + Vector3(0, 1.2, 0), 7.6, 0.55, true)
+	return {"at": at + fw * 0.0 + Vector3(0, top, 0), "face": fw, "seat_h": top + sh}
+
+
 static func _pillar_spots(r: Rect2, P: Dictionary) -> Array:
 	var f := float(P.get("pillar_inset", 0.3))
 	var out: Array = []
+	if r.size.x > 30.0:   # (the Labyrinth's hall: a colonnade either side of the way up to its throne - both ways: it faces its way in)
+		var ctr := r.get_center()
+		for k in 6:
+			var al := -14.0 + k * 6.0
+			for sd in [-13.0, 13.0]:
+				out.append(Vector3(ctr.x + sd, 0, ctr.y + al))
+				out.append(Vector3(ctr.x + al, 0, ctr.y + sd))
+		var uniq: Array = []
+		for p: Vector3 in out:
+			if not uniq.any(func(q: Vector3): return q.distance_to(p) < 3.0):
+				uniq.append(p)
+		return uniq
 	match int(P.get("pillar_layout", 0)):
 		1:
 			for k in 2:
@@ -516,13 +675,20 @@ static func _torch(b: CosmosTown.Builder, tp: Vector3, wall: Vector3, out: Vecto
 	if arm <= 0.0 and cup <= 0.0 and plate <= 0.0:
 		return
 	var s0 := b.rng.state   # (aside: the rest's colours as they were)
-	if arm > 0.0:
+	if arm > 0.0:   # (from the wall's face out to the bracket, whichever way the wall faces)
 		var y := tp.y - float(P.get("bracket_drop", 0.5)) * 0.6
-		b.box(Vector3(wall.x, y - arm * 0.5, tp.z - arm * 0.5), Vector3(tp.x, y + arm * 0.5, tp.z + arm * 0.5), CosmosTown.BLACK, false)
+		var w0 := Vector3(wall.x, y, wall.z)
+		var w1 := Vector3(tp.x, y, tp.z)
+		var lo := Vector3(minf(w0.x, w1.x), y, minf(w0.z, w1.z)) - Vector3(arm, arm, arm) * 0.5
+		var hi := Vector3(maxf(w0.x, w1.x), y, maxf(w0.z, w1.z)) + Vector3(arm, arm, arm) * 0.5
+		b.box(lo, hi, CosmosTown.BLACK, false)
 	if cup > 0.0:
 		b.box(tp + Vector3(-bw - cup, -0.12, -bw - cup), tp + Vector3(bw + cup, 0.02, bw + cup), CosmosTown.BLACK, false)
-	if plate > 0.0:
-		b.box(Vector3(wall.x, tp.y - plate * 1.5, tp.z - plate), Vector3(wall.x + out.x * 0.05, tp.y + plate, tp.z + plate), CosmosTown.TRIM, false)
+	if plate > 0.0:   # (flat on the wall's face)
+		var across := Vector3(absf(out.z), 0.0, absf(out.x)) * plate
+		var a := wall - across + Vector3(0, -plate * 1.5 - float(P.get("bracket_drop", 0.5)) * 0.4, 0)
+		var e := wall + across + out * 0.05 + Vector3(0, plate * 0.5, 0)
+		b.box(Vector3(minf(a.x, e.x), a.y, minf(a.z, e.z)), Vector3(maxf(a.x, e.x), e.y, maxf(a.z, e.z)), CosmosTown.TRIM, false)
 	b.rng.state = s0
 
 

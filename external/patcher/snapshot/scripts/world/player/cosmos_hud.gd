@@ -947,8 +947,16 @@ func _behind_ground(p: Vector3, key: int) -> bool:
 
 
 func _ground_between(a: Vector3, b: Vector3) -> bool:
-	var pl: CosmosPlanet = cosmos.planet_below(a, 30000.0) if cosmos.has_method("planet_below") else null
-	if pl == null or pl.shape.kind == "gas":
+	var pl: CosmosPlanet = null   # (the world under you - the nearest: planet_below takes the first within reach, maybe another's)
+	var best := 30000.0
+	for w: CosmosPlanet in cosmos.planets:
+		if w.shape.kind == "gas":
+			continue
+		var alt := w.to_local(a).length() - w.radius
+		if alt < best:
+			best = alt
+			pl = w
+	if pl == null:
 		return false
 	var la := pl.to_local(a)   # (in its own frame: its ground's)
 	var lb := pl.to_local(b)
@@ -971,11 +979,16 @@ func _ground_between(a: Vector3, b: Vector3) -> bool:
 	dir = seg / L
 	var t := 2.0
 	var top := pl.radius + pl.shape.top()   # (over the highest ground anywhere: no hill there - its height not looked up)
+	var bl: PackedFloat64Array = pl.shape.bluff
+	if not bl.is_empty():   # (the Labyrinth's mountain: over the noise's highest - it hides what's behind it too)
+		top = maxf(top, pl.radius + float(bl[10]) + 12.0)
 	while t < L - 3.0:
 		var q := la + dir * t
 		var ql := q.length()
-		if ql < top and ql < pl.radius + pl.shape.height(q / ql) - 0.5 and not pl.shape.carved_near(q):
-			return true
+		if ql < top and ql < pl.radius + pl.shape.height(q / ql) - 0.5:
+			var sh := pl.shape
+			if not (sh.carved_near(q) or (sh.cav != null and sh.cav.near(q))) or sh.density(q) < -0.3:
+				return true   # (in the rock - by a dig or a cave: the rock itself looked at, not its face)
 		t += clampf(t * 0.05, 2.0, 400.0)
 	return false
 

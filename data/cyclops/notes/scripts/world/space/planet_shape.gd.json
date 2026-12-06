@@ -1,6 +1,6 @@
 {
  "file": {
-  "role": "The ground of a planet as numbers: `height(dir)` gives metres above the radius anywhere on the sphere, from orbit to underfoot. CosmosPlanet builds its terrain patches from it, collisions and placement read it, and it also holds what is cut into the ground: the cave systems (a PlanetCaves it grows), dungeons, digging, and the levelled town and harbour sites with their canals.",
+  "role": "The ground of a planet as numbers: `height(dir)` gives metres above the radius anywhere on the sphere, from orbit to underfoot. CosmosPlanet builds its terrain patches from it, collisions and placement read it, and it also holds what is cut into the ground: the cave systems (a PlanetCaves it grows), dungeons, the Labyrinth's cliff and cavern, digging, and the levelled town and harbour sites with their canals.",
   "principles": "- One height field for every distance, so the planet seen from orbit and the ground you walk on agree.\n- Read-only once set up, so workers can sample it in parallel; lists the main thread changes are replaced whole, never edited in place.\n- Everything is seeded from the planet record: the same planet comes back identical, and caves are not saved.\n- Solid below the height field except inside carves (`density`), which gives true 3D pits and tunnels.",
   "change": "- Terrain character: `TERRAIN` per type, the noises in `setup`, the features in `raw_height`.\n- Any change to `raw_height` moves towns, caves and saved digs relative to the ground: check a saved game.\n- Preview in Morpheas (the \"Planet ground\" entry); tests/test_cosmos.gd, test_terrain_morph.gd and test_water.gd cover it.\n- `height` runs hundreds of times a frame: keep it cheap."
  },
@@ -69,11 +69,11 @@
    "change": "Derived from the planet seed in `setup`; changing the formula moves every cave."
   },
   "func make_caves": {
-   "hash": "36b4c0f4e3a6",
+   "hash": "549bca9130ce",
    "role": "Finds the cave sites (into hillsides, and into each abyss wall), the dungeons and the Labyrinth, then grows the cave systems for them, without touching shared state.",
-   "how": "Seeded tries for hillside spots of the right slope, apart from each other, then `_cave` for each; dungeons via `_make_dungeons`, then `_make_labyrinth` if `labyrinth_here`; one cave per abyss. Finally `PlanetCaves.grow` builds the passages, chambers and caverns into `_cav_new`; mouths go to the pending carves.",
-   "why": "It runs on a worker; `merge_caves` applies the result on the main thread. Sites are found exactly the old way so saved games still have their caves in the same places; the Labyrinth uses an rng of its own so it moves nothing else.",
-   "change": "Keep it reading only noises and the pending lists, or it won't be thread-safe. Changing the order of random draws on `rng` moves every cave mouth."
+   "how": "Seeded tries for hillside spots of the right slope, apart from each other, then `_cave` for each; dungeons via `_make_dungeons`, then `_make_labyrinth` if `labyrinth_here`; one cave per abyss. The Labyrinth's great cavern is appended to the pending caves last, as a cave of its own. Finally `PlanetCaves.grow` builds the passages, chambers and caverns into `_cav_new`.",
+   "why": "It runs on a worker; `merge_caves` applies the result on the main thread. Sites are found exactly the old way so saved games still have their caves in the same places; the Labyrinth uses an rng of its own and its cavern comes after the abyss caves, so the others' order is unchanged.",
+   "change": "Keep it reading only noises and the pending lists, or it won't be thread-safe. Changing the order of random draws on `rng`, or of `_cave_new`, moves every cave."
   },
   "func _make_dungeons": {
    "hash": "7932d46d7119",
@@ -83,11 +83,11 @@
    "change": "Changing the seed rules moves dungeons in existing worlds."
   },
   "func _sink": {
-   "hash": "e8b99224c411",
-   "role": "Lays a dungeon out under its gateway, deep enough to be roofed by rock everywhere, and carves the passage down; with `maze`, the Labyrinth - level into a mountain's foot behind a great cave mouth.",
-   "how": "Up to three passes lower the floor until the ground over the whole layout (its width from the plan: the maze's is wider) has `DUNGEON_ROCK` above the rooms. A dungeon: a 30-degree stair of 2 m carves from the gateway, the last 6 m level, to the door. The Labyrinth: its floor only 1.5 m under the mouth, 24 m further in, and one row of carves from outside the slope's face to the doorway, `LABYRINTH_MOUTH` wide and narrowing to 3 m over the last 40%. The rooms are kept as boxes (`boxes_of` with the same `maze`); the record carries `maze`.",
-   "why": "Rooms are cut as straight boxes by `carve`; without enough rock the surface would open into them. The Labyrinth should be walked straight into from a cave you see from afar, not a stair down.",
-   "change": "Fails (returns {}) under the sea or with too little rock. Room layout comes from CosmosDungeon.layout / maze_layout and boxes_of. Bigger `LABYRINTH_MOUTH` needs thicker rock over it - `_make_labyrinth` picks steep slopes for that."
+   "hash": "5b522a75b821",
+   "role": "Lays a dungeon out under its gateway, deep enough to be roofed by rock everywhere, and carves the passage down; with `maze`, the old way of placing the Labyrinth - level into a slope behind a great cave mouth.",
+   "how": "Up to three passes lower the floor until the ground over the whole layout has `DUNGEON_ROCK` above the rooms. A dungeon: a 30-degree stair of 2 m carves from the gateway, the last 6 m level, to the door. With `maze`: its floor only 1.5 m under the mouth, 24 m further in, and one row of carves from outside the slope's face to the doorway, `LABYRINTH_MOUTH` wide and narrowing to 3 m over the last 40%. The rooms are kept as boxes (`boxes_of` with the same `maze`); the record carries `maze` and `door_at`.",
+   "why": "Rooms are cut as straight boxes by `carve`; without enough rock the surface would open into them.",
+   "change": "Fails (returns {}) under the sea or with too little rock. The Labyrinth now goes through `_labyrinth_at` (a cliff and a cavern), so the `maze` branch here is the old site's; room layout comes from CosmosDungeon.layout and boxes_of."
   },
   "var dungeon_seed": {
    "hash": "cee7554b52ed",
@@ -95,10 +95,10 @@
    "change": "`dungeon_seed` is kept as the old sites' seed so dungeons stay where they were. `labyrinth_here` is set from the record in `setup`."
   },
   "func merge_caves": {
-   "hash": "904906c0df4b",
-   "role": "Publishes the pending caves, cave systems and dungeons on the main thread.",
-   "how": "Adds each pending carve with `add_dig` (bumping its flag by 2 to mark it as a cave's own carve), appends the cave sites, swaps in the new PlanetCaves, and replaces the dungeon arrays with new copies.",
-   "why": "Workers may be reading the old arrays; swapping whole lists and objects avoids changing them under their feet.",
+   "hash": "61012111d4f8",
+   "role": "Publishes the pending caves, cave systems, the Labyrinth's cliff and cavern, and dungeons on the main thread.",
+   "how": "Adds each pending carve with `add_dig` (bumping its flag by 2 to mark it as a cave's own carve), appends the cave sites, takes `bluff` and `lab_cave` from their pending copies, swaps in the new PlanetCaves, and replaces the dungeon arrays with new copies.",
+   "why": "Workers may be reading the old arrays; swapping whole lists and objects avoids changing them under their feet. From `bluff` on, `height` has the cliff - CosmosPlanet then rebuilds its ground.",
    "change": "Main thread only. The +2 flag is how VoxelsLook tells cave rock from dug rock: keep the two in step."
   },
   "func _cave": {
@@ -135,11 +135,11 @@
    "change": "Gas giants are skipped (mode 1). Add more look keys to `pairs` to tint them too."
   },
   "func height": {
-   "hash": "fcd89568191b",
-   "role": "The ground's height at a direction: the land with lakes, rivers, town and harbour sites applied.",
-   "how": "`raw_height`, then the water's carving, then each site from `_flats_at` blended in: towns as a flat plane through their middle, harbours as a round shell level with the sea. Inside a town's flat part, a point in one of its canal rectangles is lowered by the canal depth.",
-   "why": "The single source for terrain meshes, collisions and placement; carves and caves are separate (`density`). Only the sites whose grid cell holds them are checked, not all of them.",
-   "change": "Called hundreds of times a frame on many threads: keep it allocation-free. Canal rectangles are checked one by one: keep their number small. A site that reaches further must widen its reach in `set_flats`."
+   "role": "The ground's height at a direction: the land with lakes, rivers, the Labyrinth's cliff (unless `cliff` is false), town and harbour sites applied.",
+   "how": "`raw_height`, then the water's carving, then the higher of that and `_bluff_of` when there's a cliff and `cliff` is true, then each site from `_flats_at` blended in: towns as a flat plane through their middle, harbours as a round shell level with the sea. Inside a town's flat part, a point in one of its canal rectangles is lowered by the canal depth.",
+   "why": "The single source for terrain meshes, collisions and placement; carves and caves are separate (`density`). `cliff` false gives the ground as the Labyrinth's site search sees it - the same whether the site's made yet or not. Only the sites whose grid cell holds them are checked, not all of them.",
+   "change": "Called hundreds of times a frame on many threads: keep it allocation-free. Canal rectangles are checked one by one: keep their number small. A site that reaches further must widen its reach in `set_flats`. Overrides (the Morpheas stand-in shapes) must take the `cliff` flag too.",
+   "hash": "18a85f4b7dee"
   },
   "const DIG_CELL": {
    "hash": "0307b192921a",
@@ -367,17 +367,43 @@
    "why": "One lookup instead of a dot product per town and harbour, for every height sample.",
    "change": "Worker-safe (reads only). Callers must handle null."
   },
-  "const LABYRINTH_MOUTH": {
-   "role": "The radius of the Labyrinth's cave mouth (9 m); the passage in narrows from it to the maze's 3 m doorway.",
-   "change": "The gate in cw_caves (`_labyrinth_gate`, 10 m wide, 8 m in) must fit inside it. Bigger needs more rock over it, or `_sink` opens the hillside.",
-   "hash": "35a96d588f6f"
-  },
   "func _make_labyrinth": {
-   "role": "Places the Labyrinth: finds a mountainside on this world steep and high enough to hold the whole maze, and sinks it there.",
-   "how": "Its own rng (from `dungeon_seed`) gives the maze's seed and 700 trial spots on dry land, clear of other sites; for each, six directions round it, scoring the least rise of the ground over the maze's footprint uphill. Sorted steepest first, the first of the best twelve that `_sink` accepts (maze) joins the pending dungeons.",
-   "why": "A maze 88 m across must lie under rock everywhere, so it goes into the heart of a mountain from its foot; the separate rng leaves the other caves and dungeons where they were.",
-   "change": "If no spot takes it, the world has no Labyrinth (no error) - raise the tries or relax `_sink`. Its seed comes from the rng's first draw: keep that first, or the maze changes in every save.",
-   "hash": "4a78d1475dd5"
+   "role": "Places the Labyrinth: finds a mountain on this world steep and high enough, walks down to its foot and builds the site there.",
+   "how": "Its own rng (from `dungeon_seed`) gives the maze's seed and 700 trial spots on dry land, clear of other sites; for each, six directions round it, scoring the least rise of the ground over the maze's footprint uphill. Heights are read without the cliff (`height(d, false)`). Sorted steepest first, each of the best twelve is walked downhill with `_foot`, and the first `_labyrinth_at` accepts is the result.",
+   "why": "The maze lies under rock behind a cliff, so it needs a real mountain behind its foot; the separate rng leaves the other caves and dungeons where they were. Reading the ground without the cliff makes the search the same whether the Labyrinth is made yet or not - so labyrinth_regrow.gd, running it again on a world that has one, finds the same site.",
+   "change": "If no spot takes it, the world has no Labyrinth (no error) - raise the tries or relax `_labyrinth_at`. Its seed comes from the rng's first draw: keep that first, or the maze changes in every save. Keep every height read here cliff-free.",
+   "hash": "4c52039f0b24"
+  },
+  "const BLUFF_X": {
+   "role": "The Labyrinth's site in metres: the cliff raised on its mountain's front (where its foot starts, its face's height, its width either side - wide enough to stand over the maze - how it fades sideways, and how far back before it blends into the mountain - past the maze's far end) and the great cavern behind it (how far in, its dome's half-width, its middle over the floor, the rock over its crown, and `LAB_LOW` - its dome's height as a share of what the mountain would hold). `LAB_GEN` is the Labyrinth's making's generation: a running world whose Labyrinth was made by an older one grows it again live (labyrinth_regrow.gd). `LABYRINTH_MOUTH` is the old site's cave mouth radius.",
+   "change": "A wider `BLUFF_W` or `LAB_RH` needs a bigger mountain: `_labyrinth_at` reaches `top` from the peak behind and clamps it to 70-140 m. `LAB_COVER` is the rock kept over the cavern's crown - less and the dome shows through the mountain. Raise `LAB_GEN` with any change that alters the Labyrinth's site, so worlds already made grow it again; labyrinth_regrow.gd tells an old one by its cavern's height (`LAB_LOW`).",
+   "hash": "9fe5f719f70d"
+  },
+  "var bluff": {
+   "role": "The Labyrinth's cliff and cavern as read by everyone: `bluff` packs the cliff's frame (foot direction, way in, side, foot height, top, reach, wobble phase) for `_bluff_of`, `lab_cave` the cavern's middle, up, half-sizes and floor for CosmosPlanet's portal; the `_new` copies are what the caves' worker made.",
+   "change": "Swapped in only by `merge_caves`. Add to the end of `bluff`'s layout if you need more numbers - `_bluff_of` reads it by index.",
+   "hash": "482753eda82f"
+  },
+  "func _foot": {
+   "role": "Walks from a spot on a slope downhill, against `way`, to the mountain's foot, and returns [dir, height, way] there - or [] if the foot is under water.",
+   "how": "Up to 80 steps of 5 m back along the way, heights read without the Labyrinth's cliff; it stops when the ground no longer falls (by 0.35 m), meets a cleared site or comes near the sea, re-flattening the way onto the sphere each step.",
+   "why": "The cliff and the Labyrinth's mouth must stand where the mountain starts, on level ground you can walk up to, not halfway up its side. Cliff-free heights give the same foot when the site is searched again on a world that already has it (the live regrow).",
+   "change": "Step size and count bound how far it searches (400 m); the 0.35 m threshold decides what counts as flat.",
+   "hash": "1bb5b4ed6e85"
+  },
+  "func _bluff_of": {
+   "role": "The cliff's height at a direction, or -INF where it doesn't reach: the Labyrinth's mountain front raised into a steep wall.",
+   "how": "Projects the direction onto the cliff's frame in `B` (x in from the foot, s sideways); the wall rises from the foot's height to `top` over `BLUFF_FACE` past a foot line that wavers with sines (straight across the cavern's mouth), fades out sideways past `BLUFF_W` and back into the mountain past `BLUFF_BACK`; the top itself rolls a little.",
+   "why": "`height` takes the higher of this and the land, so the cliff is part of the one height field - terrain, collisions and placement all see it.",
+   "change": "Runs inside `height` on many threads: keep it allocation-free. The shape's tunables are the BLUFF_ consts; the waver's straight stretch is `LAB_RH` either side.",
+   "hash": "d7b37dc887d9"
+  },
+  "func _labyrinth_at": {
+   "role": "Builds the Labyrinth's site at a mountain's foot: the cliff, the cavern behind it and the maze beyond, or {} if it doesn't fit.",
+   "how": "Takes the peak behind (cliff-free heights) for the cliff's `top` (70-140 m over the foot) and refuses if a town lies under it. Packs the cliff into `B`, sizes the cavern's dome's half-height as `LAB_LOW` of what fits under the top, places the maze's doorway past the cavern and lowers its floor in up to three passes until there's `DUNGEON_ROCK` over it (the cliff counted). It appends the maze to `_dg_new` (with `door_at` and `gate_at`), sets `_bluff_new` and `_lab_cave_new`, and returns the cavern as a cave record (`labyrinth`, `hall` - its measures for PlanetCaves.grow_cavern).",
+   "why": "A cliff with a cave mouth reads from afar and leads you in on the level; the maze is still cut as boxes, so it needs rock over it like any dungeon. A dome lower than the mountain could hold keeps its roof well under the rock, its glow-worms' threads within reach of the floor.",
+   "change": "The cavern's shape is grown by PlanetCaves from `hall`; the gate stands 9 m before the doorway. The returned cave's seed (`seed ^ 0x5a5a`) is its own - change it and the cavern's walls change. labyrinth_regrow.gd recomputes `rv` from `hall` to tell an old site: keep its formula in step with this one.",
+   "hash": "aed6c0287717"
   }
  }
 }

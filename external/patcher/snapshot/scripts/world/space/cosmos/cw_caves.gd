@@ -25,6 +25,8 @@ func dungeons_of(pl: CosmosPlanet) -> Array:
 			di += 1
 		var ci := 0
 		for cave: Dictionary in pl.shape.caves:
+			if cave.get("labyrinth", false):
+				continue   # (the Labyrinth's great cavern: the Labyrinth's own mouth - none of a cave's dead, its chest)
 			var under := bool(cave["under"])
 			var names: Array = ABYSS_NAMES if under else CAVE_NAMES
 			var m: Vector3 = cave["mouth"]
@@ -70,7 +72,7 @@ func _build_mouth(pl: CosmosPlanet, site: Dictionary) -> Node3D:
 	if not into.is_empty():   # (round its real opening: facing in along the passage)
 		var w: Vector3 = into["way"]
 		f = (w - u * w.dot(u)).normalized()
-		at = into["mouth"]
+		at = into.get("gate_at", into["mouth"])   # (the Labyrinth's: in its cavern's way on, before the maze's doorway)
 	n.transform = Transform3D(Basis.looking_at(f, u), at)   # (planet-local: its child)
 	var stone := CosmosStation._mat(Color(0.45, 0.42, 0.38), 0.0, 0.9)
 	var dark := CosmosStation._mat(Color(0.01, 0.01, 0.01), 0.0, 1.0)
@@ -106,7 +108,7 @@ func _build_mouth(pl: CosmosPlanet, site: Dictionary) -> Node3D:
 func _labyrinth_gate(n: Node3D, add: Callable, stone: Material, red: Material) -> void:
 	var black := CosmosStation._mat(Color(0.03, 0.03, 0.03), 0.0, 0.7)
 	var ochre := CosmosStation._mat(Color(0.75, 0.52, 0.2), 0.0, 0.8)
-	var at := Vector3(0, 0, -8.0)   # (in the cave: a little way in from its lip)
+	var at := Vector3.ZERO   # (in the way on from its cavern, before the maze's doorway)
 	for sx in [-1.0, 1.0]:
 		add.call(CosmosStation._box(Vector3(2.2, 0.8, 2.2)), stone, at + Vector3(3.6 * sx, 0.4, 0))
 		var col := CylinderMesh.new()
@@ -265,9 +267,11 @@ func _dungeon_life(pl: CosmosPlanet, here: Vector3) -> void:
 		var key := _chest_key(pl, site)
 		if dist < DUNGEON_NEAR and not _dungeon_live.has(key):
 			var d := CosmosDungeon.new()
+			d.set_meta("cosmos", self)   # (the Labyrinth's walk: where you are in it)
 			d.setup(pl, site)
 			pl.add_child(d)   # (on its world: in its ground, under its gateway)
-			d.transform = dg["frame"]
+			d.transform = maze_frame(dg) if dg.get("maze", false) else dg["frame"]
+			d.set_meta("plan", maze_plan() if dg.get("maze", false) else "")
 			_dungeon_live[key] = {"pl": pl, "site": site, "node": d, "foes": [], "woke": false}
 		elif dist > DUNGEON_NEAR * 1.7 and _dungeon_live.has(key):
 			_dungeon_sleep(key)
@@ -278,6 +282,25 @@ func _dungeon_life(pl: CosmosPlanet, here: Vector3) -> void:
 		elif not e["woke"] and (e["node"] as CosmosDungeon).poll():
 			e["woke"] = true
 			_dungeon_wake(e)
+		elif e["woke"] and (e["node"] as CosmosDungeon).maze and str((e["node"] as Node).get_meta("plan", "")) != maze_plan():
+			_dungeon_sleep(key)   # (the Labyrinth's plan changed under it - live: built again, the new way, next time round)
+
+
+## The Labyrinth's plan's numbers (its layout's: a Labyrinth built to other ones is built again - live code).
+static func maze_plan() -> String:
+	return "%d/%.1f/%.1f/%.1f/%.1f/%.1f/%d/%.2f/%.2f/%.2f" % [CosmosDungeon.MAZE, CosmosDungeon.MAZE_CELL, CosmosDungeon.MAZE_WAY, CosmosDungeon.MAZE_GAP,
+		CosmosDungeon.MAZE_HALL, CosmosDungeon.MAZE_ROOM, CosmosDungeon.MAZE_ROOMS,
+		DungeonLook.THRONE_SEAT_H, DungeonLook.THRONE_SEAT_BACK, DungeonLook.THRONE_SEAT_D]   # (and its throne: built again for another seat)
+
+
+## The Labyrinth's frame: its doorway where its passage in from the cave mouth meets it (the site's "door_at" -
+## PlanetShape._sink), its plan laid behind it as it is now (its doorway at the plan's own).
+static func maze_frame(dg: Dictionary) -> Transform3D:
+	var xf: Transform3D = dg["frame"]
+	if not dg.has("door_at"):
+		return xf
+	var L := CosmosDungeon.layout(int(dg["seed"]), true)
+	return Transform3D(xf.basis, (dg["door_at"] as Vector3) - xf.basis * (L["door"] as Vector3))
 
 
 ## Its dead: skeletons in the rooms, demons deeper in, the lord by the chest.
@@ -285,6 +308,10 @@ func _dungeon_wake(e: Dictionary) -> void:
 	var d: CosmosDungeon = e["node"]
 	var site: Dictionary = e["site"]
 	d.chest_open = _chest_key(e["pl"], site) in CosmosGame.extra.get("looted", [])   # (once, ever: kept in the save)
+	var lw := d.walk()
+	if lw:
+		for i in lw.chests.size():   # (the Labyrinth's treasure rooms' chests: each once)
+			lw.chests_open[i] = "%s:r%d" % [_chest_key(e["pl"], site), i] in CosmosGame.extra.get("looted", [])
 	if d.maze:
 		_labyrinth_wake(e)
 		return
@@ -305,8 +332,9 @@ func _dungeon_wake(e: Dictionary) -> void:
 
 
 ## The Labyrinth's dead and its guardians: skeletons all through its passages, bronze guardians and demons deeper
-## in, thicker near its heart - one stretch of passage in three peopled (LABYRINTH_FOES at most) - and the Minotaur in
-## the hall at its heart (on his knees, if he's yielded to you before: minotaur_beaten).
+## in, thicker near its heart - one meeting place in three peopled (LABYRINTH_FOES at most) - three to four in each of
+## its treasure rooms, guarding the chest, and the Minotaur in the hall at its heart (on his knees, if he's yielded to
+## you before: minotaur_beaten).
 func _labyrinth_wake(e: Dictionary) -> void:
 	var d: CosmosDungeon = e["node"]
 	var site: Dictionary = e["site"]
@@ -320,8 +348,14 @@ func _labyrinth_wake(e: Dictionary) -> void:
 	for r in d.rooms:
 		var depth := int(r[1])
 		var rect: Rect2 = r[0]
-		if rect.size.x > CosmosDungeon.MAZE_WAY + 1.0:
+		if rect.size.x >= CosmosDungeon.MAZE_HALL - 0.5:
 			hall = rect
+			continue
+		if rect.size.x > CosmosDungeon.MAZE_WAY + 1.0:   # (a treasure room: its guards round the chest)
+			for k in rng.randi_range(3, 4):
+				var a := TAU * (k + rng.randf() * 0.5) / 4.0
+				var kind2: String = ["guardian", "skeleton", "demon", "guardian"][k] if depth > deepest / 2 else ["skeleton", "guardian", "skeleton", "demon"][k]
+				e["foes"].append(_dungeon_foe(d, kind2, Vector3(rect.get_center().x + cos(a) * 3.2, 0.0, rect.get_center().y + sin(a) * 3.2), rng.randi(), false))
 			continue
 		if depth < 2 or rng.randf() > 0.33 or n >= LABYRINTH_FOES:
 			continue
@@ -334,10 +368,25 @@ func _labyrinth_wake(e: Dictionary) -> void:
 			kind = "demon"
 		e["foes"].append(_dungeon_foe(d, kind, Vector3(rect.get_center().x, 0.0, rect.get_center().y), rng.randi(), false))
 		n += 1
-	var m := _dungeon_foe(d, "minotaur", Vector3(hall.get_center().x, 0.0, hall.get_center().y + 1.5), rng.randi(), true)
+	var th: Dictionary = d.get_meta("throne", {})
+	var m_at := Vector3(hall.get_center().x, 0.0, hall.get_center().y + 1.5)
+	if not th.is_empty() and not minotaur_beaten(d.planet):
+		m_at = th["at"]
+	var m := _dungeon_foe(d, "minotaur", m_at, rng.randi(), true)
 	if minotaur_beaten(d.planet):
 		m.yielded = true
 		m.hp = m.max_hp * CosmosNpc.MINOTAUR_YIELD
+	elif not th.is_empty():   # (on his throne till you come into his hall - or hurt him: then he rises - CosmosNpc's minotaur)
+		var face: Vector3 = d.global_basis * (th["face"] as Vector3)
+		m.set_meta("throne", true)
+		m.set_meta("throne_seat", Transform3D(Basis.looking_at(face, d.global_basis.y), d.to_global(th["at"])))
+		var arena := hall.grow(-0.5)
+		m.set_meta("arena_in", func(p: Vector3) -> bool:
+			if not is_instance_valid(d):
+				return false
+			var l := d.to_local(p)
+			return l.y > -1.0 and l.y < CosmosDungeon.MAZE_H and arena.has_point(Vector2(l.x, l.z)))
+		m.global_basis = m.get_meta("throne_seat").basis
 	e["foes"].append(m)
 
 
@@ -595,13 +644,34 @@ static func _chest_key(pl: CosmosPlanet, site: Dictionary) -> String:
 	return "%s:%d" % [str(pl.rec.get("name", pl.name)), int(site.get("seed", 0))]
 
 
-## The chest in its deepest room: drachmas, once.
+## The chest in its deepest room: drachmas, once (the Labyrinth's treasure rooms' too: theirs, LABYRINTH_ROOM_LOOT).
 func open_dungeon_chest() -> void:
 	var d := dungeon_chest_here()
 	if d == null:
 		return
+	var i := int(d.get_meta("room_chest", -1))
+	if i >= 0 and d.walk():
+		d.walk().chests_open[i] = true
+		_room_loot(d, i)
+		return
 	d.chest_open = true
 	_loot(d.planet, d.site)
+
+
+## A treasure room's chest in the Labyrinth: drachmas and a few of the old kings' things, once ever.
+func _room_loot(d: CosmosDungeon, i: int) -> void:
+	var looted: Array = CosmosGame.extra.get("looted", [])
+	looted.append("%s:r%d" % [_chest_key(d.planet, d.site), i])
+	CosmosGame.extra["looted"] = looted
+	var dr := 2000 + _life_rng.randi_range(0, 2500)
+	CosmosGame.data.add_credits(dr)
+	var got: Array = []
+	for k in 2:
+		var it: Array = LABYRINTH_ROOM_LOOT[_life_rng.randi() % LABYRINTH_ROOM_LOOT.size()]
+		var nn := _life_rng.randi_range(1, int(it[1]))
+		CosmosGame.data.add_item(str(it[0]), nn)
+		got.append("%d %s" % [nn, str(it[2])])
+	hud.flash("The chest: %d drachmas, %s" % [dr, " and ".join(got)], 5.0)
 
 
 ## The dungeon whose shut chest is within reach of you, or null.
@@ -610,8 +680,15 @@ func dungeon_chest_here() -> CosmosDungeon:
 		return null
 	for d: CosmosDungeon in dungeons_live():
 		var hl := d.to_local(walker.global_position)
+		d.set_meta("room_chest", -1)   # (a treasure room's chest within reach: its index - open_dungeon_chest's; -1 the main one)
 		if not d.chest_open and absf(hl.y - d.chest_at.y) < 2.0 and Vector2(hl.x - d.chest_at.x, hl.z - d.chest_at.z).length() < 2.2:
 			return d
+		var lw := d.walk()
+		for i in (lw.chests.size() if lw else 0):
+			var at: Vector3 = lw.chests[i]
+			if not lw.chests_open[i] and absf(hl.y - at.y) < 2.0 and Vector2(hl.x - at.x, hl.z - at.z).length() < 2.2:
+				d.set_meta("room_chest", i)
+				return d
 	return null
 
 

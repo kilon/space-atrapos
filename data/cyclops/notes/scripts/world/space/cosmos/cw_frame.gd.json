@@ -6,9 +6,9 @@
  },
  "blocks": {
   "func _process": {
-   "hash": "544fcd8e24c4",
+   "hash": "5882d97fea3b",
    "role": "The world's heartbeat: each frame it moves the origin, lights the scene for where you are, refines the ground and runs the world's slower ticks.",
-   "how": "Works out where you are (on foot, inside your ship, in a port's hall, under ground, inside a gas giant) and sets the sun's direction, strength, colour and shadows and the ambient light to suit - dimmed by the weather's cloud cover and storms, tinted and darkened by a gas giant's air (`gas.sun_k`, `sun_tint`, `ambient`); then the LOD, the per-frame checks, and timed ticks: life every 0.5 s, traffic every 1 s. Between the steps `_tt` marks the time for the timed tour.",
+   "how": "Works out where you are (on foot, inside your ship, in a port's hall, under ground, in the Labyrinth, inside a gas giant) and sets the sun's direction, strength, colour and shadows and the ambient light to suit - `AMBIENT_MAZE` in a maze dungeon, `AMBIENT_UNDER` in other ones and caves; dimmed by the weather's cloud cover and storms, tinted and darkened by a gas giant's air (`gas.sun_k`, `sun_tint`, `ambient`); then the LOD, the per-frame checks, and timed ticks: life every 0.5 s, traffic every 1 s. Between the steps `_tt` marks the time for the timed tour.",
    "why": "Everything that changes with your place in the world is decided in one spot, so lighting never disagrees between systems; the timers keep heavy ticks out of most frames; the step marks show which of them costs.",
    "change": "Add new per-frame work at the end, paced by a timer when it can wait, with a `_tt` mark after it. Lighting constants are in cw_base; a new kind of place with its own light blends in here like `in_gas`. Check `fps_test.py 3d` after any addition (on \"optimise\")."
   },
@@ -125,10 +125,10 @@
    "change": "Change the 1.4 for bouncier or softer hits; damage is not applied here, unlike `_ship_push`."
   },
   "func camera_clear": {
-   "hash": "478fb1e62c81",
-   "role": "Stops the third-person camera before it would pass into anything solid: hulls, stations, crates, hangar walls, tunnels, trees, boulders, bridges and the ground.",
-   "how": "Near dug ground (on foot, not in a dungeon) marches out from the pivot in 0.5 m steps sampling the ground's density, and on finding rock halves the last step three times to place the wall; then shortens the line against each \"cam_solid\" node (its `cam_hit`, its hull grid, or its parts' boxes, cached in `cam_parts` meta), then samples the ground, bridges and rocks along it.",
-   "why": "The standing rule is that the camera never clips; without it you'd see through walls and hulls. A density sample is costly: coarse steps plus a short bisection find a cave wall to about 6 cm with far fewer samples than 0.25 m steps.",
+   "hash": "fdb009808d3a",
+   "role": "Stops the third-person camera before it would pass into anything solid: hulls, stations, crates, hangar walls, tunnels, dungeon walls, trees, boulders, bridges and the ground.",
+   "how": "Near dug ground (on foot, not in a dungeon) marches out from the pivot in 0.5 m steps sampling the ground's density, and on finding rock halves the last step three times to place the wall; then shortens the line against each \"cam_solid\" node (its `cam_hit`, its hull grid, or its parts' boxes, cached in `cam_parts` meta), then samples the ground, bridges and rocks along it. In a dungeon the result is last pushed `CAM_KEEP` clear of its blocks all round by `dungeon.cam_keep`.",
+   "why": "The standing rule is that the camera never clips; without it you'd see through walls and hulls. A density sample is costly: coarse steps plus a short bisection find a cave wall to about 6 cm with far fewer samples than 0.25 m steps. A dungeon's narrow passages need clearance sideways too, not only along the line, or the near plane's corners show through.",
    "change": "Make new solids join the \"cam_solid\" group (optionally with `cam_reach` meta or a `cam_hit` method). Keep the sample count low - it runs every frame; the 0.5 m step assumes rock thicker than that."
   },
   "func _seg_box": {
@@ -205,6 +205,11 @@
    "why": "Finding which part of the frame is slow needs the frame cut into named pieces, without a profiler and without cost in play.",
    "change": "Call it after each new step in `_process` with a name of its own; `_process` sets the first mark.",
    "hash": "8b5b58dec29b"
+  },
+  "const CAM_KEEP": {
+   "role": "Metres the camera is kept from a dungeon's walls, floor and ceiling (CosmosDungeon.cam_keep).",
+   "change": "Must stay above the near plane's corner reach (~0.4 m) or walls clip; much larger and the camera can't fit in a 5 m passage beside you.",
+   "hash": "4151cff7e8a7"
   }
  }
 }

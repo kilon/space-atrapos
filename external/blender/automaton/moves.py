@@ -12,7 +12,9 @@ hit, block, ko, climb (up a wall or a cliff, hands and feet in turn - CLIMB_STRI
 forearms on the counter), carry / carry_idle (a crate in both hands, the palms on its sides), put_down /
 pick_up (squatting to set the crate on the floor / take it up - 1.4 s each; see PUT_RELEASE, PICK_GRIP), console (at a terminal:
 typing on its panel, touching its screen), yield / yield_idle (the Minotaur's alone: beaten, down on one knee, its head
-bowed - then kneeling, breathing), swim / swim_idle (at the surface: a head-up crawl, treading water - the
+bowed - then kneeling, breathing; and his labrys in both fists: his own guard, axe_swing / axe_overhead /
+axe_backhand (the "hit" frame the blow lands), leap_slam (a leap at you and a slam - "off" / "land"; the game carries
+him through the air), throne_idle / throne_rise (seated on his throne, waiting; up with a roar - "roar")), swim / swim_idle (at the surface: a head-up crawl, treading water - the
 water line SWIM_LINE 1.25 m up the model, at the neck), dive / dive_idle (underwater: a breaststroke, hovering). With it:
 gun_idle, gun_walk, gun_run, raise (to the shoulder), fire. "marks": the frame
 a strike lands ("hit"), a spell lets go ("cast"), the feet leave / touch the ground ("off", "land"), the hands let go of the crate /
@@ -843,6 +845,361 @@ def yield_idle(n=48):
     return out
 
 
+# ------------------------------------------------------------------ the Minotaur's labrys
+# The labrys rides a bone of its own in the right fist (minotaur.py: GRIP, HAFT), so where it points is where the
+# right hand turns it: the elbow's side and the wrist's bend. axe_fit() finds the two for the haft's direction a key
+# pose wants; axe_hold() puts the left fist round the haft below the right one, frame by frame (both hands on it
+# through a swing). Every target of these is the root's ("w": left, forward, up - the model's metres; the game x1.6).
+
+AXE_LEFT = -0.13        # (m along the haft from the right fist's grip: the left fist, toward the pommel)
+FIST = (0.0, 0.075, 0.0)   # (the fist's middle from the wrist, the hand bone's axes)
+_AXE = []
+
+
+def _axe_local():
+    """The labrys's grip and its haft's way in the right hand bone's own axes (its rest: down the arm, z forward)."""
+    if not _AXE:
+        import minotaur
+        r0 = kit.frame((0, 0, -1), (0, -1, 0))
+        head = kit.Vector((-kit.SHOULDER.x, kit.SHOULDER.y, kit.SHOULDER.z - kit.UPPER - kit.FORE))
+        _AXE.extend([r0.transposed() @ (minotaur.GRIP - head), r0.transposed() @ minotaur.HAFT])
+    return _AXE
+
+
+def axe_of(pose):
+    """A pose's labrys: (its grip, its haft's way) in Blender's axes."""
+    g, h = _axe_local()
+    m = kit.solve(pose, extra=False)["hand.R"]
+    return m @ g, (m.to_3x3() @ h).normalized()
+
+
+def _sphere(n):
+    out = []
+    for i in range(n):
+        z = 1.0 - 2.0 * (i + 0.5) / n
+        r = math.sqrt(max(0.0, 1.0 - z * z))
+        a = i * 2.399963
+        out.append((r * math.cos(a), r * math.sin(a), z))
+    return out
+
+
+AXE_HEAD = 0.72          # (m along the haft from the grip: the bits' middle - minotaur.labrys)
+
+
+def axe_head(pose):
+    """Where a pose's labrys has its head (the bits' middle), Blender's axes."""
+    g, h = axe_of(pose)
+    return g + h * AXE_HEAD
+
+
+def axe_fit(pose, want, pole=None, keep=0.25, near=False, head=None):
+    """The pose with the right elbow's side and the wrist's bend chosen so the haft points along `want` (left,
+    forward, up) - the elbow kept toward `pole` (the hand's space; `keep`: how much that counts). head: where the
+    labrys's head should be (left, forward, up; the root's) - the right fist moved too, to put it there. near: only
+    a search round the pose's own (a frame between keys: kept close to them)."""
+    p = kit.full(pose)
+    w = kit.V(*want).normalized()
+    p0 = kit.Vector(pole or p["elbowR"]).normalized()
+    w0 = p["wristR"]
+    H = kit.V(*head) if head is not None else None
+    if H is not None:                   # (the fist where the head would put it: in the root's space)
+        f = H - w * (AXE_HEAD + 0.06)
+        p["handR"] = ("w", (f.x, -f.y, f.z))
+        if pose.get("handR", ("w",))[0] != "w":
+            p["elbowR"] = tuple(p0)
+
+    def cost(q):
+        g, h = axe_of(q)
+        c = math.acos(max(-1.0, min(1.0, h.dot(w)))) + keep * (1.0 - kit.Vector(q["elbowR"]).normalized().dot(p0)) \
+            + (0.004 * abs(q["wristR"] - w0) if near else 0.0015 * abs(q["wristR"]))
+        if H is not None:
+            c += 4.0 * ((g + h * AXE_HEAD) - H).length
+        return c
+    best, bc = p, cost(p)
+    for d in ([] if near else _sphere(48)):
+        for wr in range(-80, 81, 16):
+            q = P(p, elbowR=d, wristR=float(wr))
+            c = cost(q)
+            if c < bc:
+                best, bc = q, c
+    step, wstep, hstep = (0.12, 6.0, 0.03) if near else (0.25, 8.0, 0.06)
+    for _ in range(20 if H is not None else 14):    # (then closer, round the best)
+        e = kit.Vector(best["elbowR"])
+        tried = False
+        for dv in ((step, 0, 0), (-step, 0, 0), (0, step, 0), (0, -step, 0), (0, 0, step), (0, 0, -step)):
+            q = P(best, elbowR=tuple((e + kit.Vector(dv)).normalized()))
+            c = cost(q)
+            if c < bc:
+                best, bc, tried = q, c, True
+        for dw in (wstep, -wstep):
+            q = P(best, wristR=max(-85.0, min(85.0, best["wristR"] + dw)))
+            c = cost(q)
+            if c < bc:
+                best, bc, tried = q, c, True
+        if H is not None:
+            hp = best["handR"][1]
+            for dv in ((hstep, 0, 0), (-hstep, 0, 0), (0, hstep, 0), (0, -hstep, 0), (0, 0, hstep), (0, 0, -hstep)):
+                q = P(best, handR=("w", (hp[0] + dv[0], hp[1] + dv[1], hp[2] + dv[2])))
+                c = cost(q)
+                if c < bc:
+                    best, bc, tried = q, c, True
+        if not tried:
+            step, wstep, hstep = step * 0.5, wstep * 0.5, hstep * 0.5
+    best["elbowR"] = tuple(best["elbowR"])
+    return best
+
+
+AXE_UP = (AXE_LEFT, -0.04, 0.12, 0.26, 0.4)   # (where else the left fist may hold it: higher up, toward the head)
+
+
+def axe_two(pose, at=AXE_LEFT, near=None):
+    """The pose with the left fist round the haft, `at` m along it from the right one's grip - or, where it can't
+    reach there (the haft hanging down the back), where it best can further up (AXE_UP; `near`: the last frame's
+    hold, kept to if it can)."""
+    p = kit.full(pose)
+    g, h = axe_of(p)
+    best = None
+    for a in ((at,) if near is False else AXE_UP if at == AXE_LEFT else (at,)):
+        want = g + h * a
+        q = dict(p)
+        t = want + kit.Vector((0.0, 0.0, 0.06))
+        for _ in range(9):
+            q["handL"] = ("w", (t.x, -t.y, t.z))
+            m = kit.solve(q, extra=False)["hand.L"]
+            t = t + (want - m @ kit.Vector(FIST))
+        q["handL"] = ("w", (t.x, -t.y, t.z))
+        q["axe_at"] = a
+        m = kit.solve(q, extra=False)["hand.L"]
+        gap = (want - m @ kit.Vector(FIST)).length
+        score = gap + 0.02 * abs(a - AXE_LEFT) + (0.15 * abs(a - near) if isinstance(near, float) else 0.0)
+        if best is None or score < best[0]:
+            best = (score, q)
+    p = best[1]
+    p["gripL"] = 1.0
+    p["gripR"] = 1.0
+    return p
+
+
+def axe_hold(poses, frames=None, at=AXE_LEFT):
+    """Each pose (of `frames`, or all) with the left fist kept round the haft."""
+    last = None
+    for i in (range(len(poses)) if frames is None else frames):
+        poses[i] = axe_two(poses[i], at, near=last)
+        last = poses[i].pop("axe_at", None)
+    return poses
+
+
+def axe_key(base, want, pole=None, two=True, head=None, **over):
+    """A key pose: base with `over`, the right arm turned so the haft points along `want` (and its head at `head`,
+    if given), both fists on it."""
+    p = axe_fit(P(base, **over), want, pole, head=head)
+    p = axe_two(p) if two else p
+    p.pop("axe_at", None)
+    p["axe"] = tuple(want)
+    return p
+
+
+def _slerp(a, b, t):
+    a, b = kit.Vector(a).normalized(), kit.Vector(b).normalized()
+    d = max(-1.0, min(1.0, a.dot(b)))
+    om = math.acos(d)
+    if om < 1e-4:
+        return a
+    if om > math.pi - 1e-3:          # (opposite: round by way of up)
+        m = (kit.Vector((0, 0, 1)) - a * a.z).normalized()
+        return _slerp(a, m, t * 2) if t < 0.5 else _slerp(m, b, t * 2 - 1)
+    return (a * math.sin((1 - t) * om) + b * math.sin(t * om)) / math.sin(om)
+
+
+def axe_frames(*keys, hold=None):
+    """Like K(), for keys made by axe_key: between them the haft's way swung round (along the great circle between
+    the keys' ways, eased as the pose is) and every frame's right arm fitted to it - the head flies round smoothly,
+    not as the arm's controls blend; both fists on it throughout (or in `hold`'s frames)."""
+    poses = K(*[(k[0], k[1]) + tuple(k[2:]) for k in keys])
+    for i in range(len(keys) - 1):
+        f0, p0 = keys[i][0], keys[i][1]
+        f1, p1 = keys[i + 1][0], keys[i + 1][1]
+        e = keys[i + 1][2] if len(keys[i + 1]) > 2 else "io"
+        for f in range(f0 + 1, f1):
+            t = kit._ease(e, (f - f0) / float(f1 - f0))
+            w = _slerp(p0["axe"], p1["axe"], t)
+            prev = poses[f - 1]
+            # (from the last frame's arm, and from the blend of the keys' - the nearer of the two)
+            a = axe_fit(P(poses[f], elbowR=prev["elbowR"], wristR=prev["wristR"]), (w.x, w.y, w.z), keep=0.4, near=True)
+            b = axe_fit(poses[f], (w.x, w.y, w.z), pole=prev["elbowR"], keep=0.4, near=True)
+            wv = kit.V(w.x, w.y, w.z).normalized()
+            ca = math.acos(max(-1.0, min(1.0, axe_of(a)[1].dot(wv)))) + 0.004 * abs(a["wristR"] - prev["wristR"])
+            cb = math.acos(max(-1.0, min(1.0, axe_of(b)[1].dot(wv)))) + 0.004 * abs(b["wristR"] - prev["wristR"])
+            poses[f] = a if ca <= cb else b
+    for i, p in enumerate(poses):
+        p.pop("axe", None)
+    return axe_hold(poses, hold)
+
+
+# The fighting stance with the labrys (the Minotaur's guard): low, the left foot leading, the haft across the body
+# in both fists - the right one by the belly, the head up over the right shoulder. (He stands 1.6 times the model's
+# size in the game: you come to his chest - so his blows cut low, through where you'd be: ~0.8 m up the model.)
+AXE_GUARD = dict(pelvis=(0.0, 0.0, -0.11), pyaw=-22, lean=8, hpitch=4,
+                 footL=("w", (0.13, 0.22, 0)), fyawL=-8, footR=("w", (-0.17, -0.22, 0)), fyawR=40,
+                 kneeL=(0.25, 1.0, 0.0), kneeR=(-0.25, 1.0, 0.0),
+                 handR=("w", (-0.1, 0.34, 1.0)), elbowR=(-0.8, -0.3, -0.6), elbowL=(0.8, -0.4, -0.6), gripR=1.0, gripL=1.0)
+AXE_GUARD_WANT = (-0.32, -0.12, 1.0)
+_GUARD = []
+
+
+def _guard_axe():
+    if not _GUARD:
+        _GUARD.append(axe_key(AXE_GUARD, AXE_GUARD_WANT, head=(-0.32, 0.26, 1.66)))
+    return dict(_GUARD[0])
+
+
+def axe_guard(n=20):
+    """The stance, alive: a heavy sway, the labrys's head nodding with the breath."""
+    g = _guard_axe()
+    out = []
+    for i in range(n):
+        a = TAU * i / n
+        p = dict(g)
+        pv = g["pelvis"]
+        p["pelvis"] = (pv[0], pv[1] + 0.01 * math.sin(a), pv[2] + 0.012 * math.cos(a))
+        p["lean"] = g["lean"] + 1.5 * math.sin(a)
+        hr = g["handR"][1]
+        p["handR"] = ("w", (hr[0], hr[1], hr[2] + 0.012 * math.cos(a)))
+        p.pop("axe", None)
+        out.append(p)
+    return axe_hold(out)
+
+
+AXE_STRIDE = dict(footL=("w", (0.15, 0.36, 0)), fyawL=-14, footR=("w", (-0.19, -0.26, 0.02)), fyawR=30, fpitchR=24)
+
+
+def axe_swing():
+    """The great sweep, right to left and down: wound back far over the right shoulder (the head high behind), the
+    body uncoils - a step in, the twist through - the head cutting across in front at your chest's height (the
+    hit, frame 14: ~1.1 m in front of the model - ~1.8 m in the game), on round and down to the left; back to the
+    guard. 1.03 s."""
+    g = _guard_axe()
+    wind = axe_key(AXE_GUARD, (-0.5, -0.6, 0.62), head=(-0.78, -0.42, 1.78), pyaw=-50, twist=-38, lean=4, hpitch=-2,
+                   pelvis=(0.0, -0.06, -0.15), elbowR=(-0.6, -0.5, -0.7), elbowL=(0.3, -0.5, -0.8))
+    mid = axe_key(AXE_GUARD, (-0.7, 0.55, -0.2), head=(-0.78, 0.62, 1.22), pyaw=-18, twist=-6, lean=10, pelvis=(0.0, 0.06, -0.16),
+                  elbowR=(-0.7, -0.4, -0.6), **AXE_STRIDE)
+    hit = axe_key(AXE_GUARD, (0.1, 0.9, -0.4), head=(0.04, 1.1, 0.84), pyaw=8, twist=22, lean=16, pelvis=(0.0, 0.12, -0.2),
+                  elbowR=(-0.4, -0.6, -0.7), **AXE_STRIDE)
+    follow = axe_key(AXE_GUARD, (0.85, 0.15, -0.5), head=(0.82, 0.42, 0.56), pyaw=30, twist=40, lean=18, pelvis=(0.0, 0.08, -0.2),
+                     elbowR=(-0.2, -0.8, -0.6), **AXE_STRIDE)
+    return axe_frames((0, g), (9, wind, "io"), (12, mid, "i"), (14, hit, "l"), (18, follow, "o"), (30, g, "io"))
+
+
+def axe_overhead():
+    """The down-chop: the labrys raised high over the head (its head hanging down the back), leaning back - then
+    all the weight down through it, a lunge, the bits into the ground in front (the hit, frame 15: ~1.15 m in front);
+    a moment there, wrenched up, back to the guard. 1.2 s."""
+    g = _guard_axe()
+    raise_ = axe_key(AXE_GUARD, (0.0, -0.5, -0.86), head=(-0.04, -0.42, 1.5), pyaw=-14, twist=-6, lean=-12, hpitch=-14,
+                     pelvis=(0.0, -0.05, -0.06), elbowR=(-0.9, 0.1, 0.4), elbowL=(0.9, 0.1, 0.4))
+    top = axe_key(AXE_GUARD, (0.0, 0.3, 0.95), head=(-0.04, 0.5, 2.55), pyaw=-10, lean=4, hpitch=-6, pelvis=(0.0, 0.04, -0.12),
+                  elbowR=(-0.9, 0.0, 0.2), elbowL=(0.9, 0.0, 0.2), **AXE_STRIDE)
+    hit = axe_key(AXE_GUARD, (0.0, 0.6, -0.8), head=(-0.02, 1.15, 0.3), pyaw=-6, lean=30, hpitch=-16, pelvis=(0.0, 0.18, -0.32),
+                  elbowR=(-0.6, -0.5, -0.6), elbowL=(0.6, -0.5, -0.6),
+                  footL=("w", (0.17, 0.42, 0)), fyawL=-10, footR=("w", (-0.2, -0.3, 0.02)), fyawR=26, fpitchR=26,
+                  kneeL=(0.3, 1.0, 0.0))
+    return axe_frames((0, g), (10, raise_, "io"), (13, top, "i"), (15, hit, "l"), (21, hit), (36, g, "io"))
+
+
+def axe_backhand():
+    """The back cut, left to right: the labrys drawn across over the left shoulder, the body turned away - then
+    unwound, the head cutting back across in front at your chest's height (the hit, frame 12), on round to the
+    right. 0.93 s."""
+    g = _guard_axe()
+    wind = axe_key(AXE_GUARD, (0.55, -0.5, 0.65), head=(0.72, -0.3, 1.62), pyaw=18, twist=34, lean=6, pelvis=(0.0, -0.03, -0.14),
+                   elbowR=(-0.3, -0.6, -0.7), elbowL=(0.9, -0.2, -0.5))
+    hit = axe_key(AXE_GUARD, (-0.4, 0.85, -0.3), head=(-0.12, 1.1, 0.92), pyaw=-30, twist=-20, lean=14, pelvis=(0.0, 0.1, -0.18),
+                  elbowR=(-0.9, -0.3, -0.4), **AXE_STRIDE)
+    follow = axe_key(AXE_GUARD, (-0.9, -0.2, -0.3), head=(-0.95, 0.3, 0.75), pyaw=-50, twist=-34, lean=12, pelvis=(0.0, 0.06, -0.17),
+                     elbowR=(-1.0, -0.1, -0.3), **AXE_STRIDE)
+    return axe_frames((0, g), (8, wind, "io"), (12, hit, "i"), (16, follow, "o"), (28, g, "io"))
+
+
+def leap_slam():
+    """The leap: down into a deep crouch (the labrys drawn back low), a launch (frame 13: the feet leave the ground
+    - "off"), in the air the knees drawn up and the labrys swung up over the head, both fists on it, the body
+    arched back; then the legs reach down and the labrys comes over and down - landing (frame 27: "land", "hit")
+    in a deep crouch, the bits slammed into the ground in front; a heavy moment there, up into the guard. In place:
+    the game carries him through the air between "off" and "land" (and stretches that part to the flight). 1.73 s."""
+    g = _guard_axe()
+    crouch = axe_key(AXE_GUARD, (-0.3, -0.8, 0.5), head=(-0.55, -0.62, 1.2), pyaw=-10, twist=-14, lean=32, hpitch=-24,
+                     pelvis=(0.0, -0.04, -0.44), footL=("w", (0.16, 0.16, 0)), fyawL=0, footR=("w", (-0.18, -0.16, 0)), fyawR=16,
+                     kneeL=(0.35, 1.0, 0.0), kneeR=(-0.35, 1.0, 0.0), elbowR=(-0.7, -0.6, -0.3))
+    launch = axe_key(AXE_GUARD, (-0.1, -0.5, 0.86), head=(-0.18, -0.1, 2.35), pyaw=0, twist=0, lean=-4, hpitch=-14,
+                     pelvis=(0.0, 0.08, 0.02), footL=("p", (0.11, -0.14, -0.86)), fpitchL=58, footR=("p", (-0.11, -0.22, -0.84)), fpitchR=58,
+                     kneeL=(0.1, 1.0, 0.0), kneeR=(-0.1, 1.0, 0.0), elbowR=(-0.9, 0.0, 0.2), elbowL=(0.9, 0.0, 0.2))
+    air = axe_key(AXE_GUARD, (0.0, -0.42, -0.9), head=(-0.05, -0.36, 1.45), pyaw=0, twist=0, lean=-16, hpitch=-18,
+                  pelvis=(0.0, 0.0, 0.04), footL=("p", (0.14, 0.24, -0.56)), fpitchL=30, kneeL=(0.3, 1.0, 0.6),
+                  footR=("p", (-0.14, 0.12, -0.62)), fpitchR=34, kneeR=(-0.3, 1.0, 0.6), elbowR=(-0.9, 0.1, 0.4), elbowL=(0.9, 0.1, 0.4))
+    reach = axe_key(air, (0.0, 0.3, 0.95), head=(-0.04, 0.52, 2.6), lean=-4, hpitch=-12,
+                    footL=("p", (0.16, 0.16, -0.78)), fpitchL=18, footR=("p", (-0.16, 0.04, -0.8)), fpitchR=20,
+                    elbowR=(-0.9, 0.0, 0.2), elbowL=(0.9, 0.0, 0.2))
+    slam = axe_key(AXE_GUARD, (0.0, 0.72, -0.69), head=(0.0, 1.22, 0.28), pyaw=-4, twist=0, lean=40, hpitch=-26,
+                   pelvis=(0.0, 0.16, -0.5), footL=("w", (0.24, 0.28, 0)), fyawL=-10, footR=("w", (-0.24, -0.16, 0)), fyawR=20,
+                   kneeL=(0.5, 1.0, 0.0), kneeR=(-0.5, 1.0, 0.0), elbowR=(-0.6, -0.5, -0.6), elbowL=(0.6, -0.5, -0.6))
+    rise = axe_key(slam, (-0.2, 0.3, 0.9), head=(-0.3, 0.72, 1.55), pelvis=(0.0, 0.08, -0.3), lean=22, hpitch=-8)
+    return axe_frames((0, g), (9, crouch, "io"), (13, launch, "o"), (18, air, "o"), (23, air), (25, reach, "io"), (27, slam, "i"),
+                      (34, slam), (42, rise, "io"), (52, g, "io"))
+
+
+# The throne: the Minotaur sits it, waiting, till you come into his hall. The root (the model's origin) is where his
+# feet stand on the dais - so he rises where he sits. A high seat: its top THRONE_SEAT m up (his thighs' undersides),
+# its front edge THRONE_EDGE m behind his feet, his hips THRONE_BACK behind them, his back against a backrest
+# THRONE_REST behind them, the knees apart (THRONE_KNEES m either side, their outsides); the left hand on the left
+# knee, the right fist on the right one round the labrys's haft, upright beside him. (x1.6 in the game: the seat
+# 0.88 m up, its front 0.51 m behind his feet, the backrest 1.24 m behind them, the knees 0.59 m either side -
+# DungeonLook.THRONE_SEAT_H / THRONE_SEAT_BACK.)
+THRONE_SEAT = 0.55      # (m, the model's)
+THRONE_EDGE = 0.32
+THRONE_BACK = 0.5
+THRONE_REST = 0.775
+THRONE_KNEES = 0.37
+THRONE = dict(pelvis=(0.0, -THRONE_BACK, THRONE_SEAT + 0.14 - kit.PELVIS_Z), pyaw=0, lean=-8, hpitch=12, twist=0,
+              footL=("w", (0.22, 0.0, 0)), fyawL=16, kneeL=(0.45, 1.0, 0.1),
+              footR=("w", (-0.22, 0.0, 0)), fyawR=16, kneeR=(-0.45, 1.0, 0.1),
+              handL=("w", (0.24, -0.06, 0.74)), elbowL=(0.6, -1.0, -0.3), wristL=-30, gripL=0.45,
+              handR=("w", (-0.26, -0.04, 0.8)), elbowR=(-0.6, -1.0, -0.3), gripR=1.0)
+_THRONE = []
+
+
+def _throne():
+    if not _THRONE:
+        _THRONE.append(axe_fit(THRONE, (-0.05, 0.08, 1.0), keep=0.6))
+    return dict(_THRONE[0])
+
+
+def throne_idle(n=72):
+    """Seated on the throne, waiting: breathing slow and heavy, the great head turning a little now and then."""
+    return seated(_throne(), n)
+
+
+def throne_rise():
+    """Up from the throne: leaning forward, the hands pushing on the knees, standing - the feet where they were
+    (the root) - then the labrys raised high in the right fist, the left fist out, the head thrown back in a roar
+    ("roar", frame 34) - and down into the guard. 1.9 s."""
+    t = _throne()
+    t["axe"] = (-0.05, 0.08, 1.0)
+    lean = P(t, lean=34, hpitch=-6, pelvis=(0.0, -THRONE_BACK + 0.06, t["pelvis"][2] + 0.02),
+             handL=("w", (0.24, -0.02, 0.7)), handR=("w", (-0.26, 0.0, 0.76)))
+    half = axe_fit(P(t, lean=24, hpitch=-4, pelvis=(0.0, -THRONE_BACK * 0.45, -0.18), handL=("w", (0.22, 0.0, 0.7)),
+                     handR=("w", (-0.3, 0.12, 0.95)), elbowR=(-0.6, -0.6, -0.5), gripL=0.5), (-0.1, 0.15, 1.0))
+    stand = axe_fit(P(t, lean=4, hpitch=0, pelvis=(0.0, 0.0, -0.02), handL=("c", (0.36, 0.08, -0.58)), elbowL=(0.3, -1.0, -0.3),
+                      handR=("w", (-0.34, 0.12, 1.02)), elbowR=(-0.5, -0.8, -0.4), gripL=0.8, wristL=0), (-0.1, 0.15, 1.0))
+    roar = axe_fit(P(t, lean=-14, hpitch=-30, pelvis=(0.0, -0.02, -0.1), fyawL=24, fyawR=24,
+                     footL=("w", (0.26, 0.04, 0)), footR=("w", (-0.26, -0.04, 0)),
+                     handL=("c", (0.56, 0.3, -0.1)), elbowL=(1.0, -0.3, -0.5), gripL=1.0, wristL=0,
+                     handR=("w", (-0.42, 0.12, 2.0)), elbowR=(-1.0, 0.0, 0.0)), (-0.25, 0.25, 1.0))
+    half["axe"], stand["axe"], roar["axe"] = (-0.1, 0.15, 1.0), (-0.1, 0.15, 1.0), (-0.25, 0.25, 1.0)
+    roar2 = P(roar, hpitch=-34, lean=-16)
+    return axe_frames((0, t), (10, lean, "io"), (20, half, "io"), (28, stand, "io"), (34, roar, "o"), (44, roar2), (56, _guard_axe(), "io"),
+                      hold=[56])
+
+
 # ------------------------------------------------------------------ swimming
 # (the player in water - CosmosWalker: at the surface its origin is SWIM_DEPTH = 1.25 m under the water, so the
 # water line is 1.25 m up the model: "swim" (a head-up crawl) and "swim_idle" (treading water) keep the head and
@@ -1171,8 +1528,15 @@ def clips(skin="automaton"):
         del c["idle"], c["run"]         # (a pirate without its rifle up is in its fighting stance, and walks)
     else:                               # (the towns' people: they stand, walk, run - and guards fight)
         c.update({"side": dict(poses=side(), marks={"hit": 7})})
-    if skin == "minotaur":              # (the labyrinth's boss: beaten, it kneels and yields)
-        c.update({"yield": dict(poses=yield_()), "yield_idle": dict(poses=yield_idle(), loop=True)})
+    if skin == "minotaur":              # (the labyrinth's boss: beaten, it kneels and yields; its labrys swung in both fists)
+        c.update({"yield": dict(poses=yield_()), "yield_idle": dict(poses=yield_idle(), loop=True),
+                  "guard": dict(poses=axe_guard(), loop=True),
+                  "axe_swing": dict(poses=axe_swing(), marks={"hit": 14}),
+                  "axe_overhead": dict(poses=axe_overhead(), marks={"hit": 15}),
+                  "axe_backhand": dict(poses=axe_backhand(), marks={"hit": 12}),
+                  "leap_slam": dict(poses=leap_slam(), marks={"off": 13, "land": 27, "hit": 27}),
+                  "throne_idle": dict(poses=throne_idle(), loop=True),
+                  "throne_rise": dict(poses=throne_rise(), marks={"up": 28, "roar": 34})})
     c.update(gun_clips(skin))
     if skin in STOW:
         stow(c, skin)

@@ -1,0 +1,171 @@
+extends RefCounted
+## The glow-worms of the Labyrinth's great cavern: hundreds on its roof, each a pale glowing larva against the rock, and
+## from each a thread of glowing silk hung straight down, beaded with drops of light - the longest to half the cavern's
+## height - and their light on the roof (a few soft lights in among them). `plan` (a worker: where each one is, found on
+## the rock itself) then `build` (the nodes). CosmosVoxels makes them with its props. A script of its own, no class
+## name: loaded by path.
+
+const WORMS := 520             # on the roof
+const BEADS := 9               # drops of light down a thread
+const WORM_LEN := 0.32         # m
+const WORM_R := 0.045
+const THREAD_R := 0.009
+const BEAD_R := 0.028
+const LIGHTS := 7
+const SEEN := 300.0            # m: drawn within this
+const GLOW := Color(0.32, 0.92, 1.0)
+const MIN_HANG := 1.5          # m: the shortest thread
+
+
+## (Worker) Where they hang: {worms, threads, beads: MultiMesh buffers (planet-local), lights: their places, aabb}.
+## `H`: the cavern's hall (PlanetCaves - d, way, side, hf, xc, rh, rv, mid, face), `cv` its caves (the rock found
+## by its field), `R` the world's radius.
+static func plan(cv: PlanetCaves, H: Dictionary, R: float, seed: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed * 13 + 5
+	var d: Vector3 = H["d"]
+	var way: Vector3 = H["way"]
+	var side: Vector3 = H["side"]
+	var hf: float = H["hf"]
+	var xc: float = H["xc"]
+	var rh: float = H["rh"]
+	var rv: float = H["rv"]
+	var mid: float = H["mid"]
+	var face: float = H["face"]
+	var half := hf + (mid + rv) * 0.5   # (half the cavern's height: the longest threads' ends)
+	var worms := PackedFloat32Array()
+	var threads := PackedFloat32Array()
+	var beads := PackedFloat32Array()
+	var lights: Array = []
+	var lo := Vector3.ONE * INF
+	var hi := -Vector3.ONE * INF
+	var tries := 0
+	var n := 0
+	while n < WORMS and tries < WORMS * 4:
+		tries += 1
+		var a := rng.randf() * TAU
+		var q := sqrt(rng.randf()) * 0.9
+		var x := xc + cos(a) * q * rh
+		var s := sin(a) * q * rh
+		if x < face + 12.0:
+			continue   # (none over its mouth: open sky there)
+		var dir := (d * R + way * x + side * s).normalized()
+		var alt := hf + mid + rv * sqrt(maxf(1.0 - q * q, 0.0))
+		var p := dir * (R + alt - 4.0)
+		var f := cv.air(p)
+		if f < 0.5:
+			continue   # (in a stalactite, a column: not under the roof)
+		var ok := false
+		for k in 14:   # (up to the rock: the field's distance to its wall, stepped)
+			var step := clampf(f * 0.85, 0.08, 6.0)
+			p += dir * step
+			f = cv.air(p)
+			if f < 0.05:
+				ok = true
+				break
+		if not ok or p.length() - R - half < MIN_HANG + 1.0:
+			continue
+		var top := p - dir * 0.08
+		var b := _frame(dir, rng.randf() * TAU)
+		worms.append_array(_xf(b, top - dir * WORM_R))
+		var across := b.y.cross(dir)   # (a thread's frame: its axis down the way it hangs)
+		var room := top.length() - R - half
+		var len := maxf(MIN_HANG, room * pow(rng.randf(), 0.7))
+		var mid_t := top - dir * (len * 0.5 + WORM_R)
+		threads.append_array(_xf(Basis(b.y, dir * len, across), mid_t))
+		var nb := int(clampf(len / 1.2, 2.0, float(BEADS)))
+		for j in nb:
+			var t := (float(j) + rng.randf_range(0.2, 0.8)) / float(nb)
+			var k := rng.randf_range(0.7, 1.3)
+			beads.append_array(_xf(Basis(b.y * k, dir * k * 1.25, across * k), top - dir * (WORM_R + len * t)))
+		var foot := top - dir * (len + WORM_R)
+		lo = lo.min(foot).min(top)
+		hi = hi.max(foot).max(top)
+		if lights.size() < LIGHTS and n % (WORMS / LIGHTS) == 0:
+			lights.append(top - dir * 5.0)
+		n += 1
+	return {"worms": worms, "threads": threads, "beads": beads, "lights": lights, "aabb": AABB(lo, hi - lo).grow(1.0), "n": n}
+
+
+## (Main thread) The nodes from `plan`'s: under one Node3D (planet-local, as its parent).
+static func build(P: Dictionary) -> Node3D:
+	var root := Node3D.new()
+	root.name = "GlowWorms"
+	var mats := materials()
+	var worm := CapsuleMesh.new()
+	worm.radius = WORM_R
+	worm.height = WORM_LEN
+	worm.radial_segments = 6
+	worm.rings = 2
+	var thread := CylinderMesh.new()
+	thread.top_radius = THREAD_R
+	thread.bottom_radius = THREAD_R
+	thread.height = 1.0
+	thread.radial_segments = 4
+	thread.rings = 1
+	thread.cap_top = false
+	thread.cap_bottom = false
+	var bead := SphereMesh.new()
+	bead.radius = BEAD_R
+	bead.height = BEAD_R * 2.0
+	bead.radial_segments = 6
+	bead.rings = 3
+	var aabb: AABB = P["aabb"]
+	for e in [["Worms", worm, P["worms"], mats[0]], ["Threads", thread, P["threads"], mats[1]], ["Beads", bead, P["beads"], mats[2]]]:
+		var buf: PackedFloat32Array = e[2]
+		if buf.is_empty():
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = e[1]
+		mm.instance_count = buf.size() / 12
+		mm.buffer = buf
+		mm.custom_aabb = aabb
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = e[0]
+		mmi.multimesh = mm
+		mmi.material_override = e[3]
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = SEEN
+		root.add_child(mmi)
+	for at: Vector3 in P["lights"]:   # (their light on the roof round them)
+		var l := OmniLight3D.new()
+		l.light_color = GLOW
+		l.light_energy = 1.4
+		l.omni_range = 34.0
+		l.omni_attenuation = 1.2
+		l.shadow_enabled = false
+		l.light_specular = 0.2
+		l.position = at
+		root.add_child(l)
+	return root
+
+
+## [the worms', the threads', the drops'] materials (made once; CosmosWarm draws them at the title).
+static func materials() -> Array:
+	var key := "glowworm_mats"
+	var ml := Engine.get_main_loop()
+	if ml != null and ml.has_meta(key):
+		return ml.get_meta(key)
+	var out: Array = []
+	for e in [[Color(0.75, 0.95, 0.9), 2.6, 0.5], [GLOW, 1.1, 0.3], [GLOW, 4.5, 0.15]]:
+		var m := StandardMaterial3D.new()
+		m.albedo_color = e[0]
+		m.roughness = e[2]
+		m.emission_enabled = true
+		m.emission = GLOW
+		m.emission_energy_multiplier = e[1]
+		out.append(m)
+	if ml != null:
+		ml.set_meta(key, out)
+	return out
+
+
+static func _frame(up: Vector3, turn: float) -> Basis:
+	var t := up.cross(Vector3.UP if absf(up.y) < 0.9 else Vector3.RIGHT).normalized().rotated(up, turn)
+	# (a worm lies along the roof: its length across - the capsule's own axis is y)
+	return Basis(up, t, up.cross(t)).orthonormalized()
+
+
+static func _xf(b: Basis, o: Vector3) -> PackedFloat32Array:
+	return PackedFloat32Array([b.x.x, b.y.x, b.z.x, o.x, b.x.y, b.y.y, b.z.y, o.y, b.x.z, b.y.z, b.z.z, o.z])

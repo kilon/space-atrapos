@@ -57,17 +57,17 @@
    "change": "-",
    "hash": "928ea8fe3e0c"
   },
-  "const NO_CAVES": {
-   "role": "An empty cave-shape list for PlanetShape.carve (no cave's shape counted), and `PRE` - how many samples apart `mesh_all` first looks up the caves' air on a coarse lattice.",
-   "change": "A bigger `PRE` looks up the caves' field less often but risks missing thin walls; it relies on the field changing no faster than about one metre per metre (`far` in `mesh_all`).",
-   "hash": "aefa08395fbd"
-  },
   "func mesh_all": {
    "role": "Meshes one cube of ground (`size` m a side at corner `o`): returns [dug ground's arrays, cave rock's arrays, is it all deep underground], each [] if there's none.",
-   "how": "Heights on a tangent-plane grid (skipped when the cube is all deep in a cave and nothing is dug); each sample's density is the larger of the carved ground's (PlanetShape.carve, or just the height when no carve or dungeon is near) and the caves' air (PlanetCaves.air, read from a coarse lattice `PRE` samples apart wherever that lattice cell is plainly solid or plainly open, looked up exactly only near walls). It also records what made each sample air (the ground's face, a carve, a cave). Then surface nets: a vertex per crossed cell, a quad per crossed edge this cube owns (one voxel further on the sides in `ext`). A quad goes to the cave rock when a cave opened its air (or a cave's own carve at a mouth), else to the dug ground - kept there only within `RIM` of a carve. `only` filters to all, all but the cave walls, or the cave walls alone. Each output gets its own compacted vertex list; UV carries height and, for cave rock, how open to the sky it is.",
-   "why": "One density field for digs and caves makes them cut into each other cleanly. The lattice pre-pass skips most of the expensive cave look-ups, since most samples are far from a wall. `ext` lets a coarse cell overlap a fine neighbour so different voxel sizes leave no gap.",
-   "change": "Runs on workers: arrays only. The `kind` codes (0 face, 1 carve, 2 cave) and the UV meanings are read by terrain.gdshader and the cave material - change them together. Quads wind clockwise for Godot's front faces (the `flip` test).",
-   "hash": "c7a8db79b296"
+   "how": "Heights on a tangent-plane grid (skipped when the cube is all deep in a cave and nothing is dug); each sample's density is the larger of the carved ground's (PlanetShape.carve, or just the height when no carve or dungeon is near) and the caves' air (PlanetCaves.air, read from a coarse lattice `PRE` samples apart wherever that lattice cell is plainly solid or plainly open, looked up exactly only near walls). It also records what made each sample air: the ground's face, a carve, or a cave - and inside the Labyrinth cavern's dome (the shape's `lab_cave`, an ellipsoid a little bigger than the dome) cave air over the ground's face counts as the cave's, not the face's. Then surface nets: a vertex per crossed cell, a quad per crossed edge this cube owns (one voxel further on the sides in `ext`). A quad goes to the cave rock when a cave opened its air (or a cave's own carve at a mouth), else to the dug ground - kept there only within `RIM` of a carve. `only` filters to all, all but the cave walls, or the cave walls alone. Each output gets its own compacted vertex list; UV carries height and, for cave rock, how open to the sky it is.",
+   "why": "One density field for digs and caves makes them cut into each other cleanly. Inside the Labyrinth's cavern the terrain's own face is cut away (CosmosPlanet's portal in the terrain shader), so the cave's rock must be drawn there even where it lies over the ground's face - the arch's underside included - or the dome would show a hole. The lattice pre-pass skips most of the expensive cave look-ups, since most samples are far from a wall. `ext` lets a coarse cell overlap a fine neighbour so different voxel sizes leave no gap.",
+   "change": "Runs on workers: arrays only. The `kind` codes (0 face, 1 carve, 2 cave) and the UV meanings are read by terrain.gdshader and the cave material - change them together. The dome test's +4 m margin must cover the portal's cut. Quads wind clockwise for Godot's front faces (the `flip` test). A change to what the caves' rock looks like: raise `CAVE_GEN`.",
+   "hash": "0a041ed8587e"
+  },
+  "const CAVE_GEN": {
+   "role": "`CAVE_GEN` - the caves' meshing's generation: CosmosVoxels keeps the one its cells were made by, and when this differs (the mesher changed under live code) it makes every cell again. `NO_CAVES` - an empty cave-shape list for PlanetShape.carve (no cave's shape counted). `PRE` - how many samples apart `mesh_all` first looks up the caves' air on a coarse lattice.",
+   "change": "Raise `CAVE_GEN` whenever a change to `mesh_all` alters the caves' rock, so running worlds re-mesh their cells live. A bigger `PRE` looks up the caves' field less often but risks missing thin walls; it relies on the field changing no faster than about one metre per metre (`far` in `mesh_all`).",
+   "hash": "7f6274929aa5"
   }
  }
 }

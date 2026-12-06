@@ -3467,6 +3467,7 @@ func test_rifle_drawn_aimed_slung() -> void:
 	check_eq(w.gun_state, "slung", "the rifle starts on the back")
 	await _frames(3)
 	check(w.arms.has_gun_pose and w.arms.gun_pose.origin.x < -0.15 and w.arms.gun_pose.origin.y < 1.1, "holstered: folded at the hip (%s)" % w.arms.gun_pose.origin)
+	check(float(w.arms.get_meta("gun_scale", 1.0)) < 0.01, "put away: shrunk out of sight (%.3f) - no box on the hip" % float(w.arms.get_meta("gun_scale", 1.0)))
 	# In the hip's compartment (its own bones, on the right thigh): the folded rifle's grip where the box holds it,
 	# its lid shut; the lid swung open while it's drawn.
 	var gsk: Skeleton3D = w._model.find_child("Skeleton3D", true, false)
@@ -3506,15 +3507,24 @@ func test_rifle_drawn_aimed_slung() -> void:
 	var off := rad_to_deg(w.arms.barrel().angle_to(shot))
 	check(off < 15.0, "aimed: the barrel along the shot (%.1f deg off; %s)" % [off, str(states)])
 	check(w.muzzle().distance_to(w.global_position) < 2.0, "the shot leaves from the rifle's muzzle")
+	check(is_equal_approx(float(w.arms.get_meta("gun_scale", 1.0)), 1.0), "drawn: its full size (%.3f)" % float(w.arms.get_meta("gun_scale", 1.0)))
 	w.drive = {}
 	w._gun_t = 0.05
 	var t0 := Time.get_ticks_msec()
 	var seen := []
+	var least_holstering := 1.0   # (its size while the holster clip plays: whole till the clip's end)
 	while w.gun_state != "slung" and Time.get_ticks_msec() - t0 < patience(6000):
 		await tree.process_frame
 		if seen.is_empty() or seen[-1] != w.gun_state:
 			seen.append(w.gun_state)
+		if w.gun_state == "holstering":
+			least_holstering = minf(least_holstering, float(w.arms.get_meta("gun_scale", 1.0)))
 	check(seen.has("holstering") and w.gun_state == "slung", "slung back after (%s)" % str(seen))
+	check(least_holstering > 0.99, "the same holster move at its full size (%.3f)" % least_holstering)
+	var t1 := Time.get_ticks_msec()
+	while float(w.arms.get_meta("gun_scale", 1.0)) > 0.0 and Time.get_ticks_msec() - t1 < patience(2000):
+		await tree.process_frame
+	check(float(w.arms.get_meta("gun_scale", 1.0)) < 0.01 and Time.get_ticks_msec() - t1 < 1000, "then it shrinks away, quickly (%d ms)" % (Time.get_ticks_msec() - t1))
 	c.queue_free()
 	await _frames(2)
 

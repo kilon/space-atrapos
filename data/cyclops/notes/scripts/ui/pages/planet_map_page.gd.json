@@ -159,10 +159,10 @@
    "change": "A new kind of mark: add it here with `kind`, `dir`, `pos`, `r`, `color`, then give it a shape in `GlobeView.draw_overlay`, a rank in `_rank` and words in `describe` / `_kind_name`. Cosmos's `dungeons_of` and `labyrinth_found` are asked through `has_method`/the node, so keep their names."
   },
   "func _update_info": {
-   "hash": "ea66bb10056b",
-   "role": "Fills the side panels: the selected mark's details (or the planet's) and the list of what's known.",
-   "how": "Writes text only when it changed; the list is rebuilt only when the set of keys changes, each line a link.",
-   "why": "It runs twice a second; rewriting a RichTextLabel each time would cost layout work and reset scrolling.",
+   "hash": "4a555c0f559e",
+   "role": "Fills the side panels: the selected mark's details (or the planet's) and the list of what's known; then shows or hides the Labyrinth's plan.",
+   "how": "Writes text only when it changed; the list is rebuilt only when the set of keys changes, each line a link; last, `_maze_plan`.",
+   "why": "It runs twice a second; rewriting a RichTextLabel each time would cost layout work and reset scrolling. The Labyrinth's plan follows the same tick, so your mark in it moves as you walk.",
    "change": "The Town plan button is enabled only for visited towns; keep that in step with `open_plan`'s check."
   },
   "func _kind_name": {
@@ -180,11 +180,11 @@
    "change": "Latitude and longitude use the same axes as the globe's 30-degree grid; keep them in step."
   },
   "func describe": {
-   "hash": "2df15db61742",
+   "hash": "33a0c404943e",
    "role": "A selected mark's details: what it is, where, and how far from you.",
-   "how": "A line per kind (a visited town lists its places; a harbour or jetty says what sails from it; a dungeon says it's a stone gateway down - or, marked `labyrinth`, the great cave in the mountain with its master at its heart), then latitude/longitude, then the great-circle distance from you (or your ship).",
+   "how": "A line per kind (a visited town lists its places; a harbour or jetty says what sails from it; a dungeon says it's a stone gateway down - or, marked `labyrinth`, the great cave in the mountain with its master at its heart, its plan what you've seen of it), then latitude/longitude, then the great-circle distance from you (or your ship).",
    "why": "Lets you plan a walk or flight from the map.",
-   "change": "Town details come from CosmosTown.places; add text for new kinds in the match. The Labyrinth's words say its plan is unknown: if it ever gets a plan view, change them."
+   "change": "Town details come from CosmosTown.places; add text for new kinds in the match. The Labyrinth's words point at its plan panel (`_maze_plan`)."
   },
   "func open_plan": {
    "hash": "6238e593d8bf",
@@ -759,6 +759,13 @@
    "how": "Handled only when full, visible and no Esc menu.",
    "why": "Keyboard and pad parity with the globe.",
    "change": "Use Keybinds actions if these become rebindable."
+  },
+  "func _maze_plan": {
+   "role": "Shows the Labyrinth's plan (LabyrinthPlan) in the map's corner while its mark is picked or you're in it - only once it's been found - and hides it otherwise.",
+   "how": "Finds this world's Labyrinth site in Cosmos's `dungeons_of` (skipped while a town's plan fills the view); makes the panel on first need (loaded by path, \"LabyrinthPlan\" in the view's stack). Your position and facing are brought into the maze's frame (`maze_frame`) when you're inside; each treasure chest's opened state comes from `looted`; the places seen from LabyrinthWalk.seen_of.",
+   "why": "The chart is the fog-of-war reward for walking the maze: you see where you've been, where the ways lead, and which chests are still shut.",
+   "change": "The chest keys must match cw_caves `_room_loot`'s. Checks `has_method(\"maze_frame\")` so the map works outside the 3D game; LabyrinthPlan has no class name - keep it untyped.",
+   "hash": "30d4ea60b5dd"
   }
  }
 }

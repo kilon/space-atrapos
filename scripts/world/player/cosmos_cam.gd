@@ -75,6 +75,25 @@ func _builder_out() -> bool:
 
 func _process(delta: float) -> void:
 	follow(minf(delta, 0.05))
+	_shaken(minf(delta, 0.05))
+
+
+## A jolt - a slam on the ground near you, thunder on the hull: the view shaken a moment, `amount` 0..1 (fading out
+## over ~0.6 s; a bigger one takes over). Turned, not moved: it never shakes into a wall. (Its state a meta: live code.)
+func shake(amount: float) -> void:
+	set_meta("shake", maxf(float(get_meta("shake", 0.0)), clampf(amount, 0.0, 1.0)))
+
+
+func _shaken(delta: float) -> void:
+	var s := float(get_meta("shake", 0.0))
+	if s <= 0.0:
+		return
+	s = maxf(0.0, s - delta * 1.7)
+	set_meta("shake", s)
+	var t := Time.get_ticks_msec() * 0.001
+	var k := s * s * 0.06   # (radians at most)
+	rotate_object_local(Vector3.RIGHT, sin(t * 47.0) * k)
+	rotate_object_local(Vector3.UP, sin(t * 39.0 + 1.3) * k * 0.7)
 
 
 func follow(delta: float) -> void:

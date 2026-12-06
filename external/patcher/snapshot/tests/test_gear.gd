@@ -1,17 +1,17 @@
 extends TestCase
-## A character's gear - assets of their own (art/<gear>_3d/: the automaton's rifle and holster), put on at run time:
+## A character's gear - assets of their own (art/<gear>_3d/: the automaton's rifle), put on at run time:
 ## not in the character's own model, listed by its model.json, never taken for a character, and merged onto it in
-## play (one draw) skinned to its bones - the rifle on "gun" and its folding pieces, the holster on "holster.R".
+## play (one draw) skinned to its bones - the rifle on "gun" and its folding pieces. No box on its hip (2026-12-06).
 
 
 func test_the_automaton_wears_its_gear() -> void:
 	if not Stage3D.has_model("player"):
 		return
 	var gear: Array = Stage3D.info("player").get("gear", [])
-	check(gear.has("rifle") and gear.has("holster"), "the automaton's gear listed (%s)" % [gear])
-	for g in ["rifle", "holster"]:
-		check(Stage3D.is_gear(g), "%s: gear, a model of its own" % g)
-		check(not Stage3D.characters().has(g), "%s: not taken for a character" % g)
+	check(gear.has("rifle"), "the automaton's gear listed (%s)" % [gear])
+	check(not gear.has("holster") and not Stage3D.has_model("holster"), "no hip box: the holster gear gone (%s)" % [gear])
+	check(Stage3D.is_gear("rifle"), "rifle: gear, a model of its own")
+	check(not Stage3D.characters().has("rifle"), "rifle: not taken for a character")
 	check(Stage3D.characters().has("player"), "the automaton still a character")
 	# Its own model has no rifle: no part on the gun's bones.
 	var root: Node = (load("res://art/player_3d/player.glb") as PackedScene).instantiate()
@@ -26,7 +26,9 @@ func test_the_automaton_wears_its_gear() -> void:
 	var m: Mesh = body.mesh
 	check_eq(m.get_surface_count(), 1, "one surface, the gear in it")
 	check(_on_bone(m, body.skin, sk, gun), "the rifle merged in, on the gun's bone")
-	check(_on_bone(m, body.skin, sk, sk.find_bone("holster.R")), "the holster merged in, on its bone")
+	for b in ["holster.R", "holster.R.lid"]:
+		check(sk.find_bone(b) >= 0, "%s: the bone kept (the draw and holster clips move it)" % b)
+		check(not _on_bone(m, body.skin, sk, sk.find_bone(b)), "nothing on %s: no box on the hip" % b)
 	root.free()
 	CosmosModels.forget("player")
 
@@ -40,9 +42,24 @@ func test_the_minotaur_carries_its_labrys() -> void:
 	check(Stage3D.is_gear("minotaur_labrys") and not Stage3D.characters().has("minotaur_labrys"), "its labrys gear, not a character")
 	check(Stage3D.info("minotaur").get("gear", []).has("minotaur_labrys"), "its gear listed")
 	var clips: Dictionary = Stage3D.info("minotaur").get("clips", {})
-	for c in ["idle", "walk", "run", "guard", "jab", "cross", "hook", "hit", "ko", "yield", "yield_idle"]:
+	for c in ["idle", "walk", "run", "guard", "jab", "cross", "hook", "hit", "ko", "yield", "yield_idle",
+			"axe_swing", "axe_overhead", "axe_backhand", "leap_slam", "throne_idle", "throne_rise"]:
 		check(clips.has(c), "its clip %s" % c)
 	check(bool(clips.get("yield_idle", {}).get("loop", false)) and not bool(clips.get("yield", {}).get("loop", true)), "yield once, then kneeling")
+	# (his labrys's blows land on their clips' hit frames - the game's timing, MinotaurFight.BLOWS - and the leap's
+	# feet leave and touch the ground where the game carries him through the air)
+	var mf: GDScript = load("res://scripts/world/life/minotaur_fight.gd")
+	for b: String in mf.BLOWS:
+		var m: Dictionary = clips.get(b, {}).get("marks", {})
+		check_eq(int(m.get("hit", -1)), int(mf.BLOWS[b][1]), "%s: its hit frame as the game times it" % b)
+		check_eq(int(clips.get(b, {}).get("n", 0)), int(mf.BLOWS[b][2]), "%s: its length as the game times it" % b)
+	var lm: Dictionary = clips.get("leap_slam", {}).get("marks", {})
+	check(int(lm.get("off", -1)) == mf.LEAP_OFF and int(lm.get("land", -1)) == mf.LEAP_LAND and int(clips.get("leap_slam", {}).get("n", 0)) == mf.LEAP_N,
+		"leap_slam: off the ground and down again where the game carries him")
+	check(int(clips.get("throne_rise", {}).get("n", 0)) == mf.RISE_N and int(clips.get("throne_rise", {}).get("marks", {}).get("roar", -1)) == mf.ROAR_AT,
+		"throne_rise: its length and its roar as the game times them")
+	check(bool(clips.get("throne_idle", {}).get("loop", false)) and bool(clips.get("guard", {}).get("loop", false)), "seated, and on guard: loops")
+	check(int(Stage3D.info("minotaur").get("triangles", 0)) < 20000, "armoured, still under 20,000 triangles (%d)" % int(Stage3D.info("minotaur").get("triangles", 0)))
 	var root: Node = (load("res://art/minotaur_3d/minotaur.glb") as PackedScene).instantiate()
 	var body: MeshInstance3D = root.find_child("Body", true, false)
 	var sk := body.get_node(body.skeleton) as Skeleton3D

@@ -3,9 +3,10 @@
  "id": "0.33",
  "title": "Arachne and the Labyrinth",
  "date": "2026-12-06",
- "summary": "Version 0.33, \"Arachne and the Labyrinth\", is where the worlds grow teeth. It opens with Arachne - a giant spider shown by lightning in a gas giant's night, her 3D web full of captured ships, who can catch yours and spit acid that halves your shields - and the Labyrinth on Amnissos, a maze of dead ends in a mountain's cave with the Minotaur at its heart (patch 0049).",
+ "summary": "Version 0.33, \"Arachne and the Labyrinth\", is where the worlds grow teeth. It opens with Arachne - a giant spider shown by lightning in a gas giant's night, her 3D web full of captured ships, who can catch yours and spit acid that halves your shields - and the Labyrinth on Amnissos, a maze of dead ends in a mountain's cave with the Minotaur at its heart (patch 0049). Then the Labyrinth's mountain and its Minotaur (patch 0050).",
  "patches": [
-  "0049"
+  "0049",
+  "0050"
  ],
  "steps": [
   {
@@ -87,6 +88,102 @@
      "color": "gold",
      "size": 18,
      "delay": 1.0
+    }
+   ]
+  },
+  {
+   "patch": "0050",
+   "title": "Patch 0050 - The Labyrinth's mountain and its Minotaur",
+   "text": "The Labyrinth is now a place. It opens at the foot of its mountain, through an arch in a sheer cliff, into a great limestone cavern.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      200,
+      40,
+      600,
+      80
+     ],
+     "label": "PATCH 0050\nThe Labyrinth's mountain and its Minotaur",
+     "size": 18,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      210,
+      200
+     ],
+     "text": "At the mountain's foot",
+     "color": "cyan",
+     "size": 15,
+     "delay": 0.3
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      200
+     ],
+     "text": "Giant dripstone and glow-worms",
+     "color": "green",
+     "size": 15,
+     "delay": 0.44999999999999996
+    },
+    {
+     "t": "badge",
+     "at": [
+      790,
+      200
+     ],
+     "text": "Inside the maze",
+     "color": "purple",
+     "size": 15,
+     "delay": 0.6
+    },
+    {
+     "t": "badge",
+     "at": [
+      210,
+      290
+     ],
+     "text": "The Minotaur on his throne",
+     "color": "gold",
+     "size": 15,
+     "delay": 0.75
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      290
+     ],
+     "text": "The camera and the rifle",
+     "color": "red",
+     "size": 15,
+     "delay": 0.8999999999999999
+    },
+    {
+     "t": "badge",
+     "at": [
+      790,
+      290
+     ],
+     "text": "Whole roof, hidden markers",
+     "color": "blue",
+     "size": 15,
+     "delay": 1.05
+    },
+    {
+     "t": "text",
+     "at": [
+      500,
+      400
+     ],
+     "text": "... and 1 more steps",
+     "size": 15,
+     "color": "dim",
+     "align": "center"
     }
    ]
   }

@@ -496,12 +496,31 @@ func _caves() -> void:
 		mmi.material_override = mats[k]
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_dest.add_child(mmi)
+	var gw: Array = load("res://scripts/world/looks/glowworm_look.gd").materials()   # (the Labyrinth cavern's glow-worms: as MultiMeshes)
+	for k in gw.size():
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = ms["gem"]
+		mm.instance_count = 1
+		mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.2), Vector3(-0.4 - k * 0.3, 0, 0)))
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = gw[k]
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_dest.add_child(mmi)
 	var wm := CaveLook.water_material("water")
 	wm.set_shader_parameter("noise_tex", noise)
 	_put(CaveLook.lake_mesh(0.5), wm, Vector3(0, -0.5, 0))
 	var sm := CaveLook.shaft_material()
 	sm.set_shader_parameter("noise_tex", noise)
 	_put(CaveLook.shaft_mesh(0.3, 1.0), sm, Vector3(0.5, 0.5, 0))
+	var rope := ImmediateMesh.new()   # (Ariadne's thread in the Labyrinth: its rope's gold - LabyrinthWalk, its layout: vertices, normals)
+	rope.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for v in [Vector3(0, 0, 0), Vector3(0.1, 0.1, 0), Vector3(0.1, 0, 0)]:
+		rope.surface_set_normal(Vector3.BACK)
+		rope.surface_add_vertex(v)
+	rope.surface_end()
+	_put(rope, load("res://scripts/world/life/labyrinth_walk.gd").thread_material(), Vector3(0.3, -0.3, 0))
 
 
 func _water() -> void:

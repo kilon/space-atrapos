@@ -135,9 +135,9 @@
    "change": "`origin` is the system frame minus world: any position saved or compared across shifts must add it."
   },
   "const AMBIENT_OUT": {
-   "hash": "917e0e1147f3",
-   "role": "The ambient light colours for each place: space, a day sky, dusk, night, underground, in the ship, in a hangar.",
-   "change": "Tune here; the code that blends them by place and time of day picks them by name."
+   "hash": "7e5693be8e4e",
+   "role": "The ambient light colours for each place: space, a day sky, dusk, night, underground, the Labyrinth (warmer and brighter - its torches), in the ship, in a hangar.",
+   "change": "Tune here; the code that blends them by place and time of day (cw_frame.gd `_process`) picks them by name."
   },
   "var _jumping": {
    "hash": "5e68f4226ff0",
@@ -275,9 +275,9 @@
    "change": "Managed by cw_caves."
   },
   "const DUNGEON_NEAR": {
-   "hash": "5d19e4072098",
-   "role": "Dungeons and the Labyrinth: how near a dungeon is built and its dead placed; how near the Labyrinth's mouth counts as finding it (it shows on your maps after); the most foes the maze holds; and what the Minotaur pays when he yields - drachmas and items [id, count].",
-   "change": "Larger DUNGEON_NEAR means building earlier, at more cost; more LABYRINTH_FOES means more fights and more nodes in the maze. The loot ids must be Items ids. cw_caves' message when the Minotaur pays names the loot by hand - change it with MINOTAUR_LOOT."
+   "hash": "3d0c6c07ea18",
+   "role": "Dungeons and the Labyrinth: how near a dungeon is built and its dead placed; how near the Labyrinth's mouth counts as finding it (it shows on your maps after); the most foes the maze holds; what the Minotaur pays when he yields - drachmas and items [id, count]; and what a treasure room's chest can hold [id, most, name].",
+   "change": "Larger DUNGEON_NEAR means building earlier, at more cost; more LABYRINTH_FOES means more fights and more nodes in the maze. The loot ids must be Items ids. cw_caves' message when the Minotaur pays names the loot by hand - change it with MINOTAUR_LOOT; a chest's names come from LABYRINTH_ROOM_LOOT's third field."
   },
   "var _dungeon_live": {
    "hash": "5ff569ebd511",

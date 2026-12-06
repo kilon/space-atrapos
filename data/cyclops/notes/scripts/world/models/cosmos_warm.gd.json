@@ -357,11 +357,11 @@
    "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
   },
   "func _caves": {
-   "hash": "75931a4fb3f4",
-   "role": "Warms the caves' looks: their rock walls, dripstones and gems, an underground lake and a shaft of daylight.",
-   "how": "A one-triangle patch with CaveLook's rock material (UV as the voxel mesher gives it), one-instance MultiMeshes of the dripstone cone and the gem with their materials, the lake mesh with the cave water material and the light shaft, each given the shared noise. Into `_dest`, on a worker.",
-   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than the first time it comes into view. Built on a worker (ON_WORKER) into a holder, so its making costs the title no frame.",
-   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+   "role": "Warms the caves' looks: their rock walls, dripstones and gems, the Labyrinth cavern's glow-worms, an underground lake, a shaft of daylight and Ariadne's golden thread.",
+   "how": "A one-triangle patch with CaveLook's rock material (UV as the voxel mesher gives it), one-instance MultiMeshes of the dripstone cone and the gem with their materials, one more one-instance MultiMesh for each of the glow-worm look's materials (glowworm_look.gd, loaded by path), the lake mesh with the cave water material, the light shaft, and a one-triangle ImmediateMesh (vertices and normals, as LabyrinthWalk draws its rope) with LabyrinthWalk.thread_material, each given the shared noise. Into `_dest`, on a worker.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than the first time it comes into view. The glow-worms are drawn as MultiMeshes in the game, so they're warmed as MultiMeshes too (another vertex layout would compile another pipeline). Built on a worker (ON_WORKER) into a holder, so its making costs the title no frame.",
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either (LabyrinthWalk's rope or the glow-worms' materials included), change this too, or the first sight hitches again.",
+   "hash": "91679b3bf561"
   },
   "func _storms": {
    "hash": "a05f7530b730",

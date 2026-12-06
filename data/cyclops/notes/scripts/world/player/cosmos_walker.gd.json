@@ -56,21 +56,21 @@
    "change": "`drive` overrides the keyboard for tests. Keep `deck` and `_dl` in step through `set_deck`, never by hand."
   },
   "const DRAW_SPEED": {
-   "hash": "501cc0f5c54a",
-   "role": "How much faster than authored the rifle draw and holster play.",
-   "change": "Above ~1.3 the unfolding looks rushed."
+   "hash": "e21e2bb5f6e5",
+   "role": "How much faster than authored the rifle draw and holster play (`DRAW_SPEED`), and how quickly the rifle shrinks away once it's folded at the hip or grows back as it's drawn (`GUN_POP`, seconds) - there's no box on the hip to hold it.",
+   "change": "Above ~1.3 the unfolding looks rushed. `GUN_POP` much over ~0.3 s shows a shrinking rifle hanging at the hip; much under ~0.08 s reads as a pop."
   },
   "var _since_hit": {
    "hash": "073cda495cb9",
-   "role": "Timers and nodes behind health regen, animation, the jets, climbing and sliding.",
-   "change": "Internal; `_wall` is set by `note_wall`, `_steep` by `_rise` each frame."
+   "role": "Timers and nodes behind health regen, animation (the model, its AnimationPlayer, the clip), the jets, climbing and sliding.",
+   "change": "Internal; `_wall` is set by `note_wall`, `_steep` by `_rise` each frame; `_model` and `_anim` are made by `_make_model` (and remade by `remodel`). The rifle's size is the `gun_k` meta, not a field here."
   },
   "func _ready": {
-   "hash": "151cdd718614",
-   "role": "Builds the walker: the automaton model with its clips, the upper-body rifle layer, the boot thrusters and the shoulder lamp.",
-   "how": "Instances the player model (turned to face -z), merges it via CosmosModels, loops the locomotion clips and adds an ArmsLayer on the skeleton; without a model, a capsule stands in.",
-   "why": "The ArmsLayer lets the rifle draw and aim play over any walk or run without separate combined clips.",
-   "change": "Clip loops come from model.json; the capsule fallback keeps headless tests working."
+   "hash": "71362c2ae7f9",
+   "role": "Builds the walker: names it, orders it after the ships and before the camera, then makes its model and the rest.",
+   "how": "Sets `process_priority` 5, then `_make_model` (the body, clips, rifle layer, thrusters) and `_ready_rest` (the jets' level and the shoulder lamp).",
+   "why": "Split so the model can be made again alone (`remodel`) when its files change, without a second lamp.",
+   "change": "Model-related setup goes in `_make_model`; everything else in `_ready_rest`."
   },
   "var lamp": {
    "hash": "bf6f9719f40e",
@@ -165,10 +165,10 @@
    "change": "Pass a source (node or position) for anything that should hit the shield."
   },
   "func _process": {
-   "hash": "9b3ebfd44877",
-   "role": "The walker's whole frame: input, health, rifle, water, climbing, slopes, jets, gravity, ground contact, facing and the clip.",
-   "how": "Builds a wanted flat velocity from input times the current top speed, plus the river's current and a storm's wind; then each mode (slide, climb, jump, jet, dive, weightless) adjusts flat and vertical parts; moves, snaps to the floor or deck, lets Cosmos push it out of solids, faces, then animates.",
-   "why": "One ordered pass avoids modes fighting; the order matters (seated and escorted return early, ground after movement).",
+   "hash": "2342ccca4a08",
+   "role": "The walker's whole frame: the model watch, input, health, rifle, water, climbing, slopes, jets, gravity, ground contact, facing and the clip.",
+   "how": "First `_model_watch`; then builds a wanted flat velocity from input times the current top speed, plus the river's current and a storm's wind; each mode (slide, climb, jump, jet, dive, weightless) adjusts flat and vertical parts; moves, snaps to the floor or deck, lets Cosmos push it out of solids, faces, then animates.",
+   "why": "One ordered pass avoids modes fighting; the order matters (seated and escorted return early, ground after movement). The model watch runs before any early return so it works even while seated or down.",
    "change": "Add a mode by deciding where in the order it overrides `flat` / `vert`. Delta is capped at 0.05 s so a hitch never tunnels you through the ground."
   },
   "var carrying": {
@@ -205,10 +205,10 @@
    "change": "Falls back to 1.4 s if the clip is missing."
   },
   "func _gun_step": {
-   "hash": "c92be6550170",
-   "role": "The rifle's states: holstered, drawing, carried, aiming, holstering - and the aim's pitch.",
-   "how": "A small state machine over ArmsLayer clips, easing the layer's weight up fast and down slow; while aiming, pitches the chest toward Cosmos's aim point.",
-   "why": "Shots only fire once the rifle is really raised, and the arms blend over any leg movement.",
+   "hash": "4ea5f72cc86c",
+   "role": "The rifle's states: put away, drawing, carried, aiming, holstering - its size (shrunk away when put away) and the aim's pitch.",
+   "how": "A small state machine over ArmsLayer clips, easing the layer's weight up fast and down slow; the `gun_k` meta moves to 0 once it's put away (the holster clip done) and to 1 in every other state over `GUN_POP`, smoothstepped into the ArmsLayer's `gun_scale` meta; while aiming, pitches the chest toward Cosmos's aim point.",
+   "why": "Shots only fire once the rifle is really raised, and the arms blend over any leg movement. With no box on the hip the folded rifle would hang there in the open: it plays the same holster move, then shrinks out of sight - and grows back the moment it's drawn. Metas, not variables, so a hot reload adds no field the playing walker lacks.",
    "change": "Add a state with its clip and transitions here; `_process` checks `gun_state == \"aiming\"` before firing."
   },
   "func muzzle": {
@@ -445,6 +445,34 @@
    "why": "A hit's flash and shove every frame would be unbearable for damage that ticks continuously.",
    "change": "Pass damage per call (already times delta). Sudden damage goes through the hit path instead.",
    "hash": "10e6892339f4"
+  },
+  "func _make_model": {
+   "role": "The walker's body: the automaton model with its clips, the upper-body rifle layer and the boot thrusters - or a capsule without a model.",
+   "how": "Instances the player model (turned to face -z), merges it via CosmosModels, loops the locomotion clips and, if it has a \"draw\" clip, adds an ArmsLayer on the skeleton with its `gun_scale` meta at 0 (put away); then the thrusters. Plays \"idle\".",
+   "why": "The ArmsLayer lets the rifle draw and aim play over any walk or run without separate combined clips.",
+   "change": "Clip loops come from model.json; the capsule fallback keeps headless tests working. Anything it makes must be dropped in `remodel`.",
+   "hash": "1b9c0872d2d3"
+  },
+  "func _ready_rest": {
+   "role": "The parts of the walker that don't depend on its model: the jet level and fuel, and the shoulder lamp.",
+   "how": "Reads the jet level, fills the fuel (unlimited at the top level) and adds a hidden, shadowless SpotLight \"Lamp\" (`_lamp_step` turns it on in dug ground and at night).",
+   "why": "Kept out of `_make_model` so a remodel doesn't duplicate them.",
+   "change": "Lamp colour, range and cone are set here.",
+   "hash": "ff2bd3dc0253"
+  },
+  "func remodel": {
+   "role": "Makes the walker's body again from the model's files, as they are now.",
+   "how": "Frees the model, clears the AnimationPlayer, rifle layer and clip, makes CosmosModels forget its merged \"player\", then `_make_model`.",
+   "why": "A character exported anew from Blender shows in the running game without a restart (live reload).",
+   "change": "Called by `_model_watch`; anything new `_make_model` adds needs clearing here.",
+   "hash": "f715aea0367a"
+  },
+  "func _model_watch": {
+   "role": "Every 2 s, checks whether art/player_3d/model.json has changed, and remodels if it has.",
+   "how": "A countdown and the file's last modified time kept as metas (`model_t`, `model_mtime`); the first check only records the time.",
+   "why": "Exports rewrite model.json last, so its time marks a new model; metas keep it working across hot reloads of this script.",
+   "change": "Watches only the player's model; for another character, watch its own model.json.",
+   "hash": "b41474cd82f6"
   }
  }
 }

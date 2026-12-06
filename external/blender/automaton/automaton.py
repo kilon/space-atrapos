@@ -858,7 +858,9 @@ def detail():
 
 
 def build():
-    """The automaton: its own body (aut_body - from the user's reference sheets, 2026-12-05), the rifle, the holster."""
+    """The automaton: its own body (aut_body - from the user's reference sheets, 2026-12-05), the rifle. No hip box
+    (2026-12-06, the user's call: holster() kept, not built - the rifle folds away at the hip and the game shrinks it
+    out of sight; the "holster.*" bones stay, the draw / holster clips move them)."""
     import importlib
     import aut_body
     importlib.reload(aut_body)
@@ -868,7 +870,6 @@ def build():
     aut_body.head()
     mirror(aut_body.arms)
     rifle()
-    holster()
     detail()
 
 
@@ -880,4 +881,4 @@ GUN_HAND_L = (0.0, 0.225, -0.035)
 # Its gear: assets of their own, not part of the body (build.py export: art/<id>_3d/<id>.glb each, skinned to the
 # automaton's bones by name - the game puts them on at run time, CosmosModels; replace a file, the automaton stays).
 # Each: the bones its parts are on (a bone and the bones under its name: "gun" takes "gun", "gun.*").
-GEAR = {"rifle": ("gun",), "holster": ("holster",)}
+GEAR = {"rifle": ("gun",)}   # (the hip box, "holster", no longer built - build() above)

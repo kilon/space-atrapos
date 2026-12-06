@@ -384,7 +384,7 @@ class StubShape extends PlanetShape:
 	var river := 80.0
 	var banks := 4.0
 
-	func height(d: Vector3) -> float:
+	func height(d: Vector3, _cliff := true) -> float:
 		var x := absf(atan2(d.x, d.y) * radius)
 		return lerpf(-3.0, banks, smoothstep(river * 0.5 - 6.0, river * 0.5 + 14.0, x))
 

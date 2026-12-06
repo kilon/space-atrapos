@@ -504,6 +504,9 @@ func _indoor_light() -> void:
 		world.add_child(_lamp)
 	if _lamp:
 		_lamp.visible = inside
+		var maze := dungeon != null and dungeon.maze   # (the Labyrinth: your lamp brighter, further)
+		_lamp.light_energy = 2.6 if maze else 1.6
+		_lamp.omni_range = 16.0 if maze else 11.0
 		if inside:
 			_lamp.global_position = walker.global_position + walker.up() * 2.3
 

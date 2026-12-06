@@ -102,6 +102,8 @@ var yielded := false                # (the Minotaur, beaten to his knees: he yie
 ## The Labyrinth's foes beyond the dead's: "guardian" - a bronze guardian (the Minoan android, a labrys); "minotaur" -
 ## its master in the hall at its heart, who yields when nearly beaten (Cosmos.minotaur_yields).
 const MINOTAUR_YIELD := 0.06        # (of his health: there he yields)
+## His own fight - the throne, the labrys's swings, the leap and its slam (its state in metas on him; loaded by path).
+const MINOTAUR := preload("res://scripts/world/life/minotaur_fight.gd")
 
 
 ## One of a dungeon's dead: "skeleton" (a sword and a shield), "demon"
@@ -237,11 +239,13 @@ func hurt(dmg: float, _from: Vector3) -> void:
 	if role == "minotaur" and hp <= max_hp * MINOTAUR_YIELD:   # (beaten to his knees: he yields)
 		hp = max_hp * MINOTAUR_YIELD
 		yielded = true
+		MINOTAUR.on_hurt(self)   # (mid-leap or on his throne: down where he is)
 		_play("yield" if _anim and _anim.has_animation("yield") else "ko", true)
 		if cosmos and cosmos.has_method("minotaur_yields"):
 			cosmos.minotaur_yields(self)
 		return
-	_play("hit", true)
+	if not (role == "minotaur" and MINOTAUR.on_hurt(self)):   # (he doesn't stagger - on his throne, he rises)
+		_play("hit", true)
 	_t = 0.0
 	if hp <= 0.0:
 		dead = true
@@ -1114,7 +1118,7 @@ func set_carry(on: bool) -> void:
 
 
 ## A blow's damage (before dmg_k): a skeleton's sword 10, a guardian's labrys 14, a demon's claws 16 - a lord's twice
-## that - the Minotaur's axe 30.
+## that - the Minotaur's axe 30 (his own swings: MINOTAUR.BLOWS).
 func _blow() -> float:
 	match role:
 		"minotaur":
@@ -1153,6 +1157,8 @@ func _dungeon_fight(delta: float) -> void:
 		if _anim:
 			_anim.active = not far
 	if far:
+		return
+	if role == "minotaur" and MINOTAUR.step(self, delta, me, to, d):   # (his own: the throne, the labrys, the leap)
 		return
 	var move := Vector3.ZERO
 	var speed := 1.0

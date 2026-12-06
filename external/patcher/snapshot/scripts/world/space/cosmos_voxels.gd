@@ -35,6 +35,7 @@ const CAVE_KEEP := 200.0
 const CAVE_AT_ONCE := 3
 const CAVE_SEEN := 90.0          # m: a passage's cell drawn within this
 const CAVE_SEEN_BIG := 190.0
+const CAVE_ROUGH_NEAR := 60.0     # m: a great cavern's (a "far" system's) cells further than this meshed at 2 m voxels
 const DRIP_SEEN := 55.0          # m: its dripstone (the crystals further: they glow)
 const PROPS_NEAR := 80.0         # m past a system's bounds: its lakes, skylight, glow there
 
@@ -72,6 +73,9 @@ func _exit_tree() -> void:
 		if int(cells[k]["task"]) != -1:
 			Jobs.adopt(int(cells[k]["task"]))
 			cells[k]["task"] = -1
+	for si in _props:   # (the glow-worms' placing, if under way)
+		if (_props[si] as Node).has_meta("worms"):
+			Jobs.adopt(int((_props[si] as Node).get_meta("worms")[0]))
 
 
 ## (Just before a frame's drawn) The caves' materials told where the world is (their noise is the rock's own, planet-local).
@@ -288,11 +292,14 @@ func _caves_update(cam: Vector3) -> void:
 	var cv := planet.shape.cav
 	if cv == null:
 		return
+	if planet.has_meta("lab_regrow"):
+		return   # (its Labyrinth growing again: its caves' cells made again once it's in)
 	_how_made()
 	for si in cv.systems.size():
 		var b: Array = cv.systems[si]["bound"]
 		var gap := cam.distance_to(b[0]) - float(b[1])
-		if gap < CAVE_NEAR_BIG:
+		var near_big := maxf(CAVE_NEAR_BIG, float(cv.systems[si].get("far", 0.0)))   # (the Labyrinth's cavern: seen from across its valley)
+		if gap < near_big:
 			var l := cv.cells_of(si)
 			for i in range(0, l.size(), 4):
 				var k := Vector3i(l[i], l[i + 1], l[i + 2])
@@ -300,23 +307,29 @@ func _caves_update(cam: Vector3) -> void:
 				var fine: bool = l[i + 3] == 1 and d < CAVE_NEAR   # (a passage's far off: coarse too, till you come near - no hole in a great cavern's far wall)
 				if cells.has(k):
 					var c: Dictionary = cells[k]
-					if fine and not c["fine"]:
-						c["fine"] = true
+					var sharpen: bool = c.get("rough", false) and d < CAVE_ROUGH_NEAR   # (a great cavern's far cell, come near: its 1 m voxels now)
+					if (fine and not c["fine"]) or sharpen:
+						c["fine"] = c["fine"] or fine
 						if not c["dirty"]:
 							c["dirty"] = true
 							_cq.append(k)
 					continue
-				if d < CAVE_NEAR_BIG:
+				if d < near_big:
 					cells[k] = {"nodes": [], "task": -1, "dirty": true, "how": l[i + 3], "si": si, "fine": fine}
 					_cq.append(k)
 		if gap < PROPS_NEAR and not _props.has(si):
 			_props[si] = _make_props(si)
+		if _props.has(si) and cv.systems[si].get("labyrinth", false):
+			_glow_worms(_props[si] as Node3D, si)
 		elif gap > PROPS_NEAR * 1.5 and _props.has(si):
+			if (_props[si] as Node).has_meta("worms"):
+				Jobs.adopt(int((_props[si] as Node).get_meta("worms")[0]))
 			(_props[si] as Node).queue_free()
 			_props.erase(si)
 	for k in cells.keys():
 		var c: Dictionary = cells[k]
-		if ((Vector3(k) + Vector3.ONE * 0.5) * CELL).distance_to(cam) > CAVE_KEEP and int(c["task"]) == -1:
+		var keep := maxf(CAVE_KEEP, float(cv.systems[int(c["si"])].get("far", 0.0)) + 60.0)
+		if ((Vector3(k) + Vector3.ONE * 0.5) * CELL).distance_to(cam) > keep and int(c["task"]) == -1:
 			for n in c["nodes"]:
 				if is_instance_valid(n):
 					(n as Node).queue_free()
@@ -328,9 +341,19 @@ func _caves_update(cam: Vector3) -> void:
 ## Each frame: the caves' cells done put in (their rock, their dripstone, its solids), new ones started (the
 ## nearest first); the skylights' light with the day.
 func _caves_process(delta: float) -> void:
+	if planet.shape.labyrinth_here:   # (its Labyrinth made the old way: grown again - live code)
+		load("res://scripts/world/space/labyrinth_regrow.gd").poll(planet)
+		if planet.has_meta("lab_regrow"):
+			return
 	var cv := planet.shape.cav
 	if cv == null:
 		return
+	if int(get_meta("cave_gen", 0)) != VoxelsLook.CAVE_GEN:   # (the meshing's changed - live: every cell made again)
+		set_meta("cave_gen", VoxelsLook.CAVE_GEN)
+		for k in cells:
+			if not cells[k]["dirty"]:
+				cells[k]["dirty"] = true
+				_cq.append(k)
 	for k in cells.keys():
 		var c: Dictionary = cells[k]
 		if int(c["task"]) == -1 or not WorkerThreadPool.is_task_completed(c["task"]):
@@ -351,7 +374,8 @@ func _caves_process(delta: float) -> void:
 		var o := Vector3(k) * CELL
 		var big: bool = not c["fine"]
 		if not (got["rock"] as Array).is_empty():
-			(c["nodes"] as Array).append(_mesh_node(got["rock"], mats[0], o, CAVE_SEEN_BIG if big else CAVE_SEEN))
+			var far := float(cv.systems[int(c["si"])].get("far", 0.0))
+			(c["nodes"] as Array).append(_mesh_node(got["rock"], mats[0], o, maxf(CAVE_SEEN_BIG, far + 50.0) if big else CAVE_SEEN))
 		var ms := CaveLook.meshes()
 		for name in ["cone", "column", "curtain", "gem"]:
 			var buf: PackedFloat32Array = got["drips"][name]
@@ -378,12 +402,16 @@ func _caves_process(delta: float) -> void:
 	if _sun_t <= 0.0:
 		_sun_t = 0.5
 		_props_light()
-	if _cq.is_empty() or _cbusy >= CAVE_AT_ONCE:
+	var at_once := CAVE_AT_ONCE * (3 if _cq.size() > 60 else 1)   # (a great cavern's hundreds of cells: more at once - the workers' to share)
+	if _cq.is_empty() or _cbusy >= at_once:
 		return
 	var cam := get_viewport().get_camera_3d()
 	var here: Vector3 = planet.to_local(cam.global_position) if cam else _at
-	_cq.sort_custom(func(a, b): return (Vector3(a) * CELL).distance_squared_to(here) < (Vector3(b) * CELL).distance_squared_to(here))
-	while not _cq.is_empty() and _cbusy < CAVE_AT_ONCE:
+	var first := func(k: Vector3i) -> float:   # (nearest first - a great cavern's cells still unbuilt before those sharpened)
+		var c = cells.get(k)
+		return (Vector3(k) * CELL).distance_squared_to(here) + (1.0e7 if c != null and c.get("rough", false) else 0.0)
+	_cq.sort_custom(func(a, b): return first.call(a) < first.call(b))
+	while not _cq.is_empty() and _cbusy < at_once:
 		var k: Vector3i = _cq.pop_front()
 		if not cells.has(k):
 			continue
@@ -393,14 +421,22 @@ func _caves_process(delta: float) -> void:
 		c["dirty"] = false
 		var o := Vector3(k) * CELL
 		var how := 1 if c["fine"] else 2
+		# (a great cavern's cell far off - the Labyrinth's dome: 2 m voxels, eight times quicker - the whole of it up soon,
+		# not a patch at a time; sharpened to 1 m once you come near - _caves_update)
+		var rough: bool = how == 2 and float(cv.systems[int(c["si"])].get("far", 0.0)) > 0.0 and (not c.has("rough") or o.distance_to(here) > CAVE_ROUGH_NEAR + CELL)   # (its first build always rough: the whole dome up first)
+		c["rough"] = rough
+		if rough:
+			how = 3
 		var ext := 0
-		if how == 2:   # (its sides where a fine cell's next to it: meshed a voxel past - the two overlap)
+		if how >= 2:   # (its sides where a fine cell's next to it: meshed a voxel past - the two overlap)
 			var sides := [Vector3i(-1, 0, 0), Vector3i(1, 0, 0), Vector3i(0, -1, 0), Vector3i(0, 1, 0), Vector3i(0, 0, -1), Vector3i(0, 0, 1)]
 			for b in 6:
 				var e = _how.get(k + sides[b])
 				var nc = cells.get(k + sides[b])
 				if e != null and int(e[0]) == 1 and (nc == null or nc["fine"]):
 					ext |= 1 << b
+		if how == 3:
+			ext = 63   # (a rough cell: meshed a voxel past every side - no crack where it meets a sharp one)
 		var shape := planet.shape
 		var kind := str(cv.systems[int(c["si"])]["kind"])
 		var pk := shape.digs_near(o + Vector3.ONE * CELL * 0.5, CELL * 0.87 + 1.0)
@@ -414,11 +450,11 @@ func _caves_process(delta: float) -> void:
 
 
 ## (Worker) A cave's cell at corner `o`: {rock: its walls' arrays (VoxelsLook.mesh_all - the caves' own, 0.5 m voxels or
-## 1 m - `how` 2 - meshed past the sides of `ext`), drips: its dripstone (CaveLook.place)}.
+## 1 m - `how` 2 - or 2 m - `how` 3, a great cavern's far off - meshed past the sides of `ext`), drips: its dripstone (CaveLook.place)}.
 static func cell_mesh(shape: PlanetShape, o: Vector3, pk: PackedFloat64Array, how: int, ext: int, kind: String) -> Dictionary:
-	var vox := 1.0 if how == 2 else VOXEL
+	var vox := 2.0 if how == 3 else (1.0 if how == 2 else VOXEL)
 	var cand := shape.cav.shapes_in(o, CELL)
-	var got: Array = VoxelsLook.mesh_all(shape, o, pk, vox, 0.0, CELL, cand, ext if how == 2 else 0, 2)
+	var got: Array = VoxelsLook.mesh_all(shape, o, pk, vox, 0.0, CELL, cand, ext if how >= 2 else 0, 2)
 	var rock: Array = got[1]
 	var drips := {"cone": PackedFloat32Array(), "column": PackedFloat32Array(), "curtain": PackedFloat32Array(), "gem": PackedFloat32Array(), "solids": PackedFloat32Array()}
 	if not rock.is_empty():
@@ -501,6 +537,29 @@ func _make_props(si: int) -> Node3D:
 		l.position = cv.unwarped(rm["c"]) + (rm["up"] as Vector3) * float(rm["rv"]) * 0.9
 		n.add_child(l)
 	return n
+
+
+## The Labyrinth's great cavern's glow-worms (GlowwormLook): placed on a worker, put in when that's done - made if
+## missing (live code: a cavern made before them gets them too).
+func _glow_worms(props: Node3D, si: int) -> void:
+	if props.has_node("GlowWorms"):
+		return
+	var job: Variant = props.get_meta("worms") if props.has_meta("worms") else null   # (get_meta's null default still complains)
+	var look: GDScript = load("res://scripts/world/looks/glowworm_look.gd")
+	if job == null:
+		var cv := planet.shape.cav
+		var H: Dictionary = cv.systems[si]["hall"]
+		var R := planet.radius
+		var sd := int(cv.systems[si]["seed"])
+		var out := []
+		props.set_meta("worms", [WorkerThreadPool.add_task(func(): out.append(look.plan(cv, H, R, sd)), false, "glow-worms"), out])
+		return
+	if not WorkerThreadPool.is_task_completed(job[0]):
+		return
+	WorkerThreadPool.wait_for_task_completion(job[0])
+	props.remove_meta("worms")
+	if not (job[1] as Array).is_empty():
+		props.add_child(look.build((job[1] as Array)[0]))
 
 
 ## Ferns and moss under a skylight (the daylight's): small plants in a ring round its rock fall.

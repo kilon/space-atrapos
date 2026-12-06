@@ -101,13 +101,15 @@ var _scan_was := false          # (the fire button held last frame, the scanner 
 var reach := 0.6
 var _cool := 0.0
 var _gun_t := 0.0               # (the rifle out for a while after firing)
-## The rifle: "slung" - folded in its holster on the right hip (the state's old name kept), "drawing" it (it unfolds
-## as it comes up), "carry" in hand, "aiming" (shooting), "holstering" it (folding as it goes down).
+## The rifle: "slung" - put away (the state's old name kept): folded at the right hip and shrunk out of sight,
+## "drawing" it (grown back at the hip, it unfolds as it comes up), "carry" in hand, "aiming" (shooting),
+## "holstering" it (folding as it goes down to the hip - then it shrinks away).
 var gun_state := "slung"
 var arms: ArmsLayer = null
 var _shot_t := 9.0              # (since the last shot)
 var _aim_flat := Vector3.ZERO   # (to where the shots go, along the ground)
-const DRAW_SPEED := 1.1         # (the draw and the holster a little brisker than authored: ~0.95 s - the hip box opened, the rifle unfolding piece by piece)
+const DRAW_SPEED := 1.1         # (the draw and the holster a little brisker than authored: ~0.95 s - the rifle unfolding piece by piece)
+const GUN_POP := 0.16           # (s: the rifle shrinking to nothing once it's folded at the hip, growing back as it's drawn - no box on the hip, 2026-12-06)
 var _since_hit := 99.0
 var _anim: AnimationPlayer
 var _clip := ""
@@ -130,6 +132,12 @@ var sliding := false             # (down a steep slope on your feet)
 func _ready() -> void:
 	name = "Walker"
 	process_priority = 5   # (after the ships have moved this frame - on a deck it's put where its ship is now, not a frame behind; before the camera, 10)
+	_make_model()
+	_ready_rest()
+
+
+## Its body (art/player_3d: merged with its gear - CosmosModels), its clips, the arms over the legs, the boots' thrusters.
+func _make_model() -> void:
 	if Stage3D.has_model("player"):
 		_model = Stage3D._scene("player").instantiate()
 		_model.rotation.y = PI       # (the model faces +z; the walker's forward is -z)
@@ -143,6 +151,7 @@ func _ready() -> void:
 				arms = ArmsLayer.new()   # (the upper body over the legs: drawing, holstering and aiming the rifle)
 				arms.name = "Arms"
 				arms.setup(_anim)
+				arms.set_meta("gun_scale", 0.0)   # (put away: out of sight from the start)
 				(sks[0] as Skeleton3D).add_child(arms)
 		_thrusters_on()
 	else:
@@ -153,9 +162,12 @@ func _ready() -> void:
 		cap.mesh = cm
 		cap.position.y = 0.95
 		add_child(cap)
+	_play("idle")
+
+
+func _ready_rest() -> void:
 	_read_jet()
 	jet_fuel = float(JET[jet_level][0]) if jet_level < JET.size() - 1 else 1.0
-	_play("idle")
 	lamp = SpotLight3D.new()   # (the lamp on the shoulder: down in dug ground, at night - lamp_step)
 	lamp.name = "Lamp"
 	lamp.light_color = Color(1.0, 0.93, 0.82)
@@ -395,7 +407,36 @@ func burn(dmg: float) -> void:
 			cosmos.walker_downed()
 
 
+## Its body made again (its model.json changed - its gear, its parts: live code, no restart): the old one let go.
+func remodel() -> void:
+	if _model:
+		_model.queue_free()
+		remove_child(_model)
+	_model = null
+	_anim = null
+	arms = null
+	_clip = ""
+	CosmosModels.forget("player")
+	_make_model()
+
+
+## (Every couple of seconds) Its model.json looked at: changed since it was dressed - made again.
+func _model_watch(delta: float) -> void:
+	var t := float(get_meta("model_t", 0.0)) - delta
+	set_meta("model_t", t)
+	if t > 0.0:
+		return
+	set_meta("model_t", 2.0)
+	var m := FileAccess.get_modified_time("res://art/player_3d/model.json")
+	if not has_meta("model_mtime"):
+		set_meta("model_mtime", m)
+	elif int(get_meta("model_mtime")) != m:
+		set_meta("model_mtime", m)
+		remodel()
+
+
 func _process(delta: float) -> void:
+	_model_watch(delta)
 	delta = minf(delta, 0.05)
 	if planet == null and deck == null:
 		return
@@ -793,10 +834,10 @@ func _hands_step(delta: float) -> bool:
 	return true
 
 
-## The rifle's states each frame: drawn from the hip holster (unfolding) when it's wanted (shooting, mining),
+## The rifle's states each frame: grown back at the hip and drawn (unfolding) when it's wanted (shooting, mining),
 ## raised to aim while shooting (the chest pitched to where the shots go), lowered to
-## carry a moment after, folded back into the holster when it's no longer wanted - each over the legs'
-## walk or stand (ArmsLayer), each move eased in and out of.
+## carry a moment after, folded back down to the hip when it's no longer wanted, then shrunk out of sight - each
+## over the legs' walk or stand (ArmsLayer), each move eased in and out of.
 func _gun_step(delta: float, aim_req: bool) -> void:
 	_shot_t += delta
 	if arms == null:
@@ -838,6 +879,10 @@ func _gun_step(delta: float, aim_req: bool) -> void:
 				gun_state = "slung"
 	if gun_state == "carry" or gun_state == "slung":
 		w_to = 0.0
+	# Its size: shrunk away once it's put away (the holster clip's end), grown back the moment it's drawn.
+	var gk := move_toward(float(get_meta("gun_k", 0.0 if gun_state == "slung" else 1.0)), 0.0 if gun_state == "slung" else 1.0, delta / GUN_POP)
+	set_meta("gun_k", gk)   # (meta, not a variable: live code - a reload adds none to the walker you're playing)
+	arms.set_meta("gun_scale", smoothstep(0.0, 1.0, gk))
 	var rate := 9.0 if w_to > arms.weight else 4.0   # (up to an aim in ~0.12 s; let go of over ~0.25 s)
 	arms.weight = move_toward(arms.weight, w_to, delta * rate)
 	# The aim: up or down to where the shots go, and round to it along the ground.

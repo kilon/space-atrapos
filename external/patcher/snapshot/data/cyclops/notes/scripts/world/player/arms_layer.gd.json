@@ -1,19 +1,19 @@
 {
  "file": {
-  "role": "Plays the automaton's upper body - drawing, holstering, aiming and firing the rifle - over whatever its legs are doing, and pitches the chest to where the shot goes. A SkeletonModifier3D child of the walker's Skeleton3D; CosmosWalker creates and drives it.",
+  "role": "Plays the automaton's upper body - drawing, holstering, aiming and firing the rifle - over whatever its legs are doing, pitches the chest to where the shot goes, and sizes the rifle (shrunk away when put away). A SkeletonModifier3D child of the walker's Skeleton3D; CosmosWalker creates and drives it.",
   "principles": "- A layer, not a second AnimationPlayer: it samples clips itself and blends its bones over the legs' pose by `weight`.\n- The legs own the pelvis: the upper body is moved by the walk's bob (`shift`) so the two halves never part.\n- The rifle is a root bone: anything that turns the chest turns it too, round the same point.",
   "change": "- Which bones it drives: `BONES` and the prefixes in `MORE` - keep them in step with the rig names in external/blender/automaton (renaming breaks the user's overrides).\n- New upper-body clips just need to exist in the AnimationPlayer; CosmosWalker calls `play` / `step`.\n- Check it in a walk with the rifle drawn and aimed; tests/test_cosmos.gd measures the barrel against the shot."
  },
  "blocks": {
   "const BONES": {
-   "hash": "bb703fcab8a2",
-   "role": "The bones this layer owns: `BONES` by name, `MORE` by prefix (the rifle's folding pieces and the hip holster's lid), and `MUZZLE`, the muzzle's offset from the rifle's grip in its bone's axes.",
-   "change": "Keep the names in step with the Blender rig (automaton.py GUN_FOLD, POD, rifle()). A rifle remodelled with a longer barrel needs `MUZZLE` moved, or shots start inside the gun."
+   "hash": "20f174f3ea4a",
+   "role": "The bones this layer owns: `BONES` by name, `MORE` by prefix (the rifle's folding pieces and the hip's \"holster.*\" bones - the box once on them gone, the bones kept for the clips), `MUZZLE`, the muzzle's offset from the rifle's grip in its bone's axes, and `GUN_HIDDEN`, the least the rifle is scaled to when put away.",
+   "change": "Keep the names in step with the Blender rig (automaton.py GUN_FOLD, POD, rifle()). A rifle remodelled with a longer barrel needs `MUZZLE` moved, or shots start inside the gun. `GUN_HIDDEN` stays above zero: a zero-scaled bone has no rotation to read."
   },
   "var weight": {
    "hash": "6276ecd4d18a",
-   "role": "The layer's state: `weight` (0 the legs' clips, 1 this layer), `pitch` and `aim_k` for the aim, and the private playhead - current and previous clip, their times, the cross-fade amount and rate, plus caches of track indices and posed bones.",
-   "change": "CosmosWalker writes `weight`, `pitch` and `aim_k` every frame; the rest is set only by `play` / `step`. The caches (`_tracks`, `_bones`) assume one skeleton - make a new layer for a new model."
+   "role": "The layer's state: `weight` (0 the legs' clips, 1 this layer), `pitch` and `aim_k` for the aim, and the private playhead - current and previous clip, their times, the cross-fade amount and rate, plus caches of track indices and posed bones. (The rifle's size is no longer a field: it's the `gun_scale` meta.)",
+   "change": "CosmosWalker writes `weight`, `pitch`, `aim_k` every frame and the `gun_scale` meta; the rest is set only by `play` / `step`. The caches (`_tracks`, `_bones`) assume one skeleton - make a new layer for a new model."
   },
   "func setup": {
    "hash": "1880d88ee090",
@@ -140,11 +140,11 @@
    "change": "Can go once only the delta version is called - check the Godot version first."
   },
   "func _pose_now": {
-   "hash": "96afb7057e9f",
-   "role": "Poses the upper body for this frame: the layer's clip blended over the legs, then the aim pitch, then saves the rifle's pose.",
-   "how": "Compares the legs' pelvis with the clip's to get `shift` (the walk's bob); the spine is re-parented to the real pelvis, the rifle (a root bone) follows the thigh while holstered (`_in_box`) and the pelvis shift otherwise, and other bones simply blend by `weight`.",
-   "why": "Without the shift the torso would float while the legs bob; without the thigh trick the stowed rifle leaves its holster as the legs move.",
-   "change": "Runs every frame on the main thread: keep it to bone reads and writes. A new specially-carried bone needs its own branch before the generic blend."
+   "hash": "3e7afedaa81e",
+   "role": "Poses the upper body for this frame: the layer's clip blended over the legs, then the aim pitch, then saves the rifle's pose and scales the rifle to the `gun_scale` meta.",
+   "how": "Compares the legs' pelvis with the clip's to get `shift` (the walk's bob); the spine is re-parented to the real pelvis, the rifle (a root bone) follows the thigh while at the hip (`_in_box`) and the pelvis shift otherwise, and other bones simply blend by `weight`. Last, the \"gun\" bone's pose scale is set to the `gun_scale` meta (default 1, clamped to `GUN_HIDDEN`..1) - its folding pieces, children of it, shrink with it - every frame, whatever the weight.",
+   "why": "Without the shift the torso would float while the legs bob; without the thigh trick the stowed rifle leaves the hip as the legs move. The scale is set after `gun_pose` is read so the muzzle and barrel stay those of the full-size rifle, and set every frame because a modifier's pose doesn't last past the frame. A meta (not a field) survives a hot reload of this script and needs no typed reference from the walker.",
+   "change": "Runs every frame on the main thread: keep it to bone reads and writes. A new specially-carried bone needs its own branch before the generic blend. The walker drives `gun_scale` from its `gun_k` meta."
   },
   "func _pitch_chest": {
    "hash": "6b278192808d",

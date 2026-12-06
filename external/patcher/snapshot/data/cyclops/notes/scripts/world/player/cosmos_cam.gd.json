@@ -37,11 +37,11 @@
    "change": "Any other tool claiming the middle button should be tested here too."
   },
   "func _process": {
-   "hash": "fcd8ddec1728",
-   "role": "Moves the camera every frame.",
-   "how": "Calls `follow` with the frame time capped at 50 ms.",
-   "why": "The cap stops a long frame from making the camera jump.",
-   "change": "Cosmos can call `follow` itself when it needs the camera placed straight away."
+   "hash": "41a856527a36",
+   "role": "Moves the camera every frame, then shakes it if something jolted it.",
+   "how": "Calls `follow` with the frame time capped at 50 ms, then `_shaken` with the same.",
+   "why": "The cap stops a long frame from making the camera jump; the shake goes last, over the placed view, so `follow`'s look_at resets it each frame (it never builds up).",
+   "change": "Cosmos can call `follow` itself when it needs the camera placed straight away (that frame unshaken)."
   },
   "func follow": {
    "hash": "4013efd91ba9",
@@ -63,6 +63,20 @@
    "how": "Clears `walker` and starts from the ship's turn.",
    "why": "Starting from the ship's turn avoids a long swing from wherever the walker faced.",
    "change": "Call it whenever you board; set `target` first if the ship changed."
+  },
+  "func shake": {
+   "role": "Jolts the view: a slam on the ground near you, thunder on the hull (the Minotaur's leap, the gas giants' strikes and creaks).",
+   "how": "Keeps the bigger of the shake already going and `amount` (0..1) in the meta \"shake\".",
+   "why": "A meta, not a variable: the camera lives through a live reload, and a new variable would need a restart. Taking the bigger of the two lets a small jolt not cut a big one short.",
+   "change": "Callers check `has_method(\"shake\")`, so it can be renamed only with them (cosmos_gas.gd, minotaur_fight.gd).",
+   "hash": "f29947bd9f7f"
+  },
+  "func _shaken": {
+   "role": "Plays the shake out: the view turned a little this way and that, fading over ~0.6 s.",
+   "how": "Lowers the meta by 1.7 a second; turns the camera about its own right and up axes by two sines of the clock (47 and 39 rad/s) at up to amount squared x 0.06 rad.",
+   "why": "Turning, not moving: the camera's place is kept clear of walls and ground by `follow`, and a moved camera could shake into them. Squared, so small jolts stay small.",
+   "change": "0.06 is the strongest turn; 1.7 the fade rate; the two speeds keep it from looking like a regular wobble.",
+   "hash": "23bcad18f987"
   }
  }
 }

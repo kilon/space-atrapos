@@ -103,11 +103,11 @@
    "change": "Ships' insides use their own basis directly; keep this for ground roles."
   },
   "func hurt": {
-   "hash": "4b703639b9a7",
-   "role": "Takes damage: flinches, at no health falls and tells Cosmos; the Minotaur instead yields at `MINOTAUR_YIELD`.",
-   "how": "Ignored when dead or yielded. Subtracts; the Minotaur at or under 6% is held there, set `yielded`, plays `yield` (or `ko`) and calls `cosmos.minotaur_yields`. Otherwise plays `hit` from the start, and at zero sets `dead`, plays `ko` and calls `cosmos.npc_died`.",
-   "why": "Bolts and your blows call this on anything they hit; Cosmos handles loot, quests and lists. The Minotaur is a story character who surrenders and pays, not a kill.",
-   "change": "Death cleanup (6 s later) is in `_process`. Armour or resistances would go here. `minotaur_yields` is optional (has_method), so a scene without it just leaves him kneeling."
+   "hash": "11786ac40312",
+   "role": "Takes damage: flinches, at no health falls and tells Cosmos; the Minotaur instead yields at `MINOTAUR_YIELD` - and never flinches (on his throne a hurt makes him rise: `MINOTAUR.on_hurt`).",
+   "how": "Ignored when dead or yielded. Subtracts; the Minotaur at or under 6% is held there, set `yielded`, his fight's state cleared (`MINOTAUR.on_hurt`: down from a leap, off his throne), plays `yield` (or `ko`) and calls `cosmos.minotaur_yields`. Otherwise plays `hit` from the start - unless it's the Minotaur (`on_hurt` returns true: he rises if seated, else takes it unmoved) - and at zero sets `dead`, plays `ko` and calls `cosmos.npc_died`.",
+   "why": "Bolts and your blows call this on anything they hit; Cosmos handles loot, quests and lists. The Minotaur is a story character who surrenders and pays, not a kill; a boss that staggered at every bolt would never finish a swing or a leap.",
+   "change": "Death cleanup (6 s later) is in `_process`. Armour or resistances would go here. `minotaur_yields` is optional (has_method), so a scene without it just leaves him kneeling. Let the Minotaur flinch sometimes by returning false from minotaur_fight.gd's `on_hurt`."
   },
   "const LAZY_FAR": {
    "hash": "5c4b337ea348",
@@ -344,11 +344,11 @@
    "change": "Uses `CosmosWalker.CARRY_AT`; keep scale in step with yours."
   },
   "func _dungeon_fight": {
-   "hash": "c28bd25fe9d8",
-   "role": "A dungeon's dead coming for you: skeletons, guardians and the Minotaur rush and strike, demons hurl fire from afar and claw up close; a yielded Minotaur kneels and watches.",
-   "how": "In dungeon space: only when you're on its level; hidden and frozen when far. A yielded Minotaur turns to face you within 30 m, never hides, and plays `yield_idle` once his `yield` clip ends. Otherwise runs at you (speeds by role), demons shoot over 5 m, all strike within reach (`_blow` x `dmg_k`; bolts x `dmg_k` too), then pushed out of walls and set on the floor.",
-   "why": "Dungeon space keeps them in its rooms; freezing far ones keeps big dungeons cheap; the kneeling loop keeps the beaten Minotaur alive-looking after he yields.",
-   "change": "Speeds and ranges are literals here and mirrored in `_cave_fight` - change both. `busy` lists the one-shot clips not to interrupt; add new attack clips there."
+   "hash": "f320197b8b6a",
+   "role": "A dungeon's dead coming for you: skeletons, guardians and demons rush and strike, demons hurl fire from afar and claw up close; the Minotaur fights his own way (minotaur_fight.gd); a yielded Minotaur kneels and watches.",
+   "how": "In dungeon space: only when you're on its level; hidden and frozen when far. The Minotaur (not yielded) is handed to `MINOTAUR.step` - his throne, his labrys's swings, his leap - which places him itself. A yielded Minotaur turns to face you within 30 m, never hides, and plays `yield_idle` once his `yield` clip ends. The rest run at you (speeds by role), demons shoot over 5 m, all strike within reach (`_blow` x `dmg_k`; bolts x `dmg_k` too), then pushed out of walls and set on the floor.",
+   "why": "Dungeon space keeps them in its rooms; freezing far ones keeps big dungeons cheap; the kneeling loop keeps the beaten Minotaur alive-looking after he yields. The boss's fight is long enough to deserve a file of its own, and that file can change live.",
+   "change": "Speeds and ranges are literals here and mirrored in `_cave_fight` - change both. `busy` lists the one-shot clips not to interrupt; add new attack clips there. The Minotaur's branch below `step` only runs once he's yielded (step returns false then)."
   },
   "func _cave_fight": {
    "hash": "e4f77cd66c01",
@@ -471,9 +471,9 @@
    "hash": "e643299d6914"
   },
   "const MINOTAUR_YIELD": {
-   "role": "The share of his health at which the Minotaur yields instead of dying (6%).",
-   "change": "Raise it for an earlier surrender. `hurt` holds his health at this floor, so he can never be killed.",
-   "hash": "85b30d0c19b9"
+   "role": "The share of his health at which the Minotaur yields instead of dying (6%); and `MINOTAUR`, his own fight's script (minotaur_fight.gd: the throne, the labrys's swings, the leap and its slam), preloaded by path.",
+   "change": "Raise MINOTAUR_YIELD for an earlier surrender (`hurt` holds his health at this floor, so he can never be killed). His fight's numbers - reach, damage, the leap's range and cooldown - are consts in minotaur_fight.gd, not here; it has no class_name and keeps its state in metas on him, so a live reload takes it.",
+   "hash": "a97d12ad7a3a"
   },
   "func _blow": {
    "role": "How hard one of the dead strikes up close, before `dmg_k`.",

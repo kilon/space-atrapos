@@ -483,8 +483,46 @@ func _caves_in() -> void:
 		add_child(voxels)
 	for c in shape.caves:
 		_rebuild_near(c["mouth"], 12.0)
+	if not shape.lab_cave.is_empty():   # (the Labyrinth's cliff: its ground built again, every level of it - and its mouth)
+		var lc: Dictionary = shape.lab_cave
+		_reshape_near(lc["c"], PlanetShape.BLUFF_BACK + 160.0)
+		set_meta("portal_mode", -1)
 	_cuts_at = Vector3(INF, INF, INF)   # (the shader's cuts and the voxels made again at the next visit)
 	voxels._at = Vector3(INF, INF, INF)
+
+
+## The patches of every level within `r` of planet-local `local` built again (the ground's shape changed there -
+## the Labyrinth's cliff): those building now once more when they're done.
+func _reshape_near(local: Vector3, r: float) -> void:
+	var stack := _roots.duplicate()
+	while not stack.is_empty():
+		var p: Patch = stack.pop_back()
+		if p.centre.distance_to(local) > p.size * 0.8 + r + 4.0:
+			continue
+		stack.append_array(p.kids)
+		if p.task != -1:
+			p.again = true
+		elif p.ready:
+			_start(p)
+
+
+## (The LOD visit) The Labyrinth's cavern's mouth in the terrain shader: its dome's air cut out of the cliff's face
+## near it (its walls drawn - CosmosVoxels, the cave's "far"), drawn dark further off (no walls behind it there).
+const PORTAL_NEAR := 300.0
+func _portal(cam_local: Vector3) -> void:
+	var lc: Dictionary = shape.lab_cave
+	if lc.is_empty() or material == null:
+		return
+	var mode := 1 if cam_local.distance_to(lc["c"]) < PORTAL_NEAR else 2
+	if int(get_meta("portal_mode", -1)) == mode:
+		return
+	set_meta("portal_mode", mode)
+	var c: Vector3 = lc["c"]
+	var up: Vector3 = lc["up"]
+	var m := 3.2   # (inside its walls by their warp and roughness: no hole where the rock is)
+	material.set_shader_parameter("portal_c", Vector4(c.x, c.y, c.z, float(mode)))
+	material.set_shader_parameter("portal_u", Vector4(up.x, up.y, up.z, float(lc["floor"]) + 0.45))
+	material.set_shader_parameter("portal_r", Vector2(float(lc["rh"]) - m, float(lc["rv"]) - m))
 
 
 ## The finest levels that know of the carves near them (their plants and
@@ -1218,6 +1256,7 @@ func update_lod(cam_local: Vector3) -> void:
 	_detail_check()
 	if not RenderingServer.frame_pre_draw.is_connected(_pre_draw):   # (a hot reload: as _enter_tree)
 		RenderingServer.frame_pre_draw.connect(_pre_draw)
+	_portal(cam_local)
 	if shape.dig_n > 0 and cam_local.distance_to(_cuts_at) > 30.0:
 		_cuts_at = cam_local   # (the carves nearest you, for the shader)
 		_cuts = shape.cuts_near(cam_local, 600.0, CUTS, true)   # (those that open the ground's face: the rest are under it)

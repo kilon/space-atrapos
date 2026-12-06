@@ -447,6 +447,7 @@ const AMBIENT_SKY := Color(0.4, 0.42, 0.46)   # (on a world with air, by day: th
 const AMBIENT_DUSK := Color(0.46, 0.33, 0.34)  # (by the dawn and the dusk: the sky's light warm and rosy)
 const AMBIENT_NIGHT := Color(0.2, 0.22, 0.3)  # (by night near the ground: the stars', the moons' - cool, dim; less where there's no air)
 const AMBIENT_UNDER := Color(0.4, 0.37, 0.34)  # (under the ground - a cave, a tunnel, a dungeon: never pitch black)
+const AMBIENT_MAZE := Color(0.62, 0.56, 0.5)   # (in the Labyrinth: its torches' warm light all through it - its passages read)
 const AMBIENT_IN := Color(0.42, 0.43, 0.46)    # (inside the ship: its lights all round)
 const AMBIENT_HALL := Color(0.46, 0.44, 0.42)  # (in a station's hangar: its light panels and lamps all round - its crew seen, not silhouettes)
 var _jumping := false
@@ -600,6 +601,7 @@ const LABYRINTH_SEEN := 180.0    # m from its cave mouth: found (on your maps)
 const LABYRINTH_FOES := 28       # its dead and guardians at most
 const MINOTAUR_DRACHMAS := 25000
 const MINOTAUR_LOOT := [["alien_alloy", 12], ["data_core", 6], ["cyber_matter", 6], ["cloak", 1], ["plasma_cannon", 1]]
+const LABYRINTH_ROOM_LOOT := [["alien_alloy", 4, "alien alloy"], ["data_core", 2, "data cores"], ["cyber_matter", 3, "cyber matter"]]   # (a treasure room's chest: two of these, 1 to n each)
 var _dungeon_live := {}          # chest key -> {pl, site, node: CosmosDungeon, foes: [], woke: bool}
 
 # (talking (Kilon Alios), space monsters, towns)

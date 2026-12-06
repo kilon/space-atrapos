@@ -6,10 +6,10 @@
  },
  "blocks": {
   "func dungeons_of": {
-   "hash": "2a6cb98c0102",
+   "hash": "5520060e3244",
    "role": "A world's caves and dungeons as sites: direction, kind, seed, name, the shape's data, and a slot for the built entrance; the Labyrinth among them, flagged `labyrinth`.",
-   "how": "Lists the shape's dungeons then caves (abyss caves named from their own pool), names picked from the world's seed; a dungeon whose shape record says `maze` becomes \"The Labyrinth\" and doesn't use up a name. Cached once the world's caves are carved in.",
-   "why": "Every other function walks this list; the planet map and sandbox read it too (the map shows the Labyrinth only once `labyrinth_found`).",
+   "how": "Lists the shape's dungeons then caves (abyss caves named from their own pool), names picked from the world's seed; a dungeon whose shape record says `maze` becomes \"The Labyrinth\" and doesn't use up a name; the Labyrinth's great cavern (a cave flagged `labyrinth`) is left out. Cached once the world's caves are carved in.",
+   "why": "Every other function walks this list; the planet map and sandbox read it too (the map shows the Labyrinth only once `labyrinth_found`). The cavern is the Labyrinth's own mouth, so it gets no cave's dead, chest or name.",
    "change": "Entries are [site, mouth node]; the node slot is filled by `_dungeon_mouths`. Name pools are in cw_base. Skipping the counter for the Labyrinth keeps the other dungeons' names as they were."
   },
   "func _dungeon_mouths": {
@@ -20,11 +20,11 @@
    "change": "The two distances are here, `LABYRINTH_SEEN` in cw_base. Called from the life tick in cw_life.gd. The found flag is keyed by the planet's name - keep that key in step with `labyrinth_found`."
   },
   "func _build_mouth": {
-   "hash": "9b0da1030cbe",
-   "role": "The visible entrance: an arch of boulders round a cave, a stone gateway with red horns of consecration for a dungeon, the Labyrinth's great columned gate inside its cave.",
-   "how": "A node on the planet facing in along the passage, in the camera's solid group, with a few boxes or rock meshes using CosmosStation's materials; the Labyrinth's built by `_labyrinth_gate`.",
+   "hash": "605fbcc76b38",
+   "role": "The visible entrance: an arch of boulders round a cave, a stone gateway with red horns of consecration for a dungeon, the Labyrinth's great columned gate inside its cavern.",
+   "how": "A node on the planet facing in along the passage, in the camera's solid group, at the site's `gate_at` if it has one (the Labyrinth's - in its cavern, before the maze's doorway), else its mouth; a few boxes or rock meshes using CosmosStation's materials; the Labyrinth's built by `_labyrinth_gate`.",
    "why": "Marks the way in from afar; `cam_solid` stops the camera passing through it.",
-   "change": "Shared meshes (`rock_mesh`, `_box`) keep it cheap; restyle here, keeping the materials shared."
+   "change": "Shared meshes (`rock_mesh`, `_box`) keep it cheap; restyle here, keeping the materials shared. The gate's place is set in PlanetShape._labyrinth_at."
   },
   "func _cave_life": {
    "hash": "7c94f5ffff90",
@@ -90,18 +90,18 @@
    "change": "Loot rules live in `_loot`."
   },
   "func _dungeon_life": {
-   "hash": "ad565df77929",
-   "role": "Builds a dungeon when you come near, wakes its dead once it's built, frees it when you leave.",
-   "how": "Within `DUNGEON_NEAR` of its gateway or middle, makes a CosmosDungeon on the planet; each tick polls it and, when built, calls `_dungeon_wake`; past 1.7 x it sleeps.",
-   "why": "A dungeon is built on a worker (rooms, walls); foes wait for it so they don't fall through missing floors.",
-   "change": "Called from the life tick; the poll is what drives the build's finishing on the main thread."
+   "hash": "6cb729b5451c",
+   "role": "Builds a dungeon when you come near, wakes its dead once it's built, frees it when you leave - and rebuilds the Labyrinth if its plan's measures changed.",
+   "how": "Within `DUNGEON_NEAR` of its gateway or middle, makes a CosmosDungeon on the planet (with a `cosmos` meta for the Labyrinth's walk), placed at `maze_frame` for the maze, and stamps its `plan` meta with `maze_plan`; each tick polls it and, when built, calls `_dungeon_wake`; past 1.7 x it sleeps. A woken maze whose stamp no longer matches `maze_plan` is put to sleep, to be built anew.",
+   "why": "A dungeon is built on a worker (rooms, walls); foes wait for it so they don't fall through missing floors. The plan check lets a hot reload of the maze's measures show up in the running game.",
+   "change": "Called from the life tick; the poll is what drives the build's finishing on the main thread. A new MAZE_ measure must join `maze_plan` to be picked up live."
   },
   "func _dungeon_wake": {
-   "hash": "39c2a7eedc22",
-   "role": "Fills a built dungeon with its dead: skeletons in rooms, demons deeper in, the lord by the chest; the Labyrinth handed to `_labyrinth_wake`.",
-   "how": "Sets the chest open if looted; a maze goes to `_labyrinth_wake`. Otherwise seeded from the site; one to three foes per room past the entrance, demons more likely in the deeper half, the boss by the chest.",
-   "why": "Same layout each visit; the chest only once ever.",
-   "change": "Keep the draw order stable. Room depth comes from CosmosDungeon.rooms."
+   "hash": "2908995bf81d",
+   "role": "Fills a built dungeon with its dead: skeletons in rooms, demons deeper in, the lord by the chest; marks the Labyrinth's treasure chests already looted; the Labyrinth's foes handed to `_labyrinth_wake`.",
+   "how": "Sets the chest open if looted; for a maze with a walk, each treasure chest is open if its `<key>:r<i>` is in `looted`; a maze then goes to `_labyrinth_wake`. Otherwise seeded from the site; one to three foes per room past the entrance, demons more likely in the deeper half, the boss by the chest.",
+   "why": "Same layout each visit; each chest only once ever.",
+   "change": "Keep the draw order stable. Room depth comes from CosmosDungeon.rooms. The chests' keys are written by `_room_loot`."
   },
   "func _dungeon_sleep": {
    "hash": "61cbda66e0c0",
@@ -174,17 +174,17 @@
    "change": "Changing the format makes every looted chest full again."
   },
   "func open_dungeon_chest": {
-   "hash": "e2ff420768bb",
-   "role": "Opens the dungeon chest beside you and gives its drachmas.",
-   "how": "Marks it open and calls `_loot`.",
+   "hash": "fb25f4da2624",
+   "role": "Opens the dungeon chest beside you - the main one or a Labyrinth treasure room's - and gives its loot.",
+   "how": "If `dungeon_chest_here` set a `room_chest` index, marks that walk chest open and calls `_room_loot`; else marks the main chest open and calls `_loot`.",
    "why": "Called by the use key.",
-   "change": "The dungeon draws its own lid from `chest_open`."
+   "change": "The dungeon draws its own lid from `chest_open`; the walk's chests from `chests_open`."
   },
   "func dungeon_chest_here": {
-   "hash": "d5c0e8a561a3",
-   "role": "The dungeon whose shut chest is within reach, or null.",
-   "how": "Within 2 m in height and 2.2 m across of its chest, in dungeon space.",
-   "why": "For the prompt and the use key.",
+   "hash": "5d224a5edf33",
+   "role": "The dungeon whose shut chest is within reach, or null - the main chest or one of the Labyrinth's treasure chests (its index left in the `room_chest` meta).",
+   "how": "In dungeon space: within 2 m in height and 2.2 m across of the main chest, else of each unopened walk chest; `room_chest` is -1 for the main one.",
+   "why": "For the prompt and the use key; `open_dungeon_chest` reads the meta.",
    "change": "Keep the reach in step with `cave_chest_here`."
   },
   "func _loot": {
@@ -221,18 +221,18 @@
    "change": "Connected once in `_cave_echo` to `tree_exiting`."
   },
   "func _labyrinth_gate": {
-   "role": "The Labyrinth's gateway: a Minoan propylon 8 m inside its cave mouth - two red columns wider at the top on stone bases with black capitals, a stone lintel with an ochre-and-black frieze, horns of consecration on top.",
-   "how": "Boxes and two CylinderMeshes added through `_build_mouth`'s `add` helper, in the gate node's space (-Z into the cave).",
-   "why": "The Labyrinth should look like the palace's work from the cave mouth - you see it is something more than a dungeon.",
-   "change": "Positions are local metres; keep it inside the carved passage (PlanetShape._make_labyrinth's width) or it pokes through the rock. New materials: CosmosStation._mat with a fixed colour (warmed).",
-   "hash": "d5c402814594"
+   "role": "The Labyrinth's gateway: a Minoan propylon in its cavern before the maze's doorway - two red columns wider at the top on stone bases with black capitals, a stone lintel with an ochre-and-black frieze, horns of consecration on top.",
+   "how": "Boxes and two CylinderMeshes added through `_build_mouth`'s `add` helper, at the gate node's origin (-Z into the maze).",
+   "why": "The Labyrinth should look like the palace's work from inside its cavern - you see it is something more than a dungeon.",
+   "change": "Positions are local metres, about 10 m wide and 10 m tall: keep it inside the cavern's way on. New materials: CosmosStation._mat with a fixed colour (warmed).",
+   "hash": "a349d0ddea89"
   },
   "func _labyrinth_wake": {
-   "role": "Peoples the Labyrinth: skeletons, demons and bronze guardians along its passages, thicker toward the heart, and the Minotaur in the hall.",
-   "how": "Seeded from the site. The hall is the one room wider than a passage. Each stretch two or more deep has a one-in-three chance of a foe (up to `LABYRINTH_FOES`); the deeper it is the likelier a guardian or demon. The Minotaur stands 1.5 m in front of the chest in the hall; if he was already beaten he starts yielded at `MINOTAUR_YIELD` health.",
-   "why": "The way gets harder the further you go; the Minotaur's surrender is kept across visits.",
+   "role": "Peoples the Labyrinth: guards round each treasure room's chest, skeletons, demons and bronze guardians along its passages, thicker toward the heart, and the Minotaur on his throne in the hall.",
+   "how": "Seeded from the site. The hall is the room `MAZE_HALL` wide; a treasure room (wider than a place) gets three or four foes in a ring round its middle, tougher in the deeper half. Each other place two or more deep has a one-in-three chance of a foe (up to `LABYRINTH_FOES`), the deeper the likelier a guardian or demon. The Minotaur sits at the throne (the dungeon's `throne` meta) with metas `throne`, `throne_seat` (his seated transform) and `arena_in` (a test of whether a point is in his hall); if he was already beaten he stands yielded at `MINOTAUR_YIELD` health in the hall's middle.",
+   "why": "The way gets harder the further you go; he waits seated till you come into his hall or hurt him (CosmosNpc's minotaur reads the metas); his surrender is kept across visits.",
    "change": "Keep the draw order stable (the same foes each visit). Strength comes from CosmosNpc (`_as_foe` doubles health and sets `dmg_k` in a maze). More foes cost frame time - they freeze when far, but each is a node.",
-   "hash": "399016723801"
+   "hash": "ea47274a7178"
   },
   "func labyrinth_found": {
    "role": "Whether you've found this world's Labyrinth.",
@@ -254,6 +254,27 @@
    "why": "He's the Labyrinth's master, not a monster to kill: beating him earns a reward and leaves him alive.",
    "change": "The reward is in cw_base's constants; keep the second flash's text in step with `MINOTAUR_LOOT`. The timer is paused with the game (`false`).",
    "hash": "3dffdf7bcd0f"
+  },
+  "func maze_plan": {
+   "role": "A stamp of the Labyrinth's measures (CosmosDungeon's MAZE_ consts) as a string.",
+   "how": "One string of the maze's numbers - its size, cells, ways, gaps, hall, treasure rooms - and its throne's seat (DungeonLook.THRONE_SEAT_H / _BACK / _D).",
+   "why": "`_dungeon_life` compares a built maze's stamp with this to know when a live code change has altered its plan.",
+   "change": "Add any number the maze or its hall's build depends on: a live Labyrinth whose plan string differs is put to sleep and built again the new way (_dungeon_life).",
+   "hash": "b0b3ae4b07f0"
+  },
+  "func maze_frame": {
+   "role": "Where the Labyrinth's maze is placed: the shape's frame, moved so its doorway sits on the site's `door_at`.",
+   "how": "Keeps the frame's basis and sets its origin to `door_at` less the layout's door (in the frame's basis); a record without `door_at` keeps its frame.",
+   "why": "The maze's size can change with its measures (live), while the passage's end in the rock stays put - laying the plan from the doorway keeps the way in joined.",
+   "change": "Used for the build (`_dungeon_life`) and by PlanetMapPage._maze_plan to put you on the Labyrinth's plan; PlanetShape carves with the frame it computed - keep the two from the same door.",
+   "hash": "3d0a4bdbaf23"
+  },
+  "func _room_loot": {
+   "role": "A Labyrinth treasure chest's reward: drachmas and two handfuls of rare goods, remembered as looted.",
+   "how": "Adds `<chest key>:r<i>` to CosmosGame.extra's `looted`, gives 2000-4500 drachmas and two random picks from `LABYRINTH_ROOM_LOOT` (1 to its most each), and flashes what you got.",
+   "why": "Treasure rooms make the side ways worth the walk; the key keeps each chest once ever.",
+   "change": "Amounts here and in `LABYRINTH_ROOM_LOOT` (cw_base); `_dungeon_wake` reads the same key format.",
+   "hash": "8d75c68bd7af"
   }
  }
 }

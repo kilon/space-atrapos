@@ -207,10 +207,10 @@
    "change": "Only call after the water is in, as CosmosWaters reads `shape.water`."
   },
   "func _caves_in": {
-   "hash": "3d62830125bf",
-   "role": "Takes in finished caves: merges them into the shape and rebuilds the ground at their mouths.",
-   "how": "One world a frame: merges, creates the voxels node, rebuilds patches near each mouth and forces the shader cuts and voxels to refresh.",
-   "why": "Rebuilding patches is a burst of work; one planet a frame keeps it off a single frame.",
+   "hash": "38c824e5a4b5",
+   "role": "Takes in finished caves: merges them into the shape and rebuilds the ground at their mouths - and, with the Labyrinth, all the ground its cliff changes.",
+   "how": "One world a frame: merges, creates the voxels node, rebuilds patches near each mouth; if the shape now has a `lab_cave`, rebuilds every patch at every level within the cliff's reach (`_reshape_near`) and resets `portal_mode` so the shader's mouth is sent again; then forces the shader cuts and voxels to refresh.",
+   "why": "Rebuilding patches is a burst of work; one planet a frame keeps it off a single frame. The cliff changes `height` itself, so patches already built - near and far - are wrong until remade.",
    "change": "Non-rocky worlds are marked ready here. New cave consumers should refresh off `caves_ready`."
   },
   "const DIG_LEVELS": {
@@ -353,9 +353,9 @@
    "change": "Respect `deadline_us`; new instances are children of `_nf`."
   },
   "func update_lod": {
-   "hash": "9231c257fe8d",
+   "hash": "b71c22059cff",
    "role": "The planet's tick from Cosmos, a few times a second: the camera's planet-local position drives everything.",
-   "how": "Applies Detail, keeps the pre-draw hook, refreshes the nearest carves for the shader and the voxels, takes in finished work, starts a new visit if none is under way, visits for `visit_budget_us`, and checks the near field.",
+   "how": "Applies Detail, keeps the pre-draw hook, updates the Labyrinth's portal, refreshes the nearest carves for the shader and the voxels, takes in finished work, starts a new visit if none is under way, visits for `visit_budget_us`, and checks the near field.",
    "why": "Slicing the visit keeps a ~1.5 ms quadtree walk out of any single frame.",
    "change": "Cosmos (cw_frame.gd) decides when to call it vs `collect_only`; reconnecting the hook makes hot reload self-healing."
   },
@@ -737,6 +737,25 @@
    "why": "Storms move every frame, while the weather cells change slowly; CosmosStorms calls this each frame for the world you're at, `weather_tick` with the cells.",
    "change": "Worlds without air or clouds skip it. A new storm uniform needs adding to the cloud shader too. `260.0 / radius` is the twister cloud's radius in metres over the planet's.",
    "hash": "db43a25b57b0"
+  },
+  "func _reshape_near": {
+   "role": "Rebuilds every built patch, at every level of the quadtree, that reaches within `r` of a planet-local point.",
+   "how": "Walks the tree from the roots, skipping branches whose patch is too far (by its size); a patch being built is marked `again` (built anew when it lands), a ready one is started again.",
+   "why": "`_rebuild_near` only touches the finest patches by a carve; the Labyrinth's cliff changes the ground seen from far off too, so its coarse patches must be remade.",
+   "change": "Costs a worker job per patch: keep `r` to the area that really changed.",
+   "hash": "ff7d996c6483"
+  },
+  "const PORTAL_NEAR": {
+   "role": "Metres from the Labyrinth's cavern within which the terrain cuts its mouth open (beyond, the mouth is only darkened).",
+   "change": "Larger and the hole shows from further off - beyond the cave's own walls' draw range it would show nothing behind it.",
+   "hash": "603df39c04bd"
+  },
+  "func _portal": {
+   "role": "Tells the terrain shader where the Labyrinth's great cavern is, so the ground opens into its mouth.",
+   "how": "Picks a mode by your distance to the cavern's middle - 1 near (the shader discards the ground inside the dome), 2 far (it draws it dark) - and only when the mode changes sends the dome's middle, up, floor (0.45 m up) and half-sizes, shrunk 3.2 m so the hole stays inside the rock's warped walls.",
+   "why": "The cliff is part of the height field, so the cavern's mouth is solid ground until the shader cuts it; far away the cave's walls aren't drawn, so a dark face reads as the opening instead of a hole into the sky.",
+   "change": "The shader's side is the `portal_` uniforms in terrain.gdshader. Reset `portal_mode` (meta) to force a resend - `_caves_in` does when the cavern arrives.",
+   "hash": "4bfc01fc79e6"
   }
  }
 }

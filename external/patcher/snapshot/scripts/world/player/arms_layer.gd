@@ -2,8 +2,8 @@ class_name ArmsLayer
 extends SkeletonModifier3D
 ## The automaton's upper body played over whatever its legs are doing (a child of
 ## its Skeleton3D, after the AnimationPlayer's pose): drawing the rifle from its
-## holster on the hip, unfolding it (draw) and folding it back into the holster
-## (holster), raising it to aim, a shot's recoil
+## hip, unfolding it (draw) and folding it back down there (holster), raising it to aim,
+## a shot's recoil; the rifle's size (meta "gun_scale", 0..1: put away, shrunk out of sight)
 ## - the spine, chest, head, arms and the rifle from those clips, the legs and
 ## hips from the walk / run / stand below. And the aim: the chest (and the rifle
 ## with it, round the chest) pitched up or down to where the shot goes.
@@ -13,11 +13,13 @@ extends SkeletonModifier3D
 
 const BONES := ["spine", "chest", "head", "pauldron.L", "pauldron.R", "upper.L", "fore.L", "hand.L", "fingers.L",
 	"upper.R", "fore.R", "hand.R", "fingers.R", "gun"]
-## And every bone of the rifle's folding pieces ("gun.*": automaton.py GUN_FOLD) and of the hip's compartment it's put
-## away in ("holster.*": automaton.py POD - its lid opened and shut by draw and holster) the skeleton has.
+## And every bone of the rifle's folding pieces ("gun.*": automaton.py GUN_FOLD) and of the hip's place it's put away
+## at ("holster.*": automaton.py POD - the box once there gone since 2026-12-06, its bones kept) the skeleton has.
 const MORE := ["gun.", "holster."]
 ## The rifle's muzzle from its grip, in its bone's axes (its Y the barrel, Z its top): automaton.py rifle().
 const MUZZLE := Vector3(0.0, 0.785, 0.08)
+## The rifle's least size, put away (gun_scale 0): a bone scaled to zero has no rotation to read.
+const GUN_HIDDEN := 0.001
 
 var weight := 0.0
 var pitch := 0.0          # rad: the aim up (+) or down
@@ -232,6 +234,7 @@ func _pose_now() -> void:
 	if gb >= 0:
 		gun_pose = sk.get_bone_global_pose(gb)   # (as posed - the skeleton's own pose drops the modifiers' after the frame)
 		has_gun_pose = true
+		sk.set_bone_pose_scale(gb, Vector3.ONE * clampf(float(get_meta("gun_scale", 1.0)), GUN_HIDDEN, 1.0))   # (after reading its pose: the muzzle and barrel the rifle's full size)
 
 
 ## The chest turned up / down round its own middle (the arms with it), and the rifle -

@@ -1,0 +1,89 @@
+{
+ "file": {
+  "role": "The Labyrinth's walk: a child (\"Walk\") CosmosDungeon adds when the Labyrinth is built. It keeps the treasure rooms' chests and whether they're open, lays Ariadne's thread - a golden rope tied at the doorway, paid out along the floor the way you came and up, taut, to your back - and charts the places you've seen into the save (CosmosGame.extra \"labyrinth_seen\") for the planet map's plan (LabyrinthPlan).",
+  "principles": "- The thread is dungeon-local points on the floor; the rope is drawn in pieces of `ROPE_CHUNK` points, each its own mesh, so only the newest piece is rebuilt as you walk; the tail to your back is redrawn every frame.\n- The chart is kept by world name as place numbers (x * MAZE + y), so it survives saving; the maze's plan is never stored, only laid out again from its seed.\n- A script of its own with no class name: loaded by path (CosmosDungeon.WALK), reached through `CosmosDungeon.walk()`, used untyped.",
+  "change": "- Rope look: `thread_material` (CosmosWarm warms it - keep its mesh layout, vertices and normals, in step there).\n- Thread spacing, length and thickness: the consts at the top.\n- What counts as seen: `follow` (your place and the places your ways lead to).\n- The thread isn't saved: it starts again at the doorway each visit."
+ },
+ "blocks": {
+  "const THREAD_STEP": {
+   "hash": "0db47c879553",
+   "role": "The thread's measures: metres between its points, the most points kept, the rope's radius and sides, points a drawn piece, where it's tied on your back (up, behind), and how often the chart looks round.",
+   "change": "A smaller step or more sides means more triangles per piece; `ROPE_CHUNK` trades rebuild cost (each step rebuilds one piece) against draw calls (one per piece)."
+  },
+  "var dungeon": {
+   "hash": "938c8d59338d",
+   "role": "Its state: the Labyrinth it belongs to, the treasure chests (dungeon-local) and their opened flags, the thread's points, the places seen, the plan's ways (each place's neighbours), the thread's holder mesh and the chart's timer.",
+   "change": "`chests_open` is set by cw_caves (`_dungeon_wake`, `open_dungeon_chest`); the rest by this script."
+  },
+  "func setup": {
+   "hash": "1abd885d3539",
+   "role": "Readies the walk for a built Labyrinth: its chests, its plan's ways, the places already charted, and the thread's holder.",
+   "how": "Every chest starts shut; the ways are both directions of the layout's `parent` links; the seen places are read back from CosmosGame.extra by the world's chart key; a MeshInstance \"AriadnesThread\" is added to the dungeon (deferred) with the thread's material.",
+   "why": "The ways let `follow` chart the places your passage leads to; reading the save means the chart carries over between visits.",
+   "change": "Called by CosmosDungeon.poll right after it's added. The old ImmediateMesh on the holder is only cleared now - the rope's pieces are its children."
+  },
+  "func thread_material": {
+   "hash": "65ac7e095bdd",
+   "role": "Ariadne's thread's look: spun gold - metallic, a soft sheen, a faint glow so it reads in the dark.",
+   "how": "A StandardMaterial3D: gold albedo, metallic 0.75, roughness 0.38, warm emission at 0.35.",
+   "why": "Static so CosmosWarm can draw it at the title (no hitch the first time it's seen) and every piece can share it.",
+   "change": "Changing its features (not just values) needs CosmosWarm's warm-up kept in step."
+  },
+  "func chart_key": {
+   "hash": "f6aedfc455a6",
+   "role": "The key a world's chart is kept under in the save: its name.",
+   "how": "The planet record's name, else the node's name; \"?\" without a planet.",
+   "why": "One Labyrinth per world, so the world's name identifies it across loads.",
+   "change": "Changing it orphans every saved chart."
+  },
+  "func seen_of": {
+   "hash": "6c40fecdc3e5",
+   "role": "The places of a world's Labyrinth you've charted, as Vector2i cells, from the save.",
+   "how": "Reads `labyrinth_seen` for the world's key and turns each number back into (k / MAZE, k % MAZE).",
+   "why": "The planet map shows the chart without the Labyrinth being built (PlanetMapPage._maze_plan).",
+   "change": "The number layout must match what `follow` writes."
+  },
+  "func _process": {
+   "hash": "40a89f6e5a2d",
+   "role": "Each frame you're in this Labyrinth: lays the thread behind you, charts, and draws the tail to your back.",
+   "how": "Finds Cosmos (the dungeon's `cosmos` meta) and its walker; only when the dungeon is built and it's Cosmos's current dungeon, calls `follow` with your dungeon-local position and `_draw_tail`.",
+   "why": "The walk lives with the dungeon, so it stops by itself when you leave or the dungeon is freed.",
+   "change": "Reads Cosmos untyped (`get`) - keep the names `walker` and `dungeon`."
+  },
+  "func follow": {
+   "hash": "74993b36d6df",
+   "role": "You at a dungeon-local point: the thread paid out behind you, and where you are and the ways on from it charted.",
+   "how": "The thread starts tied at the doorway (`exit_at`); a point on the floor is added each `THREAD_STEP`, the oldest dropped past `THREAD_MAX` (then every piece redrawn). Every `SEEN_S` it takes your maze cell and, if it's a place, marks it and its neighbours seen; when that grows the chart, it writes all seen places to CosmosGame.extra.",
+   "why": "A thread from the door lets you find your way out of the maze; charting the ways on from where you stand shows where passages lead without revealing what's beyond.",
+   "change": "Cells with no ways (the rock ring round the hall) are skipped. The save's format is place numbers x * MAZE + y - `seen_of` reads it back."
+  },
+  "func _draw_thread": {
+   "hash": "b7f24ab23438",
+   "role": "Draws the thread on the floor as rope, in pieces of `ROPE_CHUNK` points - only the newest piece rebuilt, or all of them when asked.",
+   "how": "Clears the holder's own surface (an older flat ribbon's), rebuilds the last piece (or all, if none exist yet) with `_rope` - each piece sharing one point with the next - and frees pieces past the end.",
+   "why": "Rebuilding the whole rope as it grows to thousands of points would cost more each step; a fixed-size last piece keeps each step's work flat.",
+   "change": "After the oldest points are let go every piece shifts, so `follow` asks for all."
+  },
+  "func _draw_tail": {
+   "hash": "f0ea5420616d",
+   "role": "The thread's last stretch, from where it lies on the floor up to your back, taut with a little sag - every frame.",
+   "how": "Nine points from the last floor point to `BACK` on the walker (up and behind along its heading), lowered by a parabola of 0.12 m at most, drawn with `_rope` into the \"Tail\" piece.",
+   "why": "It moves with you every frame, so it's its own small piece; the rest of the rope only changes when a point is added.",
+   "change": "Reads the walker untyped (`heading`, `up()`), falling back to its basis."
+  },
+  "func _piece": {
+   "hash": "94ed206732b8",
+   "role": "A named piece of the rope under the holder, made the first time with the shared material.",
+   "how": "Finds or adds a MeshInstance with an ImmediateMesh, its material the holder's `rope_mat` meta (made once), no shadows.",
+   "why": "One material for every piece; pieces named \"Rope<n>\" and \"Tail\" can be found again and freed.",
+   "change": "Shadows are off for cost; turn on only after a frame-rate test (on \"optimise\")."
+  },
+  "func _rope": {
+   "hash": "b340781c8b09",
+   "role": "A round rope through points, its sides lit, into an ImmediateMesh.",
+   "how": "A ring of `ROPE_SIDES` directions at each point, square to the line's way there (central difference); quads between neighbouring rings as triangles, each vertex the point plus its ring direction times `THREAD_W`, its normal that direction.",
+   "why": "Round, lit sides read as a real rope; vertices and normals only keep it light.",
+   "change": "CosmosWarm's warm-up draws a triangle with the same layout (vertices and normals) - add UVs or colours there too."
+  }
+ }
+}

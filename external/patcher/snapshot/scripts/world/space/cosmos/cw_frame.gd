@@ -92,7 +92,7 @@ func _process(delta: float) -> void:
 	if _env:
 		var amb := AMBIENT_IN if inside_ship else (AMBIENT_HALL if hall and hangar else AMBIENT_OUT)
 		if not inside_ship and not hall and (below or _under_ground()):
-			amb = AMBIENT_UNDER
+			amb = AMBIENT_MAZE if below and dungeon.maze else AMBIENT_UNDER
 		elif lp and not inside_ship and not hall:
 			# (near the ground by night: the stars' and moons' light, dim and cool; under a
 			# sky by day the shade is lit by it - the ambient brightens with the daylight,
@@ -571,9 +571,13 @@ func camera_clear(pivot: Vector3, want: Vector3, skip: Node = null) -> Vector3:
 			if blocked:
 				t = maxf(d - t / steps, 0.0)
 				break
-	if t >= L:
-		return want
-	return pivot + dir * maxf(t - 0.35, minf(0.6, L))
+	var got := want if t >= L else pivot + dir * maxf(t - 0.35, minf(0.6, L))
+	if dungeon != null and is_instance_valid(dungeon):   # (in a dungeon: clear of its walls all round, not only along the line)
+		got = dungeon.cam_keep(got, CAM_KEEP, pivot)
+	return got
+
+
+const CAM_KEEP := 0.55   # m the camera's kept from a dungeon's walls (its near plane's corners reach ~0.4 m out)
 
 
 ## Where the ray pivot + dir * s (s up to `limit`) enters a mesh's box, or INF.

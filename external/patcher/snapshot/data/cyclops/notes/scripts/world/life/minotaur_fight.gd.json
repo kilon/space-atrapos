@@ -1,0 +1,140 @@
+{
+ "file": {
+  "role": "The Minotaur's own fight in the Labyrinth's hall: seated on his throne till you come in, up with a roar, his labrys swung in both fists, a leap at you from range that ends in a slam - its numbers, its states and the moves of each.",
+  "principles": "No class_name and no variables of its own on him: static functions taking the CosmosNpc, his state in metas (\"mino\", \"leap_cd\"; the throne's \"throne\", \"throne_seat\", \"arena_in\" set by Cosmos) - so the running game takes a change by a hot reload. Timings come from the clips' frames (moves.py: the hit frames, the leap's off / land) at 30 fps; places are dungeon-local, every move through CosmosDungeon.push / floor_top so he stays in the maze's solids whatever the hall's size.",
+  "change": "Damage and reach in BLOWS / REACH / SLAM_*; the leap's range and rhythm in LEAP_*; clip frames must match moves.py (tests/test_gear.gd checks). New moves: a state under \"mino\" (its \"do\"), a branch in `step`, a function stepping it."
+ },
+ "blocks": {
+  "const REACH": {
+   "hash": "5c00b933007e",
+   "role": "The fight's numbers: his blows' reach and arc, how close he comes before swinging and how fast; each blow's damage, hit frame and length; the leap's range, rhythm, clip frames, how short of you he lands; the slam's reach and damage; the throne_rise's length and roar.",
+   "change": "Damage is before the Labyrinth's dmg_k (2.5). The frame numbers mirror moves.py's clips (axe_swing 14/31, axe_overhead 15/37, axe_backhand 12/29, leap_slam 13/27/53, throne_rise 57/34) - change them together; test_gear checks."
+  },
+  "func step": {
+   "hash": "452f790fde80",
+   "role": "His frame (from CosmosNpc._dungeon_fight): the throne, the rise, a blow or a leap under way - or closing on you and choosing what to do.",
+   "how": "Yielded or dead: his state cleared (`_settle`) and false - the old code kneels him. On his throne: `_throne`. Otherwise counts the leap's cooldown down and steps whatever \"mino\" says he's doing; with nothing under way and you within 40 m he faces you, leaps if you're 8-30 m off, in sight and the cooldown's done, runs at you beyond CLOSE, swings when his blow's ready, else guards; placed on the floor.",
+   "why": "One entry point keeps CosmosNpc's change to a line; returning false hands the beaten Minotaur back to the shared kneeling code.",
+   "change": "The order of the checks is the priority: a leap before a run, a run before a blow. `n._fire` is reused as the time to his next blow."
+  },
+  "func on_hurt": {
+   "hash": "cf0292e3e0ab",
+   "role": "What a hurt does to him (CosmosNpc.hurt): on his throne he rises; otherwise he doesn't flinch.",
+   "how": "Beaten (yielded / dead): his state settled, false. Seated: `_rise`. True - CosmosNpc then skips the \"hit\" clip.",
+   "why": "A flinch would cut a swing or a leap short (and leave him mid-air); hurting him on his throne is the other way to wake him.",
+   "change": "Return false now and then for an occasional stagger."
+  },
+  "func _throne": {
+   "hash": "d080b9ee17c8",
+   "role": "Seated, waiting: held on the throne's seat, playing throne_idle, till you're in his hall.",
+   "how": "Puts him at \"throne_seat\" (the transform Cosmos gave: his feet's place, facing out) and keeps _tl / facing with it; rises when \"arena_in\" says you're inside - or, without it, when you're within 14 m.",
+   "why": "The clip is made with its root at his feet, so the seat's transform is where he stands up; asking the hall's own test keeps this file free of its size.",
+   "change": "The seat's height and depth are moves.py's THRONE_* (x1.6) - DungeonLook.THRONE_SEAT_H / THRONE_SEAT_BACK size the throne to them."
+  },
+  "func _rise": {
+   "hash": "14fc0e6c0339",
+   "role": "Starts the rise: off the throne, the clip from its start.",
+   "how": "Removes \"throne\", sets \"mino\" to the rise, a 2.5 s wait before any leap, plays throne_rise.",
+   "why": "The throne meta goes at once so nothing else thinks he's still seated.",
+   "change": "The leap's wait after the rise is here."
+  },
+  "func _rising": {
+   "hash": "170dfed3b9cc",
+   "role": "Up from the throne: the roar at its moment, then the fight.",
+   "how": "Counts the time; at ROAR_AT frames a deep roar (monster_roar, lowered) and a small jolt; at RISE_N the state ends, his first blow soon (0.4 s), the guard. Kept on the floor where he stood.",
+   "why": "The clip ends standing on its root in the guard, so the fight starts where he is with no jump.",
+   "change": "The roar's sound and pitch are here."
+  },
+  "func _blow": {
+   "hash": "8ae7d7277b81",
+   "role": "Starts a blow: one of the three swings, never the same twice running.",
+   "how": "Picks at random from BLOWS (a repeat swapped for another), remembers it (\"last_blow\"), sets \"mino\" to the swing, plays its clip from the start.",
+   "why": "Three swings that follow one another unpredictably read as a fighter, not a loop.",
+   "change": "Weight the choice here (more overheads when you're low, say)."
+  },
+  "func _swinging": {
+   "hash": "a87dd8f50337",
+   "role": "A swing under way: turning after you and stepping in till it falls, then the blow lands on its hit frame - or misses.",
+   "how": "Till ~0.12 s before the hit he turns toward you (slerped) and steps in at STEP_IN while you're further than 3/4 of CLOSE. At the hit frame a whoosh; you within REACH and in his front's ARC: hurt by the blow's damage x dmg_k, a thud and a small jolt; the overhead throws dust where the bits strike. At the clip's end, the next blow's wait.",
+   "why": "Damage on the hit frame, not the swing's start, gives you the wind-up to get out of the way - the clip's big wind-ups are the warning.",
+   "change": "REACH / ARC decide what counts as hit; AFTER_BLOW the pause between blows."
+  },
+  "func _sees": {
+   "hash": "0ed40bac1fcd",
+   "role": "Whether you're in his sight: in his hall and nothing of the maze between his eyes and you.",
+   "how": "False if \"arena_in\" says you're out of his hall; else the dungeon's line test (cam_hit) from 2.6 m up him to 1.2 m up you must meet nothing.",
+   "why": "He mustn't leap through walls or out of his hall after you.",
+   "change": "The eye heights are here."
+  },
+  "func _leap": {
+   "hash": "138858d07923",
+   "role": "Starts a leap at you: where to land, how long and high to fly.",
+   "how": "The landing: your place LEAP_SHORT m short along the way from him, pushed out of solids, on the floor there - refused if there's none or it's out of his hall. Flight time 0.3 s + 0.036 s a metre (0.6-1.4 s), height 1.4 m + 0.11 m a metre. Sets \"mino\" with them, the next leap's cooldown (LEAP_EVERY), plays leap_slam.",
+   "why": "Landing a little short puts the labrys's head - ~1.9 m in front of him - on you; a longer leap flies higher and longer, so it reads as a leap, not a glide.",
+   "change": "Aim ahead of a moving player here (your velocity x the flight time)."
+  },
+  "func _leaping": {
+   "hash": "b54f8b690137",
+   "role": "The leap under way: the crouch, the arc through the air, the landing and its slam, the recovery.",
+   "how": "Before the clip's \"off\" frame he stays put. Then along a parabola from where he stood to the landing (pushed out of walls and pillars in the air), the clip's airborne frames stretched to the flight (AnimationPlayer.speed_scale). On landing: the speed back, the clip set to its \"land\" frame, on the floor, `_slam`. When the rest of the clip has played, back to the fight.",
+   "why": "The clip animates in place; the game carries him - so any distance fits the same clip, and the slam's frame meets the ground's moment.",
+   "change": "The arc's shape is 4h u(1-u); a different curve (a faster drop) goes here."
+  },
+  "func _slam": {
+   "hash": "2d976f32d479",
+   "role": "The landing's slam: everything within SLAM_R m of where the labrys struck hurt, the nearer the worse; the camera jolted, a boom, dust.",
+   "how": "The centre 1.2 m in front of him; you and every living foe of this dungeon (not him) within SLAM_R across the ground and 3 m up or down take SLAM_DMG x dmg_k, falling linearly to SLAM_EDGE of it at the edge. The jolt by your distance (0.9 near, 0.15 far); boom_big and land, deep; dust 6 m across.",
+   "why": "His own dead caught in it too makes it a force of nature, not a targeted hit; the falloff rewards getting clear.",
+   "change": "Damage, reach and falloff are the SLAM_* consts."
+  },
+  "func _settle": {
+   "hash": "d8f953462e04",
+   "role": "Clears his fight's state when he's beaten: off the throne, out of a leap - down on the floor where he is, the clip's speed back.",
+   "how": "Removes \"mino\" and \"throne\", resets speed_scale, sets him on the floor under him.",
+   "why": "Yielding mid-air would leave him hanging and his clips stretched.",
+   "change": "Called from `step` and `on_hurt` when yielded or dead."
+  },
+  "func _place": {
+   "hash": "b3de96580d43",
+   "role": "Moves him along the floor and places him: out of the solids, up a step at most, facing.",
+   "how": "Adds the move to _tl, pushes it out of the maze's blocks, sets its height to the floor under it, then `_put`.",
+   "why": "The same rules as every dungeon foe (CosmosNpc._dungeon_fight's end), so he's kept in the maze's solids whatever the hall.",
+   "change": "His body's radius (0.4 m x his scale) is here."
+  },
+  "func _put": {
+   "hash": "701d0d433f84",
+   "role": "Places him where _tl says, turned to his facing.",
+   "how": "Dungeon-local to global; his facing flattened on the dungeon's up and looked along.",
+   "why": "Used in the air too (no floor snap there).",
+   "change": "-"
+  },
+  "func _headless": {
+   "hash": "dd897d06a4a5",
+   "role": "Whether there's no screen (tests, servers): no sound or dust then.",
+   "how": "DisplayServer's name.",
+   "why": "Sound players and particle effects are wasted - or fail - without one.",
+   "change": "-"
+  },
+  "func _sound": {
+   "hash": "585d87f2f2ae",
+   "role": "Plays one of his sounds, fainter the further you are, deeper than it was made.",
+   "how": "Skipped headless or if Sfx has no takes of it; 0.35 dB quieter a metre (30 at most) from the camera's focus; the player's pitch scaled by pitch_k.",
+   "why": "Sfx's players aren't placed in the world, so distance is done by hand; a beast this size sounds deep.",
+   "change": "The falloff is here."
+  },
+  "func _shake": {
+   "hash": "fd68c6aa5a08",
+   "role": "Jolts the camera, if it can be (CosmosCam.shake).",
+   "how": "Asks Cosmos for its camera and calls shake if it has one.",
+   "why": "Checked, so a scene without the camera's shake still runs.",
+   "change": "-"
+  },
+  "func _dust": {
+   "hash": "3f5544445223",
+   "role": "Dust thrown up from the floor where something struck.",
+   "how": "The \"dust_land\" effect (data/effects.json) at the point, sized, turned to his up, tinted the stone's dusty colour; skipped headless.",
+   "why": "The walker's own landing dust, so it looks the same and costs nothing new (no new materials to warm).",
+   "change": "The tint is here; a bigger slam: a bigger size."
+  }
+ }
+}

@@ -269,11 +269,11 @@
    "change": "Keys must be stable per marker (instance id, or a hash of the position)."
   },
   "func _ground_between": {
-   "hash": "585986a9596d",
    "role": "Tests whether the ground lies between the camera and a point.",
-   "how": "In the planet's frame: first whether the line passes through the world's body, then samples heights along it, close near you and wider apart far off, skipping heights above the highest ground and carved caves.",
-   "why": "A small rise near you hides as much as a mountain far away, so sampling is dense near and sparse far.",
-   "change": "The step (5% of distance, 2-400 m) trades accuracy for cost. Only rocky worlds; gas giants never hide."
+   "how": "Takes the nearest rocky world to the camera (lowest altitude over its radius, within 30 km). In its frame: first whether the line passes through the world's body, then samples along it, close near you and wider apart far off, to 1.5 m over the point's foot. Samples over the highest ground skip the height look-up - the top being the noise's highest or, if the world has the Labyrinth's mountain, its cliff's top + 12 m. A sample under the ground's face counts as hidden, except near a dig or a cave, where the rock field itself (`density`) must say solid.",
+   "why": "planet_below takes whichever world is within reach, which may be a moon's; the one you're on is the nearest. A small rise near you hides as much as a mountain far away, so sampling is dense near and sparse far. The Labyrinth's cliff rises above the noise's highest ground, so it must count in the top or it would never hide what's behind it. Near digs and caves the face is open, so only the rock really there hides anything.",
+   "change": "The step (5% of distance, 2-400 m) trades accuracy for cost. Only rocky worlds; gas giants never hide. `bluff[10]` is the cliff's top (PlanetShape's packing in `_labyrinth_at`).",
+   "hash": "6848ff54e055"
   },
   "const SIGHTS_R": {
    "hash": "f4f4921a0d07",

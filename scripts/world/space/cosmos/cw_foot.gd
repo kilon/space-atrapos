@@ -21,16 +21,20 @@ func nearest_planet(p: Vector3) -> CosmosPlanet:
 
 ## The planet the ship is low over, or null.
 func planet_below(p: Vector3, within := 400.0) -> CosmosPlanet:
+	var got: CosmosPlanet = null   # (the nearest of them: a moon within reach too isn't the one you're over)
+	var best := within
 	for pl: CosmosPlanet in planets:
 		if pl.shape.kind == "gas":
 			continue
 		var local := pl.to_local(p)
 		var r := local.length() - pl.radius
-		if r - pl.shape.top() > within:
+		if r - pl.shape.top() > best:
 			continue   # (well above its highest ground: no need to sample it)
-		if r - pl.ground_at(local) < within:
-			return pl
-	return null
+		var over := r - pl.ground_at(local)
+		if over < best:
+			best = over
+			got = pl
+	return got
 
 
 ## Whether the ship can set down here: "" if it can, else why not.

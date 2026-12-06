@@ -13,11 +13,11 @@
    "change": "Ignores terrain height; use `planet_below` where the real ground matters."
   },
   "func planet_below": {
-   "hash": "b25565c5a6ff",
-   "role": "The solid planet a point is low over (within `within` metres of its ground), or null.",
-   "how": "Skips gas giants and points far above the planet's highest ground before sampling the actual ground height.",
-   "why": "The early `top()` test avoids sampling terrain for every planet every time - this is called often.",
-   "change": "Callers choose the height: 160 m for landing, 300 m when getting up, 50-80 m when stepping off ramps."
+   "role": "The solid planet a point is low over (within `within` metres of its ground) - the nearest one if several are in reach - or null.",
+   "how": "Skips gas giants and points far above a planet's highest ground (more than the best so far) before sampling the actual ground height; keeps the planet with the least height over its ground.",
+   "why": "A moon can be within reach too, and the first match isn't necessarily the one you're over. The early `top()` test avoids sampling terrain for every planet every time - this is called often.",
+   "change": "Callers choose the height: 160 m for landing, 300 m when getting up, 50-80 m when stepping off ramps.",
+   "hash": "bceefa48023a"
   },
   "func landing_check": {
    "hash": "f5d474b817c1",

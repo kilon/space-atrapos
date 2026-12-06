@@ -484,13 +484,16 @@ func make_caves() -> void:
 		_cave(rng, d * (radius + h + 0.3), g.normalized(), false, dry)
 		land += 1
 	_make_dungeons()
+	var lab := {}
 	if labyrinth_here:
-		_make_labyrinth()
+		lab = _make_labyrinth()
 	for i in _ab_dir.size():   # (in the abyss's wall, down by its floor: out under the sea floor)
 		var a := _ab_dir[i]
 		var t1 := a.cross(Vector3.UP if absf(a.y) < 0.9 else Vector3.RIGHT).normalized().rotated(a, rng.randf() * TAU)
 		var d := (a + t1 * (_ab_r[i] * 0.55 / radius)).normalized()
 		_cave(rng, d * (radius + raw_height(d) + 2.5), t1, true, -INF)
+	if not lab.is_empty():
+		_cave_new.append(lab)   # (its great cavern: a cave of its own - last, the others' order as it was)
 	var me: Variant = self   # (untyped: Morpheas's copy of this class isn't a PlanetShape)
 	_cav_new = PlanetCaves.grow(me, _cave_new, cave_seed, world_type)
 
@@ -581,18 +584,40 @@ func _sink(DG: GDScript, d: Vector3, h: float, way: Vector3, seed: int, maze := 
 		boxes.append(b.get_center())
 		boxes.append(b.size * 0.5)
 	var centre := xf * Vector3(W * 0.5, DG.H * 0.5, W * 0.5)
-	return {"mouth": mouth, "way": way, "seed": seed, "frame": xf, "dir": d, "boxes": boxes, "centre": centre, "reach": W * 0.75 + 6.0, "maze": maze}
+	return {"mouth": mouth, "way": way, "seed": seed, "frame": xf, "dir": d, "boxes": boxes, "centre": centre, "reach": W * 0.75 + 6.0, "maze": maze,
+		"door_at": door_w}   # (where its passage meets its doorway: the Labyrinth's plan laid behind it - Cosmos.maze_frame)
 
 
 var dungeon_seed := 0
 var labyrinth_here := false   # (its record's "labyrinth": the Labyrinth in one of its mountains)
-const LABYRINTH_MOUTH := 9.0  # m: its cave mouth's radius (the passage in narrows to the maze's doorway)
+## The Labyrinth's mountain (`bluff`, height()): its front raised into a cliff from its foot (BLUFF_X in) to `top`
+## (the mountain's height behind it), BLUFF_W either side of its axis, falling away past that, blended back into the
+## mountain far behind - its face wavering. In it a great cavern (PlanetCaves.grow: a cave of its own, `lab_cave`):
+## a dome LAB_RH m round, its middle LAB_IN in from the cliff's foot, its floor the foot's level, its crown LAB_COVER
+## under the top - its mouth the dome's cut through the cliff (the terrain shader's portal), from the floor most of
+## the way up; at its back a way on to the maze's doorway.
+const BLUFF_X := 4.0          # m: the cliff's foot in from the mountain's foot
+const BLUFF_FACE := 9.0       # m: the cliff's face, foot to top (steep: ~85 degrees)
+const BLUFF_W := 120.0        # m: its full height either side of its axis (the maze's width under it, and more) ...
+const BLUFF_SIDE := 45.0      # ... falling away over this
+const BLUFF_BACK := 340.0     # m: blended back into the mountain past this (the maze's far end under it)
+const LAB_IN := 30.0          # m: the cavern's middle in from the cliff's foot
+const LAB_RH := 58.0          # m: its dome's half-width
+const LAB_MID := 6.0          # m: its middle over its floor
+const LAB_COVER := 14.0       # m of rock over its crown
+const LAB_LOW := 0.7          # its dome's height, of what the mountain would hold
+const LAB_GEN := 2            # the Labyrinth's making: a world made by an older one grows it again, live (LabyrinthRegrow)
+const LABYRINTH_MOUTH := 9.0  # m: (the old site's - _sink's maze way: a cave mouth's radius)
+var bluff := PackedFloat64Array()       # [foot dir (3), way (3), side (3), foot's height, top, cos reach, phase] - or empty
+var _bluff_new := PackedFloat64Array()  # (made on the caves' worker; in with merge_caves)
+var lab_cave := {}                      # its cavern: {c (its middle), up, rh, rv, floor (m over its middle)} - CosmosPlanet's portal
+var _lab_cave_new := {}
 
 
-## The Labyrinth (a world whose record says so - Amnissos): in the side of a mountain - the most mountainous slope
-## its seed's search finds, the maze's footprint under the mountain's rock all over (its floor sunk deeper if it isn't)
-## - a huge cave mouth in the slope, the passage in narrowing to the maze's doorway. One of the dungeons (`maze`).
-func _make_labyrinth() -> void:
+## The Labyrinth (a world whose record says so - Amnissos): at the foot of a mountain - the most mountainous slope
+## its seed's search finds, followed down to where it levels out - its front made a cliff (`bluff`), a great cavern in
+## it (the cave site returned: PlanetShape.caves' last), the maze behind the cavern, its floor the cavern's.
+func _make_labyrinth() -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = dungeon_seed * 7 + 41
 	var DG: GDScript = load("res://scripts/world/life/cosmos_dungeon.gd")
@@ -602,7 +627,7 @@ func _make_labyrinth() -> void:
 	var found: Array = []   # [rise, d, h, way]
 	for i in 700:
 		var d := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
-		var h := height(d)
+		var h := height(d, false)
 		if h < 6.0 or cleared(d) or (sea > 0 and water_level(d) > h - 1.0):
 			continue
 		var t := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
@@ -612,14 +637,111 @@ func _make_labyrinth() -> void:
 			for j in 4:   # (the mountain over its footprint: the least of it)
 				for m in 3:
 					var q := (d * (radius + h) + way * (20.0 + (W + 10.0) * j / 3.0) + way.cross(d).normalized() * (W * 0.5) * (m - 1)).normalized()
-					rise = minf(rise, height(q) - h)
+					rise = minf(rise, height(q, false) - h)
 			found.append([rise, d, h, way])
 	found.sort_custom(func(a, b): return float(a[0]) > float(b[0]))
 	for f in found.slice(0, 12):   # (the steepest slopes first: the first that takes it)
-		var dg := _sink(DG, f[1], f[2], f[3], seed, true)
-		if not dg.is_empty():
-			_dg_new.append(dg)
-			return
+		var ft := _foot(f[1], f[3])
+		if ft.is_empty():
+			continue
+		var got := _labyrinth_at(DG, ft[0], ft[1], ft[2], seed)
+		if not got.is_empty():
+			return got
+	return {}
+
+
+## Down the slope from `d` (against `way`) to the mountain's foot - where it levels out (or the water's near):
+## [its direction, its height, the way in] - or [] (in the water).
+func _foot(d: Vector3, way: Vector3) -> Array:
+	var h := height(d, false)
+	var w := (way - d * way.dot(d)).normalized()
+	for i in 80:
+		var q := (d * radius - w * 5.0).normalized()
+		var hq := height(q, false)
+		if hq > h - 0.35 or cleared(q) or (sea > 0 and water_level(q) > hq - 2.5):
+			break
+		d = q
+		h = hq
+		w = (w - d * w.dot(d)).normalized()
+	if sea > 0 and water_level(d) > h - 2.0:
+		return []
+	return [d, h, w]
+
+
+## The cliff's height at `d` (m over the radius) by its numbers `B` - -INF away from it.
+func _bluff_of(d: Vector3, B: PackedFloat64Array) -> float:
+	var c := d.dot(Vector3(B[0], B[1], B[2]))
+	if c < B[11]:
+		return -INF
+	var x := radius * d.dot(Vector3(B[3], B[4], B[5])) / c
+	var s := radius * d.dot(Vector3(B[6], B[7], B[8])) / c
+	if x < 0.0:
+		return -INF
+	var ph := B[12]
+	var xf := BLUFF_X + 3.5 * sin(s * 0.083 + ph) * smoothstep(LAB_RH * 0.6, LAB_RH + 10.0, absf(s)) + 1.5 * sin(s * 0.21 + ph * 2.3)   # (its foot's line wavering - straight across its cavern's mouth)
+	var k := smoothstep(xf - 1.0, xf + BLUFF_FACE, x)
+	k *= 1.0 - smoothstep(BLUFF_W + 10.0 * sin(x * 0.05 + ph), BLUFF_W + BLUFF_SIDE, absf(s))
+	k *= 1.0 - smoothstep(BLUFF_BACK, BLUFF_BACK + 120.0, x)
+	if k <= 0.0:
+		return -INF
+	var top := B[10] + 4.0 * sin(s * 0.05 + x * 0.04 + ph) + 2.0 * sin(s * 0.13 - x * 0.09)
+	return B[9] + (top - B[9]) * k
+
+
+## The Labyrinth at the foot `d` (its height `hf`), into the mountain along `way`: its cliff, its cavern, the maze -
+## the cavern's cave site, or {} (a town in the way).
+func _labyrinth_at(DG: GDScript, d: Vector3, hf: float, way: Vector3, seed: int) -> Dictionary:
+	var side := way.cross(d).normalized()
+	var at := func(x: float, s: float, a: float) -> Vector3: return (d * radius + way * x + side * s).normalized() * (radius + a)
+	var peak := hf
+	for i in 35:   # (the mountain behind: as high as the cliff goes)
+		peak = maxf(peak, height((d * radius + way * (i * 10.0)).normalized(), false))
+	var top := hf + clampf(peak - hf - 6.0, 70.0, 140.0)
+	for i in 7:   # (no town under it)
+		for j in 5:
+			if cleared((at.call(i * 55.0, (j - 2) * 75.0, 0.0) as Vector3).normalized()):
+				return {}
+	var B := PackedFloat64Array([d.x, d.y, d.z, way.x, way.y, way.z, side.x, side.y, side.z, hf, top,
+		cos((BLUFF_BACK + 150.0) / radius), float(seed % 1000) * 0.37])
+	var rv := (top - hf - LAB_COVER - LAB_MID - 4.0) * LAB_LOW   # (its dome's half-height: its crown well under the top's lowest)
+	var xc := BLUFF_X + LAB_IN
+	var x_door := xc + LAB_RH + 6.0
+	var L: Dictionary = DG.layout(seed, true)
+	var door: Vector3 = L["door"]
+	var W: float = L["w"]
+	var fl := hf
+	var xf := Transform3D()
+	var door_w := Vector3.ZERO
+	for pass_ in 3:   # (rock enough over the maze: its floor lower if not)
+		door_w = at.call(x_door, 0.0, fl)
+		var u := door_w.normalized()
+		var f := (way - u * way.dot(u)).normalized()
+		var bas := Basis(f, u, f.cross(u))
+		xf = Transform3D(bas, door_w - bas * door)
+		var low := INF
+		for i in 6:
+			for j in 6:
+				var q := (xf * Vector3(-2.0 + (W + 4.0) * i / 5.0, 0.0, -2.0 + (W + 4.0) * j / 5.0)).normalized()
+				low = minf(low, maxf(height(q, false), _bluff_of(q, B)))
+		var want: float = low - float(DG.MAZE_H) - 0.6 - DUNGEON_ROCK
+		if want >= fl - 0.5:
+			break
+		fl = want
+	if sea > 0 and fl < 1.0:
+		return {}
+	var boxes := PackedVector3Array()
+	for b: AABB in DG.boxes_of(seed, true):
+		boxes.append(b.get_center())
+		boxes.append(b.size * 0.5)
+	_dg_new.append({"mouth": at.call(0.0, 0.0, hf), "way": way, "seed": seed, "frame": xf, "dir": d, "boxes": boxes,
+		"centre": xf * Vector3(W * 0.5, DG.MAZE_H * 0.5, W * 0.5), "reach": W * 0.75 + 6.0, "maze": true,
+		"door_at": door_w, "gate_at": at.call(x_door - 9.0, 0.0, fl)})   # (its gate: in the way on, before its doorway)
+	_bluff_new = B
+	var ctr: Vector3 = at.call(xc, 0.0, hf + LAB_MID)
+	_lab_cave_new = {"c": ctr, "up": ctr.normalized(), "rh": LAB_RH, "rv": rv, "floor": -LAB_MID}
+	return {"mouth": at.call(0.0, 0.0, hf + 0.3), "way": way, "under": false, "seed": seed ^ 0x5a5a, "dry": -INF,
+		"chambers": [], "labyrinth": true, "hall": {"d": d, "way": way, "side": side, "hf": hf, "xc": xc, "rh": LAB_RH,
+		"rv": rv, "mid": LAB_MID, "x_door": x_door, "door_floor": fl, "face": BLUFF_X + BLUFF_FACE, "top": top}}
 
 
 ## (Main thread) The caves made carved into the ground.
@@ -632,6 +754,10 @@ func merge_caves() -> void:
 	caves.append_array(_cave_new)
 	_cave_new = []
 	_cave_dig_new = PackedFloat64Array()
+	if not _bluff_new.is_empty():   # (the Labyrinth's cliff, its cavern: the ground's height from now on)
+		bluff = _bluff_new
+		lab_cave = _lab_cave_new
+		_bluff_new = PackedFloat64Array()
 	if _cav_new != null:
 		cav = _cav_new
 		_cav_new = null
@@ -756,12 +882,16 @@ static func _empire_tint(L: Dictionary, empire: String, type: String) -> void:
 
 
 ## Metres above the radius at unit direction `d` (from the planet's centre) -
-## the ground as it was made (what's dug out of it: the carves, `density`).
-func height(d: Vector3) -> float:
+## the ground as it was made (what's dug out of it: the carves, `density`). `cliff` false: without the Labyrinth's
+## mountain (its site looked for - the same whether it's made yet or not).
+func height(d: Vector3, cliff := true) -> float:
 	var h := raw_height(d)
 	var wt := water
 	if wt != null:   # (its lakes' bowls, its rivers' beds)
 		h = wt.carve(d, h)
+	var bl := bluff
+	if cliff and not bl.is_empty():   # (the Labyrinth's mountain: its front a cliff)
+		h = maxf(h, _bluff_of(d, bl))
 	var near: Variant = _flats_at(d)
 	if near == null:
 		return h

@@ -27,6 +27,11 @@ instance uniform float patch_born = -1e6; // (lod_clock) when it was first shown
 #include "res://shaders/world/ground_morph.gdshaderinc"
 uniform vec4 cuts[128];                  // the carves nearest you: planet-local middle, radius (out to their roughest)
 uniform int cut_n = 0;
+// A great cavern's mouth in a cliff (the Labyrinth's - PlanetShape.lab_cave): its dome's shape, a little inside its
+// walls - the ground's face in it not drawn (w 1), or drawn dark from afar, past where its walls are drawn (w 2).
+uniform vec4 portal_c = vec4(0.0);       // xyz its dome's middle (planet-local), w the mode (0 none)
+uniform vec4 portal_u = vec4(0.0, 1.0, 0.0, 0.0);   // xyz its up, w its floor (m over its middle: below 0)
+uniform vec2 portal_r = vec2(1.0);       // its half-width, its half-height (m)
 varying float v_cut;
 varying float v_vox;
 varying float v_wet;                     // (a lake's, a river's: its bed and banks - the patches' UV.y < 0, CosmosPlanet)
@@ -203,6 +208,18 @@ vec3 grad4(vec3 a, vec3 b, vec3 c, vec3 d, float t) {
 }
 
 void fragment() {
+	float portal_dark = 0.0;
+	if (portal_c.w > 0.0) {   // (a cavern's mouth: its dome's air)
+		vec3 pl = v_local - portal_c.xyz;
+		float pv = dot(pl, portal_u.xyz);
+		float ph2 = max(dot(pl, pl) - pv * pv, 0.0);
+		if (pv > portal_u.w && ph2 / (portal_r.x * portal_r.x) + pv * pv / (portal_r.y * portal_r.y) < 1.0) {
+			if (portal_c.w < 1.5) {
+				discard;
+			}
+			portal_dark = 1.0;
+		}
+	}
 	if (v_cut > 0.0) {   // (carves near)
 		for (int i = 0; i < cut_n; i++) {
 			vec3 dl = v_local - cuts[i].xyz;
@@ -366,9 +383,9 @@ void fragment() {
 		col = mix(col, lava_color.rgb * 0.3, m);
 		emit = mix(lava_color.rgb, lava_hot.rgb, m * m) * m * 2.0;
 	}
-	ALBEDO = col;
+	ALBEDO = col * (1.0 - portal_dark * 0.97);
 	ROUGHNESS = rough;
-	EMISSION = emit;
+	EMISSION = emit * (1.0 - portal_dark);
 }
 
 void light() {

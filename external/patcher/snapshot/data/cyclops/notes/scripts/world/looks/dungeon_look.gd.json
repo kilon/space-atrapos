@@ -13,11 +13,11 @@
    "change": "Add a param here if `make` grows a new option worth trying in Morpheas."
   },
   "func make": {
-   "hash": "72e551a2163e",
-   "role": "Builds the whole dungeon on a worker: its mesh, flames, boulders, solids, walk grid, and the spots the game needs (rooms with depth, start, exit, chest, torch lights) - in Morpheas every separate object a part of its own, with where it joins. Style \"labyrinth\" builds the Labyrinth's maze.",
-   "how": "Takes the plan from `CosmosDungeon.layout` (the maze's for \"labyrinth\") and reshapes it by the properties (rooms cut past max_depth, rooms scaled, spaced, varied), lays floor and roof over the plan's width, then per room: its four walls with doorways, its corridors' two walls, its extras, torches (in the maze only on every other stretch), and the style's dressing (cave stones, stalactites and boulders, or pillars in big rooms); the chest in the deepest room (in the Labyrinth 3.2 m behind the hall's middle, behind its master); the flames as their own mesh. With `split`, `bk` gives each object its builder - \"halls#room<n>_<side>\", \"halls#corridor<n>_left\", \"pillars#<n>_shaft\", \"torches#<n>_bracket\", \"chest#lid\"... - all sharing the one rng, and a joint for each. Joints of parts not built (a property's extras) are dropped.",
+   "hash": "668c78e6dee7",
+   "role": "Builds the whole dungeon on a worker: its mesh, flames, boulders, solids, walk grid, and the spots the game needs (rooms with depth, start, exit, chest, torch lights, the Labyrinth's treasure chests and throne) - in Morpheas every separate object a part of its own, with where it joins. Style \"labyrinth\" builds the Labyrinth's maze.",
+   "how": "Takes the plan from `CosmosDungeon.layout` (the maze's for \"labyrinth\") and reshapes it by the properties (rooms cut past max_depth, rooms scaled, spaced, varied), lays floor and roof (the maze's only over its rooms and ways), then per room: its four walls with doorways (a link two cells away for the hall's way in past its rock), its corridors' two walls, its extras, torches from `_torch_spots` (in the maze also one half-way along each passage, alternating walls), and the style's dressing (cave stones, stalactites and boulders, or pillars in big rooms). The chest goes in the deepest room - in the Labyrinth `_throne` stands at the hall's far end facing its way in and the chest beside it; each treasure room gets a chest and `_dress`. The flames are their own mesh. With `split`, `bk` gives each object its builder - \"halls#room<n>_<side>\", \"halls#corridor<n>_left\", \"halls#throne\", \"pillars#<n>_shaft\", \"torches#<n>_bracket\", \"chest#lid\"... - all sharing the one rng, and a joint for each. Joints of parts not built (a property's extras) are dropped.",
    "why": "One worker pass gives one mesh (one draw) for the game; the shared rng keeps the build in parts the same dungeon point for point and colour for colour, and every property at its default leaves the plan as it was.",
-   "change": "Draws from `rng` continue the layout's sequence: extras a property adds are drawn aside (the rng's state put back). The flames' builder is seeded, so a dungeon is the same every build. A new object: draw it into `bk.call(\"<kind>#<name>\")` and append its joint. In the game the ground's carve (boxes_of) always follows the default plan - properties reach Morpheas's builds only. New output keys must be read in CosmosDungeon."
+   "change": "Draws from `rng` continue the layout's sequence: extras a property adds are drawn aside (the rng's state put back). The flames' builder is seeded, so a dungeon is the same every build. A new object: draw it into `bk.call(\"<kind>#<name>\")` and append its joint. In the game the ground's carve (boxes_of) always follows the default plan - properties reach Morpheas's builds only. New output keys (`chests`, `throne`) must be read in CosmosDungeon.poll."
   },
   "func _dress": {
    "hash": "fea64fe5366c",
@@ -48,9 +48,9 @@
    "change": "The corridor's width is corridor_width; its height the ceiling's. Without `b2` both walls go into `b` (the game)."
   },
   "const PROPS": {
-   "role": "The dungeon's properties as Morpheas's sliders, and its parts (PARTS: one row a kind - halls, pillars, torches, chest - with its own properties and its entities' names): the plan (room size and shape, spacing, depth, entrance, ceiling) and every kind's details. The game passes none, so every default is the dungeon as it always was.",
+   "role": "The dungeon's properties as Morpheas's sliders, and its parts (PARTS: one row a kind - halls, pillars, torches, chest - with its own properties and its entities' names): the plan (room size and shape, spacing, depth, entrance, ceiling) and every kind's details. The game passes none (the Labyrinth only its passage widths, ceiling and torch height), so every default is the dungeon as it always was.",
    "change": "- A row is [key, default, min, max, about] (a type: [key, index, [names], about]); its default must leave the build as it was.\n- Read a new key in `make` or its helpers with `P.get(key, default)`, and run tools/asset_props_check.gd -- check dungeon: a key that changes nothing is reported DEAD.\n- Keys are unique across PROPS and PARTS; each kind keeps 15 or more of its own. The fifth field names entities for the Parts browser (instances are \"<kind>#<name>\"); a new kind of piece goes in as an instance of the kind it fits.",
-   "hash": "1b84742845c8"
+   "hash": "de00e2cfa0d1"
   },
   "func _hall_extras": {
    "role": "A room's extras the halls' properties add: a raised floor slab, plinths and cornices along its walls, lintels over its doorways, pilasters in its closed walls, beams under its roof - each in its part (a wall's bands on that wall; the slab, each lintel, pilaster and beam a part of its own with its joint).",
@@ -60,11 +60,11 @@
    "hash": "ed9e71bc07f7"
   },
   "func _pillar_spots": {
-   "role": "Where a big room's pillars stand: four in a square (the old labyrinths'), two in a row, six in two rows or eight round.",
-   "how": "By pillar_layout, places them at pillar_inset of the room's size in from its walls.",
-   "why": "One place for the layouts keeps `make` short and the default the old four.",
-   "change": "Add a layout to the names in PARTS and a branch here.",
-   "hash": "26d1d2a418f8"
+   "role": "Where a big room's pillars stand: the Labyrinth's hall a colonnade both ways round its middle; otherwise four in a square (the old labyrinths'), two in a row, six in two rows or eight round.",
+   "how": "A room over 30 m: six pillars 6 m apart along each of four lines 13 m from the middle, duplicates within 3 m dropped. Otherwise by pillar_layout, at pillar_inset of the room's size in from its walls.",
+   "why": "One place for the layouts keeps `make` short and the default the old four; the hall's colonnade frames the way up to the throne whichever side its way in is.",
+   "change": "Add a layout to the names in PARTS and a branch here; the hall's pillars must keep clear of the throne's dais (`_throne`).",
+   "hash": "76a910d0fc00"
   },
   "func _column": {
    "role": "An Aegean column - the town's (CosmosTown.Builder.column, its Minoan one) in the pillars' proportions: dark base, red shaft wider at the top, cushion capital and square block - its base, shaft and capital each drawn into its own builder.",
@@ -75,10 +75,10 @@
   },
   "func _torch": {
    "role": "A torch's bracket on its wall, and the extras the torches' properties add: an arm to the wall, a cup, a back plate.",
-   "how": "One box for the bracket; the extras as boxes drawn aside (rng state put back).",
-   "why": "The flames are their own glowing mesh; the bracket belongs to the torches' part with them.",
+   "how": "One box for the bracket; the arm from the wall's face out to it (whichever way the wall faces), the cup and the plate flat on the wall, as boxes drawn aside (rng state put back).",
+   "why": "The flames are their own glowing mesh; the bracket belongs to the torches' part with them. The wall point and the out direction let it work on any wall - rooms' and the maze's passages'.",
    "change": "New torch details go here, drawn aside.",
-   "hash": "60daab805312"
+   "hash": "9a48b06f7e47"
   },
   "func _flame": {
    "role": "A torch's flame: one box as the game has it, or in tiers narrowing up and leaning out from its wall.",
@@ -119,6 +119,39 @@
    "why": "A wall's socket at its own foot lets it be shaped and snapped about where it stands.",
    "change": "Change with _room_wall if walls move.",
    "hash": "995d5334dcbc"
+  },
+  "func _torch_spots": {
+   "role": "Where a room's torches go: [wall side, how far along it] pairs, never in a doorway.",
+   "how": "A maze place (no wider than `MAZE_WAY` + 1): one torch at the middle of its first closed wall, the first wall picked by the cell's numbers. A maze room: two a wall, four a wall in the hall. Other dungeons: `per_room` torches on the west and east walls at `t_al`, 0.6, 1-`t_al`, 0.25, shifted off a doorway onto the wall beside it (or left out if that wall stub is under 1 m).",
+   "why": "The Labyrinth needs light at every meeting place to read its passages, with the hall well lit; the old dungeons' two a room stay as they were.",
+   "change": "Sides are 0 west, 1 east, 2 north, 3 south (as `_wall_face` and `_into`).",
+   "hash": "f380242b9b91"
+  },
+  "func _wall_face": {
+   "role": "The point on a room's wall face at a side, a fraction along it, and a height.",
+   "how": "Picks the rect's edge by side (0 west, 1 east, 2 north, 3 south) and goes `along` its length.",
+   "why": "Torches are placed by wall and fraction; this turns that into a position.",
+   "change": "Keep the side order in step with `_into` and `_torch_spots`.",
+   "hash": "92ae8e3d94e9"
+  },
+  "func _into": {
+   "role": "The direction from a wall into its room, by side.",
+   "how": "A table: west +x, east -x, north +z, south -z.",
+   "why": "A torch stands out from its wall along it.",
+   "change": "Same side order as `_wall_face`.",
+   "hash": "ac989196e9ca"
+  },
+  "const THRONE_SEAT_H": {
+   "role": "The throne's seat measured to the Minotaur's seated pose (throne_idle): its height over the dais (0.88 m), how far behind his feet its front edge is (0.51 m), and its depth (0.75 m) - its back where his back is, about 1.24 m behind his feet.",
+   "change": "Change with the seated clip (moves.py's throne_idle) or he floats over it or sinks into it; the `throne_seat`, `throne_seat_back` props override the first two. They're in cw_caves.maze_plan: a Labyrinth built with other numbers is built again, live.",
+   "hash": "52eb79507383"
+  },
+  "func _throne": {
+   "role": "The Minotaur's throne in the Labyrinth's hall: a three-step dais, a tall seat with red arms, a wavy crest with horns of consecration, glass and gilt, two red columns beside it; returns where he sits.",
+   "how": "Boxes in the throne's own frame (`fw` towards the hall's way in, `rt` across) through the `bx` helper - the dais's treads gilt-edged with glass, the seat `THRONE_SEAT_H` high, its front `THRONE_SEAT_BACK` behind his feet and `THRONE_SEAT_D` deep, the arms and the crest's back from its back edge (`bk0`), the crest stepped to its peak; two `column`s. Returns {at (his feet's place on the dais top), face, seat_h}.",
+   "why": "His hall should read as a palace's throne room, and the returned spot lets cw_caves sit him on it facing whoever comes in.",
+   "change": "Slots are CosmosTown's palette (STONE, PALE, RED, GILT, GLASS, HORNS). Moving the seat means changing `at`/`seat_h` too - CosmosDungeon keeps them as its `throne` meta.",
+   "hash": "61fac2019213"
   }
  }
 }

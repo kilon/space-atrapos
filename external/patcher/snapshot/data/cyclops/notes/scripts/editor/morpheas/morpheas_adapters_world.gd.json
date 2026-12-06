@@ -133,11 +133,11 @@
    "change": "Set `radius` before use."
   },
   "FlatShape.func height": {
-   "hash": "d9ba7e11d7a5",
    "role": "No relief.",
-   "how": "Returns 0.",
-   "why": "A flat ground to dig into.",
-   "change": "Keep 0."
+   "how": "Returns 0, whatever the direction; the `cliff` flag is taken and ignored.",
+   "why": "A flat ground to dig into; the flag keeps the signature PlanetShape.height's, which it overrides.",
+   "change": "Keep 0, and the signature PlanetShape.height's.",
+   "hash": "fbf6a3ee35cb"
   },
   "FlatShape.func water_level": {
    "hash": "736c80351a0f",
@@ -278,11 +278,11 @@
    "change": "`hills` is the entry's param."
   },
   "HillShape.func height": {
-   "hash": "62a607e5fbf7",
    "role": "The hills' height.",
-   "how": "A sine/cosine pattern over the direction.",
-   "why": "Smooth, predictable relief.",
-   "change": "Keep `surface` the same."
+   "how": "A sine/cosine pattern over the direction; the `cliff` flag is taken and ignored (no Labyrinth here).",
+   "why": "Smooth, predictable relief; the flag keeps the signature PlanetShape.height's, which it overrides.",
+   "change": "Keep `surface` the same, and the signature PlanetShape.height's.",
+   "hash": "307b0ab86294"
   },
   "HillShape.func surface": {
    "hash": "6a863227ff8e",

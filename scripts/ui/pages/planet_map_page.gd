@@ -561,6 +561,47 @@ func _update_info() -> void:
 			lines.append("[url=%s][color=#%s]%s[/color][/url]  [color=#%s]%s[/color]" % [k, (q["color"] as Color).to_html(false), q["name"],
 				UI.TEXT_DIM.to_html(false), _kind_name(q)])
 		_list.text = "\n".join(lines) if not lines.is_empty() else "[color=#%s]Nothing seen yet - walk or fly low over the ground to chart it.[/color]" % UI.TEXT_DIM.to_html(false)
+	_maze_plan()
+
+
+## The Labyrinth's plan as you've charted it (LabyrinthPlan, over the globe's corner - made the first time it's wanted:
+## live code, no restart): shown while its mark is picked, or you're in it.
+func _maze_plan() -> void:
+	var stack: Node = _view.get_parent() if _view else null
+	if stack == null:
+		return
+	var mp: Control = stack.get_node_or_null("LabyrinthPlan")
+	var c := cosmos()
+	var node: Node3D = _t.get("node")
+	var site := {}
+	var inside := false
+	if c and is_instance_valid(node) and c.has_method("maze_frame") and not plan_shown():
+		for e in c.dungeons_of(node):
+			if e[0].get("labyrinth", false):
+				site = e[0]
+		inside = c.dungeon != null and c.dungeon.maze and c.dungeon.planet == node
+	var o: Dictionary = _view.all.get(_view.selected_key, {})
+	if site.is_empty() or not c.labyrinth_found(node) or not (inside or o.get("labyrinth", false)):
+		if mp:
+			mp.visible = false
+		return
+	if mp == null:
+		mp = load("res://scripts/ui/pages/labyrinth_plan.gd").new()
+		mp.name = "LabyrinthPlan"
+		mp.position = Vector2(12, 12)
+		stack.add_child(mp)
+	mp.visible = true
+	var gx: Transform3D = node.global_transform * (c.maze_frame(site["dungeon"]) as Transform3D)
+	var at := Vector3.INF
+	var dir := Vector3.ZERO
+	if inside and c.walker:
+		at = gx.affine_inverse() * c.walker.global_position
+		dir = gx.basis.inverse() * (c.walker.facing as Vector3)
+	var opened: Array = []
+	var looted: Array = CosmosGame.extra.get("looted", [])
+	for i in (CosmosDungeon.layout(int(site["seed"]), true).get("loot", []) as Array).size():
+		opened.append("%s:r%d" % [c._chest_key(node, site), i] in looted)
+	mp.show_site(site, load("res://scripts/world/life/labyrinth_walk.gd").seen_of(node), at, dir, opened)
 
 
 func _kind_name(o: Dictionary) -> String:
@@ -623,7 +664,7 @@ func describe(o: Dictionary) -> String:
 		"cave":
 			lines.append("A cave: its mouth a rock arch.")
 		"dungeon":
-			lines.append("A great cave in a mountain's side: the Labyrinth - a maze of dead ends, its master at its heart. Its plan unknown." if o.get("labyrinth", false) else "A dungeon: a stone gateway down.")
+			lines.append("A great cave in a mountain's side: the Labyrinth - a maze of dead ends, its master at its heart. Its plan: what you've seen of it (the panel)." if o.get("labyrinth", false) else "A dungeon: a stone gateway down.")
 		"camp":
 			lines.append("Sea Peoples' raiders camp here.")
 		"port":

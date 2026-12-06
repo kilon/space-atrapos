@@ -107,11 +107,11 @@
    "change": "`river` and `banks` are the adapter's knobs."
   },
   "StubShape.func height": {
-   "hash": "041cce1243e3",
    "role": "The ground's height: -3 m in the river, rising to `banks` beside it.",
-   "how": "Distance across from the arc angle, smoothed over 20 m.",
-   "why": "Gives RoadBridges a riverbed to cross.",
-   "change": "The 6 and 14 m set how steep the banks are."
+   "how": "Distance across from the arc angle, smoothed over 20 m. The `cliff` flag (PlanetShape.height's: with or without the Labyrinth's cliff) is taken and ignored - this stand-in has no Labyrinth.",
+   "why": "Gives RoadBridges a riverbed to cross; the flag is in the signature so it overrides PlanetShape.height as the game calls it.",
+   "change": "The 6 and 14 m set how steep the banks are. Keep the signature PlanetShape.height's.",
+   "hash": "e712a681251e"
   },
   "StubShape.func water_level": {
    "hash": "576dee158c4e",
