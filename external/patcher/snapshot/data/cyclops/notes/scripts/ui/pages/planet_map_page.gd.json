@@ -152,11 +152,11 @@
    "change": "Shader parameter names belong to MapKit's globe shader; change both together."
   },
   "func gather": {
-   "hash": "bcc3f6dcecb0",
-   "role": "Collects everything marked on the globe: seen towns, harbours and jetties on sea worlds, caves and dungeons, pirate camps, your ship and you.",
-   "how": "Filters places by the fog (towns you've visited always show, and so do their harbours); harbours come from SeaPorts' cache for the planet's towns. Each mark is placed on the globe (`on_globe`); you get your heading in north/east terms, your ship only when within three radii. A gas giant has no ground places.",
-   "why": "The fog of war is the point of the map: what you haven't explored stays hidden.",
-   "change": "A new kind of mark: add it here with `kind`, `dir`, `pos`, `r`, `color`, then give it a shape in `GlobeView.draw_overlay`, a rank in `_rank` and words in `describe` / `_kind_name`."
+   "hash": "4c2ab2f51671",
+   "role": "Collects everything marked on the globe: seen towns, harbours and jetties on sea worlds, caves and dungeons (the Labyrinth once found), pirate camps, your ship and you.",
+   "how": "Filters places by the fog (towns you've visited always show, and so do their harbours); harbours come from SeaPorts' cache for the planet's towns. Caves and dungeons show where the fog is explored - except the Labyrinth, which shows only once Cosmos.labyrinth_found says you've been near its mouth, whatever the fog; its mark carries `labyrinth`. Each mark is placed on the globe (`on_globe`); you get your heading in north/east terms, your ship only when within three radii. A gas giant has no ground places.",
+   "why": "The fog of war is the point of the map: what you haven't explored stays hidden. The Labyrinth is a secret to be found on foot, not something seen by flying over it.",
+   "change": "A new kind of mark: add it here with `kind`, `dir`, `pos`, `r`, `color`, then give it a shape in `GlobeView.draw_overlay`, a rank in `_rank` and words in `describe` / `_kind_name`. Cosmos's `dungeons_of` and `labyrinth_found` are asked through `has_method`/the node, so keep their names."
   },
   "func _update_info": {
    "hash": "ea66bb10056b",
@@ -180,11 +180,11 @@
    "change": "Latitude and longitude use the same axes as the globe's 30-degree grid; keep them in step."
   },
   "func describe": {
-   "hash": "a64e11f958af",
+   "hash": "2df15db61742",
    "role": "A selected mark's details: what it is, where, and how far from you.",
-   "how": "A line per kind (a visited town lists its places; a harbour or jetty says what sails from it), then latitude/longitude, then the great-circle distance from you (or your ship).",
+   "how": "A line per kind (a visited town lists its places; a harbour or jetty says what sails from it; a dungeon says it's a stone gateway down - or, marked `labyrinth`, the great cave in the mountain with its master at its heart), then latitude/longitude, then the great-circle distance from you (or your ship).",
    "why": "Lets you plan a walk or flight from the map.",
-   "change": "Town details come from CosmosTown.places; add text for new kinds in the match."
+   "change": "Town details come from CosmosTown.places; add text for new kinds in the match. The Labyrinth's words say its plan is unknown: if it ever gets a plan view, change them."
   },
   "func open_plan": {
    "hash": "6238e593d8bf",

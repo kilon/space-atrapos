@@ -21,9 +21,9 @@
    "change": "Raise it for stronger reverse thrust; `_set_throttle` clamps to it."
   },
   "var stick": {
-   "hash": "da23001c6df5",
-   "role": "The pilot's inputs and the drive's state: stick, roll, boost, thrusters, cruise phase and timer, the assist's aim, the gravity well shown on the HUD, the Cosmos link, `control`, engine glow nodes, and `drive` - a test's inputs replacing the devices.",
-   "change": "`control` false freezes the pilot's input (menus, cutscenes) while the ship still moves. `drive` also takes `lift`, `strafe` and `fire`, though its comment lists only four keys."
+   "hash": "b9afb5911d43",
+   "role": "The pilot's inputs and the drive's state: stick, roll, boost, thrusters, cruise phase and timer, the assist's aim, the gravity well shown on the HUD, the Cosmos link, `control`, `held` (seconds still caught in Arachne's silk - CosmosArachne sets it), engine glow nodes, and `drive` - a test's inputs replacing the devices.",
+   "change": "`control` false freezes the pilot's input (menus, cutscenes) while the ship still moves; `held` above 0 freezes the ship itself (see `_process`) and counts down there. `drive` also takes `lift`, `strafe` and `fire`, though its comment lists only four keys."
   },
   "const MAX_SHIELD": {
    "hash": "c090cdd6fe2a",
@@ -145,11 +145,11 @@
    "change": "Climb speed is the 4 + 14 t (max 26 m/s)."
   },
   "func _process": {
-   "hash": "9bdcbef8da61",
-   "role": "The hull's slow mending, always; then the flight model, each frame you fly.",
-   "how": "Mends the hull at its rate (meta hull_regen) in any state while it's whole. Flying: reads input, regenerates shields, fires (or mines), eases turning toward the stick, lets the drive's assist turn the nose to the target, then sets a target velocity - normal, charging, or in cruise capped by distance left, clearance and gravity - and moves toward it; finally bumps and engines.",
-   "why": "Cruise speed as a share of distance makes it slow itself on arrival and drop out before hitting anything. The rate is a meta, not a member: a live reload keeps the ship it's set on.",
-   "change": "Delta is capped at 0.05. Cruise tuning is the `CRUISE_*` consts; the world queries are Cosmos's, so keep them cheap."
+   "hash": "76422fa2187a",
+   "role": "The hull's slow mending, always; then the flight model, each frame you fly - unless you're held fast.",
+   "how": "Mends the hull at its rate (meta hull_regen) in any state while it's whole. Flying: reads input; while `held` (Arachne's silk) counts it down and zeroes speed, turning, throttle, boost and cruise, then stops there (shields don't mend meanwhile). Otherwise regenerates shields, fires (or mines), eases turning toward the stick, lets the drive's assist turn the nose to the target, then sets a target velocity - normal, charging, or in cruise capped by distance left, clearance and gravity - and moves toward it; finally bumps and engines.",
+   "why": "Cruise speed as a share of distance makes it slow itself on arrival and drop out before hitting anything. Holding stops everything in the ship itself, so no input path (keys, a test's `drive`, the drive's assist) can wriggle out of the web. The hull's rate is a meta, not a member: a live reload keeps the ship it's set on.",
+   "change": "Delta is capped at 0.05. Cruise tuning is the `CRUISE_*` consts; the world queries are Cosmos's, so keep them cheap. Input is still read while held, so the stick is current the moment you're free."
   },
   "func _read_input": {
    "hash": "dac6d4026ce7",

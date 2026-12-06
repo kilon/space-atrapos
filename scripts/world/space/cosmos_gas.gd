@@ -9,7 +9,7 @@ extends Node
 ## the deck, lighting the clouds round them kilometres off; now and then one strikes your ship from any side -
 ## its shields take a little, never the hull), brings the sky whales near you in (CosmosSkyWhale: pods at
 ## GasGiants.whale_at - made as you come within WHALE_NEAR, their meshes on a worker, let go beyond WHALE_FAR)
-## and sings their songs; the HUD's depth and pressure (draw_hud); a save made in the air (save_into, place_saved).
+## and sings their songs; in its night, now and then Arachne's shadow behind a stroke (CosmosArachne); the HUD's depth and pressure (draw_hud); a save made in the air (save_into, place_saved).
 
 const TICK := 0.4               # s: who's near looked at again this often
 const WHALE_NEAR := 5000.0      # m: a whale nearer than this is made
@@ -68,6 +68,7 @@ var _gust_t := 0.0
 var _rng := RandomNumberGenerator.new()
 var _alarmed_pod := ""
 
+var _arachne: CosmosArachne     # Arachne, in its night (made when first wanted: arachne())
 static var _meshes := {}        # kind * 8 + look -> {task, out} then {mesh, data}: the whales' meshes, shared
 static var _bolt_shapes := {}   # kind -> [ArrayMesh...]: the lightning's shapes, shared
 static var _bolt_job := {}      # {task, out} while a worker makes them
@@ -79,6 +80,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if _arachne:
+		_arachne.drop()
 	if _bolt_job.has("task"):
 		Jobs.drop(int(_bolt_job["task"]))
 		_bolt_job = {}
@@ -171,8 +174,16 @@ func _process(delta: float) -> void:
 		_strain(delta)
 		_wind(ship, delta, depth / R)
 	_lightning(delta, k)
+	arachne().tick(delta, k)
 	_songs(delta)
 	_sounds(delta, inside, depth / R)
+
+
+## Arachne in this giant's night (CosmosArachne) - made the first time it's asked for.
+func arachne() -> CosmosArachne:
+	if _arachne == null:
+		_arachne = CosmosArachne.new(self)
+	return _arachne
 
 
 ## The giant's own tint: its bands' middle colour (the light in its shade).
@@ -215,6 +226,8 @@ func _leave() -> void:
 	pods = []
 	_thunder.clear()
 	_flashes.clear()
+	if _arachne:
+		_arachne.leave()
 	for b in _bolts:
 		_bolt_pool.append(b["node"])
 		(b["node"] as Node3D).visible = false
@@ -297,6 +310,9 @@ func _lightning(delta: float, k: float) -> void:
 	if _bolt_t > 0.0:
 		return
 	_bolt_t = lerpf(BOLT_EVERY.x, BOLT_EVERY.y, smoothstep(0.0, GasGiants.SEA, k)) * _rng.randf_range(0.5, 1.5)
+	if arachne().due(k):   # (this stroke behind Arachne: its shadow shown)
+		arachne().show_now()
+		return
 	# (somewhere in the layers round you - ahead of the camera more often than not)
 	var cam: Camera3D = cosmos.cam
 	var R := planet.radius

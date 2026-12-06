@@ -16,6 +16,10 @@ func dungeons_of(pl: CosmosPlanet) -> Array:
 		var di := 0
 		for dg: Dictionary in pl.shape.dungeons:
 			var m: Vector3 = dg["mouth"]
+			if dg.get("maze", false):   # (the Labyrinth: on the map once found - labyrinth_found)
+				out.append([{"dir": m.normalized(), "kind": "dungeon", "seed": int(dg["seed"]), "dungeon": dg, "labyrinth": true,
+					"name": "The Labyrinth"}, null])
+				continue
 			out.append([{"dir": m.normalized(), "kind": "dungeon", "seed": int(dg["seed"]), "dungeon": dg,
 				"name": DUNGEON_NAMES[(int(pl.rec.get("seed", 1)) + di * 2 + 1) % DUNGEON_NAMES.size()]}, null])
 			di += 1
@@ -40,6 +44,12 @@ func _dungeon_mouths(pl: CosmosPlanet, here: Vector3) -> void:
 		var dist := at.distance_to(here)
 		if site.get("under", false):
 			continue   # (an abyss's cave: its mouth in the abyss's wall, no arch)
+		if site.get("labyrinth", false) and dist < LABYRINTH_SEEN and not labyrinth_found(pl):   # (found: on your maps from now on)
+			var found: Dictionary = CosmosGame.extra.get("labyrinth_found", {})
+			found[str(pl.rec.get("name", pl.name))] = true
+			CosmosGame.extra["labyrinth_found"] = found
+			if hud:
+				hud.flash("Found: the Labyrinth - a great cave in the mountain's side", 4.0)
 		if dist < 600.0 and e[1] == null:
 			e[1] = _build_mouth(pl, site)
 		elif dist > 900.0 and e[1] != null:
@@ -73,7 +83,9 @@ func _build_mouth(pl: CosmosPlanet, site: Dictionary) -> Node3D:
 		mi.scale = sc
 		n.add_child(mi)
 		return mi
-	if site["kind"] == "cave":
+	if site.get("labyrinth", false):
+		_labyrinth_gate(n, add, stone, red)
+	elif site["kind"] == "cave":
 		var rock: Mesh = CosmosPlanet.rock_mesh()
 		var rm := CosmosStation._mat(Color(0.36, 0.32, 0.28), 0.0, 0.95)
 		for k in 7:   # (an arch of boulders round its opening)
@@ -87,6 +99,28 @@ func _build_mouth(pl: CosmosPlanet, site: Dictionary) -> Node3D:
 			add.call(CosmosStation._box(Vector3(0.35, 0.9, 0.35)), red, Vector3(0.7 * sx, 5.45, 0))
 		add.call(CosmosStation._box(Vector3(2.2, 0.3, 0.4)), red, Vector3(0, 5.1, 0))
 	return n
+
+
+## The Labyrinth's gate, in its cave mouth: two great red columns wider at the top, black-banded, on stone bases, a
+## lintel with horns of consecration, a frieze of spirals' squares - the old palaces' look, twice their size.
+func _labyrinth_gate(n: Node3D, add: Callable, stone: Material, red: Material) -> void:
+	var black := CosmosStation._mat(Color(0.03, 0.03, 0.03), 0.0, 0.7)
+	var ochre := CosmosStation._mat(Color(0.75, 0.52, 0.2), 0.0, 0.8)
+	var at := Vector3(0, 0, -8.0)   # (in the cave: a little way in from its lip)
+	for sx in [-1.0, 1.0]:
+		add.call(CosmosStation._box(Vector3(2.2, 0.8, 2.2)), stone, at + Vector3(3.6 * sx, 0.4, 0))
+		var col := CylinderMesh.new()
+		col.top_radius = 0.95
+		col.bottom_radius = 0.7
+		col.height = 6.6
+		add.call(col, red, at + Vector3(3.6 * sx, 4.1, 0))
+		add.call(CosmosStation._box(Vector3(2.4, 0.5, 2.4)), black, at + Vector3(3.6 * sx, 7.65, 0))
+	add.call(CosmosStation._box(Vector3(10.0, 1.2, 2.6)), stone, at + Vector3(0, 8.5, 0))
+	for k in 6:
+		add.call(CosmosStation._box(Vector3(1.2, 0.8, 0.1)), ochre if k % 2 == 0 else black, at + Vector3(-3.6 + k * 1.44, 8.5, 1.32))
+	for sx in [-1.0, 1.0]:   # (horns of consecration)
+		add.call(CosmosStation._box(Vector3(0.6, 1.6, 0.6)), red, at + Vector3(1.4 * sx, 9.9, 0))
+	add.call(CosmosStation._box(Vector3(3.8, 0.5, 0.7)), red, at + Vector3(0, 9.35, 0))
 
 
 func _cave_life(pl: CosmosPlanet, here: Vector3) -> void:
@@ -251,6 +285,9 @@ func _dungeon_wake(e: Dictionary) -> void:
 	var d: CosmosDungeon = e["node"]
 	var site: Dictionary = e["site"]
 	d.chest_open = _chest_key(e["pl"], site) in CosmosGame.extra.get("looted", [])   # (once, ever: kept in the save)
+	if d.maze:
+		_labyrinth_wake(e)
+		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(site["seed"]) + 9
 	var deepest := 0
@@ -265,6 +302,74 @@ func _dungeon_wake(e: Dictionary) -> void:
 			var kind := "demon" if depth > deepest / 2 and rng.randf() < 0.45 else "skeleton"
 			e["foes"].append(_dungeon_foe(d, kind, Vector3(rng.randf_range(rect.position.x + 1.5, rect.end.x - 1.5), 0.0, rng.randf_range(rect.position.y + 1.5, rect.end.y - 1.5)), rng.randi(), false))
 	e["foes"].append(_dungeon_foe(d, "demon", d.chest_at + Vector3(0, 0, 2.5), rng.randi(), true))
+
+
+## The Labyrinth's dead and its guardians: skeletons all through its passages, bronze guardians and demons deeper
+## in, thicker near its heart - one stretch of passage in three peopled (LABYRINTH_FOES at most) - and the Minotaur in
+## the hall at its heart (on his knees, if he's yielded to you before: minotaur_beaten).
+func _labyrinth_wake(e: Dictionary) -> void:
+	var d: CosmosDungeon = e["node"]
+	var site: Dictionary = e["site"]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(site["seed"]) + 9
+	var deepest := 1
+	for r in d.rooms:
+		deepest = maxi(deepest, int(r[1]))
+	var hall := Rect2()
+	var n := 0
+	for r in d.rooms:
+		var depth := int(r[1])
+		var rect: Rect2 = r[0]
+		if rect.size.x > CosmosDungeon.MAZE_WAY + 1.0:
+			hall = rect
+			continue
+		if depth < 2 or rng.randf() > 0.33 or n >= LABYRINTH_FOES:
+			continue
+		var deep := float(depth) / deepest
+		var roll := rng.randf()
+		var kind := "skeleton"
+		if roll < deep * 0.45:
+			kind = "guardian"
+		elif roll < deep * 0.6:
+			kind = "demon"
+		e["foes"].append(_dungeon_foe(d, kind, Vector3(rect.get_center().x, 0.0, rect.get_center().y), rng.randi(), false))
+		n += 1
+	var m := _dungeon_foe(d, "minotaur", Vector3(hall.get_center().x, 0.0, hall.get_center().y + 1.5), rng.randi(), true)
+	if minotaur_beaten(d.planet):
+		m.yielded = true
+		m.hp = m.max_hp * CosmosNpc.MINOTAUR_YIELD
+	e["foes"].append(m)
+
+
+## Whether you've found the Labyrinth on world `pl` (it's on your maps).
+func labyrinth_found(pl: CosmosPlanet) -> bool:
+	return bool((CosmosGame.extra.get("labyrinth_found", {}) as Dictionary).get(str(pl.rec.get("name", pl.name)), false))
+
+
+func minotaur_beaten(pl: CosmosPlanet) -> bool:
+	return bool((CosmosGame.extra.get("minotaur_beaten", {}) as Dictionary).get(str(pl.rec.get("name", pl.name)), false))
+
+
+## The Minotaur beaten to his knees: he yields - his words to you, and the Labyrinth's treasure (the first time):
+## a fortune in drachmas, the old kings' alloys and data cores, a cloak and a plasma cannon. Kept in the save.
+func minotaur_yields(m: CosmosNpc) -> void:
+	var pl: CosmosPlanet = m.planet
+	if pl == null or minotaur_beaten(pl):
+		return
+	var beaten: Dictionary = CosmosGame.extra.get("minotaur_beaten", {})
+	beaten[str(pl.rec.get("name", pl.name))] = true
+	CosmosGame.extra["minotaur_beaten"] = beaten
+	if hud:
+		hud.flash("The Minotaur kneels: \"Enough! None has stood against me since Minos sealed me here. You are worthy - take the Labyrinth's treasure.\"", 7.0)
+	if CosmosGame.data:
+		CosmosGame.data.add_credits(MINOTAUR_DRACHMAS)
+		for it in MINOTAUR_LOOT:
+			CosmosGame.data.add_item(str(it[0]), int(it[1]))
+	if m.cosmos:
+		CosmosLoot.of(self).drop_for(m)   # (and what falls from him, as from any foe)
+	get_tree().create_timer(7.5, false).timeout.connect(func():
+		if hud:
+			hud.flash("The Minotaur's treasure: %d drachmas, alien alloy, data cores, cyber matter, a cloak, a plasma cannon" % MINOTAUR_DRACHMAS, 6.0))
 
 
 func _dungeon_sleep(key: String) -> void:

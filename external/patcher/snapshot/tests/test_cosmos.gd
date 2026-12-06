@@ -1549,7 +1549,7 @@ func test_caves_and_dungeons() -> void:
 	var w := _on_foot(c)
 	var pl := w.planet
 	var sh := pl.shape
-	var sites := c.dungeons_of(pl)
+	var sites := c.dungeons_of(pl).filter(func(e): return not e[0].get("labyrinth", false))   # (the Labyrinth: test_labyrinth's)
 	var n_caves := sites.filter(func(e): return e[0]["kind"] == "cave").size()
 	var n_dg := sites.size() - n_caves
 	check(n_dg >= 1 and n_dg <= 2 and n_caves >= 3, "a rocky world's dungeons (%d) and caves (%d)" % [n_dg, n_caves])

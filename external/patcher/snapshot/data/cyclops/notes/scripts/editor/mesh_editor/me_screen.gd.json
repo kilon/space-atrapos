@@ -224,11 +224,11 @@
    "change": "A new category: add a row here and a rule in `model_category`."
   },
   "func model_category": {
-   "hash": "1ef3ca91ec97",
+   "hash": "6fbff6a6daf8",
    "role": "Which category a model belongs in.",
    "how": "Checks its path and name in order: creatures, characters, interiors, ships, stations, buildings, space, plants, yours, else props.",
    "why": "The order resolves overlaps (a ship's interior counts as an interior).",
-   "change": "Rules are path words: new art folders may need a rule."
+   "change": "Rules are path words: new art folders may need a rule. A creature named outright (the demon, the skeleton, the Minotaur - characters by their files) goes in the first list."
   },
   "func _model_cats_bar": {
    "hash": "357e15b371a5",

@@ -54,6 +54,9 @@ const CELESTIAL := [
 	["Nebulae", Color(0.6, 0.3, 0.8), "Vast clouds of glowing gas lit by distant stars. Beautiful, harmless, and far behind the battlefield."],
 ]
 
+## Arachne (CosmosArachne): seen only as a shadow, in a gas giant's night.
+const ARACHNE := ["Arachne", Color(1.0, 0.12, 0.06), "Never seen, only its shadow: on a gas giant's night side, or in its deep, a stroke of lightning behind a cloud bank now and then throws onto it a web hundreds of metres across, the hulls of ships caught in its threads - some wrapped in silk - and at its heart a spider larger than any ship: a bloated, spined body, eight long many-jointed legs and two more that no spider has. Between one flash and the next it moves. When the light is gone its red eyes glow on in the dark a moment longer, then close. Nobody knows what it eats when no ships come. Named after Arachne, the weaver of Lydia who wove better than Athena herself and was turned by her into the first spider, to weave for ever."]
+
 ## The sky whales (GasGiants.SPECIES, in order): [name, colour, text].
 const SKY_WHALES := [
 	["Cloud leviathan", Color(0.25, 0.95, 1.0), "The greatest of the sky whales, 240 to 400 m long: a long dark body with long swept wings, a row of fins along its back and eight tentacles trailing from its belly. Rows of cyan lights run along its flanks, and pulses of light run down its tentacles - brighter in the dark of the deep or the giant's night. Its pods are small, two or three, led by a bull. Peaceful; fired on, the pod scatters and dives, but the bull turns and rams."],
@@ -144,6 +147,7 @@ static func categories(tree: SceneTree) -> Array:
 	for i in SKY_WHALES.size():
 		var w: Array = SKY_WHALES[i]
 		_add(whales, _gated(tree, "creature:sky_whale:%d" % i, {"title": w[0], "kind": "lore", "color": w[1], "text": w[2]}))
+	_add(whales, _gated(tree, "creature:arachne", {"title": ARACHNE[0], "kind": "lore", "color": ARACHNE[1], "text": ARACHNE[2]}))
 	cats.append({"title": "Life of the Gas Giants", "hint": "None met yet: dive into a gas giant's clouds and find a pod.", "entries": whales})
 	return cats
 

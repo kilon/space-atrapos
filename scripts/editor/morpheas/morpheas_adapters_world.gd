@@ -87,6 +87,9 @@ static func list() -> Array:
 		{"id": "gas_lightning", "label": "Gas giant lightning", "category": "Planets", "source": "res://scripts/world/looks/gas_lightning_look.gd",
 			"about": "A stroke of lightning in a gas giant's air (GasLightningLook): a jagged channel with forking branches - a stroke down through the layers, a crawler running sideways under the deck, a short one striking a ship.",
 			"empires": [], "params": [["kind", "vertical", ["vertical", "crawler", "strike"]], ["length", 800.0, 100.0, 4000.0]], "build": _gas_lightning},
+		{"id": "arachne", "label": "Arachne", "category": "Planets", "source": "res://scripts/world/looks/arachne_look.gd",
+			"about": "Arachne, the spider of the gas giants' night (ArachneLook): its shadow against the clouds a stroke of lightning lights behind it - the web, the ships caught in it, the spider in one of its poses - and its red eyes.",
+			"empires": [], "params": [["frame", "0", ["0", "1", "2", "3"]], ["spider size", 450.0, 100.0, 1500.0], ["light", 1.0, 0.0, 2.0], ["eyes", 1.0, 0.0, 1.0]], "build": _arachne},
 		{"id": "ring_ice", "label": "Ring ice", "category": "Rocks", "source": "res://scripts/world/looks/ring_ice_look.gd",
 			"about": "A patch of a ringed gas giant's rings up close (RingIceLook): small ice asteroids, thin across the ring's plane, now and then a darker rock of another kind (other minerals) - as the game streams them round you (CosmosRingFields).",
 			"empires": [], "params": [["patch", 400.0, 100.0, 2000.0], ["odd_share", RingIceLook.ODD_SHARE, 0.0, 0.5]], "build": _ring_ice},
@@ -1325,6 +1328,43 @@ static func _gas_lightning(s: GDScript, c: Dictionary) -> Dictionary:
 	a[Mesh.ARRAY_VERTEX] = vs
 	return {"surfaces": [{"arrays": a, "material": s.call("material"), "name": "Bolt", "part": "bolt"}],
 		"size": L * 0.6, "note": "%d segments, %d branches" % [int(d["made"]["segments"]), int(d["made"]["branches"])]}
+
+
+## Arachne as the game shows her (ArachneLook.build - the web - and .spider in a frame of her scuttle, at her hub): the
+## shadow over the lit card behind it.
+static func _arachne(s: GDScript, c: Dictionary) -> Dictionary:
+	var W := float(c["params"].get("spider size", 450.0))
+	var d: Dictionary = s.call("build", int(c["seed"]), {})
+	var sp: Dictionary = s.call("spider", int(c["seed"]), {"frame": int(str(c["params"].get("frame", "0")))})
+	var noise := Cosmos.noise_ready()
+	var n := Node3D.new()
+	n.name = "Arachne"
+	var web := MeshInstance3D.new()
+	web.mesh = s.call("mesh_of", d["arrays"])
+	web.material_override = s.call("material", noise)
+	web.scale = Vector3.ONE * W
+	web.set_instance_shader_parameter("shadow", clampf(float(c["params"].get("light", 1.0)) * 1.6, 0.0, 1.0))
+	web.set_instance_shader_parameter("eyes", 0.0)
+	var her := MeshInstance3D.new()
+	her.mesh = s.call("mesh_of", sp["arrays"], 2.0)
+	var smat: ShaderMaterial = s.call("material", noise)
+	smat.render_priority += 1
+	her.material_override = smat
+	her.transform = Transform3D(Basis(Vector3(0, 0, 1), PI), Vector3(ArachneLook.HUB_AT.x, ArachneLook.HUB_AT.y, 0.003))   # (head down, at her hub)
+	her.set_instance_shader_parameter("shadow", clampf(float(c["params"].get("light", 1.0)) * 1.6, 0.0, 1.0))
+	her.set_instance_shader_parameter("eyes", float(c["params"].get("eyes", 1.0)))
+	web.add_child(her)
+	var glow := MeshInstance3D.new()
+	glow.mesh = QuadMesh.new()
+	glow.material_override = s.call("glow_material", noise)
+	glow.scale = Vector3.ONE * W * ArachneLook.SPAN * 2.2
+	glow.position = Vector3(0, 0, -W * 0.45)
+	glow.set_instance_shader_parameter("flash", float(c["params"].get("light", 1.0)))
+	n.add_child(glow)
+	n.add_child(web)
+	var m: Dictionary = d["made"]
+	var sm: Dictionary = sp["made"]
+	return {"node": n, "size": W * 2.0, "note": "%d threads, %d ships (%d wrapped), %d legs, %d eyes, %d + %d triangles" % [int(m["threads"]), int(m["ships"]), int(m["wrapped"]), int(sm["legs"]), int(sm["eyes"]), int(m["tris"]), int(sm["tris"])]}
 
 
 ## A patch of ring ice as the game builds a sector (RingIceLook.build): its rocks in multimeshes, the ice's materials.

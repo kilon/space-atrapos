@@ -1,6 +1,6 @@
 extends TestCase
-## The title screen's corners: the background work bar (lower left - TitleWork) and the version and to-do bars
-## (right - TitleProgress).
+## The title screen's corners: the background work bar (lower left - TitleWork) and the version bar (right -
+## TitleProgress).
 
 
 func test_version_is_the_open_one() -> void:
@@ -20,20 +20,11 @@ func test_version_is_the_open_one() -> void:
 	check(int(v.count) <= TitleProgress.VERSION_SIZE, "no more than %d patches a version" % TitleProgress.VERSION_SIZE)
 
 
-func test_todo_items_count_their_steps() -> void:
-	var items := TitleProgress.todo()
-	check(not items.is_empty(), "data/todo.json has items")
-	for it: Dictionary in items:
-		check(str(it.title) != "", "an item has a title")
-		check(int(it.total) > 0, "%s has steps" % it.title)
-		check(int(it.done) <= int(it.total), "%s: done no more than all" % it.title)
-
-
-func test_panel_builds_with_a_bar_each() -> void:
+func test_panel_builds_the_version_bar() -> void:
 	var p := TitleProgress.new()
 	tree.root.add_child(p)
 	var bars := p.find_children("*", "ProgressBar", true, false)
-	check_eq(bars.size(), 1 + TitleProgress.todo().size(), "a bar for the version and one for each to-do item")
+	check_eq(bars.size(), 1, "a bar for the version")
 	for l: Label in p.find_children("*", "Label", true, false):
 		check(l.get_theme_font_size("font_size") >= Settings.MIN_FONT, "text never under %d px: %s" % [Settings.MIN_FONT, l.text])
 	p.free()

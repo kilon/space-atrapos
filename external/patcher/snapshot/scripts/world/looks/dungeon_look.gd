@@ -130,7 +130,8 @@ static func build(seed: int, params: Dictionary) -> Dictionary:
 ## mesh}, "rock_rooms" (a cave's boulders by room: [id, from, to] of `rocks`), "joints" (AssetParts').
 static func make(st: String, seed: int, props: Dictionary = {}, split := false) -> Dictionary:
 	var P := props
-	var L := CosmosDungeon.layout(seed)
+	var maze := st == "labyrinth"   # (the Labyrinth: its maze's plan - CosmosDungeon.maze_layout)
+	var L := CosmosDungeon.layout(seed, maze)
 	var rng: RandomNumberGenerator = L["rng"]
 	var n: int = L["n"]
 	var depth: Dictionary = L["depth"]
@@ -181,7 +182,7 @@ static func make(st: String, seed: int, props: Dictionary = {}, split := false) 
 				sz *= Vector2(1.0 + jit * sin(c.x * 12.9898 + c.y * 78.233 + seed), 1.0 + jit * cos(c.x * 39.346 + c.y * 11.135 + seed))
 			r2[c] = Rect2(ctr - sz * 0.5, sz)
 		rects = r2
-	var W := CosmosDungeon.CELL * n * cell_k
+	var W := float(L.get("w", CosmosDungeon.CELL * n)) * cell_k
 	var fl_t := float(P.get("floor_thickness", 0.6))
 	var rf_t := float(P.get("roof_thickness", 0.6))
 	var mg := float(P.get("slab_margin", 2.0))
@@ -239,7 +240,7 @@ static func make(st: String, seed: int, props: Dictionary = {}, split := false) 
 				_corridor(bk.call(a_id), r, r2, side == 1, H, WALL, cgap, float(P.get("corridor_kerb", 0.0)), bk.call(b_id))
 		_hall_extras(bk, rid, r, c, links, start_c, P, H, WALL, gap, joints)
 		# Its torches (two a room), its dressing.
-		for k in per_room:
+		for k in (0 if maze and (c.x + c.y) % 2 == 1 else per_room):   # (the Labyrinth: a torch every other stretch)
 			var west := k % 2 == 0   # (west, east, west, east: the first at torch_along, the second three fifths along)
 			var along: float = [t_al, 0.6, 1.0 - t_al, 0.25][k]
 			var wx := r.position.x if west else r.end.x
@@ -325,7 +326,7 @@ static func make(st: String, seed: int, props: Dictionary = {}, split := false) 
 		hb.rng.state = s0
 	# The chest in the deepest room, on a dais; horns on it in the labyrinth.
 	var dr: Rect2 = rects[deepest]
-	var chest := _chest(bk, Vector3(dr.get_center().x, 0.0, dr.get_center().y), st == "dungeon", P, joints)
+	var chest := _chest(bk, Vector3(dr.get_center().x, 0.0, dr.get_center().y) + (Vector3(0, 0, -3.2) if maze else Vector3.ZERO), st != "cave", P, joints)   # (the Labyrinth's: behind its master)
 	# The flames: a separate mesh (they glow).
 	var fb := CosmosTown.Builder.new()
 	fb.rng.seed = seed + 2   # (its colours by the seed too: the same dungeon every time)

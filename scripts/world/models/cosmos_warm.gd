@@ -743,12 +743,24 @@ func _hulls() -> void:
 	_put(air, GasSkyLook.material({}, 1.0, null), Vector3(-0.5, 0.5, 0))
 	# Its lightning (gas_lightning.gdshader: a bolt's ribbons, NORMAL / UV / UV2 - the same vertex format).
 	_put(GasLightningLook.mesh_of(GasLightningLook.build(1, {"kind": "strike"})["arrays"]), GasLightningLook.material(), Vector3(0.0, 0.5, 0))
+	# Arachne's shadow and the lit cloud behind it (arachne.gdshader, arachne_glow.gdshader: a scrap of its mesh - a
+	# thread and an eye, its vertex format - a card, and her spit's).
+	var am := ArachneLook.Mesher.new()
+	am.eye(Vector3.ZERO, 0.2)
+	am.thread([Vector2(-0.4, 0.0), Vector2(0.4, 0.1)], 0.05)
+	var ami := _put(ArachneLook.mesh_of(am.arrays()), ArachneLook.material(null), Vector3(0.0, -0.5, 0))
+	ami.set_instance_shader_parameter("shadow", 1.0)
+	ami.set_instance_shader_parameter("eyes", 1.0)
+	var glow := _put(QuadMesh.new(), ArachneLook.glow_material(null), Vector3(0.0, -0.5, -0.2))
+	glow.set_instance_shader_parameter("flash", 1.0)
+	var acid := _put(QuadMesh.new(), ArachneLook.acid_material(null), Vector3(0.6, -0.5, -0.1))
+	acid.set_instance_shader_parameter("amount", 1.0)
 
 
 ## The people the warm-up draws (_walker, _pirate, _citizen): their merged meshes made on a worker
 ## (CosmosModels.premerge) while the rest is drawn - kept by _premerged, so apply() finds them made.
 const PEOPLE := [["player", []], ["pirate", []], ["minoan", ["MIN_Bow", "MIN_Axe"]], ["minoan", ["MIN_Rifle", "MIN_Axe"]],
-	["minoan", ["MIN_Rifle", "MIN_Bow"]], ["guard", []], ["kilon", []], ["skeleton", []], ["demon", []]]
+	["minoan", ["MIN_Rifle", "MIN_Bow"]], ["guard", []], ["kilon", []], ["skeleton", []], ["demon", []], ["minotaur", []]]
 var _merge_task := -1
 var _merge_jobs: Array = []     # [id, PackedScene, hide]
 var _merged: Array = []         # their meshes (the worker's)
@@ -874,7 +886,7 @@ func _citizen() -> void:
 	_dest.add_child(model)
 	CosmosModels.apply(model, "player", [Color(0.9, 0.8, 0.6, 0.85), Color(0.6, 0.1, 0.07), Color(1, 0.6, 0.2, 0.8)])
 	# The towns' people: the Minoan android with each weapon, the guard, Kilon Alios.
-	for v in [["minoan", ["MIN_Bow", "MIN_Axe"]], ["minoan", ["MIN_Rifle", "MIN_Axe"]], ["minoan", ["MIN_Rifle", "MIN_Bow"]], ["guard", []], ["kilon", []], ["skeleton", []], ["demon", []]]:
+	for v in [["minoan", ["MIN_Bow", "MIN_Axe"]], ["minoan", ["MIN_Rifle", "MIN_Axe"]], ["minoan", ["MIN_Rifle", "MIN_Bow"]], ["guard", []], ["kilon", []], ["skeleton", []], ["demon", []], ["minotaur", []]]:
 		if Stage3D.has_model(v[0]):
 			var m2: Node3D = Stage3D._scene(v[0]).instantiate()
 			m2.position = Vector3(-1.0, -1.0, 0)

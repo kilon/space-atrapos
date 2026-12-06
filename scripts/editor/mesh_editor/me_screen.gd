@@ -1104,7 +1104,7 @@ const MODEL_CATS := [["all", "All", "Every model."],
 func model_category(res_path: String) -> String:
 	var d := res_path.to_lower()
 	var n := d.get_file().get_basename()
-	if n in ["demon", "skeleton"] or d.contains("creature") or d.contains("monster") or d.contains("fauna") or d.contains("/sea/"):
+	if n in ["demon", "skeleton", "minotaur"] or d.contains("creature") or d.contains("monster") or d.contains("fauna") or d.contains("/sea/"):
 		return "creatures"
 	if MeshIO.is_character(res_path):
 		return "npcs"

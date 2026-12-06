@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const PLANETS": {
-   "hash": "5b397a41ca77",
-   "role": "The named worlds (Amnissos, Kamares, Ida, Akrotiri, Dikte): name, look from space (PlanetGen template / variant / overrides), seed, description and surface data; plus `GROUND_KINDS` (the old ground shader's kinds) and the default Minoan citizens' lines.",
-   "change": "Ids (`thalassa`, `kronos`...) are used by saves, TYPES and the encyclopedia - never rename them. Generated worlds copy these entries, so a key added here reaches every planet of that type."
+   "hash": "d98a67fbd7d6",
+   "role": "The named worlds (Amnissos, Kamares, Ida, Akrotiri, Dikte): name, look from space (PlanetGen template / variant / overrides), seed, description and surface data; Amnissos also carries `labyrinth: true` - the Labyrinth is dug into it (Cosmos.planet_records passes it on to PlanetShape). Plus `GROUND_KINDS` (the old ground shader's kinds) and the default Minoan citizens' lines.",
+   "change": "Ids (`thalassa`, `kronos`...) are used by saves, TYPES and the encyclopedia - never rename them. Generated worlds copy these entries, so a key added here reaches every planet of that type - `labyrinth` is read only for the home system's own worlds (planet_records), so it stays on Amnissos alone. Moving it to another world moves the maze, its mouth and its foes there."
   },
   "func spec": {
    "hash": "4b8ff1b833a0",

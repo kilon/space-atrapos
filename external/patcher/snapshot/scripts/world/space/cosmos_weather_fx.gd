@@ -110,6 +110,10 @@ func _look(cam: Camera3D) -> void:
 	var on: Variant = focus.get("planet")   # (on foot: the world under your feet - not a bigger one close by, a moon's)
 	if on is CosmosPlanet and is_instance_valid(on):
 		pl = on
+	var gas = cosmos.get("gas")
+	if pl == null and gas != null and gas.planet != null and is_instance_valid(gas.planet):
+		_look_gas(gas, cam)   # (a gas giant's air: its own weather - the readout as on any world)
+		return
 	if pl == null or pl.weather == null:
 		return
 	planet = pl
@@ -136,6 +140,29 @@ func _look(cam: Camera3D) -> void:
 	covered = sheltered
 	if float(now["alt"]) > (pl.atmo_radius - pl.radius):
 		sheltered = true   # (out of the air: nothing falls up here)
+
+
+## In a gas giant's air (CosmosGas.planet): its weather for the readout (the HUD's - the sky, the heat, the rays, the
+## sunrise and sunset), as on any world: clear over its tops, cloud in them, storm in the deep under them; colder than
+## any ice at the tops, hotter the deeper. Nothing falls (its own air and lightning are CosmosGas's); no gloom added.
+func _look_gas(gas: Node, cam: Camera3D) -> void:
+	var pl: CosmosPlanet = gas.planet
+	planet = pl
+	var local := pl.to_local(cam.global_position)
+	var depth: float = gas.depth
+	var k := clampf(depth / (pl.radius * GasGiants.SEA), 0.0, 1.5)
+	var st := "clear"
+	if depth > 0.0:
+		st = "storm" if k > 0.45 else "cloudy"   # (the deep: its lightning's)
+	var base := -120.0
+	var rad := 2.0
+	if pl.weather != null:
+		base = pl.weather.base_temp
+		rad = pl.weather.radiation(local.normalized(), pl.sun_local, 0.0)
+	now = {"cover": 0.0, "precip": 0.0, "storm": 0.0, "state": st, "falls": "",
+		"temp": base + 300.0 * k * k + 25.0 * k, "rad": rad * (1.0 - clampf(k * 4.0, 0.0, 0.9)), "alt": -depth}
+	sheltered = true   # (nothing falls here: the giant's air is its own)
+	covered = cosmos.get("docked") == true
 
 
 ## The particles placed over the camera, square to the world's up; how much falls, the wind.

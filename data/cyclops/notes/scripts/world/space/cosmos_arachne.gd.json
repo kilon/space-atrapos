@@ -1,0 +1,208 @@
+{
+ "file": {
+  "role": "Shows Arachne in a gas giant's night: when it's dark round you, now and then a stroke of lightning flares behind a cloud bank ahead and against the lit cloud stands her web (filling the view, ships caught in it) and her, hung at its heart. Four strokes flicker; she stares at you (her eyes flare), turns and runs across the web on her scuttle's frames; the dark comes back with her red eyes glowing on, a blink, then they close. Sometimes (CHARGE) your own ship is caught in her web: held fast in dark silk, she comes straight down the web at you and spits acid that eats your shields to half. A groan and, the first time, the Encyclopedia's entry.",
+  "principles": "- A plain object CosmosGas keeps; it decides when and where, ArachneLook makes the shapes.\n- The web's mesh and her GAIT scuttle frames are built on a worker the first time the dark comes, once per giant; nodes made once and reused; shared static materials (the web, her, the silk, the glow, the acid), the flicker and eyes in instance parameters.\n- The strokes, their light and thunder are CosmosGas's own (_bolt, _flash, _thunder).\n- Her timeline is pure functions of time (light_at, eyes_at, run_at, charge_at), so a showing can be scrubbed and tested.\n- Never saved; a charge holds your ship only while it lasts (_release on every way out).",
+  "change": "- Timing in the consts at the top (the strokes, the stare, the run, the charge, the spit); size and distance as shares of the giant's radius (WEB_K, DIST_K).\n- CosmosGas calls tick, due, show_now, drop and leave - keep those.\n- The charge touches CosmosShip (held, velocity, shield, _since_hit, state) and the HUD (hit_flash, flash) - keep those names in step."
+ },
+ "blocks": {
+  "const EVERY": {
+   "hash": "800c912f37e0",
+   "role": "Her timing and placing: the spell between showings and before the first; how dark it must be; her size (WEB_K) and distance (DIST_K) as shares of the giant's radius, how far off your heading; the strokes (PULSES: time, power); the stare and glare; the run (when, how far), her turn and scuttle rate; when the light, the blink and her eyes end; the groan; and the charge: its chance, the web's tilt through your ship, how far up it she starts and stops short of you, when she's gone, the spit's flight and hit, the acid's end and the shield share it leaves.",
+   "change": "Times are seconds into a showing and depend on each other: STARE inside the first strokes, RUN after the stare, SPIT before CHARGE_END, ACID_HIT before ACID_END. ACID_SHIELD is a gameplay number (your shields cut to it). Distances in spider units (ArachneLook) or radius shares as commented."
+  },
+  "var gas": {
+   "hash": "25adf485a2ba",
+   "role": "Its CosmosGas; the time into a showing (-1: none) and whether this one is a charge; the count to the next showing; the worker job and the meshes it made (the web, her frames); the nodes (web, her as its child, the glow card, the acid card, the silk round your ship) and the ship held; the charge's state (where she spat from, spat / hit, your ship in the web's units); her run's direction; the groan played; the RNG; and the shared static materials and cocoon mesh.",
+   "change": "The nodes live under the planet (so they follow it); the materials and the cocoon are static - shared across giants, never freed. _held must always be released (_release) or your ship stays stuck."
+  },
+  "func _init": {
+   "hash": "d08745c6da63",
+   "role": "Keeps its CosmosGas and seeds its random numbers.",
+   "how": "The seed from its name's hash and the clock.",
+   "why": "Each run's showings come at different times and places.",
+   "change": "-"
+  },
+  "func tick": {
+   "hash": "b9ecfc514ffa",
+   "role": "Each frame in a giant's air: a showing played on; otherwise, once it's dark and you're under the cloud tops, its meshes asked for and the count to its next showing run down.",
+   "how": "A showing in progress goes to _play. Otherwise nothing until darkness reaches DARK and the depth k is past the cloud deck; then the meshes (a worker the first time); then the count - started at FIRST the first time - run down by the frame's time, on past zero: run out, it waits there for the next stroke.",
+   "why": "Nothing is built for a giant you only skim in daylight; the first showing comes a little after the dark does, not at once.",
+   "change": "CosmosGas calls it after _lightning each frame - due() is asked from there, so the count is read before this frame's tick."
+  },
+  "func due": {
+   "hash": "2cc2f70b7253",
+   "role": "Whether the stroke of lightning CosmosGas is about to make should be her showing instead.",
+   "how": "True when no showing is on, the count has run out, it's dark enough, the camera is under the cloud deck (GasGiants.DECK) and her meshes are in (the web and at least one frame).",
+   "why": "She shows only with a stroke behind her - CosmosGas asks as it strikes, so she arrives in the light rather than out of nothing.",
+   "change": "Keep its conditions in step with tick's (the darkness and depth tests)."
+  },
+  "func show_now": {
+   "hash": "864a05b446ce",
+   "role": "Shows her: places the web ahead of the camera in the giant's layers facing you (or, on a charge, through your ship), the glow card behind it, her run's direction, the first stroke's bolt, flash and thunder; on a charge traps your ship. `force_charge`: 1 / 0 / -1 for chance.",
+   "how": "In the planet's frame: a point ahead where you look (a random yaw), D off, a little above your eye line, pulled between the cloud deck and the deep; the web's basis faces you, scaled by W (WEB_K x radius). On a charge the web's plane goes through your ship, tilted back TILT from the camera, her hub CHARGE_FROM up the slope, the sag (surf_z) allowed for so the silk passes through the ship; she runs at it. Nodes are made once (web, her as its child, the glow on a QuadMesh) with the shared materials; the glow card is set behind with the stroke's centre on it; fog distance set from the radius; the key light from the stroke (_light_from); then a crawler bolt, a flash and thunder delayed by distance.",
+   "why": "Seen where you look, at a scale that fills the view; the giant's frame so it stays put under the floating origin.",
+   "change": "The placing maths is all here: the web's size is W, its distance D. Arguments to gas._bolt / _flash / _thunder are CosmosGas's - check there. A charge without a visible ship falls back to a plain showing."
+  },
+  "func _play": {
+   "hash": "7a38531565b3",
+   "role": "A showing played on each frame: the later strokes (their bolts and flashes), the groan, the charge's spit and hold, the end - then everything hidden, the next spell counted and the Encyclopedia entry checked.",
+   "how": "Steps t; fires each PULSES stroke as t crosses it (a vertical bolt beside the web, a flash); plays the groan at SOUND_AT; on a charge calls _spit and _hold and hides her and the glow at CHARGE_END (the acid lingers); ends at ACID_END (charge) or EYES_END; else _show_at(t).",
+   "why": "One timeline for everything; the pure time functions keep it consistent.",
+   "change": "A new beat goes here, keyed off t crossing a const (compare `was` and `t` so it fires once)."
+  },
+  "func light_at": {
+   "hash": "b058737a6161",
+   "role": "The light behind it at a time into the showing: the strokes' flickering sum.",
+   "how": "Each stroke after its start adds a fast flash and a slower decay with a 70 Hz flicker, scaled by its power; the whole fades out before LIGHT_END.",
+   "why": "Lightning flickers and dies quickly; a static function so the light can be read without a showing.",
+   "change": "The decay rates (6, 28) and the flicker rate set how it feels."
+  },
+  "func eyes_at": {
+   "hash": "d24e906aa2bc",
+   "role": "Her eyes' glow at a time into a showing: 0 .. 1, up to GLARE as she stares at you; lit with the first stroke, on through the dark, a blink, then closing.",
+   "how": "Smoothstep windows multiplied: on (0 .. EYES_END), a blink dip at BLINK, a stare boost between STARE.x and STARE.y.",
+   "why": "Her eyes are what stays after the light: the shadow goes, the red eyes linger.",
+   "change": "Static and pure - tests can call it. The times are the consts."
+  },
+  "func _show_at": {
+   "hash": "575288383f84",
+   "role": "Sets the look for a time: the light on the web and her (shadow), her eyes, the glow card's flash, then her pose.",
+   "how": "light_at drives 'shadow' (x2.5, clamped) on the web and her and 'flash' on the glow (hidden when ~0); eyes from eyes_at on her only; charging after the turn: kept lit (0.85) and eyes at GLARE.",
+   "why": "Instance parameters on shared materials: no material per showing.",
+   "change": "Parameter names are arachne.gdshader's / arachne_glow.gdshader's - rename both together."
+  },
+  "func hide": {
+   "hash": "3f4cb945e580",
+   "role": "Hides the web (and her with it), the glow and the acid, and lets your ship go.",
+   "how": "Visibility off on each live node; _release.",
+   "why": "The nodes are kept for the next showing.",
+   "change": "Any new node shown in a showing must be hidden here."
+  },
+  "func leave": {
+   "hash": "f127c0ee56f6",
+   "role": "The giant left: a showing cut short, the count stopped, a worker let go, the meshes dropped, your ship released, the nodes freed.",
+   "how": "Resets t and _counting, drop(), clears _meshes, _release(), queue_free on the web, glow, acid and silk (her node goes with the web).",
+   "why": "Each giant's web is its own (seeded by its name); nothing of one giant should hang on in the next.",
+   "change": "Free any new node here too. The static materials and cocoon stay."
+  },
+  "func drop": {
+   "hash": "2b11e025616a",
+   "role": "Lets go of a worker still making its meshes.",
+   "how": "Jobs.drop on the task, if there is one.",
+   "why": "CosmosGas's _exit_tree: worker tasks must not be left behind.",
+   "change": "-"
+  },
+  "func _ready_meshes": {
+   "hash": "5411946bf863",
+   "role": "The web's mesh and her scuttle frames: started on a worker the first time, collected on the main thread. True once they're in.",
+   "how": "If none: a Jobs task builds ArachneLook.build then spider for each of GAIT frames (seeded from the planet's name) into a shared array. When the job is done: waited for, each arrays turned into a mesh (mesh_of: the web's reach SPAN x 2.4, hers 2.0).",
+   "why": "Building the web takes too long for a frame; meshes must be made on the main thread.",
+   "change": "The order in `out` is the order of _meshes: [web, frame 0, frame 1, ...]."
+  },
+  "func _discover": {
+   "hash": "ee0f003a86b6",
+   "role": "The first time it's seen: the Encyclopedia's entry, and a word on the HUD.",
+   "how": "Discovery.mark of \"creature:arachne\" (true only the first time) and a HUD flash.",
+   "why": "The Encyclopedia's Arachne page is gated on that key.",
+   "change": "The key must match encyclopedia.gd's categories."
+  },
+  "func _shadow_mat": {
+   "hash": "7cf72fc9e9f0",
+   "role": "The web's shared material (and the caught ships'), made the first time.",
+   "how": "ArachneLook.material with the noise, kept in a static.",
+   "why": "One material for every showing in every giant (the flicker is per instance).",
+   "change": "-"
+  },
+  "func _glow_mat": {
+   "hash": "614b9c08a464",
+   "role": "The glow's shared material, made the first time.",
+   "how": "ArachneLook.glow_material with the noise, kept in a static.",
+   "why": "As the shadow's: one for all.",
+   "change": "Its mist (fog_m) is set on it at each showing, so it follows the last giant's radius."
+  },
+  "func run_at": {
+   "role": "How far along her run she is (0 .. 1) at a time: off fast, slowing at its end.",
+   "how": "Time mapped over RUN.x .. RUN.y, eased out (1 - (1-u)^2.2).",
+   "why": "A spider bolts, then stops.",
+   "change": "Pure. The distance is RUN_LEN (spider_at).",
+   "hash": "08d0b3a2d03f"
+  },
+  "func charge_at": {
+   "role": "(charge) How far down her web at you she is (0 .. 1, reached at SPIT): faster and faster.",
+   "how": "Time mapped over RUN.x .. SPIT, eased in (u^1.5).",
+   "why": "She accelerates at you, arriving as she spits.",
+   "change": "Pure. Ends at SPIT - move SPIT and the charge slows or speeds with it.",
+   "hash": "3fc4d06c5d56"
+  },
+  "func spider_at": {
+   "role": "Where she is at a time, in the web's units, on its sagging silk.",
+   "how": "Not charging: HUB_AT plus her run direction x RUN_LEN x run_at. Charging: from HUB_AT towards your ship (stopping STOP short) by charge_at. z from ArachneLook.surf_z.",
+   "why": "Keeps her feet on the silk the web was built with.",
+   "change": "Uses _run_dir and _ship_at set in show_now.",
+   "hash": "400f829a4400"
+  },
+  "func _pose_at": {
+   "role": "Sets her node at a time: place, heading and the scuttle frame.",
+   "how": "Place from spider_at; heading turns from head-down to her run's direction over TURN_S before the run; while running, the mesh steps through her frames at FRAME_HZ.",
+   "why": "Still while she stares, then the legs move only while she moves.",
+   "change": "Frames are _meshes[1..]; the web is _meshes[0].",
+   "hash": "fe3ead40c078"
+  },
+  "func _light_from": {
+   "role": "Where the strokes' light comes from (world direction): her, her web and the silk lit from it - a rim round them from behind.",
+   "how": "Sets 'key_dir' on the three shared materials.",
+   "why": "One light direction a showing, set as the first stroke strikes.",
+   "change": "A new material lit by the strokes: add it to the list.",
+   "hash": "ff22b372b474"
+  },
+  "func _trap": {
+   "role": "(charge) Your ship caught: dark silk wound round it and strands out to her web's plane, your ship held still till the showing's over.",
+   "how": "The cocoon mesh made once (ArachneLook.cocoon), its node once under the planet with the silk material; placed at your ship in the web's basis, scaled by its reach x 1.1; shadow 0 to begin; _held set and _hold(0).",
+   "why": "The silk makes the hold visible; it's a node of its own so the ship's mesh is untouched.",
+   "change": "The hold itself is in _hold; the release in _release.",
+   "hash": "1fe0dc7a7986"
+  },
+  "func _hold": {
+   "role": "(charge) Keeps the silk on your ship (the floating origin moves it) and your ship held: no speed, `held` kept up.",
+   "how": "Moves the silk to the ship's place in the planet's frame; fades its 'shadow' in and out over the showing; on a CosmosShip zeros velocity and keeps held at least 0.15 s.",
+   "why": "CosmosShip.held stops its flight controls; keeping it topped up means it runs out by itself if the showing is cut off without a release.",
+   "change": "CosmosShip.held is a countdown - keep it short so a missed release can't trap you for long.",
+   "hash": "098e22e6bab0"
+  },
+  "func _release": {
+   "role": "Your ship let go and the silk hidden.",
+   "how": "held set to 0 on the ship, _held cleared, silk invisible.",
+   "why": "Called from hide and leave, so every way out of a showing frees the ship.",
+   "change": "Every path that ends a showing must reach it - a held ship that's never released can't fly.",
+   "hash": "0ccaf945f8f2"
+  },
+  "func _spit": {
+   "role": "(charge) Her spit: flung from her mouth at SPIT, a green cloud swelling as it flies to your ship, on it at ACID_HIT (your shields down to ACID_SHIELD of full, the hiss, the HUD's hit flash), then thinning away by ACID_END.",
+   "how": "On the first call after SPIT: the mouth's place noted, the acid card made once (QuadMesh, acid material), a random swirl. Each frame: the cloud moves mouth to ship (eased in), grows from 0.3 to full size (about 2.4 x the camera's distance to the ship), its 'amount' faded in and out. At ACID_HIT once: the sound; a flying CosmosShip's shield cut to the share and its mending held off (_since_hit 0).",
+   "why": "The charge's sting: a real cost without killing you.",
+   "change": "The damage is the one minf line - ACID_SHIELD. The shield mending rule lives in CosmosShip.",
+   "hash": "82c159c1f20f"
+  },
+  "func _spider_mat": {
+   "role": "Her shared material: ArachneLook.material with render priority 6 (drawn after the web, she's in front of it).",
+   "how": "Made the first time, kept static.",
+   "why": "A separate material from the web's only for the draw order.",
+   "change": "Her look is in arachne.gdshader.",
+   "hash": "d0f20eb61b55"
+  },
+  "func _silk_mat": {
+   "role": "The silk round your ship's shared material: her web's, at priority 6 (it's nearer than the web).",
+   "how": "Made the first time, kept static.",
+   "why": "Draw order against the web and the air.",
+   "change": "Its look is arachne.gdshader's, tinted by the cocoon's dark silk colour (ArachneLook.DARK_SILK).",
+   "hash": "fd8729bced74"
+  },
+  "func _acid_mat": {
+   "role": "The acid cloud's shared material (ArachneLook.acid_material).",
+   "how": "Made the first time, kept static.",
+   "why": "One for every spit; its amount and swirl are instance parameters.",
+   "change": "The cloud's look is in arachne_acid.gdshader.",
+   "hash": "e5af44713c88"
+  }
+ }
+}

@@ -6,28 +6,28 @@
  },
  "blocks": {
   "const CELL": {
-   "hash": "59285e0ea7fd",
-   "role": "The dungeon's measures: the grid cell a room sits in, the ceiling height, the wall thickness and how many torch lights burn at once.",
-   "change": "DungeonLook and PlanetShape read `CELL`, `H` and `WALL` too, so the mesh and carving follow. More `LAMPS` costs frame time on every lit pixel."
+   "hash": "3f3115d6b0c5",
+   "role": "The dungeon's measures: the grid cell a room sits in, the ceiling height, the wall thickness and how many torch lights burn at once; and the Labyrinth's - an 11x11 maze of cells 8 m apart, each a 4.4 m stretch of passage, with a 10.5 m hall at its heart.",
+   "change": "DungeonLook and PlanetShape read `CELL`, `H`, `WALL` and the `MAZE_*` measures too, so the mesh and the carving follow. `MAZE_WAY` must stay wider than the 3 m corridors and narrower than `MAZE_CELL`, or passages merge. More `LAMPS` costs frame time on every lit pixel."
   },
   "var style": {
-   "hash": "14f81a9be1de",
-   "role": "Its state: style (dungeon or cave), planet and site record, whether it's built, the key places (start, exit, chest), rooms with their depth, NPC spots, torch positions, the collision boxes and their grid, the worker task, the moving lights and its inside boxes.",
-   "change": "Most are filled by `poll` from the worker's result. Cosmos reads `rooms`, `exit_at` and sets `chest_open` (saved as looted)."
+   "hash": "6fa0ccad5a64",
+   "role": "Its state: style (dungeon, cave or labyrinth), `maze` (the Labyrinth), planet and site record, whether it's built, the key places (start, exit, chest), rooms with their depth, NPC spots, torch positions, the collision boxes and their grid, the worker task, the moving lights and its inside boxes.",
+   "change": "Most are filled by `poll` from the worker's result. Cosmos reads `rooms`, `maze`, `exit_at` and sets `chest_open` (saved as looted)."
   },
   "func setup": {
-   "hash": "44793e7b29c1",
+   "hash": "a962529d2848",
    "role": "Prepares a dungeon for a site before it enters the scene and starts building it on a worker.",
-   "how": "Reads the style and seed, joins the camera-solid group, tags it for the Live Editor, computes its inside boxes now and hands DungeonLook's build to Jobs.",
+   "how": "Reads the style and seed; a site whose `dungeon` record says `maze` becomes the Labyrinth (style \"labyrinth\", node named Labyrinth). Joins the camera-solid group, tags it for the Live Editor, computes its inside boxes now (the maze's plan for the Labyrinth) and hands the build to Jobs.",
    "why": "The build is far too slow for one frame; starting it as you approach means it's ready when you arrive.",
-   "change": "Call before adding it to the planet. The edit key must stay \"dungeon/<style>/<seed>\" or Live Editor edits are lost."
+   "change": "Call before adding it to the planet. The edit key must stay \"dungeon/<style>/<seed>\" or Live Editor edits are lost. `maze` must be set before `boxes_of`, which carves a different plan for it."
   },
   "func poll": {
-   "hash": "cc718404ea34",
+   "hash": "8e43258ec22f",
    "role": "Finishes the build once the worker is done: adds the meshes, boulders, solids and torch lights, then reports built.",
-   "how": "Checks the job; if done, creates the mesh (town building material in the dungeon's palette), glowing flames, a MultiMesh of boulders, copies the layout results and makes the `LAMPS` lights.",
+   "how": "Checks the job; if done, creates the mesh (town building material in the style's palette - the Labyrinth uses the dungeon's), glowing flames, a MultiMesh of boulders, copies the layout results and makes the `LAMPS` lights.",
    "why": "Only node creation happens on the main thread, in one short step, so arrival doesn't hitch.",
-   "change": "Cosmos calls it every frame until it returns true, then wakes the foes. Live Editor solids are re-applied here via SolidsEdit."
+   "change": "Cosmos calls it every frame until it returns true, then wakes the foes. Live Editor solids are re-applied here via SolidsEdit. A new style needs a CosmosTown material or a mapping like the Labyrinth's."
   },
   "func _process": {
    "hash": "5e1d7b8bd4a9",
@@ -107,25 +107,32 @@
    "change": "Uses `_boxes` from `boxes_of`, the same boxes PlanetShape carves."
   },
   "func layout": {
-   "hash": "bee4e44e5a08",
-   "role": "The dungeon's plan from its seed: which grid cells hold rooms, their depth from the entrance, how they link, and each room's rectangle.",
-   "how": "Grows a random tree of 9-13 rooms over a 5x5 grid from the west-middle entrance, finds the deepest room (the chest's), and sizes each room within its cell.",
+   "hash": "35c2077aa27d",
+   "role": "The dungeon's plan from its seed: which grid cells hold rooms, their depth from the entrance, how they link, and each room's rectangle - or, for the Labyrinth, the maze's plan.",
+   "how": "The Labyrinth goes to `maze_layout`. Otherwise grows a random tree of 9-13 rooms over a 5x5 grid from the west-middle entrance, finds the deepest room (the chest's), and sizes each room within its cell.",
    "why": "A tree means every room is reachable and there's one clear deepest place for the reward.",
    "change": "Static and used on workers by DungeonLook and PlanetShape. The generator's call order is the layout: adding a random call anywhere changes every dungeon."
   },
   "func boxes_of": {
-   "hash": "a931f53b27eb",
-   "role": "The dungeon's hollow inside as boxes: rooms, corridors and the west doorway, slightly into the walls.",
-   "how": "Builds an AABB per room, per tree link (a 3 m corridor) and for the doorway, all grown by 0.3 m.",
-   "why": "PlanetShape carves exactly these out of the ground so the rock's face sits behind the walls with no gaps.",
-   "change": "Change with the corridor widths in DungeonLook, or the carving and the walls will disagree."
+   "hash": "9e70fdac1123",
+   "role": "The dungeon's hollow inside as boxes: rooms (or maze stretches), corridors and the west doorway, slightly into the walls.",
+   "how": "Takes the plan (`layout`, the maze's with `labyrinth`), builds an AABB per room, per tree link (a 3 m corridor) and for the doorway, all grown by 0.3 m.",
+   "why": "PlanetShape carves exactly these out of the ground so the rock's face sits behind the walls with no gaps; and the game knows where you are inside.",
+   "change": "Change with the corridor widths in DungeonLook, or the carving and the walls will disagree. Pass the same `labyrinth` flag as the build."
   },
   "func _make": {
-   "hash": "b68d3b6b20f1",
+   "hash": "67846cccb912",
    "role": "Builds the dungeon's meshes, flames, boulders, solids and spots - on a worker.",
-   "how": "Passes through to DungeonLook.make.",
-   "why": "The look lives in its own file so Morpheas can edit it live.",
-   "change": "Must stay thread-safe; edit DungeonLook, not here."
+   "how": "Passes through to DungeonLook.make; the Labyrinth with one torch per lit stretch (and DungeonLook lights only every other one).",
+   "why": "The look lives in its own file so Morpheas can edit it live; the Labyrinth is meant to be long and dim.",
+   "change": "Must stay thread-safe; edit DungeonLook, not here. Raise `torches_per_room` for a brighter maze (each torch is a flame and a light spot)."
+  },
+  "func maze_layout": {
+   "role": "The Labyrinth's plan: a perfect maze over an 11x11 grid from the west-middle entrance, every cell a stretch of passage, the hall at its heart reached by one way only.",
+   "how": "A depth-first walk (a stack, random unvisited neighbour, back up at dead ends) over the grid, never entering the centre cell; then the hall is joined to its deepest neighbour, so it lies at the end of the longest path. Rects are `MAZE_WAY` squares on `MAZE_CELL` centres, the hall `MAZE_HALL`. Returns the same keys as `layout` plus `hall` and `w` (the width of the whole).",
+   "why": "A depth-first maze has long winding corridors and one route to the heart - a labyrinth to get lost in, with the Minotaur's hall as far in as it can be.",
+   "change": "Same dictionary shape as `layout` (DungeonLook, `boxes_of` and PlanetShape read it). `deepest` is the hall - the chest and the Minotaur go there. Random draws are the maze: adding one changes every save's Labyrinth.",
+   "hash": "19e1273595fc"
   }
  }
 }

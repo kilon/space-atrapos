@@ -111,11 +111,11 @@
    "change": "Ambient changes over the day are made elsewhere from the `AMBIENT_*` colours. Changing shadow distance or bloom costs frame time: run `fps_test.py 3d`."
   },
   "func planet_records": {
-   "hash": "57027380095d",
+   "hash": "d47332e5afa3",
    "role": "The planets and moons of a system, as records.",
-   "how": "The system's own list if it has one; for the home system, built from Galaxy.HOME_ORBITS and Planets data.",
-   "why": "One source for the game, the maps and Morpheas.",
-   "change": "Record fields (orbit, phase, size, moon_of) drive the orbit maths: keep them."
+   "how": "The system's own list if it has one; for the home system, built from Galaxy.HOME_ORBITS and Planets data - its type from the template, size, orbit, phase, seed, the body it circles and `labyrinth` (true only for the world holding the Labyrinth).",
+   "why": "One source for the game, the maps and Morpheas; the `labyrinth` flag rides on the record so PlanetShape and the caves code can find it without looking up the planet's data again.",
+   "change": "Record fields (orbit, phase, size, moon_of) drive the orbit maths: keep them. A new per-world flag from Planets.PLANETS is passed through here the way `labyrinth` is."
   },
   "func _orbit_pos": {
    "hash": "5dd29dab4c57",
@@ -275,9 +275,9 @@
    "change": "Managed by cw_caves."
   },
   "const DUNGEON_NEAR": {
-   "hash": "d072d519a846",
-   "role": "How near a dungeon is built and its dead placed.",
-   "change": "Larger means building earlier, at more cost."
+   "hash": "5d19e4072098",
+   "role": "Dungeons and the Labyrinth: how near a dungeon is built and its dead placed; how near the Labyrinth's mouth counts as finding it (it shows on your maps after); the most foes the maze holds; and what the Minotaur pays when he yields - drachmas and items [id, count].",
+   "change": "Larger DUNGEON_NEAR means building earlier, at more cost; more LABYRINTH_FOES means more fights and more nodes in the maze. The loot ids must be Items ids. cw_caves' message when the Minotaur pays names the loot by hand - change it with MINOTAUR_LOOT."
   },
   "var _dungeon_live": {
    "hash": "5ff569ebd511",

@@ -1,13 +1,13 @@
 {
  "file": {
-  "role": "The title screen's right side: the version being filled and its newest patch, a bar of how many of the version's 24 patches are in, and a bar per item of data/todo.json (steps done of all; hover for the steps).",
-  "principles": "- Read from disk as it is: the version files in data/patches and data/todo.json - nothing kept elsewhere.\n- Built once, rebuilt by `build()` (e.g. from live code).\n- Patch files are large; only their first kilobyte is read for a title.",
-  "change": "- `VERSION_SIZE` must match tools/patch.py's.\n- The to-do list is edited in data/todo.json: items with a title and steps ({text, done}).\n- main_menu.gd makes it on the title and hides it under its own pages."
+  "role": "The title screen's right side: the version being filled and its newest patch, and a bar of how many of the version's 24 patches are in.",
+  "principles": "- Read from disk as it is: the version files in data/patches - nothing kept elsewhere.\n- Built once, rebuilt by `build()` (e.g. from live code).\n- Patch files are large; only their first kilobyte is read for a title.",
+  "change": "- `VERSION_SIZE` must match tools/patch.py's.\n- main_menu.gd makes it on the title and hides it under its own pages."
  },
  "blocks": {
   "const VERSION_SIZE": {
-   "hash": "c8c7d5831d92",
-   "role": "Patches a version holds, where the patches and the to-do list are, and the panel's width.",
+   "hash": "92faf3b29b8a",
+   "role": "Patches a version holds, where the patch files are, and the panel's width.",
    "change": "`VERSION_SIZE` follows tools/patch.py (the user's rule: 24)."
   },
   "func _ready": {
@@ -23,11 +23,11 @@
    "change": "Made in `_ready`; `build()` empties and refills it."
   },
   "func build": {
-   "hash": "5b5e609f12a5",
-   "role": "Fills the panel from what's on disk: the version, its newest patch and fill bar, then the to-do items.",
-   "how": "Frees the column's children; from `version()` adds the heading, title, newest patch line and a bar of its patches out of `VERSION_SIZE`; from `todo()`, if any, a gap, a heading and per item its title and a bar whose tooltip lists the steps, ticked or not.",
-   "why": "Callable again so a change to the files shows without restarting the title.",
-   "change": "New lines go in order here; text through `_line` (wraps to the width) and bars through `_bar`."
+   "hash": "e1f92ca3154a",
+   "role": "Fills the panel from what's on disk: the version, its newest patch and its fill bar.",
+   "how": "Frees the column's children; from `version()` adds the heading, the version's title, the newest patch's line and a bar of its patches out of `VERSION_SIZE`, its tooltip saying when the next version starts.",
+   "why": "Rebuilding from the files means a new patch or version shows the next time the title opens (or when build() is called from live code).",
+   "change": "Add lines to the column here; keep text at 14 px or more."
   },
   "func version": {
    "hash": "7eb4fc8ab986",
@@ -42,13 +42,6 @@
    "how": "Reads the first 1024 bytes, finds `\"title\": \"...\"` with a regex and unescapes it through JSON.",
    "why": "Patch files carry their whole code review and are large; parsing one whole for one line would stall the title.",
    "change": "Relies on the title being near the top (patch.py writes id, title first)."
-  },
-  "func todo": {
-   "hash": "4fb9a62d8616",
-   "role": "data/todo.json's items, each with its steps and how many are done.",
-   "how": "Parses the file (empty when it's missing or not an object); per item counts steps whose `done` is true, keeping only dictionary steps.",
-   "why": "The panel shows how far along each piece of planned work is, from one hand-edited file.",
-   "change": "Item shape: {title, steps: [{text, done}]}."
   },
   "func _line": {
    "hash": "61f3700fa8fa",

@@ -313,6 +313,7 @@ func setup(rec: Dictionary, with_caves := true) -> void:
 		_make_abysses(int(rec.get("seed", 1)) * 13 + 5)
 		cave_seed = int(rec.get("seed", 1)) * 29 + 11
 		dungeon_seed = int(rec.get("seed", 1)) * 17 + 3   # (the old sites' seed: Cosmos.dungeons_of's)
+		labyrinth_here = bool(rec.get("labyrinth", false))
 		if with_caves:   # (else: make_caves on a worker - CosmosPlanet; its lakes and rivers first, PlanetWater)
 			var me: Variant = self   # (untyped: Morpheas's copy of this class isn't a PlanetShape)
 			water = PlanetWater.make(me)
@@ -483,6 +484,8 @@ func make_caves() -> void:
 		_cave(rng, d * (radius + h + 0.3), g.normalized(), false, dry)
 		land += 1
 	_make_dungeons()
+	if labyrinth_here:
+		_make_labyrinth()
 	for i in _ab_dir.size():   # (in the abyss's wall, down by its floor: out under the sea floor)
 		var a := _ab_dir[i]
 		var t1 := a.cross(Vector3.UP if absf(a.y) < 0.9 else Vector3.RIGHT).normalized().rotated(a, rng.randf() * TAU)
@@ -522,16 +525,16 @@ func _make_dungeons() -> void:
 
 ## A dungeon laid out under the gateway at `d` (its ground `h`), its passage
 ## down along `way`: its frame, its boxes - {} if it can't be (the sea over it).
-func _sink(DG: GDScript, d: Vector3, h: float, way: Vector3, seed: int) -> Dictionary:
-	var L: Dictionary = DG.layout(seed)
+func _sink(DG: GDScript, d: Vector3, h: float, way: Vector3, seed: int, maze := false) -> Dictionary:
+	var L: Dictionary = DG.layout(seed, maze)
 	var door: Vector3 = L["door"]
-	var W: float = DG.CELL * float(L["n"])
+	var W: float = float(L.get("w", DG.CELL * float(L["n"])))
 	var mouth := d * (radius + h)
-	var floor_h := h - 12.0
+	var floor_h := h - (1.5 if maze else 12.0)   # (the Labyrinth: in at the mountain's foot - level, if its rock's thick enough)
 	var xf := Transform3D()
 	for pass_ in 3:   # (deep enough under all of it: looked at again where it lands)
 		var drop := h - floor_h
-		var run := drop * 1.73 + 6.0   # (down at 30 degrees, the last 6 m level)
+		var run := drop * 1.73 + (24.0 if maze else 6.0)   # (down at 30 degrees, the last 6 m level - the Labyrinth's cave deeper in)
 		var door_at := mouth + way * run
 		door_at = door_at.normalized() * (radius + floor_h)
 		var u := door_at.normalized()
@@ -545,34 +548,78 @@ func _sink(DG: GDScript, d: Vector3, h: float, way: Vector3, seed: int) -> Dicti
 				low = minf(low, height(q.normalized()))
 		if sea > 0 and low < 2.0:
 			return {}   # (the sea over it)
-		var want := minf(low - DG.H - 0.6 - DUNGEON_ROCK, h - 8.0)
+		var want := minf(low - DG.H - 0.6 - DUNGEON_ROCK, h - (1.5 if maze else 8.0))
 		if sea > 0 and want < 1.0:
 			return {}   # (its floor under the sea's level: the sea's face would cut through its rooms)
 		if want >= floor_h - 0.5:
 			break
 		floor_h = want
-	# The passage: from the gateway down to the doorway (2 m wide carves, floor at their bottom).
+	# The passage: from the gateway down to the doorway (2 m wide carves, floor at their bottom) - the Labyrinth's a
+	# great cave mouth in the slope, its passage narrowing to the doorway.
 	var door_w := xf * door
 	var u0 := door_w.normalized()
-	var level := door_w - (xf.basis.x * 6.0)
+	var level := door_w - (xf.basis.x * (24.0 if maze else 6.0))
 	var r := 2.0
 	var a := mouth - d * 0.5
-	var steps := int(ceil(a.distance_to(level) / 1.0))
+	if maze:   # (a great cave from the slope's face all the way in, narrowing only at the maze's doorway)
+		a = mouth - d * 1.0 - way * LABYRINTH_MOUTH * 0.6
+		var n := int(ceil(a.distance_to(door_w) / 1.5))
+		for i in n + 1:
+			var f := float(i) / n
+			var p := a.lerp(door_w, f)
+			var rr := lerpf(LABYRINTH_MOUTH, 3.0, smoothstep(0.6, 1.0, f))
+			_cave_dig(p + p.normalized() * rr * 0.75, rr)
+	var steps := int(ceil(a.distance_to(level) / 1.0)) if not maze else -1
 	for i in steps + 1:
 		var p := a.lerp(level, float(i) / steps)
 		_cave_dig(p + p.normalized() * r, r)
-	for i in 7:
+	for i in (7 if not maze else 0):
 		var p := level.lerp(door_w, i / 6.0)
 		_cave_dig(p + u0 * r, r)
 	var boxes := PackedVector3Array()
-	for b: AABB in DG.boxes_of(seed):
+	for b: AABB in DG.boxes_of(seed, maze):
 		boxes.append(b.get_center())
 		boxes.append(b.size * 0.5)
 	var centre := xf * Vector3(W * 0.5, DG.H * 0.5, W * 0.5)
-	return {"mouth": mouth, "way": way, "seed": seed, "frame": xf, "dir": d, "boxes": boxes, "centre": centre, "reach": W * 0.75 + 6.0}
+	return {"mouth": mouth, "way": way, "seed": seed, "frame": xf, "dir": d, "boxes": boxes, "centre": centre, "reach": W * 0.75 + 6.0, "maze": maze}
 
 
 var dungeon_seed := 0
+var labyrinth_here := false   # (its record's "labyrinth": the Labyrinth in one of its mountains)
+const LABYRINTH_MOUTH := 9.0  # m: its cave mouth's radius (the passage in narrows to the maze's doorway)
+
+
+## The Labyrinth (a world whose record says so - Amnissos): in the side of a mountain - the most mountainous slope
+## its seed's search finds, the maze's footprint under the mountain's rock all over (its floor sunk deeper if it isn't)
+## - a huge cave mouth in the slope, the passage in narrowing to the maze's doorway. One of the dungeons (`maze`).
+func _make_labyrinth() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = dungeon_seed * 7 + 41
+	var DG: GDScript = load("res://scripts/world/life/cosmos_dungeon.gd")
+	var seed := rng.randi()
+	var L: Dictionary = DG.layout(seed, true)
+	var W: float = L["w"]
+	var found: Array = []   # [rise, d, h, way]
+	for i in 700:
+		var d := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
+		var h := height(d)
+		if h < 6.0 or cleared(d) or (sea > 0 and water_level(d) > h - 1.0):
+			continue
+		var t := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
+		for k in 6:   # (uphill: the way into the mountain)
+			var way := t.rotated(d, TAU * k / 6.0)
+			var rise := 1e9
+			for j in 4:   # (the mountain over its footprint: the least of it)
+				for m in 3:
+					var q := (d * (radius + h) + way * (20.0 + (W + 10.0) * j / 3.0) + way.cross(d).normalized() * (W * 0.5) * (m - 1)).normalized()
+					rise = minf(rise, height(q) - h)
+			found.append([rise, d, h, way])
+	found.sort_custom(func(a, b): return float(a[0]) > float(b[0]))
+	for f in found.slice(0, 12):   # (the steepest slopes first: the first that takes it)
+		var dg := _sink(DG, f[1], f[2], f[3], seed, true)
+		if not dg.is_empty():
+			_dg_new.append(dg)
+			return
 
 
 ## (Main thread) The caves made carved into the ground.

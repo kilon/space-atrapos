@@ -14,13 +14,21 @@ extends Node3D
 ## your bolts, the camera). Torches burn on the walls (a few lights, no
 ## shadows). Its dead walk in it: skeleton warriors in the rooms, demons
 ## deeper in, a demon lord by the chest (CosmosNpc, roles skeleton / demon).
+## "labyrinth" (site["dungeon"]["maze"]): the Labyrinth - one on its world (PlanetShape.labyrinth_site), in a
+## mountain behind a great cave mouth: a maze of passages (layout(seed, true): MAZE x MAZE cells, every way but one
+## a dead end), one way in and out, the Minotaur's hall at its heart - its plan the old labyrinths' stone.
 
 const CELL := 15.0             # m: a grid cell (a room and the way to the next)
 const H := 4.6                 # m: the ceiling's height
 const WALL := 0.6
 const LAMPS := 6               # torch lights at once (the nearest torches')
+const MAZE := 11               # the Labyrinth: cells a side ...
+const MAZE_CELL := 8.0         # ... this far apart (m) ...
+const MAZE_WAY := 4.4          # ... each a stretch of passage this wide (the ways between them 3 m)
+const MAZE_HALL := 10.5        # the hall at its heart (m across)
 
 var style := "dungeon"
+var maze := false              # (the Labyrinth)
 var planet: CosmosPlanet
 var site := {}
 var built := false
@@ -44,13 +52,16 @@ func setup(pl: CosmosPlanet, s: Dictionary) -> void:
 	planet = pl
 	site = s
 	style = str(s.get("kind", "dungeon"))
-	name = "Dungeon" if style == "dungeon" else "Cave"
+	maze = bool((s.get("dungeon", {}) as Dictionary).get("maze", false))
+	if maze:
+		style = "labyrinth"
+	name = "Labyrinth" if maze else ("Dungeon" if style == "dungeon" else "Cave")
 	add_to_group("cam_solid")
 	set_meta("cam_reach", CELL * 8.0)
 	var seed: int = s["seed"]
 	set_meta("edit_key", "dungeon/%s/%d" % [style, seed])   # (the Live Editor's edits: this one - its seed lays it out)
 	var st := style
-	_boxes = boxes_of(seed)
+	_boxes = boxes_of(seed, maze)
 	_task = Jobs.add(func(): _out = _make(st, seed), false, "dungeon")
 
 
@@ -63,7 +74,7 @@ func poll() -> bool:
 	_task = -1
 	var mi := MeshInstance3D.new()
 	mi.mesh = _out["mesh"]
-	mi.material_override = CosmosTown.material(style)
+	mi.material_override = CosmosTown.material("dungeon" if style == "labyrinth" else style)
 	add_child(mi)
 	var flames := MeshInstance3D.new()
 	flames.mesh = _out["flames"]
@@ -232,7 +243,9 @@ func inside(p: Vector3) -> bool:
 
 ## Its plan by its seed (the rooms' grid cells, their depth from the entrance,
 ## the tree's links, the rooms' rects) - the same for its mesh and its carving.
-static func layout(seed: int) -> Dictionary:
+static func layout(seed: int, labyrinth := false) -> Dictionary:
+	if labyrinth:
+		return maze_layout(seed)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var n := 5
@@ -270,11 +283,56 @@ static func layout(seed: int) -> Dictionary:
 		"door": Vector3(sr.position.x - WALL, 0.0, sr.get_center().y)}
 
 
+## The Labyrinth's plan (as layout's, and "w" - its width, "hall" - the cell at its heart): MAZE x MAZE cells, a maze
+## dug through them from the entrance (west edge, middle) by a random walk that backs up at dead ends - every cell
+## reached by one way only: long winding passages, blind ends everywhere - and the hall at its heart last, by one way
+## in from the furthest of its neighbours (deepest: the Minotaur's, its treasure).
+static func maze_layout(seed: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var n := MAZE
+	var start_c := Vector2i(0, n / 2)
+	var hall := Vector2i(n / 2, n / 2)
+	var depth := {start_c: 0}
+	var parent := {}
+	var stack: Array = [start_c]
+	while not stack.is_empty():
+		var c: Vector2i = stack[-1]
+		var opts: Array = []
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var nb: Vector2i = c + d
+			if nb.x >= 0 and nb.y >= 0 and nb.x < n and nb.y < n and not depth.has(nb):
+				opts.append(nb)
+		opts = opts.filter(func(x): return x != hall)   # (the hall last: through its deepest neighbour)
+		if opts.is_empty():
+			stack.pop_back()
+			continue
+		var nb: Vector2i = opts[rng.randi() % opts.size()]
+		depth[nb] = int(depth[c]) + 1
+		parent[nb] = c
+		stack.append(nb)
+	var way_in := start_c
+	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:   # (the hall: one way in - from the deepest)
+		var nb: Vector2i = hall + d
+		if depth.has(nb) and int(depth[nb]) > int(depth.get(way_in, -1)):
+			way_in = nb
+	depth[hall] = int(depth[way_in]) + 1
+	parent[hall] = way_in
+	var rects := {}
+	for c in depth:
+		var size := Vector2(MAZE_HALL, MAZE_HALL) if c == hall else Vector2(MAZE_WAY, MAZE_WAY)
+		var ctr := Vector2((c.x + 0.5) * MAZE_CELL, (c.y + 0.5) * MAZE_CELL)
+		rects[c] = Rect2(ctr - size * 0.5, size)
+	var sr: Rect2 = rects[start_c]
+	return {"n": n, "depth": depth, "parent": parent, "start_c": start_c, "deepest": hall, "hall": hall, "rects": rects, "rng": rng,
+		"door": Vector3(sr.position.x - WALL, 0.0, sr.get_center().y), "w": MAZE_CELL * n}
+
+
 ## Its insides as boxes (dungeon-local): each room, each corridor from room to
 ## room, the entrance's doorway - a little into its walls (the carved rock's face
 ## behind them). PlanetShape carves them out of the ground.
-static func boxes_of(seed: int) -> Array:
-	var L := layout(seed)
+static func boxes_of(seed: int, labyrinth := false) -> Array:
+	var L := layout(seed, labyrinth)
 	var rects: Dictionary = L["rects"]
 	var out: Array = []
 	var g := 0.3
@@ -298,4 +356,6 @@ static func boxes_of(seed: int) -> Array:
 
 ## (A worker) Its mesh, its torches' flames, a cave's boulders, its solids and spots: DungeonLook's (edited in Morpheas).
 static func _make(st: String, seed: int) -> Dictionary:
+	if st == "labyrinth":   # (a torch every other stretch of passage: a long, dim maze)
+		return DungeonLook.make(st, seed, {"torches_per_room": 1})
 	return DungeonLook.make(st, seed)

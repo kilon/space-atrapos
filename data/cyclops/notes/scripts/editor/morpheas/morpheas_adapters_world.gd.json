@@ -11,11 +11,11 @@
    "change": "Keep `PLANET_TYPES` in step with Planets.TYPES and `SEA_LIFE` with UnderwaterLook's kinds (each name matches by prefix in `_sea_life`)."
   },
   "func list": {
-   "hash": "457d5b457e3b",
-   "role": "Morpheas's catalogue of the world's looks: each entry's name, category, source script, description, empires, parameters and build function - interiors, planets, caves, gas giants' air and lightning, the rings' ice, sea life, roads, towns' fields, lamps and harbours, sea ships, the building kit, space, floating bases, sky whales, animals, effects (particles, weather, twisters, solar storms), loot and minerals.",
-   "how": "Returns an array of entry dictionaries; some empire lists are worked out from CosmosTown.LOOKS and EmpireKit.LOOKS. Floating bases reuse MorpheasAdapters._station (they are stations).",
+   "hash": "4e341610ab29",
+   "role": "Morpheas's catalogue of the world's looks: each entry's name, category, source script, description, empires, parameters and build function - interiors (ports, ships' insides, dungeons and caves), planets, their ground, waters, dug ground and caves, sea life, roads, towns' fields, lamps and harbours, sea ships, the building kit, stars, gas giants' air, floating bases, lightning, Arachne, the rings' ice, sky whales, gates, the empires' looks, animals, effects (particles, weather, twisters, solar storms), loot and minerals.",
+   "how": "Returns an array of entry dictionaries; some empire lists are worked out from CosmosTown.LOOKS and EmpireKit.LOOKS. A param is [name, default, min, max] for a slider, [name, default, choices] for a list, [name, bool] for a toggle. Floating bases reuse MorpheasAdapters._station (they are stations). Arachne's entry takes her scuttle frame (0-3), her size, the light behind her and her eyes.",
    "why": "This is all Morpheas needs to show, edit and rebuild a look; the source is the file Proteas opens for it.",
-   "change": "Add or edit an entry here; `source` must be the script whose entry point `build` calls."
+   "change": "Add or edit an entry here; `source` must be the script whose entry point the `build` function calls, and an `id` once used is kept by saved recipes - don't rename it. Arachne's frame choices must stay within ArachneLook.GAIT."
   },
   "func harvest": {
    "hash": "d5d09d67d5d8",
@@ -444,6 +444,13 @@
    "why": "The same functions as the game (CosmosRingFields): what Morpheas shows is what flies past you.",
    "change": "The look's params are width / length / density / odd_share; new ones go in the entry's params and here.",
    "hash": "a7bdda1f7dbe"
+  },
+  "func _arachne": {
+   "role": "Builds Arachne for Morpheas as the game shows her: her web with its caught ships, her in a frame of her scuttle at her hub, and the lit cloud behind - at a size, with the light and the eyes set.",
+   "how": "Calls the look's `build` (the web) and `spider` (her, in the chosen frame), makes the web's mesh with the shadow material and the cloud noise, scaled to the spider size; her mesh (reach 2) is a child of the web, turned head down at HUB_AT just in front of the silk, with a copy of the material one render priority up so she draws over it. Both get the shadow (the light x1.6, capped) as an instance parameter; only she gets the eyes. Behind them a glow card SPAN x 2.2 spider sizes wide, 0.45 back, its flash the light. The note counts threads, ships, wrapped ones, legs, eyes and the two meshes' triangles.",
+   "why": "In the game she shows only for a moment of flickering light; here she holds still, lit, so her shape and each frame of her gait can be looked over. The card's size and offset follow CosmosArachne's so it looks the same.",
+   "change": "Frame, size, light and eyes are the params; the shape numbers are ArachneLook's consts. If CosmosArachne changes how it places her or the card, change it here too.",
+   "hash": "e95b24911632"
   }
  }
 }

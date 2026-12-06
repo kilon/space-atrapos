@@ -6,16 +6,16 @@
  },
  "blocks": {
   "const ASTEROID_KINDS": {
-   "hash": "1cc612d7abab",
-   "role": "The texts and pictures' raw material: the asteroid kinds (name, ore, colours, rarity weight), the empty-category hints, each station's lore, the sea worlds' pages (harbours, ships, sea trade, passage), the celestial bodies [title, colour, text, planet id] - caves among them - and the sky whales [name, colour, text] in GasGiants.SPECIES' order.",
+   "hash": "a7701e34b5d6",
+   "role": "The texts and pictures' raw material: the asteroid kinds (name, ore, colours, rarity weight), the empty-category hints, each station's lore, the sea worlds' pages (harbours, ships, sea trade, passage), the celestial bodies [title, colour, text, planet id] - caves among them - Arachne's page [title, colour, text], and the sky whales [name, colour, text] in GasGiants.SPECIES' order.",
    "change": "`ASTEROID_KINDS` ores must exist in Items.ITEMS; a new kind also needs a rarity word in `categories`. A celestial body's fourth field is both its Planets spec and its discovery key (no fourth field: the shared \"nebula\" key). SKY_WHALES' index is the discovery key, so keep it in step with GasGiants.SPECIES."
   },
   "func categories": {
-   "hash": "9eefb963a96b",
+   "hash": "15d95dbcddcd",
    "role": "Builds the whole encyclopedia: a list of {title, hint, entries} with only known entries.",
-   "how": "One block per category reads its data source and formats BBCode text; each entry goes through `_gated` with its discovery key. Lore and the sea pages are always open (no main quest to unlock them); planets, storms and sky whales use their own keys (\"planet:<id>\", \"weather:<id>\", \"creature:sky_whale:<i>\"). The ice asteroid's page says where: the ringed gas giants' rings.",
+   "how": "One block per category reads its data source and formats BBCode text; each entry goes through `_gated` with its discovery key. Lore and the sea pages are always open (no main quest to unlock them); planets, storms, sky whales and Arachne use their own keys (\"planet:<id>\", \"weather:<id>\", \"creature:sky_whale:<i>\", \"creature:arachne\") - Arachne listed after the whales in Life of the Gas Giants. The ice asteroid's page says where: the ringed gas giants' rings.",
    "why": "Generated text means numbers in entries never go stale.",
-   "change": "Stations are read from the `stations` node group, which the 3D game doesn't fill, so that category stays empty. The lore's locked branch and `quest` are unused while the game is a sandbox. A new category needs a hint (or \"\") and a `kind` Preview can draw."
+   "change": "Stations are read from the `stations` node group, which the 3D game doesn't fill, so that category stays empty. The lore's locked branch and `quest` are unused while the game is a sandbox. A new category needs a hint (or \"\") and a `kind` Preview can draw. Arachne's key is marked by CosmosArachne._discover - keep the two the same."
   },
   "func _gated": {
    "hash": "4783aa41b91f",

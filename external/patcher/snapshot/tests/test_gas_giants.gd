@@ -338,3 +338,153 @@ func test_ring_ice() -> void:
 	L["rings"] = had
 	c.queue_free()
 	await _frames(2)
+
+
+func test_arachne_look() -> void:
+	var d := ArachneLook.build(7, {})
+	var m: Dictionary = d["made"]
+	var v: PackedVector3Array = d["arrays"][Mesh.ARRAY_VERTEX]
+	check(int(m["threads"]) > 200, "a web of many threads (%d)" % int(m["threads"]))
+	check(int(m["ships"]) >= ArachneLook.SHIPS.x, "ships caught in it (%d)" % int(m["ships"]))
+	check_lt(float(m["tris"]), 90000.0, "a modest web (%d triangles)" % int(m["tris"]))
+	var cz := 0.0
+	for p in v:
+		cz = minf(cz, p.z)
+	check(cz < -0.5, "in 3D: its silk sagging back into a funnel (%.2f)" % cz)
+	var far := 0.0
+	for p in v:
+		far = maxf(far, Vector2(p.x, p.y).length())
+	check(far > ArachneLook.SPAN * 1.5 and far < ArachneLook.SPAN * 2.6, "its web SPAN wide, its anchors off past it (%.2f)" % far)
+	check_eq(ArachneLook.build(7, {})["arrays"][Mesh.ARRAY_VERTEX], v, "the same from the same seed")
+	# Her scuttle: GAIT frames, each eight legs and her eyes, the legs elsewhere from frame to frame.
+	var frames: Array = []
+	for f in ArachneLook.GAIT:
+		var sp := ArachneLook.spider(7, {"frame": f})
+		var sm: Dictionary = sp["made"]
+		var a: Array = sp["arrays"]
+		check_eq(int(sm["legs"]), 8, "frame %d: eight legs" % f)
+		check_eq(int(sm["eyes"]), ArachneLook.EYES_HEAD + ArachneLook.EYES_BACK, "frame %d: her eyes" % f)
+		check_lt(float(sm["tris"]), 40000.0, "frame %d: a modest mesh (%d triangles)" % [f, int(sm["tris"])])
+		var eyes := 0
+		for u in (a[Mesh.ARRAY_TEX_UV] as PackedVector2Array):
+			if u.y > 0.5:
+				eyes += 1
+		check(eyes > 0, "frame %d: eye vertices marked" % f)
+		var top := 0.0
+		for q in (a[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+			top = maxf(top, q.z)
+		check(top > ArachneLook.BODY, "frame %d: her body up off the silk - a body, not a shadow (%.2f)" % [f, top])
+		frames.append(a[Mesh.ARRAY_VERTEX])
+	check(frames[0] != frames[1], "her legs stepping from frame to frame")
+	# She stares at you (her eyes flare), then runs - fast, slowing at its end.
+	check(CosmosArachne.eyes_at((CosmosArachne.STARE.x + CosmosArachne.STARE.y) * 0.5) > 1.5, "her glare")
+	check(CosmosArachne.eyes_at(CosmosArachne.RUN.y) <= 1.0, "then just her eyes")
+	check_eq(CosmosArachne.run_at(CosmosArachne.RUN.x - 0.01), 0.0, "still till she runs")
+	check(CosmosArachne.run_at((CosmosArachne.RUN.x + CosmosArachne.RUN.y) * 0.5) > 0.6, "off fast")
+	check_eq(CosmosArachne.run_at(CosmosArachne.RUN.y), 1.0, "and there")
+	check(CosmosArachne.charge_at(CosmosArachne.RUN.x) == 0.0 and CosmosArachne.charge_at(CosmosArachne.SPIT) == 1.0, "(charge) down her web at you")
+	check(CosmosArachne.SPIT < CosmosArachne.CHARGE_END and CosmosArachne.ACID_HIT < CosmosArachne.ACID_END, "(charge) she spits before she's gone")
+	# The light flickers through its strokes and is gone; the eyes outlast it, blink, close.
+	check(CosmosArachne.light_at(0.02) > 1.0, "the first stroke bright")
+	check(CosmosArachne.light_at(CosmosArachne.LIGHT_END + 0.05) < 0.001, "then dark")
+	check(CosmosArachne.eyes_at(CosmosArachne.LIGHT_END + 0.3) > 0.9, "its eyes on in the dark")
+	check(CosmosArachne.eyes_at(CosmosArachne.BLINK + 0.1) < 0.2, "a blink")
+	check(CosmosArachne.eyes_at(CosmosArachne.EYES_END) < 0.01, "then closed")
+
+
+class Raider extends Node3D:
+	var kind := "pirate"
+
+
+func test_no_pirates_in_the_night_air() -> void:
+	var c := await _cosmos()
+	var pl := _giant(c)
+	if pl == null:
+		c.queue_free()
+		return
+	var r := Raider.new()
+	c.add_child(r)
+	var deep := pl.radius * (1.0 - GasGiants.NPC_DEPTH * 0.5)
+	r.global_position = pl.global_position - pl.sun_dir.normalized() * deep
+	c.bump_npc(r)
+	check(r.global_position.distance_to(pl.global_position) >= pl.radius, "on its night side: out of the air (%.0f m over the tops)" % (r.global_position.distance_to(pl.global_position) - pl.radius))
+	r.global_position = pl.global_position + pl.sun_dir.normalized() * deep
+	c.bump_npc(r)
+	check(r.global_position.distance_to(pl.global_position) < pl.radius, "by day: in it, as before")
+	r.free()
+	c.queue_free()
+	await _frames(2)
+
+
+func test_arachne_in_the_night() -> void:
+	var c := await _cosmos()
+	c.dry_run = true
+	var pl := _giant(c)
+	if pl == null:
+		c.queue_free()
+		return
+	var ship: CosmosShip = c.ship
+	var up := -pl.sun_dir.normalized()   # (its night side)
+	ship.global_position = pl.global_position + up * (pl.radius * (1.0 - 0.1))
+	ship.velocity = Vector3.ZERO
+	await _settle_in(c, pl)
+	check(c.gas.darkness >= CosmosArachne.DARK, "dark down here (%.2f)" % c.gas.darkness)
+	var ar: CosmosArachne = c.gas.arachne()
+	var t0 := Time.get_ticks_msec()
+	while (ar._meshes.is_empty() or not c.gas._shapes_ready()) and Time.get_ticks_msec() - t0 < patience(15000):
+		await tree.process_frame
+	check_eq(ar._meshes.size(), 1 + ArachneLook.GAIT, "its web and her scuttle's frames made on a worker")
+	check(ar._counting, "the count to its showing begun in the dark")
+	ar._wait = 0.05   # (run out over the next frames - as in play: past zero, it waits for the next stroke)
+	for i in 10:
+		await tree.process_frame
+	check(ar._wait < 0.0 and ar.t < 0.0, "run out, waiting for a stroke")
+	c.gas._bolt_t = 0.0
+	await _frames(2)
+	check(ar.t >= 0.0, "the next stroke shows it")
+	check(ar._web != null and ar._web.visible, "its shadow")
+	if ar._web == null:
+		c.queue_free()
+		return
+	check(ar._glow != null and ar._glow.visible, "the cloud lit behind it")
+	var R := pl.radius
+	var d := ar._web.global_position.distance_to(c.cam.global_position)
+	check(d > R * CosmosArachne.DIST_K.x * 0.8 and d < R * CosmosArachne.DIST_K.y * 1.3, "hung ahead, off in the cloud (%.0f m)" % d)
+	var k := CosmosGas.depth_at(pl, ar._web.global_position) / R
+	check(k >= GasGiants.DECK and k <= GasGiants.SEA, "its heart between the cloud deck and the deep (%.3f deep)" % k)
+	# She runs across her web.
+	ar.show_now(0)
+	var start: Vector3 = ar._spider.position
+	ar.t = CosmosArachne.RUN.y - 0.02
+	await _frames(2)
+	check(ar._spider.position.distance_to(start) > CosmosArachne.RUN_LEN * 0.8, "she's run across her web (%.2f)" % ar._spider.position.distance_to(start))
+	ar.t = CosmosArachne.EYES_END - 0.001
+	await _frames(2)
+	check(ar.t < 0.0 and not ar._web.visible, "gone with her eyes")
+	# She comes for your ship, caught in her web: straight down it at you - huge - spits; your shields down to half.
+	ship.shield = ship.max_shield
+	ar.show_now(1)
+	check(ar.charge, "she comes for your ship")
+	check(ar._silk != null and ar._silk.visible, "dark silk wound round your ship")
+	ship.velocity = Vector3(0, 0, -50)
+	await _frames(2)
+	check(ship.held > 0.0 and ship.velocity.length() < 0.01, "held fast: no speed (%.1f m/s)" % ship.velocity.length())
+	ar.t = CosmosArachne.CHARGE_END - 0.03
+	await _frames(2)
+	var near := ar._spider.global_position.distance_to(c.cam.global_position)
+	check(near < ar._web.global_position.distance_to(c.cam.global_position) * 0.5, "down her web, close (%.0f m)" % near)
+	var on: Vector3 = ar._web.global_transform.affine_inverse() * ship.global_position
+	var gap := absf(on.z - ArachneLook.surf_z(Vector2(on.x, on.y))) * CosmosArachne.WEB_K * pl.radius
+	check(gap < 5.0, "your ship caught on her web's silk (%.1f m off it)" % gap)
+	ar.t = CosmosArachne.ACID_HIT - 0.01
+	await _frames(3)
+	check(ar._acid != null and ar._acid.visible, "her acid round your ship")
+	check(ship.shield <= ship.max_shield * CosmosArachne.ACID_SHIELD + 0.5, "your shields eaten to half (%.0f of %.0f)" % [ship.shield, ship.max_shield])
+	check(not ar._web.visible, "and she's gone")
+	ar.t = CosmosArachne.ACID_END - 0.001
+	await _frames(2)
+	check(ar.t < 0.0 and not ar._acid.visible, "the cloud thinned away")
+	await _frames(12)
+	check(ship.held <= 0.0 and not ar._silk.visible, "let go when she's gone")
+	check(ar._wait >= CosmosArachne.EVERY.x, "not again for a while (%.0f s)" % ar._wait)
+	c.queue_free()

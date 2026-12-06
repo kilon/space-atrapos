@@ -12,7 +12,7 @@ class_name Planets
 
 const PLANETS := {
 	"thalassa": {
-		"name": "Amnissos", "template": "ocean", "variant": 0, "landable": true, "seed": 101,
+		"name": "Amnissos", "template": "ocean", "variant": 0, "landable": true, "seed": 101, "labyrinth": true,
 		"desc": "An ocean world of shallow seas, beaches and green islands.",
 		"terrain": [
 			["Deep sea", Color(0.07, 0.2, 0.42), false, "water"],

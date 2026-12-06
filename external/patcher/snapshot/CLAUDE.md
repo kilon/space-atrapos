@@ -39,8 +39,7 @@ data/docs/*.md (F1).
 - `scripts/ui/` - HUD (hud.gd, the gauge, radar, toolbar, event log), the menus (main_menu = title + Esc
   menu, ship_menu = the Automaton (Tab), station_menu), pages, theme (NeonTheme), Archive/Encyclopedia.
   The title's corners: TitleWork (lower left - a bar for each background load; new background work at the title
-  reports there) and TitleProgress (right - the open version's patches of 24, and a bar per item of **data/todo.json**:
-  keep it current - a step marked done when it's in the game, new items for new pending work).
+  reports there) and TitleProgress (right - the open version's patches of 24).
 - `scripts/editor/` - Talos (data editors; Proteas (scripts/editor/proteas/: the game's code - a browser of the GDScript
   files, the code editor, compile checks; after Animation, Ctrl+7); Morpheas (scripts/editor/morpheas/: one viewport, recipes - Recipes in
   scripts/world/assets/) hosts the ECurves editor (no rail entry of its own; F6 = Morpheas's modelling) - mesh_editor.gd + mesh/curve_tools.gd (each of these and mesh/edge_net.gd one class

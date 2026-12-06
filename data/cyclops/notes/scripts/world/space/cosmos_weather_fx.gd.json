@@ -37,11 +37,11 @@
    "change": "Uses `planet` from the last `_look`; the 0.05 m margins avoid flicker at the surface."
   },
   "func _look": {
-   "hash": "4ea601bd5678",
-   "role": "Finds the weather where you are and whether you're sheltered from it or covered from the sky.",
-   "how": "Picks the world under your feet when on foot, else the planet within 6 km of the focus, and asks `weather.at` with the camera's planet-local direction (adding the altitude). Then checks docking, dungeons, the walker's deck, diving or swimming below sea level, being underground, town interiors, your own buildings and the underwater scene; `covered` copies that result, and only `sheltered` also turns on above the air.",
-   "why": "Planet-local so the cells turn with the world; preferring the walker's own planet stops a big moon nearby stealing the weather. Two flags because being above the air keeps rain off you but not a solar storm.",
-   "change": "A new place that should be dry needs a check here. It relies on Cosmos methods (`focus`, `planet_below`, `town_at`, `_under_ground`) and the walker's properties; keep the names in step. Off a world it returns early with `sheltered` left at its last value - harmless now since `now` is empty, but don't read it alone."
+   "hash": "cf6b71f19473",
+   "role": "Finds the weather where you are and whether you're sheltered from it or covered from the sky - in a gas giant's air, hands over to `_look_gas`.",
+   "how": "Picks the world under your feet when on foot, else the planet within 6 km of the focus; with none and Cosmos's gas scene in a giant, calls `_look_gas` and stops. Otherwise asks `weather.at` with the camera's planet-local direction (adding the altitude). Then checks docking, dungeons, the walker's deck, diving or swimming below sea level, being underground, town interiors, your own buildings and the underwater scene; `covered` copies that result, and only `sheltered` also turns on above the air.",
+   "why": "Planet-local so the cells turn with the world; preferring the walker's own planet stops a big moon nearby stealing the weather. Two flags because being above the air keeps rain off you but not a solar storm. Inside a gas giant you're far below its 'surface' as planet_below sees it, so it needs its own path.",
+   "change": "A new place that should be dry needs a check here. It relies on Cosmos methods (`focus`, `planet_below`, `town_at`, `_under_ground`), its `gas` node and the walker's properties; keep the names in step. Off a world it returns early with `sheltered` left at its last value - harmless now since `now` is empty, but don't read it alone."
   },
   "func _follow": {
    "hash": "093c2db6db5c",
@@ -119,6 +119,13 @@
    "how": "Hands on to WeatherLook with the endpoints, eye and RNG.",
    "why": "Built each strike so no two bolts look alike.",
    "change": "Edit WeatherLook, not this."
+  },
+  "func _look_gas": {
+   "role": "A gas giant's air as weather for the HUD's readout, as on any world: clear over its tops, cloudy in them, storm in the deep; colder than ice at the tops, hotter the deeper; the radiation thinned as you sink.",
+   "how": "Takes the gas scene's planet and depth; `k` is the depth as a share of the giant's cloud sea (GasGiants.SEA), capped at 1.5. State: clear above the tops, cloudy below them, storm past 0.45. Temperature: the world's base temperature (or -120) plus 300 k^2 + 25 k; radiation from the planet's weather at the camera's direction, cut by up to 90% with depth. No cover, rain or storm strength, so nothing falls and no gloom is added; `sheltered` always, `covered` only when docked.",
+   "why": "The giant's lightning, clouds and air are CosmosGas's own: this only gives the readout honest numbers, so the HUD reads the same everywhere without drawing rain inside a giant.",
+   "change": "Tune the heat curve and the storm threshold here. Keep the keys `now` needs (cover, precip, storm, state, falls, temp, rad, alt) - the HUD reads them. If CosmosGas renames `planet` or `depth`, change it here.",
+   "hash": "11d39b3899fb"
   }
  }
 }

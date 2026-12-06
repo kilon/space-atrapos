@@ -402,7 +402,7 @@ static func planet_records(sid: String) -> Array:
 			var tpl := str(pd.get("template", "barren"))
 			out.append({"id": o[0], "name": pd.get("name", o[0]), "type": types.get(tpl, "moon"), "template": tpl,
 				"variant": int(pd.get("variant", 0)), "size": o[3], "orbit": o[1], "phase": o[2],
-				"seed": int(pd.get("seed", hash(o[0]) % 100000)), "moon_of": o[4]})
+				"seed": int(pd.get("seed", hash(o[0]) % 100000)), "moon_of": o[4], "labyrinth": bool(pd.get("labyrinth", false))})
 	return out
 
 
@@ -596,6 +596,10 @@ const CAVE_NEAR := 150.0         # m from its mouth or a chamber: its dead wake,
 var _cave_live := {}             # chest key -> {pl, site, foes: [CosmosNpc], chest: Node3D, at: planet-local chest}
 # (The dungeons in the ground: built as you come near - its rooms, its dead, its chest.)
 const DUNGEON_NEAR := 260.0      # m from its gateway or its middle: built, its dead in it
+const LABYRINTH_SEEN := 180.0    # m from its cave mouth: found (on your maps)
+const LABYRINTH_FOES := 28       # its dead and guardians at most
+const MINOTAUR_DRACHMAS := 25000
+const MINOTAUR_LOOT := [["alien_alloy", 12], ["data_core", 6], ["cyber_matter", 6], ["cloak", 1], ["plasma_cannon", 1]]
 var _dungeon_live := {}          # chest key -> {pl, site, node: CosmosDungeon, foes: [], woke: bool}
 
 # (talking (Kilon Alios), space monsters, towns)

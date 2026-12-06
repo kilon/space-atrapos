@@ -1,12 +1,10 @@
 class_name TitleProgress
 extends PanelContainer
-## The title screen's right side: the game's version and its newest patch, a bar for how full the version is (a
-## version holds VERSION_SIZE patches - the 25th starts the next one), and below it a bar for each item of the work
-## still to do (data/todo.json: its steps done of all; hover one for its steps).
+## The title screen's right side: the game's version and its newest patch, and a bar for how full the version is (a
+## version holds VERSION_SIZE patches - the 25th starts the next one).
 
 const VERSION_SIZE := 24   # (tools/patch.py's VERSION_SIZE)
 const PATCHES := "res://data/patches"
-const TODO := "res://data/todo.json"
 const WIDTH := 340.0
 
 
@@ -41,19 +39,6 @@ func build() -> void:
 			_col.add_child(_line("Patch %s  ·  %s" % [v.patch, v.patch_title], 15, NeonTheme.TEXT_DIM))
 		_col.add_child(_bar(int(v.count), VERSION_SIZE, "%d of %d patches" % [int(v.count), VERSION_SIZE],
 			"Version %s holds %d patches; patch %d starts the next version." % [v.id, VERSION_SIZE, VERSION_SIZE + 1]))
-	var items := todo()
-	if items.is_empty():
-		return
-	var gap := Control.new()
-	gap.custom_minimum_size.y = 14
-	_col.add_child(gap)
-	_col.add_child(UI.label("TO DO", 24, NeonTheme.HEAD))
-	for it: Dictionary in items:
-		_col.add_child(_line(str(it.title), 16, NeonTheme.TEXT))
-		var tip := ""
-		for s: Dictionary in it.steps:
-			tip += ("✓ " if s.get("done", false) else "·  ") + str(s.get("text", "")) + "\n"
-		_col.add_child(_bar(int(it.done), int(it.total), "%d of %d" % [int(it.done), int(it.total)], tip.strip_edges()))
 
 
 ## The open version (else the newest): {id, title, count, patch, patch_title}; empty without one.
@@ -89,24 +74,6 @@ static func _head_title(path: String) -> String:
 	var re := RegEx.create_from_string("\"title\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
 	var m := re.search(head)
 	return str(JSON.parse_string("\"%s\"" % m.get_string(1))) if m != null else ""
-
-
-## data/todo.json's items: [{title, steps, done, total}].
-static func todo() -> Array:
-	var j: Variant = JSON.parse_string(FileAccess.get_file_as_string(TODO)) if FileAccess.file_exists(TODO) else null
-	var out: Array = []
-	if not j is Dictionary:
-		return out
-	for it: Variant in j.get("items", []):
-		if not it is Dictionary:
-			continue
-		var steps: Array = it.get("steps", [])
-		var n := 0
-		for s: Variant in steps:
-			if s is Dictionary and s.get("done", false):
-				n += 1
-		out.append({"title": str(it.get("title", "")), "steps": steps.filter(func(s): return s is Dictionary), "done": n, "total": steps.size()})
-	return out
 
 
 func _line(text: String, size: int, col: Color) -> Label:

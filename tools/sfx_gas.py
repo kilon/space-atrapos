@@ -10,6 +10,11 @@ blocks of tools/sfx_pirate.py.
   thunder x3  lightning in the cloud sea: a muffled, long, low roll
   whale x4    a sky whale's song: a deep moaning call sliding up and down,
               its overtones, a long echo through the clouds
+  arachne x2  Arachne, hung in the dark: a vast, slow groan far below hearing's
+              floor, a dry chitter of clicks over it (its legs on the silk),
+              rasping, drawn off through the clouds
+  acid x2     Arachne's spit on your ship: a wet splat, then the acid hissing and fizzing on the shield.
+  python3 tools/sfx_gas.py arachne   -> only these (the others kept as they are)
 CosmosGas plays them.
 """
 import os
@@ -115,15 +120,60 @@ def whale(rng):
     return P.echo(pad, delay=0.42, fb=0.45, taps=5), -3.0
 
 
-SOUNDS = [("wind", wind, 1), ("deep", deep, 1), ("creak", creak, 4), ("alarm", alarm, 1), ("thunder", thunder, 3), ("whale", whale, 4)]
+def arachne(rng):
+    dur = rng.uniform(4.5, 6.0)
+    t = t_axis(dur)
+    f0 = rng.uniform(24, 31)
+    f = f0 * np.interp(t / dur, [0, 0.3, 0.7, 1.0], [1.0, 1.25, 0.9, 0.8])
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    groan = np.sin(ph) * 0.6 + np.sign(np.sin(ph * 2.0)) * 0.18 + np.sin(ph * 3.03) * 0.2
+    groan = fft_filter(groan, lo=18, hi=380) * (0.7 + 0.3 * np.sin(2 * np.pi * 0.7 * t))
+    rasp = fft_filter(noise(len(t), rng), lo=90, hi=700) * (0.5 + 0.5 * np.sin(ph * 0.5)) * 0.35
+    x = (groan + rasp) * np.clip(t / 0.8, 0, 1) * np.clip((dur - t) / 1.5, 0, 1)
+    # the chitter: bursts of dry clicks, quick and uneven
+    k = rng.uniform(0.6, 1.2)
+    while k < dur - 0.8:
+        n = rng.integers(5, 14)
+        gap = rng.uniform(0.018, 0.04)
+        for i in range(n):
+            a = k + i * gap * rng.uniform(0.7, 1.3)
+            seg = t_axis(0.012)
+            click = P.metal(seg, rng, partials=3, lo=1400, hi=5200, decay=(0.002, 0.006), amp=0.5)
+            P.place(x, click * rng.uniform(0.4, 1.0), a)
+        k += rng.uniform(0.7, 1.6)
+    pad = np.zeros(len(x) + int(2.0 * SR))
+    pad[:len(x)] = x
+    return P.echo(pad, delay=0.31, fb=0.4, taps=4), -4.0
+
+
+def acid(rng):
+    # Arachne's spit hitting your ship: a wet, heavy splat, then the acid's hiss eating at the shield, fizzing away.
+    dur = rng.uniform(2.4, 2.9)
+    t = t_axis(dur)
+    splat = fft_filter(noise(len(t), rng), lo=60, hi=1800) * np.exp(-t * 14.0) * 1.1
+    thud = np.sin(2 * np.pi * np.cumsum(70 * np.exp(-t * 6.0) + 28) / SR) * np.exp(-t * 9.0) * 0.8
+    hiss = fft_filter(noise(len(t), rng), lo=2500, hi=9000) * np.clip(t / 0.12, 0, 1) * np.exp(-t * 1.3) * 0.5
+    fizz = np.zeros(len(t))
+    for i in range(int(rng.integers(40, 70))):   # (bubbles popping in the hiss)
+        seg = t_axis(0.006)
+        pop = P.metal(seg, rng, partials=2, lo=3000, hi=7000, decay=(0.001, 0.003), amp=0.3)
+        P.place(fizz, pop * rng.uniform(0.2, 0.8), rng.uniform(0.08, dur * 0.8))
+    return (splat + thud + hiss + fizz) * np.clip((dur - t) / 0.6, 0, 1), -3.0
+
+
+SOUNDS = [("wind", wind, 1), ("deep", deep, 1), ("creak", creak, 4), ("alarm", alarm, 1), ("thunder", thunder, 3), ("whale", whale, 4), ("arachne", arachne, 2),
+          ("acid", acid, 2)]
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
+    only = sys.argv[1:]
     for f in os.listdir(OUT):
-        if f.endswith(".ogg"):
+        if f.endswith(".ogg") and (not only or f.rsplit("_", 1)[0] in only):
             os.remove(os.path.join(OUT, f))
     for name, fn, n in SOUNDS:
+        if only and name not in only:
+            continue
         for k in range(1, n + 1):
             rng = np.random.default_rng(sum(map(ord, name)) * 1000 + k + 31)
             x, gain_db = fn(rng)

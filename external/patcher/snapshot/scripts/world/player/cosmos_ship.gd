@@ -46,6 +46,7 @@ var _aim := Vector3.ZERO        # (the way the drive's assist steers: to the tar
 var well: Array = [1.0, null]   # (the gravity slowing the Hyperion drive: [factor, body] - the HUD)
 var cosmos: Node                # (Cosmos: clearance, bumps)
 var control := true             # (off: tests drive it, menus open)
+var held := 0.0                 # s still held fast (Arachne's silk: CosmosArachne) - no moving till it's gone
 var _ang := Vector3.ZERO
 var _headless := DisplayServer.get_name() == "headless"
 var _glows: Array = []
@@ -272,6 +273,16 @@ func _process(delta: float) -> void:
 		_ground_states(delta)
 		return
 	_read_input(delta)
+	if held > 0.0:   # (caught - Arachne's silk round you: no speed, no steering, no drive)
+		held = maxf(held - delta, 0.0)
+		velocity = Vector3.ZERO
+		_ang = Vector3.ZERO
+		throttle = 0.0
+		boosting = false
+		if cruise != 0:
+			cruise = 0
+		_since_hit += delta
+		return
 	_since_hit += delta
 	if _since_hit > 3.0:
 		shield = minf(max_shield, shield + 12.0 * delta)

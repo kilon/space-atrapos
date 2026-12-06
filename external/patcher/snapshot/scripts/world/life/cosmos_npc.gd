@@ -97,6 +97,11 @@ static func dress(model: Node3D, id: String, empire: String, weapon := "") -> vo
 var dungeon: CosmosDungeon = null   # (the dead's: a skeleton's, a demon's)
 var in_cave := false                # (the dead of a cave in the ground - PlanetShape.caves: walking its carved floor)
 var scale_k := 1.0
+var dmg_k := 1.0                    # (its blows' and bolts' damage, x: the Labyrinth's dead hit hard)
+var yielded := false                # (the Minotaur, beaten to his knees: he yields - no more fighting)
+## The Labyrinth's foes beyond the dead's: "guardian" - a bronze guardian (the Minoan android, a labrys); "minotaur" -
+## its master in the hall at its heart, who yields when nearly beaten (Cosmos.minotaur_yields).
+const MINOTAUR_YIELD := 0.06        # (of his health: there he yields)
 
 
 ## One of a dungeon's dead: "skeleton" (a sword and a shield), "demon"
@@ -121,12 +126,25 @@ func _as_foe(seed: int, kind: String, boss: bool) -> void:
 	if kind == "skeleton":
 		label = "Skeleton warrior"
 		max_hp = 60.0
+	elif kind == "guardian":
+		label = "Bronze guardian"
+		model_id = "minoan"
+		max_hp = 140.0
+		scale_k = 1.15
+	elif kind == "minotaur":
+		label = "The Minotaur"
+		model_id = "minotaur" if Stage3D.has_model("minotaur") else "demon"
+		max_hp = 2600.0
+		scale_k = 1.6 if model_id == "minotaur" else 1.9   # (the model's man-sized: half as big again)
 	else:
 		label = "Demon lord" if boss else "Demon"
 		max_hp = 600.0 if boss else 150.0
 		scale_k = 1.7 if boss else 1.25
+	if dungeon and dungeon.maze:   # (the Labyrinth: its dead stronger, and deadly)
+		max_hp *= 2.0 if kind != "minotaur" else 1.0
+		dmg_k = 2.5
 	hp = max_hp
-	reach = 0.55 * scale_k
+	reach = 0.55 * scale_k * (1.6 if kind == "minotaur" else 1.0)
 	name = label.replace(" ", "_")
 	_fire = _rng.randf_range(0.5, 1.5)
 
@@ -178,7 +196,7 @@ func _ready() -> void:
 		model.scale = Vector3.ONE * scale_k
 		add_child(model)
 		if dungeon or in_cave:
-			CosmosModels.apply(model, id)
+			CosmosModels.apply(model, id, [], ["MIN_Rifle", "MIN_Bow"] if role == "guardian" else [])   # (a guardian: its labrys only)
 		elif town:
 			dress(model, id, str(town.site["empire"]), weapon if weapon != "" else "rifle")
 			_tl = town.to_local(global_position) if is_inside_tree() else Vector3.ZERO
@@ -194,6 +212,9 @@ func _ready() -> void:
 		cap.mesh = cm
 		cap.position.y = 0.95
 		add_child(cap)
+	if yielded and _anim and _anim.has_animation("yield_idle"):
+		_play("yield_idle")
+		return
 	_play("guard" if dungeon or in_cave else (("gun_idle" if weapon != "" else "idle") if town else "guard"))
 
 
@@ -210,9 +231,16 @@ func up() -> Vector3:
 
 
 func hurt(dmg: float, _from: Vector3) -> void:
-	if dead:
+	if dead or yielded:
 		return
 	hp -= dmg
+	if role == "minotaur" and hp <= max_hp * MINOTAUR_YIELD:   # (beaten to his knees: he yields)
+		hp = max_hp * MINOTAUR_YIELD
+		yielded = true
+		_play("yield" if _anim and _anim.has_animation("yield") else "ko", true)
+		if cosmos and cosmos.has_method("minotaur_yields"):
+			cosmos.minotaur_yields(self)
+		return
 	_play("hit", true)
 	_t = 0.0
 	if hp <= 0.0:
@@ -1085,6 +1113,19 @@ func set_carry(on: bool) -> void:
 		_box = null
 
 
+## A blow's damage (before dmg_k): a skeleton's sword 10, a guardian's labrys 14, a demon's claws 16 - a lord's twice
+## that - the Minotaur's axe 30.
+func _blow() -> float:
+	match role:
+		"minotaur":
+			return 30.0
+		"guardian":
+			return 14.0
+		"demon":
+			return 16.0 * (2.0 if scale_k > 1.5 else 1.0)
+	return 10.0 * (2.0 if scale_k > 1.5 else 1.0)
+
+
 ## A dungeon's dead: they come for you when you're near (in its rooms), the
 ## skeletons with their swords, the demons hurling fire from afar and clawing
 ## up close.
@@ -1102,6 +1143,11 @@ func _dungeon_fight(delta: float) -> void:
 			d = to.length()
 	# (rooms away, behind its walls: not drawn, not animated - nor moving, it waits)
 	var far := d > 36.0 * scale_k
+	if yielded:   # (the Minotaur on his knees: he watches you, no more)
+		if d < 30.0 and d > 0.1:
+			facing = to.normalized()
+		far = false
+		d = INF
 	if visible == far:
 		visible = not far
 		if _anim:
@@ -1111,27 +1157,31 @@ func _dungeon_fight(delta: float) -> void:
 	var move := Vector3.ZERO
 	var speed := 1.0
 	var demon := role == "demon"
+	var big := scale_k > 1.5 or role == "minotaur"
 	_fire -= delta
-	var busy := _anim != null and _clip in ["jab", "cross", "hook", "hit"] and _anim.is_playing()
-	if d < (30.0 if scale_k > 1.5 else 22.0):
+	var busy := _anim != null and _clip in ["jab", "cross", "hook", "hit", "yield"] and _anim.is_playing()
+	if yielded:   # (down on his knee, breathing hard - once he's knelt)
+		if not busy and _anim and _anim.has_animation("yield_idle"):
+			_play("yield_idle")
+	elif d < (30.0 if big else 22.0):
 		facing = to.normalized() if d > 0.1 else facing
-		var hit_at := 1.7 * scale_k
+		var hit_at := 1.7 * scale_k * (1.5 if role == "minotaur" else 1.0)
 		if d > hit_at:
 			move = facing
-			speed = 3.9 if demon else 3.3
+			speed = 3.9 if demon else (4.4 if role == "minotaur" else (3.6 if role == "guardian" else 3.3))
 			if demon and d > 5.0 and _fire <= 0.0:
 				_fire = _rng.randf_range(2.2, 3.2)
 				var muzzle := global_position + up() * 1.6 * scale_k + (dungeon.global_basis * facing) * 0.6 * scale_k
 				var aim: Vector3 = me.global_position + me.up() * 1.0 - muzzle
-				var b := CosmosBolt.fire(cosmos, muzzle, aim, "enemy", 12.0 * (2.0 if scale_k > 1.5 else 1.0))
+				var b := CosmosBolt.fire(cosmos, muzzle, aim, "enemy", 12.0 * (2.0 if scale_k > 1.5 else 1.0) * dmg_k)
 				b.tint = Color(1.0, 0.45, 0.1)
 				_play("cross", true)
 			elif not busy:
 				_play("run")
 		else:
 			if _fire <= 0.0:
-				_fire = 1.1 if demon else 1.3
-				me.hurt((16.0 if demon else 10.0) * (2.0 if scale_k > 1.5 else 1.0), self)
+				_fire = 1.1 if demon else (1.5 if role == "minotaur" else 1.3)
+				me.hurt(_blow() * dmg_k, self)
 				_play(["jab", "cross", "hook"][_rng.randi() % 3], true)
 			elif not busy:
 				_play("guard")

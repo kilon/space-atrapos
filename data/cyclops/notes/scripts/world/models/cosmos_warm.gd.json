@@ -273,11 +273,11 @@
    "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
   },
   "func _hulls": {
-   "hash": "5c1caa93bfa6",
-   "role": "Warms the stations' and ships' plain materials, the space monster's sway shader in the morphing layout, a sky whale's shader, a gas giant's inside air and its lightning.",
-   "how": "Boxes and a torus with CosmosStation materials (metal, glowing); the monster's warm mesh with its shader via `_morph_put`; a ball made by SkyWhaleLook's mesher (its vertex format) with its material; a sphere with GasSkyLook's material. A strike bolt from GasLightningLook (its ribbon vertex format) with its material.",
-   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than the first time it comes into view.",
-   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+   "hash": "a5c465a2ab03",
+   "role": "Warms the stations' and ships' plain materials, the space monster's sway shader in the morphing layout, a sky whale's shader, a gas giant's inside air, its lightning, and Arachne's three shaders: her mesh (web, body, eyes), the lit cloud behind her and her acid spit.",
+   "how": "Boxes and a torus with CosmosStation materials (metal, glowing); the monster's warm mesh with its shader via `_morph_put`; a ball made by SkyWhaleLook's mesher (its vertex format) with its material; a sphere with GasSkyLook's material. A strike bolt from GasLightningLook (its ribbon vertex format) with its material. A scrap made by ArachneLook's Mesher - an eye and a thread, its vertex format - with her material, shadow and eyes full on; a quad with the glow material, its flash on; and a quad with the acid material, its amount on.",
+   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than the first time it comes into view - Arachne appears in a flash of lightning and her spit comes in the middle of a fight, the worst moments to hitch. Her instance parameters are set full so the eye, glow and acid branches are drawn as they will be.",
+   "change": "Keep it in step with the game's own material and mesh layout for each thing: if the game changes either, change this too, or the first sight hitches again. A new Arachne shader or material goes here beside the others."
   },
   "func _walker": {
    "hash": "c65829dfd29d",
@@ -301,8 +301,8 @@
    "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
   },
   "func _citizen": {
-   "hash": "4d2d011feba4",
-   "role": "Warms townspeople: a recoloured automaton, the Minoan android with each weapon set, the guard, Kilon Alios, skeleton and demon.",
+   "hash": "f7069b441ce2",
+   "role": "Warms townspeople: a recoloured automaton, the Minoan android with each weapon set, the guard, Kilon Alios, the skeleton, the demon and the Minotaur (its labrys gear merged on).",
    "how": "Instances each into `_dest` with `CosmosModels.apply` (recolour, hidden weapon parts) and has its clips smoothed on the main thread (`_on_main`).",
    "why": "Drawing once compiles its shader and pipelines now, at the title, rather than the first time it comes into view. Built on a worker (ON_WORKER) into a holder, so its making costs the title no frame.",
    "change": "Each recolour or hidden-part combination makes its own material; add new combinations people wear."
@@ -381,9 +381,9 @@
    "change": "Set ATRAPOS_WARM_LOG to find which draw makes a slow frame at the title."
   },
   "const PEOPLE": {
-   "role": "The characters the warm-up draws, each with the weapon parts it hides: the player, the pirate, the Minoan android with each one weapon, the guard, Kilon, the skeleton, the demon.",
+   "role": "The characters the warm-up draws, each with the weapon parts it hides: the player, the pirate, the Minoan android with each one weapon, the guard, Kilon, the skeleton, the demon, the Minotaur (its labrys is gear: merged on with it).",
    "change": "Match the hide lists the game dresses people with (CosmosNpc's weapons), or the first one seen in play merges on the main thread.",
-   "hash": "09e54cb07d77"
+   "hash": "d08f481de71e"
   },
   "var _merge_task": {
    "role": "The premerge worker's task id (-1 none), its jobs [id, scene, hide] and the meshes it made.",

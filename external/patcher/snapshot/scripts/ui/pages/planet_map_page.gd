@@ -505,8 +505,10 @@ func gather() -> Dictionary:
 			for i in ds.size():
 				var site: Dictionary = ds[i][0]
 				var d: Vector3 = site["dir"]
-				if fog.explored(d):
-					out["cave:%d" % i] = {"kind": str(site["kind"]), "name": str(site["name"]), "dir": d, "pos": on_globe(sh, d, 0.15), "r": 10.0, "color": CAVE_COL}
+				var seen: bool = c.labyrinth_found(node) if site.get("labyrinth", false) else fog.explored(d)   # (the Labyrinth: once found)
+				if seen:
+					out["cave:%d" % i] = {"kind": str(site["kind"]), "name": str(site["name"]), "dir": d, "pos": on_globe(sh, d, 0.15), "r": 10.0, "color": CAVE_COL,
+						"labyrinth": site.get("labyrinth", false)}
 		if c.has_method("camps_of"):
 			var cs: Array = c.camps_of(node)
 			for i in cs.size():
@@ -621,7 +623,7 @@ func describe(o: Dictionary) -> String:
 		"cave":
 			lines.append("A cave: its mouth a rock arch.")
 		"dungeon":
-			lines.append("A dungeon: a stone gateway down.")
+			lines.append("A great cave in a mountain's side: the Labyrinth - a maze of dead ends, its master at its heart. Its plan unknown." if o.get("labyrinth", false) else "A dungeon: a stone gateway down.")
 		"camp":
 			lines.append("Sea Peoples' raiders camp here.")
 		"port":

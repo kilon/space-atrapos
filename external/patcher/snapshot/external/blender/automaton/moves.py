@@ -11,7 +11,8 @@ through the air), cast_bolt / cast_sky / cast_dome / cast_summon (spells),
 hit, block, ko, climb (up a wall or a cliff, hands and feet in turn - CLIMB_STRIDE a cycle), climb_side (along a wall, to its left - backwards: to its right), slide (down a steep slope on its feet), sit (on a 0.46 m chair), stool (on a 0.80 m bar stool, the
 forearms on the counter), carry / carry_idle (a crate in both hands, the palms on its sides), put_down /
 pick_up (squatting to set the crate on the floor / take it up - 1.4 s each; see PUT_RELEASE, PICK_GRIP), console (at a terminal:
-typing on its panel, touching its screen), swim / swim_idle (at the surface: a head-up crawl, treading water - the
+typing on its panel, touching its screen), yield / yield_idle (the Minotaur's alone: beaten, down on one knee, its head
+bowed - then kneeling, breathing), swim / swim_idle (at the surface: a head-up crawl, treading water - the
 water line SWIM_LINE 1.25 m up the model, at the neck), dive / dive_idle (underwater: a breaststroke, hovering). With it:
 gun_idle, gun_walk, gun_run, raise (to the shoulder), fire. "marks": the frame
 a strike lands ("hit"), a spell lets go ("cast"), the feet leave / touch the ground ("off", "land"), the hands let go of the crate /
@@ -528,6 +529,9 @@ STOOL = dict(seat="stool", pelvis=(0.0, 0.0, STOOL_PELVIS), lean=24, hpitch=-14,
 # (the Minoan android's body: its thighs' painted bosses stand out further - the hands hang wider of them, a little forward, fingers easier)
 MINOAN_HANDS = dict(handL=("c", (0.32, 0.05, -0.62)), handR=("c", (-0.32, 0.05, -0.62)))
 MINOAN_WALK = dict(hx=0.32, hz=-0.61, grip=0.3)
+# (the Minotaur: a great chest and lats - its arms hang wider still, the right fist round its labrys's haft)
+MINOTAUR_HANDS = dict(handL=("c", (0.37, 0.06, -0.6)), handR=("c", (-0.37, 0.06, -0.6)), gripR=1.0)
+MINOTAUR_WALK = dict(hx=0.36, hz=-0.6, grip=0.5)
 
 
 COATED = ("pirate", "kilon")
@@ -810,6 +814,35 @@ def ko(guard=G):
     return K((0, guard), (4, reel, "snap"), (8, fall, "i"), (12, flat, "i"), (14, settle, "o"), (17, flat), (20, flat))
 
 
+def yield_():
+    """Beaten, it yields (the Minotaur): down from its guard onto its right knee, the axe's head let down to the floor
+    before it, the left hand on the left knee, the great head bowed - and it stays there (yield_idle: kneeling, breathing)."""
+    kneel = P(G, pelvis=(0.0, 0.02, -0.5), pyaw=0, twist=0, lean=24, hpitch=34, htilt=0,
+              footL=("w", (0.14, 0.3, 0)), fyawL=4, kneeL=(0.15, 1.0, 0.0),
+              footR=("w", (-0.14, -0.34, 0.1)), fpitchR=75, fyawR=6, kneeR=(-0.1, 1.0, -0.5),
+              handL=("w", (0.16, 0.33, 0.6)), elbowL=(0.6, -0.3, -0.4), gripL=0.4,
+              handR=("w", (-0.3, 0.2, 0.42)), elbowR=(-1.0, -0.3, 0.0), gripR=1.0, wristR=0)
+    sag = P(G, pelvis=(0.0, -0.04, -0.22), pyaw=-8, twist=-4, lean=16, hpitch=20,
+            footL=("w", (0.13, 0.22, 0)), fyawL=0, footR=("w", (-0.14, -0.2, 0.0)), fyawR=20,
+            handL=("c", (0.3, 0.18, -0.36)), handR=("c", (-0.34, 0.12, -0.46)), gripL=0.6)
+    return K((0, G), (8, sag, "io"), (18, kneel, "o"), (22, P(kneel, lean=28, hpitch=40)), (30, kneel, "io"))
+
+
+def yield_idle(n=48):
+    """Kneeling, beaten: breathing heavily, the head down."""
+    base = yield_()[-1]
+    out = []
+    for i in range(n):
+        s = math.sin(TAU * i / n)
+        p = dict(base)
+        pv = p["pelvis"]
+        p["pelvis"] = (pv[0], pv[1], pv[2] + 0.008 * s)
+        p["lean"] = base["lean"] + 2.0 * s
+        p["hpitch"] = base["hpitch"] - 3.0 * s
+        out.append(p)
+    return out
+
+
 # ------------------------------------------------------------------ swimming
 # (the player in water - CosmosWalker: at the surface its origin is SWIM_DEPTH = 1.25 m under the water, so the
 # water line is 1.25 m up the model: "swim" (a head-up crawl) and "swim_idle" (treading water) keep the head and
@@ -1083,9 +1116,10 @@ def gun_clips(skin):
 
 def clips(skin="automaton"):
     c = {
-        "idle": dict(poses=breathe(P(STAND, **MINOAN_HANDS) if skin in MINOAN_BODY else STAND, 24), loop=True),
+        "idle": dict(poses=breathe(P(STAND, **MINOAN_HANDS) if skin in MINOAN_BODY else P(STAND, **MINOTAUR_HANDS) if skin == "minotaur"
+                                   else STAND, 24), loop=True),
         "guard": dict(poses=bounce(GUARD, 16), loop=True),
-        "walk": dict(poses=walk(30, **(MINOAN_WALK if skin in MINOAN_BODY else {})), loop=True),
+        "walk": dict(poses=walk(30, **(MINOAN_WALK if skin in MINOAN_BODY else MINOTAUR_WALK if skin == "minotaur" else {})), loop=True),
         "run": dict(poses=run(24), loop=True),
         "jab": dict(poses=jab(), marks={"hit": 3}),
         "cross": dict(poses=cross(), marks={"hit": 5}),
@@ -1137,6 +1171,8 @@ def clips(skin="automaton"):
         del c["idle"], c["run"]         # (a pirate without its rifle up is in its fighting stance, and walks)
     else:                               # (the towns' people: they stand, walk, run - and guards fight)
         c.update({"side": dict(poses=side(), marks={"hit": 7})})
+    if skin == "minotaur":              # (the labyrinth's boss: beaten, it kneels and yields)
+        c.update({"yield": dict(poses=yield_()), "yield_idle": dict(poses=yield_idle(), loop=True)})
     c.update(gun_clips(skin))
     if skin in STOW:
         stow(c, skin)

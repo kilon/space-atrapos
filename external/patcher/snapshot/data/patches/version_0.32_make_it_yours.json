@@ -2856,99 +2856,110 @@
   {
    "patch": "0048",
    "title": "Patch 0048 - Gear of its own, one convert button and the title's progress",
-   "text": "The new automaton now shows in the game - an old saved variant of the model had been hiding it. Its rifle and holster are assets of their own, worn on its bones at run time and still drawn as one, so either can be replaced without touching the automaton.",
+   "text": "The new automaton shows in the game at last, its rifle and holster assets of their own worn at run time. Morpheas converts to ECurve objects only on its one button, and calls them that everywhere. The slowest scenes run faster - every 3D scene at 143 frames a second or more - and the title screen shows what it is loading, the version's patches of 24 and the work still to do.",
    "diagram": [
-    {
-     "t": "box",
-     "rect": [
-      200,
-      40,
-      600,
-      80
-     ],
-     "label": "PATCH 0048\nGear of its own, one convert button and the title's progress",
-     "size": 18,
-     "stroke": "gold"
-    },
-    {
-     "t": "badge",
-     "at": [
-      210,
-      200
-     ],
-     "text": "The new automaton, in the game at ",
-     "color": "cyan",
-     "size": 15,
-     "delay": 0.3
-    },
-    {
-     "t": "badge",
-     "at": [
-      500,
-      200
-     ],
-     "text": "Gear: the rifle and holster are as",
-     "color": "green",
-     "size": 15,
-     "delay": 0.44999999999999996
-    },
-    {
-     "t": "badge",
-     "at": [
-      790,
-      200
-     ],
-     "text": "Tooltips over Talos in a game",
-     "color": "purple",
-     "size": 15,
-     "delay": 0.6
-    },
-    {
-     "t": "badge",
-     "at": [
-      210,
-      290
-     ],
-     "text": "Convert to ECurve objects: one but",
-     "color": "gold",
-     "size": 15,
-     "delay": 0.75
-    },
-    {
-     "t": "badge",
-     "at": [
-      500,
-      290
-     ],
-     "text": "Faster where it was slowest",
-     "color": "red",
-     "size": 15,
-     "delay": 0.8999999999999999
-    },
-    {
-     "t": "badge",
-     "at": [
-      790,
-      290
-     ],
-     "text": "The title screen's corners",
-     "color": "blue",
-     "size": 15,
-     "delay": 1.05
-    },
     {
      "t": "text",
      "at": [
       500,
-      400
+      40
      ],
-     "text": "... and 1 more steps",
-     "size": 15,
-     "color": "dim",
-     "align": "center"
+     "text": "PATCH 0048 - THE LAST OF 0.32",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      80,
+      448,
+      70
+     ],
+     "stroke": "gold",
+     "label": "the new automaton, at last",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      512,
+      80,
+      448,
+      70
+     ],
+     "stroke": "cyan",
+     "label": "gear: rifle and holster apart",
+     "size": 18,
+     "delay": 0.2
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      168,
+      448,
+      70
+     ],
+     "stroke": "purple",
+     "label": "tooltips over Talos",
+     "size": 18,
+     "delay": 0.30000000000000004
+    },
+    {
+     "t": "box",
+     "rect": [
+      512,
+      168,
+      448,
+      70
+     ],
+     "stroke": "green",
+     "label": "one Convert to ECurve objects",
+     "size": 18,
+     "delay": 0.4
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      256,
+      448,
+      70
+     ],
+     "stroke": "gold",
+     "label": "143+ FPS in every 3D scene",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      512,
+      256,
+      448,
+      70
+     ],
+     "stroke": "cyan",
+     "label": "the title: work, version, to do",
+     "size": 18,
+     "delay": 0.6000000000000001
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      380
+     ],
+     "text": "version 0.32: 24 of 24 patches",
+     "color": "gold",
+     "size": 18,
+     "delay": 0.9
     }
    ]
   }
- ],
- "open": true
+ ]
 }

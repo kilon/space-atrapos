@@ -50,11 +50,11 @@
    "change": "Pass `with_caves` false when caves will be made on a worker."
   },
   "func setup": {
-   "hash": "f70afc8b2fbc",
-   "role": "Turns a planet record into its ground: look, size, sea, feature strengths, and the tuned noises; on rocky worlds also the abysses and the seeds for caves and dungeons.",
-   "how": "Reads the PlanetGen look (tinted for the owning empire), remembers the world type, derives relief and sea from the type, seeds and configures each noise, then for rocky worlds places abysses and sets `cave_seed` and `dungeon_seed`. With `with_caves` it makes the water and the caves right here; otherwise CosmosPlanet does that later on a worker.",
+   "hash": "d24744bf52dd",
+   "role": "Turns a planet record into its ground: look, size, sea, feature strengths, and the tuned noises; on rocky worlds also the abysses, the seeds for caves and dungeons, and whether the Labyrinth is here.",
+   "how": "Reads the PlanetGen look (tinted for the owning empire), remembers the world type, derives relief and sea from the type, seeds and configures each noise, then for rocky worlds places abysses, sets `cave_seed` and `dungeon_seed` and `labyrinth_here` (the record's \"labyrinth\" - Amnissos's in Planets.PLANETS). With `with_caves` it makes the water and the caves right here; otherwise CosmosPlanet does that later on a worker.",
    "why": "Everything about the ground comes from the seed, so it's identical on every visit without saving. Making caves is slow, so the game defers it off the main thread.",
-   "change": "Noise settings change every planet; the domain-warp octaves are kept low because the defaults made spiky ground. Caves need water made first. The seed formulas must stay as they are or old saves' cave and dungeon places move."
+   "change": "Noise settings change every planet; the domain-warp octaves are kept low because the defaults made spiky ground. Caves need water made first. The seed formulas must stay as they are or old saves' cave and dungeon places move. A Labyrinth on another world: set \"labyrinth\": true in its record."
   },
   "func _make_abysses": {
    "hash": "6b1873746502",
@@ -69,11 +69,11 @@
    "change": "Derived from the planet seed in `setup`; changing the formula moves every cave."
   },
   "func make_caves": {
-   "hash": "2ba16e7703ca",
-   "role": "Finds the cave sites (into hillsides, and into each abyss wall) and the dungeons, then grows the cave systems for them, without touching shared state.",
-   "how": "Seeded tries for hillside spots of the right slope, apart from each other, then `_cave` for each; dungeons via `_make_dungeons`; one cave per abyss. Finally `PlanetCaves.grow` builds the passages, chambers and caverns into `_cav_new`; mouths go to the pending carves.",
-   "why": "It runs on a worker; `merge_caves` applies the result on the main thread. Sites are found exactly the old way so saved games still have their caves in the same places.",
-   "change": "Keep it reading only noises and the pending lists, or it won't be thread-safe. Changing the order of random draws moves every cave mouth."
+   "hash": "36b4c0f4e3a6",
+   "role": "Finds the cave sites (into hillsides, and into each abyss wall), the dungeons and the Labyrinth, then grows the cave systems for them, without touching shared state.",
+   "how": "Seeded tries for hillside spots of the right slope, apart from each other, then `_cave` for each; dungeons via `_make_dungeons`, then `_make_labyrinth` if `labyrinth_here`; one cave per abyss. Finally `PlanetCaves.grow` builds the passages, chambers and caverns into `_cav_new`; mouths go to the pending carves.",
+   "why": "It runs on a worker; `merge_caves` applies the result on the main thread. Sites are found exactly the old way so saved games still have their caves in the same places; the Labyrinth uses an rng of its own so it moves nothing else.",
+   "change": "Keep it reading only noises and the pending lists, or it won't be thread-safe. Changing the order of random draws on `rng` moves every cave mouth."
   },
   "func _make_dungeons": {
    "hash": "7932d46d7119",
@@ -83,16 +83,16 @@
    "change": "Changing the seed rules moves dungeons in existing worlds."
   },
   "func _sink": {
-   "hash": "8b0e8449828f",
-   "role": "Lays a dungeon out under its gateway, deep enough to be roofed by rock everywhere, and carves the passage down.",
-   "how": "Up to three passes lower the floor until the ground over the whole layout has `DUNGEON_ROCK` above the rooms; a 30-degree stair of carves joins gateway and door; the rooms are kept as boxes.",
-   "why": "Rooms are cut as straight boxes by `carve`; without enough rock the surface would open into them.",
-   "change": "Fails (returns {}) under the sea. Room layout comes from CosmosDungeon.layout and boxes_of."
+   "hash": "e8b99224c411",
+   "role": "Lays a dungeon out under its gateway, deep enough to be roofed by rock everywhere, and carves the passage down; with `maze`, the Labyrinth - level into a mountain's foot behind a great cave mouth.",
+   "how": "Up to three passes lower the floor until the ground over the whole layout (its width from the plan: the maze's is wider) has `DUNGEON_ROCK` above the rooms. A dungeon: a 30-degree stair of 2 m carves from the gateway, the last 6 m level, to the door. The Labyrinth: its floor only 1.5 m under the mouth, 24 m further in, and one row of carves from outside the slope's face to the doorway, `LABYRINTH_MOUTH` wide and narrowing to 3 m over the last 40%. The rooms are kept as boxes (`boxes_of` with the same `maze`); the record carries `maze`.",
+   "why": "Rooms are cut as straight boxes by `carve`; without enough rock the surface would open into them. The Labyrinth should be walked straight into from a cave you see from afar, not a stair down.",
+   "change": "Fails (returns {}) under the sea or with too little rock. Room layout comes from CosmosDungeon.layout / maze_layout and boxes_of. Bigger `LABYRINTH_MOUTH` needs thicker rock over it - `_make_labyrinth` picks steep slopes for that."
   },
   "var dungeon_seed": {
-   "hash": "b151bc3b84a8",
-   "role": "The seed for this planet's dungeon sites.",
-   "change": "Kept as the old sites' seed so dungeons stay where they were."
+   "hash": "cee7554b52ed",
+   "role": "The seed for this planet's dungeon sites, and whether this world hides the Labyrinth.",
+   "change": "`dungeon_seed` is kept as the old sites' seed so dungeons stay where they were. `labyrinth_here` is set from the record in `setup`."
   },
   "func merge_caves": {
    "hash": "904906c0df4b",
@@ -366,6 +366,18 @@
    "how": "Maps the direction's x, y, z from -1..1 to a cell index, clamped, and returns that cell.",
    "why": "One lookup instead of a dot product per town and harbour, for every height sample.",
    "change": "Worker-safe (reads only). Callers must handle null."
+  },
+  "const LABYRINTH_MOUTH": {
+   "role": "The radius of the Labyrinth's cave mouth (9 m); the passage in narrows from it to the maze's 3 m doorway.",
+   "change": "The gate in cw_caves (`_labyrinth_gate`, 10 m wide, 8 m in) must fit inside it. Bigger needs more rock over it, or `_sink` opens the hillside.",
+   "hash": "35a96d588f6f"
+  },
+  "func _make_labyrinth": {
+   "role": "Places the Labyrinth: finds a mountainside on this world steep and high enough to hold the whole maze, and sinks it there.",
+   "how": "Its own rng (from `dungeon_seed`) gives the maze's seed and 700 trial spots on dry land, clear of other sites; for each, six directions round it, scoring the least rise of the ground over the maze's footprint uphill. Sorted steepest first, the first of the best twelve that `_sink` accepts (maze) joins the pending dungeons.",
+   "why": "A maze 88 m across must lie under rock everywhere, so it goes into the heart of a mountain from its foot; the separate rng leaves the other caves and dungeons where they were.",
+   "change": "If no spot takes it, the world has no Labyrinth (no error) - raise the tries or relax `_sink`. Its seed comes from the rng's first draw: keep that first, or the maze changes in every save.",
+   "hash": "4a78d1475dd5"
   }
  }
 }
