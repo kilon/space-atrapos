@@ -619,11 +619,11 @@
    "change": "Change the turning in `spin_angle` or `basis_at`, not here."
   },
   "func basis_at": {
-   "hash": "e51b2b0b70b7",
-   "role": "The basis turned by an angle round the tilted axis.",
-   "how": "The tilt basis times a turn round local up.",
-   "why": "Seen from the north the world turns anticlockwise, so the sun rises in the east as players expect.",
-   "change": "Flipping the angle's sign would make the sun rise in the west; tests/test_spin.gd would catch it."
+   "hash": "f54ec6051089",
+   "role": "Its basis turned a radians round its tilted axis.",
+   "how": "The tilt times turn_y(a).",
+   "why": "turn_y keeps the turn in double precision (no centimetre jitter on the ground).",
+   "change": "Keep the axis convention: turning anticlockwise seen from its north."
   },
   "func dir_local": {
    "hash": "b983eac52665",
@@ -751,11 +751,18 @@
    "hash": "603df39c04bd"
   },
   "func _portal": {
-   "role": "Tells the terrain shader where the Labyrinth's great cavern is, so the ground opens into its mouth.",
-   "how": "Picks a mode by your distance to the cavern's middle - 1 near (the shader discards the ground inside the dome), 2 far (it draws it dark) - and only when the mode changes sends the dome's middle, up, floor (0.45 m up) and half-sizes, shrunk 3.2 m so the hole stays inside the rock's warped walls.",
-   "why": "The cliff is part of the height field, so the cavern's mouth is solid ground until the shader cuts it; far away the cave's walls aren't drawn, so a dark face reads as the opening instead of a hole into the sky.",
-   "change": "The shader's side is the `portal_` uniforms in terrain.gdshader. Reset `portal_mode` (meta) to force a resend - `_caves_in` does when the cavern arrives.",
-   "hash": "4bfc01fc79e6"
+   "role": "Tells the terrain shader where the Labyrinth's mouth cuts the ground's face.",
+   "how": "Near (mode 1) the dome is cut out, far (mode 2) drawn dark; sets its middle, up, floor, radii (VoxelsLook.LAB_IN inside its walls) and its clip's plane (lab_cave \"cut\" - PlanetShape.lab_clip).",
+   "why": "The cave's air, the cut and the voxels' share (VoxelsLook.lab_cut) are the one plane: where they disagreed, holes showed at the mouth's lip.",
+   "change": "Change the cut in PlanetShape.lab_clip and VoxelsLook - all three read them.",
+   "hash": "a7336dc5c35a"
+  },
+  "func turn_y": {
+   "role": "A turn round local +Y, as Basis(Vector3.UP, a).",
+   "how": "Its cosine and sine worked out in doubles and laid into the columns.",
+   "why": "Basis(axis, angle) takes the angle as a 32-bit float; a world's turn grows to tens of radians, ~4e-6 rad between floats - a centimetre on its ground, against what rides it carried in doubles.",
+   "change": "Use it for any large, growing angle.",
+   "hash": "1d6efa5493f5"
   }
  }
 }

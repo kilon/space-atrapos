@@ -32,6 +32,7 @@ uniform int cut_n = 0;
 uniform vec4 portal_c = vec4(0.0);       // xyz its dome's middle (planet-local), w the mode (0 none)
 uniform vec4 portal_u = vec4(0.0, 1.0, 0.0, 0.0);   // xyz its up, w its floor (m over its middle: below 0)
 uniform vec2 portal_r = vec2(1.0);       // its half-width, its half-height (m)
+uniform vec4 portal_w = vec4(0.0);       // its dome's clip (PlanetShape.lab_clip): cut only where dot(v_local, xyz) > w - its ramp in, not the meadow before it; xyz 0: everywhere
 varying float v_cut;
 varying float v_vox;
 varying float v_wet;                     // (a lake's, a river's: its bed and banks - the patches' UV.y < 0, CosmosPlanet)
@@ -213,7 +214,8 @@ void fragment() {
 		vec3 pl = v_local - portal_c.xyz;
 		float pv = dot(pl, portal_u.xyz);
 		float ph2 = max(dot(pl, pl) - pv * pv, 0.0);
-		if (pv > portal_u.w && ph2 / (portal_r.x * portal_r.x) + pv * pv / (portal_r.y * portal_r.y) < 1.0) {
+		if (pv > portal_u.w && ph2 / (portal_r.x * portal_r.x) + pv * pv / (portal_r.y * portal_r.y) < 1.0
+				&& (dot(portal_w.xyz, portal_w.xyz) < 0.5 || dot(v_local, portal_w.xyz) > portal_w.w)) {
 			if (portal_c.w < 1.5) {
 				discard;
 			}

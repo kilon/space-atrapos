@@ -196,9 +196,27 @@ static func mesh_chunk(shape: PlanetShape, o: Vector3, pk: PackedFloat64Array, v
 	return mesh_all(shape, o, pk, vox, blocky)[0]
 
 
-const CAVE_GEN := 2             # the caves' meshing: changed, the cells made by an older one are made again (live code - CosmosVoxels)
+const CAVE_GEN := 4             # the caves' meshing: changed, the cells made by an older one are made again (live code - CosmosVoxels)
 const NO_CAVES: PackedInt32Array = [0, 0]   # (PlanetShape.carve's `cand`: none of the caves' shapes)
 const PRE := 4                  # (the caves' air looked up first every this many samples - mesh_all)
+const LAB_IN := 3.2             # m: the cut that far inside its dome's walls (their warp, their roughness: no hole where the rock is)
+const LAB_OVER := 0.75          # m: the voxels' share of the ground starts this much before the cut (no gap along its edge)
+
+
+## Is `p` (planet-local) where the terrain shader cuts the ground's face out of the Labyrinth's mouth (CosmosPlanet._portal:
+## inside its dome, over its floor, past its clip's plane - PlanetShape.lab_clip, "cut" - less `early`)? Its voxels draw
+## everything there.
+static func lab_cut(lab: Dictionary, p: Vector3, early := 0.0) -> bool:
+	var cut: Vector4 = lab.get("cut", Vector4.ZERO)
+	if cut == Vector4.ZERO or p.dot(Vector3(cut.x, cut.y, cut.z)) <= cut.w - early:
+		return false
+	var e: Vector3 = p - lab["c"]
+	var v: float = e.dot(lab["up"])
+	if v <= float(lab["floor"]) + 0.45:
+		return false
+	var rh: float = float(lab["rh"]) - LAB_IN
+	var rv: float = float(lab["rv"]) - LAB_IN
+	return (e.length_squared() - v * v) / (rh * rh) + v * v / (rv * rv) < 1.0
 
 
 ## (Worker) The chunk at corner `o`, `size` m a side, its voxels `vox` m: [the dug ground's arrays (the planet's
@@ -245,6 +263,10 @@ static func mesh_all(shape: PlanetShape, o: Vector3, pk: PackedFloat64Array, vox
 	var lu: Vector3 = lab["up"] if lab_in else Vector3.UP
 	var lrh: float = float(lab["rh"]) + 4.0 if lab_in else 1.0
 	var lrv: float = float(lab["rv"]) + 4.0 if lab_in else 1.0
+	# (where the terrain shader cuts the ground's face out of its mouth - lab_cut, CosmosPlanet._portal's - every face is
+	# drawn here, the ground's own too, as its rock: nothing there is left to the ground, no sliver of air under the
+	# meadow's edge seen through)
+	var lcut := lab_in and lab.has("cut")
 	var plain := pk.is_empty()   # (no carve, no dungeon near: the caves' air alone)
 	for i in shape._dg_c.size():
 		if cc.distance_to(shape._dg_c[i]) < shape._dg_reach[i] + size:
@@ -403,6 +425,8 @@ static func mesh_all(shape: PlanetShape, o: Vector3, pk: PackedFloat64Array, vox
 						continue
 					var what := kind[s0] if d0 >= 0.0 else kind[s1]   # (what made the air on its open side)
 					var rock := what == 2
+					if not rock and lcut and lab_cut(lab, o + (verts[q0] + verts[q1] + verts[q2] + verts[q3]) * 0.25, LAB_OVER):
+						rock = true   # (the ground's face where the shader's cut it: the mouth's rock - a quad astride the cut's edge too)
 					if (only == 1 and rock) or (only == 2 and not rock):
 						continue
 					if not rock:

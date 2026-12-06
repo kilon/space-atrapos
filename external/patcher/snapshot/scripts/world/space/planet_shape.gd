@@ -604,13 +604,25 @@ const BLUFF_BACK := 340.0     # m: blended back into the mountain past this (the
 const LAB_IN := 30.0          # m: the cavern's middle in from the cliff's foot
 const LAB_RH := 58.0          # m: its dome's half-width
 const LAB_MID := 6.0          # m: its middle over its floor
+const LAB_LIP_X := 3.0        # m along its way: its dome's air reaches its floor from here in (before it, none - the meadow whole)
+const LAB_LIP_T := 2.0        # m further out for each metre up: the floor ramps up to the meadow at its mouth, no step under its edge
+
+
+## The plane its dome's air is clipped by at its mouth (and the terrain shader's cut of the ground's face, and the
+## voxels' share of it - VoxelsLook.lab_cut - the same plane): Vector4(normal, offset) - air only where p.dot(normal) >
+## offset (p planet-local, not warped: all three agree to the millimetre). Its floor's air from LAB_LIP_X along `way` from
+## the foot `d`, and LAB_LIP_T m further out for each metre up: a ramp up to the meadow, not a step with air under its edge.
+static func lab_clip(d: Vector3, way: Vector3, hf: float, R: float) -> Vector4:
+	var n := (way + d * LAB_LIP_T).normalized()
+	var k := (LAB_LIP_X + LAB_LIP_T * (R + hf)) / sqrt(1.0 + LAB_LIP_T * LAB_LIP_T)
+	return Vector4(n.x, n.y, n.z, k)
 const LAB_COVER := 14.0       # m of rock over its crown
 const LAB_LOW := 0.7          # its dome's height, of what the mountain would hold
-const LAB_GEN := 2            # the Labyrinth's making: a world made by an older one grows it again, live (LabyrinthRegrow)
+const LAB_GEN := 4            # the Labyrinth's making: a world made by an older one grows it again, live (LabyrinthRegrow)
 const LABYRINTH_MOUTH := 9.0  # m: (the old site's - _sink's maze way: a cave mouth's radius)
 var bluff := PackedFloat64Array()       # [foot dir (3), way (3), side (3), foot's height, top, cos reach, phase] - or empty
 var _bluff_new := PackedFloat64Array()  # (made on the caves' worker; in with merge_caves)
-var lab_cave := {}                      # its cavern: {c (its middle), up, rh, rv, floor (m over its middle)} - CosmosPlanet's portal
+var lab_cave := {}                      # its cavern: {c (its middle), up, rh, rv, floor (m over its middle), way (in)} - CosmosPlanet's portal
 var _lab_cave_new := {}
 
 
@@ -738,7 +750,8 @@ func _labyrinth_at(DG: GDScript, d: Vector3, hf: float, way: Vector3, seed: int)
 		"door_at": door_w, "gate_at": at.call(x_door - 9.0, 0.0, fl)})   # (its gate: in the way on, before its doorway)
 	_bluff_new = B
 	var ctr: Vector3 = at.call(xc, 0.0, hf + LAB_MID)
-	_lab_cave_new = {"c": ctr, "up": ctr.normalized(), "rh": LAB_RH, "rv": rv, "floor": -LAB_MID}
+	_lab_cave_new = {"c": ctr, "up": ctr.normalized(), "rh": LAB_RH, "rv": rv, "floor": -LAB_MID, "way": way,
+		"cut": lab_clip(d, way, hf, radius)}
 	return {"mouth": at.call(0.0, 0.0, hf + 0.3), "way": way, "under": false, "seed": seed ^ 0x5a5a, "dry": -INF,
 		"chambers": [], "labyrinth": true, "hall": {"d": d, "way": way, "side": side, "hf": hf, "xc": xc, "rh": LAB_RH,
 		"rv": rv, "mid": LAB_MID, "x_door": x_door, "door_floor": fl, "face": BLUFF_X + BLUFF_FACE, "top": top}}
@@ -1163,11 +1176,19 @@ func set_bare(owner: String, dirs: PackedVector3Array, coss: PackedFloat32Array)
 		for i in dirs.size():
 			lo = minf(lo, cos(acos(clampf(c.dot(dirs[i]), -1.0, 1.0)) + acos(clampf(coss[i], -1.0, 1.0))))
 		_bare[owner] = [c, lo, dirs, coss]
-	_bare_list = _bare.values()   # (a new list: the workers reading the old one keep it)
+	# (a new list: the workers reading the old one keep it - and the last few kept alive here: a worker taking hold of
+	# the old one just as it's swapped out would take hold of a freed list - the roads set dozens as a world comes in)
+	var old: Array = get_meta("bare_old", [])
+	old.append(_bare_list)
+	if old.size() > 16:
+		old.pop_front()
+	set_meta("bare_old", old)
+	_bare_list = _bare.values()
 
 
 func bare(d: Vector3) -> bool:
-	for b in _bare_list:
+	var l: Array = _bare_list   # (once: set_bare swaps it on the main thread)
+	for b in l:
 		if d.dot(b[0]) < b[1]:
 			continue
 		var dirs: PackedVector3Array = b[2]

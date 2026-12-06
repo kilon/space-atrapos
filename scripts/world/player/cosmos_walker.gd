@@ -649,6 +649,12 @@ func _process(delta: float) -> void:
 			vert = minf(vert + float(j[1]) * delta, maxf(climb, vert))
 		elif free_fly:
 			vert = move_toward(vert, 0.0, float(j[1]) * 3.0 * delta)   # (hovering: neither up nor down - braking hard)
+		if has_meta("jet_top") and free_fly and not jump and not descend and mv.length() > 0.01 and cosmos and cosmos.cam:
+			# (the debug hover: W / S along where the camera looks - up and down too - A / D to the side)
+			var want3: Vector3 = (-cosmos.cam.global_basis.z * mv.y + right * mv.x) * top
+			var wv := want3.dot(u)
+			vert = move_toward(vert, wv, acc * delta)
+			flat = flat.move_toward(want3 - u * wv, acc * delta)
 	if diving:   # (under water: no weight - up and down by hand, a slow drift up between)
 		if mv.length() > 0.01:
 			flat = flat.move_toward((heading * mv.y + right * mv.x) * lerpf(DIVE_SLOW, DIVE_SPEED * 1.25, swim_k) * _stroke_k + current, 4.0 * delta)   # (the stroke building, as at the surface)
@@ -921,7 +927,8 @@ func _play(kind: String, rate := 1.0) -> void:
 	if kind.begins_with("climb"):
 		_anim.speed_scale = clampf(rate, -1.6, 1.6)   # (stopped on the wall: still, holding on)
 		return
-	_anim.speed_scale = clampf(rate, 0.5, 1.6) if kind.ends_with("walk") or kind.ends_with("run") or kind == "carry" or kind == "swim" or kind == "dive" else 1.0
+	_anim.speed_scale = clampf(rate, 0.5, 1.6) if kind.ends_with("walk") or kind.ends_with("run") or kind == "carry" or kind == "swim" or kind == "dive" \
+		else (Stage3D.IDLE_RATE if clip.ends_with("idle") else 1.0)   # (standing: the idle's breathing at a quarter speed - the user's call)
 
 
 ## The jet thrusters' level: their upgrade (the automaton's Leg Servos), as much as they work.
@@ -930,6 +937,8 @@ func _read_jet() -> void:
 	var data = CosmosGame.data if Engine.get_main_loop() and CosmosGame.data else null
 	if data:
 		lv = roundi(Upgrades.mod(data.upgrades, "automaton", "jet_pack"))
+	if has_meta("jet_top"):   # (a session's own - a look round from above: the top level, the save untouched)
+		lv = JET.size() - 1
 	jet_level = clampi(lv, 0, JET.size() - 1)
 	if jet_level < JET.size() - 1:
 		jet_fuel = minf(jet_fuel, float(JET[jet_level][0]))

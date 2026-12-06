@@ -248,18 +248,18 @@
    "change": "Set through `set_bare`."
   },
   "func set_bare": {
-   "hash": "4f1bdac182fd",
+   "hash": "dd43da198ffd",
    "role": "Records (or clears) the ground an owner has built over.",
-   "how": "Stores the directions and a bounding cap, then rebuilds the list.",
-   "why": "A new list each time lets workers keep reading the old one safely.",
-   "change": "Rebuilding patches is up to the caller."
+   "how": "Stores the directions and a bounding cap, then swaps in a new list - the old one kept alive in a meta (the last 16).",
+   "why": "Workers read the list while the roads set dozens of entries as a world comes in: a worker taking hold of the old list just as it was swapped out took hold of a freed one (a crash).",
+   "change": "Rebuilding patches is up to the caller; keep the old lists alive however the list is replaced."
   },
   "func bare": {
-   "hash": "1ad37c9d23ac",
-   "role": "Whether a direction is on built-over ground.",
-   "how": "A cap test per owner, then per spot.",
-   "why": "Keeps plants and rocks out of foundations.",
-   "change": "Workers use FloraLods' copy with a snapshot list."
+   "hash": "1b8e3e0e24cd",
+   "role": "Whether ground at direction d is built over (no plants or boulders there).",
+   "how": "Takes the list once, skips entries whose cap misses d, then tests each disc.",
+   "why": "Workers call it: the list read once into a local, set_bare swapping it on the main thread.",
+   "change": "Add new shapes of bare ground as more entries in set_bare, not here."
   },
   "func cleared": {
    "hash": "ac00fab2c52c",
@@ -375,9 +375,9 @@
    "hash": "4c52039f0b24"
   },
   "const BLUFF_X": {
-   "role": "The Labyrinth's site in metres: the cliff raised on its mountain's front (where its foot starts, its face's height, its width either side - wide enough to stand over the maze - how it fades sideways, and how far back before it blends into the mountain - past the maze's far end) and the great cavern behind it (how far in, its dome's half-width, its middle over the floor, the rock over its crown, and `LAB_LOW` - its dome's height as a share of what the mountain would hold). `LAB_GEN` is the Labyrinth's making's generation: a running world whose Labyrinth was made by an older one grows it again live (labyrinth_regrow.gd). `LABYRINTH_MOUTH` is the old site's cave mouth radius.",
-   "change": "A wider `BLUFF_W` or `LAB_RH` needs a bigger mountain: `_labyrinth_at` reaches `top` from the peak behind and clamps it to 70-140 m. `LAB_COVER` is the rock kept over the cavern's crown - less and the dome shows through the mountain. Raise `LAB_GEN` with any change that alters the Labyrinth's site, so worlds already made grow it again; labyrinth_regrow.gd tells an old one by its cavern's height (`LAB_LOW`).",
-   "hash": "9fe5f719f70d"
+   "role": "The Labyrinth's site in metres: the cliff raised on its mountain's front (where its foot starts, its face's height, its width either side - wide enough to stand over the maze - how it fades sideways, and how far back before it blends into the mountain) and the great cavern behind it (how far in, its dome's half-width, its middle over the floor), and its mouth's clip: LAB_LIP_X - the floor's air from this far in - and LAB_LIP_T - the ramp up to the meadow, metres out for each metre up (lab_clip).",
+   "change": "A wider `BLUFF_W` or `LAB_RH` needs a bigger mountain. LAB_LIP_X / LAB_LIP_T shape the mouth's ramp: keep the ramp walkable (LAB_LIP_T of 1.5 or more) and raise LAB_GEN so worlds already made grow it again.",
+   "hash": "0b61cfffd12c"
   },
   "var bluff": {
    "role": "The Labyrinth's cliff and cavern as read by everyone: `bluff` packs the cliff's frame (foot direction, way in, side, foot height, top, reach, wobble phase) for `_bluff_of`, `lab_cave` the cavern's middle, up, half-sizes and floor for CosmosPlanet's portal; the `_new` copies are what the caves' worker made.",
@@ -400,10 +400,22 @@
   },
   "func _labyrinth_at": {
    "role": "Builds the Labyrinth's site at a mountain's foot: the cliff, the cavern behind it and the maze beyond, or {} if it doesn't fit.",
-   "how": "Takes the peak behind (cliff-free heights) for the cliff's `top` (70-140 m over the foot) and refuses if a town lies under it. Packs the cliff into `B`, sizes the cavern's dome's half-height as `LAB_LOW` of what fits under the top, places the maze's doorway past the cavern and lowers its floor in up to three passes until there's `DUNGEON_ROCK` over it (the cliff counted). It appends the maze to `_dg_new` (with `door_at` and `gate_at`), sets `_bluff_new` and `_lab_cave_new`, and returns the cavern as a cave record (`labyrinth`, `hall` - its measures for PlanetCaves.grow_cavern).",
-   "why": "A cliff with a cave mouth reads from afar and leads you in on the level; the maze is still cut as boxes, so it needs rock over it like any dungeon. A dome lower than the mountain could hold keeps its roof well under the rock, its glow-worms' threads within reach of the floor.",
-   "change": "The cavern's shape is grown by PlanetCaves from `hall`; the gate stands 9 m before the doorway. The returned cave's seed (`seed ^ 0x5a5a`) is its own - change it and the cavern's walls change. labyrinth_regrow.gd recomputes `rv` from `hall` to tell an old site: keep its formula in step with this one.",
-   "hash": "aed6c0287717"
+   "how": "Takes the peak behind for the cliff's `top` (70-140 m over the foot), refuses if a town lies under it, packs the cliff into `B`, sizes the dome as `LAB_LOW` of what fits, places the maze's doorway past the cavern and lowers its floor until there's `DUNGEON_ROCK` over it. It appends the maze to `_dg_new`, sets `_bluff_new` and `_lab_cave_new` (its way in and its mouth's clip plane - lab_clip), and returns the cavern as a cave record (`hall` - its measures for PlanetCaves.grow_cavern).",
+   "why": "A cliff with a cave mouth reads from afar and leads you in on the level; the maze needs rock over it like any dungeon. The clip in lab_cave lets the shader and the voxels cut the mouth exactly where the air is.",
+   "change": "The cavern's shape is grown by PlanetCaves from `hall`. labyrinth_regrow.gd recomputes `rv` from `hall` to tell an old site: keep its formula in step.",
+   "hash": "be5babac29ff"
+  },
+  "func lab_clip": {
+   "role": "The plane the Labyrinth's dome's air is clipped by at its mouth - the same plane the terrain shader cuts the ground by and the voxels draw everything past.",
+   "how": "A normal of its way plus LAB_LIP_T of the foot's up, and its offset so the floor's air starts LAB_LIP_X in: air only where p.dot(normal) > offset - a ramp, rising LAB_LIP_T m out for each metre up.",
+   "why": "A vertical clip left a step under the meadow's edge, and its rough fringe a film of air too thin to mesh: holes seen through to the sea. A ramp, tested on the real position by all three (air, shader, voxels), meets the meadow with nothing under it.",
+   "change": "Change the ramp by its constants; anything that tests the mouth's cut must use this plane (lab_cave \"cut\").",
+   "hash": "4f1c1e76e6a8"
+  },
+  "const LAB_COVER": {
+   "role": "The rock over the cavern's crown, its dome's height as a share of what the mountain holds, the Labyrinth's making's generation (LAB_GEN: 4 since its mouth's ramp - a running world grows it again, labyrinth_regrow.gd), the old site's mouth radius, and the cliff's and cavern's records (bluff, lab_cave - with its clip \"cut\").",
+   "change": "Raise LAB_GEN with any change to the Labyrinth's site. `LAB_COVER` less and the dome shows through the mountain.",
+   "hash": "5413b328a90b"
   }
  }
 }

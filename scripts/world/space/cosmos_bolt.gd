@@ -164,6 +164,10 @@ func step(a: Vector3, b: Vector3) -> bool:
 			if side == "player" and space and cosmos.law:
 				cosmos.law.player_hit(t)
 			var calm: bool = side == "station" and not t.get("hostile")
+			if has_meta("fleet"):
+				t.set_meta("fleet_hit", get_meta("fleet"))   # (a megaship's escort's: its kill, not yours)
+			elif side == "player":
+				t.set_meta("player_hit", true)
 			t.hurt(damage, a)
 			if calm and is_instance_valid(t):
 				t.hostile = false   # (a station's fire turns no one on you)

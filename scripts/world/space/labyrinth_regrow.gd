@@ -11,6 +11,7 @@ static func poll(pl: Node) -> void:
 	var sh: PlanetShape = pl.shape
 	if not pl.caves_ready or not sh.labyrinth_here or sh.lab_cave.is_empty():
 		return
+	_cut_in_step(pl)
 	if not pl.has_meta("lab_gen"):
 		pl.set_meta("lab_gen", PlanetShape.LAB_GEN if not _stale(sh) else 0)
 	if int(pl.get_meta("lab_gen")) == PlanetShape.LAB_GEN:
@@ -30,6 +31,20 @@ static func poll(pl: Node) -> void:
 	if got.is_empty():
 		return
 	_put_in(pl, got)
+
+
+## The terrain shader's cut of its mouth as the voxels draw it (VoxelsLook.lab_cut: its clip's plane, LAB_IN) - kept in
+## step here: CosmosPlanet._portal sets it as you come near, and a running world's may be an older one's.
+static func _cut_in_step(pl: Node) -> void:
+	var mat: ShaderMaterial = pl.material
+	var pc: Variant = mat.get_shader_parameter("portal_c") if mat != null else null   # (null: never set - its mouth not cut yet)
+	if not (pc is Vector4) or (pc as Vector4).w <= 0.0:
+		return
+	var lc: Dictionary = pl.shape.lab_cave
+	var want: Vector4 = lc.get("cut", Vector4.ZERO)
+	if mat.get_shader_parameter("portal_w") != want:
+		mat.set_shader_parameter("portal_w", want)
+		mat.set_shader_parameter("portal_r", Vector2(float(lc["rh"]) - VoxelsLook.LAB_IN, float(lc["rv"]) - VoxelsLook.LAB_IN))
 
 
 ## Whether `sh`'s Labyrinth was made the old way (its cavern's height not what LAB_LOW makes it now, no great stalactites).
@@ -109,6 +124,7 @@ static func _put_in(pl: Node, got: Dictionary) -> void:
 		sh.dungeons = ds
 	pl._reshape_near((got["lab_cave"] as Dictionary)["c"], PlanetShape.BLUFF_BACK + 200.0)
 	pl.set_meta("portal_mode", -1)
+	_cut_in_step(pl)   # (the cut only past its dome's clip - set here too: a world made before CosmosPlanet._portal knew it)
 	pl._cuts_at = Vector3(INF, INF, INF)
 	if vx != null:
 		vx._at = Vector3(INF, INF, INF)

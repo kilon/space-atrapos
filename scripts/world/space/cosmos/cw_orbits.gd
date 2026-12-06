@@ -133,7 +133,7 @@ func _orbit_tick(_delta: float) -> void:
 			var a1 := pl.spin_angle(t)
 			turned[i] = [pl.dir_world(Vector3.UP), a1 - pl.spin_now, pl.position, pl.atmo_radius]   # (its turn this step: round its axis, about where its centre was)
 			pl.spin_now = a1
-			pl.transform = Transform3D(pl.basis_at(a1), pl.position + d)
+			pl.transform = Transform3D(pl.tilt_basis * _turn_y(a1), pl.position + d)   # (CosmosPlanet.basis_at - its turn in doubles: no jitter)
 			pl.spin_sun()
 		else:
 			n.position += d
@@ -218,6 +218,14 @@ func _spin_carry(n: Node3D, turn: Array, d: Vector3) -> void:
 
 
 ## `v` turned `ang` round unit axis `ax` - worked out in doubles, its length kept.
+## Basis(Vector3.UP, a) with its cosine and sine in doubles (as CosmosPlanet.turn_y: that one takes its angle as a
+## 32-bit float - a world's turn of tens of radians a centimetre off on its ground each step, against _turned's doubles).
+static func _turn_y(a: float) -> Basis:
+	var c := cos(a)
+	var s := sin(a)
+	return Basis(Vector3(c, 0.0, -s), Vector3.UP, Vector3(s, 0.0, c))
+
+
 static func _turned(v: Vector3, ax: Vector3, ang: float) -> Vector3:
 	var x: float = v.x
 	var y: float = v.y

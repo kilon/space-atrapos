@@ -308,6 +308,50 @@ func _open(all_panels := true) -> Control:
 	return m
 
 
+## The assets' reference pictures (data/asset_refs.json): each entry an adapter, each group a look or a knob of it,
+## each file there; picked by the look and the knobs; Tools > References shows them, a click over the viewport.
+func test_reference_pictures() -> void:
+	var R: GDScript = load("res://scripts/editor/morpheas/morpheas_refs.gd")
+	var all: Dictionary = R.read_all()
+	var ads := MorpheasAdapters.all()
+	check(all.size() > 10, "references for many assets (%d)" % all.size())
+	for id: String in all:
+		if id.begins_with("_"):
+			continue
+		var a := MorpheasAdapters.find(ads, id)
+		check(not a.is_empty(), "%s is a Morpheas entry" % id)
+		if a.is_empty():
+			continue
+		var knobs := MorpheasAdapters.defaults(a)
+		for g: String in all[id]:
+			var ok := g == "" or g in (a["empires"] as Array) or (g.contains("=") and knobs.has(g.get_slice("=", 0)))
+			check(ok, "%s: group '%s' is a look or a knob of it" % [id, g])
+			for f in all[id][g]:
+				var p: String = R.abs_path(str(f))
+				check(FileAccess.file_exists(p) or DirAccess.dir_exists_absolute(p), "%s: %s is there" % [id, f])
+	var mega: Array = R.pictures("megaship", "minoa", {})
+	check(mega.size() == 1 and str(mega[0][0]).ends_with("minoa_megaship_1.png"), "the Minoan megaship's sheet (%s)" % str(mega))
+	check(R.pictures("megaship", "sparta", {}).is_empty(), "none for a look without one")
+	var st: Array = R.pictures("station", "athens", {})
+	check(st.size() == 2 and str(st[0][0]).ends_with("athenian_spacestations_1.png"), "a station: its empire's sheet first, then the shared one (%s)" % str(st))
+	check(R.pictures("monster", "", {"kind": "cetus"}).size() == 2 and R.pictures("monster", "", {"kind": "hydra"}).size() == 3, "a knob's pictures, a folder's all")
+	# The screen: the tab, its thumbnails, a picture over the viewport.
+	var m := _open(false)
+	check(await _wait(func(): return m.find_child("References", true, false) != null, 300), "Tools > References made")
+	m.select("megaship", {}, "minoa")
+	var r: Control = m.find_child("References", true, false)
+	var grid: Control = r.get("_grid") if r else null
+	check(await _wait(func(): return grid != null and grid.get_child_count() == 1 and (grid.get_child(0) as Button).has_meta("pic"), 600), "its thumbnail read")
+	if grid and grid.get_child_count() == 1:
+		(grid.get_child(0) as Button).pressed.emit()
+		var ov: Control = m.view.find_child("ReferenceOverlay", true, false)
+		check(ov != null and ov.visible, "the picture over the viewport")
+		check(await _wait(func(): return ov and (ov.find_child("Pic", true, false) as TextureRect).texture != null and (ov.find_child("Pic", true, false) as TextureRect).texture.get_width() > 1000, 600), "the whole picture read")
+		r.close_overlay()
+		check(not ov.visible, "closed")
+	m.free()
+
+
 ## Morpheas opens with the code and the debugger's dock closed (their switches open them).
 func test_code_and_debugger_closed_at_first() -> void:
 	var m := _open(false)
@@ -1435,7 +1479,8 @@ func test_tools_tabs_materials_and_tab_key() -> void:
 	var m := _open(false)
 	await tree.process_frame
 	var tabs := m.find_child("ToolTabs", true, false) as TabContainer
-	check(tabs.get_tab_count() == 5 and tabs.get_child(3) is MorpheasMaterialTab and tabs.get_child(4) is MorpheasPropsTab and tabs.get_node_or_null("Modifiers") != null \
+	var refs := tabs.get_node_or_null("References")   # (the reference pictures: added after the panels - _add_refs_tab)
+	check(tabs.get_tab_count() == (6 if refs != null else 5) and (refs == null or refs.get_index() == 5) and tabs.get_child(3) is MorpheasMaterialTab and tabs.get_child(4) is MorpheasPropsTab and tabs.get_node_or_null("Modifiers") != null \
 		and tabs.get_node("Modifiers").find_child("Steps", true, false) != null, "Modelling, Inspector, Modifiers (the recipe steps in it) and Materials")
 	for i in 5:
 		check(tabs.get_tab_title(i) == "" and tabs.get_tab_icon(i) != null and tabs.get_tab_tooltip(i) != "", "tab %d: an icon, its name in its tooltip" % i)

@@ -1296,6 +1296,7 @@ func _play(clip: String, restart := false) -> void:
 		if restart:
 			_anim.seek(0.0, true)
 		_clip = clip
+		_anim.speed_scale = Stage3D.IDLE_RATE if clip.ends_with("idle") else 1.0   # (standing: the idle at a quarter speed - the user's call)
 
 
 # --- A landing field's pilot (CosmosLandingField) ---------------------------------------

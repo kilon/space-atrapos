@@ -326,13 +326,23 @@ func _pad_fly(delta: float) -> bool:
 	var u := xf.basis.y
 	var rest := xf.origin + u * rest_height()
 	match _pad_phase:
-		1:   # (to a point over the pad)
+		1:   # (to a point over the pad - a megaship's bay: to its opening's mouth first)
 			var above := rest + u * (250.0 + reach * 2.0)
+			if pad.has("gate"):
+				above = st.to_global(pad["gate"])
 			var to := above - global_position
 			_gear_step(0.0, 0.0, delta)
 			if to.length() < 25.0:
-				_pad_phase = 2
+				_pad_phase = 5 if pad.has("gate") else 2
 			_turn_and_fly(to.normalized(), clampf(to.length() * 0.4, 20.0, speed_max * 1.5), delta)
+			return true
+		5:   # (a megaship's bay: in through its opening, to over the pad)
+			var over: Vector3 = st.to_global(pad["inside"])
+			var to := over - global_position
+			_gear_step(0.0, 0.0, delta)
+			if to.length() < 12.0:
+				_pad_phase = 2
+			_turn_and_fly(to.normalized(), clampf(to.length() * 0.3, 8.0, 70.0), delta)
 			return true
 		2:   # (level with the pad, down onto it)
 			_lean(0.0, delta)
@@ -387,13 +397,25 @@ func _pad_fly(delta: float) -> bool:
 					Galaxy.depart_live(rec_id)
 					Galaxy.traders.get(rec_id, {}).erase("pad")
 			return true
-		4:   # (straight up, then on to its next stop)
+		4:   # (straight up, then on to its next stop - out of a megaship's bay: up to its way in, then out through it)
 			_pad_t += delta
-			velocity = u * minf(5.0 + _pad_t * 8.0, 60.0)
-			global_position += velocity * delta
+			var gone := _pad_t > 8.0
+			if pad.has("gate"):
+				gone = false
+				if (global_position - rest).dot(u) < float(pad["clear"]):
+					velocity = u * minf(4.0 + _pad_t * 6.0, 30.0)
+					global_position += velocity * delta
+				else:
+					var to: Vector3 = st.to_global(pad["gate"]) - global_position
+					gone = to.length() < 60.0 or _pad_t > 120.0
+					if not gone:
+						_turn_and_fly(to.normalized(), clampf(to.length() * 0.4, 20.0, speed_max), delta)
+			else:
+				velocity = u * minf(5.0 + _pad_t * 8.0, 60.0)
+				global_position += velocity * delta
 			_gear_step(0.0 if _pad_t > 2.0 else 1.0, 0.0, delta)
 			_engines_glow(0.6)
-			if _pad_t > 8.0:
+			if gone:
 				_leave_pad()
 				if rec_id == "" and cosmos.riding() == self:
 					dest = cosmos.ride_next(self, st)   # (you're still aboard: somewhere it can set you down)

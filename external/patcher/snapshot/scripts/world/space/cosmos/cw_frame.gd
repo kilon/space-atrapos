@@ -81,7 +81,7 @@ func _process(delta: float) -> void:
 		light.visible = not below   # (in a dungeon: no sun - nor its shadow maps; the torches light it)
 		_surface_shown(not below)
 		star.visible = not below
-	var shells_on := not hall   # (in your ship too: the sky through its ramp and canopy - the air stops at its hull, the depth buffer's)
+	var shells_on := not hall or (walker != null and walker.deck != null and is_instance_valid(walker.deck) and walker.deck.has_meta("city"))   # (in your ship too: the sky through its ramp and canopy - the air stops at its hull, the depth buffer's; a megaship's city: the sky through its windows)
 	if shells_on != _shells_on:
 		_shells_on = shells_on   # (docked: no atmosphere or clouds drawn through the hangar)
 		for p: CosmosPlanet in planets:
@@ -185,6 +185,8 @@ func _update_lod(visit: bool) -> void:
 ## and halls): lit by the port's own lights whether you're docked yet or not -
 ## coming down the lift, aboard a trader in it, walking it.
 func in_port() -> bool:
+	if walker and walker.deck != null and is_instance_valid(walker.deck) and walker.deck.has_meta("city"):
+		return true   # (a megaship's city decks: indoors, their own lights)
 	if hangar == null or not is_instance_valid(hangar) or cam == null:
 		return false
 	if not _dock.is_empty() and int(_dock["phase"]) in [2, 5] and dock_station == hangar.station:

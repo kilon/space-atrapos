@@ -365,11 +365,11 @@
    "change": "Runs every 0.4 s per guard. A new hostile kind needs to be in one of those lists and not `friendly`."
   },
   "func _play": {
-   "hash": "84341851c104",
+   "hash": "07490d0ba373",
    "role": "Plays a clip with a short cross-fade, if the model has it.",
-   "how": "Skips missing clips; switches only on change (or `restart`), blending 0.3 s.",
+   "how": "Skips missing clips; switches only on change (or `restart`), blending 0.3 s, and sets the clip's speed then: an idle (idle, gun_idle, carry_idle) at Stage3D.IDLE_RATE, the rest 1.",
    "why": "Different models have different clips; skipping missing ones means one behaviour serves them all.",
-   "change": "Missing clips fail silently - check the name if a pose doesn't show."
+   "change": "Missing clips fail silently - check the name if a pose doesn't show. Code that sets `_anim.speed_scale` itself (the Minotaur's leap) does it after `_play`; the idles' pace is Stage3D.IDLE_RATE, shared with the walker."
   },
   "var off_ship": {
    "hash": "e9de685a2ca9",

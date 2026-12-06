@@ -354,6 +354,8 @@ func _caves_process(delta: float) -> void:
 			if not cells[k]["dirty"]:
 				cells[k]["dirty"] = true
 				_cq.append(k)
+	var vcam := get_viewport().get_camera_3d()
+	var near_cam: Vector3 = planet.to_local(vcam.global_position) if vcam else _at
 	for k in cells.keys():
 		var c: Dictionary = cells[k]
 		if int(c["task"]) == -1 or not WorkerThreadPool.is_task_completed(c["task"]):
@@ -396,6 +398,9 @@ func _caves_process(delta: float) -> void:
 			(c["nodes"] as Array).append(mmi)
 		var sol: PackedFloat32Array = got["drips"]["solids"]
 		cv.set_drips(k, sol)
+		if not c["dirty"] and c.get("rough", false) and ((Vector3(k) + Vector3.ONE * 0.5) * CELL).distance_to(near_cam) < CAVE_ROUGH_NEAR:
+			c["dirty"] = true   # (its first build rough, but you're near it already - arrived there, not walked in: sharpened now,
+								# not only once you've moved 25 m - _caves_update)
 		if c["dirty"]:
 			_cq.append(k)
 	_sun_t -= delta

@@ -18,8 +18,11 @@ const PER_FRAME := 1
 ## the game waits for these: loads_done), then the rest (asked for once those are in, not
 ## sharing the threads with them: in a browser, each model takes seconds).
 const PRELOAD := ["res://scenes/world/cosmos.tscn", "res://scripts/sim/player_data.gd", "res://scripts/sim/missions.gd", "res://scenes/ui/hud.tscn"]
+## The megaships' scripts (loaded by path - no class names; ~40 ms each to compile): loaded on a thread at the title
+## (with LATER), and the game makes its megaship once they're in (mega_fleet.gd) - never compiled in a frame of play.
+const MEGA := ["res://scripts/sim/megaships.gd", "res://scripts/world/space/mega_fleet.gd", "res://scripts/world/space/megaship.gd", "res://scripts/world/space/mega_city.gd"]
 const FIRST_PEOPLE := ["player", "minoan", "guard", "kilon"]
-const LATER := ["res://scenes/ui/ship_menu.tscn", "res://scenes/ui/station_menu.tscn"]
+const LATER := ["res://scenes/ui/ship_menu.tscn", "res://scenes/ui/station_menu.tscn"] + MEGA
 const LATER_PEOPLE := ["pirate", "athenian", "spartan", "mycenaean", "ionian", "cycladic"]
 static var _later_asked := false
 static var done := false
@@ -303,7 +306,7 @@ static func _preloads() -> Array:
 ## (A browser) Scripts and the scenes made of them, loaded on the main thread a thing a
 ## frame under the loading screen (load_direct) - not on a thread: there a script's load
 ## waits on the main thread step by step, and the HUD's (with all it uses) took ~30 s.
-const DIRECT := ["res://scripts/sim/player_data.gd", "res://scripts/sim/missions.gd", "res://scenes/ui/hud.tscn", "res://scenes/ui/ship_menu.tscn", "res://scenes/ui/station_menu.tscn"]
+const DIRECT := ["res://scripts/sim/player_data.gd", "res://scripts/sim/missions.gd", "res://scenes/ui/hud.tscn", "res://scenes/ui/ship_menu.tscn", "res://scenes/ui/station_menu.tscn"] + MEGA
 
 
 ## (A browser) The next of DIRECT loaded now (a frame's work); false once all are in.
@@ -335,6 +338,18 @@ static func _ask(paths: Array) -> void:
 	for path in paths:
 		if ResourceLoader.exists(path) and not _pre.has(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			ResourceLoader.load_threaded_request(path)
+
+
+## True when these are all loaded (in the cache); else they're asked for on a thread (if they weren't) - for what the
+## game makes only once its scripts are in (the megaships: MEGA), never load()ed and compiled in a frame.
+static func in_or_ask(paths: Array) -> bool:
+	var all := true
+	for path: String in paths:
+		if not ResourceLoader.has_cached(path):
+			all = false
+	if not all:
+		_ask(paths.filter(func(p): return not ResourceLoader.has_cached(p)))
+	return all
 
 
 ## The loads under way taken as they finish, the later ones asked for once the first are

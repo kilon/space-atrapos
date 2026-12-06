@@ -93,6 +93,8 @@ func ship_destroyed(s: CosmosNpcShip) -> void:
 		Galaxy.traders.erase(s.rec_id)
 	if s.kind == "invader":
 		pass
+	elif s.kind == "pirate" and s.has_meta("fleet_hit") and not s.has_meta("player_hit"):
+		hud.flash("The %s's escorts destroyed a raider" % str(s.get_meta("fleet_hit")), 3.0)   # (theirs: no bounty of yours)
 	elif s.kind == "pirate":
 		var b := 400 + _life_rng.randi_range(0, 400)
 		bounty += b

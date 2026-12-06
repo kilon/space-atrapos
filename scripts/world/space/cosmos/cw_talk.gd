@@ -405,6 +405,8 @@ func monster_died(m: CosmosMonster) -> void:
 func _towns_tick() -> void:
 	var f := focus().global_position
 	TownLamps.of(self)   # (their lamps' light by night: made the first time - after a hot reload too)
+	if CosmosWarm.in_or_ask(CosmosWarm.MEGA):   # (the megaship's fleet: made the first time - after a hot reload too - once its scripts are in)
+		load("res://scripts/world/space/mega_fleet.gd").of(self)
 	CosmosLandingField.of(self)   # (their landing pads and the ships on them: made the first time - after a hot reload too)
 	for pl: CosmosPlanet in planets:
 		if pl.towns.is_empty():

@@ -727,6 +727,8 @@ func _process(delta: float) -> void:
 		_heal()   # (hot reloaded over a Morpheas made before recipes: what it lacks made now)
 	if _built and not has_meta("cy_button"):
 		_add_cyclops_button()   # (Cyclops's eye: made here too, for a Morpheas made before it)
+	if _built and not has_meta("refs_tab"):
+		_add_refs_tab()   # (Tools > References: made if missing - a Morpheas made before it too)
 	if _index_task >= 0 and WorkerThreadPool.is_task_completed(_index_task):
 		WorkerThreadPool.wait_for_task_completion(_index_task)
 		_index_task = -1
@@ -1713,6 +1715,22 @@ func _add_cyclops_button() -> void:
 		old.free()
 	CyEye.install(header, "A guided tour of the code open here: what each block is for, how it runs, why it matters and how to\nchange it - with pictures you can click. Try your own code beside it: the viewport shows it, the file stays untouched.",
 		func(on): toggle_cyclops(on))
+
+
+## Tools > References (morpheas_refs.gd, loaded by path): the open asset's reference pictures (data/asset_refs.json),
+## shown over the viewport. Made once, after the panels.
+func _add_refs_tab() -> void:
+	set_meta("refs_tab", true)
+	var tabs := find_child("ToolTabs", true, false) as TabContainer
+	if tabs == null or tabs.get_node_or_null("References") != null:
+		return
+	var r: Control = load("res://scripts/editor/morpheas/morpheas_refs.gd").new()
+	r.setup(self)
+	tabs.add_child(r)
+	var ti := r.get_index()
+	tabs.set_tab_tooltip(ti, EditorIcons.tip("References", "", "The pictures this asset was designed from (its reference sheets): click one to see it over\nthe viewport, beside the model. Add your own - kept with the asset (data/asset_refs.json)."))
+	tabs.set_tab_icon(ti, EditorIcons.get_icon("m_ref_image"))
+	tabs.set_tab_title(ti, "")
 
 
 ## Cyclops (made the first time): a panel over the code editor's lower part (Cyclops.of).

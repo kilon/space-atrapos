@@ -58,16 +58,23 @@
    "hash": "928ea8fe3e0c"
   },
   "func mesh_all": {
-   "role": "Meshes one cube of ground (`size` m a side at corner `o`): returns [dug ground's arrays, cave rock's arrays, is it all deep underground], each [] if there's none.",
-   "how": "Heights on a tangent-plane grid (skipped when the cube is all deep in a cave and nothing is dug); each sample's density is the larger of the carved ground's (PlanetShape.carve, or just the height when no carve or dungeon is near) and the caves' air (PlanetCaves.air, read from a coarse lattice `PRE` samples apart wherever that lattice cell is plainly solid or plainly open, looked up exactly only near walls). It also records what made each sample air: the ground's face, a carve, or a cave - and inside the Labyrinth cavern's dome (the shape's `lab_cave`, an ellipsoid a little bigger than the dome) cave air over the ground's face counts as the cave's, not the face's. Then surface nets: a vertex per crossed cell, a quad per crossed edge this cube owns (one voxel further on the sides in `ext`). A quad goes to the cave rock when a cave opened its air (or a cave's own carve at a mouth), else to the dug ground - kept there only within `RIM` of a carve. `only` filters to all, all but the cave walls, or the cave walls alone. Each output gets its own compacted vertex list; UV carries height and, for cave rock, how open to the sky it is.",
-   "why": "One density field for digs and caves makes them cut into each other cleanly. Inside the Labyrinth's cavern the terrain's own face is cut away (CosmosPlanet's portal in the terrain shader), so the cave's rock must be drawn there even where it lies over the ground's face - the arch's underside included - or the dome would show a hole. The lattice pre-pass skips most of the expensive cave look-ups, since most samples are far from a wall. `ext` lets a coarse cell overlap a fine neighbour so different voxel sizes leave no gap.",
-   "change": "Runs on workers: arrays only. The `kind` codes (0 face, 1 carve, 2 cave) and the UV meanings are read by terrain.gdshader and the cave material - change them together. The dome test's +4 m margin must cover the portal's cut. Quads wind clockwise for Godot's front faces (the `flip` test). A change to what the caves' rock looks like: raise `CAVE_GEN`.",
-   "hash": "0a041ed8587e"
+   "role": "Meshes a chunk of carved ground or a cave cell: surface nets over the ground's heights, the carves and the caves' air.",
+   "how": "Samples the field (the caves' air on a coarse lattice first), places a vertex in each crossed cell, emits quads; each quad goes to the ground's material or the cave rock's by what made the air on its open side - inside the Labyrinth mouth's cut (lab_cut) always the rock's.",
+   "why": "The heightfield draws the untouched ground; the voxels draw only what it can't - except where the terrain shader has cut the ground away, where they must draw everything.",
+   "change": "New kinds of air: classify them in `kind`; new cuts of the ground's face: mirror them in the face test.",
+   "hash": "2b6a8a8a850e"
   },
   "const CAVE_GEN": {
-   "role": "`CAVE_GEN` - the caves' meshing's generation: CosmosVoxels keeps the one its cells were made by, and when this differs (the mesher changed under live code) it makes every cell again. `NO_CAVES` - an empty cave-shape list for PlanetShape.carve (no cave's shape counted). `PRE` - how many samples apart `mesh_all` first looks up the caves' air on a coarse lattice.",
-   "change": "Raise `CAVE_GEN` whenever a change to `mesh_all` alters the caves' rock, so running worlds re-mesh their cells live. A bigger `PRE` looks up the caves' field less often but risks missing thin walls; it relies on the field changing no faster than about one metre per metre (`far` in `mesh_all`).",
-   "hash": "7f6274929aa5"
+   "role": "The cave meshing's generation (4: the Labyrinth's mouth ramp), its lattice, and the Labyrinth mouth's cut: LAB_IN inside its dome's walls, LAB_OVER the voxels' early start before the clip's plane.",
+   "change": "Bump CAVE_GEN whenever the meshing changes: a running game builds its cells again.",
+   "hash": "f52270476ed4"
+  },
+  "func lab_cut": {
+   "role": "Whether a point is where the terrain shader cuts the ground's face out of the Labyrinth's mouth.",
+   "how": "Past its clip's plane (lab_cave \"cut\" - PlanetShape.lab_clip; less `early`), over its floor, inside its dome's ellipse less LAB_IN - the shader's own test.",
+   "why": "The cave cells draw every face there, the ground's own as rock: the heightfield is cut, so anything left out there was a hole.",
+   "change": "Change it with the shader's portal test (terrain.gdshader, CosmosPlanet._portal): they must agree.",
+   "hash": "a768d03eeb12"
   }
  }
 }

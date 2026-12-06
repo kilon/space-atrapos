@@ -136,6 +136,9 @@ func _build() -> void:
 		await _stage()
 		s.finish()
 		await _stage()
+	if CosmosWarm.in_or_ask(CosmosWarm.MEGA):   # (its scripts in - loaded on a thread at the title; else made later, when they are: cw_talk)
+		await load("res://scripts/world/space/mega_fleet.gd").of(self).build_staged()   # (the empire's megaship, if one sails here: where it is now)
+	await _stage()
 	for sg in Galaxy.signals_in(system_id):
 		if str(sg.get("kind", "")) == "monster" and not bool(sg.get("done", false)):
 			var lr := CosmosLair.new()

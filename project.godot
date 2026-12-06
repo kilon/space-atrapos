@@ -56,7 +56,7 @@ timers/tooltip_delay_sec=100000.0
 renderer/rendering_method.mobile="gl_compatibility"
 renderer/rendering_method.web="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
-rendering_device/driver.windows="d3d12"
+rendering_device/driver.windows="vulkan"
 environment/defaults/default_clear_color=Color(0.02, 0.025, 0.05, 1)
 
 [shader_globals]

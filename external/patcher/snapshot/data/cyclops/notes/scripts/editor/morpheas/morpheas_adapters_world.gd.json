@@ -11,9 +11,9 @@
    "change": "Keep `PLANET_TYPES` in step with Planets.TYPES and `SEA_LIFE` with UnderwaterLook's kinds (each name matches by prefix in `_sea_life`)."
   },
   "func list": {
-   "hash": "4e341610ab29",
-   "role": "Morpheas's catalogue of the world's looks: each entry's name, category, source script, description, empires, parameters and build function - interiors (ports, ships' insides, dungeons and caves), planets, their ground, waters, dug ground and caves, sea life, roads, towns' fields, lamps and harbours, sea ships, the building kit, stars, gas giants' air, floating bases, lightning, Arachne, the rings' ice, sky whales, gates, the empires' looks, animals, effects (particles, weather, twisters, solar storms), loot and minerals.",
-   "how": "Returns an array of entry dictionaries; some empire lists are worked out from CosmosTown.LOOKS and EmpireKit.LOOKS. A param is [name, default, min, max] for a slider, [name, default, choices] for a list, [name, bool] for a toggle. Floating bases reuse MorpheasAdapters._station (they are stations). Arachne's entry takes her scuttle frame (0-3), her size, the light behind her and her eyes.",
+   "hash": "72aa9a76415e",
+   "role": "Morpheas's catalogue of the world's looks: each entry's name, category, source script, description, empires, parameters and build function - interiors (ports, ships' insides, dungeons and caves), planets, their ground, waters, dug ground and caves, sea life, roads, towns' fields, lamps and harbours, sea ships, the building kit, stars, gas giants' air, floating bases, megaships, lightning, Arachne, the rings' ice, sky whales, gates, the empires' looks, animals, effects (particles, weather, twisters, solar storms), loot and minerals.",
+   "how": "Returns an array of entry dictionaries; some empire lists are worked out from CosmosTown.LOOKS and EmpireKit.LOOKS. A param is [name, default, min, max] for a slider, [name, default, choices] for a list, [name, bool] for a toggle. Floating bases and megaships reuse MorpheasAdapters._station (they are stations; a megaship's hull is made at once when built in parts). Arachne's entry takes her scuttle frame (0-3), her size, the light behind her and her eyes.",
    "why": "This is all Morpheas needs to show, edit and rebuild a look; the source is the file Proteas opens for it.",
    "change": "Add or edit an entry here; `source` must be the script whose entry point the `build` function calls, and an `id` once used is kept by saved recipes - don't rename it. Arachne's frame choices must stay within ArachneLook.GAIT."
   },

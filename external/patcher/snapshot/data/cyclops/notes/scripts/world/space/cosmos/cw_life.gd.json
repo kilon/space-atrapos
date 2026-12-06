@@ -90,11 +90,11 @@
    "change": "Raise `DOCK_REACH` in cw_base.gd to allow requesting from farther away."
   },
   "func request_dock": {
-   "hash": "9aaaee6d373a",
+   "hash": "c9851c5fde58",
    "role": "Asks a station for a landing pad (pressing again cancels); tests and tours can have the docking computer fly you there.",
-   "how": "Checks law refusals and finds a free pad big enough, lights it, starts building the hangar beneath, and for `auto` sets phase 0 with a path in the station's frame.",
+   "how": "Checks law refusals and finds a free pad big enough, lights it, starts building the hangar beneath, and for `auto` sets phase 0 with a path in the station's frame - through the pad's gate and inside point first when it's in a megaship's bay.",
    "why": "Manual landing is the game's docking; giving the pad first lets the hangar build in the background before you arrive.",
-   "change": "Pad size needed is `HULL_R * 2.6`. The auto path ends 4 m above the gear; the rest is the touchdown in `_pad_watch`."
+   "change": "Pad size needed is `HULL_R * 2.6`. The auto path ends 4 m above the gear; the rest is the touchdown in `_pad_watch`. A bay's pad needs its gate and inside points in the path, or the computer flies you through the hull."
   },
   "func is_docking": {
    "hash": "7eb7852ad9af",
@@ -118,9 +118,9 @@
    "change": "The thresholds are in cw_base.gd. Height window is -1 to GEAR + 6 m above the pad."
   },
   "func _docking": {
-   "hash": "5599dfd07250",
+   "hash": "64e947f2b47f",
    "role": "Every frame: runs the docking state machine - computer approach, settling, the lift down with the shutters closing, then for undocking the shutters opening, the lift up and lift-off.",
-   "how": "A match on `_dock.phase` with eased timers: 0 flies the stored path, 1 waits for landing, 2 lowers the pad and ship by `LIFT_DEPTH` and closes the hatch, 4-5 reverse it, 6 frees the pad once you're clear.",
+   "how": "A match on `_dock.phase` with eased timers: 0 flies the stored path a segment at a time (8 s to the gate, 6 s inside, 5 s down - or one 8 s leg to an open pad), 1 waits for landing, 2 lowers the pad and ship by `LIFT_DEPTH` and closes the hatch, 4-5 reverse it, 6 frees the pad once you're clear.",
    "why": "Paths are kept relative to the station, so the floating origin can shift mid-sequence without a jump.",
    "change": "Times are `LIFT_TIME` and `HATCH_TIME`. Phase 3 doesn't exist; add phases with distinct numbers and always end with `_dock = {}`."
   },

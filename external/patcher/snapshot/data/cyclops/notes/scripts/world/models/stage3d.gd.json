@@ -6,8 +6,8 @@
  },
  "blocks": {
   "const CELL": {
-   "hash": "b5b785cf1516",
-   "role": "The stage's layout from the 2D game: cell size and count, pixels per metre, where a character stands, the camera's angle, the redraw rate - and the shaders: `PBR` for every visible part, `HIDDEN` for ink, the old `TOON`/`FLAT` kept for reference.",
+   "hash": "fccb9467262d",
+   "role": "The stage's layout from the 2D game: cell size and count, pixels per metre, where a character stands, the camera's angle, the redraw rate - and the shaders: `PBR` for every visible part, `HIDDEN` for ink, the old `TOON`/`FLAT` kept for reference. IDLE_RATE: the speed the characters' idle clips play at (0.25 - the walker's and the NPCs' _play).",
    "change": "Only `warm`'s unseen draw uses the cells now. model_view.gd reads `ELEVATION` and model_looks.gd `HIDDEN`, so keep those names."
   },
   "var _it": {

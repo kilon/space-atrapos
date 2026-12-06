@@ -20,6 +20,7 @@ extends Node
 const CELL := Vector2i(512, 640)
 const SLOTS := 4
 const PX_PER_M := 135.0
+const IDLE_RATE := 0.25         # the characters' idle clips (idle, gun_idle, carry_idle) played at this speed - calm, not fidgety
 const ANCHOR := Vector2(256.0, 480.0)       # where a character stands in its cell (px)
 const ELEVATION := 22.0                     # the camera above the horizon (degrees: the sprites' too)
 const HZ := 60.0

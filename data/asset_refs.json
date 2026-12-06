@@ -1,0 +1,83 @@
+{
+	"_about": "Morpheas's References tab: the pictures each asset was designed from. Entry id (MorpheasAdapters) -> {group: [files]}; a group is \"\" (always shown), an empire (minoa, athens, sparta, mycenae, ionia, cyclades, pirates) or \"<knob>=<value>\" (shown while that knob has that value). Files are paths from the project's folder (a folder: all its pictures).",
+	"megaship": {
+		"minoa": ["external/images/minoa_megaship_1.png"]
+	},
+	"ship": {
+		"minoa": ["external/images/minoan_ships_1.png"],
+		"athens": ["external/images/athenian_ships_1.png"],
+		"sparta": ["external/images/spartan_ships_1.png"],
+		"ionia": ["external/images/ioanian_spaceships_1.png"],
+		"cyclades": ["external/images/cycladic_ships_1.png"],
+		"pirates": ["external/images/pirate_ships_1.png"]
+	},
+	"minoan_ship": {
+		"": ["external/images/player_ships_1.png", "external/images/palyer_ship_1.png"]
+	},
+	"station": {
+		"minoa": ["external/images/minoan_spacestations_1.png"],
+		"athens": ["external/images/athenian_spacestations_1.png"],
+		"sparta": ["external/images/spartan_spacestations_1.png"],
+		"mycenae": ["external/images/mycenaean_spacestations_1.png"],
+		"ionia": ["external/images/ionian_spacestations_1.png"],
+		"cyclades": ["external/images/cycladic_spacestations_1.png"],
+		"": ["external/images/stations_1.png"]
+	},
+	"monster": {
+		"kind=cetus": ["external/images/cetus"],
+		"kind=charybdis": ["external/images/charybdis"],
+		"kind=skylla": ["external/images/skylla"],
+		"kind=hydra": ["external/images/hydra"],
+		"kind=cerberus": ["external/images/cerberus"],
+		"kind=chimera": ["external/images/chimera"],
+		"kind=echidna": ["external/images/echidna"],
+		"kind=minotaur": ["external/images/minotaur"]
+	},
+	"character": {
+		"character=player": ["external/images/player_on_foot_idle.png", "external/images/player_on_foot_aim.png"],
+		"character=kilon": ["external/images/kilon_alios_sheet.png"],
+		"character=pirate": ["external/images/npc_pirate_views.png", "external/images/npc_pirate_frame_1.png"],
+		"character=minoan": ["external/images/minoan_npc_android_views.png", "external/images/minoan_npc_android.png", "external/images/minoan_android_rifle.png", "external/images/minoan_android_bow.png", "external/images/minoan_android_axe.png"],
+		"character=guard": ["external/images/minoan_npc_guard_idle.png", "external/images/minoan_npc_guard_aim.png"],
+		"character=minotaur": ["external/images/minotaur"]
+	},
+	"rock": {
+		"": ["external/images/asteroid_refs"]
+	},
+	"planet": {
+		"": ["external/images/planet_refs"]
+	},
+	"tex_planet": {
+		"": ["external/images/planet_refs"]
+	},
+	"star": {
+		"": ["external/images/star_refs"]
+	},
+	"tex_star": {
+		"": ["external/images/star_refs"]
+	},
+	"tex_sky": {
+		"": ["external/images/nebula_refs"]
+	},
+	"gas_sky": {
+		"": ["external/images/gas_giant_cloud_bands.png", "external/images/gas_giant_storms.png"]
+	},
+	"gas_base": {
+		"": ["external/images/gas_giant_platform_tile_set.png", "external/images/gas_giant_platform_tile_set_2.png"]
+	},
+	"gate": {
+		"": ["external/images/stargate_1.png"]
+	},
+	"fauna": {
+		"": ["external/images/forest_creatures.png", "external/images/forest_creatures_2.png", "external/images/forest_creatures_3.png", "external/images/ice_creatures.png", "external/images/volcanic_creatures.png"]
+	},
+	"town": {
+		"minoa": ["external/images/minoan_palace_tile_sheet.png", "external/images/minoan_warehouse_tile_sheet.png", "external/images/minoan_extra_tile_sheet.png"]
+	},
+	"hangar": {
+		"minoa": ["external/images/minoan_furniture_sheet.png", "external/images/minoan_chair_sheet.png"]
+	},
+	"planet_ground": {
+		"": ["external/images/forest_terrain_tile_set.png", "external/images/ice_terrain_tile_set.png", "external/images/volcanic_terrain_tile_set.png"]
+	}
+}

@@ -6,8 +6,8 @@
  },
  "blocks": {
   "const PER_FRAME": {
-   "hash": "eee5947ec278",
-   "role": "What's done and loaded: `PER_FRAME` draws a frame; `PRELOAD` and `FIRST_PEOPLE` - the scene, scripts, HUD and character models a new game needs first (the game waits for them); `LATER` and `LATER_PEOPLE` - menus and other empires' people, loaded after.",
+   "hash": "df0fb27518fa",
+   "role": "What's done and loaded: `PER_FRAME` draws a frame; `PRELOAD` and `FIRST_PEOPLE` - the scene, scripts, HUD and character models a new game needs first (the game waits for them); `LATER` and `LATER_PEOPLE` - menus and other empires' people, loaded after. With them MEGA: the megaships' scripts (loaded by path), loaded on a thread with LATER.",
    "change": "Add a path or a character id to the list matching when it's first needed; models are found as res://art/<id>_3d/<id>.glb. Raising `PER_FRAME` finishes sooner but lengthens title frames."
   },
   "var _later_asked": {
@@ -44,8 +44,8 @@
    "change": "Change the lists in the consts, not here."
   },
   "const DIRECT": {
-   "hash": "7f72b45eda32",
-   "role": "In a browser, the scripts and scenes loaded on the main thread a thing a frame, rather than on a thread.",
+   "hash": "a6fd55060720",
+   "role": "In a browser, the scripts and scenes loaded on the main thread a thing a frame, rather than on a thread. The megaships' scripts (MEGA) too.",
    "change": "Add a script or scene the first game needs on the web here if threaded loading of it is slow there; keep it out of `_first` on the web (done by its filter)."
   },
   "func load_direct": {
@@ -473,6 +473,13 @@
    "why": "Static, so the title can ask whether or not a warm-up node is alive - the loads go on after it's gone (tick_loads).",
    "change": "It polls the loader's status for every path - fine at 10 Hz, not per frame in a hot loop. Keep the paths in step with `_preloads` / `_later`.",
    "hash": "e86dc46fb9c8"
+  },
+  "func in_or_ask": {
+   "role": "Says whether some scripts are loaded, and asks for the missing ones on a thread if not.",
+   "how": "Checks each path with ResourceLoader.has_cached; any not in are passed to `_ask` (a threaded request unless one is under way) and it returns false.",
+   "why": "What the game makes only once its scripts are in (the megaships: MEGA, ~40 ms each to compile) never load()s and compiles them in a frame of play; the caller just tries again later.",
+   "change": "Used by cw_base's build and cw_talk's _towns_tick for MEGA. Paths must exist (ResourceLoader.exists is checked in `_ask`).",
+   "hash": "50759b498ba6"
   }
  }
 }

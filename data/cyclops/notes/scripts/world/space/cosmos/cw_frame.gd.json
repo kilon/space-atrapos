@@ -6,9 +6,9 @@
  },
  "blocks": {
   "func _process": {
-   "hash": "5882d97fea3b",
+   "hash": "ecff4d85df32",
    "role": "The world's heartbeat: each frame it moves the origin, lights the scene for where you are, refines the ground and runs the world's slower ticks.",
-   "how": "Works out where you are (on foot, inside your ship, in a port's hall, under ground, in the Labyrinth, inside a gas giant) and sets the sun's direction, strength, colour and shadows and the ambient light to suit - `AMBIENT_MAZE` in a maze dungeon, `AMBIENT_UNDER` in other ones and caves; dimmed by the weather's cloud cover and storms, tinted and darkened by a gas giant's air (`gas.sun_k`, `sun_tint`, `ambient`); then the LOD, the per-frame checks, and timed ticks: life every 0.5 s, traffic every 1 s. Between the steps `_tt` marks the time for the timed tour.",
+   "how": "Works out where you are (on foot, inside your ship, in a port's hall, under ground, in the Labyrinth, inside a gas giant) and sets the sun's direction, strength, colour and shadows and the ambient light to suit - `AMBIENT_MAZE` in a maze dungeon, `AMBIENT_UNDER` in other ones and caves; dimmed by the weather's cloud cover and storms, tinted and darkened by a gas giant's air (`gas.sun_k`, `sun_tint`, `ambient`); then the LOD, the per-frame checks, and timed ticks: life every 0.5 s, traffic every 1 s. Between the steps `_tt` marks the time for the timed tour. In a megaship's city decks (a walker deck with meta \"city\") the sky's shells stay on, so its windows show the sky and clouds outside.",
    "why": "Everything that changes with your place in the world is decided in one spot, so lighting never disagrees between systems; the timers keep heavy ticks out of most frames; the step marks show which of them costs.",
    "change": "Add new per-frame work at the end, paced by a timer when it can wait, with a `_tt` mark after it. Lighting constants are in cw_base; a new kind of place with its own light blends in here like `in_gas`. Check `fps_test.py 3d` after any addition (on \"optimise\")."
   },
@@ -20,9 +20,9 @@
    "change": "Budgets are the `*_BUDGET_US` consts in CosmosPlanet; the 25-radii reach is the cut-off for \"near\". Raising budgets loads ground faster but lengthens frames."
   },
   "func in_port": {
-   "hash": "38e72143c8d3",
+   "hash": "8c72b103473e",
    "role": "Says whether the camera is in a station port's hall, so it is lit by the hall's lights rather than the sun.",
-   "how": "True during your ship's lift phases, aboard a trader on its lift, when you walk the hall, or when the camera lies inside the hangar's rooms by height and floor plan.",
+   "how": "True during your ship's lift phases, aboard a trader on its lift, when you walk the hall, or when the camera lies inside the hangar's rooms by height and floor plan. Also true on a megaship's city decks (the walker's deck has meta \"city\"): lit by its own lamps.",
    "why": "Without it the hall goes dark or sunlit as the camera moves up a lift shaft - lighting would flicker on the way in.",
    "change": "The heights follow `CosmosHangar.HALL_H`; the 6 m slack is how far outside the rooms still counts. Dock phase numbers must match the docking code."
   },

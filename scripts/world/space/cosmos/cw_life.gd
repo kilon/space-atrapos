@@ -323,6 +323,9 @@ func request_dock(auto := false) -> bool:
 		var inv := st.global_transform.affine_inverse()   # (its path the station's: the floating origin moves under it)
 		_dock = {"phase": 0, "t": 0.0, "from": inv * ship.global_transform,
 			"to": inv * Transform3D(_level(pad_nose(xf), xf.basis.y), xf.origin + xf.basis.y * (CosmosShip.GEAR + 4.0))}
+		if pad.has("gate"):   # (a megaship's bay: by way of its opening's mouth and over the pad - not through its hull)
+			var lv := _level(pad_nose(xf), xf.basis.y)
+			_dock["path"] = [inv * Transform3D(lv, st.to_global(pad["gate"])), inv * Transform3D(lv, st.to_global(pad["inside"]))]
 	hud.flash("%s: pad %d is yours - set down on it" % [label_of(st), int(pad["id"])], 4.0)
 	return true
 
@@ -376,10 +379,20 @@ func _docking(delta: float) -> void:
 	var t: float = _dock["t"]
 	var st := dock_station
 	match int(_dock["phase"]):
-		0:   # (the docking computer: over the pad)
-			var k := smoothstep(0.0, 1.0, minf(t / 5.0, 1.0))
-			ship.global_transform = st.global_transform * (_dock["from"] as Transform3D).interpolate_with(_dock["to"], k)
-			if t >= 5.0:
+		0:   # (the docking computer: over the pad - into a megaship's bay by way of its opening)
+			var pts: Array = [_dock["from"]] + _dock.get("path", []) + [_dock["to"]]
+			var durs: Array = [8.0, 6.0, 5.0] if _dock.has("path") else [5.0]
+			var all := 0.0
+			for d: float in durs:
+				all += d
+			var seg := 0
+			var t0 := 0.0
+			while seg < durs.size() - 1 and t > t0 + float(durs[seg]):
+				t0 += float(durs[seg])
+				seg += 1
+			var k := smoothstep(0.0, 1.0, minf((t - t0) / float(durs[seg]), 1.0))
+			ship.global_transform = st.global_transform * (pts[seg] as Transform3D).interpolate_with(pts[seg + 1], k)
+			if t >= all:
 				ship.state = "fly"
 				ship.velocity = Vector3.ZERO
 				ship.throttle = 0.0

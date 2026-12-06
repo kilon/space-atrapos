@@ -519,10 +519,11 @@ func _portal(cam_local: Vector3) -> void:
 	set_meta("portal_mode", mode)
 	var c: Vector3 = lc["c"]
 	var up: Vector3 = lc["up"]
-	var m := 3.2   # (inside its walls by their warp and roughness: no hole where the rock is)
+	var m := VoxelsLook.LAB_IN   # (inside its walls by their warp and roughness: no hole where the rock is)
 	material.set_shader_parameter("portal_c", Vector4(c.x, c.y, c.z, float(mode)))
 	material.set_shader_parameter("portal_u", Vector4(up.x, up.y, up.z, float(lc["floor"]) + 0.45))
 	material.set_shader_parameter("portal_r", Vector2(float(lc["rh"]) - m, float(lc["rv"]) - m))
+	material.set_shader_parameter("portal_w", lc.get("cut", Vector4.ZERO))   # (cut only past its dome's clip - PlanetShape.lab_clip: the meadow before it whole; the voxels draw all past it, VoxelsLook.lab_cut)
 
 
 ## The finest levels that know of the carves near them (their plants and
@@ -1833,7 +1834,16 @@ func spin_basis(t: float) -> Basis:
 
 ## Its basis turned `a` (radians) round its axis.
 func basis_at(a: float) -> Basis:
-	return tilt_basis * Basis(Vector3.UP, a)   # (seen from its north - its local +Y - turning anticlockwise: the sun rises in the east, sets in the west)
+	return tilt_basis * turn_y(a)   # (seen from its north - its local +Y - turning anticlockwise: the sun rises in the east, sets in the west)
+
+
+## Basis(Vector3.UP, a) - its cosine and sine worked out in double precision: Basis(axis, angle) takes the angle as a
+## 32-bit float, and a world's turn grows with the clock (tens of radians: ~4e-6 rad apart) - its ground a centimetre
+## off each step from what rides it (worked out in doubles: Cosmos._spin_carry), the ground under you jittering.
+static func turn_y(a: float) -> Basis:
+	var c := cos(a)
+	var s := sin(a)
+	return Basis(Vector3(c, 0.0, -s), Vector3.UP, Vector3(s, 0.0, c))
 
 
 ## A direction (or an offset from its centre) in the world's frame, in its own - and back.

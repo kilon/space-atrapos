@@ -34,11 +34,11 @@
    "change": "Reach is a sphere around the body's centre; surface distance uses the radius stored at registration (0 for stations and fields)."
   },
   "func _orbit_tick": {
-   "hash": "6bfbdc42aa77",
-   "role": "Moves the worlds along their orbits and turns them to Galaxy.time, and carries everything riding with them.",
-   "how": "At most `ORBIT_HZ` times a second (or when the day length changes): computes every body's new place, moves and spins worlds, records each body's move and turn, puts each floating base back in its giant's frame (`follow`), re-checks a few riders' bodies (yours every step), then carries each rider - turned with a world or just shifted. Twice a second it re-aims each world's sunlight.",
-   "why": "Without carrying, you'd be swept off a world's ground by its orbit; stepping keeps the cost low while the same-step move hides it.",
-   "change": "Runs every frame from cw_frame.gd. Ship landings in progress (`_land_from` / `_land_to`) must move with their body too - keep that if you add similar in-flight targets."
+   "hash": "a3db26e28d6f",
+   "role": "Moves every world and moon to its place at the galaxy clock, 30 times a second, and carries what rides them.",
+   "how": "Each body placed from Galaxy.time; a world turned to its spin angle (its basis from _turn_y, in doubles); then each rider moved by as much as its body moved - turned with it near its ground (_spin_carry).",
+   "why": "Everything near a body moves in the same step: you stand still on a turning world. The basis in doubles keeps the ground and the riders (carried in doubles) together to a fraction of a millimetre.",
+   "change": "New kinds of riders go through _rides; keep the world turn and the carry in the same precision."
   },
   "func _spin_carry": {
    "hash": "e62645a9567b",
@@ -95,6 +95,13 @@
    "how": "Spirals out from the sub-solar point (golden-angle steps) until a point is above sea level, below the peaks, and level within 1.8 m over 16 m around; else the sub-solar point.",
    "why": "Tests need repeatable, walkable ground.",
    "change": "Works in the world's own frame and answers in the world's: keep the `dir_world` at the end."
+  },
+  "func _turn_y": {
+   "role": "A turn round local +Y with its cosine and sine in doubles.",
+   "how": "Builds the basis columns from cos and sin of the angle.",
+   "why": "Basis(Vector3.UP, a) rounds a to a 32-bit float: a world's growing turn a centimetre off on its ground each step - the ground jittering under you.",
+   "change": "Kept in step with CosmosPlanet.turn_y (this one reaches a running game: the planet script cannot reload).",
+   "hash": "4edc6256631c"
   }
  }
 }

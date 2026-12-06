@@ -39,7 +39,7 @@ func test_system_built_from_the_galaxy() -> void:
 	check(c.build_settled(), "the system builds and its planets' first patches come in")
 	var sys: Dictionary = Galaxy.system("atrapos")
 	check_eq(c.planets.size(), Cosmos.planet_records("atrapos").size(), "every planet and moon of the home system")
-	check_eq(c.stations.size(), sys["stations"].size(), "every station")
+	check_eq(c.stations.filter(func(x): return not x.has_meta("mega")).size(), sys["stations"].size(), "every station")
 	check_eq(c.gates.size(), sys["gates"].size(), "a gate for each jump lane")
 	check(c.star != null and c.star.radius > 1000.0, "the star")
 	var gas := 0
@@ -219,6 +219,8 @@ func test_other_systems_build() -> void:
 					parent = q
 			check(parent != null and p.global_position.distance_to(parent.global_position) > parent.radius + p.radius, "%s orbits outside its planet" % p.name)
 	for s: CosmosStation in c.stations:
+		if s.has_meta("mega"):
+			continue   # (a megaship: low over its worlds by design - test_megaships)
 		for p: CosmosPlanet in c.planets:
 			if s is CosmosGasBase and (s as CosmosGasBase).planet_id == str(p.rec["id"]):
 				continue   # (a gas giant's floating base: in its giant's clouds - test_gas_giants)
@@ -3081,6 +3083,8 @@ func test_worlds_orbit_and_carry_you() -> void:
 		check(absf(d - float(moons[m][1])) < 0.05 * float(moons[m][1]), "a moon keeps round its world (%.0f -> %.0f m)" % [moons[m][1], d])
 	var places := Cosmos.system_places(c.system_id, Galaxy.time)
 	for s in c.stations:
+		if s.has_meta("mega"):
+			continue   # (a megaship sails: no orbit of its own - test_megaships)
 		var key := "station:" + str(s.record.get("id", ""))
 		var floating := s is CosmosGasBase   # (a gas giant's floating base: on the maps at its giant - in the game, in its clouds)
 		var tol := 1.0

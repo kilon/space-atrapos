@@ -38,8 +38,8 @@ var _t := PackedByteArray()
 var _a := PackedVector3Array()      # a tube's start; a blob's middle
 var _b := PackedVector3Array()      # a tube's end less its start; a blob's (half-width, half-height, floor under its middle - below 0)
 var _u := PackedVector3Array()      # its up
-var _p := PackedVector3Array()      # a tube's (half-width at its start, at its end, how tall x); a blob's -
-var _k := PackedFloat32Array()      # a tube's: 1 / its length squared; its floor (x half-width under its line) in _fk
+var _p := PackedVector3Array()      # a tube's (half-width at its start, at its end, how tall x); a blob's: its clip's normal (air only past it, on the real position - ZERO: none) -
+var _k := PackedFloat32Array()      # a tube's: 1 / its length squared; a clipped blob's: how far along that normal its clip is; its floor (x half-width under its line) in _fk
 var _fk := PackedFloat32Array()
 var _mid := PackedVector3Array()    # (round it, all of it - with the noise's reach)
 var _reach := PackedFloat32Array()
@@ -159,6 +159,7 @@ func air(p: Vector3, cand: Variant = null) -> float:
 		return -1000.0
 	var q := warped(p)
 	var best := -1000.0
+	var best_clip := INF   # (the leading shape's clip, if it has one)
 	var floor_led := false
 	var tube_led := false
 	var in_tube := false   # (in a passage - whatever's widest here)
@@ -169,6 +170,7 @@ func air(p: Vector3, cand: Variant = null) -> float:
 			continue
 		var f: float
 		var fl: float
+		var clip := INF
 		var up := _u[k]
 		if _t[k] == 0:
 			var ba := _b[k]
@@ -193,6 +195,9 @@ func air(p: Vector3, cand: Variant = null) -> float:
 			else:
 				var k1 := sqrt(hx2 / (par.x * par.x * par.x * par.x) + v * v / (par.y * par.y * par.y * par.y))
 				f = k0 * (1.0 - k0) / k1
+			if _p[k] != Vector3.ZERO:   # (clipped: no air before the plane - the Labyrinth's dome stops at its cliff; on `p`, not
+				clip = p.dot(_p[k]) - _k[k]   # warped: just where the terrain shader cuts the ground - PlanetShape.lab_clip)
+				f = minf(f, clip)
 			fl = v - par.z
 		var on_floor := fl < f
 		if on_floor:
@@ -203,6 +208,7 @@ func air(p: Vector3, cand: Variant = null) -> float:
 			best = f
 			floor_led = on_floor
 			tube_led = _t[k] == 0
+			best_clip = clip
 	if best < -3.0:
 		return best
 	var rg := _rough.get_noise_3dv(p)
@@ -212,6 +218,7 @@ func air(p: Vector3, cand: Variant = null) -> float:
 		best += rg * ROUGH * (1.0 if tube_led else 1.7)
 		if tube_led:
 			best += _fine.get_noise_3dv(p) * FINE
+	best = minf(best, best_clip)   # (a clip's plane hard, after the walls' roughness: no rough fringe of air past it - a film under the meadow's edge, too thin to mesh, seen through)
 	if in_tube:
 		return best   # (a passage goes on through what stands in a chamber - its scree, a ledge's ramp: never blocked by it)
 	for i in range(2 + na, l.size()):
@@ -678,6 +685,9 @@ class Grower:
 		var pt := func(x: float, s: float, a: float) -> Vector3: return (d * R + way * x + side * s).normalized() * (R + a)
 		var ctr: Vector3 = pt.call(xc, 0.0, hf + mid)
 		pc._blob(ctr, rh, rv, -mid, si)
+		var clip := PlanetShape.lab_clip(d, way, hf, R)   # (its air only from the cliff's foot in, its floor ramping up to the
+		pc._p[pc._p.size() - 1] = Vector3(clip.x, clip.y, clip.z)   # meadow: none out over the meadow in front - the ground
+		pc._k[pc._k.size() - 1] = clip.w   # there whole, you standing on it - and no air under its edge)
 		# The way on: from its back wall, narrowing, to the maze's doorway (its floor down to the maze's if it's lower).
 		var x0 := xc + rh - 12.0
 		var x1: float = float(H["x_door"]) + 0.6

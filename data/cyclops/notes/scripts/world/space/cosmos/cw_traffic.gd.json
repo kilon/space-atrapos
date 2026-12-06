@@ -27,9 +27,9 @@
    "change": "Cheap sphere tests over `bodies()`; a new kind of hittable thing needs to be in `bodies()` with a `radius_of`."
   },
   "func ship_destroyed": {
-   "hash": "17a55a77a4e2",
+   "hash": "04893c608371",
    "role": "Settles an NPC ship's destruction: target, law, the economy's record, and your reward.",
-   "how": "Removes it from the lists; an economy trader's record and crew are lost (People.ship_lost); a pirate pays a bounty voucher and counts towards a system contract, paying it out when done.",
+   "how": "Removes it from the lists; an economy trader's record and crew are lost (People.ship_lost); a pirate pays a bounty voucher and counts towards a system contract, paying it out when done. A pirate a megaship's escorts killed (meta fleet_hit, never hit by you - no player_hit) is news, not a bounty.",
    "why": "Destroying a trader must really remove it from the economy, or it would reappear.",
    "change": "Called by CosmosNpcShip when it dies. Invaders get no message (an empty branch)."
   },

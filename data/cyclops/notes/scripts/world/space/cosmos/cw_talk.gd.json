@@ -174,10 +174,10 @@
    "change": "The bounty is the 4000."
   },
   "func _towns_tick": {
-   "hash": "106c6b1dfcf3",
+   "hash": "16dc71b35ded",
    "role": "Builds the towns of a planet as you near it, frees them as you leave, and peoples the close ones.",
    "how": "Within the planet's radius + 2x `TOWN_NEAR` each town gets a CosmosTown node on the planet; each wants its mesh built (on a worker) within `TOWN_NEAR` and lets it go past 1.4x; built towns get people.",
-   "why": "Parenting to the planet means towns ride its orbit and spin for free. Lamps and landing fields are made here too, so a hot reload restores them.",
+   "why": "Parenting to the planet means towns ride its orbit and spin for free. Lamps and landing fields are made here too, so a hot reload restores them. The megaship fleet (mega_fleet.gd, loaded by path) is made here the same way, once its scripts are loaded (CosmosWarm.in_or_ask - asked for on a thread till then, never compiled in a frame).",
    "change": "Called from cw_frame.gd. Townsfolk whose town is gone are freed at the end."
   },
   "func _town_people": {

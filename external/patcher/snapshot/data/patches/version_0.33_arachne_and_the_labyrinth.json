@@ -3,10 +3,11 @@
  "id": "0.33",
  "title": "Arachne and the Labyrinth",
  "date": "2026-12-06",
- "summary": "Version 0.33, \"Arachne and the Labyrinth\", is where the worlds grow teeth. It opens with Arachne - a giant spider shown by lightning in a gas giant's night, her 3D web full of captured ships, who can catch yours and spit acid that halves your shields - and the Labyrinth on Amnissos, a maze of dead ends in a mountain's cave with the Minotaur at its heart (patch 0049). Then the Labyrinth's mountain and its Minotaur (patch 0050).",
+ "summary": "Version 0.33, \"Arachne and the Labyrinth\", is where the worlds grow teeth. It opens with Arachne - a giant spider shown by lightning in a gas giant's night, her 3D web full of captured ships, who can catch yours and spit acid that halves your shields - and the Labyrinth on Amnissos, a maze of dead ends in a mountain's cave with the Minotaur at its heart (patch 0049). Then the Labyrinth's mountain and its Minotaur (patch 0050). Then megaships, and the Labyrinth's mouth mended (patch 0051).",
  "patches": [
   "0049",
-  "0050"
+  "0050",
+  "0051"
  ],
  "steps": [
   {
@@ -94,7 +95,126 @@
   {
    "patch": "0050",
    "title": "Patch 0050 - The Labyrinth's mountain and its Minotaur",
-   "text": "The Labyrinth is now a place. It opens at the foot of its mountain, through an arch in a sheer cliff, into a great limestone cavern.",
+   "text": "The Labyrinth opens at its mountain's foot through an arch in a cliff, into a great cavern of giant dripstone and glow-worms. Behind it lies a lit maze with treasure rooms, a chart that fills in as you walk and Ariadne's golden rope. The armoured Minotaur rises from his throne to fight.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "PATCH 0050: THE LABYRINTH'S MOUNTAIN",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      180,
+      280,
+      90
+     ],
+     "stroke": "gold",
+     "label": "cliff and cavern",
+     "size": 18,
+     "delay": 0.0
+    },
+    {
+     "t": "arrow",
+     "from": [
+      324,
+      225
+     ],
+     "to": [
+      356,
+      225
+     ],
+     "color": "cyan",
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      360,
+      180,
+      280,
+      90
+     ],
+     "stroke": "purple",
+     "label": "the lit maze",
+     "size": 18,
+     "delay": 0.2
+    },
+    {
+     "t": "arrow",
+     "from": [
+      644,
+      225
+     ],
+     "to": [
+      676,
+      225
+     ],
+     "color": "cyan",
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      680,
+      180,
+      280,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "the Minotaur",
+     "size": 18,
+     "delay": 0.4
+    },
+    {
+     "t": "text",
+     "at": [
+      500,
+      340
+     ],
+     "text": "glow-worms ~520; stalactites to the floor",
+     "size": 18,
+     "color": "cyan",
+     "align": "center",
+     "delay": 0.7
+    },
+    {
+     "t": "text",
+     "at": [
+      500,
+      380
+     ],
+     "text": "throne, labrys blows, the leap and slam",
+     "size": 18,
+     "color": "cyan",
+     "align": "center",
+     "delay": 0.8
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      460
+     ],
+     "text": "all of it reloads live",
+     "color": "gold",
+     "size": 18,
+     "delay": 0.9
+    }
+   ]
+  },
+  {
+   "patch": "0051",
+   "title": "Patch 0051 - Megaships, and the Labyrinth's mouth mended",
+   "text": "Each major empire now sails a megaship around its system: a spindle-shaped flying city 5 km long that is a station in every way, with letterbox bays in its flanks where ships fly in to land on six flight decks. It spends seven minutes over each world in turn, hanging low over a town beneath the clouds so it fills the sky, and dipping into a gas giant's cloud tops.",
    "diagram": [
     {
      "t": "box",
@@ -104,7 +224,7 @@
       600,
       80
      ],
-     "label": "PATCH 0050\nThe Labyrinth's mountain and its Minotaur",
+     "label": "PATCH 0051\nMegaships, and the Labyrinth's mouth mended",
      "size": 18,
      "stroke": "gold"
     },
@@ -114,7 +234,7 @@
       210,
       200
      ],
-     "text": "At the mountain's foot",
+     "text": "A station that sails",
      "color": "cyan",
      "size": 15,
      "delay": 0.3
@@ -125,7 +245,7 @@
       500,
       200
      ],
-     "text": "Giant dripstone and glow-worms",
+     "text": "Filling a town's sky",
      "color": "green",
      "size": 15,
      "delay": 0.44999999999999996
@@ -136,7 +256,7 @@
       790,
       200
      ],
-     "text": "Inside the maze",
+     "text": "Docking through the bays",
      "color": "purple",
      "size": 15,
      "delay": 0.6
@@ -147,7 +267,7 @@
       210,
       290
      ],
-     "text": "The Minotaur on his throne",
+     "text": "Its fleet",
      "color": "gold",
      "size": 15,
      "delay": 0.75
@@ -158,7 +278,7 @@
       500,
       290
      ],
-     "text": "The camera and the rifle",
+     "text": "Its whales",
      "color": "red",
      "size": 15,
      "delay": 0.8999999999999999
@@ -169,7 +289,7 @@
       790,
       290
      ],
-     "text": "Whole roof, hidden markers",
+     "text": "A city inside",
      "color": "blue",
      "size": 15,
      "delay": 1.05
@@ -180,7 +300,7 @@
       500,
       400
      ],
-     "text": "... and 1 more steps",
+     "text": "... and 3 more steps",
      "size": 15,
      "color": "dim",
      "align": "center"

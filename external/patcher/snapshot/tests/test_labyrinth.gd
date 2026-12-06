@@ -115,6 +115,21 @@ func test_the_labyrinth_and_its_master() -> void:
 			arch = 1.5 + k * 2.0
 		else:
 			break
+	for x: float in [-22.0, -14.0, -6.0]:   # (the meadow before it whole: the dome's air stops at the cliff's foot - no floor dug under the grass)
+		var g := (mouth + way * x).normalized()
+		var under := g * (pl.radius + sh.height(g) - 0.5)
+		check(sh.density(under) <= 0.0, "rock under the meadow %.0f m before its mouth" % -x)
+	var cut: Vector4 = sh.lab_cave.get("cut", Vector4.ZERO)
+	check(cut != Vector4.ZERO, "its mouth's clip plane (the air's, the shader's, the voxels' - PlanetShape.lab_clip)")
+	var film := 0
+	for i in 21:   # (no film of air under the meadow's edge before its clip: too thin to mesh - holes seen through)
+		for j in 9:
+			var g := (mouth + way * (-2.0 + i * 0.25) + way.cross(mouth.normalized()) * (-8.0 + j * 2.0)).normalized()
+			for dd: float in [0.1, 0.3, 0.6]:
+				var p := g * (pl.radius + sh.height(g) - dd)
+				if p.dot(Vector3(cut.x, cut.y, cut.z)) < cut.w and sh.cav.air(p) > 0.0:
+					film += 1
+	check_eq(film, 0, "no air under the meadow's edge before its clip")
 	check(arch > cliff * 0.45, "its mouth from the floor more than half way up the cliff (%.0f m of %.0f)" % [arch, cliff])   # (its dome LAB_LOW of what the mountain holds)
 	check(absf(((dg["door_at"] as Vector3).length() - pl.radius) - foot_h) < 3.0, "the maze's floor the cavern's - the foot's level")
 	var caverns := sh.caves.filter(func(cv): return cv.get("labyrinth", false))

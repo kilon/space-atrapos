@@ -165,11 +165,11 @@
    "change": "Pass a source (node or position) for anything that should hit the shield."
   },
   "func _process": {
-   "hash": "2342ccca4a08",
+   "hash": "cd78c0c54016",
    "role": "The walker's whole frame: the model watch, input, health, rifle, water, climbing, slopes, jets, gravity, ground contact, facing and the clip.",
-   "how": "First `_model_watch`; then builds a wanted flat velocity from input times the current top speed, plus the river's current and a storm's wind; each mode (slide, climb, jump, jet, dive, weightless) adjusts flat and vertical parts; moves, snaps to the floor or deck, lets Cosmos push it out of solids, faces, then animates.",
+   "how": "First `_model_watch`; then builds a wanted flat velocity from input times the current top speed, plus the river's current and a storm's wind; each mode (slide, climb, jump, jet, dive, weightless) adjusts flat and vertical parts - with the debug hover (meta `jet_top`) W / S fly along the camera's look, up and down too; moves, snaps to the floor or deck, lets Cosmos push it out of solids, faces, then animates.",
    "why": "One ordered pass avoids modes fighting; the order matters (seated and escorted return early, ground after movement). The model watch runs before any early return so it works even while seated or down.",
-   "change": "Add a mode by deciding where in the order it overrides `flat` / `vert`. Delta is capped at 0.05 s so a hitch never tunnels you through the ground."
+   "change": "Add a mode by deciding where in the order it overrides `flat` / `vert`. Delta is capped at 0.05 s so a hitch never tunnels you through the ground. Keep the `jet_top` hover (the user's debug hover mode, external/live_scripts)."
   },
   "var carrying": {
    "hash": "a33ed16aabeb",
@@ -224,18 +224,18 @@
    "change": "Short blends feel snappy but can pop; jumps are kept quick so the spring reads."
   },
   "func _play": {
-   "hash": "9a2fd221a01c",
+   "hash": "27dc1affb259",
    "role": "Plays a clip by kind, cross-faded, with its speed matched to how fast you move.",
-   "how": "Maps the kind through `CLIPS`, switches if different, and sets the speed: locomotion clamped 0.5-1.6, climbing allowed backwards.",
+   "how": "Maps the kind through `CLIPS`, switches if different, and sets the speed: locomotion clamped 0.5-1.6, climbing allowed backwards, the idle clips at Stage3D.IDLE_RATE (a quarter speed), the rest 1.",
    "why": "Matching playback to speed keeps feet from sliding.",
-   "change": "New clips need an entry in `CLIPS`; missing clips are skipped silently."
+   "change": "New clips need an entry in `CLIPS`; missing clips are skipped silently. The idles' pace is Stage3D.IDLE_RATE - shared with the NPCs."
   },
   "func _read_jet": {
-   "hash": "a590d420064e",
-   "role": "Reads the jet thrusters' level from your Leg Servos upgrade.",
-   "how": "Looks up the upgrade in CosmosGame's data and clamps to the `JET` table.",
+   "hash": "392aeaeb2d58",
+   "role": "Reads the jet thrusters' level from your Leg Servos upgrade (the top level while the debug hover's on).",
+   "how": "Looks up the upgrade in CosmosGame's data and clamps to the `JET` table; meta `jet_top` (the debug hover) gives the last level without touching the save.",
    "why": "Re-read each second so an upgrade bought shows at once.",
-   "change": "Upgrade id is \"jet_pack\" on the automaton (Upgrades)."
+   "change": "Upgrade id is \"jet_pack\" on the automaton (Upgrades). `jet_top` is set and cleared by external/live_scripts/debug_hover*.gd - keep it."
   },
   "func _nearer_world": {
    "hash": "f6cd6267b9c1",
