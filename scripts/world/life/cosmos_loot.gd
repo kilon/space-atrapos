@@ -47,10 +47,10 @@ static func of(c: Node) -> CosmosLoot:
 
 ## The prompt for the loot in reach ([text, "loot"]), or [] (Cosmos.terminal_here).
 static func prompt(c: Node) -> Array:
-	var e := of(c).near()
+	var e: Dictionary = of(c).near()
 	if e.is_empty():
 		return []
-	return ["Loot the %s" % str(e["title"]), "loot"]
+	return ["Loot %s" % the_(str(e["title"])), "loot"]
 
 
 func _ready() -> void:
@@ -185,7 +185,7 @@ func give(e: Dictionary) -> String:
 			left.append(Items.display_name(id))
 		else:
 			contents.erase(id)
-	var text := "Looted the %s: %s" % [str(e["title"]), ", ".join(got) if not got.is_empty() else "nothing you have room for"]
+	var text := "Looted %s: %s" % [the_(str(e["title"])), ", ".join(got) if not got.is_empty() else "nothing you have room for"]
 	if not left.is_empty():
 		text += " (no room for the %s)" % ", ".join(left)
 	if cosmos and cosmos.get("hud"):
@@ -222,7 +222,16 @@ static func title_of(body: Node) -> String:
 			return "caravan guard" if body is CosmosTraveller else "guard"
 		"trader", "courier", "pilgrim", "vendor", "pilot":
 			return role
-	return str(body.get("label")).to_lower() if str(body.get("label")) != "" else "body"
+	return str(body.get("label")) if str(body.get("label")) != "" else "body"   # (a name as it's written: "The Minotaur", "Kilon Alios")
+
+
+## A body's title in a sentence: "the pirate"; a name as it is ("Kilon Alios"), its own "The" made "the" ("the Minotaur").
+static func the_(title: String) -> String:
+	if title.begins_with("The "):
+		return "the " + title.substr(4)
+	if title != "" and title[0] != title[0].to_lower():
+		return title
+	return "the " + title
 
 
 ## A body's loot: item id -> how many ("credits": drachmas). Never empty.

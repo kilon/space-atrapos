@@ -377,16 +377,15 @@ func _labyrinth_wake(e: Dictionary) -> void:
 		m.yielded = true
 		m.hp = m.max_hp * CosmosNpc.MINOTAUR_YIELD
 	elif not th.is_empty():   # (on his throne till you come into his hall - or hurt him: then he rises - CosmosNpc's minotaur)
-		var face: Vector3 = d.global_basis * (th["face"] as Vector3)
 		m.set_meta("throne", true)
-		m.set_meta("throne_seat", Transform3D(Basis.looking_at(face, d.global_basis.y), d.to_global(th["at"])))
+		m.set_meta("throne_seat_l", Transform3D(Basis.looking_at(th["face"] as Vector3, Vector3.UP), th["at"]))   # (in the maze's frame: the world's origin moves under it)
 		var arena := hall.grow(-0.5)
 		m.set_meta("arena_in", func(p: Vector3) -> bool:
 			if not is_instance_valid(d):
 				return false
 			var l := d.to_local(p)
 			return l.y > -1.0 and l.y < CosmosDungeon.MAZE_H and arena.has_point(Vector2(l.x, l.z)))
-		m.global_basis = m.get_meta("throne_seat").basis
+		m.global_basis = d.global_basis * (m.get_meta("throne_seat_l") as Transform3D).basis
 	e["foes"].append(m)
 
 

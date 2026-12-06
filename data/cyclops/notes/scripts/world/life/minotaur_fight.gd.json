@@ -1,7 +1,7 @@
 {
  "file": {
   "role": "The Minotaur's own fight in the Labyrinth's hall: seated on his throne till you come in, up with a roar, his labrys swung in both fists, a leap at you from range that ends in a slam - its numbers, its states and the moves of each.",
-  "principles": "No class_name and no variables of its own on him: static functions taking the CosmosNpc, his state in metas (\"mino\", \"leap_cd\"; the throne's \"throne\", \"throne_seat\", \"arena_in\" set by Cosmos) - so the running game takes a change by a hot reload. Timings come from the clips' frames (moves.py: the hit frames, the leap's off / land) at 30 fps; places are dungeon-local, every move through CosmosDungeon.push / floor_top so he stays in the maze's solids whatever the hall's size.",
+  "principles": "No class_name and no variables of its own on him: static functions taking the CosmosNpc, his state in metas (\"mino\", \"leap_cd\"; the throne's \"throne\", \"throne_seat_l\" (in the maze's own frame), \"arena_in\" set by Cosmos) - so the running game takes a change by a hot reload. Timings come from the clips' frames (moves.py: the hit frames, the leap's off / land) at 30 fps; places are dungeon-local, every move through CosmosDungeon.push / floor_top so he stays in the maze's solids whatever the hall's size.",
   "change": "Damage and reach in BLOWS / REACH / SLAM_*; the leap's range and rhythm in LEAP_*; clip frames must match moves.py (tests/test_gear.gd checks). New moves: a state under \"mino\" (its \"do\"), a branch in `step`, a function stepping it."
  },
  "blocks": {
@@ -25,11 +25,11 @@
    "change": "Return false now and then for an occasional stagger."
   },
   "func _throne": {
-   "hash": "d080b9ee17c8",
+   "hash": "7b9067123da1",
    "role": "Seated, waiting: held on the throne's seat, playing throne_idle, till you're in his hall.",
-   "how": "Puts him at \"throne_seat\" (the transform Cosmos gave: his feet's place, facing out) and keeps _tl / facing with it; rises when \"arena_in\" says you're inside - or, without it, when you're within 14 m.",
-   "why": "The clip is made with its root at his feet, so the seat's transform is where he stands up; asking the hall's own test keeps this file free of its size.",
-   "change": "The seat's height and depth are moves.py's THRONE_* (x1.6) - DungeonLook.THRONE_SEAT_H / THRONE_SEAT_BACK size the throne to them."
+   "how": "Takes the seat from \"throne_seat_l\" (in the maze's own frame) turned into world space through the dungeon's transform each frame - or an old world-space \"throne_seat\" - puts him there and keeps _tl / facing with it; rises when \"arena_in\" says you're inside - or, without it, when you're within 14 m.",
+   "why": "The clip is made with its root at his feet, so the seat's transform is where he stands up. A seat kept in world space went stale when the floating origin shifted the world - it sent him 320 m away; the maze's frame moves with the maze. Asking the hall's own test keeps this file free of its size.",
+   "change": "Keep the seat in the dungeon's frame. The seat's height and depth are moves.py's THRONE_* (x1.6) - DungeonLook.THRONE_SEAT_H / THRONE_SEAT_BACK size the throne to them."
   },
   "func _rise": {
    "hash": "14fc0e6c0339",

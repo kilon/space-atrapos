@@ -136,7 +136,7 @@ func _as_foe(seed: int, kind: String, boss: bool) -> void:
 	elif kind == "minotaur":
 		label = "The Minotaur"
 		model_id = "minotaur" if Stage3D.has_model("minotaur") else "demon"
-		max_hp = 2600.0
+		max_hp = 26000.0   # (ten times what he had: 2600)
 		scale_k = 1.6 if model_id == "minotaur" else 1.9   # (the model's man-sized: half as big again)
 	else:
 		label = "Demon lord" if boss else "Demon"
@@ -1147,9 +1147,7 @@ func _dungeon_fight(delta: float) -> void:
 			d = to.length()
 	# (rooms away, behind its walls: not drawn, not animated - nor moving, it waits)
 	var far := d > 36.0 * scale_k
-	if yielded:   # (the Minotaur on his knees: he watches you, no more)
-		if d < 30.0 and d > 0.1:
-			facing = to.normalized()
+	if yielded:   # (the Minotaur on his knees: still, as he knelt - he doesn't turn after you)
 		far = false
 		d = INF
 	if visible == far:

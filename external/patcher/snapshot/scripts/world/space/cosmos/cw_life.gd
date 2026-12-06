@@ -47,6 +47,7 @@ func camps_of(pl: CosmosPlanet) -> Array:
 
 
 func _life() -> void:
+	_safe_note()
 	creatures = creatures.filter(func(x): return is_instance_valid(x))
 	npcs = npcs.filter(func(x): return is_instance_valid(x))
 	var pl := life_planet()
@@ -234,8 +235,70 @@ func npc_died(n: CosmosNpc) -> void:
 		hud.flash("%s down" % (n.label if n.label != "" else "Pirate"), 2.0)
 
 
-## Downed on foot: the ship's drones bring you back to it, whole.
+## Where you've stood safe lately (the walker's meta "safe_trail": [[ms, world's name, its local spot]...], newest
+## last; noted at 2 Hz by _life): on the ground, not swimming, not in a ship or a hangar, no foe near.
+const SAFE_SPACING := 3.0     # m between notes (or SAFE_EVERY s, standing still)
+const SAFE_EVERY := 2000      # ms
+const SAFE_KEEP := 120        # notes kept (a minute or two of walking)
+const SAFE_BEFORE := 4000     # ms: you wake where you stood at least this long before you went down (not at the cliff's edge)
+const SAFE_FOE_R := 20.0      # m: no foe alive this near the spot
+
+
+func _safe_note() -> void:
+	var w := walker
+	if w == null or not is_instance_valid(w) or w.planet == null or w.deck != null or w.downed:
+		return
+	if not w.on_ground or w.swimming or w.hp < w.MAX_HP * 0.5 or _foe_near(w.global_position):
+		return
+	var trail: Array = w.get_meta("safe_trail", [])
+	var now := Time.get_ticks_msec()
+	var pl_name := str(w.planet.name)
+	var local := w.planet.to_local(w.global_position)
+	if not trail.is_empty():
+		var last: Array = trail[-1]
+		if str(last[1]) == pl_name and (last[2] as Vector3).distance_to(local) < SAFE_SPACING and now - int(last[0]) < SAFE_EVERY:
+			return
+	trail.append([now, pl_name, local])
+	while trail.size() > SAFE_KEEP:
+		trail.pop_front()
+	w.set_meta("safe_trail", trail)
+
+
+## A foe alive within SAFE_FOE_R m of world point `p`: the dungeons' dead and their master, pirates, a warden turned on
+## you, a predator.
+func _foe_near(p: Vector3) -> bool:
+	for n in npcs:
+		if is_instance_valid(n) and not n.dead and n.global_position.distance_to(p) < SAFE_FOE_R:
+			if n.role in ["pirate", "minotaur", "skeleton", "demon", "guardian"] or (n.role == "warden" and n.get("_hostile")):
+				return true
+	for c in creatures:
+		if is_instance_valid(c) and not c.dead and c.global_position.distance_to(p) < SAFE_FOE_R and str(c.kind.get("temper", "")) == "predator":
+			return true
+	return false
+
+
+## The safe spot near where you went down (world space), or Vector3.INF: the newest from SAFE_BEFORE ms before, on this
+## world, with no foe near it now.
+func _safe_spot() -> Vector3:
+	var w := walker
+	var trail: Array = w.get_meta("safe_trail", [])
+	var down_at := int(w.get_meta("downed_ms", Time.get_ticks_msec()))
+	for i in range(trail.size() - 1, -1, -1):
+		var e: Array = trail[i]
+		if str(e[1]) != str(w.planet.name) or down_at - int(e[0]) < SAFE_BEFORE:
+			continue
+		var at: Vector3 = w.planet.to_global(e[2] as Vector3)
+		if not _foe_near(at):
+			w.set_meta("safe_trail", trail.slice(0, i + 1))   # (what came after it: where things went wrong)
+			return at
+	return Vector3.INF
+
+
+## Downed on foot: the ship's drones set you down whole, near where you fell - where you last stood safe (_safe_spot);
+## with none, back at your bed, a town's field or your ship.
 func walker_downed() -> void:
+	if walker and is_instance_valid(walker):
+		walker.set_meta("downed_ms", Time.get_ticks_msec())
 	if hud:
 		hud.flash("Downed! Your ship's drones are bringing you back...", 3.0)
 	get_tree().create_timer(2.5, false).timeout.connect(func():
@@ -244,6 +307,13 @@ func walker_downed() -> void:
 		var pl := walker.planet
 		if pl == null:
 			walker.revive(walker.global_position)
+			return
+		var near := _safe_spot() if walker.deck == null else Vector3.INF
+		if near != Vector3.INF:   # (where you last stood safe, a little way back)
+			walker.revive(near + (near - pl.global_position).normalized() * 0.3)
+			_shift_origin(true)
+			if hud:
+				hud.flash("Your drones set you down nearby", 2.5)
 			return
 		var bed = CosmosBuilds.bed_on(pl)
 		if bed != null:   # (your bed on this world: you wake in it)

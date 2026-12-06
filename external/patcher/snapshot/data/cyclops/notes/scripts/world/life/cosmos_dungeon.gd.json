@@ -16,11 +16,11 @@
    "change": "Most are filled by `poll` from the worker's result. Cosmos reads `rooms`, `maze`, `exit_at` and sets `chest_open` (saved as looted)."
   },
   "func setup": {
-   "hash": "a962529d2848",
+   "hash": "1ada65c7848c",
    "role": "Prepares a dungeon for a site before it enters the scene and starts building it on a worker.",
-   "how": "Reads the style and seed; a site whose `dungeon` record says `maze` becomes the Labyrinth (style \"labyrinth\", node named Labyrinth). Joins the camera-solid group, tags it for the Live Editor, computes its inside boxes now (the maze's plan for the Labyrinth) and hands the build to Jobs.",
-   "why": "The build is far too slow for one frame; starting it as you approach means it's ready when you arrive.",
-   "change": "Call before adding it to the planet. The edit key must stay \"dungeon/<style>/<seed>\" or Live Editor edits are lost. `maze` must be set before `boxes_of`, which carves a different plan for it."
+   "how": "Reads the style and seed; a site whose `dungeon` record says `maze` becomes the Labyrinth (style \"labyrinth\", node named Labyrinth). Joins the camera-solid group, tags it for the Live Editor, computes its inside boxes now (the maze's plan for the Labyrinth), sets \"cam_reach\" from them (`reach_of`) and hands the build to Jobs.",
+   "why": "The build is far too slow for one frame; starting it as you approach means it's ready when you arrive. The camera's reach has to know the dungeon's true size, so it's set once the boxes are known.",
+   "change": "Call before adding it to the planet. The edit key must stay \"dungeon/<style>/<seed>\" or Live Editor edits are lost. `maze` must be set before `boxes_of`, which carves a different plan for it; \"cam_reach\" must come after `boxes_of`."
   },
   "func poll": {
    "hash": "79af20511dae",
@@ -140,6 +140,13 @@
    "why": "Stopping the camera along its line isn't enough in narrow passages: the near plane's corners reach ~0.4 m sideways and would show through a wall beside it.",
    "change": "Called from cw_frame.camera_clear with `CAM_KEEP`. Only looks at neighbouring grid cells - fine while `r` is far under the grid size.",
    "hash": "b69ba640aa58"
+  },
+  "func reach_of": {
+   "role": "How far the dungeon's insides reach from its doorway, plus a margin - the \"cam_reach\" the camera checks its walls within.",
+   "how": "Starts at eight cells, then takes the farthest corner of every inside box from the origin, plus 10 m.",
+   "why": "The camera only asks solids this near it for walls. A fixed reach (64 m, then 120 m) fell short of the Labyrinth (about 260 m), so deep inside the camera slipped out through its walls.",
+   "change": "Static and pure: give it any box list. Raise the 10 m margin if the camera's pull-back grows; the eight-cell floor keeps small caves as they were.",
+   "hash": "63bebe85e0c6"
   },
   "func walk": {
    "role": "The Labyrinth's walk (LabyrinthWalk: its treasure chests, Ariadne's thread, its chart), or null for other dungeons.",

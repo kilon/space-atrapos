@@ -1,7 +1,7 @@
 extends RefCounted
 ## The Minotaur's own fight (CosmosNpc, role "minotaur": the Labyrinth's master, in the hall at its heart) - loaded by
 ## path (no class of its own: a live reload takes it), its state on him as metas (his script gains no variables):
-##   on his throne ("throne", "throne_seat", "arena_in" - set by Cosmos._labyrinth_wake): seated (throne_idle) till
+##   on his throne ("throne", "throne_seat_l" - in the maze's frame, "arena_in" - set by Cosmos._labyrinth_wake): seated (throne_idle) till
 ##     you come into his hall or hurt him - then up with a roar (throne_rise) and at you;
 ##   "mino": what he's doing - {"do": "rise" / "swing" / "leap", "t": s in it, ...}; none: closing on you;
 ##   "leap_cd": s till he may leap again.
@@ -94,7 +94,9 @@ static func on_hurt(n) -> bool:
 ## Seated, waiting: held on the throne's seat (its transform: his feet's place, facing out) till you come into his
 ## hall (arena_in) - or near him without it.
 static func _throne(n, me: Node3D) -> void:
-	var seat: Transform3D = n.get_meta("throne_seat", n.global_transform)
+	var seat: Transform3D = n.get_meta("throne_seat", n.global_transform)   # (an old one: in world space)
+	if n.has_meta("throne_seat_l"):   # (the maze's frame: the floating origin shifts the world, not the maze's own)
+		seat = n.dungeon.global_transform * (n.get_meta("throne_seat_l") as Transform3D)
 	n.global_transform = seat
 	n._tl = n.dungeon.to_local(seat.origin)
 	var f: Vector3 = n.dungeon.global_basis.inverse() * -seat.basis.z

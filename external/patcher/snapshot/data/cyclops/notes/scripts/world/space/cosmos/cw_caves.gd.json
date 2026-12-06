@@ -228,11 +228,11 @@
    "hash": "a349d0ddea89"
   },
   "func _labyrinth_wake": {
+   "hash": "a39196726dd4",
    "role": "Peoples the Labyrinth: guards round each treasure room's chest, skeletons, demons and bronze guardians along its passages, thicker toward the heart, and the Minotaur on his throne in the hall.",
-   "how": "Seeded from the site. The hall is the room `MAZE_HALL` wide; a treasure room (wider than a place) gets three or four foes in a ring round its middle, tougher in the deeper half. Each other place two or more deep has a one-in-three chance of a foe (up to `LABYRINTH_FOES`), the deeper the likelier a guardian or demon. The Minotaur sits at the throne (the dungeon's `throne` meta) with metas `throne`, `throne_seat` (his seated transform) and `arena_in` (a test of whether a point is in his hall); if he was already beaten he stands yielded at `MINOTAUR_YIELD` health in the hall's middle.",
-   "why": "The way gets harder the further you go; he waits seated till you come into his hall or hurt him (CosmosNpc's minotaur reads the metas); his surrender is kept across visits.",
-   "change": "Keep the draw order stable (the same foes each visit). Strength comes from CosmosNpc (`_as_foe` doubles health and sets `dmg_k` in a maze). More foes cost frame time - they freeze when far, but each is a node.",
-   "hash": "ea47274a7178"
+   "how": "Seeded from the site. The hall is the room `MAZE_HALL` wide; a treasure room (wider than a place) gets three or four foes in a ring round its middle, tougher in the deeper half. Each other place two or more deep has a one-in-three chance of a foe (up to `LABYRINTH_FOES`), the deeper the likelier a guardian or demon. The Minotaur sits at the throne (the dungeon's `throne` meta) with metas `throne`, `throne_seat_l` (his seated transform in the maze's own frame) and `arena_in` (a test of whether a point is in his hall); if he was already beaten he stands yielded at `MINOTAUR_YIELD` health in the hall's middle.",
+   "why": "The way gets harder the further you go; he waits seated till you come into his hall or hurt him (CosmosNpc's minotaur reads the metas); his surrender is kept across visits. The seat is in the maze's frame because the floating origin moves the world under it - a world-space seat sent him far off.",
+   "change": "Keep the draw order stable (the same foes each visit). Strength comes from CosmosNpc (`_as_foe` doubles health and sets `dmg_k` in a maze). More foes cost frame time - they freeze when far, but each is a node. Anything stored for later (seats, spots) goes in the dungeon's frame, not world space."
   },
   "func labyrinth_found": {
    "role": "Whether you've found this world's Labyrinth.",

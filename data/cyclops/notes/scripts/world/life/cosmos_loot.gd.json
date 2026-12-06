@@ -23,11 +23,11 @@
    "change": "Keep the name \"Loot\" - it's how later calls find it."
   },
   "func prompt": {
-   "hash": "5dd8ae3d06fc",
+   "hash": "0d27426ef018",
    "role": "The walk-up prompt for the nearest pouch in reach, or none.",
-   "how": "Asks `near` and returns [\"Loot the <title>\", \"loot\"] for Cosmos.terminal_here.",
+   "how": "Asks `near` and returns [\"Loot <the title>\", \"loot\"] for Cosmos.terminal_here, the title put in a sentence by `the_`.",
    "why": "Fits loot into the same prompt-and-key system as terminals and doors.",
-   "change": "The \"loot\" id is what cw_life.gd's use-terminal matches to call `take`."
+   "change": "The \"loot\" id is what cw_life.gd's use-terminal matches to call `take`. Word new titles through `the_`, not a bare \"the \"."
   },
   "func _ready": {
    "hash": "ae795440bb67",
@@ -79,18 +79,25 @@
    "change": "Called by cw_life.gd for the \"loot\" prompt."
   },
   "func give": {
-   "hash": "1808f7d4d886",
+   "hash": "7cde5e25ff14",
    "role": "Moves the contents into your inventory, what fits, and tells you what you got.",
-   "how": "Drachmas go straight to credits; cargo items are capped by `room_for`; what doesn't fit stays in the pouch. The HUD (or event log) shows the result; an empty pouch disappears.",
+   "how": "Drachmas go straight to credits; cargo items are capped by `room_for`; what doesn't fit stays in the pouch. The HUD (or event log) shows \"Looted <the title>: ...\" (`the_`); an empty pouch disappears.",
    "why": "Keeps cargo limits honest - you can come back for the rest.",
    "change": "Returns the text (tests read it). Only cargo items are limited; others always fit."
   },
   "func title_of": {
-   "hash": "ae355cd6b071",
-   "role": "The pouch's name in the prompt: the animal's name, \"pirate\", \"demon lord\", \"caravan guard\" and so on.",
-   "how": "A \"loot_title\" meta wins; creatures use their kind's name; npcs by role (demons by size), else their label.",
-   "why": "Tells you what you're about to loot.",
-   "change": "New roles get a case in the match. The creature line's two branches are the same - one would do."
+   "hash": "6d73d5860c1d",
+   "role": "The pouch's name as written: the animal's name, \"pirate\", \"demon lord\", \"caravan guard\", or a name like \"The Minotaur\".",
+   "how": "A \"loot_title\" meta wins; creatures use their kind's name; npcs by role (demons by size), else their label kept as it is, capitals and all.",
+   "why": "Tells you what you're about to loot. It no longer lower-cases or adds \"the\" - that's `the_`'s job, so names keep their capitals.",
+   "change": "New roles get a case in the match. The creature line's two branches are the same - one would do. Put it in a sentence with `the_`."
+  },
+  "func the_": {
+   "role": "A title put in a sentence: \"the pirate\", \"the Minotaur\", \"Kilon Alios\".",
+   "how": "A title starting \"The \" gets a small \"the\"; one starting with a capital is a name and stays as it is; anything else gets \"the \" in front.",
+   "why": "Before, \"The Minotaur\" read \"Looted the the minotaur\"; names keep their capitals and never get a \"the\" twice.",
+   "change": "Used by `prompt` and `give`. A common noun with a capital (\"Skeleton warrior\") would read as a name - keep such labels small or give them a \"loot_title\".",
+   "hash": "218e7f889290"
   },
   "func contents_for": {
    "hash": "404b7015f89a",

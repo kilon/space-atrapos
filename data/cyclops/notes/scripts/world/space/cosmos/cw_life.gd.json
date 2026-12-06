@@ -27,10 +27,10 @@
    "change": "Changing the seed formula or rules moves every camp in every saved game. Up to 400 tries keeps it from looping forever on a world of water."
   },
   "func _life": {
-   "hash": "115d16bc9422",
-   "role": "Twice a second: keeps the life around you - frees what's far, spawns animals up to the planet's cap, builds camps near you and turns out their guards.",
-   "how": "Frees creatures and NPCs off this planet or beyond `LIFE_GONE`, runs caves and dungeons first (the surface waits while you're below), then spawns a herd or one animal at a random spot 70-170 m away, out of the sea and towns, then handles camps by distance.",
-   "why": "Spawning only near you keeps node counts and frame time low on worlds that are thousands of kilometres round.",
+   "hash": "0047010ec106",
+   "role": "Twice a second: notes a safe spot, keeps the life around you - frees what's far, spawns animals up to the planet's cap, builds camps near you and turns out their guards.",
+   "how": "First `_safe_note` (the trail you're set down on when downed). Frees creatures and NPCs off this planet or beyond `LIFE_GONE`, runs caves and dungeons first (the surface waits while you're below), then spawns a herd or one animal at a random spot 70-170 m away, out of the sea and towns, then handles camps by distance.",
+   "why": "Spawning only near you keeps node counts and frame time low on worlds that are thousands of kilometres round. The safe note rides this tick so it costs nothing per frame.",
    "change": "Called from cw_frame.gd every 0.5 s. Caps per planet type are in `LIFE_CAP`; predators are made rarer by re-rolling to the first species. Guards come one a tick to avoid a hitch."
   },
   "func _build_camp": {
@@ -68,11 +68,37 @@
    "why": "Same flow for people and animals keeps rewards consistent.",
    "change": "Called by CosmosNpc."
   },
+  "const SAFE_SPACING": {
+   "role": "The trail of safe spots: how far apart and how often they're noted, how many kept, how long before going down a spot must be, and how far from foes.",
+   "change": "SAFE_BEFORE stops you waking where you fell (at the cliff's edge, in the fight); SAFE_KEEP x the spacing is how far back you might wake; SAFE_FOE_R is checked both when noting and when choosing.",
+   "hash": "7b8c6990511d"
+  },
+  "func _safe_note": {
+   "role": "Notes where you stand on foot as a safe spot, when it is one.",
+   "how": "Only on a planet, off any deck, up, on the ground, not swimming, over half health and no foe within SAFE_FOE_R. Appends [ms, planet name, position in the planet's frame] to the walker's \"safe_trail\" meta, skipping a spot too close to the last one and too soon after it; keeps SAFE_KEEP.",
+   "why": "Downed, you're set down a little way back instead of in a far town. The planet's frame survives the floating origin's shifts; the meta keeps the walker's script free of new variables (live reload).",
+   "change": "Called from `_life` (every 0.5 s). Add new unsafe states to the early returns.",
+   "hash": "4cf2f1a057a2"
+  },
+  "func _foe_near": {
+   "role": "Whether a living foe is within SAFE_FOE_R of a point.",
+   "how": "Checks NPCs by hostile role (pirates, the Minotaur, the dead, a hostile warden) and predator creatures, the dead ones skipped.",
+   "why": "A safe spot must not wake you beside what downed you.",
+   "change": "A new hostile role goes in the list.",
+   "hash": "9ad4298e5561"
+  },
+  "func _safe_spot": {
+   "role": "The newest safe spot to set you down at, or Vector3.INF if none.",
+   "how": "Walks the \"safe_trail\" back from the newest, skipping other planets and spots noted less than SAFE_BEFORE before you went down (\"downed_ms\"), and takes the first with no foe near now; the trail is cut after it.",
+   "why": "The last moments before going down are where things went wrong; cutting the trail means a second fall sends you further back, not to the same spot.",
+   "change": "Returns a world position; the caller lifts it a little off the ground.",
+   "hash": "7762f51b29cf"
+  },
   "func walker_downed": {
-   "hash": "9126a747c650",
-   "role": "Brings you back after being downed on foot: to your bed, a town's field, or your ship's ramp.",
-   "how": "After 2.5 s, revives the walker in your built bed on this world if any, else beside the nearest town's landing field if your ship is elsewhere, else by the foot of your ship's ramp; then shifts the origin.",
-   "why": "No game over on foot: you lose time, not the save. The timer is paused with the game.",
+   "hash": "85f25b26b42e",
+   "role": "Brings you back after being downed on foot: to a recent safe spot nearby, your bed, a town's field, or your ship's ramp.",
+   "how": "Notes when you went down (\"downed_ms\" meta), then after 2.5 s revives the walker at `_safe_spot` if there is one (not aboard a deck), else in your built bed on this world, else beside the nearest town's landing field if your ship is elsewhere, else by the foot of your ship's ramp; then shifts the origin.",
+   "why": "No game over on foot: you lose time, not the save - and not the walk back from a town. The timer is paused with the game.",
    "change": "Each place puts you on the floor just above the ground; a new respawn place goes before the ship fallback."
   },
   "func station_near_to": {

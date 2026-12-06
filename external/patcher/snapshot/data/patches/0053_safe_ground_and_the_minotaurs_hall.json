@@ -1,0 +1,911 @@
+{
+ "id": "0053",
+ "title": "Back on your feet nearby, and the Minotaur's hall mended",
+ "date": "2026-12-06",
+ "summary": "Downed on foot, you now wake at a safe spot you stood on a few seconds before, with no foe near, instead of back in the town. The Minotaur's throne is kept in the maze's own frame, so travelling no longer sends him 320 m away and leaves his hall empty. The camera stays inside the Labyrinth's walls all the way in. The Minotaur has ten times his health (26,000), and when beaten he stays kneeling as he fell instead of turning to face you. Loot lines read \"Looted the Minotaur\", with names keeping their capitals.",
+ "steps": [
+  {
+   "title": "Back on your feet nearby",
+   "text": "Downed on foot, you used to wake back in the town. Now the game keeps a trail of where you've stood safe: on the ground, not swimming, at half health or more, with no foe within 20 m. It notes a spot every 3 m walked or every 2 s, keeping the last 120. When you fall, the drones set you down at the newest spot from at least 4 s before, so not the cliff's edge or the middle of the fight, and only one with no foe alive near it now. With no such spot (a new world, in a ship), it's your bed, a town's field or your ship's ramp, as before.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "A TRAIL OF SAFE SPOTS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      150,
+      280,
+      90
+     ],
+     "stroke": "green",
+     "label": "safe: noted twice a second",
+     "size": 18,
+     "delay": 0.0
+    },
+    {
+     "t": "arrow",
+     "from": [
+      324,
+      195
+     ],
+     "to": [
+      356,
+      195
+     ],
+     "color": "cyan",
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      360,
+      150,
+      280,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "every 3 m or 2 s, last 120",
+     "size": 18,
+     "delay": 0.2
+    },
+    {
+     "t": "arrow",
+     "from": [
+      644,
+      195
+     ],
+     "to": [
+      676,
+      195
+     ],
+     "color": "cyan",
+     "delay": 0.30000000000000004
+    },
+    {
+     "t": "box",
+     "rect": [
+      680,
+      150,
+      280,
+      90
+     ],
+     "stroke": "pink",
+     "label": "downed",
+     "size": 18,
+     "delay": 0.4
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      330,
+      280,
+      90
+     ],
+     "stroke": "purple",
+     "label": "4 s back or more",
+     "size": 18,
+     "delay": 0.6
+    },
+    {
+     "t": "arrow",
+     "from": [
+      324,
+      375
+     ],
+     "to": [
+      356,
+      375
+     ],
+     "color": "cyan",
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      360,
+      330,
+      280,
+      90
+     ],
+     "stroke": "purple",
+     "label": "no foe within 20 m",
+     "size": 18,
+     "delay": 0.8
+    },
+    {
+     "t": "arrow",
+     "from": [
+      644,
+      375
+     ],
+     "to": [
+      676,
+      375
+     ],
+     "color": "cyan",
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      680,
+      330,
+      280,
+      90
+     ],
+     "stroke": "green",
+     "label": "set down there",
+     "size": 18,
+     "delay": 1.0
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      500
+     ],
+     "text": "none safe: your bed, a town's field, your ramp",
+     "color": "gold",
+     "size": 18,
+     "delay": 1.0
+    }
+   ]
+  },
+  {
+   "title": "The Minotaur stays on his throne",
+   "text": "The Minotaur waits on his throne at a seat that was stored in world space. The world shifts as you travel (the floating origin), and after a shift the seat pointed at empty space. Held on it, he was snapped about 320 m away and 256 m above his hall: out of reach, unseen and frozen, his hall empty. Now the seat is kept in the maze's own frame and turned into world space each frame. A Minotaur woken before this still reads his old seat.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "A SEAT IN THE MAZE'S FRAME",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      170,
+      280,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "seat in world space",
+     "size": 18,
+     "delay": 0.0
+    },
+    {
+     "t": "arrow",
+     "from": [
+      324,
+      215
+     ],
+     "to": [
+      356,
+      215
+     ],
+     "color": "cyan",
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      360,
+      170,
+      280,
+      90
+     ],
+     "stroke": "purple",
+     "label": "the world shifts",
+     "size": 18,
+     "delay": 0.2
+    },
+    {
+     "t": "arrow",
+     "from": [
+      644,
+      215
+     ],
+     "to": [
+      676,
+      215
+     ],
+     "color": "cyan",
+     "delay": 0.30000000000000004
+    },
+    {
+     "t": "box",
+     "rect": [
+      680,
+      170,
+      280,
+      90
+     ],
+     "stroke": "pink",
+     "label": "320 m off, empty hall",
+     "size": 18,
+     "delay": 0.4
+    },
+    {
+     "t": "box",
+     "rect": [
+      260,
+      340,
+      480,
+      90
+     ],
+     "stroke": "green",
+     "label": "seat relative to the maze",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      500
+     ],
+     "text": "turned into world space every frame",
+     "color": "gold",
+     "size": 18,
+     "delay": 1.0
+    }
+   ]
+  },
+  {
+   "title": "The camera kept inside the Labyrinth",
+   "text": "The camera checks a place's walls only within a set reach of its origin. Every dungeon had 120 m, but the Labyrinth is about 180 m across and its origin is at the doorway. So past 120 m its walls were skipped, and the camera sat in the rock behind them. Now each dungeon's reach comes from its own size: the farthest corner of its insides plus 10 m, which is 260 m for the Labyrinth. Small dungeons keep at least 120 m.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE WALLS CHECKED ALL THE WAY IN",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      100,
+      170,
+      340,
+      110
+     ],
+     "stroke": "pink",
+     "label": "before: 120 m for all",
+     "size": 20,
+     "delay": 0.0
+    },
+    {
+     "t": "arrow",
+     "from": [
+      444,
+      225
+     ],
+     "to": [
+      556,
+      225
+     ],
+     "color": "cyan",
+     "delay": 0.2
+    },
+    {
+     "t": "box",
+     "rect": [
+      560,
+      170,
+      340,
+      110
+     ],
+     "stroke": "green",
+     "label": "Labyrinth: 260 m",
+     "size": 20,
+     "delay": 0.3
+    },
+    {
+     "t": "text",
+     "at": [
+      500,
+      370
+     ],
+     "text": "reach = farthest inside corner + 10 m (120 m at least)",
+     "size": 18,
+     "color": "cyan",
+     "align": "center",
+     "delay": 0.6
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      480
+     ],
+     "text": "no more camera in the rock",
+     "color": "gold",
+     "size": 18,
+     "delay": 1.0
+    }
+   ]
+  },
+  {
+   "title": "The Minotaur, harder and still when beaten",
+   "text": "The Minotaur's health is ten times what it was, 26,000 instead of 2,600, and he still yields at the same share of it. When he kneels, beaten, he now stays facing the way he went down. Before, he turned every frame to face you whenever you were within 30 m.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE BULL OF THE LABYRINTH",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      100,
+      150,
+      340,
+      110
+     ],
+     "stroke": "pink",
+     "label": "health: 2,600",
+     "size": 20,
+     "delay": 0.0
+    },
+    {
+     "t": "arrow",
+     "from": [
+      444,
+      205
+     ],
+     "to": [
+      556,
+      205
+     ],
+     "color": "cyan",
+     "delay": 0.2
+    },
+    {
+     "t": "box",
+     "rect": [
+      560,
+      150,
+      340,
+      110
+     ],
+     "stroke": "green",
+     "label": "health: 26,000",
+     "size": 20,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      260,
+      330,
+      480,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "kneeling: stays as he fell",
+     "size": 18,
+     "delay": 0.6
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      490
+     ],
+     "text": "he yields at the same share of his health",
+     "color": "gold",
+     "size": 18,
+     "delay": 1.0
+    }
+   ]
+  },
+  {
+   "title": "Loot lines that read right",
+   "text": "The event log said \"Looted the the minotaur\". A body's loot title came from its label lowercased, and every line put its own \"the\" before it. Named people lost their capitals too, as in \"kilon alios\". Now a label is kept as it's written, and one function puts it in a sentence: \"the pirate\", \"Kilon Alios\" as it is, and a name's own \"The\" made lowercase (\"Looted the Minotaur\").",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "WORDS IN THE EVENT LOG",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      100,
+      160,
+      340,
+      100
+     ],
+     "stroke": "pink",
+     "label": "Looted the the minotaur",
+     "size": 20,
+     "delay": 0.0
+    },
+    {
+     "t": "arrow",
+     "from": [
+      444,
+      210
+     ],
+     "to": [
+      556,
+      210
+     ],
+     "color": "cyan",
+     "delay": 0.2
+    },
+    {
+     "t": "box",
+     "rect": [
+      560,
+      160,
+      340,
+      100
+     ],
+     "stroke": "green",
+     "label": "Looted the Minotaur",
+     "size": 20,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      100,
+      320,
+      340,
+      100
+     ],
+     "stroke": "pink",
+     "label": "kilon alios",
+     "size": 20,
+     "delay": 0.5
+    },
+    {
+     "t": "arrow",
+     "from": [
+      444,
+      370
+     ],
+     "to": [
+      556,
+      370
+     ],
+     "color": "cyan",
+     "delay": 0.6
+    },
+    {
+     "t": "box",
+     "rect": [
+      560,
+      320,
+      340,
+      100
+     ],
+     "stroke": "green",
+     "label": "Kilon Alios",
+     "size": 20,
+     "delay": 0.7
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      500
+     ],
+     "text": "labels kept as written",
+     "color": "gold",
+     "size": 18,
+     "delay": 1.0
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "Gameplay fixes from a playtest: waking near where you fell, the Minotaur's throne in the maze's frame, the camera kept inside the Labyrinth, a tougher Minotaur who stays kneeling, and loot lines worded right.",
+  "files": [
+   {
+    "path": "data/cyclops/notes/scripts/world/life/cosmos_dungeon.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes rewritten for the changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -16,11 +16,11 @@ \n    \"change\": \"Most are filled by `poll` from the worker's result. Cosmos reads `rooms`, `maze`, `exit_at` and sets `chest_open` (saved as looted).\"\n   },\n   \"func setup\": {\n-   \"hash\": \"a962529d2848\",\n+   \"hash\": \"1ada65c7848c\",\n    \"role\": \"Prepares a dungeon for a site before it enters the scene and starts building it on a worker.\",\n-   \"how\": \"Reads the style and seed; a site whose `dungeon` record says `maze` becomes the Labyrinth (style \\\"labyrinth\\\", node named Labyrinth). Joins the camera-solid group, tags it for the Live Editor, computes its inside boxes now (the maze's plan for the Labyrinth) and hands the build to Jobs.\",\n-   \"why\": \"The build is far too slow for one frame; starting it as you approach means it's ready when you arrive.\",\n-   \"change\": \"Call before adding it to the planet. The edit key must stay \\\"dungeon/<style>/<seed>\\\" or Live Editor edits are lost. `maze` must be set before `boxes_of`, which carves a different plan for it.\"\n+   \"how\": \"Reads the style and seed; a site whose `dungeon` record says `maze` becomes the Labyrinth (style \\\"labyrinth\\\", node named Labyrinth). Joins the camera-solid group, tags it for the Live Editor, computes its inside boxes now (the maze's plan for the Labyrinth), sets \\\"cam_reach\\\" from them (`reach_of`) and hands the build to Jobs.\",\n+   \"why\": \"The build is far too slow for one frame; starting it as you approach means it's ready when you arrive. The camera's reach has to know the dungeon's true size, so it's set once the boxes are known.\",\n+   \"change\": \"Call before adding it to the planet. The edit key must stay \\\"dungeon/<style>/<seed>\\\" or Live Editor edits are lost. `maze` must be set before `boxes_of`, which carves a different plan for it; \\\"cam_reach\\\" must come after `boxes_of`.\"\n   },\n   \"func poll\": {\n    \"hash\": \"79af20511dae\",",
+      "added": 4,
+      "removed": 4,
+      "title": "Notes current",
+      "note": "Restamped for the code as it is now."
+     },
+     {
+      "diff": "@@ -141,6 +141,13 @@ \n    \"change\": \"Called from cw_frame.camera_clear with `CAM_KEEP`. Only looks at neighbouring grid cells - fine while `r` is far under the grid size.\",\n    \"hash\": \"b69ba640aa58\"\n   },\n+  \"func reach_of\": {\n+   \"role\": \"How far the dungeon's insides reach from its doorway, plus a margin - the \\\"cam_reach\\\" the camera checks its walls within.\",\n+   \"how\": \"Starts at eight cells, then takes the farthest corner of every inside box from the origin, plus 10 m.\",\n+   \"why\": \"The camera only asks solids this near it for walls. A fixed reach (64 m, then 120 m) fell short of the Labyrinth (about 260 m), so deep inside the camera slipped out through its walls.\",\n+   \"change\": \"Static and pure: give it any box list. Raise the 10 m margin if the camera's pull-back grows; the eight-cell floor keeps small caves as they were.\",\n+   \"hash\": \"63bebe85e0c6\"\n+  },\n   \"func walk\": {\n    \"role\": \"The Labyrinth's walk (LabyrinthWalk: its treasure chests, Ariadne's thread, its chart), or null for other dungeons.\",\n    \"how\": \"The child named \\\"Walk\\\" that `poll` adds.\",",
+      "added": 7,
+      "removed": 0,
+      "title": "Notes current",
+      "note": "Restamped for the code as it is now."
+     }
+    ],
+    "added": 11,
+    "removed": 4
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/life/cosmos_loot.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes rewritten for the changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -23,11 +23,11 @@ \n    \"change\": \"Keep the name \\\"Loot\\\" - it's how later calls find it.\"\n   },\n   \"func prompt\": {\n-   \"hash\": \"5dd8ae3d06fc\",\n+   \"hash\": \"0d27426ef018\",\n    \"role\": \"The walk-up prompt for the nearest pouch in reach, or none.\",\n-   \"how\": \"Asks `near` and returns [\\\"Loot the <title>\\\", \\\"loot\\\"] for Cosmos.terminal_here.\",\n+   \"how\": \"Asks `near` and returns [\\\"Loot <the title>\\\", \\\"loot\\\"] for Cosmos.terminal_here, the title put in a sentence by `the_`.\",\n    \"why\": \"Fits loot into the same prompt-and-key system as terminals and doors.\",\n-   \"change\": \"The \\\"loot\\\" id is what cw_life.gd's use-terminal matches to call `take`.\"\n+   \"change\": \"The \\\"loot\\\" id is what cw_life.gd's use-terminal matches to call `take`. Word new titles through `the_`, not a bare \\\"the \\\".\"\n   },\n   \"func _ready\": {\n    \"hash\": \"ae795440bb67\",",
+      "added": 3,
+      "removed": 3,
+      "title": "Notes current",
+      "note": "Restamped for the code as it is now."
+     },
+     {
+      "diff": "@@ -79,18 +79,25 @@ \n    \"change\": \"Called by cw_life.gd for the \\\"loot\\\" prompt.\"\n   },\n   \"func give\": {\n-   \"hash\": \"1808f7d4d886\",\n+   \"hash\": \"7cde5e25ff14\",\n    \"role\": \"Moves the contents into your inventory, what fits, and tells you what you got.\",\n-   \"how\": \"Drachmas go straight to credits; cargo items are capped by `room_for`; what doesn't fit stays in the pouch. The HUD (or event log) shows the result; an empty pouch disappears.\",\n+   \"how\": \"Drachmas go straight to credits; cargo items are capped by `room_for`; what doesn't fit stays in the pouch. The HUD (or event log) shows \\\"Looted <the title>: ...\\\" (`the_`); an empty pouch disappears.\",\n    \"why\": \"Keeps cargo limits honest - you can come back for the rest.\",\n    \"change\": \"Returns the text (tests read it). Only cargo items are limited; others always fit.\"\n   },\n   \"func title_of\": {\n-   \"hash\": \"ae355cd6b071\",\n-   \"role\": \"The pouch's name in the prompt: the animal's name, \\\"pirate\\\", \\\"demon lord\\\", \\\"caravan guard\\\" and so on.\",\n-   \"how\": \"A \\\"loot_title\\\" meta wins; creatures use their kind's name; npcs by role (demons by size), else their label.\",\n-   \"why\": \"Tells you what you're about to loot.\",\n-   \"change\": \"New roles get a case in the match. The creature line's two branches are the same - one would do.\"\n+   \"hash\": \"6d73d5860c1d\",\n+   \"role\": \"The pouch's name as written: the animal's name, \\\"pirate\\\", \\\"demon lord\\\", \\\"caravan guard\\\", or a name like \\\"The Minotaur\\\".\",\n+   \"how\": \"A \\\"loot_title\\\" meta wins; creatures use their kind's name; npcs by role (demons by size), else their label kept as it is, capitals and all.\",\n+   \"why\": \"Tells you what you're about to loot. It no longer lower-cases or adds \\\"the\\\" - that's `the_`'s job, so names keep their capitals.\",\n+   \"change\": \"New roles get a case in the match. The creature line's two branches are the same - one would do. Put it in a sentence with `the_`.\"\n+  },\n+  \"func the_\": {\n+   \"role\": \"A title put in a sentence: \\\"the pirate\\\", \\\"the Minotaur\\\", \\\"Kilon Alios\\\".\",\n+   \"how\": \"A title starting \\\"The \\\" gets a small \\\"the\\\"; one starting with a capital is a name and stays as it is; anything else gets \\\"the \\\" in front.\",\n+   \"why\": \"Before, \\\"The Minotaur\\\" read \\\"Looted the the minotaur\\\"; names keep their capitals and never get a \\\"the\\\" twice.\",\n+   \"change\": \"Used by `prompt` and `give`. A common noun with a capital (\\\"Skeleton warrior\\\") would read as a name - keep such labels small or give them a \\\"loot_title\\\".\",\n+   \"hash\": \"218e7f889290\"\n   },\n   \"func contents_for\": {\n    \"hash\": \"404b7015f89a\",",
+      "added": 14,
+      "removed": 7,
+      "title": "Notes current",
+      "note": "Restamped for the code as it is now."
+     }
+    ],
+    "added": 17,
+    "removed": 10
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/life/cosmos_npc.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes rewritten for the changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -61,11 +61,11 @@ \n    \"change\": \"Called by Cosmos when a cave wakes.\"\n   },\n   \"func _as_foe\": {\n-   \"hash\": \"e4dbc0e4772e\",\n+   \"hash\": \"110d2d3097aa\",\n    \"role\": \"Sets the stats of a skeleton, demon, demon lord, bronze guardian or the Minotaur.\",\n-   \"how\": \"Seeds its RNG, sets role and model to the kind (a guardian wears the Minoan android, the Minotaur his own model or the demon's if it's missing), health (60 / 150 / 600 / 140 / 2600), size and reach (the Minotaur's half as long again). In the Labyrinth (`dungeon.maze`) every foe but the Minotaur has twice the health and all hit 2.5 times as hard. Then its name and a first attack delay.\",\n-   \"why\": \"Shared by all the dead so dungeons, caves and the Labyrinth stay alike; the Labyrinth is meant to be deadly.\",\n-   \"change\": \"Balance the dead here; their blows are in `_blow`, speeds in `_dungeon_fight` / `_cave_fight`. `dungeon` must be set before this runs for the Labyrinth's boost. The Minotaur's scale is per model: change it with the model's size.\"\n+   \"how\": \"Seeds its RNG, sets role and model to the kind (a guardian wears the Minoan android, the Minotaur his own model or the demon's if it's missing), health (60 / 150 / 600 / 140 / 26000), size and reach (the Minotaur's half as long again). In the Labyrinth (`dungeon.maze`) every foe but the Minotaur has twice the health and all hit 2.5 times as hard. Then its name and a first attack delay.\",\n+   \"why\": \"Shared by all the dead so dungeons, caves and the Labyrinth stay alike; the Labyrinth is meant to be deadly. The Minotaur's health went ten times up (2600 to 26000) so his fight lasts.\",\n+   \"change\": \"Balance the dead here; their blows are in `_blow`, speeds in `_dungeon_fight` / `_cave_fight`. `dungeon` must be set before this runs for the Labyrinth's boost. The Minotaur's scale is per model: change it with the model's size; his yield point is a share of max_hp (MINOTAUR_YIELD), so it scales too.\"\n   },\n   \"func citizen_of\": {\n    \"hash\": \"5b9952d7b881\",",
+      "added": 4,
+      "removed": 4,
+      "title": "Notes current",
+      "note": "Restamped for the code as it is now."
+     },
+     {
+      "diff": "@@ -344,11 +344,11 @@ \n    \"change\": \"Uses `CosmosWalker.CARRY_AT`; keep scale in step with yours.\"\n   },\n   \"func _dungeon_fight\": {\n-   \"hash\": \"f320197b8b6a\",\n-   \"role\": \"A dungeon's dead coming for you: skeletons, guardians and demons rush and strike, demons hurl fire from afar and claw up close; the Minotaur fights his own way (minotaur_fight.gd); a yielded Minotaur kneels and watches.\",\n-   \"how\": \"In dungeon space: only when you're on its level; hidden and frozen when far. The Minotaur (not yielded) is handed to `MINOTAUR.step` - his throne, his labrys's swings, his leap - which places him itself. A yielded Minotaur turns to face you within 30 m, never hides, and plays `yield_idle` once his `yield` clip ends. The rest run at you (speeds by role), demons shoot over 5 m, all strike within reach (`_blow` x `dmg_k`; bolts x `dmg_k` too), then pushed out of walls and set on the floor.\",\n-   \"why\": \"Dungeon space keeps them in its rooms; freezing far ones keeps big dungeons cheap; the kneeling loop keeps the beaten Minotaur alive-looking after he yields. The boss's fight is long enough to deserve a file of its own, and that file can change live.\",\n-   \"change\": \"Speeds and ranges are literals here and mirrored in `_cave_fight` - change both. `busy` lists the one-shot clips not to interrupt; add new attack clips there. The Minotaur's branch below `step` only runs once he's yielded (step returns false then).\"\n+   \"hash\": \"7043458cba20\",\n+   \"role\": \"A dungeon's dead coming for you: skeletons, guardians and demons rush and strike, demons hurl fire from afar and claw up close; the Minotaur fights his own way (minotaur_fight.gd); a yielded Minotaur kneels still.\",\n+   \"how\": \"In dungeon space: only when you're on its level; hidden and frozen when far. The Minotaur (not yielded) is handed to `MINOTAUR.step` - his throne, his labrys's swings, his leap - which places him itself. A yielded Minotaur never hides, keeps the facing he knelt with, and plays `yield_idle` once his `yield` clip ends. The rest run at you (speeds by role), demons shoot over 5 m, all strike within reach (`_blow` x `dmg_k`; bolts x `dmg_k` too), then pushed out of walls and set on the floor.\",\n+   \"why\": \"Dungeon space keeps them in its rooms; freezing far ones keeps big dungeons cheap; the kneeling loop keeps the beaten Minotaur alive-looking after he yields, and he no longer turns after you - a beaten foe kneels as he fell.\",\n+   \"change\": \"Speeds and ranges are literals here and mirrored in `_cave_fight` - change both. `busy` lists the one-shot clips not to interrupt; add new attack clips there. The Minotaur's branch below `step` only runs once he's yielded (step returns false then); `d = INF` keeps him out of the chase branch.\"\n   },\n   \"func _cave_fight\": {\n    \"hash\": \"e4f77cd66c01\",",
+      "added": 5,
+      "removed": 5,
+      "title": "Notes current",
+      "note": "Restamped for the code as it is now."
+     }
+    ],
+    "added": 9,
+    "removed": 9
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/life/minotaur_fight.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes rewritten for the changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -1,7 +1,7 @@ \n {\n  \"file\": {\n   \"role\": \"The Minotaur's own fight in the Labyrinth's hall: seated on his throne till you come in, up with a roar, his labrys swung in both fists, a leap at you from range that ends in a slam - its numbers, its states and the moves of each.\",\n-  \"principles\": \"No class_name and no variables of its own on him: static functions taking the CosmosNpc, his state in metas (\\\"mino\\\", \\\"leap_cd\\\"; the throne's \\\"throne\\\", \\\"throne_seat\\\", \\\"arena_in\\\" set by Cosmos) - so the running game takes a change by a hot reload. Timings come from the clips' frames (moves.py: the hit frames, the leap's off / land) at 30 fps; places are dungeon-local, every move through CosmosDungeon.push / floor_top so he stays in the maze's solids whatever the hall's size.\",\n+  \"principles\": \"No class_name and no variables of its own on him: static functions taking the CosmosNpc, his state in metas (\\\"mino\\\", \\\"leap_cd\\\"; the throne's \\\"throne\\\", \\\"throne_seat_l\\\" (in the maze's own frame), \\\"arena_in\\\" set by Cosmos) - so the running game takes a change by a hot reload. Timings come from the clips' frames (moves.py: the hit frames, the leap's off / land) at 30 fps; places are dungeon-local, every move through CosmosDungeon.push / floor_top so he stays in the maze's solids whatever the hall's size.\",\n   \"change\": \"Damage and reach in BLOWS / REACH / SLAM_*; the leap's range and rhythm in LEAP_*; clip frames must match moves.py (tests/test_gear.gd checks). New moves: a state under \\\"mino\\\" (its \\\"do\\\"), a branch in `step`, a function stepping it.\"\n  },\n  \"blocks\": {",
+      "added": 1,
+      "removed": 1,
+      "title": "Notes current",
+      "note": "Restamped for the code as it is now."
+     },
+     {
+      "diff": "@@ -25,11 +25,11 @@ \n    \"change\": \"Return false now and then for an occasional stagger.\"\n   },\n   \"func _throne\": {\n-   \"hash\": \"d080b9ee17c8\",\n+   \"hash\": \"7b9067123da1\",\n    \"role\": \"Seated, waiting: held on the throne's seat, playing throne_idle, till you're in his hall.\",\n-   \"how\": \"Puts him at \\\"throne_seat\\\" (the transform Cosmos gave: his feet's place, facing out) and keeps _tl / facing with it; rises when \\\"arena_in\\\" says you're inside - or, without it, when you're within 14 m.\",\n-   \"why\": \"The clip is made with its root at his feet, so the seat's transform is where he stands up; asking the hall's own test keeps this file free of its size.\",\n-   \"change\": \"The seat's height and depth are moves.py's THRONE_* (x1.6) - DungeonLook.THRONE_SEAT_H / THRONE_SEAT_BACK size the throne to them.\"\n+   \"how\": \"Takes the seat from \\\"throne_seat_l\\\" (in the maze's own frame) turned into world space through the dungeon's transform each frame - or an old world-space \\\"throne_seat\\\" - puts him there and keeps _tl / facing with it; rises when \\\"arena_in\\\" says you're inside - or, without it, when you're within 14 m.\",\n+   \"why\": \"The clip is made with its root at his feet, so the seat's transform is where he stands up. A seat kept in world space went stale when the floating origin shifted the world - it sent him 320 m away; the maze's frame moves with the maze. Asking the hall's own test keeps this file free of its size.\",\n+   \"change\": \"Keep the seat in the dungeon's frame. The seat's height and depth are moves.py's THRONE_* (x1.6) - DungeonLook.THRONE_SEAT_H / THRONE_SEAT_BACK size the throne to them.\"\n   },\n   \"func _rise\": {\n    \"hash\": \"14fc0e6c0339\",",
+      "added": 4,
+      "removed": 4,
+      "title": "Notes current",
+      "note": "Restamped for the code as it is now."
+     }
+    ],
+    "added": 5,
+    "removed": 5
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/space/cosmos/cw_caves.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes rewritten for the changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -228,11 +228,11 @@ \n    \"hash\": \"a349d0ddea89\"\n   },\n   \"func _labyrinth_wake\": {\n+   \"hash\": \"a39196726dd4\",\n    \"role\": \"Peoples the Labyrinth: guards round each treasure room's chest, skeletons, demons and bronze guardians along its passages, thicker toward the heart, and the Minotaur on his throne in the hall.\",\n-   \"how\": \"Seeded from the site. The hall is the room `MAZE_HALL` wide; a treasure room (wider than a place) gets three or four foes in a ring round its middle, tougher in the deeper half. Each other place two or more deep has a one-in-three chance of a foe (up to `LABYRINTH_FOES`), the deeper the likelier a guardian or demon. The Minotaur sits at the throne (the dungeon's `throne` meta) with metas `throne`, `throne_seat` (his seated transform) and `arena_in` (a test of whether a point is in his hall); if he was already beaten he stands yielded at `MINOTAUR_YIELD` health in the hall's middle.\",\n-   \"why\": \"The way gets harder the further you go; he waits seated till you come into his hall or hurt him (CosmosNpc's minotaur reads the metas); his surrender is kept across visits.\",\n-   \"change\": \"Keep the draw order stable (the same foes each visit). Strength comes from CosmosNpc (`_as_foe` doubles health and sets `dmg_k` in a maze). More foes cost frame time - they freeze when far, but each is a node.\",\n-   \"hash\": \"ea47274a7178\"\n+   \"how\": \"Seeded from the site. The hall is the room `MAZE_HALL` wide; a treasure room (wider than a place) gets three or four foes in a ring round its middle, tougher in the deeper half. Each other place two or more deep has a one-in-three chance of a foe (up to `LABYRINTH_FOES`), the deeper the likelier a guardian or demon. The Minotaur sits at the throne (the dungeon's `throne` meta) with metas `throne`, `throne_seat_l` (his seated transform in the maze's own frame) and `arena_in` (a test of whether a point is in his hall); if he was already beaten he stands yielded at `MINOTAUR_YIELD` health in the hall's middle.\",\n+   \"why\": \"The way gets harder the further you go; he waits seated till you come into his hall or hurt him (CosmosNpc's minotaur reads the metas); his surrender is kept across visits. The seat is in the maze's frame because the floating origin moves the world under it - a world-space seat sent him far off.\",\n+   \"change\": \"Keep the draw order stable (the same foes each visit). Strength comes from CosmosNpc (`_as_foe` doubles health and sets `dmg_k` in a maze). More foes cost frame time - they freeze when far, but each is a node. Anything stored for later (seats, spots) goes in the dungeon's frame, not world space.\"\n   },\n   \"func labyrinth_found\": {\n    \"role\": \"Whether you've found this world's Labyrinth.\",",
+      "added": 4,
+      "removed": 4,
+      "title": "Notes current",
+      "note": "Restamped for the code as it is now."
+     }
+    ],
+    "added": 4,
+    "removed": 4
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/space/cosmos/cw_life.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes rewritten for the changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -27,10 +27,10 @@ \n    \"change\": \"Changing the seed formula or rules moves every camp in every saved game. Up to 400 tries keeps it from looping forever on a world of water.\"\n   },\n   \"func _life\": {\n-   \"hash\": \"115d16bc9422\",\n-   \"role\": \"Twice a second: keeps the life around you - frees what's far, spawns animals up to the planet's cap, builds camps near you and turns out their guards.\",\n-   \"how\": \"Frees creatures and NPCs off this planet or beyond `LIFE_GONE`, runs caves and dungeons first (the surface waits while you're below), then spawns a herd or one animal at a random spot 70-170 m away, out of the sea and towns, then handles camps by distance.\",\n-   \"why\": \"Spawning only near you keeps node counts and frame time low on worlds that are thousands of kilometres round.\",\n+   \"hash\": \"0047010ec106\",\n+   \"role\": \"Twice a second: notes a safe spot, keeps the life around you - frees what's far, spawns animals up to the planet's cap, builds camps near you and turns out their guards.\",\n+   \"how\": \"First `_safe_note` (the trail you're set down on when downed). Frees creatures and NPCs off this planet or beyond `LIFE_GONE`, runs caves and dungeons first (the surface waits while you're below), then spawns a herd or one animal at a random spot 70-170 m away, out of the sea and towns, then handles camps by distance.\",\n+   \"why\": \"Spawning only near you keeps node counts and frame time low on worlds that are thousands of kilometres round. The safe note rides this tick so it costs nothing per frame.\",\n    \"change\": \"Called from cw_frame.gd every 0.5 s. Caps per planet type are in `LIFE_CAP`; predators are made rarer by re-rolling to the first species. Guards come one a tick to avoid a hitch.\"\n   },\n   \"func _build_camp\": {",
+      "added": 4,
+      "removed": 4,
+      "title": "Notes current",
+      "note": "Restamped for the code as it is now."
+     },
+     {
+      "diff": "@@ -68,11 +68,37 @@ \n    \"why\": \"Same flow for people and animals keeps rewards consistent.\",\n    \"change\": \"Called by CosmosNpc.\"\n   },\n+  \"const SAFE_SPACING\": {\n+   \"role\": \"The trail of safe spots: how far apart and how often they're noted, how many kept, how long before going down a spot must be, and how far from foes.\",\n+   \"change\": \"SAFE_BEFORE stops you waking where you fell (at the cliff's edge, in the fight); SAFE_KEEP x the spacing is how far back you might wake; SAFE_FOE_R is checked both when noting and when choosing.\",\n+   \"hash\": \"7b8c6990511d\"\n+  },\n+  \"func _safe_note\": {\n+   \"role\": \"Notes where you stand on foot as a safe spot, when it is one.\",\n+   \"how\": \"Only on a planet, off any deck, up, on the ground, not swimming, over half health and no foe within SAFE_FOE_R. Appends [ms, planet name, position in the planet's frame] to the walker's \\\"safe_trail\\\" meta, skipping a spot too close to the last one and too soon after it; keeps SAFE_KEEP.\",\n+   \"why\": \"Downed, you're set down a little way back instead of in a far town. The planet's frame survives the floating origin's shifts; the meta keeps the walker's script free of new variables (live reload).\",\n+   \"change\": \"Called from `_life` (every 0.5 s). Add new unsafe states to the early returns.\",\n+   \"hash\": \"4cf2f1a057a2\"\n+  },\n+  \"func _foe_near\": {\n+   \"role\": \"Whether a living foe is within SAFE_FOE_R of a point.\",\n+   \"how\": \"Checks NPCs by hostile role (pirates, the Minotaur, the dead, a hostile warden) and predator creatures, the dead ones skipped.\",\n+   \"why\": \"A safe spot must not wake you beside what downed you.\",\n+   \"change\": \"A new hostile role goes in the list.\",\n+   \"hash\": \"9ad4298e5561\"\n+  },\n+  \"func _safe_spot\": {\n+   \"role\": \"The newest safe spot to set you down at, or Vector3.INF if none.\",\n+   \"how\": \"Walks the \\\"safe_trail\\\" back from the newest, skipping other planets and spots noted less than SAFE_BEFORE before you went down (\\\"downed_ms\\\"), and takes the first with no foe near now; the trail is cut after it.\",\n+   \"why\": \"The last moments before going down are where things went wrong; cutting the trail means a second fall sends you further back, not to the same spot.\",\n+   \"change\": \"Returns a world position; the caller lifts it a little off the ground.\",\n+   \"hash\": \"7762f51b29cf\"\n+  },\n   \"func walker_downed\": {\n-   \"hash\": \"9126a747c650\",\n-   \"role\": \"Brings you back after being downed on foot: to your bed, a town's field, or your ship's ramp.\",\n-   \"how\": \"After 2.5 s, revives the walker in your built bed on this world if any, else beside the nearest town's landing field if your ship is elsewhere, else by the foot of your ship's ramp; then shifts the origin.\",\n-   \"why\": \"No game over on foot: you lose time, not the save. The timer is paused with the game.\",\n+   \"hash\": \"85f25b26b42e\",\n+   \"role\": \"Brings you back after being downed on foot: to a recent safe spot nearby, your bed, a town's field, or your ship's ramp.\",\n+   \"how\": \"Notes when you went down (\\\"downed_ms\\\" meta), then after 2.5 s revives the walker at `_safe_spot` if there is one (not aboard a deck), else in your built bed on this world, else beside the nearest town's landing field if your ship is elsewhere, else by the foot of your ship's ramp; then shifts the origin.\",\n+   \"why\": \"No game over on foot: you lose time, not the save - and not the walk back from a town. The timer is paused with the game.\",\n    \"change\": \"Each place puts you on the floor just above the ground; a new respawn place goes before the ship fallback.\"\n   },\n   \"func station_near_to\": {",
+      "added": 30,
+      "removed": 4,
+      "title": "Notes current",
+      "note": "Restamped for the code as it is now."
+     }
+    ],
+    "added": 34,
+    "removed": 8
+   },
+   {
+    "path": "scripts/world/life/cosmos_dungeon.gd",
+    "kind": "modified",
+    "explanation": "A dungeon's camera reach comes from its own size: the Labyrinth's walls are checked all the way in.",
+    "hunks": [
+     {
+      "diff": "@@ -66,11 +66,11 @@ func setup\n \t\tstyle = \"labyrinth\"\n \tname = \"Labyrinth\" if maze else (\"Dungeon\" if style == \"dungeon\" else \"Cave\")\n \tadd_to_group(\"cam_solid\")\n-\tset_meta(\"cam_reach\", CELL * 8.0)\n \tvar seed: int = s[\"seed\"]\n \tset_meta(\"edit_key\", \"dungeon/%s/%d\" % [style, seed])   # (the Live Editor's edits: this one - its seed lays it out)\n \tvar st := style\n \t_boxes = boxes_of(seed, maze)\n+\tset_meta(\"cam_reach\", reach_of(_boxes))\n \t_task = Jobs.add(func(): _out = _make(st, seed), false, \"dungeon\")\n \n ",
+      "added": 1,
+      "removed": 1,
+      "title": "Reach from its boxes",
+      "note": "setup asks reach_of instead of a fixed 120 m.",
+      "bubbles": [
+       {
+        "at": "reach_of(_boxes)",
+        "text": "the farthest inside corner + 10 m"
+       }
+      ]
+     },
+     {
+      "diff": "@@ -273,6 +273,16 @@ func cam_keep\n \treturn to_global(l)\n \n \n+## How far its insides reach from its origin (its doorway), m - and a margin: the camera checks its walls only that\n+## near (Cosmos.camera_clear's \"cam_reach\"; the Labyrinth, ~180 m across, went past a fixed 64 m and later 120 m).\n+static func reach_of(boxes: Array) -> float:\n+\tvar r := CELL * 8.0\n+\tfor b: AABB in boxes:\n+\t\tfor k in 8:\n+\t\t\tr = maxf(r, b.get_endpoint(k).length() + 10.0)\n+\treturn r\n+\n+\n ## Indoors everywhere (the light that goes with you).\n func indoors(_p: Vector3) -> bool:\n \treturn true",
+      "added": 10,
+      "removed": 0,
+      "title": "reach_of",
+      "note": "The farthest corner of its inside boxes from the origin (its doorway), plus a margin; never under 8 cells.",
+      "bubbles": [
+       {
+        "at": "static func reach_of",
+        "text": "260 m for the Labyrinth, 120 m at least"
+       },
+       {
+        "at": "get_endpoint(k).length()",
+        "text": "each box's 8 corners"
+       }
+      ]
+     }
+    ],
+    "added": 11,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/life/cosmos_loot.gd",
+    "kind": "modified",
+    "explanation": "Loot titles kept as written and put in a sentence by the_(): \"Looted the Minotaur\", \"Kilon Alios\".",
+    "hunks": [
+     {
+      "diff": "@@ -47,10 +47,10 @@ static func of\n \n ## The prompt for the loot in reach ([text, \"loot\"]), or [] (Cosmos.terminal_here).\n static func prompt(c: Node) -> Array:\n-\tvar e := of(c).near()\n+\tvar e: Dictionary = of(c).near()\n \tif e.is_empty():\n \t\treturn []\n-\treturn [\"Loot the %s\" % str(e[\"title\"]), \"loot\"]\n+\treturn [\"Loot %s\" % the_(str(e[\"title\"])), \"loot\"]\n \n \n func _ready() -> void:",
+      "added": 2,
+      "removed": 2,
+      "title": "Prompt",
+      "note": "The title through the_; a variable typed (a live reload couldn't infer it).",
+      "bubbles": [
+       {
+        "at": "the_(str(e[\"title\"]))",
+        "text": "\"Loot the Minotaur\""
+       }
+      ]
+     },
+     {
+      "diff": "@@ -185,7 +185,7 @@ func give\n \t\t\tleft.append(Items.display_name(id))\n \t\telse:\n \t\t\tcontents.erase(id)\n-\tvar text := \"Looted the %s: %s\" % [str(e[\"title\"]), \", \".join(got) if not got.is_empty() else \"nothing you have room for\"]\n+\tvar text := \"Looted %s: %s\" % [the_(str(e[\"title\"])), \", \".join(got) if not got.is_empty() else \"nothing you have room for\"]\n \tif not left.is_empty():\n \t\ttext += \" (no room for the %s)\" % \", \".join(left)\n \tif cosmos and cosmos.get(\"hud\"):",
+      "added": 1,
+      "removed": 1,
+      "title": "The log line",
+      "note": "\"Looted the Minotaur: ...\".",
+      "bubbles": [
+       {
+        "at": "Looted %s",
+        "text": "no doubled \"the\""
+       }
+      ]
+     },
+     {
+      "diff": "@@ -222,7 +222,16 @@ static func title_of\n \t\t\treturn \"caravan guard\" if body is CosmosTraveller else \"guard\"\n \t\t\"trader\", \"courier\", \"pilgrim\", \"vendor\", \"pilot\":\n \t\t\treturn role\n-\treturn str(body.get(\"label\")).to_lower() if str(body.get(\"label\")) != \"\" else \"body\"\n+\treturn str(body.get(\"label\")) if str(body.get(\"label\")) != \"\" else \"body\"   # (a name as it's written: \"The Minotaur\", \"Kilon Alios\")\n+\n+\n+## A body's title in a sentence: \"the pirate\"; a name as it is (\"Kilon Alios\"), its own \"The\" made \"the\" (\"the Minotaur\").\n+static func the_(title: String) -> String:\n+\tif title.begins_with(\"The \"):\n+\t\treturn \"the \" + title.substr(4)\n+\tif title != \"\" and title[0] != title[0].to_lower():\n+\t\treturn title\n+\treturn \"the \" + title\n \n \n ## A body's loot: item id -> how many (\"credits\": drachmas). Never empty.",
+      "added": 10,
+      "removed": 1,
+      "title": "title_of and the_",
+      "note": "The label as written; the_ adds \"the\" to common titles, leaves names, lowers a name's own \"The\".",
+      "bubbles": [
+       {
+        "at": "static func the_",
+        "text": "\"the pirate\", \"Kilon Alios\", \"the Minotaur\""
+       }
+      ]
+     }
+    ],
+    "added": 13,
+    "removed": 4
+   },
+   {
+    "path": "scripts/world/life/cosmos_npc.gd",
+    "kind": "modified",
+    "explanation": "The Minotaur: ten times the health, and still when he kneels.",
+    "hunks": [
+     {
+      "diff": "@@ -136,7 +136,7 @@ func _as_foe\n \telif kind == \"minotaur\":\n \t\tlabel = \"The Minotaur\"\n \t\tmodel_id = \"minotaur\" if Stage3D.has_model(\"minotaur\") else \"demon\"\n-\t\tmax_hp = 2600.0\n+\t\tmax_hp = 26000.0   # (ten times what he had: 2600)\n \t\tscale_k = 1.6 if model_id == \"minotaur\" else 1.9   # (the model's man-sized: half as big again)\n \telse:\n \t\tlabel = \"Demon lord\" if boss else \"Demon\"",
+      "added": 1,
+      "removed": 1,
+      "title": "Health",
+      "note": "2600 -> 26000; he yields at the same share of it.",
+      "bubbles": [
+       {
+        "at": "26000.0",
+        "text": "ten times"
+       }
+      ]
+     },
+     {
+      "diff": "@@ -1147,9 +1147,7 @@ func _dungeon_fight\n \t\t\td = to.length()\n \t# (rooms away, behind its walls: not drawn, not animated - nor moving, it waits)\n \tvar far := d > 36.0 * scale_k\n-\tif yielded:   # (the Minotaur on his knees: he watches you, no more)\n-\t\tif d < 30.0 and d > 0.1:\n-\t\t\tfacing = to.normalized()\n+\tif yielded:   # (the Minotaur on his knees: still, as he knelt - he doesn't turn after you)\n \t\tfar = false\n \t\td = INF\n \tif visible == far:",
+      "added": 1,
+      "removed": 3,
+      "title": "Kneeling",
+      "note": "He no longer turns to face you every frame.",
+      "bubbles": [
+       {
+        "at": "if yielded:",
+        "text": "still, as he knelt"
+       }
+      ]
+     }
+    ],
+    "added": 2,
+    "removed": 4
+   },
+   {
+    "path": "scripts/world/life/minotaur_fight.gd",
+    "kind": "modified",
+    "explanation": "The throne's seat read in the maze's frame, so the floating origin can't move it away from the hall.",
+    "hunks": [
+     {
+      "diff": "@@ -1,7 +1,7 @@ \n extends RefCounted\n ## The Minotaur's own fight (CosmosNpc, role \"minotaur\": the Labyrinth's master, in the hall at its heart) - loaded by\n ## path (no class of its own: a live reload takes it), its state on him as metas (his script gains no variables):\n-##   on his throne (\"throne\", \"throne_seat\", \"arena_in\" - set by Cosmos._labyrinth_wake): seated (throne_idle) till\n+##   on his throne (\"throne\", \"throne_seat_l\" - in the maze's frame, \"arena_in\" - set by Cosmos._labyrinth_wake): seated (throne_idle) till\n ##     you come into his hall or hurt him - then up with a roar (throne_rise) and at you;\n ##   \"mino\": what he's doing - {\"do\": \"rise\" / \"swing\" / \"leap\", \"t\": s in it, ...}; none: closing on you;\n ##   \"leap_cd\": s till he may leap again.",
+      "added": 1,
+      "removed": 1,
+      "title": "Header",
+      "note": "The seat's new meta named."
+     },
+     {
+      "diff": "@@ -94,7 +94,9 @@ ## Seated, waiting: held on the throne's seat \n ## Seated, waiting: held on the throne's seat (its transform: his feet's place, facing out) till you come into his\n ## hall (arena_in) - or near him without it.\n static func _throne(n, me: Node3D) -> void:\n-\tvar seat: Transform3D = n.get_meta(\"throne_seat\", n.global_transform)\n+\tvar seat: Transform3D = n.get_meta(\"throne_seat\", n.global_transform)   # (an old one: in world space)\n+\tif n.has_meta(\"throne_seat_l\"):   # (the maze's frame: the floating origin shifts the world, not the maze's own)\n+\t\tseat = n.dungeon.global_transform * (n.get_meta(\"throne_seat_l\") as Transform3D)\n \tn.global_transform = seat\n \tn._tl = n.dungeon.to_local(seat.origin)\n \tvar f: Vector3 = n.dungeon.global_basis.inverse() * -seat.basis.z",
+      "added": 3,
+      "removed": 1,
+      "title": "The seat",
+      "note": "throne_seat_l turned into world space by the maze's transform each frame; an old world-space seat still read.",
+      "bubbles": [
+       {
+        "at": "throne_seat_l",
+        "text": "in the maze's frame"
+       },
+       {
+        "at": "n.dungeon.global_transform *",
+        "text": "to world space, now"
+       }
+      ]
+     }
+    ],
+    "added": 4,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/space/cosmos/cw_caves.gd",
+    "kind": "modified",
+    "explanation": "The Labyrinth's wake stores the throne's seat in the maze's frame.",
+    "hunks": [
+     {
+      "diff": "@@ -377,16 +377,15 @@ func _labyrinth_wake\n \t\tm.yielded = true\n \t\tm.hp = m.max_hp * CosmosNpc.MINOTAUR_YIELD\n \telif not th.is_empty():   # (on his throne till you come into his hall - or hurt him: then he rises - CosmosNpc's minotaur)\n-\t\tvar face: Vector3 = d.global_basis * (th[\"face\"] as Vector3)\n \t\tm.set_meta(\"throne\", true)\n-\t\tm.set_meta(\"throne_seat\", Transform3D(Basis.looking_at(face, d.global_basis.y), d.to_global(th[\"at\"])))\n+\t\tm.set_meta(\"throne_seat_l\", Transform3D(Basis.looking_at(th[\"face\"] as Vector3, Vector3.UP), th[\"at\"]))   # (in the maze's frame: the world's origin moves under it)\n \t\tvar arena := hall.grow(-0.5)\n \t\tm.set_meta(\"arena_in\", func(p: Vector3) -> bool:\n \t\t\tif not is_instance_valid(d):\n \t\t\t\treturn false\n \t\t\tvar l := d.to_local(p)\n \t\t\treturn l.y > -1.0 and l.y < CosmosDungeon.MAZE_H and arena.has_point(Vector2(l.x, l.z)))\n-\t\tm.global_basis = m.get_meta(\"throne_seat\").basis\n+\t\tm.global_basis = d.global_basis * (m.get_meta(\"throne_seat_l\") as Transform3D).basis\n \te[\"foes\"].append(m)\n \n ",
+      "added": 2,
+      "removed": 3,
+      "title": "Seat stored locally",
+      "note": "The throne's spot and facing as the maze has them.",
+      "bubbles": [
+       {
+        "at": "throne_seat_l",
+        "text": "no world space stored"
+       }
+      ]
+     }
+    ],
+    "added": 2,
+    "removed": 3
+   },
+   {
+    "path": "scripts/world/space/cosmos/cw_life.gd",
+    "kind": "modified",
+    "explanation": "Downed on foot: you wake at a recent safe spot nearby, not back in the town.",
+    "hunks": [
+     {
+      "diff": "@@ -47,6 +47,7 @@ func camps_of\n \n \n func _life() -> void:\n+\t_safe_note()\n \tcreatures = creatures.filter(func(x): return is_instance_valid(x))\n \tnpcs = npcs.filter(func(x): return is_instance_valid(x))\n \tvar pl := life_planet()",
+      "added": 1,
+      "removed": 0,
+      "title": "Noted every life step",
+      "note": "_safe_note runs with the rest of life (paced inside).",
+      "bubbles": [
+       {
+        "at": "_safe_note()",
+        "text": "twice a second"
+       }
+      ]
+     },
+     {
+      "diff": "@@ -234,8 +235,70 @@ func npc_died\n \t\thud.flash(\"%s down\" % (n.label if n.label != \"\" else \"Pirate\"), 2.0)\n \n \n-## Downed on foot: the ship's drones bring you back to it, whole.\n+## Where you've stood safe lately (the walker's meta \"safe_trail\": [[ms, world's name, its local spot]...], newest\n+## last; noted at 2 Hz by _life): on the ground, not swimming, not in a ship or a hangar, no foe near.\n+const SAFE_SPACING := 3.0     # m between notes (or SAFE_EVERY s, standing still)\n+const SAFE_EVERY := 2000      # ms\n+const SAFE_KEEP := 120        # notes kept (a minute or two of walking)\n+const SAFE_BEFORE := 4000     # ms: you wake where you stood at least this long before you went down (not at the cliff's edge)\n+const SAFE_FOE_R := 20.0      # m: no foe alive this near the spot\n+\n+\n+func _safe_note() -> void:\n+\tvar w := walker\n+\tif w == null or not is_instance_valid(w) or w.planet == null or w.deck != null or w.downed:\n+\t\treturn\n+\tif not w.on_ground or w.swimming or w.hp < w.MAX_HP * 0.5 or _foe_near(w.global_position):\n+\t\treturn\n+\tvar trail: Array = w.get_meta(\"safe_trail\", [])\n+\tvar now := Time.get_ticks_msec()\n+\tvar pl_name := str(w.planet.name)\n+\tvar local := w.planet.to_local(w.global_position)\n+\tif not trail.is_empty():\n+\t\tvar last: Array = trail[-1]\n+\t\tif str(last[1]) == pl_name and (last[2] as Vector3).distance_to(local) < SAFE_SPACING and now - int(last[0]) < SAFE_EVERY:\n+\t\t\treturn\n+\ttrail.append([now, pl_name, local])\n+\twhile trail.size() > SAFE_KEEP:\n+\t\ttrail.pop_front()\n+\tw.set_meta(\"safe_trail\", trail)\n+\n+\n+## A foe alive within SAFE_FOE_R m of world point `p`: the dungeons' dead and their master, pirates, a warden turned on\n+## you, a predator.\n+func _foe_near(p: Vector3) -> bool:\n+\tfor n in npcs:\n+\t\tif is_instance_valid(n) and not n.dead and n.global_position.distance_to(p) < SAFE_FOE_R:\n+\t\t\tif n.role in [\"pirate\", \"minotaur\", \"skeleton\", \"demon\", \"guardian\"] or (n.role == \"warden\" and n.get(\"_hostile\")):\n+\t\t\t\treturn true\n+\tfor c in creatures:\n+\t\tif is_instance_valid(c) and not c.dead and c.global_position.distance_to(p) < SAFE_FOE_R and str(c.kind.get(\"temper\", \"\")) == \"predator\":\n+\t\t\treturn true\n+\treturn false\n+\n+\n+## The safe spot near where you went down (world space), or Vector3.INF: the newest from SAFE_BEFORE ms before, on this\n+## world, with no foe near it now.\n+func _safe_spot() -> Vector3:\n+\tvar w := walker\n+\tvar trail: Array = w.get_meta(\"safe_trail\", [])\n+\tvar down_at := int(w.get_meta(\"downed_ms\", Time.get_ticks_msec()))\n+\tfor i in range(trail.size() - 1, -1, -1):\n+\t\tvar e: Array = trail[i]\n+\t\tif str(e[1]) != str(w.planet.name) or down_at - int(e[0]) < SAFE_BEFORE:\n+\t\t\tcontinue\n+\t\tvar at: Vector3 = w.planet.to_global(e[2] as Vector3)\n+\t\tif not _foe_near(at):\n+\t\t\tw.set_meta(\"safe_trail\", trail.slice(0, i + 1))   # (what came after it: where things went wrong)\n+\t\t\treturn at\n+\treturn Vector3.INF\n+\n+\n+## Downed on foot: the ship's drones set you down whole, near where you fell - where you last stood safe (_safe_spot);\n+## with none, back at your bed, a town's field or your ship.\n func walker_downed() -> void:\n+\tif walker and is_instance_valid(walker):\n+\t\twalker.set_meta(\"downed_ms\", Time.get_ticks_msec())\n \tif hud:\n \t\thud.flash(\"Downed! Your ship's drones are bringing you back...\", 3.0)\n \tget_tree().create_timer(2.5, false).timeout.connect(func():",
+      "added": 63,
+      "removed": 1,
+      "title": "The trail",
+      "note": "Safe spots noted in the planet's frame; a foe check; the newest spot 4 s back with no foe near.",
+      "bubbles": [
+       {
+        "at": "const SAFE_BEFORE",
+        "text": "not the cliff's edge or the fight"
+       },
+       {
+        "at": "func _foe_near",
+        "text": "pirates, the dungeons' dead, the Minotaur, a hostile warden, predators"
+       },
+       {
+        "at": "func _safe_spot",
+        "text": "newest first; the trail cut after it"
+       }
+      ]
+     },
+     {
+      "diff": "@@ -244,6 +307,13 @@ func walker_downed\n \t\tvar pl := walker.planet\n \t\tif pl == null:\n \t\t\twalker.revive(walker.global_position)\n+\t\t\treturn\n+\t\tvar near := _safe_spot() if walker.deck == null else Vector3.INF\n+\t\tif near != Vector3.INF:   # (where you last stood safe, a little way back)\n+\t\t\twalker.revive(near + (near - pl.global_position).normalized() * 0.3)\n+\t\t\t_shift_origin(true)\n+\t\t\tif hud:\n+\t\t\t\thud.flash(\"Your drones set you down nearby\", 2.5)\n \t\t\treturn\n \t\tvar bed = CosmosBuilds.bed_on(pl)\n \t\tif bed != null:   # (your bed on this world: you wake in it)",
+      "added": 7,
+      "removed": 0,
+      "title": "Set down nearby",
+      "note": "When there's a safe spot, you revive there; otherwise as before.",
+      "bubbles": [
+       {
+        "at": "var near := _safe_spot()",
+        "text": "the newest safe spot, on foot"
+       }
+      ]
+     }
+    ],
+    "added": 71,
+    "removed": 1
+   }
+  ]
+ }
+}

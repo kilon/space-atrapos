@@ -61,11 +61,11 @@
    "change": "Called by Cosmos when a cave wakes."
   },
   "func _as_foe": {
-   "hash": "e4dbc0e4772e",
+   "hash": "110d2d3097aa",
    "role": "Sets the stats of a skeleton, demon, demon lord, bronze guardian or the Minotaur.",
-   "how": "Seeds its RNG, sets role and model to the kind (a guardian wears the Minoan android, the Minotaur his own model or the demon's if it's missing), health (60 / 150 / 600 / 140 / 2600), size and reach (the Minotaur's half as long again). In the Labyrinth (`dungeon.maze`) every foe but the Minotaur has twice the health and all hit 2.5 times as hard. Then its name and a first attack delay.",
-   "why": "Shared by all the dead so dungeons, caves and the Labyrinth stay alike; the Labyrinth is meant to be deadly.",
-   "change": "Balance the dead here; their blows are in `_blow`, speeds in `_dungeon_fight` / `_cave_fight`. `dungeon` must be set before this runs for the Labyrinth's boost. The Minotaur's scale is per model: change it with the model's size."
+   "how": "Seeds its RNG, sets role and model to the kind (a guardian wears the Minoan android, the Minotaur his own model or the demon's if it's missing), health (60 / 150 / 600 / 140 / 26000), size and reach (the Minotaur's half as long again). In the Labyrinth (`dungeon.maze`) every foe but the Minotaur has twice the health and all hit 2.5 times as hard. Then its name and a first attack delay.",
+   "why": "Shared by all the dead so dungeons, caves and the Labyrinth stay alike; the Labyrinth is meant to be deadly. The Minotaur's health went ten times up (2600 to 26000) so his fight lasts.",
+   "change": "Balance the dead here; their blows are in `_blow`, speeds in `_dungeon_fight` / `_cave_fight`. `dungeon` must be set before this runs for the Labyrinth's boost. The Minotaur's scale is per model: change it with the model's size; his yield point is a share of max_hp (MINOTAUR_YIELD), so it scales too."
   },
   "func citizen_of": {
    "hash": "5b9952d7b881",
@@ -344,11 +344,11 @@
    "change": "Uses `CosmosWalker.CARRY_AT`; keep scale in step with yours."
   },
   "func _dungeon_fight": {
-   "hash": "f320197b8b6a",
-   "role": "A dungeon's dead coming for you: skeletons, guardians and demons rush and strike, demons hurl fire from afar and claw up close; the Minotaur fights his own way (minotaur_fight.gd); a yielded Minotaur kneels and watches.",
-   "how": "In dungeon space: only when you're on its level; hidden and frozen when far. The Minotaur (not yielded) is handed to `MINOTAUR.step` - his throne, his labrys's swings, his leap - which places him itself. A yielded Minotaur turns to face you within 30 m, never hides, and plays `yield_idle` once his `yield` clip ends. The rest run at you (speeds by role), demons shoot over 5 m, all strike within reach (`_blow` x `dmg_k`; bolts x `dmg_k` too), then pushed out of walls and set on the floor.",
-   "why": "Dungeon space keeps them in its rooms; freezing far ones keeps big dungeons cheap; the kneeling loop keeps the beaten Minotaur alive-looking after he yields. The boss's fight is long enough to deserve a file of its own, and that file can change live.",
-   "change": "Speeds and ranges are literals here and mirrored in `_cave_fight` - change both. `busy` lists the one-shot clips not to interrupt; add new attack clips there. The Minotaur's branch below `step` only runs once he's yielded (step returns false then)."
+   "hash": "7043458cba20",
+   "role": "A dungeon's dead coming for you: skeletons, guardians and demons rush and strike, demons hurl fire from afar and claw up close; the Minotaur fights his own way (minotaur_fight.gd); a yielded Minotaur kneels still.",
+   "how": "In dungeon space: only when you're on its level; hidden and frozen when far. The Minotaur (not yielded) is handed to `MINOTAUR.step` - his throne, his labrys's swings, his leap - which places him itself. A yielded Minotaur never hides, keeps the facing he knelt with, and plays `yield_idle` once his `yield` clip ends. The rest run at you (speeds by role), demons shoot over 5 m, all strike within reach (`_blow` x `dmg_k`; bolts x `dmg_k` too), then pushed out of walls and set on the floor.",
+   "why": "Dungeon space keeps them in its rooms; freezing far ones keeps big dungeons cheap; the kneeling loop keeps the beaten Minotaur alive-looking after he yields, and he no longer turns after you - a beaten foe kneels as he fell.",
+   "change": "Speeds and ranges are literals here and mirrored in `_cave_fight` - change both. `busy` lists the one-shot clips not to interrupt; add new attack clips there. The Minotaur's branch below `step` only runs once he's yielded (step returns false then); `d = INF` keeps him out of the chase branch."
   },
   "func _cave_fight": {
    "hash": "e4f77cd66c01",

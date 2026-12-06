@@ -66,11 +66,11 @@ func setup(pl: CosmosPlanet, s: Dictionary) -> void:
 		style = "labyrinth"
 	name = "Labyrinth" if maze else ("Dungeon" if style == "dungeon" else "Cave")
 	add_to_group("cam_solid")
-	set_meta("cam_reach", CELL * 8.0)
 	var seed: int = s["seed"]
 	set_meta("edit_key", "dungeon/%s/%d" % [style, seed])   # (the Live Editor's edits: this one - its seed lays it out)
 	var st := style
 	_boxes = boxes_of(seed, maze)
+	set_meta("cam_reach", reach_of(_boxes))
 	_task = Jobs.add(func(): _out = _make(st, seed), false, "dungeon")
 
 
@@ -271,6 +271,16 @@ func cam_keep(p: Vector3, r: float, pivot: Vector3) -> Vector3:
 		if not moved:
 			break
 	return to_global(l)
+
+
+## How far its insides reach from its origin (its doorway), m - and a margin: the camera checks its walls only that
+## near (Cosmos.camera_clear's "cam_reach"; the Labyrinth, ~180 m across, went past a fixed 64 m and later 120 m).
+static func reach_of(boxes: Array) -> float:
+	var r := CELL * 8.0
+	for b: AABB in boxes:
+		for k in 8:
+			r = maxf(r, b.get_endpoint(k).length() + 10.0)
+	return r
 
 
 ## Indoors everywhere (the light that goes with you).
