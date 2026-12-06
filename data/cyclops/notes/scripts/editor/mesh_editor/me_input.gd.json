@@ -169,7 +169,7 @@
    "change": "Parts not in the tree use their local box; fine for loading."
   },
   "func _view_input": {
-   "hash": "8b1196c809b0",
+   "hash": "c7f71e2f5577",
    "role": "The 3D view's mouse handler: clicks select, drags orbit, pan, move the selection or draw a box, the wheel zooms, the right button opens the menu or flies.",
    "how": "First offers the event to the host, `mesh_ops`, the double-click and `curve_tools`; whatever's left is a small state machine on `_drag` (orbit / pan / box / fly) with presses remembered in `_press` / `_rpress` until the mouse moves 5 px.",
    "why": "One ordered entry point keeps tools from fighting over a click; the 5 px threshold separates clicks from drags.",
@@ -299,7 +299,7 @@
   "func menu": {
    "hash": "d2c9b64bbca1",
    "role": "Opens the right-click menu at the mouse: icon buttons, by category, for only what can be done now.",
-   "how": "Selects the part under the mouse first (Object mode), then picks the page by mode and selection: a sketch going on or curves picked - the curve tools' page; a mesh object's Edit mode - its element tools (`mesh_menu_groups`); an ECurve object's Edit mode - the curve tools' page for what's picked; Object mode with a solid selected - the whole-solid tools, mesh objects and ECurve objects alike, plus ECurves' bake / auto join / remesh (`object_items`); nothing selected - drawing and adding. The view's tools always. Then it builds the page, clamps it inside the window and plays the unfold animation.",
+   "how": "Selects the part under the mouse first (Object mode), then picks the page by mode and selection: a sketch going on or curves picked - the curve tools' page; a mesh object's Edit mode - its element tools (`mesh_menu_groups`); an ECurve object's Edit mode - the curve tools' page for what's picked; Object mode with an ECurve object selected - the whole-ECurve object tools, mesh objects and ECurve objects alike, plus ECurves' bake / auto join / remesh (`object_items`); nothing selected - drawing and adding. The view's tools always. Then it builds the page, clamps it inside the window and plays the unfold animation.",
    "why": "Only what fits the mode and the selection: merging, the knife and symmetry are Edit mode's and never show in Object mode, and an ECurve object gets Delete, Duplicate and the booleans like a mesh object (they were missing - it got the curve page).",
    "change": "Add tools in `mesh_menu_groups` or curve_tools' `menu_groups` / `object_items`, not here. `_menu_prev` keeps the part selected before the right-click (a boolean's operand). tests/test_curve_ecurve.gd test_object_menu_context checks Object mode's page."
   },
@@ -353,11 +353,11 @@
    "change": "Matching is by icon texture: two tools sharing an icon both hide. Mark a button with the `keep_shown` meta to keep it."
   },
   "func mesh_menu_groups": {
-   "hash": "12ebe3190dbc",
+   "hash": "5d19a928ad4d",
    "role": "The list of the editor's own tools for the right-click menu, by mode: each row [icon, name, keys, tooltip, action, available now].",
-   "how": "Object mode: T-pose and weapons (a character's - a skeleton there), transforms, duplicate, rename, hide/show (its icon \"eye_off\" or \"visible\" by the solid's state), delete, convert, rig, then Union / Difference / Intersection as Boolean modifiers (the clicked solid worked on, the other selected one the operand) and the mirror axes. Edit mode: select kinds, transforms, mesh operations (plus `mesh_ops.menu_items`), proportional editing and symmetry. Both: view and move-mode items.",
+   "how": "Object mode: T-pose and weapons (a character's - a skeleton there), transforms, duplicate, rename, hide/show (its icon \"eye_off\" or \"visible\" by the ECurve object's state), delete, convert to mesh, rig, then Union / Difference / Intersection as Boolean modifiers (the clicked ECurve object worked on, the other selected one the operand) and the mirror axes. Edit mode: select kinds, transforms, mesh operations (plus `mesh_ops.menu_items`), proportional editing and symmetry. Both: view and move-mode items.",
    "why": "One table drives the menu, its categories and `hide_menu_twins`, so a tool is added once.",
-   "change": "Add a row here; the 6th field says when it shows. Name it so it starts with a `MENU_CATS` entry, and keep icon names stable (twins are matched by icon)."
+   "change": "Add a row here; the 6th field says when it shows. Name it so it starts with a `MENU_CATS` entry, and keep icon names stable (twins are matched by icon). Converting to ECurve objects isn't here - it's the toolbar's one button."
   },
   "func _menu_page": {
    "hash": "f67e48f9dc2e",
@@ -367,7 +367,7 @@
    "change": "Button names `Menu_<tool>` are what tests look for; keep the pattern."
   },
   "const MENU_CATS": {
-   "hash": "619bd076c0b3",
+   "hash": "e9fefcc5bfa4",
    "role": "The right-click menu's categories in order, each with the tool-name prefixes that belong to it (Booleans: Union, Difference, Intersection and the curve tools' edge booleans).",
    "change": "A new tool lands in its category by name prefix; add a prefix here if it lands in Other. Order here is the order on screen."
   },
@@ -387,7 +387,7 @@
   },
   "func _toggle_mirror": {
    "hash": "19a96b57a727",
-   "role": "Turns one axis of the selected solid's mirror on or off - the right-click menu's mirror items.",
+   "role": "Turns one axis of the selected ECurve object's mirror on or off - the right-click menu's mirror items.",
    "how": "Copies the part's `mesh_mirror` settings, flips the axis (defaults: merge 0.001, clip on) and hands them to `set_mirror`, which edits the Mirror modifier in the stack (removing it when no axis is left).",
    "why": "A quick way to the stack's Mirror without opening the Modifiers tab.",
    "change": "Defaults here should match MeshMods.fresh(\"mirror\")."

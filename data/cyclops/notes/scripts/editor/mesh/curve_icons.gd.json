@@ -1,7 +1,7 @@
 {
  "file": {
   "role": "The icons of ECurves' Curve modelling tools and overview rows (every `m_cv_*` name), drawn as vector layers in the editor icons' style. EditorIcons.layers_of loads this file for any name starting with `m_cv_`.",
-  "principles": "- Icons are data: a list of layer dictionaries (lines, fills, circles) on a 20 x 20 grid, made with EditorIcons' helpers.\n- Colour code: the curve in gold (`E.GOLD`), solids and highlights in amber (`E.BLUE`, named before the palette changed), points white.\n- Kept in its own file so the main icon file stays manageable.",
+  "principles": "- Icons are data: a list of layer dictionaries (lines, fills, circles) on a 20 x 20 grid, made with EditorIcons' helpers.\n- Colour code: the curve in gold (`E.GOLD`), ECurve objects and highlights in amber (`E.BLUE`, named before the palette changed), points white.\n- Kept in its own file so the main icon file stays manageable.",
   "change": "- A new icon: a case in `layers` drawing on the 20 x 20 grid, and its name in `NAMES`.\n- Reuse `_bez`, `_arc`, `_dot`, `_c_hi` for the common shapes.\n- See them on the ECurves tool panel; they're cached by Icons once drawn."
  },
  "blocks": {

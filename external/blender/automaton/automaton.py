@@ -876,3 +876,8 @@ def build():
 GUN_HAND_R = (0.0, -0.075, -0.03)
 GUN_HAND_L = (0.0, 0.225, -0.035)
 
+
+# Its gear: assets of their own, not part of the body (build.py export: art/<id>_3d/<id>.glb each, skinned to the
+# automaton's bones by name - the game puts them on at run time, CosmosModels; replace a file, the automaton stays).
+# Each: the bones its parts are on (a bone and the bones under its name: "gun" takes "gun", "gun.*").
+GEAR = {"rifle": ("gun",), "holster": ("holster",)}

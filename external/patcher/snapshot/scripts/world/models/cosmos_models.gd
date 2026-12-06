@@ -28,6 +28,10 @@ static var _meshes := {}         # id -> ArrayMesh
 ## A character's merged meshes and its table forgotten (its model.json changed: the mesh editor
 ## saved its materials) - made again the next time one is dressed.
 static func forget(id: String) -> void:
+	if Stage3D.is_gear(id):   # (a gear changed: the characters wearing it merged anew)
+		for who in Stage3D.info(id).get("for", []):
+			if str(who) != id:
+				forget(str(who))
 	for k in _meshes.keys():
 		if str(k) == id or str(k).begins_with(id + "|"):
 			_meshes.erase(k)
@@ -45,12 +49,18 @@ static func apply(root: Node, id: String, recolor: Array = [], hide: Array = [])
 	root.set_meta("model_id", id)   # (which character it is: the Live Editor's Animation tab)
 	var src: Mesh = mi.mesh
 	var extra := _bound_parts(root, mi)
+	var gear: Array = []
+	if not _meshes.has(id + ("|" + ",".join(hide) if not hide.is_empty() else "")):
+		gear = gear_parts(id)   # (its gear - art/<gear>_3d/, assets of their own: merged with it, one draw)
+		extra.append_array(gear)
 	if not extra.is_empty():
 		# (parts added in the mesh editor and skinned to its skeleton: drawn as the Body, merged into it)
 		if not _meshes.has(id + ("|" + ",".join(hide) if not hide.is_empty() else "")):
 			src = _with_parts(mi, extra)
 		for e: MeshInstance3D in extra:
 			e.visible = false
+	for g: MeshInstance3D in gear:
+		g.free()   # (read: its mesh is in the merge)
 	var m := merged(id, src, hide)
 	mi.mesh = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON   # (stands on the ground: its shadow under it - the sun's reaches 140 m on foot)
@@ -75,6 +85,88 @@ static func apply(root: Node, id: String, recolor: Array = [], hide: Array = [])
 	_give_noise()
 	for i in m.get_surface_count():
 		mi.set_surface_override_material(i, mat)
+
+
+## `id`'s gear (its model.json "gear": art/<gear>_3d/<gear>.glb each - the automaton's rifle and holster), assets of
+## their own put on at run time - replace a gear's file (or make it a variant in Morpheas) and the character stays.
+## Their meshes as MeshInstance3Ds outside any tree (free them once merged): skinned ones bound to the character's
+## bones by name (the gear's skin names them - build.py exports them so); a rigid one (no skin) on its model.json's
+## "socket" bone, its mesh in that bone's space.
+static func gear_parts(id: String) -> Array:
+	var out: Array = []
+	for g in Stage3D.info(id).get("gear", []):
+		var ps := Stage3D.gear_scene(str(g))
+		if ps == null:
+			continue
+		var r := ps.instantiate()
+		for n in r.find_children("*", "MeshInstance3D", true, false):
+			var p := n as MeshInstance3D
+			if p.mesh == null:
+				continue
+			var c := MeshInstance3D.new()
+			c.set_meta("gear", str(g))
+			if p.skin != null:
+				c.mesh = p.mesh
+				c.skin = p.skin
+			else:
+				var socket := str(Stage3D.info(str(g)).get("socket", ""))
+				if socket == "":
+					c.free()
+					continue
+				var xf: Transform3D = p.transform
+				var q := p.get_parent() as Node3D
+				while q != null and q != r:   # (its place in its own scene)
+					xf = q.transform * xf
+					q = q.get_parent() as Node3D
+				c.mesh = _rigid(p.mesh, xf)
+				c.skin = Skin.new()
+				c.skin.add_named_bind(socket, Transform3D.IDENTITY)
+			out.append(c)
+		r.free()
+	return out
+
+
+## `model` (character `id`'s, unmerged - its own materials: the menus' model view, the stage) with its gear on: each a
+## MeshInstance3D on its skeleton, in the gear's own materials (apply() merges them instead, in play).
+static func wear(model: Node, id: String) -> void:
+	var sk: Skeleton3D = model.find_child("Skeleton3D", true, false)
+	if sk == null:
+		return
+	for g: MeshInstance3D in gear_parts(id):
+		g.name = "Gear"
+		sk.add_child(g)
+		g.skeleton = NodePath("..")
+		var mats := Stage3D.materials(str(g.get_meta("gear", id)), g.mesh)
+		for i in mats.size():
+			g.set_surface_override_material(i, mats[i])
+
+
+## A rigid mesh (placed by `xf`) on one bone: every vertex its first bind's, wholly.
+static func _rigid(src: Mesh, xf: Transform3D) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for i in src.get_surface_count():
+		var a := src.surface_get_arrays(i)
+		var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		for k in vs.size():
+			vs[k] = xf * vs[k]
+		a[Mesh.ARRAY_VERTEX] = vs
+		if a[Mesh.ARRAY_NORMAL] != null:
+			var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+			for k in ns.size():
+				ns[k] = (xf.basis * ns[k]).normalized()
+			a[Mesh.ARRAY_NORMAL] = ns
+		a[Mesh.ARRAY_TANGENT] = null
+		var bs := PackedInt32Array()
+		bs.resize(vs.size() * 4)
+		var ws := PackedFloat32Array()
+		ws.resize(vs.size() * 4)
+		for k in vs.size():
+			ws[k * 4] = 1.0
+		a[Mesh.ARRAY_BONES] = bs
+		a[Mesh.ARRAY_WEIGHTS] = ws
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		out.surface_set_material(i, src.surface_get_material(i))
+	return out
 
 
 ## The other meshes under `root` skinned to the Body's skeleton (parts saved with weights).
@@ -202,7 +294,11 @@ static func premerge(ps: PackedScene, id: String, hide: Array = []) -> ArrayMesh
 	var out: ArrayMesh = null
 	if body and body.mesh:
 		var extra := _bound_parts(root, body)
+		var gear := gear_parts(id)
+		extra.append_array(gear)
 		out = _merge(id, _with_parts(body, extra) if not extra.is_empty() else body.mesh, hide)
+		for g: MeshInstance3D in gear:
+			g.free()
 	root.free()
 	return out
 
@@ -244,6 +340,13 @@ static func warm_variants(tree: SceneTree, id: String, ps: PackedScene, hides: A
 
 static func _merge(id: String, src: Mesh, hide: Array) -> ArrayMesh:
 	var table: Dictionary = Stage3D.info(id).get("materials", {})
+	for g in Stage3D.info(id).get("gear", []):   # (its gear's colours: theirs where it hasn't the material itself)
+		var gt: Dictionary = Stage3D.info(str(g)).get("materials", {})
+		if not gt.is_empty():
+			table = table.duplicate()
+			for k in gt:
+				if not table.has(k):
+					table[k] = gt[k]
 	var parts: Array = []
 	for i in src.get_surface_count():
 		var nm := src.surface_get_material(i).resource_name if src.surface_get_material(i) else ""

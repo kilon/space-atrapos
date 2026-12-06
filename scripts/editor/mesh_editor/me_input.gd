@@ -687,7 +687,7 @@ func _view_input(e: InputEvent) -> void:
 		# (the knife: a left click places a point, a right click stops)
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 			if not knife_add(mb.position, not mb.ctrl_pressed):
-				_say("Knife: click on the solid.")
+				_say("Knife: click on the ECurve object.")
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
 			knife_cancel()
 			_say("Knife stopped.")
@@ -1268,23 +1268,22 @@ func mesh_menu_groups(as_mode: String) -> Array:
 		groups.append([
 			["m_tpose", "T-pose" + (" off" if is_tposed() else ""), "Ctrl+T", "A character laid out for editing: arms out, its weapon beside it (saved in its own pose).", toggle_tpose, not _rig().is_empty()],
 			["m_weapons", "Hide weapons" if weapons_shown else "Show weapons", "Ctrl+W", "The model's weapons hidden or shown (still saved).", func(): set_weapons(not weapons_shown), not _rig().is_empty()],
-			["m_move", "Move", "G", "Moves the solid with the mouse (X / Y / Z: along an axis; click keeps, right-click cancels).", func(): begin_transform("G"), has],
-			["m_rotate", "Turn", "R", "Turns the solid with the mouse (X / Y / Z: about an axis).", func(): begin_transform("R"), has],
-			["m_scale", "Scale", "S", "Scales the solid with the mouse (X / Y / Z: along an axis).", func(): begin_transform("S"), has],
-			["duplicate", "Duplicate solid", "Shift+D", "A copy of the solid, beside it.", duplicate_part, has],
-			["rename", "Rename solid", "", "Its name, in the panel on the right.", func(): (_fields["name"] as LineEdit).grab_focus(), has],
-			["eye_off" if has and part.visible else "visible", "Hide / show solid", "", "Hides the solid in the view (or shows it again).", func():
+			["m_move", "Move", "G", "Moves the ECurve object with the mouse (X / Y / Z: along an axis; click keeps, right-click cancels).", func(): begin_transform("G"), has],
+			["m_rotate", "Turn", "R", "Turns the ECurve object with the mouse (X / Y / Z: about an axis).", func(): begin_transform("R"), has],
+			["m_scale", "Scale", "S", "Scales the ECurve object with the mouse (X / Y / Z: along an axis).", func(): begin_transform("S"), has],
+			["duplicate", "Duplicate ECurve object", "Shift+D", "A copy of the ECurve object, beside it.", duplicate_part, has],
+			["rename", "Rename ECurve object", "", "Its name, in the panel on the right.", func(): (_fields["name"] as LineEdit).grab_focus(), has],
+			["eye_off" if has and part.visible else "visible", "Hide / show ECurve object", "", "Hides the ECurve object in the view (or shows it again).", func():
 				part.visible = not part.visible; _place_ghosts(); _fill_parts(); view.request(), has],
-			["delete", "Delete solid", "X / Delete", "Removes the solid.", delete_part, has],
+			["delete", "Delete ECurve object", "X / Delete", "Removes the ECurve object.", delete_part, has],
 			["m_edit", "Edit mesh", "Tab", "The mesh object's vertices, edges and faces (1 / 2 / 3): extrude, inset, knife, loop cut, bevel...", func(): curve_tools.set_edit_mode(true), is_mesh_object(part)],
 			["m_to_mesh", "Convert to mesh", "", "The ECurve object made a mesh object: it stops following its edges - Tab edits it as a mesh. Undo brings the link back.", func(): curve_tools.unlink_part(), has and part.has_meta("curve_solid")],
-			["m_to_ecurve", "Convert to ECurve object", "", "The mesh object made an ECurve object: its edges traced into curves (in the background).", func(): curve_tools.make_ecurve(), is_mesh_object(part)],
-			["m_bind_auto", "Auto-bind to the skeleton", "", "Skins the solid to the character's skeleton: each vertex to its nearest bones - it moves with the animations.", func(): bind_part(), has and _can_bind()],
-			["m_bind_bone", "Bind to bone", "", "Skins the whole solid to one bone (the one picked in the panel, else the nearest) - it moves rigidly with it.", func(): bind_part(null, _picked_bind()), has and _can_bind()],
-			["unlock", "Unbind", "", "Lets the solid go of the skeleton: it stays where it's drawn now and no longer animates.", func(): unbind_part(), has and part.has_meta("bound_part")],
-			["m_bone_parts", "Solid from bone", "", "A body solid for the bone picked in the panel (else the one nearest the solid): a rounded loft along it, skinned to it.", func(): parts_from_bones("bone"), not _rig().is_empty()],
-			["m_bone_parts", "Solids from bone and children", "", "A body solid for that bone and for every bone below it (an arm from the shoulder down).", func(): parts_from_bones("children"), not _rig().is_empty()],
-			["m_bone_parts", "Solids from all bones", "", "A body solid for every bone of the skeleton, each skinned to its bone.", func(): parts_from_bones("all"), not _rig().is_empty()],
+			["m_bind_auto", "Auto-bind to the skeleton", "", "Skins the ECurve object to the character's skeleton: each vertex to its nearest bones - it moves with the animations.", func(): bind_part(), has and _can_bind()],
+			["m_bind_bone", "Bind to bone", "", "Skins the whole ECurve object to one bone (the one picked in the panel, else the nearest) - it moves rigidly with it.", func(): bind_part(null, _picked_bind()), has and _can_bind()],
+			["unlock", "Unbind", "", "Lets the ECurve object go of the skeleton: it stays where it's drawn now and no longer animates.", func(): unbind_part(), has and part.has_meta("bound_part")],
+			["m_bone_parts", "ECurve object from bone", "", "A body ECurve object for the bone picked in the panel (else the one nearest the ECurve object): a rounded loft along it, skinned to it.", func(): parts_from_bones("bone"), not _rig().is_empty()],
+			["m_bone_parts", "ECurve objects from bone and children", "", "A body ECurve object for that bone and for every bone below it (an arm from the shoulder down).", func(): parts_from_bones("children"), not _rig().is_empty()],
+			["m_bone_parts", "ECurve objects from all bones", "", "A body ECurve object for every bone of the skeleton, each skinned to its bone.", func(): parts_from_bones("all"), not _rig().is_empty()],
 		])
 		var bools := []   # (a Boolean modifier on the solid clicked, with the other selected one its operand - the Modifiers tab)
 		var other: MeshInstance3D = null
@@ -1292,8 +1291,8 @@ func mesh_menu_groups(as_mode: String) -> Array:
 			if q != part:
 				other = q
 		for o in [["m_union", "union", "Union"], ["m_difference", "difference", "Difference"], ["m_intersect", "intersection", "Intersection"]]:
-			bools.append([o[0], o[2] + " (modifier)", "", "A Boolean modifier on %s: %s %s (hidden - its operand; the Modifiers tab has it).\nSelect the operand, then Ctrl+click the solid it works on." % [
-				part.name if has else "the solid", {"union": "joined to", "difference": "cut from", "intersection": "only what it shares with"}[o[1]], other.name if other else "the other selected solid"],
+			bools.append([o[0], o[2] + " (modifier)", "", "A Boolean modifier on %s: %s %s (hidden - its operand; the Modifiers tab has it).\nSelect the operand, then Ctrl+click the ECurve object it works on." % [
+				part.name if has else "the ECurve object", {"union": "joined to", "difference": "cut from", "intersection": "only what it shares with"}[o[1]], other.name if other else "the other selected ECurve object"],
 				(func(op, a, b): boolean(op, a, b)).bind(o[1], part, other), has and other != null])
 		groups.append(bools)
 		var mm: Dictionary = part.get_meta("mesh_mirror", {}) if has else {}
@@ -1301,12 +1300,12 @@ func mesh_menu_groups(as_mode: String) -> Array:
 		for a in 3:
 			var on: bool = has and bool((mm.get("axes", [false, false, false]) as Array)[a])
 			mir.append(["m_mirror_" + "xyz"[a], ("Mirror off " if on else "Mirror across ") + "XYZ"[a], "",
-				"The mirror modifier: the solid mirrored across its %s axis, live (applied when saved)." % "XYZ"[a], func(): _toggle_mirror(a), has])
+				"The mirror modifier: the ECurve object mirrored across its %s axis, live (applied when saved)." % "XYZ"[a], func(): _toggle_mirror(a), has])
 		mir.append(["m_mirror_apply", "Apply the mirror", "", "Makes the mirror modifier part of the mesh.", apply_mirror, has and not mm.is_empty()])
 		groups.append(mir)
 	else:
 		groups.append([
-			["m_object", "Object mode", "Tab", "Back to whole solids.", toggle_edit, true],
+			["m_object", "Object mode", "Tab", "Back to whole ECurve objects.", toggle_edit, true],
 			["m_auto_select", "Auto select", "4", "A click picks what's under the mouse: a point, else an edge, else the face.", func(): set_kind(3), true],
 			["m_vertex", "Vertex select", "1", "Pick vertices.", func(): set_kind(0), true],
 			["m_edge", "Edge select", "2", "Pick edges.", func(): set_kind(1), true],
@@ -1328,7 +1327,7 @@ func mesh_menu_groups(as_mode: String) -> Array:
 			["m_extrude", "Extrude", "E", "Pulls new faces out of the selected ones, then moves them.", func(): extrude(), any],
 			["m_subdivide", "Subdivide", "", "Splits the selected faces in four.", subdivide, any],
 			["m_dissolve", "Dissolve", "Ctrl+X", "Points: the faces round each one made one; edges: the faces either side made one; faces: those side by side made one.", dissolve_selected, any],
-			["m_knife", "Knife", "K / Shift+K", "Cuts the faces along a path: click points on the surface, Enter cuts (Shift+K: right through the solid).", func(): begin_knife(), true],
+			["m_knife", "Knife", "K / Shift+K", "Cuts the faces along a path: click points on the surface, Enter cuts (Shift+K: right through the ECurve object).", func(): begin_knife(), true],
 			["m_merge", "Merge", "M", "Joins the selected points into one at their centre.", merge_selected, any],
 			["delete", "Delete", "X / Delete", "Removes the selection.", delete_selected, any],
 			["m_flip", "Flip normals", "", "Turns the selected faces the other way.", flip_normals, any],
@@ -1433,8 +1432,8 @@ const MENU_CATS := [
 	["Shape", ["Spherize", "Curve deform", "Flatten", "Smooth vertex", "Sharp vertex", "Manual vertex", "Simplify edge", "Reverse edge", "Close / open", "Radial array"]],
 	["Normals", ["Flip normals", "Recalculate normals"]],
 	["Symmetry", ["Symmetry", "Symmetrize", "Mirror", "Apply the mirror", "Proportional editing", "Falloff", "Connected only"]],
-	["Rig", ["T-pose", "Hide weapons", "Show weapons", "Auto-bind", "Bind to bone", "Unbind", "Solid from bone", "Solids from"]],
-	["Solid", ["Rename", "Hide / show", "Make ", "Convert", "Bake", "Remesh"]],
+	["Rig", ["T-pose", "Hide weapons", "Show weapons", "Auto-bind", "Bind to bone", "Unbind", "ECurve object from bone", "ECurve objects from"]],
+	["Object", ["Rename", "Hide / show", "Make ", "Convert", "Bake", "Remesh"]],
 	["View", ["Frame", "Front view", "Side view", "Top view", "Perspective / orthographic", "Show triangles", "Show faces"]],
 ]
 

@@ -22,7 +22,7 @@
   },
   "var panels": {
    "hash": "d12dfd61be2d",
-   "role": "The helpers and state behind the screen: panel frames, the code index, materials, the last build's timings, the modelling host, the recipe, the Modifiers tab's two parts (`mods_panel` - the solid's stack, `steps_panel` - the recipe steps), the debugger's file, start-up focus, widgets, and the build loop's bookkeeping (`_task`, `_out`, `_want`, `_due`, `_trace`, `_pending_jump`...).",
+   "role": "The helpers and state behind the screen: panel frames, the code index, materials, the last build's timings, the modelling host, the recipe, the Modifiers tab's two parts (`mods_panel` - the ECurve object's stack, `steps_panel` - the recipe steps), the debugger's file, start-up focus, widgets, and the build loop's bookkeeping (`_task`, `_out`, `_want`, `_due`, `_trace`, `_pending_jump`...).",
    "change": "Worker task ids (`_task`, `_index_task`, `_find_task`) must be -1 when idle and waited for in `live_settle` / `_exit_tree`. `start_model` is static so it survives the scene change that opens Morpheas."
   },
   "func _ready": {
@@ -101,11 +101,11 @@
    "change": "Only `_keep_clear_of_fps` should resize it."
   },
   "func _build_middle": {
-   "hash": "fa80d831d819",
-   "role": "Builds the panels: assets over tools on the left, viewport over the dock in the middle, code on the right; and the viewport's toolbar (seed, empire, knobs, ground, sockets, bones, make editable).",
-   "how": "Makes ECurves (`model.make`), moves its toolbar, browser and side panel into Morpheas's frames, attaches MorpheasView, the inspector, materials and the Tools tabs: Modelling, Inspector, Modifiers (`_modifiers_tab`), Materials and Properties (MorpheasPropsTab, wired to `_on_prop_changed`) - shown as icons (m_object, visible, m_modifiers, m_materials, knobs) with their names in tooltips; then the Generated tab and the Parts tab (`_make_parts`).",
-   "why": "One viewport serves both a generator's build and the ECurve model, so ECurves must be built in place before its parts are borrowed.",
-   "change": "Order matters: `box` joins the tree before `model.make`, and `model.ed.mods` exists before `mods_panel.setup`. New Tools tabs need an icon in the tab icon list and a tooltip."
+   "hash": "9aeaca6f96e0",
+   "role": "Builds the panels: assets over tools on the left, viewport over the dock in the middle, code on the right; and the viewport's toolbar (seed, empire, knobs, ground, sockets, bones, Convert to ECurve objects).",
+   "how": "Makes ECurves (`model.make`), moves its toolbar, browser and side panel into Morpheas's frames - the toolbar row gaining the one Convert to ECurve objects (ConvertToECurve, `model.convert_to_ecurves`: a generator's parts and mesh objects alike) - attaches MorpheasView, the inspector, materials and the Tools tabs: Modelling, Inspector, Modifiers (`_modifiers_tab`), Materials and Properties (MorpheasPropsTab, wired to `_on_prop_changed`) - shown as icons (m_object, visible, m_modifiers, m_materials, knobs) with their names in tooltips; then the Generated tab and the Parts tab (`_make_parts`).",
+   "why": "One viewport serves both a generator's build and the ECurve model, so ECurves must be built in place before its parts are borrowed. One convert button whatever the part: two that did the same job (Make editable for generated parts) confused.",
+   "change": "Order matters: `box` joins the tree before `model.make`, and `model.ed.mods` exists before `mods_panel.setup`. New Tools tabs need an icon in the tab icon list and a tooltip. test_mesh_editor checks there's exactly one ConvertToECurve."
   },
   "func _show_params": {
    "hash": "ee5f1b11fbfc",
@@ -596,7 +596,7 @@
    "change": "Keep in step with `live_state`."
   },
   "func _mods_tip": {
-   "hash": "0766350e9e22",
+   "hash": "2e7d45aa0d8e",
    "role": "The Modifiers tab's tooltip, in one place.",
    "how": "Builds it with `EditorIcons.tip`.",
    "why": "Both the first build and `_heal` set it; one text keeps them the same.",
@@ -604,7 +604,7 @@
   },
   "func _modifiers_tab": {
    "hash": "d019fae4c02c",
-   "role": "Builds the Modifiers tab: the selected solid's modifier stack (ModifiersPanel) in a scroll area, and the asset's recipe steps (MorpheasSteps) under it.",
+   "role": "Builds the Modifiers tab: the selected ECurve object's modifier stack (ModifiersPanel) in a scroll area, and the asset's recipe steps (MorpheasSteps) under it.",
    "how": "A VBox: the scroll with the panel set up on the mesh editor, a RECIPE STEPS heading, then the steps panel; sets `mods_panel` and `steps_panel`.",
    "why": "Shared by `_build_middle` and `_heal`, so a hot-reloaded Morpheas gets the very same tab.",
    "change": "Needs `model.ed.mods` to exist before it runs. The test looks for the names Modifiers, ModifierStack and Steps."

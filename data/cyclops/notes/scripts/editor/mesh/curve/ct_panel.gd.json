@@ -1,14 +1,14 @@
 {
  "file": {
-  "role": "The ECurves editor's side tab (Curve modeling): the OVERVIEW tree of collections, ECurve objects and edges, the RECIPE box that edits a selected object's settings (and each edge's Add / Cut role), the edge box, the sketch and solid tool rows, and the right-click menus of the overview and the Mesh tab's parts list. It is part 10 of 11 of CurveTools (ct_base < ... < ct_view < ct_panel < curve_tools.gd), used by the mesh editor (me_screen.gd builds it).",
+  "role": "The ECurves editor's side tab (Curve modeling): the OVERVIEW tree of collections, ECurve objects and edges, the RECIPE box that edits a selected object's settings (and each edge's Add / Cut role), the edge box, the sketch and ECurve object tool rows, and the right-click menus of the overview and the Mesh tab's parts list. It is part 10 of 11 of CurveTools (ct_base < ... < ct_view < ct_panel < curve_tools.gd), used by the mesh editor (me_screen.gd builds it).",
   "principles": "- Every edit is one undo step: recipe edits swap the part's `curve_solid` meta (old and new copies held by `ed._push`), edge edits go through `_state` / `_changed`, tree moves through `ed._do`.\n- The panel is built once and only refreshed: `_refresh_panel` (ct_view) calls `_fill_recipe`, `_curve_box_values` and `_fill_tree`, which rebuild rows only when the shape changed (a hash), so typing keeps focus and big models stay fast.\n- Controls are found by key in `_panel_btns` (`_w`), and buttons run items by name (`_run_item`), so hot reloading the script never leaves dead lambdas behind.",
-  "change": "- A new recipe setting: add a control in `_recipe_rows` tagged with `set_meta(\"recipe\", [path, key])`, show it in `_recipe_values`, and make the solid builder (ct_solids) read the key.\n- A new menu action: add an `item.call(...)` in `tree_menu` (and `parts_menu` for the Mesh tab), its action as a bound method.\n- Every control needs an `EditorIcons.tip` tooltip and text of 14 px or more.\n- Tests: tests/test_curve_overview.gd (tree, menus, renames, collections), test_curve_solids.gd (recipes), `python3 tools/test.py curve`."
+  "change": "- A new recipe setting: add a control in `_recipe_rows` tagged with `set_meta(\"recipe\", [path, key])`, show it in `_recipe_values`, and make the ECurve object builder (ct_solids) read the key.\n- A new menu action: add an `item.call(...)` in `tree_menu` (and `parts_menu` for the Mesh tab), its action as a bound method.\n- Every control needs an `EditorIcons.tip` tooltip and text of 14 px or more.\n- Tests: tests/test_curve_overview.gd (tree, menus, renames, collections), test_curve_solids.gd (recipes), `python3 tools/test.py curve`."
  },
  "blocks": {
   "func set_spec": {
-   "hash": "4188f2b8fed3",
+   "hash": "6fe105a87fc9",
    "role": "Changes one top-level setting (`value` or `segs`) of the selected ECurve object, from the RECIPE box's height / steps fields.",
-   "how": "Copies the part's recipe, sets the key (`segs` as an int), applies it - which rebuilds the solid and the panel - and pushes old and new as one undo step.",
+   "how": "Copies the part's recipe, sets the key (`segs` as an int), applies it - which rebuilds the ECurve object and the panel - and pushes old and new as one undo step.",
    "why": "Ignoring unchanged values stops a spin box's echo from filling the undo history.",
    "change": "For nested steps use `set_node`; this one only edits the root of the recipe."
   },
@@ -37,7 +37,7 @@
    "hash": "dc949b1505a7",
    "role": "Pick its edges: selects the curves the selected object is made from, ready to reshape.",
    "how": "Collects the recipe's curve ids (`spec_ids`) and turns them into curve indices in `sel`.",
-   "why": "Reshaping those curves rebuilds the solid live, which is the whole point of the procedural model.",
+   "why": "Reshaping those curves rebuilds the ECurve object live, which is the whole point of the procedural model.",
    "change": "If curves move to a faster id lookup (see `_curve_index`), use it here too."
   },
   "func set_recipe": {
@@ -48,17 +48,17 @@
    "change": "Always pass a fresh copy (`with_node` makes one); editing the live dictionary in place would corrupt the undo history."
   },
   "func set_node": {
-   "hash": "ada7dce0dc34",
+   "hash": "64670f82910a",
    "role": "Sets one key of one step inside the recipe, the step found by its path (e.g. [\"a\", \"b\"]).",
    "how": "Copies the step at `path`, sets the key and writes it back with `with_node`, through `set_recipe`.",
    "why": "Rows and the overview name a step by path (the recipe itself for `[]`), so one setter serves them all.",
-   "change": "The undo name is \"Solid: <key>\"; keys must be ones the solid builder reads."
+   "change": "The undo name is \"ECurve object: <key>\"; keys must be ones the ECurve object builder reads."
   },
   "func _node_value": {
    "hash": "ffd793b9eee8",
    "role": "A recipe row's height / angle / radius spin box changed.",
-   "how": "Skips while rows are being rebuilt or when the row belongs to a solid no longer selected (`pid`), else calls `set_node`.",
-   "why": "A spin box that loses focus as its row is freed emits its value; without the guard it would write into the wrong solid.",
+   "how": "Skips while rows are being rebuilt or when the row belongs to an ECurve object no longer selected (`pid`), else calls `set_node`.",
+   "why": "A spin box that loses focus as its row is freed emits its value; without the guard it would write into the wrong ECurve object.",
    "change": "New recipe spin boxes should bind the part's instance id and keep the same guard."
   },
   "func _node_segs": {
@@ -73,7 +73,7 @@
    "role": "One edge's own extrusion height inside a multi-edge step (a pocket or a taller part).",
    "how": "Stores it under `per[id]`; if it equals the step's height and has no own both-ways flag, the entry is dropped so the edge follows the step again.",
    "why": "Dropping redundant overrides keeps recipes small and lets later step changes reach the edge.",
-   "change": "The solid builder reads `per`; keep the key names (`value`, `both`) in step with it."
+   "change": "The ECurve object builder reads `per`; keep the key names (`value`, `both`) in step with it."
   },
   "func _curve_both": {
    "hash": "6b2e5bdd1b8d",
@@ -111,7 +111,7 @@
    "change": "Include anything that changes which controls a row has (e.g. the edge count if per-edge rows should rebuild)."
   },
   "func _recipe_rows": {
-   "hash": "c5338d0ac2fe",
+   "hash": "1ca1efa83d1f",
    "role": "Makes the controls for the recipe's step: what it is and its settings.",
    "how": "A row with its name, a value box (height, angle or radius), steps round for revolves and Both ways for extrusions; then, for an extrusion or fill of several edges, a row per edge with its Add / Cut role and (extrusions) its own height and both-ways. Each control is tagged with meta `recipe` = [path, key].",
    "why": "The tag lets `_recipe_values` refresh any control without knowing where it sits; per-edge Cut roles are how holes and pockets are made inside one step.",
@@ -125,10 +125,10 @@
    "change": "A new tagged key in `_recipe_rows` needs a case here."
   },
   "func build_curve_box": {
-   "hash": "4b1a4f7272bf",
+   "hash": "7648256045ab",
    "role": "Makes the edge box: the picked edge's name, a circle's radius, a line's corner radius and closed.",
    "how": "Builds the controls once and stores them in `_panel_btns` (`w_cv_*`) for `_curve_box_values`.",
-   "why": "Editing edge properties live reshapes every solid made from them.",
+   "why": "Editing edge properties live reshapes every ECurve object made from them.",
    "change": "A new property: add its control here, a `_cv_*` handler and a line in `_curve_box_values`."
   },
   "func _cv_name": {
@@ -149,14 +149,14 @@
    "hash": "be576c904103",
    "role": "Sets the corner fillet radius on every picked line.",
    "how": "Fills the line's `radii` array with the value for each control point.",
-   "why": "`sample` rounds each corner by its radius, and the solids follow.",
+   "why": "`sample` rounds each corner by its radius, and the ECurve objects follow.",
    "change": "Per-corner radii come from the Fillet tool; this one sets them all alike."
   },
   "func _cv_closed": {
    "hash": "2c2bcf3de6b3",
    "role": "Closes or opens the picked lines, splines and paths.",
    "how": "Flips `closed` on those with at least three points that differ.",
-   "why": "Only closed outlines make closed solids, which booleans need.",
+   "why": "Only closed outlines make closed ECurve objects, which booleans need.",
    "change": "Other kinds (circles, arcs) are always one or the other; leave them out."
   },
   "func _curve_box_values": {
@@ -167,14 +167,14 @@
    "change": "Keep the shown/hidden rules in step with what the `_cv_*` handlers accept."
   },
   "func build_solid_box": {
-   "hash": "6b10a0a15b0a",
+   "hash": "34fdb81d1e43",
    "role": "Makes the RECIPE box shown for a selected ECurve object: its label, recipe rows, value and steps fields, and the Pick its edges / Bake / Convert to mesh buttons.",
    "how": "Builds controls once, stores them in `_panel_btns` under `w_*` names, and places the box under the overview.",
    "why": "`_refresh_panel` (ct_view) shows, hides and fills it from those keys. Booleans between objects live in the modifiers panel, not here.",
    "change": "A new button goes into `sb`; a new control needs a `w_` key and a line in `_refresh_panel`."
   },
   "func build_overview": {
-   "hash": "7b34b517c549",
+   "hash": "ea29a89680f7",
    "role": "Makes the OVERVIEW tree: every collection, ECurve object (its edges under it), mesh and loose edge.",
    "how": "A two-column multi-select Tree; its signals go to the `_tree_*` handlers; tooltips come per row through `tip_fn`.",
    "why": "One place to select, rename, hide and lock everything in the model.",
@@ -190,12 +190,12 @@
   "func _spec_brief": {
    "hash": "dd81a3815280",
    "role": "A cheap hash of a recipe for `_tree_sig`.",
-   "how": "Recursively hashes keys and values, skipping a baked solid's big arrays (`mesh`, `fv`, `c0`, `chains`).",
+   "how": "Recursively hashes keys and values, skipping a baked ECurve object's big arrays (`mesh`, `fv`, `c0`, `chains`).",
    "why": "Those arrays hold thousands of numbers; hashing them cost about 15 ms a refresh.",
    "change": "Add any new bulky recipe key to the skip list."
   },
   "func _fill_tree": {
-   "hash": "a9734265a887",
+   "hash": "b9ffcf850b46",
    "role": "Rebuilds the overview's rows when `_tree_sig` changed.",
    "how": "Creates the three groups (objects, meshes, loose edges), collections with eye (\"visible\" / \"eye_off\") and lock buttons, each part under its collection, a folded object's \"N edges\" placeholder (or its edges via `_tree_steps` if opened), then unused curves; sizes the tree to 3-9 rows.",
    "why": "Folding objects avoids listing thousands of edges of a converted character; the signature check skips rebuilding a tree that hasn't changed.",
@@ -216,7 +216,7 @@
    "change": "Use it for any move between collections."
   },
   "func make_group": {
-   "hash": "d2e7a0735838",
+   "hash": "23890d627bb8",
    "role": "New collection: puts the given objects in a new group, as one undo step.",
    "how": "Makes a marked Node3D, remembers each part's old parent and index, and moves them in; undo moves them back in reverse order.",
    "why": "Reverse order on undo restores the original indices exactly.",
@@ -248,7 +248,7 @@
    "role": "Duplicates a collection with its contents.",
    "how": "`duplicate`, a unique name, the group mark, then owners set on all children.",
    "why": "Duplicated children need the model as owner or they vanish on save.",
-   "change": "Recipes are copied as metas; the copy's solids stay live on the same curves."
+   "change": "Recipes are copied as metas; the copy's ECurve objects stay live on the same curves."
   },
   "func select_group": {
    "hash": "469d8f3613ba",
@@ -258,7 +258,7 @@
    "change": "Picking the collection itself as one thing is `pick_group` (ct_pick)."
   },
   "func parts_menu": {
-   "hash": "96f94590449c",
+   "hash": "c4a6ffba4d16",
    "role": "The Mesh tab's parts list right-click menu: actions for a collection or an object.",
    "how": "Builds a PopupMenu whose item ids index an `acts` array of callables; adds a Move to submenu of collections.",
    "why": "Ids into an array make each item's action a direct callable.",
@@ -328,11 +328,11 @@
    "change": "Rows with no dictionary metadata (group headers) get no menu."
   },
   "func tree_menu": {
-   "hash": "e68f0442f745",
+   "hash": "658b778a8da2",
    "role": "The overview's right-click menu: actions fitting a collection, an object or an edge.",
-   "how": "Builds a popup whose ids index `acts`; an object's menu has a Move to collection submenu, an edge's a Detach from its object.",
+   "how": "Builds a popup whose ids index `acts`; an object's menu has a Move to collection submenu, an edge's a Detach from its object. No Convert to ECurve object here - that's the toolbar's one button.",
    "why": "Each action is a method bound to its row, so it works after the tree is rebuilt.",
-   "change": "Add actions with `item.call`; give a disabled condition rather than leaving them out. Tested in test_curve_overview."
+   "change": "Add actions with `item.call`; give a disabled condition rather than leaving them out. Tested in test_curve_overview. Don't add a second way to convert: the toolbar's button is the one."
   },
   "func _menu_act": {
    "hash": "e8e2f2ae9e47",
@@ -349,11 +349,11 @@
    "change": "Not an undo step."
   },
   "func _act_part": {
-   "hash": "56cc41924eae",
-   "role": "Runs an object action from a menu: duplicate, delete, pick edges, convert to mesh or to ECurve object, bake.",
+   "hash": "0f4b7c296a97",
+   "role": "Runs an object action from a menu: duplicate, delete, pick edges, convert to mesh, bake.",
    "how": "Selects the part, then dispatches by name to the editor or this class.",
    "why": "Selecting first means each action works on the clicked row, not the old selection.",
-   "change": "A new action name needs a case here and a menu item."
+   "change": "A new action name needs a case here and a menu item. (Converting to ECurve objects is the toolbar's, not a menu action.)"
   },
   "func _act_curve": {
    "hash": "f7c5e01e1546",
@@ -363,25 +363,25 @@
    "change": "New edge actions: add a case and a menu item."
   },
   "func _act_detach_curve": {
-   "hash": "73c6f4f6bf8a",
+   "hash": "bb4d5a375e1d",
    "role": "Takes one edge out of an object's recipe.",
    "how": "With other edges left, removes its id (and its `roles` / `per` entries) through `set_recipe`, one undo step; the object's last edge is refused.",
    "why": "An object with no edges would have nothing to build from.",
    "change": "If a step gains other per-edge keys, erase them here too."
   },
   "func _tree_steps": {
-   "hash": "c48a93fb5156",
+   "hash": "527636f08eca",
    "role": "An opened object's edges under its row.",
    "how": "Adds a row per edge with {curve, of, leaf}, an eye button (\"visible\" or \"eye_off\" by the curve's `hidden`), and \"(cut)\" after Cut-role edges of unbaked steps; edges missing from `curves` are skipped.",
    "why": "The `leaf` path lets detach and rename find the step an edge sits in.",
    "change": "Row metadata must stay as `_tree_apply`, `tree_menu` and `_tree_edited` read it; the \"  (cut)\" suffix is stripped on rename."
   },
   "func _spec_words": {
-   "hash": "3fb918a3d500",
-   "role": "A recipe in words: \"an extrusion\", \"a baked solid\".",
-   "how": "Maps the kind to a phrase, \"a solid\" for unknown kinds.",
+   "hash": "7d0f00b58609",
+   "role": "A recipe in words: \"an extrusion\", \"a baked ECurve object\".",
+   "how": "Maps the kind to a phrase, \"an ECurve object\" for unknown kinds.",
    "why": "Used for the overview rows' tooltips.",
-   "change": "A new solid kind needs a phrase here (and in `_recipe_rows`' names)."
+   "change": "A new ECurve object kind needs a phrase here (and in `_recipe_rows`' names)."
   },
   "func _unfolded": {
    "hash": "a4d754c5b466",
@@ -407,7 +407,7 @@
   "func _tree_apply": {
    "hash": "286b79c664c5",
    "role": "Makes the overview's selection the editor's: objects selected, edges picked.",
-   "how": "Reads every selected row: objects, a collection's objects, and edges; locked ones are skipped. A single collection row picks the collection whole; one object alone is chosen as the solid.",
+   "how": "Reads every selected row: objects, a collection's objects, and edges; locked ones are skipped. A single collection row picks the collection whole; one object alone is chosen as the ECurve object.",
    "why": "The view, boxes and overview share one selection.",
    "change": "Tested in test_curve_overview; new row kinds need a case."
   },
@@ -426,8 +426,8 @@
    "change": "Button ids are set in `_fill_tree` and `_tree_steps`; keep them in step."
   },
   "func build_panel": {
-   "hash": "230f0d5c27a6",
-   "role": "Builds the whole Curve modeling tab: overview, recipe, sketch tools, plane and snapping, edges, solids, and hidden mesh-tool buttons.",
+   "hash": "29c4cf854937",
+   "role": "Builds the whole Curve modeling tab: overview, recipe, sketch tools, plane and snapping, edges, ECurve objects, and hidden mesh-tool buttons.",
    "how": "Called once by me_screen.gd; adds each section, storing controls in `_panel_btns`, then `_refresh_panel`.",
    "why": "The hidden mesh-item row keeps those items' state for the right-click menu.",
    "change": "Add sections in order here; tools use `TOOLS`, items `edit_items` / `solid_items` (ct_view)."
@@ -441,7 +441,7 @@
   },
   "func _all_items": {
    "hash": "2368c8fa4c00",
-   "role": "Every item the panel shows: edges, solids, mesh tools.",
+   "role": "Every item the panel shows: edges, ECurve objects, mesh tools.",
    "how": "Concatenates the three lists, built fresh.",
    "why": "`_run_item` and `_refresh_panel` look items up here by name.",
    "change": "A new item list must be added here."
@@ -487,6 +487,13 @@
    "how": "Sets `snap_points`.",
    "why": "Snapping to vertices and centres is read at each click.",
    "change": "Ctrl turns it off while held."
+  },
+  "func convert_to_ecurves": {
+   "role": "Mesh objects made ECurve objects, when asked - the mesh half of the toolbar's one Convert to ECurve objects (MorpheasModel.convert_to_ecurves calls it).",
+   "how": "Takes the parts given (else the selected mesh objects, else every mesh object in the model), leaves Edit mode, clears their MESH_OBJECT and failed marks and queues them (`convert_parts` - workers, in the background, no batch: nothing stored by itself); the model marked changed.",
+   "why": "Conversion used to start by itself on every opened model and store the result; now it's your call, and Save keeps it like any edit. One button for it: no menu entry of its own.",
+   "change": "Nothing to convert says so. The button is made in Morpheas's toolbar row (morpheas.gd, ConvertToECurve); a generator's parts go through MorpheasModel.make_editable instead.",
+   "hash": "8a037917ce7b"
   }
  }
 }

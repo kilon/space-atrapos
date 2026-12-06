@@ -119,11 +119,11 @@
    "change": "Called by CosmosShip on landing and take-off."
   },
   "func _pose": {
-   "hash": "b9a6b58f91ef",
+   "hash": "f61e2703680c",
    "role": "Places the door, the ramp's second section and the two rams from the current progress.",
-   "how": "Turns the hinge from standing to the slope reaching the ground, slides the plank out along it, and stretches each ram between its hull point and the door's face.",
-   "why": "The slope follows `ramp_end_y`, so the ramp always reaches the actual ground.",
-   "change": "The easing of the swing is the double smoothstep; skip guard stops errors while freeing."
+   "how": "Turns the hinge from standing to the slope reaching the ground, slides the plank out along it, and stretches each ram between its hull point and the door's face; a ram already freed is skipped.",
+   "why": "The slope follows `ramp_end_y`, so the ramp always reaches the actual ground. A jump's teardown can free the struts while the door is still being posed, so each is checked before use.",
+   "change": "The easing of the swing is the double smoothstep; the guards (the door and ramp at the top, each strut in the loop) stop errors while freeing - keep them when adding parts."
   },
   "func foot_z": {
    "hash": "2a292251a372",

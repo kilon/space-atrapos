@@ -26,6 +26,9 @@ extends Node
 const NEAR := 320.0             # m: a group's people out within this of you
 const GONE := 360.0             # ...and back to numbers past this (Cosmos frees npcs past 390)
 const SIM_HZ := 2.0
+const PLACE_HZ := 10.0          # the members' places on the road worked out (each a ground height) - between, as they were
+var _near_t := 0.0
+var _place_t := 0.0
 const COLUMN := 3.4             # m between people in a column
 const CAMP_NEAR := 900.0        # m: a pirate camp this near: its raiders after travellers
 const CAMP_RAID := 0.12         # raids a minute on a group near a camp, out of your sight
@@ -133,6 +136,14 @@ func _process(delta: float) -> void:
 	if cosmos.get("dungeon") != null:
 		life = null   # (under the ground: the roads' people wait)
 	_sim_t += delta
+	_near_t -= delta
+	var near_check := _near_t <= 0.0
+	if near_check:
+		_near_t = 0.25
+	_place_t -= delta
+	var place := _place_t <= 0.0   # (the members' places along the road worked out again - each a ground height)
+	if place:
+		_place_t = 1.0 / PLACE_HZ
 	var sim := _sim_t >= 1.0 / SIM_HZ
 	var dt := _sim_t
 	if sim:
@@ -145,8 +156,9 @@ func _process(delta: float) -> void:
 		if sim:
 			_simulate(w, pl, rl, dt)
 		if pl == life:
-			_near(w, pl, rl, pl.to_local(f.global_position))   # (planet-local, as its roads)
-			_live(w, pl, rl, delta)
+			if near_check:   # (4 a second: 40 m between out and gone - a run doesn't cross that in 0.25 s)
+				_near(w, pl, rl, pl.to_local(f.global_position))   # (planet-local, as its roads)
+			_live(w, pl, rl, delta, place)
 		else:
 			for g in w["groups"]:
 				if g["out"]:
@@ -533,7 +545,7 @@ static func _lane(g: Dictionary, i: int) -> float:
 ## Each frame, a group that's out: along its road while all's well (the column
 ## kept together), halted while it fights; its donkeys driven, the beasts at it,
 ## the raiders' ambush, what you see of it in the event log.
-func _live(w: Dictionary, pl: CosmosPlanet, rl: Array, delta: float) -> void:
+func _live(w: Dictionary, pl: CosmosPlanet, rl: Array, delta: float, place := true) -> void:
 	for g in w["groups"]:
 		if not g["out"]:
 			continue
@@ -584,12 +596,17 @@ func _live(w: Dictionary, pl: CosmosPlanet, rl: Array, delta: float) -> void:
 				if (int(g["dir"]) > 0 and float(g["s"]) >= L) or (int(g["dir"]) < 0 and float(g["s"]) <= 0.0):
 					g["s"] = clampf(float(g["s"]), 0.0, L)
 					_arrive(w, g, pl, rl)
+		var locals: Dictionary = g.get("locals", {})
+		if place:
+			locals = {}
+			g["locals"] = locals
 		for i in nodes.size():
 			var n = nodes[i]
 			if n == null or not is_instance_valid(n) or n.get("dead"):
 				continue
-			var local := where(pl, rl, g, float(g["s"]) - int(g["dir"]) * COLUMN * _slot(g, i), _lane(g, i))
-			var goal := pl.to_global(local)   # (world: worked out again each frame - the world turns)
+			if not locals.has(i):   # (PLACE_HZ: a ground height each - kept between)
+				locals[i] = where(pl, rl, g, float(g["s"]) - int(g["dir"]) * COLUMN * _slot(g, i), _lane(g, i))
+			var goal := pl.to_global(locals[i])   # (world: worked out again each frame - the world turns)
 			if n is CosmosTraveller:
 				(n as CosmosTraveller).goal = goal
 			else:

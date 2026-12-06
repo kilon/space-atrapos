@@ -6,7 +6,7 @@
  },
  "blocks": {
   "const EDITOR": {
-   "hash": "670a19a142ac",
+   "hash": "b961695ce339",
    "role": "The layout and the catalogue: the data editor and title scenes, the rail's fixed size and corner, every tool's row (id, name, icon, keys, tooltip), the Ctrl+digit order, the data pages, each tool's scene, which tools have scenes, and id aliases (\"mesh\" means Morpheas's modelling).",
    "change": "Rows of `TOOLS` are [id, name, icon, keys, text]; a plain \"\" is a separator. Tooltip key texts are written by hand - keep them in step with `PAGES` and `Keys._input`."
   },

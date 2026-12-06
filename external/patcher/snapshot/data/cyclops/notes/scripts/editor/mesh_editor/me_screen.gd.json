@@ -6,7 +6,7 @@
  },
  "blocks": {
   "func _build": {
-   "hash": "5f6456261596",
+   "hash": "a755d332151a",
    "role": "Builds the whole editor screen once, when it opens.",
    "how": "Creates the helper tools (shapes, modifier stacks `mods`, materials, mesh ops, deform, reference images, curve tools), the header buttons and variant picker, then a split of left browser | toolbar + 3D view | side panel, with the maximise and panel toggles in the view's corner; loads the saved layout after.",
    "why": "One builder keeps the order of setup clear: tools exist before panels that use them.",
@@ -72,7 +72,7 @@
    "change": "Called from morpheas_model.gd. Content must be a Control the host owns."
   },
   "func update_convert_bar": {
-   "hash": "a419e30fb13b",
+   "hash": "a7294796ebfc",
    "role": "Shows progress while models are being turned into ECurve objects (or a dropped file is read).",
    "how": "Builds the bar once, then each frame fills in which object, which stage and how far; hides when idle.",
    "why": "Conversion runs in the background for a while; the bar says it is working without blocking you.",
@@ -100,7 +100,7 @@
    "change": "Its name \"PreviewInGame\" is looked up by `_ensure_wire_button`."
   },
   "func _wire_button": {
-   "hash": "1edbb868efe0",
+   "hash": "b401e5221e7b",
    "role": "Makes the Wireframe toolbar toggle.",
    "how": "An icon toggle showing `wire_on`, calling `toggle_wire`.",
    "why": "Lets you check the mesh's quads at a glance.",
@@ -149,15 +149,15 @@
    "change": "Returns null when there's no game to preview in (tests check that)."
   },
   "func _build_toolbar": {
-   "hash": "178ec835e22e",
+   "hash": "6927db9be1a4",
    "role": "Builds the toolbar over the view: mode picker, select modes, views, T-pose, weapons, move modes, gizmo, frame, preview, wireframe, proportional editing and symmetry.",
    "how": "A wrapping row of icon buttons and pickers, each with a tooltip naming its key.",
    "why": "One bar of the most used tools, wrapping on narrow windows.",
    "change": "Keys are handled in me_input.gd - change both together. Buttons marked `keep_shown` stay visible when hosted."
   },
   "func _build_right": {
-   "hash": "8fc149f9d474",
-   "role": "Builds the side panel: the solid's name and transform, primitives, binding, shapes, Edit-mode tools, material, reference images and the curve modelling page.",
+   "hash": "600253461ebf",
+   "role": "Builds the side panel: the ECurve object's name and transform, primitives, binding, shapes, Edit-mode tools, material, reference images and the curve modelling page.",
    "how": "Built as two tab pages (mesh and curve modelling), then merged into one by `merge_side_panel`.",
    "why": "Each section is a heading plus content, so the merge can sort and show them by selection.",
    "change": "Start each new section with `UI.section(\"TITLE\")`; its title drives order (`SIDE_ORDER`) and visibility (`update_side_panel`). Modifiers aren't here: Morpheas's Modifiers tab."
@@ -191,7 +191,7 @@
    "change": "Stored in the `side_secs` meta by `merge_side_panel`."
   },
   "func update_side_panel": {
-   "hash": "5a6446c21a4f",
+   "hash": "269767b72848",
    "role": "Shows only the side panel sections about the current selection.",
    "how": "Works out what's picked (a part, curves, points, a drawing tool, nothing) and shows each section by a rule table; unlisted sections show.",
    "why": "Keeps the panel short and relevant.",

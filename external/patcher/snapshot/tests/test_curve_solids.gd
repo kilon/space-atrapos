@@ -99,17 +99,17 @@ func test_tabs_and_menu() -> void:
 	var tabs: TabContainer = ed._right_tabs
 	check(tabs != null and tabs.get_tab_count() == 1 and not tabs.tabs_visible, "the side panel: one page, the mesh's and ECurves's together")
 	var secs: Dictionary = ed.get_meta("side_secs", {})
-	for t in ["OVERVIEW", "SOLID", "SKETCH", "EDGES", "MATERIAL"]:
+	for t in ["OVERVIEW", "ECURVE OBJECT", "SKETCH", "EDGES", "MATERIAL"]:
 		check(secs.has(t), "its section " + t)
 	# only what's about the selection: nothing picked - the overview, sketching; a part - its sections
 	ed.new_model(true)
 	ed.select_part(null)
 	ed.update_side_panel()
-	check((secs["SKETCH"] as Control).visible and not (secs["SOLID"] as Control).visible and not (secs["MATERIAL"] as Control).visible and not (secs["EDGES"] as Control).visible, "nothing picked: no collection, material or edge sections")
+	check((secs["SKETCH"] as Control).visible and not (secs["ECURVE OBJECT"] as Control).visible and not (secs["MATERIAL"] as Control).visible and not (secs["EDGES"] as Control).visible, "nothing picked: no collection, material or edge sections")
 	var bx: MeshInstance3D = ed.add_primitive("box")
 	ed.select_part(bx)
 	ed.update_side_panel()
-	check((secs["SOLID"] as Control).visible and (secs["MATERIAL"] as Control).visible, "a collection: its sections")
+	check((secs["ECURVE OBJECT"] as Control).visible and (secs["MATERIAL"] as Control).visible, "a collection: its sections")
 	check(not (secs["EDIT MESH"] as Control).visible, "object mode: no mesh editing")
 	ed.select_part(null)
 	check(ed.curve_tab_shown(), "object mode: ECurves's keys work")

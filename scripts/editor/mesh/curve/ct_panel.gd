@@ -20,7 +20,7 @@ func set_spec(key: String, v: float) -> void:
 			refresh_solids()
 			_refresh_panel()
 	apply.call(new)
-	ed._push("Solid " + key, apply.bind(old), apply.bind(new))
+	ed._push("ECurve object " + key, apply.bind(old), apply.bind(new))
 
 
 ## The selected solid made a plain mesh: its curves no longer change it (one undo step).
@@ -67,6 +67,30 @@ func make_ecurve(p: MeshInstance3D = null) -> void:
 	ed._say("%s: being made an ECurve object (its edges traced into curves)..." % p.name)
 
 
+## Mesh objects made ECurve objects, in the background (the mesh half of Morpheas's one Convert to ECurve objects -
+## MorpheasModel.convert_to_ecurves): `ps` - none given: the selected ones, else every one in the model; the model
+## changed (Save keeps it - nothing stored by itself).
+func convert_to_ecurves(ps: Array = []) -> void:
+	if ps.is_empty():
+		ps = ed.sel_parts.duplicate() if not ed.sel_parts.is_empty() else ([ed.part] if ed.part != null and is_instance_valid(ed.part) else [])
+		ps = ps.filter(func(p): return ed.is_mesh_object(p))
+		if ps.is_empty():
+			ps = ed.parts().filter(func(p): return ed.is_mesh_object(p))
+	ps = ps.filter(func(p): return ed.is_mesh_object(p))
+	if ps.is_empty():
+		ed._say("Nothing to convert: no mesh objects here - they're ECurve objects already.")
+		return
+	if ed.mode == "edit":
+		ed._leave_edit(true)
+	for p: Node in ps:
+		p.remove_meta(ed.MESH_OBJECT)
+		p.remove_meta("ecurve_failed")
+	convert_parts(ps)
+	ed.dirty = true
+	ed._update_ui()
+	ed._say("%d mesh object%s being made ECurve object%s (in the background) - Save keeps them." % [ps.size(), "" if ps.size() == 1 else "s", "" if ps.size() == 1 else "s"])
+
+
 ## The selected solid's curves picked (to reshape them).
 func pick_part_curves() -> void:
 	var spec := part_spec()
@@ -103,7 +127,7 @@ func set_node(path: Array, key: String, v: Variant) -> void:
 	if node.is_empty() or node.get(key) == v:
 		return
 	node[key] = v
-	set_recipe(with_node(spec, path, node), "Solid: " + key)
+	set_recipe(with_node(spec, path, node), "ECurve object: " + key)
 
 
 func _node_value(v: float, path: Array, pid := 0) -> void:
@@ -188,9 +212,9 @@ func _recipe_rows(box: VBoxContainer, node: Dictionary, path: Array, depth: int)
 	var key := "/".join(path)
 	var name := UI.label({"extrude": "Extrusion", "baked": "Baked", "edges": "Baked", "revolve": "Revolve", "pipe": "Pipe", "loft": "Loft", "sweep": "Sweep", "fill": "Fill"}.get(kind, kind.capitalize()), 14, UI.TEXT_DIM)
 	name.custom_minimum_size.x = 64
-	name.tooltip_text = "A step of this solid made from %d edge%s." % [(node.get("ids", []) as Array).size(), "" if (node.get("ids", []) as Array).size() == 1 else "s"]
+	name.tooltip_text = "A step of this ECurve object made from %d edge%s." % [(node.get("ids", []) as Array).size(), "" if (node.get("ids", []) as Array).size() == 1 else "s"]
 	if kind in ["baked", "edges"]:
-		name.tooltip_text = "A baked solid: shaped by its %d edges only - pick them (Pick its edges) and reshape them; it follows." % (node.get("ids", []) as Array).size()
+		name.tooltip_text = "A baked ECurve object: shaped by its %d edges only - pick them (Pick its edges) and reshape them; it follows." % (node.get("ids", []) as Array).size()
 	name.mouse_filter = Control.MOUSE_FILTER_STOP
 	row.add_child(name)
 	if kind in ["extrude", "revolve", "pipe"]:
@@ -202,7 +226,7 @@ func _recipe_rows(box: VBoxContainer, node: Dictionary, path: Array, depth: int)
 		sp.allow_lesser = kind == "extrude"
 		sp.custom_minimum_size.x = 84
 		sp.suffix = {"extrude": "m", "revolve": "°", "pipe": "m"}[kind]
-		sp.tooltip_text = EditorIcons.tip({"extrude": "Height", "revolve": "Angle", "pipe": "Radius"}[kind], "", "This step's %s - change it any time: the solid is made again at once." % {"extrude": "height (minus: the other way)", "revolve": "angle", "pipe": "radius"}[kind])
+		sp.tooltip_text = EditorIcons.tip({"extrude": "Height", "revolve": "Angle", "pipe": "Radius"}[kind], "", "This step's %s - change it any time: the ECurve object is made again at once." % {"extrude": "height (minus: the other way)", "revolve": "angle", "pipe": "radius"}[kind])
 		sp.value_changed.connect(_node_value.bind(path, ed.part.get_instance_id() if ed.part else 0))
 		sp.set_meta("recipe", [key, "value"])
 		row.add_child(sp)
@@ -243,7 +267,7 @@ func _recipe_rows(box: VBoxContainer, node: Dictionary, path: Array, depth: int)
 			ob.focus_mode = Control.FOCUS_NONE
 			ob.add_item("Add")
 			ob.add_item("Cut")
-			ob.tooltip_text = EditorIcons.tip("Edge role", "", "Add: this edge's outline is part of the solid. Cut: it's taken out of the others (a hole or\na bite) - one clean solid, made again from its edges live. (No roles set: an edge inside\nanother is a hole, as drawn.)")
+			ob.tooltip_text = EditorIcons.tip("Edge role", "", "Add: this edge's outline is part of the ECurve object. Cut: it's taken out of the others (a hole or\na bite) - one clean ECurve object, made again from its edges live. (No roles set: an edge inside\nanother is a hole, as drawn.)")
 			ob.item_selected.connect(_curve_role.bind(path, str(int(id))))
 			ob.set_meta("recipe", [key, "role:" + str(int(id))])
 			cr.add_child(ob)
@@ -315,7 +339,7 @@ func build_curve_box(box: VBoxContainer) -> void:
 	name_e.text_submitted.connect(_cv_name)
 	nr.add_child(name_e)
 	cb.add_child(nr)
-	for f in [["radius", "Radius", "The picked circles' radius (metres) - the solids made from them follow.", 0.001, 100.0],
+	for f in [["radius", "Radius", "The picked circles' radius (metres) - the ECurve objects made from them follow.", 0.001, 100.0],
 			["corner", "Corner radius", "The picked lines', rectangles' and polygons' corners rounded by this radius (0: sharp).", 0.0, 100.0]]:
 		var r := HBoxContainer.new()
 		var l := UI.label(f[1], 14, UI.TEXT_DIM)
@@ -433,7 +457,7 @@ func _curve_box_values() -> void:
 func build_solid_box(box: VBoxContainer) -> void:
 	var _solid_box := VBoxContainer.new()
 	_solid_box.add_theme_constant_override("separation", 1)
-	_solid_box.add_child(EditorIcons.tipped(UI.section("RECIPE"), EditorIcons.tip("Recipe", "", "The selected solid: what it's made of (its recipe - every step and edge, editable any time),\nand what you can do with it (pick its edges, bake it, make it a plain mesh).")))
+	_solid_box.add_child(EditorIcons.tipped(UI.section("RECIPE"), EditorIcons.tip("Recipe", "", "The selected ECurve object: what it's made of (its recipe - every step and edge, editable any time),\nand what you can do with it (pick its edges, bake it, make it a plain mesh).")))
 	var _solid_label := UI.label("", 14, UI.TEXT_DIM)
 	_solid_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_solid_box.add_child(_solid_label)
@@ -453,7 +477,7 @@ func build_solid_box(box: VBoxContainer) -> void:
 	_solid_value.allow_greater = true
 	_solid_value.allow_lesser = true
 	_solid_value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_solid_value.tooltip_text = EditorIcons.tip("The solid's setting", "", "An extrusion's height (minus: the other way), a revolve's angle, a pipe's radius.\nChanged, the solid is made again at once from its edges.")
+	_solid_value.tooltip_text = EditorIcons.tip("The ECurve object's setting", "", "An extrusion's height (minus: the other way), a revolve's angle, a pipe's radius.\nChanged, the ECurve object is made again at once from its edges.")
 	_solid_value.value_changed.connect(_spec_value)
 	_solid_value_row.add_child(_solid_value)
 	_solid_box.add_child(_solid_value_row)
@@ -471,9 +495,9 @@ func build_solid_box(box: VBoxContainer) -> void:
 	_solid_box.add_child(_solid_segs_row)
 	var sb := HFlowContainer.new()
 	sb.add_theme_constant_override("h_separation", 2)
-	sb.add_child(ed._small("Pick its edges", EditorIcons.tip("Pick its edges", "", "Picks the edges this solid is made from: drag their vertices and the solid follows."), pick_part_curves))
-	sb.add_child(ed._small("Bake", EditorIcons.tip("Bake", "", "Its edges worked out into new edges on its surfaces - the outlines they make together, a set\nfor each level. Reshape the new ones and the solid follows. (Its modifiers stay as they are.)"), _bake_btn))
-	sb.add_child(ed._small("Convert to mesh", EditorIcons.tip("Convert to mesh", "", "The solid stops following its edges: a mesh object from now on - Tab edits its vertices,\nedges and faces as a mesh (editing its mesh, or applying a modifier, does this too). Undo brings the link back."), unlink_part))
+	sb.add_child(ed._small("Pick its edges", EditorIcons.tip("Pick its edges", "", "Picks the edges this ECurve object is made from: drag their vertices and the ECurve object follows."), pick_part_curves))
+	sb.add_child(ed._small("Bake", EditorIcons.tip("Bake", "", "Its edges worked out into new edges on its surfaces - the outlines they make together, a set\nfor each level. Reshape the new ones and the ECurve object follows. (Its modifiers stay as they are.)"), _bake_btn))
+	sb.add_child(ed._small("Convert to mesh", EditorIcons.tip("Convert to mesh", "", "The ECurve object stops following its edges: a mesh object from now on - Tab edits its vertices,\nedges and faces as a mesh (editing its mesh, or applying a modifier, does this too). Undo brings the link back."), unlink_part))
 	_solid_box.add_child(sb)
 	_solid_box.visible = false
 	box.add_child(_solid_box)
@@ -491,7 +515,7 @@ func build_solid_box(box: VBoxContainer) -> void:
 ## together: the same selection the view and the boxes below use); double-click a name to rename it;
 ## the eye hides or shows it.
 func build_overview(box: VBoxContainer) -> void:
-	box.add_child(EditorIcons.tipped(UI.section("OVERVIEW"), EditorIcons.tip("Overview", "Ctrl / Shift: more", "Every collection, solid (its edges under it), mesh and edge of the model. Click a row to select it -\none or several - and edit it in the boxes below or the view; double-click a name to rename it;\nthe eye hides or shows it; right-click a row for its menu.")))
+	box.add_child(EditorIcons.tipped(UI.section("OVERVIEW"), EditorIcons.tip("Overview", "Ctrl / Shift: more", "Every collection, ECurve object (its edges under it), mesh and edge of the model. Click a row to select it -\none or several - and edit it in the boxes below or the view; double-click a name to rename it;\nthe eye hides or shows it; right-click a row for its menu.")))
 	var t := Tree.new()
 	t.hide_root = true
 	t.select_mode = Tree.SELECT_MULTI
@@ -570,7 +594,7 @@ func _fill_tree() -> void:
 		var gi := tree.create_item(root)
 		gi.set_text(0, g[1])
 		gi.set_meta("tip_0", {"solids": "The ECurve objects in no collection: each with the edges it's made from under it.", "meshes": "The mesh objects in no collection: edited as meshes (Tab: their vertices, edges and faces).",
-			"curves": "Edges no solid is made from yet."}[g[0]])   # (PinTips only - never Godot's own beside it)
+			"curves": "Edges no ECurve object is made from yet."}[g[0]])   # (PinTips only - never Godot's own beside it)
 		gi.set_selectable(0, false)
 		gi.set_selectable(1, false)
 		gi.set_custom_color(0, UI.TEXT_DIM)
@@ -585,11 +609,11 @@ func _fill_tree() -> void:
 		gi.set_meta("renamable", true)   # (renamed on a double-click only - a click picks)
 		gi.set_metadata(0, {"group": g})
 		gi.set_icon(0, EditorIcons.get_icon("m_cv_ol_collection"))
-		gi.set_meta("tip_0", EditorIcons.tip(str(g.name), "", "A collection: a group of solids (a collection of the model - as in the Mesh tab). Click: select its solids.\nRight-click: more."))   # (PinTips only - never Godot's own beside it)
+		gi.set_meta("tip_0", EditorIcons.tip(str(g.name), "", "A collection: a group of ECurve objects (a collection of the model - as in the Mesh tab). Click: select its ECurve objects.\nRight-click: more."))   # (PinTips only - never Godot's own beside it)
 		gi.add_button(1, eye_on if g.visible else eye_off, 0, false, "")
 		gi.set_meta("btip_%d" % (0), "Hide / show this collection.")
 		gi.add_button(1, EditorIcons.get_icon("m_cv_ol_sel_off" if locked(g) else "m_cv_ol_sel"), 1, false, "")
-		gi.set_meta("btip_%d" % (1), "Selectable or not: off - nothing in this collection (its solids, their faces, edges, vertices)\ncan be picked or let go.")
+		gi.set_meta("btip_%d" % (1), "Selectable or not: off - nothing in this collection (its ECurve objects, their faces, edges, vertices)\ncan be picked or let go.")
 		gitem[g] = gi
 	for p: MeshInstance3D in ed.parts():
 		var spec: Dictionary = p.get_meta("curve_solid", {})
@@ -602,9 +626,9 @@ func _fill_tree() -> void:
 		var words := _spec_words(spec) if not spec.is_empty() else "a mesh"
 		it.set_meta("tip_0", EditorIcons.tip(str(p.name), "", words.left(1).to_upper() + words.substr(1) + ".\nClick: select; double-click: rename."))   # (PinTips only - never Godot's own beside it)
 		it.add_button(1, eye_on if p.visible else eye_off, 0, false, "")
-		it.set_meta("btip_%d" % (0), "Hide / show this solid.")
+		it.set_meta("btip_%d" % (0), "Hide / show this ECurve object.")
 		it.add_button(1, EditorIcons.get_icon("m_cv_ol_sel_off" if locked(p) else "m_cv_ol_sel"), 1, false, "")
-		it.set_meta("btip_%d" % (1), "Selectable or not: off - neither this solid nor its faces, edges or vertices can be picked\nor let go.")
+		it.set_meta("btip_%d" % (1), "Selectable or not: off - neither this ECurve object nor its faces, edges or vertices can be picked\nor let go.")
 		if locked(p):
 			it.set_custom_color(0, UI.TEXT_DIM)
 		if p in selp:
@@ -675,7 +699,7 @@ static func _reparent(n: Node3D, to: Node, index := -1) -> void:
 func make_group(ps: Array) -> Node3D:
 	ps = ps.filter(func(p): return is_instance_valid(p) and p.get_parent())
 	if ps.is_empty() or ed.model == null:
-		ed._say("New collection: select the solids / meshes to put in it.")
+		ed._say("New collection: select the ECurve objects / meshes to put in it.")
 		return null
 	var model: Node3D = ed.model
 	var g := Node3D.new()
@@ -699,7 +723,7 @@ func make_group(ps: Array) -> Node3D:
 		ed._fill_parts()
 		_refresh_panel()
 	ed._do("New collection", do_it, undo_it, [g])
-	ed._say("%s: %d solid%s in it." % [g.name, ps.size(), "" if ps.size() == 1 else "s"])
+	ed._say("%s: %d ECurve object%s in it." % [g.name, ps.size(), "" if ps.size() == 1 else "s"])
 	return g
 
 
@@ -806,13 +830,13 @@ func parts_menu(target: Node) -> PopupMenu:
 		acts.append(act)
 	if is_group(target):
 		var g: Node3D = target
-		add.call(pm, "Select its solids", select_group.bind(g))
+		add.call(pm, "Select its ECurve objects", select_group.bind(g))
 		add.call(pm, "Rename", start_rename.bind(g))
 		add.call(pm, "Show" if not g.visible else "Hide", _act_toggle_node.bind(g))
-		add.call(pm, "Auto join its solids", func(): auto_join(g.find_children("*", "MeshInstance3D", true, false)))
+		add.call(pm, "Auto join its ECurve objects", func(): auto_join(g.find_children("*", "MeshInstance3D", true, false)))
 		add.call(pm, "Duplicate", duplicate_group.bind(g))
 		add.call(pm, "Ungroup", ungroup.bind(g))
-		add.call(pm, "Delete (with its solids)", delete_group.bind(g))
+		add.call(pm, "Delete (with its ECurve objects)", delete_group.bind(g))
 	elif target is MeshInstance3D:
 		var p: MeshInstance3D = target
 		var sel_ps: Array = ed.selected_parts() if p in ed.selected_parts() else [p]
@@ -1000,12 +1024,12 @@ func tree_menu(m: Dictionary) -> PopupMenu:
 			solids.append(q)
 	if m.has("group") and is_instance_valid(m["group"]):
 		var g: Node3D = m["group"]
-		item.call(pm, "Select its solids", select_group.bind(g))
+		item.call(pm, "Select its ECurve objects", select_group.bind(g))
 		item.call(pm, "Rename", start_rename.bind({"group": g}))
 		item.call(pm, "Show" if not g.visible else "Hide", _act_toggle_node.bind(g))
 		item.call(pm, "Duplicate", duplicate_group.bind(g))
 		item.call(pm, "Ungroup", ungroup.bind(g))
-		item.call(pm, "Delete (with its solids)", delete_group.bind(g))
+		item.call(pm, "Delete (with its ECurve objects)", delete_group.bind(g))
 	elif m.has("part") and is_instance_valid(m["part"]):
 		var p: MeshInstance3D = m["part"]
 		var spec: Dictionary = p.get_meta("curve_solid", {})
@@ -1031,7 +1055,6 @@ func tree_menu(m: Dictionary) -> PopupMenu:
 		item.call(pm, "Pick its edges", _act_part.bind(p, "pick"), not spec.is_empty())
 		item.call(pm, "Bake (into its edges)", _act_part.bind(p, "bake"), can_bake(p))
 		item.call(pm, "Convert to mesh", _act_part.bind(p, "plain"), not spec.is_empty())
-		item.call(pm, "Convert to ECurve object", _act_part.bind(p, "ecurve"), ed.is_mesh_object(p))
 	elif m.has("curve"):
 		var i := int(m["curve"])
 		if i >= curves.size():
@@ -1042,7 +1065,7 @@ func tree_menu(m: Dictionary) -> PopupMenu:
 		item.call(pm, "Delete", _act_curve.bind(i, "delete"))
 		pm.add_separator()
 		var of = m.get("of")
-		item.call(pm, "Detach from %s" % (of.name if of and is_instance_valid(of) else "its solid"), _act_detach_curve.bind(i, of, m.get("leaf", [])), of != null and is_instance_valid(of))
+		item.call(pm, "Detach from %s" % (of.name if of and is_instance_valid(of) else "its ECurve object"), _act_detach_curve.bind(i, of, m.get("leaf", [])), of != null and is_instance_valid(of))
 	pm.id_pressed.connect(_menu_act)
 	pm.set_meta("acts", acts)
 	ed.add_child(pm)
@@ -1075,7 +1098,6 @@ func _act_part(p: MeshInstance3D, what: String) -> void:
 		"delete": ed.delete_part()
 		"pick": pick_part_curves()
 		"plain": unlink_part()
-		"ecurve": make_ecurve(p)
 		"bake": bake_solid(p)
 
 
@@ -1117,7 +1139,7 @@ func _act_detach_curve(i: int, p, leaf: Array) -> void:
 				(n2[k] as Dictionary).erase(str(id))
 		set_recipe(with_node(spec, leaf, n2), "Detach edge")
 	else:
-		ed._say("%s is the only edge %s is made from - delete the solid instead." % [curves[i].get("name", "This edge"), p.name])
+		ed._say("%s is the only edge %s is made from - delete the ECurve object instead." % [curves[i].get("name", "This edge"), p.name])
 
 
 ## A solid's recipe under its row: its own curves.
@@ -1135,7 +1157,7 @@ func _tree_steps(tree: Tree, parent: TreeItem, p: MeshInstance3D, node: Dictiona
 		ci.set_meta("renamable", true)   # (renamed on a double-click only - a click picks)
 		ci.set_metadata(0, {"curve": i, "of": p, "leaf": path})
 		ci.set_icon(0, EditorIcons.get_icon("m_cv_ol_edge"))
-		ci.set_meta("tip_0", ("An edge on %s's surface: one of the edges that shape it. Click: pick it (Ctrl / Shift: more) and\nreshape it - the solid follows. Right-click: more." if baked else "An edge %s is made from. Click: pick it (Ctrl / Shift: more). The eye hides it (and its ghost).\nRight-click: more.") % p.name)   # (PinTips only - never Godot's own beside it)
+		ci.set_meta("tip_0", ("An edge on %s's surface: one of the edges that shape it. Click: pick it (Ctrl / Shift: more) and\nreshape it - the ECurve object follows. Right-click: more." if baked else "An edge %s is made from. Click: pick it (Ctrl / Shift: more). The eye hides it (and its ghost).\nRight-click: more.") % p.name)   # (PinTips only - never Godot's own beside it)
 		ci.add_button(1, eye_off if curves[i].get("hidden", false) else eye_on, 0, false, "")
 		ci.set_meta("btip_%d" % (0), "Hide / show this edge (and its ghost).")
 		if i in sel:
@@ -1144,7 +1166,7 @@ func _tree_steps(tree: Tree, parent: TreeItem, p: MeshInstance3D, node: Dictiona
 
 static func _spec_words(spec: Dictionary) -> String:
 	var k := str(spec.get("kind", ""))
-	return {"extrude": "an extrusion", "baked": "a baked solid", "edges": "a baked solid", "revolve": "a revolve", "pipe": "a pipe", "loft": "a loft", "sweep": "a sweep", "fill": "a fill"}.get(k, "a solid")
+	return {"extrude": "an extrusion", "baked": "a baked ECurve object", "edges": "a baked ECurve object", "revolve": "a revolve", "pipe": "a pipe", "loft": "a loft", "sweep": "a sweep", "fill": "a fill"}.get(k, "an ECurve object")
 
 
 ## The solids opened in the overview (their edges listed), by instance id.
@@ -1358,7 +1380,7 @@ func build_panel(box: VBoxContainer) -> void:
 	gh.button_pressed = ghosts_on()
 	gh.focus_mode = Control.FOCUS_NONE
 	gh.add_theme_font_size_override("font_size", 14)
-	gh.tooltip_text = EditorIcons.tip("Ghosts", "", "The solids inside recipes shown where they are, see-through: red - cutting, green - joined,\nblue - common. (Only a preview: never saved.)")
+	gh.tooltip_text = EditorIcons.tip("Ghosts", "", "The ECurve objects inside recipes shown where they are, see-through: red - cutting, green - joined,\nblue - common. (Only a preview: never saved.)")
 	gh.toggled.connect(_set_ghosts)
 	sr.add_child(gh)
 	box.add_child(sr)
@@ -1373,7 +1395,7 @@ func build_panel(box: VBoxContainer) -> void:
 	for it in edit_items():
 		er.add_child(_item_button(it))
 	box.add_child(er)
-	box.add_child(EditorIcons.tipped(UI.section("SOLIDS FROM EDGES"), EditorIcons.tip("Solids from edges", "", "Make the picked edges into solids - extrude, revolve, loft, sweep, pipe, fill. They stay\nmade from the edges: reshape an edge and its solid follows.")))
+	box.add_child(EditorIcons.tipped(UI.section("ECURVE OBJECTS FROM EDGES"), EditorIcons.tip("ECurve objects from edges", "", "Make the picked edges into ECurve objects - extrude, revolve, loft, sweep, pipe, fill. They stay\nmade from the edges: reshape an edge and its ECurve object follows.")))
 	var so := HFlowContainer.new()
 	so.add_theme_constant_override("h_separation", 2)
 	so.add_theme_constant_override("v_separation", 2)

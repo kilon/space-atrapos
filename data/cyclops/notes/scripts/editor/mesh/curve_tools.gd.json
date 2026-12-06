@@ -1,7 +1,7 @@
 {
  "file": {
   "role": "The top of CurveTools, the mesh editor's curve modelling and ECurve object tools: the class the editor makes (me_base.gd's `curve_tools`) and calls. This file holds the editor hooks (`setup`, `attach`, `_process`, `_exit_tree`) and the undo; the work itself lives in the chain below it, scripts/editor/mesh/curve/ct_base.gd < ... < ct_panel.gd.",
-  "principles": "- One class split over themed files, each extending the one before; a function called below where it's defined is declared @abstract in ct_base.\n- Heavy work (bakes, remeshes, joins, drags' frames) runs on workers; `_process` is the scheduler that collects their results a frame at a time, flagged by metas on this node.\n- Every edit is one undo step holding the curves, the selection and the baked solids' recipes - copies that share their big arrays, which are only ever replaced.",
+  "principles": "- One class split over themed files, each extending the one before; a function called below where it's defined is declared @abstract in ct_base.\n- Heavy work (bakes, remeshes, joins, drags' frames) runs on workers; `_process` is the scheduler that collects their results a frame at a time, flagged by metas on this node.\n- Every edit is one undo step holding the curves, the selection and the baked ECurve objects' recipes - copies that share their big arrays, which are only ever replaced.",
   "change": "- New background work: start it from its ct_* file, flag it with a meta, step it in `_process`, and wait for it in `_exit_tree`.\n- New edits: take `_state()` before, change things, then `_changed(name, before)` (or `_record` if nothing needs settling).\n- Tests: tests/test_curve_*.gd (`python3 tools/test.py curve`)."
  },
  "blocks": {
@@ -22,7 +22,7 @@
   "func _process": {
    "hash": "d05391b75b99",
    "role": "The scheduler: each frame it moves every piece of background work one step and redraws when something moved.",
-   "how": "It checks metas set by the chain - pending solids, settling drags, finer meshes, knife cuts, remeshes, joins, conversions, worker jobs of baked objects - and runs each one's step; then it redraws the layer when the camera or a curve-carrying part moved, and remakes the recipe ghosts when their signature changes. Idle warm-up of faces and guides is paced by the clock.",
+   "how": "It checks metas set by the chain - pending ECurve objects, settling drags, finer meshes, knife cuts, remeshes, joins, conversions, worker jobs of baked objects - and runs each one's step; then it redraws the layer when the camera or a curve-carrying part moved, and remakes the recipe ghosts when their signature changes. Idle warm-up of faces and guides is paced by the clock.",
    "why": "Splitting the work this way keeps the editor responsive while models with ninety baked objects reshape behind it.",
    "change": "Add a new job as `if has_meta(\"x_job\"): _x_step()`; keep every step short and pace idle checks by time (`warm_idle_at`), never every frame."
   },
@@ -64,14 +64,14 @@
   "func _set_state": {
    "hash": "2dd1bdfe4e09",
    "role": "Puts the curves, selection and baked recipes back to an undo snapshot.",
-   "how": "Restores curves and selection; for each part whose recipe differs it sets a fresh copy and drops its caches so it's rebuilt; then refreshes solids, panel and overlay.",
+   "how": "Restores curves and selection; for each part whose recipe differs it sets a fresh copy and drops its caches so it's rebuilt; then refreshes ECurve objects, panel and overlay.",
    "why": "Skipping unchanged parts means undo doesn't remake ninety objects.",
    "change": "Parts are found by instance id - a part freed since is simply skipped."
   },
   "func _changed": {
    "hash": "37a18bba03b3",
    "role": "Ends an edit as one undo step, after settling baked objects the edit reshaped.",
-   "how": "Finishes settling, refreshes solids, settles edges, then records the step.",
+   "how": "Finishes settling, refreshes ECurve objects, settles edges, then records the step.",
    "why": "So undo steps hold the result as shown, not a half-settled one.",
    "change": "The usual end of an edit in the chain; pair it with a `_state()` taken before."
   },

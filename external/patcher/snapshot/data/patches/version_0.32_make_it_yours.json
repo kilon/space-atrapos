@@ -3,7 +3,7 @@
  "id": "0.32",
  "title": "Make it yours",
  "date": "2026-11-26",
- "summary": "Version 0.32 puts the game's own tools in your hands: everything in it can be changed - while it runs, in Talos, or in mods of your own - and the changes are shared as easily as they are made. It starts with ECurves (patch 0025): every model an ECurve object, fast enough for a whole character. Then quads along the edges (patch 0026): bakes in quads that follow their edges, and settings that fit. Then joined solids (patch 0027). Then clean topology (patch 0028). Then living worlds (patch 0029). Then turning worlds (patch 0030). Then pilots and the law (patch 0031). Then Morpheas and finer worlds (patch 0032): levels of detail in unseen steps, and every look the game makes live-coded in Talos. Then Morpheas, condensed (patch 0033): small icons on rows the panels already have, the room to the work. Then ECurves in Morpheas (patch 0034): one editor for code and modelling, assets as recipes. Then everything is ECurves (patch 0035). Then back to procedural (patch 0036). Then ships you can board (patch 0037). Then mesh objects (patch 0038): plain meshes with an Edit mode of their own, a knife that shows its cut, interiors walked through as you edit them. Then soft edges (patch 0039): one knife for both kinds of object, lofts made of edges, grids of quads along the edges, soft unless made sharp. Then Cyclops (patch 0040): the code explained a block at a time - what it's for, how, why, how to change it - in pictures you can click. Then notes for every script (patch 0041): Cyclops explains all 352 of the game's scripts. Then booleans as modifiers (patch 0042): a Blender-like stack on every solid. Then booleans you can trust (patch 0043): cuts that keep everything they don't touch, keep their paint, follow generated parts through every build and are quick enough to drag. Then every asset in parts (patch 0044): every generated asset comes apart into parts with their own properties and shape curves, dragged in from a Parts tab and snapped onto their sockets. Then worn armour, living animals, painted towns (patch 0045): characters shaded by their own shape, the animals rebuilt with coats and a walk that fits their legs, and Minoa's towns painted and dressed. Then storms, gas giants, seas and caverns (patch 0046). Then a new automaton, lightning and ring ice (patch 0047).",
+ "summary": "Version 0.32 puts the game's own tools in your hands: everything in it can be changed - while it runs, in Talos, or in mods of your own - and the changes are shared as easily as they are made. It starts with ECurves (patch 0025): every model an ECurve object, fast enough for a whole character. Then quads along the edges (patch 0026): bakes in quads that follow their edges, and settings that fit. Then joined solids (patch 0027). Then clean topology (patch 0028). Then living worlds (patch 0029). Then turning worlds (patch 0030). Then pilots and the law (patch 0031). Then Morpheas and finer worlds (patch 0032): levels of detail in unseen steps, and every look the game makes live-coded in Talos. Then Morpheas, condensed (patch 0033): small icons on rows the panels already have, the room to the work. Then ECurves in Morpheas (patch 0034): one editor for code and modelling, assets as recipes. Then everything is ECurves (patch 0035). Then back to procedural (patch 0036). Then ships you can board (patch 0037). Then mesh objects (patch 0038): plain meshes with an Edit mode of their own, a knife that shows its cut, interiors walked through as you edit them. Then soft edges (patch 0039): one knife for both kinds of object, lofts made of edges, grids of quads along the edges, soft unless made sharp. Then Cyclops (patch 0040): the code explained a block at a time - what it's for, how, why, how to change it - in pictures you can click. Then notes for every script (patch 0041): Cyclops explains all 352 of the game's scripts. Then booleans as modifiers (patch 0042): a Blender-like stack on every solid. Then booleans you can trust (patch 0043): cuts that keep everything they don't touch, keep their paint, follow generated parts through every build and are quick enough to drag. Then every asset in parts (patch 0044): every generated asset comes apart into parts with their own properties and shape curves, dragged in from a Parts tab and snapped onto their sockets. Then worn armour, living animals, painted towns (patch 0045): characters shaded by their own shape, the animals rebuilt with coats and a walk that fits their legs, and Minoa's towns painted and dressed. Then storms, gas giants, seas and caverns (patch 0046). Then a new automaton, lightning and ring ice (patch 0047). Then gear of its own, one convert button and the title's progress (patch 0048).",
  "patches": [
   "0025",
   "0026",
@@ -27,7 +27,8 @@
   "0044",
   "0045",
   "0046",
-  "0047"
+  "0047",
+  "0048"
  ],
  "steps": [
   {
@@ -2849,6 +2850,102 @@
      "color": "gold",
      "size": 18,
      "delay": 1.2
+    }
+   ]
+  },
+  {
+   "patch": "0048",
+   "title": "Patch 0048 - Gear of its own, one convert button and the title's progress",
+   "text": "The new automaton now shows in the game - an old saved variant of the model had been hiding it. Its rifle and holster are assets of their own, worn on its bones at run time and still drawn as one, so either can be replaced without touching the automaton.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      200,
+      40,
+      600,
+      80
+     ],
+     "label": "PATCH 0048\nGear of its own, one convert button and the title's progress",
+     "size": 18,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      210,
+      200
+     ],
+     "text": "The new automaton, in the game at ",
+     "color": "cyan",
+     "size": 15,
+     "delay": 0.3
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      200
+     ],
+     "text": "Gear: the rifle and holster are as",
+     "color": "green",
+     "size": 15,
+     "delay": 0.44999999999999996
+    },
+    {
+     "t": "badge",
+     "at": [
+      790,
+      200
+     ],
+     "text": "Tooltips over Talos in a game",
+     "color": "purple",
+     "size": 15,
+     "delay": 0.6
+    },
+    {
+     "t": "badge",
+     "at": [
+      210,
+      290
+     ],
+     "text": "Convert to ECurve objects: one but",
+     "color": "gold",
+     "size": 15,
+     "delay": 0.75
+    },
+    {
+     "t": "badge",
+     "at": [
+      500,
+      290
+     ],
+     "text": "Faster where it was slowest",
+     "color": "red",
+     "size": 15,
+     "delay": 0.8999999999999999
+    },
+    {
+     "t": "badge",
+     "at": [
+      790,
+      290
+     ],
+     "text": "The title screen's corners",
+     "color": "blue",
+     "size": 15,
+     "delay": 1.05
+    },
+    {
+     "t": "text",
+     "at": [
+      500,
+      400
+     ],
+     "text": "... and 1 more steps",
+     "size": 15,
+     "color": "dim",
+     "align": "center"
     }
    ]
   }

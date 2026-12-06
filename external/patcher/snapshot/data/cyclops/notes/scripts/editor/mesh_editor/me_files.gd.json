@@ -215,7 +215,7 @@
    "change": "Wrap any action that replaces the model in it."
   },
   "func show_stats": {
-   "hash": "6e16459e666f",
+   "hash": "dbaf76ff1cde",
    "role": "Writes the model's counts in the view's corner.",
    "how": "In Edit mode: the part's points, edges, faces and triangles with what's selected; in Object mode: parts, vertices and triangles, and the selected part's.",
    "why": "Keeps an eye on model cost, which matters for the frame rate.",
@@ -243,7 +243,7 @@
   "func _sync_tree_selection": {
    "hash": "a1f2567b752e",
    "role": "Turns the parts tree's selection (Ctrl / Shift) into the editor's selected parts.",
-   "how": "Collects selected parts (a group adds all its solids), keeps the order of earlier selection, puts the active one last, leaves Edit mode if the active part changed, then refreshes.",
+   "how": "Collects selected parts (a group adds all its ECurve objects), keeps the order of earlier selection, puts the active one last, leaves Edit mode if the active part changed, then refreshes.",
    "why": "Tools like booleans depend on which part is active and in what order the others were picked.",
    "change": "The active part is always the last in `sel_parts`; keep that rule."
   },
@@ -255,8 +255,8 @@
    "change": "Hosts add tabs through the `extra_tabs` meta; an unknown tab falls back to models."
   },
   "func boolean": {
-   "hash": "72eef2fa62a0",
-   "role": "The editor's boolean command: a Boolean modifier on one solid with another as its operand.",
+   "hash": "b25c0201b58e",
+   "role": "The editor's boolean command: a Boolean modifier on one ECurve object with another as its operand.",
    "how": "Without explicit parts, takes the last two selected (the last is worked on, the one before is the operand) and passes to `mods.boolean`.",
    "why": "A stable entry point for the right-click menu and tests.",
    "change": "`op` is union, difference or intersection. The modifier's logic lives in MeshMods, not here."
@@ -345,16 +345,16 @@
   },
   "func _store_gather_step": {
    "hash": "f2f11e0d37ae",
-   "role": "Each frame while storing a conversion: reads the skinned solids' meshes a few milliseconds at a time, then starts working out their weights on a worker.",
-   "how": "Copies each solid's surface arrays and its original skinned mesh, up to 4 ms per frame, then hands them to `MeshBind` on a worker.",
+   "role": "Each frame while storing a conversion: reads the skinned ECurve objects' meshes a few milliseconds at a time, then starts working out their weights on a worker.",
+   "how": "Copies each ECurve object's surface arrays and its original skinned mesh, up to 4 ms per frame, then hands them to `MeshBind` on a worker.",
    "why": "Reading hundreds of meshes in one frame would hitch; weights are heavy maths.",
    "change": "The 4000 µs budget is the knob. Only arrays go to the worker, never nodes."
   },
   "func _store_step": {
    "hash": "33d4df7ce5b5",
-   "role": "Each frame: once the weights are worked out, gives them to the solids and continues the store.",
-   "how": "Waits for the task, tags each still-unchanged solid with its weighted mesh, and calls `store_converted`.",
-   "why": "A solid edited meanwhile keeps its edit; only unchanged ones take the result.",
+   "role": "Each frame: once the weights are worked out, gives them to the ECurve objects and continues the store.",
+   "how": "Waits for the task, tags each still-unchanged ECurve object with its weighted mesh, and calls `store_converted`.",
+   "why": "An ECurve object edited meanwhile keeps its edit; only unchanged ones take the result.",
    "change": "The `weighted` meta pairs the old and new mesh; later code checks the first still matches."
   },
   "func _drop_step": {
@@ -365,9 +365,9 @@
    "change": "One drop job at a time."
   },
   "func _add_read_model": {
-   "hash": "9ec946887cac",
+   "hash": "5346ac265d59",
    "role": "Puts a read model's meshes into the open object as a new collection, ready to become ECurve objects.",
-   "how": "Copies each mesh with its looks, transform, recipe and skin data (bone names), copies a character's skeleton, brings its stored edges with fresh ids, adds it all as one undo step, then starts converting.",
+   "how": "Copies each mesh with its looks, transform, recipe and skin data (bone names), copies a character's skeleton, brings its stored edges with fresh ids, adds it all as one undo step, then marks its plain meshes mesh objects (`mark_mesh_objects`) - converted only when asked, the toolbar's Convert to ECurve objects.",
    "why": "Fresh edge ids stop the new object's edges merging with the open one's; keeping skins lets weights be restored when stored.",
    "change": "Meta names here (`weight_src`, `ecurve_skin`, `src_bones`) are read by the conversion and storing code; rename them together."
   },
@@ -386,18 +386,18 @@
    "change": "Paired with the `store_write` meta set by `store_converted`."
   },
   "func _store_ecurve_work": {
-   "hash": "b766c6aee777",
+   "hash": "103b181663e6",
    "role": "On a worker: rebuilds a dropped model's file with its meshes replaced by their converted ECurve objects.",
-   "how": "Reads the source, swaps each mesh by name for its converted copy (a solid or a collection), rebinds skinned ones to the skeleton with transferred weights, marks groups, and writes the file and its edges.",
+   "how": "Reads the source, swaps each mesh by name for its converted copy (an ECurve object or a collection), rebinds skinned ones to the skeleton with transferred weights, marks groups, and writes the file and its edges.",
    "why": "Matching by name keeps the model's structure, rig and order intact.",
-   "change": "Static and node-free outside its own copies: it must stay thread-safe. Part names must match (\"<name> solids\" for collections)."
+   "change": "Static and node-free outside its own copies: it must stay thread-safe. Part names must match (\"<name> ECurve objects\" for collections)."
   },
   "func _ecurve_skin": {
    "hash": "e89d3c6a896b",
    "role": "Prepares a stored skinned ECurve object for editing: keeps its skin aside and draws it at rest.",
    "how": "Saves the skinned mesh as the weight source and the skin in metas, then removes the skin.",
    "why": "Edits rebuild the mesh from its edges; the kept skin and weights are put back on save.",
-   "change": "Called when a model is opened (me_model.gd). Only for `edges` kind solids."
+   "change": "Called when a model is opened (me_model.gd). Only for `edges` kind ECurve objects."
   },
   "func _rel_xf": {
    "hash": "8f5d9c0843a5",

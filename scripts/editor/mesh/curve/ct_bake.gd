@@ -112,7 +112,7 @@ func bake_solid_pieces(p: MeshInstance3D = null) -> bool:
 	if p == null:
 		p = ed.part
 	if p == null or not is_instance_valid(p) or not p.has_meta("curve_solid"):
-		ed._say("Bake: select a solid made from edges.")
+		ed._say("Bake: select an ECurve object made from edges.")
 		return false
 	var spec: Dictionary = p.get_meta("curve_solid")
 	# (every other solid made from curves, where it is from this one: one touching it is baked in too)
@@ -183,8 +183,8 @@ func bake_solid_pieces(p: MeshInstance3D = null) -> bool:
 	for q: MeshInstance3D in merged:
 		out.append([q, q.get_parent(), q.get_index()])
 	_bake_set(p, after, core, new_name, out, true)
-	ed._push("Bake solid", _bake_set.bind(p, before, spec, old_name, out, false), _bake_set.bind(p, after, core, new_name, out, true))
-	ed._say("Baked: one solid, its %d edges." % ids.size())
+	ed._push("Bake ECurve object", _bake_set.bind(p, before, spec, old_name, out, false), _bake_set.bind(p, after, core, new_name, out, true))
+	ed._say("Baked: one ECurve object, its %d edges." % ids.size())
 	return true
 
 
@@ -204,7 +204,7 @@ func bake_edges(p: MeshInstance3D = null, guides := [], alone := false, only_gui
 	if p == null:
 		p = ed.part
 	if p == null or not is_instance_valid(p) or not p.has_meta("curve_solid") or p.mesh == null:
-		ed._say("Bake: select a solid made from edges.")
+		ed._say("Bake: select an ECurve object made from edges.")
 		return false
 	var spec: Dictionary = p.get_meta("curve_solid")
 	var MB: GDScript = load("res://scripts/editor/mesh/mesh_bool.gd")
@@ -362,12 +362,12 @@ func bake_edges(p: MeshInstance3D = null, guides := [], alone := false, only_gui
 	for q: MeshInstance3D in merged:
 		out.append([q, q.get_parent(), q.get_index()])
 	_bake_set(p, after, core, new_name, out, true)
-	ed._push("Bake solid", _bake_set.bind(p, before, spec, old_name, out, false), _bake_set.bind(p, after, core, new_name, out, true))
+	ed._push("Bake ECurve object", _bake_set.bind(p, before, spec, old_name, out, false), _bake_set.bind(p, after, core, new_name, out, true))
 	if not alone:
 		auto_join([], true, [p])   # (other solids meeting it along an edge: joined to it - a step of its own)
 	if gridded:
 		set_meta("remesh_after", p)
-	ed._say("Baked: one solid, %d edges%s." % [ids.size(), (" - %d solid%s touching it joined in" % [merged.size(), "" if merged.size() == 1 else "s"]) if not merged.is_empty() else ""])
+	ed._say("Baked: one ECurve object, %d edges%s." % [ids.size(), (" - %d ECurve object%s touching it joined in" % [merged.size(), "" if merged.size() == 1 else "s"]) if not merged.is_empty() else ""])
 	return true
 
 
@@ -1353,9 +1353,9 @@ func bake_plan(spec: Dictionary, extra := []) -> Dictionary:
 	if base.has("pieces"):
 		if extra.is_empty():
 			return {"error": "it's baked already - its edges are its own: reshape them."}
-		return {"error": "it's baked already: its edges are its own (bake the other solids into it from them)."}
+		return {"error": "it's baked already: its edges are its own (bake the other ECurve objects into it from them)."}
 	if not str(base.get("kind", "")) in ["extrude", "baked"]:
-		return {"error": "only extrusions bake (this solid is a %s)." % str(base.get("kind", "?"))}
+		return {"error": "only extrusions bake (this ECurve object is a %s)." % str(base.get("kind", "?"))}
 	var cs0 := curves_of(base.get("ids", []))
 	if cs0.is_empty():
 		return {"error": "its edges are gone."}

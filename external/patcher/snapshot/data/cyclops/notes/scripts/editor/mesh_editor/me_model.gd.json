@@ -1,12 +1,12 @@
 {
  "file": {
-  "role": "The ECurves editor's model: opening and installing a model, its solids list and selection, adding, duplicating and deleting parts, the mirror buttons (over MeshMods' Mirror modifier), the T-pose and hidden weapons, surface materials, binding parts to a character's skeleton and making parts from bones. Link 2 of 7 in the MeshEditor chain (me_base < me_model < me_files < me_edit < me_input < me_screen < mesh_editor.gd).",
+  "role": "The ECurves editor's model: opening and installing a model, its ECurve objects list and selection, adding, duplicating and deleting parts, the mirror buttons (over MeshMods' Mirror modifier), the T-pose and hidden weapons, surface materials, binding parts to a character's skeleton and making parts from bones. Link 2 of 7 in the MeshEditor chain (me_base < me_model < me_files < me_edit < me_input < me_screen < mesh_editor.gd).",
   "principles": "- Every change is one undo step: `_do` / `_push` with a do and an undo closure, often swapping whole state snapshots.\n- Settings are kept, not baked: modifiers, T-pose, bone links and hidden weapons are metas undone on save, so files hold the real model.\n- Slow work (reading files, posing meshes) runs on a worker; the result is installed on the main thread.\n- Generator parts (Morpheas's base) are replaced on rebuild; the editor lets go of them cleanly.",
   "change": "- New per-part data: a meta here, saved and restored through glTF extras (me_files.gd and `_set_model`).\n- Keep the meta key lists (`_bind_state`, `_tpose_done`) in step with what save reads.\n- After adding or removing parts call `_fill_parts`; after selection changes `_selected_now`.\n- Test: tests/test_mesh_editor.gd and tests/test_curve_ecurve.gd."
  },
  "blocks": {
   "func new_model": {
-   "hash": "313fa180a95e",
+   "hash": "730d52334214",
    "role": "Starts an empty model to build from scratch.",
    "how": "Makes a bare \"Model\" node and installs it through `_set_model` with no path.",
    "why": "Everything that resets the editor goes through `_set_model`, so undo, selection and panels are cleared the same way.",
@@ -34,9 +34,9 @@
    "change": "Returns false (with a message) if the file can't be read."
   },
   "func _set_model": {
-   "hash": "c78a9686cc5d",
+   "hash": "69bc2b4ccfb4",
    "role": "Installs a model in the editor: the single place a model becomes the one being edited.",
-   "how": "Leaves Edit mode, frees the old model, ghosts, undo history and modifier stand-ins, then restores each part's saved metadata (shape recipes, ECurve data, mesh-object flags), the modifier stacks (`mods.model_opened`), generator bases; dresses it in the game's materials, resets skeletons, collects materials, fills the panels and frames the view. Plain meshes become ECurve objects in the background.",
+   "how": "Leaves Edit mode, frees the old model, ghosts, undo history and modifier stand-ins, then restores each part's saved metadata (shape recipes, ECurve data, mesh-object flags), the modifier stacks (`mods.model_opened`), generator bases; dresses it in the game's materials, resets skeletons, collects materials, marks its plain parts mesh objects (`mark_mesh_objects` - nothing converted, nothing stored), fills the panels and frames the view.",
    "why": "Saved files keep editor data in glTF extras and the modifiers sidecar; turning them back into metas here makes a reopened model editable as it was.",
    "change": "A new per-part saved setting: read it from `extras` here and write it in me_files' `write_to`. Keep `mods.model_opened` before `ModelLooks.dress`, and `host.model_opened` last."
   },
@@ -48,8 +48,8 @@
    "change": "It walks the whole tree each call: cache the result in hot loops."
   },
   "func _fill_parts": {
-   "hash": "8c45e3f268c0",
-   "role": "Rebuilds the solids list (outliner).",
+   "hash": "2cbe1b7cff02",
+   "role": "Rebuilds the ECurve objects list (outliner).",
    "how": "Adds rows for groups (CurveTools' groups) nested by parent, then each part under its group, indented by depth, with its modifiers' names and a bound mark, and an eye button (\"visible\" or \"eye_off\"); re-selects the current selection.",
    "why": "The tree is the way to pick hidden or nested parts (operands hidden by a boolean included) and see what's in the model.",
    "change": "Wrapped in `_syncing` so selecting rows doesn't fire selection changes back. Call it after anything that adds, removes, renames or hides parts."
@@ -130,7 +130,7 @@
    "change": "Any new per-part data in metas is copied by `duplicate`; data held elsewhere must be copied here."
   },
   "func delete_part": {
-   "hash": "09d9c3d54bcf",
+   "hash": "20a54917281a",
    "role": "Removes the active part, with undo.",
    "how": "Detaches it (not freed) and remembers its parent and index to put it back.",
    "why": "Keeping the node alive makes undo exact; the undo history frees it when the entry is dropped.",
@@ -179,7 +179,7 @@
    "change": "Used by me_files.gd on save and by shape_tools; keep its result matching the ghosts."
   },
   "func apply_mirror": {
-   "hash": "678def940252",
+   "hash": "af6094dad28d",
    "role": "Bakes the active part's Mirror modifier into its mesh.",
    "how": "Finds the first Mirror in the stack and calls `mods.apply`, or says there's none.",
    "why": "Needed before editing both halves differently.",
@@ -196,7 +196,7 @@
    "change": "`weapons_shown` is set by `set_weapons`. `_tpose_task` is polled by mesh_editor.gd, which calls `_tpose_done`; only one runs at a time."
   },
   "func toggle_tpose": {
-   "hash": "cf7c801e4788",
+   "hash": "c88da88f5aab",
    "role": "Lays the model's characters out in a T-pose for editing, or puts them back.",
    "how": "Collects skinned parts (and hidden weapons) and bakes their meshes into the T-pose (or back) on a worker; ECurve objects tied to bones are turned at once by `_tpose_ecurves`.",
    "why": "Arms out makes the body easy to reach; baking skinned meshes takes too long for one frame.",
@@ -314,9 +314,9 @@
    "change": "Built in `_build_bind`; its item metadata is a skin bind index (-2 for Nearest). `_fill_bones` refills it only when `_bones_key` (skin + T-pose state) changes."
   },
   "func _build_bind": {
-   "hash": "bd2e821fc41a",
+   "hash": "fbc4c868539b",
    "role": "Builds the panel row for binding parts to a skeleton and making parts from bones.",
-   "how": "Buttons for auto-bind, bind to a bone, unbind and solids from bones, with the bone and scope pickers.",
+   "how": "Buttons for auto-bind, bind to a bone, unbind and ECurve objects from bones, with the bone and scope pickers.",
    "why": "Groups the character-rigging tools in one place.",
    "change": "Called from me_screen.gd's panel building; the right-click menu (me_input.gd) offers the same actions."
   },
@@ -377,7 +377,7 @@
    "change": "Keep the T-pose branch matching what `_tpose_done` sets."
   },
   "func bind_part": {
-   "hash": "bc3421ef37f0",
+   "hash": "da8769f101fb",
    "role": "Binds a part to the character's skeleton (nearest bones, or all to one bone), with undo.",
    "how": "ECurve objects just get a `bone` entry in their recipe (bound on save); meshes are re-bound from where they are drawn now.",
    "why": "Added armour or a sword moves with the animations.",
@@ -391,7 +391,7 @@
    "change": "Used by unbind and by re-binding."
   },
   "func unbind_part": {
-   "hash": "9866a211d8fc",
+   "hash": "04976c087a8b",
    "role": "Lets a bound part go of the skeleton, with undo.",
    "how": "Swaps in its unbound state.",
    "why": "Booleans need unbound parts.",
@@ -411,18 +411,18 @@
   },
   "var _bone_scope": {
    "hash": "e624c847c581",
-   "role": "The scope picker for Solids from bones.",
+   "role": "The scope picker for ECurve objects from bones.",
    "change": "Built in `_build_bind`."
   },
   "func _picked_bone_scope": {
    "hash": "ffcf29e2fb85",
-   "role": "The scope picked for Solids from bones (\"bone\", \"children\", \"all\").",
+   "role": "The scope picked for ECurve objects from bones (\"bone\", \"children\", \"all\").",
    "how": "Maps the picker to BoneParts.SCOPES.",
    "why": "Default \"bone\" if nothing picked.",
    "change": "Keep in step with `BONE_SCOPE_LABELS`."
   },
   "func parts_from_bones": {
-   "hash": "409d3c1636c7",
+   "hash": "b1eed26641a1",
    "role": "Makes a body part for each chosen bone, skinned to it, in one undo step.",
    "how": "BoneParts lofts a rounded shape along each bone, sized from the body's weights; each becomes a uniquely named part skinned to its bone (or T-pose metas).",
    "why": "A quick base for a new body or armour that already animates.",
@@ -455,6 +455,13 @@
    "how": "Gives a generator part its own mesh copy first, fills empty surfaces with the override material and clears the override.",
    "why": "Otherwise changing one surface would lose the look on the rest, or change the generator's shared mesh.",
    "change": "Called by `set_surface_material`."
+  },
+  "func mark_mesh_objects": {
+   "role": "Marks the plain parts of a model or a dropped object as mesh objects.",
+   "how": "Every MeshInstance3D given that has a mesh and isn't an ECurve object (`curve_solid`), a generator's part or a character's ink shell gets the MESH_OBJECT meta.",
+   "why": "Opened and dropped models used to be converted to ECurve objects by themselves - and the open model then stored so, a variant written behind your back. Since 2026-12-05 they stay meshes, edited as meshes (Tab: the mesh's own Edit mode), until Convert to ECurve objects (the toolbar) is pressed.",
+   "change": "Only metas - the model isn't dirtied. CurveTools.convert_parts skips mesh objects; convert_to_ecurves clears the meta first.",
+   "hash": "dab99d5b4cfc"
   }
  }
 }

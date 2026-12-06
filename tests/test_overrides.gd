@@ -68,7 +68,11 @@ func test_override_gets_the_models_rifle_and_hip_box() -> void:
 	var body: MeshInstance3D = root.find_child("Body", true, false)
 	check(bsk.find_bone("gun.fore") >= 0 and bsk.find_bone("holster.R.lid") >= 0, "the model has the rifle's folding bones and the hip box's")
 	var base_on := _tris_on_grafted(MO, body.mesh, body.skin, bsk)
-	check(base_on > 1000, "the model's rifle and box: %d triangles" % base_on)
+	var as_gear := not (Stage3D.info("player").get("gear", []) as Array).is_empty()   # (its rifle and box assets of their own)
+	if as_gear:
+		check_eq(base_on, 0, "the model's rifle and box are its gear, not in its own mesh")
+	else:
+		check(base_on > 1000, "the model's rifle and box: %d triangles" % base_on)
 	# An old override: the skeleton without the new bones, the Body without the rifle, an old rifle part of its own.
 	var sk := Skeleton3D.new()
 	sk.name = "Skeleton3D"
@@ -126,8 +130,15 @@ func test_override_gets_the_models_rifle_and_hip_box() -> void:
 		"the box's bones under the right thigh, as in the model")
 	check(inst.find_child("Gun", true, false) == null, "its old rifle taken out")
 	var g: MeshInstance3D = inst.find_child("Grafted", true, false)
-	check(g != null, "the model's rifle and hip box put in")
-	if g:
+	if as_gear:
+		# (none put in: the gear is - on bones the override now has, all of them)
+		for gm: MeshInstance3D in CosmosModels.gear_parts("player"):
+			for k in gm.skin.get_bind_count():
+				check(sk2.find_bone(gm.skin.get_bind_name(k)) >= 0, "the gear's bone %s in the override's skeleton" % gm.skin.get_bind_name(k))
+			gm.free()
+	else:
+		check(g != null, "the model's rifle and hip box put in")
+	if g and not as_gear:
 		var b2: MeshInstance3D = inst.find_child("Body", true, false)
 		check_eq(_tris_on_grafted(MO, g.mesh, g.skin, sk2), base_on, "all of the model's rifle and box, once")
 		check(b2.skin == g.skin, "drawn with the Body's skin (one merge)")

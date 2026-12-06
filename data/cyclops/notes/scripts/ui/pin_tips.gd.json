@@ -131,11 +131,11 @@
    "change": "Add a group here for other overlays that should never get tooltips."
   },
   "func _process": {
-   "hash": "a0a821b35119",
+   "hash": "82b6875045bf",
    "role": "The tooltip's clock: decides each frame what to show, when it appears, and when it pins.",
-   "how": "Keeps the menu window sized and inside the screen and hides it when menus close; closes pinned tips whose control vanished; reads `_hovered_tip`; a change restarts the timer (`HOVER`, plus `GAP` after one just closed); after the wait it makes and places the panel, fills the bar, and at `PIN` turns it into a pinned one.",
-   "why": "Polling once a frame, rather than reacting to each control's signals, is what lets one tooltip serve every screen with no setup.",
-   "change": "Timing rules live here. It runs every frame on every screen, so keep it light - no node creation except when a tooltip actually appears."
+   "how": "First lifts its layer over Talos when Talos is open over a game (125 + `SaveGame.TALOS_LAYER`, back to 125 when it closes); keeps the menu window sized and inside the screen and hides it when menus close; closes pinned tips whose control vanished; reads `_hovered_tip`; a change restarts the timer (`HOVER`, plus `GAP` after one just closed); after the wait it makes and places the panel, fills the bar, and at `PIN` turns it into a pinned one.",
+   "why": "Polling once a frame, rather than reacting to each control's signals, is what lets one tooltip serve every screen with no setup. The lift is here too because Talos over a game sits on layer 400 and up: on its own layer 125 the tooltip was drawn under the editor and never seen.",
+   "change": "Timing rules live here. It runs every frame on every screen, so keep it light - no node creation except when a tooltip actually appears. A new screen on its own high layer needs the same lift."
   },
   "func screen_scale": {
    "hash": "f8535003f915",

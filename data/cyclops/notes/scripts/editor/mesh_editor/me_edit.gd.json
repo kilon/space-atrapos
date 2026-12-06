@@ -20,7 +20,7 @@
    "change": "`BIG` (me_base) sets the threshold. Pass `now` where the caller needs `em` straight away (tools called from Object mode do)."
   },
   "func _edit_ready": {
-   "hash": "f53995a10f6b",
+   "hash": "6f0e89f75883",
    "role": "Finishes entering Edit mode once the EditMesh is ready.",
    "how": "Stores it as `em`, records the symmetry reference and the mesh before editing, swaps the part's mesh for the editable one, clears edit undo and sizes empty selection arrays.",
    "why": "Keeping `_part_mesh_before` is what lets leaving Edit mode be one undoable step.",
@@ -325,7 +325,7 @@
    "change": "Raise it for stickier snapping; the edge-middle snap uses 0.6 of it."
   },
   "func _knife_button": {
-   "hash": "c8ef613412ac",
+   "hash": "be7131adc061",
    "role": "Builds the knife's toolbar button (K / Shift+K).",
    "how": "A button calling `begin_knife`, with icon and tooltip.",
    "why": "The knife has many keys; the tooltip lists them.",
@@ -346,7 +346,7 @@
    "change": "Call this, not the view flag directly, so the button agrees."
   },
   "func begin_knife": {
-   "hash": "d335776d1a5f",
+   "hash": "13e964cdd4c6",
    "role": "K: starts drawing a cut; Shift+K cuts right through the part.",
    "how": "Needs Edit mode; cancels any transform, sets up an empty `knife`, turns the view's knife display on and hides the gizmo.",
    "why": "The knife lets you add edges exactly where you want them.",

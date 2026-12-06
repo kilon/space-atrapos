@@ -64,7 +64,7 @@ func _build() -> void:
 		_btn("Erase variant", "delete", "", "Deletes the open variant (asks first). If it was the latest, the one before it becomes active; none left - the original.", func(): erase_variant())]
 	for b in _variant_btns:
 		header.add_child(b)
-	header.add_child(_btn("Undo", "undo", "Ctrl+Z", "Takes back the last edit (in edit mode: the last edit of the solid's mesh).", undo))
+	header.add_child(_btn("Undo", "undo", "Ctrl+Z", "Takes back the last edit (in edit mode: the last edit of the ECurve object's mesh).", undo))
 	header.add_child(_btn("Redo", "redo", "Ctrl+Y", "Does again what Undo took back.", redo))
 	header.add_child(EditorIcons.docs_button(self, "mesh"))
 	if host == null:
@@ -87,7 +87,7 @@ func _build() -> void:
 	mid.add_theme_constant_override("separation", 3)
 	rest.add_child(mid)
 	_build_toolbar(mid)
-	_right_btn = _panel_toggle("m_panel_right", "Right panel", "Ctrl+]", "Shows or hides the right panel (the solid, edit mesh, booleans, shapes, mirror, material).", func(): set_right_panel(not right_shown))
+	_right_btn = _panel_toggle("m_panel_right", "Right panel", "Ctrl+]", "Shows or hides the right panel (the ECurve object, edit mesh, booleans, shapes, mirror, material).", func(): set_right_panel(not right_shown))
 	# (the panels' toggles: in the view's corner, under its maximise button)
 	view = MeshView.new()
 	view.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -380,7 +380,7 @@ func update_convert_bar() -> void:
 		bar.custom_minimum_size.y = 14
 		bar.show_percentage = false
 		box.add_child(bar)
-		box.tooltip_text = EditorIcons.tip("Making ECurve objects", "", "The model's solids being made ECurve objects - their edges traced, a mesh of quads made\nbetween them - in the background: keep working meanwhile.")
+		box.tooltip_text = EditorIcons.tip("Making ECurve objects", "", "The model's meshes being made ECurve objects - their edges traced, a mesh of quads made\nbetween them - in the background: keep working meanwhile.")
 		_parts.get_parent().add_child(box)
 		set_meta("convert_bar", box)
 	box.visible = true
@@ -443,7 +443,7 @@ func _preview_button() -> Button:
 
 
 func _wire_button() -> Button:
-	var b := _small("Wireframe", EditorIcons.tip("Wireframe", "Shift+W", "The solids' edges drawn over them (in object mode too): every quad as a quad (its two triangles'\nshared edge left out), every lone triangle as one - to see the mesh's shape and spot a stretched\nor folded patch at a glance. Edges behind a surface stay hidden."), toggle_wire)
+	var b := _small("Wireframe", EditorIcons.tip("Wireframe", "Shift+W", "The ECurve objects' edges drawn over them (in object mode too): every quad as a quad (its two triangles'\nshared edge left out), every lone triangle as one - to see the mesh's shape and spot a stretched\nor folded patch at a glance. Edges behind a surface stay hidden."), toggle_wire)
 	b.name = "Wireframe"
 	b.toggle_mode = true
 	b.button_pressed = wire_on()
@@ -599,7 +599,7 @@ func _build_toolbar(mid: VBoxContainer) -> void:
 	row.add_theme_constant_override("v_separation", 2)
 	mid.add_child(row)
 	_toolbar = row
-	_left_btn = _panel_toggle("m_panel_left", "Left panel", "Ctrl+[", "Shows or hides the left panel (the models, the shapes, the solids).", func(): set_left_panel(not left_shown))
+	_left_btn = _panel_toggle("m_panel_left", "Left panel", "Ctrl+[", "Shows or hides the left panel (the models, the shapes, the ECurve objects).", func(): set_left_panel(not left_shown))
 	# (as in Blender: the mode first - Object / Edit - then, editing, the select modes)
 	var mode_pick := OptionButton.new()
 	mode_pick.name = "ModePick"
@@ -607,12 +607,12 @@ func _build_toolbar(mid: VBoxContainer) -> void:
 	mode_pick.add_theme_font_size_override("font_size", 14)
 	mode_pick.add_icon_item(EditorIcons.get_icon("m_object"), "Object Mode")
 	mode_pick.add_icon_item(EditorIcons.get_icon("m_edit"), "Edit Mode")
-	mode_pick.tooltip_text = EditorIcons.tip("Object / Edit mode", "Tab", "Object mode: a click picks a solid whole - move, turn, scale, add, delete solids.\nEdit mode: the picked solids' vertices, edges and faces (1 / 2 / 3) - they stay ECurve objects.")
+	mode_pick.tooltip_text = EditorIcons.tip("Object / Edit mode", "Tab", "Object mode: a click picks an ECurve object whole - move, turn, scale, add, delete ECurve objects.\nEdit mode: the picked ECurve objects' vertices, edges and faces (1 / 2 / 3) - they stay ECurve objects.")
 	mode_pick.item_selected.connect(func(i): curve_tools.set_edit_mode(i == 1))
 	_mode_btn = mode_pick
 	row.add_child(mode_pick)
 	for i in 3:
-		var b := _small(KINDS[i], EditorIcons.tip(KINDS[i] + " select", str(i + 1), "Edit mode: pick %s - click, Shift+click more, A all, Alt+A none; drag (or G / R / S) to\nmove, turn, scale them. In Object mode: into Edit mode on the picked solid." % ["vertices", "edges", "faces"][i]), func(): curve_tools.set_edit_kind(i), true)
+		var b := _small(KINDS[i], EditorIcons.tip(KINDS[i] + " select", str(i + 1), "Edit mode: pick %s - click, Shift+click more, A all, Alt+A none; drag (or G / R / S) to\nmove, turn, scale them. In Object mode: into Edit mode on the picked ECurve object." % ["vertices", "edges", "faces"][i]), func(): curve_tools.set_edit_kind(i), true)
 		b.name = KINDS[i] + "Select"
 		b.set_meta("keep_shown", true)
 		_kind_btns.append(b)
@@ -629,10 +629,10 @@ func _build_toolbar(mid: VBoxContainer) -> void:
 	row.add_child(_small("Ortho", EditorIcons.tip("Perspective / orthographic", "Numpad 5", "Switches between perspective and a flat (orthographic) view."), func(): view.ortho = not view.ortho; view.update_camera()))
 	_tpose_btn = _small("T-pose", EditorIcons.tip("T-pose", "Ctrl+T", "A character laid out for editing: its arms straight out to the sides, its weapon beside it.\nEdits made so are put back in its own pose when saved (animations play as before)."), toggle_tpose, true)
 	row.add_child(_tpose_btn)
-	_weapons_btn = _small("Weapons", EditorIcons.tip("Weapons", "Ctrl+W", "Shows or hides the model's weapons (its rifle, bow, axe... - solids of weapon materials).\nHidden, they're still there and still saved."), func(): set_weapons(not weapons_shown), true)
+	_weapons_btn = _small("Weapons", EditorIcons.tip("Weapons", "Ctrl+W", "Shows or hides the model's weapons (its rifle, bow, axe... - ECurve objects of weapon materials).\nHidden, they're still there and still saved."), func(): set_weapons(not weapons_shown), true)
 	_weapons_btn.button_pressed = true
 	row.add_child(_weapons_btn)
-	for mm in [["smart", "m_move_smart", "Smart axis move", "A drag on the selection moves it along the one of its own axes the drag goes most -\nalong its surface, across it, or out along its normal (a solid: its own axes)."],
+	for mm in [["smart", "m_move_smart", "Smart axis move", "A drag on the selection moves it along the one of its own axes the drag goes most -\nalong its surface, across it, or out along its normal (an ECurve object: its own axes)."],
 			["perspective", "m_move_persp", "Perspective move", "A drag on the selection moves it freely over the plane you're looking at most squarely -\nthe ground from above or below, the upright one facing you from the front or side - snapping\nto one of that plane's axes while the drag runs along it."]]:
 		var mb := Button.new()
 		mb.toggle_mode = true
@@ -681,7 +681,7 @@ func _build_toolbar(mid: VBoxContainer) -> void:
 	_radius.step = 0.001
 	_radius.value = prop_radius
 	_radius.custom_minimum_size.x = 70
-	_radius.tooltip_text = EditorIcons.tip("Proportional radius", "wheel while moving", "How far the pull reaches (metres, in the solid's own scale).")
+	_radius.tooltip_text = EditorIcons.tip("Proportional radius", "wheel while moving", "How far the pull reaches (metres, in the ECurve object's own scale).")
 	_radius.value_changed.connect(func(v): prop_radius = v)
 	row2.add_child(_radius)
 	_connected = Button.new()
@@ -710,11 +710,11 @@ func _build_right() -> Control:
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 3)
 	sc.add_child(box)
-	box.add_child(EditorIcons.tipped(UI.section("SOLID"), EditorIcons.tip("Solid", "", "The selected solid: its name, where it is (place, turn, size), the primitives to add, and binding\nit to a character's skeleton.")))
+	box.add_child(EditorIcons.tipped(UI.section("ECURVE OBJECT"), EditorIcons.tip("ECurve object", "", "The selected ECurve object: its name, where it is (place, turn, size), the primitives to add, and binding\nit to a character's skeleton.")))
 	var name_e := LineEdit.new()
 	name_e.add_theme_font_size_override("font_size", 14)
-	name_e.placeholder_text = "(no solid selected)"
-	name_e.tooltip_text = EditorIcons.tip("Rename", "Enter", "The selected solid's name (kept in the saved file).")
+	name_e.placeholder_text = "(no ECurve object selected)"
+	name_e.tooltip_text = EditorIcons.tip("Rename", "Enter", "The selected ECurve object's name (kept in the saved file).")
 	name_e.text_submitted.connect(func(t): rename_part(t); name_e.release_focus())
 	name_e.focus_exited.connect(func():
 		if part and name_e.text != str(part.name):
@@ -728,7 +728,7 @@ func _build_right() -> Control:
 		var ic := TextureRect.new()   # (its icon for its name: the row's tooltip says it)
 		ic.texture = EditorIcons.get_icon(f[5])
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-		ic.tooltip_text = EditorIcons.tip(f[1], "", "The solid's %s on X, Y and Z." % f[1].to_lower())
+		ic.tooltip_text = EditorIcons.tip(f[1], "", "The ECurve object's %s on X, Y and Z." % f[1].to_lower())
 		ic.mouse_filter = Control.MOUSE_FILTER_STOP
 		grid.add_child(ic)
 		var spins := []
@@ -740,7 +740,7 @@ func _build_right() -> Control:
 			s.allow_greater = true
 			s.allow_lesser = true
 			s.custom_minimum_size.x = 56
-			s.tooltip_text = EditorIcons.tip("%s %s" % [f[1], "XYZ"[a]], "G / R / S", "The solid's %s on the %s axis%s." % [f[1].to_lower(), "XYZ"[a], " (degrees)" if f[0] == "rotation" else ""])
+			s.tooltip_text = EditorIcons.tip("%s %s" % [f[1], "XYZ"[a]], "G / R / S", "The ECurve object's %s on the %s axis%s." % [f[1].to_lower(), "XYZ"[a], " (degrees)" if f[0] == "rotation" else ""])
 			s.value_changed.connect(func(_v): _field_changed(f[0]))
 			spins.append(s)
 			grid.add_child(s)
@@ -749,11 +749,11 @@ func _build_right() -> Control:
 	prims.add_theme_constant_override("h_separation", 2)
 	prims.add_theme_constant_override("v_separation", 2)
 	for k in MeshIO.PRIMITIVES:
-		prims.add_child(_small(k.capitalize(), EditorIcons.tip("Add " + k, "Shift+A", "Adds a %s (a metre across) as a new solid, at the model's origin." % k), add_primitive.bind(k)))
+		prims.add_child(_small(k.capitalize(), EditorIcons.tip("Add " + k, "Shift+A", "Adds a %s (a metre across) as a new ECurve object, at the model's origin." % k), add_primitive.bind(k)))
 	box.add_child(prims)
 	var ops := prims   # (with the primitives: one row of icons)
-	ops.add_child(_btn("Duplicate", "duplicate", "Shift+D", "A copy of the selected solid (beside it in the solids list).", duplicate_part))
-	ops.add_child(_btn("Delete solid", "delete", "X / Delete", "Removes the selected solid.", delete_part))
+	ops.add_child(_btn("Duplicate", "duplicate", "Shift+D", "A copy of the selected ECurve object (beside it in the ECurve objects list).", duplicate_part))
+	ops.add_child(_btn("Delete ECurve object", "delete", "X / Delete", "Removes the selected ECurve object.", delete_part))
 	_build_bind(box)
 	shape_tools.build_right(box)
 
@@ -766,7 +766,7 @@ func _build_right() -> Control:
 	sr.add_theme_constant_override("separation", 2)
 	_sel_count = UI.label("", 14, UI.TEXT_DIM)
 	_sel_count.custom_minimum_size.x = 30
-	_sel_count.tooltip_text = EditorIcons.tip("Selection", "", "How many points are selected; the numbers beside: where they are - one point's own place,\nor the middle of several - in the solid's own space (metres).")
+	_sel_count.tooltip_text = EditorIcons.tip("Selection", "", "How many points are selected; the numbers beside: where they are - one point's own place,\nor the middle of several - in the ECurve object's own space (metres).")
 	_sel_count.mouse_filter = Control.MOUSE_FILTER_STOP
 	sr.add_child(_sel_count)
 	for a in 3:
@@ -796,18 +796,18 @@ func _build_right() -> Control:
 			["Select all", "A", "Everything (Alt+A: nothing)."],
 			["Spherize", "Shift+Alt+S", "The selected points pushed onto a sphere round their middle - the mouse sets how far\n(further from the middle: rounder), or type 1-9 (10-90%) or 0 (100%); click to keep it."],
 			["Curve deform", "V", "A curve laid along the selection, end to end: drag its two ends and two handles in the view\nand the points follow it, bent as it bends (X / Y / Z: drag along an axis). Enter keeps it."],
-			["Flatten", "Shift+Alt+F", "The selected points pressed onto a plane through their middle - the one that fits them best\n(the selected faces' plane), or X / Y / Z: the solid's axis plane. The mouse sets how far, or\ntype 1-9 (10-90%) or 0 (100%); click to keep it."],
+			["Flatten", "Shift+Alt+F", "The selected points pressed onto a plane through their middle - the one that fits them best\n(the selected faces' plane), or X / Y / Z: the ECurve object's axis plane. The mouse sets how far, or\ntype 1-9 (10-90%) or 0 (100%); click to keep it."],
 			["Material island", "L", "From the selected faces, every face joined to them that has the same material - up to\nwhere another material starts (a face under the mouse with nothing selected: from it)."]]:
 		eg.add_child(_small(o[0], EditorIcons.tip(o[0], o[1], o[2]), _edit_action.bind(o[0])))
 	_edit_box.add_child(eg)
 	mesh_ops.build_panel(_edit_box)
 	box.add_child(_edit_box)
 
-	box.add_child(EditorIcons.tipped(UI.section("MATERIAL"), EditorIcons.tip("Material", "", "The selected solid's materials: colour, metal, roughness, glow - from the library or its own.")))
+	box.add_child(EditorIcons.tipped(UI.section("MATERIAL"), EditorIcons.tip("Material", "", "The selected ECurve object's materials: colour, metal, roughness, glow - from the library or its own.")))
 	var surf := OptionButton.new()
 	surf.add_theme_font_size_override("font_size", 14)
 	surf.focus_mode = Control.FOCUS_NONE
-	surf.tooltip_text = EditorIcons.tip("Surface", "", "The solid's surfaces - each has a material of its own: picked here, it shows below to edit\n(a change shows on every surface that uses the material).")
+	surf.tooltip_text = EditorIcons.tip("Surface", "", "The ECurve object's surfaces - each has a material of its own: picked here, it shows below to edit\n(a change shows on every surface that uses the material).")
 	surf.item_selected.connect(func(_i): _show_material())
 	_mat["surface"] = surf
 	box.add_child(surf)
@@ -830,8 +830,8 @@ func _build_right() -> Control:
 	csc.add_child(cbox)
 	curve_tools.build_panel(cbox)
 	_right_tabs.add_child(csc)
-	_right_tabs.set_tab_tooltip(0, "The solid, edit mesh, booleans, shapes, mirror, materials, reference images.")
-	_right_tabs.set_tab_tooltip(1, "Curve modeling: lines, splines, circles, arcs, rectangles and polygons drawn on a construction\nplane (snapped to its grid and to points), then extruded, revolved, lofted, swept or piped into solids.\nWith this tab open: L line, P spline, C circle, Shift+C arc, Shift+R rectangle, Shift+P polygon, E extrude.")
+	_right_tabs.set_tab_tooltip(0, "The ECurve object, edit mesh, booleans, shapes, mirror, materials, reference images.")
+	_right_tabs.set_tab_tooltip(1, "Curve modeling: lines, splines, circles, arcs, rectangles and polygons drawn on a construction\nplane (snapped to its grid and to points), then extruded, revolved, lofted, swept or piped into ECurve objects.\nWith this tab open: L line, P spline, C circle, Shift+C arc, Shift+R rectangle, Shift+P polygon, E extrude.")
 	_right_tabs.tab_changed.connect(func(_t): curve_tools._refresh_panel())
 	merge_side_panel()
 	return _right_tabs
@@ -922,11 +922,11 @@ func update_side_panel() -> void:
 	var on := {
 		"EDIT MESH": false,   # (no mesh editing: ECurve objects are edited by their solids, faces, edges and vertices)
 		"OVERVIEW": model != null,
-		"SOLID": has_part,
+		"ECURVE OBJECT": has_part,
 		"RECIPE": has_part and mode == "object",
 		"EDGES": curve_pick,
 		"SKETCH": drawing or nothing or (ct != null and not ct.sel.is_empty()) or (ct != null and not ct.picked_points().is_empty()),
-		"SOLIDS FROM EDGES": ct != null and not ct.sel.is_empty() and ct.picked_patch().is_empty() and ct.picked_solid() == null,
+		"ECURVE OBJECTS FROM EDGES": ct != null and not ct.sel.is_empty() and ct.picked_patch().is_empty() and ct.picked_solid() == null,
 		"SHAPE": has_part and mode == "object" and part.has_meta("mesh_shape"),
 		"MATERIAL": has_part,
 		"REFERENCE IMAGES": nothing,

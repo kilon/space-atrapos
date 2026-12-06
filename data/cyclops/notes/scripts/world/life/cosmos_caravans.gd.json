@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const NEAR": {
-   "hash": "f441751b5d2d",
-   "role": "The knobs: how near groups turn into people and back, the simulation rate, column spacing, raid odds near camps / in the wild / while you watch, traffic per km of road, the script's path, what villages and cities make, and the mix of group kinds.",
-   "change": "Raid rates are per minute; `KINDS` weights should sum to 1. New goods in `MAKES` must exist as items (Items) to be looted and sold."
+   "hash": "4b5c6b07d528",
+   "role": "The rates of the roads' life: how near groups turn into people (`NEAR`) and back to numbers (`GONE`), the simulation's rate (`SIM_HZ`) and how often the members' places on the road are worked out again (`PLACE_HZ`).",
+   "change": "Keep `GONE` above `NEAR` (the gap stops flicker) and under Cosmos's own freeing distance (390 m). `PLACE_HZ` lower is cheaper (each place is a ground-height sample) but the goals lag the column more."
   },
   "var _worlds": {
    "hash": "32b5808769b2",
@@ -77,10 +77,10 @@
    "change": "If creatures' priority changes, keep this one earlier."
   },
   "func _process": {
-   "hash": "3e2cdf8c9068",
+   "hash": "836b1fe38c79",
    "role": "The main loop: steps every world's roads and, on the world you're on, brings groups in and out and runs them.",
-   "how": "Waits until the Cosmos is built; every planet with roads gets its world; at `SIM_HZ` they're simulated; on the life planet (not underground) `_near` and `_live` run, elsewhere groups are put away; then one queued person is put in.",
-   "why": "Separating the cheap sim from the per-frame life keeps far roads nearly free.",
+   "how": "Waits until the Cosmos is built; counts down the near check (4 a second) and the placing (`PLACE_HZ`); every planet with roads gets its world; at `SIM_HZ` they're simulated; on the life planet (not underground) `_near` runs when its timer is up and `_live` every frame (told whether to place again); elsewhere groups are put away; then one queued person is put in.",
+   "why": "Separating the cheap sim from the per-frame life keeps far roads nearly free; the near check and the placing are paced because they were most of its frame cost - a run can't cross the 40 m between `NEAR` and `GONE` in 0.25 s.",
    "change": "Delta is capped at 0.1 s so a hitch doesn't teleport groups. Only one `_put_in` a frame - raise with care (frame rate)."
   },
   "func _world": {
@@ -203,11 +203,11 @@
    "change": "Metres from the road's middle; keep within the road's width."
   },
   "func _live": {
-   "hash": "a0173a8b0530",
+   "hash": "3ba5e4530bc8",
    "role": "Each frame, runs groups that are out: moves the column along, halts it to fight, drives the donkeys, springs ambushes and sends beasts at it.",
-   "how": "Tallies each group's live people, fights and stragglers; wipes out or puts away empty groups; notes driven-off raiders; advances `s` slowed for stragglers (stopped past 7 m) unless fighting; sets each traveller's goal or drives each donkey to its slot; counts down the ambush; calls `_beasts`.",
-   "why": "Goals are recomputed every frame because the planet turns under them; the lag rule keeps the column together.",
-   "change": "This is per-frame work for every visible group - keep it lean. Messages go through `_say`."
+   "how": "Tallies each group's live people, fights and stragglers; wipes out or puts away empty groups; notes driven-off raiders; advances `s` slowed for stragglers (stopped past 7 m) unless fighting; when `place` is set works out each member's spot on the road (planet-local, a ground height each) into the group's `locals`, else reuses the cached ones; turns them into world goals for travellers or drives donkeys there; counts down the ambush; calls `_beasts`.",
+   "why": "The road spot needs a ground sample, the costly part, so it is cached and redone at `PLACE_HZ`; the planet-local spot is turned to world every frame because the planet turns under it. The lag rule keeps the column together.",
+   "change": "This is per-frame work for every visible group - keep it lean. A member missing from `locals` is placed at once, so new members need nothing extra. Messages go through `_say`."
   },
   "func _who": {
    "hash": "aa180fea8909",
@@ -250,6 +250,16 @@
    "how": "Resets `out`, `nodes` and `raiders`.",
    "why": "`_worlds` is static and outlives the scene; stale node references would break the next one.",
    "change": "Any new per-group node list must be cleared here too."
+  },
+  "var _near_t": {
+   "role": "Countdowns for the paced parts of `_process`: the near check (every 0.25 s) and the members' places (every 1/`PLACE_HZ` s).",
+   "change": "Set and read only in `_process`; a new paced job gets its own countdown beside these.",
+   "hash": "74e773172479"
+  },
+  "const COLUMN": {
+   "role": "The knobs: column spacing, raid odds near camps / in the wild / while you watch, how near a camp counts, traffic per km of road, the script's path, what villages and cities make, and the mix of group kinds.",
+   "change": "Raid rates are per minute; `KINDS` weights should sum to 1. New goods in `MAKES` must exist as items (Items) to be looted and sold.",
+   "hash": "fe79c943866b"
   }
  }
 }

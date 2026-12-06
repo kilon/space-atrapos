@@ -1,7 +1,7 @@
 {
  "file": {
-  "role": "Part 5 of CurveTools, the ECurves editor in Morpheas: picking (edges, vertices, faces of baked solids, whole solids, collections) and the tools on picked vertices and faces. ct_input calls it on clicks and drags; it relies on EdgeNet (edge_net.gd) to keep baked solids' meshes in step with their edges.",
-  "principles": "- Picks are stored by id (curve ids, node instance ids) in metas, not by index or node, so they survive edits and undo.\n- Every tool on a baked solid's edge changes the solid's recipe the same way (rebase, then EdgeNet split / merge), so its mesh never jumps.\n- Each tool is one undo step: `_state()` before, `_changed` after (`_one_step` for compound ones).\n- Slow work (finding a solid's faces) is done ahead on a worker while idle; picking rejects far curves cheaply first.",
+  "role": "Part 5 of CurveTools, the ECurves editor in Morpheas: picking (edges, vertices, faces of baked ECurve objects, whole ECurve objects, collections) and the tools on picked vertices and faces. ct_input calls it on clicks and drags; it relies on EdgeNet (edge_net.gd) to keep baked ECurve objects' meshes in step with their edges.",
+  "principles": "- Picks are stored by id (curve ids, node instance ids) in metas, not by index or node, so they survive edits and undo.\n- Every tool on a baked ECurve object's edge changes the ECurve object's recipe the same way (rebase, then EdgeNet split / merge), so its mesh never jumps.\n- Each tool is one undo step: `_state()` before, `_changed` after (`_one_step` for compound ones).\n- Slow work (finding an ECurve object's faces) is done ahead on a worker while idle; picking rejects far curves cheaply first.",
   "change": "- Curves keep per-point arrays (`sharp`, `radii`, `tin`, `tout`) the length of `ctrl`: every tool that inserts or removes points must update them all.\n- The menu entries (`points_items`, `patch_items`, `prim_items`) and the shortcuts in ct_ops go together.\n- A function defined higher in the chain but called from here is declared @abstract at the end of ct_base.\n- Test with `python3 tools/test.py test_curve`; try it in Talos > Morpheas (F6)."
  },
  "blocks": {
@@ -15,8 +15,8 @@
   "func pick_at": {
    "hash": "1e06b7c2e20f",
    "role": "Finds the curve whose drawn line passes nearest the mouse, and the exact point on it - for selecting, inserting a vertex, or the right-click menu.",
-   "how": "Skips hidden, locked and solid-owned curves, rejects far ones cheaply with `_near_on_screen`, then samples the rest and measures the mouse to each screen segment within `PICK_PX`. A hit hidden behind a part (`_hidden`, between `_begin_occ` and `_end_occ`) is ignored.",
-   "why": "So you can't pick an edge through a solid, and a model with hundreds of curves still picks instantly.",
+   "how": "Skips hidden, locked and ECurve object-owned curves, rejects far ones cheaply with `_near_on_screen`, then samples the rest and measures the mouse to each screen segment within `PICK_PX`. A hit hidden behind a part (`_hidden`, between `_begin_occ` and `_end_occ`) is ignored.",
+   "why": "So you can't pick an edge through an ECurve object, and a model with hundreds of curves still picks instantly.",
    "change": "The pick radius is `PICK_PX` (ct_base). `only` limits it to some curve ids. Keep `_begin_occ`/`_end_occ` paired around any `_hidden` test."
   },
   "func _near_on_screen": {
@@ -36,8 +36,8 @@
   "func dissolve_point": {
    "hash": "77f0af883d77",
    "role": "Double-click on a vertex: removes it, the edge running straight on between its neighbours.",
-   "how": "An arc's middle point turns it into a line; a line, spline or path loses that point and the same index from its per-point arrays. Refuses when too few points would remain, or for an end of an edge a baked solid shares.",
-   "why": "A baked solid's edge ends are corners other edges meet at; removing one would tear the net.",
+   "how": "An arc's middle point turns it into a line; a line, spline or path loses that point and the same index from its per-point arrays. Refuses when too few points would remain, or for an end of an edge a baked ECurve object shares.",
+   "why": "A baked ECurve object's edge ends are corners other edges meet at; removing one would tear the net.",
    "change": "Keep the per-point keys list in step with `insert_point`. One undo step via `_changed`."
   },
   "func point_items": {
@@ -84,68 +84,68 @@
   },
   "func _edges_part_of": {
    "hash": "8fbc458737a5",
-   "role": "Finds the baked solid (an ECurve object of edges) that a curve is an edge of.",
+   "role": "Finds the baked ECurve object (an ECurve object of edges) that a curve is an edge of.",
    "how": "Looks through the editor's parts for one whose `curve_solid` recipe is of kind `edges` and lists the id.",
-   "why": "Point tools that change an edge must also change the solid built from it.",
+   "why": "Point tools that change an edge must also change the ECurve object built from it.",
    "change": "Linear over parts and their ids; fine for editor use. Relies on the recipe keys `kind` and `ids`."
   },
   "func _rebase_part": {
    "hash": "724eb0ef1c38",
-   "role": "Makes a baked solid's present shape its new starting point, before its edges are split or joined.",
+   "role": "Makes a baked ECurve object's present shape its new starting point, before its edges are split or joined.",
    "how": "Copies its recipe, drops `orig`, and records each of its curves as they are now in `c0`.",
    "why": "Edits bend the mesh relative to `c0`; after the point count changes the old start no longer lines up point by point.",
    "change": "Returns a copy: apply it with `_set_edges_spec`. Keep `c0` keyed by the curve id as a string, as the baker reads it."
   },
   "func _set_edges_spec": {
    "hash": "cbe98659f0d1",
-   "role": "Puts a changed recipe on a baked solid and forgets what was worked out from the old one.",
+   "role": "Puts a changed recipe on a baked ECurve object and forgets what was worked out from the old one.",
    "how": "Drops its net's cached base mesh, sets `curve_solid` and removes `curve_solid_key`.",
-   "why": "Without clearing those caches the solid would keep deforming from the stale recipe.",
-   "change": "Use this, not `set_meta` directly, whenever a baked solid's recipe changes."
+   "why": "Without clearing those caches the ECurve object would keep deforming from the stale recipe.",
+   "change": "Use this, not `set_meta` directly, whenever a baked ECurve object's recipe changes."
   },
   "func _rebase_holding": {
    "hash": "b3dabaa2e4b2",
-   "role": "Rebases every baked solid holding the given curves, once each - after a point was inserted or removed.",
-   "how": "Finds each curve's solid with `_edges_part_of` and rebases it with `_rebase_part` / `_set_edges_spec`.",
+   "role": "Rebases every baked ECurve object holding the given curves, once each - after a point was inserted or removed.",
+   "how": "Finds each curve's ECurve object with `_edges_part_of` and rebases it with `_rebase_part` / `_set_edges_spec`.",
    "why": "A changed point count invalidates the point-by-point mapping from the old start shape.",
    "change": "Call it after any tool that changes how many points a baked edge has."
   },
   "func separate_points": {
    "hash": "f7f842e931a7",
    "role": "Separate (Y): splits edges at the picked vertices - a run of picked points becomes its own edge, a single point splits the edge in two - without moving anything.",
-   "how": "Per curve (from the last, so indices stay valid) it finds the cut points, cuts the points into ranges, makes a line or path per range carrying its sharpness and handles, and records where each piece starts and ends along the original (`EN.params`). The first piece keeps the id; a baked solid's chain is split to match with `EdgeNet.split_chain`.",
-   "why": "Recording each piece's fraction of the original lets the baked solid keep its mesh exactly and go on deforming from each piece.",
+   "how": "Per curve (from the last, so indices stay valid) it finds the cut points, cuts the points into ranges, makes a line or path per range carrying its sharpness and handles, and records where each piece starts and ends along the original (`EN.params`). The first piece keeps the id; a baked ECurve object's chain is split to match with `EdgeNet.split_chain`.",
+   "why": "Recording each piece's fraction of the original lets the baked ECurve object keep its mesh exactly and go on deforming from each piece.",
    "change": "Only line, spline and path curves split; circles and arcs are skipped. Keep the copied keys (`n`, `owner`, `hidden`) in step with curve fields. One undo step."
   },
   "func merge_points": {
    "hash": "cf01381a86fd",
    "role": "Merge (M): two edge ends picked join their edges into one (or close one edge); any other picked vertices are welded at their middle.",
    "how": "`end_of` classifies each pick as start, end or inside. Two ends go to `_close_ends` (same curve) or `_join_ends`; otherwise every point moves to the average world position, and `_move_corner` drags shared baked corners along.",
-   "why": "Joining keeps a corner where they met, so neither edge changes shape, and baked solids stay intact.",
+   "why": "Joining keeps a corner where they met, so neither edge changes shape, and baked ECurve objects stay intact.",
    "change": "Arc and bezier ends are found by their own point numbering - keep `end_of` in step with new curve kinds. One undo step."
   },
   "func _close_ends": {
    "hash": "438e78ea567b",
-   "role": "Closes an open edge by fusing its two ends at their middle, and closes the baked solid's chain with it.",
-   "how": "Converts to points, drops the last point, moves the first to the midpoint and marks it a corner; then rebases the solid and merges the chain with itself (`EdgeNet.merge_chains`).",
+   "role": "Closes an open edge by fusing its two ends at their middle, and closes the baked ECurve object's chain with it.",
+   "how": "Converts to points, drops the last point, moves the first to the midpoint and marks it a corner; then rebases the ECurve object and merges the chain with itself (`EdgeNet.merge_chains`).",
    "why": "The fused point is made sharp so the rest of the edge keeps its shape.",
    "change": "Called only from `merge_points`. Keep the recipe's `c0` updated for the edited curve, as here."
   },
   "func _join_ends": {
-   "hash": "c663d84352a7",
-   "role": "Joins two edges end to end into one, the second taken out - and joins their chains in a baked solid.",
-   "how": "Brings B into A's space, reverses either so A ends and B starts at the meeting, puts one point at their middle marked sharp, and appends. Lengths of both go to `EdgeNet.merge_chains` so the solid's mesh maps onto the joined chain.",
-   "why": "Refuses edges of two different solids - one curve can't shape two meshes. The chains list is copied and `_faces_memo` cleared because cached faces were keyed to the old list.",
+   "hash": "7eec01e46b9c",
+   "role": "Joins two edges end to end into one, the second taken out - and joins their chains in a baked ECurve object.",
+   "how": "Brings B into A's space, reverses either so A ends and B starts at the meeting, puts one point at their middle marked sharp, and appends. Lengths of both go to `EdgeNet.merge_chains` so the ECurve object's mesh maps onto the joined chain.",
+   "why": "Refuses edges of two different ECurve objects - one curve can't shape two meshes. The chains list is copied and `_faces_memo` cleared because cached faces were keyed to the old list.",
    "change": "Returns false without changing anything when refused. Callers fix `sel` because `cb` is removed and indices after it shift."
   },
   "const CURVE_PRIMS": {
    "hash": "699d30a707b2",
-   "role": "The ready-made solids of edges (box, cylinder, prism, cone, sphere, torus): kind, icon, menu name and tooltip.",
+   "role": "The ready-made ECurve objects of edges (box, cylinder, prism, cone, sphere, torus): kind, icon, menu name and tooltip.",
    "change": "A new one needs a row here, a case in `add_curve_primitive` and, if it has round walls, guide lines in `prim_guides`. The primitive browser and the drop-in menu read this list."
   },
   "func add_curve_primitive": {
    "hash": "105e2ca2c11b",
-   "role": "Adds a ready-made solid whose every edge is a curve - move an edge and its faces follow.",
+   "role": "Adds a ready-made ECurve object whose every edge is a curve - move an edge and its faces follow.",
    "how": "Draws one curve per kind (a square, circle, hexagon, or a profile to revolve), makes a part by extruding or revolving it, then bakes it into edges with `prim_guides` lines over its round walls. All undo steps become one with `_one_step`.",
    "why": "Starting from a primitive made of edges gives the user an editable shape at once, with the same tools as any edge object.",
    "change": "Sizes are 1 m in the curves here. `at` places it where it was dropped in the view (me_files)."
@@ -193,15 +193,15 @@
    "change": "Must match the sizes of the curves in `add_curve_primitive`. Point counts (32, 16, 17) set the guides' smoothness."
   },
   "func prim_items": {
-   "hash": "957563be349e",
-   "role": "The menu entries to add each ready-made solid.",
+   "hash": "76805ceb4f82",
+   "role": "The menu entries to add each ready-made ECurve object.",
    "how": "One entry per `CURVE_PRIMS` row, bound to `add_curve_primitive`.",
    "why": "Keeps menus and the primitive list in one place.",
    "change": "Edit `CURVE_PRIMS`, not this. Shown in ct_view's menus."
   },
   "func remap_spec": {
    "hash": "f7b64f3bb3f1",
-   "role": "Copies a solid's recipe with its curve ids renamed - for duplicating or pasting an object whose edges get new ids.",
+   "role": "Copies an ECurve object's recipe with its curve ids renamed - for duplicating or pasting an object whose edges get new ids.",
    "how": "Maps `ids`, `axis`, each chain's id and the keys of `c0` (and `orig.c0`), recursing into boolean operands `a` and `b`; clears `res_stack`.",
    "why": "A copy pointing at the original's curves would move when they move.",
    "change": "Any new recipe field holding curve ids must be remapped here. Used by ct_ops (mirror copies) and me_files (pasting)."
@@ -221,11 +221,11 @@
    "change": "Connected in ct_view's panel."
   },
   "func merge_curves_selected": {
-   "hash": "bf7c9bf38da4",
-   "role": "Merge edges (Ctrl+J): joins the picked edges - or a whole picked solid's - wherever their ends meet.",
+   "hash": "354071d38b2f",
+   "role": "Merge edges (Ctrl+J): joins the picked edges - or a whole picked ECurve object's - wherever their ends meet.",
    "how": "Repeatedly lists every open curve's world ends and outward direction, scores each pair within the merge distance (straightest run-through lowest; a curve closing on itself after), and joins the best with `_join_ends` or `_close_ends`, until no pair is left (at most 500 rounds).",
    "why": "Joining the straightest pair first means a corner where three edges meet links the two that flow on, not an arbitrary one.",
-   "change": "Tolerance is `merge_dist`. Pairs from different solids are dropped from the list instead of retried. One undo step; returns the number of joins."
+   "change": "Tolerance is `merge_dist`. Pairs from different ECurve objects are dropped from the list instead of retried. One undo step; returns the number of joins."
   },
   "func _sharp_of": {
    "hash": "59f416a49a17",
@@ -244,7 +244,7 @@
   "func subdivide_points": {
    "hash": "8456354d4dfb",
    "role": "Subdivide: adds a vertex halfway along the edge between each two neighbouring picked vertices, without changing the shape.",
-   "how": "Finds each picked pair's positions along the curve (`EdgeNet.params`), puts a point at the middle fraction (`EdgeNet.at`), inserts from the back so indices hold, and makes the curve a path with the new points smooth. Baked solids holding it are rebased.",
+   "how": "Finds each picked pair's positions along the curve (`EdgeNet.params`), puts a point at the middle fraction (`EdgeNet.at`), inserts from the back so indices hold, and makes the curve a path with the new points smooth. Baked ECurve objects holding it are rebased.",
    "why": "Points are placed on the curve as sampled, so the edge looks the same until you move them.",
    "change": "Handles (`tin`/`tout`) grow with zeros; a path's own sharp flags are kept. `_rebase_holding` must follow any change in point count."
   },
@@ -256,38 +256,38 @@
    "change": "Exactly two points; the new line is in world space (no `owner`). One undo step."
   },
   "func delete_points": {
-   "hash": "c50d6ff23738",
+   "hash": "260d81dcbc53",
    "role": "Delete vertices: takes the picked points out of their edges, each edge running on between its neighbours.",
-   "how": "Removes from the highest index down, skipping curves that would get too short, non-point kinds, and baked edges' ends; per-point arrays lose the same index. Touched baked solids are rebased.",
-   "why": "A baked edge's ends are shared corners - removing one would tear the solid's net.",
+   "how": "Removes from the highest index down, skipping curves that would get too short, non-point kinds, and baked edges' ends; per-point arrays lose the same index. Touched baked ECurve objects are rebased.",
+   "why": "A baked edge's ends are shared corners - removing one would tear the ECurve object's net.",
    "change": "Same per-point keys list as `dissolve_point`; keep both in step."
   },
   "func _xf_points": {
    "hash": "273f1db92c46",
-   "role": "The points a move, turn or scale acts on when it's not whole curves: the picked points, else every point of the picked patch or solid.",
-   "how": "Returns `picked_points` if any; otherwise expands the patch's (or solid's) curve ids to all their points.",
-   "why": "Moving a patch means moving the edges around it - which the solid's mesh then follows.",
+   "role": "The points a move, turn or scale acts on when it's not whole curves: the picked points, else every point of the picked patch or ECurve object.",
+   "how": "Returns `picked_points` if any; otherwise expands the patch's (or ECurve object's) curve ids to all their points.",
+   "why": "Moving a patch means moving the edges around it - which the ECurve object's mesh then follows.",
    "change": "Used by `_begin_group_drag`; returns [] when nothing applies."
   },
   "func picked_patch": {
    "hash": "957b27f00aed",
-   "role": "The picked face of a baked solid: its part, the curve ids of its rim edges, and its triangles now.",
+   "role": "The picked face of a baked ECurve object: its part, the curve ids of its rim edges, and its triangles now.",
    "how": "Meta `patch` holds the part's instance id and the ids; triangles are worked out by `_patch_tris` and cached in `patch_cache` until the mesh arrays change (compared by identity).",
    "why": "The mesh changes as edges move, so triangles can't be stored; refinding them each frame would be slow, so they're cached per mesh.",
-   "change": "Returns {} when the part is gone or isn't an edges solid. Store picks through `pick_patch`."
+   "change": "Returns {} when the part is gone or isn't an edges ECurve object. Store picks through `pick_patch`."
   },
   "func _faces_known": {
    "hash": "e73c4a0c212a",
-   "role": "Whether a solid's faces are already worked out in the memo.",
+   "role": "Whether an ECurve object's faces are already worked out in the memo.",
    "how": "Compares the recipe's mesh arrays, `fv` and `chains` by identity with each memo entry.",
    "why": "Identity checks are instant; the same arrays mean the same faces.",
    "change": "Must use the same key as ct_bake's `_faces_of` memo."
   },
   "func _warm_faces": {
    "hash": "36f4cde4316e",
-   "role": "While nothing is dragged, works out the next baked solid's faces on a worker, so a click on a face finds them ready.",
-   "how": "One job at a time: when done it's waited for and pushed to the front of `_faces_memo` (capped at `FACES_MEMO`). Otherwise it finds the first solid whose mesh changed since last noted (meta `faces_warm`) and isn't in the memo, and starts `_faces_make` + `_faces_ids` on a copy of its data.",
-   "why": "Finding a big solid's faces took about 50 ms - a hitch on the click. Doing it ahead on a worker keeps the editor smooth.",
+   "role": "While nothing is dragged, works out the next baked ECurve object's faces on a worker, so a click on a face finds them ready.",
+   "how": "One job at a time: when done it's waited for and pushed to the front of `_faces_memo` (capped at `FACES_MEMO`). Otherwise it finds the first ECurve object whose mesh changed since last noted (meta `faces_warm`) and isn't in the memo, and starts `_faces_make` + `_faces_ids` on a copy of its data.",
+   "why": "Finding a big ECurve object's faces took about 50 ms - a hitch on the click. Doing it ahead on a worker keeps the editor smooth.",
    "change": "Called from curve_tools' `_process`; returns false when there's nothing left so it can idle. The worker only gets copies - never hand it live recipe dictionaries."
   },
   "func _face_ids": {
@@ -306,72 +306,72 @@
   },
   "func _baked_hit": {
    "hash": "1f42fefe8952",
-   "role": "The baked solid surface under the mouse: which part, which triangle, and where.",
-   "how": "Casts the camera ray against each visible, unlocked edges solid's TriangleMesh (cached on the part as `hit_tm`), keeps the nearest, and maps the hit to the solid's own triangle - directly when the drawn mesh is the solid's, else by `_nearest_tri`.",
+   "role": "The baked ECurve object surface under the mouse: which part, which triangle, and where.",
+   "how": "Casts the camera ray against each visible, unlocked edges ECurve object's TriangleMesh (cached on the part as `hit_tm`), keeps the nearest, and maps the hit to the ECurve object's own triangle - directly when the drawn mesh is the ECurve object's, else by `_nearest_tri`.",
    "why": "The drawn mesh may differ mid-edit (or by LOD), so its triangle index isn't always the recipe's.",
    "change": "Locked parts are skipped (`locked`). The TriangleMesh is rebuilt only when `p.mesh` changes."
   },
   "func _nearest_tri": {
    "hash": "4fa623705372",
-   "role": "The solid's triangle whose middle is nearest a point.",
+   "role": "The ECurve object's triangle whose middle is nearest a point.",
    "how": "Scans every triangle's centroid in the recipe's flat vertex array.",
    "why": "A fallback when the drawn mesh's face index can't be trusted.",
    "change": "Linear in triangles; used once per click, so fine."
   },
   "func _begin_group_drag": {
    "hash": "94cbb027385f",
-   "role": "Turns a press on a face or a baked edge into a drag of the right group: the whole solid, the face's edges, or the pressed edge's points.",
-   "how": "A baked edge drags all its points. Otherwise the hit decides: the picked solid if pressed on it, the picked patch if pressed inside it, else the face under the press is picked now. Each point's world position and transform go into `_drag.group`.",
+   "role": "Turns a press on a face or a baked edge into a drag of the right group: the whole ECurve object, the face's edges, or the pressed edge's points.",
+   "how": "A baked edge drags all its points. Otherwise the hit decides: the picked ECurve object if pressed on it, the picked patch if pressed inside it, else the face under the press is picked now. Each point's world position and transform go into `_drag.group`.",
    "why": "Recording start positions once lets every mouse move set points from them, so the drag never drifts; `before` taken now makes undo restore this pick.",
    "change": "Called by ct_input once a press moves far enough. `solids_only` is worked out here so the lines' first redraw already knows it."
   },
   "func pick_patch": {
    "hash": "7f0a86cebe5e",
-   "role": "A click on a baked solid's surface: picks the face under it, with its rim edges - and with `cycle`, repeated clicks climb face, solid, collection, then back to the face.",
+   "role": "A click on a baked ECurve object's surface: picks the face under it, with its rim edges - and with `cycle`, repeated clicks climb face, ECurve object, collection, then back to the face.",
    "how": "Finds the hit (`_baked_hit`), the face of that triangle (`_faces_of`) and its edge ids, then either climbs a level or stores meta `patch` (part, ids, click position as seed) and selects those curves.",
    "why": "Storing the face by its edges and seed lets it be found again after the mesh changes.",
-   "change": "Edit mode's face select passes `cycle` false - a face stays a face. Clears the solid, group and point picks; keep those exclusive."
+   "change": "Edit mode's face select passes `cycle` false - a face stays a face. Clears the ECurve object, group and point picks; keep those exclusive."
   },
   "func _solid_curve_ids": {
    "hash": "201b729327e8",
-   "role": "The curves not to draw or pick right now: those of the solid picked whole, and those of hidden solids.",
-   "how": "Collects the picked solid's ids, plus `spec_ids` of every hidden part with a recipe.",
-   "why": "A solid picked whole shows as one object; a hidden part's edges floating in space would confuse.",
+   "role": "The curves not to draw or pick right now: those of the ECurve object picked whole, and those of hidden ECurve objects.",
+   "how": "Collects the picked ECurve object's ids, plus `spec_ids` of every hidden part with a recipe.",
+   "why": "An ECurve object picked whole shows as one object; a hidden part's edges floating in space would confuse.",
    "change": "Used by the picking and drawing code; add here any other reason edges should vanish."
   },
   "func set_selectable": {
    "hash": "c349631cd62d",
-   "role": "Makes a solid or collection unpickable (or pickable again) - the overview's arrow toggle.",
+   "role": "Makes an ECurve object or collection unpickable (or pickable again) - the overview's arrow toggle.",
    "how": "Sets or removes meta `no_select` through an undoable action, resets the tree's signature so the overview redraws, and refreshes.",
    "why": "Locking finished parts stops stray clicks moving them while you work around them.",
    "change": "The flag is inherited down the tree by `locked`. Called from ct_panel."
   },
   "func locked": {
    "hash": "16bb27da1cae",
-   "role": "Whether a solid can't be picked - it or any collection above it was made not selectable.",
+   "role": "Whether an ECurve object can't be picked - it or any collection above it was made not selectable.",
    "how": "Walks up the parents to the model, looking for meta `no_select`.",
    "why": "One flag on a collection locks everything in it.",
    "change": "Stops at `ed.model`; flags above the model don't count."
   },
   "func _locked_hit": {
    "hash": "bd4710f94998",
-   "role": "The unpickable solid under the mouse, if the nearest thing hit is one.",
+   "role": "The unpickable ECurve object under the mouse, if the nearest thing hit is one.",
    "how": "Returns at once when nothing is locked; otherwise casts the view ray at every visible part and returns the nearest only if it's locked.",
-   "why": "A click on a locked solid must do nothing, rather than pick whatever is behind it.",
+   "why": "A click on a locked ECurve object must do nothing, rather than pick whatever is behind it.",
    "change": "Called by ct_input's click handling. `generate_triangle_mesh` is cached by the mesh, so it's cheap after the first time."
   },
   "func _locked_ids": {
    "hash": "f6491952c8bd",
-   "role": "The curve ids of all locked solids' edges.",
+   "role": "The curve ids of all locked ECurve objects' edges.",
    "how": "Collects `spec_ids` of every part with a recipe that `locked` says yes to.",
    "why": "Picking and the selection filter them out.",
    "change": "Returns {id: true}; rebuilt on each call."
   },
   "func _kept_sel": {
    "hash": "1288e2d36593",
-   "role": "The picked edges that stay picked whatever is clicked: those of locked solids.",
+   "role": "The picked edges that stay picked whatever is clicked: those of locked ECurve objects.",
    "how": "Filters `sel` down to curves whose ids are in `_locked_ids`.",
-   "why": "A locked solid's edges can't be let go by clicking elsewhere either.",
+   "why": "A locked ECurve object's edges can't be let go by clicking elsewhere either.",
    "change": "Used by `select` when it clears the selection."
   },
   "func picked_group": {
@@ -382,11 +382,11 @@
    "change": "Set it through `pick_group`; clear by setting `group_pick` to 0."
   },
   "func pick_group": {
-   "hash": "32d33caf723f",
-   "role": "Picks a whole collection: all its solids selected and moved as one.",
+   "hash": "e7f217431758",
+   "role": "Picks a whole collection: all its ECurve objects selected and moved as one.",
    "how": "Clears the other picks, stores the group's id, selects all its parts at once, and refreshes overlay, panel and view.",
    "why": "Selecting the parts in one call fills the panels once instead of per part.",
-   "change": "Reached from a collection's row or a picked solid clicked again (`pick_patch`)."
+   "change": "Reached from a collection's row or a picked ECurve object clicked again (`pick_patch`)."
   },
   "func _coll_lines": {
    "hash": "c30ff5b381e0",
@@ -399,7 +399,7 @@
    "hash": "8a2e1333c74a",
    "role": "Moves a picked collection with the mouse during a drag.",
    "how": "Gets the move from `_drag_delta` (axis locks, Ctrl for grid steps) and sets the group's transform from its start, converted into its parent's space.",
-   "why": "Moving the group node moves every solid in it at once.",
+   "why": "Moving the group node moves every ECurve object in it at once.",
    "change": "Called by ct_input on mouse motion; `_drag.orig` must be the group's start transform."
   },
   "func _part_hit": {
@@ -411,22 +411,22 @@
   },
   "func picked_solid": {
    "hash": "ff64aa19f956",
-   "role": "The baked solid picked whole, or null.",
-   "how": "Reads meta `solid` (an instance id) and checks it's a live edges solid.",
+   "role": "The baked ECurve object picked whole, or null.",
+   "how": "Reads meta `solid` (an instance id) and checks it's a live edges ECurve object.",
    "why": "An id avoids holding a freed node.",
    "change": "Set it through `pick_solid`; clear by setting `solid` to 0."
   },
   "func solid_chosen": {
    "hash": "2826fda6dc64",
-   "role": "Keeps the solid pick in step when a part is chosen as a whole elsewhere - in object mode or a parts list.",
-   "how": "A baked solid becomes the picked solid; anything else (or several) lets the solid pick go.",
+   "role": "Keeps the ECurve object pick in step when a part is chosen as a whole elsewhere - in object mode or a parts list.",
+   "how": "A baked ECurve object becomes the picked ECurve object; anything else (or several) lets the ECurve object pick go.",
    "why": "The editor's selection and CurveTools' must agree.",
    "change": "Called from me_files and ct_panel."
   },
   "func pick_solid": {
-   "hash": "4c7636ea1e4c",
-   "role": "Picks a baked solid whole: only the object, its edges and points hidden, ready to move, turn or scale.",
-   "how": "Clears the patch and point picks and `sel`, stores the solid's id, selects the part and refreshes.",
+   "hash": "f5e246dbbcb1",
+   "role": "Picks a baked ECurve object whole: only the object, its edges and points hidden, ready to move, turn or scale.",
+   "how": "Clears the patch and point picks and `sel`, stores the ECurve object's id, selects the part and refreshes.",
    "why": "With its edges hidden, G/R/S act on the object, not on edges.",
    "change": "Reached by clicking a picked face again or `solid_chosen`."
   },
@@ -438,9 +438,9 @@
    "change": "Shown and set by the panel's spin box (`set_patch_level`)."
   },
   "func patch_finer": {
-   "hash": "fa03fe2d03d2",
+   "hash": "e615ef8edd7c",
    "role": "Subdivide face: cuts every quad of the picked face in four, the cuts running on as loops so the whole surface stays quads.",
-   "how": "Rebases the solid, seeds the cut with the face's triangle edges and lets `EdgeNet._split_bent` cut them, then closes seams and refuses if holes appear. The old mesh, `fv`, `c0` and chains go on `res_stack` before the new mesh is stored.",
+   "how": "Rebases the ECurve object, seeds the cut with the face's triangle edges and lets `EdgeNet._split_bent` cut them, then closes seams and refuses if holes appear. The old mesh, `fv`, `c0` and chains go on `res_stack` before the new mesh is stored.",
    "why": "Loops instead of local cuts keep the quads-only topology rule; the stack lets Unsubdivide restore it exactly.",
    "change": "One undo step. Clears `oriented` and `paired` since the mesh changed - any other mesh-derived cache in the recipe must be cleared too."
   },
@@ -459,7 +459,7 @@
    "change": "The six-step guard limits how fine one spin can go."
   },
   "func patch_items": {
-   "hash": "9cbf8a6a7ef2",
+   "hash": "c08cbaf96ffc",
    "role": "The menu's face tools: Subdivide, Extrude and Unsubdivide face.",
    "how": "Entries enabled only with a face picked (Unsubdivide only when subdivided).",
    "why": "Keeps the tools greyed out when they'd do nothing.",
@@ -470,10 +470,10 @@
    "role": "A vertex of any shown edge under the mouse, not only of picked ones.",
    "how": "Projects every visible, pickable curve's points and keeps the nearest within `HANDLE_PX`.",
    "why": "Lets the right-click menu and double-click work on a vertex without picking its edge first.",
-   "change": "Skips the same curves as `pick_at` (picked solid's, hidden, locked)."
+   "change": "Skips the same curves as `pick_at` (picked ECurve object's, hidden, locked)."
   },
   "func points_items": {
-   "hash": "385e8e850c77",
+   "hash": "118b34be3db9",
    "role": "The menu's tools for the picked vertices: separate, merge, extrude, subdivide, connect, delete, smooth, sharp.",
    "how": "One entry per tool, enabled by how many points are picked.",
    "why": "One list feeds the right-click menu and the panel, so keys and tooltips agree.",
@@ -539,7 +539,7 @@
    "hash": "83dd544e064a",
    "role": "Smooths or sharpens a corner where several edges end - smooth makes the two edges that carry on straightest leave it along one line.",
    "how": "Collects every open edge ending at the point with the direction it leaves in; for smooth picks the most opposite pair (within 70 degrees of straight, the clicked edge slightly preferred) and gives both ends manual handles along their shared axis, as long as the end span. Sharp drops manual handles at that point.",
-   "why": "On a solid made of edges, smoothness at a corner is a relation between two edges, not a property of one.",
+   "why": "On an ECurve object made of edges, smoothness at a corner is a relation between two edges, not a property of one.",
    "change": "-0.34 is the cosine limit for 'carries on'. No undo step of its own - wrap it in `_changed`."
   },
   "func smooth_through": {
@@ -580,8 +580,8 @@
   "func select": {
    "hash": "e7bce1c0f5a5",
    "role": "Selects a curve (or with `add`, toggles it into the selection); -1 clears.",
-   "how": "Refuses locked edges, clears the other picks unless adding (keeping locked solids' edges), updates `sel`, and makes the curve's solid finer for editing (`_finer_for_edit`).",
-   "why": "The single entry point keeps picks of curves, points, faces, solids and collections exclusive.",
+   "how": "Refuses locked edges, clears the other picks unless adding (keeping locked ECurve objects' edges), updates `sel`, and makes the curve's ECurve object finer for editing (`_finer_for_edit`).",
+   "why": "The single entry point keeps picks of curves, points, faces, ECurve objects and collections exclusive.",
    "change": "Anything new that can be picked should be cleared here too; the panel and pick overlay are refreshed at the end."
   },
   "const LINE_CHUNK": {

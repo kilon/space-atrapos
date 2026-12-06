@@ -638,7 +638,7 @@ func show_stats() -> void:
 			shown = path.get_file() if path != "" else "New model"
 		elif path != "":
 			shown += "   (%s)" % path.get_file()
-		lines.append(shown + "   %d solid%s" % [ps.size(), "" if ps.size() == 1 else "s"])
+		lines.append(shown + "   %d ECurve object%s" % [ps.size(), "" if ps.size() == 1 else "s"])
 		lines.append("Vertices  %d   Triangles  %d" % [nv, nt])
 		if part:
 			lines.append("%s:  %d vertices, %d triangles" % [part.name, pv, pt])
@@ -772,7 +772,7 @@ func boolean(op: String, a: MeshInstance3D = null, b: MeshInstance3D = null, now
 	if a == null or b == null:
 		var sel := selected_parts()
 		if sel.size() < 2:
-			_say("A boolean needs two solids: select the operand, then Ctrl+click the solid it works on (that one last).")
+			_say("A boolean needs two ECurve objects: select the operand, then Ctrl+click the ECurve object it works on (that one last).")
 			return false
 		a = sel[sel.size() - 1]
 		b = sel[sel.size() - 2]
@@ -1073,7 +1073,7 @@ func _add_read_model(src: Node3D, res_path: String, at: Vector3) -> Node3D:
 		if (m as MeshInstance3D).mesh != null:
 			ps.append(m)
 	if ps.is_empty():
-		_say("%s has no solids to add." % res_path.get_file())
+		_say("%s has no ECurve objects to add." % res_path.get_file())
 		return null
 	var g := Node3D.new()
 	g.name = _unique(res_path.get_file().get_basename().capitalize())
@@ -1165,8 +1165,8 @@ func _add_read_model(src: Node3D, res_path: String, at: Vector3) -> Node3D:
 		_fill_parts()
 		curve_tools._refresh_panel()
 		view.request(), [g] + ([rig] if rig else []))
-	curve_tools.convert_parts(copies, {"kind": "drop", "path": res_path, "group": g})   # (any not ECurve yet: made so, in the background - then stored so)
-	_say("%s added: %d solid%s in a collection of their own." % [res_path.get_file(), copies.size(), "" if copies.size() == 1 else "s"])
+	mark_mesh_objects(copies)   # (meshes as they are: Convert to ECurve objects (the toolbar) makes them ECurve objects)
+	_say("%s added: %d ECurve object%s in a collection of their own." % [res_path.get_file(), copies.size(), "" if copies.size() == 1 else "s"])
 	return g
 
 
@@ -1283,8 +1283,8 @@ static func _store_ecurve_work(src_file: String, g: Node3D, file: String, cjson:
 		return FAILED
 	var by_name := {}
 	for c in g.get_children():
-		# (a mesh made pieces: its collection - "Body solids" for a character's Body)
-		by_name[str(c.name).trim_suffix(" solids")] = c
+		# (a mesh made pieces: its collection - "Body ECurve objects" for a character's Body; "Body solids" in older files)
+		by_name[str(c.name).trim_suffix(" ECurve objects").trim_suffix(" solids")] = c
 	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		var c = by_name.get(str(m.name))
 		if c == null:

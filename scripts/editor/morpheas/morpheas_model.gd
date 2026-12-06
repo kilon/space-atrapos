@@ -23,7 +23,7 @@ extends RefCounted
 ##                    `solids`, as ECurve objects: lossy), the parts hidden ("taken"); an edit of a base
 ##                    part's geometry does this first, so the change is yours and stays (a modifier doesn't:
 ##                    its stack stays on the part, live - "mods")
-##   make_editable(ps) take_into_layer(ps, true) - the toolbar's Make editable solids
+##   make_editable(ps) take_into_layer(ps, true) - the generated half of the toolbar's Convert to ECurve objects
 ##   generate_into()  the generator's build added to the open model (its base from now on)
 ##   base_changed     emitted when a build's base is in (the new collection)
 ##
@@ -471,7 +471,7 @@ func set_stage(s: String) -> void:
 ## generator" while it isn't.
 func shown_tools() -> void:
 	var gen := scene_is_gen()
-	for n in ["Seed", "Reroll", "Empire", "ParamsButton", "MakeEditable"]:   # (Bones: always - a model's rig too)
+	for n in ["Seed", "Reroll", "Empire", "ParamsButton"]:   # (Bones: always - a model's rig too)
 		var c: Control = m.find_child(n, true, false)
 		if c and c.visible != (gen and (n != "Empire" or c.get_meta("has_empires", true))):
 			c.visible = gen and (n != "Empire" or c.get_meta("has_empires", true))
@@ -918,13 +918,13 @@ func after_rebuild() -> void:
 # --- Base parts made editable solids -------------------------------------------------------------
 
 ## Base parts `ps` (none given: the selected ones, else every one shown) copied into the layer and made ECurve
-## solids there in the background (ECurves' tools work on those) - lossy: plain meshes (each part's
+## objects there in the background (ECurves' tools work on those) - lossy: plain meshes (each part's
 ## material on its surfaces; per-instance data, skins and custom channels dropped). The parts themselves
 ## hidden, noted in the scene (layer_info().taken) so a rebuild hides them too. One undo step. False (and
-## why, in the note) when there's nothing to make solids of.
+## why, in the note) when there's nothing to convert.
 func make_editable(ps: Array = []) -> bool:
 	if ed == null or m.view.busy() or m._task >= 0:
-		m._say("wait for the build: then Make editable solids")
+		m._say("wait for the build: then Convert to ECurve objects")
 		return false
 	if ps.is_empty():
 		ps = ed.selected_parts().filter(func(p): return is_base(p))
@@ -932,21 +932,21 @@ func make_editable(ps: Array = []) -> bool:
 		ps = base_parts().filter(func(p): return (p as Node3D).is_visible_in_tree())
 	ps = ps.filter(func(p): return is_base(p) and (p as MeshInstance3D).mesh != null)
 	if ps.is_empty():
-		m._say("nothing to make solids of: the generator built no meshes here")
+		m._say("nothing to make ECurve objects of: the generator built no meshes here")
 		return false
 	var tris := 0
 	for p in ps:
 		tris += _tris((p as MeshInstance3D).mesh)
 	if tris > CONVERT_MAX_TRIS:
-		m._say("too big to make solids of in one go (%d triangles, at most %d): select fewer parts" % [tris, CONVERT_MAX_TRIS])
+		m._say("too big to make ECurve objects of in one go (%d triangles, at most %d): select fewer parts" % [tris, CONVERT_MAX_TRIS])
 		return false
 	var nodes := take_into_layer(ps, true)
 	if nodes.is_empty():
 		return false
 	ed.select_parts(nodes)
 	var n := nodes.size()
-	ed._say("%d part%s of %s made editable solids (being made ECurve objects) - plain meshes: the generator's shaders and data left behind." % [n, "" if n == 1 else "s", str(m.adapter.get("label", ""))])
-	m._say("%d part%s made editable solids" % [n, "" if n == 1 else "s"])
+	ed._say("%d part%s of %s being made ECurve objects - plain meshes: the generator's shaders and data left behind." % [n, "" if n == 1 else "s", str(m.adapter.get("label", ""))])
+	m._say("%d part%s being made ECurve objects" % [n, "" if n == 1 else "s"])
 	return true
 
 
@@ -1011,15 +1011,38 @@ func take_into_layer(ps: Array, solids := false) -> Array:
 			(li["taken"] as Array).erase(paths[i])
 		ed._fill_parts()
 		ed.view.request()
-	ed._do("Take into your layer" if not solids else "Make editable solids", do_it, undo_it, nodes)
+	ed._do("Take into your layer" if not solids else "Convert to ECurve objects", do_it, undo_it, nodes)
 	if solids:
 		ed.curve_tools.convert_parts(nodes)   # (in the background, as an imported model's)
 	return nodes
 
 
-## (the old name) Every shown base part made editable solids.
+## The toolbar's one Convert to ECurve objects: the selected parts - none selected: all of them - made ECurve
+## objects: a generator's parts copied into your layer as ECurve objects (make_editable), mesh objects converted where
+## they are (CurveTools.convert_to_ecurves). False when there was nothing to convert (said so).
+func convert_to_ecurves() -> bool:
+	if ed == null:
+		return false
+	var sel: Array = ed.selected_parts()
+	var gen: Array = sel.filter(func(p): return is_base(p))
+	var meshes: Array = sel.filter(func(p): return ed.is_mesh_object(p))
+	if sel.is_empty():
+		gen = base_parts().filter(func(p): return (p as Node3D).is_visible_in_tree() and (p as MeshInstance3D).mesh != null) if scene_is_gen() else []
+		meshes = ed.parts().filter(func(p): return ed.is_mesh_object(p))
+	if gen.is_empty() and meshes.is_empty():
+		ed._say("Nothing to convert: %s." % ("the selection is ECurve objects already" if not sel.is_empty() else "no mesh objects or generated parts here"))
+		return false
+	var ok := true
+	if not gen.is_empty():
+		ok = make_editable(gen)
+	if not meshes.is_empty():
+		ed.curve_tools.convert_to_ecurves(meshes)
+	return ok
+
+
+## (the old name) The toolbar's Convert to ECurve objects.
 func to_ecurves() -> bool:
-	return make_editable()
+	return convert_to_ecurves()
 
 
 ## A mesh's surfaces as an ArrayMesh (a primitive's, for the tools that read arrays).

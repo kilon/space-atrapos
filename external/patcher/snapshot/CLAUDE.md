@@ -4,7 +4,9 @@ Godot 4.7 game (GDScript): a procedural 3D space game - star systems flown from 
 planets of procedural ground landed on and walked, life on them, stations, ships, combat, trade. Since
 2026-11-21 the game is 3D only: the old 2D game is a backup and a reference in external/2d_game/ (not
 imported; its art, data and code are where to look for the original designs to port).
-Tests: `python3 tools/test.py [<file filter> [<test name filter>]]` (parallel, each process with its own
+Tests: **the whole suite (`python3 tools/test.py` with no filter) only on "optimise"** (or a publish, which runs it - since
+2026-12-05, the user: "run the test suite only when optimise is called"); otherwise only the test files a change touches,
+with a filter. `python3 tools/test.py [<file filter> [<test name filter>]]` (parallel, each process with its own
 throwaway user data). One process: `godot --headless --path . -s tests/run_tests.gd [-- <filter>]` (set
 XDG_DATA_HOME to a scratch folder). Talos is the game's editor (title screen > Talos); the docs are
 data/docs/*.md (F1).
@@ -36,13 +38,16 @@ data/docs/*.md (F1).
   reverted): ECurves adds extra geometry on top of a build (your layer, kept in the recipe beside the model).
 - `scripts/ui/` - HUD (hud.gd, the gauge, radar, toolbar, event log), the menus (main_menu = title + Esc
   menu, ship_menu = the Automaton (Tab), station_menu), pages, theme (NeonTheme), Archive/Encyclopedia.
+  The title's corners: TitleWork (lower left - a bar for each background load; new background work at the title
+  reports there) and TitleProgress (right - the open version's patches of 24, and a bar per item of **data/todo.json**:
+  keep it current - a step marked done when it's in the game, new items for new pending work).
 - `scripts/editor/` - Talos (data editors; Proteas (scripts/editor/proteas/: the game's code - a browser of the GDScript
   files, the code editor, compile checks; after Animation, Ctrl+7); Morpheas (scripts/editor/morpheas/: one viewport, recipes - Recipes in
   scripts/world/assets/) hosts the ECurves editor (no rail entry of its own; F6 = Morpheas's modelling) - mesh_editor.gd + mesh/curve_tools.gd (each of these and mesh/edge_net.gd one class
   split over a chain of themed files extending one another - mesh_editor/me_*.gd, mesh/curve/ct_*.gd, mesh/edge_net/net_*.gd;
   the order and each file's theme in their headers, methods called below where they're defined declared @abstract in the
-  chain's base; the tests: tests/test_curve_*.gd over tests/curve_case.gd): every model an ECurve
-  object of solids made of faces, edges and vertices - a Blender-like workflow: Object mode (solids whole) / Edit mode (Tab:
+  chain's base; the tests: tests/test_curve_*.gd over tests/curve_case.gd): every model made of ECurve
+  objects (faces, edges and vertices; never called "solids" - in the UI and docs; code identifiers like curve_solid kept for saved files) - a Blender-like workflow: Object mode (ECurve objects whole) / Edit mode (Tab:
   vertex / edge / face select 1-2-3, CurveTools.ec_edit), no editing of loose triangles; booleans and mirrors are modifiers on a part's stack, Blender-like - mesh/mesh_mods.gd (MeshMods: evaluated on a worker, the result a stand-in, the part's own mesh its base; saved as the result + a `<file>.mods.scn` sidecar) and mesh/modifiers_panel.gd (the Modifiers tool tab); the rules for any topology it builds: quads with a uniform layout, following the flow and shape of the edges - and the animation editor; EditTarget - where they save: the game or a mod),
   Cyclops (scripts/editor/cyclops/: the eye in Morpheas and Proteas - Cyclops.of / switch host it over any MorpheasCode; a lesson a file, CyCode reads it,
   CyBlocks cuts it into blocks (pages: role / how / why / change), CyCalls indexes who calls what across the game, CyMap
@@ -78,12 +83,16 @@ windowed run, and spell the form out in every brief to an agent that may open on
 
 ## Frame rate: fast enough, nothing loads in the foreground
 
+**Only on "optimise" - or a publish, which runs it first** (since 2026-12-05, the user: "do not run FPS optimisations unless i request it with command
+\"optimise\""): no frame-rate tests (fps_test.py), profiling or optimisation passes unless the user says "optimise" -
+then measure and fix against the bar below. Otherwise write code with the habits below, but don't measure or tune.
+
 Since 2026-11-30 the bar is "fast enough", not 600 FPS (the user: "i dont care about the FPS limit, instead
 make sure that the game runs fast enough"). On this machine (RTX 2070 Super, 1920x1080) every scenario of
 `python3 tools/fps_test.py` (a real window; `3d`, `loading`, `talos`, `title` to filter) must average 120 FPS or
-more, with 95% of frames within 16.7 ms (60 fps), no frame over 50 ms, and no loading-step frame over 33 ms. Being under 3/4
+more (2026-12-06, the user: "lower minimum limit for FPS for optimise to 120 FPS" - after 240, then 180, were tried), with 95% of frames within 16.7 ms (60 fps), no frame over 50 ms, and no loading-step frame over 33 ms. Being under 3/4
 of the baseline (tests/fps_baseline.json) is a warning to look at, not a failure. Don't chase percentages above the
-bar. Load everything in the background and never freeze. Run the test after anything that adds per-frame work,
+bar. Load everything in the background and never freeze. On "optimise", run the test after anything that adds per-frame work,
 nodes, drawing or loading. Measure on a quiet machine: the user's playtest window open roughly halves the numbers,
 so measure when it's closed or say so. Habits: meshes and scatter built on workers (MultiMesh buffers made there
 too), shared meshes, few surfaces a model (CosmosModels merges), draw ranges on small things, shadows only near,
@@ -111,7 +120,9 @@ exported by `blender -b --python build.py -- <skin> model`, then `blender -b <sk
 game merges each into one PBR surface (CosmosModels; Stage3D.surface_look gives each part's metal/roughness/
 glow); `apply(root, id, recolor, hide)`: slots AUT_Armor / AUT_Red / AUT_Glow recolourable, parts hidden by
 material prefix (the Minoan android's weapons MIN_Rifle* / MIN_Bow* / MIN_Axe*). Keep decals on flat plates
-at cuts=0 (each cut x4 triangles). Photoreal only: no cel shading, no ink, no anime look.
+at cuts=0 (each cut x4 triangles). **Gear is separate** (since 2026-12-05, the user's call: replaceable): a skin's
+GEAR ({id: bones}) exports as art/<id>_3d/ of its own (model.json kind "gear"; the automaton's rifle, holster), the game
+merges it on at run time (CosmosModels.gear_parts / wear); never build weapons or carried things into a body. Photoreal only: no cel shading, no ink, no anime look.
 **The user's own work on the characters: external/blender_overrides/** (README.md there; overrides.py): one
 `<skin>_overrides.blend` a character - a Reference (the generated rig, parts `gen:<Part>`, clips `gen:<clip>`) and
 their Overrides collection; build.py's export merges it in (a part named like a generated one replaces it, others
@@ -145,7 +156,10 @@ boarding bay at the door: TraderInteriorLook / CosmosNpcInterior; yours: ShipInt
 
 ## Commands: publish change, publish game, publish, new version
 
-The user's words for releasing work (since 2026-12-03); each one does all of its parts and reports each part's outcome:
+The user's words for releasing work (since 2026-12-03); each one does all of its parts and reports each part's outcome.
+**Every publish command starts with "optimise"** (since 2026-12-05, the user: "publish, publish changes and publish game run
+the optimise rule"): the frame-rate pass first, its fixes going into what's published - "publish game" alone publishes them
+as a change first (else they'd be missing from the build).
 - **"publish change"** - the pending changes become a patch inside the game: the Patcher entry from
   external/patcher/pending.md (the steps below: patch file, review notes, editor tests, `patch.py baseline` - it joins the
   open version), then a git commit (the patch's title and summary) pushed to GitHub (origin/main).
@@ -155,6 +169,9 @@ The user's words for releasing work (since 2026-12-03); each one does all of its
   Linux zips, run inside the repo). The itch route is in memory (release-builds-itch); the user logs in to itch themselves.
   Unpublished pending changes aren't in it - say so if there are any.
 - **"publish"** - both: "publish change", then "publish game".
+- **"optimise"** - the whole test suite (`python3 tools/test.py`, failures fixed) and the frame rate: `python3 tools/fps_test.py` (a quiet machine - nothing else on the GPU), every
+  scenario against the bar ("Frame rate" below), the slow ones profiled and fixed; report each. Never without it - or a
+  publish command, which runs it first.
 - **"new version"** - since 2026-12-03 a version holds exactly 24 patches (the user's rule): the 25th starts the next
   version by itself (`patch.py baseline` - VERSION_SIZE; id + 0.01, named after its first patch, `"open": true`, the old
   one closed). So "new version" (the user's words, maybe a name) gives the open version - the one being filled - its

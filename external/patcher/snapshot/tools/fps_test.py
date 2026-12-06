@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The frame-rate test: runs tests/fps_tour.gd in a real window (vsync off,
 no frame cap) - every area and way of playing, a few seconds each - and fails
-if any scenario isn't "fast enough" (the user's bar since 2026-11-30, no 600 target):
+if any scenario isn't fast enough (the user's bar, 2026-12-06):
 an average under 120 FPS, 95% of its frames slower than 16.7 ms (60 fps), a stutter
 (a frame over 50 ms), or a loading step (a change of scene, a first opening) with a
 frame over 33 ms. A scenario under 3/4 of its baseline frame rate

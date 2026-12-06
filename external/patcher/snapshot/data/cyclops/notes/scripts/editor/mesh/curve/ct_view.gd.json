@@ -22,22 +22,22 @@
   "func ghost_sig": {
    "hash": "01a8bb3f17a4",
    "role": "A fingerprint of everything the ghosts depend on, so they're rebuilt only when it changes.",
-   "how": "Hashes the on switch, hidden curves, and each recipe solid's key, placement and visibility.",
+   "how": "Hashes the on switch, hidden curves, and each recipe ECurve object's key, placement and visibility.",
    "why": "curve_tools.gd checks it every frame: rebuilding ghosts each frame would be slow.",
    "change": "If ghosts start depending on anything new, add it to the hash, or they won't update."
   },
   "func update_ghosts": {
    "hash": "101dac116feb",
-   "role": "Rebuilds the see-through red ghosts of the Cut-role edges inside each solid's step (its holes and pockets).",
-   "how": "Frees the old ghost nodes, walks each visible recipe solid with `_ghost_walk`, stores the new nodes in a meta and asks the view to draw.",
-   "why": "Shows where a cut goes, even inside the solid, while you shape it.",
+   "role": "Rebuilds the see-through red ghosts of the Cut-role edges inside each ECurve object's step (its holes and pockets).",
+   "how": "Frees the old ghost nodes, walks each visible recipe ECurve object with `_ghost_walk`, stores the new nodes in a meta and asks the view to draw.",
+   "why": "Shows where a cut goes, even inside the ECurve object, while you shape it.",
    "change": "Ghosts are added to the view's world, never the model, so they're never saved; `ghost_sig` decides when this runs."
   },
   "func _ghost_walk": {
    "hash": "b7d9b356b161",
-   "role": "Adds a ghost for each Cut-role edge in one solid's recipe.",
-   "how": "Skips baked solids; for each curve whose role is `cut`, makes a copy of the recipe with only that curve (its own height and both-ways setting from `per`), builds it with `solid_of` and adds it as a red ghost.",
-   "why": "Made alone, a cut's shape shows where it bites into the solid, which the finished mesh hides.",
+   "role": "Adds a ghost for each Cut-role edge in one ECurve object's recipe.",
+   "how": "Skips baked ECurve objects; for each curve whose role is `cut`, makes a copy of the recipe with only that curve (its own height and both-ways setting from `per`), builds it with `solid_of` and adds it as a red ghost.",
+   "why": "Made alone, a cut's shape shows where it bites into the ECurve object, which the finished mesh hides.",
    "change": "Keep the `per` keys (`value`, `both`) in step with `_extrude_step` in ct_solids, or the ghost won't match the cut."
   },
   "func _ray_mesh": {
@@ -65,29 +65,29 @@
    "hash": "d04641c48ff5",
    "role": "The see-through ghost material per op: red for `difference`, the only one made now (the join, common and picked colours are left over).",
    "how": "Unshaded, transparent, no depth test, both sides; made once per op and cached in a meta.",
-   "why": "No depth test means the ghost shows through the solid.",
+   "why": "No depth test means the ghost shows through the ECurve object.",
    "change": "Change the colours here; alpha 0.16 keeps them faint. `_ghost_walk` asks for `difference` only."
   },
   "func _set_segs": {
    "hash": "c002ce3f105c",
    "role": "The panel's segments box: how many segments new revolves get.",
    "how": "Stores it in `segs`.",
-   "why": "Used for the next solid made.",
+   "why": "Used for the next ECurve object made.",
    "change": "Connected in ct_panel.gd."
   },
   "func edit_items": {
-   "hash": "919286ea082d",
+   "hash": "64ab6a77dc7e",
    "role": "The menu entries for working on picked edges: move, turn, scale, delete, mirror, offset, fillet, merge, join, booleans and more.",
    "how": "Each entry is `[icon, name, keys, help, action, enabled now, needs]`, with `needs` checking how many edges are picked.",
    "why": "One list feeds the right-click menu and the panel's buttons.",
    "change": "Add a tool here with its icon in EditorIcons; help text is the tooltip."
   },
   "func solid_items": {
-   "hash": "6f75b9b8b64d",
-   "role": "The menu entries that make solids from edges: extrude, revolve, loft, sweep, pipe, fill.",
+   "hash": "564465685341",
+   "role": "The menu entries that make ECurve objects from edges: extrude, revolve, loft, sweep, pipe, fill.",
    "how": "Same entry layout as `edit_items`.",
    "why": "Kept apart so the menu can group them.",
-   "change": "A new solid kind also needs its maker in ct_solids.gd."
+   "change": "A new ECurve object kind also needs its maker in ct_solids.gd."
   },
   "func mesh_items": {
    "hash": "0a1b4241ed60",
@@ -97,14 +97,14 @@
    "change": "Fillet is offered only if the mesh ops support it."
   },
   "func menu_groups": {
-   "hash": "f710d2f71fff",
+   "hash": "ad1f74bb9632",
    "role": "The right-click menu's Curve modeling page: only the groups that fit what's picked.",
-   "how": "Checks in order: picked vertices, a vertex under the mouse, a picked face, a whole solid, picked edges, else nothing picked: sketch tools, primitives, planes - and in Object mode only Auto join; in Edit mode bake, the knife, symmetry and the mesh tools.",
+   "how": "Checks in order: picked vertices, a vertex under the mouse, a picked face, a whole ECurve object, picked edges, else nothing picked: sketch tools, primitives, planes - and in Object mode only Auto join; in Edit mode bake, the knife, symmetry and the mesh tools.",
    "why": "A short menu that matches what you're doing is easier than every tool at once.",
-   "change": "Add a group in the right branch; Object mode with a solid selected doesn't come here (the editor's own page + `object_items`). tests/test_curve_editing.gd and test_curve_ecurve.gd check the menu's items."
+   "change": "Add a group in the right branch; Object mode with an ECurve object selected doesn't come here (the editor's own page + `object_items`). tests/test_curve_editing.gd and test_curve_ecurve.gd check the menu's items."
   },
   "func join_item": {
-   "hash": "9872d4415c27",
+   "hash": "e06edf31bae7",
    "role": "The menu's Auto join entry.",
    "how": "One menu entry calling `auto_join`.",
    "why": "Used in several groups.",
@@ -151,16 +151,16 @@
    "change": "Max 3: each level quadruples quads."
   },
   "func _refresh_panel": {
-   "hash": "f06cc89a2525",
-   "role": "Brings the side panel up to date with what's picked: buttons, the solid's settings box, recipe tree, rows and the info line.",
-   "how": "Defers while a drag starts; otherwise re-enables buttons by name, fills the solid box per kind (its label, value and segment rows, or the recipe tree when there is one), the overview tree, and writes the info text.",
+   "hash": "3c68f61b09b9",
+   "role": "Brings the side panel up to date with what's picked: buttons, the ECurve object's settings box, recipe tree, rows and the info line.",
+   "how": "Defers while a drag starts; otherwise re-enables buttons by name, fills the ECurve object box per kind (its label, value and segment rows, or the recipe tree when there is one), the overview tree, and writes the info text.",
    "why": "Refilling the trees costs ~10 ms, so it waits until a drag ends.",
-   "change": "New per-kind settings go in the solid box branch, and a new kind's label in its name map; keep `set_value_no_signal` so filling it isn't an edit."
+   "change": "New per-kind settings go in the ECurve object box branch, and a new kind's label in its name map; keep `set_value_no_signal` so filling it isn't an edit."
   },
   "func _draw_layer": {
    "hash": "a7d8bf4089ed",
    "role": "Draws the 2D overlay over the 3D view: the plane's grid, picked curves' points, drag and knife guides, and the sketch draft with its snap marker.",
-   "how": "Connected to the layer's draw signal. Syncs the 3D edge lines first, draws control points (faint when hidden by a solid), then the overlays.",
+   "how": "Connected to the layer's draw signal. Syncs the 3D edge lines first, draws control points (faint when hidden by an ECurve object), then the overlays.",
    "why": "Points and handles stay crisp in 2D, while edges are 3D lines.",
    "change": "Occlusion tests run only for picked curves when nothing is dragged - they're the costly part."
   },
@@ -174,7 +174,7 @@
   "func _drag_line_curves": {
    "hash": "f26c1bb35474",
    "role": "The curves a drag can change, so only their lines are redone.",
-   "how": "Every curve of the solids the drag changes, plus dragged points, twins and picked curves; cached on the drag.",
+   "how": "Every curve of the ECurve objects the drag changes, plus dragged points, twins and picked curves; cached on the drag.",
    "why": "Keeps line updates small on big models.",
    "change": "Contains -1 so it's never empty during a drag."
   },
@@ -187,8 +187,8 @@
   },
   "func _sync_pick_overlay": {
    "hash": "bc210e68fff6",
-   "role": "The orange see-through skin over the picked face or solid.",
-   "how": "One overlay node beside the model, placed on the part; its mesh is remade only when the face or part's mesh changes; drawn with the scene so the solid hides its back.",
+   "role": "The orange see-through skin over the picked face or ECurve object.",
+   "how": "One overlay node beside the model, placed on the part; its mesh is remade only when the face or part's mesh changes; drawn with the scene so the ECurve object hides its back.",
    "why": "Shows exactly what's picked, without depth tricks.",
    "change": "The grow amount scales with the model's size."
   },
@@ -208,7 +208,7 @@
   },
   "func _draw_curve": {
    "hash": "2bf2242f84f3",
-   "role": "Draws one curve in 2D, hidden where a solid is in front of it.",
+   "role": "Draws one curve in 2D, hidden where an ECurve object is in front of it.",
    "how": "Samples it, finds where it goes behind a surface by bisection, and draws only visible runs with a dark outline.",
    "why": "Lines that stop at the surface read as in front or behind.",
    "change": "Used for the draft and guides."
@@ -250,7 +250,7 @@
   },
   "func edge_clips": {
    "hash": "5b587f608371",
-   "role": "For baked solids: where each hole and recess edge should show (only on or in the body).",
+   "role": "For baked ECurve objects: where each hole and recess edge should show (only on or in the body).",
    "how": "For each part whose recipe has `pieces`, takes each body piece's cross-section at the edge's height; cut edges show inside, body edges hide inside other bodies.",
    "why": "Without it, cut edges would draw as floating loops.",
    "change": "Read by `_sync_curve_lines` and `_draw_curve` through `_in_clip`."
@@ -277,11 +277,11 @@
    "change": "Colour and spacing here."
   },
   "func object_items": {
-   "role": "ECurves' tools for a whole solid in the right-click menu (Object mode, a solid selected).",
-   "how": "Bake solid, Auto join and Remesh, each available only when it can run on the selected part.",
-   "why": "The editor's own Object-mode page has the rest (move, duplicate, delete, booleans); these three are ECurves' and also whole-solid operations.",
-   "change": "Only whole-solid tools here - Edit mode's (merging, knife, symmetry) belong in `menu_groups`.",
-   "hash": "0725d92622b2"
+   "role": "ECurves' tools for a whole ECurve object in the right-click menu (Object mode, an ECurve object selected).",
+   "how": "Bake ECurve object, Auto join and Remesh, each available only when it can run on the selected part.",
+   "why": "The editor's own Object-mode page has the rest (move, duplicate, delete, booleans); these three are ECurves' and also whole-ECurve object operations.",
+   "change": "Only whole-ECurve object tools here - Edit mode's (merging, knife, symmetry) belong in `menu_groups`.",
+   "hash": "67846626c41a"
   }
  }
 }

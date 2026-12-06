@@ -1,13 +1,13 @@
 {
  "file": {
-  "role": "The bake of the ECurves editor (Morpheas's modelling): turns a solid made from curves (with any solids touching it) into one ECurve object whose own edges are curves, and keeps that object's mesh following those curves as you drag them. Part 4 of the CurveTools chain (ct_base < ... < ct_bake < ct_pick ...); the heavy geometry lives in EdgeNet (edge_net.gd).",
-  "principles": "- A baked solid's recipe (`curve_solid` meta, kind \"edges\") holds its mesh, its edge points (`fv`: vertex, chain, place along the curve) and its curves as baked (`c0`); every edit bends the mesh from that bake (`orig`), never from the last edit, so errors don't pile up.\n- Dragging never freezes the view: weights, solver set-up and each drag frame run on WorkerThreadPool; the main thread shows the last finished frame and returns null while one is pending.\n- Letting go settles: the mesh is solved fully, untangled and re-evened (EdgeNet.settle) on a worker, then applied as one undo step.\n- Per-solid caches live in `_edge_bases()` keyed by the recipe's `net` id; anything that changes the triangles must drop `bw`, `cg`, `r_last`.",
-  "change": "- Mesh density is the `sqrt(area / 380)` edge length used in `bake_edges`, `_edge_mesh` and `_settle_compute` - change all three together.\n- Any new worker job must be waited for (`_drag_job_take`, `_orphans`) and flag `edge_jobs` so curve_tools.gd's `_process` redraws when it lands.\n- Keep the one-time fix-up flags (`tied`, `qcaps`, `sealed`, `paired`, `oriented`) in step with `_orig_view` and `_settle_apply`.\n- Test with tests/test_curve_bake.gd and the other tests/test_curve_*.gd; try it live in Morpheas (F6), dragging an edge of a big baked solid to check the frame rate."
+  "role": "The bake of the ECurves editor (Morpheas's modelling): turns an ECurve object made from curves (with any ECurve objects touching it) into one ECurve object whose own edges are curves, and keeps that object's mesh following those curves as you drag them. Part 4 of the CurveTools chain (ct_base < ... < ct_bake < ct_pick ...); the heavy geometry lives in EdgeNet (edge_net.gd).",
+  "principles": "- A baked ECurve object's recipe (`curve_solid` meta, kind \"edges\") holds its mesh, its edge points (`fv`: vertex, chain, place along the curve) and its curves as baked (`c0`); every edit bends the mesh from that bake (`orig`), never from the last edit, so errors don't pile up.\n- Dragging never freezes the view: weights, solver set-up and each drag frame run on WorkerThreadPool; the main thread shows the last finished frame and returns null while one is pending.\n- Letting go settles: the mesh is solved fully, untangled and re-evened (EdgeNet.settle) on a worker, then applied as one undo step.\n- Per-ECurve object caches live in `_edge_bases()` keyed by the recipe's `net` id; anything that changes the triangles must drop `bw`, `cg`, `r_last`.",
+  "change": "- Mesh density is the `sqrt(area / 380)` edge length used in `bake_edges`, `_edge_mesh` and `_settle_compute` - change all three together.\n- Any new worker job must be waited for (`_drag_job_take`, `_orphans`) and flag `edge_jobs` so curve_tools.gd's `_process` redraws when it lands.\n- Keep the one-time fix-up flags (`tied`, `qcaps`, `sealed`, `paired`, `oriented`) in step with `_orig_view` and `_settle_apply`.\n- Test with tests/test_curve_bake.gd and the other tests/test_curve_*.gd; try it live in Morpheas (F6), dragging an edge of a big baked ECurve object to check the frame rate."
  },
  "blocks": {
   "func _faces_of": {
    "hash": "d0bf11c88304",
-   "role": "Gives a baked solid's faces: which face each triangle belongs to, and each face's edges. Picking, selecting and face operations all ask for it.",
+   "role": "Gives a baked ECurve object's faces: which face each triangle belongs to, and each face's edges. Picking, selecting and face operations all ask for it.",
    "how": "Looks in a small memo for the very same mesh, edge-point and chain arrays (compared by identity); otherwise builds them with `_faces_make` and `_faces_ids` and remembers them.",
    "why": "Recipes' arrays are only ever replaced, never changed in place, so identity is a safe, instant key. One press on a face used to work them out four times over (100 ms).",
    "change": "If you ever edit a recipe's `mesh`, `fv` or `chains` in place, the memo goes stale - replace the arrays instead."
@@ -19,12 +19,12 @@
   },
   "const FACES_MEMO": {
    "hash": "3ee1a1f3d72f",
-   "role": "How many solids' faces the memo keeps - enough for a whole character (about ninety solids).",
-   "change": "Raise it if models with more solids recompute faces on every click; each entry holds a mesh's face lists, so memory grows with it."
+   "role": "How many ECurve objects' faces the memo keeps - enough for a whole character (about ninety ECurve objects).",
+   "change": "Raise it if models with more ECurve objects recompute faces on every click; each entry holds a mesh's face lists, so memory grows with it."
   },
   "func _faces_make": {
    "hash": "bc4258a595ad",
-   "role": "Works out a baked solid's faces from scratch.",
+   "role": "Works out a baked ECurve object's faces from scratch.",
    "how": "Rebuilds the vertex array, marks as feature edges every mesh edge between neighbouring points of one curve (closing closed chains), adds sharp corners (`EdgeNet.corner_edges`), then floods triangles into faces between those edges (`face_of`).",
    "why": "Faces are what the user clicks and edits; they must stop exactly at the curves, or a face would spill across an edge.",
    "change": "Static and thread-safe: `_settle_compute` calls it on a worker. Keep it free of node access."
@@ -43,15 +43,15 @@
   },
   "func bake_solid": {
    "hash": "3eae8ae64217",
-   "role": "The Bake command (panel button, part menu): bakes the selected solid.",
+   "role": "The Bake command (panel button, part menu): bakes the selected ECurve object.",
    "how": "Hands straight to `bake_edges`.",
    "why": "One entry point for the UI and tests, so the bake method can change behind it (it once was `bake_solid_pieces`).",
    "change": "Point it elsewhere to change what Bake does everywhere; tests call it via curve_case.gd."
   },
   "func bake_solid_pieces": {
-   "hash": "9fdde79e1307",
-   "role": "The older bake: an extrusion, and any solid touching it, worked out into bottom/top curve pairs per piece (body, holes, recesses). Nothing calls it now.",
-   "how": "Lists every other solid with its place relative to this one, asks `bake_plan` for the pieces, removes the curves only the baked solid used, makes a bottom and top curve per piece and records one undo step via `_bake_set` (the new recipe dropped from the `after` snapshot so `_bake_set` gives it).",
+   "hash": "7ce024ca8626",
+   "role": "The older bake: an extrusion, and any ECurve object touching it, worked out into bottom/top curve pairs per piece (body, holes, recesses). Nothing calls it now.",
+   "how": "Lists every other ECurve object with its place relative to this one, asks `bake_plan` for the pieces, removes the curves only the baked ECurve object used, makes a bottom and top curve per piece and records one undo step via `_bake_set` (the new recipe dropped from the `after` snapshot so `_bake_set` gives it).",
    "why": "Kept as the route to `bake_plan` and its helpers; the current bake (`bake_edges`) works on the mesh instead.",
    "change": "Unused - if reviving it, check `bake_plan` still matches how recipes are made in ct_solids.gd."
   },
@@ -59,26 +59,26 @@
    "hash": "c421f5da6eb7",
    "role": "Whether the Bake button and menu item are enabled for a part.",
    "how": "True for any part carrying a `curve_solid` recipe.",
-   "why": "Even a baked solid can be baked again, to take in solids touching it.",
+   "why": "Even a baked ECurve object can be baked again, to take in ECurve objects touching it.",
    "change": "Keep it in step with `bake_edges`'s own checks, or the button will be live but fail."
   },
   "func bake_edges": {
-   "hash": "dc680c189050",
-   "role": "The bake: the solid as it looks, plus every solid touching it, made into one ECurve object whose edges are curves you can reshape.",
-   "how": "Unions in touching solids (MeshBool), traces the mesh's sharp edges into chains and fits a curve to each, then remeshes evenly - quad rows (`quad_mesh`) or, failing that, `remesh` + `grid_any` - and records which vertices sit where on which curve (`fv`). Old curves and merged parts go; one undo step. The part's own mesh is used, so its modifiers stay modifiers.",
-   "why": "The resulting recipe is what `_edge_mesh` bends on every drag, so its edge points must lie exactly on the curves. The solid's own entry is erased from the `after` snapshot, else a re-bake's old recipe would be put back over the new one; merged parts are removed, not deleted, so undo can restore them.",
+   "hash": "4119b95058bb",
+   "role": "The bake: the ECurve object as it looks, plus every ECurve object touching it, made into one ECurve object whose edges are curves you can reshape.",
+   "how": "Unions in touching ECurve objects (MeshBool), traces the mesh's sharp edges into chains and fits a curve to each, then remeshes evenly - quad rows (`quad_mesh`) or, failing that, `remesh` + `grid_any` - and records which vertices sit where on which curve (`fv`). Old curves and merged parts go; one undo step. The part's own mesh is used, so its modifiers stay modifiers.",
+   "why": "The resulting recipe is what `_edge_mesh` bends on every drag, so its edge points must lie exactly on the curves. The ECurve object's own entry is erased from the `after` snapshot, else a re-bake's old recipe would be put back over the new one; merged parts are removed, not deleted, so undo can restore them.",
    "change": "`guides`/`only_guides` let primitives (ct_pick.gd) supply their own edges. Target density is `sqrt(area / 380)`; a quad-gridded result sets `dense` 3 and queues the full layout (`remesh_after`)."
   },
   "func edge_solid": {
    "hash": "92b66f087850",
-   "role": "Makes the mesh shown for a baked solid, given its curves now. ct_solids.gd calls it whenever a solid is rebuilt.",
+   "role": "Makes the mesh shown for a baked ECurve object, given its curves now. ct_solids.gd calls it whenever an ECurve object is rebuilt.",
    "how": "Recipes with a stored `mesh` go to `_edge_mesh`; older ones deform the base mesh kept per `net` (`EdgeNet.deform`) or rebuild from stored faces.",
    "why": "The older branches keep files saved before the even-mesh bake opening.",
    "change": "New behaviour belongs in `_edge_mesh`; keep the older branches unless all saved models are rebaked."
   },
   "func _orig_view": {
    "hash": "78676e99e2dd",
-   "role": "A view of a baked solid as it was first baked, so each edit is bent from the bake, not from the last edit's result.",
+   "role": "A view of a baked ECurve object as it was first baked, so each edit is bent from the bake, not from the last edit's result.",
    "how": "Copies the recipe with `orig`'s mesh, edge points and curves, a negative `net` id (its own cache) and every one-time fix-up flag set.",
    "why": "Bending from a fixed start stops small errors accumulating over many edits. The separate cache id keeps the bake's solver apart from the live one.",
    "change": "If you add a new one-time fix-up flag in `_edge_mesh`, add it to the list here too, or the bake would be fixed up again."
@@ -92,49 +92,49 @@
   },
   "func _edges_moved": {
    "hash": "fe14fb1d7916",
-   "role": "Whether any of a baked solid's curves differ from how they were when its mesh was settled - i.e. a drag is reshaping it.",
+   "role": "Whether any of a baked ECurve object's curves differ from how they were when its mesh was settled - i.e. a drag is reshaping it.",
    "how": "Compares each curve's JSON with its saved copy in `c0`.",
    "why": "Decides whether the mesh must be bent (from the bake) or can be shown as it is.",
-   "change": "String comparison is simple but not free; it runs per solid per refresh, so keep it out of tighter loops."
+   "change": "String comparison is simple but not free; it runs per ECurve object per refresh, so keep it out of tighter loops."
   },
   "func _edge_mesh": {
    "hash": "d5261c92de09",
-   "role": "The heart of live editing: the mesh of a baked solid with its edges where its curves are now - during a drag, after one, or at rest.",
-   "how": "Saves the rest mesh on a drag's start, tries a whole-solid shift (`_rigid_drag`), bends from the bake if edges moved, runs once-only fix-ups (tie edges, quad caps, seal seams, pair quads, orient), then solves inner points from edge moves with a smooth blend (conjugate gradient `cg_moves`): few rounds per drag frame on a worker, all the way when settling.",
-   "why": "Each step trades exactness for frame rate: weights and solver are built once and kept in the cache, drags run on workers and return null until ready, so the view never stalls even on big solids.",
+   "role": "The heart of live editing: the mesh of a baked ECurve object with its edges where its curves are now - during a drag, after one, or at rest.",
+   "how": "Saves the rest mesh on a drag's start, tries a whole-ECurve object shift (`_rigid_drag`), bends from the bake if edges moved, runs once-only fix-ups (tie edges, quad caps, seal seams, pair quads, orient), then solves inner points from edge moves with a smooth blend (conjugate gradient `cg_moves`): few rounds per drag frame on a worker, all the way when settling.",
+   "why": "Each step trades exactness for frame rate: weights and solver are built once and kept in the cache, drags run on workers and return null until ready, so the view never stalls even on big ECurve objects.",
    "change": "Cache keys (`bw`, `cg`, `topo`, `r_last`) must be dropped whenever triangles change. Solver rounds and tolerances are the `cg_moves` arguments (8 / 1e-4 dragging, 2000 / 1e-6 settling)."
   },
   "const LOOK_ASYNC_TRIS": {
    "hash": "049b2ca7954b",
-   "role": "Above this many triangles, a solid's first look after a change (a knife cut) is worked out on a worker instead of in the frame.",
-   "change": "Lower it if cutting medium solids hitches; raising it brings back the freeze on big ones."
+   "role": "Above this many triangles, an ECurve object's first look after a change (a knife cut) is worked out on a worker instead of in the frame.",
+   "change": "Lower it if cutting medium ECurve objects hitches; raising it brings back the freeze on big ones."
   },
   "func _look_async": {
    "hash": "8706716a4e53",
-   "role": "Gives a big solid its new look after a cut without freezing: edges, faces and shading made on a worker.",
+   "role": "Gives a big ECurve object its new look after a cut without freezing: edges, faces and shading made on a worker.",
    "how": "First call starts the job and returns null (the old mesh stays shown); a later call takes the result if the mesh didn't change meanwhile, starts the next drag's weights on a worker and returns the shaded mesh.",
    "why": "Feature edges and face flooding on thousands of triangles take far longer than a frame.",
    "change": "Set by ct_input.gd's `look_async` meta around a cut; any new result must check `r[\"t\"] == tt` so a stale job isn't shown."
   },
   "func _rigid_drag": {
    "hash": "7fc5f660a33d",
-   "role": "Fast path for dragging a whole baked solid: every curve moved by the same shift.",
+   "role": "Fast path for dragging a whole baked ECurve object: every curve moved by the same shift.",
    "how": "Compares each curve's control points with the baked ones; if all moved by one vector it sends a move `{-1: shift}` to a worker job, which just offsets every point. Returns [] when it isn't such a drag.",
-   "why": "Moving a whole solid shouldn't run the solver; this keeps big solids smooth under G or the gizmo.",
+   "why": "Moving a whole ECurve object shouldn't run the solver; this keeps big ECurve objects smooth under G or the gizmo.",
    "change": "The baked control points are cached in `c0_ctrl`; if curves gain other shape data (weights, tilt), compare that too."
   },
   "func _cold_drag": {
    "hash": "9125f6a64503",
-   "role": "The first frame of a drag on a solid not edited before: starts its weights and solver on a worker.",
+   "role": "The first frame of a drag on an ECurve object not edited before: starts its weights and solver on a worker.",
    "how": "Copies the mesh and edge data, runs `feature_edges`, `blend_weights` and `cg_setup` in a task, flags it as waited on (`bw_wait`) and returns null.",
-   "why": "Done in the frame, this was a second's freeze on a big solid.",
+   "why": "Done in the frame, this was a second's freeze on a big ECurve object.",
    "change": "Every copy passed into the lambda must be a duplicate - the worker must never read arrays the main thread may replace."
   },
   "func _drag_frame": {
    "hash": "bceaee13b80d",
    "role": "Hands a drag's newest curves to the worker and shows the last finished frame.",
    "how": "If a job is running, notes the wanted moves and returns null; otherwise takes the finished mesh and, if the curves changed (compared by hash), starts a new job.",
-   "why": "At most one job per solid runs; the newest move always wins and the view keeps its frame rate.",
+   "why": "At most one job per ECurve object runs; the newest move always wins and the view keeps its frame rate.",
    "change": "Moves key -2 carries the curves' hash and -3 the data to work moves out from; keep those keys in step with `_drag_job_start`."
   },
   "func _patch_for": {
@@ -174,16 +174,16 @@
   },
   "func settle_edges": {
    "hash": "93ea08b16424",
-   "role": "Settles every baked solid whose edges changed, right now (on the main thread). Called from curve_tools.gd's `_changed`.",
-   "how": "For each job from `_settle_inputs`, runs `_settle_compute` and `_settle_apply`, then refreshes the solids.",
+   "role": "Settles every baked ECurve object whose edges changed, right now (on the main thread). Called from curve_tools.gd's `_changed`.",
+   "how": "For each job from `_settle_inputs`, runs `_settle_compute` and `_settle_apply`, then refreshes the ECurve objects.",
    "why": "The synchronous path for edits that make their undo step at once; drags use `_changed_async` instead.",
-   "change": "Slow on big solids - prefer `_changed_async` for interactive edits."
+   "change": "Slow on big ECurve objects - prefer `_changed_async` for interactive edits."
   },
   "func _settle_inputs": {
    "hash": "11f6cffb3d3f",
-   "role": "Gathers, on the main thread, everything a settle needs for each baked solid whose edges moved.",
-   "how": "Skips solids unchanged since last checked (`settled_key`), densifies converted models first, saves the bake as `orig`, and packages the mesh, edge points, solver (or marks it `cold` to build on the worker), old and new curves and moved ids.",
-   "why": "Workers can't touch nodes or curves; this snapshot makes `_settle_compute` thread-safe. The key check saved 200 ms per let-go on a ninety-solid model.",
+   "role": "Gathers, on the main thread, everything a settle needs for each baked ECurve object whose edges moved.",
+   "how": "Skips ECurve objects unchanged since last checked (`settled_key`), densifies converted models first, saves the bake as `orig`, and packages the mesh, edge points, solver (or marks it `cold` to build on the worker), old and new curves and moved ids.",
+   "why": "Workers can't touch nodes or curves; this snapshot makes `_settle_compute` thread-safe. The key check saved 200 ms per let-go on a ninety-ECurve object model.",
    "change": "Any new input `_settle_compute` needs must be copied in here, not read there."
   },
   "func _orphans": {
@@ -198,27 +198,27 @@
    "role": "Does a settle's heavy work, safe on a worker: bends the bake to the curves now, cleans it up and readies the next drag.",
    "how": "Builds the solver if cold, works out edge moves, carries edge points along their curves (`span_map`), solves fully, untangles and fixes flips, straightens wall columns, runs `EdgeNet.settle`, orients triangles, then precomputes weights, solver, shading and faces.",
    "why": "Everything the next drag and click need is ready when it lands, so letting go never waits on the main thread.",
-   "change": "Reads only `job`. Dense (converted) solids skip regridding and use `_orient_like` - their thin shells folded otherwise."
+   "change": "Reads only `job`. Dense (converted) ECurve objects skip regridding and use `_orient_like` - their thin shells folded otherwise."
   },
   "func _orient_like": {
    "hash": "816e22c73420",
    "role": "Turns each triangle of a settled mesh to face the same way as the nearest triangle of the mesh it was bent from.",
    "how": "Puts the source triangles in a grid of cells about two triangles wide, finds the nearest for each new triangle's centre, and swaps two corners when the normals disagree.",
    "why": "Thin open shells (a converted plate) can't be oriented outwards from one triangle; that made a saw-tooth along folds.",
-   "change": "Cell size is from the edges' mean length - sizing by the model's extent made dense solids take seconds."
+   "change": "Cell size is from the edges' mean length - sizing by the model's extent made dense ECurve objects take seconds."
   },
   "func _settle_apply": {
    "hash": "2d1a27031767",
-   "role": "Makes a settled result the solid's new start: its mesh, edge points and curves now.",
+   "role": "Makes a settled result the ECurve object's new start: its mesh, edge points and curves now.",
    "how": "Writes a new recipe (a shallow copy with arrays replaced), seeds the faces memo, saves curves as `c0` and marks fix-ups done; with a ready cache it installs the mesh and cache directly, otherwise drops the cache to be rebuilt.",
    "why": "Replacing arrays (not editing them) keeps identity-based memos valid.",
    "change": "Main thread only. Keep the flag list in step with `_edge_mesh`'s fix-ups."
   },
   "func _changed_async": {
    "hash": "d460dd7effa4",
-   "role": "Ends an interactive edit (a drag let go): settles its baked solids on workers and makes the undo step when they land.",
-   "how": "Finishes any earlier settle, gathers jobs, starts one task per solid and stores them in the `settling` meta; with nothing to settle it records the step at once.",
-   "why": "Settling a big solid takes longer than a frame; the last drag frame stays shown meanwhile.",
+   "role": "Ends an interactive edit (a drag let go): settles its baked ECurve objects on workers and makes the undo step when they land.",
+   "how": "Finishes any earlier settle, gathers jobs, starts one task per ECurve object and stores them in the `settling` meta; with nothing to settle it records the step at once.",
+   "why": "Settling a big ECurve object takes longer than a frame; the last drag frame stays shown meanwhile.",
    "change": "Any action that starts a new edit must call `_settle_finish` first, or it would build on an unsettled state."
   },
   "func _settle_finish": {
@@ -230,8 +230,8 @@
   },
   "func rebase_edges": {
    "hash": "c817e905a865",
-   "role": "Before a save: makes each baked solid's current shape its new start, so the file opens exactly as it looks.",
-   "how": "For even-mesh solids writes the moved points into the mesh and the current curves into `c0`; for older solids moves the stored chain points by the curves' shift.",
+   "role": "Before a save: makes each baked ECurve object's current shape its new start, so the file opens exactly as it looks.",
+   "how": "For even-mesh ECurve objects writes the moved points into the mesh and the current curves into `c0`; for older ECurve objects moves the stored chain points by the curves' shift.",
    "why": "Without it a reopened model would bend from the old bake and look different.",
    "change": "Called by me_files.gd before saving; keep any new recipe fields that depend on curves updated here too."
   },
@@ -244,15 +244,15 @@
   },
   "func _bake_set": {
    "hash": "cb8265c740db",
-   "role": "Undo/redo for a bake: puts a solid's recipe, name and curves to one side of the bake, and removes or restores the merged parts.",
+   "role": "Undo/redo for a bake: puts an ECurve object's recipe, name and curves to one side of the bake, and removes or restores the merged parts.",
    "how": "Detaches merged parts (or re-adds them at their old index), sets the recipe and name, restores the curves state and refreshes the parts list and panel.",
    "why": "Parts are detached, not freed, so undo can bring them back exactly.",
    "change": "Any new thing a bake changes must be put back here too, in both directions."
   },
   "func bake_plan": {
-   "hash": "ba2fe46d7100",
-   "role": "Works out what the older bake makes from an extrusion recipe and the solids touching it: the pieces, the solids merged in, the curves that go.",
-   "how": "Turns the base into prisms along its axis (`_bake_leaf`), repeatedly joins in each extra solid that is an extrusion along the same axis and touches it (`_bake_tree`, `_bake_touch`), then reads off features (`_bake_features`) or else one set of curves per level.",
+   "hash": "94621d0b28af",
+   "role": "Works out what the older bake makes from an extrusion recipe and the ECurve objects touching it: the pieces, the ECurve objects merged in, the curves that go.",
+   "how": "Turns the base into prisms along its axis (`_bake_leaf`), repeatedly joins in each extra ECurve object that is an extrusion along the same axis and touches it (`_bake_tree`, `_bake_touch`), then reads off features (`_bake_features`) or else one set of curves per level.",
    "why": "Gives a clean, editable result - a circle stays a circle - instead of a traced mesh. Only `bake_solid_pieces` uses it now.",
    "change": "Works only for closed curves extruded along one axis; anything else returns an error or is left out of the merge."
   },
@@ -260,7 +260,7 @@
    "hash": "3e9bad3d6753",
    "role": "Reads the bake as features - one body outline and the cuts in it - instead of slices.",
    "how": "Groups added prisms by height span, subtracts through-cuts as holes, trims partial cuts to the body grown a hair, then checks every height's cross-section matches the tree's within 1% before returning curves.",
-   "why": "Features match how the solid was made, so the result is far simpler to edit than per-level slices.",
+   "why": "Features match how the ECurve object was made, so the result is far simpler to edit than per-level slices.",
    "change": "The 1% match test is the safety net - keep it if you change how cuts are placed."
   },
   "func _feat_walk": {
@@ -288,7 +288,7 @@
    "hash": "21f9595dd627",
    "role": "Turns a recipe into the bake's prisms, placed by a transform.",
    "how": "Accepts only unbaked extrusions (kind `extrude` or `baked` without `pieces`) and hands them to `_bake_leaf`; anything else gives null.",
-   "why": "A null tells `bake_plan` that solid can't join the bake.",
+   "why": "A null tells `bake_plan` that ECurve object can't join the bake.",
    "change": "Add a recipe kind here only if it can be described as prisms along one axis."
   },
   "func _bake_leaf": {
@@ -303,13 +303,13 @@
    "role": "The bake tree's cross-section at a height along the axis.",
    "how": "At leaves unions the adds and subtracts the cuts active at that height; at nodes combines children by union, intersection or difference.",
    "why": "Cross-sections are how the bake decides contact, levels and whether features match.",
-   "change": "`g` widens spans slightly so solids that only meet count as touching."
+   "change": "`g` widens spans slightly so ECurve objects that only meet count as touching."
   },
   "func _bake_touch": {
    "hash": "91630149b261",
-   "role": "Whether another solid touches the one being baked at all.",
+   "role": "Whether another ECurve object touches the one being baked at all.",
    "how": "Tests cross-sections at every start/end height and between them, growing one side by a hair and checking polygon overlap.",
-   "why": "A solid that doesn't touch isn't merged into the bake.",
+   "why": "An ECurve object that doesn't touch isn't merged into the bake.",
    "change": "Tolerance is 1e-4; models in very small units may need it scaled."
   },
   "func _bake_curves": {

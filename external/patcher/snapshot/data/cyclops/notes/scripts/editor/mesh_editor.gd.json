@@ -6,7 +6,7 @@
  },
  "blocks": {
   "func _ready": {
-   "hash": "584a8ea84137",
+   "hash": "0063ce58a7d4",
    "role": "Starts the editor: builds its screen, an empty model, a greeting, and a scan of the model files.",
    "how": "Calls `_build`, `new_model`, `_say` and `_start_scan` from the chain below.",
    "why": "The scan runs on a worker so the file list fills without a pause.",

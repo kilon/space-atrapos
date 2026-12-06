@@ -56,7 +56,7 @@ func _edit_ready(e) -> void:
 	_place_ghosts()
 	_overlays()
 	_update_ui()
-	_say("Editing %s: %d points, %d faces. 1 / 2 / 3: vertices, edges, faces; Tab: back to the solids." % [part.name, em.points.size(), em.poly_count()])
+	_say("Editing %s: %d points, %d faces. 1 / 2 / 3: vertices, edges, faces; Tab: back to the ECurve objects." % [part.name, em.points.size(), em.poly_count()])
 
 
 ## Back to object mode; the edits become one step of the model's undo.
@@ -1045,7 +1045,7 @@ func _knife_button() -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(func(): begin_knife())
 	return EditorIcons.dress(b, "m_knife", EditorIcons.tip("Knife", "K / Shift+K",
-		"Edit mode: cuts the faces along a path - click points on the surface (each snaps to a corner\nor the middle of a side nearby; Ctrl: no snapping), Enter or Space cuts, Backspace takes the\nlast point back, Esc or right-click stops. Shift+K cuts right through the solid, front and back."))
+		"Edit mode: cuts the faces along a path - click points on the surface (each snaps to a corner\nor the middle of a side nearby; Ctrl: no snapping), Enter or Space cuts, Backspace takes the\nlast point back, Esc or right-click stops. Shift+K cuts right through the ECurve object, front and back."))
 
 
 ## The faces / triangles view toggle's button (pressed: every triangle's edges shown).
@@ -1074,7 +1074,7 @@ func set_tris_view(on: bool) -> void:
 
 func begin_knife(through := false) -> void:
 	if mode != "edit" or em == null or part == null:
-		_say("Knife: select a solid and press Tab for edit mode first.")
+		_say("Knife: select an ECurve object and press Tab for edit mode first.")
 		return
 	_cancel_xf()
 	knife = {"clicks": [], "through": through}
@@ -1083,7 +1083,7 @@ func begin_knife(through := false) -> void:
 	view.knife_through = through
 	_sync_gizmo()
 	_knife_show()
-	_say(("Cut through: click two points across the solid" if through else "Knife: click points on the surface") +
+	_say(("Cut through: click two points across the ECurve object" if through else "Knife: click points on the surface") +
 		" - Enter or Space cuts, Backspace takes one back, Esc stops (Ctrl: no snapping).")
 
 

@@ -164,10 +164,10 @@
    "change": "Panels to fold go in the `[\"code\", \"dock\"]` list. Always switch through here so `_folded` stays right."
   },
   "func shown_tools": {
-   "hash": "58c95b36d379",
-   "role": "Shows the generator's controls (seed, reroll, empire, knobs, make editable) only while the scene is the generator's; otherwise \"Add the generator\".",
-   "how": "Looks the controls up by node name and toggles their visibility.",
-   "why": "Those controls would act on nothing in a model of your own.",
+   "hash": "b0dc148fb675",
+   "role": "Shows the generator's controls (seed, reroll, empire, knobs) only while the scene is the generator's; otherwise \"Add the generator\".",
+   "how": "Looks the controls up by node name and toggles their visibility (only when it changes).",
+   "why": "Those controls would act on nothing in a model of your own. Convert to ECurve objects isn't among them: it works on any model (mesh objects too).",
    "change": "New generator-only controls: add their node names to the list."
   },
   "func open_model": {
@@ -279,7 +279,7 @@
    "hash": "38ad6fbe51d1",
    "role": "Adds the generator's build to the model you have open, as its base from now on.",
    "how": "Stamps the base info, adopts, switches to code and requests a build.",
-   "why": "Lets you start your own model from a generated one, keeping your solids across rebuilds.",
+   "why": "Lets you start your own model from a generated one, keeping your ECurve objects across rebuilds.",
    "change": "The \"Add the generator\" button calls it."
   },
   "func before_rebuild": {
@@ -318,25 +318,25 @@
    "change": "Mirror any new record kind of `record_layer` here. Ends with `base_changed`."
   },
   "func make_editable": {
-   "hash": "9c7f909a1349",
-   "role": "Turns base parts into ECurve objects in your layer, to edit with ECurves' tools (the toolbar's Make editable).",
-   "how": "Picks the given, selected or visible base parts, refuses during a build or over `CONVERT_MAX_TRIS`, then `take_into_layer(..., true)`.",
-   "why": "Generated meshes carry shaders and data ECurves can't edit; a converted copy can be.",
-   "change": "Lossy: per-instance data, skins and custom channels are dropped. Raise the limit only if conversion gets faster."
+   "hash": "b93139b4628c",
+   "role": "Copies generator parts into your layer as ECurve objects - the generated half of the toolbar's Convert to ECurve objects.",
+   "how": "Picks the given, selected or visible base parts, refuses during a build or over `CONVERT_MAX_TRIS`, then `take_into_layer(..., true)` and selects the copies.",
+   "why": "Generated meshes carry shaders and data ECurves can't edit; a converted copy can be, and being yours a rebuild leaves it alone.",
+   "change": "Lossy: per-instance data, skins and custom channels are dropped. Raise the limit only if conversion gets faster. Called by `convert_to_ecurves` - the one button; no button of its own."
   },
   "func take_into_layer": {
-   "hash": "1284d761ada0",
+   "hash": "8e9083c1c145",
    "role": "Copies base parts into your layer and hides the originals, as one undo step.",
-   "how": "Makes a MeshInstance3D per part (a full copy, or plain meshes for conversion), and an undoable action adds them, hides the sources and notes them as taken; with `solids` ECurves converts them in the background.",
+   "how": "Makes a MeshInstance3D per part (a full copy, or plain meshes for conversion), and an undoable action adds them, hides the sources and notes them as taken; with `solids` (convert) ECurves makes them ECurve objects in the background.",
    "why": "An edit to a generated part's geometry must become yours, or the next rebuild would undo it.",
-   "change": "`taken` paths are restored hidden by `after_rebuild`. The undo step is dropped by a rebuild (MeshMods.apply folds it into its own, which isn't). The sources are read untyped: a build may have freed them."
+   "change": "`taken` paths are restored hidden by `after_rebuild`. The undo step is dropped by a rebuild (MeshMods.apply folds it into its own, which isn't). The sources are read untyped: a build may have freed them. The `solids` flag keeps its old name (an argument only)."
   },
   "func to_ecurves": {
-   "hash": "4dfd55745f5c",
-   "role": "The old name of `make_editable`.",
+   "hash": "c02a41184bbe",
+   "role": "The old name of `convert_to_ecurves`.",
    "how": "Calls it.",
-   "why": "Kept for old callers; nothing in the game calls it now.",
-   "change": "Use `make_editable` in new code."
+   "why": "Kept for old callers.",
+   "change": "Use `convert_to_ecurves` in new code."
   },
   "func _as_array_mesh": {
    "hash": "d0d350bf5b49",
@@ -410,6 +410,13 @@
    "role": "Each generator's insides (`INSIDES`), generators not listed (`NOT_GENERATED`), and interiors shown from inside (`INTERIORS`).",
    "change": "A new generator with an interior: add it to `INSIDES` ([interior generator, knob its value goes to]) and the interior to `NOT_GENERATED` and `INTERIORS`.",
    "hash": "77874388f293"
+  },
+  "func convert_to_ecurves": {
+   "role": "The toolbar's one Convert to ECurve objects: whatever is selected (nothing: everything) that isn't an ECurve object yet becomes one.",
+   "how": "Splits the selection into generator parts and mesh objects (nothing selected: every visible base part when the scene is the generator's, and every mesh object); generator parts go to `make_editable` (copied into your layer), mesh objects to `CurveTools.convert_to_ecurves` (converted where they are). Nothing to do: says why.",
+   "why": "One button for every conversion - Morpheas never converts by itself (opening or dropping a model keeps its meshes as mesh objects), so this is the only way in, whatever the part came from.",
+   "change": "A new kind of convertible part: sort it here into one of the two routes (or a third). Returns false when nothing was converted - tests read it.",
+   "hash": "af924d693f09"
   }
  }
 }

@@ -1,7 +1,7 @@
 {
  "file": {
   "role": "The first link of EdgeNet, the ECurves editor's engine for baked ECurve objects: it finds a mesh's sharp edges and turns them into editable curves, moves the mesh when those curves move, and gives an even remesh with the edges kept. CurveTools' bake (ct_bake, ct_ecurve) and the curve tools call it through edge_net.gd (`EN`); the rest of the chain (net_caps up to edge_net.gd) builds the quad layouts on top.",
-  "principles": "- Points are matched by a weld key (`key`: a tenth of a millimetre), never by index, so meshes with split vertices still join up.\n- Pure static functions on arrays: safe to run on a worker thread, no nodes.\n- The edges define the solid: every move starts from the curve as traced (`old`) and the curve now (`now`), so edits never pile up.\n- The static vars at the top are the whole chain's settings and tuning switches, read by later files, the tests and the editor.",
+  "principles": "- Points are matched by a weld key (`key`: a tenth of a millimetre), never by index, so meshes with split vertices still join up.\n- Pure static functions on arrays: safe to run on a worker thread, no nodes.\n- The edges define the ECurve object: every move starts from the curve as traced (`old`) and the curve now (`now`), so edits never pile up.\n- The static vars at the top are the whole chain's settings and tuning switches, read by later files, the tests and the editor.",
   "change": "- How sharp an edge must be is `SHARP_DEG` (or the `sharp_deg` argument); how close points weld is `Q`.\n- A function here may be called by any file above it in the chain - grep `EN.` and the edge_net folder before renaming one.\n- Test with `python3 tools/test.py test_curve` and test_topology; see it by baking an object in Morpheas's ECurves editor and dragging an edge curve."
  },
  "blocks": {
@@ -24,7 +24,7 @@
   },
   "func shared_points": {
    "hash": "5a6c2dc7d0a2",
-   "role": "Finds the points where two traced edges or more meet (the solid's corners), so their curves keep a point exactly there.",
+   "role": "Finds the points where two traced edges or more meet (the ECurve object's corners), so their curves keep a point exactly there.",
    "how": "Counts, for each point key, how many chains contain it; any seen in a second chain is kept.",
    "why": "If a fitted curve dropped a junction point, the edges meeting there would come apart when one moved.",
    "change": "Its result is the `must` passed to `chain_curve`; keep the two in step."
@@ -40,7 +40,7 @@
    "hash": "1de9fb8d2d4a",
    "role": "Cleans the traced chains: drops open ones that end nowhere and joins two that meet end to end with nothing else there.",
    "how": "Repeats rounds of counting how many chains share each point; drops dead ends, then merges one pair at a time until nothing changes.",
-   "why": "One edge of the solid should be one curve, not several pieces split by a seam in the mesh.",
+   "why": "One edge of the ECurve object should be one curve, not several pieces split by a seam in the mesh.",
    "change": "The round limits (30, 200) only stop runaway loops; raise them if very complex objects come out with split edges."
   },
   "func _away": {
@@ -199,7 +199,7 @@
   },
   "func build": {
    "hash": "cde43c4a39db",
-   "role": "Makes a baked solid again from its edges as they are now: flat faces refilled, ruled walls and bands as strips between their edges, the rest moved with them.",
+   "role": "Makes a baked ECurve object again from its edges as they are now: flat faces refilled, ruled walls and bands as strips between their edges, the rest moved with them.",
    "how": "For each face from `faces`: flat - joins its loops into rings, sorts outer and holes and caps them; ruled/band - resamples both rails to one count, matches them and makes a sheet facing the old way; mesh - copies its moved triangles.",
    "why": "Flat faces stay flat and walls stay straight however far you drag the edges, which moving vertices alone can't promise.",
    "change": "Used by ct_bake.edge_solid when a spec has \"faces\". Bands use at least 96 steps; the result is one surface with `mat`, smoothed by CT.auto_smooth."
@@ -241,7 +241,7 @@
   },
   "func remesh": {
    "hash": "45cca45235ed",
-   "role": "Remeshes a baked solid into even triangles about `L` across, its edges kept exactly - the base the later layouts and edge drags work on.",
+   "role": "Remeshes a baked ECurve object into even triangles about `L` across, its edges kept exactly - the base the later layouts and edge drags work on.",
    "how": "Welds the mesh, marks each chain's sides as features, splits every side over 4/3 `L` (longest first, up to 12 passes), then alternates flips and easing four times; edge points never move.",
    "why": "An even mesh moves smoothly when edges are dragged and gives the quad layouts clean input; the raw bake has slivers.",
    "change": "ct_bake's bake calls it when the quad layout (`quad_mesh`) fails, with `L` picked for a few thousand triangles whatever the size. More passes or easing rounds give rounder triangles at a cost; it runs on a worker, so no nodes."
@@ -409,7 +409,7 @@
   },
   "func feature_edges": {
    "hash": "af5a7093b92f",
-   "role": "Which mesh sides lie along the solid's edges, plus real corners.",
+   "role": "Which mesh sides lie along the ECurve object's edges, plus real corners.",
    "how": "A side counts if both ends are on one chain and its middle is on that chain's curve (not a chord across a cap); then `corner_edges` adds sharp folds.",
    "why": "Faces are flooded between these sides; a chord counted as an edge would cut a face in two.",
    "change": "Tolerance is 0.2% of the curve's length. Used heavily by ct_bake's drag and settle code."

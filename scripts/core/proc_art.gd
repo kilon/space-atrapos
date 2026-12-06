@@ -28,12 +28,14 @@ var scenes_done := true   # (false only while load_scenes is at work)
 ## one after another in the background (parallel loads of scenes sharing
 ## dependencies can race).
 var _scene_queue: Array = []
+var scenes_total := 0   # (load_scenes's last list: the title's work bar - TitleWork)
 
 
 ## The title screen opens as soon as its own scene is in (the loading screen);
 ## the sprites (_load_all, already going) and these scenes come in behind it.
 func load_scenes(paths: Array) -> void:
 	_scene_queue = paths.filter(func(p): return not scenes.has(p))
+	scenes_total = _scene_queue.size()
 	scenes_done = _scene_queue.is_empty()
 	while not _scene_queue.is_empty():
 		var p: String = _scene_queue[0]

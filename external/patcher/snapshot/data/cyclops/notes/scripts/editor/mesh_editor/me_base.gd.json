@@ -52,12 +52,12 @@
    "change": "Change the sizes here to restyle every tool button at once."
   },
   "const SIDE_ORDER": {
-   "hash": "15ad1ba19d33",
-   "role": "The order of the side panel's sections (edit mesh, overview, solid, recipe, edges, sketch, solids from edges, shape, material, reference images), each shown only when relevant to the selection.",
+   "hash": "6eeecca38ff3",
+   "role": "The order of the side panel's sections (edit mesh, overview, ECurve object, recipe, edges, sketch, ECurve objects from edges, shape, material, reference images), each shown only when relevant to the selection.",
    "change": "Add a new section's heading text here, or `update_side_panel` won't place it; the heading text must match exactly. Modifiers aren't here: they have their own Morpheas tab."
   },
   "func _section_title": {
-   "hash": "d19549122b77",
+   "hash": "cc31b46ec3b0",
    "role": "Says whether a side panel child is a section heading, and which.",
    "how": "Checks the node (or a box's first child) for a Label whose text is in `SIDE_ORDER` or a few sub-headings.",
    "why": "`update_side_panel` (me_screen.gd) uses it to find and order sections without keeping references to each.",

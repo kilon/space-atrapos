@@ -173,9 +173,9 @@
    "change": "Normally filled by `warm` beforehand; called first in play it would load in the foreground."
   },
   "func _make": {
-   "hash": "c469540ee44f",
+   "hash": "ff28a0d55d80",
    "role": "Makes a fresh model instance ready for posing.",
-   "how": "Instantiates it, sets the shared materials on the Body, hides the model's other meshes (its layers such as \"Detail\", which CosmosModels merges into the body in the 3D game), turns shadows off, widens the cull margin, sets the AnimationPlayer to manual, sets clip loops and lengths (except clips replaced by clip files) and puts in the clip files.",
+   "how": "Instantiates it, sets the shared materials on the Body, hides the model's other meshes (its layers such as \"Detail\", which CosmosModels merges into the body in the 3D game), puts its gear on (CosmosModels.wear), turns shadows off, widens the cull margin, sets the AnimationPlayer to manual, sets clip loops and lengths (except clips replaced by clip files) and puts in the clip files.",
    "why": "Manual animation lets the owner pose it exactly when needed; the layers would be drawn twice if left visible here.",
    "change": "The model must have nodes named Body, Skeleton3D and AnimationPlayer (the Blender export). Returns the gun bone too - keep a \"gun\" bone in the rig."
   },
@@ -215,16 +215,37 @@
    "change": "With no pose callables it costs almost nothing."
   },
   "func warm": {
-   "hash": "8cfdd85abf43",
+   "hash": "89a40ecfea7a",
    "role": "Loads every character model, builds its materials and draws it once unseen, and merges its armed variants, on the loading screen.",
-   "how": "For each art/*_3d folder: an override is built and pre-merged on a worker; otherwise the .glb is loaded threaded (directly when headless); then it claims a cell, draws four frames, releases; then CosmosModels.warm_variants merges its weapon variants on a worker.",
-   "why": "Loading, shader compiling and merging cost long frames; doing it under the veil means characters never hitch the game.",
-   "change": "Awaited by ProcArt at start-up. A new model folder is picked up automatically; keep its work off the main thread."
+   "how": "First every gear's model (art/*_3d with model.json kind \"gear\") is loaded, threaded. Then for each character folder: an override is built and pre-merged on a worker; otherwise the .glb is loaded threaded (directly when headless); then it claims a cell, draws four frames, releases; then CosmosModels.warm_variants merges its weapon variants on a worker.",
+   "why": "Loading, shader compiling and merging cost long frames; doing it under the veil means characters never hitch the game. The gear goes first: the characters are merged with theirs on.",
+   "change": "Awaited by ProcArt at start-up. A new model folder is picked up automatically; keep its work off the main thread. `c` is typed (Dictionary): live reload compiles this file on the side, where Stage3D is an Object."
   },
   "const LOOKS": {
    "role": "`surface_look`'s rules in order: [words found in a material's name, metal, roughness], from dark glass and cloth through gold, bone, leather and enamel to brushed alloy and rubber.",
    "change": "Order matters - the first match wins, so put the more specific words first (a gold claw is gold because gold comes before claw). pbr_vc's thresholds (metal 0.25-0.5, roughness 0.56-0.68 for soft, 0.29-0.34 for brushed) decide the surface kind: keep new values clear of them.",
    "hash": "070a30be180c"
+  },
+  "func is_gear": {
+   "role": "Whether a model folder holds a character's gear rather than a character.",
+   "how": "Its model.json's \"kind\" is \"gear\".",
+   "why": "The gear lives in art/<id>_3d like the characters; the character lists and the warm-up must tell them apart.",
+   "change": "build.py writes kind \"gear\" for each skin's GEAR.",
+   "hash": "c38ab5ceea71"
+  },
+  "func characters": {
+   "role": "Every character with a model - its gear left out.",
+   "how": "art/*_3d folders with a model that isn't gear, sorted.",
+   "why": "One list for the animation editor and Morpheas's character entry: a rifle isn't a character to animate.",
+   "change": "A new export shows by itself; gear is skipped by is_gear.",
+   "hash": "370dce70cfe9"
+  },
+  "func gear_scene": {
+   "role": "A gear's scene, from the cache or loaded.",
+   "how": "The cached one if warm() loaded it; on the main thread loaded and cached (_scene - its Morpheas variant if any); on a worker built without caching (ModelOverride.build).",
+   "why": "CosmosModels.premerge runs on workers and must not write the shared cache.",
+   "change": "warm() loads every gear first, so the worker path is rare.",
+   "hash": "2503ca381f97"
   }
  }
 }

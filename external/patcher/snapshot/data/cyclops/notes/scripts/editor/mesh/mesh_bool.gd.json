@@ -25,7 +25,7 @@
    "change": "`run` and ShapeTools both use it before `problem`; keep them using the same one so the check and the operation agree."
   },
   "func problem": {
-   "hash": "8f479559ea2c",
+   "hash": "4acee15be609",
    "role": "Says why a mesh can't take part in a boolean, in words for the user; \"\" when it can.",
    "how": "Checks it has surfaces, that every surface is triangles, and that no edge is open (`Shapes.open_edges`).",
    "why": "CSG fails silently or crashes on bad input; checking first gives the user a reason they can fix (\"a hole in its skin\").",

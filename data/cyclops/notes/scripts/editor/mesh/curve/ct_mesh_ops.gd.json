@@ -6,7 +6,7 @@
  },
  "blocks": {
   "func auto_join": {
-   "hash": "c758bf3dd0ff",
+   "hash": "9e3e6c0be11a",
    "role": "Starts Auto join: finds ECurve objects (made from edges) that meet along an edge and welds each group into one object.",
    "how": "Picks the candidates (the selection, else all), skips objects sharing a curve with another, packs each one's mesh, curves, material index and bone group into plain data, and hands `_join_compute` to a worker. The job waits in meta `join_job`.",
    "why": "Matching edges and welding meshes takes too long for a frame. Plain data means the worker never touches nodes.",
@@ -34,7 +34,7 @@
    "change": "Callers don't check for -1 yet: a pair naming a missing chain would reach `AJ.join` as -1."
   },
   "func _join_step": {
-   "hash": "e06e9b11b62d",
+   "hash": "261909b7b29a",
    "role": "Each frame while a join runs: when the worker finishes, puts the joined objects into the model as one undo step.",
    "how": "Drops groups whose objects changed or vanished since, moves the kept curves into the kept object's space, deletes the doubled edges, builds the new recipe (with per-part material anchors) and bone weights, removes the other objects, then pushes undo / redo closures.",
    "why": "Applying on the main thread, after a freshness check, keeps the scene safe from a stale worker result.",
@@ -76,14 +76,14 @@
    "change": "The distance comes from `merge_dist()` (the Mirror box's Merge). Circles and arcs are skipped, and a baked curve's ends never dissolve - keep both rules."
   },
   "func merge_dist_item": {
-   "hash": "8dcbf8d8b8fe",
+   "hash": "8dcee779507c",
    "role": "The menu entry for Merge by distance: id, label, shortcut, tooltip, action, enabled.",
    "how": "Returns the standard menu-item array.",
    "why": "ct_view.gd lists it in several menus; one definition keeps them the same.",
    "change": "The tooltip is the user's help text: keep it matching what `merge_by_distance` does."
   },
   "func begin_face_extrude": {
-   "hash": "aee225ea2094",
+   "hash": "7b2251cbfeb0",
    "role": "Starts Extrude face (E) on the picked face of a baked object.",
    "how": "Works out the face's area-weighted centre and outward normal from its triangles, then opens an interactive operation (`op`) that the mouse or a typed number drives.",
    "why": "Storing the original curves and state up front lets the drag preview freely and cancel cleanly.",
@@ -111,7 +111,7 @@
    "change": "New edges get names like \"... pulled out\" and \"... side edge\"; the corner edges' `n` keeps their orientation stable."
   },
   "func remesh_item": {
-   "hash": "a94bb9995a7f",
+   "hash": "41432171573e",
    "role": "The menu entry for Remesh on the selected object.",
    "how": "Returns the standard menu-item array, enabled for edge-made objects.",
    "why": "One definition shared by the menus in ct_view.gd.",
@@ -139,7 +139,7 @@
    "change": "Returns false (doing nothing) if any face isn't four-sided. It runs on the main thread, so very large objects can stall a frame; the 200 fairing rounds are the main cost."
   },
   "func remesh_solid": {
-   "hash": "608d19e49b50",
+   "hash": "fcde91c23dd2",
    "role": "Remesh entry point: lays an edge-made object's mesh out again by the topology rules.",
    "how": "Tries `grid_quads` first; otherwise sends `EN.grid_any` to a worker (optionally only for faces along `only_chains`) and stores the job in meta `remesh_job`.",
    "why": "Called after bakes, knife cuts and edits as well as from menus; `merge` folds the result into the edit's own undo step.",

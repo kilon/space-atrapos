@@ -30,9 +30,9 @@
    "change": "The tooltip is the only hint; keep it short."
   },
   "func _ready": {
-   "hash": "6b513cebfd27",
+   "hash": "b6412a53a6ec",
    "role": "Builds the little world: viewport, environment, orthographic camera, a light, and the model playing its idle.",
-   "how": "A transparent own-world SubViewport with no shadow atlas; instantiates the model, applies Stage3D's materials to its Body, sets the AnimationPlayer to manual and loops the clip; renders once.",
+   "how": "A transparent own-world SubViewport with no shadow atlas; instantiates the model, applies Stage3D's materials to its Body, puts its gear on (CosmosModels.wear), sets the AnimationPlayer to manual and loops the clip; renders once.",
    "why": "Manual animation and on-demand rendering keep a menu model from costing like a scene.",
    "change": "Expects a mesh named \"Body\" (the merged character); a model without one crashes here."
   },

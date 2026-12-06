@@ -470,7 +470,7 @@ func test_mesh_objects() -> void:
 				names.append(str(it[1]))
 	check("Convert to mesh" in names, "Object mode's menu: Convert to mesh")
 	var conv: Array = ct.convert_item(box)
-	check(bool(conv[5]) and ed.menu_cat(str(conv[1])) == "Solid", "ECurves' menu: Convert to mesh (in Solid)")
+	check(bool(conv[5]) and ed.menu_cat(str(conv[1])) == "Object", "ECurves' menu: Convert to mesh (in Object)")
 	(conv[4] as Callable).call()
 	check(ed.is_mesh_object(box) and not box.has_meta("curve_solid"), "converted: a mesh object")
 	ed.undo()

@@ -210,7 +210,9 @@ static func grafted(bone: String) -> bool:
 ## The game's own model's rifle and hip compartment put in the override `root` in place of its own (GRAFT): the
 ## bones it lacks added (as the model has them, under the same parents), its parts on those bones taken out (a
 ## part all on them), the model's parts on them added - one mesh ("Grafted"), skinned to the override's skeleton
-## with the Body's skin (the binds it lacks added). The number of things changed (0: none).
+## with the Body's skin (the binds it lacks added). The number of things changed (0: none). A model whose rifle and
+## compartment are its gear (model.json "gear": assets of their own, CosmosModels puts them on) has no parts on those
+## bones: the override gets the bones and loses its own old rifle, the gear brings the rest.
 static func _graft(root: Node, base: Node) -> int:
 	var sk: Skeleton3D = root.find_child("Skeleton3D", true, false)
 	var bsk: Skeleton3D = base.find_child("Skeleton3D", true, false)

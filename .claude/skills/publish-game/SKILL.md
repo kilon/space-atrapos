@@ -4,6 +4,9 @@ description: "publish game" - export the game and publish it online - itch.io (L
 ---
 
 Follow CLAUDE.md's "Commands" section and the release-builds-itch / publish-game-github-releases memories:
+0. Optimise first (CLAUDE.md "Commands": every publish command runs it): `python3 tools/fps_test.py` on a quiet machine
+   (nothing else on the GPU - check nvidia-smi; if busy, say so and ask), every scenario against the bar, the slow ones
+   fixed. Fixes made: publish them as a change first (the publish-change skill) so the build has them.
 1. The version: the open version file's id (data/patches/version_*.json, "open": true) and the newest patch id.
    Warn if `python3 tools/patch.py status` shows unpublished changes (they won't be in this build).
 2. Export Linux / Windows Desktop / Web from a clean `git worktree` of the pushed commit (.godot copied in,

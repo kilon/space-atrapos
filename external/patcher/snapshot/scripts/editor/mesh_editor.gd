@@ -20,7 +20,7 @@ extends "res://scripts/editor/mesh_editor/me_screen.gd"
 func _ready() -> void:
 	_build()
 	new_model(true)
-	_say("Double-click a model on the left to open it, or add solids from the panel on the right.")
+	_say("Double-click a model on the left to open it, or add ECurve objects from the panel on the right.")
 	_start_scan()
 
 

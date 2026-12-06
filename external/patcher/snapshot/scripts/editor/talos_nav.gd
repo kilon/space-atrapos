@@ -23,7 +23,7 @@ const AT := Vector2(44, 44)
 
 ## [id, name, icon, keys, what it is]; "" separates the groups.
 const TOOLS := [
-	["morpheas", "Morpheas", "morpheas", "Ctrl+1 / F6", "Morpheas: the game's assets - its procedural generators (ships, stations, monsters, towns, plants,\nanimals, rocks and your own: their code beside a viewport that rebuilds as you type, an inspector, a\ndebugger) and its models as ECurve objects (modelled with ECurves: solids of faces, edges and vertices;\nprimitives, materials, variants - F6). Saves into the game (or, in the Mod Editor, into your mod)."],
+	["morpheas", "Morpheas", "morpheas", "Ctrl+1 / F6", "Morpheas: the game's assets - its procedural generators (ships, stations, monsters, towns, plants,\nanimals, rocks and your own: their code beside a viewport that rebuilds as you type, an inspector, a\ndebugger) and its models as ECurve objects (modelled with ECurves: objects of faces, edges and vertices;\nprimitives, materials, variants - F6). Saves into the game (or, in the Mod Editor, into your mod)."],
 	"",
 	["anim", "Animation", "anim", "F7", "The animation editor: a character's clips on a timeline - pose its bones, key them,\nmake new clips. Saves into the game (or, in the Mod Editor, into your mod)."],
 	["proteas", "Proteas", "text", "Ctrl+7", "Proteas: the game's own code - a browser of every GDScript file, the code editor (completion, go to\ndefinition, find / replace, find in files), each file checked by GDScript's compiler as you type.\nSaves into the game (or your mod); the running game hot reloads it."],

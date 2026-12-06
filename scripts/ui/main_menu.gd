@@ -137,6 +137,11 @@ func _ready() -> void:
 		# first frame of a new game (Warmup: once a run).
 		_start_warmup()   # (the GPU's first-use work, at the title)
 		ProcArt.load_scenes(LATER_SCENES)   # (the game's scenes, behind the menu - no loading screen)
+		# The corners: what's at work in the background (lower left), the version and the work to do (right).
+		_work = TitleWork.new()
+		add_child(_work)
+		_progress = TitleProgress.new()
+		add_child(_progress)
 
 	_resolutions = Settings.available_resolutions()
 	for r in _resolutions:
@@ -240,8 +245,12 @@ func _exit_tree() -> void:
 ## Attract mode: the title screen left alone for AttractMode.IDLE seconds
 ## starts the game playing itself (any input meanwhile restarts the count).
 var _idle := 0.0
+var _work: TitleWork
+var _progress: TitleProgress
 
 func _process(delta: float) -> void:
+	if is_instance_valid(_progress):   # (not over a page of the menu's own)
+		_progress.visible = not (settings_panel.visible or (crt_panel != null and crt_panel.visible) or (_slots_panel != null and _slots_panel.visible))
 	if overlay or not visible or get_tree().current_scene != self:
 		_idle = 0.0
 		return

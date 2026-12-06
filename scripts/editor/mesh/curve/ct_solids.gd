@@ -854,11 +854,11 @@ func make_part(kind: String, v := 0.0) -> MeshInstance3D:
 	var m := solid_of(spec)
 	if m == null or m.get_surface_count() == 0:
 		var why := {"loft": "Loft: select two or more edges, in the order to go through.", "sweep": "Sweep: select the profile (a closed edge) first, then the path.",
-			"fill": "Fill: select closed edges.", "extrude": "Extrude: select edges (closed ones make solids).", "revolve": "Revolve: select a profile (and a two-vertex line as the axis, if not the model's Y)."}
+			"fill": "Fill: select closed edges.", "extrude": "Extrude: select edges (closed ones make ECurve objects).", "revolve": "Revolve: select a profile (and a two-vertex line as the axis, if not the model's Y)."}
 		ed._say(why.get(kind, "%s: that didn't make anything." % kind.capitalize()))
 		return null
 	# (placed where its curves are: the part their first one belongs to, if it's been moved)
-	return add_part(m, {"extrude": "Extrusion", "revolve": "Revolve", "pipe": "Pipe", "loft": "Loft", "sweep": "Sweep", "fill": "Fill"}.get(kind, "Solid"), spec, cx(curves[sel[0]], owner_xfs()))
+	return add_part(m, {"extrude": "Extrusion", "revolve": "Revolve", "pipe": "Pipe", "loft": "Loft", "sweep": "Sweep", "fill": "Fill"}.get(kind, "Object"), spec, cx(curves[sel[0]], owner_xfs()))
 
 
 func add_part(m: ArrayMesh, base: String, spec := {}, place := Transform3D()) -> MeshInstance3D:

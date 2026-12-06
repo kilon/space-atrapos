@@ -28,7 +28,7 @@ func _ready() -> void:
 	_bar.name = "StepsBar"
 	_bar.add_theme_constant_override("separation", 4)
 	add_child(_bar)
-	_bar.add_child(_icon("AddLayer", "Add your layer", "m_object", "Your ECurves layer as a step (your solids, curves, the parts you took; what you\ndid to the base's parts) - a recipe has one: steps before it run on the generator's\nbuild, steps after it on everything.", func(): _pick(m.recipe.add_layer())))
+	_bar.add_child(_icon("AddLayer", "Add your layer", "m_object", "Your ECurves layer as a step (your ECurve objects, curves, the parts you took; what you\ndid to the base's parts) - a recipe has one: steps before it run on the generator's\nbuild, steps after it on everything.", func(): _pick(m.recipe.add_layer())))
 	var add := _icon("AddStep", "Add a modifier", "add", "A code step after the last: one of the modifiers there are, or a new one from a\ntemplate (a modifier - it changes the parts; a guided part - made along a guide).", _show_add)
 	_bar.add_child(add)
 	_bar.add_child(_icon("SpawnRecipe", "Spawn in game", "land", "The saved asset - rebuilt from its recipe (the generator's code, then the steps) -\nin front of you in the game Talos is open over.", _spawn))

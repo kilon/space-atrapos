@@ -23,6 +23,8 @@ const GONE_PORT := 1900.0
 const NEAR_SHIP := 1900.0       # m: a ship there within this
 const GONE_SHIP := 2300.0
 const NEAR_WORLD := 9000.0      # m over its ground: a world's sea traffic worked out
+const FAR_POSE_M := 300.0       # m: a ship further than this posed POSE_FAR_HZ times a second (nearer: every frame)
+const POSE_FAR_HZ := 30.0
 const FIG_NEAR := 180.0         # m: its people out within this
 const MAX_FIGS := 26
 const REST_SCALE := 12.0        # resting aboard: time this much quicker
@@ -177,10 +179,16 @@ func _process(delta: float) -> void:
 					h.finish()
 				else:
 					h.tick(delta)
+		var fp := f.global_position
 		for id in W["ships"]:
 			var s: SeaShip = W["ships"][id]
 			if is_instance_valid(s):
-				s.pose(t, delta)
+				# (past FAR_POSE_M: posed POSE_FAR_HZ times a second - each pose five wave heights; near, every frame)
+				s.pose_acc += delta
+				if s.pose_acc < 1.0 / POSE_FAR_HZ and s.global_position.distance_squared_to(fp) > FAR_POSE_M * FAR_POSE_M:
+					continue
+				s.pose(t, s.pose_acc)
+				s.pose_acc = 0.0
 		_cranes_swing(W, t)
 	_figures(t)
 	_walker(delta)

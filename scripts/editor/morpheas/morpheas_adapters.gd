@@ -689,11 +689,7 @@ static func _has_fn(s: GDScript, f: String) -> bool:
 
 ## The characters made in Blender: art/<id>_3d with its model and model.json.
 static func _characters() -> Array:
-	var out: Array = []
-	for d in DirAccess.get_directories_at("res://art"):
-		if d.ends_with("_3d") and Stage3D.has_model(d.trim_suffix("_3d")):
-			out.append(d.trim_suffix("_3d"))
-	return out
+	return Stage3D.characters()   # (their gear - a rifle, a holster - isn't one: a model of its own)
 
 
 ## A Blender-made character as the game dresses it (this code's apply(): its parts merged into one

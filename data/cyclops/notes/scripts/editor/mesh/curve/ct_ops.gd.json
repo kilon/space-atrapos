@@ -1,7 +1,7 @@
 {
  "file": {
-  "role": "The things you do to curves and solids in the ECurves editor: symmetry and mirroring, curve edits (delete, duplicate, join, offset, 2D booleans of curves, simplify, bridge), the keyboard, and the interactive operations that follow the mouse (move / turn / scale, extrude, offset, fillet, revolve, pipe). Part 7 of the CurveTools chain; the mesh editor passes keys to `key`, the right-click menu (ct_view.gd) and the tab (ct_panel.gd) call the rest.",
-  "principles": "- Every change is one undo step: take `_state()` before, then `_changed` (or `ed._do` with do/undo lambdas for scene changes).\n- An interactive operation lives in the `op` dictionary: it starts from a copy of the curves (`orig`), each mouse move rebuilds the preview from that copy, Enter / click commits, Esc restores.\n- Curves are kept in their owner's space; `cx(c, owner_xfs())` places them in the model, and `baked` gives a placed copy - so moved solids carry their curves.\n- Solids made from curves follow them: editing a curve re-makes them. Booleans between solids are not done here - they are modifiers (mesh_mods.gd).",
+  "role": "The things you do to curves and ECurve objects in the ECurves editor: symmetry and mirroring, curve edits (delete, duplicate, join, offset, 2D booleans of curves, simplify, bridge), the keyboard, and the interactive operations that follow the mouse (move / turn / scale, extrude, offset, fillet, revolve, pipe). Part 7 of the CurveTools chain; the mesh editor passes keys to `key`, the right-click menu (ct_view.gd) and the tab (ct_panel.gd) call the rest.",
+  "principles": "- Every change is one undo step: take `_state()` before, then `_changed` (or `ed._do` with do/undo lambdas for scene changes).\n- An interactive operation lives in the `op` dictionary: it starts from a copy of the curves (`orig`), each mouse move rebuilds the preview from that copy, Enter / click commits, Esc restores.\n- Curves are kept in their owner's space; `cx(c, owner_xfs())` places them in the model, and `baked` gives a placed copy - so moved ECurve objects carry their curves.\n- ECurve objects made from curves follow them: editing a curve re-makes them. Booleans between ECurve objects are not done here - they are modifiers (mesh_mods.gd).",
   "change": "- A new curve operation: a function that takes `_state()`, changes `curves` / `sel`, and calls `_changed(\"Name\", before)`; then add it to the menu in ct_view.gd.\n- A new interactive one: a `begin_*` calling `_begin_op`, and cases in `_op_update`, `_op_hint`, `_op_motion` (if not distance-based) and `confirm_op`.\n- Keys live in `key` and `_sel_keys`; check the mesh editor's keys (me_input.gd) don't clash.\n- Tests: tests/test_curve_editing.gd, test_curve_solids.gd, test_curve_ecurve.gd, test_curve_overview.gd."
  },
  "blocks": {
@@ -34,23 +34,23 @@
    "change": "Twin records are [curve, point, placement, dragged index, on plane] from `_find_twins`; keep both in step."
   },
   "func sym_items": {
-   "hash": "24e1490f1243",
-   "role": "The symmetry entries of the right-click menu: X / Y / Z on or off, and Mirror solid across each axis.",
+   "hash": "3a85fbb4d3db",
+   "role": "The symmetry entries of the right-click menu: X / Y / Z on or off, and Mirror ECurve object across each axis.",
    "how": "Builds menu rows [id, label, key, tip, action, enabled] with lambdas that flip `ed.sym` or call `mirror_solids`.",
    "why": "One place for the symmetry options, reused by several menus in ct_view.gd.",
    "change": "Keep the row format the same as ct_view.gd's other menu items."
   },
   "func _mirror_targets": {
    "hash": "03ad6cfd7944",
-   "role": "Which solids a Mirror would copy: the picked solid, else the selected ECurve objects.",
+   "role": "Which ECurve objects a Mirror would copy: the picked ECurve object, else the selected ECurve objects.",
    "how": "Returns `picked_solid()` if set, else selected parts with a `curve_solid` recipe.",
-   "why": "Only solids made from curves can be mirrored with their own edges.",
+   "why": "Only ECurve objects made from curves can be mirrored with their own edges.",
    "change": "Also decides whether the menu entry is enabled."
   },
   "func mirror_solids": {
-   "hash": "00ce126fb418",
-   "role": "Copies the picked solids to the other side of the model, mirrored, each with its own new edges; a left arm becomes a right arm.",
-   "how": "Duplicates each solid's curves with fresh ids, remaps the recipe to them, swaps sides in names and bones, places the copy by the mirror transform, and adds it all through `ed._do`.",
+   "hash": "cf60c3a09bb4",
+   "role": "Copies the picked ECurve objects to the other side of the model, mirrored, each with its own new edges; a left arm becomes a right arm.",
+   "how": "Duplicates each ECurve object's curves with fresh ids, remaps the recipe to them, swaps sides in names and bones, places the copy by the mirror transform, and adds it all through `ed._do`.",
    "why": "A new net id and fresh curves make the copy independent; bone \"auto\" lets its weights come from its own side's bones at save.",
    "change": "Anything else a recipe refers to by side must be swapped with `_side_swap` here too."
   },
@@ -93,7 +93,7 @@
    "hash": "a668d263310d",
    "role": "Removes the selected curves; one undo step.",
    "how": "Keeps every unselected curve, clears the selection and calls `_changed`.",
-   "why": "Solids made from those curves are re-made (or lose them) by `_changed`.",
+   "why": "ECurve objects made from those curves are re-made (or lose them) by `_changed`.",
    "change": "`_need` checks the selection and says so when empty."
   },
   "func duplicate_selected": {
@@ -128,7 +128,7 @@
    "hash": "1680c5e8b8fa",
    "role": "Closes the selected lines, splines and paths into loops, or opens them.",
    "how": "Flips `closed` on those with three or more points.",
-   "why": "Only closed curves make closed solids and work with booleans.",
+   "why": "Only closed curves make closed ECurve objects and work with booleans.",
    "change": "Other kinds (circle, arc, bezier) have a fixed closedness; leave them out."
   },
   "func join_selected": {
@@ -136,7 +136,7 @@
    "role": "Joins two selected open lines or splines into one at their nearest ends.",
    "how": "Checks the kinds, joins placed copies with `join`, replaces the two with the result.",
    "why": "Lets separately drawn pieces become one profile or path.",
-   "change": "The result gets fresh ids, so solids made from the two curves lose them."
+   "change": "The result gets fresh ids, so ECurve objects made from the two curves lose them."
   },
   "func join": {
    "hash": "ea7f939d304a",
@@ -149,13 +149,13 @@
    "hash": "ba01d1d2f239",
    "role": "Union, subtract or intersect of the selected closed curves on the first one's plane; the results replace them.",
    "how": "Places them, calls `curve_bool` (ct_solids.gd), then reports which were lifted, projected or left out edge-on.",
-   "why": "Makes outlines with holes in 2D first, which extrude into clean solids.",
+   "why": "Makes outlines with holes in 2D first, which extrude into clean ECurve objects.",
    "change": "Called from the right-click menu; a test (test_curve_solids.gd) checks subtract."
   },
   "func simplify_selected": {
    "hash": "9d4e4372e4e0",
-   "role": "Makes dense closed curves lean, keeping their ids so the solids made from them follow.",
-   "how": "Calls `simplified` per curve, writes the new points, drops radii and tangents, and re-anchors a baked solid's edge points with `_reparam_holding`.",
+   "role": "Makes dense closed curves lean, keeping their ids so the ECurve objects made from them follow.",
+   "how": "Calls `simplified` per curve, writes the new points, drops radii and tangents, and re-anchors a baked ECurve object's edge points with `_reparam_holding`.",
    "why": "A boolean or a traced outline can have hundreds of points, too many to edit.",
    "change": "The tolerance and the 40° corner rule are in `simplified`."
   },
@@ -168,10 +168,10 @@
   },
   "func _reparam_holding": {
    "hash": "f0095165ee84",
-   "role": "After a curve's points change in number, re-anchors the baked solid it belongs to without moving its mesh.",
+   "role": "After a curve's points change in number, re-anchors the baked ECurve object it belongs to without moving its mesh.",
    "how": "Finds the mesh vertices on that edge and gives them new positions along the curve (`EdgeNet.params`).",
    "why": "Otherwise the next edit would pull the mesh to wrong places on the curve.",
-   "change": "Needed after any edit that changes a curve's point count on a baked solid."
+   "change": "Needed after any edit that changes a curve's point count on a baked ECurve object."
   },
   "func coplanar": {
    "hash": "cda05fad5fb1",
@@ -209,9 +209,9 @@
    "change": "Open curves always return +1."
   },
   "func begin_xf": {
-   "hash": "fef269756922",
+   "hash": "e57b3386bd76",
    "role": "Starts move (G), turn (R) or scale (S) of the picked points or selected curves with the mouse.",
-   "how": "Records the pivot (their middle), a copy of the curves and the mouse start in `op`; picked points take priority over curves. A baked solid's curves are refused: drag their vertices instead.",
+   "how": "Records the pivot (their middle), a copy of the curves and the mouse start in `op`; picked points take priority over curves. A baked ECurve object's curves are refused: drag their vertices instead.",
    "why": "Working from a copy lets each mouse move be applied fresh and Esc restore it exactly.",
    "change": "Motion is in `_xf_motion`, the maths in `_xf_now`, the apply in `_xf_apply`."
   },
@@ -240,7 +240,7 @@
    "hash": "99d324304835",
    "role": "Applies the current transform to the picked points or selected curves.",
    "how": "Takes each point into model space, transforms it, and back into its curve's own space; tangents, normals and (for uniform scale) corner radii follow. Shared corners move via `_move_corner`.",
-   "why": "Curves stay in their own space, so a placed solid still turns where it shows.",
+   "why": "Curves stay in their own space, so a placed ECurve object still turns where it shows.",
    "change": "New per-curve geometric data must be transformed here too."
   },
   "func begin_extrude": {
@@ -268,7 +268,7 @@
    "hash": "e8b1c06617d1",
    "role": "Starts revolving the selected curves, a full turn to begin with.",
    "how": "Calls `_begin_op(\"revolve\", 360.0)`; moving left takes degrees off.",
-   "why": "Lathe-like solids: wheels, domes, nozzles.",
+   "why": "Lathe-like ECurve objects: wheels, domes, nozzles.",
    "change": "Like the other `begin_*` functions: a new operation also needs a case in `_op_update`, `_op_hint`'s names and `confirm_op`."
   },
   "func begin_pipe": {
@@ -302,9 +302,9 @@
   "func _op_update": {
    "hash": "15c093e2e0b0",
    "role": "Rebuilds the operation's preview from the starting curves and the current value.",
-   "how": "Restores `orig`, then applies the transform, previews a face extrude, adds offset copies, sets fillet radii, or shows the solid it would make (`_show_preview`).",
+   "how": "Restores `orig`, then applies the transform, previews a face extrude, adds offset copies, sets fillet radii, or shows the ECurve object it would make (`_show_preview`).",
    "why": "Starting from the copy every time avoids accumulating changes.",
-   "change": "Add the new operation's preview here; kinds that change curves call `refresh_solids` so solids follow."
+   "change": "Add the new operation's preview here; kinds that change curves call `refresh_solids` so ECurve objects follow."
   },
   "func confirm_op": {
    "hash": "e71f9e8442fd",
@@ -322,7 +322,7 @@
   },
   "func _show_preview": {
    "hash": "c40288106ab1",
-   "role": "Shows the solid an operation would make as a see-through orange part.",
+   "role": "Shows the ECurve object an operation would make as a see-through orange part.",
    "how": "Makes one preview node in the view's world on first use, then swaps its mesh and placement each update.",
    "why": "One reused node avoids node churn during mouse moves, and the view's world keeps it out of the saved model.",
    "change": "The colour is set where the node is made; the node lives in `_preview`, removed by `_clear_preview`."

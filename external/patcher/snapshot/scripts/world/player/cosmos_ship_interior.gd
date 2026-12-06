@@ -279,6 +279,8 @@ func _pose() -> void:
 	_ramp_plank.visible = door_t > 0.98
 	_ramp_plank.position = Vector3(0, -0.05, lerpf(dl - e + 0.05, RAMP[2] - e, out))   # (in under the door's deck, then out past its end)
 	for st in _struts:
+		if not is_instance_valid(st[0]):   # (freed under it - a jump's teardown: nothing to pose)
+			continue
 		var c: MeshInstance3D = st[0]
 		var a: Vector3 = st[1]
 		var b: Vector3 = _ramp.transform * Vector3(a.x, 0.0, dl * 0.55)   # (on the door's inner face)

@@ -316,6 +316,11 @@ func _is_ours(c: Control) -> bool:
 
 
 func _process(delta: float) -> void:
+	# Over Talos opened over a game (SaveGame.open_talos: its layer and every one in it lifted by TALOS_LAYER) the
+	# tooltip is lifted too - else it was drawn under the editor, never seen.
+	var lift := SaveGame.TALOS_LAYER if SaveGame.talos_overlay() != null else 0
+	if layer != 125 + lift:
+		layer = 125 + lift
 	# A tooltip over a menu: its window as big as the tooltip (it grows as its text lays out), inside the game's.
 	if _tip_win and is_instance_valid(_tip_win) and _tip_win.visible:
 		for n in _tip_win.get_children():

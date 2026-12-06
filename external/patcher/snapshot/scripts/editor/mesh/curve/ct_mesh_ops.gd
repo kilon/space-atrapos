@@ -51,7 +51,7 @@ func auto_join(ps: Array = [], quiet := false, must: Array = []) -> bool:
 		cand.append(p)
 	if solids.size() < 2:
 		if not quiet:
-			ed._say("Auto join: no two solids made from edges to look at.")
+			ed._say("Auto join: no two ECurve objects made from edges to look at.")
 		return false
 	var must_i := {}
 	for p in must:
@@ -63,7 +63,7 @@ func auto_join(ps: Array = [], quiet := false, must: Array = []) -> bool:
 	var id := WorkerThreadPool.add_task(func(): h[0] = _join_compute(AJ, solids, tol, must_i), false, "ECurves: auto join")
 	set_meta("join_job", [id, h, cand, solids, mats, quiet])
 	if not quiet:
-		ed._say("Auto join: looking for solids that meet...")
+		ed._say("Auto join: looking for ECurve objects that meet...")
 	return true
 
 
@@ -181,7 +181,7 @@ func _join_step() -> void:
 			groups.append(g)
 	if groups.is_empty():
 		if not quiet or failed > 0:
-			ed._say("Auto join: no solids meet along an edge%s." % ((" (%d group%s couldn't be welded)" % [failed, "" if failed == 1 else "s"]) if failed > 0 else ""))
+			ed._say("Auto join: no ECurve objects meet along an edge%s." % ((" (%d group%s couldn't be welded)" % [failed, "" if failed == 1 else "s"]) if failed > 0 else ""))
 		return
 	var before := _state()
 	var rows_before := []
@@ -254,7 +254,7 @@ func _join_step() -> void:
 	var after := _state()
 	_join_set(rows_after, after, outs, true)
 	ed._push("Auto join", _join_set.bind(rows_before, before, outs, false), _join_set.bind(rows_after, after, outs, true))
-	ed._say("Auto join: %d solids made %d - %d shared edge%s welded%s." % [n_parts, groups.size(), n_shared, "" if n_shared == 1 else "s",
+	ed._say("Auto join: %d ECurve objects made %d - %d shared edge%s welded%s." % [n_parts, groups.size(), n_shared, "" if n_shared == 1 else "s",
 		(" (%d group%s couldn't be welded)" % [failed, "" if failed == 1 else "s"]) if failed > 0 else ""])
 
 
@@ -591,7 +591,7 @@ func merge_by_distance() -> int:
 
 ## The menu's Merge by distance.
 func merge_dist_item() -> Array:
-	return ["m_cv_pt_merge", "Merge by distance", "Alt+M", "Vertices within the merge distance (the Mirror box's Merge) of each other made one: next to\neach other on one edge - one dissolved; on different edges - moved together to their middle,\nso the edges meet there. The picked vertices, else the picked edges' or solid's, else all.", func(): merge_by_distance(), not curves.is_empty()]
+	return ["m_cv_pt_merge", "Merge by distance", "Alt+M", "Vertices within the merge distance (the Mirror box's Merge) of each other made one: next to\neach other on one edge - one dissolved; on different edges - moved together to their middle,\nso the edges meet there. The picked vertices, else the picked edges' or ECurve object's, else all.", func(): merge_by_distance(), not curves.is_empty()]
 
 
 # --- extrude face ------------------------------------------------------------------------------------------
@@ -603,7 +603,7 @@ func merge_dist_item() -> Array:
 func begin_face_extrude() -> void:
 	var pa := picked_patch()
 	if pa.is_empty():
-		ed._say("Extrude face: click on a baked solid's face first.")
+		ed._say("Extrude face: click on a baked ECurve object's face first.")
 		return
 	stop()
 	var p: MeshInstance3D = pa["part"]
@@ -800,7 +800,7 @@ func _face_extrude_apply(d: float, before: Array) -> void:
 
 ## The menu's Remesh.
 func remesh_item() -> Array:
-	return ["m_cv_patch_finer", "Remesh", "", "The selected solid's mesh laid out again by the topology rules (the editor manual's \"How\nECurves lays out its quads\"): each face between its edges quads in grids that follow them,\nfew poles, even and square; sharp folds followed by rows. Its edges stay as they are. Worked\nout in the background; one undo step.", func(): remesh_solid(ed.part), ed.part != null and str((ed.part.get_meta("curve_solid", {}) as Dictionary).get("kind", "")) == "edges"]
+	return ["m_cv_patch_finer", "Remesh", "", "The selected ECurve object's mesh laid out again by the topology rules (the editor manual's \"How\nECurves lays out its quads\"): each face between its edges quads in grids that follow them,\nfew poles, even and square; sharp folds followed by rows. Its edges stay as they are. Worked\nout in the background; one undo step.", func(): remesh_solid(ed.part), ed.part != null and str((ed.part.get_meta("curve_solid", {}) as Dictionary).get("kind", "")) == "edges"]
 
 
 ## Remesh for solid `p` (the picked face's or the picked solid's) - else the selected one.
@@ -1229,7 +1229,7 @@ func grid_quads(p: MeshInstance3D, label := "Remesh") -> bool:
 ## merge: put into the undo step on top now (the edit it follows) rather than one of its own.
 func remesh_solid(p, label := "Remesh", only_chains := [], merge := false) -> void:
 	if not (p is MeshInstance3D) or not is_instance_valid(p) or str(((p as Node).get_meta("curve_solid", {}) as Dictionary).get("kind", "")) != "edges":
-		ed._say("Remesh: select a solid made of edges.")
+		ed._say("Remesh: select an ECurve object made of edges.")
 		return
 	if has_meta("remesh_job"):
 		ed._say("Remesh: one is still being worked out.")

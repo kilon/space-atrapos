@@ -74,6 +74,7 @@ func _ready() -> void:
 		for i in mats.size():
 			mesh.set_surface_override_material(i, mats[i])
 		mesh.extra_cull_margin = 2.0
+		CosmosModels.wear(model, model_id)   # (its gear - a rifle, a holster - assets of their own)
 		_anim = model.find_child("AnimationPlayer", true, false)
 		if _anim:
 			_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL

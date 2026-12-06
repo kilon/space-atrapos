@@ -133,7 +133,7 @@ func edit_items() -> Array:
 	var any := func(): return not sel.is_empty()
 	var two := func(): return sel.size() >= 2
 	return [
-		["m_move", "Move edges", "G", "Moves the picked edges in 3D with the mouse (over the plane facing you; X / Y / Z: along an\naxis; a typed number: that far). Snapped to the grid (Ctrl: free). Their solids follow.", func(): begin_xf("move"), any.call(), any],
+		["m_move", "Move edges", "G", "Moves the picked edges in 3D with the mouse (over the plane facing you; X / Y / Z: along an\naxis; a typed number: that far). Snapped to the grid (Ctrl: free). Their ECurve objects follow.", func(): begin_xf("move"), any.call(), any],
 		["m_rotate", "Turn edges", "R", "Turns the picked edges about their middle (the line of sight; X / Y / Z: an axis) - by 15°\n(Ctrl: free), or type the degrees.", func(): begin_xf("turn"), any.call(), any],
 		["m_scale", "Scale edges", "S", "Scales the picked edges about their middle (X / Y / Z: along one axis), or type the factor.", func(): begin_xf("scale"), any.call(), any],
 		["delete", "Delete edges", "X / Delete", "Removes the selected edges.", delete_selected, any.call(), any],
@@ -142,13 +142,13 @@ func edit_items() -> Array:
 		["m_cv_radial", "Radial array", "", "Six copies of the selected edges round the model's Y axis (the originals among them).", func(): radial_array(6), any.call(), any],
 		["m_cv_offset", "Offset edge", "", "A copy of the edge moved out (or in) by a distance in its plane: the mouse sets it, or type it.", begin_offset, any.call(), any],
 		["m_cv_fillet", "Fillet corners", "", "Rounds the corners of the selected lines, rectangles and polygons: the mouse sets the radius,\nor type it (0: sharp again). Kept with the edge - change it any time.", begin_fillet_corners, any.call(), any],
-		["m_cv_merge", "Merge edges", "Ctrl+J", "The picked edges joined wherever their ends meet - a vertex they share, or ends within the\nmerge distance (the panel): the two running on straightest through each vertex made one\n(an edge meeting itself: closed). Baked solids' edges too - their meshes as they are.", merge_curves_selected, two.call() or picked_solid() != null, two],
+		["m_cv_merge", "Merge edges", "Ctrl+J", "The picked edges joined wherever their ends meet - a vertex they share, or ends within the\nmerge distance (the panel): the two running on straightest through each vertex made one\n(an edge meeting itself: closed). Baked ECurve objects' edges too - their meshes as they are.", merge_curves_selected, two.call() or picked_solid() != null, two],
 		["m_cv_join", "Join edges", "", "The two selected open edges made one, at their nearest ends.", join_selected, two.call(), two],
 		["m_cv_bridge", "Bridge edge", "", "A smooth edge between the nearest ends of the two selected edges, leaving each along\nits own direction (its two handles drag).", bridge_selected, two.call(), two],
 		["m_cv_reverse", "Reverse edge", "", "The selected edges run the other way (a loft or sweep follows their direction).", reverse_selected, any.call(), any],
 		["m_union", "Union edges", "", "The picked closed edges (on one plane) made one outline. Edges round a gap leave it as a hole.", func(): curve_boolean("union"), two.call(), two],
-		["m_difference", "Subtract edges", "", "The first picked closed edge minus the others (on its plane): what's inside it becomes holes.\nExtrude the results together: a solid with its holes, still following its edges.", func(): curve_boolean("subtract"), two.call(), two],
-		["m_cv_spline", "Simplify edge", "", "The picked closed edges with more vertices than they need (a dense outline) made lean: corners\nand straight sides kept, a vertex every ~40° along the bends. Solids made from them follow.", simplify_selected, any.call(), any],
+		["m_difference", "Subtract edges", "", "The first picked closed edge minus the others (on its plane): what's inside it becomes holes.\nExtrude the results together: an ECurve object with its holes, still following its edges.", func(): curve_boolean("subtract"), two.call(), two],
+		["m_cv_spline", "Simplify edge", "", "The picked closed edges with more vertices than they need (a dense outline) made lean: corners\nand straight sides kept, a vertex every ~40° along the bends. ECurve objects made from them follow.", simplify_selected, any.call(), any],
 		["m_intersect", "Intersect edges", "", "Only what the picked closed edges all share (on one plane).", func(): curve_boolean("intersect"), two.call(), two],
 		["m_cv_close", "Close / open", "", "Closes the selected lines and splines into loops, or opens them.", toggle_closed, any.call(), any],
 	]
@@ -158,8 +158,8 @@ func solid_items() -> Array:
 	var any := func(): return not sel.is_empty()
 	var two := func(): return sel.size() >= 2
 	return [
-		["m_cv_extrude", "Extrude", "E", "The selected edges pushed out along their plane's normal: closed ones become solids, open\nones walls. The mouse sets how far (snapped to the grid; Ctrl: free) - or type it.", begin_extrude, any.call(), any],
-		["m_cv_revolve", "Revolve", "", "The profile turned round an axis: a two-vertex line selected with it, else the model's Y axis.\nThe mouse sets the angle (or type it): 360° makes a closed solid.", begin_revolve, any.call(), any],
+		["m_cv_extrude", "Extrude", "E", "The selected edges pushed out along their plane's normal: closed ones become ECurve objects, open\nones walls. The mouse sets how far (snapped to the grid; Ctrl: free) - or type it.", begin_extrude, any.call(), any],
+		["m_cv_revolve", "Revolve", "", "The profile turned round an axis: a two-vertex line selected with it, else the model's Y axis.\nThe mouse sets the angle (or type it): 360° makes a closed ECurve object.", begin_revolve, any.call(), any],
 		["m_cv_loft", "Loft", "", "A skin through the selected edges, in the order you picked them (closed ones: capped) - made of edges:\nthey're its own after, move them and its faces follow; the knife cuts it.", func(): make_loft(), two.call(), two],
 		["m_cv_sweep", "Sweep", "", "The first selected edge (the profile) carried along the second (the path).", func(): make_part("sweep"), two.call(), two],
 		["m_cv_pipe", "Pipe", "", "A round tube along each selected edge: the mouse sets its radius (or type it).", begin_pipe, any.call(), any],
@@ -217,11 +217,11 @@ func menu_groups(at := Vector2(-1e6, -1e6)) -> Array:
 		return out
 	if picked_solid() != null:
 		out.append(xf.map(func(it): return [it[0], str(it[1]).replace("patch", "solid"), it[2], it[3], it[4], true]))
-		out.append([merge_dist_item(), ["m_cv_merge", "Merge edges", "Ctrl+J", "The solid's edges joined wherever their ends meet (a shared vertex, or within the merge\ndistance): the straightest pairs made one edge - its mesh as it is.", merge_curves_selected, true]])
+		out.append([merge_dist_item(), ["m_cv_merge", "Merge edges", "Ctrl+J", "The ECurve object's edges joined wherever their ends meet (a shared vertex, or within the merge\ndistance): the straightest pairs made one edge - its mesh as it is.", merge_curves_selected, true]])
 		out.append(sym_items() + [knife_item(), _remesh_of(picked_solid()), convert_item(picked_solid())])
 		return out
 	var p: MeshInstance3D = ed.part
-	var bake := [["bake", "Bake solid", "", "The selected solid's tools and edges worked out into new edges on its surfaces: one Baked\nsolid, shaped by them only. Tools not touching it stay live.", _bake_btn, p != null and can_bake(p)]]
+	var bake := [["bake", "Bake ECurve object", "", "The selected ECurve object's tools and edges worked out into new edges on its surfaces: one baked\nECurve object, shaped by them only. Tools not touching it stay live.", _bake_btn, p != null and can_bake(p)]]
 	bake.append(join_item())
 	bake.append(remesh_item())
 	bake.append(merge_dist_item())
@@ -253,13 +253,13 @@ func menu_groups(at := Vector2(-1e6, -1e6)) -> Array:
 ## move, duplicate, delete, booleans...): bake, auto join, remesh.
 func object_items() -> Array:
 	var p: MeshInstance3D = ed.part
-	return [["bake", "Bake solid", "", "The selected solid's tools and edges worked out into new edges on its surfaces: one Baked\nsolid, shaped by them only. Tools not touching it stay live.", _bake_btn, p != null and can_bake(p)],
+	return [["bake", "Bake ECurve object", "", "The selected ECurve object's tools and edges worked out into new edges on its surfaces: one baked\nECurve object, shaped by them only. Tools not touching it stay live.", _bake_btn, p != null and can_bake(p)],
 		join_item(), _remesh_of(p)]
 
 
 ## The menu's Auto join.
 func join_item() -> Array:
-	return ["m_cv_merge", "Auto join", "", "Solids that meet along an edge (an edge of each in the same place, the same shape, the surface\nstopping there on both sides) made one solid: one of the two edges kept, the meshes welded\nalong it - no gap, quads kept, each part its own material and bone weights still. Only solids\non the same bone join. The selected solids (two or more), else all. Done by itself after a\nconversion and a bake too.", func(): auto_join(), ed.model != null]
+	return ["m_cv_merge", "Auto join", "", "ECurve objects that meet along an edge (an edge of each in the same place, the same shape, the surface\nstopping there on both sides) made one ECurve object: one of the two edges kept, the meshes welded\nalong it - no gap, quads kept, each part its own material and bone weights still. Only ECurve objects\non the same bone join. The selected ECurve objects (two or more), else all. Done by itself after a\nconversion and a bake too.", func(): auto_join(), ed.model != null]
 
 
 ## Every tool the right-click menu's Curve modeling page can show, whatever's picked (one group).
@@ -384,7 +384,7 @@ func _refresh_panel() -> void:
 			var ids := spec_ids(spec)
 			cs = curves_of(ids)
 			_solid_label.text = "%s · %d edge%s · %s" % [
-				{"extrude": "Extrusion", "baked": "Baked", "edges": "Baked", "revolve": "Revolve", "pipe": "Pipe", "loft": "Loft", "sweep": "Sweep", "fill": "Fill"}.get(kind, "Solid"),
+				{"extrude": "Extrusion", "baked": "Baked", "edges": "Baked", "revolve": "Revolve", "pipe": "Pipe", "loft": "Loft", "sweep": "Sweep", "fill": "Fill"}.get(kind, "Object"),
 				ids.size(), "" if ids.size() == 1 else "s", "follows its edges" if not cs.is_empty() else "edges gone: kept as is"]
 			_solid_label.tooltip_text = "Made from its edges: it's made again whenever they (or its settings below) change."
 			_solid_label.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -421,7 +421,7 @@ func _refresh_panel() -> void:
 		if not pa_now.is_empty():
 			((pr as Node).get_child(1) as SpinBox).set_value_no_signal(patch_level())
 	if _info and picked_solid() != null:
-		_info.text = "The whole solid picked (G / R / S move, turn, scale it; click its face for a face)."
+		_info.text = "The whole ECurve object picked (G / R / S move, turn, scale it; click its face for a face)."
 	elif _info and not pa_now.is_empty():
 		_info.text = "A face picked: %d edges (G / R / S move, turn, scale it)." % (pa_now["ids"] as Array).size()
 	elif _info and not picked_points().is_empty():

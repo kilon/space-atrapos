@@ -512,7 +512,7 @@ func _split_apply(p: MeshInstance3D, pieces: Array, bones := [], made_meshes := 
 	var g := Node3D.new()
 	# (a character's Body: the game finds its body by that name - the biggest piece keeps it, the
 	# collection is its solids)
-	g.name = pname + " solids" if pname == "Body" else pname
+	g.name = pname + " ECurve objects" if pname == "Body" else pname
 	_mark_group(g)
 	g.transform = p.transform
 	parent.add_child(g)

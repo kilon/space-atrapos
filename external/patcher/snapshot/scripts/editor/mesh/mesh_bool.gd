@@ -161,7 +161,7 @@ static func problem(mesh: Mesh, who := "the part") -> String:
 			return "%s isn't made of triangles" % who
 	var open := Shapes.open_edges(mesh, 1e-5)
 	if open > 0:
-		return "%s isn't closed (%d open edge%s - a hole in its skin, or a flat sheet): a boolean needs a solid" % [who, open, "" if open == 1 else "s"]
+		return "%s isn't closed (%d open edge%s - a hole in its skin, or a flat sheet): a boolean needs a closed one" % [who, open, "" if open == 1 else "s"]
 	return ""
 
 

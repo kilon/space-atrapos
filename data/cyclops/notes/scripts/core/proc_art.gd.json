@@ -18,16 +18,16 @@
    "change": "Keys are file names in it without `.png`; `path_of` and `bake_jobs` depend on it."
   },
   "var progress": {
-   "hash": "bdeead7dd450",
-   "role": "Loading state for the title and loading screens: `progress` and `stage` (the bar and its label), `ready_done`, the preloaded `scenes` and whether they're done, and the queue of scenes still to load.",
-   "change": "`scenes` keeps the main scenes loaded for the whole game - dropping them made the first landing freeze 0.4 s. Read, don't write, from outside (fps_tour.gd fills `scenes` directly for its run)."
+   "hash": "58ac1bfd35db",
+   "role": "Loading state for the title and loading screens: `progress` and `stage` (the bar and its label), `ready_done`, the preloaded `scenes` and whether they're done, the queue of scenes still to load, and `scenes_total` - how many `load_scenes` was last given, for the title's work bar (TitleWork).",
+   "change": "`scenes` keeps the main scenes loaded for the whole game - dropping them made the first landing freeze 0.4 s. Read, don't write, from outside (fps_tour.gd fills `scenes` directly for its run). TitleWork reads `_scene_queue` and `scenes_total` for its count - keep both names."
   },
   "func load_scenes": {
-   "hash": "70659c537d15",
+   "hash": "373a4d120048",
    "role": "Loads the game's main scenes in the background after the title opens, and keeps them.",
-   "how": "One threaded request at a time, polled each frame; a failed one is loaded normally with a warning.",
-   "why": "One at a time because parallel loads of scenes sharing resources can race; keeping them means no freeze the first time a scene is opened.",
-   "change": "The title (main_menu.gd) passes the list; add a scene there. `scenes_done` gates `all_ready`."
+   "how": "Queues the paths not yet loaded and records their number in `scenes_total`; then one threaded request at a time, polled each frame; a failed one is loaded normally with a warning. Each finished one is popped off the queue.",
+   "why": "One at a time because parallel loads of scenes sharing resources can race; keeping them means no freeze the first time a scene is opened. The total and the shrinking queue give the title's work bar its \"n of m\".",
+   "change": "The title (main_menu.gd) passes the list; add a scene there. `scenes_done` gates `all_ready`; pop from the queue only after a scene is in, or the work bar counts it early."
   },
   "func all_ready": {
    "hash": "22a12241095f",

@@ -1,0 +1,23 @@
+{
+ "about": "The work still to do, shown on the title screen's right (TitleProgress): each item a bar - its steps done of all. Mark a step done when it's in the game.",
+ "items": [
+  {
+   "title": "The 2D game's systems in 3D",
+   "steps": [
+    {"text": "Mining", "done": true},
+    {"text": "The other signal kinds", "done": false},
+    {"text": "The main quest's characters", "done": false},
+    {"text": "Skills on foot", "done": false}
+   ]
+  },
+  {
+   "title": "Insides to walk",
+   "steps": [
+    {"text": "Your ship's rooms", "done": true},
+    {"text": "Every ship's rooms", "done": true},
+    {"text": "The stations' hangars", "done": true},
+    {"text": "The towns' buildings", "done": false}
+   ]
+  }
+ ]
+}

@@ -158,7 +158,7 @@ func _compact(b: Button) -> Button:
 
 ## The side panel's sections in order: the mesh's and Curve modeling's on one page (no tabs), each shown
 ## only when it's about what's selected (update_side_panel).
-const SIDE_ORDER := ["EDIT MESH", "OVERVIEW", "SOLID", "RECIPE", "EDGES", "SKETCH", "SOLIDS FROM EDGES", "SHAPE",
+const SIDE_ORDER := ["EDIT MESH", "OVERVIEW", "ECURVE OBJECT", "RECIPE", "EDGES", "SKETCH", "ECURVE OBJECTS FROM EDGES", "SHAPE",
 	"MATERIAL", "REFERENCE IMAGES"]
 
 
@@ -167,7 +167,7 @@ func _section_title(c: Node) -> String:
 	var l: Node = c
 	if c is VBoxContainer and c.get_child_count() > 0:
 		l = c.get_child(0)
-	if l is Label and str((l as Label).text) in SIDE_ORDER + ["ON THE MESH", "PART", "CURVES", "SOLIDS FROM CURVES"]:
+	if l is Label and str((l as Label).text) in SIDE_ORDER + ["ON THE MESH", "PART", "CURVES", "ECURVE OBJECTS FROM CURVES"]:
 		return str((l as Label).text)
 	return ""
 

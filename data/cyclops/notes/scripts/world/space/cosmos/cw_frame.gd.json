@@ -6,11 +6,11 @@
  },
  "blocks": {
   "func _process": {
-   "hash": "1027dc884ca3",
+   "hash": "544fcd8e24c4",
    "role": "The world's heartbeat: each frame it moves the origin, lights the scene for where you are, refines the ground and runs the world's slower ticks.",
-   "how": "Works out where you are (on foot, inside your ship, in a port's hall, under ground, inside a gas giant) and sets the sun's direction, strength, colour and shadows and the ambient light to suit - dimmed by the weather's cloud cover and storms, tinted and darkened by a gas giant's air (`gas.sun_k`, `sun_tint`, `ambient`); then the LOD, the per-frame checks, and timed ticks: life every 0.5 s, traffic every 1 s.",
-   "why": "Everything that changes with your place in the world is decided in one spot, so lighting never disagrees between systems; the timers keep heavy ticks out of most frames.",
-   "change": "Add new per-frame work at the end and pace it by a timer when it can wait. Lighting constants are in cw_base; a new kind of place with its own light blends in here like `in_gas`. Check `fps_test.py 3d` after any addition."
+   "how": "Works out where you are (on foot, inside your ship, in a port's hall, under ground, inside a gas giant) and sets the sun's direction, strength, colour and shadows and the ambient light to suit - dimmed by the weather's cloud cover and storms, tinted and darkened by a gas giant's air (`gas.sun_k`, `sun_tint`, `ambient`); then the LOD, the per-frame checks, and timed ticks: life every 0.5 s, traffic every 1 s. Between the steps `_tt` marks the time for the timed tour.",
+   "why": "Everything that changes with your place in the world is decided in one spot, so lighting never disagrees between systems; the timers keep heavy ticks out of most frames; the step marks show which of them costs.",
+   "change": "Add new per-frame work at the end, paced by a timer when it can wait, with a `_tt` mark after it. Lighting constants are in cw_base; a new kind of place with its own light blends in here like `in_gas`. Check `fps_test.py 3d` after any addition (on \"optimise\")."
   },
   "func _update_lod": {
    "hash": "3f520375ef1c",
@@ -125,11 +125,11 @@
    "change": "Change the 1.4 for bouncier or softer hits; damage is not applied here, unlike `_ship_push`."
   },
   "func camera_clear": {
-   "hash": "897bd1fbd69d",
+   "hash": "478fb1e62c81",
    "role": "Stops the third-person camera before it would pass into anything solid: hulls, stations, crates, hangar walls, tunnels, trees, boulders, bridges and the ground.",
-   "how": "Shortens the line from the pivot to the wanted position against each \"cam_solid\" node (its `cam_hit`, its hull grid, or its parts' boxes, cached in `cam_parts` meta), then samples the ground and rocks along it.",
-   "why": "The standing rule is that the camera never clips; without it you'd see through walls and hulls.",
-   "change": "Make new solids join the \"cam_solid\" group (optionally with `cam_reach` meta or a `cam_hit` method). Keep the sample count low - it runs every frame."
+   "how": "Near dug ground (on foot, not in a dungeon) marches out from the pivot in 0.5 m steps sampling the ground's density, and on finding rock halves the last step three times to place the wall; then shortens the line against each \"cam_solid\" node (its `cam_hit`, its hull grid, or its parts' boxes, cached in `cam_parts` meta), then samples the ground, bridges and rocks along it.",
+   "why": "The standing rule is that the camera never clips; without it you'd see through walls and hulls. A density sample is costly: coarse steps plus a short bisection find a cave wall to about 6 cm with far fewer samples than 0.25 m steps.",
+   "change": "Make new solids join the \"cam_solid\" group (optionally with `cam_reach` meta or a `cam_hit` method). Keep the sample count low - it runs every frame; the 0.5 m step assumes rock thicker than that."
   },
   "func _seg_box": {
    "hash": "52f5e2548043",
@@ -193,6 +193,18 @@
    "how": "Heat rises from 0 at `HEAT_FROM` star radii to 1 at the surface; it warns once past 0.15 and burns at `HEAT_DPS` times heat squared a second.",
    "why": "Gives the star a danger zone, and the HUD a heat gauge (`ship.heat`).",
    "change": "Tune `HEAT_FROM` and `HEAT_DPS` in cw_base; heat is zero whenever the ship isn't flying."
+  },
+  "var time_steps": {
+   "role": "Frame-step timing for `tests/fps_tour.gd --timed`: whether it's on, the microseconds summed per step of `_process` (`step_us`), and when the last step ended.",
+   "change": "Static so the tour can switch it on and read it through the script; off in play, it costs one check per step.",
+   "hash": "55c6a1b97139"
+  },
+  "func _tt": {
+   "role": "Marks the end of a step of `_process` for the timed tour: the time since the last mark added to that step's total.",
+   "how": "Returns at once unless `time_steps` is on; otherwise adds now minus `_tt_last` to `step_us[k]` and moves the mark.",
+   "why": "Finding which part of the frame is slow needs the frame cut into named pieces, without a profiler and without cost in play.",
+   "change": "Call it after each new step in `_process` with a name of its own; `_process` sets the first mark.",
+   "hash": "8b5b58dec29b"
   }
  }
 }

@@ -47,6 +47,38 @@ const FREE_PER_FRAME := 6
 var _text_left := 0             # the HUD's text sizes still to draw (_text: one a frame)
 var _text_c: Control
 var _post: Array = []           # (a worker's) what must be done on the main thread once it's in: Callables
+## (The title's work bar - TitleWork) the one at work, how many there were, what the one now is called.
+static var current: CosmosWarm = null
+var _total := 0
+var _now := ""
+const NAMES := {"_premerge": "people's meshes", "_sky": "the sky", "_terrain": "ground", "_caves": "caves", "_water": "seas",
+	"_atmosphere": "air", "_clouds": "clouds", "_weather": "weather", "_storms": "storms", "_gas": "gas giants", "_ring": "rings",
+	"_star": "stars", "_glow": "glows", "_gate": "gates", "_engine": "engines", "_fx": "effects", "_fx_smoke": "smoke",
+	"_fx_debris": "debris", "_rocks": "rocks", "_deposit": "deposits", "_minoan": "Minoan ships", "_flora": "plants",
+	"_creature": "creatures", "_veins": "ore veins", "_underwater": "under the sea", "_hulls": "hulls",
+	"_premerged": "people's meshes", "_walker": "you", "_pirate": "pirates", "_citizen": "townspeople", "_town": "towns",
+	"_roads": "roads", "_loot": "loot", "_builds": "buildings", "_maps": "maps", "_morpheas": "Morpheas", "_text": "text"}
+
+
+## {done, total, now} - total 0 when there's nothing left to draw (it's letting go, or done).
+func progress() -> Dictionary:
+	if _ending != null or _winding or _total == 0:
+		return {"done": 0, "total": 0, "now": ""}
+	var left := _queue.size() + (1 if _job >= 0 else 0)
+	return {"done": clampi(_total - left, 0, _total), "total": _total, "now": NAMES.get(_now, _now.trim_prefix("_"))}
+
+
+## The models and scenes loaded in the background: [in, of how many].
+static func loads_count() -> Vector2i:
+	var all := _preloads()
+	var later := _later()
+	var n := 0
+	for path in all:   # (in, or failed: the ones under way, and the later ones not asked for yet, still to come)
+		if path in later and not _later_asked:
+			continue
+		if _pre.has(path) or not ResourceLoader.exists(path) or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			n += 1
+	return Vector2i(n, all.size())
 
 
 ## `f` now - or, on a worker, on the main thread when it's done (what touches nodes or resources in the tree).
@@ -79,6 +111,7 @@ func _ready() -> void:
 		queue_free()
 		return
 	done = true
+	current = self
 	_ask(_first())
 	if not OS.has_feature("web"):
 		_ask(_later())   # (the desktop: all at once, as ever - it takes them in its stride)
@@ -144,11 +177,13 @@ func _ready() -> void:
 		# title froze for ~15 s and Start game seemed dead. There a few are drawn under the
 		# loading screen (draw_in) and the rest as they're first seen; the loads above still run.)
 		_queue.append(_text)
+		_total = 1
 		return
 	_queue.append(_premerge)   # (the people's merged meshes made on a worker meanwhile - _walker's merge was 0.8 s of the title)
 	_queue.append(_sky)
 	for f in [_terrain, _caves, _water, _atmosphere, _clouds, _weather, _storms, _gas, _ring, _star, _glow, _gate, _engine, _fx, _fx_smoke, _fx_debris, _rocks, _deposit, _minoan, _flora, _creature, _veins, _underwater, _hulls, _premerged, _walker, _pirate, _citizen, _town, _roads, _loot, _builds, _maps, _morpheas, _text]:
 		_queue.append(f)
+	_total = _queue.size()
 
 
 ## The title left before it's through (MainMenu): nothing more drawn; the one on a worker finished (never waited
@@ -241,6 +276,7 @@ func _process(_delta: float) -> void:
 		for n in _vp.find_children("*", "GeometryInstance3D", true, false):
 			before[n] = true
 		var f: Callable = _queue.pop_front()
+		_now = str(f.get_method())
 		if str(f.get_method()) in ON_WORKER and not OS.has_feature("web"):
 			_dest = Node3D.new()
 			_job_name = str(f.get_method())
@@ -747,6 +783,8 @@ func _premerged() -> void:
 
 
 func _exit_tree() -> void:
+	if current == self:
+		current = null
 	if _job >= 0:
 		WorkerThreadPool.wait_for_task_completion(_job)
 		_job = -1

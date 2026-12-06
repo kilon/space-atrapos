@@ -29,9 +29,9 @@ func test_bake_solid() -> void:
 	var in_view := false
 	for g in ct.menu_groups():
 		for it in g:
-			if str(it[1]) == "Bake solid" and bool(it[5]):
+			if str(it[1]) == "Bake ECurve object" and bool(it[5]):
 				in_view = true
-	check(in_view, "the view's right-click menu: Bake solid")
+	check(in_view, "the view's right-click menu: Bake ECurve object")
 	var lm: PopupMenu = ct.parts_menu(block)
 	var in_list := false
 	for i in lm.item_count:

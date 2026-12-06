@@ -4,6 +4,9 @@ description: "publish change" - turn the pending changes into a patch inside the
 ---
 
 Follow CLAUDE.md's "Commands" and "Patches" sections:
+0. Optimise first (CLAUDE.md "Commands": every publish command runs it): `python3 tools/fps_test.py` on a quiet machine
+   (nothing else on the GPU - check nvidia-smi; if busy, say so and ask), every scenario against the bar ("Frame rate"),
+   the slow ones profiled and fixed (each fix logged in pending.md, so it's in this patch).
 1. `python3 tools/patch.py status`; read external/patcher/pending.md.
 2. Write data/patches/<next id>_<name>.json (summary + infographic steps); screenshot the steps in the Patcher, fix overlaps.
 3. `python3 tools/patch.py notes-template <scratch>/notes.json`, fill the review notes, `python3 tools/patch.py review ...`.

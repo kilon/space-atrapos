@@ -15,7 +15,7 @@ func new_model(quiet := false) -> void:
 	root.name = "Model"
 	_set_model(root, "")
 	if not quiet:
-		_say("A new, empty model: add solids from the panel on the right.")
+		_say("A new, empty model: add ECurve objects from the panel on the right.")
 
 
 ## Opens the model at `res_path` (the mod's copy, in a mod) - read on a worker thread.
@@ -111,9 +111,9 @@ func _set_model(root: Node3D, res_path: String) -> void:
 	mat_tools.model_changed()
 	_fill_parts()
 	frame_all()
-	if not has_meta("open_now"):
-		# (an ECurve object: any solid that isn't one yet made one, in the background - then it's stored so)
-		curve_tools.convert_parts(parts(), {"kind": "open", "path": res_path} if res_path != "" else {})
+	# (opened as it is: a part that isn't an ECurve object stays a mesh - a mesh object - until Convert to ECurve
+	# objects (the toolbar) makes it one; nothing converted or stored by itself)
+	mark_mesh_objects(parts())
 	var ps := parts()
 	if not ps.is_empty():
 		select_part(ps[0])
@@ -123,7 +123,7 @@ func _set_model(root: Node3D, res_path: String) -> void:
 		for p in ps:
 			for i in p.mesh.get_surface_count():
 				nv += LodKit.verts(p.mesh, i)
-		_say("%s: %d solids, %d vertices." % [res_path, ps.size(), nv])
+		_say("%s: %d ECurve objects, %d vertices." % [res_path, ps.size(), nv])
 	if host != null and host.has_method("model_opened"):
 		host.model_opened(res_path)   # (Morpheas: its recipe read - a generator's base rebuilt, the steps run)
 
@@ -156,7 +156,7 @@ func _fill_parts() -> void:
 			gi.set_text(0, str(g.name))
 			gi.set_metadata(0, g)
 			gi.set_editable(0, true)
-			gi.set_tooltip_text(0, "A solid: a group of solids. Click: select them all. Right-click: more; double-click: rename.")
+			gi.set_tooltip_text(0, "A collection: a group of ECurve objects. Click: select them all. Right-click: more; double-click: rename.")
 			gi.add_button(0, eye if g.visible else eye_off, 0, false, "Hide / show")
 			rows[g] = gi
 	for p: MeshInstance3D in parts():
@@ -170,7 +170,7 @@ func _fill_parts() -> void:
 		it.set_text(0, "  ".repeat(depth) + str(p.name) + ("  (%s)" % ", ".join(MeshMods.stack_of(p).map(func(m): return str(m.get("name", "")))) if not MeshMods.stack_of(p).is_empty() else "") + ("  (bound)" if p.has_meta("bound_part") else ""))
 		it.set_metadata(0, p)
 		it.set_editable(0, true)
-		it.set_tooltip_text(0, "%s - %s. Click: select (Ctrl+click: more, two for a boolean); double-click: rename;\nright-click: more." % [p.name, "a solid made from curves" if p.has_meta("curve_solid") else "a mesh"])
+		it.set_tooltip_text(0, "%s - %s. Click: select (Ctrl+click: more, two for a boolean); double-click: rename;\nright-click: more." % [p.name, "an ECurve object made from curves" if p.has_meta("curve_solid") else "a mesh"])
 		it.add_button(0, eye if p.visible else eye_off, 0, false, "Hide / show")
 		if p == part or p in sel_parts:
 			it.select(0)
@@ -307,6 +307,15 @@ static func is_mesh_object(p: Object) -> bool:
 	return p != null and is_instance_valid(p) and p is MeshInstance3D and (p as Node).has_meta(MESH_OBJECT) and not (p as Node).has_meta("curve_solid")
 
 
+## The parts of `ps` that aren't ECurve objects marked mesh objects (a generator's parts, a character's ink shells
+## left as they are): edited as meshes, made ECurve objects only when asked (convert_to_ecurves).
+func mark_mesh_objects(ps: Array) -> void:
+	for p in ps:
+		if p is MeshInstance3D and is_instance_valid(p) and not (p as Node).has_meta("curve_solid") and not (p as Node).has_meta("morpheas_part") \
+				and (p as MeshInstance3D).mesh != null and not curve_tools._all_ink(p):
+			(p as Node).set_meta(MESH_OBJECT, true)
+
+
 ## A mesh primitive (MESH_PRIMS' kind) added as a mesh object - at `at` (the model's space; INF: its middle).
 func add_primitive(kind: String, at := Vector3.INF) -> MeshInstance3D:
 	if mode == "edit":
@@ -395,7 +404,7 @@ func delete_part() -> void:
 			_make_ghosts(p)
 		_fill_parts()
 		select_part(p)
-	_do("Delete solid", remove, add, [p])
+	_do("Delete ECurve object", remove, add, [p])
 
 
 func _unique(base: String) -> String:
@@ -504,7 +513,7 @@ func apply_mirror() -> void:
 		if str(st[i].get("type", "")) == "mirror":
 			mods.apply(part, i)
 			return
-	_say("The solid has no mirror modifier.")
+	_say("The ECurve object has no mirror modifier.")
 
 
 # --- the T-pose and the weapons ----------------------------------------------------
@@ -541,7 +550,7 @@ func toggle_tpose() -> void:
 	var turned := _tpose_ecurves(any_on)
 	if jobs.is_empty():
 		if not turned:
-			_say("No character here to T-pose (a solid skinned to a skeleton, or ECurve objects moving with bones).")
+			_say("No character here to T-pose (an ECurve object skinned to a skeleton, or ECurve objects moving with bones).")
 		return
 	_say("Laying it out..." if not any_on else "Back in its own pose...")
 	_tpose_out = []
@@ -917,23 +926,23 @@ func _build_bind(box: Control) -> void:
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation", 2)
 	row.add_theme_constant_override("v_separation", 2)
-	row.add_child(_btn("Auto-bind to the skeleton", "m_bind_auto", "", "Skins the selected solid to the character's skeleton: each vertex weighted to its nearest\nbones (up to four), so it moves with the animations. Solids added to a character are bound\nlike this by themselves; again after moving one: it's bound where it is now.", func(): bind_part()))
+	row.add_child(_btn("Auto-bind to the skeleton", "m_bind_auto", "", "Skins the selected ECurve object to the character's skeleton: each vertex weighted to its nearest\nbones (up to four), so it moves with the animations. ECurve objects added to a character are bound\nlike this by themselves; again after moving one: it's bound where it is now.", func(): bind_part()))
 	_bone_pick = OptionButton.new()
 	_bone_pick.focus_mode = Control.FOCUS_NONE
 	_bone_pick.add_theme_font_size_override("font_size", 14)
 	_bone_pick.custom_minimum_size.x = 110
-	_bone_pick.tooltip_text = EditorIcons.tip("Bone to bind to", "", "The bone Bind to bone puts the whole solid on, and Solids from bones starts from (Nearest:\nthe bone nearest the selected solid).")
+	_bone_pick.tooltip_text = EditorIcons.tip("Bone to bind to", "", "The bone Bind to bone puts the whole ECurve object on, and ECurve objects from bones starts from (Nearest:\nthe bone nearest the selected ECurve object).")
 	row.add_child(_bone_pick)
-	row.add_child(_btn("Bind to bone", "m_bind_bone", "", "Skins the whole selected solid to the bone picked beside it - it moves rigidly with that\nbone (a helmet on the head, a sword in the hand).", func(): bind_part(null, _picked_bind())))
-	row.add_child(_btn("Unbind", "unlock", "", "Lets the selected solid go of the skeleton: it stays where it's drawn now, unanimated\n(a boolean needs it unbound).", func(): unbind_part()))
+	row.add_child(_btn("Bind to bone", "m_bind_bone", "", "Skins the whole selected ECurve object to the bone picked beside it - it moves rigidly with that\nbone (a helmet on the head, a sword in the hand).", func(): bind_part(null, _picked_bind())))
+	row.add_child(_btn("Unbind", "unlock", "", "Lets the selected ECurve object go of the skeleton: it stays where it's drawn now, unanimated\n(a boolean needs it unbound).", func(): unbind_part()))
 	_bone_scope = OptionButton.new()
 	_bone_scope.focus_mode = Control.FOCUS_NONE
 	_bone_scope.add_theme_font_size_override("font_size", 14)
 	for s in BONE_SCOPE_LABELS:
 		_bone_scope.add_item(s)
-	_bone_scope.tooltip_text = EditorIcons.tip("Bones to make solids for", "", "Which bones Solids from bones makes a solid for: the bone picked beside Bind to bone (Nearest:\nthe one nearest the selected solid), that bone and every bone below it, or all the bones.")
+	_bone_scope.tooltip_text = EditorIcons.tip("Bones to make ECurve objects for", "", "Which bones ECurve objects from bones makes an ECurve object for: the bone picked beside Bind to bone (Nearest:\nthe one nearest the selected ECurve object), that bone and every bone below it, or all the bones.")
 	row.add_child(_bone_scope)
-	row.add_child(_btn("Solids from bones", "m_bone_parts", "", "Makes a body solid for each bone chosen beside it: a rounded loft from the bone to its child,\nas thick as the body's vertices weighted to that bone (else a share of its length), named after\nthe bone and skinned all to it - it moves with the animations. One undo step.", func(): parts_from_bones()))
+	row.add_child(_btn("ECurve objects from bones", "m_bone_parts", "", "Makes a body ECurve object for each bone chosen beside it: a rounded loft from the bone to its child,\nas thick as the body's vertices weighted to that bone (else a share of its length), named after\nthe bone and skinned all to it - it moves with the animations. One undo step.", func(): parts_from_bones()))
 	box.add_child(row)
 
 
@@ -1052,7 +1061,7 @@ func bind_part(p: MeshInstance3D = null, bind := -1) -> bool:
 		_leave_edit(true)
 	var rig := _rig()
 	if p == null or p.mesh == null or rig.is_empty() or rig["body"] == p:
-		_say("Bind: select a solid beside a character's skinned body.")
+		_say("Bind: select an ECurve object beside a character's skinned body.")
 		return false
 	if bind == -2:
 		bind = MeshBind.nearest_bind(rig, p.global_transform * p.get_aabb().get_center())
@@ -1089,7 +1098,7 @@ func unbind_part(p: MeshInstance3D = null) -> bool:
 		_leave_edit(true)
 	var rig := _rig()
 	if p == null or not p.has_meta("bound_part") or rig.is_empty():
-		_say("Unbind: select a bound solid.")
+		_say("Unbind: select a bound ECurve object.")
 		return false
 	var was := _bind_state(p)
 	var now := _unbound_state(p, rig)
@@ -1145,7 +1154,7 @@ func parts_from_bones(scope := "", bind := -3) -> Array:
 		_leave_edit(true)
 	var rig := _rig()
 	if rig.is_empty() or model == null:
-		_say("Solids from bones: open a character with a skeleton.")
+		_say("ECurve objects from bones: open a character with a skeleton.")
 		return []
 	if bind == -3:
 		bind = _picked_bind()
@@ -1153,13 +1162,13 @@ func parts_from_bones(scope := "", bind := -3) -> Array:
 		if part != null and part != rig["body"] and part.mesh != null:
 			bind = MeshBind.nearest_bind(rig, part.global_transform * part.get_aabb().get_center())
 		else:
-			_say("Solids from bones: pick a bone in the panel (or select a solid beside it).")
+			_say("ECurve objects from bones: pick a bone in the panel (or select an ECurve object beside it).")
 			return []
 	var mat := MeshIO.default_material()
-	mat.resource_name = "Bone solids"
+	mat.resource_name = "Bone ECurve objects"
 	var made := BoneParts.make(rig, scope, bind, mat)
 	if made.is_empty():
-		_say("Solids from bones: no bone to make a solid for.")
+		_say("ECurve objects from bones: no bone to make an ECurve object for.")
 		return []
 	var skel: Skeleton3D = rig["skel"]
 	var body: MeshInstance3D = rig["body"]
@@ -1208,8 +1217,8 @@ func parts_from_bones(scope := "", bind := -3) -> Array:
 		_show_part()
 		_update_ui()
 		view.request()
-	_do("Solids from bones", add, remove, nodes)
-	_say("%d solid%s made from %s - each skinned to its bone, it moves with the animations." % [nodes.size(), "" if nodes.size() == 1 else "s",
+	_do("ECurve objects from bones", add, remove, nodes)
+	_say("%d ECurve object%s made from %s - each skinned to its bone, it moves with the animations." % [nodes.size(), "" if nodes.size() == 1 else "s",
 		str(made[0]["bone"]) if scope == "bone" else ("the bones below " + str(made[0]["bone"]) if scope == "children" else "every bone")])
 	return nodes
 

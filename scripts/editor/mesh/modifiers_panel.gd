@@ -49,7 +49,7 @@ func _ready() -> void:
 	_add.flat = false
 	_add.focus_mode = FOCUS_NONE
 	_add.add_theme_font_size_override("font_size", 14)
-	_add.tooltip_text = EditorIcons.tip("Add Modifier", "", "A modifier at the end of the selected solid's stack: worked out on top of it, live -\nits own mesh stays as it is.")
+	_add.tooltip_text = EditorIcons.tip("Add Modifier", "", "A modifier at the end of the selected ECurve object's stack: worked out on top of it, live -\nits own mesh stays as it is.")
 	var pm := _add.get_popup()
 	pm.add_theme_font_size_override("font_size", 14)
 	for k in MeshMods.TYPES.size():
@@ -60,7 +60,7 @@ func _ready() -> void:
 		if ed.part:
 			mods.add(ed.part, MeshMods.TYPES[id][0]))
 	head.add_child(_add)
-	_empty = UI.label("Select a solid to see its modifiers.", 14, UI.TEXT_DIM)
+	_empty = UI.label("Select an ECurve object to see its modifiers.", 14, UI.TEXT_DIM)
 	_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_empty)
 	_cards = VBoxContainer.new()
@@ -108,10 +108,10 @@ func _build() -> void:
 		c.queue_free()
 	var p: MeshInstance3D = ed.part if is_instance_valid(ed.part) else null
 	_add.disabled = p == null
-	_title.text = str(p.name) if p else "(no solid)"
+	_title.text = str(p.name) if p else "(no ECurve object)"
 	var st: Array = MeshMods.stack_of(p) if p else []
 	_empty.visible = p == null or st.is_empty()
-	_empty.text = "Select a solid to see its modifiers." if p == null else "No modifiers: Add Modifier puts one on %s." % p.name
+	_empty.text = "Select an ECurve object to see its modifiers." if p == null else "No modifiers: Add Modifier puts one on %s." % p.name
 	for i in st.size():
 		_cards.add_child(_card(p, i, st[i]))
 
@@ -165,11 +165,11 @@ func _card(p: MeshInstance3D, i: int, m: Dictionary) -> Control:
 	head.add_child(_icon("Down", "down", "Move down", "Worked out later.", func(): mods.move(p, i, 1)))
 	var more := MenuButton.new()
 	more.name = "More"
-	EditorIcons.small(more, "menu", EditorIcons.tip("More", "", "Apply (made part of the solid's own mesh), Duplicate, Delete."))
+	EditorIcons.small(more, "menu", EditorIcons.tip("More", "", "Apply (made part of the ECurve object's own mesh), Duplicate, Delete."))
 	var pm := more.get_popup()
 	pm.add_theme_font_size_override("font_size", 14)
 	pm.add_icon_item(EditorIcons.get_icon("apply"), "Apply", 0)
-	pm.set_item_tooltip(0, "Made part of the solid's own mesh, and taken off the stack (Ctrl+Z undoes it).")
+	pm.set_item_tooltip(0, "Made part of the ECurve object's own mesh, and taken off the stack (Ctrl+Z undoes it).")
 	pm.add_icon_item(EditorIcons.get_icon("duplicate"), "Duplicate", 1)
 	pm.add_icon_item(EditorIcons.get_icon("delete"), "Delete", 2)
 	pm.id_pressed.connect(_more.bind(p, i))
@@ -207,8 +207,8 @@ func _boolean_body(col: VBoxContainer, p: MeshInstance3D, i: int, m: Dictionary)
 		b.icon = EditorIcons.get_icon({"intersection": "m_intersect", "union": "m_union", "difference": "m_difference"}[op])
 		b.add_theme_font_size_override("font_size", 14)
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
-		b.tooltip_text = EditorIcons.tip(MeshMods.OP_LABEL[op], "", {"intersection": "Only what this solid and the operand share.",
-			"union": "This solid and the operand made one.", "difference": "The operand taken away from this solid."}[op])
+		b.tooltip_text = EditorIcons.tip(MeshMods.OP_LABEL[op], "", {"intersection": "Only what this ECurve object and the operand share.",
+			"union": "This ECurve object and the operand made one.", "difference": "The operand taken away from this ECurve object."}[op])
 		b.set_meta("op", op)
 		b.pressed.connect(func(): mods.set_field(p, i, "op", op))
 		ops.add_child(b)
@@ -225,7 +225,7 @@ func _boolean_body(col: VBoxContainer, p: MeshInstance3D, i: int, m: Dictionary)
 	ob.custom_minimum_size.x = 80
 	ob.add_theme_font_size_override("font_size", 14)
 	ob.get_popup().add_theme_font_size_override("font_size", 14)
-	ob.tooltip_text = EditorIcons.tip("Operand", "", "The solid it works with (hidden when picked: it's part of this one now - its eye shows it).")
+	ob.tooltip_text = EditorIcons.tip("Operand", "", "The ECurve object it works with (hidden when picked: it's part of this one now - its eye shows it).")
 	ob.add_item("(none)")
 	ob.set_item_metadata(0, "")
 	for q: MeshInstance3D in ed.parts():
@@ -234,7 +234,7 @@ func _boolean_body(col: VBoxContainer, p: MeshInstance3D, i: int, m: Dictionary)
 			ob.set_item_metadata(ob.item_count - 1, str(q.name))
 	ob.item_selected.connect(func(k): mods.set_field(p, i, "object", str(ob.get_item_metadata(k))))
 	row.add_child(ob)
-	var pick := _icon("Eyedropper", "picker", "Eyedropper", "Click it, then the solid in the view (or the solids list) to use as the operand.", func(): mods.pick_operand(p, i))
+	var pick := _icon("Eyedropper", "picker", "Eyedropper", "Click it, then the ECurve object in the view (or the ECurve objects list) to use as the operand.", func(): mods.pick_operand(p, i))
 	pick.toggle_mode = true
 	pick.set_pressed_no_signal(mods.picking.get("part") == p and int(mods.picking.get("index", -1)) == i)
 	row.add_child(pick)
@@ -266,7 +266,7 @@ func _mirror_body(col: VBoxContainer, p: MeshInstance3D, i: int, m: Dictionary) 
 		b.add_theme_font_size_override("font_size", 14)
 		b.add_theme_color_override("font_pressed_color", EditorIcons.AX[a])
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
-		b.tooltip_text = EditorIcons.tip("Mirror across " + "XYZ"[a], "", "Mirrored across the solid's own %s axis." % "XYZ"[a])
+		b.tooltip_text = EditorIcons.tip("Mirror across " + "XYZ"[a], "", "Mirrored across the ECurve object's own %s axis." % "XYZ"[a])
 		b.toggled.connect(func(v):
 			var ax: Array = (MeshMods.stack_of(p)[i].get("axes", [false, false, false]) as Array).duplicate()
 			ax[a] = v

@@ -110,12 +110,7 @@ func _ready() -> void:
 
 ## Every character with a model (art/<id>_3d/).
 static func characters() -> Array:
-	var out: Array = []
-	for dir in DirAccess.get_directories_at("res://art"):
-		if dir.ends_with("_3d") and Stage3D.has_model(dir.trim_suffix("_3d")):
-			out.append(dir.trim_suffix("_3d"))
-	out.sort()
-	return out
+	return Stage3D.characters()   # (their gear - a rifle, a holster - isn't one)
 
 
 # --- The screen ------------------------------------------------------------------

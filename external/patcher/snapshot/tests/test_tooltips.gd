@@ -577,3 +577,18 @@ func test_one_tooltip_about_the_thing_under_the_mouse() -> void:
 	T._hide()
 	layer.queue_free()
 	await _frames(2)
+
+
+## Talos opened over a game sits on SaveGame.TALOS_LAYER (400) and up: the one tooltip is lifted over it then
+## (it was drawn under the editor - never seen), and drops back when Talos closes.
+func test_tooltip_over_talos_in_game() -> void:
+	var T := PinTips.one()
+	var fake := CanvasLayer.new()
+	fake.name = "TalosOverlay"
+	fake.layer = SaveGame.TALOS_LAYER
+	tree.root.add_child(fake)
+	await _frames(2)
+	check(T.layer > SaveGame.TALOS_LAYER, "the tooltip over Talos in a game (its layer %d)" % T.layer)
+	fake.free()
+	await _frames(2)
+	check_eq(T.layer, 125, "back under the CRT filter and the fades with Talos closed")

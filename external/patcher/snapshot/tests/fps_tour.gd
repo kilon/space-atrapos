@@ -6,7 +6,7 @@ extends SceneTree
 ## station); landing; every landable planet's surface (idle, a long walk that
 ## streams the world in, a fight, inside a building, the Field Computer, the
 ## transfer screen at the ship). A scenario passes when its average is at
-## least TARGET FPS (120: "fast enough", the user's bar since 2026-11-30 - no 600 target),
+## least TARGET FPS (120: the user's bar, 2026-12-06),
 ## 95% of its frames take at most 1000/SMOOTH ms (60 fps: smooth), and none of its frames
 ## takes over FREEZE_MS (a stutter). tools/fps_test.py also compares each with
 ## tests/fps_baseline.json (slower by a quarter: a warning, not a failure).
@@ -17,7 +17,7 @@ extends SceneTree
 ## Not headless: rendering is what's measured. Not part of tools/test.py (the
 ## tests run headless, 12 Godots at once - no frame rate to speak of).
 
-var TARGET := 120.0          # --target=N to judge against another average frame rate (the game's bar: 120)
+var TARGET := 120.0          # --target=N to judge against another average frame rate (the game's bar: 120, 2026-12-06)
 const SMOOTH := 60.0          # 95% of frames at least this fast (16.7 ms)
 const SECONDS := 4.0          # measured per scenario
 const WARMUP := 0.75          # s run first, not measured (art baked on first use)
@@ -28,6 +28,7 @@ var results: Array = []
 var _filter := ""
 var _shots := false           # --shots: a screenshot of each scenario (user://fps_shots/)
 var _attrib := false          # --attrib: for a slow scenario, what its frame time goes on
+var _timed := false           # --timed: each script's _process / _physics_process timed on the main thread
 var _scene: Node
 var _drive := Callable()      # called every frame while measuring (keeps a scenario going)
 var galaxy: Node              # (the autoloads: not known by name in a -s script)
@@ -44,6 +45,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var args: Array = Array(OS.get_cmdline_user_args())
 	_attrib = args.has("--attrib")
+	_timed = args.has("--timed")
 	_shots = args.has("--shots")
 	for a in args:
 		if a.begins_with("--target="):
@@ -134,6 +136,112 @@ func _measure(name: String, seconds := SECONDS) -> void:
 	_record(name, frames, cost)
 	if _attrib:   # (asked for: every scenario measured attributed)
 		await _attribute()
+	if _timed:
+		await _time_scripts()
+	if OS.get_environment("ATRAPOS_DRAW_LOG") != "":
+		_draw_log()
+
+
+## (--timed) Each script's own processing timed on the main thread: every scripted node's _process
+## switched off and called from here instead, each call timed, over 120 frames - its
+## ms a frame, summed by script (exact, not a frame-time difference). Then switched back on.
+func _time_scripts(frames := 120) -> void:
+	var procs: Array = []
+	for n in root.find_children("*", "", true, false):
+		var sc: Script = n.get_script()
+		if sc == null or sc.resource_path.get_file().begins_with("fps_tour"):
+			continue
+		if n.is_processing() and n.has_method("_process"):
+			procs.append([n, sc.resource_path.get_file()])
+			n.set_process(false)
+	var cost := {}
+	var calls := {}
+	var CW: GDScript = load("res://scripts/world/space/cosmos.gd")
+	CW.set("time_steps", true)
+	CW.set("step_us", {})
+	var t0 := Time.get_ticks_usec()
+	for f in frames:
+		await process_frame
+		if _drive.is_valid():
+			_drive.call()
+		var dt := root.get_process_delta_time()
+		for e in procs:
+			if not is_instance_valid(e[0]):
+				continue
+			var n: Node = e[0]
+			if not n.is_inside_tree():
+				continue
+			var a := Time.get_ticks_usec()
+			n._process(dt)
+			cost[e[1]] = cost.get(e[1], 0) + Time.get_ticks_usec() - a
+			calls[e[1]] = calls.get(e[1], 0) + 1
+	var wall := (Time.get_ticks_usec() - t0) / 1000.0 / frames
+	for e in procs:
+		if is_instance_valid(e[0]):
+			e[0].set_process(true)
+	var keys := cost.keys()
+	keys.sort_custom(func(a, b): return cost[a] > cost[b])
+	var total := 0.0
+	for k in keys:
+		total += cost[k]
+	print("       scripts timed on the main thread: %.2f ms a frame of %.2f (%d nodes):" % [total / 1000.0 / frames, wall, procs.size()])
+	for k in keys.slice(0, 14):
+		print("         %-32s %6.3f ms  (x%d)" % [k, cost[k] / 1000.0 / frames, calls[k] / frames])
+	CW.set("time_steps", false)
+	var steps: Dictionary = CW.get("step_us")
+	var sk := steps.keys()
+	sk.sort_custom(func(a, b): return steps[a] > steps[b])
+	print("       cosmos.gd's frame, by step:")
+	for k in sk:
+		if steps[k] / 1000.0 / frames >= 0.01:
+			print("           %-40s %6.3f ms" % [k, steps[k] / 1000.0 / frames])
+
+
+## (ATRAPOS_DRAW_LOG=1) What's drawn: the visible meshes' triangles summed by owner - the nearest scripted
+## ancestor's script (else the node's parent's name) - the top 14, and how far the farthest of each is.
+func _draw_log() -> void:
+	var cam := root.get_viewport().get_camera_3d()
+	var by := {}
+	for n in root.find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		if not g.is_visible_in_tree():
+			continue
+		var tris := 0
+		var count := 1
+		var mesh: Mesh = null
+		if g is MeshInstance3D:
+			mesh = (g as MeshInstance3D).mesh
+		elif g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh:
+			var mm := (g as MultiMeshInstance3D).multimesh
+			mesh = mm.mesh
+			count = mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
+		if mesh == null:
+			continue
+		if mesh is ArrayMesh:
+			for s in mesh.get_surface_count():
+				var ix: int = (mesh as ArrayMesh).surface_get_array_index_len(s)
+				tris += (ix if ix > 0 else (mesh as ArrayMesh).surface_get_array_len(s)) / 3
+		else:
+			tris = mesh.get_faces().size() / 3   # (a primitive)
+		var o: Node = g
+		while o != null and o.get_script() == null:
+			o = o.get_parent()
+		var key := (o.get_script() as Script).resource_path.get_file() if o != null else str(g.get_parent().name)
+		if o != null and o != g and key == "cosmos_planet.gd":   # (a planet's: by what of it - its child holding it, digits dropped)
+			var c: Node = g
+			while c.get_parent() != o:
+				c = c.get_parent()
+			var cn := str(c.name)
+			var gs: String = c.get_script().resource_path.get_file() if c.get_script() else c.get_class()
+			key = "planet/" + gs + ":" + cn.rstrip("0123456789_@").left(24)
+		var far: float = cam.global_position.distance_to(g.global_position) if cam else 0.0
+		var e: Array = by.get(key, [0, 0, 0.0])
+		by[key] = [e[0] + tris * count, e[1] + 1, maxf(e[2], far)]
+	var rows := by.keys()
+	rows.sort_custom(func(a, b): return by[a][0] > by[b][0])
+	print("       drawn (visible triangles by owner):")
+	for k in rows.slice(0, 14):
+		print("         %-32s %7.2fM tris  %4d nodes  farthest %6.0f m" % [k, by[k][0] / 1e6, by[k][1], by[k][2]])
 
 
 ## The average frame (ms) over `n` frames.

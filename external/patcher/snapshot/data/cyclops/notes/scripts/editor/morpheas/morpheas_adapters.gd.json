@@ -182,10 +182,10 @@
    "change": "A linear search; fine for a few calls a build."
   },
   "func _characters": {
-   "hash": "a7863f2912dd",
-   "role": "The Blender characters there are: art/<id>_3d with a model.",
-   "how": "Lists folders ending in _3d that Stage3D says have a model.",
-   "why": "The character adapter's options follow the art on disk.",
+   "hash": "1c3b3c21da39",
+   "role": "The Blender characters there are: art/<id>_3d with a model, their gear left out.",
+   "how": "Stage3D.characters().",
+   "why": "The character adapter's options follow the art on disk; the gear (rifle, holster) are models of their own, not characters.",
    "change": "Read when `all` is built; a new character shows once Morpheas reloads its adapters (`reload_adapters`)."
   },
   "func _character": {

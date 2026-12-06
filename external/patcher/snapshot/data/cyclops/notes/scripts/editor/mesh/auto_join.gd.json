@@ -2,7 +2,7 @@
  "file": {
   "role": "The maths behind ECurves' Auto join: finds ECurve objects that meet along an edge and welds them into one, with no gap and quads kept. Called on a worker by CurveTools (curve/ct_mesh_ops.gd `auto_join`, after conversions and bakes too); also gives each joined triangle back its original material (`tri_materials`, `split_by`).",
   "principles": "- Pure functions on arrays, no nodes: safe on a worker thread.\n- Two edges pair if they are open seams (the surface stops there on both), of similar length and shape, and within a tolerance; each edge pairs once, nearest first.\n- Welding gives each side the other's seam points by loop cuts through its quads (quads stay quads, per the topology rules), then merges them.\n- Materials survive as anchors (a point inside each material's stretch), found again after any edit.",
-  "change": "- Matching thresholds are in `find_pairs` (3% of length, 12% length difference) and `_match` (40% of spacing); `N_CMP` is how finely edges are compared.\n- Keep the solid recipe's format (`v`, `t`, `fv` [vertex, chain, place], `chains`, `c0`) in step with edge_net.gd and curve_tools.\n- Test with tests/test_curve_ecurve.gd (`test_auto_join_after_converting`) and the other tests/test_curve_*.gd."
+  "change": "- Matching thresholds are in `find_pairs` (3% of length, 12% length difference) and `_match` (40% of spacing); `N_CMP` is how finely edges are compared.\n- Keep the ECurve object recipe's format (`v`, `t`, `fv` [vertex, chain, place], `chains`, `c0`) in step with edge_net.gd and curve_tools.\n- Test with tests/test_curve_ecurve.gd (`test_auto_join_after_converting`) and the other tests/test_curve_*.gd."
  },
  "blocks": {
   "const CT": {
@@ -35,29 +35,29 @@
    "hash": "17646c0f5b57",
    "role": "The open border of a triangle mesh: sides used by only one triangle.",
    "how": "Counts each side (as a sorted vertex pair) over all triangles and keeps those counted once.",
-   "why": "Only edges along an open border can be seams; a closed solid has nothing to join along.",
+   "why": "Only edges along an open border can be seams; a closed ECurve object has nothing to join along.",
    "change": "Also used by tests/test_curve_ecurve.gd. Keys are `Vector2i(lo, hi)`."
   },
   "func chain_open": {
    "hash": "3b984e9d1558",
-   "role": "Whether one of a solid's edges (a chain) runs along the mesh's open border all the way.",
+   "role": "Whether one of an ECurve object's edges (a chain) runs along the mesh's open border all the way.",
    "how": "Collects the chain's vertices from `fv` in order of place, closes the loop for a closed edge, and checks every consecutive side is open.",
    "why": "An edge with any side covered on both sides isn't a seam - joining there would make a non-manifold mesh.",
    "change": "`used` excludes edge points no triangle uses (leftovers), which would break the chain."
   },
   "func find_pairs": {
    "hash": "0f625841e3bf",
-   "role": "Finds which edges of which solids meet: the pairs to weld.",
-   "how": "Collects every open edge as even points with its length and box; for each pair in different solids of the same group and both open or both closed, checks length, box overlap and two-way distance against the tolerance; then keeps the nearest pairs, each edge once.",
-   "why": "Cheap tests first (length, box) keep the expensive distance check rare; the group stops skinned and unskinned, or different-bone, solids joining.",
+   "role": "Finds which edges of which ECurve objects meet: the pairs to weld.",
+   "how": "Collects every open edge as even points with its length and box; for each pair in different ECurve objects of the same group and both open or both closed, checks length, box overlap and two-way distance against the tolerance; then keeps the nearest pairs, each edge once.",
+   "why": "Cheap tests first (length, box) keep the expensive distance check rare; the group stops skinned and unskinned, or different-bone, ECurve objects joining.",
    "change": "`tol` is at least the merge distance; each pair also allows 3% of the shorter edge. Loosen carefully - false pairs weld unrelated parts."
   },
   "func join": {
    "hash": "a7235e2afe52",
-   "role": "Welds several solids into one along their paired edges: one mesh, one set of edges, each triangle's material kept.",
-   "how": "Merges all points, faces (as quads where possible) and edges, then `_weld`s each pair (b's edge dropped), drops unused points, turns faces into triangles, and removes double walls where two solids touched face to face.",
-   "why": "One solid is what ECurves edits as a whole; keeping quads and per-triangle materials preserves the topology and the look.",
-   "change": "Returns {error} rather than a half-made solid. The result's keys (`v`, `t`, `fv`, `chains`, `c0`, `ids`, `tmat`, `seams`, `anchors`) are read by ct_mesh_ops.gd."
+   "role": "Welds several ECurve objects into one along their paired edges: one mesh, one set of edges, each triangle's material kept.",
+   "how": "Merges all points, faces (as quads where possible) and edges, then `_weld`s each pair (b's edge dropped), drops unused points, turns faces into triangles, and removes double walls where two ECurve objects touched face to face.",
+   "why": "One ECurve object is what ECurves edits as a whole; keeping quads and per-triangle materials preserves the topology and the look.",
+   "change": "Returns {error} rather than a half-made ECurve object. The result's keys (`v`, `t`, `fv`, `chains`, `c0`, `ids`, `tmat`, `seams`, `anchors`) are read by ct_mesh_ops.gd."
   },
   "func _same_way": {
    "hash": "f3133e29c2e4",
@@ -152,7 +152,7 @@
   },
   "func anchors": {
    "hash": "240505499148",
-   "role": "One point per material stretch of a joined solid, with its material: how materials are remembered.",
+   "role": "One point per material stretch of a joined ECurve object, with its material: how materials are remembered.",
    "how": "Groups triangles into same-material stretches and takes the triangle nearest each stretch's middle.",
    "why": "Triangle indices change with every edit; a point in space survives and finds its stretch again.",
    "change": "Stored as plain arrays [[x, y, z], material] so recipes save as JSON."
@@ -166,9 +166,9 @@
   },
   "func tri_materials": {
    "hash": "99f9bb14727a",
-   "role": "Each triangle's material in a joined solid after edits.",
+   "role": "Each triangle's material in a joined ECurve object after edits.",
    "how": "Splits triangles into stretches at the seams between materials, gives each stretch the material of the anchor that falls in it, else the nearest anchor to its middle.",
-   "why": "Lets the joined solid be drawn in its parts' materials however it's been edited since.",
+   "why": "Lets the joined ECurve object be drawn in its parts' materials however it's been edited since.",
    "change": "Called by ct_mesh_ops.gd and cached by a key of the triangles. `seam_chains` is by chain index, not curve id."
   },
   "func split_by": {

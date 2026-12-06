@@ -23,11 +23,11 @@
    "change": "Change the default character here."
   },
   "func characters": {
-   "hash": "493bfdb549bb",
-   "role": "Lists every character with a 3D model.",
-   "how": "Scans res://art for `<id>_3d` folders Stage3D has a model for, sorted.",
-   "why": "New Blender exports appear in the editor without code changes.",
-   "change": "Static, so other tools can use it. Keep the folder convention in step with the Blender export (art/<id>_3d/)."
+   "hash": "0aafdc266ec3",
+   "role": "Lists every character with a 3D model - not its gear.",
+   "how": "Stage3D.characters(): art/<id>_3d folders with a model, gear left out, sorted.",
+   "why": "New Blender exports appear in the editor without code changes; a rifle or a holster isn't a character to animate.",
+   "change": "Static, so other tools can use it. The list itself lives in Stage3D."
   },
   "func _build": {
    "hash": "c32ed9ba29d3",

@@ -523,15 +523,13 @@ func set_edit_mode(on: bool, parts: Array = []) -> void:
 			if ed.part != was[0]:
 				ed.select_part(was[0])
 			solid_chosen(was[0])
-		ed._say("Object mode: a click picks a solid whole - Tab edits its vertices, edges and faces.")
+		ed._say("Object mode: a click picks an ECurve object whole - Tab edits its vertices, edges and faces.")
 	else:
 		var ps: Array = parts if not parts.is_empty() else _parts_to_edit()
 		var plain := ps.filter(func(p): return not (p as Node).has_meta("curve_solid"))
 		ps = ps.filter(func(p): return (p as Node).has_meta("curve_solid"))
-		if not plain.is_empty():
-			convert_parts(plain)
 		if ps.is_empty():
-			ed._say("Being made an ECurve object - Tab again once it is." if not plain.is_empty() else "Pick a solid first: Edit mode (Tab) edits its vertices, edges and faces.")
+			ed._say("Not ECurve objects: Convert to ECurve objects (the toolbar) first - or pick one mesh object alone, Tab edits its mesh." if not plain.is_empty() else "Pick an ECurve object first: Edit mode (Tab) edits its vertices, edges and faces.")
 			_sync_mode_ui()
 			return
 		ec_parts = ps.map(func(p): return (p as Object).get_instance_id())
@@ -574,7 +572,7 @@ func set_edit_kind(k: int) -> void:
 			set_meta("points", [])
 			if (get_meta("patch", {}) as Dictionary).is_empty():
 				sel = []
-	ed._say("%s select%s." % [EC_KIND_NAMES[ec_kind], " - a click picks a vertex, again its edge, a face, the solid" if ec_kind == 3 else ""])
+	ed._say("%s select%s." % [EC_KIND_NAMES[ec_kind], " - a click picks a vertex, again its edge, a face, the ECurve object" if ec_kind == 3 else ""])
 	_sync_mode_ui()
 	_refresh_panel()
 	_sync_pick_overlay()
@@ -708,7 +706,7 @@ func _mode_press(mb: InputEventMouseButton) -> int:
 			var sh := _baked_hit(at)
 			if sh.is_empty() or not sh["part"] in edit_parts():
 				if sh.is_empty() and edit_parts().all(func(p): return str((p.get_meta("curve_solid") as Dictionary).get("kind", "")) != "edges"):
-					ed._say("This solid is made from its edges' shapes (an extrude, a revolve...): pick its vertices or edges (1 / 2) - its faces follow them.")
+					ed._say("This ECurve object is made from its edges' shapes (an extrude, a revolve...): pick its vertices or edges (1 / 2) - its faces follow them.")
 				return _edit_miss(mb)
 			_drag = {"surface": true, "face": true, "before": _state(), "press": at, "start": _mx().affine_inverse() * (sh["world"] as Vector3), "moved": false}
 			return 1
@@ -1371,7 +1369,7 @@ const KNIFE_RELAYOUT := true
 
 
 func knife_item() -> Array:
-	return ["m_knife", "Knife", "K", "Cuts a new edge across a solid's surface: click points along it (the cut follows the surface\nbetween them; near a vertex or an edge a point snaps onto it - Ctrl: free),\nEnter or right-click to cut, Backspace to take a point back, Esc to stop. The new edge splits the faces it crosses, and shapes the solid like any of its edges.\nEdit mode (Tab) only.", begin_knife, ec_edit]
+	return ["m_knife", "Knife", "K", "Cuts a new edge across an ECurve object's surface: click points along it (the cut follows the surface\nbetween them; near a vertex or an edge a point snaps onto it - Ctrl: free),\nEnter or right-click to cut, Backspace to take a point back, Esc to stop. The new edge splits the faces it crosses, and shapes the ECurve object like any of its edges.\nEdit mode (Tab) only.", begin_knife, ec_edit]
 
 
 ## The knife started: clicks on a solid now place the cut's points.
@@ -1381,7 +1379,7 @@ func begin_knife() -> void:
 		return
 	cancel_op()
 	set_meta("knife", {"part": null, "clicks": []})
-	ed._say("Knife: click points across a solid's surface - Enter or right-click cuts, Backspace takes one back, Esc stops.")
+	ed._say("Knife: click points across an ECurve object's surface - Enter or right-click cuts, Backspace takes one back, Esc stops.")
 	layer.queue_redraw()
 
 
@@ -1450,7 +1448,7 @@ func _knife_ready(p) -> bool:
 		return false
 	if str(spec.get("kind", "")) == "edges" and spec.has("mesh"):
 		return true
-	ed._say("Knife: %s is made from its shapes (a %s) - the knife cuts objects made of edges. Bake solid (or Convert to mesh) first to cut it." % [(p as Node).name, str(spec.get("kind", "solid"))])
+	ed._say("Knife: %s is made from its shapes (a %s) - the knife cuts objects made of edges. Bake ECurve object (or Convert to mesh) first to cut it." % [(p as Node).name, str(spec.get("kind", "solid"))])
 	return false
 
 
@@ -1928,7 +1926,7 @@ func knife_cut() -> void:
 	var p = kn["part"]
 	var clicks: Array = kn["clicks"]
 	if not (p is MeshInstance3D) or not is_instance_valid(p) or clicks.size() < 2:
-		ed._say("Knife: place two points or more on a solid (Esc: stop).")
+		ed._say("Knife: place two points or more on an ECurve object (Esc: stop).")
 		return
 	var before := _state()
 	var res := knife_apply_to(p, clicks, false)
@@ -1977,7 +1975,7 @@ func knife_apply_to(p: MeshInstance3D, clicks: Array, redraw := true) -> Diction
 	var EN: GDScript = load("res://scripts/editor/mesh/edge_net.gd")
 	var spec: Dictionary = p.get_meta("curve_solid", {})
 	if str(spec.get("kind", "")) != "edges" or not spec.has("mesh"):
-		return {"error": "only a solid made of edges can be cut"}
+		return {"error": "only an ECurve object made of edges can be cut"}
 	var flat: Array = spec["mesh"]["v"]
 	var v := PackedVector3Array()
 	for i in range(0, flat.size(), 3):
@@ -2036,7 +2034,7 @@ func knife_apply_to(p: MeshInstance3D, clicks: Array, redraw := true) -> Diction
 		if nd.is_empty():
 			nd = _knife_node_at(em, tm, pos, eye, tol)
 		if nd.is_empty():
-			return {"error": "a point isn't on the solid"}
+			return {"error": "a point isn't on the ECurve object"}
 		nodes.append([nd, eye])
 	# (walked over the surface from each point to the next; where it can't be - a gap between a solid's
 	# pieces - the cut ends there and a new one starts: each run its own edge)
@@ -2159,7 +2157,7 @@ func knife_apply_to(p: MeshInstance3D, clicks: Array, redraw := true) -> Diction
 	for i in v.size():
 		var kq: Vector3i = EN.key(v[i])
 		if not key_of.has(kq):
-			return {"error": "the cut moved the solid's points"}
+			return {"error": "the cut moved the ECurve object's points"}
 		old_to_new[i] = key_of[kq]
 	var fv := []
 	for e in spec.get("fv", []):

@@ -30,7 +30,7 @@
    "role": "Sets up the view: a SubViewport with its own world, 4x MSAA and render-on-request.",
    "how": "Creates the SubViewport (full mesh detail, no GUI input inside it), hooks the cursor fix, and builds the world.",
    "why": "Its own world keeps the editor's lights and objects apart from the game; rendering once per request saves the GPU.",
-   "change": "`mesh_lod_threshold = 0` stops thin solids looking see-through as the view moves - keep it."
+   "change": "`mesh_lod_threshold = 0` stops thin ECurve objects looking see-through as the view moves - keep it."
   },
   "func _build_world": {
    "hash": "4cc5811658e7",

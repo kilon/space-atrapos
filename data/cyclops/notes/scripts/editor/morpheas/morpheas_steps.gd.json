@@ -11,7 +11,7 @@
    "change": "`m` must be set before the panel enters the tree. `picked` indexes steps - keep it valid when steps move or go."
   },
   "func _ready": {
-   "hash": "10766a722359",
+   "hash": "4941d42f3d8c",
    "role": "Builds the panel: the action bar, the add-step menu, and a scrolling area with the step rows, the error line, the knobs and the guides.",
    "how": "Creates and names each container (the names are how tests and `refresh` find them), then calls `refresh`.",
    "why": "The layout is fixed; only the rows, knobs and guides are rebuilt later.",

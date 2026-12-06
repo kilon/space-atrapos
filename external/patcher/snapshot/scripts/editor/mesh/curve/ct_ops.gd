@@ -109,8 +109,8 @@ func sym_items() -> Array:
 	var targets := _mirror_targets()
 	for a in 3:
 		var ax: int = a
-		out.append(["m_mirror_x", "Mirror solid%s across %s" % ["s" if targets.size() > 1 else "", "XYZ"[a]], "",
-			"A copy of the picked solid on the other side of the model's %s - its own edges, mirrored\n(a left arm's copy is a right arm: bone and name too). Edit it as any solid." % "XYZ"[a],
+		out.append(["m_mirror_x", "Mirror ECurve object%s across %s" % ["s" if targets.size() > 1 else "", "XYZ"[a]], "",
+			"A copy of the picked ECurve object on the other side of the model's %s - its own edges, mirrored\n(a left arm's copy is a right arm: bone and name too). Edit it as any ECurve object." % "XYZ"[a],
 			func(): mirror_solids(ax), not targets.is_empty()])
 	return out
 
@@ -128,7 +128,7 @@ func _mirror_targets() -> Array:
 func mirror_solids(axis := 0) -> void:
 	var targets := _mirror_targets()
 	if targets.is_empty():
-		ed._say("Mirror solid: pick a solid first.")
+		ed._say("Mirror ECurve object: pick an ECurve object first.")
 		return
 	var scl := Vector3.ONE
 	scl[axis] = -1.0
@@ -192,8 +192,8 @@ func mirror_solids(axis := 0) -> void:
 		refresh_solids()
 		_refresh_panel()
 		ed.view.request()
-	ed._do("Mirror solid", add, remove, made.map(func(e): return e[0]))
-	ed._say("%d solid%s mirrored across %s." % [made.size(), "" if made.size() == 1 else "s", "XYZ"[axis]])
+	ed._do("Mirror ECurve object", add, remove, made.map(func(e): return e[0]))
+	ed._say("%d ECurve object%s mirrored across %s." % [made.size(), "" if made.size() == 1 else "s", "XYZ"[axis]])
 
 
 ## A name with its side swapped: "Fore L Armor" <-> "Fore R Armor", "hand.L" <-> "hand.R", Left <-> Right.
@@ -918,7 +918,7 @@ func begin_xf(mode: String) -> void:
 	if not _need(1, {"move": "Move edges", "turn": "Turn edges", "scale": "Scale edges"}[mode]):
 		return
 	if _any_baked(sel):
-		ed._say("A baked solid's edges are part of it: drag their vertices to reshape it (move the solid to move them).")
+		ed._say("A baked ECurve object's edges are part of it: drag their vertices to reshape it (move the ECurve object to move them).")
 		return
 	stop()
 	var own := owner_xfs()

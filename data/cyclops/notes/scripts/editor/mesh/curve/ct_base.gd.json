@@ -1,13 +1,13 @@
 {
  "file": {
   "role": "The base of CurveTools, the ECurves editor inside Morpheas: every member variable, the maths that turns a curve's points into a shape (lines, splines, paths, arcs, beziers), the construction plane and snapping, curve lookups by id, and recipe and group helpers. The ten files above it (ct_solids ... ct_panel, curve_tools.gd) build on these.",
-  "principles": "- A curve is a plain Dictionary (`kind`, `ctrl` points, `closed`, `id`, ...); a solid's recipe names its curves by id, so ids never change.\n- The shape maths is static and pure, so tests (tests/curve_case.gd) and the game's Recipes call it without an editor.\n- No new member variables after load: extra state goes in metas (`next_curve_id`, `edge_bases`), so a hot reload into an open editor keeps working.\n- Functions defined higher in the chain but needed lower are declared @abstract at the end.",
+  "principles": "- A curve is a plain Dictionary (`kind`, `ctrl` points, `closed`, `id`, ...); an ECurve object's recipe names its curves by id, so ids never change.\n- The shape maths is static and pure, so tests (tests/curve_case.gd) and the game's Recipes call it without an editor.\n- No new member variables after load: extra state goes in metas (`next_curve_id`, `edge_bases`), so a hot reload into an open editor keeps working.\n- Functions defined higher in the chain but needed lower are declared @abstract at the end.",
   "change": "- A new curve kind: add it to `KINDS`, give it a branch in `sample`, and a tool in `TOOLS` if it's drawn by hand.\n- Snap and pick distances are the `*_PX` consts; colours `CURVE_COL`, `SEL_COL`.\n- A method moved between chain files may need its @abstract line added or removed here; signatures must match exactly.\n- Run `python3 tools/test.py test_curve` after changing any shape maths."
  },
  "blocks": {
   "const Shapes": {
    "hash": "6acbe7eba694",
-   "role": "The toolkit's fixed settings: helper scripts (Shapes for solids, MeshIO for materials and files), the curve kinds, the sketch tools (name, icon, key, tooltip), the pick, handle and snap distances in pixels, and the curve colours.",
+   "role": "The toolkit's fixed settings: helper scripts (Shapes for ECurve objects, MeshIO for materials and files), the curve kinds, the sketch tools (name, icon, key, tooltip), the pick, handle and snap distances in pixels, and the curve colours.",
    "change": "A new sketch tool needs a `TOOLS` entry and handling in ct_input; the pixel distances change how easily things are picked and snapped."
   },
   "var ed": {
@@ -17,22 +17,22 @@
   },
   "func owner_xfs": {
    "hash": "b6ae36764787",
-   "role": "Where each curve sits in the model: the transform of the solid made from it, so moving a solid carries its curves along.",
+   "role": "Where each curve sits in the model: the transform of the ECurve object made from it, so moving an ECurve object carries its curves along.",
    "how": "Walks every part with a `curve_solid` recipe and records its transform (relative to the model) for each curve id it uses, via `_own`.",
-   "why": "Curves are stored in their own space; drawing, snapping and picking need them where the solid shows them.",
+   "why": "Curves are stored in their own space; drawing, snapping and picking need them where the ECurve object shows them.",
    "change": "Call once per operation and pass the result down (`cx`): it walks every part, so it is not free in a loop."
   },
   "func _own": {
    "hash": "69d69604add3",
    "role": "Records one recipe's transform for each curve id it uses.",
    "how": "Maps each id in the recipe's `ids` (and its revolve `axis`) to the transform; the first owner wins.",
-   "why": "`owner_xfs` builds its map through it, so a moved solid's curves draw where the solid is.",
+   "why": "`owner_xfs` builds its map through it, so a moved ECurve object's curves draw where the ECurve object is.",
    "change": "A new recipe field holding curve ids needs adding here and in `spec_ids`."
   },
   "func cx": {
    "hash": "cd363c7fa705",
    "role": "A curve's placement from an `owner_xfs` map.",
-   "how": "Looks up its id, identity if no solid uses it.",
+   "how": "Looks up its id, identity if no ECurve object uses it.",
    "why": "Lets every caller treat loose and owned curves alike.",
    "change": "Keep curve ids ints: the map is keyed by int."
   },
@@ -80,16 +80,16 @@
   },
   "func _w": {
    "hash": "a4a4fcac9bc4",
-   "role": "A control of the SOLID box by name, or null if it isn't built.",
+   "role": "A control of the ECURVE OBJECT box by name, or null if it isn't built.",
    "how": "Reads `_panel_btns[\"w_\" + name]` and checks it is still valid.",
    "why": "The box is built lazily and rebuilt; callers must not touch freed controls.",
-   "change": "Register new SOLID box controls with the \"w_\" prefix."
+   "change": "Register new ECURVE OBJECT box controls with the \"w_\" prefix."
   },
   "func sample": {
    "hash": "41e0e90a6599",
-   "role": "Turns any curve into the points that draw it - the one function every drawing, snapping and solid-making path goes through.",
+   "role": "Turns any curve into the points that draw it - the one function every drawing, snapping and ECurve object-making path goes through.",
    "how": "Dispatches on `kind`: rounded polyline, Catmull-Rom spline, path, circle, three-point arc, or a 33-point cubic bezier; `per` is points per span.",
-   "why": "One source of truth for shape means the view, the solids and the game's Recipes always agree.",
+   "why": "One source of truth for shape means the view, the ECurve objects and the game's Recipes always agree.",
    "change": "A new curve kind needs a branch here. Static and pure: tests call it directly; keep it free of editor state."
   },
   "func path_pts": {
@@ -304,7 +304,7 @@
    "hash": "543e1450bf4f",
    "role": "Every curve id a recipe uses: its `ids` plus a revolve axis.",
    "how": "Copies `ids` and appends `axis` when it is set.",
-   "why": "Deleting or moving curves needs to know which solids depend on them.",
+   "why": "Deleting or moving curves needs to know which ECurve objects depend on them.",
    "change": "Keep in step with `_own` for any new recipe field holding curve ids."
   },
   "func part_spec": {
@@ -330,21 +330,21 @@
   },
   "func is_group": {
    "hash": "ee737f8ae0cb",
-   "role": "Whether a node is a part group (a Node3D holding solids).",
+   "role": "Whether a node is a part group (a Node3D holding ECurve objects).",
    "how": "Its `part_group` meta, or `atrapos_group` in glb extras when read back.",
    "why": "Groups survive a save to glb only through extras.",
    "change": "Mark new groups with `_mark_group` so both checks pass."
   },
   "func group_of": {
    "hash": "0192d1504eae",
-   "role": "The group a solid is in, or null.",
+   "role": "The group an ECurve object is in, or null.",
    "how": "Walks up parents to the model.",
    "why": "Selection and moves treat a group as one.",
    "change": "Groups can nest; it returns the nearest."
   },
   "func group_parts": {
    "hash": "3e3de15ecbb4",
-   "role": "The solids and meshes inside a group.",
+   "role": "The ECurve objects and meshes inside a group.",
    "how": "Filters the editor's parts by ancestry.",
    "why": "Group operations act on all of them.",
    "change": "Uses `ed.parts()`, so only real parts, not overlays."
@@ -358,9 +358,9 @@
   },
   "func _edge_bases": {
    "hash": "02f2182a2c3d",
-   "role": "The store of the meshes that baked solids' edges reshape, by net id.",
+   "role": "The store of the meshes that baked ECurve objects' edges reshape, by net id.",
    "how": "A dictionary kept in the node's meta, created on first use.",
-   "why": "Reshaping a baked solid works from its original mesh; a meta survives hot reload.",
+   "why": "Reshaping a baked ECurve object works from its original mesh; a meta survives hot reload.",
    "change": "Kept for the session only; a reload of the model uses the mesh as saved."
   },
   "func _curve_index": {
@@ -372,7 +372,7 @@
   },
   "func _state": {
    "hash": "a3f5cbaa14b3",
-   "role": "Snapshots the editor for undo: curves, selection and baked solids' recipes (shared copies when unchanged).",
+   "role": "Snapshots the editor for undo: curves, selection and baked ECurve objects' recipes (shared copies when unchanged).",
    "how": "Declared here without a body; the real one is in curve_tools.gd.",
    "why": "Code in files lower down the chain (nearer ct_base) calls it; this declaration lets that code compile without seeing the file that defines it.",
    "change": "Change the definition in curve_tools.gd; keep this line's signature identical, or the chain fails to compile."
@@ -386,7 +386,7 @@
   },
   "func _changed": {
    "hash": "c172c1898fd7",
-   "role": "Records one undo step from `before` to now, settling reshaped baked solids first.",
+   "role": "Records one undo step from `before` to now, settling reshaped baked ECurve objects first.",
    "how": "Declared here without a body; the real one is in curve_tools.gd.",
    "why": "Code in files lower down the chain (nearer ct_base) calls it; this declaration lets that code compile without seeing the file that defines it.",
    "change": "Change the definition in curve_tools.gd; keep this line's signature identical, or the chain fails to compile."
@@ -400,28 +400,28 @@
   },
   "func picked_patch": {
    "hash": "ec2a48297300",
-   "role": "The picked patch of a solid: its part, edge ids and current triangles.",
+   "role": "The picked patch of an ECurve object: its part, edge ids and current triangles.",
    "how": "Declared here without a body; the real one is in ct_pick.gd.",
    "why": "Code in files lower down the chain (nearer ct_base) calls it; this declaration lets that code compile without seeing the file that defines it.",
    "change": "Change the definition in ct_pick.gd; keep this line's signature identical, or the chain fails to compile."
   },
   "func _any_baked": {
    "hash": "86483d961d90",
-   "role": "Whether any of the given curves belongs to a baked solid.",
+   "role": "Whether any of the given curves belongs to a baked ECurve object.",
    "how": "Declared here without a body; the real one is in ct_input.gd.",
    "why": "Code in files lower down the chain (nearer ct_base) calls it; this declaration lets that code compile without seeing the file that defines it.",
    "change": "Change the definition in ct_input.gd; keep this line's signature identical, or the chain fails to compile."
   },
   "func _move_corner": {
    "hash": "b56ec0d9155b",
-   "role": "Moves a baked solid's corner on all its edges together, so they stay joined.",
+   "role": "Moves a baked ECurve object's corner on all its edges together, so they stay joined.",
    "how": "Declared here without a body; the real one is in ct_input.gd.",
    "why": "Code in files lower down the chain (nearer ct_base) calls it; this declaration lets that code compile without seeing the file that defines it.",
    "change": "Change the definition in ct_input.gd; keep this line's signature identical, or the chain fails to compile."
   },
   "func _drag_solids": {
    "hash": "48d0a94c7e70",
-   "role": "The solids a drag can change.",
+   "role": "The ECurve objects a drag can change.",
    "how": "Declared here without a body; the real one is in ct_input.gd.",
    "why": "Code in files lower down the chain (nearer ct_base) calls it; this declaration lets that code compile without seeing the file that defines it.",
    "change": "Change the definition in ct_input.gd; keep this line's signature identical, or the chain fails to compile."
@@ -484,7 +484,7 @@
   },
   "func set_recipe": {
    "hash": "7df9cb4c7e5d",
-   "role": "Replaces the selected solid's recipe and rebuilds it, as one undo step.",
+   "role": "Replaces the selected ECurve object's recipe and rebuilds it, as one undo step.",
    "how": "Declared here without a body; the real one is in ct_panel.gd.",
    "why": "Code in files lower down the chain (nearer ct_base) calls it; this declaration lets that code compile without seeing the file that defines it.",
    "change": "Change the definition in ct_panel.gd; keep this line's signature identical, or the chain fails to compile."
@@ -512,21 +512,21 @@
   },
   "func edge_solid": {
    "hash": "ccb8b496f4b3",
-   "role": "A baked solid's mesh with its edges where its curves are now.",
+   "role": "A baked ECurve object's mesh with its edges where its curves are now.",
    "how": "Declared here without a body; the real one is in ct_bake.gd.",
    "why": "Code in files lower down the chain (nearer ct_base) calls it; this declaration lets that code compile without seeing the file that defines it.",
    "change": "Change the definition in ct_bake.gd; keep this line's signature identical, or the chain fails to compile."
   },
   "func _all_items": {
    "hash": "9cfe8d35285a",
-   "role": "Every menu item: edit, solid and mesh items.",
+   "role": "Every menu item: edit, ECurve object and mesh items.",
    "how": "Declared here without a body; the real one is in ct_panel.gd.",
    "why": "Code in files lower down the chain (nearer ct_base) calls it; this declaration lets that code compile without seeing the file that defines it.",
    "change": "Change the definition in ct_panel.gd; keep this line's signature identical, or the chain fails to compile."
   },
   "func update_ghosts": {
    "hash": "6745c7b33b2a",
-   "role": "Shows the Cut-role edges inside solids (holes, pockets) as see-through red ghosts.",
+   "role": "Shows the Cut-role edges inside ECurve objects (holes, pockets) as see-through red ghosts.",
    "how": "Declared here without a body; the real one is in ct_view.gd.",
    "why": "Code in files lower down the chain (nearer ct_base) calls it; this declaration lets that code compile without seeing the file that defines it.",
    "change": "Change the definition in ct_view.gd; keep this line's signature identical, or the chain fails to compile."
@@ -568,7 +568,7 @@
   },
   "func auto_join": {
    "hash": "d188ab6cb012",
-   "role": "Joins touching solids into one, worked out on a worker.",
+   "role": "Joins touching ECurve objects into one, worked out on a worker.",
    "how": "Declared here without a body; the real one is in ct_mesh_ops.gd.",
    "why": "Code in files lower down the chain (nearer ct_base) calls it; this declaration lets that code compile without seeing the file that defines it.",
    "change": "Change the definition in ct_mesh_ops.gd; keep this line's signature identical, or the chain fails to compile."

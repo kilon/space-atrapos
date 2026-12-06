@@ -8,7 +8,7 @@ extends RefCounted
 ## ball of cloud.
 
 const SHADER := preload("res://shaders/world/gas_inside.gdshader")
-const STEPS := 22               # samples a pixel
+const STEPS := 14               # samples a pixel (jittered: 22 cost 4.5 ms of GPU at 1080p - 2026-12-05)
 const SHOW := 0.09              # x radius over the tops: the volume's drawn nearer than this
 const VEIL_FROM := 0.03         # ... the mist over the tops begins
 const BODY_HIDE := 0.012        # ... the banded ball is gone (the mist full: nothing seen of it going)

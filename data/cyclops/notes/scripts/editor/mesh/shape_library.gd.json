@@ -54,7 +54,7 @@
    "hash": "a5c0b953bc6e",
    "role": "A shape's mesh - safe to call on a worker.",
    "how": "Loads the mesh file uncached (through EditTarget) or asks Shapes.make for a generated one.",
-   "why": "The browser and tools build thumbnails and solids off the main thread.",
+   "why": "The browser and tools build thumbnails and ECurve objects off the main thread.",
    "change": "Keep it free of scene-tree access; returns null when the mesh can't be made."
   },
   "func _new_id": {

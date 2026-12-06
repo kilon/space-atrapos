@@ -20,8 +20,8 @@ const OPS := ["intersection", "union", "difference"]
 const OP_LABEL := {"intersection": "Intersect", "union": "Union", "difference": "Difference"}
 ## The kinds there are: [type, its name, icon, what it does].
 const TYPES := [
-	["boolean", "Boolean", "m_difference", "Another solid (the operand) taken away from this one, joined to it, or only what both share -\nlive: move or reshape either and the result follows."],
-	["mirror", "Mirror", "m_mirror_x", "The solid mirrored across its own X / Y / Z: you shape one side, the other follows."],
+	["boolean", "Boolean", "m_difference", "Another ECurve object (the operand) taken away from this one, joined to it, or only what both share -\nlive: move or reshape either and the result follows."],
+	["mirror", "Mirror", "m_mirror_x", "The ECurve object mirrored across its own X / Y / Z: you shape one side, the other follows."],
 ]
 const CHECK_S := 0.03            # how often the stacks are looked over for changes (a cutter dragged: the next cut starts soon)
 const SETTLE_S := 0.25           # a stack unchanged this long after a quick (preview) result: worked out in full
@@ -182,7 +182,7 @@ func add(p: MeshInstance3D, type: String, fields := {}) -> int:
 ## result worked out here and now (else on a worker). False: it can't (and why is said).
 func boolean(a: MeshInstance3D, b: MeshInstance3D, op: String, now := false) -> bool:
 	if a == null or b == null or a == b:
-		ed._say("A boolean needs two solids: select the operand, then Ctrl+click the solid it works on (that one last).")
+		ed._say("A boolean needs two ECurve objects: select the operand, then Ctrl+click the ECurve object it works on (that one last).")
 		return false
 	if not op in OPS:
 		return false
@@ -468,7 +468,7 @@ static func run(inputs: Dictionary, roots: Array, quick := false) -> Dictionary:
 						root.free()
 					continue
 				var r := MeshBool.run(m, s["mesh"], s.get("xf", Transform3D()), str(s.get("op", "difference")), [root] if root else [],
-					[str(inputs.get("name", "the solid")), str(s.get("object", "the operand"))], quick)
+					[str(inputs.get("name", "the ECurve object")), str(s.get("object", "the operand"))], quick)
 				if str(r.get("error", "")) != "":
 					why = str(r["error"])
 					errors[i] = why
@@ -732,7 +732,7 @@ func pick_operand(p: MeshInstance3D, i: int) -> void:
 		ed._say("Eyedropper off.")
 	else:
 		picking = {"part": p, "index": i}
-		ed._say("Click the solid to use as %s's operand (click the eyedropper again: off)." % p.name)
+		ed._say("Click the ECurve object to use as %s's operand (click the eyedropper again: off)." % p.name)
 	changed.emit(p)
 
 

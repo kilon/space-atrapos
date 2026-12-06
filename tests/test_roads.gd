@@ -341,6 +341,7 @@ func test_caravans_carry_goods_and_meet_raiders() -> void:
 	# Away from it: back into numbers.
 	c.walker.global_position = pl.to_global(CosmosCaravans.where(pl, rl, g3, s + 900.0))
 	c._shift_origin(true)
+	await tree.create_timer(0.4).timeout   # (the nearby check: 4 times a second)
 	for k in 5:
 		await tree.process_frame
 	check(not g3["out"], "put away when you're far")

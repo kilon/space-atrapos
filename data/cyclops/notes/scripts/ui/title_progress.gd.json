@@ -1,0 +1,68 @@
+{
+ "file": {
+  "role": "The title screen's right side: the version being filled and its newest patch, a bar of how many of the version's 24 patches are in, and a bar per item of data/todo.json (steps done of all; hover for the steps).",
+  "principles": "- Read from disk as it is: the version files in data/patches and data/todo.json - nothing kept elsewhere.\n- Built once, rebuilt by `build()` (e.g. from live code).\n- Patch files are large; only their first kilobyte is read for a title.",
+  "change": "- `VERSION_SIZE` must match tools/patch.py's.\n- The to-do list is edited in data/todo.json: items with a title and steps ({text, done}).\n- main_menu.gd makes it on the title and hides it under its own pages."
+ },
+ "blocks": {
+  "const VERSION_SIZE": {
+   "hash": "c8c7d5831d92",
+   "role": "Patches a version holds, where the patches and the to-do list are, and the panel's width.",
+   "change": "`VERSION_SIZE` follows tools/patch.py (the user's rule: 24)."
+  },
+  "func _ready": {
+   "hash": "0dbf46d859e4",
+   "role": "Places the panel at the right middle and builds it.",
+   "how": "Anchors centre-right growing left and both ways vertically, a NeonTheme box for the panel, a column of the set width, then `build()`.",
+   "why": "Growing from the right edge keeps it in place whatever its length.",
+   "change": "Move it with the preset and `offset_right`."
+  },
+  "var _col": {
+   "hash": "880f7d5c7a20",
+   "role": "The column the panel's lines and bars go in.",
+   "change": "Made in `_ready`; `build()` empties and refills it."
+  },
+  "func build": {
+   "hash": "5b5e609f12a5",
+   "role": "Fills the panel from what's on disk: the version, its newest patch and fill bar, then the to-do items.",
+   "how": "Frees the column's children; from `version()` adds the heading, title, newest patch line and a bar of its patches out of `VERSION_SIZE`; from `todo()`, if any, a gap, a heading and per item its title and a bar whose tooltip lists the steps, ticked or not.",
+   "why": "Callable again so a change to the files shows without restarting the title.",
+   "change": "New lines go in order here; text through `_line` (wraps to the width) and bars through `_bar`."
+  },
+  "func version": {
+   "hash": "7eb4fc8ab986",
+   "role": "The open version (else the newest): its id, title, patch count and newest patch with its title.",
+   "how": "Parses each version_*.json in data/patches, preferring one marked open, then the highest id; then finds the newest patch's file and reads its title from its head.",
+   "why": "The open version is the one being filled - the one whose bar means something.",
+   "change": "Static: callable without the panel. The patch file is found by its id prefix."
+  },
+  "func _head_title": {
+   "hash": "8ca6c79958af",
+   "role": "A patch's title from the top of its file.",
+   "how": "Reads the first 1024 bytes, finds `\"title\": \"...\"` with a regex and unescapes it through JSON.",
+   "why": "Patch files carry their whole code review and are large; parsing one whole for one line would stall the title.",
+   "change": "Relies on the title being near the top (patch.py writes id, title first)."
+  },
+  "func todo": {
+   "hash": "4fb9a62d8616",
+   "role": "data/todo.json's items, each with its steps and how many are done.",
+   "how": "Parses the file (empty when it's missing or not an object); per item counts steps whose `done` is true, keeping only dictionary steps.",
+   "why": "The panel shows how far along each piece of planned work is, from one hand-edited file.",
+   "change": "Item shape: {title, steps: [{text, done}]}."
+  },
+  "func _line": {
+   "hash": "61f3700fa8fa",
+   "role": "A wrapping label at the panel's width.",
+   "how": "UI.label in the given size and colour, word-smart wrap, minimum width.",
+   "why": "Version and item titles can be long; wrapping keeps the panel narrow.",
+   "change": "Sizes stay at 14 px or more."
+  },
+  "func _bar": {
+   "hash": "1bd0c1dcbdbd",
+   "role": "A bar with its count beneath and a tooltip.",
+   "how": "A VBox holding a ProgressBar (value of total, at least 1) and a right-aligned 14 px label; the box takes the mouse only when there's a tooltip, its children pass it on.",
+   "why": "The tooltip sits on the box so hovering bar or label shows it.",
+   "change": "The bar's look comes from the theme; set its height here."
+  }
+ }
+}

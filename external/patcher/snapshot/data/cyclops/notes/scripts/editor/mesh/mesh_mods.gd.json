@@ -1,12 +1,12 @@
 {
  "file": {
-  "role": "The modifier stacks of the mesh editor's solids: each part can carry Booleans (with another solid as operand) and Mirrors, worked out in order on top of its own mesh, which stays editable. The mesh editor owns one (`ed.mods`, made in me_screen); ModifiersPanel draws it in Morpheas's Modifiers tab; MeshBool does the CSG.",
+  "role": "The modifier stacks of the mesh editor's ECurve objects: each part can carry Booleans (with another ECurve object as operand) and Mirrors, worked out in order on top of its own mesh, which stays editable. The mesh editor owns one (`ed.mods`, made in me_screen); ModifiersPanel draws it in Morpheas's Modifiers tab; MeshBool does the CSG.",
   "principles": "- Non-destructive: the stack is meta `modifiers` on the part; its own mesh is never touched until Apply.\n- The result is worked out on a worker, one stack at a time, only when its signature (`_sig`) changes; a stand-in draws it while the part itself is hidden (layers 0).\n- Every stack change is one undo step through `set_stack`; operands are hidden while used and shown again when no longer.\n- Saved as the game sees it: the result in the glb, the stack in extras, the bases and hidden operands in `<file>.mods.scn`.",
   "change": "- A new modifier kind: add it to `TYPES`, its defaults to `fresh`, its step to `run`, its card to ModifiersPanel, and (if it needs inputs from the scene) to `_inputs` and `_sig`.\n- Anything a result depends on must be in `_sig`, or the stand-in goes stale.\n- `run` executes on a worker: give it only plain data and meshes prepared in `_inputs`.\n- Tests: tests/test_modifiers.gd, and the boolean cases in test_curve_solids / test_curve_bake / test_morpheas."
  },
  "blocks": {
   "const MeshBool": {
-   "hash": "1597e1c05bb7",
+   "hash": "6b77a29c83f3",
    "role": "The tools and names it works with: MeshBool (the CSG), EditMesh (for mirroring), the meta key `META`, the sidecar suffix `SIDE`, the boolean operations `OPS` with their labels, the modifier kinds `TYPES` (for the Add menu), `CHECK_S`, how often stacks are looked over for changes (0.03 s: a dragged cutter's next cut starts soon after the last), and `SETTLE_S`, how long a quick preview must hold still before the full result is worked out (0.25 s).",
    "change": "A new kind goes in `TYPES` as [type, name, icon, tooltip]. Renaming `META` or `SIDE` breaks saved models; `OPS` names must match what MeshBool.run understands. A bigger `SETTLE_S` keeps previews longer after a drag stops."
   },
@@ -100,10 +100,10 @@
    "change": "Returns the index (-1: none). `fields` overrides the defaults - used by `boolean`."
   },
   "func boolean": {
-   "hash": "82dea850c3af",
+   "hash": "0e6c9809998a",
    "role": "Puts a Boolean modifier on `a` with `b` as operand - the editor's boolean command (me_files' `boolean`).",
-   "how": "Refuses with a message for bad pairs or skinned solids, leaves edit mode, makes a generator's part used as the operand yours (`_own`: a copy - the stack names it, a build renames its own), adds the modifier to `a` as it is and optionally works it out at once (`now`, used by tests).",
-   "why": "Booleans would drop bone weights, so skinned solids are refused rather than silently broken.",
+   "how": "Refuses with a message for bad pairs or skinned ECurve objects, leaves edit mode, makes a generator's part used as the operand yours (`_own`: a copy - the stack names it, a build renames its own), adds the modifier to `a` as it is and optionally works it out at once (`now`, used by tests).",
+   "why": "Booleans would drop bone weights, so skinned ECurve objects are refused rather than silently broken.",
    "change": "Messages go through `ed._say`; keep `op` one of `OPS`."
   },
   "func set_field": {
@@ -157,28 +157,28 @@
   },
   "func _skinned": {
    "hash": "db44ea3d750e",
-   "role": "Whether a solid is skinned to bones.",
+   "role": "Whether an ECurve object is skinned to bones.",
    "how": "Checks for a skin or bone weights in the first surface's format.",
    "why": "CSG output has no weights, so a boolean would break the rig.",
    "change": "Called by `boolean` only."
   },
   "func _used_elsewhere": {
    "hash": "dbbbe4c3a9fb",
-   "role": "Whether a solid is still the operand of an enabled boolean (on another part, or in `p`'s new stack).",
+   "role": "Whether an ECurve object is still the operand of an enabled boolean (on another part, or in `p`'s new stack).",
    "how": "Looks through every part's stack, using `st` in place of `p`'s own.",
    "why": "`remove` must not show an operand another boolean still hides.",
    "change": "Only enabled booleans count, so a switched-off one gives its operand back to the view."
   },
   "func operand_named": {
    "hash": "06ae5de24330",
-   "role": "Finds an operand by name among the model's solids.",
+   "role": "Finds an operand by name among the model's ECurve objects.",
    "how": "Searches `ed.parts()` for that name, excluding the part itself.",
    "why": "Stacks store operands by name so they survive saving and undo; names are resolved when needed.",
    "change": "Renames must go through `renamed`, or stacks lose their operands."
   },
   "func operands": {
    "hash": "eeca5c3736b2",
-   "role": "Every solid used as an operand by any stack.",
+   "role": "Every ECurve object used as an operand by any stack.",
    "how": "Collects each boolean's resolved operand once.",
    "why": "Saving takes the hidden ones out of the written model.",
    "change": "Includes operands of disabled booleans."
@@ -205,9 +205,9 @@
    "change": "Keep in step with how parts are drawn in the view."
   },
   "func run": {
-   "hash": "e4b439799fe3",
+   "hash": "3da0c8d81823",
    "role": "Works out a stack: the result mesh and which modifiers were skipped and why. Runs on a worker or here. `quick`: a preview while something is dragged.",
-   "how": "Folds the steps over the base: a step on this very mesh with the same settings as lately (`_memo` by `_memo_key`) takes its result again; else a mirror through EditMesh, a boolean through MeshBool (with the solid's and operand's names for its messages, and `quick` - the rough paint) and one prepared CSG root each, the result remembered unless it's a preview; a failing step is recorded and skipped; unused roots are freed.",
+   "how": "Folds the steps over the base: a step on this very mesh with the same settings as lately (`_memo` by `_memo_key`) takes its result again; else a mirror through EditMesh, a boolean through MeshBool (with the ECurve object's and operand's names for its messages, and `quick` - the rough paint) and one prepared CSG root each, the result remembered unless it's a preview; a failing step is recorded and skipped; unused roots are freed.",
    "why": "Static and data-only so it is safe off the main thread; a bad step doesn't sink the rest. Remembering steps makes a later cutter dragged round cost only its own step - and the mesh it gets is the same object, its pieces known to MeshBool's cache. Previews aren't remembered: the full result must be worked out when the drag stops.",
    "change": "Roots are consumed in order of enabled booleans - must match `_bools` (a remembered boolean frees its root). Errors are keyed by the modifier's index; a remembered step's error comes back with it."
   },
@@ -229,7 +229,7 @@
    "hash": "4d2d6bed5334",
    "role": "A stack as its result depends on it: the card's fold and the modifier's name left out.",
    "how": "Copies each modifier without `open` and `name` and joins them as JSON.",
-   "why": "Folding or renaming a card must not run the boolean again - nor every solid that uses this one as an operand.",
+   "why": "Folding or renaming a card must not run the boolean again - nor every ECurve object that uses this one as an operand.",
    "change": "A new field that only affects how a card looks belongs in the erased list too."
   },
   "func _mesh_sig": {
@@ -262,7 +262,7 @@
   },
   "func _process": {
    "hash": "e1e864782241",
-   "role": "The heartbeat: picks the eyedropper's solid, starts and finishes worker jobs, keeps stand-ins placed and looks for stacks to work out.",
+   "role": "The heartbeat: picks the eyedropper's ECurve object, starts and finishes worker jobs, keeps stand-ins placed and looks for stacks to work out.",
    "how": "Hands a prepared job to a worker a frame later (its result into an array of its own), collects a finished one, moves stand-ins, then every `CHECK_S` finds the first part to work out: its signature changed - a quick preview; a preview whose signature has held still `SETTLE_S` - the full result; finally drops stand-ins of removed parts.",
    "why": "One job at a time, started from a quiet frame, keeps the editor smooth while results follow edits; while a cutter is dragged the cheaper preview follows it closer, the full paint comes once it stops. The task never writes to the node, so it may outlive it.",
    "change": "Timing is by clock, not frames. Keep heavy work in `run`, never here."
@@ -310,7 +310,7 @@
    "change": "Called by me_model and `model_opened`."
   },
   "func pick_operand": {
-   "hash": "cce6e79bcf70",
+   "hash": "231ead79a18c",
    "role": "Turns a boolean card's eyedropper on or off.",
    "how": "Sets or clears `picking` and says what to do.",
    "why": "Clicking the operand in the view is quicker than finding its name.",
@@ -318,9 +318,9 @@
   },
   "func _pick_operand": {
    "hash": "0b29ac791a24",
-   "role": "Completes the eyedropper: the next solid selected becomes the operand.",
+   "role": "Completes the eyedropper: the next ECurve object selected becomes the operand.",
    "how": "When the selection moves to another part, reselects the stacked part and sets its `object` field.",
-   "why": "Uses the editor's own selection, so the view and the solids list both work.",
+   "why": "Uses the editor's own selection, so the view and the ECurve objects list both work.",
    "change": "Cancelled if the stacked part leaves the model."
   },
   "func before_write": {

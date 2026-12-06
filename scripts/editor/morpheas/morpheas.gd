@@ -381,10 +381,10 @@ func _build_middle(split: HSplitContainer) -> void:
 	row.add_child(_toggle("Ground", "Ground", "ground", "", "A dark floor under the scene (off: it floats, as in space).", true, func(on): view.set_ground(on)))
 	row.add_child(_toggle("Sockets", "Show snapping points", "parts", "", "Shows or hides the parts' snapping points: each socket a small diamond - a mount gold, a plug\nblue - a line out along the way the parts join. The selected part's lit, and the sockets it would\nsnap onto; moving a part, a green line to where it will snap.", true, func(on): view.set_sockets(on)))
 	row.add_child(_toggle("Bones", "Show bones", "bones", "K", "Shows or hides the skeleton over what's in the viewport - a generator's build or a model of\nyours (a character's rig): each bone to its parent, its joints. On a generator's build, click a\njoint to pick its bone; drag the picked one to move it (in the code's BONES).", true, func(on): view.set_bones(on)))
-	var mk := _icon("Make editable solids", "m_curve", "", "The selected generated parts (none selected: all of them) copied into your layer as ECurve\nsolids - made so in the background - for ECurves' tools to reshape. Lossy: plain meshes, the\ngenerator's shaders and data left behind; the parts themselves hidden, in every rebuild too.", func(): model.make_editable())
-	mk.name = "MakeEditable"
-	row.add_child(mk)
-	var gi := _icon("Add the generator here", "morpheas", "", "The generator's build added to this model: your solids stay, the build is its base from now\non (a rebuild - the code, the seed, the knobs - replaces just that).", func(): model.generate_into())
+	var ce := _icon("Convert to ECurve objects", "m_to_ecurve", "", "The selected parts (none selected: all of them) made ECurve objects, in the background, for\nECurves' tools to reshape - mesh objects their edges traced into curves; a generator's parts copied\ninto your layer as ECurve objects (lossy: plain meshes, the generator's shaders and data left\nbehind; the parts themselves hidden, in every rebuild too). Nothing is converted by itself; Save keeps it.", func(): model.convert_to_ecurves())
+	ce.name = "ConvertToECurve"
+	row.add_child(ce)
+	var gi := _icon("Add the generator here", "morpheas", "", "The generator's build added to this model: your ECurve objects stay, the build is its base from now\non (a rebuild - the code, the seed, the knobs - replaces just that).", func(): model.generate_into())
 	gi.name = "GenerateInto"
 	gi.visible = false
 	row.add_child(gi)
@@ -448,13 +448,13 @@ func _build_middle(split: HSplitContainer) -> void:
 	tabs.add_child(side)
 	tabs.add_child(inspect)
 	tabs.add_child(_modifiers_tab())
-	tabs.set_tab_tooltip(0, EditorIcons.tip("Modelling", "Ctrl+]", "ECurves' panel: the selected solid, its edges, solids from edges, its material, reference images -\nwhat's about the selection."))
+	tabs.set_tab_tooltip(0, EditorIcons.tip("Modelling", "Ctrl+]", "ECurves' panel: the selected ECurve object, its edges, ECurve objects from edges, its material, reference images -\nwhat's about the selection."))
 	tabs.set_tab_tooltip(1, EditorIcons.tip("Inspector", "", "What the generator built: every node, its mesh, its material's values, the script's constants -\nevery value live."))
 	tabs.set_tab_tooltip(2, _mods_tip())
 	mat_tab = MorpheasMaterialTab.new()
 	mat_tab.setup(model.ed, side.find_child("Sec_MATERIAL", true, false))   # (ECurves' material editor: a tab of its own)
 	tabs.add_child(mat_tab)
-	tabs.set_tab_tooltip(3, EditorIcons.tip("Materials", "", "The picked solid's materials: its own (colour, metal, roughness, glow, textures - saved with\nthe model) or the game's shader for it (its parameters, live)."))
+	tabs.set_tab_tooltip(3, EditorIcons.tip("Materials", "", "The picked ECurve object's materials: its own (colour, metal, roughness, glow, textures - saved with\nthe model) or the game's shader for it (its parameters, live)."))
 	props_tab = MorpheasPropsTab.new()
 	props_tab.changed.connect(_on_prop_changed)   # (a property is a knob: the asset rebuilt, kept with the scene - or a part on its own made again)
 	tabs.add_child(props_tab)
@@ -1545,7 +1545,7 @@ func live_restore(st: Dictionary) -> void:
 
 ## The Modifiers tab's tooltip.
 func _mods_tip() -> String:
-	return EditorIcons.tip("Modifiers", "", "The selected solid's modifiers - Boolean (with another solid: Intersect, Union, Difference) and\nMirror - worked out live in order on top of it (its own mesh stays as it is); Add Modifier, then each\ncard's settings. Under them the asset's recipe steps (its base, your layer, code modifiers).")
+	return EditorIcons.tip("Modifiers", "", "The selected ECurve object's modifiers - Boolean (with another ECurve object: Intersect, Union, Difference) and\nMirror - worked out live in order on top of it (its own mesh stays as it is); Add Modifier, then each\ncard's settings. Under them the asset's recipe steps (its base, your layer, code modifiers).")
 
 
 ## The Modifiers tab: the selected solid's stack (booleans, mirrors - ModifiersPanel), the asset's recipe steps under it.

@@ -7,7 +7,7 @@
  "blocks": {
   "const MAX_CONVERT_EDGES": {
    "hash": "1bbed423c6fa",
-   "role": "The limits of a conversion: `MAX_CONVERT_EDGES` the most traced edges a solid may have before it stays a mesh, `MAX_DEV_M` how far (metres) its new surface may stray from the old.",
+   "role": "The limits of a conversion: `MAX_CONVERT_EDGES` the most traced edges an ECurve object may have before it stays a mesh, `MAX_DEV_M` how far (metres) its new surface may stray from the old.",
    "change": "Raise `MAX_CONVERT_EDGES` to let more faceted models convert (slower, and the result is a mess of edges); `_convert_compute` also uses 4x it to choose the sharpness threshold. Lowering `MAX_DEV_M` makes more results fail `_quality`."
   },
   "func convert_parts": {
@@ -26,7 +26,7 @@
   },
   "func _convert_preview": {
    "hash": "75122ce85ef8",
-   "role": "Draws the edges of the solid being converted as soon as the worker has traced them.",
+   "role": "Draws the edges of the ECurve object being converted as soon as the worker has traced them.",
    "how": "Reads the traced edges and the count of finished curves from the worker's progress array and rebuilds the line mesh only when that count changes.",
    "why": "Gives visible feedback during a long conversion without rebuilding a mesh every frame.",
    "change": "The progress array layout ([result, frac, stage, traced, made]) is shared with `_convert_compute`; change both together."
@@ -54,7 +54,7 @@
   },
   "func _convert_preview_faces": {
    "hash": "6d43f9cc104a",
-   "role": "The reveal after a conversion: the new solid's faces drawn one after another over the old mesh.",
+   "role": "The reveal after a conversion: the new ECurve object's faces drawn one after another over the old mesh.",
    "how": "On the first call it builds one mesh with each triangle tagged by its face number in UV.x; after that each frame only sets the shader's `shown` number.",
    "why": "The animation costs one shader parameter a frame instead of rebuilding geometry.",
    "change": "Pacing is set in `_convert_step`; the look in `_reveal_shader`."
@@ -73,14 +73,14 @@
   },
   "func _convert_preview_clear": {
    "hash": "3e910e738971",
-   "role": "Removes the conversion preview when a solid is done or swapped.",
+   "role": "Removes the conversion preview when an ECurve object is done or swapped.",
    "how": "Frees the node in the `convert_preview` meta and asks the view to redraw.",
    "why": "Stray preview lines would stay over the model.",
    "change": "Call it whenever a preview ends; it is safe to call with none."
   },
   "func _split_islands": {
    "hash": "9f4a7da145ca",
-   "role": "Finds a mesh's separate pieces (a character's body is dozens in one mesh) so each can become its own solid.",
+   "role": "Finds a mesh's separate pieces (a character's body is dozens in one mesh) so each can become its own ECurve object.",
    "how": "Union-find over points welded by position, per surface, so a piece never spans two materials; back-to-back doubles and zero-area triangles are dropped. Each piece gets its own compacted arrays.",
    "why": "Tracing a whole body at once would fail or be too slow; pieces convert in parallel and edit independently.",
    "change": "Runs on a worker: keep it static and node-free. Returns [] for one piece, which `_split_apply` relies on."
@@ -101,28 +101,28 @@
   },
   "const GROUP_TRIS": {
    "hash": "f85fa0dc3a8c",
-   "role": "How big a grouped solid may get: `GROUP_TRIS` triangles for pieces grouped by bone, `REGION_TRIS` for a character's body region.",
-   "change": "Bigger groups mean fewer solids but slower reshaping when edited; smaller means more objects to manage."
+   "role": "How big a grouped ECurve object may get: `GROUP_TRIS` triangles for pieces grouped by bone, `REGION_TRIS` for a character's body region.",
+   "change": "Bigger groups mean fewer ECurve objects but slower reshaping when edited; smaller means more objects to manage."
   },
   "func region_of": {
    "hash": "307f00538e3e",
    "role": "Names a character's body region (Head, Torso, Arm L, Leg R, Weapon) from a bone name.",
    "how": "Normalises the name, reads a trailing L/R as the side, then matches keyword lists: weapons first, then head, then legs, else arm for a side, else torso.",
-   "why": "Lets a body's many small pieces be grouped into a handful of sensible solids named after what they are.",
+   "why": "Lets a body's many small pieces be grouped into a handful of sensible ECurve objects named after what they are.",
    "change": "Add keywords to the lists for new bone names; keep \"Weapon\" checked first, since a weapon bone may also carry a side."
   },
   "func _group_pieces": {
    "hash": "76f0f44915b1",
-   "role": "Joins a part's pieces into as few solids as make sense: same material and same bone (or body region) together.",
+   "role": "Joins a part's pieces into as few ECurve objects as make sense: same material and same bone (or body region) together.",
    "how": "Finds each piece's dominant bone by summed weights, groups by [surface, region] or [surface, bone], starting a new group when the cap is reached, then joins each group's arrays.",
-   "why": "One solid per finger or buckle would be hundreds of objects; one per material and region is editable.",
+   "why": "One ECurve object per finger or buckle would be hundreds of objects; one per material and region is editable.",
    "change": "Runs on a worker. Caps are `GROUP_TRIS` / `REGION_TRIS`; regions come from `region_of`."
   },
   "func _join_arrays": {
    "hash": "3086c2eef1c8",
    "role": "Concatenates several surfaces' arrays into one.",
    "how": "Appends every vertex attribute and renumbers the indices by the running vertex count.",
-   "why": "Grouped pieces must become one surface to be one solid.",
+   "why": "Grouped pieces must become one surface to be one ECurve object.",
    "change": "All inputs must have the same set of attributes, or the result will be misaligned."
   },
   "func _piece_name": {
@@ -140,7 +140,7 @@
    "change": "Keep the order matching how the arrays index bones (bind index when a skin exists)."
   },
   "func _split_apply": {
-   "hash": "8c16f9244108",
+   "hash": "f90850d90958",
    "role": "Puts a split part's pieces into the scene: a collection named after the part, one mesh per piece, each queued for conversion.",
    "how": "Makes the group node where the part was, builds each piece's mesh with its materials, name, skin and bone meta, frees the old part and pushes the pieces to the front of the queue.",
    "why": "The pieces replace the part so each can convert and be edited on its own; the biggest keeps the name \"Body\" because the game finds a body by that name.",
@@ -169,15 +169,15 @@
   },
   "func convert_workers": {
    "hash": "e01fe1a4981c",
-   "role": "How many solids convert at once.",
+   "role": "How many ECurve objects convert at once.",
    "how": "The machine's cores minus two, between 1 and 16.",
    "why": "Leaves cores for the editor's frames and the renderer, so the view stays smooth.",
    "change": "Lower it if the editor stutters during conversion."
   },
   "func _convert_step": {
    "hash": "22a9028a632f",
-   "role": "The per-frame heart of the conversion: takes finished work in, reveals and applies one solid at a time, and starts more on free workers.",
-   "how": "Collects completed tasks (splits applied at once, solids queued as ready in start order), advances the face reveal, then starts new tasks for at most 4 ms, splitting a part first if it hasn't been. It also picks the job whose edges are previewed.",
+   "role": "The per-frame heart of the conversion: takes finished work in, reveals and applies one ECurve object at a time, and starts more on free workers.",
+   "how": "Collects completed tasks (splits applied at once, ECurve objects queued as ready in start order), advances the face reveal, then starts new tasks for at most 4 ms, splitting a part first if it hasn't been. It also picks the job whose edges are previewed.",
    "why": "Spreading the work keeps every frame short (two dozen starts at once was a 60 ms frame) and results arrive in a predictable order.",
    "change": "Reveal speed is the `frames` numbers; start budget the 4000 µs. Every started task must be waited for here."
   },
@@ -211,21 +211,21 @@
   },
   "func _from_model": {
    "hash": "aed77e08b971",
-   "role": "Whether a solid came from converting a model rather than from a recipe bake.",
+   "role": "Whether an ECurve object came from converting a model rather than from a recipe bake.",
    "how": "Looks for the converted flag, a bone name, a density mark, or skin metas.",
-   "why": "Only converted solids are made into finer quads later; recipe solids have their own grids.",
+   "why": "Only converted ECurve objects are made into finer quads later; recipe ECurve objects have their own grids.",
    "change": "A new marker of conversion should be added here too."
   },
   "func _quads_step": {
    "hash": "fcaa4c41da4c",
-   "role": "Upgrades older converted solids to the quad mesh, in the background.",
-   "how": "Once a second it lists edge solids with `dense` under 3, then densifies them for at most 6 ms a frame; an edited one is re-settled from its finer bake and pauses the queue.",
+   "role": "Upgrades older converted ECurve objects to the quad mesh, in the background.",
+   "how": "Once a second it lists edge ECurve objects with `dense` under 3, then densifies them for at most 6 ms a frame; an edited one is re-settled from its finer bake and pauses the queue.",
    "why": "Older saves convert to the current mesh rules without the user doing anything and without hitches.",
    "change": "Called every frame from `_process`; it waits for conversions, drags and settles. Budget: the 6000 µs."
   },
   "func _finer_for_edit": {
    "hash": "32df0c1e2a7f",
-   "role": "Makes a coarse converted solid finer the moment one of its edges is picked, before the drag.",
+   "role": "Makes a coarse converted ECurve object finer the moment one of its edges is picked, before the drag.",
    "how": "Densifies it; an edited one is remade from its bake once its solver is ready (`finer_due`), else it's refreshed and recorded as \"Finer mesh\".",
    "why": "With too few vertices an edge drag would only bend straight lines.",
    "change": "Called from ct_pick.gd when an edge is picked; one undo step."
@@ -239,7 +239,7 @@
   },
   "func _densify_solid": {
    "hash": "409627e9a251",
-   "role": "Makes a converted solid's mesh quads and finer where coarse, once, its shape kept.",
+   "role": "Makes a converted ECurve object's mesh quads and finer where coarse, once, its shape kept.",
    "how": "Reads the bake (or the bake under edits), ties edge points in, calls `EdgeNet.quadify`, writes the new mesh and marks it `dense` 3, dropping cached solvers and keys so it is rebuilt.",
    "why": "Shared by `_quads_step` and `_finer_for_edit` so both upgrade the same way.",
    "change": "Any cache keyed on the mesh must be cleared here, or the old mesh is drawn."
@@ -262,12 +262,12 @@
    "hash": "dde64f96813b",
    "role": "The fallback when an edge doesn't run through the mesh's points: a fresh quad mesh laid between the traced edges.",
    "how": "Picks a side length from the area and triangle count, tries `EdgeNet.quad_mesh`, else `remesh` plus the full grid layout, then readies it with `_prepare_edges`.",
-   "why": "Some models can't be copied exactly; this still makes an editable solid, which `_quality` then judges.",
+   "why": "Some models can't be copied exactly; this still makes an editable ECurve object, which `_quality` then judges.",
    "change": "Worker-safe. The density target is the `clampf(..., 24, 6000)` triangle count."
   },
   "func _quality": {
    "hash": "aee4989fca89",
-   "role": "Judges a converted solid against the mesh it came from: off surface, lost parts, inside out, slivers, doubled triangles, new holes, bad shading.",
+   "role": "Judges a converted ECurve object against the mesh it came from: off surface, lost parts, inside out, slivers, doubled triangles, new holes, bad shading.",
    "how": "Triangles identical to the original are skipped; new ones are sampled (about 2,500) against a spatial grid of the old mesh, and back. Issues it already had are not held against it. Returns ok, a score and readable issues.",
    "why": "The safeguard: choose between attempts and refuse a result that would quietly damage a model.",
    "change": "Thresholds are fractions of the bounding diagonal, plus `MAX_DEV_M`. Tightening them makes more parts stay meshes."
@@ -323,7 +323,7 @@
   },
   "func _exact_mesh": {
    "hash": "4ec6dba7a458",
-   "role": "An exact copy of the original surface as a converted solid's mesh, with the traced edges laid along its own points.",
+   "role": "An exact copy of the original surface as a converted ECurve object's mesh, with the traced edges laid along its own points.",
    "how": "Welds points, drops zero-area and doubled triangles, and maps each edge's points to vertices with their positions along the curve.",
    "why": "The first and best attempt: nothing moves, nothing is lost. Returns {} if an edge leaves the mesh's points, sending `_convert_compute` to `_remeshed`.",
    "change": "Worker-safe. The fv entries [vertex, chain, t] are the format every edge solver expects."
@@ -332,7 +332,7 @@
    "hash": "832d72281f5a",
    "role": "Readies a converted mesh for editing: edge points tied, seams closed, caps quads, triangles paired and turned outward, then the solver, weights and shading.",
    "how": "Runs EdgeNet's steps in order, skipping the ones that would change an exact copy (`exact`) or touching nothing at all (`raw`), and builds the cache the edge solver uses.",
-   "why": "The same result a bake's first drawing gives, so converted solids edit like any other.",
+   "why": "The same result a bake's first drawing gives, so converted ECurve objects edit like any other.",
    "change": "The cache's keys are read by the edge solver in ct_bake.gd; keep them in step."
   },
   "func _no_doubles": {
@@ -351,7 +351,7 @@
   },
   "func with_lods": {
    "hash": "ec6aa1c4b72b",
-   "role": "Makes the final mesh of a converted or baked solid, with levels of detail.",
+   "role": "Makes the final mesh of a converted or baked ECurve object, with levels of detail.",
    "how": "Merges identical corners with SurfaceTool.index, then ImporterMesh generates LODs.",
    "why": "About a third the vertices, and the renderer can switch to coarser copies at a distance, like imported models.",
    "change": "Worker-safe; also used by ct_bake.gd. The 25/60 numbers are the LOD normal angles."

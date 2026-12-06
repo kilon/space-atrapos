@@ -16,11 +16,11 @@
    "change": "`overlay` is set by whoever instantiates the menu (Cosmos) before it enters the tree. The slider dictionaries hold [slider, value label, reset button]: `_sync_settings_ui` relies on that order."
   },
   "func _ready": {
-   "hash": "331701d86433",
-   "role": "Sets the menu up for its mode: wires the scene's buttons, adds the code-made ones (Talos, Archive, Patch Notes, Mods, Continue), styles everything, and on the title starts the background warm-ups.",
-   "how": "Connects buttons and tooltips; hides Save and Quit to Menu on the title and the Exit/Resolution rows on the web; in overlay mode renames Start to Resume, shows the dim and defers the settings; on the title starts CosmosWarm, preloads `LATER_SCENES` and Talos, and builds settings at once.",
-   "why": "The title is the one moment nothing else is drawing, so first-use costs (shaders, scene loads) are paid there rather than as hitches in play. The Esc menu is instanced with every scene, so building its settings lazily keeps jumps and landings quick.",
-   "change": "Button order comes from `move_child` after an existing button - keep those anchors in step. `Mods.started()` must stay first: it tells the mod loader this start reached the title."
+   "hash": "60118768d3aa",
+   "role": "Sets the menu up for its mode: wires the scene's buttons, adds the code-made ones (Talos, Archive, Patch Notes, Mods, Continue), styles everything, and on the title starts the background warm-ups and adds the corner widgets.",
+   "how": "Connects buttons and tooltips; hides Save and Quit to Menu on the title and the Exit/Resolution rows on the web; in overlay mode renames Start to Resume, shows the dim and defers the settings; on the title starts CosmosWarm, preloads `LATER_SCENES` and Talos, adds TitleWork (lower left: the background loads) and TitleProgress (right: the version and the to-do bars), and builds settings at once.",
+   "why": "The title is the one moment nothing else is drawing, so first-use costs (shaders, scene loads) are paid there rather than as hitches in play - and the work bars show that it's happening. The Esc menu is instanced with every scene, so building its settings lazily keeps jumps and landings quick.",
+   "change": "Button order comes from `move_child` after an existing button - keep those anchors in step. `Mods.started()` must stay first: it tells the mod loader this start reached the title. The corner widgets are title-only; `_process` hides TitleProgress under the menu's own pages."
   },
   "var _lazy": {
    "hash": "59e2c3ae7238",
@@ -70,16 +70,16 @@
    "change": "Pair any other temporary previews or helpers with a reset here."
   },
   "var _idle": {
-   "hash": "4d2cfcbf3421",
-   "role": "Seconds the title screen has been left alone - the clock for attract mode.",
-   "change": "Attract mode is currently gone (see `_process`), so it only counts; reset by any input in `_input`."
+   "hash": "30a1b47e4d52",
+   "role": "Seconds the title screen has been left alone - the clock for attract mode; and the title's two corner widgets, TitleWork (`_work`) and TitleProgress (`_progress`), made in `_ready`.",
+   "change": "Attract mode is currently gone (see `_process`), so `_idle` only counts; reset by any input in `_input`. `_work` and `_progress` are null in the Esc menu - check `is_instance_valid` before use."
   },
   "func _process": {
-   "hash": "99562de952b2",
-   "role": "Counts idle time on the title screen.",
-   "how": "Resets the count in overlay mode, when hidden or not the current scene; otherwise adds `delta`.",
-   "why": "Kept as the hook for an attract mode; nothing acts on the count now.",
-   "change": "To bring attract mode back, check `_idle` against a limit here and start it."
+   "hash": "0bb0819f2850",
+   "role": "Keeps the version panel out of the way of the menu's pages, and counts idle time on the title screen.",
+   "how": "Hides TitleProgress while the settings, display (CRT) or save-slot panel is open; then resets the idle count in overlay mode, when hidden or not the current scene, otherwise adds `delta`.",
+   "why": "The panels sit where the version panel is, so it would show through or over them. The idle count is kept as the hook for an attract mode; nothing acts on it now.",
+   "change": "A new full page of the menu's own should join the hide test. To bring attract mode back, check `_idle` against a limit here and start it."
   },
   "func _input": {
    "hash": "485e17b6b406",

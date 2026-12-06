@@ -8,14 +8,32 @@ extends "res://scripts/world/space/cosmos/cw_orbits.gd"
 # --- Each frame ---------------------------------------------------------------
 
 
+## (fps_tour --timed) Each step of the frame timed: Cosmos.step_us {step: us}, summed while time_steps is on.
+static var time_steps := false
+static var step_us := {}
+var _tt_last := 0
+
+
+func _tt(k: String) -> void:
+	if not time_steps:
+		return
+	var now := Time.get_ticks_usec()
+	step_us[k] = int(step_us.get(k, 0)) + now - _tt_last
+	_tt_last = now
+
+
 func _process(delta: float) -> void:
 	if not built or get_tree().paused:
 		return
+	if time_steps:
+		_tt_last = Time.get_ticks_usec()
 	if not _ship_parts and ship and CosmosGame.has_ship():
 		_ship_parts = ship.parts_in()   # (your ship's hull and rooms put in as their workers finish - started now if they weren't)
 	_orbit_tick(delta)
 	_shift_origin()
+	_tt("ship parts, orbit, origin")
 	_deposits_here()
+	_tt("deposits")
 	# (the shadows' reach: short on foot - more detail, far fewer casters - longer flying)
 	light.directional_shadow_max_distance = 140.0 if walker else (450.0 if planet_below(ship.global_position, 300.0) else 900.0)
 	var mode := DirectionalLight3D.SHADOW_ORTHOGONAL if walker else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -55,7 +73,9 @@ func _process(delta: float) -> void:
 	if not light.light_color.is_equal_approx(sun_col):
 		light.light_color = sun_col
 	light.shadow_enabled = not inside_ship and not hall   # (the hull would shade it all; in a port, its roof)
+	_tt("light")
 	_god_rays(lp, wnow, inside_ship or hall)
+	_tt("god rays")
 	var below := dungeon != null
 	if light.visible == below:
 		light.visible = not below   # (in a dungeon: no sun - nor its shadow maps; the torches light it)
@@ -94,14 +114,18 @@ func _process(delta: float) -> void:
 			_env.ambient_light_color = amb
 			_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if inside_ship else Environment.REFLECTION_SOURCE_SKY
 	light.global_basis = Basis.looking_at(ld, Vector3.UP if absf(ld.y) < 0.98 else Vector3.RIGHT)
+	_tt("light, ambient, fog")
 	_lod_t += delta
 	# (the ground's refining: LOD_HZ moving fast, LOD_SLOW_HZ walking or slow -
 	# a visit of the planet underfoot is ~1 ms of script: rarer, fewer long frames)
 	var hz := LOD_HZ if ship.speed() > 60.0 and walker == null else LOD_SLOW_HZ
 	_update_lod(_lod_t >= 1.0 / hz)
+	_tt("ground LOD (visit, meshes)")
 	LodKit.hold = CosmosPlanet.tasks > CosmosPlanet.MAX_TASKS / 2   # (the ground busy building: its work first - the big models' morphing chains wait; a patch or two building lets one go)
 	LodKit.pump()   # (meshes' levels of detail made on workers: swapped in)
+	_tt("LodKit.pump")
 	LodDriver.frame(get_viewport())   # (the morphing levels' number: the main camera's - LodMorph)
+	_tt("LodDriver.frame")
 	if _lod_t >= 1.0 / hz:
 		_lod_t = 0.0
 	if target != null and not is_instance_valid(target):
@@ -110,11 +134,13 @@ func _process(delta: float) -> void:
 	_check_gates()
 	_ramp_crossing()
 	_npc_boarding()
+	_tt("heat, gates, ramp, boarding")
 	_recalling(delta)
 	_docking(delta)
 	_ship_calling(delta)
 	_huds_for_menus()
 	_indoor_light()
+	_tt("docking, calling, huds, indoor light")
 	_life_t += delta
 	if _life_t >= 0.5:
 		_life_t = 0.0
@@ -123,15 +149,18 @@ func _process(delta: float) -> void:
 		_life()
 		_towns_tick()
 		_lairs_tick()
+		_tt("life, towns, lairs (2 Hz)")
 	for list in _towns.values():
 		for t in list:
 			if t != null and not t.built:
 				t.poll()
+	_tt("towns poll")
 	_traffic_t += delta
 	_pirate_cd -= delta
 	if _traffic_t >= 1.0:
 		_traffic_t = 0.0
 		_traffic()
+	_tt("traffic")
 
 
 func _update_lod(visit: bool) -> void:
@@ -466,12 +495,22 @@ func camera_clear(pivot: Vector3, want: Vector3, skip: Node = null) -> Vector3:
 	if walker and walker.planet and dungeon == null and walker.planet.shape.carved_near(walker.planet.to_local(pivot)):
 		# (dug ground: the camera stops short of a tunnel's or a pit's walls)
 		var pl: CosmosPlanet = walker.planet
-		var s := 0.25
+		# (every 0.5 m along, then the wall found by halving to 6 cm - a cave's rock is far thicker than a step;
+		# a density sample is costly: 0.25 m steps were ~20 of them a frame)
+		var s := 0.5
 		while s < t:
 			if pl.shape.density(pl.to_local(pivot + dir * s)) < 0.25:
-				t = maxf(s - 0.3, 0.2)
+				var a := s - 0.5
+				var b := s
+				for k in 3:
+					var m := (a + b) * 0.5
+					if pl.shape.density(pl.to_local(pivot + dir * m)) < 0.25:
+						b = m
+					else:
+						a = m
+				t = maxf(b - 0.3, 0.2)
 				break
-			s += 0.25
+			s += 0.5
 	for n in get_tree().get_nodes_in_group("cam_solid"):
 		var n3 := n as Node3D
 		if n3 == null or n3 == skip or not n3.is_visible_in_tree():

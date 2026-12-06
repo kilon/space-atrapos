@@ -49,6 +49,34 @@ static func has_model(id: String) -> bool:
 	return _infos.has(id) or (FileAccess.file_exists(model_dir(id) + "model.json") and ResourceLoader.exists(model_dir(id) + id + ".glb"))
 
 
+## A character's gear, not a character (its model.json's "kind": the automaton's rifle, its holster - CosmosModels
+## puts them on the characters that wear them).
+static func is_gear(id: String) -> bool:
+	return has_model(id) and str(info(id).get("kind", "")) == "gear"
+
+
+## Every character with a model (art/<id>_3d/), its gear left out.
+static func characters() -> Array:
+	var out: Array = []
+	for dir in DirAccess.get_directories_at("res://art"):
+		if dir.ends_with("_3d") and has_model(dir.trim_suffix("_3d")) and not is_gear(dir.trim_suffix("_3d")):
+			out.append(dir.trim_suffix("_3d"))
+	out.sort()
+	return out
+
+
+## Gear `id`'s scene (its override, if the mesh editor made one) - loaded ahead by warm(); on a worker
+## (CosmosModels.premerge) one not yet loaded is read without being remembered.
+static func gear_scene(id: String) -> PackedScene:
+	if _scenes.has(id):
+		return _scenes[id]
+	if not has_model(id):
+		return null
+	if OS.get_thread_caller_id() != OS.get_main_thread_id():
+		return preload("res://scripts/world/models/model_override.gd").build(model_dir(id) + id + ".glb")
+	return _scene(id)
+
+
 ## A model's facts (model.json): fps, clips {n, loop, gun, marks, air (m a frame), points (m)}, materials.
 ## A model's looping clips set to loop (model.json's "loop"), each a whole cycle long
 ## (n / fps: its last frame blending back into its first - the imported clips end ON
@@ -441,6 +469,7 @@ func _make(id: String) -> Dictionary:
 	for n in model.find_children("*", "MeshInstance3D", true, false):
 		if n != mesh:
 			(n as MeshInstance3D).visible = false   # (a model's layers - "Detail": the 3D game's, merged into the Body by CosmosModels)
+	CosmosModels.wear(model, id)
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mesh.extra_cull_margin = 4.0           # (posed far from its rest box: a leap, a fall)
 	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
@@ -532,11 +561,25 @@ func _process(delta: float) -> void:
 ## Every 3D character's model loaded, made and drawn once, unseen - on the
 ## loading screen, never in play (awaitable).
 static func warm(tree: SceneTree) -> void:
+	# The gear first (the characters are made with theirs on): loaded in the background.
+	for dir in DirAccess.get_directories_at("res://art"):
+		var gid := dir.trim_suffix("_3d")
+		if not dir.ends_with("_3d") or _scenes.has(gid) or not is_gear(gid):
+			continue
+		var gpath := model_dir(gid) + gid + ".glb"
+		if preload("res://scripts/world/models/model_override.gd").has(gpath) or DisplayServer.get_name() == "headless":
+			_scene(gid)
+			continue
+		ResourceLoader.load_threaded_request(gpath)
+		while ResourceLoader.load_threaded_get_status(gpath) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await tree.process_frame
+		if not _scenes.has(gid):
+			_scenes[gid] = ResourceLoader.load_threaded_get(gpath)
 	for dir in DirAccess.get_directories_at("res://art"):
 		if not dir.ends_with("_3d"):
 			continue
 		var id := dir.trim_suffix("_3d")
-		if not has_model(id) or _scenes.has(id):
+		if not has_model(id) or _scenes.has(id) or is_gear(id):
 			continue
 		var path := model_dir(id) + id + ".glb"
 		var MO := preload("res://scripts/world/models/model_override.gd")
@@ -569,7 +612,7 @@ static func warm(tree: SceneTree) -> void:
 		var st := stage(tree)
 		while not st.is_inside_tree():
 			await tree.process_frame
-		var c := st.claim(id, func(_dt): pass)       # (made, and its shaders compiled as it's drawn)
+		var c: Dictionary = st.claim(id, func(_dt): pass)       # (made, and its shaders compiled as it's drawn)
 		if c.is_empty():
 			continue
 		for i in 4:

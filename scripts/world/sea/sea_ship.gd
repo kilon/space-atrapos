@@ -110,6 +110,9 @@ func _exit_tree() -> void:
 
 # --- Where it is ---------------------------------------------------------------------------
 
+var pose_acc := 0.0   # (s since it was last posed: CosmosSea poses far ships less often)
+
+
 ## Put where its timetable has it at `t` (the galaxy's clock), riding the waves; its parts set.
 func pose(t: float, delta: float) -> void:
 	st = SeaTraffic.boat_state(ln, t) if boat else SeaTraffic.state(ln, t)

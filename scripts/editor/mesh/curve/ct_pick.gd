@@ -590,7 +590,7 @@ func _join_ends(ca: int, ea: int, cb: int, eb: int) -> bool:
 	var pa_ := _edges_part_of(ida)
 	var pb_ := _edges_part_of(idb)
 	if (pa_ != null or pb_ != null) and pa_ != pb_:
-		ed._say("Merge: those two edges shape different solids.")
+		ed._say("Merge: those two edges shape different ECurve objects.")
 		return false
 	curves[ca] = M
 	curves.remove_at(cb)
@@ -955,7 +955,7 @@ func prim_guides(kind: String) -> Array:
 func prim_items() -> Array:
 	var out := []
 	for d in CURVE_PRIMS:
-		out.append([d[1], "Add " + str(d[2]).to_lower(), "", "%s\nA solid made of edges: drag an edge's vertices and its faces follow." % d[3], add_curve_primitive.bind(str(d[0])), true])
+		out.append([d[1], "Add " + str(d[2]).to_lower(), "", "%s\nAn ECurve object made of edges: drag an edge's vertices and its faces follow." % d[3], add_curve_primitive.bind(str(d[0])), true])
 	return out
 
 
@@ -1011,7 +1011,7 @@ func merge_curves_selected() -> int:
 	if ids.size() < 2 and picked_solid() != null:
 		ids = ((picked_solid().get_meta("curve_solid") as Dictionary).get("ids", []) as Array).map(func(x): return int(x))
 	if ids.size() < 2:
-		ed._say("Merge edges: pick two edges or more (or a whole solid).")
+		ed._say("Merge edges: pick two edges or more (or a whole ECurve object).")
 		return 0
 	var before := _state()
 	var md := maxf(merge_dist(), 1e-6)
@@ -1277,7 +1277,7 @@ func delete_points() -> bool:
 		touched.append(int(c.get("id", -1)))
 		n_done += 1
 	if n_done == 0:
-		ed._say("Delete vertices: none of those can go (a baked solid's edge keeps its ends).")
+		ed._say("Delete vertices: none of those can go (a baked ECurve object's edge keeps its ends).")
 		return false
 	set_meta("points", [])
 	_changed("Delete vertices", before)
@@ -1670,7 +1670,7 @@ func pick_group(g: Node3D) -> void:
 	_sync_pick_overlay()
 	layer.queue_redraw()
 	ed.view.request()
-	ed._say("Collection %s: %d solids - drag any of them to move it whole (G / R / S too); click again for a face." % [g.name, ps.size()])
+	ed._say("Collection %s: %d ECurve objects - drag any of them to move it whole (G / R / S too); click again for a face." % [g.name, ps.size()])
 
 
 ## (dragging a collection) the line chunks made only of its edges moved with it as they are - a move of the
@@ -1758,7 +1758,7 @@ func pick_solid(p: MeshInstance3D) -> void:
 	_refresh_panel()
 	_sync_pick_overlay()
 	layer.queue_redraw()
-	ed._say("The whole solid - G / R / S move, turn, scale it; click its face: a face of it.")
+	ed._say("The whole ECurve object - G / R / S move, turn, scale it; click its face: a face of it.")
 
 
 ## How many times the picked patch has been made finer (0: as baked).
@@ -1779,7 +1779,7 @@ func patch_level() -> int:
 func patch_finer() -> bool:
 	var pa := picked_patch()
 	if pa.is_empty():
-		ed._say("Subdivide face: click on a baked solid's face first.")
+		ed._say("Subdivide face: click on a baked ECurve object's face first.")
 		return false
 	var EN: GDScript = load("res://scripts/editor/mesh/edge_net.gd")
 	var p: MeshInstance3D = pa["part"]
@@ -1883,7 +1883,7 @@ func patch_items() -> Array:
 	var on := not picked_patch().is_empty()
 	return [
 		["m_cv_patch_finer", "Subdivide face", "", "The picked face subdivided: each of its quads cut in four - the cuts run on as loops\nthrough the quads beyond (quads kept everywhere), the new points on the surface. More points\nto shape detail with; the layout itself isn't changed (Remesh does that). Unsubdivide face\ntakes it back.", patch_finer, on],
-		["m_extrude", "Extrude face", "E", "The picked face pulled out along its normal - the mouse sets how far (or type it; minus:\npushed in) - walls of quads from its old rim to its new one; its edges copied at the new rim and\na straight edge up each corner, so the solid stays made of its edges. Click or Enter: done.", begin_face_extrude, on],
+		["m_extrude", "Extrude face", "E", "The picked face pulled out along its normal - the mouse sets how far (or type it; minus:\npushed in) - walls of quads from its old rim to its new one; its edges copied at the new rim and\na straight edge up each corner, so the ECurve object stays made of its edges. Click or Enter: done.", begin_face_extrude, on],
 		["m_cv_patch_coarser", "Unsubdivide face", "", "The picked face as it was before it was last subdivided.", patch_coarser, on and patch_level() > 0],
 	]
 
@@ -1913,8 +1913,8 @@ func points_items() -> Array:
 	var pts := picked_points()
 	var n := pts.size()
 	return [
-		["m_cv_pt_separate", "Separate vertices", "Y", "The picked vertices made an edge of their own (a run of them one edge; one vertex: the edge split\nthere) - nothing moves, a baked solid's edge splits with it and each piece still shapes it.", separate_points, n >= 1],
-		["m_cv_pt_merge", "Merge vertices", "M", "Two edge ends picked: their edges made one (both ends of one edge: closed) - a baked solid's\nedges joined with them. Other vertices: moved together to their middle.", merge_points, n >= 2],
+		["m_cv_pt_separate", "Separate vertices", "Y", "The picked vertices made an edge of their own (a run of them one edge; one vertex: the edge split\nthere) - nothing moves, a baked ECurve object's edge splits with it and each piece still shapes it.", separate_points, n >= 1],
+		["m_cv_pt_merge", "Merge vertices", "M", "Two edge ends picked: their edges made one (both ends of one edge: closed) - a baked ECurve object's\nedges joined with them. Other vertices: moved together to their middle.", merge_points, n >= 2],
 		["m_cv_pt_extrude", "Extrude vertices", "E", "Each picked vertex pulled out into a new one, moved with the mouse: an open edge grows from its\nend; from any other vertex a new line starts.", extrude_points, n >= 1],
 		["m_cv_pt_subdivide", "Subdivide vertices", "", "A new vertex on the edge between each two picked vertices next to each other.", subdivide_points, n >= 2],
 		["m_cv_pt_connect", "Connect vertices", "F", "A straight line between the two picked vertices.", connect_points, n == 2],

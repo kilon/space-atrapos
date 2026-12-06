@@ -1161,3 +1161,33 @@ func test_save_is_an_override_with_variants() -> void:
 	check(not DirAccess.dir_exists_absolute("user://test_overrides"), "nothing left behind")
 	Stage3D._scenes.erase("pirate")
 	await _done(ed)
+
+
+## An opened model isn't made ECurve objects by itself (since 2026-12-05, the user's call): its plain parts stay mesh
+## objects, nothing converted or stored; the toolbar's Convert to ECurve objects makes them so, when asked.
+func test_open_keeps_meshes_convert_on_demand() -> void:
+	var ed := await _editor()
+	ed.open("res://art/pirate_3d/pirate.glb")
+	for i in patience(600):
+		if not ed.loading:
+			break
+		await tree.process_frame
+	var ps: Array = ed.parts()
+	check(not ps.is_empty(), "the pirate opened")
+	for i in 10:
+		await tree.process_frame
+	check(not ed.curve_tools._converting(), "nothing converted by itself")
+	check(ps.filter(func(p): return ed.is_mesh_object(p)).size() > 0, "its parts mesh objects")
+	check(not ed.dirty, "nothing changed by opening it")
+	var btn: Node = ed.host.find_child("ConvertToECurve", true, false)
+	check(btn != null, "Convert to ECurve objects in the toolbar")
+	check(ed.host.find_children("ConvertToECurve", "", true, false).size() == 1 and ed.host.find_child("MakeEditable", true, false) == null,
+		"one button converts - no other (the generated parts' Make editable solids folded into it)")
+	var one: MeshInstance3D = ps.filter(func(p): return ed.is_mesh_object(p))[0]
+	ed.select_part(one)
+	ed.curve_tools.convert_to_ecurves()
+	check(not ed.is_mesh_object(one), "the picked one taken to be converted")
+	check(ed.curve_tools._converting(), "being converted, in the background")
+	check(ed.dirty, "the model changed - Save keeps it")
+	check(ps.size() < 2 or ps.filter(func(p): return p != one and ed.is_mesh_object(p)).size() > 0, "the others left as they are (%d parts, %s)" % [ps.size(), ps.map(func(p): return [p.name, ed.is_mesh_object(p)])])
+	await _done(ed)

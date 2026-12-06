@@ -1,8 +1,8 @@
 {
  "file": {
-  "role": "The second link of CurveTools (the ECurves editor's curve tools): it turns edge curves into solids - extrude, revolve, loft, sweep, pipe, fill, 2D booleans of curves and baked solids - and keeps the curves in `<model>.curves.json` beside the model. Each solid part remembers its recipe (`curve_solid` meta), so `refresh_solids` makes it again whenever its curves change.",
-  "principles": "- A solid is a recipe (`spec`: kind, curve ids, value) plus the curves; the mesh is always made again from them, never edited by hand.\n- Mesh makers are static and work on curve dictionaries only; the ones that touch the editor (`make_part`, `refresh_solids`) are instance functions.\n- Every closed solid comes out facing outward (`_commit` checks the volume's sign) and shaded with crisp edges over 35° (`auto_smooth`, `_creases`).\n- Flat work is done in 2D on the first curve's plane (Geometry2D merges and clips), then lifted back to 3D.",
-  "change": "- A new solid kind: a static `<kind>_mesh`, a case in `solid_of`, a name in `make_part`'s lists, and the panel's button (ct_panel).\n- New curve settings must be saved in `to_json` and read in `from_json`, or they vanish on reload.\n- Test with `python3 tools/test.py test_curve_solids` (and test_curve_bake); see it in Morpheas: draw curves, make a solid, drag a point."
+  "role": "The second link of CurveTools (the ECurves editor's curve tools): it turns edge curves into ECurve objects - extrude, revolve, loft, sweep, pipe, fill, 2D booleans of curves and baked ECurve objects - and keeps the curves in `<model>.curves.json` beside the model. Each ECurve object part remembers its recipe (`curve_solid` meta), so `refresh_solids` makes it again whenever its curves change.",
+  "principles": "- An ECurve object is a recipe (`spec`: kind, curve ids, value) plus the curves; the mesh is always made again from them, never edited by hand.\n- Mesh makers are static and work on curve dictionaries only; the ones that touch the editor (`make_part`, `refresh_solids`) are instance functions.\n- Every closed ECurve object comes out facing outward (`_commit` checks the volume's sign) and shaded with crisp edges over 35° (`auto_smooth`, `_creases`).\n- Flat work is done in 2D on the first curve's plane (Geometry2D merges and clips), then lifted back to 3D.",
+  "change": "- A new ECurve object kind: a static `<kind>_mesh`, a case in `solid_of`, a name in `make_part`'s lists, and the panel's button (ct_panel).\n- New curve settings must be saved in `to_json` and read in `from_json`, or they vanish on reload.\n- Test with `python3 tools/test.py test_curve_solids` (and test_curve_bake); see it in Morpheas: draw curves, make an ECurve object, drag a point."
  },
  "blocks": {
   "func curve_bool": {
@@ -63,35 +63,35 @@
   },
   "func _solid": {
    "hash": "f583d3899fe6",
-   "role": "The solid a kind would make of the selected curves - a shortcut for previews and tests.",
+   "role": "The ECurve object a kind would make of the selected curves - a shortcut for previews and tests.",
    "how": "Builds a spec with `spec_of` and makes it with `solid_of`.",
    "why": "One call for 'what would this tool make', used by tools and many tests.",
    "change": "Stays in step with `spec_of` and `solid_of`."
   },
   "func spec_of": {
    "hash": "b8d7f5673289",
-   "role": "The recipe of a solid from the selected curves: kind, curve ids, value, steps and revolve axis.",
+   "role": "The recipe of an ECurve object from the selected curves: kind, curve ids, value, steps and revolve axis.",
    "how": "Collects the selected ids; for a revolve, a picked straight two-point line becomes the axis instead of a profile.",
    "why": "The recipe, not the mesh, is stored on the part, so it can be made again when curves move.",
    "change": "New recipe fields go here and must be read in `solid_of` and keyed in `_solid_key`."
   },
   "func solid_of": {
    "hash": "46072e0bc43e",
-   "role": "Makes the mesh a recipe describes from the curves as they are now - the one entry point for every solid kind.",
+   "role": "Makes the mesh a recipe describes from the curves as they are now - the one entry point for every ECurve object kind.",
    "how": "Dispatches on `kind`: edges (baked edge nets, through the owning part's cache - found by `_holds_spec` when `p` isn't given), baked, extrude, then revolve, pipe, loft, sweep and fill (a fill with per-curve roles is combined first). Returns null if a curve is gone.",
-   "why": "Everything that rebuilds solids calls this, so a recipe always gives the same mesh.",
-   "change": "Add a new kind's case here and a branch in `_solid_key` if its key needs more than the recipe and curves. Booleans between solids are modifiers (mesh_mods.gd), not recipe kinds."
+   "why": "Everything that rebuilds ECurve objects calls this, so a recipe always gives the same mesh.",
+   "change": "Add a new kind's case here and a branch in `_solid_key` if its key needs more than the recipe and curves. Booleans between ECurve objects are modifiers (mesh_mods.gd), not recipe kinds."
   },
   "func edge_mesh": {
    "hash": "4f62f35050cc",
-   "role": "Makes a baked solid stored as pieces: each the body between a bottom and a top edge curve, the adds joined and the cuts taken out.",
+   "role": "Makes a baked ECurve object stored as pieces: each the body between a bottom and a top edge curve, the adds joined and the cuts taken out.",
    "how": "Lofts each piece with `loft_piece` (cutters a millimetre longer each way), unions the adds and subtracts the cuts with mesh booleans.",
    "why": "Moving one edge curve changes only that piece's walls, and the rest follows through the booleans.",
    "change": "Recipe format: pieces [{role, loops: [[bottom id, top id]...]}]. The 1e-3 overhang is what makes cuts open cleanly."
   },
   "func loft_piece": {
    "hash": "c7cc1eedc60d",
-   "role": "The closed solid between pairs of bottom and top edge loops (first the outline, then holes).",
+   "role": "The closed ECurve object between pairs of bottom and top edge loops (first the outline, then holes).",
    "how": "Resamples each pair to one count, matches the top to the bottom (`_matched`), stretches cutters by `ext`, makes the walls and caps both ends with holes keyholed in.",
    "why": "The building block of `edge_mesh`'s pieces.",
    "change": "Walls face out because outlines and holes are wound opposite ways - keep that if you add loops."
@@ -112,7 +112,7 @@
   },
   "func baked_mesh": {
    "hash": "e37618074d4d",
-   "role": "A baked solid made of stacked extrusions: each curve at its own height, adds and cuts, as one closed solid without booleans.",
+   "role": "A baked ECurve object made of stacked extrusions: each curve at its own height, adds and cuts, as one closed ECurve object without booleans.",
    "how": "Projects each curve to 2D with its height range, splits the height into levels where curves start or end, combines each level's shapes in 2D, builds walls, and caps floors and roofs only where the level below or above doesn't cover them. Lifted points are applied after (`_lifted`).",
    "why": "2D boolean per level gives a clean, watertight mesh faster and more reliably than 3D booleans.",
    "change": "Per-curve heights come from `per`, roles from `roles`. Levels closer than 1e-5 are joined."
@@ -126,7 +126,7 @@
   },
   "func _lifted": {
    "hash": "f3508c3195c1",
-   "role": "Moves the walls of a baked solid where a curve has points raised or lowered off its plane.",
+   "role": "Moves the walls of a baked ECurve object where a curve has points raised or lowered off its plane.",
    "how": "For each vertex, finds the nearest outline segment in its height range and shifts it by that segment's interpolated lift, then reshades.",
    "why": "Lets you tilt part of a stacked shape by dragging a curve point up.",
    "change": "Only runs when some point is lifted; the 1e-4 search radius decides which vertices count as on a wall."
@@ -135,7 +135,7 @@
    "hash": "60caa789ec70",
    "role": "Combines curves by role - adds joined, cuts taken away - into the outlines they make together.",
    "how": "Splits by role and calls `curve_bool` with union for adds and subtract for cuts.",
-   "why": "Extrusions and fills with roles become one clean solid, made again live.",
+   "why": "Extrusions and fills with roles become one clean ECurve object, made again live.",
    "change": "Roles are keyed by curve id as a string; missing means add."
   },
   "func _extrude_step": {
@@ -149,7 +149,7 @@
    "hash": "520837c00f72",
    "role": "Overlapping curves merged into the outlines they make together.",
    "how": "Calls `combined` with no roles; falls back to the curves as they were.",
-   "why": "Extruding overlapping outlines separately would give overlapping, non-manifold solids.",
+   "why": "Extruding overlapping outlines separately would give overlapping, non-manifold ECurve objects.",
    "change": "One curve passes through untouched."
   },
   "func auto_smooth": {
@@ -175,14 +175,14 @@
   },
   "func _holds_spec": {
    "hash": "8ad02f5e0ef5",
-   "role": "Whether a recipe is the baked solid whose edge net is `net`.",
+   "role": "Whether a recipe is the baked ECurve object whose edge net is `net`.",
    "how": "Matches kind `edges` and its net id.",
-   "why": "`solid_of` uses it to find the part that owns a baked solid's cache.",
+   "why": "`solid_of` uses it to find the part that owns a baked ECurve object's cache.",
    "change": "Keep the `net` field name in step with the bake (ct_bake), which writes it."
   },
   "func _solid_key": {
    "hash": "9c1926d99762",
-   "role": "A text key of everything a solid's mesh depends on - same key, no rebuild.",
+   "role": "A text key of everything an ECurve object's mesh depends on - same key, no rebuild.",
    "how": "Baked edge nets use their net id, face and vertex counts and a hash of their curves; other recipes the recipe and its curves as JSON.",
    "why": "`refresh_solids` compares it on every change; writing out baked meshes as text cost 120 ms a frame.",
    "change": "Anything that affects a mesh must be in the key, or edits to it won't show."
@@ -191,12 +191,12 @@
    "hash": "4be3e24fc865",
    "role": "Rebuilds every procedural part whose curves or recipe changed.",
    "how": "For each part with a `curve_solid` recipe (skipping the one being edited), compares `_solid_key`; rebuilds by edge net, ECurveKit or `solid_of`, keeps each surface's material and stores the new key, then refreshes outline, stats and view.",
-   "why": "This is what makes solids follow curves live while you drag.",
+   "why": "This is what makes ECurve objects follow curves live while you drag.",
    "change": "During a drag `solids_only` limits the check to the affected parts - keep that, or big models stall. Called after nearly every curve edit."
   },
   "func make_part": {
-   "hash": "c35254ebcd57",
-   "role": "Makes the chosen solid from the selected curves as a new part (one undo step).",
+   "hash": "cb1407ef97e6",
+   "role": "Makes the chosen ECurve object from the selected curves as a new part (one undo step).",
    "how": "Builds the recipe and mesh; if nothing comes out, says what selection the tool needs; otherwise `add_part` at the first curve's owner's place.",
    "why": "The action behind the Extrude, Revolve, Loft, Sweep, Pipe and Fill buttons.",
    "change": "A new kind needs its message and part name in the two dictionaries here."
@@ -205,7 +205,7 @@
    "hash": "0dbfa3c9cdb2",
    "role": "Adds a mesh as a new part of the model, with its recipe, as one undo step.",
    "how": "Leaves edit mode, makes a MeshInstance3D with the recipe meta, puts it in the selected part's group (transform adjusted), and registers add and remove with the editor's undo.",
-   "why": "Every made solid enters the model the same undoable way.",
+   "why": "Every made ECurve object enters the model the same undoable way.",
    "change": "The recipe meta `curve_solid` and its key must be set here, or the part won't follow its curves."
   },
   "func _commit": {
@@ -224,9 +224,9 @@
   },
   "func extrude_mesh": {
    "hash": "9fb970202336",
-   "role": "Pushes curves along their plane's normal: closed ones into capped solids, open ones into walls.",
+   "role": "Pushes curves along their plane's normal: closed ones into capped ECurve objects, open ones into walls.",
    "how": "Open curves become sheets; closed ones are grouped into regions with holes, wound to face out, walled and capped top and bottom.",
-   "why": "The Extrude tool's mesh, and the base of `_ext` and baked solids.",
+   "why": "The Extrude tool's mesh, and the base of `_ext` and baked ECurve objects.",
    "change": "Heights under 1e-5 give nothing; a negative height flips the winding rules (`* h`)."
   },
   "func regions": {
@@ -252,9 +252,9 @@
   },
   "func revolve_mesh": {
    "hash": "47c20de95188",
-   "role": "Spins profiles round an axis by `angle` to make lathed solids or surfaces.",
+   "role": "Spins profiles round an axis by `angle` to make lathed ECurve objects or surfaces.",
    "how": "Snaps open ends that nearly touch the axis onto it, makes a column of rotated copies per step, sheets them, and caps the flat ends of a partial turn of a closed profile.",
-   "why": "Snapping closes the solid at the axis instead of leaving a pinhole booleans can't use.",
+   "why": "Snapping closes the ECurve object at the axis instead of leaving a pinhole booleans can't use.",
    "change": "Steps scale with the angle (at least 3). The axis is [origin, direction, curve id]."
   },
   "func resample": {
@@ -287,7 +287,7 @@
   },
   "func sweep_mesh": {
    "hash": "af3b2dc012e1",
-   "role": "Carries a profile along a path to make a solid (closed profile) or sheet.",
+   "role": "Carries a profile along a path to make an ECurve object (closed profile) or sheet.",
    "how": "Puts the profile in its own plane's 2D coordinates round its middle and hands it to `_tube`.",
    "why": "The Sweep tool: profile first, path second.",
    "change": "The profile is centred on the path, not placed where it was drawn."
@@ -329,7 +329,7 @@
   },
   "func _c0_curves": {
    "hash": "1eee0ca157a7",
-   "role": "A baked solid's curves as they were when baked, by id.",
+   "role": "A baked ECurve object's curves as they were when baked, by id.",
    "how": "Reads each stored JSON curve with `from_json`.",
    "why": "Edge moves are worked out from these to the curves now.",
    "change": "The spec's `c0` must be written with `to_json`."
@@ -343,7 +343,7 @@
   },
   "func model_opened": {
    "hash": "83fd60be8e86",
-   "role": "Loads a model's curves when it is opened and gets its solids ready.",
+   "role": "Loads a model's curves when it is opened and gets its ECurve objects ready.",
    "how": "Resets tools and selection, reads `<model>.curves.json`, sets the next id past every id in use (curves and recipes), gives ids to curves without one and schedules `refresh_solids`.",
    "why": "Ids must never clash with ones recipes already reference.",
    "change": "Called by the mesh editor on open; the file is found through the editor's `_read_source`, which picks a mod's or an override's copy when there is one."

@@ -908,7 +908,7 @@ func test_object_menu_context() -> void:
 		var m: PopupPanel = ed.menu(Vector2(-100, -100))
 		var names: Array = m.find_children("Menu_*", "Button", true, false).map(func(b): return str(b.name).trim_prefix("Menu_"))
 		var what := "an ECurve object" if p == ec else "a mesh object"
-		for want in ["Delete solid", "Duplicate solid", "Move"]:
+		for want in ["Delete ECurve object", "Duplicate ECurve object", "Move"]:
 			check(want.validate_node_name() in names, "%s selected: %s in the menu" % [what, want])
 		for no in edit_only:
 			check(not names.any(func(n): return n.begins_with(no.validate_node_name())), "%s selected: no %s (Edit mode's)" % [what, no])
@@ -917,6 +917,6 @@ func test_object_menu_context() -> void:
 	ct.solid_chosen(null)
 	var m0: PopupPanel = ed.menu(Vector2(-100, -100))
 	var none: Array = m0.find_children("Menu_*", "Button", true, false).map(func(b): return str(b.name).trim_prefix("Menu_"))
-	check("Line" in none and not "Delete solid".validate_node_name() in none and not none.any(func(n): return n.begins_with("Merge")), "nothing selected: drawing, no Delete, no merging")
+	check("Line" in none and not "Delete ECurve object".validate_node_name() in none and not none.any(func(n): return n.begins_with("Merge")), "nothing selected: drawing, no Delete, no merging")
 	m0.hide()
 	await _done(ed)

@@ -28,9 +28,9 @@ func setup(editor: Control, section: Control) -> void:
 	_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_box.add_theme_constant_override("separation", 4)
 	add_child(_box)
-	_hint = UI.label("Pick a solid: its materials show here.", 14, NeonTheme.TEXT_DIM)
+	_hint = UI.label("Pick an ECurve object: its materials show here.", 14, NeonTheme.TEXT_DIM)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint.tooltip_text = EditorIcons.tip("Materials", "", "The picked solid's materials - click a solid in the view or the overview.")
+	_hint.tooltip_text = EditorIcons.tip("Materials", "", "The picked ECurve object's materials - click an ECurve object in the view or the overview.")
 	_box.add_child(_hint)
 	_section = section
 	if section:
@@ -41,7 +41,7 @@ func setup(editor: Control, section: Control) -> void:
 	_shader_box.name = "ShaderParams"
 	_shader_box.add_theme_constant_override("separation", 3)
 	_shader_box.add_child(EditorIcons.tipped(UI.section("SHADER"), EditorIcons.tip("Shader", "",
-		"The picked solid's shader material (the game's look for this model): its parameters, changed live.\nThe game sets them from its looks - an empire's colours, a world's - so they aren't saved with the model.")))
+		"The picked ECurve object's shader material (the game's look for this model): its parameters, changed live.\nThe game sets them from its looks - an empire's colours, a world's - so they aren't saved with the model.")))
 	var note := UI.label("", 14, NeonTheme.TEXT_DIM)
 	note.name = "ShaderName"
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -160,7 +160,7 @@ func _row(m: ShaderMaterial, n: String, type: int, hint: String, hint_kind: int)
 			c = t
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if c.tooltip_text == "":
-		c.tooltip_text = EditorIcons.tip(n.capitalize(), "", "The shader's \"%s\" - changed live on the solid." % n)
+		c.tooltip_text = EditorIcons.tip(n.capitalize(), "", "The shader's \"%s\" - changed live on the ECurve object." % n)
 	for sub in c.find_children("*", "Control", true, false):
 		if (sub as Control).tooltip_text == "":
 			(sub as Control).tooltip_text = c.tooltip_text

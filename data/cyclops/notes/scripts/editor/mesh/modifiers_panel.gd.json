@@ -1,6 +1,6 @@
 {
  "file": {
-  "role": "The top of Morpheas's Modifiers tab: the selected solid's modifier stack as cards (Add Modifier, then one card per modifier with its settings). It draws MeshMods' data and calls its functions; Morpheas places it above the recipe steps.",
+  "role": "The top of Morpheas's Modifiers tab: the selected ECurve object's modifier stack as cards (Add Modifier, then one card per modifier with its settings). It draws MeshMods' data and calls its functions; Morpheas places it above the recipe steps.",
   "principles": "- A view only: every change goes through MeshMods, which makes it an undo step.\n- The cards are rebuilt only when the stack's shape (`_shape`) changes; otherwise `_values` updates the controls without signals, so typing keeps its focus.\n- Text 14 px or larger, icons and tooltips from EditorIcons, colours from NeonTheme.",
   "change": "- A new modifier kind: a `_<kind>_body` builder, a branch in `_card`, and its controls synced in `_values`.\n- Anything that changes how a card is built must be in `_shape`, or the card goes stale.\n- Node names (`Name`, `Show`, `Operand`, `Axes`...) are looked up by `_values` and tests - keep them."
  },
@@ -25,8 +25,8 @@
    "change": "Keep it a named method for hot reload."
   },
   "func _ready": {
-   "hash": "51387f6c1baf",
-   "role": "Builds the fixed parts: the solid's name, the Add Modifier menu and the empty message.",
+   "hash": "0430e328f562",
+   "role": "Builds the fixed parts: the ECurve object's name, the Add Modifier menu and the empty message.",
    "how": "Creates the header with an icon, title and a MenuButton filled from `MeshMods.TYPES`; picking an item adds that kind to the selected part.",
    "why": "The menu follows `TYPES`, so a new kind appears without panel changes.",
    "change": "Tooltips use `TYPES`' fourth field."
@@ -41,7 +41,7 @@
   "func _shape": {
    "hash": "2a193caf07df",
    "role": "The key that decides whether the cards must be rebuilt.",
-   "how": "A string of the part, each modifier's type, fold, on/off, error and its operand's visibility, the model's solid names and the eyedropper state.",
+   "how": "A string of the part, each modifier's type, fold, on/off, error and its operand's visibility, the model's ECurve object names and the eyedropper state.",
    "why": "Rebuilding loses focus and is costlier; values alone are updated otherwise.",
    "change": "A card feature that depends on other data (its border's brightness on `on`, the operand's eye) must be in this key, or it goes stale."
   },
@@ -53,28 +53,28 @@
    "change": "Set `_key = \"\"` to force a rebuild."
   },
   "func _build": {
-   "hash": "2dfb83be4e54",
-   "role": "Makes the cards for the selected solid.",
+   "hash": "9dc55b8555af",
+   "role": "Makes the cards for the selected ECurve object.",
    "how": "Frees old cards, sets the title and Add button, shows the empty message, and makes a card per modifier.",
    "why": "Cards are cheap to remake when the stack changes shape.",
    "change": "Closures in cards capture `p` and `i`; they're valid until the next rebuild."
   },
   "func _card": {
-   "hash": "4be1a4a24be9",
+   "hash": "f09c6a820b3a",
    "role": "One modifier's card: the header controls and, unfolded, its body and error.",
    "how": "Builds a styled panel with fold, icon, name field, the show toggle (\"visible\" / \"eye_off\"), up/down, the More menu and delete, then the kind's body and a red error if any.",
    "why": "Mirrors a modeller's familiar modifier cards.",
    "change": "Callbacks read the live stack (the eye flips the stored `on`); the name field renames only while its modifier still has the name it was built with, so a stale card renames nothing. Controls are named (\"Show\", \"Operation\"...) so `_values` can find them."
   },
   "func _boolean_body": {
-   "hash": "e131a1bc6f1e",
+   "hash": "78c224ddfa57",
    "role": "The Boolean card's settings: the operation and the operand.",
-   "how": "Three toggle buttons for the ops, an option list of the other solids, the eyedropper and the operand's eye (\"visible\" while the operand shows, else \"eye_off\") that flips the operand's visibility.",
+   "how": "Three toggle buttons for the ops, an option list of the other ECurve objects, the eyedropper and the operand's eye (\"visible\" while the operand shows, else \"eye_off\") that flips the operand's visibility.",
    "why": "Picking by list, by click, and seeing the hidden operand are all needed to work with it.",
-   "change": "Operand list refreshes on rebuild (solid names are in `_shape`)."
+   "change": "Operand list refreshes on rebuild (ECurve object names are in `_shape`)."
   },
   "func _mirror_body": {
-   "hash": "633e37e037be",
+   "hash": "48810a330286",
    "role": "The Mirror card's settings: axes, clipping and merge distance.",
    "how": "Toggle buttons per axis (reading the live stack), a clip checkbox and a spin box.",
    "why": "Matches the mirror fields in MeshMods.fresh.",

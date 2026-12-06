@@ -188,6 +188,23 @@ def export(name, art_id):
                 t.vertex_groups.remove(ink)
         (layered if is_layer else made).append(t)
 
+    # The skin's gear (mod.GEAR: {id: bone names}) - a part wholly on those bones is the gear's, an asset of its own,
+    # not the body's: the rifle, the hip's holster. Exported each to art/<id>_3d/, the character's model.json naming them.
+    gear_def = dict(getattr(mod, "GEAR", {}))
+    gear_parts = {g: [] for g in gear_def}
+
+    def gear_of(t):
+        names = [vg.name for vg in t.vertex_groups]
+        for g, pre in gear_def.items():
+            if names and all(any(n == p or n.startswith(p + ".") for p in pre) for n in names):
+                return g
+        return None
+    for t in list(made):
+        g = gear_of(t)
+        if g is not None:
+            made.remove(t)
+            gear_parts[g].append(t)
+
     def joined(parts, name):
         bpy.ops.object.select_all(action="DESELECT")
         for t in parts:
@@ -206,7 +223,8 @@ def export(name, art_id):
     extra = joined(layered, "Detail") if layered else None
     # No outline on the layer (its zero-thick shell left out) - nor on the body while the look has no ink (kit.INK 0):
     # the shell would be half the model's triangles, hidden in the game but merged and skinned all the same.
-    for o in ((extra,) if kit.INK > 0 else (body, extra)):
+    gear_obj = {g: joined(ps, g.capitalize()) for g, ps in gear_parts.items() if ps}
+    for o in ((extra,) if kit.INK > 0 else (body, extra)) + tuple(gear_obj.values()):
         if o is None:
             continue
         ink_i = o.data.materials.find("KIT_Ink")
@@ -231,6 +249,25 @@ def export(name, art_id):
                               export_animations=True, export_animation_mode="ACTIONS", export_force_sampling=True,
                               export_anim_slide_to_zero=True, export_optimize_animation_size=False, export_skins=True,
                               export_yup=True, export_cameras=False, export_lights=False, export_apply=False)
+    # The gear: each its own model (its parts on the character's bones, no clips - the character's move it).
+    gear_facts = {}
+    for g, o in gear_obj.items():
+        g_dir = os.path.join(os.path.dirname(out_dir), g + "_3d")
+        os.makedirs(g_dir, exist_ok=True)
+        bpy.ops.object.select_all(action="DESELECT")
+        o.select_set(True)
+        arm.select_set(True)
+        bpy.context.view_layer.objects.active = arm
+        bpy.ops.export_scene.gltf(filepath=os.path.join(g_dir, g + ".glb"), export_format="GLB", use_selection=True,
+                                  export_animations=False, export_skins=True, export_yup=True, export_cameras=False,
+                                  export_lights=False, export_apply=False)
+        g_used = sorted({m.name for m in o.data.materials if m})
+        g_bones = sorted({vg.name for vg in o.vertex_groups})
+        gear_facts[g] = {"kind": "gear", "for": [art_id], "bones": g_bones, "materials": {k: mats[k] for k in g_used if k in mats},
+                         "triangles": sum(len(p.vertices) - 2 for p in o.data.polygons), "fps": kit.FPS, "clips": {}}
+        with open(os.path.join(g_dir, "model.json"), "w") as fh:
+            json.dump(gear_facts[g], fh, separators=(",", ":"))
+        print("EXPORTED gear %s: %d triangles on %d bones" % (g, gear_facts[g]["triangles"], len(g_bones)))
     # The clips' facts.
     info = {}
     for cname, c in clips.items():
@@ -268,6 +305,8 @@ def export(name, art_id):
     tris = sum(len(p.vertices) - 2 for p in body.data.polygons)
     facts = {"fps": kit.FPS, "elevation": kit.ELEVATION, "clips": info, "overrides": ovr,
              "materials": {k: mats[k] for k in used if k in mats}, "triangles": tris}
+    if gear_obj:
+        facts["gear"] = sorted(gear_obj)   # (what it wears: art/<id>_3d/ each - CosmosModels puts them on)
     if extra is not None:
         facts["detail"] = sum(len(p.vertices) - 2 for p in extra.data.polygons)   # (the layer's triangles: the "Detail" mesh)
         facts["triangles"] = tris + facts["detail"]

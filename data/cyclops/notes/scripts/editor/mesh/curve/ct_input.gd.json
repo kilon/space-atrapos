@@ -1,7 +1,7 @@
 {
  "file": {
-  "role": "The mouse in ECurves' view: sketching new curves (line, spline, circle, arc, rectangle, polygon), clicking and dragging vertices, edges and faces, Object mode and Edit mode (Tab), and the knife that cuts a new edge across a solid. Part 6 of the CurveTools chain; MeshEditor's `_view_input` asks `view_input` first, the panel and drawing live further up the chain.",
-  "principles": "- `view_input` answers true when the event was the curve tools': otherwise the editor gets it (turning the view, picking a solid).\n- A drag is one dictionary, `_drag`, whose keys say what kind it is (`handle`, `curve`, `group`, `coll`, `surface`, `grab`); the press records `before`, the release makes one undo step.\n- Drags measure from the press (nothing jumps), lock to an axis after a few pixels and line up with guides - levels made ahead while idle, so the first drag frame stays fast.\n- Heavy work is spread over frames (`drag_due`, `knife_due`, warm-ups) - on a character a single frame once took ~90 ms.",
+  "role": "The mouse in ECurves' view: sketching new curves (line, spline, circle, arc, rectangle, polygon), clicking and dragging vertices, edges and faces, Object mode and Edit mode (Tab), and the knife that cuts a new edge across an ECurve object. Part 6 of the CurveTools chain; MeshEditor's `_view_input` asks `view_input` first, the panel and drawing live further up the chain.",
+  "principles": "- `view_input` answers true when the event was the curve tools': otherwise the editor gets it (turning the view, picking an ECurve object).\n- A drag is one dictionary, `_drag`, whose keys say what kind it is (`handle`, `curve`, `group`, `coll`, `surface`, `grab`); the press records `before`, the release makes one undo step.\n- Drags measure from the press (nothing jumps), lock to an axis after a few pixels and line up with guides - levels made ahead while idle, so the first drag frame stays fast.\n- Heavy work is spread over frames (`drag_due`, `knife_due`, warm-ups) - on a character a single frame once took ~90 ms.",
   "change": "- New sketch tool: add it to `TOOLS` (ct_base), then a branch in `click`, `_draft` and `_hint`.\n- New drag kind: give `_drag` a new key, handle it in motion, release and `cancel_drag`.\n- Pixel thresholds are consts here (`DRAG_DEAD_PX`, `GUIDE_PX`) and in ct_base (`SNAP_PX`, `HANDLE_PX`).\n- Tests: tests/test_curve_modes.gd, test_curve_solids.gd, test_curve_ecurve.gd and test_curve_bake.gd (the knife)."
  },
  "blocks": {
@@ -23,7 +23,7 @@
    "hash": "23d05df62e8a",
    "role": "Places one point of the sketch where the view was clicked, and finishes the curve when the tool has enough.",
    "how": "Fixes the construction plane on the first click, snaps the point onto it, then per tool: lines close on the first point or end on a double click; circles, rectangles and polygons end at two points, arcs at three.",
-   "why": "Snapping on a plane turns a 2D click into an exact 3D point; returning true keeps the click from also picking a solid.",
+   "why": "Snapping on a plane turns a 2D click into an exact 3D point; returning true keeps the click from also picking an ECurve object.",
    "change": "Each tool's point count lives here and in `_draft` - keep both in step. `free` (Ctrl) skips snapping."
   },
   "func _draft": {
@@ -75,29 +75,29 @@
   },
   "func solid_of_curve": {
    "hash": "2e7d866c48b5",
-   "role": "Which solid a curve belongs to - as one of its edges or what it's made from; null means a loose edge (a sketch).",
+   "role": "Which ECurve object a curve belongs to - as one of its edges or what it's made from; null means a loose edge (a sketch).",
    "how": "Walks the model's parts and checks each recipe's curve ids.",
-   "why": "Object mode treats loose edges and solid edges differently, so every click needs this answer.",
+   "why": "Object mode treats loose edges and ECurve object edges differently, so every click needs this answer.",
    "change": "Linear in parts and their ids; fine per click, too slow per frame. The editor's input (me_input) calls it too."
   },
   "func edit_parts": {
    "hash": "86a86516cc24",
-   "role": "The solids in Edit mode that still exist.",
+   "role": "The ECurve objects in Edit mode that still exist.",
    "how": "Turns the stored instance ids in `ec_parts` back into nodes, dropping deleted or no-longer-curve ones.",
-   "why": "Ids, not nodes, are stored so a deleted or undone solid never leaves a dangling reference.",
+   "why": "Ids, not nodes, are stored so a deleted or undone ECurve object never leaves a dangling reference.",
    "change": "Everything that asks \"what am I editing\" goes through here - don't read `ec_parts` directly."
   },
   "func edit_ids": {
    "hash": "8f0cdefd0392",
-   "role": "Every curve id of the solids being edited, as a set.",
-   "how": "Collects `spec_ids` of each edited solid's recipe into a dictionary.",
-   "why": "Edit mode's picking only considers these curves, so other solids can't be grabbed by mistake.",
+   "role": "Every curve id of the ECurve objects being edited, as a set.",
+   "how": "Collects `spec_ids` of each edited ECurve object's recipe into a dictionary.",
+   "why": "Edit mode's picking only considers these curves, so other ECurve objects can't be grabbed by mistake.",
    "change": "Rebuilt per call; cache it in a local when used in a loop."
   },
   "func _parts_to_edit": {
    "hash": "ca64ea1309fa",
-   "role": "Decides which solids Tab puts into Edit mode.",
-   "how": "Gathers the picked solid, the solid of a picked face or edges, and solids picked in view or overview; falls back to the editor's part.",
+   "role": "Decides which ECurve objects Tab puts into Edit mode.",
+   "how": "Gathers the picked ECurve object, the ECurve object of a picked face or edges, and ECurve objects picked in view or overview; falls back to the editor's part.",
    "why": "Tab should edit whatever you meant, however you picked it.",
    "change": "Add a new way of picking here if it should count for Tab."
   },
@@ -109,14 +109,14 @@
    "change": "Change the behaviour in `set_edit_mode`, not here. A new kind of Edit mode must be counted here too, or Tab will only ever turn it on."
   },
   "func set_edit_mode": {
-   "hash": "3a69f57c8669",
-   "role": "Switches Edit mode on (for the given or picked solids) or off, back to Object mode.",
-   "how": "Hosted in Morpheas, the host goes first: turning off closes a part's open shape curves (`part_edit_close`), turning on with a generated asset's part picked opens its shape curves (`part_edit_mode`) - either one that answers ends the call. Otherwise mesh objects go to the mesh editor's own Edit mode. Off: stops the knife, clears the pick, picks the edited solid whole. On: plain meshes are converted to ECurve objects in the background; the rest become `ec_parts`.",
-   "why": "Edit mode only makes sense on ECurve objects; converting first keeps every model editable the same way. A generated part is not an ECurve object - its editable shape is its curves, which Morpheas owns, so the host decides.",
-   "change": "Keep `_sync_mode_ui` at the ends so the toolbar matches. A plain mesh needs a second Tab once converted - the message says so. The host hooks are checked with `has_method`, so the editor still works standalone."
+   "hash": "b19284631595",
+   "role": "Switches Edit mode on (for the given or picked ECurve objects) or off, back to Object mode.",
+   "how": "Hosted in Morpheas, the host goes first: turning off closes a part's open shape curves (`part_edit_close`), turning on with a generated asset's part picked opens its shape curves (`part_edit_mode`) - either one that answers ends the call. Otherwise mesh objects go to the mesh editor's own Edit mode. Off: stops the knife, clears the pick, picks the edited ECurve object whole. On: the ECurve objects among the parts become `ec_parts`; plain meshes are left as they are, with a word to convert them first.",
+   "why": "ECurves' Edit mode works on ECurve objects; a mesh is made one only when you ask (Convert to ECurve objects) - not by a Tab. A generated part is not an ECurve object - its editable shape is its curves, which Morpheas owns, so the host decides.",
+   "change": "Keep `_sync_mode_ui` at the ends so the toolbar matches. The host hooks are checked with `has_method`, so the editor still works standalone."
   },
   "func set_edit_kind": {
-   "hash": "0427c11e684c",
+   "hash": "3a030d9cb4fe",
    "role": "Keys 1-4: vertex, edge, face or Auto select; from Object mode it enters Edit mode first.",
    "how": "Sets `ec_kind`, then drops what's picked of other kinds (points become their curves' selection, faces clear points) and refreshes the UI.",
    "why": "Keeping only one kind picked stops a drag from moving things you can no longer see picked.",
@@ -124,9 +124,9 @@
   },
   "func edit_select_all": {
    "hash": "a863b9f7136e",
-   "role": "A picks every vertex or edge of the edited solids; Alt+A picks none.",
-   "how": "Selects every visible curve of the edited solids; in vertex or Auto mode also every point.",
-   "why": "The usual start for moving or scaling a whole edited solid.",
+   "role": "A picks every vertex or edge of the edited ECurve objects; Alt+A picks none.",
+   "how": "Selects every visible curve of the edited ECurve objects; in vertex or Auto mode also every point.",
+   "why": "The usual start for moving or scaling a whole edited ECurve object.",
    "change": "Edit mode only. Face mode picks edges (there is no all-faces pick)."
   },
   "func _sync_mode_ui": {
@@ -138,23 +138,23 @@
   },
   "func _edit_handle": {
    "hash": "c7376bb8ace2",
-   "role": "Finds the edited solids' vertex under the mouse, picked or not.",
-   "how": "Projects each vertex of the given curves to the screen and keeps the nearest within `HANDLE_PX` that isn't hidden behind the solid.",
+   "role": "Finds the edited ECurve objects' vertex under the mouse, picked or not.",
+   "how": "Projects each vertex of the given curves to the screen and keeps the nearest within `HANDLE_PX` that isn't hidden behind the ECurve object.",
    "why": "Edit mode must grab any vertex, not only picked ones, and never one on the far side.",
    "change": "The occlusion test is set up by `_begin_occ` / `_end_occ` - keep them paired."
   },
   "func _mode_press": {
-   "hash": "038a21612735",
-   "role": "Handles a left press according to the mode: Object mode picks solids whole, Edit mode picks and starts dragging vertices, edges or faces.",
-   "how": "Returns 1 (taken), 0 (left to the editor: pick a solid or turn the view) or -1 (go on with the ordinary picking - loose edges, collections, Auto). Each select kind sets up its own `_drag`.",
+   "hash": "20f5349e9877",
+   "role": "Handles a left press according to the mode: Object mode picks ECurve objects whole, Edit mode picks and starts dragging vertices, edges or faces.",
+   "how": "Returns 1 (taken), 0 (left to the editor: pick an ECurve object or turn the view) or -1 (go on with the ordinary picking - loose edges, collections, Auto). Each select kind sets up its own `_drag`.",
    "why": "This is where Object / Edit mode behaviour lives; `view_input` stays generic.",
    "change": "A new select kind needs a `match` branch here. Keep the `_drag` keys the same as `view_input`'s, so release and cancel work."
   },
   "func _edit_miss": {
    "hash": "bb8de3da2fd6",
-   "role": "Edit mode, a press on nothing of the edited solids: lets go of the pick (Shift keeps it).",
+   "role": "Edit mode, a press on nothing of the edited ECurve objects: lets go of the pick (Shift keeps it).",
    "how": "Clears the selection, then returns 0 so the editor turns the view.",
-   "why": "In Edit mode a stray click must never pick another solid.",
+   "why": "In Edit mode a stray click must never pick another ECurve object.",
    "change": "Used by every branch of `_mode_press`; keep it returning 0."
   },
   "func _tidy_vertex_sel": {
@@ -168,19 +168,19 @@
    "hash": "b00a3d92d876",
    "role": "Picks just one point, the start of the click-again cycle.",
    "how": "Clears every other pick, picks the point and records the cycle's level 0.",
-   "why": "The cycle (point, edge, face, solid) needs a known starting state.",
+   "why": "The cycle (point, edge, face, ECurve object) needs a known starting state.",
    "change": "Keep the `cycle` meta in step with `_cycle_level`."
   },
   "func _cycle_level": {
    "hash": "b6b360c5e7e2",
-   "role": "Where the click-again cycle stands for this point: 0 point, 1 edge, 2 face, 3 solid, -1 a fresh start.",
+   "role": "Where the click-again cycle stands for this point: 0 point, 1 edge, 2 face, 3 ECurve object, -1 a fresh start.",
    "how": "Reads the `cycle` meta and checks that what's picked still matches it.",
    "why": "If something else changed the pick in between, the cycle restarts instead of growing something unrelated.",
    "change": "A new level needs a case here and in `_grow_selection`; `view_input` wraps with `% 4`."
   },
   "func _grow_selection": {
    "hash": "81b6f6e41eec",
-   "role": "Grows the pick one level from a clicked point: its edge, a face beside it, the whole solid, then back to the point.",
+   "role": "Grows the pick one level from a clicked point: its edge, a face beside it, the whole ECurve object, then back to the point.",
    "how": "Sets the pick for the level and records it in the `cycle` meta; if a level has nothing (no face), it falls back to the point.",
    "why": "Lets you reach any size of pick with repeated clicks, without changing mode.",
    "change": "Runs on release, only if the press didn't drag. Keep levels in step with `_cycle_level`."
@@ -188,9 +188,9 @@
   "func grow_to_patch": {
    "hash": "42f21f5f575e",
    "role": "Picks a face (patch) the clicked edge bounds - the one under the mouse if it is one, else the first found.",
-   "how": "Tries `pick_patch` under the mouse; otherwise walks the solid's faces and picks the first whose border includes the edge, selecting its edges.",
+   "how": "Tries `pick_patch` under the mouse; otherwise walks the ECurve object's faces and picks the first whose border includes the edge, selecting its edges.",
    "why": "The face pick is how you go from an edge to the surface it shapes.",
-   "change": "False when the edge belongs to no edge-made solid; callers then fall back."
+   "change": "False when the edge belongs to no edge-made ECurve object; callers then fall back."
   },
   "var _hover_plane": {
    "hash": "6858faa0baa7",
@@ -199,36 +199,36 @@
   },
   "func baked_ids": {
    "hash": "f06a383fe67d",
-   "role": "The ids of every curve that is an edge of a baked or edge-made solid.",
-   "how": "Passes every solid's recipe through `_baked_walk`.",
-   "why": "Those curves are part of a surface: dragging them reshapes the solid instead of moving them off it.",
-   "change": "Walks all solids per call; fine per click, not per frame."
+   "role": "The ids of every curve that is an edge of a baked or edge-made ECurve object.",
+   "how": "Passes every ECurve object's recipe through `_baked_walk`.",
+   "why": "Those curves are part of a surface: dragging them reshapes the ECurve object instead of moving them off it.",
+   "change": "Walks all ECurve objects per call; fine per click, not per frame."
   },
   "func _baked_walk": {
    "hash": "a92a181afc7e",
    "role": "Collects a recipe's baked edge ids into `out`.",
    "how": "Recipes of kind `baked` or `edges` add every id in `ids`; others add nothing.",
-   "why": "`baked_ids` uses it to tell a baked solid's own edges from loose curves.",
+   "why": "`baked_ids` uses it to tell a baked ECurve object's own edges from loose curves.",
    "change": "A new recipe kind that owns edges must be added here."
   },
   "func _any_baked": {
    "hash": "f974dd75f4d8",
-   "role": "Whether any of the given curves is a baked solid's edge.",
+   "role": "Whether any of the given curves is a baked ECurve object's edge.",
    "how": "Looks each curve's id up in `baked_ids`.",
    "why": "Decides whether a press on a curve starts a surface drag or a plain curve drag.",
    "change": "Builds the id set each call - pass all indices at once."
   },
   "func _move_corner": {
    "hash": "d30d4d8ab76e",
-   "role": "When a solid's edge point moves, moves the same corner on its other edges too.",
-   "how": "Finds the solid's other edges through `_corner_nets` and moves any of their points within 0.1 mm of the old place.",
-   "why": "Edges of a solid share corners; without this the surface would tear open at the corner.",
+   "role": "When an ECurve object's edge point moves, moves the same corner on its other edges too.",
+   "how": "Finds the ECurve object's other edges through `_corner_nets` and moves any of their points within 0.1 mm of the old place.",
+   "why": "Edges of an ECurve object share corners; without this the surface would tear open at the corner.",
    "change": "The 1e-4 tolerance must stay below the smallest edge length you build."
   },
   "func _whole_nets": {
    "hash": "ac340797cf5d",
-   "role": "The curves of the dragged points whose whole solid is being moved.",
-   "how": "Counts dragged points per curve and checks that every point of every edge of the solid is included.",
+   "role": "The curves of the dragged points whose whole ECurve object is being moved.",
+   "how": "Counts dragged points per curve and checks that every point of every edge of the ECurve object is included.",
    "why": "Then `_move_corner` can be skipped for them - nothing is left behind, and it saves hundreds of lookups.",
    "change": "Computed once per drag (`corner_skip`)."
   },
@@ -241,17 +241,17 @@
   },
   "func _drag_solids": {
    "hash": "1e0b0f4e674e",
-   "role": "The solids a drag can change, so only those are rebuilt while it goes on.",
-   "how": "Gathers the dragged curves and their mirror twins, adds every edge of their solids, then finds the parts whose recipes use them. A placeholder entry when none.",
-   "why": "Rebuilding every solid per drag frame is far too slow on big models.",
+   "role": "The ECurve objects a drag can change, so only those are rebuilt while it goes on.",
+   "how": "Gathers the dragged curves and their mirror twins, adds every edge of their ECurve objects, then finds the parts whose recipes use them. A placeholder entry when none.",
+   "why": "Rebuilding every ECurve object per drag frame is far too slow on big models.",
    "change": "Must include anything a drag can reach (twins, corners); a missed one won't follow the drag."
   },
   "func _corner_nets": {
    "hash": "9f11157978bb",
-   "role": "For each edge of an edge-made solid, the ids of all its solid's edges.",
+   "role": "For each edge of an edge-made ECurve object, the ids of all its ECurve object's edges.",
    "how": "Built once per frame (and when the curve count changes) and kept in a meta.",
-   "why": "A dragged solid moves hundreds of corners; this turns each lookup into one dictionary read.",
-   "change": "Only `edges` solids count. The cache key is frame and curve count - add to it if something else can change the nets mid-frame."
+   "why": "A dragged ECurve object moves hundreds of corners; this turns each lookup into one dictionary read.",
+   "change": "Only `edges` ECurve objects count. The cache key is frame and curve count - add to it if something else can change the nets mid-frame."
   },
   "const DRAG_DEAD_PX": {
    "hash": "12405f1a51fc",
@@ -307,7 +307,7 @@
   },
   "func _guide_sig": {
    "hash": "abefa0e36721",
-   "role": "A fingerprint of everything the guide levels depend on: the curves and every solid's place, mesh and visibility.",
+   "role": "A fingerprint of everything the guide levels depend on: the curves and every ECurve object's place, mesh and visibility.",
    "how": "One native hash over the curves and a list of the parts' state.",
    "why": "When it changes the levels are rebuilt; otherwise the cached ones are reused.",
    "change": "Anything new that adds guide levels must be part of the hash, or stale guides appear."
@@ -342,14 +342,14 @@
   },
   "func _face_levels": {
    "hash": "a069b81c4523",
-   "role": "One solid's flat faces square to an axis: their axis, level and middle.",
+   "role": "One ECurve object's flat faces square to an axis: their axis, level and middle.",
    "how": "Walks every triangle, keeps those whose normal is almost an axis, and sums area and centre per level; cached on the part until its mesh or place changes.",
-   "why": "Lets points line up with flat faces; caching avoids the 80 ms first-frame cost on ninety solids.",
+   "why": "Lets points line up with flat faces; caching avoids the 80 ms first-frame cost on ninety ECurve objects.",
    "change": "The 0.9995 normal threshold sets what counts as flat. Keep the cache key (mesh, place) complete."
   },
   "func _warm_face_levels": {
    "hash": "07a66b3ce10e",
-   "role": "Works out solids' face levels ahead, within ~3 ms a frame, while nothing is dragged.",
+   "role": "Works out ECurve objects' face levels ahead, within ~3 ms a frame, while nothing is dragged.",
    "how": "Computes missing or stale caches until the time budget runs out; true when all are ready.",
    "why": "Spreads a big cost over idle frames, so the frame rate never dips.",
    "change": "The 3000 µs budget is the knob. `_warm_guides` waits for this to finish."
@@ -371,8 +371,8 @@
   "func _drag_to": {
    "hash": "94363bf18626",
    "role": "Moves what's dragged to where the mouse is now: picked points, a handle and its fellows, or whole curves.",
-   "how": "Gets the delta (with guides unless Ctrl), finds mirror twins once, works out which solids to rebuild, moves the points (corners on other edges follow), then refreshes the solids.",
-   "why": "The solids follow live while you drag; caching twins and solids keeps each frame cheap.",
+   "how": "Gets the delta (with guides unless Ctrl), finds mirror twins once, works out which ECurve objects to rebuild, moves the points (corners on other edges follow), then refreshes the ECurve objects.",
+   "why": "The ECurve objects follow live while you drag; caching twins and ECurve objects keeps each frame cheap.",
    "change": "Points are stored in each curve's own space: convert with its transform. A new drag kind needs a branch here."
   },
   "const EditMeshK": {
@@ -381,15 +381,15 @@
    "change": "Set `KNIFE_RELAYOUT` false to keep the faces exactly as cut (useful to debug a cut)."
   },
   "func knife_item": {
-   "hash": "bb4cec6fe4d3",
+   "hash": "c33c50d1aa1c",
    "role": "The knife's menu entry: icon, name, key K, tooltip, action, and whether it's enabled (Edit mode).",
    "how": "Returns the array the menus expect.",
    "why": "One definition keeps every menu that lists the knife the same.",
    "change": "The tooltip is the knife's only help - keep it in step with its keys."
   },
   "func begin_knife": {
-   "hash": "de9ec1bf0ba6",
-   "role": "Starts the knife: clicks on a solid now place the cut's points.",
+   "hash": "bba0438773f6",
+   "role": "Starts the knife: clicks on an ECurve object now place the cut's points.",
    "how": "Refuses outside Edit mode; otherwise cancels any operation and sets the `knife` meta (its object and clicks).",
    "why": "The knife works on ECurve objects' edges, which only Edit mode exposes.",
    "change": "The `knife` meta is the knife's whole state - stored as a meta so it survives hot reload."
@@ -416,10 +416,10 @@
    "change": "Returns false on motion so the view still turns. Enter / Space cut through ct_ops' keys."
   },
   "func _knife_ready": {
-   "hash": "5853244cd379",
+   "hash": "dc94d03ddb16",
    "role": "Whether the knife can cut a given object - only an ECurve object made of edges with a stored mesh.",
-   "how": "Checks the recipe; otherwise says why and suggests Bake solid or Convert to mesh.",
-   "why": "A solid made from shapes (extrude, revolve) is rebuilt from them, so a cut would vanish; it is never baked silently (the user's call).",
+   "how": "Checks the recipe; otherwise says why and suggests Bake ECurve object or Convert to mesh.",
+   "why": "An ECurve object made from shapes (extrude, revolve) is rebuilt from them, so a cut would vanish; it is never baked silently (the user's call).",
    "change": "Keep the message: it is the only explanation the user gets."
   },
   "func _knife_point": {
@@ -461,7 +461,7 @@
    "hash": "8d8f4be0f43f",
    "role": "The preview path of the cut between two clicks, over the surface.",
    "how": "Finds each click's node on the mesh, then walks the surface along the plane through the eye and both points; falls back to a straight line.",
-   "why": "Shows the cut as it will be made, not a straight line through the solid.",
+   "why": "Shows the cut as it will be made, not a straight line through the ECurve object.",
    "change": "Uses the same walk as `knife_apply_to` - keep them alike so preview and result match."
   },
   "func _node_on_edges": {
@@ -499,44 +499,44 @@
   },
   "func _draw_knife": {
    "hash": "6c6e9bf48232",
-   "role": "Draws the knife: the snap target lit, the placed cut solid, the cut to come dashed, ticks where it crosses edges, and each point marked by what it's on.",
+   "role": "Draws the knife: the snap target lit, the placed cut ECurve object, the cut to come dashed, ticks where it crosses edges, and each point marked by what it's on.",
    "how": "Projects the cached path (rebuilt only when the click count changes), draws dashes carried round bends, intersects on screen with the object's edges, and marks points by kind (square, diamond, ring, dot).",
    "why": "Clear feedback on where a cut will land and what it will split.",
    "change": "Called from ct_view's and mesh_view's drawing. Keep heavy work out - it runs every redraw; the path cache key is `path_n`."
   },
   "func knife_cut": {
-   "hash": "e6983d30107b",
-   "role": "Makes the cut from the placed points: a new edge across the solid.",
+   "hash": "5bbdf1a0c651",
+   "role": "Makes the cut from the placed points: a new edge across the ECurve object.",
    "how": "Calls `knife_apply_to` and ends the knife either way; on success it records `knife_due` so the redraw and undo step happen on later frames.",
    "why": "All of it in one frame took ~90 ms; spreading it keeps the view smooth.",
    "change": "Anything that edits or saves must finish a pending cut first (`_knife_step(true)`)."
   },
   "func _knife_step": {
    "hash": "ad34b68c3893",
-   "role": "Finishes a knife cut over frames: the solid's new look (on a worker), then the undo step, then a background relayout of the faces beside the cut.",
+   "role": "Finishes a knife cut over frames: the ECurve object's new look (on a worker), then the undo step, then a background relayout of the faces beside the cut.",
    "how": "A two-stage state in the `knife_due` meta, advanced once per frame (or all at once with `all`).",
    "why": "Keeps every frame light; the relayout makes the cut's faces follow the topology rules.",
    "change": "Called by curve_tools' process, and with `all` before saving or other edits. The relayout is gated by `KNIFE_RELAYOUT`."
   },
   "func knife_apply_to": {
-   "hash": "0c3b53d741db",
-   "role": "Cuts an edge-made solid along clicks: its mesh split along the path, the cut a new edge (or several), the edges it crosses split, its recipe rebuilt.",
+   "hash": "71d0b7e93810",
+   "role": "Cuts an edge-made ECurve object along clicks: its mesh split along the path, the cut a new edge (or several), the edges it crosses split, its recipe rebuilt.",
    "how": "Rebases the stored mesh to the shown one, puts each click on the mesh, walks the surface between them (gaps sliced), trims runs to face borders, cuts with EditMesh, welds points, remaps edge vertices, fits curves to the cuts and splits crossed edges; corners are made smooth.",
-   "why": "The cut becomes a true edge that shapes the solid like any other, so later edits keep working.",
-   "change": "Pure on the solid (tests call it directly). Returns {error} instead of half-cutting; keep that. Changing the spec format means changing the bake code too."
+   "why": "The cut becomes a true edge that shapes the ECurve object like any other, so later edits keep working.",
+   "change": "Pure on the ECurve object (tests call it directly). Returns {error} instead of half-cutting; keep that. Changing the spec format means changing the bake code too."
   },
   "func _split_edge_at": {
    "hash": "4926203dd781",
    "role": "Splits an existing edge in two where a cut ends on it, so edges meet at corners, never mid-edge.",
    "how": "Finds the open edge nearest the point, orders its mesh vertices along it, fits a curve to each half and hands the vertices to the half they're on; updates ids, chains and the curves list.",
-   "why": "An edge running past another's vertex would break the edge net the solid is built from.",
+   "why": "An edge running past another's vertex would break the edge net the ECurve object is built from.",
    "change": "Must keep `chains`, `ids`, `c0` and `fv` consistent - they're read together by the bake."
   },
   "func cancel_drag": {
    "hash": "06da9bd8a469",
    "role": "Right-click during a drag: everything back as it was when it began, no undo step.",
-   "how": "Restores a collection's place, or the curves and selection; only solids using changed curves are rebuilt, and their pending drag job is dropped.",
-   "why": "Restoring the whole state remade all ninety solids of a character; this stays cheap.",
+   "how": "Restores a collection's place, or the curves and selection; only ECurve objects using changed curves are rebuilt, and their pending drag job is dropped.",
+   "why": "Restoring the whole state remade all ninety ECurve objects of a character; this stays cheap.",
    "change": "A new drag kind needs its own restore branch here."
   }
  }
