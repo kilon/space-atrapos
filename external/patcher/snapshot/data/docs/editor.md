@@ -6,7 +6,7 @@ How the editor is organised, how its tooltips and this documentation work, and e
 ## overview | The editor
 Talos, the game's editor, is opened from the title screen (**Talos**) - or from inside a game: the **Esc menu's Talos** button, or **F8** (in space or on a planet; Settings > Controls to rebind). Opened from a game, it opens **over the game**: the game stays loaded underneath, paused, and the rail's way out reads **Back** - leaving Talos (Back, Esc, or F8 again) puts you straight back in it, as it was, with whatever you changed in Talos already applied. Its parts:
 - **Morpheas** - the game's assets in one editor: the procedural generators live (their code beside a viewport that rebuilds as you type, an inspector and a debugger; your own assets too) and the 3D models as ECurve objects, modelled with **ECurves** in the same viewport. See [Morpheas](doc:morpheas) and [Modelling: ECurves](doc:mesh).
-- **The data editor** - the quest, its dialogue, lore, the citizens' lines, and a browser of every sprite. See [The data editor](doc:data-editor).
+- **The data editor** - the quest, its dialogue, lore, and the citizens' lines. See [The data editor](doc:data-editor).
 - **The Library** - every asset of the game, alive, in rooms. See [The Library](doc:zoo).
 - **The Scenario Editor** - quests written as plain-sentence rules. See [Scenarios](doc:scenarios).
 - **The Level Editor** - opened in the game (right-click on a planet or in space), to reshape maps. See [Level Editor](doc:level-editor).
@@ -16,7 +16,7 @@ Talos, the game's editor, is opened from the title screen (**Talos**) - or from 
 
 Outside Talos, on the title screen: **Patch Notes** - every version of the game and its patches (see [Patch Notes](doc:patcher)) - and **Mods**, with the **Mod Editor**, which makes mods: your changes to the game, any of it, kept apart from it (see [Mods](doc:mods)).
 
-**The rail.** Talos opens on **Morpheas**. Down the left of every Talos screen runs one column of every tool, each an icon with its name: **Morpheas** at the top (the models' modelling is a part of it), then **Animation**, then **Proteas**, then **Effects**, then the data editor's pages (**Dialogue**, **Chapters**, **Lore**, **Citizens**, **Sprites**), and **Exit** (to the title screen) at the foot. The screen you're on is lit; the rail never moves or changes size. Click any of them to go straight there. Every tool stays as you left it while you're in another (it's built the first time you open it, then kept), so switching is instant and never asks about unsaved changes; **Exit** - or **Esc**, on any Talos screen, once there's nothing in it to cancel first (a selection, a room of the Library, a path being drawn) - does ask, tool by tool, for any unsaved work. The same from the keyboard anywhere in Talos: Ctrl+1 for Morpheas, Ctrl+2 to Ctrl+6 for the data editor's pages, Ctrl+7 Proteas, F4 Effects, F6 Morpheas's modelling (ECurves), F7 Animation.
+**The rail.** Talos opens on **Morpheas**. Down the left of every Talos screen runs one column of every tool, each an icon with its name: **Morpheas** at the top (the models' modelling is a part of it), then **Animation**, then **Proteas**, then **Effects**, then the data editor's pages (**Dialogue**, **Chapters**, **Lore**, **Citizens**), and **Exit** (to the title screen) at the foot. The screen you're on is lit; the rail never moves or changes size. Click any of them to go straight there. Every tool stays as you left it while you're in another (it's built the first time you open it, then kept), so switching is instant and never asks about unsaved changes; **Exit** - or **Esc**, on any Talos screen, once there's nothing in it to cancel first (a selection, a room of the Library, a path being drawn) - does ask, tool by tool, for any unsaved work. The same from the keyboard anywhere in Talos: Ctrl+1 for Morpheas, Ctrl+2 to Ctrl+5 for the data editor's pages, Ctrl+7 Proteas, F4 Effects, F6 Morpheas's modelling (ECurves), F7 Animation.
 
 **The header.** Each screen has one line at the top: its name, a short note on what it's for (status messages - "Saved...", "Reloaded" - appear there too), and the screen's own buttons on the right.
 
@@ -34,7 +34,7 @@ Hover any button, field or list for half a second to see its tooltip: its name, 
 
 ## shortcuts | Keyboard shortcuts
 **In a game:** F8 opens Talos over the game (paused underneath); F8 or Back returns to it.
-**Anywhere in Talos (the rail):** Ctrl+1 Morpheas · Ctrl+2 to Ctrl+6 the data editor's pages (Dialogue, Chapters, Lore, Citizens, Sprites) · F4 Effects · F6 Morpheas, modelling (ECurves) · F7 Animation.
+**Anywhere in Talos (the rail):** Ctrl+1 Morpheas · Ctrl+2 to Ctrl+5 the data editor's pages (Dialogue, Chapters, Lore, Citizens) · Ctrl+7 Proteas · F4 Effects · F6 Morpheas, modelling (ECurves) · F7 Animation.
 **Morpheas, a generator:** Ctrl+S save the file · Ctrl+N new asset · Ctrl+Space complete · Ctrl+click / F12 go to definition · Ctrl+F find · Ctrl+H replace · Ctrl+Shift+F find in files · Ctrl+/ comment · Ctrl+D a caret at the next match · Alt+click a caret · Ctrl+Shift+D duplicate line · Alt+Up / Alt+Down move lines · Ctrl+Z / Ctrl+Y undo / redo · F9 breakpoint · F5 continue (Shift+F5 stop) · F8 pause · F10 step over · F11 step into · Shift+F11 step out · Ctrl+F10 run to cursor · K bones · Space play / pause the motion · Shift+W wireframe · F frame the selection · F1 documentation · Esc exits Talos.
 **Data editor:** Ctrl+S save · Ctrl+R reload from file · Ctrl+P preview the stage's dialogue · Esc exits Talos (as the rail's Exit).
 **Scenario Editor:** Ctrl+S save · Ctrl+R reload · Ctrl+N new scenario · F5 test in game · F1 documentation · Esc exits Talos.
@@ -364,14 +364,14 @@ Every mesh ECurves makes - a bake, a conversion, a settle after an edit, a knife
 - Leaving Talos (or opening another model) with unsaved changes asks first: **Save**, **Discard** or **Stay**.
 
 # data | The data editor
-The editor's main screen: the main quest's stages, dialogue, chapters and lore, the citizens' lines, and the sprite browser.
+The editor's main screen: the main quest's stages, dialogue, chapters and lore, and the citizens' lines.
 
 ## data-editor | The data editor
-Talos opens here, from the title screen's **Talos** button. Its five pages - the top five of the rail - edit the game's text data; edits apply immediately in this session.
+Talos opens here, from the title screen's **Talos** button. Its four pages - edit the game's text data; edits apply immediately in this session.
 - **Save** (Ctrl+S) writes `data/main_quest.json` (stages, dialogue, chapters, lore) and `data/interactions.json` (citizens' lines).
 - **Reload** (Ctrl+R) throws away unsaved edits and reads those files again.
 - The rail opens the other tools; **Exit** (or Esc) returns to the title screen.
-Pages: [Dialogue](doc:dialogue) · [Chapters](doc:quest) · [Lore](doc:lore) · [Citizens](doc:interactions) · [Sprites](doc:sprites).
+Pages: [Dialogue](doc:dialogue) · [Chapters](doc:quest) · [Lore](doc:lore) · [Citizens](doc:interactions).
 
 ## dialogue | Dialogue and quest stages
 The list on the left is every stage of the main quest in order (it stays put; the stage on the right scrolls if it's long). Click one to edit it - its fields two to a row:
@@ -394,9 +394,6 @@ The lore the player unlocks during the quest. Pick an entry in the list to edit 
 
 ## interactions | Citizens' lines
 What Minoan citizens say when you click them: the **Minoan words** (shown in their speech bubble) and the **translation** (shown in the event log). A random line is picked each time. The plus button adds a line, the cross removes one.
-
-## sprites | Sprites
-Every sprite of the game, grouped (ships, stations, citizens, building pieces, effects...). Hover a thumbnail for its key, file and size. Sprites are cut from the reference sheets in `external/images/` by `tools/extract_sprites.py`; after re-running it, press **Reload sprites** (the first button in the header) to load the new ones.
 
 # zoo-ch | The Library
 A live preview of every asset of the game.

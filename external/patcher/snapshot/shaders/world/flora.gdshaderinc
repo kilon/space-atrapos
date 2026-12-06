@@ -71,6 +71,14 @@ float hash3(vec3 p) {
 	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
 }
 
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+// (linear to sRGB - the web's renderer's ALBEDO and EMISSION: see the fragment's end)
+vec3 to_srgb(vec3 c) {
+	c = max(c, vec3(0.0));
+	return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, step(c, vec3(0.0031308)));
+}
+#endif
+
 // (value noise: the leaves' grain - clusters of leaves and the gaps between)
 float vnoise(vec3 x) {
 	vec3 i = floor(x);
@@ -329,4 +337,10 @@ void fragment() {
 #endif
 		NORMAL = -NORMAL;     // (blades and leaves: both sides)
 	}
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	// (The web's renderer takes ALBEDO and EMISSION as sRGB and turns them to linear itself: worked out in linear
+	// here, they'd be darkened twice - the trees near black. So back to sRGB for it; BACKLIGHT it takes as it is.)
+	ALBEDO = to_srgb(ALBEDO);
+	EMISSION = to_srgb(EMISSION);
+#endif
 }

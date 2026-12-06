@@ -16,8 +16,8 @@
    "change": "Only `_load`, `_flush` and `use` write these; everything else reads after `_load`."
   },
   "const TOPICS": {
-   "hash": "25cf688db5e1",
-   "role": "The old fixed links from tooltip titles to Talos manual sections (first match wins), used after a section's own `keywords:`.",
+   "hash": "66a7a2ac5779",
+   "role": "The old fixed links from tooltip titles to Talos manual sections (first match wins), used after a section's own `keywords:`. The Sprites page's links went with that page.",
    "change": "Only consulted for the editor book. Prefer `keywords:` in the .md headings for new links; a section id here must exist in editor.md."
   },
   "var _books": {

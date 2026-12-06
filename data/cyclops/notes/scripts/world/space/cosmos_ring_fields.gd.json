@@ -5,11 +5,6 @@
   "change": "NEAR / FAR / TICK set how many sectors are out and how fast they follow you. The ring's plane comes from the giant (ring_frame): if CosmosPlanet's rings move, change it there too."
  },
  "blocks": {
-  "const TICK": {
-   "hash": "3a624974e4de",
-   "role": "How often it looks round (s) and how near a sector must be to be made, how far to be let go.",
-   "change": "NEAR against RingIceLook.SECTOR sets how many sectors are out at once (about 8 mid-ring at 3.2 km); FAR > NEAR so sectors don't flicker in and out."
-  },
   "var cosmos": {
    "hash": "5f42130175c3",
    "role": "Its Cosmos, the sectors out (by key), the ones being built, the look-round timer; shared by every ring: the ice meshes and the two materials.",
@@ -72,10 +67,10 @@
    "change": "Materials are shared by every sector (their clock set by each field)."
   },
   "func _collect": {
-   "hash": "e60ed8f7654b",
+   "hash": "62ec47144e6a",
    "role": "Puts a finished sector in - one a frame.",
-   "how": "A MultiMesh per mesh kind (the odd rocks on the first mesh) with the worker's buffer, a CosmosRocks set up from it (setup_ring), placed, added to Cosmos.fields.",
-   "why": "Spreading the node work over frames keeps every frame short.",
+   "how": "A MultiMesh per mesh kind (the odd rocks on the first mesh) with the worker's buffer - through `MMC.prep` / `MMC.buffer`, so in the web's renderer each instance carries a white colour beside its custom data - a CosmosRocks set up from it (setup_ring), placed, added to Cosmos.fields.",
+   "why": "Spreading the node work over frames keeps every frame short. The white colours keep the web build's ice from being tinted with garbage.",
    "change": "The materials list is per multimesh: three ice, then the odd one."
   },
   "func _drop": {
@@ -84,6 +79,11 @@
    "how": "Out of the list and Cosmos.fields, freed.",
    "why": "Far sectors cost draws and collision tests for nothing; what was mined is in the save already.",
    "change": "Never drop the field being mined (_look checks)."
+  },
+  "const MMC": {
+   "hash": "e5aa2fbb6bfc",
+   "role": "MMC (mm_compat.gd, loaded by path), the fix for MultiMeshes with custom data in the web's renderer; then how often it looks round (s) and how near a sector must be to be made, how far to be let go.",
+   "change": "NEAR against RingIceLook.SECTOR sets how many sectors are out at once (about 8 mid-ring at 3.2 km); FAR > NEAR so sectors don't flicker in and out."
   }
  }
 }

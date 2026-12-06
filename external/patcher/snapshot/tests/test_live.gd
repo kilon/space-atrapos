@@ -36,7 +36,7 @@ func test_pictures() -> void:
 	var l: Node = load("res://scripts/core/live_link.gd").new()
 	l._new_files["res://data/sprites/brand_new.png"] = true
 	check(l._needs_restart(["res://data/sprites/brand_new.png"]).begins_with("a new picture"), "a new picture: restart")
-	check_eq(l._needs_restart(["res://data/sprites/nav_beacon.png"]), "", "a changed one: no restart (imported and reloaded)")
+	check_eq(l._needs_restart(["res://data/sprites/ship_player.png"]), "", "a changed one: no restart (imported and reloaded)")
 	l.free()
 
 

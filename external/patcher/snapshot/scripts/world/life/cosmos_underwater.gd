@@ -23,6 +23,7 @@ extends Node3D
 ## Cosmos adds one (it watches `cosmos.cam`, `cosmos.planets`, `cosmos.walker`):
 ##   underwater = CosmosUnderwater.new(); underwater.cosmos = self; add_child(underwater)
 
+const MMC := preload("res://scripts/world/models/mm_compat.gd")   # (MultiMeshes with custom data in the web's renderer: white colours too)
 const FX := preload("res://shaders/world/underwater.gdshader")          # (pass 1: the absorption, the caustics - multiplied)
 const GLOW := preload("res://shaders/world/underwater_glow.gdshader")   # (pass 2: the water's light, shafts, the surface - added)
 const SNOW := preload("res://shaders/world/underwater_snow.gdshader")
@@ -155,12 +156,14 @@ static func snow_multimesh(n: int) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
+	MMC.prep(mm)
 	mm.mesh = q
 	mm.instance_count = n
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
 	for i in n:
 		mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), pow(rng.randf(), 3.0)))
+	MMC.white(mm)
 	mm.custom_aabb = q.custom_aabb
 	return mm
 
@@ -349,7 +352,7 @@ func _collect() -> void:
 		var mm := mmi.multimesh
 		mm.instance_count = buf.size() / w
 		if buf.size() > 0:
-			mm.buffer = buf
+			mm.buffer = MMC.buffer(buf) if int(a[0]) < 0 else buf   # (the rocks': custom data - white colours too in the web's renderer)
 		counts["rock" if int(a[0]) < 0 else str(design["plants"][int(a[0])]["kind"])] = buf.size() / w
 
 
@@ -376,6 +379,7 @@ func _make_nodes() -> void:
 	var rm := MultiMesh.new()
 	rm.transform_format = MultiMesh.TRANSFORM_3D
 	rm.use_custom_data = true
+	MMC.prep(rm)
 	rm.mesh = rock_mesh()
 	_rock_mmi = MultiMeshInstance3D.new()
 	_rock_mmi.name = "Sea_rocks"
@@ -440,6 +444,7 @@ func _group(mesh: Mesh, n: int, seed: int, mat: ShaderMaterial) -> MultiMeshInst
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
+	MMC.prep(mm)
 	mm.mesh = mesh
 	mm.instance_count = n
 	var rng := RandomNumberGenerator.new()
@@ -448,6 +453,7 @@ func _group(mesh: Mesh, n: int, seed: int, mat: ShaderMaterial) -> MultiMeshInst
 		var s := Vector3(rng.randf(), rng.randf(), rng.randf())
 		mm.set_instance_transform(i, Transform3D.IDENTITY)   # (the shader places each: its slot)
 		mm.set_instance_custom_data(i, Color(s.x, s.y, s.z, rng.randf()))
+	MMC.white(mm)
 	mm.custom_aabb = AABB(Vector3.ONE * -16.0, Vector3.ONE * 32.0)   # (the slots' wander: within this)
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
@@ -865,12 +871,14 @@ static func warm(vp: Node) -> void:
 	var fm := MultiMesh.new()
 	fm.transform_format = MultiMesh.TRANSFORM_3D
 	fm.use_custom_data = true
+	MMC.prep(fm)
 	var fmesh := ArrayMesh.new()
 	fmesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _fish(rng, Color.SLATE_GRAY, Color.WHITE, Color.GOLD, 1.5, true))
 	fm.mesh = fmesh
 	fm.instance_count = 1
 	fm.set_instance_transform(0, Transform3D.IDENTITY)
 	fm.set_instance_custom_data(0, Color(0.5, 0.5, 0.5, 0.3))
+	MMC.white(fm)
 	var fmi := MultiMeshInstance3D.new()
 	fmi.multimesh = fm
 	fmi.material_override = life_material(0, 0.4, 0.2)

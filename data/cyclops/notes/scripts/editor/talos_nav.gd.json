@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const EDITOR": {
-   "hash": "b961695ce339",
-   "role": "The layout and the catalogue: the data editor and title scenes, the rail's fixed size and corner, every tool's row (id, name, icon, keys, tooltip), the Ctrl+digit order, the data pages, each tool's scene, which tools have scenes, and id aliases (\"mesh\" means Morpheas's modelling).",
-   "change": "Rows of `TOOLS` are [id, name, icon, keys, text]; a plain \"\" is a separator. Tooltip key texts are written by hand - keep them in step with `PAGES` and `Keys._input`."
+   "hash": "a848ceae442a",
+   "role": "The layout and the catalogue: the data editor and title scenes, the rail's fixed size and corner, every tool's row (id, name, icon, keys, tooltip), the Ctrl+digit order, the data pages (four: Dialogue, Chapters, Lore, Citizens), each tool's scene, which tools have scenes, and id aliases (\"mesh\" means Morpheas's modelling).",
+   "change": "Rows of `TOOLS` are [id, name, icon, keys, text]; a plain \"\" is a separator. In `PAGES` a \"\" is a free key: Ctrl+6 (the Sprites page's once) does nothing, so Proteas stays on Ctrl+7. Tooltip key texts are written by hand - keep them in step with `PAGES` and `Keys._input`."
   },
   "var focus_model": {
    "hash": "63f692512bf1",

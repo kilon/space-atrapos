@@ -5,11 +5,6 @@
   "change": "- A new entry: add a dictionary to `list()` (id, label, category from MorpheasAdapters.CATEGORIES, source, about, empires, params, build) and write its `_build` function below.\n- Params are [key, default, lo, hi] / [key, default, [options]] / [key, bool]; read them with defaults from `c[\"params\"]`.\n- Keep builds worker-safe: no scene tree, no nodes in the tree; free what you don't return.\n- Check it in Talos > Morpheas on the entry; tests/test_morpheas.gd builds every adapter."
  },
  "blocks": {
-  "const PLANET_TYPES": {
-   "hash": "3276c04ad844",
-   "role": "The choices Morpheas offers for planet type, sea-life kind and dig shape.",
-   "change": "Keep `PLANET_TYPES` in step with Planets.TYPES and `SEA_LIFE` with UnderwaterLook's kinds (each name matches by prefix in `_sea_life`)."
-  },
   "func list": {
    "hash": "72aa9a76415e",
    "role": "Morpheas's catalogue of the world's looks: each entry's name, category, source script, description, empires, parameters and build function - interiors (ports, ships' insides, dungeons and caves), planets, their ground, waters, dug ground and caves, sea life, roads, towns' fields, lamps and harbours, sea ships, the building kit, stars, gas giants' air, floating bases, megaships, lightning, Arachne, the rings' ice, sky whales, gates, the empires' looks, animals, effects (particles, weather, twisters, solar storms), loot and minerals.",
@@ -440,10 +435,10 @@
   },
   "func _ring_ice": {
    "role": "Previews a patch of a ringed giant's ice as the game builds a sector (RingIceLook.build).",
-   "how": "Builds the shared meshes and a patch `patch` m square (its density scaled to the patch, at least a few rocks), then a MultiMesh per mesh kind with the worker's buffer as is, the ice's material (the odd rocks' darker one for the last).",
-   "why": "The same functions as the game (CosmosRingFields): what Morpheas shows is what flies past you.",
+   "how": "Builds the shared meshes and a patch `patch` m square (its density scaled to the patch, at least a few rocks), then a MultiMesh per mesh kind with the worker's buffer, the ice's material (the odd rocks' darker one for the last). `MMC.prep` and `MMC.buffer` give each white colours too in the web's renderer (elsewhere the buffer goes in as is).",
+   "why": "The same functions as the game (CosmosRingFields): what Morpheas shows is what flies past you - in the web build too, where custom data without colours tints the instances with garbage.",
    "change": "The look's params are width / length / density / odd_share; new ones go in the entry's params and here.",
-   "hash": "a7bdda1f7dbe"
+   "hash": "13abe02549e7"
   },
   "func _arachne": {
    "role": "Builds Arachne for Morpheas as the game shows her: her web with its caught ships, her in a frame of her scuttle at her hub, and the lit cloud behind - at a size, with the light and the eyes set.",
@@ -451,6 +446,11 @@
    "why": "In the game she shows only for a moment of flickering light; here she holds still, lit, so her shape and each frame of her gait can be looked over. The card's size and offset follow CosmosArachne's so it looks the same.",
    "change": "Frame, size, light and eyes are the params; the shape numbers are ArachneLook's consts. If CosmosArachne changes how it places her or the card, change it here too.",
    "hash": "e95b24911632"
+  },
+  "const MMC": {
+   "hash": "dea0c22244e2",
+   "role": "MMC (mm_compat.gd, loaded by path), the fix for MultiMeshes with custom data in the web's renderer; then the choices Morpheas offers for planet type, sea-life kind and dig shape.",
+   "change": "Keep `PLANET_TYPES` in step with Planets.TYPES and `SEA_LIFE` with UnderwaterLook's kinds (each name matches by prefix in `_sea_life`). Any MultiMesh with custom data built here goes through MMC (`prep`, then `buffer` or `white`)."
   }
  }
 }

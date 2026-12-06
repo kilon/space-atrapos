@@ -941,7 +941,7 @@ func _talos() -> void:
 	await _set_scene(host)
 	for i in 10:
 		await process_frame
-	for id in ["dialogue", "chapters", "lore", "citizens", "sprites"]:
+	for id in ["dialogue", "chapters", "lore", "citizens"]:
 		host.show_tool(id)
 		await _measure("talos: %s" % id)
 	host.show_tool("morpheas")
@@ -980,7 +980,7 @@ func _talos() -> void:
 	for i in 3:
 		await process_frame
 	# Every tool built by now: going round the rail, a tool every 10 frames.
-	var order := ["mesh", "dialogue", "anim", "lore", "sprites", "chapters", "citizens"]
+	var order := ["mesh", "dialogue", "anim", "lore", "chapters", "citizens"]
 	var k := [0]
 	_drive = func():
 		if Engine.get_process_frames() % 10 == 0:

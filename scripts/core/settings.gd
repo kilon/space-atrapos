@@ -142,10 +142,17 @@ func apply_antialias() -> void:
 ## triangles (towards one a pixel), higher: cheaper. Applies at once.
 const DETAILS := [[0.5, "Finest (0.5 px)"], [1.0, "Fine (1 px)"], [2.0, "Balanced (2 px)"], [4.0, "Fast (4 px)"]]
 const DETAIL_DEFAULT := 1.0
-var detail := DETAIL_DEFAULT
+## In a browser: Fast (its renderer's draw calls cost the page's one thread - 52 -> 59 FPS at 1080p on the
+## test machine); elsewhere DETAIL_DEFAULT.
+const DETAIL_WEB := 4.0
+var detail := detail_default()
+
+
+static func detail_default() -> float:
+	return DETAIL_WEB if OS.has_feature("web") else DETAIL_DEFAULT
 
 func set_detail(px: float) -> void:
-	detail = px if DETAILS.any(func(d): return is_equal_approx(float(d[0]), px)) else DETAIL_DEFAULT
+	detail = px if DETAILS.any(func(d): return is_equal_approx(float(d[0]), px)) else detail_default()
 	apply_detail()
 	_queue_save()
 
@@ -320,7 +327,7 @@ func reset_to_defaults() -> void:
 	_apply_character_graphics()
 	antialias = ANTIALIAS_DEFAULT
 	apply_antialias()
-	detail = DETAIL_DEFAULT
+	detail = detail_default()
 	apply_detail()
 	terrain_3d = true
 	autosave_minutes = AUTOSAVE_DEFAULT
@@ -548,7 +555,7 @@ func save_settings() -> void:
 	cfg.set_value("display", "character_graphics", character_graphics)
 	cfg.set_value("display", "terrain_3d", terrain_3d)
 	cfg.set_value("display", "antialias", antialias)
-	cfg.set_value("display", "detail", detail)
+	cfg.set_value("display", "detail_web" if on_web() else "detail", detail)   # (the web's own key: its default became Fast - the old default saved under "detail" isn't carried over)
 	cfg.set_value("game", "autosave_minutes", autosave_minutes)
 	cfg.set_value("game", "autosave_events", autosave_events)
 	cfg.set_value("game", "day_length", day_length)
@@ -582,9 +589,9 @@ func load_settings() -> void:
 	terrain_3d = bool(cfg.get_value("display", "terrain_3d", true))
 	antialias = str(cfg.get_value("display", "antialias", ANTIALIAS_DEFAULT))
 	apply_antialias.call_deferred()
-	detail = float(cfg.get_value("display", "detail", DETAIL_DEFAULT))
+	detail = float(cfg.get_value("display", "detail_web" if on_web() else "detail", detail_default()))
 	if not DETAILS.any(func(d): return is_equal_approx(float(d[0]), detail)):
-		detail = DETAIL_DEFAULT
+		detail = detail_default()
 	apply_detail.call_deferred()
 	pass
 	autosave_minutes = int(cfg.get_value("game", "autosave_minutes", AUTOSAVE_DEFAULT))

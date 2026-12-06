@@ -5,11 +5,6 @@
   "change": "- Field size and density: `COUNT`, `SPREAD`, the radius formula in `setup`.\n- `_turn` must match rock.gdshader's rotation exactly, or veins and pits drift off the rocks.\n- Saved data is keyed by rock index: changing `COUNT` or the order rocks are drawn in `setup` scrambles old saves' mined rocks.\n- Test by mining in a field (CosmosMining); watch `fps_test.py 3d` after adding per-rock work."
  },
  "blocks": {
-  "const COUNT": {
-   "hash": "b32f3c909a01",
-   "role": "The field's shape and material: how many rocks, how wide, the shader, the field kinds (iron twice as likely), their stone tones, ore per metre of radius - and an asteroid's properties for Morpheas: PROPS (its shape, pose and mesh) and PARTS (one piece - its body: its surface's noise and its marks).",
-   "change": "Raise `COUNT` with care: every rock is a multimesh instance and a loop step in `ray`. A new kind needs a tone and a Mining recipe for it. A new property: a row (its default the rock as the game makes it) and its use in `_rock_shaped` or `_rock_posed`."
-  },
   "var rocks": {
    "hash": "c13d4f413158",
    "role": "The field's live state: each rock's place and radius (what collisions and the miner read), the kind, the save key, the tumble clock, per-rock instance data, the multimeshes, each mesh's noise, the ore states, the carved rocks and the mesh seeds.",
@@ -21,9 +16,9 @@
    "change": "A finer `FINE` costs worker time on every rebuild; a lower `REBUILD` rebuilds more often. Over `CRATERS`, the smallest plain crater is dropped."
   },
   "func setup": {
-   "hash": "d9d3ac30d74a",
+   "hash": "cae05064dca8",
    "role": "Builds the field from its seed: picks the kind, scatters the rocks, makes the three meshes and multimeshes, then applies what the save says was mined.",
-   "how": "Rocks go in a flattened gaussian cloud, most small (radius from a power curve); each gets a random tumble axis and speed in the instance's custom data, which the shader reads. Then `_restore_mined` lays the save over them.",
+   "how": "Rocks go in a flattened gaussian cloud, most small (radius from a power curve); each gets a random tumble axis and speed in the instance's custom data, which the shader reads - each MultiMesh `MMC.prep`ped before its count and `MMC.white`ned after, so the web's renderer gets white colours too. Then `_restore_mined` lays the save over them.",
    "why": "Doing it from one seed makes the field the same on every visit, so only mined rocks need saving.",
    "change": "Keep the order of random calls if old saves matter: rock indices are the save's keys. Called by Cosmos when a system is built."
   },
@@ -119,9 +114,9 @@
    "change": "Called by CosmosMining with unit-space points. Depth is capped at 0.7 for merged craters so a rock never caves through."
   },
   "func _carve_step": {
-   "hash": "d13504fb2b82",
+   "hash": "e3af7b3111cb",
    "role": "Keeps a carved rock's own mesh up to date, at most every `REBUILD` seconds.",
-   "how": "When the worker is done, it makes the ArrayMesh (LOD later), creates the rock's one-instance multimesh the first time (in its own multimesh's material - a ring's odd rock stays dark) or swaps its mesh; when dirty, it copies the craters and starts a new worker task.",
+   "how": "When the worker is done, it makes the ArrayMesh (LOD later), creates the rock's one-instance multimesh the first time (in its own multimesh's material - a ring's odd rock stays dark; with MMC's white colour for the web's renderer) or swaps its mesh; when dirty, it copies the craters and starts a new worker task.",
    "why": "Rebuilding a 48x24 sphere on the main thread each cut would hitch; the worker and the pacing keep mining smooth.",
    "change": "The worker only reads its copied craters and writes `out`; keep it that way (no shared state)."
   },
@@ -201,6 +196,11 @@
    "why": "A field has one kind; a ring is ice with now and then another rock in it - one field, rocks of two kinds.",
    "change": "Used for the ore (state), the target's name (CosmosMining.lock) and the target card.",
    "hash": "fa7a7310705a"
+  },
+  "const MMC": {
+   "hash": "5f5b707e75f3",
+   "role": "MMC (mm_compat.gd, loaded by path), the fix for MultiMeshes with custom data in the web's renderer; then the field's shape and material: how many rocks, how wide, the shader, the field kinds (iron twice as likely), their stone tones, ore per metre of radius - and an asteroid's properties for Morpheas: PROPS (its shape, pose and mesh) and PARTS (one piece - its body: its surface's noise and its marks).",
+   "change": "Raise `COUNT` with care: every rock is a multimesh instance and a loop step in `ray`. A new kind needs a tone and a Mining recipe for it. A new property: a row (its default the rock as the game makes it) and its use in `_rock_shaped` or `_rock_posed`. A new MultiMesh with custom data goes through MMC."
   }
  }
 }

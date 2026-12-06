@@ -1,7 +1,7 @@
 {
  "file": {
   "role": "The running game's door for live coding, an autoload active only in debug runs from the project. It watches the game's files and hot reloads what changed (or restarts the game back where you were), serves tools/live.py over a local TCP socket, and opens the Alt + right-click developer menu and the Inspector.",
-  "principles": "- Never break the running game: new code is compiled on the side first; if it fails, the old code runs on.\n- Never stutter: the file watcher, picture imports, sheet cutting and restart checks all run on threads or in other processes; the main thread only takes their results.\n- A change hot reload can't take safely (a new `class_name`, a variable removed, a variable added to live objects) restarts the game instead, saved and resumed where you were.\n- Local only and debug only: it listens on 127.0.0.1, and exports or headless runs (the tests) leave it off.",
+  "principles": "- Never break the running game: new code is compiled on the side first; if it fails, the old code runs on.\n- Never stutter: the file watcher, picture imports and restart checks all run on threads or in other processes; the main thread only takes their results.\n- A change hot reload can't take safely (a new `class_name`, a variable removed, a variable added to live objects) restarts the game instead, saved and resumed where you were.\n- Local only and debug only: it listens on 127.0.0.1, and exports or headless runs (the tests) leave it off.",
   "change": "- A new command for tools/live.py: add a case to `handle` and describe it in the header comment.\n- A data file the game caches itself: add it to `DATA_RELOAD` with the function that reads it again.\n- A screen that should rebuild after a reload: add its script file and method to `SCREENS`.\n- tests/test_live.gd covers the restart checks; this file itself can't hot reload - a change to it restarts the game."
  },
  "blocks": {
@@ -17,13 +17,13 @@
   },
   "const SHEETS_DIR": {
    "hash": "cf1d6db14ce1",
-   "role": "Where the reference tile sheets live and how to recognise one: a changed sheet is cut into its pieces by tools/extract_sprites.py.",
-   "change": "Keep `SHEET_MATCH` in step with the sheets' file names and the cutting script's expectations."
+   "role": "Unused now: where the 2D game's tile sheets lived and how to recognise one - a changed sheet used to be cut into data/sprites here. Gone with those sprites; kept only so the running game's live reload holds.",
+   "change": "Nothing reads these; a publish may remove them."
   },
   "var _cutting": {
    "hash": "feb979c888b4",
-   "role": "The sheets being cut right now, each with its thread, so one sheet is never cut twice at once.",
-   "change": "Filled by `_cut_sheet`, emptied by `_cut_done` once the thread is waited for."
+   "role": "Unused now: the sheets being cut, each with its thread - the cutting went with the 2D game's sprites. Kept only so the running game's live reload holds.",
+   "change": "Nothing fills it; a publish may remove it."
   },
   "const WATCH_EXT": {
    "hash": "a2e171387900",
@@ -456,7 +456,7 @@
   },
   "var _watch_thread": {
    "hash": "361db4b6722c",
-   "role": "The watcher thread and what it hands over: changed files, changed sheets, new files, behind one mutex.",
+   "role": "The watcher thread and what it hands over: changed files and new files, behind one mutex (`_changed_sheets` is left over from the sheet cutting and stays empty).",
    "change": "Touch these only under `_watch_mutex`."
   },
   "func _start_watch": {
@@ -481,9 +481,9 @@
    "change": "Join any new thread here too."
   },
   "func _watch_loop": {
-   "hash": "6ea001b1558f",
-   "role": "The watcher thread: every 0.5 s it checks the watched files' and sheets' times.",
-   "how": "Records times on the first pass, then lists changed and new files and hands them over under the mutex.",
+   "hash": "6088822e4295",
+   "role": "The watcher thread: every 0.5 s it checks the watched files' times.",
+   "how": "Records times on the first pass, then lists changed and new files and hands them over under the mutex. The 2D tile sheets in external/images aren't scanned any more.",
    "why": "Polling times is simple and works in any folder.",
    "change": "No scene-tree work on this thread; the 0.5 s pace and 50 ms stop check are in the loop."
   },
@@ -502,25 +502,11 @@
    "change": "Runs on the main thread via `call_deferred`."
   },
   "func _watch_step": {
-   "hash": "e6d0fee51c5e",
+   "hash": "82dc194600d8",
    "role": "Takes the watcher's findings on the main thread and acts on them.",
-   "how": "Swaps out the lists under the lock, marks new files, cuts changed sheets and calls `reload`.",
+   "how": "Swaps out the lists under the lock, marks new files and calls `reload` with the changed ones.",
    "why": "Reloads must happen on the main thread.",
    "change": "Skips the lock when nothing changed, to stay free per frame."
-  },
-  "func _cut_sheet": {
-   "hash": "f3ed75c87bc9",
-   "role": "Cuts a changed tile sheet into pieces on a thread.",
-   "how": "Runs tools/extract_sprites.py, then `_cut_done`.",
-   "why": "The pieces then arrive in data/sprites and hot reload like any picture.",
-   "change": "Keep the script's arguments in step."
-  },
-  "func _cut_done": {
-   "hash": "2ebc8e09593d",
-   "role": "Finishes a cut: joins the thread and logs the result.",
-   "how": "Counts output lines as pieces.",
-   "why": "Errors land in the event log.",
-   "change": "Runs on the main thread."
   },
   "func set_auto_reload": {
    "hash": "ea0e7acd9498",

@@ -14,6 +14,7 @@ extends Node3D
 ## atmosphere shell (scattering worked out per pixel against the depth
 ## buffer: the halo from space, the sky and the haze on the ground).
 
+const MMC := preload("res://scripts/world/models/mm_compat.gd")   # (MultiMeshes with custom data in the web's renderer: white colours too)
 const PATCH := 24               # quads a patch side
 ## Levels and the geomorph between them. A patch splits when the camera's nearer
 ## than SPLIT of its sizes to its nearest point (its bounding sphere: centre, rad),
@@ -997,9 +998,10 @@ func _stands_draw(p: Patch, res: Dictionary) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
+	MMC.prep(mm)
 	mm.mesh = FloraLods.impostor_mesh()
 	mm.instance_count = e[1]
-	mm.buffer = e[0]
+	mm.buffer = MMC.buffer(e[0])
 	mm.custom_aabb = box
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
@@ -1233,6 +1235,7 @@ func _nf_collect() -> void:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_custom_data = true
+			MMC.prep(mm)
 			mm.mesh = g[2]
 			mmi = MultiMeshInstance3D.new()
 			mmi.multimesh = mm
@@ -1243,7 +1246,7 @@ func _nf_collect() -> void:
 		var m := mmi.multimesh
 		if m.instance_count != buf.size() / 16:
 			m.instance_count = buf.size() / 16
-		m.buffer = buf
+		m.buffer = MMC.buffer(buf)
 		m.custom_aabb = e[1]
 		mmi.visible = true
 	_nf_busy = false
@@ -1412,9 +1415,10 @@ func _collect() -> void:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_custom_data = true
+			MMC.prep(mm)
 			mm.mesh = rock_mesh()
 			mm.instance_count = p.rock_n
-			mm.buffer = p.rock_buf
+			mm.buffer = MMC.buffer(p.rock_buf)
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = mm
 			mmi.material_override = _rock_mat

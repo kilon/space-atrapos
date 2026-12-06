@@ -11,6 +11,17 @@ throwaway user data). One process: `godot --headless --path . -s tests/run_tests
 XDG_DATA_HOME to a scratch folder). Talos is the game's editor (title screen > Talos); the docs are
 data/docs/*.md (F1).
 
+## Claude's memory and settings: in the game folder (synced to every machine)
+
+Since 2026-12-06 (the user: "make sure windows has full access to all the rules and configurations i made with
+claude"): Claude's memory for this project - its rules and notes from past sessions - lives in
+`external/claude/memory/` (MEMORY.md is the index; one fact a file), and the user's global Claude settings in
+`external/claude/user_settings.json`. MEGA syncs the game folder between the Linux and Windows machines; git ignores
+external/ (never pushed: some notes are private). On Linux ~/.claude/projects/<this project>/memory and
+~/.claude/settings.json are links to them. **On a machine where your own memory folder doesn't show these (Windows),
+read `external/claude/memory/MEMORY.md` at the start and the memories it points to, follow them as your memory, and
+write new memories there** (external/claude/README.md: linking it so it loads by itself).
+
 ## Code layout
 
 - `scripts/core/` - engine-level services, mostly autoloads: Settings, SaveGame, Keybinds, Sfx/Music/Voice,

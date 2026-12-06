@@ -40,9 +40,8 @@ extends Node
 
 const PORT := 6070
 var watch_dirs := _tree_of(["res://scripts", "res://shaders"]) + ["res://data", "res://data/sprites"]
-## Reference sheets the pieces are cut from (external/images is outside the game):
-## a changed one is cut again (tools/extract_sprites.py, on a thread) - its new
-## pieces then come in through data/sprites like any changed picture.
+## (The 2D game's tile sheets were cut into data/sprites here when they changed - gone with its sprites;
+## these stay for the live session, unused, till a publish.)
 const SHEETS_DIR := "res://external/images"
 const SHEET_MATCH := "tile_sheet"
 var _cutting := {}                 # sheet -> Thread
@@ -1064,14 +1063,6 @@ func _watch_loop() -> void:
 					if not times.has(p):
 						fresh.append(p)
 				times[p] = t
-		for f in DirAccess.get_files_at(SHEETS_DIR):
-			if not f.contains(SHEET_MATCH) or f.get_extension() != "png":
-				continue
-			var p := SHEETS_DIR.path_join(f)
-			var t := FileAccess.get_modified_time(p)
-			if not first and times.get(p, -1) != t:
-				sheets.append(f)
-			times[p] = t
 		first = false
 		if not changed.is_empty() or not sheets.is_empty():
 			_watch_mutex.lock()
@@ -1125,40 +1116,13 @@ func _watch_step(_delta: float) -> void:
 	_watch_mutex.lock()
 	var changed := _changed
 	_changed = []
-	var sheets := _changed_sheets
 	_changed_sheets = []
 	for p in _fresh:
 		_new_files[p] = true
 	_fresh = []
 	_watch_mutex.unlock()
-	for f in sheets:
-		if not _cutting.has(f):
-			_cut_sheet(f)
 	if not changed.is_empty():
 		reload(changed)
-
-
-## Cuts a changed tile sheet into its pieces (data/sprites/tile_*.png) on a
-## thread; the watcher then reloads them.
-func _cut_sheet(f: String) -> void:
-	event("reload", "%s changed - cutting its pieces (tools/extract_sprites.py)" % f)
-	var th := Thread.new()
-	_cutting[f] = th
-	th.start(func():
-		var out := []
-		var code := OS.execute("python3", [ProjectSettings.globalize_path("res://tools/extract_sprites.py"), f], out, true)
-		_cut_done.call_deferred(f, code, "".join(out)))
-
-
-func _cut_done(f: String, code: int, out: String) -> void:
-	var th: Thread = _cutting.get(f)
-	if th:
-		th.wait_to_finish()
-	_cutting.erase(f)
-	if code == 0:
-		event("reload", "%s cut: %d pieces" % [f, out.count("\n")])   # (the watcher finds them changed)
-	else:
-		event("error", "cutting %s failed (%d): %s" % [f, code, out.right(400)])
 
 
 func set_auto_reload(on: bool) -> void:

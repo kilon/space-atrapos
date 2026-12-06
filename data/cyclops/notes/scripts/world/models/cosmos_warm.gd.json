@@ -5,11 +5,6 @@
   "change": "- A new kind of 3D visual (new shader, material features, vertex layout or lighting) gets a draw here: add a `_name` function and put it in the `_queue` list in `_ready` (CLAUDE.md requires it).\n- Draw it the way the game does - same mesh format (CUSTOM channels, MultiMesh custom data, skinning), shadows on if the game's cast them.\n- New scenes or models the first minutes need go in `PRELOAD`/`FIRST_PEOPLE` (the game waits for those) or `LATER`/`LATER_PEOPLE`.\n- Check with `tools/fps_test.py loading` and `3d`: a missed warm-up shows as a first-sight hitch."
  },
  "blocks": {
-  "const PER_FRAME": {
-   "hash": "df0fb27518fa",
-   "role": "What's done and loaded: `PER_FRAME` draws a frame; `PRELOAD` and `FIRST_PEOPLE` - the scene, scripts, HUD and character models a new game needs first (the game waits for them); `LATER` and `LATER_PEOPLE` - menus and other empires' people, loaded after. With them MEGA: the megaships' scripts (loaded by path), loaded on a thread with LATER.",
-   "change": "Add a path or a character id to the list matching when it's first needed; models are found as res://art/<id>_3d/<id>.glb. Raising `PER_FRAME` finishes sooner but lengthens title frames."
-  },
   "var _later_asked": {
    "hash": "81db26b98b68",
    "role": "The warm-up's state: whether the later loads were asked for, `done` (once a run), the loaded resources kept in `_pre`, the materials kept in `_kept`, the viewport, the queue of draws and the frames to wait after the last.",
@@ -231,9 +226,9 @@
    "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
   },
   "func _rocks": {
-   "hash": "64c4ad563fd8",
+   "hash": "09f78105182e",
    "role": "Warms the asteroids' shader as a MultiMesh with custom data.",
-   "how": "One rock instance with custom data, as CosmosRocks scatters them, in `_dest` on a worker.",
+   "how": "One rock instance with custom data, as CosmosRocks scatters them, in `_dest` on a worker - `MMC.prep` / `MMC.white` give it white colours in the web's renderer, the same layout the game draws there.",
    "why": "Drawing once compiles its shader and pipelines now, at the title, rather than the first time it comes into view. Built on a worker (ON_WORKER) into a holder, so its making costs the title no frame.",
    "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
   },
@@ -252,9 +247,9 @@
    "change": "A new EmpireKit material or variant (e.g. a new `mat` kind) must be drawn here too, in every layout the game uses it in."
   },
   "func _flora": {
-   "hash": "6c8e80c88228",
+   "hash": "c2580a8a24d2",
    "role": "Warms the plants: crystal flora, trees' leaf shader, impostor cards, and tree level meshes, each in its own layout.",
-   "how": "Draws a crystal MultiMesh, a leaf mesh with UV2, an impostor MultiMesh with custom data, and a level mesh with CUSTOM0 in `FloraLods.FMT`. All into `_dest`, on a worker.",
+   "how": "Draws a crystal MultiMesh, a leaf mesh with UV2, an impostor MultiMesh with custom data, and a level mesh with CUSTOM0 in `FloraLods.FMT`. All into `_dest`, on a worker. The two MultiMeshes with custom data go through `MMC.prep` / `MMC.white` (white colours too in the web's renderer), as the game's trees do.",
    "why": "Drawing once compiles its shader and pipelines now, at the title, rather than the first time it comes into view. Built on a worker (ON_WORKER) into a holder, so its making costs the title no frame.",
    "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
   },
@@ -480,6 +475,11 @@
    "why": "What the game makes only once its scripts are in (the megaships: MEGA, ~40 ms each to compile) never load()s and compiles them in a frame of play; the caller just tries again later.",
    "change": "Used by cw_base's build and cw_talk's _towns_tick for MEGA. Paths must exist (ResourceLoader.exists is checked in `_ask`).",
    "hash": "50759b498ba6"
+  },
+  "const MMC": {
+   "hash": "ad63e7835313",
+   "role": "MMC (mm_compat.gd, loaded by path): the warm-up's MultiMeshes with custom data carry white colours in the web's renderer, as the game's do. Then what's done and loaded: `PER_FRAME` draws a frame; `PRELOAD` and `FIRST_PEOPLE` - the scene, scripts, HUD and character models a new game needs first (the game waits for them); `LATER` and `LATER_PEOPLE` - menus and other empires' people, loaded after. With them MEGA: the megaships' scripts (loaded by path), loaded on a thread with LATER.",
+   "change": "Add a path or a character id to the list matching when it's first needed; models are found as res://art/<id>_3d/<id>.glb. Raising `PER_FRAME` finishes sooner but lengthens title frames."
   }
  }
 }

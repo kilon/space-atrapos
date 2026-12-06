@@ -1,10 +1,7 @@
 class_name DevMode
 extends Control
 ## Talos, the game-data editor (main menu > Talos): edit the main quest's dialogue,
-## objectives, rewards, chapters and lore and the NPC interaction texts, and
-## browse the sprites (SPRITES tab: data/sprites/*.png, cut from
-## external/images/ by tools/extract_sprites.py; "Reload sprites" picks up
-## new ones). "Save to file" writes data/main_quest.json and
+## objectives, rewards, chapters and lore and the NPC interaction texts. "Save to file" writes data/main_quest.json and
 ## data/interactions.json. "Open the Library" shows every asset animated (Library).
 
 signal closed
@@ -14,7 +11,7 @@ signal fx_requested
 signal mesh_requested
 signal anim_requested
 
-const TABS := ["DIALOGUE", "CHAPTERS", "LORE", "CITIZENS", "SPRITES"]
+const TABS := ["DIALOGUE", "CHAPTERS", "LORE", "CITIZENS"]
 const ACCENT := Color(1.0, 0.55, 0.25)
 
 ## The dialogue box used to preview a stage's dialogue.
@@ -44,7 +41,7 @@ var _title: Label
 var _nav: VBoxContainer
 var _actions: HBoxContainer
 var _docs: Button
-## The Sprites page's thumbnails (built on the first visit, then kept).
+## (unused since the 2D game's sprites went - kept for the live session: a publish removes it)
 var _sprites: VBoxContainer
 ## The scrolling right side of the Dialogue and Lore pages.
 var _inner: ScrollContainer
@@ -80,11 +77,6 @@ func leave(then := Callable()) -> void:
 		UI.unsaved(self, "The quest and interaction data", _save, _reload, go)
 	else:
 		go.call()
-
-
-func _exit_tree() -> void:
-	if is_instance_valid(_sprites) and _sprites.get_parent() == null:
-		_sprites.free()
 
 
 ## Asks about unsaved changes (save / discard / stay), then `then`.
@@ -142,7 +134,7 @@ func _input(event: InputEvent) -> void:
 	elif k.keycode == KEY_F3:
 		act = _switch.bind(zoo_requested.emit)
 	elif k.keycode == KEY_F1:
-		act = func(): EditorDocs.open(self, ["dialogue", "quest", "lore", "interactions", "sprites"][current], EditorDocs.FILE)
+		act = func(): EditorDocs.open(self, ["dialogue", "quest", "lore", "interactions"][current], EditorDocs.FILE)
 	if act.is_valid():
 		get_viewport().set_input_as_handled()   # (before: the action may leave the scene)
 		act.call()
@@ -184,8 +176,7 @@ func _build() -> void:
 const PAGE_NOTES := ["the main quest's stages: objective, rewards and the dialogue that plays when each starts",
 	"the main quest's chapter titles, as shown in the Automaton",
 	"the lore entries the player unlocks during the quest",
-	"what Minoan citizens say when you click them, and its translation",
-	"every sprite of the game by group - hover one for its key and file"]
+	"what Minoan citizens say when you click them, and its translation"]
 
 
 func show_tab(index: int) -> void:
@@ -206,8 +197,6 @@ func _refresh() -> void:
 	var old: Dictionary = _pages.get(current, {})
 	var keep := [_scroll.scroll_vertical, old["inner"].scroll_vertical if not old.is_empty() and is_instance_valid(old["inner"]) else 0]
 	if not old.is_empty():
-		if is_instance_valid(_sprites) and _sprites.get_parent() == old["box"]:
-			old["box"].remove_child(_sprites)   # (kept for next time: _page_graphics)
 		old["box"].queue_free()
 		old["actions"].queue_free()
 	# The page is built into its own box (and its header buttons into theirs).
@@ -225,7 +214,6 @@ func _refresh() -> void:
 		1: _page_quest()
 		2: _page_lore()
 		3: _page_interactions()
-		4: _page_graphics()
 	_pages[current] = {"box": _content, "actions": _actions, "inner": _inner, "status": _status.text, "edits": _edits}
 	if not _fonts_scaled:
 		_fonts_scaled = true
@@ -567,41 +555,3 @@ func _page_interactions() -> void:
 
 # --- Player ---------------------------------------------------------------------------------
 
-## Every sprite (data/sprites, cut from the reference sheets in external/images/ by
-## tools/extract_sprites.py), as thumbnails by group.
-func _page_graphics() -> void:
-	_status.text = "data/sprites - re-run tools/extract_sprites.py after changing external/images/, then reload them here"
-	_actions.add_child(EditorIcons.dress(UI.button("Reload sprites", func():
-		await ProcArt.rebake()
-		_status.text = "Sprites reloaded."
-		if is_instance_valid(_sprites):
-			_sprites.queue_free()
-		_sprites = null
-		_refresh(), 15), "bake", EditorIcons.tip("Reload sprites", "", "Reads every sprite in data/sprites again and rebuilds the Minoan building textures - after you\nre-run tools/extract_sprites.py on changed reference sheets in external/images/. Takes a few seconds.")))
-	# (built once - some 700 thumbnails - and kept while you visit other pages)
-	if is_instance_valid(_sprites):
-		_content.add_child(_sprites)
-		return
-	_sprites = VBoxContainer.new()
-	_sprites.add_theme_constant_override("separation", 10)
-	_content.add_child(_sprites)
-	var groups := {}
-	for j in ProcArt.bake_jobs():
-		var g: String = str(j[2]).get_slice(":", 0)
-		if not groups.has(g):
-			groups[g] = []
-		groups[g].append(j)
-	for g in groups:
-		_sprites.add_child(UI.section("%s  (%d)" % [g.to_upper(), groups[g].size()], ACCENT))
-		var grid := HFlowContainer.new()
-		grid.add_theme_constant_override("h_separation", 6)
-		grid.add_theme_constant_override("v_separation", 6)
-		_sprites.add_child(grid)
-		for j in groups[g]:
-			var tr := TextureRect.new()
-			tr.texture = ProcArt.get_tex(j[0])
-			tr.custom_minimum_size = Vector2(72, 72)
-			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			tr.tooltip_text = EditorIcons.tip(str(j[0]), "", "%s\n%d x %d px" % [j[1], tr.texture.get_width() if tr.texture else 0, tr.texture.get_height() if tr.texture else 0])
-			grid.add_child(tr)

@@ -5,11 +5,6 @@
   "change": "- Terrain detail: `PATCH`, `SPLIT`/`KEEP`/`AHEAD`, `MIN_PATCH_M`; keep `morph_range` and ground_morph.gdshaderinc in step (tests/test_terrain_morph.gd).\n- Frame-rate knobs: `MAX_TASKS`, the `*_BUDGET_US` consts; run `python3 tools/fps_test.py 3d` and `loading` after any change.\n- Anything started on a worker must be waited for in `_exit_tree` and polled in `still_working`.\n- Looks (colours, shaders) belong in PlanetLook, not here; tests/test_cosmos.gd and tests/test_spin.gd cover the LOD and the day."
  },
  "blocks": {
-  "const PATCH": {
-   "hash": "9617360ff38a",
-   "role": "The terrain's level-of-detail tunables: quads a patch side, when patches split and merge (`SPLIT`, `KEEP`, `AHEAD`), the geomorph's reach and fade, the vertex format carrying the morph targets, the finest patch size, and the worker and main-thread budgets.",
-   "change": "`SPLIT` is the default only - the Detail setting picks the real value via `split_k`. `MORPH_FMT` must match the CUSTOM0/1 layout `_morph_targets` writes and the shader reads. Raising `MAX_TASKS` or the budgets trades loading speed for frame time: run fps_test.py."
-  },
   "var visit_budget_us": {
    "hash": "cb77138efb27",
    "role": "How long a frame the quadtree visit may run: Cosmos sets it to `VISIT_BUDGET_US` when flying fast and the smaller slow value on foot.",
@@ -308,10 +303,10 @@
    "change": "Worker only; results go into `stand_res` for `_stands_collect`."
   },
   "func _stands_draw": {
-   "hash": "76ad8600bafe",
+   "hash": "5b2b99f33021",
    "role": "Shows a patch's far trees as impostors and keeps its buffers for the near field.",
-   "how": "Stores the buffers, then, if the impostor band overlaps the distances the patch can be seen at, makes one MultiMesh of all species with visibility ranges.",
-   "why": "One instance a patch draws the whole forest to the horizon cheaply; the near field draws real trees.",
+   "how": "Stores the buffers, then, if the impostor band overlaps the distances the patch can be seen at, makes one MultiMesh of all species with visibility ranges - `MMC.prep` and `MMC.buffer` put white colours beside each tree's custom data in the web's renderer.",
+   "why": "One instance a patch draws the whole forest to the horizon cheaply; the near field draws real trees. Without the white colours the web build drew the impostors in glowing pinks and yellows.",
    "change": "Visibility margins use the bounding box; keep the band logic in step with FloraLods."
   },
   "const NF_STEP": {
@@ -346,11 +341,11 @@
    "change": "Keep band maths in step with FloraLods and the leaf shader."
   },
   "func _nf_collect": {
-   "hash": "79443223ed50",
+   "hash": "f70eea054932",
    "role": "Hands gathered plant buffers to their MultiMeshes, a few a frame.",
-   "how": "Takes the finished task, then walks groups x sectors within the frame's budget, hiding empty ones, skipping unchanged hashes, creating MultiMeshes when needed.",
+   "how": "Takes the finished task, then walks groups x sectors within the frame's budget, hiding empty ones, skipping unchanged hashes, creating MultiMeshes when needed (`MMC.prep`ped) and setting each buffer through `MMC.buffer` (white colours too in the web's renderer).",
    "why": "Setting hundreds of buffers at once was a hitch; spread over frames, a plant is in two groups for a frame at most.",
-   "change": "Respect `deadline_us`; new instances are children of `_nf`."
+   "change": "Respect `deadline_us`; new instances are children of `_nf`. The instance count is the worker's buffer at 16 floats an instance - worked out before MMC widens it."
   },
   "func update_lod": {
    "hash": "b71c22059cff",
@@ -388,9 +383,9 @@
    "change": "Keep it light: it runs most frames."
   },
   "func _collect": {
-   "hash": "641d935eb375",
+   "hash": "3052812fbd69",
    "role": "Turns finished worker results into scene nodes, within the frame's budget: water, caves, flora meshes, patches, trees, near field.",
-   "how": "First the queued rebuilds (`_redo_some`), then: Makes one flora species' meshes a frame; for each built patch, makes its mesh, instance uniforms, shadows, boulders and grass MultiMeshes; rebuilds if `again`, else queues its trees.",
+   "how": "First the queued rebuilds (`_redo_some`), then: Makes one flora species' meshes a frame; for each built patch, makes its mesh, instance uniforms, shadows, boulders (a MultiMesh with custom data, through `MMC.prep` / `MMC.buffer` for the web's renderer) and grass MultiMeshes; rebuilds if `again`, else queues its trees.",
    "why": "Mesh creation must be on the main thread; the `deadline_us` check spreads it over frames.",
    "change": "New per-patch nodes go here as children of the patch's instance (freed with it). Keep `tasks` decremented exactly once per build."
   },
@@ -763,6 +758,11 @@
    "why": "Basis(axis, angle) takes the angle as a 32-bit float; a world's turn grows to tens of radians, ~4e-6 rad between floats - a centimetre on its ground, against what rides it carried in doubles.",
    "change": "Use it for any large, growing angle.",
    "hash": "1d6efa5493f5"
+  },
+  "const MMC": {
+   "hash": "48c2111dfe2c",
+   "role": "MMC (mm_compat.gd, loaded by path), the fix for MultiMeshes with custom data in the web's renderer; then the terrain's level-of-detail tunables: quads a patch side, when patches split and merge (`SPLIT`, `KEEP`, `AHEAD`), the geomorph's reach and fade, the vertex format carrying the morph targets, the finest patch size, and the worker and main-thread budgets.",
+   "change": "`SPLIT` is the default only - the Detail setting picks the real value via `split_k`. `MORPH_FMT` must match the CUSTOM0/1 layout `_morph_targets` writes and the shader reads. Raising `MAX_TASKS` or the budgets trades loading speed for frame time: run fps_test.py. Every MultiMesh with custom data here (impostors, near plants, boulders) goes through MMC."
   }
  }
 }

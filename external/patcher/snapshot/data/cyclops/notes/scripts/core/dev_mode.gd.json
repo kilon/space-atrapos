@@ -1,8 +1,8 @@
 {
  "file": {
-  "role": "Talos's data editor (class DevMode): pages for the main quest's stages and dialogue, chapter titles, lore, the Minoan citizens' lines, and a browser of every sprite. EditorScreen builds it a piece a frame and wires its signals; it edits QuestData and Planets in place and saves them to data/main_quest.json and data/interactions.json.",
+  "role": "Talos's data editor (class DevMode): pages for the main quest's stages and dialogue, chapter titles, lore and the Minoan citizens' lines. EditorScreen builds it a piece a frame and wires its signals; it edits QuestData and Planets in place and saves them to data/main_quest.json and data/interactions.json.",
   "principles": "- Edits apply at once to the live data (QuestData.STAGES, LORE, CHAPTERS, Planets.NPC_LINES); saving only writes them to file.\n- Each page is built once into its own box and kept; a page is rebuilt only when shown after an edit (`_edits` counter), so switching pages is instant.\n- One look with the rest of Talos: TalosNav for the rail and header, UI / EditorIcons for widgets, every field with a tooltip.\n- Leaving with unsaved edits always asks (save / discard / stay).",
-  "change": "- A new page: add its name to `TABS`, a note to `PAGE_NOTES`, its id to TalosNav.DATA_PAGES, a docs id in `_input`'s F1 list and a `_page_*` branch in `_refresh` - all in the same order.\n- A new stage field: add a `_cell` in `_page_dialogue` (writing into `s`) and its tooltip in `FIELD_TIPS`.\n- Anything that changes data must set `dirty`, or leaving won't ask and the edit can be lost.\n- Open it from the title: Talos, then Ctrl+2..6 for the pages."
+  "change": "- A new page: add its name to `TABS`, a note to `PAGE_NOTES`, its id to TalosNav.DATA_PAGES, a docs id in `_input`'s F1 list and a `_page_*` branch in `_refresh` - all in the same order.\n- A new stage field: add a `_cell` in `_page_dialogue` (writing into `s`) and its tooltip in `FIELD_TIPS`.\n- Anything that changes data must set `dirty`, or leaving won't ask and the edit can be lost.\n- Open it from the title: Talos, then Ctrl+2..5 for the pages."
  },
  "blocks": {
   "signal closed": {
@@ -13,13 +13,13 @@
    "change": "EditorScreen connects `closed`, `mesh_requested`, `fx_requested` and `anim_requested`; `zoo_requested` and `scenario_requested` have no listener (and nothing emits `scenario_requested`)."
   },
   "const TABS": {
-   "hash": "d0b94392bace",
-   "role": "The page titles in order, and the editor's accent colour.",
-   "change": "Keep `TABS` in the same order and length as `PAGE_NOTES`, TalosNav.DATA_PAGES and `_refresh`'s match."
+   "hash": "2707ff456bc1",
+   "role": "The page titles in order - Dialogue, Chapters, Lore, Citizens (the Sprites page went with the 2D game's sprites) - and the editor's accent colour.",
+   "change": "Keep `TABS` in the same order and length as `PAGE_NOTES`, TalosNav.DATA_PAGES and `_refresh`'s match; its length also sets how far Ctrl+2.. reaches."
   },
   "var dialogue": {
    "hash": "5193300142fe",
-   "role": "The editor's state: the dialogue box for previews, whether to pause the game, the dirty flag (which bumps `_edits`), the built pages, header and scroll nodes, the current page, stage and lore entry, the kept sprite grid, and whether it paused the game itself.",
+   "role": "The editor's state: the dialogue box for previews, whether to pause the game, the dirty flag (which bumps `_edits`), the built pages, header and scroll nodes, the current page, stage and lore entry, and whether it paused the game itself. `_sprites` is unused since the Sprites page went - kept only so the running game's live reload holds; a publish removes it.",
    "change": "Set `dirty = true` after any data change: its setter is what marks built pages stale. `dialogue` is given by EditorScreen; previews are disabled without it."
   },
   "func _ready": {
@@ -43,13 +43,6 @@
    "why": "Data edits live only in memory until saved.",
    "change": "Every way out must go through this or `guard`."
   },
-  "func _exit_tree": {
-   "hash": "7efa73366f4d",
-   "role": "Frees the kept sprite grid if it isn't in the tree when the editor goes.",
-   "how": "Frees `_sprites` when it has no parent.",
-   "why": "The grid is detached while other pages show; without this it would leak.",
-   "change": "Any other node kept outside the tree needs the same."
-  },
   "func guard": {
    "hash": "57da795d677e",
    "role": "The unsaved-changes check other code (TalosNav) calls before navigating away.",
@@ -72,9 +65,9 @@
    "change": "Call through `leave` when there may be unsaved edits."
   },
   "func _input": {
-   "hash": "3173af960402",
-   "role": "The editor's keys: Esc out, Ctrl+1 Morpheas, Ctrl+2.. pages, Ctrl+S save, Ctrl+R reload, Ctrl+P preview, F1 docs, F3/F4/F6/F7 other tools.",
-   "how": "Esc first stops typing in a field, then leaves via TalosNav. Other keys pick a Callable, mark the event handled and run it.",
+   "hash": "e50f1e1c49d7",
+   "role": "The editor's keys: Esc out, Ctrl+1 Morpheas, Ctrl+2..5 the four pages, Ctrl+S save, Ctrl+R reload, Ctrl+P preview, F1 docs, F3/F4/F6/F7 other tools.",
+   "how": "Esc first stops typing in a field, then leaves via TalosNav. Other keys pick a Callable, mark the event handled and run it. F1 opens the docs entry of the current page (dialogue, quest, lore, interactions).",
    "why": "Marking it handled before acting matters, because leaving may free this scene.",
    "change": "A new page gets Ctrl+N automatically from `TABS`; add its docs id to the F1 list. F3 emits `zoo_requested`, which nothing listens to."
   },
@@ -86,21 +79,21 @@
    "change": "Header buttons that depend on the page go in `_actions` (made per page), not here."
   },
   "const PAGE_NOTES": {
-   "hash": "590c68af0754",
-   "role": "One line per page saying what it edits, shown in the status line.",
+   "hash": "9223901baf7d",
+   "role": "One line per page (four now) saying what it edits, shown in the status line.",
    "change": "Same order and length as `TABS`."
   },
   "func show_tab": {
    "hash": "49c3b6e41a09",
    "role": "Shows a page: rebuilt if never built or stale, else simply shown.",
    "how": "Updates TalosNav and the title; compares the page's recorded `edits` with `_edits` to decide.",
-   "why": "Rebuilding big pages (the sprites) on every switch would be slow.",
+   "why": "Rebuilding a big page (the dialogue's stages) on every switch would be slow.",
    "change": "Pages that read data edited elsewhere rely on `_edits` going up; set `dirty` after changes."
   },
   "func _refresh": {
-   "hash": "239056c38862",
+   "hash": "c1fe17008ec4",
    "role": "Rebuilds the current page, keeping its scroll positions.",
-   "how": "Frees the old box and actions (detaching the sprite grid to keep it), makes new ones, calls the page's builder, records it, scales fonts and restores scroll next frame.",
+   "how": "Frees the old box and actions, makes new ones, calls the page's builder (one of four), records it, scales fonts and restores scroll next frame.",
    "why": "Pages are built from live data each time, which is simpler than updating widgets in place.",
    "change": "A new page needs a branch in the match. Fonts are scaled once for everything, then per page."
   },
@@ -225,13 +218,6 @@
    "how": "A row per Planets.NPC_LINES entry with two fields and delete, plus an add button.",
    "why": "A random line is picked whenever a citizen is clicked.",
    "change": "Saved by Planets.save_interactions to data/interactions.json."
-  },
-  "func _page_graphics": {
-   "hash": "246dbd1012f1",
-   "role": "The sprites page: every sprite as a thumbnail by group, and a button to reload them.",
-   "how": "Groups ProcArt's bake jobs by prefix and builds a grid of TextureRects with key and size tooltips, built once and kept; reload rebakes and rebuilds.",
-   "why": "About 700 thumbnails are slow to make; keeping them makes revisits instant.",
-   "change": "Sprites come from tools/extract_sprites.py cutting external/images/ into data/sprites. Its section comment still says 'Player'."
   }
  }
 }

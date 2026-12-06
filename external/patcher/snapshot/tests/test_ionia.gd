@@ -31,8 +31,6 @@ func test_ionian_fleet_and_stations() -> void:
 	for role in ["trader", "miner", "explorer"]:
 		check(ShipDesigns.pick("ionia", [role]) != "", "Ionia has a " + role)
 	check(Shipyard.for_sale("ionia").size() >= 12, "Ionian shipyard")
-	for d in StationArt.BY_EMPIRE["ionia"]:
-		check(ProcArt.has_sprite("station_" + d), "traced art for station " + d)
 	check(StationArt.design_for("ionia", "x").begins_with("ionia_"), "Ionian stations use Ionian designs")
 
 

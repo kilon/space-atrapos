@@ -3,7 +3,7 @@ extends RefCounted
 ## Talos's navigation rail: one column down the left of every Talos screen
 ## listing every tool by icon and name - Morpheas first (the procedural assets,
 ## live: their code and their preview), the 3D tools (Meshes, Animation, Effects),
-## then the data editor's pages (Dialogue, Chapters, Lore, Citizens, Sprites) and,
+## then the data editor's pages (Dialogue, Chapters, Lore, Citizens) and,
 ## at the foot, the way out to the title screen. (The patch notes are the title
 ## screen's own: Patch Notes; the Mod Editor - Talos's tools on a mod - too.) The tool
 ## you're in is lit. Click another and you're there - no going back to a hub
@@ -34,12 +34,12 @@ const TOOLS := [
 	["chapters", "Chapters", "ui_journal", "Ctrl+3", "The titles of the main quest's chapters, as shown in the Automaton."],
 	["lore", "Lore", "lore", "Ctrl+4", "The lore entries the player unlocks during the quest (titles and BBCode text)."],
 	["citizens", "Citizens", "chat", "Ctrl+5", "What Minoan citizens say when you click them: the Minoan words\nand their translation (shown in the event log)."],
-	["sprites", "Sprites", "sprites", "Ctrl+6", "Every sprite of the game by group (hover one for its key and file).\nReload them after re-cutting the reference sheets."],
 ]
-## The pages Ctrl+1... go to: Morpheas, then the data editor's pages, then Proteas (Ctrl+7).
-const PAGES := ["morpheas", "dialogue", "chapters", "lore", "citizens", "sprites", "proteas"]
+## The pages Ctrl+1... go to: Morpheas, then the data editor's pages, then Proteas (Ctrl+7 - Ctrl+6, the 2D game's
+## sprites' page once, is free).
+const PAGES := ["morpheas", "dialogue", "chapters", "lore", "citizens", "", "proteas"]
 ## The data editor's pages, in its tab order (DevMode.TABS; `page` indexes them).
-const DATA_PAGES := ["dialogue", "chapters", "lore", "citizens", "sprites"]
+const DATA_PAGES := ["dialogue", "chapters", "lore", "citizens"]
 const SCENES := {"morpheas": "res://scenes/editor/morpheas.tscn", "fx": "res://scenes/editor/fx_editor.tscn", "anim": "res://scenes/editor/anim_editor.tscn", "proteas": "res://scenes/editor/proteas.tscn", "menu": MENU}
 ## The tools with scenes of their own (the host builds each the first time it's opened).
 const TOOL_IDS := ["morpheas", "fx", "anim", "proteas"]

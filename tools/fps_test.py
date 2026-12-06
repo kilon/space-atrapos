@@ -19,6 +19,7 @@ Run it after anything that changes what runs each frame.
                                               # cores, told it has 4); judged by the same bar
     python3 tools/fps_test.py --render-thread separate   # try Godot's other rendering thread model
                                               # (2026-11: errors - screen read-backs - and no gain)
+    python3 tools/fps_test.py --web-renderer  # in the web build's renderer (Compatibility, OpenGL), on the desktop
     python3 tools/fps_test.py --cold          # a first launch: no compiled shaders kept from the last run
                                               # (by default they are, as for a player who has played
                                               # before - and the exports bake them in: shader_baker)
@@ -84,6 +85,9 @@ def main():
         i = args.index("--render-thread")
         extra = ["--render-thread", args[i + 1]]
         del args[i:i + 2]
+    if "--web-renderer" in args:   # (the web build's renderer - Compatibility, OpenGL - on the desktop: its costs without a browser)
+        args.remove("--web-renderer")
+        extra += ["--rendering-driver", "opengl3", "--rendering-method", "gl_compatibility"]
     cores = 0
     if "--cores" in args:
         i = args.index("--cores")

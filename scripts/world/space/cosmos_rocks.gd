@@ -14,6 +14,7 @@ extends Node3D
 ## rock blast craters (`carve`); mined out it's gone - for good (kept in the
 ## save, craters and all: CosmosGame.extra "mined").
 
+const MMC := preload("res://scripts/world/models/mm_compat.gd")   # (MultiMeshes with custom data in the web's renderer: white colours too)
 const COUNT := 320
 const SPREAD := 2600.0
 const SHADER := preload("res://shaders/world/rock.gdshader")
@@ -126,6 +127,7 @@ func setup(seed: int, noise: Texture3D, save_key := "") -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
+		MMC.prep(mm)
 		mm.mesh = made[0]
 		mm.instance_count = per[k].size()
 		for j in per[k].size():
@@ -133,6 +135,7 @@ func setup(seed: int, noise: Texture3D, save_key := "") -> void:
 			var e: Array = _inst[i]
 			mm.set_instance_transform(j, Transform3D((e[4] as Basis).scaled(Vector3.ONE * float(rocks[i][1])), rocks[i][0]))
 			mm.set_instance_custom_data(j, Color(e[2].x, e[2].y, e[2].z, e[3]))
+		MMC.white(mm)
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		mmi.material_override = _mat
@@ -481,9 +484,11 @@ func _carve_step(i: int, delta: float) -> void:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_custom_data = true
+			MMC.prep(mm)
 			mm.mesh = m
 			mm.instance_count = 1
 			mm.set_instance_custom_data(0, Color(e[2].x, e[2].y, e[2].z, e[3]))
+			MMC.white(mm)
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = mm
 			var mats: Array = get_meta("mats", [])

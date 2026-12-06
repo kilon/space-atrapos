@@ -132,19 +132,19 @@
    "change": "Only the root viewport: sub-viewports (Morpheas, Stage3D) set their own."
   },
   "const DETAILS": {
-   "hash": "d4446c918fd3",
-   "role": "The detail levels: the error allowed on screen, in pixels, for the meshes' level of detail.",
-   "change": "Values are saved; lower means more triangles - measure frame rate."
+   "hash": "7ea1320aebe3",
+   "role": "The detail levels: the error allowed on screen, in pixels, for the meshes' level of detail; the default (Fine, 1 px), and the browser's own default `DETAIL_WEB` (Fast, 4 px).",
+   "change": "Values are saved; lower means more triangles - measure frame rate. `DETAIL_WEB` must be one of `DETAILS`' values."
   },
   "var detail": {
-   "hash": "4e2cbdc2a3b5",
-   "role": "The chosen detail level (pixels).",
+   "hash": "e976f7f47461",
+   "role": "The chosen detail level (pixels), starting at `detail_default()` - Fast in a browser, Fine elsewhere.",
    "change": "Read by the viewport (`mesh_lod_threshold`), CosmosPlanet and FloraLods."
   },
   "func set_detail": {
-   "hash": "fb47bab269a7",
+   "hash": "e33edd74240a",
    "role": "Sets the detail level.",
-   "how": "Validates, applies and saves.",
+   "how": "Validates (a value not in `DETAILS` falls back to `detail_default()`), applies and saves.",
    "why": "Every setter validates, applies at once and queues a save, so menus never write the file themselves.",
    "change": "Applies at once to the viewport; planets and plants read it on their next update."
   },
@@ -293,9 +293,9 @@
    "change": "`_exit_tree` writes a pending save on quit - keep that."
   },
   "func reset_to_defaults": {
-   "hash": "b8d72339af96",
+   "hash": "a4a66c6b5d09",
    "role": "Puts every setting back to its default.",
-   "how": "Resets each value, applies display, volumes, anti-aliasing and detail, saves and announces the text sizes.",
+   "how": "Resets each value (detail to `detail_default()` - Fast in a browser), applies display, volumes, anti-aliasing and detail, saves and announces the text sizes.",
    "why": "The settings page's reset button.",
    "change": "A new setting must be added here too."
   },
@@ -405,10 +405,10 @@
    "change": "Used by `_resize_window`. The rule itself is in `window_at`."
   },
   "func save_settings": {
-   "hash": "ba461206ee5a",
+   "hash": "f2f9d80f84cc",
    "role": "Writes every setting to user://settings.cfg.",
-   "how": "A ConfigFile with [display], [text], [audio], [game] and [crt] sections.",
-   "why": "One file, readable and easy to delete to reset.",
+   "how": "A ConfigFile with [display], [text], [audio], [game] and [crt] sections. In a browser the detail goes under its own key, `detail_web`.",
+   "why": "One file, readable and easy to delete to reset. The web's own detail key means an old saved Fine doesn't carry over now its default is Fast.",
    "change": "A new setting needs a line here and its read in `load_settings`."
   },
   "const PHONE_TEXT": {
@@ -417,9 +417,9 @@
    "change": "Used only when there's no settings file yet."
   },
   "func load_settings": {
-   "hash": "39cd0b19410c",
+   "hash": "f877560e1390",
    "role": "Reads the settings file, validating every value.",
-   "how": "Each value with its default; choices not in their list fall back; anti-aliasing and detail applied deferred. No file on a phone: bigger text.",
+   "how": "Each value with its default; choices not in their list fall back; anti-aliasing and detail applied deferred. Detail is read from `detail_web` in a browser, `detail` elsewhere, falling back to `detail_default()`. No file on a phone: bigger text.",
    "why": "A hand-edited or old file never puts the game in an invalid state.",
    "change": "Validate any new value the same way."
   },
@@ -434,6 +434,13 @@
    "why": "The place used to depend on remembering an extra argument; now the argument that says who opened the window decides it.",
    "change": "Takes the args as a parameter so the test can call it (tests/test_display.gd). Add new kinds of run as new branches.",
    "hash": "139820bd3add"
+  },
+  "func detail_default": {
+   "role": "The detail level to fall back on: `DETAIL_WEB` in a browser, `DETAIL_DEFAULT` elsewhere.",
+   "how": "Asks OS.has_feature(\"web\").",
+   "why": "In a browser the renderer's draw calls cost the page's one thread; Fast took the test machine from 52 to 59 FPS at 1080p.",
+   "change": "Every place that falls back to a default detail calls this, not `DETAIL_DEFAULT` - the setter, the reset and the load.",
+   "hash": "4374c5611179"
   }
  }
 }

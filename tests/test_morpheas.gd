@@ -1382,8 +1382,8 @@ func test_material_value_written_back() -> void:
 	# The pure helpers.
 	check(str(MorpheasShader.rewrite_uniform_default("uniform vec3 tint : source_color = vec3(1.0, 0.5, 0.2); // x", "tint", Color(0.1, 0.2, 0.3))[1]) == "uniform vec3 tint : source_color = vec3(0.1, 0.2, 0.3); // x", "a vec3 default from a colour")
 	check(str(MorpheasShader.rewrite_uniform_default("uniform float k;", "k", 2.0)[1]) == "uniform float k = 2.0;", "a default added")
-	var rw: Variant = MorpheasShader.rewrite_code_param("\tm.set_shader_parameter(\"tex\", preload(\"res://a.png\"))", "shader", "tex", load("res://data/sprites/fx_android_arrow.png"))
-	check(rw is Array and str(rw[1]).contains("preload(\"res://data/sprites/fx_android_arrow.png\")"), "a preload's path rewritten (%s)" % str(rw))
+	var rw: Variant = MorpheasShader.rewrite_code_param("\tm.set_shader_parameter(\"tex\", preload(\"res://a.png\"))", "shader", "tex", load("res://data/sprites/ship_player.png"))
+	check(rw is Array and str(rw[1]).contains("preload(\"res://data/sprites/ship_player.png\")"), "a preload's path rewritten (%s)" % str(rw))
 	m.free()
 
 
@@ -1443,9 +1443,9 @@ func test_texture_swapped_on_a_material() -> void:
 	if glass_node:
 		var game_glass: Material = glass_node.material_override
 		m.inspect.select(glass_node, 0)
-		m.mats.swap("std", "albedo_texture", "file", "res://data/sprites/fx_android_arrow.png")
+		m.mats.swap("std", "albedo_texture", "file", "res://data/sprites/ship_player.png")
 		var now: BaseMaterial3D = glass_node.material_override
-		check(now != game_glass and now.has_meta("morpheas_copy") and now.albedo_texture != null and now.albedo_texture.resource_path == "res://data/sprites/fx_android_arrow.png", "the file on the preview's copy")
+		check(now != game_glass and now.has_meta("morpheas_copy") and now.albedo_texture != null and now.albedo_texture.resource_path == "res://data/sprites/ship_player.png", "the file on the preview's copy")
 		check((game_glass as BaseMaterial3D).albedo_texture == null, "the game's material as it was")
 		var row: TreeItem = null
 		for it in m.inspect.props.get_root().get_children():
@@ -1463,7 +1463,7 @@ func test_texture_swapped_on_a_material() -> void:
 	check(hm.has_meta("morpheas_copy") and hm.get_shader_parameter("noise_tex") is ImageTexture3D and hm.get_shader_parameter("noise_tex") != Cosmos.noise_ready(), "the procedural texture on the copy (%s)" % str(hm.get_shader_parameter("noise_tex")))
 	# A 2D picture can't go in a 3D sampler.
 	var before: Variant = hm.get_shader_parameter("noise_tex")
-	m.mats.swap("shader", "noise_tex", "file", "res://data/sprites/fx_android_arrow.png")
+	m.mats.swap("shader", "noise_tex", "file", "res://data/sprites/ship_player.png")
 	check(hm.get_shader_parameter("noise_tex") == before, "a 2D picture refused for a 3D sampler")
 	# A material's texture opened in 2D.
 	m.inspect.texture_view.emit(before, "noise_tex", EMPIRE_SHADER)

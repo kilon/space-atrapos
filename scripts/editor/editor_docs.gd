@@ -27,7 +27,7 @@ const TOPICS := [
 	["Save to file", "data-editor"], ["Reload from file", "data-editor"], ["Back to the main menu", "data-editor"],
 	["Dialogue", "dialogue"], ["Speaker", "dialogue"], ["Line", "dialogue"], ["Add line", "dialogue"], ["Quest stages", "dialogue"],
 	["Quest", "quest"], ["Chapter", "quest"], ["Lore", "lore"], ["Interactions", "interactions"], ["citizen", "interactions"],
-	["Minoan words", "interactions"], ["Translation", "interactions"], ["Sprites", "sprites"], ["sprites", "sprites"],
+	["Minoan words", "interactions"], ["Translation", "interactions"],
 	["Characters", "zoo"], ["Ships", "zoo"], ["Stations", "zoo"], ["Planets", "zoo"], ["Buildings", "zoo"], ["Effects", "zoo"],
 ]
 

@@ -5,11 +5,6 @@
   "change": "- Looks (plant kinds, densities, fish, colours) live in scripts/world/looks/underwater_look.gd, not here; `CELL` and `RANGE` come from there too.\n- Distances and timings are the consts at the top (`ABOVE`, `LEAVE`, `REPLAN`, `CHECK_S`, `SCHOOLS`, `JELLIES`).\n- New materials or meshes must also go into `warm` (no compile hitches); run `fps_test.py 3d` after adding per-frame work or instances."
  },
  "blocks": {
-  "const FX": {
-   "hash": "dd43ad997079",
-   "role": "The underwater shaders (the multiplied absorption pass, the added glow pass, specks, plants, animals, rocks) and the streaming knobs: cell size and range, how high over the sea life is kept ready, when it's all let go, how often to replan and look round, and the animal and speck counts.",
-   "change": "`CELL` and `RANGE` are UnderwaterLook's - change them there. A larger `RANGE` means many more cells and instances (the murk hides the edge at 60 m). `SCHOOLS` must not exceed what `_make_nodes` can draw from the design's fish."
-  },
   "var cosmos": {
    "hash": "3732095c15ab",
    "role": "Public state: the Cosmos it watches, the sea world near the eye, whether the camera is under, how deep, which water (sea, lake, river), the planet's sea design, the built cells, what's drawn and per-kind counts. Then the private nodes, materials, worker tasks and queues.",
@@ -51,10 +46,10 @@
    "change": "`SNOW_BOX` must match the area the shader wraps specks in."
   },
   "func snow_multimesh": {
-   "hash": "a45467302e8f",
+   "hash": "5d724888498e",
    "role": "The specks: `n` quads each with random custom data.",
-   "how": "Identity transforms; the shader places each in a box round the camera from its custom data.",
-   "why": "A fixed cloud that follows the camera without the script moving anything.",
+   "how": "Identity transforms; the shader places each in a box round the camera from its custom data. `MMC.prep` and `MMC.white` give them white colours too in the web's renderer.",
+   "why": "A fixed cloud that follows the camera without the script moving anything. In the web's renderer custom data without colours would tint the specks with garbage.",
    "change": "Seeded (77), so it looks the same every time; the huge AABB keeps it from being culled."
   },
   "func _process": {
@@ -117,23 +112,23 @@
    "change": "The seed is the planet's - the same world always has the same sea."
   },
   "func _collect": {
-   "hash": "b1f5cde0d9aa",
+   "hash": "6a2323ddb015",
    "role": "Takes in worker results a little at a time: the design, then its meshes one a frame, then the area's cells, then each kind's buffer one a frame.",
-   "how": "Does at most one step per frame and returns; old cells are kept until `RANGE * 2.5` away so swimming back is free.",
+   "how": "Does at most one step per frame and returns; old cells are kept until `RANGE * 2.5` away so swimming back is free. The rocks' buffer goes through `MMC.buffer` (white colours put in, in the web's renderer); the plants' have no custom data and go in as they are.",
    "why": "Making meshes and uploading buffers on the main thread cause hitches if done all at once.",
-   "change": "Keep the one-step-a-frame pattern. Rock buffers are 16 floats per instance (custom data), plants 12."
+   "change": "Keep the one-step-a-frame pattern. Rock buffers are 16 floats per instance (custom data), plants 12 - the instance count is worked out from those, before MMC widens the rocks' to 20."
   },
   "func _make_nodes": {
-   "hash": "467abeb2e074",
+   "hash": "3bf68e585c96",
    "role": "Builds the sea's nodes once the meshes are ready: a MultiMesh per plant kind, the rocks, and the animal groups.",
-   "how": "Plants share one material; rocks use the rock shader with the design's tone; then `SCHOOLS` fish schools, two rays, an eel and a bloom of jellies, each a Swimmer.",
+   "how": "Plants share one material; rocks use the rock shader with the design's tone, their MultiMesh `MMC.prep`ped (colours too in the web's renderer); then `SCHOOLS` fish schools, two rays, an eel and a bloom of jellies, each a Swimmer.",
    "why": "One draw per kind keeps the floor cheap however many plants there are.",
    "change": "Mesh order must follow `_collect`'s: plants, fish, then ray, eel, jelly. New animals: add their mesh to both."
   },
   "func _group": {
-   "hash": "46b858c91498",
+   "hash": "e9105e87c001",
    "role": "A school or bloom: `n` copies of a mesh, each with its own slot and rhythm.",
-   "how": "A MultiMesh with identity transforms and random custom data; the shader places each round the group's centre.",
+   "how": "A MultiMesh with identity transforms and random custom data; the shader places each round the group's centre. `MMC.prep` / `MMC.white` give it white colours too in the web's renderer.",
    "why": "Hundreds of fish moved on the GPU, steered as one.",
    "change": "The AABB (32 m box) must hold the slots' wander, or fish vanish at the screen's edge."
   },
@@ -278,11 +273,16 @@
    "change": "Edit UnderwaterLook, not here; keep the signature in step with it."
   },
   "func warm": {
-   "hash": "2bb233db3ef3",
+   "hash": "60b68bcfe2b9",
    "role": "Draws one of each underwater material and mesh kind at the title, in CosmosWarm's viewport.",
-   "how": "Adds both passes, a few specks, a sea-grass tuft, a fish, and a ray and eel material on plain meshes.",
+   "how": "Adds both passes, a few specks, a sea-grass tuft, a fish (its MultiMesh with MMC's white colours, as in the game), and a ray and eel material on plain meshes.",
    "why": "Shaders compile on first draw; doing it at the title means no hitch when you first dive.",
    "change": "Any new underwater shader or material variant must be added here."
+  },
+  "const MMC": {
+   "hash": "8058c57bdeeb",
+   "role": "MMC (mm_compat.gd, loaded by path), the fix for MultiMeshes with custom data in the web's renderer; the underwater shaders (the multiplied absorption pass, the added glow pass, specks, plants, animals, rocks) and the streaming knobs: cell size and range, how high over the sea life is kept ready, when it's all let go, how often to replan and look round, and the animal and speck counts.",
+   "change": "`CELL` and `RANGE` are UnderwaterLook's - change them there. A larger `RANGE` means many more cells and instances (the murk hides the edge at 60 m). `SCHOOLS` must not exceed what `_make_nodes` can draw from the design's fish. Every MultiMesh with custom data here goes through MMC."
   }
  }
 }

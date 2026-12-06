@@ -1,91 +1,16 @@
 {
  "file": {
-  "role": "The list of the game's art assets, grouped by who they belong to (each empire, independents, pirates, you, monsters, wildlife, the galaxy, the interface) and then by category. The Library's asset browser (AssetBrowser) shows it; LoadoutPanel borrows `first_file`.",
-  "principles": "- Built once from what is actually on disk (sprite folders, generator templates, ship types), then cached.\n- Entries are plain dictionaries; textures are only loaded when the browser shows them (`texture`).\n- Owners and categories appear in a fixed order; empty owners are dropped.",
-  "change": "- A new kind of asset: add a loop in `_build` that `_add`s entries to the right owner and category.\n- A new owner: give it an `_owner` entry and a place in `order`.\n- Mostly reads the sprite-era art in data/sprites and art/; after adding art, call `reset` so the next `owners` rebuilds."
+  "role": "Finding the game's asset files: one helper, `first_file`, the first of a list of paths that exists. LoadoutPanel uses it to pick a character's picture. It was once the catalog of every 2D sprite that the Library's asset browser listed; that went with the 2D game's sprites.",
+  "principles": "- Static, no state: nothing cached, nothing loaded - only asks ResourceLoader whether a path exists.\n- Kept small: a place for helpers that look for asset files, not for lists of them.",
+  "change": "- A new helper for finding asset files goes here as another static function.\n- `first_file` is called by LoadoutPanel - keep what it returns (\"\" when none exists)."
  },
  "blocks": {
-  "var _cache": {
-   "hash": "675624305600",
-   "role": "The built catalog, kept for the whole run.",
-   "change": "Empty means \"build on next use\"; `reset` empties it."
-  },
-  "func owners": {
-   "hash": "13d8947a1834",
-   "role": "The whole catalog: owners, their categories and entries, in display order.",
-   "how": "Builds it on first use with `_build`, then returns the cache.",
-   "why": "Scanning folders and generating swatches is slow; doing it once keeps the browser quick to reopen.",
-   "change": "Callers must not edit the returned arrays - they are the cache."
-  },
-  "func reset": {
-   "hash": "6347dca05981",
-   "role": "Forgets the catalog so it is rebuilt from disk.",
-   "how": "Empties `_cache`.",
-   "why": "Needed after new art arrives, or the browser keeps the old list.",
-   "change": "Nothing in the game calls it at present; call it from whatever imports new art."
-  },
-  "func _owner": {
-   "hash": "57c667bfc752",
-   "role": "A new, empty owner group.",
-   "how": "A dictionary with id, display name, colour and no categories.",
-   "why": "Keeps every owner the same shape for the browser.",
-   "change": "Add any new owner field here so every owner has it."
-  },
-  "func _add": {
-   "hash": "ee743450da93",
-   "role": "Adds an entry to an owner under a category, making the category if new.",
-   "how": "Finds the category by name, else appends one.",
-   "why": "Categories appear in the order first used, so `_build`'s order is the display order.",
-   "change": "Category names are shown to the player - keep them plain words."
-  },
-  "func _e": {
-   "hash": "83f4da873a3b",
-   "role": "Makes one catalog entry.",
-   "how": "A dictionary with title, subtitle, unique key, texture, swatch (none), info, and the Library room and spot showing it.",
-   "why": "One shape for every entry; the browser relies on every key being present.",
-   "change": "Keys must stay unique across the catalog (prefix them by kind, e.g. `ship:`)."
-  },
-  "func sprite_keys": {
-   "hash": "9c56288c41f1",
-   "role": "Lists the sprites in data/sprites starting with a prefix, as sorted keys.",
-   "how": "Reads the folder, strips `.import` / `.remap` (so exported builds work) and keeps unique `.png` names.",
-   "why": "Most categories are just families of sprites named by prefix.",
-   "change": "In an export only the `.import` files remain - that is why suffixes are stripped; keep it."
-  },
   "func first_file": {
    "hash": "0b6fbc1caf0a",
    "role": "The first path in a list that exists.",
    "how": "Checks each with ResourceLoader.",
    "why": "Characters may have an idle, aim, walk or portrait sprite; this picks whichever exists.",
    "change": "Also used by LoadoutPanel - keep its behaviour."
-  },
-  "func _build": {
-   "hash": "cb7d21a1d2d6",
-   "role": "Builds the catalog from the game's data and folders.",
-   "how": "Creates the owners, then adds: ships by owner (ShipDesigns.owner_of; unique ones as bosses), stations (StationArt), characters and portraits, Minoan buildings, furniture and effects, monsters, wildlife by world kind, the galaxy's generator templates (with colour swatches), gates, skies, terrain tiles, and the interface board; empty owners are dropped.",
-   "why": "Reflects what really exists, so the Library never lists missing art.",
-   "change": "Order within is the browser's order. Keys must be unique; `room` / `spot` must match a Library room or the entry has no live view."
-  },
-  "func _spec_color": {
-   "hash": "a8f8333b84af",
-   "role": "A generator spec's main colour, for its swatch disc.",
-   "how": "Tries the usual colour keys in order, then any colour value, then a grey.",
-   "why": "Procedural assets have no picture, so a colour disc stands in.",
-   "change": "If a generator names its main colour differently, add the key near the front of the list."
-  },
-  "func texture": {
-   "hash": "41badbbfbcb7",
-   "role": "Loads an entry's picture on demand.",
-   "how": "`type:` keys come from EnemyTypes, `res://` paths are loaded if they exist, anything else is a ProcArt sprite key.",
-   "why": "Loading only what's on screen keeps opening the browser fast.",
-   "change": "Main thread only for `load`; returns null rather than failing for missing art."
-  },
-  "func all_entries": {
-   "hash": "1db130f9f268",
-   "role": "Every entry flattened, with its owner and category.",
-   "how": "Walks `owners()`.",
-   "why": "The browser's search goes through it.",
-   "change": "Returns references into the cache: don't modify them."
   }
  }
 }

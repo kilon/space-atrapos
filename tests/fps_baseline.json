@@ -531,10 +531,6 @@
 		"fps": 877.6,
 		"p95_ms": 1.22
 	},
-	"talos: sprites": {
-		"fps": 1443.5,
-		"p95_ms": 0.79
-	},
 	"talos: switching tools on the rail": {
 		"fps": 727.9,
 		"p95_ms": 4.7

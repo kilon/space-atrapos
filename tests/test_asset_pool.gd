@@ -58,7 +58,8 @@ func test_unloads_least_used_only_when_full() -> void:
 func test_sprites_are_in_the_pool() -> void:
 	ProcArt.get_tex("ship_player")
 	check(AssetPool.has("ship_player"), "a loaded sprite is in the pool")
-	check(AssetPool.budget >= 2 * 200 * 1048576, "room for twice every sprite (%s)" % AssetPool.mb(AssetPool.budget))
+	var art := int(AssetPool._need_parts.get("art", 0))   # (every sprite unpacked: data/sprites/sizes.json)
+	check(art > 0 and AssetPool.budget >= 2 * art, "room for twice every sprite (%s)" % AssetPool.mb(AssetPool.budget))
 	check(AssetPool.used > 0 and AssetPool.used <= AssetPool.budget, "its total counted: " + AssetPool.summary())
 	var p := AssetPool.priority("ship_player")
 	ProcArt.sprite("ship_player")

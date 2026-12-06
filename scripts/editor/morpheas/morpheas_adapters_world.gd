@@ -12,6 +12,7 @@ extends RefCounted
 ## too); a surface may carry `xform` (where its part sits) and `instance` (instance
 ## uniforms) - harvest() turns a node the look builds into such surfaces.
 
+const MMC := preload("res://scripts/world/models/mm_compat.gd")   # (MultiMeshes with custom data in the web's renderer: white colours too)
 const PLANET_TYPES := ["ocean", "ice", "volcanic", "moon", "gas_giant"]
 const SEA_LIFE := ["kelp", "seagrass", "coral_branch", "coral_dome", "coral_fan", "sponge", "urchin", "fish", "ray", "eel", "jelly", "rock", "all"]
 const DIGS := ["pit", "trench", "tunnel"]
@@ -1386,9 +1387,10 @@ static func _ring_ice(s: GDScript, c: Dictionary) -> Dictionary:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
+		MMC.prep(mm)
 		mm.mesh = made[mini(k, made.size() - 1) if k < made.size() else 0][0]
 		mm.instance_count = int(d["counts"][k])
-		mm.buffer = d["buffers"][k]
+		mm.buffer = MMC.buffer(d["buffers"][k])
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		mmi.material_override = mats[1 if k >= made.size() else 0]

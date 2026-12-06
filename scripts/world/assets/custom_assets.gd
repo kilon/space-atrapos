@@ -16,6 +16,7 @@ extends RefCounted
 ## plain PBR from the vertex colours, or an empire's ship / station / town look.
 ##   live.py run 'CustomAssets.spawn_near(tree, "waystone")'
 
+const MMC := preload("res://scripts/world/models/mm_compat.gd")   # (MultiMeshes with custom data in the web's renderer: white colours too)
 const REGISTRY := "res://data/assets.json"
 const DIR := "res://scripts/world/assets/"
 const GROUP := "custom_assets"
@@ -117,10 +118,12 @@ static func node(made: Dictionary) -> Node3D:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_custom_data = true
+			MMC.prep(mm)
 			mm.mesh = m
 			mm.instance_count = 1
 			mm.set_instance_transform(0, mi.transform * Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * float(sf.get("scale", 1.0))), Vector3.ZERO))
 			mm.set_instance_custom_data(0, sf["custom"])
+			MMC.white(mm)
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = mm
 			mmi.material_override = mi.material_override

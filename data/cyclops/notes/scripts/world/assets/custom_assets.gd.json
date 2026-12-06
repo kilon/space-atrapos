@@ -5,11 +5,6 @@
   "change": "- A new asset: write its script in scripts/world/assets/ and add an entry to data/assets.json (Morpheas's New does both).\n- A new material name: add a branch in `material`, list it in `MATERIALS`, and if it's a new shader add it to `plain_materials` so CosmosWarm compiles it at the title.\n- tests/test_morpheas.gd and tests/test_recipes.gd cover listing, making, spawning."
  },
  "blocks": {
-  "const REGISTRY": {
-   "hash": "d25ef8f5fcc5",
-   "role": "Where things are: the registry file, the folder of generator scripts, the group spawned assets join, and the material names a surface may ask for.",
-   "change": "Morpheas writes to `REGISTRY` and `DIR`; moving them means updating it too. `MATERIALS` is shown to authors; keep it in step with `material` (which also takes `inside:` and `flora:`)."
-  },
   "var _mats": {
    "hash": "605886288c2f",
    "role": "The shared materials made so far, by name.",
@@ -51,11 +46,11 @@
    "change": "Used only by `make`."
   },
   "func node": {
-   "hash": "fe03dc251ed2",
+   "hash": "0756235e27dc",
    "role": "Turns what `make` built into scene nodes under one Node3D (main thread).",
-   "how": "Makes an ArrayMesh per surface (or uses a given mesh), sets its material by name, Callable or Material, applies its transform and scale; surfaces with `custom` data become a one-instance MultiMesh.",
-   "why": "Shaders that read per-instance custom data only get it through a MultiMesh.",
-   "change": "Keep it on the main thread. A surface's `format` flags must match its arrays (e.g. compressed or custom channels)."
+   "how": "Makes an ArrayMesh per surface (or uses a given mesh), sets its material by name, Callable or Material, applies its transform and scale; surfaces with `custom` data become a one-instance MultiMesh - `MMC.prep` before its count and `MMC.white` after its data, so in the web's renderer it carries a white colour too.",
+   "why": "Shaders that read per-instance custom data only get it through a MultiMesh; in the web's renderer colour and custom data share one slot, and without colours written the instance would be tinted with garbage.",
+   "change": "Keep it on the main thread. A surface's `format` flags must match its arrays (e.g. compressed or custom channels). Another MultiMesh with custom data here needs the same MMC calls."
   },
   "func material": {
    "hash": "18b64d52c93c",
@@ -126,6 +121,11 @@
    "how": "Calls `wait_for_task_completion` and forgets the task.",
    "why": "Every worker task must be waited for, or Godot leaks it and complains.",
    "change": "Keep it; it may briefly block if the build is long."
+  },
+  "const MMC": {
+   "hash": "32cca83a5eb3",
+   "role": "MMC (mm_compat.gd, loaded by path), the fix for MultiMeshes with custom data in the web's renderer; then where things are: the registry file, the folder of generator scripts, the group spawned assets join, and the material names a surface may ask for.",
+   "change": "Morpheas writes to `REGISTRY` and `DIR`; moving them means updating it too. `MATERIALS` is shown to authors; keep it in step with `material` (which also takes `inside:` and `flora:`)."
   }
  }
 }

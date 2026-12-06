@@ -12,6 +12,7 @@ extends Node
 ## a thread meanwhile (PRELOAD: the player's data, the missions, the HUD) -
 ## else pressing New game stops for their loading. Once a run; frees itself.
 
+const MMC := preload("res://scripts/world/models/mm_compat.gd")   # (MultiMeshes with custom data in the web's renderer: white colours too)
 const PER_FRAME := 1
 ## Loaded in the background at the title; kept (`_pre`), so the game's own load() finds them ready.
 ## First what a new game needs to show (the scene, the HUD, you, the start city's people -
@@ -626,10 +627,12 @@ func _rocks() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
+	MMC.prep(mm)
 	mm.mesh = CosmosRocks._rock_mesh(1)[0]
 	mm.instance_count = 1
 	mm.set_instance_transform(0, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.3), Vector3(0.5, -0.5, 0)))
 	mm.set_instance_custom_data(0, Color(0.3, 0.6, 0.2, 0.7))
+	MMC.white(mm)
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = _shader("res://shaders/world/rock.gdshader")
@@ -711,10 +714,12 @@ func _flora() -> void:
 	var im := MultiMesh.new()
 	im.transform_format = MultiMesh.TRANSFORM_3D
 	im.use_custom_data = true
+	MMC.prep(im)
 	im.mesh = FloraLods.impostor_mesh()
 	im.instance_count = 1
 	im.set_instance_transform(0, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.4), Vector3(0.5, -0.5, -0.5)))
 	im.set_instance_custom_data(0, Color(0.01, 1000.0, 0.6, 0.0))
+	MMC.white(im)
 	var imi := MultiMeshInstance3D.new()
 	imi.multimesh = im
 	imi.material_override = lmat
@@ -729,10 +734,12 @@ func _flora() -> void:
 	var omm := MultiMesh.new()
 	omm.transform_format = MultiMesh.TRANSFORM_3D
 	omm.use_custom_data = true
+	MMC.prep(omm)
 	omm.mesh = om
 	omm.instance_count = 1
 	omm.set_instance_transform(0, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.4), Vector3(-0.5, 0.5, 0.5)))
 	omm.set_instance_custom_data(0, Color(1.0, 1000.0, 0.0, 0.0))
+	MMC.white(omm)
 	var ommi := MultiMeshInstance3D.new()
 	ommi.multimesh = omm
 	ommi.material_override = lmat

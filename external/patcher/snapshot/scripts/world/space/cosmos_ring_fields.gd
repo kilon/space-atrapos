@@ -8,6 +8,7 @@ extends Node3D
 ## key: system, giant, band, cell). They stand still round their giant (each frame where the giant is now): its
 ## turn doesn't carry them - the ring is the same all round.
 
+const MMC := preload("res://scripts/world/models/mm_compat.gd")   # (MultiMeshes with custom data in the web's renderer: white colours too)
 const TICK := 0.5               # s: who's near looked at again this often
 const NEAR := 3200.0            # m: a sector this near you (its middle) is made
 const FAR := 4800.0             # m: ... further than this, let go (not the one you're mining)
@@ -160,10 +161,11 @@ func _collect() -> void:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_custom_data = true
+			MMC.prep(mm)
 			mm.mesh = made[0]
 			mm.instance_count = int(d["counts"][m])
 			if mm.instance_count > 0:
-				mm.buffer = d["buffers"][m]
+				mm.buffer = MMC.buffer(d["buffers"][m])
 			mms.append(mm)
 		var s := CosmosRocks.new()
 		s.setup_ring({"name": "RingIce", "key": k, "rocks": d["rocks"], "inst": d["inst"], "odd": d["odd"], "shape": shape, "seeds": seeds,
