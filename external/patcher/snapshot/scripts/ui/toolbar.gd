@@ -65,6 +65,8 @@ func _signature() -> String:
 		var bits := "%s%d%d%d:%d" % [id, int(owned), int(owned and _has_supply(slot)), int(_lit(slot)), Inventory.toolbar_count(data, id, foot)]
 		if slot["type"] == "system":
 			bits += ":%d:%d" % [ceili(_cooldown(id) * 30.0), int(id == "afterburner" and ship.boost_time > 0.0)]
+		elif slot["type"] == "skill":
+			bits += ":%d" % ceili(_spell_cooldown(id).x * 30.0)
 		parts.append(bits)
 	return "|".join(parts)
 
@@ -130,6 +132,21 @@ func press(i: int) -> void:
 func _cosmos() -> Node:
 	var c: Variant = ship.get("cosmos") if ship else null
 	return c if c is Node and is_instance_valid(c) else null
+
+
+## The game's spells (spell_caster.gd - made if missing), or null away from the 3D game.
+func _spells() -> Node:
+	var c := _cosmos()
+	return load("res://scripts/world/player/spell_caster.gd").of(c) if c and c.has_method("aim") else null
+
+
+## A spell's slot: (seconds before it can be cast again, its whole cooldown).
+func _spell_cooldown(id: String) -> Vector2:
+	var sp := _spells()
+	if sp == null:
+		return Vector2.ZERO
+	var sid := Skills.id_of(id)
+	return Vector2(sp.cooldown_left(sid), sp.cooldown_total(sid))
 
 
 ## Seconds before a system can be used again.
@@ -235,6 +252,12 @@ func _draw() -> void:
 				_text(font, r, "%.0f" % ceilf(left), HORIZONTAL_ALIGNMENT_CENTER, r.size.y / 2.0 + 8, 22, Color.WHITE)
 			if id == "afterburner" and ship.boost_time > 0.0:
 				draw_rect(r.grow(-2), Color(1.0, 0.6, 0.2, 0.25))
+		elif slot["type"] == "skill":   # (a spell's cooldown: the same curtain)
+			var cd := _spell_cooldown(id)
+			if cd.x > 0.0:
+				var frac: float = clampf(cd.x / maxf(0.1, cd.y), 0.0, 1.0)
+				draw_rect(Rect2(r.position + Vector2(0, r.size.y * (1.0 - frac)), Vector2(r.size.x, r.size.y * frac)), Color(0, 0, 0, 0.6))
+				_text(font, r, "%.0f" % ceilf(cd.x), HORIZONTAL_ALIGNMENT_CENTER, r.size.y / 2.0 + 8, 22, Color.WHITE)
 
 		# Hotkey number.
 		_text(font, r, str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, 17, 14, NeonTheme.TEXT)
@@ -286,6 +309,9 @@ func _owned(slot: Dictionary) -> bool:
 		"system":
 			var sys: Dictionary = Items.SYSTEMS[id]
 			return not sys.has("equipment") or data.has_equipment(sys["equipment"])
+		"skill":   # (a spell: learned - its recipe made)
+			var st = data.get("skills")
+			return st is Dictionary and st.get("ranks") is Dictionary and int(st["ranks"].get(Skills.id_of(id), 0)) > 0
 	return true
 
 
@@ -293,6 +319,9 @@ func _owned(slot: Dictionary) -> bool:
 func _has_supply(slot: Dictionary) -> bool:
 	if slot["id"] == "missile_launcher":
 		return data.count("missile") > 0
+	if slot["type"] == "skill":   # (a spell: the aether for it)
+		var sp := _spells()
+		return sp == null or float(sp.aether) >= float(sp.cost_of(Skills.id_of(slot["id"])))
 	return Inventory.toolbar_count(data, slot["id"], foot) != 0
 
 

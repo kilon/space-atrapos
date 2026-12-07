@@ -1,0 +1,131 @@
+{
+ "file": {
+  "role": "Puts arms and armour on a character: each piece (EquipmentLook) skinned onto its bone, one draw for the solid pieces, one for a shield's field, and an EquipNode that carries the weapon.",
+  "principles": "- Pieces built in bone space, merged into one skinned mesh with a Skin of named binds: no attachments to keep in step.\n- The solid pieces in the body's own material (recoloured): a person's in its people's colours.\n- Looks made once per wearer and kind (cached), built on a worker at the title.\n- Loaded by path, state in statics and metas: reloads live.",
+  "change": "Which bones: the looks' parts. The sling: SLING_WAY / SLING_UP. The weapon's grip: grip_of's clip."
+ },
+ "blocks": {
+  "const LOOK": {
+   "hash": "dc43c9f731e7",
+   "role": "The look, the node, the two shaders, and where a slung weapon rides on the back.",
+   "change": "SLING_WAY for the angle across the back; SLING_UP for its height."
+  },
+  "var _looks": {
+   "hash": "ac7f79e6b7bf",
+   "role": "The caches: looks by wearer and kind, merged meshes by model and kit, the materials, the grips by model, the title's warm-up task.",
+   "change": "forget() clears the looks and meshes."
+  },
+  "func warm": {
+   "hash": "3604120bb08d",
+   "role": "The title's warm-up: dresses the automaton in a helmet and a buckler so their pipelines compile, and starts every look building on a worker.",
+   "how": "dress on the drawn model; a worker task building each kind for each wearer into a staging dict.",
+   "why": "No hitch when the first guard or your first helmet appears.",
+   "change": "The kinds warmed: the lists in it."
+  },
+  "func finish": {
+   "hash": "a7e082404004",
+   "role": "Takes in the worker's looks (waited for when `wait`).",
+   "how": "If the task is done (or waited), copies its results into _looks.",
+   "why": "Worker tasks always waited for; leaving the title or quitting waits.",
+   "change": "-"
+  },
+  "func wearer_of": {
+   "hash": "e47d6455792c",
+   "role": "The FIT key for a model id.",
+   "how": "The model id if FIT has it, else the default.",
+   "why": "Unknown models fall back to the automaton's sizes.",
+   "change": "-"
+  },
+  "func look_of": {
+   "hash": "07f4ccf0c920",
+   "role": "A piece's look for a wearer, made once.",
+   "how": "From the cache, else built now (after taking in the warm-up's).",
+   "why": "Each look built once a session.",
+   "change": "-"
+  },
+  "func kinds_of": {
+   "hash": "98525b59bb70",
+   "role": "The kinds of items that have a look.",
+   "how": "kind_of each item id (or a kind), kept if has_look.",
+   "why": "Modules and other gear have no look.",
+   "change": "-"
+  },
+  "func forget": {
+   "hash": "13ef4a937718",
+   "role": "Forgets the looks and meshes.",
+   "how": "Clears the caches.",
+   "why": "After editing the look: made again.",
+   "change": "-"
+  },
+  "func material": {
+   "hash": "bc21172c4d2b",
+   "role": "The solid pieces' plain material (pbr_vc).",
+   "how": "Made once.",
+   "why": "Used when no body material is given.",
+   "change": "-"
+  },
+  "func field_material": {
+   "hash": "6424893c232e",
+   "role": "The fields' material (equip_field.gdshader).",
+   "how": "Made once, drawn after the others.",
+   "why": "Transparent and glowing over the body.",
+   "change": "-"
+  },
+  "func undress": {
+   "hash": "46dd41d665c2",
+   "role": "Takes off what a model wore.",
+   "how": "Removes the Equipment, EquipField and Equip nodes under its skeleton.",
+   "why": "Dressed again on a loadout change.",
+   "change": "-"
+  },
+  "func dress": {
+   "hash": "6aee10388f90",
+   "role": "Dresses a model in items: the merged pieces, the field, the EquipNode with its weapon's grip, sling and muzzle.",
+   "how": "Undresses, finds the skeleton, merges the kit's meshes (cached by model and kinds), adds them with the Skin, sets up the EquipNode (its weapon, melee or not, slung or not, the gun clips, the grip from the fire clip, the back's sling, the muzzle) after the other modifiers.",
+   "why": "One call for the walker, the people and the tools; one draw for the pieces.",
+   "change": "opts.sling to sling guns too."
+  },
+  "func _build": {
+   "hash": "b2555120628d",
+   "role": "The solid and the field meshes for kinds on a skeleton.",
+   "how": "Each part tagged with its bone index, merged by _merge into solid and field.",
+   "why": "Every bone's parts in one mesh.",
+   "change": "-"
+  },
+  "func _merge": {
+   "hash": "7dfaa1f1cb2e",
+   "role": "Merges parts into one skinned ArrayMesh.",
+   "how": "Concatenates vertices with one bone a vertex (weight 1), CUSTOM1 the rest position (bone rest * vertex), and the format flags pbr_vc needs.",
+   "why": "A Skin with identity binds: the vertices stay in bone space.",
+   "change": "-"
+  },
+  "func sling": {
+   "hash": "401cc3c2eefb",
+   "role": "Where a weapon is slung on the back.",
+   "how": "A basis along SLING_WAY, its blades flat to the back, its middle at the chest's back.",
+   "why": "Walking with an axe or a spear, it rides on the back.",
+   "change": "-"
+  },
+  "func _gun_clips": {
+   "hash": "6bbf0e7dd20d",
+   "role": "A model's clips that hold its gun.",
+   "how": "model.json's clip info with 'gun' set.",
+   "why": "In those clips the weapon stays as the clip has it.",
+   "change": "-"
+  },
+  "func grip_of": {
+   "hash": "dbc3b4f09790",
+   "role": "The gun bone in the right hand's space as the fire clip holds a rifle.",
+   "how": "Samples the fire clip's first frame (pose_at) and takes hand.R's inverse times the gun's; cached by model.",
+   "why": "A weapon taken in hand for a blow is held where the rifle is held.",
+   "change": "Another clip's frame for another grip."
+  },
+  "func pose_at": {
+   "hash": "2655c91bfa9a",
+   "role": "Every bone's global pose in a clip at a time.",
+   "how": "The rest poses overlaid with the clip's position and rotation tracks at t, then chained to the parents.",
+   "why": "No AnimationPlayer needed: works headless and at load.",
+   "change": "-"
+  }
+ }
+}

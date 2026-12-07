@@ -168,18 +168,18 @@
    "change": "Whatever reads `ship_look` back must accept those strings."
   },
   "func get_save_data": {
-   "hash": "06565bb2492a",
    "role": "Everything to save, as a dictionary.",
-   "how": "Each field, with sets (equipment, switched-off weapons, discoveries) as key lists.",
+   "how": "Each field, with sets as key lists; the recipes made (meta \"recipes\", recipes.gd) as \"recipes\".",
    "why": "CosmosGame.snapshot puts it in the save file.",
-   "change": "Add every new field here and in `load_save_data`."
+   "change": "Add every new field here and in load_save_data; state added while games run lives in metas.",
+   "hash": "9d1859e470c8"
   },
   "func load_save_data": {
-   "hash": "6063374b5cb8",
    "role": "Restores you from a save, migrating old ones on the way.",
-   "how": "Reads each field with a default and cleans it: retired items, unknown recipes, upgrades, modules and loadout slots are dropped; an old pack merges into items; old weapon kinds are fitted to hardpoints; old saves get a trade-in value; discoveries are refilled.",
+   "how": "Reads each field with a default and cleans it: retired items, unknown recipes, upgrades, modules and loadout slots are dropped; an old pack merges into items; old weapon kinds are fitted to hardpoints; old saves get a trade-in value; the recipes made (recipes.gd clean - none in an older save); discoveries are refilled.",
    "why": "Saves from earlier versions must keep loading.",
-   "change": "Keep the cleaning: an unknown id that survives will crash the code that looks it up. JSON numbers load as floats - cast them."
+   "change": "Keep the cleaning: an unknown id that survives will crash the code that looks it up. JSON numbers load as floats - cast them.",
+   "hash": "dcb5de2d046e"
   },
   "func _retired": {
    "hash": "452e5091d483",

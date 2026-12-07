@@ -724,7 +724,7 @@ func _outfit_specs_for(tab: int) -> Array:
 				var gd: Dictionary = Gear.FOOT[kind]
 				var gid := Gear.item_id(kind, _quality)
 				var gprice := Gear.price(gid)
-				var where: String = Gear.AREA_OF_SLOT.get({"weapon": "weapon", "mod": "mod1", "armour": "armour", "core": "core", "passive": "passive1"}.get(gd["slot"], "weapon"), "")
+				var where: String = Gear.AREA_OF_SLOT.get({"weapon": "weapon", "mod": "mod1", "armour": "armour", "core": "core", "passive": "passive1", "helmet": "helmet", "arms": "arms", "shield": "shield"}.get(gd["slot"], "weapon"), "")
 				out.append({"key": "foot:" + kind, "icon": gid, "title": gd["name"], "sub": where.to_lower(), "desc": "%s\n%s" % [gd["desc"], Gear.describe(gid)],
 					"price": gprice, "what": "Equipping it (on your automaton)", "rows": OutfitCompare.foot_rows(data.loadout, gid),
 					"actions": [{"icon": "rating", "text": "%d" % gprice, "call": _buy_gear.bind(gid, gprice),

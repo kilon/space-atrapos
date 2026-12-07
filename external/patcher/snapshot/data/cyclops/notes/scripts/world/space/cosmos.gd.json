@@ -69,9 +69,9 @@
    "change": "Real effects (drinking, switching weapons) would go here, read from Items."
   },
   "func _gauge_on_walker": {
-   "hash": "63e2623b04ca",
+   "hash": "c10c897c6d10",
    "role": "Switches the HUD's health gauge between your ship and your automaton on foot.",
-   "how": "Sets the gauge's outline, labels and callables reading hull/shield/fuel from the ship or health/shield/stamina from the walker, then refreshes.",
+   "how": "Sets the gauge's outline, labels and callables reading hull/shield/fuel from the ship or health/shield/stamina from the walker, then refreshes. Health shown against the walker's max_hp() (its armour's extra counted).",
    "why": "One gauge serves both modes; the callables keep it live without polling code here.",
    "change": "Called when you get in or out (cw_ship, cw_foot). Keep the read arrays as [value, max, value, max]."
   },

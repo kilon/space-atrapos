@@ -268,6 +268,13 @@ static func contents_for(body: Node, rng: RandomNumberGenerator) -> Dictionary:
 	else:
 		var role := str(body.get("role"))
 		var weapon := str(body.get("weapon"))
+		var kit: Dictionary = body.get_meta("kit", {})   # (a fighter's arms and armour - CosmosNpc.arm: one piece of it now and then)
+		if not kit.is_empty() and rng.randf() < 0.22:
+			var pieces: Array = (kit["armour"] as Array).duplicate()
+			if str(kit["weapon"]) != "":
+				pieces.append(str(kit["weapon"]))
+			if not pieces.is_empty():
+				add.call(str(pieces[rng.randi() % pieces.size()]), 1)
 		match role:
 			"pirate", "raider":
 				add.call("credits", rng.randi_range(20, 120))

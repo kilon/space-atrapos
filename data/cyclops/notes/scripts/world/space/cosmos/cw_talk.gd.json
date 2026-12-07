@@ -174,18 +174,18 @@
    "change": "The bounty is the 4000."
   },
   "func _towns_tick": {
-   "hash": "16dc71b35ded",
+   "hash": "356430895dc3",
    "role": "Builds the towns of a planet as you near it, frees them as you leave, and peoples the close ones.",
-   "how": "Within the planet's radius + 2x `TOWN_NEAR` each town gets a CosmosTown node on the planet; each wants its mesh built (on a worker) within `TOWN_NEAR` and lets it go past 1.4x; built towns get people.",
-   "why": "Parenting to the planet means towns ride its orbit and spin for free. Lamps and landing fields are made here too, so a hot reload restores them. The megaship fleet (mega_fleet.gd, loaded by path) is made here the same way, once its scripts are loaded (CosmosWarm.in_or_ask - asked for on a thread till then, never compiled in a frame).",
+   "how": "Within the planet's radius + 2x `TOWN_NEAR` each town gets a CosmosTown node on the planet; each wants its mesh built (on a worker) within `TOWN_NEAR` and lets it go past 1.4x; a town built before its civic buildings (town_civic.gd's stale: no or an old \"civic_v\") is let go and so rebuilt in place; built towns get people.",
+   "why": "Parenting to the planet means towns ride its orbit and spin for free. Lamps and landing fields are made here too, so a hot reload restores them. The megaship fleet (mega_fleet.gd, loaded by path) is made here the same way, once its scripts are loaded (CosmosWarm.in_or_ask - asked for on a thread till then, never compiled in a frame). The civic check is what brings a change to the towns' plan into a running game: no new game needed.",
    "change": "Called from cw_frame.gd. Townsfolk whose town is gone are freed at the end."
   },
   "func _town_people": {
-   "hash": "eab48a6fcb30",
-   "role": "A town's people: the field's workers (ore buyer, courier, pilot) and its residents walk out within 400 m, gone past 600.",
-   "how": "Adds the first missing field role at its spot and stops there for this tick; else one resident per tick, up to 9 in a city or 5 in a town, picked from People's residents not already out.",
+   "hash": "c1960d855d9f",
+   "role": "A town's people: the field's workers (ore buyer, courier, pilot), its civic people (mayor, guards, prisoners, traders) and its residents, within 400 m, gone past 600.",
+   "how": "Adds the first missing field role at its spot and stops there for this tick; then one missing civic person at their post (town_civic.gd's people_tick) and stops; else one resident per tick, up to 9 in a city or 5 in a town (the civic people not counted), picked from People's residents not already out.",
    "why": "One person a tick spreads the cost of making and dressing people over frames - the three field workers and a resident in one frame were a long stutter arriving in a city.",
-   "change": "Ranges are 400/600, counts 9/5. Field roles come from CosmosSandbox.ROLES and `spots`."
+   "change": "Ranges are 400/600, counts 9/5. Field roles come from CosmosSandbox.ROLES and `spots`; the civic posts from the town's plan (TownPlaces.plan's \"civic\")."
   },
   "func _indoor_light": {
    "hash": "aaad196e6b12",

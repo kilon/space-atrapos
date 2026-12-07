@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const PREFIX": {
-   "hash": "8fbfe072990b",
-   "role": "All the skills' data: the toolbar prefix, rank and level caps, what a rank adds, the starting skills, melee reach and combo timing, experience per blow and spell; `SCHOOLS` (names and colours), `MOVES` (every blow: clip, damage, shove, stagger, floors / arc / ring), `SKILLS` (every skill: school, kind, level needed, stamina, cooldown, numbers, description, five rank lines) and `ORDER` (the Spell Book's order).",
-   "change": "A new skill needs a `SKILLS` entry and its id in `ORDER`; a style's `open` (blows opened per rank) needs five entries; `ranks` texts must match the numbers. Move clips must exist in the automaton's clips (moves.py). `MELEE_REACH`, `COMBO_WINDOW` and the XP numbers wait for skills to be performed in 3D."
+   "role": "All the skills' data: the toolbar prefix, rank and level caps, what a rank adds, the starting skills (the 2D game's), melee reach and combo timing, experience per blow and spell; SCHOOLS, MOVES, SKILLS (every skill: school, kind, level, stamina - the 3D spells' aether is 3x it - cooldown, numbers, description, five rank lines; chain_lightning among the arcana) and ORDER.",
+   "change": "A new spell needs a SKILLS entry, its id in ORDER, its numbers in spell(), an icon in draw_icon, and in 3D its id in spell_caster.gd's CASTABLE and a recipe.",
+   "hash": "62564a19d067"
   },
   "func is_skill": {
    "hash": "f4e837fcbe01",
@@ -151,11 +151,11 @@
    "change": "Change the steps together with those skills' `ranks` lines."
   },
   "func spell": {
-   "hash": "992767232677",
-   "role": "Gives a skill's numbers at a rank: damage, range, and per skill its width, radius, burn, chains, soak, time, count, shock.",
-   "how": "Starts with damage and range, then per skill adds the extra numbers stepping at ranks 2-5.",
-   "why": "One place for the numbers the skill's effects will use, so the book and the game agree.",
-   "change": "Each skill's steps must match its `ranks` texts; e.g. eidola's time and count, aegis's soak per rank."
+   "role": "Gives a skill's numbers at a rank: damage, range, and per skill its width, radius, burn, chains, falloff, soak, time, count, shock.",
+   "how": "Starts with damage and range, then per skill adds the extra numbers stepping at ranks 2-5 (chain lightning: 3 leaps rising to 6, a longer leap at rank 3, less lost a leap at rank 5).",
+   "why": "One place for the numbers the effects use (spell_caster.gd), so the book and the game agree.",
+   "change": "Each skill's steps must match its ranks texts.",
+   "hash": "6ec5b4410a34"
   },
   "func describe": {
    "hash": "4ab09761de6e",
@@ -172,11 +172,11 @@
    "change": "White means the school is missing from `SCHOOLS`."
   },
   "func draw_icon": {
-   "hash": "73f8d7b017cd",
-   "role": "Draws a skill's toolbar icon: a medallion in its school's colour with a simple emblem (a fist, a kicking leg, a shield, a fireball...).",
+   "role": "Draws a skill's toolbar icon: a medallion in its school's colour with a simple emblem (a fist, a kicking leg, a shield, a fireball, a forked bolt...).",
    "how": "Vector drawing on any CanvasItem, scaled to the rect; dimmed when not usable.",
    "why": "Icons made by code fit any slot size and need no art files.",
-   "change": "A new skill needs a branch here, or it gets a plain dot."
+   "change": "A new skill needs a branch here, or it gets a plain dot.",
+   "hash": "2d400748d3ed"
   }
  }
 }

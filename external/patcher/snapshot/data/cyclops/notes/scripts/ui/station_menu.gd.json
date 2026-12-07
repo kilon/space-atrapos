@@ -236,9 +236,9 @@
    "change": "Add an item type by adding a spec branch, not new widgets here."
   },
   "func _outfit_specs_for": {
-   "hash": "903022c30667",
+   "hash": "c0ba5783d61c",
    "role": "Describes a category's cards as plain dictionaries: what it is, its price, its buttons and before/after stats.",
-   "how": "One branch per category reading Shipyard, Hardpoints, Gear and Items; actions are bound callables with a disabled flag and tip.",
+   "how": "One branch per category reading Shipyard, Hardpoints, Gear and Items; actions are bound callables with a disabled flag and tip. The helmet, forearm and off-arm slots mapped to their areas too.",
    "why": "Separating data from widgets lets the card and the detail share one spec.",
    "change": "Spec keys must be unique per page (`fitted:`, `buy:` ...); rows come from OutfitCompare."
   },

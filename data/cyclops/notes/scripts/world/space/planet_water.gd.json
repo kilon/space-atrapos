@@ -156,9 +156,9 @@
    "change": "Returns a Vector3 (t, first index, distance) - callers interpolate the per-point arrays with `t`."
   },
   "func carve": {
-   "hash": "41cbb851be20",
+   "hash": "f1ee45e4a838",
    "role": "The ground's height with lake bowls and riverbeds cut in - called by PlanetShape.height for every point of ground.",
-   "how": "Applies the lake ground first, then for each nearby river: inside the channel it drops to the bed; on the banks it shelves up to the land, raised to just over the water where the land is lower.",
+   "how": "Applies the lake ground first, then for each nearby river: inside the channel it drops to the bed; on the banks it shelves up to the land, raised to just over the water where the land is lower. A point whose rivers' arrays are shorter than its segment (rebuilt meanwhile on another thread) is skipped rather than read past their end.",
    "why": "The water meshes float at fixed levels; the ground must be cut to meet them, with no gaps or walls.",
    "change": "Hot path (every terrain vertex, on workers): keep it allocation-light. Bank shape: `4.5 + w * 0.8`, capped by `BANK_MAX`."
   },

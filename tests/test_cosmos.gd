@@ -1170,6 +1170,19 @@ func test_towns_palaces_and_people() -> void:
 			c._talk_end()
 	# An armed townsperson takes on a pirate who comes near.
 	var guardian = mine.filter(func(x): return x.role == "guard" and x.weapon != "axe")
+	var close_in = mine.filter(func(x): return x.role == "guard" and x.weapon == "axe")   # (a spear or a labrys: it closes in instead - 2026-12-07)
+	if guardian.is_empty() and not close_in.is_empty():
+		var g = close_in[0]
+		var pir := CosmosNpc.new()
+		pir.cosmos = c
+		pir.setup(pl, pl.to_local(g.global_position), 9)
+		c.world.add_child(pir)
+		c.npcs.append(pir)
+		pir.global_position = g.global_position + g.global_basis.x * 15.0
+		var d0: float = g.global_position.distance_to(pir.global_position)
+		for k in 60:
+			g._process(1.0 / 30.0)
+		check(g.global_position.distance_to(pir.global_position) < d0 - 1.0, "a %s closes in on a pirate near the town" % g.label)
 	if not guardian.is_empty():
 		var g = guardian[0]
 		var pir := CosmosNpc.new()

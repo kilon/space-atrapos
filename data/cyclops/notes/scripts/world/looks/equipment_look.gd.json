@@ -1,0 +1,175 @@
+{
+ "file": {
+  "role": "The look of every piece of arms and armour: helmets, arm guards, energy shields, pistols, the marksman's rifle, the labryses and the spears - each a mesh made by code in the space of the bone it's worn on.",
+  "principles": "- One static entry point, build(seed, params), the game and Morpheas both call.\n- Every piece in its bone's space, sized to the wearer (FIT): EquipRig skins it on unchanged.\n- Physically based, by vertex: albedo, metal, roughness, glow and a recolour slot - no textures, so a people's colours tint the crest and the visor.\n- Grids faced outward by themselves (Mesher.grid): no inside-out surfaces.",
+  "change": "A new piece: a case in build, a maker below, its kind in has_look and an entry in Gear.FOOT. Fit to a new body: a FIT entry. Materials: the consts at the top."
+ },
+ "blocks": {
+  "const BRONZE": {
+   "hash": "4ee087c8b56f",
+   "role": "The materials (albedo, metal, roughness, glow, recolour slot), the wearers' fits (head centre and radii, forearm centre and radius), the sizes and the blades' shape, and the bones' rest places for Morpheas's layout.",
+   "change": "Retune a material or a fit here; FIT's key is the model id (EquipRig.wearer_of)."
+  },
+  "func build": {
+   "hash": "9bf2c928edf3",
+   "role": "Makes one piece's parts for a wearer.",
+   "how": "Picks the fit (given, or the wearer's, or the default) and calls the piece's maker by its kind; returns the parts (bone, arrays, field), a weapon's span along its haft and a gun's muzzle.",
+   "why": "One entry point for the game (EquipRig) and Morpheas.",
+   "change": "Add a kind's case here."
+  },
+  "func has_look": {
+   "hash": "5a555ecbe7ef",
+   "role": "Whether a gear kind has a look here.",
+   "how": "A list of the kinds made.",
+   "why": "The walker leaves off its own rifle only when the weapon in hand has a look; EquipRig skips the rest.",
+   "change": "Add a new kind to the list."
+  },
+  "func _helmet": {
+   "hash": "563a51512a0a",
+   "role": "A helmet sized to the head: the bronze dome with cheek and nose guards, the crested one, the sealed visor helmet.",
+   "how": "A grid over the head's ellipsoid scaled by CLEAR, its lower edge shaped round the face (brow, cheeks, nape); a rolled rim; the crest a ribbon of horsehair on a holder; the visor a glowing band in the glow slot.",
+   "why": "Sized from FIT, it fits every people's head without clipping.",
+   "change": "CLEAR for more room; the crest's height and width in its ribbon."
+  },
+  "func _arc": {
+   "hash": "c9061547aa08",
+   "role": "Points along a curve f between two parameters.",
+   "how": "Samples f n+1 times.",
+   "why": "The rims and crests are curves sampled once.",
+   "change": "-"
+  },
+  "func _vambrace": {
+   "hash": "7f9427617db4",
+   "role": "An arm guard on one forearm: a bronze sleeve or overlapping steel lames.",
+   "how": "Tapered tubes round the forearm's centre (FIT) along its bone, rims rolled, rivets and a glowing stud on the plated one; mirrored for the left.",
+   "why": "On the forearm bone it moves with the arm in every clip.",
+   "change": "The lames' count and overlap; the length along FORE_LEN."
+  },
+  "func _shield": {
+   "hash": "ee694339582d",
+   "role": "An energy shield: the emitter on the left forearm and its field's lens.",
+   "how": "The emitter a disc of rims and a glowing ring on the forearm's outside; the field a shallow lens grid with UVs across it, marked 'field' (its own material).",
+   "why": "The field drawn apart so it can glow, shimmer and fade with its charge.",
+   "change": "The lens's size and sag: rad and sag."
+  },
+  "func _gun": {
+   "hash": "964986bf5acc",
+   "role": "The pistols and the marksman's rifle, on the gun bone.",
+   "how": "Boxes, lathes and tubes along Y (the barrel), the grip at the origin; glowing strips by the type of shot; the span and the muzzle given back.",
+   "why": "The same bone and frame the clips hold the automaton's rifle by: held, aimed and fired with no new clips.",
+   "change": "The muzzle when the barrel changes."
+  },
+  "func _bez": {
+   "hash": "038c0cc81534",
+   "role": "A point on a quadratic curve.",
+   "how": "The quadratic Bezier of a, c, b at t.",
+   "why": "The labrys's crescent edges.",
+   "change": "-"
+  },
+  "func _labrys": {
+   "hash": "d74e26eef157",
+   "role": "The double axe: a haft and two crescent blades either side.",
+   "how": "The haft a tube; each blade a polygon (a butterfly crescent from _bez curves) made into a thick blade, a storm one with glowing veins.",
+   "why": "Its blades across the haft read as the Minoan labrys from every side.",
+   "change": "BLADE_MID / HALF / OUT / BULGE at the top."
+  },
+  "func _spear": {
+   "hash": "29f4e3f3afb2",
+   "role": "The dory and the lightning spear: an ash haft, a bronze or steel head, a butt spike.",
+   "how": "Tubes for the haft and its bindings, a lathed socket, a leaf blade, the lightning one's glowing coil.",
+   "why": "Long enough to out-reach an axe, short enough to sling on the back.",
+   "change": "The haft's length: its two ends (and the span)."
+  },
+  "class Mesher": {
+   "hash": "76b59297fca5",
+   "role": "A small mesh builder in pbr_vc's vertex format.",
+   "how": "Collects vertices, normals, linear colours and CUSTOM0 per vertex; its shapes add triangles.",
+   "why": "Every piece built the same way, its look carried in the vertices.",
+   "change": "Add a shape as a method."
+  },
+  "Mesher.func _vert": {
+   "hash": "4e36437b8c3c",
+   "role": "Adds one vertex with its material.",
+   "how": "Appends position, normal, the linear albedo and the four look values.",
+   "why": "The material per vertex: one draw for every piece.",
+   "change": "-"
+  },
+  "Mesher.func arrays": {
+   "hash": "e870ec1b17cf",
+   "role": "The mesh arrays.",
+   "how": "Fills a Mesh.ARRAY_MAX array with what was collected.",
+   "why": "What EquipRig merges.",
+   "change": "-"
+  },
+  "Mesher.func grid": {
+   "hash": "7ffc32ddf2f5",
+   "role": "A grid surface f(u, v), smooth normals, faced outward from its middle.",
+   "how": "Builds the vertices, sums face normals, flips the winding if most faces point inward (or `flip` for an inner skin, `both` for two-sided).",
+   "why": "Shapes made by functions never come out inside out.",
+   "change": "-"
+  },
+  "Mesher.func lathe": {
+   "hash": "4a1239e0fad9",
+   "role": "A profile turned round Y.",
+   "how": "A grid over the profile's points and the turn.",
+   "why": "Sockets, caps, emitters.",
+   "change": "-"
+  },
+  "Mesher.func tube_path": {
+   "hash": "4611a5893b8d",
+   "role": "A tube along points.",
+   "how": "Rings round each point, framed along the path.",
+   "why": "Hafts, coils, rims.",
+   "change": "sides for rounder tubes."
+  },
+  "Mesher.func tube_loop": {
+   "hash": "0a967bca281b",
+   "role": "A closed tube along a curve.",
+   "how": "tube_path over the curve, closed.",
+   "why": "Rolled rims.",
+   "change": "-"
+  },
+  "Mesher.func ball": {
+   "hash": "471542fb83b3",
+   "role": "A small sphere.",
+   "how": "A lat-long grid.",
+   "why": "Rivets, studs, lights.",
+   "change": "-"
+  },
+  "Mesher.func box": {
+   "hash": "729f9ea9576c",
+   "role": "A box.",
+   "how": "Six quads by a transform.",
+   "why": "Gun bodies, strips.",
+   "change": "-"
+  },
+  "Mesher.func slab_between": {
+   "hash": "cef9899db854",
+   "role": "A tapered slab from a to b.",
+   "how": "Four corners at each end, quads between.",
+   "why": "Blade-like plates.",
+   "change": "-"
+  },
+  "Mesher.func _quad": {
+   "hash": "ff4209939657",
+   "role": "One quad, two triangles, faced away from `face` if given.",
+   "how": "Winding chosen by the normal.",
+   "why": "-",
+   "change": "-"
+  },
+  "Mesher.func blade": {
+   "hash": "c398ad5496d7",
+   "role": "A flat polygon made thick, its edge sharpened.",
+   "how": "Front and back faces fanned from the polygon, its rim joined, thickness by a function across it.",
+   "why": "Axe blades and spear heads.",
+   "change": "-"
+  },
+  "Mesher.func ribbon": {
+   "hash": "a800fffd5737",
+   "role": "A two-sided strip along points.",
+   "how": "Pairs of vertices across the path.",
+   "why": "The crest's horsehair.",
+   "change": "-"
+  }
+ }
+}

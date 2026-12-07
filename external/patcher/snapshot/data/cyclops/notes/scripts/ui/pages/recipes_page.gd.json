@@ -1,0 +1,68 @@
+{
+ "file": {
+  "role": "The Automaton's RECIPES tab: the automaton's level and experience on top, a column of recipe cards for spells, weapons and armour sets (recipes.gd), and the hovered or focused recipe in full on the right. A card's button learns or makes it.",
+  "principles": "- Rebuilt only when what it shows changed (a signature of what's made, ranks, level, the materials' counts); the focus restored after a rebuild for keyboard / pad play.\n- NeonTheme and UI helpers; text 14 px and up.\n- No class_name: preloaded by ship_menu.gd.",
+  "change": "- Card width and side width at the top.\n- New kinds come from recipes.gd's KINDS."
+ },
+ "blocks": {
+  "const R": {
+   "role": "The recipes script and the card / side widths.",
+   "change": "-",
+   "hash": "5e1b2daa17f4"
+  },
+  "var data": {
+   "role": "The player's data, the ship (unused, as every page has it), the widgets, the recipe shown, the rebuild signature and the focused recipe.",
+   "change": "-",
+   "hash": "1132519ba3f4"
+  },
+  "func _ready": {
+   "role": "Builds the page's frame: the level line and bar, the columns' box, the side panel.",
+   "how": "-",
+   "why": "-",
+   "change": "-",
+   "hash": "bfa712a3420b"
+  },
+  "func refresh": {
+   "role": "Updates the level, and rebuilds the cards when something changed.",
+   "how": "A hash of what the cards show; after a rebuild the focused recipe's button takes the focus again.",
+   "why": "The Automaton calls refresh on every data change.",
+   "change": "-",
+   "hash": "c86e79adb50d"
+  },
+  "func _icon_id": {
+   "role": "The icon of what a recipe makes.",
+   "how": "The spell's skill item, the weapon's gear id, the set's first piece.",
+   "why": "-",
+   "change": "-",
+   "hash": "b0927601ddf0"
+  },
+  "func _card": {
+   "role": "One recipe's card.",
+   "how": "Icon (draggable once a spell's learned), name, level and materials with counts, and a button greyed with the reason.",
+   "why": "-",
+   "change": "-",
+   "hash": "b767c94f93aa"
+  },
+  "func _describe": {
+   "role": "The recipe in full on the right: name, kind, level, state, what it does, materials (short ones red), why not.",
+   "how": "-",
+   "why": "-",
+   "change": "-",
+   "hash": "3789c7376b87"
+  },
+  "func _make": {
+   "role": "The button: makes it, says so in the event log, refreshes.",
+   "how": "recipes.gd make().",
+   "why": "-",
+   "change": "-",
+   "hash": "118068fe0cde"
+  },
+  "func focus_recipe": {
+   "role": "Shows a recipe and focuses its button (the Spell Book's Recipe button).",
+   "how": "Finds the card by its meta.",
+   "why": "-",
+   "change": "-",
+   "hash": "f2d6422ecf92"
+  }
+ }
+}

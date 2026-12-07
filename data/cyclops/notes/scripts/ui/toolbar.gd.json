@@ -49,11 +49,11 @@
    "change": "Edits go through Inventory functions that take this array."
   },
   "func _signature": {
-   "hash": "8310d9b83a52",
-   "role": "A text summary of everything the bar shows: hover, mode, and per slot its id, ownership, supply, lit state, count and, for systems, cooldown and boost.",
+   "role": "A text summary of everything the bar shows: hover, mode, and per slot its id, ownership, supply, lit state, count and, for systems, cooldown and boost; for spells their cooldown.",
    "how": "Joins the parts into one string.",
    "why": "Comparing one string is much cheaper than drawing, and catches every change.",
-   "change": "Add any new visual state here, or the bar stays stale."
+   "change": "Add any new visual state here, or the bar stays stale.",
+   "hash": "4902b748b613"
   },
   "func slot_rect": {
    "hash": "cd86114a04c9",
@@ -140,11 +140,11 @@
    "change": "A new kind of slot content needs a type in Inventory.toolbar_kind."
   },
   "func _draw": {
-   "hash": "1d9a6f394d82",
-   "role": "Draws the bar: empty slots dim with just their number; filled ones with a frame, a lit inside, glow rings and a foot bar when on, the icon (greyed if unusable), a cooldown curtain and the afterburner's tint, the number, the count, a padlock when not bought, and the hovered slot's name above it.",
+   "role": "Draws the bar: empty slots dim with just their number; filled ones with a frame, a lit inside, glow rings and a foot bar when on, the icon (greyed if unusable), a cooldown curtain (systems' and spells') and the afterburner's tint, the number, the count, a padlock when not bought (or a spell not learned), and the hovered slot's name above it.",
    "how": "Uses NeonTheme colours, the baked item icon where there is one (one draw call) or Items.draw_icon, and HudIcons.lock for the padlock.",
-   "why": "Code-drawn so the whole bar is a handful of draw calls; the active slot is made obvious with several layers because it's read at a glance in a fight.",
-   "change": "Text goes through `_text` so it scales with the HUD font setting and never drops below the minimum. Anything new drawn from state must be in `_signature` too."
+   "why": "Code-drawn so the whole bar is a handful of draw calls.",
+   "change": "Text goes through _text so it scales with the HUD font setting. Anything new drawn from state must be in _signature too.",
+   "hash": "c9b15902a192"
   },
   "func _lit": {
    "hash": "1000d28fc6bd",
@@ -154,18 +154,18 @@
    "change": "A new slot type that can be on needs a case."
   },
   "func _owned": {
-   "hash": "2481dc6be59a",
-   "role": "Whether a slot's thing is bought: weapons fitted, systems installed; the rest always.",
-   "how": "Checks equipment in PlayerData.",
-   "why": "Unbought systems show locked rather than vanishing.",
-   "change": "System requirements come from Items.SYSTEMS."
+   "role": "Whether a slot's thing is available: weapons fitted, systems installed, spells learned; the rest always.",
+   "how": "PlayerData's equipment; a spell's rank in PlayerData.skills.",
+   "why": "Unbought systems and unlearned spells show locked rather than vanishing.",
+   "change": "System requirements come from Items.SYSTEMS.",
+   "hash": "99555e242c52"
   },
   "func _has_supply": {
-   "hash": "a9e27b7a727a",
-   "role": "Whether there is something to use: missiles for the launcher, at least one of a supply.",
-   "how": "Counts through Inventory.",
+   "role": "Whether there is something to use: missiles for the launcher, one of a supply, the aether for a spell.",
+   "how": "Counts through Inventory; asks the caster for aether and cost.",
    "why": "Empty slots grey out their icon.",
-   "change": "Special cases like the launcher go here."
+   "change": "Special cases go here.",
+   "hash": "2e90ff890cb7"
   },
   "func _text": {
    "hash": "22f8a373f5c9",
@@ -180,6 +180,20 @@
    "how": "Takes Settings.fs and limits it.",
    "why": "Big font settings would push numbers out of the slots.",
    "change": "Raise the cap only with larger `SLOT`."
+  },
+  "func _spells": {
+   "role": "The game's spell caster (spell_caster.gd, made if missing), or null outside the 3D game.",
+   "how": "-",
+   "why": "Drawing a spell slot makes sure the caster - and its gauge - exist.",
+   "change": "-",
+   "hash": "d45cdacbc106"
+  },
+  "func _spell_cooldown": {
+   "role": "A spell slot's cooldown: (seconds left, its whole).",
+   "how": "Asks the caster.",
+   "why": "-",
+   "change": "-",
+   "hash": "67b2341defef"
   }
  }
 }

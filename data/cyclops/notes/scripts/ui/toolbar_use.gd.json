@@ -18,11 +18,11 @@
    "change": "Tool ids are Inventory.TOOLS keys (\"tool:rifle\"...); the walker branches on them."
   },
   "func use": {
-   "hash": "6ed68eb79d73",
    "role": "Does what a toolbar slot's item does and returns the message to flash.",
-   "how": "Asks Inventory.toolbar_kind (which depends on being on foot) and dispatches; weapon items and ship gear are fitted inline, refitting the ship after.",
+   "how": "Asks Inventory.toolbar_kind (which depends on being on foot) and dispatches; a spell on foot is cast by the game's caster (spell_caster.gd); weapon items and ship gear are fitted inline, refitting the ship after.",
    "why": "One switch keeps every slot's behaviour in one place for both modes.",
-   "change": "Keep the returned strings short (they flash on the HUD). Unknown kinds just show the item's name."
+   "change": "Keep the returned strings short (they flash on the HUD). Unknown kinds just show the item's name.",
+   "hash": "b279cbfa8566"
   },
   "func cooldown_left": {
    "hash": "d80efef0e30e",
@@ -60,9 +60,9 @@
    "change": "Gear.equip returns false when the old piece has nowhere to go; say so rather than lose it."
   },
   "func _foot_supply": {
-   "hash": "fccc56b9be21",
+   "hash": "739c7e5d84c3",
    "role": "Uses one food, energy drink or medicine on foot.",
-   "how": "Takes from carried first, else the hold; food restores stamina by Stamina.restores, anything else heals 60 health; refuses when already full.",
+   "how": "Takes from carried first, else the hold; food restores stamina by Stamina.restores, anything else heals 60 health; refuses when already full. A medkit heals to the walker's max_hp() (its armour's extra counted).",
    "why": "Refusing when full stops items being wasted by a stray key.",
    "change": "The heal amount 60 is inline; add a per-item value (like Stamina.restores) if medicines differ."
   },

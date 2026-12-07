@@ -106,11 +106,11 @@
    "change": "Change the wording here."
   },
   "func poll": {
-   "hash": "218d247007ba",
+   "hash": "5dd472cbc01d",
    "role": "Puts the finished build into the scene, a mesh block a frame.",
-   "how": "When the worker is done it takes the meshes, solids, spots, doors, lamps, streets, haunts, water and canal ways, applies Live Editor edits, then adds one block per call until none remain.",
+   "how": "When the worker is done it takes the meshes, solids, spots, doors, lamps, streets, haunts, water and canal ways, applies Live Editor edits, marks which civic buildings it was built with (the \"civic_v\" meta - town_civic.gd's VERSION), then adds one block per call until none remain.",
    "why": "Each mesh is a GPU upload; doing all at once made a long frame (worst in a browser).",
-   "change": "Called every frame by Cosmos until it returns true. Anything new from `_make` must be copied out here."
+   "change": "Called every frame by Cosmos until it returns true. Anything new from `_make` must be copied out here - into a meta when it's new state (the town is alive: no new member variables)."
   },
   "var _blocks": {
    "hash": "245a1d1acfd4",
@@ -153,9 +153,9 @@
    "change": "Must stay true only once `poll` has set `built` - it overrides CosmosSolids' own check."
   },
   "func _make": {
-   "hash": "bf47ec91ca30",
-   "role": "Builds a whole town on a worker: meshes in blocks, solids, the grid, spots, doors, lamps, streets, its places and their haunts, water and ways.",
-   "how": "A seeded `Builder` first takes its places' plan (`places_plan`: the lots squares and parks take, the canals' channels), then lays out the palace (cities), shrine, storehouse, logistics, streets and houses, then builds the squares, parks and canals (`places`), then the paving (cut round the canals) and landing field; then lamps, and merges the wall boxes into long blocks.",
+   "hash": "1aa6cdb8dfac",
+   "role": "Builds a whole town on a worker: meshes in blocks, solids, the grid, spots, doors, lamps, streets, its places (squares, parks, canals and its civic buildings) and their haunts, water and ways.",
+   "how": "A seeded `Builder` first takes its places' plan (`places_plan`: the lots squares, parks and the civic buildings take, the canals' channels), then lays out the palace (cities), shrine, storehouse, logistics, streets and houses, then builds the squares, parks, canals and civic buildings (`places`), then the paving (cut round the canals) and landing field; then lamps, and merges the wall boxes into long blocks. Its result carries the civic buildings' version (civic_v).",
    "why": "All the heavy work, off the main thread; checks `stop` between stages so leaving a town ends it early. The places are built after the houses so the houses' dice fall as before.",
    "change": "Add new pieces in the right order - the RNG order is the layout, so an early insert reshuffles every town of that kind. `places` keeps the RNG state, so changes inside it don't move the houses."
   },
@@ -672,11 +672,11 @@
    "hash": "eedfeee3e71f"
   },
   "Builder.func places": {
-   "role": "Builds the town's squares, parks and canals, and moves any walk spot that fell in a canal onto its quay.",
-   "how": "Saves the RNG state; TownSquare, TownPark and TownCanal build each one into this builder (squares and canals hand back their lamps into `place_lamps`); spots inside a canal are pushed out to the quay, alternating sides; then the RNG state is put back.",
+   "role": "Builds the town's squares, parks, canals and civic buildings (the mayor's hall, the guardhouse with its jail, the market hall), and moves any walk spot that fell in a canal onto its quay.",
+   "how": "Saves the RNG state; TownSquare, TownPark, TownCanal and town_civic.gd (TownPlaces.CIVIC) build each one into this builder (squares and canals hand back their lamps into `place_lamps`); spots inside a canal are pushed out to the quay, alternating sides; then the RNG state is put back.",
    "why": "Restoring the dice means adding or changing a place never moves anything built after it; no citizen is ever sent to stand in the water.",
-   "change": "Runs after `blocks`. The places' looks are in TownSquare / TownPark / TownCanal and their property rows.",
-   "hash": "bf16cfb81662"
+   "change": "Runs after `blocks`. The places' looks are in TownSquare / TownPark / TownCanal / town_civic.gd and their property rows.",
+   "hash": "a15554220776"
   },
   "Builder.func canal_ways": {
    "role": "All the ways over the town's canals (bridges and the crossings at their ends), as [a, b] pairs.",

@@ -206,11 +206,11 @@
    "change": "Pass 0 for immediate builds (picking an asset), `DEBOUNCE` for typing."
   },
   "func _process": {
-   "hash": "be75a81482b2",
+   "hash": "278a8c153353",
    "role": "Morpheas's heartbeat: finishes worker tasks, starts due builds, polls the debugger, the Parts tab, shape curves, Properties tab, materials, model and recipe, routes output, refreshes stats.",
    "how": "Checks each task with `is_task_completed` before waiting (so it never blocks), then hands results on; makes the parts and curves helpers if a hot reload left them missing and polls them; checks what the Properties tab should show; stats and the Steps panel twice a second.",
    "why": "All background work lands here, a piece a frame, so the editor never freezes.",
-   "change": "New polled work goes here; pace it by time, not frames. `_heal` runs while the recipe, the steps or the modifiers panel is missing; the Cyclops button, the References tab (`_add_refs_tab`, once - meta refs_tab), the parts and the curves heal too. `_props_context` runs every frame, so it must stay cheap (it returns early when nothing changed)."
+   "change": "New polled work goes here; pace it by time, not frames. `_heal` runs while the recipe, the steps or the modifiers panel is missing; the Cyclops button, the References tab (`_add_refs_tab`, once - meta refs_tab), the tutorial's button (`_add_tutorial_button`, once - meta tut_button), the parts and the curves heal too. `_props_context` runs every frame, so it must stay cheap (it returns early when nothing changed)."
   },
   "func _start_build": {
    "hash": "13e14595af38",
@@ -797,6 +797,20 @@
    "why": "Made from `_process`, not `_build_middle`, so a Morpheas open before the tab existed gets it after a hot reload; the script has no class name for the same reason.",
    "change": "The tab watches Morpheas's `adapter`, `emp` and `params` itself (morpheas_refs.gd) - nothing here needs calling when they change. Its pictures are listed in data/asset_refs.json.",
    "hash": "25590366d5c6"
+  },
+  "func _add_tutorial_button": {
+   "role": "Puts the tutorial's button (a character icon, TutorialButton) in the header, just before Cyclops's eye.",
+   "how": "Marks itself done with the meta tut_button, finds the Header, makes the icon with _icon (its tooltip says what the tutorial does) and moves it before CyclopsGap, or before the FPS counter's gap when there's no eye yet.",
+   "why": "Called from _process rather than _build, so a Morpheas built before the tutorial existed gets the button through a hot reload too (the live-coding rule), and nothing is duplicated (it checks for the button by name).",
+   "change": "Another header button that should appear live: copy this pattern (a meta to run once, a node name to find). To move it, change the anchor it's moved before.",
+   "hash": "b188590cd1d3"
+  },
+  "func toggle_tutorial": {
+   "role": "Shows the tutorial on changing a character, or hides it if it's showing; makes it the first time.",
+   "how": "Looks for the MorpheasTutorial child; if it's missing, it loads morpheas_tutorial.gd by path (refusing with a note if the script doesn't compile), makes one and lets it add itself under Morpheas (setup). Otherwise it flips its visibility. Returns the panel.",
+   "why": "The tutorial has no class name and isn't a member variable (live coding: no new members on a live script), so it's found by name; hiding rather than freeing keeps the step you were on.",
+   "change": "Opening it from somewhere else (a menu, F1): call this. To start it over, free the MorpheasTutorial node first.",
+   "hash": "adc6bfa42aff"
   }
  }
 }

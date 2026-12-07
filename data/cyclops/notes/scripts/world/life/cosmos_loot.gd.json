@@ -100,9 +100,9 @@
    "hash": "218e7f889290"
   },
   "func contents_for": {
-   "hash": "404b7015f89a",
+   "hash": "fb3fe71b6d2c",
    "role": "What a body leaves: item id -> count (\"credits\" for drachmas), never empty.",
-   "how": "Starts from any goods it carried; animals give meat, hide and bone by size and legs, alien ones cyber matter, monsters titan bones; people by role (pirates charges and parts, skeletons relics, demons embers, pilgrims incense...). Unknown item ids are dropped; an empty result gets a few drachmas.",
+   "how": "Starts from any goods it carried; animals give meat, hide and bone by size and legs, alien ones cyber matter, monsters titan bones; people by role (pirates charges and parts, skeletons relics, demons embers, pilgrims incense...). Unknown item ids are dropped; an empty result gets a few drachmas. A fighter with a kit drops one piece of it now and then (22%): its weapon, a helmet, arm guards or a shield.",
    "why": "Ties loot to what the thing was, so hunting and fighting feed the economy's goods.",
    "change": "Item ids must be in Items' catalogue or they silently vanish; static and given the rng, so tests can call it."
   },

@@ -18,9 +18,9 @@
    "change": "Nothing calls it in the 3D game yet; wire it into ship damage before tuning `SHIELD_HULL`."
   },
   "const RESIST_CAP": {
-   "hash": "605874392832",
-   "role": "The ceiling on any resistance, the automaton's loadout slots, which kind each takes, their names, the starting loadout (the standard rifle), where each slot sits on the automaton, and the `FOOT` catalogue of automaton gear - weapons, mods, armour, cores and passives (Lead Lining's radiation shielding among them).",
-   "change": "Slot names are saved in the player's \"loadout\" - add slots, don't rename them; a new slot needs `SLOT_KIND`, `SLOT_NAMES` and `AREA_OF_SLOT` entries (EquipDoll draws by area). Weapons need damage, interval, range, type and color. A new `resist_<type>` effect only matters where the game reads it (resist_radiation: SolarStorm.protection)."
+   "hash": "ee5a01e9a0d4",
+   "role": "The ceiling on any resistance, the automaton's loadout slots, which kind each takes, their names, the starting loadout (the standard rifle), where each slot sits on the automaton, and the `FOOT` catalogue of automaton gear - weapons, mods, armour, cores and passives (Lead Lining's radiation shielding among them). Since 2026-12-07 also the arms and armour: the helmet, forearm and energy-shield slots (LOADOUT, SLOT_KIND, SLOT_NAMES, AREA_OF_SLOT), the pistols, the marksman's rifle, the labryses and spears in FOOT (melee ones with reach, arc and the clip they're struck with), ARMOUR_SETS with SET_NAMES and SET_BONUS, and NPC_KITS - what each people's fighters carry and wear.",
+   "change": "Slot names are saved in the player's \"loadout\" - add slots, don't rename them; a new slot needs `SLOT_KIND`, `SLOT_NAMES` and `AREA_OF_SLOT` entries (EquipDoll draws by area). Weapons need damage, interval, range, type and color. A new `resist_<type>` effect only matters where the game reads it (resist_radiation: SolarStorm.protection). A new weapon or piece: an entry in FOOT (its slot, stats and effects) and a look in equipment_look.gd (has_look); a new set: ARMOUR_SETS + SET_NAMES + SET_BONUS; a people's kit: NPC_KITS by model id ('always' - pieces every one of them wears)."
   },
   "func item_id": {
    "hash": "7bca7035ba17",
@@ -93,11 +93,11 @@
    "change": "Used by `describe` and `loadout_effects`."
   },
   "func weapon_stats": {
-   "hash": "865ad9f6c5ff",
+   "hash": "76808eff30d9",
    "role": "An automaton weapon's damage, fire interval, reach, damage type and bolt colour at its quality.",
-   "how": "Only damage scales (by `WEAPON_MULT`); a non-weapon falls back to the laser rifle.",
+   "how": "Only damage scales (by `WEAPON_MULT`); a non-weapon falls back to the laser rifle. It also hands on the weapon's class (rifle, pistol, axe, spear), whether it's swung or thrust (melee), its reach in metres, the arc it sweeps in degrees and the clip a blow plays.",
    "why": "Fire rate and reach stay as designed per weapon so each keeps its character.",
-   "change": "Read by the loadout panel and outfit comparison; mods change rate and reach separately."
+   "change": "Read by the loadout panel and outfit comparison; mods change rate and reach separately. A new stat a weapon carries: read it here with a default, so older entries keep working."
   },
   "func info": {
    "hash": "6872819fd971",
@@ -107,23 +107,23 @@
    "change": "Keep the keys Items.info uses."
   },
   "func _slot_label": {
-   "hash": "723964ca6f6c",
+   "hash": "b1533bb7f0a1",
    "role": "A slot kind in words for descriptions.",
-   "how": "A small lookup table.",
+   "how": "A small lookup table. The helmet, forearm and off-arm (shield) slots named too.",
    "why": "Readable text in item info.",
    "change": "Add new slot kinds here."
   },
   "func describe": {
-   "hash": "2b9a004fb018",
+   "hash": "bbd62b1a92eb",
    "role": "What a piece does, in a line (\"26 heat damage, 2.6 shots/s, reach 650, +7% damage\").",
-   "how": "Weapon stats for automaton weapons, then each effect through `effect_text`.",
+   "how": "Weapon stats for automaton weapons, then each effect through `effect_text`. A melee weapon's line gives its blow, pace and reach instead of range.",
    "why": "One line used in shops, the loadout and tooltips.",
    "change": "New effect keys need `effect_text` words."
   },
   "func effect_text": {
-   "hash": "6955864e2352",
+   "hash": "dd34c1c918ca",
    "role": "One effect in words.",
-   "how": "Resistances and flat stats get their own phrasing; multipliers become \"+N% <name>\"; fire rate is inverted (negative is faster).",
+   "how": "Resistances and flat stats get their own phrasing; multipliers become \"+N% <name>\"; fire rate is inverted (negative is faster). Shield capacity and accuracy worded too.",
    "why": "Players see sensible text without a table per effect.",
    "change": "Unknown keys print raw - add them to the label table."
   },
@@ -142,11 +142,11 @@
    "change": "Used by equipping and the loadout panel."
   },
   "func loadout_effects": {
-   "hash": "d6c45ad1bc68",
-   "role": "All the loadout's effects summed - what your automaton's stats are built from.",
+   "hash": "19f862b5f4cb",
+   "role": "All the loadout's effects summed - what your automaton's stats are built from. And the bonus of every armour set worn whole (sets_worn, SET_BONUS).",
    "how": "Adds every slot's `effects` key by key.",
    "why": "One total for the stat code and the comparison screens.",
-   "change": "The weapon's own damage isn't in here - that's `weapon_stats`."
+   "change": "The weapon's own damage isn't in here - that's `weapon_stats`. A set's bonus: SET_BONUS."
   },
   "func equip": {
    "hash": "ce4392ad664c",
@@ -191,11 +191,53 @@
    "change": "Nothing calls it at present; thresholds 0.55 / 0.85 / 1.12 / 1.38 set the quality odds."
   },
   "func draw_icon": {
-   "hash": "53787ca944f5",
+   "hash": "86e9ebb2da2e",
    "role": "Draws a gear icon: a medallion in its quality's colour with a solid glyph for its slot, and the quality's letter on a round tag at its upper right.",
-   "how": "Plain 2D drawing calls on the given CanvasItem: a dark disc and a ring in the quality colour, then the slot's glyph a little down and left of centre to clear the tag - the shared rifle drawing (Items.draw_rifle) for weapons, a cog for mods, a shield with its boss for armour and internals, a reactor ring for cores, a chip for passives and utilities. The letter is centred on the tag, dark on the colour. A dimmed variant darkens everything for unavailable items.",
+   "how": "Plain 2D drawing calls on the given CanvasItem: a dark disc and a ring in the quality colour, then the slot's glyph a little down and left of centre to clear the tag - the shared rifle drawing (Items.draw_rifle) for weapons, a cog for mods, a shield with its boss for armour and internals, a reactor ring for cores, a chip for passives and utilities. The letter is centred on the tag, dark on the colour. A dimmed variant darkens everything for unavailable items. Glyphs of their own for the pistols, axes, spears, helmets, arm guards and energy shields.",
    "why": "Gear needs no image files and stays readable at any size; it matches the skills' medallions so equipment and skills read as one family.",
    "change": "Text is clamped to Settings.MIN_FONT; a new slot kind gets a glyph in the match, drawn round `m`. These icons are baked through Items' icon pipeline, so the drawing is laid out for its ICON_UNIT size."
+  },
+  "func kind_of": {
+   "role": "The gear kind of an item id - 'labrys' out of 'gear:labrys:2' - or '' if it isn't gear.",
+   "how": "Parses the id (parse) and returns its first part.",
+   "why": "The looks, kits and sets go by kind, whatever the quality.",
+   "change": "Keep it in step with item_id's format.",
+   "hash": "ca83d98a71af"
+  },
+  "func is_melee": {
+   "role": "Whether a weapon is swung or thrust up close (a labrys, a spear) rather than fired.",
+   "how": "Reads the FOOT entry's melee flag.",
+   "why": "The walker strikes instead of firing, a person closes in instead of shooting.",
+   "change": "Mark a new close-quarters weapon melee in FOOT.",
+   "hash": "b069b83be458"
+  },
+  "func sets_worn": {
+   "role": "The armour sets worn whole in a loadout.",
+   "how": "Gathers the kinds in every slot, then keeps each set whose kinds are all there (any quality).",
+   "why": "loadout_effects adds their bonus; the loadout panel names them.",
+   "change": "To let a set count with a piece missing, compare a count instead of all().",
+   "hash": "c53604bd0864"
+  },
+  "func resist": {
+   "role": "The share of a damage type an effects table takes off (resist_<type>), capped.",
+   "how": "Reads resist_<dtype> and clamps it to RESIST_CAP.",
+   "why": "The walker's hurt applies the helmet's, arm guards' and sets' resistances the same way for every type.",
+   "change": "Raise RESIST_CAP to let armour take more.",
+   "hash": "40c419848d1b"
+  },
+  "func npc_kit": {
+   "role": "A fighter's arms and armour by its model: a Spartan's spear and crested helmet, a palace guard's labrys, a pirate's pistol...",
+   "how": "Rolls one quality up to quality_max, picks a weapon from the kit's list and each armour piece at 60% (the 'always' ones every time), and returns them as item ids.",
+   "why": "People carry what their empire's fighters would, and a varied lot - not every guard alike.",
+   "change": "Change the kits in NPC_KITS; the odds of a piece here.",
+   "hash": "fe45dd4e94e4"
+  },
+  "func npc_armour": {
+   "role": "What a fighter's worn armour does for it: a share off every hit, an energy shield, more health.",
+   "how": "Sums the pieces' effects; the soak from their resistances and extra health (capped at 0.6), the shield's capacity and its recharge from shield_capacity and shield_regen_mult.",
+   "why": "People have no full effects table like the walker's: one number off each hit keeps their hurt() simple (EquipNode.absorb).",
+   "change": "Weigh the soak differently in its formula; keep the cap under 1.",
+   "hash": "f3da5077b287"
   }
  }
 }

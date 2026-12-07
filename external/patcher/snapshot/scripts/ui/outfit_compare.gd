@@ -69,6 +69,7 @@ static func foot_stats(lo: Dictionary) -> Dictionary:
 	var rate: float = 1.0 / (w["interval"] * maxf(0.25, 1.0 + float(fx.get("fire_rate_mult", 0.0))))
 	var out := {
 		"health": ["Health", 100.0 + float(fx.get("max_hp", 0.0)), "%.0f", true],
+		"shield": ["Energy shield", 60.0 + float(fx.get("shield_capacity", 0.0)), "%.0f", true],
 		"damage": ["Damage a shot", dmg, "%.0f", true],
 		"rate": ["Shots /s", rate, "%.1f", true],
 		"dps": ["Damage /s", dmg * rate, "%.0f", true],

@@ -74,7 +74,15 @@ func _ready() -> void:
 		for i in mats.size():
 			mesh.set_surface_override_material(i, mats[i])
 		mesh.extra_cull_margin = 2.0
-		CosmosModels.wear(model, model_id)   # (its gear - a rifle, a holster - assets of their own)
+		# (its gear - the rifle - assets of their own; and what it's equipped with (meta "equip": a loadout - EquipRig:
+		# a helmet, arm guards, a shield's field, a weapon of its own in the rifle's stead)
+		var lo: Dictionary = get_meta("equip", {})
+		var rig: GDScript = load("res://scripts/world/models/equip_rig.gd")
+		var own_gun: bool = rig.LOOK.has_look(Gear.kind_of(str(lo.get("weapon", ""))))
+		CosmosModels.wear(model, model_id, ["gear:rifle"] if own_gun else [])
+		if not lo.is_empty():
+			var items: Array = ["weapon", "helmet", "arms", "shield"].map(func(k): return str(lo.get(k, ""))).filter(func(x): return x != "")
+			rig.dress(model, model_id, items)
 		_anim = model.find_child("AnimationPlayer", true, false)
 		if _anim:
 			_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL

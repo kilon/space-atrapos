@@ -14,12 +14,14 @@ extends RefCounted
 ##     stay ground: the streets pass over on them), a footbridge over each stretch.
 ## The plan is plain data, the same for a town's kind, empire and seed (cached,
 ## thread-safe: the town's worker and the planet's ground both read it):
-##   TownPlaces.plan(kind, emp, seed)   # {squares, parks, canals, taken, water, haunts}
+##   TownPlaces.plan(kind, emp, seed)   # {squares, parks, canals, taken, water, haunts, civic}
 ##     taken  - the lots given over (Rect2s, town-local x, z): no houses there (CosmosTown's
 ##              builder lays the houses out as before - their dice thrown the same - and
 ##              leaves them off: the rest of the town as it was)
 ##     water  - the canals' water (Rect2s): the ground dug out under them
 ##     haunts - where its people stop: [stand at, look at, sit (1) or not (0), seat]
+##     civic  - its civic buildings (town_civic.gd - CIVIC): the mayor's hall, the guardhouse with its jail, the
+##              market hall - their lots, their cells, where their people stand
 ##   TownPlaces.ground(site, radius)    # the canals' dug ground, for the planet (PlanetShape.set_flats)
 ## Their trees are the town's own (TownPlaces.tree: drawn in its mesh, the empire's kinds -
 ## a cold world's conifers).
@@ -112,6 +114,9 @@ const CANALS := [
 		["canal_water_level", 0.0, -0.3, 0.3, "The water's surface raised or lowered (m; how it looks only)."],
 	]],
 ]
+
+## Its civic buildings - the mayor's hall, the guardhouse and its jail, the market hall (no class name: loaded by path).
+const CIVIC := preload("res://scripts/world/life/town_civic.gd")
 
 static var _cache := {}
 static var _cands := {}
@@ -335,7 +340,7 @@ static func _taken(c: Dictionary, role: String, toward: Vector2, used: Array) ->
 
 ## The town's places: see the header. The same for a kind, an empire and a seed.
 static func plan(kind: String, emp: String, seed: int) -> Dictionary:
-	var key := "%s|%s|%d" % [kind, emp, seed]
+	var key := "%s|%s|%d|c%d" % [kind, emp, seed, CIVIC.VERSION]   # (its civic buildings' version: a plan made before them not kept)
 	_lock.lock()
 	if _cache.has(key):
 		var got: Dictionary = _cache[key]
@@ -350,7 +355,7 @@ static func plan(kind: String, emp: String, seed: int) -> Dictionary:
 
 
 static func _plan(kind: String, emp: String, seed: int) -> Dictionary:
-	var P := {"squares": [], "parks": [], "canals": [], "taken": [], "water": [], "haunts": []}
+	var P := {"squares": [], "parks": [], "canals": [], "taken": [], "water": [], "haunts": [], "civic": []}
 	if emp in ["pirates", "dungeon", "cave"]:
 		return P
 	var cands := _candidates(kind, emp)
@@ -393,6 +398,9 @@ static func _plan(kind: String, emp: String, seed: int) -> Dictionary:
 			var gc := _pick(cands, used, {"min": 60.0, "max": 290.0, "ideal": 150.0, "wide": 26.0, "deep": 16.0, "at": Vector2(sx * 20.0, 30.0), "reach": 1e9, "far": 0.4, "jitter": 8.0, "salt": 5}, seed)
 			if not gc.is_empty():
 				P["parks"].append(_taken(gc, "green", Vector2.ZERO, used))
+	# Its civic buildings (town_civic.gd - CIVIC): the mayor's hall and the market by its square, the guardhouse - on lots of
+	# their own, after the places (those where they were).
+	P["civic"] = CIVIC.plan(kind, seed, P, cands, used)
 	P["taken"] = used
 	P["canals"] = TownCanal.plan(kind, emp, seed, P)
 	for c: Dictionary in P["canals"]:
@@ -408,6 +416,9 @@ static func _plan(kind: String, emp: String, seed: int) -> Dictionary:
 			P["haunts"].append(h)
 	for c: Dictionary in P["canals"]:
 		for h: Array in c.get("haunts", []):
+			P["haunts"].append(h)
+	for cv: Dictionary in P["civic"]:
+		for h: Array in cv.get("haunts", []):
 			P["haunts"].append(h)
 	return P
 

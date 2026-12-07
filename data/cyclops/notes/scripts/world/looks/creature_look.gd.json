@@ -16,9 +16,9 @@
    "change": "Add at the end only (the shader compares the numbers), and add the matching branch in creature.gdshader. Sixteen at most: the code is stored as kind / 16 - two places are left."
   },
   "const COATS": {
-   "hash": "81b1c0fc156c",
-   "role": "The coats' numbers for the shader (`COATS`), what each body plan gives by default - its coat, feet, tail, iris colour and pupil (`PLAN_*`) - the dark eye colour that means \"not turned in Morpheas\", and what Morpheas lets you change: PROPS (the kit's skin, eyes and stance) and PARTS (the body, neck, head, horns, limbs and tail, each with its own properties; every separate entity an instance - legs#FL, horns#L).",
-   "change": "A species' own key (\"coat\", \"foot\", \"tail_kind\", \"iris\", \"pupil\") wins over its plan's. Each property's default must leave the species as the game builds it; keys are unique across PROPS and PARTS (the Animals entry - CosmosFauna - shares PARTS). tools/asset_props_check.gd checks each one changes the goat."
+   "hash": "327d2b4ef9ee",
+   "role": "The coats' numbers for the shader (`COATS`), what each body plan gives by default - its coat, feet, tail, iris colour and pupil (`PLAN_*`) - the dark eye colour that means \"not turned in Morpheas\", the drakaina's motion sizes (DRAGON_COIL / DRAGON_GO: its heading's swing at the tail and the wave's number at rest and going; DRAGON_REAR, DRAGON_LUNGE: how high it rears, how far it strikes, x its length), and what Morpheas lets you change: PROPS (the kit's skin, eyes and stance) and PARTS (the body, neck, head, horns, limbs and tail, each with its own properties; every separate entity an instance - legs#FL, horns#L).",
+   "change": "A species' own key (\"coat\", \"foot\", \"tail_kind\", \"iris\", \"pupil\") wins over its plan's. Each property's default must leave the species as the game builds it; keys are unique across PROPS and PARTS (the Animals entry - CosmosFauna - shares PARTS). tools/asset_props_check.gd checks each one changes the goat. The DRAGON_* values are read live each frame (CosmosCreature._slither) - tune them while it runs."
   },
   "var _bakes": {
    "hash": "3224ec11c46b",
@@ -75,23 +75,23 @@
    "change": "A new plan: a torso profile in CreatureMesh.TORSO and its defaults in the PLAN_* tables."
   },
   "func material": {
-   "hash": "bfe1ced37812",
-   "role": "Makes a species' coat: its colours (two, an accent, its bare skin, its horns), markings and their sizes, coat style, glow, eyes (iris, pupil shape, glow), moss, ornaments and eye-spots, wetness, molten cracks, and its sizes for the shader.",
-   "how": "A new ShaderMaterial on the creature shader. Lit eyes (a glowing species') keep their colour; others get an iris by plan (or the colour Morpheas turned them to). `orn`, `unit`, `tall` tell the shader where the flanks are, how big a metre is and how tall it stands; `slither` is a serpent's sideways wave. Dust, wet and molten are 0 unless the species asks.",
-   "why": "The coat carries the species' identity; one shader for all keeps compiles to one (warmed at the title by CosmosWarm). A coat is clean by default - dust on the legs only for a species that sets \"dusty\".",
+   "hash": "335f365b257b",
+   "role": "Makes a species' coat: its colours (two, an accent, its bare skin, its horns), markings and their sizes, coat style, glow, eyes (iris, pupil shape, glow), moss, ornaments and eye-spots, wetness, molten cracks, and its sizes for the shader - and a drakaina's scales and motion (`_dragon_material`).",
+   "how": "A new ShaderMaterial on the creature shader. Lit eyes (a glowing species') keep their colour; others get an iris by plan (or the colour Morpheas turned them to). `orn`, `unit`, `tall` tell the shader where the flanks are, how big a metre is and how tall it stands; `slither` is a plain serpent's sideways wave (off for a drakaina, which its shader winds itself). Dust, wet and molten are 0 unless the species asks.",
+   "why": "The coat carries the species' identity; one shader for all keeps compiles to one (warmed at the title by CosmosWarm) - the drakaina's own look sits behind its `dragon` uniform, so no other animal changes.",
    "change": "A new coat feature: add the uniform to creature.gdshader and set it here from a species key with a default, so old species stay as they are."
   },
   "func dress": {
-   "hash": "9b2236c3054d",
-   "role": "A species' parts into its body node: torso, crest, legs on hip and knee pivots (fanned or bunched where the species says), neck, skull and muzzle (a nose, a beak), eyes (on stalks, or extra rows of them), ears, tufts, feelers and jaws, antlers (bone or crystal), shell and a beetle's shield, cap, wings, tentacles or ribbons and a jelly's frill, horns, tail and its sting, and the species' extras. Returns the pivots the gait turns. Each part keeps its id (body, neck, head, horns#L, legs#FL, head#eyeL, body#shell...), and in Morpheas its joints (the body's meta asset_joints).",
-   "how": "Every piece goes through `_part` into a Kit. A species can override the torso table (\"torso\"), where its legs sit (\"leg_span\"), fan them (\"leg_fan\" - each hip pivot under a turned holder, so the gait still swings it), move and reshape the head (\"head_y\", \"head_z\", \"head_shape\" scales skull, snout and eye spots). Then: not the game - meshed at once, a mesh a part and hung; the game - the species looked up in `_bakes`: `ready`, its meshes hung; else a worker joins its pieces (`_bake_task`) and the result carries \"kit\" and \"groups\" for CosmosCreature to `attach`. A serpent's torso is made at its true size. An insect's leg is one piece on its hip (its knee stiff); a walker's shin hangs on a knee pivot.",
+   "hash": "51bef7ce13d7",
+   "role": "A species' parts into its body node: torso, crest, legs on hip and knee pivots (fanned or bunched where the species says), neck, skull and muzzle (a nose, a beak), eyes (on stalks, or extra rows of them), ears, tufts, feelers and jaws, antlers (bone or crystal), shell and a beetle's shield, cap, wings, tentacles or ribbons and a jelly's frill, horns, tail and its sting, and the species' extras - a drakaina its own head (`_dragon_head`) and ridge of spines (`_dragon_ridge`). Returns the pivots the gait turns. Each part keeps its id (body, neck, head, horns#L, legs#FL, head#eyeL, body#shell...), and in Morpheas its joints (the body's meta asset_joints).",
+   "how": "Every piece goes through `_part` into a Kit. A species can override the torso table (\"torso\"), where its legs sit (\"leg_span\"), fan them (\"leg_fan\" - each hip pivot under a turned holder, so the gait still swings it), move and reshape the head (\"head_y\", \"head_z\", \"head_shape\" scales skull, snout and eye spots). A drakaina (\"dragon\" on a serpent): its torso straight (\":d\" in the key - its shader winds it), a ridge down its back and tail instead of a frill, its own head instead of the skull, muzzle, eyes and horns. Then: not the game - meshed at once, a mesh a part and hung; the game - the species looked up in `_bakes`: `ready`, its meshes hung; else a worker joins its pieces (`_bake_task`) and the result carries \"kit\" and \"groups\" for CosmosCreature to `attach`. A serpent's torso is made at its true size. An insect's leg is one piece on its hip (its knee stiff); a walker's shin hangs on a knee pivot.",
    "why": "CosmosCreature animates the pivots it returns, so everything hangs from the same nodes and moves with the gait; a mesh a pivot keeps an animal to about ten draws, and making it once a species keeps a herd cheap and the frame free. Every new key defaults to the old shape, so earlier species are unchanged.",
    "change": "Keep the order pivots are first used the same for every animal of a species. Don't set what the gait sets each frame (legs' and knees' rotation.x, the head's position.z and rotation.x, the tail's rotation.y, the wings' rotation and scale.x) - that is why a fanned leg's turn sits on its holder. Tentacle lengths vary by a golden-ratio step, not randomly: the herd shares one mesh."
   },
   "func attach": {
-   "hash": "23d92089c7f1",
+   "hash": "1939c1567971",
    "role": "Hangs finished meshes on their pivots: a MeshInstance each, in the animal's material, drawn within SEEN, small ones casting no shadow, tagged with its part when it has one.",
-   "how": "Each entry names its pivot by index into `groups`; a pivot freed meanwhile (the animal died) is skipped.",
+   "how": "Each entry names its pivot by index into `groups`; a pivot freed meanwhile (the animal died) is skipped. A drakaina's (its material's `dragon` set) get a wide cull margin: its shader winds the body out past its straight mesh's bounds.",
    "why": "The same few lines serve the game (later, when the worker is done) and Morpheas (at once).",
    "change": "Meshes are shared between animals: never edit one here - change the instance."
   },
@@ -220,6 +220,41 @@
    "how": "Registers the pivot (its index is the piece's group) first; then, when the kit is skipping or the size is zero, returns the dummy piece instead of adding one.",
    "why": "Every piece goes through here, so pivot order, part ids and the skip rule live in one place.",
    "change": "Register the pivot before any early return: animals whose meshes exist already must list the same pivots."
+  },
+  "func _dragon_material": {
+   "role": "A drakaina's uniforms: its scales on (`dragon`), its coils at rest (`snake`), where its neck is and how long it is behind it, how high it rears and how far it strikes (`snake_body`), its middle's height along it and where its head ends (`snake_c`), the rounds its scales are sized by (`snake_scale`), and its jaw's hinge.",
+   "how": "All in the animal's units, from its body, head and tail: the neck 0.7 head sizes behind the head's pivot (the head before it rides rigid), the body's middle from CreatureMesh.serpent_at, its round from the body's half width and depth, the head's from its size; the rest pose's lean from `dragon_lean`.",
+   "why": "The shader bends a straight body, so it must know the body's own layout; set once here, the creature only moves the wave and the pose each frame.",
+   "change": "Change the head (DRAGON_HEAD / DRAGON_JAW in CreatureMesh) and the hinge here may need to follow (it sits at the jaw's back, 0.36 head sizes behind the pivot). Scales' sizes: `scale_size` in the species scales both rounds.",
+   "hash": "6097d6ae86a8"
+  },
+  "func dragon_span": {
+   "role": "Where a drakaina's neck is (z, units) and how long it is behind it to its tail's tip.",
+   "how": "The neck 0.7 head sizes behind the head's pivot (the body's front); the length to the end of the body plus its tail.",
+   "why": "The material and the creature both need it, the same way.",
+   "change": "Move the neck back and more of the front rides rigid with the head.",
+   "hash": "eff95d5b3e4c"
+  },
+  "func dragon_lean": {
+   "role": "The lean that lays a drakaina's coils along its way: the heading the shader adds so its tail doesn't drift off to one side.",
+   "how": "Sums the heading's swing (as the shader makes it: wider toward the tail) at 24 points down the body for this phase, and returns its opposite spread over the part of the body behind the neck's first fifth.",
+   "why": "A serpenoid whose head is held straight would otherwise lie askew whenever its wave doesn't hold a whole number of turns.",
+   "change": "Keep its envelope the same as the shader's (smoothstep 0-0.25, 0.6 + 0.4u; the lean's ramp smoothstep 0-0.2).",
+   "hash": "571b78454bfb"
+  },
+  "func _dragon_head": {
+   "role": "A drakaina's head, a dragon's: a long snout flat on top and a broad cranium (one skin), the lower jaw on its hinge with a dark mouth inside, teeth along both jaws (fangs at the front), nostrils on bosses at the snout's tip, ridged brows over slit eyes, a long pair of horns swept back and a short pair under them, cheek frills of spines webbed between, spurs under its chin.",
+   "how": "Every piece placed in head sizes scaled by the head's width / height / length properties (`at`), as kit pieces on the head's pivot - one mesh in the game. The jaw, its teeth, its tongue and its chin spurs use shapes with \"|j\" (COLOR b 0): the shader opens them about the hinge. Teeth and horns are HORN pieces (mask 1 - teeth, drawn ivory; 0 - horns, dark at the root).",
+   "why": "Kept procedural like the rest of the kit; one pivot means the head rides the body's winding in the shader as a rigid piece, the jaw its only moving part.",
+   "change": "The skull's and jaw's profiles are CreatureMesh.DRAGON_HEAD / DRAGON_JAW; pieces here are placed against them (a tooth's root at the upper jaw's underside, an eye just proud of the cranium's side). Horn length and spread follow the horns' part properties.",
+   "hash": "452570869427"
+  },
+  "func _dragon_ridge": {
+   "role": "A drakaina's ridge of spines down its back (26) or along its tail (9), leaning back, smaller toward the tail's tip.",
+   "how": "On the body each spine sits on the torso's top (CreatureMesh.serpent_at - its middle plus its half depth); on the tail, on the taper's round; leaning 0.8 rad back, its height falling off along it with a little variation.",
+   "why": "Pieces placed on the rest shape follow the body's winding in the shader like its skin, so the ridge never leaves the back.",
+   "change": "A tail with another profile than the default taper needs the tail's round here changed with it.",
+   "hash": "c07d8c7a1203"
   }
  }
 }

@@ -25,6 +25,7 @@ instance uniform float patch_born = -1e6; // (lod_clock) when it was first shown
 // offset to its parent level's ground at the same point, w its height's; CUSTOM1 xyz the parent's
 // normal there, w the patch's level (0: a root, or no patch - the carved ground's chunks).
 #include "res://shaders/world/ground_morph.gdshaderinc"
+#include "res://shaders/world/relief.gdshaderinc"
 uniform vec4 cuts[128];                  // the carves nearest you: planet-local middle, radius (out to their roughest)
 uniform int cut_n = 0;
 // A great cavern's mouth in a cliff (the Labyrinth's - PlanetShape.lab_cave): its dome's shape, a little inside its
@@ -257,7 +258,9 @@ void fragment() {
 		col = mix(col, biome_color.rgb * (0.8 + 0.4 * n1), bp * biome * (1.0 - hl * 0.6));
 	}
 	// Bare rock on the steep slopes, the ground's grain close up.
-	vec3 rock = mix(land_high.rgb, land_low.rgb, 0.4) * (0.7 + 0.4 * n1);
+	// (its stone: the land's lightness and warmth, but stone's hue - greys, browns, ochres; a green world's
+	// cliffs not green - stone_tone, relief.gdshaderinc)
+	vec3 rock = stone_tone(mix(land_high.rgb, land_low.rgb, 0.4), n0) * (0.7 + 0.4 * n1);
 	// (its strata: layers by height, wavering a little - canyon walls, cliffs)
 	float strata = sin(v_h * 0.55 + n1 * 5.0) * 0.5 + 0.5;
 	rock *= mix(vec3(0.82, 0.8, 0.78), vec3(1.12, 1.04, 0.94), strata * strata);
@@ -274,7 +277,7 @@ void fragment() {
 		col = mix(col, rossa * (0.82 + 0.3 * nff), soil * 0.55 * greek);
 		float straw = smoothstep(0.52, 0.7, n1 * 0.65 + nf * 0.35) * (1.0 - smoothstep(0.18, 0.45, slope)) * (1.0 - hl * 0.8);
 		col = mix(col, vec3(0.74, 0.62, 0.36) * (0.82 + 0.32 * nff), straw * 0.5 * greek);
-		vec3 limec = mix(mix(land_high.rgb, vec3(0.8), 0.4), vec3(0.8, 0.78, 0.73), greek) * (0.78 + 0.28 * nff);
+		vec3 limec = mix(stone_tone(mix(land_high.rgb, vec3(0.8), 0.4), 0.3), vec3(0.8, 0.78, 0.73), greek) * (0.78 + 0.28 * nff);
 		float lime = smoothstep(0.74, 0.86, nf * 0.7 + n2 * 0.3 + slope * 0.9);   // (outcrops: mostly where it's steep)
 		col = mix(col, limec, lime * mix(0.45, 0.8, greek));
 		float stones = smoothstep(0.8, 0.84, nff) * near2 * (0.4 + 0.6 * smoothstep(0.4, 0.7, nf));

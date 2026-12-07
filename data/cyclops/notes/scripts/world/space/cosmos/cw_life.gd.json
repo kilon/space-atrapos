@@ -48,25 +48,25 @@
    "change": "Range is 400 m. The march steps grow with distance (2 m + 3%), so very thin ridges far away can be missed."
   },
   "func walker_fire": {
-   "hash": "787887417a72",
+   "hash": "0a24743e7351",
    "role": "Fires the walker's rifle at what the sights are on.",
-   "how": "Takes `aim`'s point and shoots a bolt from the rifle's muzzle towards it.",
+   "how": "Takes `aim`'s point and shoots a bolt from the rifle's muzzle towards it. The bolt scaled by the walker's weapon - damage against the standard rifle's, its life by the weapon's range - and tinted with its colour when it's a weapon of its own.",
    "why": "The bolt leaves the gun but lands on the crosshair.",
-   "change": "Damage is `CosmosWalker.BOLT_DAMAGE`; the \"player\" tag decides who it can hurt."
+   "change": "Damage is `CosmosWalker.BOLT_DAMAGE`; the \"player\" tag decides who it can hurt. The scale: RIFLE_DAMAGE in the walker."
   },
   "func creature_died": {
-   "hash": "aa2d974c9a33",
-   "role": "Reacts to an animal dying: drops its loot, counts the kill and says so.",
-   "how": "Asks `CosmosLoot` for a pouch by the body, bumps `kills` and flashes the HUD.",
-   "why": "Kills feed loot and the kill count others read.",
-   "change": "Called by CosmosCreature; add any reward or mission hook here."
+   "role": "Reacts to an animal dying: drops its loot, counts the kill, experience if it was yours, and says so.",
+   "how": "Asks CosmosLoot for a pouch by the body, bumps kills, _kill_xp, flashes the HUD.",
+   "why": "Kills feed loot, the kill count and the automaton's level.",
+   "change": "Called by CosmosCreature; add any reward or mission hook here.",
+   "hash": "162366c8d063"
   },
   "func npc_died": {
-   "hash": "3b3a5453b0e2",
-   "role": "Reacts to a pirate or other person dying, like `creature_died`.",
-   "how": "Drops loot, counts the kill and flashes their name (or \"Pirate\").",
+   "role": "Reacts to a pirate or other person dying, like creature_died.",
+   "how": "Drops loot, counts the kill, experience if yours, flashes their name (or \"Pirate\").",
    "why": "Same flow for people and animals keeps rewards consistent.",
-   "change": "Called by CosmosNpc."
+   "change": "Called by CosmosNpc.",
+   "hash": "f2a5d947c8b6"
   },
   "const SAFE_SPACING": {
    "role": "The trail of safe spots: how far apart and how often they're noted, how many kept, how long before going down a spot must be, and how far from foes.",
@@ -186,16 +186,16 @@
    "change": "Called at phase 4 of `_docking`."
   },
   "func terminal_here": {
-   "hash": "02a1fa70d371",
+   "hash": "5e5f9ffa3491",
    "role": "Says what the E key would do where you stand: [prompt, id], or [] for nothing.",
-   "how": "Checks in order: your ship's terminals, dungeon chests, a trader's passenger seat, the sea's prompts (harbourmaster, a sea ship's benches - nothing else aboard one), cave chests, loot, packages, your builds, the towns' service people and residents, then the hangar's seats, terminals and staff.",
+   "how": "Checks in order: your ship's terminals, dungeon chests, a trader's passenger seat, the sea's prompts (harbourmaster, a sea ship's benches - nothing else aboard one), cave chests, loot, packages, your builds, the towns' service people, their civic people (town_civic.gd's prompt: mayor, guards, prisoners, traders) and residents, then the hangar's seats, terminals and staff.",
    "why": "One function decides the prompt the HUD shows and the action, so they can never disagree; the order is the priority.",
    "change": "Add a new interaction where its priority belongs and give it a unique id prefix; then handle that id in `use_terminal`."
   },
   "func use_terminal": {
-   "hash": "2ea9aea864e2",
+   "hash": "d9399bf00da3",
    "role": "Does what a terminal id from `terminal_here` means: opens a menu, sits, stands, talks, takes loot, uses the sea's services.",
-   "how": "Matches the id's prefix (`sea:` ids go to CosmosSea.use); service ids (numbers) open the station menu, except when a fine is owed, when only the harbour office (8) and tab 6 remain.",
+   "how": "Matches the id's prefix (`sea:` ids go to CosmosSea.use, `civic:` to town_civic.gd's talk); service ids (numbers) open the station menu, except when a fine is owed, when only the harbour office (8) and tab 6 remain.",
    "why": "Keeps ids as plain strings so the HUD prompt and the action are tied by data.",
    "change": "New ids need a branch before the final `open_service`. Station tab numbers are the station menu's own."
   },
@@ -261,6 +261,20 @@
    "how": "Made once with a station proxy and the game's data, missions and quest; on close it applies upgrades, checks a first ship bought and gives back control. Each opening points the proxy at the current port.",
    "why": "The station menu was made for the 2D game; the proxy lets it read a 3D station as it read a 2D one.",
    "change": "Tab 1 is the default. If the menu needs more of the station, add it to CosmosStationProxy."
+  },
+  "func _kill_xp": {
+   "role": "Your kill's experience for the automaton (Skills.xp_for_kill of its health).",
+   "how": "Only for bodies marked player_hit (your bolts, your spells); recipes.gd gain_xp; a level gained flashes.",
+   "why": "Levels gate recipes and give skill points for the Spell Book.",
+   "change": "-",
+   "hash": "70666de45c41"
+  },
+  "func walker_strike": {
+   "role": "A melee blow of yours lands: everything in reach and in the weapon's arc in front is hurt.",
+   "how": "Goes over the people and creatures near: within the weapon's reach (and the target's own size), inside half its arc of your facing; each is hurt with the blow's damage and marked as your target; a thud if anything was hit. Returns how many.",
+   "why": "A labrys sweeps wide and can hit two; a spear reaches far but narrow.",
+   "change": "The reach's slack for big targets; the sounds.",
+   "hash": "bd05b5b340a9"
   }
  }
 }

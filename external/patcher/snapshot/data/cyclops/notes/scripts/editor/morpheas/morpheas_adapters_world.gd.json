@@ -6,9 +6,9 @@
  },
  "blocks": {
   "func list": {
-   "hash": "72aa9a76415e",
+   "hash": "405dc14a3268",
    "role": "Morpheas's catalogue of the world's looks: each entry's name, category, source script, description, empires, parameters and build function - interiors (ports, ships' insides, dungeons and caves), planets, their ground, waters, dug ground and caves, sea life, roads, towns' fields, lamps and harbours, sea ships, the building kit, stars, gas giants' air, floating bases, megaships, lightning, Arachne, the rings' ice, sky whales, gates, the empires' looks, animals, effects (particles, weather, twisters, solar storms), loot and minerals.",
-   "how": "Returns an array of entry dictionaries; some empire lists are worked out from CosmosTown.LOOKS and EmpireKit.LOOKS. A param is [name, default, min, max] for a slider, [name, default, choices] for a list, [name, bool] for a toggle. Floating bases and megaships reuse MorpheasAdapters._station (they are stations; a megaship's hull is made at once when built in parts). Arachne's entry takes her scuttle frame (0-3), her size, the light behind her and her eyes.",
+   "how": "Returns an array of entry dictionaries; some empire lists are worked out from CosmosTown.LOOKS and EmpireKit.LOOKS. A param is [name, default, min, max] for a slider, [name, default, choices] for a list, [name, bool] for a toggle. Floating bases and megaships reuse MorpheasAdapters._station (they are stations; a megaship's hull is made at once when built in parts). Arachne's entry takes her scuttle frame (0-3), her size, the light behind her and her eyes. Arms and armour (equipment_look.gd) among the Items: the piece and its wearer as parameters.",
    "why": "This is all Morpheas needs to show, edit and rebuild a look; the source is the file Proteas opens for it.",
    "change": "Add or edit an entry here; `source` must be the script whose entry point the `build` function calls, and an `id` once used is kept by saved recipes - don't rename it. Arachne's frame choices must stay within ArachneLook.GAIT."
   },
@@ -451,6 +451,13 @@
    "hash": "dea0c22244e2",
    "role": "MMC (mm_compat.gd, loaded by path), the fix for MultiMeshes with custom data in the web's renderer; then the choices Morpheas offers for planet type, sea-life kind and dig shape.",
    "change": "Keep `PLANET_TYPES` in step with Planets.TYPES and `SEA_LIFE` with UnderwaterLook's kinds (each name matches by prefix in `_sea_life`). Any MultiMesh with custom data built here goes through MMC (`prep`, then `buffer` or `white`)."
+  },
+  "func _equipment": {
+   "role": "Morpheas's adapter for the arms and armour: a piece's parts laid out where the automaton wears them.",
+   "how": "Builds the look with the item and wearer, places each part by REST (its bone's rest place on the automaton), the solid ones in the character material and a shield's field in its own with full charge.",
+   "why": "The pieces are made in their bone's space; laid out on a standing figure they read as worn.",
+   "change": "REST in the look for the layout; the field's instance values here.",
+   "hash": "a603dacf461f"
   }
  }
 }

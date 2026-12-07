@@ -26,8 +26,8 @@
    "change": "Recreated by every `refresh`; don't hold references to them outside."
   },
   "const PLACES": {
-   "hash": "20a4fa4d2709",
-   "role": "Where each slot's group sits round the automaton, and the spot on the body its line points to.",
+   "hash": "87d15194ae49",
+   "role": "Where each slot's group sits round the automaton, and the spot on the body its line points to. The helmet (over the head), the off arm's energy shield (to the right) and the forearms (below) placed too.",
    "change": "Values are 0..1 of the doll and of the picture; the third value stacks the group vertically. Every Gear.LOADOUT slot needs an entry or `refresh` fails."
   },
   "func picture": {
@@ -52,9 +52,9 @@
    "change": "Everything else is built in `refresh`."
   },
   "func refresh": {
-   "hash": "0c346b9835c3",
+   "hash": "57169bc33e9a",
    "role": "Rebuilds the screen: title, doll with the 3D model, a slot per loadout entry with tooltip and drag rules, the hint and the stats.",
-   "how": "Each slot accepts drops from the grid's source that fit it, takes off on click or right-click, and is grouped on the doll by `PLACES`.",
+   "how": "Each slot accepts drops from the grid's source that fit it, takes off on click or right-click, and is grouped on the doll by `PLACES`. The model view is handed the loadout (meta 'equip') so the doll wears it.",
    "why": "Clearing at once (not on free) stops the old screen showing under the new for a frame; scaling fonts keeps the player's text size.",
    "change": "Rebuilt on each change; keep it light (no heavy loads here beyond the shared model view)."
   },
@@ -94,9 +94,9 @@
    "change": "Keep the callback last so the page sees the new state."
   },
   "func summary": {
-   "hash": "9f0368bd0872",
+   "hash": "e99f5962f0c0",
    "role": "The loadout's effect in one line: damage, fire rate, reach, health, accuracy, healing, speed, resistances.",
-   "how": "Weapon stats from Gear, multiplied by the loadout's effects; resistances capped at Gear.RESIST_CAP.",
+   "how": "Weapon stats from Gear, multiplied by the loadout's effects; resistances capped at Gear.RESIST_CAP. A melee weapon's blow and reach, the energy shield's capacity and the sets worn whole.",
    "why": "Players see what a swap does without opening each item.",
    "change": "Base health is written as 100 here (CosmosWalker.MAX_HP); outfit_compare repeats this maths - change both."
   }

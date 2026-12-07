@@ -142,7 +142,7 @@ func _make_model() -> void:
 		_model = Stage3D._scene("player").instantiate()
 		_model.rotation.y = PI       # (the model faces +z; the walker's forward is -z)
 		add_child(_model)
-		CosmosModels.apply(_model, "player")   # (two draws: its parts merged, colours in the vertices)
+		CosmosModels.apply(_model, "player", [], ["gear:rifle"] if _rifle_hidden() else [])   # (two draws: its parts merged, colours in the vertices; the rifle left out when another weapon's in hand)
 		_anim = _model.find_child("AnimationPlayer", true, false)
 		if _anim:
 			Stage3D.loop_clips(_anim, "player", ["idle", "walk", "run", "gun_idle", "gun_walk", "gun_run"])   # (every clip model.json marks a loop - swim, dive, carry too - a whole cycle long: no jump at the seam)
@@ -153,6 +153,7 @@ func _make_model() -> void:
 				arms.setup(_anim)
 				arms.set_meta("gun_scale", 0.0)   # (put away: out of sight from the start)
 				(sks[0] as Skeleton3D).add_child(arms)
+		_dress()
 		_thrusters_on()
 	else:
 		var cap := MeshInstance3D.new()
@@ -374,11 +375,19 @@ func hurt(dmg: float, _from: Variant = null) -> void:
 	if downed:
 		return
 	_since_hit = 0.0
+	var spells: Node = cosmos.get_node_or_null("Spells") if cosmos and _from != null else null
+	if spells and spells.has_method("soak"):   # (an attack with the Aegis Dome up: it takes it first - spell_caster.gd)
+		dmg = spells.soak(dmg)
+		if dmg <= 0.0:
+			return
 	if _from != null and shield > 0.0:   # (an attack - not a fall: the shield first)
 		var sh := minf(shield, dmg)
 		shield -= sh
 		dmg -= sh
 		_shield_hit(_from, shield <= 0.0)
+		set_meta("es_flash", Time.get_ticks_msec())   # (an energy shield's field flares: EquipNode)
+	if _from != null:   # (what's left, through the armour: a blow or a bite is kinetic, a bolt energy - Gear.resist)
+		dmg *= 1.0 - Gear.resist(get_meta("equip_fx", {}), "kinetic" if _from is Node else "energy")
 	hp -= dmg
 	if cosmos and cosmos.hud:
 		cosmos.hud.hit_flash = 0.5
@@ -455,10 +464,12 @@ func _process(delta: float) -> void:
 	if lamp:
 		_lamp_step(delta)
 	_since_hit += delta
+	_equip_watch(delta)
+	var fx: Dictionary = get_meta("equip_fx", {})
 	if _since_hit > 5.0:
-		hp = minf(MAX_HP, hp + REGEN * delta)
+		hp = minf(max_hp(), hp + REGEN * (1.0 + float(fx.get("regen_mult", 0.0))) * delta)
 	if _since_hit > SHIELD_DELAY:
-		shield = minf(max_shield, shield + SHIELD_REGEN * delta)
+		shield = minf(max_shield, shield + SHIELD_REGEN * (1.0 + float(fx.get("shield_regen_mult", 0.0))) * delta)
 	_shield_step(delta)
 	_cool -= delta
 	_gun_t -= delta
@@ -476,16 +487,24 @@ func _process(delta: float) -> void:
 	if dep and dep.planet == planet and cosmos.walker == self and dep.step(delta, firing):   # (not in the frame it's let go - boarded, freed)
 		_gun_t = 3.0   # (the mining beam on a deposit: the rifle holds its fire)
 		aim_req = true
+	elif firing and melee():   # (a labrys, a spear: a blow, not a shot)
+		_gun_t = 2.5
+		if _cool <= 0.0 and cosmos and not swimming and not diving and not climbing:
+			_cool = float(weapon()["interval"]) * maxf(0.25, 1.0 + float(fx.get("fire_rate_mult", 0.0)))
+			_strike_start()
 	elif firing:
 		_gun_t = 3.0
 		aim_req = true
 		if _cool <= 0.0 and cosmos and (arms == null or (gun_state == "aiming" and arms.weight > 0.85 and arms.blended())):
-			_cool = FIRE_EVERY
+			_cool = FIRE_EVERY * float(weapon()["interval"]) / RIFLE_INTERVAL * maxf(0.25, 1.0 + float(fx.get("fire_rate_mult", 0.0)))
 			_shot_t = 0.0
 			cosmos.walker_fire(self)   # (from the rifle's muzzle, raised and aimed - not till it is)
 			if arms:
 				arms.play("fire", 0.0, 0.0)   # (its recoil)
-	_gun_step(delta, aim_req)
+	if melee():
+		_strike_step(delta)
+	else:
+		_gun_step(delta, aim_req)
 	var u := up()
 	# The way the camera looks, along the ground.
 	heading = (heading - u * heading.dot(u)).normalized()
@@ -527,7 +546,7 @@ func _process(delta: float) -> void:
 		stride_t = 0.0
 	elif on_ground:   # (off it a moment - a bump, a hop: kept, not grown)
 		stride_t = minf(stride_t + delta * road_k, STRIDE_UP)
-	var top := (RUN if running else lerpf(WALK, RUN, smoothstep(0.0, STRIDE_UP, stride_t))) * (0.45 if swimming else road_k)
+	var top := (RUN if running else lerpf(WALK, RUN, smoothstep(0.0, STRIDE_UP, stride_t))) * (0.45 if swimming else road_k) * (1.0 + float(fx.get("speed_mult", 0.0)))
 	swim_t = minf(swim_t + delta, SWIM_UP) if (swimming or diving) and mv.y > 0.5 and deck == null else 0.0
 	var swim_k := 1.0 if running else smoothstep(0.0, SWIM_UP, swim_t)   # (the stroke building: gentle to a fast crawl)
 	if swimming and not diving:
@@ -906,6 +925,9 @@ func _gun_step(delta: float, aim_req: bool) -> void:
 ## The rifle's muzzle, as the model holds it now (shots leave from here).
 func muzzle() -> Vector3:
 	if arms and arms.is_inside_tree():
+		var eq: Node = arms.get_parent().get_node_or_null("Equip")   # (a gun of its own - EquipNode: its muzzle)
+		if eq and eq.get("muzzle") != Vector3.ZERO and arms.has_gun_pose:
+			return (arms.get_parent() as Skeleton3D).global_transform * (arms.gun_pose * (eq.get("muzzle") as Vector3))
 		return arms.muzzle()
 	var u := up()
 	return global_position + u * 1.35 + facing * 0.7 + facing.cross(u) * -0.25
@@ -1283,10 +1305,182 @@ static func _headless() -> bool:
 	return DisplayServer.get_name() == "headless"
 
 
+# --- Equipment: the loadout worn (Gear: weapon, helmet, armour, arm guards, energy shield - EquipRig) ---------------
+
+## The rifle's interval (Gear's laser rifle): FIRE_EVERY / BOLT_DAMAGE are its, in 3D - other guns scaled from it.
+const RIFLE_INTERVAL := 0.22
+const RIFLE_DAMAGE := 14.0
+## Blows: their damage in 3D (Gear's x this - about as much a second as the rifle's bolts, on all they catch).
+const BLOW_K := 1.66
+const BLOW_AT := 0.45            # (the share of the blow's clip in when it lands)
+const EQUIP_RIG := preload("res://scripts/world/models/equip_rig.gd")
+
+
+## The loadout worn (the player's - Gear's default with none).
+func loadout() -> Dictionary:
+	var d: Node = CosmosGame.data
+	return d.loadout if d != null and is_instance_valid(d) and d.get("loadout") is Dictionary else Gear.DEFAULT_LOADOUT
+
+
+## The weapon in hand's stats (Gear.weapon_stats).
+func weapon() -> Dictionary:
+	if not has_meta("equip_w"):
+		set_meta("equip_w", Gear.weapon_stats(str(loadout().get("weapon", Gear.DEFAULT_LOADOUT["weapon"]))))
+	return get_meta("equip_w")
+
+
+## A labrys or a spear in hand: blows, not shots.
+func melee() -> bool:
+	return bool(weapon().get("melee", false))
+
+
+## Its health with its armour on.
+func max_hp() -> float:
+	return MAX_HP + float((get_meta("equip_fx", {}) as Dictionary).get("max_hp", 0.0))
+
+
+## Whether the merged rifle is left out (another weapon in hand: its own model, EquipmentLook's).
+func _rifle_hidden() -> bool:
+	return EQUIP_RIG.LOOK.has_look(Gear.kind_of(str(loadout().get("weapon", ""))))
+
+
+## The loadout's pieces on its body (EquipRig: on its bones, in the body's own material).
+func _dress() -> void:
+	if _model == null:
+		return
+	var lo := loadout()
+	var items := []
+	for s in ["weapon", "helmet", "arms", "shield"]:
+		if str(lo.get(s, "")) != "":
+			items.append(str(lo[s]))
+	var body: MeshInstance3D = _model.find_child("Body", true, false)
+	EQUIP_RIG.dress(_model, "player", items, body.get_surface_override_material(0) if body else null, self, {"sling": melee()})
+	set_meta("equip_sig", _equip_sig())
+	set_meta("rifle_hide", str(["gear:rifle"] if _rifle_hidden() else []))
+	if arms and melee():
+		arms.set_meta("gun_scale", 1.0)   # (a blade isn't folded away: held, or slung on the back - EquipNode)
+
+
+## What's worn, as a signature (a change: dressed again).
+func _equip_sig() -> String:
+	var lo := loadout()
+	var parts := []
+	for s in Gear.LOADOUT:
+		parts.append(str(lo.get(s, "")))
+	return ",".join(parts)
+
+
+## (Twice a second) The loadout looked at: changed - its stats read again, its pieces put on (the body made again
+## when the rifle comes or goes - merged on a worker first: no hitch).
+func _equip_watch(delta: float) -> void:
+	var t := float(get_meta("equip_t", 0.0)) - delta
+	set_meta("equip_t", t)
+	if t > 0.0:
+		return
+	set_meta("equip_t", 0.5)
+	var sig := _equip_sig()
+	if has_meta("equip_fx") and sig == str(get_meta("equip_sig", "")):
+		return
+	var lo := loadout()
+	set_meta("equip_w", Gear.weapon_stats(str(lo.get("weapon", Gear.DEFAULT_LOADOUT["weapon"]))))
+	var fx := Gear.loadout_effects(lo)
+	set_meta("equip_fx", fx)
+	max_shield = MAX_SHIELD + float(fx.get("shield_capacity", 0.0))
+	shield = minf(shield, max_shield)
+	hp = minf(hp, max_hp())
+	if _model == null:
+		set_meta("equip_sig", sig)
+		return
+	var hide: Array = ["gear:rifle"] if _rifle_hidden() else []
+	if str(get_meta("rifle_hide", "[]")) == str(hide):
+		_dress()   # (the same body: only the pieces again)
+		return
+	var key := "player" + ("|" + ",".join(hide) if not hide.is_empty() else "")
+	if not CosmosModels._meshes.has(key) and not _headless():
+		# (the body without - or with - the rifle merged on a worker first; dressed when it's done)
+		if not has_meta("equip_task"):
+			var box := [null]
+			var ps := Stage3D._scene("player")
+			Stage3D.info("player")
+			set_meta("equip_box", box)
+			set_meta("equip_task", WorkerThreadPool.add_task(func(): box[0] = CosmosModels.premerge(ps, "player", hide), false, "CosmosWalker: its weapon"))
+		var tk := int(get_meta("equip_task"))
+		if not WorkerThreadPool.is_task_completed(tk):
+			set_meta("equip_t", 0.05)
+			remove_meta("equip_fx")   # (looked at again soon)
+			return
+		WorkerThreadPool.wait_for_task_completion(tk)
+		CosmosModels.keep("player", (get_meta("equip_box") as Array)[0], hide)
+		remove_meta("equip_task")
+		remove_meta("equip_box")
+	# (the body again, the rifle in or out - then dressed: _make_model; its merges kept, not forgotten as remodel's)
+	if _model:
+		_model.queue_free()
+		remove_child(_model)
+	_model = null
+	_anim = null
+	arms = null
+	_clip = ""
+	gun_state = "slung"
+	_make_model()
+
+
+## A blow begun: the arms' clip (the weapon's - Gear "clip": a spear's thrust, a labrys's sweep) over the legs,
+## the weapon in the hand (EquipNode), its hit when the clip's BLOW_AT in.
+func _strike_start() -> void:
+	var clip := str(weapon().get("clip", "cross"))
+	set_meta("strike_t", 0.0)
+	set_meta("strike_hit", false)
+	if arms:
+		arms.play(clip, 0.0, 0.08)
+		arms.aim_k = 0.0
+	if not _headless():
+		Sfx.play("skill/whoosh", -6.0, 0.1)
+	if cosmos and cosmos.has_method("aim"):
+		var u := up()
+		var to: Vector3 = (cosmos.aim()[1] as Vector3) - global_position
+		var flat := to - u * to.dot(u)
+		if flat.length() > 0.5:
+			_aim_flat = flat.normalized()
+
+
+## A blow's course each frame: the clip played at the weapon's pace, the hit dealt once (Cosmos.walker_strike),
+## then the fighting stance held while the weapon's out (_gun_t), then let go of - the weapon back on the back.
+func _strike_step(delta: float) -> void:
+	_shot_t += delta
+	gun_state = "slung"
+	if arms == null:
+		if has_meta("strike_t"):
+			remove_meta("strike_t")
+			if cosmos and cosmos.has_method("walker_strike"):
+				cosmos.walker_strike(self)
+		return
+	arms.set_meta("gun_scale", 1.0)
+	if has_meta("strike_t"):
+		var len := maxf(arms.length(), 0.05)
+		var pace := maxf(1.0, len / maxf(0.2, float(weapon()["interval"]) * 0.9))
+		var t := float(get_meta("strike_t")) + delta * pace
+		set_meta("strike_t", t)
+		arms.step(delta, pace)
+		arms.weight = move_toward(arms.weight, 1.0, delta * 14.0)
+		if not bool(get_meta("strike_hit")) and t >= len * BLOW_AT:
+			set_meta("strike_hit", true)
+			if cosmos and cosmos.has_method("walker_strike"):
+				cosmos.walker_strike(self)
+		if arms.done():
+			remove_meta("strike_t")
+			arms.play("guard", 0.0, 0.15)   # (the stance held, the weapon up)
+		return
+	var hold := _gun_t > 0.0 and not carrying and _hands == "" and not swimming and not diving and seat.is_empty()
+	if hold:
+		arms.step(delta)
+	arms.weight = move_toward(arms.weight, 1.0 if hold else 0.0, delta * (6.0 if hold else 3.0))
+
+
 ## Back on its feet (beside the ship), whole.
 func revive(at: Vector3) -> void:
 	downed = false
-	hp = MAX_HP
+	hp = max_hp()
 	shield = max_shield
 	velocity = Vector3.ZERO
 	global_position = at

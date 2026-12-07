@@ -1,9 +1,12 @@
 class_name Skills
 extends RefCounted
 ## The automaton's skills on foot: martial arts, the leap, and the arcana -
-## what goes on the 9-slot toolbar as "skill:<id>" (PlanetSurface.use_skill
-## performs them; SkillFx draws the spells; the Spell Book - the Field
-## Computer's SKILLS tab, SkillBookPage - is where you learn and raise them).
+## what goes on the 9-slot toolbar as "skill:<id>". In the 3D game the arcana
+## are its spells: cast from the toolbar on foot (spell_caster.gd - CASTABLE,
+## at the cost of aether), learned by crafting their recipe (recipes.gd, the
+## Automaton's RECIPES tab) and raised with skill points in the Spell Book
+## (the SPELLS tab, skill_book_page.gd). The martial arts and the leap are the
+## 2D game's (external/2d_game), not performed in 3D yet.
 ##
 ## Martial arts are STYLES: each a chain of blows (MOVES) thrown one after the
 ## other while you fight in it - click an enemy, or use the style from the
@@ -16,7 +19,8 @@ extends RefCounted
 ## kick across the gap), guard (brace: most of the damage shrugged off).
 ## Movement: leap - a flip through the air to where you point: bolts fired at
 ## you while you're up miss.
-## Arcana: lance (a beam through everything in a line), phlox (a fireball that
+## Arcana: chain lightning (a bolt from your hand arcing from enemy to enemy),
+## lance (a beam through everything in a line), phlox (a fireball that
 ## bursts and burns), keraunos (lightning from the sky, leaping on to others),
 ## aegis (a dome that soaks up damage), eidola (spectral fighters at your side).
 ##
@@ -104,6 +108,10 @@ const SKILLS := {
 		"damage": 60.0, "stun": 0.8, "chain_range": 210.0,
 		"desc": "Call the thunderbolt down on one of them; it leaps on to others near, at half strength.",
 		"ranks": ["Strikes one, leaps to 1 more", "Leaps to 2", "Leaps to 3", "Leaps to 4", "Leaps to 5"]},
+	"chain_lightning": {"name": "Chain Lightning", "school": "arcana", "kind": "chain", "level": 1, "stamina": 6.0, "cooldown": 3.5, "range": 560.0,
+		"damage": 40.0, "chain_range": 240.0, "falloff": 0.72, "stun": 0.3,
+		"desc": "A bolt from your hand to the nearest enemy: it arcs on to the next nearest, and the next, weaker at every leap.",
+		"ranks": ["Leaps on to 3 more", "+20% damage, 4 more", "+20% damage, leaps further", "+20% damage, 5 more", "+20% damage, 6 more, loses less a leap"]},
 	"aegis": {"name": "Aegis Dome", "school": "arcana", "kind": "dome", "level": 8, "stamina": 8.0, "cooldown": 18.0, "time": 6.0,
 		"soak": 60.0, "radius": 120.0, "damage": 10.0,
 		"desc": "A dome of force around you: it throws back those standing too close and soaks up what's thrown at you until it breaks.",
@@ -114,7 +122,7 @@ const SKILLS := {
 		"ranks": ["1 eidolon, 18 s", "20 s, they hit harder", "2 eidola", "24 s, they hit harder", "3 eidola"]},
 }
 
-const ORDER := ["pygmachia", "pankration", "laktisma", "guard", "sweep", "comet", "leap", "phlox", "lance", "keraunos", "aegis", "eidola"]
+const ORDER := ["pygmachia", "pankration", "laktisma", "guard", "sweep", "comet", "leap", "chain_lightning", "phlox", "lance", "keraunos", "aegis", "eidola"]
 
 
 # --- Items (the toolbar) -----------------------------------------------------------------
@@ -285,6 +293,12 @@ static func spell(id: String, r: int) -> Dictionary:
 			out["chains"] = r
 			out["stun"] = float(s["stun"])
 			out["chain_range"] = float(s["chain_range"])
+			out["falloff"] = 0.5
+		"chain_lightning":
+			out["chains"] = 3 + int(r >= 2) + int(r >= 4) + int(r >= 5)
+			out["stun"] = float(s["stun"])
+			out["chain_range"] = float(s["chain_range"]) + 40.0 * int(r >= 3)
+			out["falloff"] = float(s["falloff"]) + 0.08 * int(r >= 5)
 		"aegis":
 			out["soak"] = float(s["soak"]) + 25.0 * (r - 1)
 			out["time"] = float(s["time"]) + 1.0 * (r - 1)
@@ -386,6 +400,13 @@ static func draw_icon(ci: CanvasItem, item: String, rect: Rect2, dim := false) -
 		"keraunos":    # a thunderbolt
 			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0.15, -0.7) * s, c + Vector2(-0.35, 0.05) * s, c + Vector2(-0.02, 0.05) * s,
 				c + Vector2(-0.2, 0.7) * s, c + Vector2(0.4, -0.12) * s, c + Vector2(0.06, -0.12) * s]), hot)
+		"chain_lightning":   # a bolt forking from dot to dot
+			var pts := [c + Vector2(-0.62, -0.5) * s, c + Vector2(-0.18, -0.08) * s, c + Vector2(-0.34, 0.12) * s, c + Vector2(0.12, 0.5) * s]
+			ci.draw_polyline(PackedVector2Array(pts), Color(col, 0.5 * a), w * 2.2, true)
+			ci.draw_polyline(PackedVector2Array(pts), hot, w * 0.9, true)
+			ci.draw_polyline(PackedVector2Array([pts[1], c + Vector2(0.22, -0.3) * s, c + Vector2(0.1, -0.1) * s, c + Vector2(0.58, 0.08) * s]), hot, w * 0.7, true)
+			for q in [pts[0], pts[3], c + Vector2(0.58, 0.08) * s]:
+				ci.draw_circle(q, s * 0.12, ink)
 		"aegis":       # a dome
 			ci.draw_arc(c + Vector2(0, 0.35) * s, s * 0.62, PI, TAU, 16, hot, w, true)
 			ci.draw_line(c + Vector2(-0.62, 0.35) * s, c + Vector2(0.62, 0.35) * s, ink, w, true)

@@ -18,6 +18,8 @@
 // plant shrinks away by its reach (INSTANCE_CUSTOM.y). The impostor's cards
 // (UV2.x 7 + u) show the plant's views from the atlas, lit by its baked normals.
 
+#include "res://shaders/world/relief.gdshaderinc"
+
 uniform float wind = 1.0;
 // The levels of detail (FloraLods): the planet's impostor atlases (each stand as
 // it is when its impostor takes over, from VIEWS directions around and from above:
@@ -35,6 +37,10 @@ varying vec3 v_local;
 // y < 0: not a stand's chain - w how much of its reach is left)
 varying flat vec2 v_imp;    // (the impostor's atlas index, its glow)
 varying flat vec4 v_view;   // (the impostor: its two views nearest the view's direction, the blend; how much the card shows)
+#ifdef LEAF_CARDS
+varying mat3 v_tov;         // (a gradient in the plant's own space to the view's: the bark's normal map)
+varying flat float v_m;     // (m a unit of its mesh)
+#endif
 
 // A stand's detail value x (distance / size, times the Detail setting) and its
 // levels (FloraLods - the same numbers): the meshes start at LK, the impostor at
@@ -88,10 +94,21 @@ float vnoise(vec3 x) {
 		mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 
+// The normal `nv` (the view's) bent by a height `h` across the surface at `pv` (the view's), `k` deep (m): its
+// slope from the screen's derivatives - a card has no tangents of its own.
+vec3 flora_relief(vec3 nv, vec3 pv, float h, float k) {
+	vec3 dpx = dFdx(pv), dpy = dFdy(pv);
+	vec3 r1 = cross(dpy, nv), r2 = cross(nv, dpx);
+	float det = dot(dpx, r1);
+	vec3 g = (dFdx(h) * r1 + dFdy(h) * r2) * sign(det);
+	return normalize(abs(det) * nv - k * g);
+}
+
 #ifdef LEAF_CARDS
 // One leaf on a card (p: x across -0.5..0.5, y along 0..1): from `base` at `ang`
 // (from the stalk), `len` long, `wid` wide at its widest.
-bool leaf(vec2 p, vec2 base, float ang, float len, float wid) {
+// lc: where on it (x along 0..1, y across -1..1 its half-widths, z 1: a leaf with a midrib and side veins).
+bool leaf(vec2 p, vec2 base, float ang, float len, float wid, inout vec3 lc) {
 	vec2 ax = vec2(sin(ang), cos(ang));
 	vec2 d = p - base;
 	float t = dot(d, ax) / len;
@@ -99,11 +116,17 @@ bool leaf(vec2 p, vec2 base, float ang, float len, float wid) {
 		return false;
 	}
 	float w = wid * pow(sin(3.14159 * t), 0.75) * (1.0 - 0.25 * t);
-	return abs(d.x * ax.y - d.y * ax.x) < w;
+	float across = d.x * ax.y - d.y * ax.x;
+	if (abs(across) < w) {
+		lc = vec3(t, across / max(w, 1e-4), 1.0);
+		return true;
+	}
+	return false;
 }
 
-// The card's leaves: -1 none here (cut away), else which leaf (its shade).
-float leaves(vec2 uv, float type) {
+// The card's leaves: -1 none here (cut away), else which leaf (its shade); lc where on it (leaf()'s; z 2: a lobed
+// leaf - x out from its stalk 0..1, y the angle; 0: no veins).
+float leaves(vec2 uv, float type, inout vec3 lc) {
 	vec2 p = vec2(uv.x - 0.5, uv.y);
 	if (type < 1.5) {
 		// A stalk and its leaves: olive's opposite pairs of narrow ones, oak's alternate ovals.
@@ -121,13 +144,13 @@ float leaves(vec2 uv, float type) {
 			float len = (lance ? 0.4 : 0.36) * (1.0 - 0.15 * i / n);
 			float wid = lance ? 0.055 : 0.12;
 			if (lance || mod(i, 2.0) < 0.5) {
-				if (leaf(p, vec2(0.0, y), a, len, wid)) return 1.0 + i;
+				if (leaf(p, vec2(0.0, y), a, len, wid, lc)) return 1.0 + i;
 			}
 			if (lance || mod(i, 2.0) > 0.5) {
-				if (leaf(p, vec2(0.0, y + (lance ? 0.0 : 0.05)), -a, len, wid)) return 11.0 + i;
+				if (leaf(p, vec2(0.0, y + (lance ? 0.0 : 0.05)), -a, len, wid, lc)) return 11.0 + i;
 			}
 		}
-		if (leaf(p, vec2(0.0, 0.74), 0.0, 0.26, lance ? 0.05 : 0.1)) return 21.0;
+		if (leaf(p, vec2(0.0, 0.74), 0.0, 0.26, lance ? 0.05 : 0.1, lc)) return 21.0;
 		return -1.0;
 	} else if (type < 2.5) {
 		// One broad leaf, five-lobed (plane, fig), on its stalk.
@@ -141,6 +164,7 @@ float leaves(vec2 uv, float type) {
 		if (abs(th) > 2.7 || r > 0.47 * lobe) {
 			return -1.0;
 		}
+		lc = vec3(r / (0.47 * lobe), th, 2.0);
 		return 1.0 + floor((th + 3.2) * 0.8);
 	} else if (type < 3.5) {
 		// Pine needles: a fan of fine lines from the twig's end.
@@ -257,9 +281,46 @@ void vertex() {
 	v_leaf = min(UV2.x, 1.0);
 	float o2 = hash3(normalize(MODEL_MATRIX[2].xyz) * 5.1);
 	v_tint = vec3(0.88 + 0.24 * own, 0.9 + 0.2 * mix(own, o2, 0.5), 0.88 + 0.18 * o2);
+#ifdef LEAF_CARDS
+	v_m = length(mat3(MODELVIEW_MATRIX)[0]);
+	v_tov = transpose(inverse(mat3(MODELVIEW_MATRIX))) * v_m;   // (the trees' bark: its gradient in metres a metre)
+#endif
 	if (gone) {
 		VERTEX = vec3(0.0);   // (not this level: no triangles)
 	}
+}
+
+// Bark (in the plant's own space, m - the trunks upright): its plates between deep furrows running up it, broken
+// across here and there, its grain. x the height (m), yzw its gradient; `fine` (0..1) how much grain to keep.
+vec4 bark(vec3 p, float fine) {
+	// (the furrows: a noise's mid-line, stretched up the trunk - fine across, long up it - wavering; a second, finer
+	// set between; the plates between them flat-topped)
+	vec4 w = rl_noise3(p * vec3(3.0, 0.8, 3.0) + 21.0);
+	vec3 sc = vec3(17.0, 1.2, 17.0);
+	vec4 n = rl_noise3(p * sc + vec3(w.x * 1.6, 0.0, w.x * 1.6));
+	float r = abs(n.x - 0.5) * 2.0;                             // (0 along a furrow's floor)
+	float t = clamp((r - 0.02) / 0.26, 0.0, 1.0);
+	float plate = t * t * (3.0 - 2.0 * t);
+	vec3 gp = (r > 0.02 && r < 0.28 ? 6.0 * t * (1.0 - t) / 0.26 : 0.0) * sign(n.x - 0.5) * 2.0 * n.yzw * sc;
+	vec3 sf = vec3(41.0, 3.0, 41.0);
+	vec4 nf = rl_noise3(p * sf + 3.3);
+	float rf = abs(nf.x - 0.5) * 2.0;
+	float tf = clamp((rf - 0.02) / 0.2, 0.0, 1.0);
+	float plf = tf * tf * (3.0 - 2.0 * tf);
+	vec3 gf = (rf > 0.02 && rf < 0.22 ? 6.0 * tf * (1.0 - tf) / 0.2 : 0.0) * sign(nf.x - 0.5) * 2.0 * nf.yzw * sf;
+	// (the plates cracked across: short level splits - a noise's mid-line, long round the trunk)
+	vec3 sc2 = vec3(5.0, 16.0, 5.0);
+	vec4 b = rl_noise3(p * sc2 + 4.0);
+	float rb = abs(b.x - 0.5) * 2.0;
+	float tb = clamp(rb / 0.04, 0.0, 1.0);
+	float on = smoothstep(0.6, 0.75, w.x);                      // (only here and there)
+	float brk = (1.0 - tb * tb * (3.0 - 2.0 * tb)) * on;
+	vec3 gb = (rb < 0.04 ? -6.0 * tb * (1.0 - tb) / 0.04 : 0.0) * sign(b.x - 0.5) * 2.0 * b.yzw * sc2 * on;
+	vec4 gr = rl_noise3(p * vec3(45.0, 12.0, 45.0) + 9.0);
+	float h = 0.012 * plate * (0.75 + 0.25 * plf) * (1.0 - 0.6 * brk) + 0.0025 * gr.x * fine * plate;
+	vec3 g = 0.012 * ((gp * (0.75 + 0.25 * plf) + plate * 0.25 * gf * fine) * (1.0 - 0.6 * brk) - plate * 0.6 * gb)
+		+ 0.0025 * fine * plate * gr.yzw * vec3(45.0, 12.0, 45.0);
+	return vec4(h, g);
 }
 
 void fragment() {
@@ -268,10 +329,11 @@ void fragment() {
 #ifdef LEAF_CARDS
 	bool imp = UV2.x > 6.5;
 	float leaf_id = -2.0;
+	vec3 lc = vec3(0.0);
 	if (!imp && UV2.x > 2.5) {   // (a leaf card: which leaf this is - none: cut away)
 		float q = -UV2.y - 1.0;
 		float type = floor(q * 0.5 + 0.001);
-		leaf_id = leaves(vec2(fract(UV2.x), clamp(q - type * 2.0, 0.0, 1.0)), type);
+		leaf_id = leaves(vec2(fract(UV2.x), clamp(q - type * 2.0, 0.0, 1.0)), type, lc);
 		if (leaf_id < 0.0) {
 			discard;
 		}
@@ -315,6 +377,32 @@ void fragment() {
 		if (!FRONT_FACING && UV2.x > 4.5) {
 			c = mix(c, vec3(dot(c, vec3(0.3, 0.5, 0.2))) * 1.9, 0.65);
 		}
+		// Its veins and its blade's relief (a normal map from their height - the card's own slope on the screen):
+		// a midrib and side veins sweeping out towards its tip; a lobed leaf's veins fanning out from its stalk; the
+		// blade cupped a little, its margin darker, its surface mottled.
+		if (lc.z > 0.5) {
+			float vein;
+			float cup;
+			if (lc.z < 1.5) {
+				float ax = abs(lc.y);
+				float mid = 1.0 - smoothstep(0.05, 0.11, ax);
+				float side = 1.0 - smoothstep(0.03, 0.09, abs(fract(lc.x * 6.0 - ax * 1.1) - 0.5) * 2.0);
+				vein = max(mid, side * 0.6 * (1.0 - smoothstep(0.75, 1.0, ax)));
+				cup = ax * ax;
+				c *= 1.0 - 0.18 * smoothstep(0.75, 1.0, ax);
+			} else {
+				float fan = abs(fract(lc.y * 2.5 / 3.14159 + 0.5) - 0.5);
+				float sub = abs(fract(lc.y * 7.5 / 3.14159 - lc.x * 0.6) - 0.5);
+				vein = max(1.0 - smoothstep(0.03, 0.08, fan / max(lc.x, 0.15)), (1.0 - smoothstep(0.03, 0.08, sub)) * 0.45 * smoothstep(0.2, 0.5, lc.x));
+				cup = lc.x * lc.x;
+				c *= 1.0 - 0.16 * smoothstep(0.8, 1.0, lc.x);
+			}
+			float mott = vnoise(v_local * 23.0);
+			c *= 0.9 + 0.2 * mott;
+			c = mix(c, c * vec3(1.25, 1.22, 0.9) + 0.01, vein * 0.55);
+			float hv = vein * 0.6 - cup + mott * 0.15;
+			NORMAL = flora_relief(NORMAL, VERTEX, hv, 0.012);
+		}
 	} else
 #endif
 	if (v_leaf > 0.5 && UV2.y <= 0.0 && UV2.x < 6.5) {
@@ -325,8 +413,29 @@ void fragment() {
 		c *= 0.55 + 0.75 * g;
 		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(vec3(n2 - 0.5, n1 - 0.5, 0.5 - n2) * 1.2, 0.0)).xyz);
 	}
+	float bark_rough = 0.0;
+#ifdef LEAF_CARDS
+	if (!imp && UV2.x < 2.5 && v_leaf < 0.5 && UV2.y <= 0.0 && v_imp.y < 0.05) {   // (the trees': the grass, flowers, fungi and cacti have none)
+		// Bark (the trunks and branches - brown and grey ones, not green stems): plates and deep furrows up it,
+		// broken across, its grain - a normal map from its height; the furrows dark, the plates' faces paler and
+		// greyer, weathered in patches.
+		float bk = smoothstep(-0.06, 0.02, sc.r - sc.g);
+		vec3 pm = v_local * v_m;                                    // (in metres)
+		float pxb = length(fwidth(pm));
+		float fine = 1.0 - smoothstep(0.002, 0.012, pxb);
+		vec4 bh = bark(pm, fine);
+		float plate = clamp(bh.x / 0.012, 0.0, 1.0);
+		float weather = smoothstep(0.45, 0.7, vnoise(pm * vec3(2.0, 0.7, 2.0) + 5.0));
+		vec3 bc = c * mix(0.42, 1.1, plate);
+		bc = mix(bc, mix(bc, vec3(dot(bc, vec3(0.33))) * 1.25, 0.5), weather * plate * 0.6);
+		c = mix(c, bc, bk);
+		bark_rough = bk;
+		vec3 gv = v_tov * bh.yzw * (0.35 + 0.65 * (1.0 - smoothstep(0.012, 0.05, pxb))) * bk;
+		NORMAL = rl_bend(NORMAL, gv);
+	}
+#endif
 	ALBEDO = c;
-	ROUGHNESS = mix(0.9, 0.68, v_leaf);
+	ROUGHNESS = mix(mix(0.9, 0.68, v_leaf), 0.95, bark_rough);
 	SPECULAR = 0.35;
 	BACKLIGHT = c * 0.45 * v_leaf;
 	EMISSION = c * v_imp.y * 2.2;

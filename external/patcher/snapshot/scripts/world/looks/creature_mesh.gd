@@ -38,6 +38,14 @@ const MUZZLE := {
 	"bird": [[-0.5, -0.36, 0.0, 0.0, 1.0], [-0.42, -0.22, 0.1, 0.15, 1.0], [-0.25, -0.02, 0.22, 0.27, 1.0], [0.0, 0.05, 0.34, 0.36, 1.0], [0.3, 0.05, 0.42, 0.4, 1.0], [0.5, 0.05, 0.3, 0.3, 1.0]],
 	"serpent": [[-0.5, 0.0, 0.2, 0.12, 1.0], [-0.42, 0.0, 0.36, 0.22, 1.0], [-0.15, 0.0, 0.46, 0.3, 1.0], [0.2, 0.02, 0.5, 0.4, 1.0], [0.5, 0.04, 0.34, 0.3, 1.0]],
 }
+## A drakaina's head (head sizes, the head's pivot at 0; front -z): a long snout flat on top, a ridge where the brows
+## sit, a broad cranium; its underside the mouth's line - and its lower jaw under it, the hinge behind the eyes.
+const DRAGON_HEAD := [[-1.34, -0.03, 0.035, 0.03, 1.0, 0.4], [-1.28, -0.02, 0.1, 0.08, 0.8, 0.55], [-1.14, 0.0, 0.145, 0.115, 0.7, 0.7],
+	[-0.9, 0.02, 0.165, 0.13, 0.66, 0.75], [-0.62, 0.04, 0.2, 0.15, 0.66, 0.75], [-0.38, 0.08, 0.26, 0.2, 0.64, 0.72], [-0.14, 0.11, 0.31, 0.25, 0.64, 0.65],
+	[0.1, 0.11, 0.34, 0.26, 0.72, 0.55], [0.34, 0.07, 0.33, 0.24, 0.85, 0.45], [0.52, 0.02, 0.27, 0.2, 1.0, 0.3], [0.62, -0.01, 0.1, 0.08, 1.0, 0.2]]
+const DRAGON_JAW := [[-1.24, -0.1, 0.03, 0.02, 1.0, 0.3], [-1.18, -0.105, 0.09, 0.05, 1.0, 0.5], [-0.92, -0.11, 0.135, 0.065, 1.1, 0.6],
+	[-0.5, -0.12, 0.19, 0.08, 1.25, 0.6], [-0.1, -0.13, 0.27, 0.105, 1.3, 0.55], [0.2, -0.11, 0.31, 0.12, 1.2, 0.5], [0.38, -0.08, 0.24, 0.1, 1.0, 0.4],
+	[0.46, -0.06, 0.06, 0.04, 1.0, 0.2]]
 ## Legs from the hip (0) down to the ground (1): [how far down, how far back (both x the leg's drop), half width,
 ## half depth (x the leg's thickness)]; the knee (the hock): the row the lower leg hangs from.
 const LEG := {
@@ -125,20 +133,29 @@ class Bin:
 		return am
 
 
-## (Any thread) The shape of `key`, made once.
+## (Any thread) The shape of `key`, made once. A key ending "|j": the shape riding a jaw (COLOR b 0 - the shader
+## opens it about its hinge: a drakaina's lower jaw, its teeth, its tongue).
 static func shape(key: String) -> Array:
 	_lock.lock()
 	var a: Variant = _cache.get(key)
 	_lock.unlock()
 	if a != null:
 		return a
-	var out := _make(key.split(":"))
+	var out := _jawed(shape(key.trim_suffix("|j"))) if key.ends_with("|j") else _make(key.split(":"))
 	_lock.lock()
 	if _cache.size() > CACHE:
 		_cache.clear()
 	_cache[key] = out
 	_lock.unlock()
 	return out
+
+
+## A copy of shape `src` marked as riding the jaw (its colours' b 0).
+static func _jawed(src: Array) -> Array:
+	var c: PackedColorArray = (src[3] as PackedColorArray).duplicate()
+	for i in c.size():
+		c[i].b = 0.0
+	return [src[0], src[1], src[2], c, src[4]]
 
 
 static func _f(p: PackedStringArray, i: int, def := 0.0) -> float:
@@ -163,14 +180,18 @@ static func _make(p: PackedStringArray) -> Array:
 			sides = maxi(3, int(_f(p, 2, 14.0)))
 			match p[1]:
 				"serpent":
-					return _serpent(sides, _f(p, 3, 0.35), _f(p, 4, 0.3), _f(p, 5, 3.0))
+					return _serpent(sides, _f(p, 3, 0.35), _f(p, 4, 0.3), _f(p, 5, 3.0), p.size() > 6 and p[6] == "d")
 				"grub":
 					return _grub(sides)
 				"drift":
 					return loft(_y([[0.5, 0.0, 0.0], [0.46, 0.2, 0.2], [0.32, 0.4, 0.4], [0.1, 0.5, 0.5], [-0.12, 0.47, 0.47], [-0.2, 0.42, 0.42], [-0.22, 0.24, 0.24], [-0.22, 0.0, 0.0]]), sides, 12, {"up": Vector3.BACK, "ripple": Vector2.ZERO})
 			return loft(_z(TORSO.get(p[1], TORSO["hoof"])), sides, 16)
 		"skull":
+			if p[1] == "dragon":   # (a drakaina's: a long wedge of a head, its snout and cranium one skin - head sizes)
+				return loft(_z(DRAGON_HEAD), maxi(3, int(_f(p, 2, 14.0))), 22)
 			return loft(_z(SKULL.get(p[1], SKULL["beast"])), maxi(3, int(_f(p, 2, 14.0))), 9)
+		"djaw":     # (... its lower jaw, from the hinge to the chin - head sizes)
+			return loft(_z(DRAGON_JAW), maxi(3, int(_f(p, 1, 12.0))), 14)
 		"muzzle":
 			# (its tip: a nose - bare, dark)
 			return loft(_z(MUZZLE.get(p[1], MUZZLE["canine"])), maxi(3, int(_f(p, 2, 10.0))), 7, {})
@@ -430,16 +451,24 @@ static func _eye(sides: int) -> Array:
 
 
 ## A serpent's body (`bx` wide, `by` deep, `bz` long - at its true size: its coils keep their round), lying on the
-## ground in its curves, its front raised to the head.
-static func _serpent(sides: int, bx: float, by: float, bz: float) -> Array:
+## ground in its curves, its front raised to the head - or, `straight` (a drakaina's), lying straight: its shader
+## winds it (the wave that carries it, its coils at rest - creature.gdshader's `snake`).
+static func _serpent(sides: int, bx: float, by: float, bz: float, straight := false) -> Array:
 	var secs: Array = []
 	for i in 21:
 		var t := i / 20.0
-		var prof := lerpf(0.6, 1.0, smoothstep(0.0, 0.3, t)) * lerpf(1.0, 0.45, smoothstep(0.55, 1.0, t))
-		var ry := 0.42 * prof * by
-		var lift := pow(maxf(0.0, 1.0 - t / 0.14), 2.0)
-		secs.append([Vector3(1.3 * bx * sin(t * PI * 4.0) * pow(sin(PI * t), 0.8), lerpf(-0.8 * by + ry * 0.75, 0.25 * by, lift), (t - 0.5) * bz), 0.42 * prof * bx, ry, 0.75])
-	return loft(secs, sides, 48)
+		var at := serpent_at(t, bx, by)
+		secs.append([Vector3(0.0 if straight else 1.3 * bx * sin(t * PI * 4.0) * pow(sin(PI * t), 0.8), at.y, (t - 0.5) * bz), at.x, at.z, 0.75])
+	return loft(secs, sides, 72 if straight else 48)
+
+
+## A serpent's body `t` of the way from its front (0) to its end (1): (half width, its middle's height over the
+## body's pivot, half depth) - `bx` wide, `by` deep. (The drakaina's ridge of spines sits along its top.)
+static func serpent_at(t: float, bx: float, by: float) -> Vector3:
+	var prof := lerpf(0.6, 1.0, smoothstep(0.0, 0.3, t)) * lerpf(1.0, 0.45, smoothstep(0.55, 1.0, t))
+	var ry := 0.42 * prof * by
+	var lift := pow(maxf(0.0, 1.0 - t / 0.14), 2.0)
+	return Vector3(0.42 * prof * bx, lerpf(-0.8 * by + ry * 0.75, 0.25 * by, lift), ry)
 
 
 ## A grub's: fat rings, lying on the ground.

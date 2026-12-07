@@ -308,9 +308,9 @@
    "change": "A new hinged piece type gets its wording here."
   },
   "func use": {
-   "hash": "248dcd629460",
+   "hash": "6a19b900dae2",
    "role": "Does what a building prompt promised (from Cosmos.use_terminal).",
-   "how": "Parses the id, finds the structure and piece, then toggles a door, opens a chest, rests in a bed (full health and stamina, saves the wake-up spot) or opens the fabricator or refinery.",
+   "how": "Parses the id, finds the structure and piece, then toggles a door, opens a chest, rests in a bed (full health and stamina, saves the wake-up spot) or opens the fabricator or refinery. A bed heals to the walker's max_hp().",
    "why": "The bed's spot is saved in `CosmosGame.extra[\"bed\"]` so `bed_on` can respawn you there.",
    "change": "A new usable piece needs a `use` value in BuildKit, a label in `prompt` and a branch here."
   },

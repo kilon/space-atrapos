@@ -223,6 +223,8 @@ func _exit_tree() -> void:
 const TRACK := "res://external/patcher/"
 ## Claude's memory and settings (synced between the machines, private): never tracked, like tools/patch.py's SKIP_PATHS.
 const CLAUDE_DIR := "res://external/claude/"
+## (The reports written for the user: private too.)
+const REPORTS_DIR := "res://external/reports/"
 ## (Exactly tools/patch.py's tracked(): its TEXT + BINARY, its SKIP_DIRS / ROOT_SKIP / SKIP_NAMES / SKIP_PATHS - the two
 ## must agree, or a fresh baseline shows thousands of "changes" here.)
 const TRACKED := ["gd", "tscn", "tres", "gdshader", "gdshaderinc", "json", "md", "cfg", "py", "godot", "txt", "svg",
@@ -278,7 +280,7 @@ func _tracked_files(dir: String) -> Array:
 			out.append((dir + f).trim_prefix("res://"))
 	var rel := dir.trim_prefix("res://")
 	for sub in d.get_directories():
-		if sub.begins_with(".") or sub == "__pycache__" or dir + sub + "/" == TRACK or dir + sub + "/" == CLAUDE_DIR:
+		if sub.begins_with(".") or sub == "__pycache__" or dir + sub + "/" == TRACK or dir + sub + "/" == CLAUDE_DIR or dir + sub + "/" == REPORTS_DIR:
 			continue
 		if rel == "" and sub in ROOT_SKIP:
 			continue

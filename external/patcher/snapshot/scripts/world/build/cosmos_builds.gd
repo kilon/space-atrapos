@@ -800,7 +800,7 @@ func use(id: String) -> void:
 				cosmos.open_chest(pc)
 		"bed":
 			var w: Node = cosmos.walker
-			w.hp = CosmosWalker.MAX_HP
+			w.hp = w.max_hp()
 			CosmosGame.data.stamina = Stamina.MAX
 			CosmosGame.extra["bed"] = {"planet": pid_of(planet), "at": BuildKit.arr(st.transform * BuildKit.vec(pc["p"]) + st.transform.basis.x * 0.95)}
 			cosmos.hud.flash("Rested - health and stamina back; you'll wake here", 3.0)

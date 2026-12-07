@@ -19,6 +19,8 @@ extends RefCounted
 ## Modular: `hide` leaves out the parts whose material starts with one of
 ## its prefixes - the Minoan android carries its rifle, bow or labrys
 ##   CosmosModels.apply(root, "minoan", [], ["MIN_Bow", "MIN_Axe"])
+## - and "gear:<id>" leaves out that gear (the automaton's rifle, another weapon in its hands: EquipRig), "bone:<name>"
+## whatever rides on that bone (the pirate's own gun, "bone:gun": a kit's weapon in its stead).
 
 const PBR := preload("res://shaders/pbr_vc.gdshader")
 
@@ -51,7 +53,7 @@ static func apply(root: Node, id: String, recolor: Array = [], hide: Array = [])
 	var extra := _bound_parts(root, mi)
 	var gear: Array = []
 	if not _meshes.has(id + ("|" + ",".join(hide) if not hide.is_empty() else "")):
-		gear = gear_parts(id)   # (its gear - art/<gear>_3d/, assets of their own: merged with it, one draw)
+		gear = gear_parts(id, hide)   # (its gear - art/<gear>_3d/, assets of their own: merged with it, one draw)
 		extra.append_array(gear)
 	if not extra.is_empty():
 		# (parts added in the mesh editor and skinned to its skeleton: drawn as the Body, merged into it)
@@ -61,7 +63,7 @@ static func apply(root: Node, id: String, recolor: Array = [], hide: Array = [])
 			e.visible = false
 	for g: MeshInstance3D in gear:
 		g.free()   # (read: its mesh is in the merge)
-	var m := merged(id, src, hide)
+	var m := merged(id, src, hide, _off_bones(mi, hide))
 	mi.mesh = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON   # (stands on the ground: its shadow under it - the sun's reaches 140 m on foot)
 	if _mats.is_empty():
@@ -92,9 +94,11 @@ static func apply(root: Node, id: String, recolor: Array = [], hide: Array = [])
 ## Their meshes as MeshInstance3Ds outside any tree (free them once merged): skinned ones bound to the character's
 ## bones by name (the gear's skin names them - build.py exports them so); a rigid one (no skin) on its model.json's
 ## "socket" bone, its mesh in that bone's space.
-static func gear_parts(id: String) -> Array:
+static func gear_parts(id: String, hide: Array = []) -> Array:
 	var out: Array = []
 	for g in Stage3D.info(id).get("gear", []):
+		if hide.has("gear:" + str(g)):
+			continue   # (left out: another weapon in its hands)
 		var ps := Stage3D.gear_scene(str(g))
 		if ps == null:
 			continue
@@ -127,12 +131,13 @@ static func gear_parts(id: String) -> Array:
 
 
 ## `model` (character `id`'s, unmerged - its own materials: the menus' model view, the stage) with its gear on: each a
-## MeshInstance3D on its skeleton, in the gear's own materials (apply() merges them instead, in play).
-static func wear(model: Node, id: String) -> void:
+## MeshInstance3D on its skeleton, in the gear's own materials (apply() merges them instead, in play). `hide`: as
+## apply()'s ("gear:<id>" - that one left off).
+static func wear(model: Node, id: String, hide: Array = []) -> void:
 	var sk: Skeleton3D = model.find_child("Skeleton3D", true, false)
 	if sk == null:
 		return
-	for g: MeshInstance3D in gear_parts(id):
+	for g: MeshInstance3D in gear_parts(id, hide):
 		g.name = "Gear"
 		sk.add_child(g)
 		g.skeleton = NodePath("..")
@@ -259,12 +264,12 @@ static func _grain(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("has_noise", 1.0)
 
 
-static func merged(id: String, src: Mesh, hide: Array = []) -> ArrayMesh:
+static func merged(id: String, src: Mesh, hide: Array = [], off := {}) -> ArrayMesh:
 	hide = hides_in(src, hide)   # (only what it has: a model with no such parts shares its plain merge)
 	var key := id + ("|" + ",".join(hide) if not hide.is_empty() else "")
 	if _meshes.has(key):
 		return _meshes[key]
-	var out := _merge(id, src, hide)
+	var out := _merge(id, src, hide, off)
 	_meshes[key] = out
 	return out
 
@@ -275,6 +280,9 @@ static func hides_in(src: Mesh, hide: Array) -> Array:
 		return []
 	var out: Array = []
 	for h in hide:
+		if str(h).begins_with("gear:") or str(h).begins_with("bone:"):
+			out.append(h)   # (a gear or a bone's parts left out: kept - it's a variant of its own)
+			continue
 		for i in src.get_surface_count():
 			var mt := src.surface_get_material(i)
 			if mt and mt.resource_name.begins_with(str(h)):
@@ -294,9 +302,9 @@ static func premerge(ps: PackedScene, id: String, hide: Array = []) -> ArrayMesh
 	var out: ArrayMesh = null
 	if body and body.mesh:
 		var extra := _bound_parts(root, body)
-		var gear := gear_parts(id)
+		var gear := gear_parts(id, hide)
 		extra.append_array(gear)
-		out = _merge(id, _with_parts(body, extra) if not extra.is_empty() else body.mesh, hide)
+		out = _merge(id, _with_parts(body, extra) if not extra.is_empty() else body.mesh, hide, _off_bones(body, hide))
 		for g: MeshInstance3D in gear:
 			g.free()
 	root.free()
@@ -338,7 +346,26 @@ static func warm_variants(tree: SceneTree, id: String, ps: PackedScene, hides: A
 		keep(id, got[i], want[i])
 
 
-static func _merge(id: String, src: Mesh, hide: Array) -> ArrayMesh:
+## The mesh's bone indices (its skin's binds, or its skeleton's bones) that hide's "bone:<name>" entries leave out.
+static func _off_bones(mi: MeshInstance3D, hide: Array) -> Dictionary:
+	var off := {}
+	var names: Array = hide.filter(func(h): return str(h).begins_with("bone:")).map(func(h): return str(h).trim_prefix("bone:"))
+	if names.is_empty():
+		return off
+	var sk := mi.get_node_or_null(mi.skeleton) as Skeleton3D
+	for nm in names:
+		var bi := sk.find_bone(nm) if sk else -1
+		if mi.skin == null:
+			if bi >= 0:
+				off[bi] = true
+			continue
+		for b in mi.skin.get_bind_count():
+			if str(mi.skin.get_bind_name(b)) == nm or (bi >= 0 and mi.skin.get_bind_bone(b) == bi):
+				off[b] = true
+	return off
+
+
+static func _merge(id: String, src: Mesh, hide: Array, off_bones := {}) -> ArrayMesh:
 	var table: Dictionary = Stage3D.info(id).get("materials", {})
 	for g in Stage3D.info(id).get("gear", []):   # (its gear's colours: theirs where it hasn't the material itself)
 		var gt: Dictionary = Stage3D.info(str(g)).get("materials", {})
@@ -389,6 +416,19 @@ static func _merge(id: String, src: Mesh, hide: Array) -> ArrayMesh:
 			custom.append_array([look["metal"], look["rough"], emit, slot])
 			rest.append_array([vs[k].x, vs[k].y, vs[k].z])
 		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		if not off_bones.is_empty() and vs.size() > 0:
+			var bs: PackedInt32Array = a[Mesh.ARRAY_BONES]
+			var ws: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+			var per := bs.size() / vs.size()
+			for t in range(0, ix.size(), 3):   # (a triangle on a bone left out - its first corner's main bone - dropped)
+				var v := ix[t] * per
+				var best := 0
+				for j in per:
+					if ws[v + j] > ws[v + best]:
+						best = j
+				if not off_bones.has(bs[v + best]):
+					idx.append_array([ix[t] + base, ix[t + 1] + base, ix[t + 2] + base])
+			continue
 		for k in ix:
 			idx.append(k + base)
 	var arr := []

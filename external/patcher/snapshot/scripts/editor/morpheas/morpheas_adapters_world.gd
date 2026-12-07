@@ -127,6 +127,11 @@ static func list() -> Array:
 		{"id": "loot", "label": "Loot pouch", "category": "Items", "source": "res://scripts/world/looks/loot_look.gd",
 			"about": "The pouch the dead drop (LootLook): a lathed leather sack tied with cord, a bronze clasp that glints.",
 			"empires": [], "params": [], "build": _loot},
+		{"id": "equipment", "label": "Arms and armour", "category": "Items", "source": "res://scripts/world/looks/equipment_look.gd",
+			"about": "Weapons, helmets, vambraces and energy shields (EquipmentLook): each piece made on the bone it's worn on, laid out where the automaton wears it.",
+			"empires": [], "params": [["item", "crested_helmet", ["bronze_helmet", "crested_helmet", "visor_helmet", "bronze_vambraces", "plated_vambraces",
+				"buckler_field", "aegis_field", "bolt_pistol", "plasma_pistol", "marksman_rifle", "labrys", "storm_labrys", "dory_spear", "lightning_spear"]],
+				["wearer", "player", ["player", "minoan", "guard", "spartan", "athenian", "mycenaean", "ionian", "cycladic", "pirate"]]], "build": _equipment},
 		# --- Minerals ---
 		{"id": "deposits", "label": "Mineral deposits", "category": "Minerals", "source": "res://scripts/world/looks/deposits_look.gd",
 			"about": "The outcrops on a world's ground (DepositsLook): a crystal cluster or an ore boulder, in its mineral's tint, metal and glow.",
@@ -382,6 +387,22 @@ static func _loot(s: GDScript, c: Dictionary) -> Dictionary:
 	var mat := func(): return s.call("material")
 	return {"surfaces": [{"arrays": cut[0], "material": mat, "name": "Sack", "part": "sack"}, {"arrays": cut[1], "material": mat, "name": "Clasp", "part": "clasp"}],
 		"size": 0.35, "joints": [["sack", "clasp", d["joint"], d["out"], Vector3.UP]]}
+
+
+static func _equipment(s: GDScript, c: Dictionary) -> Dictionary:
+	var d: Dictionary = s.call("build", int(c["seed"]), AssetProps.values(s, c["params"]))
+	var rest: Dictionary = s.get("REST")
+	var rig: GDScript = load("res://scripts/world/models/equip_rig.gd")
+	var sf: Array = []
+	var i := 0
+	for p: Dictionary in d["parts"]:
+		var field := bool(p.get("field", false))
+		var mat := (func(): return rig.call("field_material")) if field else (func(): return rig.call("material"))
+		sf.append({"arrays": p["arrays"], "material": mat, "format": Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT,
+			"name": ("Field" if field else str(p["bone"]).capitalize()) + " %d" % i, "part": "p%d" % i,
+			"xform": rest.get(str(p["bone"]), Transform3D()), "instance": {"charge": 1.0, "flash": 0.0} if field else {}})
+		i += 1
+	return {"surfaces": sf, "size": 1.6}
 
 
 # --- Minerals ----------------------------------------------------------------------------

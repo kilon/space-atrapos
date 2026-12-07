@@ -7,7 +7,8 @@ extends RefCounted
 ##     automaton gear: equipped from what you carry or the hold (a weapon also
 ##     brought out), already on - the rifle out if it's the weapon; food and
 ##     energy drinks: stamina back, medicine: health back (one used: what
-##     you carry first, then the hold);
+##     you carry first, then the hold); a spell (Skills' arcana, learned through a recipe): cast
+##     (spell_caster.gd - its aether and cooldown);
 ##   in the ship - a weapon kind switched on / off (PlayerData.weapons_off);
 ##     the shield booster tops the shields up (with its cooldown,
 ##     Items.SYSTEMS); a weapon or ship gear in the hold
@@ -40,8 +41,10 @@ static func use(cosmos: Node, data: Node, id: String, foot: bool) -> String:
 			return _gear(cosmos, data, id)
 		"consumable":
 			return _foot_supply(cosmos, data, id) if foot else _fuel(data)
-		"skill":
-			return Items.display_name(id)
+		"skill":   # (a spell: cast - spell_caster.gd)
+			if not foot or cosmos == null:
+				return Items.display_name(id)
+			return load("res://scripts/world/player/spell_caster.gd").of(cosmos).cast(Skills.id_of(id))
 		"weapon":
 			return _weapon_kind(data, id)
 		"system":
@@ -132,9 +135,9 @@ static func _foot_supply(cosmos: Node, data: Node, id: String) -> String:
 		data.stamina = minf(Stamina.MAX, data.stamina + food)
 	else:
 		var heal := 60.0
-		if w == null or float(w.hp) >= CosmosWalker.MAX_HP - 0.5:
+		if w == null or float(w.hp) >= float(w.max_hp()) - 0.5:
 			return "Health full"
-		w.hp = minf(CosmosWalker.MAX_HP, float(w.hp) + heal)
+		w.hp = minf(float(w.max_hp()), float(w.hp) + heal)
 	Inventory.take(inv, id, 1)
 	data.changed.emit()
 	return "%s used" % name

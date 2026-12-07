@@ -158,18 +158,18 @@
    "change": "The 0.7 m step and 0.85 edge factor tune how easily you mount them."
   },
   "func hurt": {
-   "hash": "029384b6e928",
-   "role": "Takes damage: shield first for attacks, then health; at zero you go down.",
-   "how": "Attacks (with a source) drain the shield and show its hit; falls skip it. Flashes the HUD; at zero plays the knock-out clip and tells Cosmos.",
+   "role": "Takes damage: the Aegis Dome first for attacks, then the shield, then health; at zero you go down.",
+   "how": "Attacks (with a source) go to the caster's soak (spell_caster.gd, the Cosmos' Spells node, if any) and then drain the shield and show its hit; falls skip both. Flashes the HUD; at zero plays the knock-out clip and tells Cosmos.",
    "why": "One entry for all damage keeps regen timing and the downed state consistent.",
-   "change": "Pass a source (node or position) for anything that should hit the shield."
+   "change": "Pass a source (node or position) for anything that should hit the dome and the shield.",
+   "hash": "8ccc77b074fa"
   },
   "func _process": {
-   "hash": "cd78c0c54016",
+   "hash": "314917210f1b",
    "role": "The walker's whole frame: the model watch, input, health, rifle, water, climbing, slopes, jets, gravity, ground contact, facing and the clip.",
-   "how": "First `_model_watch`; then builds a wanted flat velocity from input times the current top speed, plus the river's current and a storm's wind; each mode (slide, climb, jump, jet, dive, weightless) adjusts flat and vertical parts - with the debug hover (meta `jet_top`) W / S fly along the camera's look, up and down too; moves, snaps to the floor or deck, lets Cosmos push it out of solids, faces, then animates.",
+   "how": "First `_model_watch`; then builds a wanted flat velocity from input times the current top speed, plus the river's current and a storm's wind; each mode (slide, climb, jump, jet, dive, weightless) adjusts flat and vertical parts - with the debug hover (meta `jet_top`) W / S fly along the camera's look, up and down too; moves, snaps to the floor or deck, lets Cosmos push it out of solids, faces, then animates. It also watches the loadout for a change of equipment (_equip_watch); health and shield regenerate to max_hp() at the loadout's pace; a melee weapon strikes (_strike_start / _strike_step) instead of firing, and a gun's pace follows its interval.",
    "why": "One ordered pass avoids modes fighting; the order matters (seated and escorted return early, ground after movement). The model watch runs before any early return so it works even while seated or down.",
-   "change": "Add a mode by deciding where in the order it overrides `flat` / `vert`. Delta is capped at 0.05 s so a hitch never tunnels you through the ground. Keep the `jet_top` hover (the user's debug hover mode, external/live_scripts)."
+   "change": "Add a mode by deciding where in the order it overrides `flat` / `vert`. Delta is capped at 0.05 s so a hitch never tunnels you through the ground. Keep the `jet_top` hover (the user's debug hover mode, external/live_scripts). The melee pace and blow: _strike_step."
   },
   "var carrying": {
    "hash": "a33ed16aabeb",
@@ -212,9 +212,9 @@
    "change": "Add a state with its clip and transitions here; `_process` checks `gun_state == \"aiming\"` before firing."
   },
   "func muzzle": {
-   "hash": "0c4d6c72612d",
+   "hash": "ec753be25e18",
    "role": "Where shots leave from.",
-   "how": "The ArmsLayer's muzzle bone, or a fixed offset if there's no model.",
+   "how": "The ArmsLayer's muzzle bone, or a fixed offset if there's no model. With a weapon of its own in hand, the muzzle is that weapon's (the Equip node's), on the gun bone.",
    "why": "Bolts must start at the visible rifle.",
    "change": "Read by Cosmos.walker_fire."
   },
@@ -426,9 +426,9 @@
    "change": "Use it to guard anything visual or audible."
   },
   "func revive": {
-   "hash": "0d655d3ab4a9",
+   "hash": "81f632898c98",
    "role": "Back on your feet at a spot, whole.",
-   "how": "Resets health, shield, velocity and clip.",
+   "how": "Resets health, shield, velocity and clip. Back to max_hp() (its armour's extra counted).",
    "why": "Called by Cosmos after you're downed.",
    "change": "Cosmos picks the spot (cw_life.gd)."
   },
@@ -448,10 +448,10 @@
   },
   "func _make_model": {
    "role": "The walker's body: the automaton model with its clips, the upper-body rifle layer and the boot thrusters - or a capsule without a model.",
-   "how": "Instances the player model (turned to face -z), merges it via CosmosModels, loops the locomotion clips and, if it has a \"draw\" clip, adds an ArmsLayer on the skeleton with its `gun_scale` meta at 0 (put away); then the thrusters. Plays \"idle\".",
+   "how": "Instances the player model (turned to face -z), merges it via CosmosModels, loops the locomotion clips and, if it has a \"draw\" clip, adds an ArmsLayer on the skeleton with its `gun_scale` meta at 0 (put away); then the thrusters. Plays \"idle\". The automaton's own rifle left off when another weapon is in its hands (_rifle_hidden), then its equipment put on (_dress).",
    "why": "The ArmsLayer lets the rifle draw and aim play over any walk or run without separate combined clips.",
-   "change": "Clip loops come from model.json; the capsule fallback keeps headless tests working. Anything it makes must be dropped in `remodel`.",
-   "hash": "1b9c0872d2d3"
+   "change": "Clip loops come from model.json; the capsule fallback keeps headless tests working. Anything it makes must be dropped in `remodel`. What's worn: EquipRig (equip_rig.gd).",
+   "hash": "b74fc1900d44"
   },
   "func _ready_rest": {
    "role": "The parts of the walker that don't depend on its model: the jet level and fuel, and the shoulder lamp.",
@@ -473,6 +473,81 @@
    "why": "Exports rewrite model.json last, so its time marks a new model; metas keep it working across hot reloads of this script.",
    "change": "Watches only the player's model; for another character, watch its own model.json.",
    "hash": "b41474cd82f6"
+  },
+  "const RIFLE_INTERVAL": {
+   "role": "The standard rifle's interval and damage the walker's own fire is scaled from, the melee blow's weight against the game's damage (BLOW_K), when in a blow it lands (BLOW_AT), and the equipment rig loaded by path.",
+   "change": "BLOW_K for harder or softer blows; BLOW_AT to land them earlier or later in the swing.",
+   "hash": "589720e33e9f"
+  },
+  "func loadout": {
+   "role": "Your automaton's loadout (the player data's).",
+   "how": "Reads CosmosGame.data's loadout, or an empty one.",
+   "why": "The walker reads its weapon, armour and stats from it.",
+   "change": "Keep it a read; the menus write the loadout.",
+   "hash": "4e763bfb6880"
+  },
+  "func weapon": {
+   "role": "The weapon in hand's stats (Gear.weapon_stats).",
+   "how": "The loadout's weapon slot's item, or the standard rifle.",
+   "why": "Firing, striking, the muzzle and the bolt's look all go by it.",
+   "change": "Cache it in a meta if it shows in a profile.",
+   "hash": "7286986b2c92"
+  },
+  "func melee": {
+   "role": "Whether the weapon in hand is swung or thrust.",
+   "how": "weapon()'s melee flag.",
+   "why": "Fire becomes a blow.",
+   "change": "-",
+   "hash": "4a297fc7c548"
+  },
+  "func max_hp": {
+   "role": "Its health's top: MAX_HP and the loadout's extra (helmets, arm guards, sets).",
+   "how": "MAX_HP plus loadout_effects' max_hp.",
+   "why": "The gauge, a medkit, a bed and a revival fill to it.",
+   "change": "Add other sources of health here.",
+   "hash": "7158f172c59f"
+  },
+  "func _rifle_hidden": {
+   "role": "Whether the automaton's own rifle is left off: another weapon with a look in its hands.",
+   "how": "Asks the look file whether the weapon's kind has a look.",
+   "why": "Two weapons in one hand otherwise.",
+   "change": "-",
+   "hash": "55ebc2b60ebd"
+  },
+  "func _dress": {
+   "role": "Puts the loadout's visible pieces on the walker's model: weapon, helmet, arm guards, the shield's field.",
+   "how": "EquipRig.dress on its model with the body's material, itself as the owner (its shield's charge), the gun slung on the back.",
+   "why": "Seen in play, made by code on its bones (EquipmentLook): changes with the loadout.",
+   "change": "Which slots are drawn: the list here.",
+   "hash": "b3151fec908a"
+  },
+  "func _equip_sig": {
+   "role": "A signature of what the walker wears (the drawn slots).",
+   "how": "The slots' items joined.",
+   "why": "_equip_watch rebuilds only when it changes.",
+   "change": "Add a slot when it gets a look.",
+   "hash": "3371305e79a1"
+  },
+  "func _equip_watch": {
+   "role": "Puts on a new loadout live: the body remade without the rifle (on a worker), then the pieces.",
+   "how": "Every half second compares _equip_sig with a meta; a change premerges the body's variant on a worker, then swaps its mesh and dresses it - the state all in metas.",
+   "why": "Changing your gear in the menus shows at once in the running game, with no stall and no restart.",
+   "change": "The checking pace: the 0.5 s in it.",
+   "hash": "d3ed3a5ebc3a"
+  },
+  "func _strike_start": {
+   "role": "Begins a blow with a melee weapon: the clip played on the arms, a whoosh.",
+   "how": "Plays the weapon's clip on the ArmsLayer (or the AnimationPlayer), stamps the start and that it hasn't landed yet in metas.",
+   "why": "The blow lands later (_strike_step), at the swing's height.",
+   "change": "The clip: the weapon's 'clip' in Gear.FOOT.",
+   "hash": "ca6be1e3c53f"
+  },
+  "func _strike_step": {
+   "role": "A blow's course: lands once at BLOW_AT of the swing, then back to the fighting stance.",
+   "how": "Its time from the metas against the weapon's interval; at BLOW_AT asks Cosmos.walker_strike to hit what's in reach and arc; after it the guard stance holds the weapon ready.",
+   "why": "Blows paced by the weapon: an axe slower and harder, a spear quick.",
+   "change": "BLOW_AT; the stance after.",
+   "hash": "71b312a01dc8"
   }
  }
 }

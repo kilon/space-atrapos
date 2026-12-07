@@ -58,6 +58,8 @@ func traveller(pl: CosmosPlanet, kind: String, emp: String, seed: int) -> void:
 		label = "%s %s" % [Galaxy.EMPIRES.get(emp, {}).get("short", "Independent"), who]
 		max_hp = 90.0 if kind == "guard" else 60.0
 	hp = max_hp
+	if kind in ["guard", "raider"] and weapon != "":
+		arm()   # (its people's arms and armour - CosmosNpc.arm)
 	name = kind.capitalize()
 
 
@@ -69,10 +71,12 @@ func _ready() -> void:
 		var model: Node3D = Stage3D._scene(id).instantiate()
 		model.rotation.y = PI
 		add_child(model)
+		var own_gun: bool = str((get_meta("kit", {}) as Dictionary).get("weapon", "")) == ""
 		if id == "pirate" or id == "player":
-			CosmosModels.apply(model, id)
+			CosmosModels.apply(model, id, [], [] if own_gun else ["bone:gun"])
 		else:
-			dress(model, id, empire, weapon)
+			dress(model, id, empire, weapon if own_gun else "")
+		_equip(model, id)
 		_anim = model.find_child("AnimationPlayer", true, false)
 		Stage3D.loop_clips(_anim, id, ["walk", "guard", "idle", "gun_idle", "gun_walk", "run"])
 	_play("gun_idle" if weapon != "" else "idle")
@@ -90,6 +94,8 @@ func hurt(dmg: float, from: Vector3) -> void:
 			if not group.get("angry", false) and cosmos.get("hud"):
 				cosmos.hud.flash("The %s turns on you!" % str(group.get("title", "caravan")), 3.0)
 			group["angry"] = true
+	if has_meta("armour_soak"):
+		dmg = EQUIP_NODE.absorb(self, dmg)   # (its energy shield first, then its armour's share)
 	hp -= dmg
 	_play("hit", true)
 	if hp <= 0.0:

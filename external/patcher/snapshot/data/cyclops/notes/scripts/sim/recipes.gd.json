@@ -1,0 +1,154 @@
+{
+ "file": {
+  "role": "The automaton's recipes - the data and rules behind the Automaton's RECIPES tab, the game's unlock system in place of the old tech tree. A recipe takes materials from your inventory and, from its level on, teaches a spell (Skills' arcana, cast by spell_caster.gd), makes an automaton weapon (a Gear.FOOT kind) or makes an armour set (every piece of Gear's ARMOUR_SETS). It also keeps the automaton's level, experience and spell ranks in PlayerData.skills (book) and what's been made in PlayerData's meta \"recipes\".",
+  "principles": "- No class_name: loaded by path, so the running game hot-reloads it.\n- Static functions on a PlayerData-like object (count, remove_item, add_item, room_for, toolbar_foot, skills, metas): the tests pass a bare PlayerData.\n- Tolerant of a target the game doesn't have yet: target_exists says so, the tab greys it and make refuses it.\n- What's made is a meta, not a member variable, so a game already running takes the new state live.",
+  "change": "- A recipe: an entry in RECIPES (kind, target, level, cost; quality for weapons) and its id in ORDER; tests/test_spells.gd checks every target and material exists.\n- A new kind of target needs a branch in target_exists, title, describe, cant_make and make, and a column in recipes_page.gd (KINDS, KIND_NAMES, KIND_COLORS).\n- Saved as \"recipes\" by PlayerData.get_save_data; clean() is what load_save_data reads."
+ },
+ "blocks": {
+  "const KINDS": {
+   "role": "The kinds of recipe and their names and colours in the tab, the experience a recipe gives, every recipe (RECIPES: kind, target, level, cost, quality) and the tab's order (ORDER).",
+   "change": "Costs must be items the game has (Items.exists) - the test checks. Keep ORDER covering every recipe. Levels are the automaton's (Skills.MAX_LEVEL at most).",
+   "hash": "8170304c88ab"
+  },
+  "func armour_sets": {
+   "role": "Gear's armour sets (set id -> its pieces), or {} while gear.gd has none.",
+   "how": "Reads gear.gd's constant map by name rather than naming Gear.ARMOUR_SETS.",
+   "why": "A missing constant named in code would stop this script compiling; read by name, recipes work before the armour lands and grey the sets out.",
+   "change": "If ARMOUR_SETS moves or is renamed in gear.gd, change the key here.",
+   "hash": "21abd7967622"
+  },
+  "func set_items": {
+   "role": "An armour set's pieces as inventory item ids.",
+   "how": "Each piece kept as it is if it's already a \"gear:\" id, else made one at quality 0 (Gear.item_id).",
+   "why": "ARMOUR_SETS may list bare kinds or full ids; both work.",
+   "change": "To make sets at a higher quality, pass it through here.",
+   "hash": "8b1089e52c30"
+  },
+  "func target_exists": {
+   "role": "Whether the game has what a recipe makes.",
+   "how": "Per kind: a Skills id; a Gear.FOOT kind whose slot is weapon; an armour set whose every piece parses as gear.",
+   "why": "Another agent's weapons and armour arrive separately: what isn't there is greyed and never made.",
+   "change": "A new kind needs its check here.",
+   "hash": "facd5b2858b8"
+  },
+  "func title": {
+   "role": "The name of what a recipe makes: the spell's, the weapon's, or \"<Set> Armour\".",
+   "how": "Looks the name up in Skills / Gear.FOOT, falling back to the id capitalised.",
+   "why": "The tab and the event log say what you get, not the recipe's id.",
+   "change": "Armour sets have no name table: the set id capitalised.",
+   "hash": "e4383bdcaa31"
+  },
+  "func describe": {
+   "role": "The lines on the right of the tab for a recipe: what it does.",
+   "how": "A spell: its description, aether and cooldown; a weapon: Gear.describe at the recipe's quality; a set: its pieces' names.",
+   "why": "One place for the words the page shows, using the game's own descriptions.",
+   "change": "The aether figure mirrors spell_caster.gd's AETHER_PER_STAMINA (3) - change both together.",
+   "hash": "00238e4d2dab"
+  },
+  "func quality": {
+   "role": "The quality a weapon recipe makes (0 = E).",
+   "how": "Its \"quality\" field, 0 when absent.",
+   "why": "Most recipes make common gear; a later one can make finer.",
+   "change": "Gear.QUALITY's range: 0-4.",
+   "hash": "877376bd271d"
+  },
+  "func cost": {
+   "role": "What a recipe takes: {item: count}.",
+   "how": "Its \"cost\" field.",
+   "why": "Read in many places; one accessor.",
+   "change": "-",
+   "hash": "b9b00c36af3a"
+  },
+  "func made": {
+   "role": "The player's recipes made: {recipe id: times}.",
+   "how": "The meta \"recipes\" on the data object, made the first time; has_meta checked first (get_meta with a null default errors).",
+   "why": "A meta, not a member variable: a live game takes it without a restart.",
+   "change": "PlayerData saves and loads this meta.",
+   "hash": "062f2a67e5e5"
+  },
+  "func times": {
+   "role": "How many times a recipe has been made.",
+   "how": "made()'s count for it.",
+   "why": "Weapons and sets can be made again; the tab says \"Make again\".",
+   "change": "-",
+   "hash": "ac79f5a0d182"
+  },
+  "func clean": {
+   "role": "A saved \"recipes\" made safe for loading.",
+   "how": "Keeps only known recipe ids with counts above 0, cast to int (JSON numbers come back as floats).",
+   "why": "Older saves have none; a renamed recipe mustn't crash the game.",
+   "change": "PlayerData.load_save_data calls it.",
+   "hash": "1620f85b509a"
+  },
+  "func book": {
+   "role": "The automaton's level, experience, skill points and spell ranks - PlayerData.skills in Skills' shape - made empty the first time.",
+   "how": "Makes {level 1, xp 0, points 0, ranks {}} when missing or malformed.",
+   "why": "Unlike Skills.state it learns nothing and touches no toolbar: in 3D spells come only from recipes.",
+   "change": "Skills.add_xp is used through it (gain_xp).",
+   "hash": "ecf369ce0edd"
+  },
+  "func level": {
+   "role": "The automaton's level.",
+   "how": "book()'s level.",
+   "why": "Recipes are gated by it.",
+   "change": "-",
+   "hash": "3024d69b55c2"
+  },
+  "func spell_rank": {
+   "role": "A spell's rank (0 not learned).",
+   "how": "book()'s ranks.",
+   "why": "The caster, the tab and the toolbar ask it.",
+   "change": "-",
+   "hash": "796fb30f976e"
+  },
+  "func gain_xp": {
+   "role": "Adds experience; returns the levels gained.",
+   "how": "Wraps the book in a player-like dictionary and calls Skills.add_xp, which raises levels and grants a point each.",
+   "why": "Reuses Skills' curve and caps exactly.",
+   "change": "Kills call it (Cosmos._kill_xp) and make() does.",
+   "hash": "e71708352d06"
+  },
+  "func have": {
+   "role": "For each material: [what you have, what it needs].",
+   "how": "data.count for each cost item.",
+   "why": "The card and the side panel show both.",
+   "change": "-",
+   "hash": "cc76e73a5b7f"
+  },
+  "func cant_make": {
+   "role": "Why a recipe can't be made now, or \"\" if it can.",
+   "how": "In order: unknown, not in the game, a spell already learned, the level, materials short (listed), room in the hold for what it makes.",
+   "why": "The button's tooltip and the side panel say the reason; make() refuses on any.",
+   "change": "Keep messages short; they show in a tooltip.",
+   "hash": "12f096521543"
+  },
+  "func make": {
+   "role": "Makes a recipe: takes the materials and gives what it makes; returns the item ids given (or the spell's skill item), [] if it couldn't.",
+   "how": "Checks cant_make, removes each material, then: a spell's rank set to at least 1 and its item put on the first free foot toolbar slot; a weapon added at its quality; a set's pieces added. Counts it, gives experience (a third on a repeat) and emits data.changed.",
+   "why": "One call does the whole unlock so the tab, the tests and any other caller agree.",
+   "change": "Anything new a recipe gives goes in the match.",
+   "hash": "daf3bb480b17"
+  },
+  "func unlocked": {
+   "role": "Whether a recipe is unlocked: made at least once (a spell: learned, however).",
+   "how": "A spell's rank > 0; else times > 0.",
+   "why": "A spell learned another way (an older save) shows as learned.",
+   "change": "-",
+   "hash": "e6ed5454e055"
+  },
+  "func raise_spell": {
+   "role": "Raises a learned spell's rank with a skill point.",
+   "how": "Checks cant_raise, spends a point, adds a rank, emits changed.",
+   "why": "The Spell Book's Rank button.",
+   "change": "-",
+   "hash": "3eec2a0b66d1"
+  },
+  "func cant_raise": {
+   "role": "Why a spell can't be raised now, or \"\".",
+   "how": "Not learned, at Skills.MAX_RANK, or no points.",
+   "why": "Shown on the greyed button.",
+   "change": "-",
+   "hash": "0b3fcd886777"
+  }
+ }
+}

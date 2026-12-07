@@ -185,7 +185,7 @@ func _ready() -> void:
 		return
 	_queue.append(_premerge)   # (the people's merged meshes made on a worker meanwhile - _walker's merge was 0.8 s of the title)
 	_queue.append(_sky)
-	for f in [_terrain, _caves, _water, _atmosphere, _clouds, _weather, _storms, _gas, _ring, _star, _glow, _gate, _engine, _fx, _fx_smoke, _fx_debris, _rocks, _deposit, _minoan, _flora, _creature, _veins, _underwater, _hulls, _premerged, _walker, _pirate, _citizen, _town, _roads, _loot, _builds, _maps, _morpheas, _text]:
+	for f in [_terrain, _caves, _water, _atmosphere, _clouds, _weather, _storms, _gas, _ring, _star, _glow, _spells, _gate, _engine, _fx, _fx_smoke, _fx_debris, _rocks, _deposit, _minoan, _flora, _creature, _veins, _underwater, _hulls, _premerged, _walker, _pirate, _citizen, _town, _roads, _loot, _builds, _maps, _morpheas, _text]:
 		_queue.append(f)
 	_total = _queue.size()
 
@@ -597,6 +597,17 @@ func _glow() -> void:
 	_put(QuadMesh.new(), _shader("res://shaders/world/glow.gdshader"), Vector3(1, -1, 0))
 
 
+## The spells' looks (spell_caster.gd: spell_look.gd) - a lightning arc's ribbon, the Aegis Dome - as they're drawn,
+## their per-instance fade set.
+func _spells() -> void:
+	var look: GDScript = load("res://scripts/world/looks/spell_look.gd")
+	var rng := RandomNumberGenerator.new()
+	var arc := _put(look.arc_mesh(Vector3(-1, 0, 0), Vector3(1, 0.2, 0), Vector3(0, 0, 6), rng), look.arc_mat(look.ARC_TINT), Vector3(0, 0.5, 0))
+	arc.set_instance_shader_parameter("fade", 1.0)
+	var dome := _put(look.dome_mesh(), look.dome_mat(), Vector3(0, -0.5, 0))
+	dome.set_instance_shader_parameter("fade", 1.0)
+
+
 func _gate() -> void:
 	_put(QuadMesh.new(), _shader("res://shaders/world/gate.gdshader"), Vector3(-1, -1, 0))
 
@@ -800,7 +811,7 @@ func _hulls() -> void:
 
 ## The people the warm-up draws (_walker, _pirate, _citizen): their merged meshes made on a worker
 ## (CosmosModels.premerge) while the rest is drawn - kept by _premerged, so apply() finds them made.
-const PEOPLE := [["player", []], ["pirate", []], ["minoan", ["MIN_Bow", "MIN_Axe"]], ["minoan", ["MIN_Rifle", "MIN_Axe"]],
+const PEOPLE := [["player", []], ["pirate", []], ["pirate", ["bone:gun"]], ["minoan", ["MIN_Bow", "MIN_Axe"]], ["minoan", ["MIN_Rifle", "MIN_Axe"]],
 	["minoan", ["MIN_Rifle", "MIN_Bow"]], ["guard", []], ["kilon", []], ["skeleton", []], ["demon", []], ["minotaur", []]]
 var _merge_task := -1
 var _merge_jobs: Array = []     # [id, PackedScene, hide]
@@ -812,7 +823,7 @@ func _premerge() -> void:
 		if not Stage3D.has_model(v[0]):
 			continue
 		var names: Array = (Stage3D.info(v[0]).get("materials", {}) as Dictionary).keys()   # (read here, on the main thread)
-		var hh: Array = (v[1] as Array).filter(func(x): return names.any(func(nm): return str(nm).begins_with(str(x))))
+		var hh: Array = (v[1] as Array).filter(func(x): return str(x).begins_with("bone:") or names.any(func(nm): return str(nm).begins_with(str(x))))   # (a bone's parts: a kit's pirate)
 		_merge_jobs.append([v[0], Stage3D._scene(v[0]), hh])
 	_merged.resize(_merge_jobs.size())
 	var jobs := _merge_jobs
@@ -846,6 +857,7 @@ func _exit_tree() -> void:
 	if _merge_task >= 0:   # (worker tasks always waited for)
 		WorkerThreadPool.wait_for_task_completion(_merge_task)
 		_merge_task = -1
+	load("res://scripts/world/models/equip_rig.gd").finish(true)   # (the equipment's looks: EquipRig.warm)
 
 
 func _walker() -> void:
@@ -856,6 +868,7 @@ func _walker() -> void:
 	model.scale = Vector3.ONE * 0.5
 	_dest.add_child(model)
 	CosmosModels.apply(model, "player")   # (the merged mesh made now, its shaders compiled)
+	load("res://scripts/world/models/equip_rig.gd").warm(model)   # (its equipment: a helmet, a shield's field - and every piece's look on a worker)
 	_on_main(Stage3D.smooth_clips.bind(model.find_child("AnimationPlayer", true, false), "player"))
 	# (its landing dust, its jet's heat haze; a port's glass, seen from both sides)
 	_put(CosmosWalker.puff_mesh(), CosmosWalker.shimmer_mat(), Vector3(0.3, 0.2, 0.4))

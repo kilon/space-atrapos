@@ -843,6 +843,8 @@ func carve(d: Vector3, h: float) -> float:
 		var sg := _seg(i, p)
 		var a := int(sg.y)
 		var b := mini(a + 1, pts.size() - 1)
+		if b >= hw.size() or b >= lvl.size() or b >= dep.size():   # (the rivers' arrays mid-rebuild on another thread: skip, don't read past them)
+			continue
 		var t := sg.x
 		var w := lerpf(hw[a], hw[b], t)
 		var s := lerpf(lvl[a], lvl[b], t)

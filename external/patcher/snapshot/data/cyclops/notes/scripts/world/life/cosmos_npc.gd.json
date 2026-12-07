@@ -68,25 +68,25 @@
    "change": "Balance the dead here; their blows are in `_blow`, speeds in `_dungeon_fight` / `_cave_fight`. `dungeon` must be set before this runs for the Labyrinth's boost. The Minotaur's scale is per model: change it with the model's size; his yield point is a share of max_hp (MINOTAUR_YIELD), so it scales too."
   },
   "func citizen_of": {
-   "hash": "5b9952d7b881",
+   "hash": "8f060487df84",
    "role": "Makes it one of a town's people: a vendor, courier or pilot by the landing field, or an armed citizen (\"guard\" role) with a model and weapon picked for the town's empire.",
-   "how": "Seeds from the town and seed, then either sets the sandbox role with no weapon, or picks a model (`people_id`) and a weapon it can hold and writes its label.",
+   "how": "Seeds from the town and seed, then either sets the sandbox role with no weapon, or picks a model (`people_id`) and a weapon it can hold and writes its label. An armed one gets its kit (arm) and its label names the kit's weapon.",
    "why": "Seeded picks mean the same town has the same people every visit.",
    "change": "The landing field changes `role` to \"captain\" or uses \"warden\" after this. The doc mentions Kilon (`kind` \"kilon\") but no branch handles it now - it becomes a guard."
   },
   "func setup": {
-   "hash": "d98ec235cb95",
+   "hash": "99e2b0227c80",
    "role": "Makes it a camp pirate.",
-   "how": "Sets planet, camp position (planet-local), seed and first shot delay.",
+   "how": "Sets planet, camp position (planet-local), seed and first shot delay. A camp's pirate is armed and armoured from its kit (arm): a pistol or a marksman's rifle, arm guards, an energy shield.",
    "why": "The default role is already \"pirate\", so only the camp is needed.",
    "change": "Called by Cosmos (cw_life) when it scatters camps."
   },
   "func _ready": {
-   "hash": "997cccd9c3db",
+   "hash": "522f30838bd4",
    "role": "Builds its body: the model for its id, dressed for its role, its clips looping, and a first pose.",
-   "how": "Instantiates the model (or the player's, or a capsule as last resort), turns it to face forward, scales it, applies CosmosModels (a guardian with its rifle and bow hidden - its labrys only) or `dress`, loops the walk and idle clips, and plays guard or idle - or `yield_idle`, kneeling, for a Minotaur who already yielded.",
+   "how": "Instantiates the model (or the player's, or a capsule as last resort), turns it to face forward, scales it, applies CosmosModels (a guardian with its rifle and bow hidden - its labrys only; a town's civic people - the mayor, a prisoner, a trader - in their \"attire\" meta's colours, unarmed; a citizen with a kit's weapon has its own gun hidden) or `dress`, puts on its equipment (`_equip`), loops the walk and idle clips, and plays guard or idle - or `yield_idle`, kneeling, for a Minotaur who already yielded. With a kit, its own weapon is left off - a town's android dressed unarmed, a pirate's gun by its bone ('bone:gun') - and the kit put on (_equip).",
    "why": "Model work happens once here so `_process` only moves and poses it; a yielded Minotaur rebuilt (the dungeon reloaded) stays on his knees.",
-   "change": "New looping clips go in the `loop_clips` list. New models must be warmed in CosmosWarm or the first one seen hitches."
+   "change": "New looping clips go in the `loop_clips` list. New models must be warmed in CosmosWarm or the first one seen hitches. A new kind of dress: a meta set before it enters the tree (as town_civic.gd sets \"attire\")."
   },
   "func spin_local": {
    "hash": "8e47427e85fe",
@@ -103,9 +103,9 @@
    "change": "Ships' insides use their own basis directly; keep this for ground roles."
   },
   "func hurt": {
-   "hash": "11786ac40312",
+   "hash": "22ff8677c49f",
    "role": "Takes damage: flinches, at no health falls and tells Cosmos; the Minotaur instead yields at `MINOTAUR_YIELD` - and never flinches (on his throne a hurt makes him rise: `MINOTAUR.on_hurt`).",
-   "how": "Ignored when dead or yielded. Subtracts; the Minotaur at or under 6% is held there, set `yielded`, his fight's state cleared (`MINOTAUR.on_hurt`: down from a leap, off his throne), plays `yield` (or `ko`) and calls `cosmos.minotaur_yields`. Otherwise plays `hit` from the start - unless it's the Minotaur (`on_hurt` returns true: he rises if seated, else takes it unmoved) - and at zero sets `dead`, plays `ko` and calls `cosmos.npc_died`.",
+   "how": "Ignored when dead or yielded. Subtracts; the Minotaur at or under 6% is held there, set `yielded`, his fight's state cleared (`MINOTAUR.on_hurt`: down from a leap, off his throne), plays `yield` (or `ko`) and calls `cosmos.minotaur_yields`. Otherwise plays `hit` from the start - unless it's the Minotaur (`on_hurt` returns true: he rises if seated, else takes it unmoved) - and at zero sets `dead`, plays `ko` and calls `cosmos.npc_died`. With armour, the hit goes through EquipNode.absorb first: its energy shield takes what it holds, its armour a share of the rest.",
    "why": "Bolts and your blows call this on anything they hit; Cosmos handles loot, quests and lists. The Minotaur is a story character who surrenders and pays, not a kill; a boss that staggered at every bolt would never finish a swing or a leap.",
    "change": "Death cleanup (6 s later) is in `_process`. Armour or resistances would go here. `minotaur_yields` is optional (has_method), so a scene without it just leaves him kneeling. Let the Minotaur flinch sometimes by returning false from minotaur_fight.gd's `on_hurt`."
   },
@@ -127,9 +127,9 @@
    "change": "Callers must handle -1 (keep position, don't think). The cap stops long jumps after a stall."
   },
   "func _process": {
-   "hash": "09f627534a72",
+   "hash": "b36061894ad3",
    "role": "Its brain each frame: routes to the job it is doing (riding, ramp, town life, dungeon, cave), or, as a camp pirate, guards and fights.",
-   "how": "Dead: waits 6 s then frees. Otherwise each job branch returns early; a pirate within `SIGHT` faces you, keeps 14-26 m, strafes and fires wider with distance, else paces its camp. Then it sticks to the ground and out of your builds.",
+   "how": "Dead: waits 6 s then frees. Otherwise each job branch returns early; a pirate within `SIGHT` faces you, keeps 14-26 m, strafes and fires wider with distance, else paces its camp. Then it sticks to the ground and out of your builds. A camp pirate's bolts are scaled by its kit's gun: damage against the rifle's, its pace by the gun's interval.",
    "why": "One entry point keeps the order of priorities in one place: riding beats ramp beats town beats combat.",
    "change": "A new job is a new early branch. The pirate's distances (14, 26) and spread are literals here. Keep the delta cap."
   },
@@ -139,9 +139,9 @@
    "change": "It still walks unseen, so lowering it is safe for speed; raise it if people pop in visibly."
   },
   "func _citizen": {
-   "hash": "bd3563d7dddb",
+   "hash": "46fb91f14500",
    "role": "A town person's day: guards fight pirates and beasts (and warned trespassers), pilots walk back to their ships, people near you turn to look, others walk between spots or go to a haunt (a bench, a stall, a fountain, a parapet) and stop there a while, sitting on benches.",
-   "how": "Works in town space (`_tl`): picks a branch by role and state. A walker heads for the next bridge end in `_via` before its goal, and on arriving at a haunt faces what it came for and, at a bench, snaps onto the seat and plays \"sit\". Then it moves, is pushed out of buildings by `town.push` (not while sitting), is kept inside the town and set on the floor by `floor_top`. Over a canal it keeps its height so a bridge deck is a floor; if a step would drop it into the water or climb a parapet it steps back and routes over a bridge (`town.route`).",
+   "how": "Works in town space (`_tl`): picks a branch by role and state. A walker heads for the next bridge end in `_via` before its goal, and on arriving at a haunt faces what it came for and, at a bench, snaps onto the seat and plays \"sit\". Then it moves, is pushed out of buildings by `town.push` (not while sitting), is kept inside the town and set on the floor by `floor_top`. Over a canal it keeps its height so a bridge deck is a floor; if a step would drop it into the water or climb a parapet it steps back and routes over a bridge (`town.route`). A guard's fight goes by its kit's weapon: a spear or a labrys closes to its reach and strikes with its clip, damage and pace; a gun's bolts take its damage, pace and colour.",
    "why": "Town space means the town carries them as the planet turns, and the town's own collision keeps them out of walls cheaply. Haunts make squares and canals look used; the wet check keeps people out of the canals without any physics.",
    "change": "Branch order is the priority. Speeds (1.3 walk, 4.5 run), reach, weapon damage, the haunt odds (0.45) and stay times are literals here. Check with many towns loaded: this runs for every citizen."
   },
@@ -481,6 +481,39 @@
    "why": "One table for the melee damage of every kind, shared by dungeons and caves.",
    "change": "Balance melee here; the Labyrinth multiplies by `dmg_k` at the call.",
    "hash": "ef41e399f679"
+  },
+  "const EQUIP_RIG": {
+   "role": "The equipment's rig and its node, loaded by path (no class names: live code) - what puts a kit on a person and what its armour takes off a hit.",
+   "change": "Keep the paths in step with scripts/world/models/.",
+   "hash": "7055a98394d1"
+  },
+  "func arm": {
+   "role": "Arms and armours a fighter by its model (Gear.npc_kit): the kit in a meta, the way it fights, its armour's soak, extra health and energy shield in metas.",
+   "how": "Draws the kit from an RNG of its own seeded from its seed (its other draws - its aim, its rounds - unchanged), keeps a Minoan's own weapon now and then, sets `weapon` to 'axe' for a melee weapon and 'rifle' for a gun, adds the armour's health and sets armour_soak / es / es_max / es_regen.",
+   "why": "Guards, pirates and raiders carry what their people would and their armour counts in a fight; metas, not new members, so it reloads live.",
+   "change": "The kits: Gear.NPC_KITS; the odds a Minoan keeps its own weapon: the 0.4.",
+   "hash": "3786a4599e68"
+  },
+  "func kit_weapon": {
+   "role": "Its kit's weapon's stats, or {} when it fights with its own.",
+   "how": "Gear.weapon_stats of the kit's weapon.",
+   "why": "Its blows' reach, pace and damage and its bolts' damage, pace and colour go by it (defaults where it's empty).",
+   "change": "-",
+   "hash": "4e359952fadb"
+  },
+  "func weapon_name": {
+   "role": "What it's armed with, in words, for its label.",
+   "how": "The kit's weapon's name, lower case, else WEAPON_NAME of its own weapon.",
+   "why": "'Spartan android (dory spear)' says what you'll face.",
+   "change": "-",
+   "hash": "47fc4b0acb8b"
+  },
+  "func _equip": {
+   "role": "Puts its kit on its model: weapon and armour on its bones, in its body's material (its people's colours).",
+   "how": "Drops the kit's metas if it's since been made one of the town's unarmed (a mayor, a prisoner), then EquipRig.dress with the kit's pieces and itself as owner (its shield's charge).",
+   "why": "Seen: a Spartan's crested helmet and spear, a guard's labrys.",
+   "change": "Which pieces are drawn: the kit.",
+   "hash": "e46791385bf1"
   }
  }
 }

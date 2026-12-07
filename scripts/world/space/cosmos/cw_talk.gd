@@ -435,6 +435,8 @@ func _towns_tick() -> void:
 				continue
 			var town: CosmosTown = list[i]
 			var d := town.global_position.distance_to(f)
+			if TownPlaces.CIVIC.stale(town):   # (built before its civic buildings were - town_civic.gd: rebuilt in place)
+				town.want(false)
 			if d < TOWN_NEAR:
 				town.want(true)
 			elif d > TOWN_NEAR * 1.4:
@@ -468,7 +470,9 @@ func _town_people(t: CosmosTown, d: float) -> void:
 			k.global_position = t.to_global(t.port + (sp[1] as Vector3))
 			citizens.append(k)
 			return   # (one person a tick: each made and dressed in a frame of its own, not four in one)
-	mine = mine.filter(func(x): return not x.role in CosmosSandbox.ROLES and x.role != "captain" and x.role != "warden")   # (its own people: not the field's, nor the pilots ashore off its pads)
+	if d < 400.0 and TownPlaces.CIVIC.people_tick(self, t, mine):
+		return   # (its mayor, its guardhouse's guards and prisoners, its market's traders - town_civic.gd: one a tick)
+	mine = mine.filter(func(x): return not x.role in CosmosSandbox.ROLES and x.role != "captain" and x.role != "warden" and not x.has_meta("civic"))   # (its own people: not the field's, nor the pilots ashore off its pads, nor its civic people at their posts)
 	var want := 9 if str(t.site["kind"]) == "city" else 5
 	if d < 400.0 and mine.size() < want and not t.spots.is_empty():
 		# (one of its own people - the town's residents (People): out in its streets, their face their own)

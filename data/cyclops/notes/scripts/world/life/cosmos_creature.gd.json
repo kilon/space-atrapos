@@ -16,9 +16,9 @@
    "change": "Public fields (`kind`, `hp`, `dead`, `state`, `reach`, `facing`) are read by Cosmos, the HUD and the caravans - keep their names. The `_*_wait` flags must be cleared by their attach functions; `_kit` is cleared once its meshes are hung."
   },
   "func setup": {
-   "hash": "a70651ebc8b1",
+   "hash": "f23f816028d5",
    "role": "Builds the animal from its species: health, name, size, its body, and its first goal.",
-   "how": "Makes a scaled root and a body pivot at hip height, then branches on the species' `model` (dragonfly, fox / mammoth, aeromanta) or dresses it with CreatureLook's kit. On a planet the kit's meshes are the species' shared ones: if a worker is still making them, `_kit` and `_kit_groups` are kept and `_process` hangs them when ready. Sets `reach` from the body size.",
+   "how": "Makes a scaled root and a body pivot at hip height, then branches on the species' `model` (dragonfly, fox / mammoth, aeromanta) or dresses it with CreatureLook's kit. On a planet the kit's meshes are the species' shared ones: if a worker is still making them, `_kit` and `_kit_groups` are kept and `_process` hangs them when ready. A serpent notes the look it was built with (meta \"dragon_v\" - the species' \"dragon\", 0 for a plain snake) so `_dragon_due` can tell when that look has changed since. Sets `reach` from the body size.",
    "why": "One entry point for every species keeps spawning code simple, and no animal's mesh is ever built in the frame it appears.",
    "change": "Call before adding to the tree. A mammoth also joins \"cam_solid\" so the camera stops short of it. With no planet (Morpheas, tools) the kit is meshed at once."
   },
@@ -157,16 +157,16 @@
    "change": "Set and cleared in `_process`."
   },
   "func _process": {
-   "hash": "7298da2d8e37",
-   "role": "Each frame: attaches finished meshes (its model's, or the kit's when CreatureLook says they're ready), plays death, then behaviour (wander, flee, hunt and bite), keeps out of towns, moves over the ground, flies or floats, faces its way and animates.",
-   "how": "States steer a wanted direction and speed; velocity eases towards it; the position is put on the ground (or a bridge), turned back at the sea, raised by its flying height, pushed out of buildings; then the right motion function runs.",
-   "why": "Everything about a creature in one pass, no physics, so hundreds stay cheap.",
+   "hash": "7e4ee3ff38a2",
+   "role": "Each frame: rebuilds a drakaina whose look changed while it lived, attaches finished meshes (its model's, or the kit's when CreatureLook says they're ready), plays death, then behaviour (wander, flee, hunt and bite), keeps out of towns, moves over the ground, flies or floats, faces its way and animates.",
+   "how": "`_dragon_due` first (a cheap check, serpents only) - then `_restyle`. States steer a wanted direction and speed; velocity eases towards it; the position is put on the ground (or a bridge), turned back at the sea, raised by its flying height, pushed out of buildings; then the right motion function runs.",
+   "why": "Everything about a creature in one pass, no physics, so hundreds stay cheap; the restyle check runs before the planet check so Morpheas's preview heals too.",
    "change": "Keep heavy work out of it. Order matters: behaviour, then ground, then facing, then animation."
   },
   "func _gait": {
-   "hash": "a415a8f56b9b",
-   "role": "The kit's walk: legs swinging and their knees bending, the body bobbing, the tail, wings (beating in the air, folded on the ground), tentacles and head moving with its speed.",
-   "how": "`_swing` eases towards how hard the legs should swing for this speed. While it walks on legs, the phase advances so one swing covers exactly the ground a leg of that length reaches (`reach_m`, clamped 2-26 rad/s): the planted foot stays put; standing or legless it ticks slowly. Walkers turn hips about x and bend the knee as the foot comes forward; splayed (insect) legs turn about y. `_fold` eases the wings between folded along the flanks and spread; the head nods, dips when idle and eases to its place ahead of the body.",
+   "hash": "53d9ff012d73",
+   "role": "The kit's walk: legs swinging and their knees bending, the body bobbing, the tail, wings (beating in the air, folded on the ground), tentacles and head moving with its speed - or, for a drakaina, its slither (`_slither`).",
+   "how": "A species with \"dragon\" hands over to `_slither` at once. Otherwise `_swing` eases towards how hard the legs should swing for this speed. While it walks on legs, the phase advances so one swing covers exactly the ground a leg of that length reaches (`reach_m`, clamped 2-26 rad/s): the planted foot stays put; standing or legless it ticks slowly. Walkers turn hips about x and bend the knee as the foot comes forward; splayed (insect) legs turn about y. `_fold` eases the wings between folded along the flanks and spread; the head nods, dips when idle and eases to its place ahead of the body.",
    "why": "Turning pivots is cheaper than skinning, and every kit animal walks with no animation data; matching pace to stride is what stops feet sliding.",
    "change": "Part lists come from CreatureLook.dress (a leg: [hip, phase, knee or null, side when splayed]); the rest height is `_body_base`; the bob and nod sizes are the small constants here."
   },
@@ -190,6 +190,27 @@
    "how": "From the species' body and legs.",
    "why": "`_gait` bobs around it.",
    "change": "Must match `setup`'s body position."
+  },
+  "func _slither": {
+   "role": "A drakaina's motion: the wave that carries it, its coils at rest, rearing in an S, hissing, striking with its jaw wide - all drawn by its shader (creature.gdshader's `snake` and `snake_pose`).",
+   "how": "Eases how much it's going (`go`) from its speed; the wave's swing and number blend from CreatureLook.DRAGON_COIL (tight, at rest) to DRAGON_GO (long, going). The phase grows by the wave number times the distance it covered (`v / size` units), so the wave stands still on the ground and the body follows its own path - no sliding; at rest it sways slowly instead. Upset (hunting, close, still - or Morpheas's preview, alarmed and still) it rears fully and parts its jaw; idle half; going a little; fleeing not at all. A bite (the bite cooldown jumping) starts a strike: the front thrown forward in 0.13 s and back by 0.7 s, rearing dropped meanwhile, the jaw snapped open and shut. The lean (CreatureLook.dragon_lean) keeps its coils along its way. The head's pivot is held at its rest place - the shader carries the head.",
+   "why": "One mesh a pivot and the bending in the vertex stage keeps it as cheap as any kit animal; state lives in metas (\"sl_*\") so the script reloads live without new members.",
+   "change": "Sizes of the coils and the wave: CreatureLook's DRAGON_* constants; how high it rears and how far it strikes: DRAGON_REAR / DRAGON_LUNGE (in the material). The jaw's opening angle is in the shader (snake_pose.z x 0.48 rad).",
+   "hash": "7daebd55a7a3"
+  },
+  "func _dragon_due": {
+   "role": "Whether this serpent was built with a look other than its species' now - a drakaina alive since before its look changed.",
+   "how": "For serpents of a table species only: compares the meta \"dragon_v\" (set at build) with the species' \"dragon\" value in CosmosFauna.SPECIES.",
+   "why": "The species dictionary is shared by a planet's whole herd, so the per-animal meta, not the kind, says what each one was built with.",
+   "change": "Bump the species' \"dragon\" number when a change to its look must reach drakainas already alive (a new mesh key alone isn't seen by them).",
+   "hash": "d6994d6c7fef"
+  },
+  "func _restyle": {
+   "role": "Builds a living drakaina again with its species' look as it is now: new parts, new skin, its motion's state let go.",
+   "how": "Merges the species' current extras into its kind, notes the new \"dragon_v\", frees the body's pivots and meshes, makes a new material and dresses the body again (on a worker in the game, as at first - `_process` attaches it), takes the new head and tail pivots, and drops the \"sl_*\" metas.",
+   "why": "The live-coding rule: a change to the look reaches the running game without a restart or a new world.",
+   "change": "Only what CreatureLook.dress returns needs taking over; health, position and behaviour are kept.",
+   "hash": "e2c38c3fbdcd"
   }
  }
 }

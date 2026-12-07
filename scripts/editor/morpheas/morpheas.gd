@@ -727,6 +727,8 @@ func _process(delta: float) -> void:
 		_heal()   # (hot reloaded over a Morpheas made before recipes: what it lacks made now)
 	if _built and not has_meta("cy_button"):
 		_add_cyclops_button()   # (Cyclops's eye: made here too, for a Morpheas made before it)
+	if _built and not has_meta("tut_button"):
+		_add_tutorial_button()   # (the tutorial's button: made if missing - a Morpheas made before it too)
 	if _built and not has_meta("refs_tab"):
 		_add_refs_tab()   # (Tools > References: made if missing - a Morpheas made before it too)
 	if _index_task >= 0 and WorkerThreadPool.is_task_completed(_index_task):
@@ -1715,6 +1717,37 @@ func _add_cyclops_button() -> void:
 		old.free()
 	CyEye.install(header, "A guided tour of the code open here: what each block is for, how it runs, why it matters and how to\nchange it - with pictures you can click. Try your own code beside it: the viewport shows it, the file stays untouched.",
 		func(on): toggle_cyclops(on))
+
+
+## The header's tutorial button (beside Cyclops's eye): the tutorial on changing a character on or off.
+func _add_tutorial_button() -> void:
+	set_meta("tut_button", true)
+	var header := find_child("Header", true, false) as HBoxContainer
+	if header == null or header.find_child("TutorialButton", false, false) != null:
+		return
+	var b := _icon("Tutorial: change a character", "characters", "", "A guided tour, step by step: a variant of the automaton made, recoloured, a part of your own\nbound to its skeleton, saved and seen as the game draws it. Each step's control is outlined;\nit moves on when you've done it.", toggle_tutorial)
+	b.name = "TutorialButton"
+	header.add_child(b)
+	var at := header.find_child("CyclopsGap", false, false)   # (just before Cyclops's eye; else before the FPS counter's gap)
+	if at == null:
+		at = _gap_after
+	if at and at.get_parent() == header:
+		header.move_child(b, at.get_index())
+
+
+## The tutorial (morpheas_tutorial.gd, loaded by path) shown, or hidden if it's showing; made the first time.
+func toggle_tutorial() -> Node:
+	var t := get_node_or_null("MorpheasTutorial")
+	if t == null:
+		var sc := load("res://scripts/editor/morpheas/morpheas_tutorial.gd") as GDScript
+		if sc == null or not sc.can_instantiate():
+			_say("the tutorial's script doesn't load")
+			return null
+		t = sc.new()
+		t.setup(self)
+	else:
+		t.visible = not t.visible
+	return t
 
 
 ## Tools > References (morpheas_refs.gd, loaded by path): the open asset's reference pictures (data/asset_refs.json),

@@ -94,8 +94,8 @@
    "change": "Any other worker task the screen starts must be waited for here as well."
   },
   "const TRACK": {
-   "hash": "0ebd3ffea7e8",
-   "role": "What counts as a tracked file: the tracking folder, Claude's private folder (external/claude: its memory and settings, never in a patch), the extensions, and the folders skipped at the root and under external/.",
+   "hash": "059f31cdce75",
+   "role": "What counts as a tracked file: the tracking folder, the private folders never in a patch (external/claude: Claude's memory and settings; external/reports: the reports written for the user), the extensions, and the folders skipped at the root and under external/.",
    "change": "Must match tools/patch.py's `tracked()` exactly - change both together, or a fresh baseline shows thousands of phantom changes."
   },
   "func unpublished": {
@@ -106,9 +106,9 @@
    "change": "Returns {} outside the project (no manifest), so builds are safe. Keep it free of UI calls - it runs off the main thread."
   },
   "func _tracked_files": {
-   "hash": "cabcffa9ae2a",
+   "hash": "f5c8f94cb7c1",
    "role": "Lists every tracked file under a folder, recursively, as project-relative paths.",
-   "how": "Includes hidden files, filters by `TRACKED` extensions and skips hidden folders, `__pycache__`, the tracking folder itself, Claude's folder (CLAUDE_DIR) and the skip lists.",
+   "how": "Includes hidden files, filters by `TRACKED` extensions and skips hidden folders, `__pycache__`, the tracking folder itself, the private folders (CLAUDE_DIR, REPORTS_DIR) and the skip lists.",
    "why": "It is the left side of the comparison in `unpublished`; any difference from patch.py's list shows up as false changes.",
    "change": "Keep its rules identical to tools/patch.py's `tracked()`."
   },

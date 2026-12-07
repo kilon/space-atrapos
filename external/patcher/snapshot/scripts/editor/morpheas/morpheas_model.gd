@@ -478,6 +478,11 @@ func shown_tools() -> void:
 	var add: Control = m.find_child("GenerateInto", true, false)
 	if add:
 		add.visible = not gen and not m.adapter.is_empty()
+	var mine := stage == "model" or not gen   # (the header's actions: the generator's code's, or the model's - save, save as, variants, undo)
+	for g in [["CodeActions", not mine], ["ModelActions", mine]]:
+		var acts := m.find_child(g[0], true, false) as Control
+		if acts and acts.visible != g[1]:
+			acts.visible = g[1]
 
 
 ## A model opened from the browser (double-click) or asked for (F6, the Mod Editor): modelling in focus.

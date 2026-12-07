@@ -31,6 +31,12 @@ const PLAN_TAIL := {"hoof": "whip", "canine": "brush", "small": "puff", "bird": 
 const PLAN_IRIS := {"hoof": Color(0.55, 0.38, 0.14), "canine": Color(0.85, 0.6, 0.14), "bird": Color(0.95, 0.68, 0.1), "serpent": Color(0.8, 0.7, 0.2), "small": Color(0.28, 0.17, 0.08), "heavy": Color(0.32, 0.2, 0.09), "shell": Color(0.4, 0.3, 0.12)}
 const PLAN_PUPIL := {"hoof": 1, "serpent": 2, "insect": 3, "flyer": 3, "grub": 3, "drift": 3}
 const DARK_EYE := Color(0.1, 0.08, 0.05)
+## A drakaina's motion: its coils at rest (how far its heading swings at the tail - radians; the wave's number along
+## it - radians a body length), going (likewise); how high it rears, how far it strikes (x its body's length).
+const DRAGON_COIL := Vector2(1.2, 13.0)
+const DRAGON_GO := Vector2(1.0, 10.0)
+const DRAGON_REAR := 0.26
+const DRAGON_LUNGE := 0.14
 
 const PROPS := [
 	["Skin", [
@@ -373,8 +379,29 @@ static func material(k: Dictionary) -> ShaderMaterial:
 	m.set_shader_parameter("spot_size", float(k.get("spot_size", 1.0)))
 	m.set_shader_parameter("scale_size", float(k.get("scale_size", 1.0)))
 	m.set_shader_parameter("horn_c", k.get("horn_c", Color(0.78, 0.68, 0.5)))
-	m.set_shader_parameter("slither", b.x * 0.16 if plan == "serpent" else 0.0)
+	m.set_shader_parameter("slither", b.x * 0.16 if plan == "serpent" and not k.get("dragon", 0) else 0.0)
+	if k.get("dragon", 0):
+		_dragon_material(m, k, base)
 	return m
+
+
+## A drakaina's skin and motion (creature.gdshader's `dragon`): its scales laid round its body (bigger on its back,
+## smaller down its flanks, plates under its belly), where its neck is - the head before it rigid, the body behind
+## winding (`snake`: the wave's phase, its heading's swing at the tail, how tight, its lean; CosmosCreature drives it -
+## here its coils at rest), how high it rears, how far it strikes, where its jaw's hinge is.
+static func _dragon_material(m: ShaderMaterial, k: Dictionary, base: float) -> void:
+	var b: Vector3 = k["body"]
+	var hs := float(k["head"])
+	var span := dragon_span(k)
+	var z0 := span.x
+	var t0 := hs * 0.7 / b.z
+	m.set_shader_parameter("dragon", 1.0)
+	m.set_shader_parameter("snake", Vector4(0.0, DRAGON_COIL.x, DRAGON_COIL.y / b.z, dragon_lean(DRAGON_COIL.x, DRAGON_COIL.y / b.z, 0.0, span.y)))
+	m.set_shader_parameter("snake_body", Vector4(z0, span.y, b.z * DRAGON_REAR, b.z * DRAGON_LUNGE))
+	m.set_shader_parameter("snake_c", Vector4(base + CreatureMesh.serpent_at(t0, b.x, b.y).y, base + CreatureMesh.serpent_at(0.3, b.x, b.y).y, maxf((0.14 - t0) * b.z, 0.05), -b.z * 0.5 + hs * 0.62))
+	var circ := TAU * sqrt((pow(0.42 * b.x, 2.0) + pow(0.42 * b.y, 2.0)) * 0.5)
+	m.set_shader_parameter("snake_scale", Vector4(circ * float(k.get("scale_size", 1.0)), TAU * hs * 0.24 * float(k.get("scale_size", 1.0)), 0.0, 0.0))
+	m.set_shader_parameter("jaw_hinge", Vector3(0.0, base + b.y * 0.25 - hs * 0.08, -b.z * 0.5 + hs * 0.36))
 
 
 ## A species' parts into its `body` (a node at its hips' height): {legs [[pivot, gait phase, knee pivot or null,
@@ -406,13 +433,16 @@ static func dress(body: Node3D, k: Dictionary, mat: Material, game := false) -> 
 	var grounded := int(k["legs"]) == 0 and float(k.get("alt", 0.0)) <= 0.0 and plan in ["serpent", "grub"]
 	var bm := _part(kit, "torso:%s:%d" % [str(k.get("torso", plan)), int(lk.call("body_detail", 16))], body, Vector3.ZERO, b, "body")
 	if plan == "serpent":   # (its coils made at their true size)
-		bm.key += ":%.3f:%.3f:%.3f" % [b.x, b.y, b.z]
+		bm.key += ":%.3f:%.3f:%.3f" % [b.x, b.y, b.z] + (":d" if k.get("dragon", 0) else "")   # (a drakaina's straight: its shader winds it)
 		bm.scale = Vector3.ONE
 	if float(lk.call("body_lift", 0.0)) != 0.0:
 		bm.position.y += b.y * float(lk.call("body_lift", 0.0))
 	if float(lk.call("body_tilt", 0.0)) != 0.0:
 		bm.rotation.x = deg_to_rad(float(lk.call("body_tilt", 0.0)))
-	if k["crest"]:
+	var dragon := bool(k.get("dragon", 0)) and plan == "serpent"
+	if dragon and k["crest"]:   # (a drakaina's: a ridge of spines down its back)
+		_dragon_ridge(body, k, kit, b)
+	elif k["crest"]:
 		if grounded:   # (a frill behind its head)
 			_part(kit, "crest:6", body, Vector3(0, b.y * 0.2, -b.z * 0.45), Vector3(0.1, b.y * 0.8, b.z * 0.1), "body#crest", PLUME)
 		else:
@@ -491,9 +521,12 @@ static func dress(body: Node3D, k: Dictionary, mat: Material, game := false) -> 
 	joints.append([hp, "head", head.position - hdir * hs * 0.5, hdir, Vector3.UP])
 	var round_head := plan in ["bird", "insect", "flyer"]
 	var hsh: Vector3 = k.get("head_shape", Vector3.ONE)   # (a species' own skull: a mantis's wide and flat, a toad's broad)
-	_part(kit, "skull:%s:%d" % ["round" if round_head else "beast", int(lk.call("head_detail", 14))], head, Vector3.ZERO,
-		Vector3(hs * hsh.x * float(lk.call("head_width", 1.0)), hs * 0.85 * hsh.y * float(lk.call("head_height", 1.0)), hs * 1.1 * hsh.z * float(lk.call("head_length", 1.0))), "head")
-	if float(k["snout"]) > 0.1:
+	if dragon:   # (a drakaina's head: a dragon's - its own skull, jaw, brows, horns, frills; no other muzzle, eyes or horns)
+		_dragon_head(head, k, kit, hs)
+	else:
+		_part(kit, "skull:%s:%d" % ["round" if round_head else "beast", int(lk.call("head_detail", 14))], head, Vector3.ZERO,
+			Vector3(hs * hsh.x * float(lk.call("head_width", 1.0)), hs * 0.85 * hsh.y * float(lk.call("head_height", 1.0)), hs * 1.1 * hsh.z * float(lk.call("head_length", 1.0))), "head")
+	if float(k["snout"]) > 0.1 and not dragon:
 		var mz := str(k.get("muzzle", {"hoof": "hoof", "heavy": "heavy", "bird": "bird", "serpent": "serpent", "shell": "serpent", "grub": "serpent"}.get(plan, "canine")))
 		var beak := mz == "bird"
 		var ms := Vector3(hs * (0.36 if beak else 0.7) * (1.0 if beak else hsh.x) * float(lk.call("snout_width", 1.0)), hs * (0.42 if beak else 0.66) * (1.0 if beak else hsh.y) * float(lk.call("snout_height", 1.0)), float(k["snout"]) * (1.0 if beak else 0.85) + hs * (0.08 if beak else 0.32))
@@ -507,7 +540,7 @@ static func dress(body: Node3D, k: Dictionary, mat: Material, game := false) -> 
 	var front := plan in ["canine", "bird", "insect", "flyer"] or bool(k.get("eyes_front", false))
 	var es := hs * 0.24 * float(lk.call("eye_size", 1.0)) * float(k.get("eye_size", 1.0)) * (1.45 if plan in ["insect", "flyer"] else 1.0)
 	var stalk := float(k.get("eye_stalks", 0.0)) * hs   # (eyes on stalks: a slug's, a crab's)
-	for side in [-1.0, 1.0]:
+	for side in ([] if dragon else [-1.0, 1.0]):
 		var at := Vector3(side * hs * 0.3, hs * 0.18, -hs * 0.42) if front else Vector3(side * hs * 0.4, hs * 0.14, -hs * 0.2)
 		at = Vector3(at.x * hsh.x * float(lk.call("eye_spacing", 1.0)), at.y * hsh.y + hs * (float(lk.call("eye_height", 0.0)) + float(k.get("eye_up", 0.0))), at.z * hsh.z)
 		var dir := (Vector3(side * 0.5, 0.15, -0.85) if front else Vector3(side * 0.88, 0.15, -0.45)).normalized()
@@ -602,7 +635,8 @@ static func dress(body: Node3D, k: Dictionary, mat: Material, game := false) -> 
 		var fr := _part(kit, "ribbon:5", body, Vector3(cos(a) * b.x * 0.1, -b.y * 0.2 - fl, sin(a) * b.z * 0.1), Vector3(0.2, fl, 0.16), "body#frill%d" % (i + 1))
 		fr.rotation.y = PI * 0.5 - a
 		fr.tone = 0.8
-	_horns(head, k, kit, hs, joints)
+	if not dragon:
+		_horns(head, k, kit, hs, joints)
 	_head_extras(head, k, kit, hs)
 	if float(k["tail"]) > 0.15:
 		tail = Node3D.new()
@@ -611,6 +645,8 @@ static func dress(body: Node3D, k: Dictionary, mat: Material, game := false) -> 
 			tail.position += Vector3(0, b.y * float(lk.call("tail_height", 0.0)), b.z * float(lk.call("tail_back", 0.0)))
 		body.add_child(tail)
 		var dirn := _tail(tail, k, kit, b, grounded)
+		if dragon and k["crest"]:
+			_dragon_ridge(tail, k, kit, b, true)
 		joints.append(["body", "tail", tail.position, dirn, Vector3.UP])
 		if float(k.get("stinger", 0.0)) > 0.0:   # (at its tail's end: a sting)
 			var stl := b.z * 0.22 * float(k["stinger"])
@@ -652,6 +688,8 @@ static func dress(body: Node3D, k: Dictionary, mat: Material, game := false) -> 
 
 ## The meshes `made` (_bake's: [[pivot index, part id, mesh, casts a shadow]...]) hung on their pivots `groups`.
 static func attach(groups: Array, made: Array, mat: Material) -> void:
+	var dv: Variant = (mat as ShaderMaterial).get_shader_parameter("dragon") if mat is ShaderMaterial else null
+	var wound := dv != null and float(dv) > 0.5   # (a drakaina: its shader winds it out past its straight mesh's bounds)
 	for m: Array in made:
 		var g: Variant = groups[int(m[0])] if int(m[0]) < groups.size() else null
 		if not is_instance_valid(g):
@@ -660,6 +698,8 @@ static func attach(groups: Array, made: Array, mat: Material) -> void:
 		mi.mesh = m[2]
 		mi.material_override = mat
 		mi.visibility_range_end = SEEN
+		if wound:
+			mi.extra_cull_margin = 2.0
 		if not bool(m[3]):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if str(m[1]) != "":
@@ -922,6 +962,123 @@ static func _horns(head: Node3D, k: Dictionary, kit: Kit, hs: float, joints: Arr
 			rg.rotation = rot
 		if v.call("horn_knob", 0.0) > 0.0:
 			_part(kit, "ball:14", head, tip, Vector3.ONE * hs * 0.2 * v.call("horn_knob", 0.0), id, HORN)
+
+
+## A drakaina's neck (its z - the head before it held rigid) and its length behind it to its tail's tip (units).
+static func dragon_span(k: Dictionary) -> Vector2:
+	var b: Vector3 = k["body"]
+	var z0 := -b.z * 0.5 + float(k["head"]) * 0.7
+	return Vector2(z0, b.z * 0.5 + float(k["tail"]) - z0)
+
+
+## The lean that lays a drakaina's coils along its way (creature.gdshader's snake.w): its heading's swing (`amp` at the
+## tail, `kw` radians a unit, at phase `ph`) summed down its `length`, turned back - its tail not off to one side.
+static func dragon_lean(amp: float, kw: float, ph: float, length: float) -> float:
+	var swing := 0.0
+	var lean := 0.0
+	for i in 24:
+		var u := (i + 0.5) / 24.0
+		swing += amp * smoothstep(0.0, 0.25, u) * (0.6 + 0.4 * u) * sin(ph - kw * u * length)
+		lean += smoothstep(0.0, 0.2, u)
+	return -swing / maxf(lean, 0.01)
+
+
+## A drakaina's head (its pieces in head sizes - x its width, height, length): a long snout flat on top and a broad
+## cranium (one skin), the lower jaw under it on its hinge (riding the jaw - the shader opens it) with a dark mouth
+## inside, teeth along both jaws (fangs at the front), nostrils on bosses at the snout's tip, ridged brows over slit
+## eyes, a pair of horns swept back and a smaller pair under them, frills of spines webbed at its cheeks, spurs
+## under its chin.
+static func _dragon_head(head: Node3D, k: Dictionary, kit: Kit, hs: float) -> void:
+	var lv := func(key: String, def: float) -> float: return float(_lk(k, key, def))
+	var sv := Vector3(hs * lv.call("head_width", 1.0), hs * lv.call("head_height", 1.0), hs * lv.call("head_length", 1.0))
+	var at := func(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z) * sv
+	var detail := int(lv.call("head_detail", 14))
+	_part(kit, "skull:dragon:%d" % maxi(detail, 12), head, Vector3.ZERO, sv, "head")
+	_part(kit, "djaw:%d|j" % maxi(detail - 2, 10), head, Vector3.ZERO, sv, "head#jaw")
+	_part(kit, "ball:10", head, at.call(0, -0.03, -0.55), Vector3(0.34, 0.05, 1.2) * sv, "head#mouth", SKIN)   # (the roof of its mouth)
+	_part(kit, "ball:10|j", head, at.call(0, -0.085, -0.45), Vector3(0.36, 0.05, 1.3) * sv, "head#mouth", SKIN)   # (its floor, its tongue)
+	# Teeth along both jaws, pale; fangs at the front.
+	for side in [-1.0, 1.0]:
+		for i in 7:
+			var t := i / 6.0
+			var z := lerpf(-1.2, -0.32, t)
+			var ln := (0.15 if i == 1 else 0.075 * (1.0 - 0.35 * t)) * sv.y
+			var up := _part(kit, "cone:5", head, at.call(side * lerpf(0.14, 0.24, t), lerpf(-0.04, -0.03, t), z) + Vector3(0, -ln * 0.5, 0), Vector3(0.035 * sv.x, ln, 0.04 * sv.z), "head#teeth", HORN)
+			up.rotation.x = PI
+			up.mask = 1.0
+			if i % 2 == 0:
+				var lo := _part(kit, "cone:5|j", head, at.call(side * lerpf(0.11, 0.21, t), lerpf(-0.085, -0.07, t), z + 0.06) + Vector3(0, ln * 0.4, 0), Vector3(0.03 * sv.x, ln * 0.8, 0.035 * sv.z), "head#teeth", HORN)
+				lo.mask = 1.0
+	var sides := ["L", "R"]
+	for si in 2:
+		var side := -1.0 if si == 0 else 1.0
+		var s: String = sides[si]
+		# Nostrils: a boss each side of the snout's tip, a dark opening in it.
+		var ns := _part(kit, "ball:8", head, at.call(side * 0.075, 0.08, -1.16), Vector3(0.09, 0.075, 0.16) * sv, "head#nostril" + s)
+		ns.rotation.y = side * 0.3
+		_part(kit, "ball:6", head, at.call(side * 0.09, 0.112, -1.19), Vector3(0.05, 0.03, 0.07) * sv, "head#nostril" + s, SKIN).rotation.y = side * 0.3
+		# A slit eye under a ridged brow.
+		var es: float = hs * 0.13 * lv.call("eye_size", 1.0)
+		var dir := Vector3(side * 0.86, 0.14, -0.48).normalized()
+		var e := _part(kit, "eye:12", head, at.call(side * 0.29, 0.165, -0.22) - dir * es * 0.2, Vector3.ONE * es, "head#eye" + s, EYE)
+		e.rotation = _aim(dir, Vector3.UP)
+		var brow := _part(kit, "ball:10", head, at.call(side * 0.215, 0.275, -0.24), Vector3(0.12, 0.085, 0.58) * sv, "head#brow" + s)
+		brow.rotation = Vector3(-0.14, side * 0.2, -side * 0.35)
+		var spur := _part(kit, "cone:6", head, at.call(side * 0.26, 0.33, 0.06) + Vector3(side * 0.25, 0.35, 0.9).normalized() * hs * 0.1, Vector3(0.06 * sv.x, hs * 0.2, 0.06 * sv.x), "head#brow" + s, HORN)
+		spur.rotation = _aim(Vector3(side * 0.25, 0.35, 0.9).normalized(), Vector3.UP)
+		# Horns: a long pair swept back off the cranium, a short pair under them.
+		var hl: float = hs * 1.2 * lv.call("horn_length", 1.0) * float(k.get("horn_len", 1.0))
+		var hr: float = hs * 0.085 * lv.call("horn_thickness", 1.0) * float(k.get("horn_fat", 1.0))
+		var h1 := _part(kit, "horn:cone:8:%.4f:%.4f:1.000" % [hl, hr], head, at.call(side * 0.19, 0.27, 0.2), Vector3.ONE, "horns#" + s, HORN)
+		h1.rotation = Vector3(1.0 - deg_to_rad(lv.call("horn_rake", 0.0)), 0.0, -side * 0.32 * lv.call("horn_spread", 1.0))
+		h1.mask = 0.0
+		var h2 := _part(kit, "horn:cone:6:%.4f:%.4f:1.000" % [hl * 0.5, hr * 0.7], head, at.call(side * 0.29, 0.13, 0.33), Vector3.ONE, "horns#" + s + "2", HORN)
+		h2.rotation = Vector3(1.3, 0.0, -side * 0.75)
+		h2.mask = 0.0
+		# A frill at each cheek: spines fanned back, a web between them.
+		var root: Vector3 = at.call(side * 0.31, -0.05, 0.3)
+		var mid := Vector3.ZERO
+		for j in 4:
+			var a := lerpf(-0.55, 0.65, j / 3.0)
+			var d := Vector3(side * 0.6, sin(a) * 0.85, 0.75).normalized()
+			mid += d
+			var ln := hs * 0.5 * (1.0 - 0.25 * absf(j - 1.5) / 1.5)
+			var sp := _part(kit, "cone:5", head, root + d * ln * 0.5, Vector3(0.045 * hs, ln, 0.035 * hs), "head#frill" + s, HORN)
+			sp.rotation = _aim(d, Vector3.UP)
+			sp.mask = 0.0
+		mid = mid.normalized()
+		var web := _part(kit, "blade:8", head, root + mid * hs * 0.2, Vector3(hs * 0.34, hs * 0.42, hs * 0.012), "head#frill" + s, MEMBRANE)
+		web.rotation = _aim(mid, Vector3(-side * 0.75, 0.0, 0.6).normalized())
+		# Spurs under its chin (riding the jaw).
+		var cd := Vector3(side * 0.3, -0.6, 0.75).normalized()
+		var ch := _part(kit, "cone:5|j", head, at.call(side * 0.12, -0.25, 0.05) + cd * hs * 0.08, Vector3(0.04 * hs, hs * 0.17, 0.04 * hs), "head#jaw", HORN)
+		ch.rotation = _aim(cd, Vector3.BACK)
+		ch.mask = 0.0
+
+
+## A drakaina's ridge of spines down its back (on its `body` - or along its tail, `on_tail`), leaning back, smaller
+## toward its tail's tip.
+static func _dragon_ridge(node: Node3D, k: Dictionary, kit: Kit, b: Vector3, on_tail := false) -> void:
+	var n := 9 if on_tail else 26
+	var tl := float(k["tail"])
+	var tr := b.x * 0.35 * float(_lk(k, "tail_thickness", 1.0))   # (the tail's thickness - CreatureLook._tail's)
+	for i in n:
+		var t := (i + 0.5) / n
+		var top: Vector3   # (where on its top: along it, how high)
+		var h: float
+		if on_tail:
+			var r := 0.5 * tr * (lerpf(1.0, 0.0, t) if t > 0.1 else 0.85)   # (the taper's round: ~half its thickness at its root)
+			top = Vector3(0.0, r * 0.9, lerpf(0.04, 0.8, t) * tl)
+			h = b.y * 0.42 * 0.45 * (1.0 - 0.85 * t)
+		else:
+			var tb := lerpf(0.1, 0.99, t)
+			var at := CreatureMesh.serpent_at(tb, b.x, b.y)
+			top = Vector3(0.0, at.y + at.z * 0.92, (tb - 0.5) * b.z)
+			h = b.y * 0.42 * (1.0 - 0.55 * tb) * (0.8 + 0.2 * sin(i * 2.1))
+		var lean := 0.8
+		var sp := _part(kit, "cone:5", node, top + Vector3(0, cos(lean), sin(lean)) * h * 0.5, Vector3(h * 0.28, h, h * 0.5), "tail#ridge" if on_tail else "body#ridge", HORN)
+		sp.rotation.x = lean
+		sp.mask = 0.0
 
 
 ## The head's own extras (none at their defaults): a nose, a heavy jaw, a beard (a species' own too), a brow, cheeks.

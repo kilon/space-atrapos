@@ -1,7 +1,7 @@
 class_name LoadoutPanel
 extends VBoxContainer
 ## The automaton's loadout (Gear.LOADOUT: weapon, two weapon mods, armour,
-## core, two passives) as an equipment screen (EquipDoll): the automaton drawn
+## core, two passives, helmet, arm guards, energy shield) as an equipment screen (EquipDoll): the automaton drawn
 ## large - its actual 3D model (ModelView: drag to turn it round) - each slot beside its area of the body (Gear.AREA_OF_SLOT: the rifle
 ## in the right arm, the core in the head...) - in the Automaton's
 ## inventory (gear from the hold) and the Field Computer's (gear you carry). Drag a piece of
@@ -39,6 +39,9 @@ const PLACES := {
 	"mod1": [Vector2(0.0, 0.78), Vector2(0.22, 0.62), true],
 	"mod2": [Vector2(1.0, 0.58), Vector2(0.74, 0.46), true],
 	"passive1": [Vector2(0.5, 1.0), Vector2(0.5, 0.84), false],
+	"helmet": [Vector2(0.3, 0.0), Vector2(0.5, 0.06), false],
+	"shield": [Vector2(1.0, 0.38), Vector2(0.76, 0.5), true],
+	"arms": [Vector2(0.3, 1.0), Vector2(0.27, 0.52), false],
 }
 
 
@@ -76,6 +79,7 @@ func refresh() -> void:
 	if ModelView.available("player"):    # (the actual 3D model, turned by dragging)
 		var mv := ModelView.new()
 		mv.model_id = "player"
+		mv.set_meta("equip", lo)   # (wearing what's equipped: EquipRig)
 		_doll.view = mv
 	for s in Gear.LOADOUT:
 		var id := str(lo.get(s, ""))
@@ -149,8 +153,10 @@ static func summary(loadout: Dictionary) -> String:
 	var dmg: float = w["damage"] * (1.0 + float(fx.get("damage_mult", 0.0)))
 	var rate: float = 1.0 / (w["interval"] * maxf(0.25, 1.0 + float(fx.get("fire_rate_mult", 0.0))))
 	var reach: float = w["range"] * (1.0 + float(fx.get("range_mult", 0.0)))
-	var parts := ["%.0f %s damage, %.1f shots/s, reach %.0f" % [dmg, Gear.TYPE_NAMES[w["type"]].to_lower(), rate, reach],
+	var parts := [("%.0f %s damage, %.1f blows/s, reach %.1f m" % [dmg, Gear.TYPE_NAMES[w["type"]].to_lower(), rate, w["reach"]]) if w["melee"] \
+			else "%.0f %s damage, %.1f shots/s, reach %.0f" % [dmg, Gear.TYPE_NAMES[w["type"]].to_lower(), rate, reach],
 		"health %.0f" % (100.0 + float(fx.get("max_hp", 0.0))),
+		"energy shield %.0f" % (60.0 + float(fx.get("shield_capacity", 0.0))),
 		"accuracy %d%%" % roundi(clampf(Accuracy.BASE_FOOT + float(fx.get("accuracy", 0.0)), 0.2, 0.99) * 100.0)]
 	if fx.get("regen_mult", 0.0) > 0.0:
 		parts.append("healing +%d%%" % roundi(fx["regen_mult"] * 100.0))
@@ -163,4 +169,6 @@ static func summary(loadout: Dictionary) -> String:
 			res.append("%s %d%%" % [t, roundi(r * 100.0)])
 	if not res.is_empty():
 		parts.append("resists: " + ", ".join(res))
+	for set_id in Gear.sets_worn(loadout):
+		parts.append("%s set worn" % Gear.SET_NAMES[set_id])
 	return "  ·  ".join(parts)

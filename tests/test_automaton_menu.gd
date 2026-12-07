@@ -1,6 +1,6 @@
 extends TestCase
-## The Automaton (Tab): its tabs - Inventory, Map, Archive (no repair bay, no tech
-## tree, no industry: refining and making are the ship's own devices, each its
+## The Automaton (Tab): its tabs - Inventory, Recipes, Spells, Map, Archive (no repair bay, no tech
+## tree - the recipes unlock spells, weapons and armour - no industry: refining and making are the ship's own devices, each its
 ## own window - DeviceMenu); the Inventory page - your inventory, your toolbar
 ## and the automaton's equipment (no cargo hold, no ship equipment); one
 ## inventory (an older save's on-foot pack merged in); no research in saves.
@@ -15,7 +15,7 @@ func test_tabs_without_tech_or_industry() -> void:
 	var tabs: Array = M.TABS
 	check(not tabs.has("TECH TREE") and not tabs.has("INDUSTRY"), "no tech tree, no industry tab (%s)" % ", ".join(tabs))
 	var shown: Array = M.SHOWN.map(func(i): return tabs[i])
-	check_eq(shown, ["INVENTORY", "MAP", "ARCHIVE"], "the tabs you see, 1-3")
+	check_eq(shown, ["INVENTORY", "RECIPES", "SPELLS", "MAP", "ARCHIVE"], "the tabs you see, 1-5 (the recipes unlock things in the tech tree's place)")
 	check(not tabs.has("REPAIR"), "no repair bay")
 	check(not FileAccess.file_exists("res://scripts/sim/tech.gd") and not FileAccess.file_exists("res://scripts/ui/pages/tech_page.gd"), "the tech tree's gone")
 

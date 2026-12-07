@@ -108,6 +108,8 @@ func setup(k: Dictionary, pl: CosmosPlanet, seed: int) -> void:
 	_tail = parts["tail"]
 	_wings = parts["wings"]
 	_tentacles = parts["tentacles"]
+	if CreatureLook.plan_of(k) == "serpent":
+		set_meta("dragon_v", int(k.get("dragon", 0)))   # (the look it was built with - _dragon_due)
 	reach = maxf(b.z, b.x) * 0.55 * s + 0.2
 	_new_goal()
 
@@ -351,6 +353,8 @@ func _process(delta: float) -> void:
 		_ray_attach()
 	if _fox_wait and _rigged().is_ready():
 		_fox_attach()
+	if _dragon_due():   # (a drakaina built before its look changed: built again, here and now - live)
+		_restyle()
 	if _kit and CreatureLook.ready(_kit):
 		CreatureLook.attach(_kit_groups, _kit.meshes, _mat)
 		_kit = null
@@ -521,6 +525,9 @@ func _process(delta: float) -> void:
 ## The kit's gait at speed `v` (m/s): the legs swinging on their pivots, the body bobbing, the
 ## tail, the wings, the tentacles, the head - its parts' nodes turned, no skeleton.
 func _gait(delta: float, v: float) -> void:
+	if kind.get("dragon", 0):
+		_slither(delta, v)
+		return
 	var size := maxf(float(kind["size"]) * float(kind["scale"]), 0.05)
 	var b: Vector3 = kind["body"]
 	_swing = lerpf(_swing, clampf(v / maxf(float(kind["walk"]), 0.5), 0.0, 1.6) * 0.45, minf(1.0, delta * 8.0))
@@ -548,6 +555,83 @@ func _gait(delta: float, v: float) -> void:
 		(t[0] as Node3D).rotation = Vector3(sin(_phase * 0.8 + float(t[1])) * 0.3, 0, cos(_phase * 0.7 + float(t[1])) * 0.3)
 	_head.rotation.x = sin(_phase * 0.5) * 0.08 + (0.25 if state == "idle" else 0.0)
 	_head.position.z = lerpf(_head.position.z, float(kind["body"].z) * (float(kind.get("head_z", 0.0)) - 0.5) - float(kind["neck"]) * 0.3, delta * 4.0)
+
+
+## A drakaina's motion, drawn by its shader (creature.gdshader's `snake`; its state in metas - it lives through a
+## reload): the wave carrying it, its phase moving as far as it goes (the wave stands in the world, the body follows
+## its path - no sliding), long and wide going, coiled tight at rest and swaying slowly; its front reared in an S
+## when it rests or squares up to you (hunting, close), its head level, its jaw parted, hissing; a strike when it
+## bites - its front thrown forward, its jaw wide (Morpheas's preview, upset and still: one every few seconds).
+func _slither(delta: float, v: float) -> void:
+	var size := maxf(float(kind["size"]) * float(kind["scale"]), 0.05)
+	var bz: float = (kind["body"] as Vector3).z
+	var t: float = float(get_meta("sl_t", 0.0)) + delta
+	set_meta("sl_t", t)
+	var go := lerpf(float(get_meta("sl_go", 0.0)), clampf(v / maxf(float(kind["walk"]), 0.3), 0.0, 1.0), 1.0 - exp(-delta * 3.0))
+	set_meta("sl_go", go)
+	var amp := lerpf(CreatureLook.DRAGON_COIL.x, CreatureLook.DRAGON_GO.x, go)
+	var kw := lerpf(CreatureLook.DRAGON_COIL.y, CreatureLook.DRAGON_GO.y, go) / bz
+	var ph: float = float(get_meta("sl_phase", _rng.randf() * TAU)) + kw * v / size * delta
+	ph = fmod(ph, TAU * 1000.0)
+	set_meta("sl_phase", ph)
+	# Upset: squaring up (hunting you, close, still), rearing; a strike when it bites.
+	var threat := (state == "hunt" or (planet == null and state == "flee")) and v < 0.6
+	var cd := float(get_meta("sl_cd", 0.0))
+	var st := float(get_meta("sl_strike", -1.0))
+	if _bite_cd > cd + 0.5 or (planet == null and threat and st < 0.0 and fmod(t, 2.8) < delta):
+		st = 0.0
+	set_meta("sl_cd", _bite_cd)
+	var sk := 0.0
+	var jaw := (0.22 + 0.08 * sin(t * 5.0)) if threat else 0.0
+	if st >= 0.0:
+		st += delta
+		sk = smoothstep(0.0, 0.13, st) if st < 0.13 else 1.0 - smoothstep(0.13, 0.7, st)
+		jaw = maxf(jaw, smoothstep(0.0, 0.09, st) * (1.0 - smoothstep(0.32, 0.5, st)))
+		if st > 0.75:
+			st = -1.0
+	set_meta("sl_strike", st)
+	var rear_to := 1.0 if threat else (0.55 if state == "idle" else (0.0 if state == "flee" else 0.12))
+	var rear := lerpf(float(get_meta("sl_rear", 0.0)), rear_to, 1.0 - exp(-delta * 2.2))
+	set_meta("sl_rear", rear)
+	var jw := lerpf(float(get_meta("sl_jaw", 0.0)), jaw, 1.0 - exp(-delta * 14.0))
+	set_meta("sl_jaw", jw)
+	var sway := sin(t * 0.45) * 0.6 * (1.0 - go)   # (at rest: its coils shifting, slowly)
+	_mat.set_shader_parameter("snake", Vector4(ph + sway, amp, kw, CreatureLook.dragon_lean(amp, kw, ph + sway, CreatureLook.dragon_span(kind).y)))
+	_mat.set_shader_parameter("snake_pose", Vector4(rear * (1.0 - 0.65 * sk), sk, jw, 0.0))
+	if not has_meta("sl_head"):
+		set_meta("sl_head", _head.position)
+	_head.position = get_meta("sl_head")   # (its head rides its body in the shader: its pivot kept still)
+
+
+## Whether this serpent was built with another look than its species' now (CosmosFauna's "dragon": its look's
+## version) - a drakaina alive since before a change to it.
+func _dragon_due() -> bool:
+	if str(kind.get("plan", "")) != "serpent" or not CosmosFauna.SPECIES.has(str(kind.get("id", ""))):
+		return false
+	return int(get_meta("dragon_v", 0)) != int((CosmosFauna.SPECIES[kind["id"]][11] as Dictionary).get("dragon", 0))
+
+
+## Built again with its species' look as it is now: its parts and skin made anew (on a worker, as at first), its
+## motion's state let go.
+func _restyle() -> void:
+	var want: Dictionary = CosmosFauna.SPECIES[kind["id"]][11]
+	kind.merge(want, true)
+	set_meta("dragon_v", int(want.get("dragon", 0)))
+	for c in _body.get_children():
+		_body.remove_child(c)
+		c.queue_free()
+	_mat = CreatureLook.material(kind)
+	var parts := CreatureLook.dress(_body, kind, _mat, planet != null)
+	_kit = parts.get("kit")
+	_kit_groups = parts.get("groups", [])
+	_legs = parts["legs"]
+	_head = parts["head"]
+	_tail = parts["tail"]
+	_wings = parts["wings"]
+	_tentacles = parts["tentacles"]
+	for m in ["sl_head", "sl_phase", "sl_go", "sl_rear", "sl_jaw", "sl_strike", "sl_cd", "sl_t"]:
+		remove_meta(m)
+	_flash_on = true   # (its new skin's flash set right)
 
 
 ## Its motion with no planet under it (Morpheas's preview): moving at `v` m/s along its facing,

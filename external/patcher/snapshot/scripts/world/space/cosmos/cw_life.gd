@@ -214,16 +214,56 @@ func aim() -> Array:
 	return [best, o + dir * bt, bt]
 
 
-## The walker's rifle: a bolt from the muzzle at what the sights are on.
+## The walker's gun: a bolt from the muzzle at what the sights are on - its weapon's (the loadout's: Gear), its
+## damage and reach scaled from the rifle's (BOLT_DAMAGE, LIFE), its mods' too; a gun of its own (a pistol, the
+## marksman rifle) in its own colour.
 func walker_fire(w: CosmosWalker) -> void:
 	var a := aim()
 	var muzzle := w.muzzle()   # (the rifle's own muzzle, raised and aimed at where this goes)
-	CosmosBolt.fire(self, muzzle, (a[1] as Vector3) - muzzle, "player", CosmosWalker.BOLT_DAMAGE)
+	var st := w.weapon()
+	var fx: Dictionary = w.get_meta("equip_fx", {})
+	var dmg := CosmosWalker.BOLT_DAMAGE * float(st["damage"]) / CosmosWalker.RIFLE_DAMAGE * (1.0 + float(fx.get("damage_mult", 0.0)))
+	var b := CosmosBolt.fire(self, muzzle, (a[1] as Vector3) - muzzle, "player", dmg)
+	b.life = CosmosBolt.LIFE * float(st["range"]) / 700.0 * (1.0 + float(fx.get("range_mult", 0.0)))
+	if w._rifle_hidden():
+		b.tint = st["color"]
+
+
+## The walker's blow (a labrys's sweep, a spear's thrust - CosmosWalker._strike_step, its clip's moment): everything
+## alive within the weapon's reach in front of it, inside its arc, takes the blow (Gear's damage x BLOW_K, its
+## mods'). The count struck.
+func walker_strike(w: CosmosWalker) -> int:
+	var st := w.weapon()
+	var fx: Dictionary = w.get_meta("equip_fx", {})
+	var dmg := float(st["damage"]) * CosmosWalker.BLOW_K * (1.0 + float(fx.get("damage_mult", 0.0)))
+	var reach := float(st["reach"])
+	var half := deg_to_rad(float(st["arc"]) * 0.5)
+	var u := w.up()
+	var f: Vector3 = w._aim_flat if w._aim_flat.length() > 0.5 else w.facing
+	var n := 0
+	for list in [creatures, npcs]:
+		for x in list:
+			if not is_instance_valid(x) or x.get("dead") or x == w:
+				continue
+			var to: Vector3 = x.global_position - w.global_position
+			var flat := to - u * to.dot(u)
+			var r: float = x.get("reach") if x.get("reach") != null else 0.6
+			if flat.length() > reach + r or absf(to.dot(u)) > 2.5:
+				continue
+			if flat.length() > 0.3 and f.angle_to(flat) > half + atan2(r, maxf(flat.length(), 0.1)):
+				continue
+			x.set_meta("player_hit", true)
+			x.hurt(dmg, w.global_position)
+			n += 1
+	if n > 0 and not CosmosWalker._headless():
+		Sfx.play("skill/punch", -4.0, 0.1)
+	return n
 
 
 func creature_died(c: CosmosCreature) -> void:
 	CosmosLoot.of(self).drop_for(c)   # (what it leaves: a pouch by the body)
 	kills += 1
+	_kill_xp(c)
 	if hud:
 		hud.flash("%s down" % c.kind["name"], 2.0)
 
@@ -231,8 +271,19 @@ func creature_died(c: CosmosCreature) -> void:
 func npc_died(n: CosmosNpc) -> void:
 	CosmosLoot.of(self).drop_for(n)
 	kills += 1
+	_kill_xp(n)
 	if hud:
 		hud.flash("%s down" % (n.label if n.label != "" else "Pirate"), 2.0)
+
+
+## Your kill (your bolts', your spells' - meta "player_hit"): the automaton's experience (Skills.xp_for_kill: its
+## health) - a level gained, a skill point for the Spell Book (recipes.gd).
+func _kill_xp(x: Node) -> void:
+	if not x.has_meta("player_hit") or CosmosGame.data == null:
+		return
+	var lv: int = load("res://scripts/sim/recipes.gd").gain_xp(CosmosGame.data, Skills.xp_for_kill(float(x.get("max_hp"))))
+	if lv > 0 and hud:
+		hud.flash("Level %d - a skill point for the Spell Book" % int(CosmosGame.data.skills.get("level", 1)), 3.0)
 
 
 ## Where you've stood safe lately (the walker's meta "safe_trail": [[ms, world's name, its local spot]...], newest
@@ -636,6 +687,9 @@ func terminal_here() -> Array:
 	for x in citizens:   # (the city's ore buyer, courier's office, local pilot - and the landing pads' pilots ashore)
 		if is_instance_valid(x) and (x.role in CosmosSandbox.ROLES or x.role == "captain") and x.global_position.distance_to(walker.global_position) < 3.5:
 			return sandbox.prompt_for(x)
+	for x in citizens:   # (a town's civic people - town_civic.gd: its mayor, its guards, its prisoners, its traders)
+		if is_instance_valid(x) and x.has_meta("civic") and not x.dead and x.global_position.distance_to(walker.global_position) < 3.0:
+			return TownPlaces.CIVIC.prompt(x)
 	for x in citizens:   # (a town's resident: their own life)
 		if is_instance_valid(x) and x.pid != "" and not x.dead and x.global_position.distance_to(walker.global_position) < 3.0:
 			return ["Talk to %s" % People.person(x.pid).get("n", "them"), "talk:person:" + x.pid]
@@ -687,6 +741,10 @@ func use_terminal(t: Array) -> void:
 		passenger_view(false)
 	elif id.begins_with("sea:") and CosmosSea.of(self):
 		CosmosSea.of(self).use(id)
+	elif id.begins_with("civic:"):
+		var x := instance_from_id(int(id.trim_prefix("civic:")))
+		if is_instance_valid(x):
+			TownPlaces.CIVIC.talk(self, x)
 	elif id.begins_with("talk:person:"):
 		talk_person(id.trim_prefix("talk:person:"))
 	elif id.begins_with("talk:port:"):

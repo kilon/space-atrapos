@@ -217,7 +217,7 @@ func _gauge_on_walker(on: bool) -> void:
 		g.silhouette = outline
 		g.hull_name = "HEALTH"
 		g.shield_name = "SHIELD"
-		g.read = func(): return [walker.hp, CosmosWalker.MAX_HP, walker.shield, walker.max_shield] if is_instance_valid(walker) else [100.0, 100.0, 60.0, 60.0]   # (its shield the ring round it, as the ship's)
+		g.read = func(): return [walker.hp, walker.max_hp(), walker.shield, walker.max_shield] if is_instance_valid(walker) else [100.0, 100.0, 60.0, 60.0]   # (its shield the ring round it, as the ship's)
 		g.fuel = func(): return [CosmosGame.data.stamina, Stamina.MAX, 0.0]
 		g.fuel_name = "Stamina"
 	else:

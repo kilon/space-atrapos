@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const TABS": {
-   "hash": "3f23469fdfe2",
-   "role": "The tabs: their names, the fixed index of each, the page script behind each (`PAGES`) and which ones are shown and numbered 1-3 (`SHOWN`).",
-   "change": "Append, never reorder: indices are used by Cosmos and LiveLink. `GALAXY_TAB` has no page (null) - it redirects to the Maps page's galaxy map."
+   "role": "The tabs: their names, the fixed index of each (RECIPES 5 and SPELLS 6 appended), the page script behind each (PAGES) and which are shown, in their order on the bar, and numbered 1-5 (SHOWN: Inventory, Recipes, Spells, Map, Archive).",
+   "change": "Append, never reorder: indices are used by Cosmos and LiveLink. The bar's order is SHOWN's - _build moves the buttons, a button's tab is its meta.",
+   "hash": "5df2b7eac599"
   },
   "var data": {
    "hash": "b6533332c977",
@@ -23,18 +23,18 @@
    "change": "Keep the window empty here: building waits for `_build`, when `data` exists."
   },
   "func cycle_tab": {
-   "hash": "db81241f3e54",
-   "role": "Moves to the next or previous visible tab (Q / E, LB / RB).",
-   "how": "Steps the index with `wrapi`, skipping tabs whose button is hidden, then shows it.",
-   "why": "Hidden tabs keep their slots, so the step must jump over them.",
-   "change": "Called by Keybinds for any registered menu with this method; keep the name and signature."
+   "role": "Moves to the next or previous shown tab (Q / E, LB / RB).",
+   "how": "Steps through SHOWN (the bar's order), the old Galaxy tab counted as the Map.",
+   "why": "SHOWN is already the visible tabs in order.",
+   "change": "Called by Keybinds for any registered menu with this method; keep the name and signature.",
+   "hash": "db850647066c"
   },
   "func _build": {
-   "hash": "7e8682d99020",
    "role": "Makes the window's frame: header with help and close buttons, the tab bar with icons and tooltips, and the scrolling area the pages go into.",
-   "how": "Builds a modal through `UI.modal`, dresses each tab with `tab_info`, hides the Quest and Galaxy tabs, and fills `_pages` with nulls so each page is built on demand.",
-   "why": "Deferred until first use because pages need `data`; nulls keep page slots aligned with tab indices.",
-   "change": "`tab_info` needs one row per entry of `TABS`, in order. Header text sizes must stay 14 px or more."
+   "how": "Builds a modal through UI.modal, dresses each tab with tab_info and marks its index (meta \"tab\"), hides the Quest and Galaxy tabs, moves the buttons into SHOWN's order, and fills _pages with nulls; connects to data and text-size changes once.",
+   "why": "Deferred until first use because pages need data; nulls keep page slots aligned with tab indices.",
+   "change": "tab_info needs one row per entry of TABS, in order. Header text sizes must stay 14 px or more.",
+   "hash": "1997fca229d9"
   },
   "const ICONS_US": {
    "hash": "4d9d6654a62c",
@@ -61,11 +61,11 @@
    "change": "Every path that ends a warm-up must call it; it is a no-op when not warming."
   },
   "func open": {
-   "hash": "9a75c4075149",
    "role": "Opens the Automaton on a tab (the Inventory by default).",
-   "how": "Cancels any warm-up, builds if needed, shows the tab and plays the hexagon reveal unless it was already open.",
+   "how": "Cancels any warm-up, builds (or rebuilds if stale), shows the tab and plays the hexagon reveal unless it was already open.",
    "why": "Out-of-range tab numbers fall back to the Inventory, so old callers can't break it.",
-   "change": "Cosmos calls `open(tab)` after making it; keep the default at `INVENTORY_TAB`."
+   "change": "Cosmos calls open(tab); keep the default at INVENTORY_TAB.",
+   "hash": "1073cfa8cfab"
   },
   "func close": {
    "hash": "645fd9981b46",
@@ -75,11 +75,11 @@
    "change": "Cosmos listens to `visibility_changed` to give control back; anything that hides it must actually hide the node."
   },
   "func show_tab": {
-   "hash": "297c19b64e2e",
    "role": "Switches to tab `index`, optionally on a sub-map (`sub`) for the Maps page.",
-   "how": "Redirects the old Galaxy tab to the Maps page's galaxy map, builds the page if needed, shows only it, and on the Maps tab picks the planet globe when you're on a planet, else the solar map.",
+   "how": "Redirects the old Galaxy tab to the Maps page's galaxy map, rebuilds a stale window, lights its button, builds the page if needed, shows only it, and on the Maps tab picks the planet globe when you're on a planet, else the solar map.",
    "why": "LiveLink and Cosmos call it by number; the redirect keeps old numbers working.",
-   "change": "Map sub indices come from the Maps page (`PLANET`, `SOLAR`, `GALAXY`); keep the literal 2 in step with its `GALAXY`."
+   "change": "Map sub indices come from the Maps page (PLANET, SOLAR, GALAXY).",
+   "hash": "b9bb091983b5"
   },
   "var world": {
    "hash": "9a7e3a0ee416",
@@ -125,6 +125,34 @@
    "how": "Uses `_input` so GUI focus doesn't swallow Tab; ignores input while warming or under the Esc menu, and marks handled keys.",
    "why": "M on the planet / solar map closes, M on the galaxy switches back - the same key opens and closes.",
    "change": "Keys come from Keybinds action names; add a new action there first. Number keys index `SHOWN`, not `TABS`."
+  },
+  "func _stale": {
+   "role": "Whether the window was built by an older version (fewer tabs than TABS).",
+   "how": "Compares the pages and the bar's buttons with TABS.",
+   "why": "Live coding: a running game's window rebuilds itself when tabs are added.",
+   "change": "-",
+   "hash": "aa49626ddfb9"
+  },
+  "func _rebuild": {
+   "role": "Builds the window again: the old frame freed (not the hexagon curtain), pages made anew as shown.",
+   "how": "-",
+   "why": "Self-healing after a live reload.",
+   "change": "-",
+   "hash": "bc2c750b39fc"
+  },
+  "func _select": {
+   "role": "Lights the bar's button of a tab.",
+   "how": "By each button's meta \"tab\" - the bar is reordered, so child indices aren't tab indices.",
+   "why": "-",
+   "change": "-",
+   "hash": "398eec552e74"
+  },
+  "func show_recipe": {
+   "role": "Opens the RECIPES tab on a recipe.",
+   "how": "show_tab, then the page's focus_recipe.",
+   "why": "The Spell Book's Recipe button.",
+   "change": "-",
+   "hash": "f24a80293858"
   }
  }
 }

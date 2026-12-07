@@ -552,6 +552,7 @@ func poll() -> bool:
 	wet = _out.get("wet", [])
 	ways = _out.get("ways", [])
 	_pools = _out.get("pools", [])
+	set_meta("civic_v", int(_out.get("civic_v", 0)))   # (built with its civic buildings - town_civic.gd: Cosmos rebuilds a town built before them)
 	_out = {}
 	if not _blocks.is_empty():
 		_add_block()
@@ -738,7 +739,8 @@ static func _make(kind: String, seed: int, empire: String, stop: Array = [false]
 	b.solids = plan + b.solids.slice(n0)   # (and the lamps' posts, each its own)
 	return {"meshes": b.meshes_by(CHUNK), "solids": b.solids, "grid": b.grid(), "spots": b.spots, "port": port, "doors": b.doors,
 		"lamps": lmp["lamps"], "pools": lmp["pools"], "streets": TownStreets.pieces(kind, empire), "plan": plan,
-		"haunts": b.plan.get("haunts", []), "wet": b.plan.get("water", []), "ways": b.canal_ways(), "places": b.plan}
+		"haunts": b.plan.get("haunts", []), "wet": b.plan.get("water", []), "ways": b.canal_ways(), "places": b.plan,
+		"civic_v": TownPlaces.CIVIC.VERSION}
 
 
 
@@ -1863,6 +1865,8 @@ class Builder:
 			TownPark.build(self, pk, kind, emp, cold)
 		for c: Dictionary in plan["canals"]:
 			place_lamps.append_array(TownCanal.build(self, c, kind, emp, cold))
+		for cv: Dictionary in plan.get("civic", []):   # (its mayor's hall, guardhouse and market hall - town_civic.gd)
+			TownPlaces.CIVIC.build(self, cv, kind, emp)
 		# (no one sent to stand in a canal: its streets' spots onto the quays)
 		for i in spots.size():
 			var p: Vector3 = spots[i]

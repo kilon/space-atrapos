@@ -94,6 +94,62 @@ static func dress(model: Node3D, id: String, empire: String, weapon := "") -> vo
 	CosmosModels.apply(model, id, recolor, hide)
 
 
+## Arms and armour (Gear.npc_kit by its model - a Spartan's spear and crested helmet, a palace guard's labrys, a
+## pirate's pistol...): meta "kit" {weapon, armour, quality}; `weapon` then the way it fights ("axe" up close, a
+## "rifle" from afar); its armour's soak, extra health and energy shield in metas (EquipNode.absorb). A Minoan
+## android keeps its own rifle, bow or labrys now and then (only the armour).
+const EQUIP_RIG := preload("res://scripts/world/models/equip_rig.gd")
+const EQUIP_NODE := preload("res://scripts/world/models/equip_node.gd")
+
+
+func arm() -> void:
+	var rng := RandomNumberGenerator.new()   # (a draw of its own: its other choices - its aim, its rounds - as they were)
+	rng.seed = hash([_rng.seed, "kit"])
+	var kit := Gear.npc_kit(model_id, rng)
+	if str(kit["weapon"]) == "" and (kit["armour"] as Array).is_empty():
+		return
+	if model_id == "minoan" and weapon != "" and rng.randf() < 0.4:
+		kit["weapon"] = ""
+	set_meta("kit", kit)
+	if str(kit["weapon"]) != "":
+		weapon = "axe" if Gear.is_melee(str(kit["weapon"])) else "rifle"
+	var a := Gear.npc_armour(kit["armour"])
+	max_hp += float(a["max_hp"])
+	hp = max_hp
+	set_meta("armour_soak", float(a["soak"]))
+	if float(a["shield"]) > 0.0:
+		set_meta("es_max", float(a["shield"]))
+		set_meta("es", float(a["shield"]))
+		set_meta("es_regen", float(a["shield_regen"]))
+
+
+## Its kit's weapon's stats (Gear.weapon_stats; {} with none - its own).
+func kit_weapon() -> Dictionary:
+	var w := str((get_meta("kit", {}) as Dictionary).get("weapon", ""))
+	return Gear.weapon_stats(w) if w != "" else {}
+
+
+## What it's armed with, in words.
+func weapon_name() -> String:
+	var w := str((get_meta("kit", {}) as Dictionary).get("weapon", ""))
+	return str(Gear.FOOT[Gear.kind_of(w)]["name"]).to_lower() if w != "" else WEAPON_NAME.get(weapon, "unarmed")
+
+
+## Its kit put on its model (EquipRig: on its bones, in its body's own material - its people's colours).
+func _equip(model: Node3D, id: String) -> void:
+	if has_meta("kit") and (weapon == "" or has_meta("attire")):   # (made one of the town's unarmed since - a mayor, a prisoner: no kit)
+		for k in ["kit", "armour_soak", "es", "es_max", "es_regen"]:
+			remove_meta(k)
+	var kit: Dictionary = get_meta("kit", {})
+	if kit.is_empty():
+		return
+	var items: Array = (kit["armour"] as Array).duplicate()
+	if str(kit["weapon"]) != "":
+		items.append(str(kit["weapon"]))
+	var body: MeshInstance3D = model.find_child("Body", true, false)
+	EQUIP_RIG.dress(model, id, items, body.get_surface_override_material(0) if body else null, self)
+
+
 var dungeon: CosmosDungeon = null   # (the dead's: a skeleton's, a demon's)
 var in_cave := false                # (the dead of a cave in the ground - PlanetShape.caves: walking its carved floor)
 var scale_k := 1.0
@@ -174,10 +230,12 @@ func citizen_of(t: CosmosTown, seed: int, kind := "") -> void:
 	model_id = people_id(empire, _rng)
 	var ws := weapons_of(model_id)
 	weapon = ws[_rng.randi() % ws.size()] if not ws.is_empty() else ""
+	if weapon != "":
+		arm()
 	if model_id == "guard":
 		label = "Minoan palace guard"
 		return
-	label = "%s android (%s)" % [Galaxy.EMPIRES.get(empire, {}).get("short", "Independent"), WEAPON_NAME.get(weapon, "unarmed")]
+	label = "%s android (%s)" % [Galaxy.EMPIRES.get(empire, {}).get("short", "Independent"), weapon_name()]
 
 
 func setup(pl: CosmosPlanet, camp_local: Vector3, seed: int) -> void:
@@ -186,6 +244,8 @@ func setup(pl: CosmosPlanet, camp_local: Vector3, seed: int) -> void:
 	_rng.seed = seed
 	_fire = _rng.randf_range(0.5, 1.5)
 	name = "Pirate"
+	weapon = "rifle"
+	arm()
 
 
 func _ready() -> void:
@@ -199,11 +259,16 @@ func _ready() -> void:
 		add_child(model)
 		if dungeon or in_cave:
 			CosmosModels.apply(model, id, [], ["MIN_Rifle", "MIN_Bow"] if role == "guardian" else [])   # (a guardian: its labrys only)
+		elif town and has_meta("attire"):   # (a town's civic people - town_civic.gd: the mayor's finery, a prisoner's drab, a trader's own - unarmed)
+			CosmosModels.apply(model, id, get_meta("attire"), WEAPONS)
+			_tl = town.to_local(global_position) if is_inside_tree() else Vector3.ZERO
 		elif town:
-			dress(model, id, str(town.site["empire"]), weapon if weapon != "" else "rifle")
+			var own_gun: bool = str((get_meta("kit", {}) as Dictionary).get("weapon", "")) == ""
+			dress(model, id, str(town.site["empire"]), ("" if not own_gun else (weapon if weapon != "" else "rifle")))   # (a kit's weapon in place of its own)
 			_tl = town.to_local(global_position) if is_inside_tree() else Vector3.ZERO
 		else:
-			CosmosModels.apply(model, id)   # (two draws: its parts merged, colours in the vertices)
+			CosmosModels.apply(model, id, [], ["bone:gun"] if has_meta("kit") and id == "pirate" else [])   # (two draws: its parts merged, colours in the vertices; a kit's gun in place of its own)
+		_equip(model, id)
 		_anim = model.find_child("AnimationPlayer", true, false)
 		Stage3D.loop_clips(_anim, id, ["walk", "guard", "idle", "gun_idle", "gun_walk", "run", "sit"])   # (a whole cycle long: no jump at the seam)
 	else:
@@ -235,6 +300,8 @@ func up() -> Vector3:
 func hurt(dmg: float, _from: Vector3) -> void:
 	if dead or yielded:
 		return
+	if has_meta("armour_soak"):
+		dmg = EQUIP_NODE.absorb(self, dmg)   # (its energy shield first, then its armour's share)
 	hp -= dmg
 	if role == "minotaur" and hp <= max_hp * MINOTAUR_YIELD:   # (beaten to his knees: he yields)
 		hp = max_hp * MINOTAUR_YIELD
@@ -353,7 +420,9 @@ func _process(delta: float) -> void:
 			var aim: Vector3 = player.global_position + player.up() * 1.1 - muzzle
 			var spread := 0.008 + pd * 0.0004
 			aim = aim.normalized() + Vector3(_rng.randfn(0, spread), _rng.randfn(0, spread), _rng.randfn(0, spread))
-			CosmosBolt.fire(cosmos, muzzle, aim, "enemy", DAMAGE)
+			var kw := kit_weapon()   # (its kit's gun: its blow and pace)
+			_fire *= clampf(float(kw.get("interval", 0.22)) / 0.22, 0.6, 3.0)
+			CosmosBolt.fire(cosmos, muzzle, aim, "enemy", DAMAGE * float(kw.get("damage", 14.0)) / 14.0)
 			_play("fire", true)
 		elif not busy:
 			_play("gun_walk" if move.length() > 0.3 else "gun_idle")
@@ -423,23 +492,26 @@ func _citizen(delta: float) -> void:
 		to.y = 0.0
 		facing = to.normalized() if to.length() > 0.1 else facing
 		_fire -= delta
+		var kw := kit_weapon()   # (a kit's weapon: its reach, pace and blow - Gear.weapon_stats; {} its own)
 		if weapon == "axe":
-			if to.length() > 2.0:
+			if to.length() > float(kw.get("reach", 1.6)) + 0.4:
 				move = to.normalized()
 				speed = 4.5
 				_play("run")
 			elif _fire <= 0.0:
-				_fire = 1.1
-				_foe.hurt(18.0, global_position)
-				_play("cross", true)
+				_fire = 1.1 * float(kw.get("interval", 0.8)) / 0.8
+				_foe.hurt(18.0 * float(kw.get("damage", 36.0)) / 36.0, global_position)
+				_play(str(kw.get("clip", "cross")) if _anim and _anim.has_animation(str(kw.get("clip", "cross"))) else "cross", true)
 		else:
 			if _fire <= 0.0:
-				_fire = (1.0 if weapon == "rifle" else 1.6) * _rng.randf_range(0.85, 1.2)
+				_fire = (1.0 if weapon == "rifle" else 1.6) * _rng.randf_range(0.85, 1.2) * clampf(float(kw.get("interval", 0.22)) / 0.22, 0.6, 3.0)
 				var muzzle := global_position + up() * 1.35 + (town.global_basis * facing) * 0.7
 				var aim: Vector3 = _foe.global_position + (_foe.up() if _foe.has_method("up") else Vector3.UP) * 0.8 - muzzle
-				var b := CosmosBolt.fire(cosmos, muzzle, aim, "enemy" if _foe == me else "player", (8.0 if _foe == me else 14.0) if weapon == "rifle" else 22.0)
+				var b := CosmosBolt.fire(cosmos, muzzle, aim, "enemy" if _foe == me else "player", ((8.0 if _foe == me else 14.0) if weapon == "rifle" else 22.0) * float(kw.get("damage", 14.0)) / 14.0)
 				if weapon == "bow":
 					b.tint = Color(0.4, 0.95, 1.0)
+				elif kw.has("color"):
+					b.tint = kw["color"]
 				_play("fire", true)
 			elif not (_clip == "fire" and _anim and _anim.is_playing()):
 				_play("gun_idle")

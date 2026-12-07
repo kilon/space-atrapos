@@ -34,9 +34,9 @@
    "change": "The same arithmetic sits in `weapon_facts`; change both together."
   },
   "func foot_stats": {
-   "hash": "a8fc86faaebb",
+   "hash": "44ab1012de64",
    "role": "The automaton's numbers from a loadout: health, damage, shots a second, reach, accuracy, healing, speed, resistances.",
-   "how": "Reads the weapon from Gear and adds `Gear.loadout_effects`, the same way LoadoutPanel.summary works them out.",
+   "how": "Reads the weapon from Gear and adds `Gear.loadout_effects`, the same way LoadoutPanel.summary works them out. The energy shield's capacity a row of its own.",
    "why": "Loadouts are plain dictionaries, so a copy can be changed and read without touching the player.",
    "change": "Keep it matching LoadoutPanel.summary and the walker's real stats."
   },

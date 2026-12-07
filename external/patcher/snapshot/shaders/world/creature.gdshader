@@ -8,7 +8,12 @@
 // COLOR g: what each piece is (0 the coat, 1 horn, 2 claw or beak, 3 bare skin, 4 an eye - iris, pupil, a wet
 // glint, 5 a wing's membrane, 6 shell plates (a: 0 scutes, 0.5 a leaf's veins, 1 bands across), 7 a mushroom's cap,
 // 8 glowing, 9 a plume in the accent colour, 10 flight feathers, 11 a pack, 12 an ear, 13 a crystal - ice, obsidian,
-// 14 a vent lit at its mouth); r: a pale or inner side; a: a hard end (hoof, nose). A flash when it's hit.
+// 14 a vent lit at its mouth); r: a pale or inner side; a: a hard end (hoof, nose); b: under 0.5 - its lower jaw
+// (a drakaina's: opened about its hinge). A flash when it's hit.
+// A drakaina (`dragon`): its straight body wound in the vertex stage (`snake` - a wave travelling down it from the
+// neck, swaying more toward the tail; reared in an S, striking, its jaw opened - CosmosCreature drives them), its
+// coat scales of its own: rows round its body lapping back - big on its back, small down its flanks, broad plates
+// under its belly, small ones on its head - their relief a normal worked out from their height, in the shader.
 shader_type spatial;
 render_mode diffuse_lambert_wrap;
 
@@ -36,6 +41,13 @@ uniform float spot_size = 1.0;    // (its spots' size, x the usual)
 uniform float scale_size = 1.0;   // (its scales' size, x the usual)
 uniform vec4 horn_c : source_color = vec4(0.78, 0.68, 0.5, 1.0);   // (its horns, at their tips)
 uniform float slither = 0.0;     // (a serpent's body waving)
+uniform float dragon = 0.0;      // (a drakaina: wound by `snake`, scaled as its own)
+uniform vec4 snake = vec4(0.0, 0.0, 4.0, 0.0);          // (... the wave: its phase, its heading's swing at the tail (radians), its number (radians a unit), its lean)
+uniform vec4 snake_pose = vec4(0.0);                     // (... rearing 0-1, striking 0-1, its jaw open 0-1)
+uniform vec4 snake_body = vec4(-1.2, 4.0, 0.5, 0.4);     // (... its neck's z, its length behind it, how high it rears, how far it strikes - units)
+uniform vec4 snake_c = vec4(0.5, 0.2, 0.3, -1.3);        // (... its middle's height at the neck and along it, the neck's rise; where its head ends)
+uniform vec4 snake_scale = vec4(3.0, 0.5, 0.0, 0.0);     // (... the round of its body, of its head - units: its scales sized by them)
+uniform vec3 jaw_hinge = vec3(0.0);                      // (... where its jaw turns - units)
 uniform sampler3D noise_tex : filter_linear, repeat_enable;
 
 varying vec3 ru;   // (where it rests in the animal, units)
@@ -46,6 +58,55 @@ void vertex() {
 	rn = NORMAL;
 	if (slither > 0.0) {
 		VERTEX.x += sin(ru.z * 5.0 - TIME * 2.6) * slither * smoothstep(-1.2, 0.2, ru.z);
+	}
+	if (dragon > 0.5) {
+		// Its jaw: opened about the hinge.
+		vec3 p = ru;
+		vec3 nn = NORMAL;
+		if (COLOR.b < 0.5) {
+			float a = snake_pose.z * 0.48;
+			float ca = cos(a);
+			float sa = sin(a);
+			vec3 q = p - jaw_hinge;
+			p = jaw_hinge + vec3(q.x, q.y * ca + q.z * sa, -q.y * sa + q.z * ca);
+			nn = vec3(nn.x, nn.y * ca + nn.z * sa, -nn.y * sa + nn.z * ca);
+		}
+		// Its body, `s` back from the neck, a serpenoid: its heading swinging to and fro along it (the wave - standing
+		// in the world as it goes, its phase moving with it; wider toward the tail, nothing at the neck: the head held
+		// steady; leaning by snake.w so its coils lie along its way), walked out step by step - its length kept.
+		// Reared: its front up in an S, the head level; striking: its front thrown forward.
+		float s = max(p.z - snake_body.x, 0.0);
+		float L = max(snake_body.y, 0.01);
+		float X = 0.0;
+		float Zf = 0.0;
+		float th = 0.0;
+		if (s > 0.0) {
+			float ds = s / 12.0;
+			for (int i = 0; i < 12; i++) {
+				float sg = (float(i) + 0.5) * ds;
+				float ug = sg / L;
+				float a = snake.y * smoothstep(0.0, 0.25, ug) * (0.6 + 0.4 * ug) * sin(snake.x - snake.z * sg) + snake.w * smoothstep(0.0, 0.2, ug);
+				X += sin(a) * ds;
+				Zf += cos(a) * ds;
+			}
+			float u = s / L;
+			th = snake.y * smoothstep(0.0, 0.25, u) * (0.6 + 0.4 * u) * sin(snake.x - snake.z * s) + snake.w * smoothstep(0.0, 0.2, u);
+		}
+		float lr = 0.32 * L;
+		float xr = clamp(s / lr, 0.0, 1.0);
+		float rise = snake_pose.x * snake_body.z;
+		float up = 1.0 - xr * xr * (3.0 - 2.0 * xr);
+		float dY = -rise * 6.0 * xr * (1.0 - xr) / lr;
+		float xs = clamp(s / (0.45 * L), 0.0, 1.0);
+		float Z = -snake_pose.y * snake_body.w * (1.0 - xs * xs * (3.0 - 2.0 * xs)) + rise * 0.5 * up;
+		vec3 T = normalize(vec3(sin(th), dY, cos(th)));
+		vec3 R = normalize(cross(vec3(0.0, 1.0, 0.0), T));
+		vec3 U = cross(T, R);
+		float yc = mix(snake_c.x, snake_c.y, smoothstep(0.0, snake_c.z, s));
+		vec3 o = vec3(p.x, p.y - yc, p.z - snake_body.x - s);   // (across it from its middle - the head: before the neck too)
+		vec3 c = vec3(X, yc + rise * up, snake_body.x + Zf + Z);
+		VERTEX += c + o.x * R + o.y * U + o.z * T - ru;
+		NORMAL = normalize(nn.x * R + nn.y * U + nn.z * T);
 	}
 }
 
@@ -81,6 +142,56 @@ float scales(vec2 p) {
 	float ha = (1.0 - length(a) / 0.66) * (0.7 + 0.6 * (a.y + 0.5));
 	float hb = (1.0 - length(b) / 0.66) * (0.7 + 0.6 * (b.y + 0.5));
 	return clamp(max(ha, hb), 0.0, 1.0);
+}
+
+// A drakaina's scales at `q` (x round its body, y along it - in scales): rows staggered by half a scale, each lapping
+// over the one behind. x: its height (a dome rising to its free edge, a keel down its middle), y: its shade (dark
+// where the one ahead laps it), z: where along its middle is, w: its own number (0-1).
+vec4 dscale(vec2 q) {
+	float r0 = floor(q.y * 2.0);
+	float e1 = -1.0;
+	for (int i = 1; i >= 0; i--) {
+		float r = r0 - float(i);
+		float off = 0.5 * mod(r, 2.0);
+		float u = q.x - off - floor(q.x - off) - 0.5;
+		float w = q.y - r * 0.5;
+		float e = 1.0 - length(vec2(u * 1.9, max(w - 0.42, 0.0) * 1.72));
+		if (i == 1) {
+			e1 = e;
+		}
+		if (e > 0.0 || i == 0) {
+			float rim = smoothstep(0.0, 0.1, e);
+			float h = rim * (0.25 + 0.75 * w) + (1.0 - smoothstep(0.0, 0.08, abs(u))) * 0.12 * w * rim;
+			return vec4(h, i == 1 ? 1.0 : mix(0.5, 1.0, smoothstep(0.0, 0.22, -e1)), r * 0.5 + 0.5, hash3(vec3(q.x - u, r, 5.3)).x);
+		}
+	}
+	return vec4(0.0, 1.0, 0.0, 0.0);
+}
+
+// Plates across its belly (q.y along it), each lapping the next: as dscale.
+vec4 dscute(float y) {
+	float w = fract(y);
+	return vec4(smoothstep(0.0, 0.1, w) * (0.3 + 0.7 * w) * (1.0 - 0.4 * smoothstep(0.9, 1.0, w)), mix(0.6, 1.0, smoothstep(0.0, 0.18, w)), floor(y) + 0.5, hash3(vec3(floor(y), 2.1, 7.7)).x);
+}
+
+// The scales at `q` in a zone (0 big on its back, 1 small on its flanks, 2 its belly's plates, 3 its head): as dscale.
+vec4 dzone(vec2 q, int z) {
+	if (z == 2) {
+		return dscute(q.y);
+	}
+	return dscale(q);
+}
+
+// The normal `nrm` tilted by a relief whose slope over its pattern's coordinates is `g` (`amt` metres a unit of
+// height), the coordinates changing across the screen by `dqx`, `dqy` - a normal map worked out where it's drawn.
+vec3 relief_q(vec3 nrm, vec3 pos, vec2 g, vec2 dqx, vec2 dqy, float amt) {
+	vec3 dpx = dFdx(pos);
+	vec3 dpy = dFdy(pos);
+	vec3 r1 = cross(dpy, nrm);
+	vec3 r2 = cross(nrm, dpx);
+	float det = dot(dpx, r1);
+	vec3 gg = sign(det) * (dot(g, dqx) * r1 + dot(g, dqy) * r2) * amt;
+	return normalize(abs(det) * nrm - gg);
 }
 
 // The normal `nrm` tilted by the relief `h` (`amt` metres high) - from how h changes across the screen.
@@ -177,6 +288,72 @@ void fragment() {
 			rough = 0.95;
 			spec = 0.2;
 			rim = 0.6;
+		} else if (coat == 2 && dragon > 0.5) {   // a drakaina's scales
+			// Where: its head (small), its back (big), its flanks (smaller), its belly (plates) - blended at their edges.
+			float dux = dFdx(UV.x);
+			float duy = dFdy(UV.x);
+			dux -= round(dux);   // (round its seam)
+			duy -= round(duy);
+			float cb = snake_scale.x / 20.0;
+			float cf = snake_scale.x / 34.0;
+			float ch = snake_scale.y / 24.0;
+			float hw = smoothstep(snake_c.w - 0.03, snake_c.w + 0.03, ru.z);   // (0 its head, 1 its body)
+			float wb = smoothstep(-0.3, -0.08, rn.y) * hw;
+			float wv = (1.0 - smoothstep(-0.82, -0.66, rn.y)) * hw;
+			float wf = max(hw - wb - wv, 0.0);
+			float wh = 1.0 - hw;
+			vec4 zq[4] = vec4[4](vec4(20.0, cb, wb, 0.0), vec4(34.0, cf, wf, 1.0), vec4(34.0, cf * 1.15, wv, 2.0), vec4(24.0, ch, wh, 3.0));
+			float hh = 0.0;
+			float shade = 0.0;
+			vec2 gsum = vec2(0.0);
+			vec2 dqx = vec2(0.0);
+			vec2 dqy = vec2(0.0);
+			float cell = 0.0;
+			float wsum = 0.0;
+			float kq = 0.0;
+			float tone = 0.0;
+			for (int i = 0; i < 4; i++) {
+				float wz = zq[i].z;
+				if (wz <= 0.001) {
+					continue;
+				}
+				vec2 q = vec2(UV.x * zq[i].x, ru.z / zq[i].y);
+				vec4 h0 = dzone(q, int(zq[i].w));
+				float hx = dzone(q + vec2(0.03, 0.0), int(zq[i].w)).x;
+				float hy = dzone(q + vec2(0.0, 0.03), int(zq[i].w)).x;
+				hh += h0.x * wz;
+				shade += h0.y * wz;
+				// (its markings by the scale: each scale one colour, its stripes stepping scale by scale)
+				float sv = sin(h0.z * zq[i].y * 24.0 + ru.y * 7.0 + (n1 - 0.5) * 5.0) * 0.5 + 0.5;
+				kq += (pattern == 1 ? smoothstep(0.5, 0.62, sv) : (pattern == 2 ? k : 0.0)) * wz;
+				tone += h0.w * wz;
+				gsum += vec2(hx - h0.x, hy - h0.x) / 0.03 * wz;
+				dqx += vec2(dux * zq[i].x, dFdx(ru.z) / zq[i].y) * wz;
+				dqy += vec2(duy * zq[i].x, dFdy(ru.z) / zq[i].y) * wz;
+				cell += zq[i].y * wz;
+				wsum += wz;
+			}
+			hh /= max(wsum, 1e-4);
+			shade /= max(wsum, 1e-4);
+			gsum /= max(wsum, 1e-4);
+			cell /= max(wsum, 1e-4);
+			kq /= max(wsum, 1e-4);
+			tone /= max(wsum, 1e-4);
+			// (seen from far, a scale a pixel or less: the relief fades, the shading evens out)
+			float fs = 1.0 - smoothstep(0.3, 0.75, max(length(dqx), length(dqy)));
+			// Its colours laid scale by scale: the coat and its markings, golden plates under it, paler low on its flanks,
+			// darker down its back; each scale a little lighter or darker than the next.
+			if (molten < 0.5) {
+				base = mix(c1.rgb, c2.rgb, kq);
+				base = mix(base, mix(base, c2.rgb, 0.45), smoothstep(-0.2, -0.6, rn.y) * hw);
+				base = mix(base, mix(c2.rgb, c1.rgb, 0.25), wv);
+				base *= (0.82 + 0.3 * n1) * mix(1.0, 0.82, smoothstep(0.5, 0.95, rn.y));
+			}
+			base *= mix(1.0, (0.88 + 0.24 * tone) * (0.62 + 0.5 * hh) * shade, fs);
+			rough = mix(0.68, 0.44, hh * fs) + (tone - 0.5) * 0.08;
+			spec = 0.5;
+			NORMAL = relief_q(NORMAL, VERTEX, gsum, dqx, dqy, cell * unit * 0.09 * fs);
+			coatk = 1.0;
 		} else if (coat == 2) {     // scales
 			vec2 sp2 = scale_size > 1.5 ? vec2(atan(ru.x, ru.y - orn.z) * 0.34, ru.z) * 30.0 / scale_size : st / unit * 30.0 / scale_size;
 			float sc = scales(sp2);
@@ -257,6 +434,13 @@ void fragment() {
 		amt = 0.0035 * unit * mid;
 		rough = 0.48;
 		spec = 0.45;
+		if (dragon > 0.5) {         // (a drakaina's: its horns dark at the root, pale-tipped; its teeth ivory)
+			base = COLOR.a > 0.9 ? vec3(0.8, 0.74, 0.6) * (0.85 + 0.25 * grain) : mix(horn_c.rgb * 0.5, vec3(0.72, 0.66, 0.54), smoothstep(0.45, 1.0, UV.y)) * (0.85 + 0.3 * n1);
+			rough = COLOR.a > 0.9 ? 0.3 : 0.45;
+			base *= 0.92 + 0.08 * sin(UV.y * 40.0 + grain * 3.0) * (1.0 - UV.y);   // (faint growth rings, no ridges)
+			h = 0.0;
+			amt = 0.0;
+		}
 		emit += c2.rgb * glow * molten * 0.8 * (1.0 - smoothstep(0.0, 0.3, UV.y)) * (1.0 - COLOR.a);   // (hot at its root)
 	} else if (kind == 2) {         // a claw, a beak
 		base = mix(vec3(0.06, 0.05, 0.045), bare.rgb * mix(1.0, 0.25, smoothstep(0.0, 0.3, 0.3 - UV.y)), COLOR.a) * (0.8 + 0.4 * grain);
@@ -454,6 +638,9 @@ void fragment() {
 	} else if (wet > 0.0 && kind == 0) {
 		CLEARCOAT = 0.6 * wet;
 		CLEARCOAT_ROUGHNESS = 0.15;
+	} else if (dragon > 0.5 && kind == 0) {   // (a drakaina's scales: a dry sheen)
+		CLEARCOAT = 0.15;
+		CLEARCOAT_ROUGHNESS = 0.4;
 	}
 	// Its glow: its second colour lit where it's marked - a fire world's hotter (paler) at each fissure's middle.
 	vec3 lit = mix(c2.rgb, c2.rgb * mix(vec3(0.85, 0.3, 0.1), vec3(1.25, 0.8, 0.4), smoothstep(0.4, 1.0, glowk)), molten);

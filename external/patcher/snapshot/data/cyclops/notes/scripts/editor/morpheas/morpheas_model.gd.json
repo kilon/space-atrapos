@@ -164,11 +164,11 @@
    "change": "Panels to fold go in the `[\"code\", \"dock\"]` list. Always switch through here so `_folded` stays right."
   },
   "func shown_tools": {
-   "hash": "b0dc148fb675",
-   "role": "Shows the generator's controls (seed, reroll, empire, knobs) only while the scene is the generator's; otherwise \"Add the generator\".",
-   "how": "Looks the controls up by node name and toggles their visibility (only when it changes).",
-   "why": "Those controls would act on nothing in a model of your own. Convert to ECurve objects isn't among them: it works on any model (mesh objects too).",
-   "change": "New generator-only controls: add their node names to the list."
+   "hash": "3f7588fd4d17",
+   "role": "Shows the generator's controls (seed, reroll, empire, knobs) only while the scene is the generator's, otherwise \"Add the generator\" - and picks the header's actions: the generator's code's, or the model's (save, save as, variants, undo).",
+   "how": "Looks the controls up by node name and toggles their visibility (only when it changes). The header's CodeActions show while a generator's build is the scene in the code stage; ModelActions (ECurves' own header buttons, taken in by take_header) whenever modelling is in focus or a model of yours is open.",
+   "why": "Those controls would act on nothing in a model of your own. Convert to ECurve objects isn't among them: it works on any model (mesh objects too). The model's actions were once never shown (hidden at build, nothing showed them): the variants and Save as could only be reached by keys.",
+   "change": "New generator-only controls: add their node names to the list. Another group of header actions: add it beside CodeActions / ModelActions with its own rule."
   },
   "func open_model": {
    "hash": "45047039a3e9",

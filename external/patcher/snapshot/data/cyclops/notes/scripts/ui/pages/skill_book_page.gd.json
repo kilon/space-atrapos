@@ -1,56 +1,61 @@
 {
  "file": {
-  "role": "The skill book page: the automaton's level, experience and skill points, every skill (Skills) by school as a card to learn or rank up, and the hovered skill described in full. Nothing in the 3D game opens it at present - no menu loads it, and the `surface.foot_toolbar()` it needs exists nowhere - so it waits to be wired into the Automaton (Tab) menu.",
-  "principles": "- A view over Skills and the player's state dictionary: the rules (costs, levels, what a rank adds) all live in Skills.\n- Cards are rebuilt only when what they show changes (a hash of ranks, points, level and toolbar).\n- Learning a new skill puts it on the first free toolbar slot; 1-9 over a known skill assigns it.",
-  "change": "- To bring it back: add it to the Automaton's pages (ship_menu.gd) and give its `surface` a `state` and a `foot_toolbar()` returning the on-foot toolbar array.\n- New skills or schools appear by themselves from Skills.SCHOOLS / ORDER / SKILLS.\n- Some text sizes here (12, 13) are below the 14 px minimum; the UI helpers clamp them, but write 14 in new code."
+  "role": "The Automaton's SPELLS tab - the Spell Book of the 3D game: the automaton's level, experience and skill points, a card for each castable spell (spell_caster.gd CASTABLE) with its rank, aether and toolbar slot, and the spell in full on the right. Rank buttons spend skill points; a spell not learned yet has a Recipe button that opens its recipe.",
+  "principles": "- Data from recipes.gd's book (PlayerData.skills); spells come from recipes, not points.\n- Rebuilt only on change; focus kept for keyboard / pad.\n- No class_name: preloaded by ship_menu.gd.",
+  "change": "- The list follows CASTABLE."
  },
  "blocks": {
-  "var surface": {
-   "hash": "01614f929e96",
-   "role": "The page's host (it must give `state[\"player\"]` and `foot_toolbar()`), its widgets - heading, experience bar, columns, description - and the hovered / shown skill and the rebuild hash.",
-   "change": "`surface` must be set before `refresh`; `_sig` is what keeps the cards from being rebuilt every refresh."
-  },
   "func _ready": {
-   "hash": "6c0a120d290b",
-   "role": "Builds the page's frame: the level heading and experience bar, the card columns, and the description panel.",
-   "how": "Plain containers with styled bar fill and background; the description column is a fixed 380 px.",
-   "why": "The frame is built once; `refresh` only fills it.",
-   "change": "Colours are hard-coded gold; take them from NeonTheme if the theme is reworked."
+   "role": "Builds the page's frame.",
+   "how": "-",
+   "why": "-",
+   "change": "-",
+   "hash": "7c3b41a71290"
   },
   "func refresh": {
-   "hash": "1e4044d506c4",
-   "role": "Brings the page up to date: level, XP, points, and the skill cards.",
-   "how": "Updates the heading and bar every call; rebuilds the cards only when the hash of ranks, points, level and toolbar changes, one column per school (movement and the arcana sharing one), then re-describes the shown skill and scales fonts.",
-   "why": "Rebuilding cards every call would churn nodes and lose hover state.",
-   "change": "Anything new a card shows must be added to the hash, or it won't update. `pygmachia` is the default skill described - keep it a real id."
+   "role": "Updates the header and rebuilds the cards on change.",
+   "how": "Signature of ranks, points, level and the toolbar.",
+   "why": "-",
+   "change": "-",
+   "hash": "c1b5a82a9157"
   },
   "func _describe": {
-   "hash": "2ce476b6723f",
-   "role": "Shows one skill in full on the right: name, rank or required level, description, and for fighting styles each blow's damage.",
-   "how": "Reads Skills.describe for the text and Skills.blow_damage for the styles' moves.",
-   "why": "Players need to see what a rank buys before spending a point.",
-   "change": "The words come from Skills; change them there, not here."
+   "role": "The spell in full: name and rank, description, aether and cooldown, the five ranks.",
+   "how": "-",
+   "why": "-",
+   "change": "-",
+   "hash": "b04bc0727b63"
   },
   "func _card": {
-   "hash": "3e76f69a8468",
-   "role": "One skill's row: draggable icon, name, rank pips and the learn / rank-up button.",
-   "how": "Draws an accent-bordered panel; the icon is an ItemSlot with a drag payload once learned; the button is disabled with the reason from Skills.cant_learn; hovering any part describes the skill.",
-   "why": "One glance shows what you have, where it sits on the toolbar and why you can't learn it yet.",
-   "change": "The drag payload `{src: \"skills\", id}` must match what the toolbar accepts."
-  },
-  "func _learn": {
-   "hash": "d9e0b447d267",
-   "role": "Spends a point on a skill and, if it is new, puts it on the toolbar.",
-   "how": "Skills.learn applies the rules; a first rank goes into the first empty toolbar slot; it logs, plays the level-up sound and refreshes.",
-   "why": "Saves the player a trip to the toolbar for every new skill.",
-   "change": "Skills.learn decides success; don't duplicate its checks here."
+   "role": "A spell's card.",
+   "how": "Icon (drag to the toolbar), name, pips, aether, slot, and its button: Rank n, Mastered, or Recipe.",
+   "why": "-",
+   "change": "-",
+   "hash": "88133f26baff"
   },
   "func _input": {
-   "hash": "2064cee10132",
-   "role": "Assigns the hovered, known skill to toolbar slot 1-9 with a key press.",
-   "how": "Removes it from its old slot, writes it to the pressed slot, marks the input handled and refreshes.",
-   "why": "A quick way to arrange the toolbar without dragging.",
-   "change": "Assumes the toolbar has at least nine slots; a shorter one would index out of range."
+   "role": "1-9 over a learned spell: it goes on that toolbar slot.",
+   "how": "Inventory.toolbar_drop, then data.changed.",
+   "why": "As the inventory page does for items.",
+   "change": "-",
+   "hash": "1b9a0c3fa825"
+  },
+  "const R": {
+   "role": "The recipes script, the caster script and the widths.",
+   "change": "-",
+   "hash": "6e8faf1be764"
+  },
+  "var data": {
+   "role": "The player's data, the ship, the widgets, the hovered skill item, the shown spell, the signature and the focused spell.",
+   "change": "-",
+   "hash": "e3db526d6bb5"
+  },
+  "func _raise": {
+   "role": "The card's button: not learned - opens its recipe; else raises its rank.",
+   "how": "Finds the Automaton up the tree (show_recipe).",
+   "why": "-",
+   "change": "-",
+   "hash": "816ba15f5a06"
   }
  }
 }

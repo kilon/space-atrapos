@@ -16,23 +16,23 @@
    "change": "`group`, `goods`, `speed` and `goal` are set by CosmosCaravans; keep their names in step with it. `_gone_t` is declared but nothing uses it."
   },
   "func traveller": {
-   "hash": "e98a366e6efb",
+   "hash": "3d5a2a0f3432",
    "role": "Sets one up as a given kind (trader, guard, courier, pilgrim, raider) of an empire, before it enters the tree.",
-   "how": "Raiders get the pirate model and a rifle; others wear their empire's android (`people_id`), guards always armed, traders now and then. Health and the label follow the kind.",
+   "how": "Raiders get the pirate model and a rifle; others wear their empire's android (`people_id`), guards always armed, traders now and then. Health and the label follow the kind. An armed caravan guard or raider gets its people's kit (CosmosNpc.arm).",
    "why": "Done before `_ready` so the model and weapon are known when the body is built; the seed keeps each traveller the same each time.",
    "change": "A new kind: add it to the label map and decide its weapon and `max_hp` here; CosmosCaravans must also spawn it."
   },
   "func _ready": {
-   "hash": "29ec1941f3a9",
+   "hash": "2d0c697adeb7",
    "role": "Builds the traveller's body: the model, dressed in its empire's look, with its walking and fighting clips looping.",
-   "how": "Instantiates the Stage3D scene (falling back to the player model), recolours the pirate/player with CosmosModels or dresses an android with `dress`, and finds its AnimationPlayer.",
+   "how": "Instantiates the Stage3D scene (falling back to the player model), recolours the pirate/player with CosmosModels or dresses an android with `dress`, and finds its AnimationPlayer. With a kit's weapon its own is left off (the pirate's gun, the android's rifle), and the kit is put on (_equip). A kit's pirate leaves off its own gun by its bone ('bone:gun').",
    "why": "Every road person shares the cached models, so a caravan costs little more than its node count.",
    "change": "Add any new looping clip to the `loop_clips` list or it plays once and freezes."
   },
   "func hurt": {
-   "hash": "4ce3f10c3397",
+   "hash": "2a9cc4471e96",
    "role": "Takes damage, turns the whole caravan on you if you were the shooter, and makes the unarmed or badly hurt flee.",
-   "how": "Checks whether the shot came from your direction (within 160 m, nearly aligned) and marks the caravan `angry`. At zero health it plays the knock-out and tells Cosmos a raider died.",
+   "how": "Checks whether the shot came from your direction (within 160 m, nearly aligned) and marks the caravan `angry`. At zero health it plays the knock-out and tells Cosmos a raider died. With armour, the hit goes through EquipNode.absorb first (its shield, then its armour's share).",
    "why": "Caravans stay peaceful until you attack them, and one shot angers all of them, so fights feel fair and readable.",
    "change": "The 0.97 alignment and 160 m decide what counts as your shot; the 25% health and 5 s set when they run."
   },
