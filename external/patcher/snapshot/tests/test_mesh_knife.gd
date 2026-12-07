@@ -191,7 +191,7 @@ func test_symmetry_and_cut_through() -> void:
 func test_a_cut_on_a_character_is_quick() -> void:
 	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
-	check(ed.open_now("res://art/pirate_3d/pirate.glb"), "the pirate opens")
+	check(ed.open_now("res://tests/fixtures/art/pirate_3d/pirate.glb"), "the pirate opens")
 	ed.select_part(ed.parts()[0])
 	ed.enter_edit(true)
 	var em = ed.em
@@ -373,7 +373,7 @@ func test_dissolve() -> void:
 func test_dissolve_on_a_character_is_quick() -> void:
 	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
-	check(ed.open_now("res://art/pirate_3d/pirate.glb"), "the pirate opens")
+	check(ed.open_now("res://tests/fixtures/art/pirate_3d/pirate.glb"), "the pirate opens")
 	ed.select_part(ed.parts()[0])
 	ed.enter_edit(true)
 	var em = ed.em

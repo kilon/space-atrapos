@@ -558,6 +558,8 @@ static func statue(b, at: Vector3, h: float, slot: int, face: Vector3, emp: Stri
 ## (a gnarled trunk, a low silvery crown in clumps), a plane or an oak (a tall trunk, a broad crown of clumps), a fig
 ## (low and wide), a palm (a leaning trunk, fronds) - a cold world's a conifer. Solid at its trunk.
 static func tree(b, at: Vector3, want: String, k := 1.0, cold := false) -> void:
+	if b.get("hot") == true:
+		return   # (a lava world's town: no trees - their pits and beds left bare)
 	if cold:
 		want = "pine"
 	var r: RandomNumberGenerator = b.rng

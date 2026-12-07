@@ -685,7 +685,7 @@ func _rig_of(p: MeshInstance3D) -> Skeleton3D:
 ## (_rig_of) No skeleton in the model - solids that name their bones, brought in from a file saved without
 ## its rig: the game's characters' own rig (they all share the automaton's bones), the first with that bone.
 ## Kept beside the editor, never in the model (nothing saved with it); T-pose only.
-const RIG_SOURCES := ["res://art/player_3d/player.glb", "res://art/minoan_3d/minoan.glb", "res://art/pirate_3d/pirate.glb"]
+const RIG_SOURCES := ["player", "minoan", "pirate"]   # (characters - made by the game's code: Stage3D.Characters)
 
 func _borrowed_rig(bone: String) -> Skeleton3D:
 	if bone == "":
@@ -697,7 +697,7 @@ func _borrowed_rig(bone: String) -> Skeleton3D:
 	for f in RIG_SOURCES:
 		if have.any(func(sk): return is_instance_valid(sk) and (sk as Node).get_meta("rig_of", "") == f):
 			continue
-		var ps := load(f) as PackedScene
+		var ps := Stage3D._scene(f) if Stage3D.has_model(f) else null
 		if ps == null:
 			continue
 		var inst := ps.instantiate()

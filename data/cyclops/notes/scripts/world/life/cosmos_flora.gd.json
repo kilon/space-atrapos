@@ -6,14 +6,14 @@
  },
  "blocks": {
   "const KINDS_BY_TYPE": {
-   "hash": "64ce6f71802d",
+   "hash": "e43868ecfed9",
    "role": "The catalogue: which designs each world type can have (`GREEK_*` for green worlds, `ALIEN` as [always, maybe, how many maybe]), each design's kind (`KIND_OF`: tree, spire, bush, grass...); a plant's properties for Morpheas (PROPS: its colours; PARTS: the trunk's, the branches' and the foliage's own, with FLECKS the fleck colours they pick from); and how far grass and flowers are drawn before they shrink away (`GRASS_FADE`, `FLOWER_FADE`).",
-   "change": "`KIND_OF` decides how a design is placed and drawn, so a new design must be listed there. `KINDS_BY_TYPE` is not read anywhere now. Longer fades draw more grass - check `fps_test.py 3d`. A new property: its row (default: the plant as it is - x 1, + 0, the design's own) and its read through `M.k` in a builder; tools/asset_props_check.gd -- check flora checks it moves the olive."
+   "change": "`KIND_OF` decides how a design is placed and drawn, so a new design must be listed there. `KINDS_BY_TYPE` is not read anywhere now. Volcanic worlds (and any world with lava seas - `design`) get mineral growths only, no plants: keep ALIEN[\"volcanic\"] to crystal designs. Longer fades draw more grass - check `fps_test.py 3d`. A new property: its row (default: the plant as it is - x 1, + 0, the design's own) and its read through `M.k` in a builder; tools/asset_props_check.gd -- check flora checks it moves the olive."
   },
   "func design": {
-   "hash": "fbb17a6c9a59",
+   "hash": "4c4733c48142",
    "role": "Makes a planet's species: the list CosmosPlanet keeps as `flora` and scatters from.",
-   "how": "Seeds an RNG from the planet's seed, picks the designs for its type, builds each species with `_species`, and gives each the shared noise and its own offset into it. Stops early if `stop[0]` is set.",
+   "how": "Seeds an RNG from the planet's seed, picks the designs for its type - a world with lava seas (`sea` 3) takes the volcanic designs whatever its type, crystal spires and clusters, since no plant lives there - builds each species with `_species`, and gives each the shared noise and its own offset into it. Stops early if `stop[0]` is set.",
    "why": "Runs on a worker at planet setup; `stop` lets CosmosPlanet leave a planet without waiting for every species to finish building.",
    "change": "Keep it free of nodes and scene access - it is on a worker. Species order matters: scatter's per-species seeds use its index."
   },

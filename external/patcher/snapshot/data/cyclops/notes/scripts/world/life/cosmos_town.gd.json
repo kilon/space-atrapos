@@ -92,10 +92,10 @@
    "change": "If a town's layout ever depends on more than its seed, put it in the edit key too."
   },
   "func want": {
-   "hash": "9fe2042ff90a",
+   "hash": "5ee79c174cf4",
    "role": "Builds the town when you come near, and drops its meshes when you leave.",
-   "how": "On: notes whether its planet is an ice world (`sea` 2 - frozen water, frosted lawns, conifers), starts `_make` on a worker writing into a local dictionary, with a shared stop flag. Off: frees children (not lights) and clears solids and lamps.",
-   "why": "Only nearby towns hold meshes and solids; the worker writes into `out`, never into the town, because the town may be freed first. The cold flag is read here, on the main thread, so the worker needn't touch the planet.",
+   "how": "On: notes whether its planet is an ice world (`sea` 2 - frozen water, frosted lawns, conifers) or a lava world (`sea` 3 - no plants: no trees, flowers or lawns), starts `_make` on a worker writing into a local dictionary, with a shared stop flag. Off: frees children (not lights) and clears solids and lamps.",
+   "why": "Only nearby towns hold meshes and solids; the worker writes into `out`, never into the town, because the town may be freed first. The cold and hot flags are read here, on the main thread, so the worker needn't touch the planet.",
    "change": "Cosmos calls it with hysteresis (near / 1.4x). Keep the worker free of node access."
   },
   "func title": {
@@ -153,9 +153,9 @@
    "change": "Must stay true only once `poll` has set `built` - it overrides CosmosSolids' own check."
   },
   "func _make": {
-   "hash": "1aa6cdb8dfac",
+   "hash": "6895a17ed23e",
    "role": "Builds a whole town on a worker: meshes in blocks, solids, the grid, spots, doors, lamps, streets, its places (squares, parks, canals and its civic buildings) and their haunts, water and ways.",
-   "how": "A seeded `Builder` first takes its places' plan (`places_plan`: the lots squares, parks and the civic buildings take, the canals' channels), then lays out the palace (cities), shrine, storehouse, logistics, streets and houses, then builds the squares, parks, canals and civic buildings (`places`), then the paving (cut round the canals) and landing field; then lamps, and merges the wall boxes into long blocks. Its result carries the civic buildings' version (civic_v).",
+   "how": "A seeded `Builder` (told if its world is a lava world: `hot`) first takes its places' plan (`places_plan`: the lots squares, parks and the civic buildings take, the canals' channels), then lays out the palace (cities), shrine, storehouse, logistics, streets and houses, then builds the squares, parks, canals and civic buildings (`places`), then the paving (cut round the canals) and landing field; then lamps, and merges the wall boxes into long blocks. Its result carries the civic buildings' version (civic_v).",
    "why": "All the heavy work, off the main thread; checks `stop` between stages so leaving a town ends it early. The places are built after the houses so the houses' dice fall as before.",
    "change": "Add new pieces in the right order - the RNG order is the layout, so an early insert reshuffles every town of that kind. `places` keeps the RNG state, so changes inside it don't move the houses."
   },
@@ -193,9 +193,9 @@
    "change": "Expensive (a full build) - call on a worker, as the map does."
   },
   "class Builder": {
-   "hash": "0674dc2ab881",
+   "hash": "119a5a19f381",
    "role": "The town's mesh and solid maker: boxes, columns, lathes, roofs, whole buildings and its places, also used by BuildKit and the dungeons.",
-   "how": "Collects vertices, normals, colours (slot, variation, base height) and indices, plus solids, walk spots, taken ground and doors. It also holds the town places' plan, the canals' channels to pave round (`holes`), the places' own lamps for TownLamps (`place_lamps`) and whether it's an ice world (`cold`). For Morpheas it carries the properties' values (`props`), whether parts are kept apart (`split`, `use`, `parts`), the joints, each kind's count, the building being built's prefix (`_bp`) and its jars' size; split, it also tracks the building, block and kit piece being built. `_dice` and `_odice` let ornaments throw dice of their own without disturbing the layout's.",
+   "how": "Collects vertices, normals, colours (slot, variation, base height) and indices, plus solids, walk spots, taken ground and doors. It also holds the town places' plan, the canals' channels to pave round (`holes`), the places' own lamps for TownLamps (`place_lamps`), whether it's an ice world (`cold`) and whether a lava world (`hot`: no plant geometry - `quad` and `quad_n` drop leaf and bloom faces and turn lawn to bare earth). For Morpheas it carries the properties' values (`props`), whether parts are kept apart (`split`, `use`, `parts`), the joints, each kind's count, the building being built's prefix (`_bp`) and its jars' size; split, it also tracks the building, block and kit piece being built. `_dice` and `_odice` let ornaments throw dice of their own without disturbing the layout's.",
    "why": "One builder means towns, their places, your buildings and dungeons share the building shader and collision.",
    "change": "Every piece must write colour as (slot/255, random, height) - the shader depends on it. The game leaves props empty and split off: every default, one mesh."
   },
@@ -221,16 +221,16 @@
    "change": "Call it after the solids are final (after the wall merge in `_make`); the cell size is CosmosSolids'."
   },
   "Builder.func quad": {
-   "hash": "a8eab47c6447",
+   "hash": "5e1b68afc330",
    "role": "Adds a flat quad facing `n`.",
-   "how": "Four vertices with one normal and colour, wound to face `n`.",
+   "how": "Four vertices with one normal and colour, wound to face `n`. On a lava world (`hot`) a plant's face is dropped (`_plant_ok`) and lawn is laid as bare earth.",
    "why": "The base of every box and roof.",
-   "change": "Give corners in order round the quad."
+   "change": "Give corners in order round the quad. Keep the lava filter first: it's what keeps plants out of lava worlds' towns."
   },
   "Builder.func quad_n": {
-   "hash": "61fb271b1a35",
+   "hash": "9343a8426b9d",
    "role": "Adds a quad with a normal per corner, for smooth round shapes.",
-   "how": "Like `quad`, but the winding follows the corners' summed normal.",
+   "how": "Like `quad` (and its lava-world filter: no plant faces, lawn as earth), but the winding follows the corners' summed normal.",
    "why": "Columns, jars and domes look round, not faceted.",
    "change": "Corners in order."
   },
@@ -596,10 +596,10 @@
   },
   "Builder.func cypress": {
    "role": "A cypress growing from the ground.",
-   "how": "A thin trunk and a tall pointed lathe of leaves, with a slim solid.",
+   "how": "A thin trunk and a tall pointed lathe of leaves, with a slim solid. None on a lava world (`hot`): not even its trunk or solid.",
    "why": "The gardens' skyline.",
    "change": "`h` is its height; the profile's radii are fractions of it.",
-   "hash": "e99c60b67244"
+   "hash": "77c39e650895"
   },
   "Builder.func brazier": {
    "role": "A gilt tripod brazier with coals and a flame.",
@@ -684,6 +684,13 @@
    "why": "The town keeps them as one list for `route`.",
    "change": "TownCanal decides the ways.",
    "hash": "da789e282b6c"
+  },
+  "Builder.func _plant_ok": {
+   "role": "Whether a face's colour slot is allowed on this world: leaves and blossom aren't on a lava world.",
+   "how": "Reads the slot from the colour's red channel (slot/255) and refuses LEAF and BLOOM.",
+   "why": "One filter in `quad` / `quad_n` strips every plant from a lava world's town - park trees, window boxes, pots, lilies, vines - without a check in each builder that makes them.",
+   "change": "A new plant colour slot belongs in this test too. Only the faces go; the dice the plant's builder threw stay thrown, so the layout of the rest doesn't move.",
+   "hash": "70c925836d94"
   }
  }
 }

@@ -7,18 +7,14 @@ extends TestCase
 
 
 func _models() -> Array:
-	var out: Array = []
-	for d in DirAccess.get_directories_at("res://art"):
-		if d.ends_with("_3d") and FileAccess.file_exists("res://art/%s/model.json" % d):
-			out.append(d.trim_suffix("_3d"))
-	return out
+	return Stage3D.characters() + Stage3D.Characters.GEAR_OF.keys()   # (all made by the game's code)
 
 
 func test_a_merged_character_is_its_own_colours() -> void:
 	for id: String in ["player", "minoan", "pirate"]:
 		if not Stage3D.has_model(id):
 			continue
-		var root: Node = (load(Stage3D.model_dir(id) + id + ".glb") as PackedScene).instantiate()
+		var root: Node = Stage3D._scene(id).instantiate()
 		var body: MeshInstance3D = root.find_child("Body", true, false)
 		var src: Mesh = body.mesh
 		var table: Dictionary = Stage3D.info(id).get("materials", {})
@@ -86,7 +82,7 @@ func test_every_material_has_a_look() -> void:
 	var plain := Stage3D.surface_look("XXX_Unknown", "toon")
 	var seen := 0
 	for id: String in _models():
-		var j: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://art/%s_3d/model.json" % id))
+		var j: Variant = Stage3D.info(id)
 		if not j is Dictionary:
 			continue
 		for nm: String in (j as Dictionary).get("materials", {}):

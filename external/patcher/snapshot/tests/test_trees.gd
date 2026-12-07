@@ -254,7 +254,8 @@ func test_lod_chain_per_species() -> void:
 			check(float(sp["h"]) > 0.2 and float(sp["reach"]) >= FloraLods.BUSH_REACH, "%s %s: its size and reach" % [type, sp["design"]])
 			if sp["kind"] in ["tree", "spire"]:
 				check_eq(float(sp["reach"]), FloraLods.TREE_REACH, "%s %s: the trees seen to the horizon" % [type, sp["design"]])
-		check(stands >= 3, "%s: trees and shrubs with levels (%d)" % [type, stands])
+		# (a lava world: no plants - only its two mineral growths, crystal spires and clusters)
+		check(stands >= (2 if type == "volcanic" else 3), "%s: trees and shrubs with levels (%d)" % [type, stands])
 	check_eq(_tris(FloraLods.impostor_arrays()), 4, "the impostor: two cards (one turned to the view, one across the top), four triangles")
 
 
@@ -527,3 +528,15 @@ func test_organic_deterministic() -> void:
 			var ca: PackedFloat32Array = a[i]["lods"][k][0][Mesh.ARRAY_CUSTOM0]
 			var cb: PackedFloat32Array = b[i]["lods"][k][0][Mesh.ARRAY_CUSTOM0]
 			check(ca == cb, "%s level %d: the same every time" % [a[i]["design"], k])
+
+
+## No plant lives on a lava world: a volcanic one - or any world with lava seas - grows mineral growths only.
+func test_lava_worlds_no_plants() -> void:
+	var s := _shape("volcanic")
+	for sp: Dictionary in CosmosFlora.design(s[0], s[1], "volcanic"):
+		check(str(sp["design"]) in ["crystal", "crystaltree"], "a volcanic world: no %s" % sp["design"])
+	var o := _shape("ocean")
+	var shape: PlanetShape = o[0]
+	shape.sea = 3   # (lava seas on an otherwise green world)
+	for sp: Dictionary in CosmosFlora.design(shape, o[1], "ocean"):
+		check(str(sp["design"]) in ["crystal", "crystaltree"], "a world with lava seas: no %s" % sp["design"])

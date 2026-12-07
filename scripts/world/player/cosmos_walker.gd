@@ -429,19 +429,23 @@ func remodel() -> void:
 	_make_model()
 
 
-## (Every couple of seconds) Its model.json looked at: changed since it was dressed - made again.
+## (Every couple of seconds) The code that makes the characters looked at (Stage3D.refresh): changed since it was
+## dressed - the automaton made anew on a worker, then put on.
 func _model_watch(delta: float) -> void:
 	var t := float(get_meta("model_t", 0.0)) - delta
 	set_meta("model_t", t)
 	if t > 0.0:
 		return
 	set_meta("model_t", 2.0)
-	var m := FileAccess.get_modified_time("res://art/player_3d/model.json")
-	if not has_meta("model_mtime"):
-		set_meta("model_mtime", m)
-	elif int(get_meta("model_mtime")) != m:
-		set_meta("model_mtime", m)
-		remodel()
+	if has_meta("remake"):
+		var tk := int(get_meta("remake"))
+		if WorkerThreadPool.is_task_completed(tk):
+			WorkerThreadPool.wait_for_task_completion(tk)
+			remove_meta("remake")
+			remodel()
+		return
+	if Stage3D.refresh():
+		set_meta("remake", WorkerThreadPool.add_task(func(): Stage3D.Characters.ensure("player"), false, "the automaton made anew"))
 
 
 func _process(delta: float) -> void:

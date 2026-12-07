@@ -497,13 +497,13 @@ func test_talos_tools_rebuild_live() -> void:
 	host.show_tool("mesh")   # (Morpheas, modelling)
 	await tree.process_frame
 	var old: Node = host.tools["morpheas"]
-	old.model.ed.open_now("res://art/pirate_3d/pirate.glb")
+	old.model.ed.open_now("res://tests/fixtures/art/pirate_3d/pirate.glb")
 	var kept: Array = host.rebuild_tools()
 	for i in 3:
 		await tree.process_frame
 	var fresh: Node = host.tools["morpheas"]
 	check(kept.is_empty() and fresh != old and is_instance_valid(fresh), "Morpheas made anew")
-	check(fresh.model.ed.path == "res://art/pirate_3d/pirate.glb" and fresh.model.stage == "model", "modelling the model it had open")
+	check(fresh.model.ed.path == "res://tests/fixtures/art/pirate_3d/pirate.glb" and fresh.model.stage == "model", "modelling the model it had open")
 	check(host.current == "morpheas" and fresh.position.x == 0.0, "and shown")
 	fresh.model.ed.dirty = true
 	check(host.rebuild_tools() == ["morpheas"], "unsaved work: left as it is")

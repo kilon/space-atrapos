@@ -5,7 +5,7 @@ extends RefCounted
 ## (nothing here touches the scene tree).
 
 const EXTS := ["glb", "gltf", "obj", "tres", "res"]
-const SKIP := ["res://.godot", "res://external", "res://addons", "res://builds", "res://export", "res://.git", "res://art/overrides"]
+const SKIP := ["res://.godot", "res://external", "res://addons", "res://builds", "res://export", "res://.git", "res://art/overrides", "res://art/characters", "res://tests/fixtures"]
 const PRIMITIVES := ["box", "cylinder", "cone", "sphere", "plane", "torus"]
 
 
@@ -62,9 +62,10 @@ static func _is_mesh_tres(path: String) -> bool:
 	return head.contains("Mesh\"") and not head.contains("MeshLibrary")
 
 
-## One of the Blender-made characters (art/<id>_3d/), rebuilt by the pipeline.
+## A character's model file (art/<id>_3d/) - none since the characters are made by the game's code (Stage3D.Characters);
+## kept for a mod that ships one.
 static func is_character(path: String) -> bool:
-	return path.begins_with("res://art/") and path.get_base_dir().ends_with("_3d")
+	return path.get_base_dir().ends_with("_3d") and path.get_base_dir().get_base_dir().ends_with("/art")
 
 
 ## Reads the model at `file` (an actual file: res:// or the mod's) - a root

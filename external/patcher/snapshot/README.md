@@ -75,13 +75,14 @@ Everything can be rebound in **Settings > Controls**, and gamepads are supported
   (Talos). Scenes are in `scenes/`, shaders in `shaders/`.
 - **Tests**: `python3 tools/test.py` runs the whole suite in parallel, each process with its own
   throwaway user data. Filter it with `python3 tools/test.py <file filter> [<test name filter>]`.
-- **Frame rate**: the game aims for 600 FPS and never freezes while loading.
+- **Frame rate**: the game aims for 120 FPS or more and never freezes while loading.
   `python3 tools/fps_test.py` plays it in a window and checks.
 - **Live coding**: start the game with `-- --live`, then `python3 tools/live.py` inspects it, runs
   code in it and hot-reloads scripts while it runs.
-- **Characters**: the characters are generated in Blender by the scripts in `external/blender`
-  (`blender -b --python build.py -- <character> model`, then `actions` and `export`). Hand edits are
-  layered over them from `external/blender_overrides`.
+- **Characters**: every character and its gear is made by the game's own code, in
+  `scripts/world/models/android/` (the part kit, the skeleton, the moves, one skin a character).
+  `godot --headless --path . -s tools/bake_characters.gd` bakes them into `art/characters/` (the tests
+  and an export run it first); Talos > Morpheas > Generated > Characters edits them live.
 - **Patch notes**: every change is tracked between patches (`python3 tools/patch.py status`) and
   published as an illustrated entry in the game's Patch Notes screen.
 

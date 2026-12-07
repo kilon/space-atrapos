@@ -17,7 +17,7 @@ extends VSplitContainer
 ## A skeleton lists its bones (as their tree: each under its parent). A bone picked -
 ## here or by its joint in the preview - shows its name, its parent, its rest position
 ## (where the code's BONES has it: an edit rewrites that row - read-only for a model
-## made in Blender) and its live pose (local and in the model, updated as it moves).
+## read from a file) and its live pose (local and in the model, updated as it moves).
 
 signal node_picked(n: Node)
 signal param_edited(key: String, value: Variant)
@@ -312,7 +312,7 @@ func show_props() -> void:
 
 ## A bone's name, parent, rest position (editable where the code has it) and live pose.
 func _bone_props(r: TreeItem, sk: Skeleton3D, i: int) -> void:
-	var s := _section(r, "Bone: %s" % sk.get_bone_name(i) + ("" if bones_editable else "  (made in Blender: read-only)"))
+	var s := _section(r, "Bone: %s" % sk.get_bone_name(i) + ("" if bones_editable else "  (read-only)"))
 	_prop(s, "name", sk.get_bone_name(i), null, false)
 	_prop(s, "index", i, null, false)
 	var p := sk.get_bone_parent(i)

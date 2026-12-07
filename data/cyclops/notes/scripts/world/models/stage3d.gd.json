@@ -1,14 +1,14 @@
 {
  "file": {
-  "role": "The shared loader for the game's Blender-made characters (the automaton, the pirate, Kilon, the empires' androids): their scenes, model.json facts, PBR materials and animation clips, with the clip files from the animation editor layered on. The walker, NPCs, hangar crews, CosmosModels, CosmosWarm, Morpheas and the animation editor all go through its static functions. The node itself - a SubViewport of cells - dates from the 2D game; today only `warm` uses it, to load every model and compile its shaders on the loading screen.",
-  "principles": "- Everything per character id is loaded once and cached in static dictionaries (`_scenes`, `_infos`, `_mats`, the clip tables), shared by every instance.\n- Clip files (art/<id>_3d/clips/*.tres, a mod's too) replace or add clips in the model's shared library; the model's own clips are kept aside so they can be put back.\n- Photoreal only: a surface's metal, roughness and glow come from its material's name (`surface_look`); ink parts are hidden.\n- Nothing loads in play: `warm` does the loading, threaded, under the loading veil.",
-  "change": "- A new character: art/<id>_3d/<id>.glb + model.json (the Blender export) - `has_model` and `warm` find it by folder name.\n- Restyle surfaces in `surface_look` (keyed by name fragments); CosmosModels uses it too, so both views change together.\n- After saving clip files call `forget_clips(id)` so they are read again; live instances pick them up via `use_clips`.\n- Keep the 2D-era constants (`CELL`, `ELEVATION`...) unless you remove the stage: model_view.gd reads `ELEVATION`."
+  "role": "The shared keeper of the game's characters (the automaton, the pirate, Kilon, the empires' androids, the skeletons, the demon, the Minotaur): their scenes, facts, PBR materials and animation clips, with the clip files from the animation editor layered on. The characters are made by the game's own code (Characters - scripts/world/models/android/), never model files; Stage3D asks there and caches. The walker, NPCs, hangar crews, CosmosModels, CosmosWarm, Morpheas and the animation editor all go through its static functions. The node itself - a SubViewport of cells - dates from the 2D game; today only `warm` uses it, to make every character and compile its shaders on the loading screen.",
+  "principles": "- Everything per character id is made once and cached in static dictionaries (`_scenes`, `_infos`, `_mats`, the clip tables), shared by every instance; `refresh` drops them all when the characters' code changes (live reload).\n- Clip files (art/<id>_3d/clips/*.tres, a mod's too) replace or add clips in the model's shared library; the model's own clips are kept aside so they can be put back.\n- Photoreal only: a surface's metal, roughness and glow come from its material's name (`surface_look`); ink parts are hidden.\n- Nothing is made in play: `warm` makes the characters on workers, under the loading veil.",
+  "change": "- A new character: its skin in scripts/world/models/android/skins/ and its id in Characters.IDS - `has_model`, `characters` and `warm` find it there.\n- Restyle surfaces in `surface_look` (keyed by name fragments); CosmosModels uses it too, so both views change together.\n- After saving clip files call `forget_clips(id)` so they are read again; live instances pick them up via `use_clips`.\n- Keep the 2D-era constants (`CELL`, `ELEVATION`...) unless you remove the stage: model_view.gd reads `ELEVATION`."
  },
  "blocks": {
   "const CELL": {
-   "hash": "fccb9467262d",
-   "role": "The stage's layout from the 2D game: cell size and count, pixels per metre, where a character stands, the camera's angle, the redraw rate - and the shaders: `PBR` for every visible part, `HIDDEN` for ink, the old `TOON`/`FLAT` kept for reference. IDLE_RATE: the speed the characters' idle clips play at (0.25 - the walker's and the NPCs' _play).",
-   "change": "Only `warm`'s unseen draw uses the cells now. model_view.gd reads `ELEVATION` and model_looks.gd `HIDDEN`, so keep those names."
+   "hash": "58f178e5eb35",
+   "role": "The stage's layout from the 2D game: cell size and count, pixels per metre, where a character stands, the camera's angle, the redraw rate - and the shaders: `PBR` for every visible part, `HIDDEN` for ink, the old `TOON`/`FLAT` kept for reference. IDLE_RATE: the speed the characters' idle clips play at (0.25 - the walker's and the NPCs' _play). `Characters`: the characters' maker (android/characters.gd, preloaded by path) that every scene and fact is asked of.",
+   "change": "Only `warm`'s unseen draw uses the cells now. model_view.gd reads `ELEVATION` and model_looks.gd `HIDDEN`, so keep those names. Others reach the maker as `Stage3D.Characters`."
   },
   "var _it": {
    "hash": "53133a9f9e9a",
@@ -23,11 +23,11 @@
    "change": "Change it only together with the Blender export's output folder."
   },
   "func has_model": {
-   "hash": "53773e82bcff",
-   "role": "Tells whether a character has a 3D model.",
-   "how": "True if its facts are loaded, or both model.json and <id>.glb exist.",
-   "why": "Callers fall back (or skip) for ids without one; `warm` uses it to pick folders.",
-   "change": "Both files must be present: a .glb without model.json isn't counted."
+   "hash": "22855bbd4d0e",
+   "role": "Tells whether an id is a character (or a character's gear) the game can make.",
+   "how": "Asks Characters: its ids or its gear.",
+   "why": "Callers fall back (or skip) for ids without a model.",
+   "change": "A new character is added to Characters.IDS (and its skin); nothing here."
   },
   "func loop_clips": {
    "hash": "02126d49588e",
@@ -117,11 +117,11 @@
    "change": "Tracks shorter than 7 keys are skipped; raise `over` to leave sharper moves alone."
   },
   "func info": {
-   "hash": "736c1ca3e18d",
-   "role": "A character's facts from model.json: fps, clips (frames, looping) and materials, cached.",
-   "how": "Reads model.json through ModelOverride (an override from the mesh editor if there is one) and fills defaults for fps and stand height.",
+   "hash": "450c21747394",
+   "role": "A character's facts - fps, clips (frames, looping), marks, points and materials - cached.",
+   "how": "Asks Characters.info (made by the character's code, or read from the build cache); an unknown id gets empty clips and materials with the default fps and stand height.",
    "why": "Clip lengths, loops and material looks all come from here.",
-   "change": "Read on the main thread before worker builds (CosmosModels relies on that). A broken file gives empty clips, not a crash."
+   "change": "Read on the main thread before worker builds (CosmosModels relies on that). `refresh` clears the cache when the code changes."
   },
   "func stage": {
    "hash": "8542dab0aa47",
@@ -166,11 +166,11 @@
    "change": "Only for emission; albedo is passed as a Color."
   },
   "func _scene": {
-   "hash": "5e71a90faebf",
-   "role": "A character's scene, loaded once.",
-   "how": "Through ModelOverride, which prefers the mesh editor's override of the .glb.",
+   "hash": "349ecfae11e1",
+   "role": "A character's scene, made once.",
+   "how": "Asks Characters.scene - built by the character's code, or read from the build cache - and keeps it.",
    "why": "Every character instance (walker, NPCs, crews, editors) instantiates this one scene.",
-   "change": "Normally filled by `warm` beforehand; called first in play it would load in the foreground."
+   "change": "Normally filled by `warm` beforehand; called first in play it would make the character in the foreground."
   },
   "func _make": {
    "hash": "ff28a0d55d80",
@@ -215,11 +215,11 @@
    "change": "With no pose callables it costs almost nothing."
   },
   "func warm": {
-   "hash": "89a40ecfea7a",
-   "role": "Loads every character model, builds its materials and draws it once unseen, and merges its armed variants, on the loading screen.",
-   "how": "First every gear's model (art/*_3d with model.json kind \"gear\") is loaded, threaded. Then for each character folder: an override is built and pre-merged on a worker; otherwise the .glb is loaded threaded (directly when headless); then it claims a cell, draws four frames, releases; then CosmosModels.warm_variants merges its weapon variants on a worker.",
-   "why": "Loading, shader compiling and merging cost long frames; doing it under the veil means characters never hitch the game. The gear goes first: the characters are merged with theirs on.",
-   "change": "Awaited by ProcArt at start-up. A new model folder is picked up automatically; keep its work off the main thread. `c` is typed (Dictionary): live reload compiles this file on the side, where Stage3D is an Object."
+   "hash": "60098c609877",
+   "role": "Makes every character (with its gear), builds its materials and draws it once unseen, and merges its armed variants, on the loading screen.",
+   "how": "For each of Characters.ids(), counted in `Characters.progress` (the title's bar): its bake read by _read_baked (the engine's threaded loader, a frame at a time); none for the code as it is - a worker task makes it (Characters.ensure) while frames go on; then its gear read the same way and its scene cached; then it claims a cell, draws four frames, releases; then CosmosModels.warm_variants merges its weapon variants.",
+   "why": "Making a character takes up to seconds, and shader compiling and merging cost long frames; doing it under the veil means characters never hitch the game.",
+   "change": "Awaited at start-up. A new character in Characters.IDS is picked up automatically; keep its work off the main thread, and never load a resource inside a worker task of ours here (see _read_baked). `c` is typed (Dictionary): live reload compiles this file on the side, where Stage3D is an Object."
   },
   "const LOOKS": {
    "role": "`surface_look`'s rules in order: [words found in a material's name, metal, roughness], from dark glass and cloth through gold, bone, leather and enamel to brushed alloy and rubber.",
@@ -227,25 +227,39 @@
    "hash": "070a30be180c"
   },
   "func is_gear": {
-   "role": "Whether a model folder holds a character's gear rather than a character.",
-   "how": "Its model.json's \"kind\" is \"gear\".",
-   "why": "The gear lives in art/<id>_3d like the characters; the character lists and the warm-up must tell them apart.",
-   "change": "build.py writes kind \"gear\" for each skin's GEAR.",
-   "hash": "c38ab5ceea71"
+   "hash": "b21255607765",
+   "role": "Whether an id is a character's gear (the automaton's rifle, the Minotaur's labrys) rather than a character.",
+   "how": "Characters.is_gear - the gear is listed in its `GEAR_OF`, each made with its character.",
+   "why": "The character lists and the warm-up must tell gear from characters; CosmosModels puts the gear on whoever wears it.",
+   "change": "New gear goes into Characters.GEAR_OF."
   },
   "func characters": {
-   "role": "Every character with a model - its gear left out.",
-   "how": "art/*_3d folders with a model that isn't gear, sorted.",
-   "why": "One list for the animation editor and Morpheas's character entry: a rifle isn't a character to animate.",
-   "change": "A new export shows by itself; gear is skipped by is_gear.",
-   "hash": "370dce70cfe9"
+   "hash": "87d6fbeb048b",
+   "role": "Every character, its gear left out, sorted.",
+   "how": "Characters.ids(), sorted.",
+   "why": "One list for the animation editor, the material library and Morpheas's character entries: a rifle isn't a character to animate.",
+   "change": "A new character shows once Characters.IDS has it."
   },
   "func gear_scene": {
-   "role": "A gear's scene, from the cache or loaded.",
-   "how": "The cached one if warm() loaded it; on the main thread loaded and cached (_scene - its Morpheas variant if any); on a worker built without caching (ModelOverride.build).",
+   "hash": "57cb70368515",
+   "role": "A gear's scene, from the cache or made.",
+   "how": "The cached one if warm() made it; on the main thread made and cached (`_scene`); on a worker taken from Characters without caching.",
    "why": "CosmosModels.premerge runs on workers and must not write the shared cache.",
-   "change": "warm() loads every gear first, so the worker path is rare.",
-   "hash": "2503ca381f97"
+   "change": "warm() makes every gear with its character first, so the worker path is rare."
+  },
+  "func refresh": {
+   "hash": "9747604a0611",
+   "role": "Live reload: when the code that makes the characters has changed, drops everything made from it so it's made anew.",
+   "how": "If Characters.stale(): clears the scenes, facts and materials, has CosmosModels forget every character's and gear's merged meshes, and frees the stage's spare models; returns true.",
+   "why": "A skin saved in Morpheas reaches the running game without a restart; the true lets the walker (which polls this) remake you.",
+   "change": "Anything else cached from a character's scene must be dropped here too, or it keeps the old look."
+  },
+  "func _read_baked": {
+   "role": "Reads one character (or gear) from its bake into Characters, without blocking a frame.",
+   "how": "Characters.cached(id) gives the baked .scn for the code as it is (or \"\"); ResourceLoader.load_threaded_request starts it, the status is polled each frame, and Characters.adopt keeps the scene with the facts from the .json beside it. Already made: true at once; no bake or a failed read: false (warm then makes it on a worker).",
+   "why": "A ResourceLoader.load inside a worker task of ours held the game's exit: quitting while it ran, the engine waited for the task and the task for the main thread, so the game never closed (the mods test's quick start-and-quit hung). The engine's own threaded loader is safe at exit.",
+   "change": "Use it for anything else warm reads from disk. Pass CACHE_MODE_IGNORE so a re-bake isn't hidden by a cached copy.",
+   "hash": "08d3be0e5284"
   }
  }
 }

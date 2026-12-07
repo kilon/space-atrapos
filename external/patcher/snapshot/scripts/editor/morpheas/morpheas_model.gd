@@ -165,9 +165,8 @@ static func _entry(id: String, v: Variant) -> bool:
 ## A generator's insides, an entry of its own under each of its entries: [the insides' generator, the knob
 ## its entry's value goes to] ("": none - one inside for all).
 const INSIDES := {"ship": ["trader_interior", "hull"], "minoan_ship": ["ship_interior", ""], "station": ["hangar", ""]}
-## Not in the Generated tab: what isn't made by code (the characters - Blender's: the Static tab) and the
-## insides (each under the asset it's the inside of).
-const NOT_GENERATED := ["character", "trader_interior", "ship_interior", "hangar"]
+## Not in the Generated tab: the insides (each under the asset it's the inside of).
+const NOT_GENERATED := ["trader_interior", "ship_interior", "hangar"]
 ## Interiors: previewed from inside (the build's "eye" - you standing in it), so with their ceilings on.
 const INTERIORS := ["dungeon", "hangar", "ship_interior", "trader_interior"]
 
@@ -316,7 +315,7 @@ func _static_tab() -> void:
 	var tb: Button = ed._tab_btns.get("models")
 	if tb == null or not is_instance_valid(tb):
 		return
-	tb.tooltip_text = EditorIcons.tip("Static", "", "The assets not made by code: models - the characters (made in Blender, art/*_3d/) first,\nthen every .glb, .gltf, .obj and mesh resource in the game (and your mod), and yours.\nDouble-click one to open it; hover one: its picture, big.")
+	tb.tooltip_text = EditorIcons.tip("Static", "", "The assets not made by code: models - every .glb, .gltf, .obj and mesh resource in the game (and your mod), and yours.\nDouble-click one to open it; hover one: its picture, big.")
 	if ed._filter:
 		ed._filter.placeholder_text = "Find a static asset..."
 

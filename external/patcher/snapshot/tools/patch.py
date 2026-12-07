@@ -43,7 +43,9 @@ TEXT = (".gd", ".tscn", ".tres", ".gdshader", ".gdshaderinc", ".json", ".md", ".
 BINARY = (".png", ".jpg", ".jpeg", ".webp", ".wav", ".ogg", ".mp3", ".ttf", ".otf")
 SKIP_DIRS = {".godot", ".git", ".import", "__pycache__"}
 ROOT_SKIP = {"build", "export"}   # (build outputs - only at the project's root: scripts/world/build is code)
-SKIP_PATHS = {os.path.join("external", "patcher"), os.path.join("external", "claude"), os.path.join("external", "reports")}   # (the tracking itself; Claude's memory and settings, the reports written for the user - private, never in a patch)
+SKIP_PATHS = {os.path.join("external", "patcher"), os.path.join("external", "claude"), os.path.join("external", "reports"),
+              os.path.join("art", "characters"), os.path.join("tests", "fixtures")}   # (the tracking itself; Claude's memory and settings, the reports written for the user - private, never in a patch;
+#  the characters' bake and the tests' fixtures - made by tools/bake_characters.gd, not edited)
 # Folders of intermediate files, not changes in themselves: raw renders (rebuilt
 # from the .blend in minutes) and backups of replaced art.
 SKIP_NAMES = {"renders", "previous_art"}   # (keep scripts/editor/patcher.gd's _tracked_files in step with these rules)

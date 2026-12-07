@@ -468,11 +468,11 @@
    "hash": "f715aea0367a"
   },
   "func _model_watch": {
-   "role": "Every 2 s, checks whether art/player_3d/model.json has changed, and remodels if it has.",
-   "how": "A countdown and the file's last modified time kept as metas (`model_t`, `model_mtime`); the first check only records the time.",
-   "why": "Exports rewrite model.json last, so its time marks a new model; metas keep it working across hot reloads of this script.",
-   "change": "Watches only the player's model; for another character, watch its own model.json.",
-   "hash": "b41474cd82f6"
+   "hash": "5ade0fb5e5ca",
+   "role": "Every 2 s, checks whether the characters' code has changed, and remakes your model if it has.",
+   "how": "A countdown in a meta (`model_t`). `Stage3D.refresh()` drops everything made from stale code and says so; then a worker task makes the automaton anew (`Characters.ensure(\"player\")`), its id kept in the `remake` meta; once it's complete (and waited for) the walker remodels.",
+   "why": "The characters are GDScript now: a saved skin reaches the running game without a restart, and the remake on a worker never freezes play. Metas keep it working across hot reloads of this script.",
+   "change": "Only the player's model is remade here; NPCs pick up the new one as they're made again."
   },
   "const RIFLE_INTERVAL": {
    "role": "The standard rifle's interval and damage the walker's own fire is scaled from, the melee blow's weight against the game's damage (BLOW_K), when in a blow it lands (BLOW_AT), and the equipment rig loaded by path.",

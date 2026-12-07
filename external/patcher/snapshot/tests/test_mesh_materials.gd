@@ -43,7 +43,7 @@ func test_library_lists_characters_and_the_model() -> void:
 	check_eq(lib.ids("preset").size(), MeshIO_presets(), "every preset look")
 	check(lib.ids("character", "gold pirate").has("char:PIR_Gold"), "found by words (name and wearer)")
 	var ed := await _editor()
-	check(ed.open_now("res://art/pirate_3d/pirate.glb"), "the pirate opens")
+	check(ed.open_now("res://tests/fixtures/art/pirate_3d/pirate.glb"), "the pirate opens")
 	var names: Array = ed.mat_tools.lib.ids("model").map(func(id): return str(ed.mat_tools.lib.entry(id)["name"]))
 	check("PIR_Gold" in names and "PIR_Coat" in names, "This model: the pirate's own materials (%d)" % names.size())
 	check(ed.mat_tools.lib.ids("character").size() > names.size(), "and other characters' materials")
@@ -112,7 +112,7 @@ func test_new_material_edited_and_assigned() -> void:
 func test_character_material_shows_only_what_the_game_keeps() -> void:
 	var ed := await _editor()
 	var mt = ed.mat_tools
-	check(ed.open_now("res://art/pirate_3d/pirate.glb"), "the pirate opens")
+	check(ed.open_now("res://tests/fixtures/art/pirate_3d/pirate.glb"), "the pirate opens")
 	var body: MeshInstance3D = ed.parts()[0]
 	ed.select_part(body)
 	var s := _surface_named(body, "PIR_Gold")
@@ -264,7 +264,7 @@ func test_tab_builds_with_tooltips() -> void:
 func test_panel_follows_the_selection() -> void:
 	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
-	check(ed.open_now("res://art/pirate_3d/pirate.glb"), "the pirate opens")
+	check(ed.open_now("res://tests/fixtures/art/pirate_3d/pirate.glb"), "the pirate opens")
 	var body: MeshInstance3D = ed.parts()[0]
 	ed.select_part(body)
 	ed.enter_edit(true)
@@ -304,7 +304,7 @@ func test_panel_follows_the_selection() -> void:
 func test_select_island_by_material() -> void:
 	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
-	check(ed.open_now("res://art/pirate_3d/pirate.glb"), "the pirate opens")
+	check(ed.open_now("res://tests/fixtures/art/pirate_3d/pirate.glb"), "the pirate opens")
 	var body: MeshInstance3D = ed.parts()[0]
 	ed.select_part(body)
 	ed.enter_edit(true)

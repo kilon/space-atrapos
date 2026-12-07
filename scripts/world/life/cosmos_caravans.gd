@@ -503,12 +503,14 @@ func _put_in(q: Array) -> void:
 	if m["role"] == "donkey":
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(m["seed"])
-		var k := CosmosFauna.species("donkey", rng)
+		var lava := pl.shape != null and pl.shape.sea == 3   # (a lava world: no donkey lives there - a vent crab carries the load)
+		var k := CosmosFauna.species("ventcrab" if lava else "donkey", rng)
+		k["temper"] = "calm" if lava else k.get("temper", "calm")   # (a beast of burden: never turns on you)
 		var c := CosmosCreature.new()
 		c.cosmos = cosmos
 		c.setup(k, pl, int(m["seed"]))
 		c.set_meta("goods", m["goods"])
-		c.set_meta("loot_title", "pack donkey")
+		c.set_meta("loot_title", "pack vent crab" if lava else "pack donkey")
 		c.set_meta("caravan", g["id"])
 		world.add_child(c)
 		c.global_position = pl.to_global(local)

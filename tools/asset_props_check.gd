@@ -10,7 +10,7 @@ extends SceneTree
 ## Run with a scratch XDG_DATA_HOME. Class names are loaded at run time (a -s script that names them doesn't compile).
 
 const BASE := "res://tests/data/asset_props_baseline.json"
-const SKIP := ["character"]   # (made in Blender: not generated)
+const SKIP := []   # (none; the characters - "char_<id>" - have no properties: their code is their knobs, left out below)
 
 
 func _initialize() -> void:
@@ -27,7 +27,7 @@ func _initialize() -> void:
 	var fails := 0
 	for a: Dictionary in list:
 		var id := str(a["id"])
-		if id in SKIP or (not ids.is_empty() and not id in ids):
+		if id in SKIP or id.begins_with("char_") or (not ids.is_empty() and not id in ids):
 			continue
 		if mode == "baseline":
 			var h1: int = await _build(a, {}, true)

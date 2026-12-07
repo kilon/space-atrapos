@@ -1,7 +1,7 @@
 class_name CosmosModels
 extends RefCounted
 ## The characters' models for the 3D game, made cheap to draw: Stage3D's
-## model (art/<id>_3d/<id>.glb - one surface a material: the pirate has 18)
+## model (made by the game's code, Stage3D.Characters - one surface a material: the pirate has 18)
 ## merged, once a run, into one physically based surface - each part's
 ## albedo in its vertices (COLOR), its metallic, roughness and glow in CUSTOM0
 ## (Stage3D.surface_look), the old ink outline left out - drawn by pbr_vc.
@@ -89,10 +89,10 @@ static func apply(root: Node, id: String, recolor: Array = [], hide: Array = [])
 		mi.set_surface_override_material(i, mat)
 
 
-## `id`'s gear (its model.json "gear": art/<gear>_3d/<gear>.glb each - the automaton's rifle and holster), assets of
-## their own put on at run time - replace a gear's file (or make it a variant in Morpheas) and the character stays.
+## `id`'s gear (its facts' "gear": each made by the game's code with its character - the automaton's rifle, the
+## Minotaur's labrys), assets of their own put on at run time - change a gear and the character stays.
 ## Their meshes as MeshInstance3Ds outside any tree (free them once merged): skinned ones bound to the character's
-## bones by name (the gear's skin names them - build.py exports them so); a rigid one (no skin) on its model.json's
+## bones by name (the gear's skin names them - build.gd makes them so); a rigid one (no skin) on its model.json's
 ## "socket" bone, its mesh in that bone's space.
 static func gear_parts(id: String, hide: Array = []) -> Array:
 	var out: Array = []

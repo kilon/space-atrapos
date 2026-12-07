@@ -24,3 +24,7 @@ __pycache__/
 !/external/blender/**/*.md
 !/external/blender/**/*.json
 .claude/worktrees/
+
+# The characters as the game's code makes them (tools/bake_characters.gd) - remade when the code changes
+art/characters/
+tests/fixtures/

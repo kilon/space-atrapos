@@ -359,7 +359,7 @@ func _fill_files() -> void:
 			_files.set_item_custom_fg_color(i, Color(1.0, 0.85, 0.55))
 		if EditTarget.overridden(p) or (not EditTarget.is_mod() and ModelOverride.has(p)):
 			_files.set_item_custom_fg_color(i, Color(0.55, 1.0, 0.6))   # (edited: an override of it is used)
-		_files.set_item_tooltip(i, EditorIcons.tip(p.get_file().get_basename().capitalize(), "double-click", p + ("\nA character made by the Blender pipeline." if MeshIO.is_character(p) else "") + ("\nYour mod has its own copy." if EditTarget.overridden(p) else "") + ("\nEdited: your version is the one the game uses." if not EditTarget.is_mod() and ModelOverride.has(p) else "")))
+		_files.set_item_tooltip(i, EditorIcons.tip(p.get_file().get_basename().capitalize(), "double-click", p + ("\nA character's model file." if MeshIO.is_character(p) else "") + ("\nYour mod has its own copy." if EditTarget.overridden(p) else "") + ("\nEdited: your version is the one the game uses." if not EditTarget.is_mod() and ModelOverride.has(p) else "")))
 
 
 ## Saves the model as glb at its path (Save as, if it has none), then `then`.
@@ -1209,7 +1209,7 @@ func store_converted(b: Dictionary) -> void:
 				ex1["atrapos_group"] = true
 				n0.set_meta("extras", ex1)
 		if variant == 0 and path.begins_with("res://") and not EditTarget.is_mod():
-			variant = ModelOverride.add(path)   # (stored as a new variant - the game's own file, a Blender export, never written over)
+			variant = ModelOverride.add(path)   # (stored as a new variant - the game's own file never written over)
 		var ofile := _write_target(path)
 		var ocs: Array = curve_tools.to_json(curve_tools.curves)
 		var oh := [null]

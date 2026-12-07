@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const BOOKS": {
-   "hash": "fa389a6348d8",
-   "role": "The shelf: each book's id (the first part of every page address), title, icon, blurb and, for Markdown books, its file.",
-   "change": "Order here is the shelf's order and the order `resolve` searches for a bare page id. Changing an `id` breaks every `doc:` link that names it."
+   "hash": "f58ec2947ef1",
+   "role": "The shelf: each book's id (the first part of every page address), title, icon, blurb and, for Markdown books, its file - the last, Developer Notes, is made from the reports in external/reports by tools/dev_notes.py.",
+   "change": "Order here is the shelf's order and the order `resolve` searches for a bare page id. Changing an `id` breaks every `doc:` link that names it. Don't edit data/docs/devnotes.md by hand: change a report and run tools/dev_notes.py."
   },
   "var data": {
    "hash": "42eda97923ad",

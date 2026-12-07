@@ -128,10 +128,10 @@
    "change": "New sections are called from here."
   },
   "func _bone_props": {
-   "hash": "1cff7781277d",
+   "hash": "7c17aed0d946",
    "role": "A bone's facts: name, index, parent, rest position (editable when the code has a BONES table) and its live pose.",
-   "how": "Adds rows; the global rest row is tagged `bone_rest` and editable only if `bones_editable`; pose rows are remembered for live updates.",
-   "why": "Models from Blender have no BONES source to rewrite, so they're read-only.",
+   "how": "Adds rows; the global rest row is tagged `bone_rest` and editable only if `bones_editable` (otherwise the section says read-only); pose rows are remembered for live updates.",
+   "why": "A model read from a file has no BONES source to rewrite, so it's read-only.",
    "change": "The pose row keys must match `_pose_value`."
   },
   "func _pose_value": {

@@ -7,7 +7,8 @@ extends HBoxContainer
 ##     docs' Markdown subset (EditorDocs);
 ##   - the Encyclopedia (Encyclopedia: what you've discovered, with its picture);
 ##   - Controls (every action and the keys bound to it now - Keybinds);
-##   - Versions (each version of the game and its patches - data/patches).
+##   - Versions (each version of the game and its patches - data/patches);
+##   - Developer Notes (data/docs/devnotes.md - made from the reports in external/reports by tools/dev_notes.py).
 ## On the left: the title, a search across every book, the shelf and the open
 ## book's contents; on the right: where you are (book, chapter), the page, its
 ## picture and the pages before and after. Links ([..](doc:id)) go anywhere -
@@ -30,6 +31,8 @@ const BOOKS := [
 		"blurb": "What each version of the game brought, patch by patch."},
 	{"id": "talos", "title": "Talos Manual", "icon": "docs", "file": "res://data/docs/editor.md",
 		"blurb": "The game's editor: data, sprites, meshes, animation - and mods."},
+	{"id": "devnotes", "title": "Developer Notes", "icon": "pencil", "file": "res://data/docs/devnotes.md",
+		"blurb": "Reports on the game's state: what to improve, Morpheas's state, its review, changing the characters."},
 ]
 
 ## The page contract of the computers' tabs (set before it's added).

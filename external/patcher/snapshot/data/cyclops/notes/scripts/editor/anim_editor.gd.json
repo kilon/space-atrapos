@@ -86,11 +86,11 @@
    "change": "Icons must exist in EditorIcons."
   },
   "func open_character": {
-   "hash": "3b27a83c5dc4",
-   "role": "Switches to a character, loading its model in the background the first time.",
-   "how": "Selects it in the picker; if the model isn't cached (and not headless) starts a threaded load and returns; `_process` finishes it.",
-   "why": "Loading a character model can take long enough to freeze Talos; headless tests load it directly.",
-   "change": "Always open characters through here, not `_show_model`."
+   "hash": "51d6383cfb27",
+   "role": "Switches to a character, making its model in the background the first time.",
+   "how": "Selects it in the picker; if Stage3D hasn't built that character yet (and not headless), starts a worker task that runs `Stage3D.Characters.ensure(id)` - the game's code builds it, or reads it from the cache - keeps the task id in the `loading_task` meta and returns; `_process` finishes it.",
+   "why": "The characters are made by GDScript now, and making one can take long enough to freeze Talos; headless tests build it directly.",
+   "change": "Always open characters through here, not `_show_model`. The task lives in a meta (not a member) so the editor stays live-reloadable."
   },
   "func _show_model": {
    "hash": "47b85f77ff5a",
@@ -478,11 +478,11 @@
    "change": "Playback itself runs in `_process`."
   },
   "func _process": {
-   "hash": "d7997c00e4af",
-   "role": "Finishes a background model load and advances playback.",
-   "how": "Polls the threaded load (falling back to loading here if it failed); while playing, adds delta x speed, wraps or stops at the end, and applies the frame.",
+   "hash": "c5a22176ecb1",
+   "role": "Finishes a background character build and advances playback.",
+   "how": "While `_loading` is set, waits for the `loading_task` worker to complete (then waits on it, as every worker task must be), drops the meta and shows the model; while playing, adds delta x speed, wraps or stops at the end, and applies the frame.",
    "why": "Doing nothing when idle keeps Talos cheap; the view renders only when `_apply` asks.",
-   "change": "Keep per-frame work light. The model cache is Stage3D's `_scenes`."
+   "change": "Keep per-frame work light. The built characters are Stage3D's `_scenes`."
   },
   "func _sample": {
    "hash": "aa51ad0a6e31",

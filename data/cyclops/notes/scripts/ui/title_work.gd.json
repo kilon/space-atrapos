@@ -6,8 +6,8 @@
  },
  "blocks": {
   "const HZ": {
-   "hash": "ff4e4ee78c9a",
-   "role": "How often it polls (10 a second), the bars' width, and the Talos scene watched besides Morpheas's.",
+   "hash": "37a8a472886a",
+   "role": "How often it polls (10 a second), the characters' maker (`CHARACTERS`, preloaded by path - its `progress` is the characters' bar), the bars' width, and the Talos scene watched besides Morpheas's.",
    "change": "Morpheas's scene comes from TalosNav.SCENES at poll time; add other Talos scenes to `TALOS` if they're preloaded too."
   },
   "var _t": {
@@ -30,9 +30,9 @@
    "change": "Raise `HZ` only if a bar looks jerky."
   },
   "func jobs": {
-   "hash": "a030518cbb9b",
+   "hash": "4ba60dbe39c1",
    "role": "What's at work now: a [key, text, done, total] for each background job.",
-   "how": "From ProcArt: the pictures until `ready_done`, the scenes until `scenes_done` (total less the queue). CosmosWarm's loads while some are out, and the current warm-up's `progress()` with the draw's name. For Talos's scenes, the loader's status each: one seen loading is counted, its fraction from the loader, finished ones whole - shown in hundredths while any is out.",
+   "how": "From ProcArt: the pictures until `ready_done`, the scenes until `scenes_done` (total less the queue). The characters being made while `Characters.progress` (done, total - set by Stage3D.warm) is unfinished. CosmosWarm's loads while some are out, and the current warm-up's `progress()` with the draw's name. For Talos's scenes, the loader's status each: one seen loading is counted, its fraction from the loader, finished ones whole - shown in hundredths while any is out.",
    "why": "Each source keeps its own count, so the bar can't disagree with the work; ProcArt is looked up by path so it works without the autoload in tests.",
    "change": "Add a job as a new entry; a key is its row's identity. Total 0 still draws (as 0 of 1), so give a real count."
   },

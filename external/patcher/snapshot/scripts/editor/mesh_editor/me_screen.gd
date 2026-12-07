@@ -212,7 +212,7 @@ func _build_left() -> Control:
 	split.add_child(lower)
 	var mh := HBoxContainer.new()
 	mh.name = "LeftTabs"
-	for t in [["models", "mesh", "Models", "The game's models (the characters, art/*_3d/, first) and every .glb, .gltf, .obj and mesh resource\nin the game (and your mod) - and yours. Double-click one to open it; hover one: its picture, big."],
+	for t in [["models", "mesh", "Models", "The game's models (a mod's characters, art/*_3d/, first) and every .glb, .gltf, .obj and mesh resource\nin the game (and your mod) - and yours. Double-click one to open it; hover one: its picture, big."],
 			["shapes", "m_shapes", "Primitives", "The primitives, in two subtabs: ECurves - box, cylinder, prism, cone, sphere, torus as ECurve\nsolids (each made of its edges: reshape them and it follows); Mesh - plane, box, cylinder, prism,\ncone, sphere, torus as mesh objects (Tab: their vertices, edges and faces - extrude, inset, knife...).\nDouble-click one to add it, or drag it into the view."],
 			["materials", "m_materials", "Material library", "Every material: the open model's, the characters', the game's looks and your own, as balls.\nClick one to edit it (the MATERIAL panel), double-click it to give it to the selected surface\nor faces, or drag it onto a surface in the view.", "Materials"]]:
 		mh.add_child(_left_tab_button(t[0], t[1], t[2], t[3], t[4] if t.size() > 4 else t[2]))

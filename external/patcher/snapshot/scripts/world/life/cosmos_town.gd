@@ -502,13 +502,14 @@ func want(on: bool) -> void:
 		var kind: String = site["kind"]
 		var empire: String = site["empire"]
 		var cold := planet != null and planet.shape != null and planet.shape.sea == 2   # (an ice world's: frozen water, frosted lawns, conifers)
+		var hot := planet != null and planet.shape != null and planet.shape.sea == 3    # (a lava world's: no plant lives there - no trees, flowers or lawns)
 		_stop = [false]
 		var stop := _stop
 		var out := {}   # (the worker's: into this, not into the town - it may be gone first: _exit_tree lets the job go)
 		_out = out
 		_task = Jobs.add(func():
 			if not stop[0]:
-				out.merge(_make(kind, seed, empire, stop, cold)), false, "town")
+				out.merge(_make(kind, seed, empire, stop, cold, hot)), false, "town")
 	elif not on and built:
 		for ch in get_children():
 			if not ch is OmniLight3D:
@@ -694,8 +695,9 @@ func is_built() -> bool:
 # --- The layout and its mesh (on a worker) --------------------------------------------
 
 ## Everything built: {mesh, solids, grid, spots, port}.
-static func _make(kind: String, seed: int, empire: String, stop: Array = [false], cold := false) -> Dictionary:
+static func _make(kind: String, seed: int, empire: String, stop: Array = [false], cold := false, hot := false) -> Dictionary:
 	var b := Builder.new()
+	b.hot = hot
 	b.rng.seed = seed
 	b.taper = float((LOOKS.get(empire, LOOKS[""]) as Array)[12])
 	b.emp = empire
@@ -824,6 +826,7 @@ class Builder:
 	var holes: Array = []        # Rect2s: its canals' channels (the paving cut round them)
 	var place_lamps: Array = []  # (the places' own lamps: TownLamps.place takes them in)
 	var cold := false            # (an ice world's town)
+	var hot := false             # (a lava world's town: no plants - leaves and flowers left out, lawns bare earth: quad / quad_n)
 	var _dice: RandomNumberGenerator = null   # (dress: the layout's dice, kept while the ornaments throw their own)
 	var _odice := RandomNumberGenerator.new()
 
@@ -957,8 +960,17 @@ class Builder:
 	func grid() -> Dictionary:
 		return CosmosSolids.grid_of(solids)
 
+	## (A lava world's town) false for a leaf's or a flower's colour slot: nothing grows there.
+	func _plant_ok(col: Color) -> bool:
+		var s := roundi(col.r * 255.0)
+		return s != LEAF and s != BLOOM
+
 	## A quad a, b, c, d (in order round it) facing `n`.
 	func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, col: Color) -> void:
+		if hot and not _plant_ok(col):
+			return
+		if hot and roundi(col.r * 255.0) == LAWN:
+			col.r = EARTH / 255.0
 		var base := verts.size()
 		verts.append_array([a, b, c, d])
 		for k in 4:
@@ -1005,6 +1017,10 @@ class Builder:
 
 	## A quad with a normal at each corner (smooth shading: lathes, tubes).
 	func quad_n(a: Vector3, b: Vector3, c: Vector3, d: Vector3, na: Vector3, nb: Vector3, nc: Vector3, nd: Vector3, col: Color) -> void:
+		if hot and not _plant_ok(col):
+			return
+		if hot and roundi(col.r * 255.0) == LAWN:
+			col.r = EARTH / 255.0
 		var base := verts.size()
 		verts.append_array([a, b, c, d])
 		norms.append_array([na, nb, nc, nd])
@@ -1621,6 +1637,8 @@ class Builder:
 
 	## A cypress standing in the ground at `at`, `h` tall.
 	func cypress(at: Vector3, h := 4.2) -> void:
+		if hot:
+			return   # (a lava world's town: no trees)
 		box(at + Vector3(-0.07, 0, -0.07), at + Vector3(0.07, h * 0.14, 0.07), WOOD, false, 1 | 2)
 		lathe(at + Vector3(0, h * 0.1, 0), [Vector2(0.12, 0.0), Vector2(h * 0.105, h * 0.14), Vector2(h * 0.095, h * 0.45), Vector2(h * 0.05, h * 0.75), Vector2(0.0, h * 0.9)], 7, LEAF, false)
 		solids.append(AABB(at - Vector3(0.3, 0, 0.3), Vector3(0.6, h * 0.8, 0.6)))

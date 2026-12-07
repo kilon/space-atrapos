@@ -166,11 +166,11 @@
    "change": "Rows must keep the model's path as metadata."
   },
   "func _fill_files": {
-   "hash": "8b3233cd7d5b",
+   "hash": "8f66e1b9657c",
    "role": "Fills the models list, filtered by the search words and the category, with thumbnails.",
-   "how": "Makes the thumbnail maker if needed (with the turntable hover), then adds each matching file with a cached thumbnail or asks for one; characters show gold and edited models green.",
+   "how": "Makes the thumbnail maker if needed (with the turntable hover), then adds each matching file with a cached thumbnail or asks for one; character files (a mod's) show gold and edited models green, each with a tooltip saying so.",
    "why": "Thumbnails are made only while the list is visible, so a hidden editor costs nothing.",
-   "change": "Search matches every word in the path. The colours and tooltips explain the states; keep them in step with `has_override`."
+   "change": "Search matches every word in the path. The colours and tooltips explain the states; keep them in step with `has_override` and `MeshIO.is_character`."
   },
   "func save": {
    "hash": "f0f0c9a58b8f",

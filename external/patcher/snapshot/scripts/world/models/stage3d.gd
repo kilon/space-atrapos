@@ -2,8 +2,9 @@ class_name Stage3D
 extends Node
 ## The 3D stage: where the game's 3D characters are drawn, live, for its 2D
 ## world (the first step of the game turning 3D: the automaton on foot is its
-## actual model - art/player_3d/player.glb, exported from Blender by
-## external/blender/automaton/build.py "export" - not pictures of it).
+## actual model, not pictures of it). The characters are made by the game's own
+## code (Characters - scripts/world/models/android/: no model files): their
+## scenes and facts (clips, marks, points, materials) are asked for there.
 ##
 ## One SubViewport (a world of its own, transparent) holds a row of up to SLOTS
 ## cells, CELL px each; a character claims a cell (claim) and gets its model
@@ -30,9 +31,11 @@ const FLAT := preload("res://shaders/flat_part.gdshader")
 const PBR := preload("res://shaders/pbr_part.gdshader")
 const HIDDEN := preload("res://shaders/hidden_part.gdshader")
 
+const Characters := preload("res://scripts/world/models/android/characters.gd")
+
 static var _it: Stage3D
 static var _scenes := {}                    # id -> PackedScene
-static var _infos := {}                     # id -> model.json
+static var _infos := {}                     # id -> its facts (Characters.info)
 static var _mats := {}                      # id -> [Material per surface]
 
 var viewport: SubViewport
@@ -42,39 +45,36 @@ var _pool := {}                             # id -> [model instances not in use]
 var _t := 0.0
 
 
+## Where a character's own clips made in the Animation editor live (art/<id>_3d/clips/ - the game's, or a mod's).
 static func model_dir(id: String) -> String:
 	return "res://art/%s_3d/" % id
 
 
 static func has_model(id: String) -> bool:
-	return _infos.has(id) or (FileAccess.file_exists(model_dir(id) + "model.json") and ResourceLoader.exists(model_dir(id) + id + ".glb"))
+	return Characters.has(id)
 
 
-## A character's gear, not a character (its model.json's "kind": the automaton's rifle, its holster - CosmosModels
-## puts them on the characters that wear them).
+## A character's gear, not a character (the automaton's rifle, the Minotaur's labrys - CosmosModels puts them on the
+## characters that wear them).
 static func is_gear(id: String) -> bool:
-	return has_model(id) and str(info(id).get("kind", "")) == "gear"
+	return Characters.is_gear(id)
 
 
-## Every character with a model (art/<id>_3d/), its gear left out.
+## Every character, its gear left out.
 static func characters() -> Array:
-	var out: Array = []
-	for dir in DirAccess.get_directories_at("res://art"):
-		if dir.ends_with("_3d") and has_model(dir.trim_suffix("_3d")) and not is_gear(dir.trim_suffix("_3d")):
-			out.append(dir.trim_suffix("_3d"))
+	var out: Array = Characters.ids()
 	out.sort()
 	return out
 
 
-## Gear `id`'s scene (its override, if the mesh editor made one) - loaded ahead by warm(); on a worker
-## (CosmosModels.premerge) one not yet loaded is read without being remembered.
+## Gear `id`'s scene - made ahead by warm() (on a worker, CosmosModels.premerge, it's made there if it wasn't).
 static func gear_scene(id: String) -> PackedScene:
 	if _scenes.has(id):
 		return _scenes[id]
 	if not has_model(id):
 		return null
 	if OS.get_thread_caller_id() != OS.get_main_thread_id():
-		return preload("res://scripts/world/models/model_override.gd").build(model_dir(id) + id + ".glb")
+		return Characters.scene(id)
 	return _scene(id)
 
 
@@ -311,10 +311,9 @@ static func ease_steps(a: Animation, over: float) -> int:
 
 static func info(id: String) -> Dictionary:
 	if not _infos.has(id):
-		var parsed = JSON.parse_string(FileAccess.get_file_as_string(preload("res://scripts/world/models/model_override.gd").read(model_dir(id) + id + ".glb", "model.json")))
-		var d: Dictionary = parsed if parsed is Dictionary else {"clips": {}, "materials": {}}
-		d["fps"] = float(d.get("fps", 30))
-		d["stand_m"] = float(d.get("stand_m", 1.89))
+		var d := Characters.info(id)
+		if d.is_empty():
+			return {"clips": {}, "materials": {}, "fps": 30.0, "stand_m": 1.89}
 		_infos[id] = d
 	return _infos[id]
 
@@ -452,8 +451,7 @@ static func _lin(x: float) -> float:
 
 static func _scene(id: String) -> PackedScene:
 	if not _scenes.has(id):
-		# (the mesh editor's override of it, if there is one: art/overrides/)
-		_scenes[id] = preload("res://scripts/world/models/model_override.gd").scene(model_dir(id) + id + ".glb")
+		_scenes[id] = Characters.scene(id)
 	return _scenes[id]
 
 
@@ -559,56 +557,55 @@ func _process(delta: float) -> void:
 		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-## Every 3D character's model loaded, made and drawn once, unseen - on the
-## loading screen, never in play (awaitable).
+## Live reload: the code that makes the characters changed - everything made from it dropped (scenes, facts, merged
+## meshes, the stage's spare models), to be made anew. True when it did (the walker re-dresses: CosmosWalker).
+static func refresh() -> bool:
+	if not Characters.stale():
+		return false
+	_scenes.clear()
+	_infos.clear()
+	_mats.clear()
+	for id in Characters.ids() + Characters.GEAR_OF.keys():
+		CosmosModels.forget(str(id))
+	if _it != null and is_instance_valid(_it):
+		for id in _it._pool:
+			for c: Dictionary in _it._pool[id]:
+				(c["model"] as Node).queue_free()
+		_it._pool.clear()
+	return true
+
+
+## Every 3D character made (by the game's code, on a worker - or read from the cache), drawn once, unseen - on the
+## loading screen, never in play (awaitable). Characters.progress counts them (the title's TitleWork shows it).
+## `id` read from its bake (Characters.cached) by the engine's threaded loader, a frame at a time - false when there's none.
+## (Never a ResourceLoader.load on a worker task of ours: quitting meanwhile, the engine waited for the task and the
+## task for the main thread - the game never closed.)
+static func _read_baked(tree: SceneTree, id: String) -> bool:
+	if Characters.ready(id):
+		return true
+	var path := Characters.cached(id)
+	if path == "" or ResourceLoader.load_threaded_request(path, "PackedScene", false, ResourceLoader.CACHE_MODE_IGNORE) != OK:
+		return false
+	while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await tree.process_frame
+	return Characters.adopt(id, path, ResourceLoader.load_threaded_get(path))
+
+
 static func warm(tree: SceneTree) -> void:
-	# The gear first (the characters are made with theirs on): loaded in the background.
-	for dir in DirAccess.get_directories_at("res://art"):
-		var gid := dir.trim_suffix("_3d")
-		if not dir.ends_with("_3d") or _scenes.has(gid) or not is_gear(gid):
-			continue
-		var gpath := model_dir(gid) + gid + ".glb"
-		if preload("res://scripts/world/models/model_override.gd").has(gpath) or DisplayServer.get_name() == "headless":
-			_scene(gid)
-			continue
-		ResourceLoader.load_threaded_request(gpath)
-		while ResourceLoader.load_threaded_get_status(gpath) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			await tree.process_frame
-		if not _scenes.has(gid):
-			_scenes[gid] = ResourceLoader.load_threaded_get(gpath)
-	for dir in DirAccess.get_directories_at("res://art"):
-		if not dir.ends_with("_3d"):
-			continue
-		var id := dir.trim_suffix("_3d")
-		if not has_model(id) or _scenes.has(id) or is_gear(id):
-			continue
-		var path := model_dir(id) + id + ".glb"
-		var MO := preload("res://scripts/world/models/model_override.gd")
-		if MO.has(path):
-			# (an override - an ECurve object stored from the mesh editor: read from its own file, and its
-			# solids merged for the game, on a worker - a character of ninety solids was a 170 ms frame)
-			info(id)
-			var got := [null, null]
-			var tk := WorkerThreadPool.add_task(func():
-				got[0] = MO.build(path)
-				got[1] = CosmosModels.premerge(got[0], id), false, "Stage3D: a model's override")
-			while not WorkerThreadPool.is_task_completed(tk):
-				await tree.process_frame
-			WorkerThreadPool.wait_for_task_completion(tk)
-			MO.remember(path, got[0])
-			if not _scenes.has(id):
-				_scenes[id] = got[0]
-			CosmosModels.keep(id, got[1])
-			await CosmosModels.warm_variants(tree, id, _scenes.get(id), [CosmosNpc.WEAPONS] + CosmosNpc.WEAPON_HIDE.values())
-			continue
-		if DisplayServer.get_name() == "headless":
-			_scenes[id] = load(path)
-		else:
-			ResourceLoader.load_threaded_request(path)
-			while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-				await tree.process_frame
-			_scenes[id] = ResourceLoader.load_threaded_get(path)
-		info(id)
+	var ids: Array = Characters.ids()
+	Characters.progress = Vector2i(0, ids.size())
+	for id: String in ids:
+		if not _scenes.has(id):
+			if not await _read_baked(tree, id):   # (none made for the code as it is: made now, on a worker)
+				var tk := WorkerThreadPool.add_task(func(): Characters.ensure(id), false, "Stage3D: making " + id)
+				while not WorkerThreadPool.is_task_completed(tk):
+					await tree.process_frame
+				WorkerThreadPool.wait_for_task_completion(tk)
+			for g in info(id).get("gear", []):   # (its gear: made with it)
+				await _read_baked(tree, str(g))
+				_scene(str(g))
+			_scene(id)
+		Characters.progress.x += 1
 		await tree.process_frame
 		var st := stage(tree)
 		while not st.is_inside_tree():

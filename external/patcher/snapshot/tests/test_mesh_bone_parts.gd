@@ -11,7 +11,7 @@ const MeshIO := preload("res://scripts/editor/mesh/mesh_io.gd")
 
 
 ## (the automaton by default: the pirate may have an override for a moment while another test runs)
-func _open(path := "res://art/player_3d/player.glb") -> Control:
+func _open(path := "res://tests/fixtures/art/player_3d/player.glb") -> Control:
 	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
 	check(ed.open_now(path), "the character opens")
@@ -184,7 +184,7 @@ func test_saved_merged_and_animated() -> void:
 	await _done(ed)
 	tree.root.add_child(n)
 	var body: MeshInstance3D = n.find_child("Body", true, false)
-	var base: Node3D = MeshIO.read("res://art/player_3d/player.glb")   # (the model's own skinned layers - its Detail - aren't parts made here)
+	var base: Node3D = MeshIO.read("res://tests/fixtures/art/player_3d/player.glb")   # (the model's own skinned layers - its Detail - aren't parts made here)
 	var own := base.find_children("*", "MeshInstance3D", true, false).map(func(m): return str(m.name))
 	base.free()
 	var others := n.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m != body and m.skin != null and not str(m.name) in own)
@@ -199,7 +199,7 @@ func test_saved_merged_and_animated() -> void:
 	var merged_n := m.surface_get_array_len(0)
 	check(others.all(func(o): return not o.visible), "drawn as part of the body")
 	CosmosModels._meshes.erase("player")
-	var plain: Node3D = MeshIO.read("res://art/player_3d/player.glb")
+	var plain: Node3D = MeshIO.read("res://tests/fixtures/art/player_3d/player.glb")
 	tree.root.add_child(plain)
 	CosmosModels.apply(plain, "player")
 	var plain_n: int = (plain.find_child("Body", true, false) as MeshInstance3D).mesh.surface_get_array_len(0)

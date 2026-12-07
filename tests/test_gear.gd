@@ -1,6 +1,6 @@
 extends TestCase
-## A character's gear - assets of their own (art/<gear>_3d/: the automaton's rifle), put on at run time:
-## not in the character's own model, listed by its model.json, never taken for a character, and merged onto it in
+## A character's gear - assets of their own (made with their character by the game's code: the automaton's rifle), put
+## on at run time: not in the character's own model, listed in its facts, never taken for a character, and merged onto it in
 ## play (one draw) skinned to its bones - the rifle on "gun" and its folding pieces. No box on its hip (2026-12-06).
 
 
@@ -14,7 +14,7 @@ func test_the_automaton_wears_its_gear() -> void:
 	check(not Stage3D.characters().has("rifle"), "rifle: not taken for a character")
 	check(Stage3D.characters().has("player"), "the automaton still a character")
 	# Its own model has no rifle: no part on the gun's bones.
-	var root: Node = (load("res://art/player_3d/player.glb") as PackedScene).instantiate()
+	var root: Node = Stage3D._scene("player").instantiate()
 	var body: MeshInstance3D = root.find_child("Body", true, false)
 	var sk := body.get_node(body.skeleton) as Skeleton3D
 	var gun := sk.find_bone("gun")
@@ -60,7 +60,7 @@ func test_the_minotaur_carries_its_labrys() -> void:
 		"throne_rise: its length and its roar as the game times them")
 	check(bool(clips.get("throne_idle", {}).get("loop", false)) and bool(clips.get("guard", {}).get("loop", false)), "seated, and on guard: loops")
 	check(int(Stage3D.info("minotaur").get("triangles", 0)) < 20000, "armoured, still under 20,000 triangles (%d)" % int(Stage3D.info("minotaur").get("triangles", 0)))
-	var root: Node = (load("res://art/minotaur_3d/minotaur.glb") as PackedScene).instantiate()
+	var root: Node = Stage3D._scene("minotaur").instantiate()
 	var body: MeshInstance3D = root.find_child("Body", true, false)
 	var sk := body.get_node(body.skeleton) as Skeleton3D
 	var lb := sk.find_bone("labrys")

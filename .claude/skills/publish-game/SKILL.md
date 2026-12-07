@@ -10,7 +10,8 @@ Follow CLAUDE.md's "Commands" section and the release-builds-itch / publish-game
 1. The version: the open version file's id (data/patches/version_*.json, "open": true) and the newest patch id.
    Warn if `python3 tools/patch.py status` shows unpublished changes (they won't be in this build).
 2. Export Linux / Windows Desktop from a clean `git worktree` of the pushed commit (.godot copied in,
-   `godot --headless --import` first; Linux windowed with `-- --bot --mute` for the shader baker); zip as
+   `godot --headless --import` first, then `godot --headless --path . -s tools/bake_characters.gd` - the characters made by
+   code, baked into art/characters/<signature>/ (git-ignored: without it the players' game makes them at the title); Linux windowed with `-- --bot --mute` for the shader baker); zip as
    SpaceAtrapos-<version>-p<patch>-{linux,windows}.zip in ~/space-atrapos-builds. NO Web export (the rule since 2026-12-07).
 3. (No web probe - there is no web version.)
 4. itch.io via the driver (the user logs in themselves): upload the two, delete the old uploads, set p_linux / p_windows

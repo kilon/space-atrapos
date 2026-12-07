@@ -12,7 +12,7 @@ const MeshIO := preload("res://scripts/editor/mesh/mesh_io.gd")
 func _pirate() -> Control:
 	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
-	check(ed.open_now("res://art/pirate_3d/pirate.glb"), "the pirate opens")
+	check(ed.open_now("res://tests/fixtures/art/pirate_3d/pirate.glb"), "the pirate opens")
 	return ed
 
 
@@ -115,7 +115,7 @@ func test_saved_and_merged_in_the_game() -> void:
 	check(not (others[0] as MeshInstance3D).visible, "the box is drawn as part of the body")
 	var merged_n := m.surface_get_array_len(0)
 	CosmosModels._meshes.erase("pirate")
-	var plain: Node3D = MeshIO.read("res://art/pirate_3d/pirate.glb")
+	var plain: Node3D = MeshIO.read("res://tests/fixtures/art/pirate_3d/pirate.glb")
 	tree.root.add_child(plain)
 	CosmosModels.apply(plain, "pirate")
 	var plain_n: int = (plain.find_child("Body", true, false) as MeshInstance3D).mesh.surface_get_array_len(0)

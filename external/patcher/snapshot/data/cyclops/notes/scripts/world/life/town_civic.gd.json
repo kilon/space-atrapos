@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const VERSION": {
-   "hash": "9bce876fd20e",
+   "hash": "afdc5a90dcb1",
    "role": "The civic buildings' version and their measures: kit cell, sizes per role, ceiling and floor heights, the jail's cell and corridor depths, the mayor's and prisoners' dress, the prisoners' crimes and pleas, the traders' goods.",
-   "change": "Bump VERSION after any change to the plan or the geometry: towns built with another value rebuild in place. SIZE rows: [front min, front max, deep min, deep max, porch m]."
+   "change": "Bump VERSION after any change to the plan or the geometry - or to what any town builds (2: lava worlds' towns without plants): towns built with another value rebuild in place. SIZE rows: [front min, front max, deep min, deep max, porch m]."
   },
   "func plan": {
    "hash": "2a75b54e7a5d",

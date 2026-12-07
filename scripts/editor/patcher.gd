@@ -231,6 +231,7 @@ const TRACKED := ["gd", "tscn", "tres", "gdshader", "gdshaderinc", "json", "md",
 	"png", "jpg", "jpeg", "webp", "wav", "ogg", "mp3", "ttf", "otf"]
 const ROOT_SKIP := ["build", "export"]          # (build outputs - only at the project's root)
 const EXTERNAL_SKIP := ["renders", "previous_art"]   # (under external/: big render dumps, not tracked)
+const MADE_SKIP := ["res://art/characters/", "res://tests/fixtures/"]   # (made by tools/bake_characters.gd: patch.py's SKIP_PATHS)
 
 func unpublished() -> Dictionary:
 	if not FileAccess.file_exists(TRACK + "manifest.json"):
@@ -280,7 +281,7 @@ func _tracked_files(dir: String) -> Array:
 			out.append((dir + f).trim_prefix("res://"))
 	var rel := dir.trim_prefix("res://")
 	for sub in d.get_directories():
-		if sub.begins_with(".") or sub == "__pycache__" or dir + sub + "/" == TRACK or dir + sub + "/" == CLAUDE_DIR or dir + sub + "/" == REPORTS_DIR:
+		if sub.begins_with(".") or sub == "__pycache__" or dir + sub + "/" == TRACK or dir + sub + "/" == CLAUDE_DIR or dir + sub + "/" == REPORTS_DIR or dir + sub + "/" in MADE_SKIP:
 			continue
 		if rel == "" and sub in ROOT_SKIP:
 			continue

@@ -22,9 +22,7 @@ const PRELOAD := ["res://scenes/world/cosmos.tscn", "res://scripts/sim/player_da
 ## The megaships' scripts (loaded by path - no class names; ~40 ms each to compile): loaded on a thread at the title
 ## (with LATER), and the game makes its megaship once they're in (mega_fleet.gd) - never compiled in a frame of play.
 const MEGA := ["res://scripts/sim/megaships.gd", "res://scripts/world/space/mega_fleet.gd", "res://scripts/world/space/megaship.gd", "res://scripts/world/space/mega_city.gd"]
-const FIRST_PEOPLE := ["player", "minoan", "guard", "kilon"]
 const LATER := ["res://scenes/ui/ship_menu.tscn", "res://scenes/ui/station_menu.tscn"] + MEGA
-const LATER_PEOPLE := ["pirate", "athenian", "spartan", "mycenaean", "ionian", "cycladic"]
 static var _later_asked := false
 static var done := false
 static var _pre := {}
@@ -323,15 +321,11 @@ static func _first() -> Array:
 	var out: Array = PRELOAD.duplicate()
 	if OS.has_feature("web"):
 		out = out.filter(func(p): return not p in DIRECT)
-	for id in FIRST_PEOPLE:
-		out.append("res://art/%s_3d/%s.glb" % [id, id])
-	return out
+	return out   # (the characters aren't files to load: Stage3D.warm makes them)
 
 
 static func _later() -> Array:
 	var out: Array = LATER.duplicate() if not OS.has_feature("web") else []
-	for id in LATER_PEOPLE:
-		out.append("res://art/%s_3d/%s.glb" % [id, id])
 	return out
 
 

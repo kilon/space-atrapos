@@ -182,9 +182,9 @@
    "change": "Goods aren't copied back: members' `goods` dictionaries are shared with the nodes (`t.goods = m[\"goods\"]`) - keep that sharing."
   },
   "func _put_in": {
-   "hash": "b5569554d61a",
-   "role": "Puts one queued person in the world: a raider, a pack donkey or a traveller.",
-   "how": "Raiders spawn at their given spot as pirate CosmosTravellers; donkeys as CosmosCreatures with their goods as meta; others as CosmosTravellers linked to the group, each at its column place; all registered in the Cosmos's npcs / creatures.",
+   "hash": "722f9b07fba0",
+   "role": "Puts one queued person in the world: a raider, a pack beast (a donkey, or on a lava world a vent crab) or a traveller.",
+   "how": "Raiders spawn at their given spot as pirate CosmosTravellers; pack beasts as calm CosmosCreatures with their goods as meta - a donkey, or a vent crab where the planet has lava seas (`sea` 3: no donkey lives there); others as CosmosTravellers linked to the group, each at its column place; all registered in the Cosmos's npcs / creatures.",
    "why": "One a frame keeps arrivals smooth; registering with the Cosmos lets its distance culling and combat see them.",
    "change": "Skips quietly if the group was put away meanwhile. New member kinds need a branch here."
   },

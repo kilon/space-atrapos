@@ -21,7 +21,7 @@ extends RefCounted
 ## and the town's people read the same.
 ## Live: a town built before these were (no "civic_v" meta - or an older VERSION) is rebuilt in place by Cosmos.
 
-const VERSION := 1
+const VERSION := 2   # (2: towns on lava worlds rebuilt without their plants)
 const C := 4.0                 # m: the building kit's cell (BuildKit.CELL)
 const ROLES := ["hall", "guard", "market"]
 ## Each one's size in cells: [along its front least, most; deep least, most], and its porch (m before its front wall).

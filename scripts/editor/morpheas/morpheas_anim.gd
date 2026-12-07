@@ -12,7 +12,7 @@ extends RefCounted
 ##                gait - no skeleton - and the rigged or flying ones it builds too;
 ##   "shader"   - motion in the shader (the dragonfly's wings, the aeromanta's waves): their
 ##                uniforms (phase, flap, wave, bend) driven as the game drives them;
-##   "clips"    - a Blender-made character's clips (its AnimationPlayer, advanced by hand);
+##   "clips"    - a character's clips (its AnimationPlayer, advanced by hand);
 ##   "clock"    - any shader with a `clock` uniform (monster.gdshader's sway): set to the
 ##                preview's time, so it pauses and slows - TIME itself can't be.
 ## The time, the play state and the inputs outlive a rebuild of the same asset: an edit

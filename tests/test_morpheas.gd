@@ -665,7 +665,8 @@ func test_modelling_is_part_of_morpheas() -> void:
 	check("Minoan ships - Fighter" in labels and "Spartan ships - Hauler" in labels and "Sea People ships - Fighter" in labels and "Independent ships - Trader" in labels and not "Minoan ships - Small" in labels, "a ship entry each empire and class, named by its empire")
 	check("Plants - Olive" in labels and "Space monsters - Hydra" in labels and "Stars - Pulsar" in labels, "a plant, a monster, a star: each its own entry")
 	check("Athenian trader inside" in labels and "Your ship (Minoan hauler) inside" in labels and "Mycenaean space stations inside" in labels, "the insides: a ship class's, yours, a station's")
-	check(not all.any(func(e): return str(e["id"]) == "character") and not all.any(func(e): return str(e["id"]) == "trader_interior" and not e.get("inside", false)), "the Blender characters in Static; the insides only under their assets")
+	check(all.any(func(e): return str(e["id"]) == "char_player" and str(e.get("cat", "")) == "Characters") and all.filter(func(e): return str(e["id"]).begins_with("char_")).size() >= 13, "every character an entry of its own (made by code)")
+	check(not all.any(func(e): return str(e["id"]) == "trader_interior" and not e.get("inside", false)), "the insides only under their assets")
 	var tr: Dictionary = all.filter(func(e): return str(e["label"]) == "Athenian trader inside")[0]
 	m.select(str(tr["id"]), tr["set"], tr["emp"])
 	check(str(m.adapter["id"]) == "trader_interior" and str(m.params.get("hull")) == "trader" and m.emp == "athens" and m.model.is_current(tr), "an inside opened: its generator at that class, that empire")
@@ -777,7 +778,7 @@ func test_rebuild_keeps_your_layer() -> void:
 	check(is_instance_valid(copy) and copy in ed.parts(), "the solid kept")
 	# an ECurve model opened: no build in it
 	ed.dirty = false
-	ed.open_now("res://art/pirate_3d/pirate.glb")
+	ed.open_now("res://tests/fixtures/art/pirate_3d/pirate.glb")
 	m.focus("model")
 	await tree.process_frame
 	check(m.model.base_root() == null and not m.view.placed() and m.model.stage == "model", "a model of yours: no build in it, modelling in focus")
@@ -1161,14 +1162,19 @@ func test_shader_and_kit_motion() -> void:
 
 
 func test_character_clips_listed_and_played() -> void:
-	var a := MorpheasAdapters.find(MorpheasAdapters.all(), "character")
-	check(not a.is_empty() and str(a["category"]) == "Characters", "a Characters adapter")
-	check((a["params"][0][2] as Array).has("player") and (a["params"][0][2] as Array).has("pirate"), "the Blender characters listed (%s)" % str(a["params"][0][2]))
-	var m: Control = await _open_on("character")
+	var a := MorpheasAdapters.find(MorpheasAdapters.all(), "char_pirate")
+	check(not a.is_empty() and str(a["category"]) == "Characters" and str(a["source"]).ends_with("skins/pirate.gd"), "the pirate's entry: its skin's code")
+	var m := _open()
+	await _wait(func(): return m._task < 0 and not m._want and not m.view.busy(), 600)
+	m.select("char_pirate")
+	var t0 := Time.get_ticks_msec()   # (made from its code here: the coat's drape takes seconds)
+	while Time.get_ticks_msec() - t0 < 60000 and not (m._task < 0 and not m._want and not m.view.busy() and m.view.anim._live and str(m.view.anim.owner_id) == "char_pirate"):
+		await tree.process_frame
+	m.view.frame()
 	var A: MorpheasAnim = m.view.anim
 	check(A.kind == "clips" and not A.bones_editable, "its clips played, its bones read-only")
 	var clips: Array = A.defs[0][2] if not A.defs.is_empty() else []
-	check(clips.size() > 3 and clips.has("idle") and clips.has("walk"), "its clips listed (%s)" % str(clips))
+	check(clips.size() > 3 and clips.has("guard") and clips.has("walk"), "its clips listed (%s)" % str(clips))
 	check(m.view.shown_bones().size() > 10, "its skeleton drawn (%d bones)" % m.view.shown_bones().size())
 	A.set_input("clip", "walk")
 	await tree.process_frame
@@ -1547,7 +1553,7 @@ func test_inspector_follows_the_model_opened() -> void:
 			if it.visible:
 				out.append(it.get_text(0).get_slice(" ", 0))
 		return out
-	ed.open_now("res://art/pirate_3d/pirate.glb")
+	ed.open_now("res://tests/fixtures/art/pirate_3d/pirate.glb")
 	await tree.process_frame
 	var n1: Array = names.call()
 	check(n1.has("Rig") and not n1.has("Generator"), "a character's rig listed - no generator's build left from before (%s)" % str(n1.slice(0, 6)))
@@ -1570,7 +1576,7 @@ func test_generator_controls_only_for_code_previews() -> void:
 	var seen := func() -> Array:
 		return ["Seed", "Reroll", "ParamsButton"].filter(func(n): var c := m.find_child(n, true, false) as Control; return c != null and c.visible)
 	check((seen.call() as Array).size() == 3, "a code preview: its seed, Reroll, Parameters (%s)" % str(seen.call()))
-	m.model.ed.open_now("res://art/pirate_3d/pirate.glb")
+	m.model.ed.open_now("res://tests/fixtures/art/pirate_3d/pirate.glb")
 	await tree.process_frame
 	await tree.process_frame
 	check((seen.call() as Array).is_empty(), "a model opened: none of them (%s)" % str(seen.call()))

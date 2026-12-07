@@ -57,7 +57,7 @@ var clipboard := {}
 
 var _docs := {}                        # character id -> its document
 var _fresh: Animation = null           # the copy this edit works on (_writable)
-var _loading := ""                     # a model loading on a worker
+var _loading := ""                     # a model being made on a worker
 var _fps := 30.0
 var _prefix := "Rig/Skeleton3D"        # the tracks' path to the skeleton
 var _rows: Array = []                  # per bone: PackedInt32Array of its key frames
@@ -428,11 +428,10 @@ func open_character(id: String) -> void:
 			if _chars.get_item_text(i) == id:
 				_chars.select(i)
 	if not Stage3D._scenes.has(id) and DisplayServer.get_name() != "headless":
-		var path := Stage3D.model_dir(id) + id + ".glb"
-		if ResourceLoader.load_threaded_request(path) == OK:
-			_loading = id
-			_say("loading %s..." % id)
-			return
+		_loading = id   # (made by the game's code on a worker - or read from the cache)
+		set_meta("loading_task", WorkerThreadPool.add_task(func(): Stage3D.Characters.ensure(id), false, "Animation: making " + id))
+		_say("making %s..." % id)
+		return
 	_show_model(id)
 
 
@@ -1146,13 +1145,12 @@ func toggle_play() -> void:
 
 func _process(delta: float) -> void:
 	if _loading != "":
-		var path := Stage3D.model_dir(_loading) + _loading + ".glb"
-		var st := ResourceLoader.load_threaded_get_status(path)
-		if st == ResourceLoader.THREAD_LOAD_LOADED:
-			Stage3D._scenes[_loading] = ResourceLoader.load_threaded_get(path)
+		var tk := int(get_meta("loading_task", -1))
+		if tk < 0 or WorkerThreadPool.is_task_completed(tk):
+			if tk >= 0:
+				WorkerThreadPool.wait_for_task_completion(tk)
+			remove_meta("loading_task")
 			_show_model(_loading)
-		elif st != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			_show_model(_loading)   # (failed on the worker: loaded here)
 		return
 	if not playing:
 		return

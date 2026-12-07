@@ -37,6 +37,29 @@ def tests_in(path):
 RACE = re.compile(r"rid_owner\.h|unimplemented base type encountered|utilities\.h:\d+ update_end")
 
 
+def characters_baked():
+    """The characters already kept in the project for the code as it is (Characters.signature(): an md5 of the makers'
+    scripts, in name order, characters.gd left out - the folder res://art/characters/<its first 16 hex>/)."""
+    import hashlib
+    h = hashlib.md5()
+    base = "scripts/world/models/android/"
+    paths = []
+    for sub in ("", "skins/"):
+        d = os.path.join(ROOT, base + sub)
+        if os.path.isdir(d):
+            paths += [base + sub + x for x in os.listdir(d) if x.endswith(".gd") and x != "characters.gd"]
+    for p in sorted(paths):   # (as the game sorts them: whole paths)
+        with open(os.path.join(ROOT, p), "rb") as fh:
+            h.update(fh.read())
+    sig = h.hexdigest()[:16]
+    folder = os.path.join(ROOT, "art", "characters", sig)
+    stamp = os.path.join(ROOT, "tests", "fixtures", "art", "signature")
+    fixtures = os.path.isfile(stamp) and open(stamp).read().strip() == sig   # (the tests' character files: bake --fixtures)
+    cur = os.path.join(ROOT, "art", "characters", "current.txt")   # (the exported game's signature)
+    current = os.path.isfile(cur) and open(cur).read().strip() == sig
+    return fixtures and current and os.path.isfile(os.path.join(folder, "minotaur_labrys.scn")) and os.path.isfile(os.path.join(folder, "player.scn"))
+
+
 def main():
     args = sys.argv[1:]
     jobs_n = min(16, max(2, (os.cpu_count() or 4) // 2))
@@ -59,6 +82,13 @@ def main():
     jobs.sort(key=lambda j: 0 if j[0] in GROUP else 1)
     os.makedirs(os.path.join(BASE, APP), exist_ok=True)
     t0 = time.time()
+    # The characters made by the game's code, kept in the project first (tools/bake_characters.gd: nothing to do when
+    # they're current) - else every test process would make its own (the coats take ~10 s each).
+    if jobs and not characters_baked():
+        b = subprocess.run(["godot", "--headless", "--path", ROOT, "-s", "tools/bake_characters.gd", "--", "--fixtures"],
+                           env=dict(os.environ, XDG_DATA_HOME=os.path.join(WORK, "bake")), capture_output=True, text=True, timeout=900)
+        if b.returncode != 0:
+            print("bake_characters failed:\n" + (b.stdout + b.stderr)[-2000:])
 
     def run(idx_job):
         idx, (stem, names) = idx_job

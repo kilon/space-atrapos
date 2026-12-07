@@ -100,7 +100,7 @@ func test_cuts_on_one_side_mirrored() -> void:
 func test_a_character_follows_its_twin_bones() -> void:
 	var ed: Control = ECurvesAt.open(tree)
 	await tree.process_frame
-	check(ed.open_now("res://art/pirate_3d/pirate.glb"), "the pirate opens")
+	check(ed.open_now("res://tests/fixtures/art/pirate_3d/pirate.glb"), "the pirate opens")
 	ed.select_part(ed.parts()[0])
 	ed.enter_edit(true)
 	var tw: PackedInt32Array = ed._bones_twin()

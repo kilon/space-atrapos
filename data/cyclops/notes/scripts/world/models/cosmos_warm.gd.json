@@ -51,18 +51,18 @@
    "change": "Cosmos's build calls it in a loop with a frame between; one load per call keeps each frame short."
   },
   "func _first": {
-   "hash": "390728883988",
+   "hash": "5323cbe1094f",
    "role": "The paths a new game needs before it can start.",
-   "how": "`PRELOAD` (minus `DIRECT` on the web) plus the glb of each of `FIRST_PEOPLE`.",
-   "why": "`loads_done` waits on exactly these, so the list decides how long the game waits.",
+   "how": "`PRELOAD`, minus `DIRECT` on the web (those are loaded a frame at a time there).",
+   "why": "`loads_done` waits on exactly these, so the list decides how long the game waits. The characters are made by Stage3D.warm, not loaded as files.",
    "change": "Keep it short: everything here delays the start if it's not yet loaded."
   },
   "func _later": {
-   "hash": "5419c149fda5",
-   "role": "The paths loaded after the first set: menus (desktop) and other empires' people.",
-   "how": "`LATER` (not on the web) plus the glb of each of `LATER_PEOPLE`.",
-   "why": "Loading them after, not alongside, lets the first set finish sooner, which matters most in a browser.",
-   "change": "Add models of people met later (towns, hangars) here."
+   "hash": "1b391dcd913f",
+   "role": "The paths loaded after the first set: the menus and the megaships' scripts (not on the web).",
+   "how": "`LATER`, or nothing on the web (`DIRECT` loads them there).",
+   "why": "Loading them after, not alongside, lets the first set finish sooner.",
+   "change": "Add paths needed later in play (menus, scripts loaded by path) to `LATER`."
   },
   "func _ask": {
    "hash": "3461407b3b3c",
@@ -477,9 +477,9 @@
    "hash": "50759b498ba6"
   },
   "const MMC": {
-   "hash": "ad63e7835313",
-   "role": "MMC (mm_compat.gd, loaded by path): the warm-up's MultiMeshes with custom data carry white colours in the web's renderer, as the game's do. Then what's done and loaded: `PER_FRAME` draws a frame; `PRELOAD` and `FIRST_PEOPLE` - the scene, scripts, HUD and character models a new game needs first (the game waits for them); `LATER` and `LATER_PEOPLE` - menus and other empires' people, loaded after. With them MEGA: the megaships' scripts (loaded by path), loaded on a thread with LATER.",
-   "change": "Add a path or a character id to the list matching when it's first needed; models are found as res://art/<id>_3d/<id>.glb. Raising `PER_FRAME` finishes sooner but lengthens title frames."
+   "hash": "3b179abeb7a0",
+   "role": "MMC (mm_compat.gd, loaded by path): the warm-up's MultiMeshes with custom data carry white colours in the web's renderer, as the game's do. Then what's done and loaded: `PER_FRAME` draws a frame; `PRELOAD` - the scene, scripts and HUD a new game needs first (the game waits for them); `LATER` - the menus, loaded after; with them MEGA: the megaships' scripts (loaded by path), loaded on a thread with LATER. The characters aren't here: they're made by code, not loaded (Stage3D.warm).",
+   "change": "Add a path to the list matching when it's first needed. Raising `PER_FRAME` finishes sooner but lengthens title frames."
   },
   "func _spells": {
    "role": "Draws the spells' looks once: a lightning arc's ribbon and the Aegis Dome (spell_look.gd).",

@@ -67,13 +67,12 @@ static func all(registry := CustomAssets.REGISTRY) -> Array:
 		{"id": "aeromanta", "label": "Aeromanta", "category": "Fauna", "source": "res://scripts/world/life/cosmos_aeromanta.gd",
 			"about": "The aeromanta's own model (CosmosAeromanta): the gliding disc, its wings' wave in its shader.",
 			"empires": [], "params": _beast_params("aeromanta"), "build": _beast.bind("aeromanta")},
-		{"id": "character", "label": "Characters (Blender)", "category": "Characters", "source": "res://scripts/world/models/cosmos_models.gd",
-			"about": "A character made in Blender (art/<id>_3d), as the game draws it (CosmosModels.apply - this code: merged, physically based) on its skeleton, its clips played. Its geometry, bones and moves are read-only here: they come from external/blender/automaton (moves.py).",
-			"empires": [], "params": [["character", "player", _characters()]], "build": _character},
+		# (the characters: an entry each - its skin's code - after this list)
 		{"id": "rock", "label": "Asteroids", "category": "Rocks", "source": "res://scripts/world/space/cosmos_rocks.gd",
 			"about": "A lumpy asteroid (CosmosRocks._rock_mesh) in its field's mineral tone.",
 			"empires": [], "params": [["kind", "iron", ["iron", "titanium", "platinum"]], ["size", 20.0, 2.0, 80.0]], "build": _rock},
 	]
+	out.append_array(_character_entries())   # (the characters, made by the game's code: a skin each)
 	out.append_array(MorpheasAdaptersWorld.list())   # (the rest of the game's looks: interiors, planets, underwater... - its own file)
 	out.append_array(MorpheasAdaptersTex.list())   # (the procedural textures: their own file)
 	for a in CustomAssets.list(registry):
@@ -687,34 +686,52 @@ static func _has_fn(s: GDScript, f: String) -> bool:
 	return s.get_script_method_list().any(func(d): return d["name"] == f)
 
 
-## The characters made in Blender: art/<id>_3d with its model and model.json.
-static func _characters() -> Array:
-	return Stage3D.characters()   # (their gear - a rifle, a holster - isn't one: a model of its own)
+## The characters (Stage3D.Characters): who each is, for its entry.
+const CHARACTER_LABELS := {"player": "The automaton", "pirate": "Pirate", "kilon": "Kilon Alios", "minoan": "Minoan android",
+	"guard": "Palace guard", "athenian": "Athenian android", "spartan": "Spartan android", "mycenaean": "Mycenaean android",
+	"ionian": "Ionian android", "cycladic": "Cycladic android", "skeleton": "Skeleton", "demon": "Demon", "minotaur": "The Minotaur"}
+const CHARACTER_BUILD := "res://scripts/world/models/android/build.gd"
 
 
-## A Blender-made character as the game dresses it (this code's apply(): its parts merged into one
-## physically based surface, as CosmosNpc and the walker do), on its skeleton, with its clips
+## A Generated entry for every character: its source its skin (scripts/world/models/android/skins/<skin>.gd - made
+## of the kit's parts on the androids' skeleton, its moves from moves.gd), built as the game builds it.
+static func _character_entries() -> Array:
+	var out: Array = []
+	var B = load(CHARACTER_BUILD)
+	for id: String in Stage3D.characters():
+		out.append({"id": "char_" + id, "label": str(CHARACTER_LABELS.get(id, id.capitalize())), "category": "Characters",
+			"source": "res://scripts/world/models/android/skins/%s.gd" % B.skin_name(id),
+			"about": "A character made by the game's code: this skin's parts (the kit - scripts/world/models/android/kit.gd) on the androids' skeleton (bones.gd), its clips from moves.gd solved by rig.gd (build.gd puts it together), drawn as the game draws it (CosmosModels.apply: merged, physically based). Change its code and it's made anew - and the game's characters with it once saved.",
+			"empires": [], "params": [], "build": _character.bind(id)})
+	return out
+
+
+## A character made from its skin's code as edited (`s`), dressed as the game dresses it (CosmosModels.apply: its
+## parts merged into one physically based surface, as CosmosNpc and the walker do), on its skeleton, with its clips
 ## (the preview plays them: MorpheasAnim - their loops set as the game sets them, Stage3D).
-static func _character(s: GDScript, c: Dictionary) -> Dictionary:
-	var id := str(c["params"].get("character", "player"))
-	if not Stage3D.has_model(id):
-		return {"error": "no model art/%s_3d" % id}
-	var ps: PackedScene = Stage3D._scene(id)
-	if ps == null:
-		return {"error": "art/%s_3d/%s.glb doesn't load" % [id, id]}
-	var model: Node3D = ps.instantiate()
+static func _character(s: GDScript, c: Dictionary, id: String) -> Dictionary:
+	var made: Dictionary = load(CHARACTER_BUILD).build(id, s)
+	if made.is_empty() or made.get("scene") == null:
+		return {"error": "%s couldn't be made from its code" % id}
+	var model: Node3D = (made["scene"] as PackedScene).instantiate()
 	model.name = id.capitalize()
-	var mats: Dictionary = Stage3D.info(id).get("materials", {})
+	var facts: Dictionary = made.get("info", {})
+	facts["fps"] = float(facts.get("fps", 30))
+	facts["stand_m"] = float(facts.get("stand_m", 1.89))
+	CosmosModels.forget(id)   # (merged anew from this build - its colours and parts as the code now has them)
+	Stage3D._infos[id] = facts
+	var mats: Dictionary = facts.get("materials", {})
 	var hide: Array = ["MIN_Bow", "MIN_Axe"] if mats.keys().any(func(k): return str(k).begins_with("MIN_")) else []   # (the Minoan body's other weapons: as the game's rifle-carriers)
-	s.call("apply", model, id, [], hide)
+	CosmosModels.apply(model, id, [], hide)
 	var body: MeshInstance3D = model.find_child("Body", true, false)
 	if body:
 		body.extra_cull_margin = 4.0   # (posed far from its rest box)
 	var sk: Skeleton3D = model.find_child("Skeleton3D", true, false)
 	var ap: AnimationPlayer = model.find_child("AnimationPlayer", true, false)
 	var clips := Array(ap.get_animation_list()).filter(func(x): return str(x) != "RESET").size() if ap else 0
-	return {"node": model, "size": float(Stage3D.info(id).get("stand_m", 1.89)) * 0.7,
-		"note": "%d bones, %d clips" % [sk.get_bone_count() if sk else 0, clips], "anim": {"kind": "clips", "model_id": id}}
+	return {"node": model, "size": float(facts.get("stand_m", 1.89)) * 0.7,
+		"note": "%d bones, %d clips, %d triangles" % [sk.get_bone_count() if sk else 0, clips, int(facts.get("triangles", 0))],
+		"anim": {"kind": "clips", "model_id": id}}
 
 
 static func _rock(s: GDScript, c: Dictionary) -> Dictionary:

@@ -11,11 +11,11 @@
    "change": "A new empire: add its id here once EmpireKit and its generators know it. A new category is just a new name an adapter uses, listed here for ordering."
   },
   "func all": {
-   "hash": "dbaaad401fe4",
-   "role": "Every adapter: the game's generators here, then the world's and the textures' lists, then your own assets from `registry`.",
-   "how": "A literal list of entries, each with id, label, category, source, about, empires, params and a build Callable, plus the appended lists.",
+   "hash": "fa2669c45fdf",
+   "role": "Every adapter: the game's generators here, then one entry per character, the world's and the textures' lists, then your own assets from `registry`.",
+   "how": "A literal list of entries, each with id, label, category, source, about, empires, params and a build Callable, plus the appended lists (`_character_entries`, MorpheasAdaptersWorld, MorpheasAdaptersTex, CustomAssets).",
    "why": "One place Morpheas, recipes and tests look generators up.",
-   "change": "Option lists that come from the game (`CosmosMonster.KINDS`, `CosmosFauna.SPECIES`) update themselves. Morpheas calls it through `reload_adapters`."
+   "change": "Option lists that come from the game (`CosmosMonster.KINDS`, `CosmosFauna.SPECIES`) update themselves, and so does the characters' list (Stage3D.characters). Morpheas calls it through `reload_adapters`."
   },
   "func custom": {
    "hash": "83e69f93a591",
@@ -181,19 +181,12 @@
    "why": "Models differ in what they offer (`materials`, `rig`...).",
    "change": "A linear search; fine for a few calls a build."
   },
-  "func _characters": {
-   "hash": "1c3b3c21da39",
-   "role": "The Blender characters there are: art/<id>_3d with a model, their gear left out.",
-   "how": "Stage3D.characters().",
-   "why": "The character adapter's options follow the art on disk; the gear (rifle, holster) are models of their own, not characters.",
-   "change": "Read when `all` is built; a new character shows once Morpheas reloads its adapters (`reload_adapters`)."
-  },
   "func _character": {
-   "hash": "a145f3e5e405",
-   "role": "A Blender character dressed as the game dresses it, on its skeleton, with its clips.",
-   "how": "Instantiates its scene, calls the edited CosmosModels `apply` (hiding the Minoan body's spare weapons), and reports bones and clips.",
-   "why": "You preview CosmosModels' code; the model itself is read-only (it comes from Blender).",
-   "change": "Clips are played by MorpheasAnim (kind \"clips\")."
+   "hash": "81777271101e",
+   "role": "A character made from its skin's code as edited, dressed as the game dresses it, on its skeleton, with its clips.",
+   "how": "Runs build.gd's `build(id, s)` with the edited skin, instances the scene it returns, puts its facts (fps, stand height, materials) in Stage3D's `_infos` and has CosmosModels forget its old merge, then `CosmosModels.apply` (hiding the Minoan body's spare weapons); reports bones, clips and triangles.",
+   "why": "You preview the code you're editing - parts, colours and moves - exactly as the game would draw it once saved.",
+   "change": "Clips are played by MorpheasAnim (kind \"clips\"). A build that fails returns an error the preview shows, not a crash."
   },
   "func _rock": {
    "hash": "bda2c33c6e1f",
@@ -283,6 +276,18 @@
    "why": "The station entry and the hangar entry both need the very same station: the port inside is fitted to the platform the station's properties make, and the station is shown round the port.",
    "change": "The record needs \"id\", \"name\", \"empire\"; add fields here if `setup` starts reading more. Zero turn keeps the parts' joints in the preview's frame.",
    "hash": "1c98265a3ec9"
+  },
+  "const CHARACTER_LABELS": {
+   "hash": "9fc682448969",
+   "role": "Each character's name in the Generated list (`CHARACTER_LABELS`, by its id; one missing is its id capitalised), and the script that builds characters from their skins (`CHARACTER_BUILD`, the android's build.gd).",
+   "change": "A new character: add its label here. build.gd is loaded by path, not by a class name, so it stays live-reloadable."
+  },
+  "func _character_entries": {
+   "hash": "9b607ba5f739",
+   "role": "A Generated entry for every character (`char_<id>`, category Characters) whose source is its skin script.",
+   "how": "Asks Stage3D for the characters and build.gd for each one's skin name (`skin_name` - a skin's file can be named apart from its id: the player's is automaton.gd), and binds `_character` to the id as the entry's build.",
+   "why": "The characters are made by GDScript now: you edit a skin's code like any other look and see it made anew, instead of one read-only entry for Blender models.",
+   "change": "A new character shows once Stage3D.characters() lists it and Morpheas reloads its adapters (`reload_adapters`). The entry's `about` is its description in the list."
   }
  }
 }

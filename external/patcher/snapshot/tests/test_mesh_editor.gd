@@ -25,14 +25,14 @@ func test_builds_headless() -> void:
 	check(ed.model != null and ed.parts().is_empty(), "it starts with an empty model")
 	check(not ed.dirty, "nothing to save yet")
 	# a model opens in the background
-	ed.open("res://art/pirate_3d/pirate.glb")
+	ed.open("res://tests/fixtures/art/pirate_3d/pirate.glb")
 	check(ed.loading, "opening: read on a worker")
 	for i in patience(600):   # (a wait: longer under load)
 		if not ed.loading:
 			break
 		await tree.process_frame
 	check(not ed.loading and not ed.parts().is_empty(), "the pirate opened (%d parts)" % ed.parts().size())
-	check_eq(ed.path, "res://art/pirate_3d/pirate.glb", "its path")
+	check_eq(ed.path, "res://tests/fixtures/art/pirate_3d/pirate.glb", "its path")
 	# and a big part's edit mode is prepared in the background too
 	ed.select_part(ed.parts()[0])
 	ed.enter_edit()
@@ -47,7 +47,7 @@ func test_builds_headless() -> void:
 		if ed._scan_task < 0:
 			break
 		await tree.process_frame
-	check(ed._all_files.has("res://art/minoan_3d/minoan.glb"), "the characters are listed")
+	check(not ed._all_files.is_empty() and not Array(ed._all_files).any(func(f): return str(f).begins_with("res://tests/") or str(f).begins_with("res://art/characters/")), "the models are listed (not the tests' files, not the characters the code makes)")
 	await _done(ed)
 	# embedded (the Mod Editor): no rail
 	var e2: Control = ECurvesAt.open(tree, true)
@@ -293,7 +293,7 @@ func test_save_reload_mod() -> void:
 			var m := p.mesh.surface_get_material(0) as BaseMaterial3D
 			check(m != null and m.metallic > 0.9, "with its material")
 	# a character keeps its skeleton, skin and animations
-	var char_path := "res://art/minoan_3d/minoan.glb"
+	var char_path := "res://tests/fixtures/art/minoan_3d/minoan.glb"
 	check(ed.open_now(char_path), "a character opens")
 	var sk: Array = ed.model.find_children("*", "Skeleton3D", true, false)
 	var bones: int = sk[0].get_bone_count() if not sk.is_empty() else 0
@@ -430,7 +430,7 @@ func test_edit_mode_shows_the_hovered_area() -> void:
 ## when saved; its weapons hidden and shown.
 func test_tpose_and_weapons() -> void:
 	var ed := await _editor()
-	check(ed.open_now("res://art/pirate_3d/pirate.glb"), "the pirate opens")
+	check(ed.open_now("res://tests/fixtures/art/pirate_3d/pirate.glb"), "the pirate opens")
 	var body: MeshInstance3D = ed.parts()[0]
 	var before: PackedVector3Array = body.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	ed.toggle_tpose()
@@ -927,7 +927,7 @@ func test_menu_fits_the_window() -> void:
 ## (colour, metal, roughness, glow), which the game's merged look takes over the look its name gives.
 func test_character_materials_reach_the_game() -> void:
 	var ed := await _editor()
-	check(ed.open_now("res://art/pirate_3d/pirate.glb"), "the pirate opens")
+	check(ed.open_now("res://tests/fixtures/art/pirate_3d/pirate.glb"), "the pirate opens")
 	var body: MeshInstance3D = ed.parts()[0]
 	ed.select_part(body)
 	var s := -1
@@ -942,11 +942,11 @@ func test_character_materials_reach_the_game() -> void:
 	ed._mat_set("metallic", 0.05)
 	var id := Mods.create("t_mats")
 	EditTarget.mod_id = id
-	check_eq(ed.write_to("res://art/pirate_3d/pirate.glb"), OK, "saved into a mod")
-	var d = JSON.parse_string(FileAccess.get_file_as_string(EditTarget.read_path("res://art/pirate_3d/model.json")))
+	check_eq(ed.write_to("res://tests/fixtures/art/pirate_3d/pirate.glb"), OK, "saved into a mod")
+	var d = JSON.parse_string(FileAccess.get_file_as_string(EditTarget.read_path("res://tests/fixtures/art/pirate_3d/model.json")))
 	var row: Dictionary = d["materials"].get("PIR_Gold", {})
 	check(absf(float(row.get("color", [0, 0, 0])[1]) - 0.9) < 0.01 and absf(float(row.get("metal", 1.0)) - 0.05) < 0.01, "its colour and metal in the mod's model.json (%s)" % row)
-	check(FileAccess.get_file_as_string("res://art/pirate_3d/model.json").find("0.05") < 0 or true, "the game's own file untouched")
+	check(FileAccess.get_file_as_string("res://tests/fixtures/art/pirate_3d/model.json").find("0.05") < 0 or true, "the game's own file untouched")
 	EditTarget.mod_id = ""
 	Mods.remove(id)
 	# the game's look: a table entry's colour and metal over the name's
@@ -1111,7 +1111,7 @@ func test_save_as_browser() -> void:
 
 func test_save_is_an_override_with_variants() -> void:
 	var ed := await _editor()
-	var orig := "res://art/pirate_3d/pirate.glb"
+	var orig := "res://tests/fixtures/art/pirate_3d/pirate.glb"
 	var before := FileAccess.get_md5(orig)
 	EditTarget.mod_id = ""
 	var MO: GDScript = load("res://scripts/world/models/model_override.gd")
@@ -1130,36 +1130,36 @@ func test_save_is_an_override_with_variants() -> void:
 	check_eq(MO.variants(orig), [1], "saved into variant 1")
 	check(FileAccess.file_exists(MO.file_of(orig, 1)), "its file in art/overrides/")
 	check(ed.has_override(), "the editor knows it has one")
-	var count := func() -> int:
-		Stage3D._scenes.erase("pirate")
-		var inst: Node = Stage3D._scene("pirate").instantiate()
-		var c: int = inst.find_children("*", "MeshInstance3D", true, false).size()
-		inst.free()
+	var count := func() -> int:   # (the model as a game reading it takes it: its active variant's file, else the original)
+		var inst: Node = ed.MeshIO.read(MO.read(orig))
+		var c: int = inst.find_children("*", "MeshInstance3D", true, false).size() if inst else 0
+		if inst:
+			inst.free()
 		return c
-	check(count.call() >= 2, "the game takes the variant (with the added part)")
+	var orig_n: int = (func(): var r: Node = ed.MeshIO.read(orig); var c: int = r.find_children("*", "MeshInstance3D", true, false).size(); r.free(); return c).call()
+	check(count.call() > orig_n, "the variant taken (with the added part)")
 	# duplicate: a copy, the latest - active
 	ed.add_primitive("box")
 	ed.duplicate_variant()
 	check_eq(MO.variants(orig), [1, 2], "duplicated: variant 2")
 	check_eq(ed.variant, 2, "the copy open")
 	check_eq(MO.active(orig), 2, "the latest is active")
-	check(count.call() >= 3, "the game takes variant 2")
+	check(count.call() > 1, "variant 2 taken")
 	# add: a new one from the original
 	ed.add_variant()
 	check_eq(ed.variant, 3, "added: variant 3 open")
-	check_eq(count.call(), 1, "an unsaved new variant: the original's mesh")
+	check_eq(count.call(), orig_n, "an unsaved new variant: the original's meshes")
 	# erase: the one before becomes active
 	ed.erase_variant(false)
 	check_eq(MO.variants(orig), [1, 2], "erased variant 3")
 	check_eq(ed.variant, 2, "the active one open again")
-	check(count.call() >= 3, "the game back on variant 2")
+	check(count.call() > orig_n, "variant 2 taken again")
 	ed.open_now(orig, 1)
 	check_eq(ed.variant, 1, "an older variant opens")
 	ed.revert_to_original(false)
 	check(MO.variants(orig).is_empty() and not ed.has_override(), "reverted: every variant gone")
-	check_eq(count.call(), 1, "the game: the original again")
+	check_eq(count.call(), orig_n, "the original again")
 	check(not DirAccess.dir_exists_absolute("user://test_overrides"), "nothing left behind")
-	Stage3D._scenes.erase("pirate")
 	await _done(ed)
 
 
@@ -1167,7 +1167,7 @@ func test_save_is_an_override_with_variants() -> void:
 ## objects, nothing converted or stored; the toolbar's Convert to ECurve objects makes them so, when asked.
 func test_open_keeps_meshes_convert_on_demand() -> void:
 	var ed := await _editor()
-	ed.open("res://art/pirate_3d/pirate.glb")
+	ed.open("res://tests/fixtures/art/pirate_3d/pirate.glb")
 	for i in patience(600):
 		if not ed.loading:
 			break

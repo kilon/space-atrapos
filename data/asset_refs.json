@@ -33,13 +33,23 @@
 		"kind=echidna": ["external/images/echidna"],
 		"kind=minotaur": ["external/images/minotaur"]
 	},
-	"character": {
-		"character=player": ["external/images/player_on_foot_idle.png", "external/images/player_on_foot_aim.png"],
-		"character=kilon": ["external/images/kilon_alios_sheet.png"],
-		"character=pirate": ["external/images/npc_pirate_views.png", "external/images/npc_pirate_frame_1.png"],
-		"character=minoan": ["external/images/minoan_npc_android_views.png", "external/images/minoan_npc_android.png", "external/images/minoan_android_rifle.png", "external/images/minoan_android_bow.png", "external/images/minoan_android_axe.png"],
-		"character=guard": ["external/images/minoan_npc_guard_idle.png", "external/images/minoan_npc_guard_aim.png"],
-		"character=minotaur": ["external/images/minotaur"]
+	"char_player": {
+		"": ["external/images/player_on_foot_idle.png", "external/images/player_on_foot_aim.png"]
+	},
+	"char_kilon": {
+		"": ["external/images/kilon_alios_sheet.png"]
+	},
+	"char_pirate": {
+		"": ["external/images/npc_pirate_views.png", "external/images/npc_pirate_frame_1.png"]
+	},
+	"char_minoan": {
+		"": ["external/images/minoan_npc_android_views.png", "external/images/minoan_npc_android.png", "external/images/minoan_android_rifle.png", "external/images/minoan_android_bow.png", "external/images/minoan_android_axe.png"]
+	},
+	"char_guard": {
+		"": ["external/images/minoan_npc_guard_idle.png", "external/images/minoan_npc_guard_aim.png"]
+	},
+	"char_minotaur": {
+		"": ["external/images/minotaur"]
 	},
 	"rock": {
 		"": ["external/images/asteroid_refs"]

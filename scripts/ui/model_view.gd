@@ -1,8 +1,8 @@
 class_name ModelView
 extends SubViewportContainer
 ## A character's actual 3D model in a menu (the inventories' equipment screen:
-## LoadoutPanel / EquipDoll): the model from art/<id>_3d/ (Stage3D's - the
-## same cel shaders), standing in its idle animation in a little 3D world of
+## LoadoutPanel / EquipDoll): the model the game's code makes (Stage3D's - the
+## same shaders), standing in its idle animation in a little 3D world of
 ## its own. Drag with the left button to turn it round (a little up and down
 ## too); let go and it keeps its turn - kept between pages (static `yaw`).
 ## Drawn at REDRAW_HZ while it's on screen (the idle's breathing), never when hidden.

@@ -1,7 +1,7 @@
 class_name ModelLooks
 extends RefCounted
 ## What ECurves (Morpheas's modelling) does to a model as it opens it so it looks as in the game: a character's ink
-## shells (the Blender kit's KIT_Ink - laid on the surfaces they outlined, since the look has no outlines) drawn by
+## shells (the character kit's KIT_Ink - laid on the surfaces they outlined, since the look has no outlines) drawn by
 ## nothing, as the game draws them (Stage3D.surface_look: hidden) - shown, they'd z-fight. Each ink material gets a
 ## hidden stand-in that knows it (meta "ink_of"), so a file is written with the ink itself (strip / unstrip).
 

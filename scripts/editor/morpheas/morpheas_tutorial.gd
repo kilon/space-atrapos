@@ -1,8 +1,7 @@
 extends PanelContainer
 ## Morpheas's tutorial: changing a character (the header's character icon). A small panel over the viewport
-## (it never stops anything) walks you through making a variant of the automaton - open it, work in a variant,
-## recolour its armour, add a part that moves with it, save, see it as the game draws it, compare and keep or
-## throw it away - one step at a time. The UI element each step uses is outlined (a pulsing frame: TutorialHighlight);
+## (it never stops anything) walks you through changing the automaton's code - open it, recolour its armour, add a
+## part that moves with it, watch a clip, save it into the game, put it back (or keep it) - one step at a time. The UI element each step uses is outlined (a pulsing frame: TutorialHighlight);
 ## a step is done when you've done it (its check, polled a few times a second) and the next one comes up by itself.
 ## Show me opens the tab or panel the step is in; Back / Skip move by hand; the corner button moves the panel when it
 ## covers what you need; Close (or the header's button again) ends it - opened again, it carries on where it was.
@@ -10,40 +9,38 @@ extends PanelContainer
 ##   var t = load("res://scripts/editor/morpheas/morpheas_tutorial.gd").new()
 ##   t.setup(morpheas)      # added under Morpheas, shown on step 1
 
-const MeshIO := preload("res://scripts/editor/mesh/mesh_io.gd")
-const ModelOverride := preload("res://scripts/world/models/model_override.gd")
 const ACCENT := Color(1.0, 0.62, 0.3)
 const DONE_COL := Color(0.55, 1.0, 0.55)
 const WIDTH := 440.0
 const POLL := 0.25          # s between the checks
 const NEXT_AFTER := 1.2     # s a done step stays shown before the next comes up
-## The character the tutorial suggests (any Blender character - art/<id>_3d - is accepted).
-const CHARACTER := "res://art/player_3d/player.glb"
+## The character the tutorial suggests (any character's entry - "char_<id>" - is accepted).
+const CHARACTER := "char_player"
+## The kit's part makers (a line calling one: a part added).
+const MAKERS := ["box", "ball", "tube", "loft", "lofted", "plate", "bolt", "bolts", "surf", "shell", "way", "vent", "piston", "bellows"]
 
 ## [id, title, what to do]. Their targets: target_of(id); their checks: is_done(id).
 const STEPS := [
 	["open", "Open the automaton",
-		"Assets > Static (the first icon over the assets) lists the models, the characters first. Double-click player - the automaton you walk as. It opens in Morpheas's modelling: its body is one mesh object with a surface for each material, on its skeleton (the bones drawn over it)."],
-	["variant", "Work in a variant",
-		"Click Add variant (the + beside the variants list, in the header). A variant is your copy of the model in art/overrides/ - the latest one is what the game draws. The original, art/player_3d/player.glb, is the Blender export: Save on the Original writes over it, and the next Blender build writes over your work."],
+		"Assets > Generated (the second icon over the assets) > Characters. Double-click Automaton - the one you walk as. Every character is made by the game's own code: its skin script opens on the right (scripts/world/models/android/skins/automaton.gd), the viewport shows what it builds - its body on its skeleton, in the game's materials."],
 	["colour", "Recolour the armour",
-		"Tools > Materials (the fourth tab under the assets). Pick AUT_Armor in its list (its info says recolour slot) and drag Colour. AUT_Red is the accent, AUT_Glow the lights; Metallic, Roughness and Glow work too. The colours are saved into the variant's own model.json."],
+		"In the code, find materials(): each line is a material - \"AUT_Armor\", \"#e8cc9c\" is the cream armour. Type another colour in place of #e8cc9c (#5a8fd0 is a blue). The viewport makes the character again as you type. AUT_Red is the accent, AUT_Glow the lights."],
 	["part", "Add a part that moves with it",
-		"Assets > Primitives (the shapes icon). Double-click a box (or drag it into the view), then move it onto a shoulder or the head (G to move, S to scale). A part added to a character binds itself to the skeleton - the parts list says (bound) - so it walks and fights with the body. Tools > Modelling > Bind to bone pins it to one bone instead."],
-	["save", "Save into the variant",
-		"Ctrl+S (or Save in the header). The variant folder gets the model (.glb), its materials (model.json) and its edges (.curves.json): art/overrides/art/player_3d/player.glb.variants/<n>/. The game under Talos forgets its old copy: characters dressed from now on wear yours."],
-	["game", "See it as the game draws it",
-		"Click Show me: the character opens the way the game dresses it - every part merged into one physically based surface, the recolour slots, its gear - on its skeleton. Pick a Clip in the bar under the viewport (walk, run, the fighting moves) to watch your part move. (The play icon in the viewport's toolbar, Preview in game, sets it down in the world instead.)"],
-	["compare", "Compare, then keep or throw away",
-		"Open player again (Assets > Static), then in VARIANTS under the assets double-click player - original to compare with the Blender export. Keep your variant (the game uses the latest) - or open it and click Erase variant in the header; Revert to original deletes every variant. The original file was never touched."],
+		"In build() (near the end of the file), add two lines after detail():  k.bone(\"head\")  and  k.box(\"MyCrest\", Vector3(0.02, 0.14, 0.07), Vector3(0, 0.02, 1.93), {\"mat\": \"red\"})  - a part is made on the bone named before it (here the head), so it moves with it. Sizes and places are in metres, the feet at 0, the face towards -Y."],
+	["clip", "Watch it move",
+		"In the bar under the viewport, pick a Clip - walk, run, the fighting moves - and Play: your crest turns with the head. The clips are the game's code too (moves.gd: each a list of key poses)."],
+	["save", "Save it into the game",
+		"Ctrl+S (or Save in the header). The skin's file is written; the game notices its characters' code changed and makes them again (a few seconds, in the background) - the game under Talos, and a game you play, dress you in it from then on."],
+	["undo", "Put it back - or keep it",
+		"Ctrl+Z in the code until the colour and the crest are gone, then Ctrl+S again: the automaton as it was. Or keep it - it's the game's code now, yours to change (git keeps the original)."],
 ]
 
 var m: Node                       # Morpheas
 var step := 0
 var done := {}                    # id -> true
-var _char := ""                   # the character opened (its model's path)
-var _variant := 0                 # the variant made in it
-var _parts0 := -1                 # its parts when the variant was made
+var _src := ""                    # the character's skin script (its entry's source)
+var _orig := ""                   # its text when it was opened
+var _clip0 := "?"                 # the clip shown when the clip step came up
 var _t0 := 0                      # when the tutorial began (Unix time): a save after it counts
 var _poll := 0.0
 var _advance := -1.0              # s till the next step comes up (a step just done)
@@ -144,7 +141,7 @@ func _refresh() -> void:
 	if step >= STEPS.size():
 		_count.text = ""
 		_title.text = "Done"
-		_text.text = "That's the whole round trip: a variant of a Blender character, recoloured, with a part of your own bound to its skeleton, saved into art/overrides/ and drawn by the game. The shape of the generated body, its bones and its clips stay Blender's (external/blender/automaton; your own Blender parts: external/blender_overrides); the clips are edited in Animation (F7); who wears which model and an empire's colours are the game's code (CosmosNpc.PEOPLE, CosmosTown.LOOKS). F1: Saving - variants."
+		_text.text = "That's the whole round trip: a character's code changed - its colours, a part of your own on a bone - watched in its clips, and saved into the game, which makes its characters again from it. Everything about them is code in scripts/world/models/android/: the kit's part makers (kit.gd), the skeleton (bones.gd), the moves (moves.gd), one skin a character (skins/). Who wears which character and an empire's colours are the game's code too (CosmosNpc.PEOPLE, CosmosTown.LOOKS). F1: Characters."
 		_status.text = "Steps done: %d of %d." % [done.size(), STEPS.size()]
 		_skip.disabled = true
 		_show.disabled = true
@@ -201,103 +198,88 @@ func target_of(id: String) -> Control:
 	var ed := _ed()
 	if ed == null:
 		return null
-	var tabs := m.find_child("ToolTabs", true, false) as TabContainer
 	match id:
 		"open":
-			return ed._files if ed.left_tab == "models" else ed._tab_btns.get("models")
-		"variant":
-			return ed._variant_btns[0] if not ed._variant_btns.is_empty() else null
-		"colour":
-			if tabs == null:
-				return null
-			var mt := tabs.get_node_or_null("Materials") as Control
-			return mt if mt and tabs.get_current_tab_control() == mt else tabs.get_tab_bar()
-		"part":
-			return (ed.get_meta("prims") if ed.has_meta("prims") else null) if ed.left_tab == "shapes" else ed._tab_btns.get("shapes")
+			var gl: Control = m.model.get("gen_list")
+			return gl if ed.left_tab == "code" and gl else ed._tab_btns.get("code")
+		"colour", "part", "undo":
+			return m.code.edit() if m.code and m.code.edit() else m.code
+		"clip":
+			return m.find_child("PreviewBar", true, false)
 		"save":
-			return ed._save_btn
-		"game":
-			return _show if str(m.adapter.get("id", "")) != "character" else m.find_child("PreviewBar", true, false)
-		"compare":
-			return ed.get_meta("variant_browser") if ed.left_tab == "models" else ed._tab_btns.get("models")
+			return m.find_child("CodeActions", true, false)
 	return null
 
 
 ## Whether step `id` has been done.
 func is_done(id: String) -> bool:
-	var ed := _ed()
-	if ed == null:
+	if m == null or m.code == null:
 		return false
-	var p := str(ed.path)
+	var open := str(m.adapter.get("id", "")).begins_with("char_")
+	if open and _src != str(m.adapter.get("source", "")):   # (a character opened: its code as it was, the base of the checks)
+		_src = str(m.adapter.get("source", ""))
+		_orig = FileAccess.get_file_as_string(_src)
 	match id:
 		"open":
-			if MeshIO.is_character(p) and p.get_file().get_basename() in Stage3D.characters():
-				_char = p
-				return true
-		"variant":
-			if _char != "" and p == _char and int(ed.variant) > 0:
-				_variant = int(ed.variant)
-				_parts0 = ed.parts().size()
-				return true
+			return open
 		"colour":
-			return _char != "" and p == _char and _recoloured(ed)
+			return _src != "" and _colours(_text_now()) != _colours(_orig)
 		"part":
-			return _char != "" and p == _char and (ed.parts().any(func(q): return q.has_meta("bound_part")) or (_parts0 >= 0 and ed.parts().size() > _parts0))
+			return _src != "" and _makers(_text_now()) > _makers(_orig)
+		"clip":
+			var an = m.view.anim if m.get("view") and m.view else null
+			if an == null or not open:
+				return false
+			var c := str(an._clip)
+			if _clip0 == "?":
+				_clip0 = c
+			return c != "" and c != _clip0
 		"save":
-			if _char == "" or _variant <= 0 or p != _char or ed.dirty:
-				return false
-			return ModelOverride.saved_at(_char, _variant) >= _t0
-		"game":
-			return str(m.adapter.get("id", "")) == "character" and m.model.scene_is_gen()
-		"compare":
-			if _char == "":
-				return false
-			return (p == _char and int(ed.variant) != _variant) or (_variant > 0 and not _variant in ModelOverride.variants(_char))
+			return _src != "" and not m.code.is_dirty(_src) and FileAccess.get_modified_time(_src) >= _t0 \
+				and FileAccess.get_file_as_string(_src) != _orig
+		"undo":
+			return _src != "" and not m.code.is_dirty(_src) and FileAccess.get_file_as_string(_src) == _orig
 	return false
 
 
-## A material of the open character changed here (ECurves marks those it writes into model.json).
-static func _recoloured(ed: Control) -> bool:
-	for q in ed.parts():
-		var mi := q as MeshInstance3D
-		if mi == null or mi.mesh == null:
-			continue
-		for s in mi.mesh.get_surface_count():
-			var mt := mi.get_surface_override_material(s)
-			if mt == null:
-				mt = mi.mesh.surface_get_material(s)
-			if mt and mt.has_meta("mesh_editor_own"):
-				return true
-	return false
+## The character's code as it is in the editor (its unsaved edits too).
+func _text_now() -> String:
+	return str(m.code.text_of(_src)) if m.code.docs.has(_src) else FileAccess.get_file_as_string(_src)
 
 
-## Show me: the tab or panel step `step` is in opened (modelling in focus), its control outlined.
+## The colours written in `text` ("#rrggbb"), in order.
+static func _colours(text: String) -> PackedStringArray:
+	var re := RegEx.create_from_string("#[0-9a-fA-F]{6}\\b")
+	var out := PackedStringArray()
+	for r in re.search_all(text):
+		out.append(r.get_string().to_lower())
+	return out
+
+
+## How many lines of `text` make a part (a call of one of the kit's makers).
+static func _makers(text: String) -> int:
+	var re := RegEx.create_from_string("\\bk\\.(%s)\\(" % "|".join(MAKERS))
+	return re.search_all(text).size()
+
+
+## Show me: the tab or panel step `step` is in opened, its control outlined.
 func show_me() -> void:
 	if step >= STEPS.size():
 		return
 	var ed := _ed()
-	if ed == null:
-		return
 	var id := str(STEPS[step][0])
 	match id:
-		"open", "compare":
-			if m.model.stage != "model":
-				m.focus("model")
-			ed.set_left_tab("models")
-		"variant", "save":
-			m.focus("model")
-		"colour":
-			m.focus("model")
-			var tabs := m.find_child("ToolTabs", true, false) as TabContainer
-			var mt := tabs.get_node_or_null("Materials") if tabs else null
-			if mt:
-				tabs.current_tab = mt.get_index()
-		"part":
-			m.focus("model")
-			ed.set_left_tab("shapes")
-		"game":
-			var id_ := _char.get_file().get_basename() if _char != "" else CHARACTER.get_file().get_basename()
-			m.select("character", {"character": id_})
+		"open":
+			if ed:
+				ed.set_left_tab("code")
+			if not str(m.adapter.get("id", "")).begins_with("char_"):
+				m.select(CHARACTER)
+		"colour", "part", "undo", "save":
+			m.focus("code")
+			if _src != "":
+				m.code.show_file(_src)
+		"clip":
+			m.focus("code")
 	_flash = 1.0
 
 

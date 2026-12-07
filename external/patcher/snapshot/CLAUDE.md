@@ -33,7 +33,7 @@ write new memories there** (external/claude/README.md: linking it so it loads by
   origin; one class split over a chain of themed files, space/cosmos/cw_*.gd < cosmos.gd, like the editor's below; PlanetShape + CosmosPlanet - procedural ground on a cube-sphere quadtree; star, stations, gates,
   rocks, NPC ships, hulls, bolts), `life/` (flora, fauna, creatures, NPCs), `player/` (CosmosShip + its
   walkable CosmosShipInterior, CosmosWalker, CosmosCam, CosmosHud), `station/` (CosmosHangar), `models/`
-  (CosmosModels - characters merged and PBR; Stage3D - model loading; CosmosWarm - first-use warm-up;
+  (CosmosModels - characters merged and PBR; Stage3D - model loading; android/ - the characters made by code (below); CosmosWarm - first-use warm-up;
   EmpireKit - each empire's look for ships, stations and their insides: colours, emblem, frieze, one shader
   (empire.gdshader), a Mesher; ShipKit - the ships' construction kit: a Design gathered from functions (fuselage - a smooth
   skin through sections, plates, wings as blades, nacelles, legs, the stern door and ramp) as one body + moving parts +
@@ -133,29 +133,36 @@ Since 2026-12-02 (the user's call) the guide, the tutorial and the encyclopedia 
 pictures of the game to data/docs/*.md, the README or anything documentation (the doc-shot system - DocPictures,
 shots.json, tools/doc_shots.py - was removed).
 
-## Characters from Blender: the automaton, the pirate, Kilon Alios, each empire's android
+## Characters: made by the game's own code (no Blender, since 2026-12-07)
 
-The characters are 3D models made in Blender (external/blender/automaton/: kit.py - the rig, pose solver and
-the part makers (box / loft / tube / ball / plate / decal), physically based materials (Principled BSDF:
-metal / roughness by the material's name - surface()), no ink outlines (kit.INK = 0); automaton.py /
-pirate.py / kilon.py - skins on the automaton's frame; minoan.py - the empires' android, a body of its own
-(Mn.style / Mn.paints: a skin's marks and paints), guard.py / athenian.py / spartan.py / mycenaean.py /
-ionian.py / cycladic.py - that body in each empire's palette with its own head (CosmosNpc.PEOPLE says who
-wears which); moves.py - every clip as key poses, 30 fps),
-exported by `blender -b --python build.py -- <skin> model`, then `blender -b <skin>.blend --python build.py --
-<skin> actions`, then `... export` to art/<id>_3d/ (glb + model.json), then `godot --headless --import`. The
-game merges each into one PBR surface (CosmosModels; Stage3D.surface_look gives each part's metal/roughness/
-glow); `apply(root, id, recolor, hide)`: slots AUT_Armor / AUT_Red / AUT_Glow recolourable, parts hidden by
-material prefix (the Minoan android's weapons MIN_Rifle* / MIN_Bow* / MIN_Axe*). Keep decals on flat plates
-at cuts=0 (each cut x4 triangles). **Gear is separate** (since 2026-12-05, the user's call: replaceable): a skin's
-GEAR ({id: bones}) exports as art/<id>_3d/ of its own (model.json kind "gear"; the automaton's rifle, holster), the game
-merges it on at run time (CosmosModels.gear_parts / wear); never build weapons or carried things into a body. Photoreal only: no cel shading, no ink, no anime look.
-**The user's own work on the characters: external/blender_overrides/** (README.md there; overrides.py): one
-`<skin>_overrides.blend` a character - a Reference (the generated rig, parts `gen:<Part>`, clips `gen:<clip>`) and
-their Overrides collection; build.py's export merges it in (a part named like a generated one replaces it, others
-are added; actions with plain names replace or add clips) and records it in model.json "overrides"
-(tests/test_overrides.gd fails on its problems). Never edit the user's overrides files; keep bone, part, material
-and clip names stable (a rename breaks their work - say so in the patch); `overrides.py <skin> refresh` only when asked.
+The user's call (2026-12-07: "delete all overrides port everything to godot, dont depend or use blender anymore"): every
+character - the automaton (art id "player"), the pirate, Kilon Alios, the Minoan android and each empire's (guard,
+athenian, spartan, mycenaean, ionian, cycladic), the skeleton, the demon, the Minotaur - and its gear (rifle,
+minotaur_labrys) is made by GDScript in `scripts/world/models/android/` (no class_name anywhere: load by path):
+poly.gd (PolyMesh: bevel, solidify, shrinkwrap, triangulation), kit.gd (the part makers box / loft / tube / ball / plate /
+decal..., the materials table, merge into Body + Detail), bones.gd (the skeleton), rig.gd (the pose solver, cloth chains,
+pauldron fit; bake -> Animation), moves.gd (every clip as key poses, 30 fps), build.gd (`build(id, skin_script = null)` ->
+{scene, info, gear}), skins/<skin>.gd (materials() + build(); guard/athenian/... extend minoan.gd and override make()),
+characters.gd (Characters: ensure / scene / info / stale - memory, then the bake res://art/characters/<signature>/ (an md5
+of the makers' scripts; git-ignored), else user://cache/characters/<sig>/, else built on a worker). Ported in Blender's
+space (Z up, faces -Y) with one conversion to Godot's in build.gd; Python keyword args became one trailing Dictionary.
+- **Names are a contract**: bones (upper.L, hand.R...), materials (AUT_Armor / AUT_Red / AUT_Glow recolour slots; parts
+  hidden by prefix - MIN_Rifle* / MIN_Bow* / MIN_Axe*), clips, nodes (`<id> > Rig > Skeleton3D > Body (+Detail)`,
+  AnimationPlayer tracks "Rig/Skeleton3D:<bone>"). KIT_Ink is never emitted. Photoreal, clean surfaces (no dirt or wear).
+- **The bake**: `godot --headless --path . -s tools/bake_characters.gd [-- --fixtures]` (~35 s for all; nothing to do when
+  current). tools/test.py runs it (with --fixtures: the tests' rigged character files, tests/fixtures/art/<id>_3d/ - the
+  generated automaton, pirate and Minoan exported as glTF, git- and import-ignored); **an export runs it first** in the
+  export's worktree (else the players' game makes them at the title). Stage3D.warm makes missing ones on workers at the
+  title (TitleWork's "Making the characters").
+- **Live**: saving a skin (or any android/*.gd) is noticed - Stage3D.refresh: the characters dropped, made again on a
+  worker, put back on the people (the walker's "remake" meta). Never block the main thread on a build: it needs frames.
+- **Edit**: Morpheas > Generated > Characters - an entry each ("char_<id>", its skin's code; morpheas_adapters.gd
+  `_character`), built from the code as typed; its tutorial teaches it. Gear is separate (replaceable): a skin's GEAR
+  ({id: bone prefixes}) is made with it and merged on at run time (CosmosModels.gear_parts / wear); never build weapons or
+  carried things into a body. tests/test_characters.gd checks them all.
+- external/blender/ (the old Python, and other Blender work of the user's) is reference only - nothing runs it.
+  ECurves' character features (variants, bind to bone) remain for a mod's own rigged files (MeshIO.is_character:
+  <...>/art/<id>_3d/<file>).
 In scripts run with `-s` (fps_tour.gd, tools/ship_sheet.gd) load class_name scripts at run time
 (`load("res://scripts/sim/skills.gd")`): naming them makes the script fail to compile - and the run hangs.
 
@@ -165,7 +172,7 @@ Entry: title (scenes/ui/main_menu.tscn) > New game / Continue / Load > scenes/wo
 LoadVeil (CosmosGame.begin / begin_state). Saves: the old format (SaveGame slots; Cosmos.get_save_data =
 CosmosGame.snapshot: player, galaxy, missions, quest, ship position in map units, "cosmos3d" extras).
 Scale: 10 m a map unit (PlanetShape.PX_TO_M). New 3D materials: add one to CosmosWarm (no compile hitches);
-share meshes; characters through CosmosModels. Tests: tests/test_cosmos.gd; frame rate: `fps_test.py 3d`
+share meshes; characters through CosmosModels (made by Characters - above). Tests: tests/test_cosmos.gd; frame rate: `fps_test.py 3d`
 and `loading`; my own windows always pass the user arg `--bot` (the upper-left, no focus, no mouse capture - "Windows" above).
 Done since: big stations (CosmosStation: pads, lifts, solid parts - push_out / cam_hit), manual docking (F a pad,
 thrusters Space/Ctrl/Q/E, touchdown, the lift), traders on pads (haulers); towns (CosmosTown: palace, houses,

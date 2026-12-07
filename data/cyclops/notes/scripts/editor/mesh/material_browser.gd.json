@@ -30,9 +30,9 @@
    "change": "Call before the first `refill`."
   },
   "func _ready": {
-   "hash": "18edc9d95708",
+   "hash": "59cf9b12db82",
    "role": "Builds the tab: icon buttons, search, group drop-down and the ball grid.",
-   "how": "Dresses four named buttons (animated icons) emitting `action`; a search that refills as you type; the group menu with descriptions; an icon-mode ItemList with drag forwarding; and a hover turntable fed by the thumb maker's frames.",
+   "how": "Dresses four named buttons (animated icons) emitting `action`; a search that refills as you type; the group menu with descriptions (the characters' group: their named materials as the game's code makes them); an icon-mode ItemList with drag forwarding; and a hover turntable fed by the thumb maker's frames.",
    "why": "Fixed 56 px icons in 74 px columns keep the grid regular whatever the names.",
    "change": "The header still speaks of group buttons; it is a drop-down now. Text stays at 14 px."
   },

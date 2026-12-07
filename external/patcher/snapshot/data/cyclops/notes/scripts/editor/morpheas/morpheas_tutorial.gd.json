@@ -1,18 +1,13 @@
 {
  "file": {
-  "role": "The tutorial inside Morpheas on changing a character: a panel that walks you through making a variant of the automaton, step by step, outlining the control each step uses and moving on once you've done it.",
-  "principles": "Never in the way: a small panel in a corner, nothing paused, every step skippable. A step counts only when its check sees it done in the editor's own state (the open model, its variant, its materials, the saved file) - never because a button was pressed. No class name and no members on live scripts: Morpheas finds it by name and loads it by path, so it hot-reloads. Text at 14 px or more, NeonTheme and Atrapos Sans.",
+  "role": "The tutorial inside Morpheas on changing a character: a panel that walks you through editing the automaton's own code - open it, recolour its armour, add a part on a bone, watch a clip, save it into the game, put it back - step by step, outlining the control each step uses and moving on once you've done it.",
+  "principles": "Never in the way: a small panel in a corner, nothing paused, every step skippable. A step counts only when its check sees it done in the editor's own state (the entry open, the skin's code against its text when opened, the clip playing, the saved file) - never because a button was pressed. No class name and no members on live scripts: Morpheas finds it by name and loads it by path, so it hot-reloads. Text at 14 px or more, NeonTheme and Atrapos Sans.",
   "change": "A new step: add [id, title, text] to STEPS, a case in target_of (the control to outline - a tab's button while its tab isn't open) and in is_done (what in the editor proves it's done), and optionally in show_me. tests/test_morpheas_tutorial.gd checks every step has a control."
  },
  "blocks": {
-  "const MeshIO": {
-   "hash": "e4feb5a93470",
-   "role": "The tutorial's constants: the scripts it uses by path (MeshIO, ModelOverride), its colours and sizes, its timing (POLL, NEXT_AFTER), the suggested character and STEPS - each step's id, title and text.",
-   "change": "Words of a step: edit its text in STEPS. Timing: POLL (how often checks run), NEXT_AFTER (how long a done step stays shown)."
-  },
   "var m": {
-   "hash": "7b1e410094cb",
-   "role": "Its state: Morpheas, the step shown, the steps done, what the steps found (the character opened, the variant made, its part count then, when it began) and its widgets.",
+   "hash": "77411660fa8c",
+   "role": "Its state: Morpheas, the step shown, the steps done, what the steps compare against (the character's skin script `_src` and its text when opened `_orig`, the clip shown when the clip step came up, when the tutorial began) and its widgets.",
    "change": "State a new step needs to remember goes here (a new script's members are fine - it's this script's own, made fresh)."
   },
   "func setup": {
@@ -44,11 +39,11 @@
    "change": "Jumping to a step from elsewhere: call go(n)."
   },
   "func _refresh": {
-   "hash": "5e1d047822ab",
-   "role": "Writes the shown step into the panel - or the end page with what can't be changed here and where.",
+   "hash": "950ec13dc78a",
+   "role": "Writes the shown step into the panel - or the end page: the round trip done and where each part of a character's code lives.",
    "how": "Sets the count, title, text and status (green when done), and enables Back / Show me / Skip as fits.",
    "why": "One place for the panel's words, so a hot reload of STEPS shows at the next refresh.",
-   "change": "The end page's words live here."
+   "change": "The end page's words live here; keep its file names in step with scripts/world/models/android/."
   },
   "func close": {
    "hash": "a60b1d50289e",
@@ -79,31 +74,24 @@
    "change": "If ECurves moves off Morpheas.model, change it here only."
   },
   "func target_of": {
-   "hash": "4847135cf728",
+   "hash": "65f4b3357217",
    "role": "The control step `id` uses - what the outline goes round.",
-   "how": "By step: the Static list (or its tab's button while another tab is open), Add variant, the Materials tab (or the Tools tab bar), Primitives, Save, the Show me button (then the preview's bar), the VARIANTS box. Found through ECurves' and Morpheas's own members and node names.",
+   "how": "By step: the Generated list (or its tab's button while another tab is open); the code editor for recolouring, adding a part and undoing; the preview's bar (PreviewBar) for the clip; the code's actions (CodeActions) for saving. Found through Morpheas's and ECurves' own members and node names.",
    "why": "Pointing at the tab first, then at what's in it, leads you there one click at a time.",
-   "change": "A new step: add its case. If a control is renamed in ECurves or Morpheas, update it here - the test fails when one isn't found."
+   "change": "A new step: add its case. If a control is renamed in Morpheas, update it here - the test fails when one isn't found."
   },
   "func is_done": {
-   "hash": "84e354daf831",
+   "hash": "5f0bcb0fef67",
    "role": "Whether step `id` has been done - read from the editor's state.",
-   "how": "A character open (any of Stage3D.characters); a variant of it open (noted: its number and part count); a material marked mesh_editor_own; a part bound to the skeleton or one more part; the variant's file saved since the tutorial began and nothing unsaved; the Characters preview built; the original or another variant open, or the variant erased.",
-   "why": "Checking the result, not a click, lets you do a step any way you like (keys, menus) and never ticks a step you didn't do.",
-   "change": "A check should be cheap: it runs four times a second."
-  },
-  "func _recoloured": {
-   "hash": "900df56c9e56",
-   "role": "Whether a material of the open character was changed here.",
-   "how": "Looks through the parts' surfaces for a material ECurves marked mesh_editor_own (the ones it writes into model.json on save).",
-   "why": "That mark is exactly what reaches the game, so it's the right proof.",
-   "change": "To require a particular material (AUT_Armor), compare mt.resource_name too."
+   "how": "When a character entry (`char_`) is opened, keeps its skin script's path and text as the base. Then: open - a character's entry is shown; colour - the `#rrggbb` colours in the code differ from the base; part - more maker calls than the base; clip - the preview plays another clip than the one shown when the step came up; save - nothing unsaved, the file written since the tutorial began and different from the base; undo - nothing unsaved and the file the same as the base.",
+   "why": "Checking the result, not a click, lets you do a step any way you like (keys, menus, any colour, any part) and never ticks a step you didn't do.",
+   "change": "A check should be cheap: it runs four times a second (the code's text, no build)."
   },
   "func show_me": {
-   "hash": "33330fcf25d4",
+   "hash": "2a82d3f11591",
    "role": "Show me: opens the tab or panel the step is in, and makes the outline flash.",
-   "how": "Per step: modelling in focus and the Static, Primitives or Materials tab opened; for the game step it opens the Characters (Blender) preview on the character you opened (Morpheas.select).",
-   "why": "The Characters preview has no entry in the browser; Show me is the way to it.",
+   "how": "Per step: the open step opens the Generated tab and selects the automaton (`CHARACTER`) unless a character is already open; the code steps bring the code into focus with the skin's file shown; the clip step the code (and the preview bar beside it).",
+   "why": "One click takes you to where the step is done, without telling you where to look.",
    "change": "A new step's shortcut: add a case."
   },
   "func _process": {
@@ -126,6 +114,32 @@
    "how": "A sine of the time sets its width and alpha; _flash adds width for a moment.",
    "why": "Moving light catches the eye without covering the control (it ignores the mouse).",
    "change": "Colour: ACCENT."
+  },
+  "const ACCENT": {
+   "hash": "cc2a4fd1dd72",
+   "role": "The tutorial's constants: its colours and sizes, its timing (POLL, NEXT_AFTER), the suggested character (`CHARACTER`, the automaton's entry - any `char_<id>` counts), the kit's part makers (`MAKERS` - a line calling one is a part added) and STEPS - each step's id, title and text.",
+   "change": "Words of a step: edit its text in STEPS. Timing: POLL (how often checks run), NEXT_AFTER (how long a done step stays shown). A new maker in kit.gd: add its name to `MAKERS`, or a part made with it won't count."
+  },
+  "func _text_now": {
+   "hash": "9adfd25dd206",
+   "role": "The character's skin code as it is now - with its unsaved edits.",
+   "how": "The code editor's text when it has the file open, else the file on disk.",
+   "why": "The colour and part steps count as you type, before any save.",
+   "change": "Only the checks use it; keep it cheap."
+  },
+  "func _colours": {
+   "hash": "1730f0aaa0a0",
+   "role": "The colours written in a text (`#rrggbb`), in order, lower-cased.",
+   "how": "A RegEx over the text, each match lower-cased.",
+   "why": "Comparing the list with the original's tells a recolour from any other edit, whichever material you changed, and ignores letter case.",
+   "change": "Other colour forms (Color(...)) wouldn't count: widen the pattern to accept them."
+  },
+  "func _makers": {
+   "hash": "a4b29d44d9e1",
+   "role": "How many part-making lines a text has (calls of the kit's makers on `k.`).",
+   "how": "A RegEx of `k.<maker>(` for every name in `MAKERS`, its matches counted.",
+   "why": "One more than the original means a part was added, wherever and whichever.",
+   "change": "Keep `MAKERS` in step with kit.gd's part makers."
   }
  }
 }

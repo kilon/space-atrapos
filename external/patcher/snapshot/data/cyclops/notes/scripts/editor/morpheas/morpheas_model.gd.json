@@ -115,10 +115,10 @@
    "change": "Node names (`FindGenerator`, `EmpireTabs`, `GeneratorList`) are found by tests and Morpheas - keep them."
   },
   "func _static_tab": {
-   "hash": "6577283260ab",
+   "hash": "d9d7b15323e8",
    "role": "Renames ECurves' models tab as Morpheas's Static tab (assets not made by code).",
-   "how": "Rewrites its tooltip and the filter's placeholder.",
-   "why": "Morpheas calls code-made assets Generated and the rest Static.",
+   "how": "Rewrites its tooltip (every .glb, .gltf, .obj and mesh resource) and the filter's placeholder.",
+   "why": "Morpheas calls code-made assets Generated and the rest Static; the characters, made by code now, are in Generated.",
    "change": "Only words; the tab itself is ECurves'."
   },
   "func list_view": {
@@ -407,9 +407,9 @@
    "hash": "3d702dc1e245"
   },
   "const INSIDES": {
-   "role": "Each generator's insides (`INSIDES`), generators not listed (`NOT_GENERATED`), and interiors shown from inside (`INTERIORS`).",
-   "change": "A new generator with an interior: add it to `INSIDES` ([interior generator, knob its value goes to]) and the interior to `NOT_GENERATED` and `INTERIORS`.",
-   "hash": "77874388f293"
+   "hash": "009bd9647b2b",
+   "role": "Each generator's insides (`INSIDES`), generators not listed in the Generated tab (`NOT_GENERATED` - the insides, each shown under its asset) and interiors shown from inside (`INTERIORS`).",
+   "change": "A new generator with an interior: add it to `INSIDES` ([interior generator, knob its value goes to]) and the interior to `NOT_GENERATED` and `INTERIORS`. The characters are Generated now (an entry each), so they aren't listed here."
   },
   "func convert_to_ecurves": {
    "role": "The toolbar's one Convert to ECurve objects: whatever is selected (nothing: everything) that isn't an ECurve object yet becomes one.",

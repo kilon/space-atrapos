@@ -38,7 +38,7 @@ extends RefCounted
 const KINDS_BY_TYPE := {
 	"ocean": ["tree", "bush", "grass", "flower"],
 	"ice": ["spire", "crystal", "grass"],
-	"volcanic": ["crystal", "fungus", "cactus"],
+	"volcanic": ["crystal"],   # (a lava world: no plant life - mineral growths only)
 	"moon": ["crystal"],
 	"rocky": ["cactus", "fungus", "grass"],
 }
@@ -49,7 +49,7 @@ const GREEK_BUSHES := ["broom", "oleander", "rockrose"]
 const GREEK_FLOWERS := ["poppy", "daisy", "asphodel", "anemone", "thistle"]
 const ALIEN := {
 	"ice": [["fir", "crystaltree", "crystal", "tuft", "phrygana"], ["snag", "glowtree"], 1],
-	"volcanic": [["crystaltree", "snag", "crystal", "fungus", "cactus"], ["fungustree", "glowtree"], 1],
+	"volcanic": [["crystaltree", "crystal"], [], 0],   # (no plant can live on a lava world: only crystal spires and clusters)
 	"moon": [["crystal", "crystaltree"], [], 0],
 	"rocky": [["glowtree", "fungustree", "cactus", "fungus", "tuft"], ["snag", "crystaltree", "phrygana"], 2],
 }
@@ -178,6 +178,8 @@ static func design(shape: PlanetShape, seed: int, type: String, stop: Array = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed * 31 + 7
 	var L := shape.look
+	if shape.sea == 3:
+		type = "volcanic"   # (a world with lava seas, whatever its type: a lava world's - no plants)
 	var designs: Array = _designs_of(rng, type)
 	var noise := FastNoiseLite.new()
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH

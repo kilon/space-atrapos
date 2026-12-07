@@ -29,7 +29,7 @@ func test_ecurve_objects() -> void:
 	pl.item_activated.emit(0)
 	check(ed.parts().size() == n0 + 1, "double-click: added")
 	check(ed._can_drop_shape(Vector2.ZERO, {"ecurve_prim": "sphere"}) and ed._can_drop_shape(Vector2.ZERO, {"ecurve_model": "res://models/test_curve_modeling.glb"}), "the view takes a dragged primitive or object")
-	ed.fill_variant_browser("res://art/pirate_3d/pirate.glb")
+	ed.fill_variant_browser("res://tests/fixtures/art/pirate_3d/pirate.glb")
 	var vb: ItemList = ed.get_meta("variant_browser")
 	check(vb.item_count >= 1 and vb.get_item_text(0).contains("original"), "the variants: the original first")
 	# an ECurve object dropped in: added in a collection of its own
@@ -197,7 +197,7 @@ func test_merge_by_distance() -> void:
 func test_ecurve_solid_bones() -> void:
 	var ed := await _editor()
 	var ct = ed.curve_tools
-	check(ed.open_now("res://art/pirate_3d/pirate.glb"), "the pirate opens")
+	check(ed.open_now("res://tests/fixtures/art/pirate_3d/pirate.glb"), "the pirate opens")
 	var p: MeshInstance3D = ct.add_curve_primitive("box", Vector3(0, 1.2, 0))
 	ed.select_part(p)
 	check(p.has_meta("curve_solid") and str((p.get_meta("curve_solid") as Dictionary).get("bone", "")) == "auto", "added to a character: associated with its bones at once, still an ECurve object")
@@ -282,7 +282,7 @@ func test_ecurve_symmetry_drag() -> void:
 func test_ecurve_weapons_and_tpose() -> void:
 	var ed := await _editor()
 	var ct = ed.curve_tools
-	check(ed.open_now("res://art/pirate_3d/pirate.glb"), "the pirate opens")
+	check(ed.open_now("res://tests/fixtures/art/pirate_3d/pirate.glb"), "the pirate opens")
 	var sk: Skeleton3D = ed.model.find_children("*", "Skeleton3D", true, false)[0]
 	var arm := ""
 	for b in sk.get_bone_count():
@@ -394,7 +394,7 @@ func test_ecurve_object_not_stored_twice() -> void:
 	ed.new_model(true)
 	var p: MeshInstance3D = ct.add_curve_primitive("box")
 	check(p.has_meta("curve_solid"), "an ECurve object already")
-	ct.convert_parts([p], {"kind": "drop", "path": "res://art/player_3d/player.glb", "group": p.get_parent()})
+	ct.convert_parts([p], {"kind": "drop", "path": "res://tests/fixtures/art/player_3d/player.glb", "group": p.get_parent()})
 	check((ct.get_meta("convert_batches", []) as Array).is_empty(), "nothing to convert: nothing stored again (no new variant)")
 	check(not ct._converting(), "and nothing queued")
 	await _done(ed)
@@ -402,7 +402,7 @@ func test_ecurve_object_not_stored_twice() -> void:
 
 func test_saved_character_keeps_bone_names() -> void:
 	var MeshIO: GDScript = load("res://scripts/editor/mesh/mesh_io.gd")
-	var root: Node = MeshIO.read("res://art/player_3d/player.glb")
+	var root: Node = MeshIO.read("res://tests/fixtures/art/player_3d/player.glb")
 	var out := "user://bone_names_kept.glb"
 	check(MeshIO.write(root, out) == OK, "written")
 	root.free()

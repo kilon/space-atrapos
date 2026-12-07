@@ -37,11 +37,11 @@
    "change": "Keep it the one way saved entries enter, so defaults always apply."
   },
   "func _load_characters": {
-   "hash": "c532a768cf47",
+   "hash": "683357ccff0e",
    "role": "Lists every character's named materials, one entry per name, knowing which characters use it.",
-   "how": "Walks art/*_3d/model.json (through EditTarget, so a mod's version counts), skips ink, and merges names shared by several characters.",
+   "how": "Asks Stage3D for the characters and each one's facts (`Stage3D.info(who).materials` - made by the game's code), skips ink, and merges names shared by several characters into one entry with a `users` list.",
    "why": "Characters share material names (the automaton's slots), so one edit affects them all - the list shows who.",
-   "change": "Ink materials are left out (no ink in the game's look). Values come from `character_values`."
+   "change": "Ink materials are left out (no ink in the game's look). Values come from `character_values`. A new character shows up here once Stage3D.characters() lists it."
   },
   "func character_values": {
    "hash": "4a30cd493313",

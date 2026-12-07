@@ -2,7 +2,7 @@ extends RefCounted
 ## The mesh editor's material library (its Materials tab): every material to pick, edit and
 ## give to a surface, in four groups -
 ##   "model"     - the open model's own materials (the Material objects themselves);
-##   "character" - each character's named materials (art/*_3d/model.json), one entry a name,
+##   "character" - each character's named materials (Stage3D.info - made by the game's code), one entry a name,
 ##                 knowing which characters use it;
 ##   "preset"    - the game's looks (MeshIO.PRESETS);
 ##   "mine"      - your own: data/materials.json.
@@ -93,19 +93,11 @@ func _add_mine(k: String, e: Dictionary) -> void:
 		"values": _with_defaults(e.get("values", {})), "textures": (e.get("textures", {}) as Dictionary).duplicate()}
 
 
-## Every character's named materials (its model.json "materials" table) - the outline ink left out.
+## Every character's named materials (its facts' "materials" table - Stage3D.info: the characters are made by the
+## game's code) - the outline ink left out.
 func _load_characters() -> void:
-	var dirs := Array(DirAccess.get_directories_at("res://art/"))
-	dirs.sort()
-	for dir in dirs:
-		if not str(dir).ends_with("_3d"):
-			continue
-		var who := str(dir).trim_suffix("_3d")
-		var src := EditTarget.read_path("res://art/%s/model.json" % dir)
-		var d = JSON.parse_string(FileAccess.get_file_as_string(src)) if FileAccess.file_exists(src) else null
-		if not d is Dictionary:
-			continue
-		var table: Dictionary = d.get("materials", {})
+	for who: String in Stage3D.characters():
+		var table: Dictionary = Stage3D.info(who).get("materials", {})
 		for nm in table:
 			var row: Dictionary = table[nm]
 			if str(row.get("kind", "")) == "ink" or str(nm).contains("Ink"):

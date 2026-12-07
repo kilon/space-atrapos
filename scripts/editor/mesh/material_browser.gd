@@ -62,7 +62,7 @@ func _ready() -> void:
 	var items: Array = []
 	for g in [""] + MaterialLibrary.GROUPS:
 		items.append([g, "All" if g == "" else str(MaterialLibrary.GROUP_LABEL[g]), false, {"": "Every material.", "model": "The open model's own materials.",
-			"character": "Every character's named materials (from its model.json) - each says who wears it.",
+			"character": "Every character's named materials (as its code makes it) - each says who wears it.",
 			"preset": "The game's looks: bronze, gold, steel, painted armour, cloth, stone, glows...", "mine": "Your own materials (data/materials.json, or your mod's)."}.get(g, "")])
 	EditorIcons.fill_drop(_cats, items, group)
 	list = ItemList.new()

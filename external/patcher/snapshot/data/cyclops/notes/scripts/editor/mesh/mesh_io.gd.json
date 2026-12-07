@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const EXTS": {
-   "hash": "43de5cd3de11",
-   "role": "The file rules: `EXTS` the model formats listed, `SKIP` the folders never scanned (engine cache, external, builds, the user's overrides), `PRIMITIVES` the shapes offered for a new part.",
-   "change": "`PRIMITIVES` must name shapes `primitive` can build; `primitive` also knows \"prism\", which isn't offered here."
+   "hash": "24f0e5a0db40",
+   "role": "The file rules: `EXTS` the model formats listed, `SKIP` the folders never scanned (engine cache, external, builds, the user's overrides, the characters' build cache art/characters, the tests' fixtures), `PRIMITIVES` the shapes offered for a new part.",
+   "change": "`PRIMITIVES` must name shapes `primitive` can build; `primitive` also knows \"prism\", which isn't offered here. Add a folder to `SKIP` when it holds generated or test files nobody should open as a model."
   },
   "func scan": {
    "hash": "f7234b05bba4",
@@ -32,11 +32,11 @@
    "change": "Relies on Godot's text resource header format; revisit after an engine upgrade if meshes vanish from the list."
   },
   "func is_character": {
-   "hash": "a27ebe147e9b",
-   "role": "Says whether a path is one of the Blender-made characters (art/<id>_3d/).",
-   "how": "Checks the folder is under art/ and ends with `_3d`.",
-   "why": "Characters are rebuilt by the Blender pipeline and handled specially (sorted first, bones kept).",
-   "change": "Keep in step with where build.py exports characters."
+   "hash": "84ae7f5eea82",
+   "role": "Says whether a path is a character's model file - <anything>/art/<x>_3d/<file>, which today means a mod's character file (the game's own characters are made by code).",
+   "how": "Checks the file's folder ends with `_3d` and sits in a folder ending with `/art`.",
+   "why": "Character files are handled specially (sorted first, shown gold, bones kept).",
+   "change": "Keep in step with where a mod puts a character's files."
   },
   "func read": {
    "hash": "becbb55c75d5",

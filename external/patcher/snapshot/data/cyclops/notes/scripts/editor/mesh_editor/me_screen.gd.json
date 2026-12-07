@@ -51,9 +51,9 @@
    "change": "Other settings are saved by their own setters (me_files.gd and others)."
   },
   "func _build_left": {
-   "hash": "59ee88ae0463",
+   "hash": "95539a4f62df",
    "role": "Builds the left panel: the tabs (models, primitives, materials), the models list with its filter, the variants list and the hidden parts tree.",
-   "how": "A vertical split: browsers on top (one visible per tab), variants below. The models list opens on double-click and can be dragged into the view.",
+   "how": "A vertical split: browsers on top (one visible per tab), variants below. The models list (a mod's character files first) opens on double-click and can be dragged into the view.",
    "why": "One place to find any model, shape or material.",
    "change": "The `_parts` tree is kept hidden for its state - the overview in curve tools replaced it. Tabs are switched by `set_left_tab`."
   },

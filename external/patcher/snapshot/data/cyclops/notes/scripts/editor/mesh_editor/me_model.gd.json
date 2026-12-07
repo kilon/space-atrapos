@@ -231,16 +231,16 @@
    "change": "Order matters: the nearest rig wins."
   },
   "const RIG_SOURCES": {
-   "hash": "0ca7434b71e1",
-   "role": "The game characters whose skeletons can be borrowed when a model has none.",
-   "change": "They share the automaton's bones; add a new character's .glb if it has different bones."
+   "hash": "20982dc1e494",
+   "role": "The game characters whose skeletons can be borrowed when a model has none - made by the game's code, asked of Stage3D.",
+   "change": "They share the automaton's bones; add a character id here if it has different bones."
   },
   "func _borrowed_rig": {
-   "hash": "4fb983d08b15",
-   "role": "Loads a game character's skeleton (bones only) to T-pose objects saved without a rig.",
-   "how": "Tries each `RIG_SOURCES` file, strips its meshes, keeps it hidden beside the editor (never in the model) and caches it in the `tpose_rigs` meta.",
+   "hash": "a9855072f5e7",
+   "role": "Takes a game character's skeleton (bones only) to T-pose objects saved without a rig.",
+   "how": "Tries each `RIG_SOURCES` character Stage3D has (`Stage3D._scene`), instances it, strips its meshes, keeps the skeleton hidden beside the editor (never in the model) and caches it in the `tpose_rigs` meta.",
    "why": "Lets T-pose work on bone-named parts saved without their skeleton, without saving a stray rig.",
-   "change": "Used only for the T-pose. Loading the .glb is slow the first time."
+   "change": "Used only for the T-pose. The first time, the character may have to be built (or read from its cache) - slow once."
   },
   "func set_weapons": {
    "hash": "bf8dac7c743f",

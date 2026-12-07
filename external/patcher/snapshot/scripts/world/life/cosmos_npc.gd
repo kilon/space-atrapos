@@ -1,7 +1,7 @@
 class_name CosmosNpc
 extends Node3D
 ## A pirate android on a planet in the 3D game (stage 3): its actual model
-## (art/pirate_3d - rendered from Blender's pirate.blend; its cel shaders and
+## (made by the game's code - Stage3D.Characters, skins/pirate.gd; its
 ## clips: walk, guard, gun_idle, gun_walk, fire, hit, ko). It guards its camp
 ## - pacing about it - until you come within SIGHT: then it raises its rifle,
 ## keeps 14-26 m from you, strafing, and fires bolts (CosmosBolt, a little
@@ -53,8 +53,8 @@ const WEAPON_HIDE := {"rifle": ["MIN_Bow", "MIN_Axe"], "bow": ["MIN_Rifle", "MIN
 const WEAPON_NAME := {"rifle": "laser rifle", "bow": "laser bow", "axe": "labrys"}
 
 
-## The empires' people: each its own android (art/<id>_3d - built in Blender,
-## external/blender/automaton/<id>.py): the Minoans' triceratops and palace
+## The empires' people: each its own android (made by the game's code - a skin
+## each, scripts/world/models/android/skins/<id>.gd): the Minoans' triceratops and palace
 ## guard, Athens' horned owl-eyed theropod, Sparta's crested tyrant, Mycenae's
 ## gold-domed mask, Ionia's lapis duck-bill with its long crest, the Cyclades'
 ## pale idol; the Sea Peoples' pirate.

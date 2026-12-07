@@ -5,8 +5,7 @@ extends RefCounted
 ## folder of its own files:
 ##   res://art/overrides/art/pirate_3d/pirate.glb.variants/3/pirate.glb   (+ model.json)
 ## The LATEST (the highest number) is the active one: the game uses it. A file a variant lacks (a
-## model.json never edited) is read from the original. No variants: the original is used. (A Blender
-## rebuild of a character writes the original: the variants stay.) Read from their own files as the
+## model.json never edited) is read from the original. No variants: the original is used. Read from their own files as the
 ## game runs (glTF read at run time), so a save shows at once, imported or not.
 ##   const ModelOverride := preload("res://scripts/world/models/model_override.gd")
 
