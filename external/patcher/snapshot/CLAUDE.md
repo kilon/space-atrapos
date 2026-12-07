@@ -190,11 +190,14 @@ as a change first (else they'd be missing from the build).
 - **"publish change"** - the pending changes become a patch inside the game: the Patcher entry from
   external/patcher/pending.md (the steps below: patch file, review notes, editor tests, `patch.py baseline` - it joins the
   open version), then a git commit (the patch's title and summary) pushed to GitHub (origin/main).
-- **"publish game"** - the game online: export Linux / Windows / Web from a clean `git worktree` of the pushed commit,
-  zip with versioned names (`SpaceAtrapos-<version>-p<patch>-<platform>.zip`), probe the web build, upload all three to
-  itch.io (and remove the old uploads), and a GitHub release (`gh release create v<version>-p<patch>` with the Windows and
+- **"publish game"** - the game online: export Linux / Windows from a clean `git worktree` of the pushed commit,
+  zip with versioned names (`SpaceAtrapos-<version>-p<patch>-<platform>.zip`), upload both to itch.io (and remove the old
+  uploads), and a GitHub release (`gh release create v<version>-p<patch>` with the Windows and
   Linux zips, run inside the repo). The itch route is in memory (release-builds-itch); the user logs in to itch themselves.
   Unpublished pending changes aren't in it - say so if there are any.
+  **No web version, ever** (a rule since 2026-12-07, the user: "make a new rule to no longer provide a web version at
+  all"): no Web export, no web zip, no web probe, nothing for the browser on itch (the project is "Downloadable") or in
+  the GitHub release. The game's web code paths (Settings.on_web, the Web preset) stay unless the user asks.
 - **"publish"** - both: "publish change", then "publish game".
 - **"optimise"** - the whole test suite (`python3 tools/test.py`, failures fixed) and the frame rate: `python3 tools/fps_test.py` (a quiet machine - nothing else on the GPU), every
   scenario against the bar ("Frame rate" below), the slow ones profiled and fixed; report each. Never without it - or a

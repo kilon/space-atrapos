@@ -32,8 +32,8 @@ no story to follow: the galaxy is yours.
 
 ## Running it
 
-The quickest way is the [itch.io page](https://kilonalios.itch.io/space-atrapos) (in the browser, or the
-Windows and Linux downloads). To run it from the source:
+The quickest way is the [itch.io page](https://kilonalios.itch.io/space-atrapos): the
+Windows and Linux downloads. To run it from the source:
 
 1. Install [Git LFS](https://git-lfs.com/) **before cloning**: images, models, audio and fonts are
    stored in LFS.

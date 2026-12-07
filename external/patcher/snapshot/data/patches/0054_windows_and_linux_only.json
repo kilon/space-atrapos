@@ -1,0 +1,323 @@
+{
+ "id": "0054",
+ "title": "Windows and Linux only: no web version",
+ "date": "2026-12-07",
+ "summary": "The game is now published only as Windows and Linux downloads. The browser version is gone from itch.io, whose page became a download page, and from GitHub: the releases that offered \"play in the browser\" point to the downloads, and the README offers only the Windows and Linux downloads. From now on every publish builds Windows and Linux only - no web export.",
+ "steps": [
+  {
+   "title": "itch.io: a download page",
+   "text": "The browser upload is removed from the game's itch.io page, and the page is now a download page: the Windows and Linux zips, nothing played in the browser. The description's line about playing in your browser is gone.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "ITCH.IO",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      150,
+      280,
+      90
+     ],
+     "stroke": "pink",
+     "label": "web, Windows, Linux",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "arrow",
+     "from": [
+      324,
+      195
+     ],
+     "to": [
+      356,
+      195
+     ],
+     "color": "cyan",
+     "delay": 0.2
+    },
+    {
+     "t": "box",
+     "rect": [
+      360,
+      150,
+      280,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "web upload removed",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "arrow",
+     "from": [
+      644,
+      195
+     ],
+     "to": [
+      676,
+      195
+     ],
+     "color": "cyan",
+     "delay": 0.4
+    },
+    {
+     "t": "box",
+     "rect": [
+      680,
+      150,
+      280,
+      90
+     ],
+     "stroke": "green",
+     "label": "2: Windows, Linux",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      200,
+      320,
+      600,
+      90
+     ],
+     "stroke": "purple",
+     "label": "kind: HTML -> Downloadable",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "GitHub: downloads only",
+   "text": "Seventeen of the twenty releases on GitHub offered to play in the browser; each now points to the Windows and Linux downloads instead. The README's \"Running it\" names only the downloads.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "GITHUB",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      150,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "17 of 20 releases reworded",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      150,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "README: Windows and Linux",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      200,
+      320,
+      600,
+      90
+     ],
+     "stroke": "purple",
+     "label": "\"Download for Windows and Linux\"",
+     "size": 18,
+     "delay": 0.5
+    }
+   ]
+  },
+  {
+   "title": "Every publish: Windows and Linux",
+   "text": "Publishing the game now exports Windows and Linux only: no web export, no web zip, no browser check. The game's own code for the web stays as it is.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "PUBLISH GAME",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      150,
+      280,
+      90
+     ],
+     "stroke": "green",
+     "label": "export Linux",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      360,
+      150,
+      280,
+      90
+     ],
+     "stroke": "green",
+     "label": "export Windows",
+     "size": 18,
+     "delay": 0.2
+    },
+    {
+     "t": "box",
+     "rect": [
+      680,
+      150,
+      280,
+      90
+     ],
+     "stroke": "pink",
+     "label": "no web export",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "arrow",
+     "from": [
+      180,
+      244
+     ],
+     "to": [
+      180,
+      316
+     ],
+     "color": "cyan",
+     "delay": 0.4
+    },
+    {
+     "t": "arrow",
+     "from": [
+      500,
+      244
+     ],
+     "to": [
+      500,
+      316
+     ],
+     "color": "cyan",
+     "delay": 0.4
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      320,
+      600,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "itch.io + GitHub release",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      680,
+      320,
+      280,
+      90
+     ],
+     "stroke": "purple",
+     "label": "93 MB not built",
+     "size": 18,
+     "delay": 0.6
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "The web version dropped: the README and the publishing rules offer only the Windows and Linux downloads.",
+  "files": [
+   {
+    "path": "CLAUDE.md",
+    "kind": "modified",
+    "explanation": "The publishing rules: \"publish game\" exports Windows and Linux only, and a standing rule against a web version.",
+    "hunks": [
+     {
+      "diff": "@@ -190,11 +190,14 @@ ## Commands: publish change, publish game, publish, new vers\n - **\"publish change\"** - the pending changes become a patch inside the game: the Patcher entry from\n   external/patcher/pending.md (the steps below: patch file, review notes, editor tests, `patch.py baseline` - it joins the\n   open version), then a git commit (the patch's title and summary) pushed to GitHub (origin/main).\n-- **\"publish game\"** - the game online: export Linux / Windows / Web from a clean `git worktree` of the pushed commit,\n-  zip with versioned names (`SpaceAtrapos-<version>-p<patch>-<platform>.zip`), probe the web build, upload all three to\n-  itch.io (and remove the old uploads), and a GitHub release (`gh release create v<version>-p<patch>` with the Windows and\n+- **\"publish game\"** - the game online: export Linux / Windows from a clean `git worktree` of the pushed commit,\n+  zip with versioned names (`SpaceAtrapos-<version>-p<patch>-<platform>.zip`), upload both to itch.io (and remove the old\n+  uploads), and a GitHub release (`gh release create v<version>-p<patch>` with the Windows and\n   Linux zips, run inside the repo). The itch route is in memory (release-builds-itch); the user logs in to itch themselves.\n   Unpublished pending changes aren't in it - say so if there are any.\n+  **No web version, ever** (a rule since 2026-12-07, the user: \"make a new rule to no longer provide a web version at\n+  all\"): no Web export, no web zip, no web probe, nothing for the browser on itch (the project is \"Downloadable\") or in\n+  the GitHub release. The game's web code paths (Settings.on_web, the Web preset) stay unless the user asks.\n - **\"publish\"** - both: \"publish change\", then \"publish game\".\n - **\"optimise\"** - the whole test suite (`python3 tools/test.py`, failures fixed) and the frame rate: `python3 tools/fps_test.py` (a quiet machine - nothing else on the GPU), every\n   scenario against the bar (\"Frame rate\" below), the slow ones profiled and fixed; report each. Never without it - or a",
+      "added": 6,
+      "removed": 3,
+      "title": "Windows and Linux only",
+      "note": "No Web export, zip or probe; two uploads on itch; the rule and its date.",
+      "bubbles": [
+       {
+        "at": "No web version, ever",
+        "text": "the rule, from 2026-12-07"
+       },
+       {
+        "at": "export Linux / Windows from",
+        "text": "the web export gone"
+       }
+      ]
+     }
+    ],
+    "added": 6,
+    "removed": 3
+   },
+   {
+    "path": "README.md",
+    "kind": "modified",
+    "explanation": "The repository's front page: where to get the game.",
+    "hunks": [
+     {
+      "diff": "@@ -32,8 +32,8 @@ ## What's in it\n \n ## Running it\n \n-The quickest way is the [itch.io page](https://kilonalios.itch.io/space-atrapos) (in the browser, or the\n-Windows and Linux downloads). To run it from the source:\n+The quickest way is the [itch.io page](https://kilonalios.itch.io/space-atrapos): the\n+Windows and Linux downloads. To run it from the source:\n \n 1. Install [Git LFS](https://git-lfs.com/) **before cloning**: images, models, audio and fonts are\n    stored in LFS.",
+      "added": 2,
+      "removed": 2,
+      "title": "Running it",
+      "note": "itch.io for the Windows and Linux downloads; no \"in the browser\".",
+      "bubbles": [
+       {
+        "at": "Windows and Linux downloads",
+        "text": "the only ways to play, besides the source"
+       }
+      ]
+     }
+    ],
+    "added": 2,
+    "removed": 2
+   }
+  ]
+ }
+}
