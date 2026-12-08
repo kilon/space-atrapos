@@ -65,9 +65,9 @@
    "change": "Speed is the 1.6 rate; the leaves' travel is `DOOR_HW`."
   },
   "func _finish": {
-   "hash": "8c0a1d53aff2",
+   "hash": "449878a3da9e",
    "role": "Puts the worker's result into the scene: the room mesh, the rooms' lamps on every deck, a lamp at each of the lift's landings, the lift, the inner door's leaves and the doorway box.",
-   "how": "Marks it built with the current PLAN; stores the decks, the upper deck (`up`) and the crew posts as metas and the lower deck's slices, walls, rooms and furniture as members; adds the Rooms mesh; lamps down every room of every deck - spaced by LAMP_PITCH, wider on the longest ships (LAMPS_MAX), bluish on the bridge - and one before the lift's gate on each deck it serves; `_lift_build` when there are decks, two mirrored-by-rotation leaves at the lock, and the door AABB from the stern tunnel out past the ramp. Joins `cam_solid`.",
+   "how": "Marks it built with the current PLAN; stores the decks, the upper deck (`up`) and the crew posts as metas (and its hold's container drop spot on the ship, \"container_drop\" - for its cargo arm) and the lower deck's slices, walls, rooms and furniture as members; adds the Rooms mesh; lamps down every room of every deck - spaced by LAMP_PITCH, wider on the longest ships (LAMPS_MAX), bluish on the bridge - and one before the lift's gate on each deck it serves; `_lift_build` when there are decks, two mirrored-by-rotation leaves at the lock, and the door AABB from the stern tunnel out past the ramp. Joins `cam_solid`.",
    "why": "Nodes can only be added on the main thread; everything heavy was done on the worker. A single lamp in a 50 m hold left most of it dark.",
    "change": "Lights start hidden (`_process` shows them aboard). New per-deck data belongs in the `decks` meta, not new members (live reload)."
   },

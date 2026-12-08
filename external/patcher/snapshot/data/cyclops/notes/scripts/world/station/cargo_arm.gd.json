@@ -1,0 +1,278 @@
+{
+ "file": {
+  "role": "A ship's cargo arm at work: it moves containers between a hover loader parked beside the cargo hatch and the hold - opening the hatch, reaching out, gripping, hoisting, carrying in or out, setting down, shutting the hatch after.",
+  "principles": "A child node CargoArm of the ship, in ship space, made by of(). Its interface (pick_point, take_in, bring_out, delivered, clear, busy, step) is what the loader codes against - keep it. Its motions are a plan of eased moves; every frame step() advances one and poses the parts. No class name and its parts rebuilt when the hatch or the container changes (the live-code rule).",
+  "change": "Speeds and clearances are the consts; a new motion is a new move kind in _start/_run. Run tests/test_cargo_arm.gd: it checks nothing crosses the hull outside the doorway, nothing goes through the open leaf or the container on the deck."
+ },
+ "blocks": {
+  "const SELF": {
+   "hash": "f8d37b7945c3",
+   "role": "The scripts it loads by path, the speeds of its motions, and its clearances: where a container is set down inside, how far out the pick point is, where the housing ends, how long rolling takes.",
+   "change": "Speeds set the trip time (about 10-16 s a container each way); INSET, LEAF_CLEAR and HOUSE_OUT keep the load inside the hull and clear of the open leaf."
+  },
+  "var ship": {
+   "hash": "b1697c97f6d3",
+   "role": "The arm's state: its ship, its frame, where the spreader is (hx, lower), the jaws, the plan of moves, the container it's working and the one it delivered, what it set down in the hold.",
+   "change": "Add state here only in this file (it's new); on the live ship scripts use metas instead."
+  },
+  "func of": {
+   "hash": "0b7b77df0e9b",
+   "role": "The ship's arm, made the first time it's asked for; null if the ship has no cargo hatch.",
+   "how": "Looks for the child CargoArm, else makes one from this script by path and adds it.",
+   "why": "One arm a ship, made on demand - the loader calls it, nothing else has to.",
+   "change": "Keep it static and path-loaded (no class name)."
+  },
+  "func _ready": {
+   "hash": "b63623f0f3aa",
+   "role": "Finds its ship if it wasn't given one.",
+   "how": "Its parent.",
+   "why": "of() sets it, but a scene could add the node by hand.",
+   "change": "Nothing to change."
+  },
+  "func _process": {
+   "hash": "ea5883d6be9c",
+   "role": "Steps the arm each frame.",
+   "how": "Calls step with the frame's time, capped at 0.1 s.",
+   "why": "Tests disable processing and call step themselves.",
+   "change": "Keep the cap so a hitch doesn't jump a move."
+  },
+  "func pick_point": {
+   "hash": "836095b275c4",
+   "role": "Where a container stands on the loader's deck for the arm: beside the hatch, past the open leaf, at the deck's height, end-on to the hatch.",
+   "how": "From the frame's pick_x and the hatch's middle z; the height from _pick_y; the basis turns the container's length outward.",
+   "why": "The loader parks its deck so the container sits here; the arm sets delivered ones here too.",
+   "change": "Move LEAF_CLEAR to bring it closer; never so close a container hits the leaf."
+  },
+  "func take_in": {
+   "hash": "823f42085fcf",
+   "role": "Takes a container from the deck into the hold.",
+   "how": "Adopts it where it stands, rolls on any container left at the doorway, then plans: open the hatch, out over it, down onto its roof, jaws shut (squaring it up), grab, up, in, down onto the hold's floor, jaws open, let go, up.",
+   "why": "The container stays put till the jaws lock, then rides with the spreader - it never goes through anything.",
+   "change": "Add steps to the plan; keep the hatch opening first."
+  },
+  "func bring_out": {
+   "hash": "9a2c8bf0ae7d",
+   "role": "Brings a container out of the hold to the pick point.",
+   "how": "Takes one it set down earlier if there is one, else makes one (at the doorway behind a shut hatch, or rolled out from deeper in when it's open), then plans the trip out and lets go at the pick point.",
+   "why": "Containers never appear in sight of the open doorway.",
+   "change": "Keep _deliver as the last step that hands it over."
+  },
+  "func delivered": {
+   "hash": "5a605fe8c886",
+   "role": "The container waiting at the pick point, till the loader takes it.",
+   "how": "Still a child of the arm means not yet taken.",
+   "why": "The loader reparents it to take it; that's how the arm knows.",
+   "change": "Don't free it here: it's the loader's once taken."
+  },
+  "func clear": {
+   "hash": "c210d1af9eb1",
+   "role": "Whether nothing of the arm is out over the deck.",
+   "how": "The spreader up and its outer end inside the hull's face.",
+   "why": "The loader waits for this before driving in under it.",
+   "change": "Keep it a pure check of the pose."
+  },
+  "func busy": {
+   "hash": "651b88bf2cc1",
+   "role": "Whether it's working.",
+   "how": "Its flag.",
+   "why": "Callers can't start another job while busy.",
+   "change": "Nothing to change."
+  },
+  "func step": {
+   "hash": "97e89951e959",
+   "role": "The arm's frame: moves made, the hatch held open while it works and shut a while after, the stowed containers rolling, the parts posed.",
+   "how": "Runs the plan while busy; when idle, counts time and shuts the hatch it opened after SHUT_AFTER, then stocks what's in the hold once it's shut.",
+   "why": "The hatch is shared with others (the crate loaders), so it only shuts what it opened, and keeps it open while it works.",
+   "change": "Extra idle behaviour goes in the else branch."
+  },
+  "func _go": {
+   "hash": "a705353018f7",
+   "role": "Starts a plan of moves.",
+   "how": "Sets the plan, clears the move under way, marks busy.",
+   "why": "One place to start every job.",
+   "change": "Nothing to change."
+  },
+  "func _run": {
+   "hash": "1580f4b63337",
+   "role": "Advances the move under way.",
+   "how": "Pops the next move when none is under way; 'open' waits for the hatch, 'call' runs at once, the rest ease from start to end over their time (and squaring up the container while the jaws close, rolling a container).",
+   "why": "Eased moves read like a real crane, and the instant ones chain in the same frame.",
+   "change": "A new kind of move: start it in _start and step it here."
+  },
+  "func _start": {
+   "hash": "2904cfb53d09",
+   "role": "Sets up a move: where it starts and how long it takes.",
+   "how": "Durations from distance and speed (or the clamp and roll times); the container's start transform for squaring up.",
+   "why": "Times from speeds keep long and short ships believable.",
+   "change": "Change speeds in the consts."
+  },
+  "func _dur": {
+   "hash": "45d6a2fa0a4e",
+   "role": "How long a move takes.",
+   "how": "None when there's nothing to move, else distance over speed, at least MIN_MOVE.",
+   "why": "Zero-length moves shouldn't cost time.",
+   "change": "Nothing to change."
+  },
+  "func _lower_to": {
+   "hash": "4c1d799c15a9",
+   "role": "How far to let the spreader down so it sits on a roof at a height.",
+   "how": "The spreader's top position less the roof plus 1 cm.",
+   "why": "One centimetre over the roof: touching, never into it.",
+   "change": "Keep the margin positive."
+  },
+  "func _grab": {
+   "hash": "cb770b0b9f3a",
+   "role": "Locks on: the container now rides with the spreader.",
+   "how": "Reparented under the spreader, where it is.",
+   "why": "Child nodes move with their parent - no per-frame copying.",
+   "change": "Nothing to change."
+  },
+  "func _set_down": {
+   "hash": "ae01605eb590",
+   "role": "Lets go in the hold.",
+   "how": "Reparented under Stowed and listed.",
+   "why": "Stowed stays still in the ship, so the container stays where it was set.",
+   "change": "Nothing to change."
+  },
+  "func _deliver": {
+   "hash": "09086afe013d",
+   "role": "Lets go at the pick point.",
+   "how": "Reparented under the arm itself, tagged a container, remembered as delivered.",
+   "why": "The loader finds it via delivered() and takes it.",
+   "change": "Nothing to change."
+  },
+  "func _roll_on": {
+   "hash": "f5c2c6d9e281",
+   "role": "Clears the doorway for the next container.",
+   "how": "Anything already rolled in is taken into stock (freed, counted); anything at the doorway starts rolling in.",
+   "why": "Only one container is ever in sight of the doorway.",
+   "change": "Nothing to change."
+  },
+  "func _roll": {
+   "hash": "2cf520845d1d",
+   "role": "Starts a container rolling on into the hold.",
+   "how": "A meta with its start, end and progress.",
+   "why": "A meta, not a new variable: per container, no extra state on the arm.",
+   "change": "Change the distance in _drop_at."
+  },
+  "func _rolling": {
+   "hash": "51c5e811f3b2",
+   "role": "Moves rolling containers along each frame.",
+   "how": "Eases each from its start to its end over ROLL_TIME, then drops the meta.",
+   "why": "The hold's floor rollers, without any node of their own.",
+   "change": "Nothing to change."
+  },
+  "func _stock": {
+   "hash": "fbe7557be495",
+   "role": "Once the hatch is shut, what it set down goes into the hold's stock.",
+   "how": "Frees them and counts them in the meta 'held'.",
+   "why": "Out of sight behind a shut hatch nothing pops; the holds show their stock as decor.",
+   "change": "Keep them instead if the hold ever shows the arm's own containers."
+  },
+  "func _adopt": {
+   "hash": "88af6c2aa2b1",
+   "role": "Moves a node to a new parent without moving it in the world.",
+   "how": "Saves its global transform, reparents, restores it.",
+   "why": "Every hand-over (deck, spreader, hold, loader) keeps the container where it is.",
+   "change": "Nothing to change."
+  },
+  "func _new_container": {
+   "hash": "bebc6b901132",
+   "role": "A container to bring out.",
+   "how": "A Node3D with a MeshInstance3D of container_look's mesh (a box of its size if the look is missing), in the ship's paint, tagged.",
+   "why": "Its origin its bottom middle, as the loader expects.",
+   "change": "Nothing to change."
+  },
+  "func _frame": {
+   "hash": "9a4528cc1d19",
+   "role": "Works out the arm's frame from the ship's hatch and the container's size, rebuilding its parts when either changes.",
+   "how": "A signature of the door, size and drop meta; on change: the look's frame(), the drop and pick points, the housing's ends, the stage count from the reach; parts rebuilt, pose redone.",
+   "why": "Self-healing for live coding: a new hull or container size takes effect without a restart.",
+   "change": "New inputs go into the signature."
+  },
+  "func _container_size": {
+   "hash": "d4f9795b7745",
+   "role": "The container's size.",
+   "how": "container_look's SIZE, or the stand-in size.",
+   "why": "One source of truth for the hatch fit.",
+   "change": "Nothing to change."
+  },
+  "func _size": {
+   "hash": "ec8fcafb5b14",
+   "role": "The size the frame was made for.",
+   "how": "From the frame.",
+   "why": "Consistent with the parts built.",
+   "change": "Nothing to change."
+  },
+  "func _basis": {
+   "hash": "68cde572271c",
+   "role": "A container's orientation here: its length along the ship's x, doors outward.",
+   "how": "A quarter turn about up.",
+   "why": "End-on is the only way a container fits through the hatch.",
+   "change": "Nothing to change."
+  },
+  "func _drop_at": {
+   "hash": "f9ff4289a546",
+   "role": "Where a container is set down in the hold, or rolled on to.",
+   "how": "The frame's drop point; rolled: a container length further in, no further than the far flank allows.",
+   "why": "Just in from the hatch, as the holds lay out their container area.",
+   "change": "The holds can set the ship's meta container_drop to move it."
+  },
+  "func floor_y": {
+   "hash": "bffb36b91263",
+   "role": "The floor the ship stands on, in its space.",
+   "how": "The ship's meta floor_y if the port sets one, else its design's ground (its legs), else its rest height.",
+   "why": "Landing gear varies by hull; the pick point's deck height is measured from this floor.",
+   "change": "Ports with raised pads should set floor_y."
+  },
+  "func _pick_y": {
+   "hash": "cc796815d241",
+   "role": "The pick point's height.",
+   "how": "The floor plus the meta deck_h, but no higher than a container rides through the hatch.",
+   "why": "The arm can't lift a container above its carrying height.",
+   "change": "Nothing to change."
+  },
+  "func _mat": {
+   "hash": "049a8153fc68",
+   "role": "The arm's material: the ship's empire's hull paint.",
+   "how": "EmpireKit.mat('hull', faction), your ship's the default.",
+   "why": "One material for every part, recoloured by zones.",
+   "change": "Nothing to change."
+  },
+  "func _parts": {
+   "hash": "83e0f6787a88",
+   "role": "Makes the arm's nodes for its frame: housing, stages, trolleys, spreader with its jaws, cables, Stowed.",
+   "how": "Old part meshes removed (the spreader kept, with whatever it carries), new ones from the look.",
+   "why": "Rebuilding in place keeps a carried container and the delivered one.",
+   "change": "New parts: add them here and pose them in _pose."
+  },
+  "func _mi": {
+   "hash": "175246fc1aba",
+   "role": "A part's MeshInstance3D.",
+   "how": "The mesh, the material, no shadows, out of sight past 300 m.",
+   "why": "Small parts inside a hull: no shadow cost, no far drawing.",
+   "change": "Nothing to change."
+  },
+  "func _pose": {
+   "hash": "5ebf0036fef4",
+   "role": "Places the parts for the arm's state.",
+   "how": "Only when it changed: the housing at its outer end, each stage out its share of the reach the outer trolley needs, trolleys over the load's ends, the spreader down by `lower`, the jaws open by their travel, the cables stretched from trolley to spreader.",
+   "why": "Posing only on change keeps idle arms free.",
+   "change": "Pose new parts here."
+  },
+  "func boxes": {
+   "hash": "05825f2222b2",
+   "role": "The bounds of the arm's visible parts and its load, in ship space.",
+   "how": "Each MeshInstance3D's AABB transformed to the ship's space, named (containers by id).",
+   "why": "The tests check them against the doorway, the leaf and the container.",
+   "change": "Nothing to change."
+  },
+  "func _walk": {
+   "hash": "761528863e89",
+   "role": "Every node under a node.",
+   "how": "Depth first.",
+   "why": "For boxes().",
+   "change": "Nothing to change."
+  }
+ }
+}

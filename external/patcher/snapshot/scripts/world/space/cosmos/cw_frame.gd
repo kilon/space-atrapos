@@ -197,13 +197,13 @@ func in_port() -> bool:
 	if walker and walker.deck != null and is_instance_valid(walker.deck):
 		var wp: Vector3 = hangar.to_local(walker.global_position)
 		if wp.y > -3.0 and wp.y < CosmosHangar.HALL_H - 2.0:   # (you down in its hall: lit, however high the camera's up its shafts)
-			var wc: Vector3 = hangar.inside(wp, 0.0)
+			var wc: Vector3 = hangar.inside(wp, 0.0, false)   # (the hall's floor - not held off the ships down their lifts: under one's hull you're still in the hall)
 			if Vector2(wc.x - wp.x, wc.z - wp.z).length() < 6.0:
 				return true
 	var p: Vector3 = hangar.to_local(cam.global_position)
 	if p.y < -3.0 or p.y > CosmosHangar.HALL_H + 8.0:   # (the top of its lift shaft too: coming down - not the open pad over it)
 		return false
-	var c: Vector3 = hangar.inside(p, 0.0)
+	var c: Vector3 = hangar.inside(p, 0.0, false)
 	return Vector2(c.x - p.x, c.z - p.z).length() < 6.0
 
 
@@ -601,7 +601,7 @@ func keep_above_ground(p: Vector3, m: float) -> Vector3:
 ## a ship, out past its door: aboard_reach's).
 func keep_over_ground(p: Vector3, m: float) -> Vector3:
 	if docked and hangar:
-		return hangar.to_global(hangar.inside(hangar.to_local(p), maxf(m, 0.8)))
+		return hangar.to_global(hangar.inside(hangar.to_local(p), maxf(m, 0.8), false))   # (the ships down their lifts: their hulls keep the camera out - hull_ray - not a ring round them)
 	for pl: CosmosPlanet in planets:
 		var local := pl.to_local(p)   # (its ground in its own frame)
 		var r := local.length()

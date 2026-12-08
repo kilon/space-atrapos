@@ -363,6 +363,8 @@ func _build_pause_menu() -> void:
 		ship.control = not on and walker == null
 		if walker:
 			walker.control = not on
+			if not on:
+				walker.set_meta("jump_spent", true)   # (Space that closed it: not a jump as well)
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on or not _may_capture() else Input.MOUSE_MODE_CAPTURED)
 
 

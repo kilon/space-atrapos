@@ -1,0 +1,355 @@
+{
+ "file": {
+  "role": "The station ports' hover loaders at work - a crew for each ship down in a port's hall: yours while you're docked (what comes into or goes out of your hold carried as containers between the port's warehouse and your ship), and each NPC trader's down its lift (its manifest from the economy - Galaxy.plan_load - its goods off and its next load on, the ship staying till they're done).",
+  "principles": "The crew's lead is a child of the port named \"Loader\" (yours - hangar_loader.gd's of) or \"Loader_pad<id>\" (CosmosHangar._npc_loaders); its helpers \"<lead>_h<k>\", made by the lead and freed with it. Only containers (ContainerLook.UNITS each) - the rest of a load goes in boxes by hand (split). Their home is the port's warehouse (warehouse.gd): its rack the store, their parking places inside, its doors opened for them - nothing idles in the open. Every container is always somewhere (rack, deck, arm, hold), never popped in view. One loader at the ship at a time. At the ship: its cargo arm (cargo_arm.gd - pick_point, take_in, bring_out, delivered, clear) or, without one, a slide through the hatch. Each trip is phases paced by time. No class name, loaded by path; state on live nodes in members of this new script (the live-code rule).",
+  "change": "Speeds, sizes and times are consts at the top; a new step of a trip is a new phase in `step` (and in the lists of _door_free / _crew_coming / _place's steady phases); the way it drives is _follow / _plan / _drive_to; where it meets its ship is _hand_now; the look is loader_look.gd, the warehouse warehouse.gd."
+ },
+ "blocks": {
+  "const SELF": {
+   "hash": "2bf26658840b",
+   "role": "Its paths (itself, its look, the container's look, the warehouse, the ship's cargo arm) and its tunables: trips queued, speeds (16 m/s in the open, slow inside and near things, a crawl docking), acceleration and braking, turning, its thrusters' lift speed, its clamps' time, a hatch slide's time, the rack's clearances, how far out it lines up and waits, its lanes through the doors, its margin off a hull.",
+   "change": "Tune here: RUN for the open runs, CREEP for docking, BRAKE with the look-ahead in _blocked. ARM is the arm's script path (the arm agent's interface)."
+  },
+  "var _looks": {
+   "hash": "65c3a2e176f3",
+   "role": "Its state: the shared look (static), its Cosmos, the hold's last count, its trips queued and the one under way with its phase and clock, its heading, speed and lift, where it meets its ship, its rack place and parking place, its way and goal, its clamps, whether it carries a container, a slide's progress, its lean, last speed and heading, its own beat, and the seconds it has waited (tests).",
+   "change": "New state for a live loader goes in metas (the live-code rule) - these are read by the tests (_queue, _trip, _phase, _speed, _carry, _park, _hand, waits)."
+  },
+  "func of": {
+   "hash": "cb830e13b0f3",
+   "role": "Your ship's crew's lead in port `hangar` - made if missing (an old forklift of the pre-hover script in its name goes first).",
+   "how": "Finds \"Loader\"; if it runs another script it's renamed and freed; else a new one made with the Cosmos and its crew's size as a meta.",
+   "why": "The old loaders alive in a running game are replaced in place, never left driving their old way.",
+   "change": "Called by hangar_loader.gd's of (Cosmos._port_loader). The crew's size is the meta crew_n."
+  },
+  "func look_of": {
+   "hash": "d6c603de7d0a",
+   "role": "Its look, built once and shared by every loader.",
+   "how": "Builds loader_look.gd once into a static dictionary.",
+   "why": "Every empire's loader is the same shape; the paint is the material's.",
+   "change": "Keyed by \"\" - add the empire to the key if looks ever differ by empire."
+  },
+  "func make_container": {
+   "hash": "7e3440915335",
+   "role": "A container node: a Node3D with the container's mesh a child, its origin the container's bottom centre, the meta \"container\" (and \"style\").",
+   "how": "A MeshInstance3D \"Mesh\" of ContainerLook.mesh_of(style) in the empire's hull paint under a named Node3D.",
+   "why": "One shape the loaders, the arms and the holds all hand to one another.",
+   "change": "The metas are the contract with cargo_arm.gd; a style is ContainerLook's seed."
+  },
+  "func _ready": {
+   "hash": "11e77980b0f1",
+   "role": "Builds the loader: its hovering holder with the hull, the two clamps and the plumes; takes a parking place in the warehouse and stands there facing the rack; the lead makes its helpers.",
+   "how": "Meshes from the shared look in the empire's paint (the plumes in their additive material); the warehouse's take_park; a helper's name held by an old-script node frees that node first; helpers added deferred.",
+   "why": "The holder is what hovers, bobs and leans - the node itself stays on the floor for driving.",
+   "change": "Parts are found by name in _place (Holder/Hull, ClampF, ClampR, Plumes, Load)."
+  },
+  "func _exit_tree": {
+   "hash": "c916f30bd807",
+   "role": "Lets go of its parking place and any rack place its trip had promised.",
+   "how": "Asks the warehouse (if it's still there) to free_park and let_go.",
+   "why": "So a new crew finds the places free and the rack's states honest.",
+   "change": "Pair with anything new it reserves."
+  },
+  "func _wh": {
+   "hash": "fde9cf6e8d0b",
+   "role": "The port's warehouse (made if missing).",
+   "how": "warehouse.gd's of on its parent.",
+   "why": "One per port, shared by every crew.",
+   "change": "The warehouse's API is warehouse.gd's."
+  },
+  "func _is_lead": {
+   "hash": "4b6aac46b137",
+   "role": "Whether it leads its crew (no meta \"lead\").",
+   "how": "The helpers carry their lead's name as a meta.",
+   "why": "Only the lead watches the hold or the manifest and hands out trips.",
+   "change": "The meta lead is set by the lead when it makes a helper."
+  },
+  "func _lead": {
+   "hash": "123cf531c927",
+   "role": "Its crew's lead: itself, or the sibling named in its meta.",
+   "how": "get_node_or_null on the parent.",
+   "why": "Null once the lead has gone - a helper then frees itself.",
+   "change": "Helpers find their lead by name: keep the names."
+  },
+  "func crew": {
+   "hash": "745b1c9adb85",
+   "role": "The lead and its helpers (hover loaders only).",
+   "how": "The lead, then \"<lead>_h<k>\" for each k below crew_n, skipping old-script nodes.",
+   "why": "Trips are given out among them; they wait their turn at the ship by their place in this list.",
+   "change": "A crew's size is the lead's meta crew_n."
+  },
+  "func _process": {
+   "hash": "0aa2fbf43ff4",
+   "role": "Each frame: a helper steps (or goes when its lead has); an NPC crew's lead serves its ship; yours watches your hold and steps - and goes with its crew once you're no longer docked in this port.",
+   "how": "Branches on _is_lead and the meta pad; polls the hold every POLL s.",
+   "why": "A crew lives exactly as long as its ship's stay.",
+   "change": "Your crew's life is tied to Cosmos.docked and Cosmos.hangar; an NPC crew's to its pad (CosmosHangar._npc_loaders)."
+  },
+  "func _serve_npc": {
+   "hash": "e91b2a969d97",
+   "role": "An NPC trader's crew at work: when its ship is down its lift, its manifest read once (the ship's meta cargo_plan, else Galaxy.plan_load by its rec_id) and a trip a container given - its sold goods out first, its next load in (none if it takes no containers); while they work the ship is held (meta loading).",
+   "how": "split() of each side's total units gives the containers; the queue is cleared once the ship is no longer down; the ship's meta loading set each frame they're busy.",
+   "why": "The economy decides what moves; the loaders only show it - an empty manifest means no trips.",
+   "change": "The boxes (split's second number) are the hands' - they read the same cargo_plan meta."
+  },
+  "func _total": {
+   "hash": "eda7565edffa",
+   "role": "The units of a manifest's goods.",
+   "how": "Sums a {good: units} dictionary.",
+   "why": "A manifest can hold several goods; the containers are counted by units, not by good.",
+   "change": "Pure: a {good: units} dictionary in, a count out."
+  },
+  "func split": {
+   "hash": "1af87d1efca7",
+   "role": "A load of `units` as [containers, boxes]: a container a ContainerLook.UNITS; a rest of half a container or more is one more container, else boxes of BOX_UNITS.",
+   "how": "Integer division and the remainder against half a container.",
+   "why": "Containers are the loaders', boxes are carried by hand - both sides use this one rule.",
+   "change": "The rounding is here; the sizes are container_look.gd's consts."
+  },
+  "func _ship": {
+   "hash": "5011455cb8a2",
+   "role": "The ship it serves: its NPC trader (the lead's meta ship) or yours (the Cosmos's ship).",
+   "how": "Validity-checked lookups.",
+   "why": "The same crew code serves your ship and an NPC's.",
+   "change": "The meta ship is set by CosmosHangar._npc_loaders."
+  },
+  "func _watch": {
+   "hash": "89002e68789e",
+   "role": "Your hold watched: units in - trips in, units out - trips out.",
+   "how": "Compares Cosmos._cargo_units with the last count (the first look only remembers it).",
+   "why": "Any change while docked moves containers - the market, missions, anything.",
+   "change": "What counts as cargo is Cosmos._cargo_units."
+  },
+  "func carry": {
+   "hash": "6f75802eb22b",
+   "role": "Trips for `n` units in (or out when negative): a container each (split), given out among the crew - none if its ship takes no containers.",
+   "how": "split's first number, capped, each through _give.",
+   "why": "The hook for loads not counted by the hold (tests, packages).",
+   "change": "MAX_TRIPS caps how many are queued."
+  },
+  "func _give": {
+   "hash": "edbe40507df2",
+   "role": "A trip to the least busy loader of the crew.",
+   "how": "The fewest queued plus under way; none past MAX_TRIPS.",
+   "why": "Spreads the work so several containers move at once.",
+   "change": "MAX_TRIPS is a loader's queue's limit."
+  },
+  "func busy": {
+   "hash": "c1df0c94142b",
+   "role": "Whether it has a trip under way or waiting.",
+   "how": "A trip under way or one queued.",
+   "why": "The ship waits while any of its crew is busy.",
+   "change": "Read by the ship's wait (meta loading), _blocked and the tests."
+  },
+  "func step": {
+   "hash": "5e0411b301af",
+   "role": "(Each frame, time-paced) Its trips. In: out of its place to the rack, deck under a container, lifted off its beams and clamped, back out, down; out through the doors round its ship to where it lines up (its turn there, else waiting out), deck up to the pick point, in once the arm is up and clear (or the hatch open), the container handed over, back out, down. Out: the same the other way, set down on the rack's beams. Idle: home.",
+   "how": "A match on _phase; the rack's places from the warehouse (slot_at, take_slot, set_slot); _follow for the ways, _drive_to for the creeps, _lift_to and _clamp_to for its deck and clamps; the ship part in _hand_over.",
+   "why": "Every container is somewhere all along: the rack's state flips only when the deck has it, the deck's only when the arm or the hatch has it.",
+   "change": "A new phase goes in the match and in the phase lists of _door_free, _crew_coming and _place."
+  },
+  "func _done": {
+   "hash": "de2bc3f02b89",
+   "role": "The trip done: its state cleared for the next trip (or home).",
+   "how": "Clears the trip, phase, rack place and way.",
+   "why": "The next frame starts the next trip or heads home.",
+   "change": "Clear here anything new a trip holds."
+  },
+  "func _home": {
+   "hash": "0f051197bb95",
+   "role": "Idle: back to its parking place in the warehouse, deck down, clamps open, facing the rack.",
+   "how": "_follow to its park_at (the last leg backed in), then square on.",
+   "why": "Nothing of theirs idles in the open.",
+   "change": "Its parking place is the warehouse's take_park."
+  },
+  "func _hand_over": {
+   "hash": "8739cbeb0c5d",
+   "role": "The container across at the ship. With an arm: in - clamps open, take_in, wait till the arm has lifted it off the deck and is clear; out - bring_out, wait for delivered, adopt it, clamp, wait till clear. Without: slid through the hatch over SLIDE s.",
+   "how": "The arm's interface (pick_point, take_in, bring_out, delivered, clear) called by has-method-free calls; the meta given remembers the handed container and its height; the meta asked that bring_out was accepted.",
+   "why": "It never leaves while the arm is over its deck, and never before the arm has the container off it.",
+   "change": "The arm's interface is fixed (cargo_arm.gd); the slide is the fallback for ships without one."
+  },
+  "func _adopt": {
+   "hash": "e0e2bc1ef979",
+   "role": "A container the arm set down: reparented onto its deck as \"Load\", square - either way round.",
+   "how": "Its global basis read, the nearer of the two square turns kept, placed at the deck's height and middle.",
+   "why": "The arm sets it down roughly; on the deck it sits exactly.",
+   "change": "The deck's place is the look's deck_h / deck_z."
+  },
+  "func _load_node": {
+   "hash": "e1a79a1eb587",
+   "role": "Its container node on its deck (made if missing - the last went to the arm).",
+   "how": "make_container under Holder, hidden till it carries.",
+   "why": "The container it hands the arm leaves with the arm - the next trip needs a node of its own.",
+   "change": "The node is make_container's."
+  },
+  "func _set_load_style": {
+   "hash": "6b5be6e6324e",
+   "role": "The container on its deck given a paint (the rack place's, or a new one's).",
+   "how": "Swaps the mesh by ContainerLook.mesh_of.",
+   "why": "A container from the rack looks like the one that was there.",
+   "change": "Styles are ContainerLook's seeds."
+  },
+  "func _door_mine": {
+   "hash": "1c068827236f",
+   "role": "Its turn at the ship: free or its own - taken; else another's.",
+   "how": "The lead's meta door_by (an instance id) - a gone holder doesn't count.",
+   "why": "One loader at the ship at a time.",
+   "change": "The turn is the lead's meta door_by."
+  },
+  "func _door_free": {
+   "hash": "5ff85459cf68",
+   "role": "Its turn at the ship given up once it's done there and away.",
+   "how": "Kept through the ship's phases; let go a few metres off its stand point.",
+   "why": "The next loader comes as soon as this one is out of the way.",
+   "change": "Add a new at-the-ship phase to its list."
+  },
+  "func _wait_at": {
+   "hash": "f3abf25467f0",
+   "role": "Where it waits its turn: further out from the ship, to one side or the other by its place in the crew.",
+   "how": "STAND_OFF's point moved WAIT_OUT further out and 3.6 m to one side, by the loader's place in its crew.",
+   "why": "Out of the way of the one at the ship.",
+   "change": "WAIT_OUT sets the distance."
+  },
+  "func _crew_coming": {
+   "hash": "fee44c0f6697",
+   "role": "Whether another of the crew still has a trip to the ship to make (the hatch kept open for it - no arm).",
+   "how": "Queues and phases checked.",
+   "why": "Without an arm the crew opens and shuts the hatch itself - it shuts after the last trip only.",
+   "change": "Add new phases to its lists."
+  },
+  "func _follow": {
+   "hash": "2a7e8117ae6f",
+   "role": "Along its way to a goal: re-planned when the goal changes; through the warehouse's doors (called open from 40 m, waited for, stopped at when shut), round its ship's hull, fast in the open, slow inside and near the doors, the last leg into its parking place squared up and backed in.",
+   "how": "Waypoints popped as reached; contains() tells inside from out; _round_ship's corner taken first when the hull is in the way; _drive_to with through for waypoints.",
+   "why": "Fast loaders that never drive through walls, doors or ships.",
+   "change": "Speeds by where it is are chosen here."
+  },
+  "func _plan": {
+   "hash": "856f053deb75",
+   "role": "The waypoints to a goal: straight out of its parking place first, the doors in its lane (in on the left, out on the right), and into its parking place by the point straight out of it (the meta park_leg).",
+   "how": "warehouse door_in / door_out with lanes -1 / 1.",
+   "why": "Two lanes so loaders going in and out never meet nose to nose in the doorway.",
+   "change": "PARK_OUT and LANE shape the way; door_in / door_out are the warehouse's."
+  },
+  "func _ship_box": {
+   "hash": "867430e1a8a9",
+   "role": "The box round its ship in the port's frame (flat), HULL_MARGIN out.",
+   "how": "The ship's _hull_box or its hull grid's bounds, turned into the port's frame.",
+   "why": "Its way round the ship needs the hull's extent in the port's frame.",
+   "change": "HULL_MARGIN is the clearance."
+  },
+  "func _round_ship": {
+   "hash": "f9aeff32451c",
+   "role": "The corner to make for when the straight way from a to b crosses the ship's box (INF when clear, or when either end is already by it).",
+   "how": "Each of the box's four corners scored by the way through it.",
+   "why": "Its way never crosses its ship's hull.",
+   "change": "One corner at a time - asked again each frame."
+  },
+  "func _seg_hits_box": {
+   "hash": "2cdd26fc5a3f",
+   "role": "Whether a flat segment crosses a box centred at 0 (half sizes hx, hz).",
+   "how": "Slab clipping.",
+   "why": "_round_ship's test.",
+   "change": "Pure geometry."
+  },
+  "func _drive_to": {
+   "hash": "edcd74b21ddc",
+   "role": "Toward a point, facing a way when there (nose first or backing); creep: straight in or out, square on; through: a waypoint. It waits while you or another loader are in its way.",
+   "how": "Turns toward its way; its top speed cut by how far off it points (cubed) and by the room to stop; accelerates at ACCEL, brakes at BRAKE.",
+   "why": "Hover sleds slide where they point; the cubed alignment makes them slow right down in a turn.",
+   "change": "ACCEL, BRAKE and the alignment's power shape how it drives."
+  },
+  "func _turn_to": {
+   "hash": "7b5e77181fb1",
+   "role": "Turned toward a way, at TURN rad/s - true once it is.",
+   "how": "Its heading moved toward the way's, clamped by TURN.",
+   "why": "It turns before it runs - a turn slows it (_drive_to).",
+   "change": "TURN is the rate."
+  },
+  "func _lift_to": {
+   "hash": "8a53e080b376",
+   "role": "Its deck toward a lift over its rest, at LIFT_SPEED - true once there.",
+   "how": "Clamped to the look's lift range.",
+   "why": "Its thrusters raise it to the rack's levels and a ship's pick point.",
+   "change": "LIFT_SPEED is the rate; the range is the look's."
+  },
+  "func _clamp_to": {
+   "hash": "1d25d74d9bbb",
+   "role": "Its clamps toward open (0) or shut (1) over CLAMP_TIME.",
+   "how": "move_toward over CLAMP_TIME.",
+   "why": "Clamps shut before it lifts a container, open before it lets one go.",
+   "change": "CLAMP_TIME is the rate."
+  },
+  "func _fwd": {
+   "hash": "6956958f3261",
+   "role": "Its nose's way (flat).",
+   "how": "-z turned by its heading.",
+   "why": "Its alignment with the way it's going.",
+   "change": "Forward is -z (the look's)."
+  },
+  "func _blocked": {
+   "hash": "e729f670a8bf",
+   "role": "Whether you or another busy loader stand ahead within the distance it needs to stop (of two nose to nose, the later-made waits).",
+   "how": "Its reach grows with speed squared over BRAKE.",
+   "why": "At 16 m/s it must see far enough to stop short of you.",
+   "change": "The cone and the reach are here."
+  },
+  "func _open_k": {
+   "hash": "8d1e7cb5be90",
+   "role": "How open its ship's hatch is (1 without one).",
+   "how": "Its ship's cargo_open_k.",
+   "why": "The hatch slide waits for it open.",
+   "change": "Only for ships without an arm."
+  },
+  "func _ship_call": {
+   "hash": "ae04cbdd5386",
+   "role": "A method of its ship called if it has it.",
+   "how": "has_method then callv; a fallback value otherwise.",
+   "why": "Ships differ (yours, an NPC's) - and tests stand in.",
+   "change": "Pure helper."
+  },
+  "func _shut": {
+   "hash": "b9aec2f7a698",
+   "role": "Its ship's hatch shut as it goes (no arm: the arm shuts its own).",
+   "how": "set_cargo_open(false) if it had a trip and no arm.",
+   "why": "A crew gone mid-trip leaves no hatch open.",
+   "change": "The arm shuts its own."
+  },
+  "func _arm": {
+   "hash": "f3a4734c1071",
+   "role": "Its ship's cargo arm (cargo_arm.gd's of - made if missing), null without the script, a ship or a hatch.",
+   "how": "ResourceLoader.exists before loading by path; the node must have pick_point and take_in.",
+   "why": "The loaders work with or without the arm.",
+   "change": "The arm's interface is cargo_arm.gd's header."
+  },
+  "func _hand_now": {
+   "hash": "dc2c5ec1eba3",
+   "role": "Where it meets its ship (the port's frame): with an arm, its pick point - its nose toward the ship, its container's bottom centre on the point, its deck lifted to it; without, the hatch - its container's near end over the lip's edge, its deck to the sill, with the slide's way.",
+   "how": "Transforms the pick point from ship space; the container's length chosen of its two ways toward the ship; the stand point STAND_OFF back.",
+   "why": "The arm owns where containers change hands; the loader only lines up.",
+   "change": "deck_h (the arm's meta) is the loader's resting deck height."
+  },
+  "func _place": {
+   "hash": "5c41cd3b4457",
+   "role": "Its parts where they are: the hull hovering (lift, a gentle bob, leaning into speeding up, slowing and turning - steady when docking), the clamps (open: down in their slots and out), the plumes' pulse, its container on the deck or sliding through a hatch.",
+   "how": "From its speed and heading changes over the frame's delta; the clamp offsets mirror front and rear.",
+   "why": "It reads as a hover sled, not a cart.",
+   "change": "Lean gains and the bob are here."
+  },
+  "func _yaw_of": {
+   "hash": "c967a4832629",
+   "role": "The heading that faces a way.",
+   "how": "atan2 of the way's x and z (forward -z).",
+   "why": "Headings are kept as an angle.",
+   "change": "Pure helper."
+  },
+  "func _takes_containers": {
+   "role": "Whether its ship takes containers: it has a cargo arm (null from cargo_arm.gd's of - no hatch - means boxes only); without the arm's script, a cargo hatch.",
+   "how": "ResourceLoader.exists on the arm's path, then _arm().",
+   "why": "A ship with no way to take a container in gets its whole load by hand.",
+   "change": "The arm's of returns null without a hatch.",
+   "hash": "1c97e88ba5a3"
+  }
+ }
+}

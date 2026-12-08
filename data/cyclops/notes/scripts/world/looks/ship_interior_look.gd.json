@@ -104,9 +104,9 @@
    "change": "The boarding bay is the last room - keep it so, or read it by name."
   },
   "const PROPS_FROM": {
-   "role": "The insides' layout as the game walks it: the two decks (`FLOOR` the lower, level with the tail door's sill; `DECK` a storey; `SLAB` the floor between; `UP` the upper's floor, `LOW` the lower's ceiling), the rooms with their deck (`ROOMS`, `UPPER` / `LOWER` their indices fore to aft), the stair and the lift between the decks, the ramp, the pilot's throne and eyes, the bridge's sill, the terminals, what stands in the rooms (`BLOCKS`, each with its deck), the cabins off the quarters' corridor (`CABINS`: the captain's - yours - to port, the crew's four to starboard; `HALL` the corridor's half width, the cabin walls' thickness and doors), the lounge's tables, stools and window bays (`TABLES`, `BAR_STOOLS`, `NOOK_H` / `NOOK_X` / `NOOK_BENCH`), the crew's posts (`CREW_POSTS`: helm, sensors, engine, repair, hold, the bar, rest seats, bunks - a fifth entry the way in), the lamps (`LIGHTS`); the ship whose properties they share (`PROPS_FROM`) and their own (`PROPS`).",
-   "change": "CosmosShipInterior reads the layout constants directly - change them together with it (its plan signature picks the change up live: add a new constant to `plan_sig`). Keep `UP` = `FLOOR` + `DECK`. `CREW_POSTS` stand clear of `BLOCKS` and on a floor, except sat or lying ones (sit / stool / sleep) on their furniture; a bunk's post is on the mattress (`BED_TOP` over the deck) with a way in through its cabin's door. A `CABINS` entry is [kind, x0, z0, x1, z1, door from, door to]; its furniture's `BLOCKS` must stay inside it. Each property's default must leave the insides as the game makes them.",
-   "hash": "b6d6c39b7265"
+   "role": "The insides' layout as the game walks it: the two decks (`FLOOR` the lower, level with the tail door's sill; `DECK` a storey; `SLAB` the floor between; `UP` the upper's floor, `LOW` the lower's ceiling), the rooms with their deck (`ROOMS`, `UPPER` / `LOWER` their indices fore to aft), the stair and the lift between the decks, the ramp, the pilot's throne and eyes, the bridge's sill, the terminals, what stands in the rooms (`BLOCKS`, each with its deck), the cabins off the quarters' corridor (`CABINS`: the captain's - yours - to port, the crew's four to starboard; `HALL` the corridor's half width, the cabin walls' thickness and doors), the lounge's tables, stools and window bays, the crew's posts (`CREW_POSTS`: helm, sensors, engine, repair, the hold's hand at the boxes' rack, the bar, rest seats, bunks - a fifth entry the way in), the lamps (`LIGHTS`); the ship whose properties they share (`PROPS_FROM`) and their own (`PROPS` - the hold's: the container area's share of its length and its rows, the boxes' racks).",
+   "change": "CosmosShipInterior reads the layout constants directly - change them together with it (its plan signature picks the change up live: add a new constant to `plan_sig`). Keep `UP` = `FLOOR` + `DECK`. `CREW_POSTS` stand clear of `BLOCKS` and of the hold's (hold_blocks) and on a floor, except sat or lying ones (sit / stool / sleep) on their furniture; a bunk's post is on the mattress (`BED_TOP` over the deck) with a way in through its cabin's door. A `CABINS` entry is [kind, x0, z0, x1, z1, door from, door to]; its furniture's `BLOCKS`. CONTAINER_LOOK is a preload on purpose: a load() of it on a worker building a hold could deadlock with the main thread freeing the scene.",
+   "hash": "9edbd3be9c59"
   },
   "func layout": {
    "role": "Where the rooms are in the hull as the ship's properties and the insides' own shape it - for both decks - with the stair, the lift, the boarding bay's door and the ramp.",
@@ -361,11 +361,11 @@
    "hash": "a9242cbc38f9"
   },
   "func _hold": {
-   "role": "The hold, the lower deck forward: the Inventory's terminal, racks of stores along both walls (none by the stair or before the cargo hatch), the cargo hatch's passage, the crane on its rails under the ceiling, hazard stripes across the floor, the bull's banners on its fore wall. Your cargo's crates are stacked by CosmosShipInterior.stack_cargo.",
-   "how": "Racks: steel frames with three shelves of boxes and drums in a fixed pattern, spaced about 2.2 m, ending before the stair's top (port) and the Inventory terminal (starboard), skipping any bay that would block the hatch. The passage is `hatch_passage` on `hatch_cut`. The crane's bridge stands at crane_position (placed). Each piece marked.",
-   "why": "The hold is where cargo comes in through the hatch and goes up by the lift; keeping the hatch's wall and the way to the stair clear lets the loader and you walk through.",
-   "change": "Racks only along the walls; the hold's floor is where the crates go. Moving `MinoanShip.CARGO` moves the passage and the gap in the racks by itself.",
-   "hash": "717aece723b9"
+   "role": "The hold, the lower deck forward: the Inventory's terminal, the container area by the cargo hatch (each bay painted out, the hatch's way in with its chevrons and the arm's drop spot), the boxes' racks aft by the way in and the line between the two areas, the cargo hatch's passage, the crane on its rails, hazard stripes, the bull's banners.",
+   "how": "hold_plan's bays and racks placed by `place`; the passage is hatch_passage on hatch_cut; the crane at crane_position; each piece marked.",
+   "why": "Containers come in through the hatch on the ship's arm; boxes come in by hand from the rest of the ship - each area where its cargo arrives.",
+   "change": "The cargo itself is CosmosShipInterior.stack_cargo's. Moving MinoanShip.CARGO moves the lane and the bays with it.",
+   "hash": "44d095cdb84d"
   },
   "func _engine": {
    "role": "The engine room, the lower deck aft under the lounge: the drive's reactor along its port side (a drum in its cradles, domed bolted caps, glowing blue rings and a window on its core), pipes up into the ceiling and out through the hull to the nacelles, pipes along the ceiling, the coolant tank with its glowing band and gauges, the Fabricator's and Refinery's terminals, hazard lines round the reactor and a grating down the way through.",
@@ -455,6 +455,67 @@
    "why": "The NPC ships' lounges (TraderInteriorLook) have their walls close to the skin - a lined opening is all they need.",
    "change": "Its cut is [z0, z1, y0, y1, wall x, skin x] - TraderInteriorLook.lounge_window's form.",
    "hash": "67075c5a7c2d"
+  },
+  "const CONTAINER": {
+   "role": "The hold's two areas' measures: a container's size (container_look.gd's SIZE, stood with its length across the ship), the gap between bays and in from the walls, a box's and a container's cargo units (the fallback split), a hand-carried box's scale of a store's crate (the port's carriers' own), the boxes' racks' shelves, a box's place on one and the racks' depth.",
+   "change": "CONTAINER must match container_look.gd's SIZE; BOX_SCALE the carriers' box in CosmosHangar._person. Changing them changes the plan (hold_plan) - CosmosShipInterior's plan signature remakes a running ship's insides.",
+   "hash": "6394ff168096"
+  },
+  "func split": {
+   "role": "Cargo units as [containers, boxes]: the port's rule (hover_loader.gd's) - containers of container_look.gd's UNITS, half a container's worth or more one more, a smaller rest in boxes of BOX_UNITS.",
+   "how": "Integer division by the container's units; the rest rounds up to a container at half, else to boxes.",
+   "why": "Called on workers (the holds' plans) and the main thread alike: it loads nothing, reading the preloaded CONTAINER_LOOK's constants.",
+   "change": "Keep it the same rule as hover_loader.gd's split (the loaders and the holds must agree on what a load looks like).",
+   "hash": "9718b010fe2d"
+  },
+  "func hold_plan": {
+   "role": "Your hold's plan in the constants' frame: the containers' bays (filled from the hatch outward), the way in from the cargo hatch kept clear (a container wide, its length deep, nothing over it), the spot where the ship's arm sets one down, the container area's extent, the boxes' racks and each box's place on them.",
+   "how": "Bays two columns either side of an aisle, rows CONTAINER.x + BAY_GAP apart over `container_share` of the hold's length (or `container_rows`), none in the hatch's way, the stair's, the lift's or the hold's terminal's; sorted nearest the hatch first. Racks along the port wall between the area and the stair's foot and along the starboard wall aft of the lift; shelves' places lowest first.",
+   "why": "One plan for the look, the cargo's stacking (CosmosShipInterior.stack_cargo), the walker's blocks and the tests - they can't drift apart.",
+   "change": "The look maps it with `place` when the layout's stretched; the game uses the defaults. Keep the lane clear: the arm needs it.",
+   "hash": "4257703f92b0"
+  },
+  "func hold_blocks": {
+   "role": "What the walker walks round in the hold: the boxes' racks and the containers standing.",
+   "how": "The racks' rects, then the first `n` bays' footprints (a little margin), in BLOCKS' form on the lower deck.",
+   "why": "Empty bays are walked into; full ones aren't.",
+   "change": "CosmosShipInterior keeps the current ones in its meta \"hold_blocks\".",
+   "hash": "2924ed776f9e"
+  },
+  "func container": {
+   "role": "Adds a cargo container standing at `at`, turned `yaw`, to a hold's mesh.",
+   "how": "The port's own container copied in (_container_copy); failing that, drawn here: ribbed body, posts, rails, castings, door bars, roundels.",
+   "why": "One container look for the port, the loaders and the holds, with a drawn fallback should container_look.gd change its format.",
+   "change": "The fallback's sizes are CONTAINER's; change the port's look in container_look.gd.",
+   "hash": "874c5375e196"
+  },
+  "func _container_own": {
+   "role": "The port's own container Mesh for a seed, when it's drawn the holds' way - else null (the multimeshes of containers in your hold).",
+   "how": "container_look.gd's build(); its one surface checked for colours, normals, UVs and no index.",
+   "why": "Lets the hold's MultiMesh share the port's container mesh.",
+   "change": "Main thread only: it reads a mesh's arrays back (on a worker use _container_copy).",
+   "hash": "1f81fc66b4fa"
+  },
+  "func _bay": {
+   "role": "(A mesh) A container's bay painted on the deck: hazard lines round it, low guide rails along its sides flared at the ends, a twist-lock at each corner.",
+   "how": "Thin boxes on the floor round CONTAINER's footprint (its length along x), each a little over the deck.",
+   "why": "The container area reads as a place for containers even when it's empty.",
+   "change": "Heights stay a few millimetres apart to avoid fighting faces.",
+   "hash": "b1826498c8ac"
+  },
+  "func _box_rack": {
+   "role": "(A mesh) A rack for the hand-carried boxes: steel uprights, three shelves with a lip, a top.",
+   "how": "Uprights about every 1.4 m, a shelf at each SHELF_Y with an accent lip on its open side.",
+   "why": "The boxes on it are the cargo's (instances in CosmosShipInterior), so the rack is empty in the mesh.",
+   "change": "SHELF_Y must match the boxes' places in hold_plan.",
+   "hash": "6cdc447e9c6e"
+  },
+  "func _container_copy": {
+   "role": "Copies the port's container (container_look.gd's surface arrays for a paint seed) into a Mesher, placed by a transform; false when its arrays aren't the holds' kind.",
+   "how": "arrays_of(seed) - built from the code, cached - then each vertex's colour, normal (rotated), UV and position added to the SurfaceTool.",
+   "why": "Holds are built on workers: reading a Mesh's arrays back (surface_get_arrays, SurfaceTool.append_from) there waits on the main thread, which deadlocked a test freeing the scene mid-build.",
+   "change": "Needs unindexed triangles with zones in the vertex colours (EmpireKit's); never touch a Mesh resource's data here.",
+   "hash": "eba9c138ee14"
   }
  }
 }

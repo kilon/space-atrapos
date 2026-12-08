@@ -56,9 +56,9 @@
    "change": "Keep the name if you rename the node elsewhere."
   },
   "func build": {
-   "hash": "9a8db5c793ab",
-   "role": "Makes the interior: the rooms' mesh, terminal labels, the star-map hologram, the stern door and ramp, the inner door, the rams, cargo crates, the lamps and the lift (platform and gates).",
-   "how": "One ArrayMesh from the worker's arrays with the shared inside material; moving parts as separate meshes; crates as two MultiMeshes; a lamp per entry of ShipInteriorLook.LIGHTS, off until aboard; `_lift_build` for the lift; stores the plan signature in the \"plan\" meta. Applies cargo and light state that arrived early.",
+   "hash": "cf7f66ea957e",
+   "role": "Makes the interior: the rooms' mesh, terminal labels, the star-map hologram, the stern door and ramp, the inner door, the rams, the cargo's instances (boxes plain and red, containers), the lamps and the lift (platform and gates).",
+   "how": "One ArrayMesh from the worker's arrays with the shared inside material; moving parts as separate meshes; the boxes as two MultiMeshes and the containers a third (`_container_mmi`); a lamp per entry of ShipInteriorLook.LIGHTS, off until aboard; `_lift_build` for the lift; stores the plan signature in the \"plan\" meta. Applies cargo and light state that arrived early.",
    "why": "Static parts in one surface keep draws low; only moving parts are nodes of their own. The stored plan lets `_heal` see when newer code changed the layout.",
    "change": "Called by CosmosShip once `dress_ready`, and by `_heal` to remake it. The `_accent` argument is unused. New 3D materials should be added to CosmosWarm; new parts that must reach a running game go through `_lift_build`-style \"made if missing\" helpers."
   },
@@ -133,11 +133,11 @@
    "change": "Follows `RAMP` and `ramp_end_y`."
   },
   "func stack_cargo": {
-   "hash": "c8dde9fe14b8",
-   "role": "Shows your cargo as crates in the hold: one crate per few units, up to 32, two high along both walls of the hold's fore half.",
-   "how": "Lays out transforms at four z rows (clear of the stair, the lift and the cargo hatch's way in) and fills two MultiMeshes (plain and red); waits for `build` if needed.",
-   "why": "Instances of two shared meshes: no mesh is made when cargo changes.",
-   "change": "Crate count (units/4, max 32) and the row positions are here; keep them clear of the walk blocks, the stair, the lift and the hatch's passage."
+   "hash": "deb5cae40560",
+   "role": "Shows your cargo in the hold: containers in their bays by the cargo hatch (filled from it outward), the rest in boxes on the racks aft, lowest shelves first; the walker's blocks for what stands.",
+   "how": "ShipInteriorLook.split the units; containers up to the bays (any more: two boxes each on the racks), boxes up to the shelves; three MultiMeshes filled; the meta \"hold_blocks\" set from hold_blocks. Waits for `build` if needed. The ship's meta \"container_drop\" set to the plan's drop spot (cargo_arm.gd sets containers down there).",
+   "why": "Instances of shared meshes: nothing made when the cargo changes; the plan is ShipInteriorLook's, the same the look and the tests use.",
+   "change": "Positions come from ShipInteriorLook.hold_plan - change them there."
   },
   "func _rects": {
    "hash": "8cbe4763dc30",
@@ -168,11 +168,11 @@
    "change": "Part of the deck interface - a new walkable area needs its height here."
   },
   "func confine": {
-   "hash": "dd6d201a602d",
+   "hash": "1aa02c7eb68c",
    "role": "Keeps a point on the deck it's on: inside that deck's rooms and bays (and the ramp), a margin in from walls, through the doorways only - the inner door's, the cabins' - round the blocks, out of the stairwell and the space under the stair, out of the lift's shaft unless its platform stands at that deck - and held on the lift or the stair while on them.",
-   "how": "On the lift or the stair: ShipInteriorLook's keep_on_lift / keep_on_stair. Else clamps to the nearest rectangle of `deck_at`'s deck, then pushes out of the doorway's wall, the deck's blocks and the cabins' walls (ShipInteriorLook.BLOCKS + cabin_walls), the stair's well or underside and the closed shaft.",
+   "how": "On the lift or the stair: ShipInteriorLook's keep_on_lift / keep_on_stair. Else clamps to the nearest rectangle of `deck_at`'s deck, then pushes out of the doorway's wall, the deck's blocks, the cabins' walls and the hold's racks and standing containers (ShipInteriorLook.BLOCKS + cabin_walls + the meta \"hold_blocks\"), the stair's well or underside and the closed shaft.",
    "why": "The interior has no physics; this is its collision - the camera's too (cw_frame reads the open air through it), so the cabin walls stop it as they stop you.",
-   "change": "Furniture to walk round goes in ShipInteriorLook.BLOCKS with its deck; walls in cabin_walls."
+   "change": "Furniture to walk round goes in ShipInteriorLook.BLOCKS with its deck; walls in cabin_walls; the hold's in hold_blocks (set by stack_cargo)."
   },
   "func terminal_near": {
    "hash": "6fa4a7524c11",
@@ -238,9 +238,9 @@
    "change": "The ride's rules and speed are in lift_step / LIFT_TIME; the gates' speed is the 2.5 here."
   },
   "func plan_sig": {
-   "hash": "f520391f4edb",
-   "role": "A signature of the layout the build follows: the rooms, stair, lift, terminals, hologram, lamps, blocks, the cabins and the lounge's windows.",
-   "how": "The md5 of those constants as text - ShipInteriorLook.RECESS, CABINS and MinoanShip.LOUNGE_PORTS among them.",
+   "hash": "8ba6327626ad",
+   "role": "A signature of the layout the build follows: the rooms, stair, lift, terminals, hologram, lamps, blocks, the cabins, the lounge's windows and the hold's plan.",
+   "how": "The md5 of those constants as text - ShipInteriorLook.RECESS, CABINS, MinoanShip.LOUNGE_PORTS, hold_plan() and CONTAINER among them.",
    "why": "Changed by new code, it tells a running ship to remake itself (`_heal`) - live code, no new game needed.",
    "change": "Add any new layout constant that the build or the walking depends on, or edits to it won't reach a running game."
   },
@@ -257,6 +257,13 @@
    "how": "Reads the parent ship's `_accent`, white if it has none.",
    "why": "`build` takes it (though it doesn't use it now); `_heal` has no other copy.",
    "change": "Harmless to drop if `build` loses its argument."
+  },
+  "func _container_mmi": {
+   "role": "The containers' instances: a MultiMesh child \"Containers\".",
+   "how": "The port's container mesh (ShipInteriorLook._container_own) or the holds' own drawn one; the inside material; no shadows.",
+   "why": "One mesh for all of them.",
+   "change": "Called from build; _heal remakes it with everything else.",
+   "hash": "464cfe65e372"
   }
  }
 }

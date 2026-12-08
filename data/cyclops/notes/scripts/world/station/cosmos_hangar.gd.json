@@ -33,10 +33,10 @@
    "change": "The seed comes from the station id and platform, so the same port always looks and is staffed the same; keep the `edit_key` stable or Live Editor edits are lost."
   },
   "func _process": {
-   "hash": "c454a02d92c6",
-   "role": "The port's per-frame life: finishing the build, bringing people in, and moving them.",
-   "how": "Waits for the worker, then `_finish`; then spawns one person a frame; every 2 s `_sync_people`, every 0.4 s turns far people's animation and drawing off and near lights on; then steps everyone and frees those who left.",
-   "why": "One person a frame and distance culling keep the busy port inside the frame budget.",
+   "hash": "895562857712",
+   "role": "The port's per-frame life: finishing the build, bringing people in, moving them, the traders' cargo loaders and the dock hands' boxes.",
+   "how": "Waits for the worker, then `_finish`; then spawns one person a frame; every 2 s `_sync_people`, `_npc_loaders` and `_boxes_by_hand`; every 0.4 s turns far people's animation and drawing off and near lights on; then steps everyone and frees those who left.",
+   "why": "One person a frame, a 2 s pace for the slow bookkeeping and distance culling keep the busy port inside the frame budget.",
    "change": "Timers are by time, not frames - keep it that way. Distances (60 m animate, 110 m draw, 34 m lights) are the knobs."
   },
   "func doors_a": {
@@ -94,9 +94,9 @@
    "change": "Change the tint here; Morpheas's hangar adapter and CosmosWarm use the same function."
   },
   "func _person": {
-   "hash": "3305762650bc",
+   "hash": "96d2e4e9f50a",
    "role": "Brings one person into the port: their model, clothes, animations, name and starting place.",
-   "how": "Picks the look from their empire and a seed (the same face each time), dresses them (a rifle for armed guards, a crate for carriers), chooses stand and walk clips, then puts them at their post or a free seat; arrivals start at their ship or the quarters and walk in.",
+   "how": "Picks the look from their empire and a seed (the same face each time), dresses them (a rifle for armed guards, a box - the child \"Box\" - for carriers, shown while they carry one), chooses stand and walk clips, then puts them at their post or a free seat; arrivals start at their ship or the quarters and walk in.",
    "why": "Seeding by person id keeps someone the same each visit; seats and terminals are claimed here so two never share one.",
    "change": "A new role needs a post in `_take_spot` and behaviour in `_step`. Falls back to the player model, and gives up when no model exists."
   },
@@ -108,9 +108,9 @@
    "change": "Spots come from HangarLook's `_spots` per room kind; add spots there for more places to stand."
   },
   "func _step": {
-   "hash": "ef971db6f7df",
+   "hash": "c47bd788390e",
    "role": "One person's behaviour each frame: walking their path, sitting, idling, then picking the next thing to do.",
-   "how": "Talking people freeze; leavers vanish at their path's end; seated ones ease onto the seat; idle ones wait, then by role: visitors go between terminals and rooms, carriers shuttle crates to the lifts, dock workers move between spots, travellers wander to other rooms. Walking turns to face the next corner.",
+   "how": "Talking people freeze; leavers vanish at their path's end; seated ones ease onto the seat; idle ones wait, then by role: visitors go between terminals and rooms, carriers whose boxes box_carriers.gd walks (\"by_hand\") are left to it, other carriers shuttle to the lifts, dock workers move between spots, travellers wander to other rooms. Walking turns to face the next corner.",
    "why": "A simple wait-then-move loop on precomputed paths is cheap for twenty people.",
    "change": "Speeds (1.3, carriers 1.1 m/s) and waits are here. Paths must come from `_way` so they avoid furniture."
   },
@@ -263,9 +263,9 @@
    "change": "The room list and 70 m are the knobs; state names (\"using\", \"to_term\", \"leaving\") are also read by `_step`."
   },
   "func person_near": {
-   "hash": "99a7c5421ee2",
-   "role": "The person you can talk to from where you stand.",
-   "how": "The nearest person within `reach` (3 m by default).",
+   "hash": "b0936e5eb2c6",
+   "role": "The person you can talk to from where you stand - not one out of sight (a dock hand in the warehouse or aboard a ship).",
+   "how": "The nearest person within `reach` (3 m by default), skipping those marked \"hidden\".",
    "why": "Cosmos shows a \"Talk to\" prompt for them.",
    "change": "Called from cw_life.gd with 3.8 m to talk across counters."
   },
@@ -312,17 +312,17 @@
    "change": "Part of the deck interface; the fifth value of each `_walk` rect is its ceiling."
   },
   "func confine": {
-   "hash": "94fe0abaf69b",
+   "hash": "5320ce7785aa",
    "role": "The walker's deck rule: keep a point on the floor, keeping its height.",
-   "how": "Runs `inside` and restores y.",
-   "why": "Part of the deck interface (CosmosWalker calls it every step).",
-   "change": "Keep the signature in step with CosmosShipInterior and CosmosNpcInterior."
+   "how": "Runs `inside` without the ships' round solids, and restores y.",
+   "why": "You walk under ships down in the port, held off their hulls by their own hull grids (Cosmos._hull_bumps) rather than a crude circle - which would keep you from their ramps and from under them.",
+   "change": "Keep the signature in step with CosmosShipInterior and CosmosNpcInterior. Others (people) still call `inside` with the ships as circles."
   },
   "func inside": {
-   "hash": "1d57fc78b448",
-   "role": "Pushes a point back onto the port's floor and out of its furniture, people and parked ships.",
-   "how": "Clamps into the nearest walkable rect (minus margin), then twice pushes out of nearby blocks along the shortest side and out of round solids.",
-   "why": "Rects give rooms and doors for free; two passes stop a push out of one block landing in the next.",
+   "hash": "d8807d7486b9",
+   "role": "Pushes a point back onto the port's floor and out of its furniture, people and (unless `ships` is false) the traders' ships on the lifts.",
+   "how": "Clamps into the nearest walkable rect (minus margin), then twice pushes out of nearby blocks along the shortest side and out of the round solids (_round_solids(ships)).",
+   "why": "Rects give rooms and doors for free; two passes stop a push out of one block landing in the next. The `ships` flag lets the walker use the hulls' own shapes instead.",
    "change": "It runs every walker step: keep it to nearby blocks (`_near_blocks`). New solids go in `_blocks` or `_round_solids`."
   },
   "const CELL": {
@@ -338,10 +338,10 @@
    "change": "The rebuild check is by count: an edit that moves blocks without changing their number needs `_cells_n = -1`."
   },
   "func _round_solids": {
-   "hash": "2f683df850ac",
-   "role": "The round things you can't walk through: visible people and traders' ships on this port's lifts.",
-   "how": "People as 0.38 m circles; ships down for a moment as circles of about half their reach.",
-   "why": "You bump into people and parked ships rather than through them.",
+   "hash": "02f73ee8cf3c",
+   "role": "The round things you can't walk through: visible people and (with `ships`) traders' ships down on this port's lifts.",
+   "how": "People as 0.38 m circles; with `ships`, ships down past 40 m as circles of about half their reach.",
+   "why": "People bump into each other and into parked ships rather than through them; the walker passes ships=false (its hulls' grids do the job).",
    "change": "Reads CosmosNpcShip's `_down` and `reach`; keep those names in step."
   },
   "func cam_hit": {
@@ -350,6 +350,20 @@
    "how": "Ray-against-box (slab test) for every camera box, in local space, keeping the nearest hit.",
    "why": "The port is in the \"cam_solid\" group; Cosmos (cw_frame.gd) asks every solid in the group for its hit.",
    "change": "Boxes come from the look's `_boxes` (and Live Editor edits); add one for any new wall."
+  },
+  "func _npc_loaders": {
+   "role": "A crew of hover loaders for each NPC trader down on one of this port's lifts (hover_loader.gd, its lead a child \"Loader_pad<id>\").",
+   "how": "For each of the platform's pads: a trader's ship more than half way down its lift and with a cargo door gets a lead - made if missing (loaded by path, the Cosmos, metas pad and ship) or pointed at the new ship. A pad now held by your ship frees its NPC lead (yours - \"Loader\" - does the work).",
+   "why": "Kept per pad, not per ship, so the crew waits in the warehouse for the next trader on that pad. The loader holds the ship while it works (the ship's meta \"loading\").",
+   "change": "Runs every 2 s from _process. The names Loader_pad<id> and the metas pad / ship are the loader's contract.",
+   "hash": "0c855440090f"
+  },
+  "func _boxes_by_hand": {
+   "role": "The dock hands' boxes, carried between the warehouse and the ships' ramps: makes the port's \"BoxCarriers\" child (box_carriers.gd) once it's built.",
+   "how": "Loads the script by path and calls its `of`.",
+   "why": "Live code: a new script with no class name, found by name.",
+   "change": "Its trips are all in box_carriers.gd.",
+   "hash": "43ef1bac9e94"
   }
  }
 }

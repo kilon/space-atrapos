@@ -70,11 +70,11 @@
    "change": "Tune distances and speed factors in place. Keep `delta` clamped (0.05): long frames would teleport ships. `cosmos.bump_npc` keeps them out of solid things; call it for new movement too."
   },
   "func _pad_fly": {
-   "hash": "4e1920da1349",
+   "hash": "39a68d43e68d",
    "role": "Docks a trader at a station pad: over it (or through a megaship's bay: its gate, then inside), down onto it, down the lift into the port, back up and away.",
-   "how": "Phase 1 flies to a point above the pad - or, when the pad has a `gate` (a megaship's bay), to the gate outside the opening first, then phase 5 flies in to the pad's `inside` point; 2 levels the ship and descends, legs out under 150 m; 3 lowers the lift and opens shutters, ramp down while in port, and tells Galaxy it arrived; 4 rises (to the pad's `clear` height in a bay), flies out to the gate and picks the next destination.",
-   "why": "Returns true while it moves itself, so `_process` skips normal flying. The trader record's `wait` keeps the economy and the people boarding in step.",
-   "change": "Port timing comes from Cosmos.LIFT_TIME / HATCH_TIME; the station's lift and shutters must be reset if the ship leaves early (`_leave_pad`). Gate, inside and clear are in the station's frame (set by the megaship's `_ring_platforms`): a route that skips them goes through the hull."
+   "how": "Phase 1 flies to a point above the pad - or, when the pad has a `gate` (a megaship's bay), to the gate outside the opening first, then phase 5 flies in to the pad's `inside` point; 2 levels the ship and descends, legs out under 150 m, and tells Galaxy it arrived (its stay set from the trader's wait); 3 lowers the lift and opens shutters, ramp down while in port - and while the port's loaders work (the meta \"loading\", set by them each frame and cleared here) it stays, its time pushed back so the shutters don't start opening under them; 4 rises (to the pad's `clear` height in a bay), flies out to the gate and picks the next destination.",
+   "why": "Returns true while it moves itself, so `_process` skips normal flying. The trader record's `wait` keeps the economy and the people boarding in step. The loading meta is cleared every frame, so a loader that's gone can't hold the ship forever.",
+   "change": "Port timing comes from Cosmos.LIFT_TIME / HATCH_TIME; the station's lift and shutters must be reset if the ship leaves early (`_leave_pad`). Gate, inside and clear are in the station's frame (set by the megaship's `_ring_platforms`): a route that skips them goes through the hull. The meta name \"loading\" is hangar_loader.gd's _serve_npc's - keep them in step."
   },
   "func park": {
    "hash": "1dae5a6efd75",

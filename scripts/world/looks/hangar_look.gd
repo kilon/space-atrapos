@@ -2,7 +2,7 @@ class_name HangarLook
 extends RefCounted
 ## A station's port's look (CosmosHangar walks it, staffs it, lights it): the hall
 ## under the landing platform - the pads' lifts' rings, pillars, frieze, banners,
-## crates, a gantry crane - the concourse with its windows onto the ships, and the
+## a gantry crane (no cargo standing in the open: it's in the warehouse) - the concourse with its windows onto the ships, and the
 ## rooms along the outer wall (the services hall's terminals, the bar, the lounge,
 ## the harbour office, the stores), furnished; all one mesh in the empire's look
 ## (EmpireKit's "inside" material). Its layout comes with it - the rooms, where you
@@ -19,7 +19,8 @@ const PROPS := [
 	["Hall", [
 		["hall_pillars", 1.0, 0.5, 3.0, "How far apart the hall's pillars stand (x their own)."],
 		["pillar_style", 0, ["the empire's own", "round columns", "square piers"], "The hall's pillars: round columns or square piers."],
-		["hall_crates", 60, 0, 200, "How many stacks of crates are tried round the hall (those with no room left out)."],
+		["hall_crate_stacks", 0, ["none - the cargo's kept in the warehouse", "stacked about the hall"], "Stacks of crates standing in the open hall (the port's cargo's in its warehouse, and in the dock hands' arms between it and the ships)."],
+		["hall_crates", 60, 0, 200, "How many places for stacks of crates (or for the dock hands to stand) are tried round the hall (those with no room left out)."],
 		["crate_height", 3, 1, 6, "How high the crates are stacked, at most."],
 		["hall_crane", 0, ["one", "none", "two"], "The gantry cranes across the hall."],
 		["hall_lamps", 1.0, 0.5, 3.0, "How far apart the lamp panels overhead are (x their own)."],
@@ -506,7 +507,8 @@ class Port:
 					_obj("lamps", "panel", at + Vector3(0, 0.15, 0))
 					m.boxat(Vector3(16.0, 0.3, 3.5), at, EmpireKit.LAMP)
 					_back()
-		# Crates: stacks along the walls, out of the lifts' way and the doors'.
+		# Crates: stacks along the walls, out of the lifts' way and the doors' - none by default (the cargo's in the
+		# warehouse): their places the dock hands'.
 		var hall_spots: Array = []
 		var stack := int(P.get("crate_height", 3))
 		for k in int(P.get("hall_crates", 60)):
@@ -528,8 +530,12 @@ class Port:
 					break
 			if bad:
 				continue
+			hall_spots.append([at + Vector3(-2.5, 0, 0), -PI * 0.5])
+			var high := rng.randi_range(1, stack)
+			if int(P.get("hall_crate_stacks", 0)) == 0:
+				continue   # (no cargo left in the open: only the dock hands' places)
 			var under := {}   # (split: each crate a part of its own, on the one under it)
-			for hh in rng.randi_range(1, stack):
+			for hh in high:
 				for j in w:
 					var cp := at + Basis(Vector3.UP, yaw) * Vector3(j * 2.6, hh * 2.2, 0)
 					under[j] = _obj("port", "crate", cp, under.get(j, "port#deck"))
@@ -540,7 +546,6 @@ class Port:
 				var hx := 1.24 * absf(cos(yaw)) + 1.34 * absf(sin(yaw))
 				var hz := 1.24 * absf(sin(yaw)) + 1.34 * absf(cos(yaw))
 				_blocks.append([cc.x - hx, cc.z - hz, cc.x + hx, cc.z + hz])
-			hall_spots.append([at + Vector3(-2.5, 0, 0), -PI * 0.5])
 		_spots["hall"] = hall_spots
 		_spots["pads"] = spots
 		# The gantry crane: a beam across the hall on rails, a crate on its hook.

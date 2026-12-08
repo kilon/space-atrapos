@@ -20,11 +20,11 @@
    "change": "Budgets are the `*_BUDGET_US` consts in CosmosPlanet; the 25-radii reach is the cut-off for \"near\". Raising budgets loads ground faster but lengthens frames."
   },
   "func in_port": {
-   "hash": "8c72b103473e",
+   "hash": "a2f400712463",
    "role": "Says whether the camera is in a station port's hall, so it is lit by the hall's lights rather than the sun.",
    "how": "True during your ship's lift phases, aboard a trader on its lift, when you walk the hall, or when the camera lies inside the hangar's rooms by height and floor plan. Also true on a megaship's city decks (the walker's deck has meta \"city\"): lit by its own lamps.",
    "why": "Without it the hall goes dark or sunlit as the camera moves up a lift shaft - lighting would flicker on the way in.",
-   "change": "The heights follow `CosmosHangar.HALL_H`; the 6 m slack is how far outside the rooms still counts. Dock phase numbers must match the docking code."
+   "change": "The heights follow `CosmosHangar.HALL_H`; the 6 m slack is how far outside the rooms still counts. Dock phase numbers must match the docking code. The floor-plan checks pass `ships = false` to the hangar's inside(): the traders' ships down their lifts are not walls here - under one's hull you're still in the hall (with them it went dark there)."
   },
   "func focus": {
    "hash": "1370ab5a69a7",
@@ -206,10 +206,10 @@
   },
   "func keep_over_ground": {
    "role": "Moves a point up to `m` metres over whatever ground is under it: the hangar's floor when docked, else a world's ground.",
-   "how": "Docked: the hangar's `inside`. Else for each nearby solid world: dug ground pushes the point out of a tunnel's walls (left alone in a dungeon), otherwise it's raised to the ground's height plus `m` (the sea floor while diving). Gas giants are skipped.",
+   "how": "Docked: the hangar's `inside` (its ships not counted - their hulls keep the camera out: hull_ray). Else for each nearby solid world: dug ground pushes the point out of a tunnel's walls (left alone in a dungeon), otherwise it's raised to the ground's height plus `m` (the sea floor while diving). Gas giants are skipped.",
    "why": "Split out of keep_above_ground so the camera aboard a ship can use the ground part alone once it's out past the door.",
    "change": "Add a new kind of ground here (a new floor to stand the camera over). Callers: keep_above_ground and aboard_cam.",
-   "hash": "aa0ee811cf17"
+   "hash": "f3350b6996ee"
   },
   "const ABOARD_KEEP": {
    "role": "The camera's clearances aboard a ship: how far it stays from the rooms' walls, floors and ceilings, the spacing of its looks along its line, and how far in from a stair's sides its well counts as open.",

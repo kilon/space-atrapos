@@ -1,0 +1,89 @@
+{
+ "file": {
+  "role": "A station port's warehouse's look: an industrial sci-fi hangar with massive sliding doors, a three-level rack of containers along its back wall and the hover loaders' parking places.",
+  "principles": "Three meshes in the empire's hull paint (EmpireKit zones): the shell, a door leaf (two placed), the rack; its frame x along its wall, z toward it, the doorway at -z. The layout's numbers (places, levels, parking, the leaves' travel, the solid rects) are static functions the warehouse and the loaders use. No class name; a Morpheas entry's source.",
+  "change": "Sizes and the rack's levels are consts at the top (the loaders' lift reaches LEVEL_Y's top + a container); the leaves' travel is leaf_at; the solids for feet are walls()."
+ },
+ "blocks": {
+  "const LEN": {
+   "hash": "3a4ffb52a678",
+   "role": "Its size, its walls, the doorway and the leaves, the rack's columns, levels, heights and depth, the parking places.",
+   "change": "LEVEL_Y must stay within the loader's lift (LoaderLook.LIFT_MAX); the beams sit under a container's side rails, 2.04 m apart."
+  },
+  "var _cache": {
+   "hash": "38f8da697dfe",
+   "role": "Its built meshes (once).",
+   "change": "Built once by build."
+  },
+  "func build": {
+   "hash": "c64e2d315fc2",
+   "role": "{shell, door, rack, lamps} - built once and cached.",
+   "how": "_shell, _leaf, _rack and lamps, cached.",
+   "why": "One warehouse look for all ports.",
+   "change": "Add a part here and in warehouse.gd's _ready."
+  },
+  "func lamps": {
+   "hash": "0186571b39bf",
+   "role": "The places of its lights inside.",
+   "how": "Three points over the aisle.",
+   "why": "Its lights (warehouse.gd) and the roof's light strips line up.",
+   "change": "Keep in step with _shell's strips."
+  },
+  "func slot_local": {
+   "hash": "a9b4cf1fe8bc",
+   "role": "A rack place's container's bottom centre (its frame).",
+   "how": "Column by place / LEVELS, level by the remainder.",
+   "why": "The loaders and the warehouse agree on each place.",
+   "change": "LEVEL_Y, COLS and RACK_Z set the places."
+  },
+  "func col_x": {
+   "hash": "a0154ccb2fe9",
+   "role": "A rack column's middle (x).",
+   "how": "Columns COL_W apart about the middle.",
+   "why": "The rack is centred on its back wall.",
+   "change": "COLS and COL_W."
+  },
+  "func park_local": {
+   "hash": "6676c626a200",
+   "role": "A parking place's loader middle: alternately left and right of the doorway, outward.",
+   "how": "Odd to the right, even to the left, PARK_STEP apart from PARK_X0.",
+   "why": "Its doorway in the middle stays clear.",
+   "change": "PARK_N, PARK_X0, PARK_STEP, PARK_Z."
+  },
+  "func leaf_at": {
+   "hash": "ef098bbbcdb2",
+   "role": "A door leaf's middle for how open the doors are: shut over the doorway, open beside it, along the outside of the front wall.",
+   "how": "smoothstep between the two.",
+   "why": "Sliding doors in a track.",
+   "change": "The track and rail in _shell follow it."
+  },
+  "func walls": {
+   "hash": "1097b6b9159a",
+   "role": "Its solid rects for feet: the back and side walls, the front either side of the doorway, the rack.",
+   "how": "Rects of its frame.",
+   "why": "The doorway is left open: the leaves are the warehouse's own moving blocks.",
+   "change": "The door leaves are moved by warehouse.gd."
+  },
+  "func _shell": {
+   "hash": "0085d1d85e47",
+   "role": "The shell: walls, ribbed outside panels with an accent band and buttresses (clear of the leaves' travel), a plinth, the roof on beams with light strips, the doorway's jambs with chevrons, the lintel, the door track and rail, the warning beacon and the emblem over it, the floor plate with the parking places' and the aisle's hazard lines.",
+   "how": "EmpireKit.Mesher boxes, panels and discs in zones.",
+   "why": "Industrial sci-fi in the empire's paint.",
+   "change": "Keep the front buttresses clear of the leaves' travel (leaf_at)."
+  },
+  "func _leaf": {
+   "hash": "e13c5b4d5b67",
+   "role": "A door leaf: its frame, rails across, ribs on both faces, a dark band with a light strip under it, chevrons down its edges, rollers on top.",
+   "how": "EmpireKit.Mesher boxes, panels and cylinders in zones.",
+   "why": "A heavy industrial door, readable at a distance.",
+   "change": "LEAF_W / LEAF_T / DOOR_H set its size."
+  },
+  "func _rack": {
+   "hash": "4066be6988ca",
+   "role": "The rack: uprights front and back at the columns' edges with cross-bracing, ties along its top, two beams a place a level (under a container's side rails) on brackets, a back beam, hazard marks at its foot.",
+   "how": "No front cross beam: a loader's deck slips in under a container between the beams.",
+   "why": "The deck lifts a container off its beams from below.",
+   "change": "Its beams' places must match a container's side rails and leave the loader's deck room."
+  }
+ }
+}

@@ -1644,10 +1644,10 @@ func test_insides_hull_not_selectable() -> void:
 		check(await _built(m), "%s built" % spec[0])
 		var hull: Array = m.view.parts.filter(func(p): return str(p["name"]) == "Hull (ghost)")
 		var rooms: Array = m.view.parts.filter(func(p): return str(p["name"]) == "Rooms")
-		check(hull.size() == 1 and rooms.size() == 1, "%s: its rooms and its hull" % spec[0])
-		if hull.size() == 1 and rooms.size() == 1:
+		check(hull.size() == 1 and rooms.size() >= 1, "%s: its rooms (in pieces, a big one) and its hull" % spec[0])
+		if hull.size() == 1 and rooms.size() >= 1:
 			var ct = m.model.ed.curve_tools
-			check(ct.locked(hull[0]["node"]) and not ct.locked(rooms[0]["node"]), "%s: the hull not selectable, the rooms are" % spec[0])
+			check(ct.locked(hull[0]["node"]) and rooms.all(func(r): return not ct.locked(r["node"])), "%s: the hull not selectable, the rooms are" % spec[0])
 	m.queue_free()
 	await tree.process_frame
 

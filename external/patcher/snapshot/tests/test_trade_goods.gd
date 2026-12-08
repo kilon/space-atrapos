@@ -110,3 +110,33 @@ func test_route_search_spread() -> void:
 		frames += 1
 	check(frames > 5, "the search takes several steps (%d)" % frames)
 	check_eq(spread.map(func(r): return [r["from"], r["to"], r["item"]]), now.map(func(r): return [r["from"], r["to"], r["item"]]), "the same routes as at once")
+
+
+## A trader's visit to a port: what it sold on arriving its "unload", its next run's goods bought as it's down its lift
+## (Galaxy.plan_load - so the port's loaders can carry them aboard before it lifts off) its "load"; its departure then
+## flies that plan - no second purchase.
+func test_a_traders_visit_manifest() -> void:
+	if Galaxy.systems.is_empty():
+		Galaxy._new_game_begin(true, false)
+	var sid: String = Galaxy.stations.keys()[0]
+	var r: Dictionary = Galaxy.spawn_trader(sid)
+	r["role"] = "trader"
+	r["cargo"] = {str(Galaxy.COMMODITIES[0]): 30}
+	r["dest"] = sid
+	r["credits"] = 50000
+	Galaxy._arrive(r)
+	check_eq(int((r["unload"] as Dictionary).get(str(Galaxy.COMMODITIES[0]), 0)), 30, "what it sold: its unloading")
+	check((r["cargo"] as Dictionary).is_empty(), "its hold emptied by the sale")
+	var m: Dictionary = Galaxy.plan_load(str(r["id"]))
+	var units := 0
+	for c in m["load"]:
+		units += int(m["load"][c])
+	var held := 0
+	for c in r["cargo"]:
+		held += int(r["cargo"][c])
+	check(held == units, "its load bought now, in its hold (%d units)" % units)
+	check(Galaxy.plan_load(str(r["id"])) == m, "once a visit: the same manifest asked again")
+	var credits := int(r["credits"])
+	Galaxy._depart(r)
+	check(int(r["credits"]) == credits and r["state"] == "travel", "its departure flies the plan - nothing bought twice")
+	Galaxy.traders.erase(str(r["id"]))

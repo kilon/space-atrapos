@@ -872,16 +872,16 @@
    "change": "Called by the world (cw_traffic, cw_ship) and `_advance_traders`."
   },
   "func _arrive": {
-   "hash": "3fc9d40c1a0c",
+   "hash": "f688963b26d1",
    "role": "A trader docks: sells everything aboard and waits a while.",
-   "how": "Moves it to its destination station, adds its cargo to the stock, pays it, keeps at least 300 credits, sets a wait.",
+   "how": "Moves it to its destination station, records what it carried as the visit's \"unload\" (and clears \"load\" and any old plan), adds its cargo to the stock, pays it, keeps at least 300 credits, sets a wait.",
    "why": "This is how goods actually move between stations; the credit floor stops traders going broke.",
-   "change": "People.mark tells People its crew moved."
+   "change": "People.mark tells People its crew moved. \"unload\" is what a port's loaders carry off a live ship (hangar_loader.gd) - keep it the units actually sold."
   },
   "func _depart": {
-   "hash": "1b53153e130e",
-   "role": "A trader leaves: buys a cargo by its plan and sets its legs through the systems' exits.",
-   "how": "Plans with `_plan_trade`, buys up to its capacity (and 40% of stock), routes along lanes avoiding enemies (`find_route`), and builds legs station -> exit -> ... -> exit -> station: it jumps out at one system's exit toward the next and arrives at that system's exit back toward it.",
+   "hash": "4866c462be11",
+   "role": "A trader leaves: flies its plan - bought already while it was down its lift (plan_load), or bought now - and sets its legs through the systems' exits.",
+   "how": "Uses the visit's \"planned\" {dest, item} if plan_load made one, else _buy_load (plan with `_plan_trade`, buy up to its capacity and 40% of stock); routes along lanes avoiding enemies (`find_route`), and builds legs station -> exit -> ... -> exit -> station: it jumps out at one system's exit toward the next and arrives at that system's exit back toward it.",
    "why": "Legs in system coordinates let the world fly a live trader along the same path; exits are unseen points, so a trader appears and vanishes there in a jump flash.",
    "change": "A trader whose station is gone is dropped here (old saves). Emits `trader_appeared` if it departs in your system."
   },
@@ -1235,6 +1235,20 @@
    "why": "The jump key (Shift + J) and the map's Jump button read it, so picking a star anywhere sets the drive.",
    "change": "No range check here - the hyperdrive's `refuse` says why it can't go.",
    "hash": "f664e46a8a7e"
+  },
+  "func _buy_load": {
+   "role": "Buys a trader's next load at a station and says where it's going.",
+   "how": "Plans with `_plan_trade`; buys its goods - as much as its capacity, 40% of the stock and its credits allow - into its cargo, and records it as the visit's \"load\". Returns {dest (a station id), item}.",
+   "why": "One purchase used by both paths: an abstract trader's departure, and a live one's early plan_load.",
+   "change": "The 1.08 mark-up over the price is what a trader pays; \"load\" is what a port's loaders carry aboard a live ship.",
+   "hash": "9525c69a16eb"
+  },
+  "func plan_load": {
+   "role": "A live trader's visit manifest: what it unloads and what it loads in this port.",
+   "how": "Once a visit (the \"planned\" key): buys its next load now with _buy_load and keeps the plan for _depart. Returns {unload, load} - goods to units.",
+   "why": "The purchase used to happen at take-off, after the loaders would need to have carried it aboard; buying it as the ship comes down gives them the goods to carry.",
+   "change": "Called by the port's loaders (hangar_loader.gd) once the ship is down its lift; _arrive clears the plan for the next visit.",
+   "hash": "4d2e8e211094"
   }
  }
 }

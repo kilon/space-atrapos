@@ -1,124 +1,167 @@
 extends RefCounted
-## A station's cargo loader's look (HangarLoader drives it - scripts/world/station/hangar_loader.gd): a small
-## four-wheeled lift truck - a low chassis on its wheels, the counterweight over its rear axle (hazard stripes), a
-## driver's seat under a roll cage with its roof, a steering column, a screen, headlights and an amber beacon on
-## the roof; at its front the mast (two steel rails, its tilt rams), the inner stage that slides up out of it, and
-## the carriage with its two forks that rides up the mast. Three meshes, so the mast and the forks move: the body,
-## the inner stage, the forks - in the empire's hull paint (EmpireKit zones). In metres, its forward -z, its
-## origin on the floor under the middle of its chassis.
+## A station port's cargo loader's look (scripts/world/station/hover_loader.gd drives it): a hover sled - no wheels,
+## it rides half a metre over the deck on six hover pads (their faces lit, a pulsing plume of blue under each) and two
+## thrusters at its stern. A long, low armoured hull, its flat deck forward (a container rides on it - ContainerLook,
+## its length along the sled), a low cab at its stern with a dark visor (a light strip at its foot), headlights at the nose, an amber beacon on
+## the roof, hazard bands; a clamp at each end of the deck that rises out of its slot and closes on the container's
+## end rail. Meshes: the hull, a clamp's jaw (two of them, the rear one turned round), the plumes (another material:
+## additive light, plume_mat) - the hull in the empire's paint (EmpireKit zones). In metres, its forward -z, its
+## origin on the floor under its middle (resting: hovering HOVER up).
 ## No class name (the live-code rule: a new script loaded by path) - load("res://scripts/world/looks/loader_look.gd").
 ## Edited live in Morpheas (Talos): this file is the "Cargo loader" entry's source.
 
-const WHEEL_R := 0.34          # the wheels' radius
-const WHEEL_W := 0.26          # their width
-const TRACK := 0.72            # the wheels' middles out from the middle (each side)
-const AXLES := [-0.75, 0.95]   # the front and rear axles' z
-const CHASSIS := Vector3(1.3, 0.5, 2.5)
-const CAB_H := 2.25            # its roof's height
-const MAST_Z := -1.05          # the mast's rails (z)
-const MAST_H := 2.45           # the outer mast's height
-const STAGE_H := 2.4           # the inner stage's length
-const STAGE_RISE := 2.1        # how far the inner stage slides up out of the mast
-const FORK_LEN := 1.2          # the forks' blades
-const FORK_GAP := 0.3          # each fork out from the middle
-const LIFT_MAX := 4.4          # the forks' top at the most (m over the floor)
-const CRATE_AT := -0.62        # a crate's middle on the forks (z, from the carriage's face)
+const HOVER := 0.5             # its hull's underside over the deck at rest
+const DECK_H := 1.0            # its deck's top over the floor at rest (a container's bottom when it carries one)
+const DECK_Z := -0.45          # a carried container's middle (z)
+const DECK_W := 1.5            # the deck's width (it slips between a rack's beams - a container's 2.2 m over it)
+const NOSE_Z := -2.15          # the nose
+const CAB_Z := 1.3             # where the cab starts
+const TAIL_Z := 2.7            # the stern
+const CAB_W := 1.0             # the cab's half width
+const CAB_H := 1.9             # its roof's height
+const PADS := [Vector2(-0.52, -1.5), Vector2(0.52, -1.5), Vector2(-0.52, 0.35), Vector2(0.52, 0.35), Vector2(-0.72, 2.0), Vector2(0.72, 2.0)]
+const PAD_R := 0.26            # a hover pad's lit face
+const CLAMP_OPEN := Vector3(0, -0.24, -0.22)   # a jaw's way down into its slot and out, open (its own frame)
+const LIFT_MAX := 6.6          # how high its thrusters lift its deck over the rest (the warehouse's top rack, a high hatch)
+const LIFT_MIN := -0.3         # how low it sinks (just off the deck)
+
+static var _plume_mat: StandardMaterial3D
 
 
-## {body, mast (the inner stage), forks (the carriage, its forks) - ArrayMeshes; mast_at / forks_at (where their
-## nodes sit, the forks' top at their origin), fork_len, lift_max, crate_at (a crate's middle on the forks, from
-## forks_at), reach (from its origin forward to a crate's middle on the forks), half (its half size)}.
+## {body (the hull), clamp (one jaw: its inner face at z 0 - the front's turned forward, the rear's turned round),
+## plumes (the hover pads' and thrusters' glow, plume_mat's), deck_h, deck_z, hover, clamp_open, clamp_z (the jaws'
+## places closed, from the deck's middle), lift_max, lift_min, half (its half size), len}.
 ## `params`: {empire} (the zones' paint is the material's: EmpireKit.mat("hull", empire)).
 static func build(_seed := 0, _params := {}) -> Dictionary:
-	var forks_at := Vector3(0, 0, MAST_Z - 0.17)
-	return {"body": _body(), "mast": _stage(), "forks": _forks(), "mast_at": Vector3(0, 0, MAST_Z - 0.06), "forks_at": forks_at,
-		"fork_len": FORK_LEN, "lift_max": LIFT_MAX, "crate_at": CRATE_AT, "reach": -(forks_at.z + CRATE_AT),
-		"half": Vector3(TRACK + WHEEL_W * 0.5, CAB_H * 0.5, 1.5)}
+	var csz: Vector3 = (load("res://scripts/world/looks/container_look.gd") as GDScript).get("SIZE")
+	return {"body": _body(), "clamp": _clamp(), "plumes": _plumes(), "deck_h": DECK_H, "deck_z": DECK_Z, "hover": HOVER,
+		"clamp_open": CLAMP_OPEN, "clamp_z": csz.z * 0.5, "lift_max": LIFT_MAX, "lift_min": LIFT_MIN,
+		"half": Vector3(CAB_W, CAB_H * 0.5, (TAIL_Z - NOSE_Z) * 0.5), "len": TAIL_Z - NOSE_Z}
 
 
-## Where the inner stage stands for the forks at `h` (their top over the floor): the carriage rides the outer mast
-## first, then the stage slides up with it.
-static func stage_y(h: float) -> float:
-	return clampf(h - (MAST_H - 0.55), 0.0, STAGE_RISE)
+## The plumes' material (shared): additive light, unshaded, its vertex colours the glow (bright at the pad, nothing at
+## the tip) - no shadows, no depth writes.
+static func plume_mat() -> StandardMaterial3D:
+	if _plume_mat == null:
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.vertex_color_use_as_albedo = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		m.albedo_color = Color(0.45, 0.75, 1.0)
+		_plume_mat = m
+	return _plume_mat
 
 
 static func _body() -> ArrayMesh:
 	var m := EmpireKit.Mesher.new()
-	# The chassis, its skirts, the counterweight over the rear axle (hazard stripes across its back).
-	m.boxat(CHASSIS, Vector3(0, 0.52, 0.1), EmpireKit.MAIN)
-	m.boxat(Vector3(CHASSIS.x + 0.04, 0.08, CHASSIS.z - 0.2), Vector3(0, 0.3, 0.1), EmpireKit.IRON)
-	m.boxat(Vector3(1.34, 0.78, 0.62), Vector3(0, 0.98, 1.12), EmpireKit.ACCENT)
-	m.cyl(Vector3(-0.67, 0.98, 1.43), Vector3(0.67, 0.98, 1.43), 0.39, 0.39, EmpireKit.ACCENT, 16)
-	for k in 5:
-		m.boxat(Vector3(0.14, 0.62, 0.02), Vector3(-0.52 + k * 0.26, 0.98, 1.83), EmpireKit.HAZARD, 0.0)
-	m.boxat(Vector3(1.2, 0.05, 1.1), Vector3(0, 0.79, 0.05), EmpireKit.STEEL)   # (the floor plate)
-	# The wheels: tyres, hubs.
-	for z: float in AXLES:
-		for sx in [-1.0, 1.0]:
-			var c := Vector3(sx * TRACK, WHEEL_R, z)
-			m.cyl(c - Vector3(WHEEL_W * 0.5, 0, 0), c + Vector3(WHEEL_W * 0.5, 0, 0), WHEEL_R, WHEEL_R, EmpireKit.IRON, 18)
-			m.cyl(c + Vector3(sx * WHEEL_W * 0.5, 0, 0), c + Vector3(sx * (WHEEL_W * 0.5 + 0.02), 0, 0), WHEEL_R * 0.55, WHEEL_R * 0.55, EmpireKit.STEEL, 12)
-			m.boxat(Vector3(WHEEL_W + 0.08, 0.06, WHEEL_R * 2.3), Vector3(sx * TRACK, WHEEL_R * 2.0 + 0.06, z), EmpireKit.MAIN)   # (its mudguard)
-	# The driver's seat, the steering column and wheel, a screen.
-	m.boxat(Vector3(0.56, 0.12, 0.5), Vector3(0, 1.08, 0.42), EmpireKit.LEATHER)
-	m.boxat(Vector3(0.56, 0.62, 0.12), Vector3(0, 1.42, 0.7), EmpireKit.LEATHER)
-	m.cyl(Vector3(0, 0.82, -0.42), Vector3(0, 1.42, -0.18), 0.04, 0.04, EmpireKit.STEEL, 8)
-	m.cyl(Vector3(0, 1.43, -0.2), Vector3(0, 1.47, -0.15), 0.19, 0.19, EmpireKit.IRON, 16)
-	m.boxat(Vector3(0.9, 0.36, 0.22), Vector3(0, 0.98, -0.5), EmpireKit.STEEL)   # (the dash)
-	m.panel(Vector3(0.28, 1.2, -0.47), Vector3(0.1, 0, 0), Vector3(0, -0.07, -0.02), EmpireKit.SCREEN, Vector3(0, 0.3, 1))
-	# The roll cage and its roof; headlights at its front posts, the beacon on top.
-	for c: Vector2 in [Vector2(-0.6, -0.5), Vector2(0.6, -0.5), Vector2(-0.6, 0.85), Vector2(0.6, 0.85)]:
-		m.cyl(Vector3(c.x, 0.78, c.y), Vector3(c.x, CAB_H, c.y + (0.0 if c.y > 0.0 else 0.12)), 0.045, 0.045, EmpireKit.STEEL, 8)
-	m.boxat(Vector3(1.36, 0.06, 1.55), Vector3(0, CAB_H + 0.03, 0.2), EmpireKit.MAIN)
-	m.boxat(Vector3(1.4, 0.03, 0.08), Vector3(0, CAB_H + 0.07, -0.55), EmpireKit.HAZARD)
+	# The hull: a chamfered loft from the nose to the stern - narrow under the deck (it slips into a rack), wide at the cab.
+	var hull := [[NOSE_Z, 0.5, 0.84, HOVER + 0.14, 0.1], [NOSE_Z + 0.22, DECK_W * 0.5, 0.97, HOVER, 0.14], [CAB_Z - 0.12, DECK_W * 0.5, 0.97, HOVER, 0.14],
+		[CAB_Z, CAB_W, 1.08, HOVER, 0.18], [TAIL_Z - 0.18, CAB_W, 1.08, HOVER, 0.18], [TAIL_Z, CAB_W - 0.12, 0.98, HOVER + 0.1, 0.14]]
+	var hull_zone := func(seg: int, f: int) -> int:
+		if f == 4:
+			return EmpireKit.IRON
+		if f == 2 or f == 6:
+			return EmpireKit.ACCENT if seg == 1 or seg == 3 else EmpireKit.MAIN
+		return EmpireKit.MAIN
+	m.loft(hull, hull_zone)
+	# The deck: a steel plate, grip bars across, hazard edges; the clamps' slots at its ends.
+	m.boxat(Vector3(DECK_W - 0.08, 0.04, CAB_Z - NOSE_Z - 0.5), Vector3(0, DECK_H - 0.02, (NOSE_Z + 0.22 + CAB_Z - 0.12) * 0.5), EmpireKit.STEEL)
+	for k in 9:
+		m.boxat(Vector3(DECK_W - 0.3, 0.02, 0.05), Vector3(0, DECK_H - 0.005, NOSE_Z + 0.6 + k * 0.36), EmpireKit.IRON)
 	for sx in [-1.0, 1.0]:
-		m.boxat(Vector3(0.16, 0.1, 0.06), Vector3(sx * 0.6, 1.75, -0.4), EmpireKit.IRON)
-		m.tone = EmpireKit.LAMP_WHITE
-		m.boxat(Vector3(0.12, 0.07, 0.02), Vector3(sx * 0.6, 1.75, -0.435), EmpireKit.LAMP)
-		m.tone = EmpireKit.LAMP_RED
-		m.boxat(Vector3(0.12, 0.08, 0.02), Vector3(sx * 0.5, 0.62, 1.84), EmpireKit.LAMP)
+		m.boxat(Vector3(0.06, 0.03, CAB_Z - NOSE_Z - 0.5), Vector3(sx * (DECK_W * 0.5 - 0.04), DECK_H - 0.01, (NOSE_Z + CAB_Z) * 0.5 + 0.05), EmpireKit.HAZARD)
+	for z: float in [DECK_Z - 1.5 - 0.1, DECK_Z + 1.5 + 0.1]:
+		m.boxat(Vector3(1.0, 0.02, 0.3), Vector3(0, DECK_H - 0.005, z), EmpireKit.IRON)
+	# The hover pads: a housing under the hull each, its lit face down (an engine's blue), a steel ring round it.
+	for p: Vector2 in PADS:
+		var c := Vector3(p.x, HOVER, p.y)
+		m.cyl(c + Vector3(0, 0.02, 0), c + Vector3(0, 0.16, 0), PAD_R + 0.07, PAD_R + 0.1, EmpireKit.IRON, 16)
+		m.cyl(c + Vector3(0, -0.01, 0), c + Vector3(0, 0.03, 0), PAD_R + 0.07, PAD_R + 0.07, EmpireKit.STEEL, 16, false)
+		m.tone = EmpireKit.LAMP_BLUE
+		m.disc(c + Vector3(0, -0.012, 0), Vector3.DOWN, Vector3.FORWARD, PAD_R, EmpireKit.LAMP, 16)
 		m.tone = 0.0
-	m.cyl(Vector3(0, CAB_H + 0.06, 0.55), Vector3(0, CAB_H + 0.12, 0.55), 0.09, 0.09, EmpireKit.IRON, 12)
-	m.tone = EmpireKit.LAMP_RED
-	m.cyl(Vector3(0, CAB_H + 0.12, 0.55), Vector3(0, CAB_H + 0.26, 0.55), 0.07, 0.06, EmpireKit.LAMP, 12)
+	# The thrusters: two nozzles in the stern, blue in their throats; a vent grille over them.
+	for sx in [-1.0, 1.0]:
+		var a := Vector3(sx * 0.55, 0.78, TAIL_Z - 0.1)
+		m.cyl(a, a + Vector3(0, 0, 0.22), 0.16, 0.2, EmpireKit.IRON, 14, false)
+		m.tone = EmpireKit.LAMP_BLUE
+		m.disc(a + Vector3(0, 0, 0.12), Vector3.BACK, Vector3.UP, 0.13, EmpireKit.LAMP, 14)
+		m.tone = 0.0
+	for k in 4:
+		m.boxat(Vector3(1.3, 0.03, 0.03), Vector3(0, 1.0 + k * 0.05, TAIL_Z - 0.02), EmpireKit.STEEL)
+	# The cab: low, its visor sloped forward (dark glass), its roof, a sensor bar, the beacon.
+	var cab := [[CAB_Z, CAB_W - 0.1, 1.14, 1.06, 0.03], [CAB_Z + 0.5, CAB_W - 0.1, CAB_H, 1.06, 0.16], [TAIL_Z - 0.35, CAB_W - 0.14, CAB_H, 1.06, 0.16],
+		[TAIL_Z - 0.2, CAB_W - 0.24, CAB_H - 0.25, 1.06, 0.12]]
+	var cab_zone := func(seg: int, f: int) -> int:
+		if seg == 0 and (f == 0 or f == 1 or f == 7):
+			return EmpireKit.IRON   # (its visor: dark)
+		if seg == 1 and (f == 2 or f == 6):
+			return EmpireKit.ACCENT
+		return EmpireKit.MAIN
+	m.loft(cab, cab_zone, false, true)
+	m.boxat(Vector3(1.4, 0.05, 0.12), Vector3(0, CAB_H + 0.02, CAB_Z + 0.55), EmpireKit.HAZARD)
+	m.tone = EmpireKit.LAMP_BLUE   # (a light strip along the visor's foot)
+	m.boxat(Vector3((CAB_W - 0.1) * 2.0 - 0.1, 0.025, 0.03), Vector3(0, 1.16, CAB_Z + 0.06), EmpireKit.LAMP)
 	m.tone = 0.0
-	# The outer mast: two rails up from the front axle, cross members, its tilt rams back to the chassis.
+	m.boxat(Vector3(0.9, 0.08, 0.16), Vector3(0, CAB_H + 0.05, CAB_Z + 0.85), EmpireKit.IRON)
+	m.tone = EmpireKit.LAMP_WHITE
+	m.boxat(Vector3(0.7, 0.03, 0.02), Vector3(0, CAB_H + 0.05, CAB_Z + 0.76), EmpireKit.LAMP)
+	m.tone = 0.0
+	m.cyl(Vector3(0, CAB_H, CAB_Z + 1.15), Vector3(0, CAB_H + 0.06, CAB_Z + 1.15), 0.09, 0.09, EmpireKit.IRON, 12)
+	for k in 4:   # (the beacon: flashing amber)
+		var d := Basis(Vector3.UP, k * PI * 0.5) * Vector3(0, 0, 0.065)
+		m.panel(Vector3(0, CAB_H + 0.12, CAB_Z + 1.15) + d, Basis(Vector3.UP, k * PI * 0.5) * Vector3(0.06, 0, 0), Vector3(0, 0.06, 0), EmpireKit.LAMP, d, 0.4)
+	for sx in [-1.0, 1.0]:   # (its emblem on the cab's flanks)
+		m.disc(Vector3(sx * (CAB_W - 0.08), 1.45, CAB_Z + 1.05), Vector3(sx, 0, 0), Vector3.UP, 0.2, EmpireKit.ROUNDEL, 18)
+	# The nose: a hazard band, headlights; tail lamps at the stern.
+	m.panel(Vector3(0, 0.78, NOSE_Z - 0.005), Vector3(0.42, 0, 0), Vector3(0, 0.05, 0), EmpireKit.HAZARD, Vector3.FORWARD)
 	for sx in [-1.0, 1.0]:
-		m.boxat(Vector3(0.12, MAST_H, 0.16), Vector3(sx * 0.42, 0.18 + MAST_H * 0.5, MAST_Z), EmpireKit.STEEL)
-		m.cyl(Vector3(sx * 0.42, 1.0, MAST_Z + 0.08), Vector3(sx * 0.5, 0.75, -0.45), 0.05, 0.05, EmpireKit.IRON, 8)
-		m.cyl(Vector3(sx * 0.5, 0.75, -0.45), Vector3(sx * 0.5, 0.72, -0.25), 0.035, 0.035, EmpireKit.STEEL, 8)
-	for y: float in [0.3, MAST_H + 0.1]:
-		m.boxat(Vector3(0.96, 0.1, 0.12), Vector3(0, y, MAST_Z + 0.02), EmpireKit.IRON)
+		m.tone = EmpireKit.LAMP_WHITE
+		m.panel(Vector3(sx * 0.32, 0.7, NOSE_Z - 0.012), Vector3(0.11, 0, 0), Vector3(0, 0.03, 0), EmpireKit.LAMP, Vector3.FORWARD)
+		m.tone = EmpireKit.LAMP_RED
+		m.panel(Vector3(sx * 0.85, 0.85, TAIL_Z - 0.17), Vector3(0.07, 0, 0), Vector3(0, 0.05, 0), EmpireKit.LAMP, Vector3.BACK)
+		m.tone = 0.0
 	return m.commit()
 
 
-## The inner stage: two rails (its foot at y 0), a crossbar at its top and at its foot, the lift chain's sheave.
-static func _stage() -> ArrayMesh:
+## One clamp jaw (its frame: x across, z inward - toward the container's end - its inner face at z 0; y as the
+## sled's): a block that rises out of the deck's slot, a lip over the container's end rail, hazard stripes outside.
+static func _clamp() -> ArrayMesh:
 	var m := EmpireKit.Mesher.new()
+	m.boxat(Vector3(0.9, 0.26, 0.12), Vector3(0, DECK_H + 0.07, -0.07), EmpireKit.IRON)
+	m.boxat(Vector3(0.9, 0.04, 0.12), Vector3(0, DECK_H + 0.18, 0.04), EmpireKit.STEEL)
 	for sx in [-1.0, 1.0]:
-		m.boxat(Vector3(0.1, STAGE_H, 0.12), Vector3(sx * 0.31, 0.25 + STAGE_H * 0.5, 0), EmpireKit.STEEL)
-	m.boxat(Vector3(0.72, 0.1, 0.1), Vector3(0, 0.25 + STAGE_H, 0), EmpireKit.IRON)
-	m.boxat(Vector3(0.72, 0.08, 0.1), Vector3(0, 0.3, 0), EmpireKit.IRON)
-	m.cyl(Vector3(-0.08, 0.15 + STAGE_H, 0.02), Vector3(0.08, 0.15 + STAGE_H, 0.02), 0.1, 0.1, EmpireKit.ACCENT, 12)
-	for sx in [-1.0, 1.0]:
-		m.boxat(Vector3(0.03, STAGE_H - 0.2, 0.03), Vector3(sx * 0.12, 0.25 + STAGE_H * 0.5, 0.07), EmpireKit.IRON)   # (its chains)
+		m.boxat(Vector3(0.08, 0.3, 0.16), Vector3(sx * 0.38, DECK_H + 0.04, -0.09), EmpireKit.STEEL)
+	m.panel(Vector3(0, DECK_H + 0.07, -0.135), Vector3(0.34, 0, 0), Vector3(0, 0.05, 0), EmpireKit.HAZARD, Vector3.FORWARD)
 	return m.commit()
 
 
-## The carriage and its forks (the blades' top at y 0, the carriage's face at z 0; the blades out to -z): a backrest
-## of bars, a hazard band, the two forks - each a shank down the carriage and a tapered blade.
-static func _forks() -> ArrayMesh:
-	var m := EmpireKit.Mesher.new()
-	m.boxat(Vector3(1.1, 0.14, 0.08), Vector3(0, 0.12, 0.04), EmpireKit.STEEL)
-	m.boxat(Vector3(1.1, 0.14, 0.08), Vector3(0, 0.62, 0.04), EmpireKit.STEEL)
-	m.boxat(Vector3(1.1, 0.05, 0.085), Vector3(0, 0.37, 0.04), EmpireKit.HAZARD)
-	for k in 6:   # (the backrest)
-		var x := -0.5 + k * 0.2
-		m.boxat(Vector3(0.04, 0.75, 0.04), Vector3(x, 0.9, 0.06), EmpireKit.STEEL)
-	m.boxat(Vector3(1.1, 0.06, 0.06), Vector3(0, 1.28, 0.06), EmpireKit.STEEL)
+## The plumes: a cone of light down from each hover pad to the deck, two short ones out of the thrusters - bright at
+## their roots, nothing at their tips (vertex colours; plume_mat adds them).
+static func _plumes() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cone := func(a: Vector3, b: Vector3, ra: float, rb: float, ca: Color) -> void:
+		var ax := (b - a).normalized()
+		var side := ax.cross(Vector3.UP if absf(ax.y) < 0.9 else Vector3.RIGHT).normalized()
+		var up := ax.cross(side)
+		var seg := 14
+		for i in seg:
+			var a0 := TAU * i / seg
+			var a1 := TAU * (i + 1) / seg
+			var d0 := side * cos(a0) + up * sin(a0)
+			var d1 := side * cos(a1) + up * sin(a1)
+			for v: Array in [[a + d0 * ra, ca], [b + d0 * rb, Color(0, 0, 0, 0)], [a + d1 * ra, ca], [a + d1 * ra, ca], [b + d0 * rb, Color(0, 0, 0, 0)], [b + d1 * rb, Color(0, 0, 0, 0)]]:
+				st.set_color(v[1])
+				st.add_vertex(v[0])
+	for p: Vector2 in PADS:
+		var c := Vector3(p.x, HOVER - 0.02, p.y)
+		cone.call(c, c + Vector3(0, -HOVER + 0.04, 0), PAD_R * 0.95, PAD_R * 1.6, Color(0.35, 0.65, 1.0, 0.85))
+		cone.call(c, c + Vector3(0, -HOVER * 0.6, 0), PAD_R * 0.6, PAD_R * 0.3, Color(0.7, 0.88, 1.0, 1.0))
 	for sx in [-1.0, 1.0]:
-		var x: float = sx * FORK_GAP
-		m.boxat(Vector3(0.12, 0.72, 0.06), Vector3(x, 0.32, -0.03), EmpireKit.IRON)
-		m.boxat(Vector3(0.12, 0.05, FORK_LEN), Vector3(x, -0.025, -FORK_LEN * 0.5), EmpireKit.IRON)
-		m.boxat(Vector3(0.1, 0.012, FORK_LEN - 0.1), Vector3(x, 0.004, -FORK_LEN * 0.5 + 0.02), EmpireKit.STEEL)
-	return m.commit()
+		var a := Vector3(sx * 0.55, 0.78, TAIL_Z + 0.08)
+		cone.call(a, a + Vector3(0, 0, 0.7), 0.12, 0.03, Color(0.5, 0.78, 1.0, 0.9))
+	return st.commit()

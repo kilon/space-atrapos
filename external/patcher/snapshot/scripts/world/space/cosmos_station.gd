@@ -1987,7 +1987,7 @@ func _pad(id: int, at: Vector3, size: float, yaw: float, margin := 30.0) -> void
 	l.text = str(id)
 	l.font_size = 128             # (not 512: sixteen times the glyphs' pixels to make - a 15 ms frame at the first station)
 	l.pixel_size = size / 350.0
-	l.position = at + Vector3(0, 0.6, 0)
+	l.position = at + Vector3(0, LABEL_UP + _v("pads_lift", 0.0), 0)   # (on the deck's top, with its markings - not floating over it)
 	l.rotation = Vector3(-PI * 0.5, yaw + PI * 0.5, 0)   # (read coming in from outside)
 	l.modulate = Color(1, 1, 1, 0.8)
 	add_child(l)
@@ -2163,9 +2163,12 @@ func set_hatch(p: Dictionary, k: float) -> void:
 
 
 ## The pad's lift: its deck (and the ship on it) `depth` metres down.
+const LABEL_UP := 0.07   # m a pad's number over its deck's top (its markings at 0.03)
+
+
 func lower_pad(p: Dictionary, depth: float) -> void:
 	(p["deck"] as Node3D).position = (p["at"] as Vector3) - Vector3(0, 1.0 + depth, 0)
-	(p["label"] as Node3D).position = (p["at"] as Vector3) + Vector3(0, 0.6 - depth, 0)
+	(p["label"] as Node3D).position = (p["at"] as Vector3) + Vector3(0, LABEL_UP - depth, 0)   # (painted on the deck: just over it, as its markings)
 
 
 ## A pad free for a ship `length` long (the smallest that takes it), or {}.

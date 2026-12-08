@@ -76,10 +76,10 @@
    "change": "Door sizes are the `[zc, 2.2, 4.6]` and `[.., 1.6, 3.4]` gaps (x door_width). Banners hang 0.7 m off the wall - closer and they cut into it."
   },
   "Port.func _hall": {
-   "hash": "859325431dc8",
-   "role": "The great hall: pillars, friezes and banners, rings of light round the lifts, overhead lamp panels, stacks of crates, gantry cranes - each as its properties say.",
-   "how": "Columns for Athens, Ionia and the Cyclades and square piers for the rest (or as `pillar_style` says), `hall_pillars` apart; rings (`lift_rings` wide) and hazard squares round each lift hole; lamp panels `hall_lamps` apart; `hall_crates` stacks up to `crate_height` high, scattered by the RNG but rejected near lifts, doors, the middle and anything already blocked; the cranes `hall_crane` lists; records the hall's and pads' spots. Split, each pillar, wall lamp strip, side and inner wall, frieze, lift ring, hazard square, deck light line, lamp panel, crate (on the one under it), crane rail, crane, hoist and hook crate is a part of its own.",
-   "why": "The hall is the first room you see off the platform; the crate rejection avoids overlapping faces (flicker) and blocked paths.",
+   "hash": "ef1a8cfde611",
+   "role": "The great hall: pillars, friezes and banners, rings of light round the lifts, overhead lamp panels, the dock hands' places (stacks of crates on them only if `hall_crate_stacks` asks), gantry cranes - each as its properties say.",
+   "how": "Columns for Athens, Ionia and the Cyclades and square piers for the rest (or as `pillar_style` says), `hall_pillars` apart; rings (`lift_rings` wide) and hazard squares round each lift hole; lamp panels `hall_lamps` apart; `hall_crates` places scattered by the RNG but rejected near lifts, doors, the middle and anything already blocked - each a dock hand's spot, and with `hall_crate_stacks` a stack up to `crate_height` high (the RNG drawn the same either way); the cranes `hall_crane` lists; records the hall's and pads' spots. Split, each pillar, wall lamp strip, side and inner wall, frieze, lift ring, hazard square, deck light line, lamp panel, crate (on the one under it), crane rail, crane, hoist and hook crate is a part of its own.",
+   "why": "The hall is the first room you see off the platform; no cargo is left standing in it (the warehouse holds it). The rejection avoids overlapping faces (flicker) and blocked paths.",
    "change": "Lift holes come from the station's platform. Every height is from `hall_h`, so a deeper hall keeps its fittings in place."
   },
   "Port.func _terminal": {
@@ -174,9 +174,9 @@
    "change": "Racks are fully blocked footprints - keep aisles at least a person wide when moving them."
   },
   "const PROPS_FROM": {
-   "role": "The port's properties and dimensions: PROPS_FROM - it shares CosmosStation's properties (the docks' headroom, rooms' reach, inset and pad sizes: the port fits the platform those make); PROPS - its own hall, rooms and furnishing; then the hall height (from CosmosStation), room ceiling, concourse depth, room width, the terminals (label, Station Menu tab, room), the rooms' kinds outward from the middle, and their names.",
+   "role": "The port's properties and dimensions: PROPS_FROM - it shares CosmosStation's properties (the docks' headroom, rooms' reach, inset and pad sizes: the port fits the platform those make); PROPS - its own hall (crate stacks in the open off by default: the cargo's in the warehouse), rooms and furnishing; then the hall height (from CosmosStation), room ceiling, concourse depth, room width, the terminals (label, Station Menu tab, room), the rooms' kinds outward from the middle, and their names.",
    "change": "Every property's default must leave the port as the game makes it (the game passes none). A terminal's tab number must match StationMenu.TABS. `KINDS[0]` must stay \"services\" - the terminals assume one services hall. `HALL_H` follows CosmosStation's port floor and ceiling; change those, not this.",
-   "hash": "aacdeb2ee615"
+   "hash": "51c9d62f6156"
   },
   "Port.func _banner": {
    "role": "A banner hung on a hall wall, its length by `hall_banners` (0: none).",

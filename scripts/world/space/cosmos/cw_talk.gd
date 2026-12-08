@@ -437,6 +437,7 @@ func _talk_end() -> void:
 	get_tree().paused = false
 	if walker:
 		walker.control = true
+		walker.set_meta("jump_spent", true)   # (the key that closed it - Space - not a jump too: spent till it's let go; the game was paused, the walker never saw it)
 	if _may_capture() and not (pause_menu and pause_menu.visible) and not (_dialogue and _dialogue.visible):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED   # (the talk over: the mouse yours to steer with again, no click needed)
 

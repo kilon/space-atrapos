@@ -4,8 +4,8 @@ extends Node3D
 ## (ShipInteriorLook). The upper: the bridge in the nose - the captain's throne on its lit
 ## dais (E takes the controls), two crew seats at the consoles under the windows, the bull's
 ## banners, a hologram of the stars; through an arch the quarters (a corridor between the
-## cabins - yours, the captain's, and the crew's); the lounge (its windows, its bar). The lower, level with the tail's door: the hold - your cargo in the
-## stores' crates - the engine room (the reactor, the Fabricator and the Refinery), the
+## cabins - yours, the captain's, and the crew's); the lounge (its windows, its bar). The lower, level with the tail's door: the hold - your cargo in
+## containers by the cargo hatch, the rest in boxes on racks aft - the engine room (the reactor, the Fabricator and the Refinery), the
 ## boarding bay and the tail's door, its ramp let down when landed (the way in and out).
 ## Between them a stair, and a lift whose platform rides its shaft (step on: it takes you
 ## to the other deck; come up to its gate: it comes to you). A deck for CosmosWalker:
@@ -37,7 +37,7 @@ var _ramp: Node3D                        # (the hinge, at the deck's end)
 var _ramp_plank: MeshInstance3D          # (the second section, sliding out of the door)
 var _door: MeshInstance3D                # (the door: shut it stands in the tail; down, the ramp's first part)
 var _struts: Array = []                  # [cylinder, its end on the hull] - the rams pushing it
-var _crates: Array = []                  # [plain, red]: MultiMeshInstance3D
+var _crates: Array = []                  # [plain boxes, red boxes, containers]: MultiMeshInstance3D
 var _globe: Node3D
 var _lights: Array = []
 var _labels: Array = []
@@ -175,6 +175,7 @@ func build(_accent: Color) -> void:
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mmi)
 		_crates.append(mmi)
+	_crates.append(_container_mmi())   # (the containers: the third)
 	# Warm lamps (on while you're aboard - CosmosShip.set_aboard): a room each (the engine room's the reactor's blue).
 	for l in ShipInteriorLook.LIGHTS:
 		var o := OmniLight3D.new()
@@ -316,28 +317,54 @@ func foot_z() -> float:
 	return RAMP[1] + sqrt(maxf(RAMP[2] * RAMP[2] - drop * drop, 1.0))
 
 
-## Crates in the bay for what you carry (a crate a few units): the stores'
-## crates, plain and red, stacked two high along both walls - instances of
-## two meshes (no mesh made when the cargo changes).
+## What you carry in the hold (ShipInteriorLook.hold_plan): the containers in their bays by the cargo hatch, filled from
+## it outward (ShipInteriorLook.split: a container a CONTAINER_UNITS), the rest in boxes on the racks aft, the lowest
+## shelves first - instances of three meshes (none made when the cargo changes). The walker walks round what stands.
 func stack_cargo(units: int) -> void:
-	if _crates.size() < 2:
+	if _crates.size() < 3:
 		_cargo_wait = units   # (the rooms not in yet: stacked when they are)
 		return
-	var n := mini(units / 4 + (1 if units > 0 else 0), 32)
-	var xfs := [[], []]
-	for i in n:
-		var row := i / 16              # (the second layer)
-		var j := i % 16
-		var side := -1.0 if j % 2 == 0 else 1.0
-		var slot := j / 2
-		var x := side * (3.85 - (slot % 2) * 1.35)
-		var z: float = [-11.0, -9.6, -4.8, -3.4][slot / 2]   # (the hold's fore half, clear of the stair and the lift - and of the way in from the cargo hatch)
-		xfs[1 if (i * 7) % 5 == 0 else 0].append(Transform3D(Basis(Vector3.UP, sin(i * 1.7) * 0.08), Vector3(x, FLOOR + row * 0.9, z)))
-	for k in 2:
+	var plan := ShipInteriorLook.hold_plan()
+	var cb := ShipInteriorLook.split(units)
+	var bays: Array = plan["bays"]
+	var shelves: Array = plan["shelves"]
+	var nc := mini(int(cb[0]), bays.size())
+	var nb := mini(int(cb[1]) + (int(cb[0]) - nc) * 2, shelves.size())   # (more containers than bays: boxes on the racks too)
+	var xfs := [[], [], []]
+	var bs := Basis.from_scale(ShipInteriorLook.BOX_SCALE)
+	for i in nb:
+		var p: Vector3 = shelves[i]
+		xfs[1 if (i * 7) % 5 == 0 else 0].append(Transform3D(Basis(Vector3.UP, sin(i * 1.7) * 0.06) * bs, p))
+	for i in nc:
+		xfs[2].append(Transform3D(Basis(Vector3.UP, PI * 0.5), bays[i]))
+	for k in 3:
 		var mm: MultiMesh = _crates[k].multimesh
 		mm.instance_count = xfs[k].size()
 		for i in xfs[k].size():
 			mm.set_instance_transform(i, xfs[k][i])
+	set_meta("hold_blocks", ShipInteriorLook.hold_blocks(nc, plan))
+	if get_parent():
+		get_parent().set_meta("container_drop", plan["drop"])   # (where the ship's cargo arm sets a container down: cargo_arm.gd)
+
+
+## The containers' instances (a child "Containers": the port's container (container_look.gd) - else the holds' own).
+func _container_mmi() -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var own: Variant = ShipInteriorLook._container_own()
+	if own is Mesh:
+		mm.mesh = own
+	else:
+		var m := EmpireKit.Mesher.new()
+		ShipInteriorLook.container(m, Vector3.ZERO)
+		mm.mesh = m.commit()
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "Containers"
+	mmi.multimesh = mm
+	mmi.material_override = EmpireKit.mat("inside")
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+	return mmi
 
 
 # --- The walker's deck --------------------------------------------------------
@@ -443,7 +470,7 @@ func confine(l: Vector3, m: float) -> Vector3:
 		var lz: float = LOCK[0]
 		if absf(best.z - lz) < m + 0.1 and absf(best.x) > float(LOCK[1]) - m:
 			best.z = lz + (m + 0.1) * (1.0 if l.z > lz else -1.0)
-	for b: Array in ShipInteriorLook.BLOCKS + ShipInteriorLook.cabin_walls():   # (its things; the cabins' walls - through their doorways only)
+	for b: Array in ShipInteriorLook.BLOCKS + ShipInteriorLook.cabin_walls() + (get_meta("hold_blocks", []) as Array):   # (its things; the cabins' walls - through their doorways only; the hold's racks and containers)
 		if int(b[4]) == d:
 			best = ShipInteriorLook.push_out_of(b, best, m)
 	# The stair: its well in the upper deck's floor (a railing round it - in from its top end only), the space under it
@@ -532,7 +559,7 @@ func _lift_process(delta: float) -> void:
 
 ## What its build follows (the layout's constants): changed by new code - it's made again (live code).
 static func plan_sig() -> String:
-	return str([ROOMS, STAIR, LIFT, TERMINALS, HOLO, ShipInteriorLook.LIGHTS, ShipInteriorLook.BLOCKS, ShipInteriorLook.RECESS, ShipInteriorLook.CABINS, MinoanShip.LOUNGE_PORTS]).md5_text()   # (RECESS: the mesh's own fixes - its version)
+	return str([ROOMS, STAIR, LIFT, TERMINALS, HOLO, ShipInteriorLook.LIGHTS, ShipInteriorLook.BLOCKS, ShipInteriorLook.RECESS, ShipInteriorLook.CABINS, MinoanShip.LOUNGE_PORTS, ShipInteriorLook.hold_plan(), ShipInteriorLook.CONTAINER]).md5_text()   # (RECESS: the mesh's own fixes - its version)
 
 
 ## Built by older code (its plan another): the rooms' mesh made anew on a worker, then everything in it made again -

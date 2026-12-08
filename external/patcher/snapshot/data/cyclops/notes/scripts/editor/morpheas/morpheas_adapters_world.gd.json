@@ -472,11 +472,11 @@
    "hash": "3e46204b9db3"
   },
   "func _list": {
-   "role": "Morpheas's catalogue of the world's looks: each entry's name, category, source script, description, empires, parameters and build function - interiors (ports, ships' insides, dungeons and caves), planets, their ground, waters, dug ground and caves, sea life, roads, towns' fields, lamps and harbours, sea ships, the building kit, stars, gas giants' air, the stations' cargo loader, floating bases, megaships, lightning, Arachne, the rings' ice, sky whales, the empires' looks, animals and the fishing catches (fish - each species, its size), effects (particles, weather, twisters, solar storms), loot and minerals.",
+   "role": "Morpheas's catalogue of the world's looks: each entry's name, category, source script, description, empires, parameters and build function - interiors (ports, ships' insides, dungeons and caves), planets, their ground, waters, dug ground and caves, sea life, roads, towns' fields, lamps and harbours, sea ships, the building kit, stars, gas giants' air, the stations' cargo loader, the ships' cargo arm, floating bases, megaships, lightning, Arachne, the rings' ice, sky whales, the empires' looks, animals and the fishing catches (fish - each species, its size), effects (particles, weather, twisters, solar storms), loot and minerals.",
    "how": "Returns an array of entry dictionaries; some empire lists are worked out from CosmosTown.LOOKS and EmpireKit.LOOKS. A param is [name, default, min, max] for a slider, [name, default, choices] for a list, [name, bool] for a toggle. Floating bases and megaships reuse MorpheasAdapters._station (they are stations; a megaship's hull is made at once when built in parts). Arachne's entry takes her scuttle frame (0-3), her size, the light behind her and her eyes. Also \"kraken\" (Fauna: the giant squid, curl and writhe) and \"wreck\" (Ships: a sunk sea ship broken with its loot and chests - kind, rich, age).",
    "why": "This is all Morpheas needs to show, edit and rebuild a look; the source is the file Proteas opens for it.",
    "change": "Add or edit an entry here; `source` must be the script whose entry point the `build` function calls, and an `id` once used is kept by saved recipes - don't rename it. Arachne's frame choices must stay within ArachneLook.GAIT. Each look keeps its own file (kraken_look.gd, wreck_look.gd); an entry here only names it and its parameters.",
-   "hash": "ca5ef63221dd"
+   "hash": "16c7096b65e9"
   },
   "func _arm": {
    "role": "Morpheas's adapter for a weapon on foot (WeaponLook): the weapon on its own skeleton, laid down, opened at rest, its clips to pick.",
@@ -486,11 +486,11 @@
    "hash": "88ef8377529c"
   },
   "func _loader": {
-   "role": "Builds the \"Cargo loader\" entry: the station port's lift truck from loader_look.gd, its forks at the height asked, a crate on them.",
-   "how": "Calls the look's build, then sets its three meshes as parts: the body where it is, the mast's inner stage raised by the look's stage_y for the lift asked, the forks at forks_at plus that lift; a shared crate (EmpireKit.crate_mesh) on the forks at crate_at if \"crate\" is on. The note counts the triangles of the three meshes (indexed or not).",
-   "why": "The game moves the stage and the forks as separate nodes (hangar_loader.gd); showing them as separate parts at a chosen lift lets you check how they slide and where a crate sits before it's seen in a port.",
-   "change": "A new moving piece in the look: return its mesh and anchor from build and add a surface here. The lift slider's range should follow the look's LIFT_MAX.",
-   "hash": "6b6037cbfb32"
+   "role": "Builds the \"Cargo loader\" entry: the station port's hover loader from loader_look.gd - its hull lifted as asked, its clamps open or shut, its plumes, a container on its deck.",
+   "how": "Calls the look's build; the hull, the two clamp jaws (the front one at the deck's front, the rear one turned round at its back, each moved toward clamp_open by how open they are), the plumes (LoaderLook.plume_mat, as a material callable) - all lifted by the lift asked; a container (ContainerLook.mesh_of by the seed) at deck_h and deck_z if \"container\" is on. The note counts the hull's and a clamp's triangles.",
+   "why": "The game moves the hull and the clamps as separate nodes (hover_loader.gd); showing them as parts at a chosen lift and clamp lets you check how they sit on a container before it's seen in a port.",
+   "change": "A new moving piece in the look: return its mesh and numbers from build and add a surface here. The lift slider's range follows the look's LIFT_MIN / LIFT_MAX.",
+   "hash": "2ac7124458f1"
   },
   "func _fish": {
    "role": "Builds a fishing catch for Morpheas's preview (entry \"fish\").",
@@ -512,6 +512,27 @@
    "why": "The game's wrecks (sea_wrecks.gd) build from the same function on a worker.",
    "change": "How a hull breaks and how far the loot spreads: wreck_look.gd's consts and _broken / layout.",
    "hash": "f4d1e01422eb"
+  },
+  "func _cargo_arm": {
+   "role": "Builds the Cargo arm entry: the arm in its hatch's frame, posed by the sliders, a container on its spreader.",
+   "how": "Builds cargo_arm_look.gd for the standard hatch and container_look's size, works out the drop and pick points as cargo_arm.gd does, places the housing, each stage out its share of the reach, the trolleys, the spreader let down `lower`, the jaws open by `jaws`, the cables when they show, and the container under the spreader; counts the triangles.",
+   "why": "So the arm can be looked over and edited in any pose without a ship or a port - the same build the game calls.",
+   "change": "Keep the posing in step with cargo_arm.gd's _pose and _frame (HOUSE_OUT 0.5, INSET 0.6, LEAF_CLEAR 0.25).",
+   "hash": "f7b71b3d31b9"
+  },
+  "func _container": {
+   "role": "Builds the \"Cargo container\" entry: a container from container_look.gd in the empire's paint (its seed its paint style).",
+   "how": "Calls build; one surface; the note gives its triangles, size and units.",
+   "why": "The container is shared by the loaders, the arms and the holds - one place to see it.",
+   "change": "Add surfaces if the look ever splits into parts.",
+   "hash": "f7a6d8b9ba66"
+  },
+  "func _warehouse": {
+   "role": "Builds the \"Cargo warehouse\" entry: the port's warehouse from warehouse_look.gd - shell, rack, both door leaves as open as asked, and containers in a share of the rack's places.",
+   "how": "The look's meshes as surfaces; the leaves placed by leaf_at; containers at slot_local for places drawn by the seed's random numbers against \"stock\" (ContainerLook.mesh_of by place). The note counts triangles and full places.",
+   "why": "Seeing the doors' travel and a full rack before a port is built.",
+   "change": "New parts of the look (lights, signs) go in as surfaces here.",
+   "hash": "07c9485b1e9f"
   }
  }
 }

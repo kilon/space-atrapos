@@ -376,6 +376,11 @@ func _pad_fly(delta: float) -> bool:
 			var lt := Cosmos.LIFT_TIME
 			var ht := Cosmos.HATCH_TIME
 			var up_at := _pad_stay - lt - ht   # (when the shutters start opening)
+			var loading: bool = has_meta("loading") and bool(get_meta("loading"))
+			set_meta("loading", false)   # (set again each frame while it works)
+			if loading and _pad_t > up_at - 3.0:
+				_pad_stay += _pad_t - (up_at - 3.0)   # (the port's loader still at its hold (hangar_loader.gd): it stays till it's done)
+				up_at = _pad_stay - lt - ht
 			var depth := Cosmos.LIFT_DEPTH * smoothstep(0.0, 1.0, _pad_t / lt)
 			var hatch := clampf((_pad_t - lt * 0.6) / ht, 0.0, 1.0)
 			if _pad_t > up_at:

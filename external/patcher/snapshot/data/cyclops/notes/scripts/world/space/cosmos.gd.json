@@ -132,9 +132,9 @@
    "change": "Body list from `bodies()`; sizes from `radius_of`."
   },
   "func _build_pause_menu": {
-   "hash": "ac6f660e8349",
+   "hash": "072588c3cd1d",
    "role": "Builds the Esc menu as an overlay of the title screen's menu.",
-   "how": "Instantiates main_menu.tscn as an overlay in a layer that runs while paused; when shown it takes control from the ship and walker and frees the mouse.",
+   "how": "Instantiates main_menu.tscn as an overlay in a layer that runs while paused; when shown it takes control from the ship and walker and frees the mouse; when hidden it gives control back, marks the walker's jump key spent (meta jump_spent - the Space that closed it isn't also a jump) and captures the mouse when it may.",
    "why": "One menu for title and pause keeps the theme and settings in one place.",
    "change": "Called once by cw_base. Its layer (50) must stay above the HUD."
   },

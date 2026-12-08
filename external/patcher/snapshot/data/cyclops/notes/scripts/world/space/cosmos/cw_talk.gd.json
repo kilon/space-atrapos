@@ -153,10 +153,10 @@
    "change": "Event names must match CosmosTutor's."
   },
   "func _talk_end": {
-   "hash": "67091add986f",
+   "hash": "eab8c4b57a2e",
    "role": "Ends any conversation: hides the panel, unpauses, gives the walker back control.",
-   "how": "Hides the choices, unpauses, gives the walker back control; then captures the mouse again when it may (the window focused, no free mouse, no Esc menu or other line still showing) - no click needed to steer again.",
-   "why": "Every talk path must reach it, or the game stays paused.",
+   "how": "Hides the choices, unpauses, gives the walker back control and marks its jump key spent (meta jump_spent); then captures the mouse again when it may (the window focused, no free mouse, no Esc menu or other line still showing) - no click needed to steer again.",
+   "why": "Every talk path must reach it, or the game stays paused. Space can close a talk; the walker was paused and never saw the press, so without jump_spent it would also jump - spent till the key is let go.",
    "change": "Anything a conversation takes away must be restored here."
   },
   "func _lairs_tick": {

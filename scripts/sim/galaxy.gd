@@ -2120,7 +2120,10 @@ func _arrive(r: Dictionary) -> void:
 	r["system"] = stations[r["station"]]["system"]
 	r["live"] = false
 	var st: Dictionary = stations[r["station"]]
-	# Sell everything aboard.
+	# Sell everything aboard (what was sold: this visit's unloading - the port's loaders carry it off a live ship).
+	r["unload"] = (r["cargo"] as Dictionary).duplicate()
+	r["load"] = {}
+	r.erase("planned")
 	for c in r["cargo"].keys():
 		var n: int = r["cargo"][c]
 		r["credits"] += roundi(price(st["id"], c) * 0.92) * n
@@ -2141,16 +2144,9 @@ func _depart(r: Dictionary) -> void:
 				traders.erase(id)
 		return
 	var from: Dictionary = stations[r["station"]]
-	var plan := _plan_trade(r, from)
-	var dest: Dictionary = plan["dest"]
-	var item: String = plan["item"]
-	if item != "":
-		var bp := price(from["id"], item) * 1.08
-		var qty := mini(int(r["capacity"]), mini(int(from["stock"][item] * 0.4), int(r["credits"] / bp)))
-		if qty > 0:
-			from["stock"][item] -= qty
-			r["credits"] -= roundi(bp * qty)
-			r["cargo"][item] = r["cargo"].get(item, 0) + qty
+	var plan: Dictionary = r["planned"] if r.has("planned") and stations.has(str(r["planned"].get("dest", ""))) else _buy_load(r, from)
+	r.erase("planned")
+	var dest: Dictionary = stations[str(plan["dest"])]
 	# Legs: station -> exit -> ... -> exit -> station (jumping out at one system's
 	# exit along the lane, in at the next's).
 	var path := find_route(from["system"], dest["system"], r["empire"])
@@ -2177,6 +2173,36 @@ func _depart(r: Dictionary) -> void:
 	r["system"] = from["system"]
 	if r["system"] == current_system:
 		trader_appeared.emit(r)
+
+
+## The next run's load bought here: the best trade's goods (as much as its hold, the station's stock - 40% of it
+## - and its credits allow), into its cargo; this visit's loading ("load": what was bought, the port's loaders carry
+## it aboard a live ship). {dest (a station id), item}.
+func _buy_load(r: Dictionary, from: Dictionary) -> Dictionary:
+	var plan := _plan_trade(r, from)
+	var item: String = plan["item"]
+	r["load"] = {}
+	if item != "":
+		var bp := price(from["id"], item) * 1.08
+		var qty := mini(int(r["capacity"]), mini(int(from["stock"][item] * 0.4), int(r["credits"] / bp)))
+		if qty > 0:
+			from["stock"][item] -= qty
+			r["credits"] -= roundi(bp * qty)
+			r["cargo"][item] = r["cargo"].get(item, 0) + qty
+			r["load"] = {item: qty}
+	return {"dest": str((plan["dest"] as Dictionary)["id"]), "item": item}
+
+
+## A trader flown by the game, down its lift in a port: its next load bought now (not at its departure) - so the
+## port's loaders can carry it aboard before it lifts off. Its manifest: {"unload": {good: units} (sold on
+## arriving), "load": {good: units}} - what the loaders carry off and on. Once a visit.
+func plan_load(id: String) -> Dictionary:
+	var r: Dictionary = traders.get(id, {})
+	if r.is_empty() or r["state"] != "docked" or not stations.has(str(r["station"])):
+		return {}
+	if not r.has("planned"):
+		r["planned"] = _buy_load(r, stations[r["station"]])
+	return {"unload": r.get("unload", {}), "load": r.get("load", {})}
 
 
 ## Best trade from this station: buy where cheap, sell where dear, per unit

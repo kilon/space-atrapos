@@ -34,7 +34,7 @@ def tests_in(path):
 
 
 # The headless (dummy) renderer's race: meshes made on workers while the main thread makes one.
-RACE = re.compile(r"rid_owner\.h|unimplemented base type encountered|utilities\.h:\d+ update_end")
+RACE = re.compile(r"rid_owner\.h|unimplemented base type encountered|utilities\.h:\d+ update_end|material_storage\.cpp:\d+ material_get_instance_shader_parameters")
 
 
 def characters_baked():

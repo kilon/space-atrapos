@@ -1,0 +1,200 @@
+extends RefCounted
+## A ship's cargo arm's look (CargoArm drives it - scripts/world/station/cargo_arm.gd): an overhead gantry in the hold
+## over the cargo hatch that runs out through the top corners of the open hatch - two side rails under the hatch's
+## lintel, either side of a container's path; the housing (its rails, the yoke across their inner end with the hoist's
+## drums, the rams that run the stages out, a red warning lamp), the telescoping stages sliding out of it, a trolley on
+## each rail above each end of the load, the spreader hung from them on its four cables (two cross bars over the
+## container's ends, a spine between them) with its jaws at the four corners that lock on the container's top corner
+## castings. Separate meshes, so the joints move: the housing, each stage, the trolleys (a pair - one each side - at an
+## end), the spreader, its jaws (the +z pair, the -z pair), one cable (a metre long, scaled). In the ship's empire's
+## hull paint (EmpireKit zones; EmpireKit.mat("hull", emp)). Clean industrial steel - no dirt, no wear.
+## Its frame: x along the arm (outward +), y up from the hatch's sill, z along the ship from the hatch's middle; every
+## mesh's origin as frame() says (the housing's and each stage's at its outer end, the spreader's at its bottom middle).
+## Everything stays in the hatch's opening (its width `w` along z, its height `h` over the sill): the rails in the
+## margins beside the load, under the lintel; the load carried CARRY over the sill (clear of the hatch's leaf, lying
+## out level as a lip).
+## No class name (the live-code rule: a new script loaded by path) - load("res://scripts/world/looks/cargo_arm_look.gd").
+## Edited live in Morpheas (Talos): this file is the "Cargo arm" entry's source.
+
+const CARRY := 0.15          # a carried container's bottom over the sill (clear of the open leaf's treads, 0.13)
+const LINTEL_GAP := 0.03     # the rails' top under the hatch's top
+const RAIL_H := 0.14         # a rail's height
+const RAIL_W := 0.11         # its width (in the margin beside the load)
+const SIDE_GAP := 0.06       # from the load's flank to a rail's inner face
+const SPREAD_T := 0.08       # the spreader's cross bars' depth
+const CROSS_IN := 0.1        # the cross bars in from the load's ends
+const JAW_DROP := 0.25       # the jaws down the load's flanks (past its top castings)
+const JAW_TRAVEL := 0.012    # how far a jaw swings out to let go (its twist pins out of the castings' slots)
+const TROLLEY_H := 0.05      # the trolleys under the rails
+const STAGE_INSET := 0.012   # each stage a little inside the one before
+const OVERLAP := 0.4         # a stage still in the one before it, fully out
+const CABLE_R := 0.01        # the hoist cables' radius
+const SIZE := Vector3(2.2, 1.9, 3.0)   # the container's (x across, y up, z its length) - container_look.gd's SIZE
+
+static var _cache := {}      # (built once a size: shared)
+
+
+## The arm's numbers for a hatch `h` high, `w` wide and a container of `size` (x across, y up, z long): {carry (its
+## bottom carried), su (the spreader's bottom, all the way up), spread_t, rail_top, rail_bot, zi / zo (a rail's inner and
+## outer face), trolley_bot, cross (the cross bars' and trolleys' x from the spreader's middle), cable_z, jaw_travel,
+## fits (the load through the hatch with the arm over it)}.
+static func frame(h := 2.2, w := 2.6, size := SIZE) -> Dictionary:
+	var rt := h - LINTEL_GAP
+	var zo := minf(size.x * 0.5 + SIDE_GAP + RAIL_W, w * 0.5 - 0.03)
+	var zi := maxf(size.x * 0.5 + 0.05, zo - RAIL_W)
+	var su := CARRY + size.y + 0.01
+	return {"carry": CARRY, "su": su, "spread_t": SPREAD_T, "rail_top": rt, "rail_bot": rt - RAIL_H, "zi": zi, "zo": zo,
+		"trolley_bot": rt - RAIL_H - TROLLEY_H, "cross": size.z * 0.5 - CROSS_IN, "cable_z": size.x * 0.5 + 0.05,
+		"jaw_travel": JAW_TRAVEL, "jaw_drop": JAW_DROP, "fits": su + SPREAD_T <= rt - 0.02 and zo - zi > 0.05}
+
+
+## {housing (ArrayMesh, x from -lh to 0), stages ([ArrayMesh] the same), trolley, spreader, jaws_p, jaws_n, cable} +
+## frame()'s numbers. `params`: {h, w (the hatch's), size (the container's), lh (the housing's length), n (stages),
+## empire (the zones' paint is the material's: EmpireKit.mat("hull", empire))}.
+static func build(_seed := 0, params := {}) -> Dictionary:
+	var h := float(params.get("h", 2.2))
+	var w := float(params.get("w", 2.6))
+	var size: Vector3 = params.get("size", SIZE)
+	var lh := float(params.get("lh", 3.45))
+	var n := int(params.get("n", 3))
+	var key := "%.2f/%.2f/%s/%.2f/%d" % [h, w, str(size), lh, n]
+	if _cache.has(key):
+		return _cache[key]
+	var f := frame(h, w, size)
+	var out := f.duplicate()
+	out["housing"] = _housing(f, size, lh)
+	var st: Array = []
+	for k in n:
+		st.append(_stage(f, lh, k, k == n - 1))
+	out["stages"] = st
+	out["trolley"] = _trolley(f)
+	out["spreader"] = _spreader(f, size)
+	out["jaws_p"] = _jaws(f, size, 1.0)
+	out["jaws_n"] = _jaws(f, size, -1.0)
+	out["cable"] = _cable()
+	_cache[key] = out
+	return out
+
+
+## The housing: its two rails (fixed under the lintel and on up into the hold), plates bolting them to the ceiling, the
+## yoke across their inner end (over a container set down in the hold), the hoist's drums and their motors on it, two
+## rams that run the stages out, a red warning lamp facing out, amber lamps at the rails' outer ends.
+static func _housing(f: Dictionary, size: Vector3, lh: float) -> ArrayMesh:
+	var m := EmpireKit.Mesher.new()
+	var rt: float = f["rail_top"]
+	var rb: float = f["rail_bot"]
+	var zi: float = f["zi"]
+	var zo: float = f["zo"]
+	var zm := (zi + zo) * 0.5
+	var rw := zo - zi
+	var yk0 := size.y + 0.14   # (the yoke over a container set down - its lifting eyes and all)
+	var yk1 := rt - 0.04
+	for sz in [-1.0, 1.0]:
+		m.boxat(Vector3(lh, rt - rb, rw), Vector3(-lh * 0.5, (rt + rb) * 0.5, sz * zm), EmpireKit.MAIN)
+		m.boxat(Vector3(lh - 0.1, 0.02, rw - 0.03), Vector3(-lh * 0.5, rb - 0.004, sz * zm), EmpireKit.STEEL)   # (the trolleys' track)
+		m.boxat(Vector3(lh - 0.2, 0.03, 0.01), Vector3(-lh * 0.5, (rt + rb) * 0.5, sz * (zi - 0.004)), EmpireKit.ACCENT)   # (a band down its inner face)
+		for k in int(lh / 0.9) + 1:   # (its plates up to the ceiling)
+			m.boxat(Vector3(0.18, 0.01, rw), Vector3(-0.15 - k * 0.9, rt + 0.004, sz * zm), EmpireKit.STEEL)
+		for k in 3:   # (hazard stripes at its outer end)
+			m.boxat(Vector3(0.05, rt - rb - 0.04, 0.005), Vector3(-0.06 - k * 0.1, (rt + rb) * 0.5, sz * (zi - 0.006)), EmpireKit.HAZARD)
+		m.tone = EmpireKit.LAMP_OWN
+		m.boxat(Vector3(0.08, 0.04, 0.006), Vector3(-0.4, rb + 0.035, sz * (zi - 0.007)), EmpireKit.LAMP)
+		m.tone = 0.0
+	# The yoke across the inner end, its drums and motors, the rams, the warning lamp.
+	m.boxat(Vector3(0.15, yk1 - yk0, zo * 2.0), Vector3(-lh + 0.075, (yk0 + yk1) * 0.5, 0), EmpireKit.IRON)
+	var dr := (yk1 - yk0) * 0.45
+	for sz in [-1.0, 1.0]:
+		m.cyl(Vector3(-lh - 0.12, (yk0 + yk1) * 0.5, sz * 0.15), Vector3(-lh - 0.12, (yk0 + yk1) * 0.5, sz * (zi - 0.2)), dr, dr, EmpireKit.STEEL, 14)
+		m.boxat(Vector3(0.2, yk1 - yk0, 0.18), Vector3(-lh - 0.12, (yk0 + yk1) * 0.5, sz * (zi - 0.1)), EmpireKit.ACCENT)   # (its motor)
+		m.boxat(Vector3(0.14, 0.02, 0.18), Vector3(-lh - 0.12, yk1 + 0.01, sz * (zi - 0.1)), EmpireKit.STEEL)
+		var ry := (yk0 + yk1) * 0.5
+		m.cyl(Vector3(-lh - 0.55, ry, sz * 0.5), Vector3(-lh - 0.15, ry, sz * 0.5), 0.04, 0.04, EmpireKit.IRON, 12)   # (a ram: its barrel)
+		m.cyl(Vector3(-lh - 0.15, ry, sz * 0.5), Vector3(-lh + 0.02, ry, sz * 0.5), 0.022, 0.022, EmpireKit.STEEL, 10)   # (its rod)
+		m.boxat(Vector3(0.08, yk1 - yk0, 0.1), Vector3(-lh - 0.58, ry, sz * 0.5), EmpireKit.IRON)   # (its anchor)
+	m.boxat(Vector3(0.04, yk1 - yk0, 0.3), Vector3(-lh - 0.58, (yk0 + yk1) * 0.5, 0), EmpireKit.IRON)   # (the rams' crosshead)
+	m.boxat(Vector3(0.02, 0.025, zo * 1.6), Vector3(-lh + 0.16, yk0 + 0.02, 0), EmpireKit.HAZARD)
+	m.tone = EmpireKit.LAMP_RED
+	m.boxat(Vector3(0.02, 0.04, 0.24), Vector3(-lh + 0.16, yk1 - 0.03, 0), EmpireKit.LAMP)
+	m.tone = 0.0
+	return m.commit()
+
+
+## A stage: its two rails (a little inside the one before), a collar at its outer end; the last one's end striped, an
+## amber lamp under its tip.
+static func _stage(f: Dictionary, lh: float, k: int, last: bool) -> ArrayMesh:
+	var m := EmpireKit.Mesher.new()
+	var s := STAGE_INSET * (k + 1)
+	var rt: float = float(f["rail_top"]) - s
+	var rb: float = float(f["rail_bot"]) + s
+	var zi: float = float(f["zi"]) + s
+	var zo: float = float(f["zo"]) - s
+	var zm := (zi + zo) * 0.5
+	var rw := zo - zi
+	var zone: int = EmpireKit.STEEL if k % 2 == 0 else EmpireKit.MAIN
+	for sz in [-1.0, 1.0]:
+		m.boxat(Vector3(lh, rt - rb, rw), Vector3(-lh * 0.5, (rt + rb) * 0.5, sz * zm), zone)
+		m.boxat(Vector3(0.1, rt - rb + s * 0.8, rw + s * 0.8), Vector3(-0.05, (rt + rb) * 0.5, sz * zm), EmpireKit.IRON)   # (its collar)
+		if last:
+			m.boxat(Vector3(0.006, rt - rb - 0.02, rw - 0.02), Vector3(0.003, (rt + rb) * 0.5, sz * zm), EmpireKit.HAZARD)
+			m.tone = EmpireKit.LAMP_OWN
+			m.boxat(Vector3(0.06, 0.012, rw - 0.03), Vector3(-0.16, rb - 0.006, sz * zm), EmpireKit.LAMP)
+			m.tone = 0.0
+	return m.commit()
+
+
+## A pair of trolleys (one under each rail, at x 0): their blocks, their wheels' axles, the cables' sheaves.
+static func _trolley(f: Dictionary) -> ArrayMesh:
+	var m := EmpireKit.Mesher.new()
+	var rb: float = f["rail_bot"]
+	var zi: float = float(f["zi"]) + 0.01
+	var zo: float = float(f["zo"]) - 0.01
+	var zm := (zi + zo) * 0.5
+	for sz in [-1.0, 1.0]:
+		m.boxat(Vector3(0.3, TROLLEY_H, zo - zi), Vector3(0, rb - TROLLEY_H * 0.5, sz * zm), EmpireKit.IRON)
+		for x in [-0.1, 0.1]:
+			m.cyl(Vector3(x, rb - 0.012, sz * zi), Vector3(x, rb - 0.012, sz * zo), 0.018, 0.018, EmpireKit.STEEL, 8)
+		m.boxat(Vector3(0.12, 0.012, zo - zi - 0.02), Vector3(0, rb - TROLLEY_H - 0.004, sz * zm), EmpireKit.ACCENT)
+	return m.commit()
+
+
+## The spreader (its origin at its bottom middle, on a container's roof): two cross bars over the load's ends (hazard
+## stripes on their ends' faces), the spine between them clear of the roof's lifting eyes, its lamps.
+static func _spreader(f: Dictionary, size: Vector3) -> ArrayMesh:
+	var m := EmpireKit.Mesher.new()
+	var cx: float = f["cross"]
+	var hz := size.x * 0.5 + 0.03
+	for sx in [-1.0, 1.0]:
+		m.boxat(Vector3(0.12, SPREAD_T, hz * 2.0), Vector3(sx * cx, SPREAD_T * 0.5, 0), EmpireKit.MAIN)
+		for k in 6:   # (hazard stripes on its outer face)
+			m.boxat(Vector3(0.005, SPREAD_T - 0.02, 0.12), Vector3(sx * (cx + 0.062), SPREAD_T * 0.5, -hz + 0.2 + k * (hz * 2.0 - 0.4) / 5.0), EmpireKit.HAZARD)
+		for sz in [-1.0, 1.0]:   # (its corner blocks, over the jaws)
+			m.boxat(Vector3(0.16, SPREAD_T * 0.7, 0.12), Vector3(sx * cx, SPREAD_T * 0.35, sz * (hz - 0.06)), EmpireKit.IRON)
+	var sh := SPREAD_T - 0.045   # (the spine's depth: under the cross bars' tops - clear of a hatch passage's ceiling lamp)
+	m.boxat(Vector3(cx * 2.0 - 0.12, sh, 0.2), Vector3(0, 0.03 + sh * 0.5, 0), EmpireKit.IRON)   # (the spine)
+	m.boxat(Vector3(cx * 2.0 - 0.3, 0.008, 0.12), Vector3(0, 0.03 + sh, 0), EmpireKit.STEEL)
+	m.boxat(Vector3(0.5, sh, 0.3), Vector3(0, 0.03 + sh * 0.5, 0), EmpireKit.ACCENT)   # (its hub: the jaws' actuator)
+	m.tone = EmpireKit.LAMP_RED
+	for sz in [-1.0, 1.0]:
+		m.boxat(Vector3(0.16, 0.02, 0.006), Vector3(0, 0.03 + sh * 0.5, sz * 0.153), EmpireKit.LAMP)
+	m.tone = 0.0
+	return m.commit()
+
+
+## The jaws on one side (`sz` +1 / -1): a jaw at each end, hung under the cross bar's end down the load's flank, its twist
+## pin into the top corner casting's slot; a hazard band on its face.
+static func _jaws(f: Dictionary, size: Vector3, sz: float) -> ArrayMesh:
+	var m := EmpireKit.Mesher.new()
+	var cx: float = f["cross"]
+	var zi := size.x * 0.5 + 0.018
+	for sx in [-1.0, 1.0]:
+		m.boxat(Vector3(0.14, JAW_DROP, 0.03), Vector3(sx * cx, -JAW_DROP * 0.5, sz * (zi + 0.015)), EmpireKit.STEEL)
+		m.boxat(Vector3(0.08, 0.05, 0.022), Vector3(sx * cx, -0.11, sz * (zi - 0.009)), EmpireKit.IRON)   # (its twist pin)
+		m.boxat(Vector3(0.1, 0.04, 0.004), Vector3(sx * cx, -JAW_DROP + 0.05, sz * (zi + 0.032)), EmpireKit.HAZARD)
+	return m.commit()
+
+
+## A hoist cable a metre long, down from its origin (scaled to its length).
+static func _cable() -> ArrayMesh:
+	var m := EmpireKit.Mesher.new()
+	m.cyl(Vector3.ZERO, Vector3(0, -1, 0), CABLE_R, CABLE_R, EmpireKit.STEEL, 6)
+	return m.commit()

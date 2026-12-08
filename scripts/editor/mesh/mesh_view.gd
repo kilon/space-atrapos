@@ -954,6 +954,9 @@ func _draw() -> void:
 		var ffs := maxi(Settings.MIN_FONT, 17)
 		var w := ff.get_string_size(fly_text, HORIZONTAL_ALIGNMENT_LEFT, -1, ffs).x
 		var at := Vector2((size.x - w) * 0.5, 34)
+		var io := find_child("InsideOutside", true, false) as Control   # (Morpheas's Inside / Outside button, also top middle - on its view, a child of this: the badge under it)
+		if io and io.is_visible_in_tree():
+			at.y = io.global_position.y - global_position.y + io.size.y + ffs + 12
 		draw_rect(Rect2(at - Vector2(12, ffs + 4), Vector2(w + 24, ffs + 16)), Color(0.05, 0.04, 0.03, 0.7))
 		draw_rect(Rect2(at - Vector2(12, ffs + 4), Vector2(w + 24, ffs + 16)), Color(1.0, 0.6, 0.2, 0.8), false, 1.0)
 		draw_string(ff, at, fly_text, HORIZONTAL_ALIGNMENT_LEFT, -1, ffs, Color(1.0, 0.84, 0.5))

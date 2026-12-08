@@ -462,3 +462,68 @@ func test_walk_into_cycladic_ships() -> void:
 func _frames(n: int) -> void:
 	for i in n:
 		await tree.process_frame
+
+
+# --- Under a hull, where it's high enough ---------------------------------------------------------
+
+## Wherever a landed ship's hull is high enough over the ground for you (UNDER_CLEAR m over your feet, measured
+## on its real triangles - away from its legs), you're not held off it: you walk under it.
+const UNDER_CLEAR := 2.25
+
+
+## The clearance over ship-space point `p` (its triangles straight up), INF none.
+static func _clear_up(x: Node3D, p: Vector3) -> float:
+	var best := INF
+	for src in CosmosHullGrid._sources(x)[1]:
+		var vs: PackedVector3Array = src[0]
+		var xf: Transform3D = src[1]
+		var i := 0
+		while i + 2 < vs.size():
+			var hit: Variant = Geometry3D.ray_intersects_triangle(p, Vector3.UP, xf * vs[i], xf * vs[i + 1], xf * vs[i + 2])
+			if hit != null:
+				best = minf(best, (hit as Vector3).y - p.y)
+			i += 3
+	return best
+
+
+func test_walk_under_every_hull_with_headroom() -> void:
+	var c := await _cosmos()
+	var w := _on_foot(c)
+	var bad: Array = []
+	var free := 0
+	var n := 0
+	for emp in EMPS:
+		for hk in ["shuttle", "hauler"]:
+			var x := _landed(c, w, emp, hk, 60.0)
+			var hb: AABB = x._hull_box()
+			for i in 9:
+				for j in 9:
+					var lp := Vector3(lerpf(hb.position.x, hb.end.x, (i + 0.5) / 9.0), 0, lerpf(hb.position.z, hb.end.z, (j + 0.5) / 9.0))
+					var p := _ground_at(w, x.to_global(lp))
+					lp = x.to_local(p)
+					var cl := _clear_up(x, lp)
+					if cl == INF or cl < UNDER_CLEAR:
+						continue
+					var near_foot := false
+					for gr in x._gear:
+						if (gr[2] as Node3D).global_position.distance_to(p) < 3.0:
+							near_foot = true
+					if near_foot:
+						continue
+					n += 1
+					w.global_position = p
+					w.velocity = Vector3.ZERO
+					c._hulls_at = -1000
+					c._hull_bumps(w)
+					if w.global_position.distance_to(p) < 0.01:
+						free += 1
+					else:
+						bad.append("%s %s at (%.1f, %.1f): %.2f m clear, pushed %.2f m" % [emp, hk, lp.x, lp.z, cl, w.global_position.distance_to(p)])
+			c.npc_ships.erase(x)
+			x.queue_free()
+			await _frames(2)
+	print("headroom: %d places, %d free, %d held: %s" % [n, free, bad.size(), "\n".join(bad.slice(0, 40))])
+	check(n > 30, "places under hulls with headroom (%d)" % n)
+	check(bad.is_empty(), "walked under every hull where there's headroom: %d of %d held %s" % [bad.size(), n, bad.slice(0, 6)])
+	c.queue_free()
+	await _frames(2)

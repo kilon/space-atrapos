@@ -114,8 +114,14 @@ static func _list() -> Array:
 			"about": "A gas giant's air as you see it inside (GasSkyLook): the haze over the tops, the broken deck, the clear layer and its towers of cloud, the cloud sea, the deep - a small giant's ball of it, in its bands' colours.",
 			"empires": [], "params": [["radius", 600.0, 200.0, 2000.0]], "build": _gas_sky},
 		{"id": "loader", "label": "Cargo loader", "category": "Stations", "source": "res://scripts/world/looks/loader_look.gd",
-			"about": "A station port's cargo loader (LoaderLook - its file has no class name): the lift truck that carries your cargo between its stack and your ship's cargo door - its body, the mast's inner stage and the forks (each a part that moves), a crate on its forks.",
-			"empires": emps, "params": [["lift", 1.2, 0.18, 4.4], ["crate", true]], "build": _loader},
+			"about": "A station port's hover loader (LoaderLook - its file has no class name): the sled that carries the port's containers between its warehouse and your ship's cargo arm - its hull on its hover pads (their plumes of light), its clamps (open or shut), a container on its deck.",
+			"empires": emps, "params": [["lift", 0.0, -0.3, 6.6], ["clamps", 1.0, 0.0, 1.0], ["container", true]], "build": _loader},
+		{"id": "container", "label": "Cargo container", "category": "Stations", "source": "res://scripts/world/looks/container_look.gd",
+			"about": "A cargo container (ContainerLook - no class name): what the hover loaders carry and the ships' cargo arms lift - ribbed flanks, corner castings, doors at its rear, lifting eyes, its markings; three paints (its seed).",
+			"empires": emps, "params": [], "build": _container},
+		{"id": "warehouse", "label": "Cargo warehouse", "category": "Stations", "source": "res://scripts/world/looks/warehouse_look.gd",
+			"about": "A station port's warehouse (WarehouseLook - no class name): its walls and roof, its sliding doors (open or shut), its rack of containers (full as you like), the loaders' parking places.",
+			"empires": emps, "params": [["doors", 0.0, 0.0, 1.0], ["stock", 0.6, 0.0, 1.0]], "build": _warehouse},
 		{"id": "gas_base", "label": "Floating bases", "category": "Stations", "source": "res://scripts/world/space/cosmos_gas_base.gd",
 			"about": "A gas giant's floating base (CosmosGasBase): the city deck and its refinery, the keel and intake scoops, the landing platforms, the lifter pods (gasbags or ducted lifters) on their bridges - in each empire's look.",
 			"empires": emps, "params": [], "build": MorpheasAdapters._station},
@@ -1373,21 +1379,98 @@ static func _harbour(s: GDScript, c: Dictionary) -> Dictionary:
 	return {"surfaces": sf, "size": head * 0.8, "note": "%s: %d triangles, %d cranes (lit, as by night)" % [kind, int(d["tris"]), i]}
 
 
+## The cargo arm in its frame (x out of the hatch, y up from its sill, z along the ship): the hatch's face at x 0, the
+## stages run out `reach` of the way to the pick point, the spreader let down `lower`, a container on it.
+static func _cargo_arm(s: GDScript, c: Dictionary) -> Dictionary:
+	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
+	var p: Dictionary = c["params"]
+	var size: Vector3 = load("res://scripts/world/looks/container_look.gd").SIZE
+	var lh := size.z + 0.85
+	var d: Dictionary = s.call("build", int(c["seed"]), {"empire": emp, "h": ShipKit.HATCH_H, "w": ShipKit.HATCH_W, "size": size, "lh": lh, "n": 3})
+	var mat := "hull:" + emp
+	var xr1 := -0.5
+	var cx := float(d["cross"])
+	var drop := -0.6 - size.z * 0.5 - 0.1
+	var pick := ShipKit.HATCH_H + 0.12 + 0.25 + size.z * 0.5
+	var hx := lerpf(drop, pick, clampf(float(p.get("reach", 0.5)), 0.0, 1.0))
+	var e := maxf(0.0, hx + cx + 0.2 - xr1)
+	var low := maxf(0.0, float(p.get("lower", 0.0)))
+	var sf: Array = [{"mesh": d["housing"], "material": mat, "name": "Housing", "xform": Transform3D(Basis(), Vector3(xr1, 0, 0))}]
+	for k in (d["stages"] as Array).size():
+		sf.append({"mesh": d["stages"][k], "material": mat, "name": "Stage %d" % (k + 1), "xform": Transform3D(Basis(), Vector3(xr1 + e * (k + 1) / 3.0, 0, 0))})
+	for sx in [-1.0, 1.0]:
+		sf.append({"mesh": d["trolley"], "material": mat, "name": "Trolleys", "xform": Transform3D(Basis(), Vector3(hx + sx * cx, 0, 0))})
+	var sp := Vector3(hx, float(d["su"]) - low, 0)
+	var jt := float(d["jaw_travel"]) * (1.0 - clampf(float(p.get("jaws", 1.0)), 0.0, 1.0))
+	sf.append({"mesh": d["spreader"], "material": mat, "name": "Spreader", "xform": Transform3D(Basis(), sp)})
+	sf.append({"mesh": d["jaws_p"], "material": mat, "name": "Jaws", "xform": Transform3D(Basis(), sp + Vector3(0, 0, jt))})
+	sf.append({"mesh": d["jaws_n"], "material": mat, "name": "Jaws", "xform": Transform3D(Basis(), sp - Vector3(0, 0, jt))})
+	var len := float(d["trolley_bot"]) - (sp.y + float(d["spread_t"]))
+	if len > 0.02:
+		for k in 4:
+			sf.append({"mesh": d["cable"], "material": mat, "name": "Cables", "xform": Transform3D(Basis().scaled(Vector3(1, len, 1)), Vector3(hx + (cx if k % 2 else -cx), float(d["trolley_bot"]), float(d["cable_z"]) * (1.0 if k < 2 else -1.0)))})
+	if bool(p.get("container", true)):
+		sf.append({"mesh": load("res://scripts/world/looks/container_look.gd").build(int(c["seed"]), {})["mesh"], "material": mat, "name": "Container (its load)",
+			"xform": Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(hx, sp.y - 0.01 - size.y, 0))})
+	var tris := 0
+	for k in sf.size():
+		var a: Array = (sf[k]["mesh"] as ArrayMesh).surface_get_arrays(0)
+		tris += (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	return {"surfaces": sf, "size": 6.0, "note": "%d triangles; the stages %.1f m out, the spreader %.1f m down%s" % [tris, e, low, "" if bool(d["fits"]) else " - the container doesn't fit the hatch under it"]}
+
+
 static func _loader(s: GDScript, c: Dictionary) -> Dictionary:
 	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
 	var d: Dictionary = s.call("build", int(c["seed"]), {"empire": emp})
-	var h := clampf(float(c["params"].get("lift", 1.2)), 0.0, float(d["lift_max"]))
-	var forks: Vector3 = (d["forks_at"] as Vector3) + Vector3(0, h, 0)
-	var sf: Array = [{"mesh": d["body"], "material": "hull:" + emp, "name": "Body"},
-		{"mesh": d["mast"], "material": "hull:" + emp, "name": "Mast", "xform": Transform3D(Basis(), (d["mast_at"] as Vector3) + Vector3(0, float(s.call("stage_y", h)), 0))},
-		{"mesh": d["forks"], "material": "hull:" + emp, "name": "Forks", "xform": Transform3D(Basis(), forks)}]
-	if bool(c["params"].get("crate", true)):
-		sf.append({"mesh": EmpireKit.crate_mesh(false), "material": "hull:" + emp, "name": "Crate (its load)", "xform": Transform3D(Basis(), forks + Vector3(0, 0, float(d["crate_at"])))})
+	var h := clampf(float(c["params"].get("lift", 0.0)), float(d["lift_min"]), float(d["lift_max"]))
+	var k := 1.0 - clampf(float(c["params"].get("clamps", 1.0)), 0.0, 1.0)
+	var up := Transform3D(Basis(), Vector3(0, h, 0))
+	var co: Vector3 = d["clamp_open"]
+	var cz: float = d["clamp_z"]
+	var dz: float = d["deck_z"]
+	var sf: Array = [{"mesh": d["body"], "material": "hull:" + emp, "name": "Hull", "xform": up},
+		{"mesh": d["clamp"], "material": "hull:" + emp, "name": "Clamp (front)", "xform": up * Transform3D(Basis(), Vector3(0, 0, dz - cz) + co * k)},
+		{"mesh": d["clamp"], "material": "hull:" + emp, "name": "Clamp (rear)", "xform": up * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, dz + cz) + Basis(Vector3.UP, PI) * co * k)},
+		{"mesh": d["plumes"], "material": func(): return s.call("plume_mat"), "name": "Plumes", "xform": up}]
+	if bool(c["params"].get("container", true)):
+		var cm: ArrayMesh = (load("res://scripts/world/looks/container_look.gd") as GDScript).call("mesh_of", int(c["seed"]))
+		sf.append({"mesh": cm, "material": "hull:" + emp, "name": "Container (its load)", "xform": up * Transform3D(Basis(), Vector3(0, float(d["deck_h"]), dz))})
 	var tris := 0
-	for k in ["body", "mast", "forks"]:
-		var a: Array = (d[k] as ArrayMesh).surface_get_arrays(0)
-		tris += (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if a[Mesh.ARRAY_INDEX] != null else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
-	return {"surfaces": sf, "size": 4.0, "note": "%d triangles; the forks %.1f m up (at most %.1f)" % [tris, h, float(d["lift_max"])]}
+	for key in ["body", "clamp"]:
+		tris += (d[key] as ArrayMesh).get_faces().size() / 3
+	return {"surfaces": sf, "size": 4.0, "note": "%d triangles; its deck %.1f m over its rest (%.1f .. %.1f)" % [tris, h, float(d["lift_min"]), float(d["lift_max"])]}
+
+
+static func _container(s: GDScript, c: Dictionary) -> Dictionary:
+	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
+	var d: Dictionary = s.call("build", int(c["seed"]), {"empire": emp})
+	var m: ArrayMesh = d["mesh"]
+	var sz: Vector3 = d["size"]
+	return {"surfaces": [{"mesh": m, "material": "hull:" + emp, "name": "Container"}], "size": 2.5,
+		"note": "%d triangles; %.1f x %.1f x %.1f m, %d units (a box %d)" % [m.get_faces().size() / 3, sz.x, sz.y, sz.z, int(s.get("UNITS")), int(s.get("BOX_UNITS"))]}
+
+
+static func _warehouse(s: GDScript, c: Dictionary) -> Dictionary:
+	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
+	var d: Dictionary = s.call("build", int(c["seed"]), {"empire": emp})
+	var dk := clampf(float(c["params"].get("doors", 0.0)), 0.0, 1.0)
+	var stock := clampf(float(c["params"].get("stock", 0.6)), 0.0, 1.0)
+	var sf: Array = [{"mesh": d["shell"], "material": "hull:" + emp, "name": "Shell"}, {"mesh": d["rack"], "material": "hull:" + emp, "name": "Rack"}]
+	for side in [-1.0, 1.0]:
+		sf.append({"mesh": d["door"], "material": "hull:" + emp, "name": "Door (%s)" % ("left" if side < 0.0 else "right"), "xform": Transform3D(Basis(), s.call("leaf_at", side, dk))})
+	var CL := load("res://scripts/world/looks/container_look.gd") as GDScript
+	var n := int(s.get("COLS")) * int(s.get("LEVELS"))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(c["seed"])
+	var shown := 0
+	for k in n:
+		if rng.randf() < stock:
+			sf.append({"mesh": CL.call("mesh_of", k % 3), "material": "hull:" + emp, "name": "Container %d" % (k + 1), "xform": Transform3D(Basis(), s.call("slot_local", k))})
+			shown += 1
+	var tris := 0
+	for key in ["shell", "rack", "door"]:
+		tris += (d[key] as ArrayMesh).get_faces().size() / 3
+	return {"surfaces": sf, "size": float(s.get("LEN")) * 0.6, "note": "%d triangles; %d of %d places full; the doors %d%% open" % [tris, shown, n, roundi(dk * 100.0)]}
 
 
 static func _sea_ship(s: GDScript, c: Dictionary) -> Dictionary:

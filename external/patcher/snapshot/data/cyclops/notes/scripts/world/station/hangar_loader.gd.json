@@ -1,152 +1,54 @@
 {
  "file": {
-  "role": "A station port's cargo loader at work: while you're docked, cargo bought, sold or picked up is carried as crates between its stack and your ship's cargo door - the show of a purchase that's already in your records.",
-  "principles": "A child of the port named \"Loader\", made if missing (Cosmos._port_loader) and freed once you're not docked. It watches the hold's count, queues a trip for every few units (so many at the most), and drives each trip as a sequence of phases paced by time. It asks the ship for its cargo door (cargo_door, set_cargo_open, cargo_open_k) and falls back to a point beside the hull while the ship has none. No class name, loaded by path (the live-code rule).",
-  "change": "Speeds and sizes are consts at the top; a new step of a trip is a new phase in `step`; what counts as cargo is Cosmos._cargo_units (or `carry` for anything else)."
+  "role": "The station ports' cargo loaders' way in: your crew (of), their look (look_of) and the cargo rule (split) - the loaders themselves are hover_loader.gd. A node running this script is an old forklift from before the hover loaders (alive in a running game): it hands over to a hover loader and goes.",
+  "principles": "Statics forward to hover_loader.gd (loaded by path). The old members stay declared so a hot reload never breaks the old nodes (the live-code rule). No class name.",
+  "change": "Change the loaders in hover_loader.gd; this file only forwards. Remove the old members at a publish."
  },
  "blocks": {
-  "const LOOK": {
-   "hash": "05b17ac94b99",
-   "role": "Its tunables: the look's path, units a trip, the most trips queued, its speeds, turning and lifting rates, how long a crate takes to slide, how often it looks at the hold, how far from the door it lines up and its stack stands.",
-   "change": "Raise PER_TRIP for fewer trips; the timings set how long the show lasts (about 30 s a trip with these)."
-  },
   "var _looks": {
-   "hash": "bd2e4ffae30b",
-   "role": "Its state: the shared look (a static cache), the Cosmos it serves, the units last seen, the trips queued and under way, the phase and its timer, its heading, speed and the forks' height, the door's places and the crate's slide; `waits` counts the time it stood for you.",
-   "change": "New state goes here only while this script is new; once objects of it are alive in a game, keep new state in metas (the live-code rule)."
+   "hash": "95756cd67a88",
+   "role": "The old forklift loaders' members - kept, unused, for the old nodes still alive in a running game.",
+   "change": "Remove at a publish (never mid-session)."
   },
   "func of": {
-   "hash": "4829d6603642",
-   "role": "The port's loader, made if missing.",
-   "how": "Finds the child named \"Loader\"; otherwise loads this script by path, makes one, gives it the Cosmos and adds it.",
-   "why": "Found by name, so it is made once however often it's asked for.",
-   "change": "Keep the name - tests and Cosmos look for it."
+   "hash": "fd3709197c10",
+   "role": "Your ship's crew's lead (a hover loader) in a port - made if missing.",
+   "how": "Forwards to hover_loader.gd's of.",
+   "why": "Cosmos._port_loader calls it by this path.",
+   "change": "Keep the signature: Cosmos._port_loader and the tests call it by this path."
   },
   "func look_of": {
-   "hash": "d6c603de7d0a",
-   "role": "Its look, built once and shared by every loader.",
-   "how": "Builds loader_look.gd once into a static cache (every empire's is the same shape; the paint is the material's).",
-   "why": "Meshes are shared, never rebuilt per port; CosmosWarm builds it at the title.",
-   "change": "A look that differs by empire would need the empire as the cache key again."
-  },
-  "func _ready": {
-   "hash": "0af647834789",
-   "role": "Puts its parts in: the body, the mast's stage and the forks, the crate it carries, its stack of crates.",
-   "how": "Mesh instances in the empire's hull material; the crate and the stack are top-level so they're placed in the world by hand; the door's places worked out, the loader put at its stack facing the door.",
-   "why": "The crate moves between the forks, the lip and the hold, so it can't be a child of the forks.",
-   "change": "New parts are made here and placed in _place."
+   "hash": "636173657359",
+   "role": "The loaders' shared look.",
+   "how": "Forwards to hover_loader.gd.",
+   "why": "CosmosWarm warms it through this path.",
+   "change": "The look is hover_loader.gd's - change it there."
   },
   "func _process": {
-   "hash": "82da0799959f",
-   "role": "Each frame: frees itself once you're not docked, watches the hold every POLL seconds, and steps its trips.",
-   "how": "If Cosmos is gone, not docked or in another port: the hatch shut if a trip was under way, and it's freed.",
-   "why": "It lives only as long as your stay, so it never outlives the port or the ship.",
-   "change": "Keep the per-frame work light: the hold is looked at twice a second."
-  },
-  "func _watch": {
-   "hash": "ccba8fe1814e",
-   "role": "Turns changes in the hold into trips.",
-   "how": "The first look sets the baseline; then a rise queues trips in, a fall trips out - one per PER_TRIP units, no more than MAX_TRIPS waiting or under way.",
-   "why": "Purchases are instant in the data; watching the count catches the market, missions and pickups alike without hooks in each.",
-   "change": "Cargo that isn't in Cosmos._cargo_units needs `carry`."
-  },
-  "func carry": {
-   "hash": "bc397933bb67",
-   "role": "Asks for trips directly: for n units in, or out if n is negative.",
-   "how": "Queues as _watch would, within MAX_TRIPS.",
-   "why": "For what the hold's count doesn't see, and tests.",
-   "change": "Call it from where such cargo is handed over."
+   "hash": "b55fee8bcf4a",
+   "role": "An old loader replaces itself: renamed out of the way, a hover loader made in its name (its pad, ship and crew size carried over) if it was a lead, then freed.",
+   "how": "Renames itself \"<name>_old\", adds a hover_loader.gd node under the original name with the metas pad, ship and crew_n copied (leads only), then queue_free.",
+   "why": "Live code: the user's running game swaps its loaders without a restart.",
+   "change": "Remove with the old members at a publish."
   },
   "func busy": {
-   "hash": "c1df0c94142b",
-   "role": "Whether a trip is under way or waiting.",
-   "how": "A trip set or the queue not empty.",
-   "why": "Tests and anything that waits for the loader to finish.",
-   "change": "-"
+   "hash": "9328319e843b",
+   "role": "An old one going: never busy.",
+   "how": "Always false.",
+   "why": "A hover loader's _blocked asks its siblings - an old one on its way out is never in the way.",
+   "change": "Remove with the old members at a publish."
   },
-  "func step": {
-   "hash": "d131081a5e8b",
-   "role": "Drives the trips, phase by phase.",
-   "how": "With nothing queued it goes to its stack. A trip starts by working out the door's places again and opening the hatch; then out_to_door (driving to where it lines up), line_up (square to the door), raise (forks to the sill, waiting for the hatch to be open), in_to_lip (creeping in), slide (the crate across over SLIDE seconds), back_out, lower, home. The hatch is shut when the last trip backs out. A crate is drawn on the forks on the way in for a trip in, on the way back for a trip out.",
-   "why": "Each phase waits on its own condition and time, not frames, so it plays the same at any frame rate and can be stepped by hand in tests.",
-   "change": "A new phase: add its name and its exit condition, and list it in `carrying` if a crate is on the forks during it."
+  "const SELF": {
+   "role": "Its path and the hover loader's and the look's.",
+   "change": "HOVER is the loaders' script path.",
+   "hash": "31ed4a973aa8"
   },
-  "func _drive_to": {
-   "hash": "1f908950f0a1",
-   "role": "Moves it toward a point on the floor, facing a way when it gets there; true once there.",
-   "how": "Turns toward its heading (or away from it when backing), its speed capped by how well it's lined up and by a braking distance, eased by ACCEL; creeping it keeps its heading and drives straight in or out. If you're in its way it stops and counts the wait.",
-   "why": "Smooth steering on time: no frame-rate dependence, no sliding sideways at speed.",
-   "change": "For a real path round obstacles, give it way-points instead of one target."
-  },
-  "func _turn_to": {
-   "hash": "7b5e77181fb1",
-   "role": "Turns it toward a direction at most TURN rad/s; true once lined up.",
-   "how": "Wraps the yaw difference to -PI..PI and clamps the step.",
-   "why": "Turning is paced, so it's seen to swing round.",
-   "change": "-"
-  },
-  "func _lift_to": {
-   "hash": "64b7c838097d",
-   "role": "Moves the forks toward a height at LIFT_SPEED; true when they're there.",
-   "how": "move_toward on the forks' height.",
-   "why": "The forks rise and fall at a steady, visible pace.",
-   "change": "-"
-  },
-  "func _fwd": {
-   "hash": "6956958f3261",
-   "role": "Its forward direction on the floor from its yaw.",
-   "how": "(-sin, 0, -cos) of the yaw: its forward is -z.",
-   "why": "-",
-   "change": "-"
-  },
-  "func _blocked": {
-   "hash": "284d26ec9439",
-   "role": "Whether you're in its way.",
-   "how": "You on the port's deck within 3.2 m and ahead of where it's driving.",
-   "why": "It never drives through you; it waits instead.",
-   "change": "Widen the distance or the cone to make it more careful."
-  },
-  "func _open_k": {
-   "hash": "8d1e7cb5be90",
-   "role": "How far the ship's cargo hatch is open (1 if it has none).",
-   "how": "Asks the ship's cargo_open_k.",
-   "why": "With no hatch yet, nothing holds the trip up.",
-   "change": "-"
-  },
-  "func _ship_call": {
-   "hash": "afacb45cf2cd",
-   "role": "Calls a method of your ship if it has it, else returns a fallback.",
-   "how": "Through Cosmos's ship, has_method, callv.",
-   "why": "The loader works with ships that don't have a cargo door yet.",
-   "change": "-"
-  },
-  "func _shut": {
-   "hash": "6b20185a41bc",
-   "role": "Shuts the hatch if a trip was under way when it goes.",
-   "how": "set_cargo_open(false) on the ship.",
-   "why": "The hatch is never left open after undocking mid-trip.",
-   "change": "-"
-  },
-  "func _door_now": {
-   "hash": "e1ce90220405",
-   "role": "The cargo door's places in the port's frame: the sill's height, out from the hull, the lip, inside, where it stands with a crate over the lip, where it lines up, where its stack is.",
-   "how": "From the ship's cargo_door (or a point beside its hull) through the ship's and the port's transforms; out flattened; where it stands is the lip less its reach; the stack HOME_OUT further out, kept inside the hall's walls.",
-   "why": "Everything on the door's side: driving between the stack and the door never crosses the ship.",
-   "change": "Move the stack with HOME_OUT; a port without a hall (a different parent) skips the clamp."
-  },
-  "func _place": {
-   "hash": "d22a432ba27b",
-   "role": "Puts its parts where they are: its heading, the stage and the forks at their height, the stack beside its home, the crate on the forks, sliding, or hidden.",
-   "how": "The stage from the look's stage_y; the crate in the world: on the forks, or during the slide from the forks to the lip and then into the hold (the other way for a trip out).",
-   "why": "The crate travels between two frames - the loader's and the ship's - so it's placed by hand.",
-   "change": "Change the slide's path here (the half-way point is the lip)."
-  },
-  "func _yaw_of": {
-   "hash": "c967a4832629",
-   "role": "The yaw that faces a direction.",
-   "how": "atan2(-x, -z) for its -z forward.",
-   "why": "-",
-   "change": "-"
+  "func split": {
+   "role": "A load as [containers, boxes] - the loaders' containers and the boxes carried by hand.",
+   "how": "Forwards to hover_loader.gd's split.",
+   "why": "One rule for both sides (the boxes agent calls it here).",
+   "change": "The rule itself is in hover_loader.gd's split.",
+   "hash": "4ea8a40a1751"
   }
  }
 }

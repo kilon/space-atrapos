@@ -561,8 +561,9 @@ func _docking(delta: float) -> void:
 				_dock = {}
 
 
-## Docked: the port's cargo loader (scripts/world/station/hangar_loader.gd - made if missing; it frees itself once
-## you're not docked): crates to and from your ship's cargo door as the hold fills and empties.
+## Docked: the port's cargo loaders (hangar_loader.gd's of - hover loaders, hover_loader.gd - made if missing; they
+## free themselves once you're not docked): containers between the port's warehouse and your ship as the hold fills
+## and empties.
 func _port_loader() -> void:
 	if docked and hangar and is_instance_valid(hangar) and hangar.built and hangar.get_node_or_null("Loader") == null:
 		(load("res://scripts/world/station/hangar_loader.gd") as GDScript).call("of", hangar, self)

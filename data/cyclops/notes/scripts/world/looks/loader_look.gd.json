@@ -1,49 +1,54 @@
 {
  "file": {
-  "role": "The look of a station port's cargo loader: a small four-wheeled lift truck with a mast and forks, made by code in three meshes so the mast's inner stage and the forks can move.",
-  "principles": "Everything in metres, its forward -z, its origin on the floor under its chassis. Boxes and cylinders from EmpireKit.Mesher in the empire zones (MAIN, ACCENT, STEEL, IRON, HAZARD, LEATHER, SCREEN, LAMP with its tones), so the hull material paints it in each empire's colours. No class name: the live-code rule keeps new scripts unnamed, loaded by path.",
-  "change": "Tune the consts at the top; a new moving part is a mesh of its own returned by build with its anchor, then placed by hangar_loader.gd and the Morpheas entry (_loader in morpheas_adapters_world.gd)."
+  "role": "A station port's hover loader's look: a low hover sled on six glowing pads and two stern thrusters, a flat deck forward for one container, clamps at the deck's ends, a low cab at its stern.",
+  "principles": "Three meshes: the hull (EmpireKit zones in the empire's hull paint), one clamp jaw (two placed, the rear turned round), the plumes (vertex-coloured cones in an additive light material - plume_mat). Its forward is -z, its origin on the floor; it rests HOVER over the deck with its deck DECK_H up (a container's bottom). The deck is narrower than a container (it slips between a rack's beams). No class name; a Morpheas entry's source.",
+  "change": "Sizes are consts at the top; hover_loader.gd reads deck_h, deck_z, clamp_open, clamp_z and the lift range from build()."
  },
  "blocks": {
-  "const WHEEL_R": {
-   "hash": "5ce09b2392b7",
-   "role": "The loader's measurements: wheels, axles, chassis, the cab's roof, the mast's rails, the inner stage's length and travel, the forks' blades and spacing, how high the forks reach and where a crate sits on them.",
-   "change": "LIFT_MAX must stay over the tallest cargo door's sill (about 3 m in the ports); MAST_H, STAGE_H and STAGE_RISE together decide how stage_y shares the lift between the carriage and the stage."
-  },
   "func build": {
-   "hash": "7d853ee970c3",
-   "role": "The look's entry point: its three meshes and the anchors the game needs to move them.",
-   "how": "Builds the body, the inner stage and the forks, and returns them with mast_at and forks_at (where their nodes sit), the forks' length, the highest lift, a crate's place on the forks and `reach` - from the loader's origin forward to a crate's middle - and its half size.",
-   "why": "The driver works out where to stop from `reach` (the crate over the door's lip) instead of knowing the mesh; Morpheas and the game call the same function.",
-   "change": "Add a returned key for any new anchor rather than hard-coding offsets in the driver."
-  },
-  "func stage_y": {
-   "hash": "60f8ff769f03",
-   "role": "How far the inner stage has slid up for the forks at a height.",
-   "how": "The carriage rides the outer mast until its top (MAST_H less a margin), then the stage rises with it, clamped to STAGE_RISE.",
-   "why": "A real two-stage mast: low lifts keep it short, high ones show the stage extending.",
-   "change": "Change the margin or the clamp with the mast's measurements."
+   "hash": "979a30c4ae1d",
+   "role": "{body, clamp, plumes} and its numbers for the driver (deck height and middle, hover, the clamps' open offset and closed places, the lift range, its half size and length).",
+   "how": "The three meshes made, the numbers from the consts (the container's length for the clamps' places).",
+   "why": "The driver needs the numbers to place its parts and its container.",
+   "change": "A new moving part: return its mesh and numbers here."
   },
   "func _body": {
-   "hash": "f768eef51063",
-   "role": "The truck's body: chassis, counterweight, wheels, seat, steering, dash and screen, roll cage and roof, lights and beacon, the outer mast and its tilt rams.",
-   "how": "Mesher boxes and cylinders in zones; the lamps' colours set by `m.tone` (white headlights, red tail lights and beacon) and reset after.",
-   "why": "One mesh for everything that doesn't move keeps it to one draw.",
-   "change": "Keep moving pieces out of it; a new detail is another box or cylinder in a zone."
+   "hash": "ccc53e8b6bd5",
+   "role": "The hull: a chamfered loft nose to stern (narrow under the deck, wide at the cab), the deck plate with grip bars and hazard edges and the clamps' slots, the hover pads (housing, ring, lit face), the stern thrusters, a vent grille, the low cab (dark visor, a light strip, roof bar, sensor bar, flashing amber beacon, emblems), the nose's hazard band, headlights and tail lamps.",
+   "how": "EmpireKit.Mesher lofts, boxes, cylinders, discs and panels; lamps by tone (engine blue, white, red), the beacon's flash its green channel.",
+   "why": "Sci-fi and photoreal - no wheels, its lift from its pads.",
+   "change": "Its outline is the hull and cab lofts' sections; the pads are PADS."
   },
-  "func _stage": {
-   "hash": "e30e81006021",
-   "role": "The mast's inner stage: two rails, crossbars, the chain's sheave and the chains.",
-   "how": "Built with its foot at y 0 so the driver only moves it up by stage_y.",
-   "why": "A separate mesh so it slides out of the outer mast.",
-   "change": "Keep its rails inside the outer mast's (x 0.31 vs 0.42)."
+  "const HOVER": {
+   "role": "Its numbers: hover height, deck height and middle, deck width, nose, cab and stern, the cab's size, the pads' places and size, the clamps' open offset, its lift range.",
+   "change": "DECK_W must stay under the rack's beam gap (1.82 m); DECK_H is the arm's deck_h.",
+   "hash": "89e35f5b3c32"
   },
-  "func _forks": {
-   "hash": "7c3ccf1978c5",
-   "role": "The carriage and its two forks.",
-   "how": "A backrest of bars over a carriage plate with a hazard band; each fork a shank and a blade out to -z with a steel wear strip - the blades' top at y 0, the carriage's face at z 0.",
-   "why": "Its origin at the blades' top means the forks' node height is the load's height, and a crate placed at crate_at sits on them.",
-   "change": "FORK_LEN and FORK_GAP size the blades; CRATE_AT moves the load along them."
+  "var _plume_mat": {
+   "role": "The plumes' material (shared).",
+   "change": "Made once by plume_mat.",
+   "hash": "fe995103e184"
+  },
+  "func plume_mat": {
+   "role": "The plumes' material: unshaded, additive, its vertex colours the glow, no depth writes, both faces.",
+   "how": "A StandardMaterial3D, made once.",
+   "why": "Light without shadows or sorting trouble.",
+   "change": "Warmed by CosmosWarm (keep its settings in step).",
+   "hash": "00c885dd8372"
+  },
+  "func _clamp": {
+   "role": "One clamp jaw: a block with a lip over a container's end rail, steel cheeks, hazard stripes outside.",
+   "how": "EmpireKit.Mesher boxes and a hazard panel; its inner face at z 0, its height the deck's.",
+   "why": "Rises out of its slot and closes on the container.",
+   "change": "CLAMP_OPEN is its way into its slot.",
+   "hash": "21c2d4a8e641"
+  },
+  "func _plumes": {
+   "role": "The plumes: a cone of light down from each pad to the deck (and a bright core), short ones out of the thrusters - bright at their roots, nothing at their tips.",
+   "how": "SurfaceTool triangles with vertex colours.",
+   "why": "The driver pulses them by scaling.",
+   "change": "The cones' sizes and colours are here.",
+   "hash": "058dea487d64"
   }
  }
 }

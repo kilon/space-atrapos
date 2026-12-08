@@ -314,11 +314,11 @@
    "change": "Uses the `PORT_*` consts; keep them in step with CosmosHangar and HangarLook. It ends back on the platform's part."
   },
   "func _pad": {
-   "hash": "a2956fdd1ffd",
+   "hash": "38bf0114e89f",
    "role": "A landing pad: its lift deck, painted axis and chevron, rim lights, number and shaft shutters - shaped by the pads' properties.",
-   "how": "The deck is its own node (it moves); the axis, chevron and lights by the pads' properties; the deck and its markings tagged with the pad's part, each rim strip (split) a lamp of its own (`lamps#pad<id>_<k>`, kept out of the merge); slats for the shutters are only reserved here as indices for the shared MultiMesh.",
+   "how": "The deck is its own node (it moves); the axis, chevron and lights by the pads' properties; the deck and its markings tagged with the pad's part, each rim strip (split) a lamp of its own (`lamps#pad<id>_<k>`, kept out of the merge); slats for the shutters are only reserved here as indices for the shared MultiMesh. Its number lies on the deck's top (LABEL_UP over it, the pads' lift added) like the markings, not over it.",
    "why": "The chevron shows where a ship's nose goes; the number lets you find your pad.",
-   "change": "The Label3D's font size is kept at 128: bigger ones caused a 15 ms frame at the first station."
+   "change": "The Label3D's font size is kept at 128: bigger ones caused a 15 ms frame at the first station. The number's height is LABEL_UP - lower_pad keeps it there as the deck goes down."
   },
   "var _gun_meshes": {
    "hash": "2272644065c6",
@@ -359,9 +359,9 @@
    "change": "Called each frame while docking (Cosmos); timing comes from the caller's `k`."
   },
   "func lower_pad": {
-   "hash": "2232c6f7c0c4",
+   "hash": "c37bafa0ff90",
    "role": "Moves a pad's lift down.",
-   "how": "Sets the deck and its number `depth` metres down.",
+   "how": "Sets the deck `depth` metres down and its number with it - LABEL_UP over the deck's top, painted on it.",
    "why": "The ship stands on the deck and goes down with it into the port.",
    "change": "Depth runs to Cosmos.LIFT_DEPTH, which `PORT_FLOOR` assumes."
   },
@@ -645,6 +645,11 @@
    "why": "Split out of `_empire` so a subclass can build a different body on the same platforms: CosmosGasBase overrides it with a floating city deck.",
    "change": "A new empire: write its function (tagging its pieces with `_part`) and add it here. A new kind of station overrides this.",
    "hash": "03abcaaf7d0a"
+  },
+  "const LABEL_UP": {
+   "role": "How high a pad's number lies over its deck's top.",
+   "change": "Keep it a few centimetres over the markings (0.03 m): higher and the number floats over the deck; lower and it flickers into it.",
+   "hash": "4d0d0fa537eb"
   }
  }
 }

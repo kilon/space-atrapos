@@ -7,7 +7,8 @@ extends RefCounted
 ## storey over the door's: the lower one the ship's works - the boarding bay at the door
 ## (an airlock: suit lockers, a bench, its controls, hazard lines at both thresholds, a
 ## warning light, an inner door that slides open before you), the engine room (its reactor,
-## pipes, a console) and the cargo hold forward (crates along its sides); a stair up its
+## pipes, a console) and the cargo hold forward (most of it containers in their bays by the cargo hatch, the rest
+## boxes on racks by its way aft - _cargo_hold); a stair up its
 ## port side and a lift beside it to the upper deck - the crew's quarters (cabins either
 ## side of a corridor, the captain's the largest; the lounge aft of them: its windows, its
 ## bar and its tables) and the bridge at the front (consoles, the pilot's seat). One deck (a hull too low for two):
@@ -31,7 +32,7 @@ const STAIR_RUN := 4.4        # the stair's length along the ship (its foot aft,
 const STAIR_W := 1.1          # its width
 const LIFT_W := 1.4           # the lift's shaft across the ship
 const LIFT_D := 1.5           # and along it
-const PLAN := "cabins and lounge 1"   # (what its insides are made by: changed, the ships' insides made already are made again - CosmosNpcInterior)
+const PLAN := "containers and boxes 1"   # (what its insides are made by: changed, the ships' insides made already are made again - CosmosNpcInterior)
 const HALL := 0.6             # the corridor between the cabins (its half width)
 const CABIN_DOOR := 0.45      # their doorways (half width) - near their aft ends
 const CABIN_DOOR_H := 2.1
@@ -84,12 +85,14 @@ const PROPS := [
 		["lounge_length", 4.8, 3.6, 8.0, "How long the lounge aft of the cabins is at the least (m) - longer to take in the windows."],
 	]],
 	["Cargo hold", [
-		["crate_pitch", 1.5, 1.0, 3.0, "How far apart the crates along the hold's sides are (m)."],
+		["container_share", 0.62, 0.3, 0.8, "How much of the hold's length, from its fore end, is the container area by the cargo hatch (the rest, aft by its way in, the boxes')."],
+		["container_rows", 0, 0, 12, "The container bays' rows along the ship (0: as many as the area holds)."],
+		["containers_filled", 0.7, 0.0, 1.0, "How many of the bays have a container standing in them."],
+		["crate_pitch", 1.5, 1.0, 3.0, "How far apart the crates along the quarters' stores are (m)."],
 		["crate_size", 1.0, 0.5, 1.6, "The crates' size (x their own)."],
 		["crate_height", 1.0, 0.5, 2.0, "How tall the crates are (x their own)."],
 		["crate_inset", 0.65, 0.4, 1.5, "How far from the walls the crates stand (m to their middles)."],
 		["red_crates", 4, 0, 8, "Every so many crates is red (0: none)."],
-		["crate_stacks", 0, ["the design's own", "none", "every one"], "Crates stacked on the crates, where there's headroom."],
 	]],
 	["Boarding bay", [
 		["locker_pitch", 0.62, 0.45, 1.0, "How wide each suit locker is (m)."],
@@ -678,30 +681,118 @@ static func _furnish(m: EmpireKit.Mesher, lay: Dictionary, rooms: Array, hws: Ar
 				_quarters(m, lay, ra, _quarters_end(lay, rooms, rb), hws, ceils, z0, sill, blocks, v)
 			"Workshop":
 				_workshop(m, lay, ra, rb, hws, z0, sill, blocks)
-			_:   # (the hold - a cabin too: crates along its sides)
-				var cs := float(v["crate_size"])
-				var stack := int(v["crate_stacks"])
-				var z := rb - 1.0
-				var k := 0
-				while z > ra + 0.9:
-					var w: float = float(hws[clampi(int((z - z0) / SLICE), 0, n - 1)])
-					if w >= 2.0:
-						for sx in [-1.0, 1.0]:
-							var hc: Array = lay.get("hatch", [])
-							if sx > 0.0 and not hc.is_empty() and z > float(hc[0]) - 1.2 and z < float(hc[1]) + 1.2 and rooms == lay["rooms"]:
-								continue   # (the way in from the cargo hatch kept clear)
-							var x: float = sx * (w - float(v["crate_inset"]))
-							var h := (1.0 + 0.15 * float((k + int(sx)) % 3)) * float(v["crate_height"])
-							EmpireKit.crate(m, Vector3(x, sill, z), Vector3(1.1 * cs, h, 1.2 * cs), int(v["red_crates"]) > 0 and (k + int(sx)) % int(v["red_crates"]) == 0)
-							if float(ceils[clampi(int((z - z0) / SLICE), 0, n - 1)]) - sill > 2.8 and (k % 2 == 0 if stack == 0 else stack == 2):
-								EmpireKit.crate(m, Vector3(x, sill + h, z), Vector3(1.0 * cs, 0.9, 1.1 * cs), false, 0.15)
-							blocks.append([x - 0.6 * cs, z - 0.65 * cs, x + 0.6 * cs, z + 0.65 * cs])
-					z -= float(v["crate_pitch"])
-					k += 1
-				var zh := (ra + rb) * 0.5
-				var wh: float = float(hws[clampi(int((zh - z0) / SLICE), 0, n - 1)])
-				if str(r[0]) == "Cargo hold" and wh >= 2.0:   # (a hand checking the stores: before the crates to port)
-					_post(lay, "hold", Vector3(-(wh - float(v["crate_inset"]) - 0.6 * cs - 0.45), sill, zh), Vector3(-1, 0, 0), "console")
+			_:   # (the hold - a cabin too: containers by the cargo hatch, boxes on racks by its way aft)
+				_cargo_hold(m, lay, str(r[0]), ra, rb, hws, ceils, z0, sill, blocks, v, rooms == lay["rooms"])
+
+
+## (A mesh) A hold (`name`: "Cargo hold", or a small ship's "Cabin") from `ra` to `rb` on the deck at `sill` (its
+## slices' widths `hws`, ceilings `ceils` from `z0`; `lower` - the lower deck's, where the cargo hatch is): its container
+## area forward (where the hatch opens into it and there's the width and the headroom: a container's bay painted out
+## for each - rails, twist-locks - containers standing in most of them; the way in from the hatch kept clear, a container
+## wide, its length deep, nothing over it - the ship's arm sets them down just in from the hatch) and the boxes' racks
+## aft, by its way in from the rest of the ship (the boxes carried by hand). Too small for containers (or no hatch into
+## it): boxes only. Its plan noted in lay["holds"] ({room, bays, filled, lane, drop, racks} each).
+static func _cargo_hold(m: EmpireKit.Mesher, lay: Dictionary, name: String, ra: float, rb: float, hws: Array, ceils: Array, z0: float, sill: float, blocks: Array, v: Dictionary, lower: bool) -> void:
+	var C := ShipInteriorLook.CONTAINER
+	var wt := ShipInteriorLook.BAY_WALL
+	var hc: Array = lay.get("hatch", []) if lower else []
+	if not hc.is_empty() and (float(hc[1]) < ra or float(hc[0]) > rb):
+		hc = []
+	var plan := {"room": name, "bays": [], "filled": [], "lane": [], "drop": null, "racks": []}
+	# The boxes' area aft (by the way in), the containers' forward of it.
+	var box_len := clampf((rb - ra) * (1.0 - float(v["container_share"])), 1.6, 4.2)
+	if hc.is_empty() or rb - ra < C.x + box_len + 1.0:
+		box_len = rb - ra - 0.6   # (no containers: the room's all boxes)
+	var zc_end := rb - box_len
+	var lane: Array = []
+	if not hc.is_empty():
+		var hzm := (float(hc[0]) + float(hc[1])) * 0.5
+		var hwm := _w_min(hws, z0, float(hc[0]), float(hc[1]))
+		var cm := _c_min(ceils, z0, float(hc[0]) - 0.3, float(hc[1]) + 0.3)
+		if hwm - wt - C.z >= -hwm + 0.4 and cm - sill >= C.y + 0.35 and hzm + C.x * 0.5 < zc_end:
+			lane = [hwm - wt - C.z - 0.4, float(hc[0]), hwm, float(hc[1])]
+			plan["lane"] = lane
+			plan["drop"] = Vector3(hwm - wt - C.z * 0.5, sill, hzm)
+	if not lane.is_empty():
+		var pitch := C.x + ShipInteriorLook.BAY_GAP
+		var fit := int((zc_end - ra - wt + ShipInteriorLook.BAY_GAP) / pitch)
+		var rows := fit if int(v["container_rows"]) <= 0 else mini(int(v["container_rows"]), fit)
+		for i in rows:
+			var zc := ra + wt + C.x * 0.5 + i * pitch
+			var w := _w_min(hws, z0, zc - C.x * 0.5, zc + C.x * 0.5)
+			if _c_min(ceils, z0, zc - C.x * 0.5, zc + C.x * 0.5) - sill < C.y + 0.35:
+				continue
+			var xs: Array = []
+			if w - wt - C.z - 0.6 >= 0.0 and 2.0 * (w - wt - C.z) >= 1.0:
+				xs = [w - wt - C.z * 0.5, -(w - wt - C.z * 0.5)]   # (two columns, a way between)
+			elif 2.0 * w - wt - C.z >= 0.9:
+				xs = [w - wt - C.z * 0.5]   # (one, to starboard: a way past it to port)
+			for x: float in xs:
+				var r := [x - C.z * 0.5, zc - C.x * 0.5, x + C.z * 0.5, zc + C.x * 0.5]
+				if r[1] < float(lane[3]) + 0.3 and r[3] > float(lane[1]) - 0.3 and r[2] > float(lane[0]):
+					continue   # (the way in from the hatch: kept clear)
+				if not _clear_of(lay, sill, r[0], r[1], r[2], r[3]):
+					continue
+				(plan["bays"] as Array).append(Vector3(x, sill, zc))
+	# The bays: painted out; containers standing in most of them (their colours by turns); the drop spot's chevrons.
+	var k := 0
+	for bp: Vector3 in plan["bays"]:
+		ShipInteriorLook._bay(m, bp)
+		if float((k * 7 + 3) % 10) / 10.0 < float(v["containers_filled"]):
+			ShipInteriorLook.container(m, bp, PI * 0.5, (k * 3) % 4 == 1)
+			(plan["filled"] as Array).append(bp)
+			blocks.append([bp.x - C.z * 0.5 - 0.05, bp.z - C.x * 0.5 - 0.05, bp.x + C.z * 0.5 + 0.05, bp.z + C.x * 0.5 + 0.05])
+		k += 1
+	if plan["drop"] != null:
+		var dp: Vector3 = plan["drop"]
+		ShipInteriorLook._bay(m, dp)
+		for j in 3:
+			var x := lerpf(float(lane[2]) - 0.5, float(lane[0]) + 0.5, (j + 0.5) / 3.0)
+			for sz: float in [-1.0, 1.0]:
+				m.boxat(Vector3(0.7, 0.014, 0.16), Vector3(x + 0.12, sill + 0.007, dp.z + sz * 0.3), EmpireKit.HAZARD, sz * 0.55)
+		var ww := _w_min(hws, z0, zc_end, zc_end + 0.4)
+		m.boxat(Vector3(ww * 2.0 - 0.4, 0.02, 0.12), Vector3(0, sill + 0.01, zc_end + 0.15), EmpireKit.HAZARD)   # (the line between the two areas)
+	# The boxes' racks: along both walls of its aft end (clear of the hatch's way, the stairs, the lift), boxes on them.
+	var cs := float(v["crate_size"])
+	var red := int(v["red_crates"])
+	var za := maxf(zc_end + 0.4, ra + 0.3)
+	var zb := rb - 0.4
+	var post_z := INF
+	var post_w := 0.0
+	for sx: float in [-1.0, 1.0]:
+		var w := _w_min(hws, z0, za, zb)
+		if w < 1.0 or zb - za < ShipInteriorLook.SHELF_PITCH * 2.0:
+			continue
+		var x := sx * (w - 0.02 - ShipInteriorLook.RACK_D * 0.5)
+		var r0 := za
+		var r1 := zb
+		if sx > 0.0 and not hc.is_empty() and r0 < float(hc[1]) + 1.0 and r1 > float(hc[0]) - 1.0:
+			r0 = maxf(r0, float(hc[1]) + 1.0)   # (none before the cargo hatch)
+		while r1 - r0 >= ShipInteriorLook.SHELF_PITCH * 2.0 and not _clear_of(lay, sill, x - 0.4, r0, x + 0.4, r1):
+			r1 -= 0.5
+		if r1 - r0 < ShipInteriorLook.SHELF_PITCH * 2.0:
+			continue
+		var rk := [x - ShipInteriorLook.RACK_D * 0.5, r0, x + ShipInteriorLook.RACK_D * 0.5, r1, sx]
+		ShipInteriorLook._box_rack(m, rk, sill)
+		(plan["racks"] as Array).append(rk)
+		blocks.append([rk[0], r0, rk[2], r1])
+		var n := int((r1 - r0 - 0.1) / ShipInteriorLook.SHELF_PITCH)
+		var shelves := 3 if _c_min(ceils, z0, r0, r1) - sill > 2.4 else 2
+		for s in shelves:
+			for j in n:
+				if (j * 5 + s * 3 + int(sx)) % 7 >= 5:
+					continue   # (a gap here and there)
+				var bz := r0 + 0.05 + (j + 0.5) * (r1 - r0 - 0.1) / n
+				var bs := ShipInteriorLook.BOX_SCALE * Vector3(cs, float(v["crate_height"]), cs)
+				EmpireKit.crate(m, Vector3(x, sill + float(ShipInteriorLook.SHELF_Y[s]), bz), Vector3(1.2, 0.88, 1.3) * bs, red > 0 and (j + s) % red == 0, sin(j * 1.7) * 0.06)
+		if sx < 0.0:
+			post_z = (r0 + r1) * 0.5
+			post_w = w
+	if name == "Cargo hold" and post_z < INF and post_w >= 2.0:   # (a hand checking the stores: before the boxes' rack to port)
+		_post(lay, "hold", Vector3(-(post_w - ShipInteriorLook.RACK_D - 0.5), sill, post_z), Vector3(-1, 0, 0), "console")
+	if not lay.has("holds"):
+		lay["holds"] = []
+	(lay["holds"] as Array).append(plan)
 
 
 ## A crew's station (where one of them works, rests or sleeps - ShipCrew): `kind` (helm, sensors, comms, engine, repair,

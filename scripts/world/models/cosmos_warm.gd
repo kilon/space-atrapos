@@ -805,9 +805,13 @@ func _hulls() -> void:
 	glow.set_instance_shader_parameter("flash", 1.0)
 	var acid := _put(QuadMesh.new(), ArachneLook.acid_material(null), Vector3(0.6, -0.5, -0.1))
 	acid.set_instance_shader_parameter("amount", 1.0)
-	# A station port's cargo loader (its meshes made now - shared - in the hulls' material) and the crates it carries.
+	# A station port's hover loader (its meshes made now - shared - in the hulls' material; its plumes' additive light),
+	# the containers it carries and the port's warehouse (their meshes made now too), the crates carried by hand.
 	var ld: Dictionary = (load("res://scripts/world/station/hangar_loader.gd") as GDScript).call("look_of", "")
 	_put(ld["body"], EmpireKit.mat("hull", "minoa"), Vector3(0.0, 0.0, -1.5))
+	_put(ld["plumes"], (load("res://scripts/world/looks/loader_look.gd") as GDScript).call("plume_mat"), Vector3(0.3, 0.0, -1.5))
+	_put((load("res://scripts/world/looks/container_look.gd") as GDScript).call("mesh_of", 0), EmpireKit.mat("hull", "minoa"), Vector3(-0.6, 0.0, -1.5))
+	(load("res://scripts/world/looks/warehouse_look.gd") as GDScript).call("build", 0, {})
 	_put(EmpireKit.crate_mesh(false), EmpireKit.mat("hull", "minoa"), Vector3(0.6, 0.0, -1.5))
 
 

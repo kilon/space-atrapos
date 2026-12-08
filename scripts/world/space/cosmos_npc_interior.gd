@@ -173,6 +173,9 @@ func _finish() -> void:
 	set_meta("up", _out.get("up", {}))
 	set_meta("decks", _out.get("decks", []))
 	set_meta("posts", _out.get("posts", []))   # (its crew's stations: TraderInteriorLook._post - ShipCrew)
+	for hd: Dictionary in _out.get("holds", []):   # (where its cargo arm sets a container down: its hold's plan - cargo_arm.gd)
+		if hd.get("drop") != null and ship:
+			ship.set_meta("container_drop", hd["drop"])
 	for k in ["z_fore", "z0", "hws", "ceils", "walls", "rooms", "blocks"]:
 		set(k, _out[k])
 	SolidsEdit.installed(self)   # (its furniture as edited in the Live Editor, if it was)

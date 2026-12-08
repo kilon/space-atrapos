@@ -1,0 +1,54 @@
+{
+ "file": {
+  "role": "A cargo container's look - the boxes the hover loaders carry, the ships' arms lift and the warehouses stack: corrugated sci-fi steel, a dozen crates' worth.",
+  "principles": "One mesh in the empire's hull paint (EmpireKit zones), its origin the bottom centre, its length along z (doors at +z). SIZE fits end-on through every ship's cargo hatch (ShipKit.HATCH_W x HATCH_H). UNITS and BOX_UNITS are the cargo rule the loaders and the boxes share. No class name; a Morpheas entry's source.",
+  "change": "SIZE must stay under the hatch (2.6 x 2.2) - test_loader checks; the ribs, castings and markings are in _make."
+ },
+ "blocks": {
+  "const SIZE": {
+   "hash": "61df4113f36a",
+   "role": "Its size, the units it and a hand box hold, its parts' sizes (posts, castings, ribs), its paint styles.",
+   "change": "UNITS changes how many containers a load is (hover_loader.split); SIZE is read by the arm and the loaders."
+  },
+  "var _meshes": {
+   "hash": "d5d013a5794e",
+   "role": "Its meshes, one per paint style (shared).",
+   "change": "Keyed by style."
+  },
+  "func build": {
+   "hash": "d798c2a24708",
+   "role": "{mesh, size} for a seed (its paint style).",
+   "how": "mesh_of.",
+   "why": "The Morpheas entry and the game share it.",
+   "change": "params unused: the paint is the material's."
+  },
+  "func mesh_of": {
+   "hash": "e7bf0685160c",
+   "role": "Its mesh for a seed - made once a style.",
+   "how": "posmod of the seed by STYLES, cached.",
+   "why": "Hundreds of containers share three meshes.",
+   "change": "STYLES sets how many paints."
+  },
+  "func _make": {
+   "hash": "cc7df9d3086f",
+   "role": "Its ArrayMesh for a style.",
+   "how": "_mesher(style).commit().",
+   "why": "mesh_of's maker; the arrays come from the same Mesher.",
+   "change": "Change the shape in _mesher."
+  },
+  "func arrays_of": {
+   "role": "The container's surface arrays for a seed (its paint style), shared.",
+   "how": "_mesher(style).arrays() (SurfaceTool.commit_to_arrays), cached in _meshes under \"arrays<style>\".",
+   "why": "Worker-safe: ships' holds built on workers copy containers in from these, never reading a Mesh back (that waits on the main thread).",
+   "change": "Same geometry as mesh_of: change _mesher.",
+   "hash": "4765488cc1f4"
+  },
+  "func _mesher": {
+   "role": "Builds a container's faces for a paint style into an EmpireKit.Mesher: shell, ribs, rails, posts and castings, doors, markings, skids.",
+   "how": "Boxes, panels and discs in EmpireKit zones (the paint MAIN / ACCENT / ACCENT2 by style), sized from SIZE and the consts.",
+   "why": "One source for both the mesh (mesh_of) and the raw arrays (arrays_of).",
+   "change": "Sizes from the consts at the top; keep it unindexed with zones in vertex colours (the holds copy it).",
+   "hash": "b12ef92ecc5a"
+  }
+ }
+}

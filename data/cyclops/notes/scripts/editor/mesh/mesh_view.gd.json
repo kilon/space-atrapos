@@ -353,9 +353,9 @@
    "change": "Must match deform_tools' four-point order (end, handle, handle, end)."
   },
   "func _draw": {
-   "hash": "87e0fbcb1b1d",
+   "hash": "2c22bfd5eccc",
    "role": "Draws everything 2D over the 3D view: stats, axis line, curve, pre-pick, gizmo, knife, box select, falloff circle, hint, flying speed and the corner axes.",
-   "how": "Calls each drawer in order, then draws the simple ones inline.",
+   "how": "Calls each drawer in order, then draws the simple ones inline. The flying speed's badge sits top middle - under Morpheas's Inside / Outside button when that's shown (found among its children by name), so the two never overlap.",
    "why": "The order is the stacking: later draws sit on top.",
    "change": "Add new 2D marks here. Fonts stay at or above `Settings.MIN_FONT`."
   }

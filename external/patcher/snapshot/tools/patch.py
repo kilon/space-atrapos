@@ -30,6 +30,21 @@ external/patcher/pending.md is the plain-language log of what changed and why.
       summary; see assign_to_version); then the project as it is now becomes
       the new baseline; pending.md is archived as history/<id>.md and emptied.
 
+  python3 tools/patch.py draft <id> <name> "<title>"
+      A patch entry drafted from pending.md (data/patches/<id>_<name>.json):
+      a step per logged change (its heading, its first paragraph, a diagram of
+      what it touched), a summary from the headings - polish what reads badly.
+  python3 tools/patch.py review --auto [<notes.json>] data/patches/<file>.json
+      As review, but notes may be missing or empty: a file's explanation then
+      comes from the pending.md sections that name it, a hunk's title from the
+      function it's in. With no notes file, the entry's own review's notes are
+      kept for every hunk that hasn't changed since.
+  python3 tools/patch.py publish data/patches/<file>.json
+      "publish change" in one go (fast - no tests): checks the entry (3+ steps,
+      a one-paragraph summary of 100+ characters, diagrams on the canvas), the
+      review brought up to date (--auto: written notes kept), baseline, git add -A, commit (its
+      title and summary), git push.
+
 Run from the project folder.
 """
 import datetime, difflib, hashlib, json, os, re, shutil, sys
@@ -161,8 +176,22 @@ def cmd_notes_template(out):
     print("wrote", out, "-", sum(len(v["hunks"]) for k, v in notes.items() if not k.startswith("_")), "hunks to describe")
 
 
-def cmd_review(notes_path, patch_path):
-    notes = json.load(open(notes_path))
+def cmd_review(notes_path, patch_path, auto=False):
+    notes = json.load(open(notes_path)) if notes_path else {}
+    if auto:   # (the entry's own review kept where its hunks are unchanged: written notes survive later edits)
+        prev = json.load(open(patch_path)).get("review") or {}
+        if prev and not notes_path:
+            notes["_intro"] = prev.get("intro", "")
+            for f in prev.get("files", []):
+                by = {h["diff"]: h for h in f.get("hunks", [])}
+                cur = file_hunks(f["path"], f.get("kind", "modified")) if os.path.exists(f["path"]) or f.get("kind") == "deleted" else []
+                hs = []
+                for h in cur:
+                    o = by.get(h["diff"])
+                    hs.append([o["title"], o["note"]] + ([[[x["at"], x["text"]] for x in o["bubbles"]]] if o.get("bubbles") else [])
+                              if o else ["", ""])
+                notes[f["path"]] = {"explanation": f.get("explanation", ""), "hunks": hs}
+        notes = auto_notes(notes)
     files = []
     for p, kind in changes():
         hs = file_hunks(p, kind)
@@ -190,6 +219,170 @@ def cmd_review(notes_path, patch_path):
 
 
 PATCHES = os.path.join("data", "patches")
+
+
+def pending_sections():
+    """pending.md's logged changes: [(heading, body text)]."""
+    out = []
+    if not os.path.exists(PENDING):
+        return out
+    cur = None
+    for l in lines(PENDING):
+        if l.startswith("## "):
+            cur = [re.sub(r"^\d{4}-\d\d-\d\d\s*[-:]\s*", "", l[3:]).strip(), []]
+            out.append(cur)
+        elif cur is not None:
+            cur[1].append(l)
+    return [(h, "\n".join(b).strip()) for h, b in out]
+
+
+def _clip(t, n):
+    t = " ".join(t.split())
+    return t if len(t) <= n else t[:n - 3].rstrip(" ,;:-") + "..."
+
+
+def _first_para(body, n=420):
+    paras = [x for x in re.split(r"\n\s*\n", body) if x.strip() and not x.lstrip().startswith(("Files", "**Files", "```", "|"))]
+    t = re.sub(r"[*`]", "", paras[0]) if paras else ""
+    m = re.search(r"\bDone(?: \([^)]*\))?:\s*", t)
+    if t.lstrip().startswith("Asked") and m:   # (what was done, not the request quoted)
+        t = t[m.end():]
+        t = t[:1].upper() + t[1:]
+    if len(" ".join(t.split())) > n:   # (whole sentences, up to n)
+        out = ""
+        for sen in re.split(r"(?<=[.!?])\s+", " ".join(t.split())):
+            if len(out) + len(sen) + 1 > n:
+                break
+            out += (" " if out else "") + sen
+        t = out or _clip(t, n)
+    return " ".join(re.sub(r"^\s*[-*]\s+", "", t).split())
+
+
+def _paths_in(body):
+    found = []
+    for m in re.finditer(r"[\w.-]+(?:/[\w.-]+)*\.(?:gd|gdshader|tscn|json|py|md|tres|png|wav|ogg)\b", body):
+        f = m.group(0)
+        if f not in found:
+            found.append(f)
+    return found
+
+
+STROKES = ["cyan", "green", "purple", "gold", "blue", "red"]
+
+
+def _diagram(head, items):
+    """A title over up to 6 labelled boxes, two columns (the Patcher's lint: labels inside, 18 px)."""
+    d = [{"t": "text", "at": [500, 40], "text": _clip(head.upper(), 52), "size": 22, "color": "gold", "align": "center", "delay": 0.0}]
+    for i, it in enumerate(items[:6]):
+        x = 40 if i % 2 == 0 else 520
+        y = 110 + (i // 2) * 140
+        d.append({"t": "box", "rect": [x, y, 440, 90], "stroke": STROKES[i % len(STROKES)], "label": _clip(it, 34), "size": 18,
+                  "delay": round(0.1 + i * 0.2, 2)})
+    return d
+
+
+def cmd_draft(pid, name, title):
+    secs = pending_sections()
+    steps = []
+    for h, body in secs:
+        files = list(dict.fromkeys(os.path.basename(f) for f in _paths_in(body)))
+        nums = re.findall(r"\b\d+(?:\.\d+)?\s?(?:m/s|ms|m|s|fps|FPS|units|tests?|%)(?=[\s,.;)])", body)
+        items = files[:4] + [n for n in nums if n not in files][:6 - min(len(files), 4)]
+        if not items:
+            items = [_clip(x, 34) for x in re.split(r"[.;:]\s+", _first_para(body, 200)) if x.strip()][:4] or [h]
+        steps.append({"title": _clip(h, 70), "text": _first_para(body) or h, "diagram": _diagram(h, items)})
+    if len(steps) > 12:   # (many small entries: the first ones whole, the rest as one page)
+        rest = steps[11:]
+        steps = steps[:11] + [{"title": "And more", "text": _clip("; ".join(s["title"] for s in rest) + ".", 420),
+                               "diagram": _diagram("And more", [s["title"] for s in rest])}]
+    while len(steps) < 3:   # (test_patcher: 3 steps or more)
+        ch = changes()
+        if len(steps) == len(secs):
+            steps.append({"title": "The files", "text": "%d files changed: %s." % (len(ch), _clip(", ".join(os.path.basename(c[0]) for c in ch), 380)),
+                          "diagram": _diagram("The files", [os.path.basename(c[0]) for c in ch])})
+        else:
+            steps.append({"title": "By the numbers", "text": "%d files changed, %d logged changes." % (len(ch), len(secs)),
+                          "diagram": _diagram("By the numbers", ["%d files" % len(ch), "%d changes" % len(secs)])})
+    heads = [h for h, _ in secs] or [title]
+    summary = _clip(title + ": " + "; ".join(h[0].lower() + h[1:] if h else h for h in heads) + ".", 900)
+    if len(summary) <= 100:
+        summary += " " + _first_para(secs[0][1] if secs else "", 300)
+    entry = {"id": pid, "title": title, "date": datetime.date.today().isoformat(), "summary": summary, "steps": steps}
+    path = os.path.join(PATCHES, "%s_%s.json" % (pid, name))
+    if os.path.exists(path):
+        sys.exit("%s exists - not overwritten" % path)
+    json.dump(entry, open(path, "w"), indent=1, ensure_ascii=False)
+    print("drafted", path, ":", len(steps), "steps from", len(secs), "logged changes - polish the summary")
+
+
+def auto_notes(notes=None):
+    """Notes for every changed file and hunk - the written ones kept, the rest filled in (review --auto)."""
+    notes = dict(notes or {})
+    secs = pending_sections()
+    for p, kind in changes():
+        meta = notes.get(p) or {}
+        hs = file_hunks(p, kind)
+        if not meta.get("explanation") and p.startswith("data/cyclops/notes/"):
+            meta["explanation"] = "Cyclops's notes for %s, rewritten for its changed code." % p[len("data/cyclops/notes/"):-len(".json")]
+        if not meta.get("explanation"):
+            base = os.path.basename(p)
+            why = [h for h, body in secs if p in body or base in body]
+            meta["explanation"] = ("%s: %s." % ("New" if kind == "new" else "Deleted" if kind == "deleted" else "Changed",
+                                                 "; ".join(why))) if why else \
+                {"new": "A new file.", "deleted": "Removed."}.get(kind, "Changed with this patch.")
+        given = meta.get("hunks") or []
+        out = []
+        for i, h in enumerate(hs):
+            n = list(given[i]) if i < len(given) and isinstance(given[i], list) else []
+            head = h["diff"].split("\n")[0]
+            ctx = head.split("@@")[-1].strip()
+            if len(n) < 1 or not n[0] or n[0].startswith("@@"):
+                n = [ctx or "Lines %s" % head.split("+")[1].split(" ")[0]] + n[1:]
+            if len(n) < 2 or not n[1]:
+                n = n[:1] + ["+%d -%d lines." % (h["added"], h["removed"])] + n[2:]
+            out.append(n)
+        meta["hunks"] = out
+        meta["kind"] = kind
+        notes[p] = meta
+    return notes
+
+
+def check_entry(path):
+    e = json.load(open(path))
+    probs = []
+    if len(e.get("steps", [])) < 3:
+        probs.append("fewer than 3 steps")
+    sm = str(e.get("summary", ""))
+    if len(sm) <= 100 or "\n" in sm:
+        probs.append("the summary: one paragraph over 100 characters")
+    for i, st in enumerate(e.get("steps", [])):
+        if not st.get("title") or not st.get("text") or not st.get("diagram"):
+            probs.append("step %d: a title, text and diagram" % (i + 1))
+        for el in st.get("diagram", []):
+            pts = [el.get("at")] if el.get("at") else []
+            if el.get("rect"):
+                r = el["rect"]
+                pts += [[r[0], r[1]], [r[0] + r[2], r[1] + r[3]]]
+            if any(not (0 <= q[0] <= 1000 and 0 <= q[1] <= 560) for q in pts if q):
+                probs.append("step %d: an element off the 1000 x 560 canvas" % (i + 1))
+            if int(el.get("size", 18)) < 16:
+                probs.append("step %d: text under 16" % (i + 1))
+    return e, probs
+
+
+def cmd_publish(path):
+    import subprocess
+    e, probs = check_entry(path)
+    if probs:
+        sys.exit("not published - %s: %s" % (path, "; ".join(sorted(set(probs)))))
+    cmd_review(None, path, auto=True)   # (always up to date: its written notes kept for unchanged hunks)
+    cmd_baseline(str(e["id"]))
+    subprocess.run(["git", "add", "-A"], check=True)
+    msg = "Patch %s - %s\n\n%s\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n" % (e["id"], e["title"], e["summary"])
+    subprocess.run(["git", "commit", "-q", "-F", "-"], input=msg, text=True, check=True)
+    subprocess.run(["git", "push", "-q"], check=True)
+    print("published patch %s: committed and pushed (%s)" % (e["id"],
+          subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()))
 
 
 def open_version():
@@ -292,8 +485,13 @@ def cmd_baseline(patch_id):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    if not a or a[0] not in ("status", "notes-template", "review", "baseline"):
+    if not a or a[0] not in ("status", "notes-template", "review", "baseline", "draft", "publish"):
         print(__doc__)
         sys.exit(1)
-    {"status": lambda: cmd_status(), "notes-template": lambda: cmd_notes_template(a[1]),
-     "review": lambda: cmd_review(a[1], a[2]), "baseline": lambda: cmd_baseline(a[1])}[a[0]]()
+    if a[0] == "review" and "--auto" in a:
+        r = [x for x in a[1:] if x != "--auto"]
+        cmd_review(r[0] if len(r) > 1 else None, r[-1], auto=True)
+    else:
+        {"status": lambda: cmd_status(), "notes-template": lambda: cmd_notes_template(a[1]),
+         "review": lambda: cmd_review(a[1], a[2]), "baseline": lambda: cmd_baseline(a[1]),
+         "draft": lambda: cmd_draft(a[1], a[2], a[3]), "publish": lambda: cmd_publish(a[1])}[a[0]]()

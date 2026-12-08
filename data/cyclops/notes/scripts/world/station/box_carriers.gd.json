@@ -1,0 +1,145 @@
+{
+ "file": {
+  "role": "The port's boxes carried by hand: the cargo too little for a container goes in boxes, and the port's dock hands (its \"carrier\" people) carry them one a trip between the warehouse and a ship's stern ramp - for your ship while docked (each change of the hold's count, its remainder past the containers) and for each trader down its lift (its visit's manifest from Galaxy.plan_load, a few each way).",
+  "principles": "A box is always somewhere: in the warehouse, in a hand's arms, or in a ship past its door - never on the open deck, never popped in or out in view: a hand only vanishes inside (past the warehouse's doors, past a ship's door). A trader waits while a hand is on its ramp or aboard. Live code: no class name, a child node of the port found by name, all of a hand's trip in its person's Dictionary.",
+  "change": "The trip's phases are in `_hand`; where the hands go in `_store` (the warehouse - else the stores room), `_idle_at` and `ramp_of`. The counts (boxes a trader, boxes queued for you) and the times out of sight are the constants at the top."
+ },
+ "blocks": {
+  "const SELF": {
+   "hash": "1169f1fd1e3b",
+   "role": "Its own path (loaded by path: no class name), the warehouse's script and look, and the knobs: how often it looks at the holds, how many boxes a trader / your ship at the most, the seconds a hand spends inside the warehouse or a ship, how far out from a ramp's foot it lines up, how deep past a door it goes out of sight, and its lane through the warehouse's doorway.",
+   "change": "SIDE is in the warehouse's lane units (warehouse.gd LANE): keep the hands by the doorway's jamb, out of the loaders' lanes. DEEP must take a hand past the door, out of sight from the deck."
+  },
+  "var _jobs": {
+   "hash": "1e247ce2dd65",
+   "role": "Its state: the boxes waiting to be carried ({ship, dir}), your hold's last count, the traders whose visit's boxes were given out, the poll timer.",
+   "change": "This is a new node's script - its members are safe to change; the hands' own state lives in their people's Dictionaries (\"bh\")."
+  },
+  "func of": {
+   "hash": "abf8dbf08b71",
+   "role": "The port's box hands' node - made if missing (a child \"BoxCarriers\").",
+   "how": "Finds the child by name; else instances this script and adds it.",
+   "why": "Live code: a node found by name, no member on the port.",
+   "change": "CosmosHangar._boxes_by_hand calls it once the port's built."
+  },
+  "func _process": {
+   "hash": "cd8b5393fd39",
+   "role": "Each frame: every half second the holds and the ships down looked at, then each dock hand's trip stepped.",
+   "how": "Waits for the port's build; polls `_watch_yours` and `_watch_traders` on a timer; then `_hand` for every \"carrier\" person in turn.",
+   "why": "Its parent's _process runs first and walks the people along their paths; this sets the paths, heights and clips after.",
+   "change": "The poll is by time (POLL), not frames."
+  },
+  "func pending": {
+   "hash": "ddb0485eb53b",
+   "role": "How many boxes wait to be carried (tests).",
+   "how": "The jobs' count.",
+   "why": "A read-only window for the tests.",
+   "change": "-"
+  },
+  "func carry": {
+   "hash": "d0a74629153c",
+   "role": "Queues `n` boxes for a ship, aboard or ashore.",
+   "how": "Appends a job per box.",
+   "why": "The hook for the hold's watch, the manifests and tests.",
+   "change": "Directions: \"in\" (up into the ship), \"out\" (down to the warehouse)."
+  },
+  "func _watch_yours": {
+   "hash": "b9589c0fbcbb",
+   "role": "Your ship, docked at this port: each change of the hold's count gives its remainder past the containers in boxes.",
+   "how": "Reads Cosmos._cargo_units (the meta \"cosmos\" for tests, else the current scene); the first look only notes it; a difference split by ShipInteriorLook.split, its boxes queued (at most YOURS_MAX waiting).",
+   "why": "The market's instant; the hands are the show, as the loaders are for the containers - they share the split, so each box goes once.",
+   "change": "Undocked or another port: the count is forgotten, so docking again starts fresh."
+  },
+  "func _watch_traders": {
+   "hash": "23545c5eacaa",
+   "role": "Each trader down this port's lifts: its visit's manifest's boxes - those of what it unloads carried ashore first, then those of what it loads carried aboard.",
+   "how": "Scans the station's pads on this platform for a CosmosNpcShip down its lift with its ramp; once a visit (by instance id) Galaxy.plan_load's unload and load, each good split, the boxes summed and capped at NPC_MAX each way. Ships gone up are forgotten.",
+   "why": "The cargo moved follows the economy's manifest; a few boxes keep a trader's stay short.",
+   "change": "Not while it's about to leave (leaving_soon)."
+  },
+  "func _store": {
+   "hash": "8535a8b383ef",
+   "role": "Where a hand goes in and out of the warehouse: a point on its apron and one inside past its doors - and the warehouse node (to open its doors).",
+   "how": "The port's \"Warehouse\" (made by warehouse.gd's `of` if missing): its door_out / door_in in the hands' lane. Without one: the stores room past the concourse, nearest the middle.",
+   "why": "Boxes only go out of sight indoors.",
+   "change": "Its lane is SIDE: change it with the loaders' lanes in mind."
+  },
+  "func _idle_at": {
+   "hash": "3f31009c6202",
+   "role": "Where a hand waits for its next box: beside the warehouse's doorway, off its apron.",
+   "how": "In the warehouse's frame: past the doorway's side, a little out from its front wall, a step along for each hand; else by the stores' door.",
+   "why": "Out of the loaders' way.",
+   "change": "-"
+  },
+  "func ramp_of": {
+   "hash": "e02cfb450779",
+   "role": "A ship's stern ramp while it's down, in the port's frame: where to line up before its foot, its foot, its top at the door's sill, and a point past the door out of sight.",
+   "how": "A trader: ramp_info (its foot and sill), its ramp fully down; yours: the interior's ramp (RAMP, foot_z, ramp_end_y) down and out. Each point turned into the port's space through the ship's transform.",
+   "why": "Both kinds of ship in one shape for the hands' trips.",
+   "change": "Returns {} when the ramp's up - a trip waits or gives up."
+  },
+  "func ramp_y": {
+   "hash": "e6fbadbbaa97",
+   "role": "The floor's height under a point on the way up a ramp: the deck off it, the slope on it, the door's sill past it.",
+   "how": "Projects onto the ramp's line from foot to top (in plan): before the foot, eases from the foot's height to the deck's; along it, interpolates; past the top, the sill.",
+   "why": "The port's walk is flat; only the ramp needs heights.",
+   "change": "-"
+  },
+  "func _hand": {
+   "hash": "a72f3e48c22c",
+   "role": "One dock hand's trip each frame: idle by the warehouse; to it, in (out of sight), out with a box; to the ship's ramp, up it and in past the door (out of sight), down again; back to the warehouse with what it took off.",
+   "how": "Phases in the person's \"bh\": idle, to_store, enter, in_store, leave (the warehouse - its doors called open); to_foot, up, in_ship, down (the ship - its height from ramp_y; a trader held with its \"loading\" meta while a hand is on its ramp or aboard). The box shown only while held (`_laden`), the hand hidden only inside (`_show`). A ship gone: its box taken back into the warehouse; its ramp up with a hand aboard: the hand comes back out of sight in the warehouse. Sent home: its trip given back if it hadn't a box yet.",
+   "why": "CosmosHangar._step walks the path; this decides it, so the port's walk and its talk stay one system.",
+   "change": "Phases must keep the box's rule: shown only in arms, hidden only indoors."
+  },
+  "func _next_job": {
+   "hash": "fc3745d32d06",
+   "role": "The next box whose ship is ready for it.",
+   "how": "Walks the queue: drops jobs of ships gone, skips those whose ramp is up or that are about to leave, takes the first left.",
+   "why": "Boxes wait for their ship rather than start a trip that can't end.",
+   "change": "-"
+  },
+  "func _to_store": {
+   "hash": "6bba06fb0a7e",
+   "role": "Sends a hand to the warehouse: to take a box out, or put one away.",
+   "how": "Notes `take`, the phase, a path (CosmosHangar._way) to the apron.",
+   "why": "-",
+   "change": "-"
+  },
+  "func _to_ship": {
+   "hash": "a07dcceb6f3b",
+   "role": "Sends a hand to its job's ship: to the foot of its ramp.",
+   "how": "The ramp's approach point by CosmosHangar._way.",
+   "why": "-",
+   "change": "-"
+  },
+  "func _ashore": {
+   "hash": "0839bc9a6548",
+   "role": "A ship's ramp went up while a hand was on it or aboard: the hand comes back out of sight, inside the warehouse (its box put away).",
+   "how": "Hidden, moved inside the warehouse, put in the in_store phase empty-handed.",
+   "why": "No pop in view: it reappears coming out of the warehouse's doors.",
+   "change": "-"
+  },
+  "func _laden": {
+   "hash": "48968a74f976",
+   "role": "A box in a hand's arms, or none: the box shown and the carrying clips, or the plain walk.",
+   "how": "Sets the person's walk / stand clips (carry / carry_idle, else walk / idle) and its box's visibility.",
+   "why": "The port's _step plays the person's walk and stand clips - changing them here is enough.",
+   "change": "-"
+  },
+  "func _show": {
+   "hash": "8dced07f4fd7",
+   "role": "A hand seen, or out of sight (inside the warehouse or a ship): its body and box hidden, and not to be talked to.",
+   "how": "Hides the holder's children (the port turns the holder itself on and off by distance), notes \"hidden\" (CosmosHangar.person_near skips it).",
+   "why": "The holder's visibility is the port's to cull; its children are this one's.",
+   "change": "-"
+  },
+  "func _box": {
+   "hash": "d14f75ebbcea",
+   "role": "The box a hand carries.",
+   "how": "Its holder's \"Box\" child, else its first mesh child (hands made before the box had a name).",
+   "why": "Hands already in a running port have an unnamed crate.",
+   "change": "-"
+  }
+ }
+}

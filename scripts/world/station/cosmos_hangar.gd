@@ -9,7 +9,7 @@ extends Node3D
 ## the bar, the lounge, the harbour offices (missions), the stores. All in the
 ## empire's look (EmpireKit, one mesh: built on a worker), lit by its lamps.
 ## Its people - the empire's own (CosmosNpc.people_id) - work the deck (some
-## carrying crates), stand at the terminals, keep the bar, sit at their desks,
+## carrying boxes between the warehouse and the ships: box_carriers.gd), stand at the terminals, keep the bar, sit at their desks,
 ## walk from room to room; you can talk to them (E) - who they are, the news,
 ## work (a mission). You walk it on foot (CosmosWalker's deck mode: floor at
 ## y = 0 in its own space, its walls the rects of `_walk`, the furniture's
@@ -130,6 +130,8 @@ func _process(delta: float) -> void:
 	if _sync_t <= 0.0:
 		_sync_t = 2.0
 		_sync_people()
+		_npc_loaders()
+		_boxes_by_hand()
 	_near_t -= delta
 	var f := _focus_local()
 	if _near_t <= 0.0:   # (far ones stand still - their animations off - and further, not drawn; the rooms' lights only near)
@@ -265,8 +267,9 @@ func _person(role: String, area: String, i: int, pid := "", tid := "", arriving 
 	holder.add_child(m)
 	m.rotation.y = PI
 	add_child(holder)
-	if role == "carrier":   # (a crate in its arms, between its hands)
+	if role == "carrier":   # (a box in its arms, between its hands - while it carries one: box_carriers.gd)
 		var c := MeshInstance3D.new()
+		c.name = "Box"
 		c.mesh = EmpireKit.crate_mesh(i % 2 == 0)
 		c.material_override = EmpireKit.mat("inside", emp)
 		c.scale = Vector3(0.33, 0.36, 0.25)   # (0.40 wide - between the hands, 0.42 apart - 0.32 high, 0.33 deep)
@@ -365,8 +368,9 @@ func _take_spot(role: String, area: String) -> Array:
 	return [Vector3(xb - 4.0, 0, _rng.randf_range(-W * 0.8, W * 0.8)), PI * 0.5]
 
 
-## Its walk: dock workers about the hall (carriers from a stack to the lifts and
-## back), travellers from room to room by the concourse; the rest at their posts.
+## Its walk: dock workers about the hall (the carriers' boxes between the warehouse
+## and the ships' ramps: box_carriers.gd sets their ways), travellers from room to
+## room by the concourse; the rest at their posts.
 func _step(p: Dictionary, delta: float) -> void:
 	var n: Node3D = p["node"]
 	var anim: AnimationPlayer = p["anim"]
@@ -409,7 +413,9 @@ func _step(p: Dictionary, delta: float) -> void:
 			"dock", "carrier":
 				var hs: Array = _spots.get("hall", [])
 				var pads: Array = _spots.get("pads", [])
-				if p["role"] == "carrier" and not pads.is_empty() and n.position.distance_to(p["home"]) < 3.0:
+				if p.get("by_hand", false):
+					pass   # (its boxes' trips: box_carriers.gd walks it)
+				elif p["role"] == "carrier" and not pads.is_empty() and n.position.distance_to(p["home"]) < 3.0:
 					var sp: Array = pads[_rng.randi() % pads.size()]
 					var a := _rng.randf_range(-PI, PI)
 					p["path"] = _way(n.position, Vector3(cos(a) * float(sp[1]), 0, float(sp[0]) + sin(a) * float(sp[1])))
@@ -624,6 +630,42 @@ func _plan_people() -> Array:
 	return out
 
 
+## The traders' ships down on this port's lifts: a crew of hover loaders each (scripts/world/station/hover_loader.gd,
+## its lead a child "Loader_pad<id>" - made when one first comes down with a cargo hatch, kept for the next on that
+## pad; it carries its manifest's containers off and on, the ship staying till it's done; home in the port's
+## warehouse). Your own pad's: yours ("Loader") serves you.
+func _npc_loaders() -> void:
+	if not built or station == null:
+		return
+	for pd in station.pads:
+		if int(pd.get("platform", -1)) != platform:
+			continue
+		var o = pd.get("owner")
+		var nm := "Loader_pad%d" % int(pd.get("id", 0))
+		var ld := get_node_or_null(nm)
+		if o is CosmosNpcShip and is_instance_valid(o) and float(o._down) > Cosmos.LIFT_DEPTH * 0.5:
+			if (o as CosmosNpcShip).cargo_door().is_empty():
+				continue
+			if ld == null:
+				ld = (load("res://scripts/world/station/hover_loader.gd") as GDScript).new()
+				ld.name = nm
+				ld.set("cosmos", get_tree().current_scene)
+				ld.set_meta("pad", int(pd.get("id", 0)))
+				ld.set_meta("ship", o)
+				add_child(ld)
+			elif not ld.has_meta("ship") or ld.get_meta("ship") != o:
+				ld.set_meta("ship", o)
+		elif ld and o != null and not (o is CosmosNpcShip):   # (your ship on it: yours does the work)
+			ld.queue_free()
+
+
+## The port's dock hands' boxes, carried by hand between its warehouse and the ships' ramps (a child "BoxCarriers":
+## scripts/world/station/box_carriers.gd - made once the port's built).
+func _boxes_by_hand() -> void:
+	if built and get_node_or_null("BoxCarriers") == null:
+		(load("res://scripts/world/station/box_carriers.gd") as GDScript).call("of", self)
+
+
 ## A ship of the economy down on one of this port's lifts, staying a while yet.
 func _ship_here(tid: String) -> bool:
 	var r: Dictionary = Galaxy.traders.get(tid, {})
@@ -758,6 +800,8 @@ func person_near(p: Vector3, reach := 3.0) -> int:
 	var best := -1
 	var bd := reach
 	for i in people.size():
+		if people[i].get("hidden", false):
+			continue   # (out of sight: in the warehouse, aboard a ship)
 		var d := (people[i]["node"] as Node3D).position.distance_to(Vector3(p.x, 0, p.z))
 		if d < bd:
 			bd = d
@@ -818,13 +862,13 @@ func ceiling_y(l: Vector3) -> float:
 
 
 func confine(l: Vector3, m: float) -> Vector3:
-	var c := inside(l, m)
+	var c := inside(l, m, false)   # (you: the ships down their lifts held off by their hulls' own shapes - Cosmos._hull_bumps - under one where it's high enough)
 	return Vector3(c.x, l.y, c.z)
 
 
 ## Keeps port-local `p` on its floor: in a room, the hall, the concourse or a
 ## door between (a margin `m` in), out of the furniture.
-func inside(p: Vector3, m: float) -> Vector3:
+func inside(p: Vector3, m: float, ships := true) -> Vector3:
 	var q := Vector3(p.x, clampf(p.y, 0.0, ceiling_y(p) - m), p.z)
 	var best := Vector3.INF
 	var bd := INF
@@ -845,7 +889,7 @@ func inside(p: Vector3, m: float) -> Vector3:
 	if best == Vector3.INF:
 		return q
 	if built:
-		var solids := _round_solids()
+		var solids := _round_solids(ships)
 		for pass_n in 2:   # (twice: out of one piece, not left in the next)
 			for b in _near_blocks(best, m):
 				var x0: float = b[0] - m
@@ -892,13 +936,13 @@ func _near_blocks(p: Vector3, m: float) -> Array:
 
 ## Round things in the way: [x, radius, z] as Vector3(x, r, z) - the people
 ## (seated ones too), the traders' ships down on this port's lifts.
-func _round_solids() -> Array:
+func _round_solids(ships := true) -> Array:
 	var out: Array = []
 	for p in people:
 		if (p["node"] as Node3D).visible:
 			var q: Vector3 = (p["node"] as Node3D).position
 			out.append(Vector3(q.x, 0.38, q.z))
-	if station:
+	if station and ships:
 		for pd in station.pads:
 			var o = pd.get("owner")
 			if int(pd.get("platform", -1)) == platform and o is CosmosNpcShip and is_instance_valid(o) and float(o._down) > 40.0:

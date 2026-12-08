@@ -4,8 +4,9 @@ Godot 4.7 game (GDScript): a procedural 3D space game - star systems flown from 
 planets of procedural ground landed on and walked, life on them, stations, ships, combat, trade. Since
 2026-11-21 the game is 3D only: the old 2D game is a backup and a reference in external/2d_game/ (not
 imported; its art, data and code are where to look for the original designs to port).
-Tests: **the whole suite (`python3 tools/test.py` with no filter) only on "optimise"** (or a publish, which runs it - since
-2026-12-05, the user: "run the test suite only when optimise is called"); otherwise only the test files a change touches,
+Tests: **the whole suite (`python3 tools/test.py` with no filter) only on "optimise"** (or "publish" / "publish game",
+which run it - never "publish change": since 2026-12-08 it runs no tests at all; since 2026-12-05, the user: "run the test
+suite only when optimise is called"); otherwise only the test files a change touches,
 with a filter. `python3 tools/test.py [<file filter> [<test name filter>]]` (parallel, each process with its own
 throwaway user data). One process: `godot --headless --path . -s tests/run_tests.gd [-- <filter>]` (set
 XDG_DATA_HOME to a scratch folder). Talos is the game's editor (title screen > Talos); the docs are
@@ -110,7 +111,7 @@ reload <paths>`, then `live.py log` - "restart needed" there means the rule was 
 
 ## Frame rate: fast enough, nothing loads in the foreground
 
-**Only on "optimise" - or a publish, which runs it first** (since 2026-12-05, the user: "do not run FPS optimisations unless i request it with command
+**Only on "optimise" - or "publish" / "publish game", which run it first (never "publish change")** (since 2026-12-05, the user: "do not run FPS optimisations unless i request it with command
 \"optimise\""): no frame-rate tests (fps_test.py), profiling or optimisation passes unless the user says "optimise" -
 then measure and fix against the bar below. Otherwise write code with the habits below, but don't measure or tune.
 
@@ -192,12 +193,20 @@ boarding bay at the door: TraderInteriorLook / CosmosNpcInterior; yours: ShipInt
 ## Commands: publish change, publish game, publish, new version
 
 The user's words for releasing work (since 2026-12-03); each one does all of its parts and reports each part's outcome.
-**Every publish command starts with "optimise"** (since 2026-12-05, the user: "publish, publish changes and publish game run
-the optimise rule"): the frame-rate pass first, its fixes going into what's published - "publish game" alone publishes them
-as a change first (else they'd be missing from the build).
-- **"publish change"** - the pending changes become a patch inside the game: the Patcher entry from
-  external/patcher/pending.md (the steps below: patch file, review notes, editor tests, `patch.py baseline` - it joins the
-  open version), then a git commit (the patch's title and summary) pushed to GitHub (origin/main).
+**"publish change" is fast: no tests, no optimise** (since 2026-12-08, the user: "i want to make publish change a lot
+faster, avoid any tests both for correctness and optimisations, instead all relevant tests are move to commands publish
+and publish game, publish change does the things as fast as possible only publishing the new patch with minimum extra
+steps and git commit and git push, git releases are also moved to the publish game and publish commands"). **"publish"
+and "publish game" start with "optimise"** (the whole suite + the frame-rate pass; test_patcher and the Cyclops notes
+check included), its fixes going into what's published - "publish game" alone publishes them as a change first (else
+they'd be missing from the build).
+- **"publish change"** - only the patch, **a few minutes at most** (the user, 2026-12-08: "publish change should not take
+  more than a few minutes ... make sure it remains fast in the future"): `python3 tools/patch.py draft <id> <name> "<title>"`
+  (the entry drafted from pending.md in well under a second - read it, rewrite its summary into one good paragraph, fix any
+  step that reads badly), then `python3 tools/patch.py publish data/patches/<file>.json` (checks, the review - hand-written
+  notes only if already there, else `--auto` from pending.md - baseline, commit, push: seconds). No test runs, no
+  fps_test, no screenshots, no agents, no per-hunk notes written by hand, no release, no builds. Keep it that way: anything
+  slow that seems needed goes to "publish" / "publish game" or into patch.py's automation, never into "publish change".
 - **"publish game"** - the game online: export Linux / Windows from a clean `git worktree` of the pushed commit,
   zip with versioned names (`SpaceAtrapos-<version>-p<patch>-<platform>.zip`), upload both to itch.io (and remove the old
   uploads), and a GitHub release (`gh release create v<version>-p<patch>` with the Windows and
@@ -206,15 +215,16 @@ as a change first (else they'd be missing from the build).
   **No web version, ever** (a rule since 2026-12-07, the user: "make a new rule to no longer provide a web version at
   all"): no Web export, no web zip, no web probe, nothing for the browser on itch (the project is "Downloadable") or in
   the GitHub release. The game's web code paths (Settings.on_web, the Web preset) stay unless the user asks.
-- **"publish"** - both: "publish change", then "publish game".
+- **"publish"** - everything: "optimise" (tests + frame rate, failures fixed), "publish change", then "publish game"
+  (builds, itch.io, the GitHub release).
 - **"optimise"** - the whole test suite (`python3 tools/test.py`, failures fixed) and the frame rate: `python3 tools/fps_test.py` (a quiet machine - nothing else on the GPU), every
-  scenario against the bar ("Frame rate" below), the slow ones profiled and fixed; report each. Never without it - or a
-  publish command, which runs it first.
+  scenario against the bar ("Frame rate" below), the slow ones profiled and fixed; report each. Never without it - or
+  "publish" / "publish game", which run it first.
 - **"new version"** - since 2026-12-03 a version holds exactly 24 patches (the user's rule): the 25th starts the next
   version by itself (`patch.py baseline` - VERSION_SIZE; id + 0.01, named after its first patch, `"open": true`, the old
   one closed). So "new version" (the user's words, maybe a name) gives the open version - the one being filled - its
   title and name (rename its file `version_<id>_<name>.json`, title, summary's opening); it never closes a version
-  early. Run test_patcher; commit with the next "publish change".
+  early. Commit with the next "publish change" (test_patcher runs with the next "publish" / "publish game").
 
 ## Patches: track every change, publish when asked
 
@@ -232,20 +242,21 @@ vector infographic, and a code review with diffs and explanations
   what was asked, what was done (and why), numbers worth an infographic (sizes,
   timings, counts), the files changed and new assets. Keep it current - it's what
   the patch entry will be written from, possibly in a later session.
-- Publish only when the user asks ("publish change" / "publish", or "make a patch entry"). Then:
+- Publish only when the user asks ("publish change" / "publish", or "make a patch entry"). The fast route (always for
+  "publish change"): `patch.py draft`, polish the summary, `patch.py publish` (above). The long form, when a patch
+  deserves hand-made pages (only if the user asks for it):
   1. `python3 tools/patch.py status` and read `external/patcher/pending.md`.
   2. Write `data/patches/<next id>_<name>.json`: id, title, date, a one-paragraph
-     summary, and steps (title, caption, diagram on the 1000 x 560 canvas; text size 16 or more, labels inside their boxes, no texts over each other - test_editor.test_patch_diagrams_readable checks) - look at
-     data/patches/0001_streamed_planets.json for the style; screenshot the steps
-     (Patcher) and fix overlaps.
+     summary, and steps (title, caption, diagram on the 1000 x 560 canvas; text size 16 or more, labels inside their boxes, no texts over each other - test_editor.test_patch_diagrams_readable checks, at the next "publish" / "publish game") - look at
+     data/patches/0001_streamed_planets.json for the style (no screenshots on "publish change": lay the boxes out by their numbers).
   3. `python3 tools/patch.py notes-template <scratch>/notes.json`, fill in an
      explanation per file and a [title, note] per hunk - for code hunks
      [title, note, [[at, text]...]]: explanation bubbles, each pointing at the
      line containing `at` and saying how that part works (the key parts of the
-     code; screenshot the code review to check they read well), then
+     code), then
      `python3 tools/patch.py review <scratch>/notes.json data/patches/<file>.json`.
-  4. Run the editor tests (test_patcher checks every patch).
-  5. `python3 tools/patch.py baseline <id>` - the next patch starts from here.
+  4. `python3 tools/patch.py baseline <id>` - the next patch starts from here. Then commit and push. (The editor tests -
+     test_patcher checks every patch - run with "publish" / "publish game", not here.)
 
 Versions group patches (the Patcher shows a tree: versions with their patches under
 them). When asked to make a version (or add patches to one), write / update

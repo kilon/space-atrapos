@@ -1,0 +1,201 @@
+{
+ "file": {
+  "role": "A station port's warehouse - one a port, against a wall of its hall: the port's store of containers (its rack), the hover loaders' home (their parking places inside), its massive sliding doors that open for them and shut after; solid to your feet and to the camera.",
+  "principles": "A child \"Warehouse\" of the CosmosHangar, made the first time a loader asks (of) - the old painted bay cleared away. Its look is warehouse_look.gd (its frame: x along its wall, z toward it). The rack's places have states (0 empty, 1 full, 2 full but promised, 3 empty but promised), shown as containers; loaders reserve places and flip them only when a container really moves. Its walls, rack and door leaves are added to the port's _blocks (feet) and _boxes (camera) and taken out when it goes; the leaves' entries are moved in place as they slide (the port's block cells redone). Its people's nav grid marked solid under it. No class name, loaded by path.",
+  "change": "Door timing and the stock are consts at the top; the layout and sizes are warehouse_look.gd's; where it stands is site_of."
+ },
+ "blocks": {
+  "const SELF": {
+   "hash": "2bc0b599b7a2",
+   "role": "Its paths and tunables: how long the doors take, how long they stay open after the last call, how full the rack starts, the apron kept clear before its doorway, the loaders' lanes either side of the doorway's middle.",
+   "change": "LINGER and OPEN_TIME set how the doors feel; APRON matters to site_of."
+  },
+  "var rack": {
+   "hash": "a0a411ea9960",
+   "role": "Its state: the rack's places, the parking places' owners, the doors' openness and call timer, the blocks and boxes it added to the port's, the leaves' own entries, the lights' timer.",
+   "change": "A new script's members (made after the live session's nodes - the live-code rule allows them); _mine is how it cleans up."
+  },
+  "func of": {
+   "hash": "eab0c58fc41f",
+   "role": "The port's warehouse - made if missing at the site site_of finds, the old painted loader bay (node and meta) cleared away.",
+   "how": "Renames and frees LoaderBay, removes the loader_bay meta, places the new node by the site's middle and axes.",
+   "why": "One per port; the old bay of a running game gives way to it.",
+   "change": "Its site is site_of; its name \"Warehouse\" is the loaders' and the tests' contract."
+  },
+  "func _ready": {
+   "hash": "23a94f5bf8b3",
+   "role": "Builds it: the shell and rack meshes, two door leaves, a container node for each rack place (stocked from the bottom up by a seed of its platform), the parking places, its lights; its solids added and the doors placed.",
+   "how": "warehouse_look.gd's build (shared, cached); ContainerLook.mesh_of by each place's style; lights off till the camera's near.",
+   "why": "The rack's containers are always there as nodes - only shown or hidden - so nothing pops into being when a loader takes one.",
+   "change": "New parts of its look go in here as children (found by name)."
+  },
+  "func _exit_tree": {
+   "hash": "f74de874e178",
+   "role": "Its blocks and boxes taken back out of the port's lists.",
+   "how": "Erases each of _mine; the port's block cells redone.",
+   "why": "A rebuilt warehouse (live) leaves no ghosts behind.",
+   "change": "Anything else it adds to the port goes into _mine."
+  },
+  "func _process": {
+   "hash": "dae08be3a14e",
+   "role": "Each frame: the doors toward open while called (want_open), toward shut LINGER s after; the lights on while the camera's within 70 m.",
+   "how": "move_toward on door_k; _place_doors only while they move.",
+   "why": "Doors that open as a loader comes and shut a few seconds after the last.",
+   "change": "OPEN_TIME and LINGER are the doors' timing."
+  },
+  "func want_open": {
+   "hash": "07eef8dae545",
+   "role": "Its doors called open (by a loader coming to them, either side).",
+   "how": "Restarts the linger timer.",
+   "why": "The doors open ahead of a loader and stay open for the next.",
+   "change": "LINGER is how long."
+  },
+  "func is_open": {
+   "hash": "e544ab957918",
+   "role": "Whether they're open wide enough to pass.",
+   "how": "door_k at 0.97 or more.",
+   "why": "Loaders wait at the doors till then.",
+   "change": "The threshold is here."
+  },
+  "func style_of": {
+   "hash": "c8782429e219",
+   "role": "A rack place's container's paint (ContainerLook's seed), mixed but fixed.",
+   "how": "A hash of the place.",
+   "why": "The stock looks varied, the same every time.",
+   "change": "Static: the loaders ask it for a place's style."
+  },
+  "func show_stock": {
+   "hash": "3b7f5d7a616e",
+   "role": "The rack's container nodes shown as their places' states say (full or promised-full).",
+   "how": "Each place's node visible for states 1 and 2.",
+   "why": "A promised container is still in the rack till a loader lifts it.",
+   "change": "Call after any change of the rack."
+  },
+  "func to_port": {
+   "hash": "9699e4ae8010",
+   "role": "A point of its frame in the port's.",
+   "how": "Its transform.",
+   "why": "The look's numbers are in its frame.",
+   "change": "Pure helper."
+  },
+  "func dir_port": {
+   "hash": "6e83254ae607",
+   "role": "A direction of its frame in the port's.",
+   "how": "Its basis.",
+   "why": "Directions of its frame for the loaders.",
+   "change": "Pure helper."
+  },
+  "func slot_at": {
+   "hash": "88a95594d97f",
+   "role": "A rack place's container's bottom centre (the port's frame).",
+   "how": "WarehouseLook.slot_local turned into the port's frame.",
+   "why": "The loaders drive in the port's frame.",
+   "change": "The places are the look's."
+  },
+  "func park_at": {
+   "hash": "9ad031fa7399",
+   "role": "A parking place's loader's middle (the port's frame).",
+   "how": "WarehouseLook.park_local turned into the port's frame.",
+   "why": "The loaders drive in the port's frame.",
+   "change": "The places are the look's."
+  },
+  "func inward": {
+   "hash": "cdbdee6bd650",
+   "role": "Toward its back wall: the way a loader faces at the rack and parked.",
+   "how": "Its basis z.",
+   "why": "The rack is along its back wall.",
+   "change": "Pure helper."
+  },
+  "func door_in": {
+   "hash": "96cd0a72167e",
+   "role": "Points inside and outside its doorway (the port's frame), in a lane: -1 the way in, 1 the way out, 0 the middle.",
+   "how": "A point 6.5 m in from its front, LANE to a side.",
+   "why": "Two lanes so loaders never meet head on in the doorway.",
+   "change": "LANE sets the lanes."
+  },
+  "func door_out": {
+   "hash": "2e8181c5d25c",
+   "role": "The point outside its doorway, on its apron, in a lane.",
+   "how": "A point 6 m out from its front, LANE to a side.",
+   "why": "Loaders line up there before the doors.",
+   "change": "Keep it on the hall's floor (the apron's clear: site_of)."
+  },
+  "func contains": {
+   "hash": "eb2292e41a88",
+   "role": "Whether a port point is inside its walls (a margin in).",
+   "how": "In its own frame against half its length and depth.",
+   "why": "The loaders tell inside from outside by it (doors to pass).",
+   "change": "Pure helper."
+  },
+  "func take_park": {
+   "hash": "ca4f6102b225",
+   "role": "A parking place for a loader: its own if it has one, else the next free (the last when none are).",
+   "how": "Instance ids in park_by; dead ids count as free.",
+   "why": "Each loader its own place; a crowded port doubles up the last.",
+   "change": "PARK_N is the look's."
+  },
+  "func free_park": {
+   "hash": "c4f2687c3bfa",
+   "role": "A loader's parking place let go.",
+   "how": "Its id cleared from park_by.",
+   "why": "A loader gone frees its place.",
+   "change": "Pair with take_park."
+  },
+  "func take_slot": {
+   "hash": "26afabe6b5fa",
+   "role": "A rack place for a trip: a container to take (the topmost of a column) or room for one (the lowest gap) - away from columns others are working, low places and the middle first; none left - a column restocked or emptied from the store behind, out of sight.",
+   "how": "Scores each column; marks the place promised (2 or 3).",
+   "why": "Loaders never reach into the same column; the rack never runs dry or full.",
+   "change": "The scoring is here (busy columns, low places, the middle)."
+  },
+  "func let_go": {
+   "hash": "3e37a3a232f2",
+   "role": "A promised place given back (its trip abandoned).",
+   "how": "A promised state back to full or empty.",
+   "why": "A loader freed mid-trip leaves the rack honest.",
+   "change": "Pair with take_slot."
+  },
+  "func set_slot": {
+   "hash": "7b4cd8fb24b2",
+   "role": "A place now holds a container or none.",
+   "how": "State 1 or 0, then shown.",
+   "why": "Flipped only when a container really moves on or off the beams.",
+   "change": "Pure state."
+  },
+  "func _solids": {
+   "hash": "bff05d8cf7d1",
+   "role": "Its walls, rack, roof and door leaves made solid: blocks for your feet in the port's _blocks, boxes for the camera in its _boxes; its people's nav grid marked solid under it.",
+   "how": "Rects from warehouse_look's walls() turned into the port's frame; the leaves get empty entries moved by _place_doors; the port's cell cache reset (_cells_n).",
+   "why": "You walk in only through an open doorway; the camera never looks through its walls.",
+   "change": "The port's _blocks is the look's array: entries are kept in _mine to take them out again."
+  },
+  "func _rect": {
+   "hash": "233bd60bcfee",
+   "role": "A flat rect of its frame as the port's (axis-aligned - it's turned by quarters).",
+   "how": "Two corners turned into the port's frame; min / max.",
+   "why": "The port's blocks are flat axis-aligned rects.",
+   "change": "Works only for quarter turns (site_of's)."
+  },
+  "func _box": {
+   "hash": "bc65508fddc1",
+   "role": "A flat rect between two heights as a camera box [centre, half size].",
+   "how": "_rect's rect with its heights as a centre and half size.",
+   "why": "The port's camera boxes are axis-aligned boxes.",
+   "change": "Pure helper."
+  },
+  "func _place_doors": {
+   "hash": "ebbf5c620a07",
+   "role": "The leaves placed for door_k, their blocks and boxes moved with them (shut: across the doorway; open: beside it).",
+   "how": "warehouse_look's leaf_at; arrays edited in place; the port's cells redone.",
+   "why": "An open doorway is passable, a shut one is a wall.",
+   "change": "The leaves' travel is WarehouseLook.leaf_at."
+  },
+  "func site_of": {
+   "hash": "ffa02f9e2fb7",
+   "role": "Where it stands: against one of the hall's walls (the inner, the concourse's, the ends), its box and apron clear of the hall's furniture, its people's places, the lifts and the ramps' ways ashore - nearest the pads.",
+   "how": "Walks each wall in 2 m steps; blocks and spots reject; lifts and ramp feet score heavily; falls back to the inner wall.",
+   "why": "Ports differ in size and pads: the search fits each (tested for every platform).",
+   "change": "Its size and apron are warehouse_look's LEN / DEEP and APRON."
+  }
+ }
+}

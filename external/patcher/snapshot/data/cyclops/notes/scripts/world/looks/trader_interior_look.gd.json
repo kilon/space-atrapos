@@ -55,9 +55,9 @@
    "change": "Defaults are the original sizes."
   },
   "const PROPS_FROM": {
-   "role": "The ship whose properties the insides share (`PROPS_FROM` - EmpireHulls), the fitting's knobs (slice length, the doorways between rooms, the widest room, the highest ceiling, the storey height `DECK`, the slab, the stair's and lift's sizes, the shortest upper deck), the quarters' (`HALL` the corridor between the cabins, their doors, the captain's cabin and the lounge at the least, `CREW` - the crew by decks, ShipCrew.COUNT's), the `PLAN` signature, and the insides' own properties (`PROPS`: layout, doors and shell, each room's furnishing - the cabins' bunks and lengths, the captain's cabin, the lounge).",
+   "role": "The ship whose properties the insides share (`PROPS_FROM` - EmpireHulls), the fitting's knobs (slice length, the doorways between rooms, the widest room, the highest ceiling, the storey height `DECK`, the slab, the stair's and lift's sizes, the shortest upper deck), the quarters' (`HALL` the corridor between the cabins, their doors, the captain's cabin and the lounge at the least, `CREW` - the crew by decks, ShipCrew.COUNT's), the `PLAN` signature, and the insides' own properties (`PROPS`: layout, doors and shell, each room's furnishing - the cabins, the lounge, the hold's container area: its share, rows and how many bays are filled).",
    "change": "CosmosNpcInterior reads the knobs too, so change them here only - and bump `PLAN` whenever the insides' mesh or layout changes, so ships already built remake theirs live. Keep `CREW` equal to ShipCrew.COUNT. Every property's default must leave the insides as the game makes them; their keys must not clash with EmpireHulls'.",
-   "hash": "519b5dcd7dc1"
+   "hash": "ad6e96f6c036"
   },
   "func values": {
    "role": "The insides' own property values: every default, the given ones over them.",
@@ -95,11 +95,11 @@
    "hash": "ef00b340188f"
   },
   "func _furnish": {
-   "role": "(A mesh) Furnishes the rooms of one deck by name: the boarding bay, a cockpit, the bridge, the engine room, the crew's quarters (`_quarters`: cabins and the lounge), the workshop, the hold's crates - noting blocks and crew posts.",
-   "how": "A `match` on each room's name; the bridge's consoles give the helm, sensors and comms posts; the quarters end forward of the lift and the stair on the first upper deck (`_quarters_end`); the hold keeps the way in from the cargo hatch clear and adds a \"hold\" post.",
+   "role": "(A mesh) Furnishes the rooms of one deck by name: the boarding bay, a cockpit, the bridge, the engine room, the crew's quarters (`_quarters`: cabins and the lounge), the workshop, the hold (`_cargo_hold`) - noting blocks and crew posts.",
+   "how": "A `match` on each room's name; the bridge's consoles give the helm, sensors and comms posts; the quarters end forward of the lift and the stair on the first upper deck (`_quarters_end`); anything else - the hold, a small ship's cabin - is a hold.",
    "why": "One function for every deck, since rooms of the same name look alike wherever they are.",
    "change": "A new room kind: a `match` branch here (and a name in `_decks` or `make`). Use `_clear_of` so furniture never blocks a stair or the lift.",
-   "hash": "4191c134830d"
+   "hash": "7a81ab18e675"
   },
   "func _post": {
    "role": "Records a crew station: its kind (helm, sensors, comms, engine, repair, hold, rest, bar, bed), where one stands, sits or lies, which way he faces, the clip he plays - and the way in to it, if it isn't straight.",
@@ -205,6 +205,13 @@
    "why": "The captain's cabin is the ship's best room: bed, office and kitchen in one.",
    "change": "Keep its pieces inside its rectangle (`_cabins` notes it).",
    "hash": "eb04f5810cf5"
+  },
+  "func _cargo_hold": {
+   "role": "(A mesh) A hold: forward its container area where the cargo hatch opens into it (bays painted out, containers standing in most, the hatch's way in kept clear - the arm's drop spot just in from it); aft by its way in the boxes' racks with boxes on them and the hold's hand before the port one. Too small, or no hatch into it: boxes only. Its plan noted in lay[\"holds\"].",
+   "how": "The boxes' area is (1 - container_share) of its length (1.6 - 4.2 m); the lane only where the hold is wide and high enough at the hatch; bays in rows along the ship, two columns where the width allows (an aisle between), else one to starboard with a way past to port; none in the lane, by the stairs or the lift. Racks along both walls, shortened clear of the hatch and the stairs; boxes on two or three shelves by the ceiling's height.",
+   "why": "Most of a hold is containers (moved by the ship's arm through the hatch); the few boxes go by hand through the ship - so they're by its way in.",
+   "change": "The tests (test_holds) check the lane's clear, the container area's the biggest and the racks are aft. Containers come from ShipInteriorLook.container, so a hold and a warehouse show the same.",
+   "hash": "69452d866d5a"
   }
  }
 }
