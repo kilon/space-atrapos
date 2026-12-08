@@ -104,6 +104,8 @@ func _walk_bridges(sid: String) -> void:
 							var tl := town.to_local(w.global_position)
 							var k := (tl - TownCanal.at(cn, m + u, float(cn["c"]))).dot((TownCanal.at(cn, 0.0, 1.0) - TownCanal.at(cn, 0.0, 0.0)).normalized())
 							var along := (tl - TownCanal.at(cn, m, float(cn["c"]))).dot((TownCanal.at(cn, 1.0, 0.0) - TownCanal.at(cn, 0.0, 0.0)).normalized())
+							if hop and absf(along) > 1.3:
+								break   # (over its side - a jump clears the parapets: into the canal under it, not through its deck)
 							if absf(k) < S - 0.2 and absf(along) < (1.0 if hop else 1.3):   # (walking: its whole width; jumping: between its parapets - a jump (1.6 m up) clears their 0.62 m, over the side)   # (on the deck between its parapets (2.6 m wide, 0.24 each): a slant may take you off its side - a ramp has none)
 								var deck_at: float = town.floor_top(Vector3(tl.x, 3.0, tl.z))
 								if tl.y < deck_at - 0.5:

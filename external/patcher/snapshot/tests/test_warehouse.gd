@@ -97,7 +97,8 @@ func test_its_doors_open_for_you_and_let_you_through() -> void:
 			clear = false
 	check(clear, "through the open doorway you walk in")
 	check(absf(float(c.hangar.floor_y(wh.call("to_port", Vector3(0, 0, 0)))) - float(WL.get("FLOOR_T"))) < 0.001, "its floor plate under you inside")
-	check(float(c.hangar.floor_y(wh.call("to_port", Vector3(0, 0, -hz - 6.0)))) == 0.0, "the hall's floor outside")
+	var out_y := float(c.hangar.floor_y(wh.call("to_port", Vector3(0, 0, -hz - 6.0))))   # (a palace's hall: its walks' floor, station space back to the port's - level 0 to a float's rounding)
+	check(absf(out_y) < 0.001, "the hall's floor outside (%.4f)" % out_y)
 	# Inside, by the doorway: they stay open; far in, they shut after a while.
 	at.call(Vector3(-1.0, 0, -hz + 4.0))
 	run.call(10.0)

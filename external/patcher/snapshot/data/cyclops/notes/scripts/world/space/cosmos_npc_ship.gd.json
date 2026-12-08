@@ -70,16 +70,16 @@
    "change": "Tune distances and speed factors in place. Keep `delta` clamped (0.05): long frames would teleport ships. `cosmos.bump_npc` keeps them out of solid things; call it for new movement too."
   },
   "func _pad_fly": {
-   "hash": "39a68d43e68d",
-   "role": "Docks a trader at a station pad: over it (or through a megaship's bay: its gate, then inside), down onto it, down the lift into the port, back up and away.",
-   "how": "Phase 1 flies to a point above the pad - or, when the pad has a `gate` (a megaship's bay), to the gate outside the opening first, then phase 5 flies in to the pad's `inside` point; 2 levels the ship and descends, legs out under 150 m, and tells Galaxy it arrived (its stay set from the trader's wait); 3 lowers the lift and opens shutters, ramp down while in port - and while the port's loaders work (the meta \"loading\", set by them each frame and cleared here) it stays, its time pushed back so the shutters don't start opening under them; 4 rises (to the pad's `clear` height in a bay), flies out to the gate and picks the next destination.",
-   "why": "Returns true while it moves itself, so `_process` skips normal flying. The trader record's `wait` keeps the economy and the people boarding in step. The loading meta is cleared every frame, so a loader that's gone can't hold the ship forever.",
-   "change": "Port timing comes from Cosmos.LIFT_TIME / HATCH_TIME; the station's lift and shutters must be reset if the ship leaves early (`_leave_pad`). Gate, inside and clear are in the station's frame (set by the megaship's `_ring_platforms`): a route that skips them goes through the hull. The meta name \"loading\" is hangar_loader.gd's _serve_npc's - keep them in step."
+   "hash": "071a6b9cee34",
+   "role": "Docks a trader at a station pad: over it (or through a bay's or a palace's mouth: its gate, then inside), down onto it, down the lift into the port, back up and away.",
+   "how": "Phase 1 flies to a point above the pad - or, with a `gate`, along CosmosStation.approach (round a palace) to the gate, then phase 5 in to the pad's `inside` point; 2 levels and descends, legs out under 150 m, tells Galaxy it arrived; 3 lowers the lift (lift_of: a palace's none) and opens shutters, ramp down while in port - while the loaders work (meta \"loading\") it stays; 4 rises (to `clear` with a gate), flies out by `gate_out` (else the gate) and picks the next destination.",
+   "why": "Returns true while it moves itself, so `_process` skips normal flying. The trader record's `wait` keeps the economy and the people boarding in step.",
+   "change": "Port timing comes from Cosmos.LIFT_TIME / HATCH_TIME; reset lift and shutters if it leaves early (`_leave_pad`). Gate, inside, gate_out and clear are in the station's frame - a route that skips them goes through the hull."
   },
   "func park": {
-   "hash": "1dae5a6efd75",
+   "hash": "0293239f9daf",
    "role": "Places a trader already docked when you arrive in a system: down the lift, ramp out, with the time left from its record.",
-   "how": "Claims the pad, sets the ship at the lifted-down rest pose in phase 3 partway through its stay, lowers the lift and opens shutters, and shows gear and ramp down.",
+   "how": "Claims the pad, sets the ship at the rest pose lift_of(pad) down in phase 3 partway through its stay, lowers the lift and opens shutters, and shows gear and ramp down.",
    "why": "So ports look busy from the moment you arrive, matching the economy's records.",
    "change": "Called by cw_traffic. Keep its state in step with what `_pad_fly` phase 3 expects."
   },

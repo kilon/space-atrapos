@@ -21,10 +21,10 @@
   },
   "func _place_ship_left": {
    "role": "Puts your ship back where you left it (a saved pad in a port).",
-   "how": "Finds the station and pad (or a free one of the ship's pad_need), lowers it, sets the ship on it at its gear_h, landed, legs out, ramp ground at -gear_h.",
+   "how": "Finds the station and pad (or a free one of the ship's pad_need), lowers it by lift_of, sets the ship on it at its gear_h, landed, legs out, ramp ground at -gear_h.",
    "why": "A saved game resumes with the ship docked where it was.",
-   "change": "LIFT_DEPTH is the lift's.",
-   "hash": "4fcd027cbd9a"
+   "change": "lift_of(pad) is the lift's depth (a palace's pads: 0).",
+   "hash": "cd7523f2365a"
   },
   "func _recall_ship": {
    "hash": "46bf824fada8",
@@ -34,11 +34,11 @@
    "change": "The ETA numbers are here; pressing B again only reports time left."
   },
   "func _recalling": {
-   "role": "Counts down your ship's recall and brings it down this port's lift.",
-   "how": "Waits till you're in a port; takes a pad of this platform big enough (pad_need), frees the old pad, places the ship landed at its gear_h.",
-   "why": "Your ship comes to you, not you to it.",
-   "change": "ETAs in _recall_ship.",
-   "hash": "1887161f68d2"
+   "role": "Counts down your ship's recall and brings it down this port's lift - or, in a palace, flies it in to a pad on the hall's floor.",
+   "how": "Waits till you're in a port; takes a pad of this platform big enough (pad_need); in a palace with none fitting in this bay, the nearest free one that fits (free_pad). A pad with a lift: frees the old pad, places the ship landed at its gear_h. A pad with no lift (a palace's hall): the ship set at the pad's inside approach point and handed to the docking autopilot (phase 0, down to the pad), a flash naming the pad.",
+   "why": "Your ship comes to you, not you to it. A palace has no lifts: its ships land on the hall's floor, so a recall is a short flight in under the roof.",
+   "change": "ETAs in _recall_ship; the landing itself is _dock's.",
+   "hash": "7dadab5593a0"
   },
   "func _ride_through": {
    "hash": "ee4fff2be73c",

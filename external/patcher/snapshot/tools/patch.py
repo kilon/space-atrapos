@@ -446,10 +446,10 @@ def assign_to_version(patch_id):
     text = text if text.endswith(".") else text + "."
     diagram = [{"t": "box", "rect": [200, 40, 600, 80], "label": "PATCH %s\n%s" % (patch_id, title), "size": 18, "stroke": "gold"}]
     for i, st in enumerate(p.get("steps", [])[:6]):
-        diagram.append({"t": "badge", "at": [210 + (i % 3) * 290, 200 + (i // 3) * 90], "text": st.get("title", "")[:34],
+        diagram.append({"t": "badge", "at": [270 + (i % 2) * 460, 190 + (i // 2) * 75], "text": st.get("title", "")[:34],
                         "color": ["cyan", "green", "purple", "gold", "red", "blue"][i % 6], "size": 15, "delay": 0.3 + 0.15 * i})
     if len(p.get("steps", [])) > 6:
-        diagram.append({"t": "text", "at": [500, 400], "text": "... and %d more steps" % (len(p["steps"]) - 6), "size": 15, "color": "dim", "align": "center"})
+        diagram.append({"t": "text", "at": [500, 430], "text": "... and %d more steps" % (len(p["steps"]) - 6), "size": 15, "color": "dim", "align": "center"})
     v.setdefault("patches", []).append(patch_id)
     v.setdefault("steps", []).append({"patch": patch_id, "title": "Patch %s - %s" % (patch_id, title), "text": text, "diagram": diagram})
     first = len(v["patches"]) == 1

@@ -447,9 +447,23 @@ func request_dock(auto := false) -> bool:
 		var inv := st.global_transform.affine_inverse()   # (its path the station's: the floating origin moves under it)
 		_dock = {"phase": 0, "t": 0.0, "from": inv * ship.global_transform,
 			"to": inv * Transform3D(_level(pad_nose(xf), xf.basis.y), xf.origin + xf.basis.y * (ship.gear_h() + 4.0))}
-		if pad.has("gate"):   # (a megaship's bay: by way of its opening's mouth and over the pad - not through its hull)
+		if pad.has("gate"):   # (a megaship's bay, a palace's hall: by way of its opening's mouth and over the pad - not through its hull)
 			var lv := _level(pad_nose(xf), xf.basis.y)
-			_dock["path"] = [inv * Transform3D(lv, st.to_global(pad["gate"])), inv * Transform3D(lv, st.to_global(pad["inside"]))]
+			var way: Array = []
+			var at := ship.global_position
+			for k in 3:   # (round the palace first, from behind or beside it: CosmosStation.approach)
+				var nx := st.approach(at, pad)
+				if nx.distance_to(st.to_global(pad["gate"])) < 1.0:
+					break
+				way.append(inv * Transform3D(lv, nx))
+				at = nx
+			_dock["path"] = way + [inv * Transform3D(lv, st.to_global(pad["gate"])), inv * Transform3D(lv, st.to_global(pad["inside"]))]
+			if pad.has("gate_out"):   # (each leg by its length: a palace's are kilometres)
+				var pts: Array = [_dock["from"]] + _dock["path"] + [_dock["to"]]
+				var durs: Array = []
+				for k in pts.size() - 1:
+					durs.append(clampf((pts[k] as Transform3D).origin.distance_to((pts[k + 1] as Transform3D).origin) / 280.0, 3.0, 14.0))
+				_dock["durs"] = durs
 	hud.flash("%s: pad %d is yours - set down on it" % [label_of(st), int(pad["id"])], 4.0)
 	return true
 
@@ -506,7 +520,7 @@ func _docking(delta: float) -> void:
 	match int(_dock["phase"]):
 		0:   # (the docking computer: over the pad - into a megaship's bay by way of its opening)
 			var pts: Array = [_dock["from"]] + _dock.get("path", []) + [_dock["to"]]
-			var durs: Array = [8.0, 6.0, 5.0] if _dock.has("path") else [5.0]
+			var durs: Array = _dock.get("durs", [8.0, 6.0, 5.0] if _dock.has("path") else [5.0])
 			var all := 0.0
 			for d: float in durs:
 				all += d
@@ -529,6 +543,10 @@ func _docking(delta: float) -> void:
 		2:   # (the lift: down its shaft into the port's hall, the shutters sliding shut over you)
 			if hangar == null or hangar.station != st:
 				_open_port(st, dock_pad)
+			if lift_of(dock_pad) <= 0.0:   # (a pad on a hall's floor: set down, you're in its port)
+				_enter_hangar(st)
+				_dock = {}
+				return
 			var k := minf(t / LIFT_TIME, 1.0)
 			var depth := LIFT_DEPTH * smoothstep(0.0, 1.0, k)
 			st.lower_pad(dock_pad, depth)
@@ -544,6 +562,10 @@ func _docking(delta: float) -> void:
 			_leave_hangar()
 			_dock = {"phase": 5, "t": 0.0}
 		5:
+			if lift_of(dock_pad) <= 0.0:   # (no lift: straight off the floor)
+				ship.take_off()
+				_dock = {"phase": 6, "t": 0.0}
+				return
 			st.set_hatch(dock_pad, 1.0 - clampf(t / HATCH_TIME, 0.0, 1.0))
 			var t0 := HATCH_TIME * 0.9
 			var k := clampf((t - t0) / LIFT_TIME, 0.0, 1.0)
@@ -565,7 +587,8 @@ func _docking(delta: float) -> void:
 ## free themselves once you're not docked): containers between the port's warehouse and your ship as the hold fills
 ## and empties.
 func _port_loader() -> void:
-	if docked and hangar and is_instance_valid(hangar) and hangar.built and hangar.get_node_or_null("Loader") == null:
+	if docked and hangar and is_instance_valid(hangar) and hangar.built and hangar.get_node_or_null("Loader") == null \
+			and int(dock_pad.get("platform", hangar.platform)) == hangar.platform:   # (a palace: you walked on to another bay's port - its loaders aren't your ship's)
 		(load("res://scripts/world/station/hangar_loader.gd") as GDScript).call("of", hangar, self)
 
 
@@ -597,13 +620,15 @@ func _enter_hangar(st: CosmosStation) -> void:
 		if dock_pad.is_empty():
 			dock_pad = st.pads[0]
 		dock_pad["owner"] = ship
-	_open_port(st, dock_pad)
+	if not (walker != null and hangar and is_instance_valid(hangar) and hangar.station == st and walker.deck == hangar):
+		_open_port(st, dock_pad)   # (you on foot in this station's port already - a palace's hall, your ship recalled to another bay's pad: yours stays)
 	var xf := st.pad_transform(dock_pad)
-	st.lower_pad(dock_pad, LIFT_DEPTH)
+	var lift := lift_of(dock_pad)
+	st.lower_pad(dock_pad, lift)
 	st.set_hatch(dock_pad, 1.0)
 	var l := xf.affine_inverse() * ship.global_position
-	if absf(l.x) > float(dock_pad["size"]) * 0.5 or absf(l.z) > float(dock_pad["size"]) * 0.5 or absf(l.y + LIFT_DEPTH - ship.gear_h()) > 3.0:
-		ship.global_transform = Transform3D(_level(pad_nose(xf), xf.basis.y), xf.origin + xf.basis.y * (ship.gear_h() - LIFT_DEPTH))
+	if absf(l.x) > float(dock_pad["size"]) * 0.5 or absf(l.z) > float(dock_pad["size"]) * 0.5 or absf(l.y + lift - ship.gear_h()) > 3.0:
+		ship.global_transform = Transform3D(_level(pad_nose(xf), xf.basis.y), xf.origin + xf.basis.y * (ship.gear_h() - lift))
 	ship.state = "landed"
 	ship.set_legs(true)
 	ship.interior.ramp_end_y = -ship.gear_h()
@@ -642,15 +667,16 @@ func _leave_hangar() -> void:
 	dock_pad["owner"] = ship
 	var xf := st.pad_transform(dock_pad)
 	var b := _level(pad_nose(xf), xf.basis.y)
-	st.lower_pad(dock_pad, LIFT_DEPTH)
+	var lift := lift_of(dock_pad)
+	st.lower_pad(dock_pad, lift)
 	st.set_hatch(dock_pad, 1.0)   # (shut over you, down the shaft)
 	var l := xf.affine_inverse() * ship.global_position
 	if absf(l.x) > float(dock_pad["size"]) * 0.5 or absf(l.z) > float(dock_pad["size"]) * 0.5:
-		ship.global_transform = Transform3D(b, xf.origin + xf.basis.y * (ship.gear_h() - LIFT_DEPTH))
+		ship.global_transform = Transform3D(b, xf.origin + xf.basis.y * (ship.gear_h() - lift))
 	else:   # (the ship where it set down on the lift)
 		b = ship.global_basis
-		ship.global_position = xf.origin + xf.basis.y * (ship.gear_h() - LIFT_DEPTH) + xf.basis * Vector3(l.x, 0, l.z)
-	ship._land_to = Transform3D(b, ship.global_position + xf.basis.y * LIFT_DEPTH)
+		ship.global_position = xf.origin + xf.basis.y * (ship.gear_h() - lift) + xf.basis * Vector3(l.x, 0, l.z)
+	ship._land_to = Transform3D(b, ship.global_position + xf.basis.y * lift)
 	ship.state = "landed"
 	ship.set_legs(true)
 	ship.velocity = Vector3.ZERO

@@ -63,6 +63,15 @@ func setup(pl: CosmosPlanet, line: Dictionary, meshes: Dictionary, is_boat: bool
 		mi.visibility_range_end = 900.0
 		pv.add_child(mi)
 		_oars.append([pv, side])
+	if meshes.has("glow"):   # (a hover ship - hover_ship_look.gd: its pads' and thrusters' light)
+		set_meta("hover", true)
+		var gl := MeshInstance3D.new()
+		gl.name = "Glow"
+		gl.mesh = meshes["glow"]
+		gl.material_override = (load("res://scripts/world/sea/barge_meshes.gd") as GDScript).call("glow_mat")
+		gl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gl.visibility_range_end = 1400.0
+		add_child(gl)
 	_gang = _gangway(mat)
 	add_child(_gang)
 	_gang.visible = false
@@ -138,15 +147,33 @@ func pose(t: float, delta: float) -> void:
 	var sailing := leg == 3 and not bool(st["moored"])
 	_heel = move_toward(_heel, (0.045 if sailing and str(deck["kind"]) != "ferry" else 0.0), delta * 0.02)
 	var bas := Basis.looking_at(fw, up)
-	bas = bas * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, roll + _heel)
-	transform = Transform3D(bas, up * (R + heave * 0.9))
+	if has_meta("hover"):   # (riding over the waves: their swell felt a little; its heading eased - no snap - banked into its turns)
+		var pt := float(get_meta("pt", -1e9))
+		var dt := clampf(t - pt, 0.0, 0.25)
+		var wr := 0.0
+		if has_meta("fw") and absf(t - pt) < 1.0 and not bool(st["moored"]):
+			var sw: Array = (load("res://scripts/world/sea/river_traffic.gd") as GDScript).call("steer", get_meta("fw"), fw, up, float(get_meta("wr", 0.0)), dt)
+			fw = sw[0]
+			wr = sw[1]
+		set_meta("fw", fw)
+		set_meta("wr", wr)
+		set_meta("pt", t)
+		right = fw.cross(up).normalized()
+		var bank := clampf(-wr * absf(float(st.get("speed", 0.0))) / 9.8 * 0.6, -0.14, 0.14)
+		bas = Basis.looking_at(fw, up) * Basis(Vector3.RIGHT, pitch * 0.35) * Basis(Vector3.BACK, roll * 0.35 + bank)
+		var hv := float(deck.get("hover", 1.0))
+		var crest := maxf(maxf(hb, hs), maxf(maxf(hp, hr), hm))
+		transform = Transform3D(bas, up * (R + maxf(heave * 0.5, crest - hv + 0.15) + sin(t * 1.3 + float(int(ln.get("seed", 0)) % 13)) * 0.04))
+	else:
+		bas = bas * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, roll + _heel)
+		transform = Transform3D(bas, up * (R + heave * 0.9))
 	var sp := absf(float(st.get("speed", 0.0)))
 	speed_k = clampf(sp / maxf(float(ln.get("cruise", 6.0)), 0.5), 0.0, 1.0)
 	_run += sp * delta
 	# The sail: set on the open sea (a boat's down while it drifts on its grounds), brailed up in harbour.
 	var set_sail := sailing
-	_sail.visible = set_sail
-	_furled.visible = not set_sail
+	_sail.visible = set_sail and not has_meta("hover")
+	_furled.visible = not set_sail and not has_meta("hover")
 	for o: Array in _oars:   # (the oars: out and pulling in harbour and on the way out, shipped when moored)
 		var pv: Node3D = o[0]
 		var side: float = o[1]
@@ -280,7 +307,7 @@ func confine(l: Vector3, m: float) -> Vector3:
 				1: out.x = mx.x
 				2: out.z = mn.z
 				3: out.z = mx.z
-	return out
+	return (load("res://scripts/world/life/vessel_crew.gd") as GDScript).call("push", self, out)   # (its crew solid on its deck)
 
 
 ## Its point on the deck nearest `l` (ship-local), the deck's height.

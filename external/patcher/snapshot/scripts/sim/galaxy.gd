@@ -40,7 +40,11 @@ const NEED_PREMIUM := 2.0
 const NEED_FLAT := 25.0
 ## Empires at war use this much more weapons, fuel and medicine.
 const WAR_DEMAND := 1.3
-const TRADER_TARGET := 200        # galaxy-wide trader population (~3-4 a system: every port sees ships come and go)
+const TRADER_TARGET := 2400       # galaxy-wide trader population (~20 a system; 2026-12-08, was 200: the Minoans' palaces' halls - 48 pads each - busy)
+const PORT_PADS := 8               # an ordinary port's pads (CosmosStation: four platforms round its ring)
+const PALACE_PADS := 48            # a Minoan palace's hall's (minoan_palace_station_look.gd): the traders drawn to them by as much
+const PALACE_WAIT := Vector2(500.0, 1300.0)   # s a trader stays in a palace's port (the empire's great markets; an ordinary port's 5-15)
+const SPAWN_BURST := 40            # traders made at most a spawn tick (25 s) while there are fewer than TRADER_TARGET
 const CARGO_CAPACITY := 60        # player's hold for trade goods (units)
 ## Your standing with each empire (and with the independents), -100..100:
 ## [name, from] - the tier is the last whose `from` you've reached. Hostile:
@@ -1498,6 +1502,14 @@ func knows_station(station_id: String) -> bool:
 
 
 ## Who runs a station (its own empire: not always the system's owner).
+## A station's pads: a Minoan palace's hall's (not a floating base's) or an ordinary port's.
+func pads_at(station_id: String) -> int:
+	var st: Dictionary = stations.get(station_id, {})
+	if st.is_empty() or bool(st.get("floating", false)) or station_owner(station_id) != "minoa":
+		return PORT_PADS
+	return PALACE_PADS
+
+
 func station_owner(station_id: String) -> String:
 	var st: Dictionary = stations.get(station_id, {})
 	if st.is_empty():
@@ -1913,8 +1925,10 @@ func _process(delta: float) -> void:
 	_spawn_cd -= delta
 	if _spawn_cd <= 0.0:
 		_spawn_cd = 25.0
-		if traders.size() < TRADER_TARGET:
-			_spawn_trader()
+		var burst := mini(SPAWN_BURST, TRADER_TARGET - traders.size())
+		for i in burst:   # (a save of fewer - the old population: made up a burst at a time, the system you're in first)
+			var here: Array = systems.get(current_system, {}).get("stations", []) if i % 2 == 0 else []
+			_spawn_trader(_by_pads(here) if not here.is_empty() else "")
 
 
 const ECO_PER_FRAME := 2   # (stations a frame: ~60 goods each, ~0.2 ms a station)
@@ -1998,7 +2012,7 @@ func _spawn_trader(at_station := "") -> Dictionary:
 		for sid in stations:
 			if station_owner(sid) != "pirates":
 				options.append(sid)
-		at_station = options[_rng.randi() % options.size()]
+		at_station = _by_pads(options)
 	var st: Dictionary = stations[at_station]
 	var pick := _rng.randf()
 	var role_name := "trader"
@@ -2016,10 +2030,29 @@ func _spawn_trader(at_station := "") -> Dictionary:
 		"name": SHIP_NAMES[_rng.randi() % SHIP_NAMES.size()], "cargo": {}, "credits": _rng.randi_range(600, 1600),
 		"capacity": 60 if role_name == "trader" else (40 if role_name == "miner" else 15),
 		"role": role_name,
-		"system": st["system"], "state": "docked", "station": at_station, "wait": _rng.randf_range(2.0, 40.0),
+		"system": st["system"], "state": "docked", "station": at_station,
+		"wait": _rng.randf_range(2.0, 40.0) if pads_at(at_station) <= PORT_PADS else _rng.randf_range(20.0, PALACE_WAIT.y),
 		"legs": [], "t": 0.0, "live": false, "dest": ""}
 	traders[id] = rec
 	return rec
+
+
+## One of the stations `ids`, each as likely as its pads (a palace's hall six times an ordinary port).
+func _by_pads(ids: Array) -> String:
+	var total := 0
+	for sid in ids:
+		if stations.has(str(sid)) and station_owner(str(sid)) != "pirates":
+			total += pads_at(str(sid))
+	if total == 0:
+		return ""   # (none to have: anywhere - _spawn_trader's own pick)
+	var pick := _rng.randi() % total
+	for sid in ids:
+		if not stations.has(str(sid)) or station_owner(str(sid)) == "pirates":
+			continue
+		pick -= pads_at(str(sid))
+		if pick < 0:
+			return str(sid)
+	return str(ids[0])
 
 
 const TRADER_SLICES := 4      # the abstract traders advanced at most a quarter a frame, round robin
@@ -2130,7 +2163,7 @@ func _arrive(r: Dictionary) -> void:
 		st["stock"][c] = st["stock"].get(c, 0.0) + n
 	r["cargo"].clear()
 	r["credits"] = maxi(r["credits"], 300)   # empires keep their merchants afloat
-	r["wait"] = _rng.randf_range(5.0, 15.0)
+	r["wait"] = _rng.randf_range(5.0, 15.0) if pads_at(str(r["station"])) <= PORT_PADS else _rng.randf_range(PALACE_WAIT.x, PALACE_WAIT.y)
 
 
 func _depart(r: Dictionary) -> void:
@@ -2266,11 +2299,13 @@ func _plan_trade(r: Dictionary, from: Dictionary) -> Dictionary:
 					profit += NEED_PREMIUM * short * float(Items.ITEMS[c]["value"]) + NEED_FLAT * short
 				var score := profit * minf(cap, g[2] * 0.4) / travel
 				score *= _rng.randf_range(0.8, 1.2)   # some variety
+				score *= sqrt(float(pads_at(str(sid))) / PORT_PADS)   # (a palace's great market draws them)
 				if score > best["score"]:
 					best = {"item": c, "dest": d, "score": score}
 	if best["item"] == "":
 		var options: Array = systems[from["system"]]["stations"]
-		best["dest"] = stations[options[_rng.randi() % options.size()]]
+		var pick := _by_pads(options)
+		best["dest"] = stations[pick if pick != "" else str(options[_rng.randi() % options.size()])]
 	return best
 
 

@@ -22,14 +22,35 @@ extends RefCounted
 ##   RT.state(ln, t)                  # {pos (planet-local, on the water), fwd, speed, moored, at ("a"/"b"/"")}
 
 const PW := preload("res://scripts/world/space/planet_water.gd")
+const LOOK := preload("res://scripts/world/looks/hover_barge_look.gd")
+const FMT := 3                    # the lines' make (2: the hover barges' - smoothed ways, speed profiles; river_boats.gd's key)
 const BOATS := 2                  # barges a connection
-const STAY := 140.0               # s moored at each end
-const ROW := 2.0                  # m/s: rowing in still water
-const CANAL := 1.3                # m/s: in a town's canals
-const SEA := 2.6                  # m/s: along the shore to a harbour
+const STAY := 25.0                # s at each stop (its ends: a city's berth, a harbour's quay) - was 140
+const ROW := 2.0                  # m/s: (the oared barges' - before 2026-12-08) rowing in still water
+const CANAL := 1.3                # m/s: (theirs) in a town's canals
+const SEA := 2.6                  # m/s: (theirs) along the shore to a harbour
+const RIVER_V := 48.0             # m/s: a hover barge on a river (2026-12-08: 24, then doubled - the oared barges went 2: 0.7 upstream to 5 down)
+const CANAL_V := 18.0             # m/s: ...in a town's canals, on the straight (the oared: 1.3)
+const SEA_V := 56.0               # m/s: ...along the shore (2026-12-08: 28, then doubled; the oared: 2.6)
+const CURRENT_K := 0.35           # of the river's current with it (or against it), at most CURRENT_MAX
+const CURRENT_MAX := 3.0
+const A_LAT := 2.2                # m/s2: the most it swings round a bend (its speed there: sqrt(A_LAT x the bend's radius))
+const ACCEL := 4.0                # m/s2 away from a stop
+const BRAKE := 4.0                # m/s2 into one, or a bend
+const MIN_V := 2.0                # m/s: the least it goes under way (round the tightest corner)
+const STEP := 3.0                 # m between a way's points (laid out again, smoothed)
+const DOCK_T := 5.0               # s: its deck brought level with the landing over the last of a trip (and back after)
+const MAX_TURN := 1.6             # rad/s: the most its heading swings (river_barge.gd holds it to this)
+const TURN_ACC := 2.5             # rad/s2: how fast its swing itself picks up or dies away (no snap into a turn)
+const HAIRPIN := 1.75             # rad: a way's points turning sharper than this left out (no doubling back)
+const TURN_K := 3.0               # 1/s: its swing toward its way's heading (the error's share a second)
+const LANE_MIN := 1.6             # m: its lane off the middle at the least (two pass, a hull's beam and some apart - on a
+                                  # narrow stream hovering out over its bank a little; its middle kept 0.6 m in the water)
+const LANE_SEA := 5.0             # m: ...on open water (the sea's ways: shared by both ways of a connection)
+const LANE_GAP := 0.5             # m: kept off the river's edge (its lane: to the right of the middle, as far as the water allows)
 const MOUTH_NEAR := 900.0         # m: a harbour this near a river's mouth is its
 const COAST_MAX := 5000.0         # m: two cities' river mouths this near - a way along the shore between them
-const BEAM := 2.6                 # m (the barge's: its berth beside the steps, its lane round the ring the outer side)
+const BEAM := 2.8                 # m (the barge's - hover_barge_look.gd's BEAM: its berth beside the steps, its lane round the ring the outer side)
 const LANE := TownCanal.CITY_HW - BEAM * 0.5 - 0.1   # m off a ring canal's middle: the boats under way keep to the outer side
 const RAMP := 8.0                 # m along the canal to pull over to its berth
 const NAMES := ["Kallirhoe", "Asopis", "Peneia", "Ladonis", "Acheloa", "Alpheia", "Kephissa", "Ismenis", "Strymonis", "Kaistria",
@@ -214,8 +235,8 @@ static func lines(shape, towns: Array, ports: Array) -> Array:
 			if not ok:
 				continue
 			var legs: Array = cn[4]
-			var fwd := _track(shape, towns, ports, ends[0], legs, ends[1], false)
-			var back := _track(shape, towns, ports, ends[1], legs, ends[0], true)
+			var fwd := _track2(shape, towns, ports, ends[0], legs, ends[1], false)
+			var back := _track2(shape, towns, ports, ends[1], legs, ends[0], true)
 			if fwd.is_empty() or back.is_empty():
 				continue
 			var name := ""
@@ -230,8 +251,9 @@ static func lines(shape, towns: Array, ports: Array) -> Array:
 			var home: Dictionary = towns[int(cn[1])]
 			var ln := {"id": "rb%d_%d" % [ci, k], "a": [cn[0], cn[1]], "b": [cn[2], cn[3]], "empire": str(home.get("empire", "minoa")),
 				"name": name, "seed": seed, "tracks": [fwd["pts"], back["pts"]], "times": [fwd["t"], back["t"]],
-				"trip": [float(fwd["t"][fwd["t"].size() - 1]), float(back["t"][back["t"].size() - 1])], "stay": STAY, "kind": "barge",
-				"length": [fwd["len"], back["len"]]}
+				"trip": [float(fwd["t"][fwd["t"].size() - 1]), float(back["t"][back["t"].size() - 1])], "stay": STAY, "kind": "hover_barge",
+				"length": [fwd["len"], back["len"]], "fmt": FMT, "tan": [fwd["tan"], back["tan"]], "vel": [fwd["vel"], back["vel"]],
+				"bank": [fwd["bank"], back["bank"]], "town": [fwd["town"], back["town"]], "ends": [ends[0], ends[1]]}
 			ln["cycle"] = STAY * 2.0 + float(ln["trip"][0]) + float(ln["trip"][1])
 			ln["phase"] = float(k) / BOATS * float(ln["cycle"]) + float(seed % 97)
 			out.append(ln)
@@ -587,6 +609,8 @@ static func _track(shape, towns: Array, ports: Array, a: Array, legs: Array, b: 
 ## Where boat `ln` is at time `t` (the galaxy's clock): {pos (planet-local, on the water), fwd (unit), speed (m/s),
 ## moored, at ("a" / "b" moored there, "" under way)}.
 static func state(ln: Dictionary, t: float) -> Dictionary:
+	if ln.has("vel"):
+		return state2(ln, t)
 	var cyc := float(ln["cycle"])
 	var e := fposmod(t + float(ln["phase"]), cyc)
 	var stay := float(ln["stay"])
@@ -618,3 +642,443 @@ static func _along(tr: PackedVector3Array, times: PackedFloat32Array, e: float) 
 	var seg := tr[hi] - tr[lo]
 	return {"pos": tr[lo].lerp(tr[hi], k), "fwd": seg.normalized() if seg.length_squared() > 1e-6 else Vector3.FORWARD,
 		"speed": seg.length() / dt, "moored": false, "at": ""}
+
+
+# --- The hover barges' ways (FMT 2): laid out evenly, smoothed, a lane each way, a speed for every point ----------
+
+## The deck's height over the water at a city's berth: level with the step of its flight beside the barge's middle
+## (TownCanal.BERTH_STEP - or the one nearest the deck's own height, within its reach) - read from the canals' numbers
+## now (they may change live).
+static func dock_town() -> float:
+	var q := float(TownCanal.QUAY)
+	var bed := float(TownPlaces.BED_Y)
+	var wy := float(TownPlaces.WATER_Y)
+	var n := int(TownCanal.FLIGHT)
+	var best := LOOK.DECK_Y
+	var bd := INF
+	for k in n:
+		var h := q - (k + 1) * (q - bed) / (n + 1) - wy
+		if h < LOOK.DECK_MIN or h > LOOK.DECK_MAX:
+			continue
+		var d := absf(k - int(TownCanal.BERTH_STEP)) * 10.0 + absf(h - LOOK.DECK_Y)   # (its berth's step first)
+		if d < bd:
+			bd = d
+			best = h
+	return best
+
+
+## The deck's height over the water at the stop of end `e` (["town", i, berth] / ["port", i, slot]).
+static func dock_h(e: Array) -> float:
+	return dock_town() if str(e[0]) == "town" else clampf(float(SeaPorts.QUAY_H), LOOK.DECK_MIN, LOOK.DECK_MAX)
+
+
+## A city's part of a trip for a hover barge: as _town_leg (its berth, round its ring, the outlet) - the outlet's way out
+## kept to its own side of the water (inbound the outer, outbound the other: they pass). [pts, speed, half width (-1:
+## no lane of its own), town].
+static func _town_leg2(shape, site: Dictionary, ti: int, bt: Dictionary, out: bool) -> Array:
+	var r: Array = _town_leg(shape, site, bt, out)
+	var pts: PackedVector3Array = r[0]
+	var xf := CosmosTown.frame(site, shape.radius)
+	var inv := xf.affine_inverse()
+	var oz := TownCanal.out_z(str(site["kind"]), str(site.get("empire", "")))
+	var L := TownStreets.lines(str(site["kind"]), str(site.get("empire", "")))
+	var rx := float((L["x"] as Array).filter(func(l): return float(l[0]) > 0.1)[0][0])
+	var sp := PackedFloat32Array()
+	var hw := PackedFloat32Array()
+	var tw := PackedInt32Array()
+	for i in pts.size():
+		var l := inv * pts[i]
+		if out and not is_nan(oz) and l.x < -rx - 0.5 and absf(l.z - oz) < TownCanal.CITY_HW + 1.0:   # (out along the outlet - past the ring: over to its other side)
+			var k := clampf((-rx - 3.0 - l.x) / 20.0, 0.0, 1.0)
+			k = k * k * (3.0 - 2.0 * k)
+			l.z = lerpf(oz + LANE, oz - LANE, k)
+			pts[i] = xf * l
+		sp.append(CANAL_V)
+		hw.append(-1.0)
+		tw.append(ti)
+	return [pts, sp, hw, tw]
+
+
+## A harbour's part of a trip for a hover barge: from the river's mouth along the shore, in by its own lane between
+## the piers and the ships' berths (stop_of: clear of them), round alongside the quay's front - its side to it, level -
+## and out again by its other lane past the pier heads. [pts, speed, half width (-1: kept to the line), town] - [] where
+## no way.
+static func _port_leg2(shape, p: Dictionary, slot: int, mouth: Vector3, out: bool) -> Array:
+	var R: float = shape.radius
+	var st := stop_of(p, slot)
+	var x0: float = st["x"]
+	var g: float = st["g"]
+	var zq: float = st["z"]
+	var head := float(SeaPorts.plan(p)["head"])
+	var y := -SeaPorts.QUAY_H
+	var xl := x0 + g * 5.0 if out else x0 - g * 6.5   # (its lane: in on one side of its stop, out on the other)
+	var off := SeaPorts.to_world(p, R, Vector3(xl, y, head + 30.0)).normalized()
+	var way := _sea_way(shape, mouth, off)
+	if way.is_empty():
+		return []
+	var near: Array = []   # (design space, in its order of sailing)
+	if out:
+		near = [Vector3(x0, y, zq), Vector3(x0 + g * 1.5, y, zq), Vector3(x0 + g * 3.8, y, zq + 0.8), Vector3(x0 + g * 5.0, y, zq + 3.5), Vector3(xl, y, zq + 7.0), Vector3(xl, y, head + 12.0)]
+	else:
+		near = [Vector3(xl, y, head + 12.0), Vector3(xl, y, zq + 7.0), Vector3(xl + g * 0.6, y, zq + 3.0), Vector3(x0 - g * 3.6, y, zq + 0.6), Vector3(x0 - g * 2.0, y, zq), Vector3(x0, y, zq)]
+	var pts := PackedVector3Array()
+	var hw := PackedFloat32Array()
+	var sp := PackedFloat32Array()
+	if out:
+		for q: Vector3 in near:
+			pts.append(SeaPorts.to_world(p, R, q).normalized() * R)
+			hw.append(-1.0)
+			sp.append(CANAL_V)
+		var wr := way.duplicate()
+		wr.reverse()
+		for q: Vector3 in wr:
+			pts.append(q * R)
+			hw.append(40.0)
+			sp.append(SEA_V)
+	else:
+		for q: Vector3 in way:
+			pts.append(q * R)
+			hw.append(40.0)
+			sp.append(SEA_V)
+		for q: Vector3 in near:
+			pts.append(SeaPorts.to_world(p, R, q).normalized() * R)
+			hw.append(-1.0)
+			sp.append(CANAL_V)
+	var tw := PackedInt32Array()
+	tw.resize(pts.size())
+	tw.fill(-1)
+	return [pts, sp, hw, tw]
+
+
+## A harbour's stop for the hover barges (design space): {x (its middle along the quay), z (its middle out from the
+## quay's front: its side against it), g (the way it heads there: +1 / -1)} - where its lanes in (x - g 6.5) and out
+## (x + g 5) and its turn alongside keep clear of the piers and of the ships lying at their berths (SeaTraffic's widest
+## beam), within the quay's front. A harbour's: between its piers' inner berths; a jetty's: past its pier's ships,
+## heading away from it.
+static func stop_of(p: Dictionary, slot := 0) -> Dictionary:
+	var P := SeaPorts.plan(p)
+	var big := str(P["kind"]) == "harbour"
+	var zq := SeaPorts.FRONT_Z + LOOK.BEAM * 0.5 + 0.12
+	if big:
+		return {"x": 0.0, "z": zq, "g": 1.0 if slot % 2 == 0 else -1.0}
+	var sx := 1.0 if slot % 2 == 0 else -1.0
+	var hw := float(P["hw"])
+	var x0 := minf(20.0, hw - 7.0)
+	return {"x": sx * x0, "z": zq, "g": sx}
+
+
+## (Tests) The hover barges' stop at `p` as boxes of design space (x, z): what its hull sweeps there - [Rect2...].
+static func stop_rects(p: Dictionary, slot := 0) -> Array:
+	var st := stop_of(p, slot)
+	var x0: float = st["x"]
+	var g: float = st["g"]
+	var head := float(SeaPorts.plan(p)["head"])
+	var hb := LOOK.BEAM * 0.5 + 0.1
+	var lo := minf(x0 - g * 6.5, x0 + g * 5.0) - hb
+	var hi := maxf(x0 - g * 6.5, x0 + g * 5.0) + hb
+	return [Rect2(x0 - LOOK.LEN * 0.5, SeaPorts.FRONT_Z, LOOK.LEN, LOOK.BEAM + 0.3), Rect2(lo, SeaPorts.FRONT_Z + 1.0, hi - lo, head + 12.0 - SeaPorts.FRONT_Z)]
+
+
+## One way of a hover barge's round (as _track): {pts, t, len, tan, vel, bank, town} - every STEP m, smoothed.
+static func _track2(shape, towns: Array, ports: Array, a: Array, legs: Array, b: Array, rev: bool) -> Dictionary:
+	var w = shape.water
+	var R: float = shape.radius
+	var L2: Array = []
+	for lg: Dictionary in legs:
+		var l: Array = Array(lg["river"]) if lg.has("river") else (lg["sea"] as Array).duplicate()
+		if rev:
+			l.reverse()
+		L2.append({"river": l} if lg.has("river") else {"sea": l})
+	if rev:
+		L2.reverse()
+	if L2.is_empty() or not L2[0].has("river") or not L2[L2.size() - 1].has("river"):
+		return {}
+	var first: Array = L2[0]["river"]
+	var last: Array = L2[L2.size() - 1]["river"]
+	if first.is_empty() or last.is_empty():
+		return {}
+	var P := PackedVector3Array()
+	var S := PackedFloat32Array()
+	var H := PackedFloat32Array()
+	var T := PackedInt32Array()
+	var put := func(r: Array) -> void:
+		P.append_array(r[0])
+		S.append_array(r[1])
+		H.append_array(r[2])
+		T.append_array(r[3])
+	var head: Array = _town_leg2(shape, towns[int(a[1])], int(a[1]), a[2], true) if a[0] == "town" else _port_leg2(shape, ports[int(a[1])], int(a[2]), w.pts[first[0]].normalized(), true)
+	if head.is_empty():
+		return {}
+	put.call(head)
+	for lg: Dictionary in L2:
+		if lg.has("sea"):
+			for q: Vector3 in lg["sea"]:
+				P.append(q * R)
+				S.append(SEA_V)
+				H.append(40.0)
+				T.append(-1)
+			continue
+		var ids: Array = lg["river"]
+		for q in ids.size():
+			var i: int = ids[q]
+			var nx: int = ids[mini(q + 1, ids.size() - 1)]
+			var down: bool = w.rid[nx] == w.rid[i] and nx > i or (w.rid[nx] != w.rid[i] and w.lvl[nx] <= w.lvl[i])
+			var cur := minf(float(w.spd[i]) * CURRENT_K, CURRENT_MAX)
+			P.append(w.pts[i].normalized() * (R + w.lvl[i]))
+			S.append(RIVER_V + (cur if down else -cur))
+			H.append(float(w.hw[i]))
+			T.append(-1)
+	var tail: Array = _town_leg2(shape, towns[int(b[1])], int(b[1]), b[2], false) if b[0] == "town" else _port_leg2(shape, ports[int(b[1])], int(b[2]), w.pts[last[last.size() - 1]].normalized(), false)
+	if tail.is_empty():
+		return {}
+	put.call(tail)
+	return _finish(P, S, H, T, shape)
+
+
+## A way's raw points (planet-local, on the water), their speeds, half widths of their water (-1: keep to the point -
+## a canal's lane, a berth) and towns: laid out every STEP m, smoothed (its ends kept: the berths, the quays), each
+## point moved over to its lane (right of the middle, as far as its water's half width lets it), then its speeds - none
+## faster than its bends allow (A_LAT), into and out of its stops (BRAKE, ACCEL) - and its times.
+static func _finish(P: PackedVector3Array, S: PackedFloat32Array, H: PackedFloat32Array, T: PackedInt32Array, shape = null) -> Dictionary:
+	# (no doubling back: a point its way turns sharper than HAIRPIN at - a sea way's last cell past where it joins a
+	# harbour's lane, a river's point behind a mouth - left out; its ends kept)
+	var cut := true
+	while cut and P.size() > 3:
+		cut = false
+		for i in range(1, P.size() - 1):
+			var d0 := P[i] - P[i - 1]
+			var d1 := P[i + 1] - P[i]
+			if d0.length_squared() < 1e-6 or d1.length_squared() < 1e-6 or d0.angle_to(d1) > HAIRPIN:
+				P.remove_at(i)
+				S.remove_at(i)
+				H.remove_at(i)
+				T.remove_at(i)
+				cut = true
+				break
+	var n0 := P.size()
+	if n0 < 2:
+		return {}
+	# (laid out evenly: STEP m apart along it)
+	var pts := PackedVector3Array([P[0]])
+	var sp := PackedFloat32Array([S[0]])
+	var hw := PackedFloat32Array([H[0]])
+	var tw := PackedInt32Array([T[0]])
+	var carry := 0.0
+	for i in range(1, n0):
+		var a := P[i - 1]
+		var b := P[i]
+		var d := a.distance_to(b)
+		var s := STEP - carry
+		while s < d:
+			var k := s / d
+			pts.append(a.lerp(b, k))
+			sp.append(minf(S[i - 1], S[i]))
+			hw.append(minf(H[i - 1], H[i]) if H[i - 1] >= 0.0 and H[i] >= 0.0 else -1.0)
+			tw.append(T[i - 1] if T[i - 1] >= 0 and T[i] >= 0 else -1)
+			s += STEP
+		carry = d - (s - STEP)
+	if pts[pts.size() - 1].distance_to(P[n0 - 1]) > 0.3:
+		pts.append(P[n0 - 1])
+		sp.append(S[n0 - 1])
+		hw.append(H[n0 - 1])
+		tw.append(T[n0 - 1])
+	else:
+		pts[pts.size() - 1] = P[n0 - 1]
+	var n := pts.size()
+	var raw := pts.duplicate()
+	var rad := PackedFloat32Array()
+	for i in n:
+		rad.append(pts[i].length())
+	# (its lane: off the middle to its right - smoothed along, so it eases over)
+	var off := PackedFloat32Array()
+	off.resize(n)
+	for i in n:
+		off[i] = 0.0 if hw[i] < 0.0 else clampf(hw[i] - LOOK.BEAM * 0.5 - LANE_GAP, clampf(hw[i] - 0.6, 0.0, LANE_MIN), LANE_SEA if hw[i] >= 20.0 else LOOK.BEAM * 0.5 + 0.45)
+	for i in range(1, n):   # (eased over: 1 m across in 12 along at the most)
+		off[i] = minf(off[i], off[i - 1] + STEP / 12.0)
+	for i in range(n - 2, -1, -1):
+		off[i] = minf(off[i], off[i + 1] + STEP / 12.0)
+	for _p in 8:
+		var o2 := off.duplicate()
+		for i in range(1, n - 1):
+			o2[i] = (off[i - 1] + off[i] * 2.0 + off[i + 1]) * 0.25 if hw[i] >= 0.0 else 0.0
+		off = o2
+	var keep := 2   # (its ends: the berth's line, the quay's)
+	for pass_ in 6:
+		var q := pts.duplicate()
+		for i in range(keep, n - keep):
+			q[i] = pts[i] * 0.5 + (pts[i - 1] + pts[i + 1]) * 0.25
+		pts = q
+	for i in n:
+		pts[i] = pts[i].normalized() * rad[i]
+	var tan := _tangents(pts)
+	for i in n:
+		if off[i] > 0.0:
+			var up := pts[i].normalized()
+			pts[i] += tan[i].cross(up).normalized() * off[i]
+	for pass_ in 2:
+		var q := pts.duplicate()
+		for i in range(keep, n - keep):
+			q[i] = pts[i] * 0.5 + (pts[i - 1] + pts[i + 1]) * 0.25
+		pts = q
+	for i in n:
+		pts[i] = pts[i].normalized() * rad[i]
+	# (smoothed round a headland, a river's inner bank onto the land: drawn back toward its water's line there)
+	if shape != null:
+		for _it in 5:
+			var moved := false
+			for i in n:
+				if hw[i] < 0.0 or tw[i] >= 0:
+					continue
+				var d := pts[i].normalized()
+				if shape.height(d) > rad[i] - shape.radius - 0.1:
+					pts[i] = pts[i].lerp(raw[i], 0.5).normalized() * rad[i]
+					moved = true
+			if not moved:
+				break
+		for i in n:   # (still over a shoal, a sea way's corner of land: it hovers over it - never through it)
+			if tw[i] >= 0:
+				continue
+			var d := pts[i].normalized()
+			var g: float = shape.height(d)
+			if g > pts[i].length() - shape.radius - 0.05:
+				pts[i] = d * (shape.radius + g + 0.05)
+	tan = _tangents(pts)
+	# (its bends: how sharp, over a boat's length; signed - left positive)
+	var kap := PackedFloat32Array()
+	kap.resize(n)
+	for i in range(1, n - 1):
+		var up := pts[i].normalized()
+		var a := tan[i - 1]
+		var b := tan[i + 1]
+		var ang := atan2(up.dot(a.cross(b)), a.dot(b))
+		kap[i] = ang / maxf(pts[i - 1].distance_to(pts[i + 1]), 0.1)
+	var kav := PackedFloat32Array()
+	kav.resize(n)
+	for i in n:
+		var m := 0.0
+		for j in range(maxi(i - 2, 0), mini(i + 3, n)):
+			m = maxf(m, absf(kap[j]))
+		kav[i] = m
+	var vel := PackedFloat32Array()
+	vel.resize(n)
+	for i in n:
+		vel[i] = maxf(minf(sp[i], sqrt(A_LAT / maxf(kav[i], 1e-5))), MIN_V)
+	vel[0] = 0.0
+	vel[n - 1] = 0.0
+	for i in range(1, n):
+		vel[i] = minf(vel[i], sqrt(vel[i - 1] * vel[i - 1] + 2.0 * ACCEL * pts[i].distance_to(pts[i - 1])))
+	for i in range(n - 2, -1, -1):
+		vel[i] = minf(vel[i], sqrt(vel[i + 1] * vel[i + 1] + 2.0 * BRAKE * pts[i].distance_to(pts[i + 1])))
+	var t := PackedFloat32Array([0.0])
+	var L := 0.0
+	var bank := PackedFloat32Array()
+	bank.resize(n)
+	for i in n:
+		bank[i] = clampf(vel[i] * vel[i] * kap[i] / 9.8 * 0.7, -0.12, 0.12)
+	for i in range(1, n):
+		var d := pts[i].distance_to(pts[i - 1])
+		L += d
+		t.append(t[i - 1] + 2.0 * d / maxf(vel[i] + vel[i - 1], 0.4))
+	return {"pts": pts, "t": t, "len": L, "tan": tan, "vel": vel, "bank": bank, "town": tw}
+
+
+## Each point's way ahead (unit, along the water): its neighbours' difference.
+static func _tangents(pts: PackedVector3Array) -> PackedVector3Array:
+	var n := pts.size()
+	var out := PackedVector3Array()
+	out.resize(n)
+	for i in n:
+		var d := pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]
+		var up := pts[i].normalized()
+		d -= up * d.dot(up)
+		out[i] = d.normalized() if d.length_squared() > 1e-8 else (out[i - 1] if i > 0 else Vector3.FORWARD)
+	return out
+
+
+## Where a hover barge `ln` (FMT 2) is at `t`: {pos (planet-local, on the water's line), fwd, speed, bank (rad, into its
+## turn), moored, at ("a"/"b" at that stop, "" under way), to (the end it's bound for), eta (s to it), left (s till it
+## leaves, at a stop), dk (0 cruising .. 1 its deck level with the landing), end (the end whose landing that is), town
+## (its point's town: -1 none), leg, k (where along: its point's index)}.
+static func state2(ln: Dictionary, t: float) -> Dictionary:
+	var cyc := float(ln["cycle"])
+	var e := fposmod(t + float(ln["phase"]), cyc)
+	var stay := float(ln["stay"])
+	for leg in 2:
+		var tr: PackedVector3Array = ln["tracks"][leg]
+		var me := "a" if leg == 0 else "b"
+		var other := "b" if leg == 0 else "a"
+		if e < stay:
+			return {"pos": tr[0], "fwd": (ln["tan"][leg] as PackedVector3Array)[0], "speed": 0.0, "bank": 0.0, "moored": true, "at": me, "to": other,
+				"eta": 0.0, "left": stay - e, "dk": 1.0, "end": me, "town": int((ln["town"][leg] as PackedInt32Array)[0]), "leg": leg, "k": 0}
+		e -= stay
+		var trip := float(ln["trip"][leg])
+		if e < trip:
+			var s := _along2(ln, leg, e)
+			var k0 := clampf(1.0 - e / DOCK_T, 0.0, 1.0)
+			var k1 := clampf(1.0 - (trip - e) / DOCK_T, 0.0, 1.0)
+			s["dk"] = maxf(k0 * k0 * (3.0 - 2.0 * k0), k1 * k1 * (3.0 - 2.0 * k1))
+			s["end"] = me if e < trip * 0.5 else other
+			s["to"] = other
+			s["eta"] = trip - e
+			s["left"] = 0.0
+			s["leg"] = leg
+			return s
+		e -= trip
+	return state2(ln, t + 0.001)
+
+
+static func _along2(ln: Dictionary, leg: int, e: float) -> Dictionary:
+	var tr: PackedVector3Array = ln["tracks"][leg]
+	var times: PackedFloat32Array = ln["times"][leg]
+	var lo := 0
+	var hi := times.size() - 1
+	while hi - lo > 1:
+		var mid := (lo + hi) >> 1
+		if times[mid] <= e:
+			lo = mid
+		else:
+			hi = mid
+	var dt := maxf(times[hi] - times[lo], 1e-4)
+	var k := clampf((e - times[lo]) / dt, 0.0, 1.0)
+	var tan: PackedVector3Array = ln["tan"][leg]
+	var vel: PackedFloat32Array = ln["vel"][leg]
+	var bank: PackedFloat32Array = ln["bank"][leg]
+	var tw: PackedInt32Array = ln["town"][leg]
+	return {"pos": tr[lo].lerp(tr[hi], k), "fwd": tan[lo].slerp(tan[hi], k) if tan[lo].dot(tan[hi]) > -0.9 else tan[hi], "speed": lerpf(vel[lo], vel[hi], k),
+		"bank": lerpf(bank[lo], bank[hi], k), "moored": false, "at": "", "town": int(tw[lo]) if tw[lo] == tw[hi] else -1, "k": lo}
+
+
+## Its heading a frame on (river_barge.gd; the tests): from `pf` toward its way's `want` about `up`, swinging at `w`
+## rad/s - the swing eased toward TURN_K x the angle off (MAX_TURN at most), changed TURN_ACC x dt at most a frame: no
+## snap, no jerk. Returns [heading, swing]. (Turned right round - a stop's new leg - it's set at once: moored, unseen.)
+static func steer(pf: Vector3, want: Vector3, up: Vector3, w: float, dt: float) -> Array:
+	pf = (pf - up * pf.dot(up)).normalized()
+	want = (want - up * want.dot(up)).normalized()
+	if pf.length_squared() < 0.5:
+		return [want, 0.0]
+	var err := atan2(up.dot(pf.cross(want)), clampf(pf.dot(want), -1.0, 1.0))
+	if absf(err) > 2.6:
+		return [want, 0.0]
+	var wd := clampf(err * TURN_K, -MAX_TURN, MAX_TURN)
+	# (braking in time: never more swing than can die away over the angle that's left)
+	var stop_w := sqrt(2.0 * TURN_ACC * absf(err))
+	wd = clampf(wd, -stop_w, stop_w)
+	w = move_toward(w, wd, TURN_ACC * dt)
+	return [pf.rotated(up, w * dt).normalized(), w]
+
+
+## The water's top under a hull `hl` x `hw` (half length, half beam) at `pos` (planet-local) heading `fwd`: the highest
+## of the water's surface under its middle and its four corners where the water's to be seen (over the ground there) -
+## m above the radius; -INF where there's none.
+static func water_top(shape, pos: Vector3, fwd: Vector3, hl: float, hw: float) -> float:
+	var up := pos.normalized()
+	var f := (fwd - up * fwd.dot(up)).normalized()
+	var r := f.cross(up).normalized()
+	var top: float = shape.water_level(up)
+	for c: Vector3 in [f * hl + r * hw, f * hl - r * hw, -f * hl + r * hw, -f * hl - r * hw]:
+		var d := (pos + c).normalized()
+		var w: float = shape.water_level(d)
+		if w > top and w > shape.height(d):
+			top = w
+	return top

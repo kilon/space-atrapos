@@ -86,9 +86,9 @@
    "change": "Your crew's life is tied to Cosmos.docked and Cosmos.hangar; an NPC crew's to its pad (CosmosHangar._npc_loaders)."
   },
   "func _serve_npc": {
-   "hash": "7bb76487a3ca",
+   "hash": "7824ad664e76",
    "role": "A trader on its pad: its manifest read once, trips given out, its stay held while they work.",
-   "how": "Once down (and its hold known - _hold_known), the plan's unload and load split into containers; out no more than its hold has, in no more than the room then; trips given; up again - queues cleared.",
+   "how": "Once down (CosmosStation.ship_down - its lift, or a palace's floor) and its hold known (_hold_known), the plan's unload and load split into containers; out no more than its hold has, in no more than the room then; trips given; up again - queues cleared.",
    "why": "Only what fits is fetched: no container loaded into a full hold.",
    "change": "The caps come from the arm (stocked, free_slots)."
   },
@@ -142,9 +142,9 @@
    "change": "Read by the ship's wait (meta loading), _blocked and the tests."
   },
   "func step": {
-   "hash": "2d2acab01dad",
+   "hash": "711a956f2cee",
    "role": "(Each frame, time-paced) Its trips. In: out of its place to the rack, deck under a container, lifted and clamped, back out, down; out through the doors round its ship to a standing place, then lined up square with its deck at the hatch's level and the hatch open, in to the pick point, the container handed over, back out, down. Out: the same the other way. Idle: home.",
-   "how": "A match on _phase. line_up turns square, lifts the deck, opens the hatch and waits until the leaves are fully swung (_open_k) and the arm is clear. in_to_pick and hand tell the arm the deck's height (_tell_deck); back_out takes that back and shuts the hatch on the crew's last trip.",
+   "how": "A match on _phase. line_up turns square, lifts the deck, opens the hatch and waits until the leaves are fully swung (_open_k) and the arm is clear. in_to_pick and hand tell the arm the deck's height (_tell_deck); back_out takes that back and shuts the hatch on the crew's last trip. The arm is read through _arm_of (null if freed).",
    "why": "The leaves sweep the ground in front of the hatch, so nothing drives in before they are back; the arm reaches the deck only while the loader is there.",
    "change": "A new phase goes in the match and in the phase lists of _door_free, _crew_coming and _place."
   },
@@ -163,9 +163,9 @@
    "change": "Its parking place is the warehouse's take_park."
   },
   "func _hand_over": {
-   "hash": "79d8a858eced",
+   "hash": "7f42c2a44d1a",
    "role": "The container across: from the loader's deck to the arm, or from the arm to the deck - or slid through the hatch where there's no arm. True when done.",
-   "how": "In: unclamp, offer the container to the arm (take_in), wait for it to be lifted off the deck, then wait for the arm to be clear; full hold sends it back out. Out: ask the arm (bring_out), adopt what it delivers, clamp. No arm: slide by time.",
+   "how": "The arm through _arm_of. In: unclamp, offer the container to the arm (take_in), wait for it to be lifted off the deck, then wait for the arm to be clear; full hold sends it back out. Out: ask the arm (bring_out), adopt what it delivers, clamp. No arm: slide by time.",
    "why": "The loader and the arm never hold it both: the flags flip only when the other has it.",
    "change": "A new kind of hand-over is a branch on the arm's methods."
   },
@@ -378,11 +378,11 @@
    "hash": "67ab07d60dd6"
   },
   "func _rank": {
-   "role": "Its right of way among the port's loaders: close work at the rack or the ship (4), the turn at the hatch (3), a trip under way (2), parked (5 - never moved).",
-   "how": "From its phase, whether it holds the hatch, whether it's busy.",
-   "why": "The one of lower rank yields in _keep_apart, so precise moves are never knocked off their line.",
+   "role": "Its right of way among the port's loaders: close work at the rack or the ship (4), the turn at the hatch (3), a trip under way (2), done and on its way home (1), parked (5 - never moved).",
+   "how": "From its phase, whether it holds the hatch, whether it's busy; not busy but off its parking place (more than 1 m): on its way home.",
+   "why": "The one of lower rank yields in _keep_apart, so precise moves are never knocked off their line. One going home ranked as parked deadlocked the crew when the hatch's waiting places lay across its way back (a ship whose stern faces the warehouse): the one going to the hatch was eased off it every frame while it waited for it.",
    "change": "Add a phase to the close-work list if it needs its exact line.",
-   "hash": "9cd43023f3f4"
+   "hash": "9246626ce357"
   },
   "func _keep_apart": {
    "role": "(Each frame) Eases it out of another loader's kept-clear space, if it's the one to yield.",
@@ -428,10 +428,10 @@
   },
   "func _tell_deck": {
    "role": "Tells the ship's arm where the loader's deck is, in the world.",
-   "how": "Sets two metas on the arm: deck_gy, the deck top's global height, and deck_by, the loader's instance id.",
+   "how": "The arm through _arm_of (nothing if none or freed); sets two metas on it: deck_gy, the deck top's global height, and deck_by, the loader's instance id.",
    "why": "The arm picks and sets down at the deck, and keeps the hatch open while it's told; only the one who told it may take it back.",
    "change": "Another thing the arm needs from the deck is another meta here, removed in back_out.",
-   "hash": "f3f3dbe61670"
+   "hash": "b32d6a7b4061"
   },
   "func _stand_out": {
    "role": "The place it waits at before it comes in: out from the hand-over spot, clear of its ship's box.",
@@ -439,6 +439,13 @@
    "why": "It lines up out of the ship's hull, not under a wing.",
    "change": "The margin is the 0.5 there.",
    "hash": "1d6aeafb6eac"
+  },
+  "func _arm_of": {
+   "role": "The arm at the hatch a hand-over serves, or null when there's none or it has been freed.",
+   "how": "Reads hd[\"arm\"] into an untyped variable and returns it only if is_instance_valid.",
+   "why": "The arm belongs to the ship: when the ship leaves or a reload frees it, the hand-over dictionary still holds it. Put into a typed Node variable a freed one is a script error every frame (a playtest logged it before aborting).",
+   "change": "Read the arm through this everywhere, never hd.get(\"arm\") into a typed variable.",
+   "hash": "007e523d7638"
   }
  }
 }

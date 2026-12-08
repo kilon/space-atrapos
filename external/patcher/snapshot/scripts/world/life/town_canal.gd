@@ -29,17 +29,20 @@ const QUAY := 0.075             # the streets' paving (its quays)
 const WATER_Y := TownPlaces.WATER_Y
 const BED_Y := TownPlaces.BED_Y
 const RAISE := 0.8              # m: a parapet's height (canal_parapet x)
-const FLIGHT := 12              # steps down to the water (its bed 3.6 m under the quays) - a river boat's berth beside them
+const FLIGHT := 16              # steps down to the water (its bed 5.2 m under the quays: TownPlaces.HEADROOM) - a river boat's berth beside them
 const RUN := 0.5                # m: a step's tread
-const CITY_HW := 3.4            # m: a city's canals' half width (6.8 m of water - it was 3.4: two river boats pass)
+const CITY_HW := 4.0            # m: a city's canals' half width (8 m of water: two hover barges pass, alongside its steps and moored boats - its quays 1.2 m)
 const VILLAGE_HW := 0.95        # ...a village's channel's
-const DECK := 0.32              # m: a vault's deck (the street over a crossing): the boats pass under it
+const DECK := 0.32              # m: a vault's deck (the street over a crossing): the boats pass under it (TownPlaces.SOFFIT_Y)
+const LINTEL := 0.08            # m: the pale lintel band under a vault's deck over each opening
+const TURN_R := CITY_HW         # m: a barge's way round a corner's basin (vaults: `basin`) - an arc this far from its inner corner (the canals' middles)
 const OUT_END := 168.0          # m: a city's outlet runs west to x = -OUT_END (its level ground's edge: 175)
 const OUT_CUT := 250.0          # m: ...and the river's cut on straight to x = -OUT_CUT before it follows the land (PlanetWater)
 const CUT_DEPTH := 1.0          # m: the cut's water (a canal's: its bed 1 m under its water)
 const BERTH := 11.5             # m of water a river boat's berth wants (alongside its stretch's steps)
-const BERTH_STEP := 7           # the step level with a moored boat's deck (stepped onto from it): the boat's middle beside it
+const BERTH_STEP := 9           # the step level with a moored boat's deck (1.15 m over the water: stepped onto from it): the boat's middle beside it
 const STEP_W := 0.95            # m: a city's steps out from the wall into the water
+const FLOOR_V := 3              # their make (3: 8 m wide, basins at the corners, parapets never stepped onto; 2: deep enough for the hover barges and their people under the vaults, the vaults' decks solid): a town built before is made again in place (CosmosTown.remake)
 
 
 ## Along `a`, across `c` (the canal's own) in the town's frame at height y.
@@ -210,7 +213,9 @@ static func plan(kind: String, emp: String, seed: int, river := false) -> Array:
 
 ## The crossings over a city's water (its canals' open ends: the ring's corners, where an avenue crosses it, the
 ## outlet's): each {c (its middle, town-local x z), r (the crossing: the street over it - a vault's deck), arms (unit
-## Vector2s: the ways the water runs out of it), hw, water [Rect2...]}.
+## Vector2s: the ways the water runs out of it), hw, water [Rect2...], basin (the water turns there - a ring's corner,
+## the outlet's: under the whole crossing, its walls at its edges - a barge LEN long turns in it on TURN_R round the
+## inner corner)}.
 static func vaults(canals: Array) -> Array:
 	var by := {}
 	for cn: Dictionary in canals:
@@ -236,6 +241,16 @@ static func vaults(canals: Array) -> Array:
 		var hw: float = v["hw"]
 		var r: Rect2 = v["r"]
 		var wat: Array = [Rect2(ctr.x - hw, ctr.y - hw, hw * 2.0, hw * 2.0)]
+		var arms: Array = v["arms"]
+		v["basin"] = arms.any(func(a: Vector2): return arms.any(func(b: Vector2): return absf(a.dot(b)) < 0.1))
+		if v["basin"]:   # (the whole crossing's - its walls at its edges, open to its arms)
+			var bw: Array = [r.grow(-WALL)]
+			for a: Vector2 in arms:
+				var half := r.size.x * 0.5 if a.x != 0.0 else r.size.y * 0.5
+				bw.append(_vrect(ctr, a, half - WALL - 0.01, half, -hw, hw))
+			v["water"] = bw
+			out.append(v)
+			continue
 		for a: Vector2 in v["arms"]:
 			var half := r.size.x * 0.5 if a.x != 0.0 else r.size.y * 0.5
 			if half <= hw:
@@ -247,6 +262,38 @@ static func vaults(canals: Array) -> Array:
 		v["water"] = wat
 		out.append(v)
 	return out
+
+
+## What's stood on in and over a town's canals (town-local Rect2s): `pits` - their water, the stretches' and under the
+## crossings' vaults (down in it: its bed, its steps - never the dug ground under them), `decks` - the streets carried
+## over the water on the vaults (their decks, at the quays' paving).
+static func floors(canals: Array) -> Dictionary:
+	var pits: Array = []
+	var decks: Array = []
+	for cn: Dictionary in canals:
+		pits.append(cn["water"])
+	for v: Dictionary in vaults(canals):
+		decks.append(v["r"])
+		for w: Rect2 in v["water"]:
+			var q := w.intersection(v["r"])
+			if q.size.x > 0.01 and q.size.y > 0.01:
+				pits.append(q)
+	return {"pits": pits, "decks": decks}
+
+
+## The ways along it for boats `beam` m wide (barges under way), off its middle (m, its `c`): [the outer - clear of its
+## wall by OUT_CLEAR, the far side from its steps and moored boats; the inner - beside the outer one, a gap between]:
+## two pass there. One alone keeps to its middle (0).
+const OUT_CLEAR := 0.3
+static func lanes(cn: Dictionary, beam: float) -> Array:
+	var side := float((cn["steps"] as Array)[0][1]) if not (cn["steps"] as Array).is_empty() else 1.0   # (its steps' side: its moored boats' too)
+	var outer := -side * (float(cn["hw"]) - OUT_CLEAR - beam * 0.5)
+	return [outer, outer + side * (beam + OUT_CLEAR)]
+
+
+## A vault's deck as a solid (town-local `r`: vaults()' rect): the street over the water, DECK thick at the paving.
+static func deck_solid(r: Rect2) -> AABB:
+	return AABB(Vector3(r.position.x, QUAY - DECK, r.position.y), Vector3(r.size.x, DECK, r.size.y))
 
 
 ## Half the way its bridge's ramps run out over the quays.
@@ -262,7 +309,7 @@ static func approaches(cn: Dictionary) -> Array:
 
 
 static func _ramp(cn: Dictionary) -> float:
-	return 1.6 if bool(cn["city"]) else 0.8
+	return 1.0 if bool(cn["city"]) else 0.8   # (a city's: its foot on its quay - 1.2 m wide, the street's edge past it)
 
 
 ## How high its bridge's deck rises over the quays (a city's: a river boat under its arch - 3.3 m over the water).
@@ -349,7 +396,9 @@ static func build(b, cn: Dictionary, _kind: String, emp: String, cold: bool) -> 
 			if ph > 0.05:
 				var cp := minf(0.1 * float(b.pv("canal_coping", 1.0)), ph * 0.5)
 				var co := 0.05 * float(b.pv("canal_coping_out", 1.0))
-				b.box(Vector3(r.position.x, QUAY, r.position.y), Vector3(r.end.x, QUAY + ph - cp, r.end.y), stone, ph > 0.3, 2)
+				b.box(Vector3(r.position.x, QUAY, r.position.y), Vector3(r.end.x, QUAY + ph - cp, r.end.y), stone, false, 2)
+				if ph > 0.3:   # (solid to its coping's top: higher than a step - never stepped up onto, off it into the water)
+					b.solids.append(AABB(Vector3(r.position.x, QUAY, r.position.y), Vector3(r.size.x, ph, r.size.y)))
 				if cp > 0.005:
 					b.box(Vector3(r.position.x - co, QUAY + ph - cp, r.position.y - co), Vector3(r.end.x + co, QUAY + ph, r.end.y + co), CosmosTown.PALE, false, 2)
 			else:
@@ -436,8 +485,9 @@ static func build_vault(b, v: Dictionary, _emp: String, cold: bool) -> void:
 	var by := BED_Y - 0.15
 	var low := QUAY - DECK
 	var stone: int = [CosmosTown.STONE, CosmosTown.PALE, CosmosTown.RED][clampi(int(b.pv("canal_wall_paint", 0)), 0, 2)]
-	# The deck: the street's paving over the water, its soffit under it.
+	# The deck: the street's paving over the water, its soffit under it - solid (walked over; the boats and a wader pass under).
 	b.box(Vector3(r.position.x, low, r.position.y), Vector3(r.end.x, QUAY, r.end.y), b.paint("street_paint", CosmosTown.STONE), false, 0)
+	b.solids.append(deck_solid(r))
 	var arms: Array = v["arms"]
 	var clip := func(q: Rect2) -> Rect2: return q.intersection(r)
 	for d: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
@@ -445,22 +495,36 @@ static func build_vault(b, v: Dictionary, _emp: String, cold: bool) -> void:
 		var half := r.size.x * 0.5 if d.x != 0.0 else r.size.y * 0.5
 		var walls: Array = []
 		if has:
-			if half > hw:   # (an arm's sides, out to the crossing's edge)
+			if half > hw and not bool(v.get("basin", false)):   # (an arm's sides, out to the crossing's edge)
 				for sd: float in [-1.0, 1.0]:
 					walls.append(_vrect(ctr, d, hw, half, sd * hw, sd * (hw + WALL)))
 			# (over its opening: a pale lintel under the deck, a parapet on its edge)
 			var lt: Rect2 = clip.call(_vrect(ctr, d, half - 0.3, half, -(hw + WALL), hw + WALL))
-			b.box(Vector3(lt.position.x, low - 0.28, lt.position.y), Vector3(lt.end.x, low, lt.end.y), CosmosTown.PALE, false, 0)
+			b.box(Vector3(lt.position.x, low - LINTEL, lt.position.y), Vector3(lt.end.x, low, lt.end.y), CosmosTown.PALE, false, 0)
 			var ph := RAISE * float(b.pv("canal_parapet", 1.0))
 			if ph > 0.05:
 				var pr: Rect2 = clip.call(_vrect(ctr, d, half - 0.26, half, -(hw + WALL), hw + WALL))
 				b.box(Vector3(pr.position.x, QUAY, pr.position.y), Vector3(pr.end.x, QUAY + ph, pr.end.y), stone, ph > 0.3, 2)
+		elif bool(v.get("basin", false)):   # (a basin: its wall at the crossing's edge)
+			walls.append(_vrect(ctr, d, half - WALL, half, -half, half))
 		else:   # (no water that way: a wall across)
 			walls.append(_vrect(ctr, d, hw, hw + WALL, -(hw + WALL), hw + WALL))
+		if has and bool(v.get("basin", false)) and half - WALL > hw + WALL:   # (a basin's edge either side of an arm)
+			for sd: float in [-1.0, 1.0]:
+				walls.append(_vrect(ctr, d, half - WALL, half, sd * (hw + WALL), sd * half))
 		for wr: Rect2 in walls:
 			var q: Rect2 = clip.call(wr)
 			if q.size.x > 0.01 and q.size.y > 0.01:
 				b.box(Vector3(q.position.x, by, q.position.y), Vector3(q.end.x, low, q.end.y), stone, true, 2)
+	# The ground dug out round a basin past the crossing (TownPlaces.ground: DIG_GROW): the streets' floor over it - not
+	# over its arms' water.
+	if bool(v.get("basin", false)):
+		var holes: Array = [r]
+		for a: Vector2 in arms:
+			var half := r.size.x * 0.5 if a.x != 0.0 else r.size.y * 0.5
+			holes.append(_vrect(ctr, a, half - 0.01, half + TownPlaces.DIG_GROW + 0.5, -(hw + WALL), hw + WALL))
+		for q: Rect2 in TownPlaces.cut(r.grow(TownPlaces.DIG_GROW + 0.2), holes):
+			b.solids.append(AABB(Vector3(q.position.x, -0.3, q.position.y), Vector3(q.size.x, 0.3 + QUAY, q.size.y)))
 	# Its bed and its water (a cold world's frozen).
 	for wr: Rect2 in v["water"]:
 		var q: Rect2 = clip.call(wr)
@@ -493,10 +557,7 @@ static func _bridge(b, cn: Dictionary, m: float, bw: float, emp: String) -> void
 	var deck := func(t: float) -> float:
 		return QUAY + rise * clampf((S - absf(t)) / (S - F), 0.0, 1.0)
 	var under := func(t: float) -> float:
-		if absf(t) >= hw:
-			return QUAY
-		var q := t / hw
-		return WATER_Y + 0.35 + (top - 0.3 - (WATER_Y + 0.35)) * sqrt(maxf(0.0, 1.0 - q * q))
+		return arch_under(cn, t, top)
 	var N := 14
 	var u0 := m - bw * 0.5
 	var u1 := m + bw * 0.5
@@ -512,7 +573,7 @@ static func _bridge(b, cn: Dictionary, m: float, bw: float, emp: String) -> void
 		_skew(b, cn, t0, t1, w0, w1, d0, d1, u0, u1, stone, i == 0, i == N - 1)
 		# (its parapets, over the water only - its ramps open to the quays either side: a band of the empire's pattern)
 		var pr := 0.62 * float(b.pv("canal_bridge_rail", 1.0))
-		if maxf(absf(t0), absf(t1)) > hw + WALL + 0.3 or pr < 0.02:
+		if minf(absf(t0), absf(t1)) >= hw + WALL or pr < 0.02:   # (every piece over the water or its walls guarded)
 			continue
 		for sd: float in [-1.0, 1.0]:
 			var p0 := u0 if sd < 0.0 else u1 - 0.24
@@ -537,6 +598,18 @@ static func _bridge(b, cn: Dictionary, m: float, bw: float, emp: String) -> void
 		planes.append(Vector3(k, 0, QUAY - k * (c - S)))
 		planes.append(Vector3(-k, 0, QUAY + k * (c + S)))
 	b.solids.append(CosmosSolids.Prism.new(poly, QUAY, top, planes, 1))
+
+
+## Its bridge's underside at `t` across the canal (its deck's top `top`): a flat arch springing from its walls at
+## TownPlaces.HEADROOM over the water (the barges and the people on them pass under it anywhere across), the quays'
+## paving past them.
+static func arch_under(cn: Dictionary, t: float, top: float) -> float:
+	var hw: float = cn["hw"]
+	if absf(t) >= hw:
+		return QUAY
+	var q := t / hw
+	var spring := minf(WATER_Y + TownPlaces.HEADROOM, top - 0.35)
+	return spring + (top - 0.3 - spring) * sqrt(maxf(0.0, 1.0 - q * q))
 
 
 ## A skewed box between across t0 .. t1 (its foot w0 .. w1, its top d0 .. d1) and along u0 .. u1: its top, its

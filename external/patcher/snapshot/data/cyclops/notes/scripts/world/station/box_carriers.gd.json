@@ -51,9 +51,9 @@
    "change": "Undocked or another port: the count is forgotten, so docking again starts fresh."
   },
   "func _watch_traders": {
-   "hash": "23545c5eacaa",
-   "role": "Each trader down this port's lifts: its visit's manifest's boxes - those of what it unloads carried ashore first, then those of what it loads carried aboard.",
-   "how": "Scans the station's pads on this platform for a CosmosNpcShip down its lift with its ramp; once a visit (by instance id) Galaxy.plan_load's unload and load, each good split, the boxes summed and capped at NPC_MAX each way. Ships gone up are forgotten.",
+   "hash": "e9a61913e818",
+   "role": "Each trader down on this port's pads: its visit's manifest's boxes - those of what it unloads carried ashore first, then those of what it loads carried aboard.",
+   "how": "Scans the station's pads on this platform for a CosmosNpcShip down (CosmosStation.ship_down) with its ramp; once a visit (by instance id) Galaxy.plan_load's unload and load, each good split, the boxes summed and capped at NPC_MAX each way. Ships gone up are forgotten.",
    "why": "The cargo moved follows the economy's manifest; a few boxes keep a trader's stay short.",
    "change": "Not while it's about to leave (leaving_soon)."
   },

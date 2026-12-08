@@ -104,7 +104,7 @@ func _watch_traders(h: Node3D) -> void:
 		if not (o is CosmosNpcShip) or not is_instance_valid(o):
 			continue
 		var s := o as CosmosNpcShip
-		if float(s._down) < Cosmos.LIFT_DEPTH * 0.95 or int(s._pad_phase) != 3 or s.ramp_info().is_empty():
+		if not CosmosStation.ship_down(s) or s.ramp_info().is_empty():
 			continue
 		var id := s.get_instance_id()
 		down[id] = true

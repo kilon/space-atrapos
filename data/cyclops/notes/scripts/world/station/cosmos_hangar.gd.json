@@ -26,18 +26,18 @@
    "change": "Filled by `_finish`; `_process` toggles them every 0.4 s by distance (34 m)."
   },
   "func setup": {
-   "hash": "c06cf9924f66",
+   "hash": "2fb9f9b16796",
    "role": "Prepares a port for station `st`'s platform `i`: its place, look, layout and who will be there.",
-   "how": "Reads the platform's size, places the node at `port_transform`, asks HangarLook to plan the layout (arrays shared by reference), starts the mesh and walking grid on a worker, and plans its people (or the default staff when People isn't populated).",
+   "how": "Reads the platform's size, places the node at `port_transform`, asks HangarLook to plan the layout (an open hall for a palace), starts the mesh and walking grid on a worker, and plans its people (or the default staff when People isn't populated).",
    "why": "The layout is known at once, so the walker can stand in it straight away; only the heavy mesh waits for the worker.",
-   "change": "The seed comes from the station id and platform, so the same port always looks and is staffed the same; keep the `edit_key` stable or Live Editor edits are lost."
+   "change": "The seed comes from the station id and platform; keep the `edit_key` stable or Live Editor edits are lost."
   },
   "func _process": {
-   "hash": "895562857712",
-   "role": "The port's per-frame life: finishing the build, bringing people in, moving them, the traders' cargo loaders and the dock hands' boxes.",
-   "how": "Waits for the worker, then `_finish`; then spawns one person a frame; every 2 s `_sync_people`, `_npc_loaders` and `_boxes_by_hand`; every 0.4 s turns far people's animation and drawing off and near lights on; then steps everyone and frees those who left.",
-   "why": "One person a frame, a 2 s pace for the slow bookkeeping and distance culling keep the busy port inside the frame budget.",
-   "change": "Timers are by time, not frames - keep it that way. Distances (60 m animate, 110 m draw, 34 m lights) are the knobs."
+   "hash": "1c248ff32d0f",
+   "role": "The port's per-frame life: a palace's walker handed between bays, finishing the build, bringing people in, moving them, the traders' cargo loaders and the dock hands' boxes.",
+   "how": "At a palace, first `_palace_hand_over` (paced inside it). Waits for the worker, then `_finish`; spawns one person a frame; then `_prune_people` drops anyone whose figure was freed; every 2 s `_sync_people`, `_npc_loaders` and `_boxes_by_hand`; every 0.4 s far people's animation and drawing off and near lights on; then steps everyone and frees those who left (only if their node is still valid).",
+   "why": "One person a frame, a 2 s pace for the slow bookkeeping and distance culling keep the busy port inside the frame budget. The prune comes before any typed read of a person's node: a freed node assigned to a typed variable is a script error every frame (a playtest once logged it dozens of times before aborting).",
+   "change": "Timers are by time, not frames - keep it that way. Distances (60 m animate, 110 m draw, 34 m lights) are the knobs. Keep `_prune_people` ahead of the loops that read p[\"node\"]."
   },
   "func doors_a": {
    "hash": "5747a42bf1cd",
@@ -108,10 +108,10 @@
    "change": "Spots come from HangarLook's `_spots` per room kind; add spots there for more places to stand."
   },
   "func _step": {
-   "hash": "c47bd788390e",
+   "hash": "c2a68a1a8bd7",
    "role": "One person's behaviour each frame: walking their path, sitting, idling, then picking the next thing to do.",
-   "how": "Talking people freeze; leavers vanish at their path's end; seated ones ease onto the seat; idle ones wait, then by role: visitors go between terminals and rooms, carriers whose boxes box_carriers.gd walks (\"by_hand\") are left to it, other carriers shuttle to the lifts, dock workers move between spots, travellers wander to other rooms. Walking turns to face the next corner.",
-   "why": "A simple wait-then-move loop on precomputed paths is cheap for twenty people.",
+   "how": "First: a freed figure marks the entry gone and returns (read untyped, before the typed assign). Talking people freeze; leavers vanish at their path's end; seated ones ease onto the seat; idle ones wait, then by role: visitors go between terminals and rooms, carriers whose boxes box_carriers.gd walks (\"by_hand\") are left to it, other carriers shuttle to the lifts, dock workers move between spots, travellers wander to other rooms. Walking turns to face the next corner.",
+   "why": "A simple wait-then-move loop on precomputed paths is cheap for twenty people. The validity check is a second guard behind `_prune_people` (a figure freed mid-frame).",
    "change": "Speeds (1.3, carriers 1.1 m/s) and waits are here. Paths must come from `_way` so they avoid furniture."
   },
   "var _nav": {
@@ -263,10 +263,10 @@
    "change": "The room list and 70 m are the knobs; state names (\"using\", \"to_term\", \"leaving\") are also read by `_step`."
   },
   "func person_near": {
-   "hash": "0ae87b49d0cb",
-   "role": "The person you can talk to from where you stand - not one out of sight (a dock hand in the warehouse or aboard a ship), nor the warehouse's foreman from outside his office.",
-   "how": "The nearest person within `reach` (3 m by default), skipping those marked \"hidden\" and, unless `p` is in the warehouse's office (_in_office), those marked \"office\".",
-   "why": "Cosmos shows a \"Talk to\" prompt for them; the foreman sits behind glass - you go in to talk.",
+   "hash": "e89c25b817a3",
+   "role": "The person you can talk to from where you stand - not one out of sight (a dock hand in the warehouse or aboard a ship), nor the warehouse's foreman from outside his office, nor one whose figure is gone.",
+   "how": "The nearest person within `reach` (3 m by default), skipping those marked \"hidden\" or with a freed node and, unless `p` is in the warehouse's office (_in_office), those marked \"office\".",
+   "why": "Cosmos shows a \"Talk to\" prompt for them; the foreman sits behind glass - you go in to talk. A freed node would error on the typed cast.",
    "change": "Called from cw_life.gd with 3.8 m to talk across counters."
   },
   "func face": {
@@ -298,17 +298,17 @@
    "change": "Keep it clear of the lift holes closed in `_make_nav`."
   },
   "func floor_y": {
-   "hash": "dcf35cafe2da",
-   "role": "The floor height for the walker: 0 on the hall's floor, the warehouse's floor plate inside it.",
-   "how": "Asks the warehouse (floor_at: its plate's top inside and on its doorway's sill, else -1); otherwise 0.",
-   "why": "The warehouse's plate stands over the hall's floor marks (no faces fighting): you walk on it, not sunk into it.",
+   "hash": "474a663001a7",
+   "role": "The floor height for the walker: 0 on the hall's floor, the warehouse's floor plate inside it, and in a palace's hall the gallery deck or stair under you.",
+   "how": "Asks the warehouse (floor_at: its plate's top inside and on its doorway's sill, else -1); then, out in a palace's hall (`_palace_hall`), the highest walk under you within a step (`_hall_floor`, never below 0); otherwise 0.",
+   "why": "The warehouse's plate stands over the hall's floor marks; a palace's galleries and their stairs are walked on, so the walker snaps up the stair a tread at a time.",
    "change": "Keep the name and signature - it's duck-typed (CosmosWalker's deck interface)."
   },
   "func ceiling_y": {
-   "hash": "e186a976f570",
+   "hash": "f17d253fdfa7",
    "role": "The ceiling over a point, for the walker's jump and camera.",
-   "how": "The highest ceiling of the walkable rects containing it, at least `ROOM_H`.",
-   "why": "The hall is taller than the rooms.",
+   "how": "In a palace's hall: `_hall_ceiling` (the underside of a gallery over your head, else the palace's roof). Otherwise the highest ceiling of the walkable rects containing it, at least `ROOM_H`.",
+   "why": "The hall is taller than the rooms; a palace's hall is hundreds of metres tall but its galleries roof the floor under them.",
    "change": "Part of the deck interface; the fifth value of each `_walk` rect is its ceiling."
   },
   "func confine": {
@@ -319,11 +319,11 @@
    "change": "Keep the signature in step with CosmosShipInterior and CosmosNpcInterior. Others (people) still call `inside` with the ships as circles."
   },
   "func inside": {
-   "hash": "d8807d7486b9",
-   "role": "Pushes a point back onto the port's floor and out of its furniture, people and (unless `ships` is false) the traders' ships on the lifts.",
-   "how": "Clamps into the nearest walkable rect (minus margin), then twice pushes out of nearby blocks along the shortest side and out of the round solids (_round_solids(ships)).",
-   "why": "Rects give rooms and doors for free; two passes stop a push out of one block landing in the next. The `ships` flag lets the walker use the hulls' own shapes instead.",
-   "change": "It runs every walker step: keep it to nearby blocks (`_near_blocks`). New solids go in `_blocks` or `_round_solids`."
+   "hash": "113d38412a87",
+   "role": "Pushes a point back onto the port's floor and out of its furniture, people and (unless `ships` is false) the traders' ships on the lifts - or, in a palace's hall, onto its walks and out of its walls.",
+   "how": "In a palace's hall (`_palace_hall`) the point is clamped by `_hall_clamp` instead of the port's rects; otherwise into the nearest walkable rect (minus margin). Then, on the floor only (y under 4, built), twice out of nearby blocks along the shortest side and out of the round solids (_round_solids(ships)); last, in the hall, `_hall_push` out of the palace's solid parts.",
+   "why": "Rects give rooms and doors for free; two passes stop a push out of one block landing in the next. A palace's hall is one open floor of many bays: its walks and its solids hold you, not one port's walls (which were the invisible wall).",
+   "change": "It runs every walker step: keep it to nearby blocks (`_near_blocks`). New solids go in `_blocks` or `_round_solids`; a palace's walkable surfaces in its look's `walks()`."
   },
   "const CELL": {
    "hash": "15d5a3165d66",
@@ -338,11 +338,11 @@
    "change": "The rebuild check is by count: an edit that moves blocks without changing their number needs `_cells_n = -1`."
   },
   "func _round_solids": {
-   "hash": "02f73ee8cf3c",
-   "role": "The round things you can't walk through: visible people and (with `ships`) traders' ships down on this port's lifts.",
-   "how": "People as 0.38 m circles; with `ships`, ships down past 40 m as circles of about half their reach.",
+   "hash": "ded6b6b3bdcc",
+   "role": "The round things you can't walk through: visible people and (with `ships`) traders' ships down on this port's pads.",
+   "how": "People as 0.38 m circles; with `ships`, ships down (ship_down, two thirds of their lift - on a palace's floor at once) as circles of about half their reach.",
    "why": "People bump into each other and into parked ships rather than through them; the walker passes ships=false (its hulls' grids do the job).",
-   "change": "Reads CosmosNpcShip's `_down` and `reach`; keep those names in step."
+   "change": "Reads CosmosNpcShip's `reach` and, through ship_down, `_down` / `_pad_phase`."
   },
   "func cam_hit": {
    "hash": "51a369c526cd",
@@ -352,11 +352,11 @@
    "change": "Boxes come from the look's `_boxes` (and Live Editor edits); add one for any new wall."
   },
   "func _npc_loaders": {
-   "role": "A crew of hover loaders for each NPC trader down on one of this port's lifts (hover_loader.gd, its lead a child \"Loader_pad<id>\").",
-   "how": "For each of the platform's pads: a trader's ship more than half way down its lift and with a cargo door gets a lead - made if missing (loaded by path, the Cosmos, metas pad and ship) or pointed at the new ship. A pad now held by your ship frees its NPC lead (yours - \"Loader\" - does the work).",
-   "why": "Kept per pad, not per ship, so the crew waits in the warehouse for the next trader on that pad. The loader holds the ship while it works (the ship's meta \"loading\").",
+   "role": "A crew of hover loaders for each NPC trader down on one of this port's pads (hover_loader.gd, its lead a child \"Loader_pad<id>\").",
+   "how": "For each of the platform's pads: a trader's ship down (CosmosStation.ship_down, half way - a palace's pads have no lift) with a cargo door gets a lead - made if missing or pointed at the new ship. A pad now held by your ship frees its NPC lead.",
+   "why": "Kept per pad, not per ship, so the crew waits in the warehouse for the next trader on that pad. The loader holds the ship while it works (the meta \"loading\").",
    "change": "Runs every 2 s from _process. The names Loader_pad<id> and the metas pad / ship are the loader's contract.",
-   "hash": "0c855440090f"
+   "hash": "d7fea583188d"
   },
   "func _boxes_by_hand": {
    "role": "The dock hands' boxes, carried between the warehouse and the ships' ramps: makes the port's \"BoxCarriers\" child (box_carriers.gd) once it's built.",
@@ -390,6 +390,62 @@
    "why": "The loaders solid to you - parked in the warehouse or on a trip (one moving pushes you aside); a capsule rather than three circles: no slipping between them.",
    "change": "The footprint is the loader's (_discs); only the walker's confine calls this - the camera and the people aren't held off.",
    "hash": "23cd488c16e7"
+  },
+  "func _prune_people": {
+   "role": "Drops the port's people whose figure (or its AnimationPlayer) has been freed under it - by a hot reload, a remake of the characters, the port torn down.",
+   "how": "Filters `people` for entries whose node or anim fails is_instance_valid, erases them from `people` and `_present` (so the sector's People can send them in again), frees what's left of them, and trims `_crew` to valid holders.",
+   "why": "Every other loop reads p[\"node\"] into a typed Node3D: a freed one there is an error each frame. Checking once a frame here keeps those loops simple.",
+   "change": "Any new per-person node kept in the entry (a prop in hand) should be checked here too if loops read it typed.",
+   "hash": "c4f5ff89fe52"
+  },
+  "func _palace_hall": {
+   "role": "Whether port-local `l` is out in a palace's hall rather than inside this port's own rooms.",
+   "how": "False unless the station is a palace; then true unless `l` lies in the rooms' box (x from the hall wall's line xa-4 to the rooms' end xr+3, |z| within the port's width, below 30 m).",
+   "why": "A palace's bay keeps its rooms, doors and furniture; everything else is the shared hall, held by the palace's own walks and solids. The xr bound stops a mirrored port's rects being applied across the hall (it once teleported you).",
+   "change": "If a port's rooms grow, widen the box here.",
+   "hash": "de399f7d20e4"
+  },
+  "func _walk_top": {
+   "role": "The highest of the palace's walks under station-space `s` that you can stand on from where you are.",
+   "how": "For each walk rect containing s.x / s.z, its height at s.z (lerp from the near end's y to the far end's - a stair slopes, a deck is flat); kept if no more than 0.6 m above you; the highest wins, -INF if none.",
+   "why": "0.6 m is a step up: you climb a stair a tread at a time but don't pop up onto a gallery from below it.",
+   "change": "Walks are [x0, z0, x1, z1, y at z0, y at z1, thickness] from MinoanPalaceStationLook.walks().",
+   "hash": "a367e1fefb5f"
+  },
+  "func _hall_clamp": {
+   "role": "Keeps a palace walker on the walk of the level they are on: on the floor, along a gallery, up a stair - never off a gallery's edge or past the apron at the mouth.",
+   "how": "In station space, for each walk shrunk by the margin (not at a stair's ends, which meet the floor and the deck), the closest point; only walks whose height there is within -0.7..+0.6 of you count; the nearest wins. With none (up on your jets), clamped to the hall floor's rect only.",
+   "why": "Choosing among walks at your level makes the galleries' edges walls you can't walk off, while a stair's end joins the levels. The jets case lets you fly anywhere inside the hall without being pulled to a floor.",
+   "change": "The level window (-0.7 / +0.6) must stay above the walker's step-down (0.55) and the look's stair rise (0.4).",
+   "hash": "461631b7a158"
+  },
+  "func _hall_push": {
+   "role": "Pushes a palace walker out of the palace's solid parts: the outer walls, the bays' ends, the colonnades, the spine.",
+   "how": "Asks the station's push_out at waist (1.0 m) and head (1.7 m) height, in turn, keeping only the sideways (x / z) part of each push.",
+   "why": "The palace's solids are the same boxes that stop ships: reusing them means the walls you see are the walls that hold you. Sideways only, so a gallery's slab doesn't push you up or down.",
+   "change": "Two heights are enough for the walker's capsule; add one if low obstacles need holding.",
+   "hash": "521428778112"
+  },
+  "func _hall_floor": {
+   "role": "The palace's floor height under port-local `l`, port-local.",
+   "how": "`_walk_top` in station space, minus the port's origin height; -INF if no walk is under you.",
+   "why": "floor_y works in port space; the walks are in station space.",
+   "change": "-",
+   "hash": "b672d77520bd"
+  },
+  "func _hall_ceiling": {
+   "role": "The ceiling over a palace walker: the underside of the lowest gallery slab above your head, else the palace's roof.",
+   "how": "For each walk containing you, its top at your z minus its thickness; kept if more than 1 m above you; the lowest; capped by the look's TOP; port-local.",
+   "why": "Under a gallery the camera and a jump stop at its underside; elsewhere the hall's full height is free.",
+   "change": "The 1 m is what counts as overhead rather than the slab you stand on.",
+   "hash": "4c7cbb78414e"
+  },
+  "func _palace_hand_over": {
+   "role": "Hands the walker's deck to another bay's port when they walk across the palace's hall into it, so its rooms, people and doors come alive.",
+   "how": "Every 0.25 s (meta \"hand_t\"), while the walker stands on this port's deck at floor level (port-local y under 4): finds the Cosmos up the parents, then for each other platform tests whether you're in its footprint (its width, from its pads' near edge to its rooms); if so, opens that port (Cosmos._open_port with the platform) and sets the walker's deck to it.",
+   "why": "A palace has 8 bays, each a port of its own; only one is open at a time. The walker's position, not a door, decides which. Up on a gallery the port you came from stays.",
+   "change": "Called from `_process`. The 4 / 40 m margins set where a bay starts and ends.",
+   "hash": "d895a6c964cb"
   }
  }
 }

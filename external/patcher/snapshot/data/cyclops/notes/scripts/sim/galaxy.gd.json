@@ -13,9 +13,9 @@
    "change": "Keep the argument lists stable if you connect to them; emitting is cheap, so new listeners cost nothing here."
   },
   "const HOME": {
-   "hash": "de948af93fdf",
-   "role": "The rules of the simulation in numbers: the home system and empire, the economy tick and rate, trader speed and planning premiums, war demand, trader population, your cargo hold, the reputation tiers and their effects on prices and bounties, your market footprint, bounty sizes, the empires (names, colours, descriptions), the major powers, and the 14 base trade goods.",
-   "change": "These are the main balancing knobs; `RATE` and `TICK` scale the whole economy. Empire ids are used everywhere (saves, EmpireKit.LOOKS, People) - add an empire, don't rename one. A tier's name is a key of `REP_PRICES` and `REP_BOUNTY`."
+   "hash": "da5a46be10ea",
+   "role": "The rules of the simulation in numbers: the home system and empire, the economy tick and rate, trader speed and planning premiums, war demand, the trader population (TRADER_TARGET, the burst a pass spawns), the pads a port offers (PORT_PADS, PALACE_PADS) and a palace's wait, your cargo hold, the reputation tiers, your market footprint, bounty sizes, the empires, the major powers, and the 14 base trade goods.",
+   "change": "These are the main balancing knobs; `RATE` and `TICK` scale the whole economy. TRADER_TARGET with PALACE_WAIT sets how busy a palace's hall is (2400 / 500-1300 s: ~20 ships docked, up to ~34 of 48). Empire ids are used everywhere - add, don't rename. A tier's name is a key of `REP_PRICES` and `REP_BOUNTY`."
   },
   "var COMMODITIES": {
    "hash": "123d2ce13ca9",
@@ -784,9 +784,9 @@
    "change": "Never overwrites existing stock, so it is safe to call again."
   },
   "func _process": {
-   "hash": "3e7d144b12ff",
+   "hash": "501175664ac3",
    "role": "The simulation's heartbeat: the clock, economy ticks, traders, diplomacy, states, the control cycle and trader spawns.",
-   "how": "Every TICK queues all stations and works through them evenly over the tick (at most ECO_PER_FRAME a frame, by time); traders advance in slices; the slower systems run on randomised timers.",
+   "how": "Every TICK queues all stations and works through them evenly over the tick (at most ECO_PER_FRAME a frame, by time); traders advance in slices; the slower systems run on randomised timers; under TRADER_TARGET, up to SPAWN_BURST traders a pass - every other one at a station of the system you're in.",
    "why": "Running every station at once was a 2-3 ms frame every few seconds; spreading by time keeps every frame light.",
    "change": "Does nothing until `active`. New periodic work should get its own timer and be paced, never run all at once."
   },
@@ -827,10 +827,10 @@
    "change": "Returns {} for an unknown station."
   },
   "func _spawn_trader": {
-   "hash": "8bdca9ba9727",
-   "role": "Creates an abstract trader record at a station (random non-pirate one if none given).",
-   "how": "Picks a role by odds, the station owner's ship design, a name, credits and capacity, and docks it with a random wait.",
-   "why": "Traders fly their empire's own designs, so the 3D ships match their owner.",
+   "hash": "628153b82bfc",
+   "role": "Creates an abstract trader record at a station (picked by its pads if none given).",
+   "how": "Picks a role by odds, the station owner's ship design, a name, credits and capacity, and docks it with a random wait (at a palace, up to PALACE_WAIT's longest).",
+   "why": "Traders fly their empire's own designs, so the 3D ships match their owner; picking by pads fills the palaces' halls.",
    "change": "New trader fields need defaults in `load_save_data` for old saves."
   },
   "const TRADER_SLICES": {
@@ -872,11 +872,11 @@
    "change": "Called by the world (cw_traffic, cw_ship) and `_advance_traders`."
   },
   "func _arrive": {
-   "hash": "f688963b26d1",
+   "hash": "29dea03ca498",
    "role": "A trader docks: sells everything aboard and waits a while.",
-   "how": "Moves it to its destination station, records what it carried as the visit's \"unload\" (and clears \"load\" and any old plan), adds its cargo to the stock, pays it, keeps at least 300 credits, sets a wait.",
-   "why": "This is how goods actually move between stations; the credit floor stops traders going broke.",
-   "change": "People.mark tells People its crew moved. \"unload\" is what a port's loaders carry off a live ship (hangar_loader.gd) - keep it the units actually sold."
+   "how": "Moves it to its destination station, records what it carried as the visit's \"unload\" (and clears \"load\" and any old plan), adds its cargo to the stock, pays it, keeps at least 300 credits, sets a wait - a palace's PALACE_WAIT.",
+   "why": "This is how goods actually move between stations; the credit floor stops traders going broke; the long wait at palaces keeps their halls full.",
+   "change": "People.mark tells People its crew moved. \"unload\" is what a port's loaders carry off a live ship - keep it the units actually sold."
   },
   "func _depart": {
    "hash": "4866c462be11",
@@ -886,10 +886,10 @@
    "change": "A trader whose station is gone is dropped here (old saves). Emits `trader_appeared` if it departs in your system."
   },
   "func _plan_trade": {
-   "hash": "4199a7801c31",
+   "hash": "e24b73598b14",
    "role": "Picks a trader's best run from its station: which good to buy and where to sell it.",
-   "how": "Reads cached prices; for each good here and each station in this and neighbouring friendly systems, scores profit (plus a premium where the destination needs it) times quantity over travel time, with some randomness. Explorers wander; miners only carry ore.",
-   "why": "Using the price cache made this cheap (it was up to 14 ms); the need premium keeps cheap staples like food flowing.",
+   "how": "Reads cached prices; for each good here and each station in this and neighbouring friendly systems, scores profit (plus a premium where the destination needs it) times quantity over travel time, times sqrt(pads / 8), with some randomness. Explorers wander; miners only carry ore; no run found: a station by its pads.",
+   "why": "Using the price cache made this cheap; the need premium keeps staples flowing; the pads' weight sends more ships to the palaces.",
    "change": "Balance with NEED_PREMIUM, NEED_FLAT and the travel estimate. Only one departure runs per frame - keep it that way."
   },
   "func _hijack_abstract": {
@@ -1249,6 +1249,20 @@
    "why": "The purchase used to happen at take-off, after the loaders would need to have carried it aboard; buying it as the ship comes down gives them the goods to carry.",
    "change": "Called by the port's loaders (hangar_loader.gd) once the ship is down its lift; _arrive clears the plan for the next visit.",
    "hash": "4d2e8e211094"
+  },
+  "func pads_at": {
+   "role": "How many pads a station offers: a Minoan palace's hall 48, any other port 8.",
+   "how": "The station's empire and whether it floats (a gas giant's base is no palace).",
+   "why": "Traders are drawn to stations by their pads, so the palaces' halls fill and small ports aren't swamped.",
+   "change": "Keep PALACE_PADS in step with the look's LINE.",
+   "hash": "e17decf73d84"
+  },
+  "func _by_pads": {
+   "role": "A station from `ids`, picked with odds by its pads.",
+   "how": "Sums pads_at over them and draws one; \"\" when the list is empty.",
+   "why": "A palace with 48 pads should see six times the ships of an 8-pad port.",
+   "change": "Used by trader spawns and the fallback destination of `_plan_trade`.",
+   "hash": "04d94a424890"
   }
  }
 }

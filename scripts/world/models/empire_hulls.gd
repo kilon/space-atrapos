@@ -576,11 +576,14 @@ static func _hatch_fitted(emp: String, v: int, reach: float, props: Dictionary, 
 		o2 = design(emp, true, v, reach, p2, split)
 		if ShipKit.hatch_part_clashes(o2).is_empty():
 			return o2
-	var p3 := props.duplicate()   # (a row of ribs down the flank, no gap a hatch fits: the ones over it left off that side)
-	p3["hatch_fit"] = true
-	p3["hatch_ribs"] = true
-	var o3 := design(emp, true, v, reach, p3, split)
-	return o3 if ShipKit.hatch_part_clashes(o3).is_empty() else out
+	for how in [1, 2]:   # (a row of ribs down the flank, no gap a hatch fits: the ones over it raised over its frame, else left off that side)
+		var p3 := props.duplicate()
+		p3["hatch_fit"] = true
+		p3["hatch_ribs"] = how
+		var o3 := design(emp, true, v, reach, p3, split)
+		if ShipKit.hatch_part_clashes(o3).is_empty():
+			return o3
+	return out
 
 
 # --- What every design shares -----------------------------------------------------------------------
@@ -1080,8 +1083,11 @@ static func _wings(d: ShipKit.Design, paths: Array, fold := 0.0, hinge := Vector
 		var gone := _over_hatch(d, paths) if side > 0.0 else []
 		for wi in paths.size():
 			var w: Array = paths[wi]
-			if wi in gone:   # (a rib over the cargo hatch, the hatch fitted no other way: left off on that side - _hatch_fitted)
-				continue
+			var lift_by := 0.0
+			if wi in gone:   # (a rib over the cargo hatch, fitted no other way - _hatch_fitted: up over its frame, else left off)
+				if int(d.props.get("hatch_ribs", 0)) != 1:
+					continue
+				lift_by = _rib_lift(d, w[0])
 			if wi > 0:   # (another blade: a part of its own, folding with the first - in parts, a moving part of its own too)
 				var id2 := wid + str(wi)
 				var r1: Vector3 = w[0][0][0]
@@ -1092,6 +1098,8 @@ static func _wings(d: ShipKit.Design, paths: Array, fold := 0.0, hinge := Vector
 				elif d.split:
 					m = d.part("Wing" + ("R" if side > 0.0 else "L"), Transform3D(Basis.IDENTITY, at), moves)["skin"]
 			var path: Array = w[0] if side > 0.0 else ShipKit.mirrored(w[0])
+			if lift_by > 0.0:
+				path = ShipKit.moved(path, Transform3D(Basis.IDENTITY, Vector3(0, lift_by, 0)))
 			var inl: Array = (w[3] as Array).duplicate() if w.size() > 3 else []
 			if inl.size() > 3 and float(d.p("inlay")) != 1.0:
 				inl = [] if float(d.p("inlay")) <= 0.0 else inl
@@ -1112,6 +1120,14 @@ static func _wings(d: ShipKit.Design, paths: Array, fold := 0.0, hinge := Vector
 ## (_wings) Which of the right wing's blades `paths` cross its cargo hatch's way - only when the design was asked to
 ## (props "hatch_ribs": a row of ribs down the flank no hatch fits between - _hatch_fitted): along it, over its frame
 ## and a hand's breadth, at its height.
+static func _rib_lift(d: ShipKit.Design, path: Array) -> float:
+	var hc: Dictionary = d.lay["hatch"]
+	var lo := INF
+	for q: Array in path:
+		lo = minf(lo, minf((q[0] as Vector3).y - absf((q[1] as Vector3).y), (q[0] as Vector3).y - float(q[2])))
+	return maxf(float(hc["y1"]) + ShipKit.HATCH_FRAME_W + 0.06 + 0.12 - lo, 0.0)
+
+
 static func _over_hatch(d: ShipKit.Design, paths: Array) -> Array:
 	var out: Array = []
 	if not d.props.has("hatch_ribs") or not d.lay.has("hatch"):

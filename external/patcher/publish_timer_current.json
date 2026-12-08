@@ -1,22 +1,43 @@
 {
- "command": "publish change",
- "start": 1796737582.1576633,
+ "command": "publish",
+ "start": 1796752148.783304,
  "phases": [
   {
-   "name": "draft",
-   "start": 1796737582.189175,
-   "end": 1796737589.7549946,
-   "notes": []
+   "name": "tests: whole suite",
+   "start": 1796752148.804273,
+   "end": 1796752935.7940984,
+   "notes": [
+    "itch driver checked while the suite ran: running, logged in"
+   ]
   },
   {
-   "name": "polish",
-   "start": 1796737589.7549946,
-   "end": 1796737589.8119457,
-   "notes": []
+   "name": "fix: 5 suite failures",
+   "start": 1796752935.7940984,
+   "end": 1796753980.0045629,
+   "notes": [
+    "fixes: 2 by me (patch.py badge layout, cyclops flake), 3 by 2 parallel agents (all stale tests)"
+   ]
   },
   {
-   "name": "publish",
-   "start": 1796737589.8119457,
+   "name": "frame rate",
+   "start": 1796753980.0045629,
+   "end": 1796754334.663311,
+   "notes": [
+    "patch drafted while fps_test ran"
+   ]
+  },
+  {
+   "name": "fix: frame rate halved",
+   "start": 1796754334.663311,
+   "end": 1796756412.6124136,
+   "notes": [
+    "fps: palaces drawn from anywhere + 38 ms rim merge - fixed (draw ranges, shared rim meshes)",
+    "fps left: loading 55-61 ms frames, pirate camp 113 - user chose publish now, optimise later"
+   ]
+  },
+  {
+   "name": "publish change",
+   "start": 1796756412.6124136,
    "end": null,
    "notes": []
   }

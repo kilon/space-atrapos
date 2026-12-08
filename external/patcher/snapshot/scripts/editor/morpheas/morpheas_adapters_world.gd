@@ -102,6 +102,12 @@ static func _list() -> Array:
 		{"id": "sea_ships", "label": "Sea ships", "category": "Ships", "source": "res://scripts/world/looks/sea_ship_look.gd",
 			"about": "The sea worlds' ships (SeaShipLook): a merchantman, a ferry (a galley with its oars) and a fishing boat - lofted hulls, decks, the sail with the empire's emblem, lanterns.",
 			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != "" and EmpireKit.LOOKS.has(str(k))), "params": [["kind", "merchant", ["merchant", "ferry", "fisher"]], ["sail", "set", ["set", "furled"]]], "build": _sea_ship},
+		{"id": "river_barges", "label": "River barges", "category": "Ships", "source": "res://scripts/world/looks/hover_barge_look.gd",
+			"about": "The river barges (hover_barge_look.gd - no class name): a hover barge riding over the water on its glowing pads, two thruster pods astern, its deck's rails with a gate each side, benches, the cargo bay, the helm console, the lamp mast - or a stop's sign on its landing.",
+			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != "" and EmpireKit.LOOKS.has(str(k))), "params": [["part", "barge", ["barge", "stop"]], ["glow", true]], "build": _river_barge},
+		{"id": "hover_ships", "label": "Hover ships", "category": "Ships", "source": "res://scripts/world/looks/hover_ship_look.gd",
+			"about": "The sea's hover vessels (hover_ship_look.gd - no class name): a hover skiff (the fishing boats), a hover freighter (its containers, the bridge tower aft) and a hover ferry (its saloon, the upper deck on its roof, the bridge) - riding over the waves on their glowing pads, thruster pods astern, rails with the gangway's gap and boarding steps, the helm console.",
+			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != "" and EmpireKit.LOOKS.has(str(k))), "params": [["kind", "merchant", ["fisher", "merchant", "ferry"]], ["glow", true]], "build": _hover_ship},
 		# --- Building ---
 		{"id": "build_kit", "label": "Building pieces", "category": "Building", "source": "res://scripts/world/build/build_kit.gd",
 			"about": "The building kit's pieces (BuildKit.emit) - foundations, floors, walls, doors, windows, roofs, stairs - in a style and a tier; or all of them.",
@@ -122,6 +128,9 @@ static func _list() -> Array:
 		{"id": "warehouse", "label": "Cargo warehouse", "category": "Stations", "source": "res://scripts/world/looks/warehouse_look.gd",
 			"about": "A station port's warehouse (WarehouseLook - no class name): its walls and roof, its sliding doors (open or shut), its rack of containers (full as you like), the loaders' parking places.",
 			"empires": emps, "params": [["doors", 0.0, 0.0, 1.0], ["stock", 0.6, 0.0, 1.0]], "build": _warehouse},
+		{"id": "palace_station", "label": "Minoan palace station", "category": "Stations", "source": "res://scripts/world/looks/minoan_palace_station_look.gd",
+			"about": "The Minoans' station (its look's file has no class name): a palace and a castle kilometres long - the bastions at its front's ends, the huge mouth between colossal red columns, the lintel's frieze and roundel, the terraces of buildings on its roof, the stepped hull under it; inside, the hall's floor of landing pads (small, medium, large) in bays between galleries of columns. The game draws the columns and lamps as instances; here they're all in one mesh.",
+			"empires": [], "params": [], "build": _palace_station},
 		{"id": "gas_base", "label": "Floating bases", "category": "Stations", "source": "res://scripts/world/space/cosmos_gas_base.gd",
 			"about": "A gas giant's floating base (CosmosGasBase): the city deck and its refinery, the keel and intake scoops, the landing platforms, the lifter pods (gasbags or ducted lifters) on their bridges - in each empire's look.",
 			"empires": emps, "params": [], "build": MorpheasAdapters._station},
@@ -367,6 +376,8 @@ static func _hangar(s: GDScript, c: Dictionary) -> Dictionary:
 			sf.append({"mesh": mi.mesh, "material": _ghost_of(mi.material_override, tints), "xform": inv * _rel(mi, stn),
 				"name": "Station: %s" % str(mi.get_meta("asset_part")), "part": str(mi.get_meta("asset_part")), "locked": true, "see_through": true})
 	for pad: Dictionary in stn.get("pads"):   # (the shafts' shutters, open: the station draws them as instances)
+		if (pad.get("slats", []) as Array).is_empty():
+			continue   # (a pad with no shaft - a Minoan palace's, on its hall's floor)
 		var sm := EmpireKit.Mesher.new()
 		for e: Dictionary in pad["slats"]:
 			var o: Vector2 = e["open"]
@@ -1450,6 +1461,18 @@ static func _container(s: GDScript, c: Dictionary) -> Dictionary:
 		"note": "%d triangles; %.1f x %.1f x %.1f m, %d units (a box %d)" % [m.get_faces().size() / 3, sz.x, sz.y, sz.z, int(s.get("UNITS")), int(s.get("BOX_UNITS"))]}
 
 
+static func _palace_station(s: GDScript, c: Dictionary) -> Dictionary:
+	var d: Dictionary = s.call("build", int(c["seed"]), {})
+	var P: Variant = d["plan"]
+	var n := {"s": 0, "m": 0, "l": 0}
+	for pd: Dictionary in P.pads:
+		var k := "s" if float(pd["size"]) < 100.0 else ("m" if float(pd["size"]) < 200.0 else "l")
+		n[k] += 1
+	return {"surfaces": [{"mesh": d["mesh"], "material": func() -> Material: return EmpireKit.mat("station", "minoa"), "name": "Station"}],
+		"size": float(d["reach"]), "note": "%d triangles; %d pads (%d small, %d medium, %d large); %d columns, %d lamps" % [(d["mesh"] as ArrayMesh).get_faces().size() / 3,
+			P.pads.size(), n["s"], n["m"], n["l"], P.columns.size(), P.lamps.values().reduce(func(t: int, a: Array) -> int: return t + a.size(), 0)]}
+
+
 static func _warehouse(s: GDScript, c: Dictionary) -> Dictionary:
 	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
 	var d: Dictionary = s.call("build", int(c["seed"]), {"empire": emp})
@@ -1491,6 +1514,32 @@ static func _sea_ship(s: GDScript, c: Dictionary) -> Dictionary:
 		tris += (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if arr[Mesh.ARRAY_INDEX] != null else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 	var deck: Dictionary = d["deck"]
 	return {"surfaces": sf, "size": float(deck["len"]) * 0.7, "note": "%s: %.0f m, %d triangles (waterline at 0)" % [kind, float(deck["len"]), tris]}
+
+
+static func _river_barge(s: GDScript, c: Dictionary) -> Dictionary:
+	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
+	var part := str(c["params"].get("part", "barge"))
+	var d: Dictionary = s.call("build", int(c["seed"]), {"empire": emp, "part": part})
+	var body: Array = d["hull"] if part == "barge" else d["post"]
+	var sf: Array = [{"arrays": body, "material": "hull:" + emp, "name": "Hull" if part == "barge" else "Sign"}]
+	if bool(c["params"].get("glow", true)):
+		sf.append({"arrays": d["glow"], "material": func(): return (load("res://scripts/world/sea/barge_meshes.gd") as GDScript).call("glow_mat"), "name": "Glow"})
+	var tris := (body[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	if part == "stop":
+		return {"surfaces": sf, "size": 2.0, "note": "a stop's sign: %d triangles" % tris}
+	return {"surfaces": sf, "size": float(s.get("LEN")) * 0.6, "note": "%.1f m x %.1f m, hovering %.2f m, its deck %.2f m over the water; %d triangles" % [float(s.get("LEN")), float(s.get("BEAM")), float(s.get("HOVER")), float(s.get("DECK_Y")), tris]}
+
+
+static func _hover_ship(s: GDScript, c: Dictionary) -> Dictionary:
+	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
+	var kind := str(c["params"].get("kind", "merchant"))
+	var d: Dictionary = s.call("build", int(c["seed"]), {"empire": emp, "kind": kind})
+	var sf: Array = [{"arrays": d["hull"], "material": "hull:" + emp, "name": "Hull"}, {"arrays": d["lamps"], "material": "hull:" + emp, "name": "Lamps"}]
+	if bool(c["params"].get("glow", true)):
+		sf.append({"arrays": d["glow"], "material": func(): return (load("res://scripts/world/sea/barge_meshes.gd") as GDScript).call("glow_mat"), "name": "Glow"})
+	var dk: Dictionary = d["deck"]
+	var tris := (d["hull"][Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	return {"surfaces": sf, "size": float(dk["len"]) * 0.6, "note": "%s: %.1f m x %.1f m, hovering %.2f m, its deck %.2f m over the water; %d crew places, %d seats; %d triangles" % [str(dk["title"]), float(dk["len"]), float(dk["beam"]), float(dk["hover"]), float(dk["y"]), (dk["crew"] as Array).size(), (dk["seats"] as Array).size(), tris]}
 
 
 # --- Building ---------------------------------------------------------------------------

@@ -87,6 +87,29 @@ static func has_roads(key: String) -> bool:
 	return _cache.has(key)
 
 
+## (Live) Whether `pl`'s roads were made over water it no longer has (its lakes and rivers made again - a newer
+## PlanetWater.VERSION: river_boats.gd's heal): roads made here remember the water they were made over (the meta
+## "roads_water": key -> its instance id); ones made elsewhere (the planet map's, a session's before) count as stale
+## once its water's the newest - made again once.
+func _water_stale(pl: CosmosPlanet, pid: String) -> bool:
+	var wt := pl.shape.water if pl.shape else null
+	if wt == null or int(wt.stats.get("v", 0)) < PlanetWater.VERSION:
+		return false   # (none, or its own heal still to come: after that)
+	var made: Dictionary = get_meta("roads_water", {})
+	return int(made.get(pid, 0)) != wt.get_instance_id()
+
+
+## (Live) Its roads made again on a worker over its water as it is now (the old ones kept - walked on, drawn - till
+## the new are in: _poll_jobs swaps them in whole, its pieces made again and its rivers forded anew).
+func _remake_roads(pl: CosmosPlanet, pid: String) -> void:
+	if _jobs.has(pl) or _djobs.has(pid) or _pieces.keys().any(func(key): return str(key).begins_with(pid + ":") and _pieces[key] is Array):
+		return   # (its network, its bridges or a piece being made: once they're done)
+	var sh := pl.shape
+	var towns: Array = pl.towns.duplicate(true)
+	var holder := {"wid": sh.water.get_instance_id(), "heal": true}
+	_jobs[pl] = [Jobs.add(func(): _network_job(sh, towns, holder), false, "roads again"), holder]
+
+
 func _process(delta: float) -> void:
 	_t += delta
 	if _t < 0.25:
@@ -107,8 +130,10 @@ func _process(delta: float) -> void:
 		if d < 9000.0 and not _cache.has(pid) and not _jobs.has(pl):
 			var sh := pl.shape
 			var towns: Array = pl.towns.duplicate(true)
-			var holder := {}
+			var holder := {"wid": sh.water.get_instance_id() if sh.water else 0}
 			_jobs[pl] = [Jobs.add(func(): _network_job(sh, towns, holder), false, "roads"), holder]
+		if _cache.has(pid) and d < 9000.0 and not _jobs.has(pl) and _water_stale(pl, pid):
+			_remake_roads(pl, pid)   # (its water made again - wider rivers: its roads and bridges over them too)
 		if _cache.has(pid):
 			if not _bared.has(pid):   # (made here or by the planet map's worker: nothing growing on them)
 				_bared[pid] = true
@@ -224,6 +249,20 @@ func _poll_jobs() -> void:
 		if not is_instance_valid(pl):
 			continue
 		var roads: Array = job[1].get("r", [])
+		if int(job[1].get("wid", 0)) != 0:   # (instance ids can be negative: 0 is none)
+			var made: Dictionary = get_meta("roads_water", {})
+			made[_pid(pl)] = int(job[1]["wid"])
+			set_meta("roads_water", made)
+		if job[1].get("heal", false):   # (made again over its new water: the old ones' pieces let go - made anew near you)
+			if roads.is_empty() and _quit:
+				continue
+			var pk := _pid(pl) + ":"
+			for key in _pieces.keys():
+				if str(key).begins_with(pk) and _pieces[key] is MeshInstance3D:
+					(_pieces[key] as Node).queue_free()
+					_pieces.erase(key)
+			if pl.waters and is_instance_valid(pl.waters):
+				pl.waters.set("_forded", false)   # (its rivers forded again where the new roads cross them)
 		_cache[_pid(pl)] = roads
 		_ways[_pid(pl)] = job[1].get("h", {})
 		if job[1].has("d"):

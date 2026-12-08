@@ -51,9 +51,9 @@
    "hash": "8f4e9ec24f97"
   },
   "func _follow_walker": {
-   "hash": "a38b2ea354e4",
+   "hash": "293254c14780",
    "role": "Places the camera behind the walker, over its shoulder - or hands over to `_follow_eyes` in first person.",
-   "how": "Pivot 1.55 m up; look direction from heading and pitch; sits back along it by 4.6 m times the glided zoom (\"foot_zoom_s\") and right by 0.55. Aboard a ship Cosmos.aboard_cam keeps it in the rooms; elsewhere keep_above_ground and camera_clear. Then the distance from the pivot is eased: drawn in at once, let back out at EASE_OUT m/s or more (meta \"foot_r\").",
+   "how": "Pivot 1.55 m up plus `_step_lag` (the stair's steps eased); look direction from heading and pitch; sits back along it by 4.6 m times the glided zoom (\"foot_zoom_s\") and right by 0.55. Aboard a ship Cosmos.aboard_cam keeps it in the rooms; elsewhere keep_above_ground and camera_clear. Then the distance from the pivot is eased: drawn in at once, let back out at EASE_OUT m/s or more (meta \"foot_r\").",
    "why": "Over-the-shoulder keeps the reticle clear of the body. Pulling in at once means it never passes through a wall; easing out stops it snapping back and forth as a doorway, a stair's well or a trunk passes the line.",
    "change": "Distances and the shoulder offset; keep the clearance calls before the easing (the easing only shortens the line, so it can't undo a clearance)."
   },
@@ -143,10 +143,10 @@
   },
   "func _follow_eyes": {
    "role": "First person on foot: the camera at the walker's head, looking along the heading and the pitch; the weapon in hand shown low to the right.",
-   "how": "The head bone's base plus 10 cm up, smoothed (the meta \"fp_off\") so steps don't bob it; the head shrunk each frame; the body turned to face the heading (unless climbing, sliding, seated or escorted); look_at along `look`; then fp_gun.gd's `step` (loaded by path) places the weapon's copy under the camera, given the look's pitch.",
+   "how": "The head bone's base plus 10 cm up, smoothed (the meta \"fp_off\") so steps don't bob it, and raised or lowered by `_step_lag`'s eased height (the meta \"step_lag\", worked out in `_follow_walker` before it hands over) so a stair's steps glide; the head shrunk each frame; the body turned to face the heading (unless climbing, sliding, seated or escorted); look_at along `look`; then fp_gun.gd's `step` (loaded by path) places the weapon's copy under the camera, given the look's pitch.",
    "why": "Aiming and shooting use the camera's centre ray (Cosmos.aim), so they work from the eyes unchanged; the body's own rifle is held at the hip, under the view, so a copy rides the camera where a held weapon is seen.",
    "change": "The 1.62 m fallback height, the 0.14 m forward offset and FOOT_FP_FOV; the weapon's place and kick are fp_gun.gd's constants.",
-   "hash": "418e59844998"
+   "hash": "56a96321884d"
   },
   "func _fill": {
    "role": "A soft warm fill light in the cockpit while you sit in it.",
@@ -154,6 +154,13 @@
    "why": "In space the dash and frames only had the star to light them and read as pure black; a dim fill makes them read as metal. A node of its own, found by name, keeps the camera's members unchanged (live code).",
    "change": "Brightness, colour and reach here; it costs one omni light while in the cockpit only.",
    "hash": "88156a78f104"
+  },
+  "func _step_lag": {
+   "role": "Eases the walker's height for the camera: a stair's steps, a kerb or a ledge it's pulled up onto are glided through instead of jolting the view.",
+   "how": "Measures the walker's height in the frame it stands in (the deck's local y, else its distance from the planet's centre) and compares it with last frame's (metas \"step_ref\" / \"step_h\"). While it's on the ground a change is taken into the lag (opposite sign, held within 0.6 m); a change over 2 m or a new frame resets it. The lag decays exponentially (rate 9/s) and is returned as metres to add along the up.",
+   "why": "The walker's feet go up or down a whole step in one frame (a 0.4 m riser); following that exactly shakes the view on every step. Measuring in the deck's or planet's frame keeps the floating origin's shifts from reading as steps; only on the ground, so jumps and falls are followed as they are.",
+   "change": "The 9/s rate (higher follows tighter), the 0.6 m clamp, the 2 m teleport limit. The walker eases its body the same way (CosmosWalker._step_ease).",
+   "hash": "07e7ccd71693"
   }
  }
 }

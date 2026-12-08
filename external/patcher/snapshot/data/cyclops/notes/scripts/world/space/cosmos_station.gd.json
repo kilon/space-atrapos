@@ -82,11 +82,11 @@
    "change": "Keep its arguments in step with Mesher.slab."
   },
   "func setup": {
-   "hash": "76fed046fadd",
+   "hash": "d632471408d4",
    "role": "Lays out a station from its galaxy record (and, in Morpheas, its properties' values and `split`).",
-   "how": "Seeds the layout from the station's id (with `layout` another seed), makes the pads' material (its colour by `pads_look`), builds the empire's design, shapes its parts by the properties (`_shape_parts`, only when there are any) and turns it; unless `staged`, finishes at once.",
+   "how": "Seeds the layout from the station's id (with `layout` another seed), makes the pads' material (its colour by `pads_look`), builds the empire's design, shapes its parts by the properties (`_shape_parts`, only when there are any - never a Minoan palace's) and turns it; unless `staged`, finishes at once.",
    "why": "Staging lets Cosmos spread a station over loading frames; the id seed keeps each station the same every visit - and its build the same every time (a deterministic print).",
-   "change": "The `edit_key` meta ties Live Editor edits to this station; keep its format, and keep the seed on the id."
+   "change": "The `edit_key` meta ties Live Editor edits to this station; keep its format, and keep the seed on the id. `rebuild` calls it again on a live station."
   },
   "var turrets": {
    "hash": "a30b75f802f2",
@@ -94,10 +94,10 @@
    "change": "Turrets are added by `_turrets`; CosmosLaw expects each as Node3D with base and head children, barrels along -z."
   },
   "func finish": {
-   "hash": "fe78f308c202",
-   "role": "Completes a staged station: windows, shutters, guns, solids, the bake, the pads' lights.",
-   "how": "Builds the window meshes from `_glass` (one; in parts, one a platform, tagged), then calls `_shutters`, `_turrets`, `_collect_solids`, SolidsEdit, `_bake` and `_merge`.",
-   "why": "The second loading step: separate from `setup` so no single frame does it all.",
+   "hash": "4de4391f8727",
+   "role": "Completes a staged station: windows, shutters, guns, solids, the bake, the pads' lights - and a palace's instanced columns and lamps and its gallery stairs.",
+   "how": "Builds the window meshes from `_glass` (one; in parts, one a platform, tagged), then calls `_shutters`, `_turrets`, `_collect_solids`, SolidsEdit, `_bake`, `_merge`, `_palace_kit` and `palace_stairs` (both only for a palace).",
+   "why": "The second loading step: separate from `setup` so no single frame does it all. The stairs' mesh is made on a worker (palace_stairs), not here.",
    "change": "Safe to call twice. Order matters: solids before the Live Editor's edits, and the bake before `_merge`."
   },
   "var _emp": {
@@ -106,10 +106,10 @@
    "change": "`_dress` is handed to the bake and cleared; don't use it after `finish`."
   },
   "func _empire": {
-   "hash": "d58f25cb61fb",
+   "hash": "a290331af6f1",
    "role": "Builds the empire's design and its platforms.",
-   "how": "Makes the look's materials from EmpireKit, starts the hub part, asks `_layout` for the design, then `_ring_platforms` at the radius it returns (from the ring), and sets `reach`.",
-   "why": "Materials, hub and platforms are the same for every station; only the middle differs.",
+   "how": "Makes the look's materials from EmpireKit, starts the hub part, asks `_layout` for the design; a palace (meta \"palace\") has laid out its own platforms and reach, so it returns there - else `_ring_platforms` at the radius `_layout` returns and sets `reach`.",
+   "why": "Materials, hub and platforms are the same for every station; only the middle differs - but a palace's pads are on its hall's floor, not round a ring.",
    "change": "Lamp colours come from the station's props. A new design goes in `_layout`, not here."
   },
   "func _out": {
@@ -190,11 +190,11 @@
    "change": "Pad ids number from 1 in order; saves and docking refer to them, so keep the order. Four platforms at 45 degrees is the game's."
   },
   "func _minoan": {
-   "hash": "993b547b7837",
-   "role": "The Minoans''s station, from its reference sheet: a chamfered cream ring with red bands and the wave frieze, on spokes round a tower of stacked discs with spires up and down.",
-   "how": "Lays out boxes and cylinders as Parts (`_arc` round the ring, `_radial` for arms, `_tiers`/`_dome` on the axis) and drawn-only ornament into `_dress`; returns the radius the platforms stand out from and their deck height. Each piece is tagged with its part as it's laid out (`_part` / `_at`: the ring, the towers, the spokes, the masts, the keel...).",
+   "hash": "7a4e5dbc1186",
+   "role": "The Minoans' station: their palace (`_palace`, the default) - or, with props \"palace\" 0, the ring of before from its reference sheet: a chamfered cream ring with red bands and the wave frieze, on spokes round a tower of stacked discs.",
+   "how": "Palace: hands over to `_palace`. Ring: lays out boxes and cylinders as Parts (`_arc`, `_radial`, `_tiers`/`_dome`) and drawn-only ornament into `_dress`; returns the radius the platforms stand out from and their deck height, each piece tagged with its part.",
    "why": "Each empire's station is recognisable at a glance, yet everything goes through the same parts, solids and one-mesh bake.",
-   "change": "Sizes are metres from the centre; the seeded `rng` varies it per station. Keep the ring clear where `_ring_platforms` puts the platforms (45 degrees, every quarter turn) and return a sensible [radius, deck y]."
+   "change": "The palace is its own look file. For the ring: keep it clear where `_ring_platforms` puts the platforms and return a sensible [radius, deck y]."
   },
   "func _temple": {
    "hash": "891eaef9a47b",
@@ -258,9 +258,9 @@
    "change": "Waited for in `_exit_tree`; read by `_bake_poll`. Don't start a second bake while one runs."
   },
   "func _bake": {
-   "hash": "471d3931ea19",
+   "hash": "3a5ecef96cd9",
    "role": "Turns every part and the recorded ornament into the station's mesh: one, on a worker (the game) - or one a part, at once (Morpheas).",
-   "how": "Copies parts into plain arrays with their EmpireKit zone, part and phase; split, feeds each part's pieces and ops to a Mesher of its own (`_mesher`) and adds a `Body <part>` mesh tagged `asset_part`; else a Jobs task feeds them all to one Mesher.",
+   "how": "Copies parts into plain arrays with their EmpireKit zone, part and phase (a \"ghost\" part - solid only - skipped); split, feeds each part's pieces and ops to a Mesher of its own and adds a `Body <part>` mesh tagged `asset_part`; else a Jobs task feeds them all to one Mesher.",
    "why": "A whole station drawn in one call, built off the main thread so loading never hitches; in Morpheas every part a mesh to pick, shape and snap.",
    "change": "A new look name needs a zone in the `zone` map. The worker only sees the copied data - don't touch nodes in the lambda."
   },
@@ -279,9 +279,9 @@
    "change": "Keep this for any new worker task the station starts."
   },
   "func _merge": {
-   "hash": "a78f5f45f636",
+   "hash": "d544f4c01c09",
    "role": "Merges the remaining mesh nodes into one per material and group.",
-   "how": "Appends each MeshInstance3D child (not marked `keep`) into a SurfaceTool per key, frees the originals, and hands each pad its merged lights. In parts (Morpheas), each pad's merged lights are tagged with that pad's part.",
+   "how": "Appends each MeshInstance3D child (not marked `keep`) into a SurfaceTool per key, frees the originals, and hands each pad its merged lights (drawn as near as the pad's deck when it has a draw range). In parts (Morpheas), each pad's merged lights are tagged with that pad's part. A palace hall's pads bring their rims already one mesh (marked `keep`): nothing of theirs is merged here.",
    "why": "Fewer draw calls: the pads' rim lights become one mesh per pad, so a pad can still be lit on its own.",
    "change": "Mark nodes that must stay separate (moving lifts, windows) with `keep`; group meta `padN` ties lights to pad N."
   },
@@ -293,9 +293,9 @@
    "change": "Cylinders are tested as their boxes here; it reads `_solids`, so new solid kinds need a case."
   },
   "func _collect_solids": {
-   "hash": "4e18b660789e",
+   "hash": "a56a8c3fadf3",
    "role": "Builds the solid list from the parts and the pads' decks.",
-   "how": "For each solid part, its centre, bounding radius, inverse transform and half size; lights, glow and the ball are skipped. Also tracks the overall bound.",
+   "how": "For each solid part, its centre, bounding radius, inverse transform and half size; lights, glow, the ball and parts named \"drawn\" (a palace's ornament) are skipped. Also tracks the overall bound.",
    "why": "The bounding radii let `push_out` and `cam_hit` skip most parts cheaply.",
    "change": "Pad decks are taken at their resting height; a lowered lift isn't tracked."
   },
@@ -314,11 +314,11 @@
    "change": "Uses the `PORT_*` consts; keep them in step with CosmosHangar and HangarLook. It ends back on the platform's part."
   },
   "func _pad": {
-   "hash": "fee65868d899",
+   "hash": "e81be3ce3112",
    "role": "A landing pad: its lift deck, painted axis and chevron, rim lights, number and shaft shutters - shaped by the pads' properties.",
-   "how": "The deck is its own node (it moves); the axis, chevron and lights by the pads' properties; the deck and its markings tagged with the pad's part, each rim strip (split) a lamp of its own (`lamps#pad<id>_<k>`, kept out of the merge); slats for the shutters are only reserved here as indices for the shared MultiMesh. The markings are painted skins MARK_T thick on the deck's top; its number lies just over them (LABEL_UP, the pads' lift added) - flat under the feet of whoever walks the deck.",
-   "why": "The chevron shows where a ship's nose goes; the number lets you find your pad.",
-   "change": "The Label3D's font size is kept at 128: bigger ones caused a 15 ms frame at the first station. The number's height is LABEL_UP - lower_pad keeps it there as the deck goes down. The markings' thickness is MARK_T: walkers stand on the deck's top, so anything thicker shows their feet sinking into it."
+   "how": "The deck is its own node (it moves); the axis, chevron and lights by the pads' properties; the deck and its markings tagged with the pad's part, each rim strip (split) a lamp of its own; slats for the shutters reserved as indices for the shared MultiMesh - none when `shut` is false (a palace's pads: no shaft). A palace hall's pad (`shut` false, not split) gets its four rim strips as one shared mesh (`_hall_rim`, one a size) instead of four strips to merge, and its deck, markings, rim and number are drawn only within HALL_PAD_RANGE / HALL_LABEL_RANGE of the camera. The markings are skins MARK_T thick; its number just over them (LABEL_UP).",
+   "why": "The chevron shows where a ship's nose goes; the number lets you find your pad. A palace has 48 pads: drawn from anywhere and merged strip by strip they cost a thousand draws a frame across a system and a 40 ms loading frame each.",
+   "change": "The Label3D's font size is kept at 128 (bigger ones cost a 15 ms frame). `margin` is the rim's inset. The markings' thickness is MARK_T so walkers' feet don't sink."
   },
   "var _gun_meshes": {
    "hash": "2272644065c6",
@@ -333,11 +333,11 @@
    "change": "Keep the barrels along -z: CosmosLaw aims the head that way."
   },
   "func _turrets": {
-   "hash": "c207746109fd",
-   "role": "Puts a gun at each platform's outer corners, `turrets_inset` in.",
-   "how": "A Node3D with base and head instances of the guns' meshes, the head resting out over the edge; added to `turrets`, with a joint on its platform. Split: the base `turrets#n`, the head `turrets#nhead` on it, the barrels a child mesh of the head `turrets#nbarrels`, each with its joint.",
+   "hash": "61d49d523060",
+   "role": "Puts a gun at each platform's outer corners, `turrets_inset` in - or, on a palace, where its plan puts them (its bastions, its roof).",
+   "how": "A Node3D with base and head instances of the guns' meshes, the head over the edge (a palace's turned by its plan's yaw); added to `turrets`, with a joint on its platform. Split: base, head and barrels each a part with its joint.",
    "why": "Stations defend themselves (CosmosLaw fires them).",
-   "change": "`visibility_range_end` hides them far away; keep the base/head structure CosmosLaw expects."
+   "change": "`visibility_range_end` hides them far away; keep the base/head structure CosmosLaw expects. A palace's guns are the meta \"palace_plan\"'s."
   },
   "var _slat_n": {
    "hash": "f0db6f0acc2a",
@@ -366,10 +366,10 @@
    "change": "Depth runs to Cosmos.LIFT_DEPTH, which `PORT_FLOOR` assumes."
   },
   "func free_pad": {
-   "hash": "d68e2ee6d229",
+   "hash": "5fec81d38eaa",
    "role": "Finds a free pad for a ship of a given length.",
-   "how": "Skips owned and too-small pads, prefers the smallest that fits, then the nearest.",
-   "why": "Small ships don't take the big freighters' pads.",
+   "how": "Skips owned (`get`: a pad may lack the key) and too-small pads, prefers the smallest that fits, then the nearest.",
+   "why": "Small ships don't take the big freighters' pads - a palace's hall has small, medium and large ones.",
    "change": "The 1.15 margin sets how much room a ship needs."
   },
   "func port_transform": {
@@ -394,9 +394,9 @@
    "change": "Depends on `_merge` setting the pad's `glows`."
   },
   "func _process": {
-   "hash": "e74acf3f7535",
-   "role": "Waits for the bake, then switches itself off.",
-   "how": "Polls the bake while it runs; once finished and baked, stops processing.",
+   "hash": "e66cedd8aaa7",
+   "role": "Waits for the bake and a palace's stairs job, then switches itself off.",
+   "how": "While a \"stairs_job\" meta exists, polls palace_stairs and returns; otherwise polls the bake while it runs; once finished and baked, stops processing.",
    "why": "No per-frame cost for a station once it's built.",
    "change": "Re-enable processing if you add other per-frame work."
   },
@@ -633,11 +633,11 @@
    "hash": "d11bb0c383cd"
   },
   "func port_floor": {
-   "role": "The ports' floor height: the game's, or deeper with the docks' headroom.",
-   "how": "`PORT_FLOOR` at 1; else the ceiling less the hall's height scaled.",
-   "why": "A taller hall goes down, as the lifts' shafts do: the port inside and the station agree.",
-   "change": "Keep it in step with HangarLook's hall height.",
-   "hash": "34c9770de01e"
+   "role": "The ports' floor height: the game's, deeper with the docks' headroom - or a palace's, its hall's floor (the pads' tops).",
+   "how": "A palace: 12.4 (the platform's centre is 12.4 under the pads). Else `PORT_FLOOR` at 1, or the ceiling less the hall's height scaled.",
+   "why": "A palace's ports open straight onto its hall: no lift down, the same floor.",
+   "change": "Keep it in step with HangarLook's hall height and the look's platform centres.",
+   "hash": "0970ad9113f0"
   },
   "func _layout": {
    "role": "Builds the station's own middle for its empire and says where its platforms stand.",
@@ -650,6 +650,79 @@
    "hash": "2cdbf4fc4a64",
    "role": "How high a pad's number lies over its deck's top (LABEL_UP), and how thick the pads' painted markings are (MARK_T).",
    "change": "Walkers stand on the deck's top: keep both a centimetre or two (the number just over the markings) - higher and feet sink into them; zero and they flicker into the deck."
+  },
+  "const PALACE_LOOK": {
+   "role": "The Minoans' palace station's look (minoan_palace_station_look.gd - no class name: loaded by path).",
+   "change": "Its VERSION is what `palace_stale` compares with the built station's meta \"palace\".",
+   "hash": "6a4c7a132347"
+  },
+  "func _palace": {
+   "role": "A Minoan station as its palace: the look's plan turned into this station's parts, ornament, platforms (bays with ports) and pads on the hall's floor.",
+   "how": "Loads the look, plans it from the layout's RNG, keeps VERSION and the columns / lamps / guns / lights in metas; every part a `_piece` (not solid: named \"drawn\"), the dress ops appended under the hub tag; each platform added, each pad made by `_pad` (no shutters, `shut` false) with its gate / inside / gate_out / clear and lift 0; reach and cam_reach from the plan.",
+   "why": "The palace reuses everything a station has - solids, the bake, the ports' CosmosHangar at each bay, free_pad - so docking, walking, loaders and staff work unchanged; only the shape and the way in differ.",
+   "change": "Pad keys are a contract with cw_life's request_dock and CosmosNpcShip._pad_fly (gate, inside, gate_out, clear, lift). Props \"palace\" 0 keeps the old ring.",
+   "hash": "79f3833bf646"
+  },
+  "func _palace_kit": {
+   "role": "A palace's repeated things as instances: its columns (one MultiMesh) and its lamps (a MultiMesh a colour), plus the hall's lights.",
+   "how": "A child \"PalaceKit\" made if missing: the look's column mesh with the station material, a transform per column; the lamp box per colour with an emissive material; OmniLights from the plan's lights, fading out past HALL_PAD_RANGE plus their own range (off from across the system).",
+   "why": "Hundreds of columns and over a thousand lamps would bloat the one baked mesh; instances draw them in a few calls.",
+   "change": "Reads the meta \"palace_plan\" (columns, lamps, lights). New colours need a key in the look's lamps and here.",
+   "hash": "04d586d6cffa"
+  },
+  "func palace_stale": {
+   "role": "True for a Minoan station built by an older palace look, or by the ring of before.",
+   "how": "Minoan, not a megaship, plain CosmosStation, props \"palace\" not 0: its meta \"palace\" against the look's VERSION.",
+   "why": "Lets a running game notice and rebuild its stations when the look changes (cw_traffic `_palace_watch`) - the live-code rule.",
+   "change": "Raise the look's VERSION when its plan changes shape.",
+   "hash": "cc74ba13410f"
+  },
+  "func rebuild": {
+   "role": "Builds the station again in place from its record (live: a newer look).",
+   "how": "Waits for its bake, sends any NPC off its pads, frees every child, resets its arrays and metas, calls `setup` again and restores its position.",
+   "why": "A station is built once; this lets the running game take a new design without a new game.",
+   "change": "Never while you're docked at it or in its port (the caller checks). A new member array on CosmosStation needs resetting here.",
+   "hash": "3fa49a9cba60"
+  },
+  "func approach": {
+   "role": "The next point on a ship's way to a pad's gate: round a palace first, never through it.",
+   "how": "Not a palace: the gate. In front of its front: the gate. Beside or behind it: out past its side (ox + 200), then forward to 400 m before its front, at the gate's height.",
+   "why": "Ships come from anywhere in the system; a straight line to the mouth would cross the palace's hull.",
+   "change": "Used by the player's auto docking (up to 3 points) and CosmosNpcShip phase 1. The distances are the look's OX / OZ / APRON.",
+   "hash": "dd9a48137f38"
+  },
+  "func ship_down": {
+   "role": "Is this trader's ship down in a port on its pad: its lift down `frac` of the way - or a pad with no lift (a palace's), set down on it.",
+   "how": "Phase 3 and `_down` at least the pad's lift times `frac`.",
+   "why": "The loaders, box carriers and round solids all asked \"down past 40 m\"; a palace's pads have no lift.",
+   "change": "Static: pass the ship. Reads `_pad_phase`, `_down` and `pad`.",
+   "hash": "2f061d6e505d"
+  },
+  "func palace_stairs": {
+   "role": "A palace's stairs up to the galleries - steps, lit nosings, stringers, rails - made once, on a worker, and added as one mesh.",
+   "how": "Nothing for a non-palace or once a \"PalaceStairs\" child exists. Otherwise starts a WorkerThreadPool task running the look's stairs_mesh into a job dictionary (meta \"stairs_job\") and turns processing on; called again (from _process) it waits for the task, then adds the MeshInstance3D with the empire's station material and a 12 km draw range.",
+   "why": "The stairs are ~16k triangles and ~50 ms to build: too much for one frame. Being \"made if missing\", stations already in a running game get them on a hot reload (cw_traffic's _palace_watch calls it).",
+   "change": "The stairs' shape is the look's stairs() / stairs_into(); the walker's footing on them is walks() - change both together.",
+   "hash": "aa006afbbad0"
+  },
+  "func palace_walks": {
+   "role": "The palace's walkable surfaces (floor, gallery decks, stairs) for the walker, cached on the station.",
+   "how": "Meta \"palace_walks\" holds [the look's VERSION*1000 + WALKS_V, walks]; rebuilt from the look's walks() when that key changes.",
+   "why": "The hangar's deck interface asks it every walker step: computing it once keeps that cheap, and the key lets a hot reload of the look take effect at once.",
+   "change": "Bump the look's WALKS_V when walks() changes without a VERSION bump.",
+   "hash": "c4e90f6b144d"
+  },
+  "func _hall_rim": {
+   "role": "A palace hall pad's four rim strips as one mesh in the pad's own frame, made once per size and shared by every pad of that size.",
+   "how": "A key from the size and the rim's properties; if the Engine's meta \"station_hall_rims\" has it, that mesh; else a SurfaceTool appends the strip box four times, each turned a quarter and set out at the pad's edge plus the gap, commits and keeps it.",
+   "why": "Merging 192 separate strips per palace (48 pads x 4) cost ~40 ms in one loading frame; three shared meshes cost nothing to make again. Kept in the Engine's meta, not a static var, so the script reloads live.",
+   "change": "The strip's size and gap come from the pads' properties (pads_rim_height / width / length / gap); the pad places and turns the instance.",
+   "hash": "fda5f1bbacb0"
+  },
+  "const HALL_PAD_RANGE": {
+   "role": "How near the camera a palace hall's pads (decks, markings, rims) and their numbers are drawn.",
+   "change": "Raise them if pads pop in seen from far out of the hall's mouth; lower them to draw less. The hall is about 2.7 km deep.",
+   "hash": "7b0b738ae18a"
   }
  }
 }

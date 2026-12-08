@@ -165,11 +165,11 @@
    "hash": "8ccc77b074fa"
   },
   "func _process": {
-   "hash": "389de90dc590",
+   "hash": "87124e1bff6d",
    "role": "The walker's whole frame: the model watch, input, health, rifle, water, climbing, slopes, jets, gravity, ground contact, facing and the clip.",
-   "how": "First `_model_watch`; then builds a wanted flat velocity from input times the current top speed, plus the river's current and a storm's wind; each mode (slide, climb, jump, jet, dive, weightless) adjusts flat and vertical parts - with the debug hover (meta `jet_top`) W / S fly along the camera's look, up and down too; moves, snaps to the floor or deck, lets Cosmos push it out of solids, faces, then animates. On a deck the snap also holds you down while you were on the ground and the floor drops away a little (down a stair, on a lift going down). It also watches the loadout for a change of equipment (_equip_watch); health and shield regenerate to max_hp() at the loadout's pace; a melee weapon strikes (_strike_start / _strike_step) instead of firing, and a gun's pace follows its interval. A jump key still held from when control came back (Space closing a talk or a menu - meta `jump_spent`, set while control is off) is no jump till it's let go.",
-   "why": "One ordered pass avoids modes fighting; the order matters (seated and escorted return early, ground after movement). The model watch runs before any early return so it works even while seated or down. Without the deck's hold-down you'd fall in small hops down a stair or float off a descending lift.",
-   "change": "Add a mode by deciding where in the order it overrides `flat` / `vert`. Delta is capped at 0.05 s so a hitch never tunnels you through the ground. Keep the `jet_top` hover (the user's debug hover mode, external/live_scripts). The melee pace and blow: _strike_step. The deck's hold-down reaches 0.35 m: a step or a lift's fall in one frame beyond that and you drop instead. A meta `pose_clip` (set by cosmos_fishing.gd: cast, wait, reel) plays that clip instead of the hands' while you stand still on the ground (_pose_play)."
+   "how": "First `_model_watch`; then builds a wanted flat velocity from input times the current top speed, plus the river's current and a storm's wind; each mode (slide, climb, jump, jet, dive, weightless) adjusts flat and vertical parts - with the debug hover (meta `jet_top`) W / S fly along the camera's look, up and down too; moves, snaps to the floor or deck, lets Cosmos push it out of solids, faces, then animates. On a deck and on open ground alike the snap also holds you down while you were on the ground and the floor drops away by up to 0.55 m (down a stair, off a kerb, a lift going down). It also watches the loadout for a change of equipment (_equip_watch); health and shield regenerate to max_hp() at the loadout's pace; a melee weapon strikes (_strike_start / _strike_step) instead of firing, and a gun's pace follows its interval. A jump key still held from when control came back (Space closing a talk or a menu - meta `jump_spent`, set while control is off) is no jump till it's let go.",
+   "why": "One ordered pass avoids modes fighting; the order matters (seated and escorted return early, ground after movement). The model watch runs before any early return so it works even while seated or down. Without the hold-down every step down a stair would be a short fall - the air pose, the thrusters - instead of a walk.",
+   "change": "Add a mode by deciding where in the order it overrides `flat` / `vert`. Delta is capped at 0.05 s so a hitch never tunnels you through the ground. Keep the `jet_top` hover (the user's debug hover mode, external/live_scripts). The melee pace and blow: _strike_step. The hold-down reaches 0.55 m (town stairs rise 0.4): a drop beyond that in one frame and you fall instead. A meta `pose_clip` (set by cosmos_fishing.gd: cast, wait, reel) plays that clip instead of the hands' while you stand still on the ground (_pose_play)."
   },
   "var carrying": {
    "hash": "a33ed16aabeb",
@@ -369,11 +369,11 @@
    "change": "Sound comes from `Sfx.takes(\"space/afterburner\")`."
   },
   "func _thrust_step": {
-   "hash": "70543dedce51",
-   "role": "Shows the boot flames with thrust, and leans the body into fast flight.",
-   "how": "Scales and brightens each plume with a flicker, and tilts the model toward its speed.",
+   "hash": "f14a29d80b3d",
+   "role": "Shows the boot flames with thrust, leans the body into fast flight, and lifts or lowers it by the stairs' eased height.",
+   "how": "Scales and brightens each plume with a flicker; tilts the model toward its speed, pivoting 1 m up, and adds `_step_ease`'s offset along the model's up.",
    "why": "Thrust you can see; the lean sells speed.",
-   "change": "The lean pivots 1 m up; max 0.75 rad."
+   "change": "The lean pivots 1 m up; max 0.75 rad. The step easing is `_step_ease`'s."
   },
   "const SHIELD_SHOW": {
    "hash": "b2d3acb71e29",
@@ -555,6 +555,13 @@
    "why": "Another system can pose the walker without a member variable on it (live reload) and without knowing its animation code.",
    "change": "The clip must exist in the model's library (moves.gd); clear the meta to give the walker its own clips back.",
    "hash": "9bf021c84acf"
+  },
+  "func _step_ease": {
+   "role": "Eases the body over a stair's steps: the feet go up or down a step in one frame, the model is left a little behind and catches up - a smooth climb, not a hop a step.",
+   "how": "Height in the frame it stands in (the deck's local y, else the distance from the planet's centre) against last frame's (metas \"step_ease_ref\" / \"step_ease_h\"); on the ground the change is taken into the lag (opposite sign, within 0.45 m); off the ground it's left to decay; a change over 2 m or a new frame resets it. Decays at 12/s; returned as metres along the model's up (used by _thrust_step).",
+   "why": "Collision and the floor stay exact (the walker's real position steps); only the drawn body is eased. The deck's or planet's frame keeps the floating origin's shifts from reading as steps.",
+   "change": "The 12/s rate, the 0.45 m clamp. The camera eases the same way (CosmosCam._step_lag).",
+   "hash": "6cbfb53d286d"
   }
  }
 }

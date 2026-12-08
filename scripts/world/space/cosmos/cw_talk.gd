@@ -527,6 +527,8 @@ func _towns_tick() -> void:
 			var d := town.global_position.distance_to(f)
 			if TownPlaces.CIVIC.stale(town):   # (built before its civic buildings were - town_civic.gd: rebuilt in place)
 				town.want(false)
+			elif town.built and not town.wet.is_empty() and int(town.get_meta("canal_v", 0)) != TownCanal.FLOOR_V and town._dug_ready():
+				town.remake()   # (built with older canals - TownCanal.FLOOR_V: made again in place, nobody on it let fall)
 			if d < TOWN_NEAR:
 				town.want(true)
 			elif d > TOWN_NEAR * 1.4:
@@ -616,10 +618,10 @@ func town_floor(pl: CosmosPlanet, local: Vector3) -> float:
 			continue
 		var tl: Vector3 = t.to_local(pl.to_global(local))
 		var r: float = t.site["r"]
-		if absf(tl.x) > r or absf(tl.z) > r or tl.y > 40.0 or tl.y < -3.0:
+		if absf(tl.x) > r or absf(tl.z) > r:
 			continue
-		var top: float = t.floor_top(tl)
-		if top > 0.01 or (top > -3.0 and t.is_wet(tl)):   # (down in a canal: its bed, its steps - CosmosTown.floor_top)
+		var top: float = t.walk_floor(tl)   # (what's built under you - down in a canal: its bed, its steps; -INF: the world's ground)
+		if top > -INF:
 			best = maxf(best, (t.to_global(Vector3(tl.x, top, tl.z)) - pl.global_position).length() - pl.radius)
 	if builds:   # (and what you've built)
 		best = maxf(best, builds.floor_at(pl, local))

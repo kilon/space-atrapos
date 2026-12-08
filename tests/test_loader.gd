@@ -378,7 +378,7 @@ func test_an_npc_trader_is_served_before_it_lifts_off() -> void:
 	var stayed := true
 	var deck_off := 0.0
 	var handed_on := 0
-	for k in int(500.0 / DT):
+	for k in int(900.0 / DT):   # (four trips one after another through one hatch - ~580 s since the hatches' double doors and stair)
 		ld.call("_serve_npc", DT)
 		for h in crew:
 			if h != ld:

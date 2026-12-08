@@ -63,9 +63,9 @@ func _place_ship_left() -> bool:
 	dock_pad = pd
 	pd["owner"] = ship
 	var xf := st.pad_transform(pd)
-	st.lower_pad(pd, LIFT_DEPTH)
+	st.lower_pad(pd, lift_of(pd))
 	st.set_hatch(pd, 1.0)
-	ship.global_transform = Transform3D(_level(pad_nose(xf), xf.basis.y), xf.origin + xf.basis.y * (ship.gear_h() - LIFT_DEPTH))
+	ship.global_transform = Transform3D(_level(pad_nose(xf), xf.basis.y), xf.origin + xf.basis.y * (ship.gear_h() - lift_of(pd)))
 	ship.state = "landed"
 	ship.set_legs(true)
 	ship.interior.ramp_end_y = -ship.gear_h()
@@ -108,6 +108,8 @@ func _recalling(delta: float) -> void:
 		if int(p.get("platform", -1)) == hangar.platform and float(p["size"]) >= ship.pad_need() \
 				and (p.get("owner") == null or not is_instance_valid(p.get("owner")) or p.get("owner") == ship):
 			pd = p
+	if pd.is_empty() and st.has_meta("palace"):   # (a palace's hall: none in this bay that takes it - the nearest free one that does, a walk away)
+		pd = st.free_pad(ship.pad_need(), walker.global_position)
 	if pd.is_empty():
 		_recall["t"] = 5.0   # (every pad of this port's taken: in a moment)
 		if not _recall.has("waiting"):
@@ -135,6 +137,14 @@ func _recalling(delta: float) -> void:
 	ship.control = false
 	_recall = {}
 	_dock = {"phase": 2, "t": 0.0, "at": st.to_local(ship.global_position)}   # (down this port's lift)
+	if lift_of(pd) <= 0.0:   # (a palace's hall: in through its mouth, set down on the pad)
+		ship.global_transform = Transform3D(_level(pad_nose(xf), xf.basis.y), st.to_global(pd["inside"]) if pd.has("inside") else xf.origin + xf.basis.y * 60.0)
+		ship.state = "docking"
+		var inv := st.global_transform.affine_inverse()
+		_dock = {"phase": 0, "t": 0.0, "from": inv * ship.global_transform,
+			"to": inv * Transform3D(_level(pad_nose(xf), xf.basis.y), xf.origin + xf.basis.y * (ship.gear_h() + 4.0))}
+		hud.flash("Your ship's here - setting down on pad %d" % int(pd.get("id", 0)), 4.0)
+		return
 	hud.flash("Your ship's here - down the lift onto pad %d" % int(pd.get("id", 0)), 4.0)
 
 

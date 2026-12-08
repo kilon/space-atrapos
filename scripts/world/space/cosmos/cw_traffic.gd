@@ -16,7 +16,9 @@ func _traffic() -> void:
 		elif not x.has_meta("design_id") and x != target and x != riding() and x.hire.is_empty() and x.traffic == null \
 				and x.global_position.distance_to(f) > 3000.0:
 			x.queue_free()   # (made before ships flew designs - live code: out of sight it goes, flown again as one)
+	_release_far()
 	_sync_traders()   # (docked or on foot too: ships keep coming and going)
+	_palace_watch()
 	if walker or ship.state != "fly" or docked:
 		return
 	var count := {"trader": 0, "patrol": 0, "pirate": 0, "invader": 0}
@@ -150,6 +152,57 @@ func trader_arrived(s: CosmosNpcShip) -> void:
 # --- The economy's traders, flown here ---------------------------------------------------
 
 
+## The economy's ships flown near you, at most FLY_CAP: docked at a station within FLY_NEAR of you (on its pads),
+## on their way within FLY_NEAR * 1.5; the rest go on in the economy's own reckoning (Galaxy) till you come near.
+const FLY_NEAR := 12000.0      # m (2026-12-08: was 30 km - dozens of ships flying their AI out of sight halved the frame rate)
+const FLY_CAP := 30
+const FLY_GONE := 25000.0       # m: a flown one this far off handed back to the economy
+
+
+## The economy's ships flown far from you (not yours to ride, not your target): back to the economy's reckoning.
+func _release_far() -> void:
+	var f := focus().global_position
+	for id in _flown.keys():
+		var s = _flown[id]
+		if not is_instance_valid(s) or s == target or s == riding():
+			continue
+		if (s as Node3D).global_position.distance_to(f) < FLY_GONE:
+			continue
+		var r: Dictionary = Galaxy.traders.get(id, {})
+		r["live"] = false
+		if r.get("state", "") == "travel":
+			var ends := leg_nodes(r)
+			if not ends.is_empty():
+				var a: Vector3 = (ends[0] as Node3D).global_position
+				var b: Vector3 = (ends[1] as Node3D).global_position
+				r["t"] = clampf(((s as Node3D).global_position - a).dot(b - a) / maxf((b - a).length_squared(), 1.0), 0.0, 0.99)
+		(s as CosmosNpcShip)._leave_pad()
+		npc_ships.erase(s)
+		_flown.erase(id)
+		(s as Node).queue_free()
+
+
+## A Minoan station built by an older look (or the ring's days) rebuilt as its palace - live - when you're well off
+## it: not docked at it, no pad of it yours, its port not open. One a tick.
+func _palace_watch() -> void:
+	var f := focus().global_position
+	for st: CosmosStation in stations:
+		st.palace_stairs()   # (a palace built before its stairs: made now, on a worker)
+		if not st.palace_stale():
+			continue
+		if dock_station == st and (docked or not dock_pad.is_empty() or not _dock.is_empty()):
+			continue
+		if hangar and is_instance_valid(hangar) and hangar.station == st:
+			continue
+		if st.global_position.distance_to(f) < st.reach + 4000.0:
+			continue
+		st.rebuild()
+		for b in _bodies:   # (its clearance: its new reach)
+			if b[0] == st:
+				b[4] = st.reach + 2500.0
+		return
+
+
 ## Every trader of the economy that's in this system now flown as a ship:
 ## on its way (along its leg, from where it came in to where it's going) or
 ## down on a station's lift. Each its own record - its route, its people.
@@ -162,6 +215,10 @@ func _sync_traders() -> void:
 	for id in Galaxy.traders:
 		var r: Dictionary = Galaxy.traders[id]
 		if _flown.has(id) or str(r.get("system", "")) != system_id:
+			continue
+		if _flown.size() >= FLY_CAP:
+			break
+		if not _near_enough(r):
 			continue
 		if Time.get_ticks_usec() - t0 > 2000:
 			_traffic_t = 0.9   # (a few a frame: the rest a tenth of a second on - no frame spent building them all)
@@ -201,6 +258,24 @@ func _sync_traders() -> void:
 		r["live"] = true
 		_flown[id] = s
 		npc_ships.append(s)
+
+
+## A trader of this system near enough you to fly: docked at a station within FLY_NEAR (a pad free for it there),
+## or on its way within FLY_NEAR * 1.5.
+func _near_enough(r: Dictionary) -> bool:
+	var f := focus().global_position
+	if r["state"] == "docked":
+		var st := _station_by_id(str(r["station"]))
+		if st == null or st.global_position.distance_to(f) > FLY_NEAR + st.reach:
+			return false
+		var reach := float(ShipDesigns.hull_of(str(r.get("type", ""))).get("reach", 30.0)) if ShipDesigns.types().has(str(r.get("type", ""))) else 30.0
+		return not st.free_pad(reach * 1.7).is_empty()
+	var ends := leg_nodes(r)
+	if ends.is_empty():
+		return false
+	var a: Vector3 = (ends[0] as Node3D).global_position
+	var b: Vector3 = (ends[1] as Node3D).global_position
+	return a.lerp(b, clampf(float(r.get("t", 0.0)), 0.0, 1.0)).distance_to(f) < FLY_NEAR * 1.5
 
 
 func _station_by_id(sid: String) -> CosmosStation:

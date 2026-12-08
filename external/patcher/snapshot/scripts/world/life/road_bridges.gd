@@ -26,7 +26,10 @@ extends RefCounted
 ## the main thread.
 
 const CLEAR_SEA := 4.5          # m: the deck's top over the sea (its waves ~0.7 m at most)
-const CLEAR_RIVER := 3.2        # m: over a river or a lake
+const CLEAR_RIVER := 6.0        # m: over a river or a lake (was 3.2: since the rivers doubled - PlanetWater v5 - the hover barges
+                                # pass under, a person standing on one 3 m over the water: NAV_CLEAR under the arches over their way)
+const NAV_CLEAR := 3.8          # m: clear under a river bridge's arches over the boats' way (its springs kept over this)
+const NAV_HALF := 8.0           # m either side of a river's middle kept free of piers (the barges' lanes, their beam and room to swing)
 const MAX_RISE := 16.0          # m: over a gorge, level with its banks - up to this over the water
 const RAMP := 0.075             # the approaches' grade
 const WET_DEPTH := 0.15         # m of water over the ground for a road point to need the bridge
@@ -204,6 +207,21 @@ static func of_road(shape: PlanetShape, road: Dictionary, emp: String, v := {}) 
 			any = true
 	if not any:
 		return out
+	# The boats' way: the points whose pier (out to its cutwaters either side) would stand within NAV_HALF of a river's middle.
+	var nav := PackedByteArray()
+	nav.resize(n)
+	var wt: Variant = shape.water if shape.sea == 1 else null
+	if wt != null:
+		var reach := float(road.get("width", 4.4)) * 0.5 + KERB + PARA_T + CUT + 0.5
+		for j in n:
+			if Wl[j] == -INF or G[j] > Wl[j] + 2.0:
+				continue
+			var d := pts[dr.x + j]
+			var sd := _side_of(road, dr.x + j)
+			for o: float in [0.0, -reach, reach]:
+				if _mid_dist(wt, (d * shape.radius + sd * o).normalized()) < NAV_HALF:
+					nav[j] = 1
+					break
 	# The wet stretches (near ones one).
 	var runs: Array = []
 	var j0 := -1
@@ -282,11 +300,23 @@ static func of_road(shape: PlanetShape, road: Dictionary, emp: String, v := {}) 
 				lvmax = maxf(lvmax, Wl[q])
 				if wet[q]:
 					H[q] = maxf(H[q], Wl[q] + 1.5)
+			if nav[q]:   # (over the boats' way: its full height - no ramp's smoothing eats into it)
+				H[q] = maxf(H[q], Wl[q] + CLEAR_RIVER * float(v.get("clearance", 1.0)))
 			rise = maxf(rise, H[q] - G[q])
 		if rise < 1.0:
 			continue
+		var navs := PackedFloat32Array()   # (m along its road: [from, to] each - no pier there)
+		var pad := PIER_H * float(v.get("pier_thickness", 1.0)) + 1.6
+		for q in range(a, b + 1):
+			if not nav[q]:
+				continue
+			var s := float(S.call(q))
+			if not navs.is_empty() and s - pad <= navs[navs.size() - 1]:
+				navs[navs.size() - 1] = s + pad
+			else:
+				navs.append_array([s - pad, s + pad])
 		var br := {"i0": dr.x + a, "i1": dr.x + b, "s0": float(S.call(a)), "h": H.slice(a, b + 1), "g": G.slice(a, b + 1),
-			"wl": lvmax, "half": float(road.get("width", 4.4)) * 0.5 + KERB * float(v.get("deck_kerb", 1.0)), "emp": emp}
+			"wl": lvmax, "half": float(road.get("width", 4.4)) * 0.5 + KERB * float(v.get("deck_kerb", 1.0)), "emp": emp, "nav": navs}
 		if not v.is_empty():
 			br["v"] = v   # (its properties: its parts' looks - none, the game's)
 		_piers(br, cum)
@@ -294,9 +324,60 @@ static func of_road(shape: PlanetShape, road: Dictionary, emp: String, v := {}) 
 	return out
 
 
+## How far `d` is from the middle of the river it's in (m), or INF (no river's water there).
+static func _mid_dist(wt, d: Vector3) -> float:
+	var r: Dictionary = wt.river_at(d)
+	if r.is_empty():
+		return INF
+	var i := int(r["i"])
+	var hw: PackedFloat32Array = wt.hw
+	return float(r["x"]) * lerpf(hw[i], hw[mini(i + 1, hw.size() - 1)], float(r["t"]))
+
+
+## Its piers' places along `sa` .. `sb` (m along its road): its ends, about SPAN apart between - none in the boats'
+## way (`navs`: [from, to] pairs), one span over each stretch of it.
+static func _pier_at(sa: float, sb: float, span: float, navs: PackedFloat32Array) -> PackedFloat32Array:
+	var fixed := PackedFloat32Array([sa])
+	var free := [true]   # (the stretch after each fixed place: piers between, or one span over the boats' way)
+	for k in range(0, navs.size(), 2):
+		var lo := navs[k]
+		var hi := navs[k + 1]
+		if hi <= sa or lo >= sb:
+			continue
+		if lo > fixed[fixed.size() - 1] + 4.0:
+			fixed.append(lo)
+			free.append(false)
+		else:
+			free[free.size() - 1] = false
+		if hi < sb - 4.0:
+			fixed.append(hi)
+			free.append(true)
+	fixed.append(sb)
+	var out := PackedFloat32Array()
+	for k in fixed.size() - 1:
+		var p0 := fixed[k]
+		var p1 := fixed[k + 1]
+		var m := maxi(1, roundi((p1 - p0) / span)) if free[k] else 1
+		for q in m:
+			out.append(p0 + (p1 - p0) * q / m)
+	out.append(sb)
+	return out
+
+
+## Whether `p0` .. `p1` (m along its road) crosses the boats' way.
+static func _over_nav(br: Dictionary, p0: float, p1: float) -> bool:
+	var navs: PackedFloat32Array = br.get("nav", PackedFloat32Array())
+	for k in range(0, navs.size(), 2):
+		if navs[k] < p1 and navs[k + 1] > p0:
+			return true
+	return false
+
+
 ## Its piers and arches: where there's room under the slab (OPEN), piers about
-## SPAN apart (the open stretch's ends among them), each span an arch from its
-## spring (just over the water, or the ground) up to its crown under the deck.
+## SPAN apart (the open stretch's ends among them) - none in the boats' way (its
+## "nav": one span over it) -, each span an arch from its spring (just over the
+## water, or the ground; over the boats' way NAV_CLEAR over it) up to its crown
+## under the deck.
 static func _piers(br: Dictionary, cum: PackedFloat32Array) -> void:
 	var slab := SLAB * float(_bv(br, "slab", 1.0))
 	var ph := PIER_H * float(_bv(br, "pier_thickness", 1.0))
@@ -320,24 +401,27 @@ static func _piers(br: Dictionary, cum: PackedFloat32Array) -> void:
 		var sb := cum[i0 + mini(b + 1, n - 1)]
 		if sb - sa < 8.0:
 			continue
-		var m := maxi(1, roundi((sb - sa) / (SPAN * float(_bv(br, "span", 1.0)))))
-		for k in m + 1:
-			piers.append(sa + (sb - sa) * k / m)
-		for k in m:
-			var p0 := sa + (sb - sa) * k / m
-			var p1 := sa + (sb - sa) * (k + 1) / m
+		var at := _pier_at(sa, sb, SPAN * float(_bv(br, "span", 1.0)), br.get("nav", PackedFloat32Array()))
+		piers.append_array(at)
+		for k in at.size() - 1:
+			var p0 := at[k]
+			var p1 := at[k + 1]
 			var lo := INF
 			var base := -INF
+			var over := wl > 0.05 and _over_nav(br, p0, p1)
 			for qq in range(a, b + 1):
 				var s := cum[i0 + qq]
 				if s >= p0 - 1.5 and s <= p1 + 1.5:
-					lo = minf(lo, h[qq])
+					if not over or _over_nav(br, s - 0.01, s + 0.01):   # (over the boats' way: its crown under the deck there)
+						lo = minf(lo, h[qq])
 					base = maxf(base, wl if wl > -INF else g[qq])
 			if lo == INF:
 				lo = h[a]
 				base = g[a]
 			var crown := lo - slab - 0.45
 			var spring := maxf(base + 0.7, crown - (p1 - p0 - 2.0 * ph) * 0.5 * float(_bv(br, "arch_height", 1.0)))
+			if over:   # (over the boats' way: its springs over their heads)
+				spring = maxf(spring, wl + NAV_CLEAR + 0.05)
 			if crown - spring < 0.6:
 				spring = crown   # (too low for an arch: a flat lintel)
 			spans.append_array([p0, p1, spring, crown])

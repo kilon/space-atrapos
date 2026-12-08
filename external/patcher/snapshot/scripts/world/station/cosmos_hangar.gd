@@ -88,7 +88,7 @@ func setup(st: CosmosStation, i := 0) -> void:
 		W = float(pf["pw"]) * 0.5
 		transform = st.port_transform(platform)
 	set_meta("cam_reach", H + W + 60.0)
-	_look = HangarLook.plan(emp, H, W)   # (its look - the layout now, the mesh on a worker: HangarLook, edited in Morpheas)
+	_look = HangarLook.plan(emp, H, W, {"open_hall": 1.0} if st.has_meta("palace") else {})   # (its look - the layout now, the mesh on a worker: HangarLook, edited in Morpheas)
 	xi = _look.xi
 	xa = _look.xa
 	xb = _look.xb
@@ -114,6 +114,8 @@ func setup(st: CosmosStation, i := 0) -> void:
 # --- On the main thread: the mesh in, the glass, lights, signs, its people ----------
 
 func _process(delta: float) -> void:
+	if station and is_instance_valid(station) and station.has_meta("palace"):
+		_palace_hand_over(delta)
 	if _task >= 0:
 		if not WorkerThreadPool.is_task_completed(_task):
 			return
@@ -126,6 +128,7 @@ func _process(delta: float) -> void:
 		_person(e[0], e[1], _spawned, str(e[2]) if e.size() > 2 else "", str(e[3]) if e.size() > 3 else "", e.size() > 4 and bool(e[4]))
 		_spawned += 1
 		return
+	_prune_people()
 	_sync_t -= delta
 	if _sync_t <= 0.0:
 		_sync_t = 2.0
@@ -151,7 +154,23 @@ func _process(delta: float) -> void:
 	for q in gone:
 		people.erase(q)
 		_present.erase(str(q.get("pid", "")))
-		(q["node"] as Node3D).queue_free()
+		var gn = q.get("node")
+		if is_instance_valid(gn):
+			(gn as Node).queue_free()
+
+
+## Its people whose figure is gone (freed under it - a reload, a remake of the characters, the port torn down): dropped
+## from its lists before anything reads them (a freed node in a typed variable is an error every frame).
+func _prune_people() -> void:
+	var dead := people.filter(func(q): return not is_instance_valid(q.get("node")) or (q.get("anim") != null and not is_instance_valid(q.get("anim"))))
+	for q in dead:
+		people.erase(q)
+		_present.erase(str(q.get("pid", "")))
+		var qn = q.get("node")
+		if is_instance_valid(qn):
+			(qn as Node).queue_free()
+	if not dead.is_empty():
+		_crew = _crew.filter(func(c): return is_instance_valid(c[0]))
 
 
 ## The doors from the hall to the concourse (z): one each side of every other room.
@@ -380,6 +399,9 @@ func _take_spot(role: String, area: String) -> Array:
 ## and the ships' ramps: box_carriers.gd sets their ways), travellers from room to
 ## room by the concourse; the rest at their posts.
 func _step(p: Dictionary, delta: float) -> void:
+	if not is_instance_valid(p.get("node")) or (p.get("anim") != null and not is_instance_valid(p.get("anim"))):
+		p["gone"] = true   # (its figure freed under it: dropped)
+		return
 	var n: Node3D = p["node"]
 	var anim: AnimationPlayer = p["anim"]
 	if p["talking"]:
@@ -651,7 +673,7 @@ func _npc_loaders() -> void:
 		var o = pd.get("owner")
 		var nm := "Loader_pad%d" % int(pd.get("id", 0))
 		var ld := get_node_or_null(nm)
-		if o is CosmosNpcShip and is_instance_valid(o) and float(o._down) > Cosmos.LIFT_DEPTH * 0.5:
+		if o is CosmosNpcShip and is_instance_valid(o) and CosmosStation.ship_down(o, 0.5):
 			if (o as CosmosNpcShip).cargo_door().is_empty():
 				continue
 			if ld == null:
@@ -808,7 +830,7 @@ func person_near(p: Vector3, reach := 3.0) -> int:
 	var best := -1
 	var bd := reach
 	for i in people.size():
-		if people[i].get("hidden", false):
+		if people[i].get("hidden", false) or not is_instance_valid(people[i].get("node")):
 			continue   # (out of sight: in the warehouse, aboard a ship)
 		if people[i].get("office", false) and not _in_office(p):
 			continue   # (the warehouse's foreman: behind its office's glass - not through it)
@@ -882,10 +904,14 @@ func floor_y(l: Vector3) -> float:
 		var y: float = wh.call("floor_at", l)
 		if y > 0.0:
 			return y
+	if _palace_hall(l):
+		return maxf(0.0, _hall_floor(l))   # (a gallery's deck, a stair - or the hall's floor)
 	return 0.0
 
 
 func ceiling_y(l: Vector3) -> float:
+	if _palace_hall(l):
+		return _hall_ceiling(l)
 	var c := ROOM_H
 	for r in _walk:
 		if l.x >= r[0] and l.x <= r[2] and l.z >= r[1] and l.z <= r[3]:
@@ -943,7 +969,11 @@ func inside(p: Vector3, m: float, ships := true) -> Vector3:
 	var q := Vector3(p.x, clampf(p.y, 0.0, ceiling_y(p) - m), p.z)
 	var best := Vector3.INF
 	var bd := INF
-	for r in _walk:
+	var hall := _palace_hall(q)
+	if hall:   # (a palace's port: the whole hall round it - its floor, its galleries, their stairs)
+		best = _hall_clamp(q, m)
+		bd = 0.0
+	for r in (_walk if not hall else []):
 		var x0: float = r[0] + m
 		var z0: float = r[1] + m
 		var x1: float = r[2] - m
@@ -959,7 +989,7 @@ func inside(p: Vector3, m: float, ships := true) -> Vector3:
 				break
 	if best == Vector3.INF:
 		return q
-	if built:
+	if built and best.y < 4.0:   # (its furniture, its people, the ships down on its pads: on the floor)
 		var solids := _round_solids(ships)
 		for pass_n in 2:   # (twice: out of one piece, not left in the next)
 			for b in _near_blocks(best, m):
@@ -979,7 +1009,127 @@ func inside(p: Vector3, m: float, ships := true) -> Vector3:
 				if d.length() < r:
 					var dir := d.normalized() if d.length() > 0.001 else Vector2(1, 0)
 					best = Vector3(c.x + dir.x * r, best.y, c.z + dir.y * r)
+	if hall:
+		best = _hall_push(best, m)
 	return best
+
+
+# --- A palace's port: the walker anywhere in the hall ------------------------------------------------------------
+
+## A palace's port, and port-local `l` out in its hall (not its own rooms: under the bay's terrace, behind its hall
+## wall's line - those keep the port's own walls and doors).
+func _palace_hall(l: Vector3) -> bool:
+	if station == null or not is_instance_valid(station) or not station.has_meta("palace"):
+		return false
+	return not (l.x >= xa - 4.0 and l.x <= xr + 3.0 and absf(l.z) <= W + 3.0 and l.y < 30.0)
+
+
+## The highest of the palace's walks (station space `s`) under `s` - within a step up of it; -INF: none.
+func _walk_top(s: Vector3, walks: Array) -> float:
+	var best := -INF
+	for w: Array in walks:
+		if s.x < float(w[0]) or s.x > float(w[2]) or s.z < float(w[1]) or s.z > float(w[3]):
+			continue
+		var y := lerpf(float(w[4]), float(w[5]), clampf((s.z - float(w[1])) / maxf(float(w[3]) - float(w[1]), 0.001), 0.0, 1.0))
+		if y <= s.y + 0.6 and y > best:
+			best = y
+	return best
+
+
+## Port-local `q` kept on the hall's walks: on the one you stand on - or one level with it (its stair, the deck it
+## leads to) - never off a gallery's edge or the apron's; jetting (nothing under you within a step), in the hall.
+func _hall_clamp(q: Vector3, m: float) -> Vector3:
+	var s := transform * q
+	var walks := station.palace_walks()
+	var best := Vector3.INF
+	var bd := INF
+	for w: Array in walks:
+		var x0 := float(w[0]) + m
+		var x1 := float(w[2]) - m
+		var z0 := float(w[1]) + (m if float(w[4]) == float(w[5]) else 0.0)   # (a stair's ends meet the floor and the deck: no margin)
+		var z1 := float(w[3]) - (m if float(w[4]) == float(w[5]) else 0.0)
+		if x0 > x1 or z0 > z1:
+			continue
+		var c := Vector3(clampf(s.x, x0, x1), s.y, clampf(s.z, z0, z1))
+		var y := lerpf(float(w[4]), float(w[5]), clampf((c.z - float(w[1])) / maxf(float(w[3]) - float(w[1]), 0.001), 0.0, 1.0))
+		if y > s.y + 0.6 or y < s.y - 0.7:
+			continue   # (not the level you're on)
+		var d := Vector2(c.x - s.x, c.z - s.z).length_squared()
+		if d < bd:
+			bd = d
+			best = c
+			if d == 0.0:
+				break
+	if best == Vector3.INF:   # (up off them, on your jets: anywhere in the hall)
+		var f: Array = walks[0]
+		best = Vector3(clampf(s.x, float(f[0]) + m, float(f[2]) - m), s.y, clampf(s.z, float(f[1]) + m, float(f[3]) - m))
+	return transform.affine_inverse() * best
+
+
+## Port-local `p` out of the palace's solid parts (its walls, the bays' ends, the galleries' colonnades, the spine): at
+## the waist and the head, sideways only.
+func _hall_push(p: Vector3, m: float) -> Vector3:
+	var s := transform * p
+	var inv := station.global_basis.inverse()
+	for h: float in [1.0, 1.7]:
+		var v: Vector3 = inv * station.push_out(station.to_global(s + Vector3(0, h, 0)), m)
+		s.x += v.x
+		s.z += v.z
+	return transform.affine_inverse() * s
+
+
+## The palace's floor under port-local `l` (its walks') - port-local; -INF: none.
+func _hall_floor(l: Vector3) -> float:
+	var s := transform * l
+	var y := _walk_top(s, station.palace_walks())
+	return y - transform.origin.y if y > -INF else -INF
+
+
+## Under the palace's slabs (a gallery over you): the lowest one's underside over your head - port-local.
+func _hall_ceiling(l: Vector3) -> float:
+	var s := transform * l
+	var c := INF
+	for w: Array in station.palace_walks():
+		if s.x < float(w[0]) or s.x > float(w[2]) or s.z < float(w[1]) or s.z > float(w[3]):
+			continue
+		var y := lerpf(float(w[4]), float(w[5]), clampf((s.z - float(w[1])) / maxf(float(w[3]) - float(w[1]), 0.001), 0.0, 1.0)) - float(w[6])
+		if y > s.y + 1.0 and y < c:
+			c = y
+	var top := float((load(CosmosStation.PALACE_LOOK) as GDScript).get("TOP"))
+	return minf(c, top) - transform.origin.y
+
+
+## (Every quarter second) The walker crossing into another bay's port: that one opened - the deck handed over.
+func _palace_hand_over(delta: float) -> void:
+	var cz: Node = get_parent()
+	while cz != null and not cz.has_method("_open_port"):   # (the Cosmos it's in)
+		cz = cz.get_parent()
+	if cz == null or cz.get("walker") == null or not is_instance_valid(cz.get("walker")):
+		return
+	var w: Node3D = cz.get("walker")
+	if w.get("deck") != self:
+		return
+	var t := float(get_meta("hand_t", 0.0)) - delta
+	set_meta("hand_t", t)
+	if t > 0.0:
+		return
+	set_meta("hand_t", 0.25)
+	var l := to_local(w.global_position)
+	if l.y > 4.0:
+		return   # (up on a gallery: the port it's from stays)
+	var s := transform * l
+	for j in station.platforms.size():
+		if j == platform:
+			continue
+		var pf: Dictionary = station.platforms[j]
+		var fl := Basis(Vector3.UP, float(pf["yaw"])).inverse() * (s - (pf["centre"] as Vector3))
+		var h := float(pf["pd"]) * 0.5
+		if absf(fl.z) <= float(pf["pw"]) * 0.5 and fl.x >= -h + 4.0 and fl.x <= h + 40.0:
+			cz.call("_open_port", station, {"platform": j})
+			var nh = cz.get("hangar")
+			if nh != null and nh != self:
+				w.call("set_deck", nh)
+			return
 
 
 const CELL := 6.0
@@ -1016,7 +1166,7 @@ func _round_solids(ships := true) -> Array:
 	if station and ships:
 		for pd in station.pads:
 			var o = pd.get("owner")
-			if int(pd.get("platform", -1)) == platform and o is CosmosNpcShip and is_instance_valid(o) and float(o._down) > 40.0:
+			if int(pd.get("platform", -1)) == platform and o is CosmosNpcShip and is_instance_valid(o) and CosmosStation.ship_down(o, 0.66):
 				var l := to_local((o as Node3D).global_position)
 				out.append(Vector3(l.x, float(o.reach) * 0.55, l.z))
 	return out

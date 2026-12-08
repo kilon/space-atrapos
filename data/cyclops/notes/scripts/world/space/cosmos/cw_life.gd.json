@@ -117,10 +117,10 @@
   },
   "func request_dock": {
    "role": "Asks a station for a pad: refused if far, outlawed or full.",
-   "how": "Picks a free pad long enough for your hull (pad_need), lights it, opens its port; auto docking plans the path down to it at the hull's gear_h.",
-   "why": "A big freighter needs a big pad.",
-   "change": "DOCK_REACH and the law's refusals.",
-   "hash": "9760896ba255"
+   "how": "Picks a free pad long enough for your hull (pad_need), lights it, opens its port; auto docking plans the path down to it at the hull's gear_h - by a pad's gate and inside (a megaship's bay, a palace's hall), round a palace first (CosmosStation.approach), each leg's time by its length for a palace's.",
+   "why": "A big freighter needs a big pad; a palace's pads are reached only through its mouth.",
+   "change": "DOCK_REACH and the law's refusals; the leg times' 280 m/s and 3-14 s.",
+   "hash": "d43e0401c086"
   },
   "func is_docking": {
    "hash": "7eb7852ad9af",
@@ -145,10 +145,10 @@
   },
   "func _docking": {
    "role": "The docking and undocking sequences: lift, shutters, hangar.",
-   "how": "Phases: settle, down the lift, hatch shut, in the port; undock: up the lift (the ship at its gear_h less the lift's depth), off.",
+   "how": "Phases: along the path (each leg its own time), settle, down the lift, hatch shut, in the port; a pad with no lift (a palace's) straight into its port. Undock: up the lift (gear_h less the lift's depth) - or, with no lift, take off - then off.",
    "why": "Scripted so the port's hall and lift work the same each time.",
-   "change": "HATCH_TIME, LIFT_TIME, LIFT_DEPTH.",
-   "hash": "a9ba19c915ed"
+   "change": "HATCH_TIME, LIFT_TIME, lift_of(pad).",
+   "hash": "72076370cfc2"
   },
   "func _open_port": {
    "hash": "b836f1f6be13",
@@ -166,10 +166,10 @@
   },
   "func _enter_hangar": {
    "role": "Down the lift into the port: docked.",
-   "how": "A pad of the hull's pad_need if none; the ship at its gear_h on the lowered lift, landed, the ramp ground at -gear_h; visits, missions, fines, the save.",
-   "why": "Docking ends in a walkable port with the ship beside you.",
+   "how": "A pad of the hull's pad_need if none; the port opened unless you're already on foot in this station's port (a palace: your ship recalled to another bay's pad keeps you where you are); the ship at its gear_h on the lowered lift (lift_of: a palace's pad not lowered), landed, the ramp ground at -gear_h; visits, missions, fines, the save.",
+   "why": "Docking ends in a walkable port with the ship beside you - and never swaps the port out from under a walker.",
    "change": "The flashes and the save here.",
-   "hash": "611a520d4eaa"
+   "hash": "d510ded68bb1"
   },
   "func undock": {
    "hash": "eb0c47a19e8e",
@@ -180,10 +180,10 @@
   },
   "func _leave_hangar": {
    "role": "Up from the port to the pad: undocking starts.",
-   "how": "A free pad of the hull's pad_need if needed; the ship placed at its gear_h on the lift, landed, the camera on it.",
+   "how": "A free pad of the hull's pad_need if needed; the ship placed at its gear_h on the lift (lift_of), landed, the camera on it.",
    "why": "Undocking always has a pad.",
-   "change": "LIFT_DEPTH.",
-   "hash": "ff8ad97469fc"
+   "change": "lift_of(pad) is the depth.",
+   "hash": "bc34c9499476"
   },
   "func terminal_here": {
    "role": "What E does where you stand: a crewman, a terminal aboard your ship, a chest, a trader's seat, fishing, a wreck, a harbour, a cave chest, loot.",
@@ -278,10 +278,10 @@
   },
   "func _port_loader": {
    "role": "Docked, the port's cargo loader made if it's missing - the lift truck that carries crates between its stack and your ship's cargo door as the hold fills and empties.",
-   "how": "Once you're docked and the port (CosmosHangar) has finished building, and it has no child named \"Loader\", it calls the static `of` of scripts/world/station/hangar_loader.gd (loaded by path), which makes the node, names it and hands it this Cosmos.",
-   "why": "Called every frame from _docking, it heals itself: a game hot-reloaded while docked, or a port rebuilt, gets its loader without docking again. The loader frees itself once you're not docked, so nothing here has to take it away.",
+   "how": "Once you're docked and the port (CosmosHangar) has finished building, has no child named \"Loader\", and is your ship's own bay (the dock pad's platform is the port's), it calls the static `of` of scripts/world/station/hangar_loader.gd (loaded by path), which makes the node, names it and hands it this Cosmos.",
+   "why": "Called every frame from _docking, it heals itself: a game hot-reloaded while docked, or a port rebuilt, gets its loader without docking again. In a palace you can walk into another bay's port: its loader would serve a ship that isn't there.",
    "change": "Where the loader lives and when it's made: change the conditions here; what it does is all in hangar_loader.gd. Keep it a child named \"Loader\" - tests and the loader's own `of` find it by that name.",
-   "hash": "abcbeb04df82"
+   "hash": "f6815e7379dc"
   }
  }
 }

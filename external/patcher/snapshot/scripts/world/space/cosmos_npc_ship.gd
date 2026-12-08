@@ -433,11 +433,13 @@ func _pad_fly(delta: float) -> bool:
 	match _pad_phase:
 		1:   # (to a point over the pad - a megaship's bay: to its opening's mouth first)
 			var above := rest + u * (250.0 + reach * 2.0)
+			var at_gate := true
 			if pad.has("gate"):
-				above = st.to_global(pad["gate"])
+				above = st.approach(global_position, pad)   # (round a palace first, never through it)
+				at_gate = above.distance_to(st.to_global(pad["gate"])) < 1.0
 			var to := above - global_position
 			_gear_step(0.0, 0.0, delta)
-			if to.length() < 25.0:
+			if at_gate and to.length() < 25.0:
 				_pad_phase = 5 if pad.has("gate") else 2
 			_turn_and_fly(to.normalized(), clampf(to.length() * 0.4, 20.0, speed_max * 1.5), delta)
 			return true
@@ -483,11 +485,11 @@ func _pad_fly(delta: float) -> bool:
 			if loading and _pad_t > up_at - 3.0:
 				_pad_stay += _pad_t - (up_at - 3.0)   # (the port's loader still at its hold (hangar_loader.gd): it stays till it's done)
 				up_at = _pad_stay - lt - ht
-			var depth := Cosmos.LIFT_DEPTH * smoothstep(0.0, 1.0, _pad_t / lt)
+			var depth := Cosmos.lift_of(pad) * smoothstep(0.0, 1.0, _pad_t / lt)
 			var hatch := clampf((_pad_t - lt * 0.6) / ht, 0.0, 1.0)
 			if _pad_t > up_at:
 				hatch = 1.0 - clampf((_pad_t - up_at) / ht, 0.0, 1.0)
-				depth = Cosmos.LIFT_DEPTH * (1.0 - smoothstep(0.0, 1.0, (_pad_t - up_at - ht * 0.9) / lt))
+				depth = Cosmos.lift_of(pad) * (1.0 - smoothstep(0.0, 1.0, (_pad_t - up_at - ht * 0.9) / lt))
 			st.lower_pad(pad, depth)
 			st.set_hatch(pad, hatch)
 			_down = depth
@@ -516,7 +518,7 @@ func _pad_fly(delta: float) -> bool:
 					velocity = u * minf(4.0 + _pad_t * 6.0, 30.0)
 					global_position += velocity * delta
 				else:
-					var to: Vector3 = st.to_global(pad["gate"]) - global_position
+					var to: Vector3 = st.to_global(pad.get("gate_out", pad["gate"])) - global_position   # (a palace's: out by its exit lane)
 					gone = to.length() < 60.0 or _pad_t > 120.0
 					if not gone:
 						_turn_and_fly(to.normalized(), clampf(to.length() * 0.4, 20.0, speed_max), delta)
@@ -546,13 +548,13 @@ func park(st: CosmosStation, p: Dictionary) -> void:
 	var r: Dictionary = Galaxy.traders.get(rec_id, {})
 	r["pad"] = int(p.get("id", 0))
 	var xf := st.pad_transform(p)
-	global_transform = Transform3D(Cosmos._level(Cosmos.pad_nose(xf), xf.basis.y), xf.origin + xf.basis.y * (rest_height() - Cosmos.LIFT_DEPTH))
+	global_transform = Transform3D(Cosmos._level(Cosmos.pad_nose(xf), xf.basis.y), xf.origin + xf.basis.y * (rest_height() - Cosmos.lift_of(p)))
 	_pad_phase = 3
 	_pad_t = Cosmos.LIFT_TIME + Cosmos.HATCH_TIME
 	_pad_stay = _pad_t + maxf(float(r.get("wait", 60.0)), 30.0) + Cosmos.LIFT_TIME + Cosmos.HATCH_TIME
-	st.lower_pad(p, Cosmos.LIFT_DEPTH)
+	st.lower_pad(p, Cosmos.lift_of(p))
 	st.set_hatch(p, 1.0)
-	_down = Cosmos.LIFT_DEPTH
+	_down = Cosmos.lift_of(p)
 	_make_gear()
 	_gear_k = 1.0
 	_ramp_k = 1.0

@@ -76,11 +76,11 @@
    "change": "Door sizes are the `[zc, 2.2, 4.6]` and `[.., 1.6, 3.4]` gaps (x door_width). Banners hang 0.7 m off the wall - closer and they cut into it."
   },
   "Port.func _hall": {
-   "hash": "ef1a8cfde611",
-   "role": "The great hall: pillars, friezes and banners, rings of light round the lifts, overhead lamp panels, the dock hands' places (stacks of crates on them only if `hall_crate_stacks` asks), gantry cranes - each as its properties say.",
-   "how": "Columns for Athens, Ionia and the Cyclades and square piers for the rest (or as `pillar_style` says), `hall_pillars` apart; rings (`lift_rings` wide) and hazard squares round each lift hole; lamp panels `hall_lamps` apart; `hall_crates` places scattered by the RNG but rejected near lifts, doors, the middle and anything already blocked - each a dock hand's spot, and with `hall_crate_stacks` a stack up to `crate_height` high (the RNG drawn the same either way); the cranes `hall_crane` lists; records the hall's and pads' spots. Split, each pillar, wall lamp strip, side and inner wall, frieze, lift ring, hazard square, deck light line, lamp panel, crate (on the one under it), crane rail, crane, hoist and hook crate is a part of its own.",
-   "why": "The hall is the first room you see off the platform; no cargo is left standing in it (the warehouse holds it). The rejection avoids overlapping faces (flicker) and blocked paths.",
-   "change": "Lift holes come from the station's platform. Every height is from `hall_h`, so a deeper hall keeps its fittings in place."
+   "hash": "5fd5775a683d",
+   "role": "The great hall: pillars, friezes and banners, rings of light round the lifts, overhead lamp panels, the dock hands' places, gantry cranes - each as its properties say; an open hall (a palace's bay) only its floor's fittings.",
+   "how": "Columns or square piers (`pillar_style`), `hall_pillars` apart; rings and hazard squares round each lift hole; lamp panels; `hall_crates` places by the RNG, rejected near lifts, doors and anything blocked; the cranes `hall_crane` lists; records the hall's and pads' spots. With `open_hall` the pillars, lamp strips, side and inner walls, frieze, banners, lamp panels and cranes are left out (the palace's own hall is round it). Split, each piece a part of its own.",
+   "why": "The hall is the first room you see off the platform; a palace's bays open onto its great hall, so walls and roof here would box it in.",
+   "change": "Lift holes come from the station's platform. Every height is from `hall_h`. `open_hall` comes from CosmosHangar.setup for a palace."
   },
   "Port.func _terminal": {
    "hash": "47502b1ba4a6",

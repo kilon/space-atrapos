@@ -717,6 +717,13 @@
    "why": "No member variable and no class name, so it arrives by hot reload in a running game.",
    "change": "Call it rather than caching it; the script's own code holds its state.",
    "hash": "0d3aaea9b7b0"
+  },
+  "func lift_of": {
+   "role": "How far a pad's lift goes down: its own \"lift\" (a palace's 0), else LIFT_DEPTH.",
+   "how": "Reads the pad's key with LIFT_DEPTH as the default.",
+   "why": "Static and in the chain's base so docking, resuming docked and the NPC ships agree on the depth.",
+   "change": "Called with a pad Dictionary anywhere a depth was LIFT_DEPTH.",
+   "hash": "27e6eee68ef1"
   }
  }
 }

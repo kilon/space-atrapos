@@ -92,9 +92,9 @@
    "change": "If a town's layout ever depends on more than its seed, put it in the edit key too."
   },
   "func want": {
-   "hash": "333325b62211",
+   "hash": "004f1f9d5acc",
    "role": "Builds the town when you come near, and drops its meshes when you leave.",
-   "how": "On: notes whether its planet is an ice world (`sea` 2 - frozen water, frosted lawns, conifers), a lava world (`sea` 3 - no plants) or a rocky world with rivers (`sea` 1 - a Minoan city's canals get their outlet), starts `_make` on a worker writing into a local dictionary, with a shared stop flag. Off: frees children (not lights) and clears solids and lamps.",
+   "how": "On: notes whether its planet is an ice world (`sea` 2 - frozen water, frosted lawns, conifers), a lava world (`sea` 3 - no plants) or a rocky world with rivers (`sea` 1 - a Minoan city's canals get their outlet), starts `_make` on a worker writing into a local dictionary, with a shared stop flag. Off: lets a making again (`remake`) go, frees children (not lights) and clears solids and lamps.",
    "why": "Only nearby towns hold meshes and solids; the worker writes into `out`, never into the town, because the town may be freed first. The cold, hot and river flags are read here, on the main thread, so the worker needn't touch the planet.",
    "change": "Cosmos calls it with hysteresis (near / 1.4x). Keep the worker free of node access. The river flag must match what PlanetShape's flats were given (TownPlaces.ground digs the outlet on rocky sea worlds) or the outlet's water would stand over undug ground."
   },
@@ -106,11 +106,11 @@
    "change": "Change the wording here."
   },
   "func poll": {
-   "hash": "5dd472cbc01d",
-   "role": "Puts the finished build into the scene, a mesh block a frame.",
-   "how": "When the worker is done it takes the meshes, solids, spots, doors, lamps, streets, haunts, water and canal ways, applies Live Editor edits, marks which civic buildings it was built with (the \"civic_v\" meta - town_civic.gd's VERSION), then adds one block per call until none remain.",
+   "hash": "6a4b64fe6cfb",
+   "role": "Puts the finished build into the scene, a mesh block a frame - and, once built, carries on a making again in place.",
+   "how": "Built: steps a making again (`_remake_step`), or starts one when its canals are an older TownCanal.FLOOR_V's and its world's ground is dug for them. Else, when the worker is done it takes the meshes, solids, spots, doors, lamps, streets, haunts, water and canal ways, applies Live Editor edits, marks which civic buildings and canals it was built with (the \"civic_v\", \"canal_v\", \"canal_bed\" metas), then adds one block per call until none remain.",
    "why": "Each mesh is a GPU upload; doing all at once made a long frame (worst in a browser).",
-   "change": "Called every frame by Cosmos until it returns true. Anything new from `_make` must be copied out here - into a meta when it's new state (the town is alive: no new member variables)."
+   "change": "Called every frame by Cosmos until it returns true (and while it's made again: the \"remake\" meta). Anything new from `_make` must be copied out here and in `_remake_step` - into a meta when it's new state (the town is alive: no new member variables)."
   },
   "var _blocks": {
    "hash": "245a1d1acfd4",
@@ -132,9 +132,9 @@
    "change": "Keep the exact 0 and 1 updates: they make sure lamps fully switch."
   },
   "func _exit_tree": {
-   "hash": "6bccd72947f1",
+   "hash": "f0e0e0feb109",
    "role": "Stops the build when the town leaves.",
-   "how": "Sets the stop flag and drops the job instead of waiting for it.",
+   "how": "Sets the stop flag and drops the job - and a making again's - instead of waiting for it.",
    "why": "Waiting for a queued job once held a gate jump's frame 360 ms; dropping lets Jobs collect it later.",
    "change": "Never wait on the task here."
   },
@@ -153,9 +153,9 @@
    "change": "Must stay true only once `poll` has set `built` - it overrides CosmosSolids' own check."
   },
   "func _make": {
-   "hash": "57076066726d",
+   "hash": "6ae8447b84ae",
    "role": "Builds a whole town on a worker: meshes in blocks, solids, the grid, spots, doors, lamps, streets, its places (squares, parks, canals and its civic buildings) and their haunts, water and ways.",
-   "how": "A seeded `Builder` (told if its world is a lava world: `hot`) first takes its places' plan (`places_plan`: the lots squares, parks and the civic buildings take, the canals' channels - with their outlet when `river`), then lays out the palace (cities), shrine, storehouse, logistics (and a city's ore buyer's and local pilot's houses - CosmosSandbox.OFFICES), streets and houses, then builds the squares, parks, canals, their vaulted crossings and civic buildings (`places`), then the paving (cut round the canals) and landing field; then lamps, and merges the wall boxes into long blocks. Its result carries the civic buildings' version (civic_v).",
+   "how": "A seeded `Builder` (told if its world is a lava world: `hot`) first takes its places' plan (`places_plan`: the lots squares, parks and the civic buildings take, the canals' channels - with their outlet when `river`), then lays out the palace (cities), shrine, storehouse, logistics (and a city's ore buyer's and local pilot's houses - CosmosSandbox.OFFICES), streets and houses, then builds the squares, parks, canals, their vaulted crossings and civic buildings (`places`), then the paving (cut round the canals) and landing field; then lamps, and merges the wall boxes into long blocks. Its result carries the civic buildings' version (civic_v) and its canals' (canal_v: TownCanal.FLOOR_V; canal_bed: TownPlaces.BED_Y).",
    "why": "All the heavy work, off the main thread; checks `stop` between stages so leaving a town ends it early. The places are built after the houses so the houses' dice fall as before.",
    "change": "Add new pieces in the right order - the RNG order is the layout, so an early insert reshuffles every town of that kind. `places` keeps the RNG state, so changes inside it don't move the houses."
   },
@@ -644,11 +644,11 @@
    "hash": "1b76539c03b0"
   },
   "func floor_top": {
-   "role": "The highest floor under town-local `p`; over a canal's water, what's down in it (its bed, its steps, a bridge over it).",
-   "how": "Over water it lowers the town's `ground` to the canal bed for the one call to CosmosSolids' `floor_top` and puts it back; elsewhere it just calls the parent.",
-   "why": "The town's ground is a flat floor at paving height everywhere; over a canal there is no paving, so walkers must fall to the bed or stand on the bridge.",
-   "change": "Main thread only - it changes `ground` for the duration of the call. The bed's height is TownPlaces.BED_Y.",
-   "hash": "a11159807607"
+   "role": "The highest floor under town-local `p`; over a canal's water (its stretches' and under the crossings' vaults: `in_canal`) what's down in it (its bed, its steps, a bridge or a vault's deck over it) - and under its bed, its bed.",
+   "how": "Mends an older build's missing vault decks once (`_canal_mend`). In a canal it lowers the town's `ground` under the bed (the bed as built: \"canal_bed\", an older town's -3.5 - and TownPlaces.BED_Y) for the one call to CosmosSolids' `floor_top` - asked from the bed's height at the lowest, so one fallen under it is stood back on it - and puts it back; elsewhere it just calls the parent.",
+   "why": "The town's ground is a flat floor at paving height everywhere; over a canal there is no paving, so walkers must fall to the bed or stand on the bridge. The water under the vaults is in the canal too (it isn't in `wet`: the people's routes and fishing keep that).",
+   "change": "Main thread only - it changes `ground` for the duration of the call.",
+   "hash": "e44ae23f1767"
   },
   "func is_wet": {
    "role": "Whether town-local `p` is over one of its canals' water.",
@@ -691,6 +691,55 @@
    "why": "One filter in `quad` / `quad_n` strips every plant from a lava world's town - park trees, window boxes, pots, lilies, vines - without a check in each builder that makes them.",
    "change": "A new plant colour slot belongs in this test too. Only the faces go; the dice the plant's builder threw stay thrown, so the layout of the rest doesn't move.",
    "hash": "70c925836d94"
+  },
+  "func remake": {
+   "role": "Makes the town again in place - its canals changed (TownCanal.FLOOR_V) in a running game.",
+   "how": "Starts `_make` on a worker (the same flags as `want`) into a dictionary held in the \"remake\" meta, with the town's stop flag; the town stays built meanwhile.",
+   "why": "Letting it go and building it anew (`want` off, on) drops its floors for the build's seconds - anyone down in a canal or on a bridge falls; this keeps the old till the new is in.",
+   "change": "Called by Cosmos (_towns_tick) and `poll`; a no-op while one is under way or the town isn't built. `_remake_step` puts the result in.",
+   "hash": "e2f988dd96db"
+  },
+  "func _dug_ready": {
+   "role": "Is its world's ground under it dug as deep as its canals now want?",
+   "how": "Finds its site among its planet's towns and reads that flat's dug depth (PlanetShape._fdug) against TownPlaces.DIG; true where there's nothing to read.",
+   "why": "A town made again with deeper canals over ground dug for the old ones would have the ground standing over its new bed; river_boats.gd's heals set the world's flats again first.",
+   "change": "PlanetShape._fdug's layout ([x, z, dug, depth, ...]) is read directly - keep in step with it.",
+   "hash": "6c2712f8a6ff"
+  },
+  "func _remake_step": {
+   "role": "Puts a making again in, while the old town stands.",
+   "how": "Once its worker's done: its solids, grid, spots, doors, lamps, streets, haunts, water, ways and versions swapped in at once, the old meshes noted; then the new mesh blocks added one a call; after the last the old meshes freed. A stopped build gives up (marked current: not tried again).",
+   "why": "Floors never missing for a frame (the walker and the townsfolk stand on them), and no frame doing all the GPU uploads.",
+   "change": "Keep it in step with `poll`'s install: anything new from `_make` copied in both.",
+   "hash": "1f67b04de91b"
+  },
+  "func walk_floor": {
+   "role": "What a walker stands on at town-local feet `p` (Cosmos.town_floor): what's built under them - or -INF, the world's own ground.",
+   "how": "`floor_top`; kept when it's over the paving (a step, a roof, the quays) or, in a canal, down at its bed or higher (its steps, a bridge); asked from 40 m over the paving down to the dug ground under the deepest bed.",
+   "why": "The town's ground default (its paving's height) must not count - the world's ground is the floor there, levelled by its flats - but down in a canal the town is the only floor (the ground is dug out under it).",
+   "change": "The one place that decides what of a town is stood on; Cosmos.town_floor only converts heights.",
+   "hash": "88153d764f12"
+  },
+  "func in_canal": {
+   "role": "Is town-local `p` over its canals' water - a stretch's, or under a crossing's vault?",
+   "how": "Looks through `canal_floors`' pits.",
+   "why": "`wet` (the stretches only) is the people's and the anglers'; the walker's floor needs the water under the vaults too.",
+   "change": "A plain scan: a city has a dozen pits or so.",
+   "hash": "88eb14e97414"
+  },
+  "func canal_floors": {
+   "role": "Its canals' pits and its vaults' decks (TownCanal.floors - its plan as built), made once.",
+   "how": "From its site's plan (the river flag as `want` builds it), kept in the \"canal_floors\" meta; a town made bare (tests) has its water only.",
+   "why": "The plan is cheap but not per-frame cheap; a meta keeps it with the live town without a new member variable.",
+   "change": "Cleared when it's made again (`_remake_step`).",
+   "hash": "b65f0a261518"
+  },
+  "func _canal_mend": {
+   "role": "A town built before its vaults' decks were solid gets them in its solids now (till it's made again).",
+   "how": "Once a build (the \"canal_mended\" meta): each deck's solid (TownCanal.deck_solid) added where it isn't already, into the grid's cells it covers.",
+   "why": "Without them the street over a vault was no floor - you fell through it into the canal.",
+   "change": "Cheap and once; drop it with the old towns' support.",
+   "hash": "d653da812d20"
   }
  }
 }

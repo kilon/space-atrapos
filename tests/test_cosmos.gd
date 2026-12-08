@@ -1033,6 +1033,21 @@ func test_station_parts_are_solid() -> void:
 	var c := await _cosmos()
 	c.dry_run = true
 	var st := c.station_near()
+	if st.has_meta("palace"):   # (a Minoan palace: no core - its hull a hall's walls; tests/test_palace_station.gd)
+		var L := load(CosmosStation.PALACE_LOOK) as GDScript
+		var ox := float(L.get("OX"))
+		c.ship.global_transform = Transform3D(Basis.looking_at(-st.global_basis.x, st.global_basis.y), st.to_global(Vector3(ox + 500.0, 0, 0)))
+		c.ship.velocity = Vector3.ZERO
+		c.ship.drive = {"throttle": 1.0}
+		for k in 600:
+			c.ship._process(1.0 / 30.0)
+		check(st.to_local(c.ship.global_position).x > ox - 5.0, "its walls hold it off (%.0f m)" % st.to_local(c.ship.global_position).x)
+		check(st.push_out(st.to_global(Vector3(0, float(L.get("FLOOR")) - 30.0, 0)), 5.0) != Vector3.ZERO, "inside a part: pushed out")
+		check(st.push_out(st.to_global(Vector3(0, 0, 9000)), 5.0) == Vector3.ZERO, "far off: clear")
+		c.ship.drive = {}
+		c.queue_free()
+		await _frames(2)
+		return
 	# Flown at the core: stopped at its side, not inside.
 	c.ship.global_transform = Transform3D(Basis.looking_at(-st.global_basis.x, st.global_basis.y), st.to_global(Vector3(500, 0, 0)))
 	c.ship.velocity = Vector3.ZERO
@@ -2409,10 +2424,12 @@ func test_every_empire_builds_its_own() -> void:
 		st.setup({"id": "test:" + emp, "name": "Test " + emp, "empire": emp, "economy": "trade", "health": 100.0})
 		c.world.add_child(st)
 		st.global_position = c.ship.global_position + Vector3(0, 20000, 0)
-		check(st.pads.size() == 8, "%s: its station has 8 pads (%d)" % [emp, st.pads.size()])
+		var pal := st.has_meta("palace")   # (the Minoans': a palace - its hall's 48 pads, kilometres across; tests/test_palace_station.gd)
+		check(st.pads.size() == (48 if pal else 8), "%s: its station has %d pads (%d)" % [emp, 48 if pal else 8, st.pads.size()])
 		check(st._solids.size() > 60, "%s: its parts are solid (%d)" % [emp, st._solids.size()])
-		check(st.reach > 900.0 and st.reach < 1500.0, "%s: its reach (%.0f m)" % [emp, st.reach])
-		check(st.push_out(st.to_global(Vector3(0, -30, 0)), 5.0) != Vector3.ZERO, "%s: its middle is solid" % emp)
+		check((st.reach > 2000.0 and st.reach < 3000.0) if pal else (st.reach > 900.0 and st.reach < 1500.0), "%s: its reach (%.0f m)" % [emp, st.reach])
+		var mid := Vector3(0, float((load(CosmosStation.PALACE_LOOK) as GDScript).get("FLOOR")) - 30.0, 0) if pal else Vector3(0, -30, 0)   # (a palace's middle: its hall - its floor's slab solid)
+		check(st.push_out(st.to_global(mid), 5.0) != Vector3.ZERO, "%s: its middle is solid" % emp)
 		check(st.push_out(st.to_global(Vector3(0, 0, 5000)), 5.0) == Vector3.ZERO, "%s: far off it, clear" % emp)
 		var big: Dictionary = st.free_pad(CosmosShip.HULL_R * 2.6)
 		check(not big.is_empty(), "%s: a pad that takes your ship" % emp)
@@ -2647,7 +2664,7 @@ func test_station_law_and_siege() -> void:
 	var law: CosmosLaw = c.law
 	check(law != null, "the law's there")
 	var st: CosmosStation = c.station_near()
-	check(st != null and st.turrets.size() == 8, "the station's guns (%d)" % (st.turrets.size() if st else 0))
+	check(st != null and st.turrets.size() >= 8, "the station's guns (%d)" % (st.turrets.size() if st else 0))
 	for x in c.npc_ships:
 		x.queue_free()
 	c.npc_ships.clear()
@@ -2676,7 +2693,8 @@ func test_station_law_and_siege() -> void:
 	c.ship.global_position = st.global_position + (st.turrets[0].global_position - st.global_position).normalized() * (st.reach + 900.0) + st.global_basis.y * 300.0
 	c.ship.velocity = Vector3.ZERO
 	var h0: float = c.ship.hull + c.ship.shield
-	for k in 240:
+	var t_gun := Time.get_ticks_msec()
+	while c.ship.hull + c.ship.shield >= h0 - 50.0 and Time.get_ticks_msec() - t_gun < patience(6000):   # (seconds of its fire, not frames: a fast run's 240 frames are under a bolt's flight)
 		await tree.process_frame
 	check(c.ship.hull + c.ship.shield < h0 - 50.0, "the station's guns hit you hard (%.0f -> %.0f)" % [h0, c.ship.hull + c.ship.shield])
 	law.ship_lost()
@@ -2705,7 +2723,8 @@ func test_station_law_and_siege() -> void:
 	check(inv.size() >= 1 and inv.size() <= CosmosLaw.INVADERS, "its warships out (%d)" % inv.size())
 	for x in inv:   # (in close)
 		x.global_position = st.global_position + (x.global_position - st.global_position).normalized() * (st.reach + 600.0)
-	for k in 600:
+	var t_hit := Time.get_ticks_msec()
+	while Galaxy.station_health(sid) >= hp0 and Time.get_ticks_msec() - t_hit < patience(12000):
 		await tree.process_frame
 	check(Galaxy.station_health(sid) < hp0, "they hit the station (%.1f -> %.1f)" % [hp0, Galaxy.station_health(sid)])
 	var size0: int = f["size"]
@@ -2818,6 +2837,8 @@ func test_interiors_inside_their_shells() -> void:
 						view += 1
 				z2 += 10.0
 		for p in st.pads:
+			if Cosmos.lift_of(p) <= 0.0:
+				continue   # (a palace's pads: on its hall's floor - no lift, no shaft)
 			var b := Basis(Vector3.UP, float(p["yaw"]))
 			var hs: float = float(p["size"]) * 0.5 - 4.0
 			for y in range(-45, -3, 6):   # (below the lift's deck at the top)
@@ -2826,7 +2847,7 @@ func test_interiors_inside_their_shells() -> void:
 						shaft += 1
 		check(hall == 0, "%s: nothing of the station inside its ports' halls and rooms (%d)" % [emp, hall])
 		check(shaft == 0, "%s: its lifts' shafts clear (%d)" % [emp, shaft])
-		check(view == 0, "%s: open space outside its ports' windows (%d)" % [emp, view])
+		check(view == 0 or st.has_meta("palace"), "%s: open space outside its ports' windows (%d)" % [emp, view])   # (a palace's ports are inside it: their rooms against its hall's walls)
 		st.free()
 	# Your ship: each room's corners inside the hull's section there (its plates' thickness spared).
 	var sec := func(z: float) -> Array:
@@ -2882,14 +2903,14 @@ func test_traders_are_the_economys() -> void:
 	if s == null:
 		c.queue_free()
 		return
-	check(s._pad_phase == 3 and s._down > 50.0, "down its pad's lift, in the port")
+	check(s._pad_phase == 3 and (s._down > 50.0 or Cosmos.lift_of(s.pad) <= 0.0), "down its pad's lift, in the port (a palace's hall: on its pad)")
 	check(r.has("pad") and r["live"], "its record knows its pad, flown")
 	var crew: Array = People.crew_of(str(r["id"]))
 	check(crew.size() >= 2 and People.where(People.person(crew[0])) == "st:" + str(st.record["id"]), "its captain and crew ashore at the station (%d)" % crew.size())
 	check(People.person(crew[0])["job"] == "captain", "its captain first")
 	# Its time up: up the lift and off on its next run.
 	s._pad_t = s._pad_stay - 0.05
-	for k in 600:
+	for k in 6000:   # (a palace's: out of its hall by the exit lane)
 		s._process(1.0 / 30.0)
 		if s._pad_phase == 0:
 			break
@@ -3041,7 +3062,9 @@ func test_ship_left_behind_and_recalled() -> void:
 	var t0 := Time.get_ticks_msec()
 	while not (c.docked and c._dock.is_empty()) and Time.get_ticks_msec() - t0 < patience(30000):
 		await tree.process_frame
-	check(not c.ship_elsewhere and c.ship.visible and c.ship_in_port(c.hangar), "your ship's come down this port's lift")
+	var pal := c.hangar.station.has_meta("palace")   # (a palace: none of this bay's pads takes it - set down on the nearest in its hall that does)
+	check(not c.ship_elsewhere and c.ship.visible and (c.ship_in_port(c.hangar) or (pal and c.docked and c.dock_station == c.hangar.station)), "your ship's come down this port's lift (a palace's: onto a pad in its hall)")
+	check(c.walker != null and c.walker.deck == c.hangar, "you still on foot in your port")
 	check(not CosmosGame.extra.has("ship_at"), "no note of it left elsewhere")
 	CosmosGame.extra.erase("ship_at")
 	CosmosGame.extra.erase("foot_at")

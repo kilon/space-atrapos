@@ -174,11 +174,11 @@
    "change": "The bounty is the 4000."
   },
   "func _towns_tick": {
-   "hash": "b6cda306e420",
-   "role": "Builds the towns of a planet as you near it, frees them as you leave, and peoples the close ones.",
-   "how": "Within the planet's radius + 2x `TOWN_NEAR` each town gets a CosmosTown node on the planet; each wants its mesh built (on a worker) within `TOWN_NEAR` and lets it go past 1.4x; a town built before its civic buildings (town_civic.gd's stale: no or an old \"civic_v\") is let go and so rebuilt in place; built towns get people.",
-   "why": "Parenting to the planet means towns ride its orbit and spin for free. Lamps, doors (town_doors.gd, loaded by path), the service buildings' signposts (town_signs.gd) and landing fields are made here too, so a hot reload restores them. The megaship fleet (mega_fleet.gd, loaded by path) is made here the same way, once its scripts are loaded (CosmosWarm.in_or_ask - asked for on a thread till then, never compiled in a frame). The civic check is what brings a change to the towns' plan into a running game: no new game needed.",
-   "change": "Called from cw_frame.gd. Townsfolk whose town is gone are freed at the end."
+   "hash": "87aabbce07ec",
+   "role": "Builds the towns of a planet as you near it, frees them as you leave, makes older ones again, and peoples the close ones.",
+   "how": "Within the planet's radius + 2x `TOWN_NEAR` each town gets a CosmosTown node on the planet; each wants its mesh built (on a worker) within `TOWN_NEAR` and lets it go past 1.4x; a town built before its civic buildings (town_civic.gd's stale: no or an old \"civic_v\") is let go and so rebuilt; one whose canals are an older TownCanal.FLOOR_V's (\"canal_v\") is made again in place (CosmosTown.remake - its old floors kept till the new are in) once its world's ground is dug for them (`_dug_ready`); built towns get people.",
+   "why": "Parenting to the planet means towns ride its orbit and spin for free. Lamps, doors (town_doors.gd, loaded by path), the service buildings' signposts (town_signs.gd) and landing fields are made here too, so a hot reload restores them. The megaship fleet (mega_fleet.gd, loaded by path) is made here the same way, once its scripts are loaded (CosmosWarm.in_or_ask). The civic and canal checks are what bring a change to the towns' plan into a running game: no new game needed - the canals' without letting anyone standing in them fall.",
+   "change": "Called from cw_frame.gd (which polls a town being made again every frame). Townsfolk whose town is gone are freed at the end."
   },
   "func _town_people": {
    "hash": "c1960d855d9f",
@@ -195,11 +195,11 @@
    "change": "Colour is set where it's made; energy and range per place in the `maze` lines. Called each frame from cw_frame.gd."
   },
   "func town_floor": {
-   "hash": "1a72cf9353cb",
-   "role": "The highest walkable floor under a point: town steps, roofs and canal beds, your builds, dungeon floors.",
-   "how": "Checks every built town near the point (a floor below the street counts only where the town is wet - down in a canal), your builds and live dungeons, and returns the highest height above the planet radius, or -INF.",
-   "why": "The walker's ground height (cosmos_walker.gd) adds it to the terrain's; canals are dug below the street, so their beds need the negative floors.",
-   "change": "Called often: keep checks cheap and bounded (the town box test comes first)."
+   "hash": "b95261b6ea43",
+   "role": "The highest walkable floor under a point: town steps, roofs, quays and canal beds, your builds, dungeon floors.",
+   "how": "For every built town whose square holds the point it asks the town (CosmosTown.walk_floor: what's built under the feet - over the paving, or down in a canal its bed and its steps, under the crossings' vaults too; -INF where the world's own levelled ground is the floor), then your builds and live dungeons; the highest, as a height above the planet's radius, or -INF.",
+   "why": "The walker's ground (cosmos_walker.gd floor_at) is the higher of this and the terrain's; the ground is dug out deep under the canals, so their beds must come from the town - all the way down (the gate used to stop 3 m under the paving, over the deepened canals' beds: you fell through to the dug ground).",
+   "change": "Called often: keep the town box test first. What counts as a floor is CosmosTown.walk_floor's to say - change it there, not here."
   },
   "func town_keep_out": {
    "hash": "897adefae2f5",

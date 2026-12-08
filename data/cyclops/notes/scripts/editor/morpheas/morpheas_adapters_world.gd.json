@@ -93,11 +93,11 @@
    "change": "Used by entries with empire looks."
   },
   "func _hangar": {
-   "hash": "9d61bf903f11",
+   "hash": "f9b10b68d789",
    "role": "Builds a station port (HangarLook) for the preview, fitted into the very station its properties make: rooms, windows, hall deck and lamps, and the station round it as a ghost in its parts.",
    "how": "Builds the station with the same values (MorpheasAdapters.station_node) and takes its first small platform: the port's depth and width scale with that platform's, its pad hole with the small pad's size; calls the look's `build` with the values, in parts (every object of the port its own part, `port#1` its shell), cuts each away above the rooms' height, adds the window panes and the hall's deck (`port#deck`, and a roof without cutaway) the station gives in the game. The station's tagged meshes are added in the port's space as locked, see-through ghosts with their parts (plain-coloured ones tinted by `_ghost_of`; each pad's shutters, open), and its joints moved into that space with the port's own; each room is lit like CosmosHangar.",
    "why": "The port and the station share their dock properties (HangarLook's PROPS_FROM): seeing both at once shows the interior matching the exterior when either is changed.",
-   "change": "Lamp colours by room type mirror CosmosHangar; keep them in step. The platform index (1) must be a small-pad platform."
+   "change": "Lamp colours by room type mirror CosmosHangar; keep them in step. The platform index (1) must be a small-pad platform. A pad with no shaft (a palace's: no slats) gets no shutters surface - an empty one breaks the parts' arrays."
   },
   "func _weather": {
    "hash": "f4aaa1c48cd5",
@@ -472,11 +472,11 @@
    "hash": "3e46204b9db3"
   },
   "func _list": {
-   "role": "Morpheas's catalogue of the world's looks: each entry's name, category, source script, description, empires, parameters and build function - interiors (ports, ships' insides, dungeons and caves), planets, their ground, waters, dug ground and caves, sea life, roads, towns' fields, lamps and harbours, sea ships, the building kit, stars, gas giants' air, the stations' cargo loader, the ships' cargo arm, floating bases, megaships, lightning, Arachne, the rings' ice, sky whales, the empires' looks, animals and the fishing catches (fish - each species, its size), effects (particles, weather, twisters, solar storms), loot and minerals.",
-   "how": "Returns an array of entry dictionaries; some empire lists are worked out from CosmosTown.LOOKS and EmpireKit.LOOKS. A param is [name, default, min, max] for a slider, [name, default, choices] for a list, [name, bool] for a toggle. Floating bases and megaships reuse MorpheasAdapters._station (they are stations; a megaship's hull is made at once when built in parts). Arachne's entry takes her scuttle frame (0-3), her size, the light behind her and her eyes. Also \"kraken\" (Fauna: the giant squid, curl and writhe) and \"wreck\" (Ships: a sunk sea ship broken with its loot and chests - kind, rich, age).",
+   "role": "Morpheas's catalogue of the world's looks: each entry's name, category, source script, description, empires, parameters and build function - interiors, planets, their ground, waters, dug ground and caves, sea life, roads, towns' fields, lamps and harbours, sea ships, the river barges and the hover ships, the building kit, stars, gas giants' air, the stations' cargo loader, containers, warehouses, the Minoan palace station, floating bases, megaships, lightning, Arachne, the rings' ice, sky whales, the empires' looks, animals, fishing catches, effects, loot and minerals.",
+   "how": "Returns an array of entry dictionaries; some empire lists are worked out from CosmosTown.LOOKS and EmpireKit.LOOKS. A param is [name, default, min, max] for a slider, [name, default, choices] for a list, [name, bool] for a toggle. Floating bases and megaships reuse MorpheasAdapters._station; the palace station its own `_palace_station` (the look's whole mesh).",
    "why": "This is all Morpheas needs to show, edit and rebuild a look; the source is the file Proteas opens for it.",
-   "change": "Add or edit an entry here; `source` must be the script whose entry point the `build` function calls, and an `id` once used is kept by saved recipes - don't rename it. Arachne's frame choices must stay within ArachneLook.GAIT. Each look keeps its own file (kraken_look.gd, wreck_look.gd); an entry here only names it and its parameters.",
-   "hash": "16c7096b65e9"
+   "change": "Add or edit an entry here; `source` must be the script whose entry point the `build` function calls, and an `id` once used is kept by saved recipes - don't rename it.",
+   "hash": "56e3ebd464e8"
   },
   "func _arm": {
    "role": "Morpheas's adapter for a weapon on foot (WeaponLook): the weapon on its own skeleton, laid down, opened at rest, its clips to pick.",
@@ -533,6 +533,27 @@
    "why": "Seeing the doors' travel and a full rack before a port is built.",
    "change": "New parts of the look (lights, signs) go in as surfaces here.",
    "hash": "07c9485b1e9f"
+  },
+  "func _palace_station": {
+   "role": "Morpheas's Minoan palace station: the look's `build` - the whole station in one mesh, columns and lamps included.",
+   "how": "Calls build(seed, {}); one surface with the station material (a Callable: made on the main thread); its note counts triangles, pads by size, columns and lamps.",
+   "why": "The game draws columns and lamps as instances; the preview shows them all at once from the same code.",
+   "change": "Size is the plan's reach.",
+   "hash": "529eb3f61b50"
+  },
+  "func _river_barge": {
+   "role": "Builds the River barges entry: a hover barge (its hull and the pads' and thrusters' glow) or a stop's sign, from hover_barge_look.gd.",
+   "how": "Calls the look's build with the seed, empire and part; the hull (or the sign's post) as one surface in the empire's hull material, the glow as a second in the shared additive glow material (barge_meshes.gd's glow_mat) when the glow toggle is on; the note reads the look's own constants (LEN, BEAM, HOVER, DECK_Y).",
+   "why": "The look has no class name (the live-code rule), so it's loaded by path and its numbers read with get(); the glow material is the game's own, so the preview lights the same way.",
+   "change": "A new part of the look: add it to the entry's part choices and pick its arrays here; new sizes in the note come from the look's consts.",
+   "hash": "cb2440dde5ce"
+  },
+  "func _hover_ship": {
+   "role": "Builds the Hover ships entry: a hover skiff, freighter or ferry (hover_ship_look.gd) - hull, night lamps and the glow.",
+   "how": "Calls the look's build with the seed, empire and kind; the hull and the lamps as surfaces in the empire's hull material, the glow in barge_meshes.gd's additive material when the toggle is on; the note gives the kind's title, size, hover gap, deck height, crew places, seats and triangles from the deck numbers.",
+   "why": "The same build the game's CosmosSea.meshes_for runs on a worker, so what's edited is what sails.",
+   "change": "A new kind: add it to the look's KINDS and to the entry's kind choices; anything new in the deck numbers can join the note.",
+   "hash": "589f77032171"
   }
  }
 }

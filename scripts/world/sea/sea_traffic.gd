@@ -21,10 +21,18 @@ extends RefCounted
 ##   SeaTraffic.state(line, Galaxy.time)         # {moored, port, dir, fwd, speed...}
 
 const KINDS := {
-	"merchant": {"len": 26.0, "beam": 7.6, "cruise": 6.0, "stay": 300.0, "hold": 36, "title": "merchantman"},
-	"ferry": {"len": 30.0, "beam": 6.0, "cruise": 9.0, "stay": 240.0, "hold": 8, "title": "ferry"},
-	"fisher": {"len": 9.0, "beam": 3.0, "cruise": 3.2, "stay": 260.0, "hold": 0, "title": "fishing boat"},
+	"merchant": {"len": 28.0, "beam": 8.0, "cruise": 60.0, "was": 6.0, "acc": 2.5, "stay": 300.0, "hold": 36, "title": "merchantman"},
+	"ferry": {"len": 32.0, "beam": 7.0, "cruise": 90.0, "was": 9.0, "acc": 5.0, "stay": 240.0, "hold": 8, "title": "ferry"},
+	"fisher": {"len": 9.0, "beam": 3.2, "cruise": 40.0, "was": 3.2, "acc": 6.0, "stay": 260.0, "hold": 0, "title": "fishing boat"},
 }
+## (2026-12-08: the hover ships - hover_ship_look.gd - ten times their sails' and oars' speeds ("was") and more; their
+## crossings timed by a speed profile: slow in harbour, eased round every bend, accelerating and braking at "acc")
+const FMT := 3                  # the lines' make (2: timed by their speed profile - retime() brings older ones up)
+const HARBOUR_V := 14.0         # m/s: inside a harbour, ahead
+const ASTERN_V := 5.0           # m/s: astern out of its berth
+const A_LAT := 6.0              # m/s2: the most it swings round a bend (its speed there: sqrt(A_LAT x its radius))
+const SMOOTH := 24              # passes of smoothing over a route's points (only where it stays over deep water)
+const PAUSE := 3.0              # s: stopped between going astern and ahead
 const V_MAN := 1.8              # m/s: astern out of a berth
 const TURN_R := 34.0            # m: the arcs of the turn in the harbour
 const NAMES := ["Argo", "Thetis", "Galene", "Nereis", "Halia", "Doris", "Kymo", "Pontia", "Eudora", "Amphitrite", "Leukothea", "Thalassa",
@@ -65,13 +73,16 @@ static func lines(shape: PlanetShape, ports: Array, routes: Array) -> Array:
 			named[name] = true
 			var ln := {"id": "r%d%s" % [ri, kind[0]], "route": ri, "kind": kind, "a": a, "b": b, "berth": [sa * 2 + ki, sb * 2 + ki],
 				"empire": str(ports[home]["empire"]), "name": name, "seed": seed, "len": K["len"], "beam": K["beam"], "cruise": K["cruise"], "stay": K["stay"]}
-			var rev := PackedVector3Array(r["pts"])
+			var way := _smooth_wet(shape, PackedVector3Array(r["pts"]), SMOOTH)
+			var rev := way.duplicate()
 			rev.reverse()
-			ln["tracks"] = [trip_track(shape, ports[a], int(ln["berth"][0]), r["pts"], ports[b], int(ln["berth"][1]), float(K["beam"])),
+			ln["tracks"] = [trip_track(shape, ports[a], int(ln["berth"][0]), way, ports[b], int(ln["berth"][1]), float(K["beam"])),
 				trip_track(shape, ports[b], int(ln["berth"][1]), rev, ports[a], int(ln["berth"][0]), float(K["beam"]))]
 			var times: Array = []
 			var trip: Array = []
+			ln["fmt"] = FMT
 			for tr: Dictionary in ln["tracks"]:
+				_profile(tr, K, shape.radius)
 				var tt := leg_times(tr, float(K["cruise"]))
 				times.append(tt)
 				trip.append(tt[0] + tt[1] + tt[2] + tt[3])
@@ -199,9 +210,164 @@ static func _bez(a: Vector2, b: Vector2, c: Vector2, d: Vector2, t: float) -> Ve
 	return a * (u * u * u) + b * (3.0 * u * u * t) + c * (3.0 * u * t * t) + d * (t * t * t)
 
 
+## A sea route's points (unit directions) eased round: `passes` of smoothing, a point moved only where it stays over
+## deep water (the hover ships' long sweeping turns at speed, never over land).
+static func _smooth_wet(shape: PlanetShape, pts: PackedVector3Array, passes: int) -> PackedVector3Array:
+	var n := pts.size()
+	for _p in passes:
+		var q := pts.duplicate()
+		for i in range(1, n - 1):
+			var c := (pts[i - 1] + pts[i] * 2.0 + pts[i + 1]).normalized()
+			if shape.raw_height(c) < -1.5:
+				q[i] = c
+		pts = q
+	return pts
+
+
+## A crossing's speed profile (its track `tr` given "tt": the time at each of its points, from rest at its berth, at
+## rest where it stops going astern - point "i0" - and at rest alongside at the end; PAUSE not in it): ASTERN_V astern,
+## HARBOUR_V ahead in harbour, its cruise at sea - never faster round a bend than A_LAT lets it, picking up and slowing
+## at its kind's "acc".
+static func _profile(tr: Dictionary, K: Dictionary, R: float) -> void:
+	var pts: PackedVector3Array = tr["pts"]
+	var cum: PackedFloat32Array = tr["cum"]
+	var mk: Array = tr["marks"]
+	var n := pts.size()
+	var i0 := 0
+	while i0 < n - 1 and cum[i0] < float(mk[0]) - 1e-3:
+		i0 += 1
+	var acc := float(K.get("acc", 3.0))
+	var v := PackedFloat32Array()
+	v.resize(n)
+	for i in n:
+		var s := cum[i]
+		var lim := ASTERN_V if i <= i0 else (float(K["cruise"]) if s >= float(mk[1]) and s <= float(mk[2]) else HARBOUR_V)
+		if i > 0 and i < n - 1 and i != i0:
+			var ia := maxi(i - 3, 0) if i > i0 else maxi(i - 1, 0)   # (its bend over a few points: not the points' own jitter)
+			var ib := mini(i + 3, n - 1) if i > i0 else mini(i + 1, i0)
+			if i > i0:
+				ia = maxi(ia, i0)
+			var a := pts[i] - pts[ia]
+			var b := pts[ib] - pts[i]
+			var ds := maxf((cum[ib] - cum[ia]) * 0.5, 0.5)
+			if a.length_squared() > 1e-14 and b.length_squared() > 1e-14:
+				var kap := a.angle_to(b) / ds
+				lim = minf(lim, sqrt(A_LAT / maxf(kap, 1e-6)))
+		v[i] = maxf(lim, 1.0)
+	v[0] = 0.0
+	v[i0] = 0.0
+	v[n - 1] = 0.0
+	for i in range(1, n):
+		v[i] = minf(v[i], sqrt(v[i - 1] * v[i - 1] + 2.0 * acc * (cum[i] - cum[i - 1])))
+	for i in range(n - 2, -1, -1):
+		v[i] = minf(v[i], sqrt(v[i + 1] * v[i + 1] + 2.0 * acc * (cum[i + 1] - cum[i])))
+	var tt := PackedFloat32Array([0.0])
+	for i in range(1, n):
+		tt.append(tt[i - 1] + 2.0 * (cum[i] - cum[i - 1]) / maxf(v[i] + v[i - 1], 0.3))
+	tr["tt"] = tt
+	tr["vv"] = v
+	tr["i0"] = i0
+
+
+## (A profiled track) the time it's at `s` m along, and where it is `t` s in (PAUSE not counted).
+static func _t_at(tr: Dictionary, s: float) -> float:
+	var cum: PackedFloat32Array = tr["cum"]
+	var tt: PackedFloat32Array = tr["tt"]
+	var i := SeaRoutes.seg(cum, s)
+	var f := clampf((s - cum[i]) / maxf(cum[i + 1] - cum[i], 1e-6), 0.0, 1.0)
+	return lerpf(tt[i], tt[i + 1], f)
+
+
+static func _s_at(tr: Dictionary, t: float) -> float:
+	var cum: PackedFloat32Array = tr["cum"]
+	var tt: PackedFloat32Array = tr["tt"]
+	var lo := 0
+	var hi := tt.size() - 1
+	if t <= 0.0:
+		return 0.0
+	if t >= tt[hi]:
+		return cum[hi]
+	while hi - lo > 1:
+		var mid := (lo + hi) >> 1
+		if tt[mid] <= t:
+			lo = mid
+		else:
+			hi = mid
+	var f := clampf((t - tt[lo]) / maxf(tt[hi] - tt[lo], 1e-6), 0.0, 1.0)
+	return lerpf(cum[lo], cum[hi], f)
+
+
+## A line made before its kind's speeds were (FMT older, or none): its crossings timed again by the speed profile -
+## its clock's phase set so that where it is in its round now (moored: the same wait left; under way: as far through
+## its crossing) carries on. (CosmosSea: lines out of your sight, or moored.)
+static func retime(ln: Dictionary, shape_radius: float, t: float) -> void:
+	if int(ln.get("fmt", 0)) == FMT:
+		return
+	var old := phase_at(ln, t)
+	var K: Dictionary = KINDS.get(str(ln["kind"]), KINDS["merchant"])
+	ln["cruise"] = K["cruise"]
+	var times: Array = []
+	var trip: Array = []
+	for tr: Dictionary in ln["tracks"]:
+		_profile(tr, K, shape_radius)
+		var tt := leg_times(tr, float(K["cruise"]))
+		times.append(tt)
+		trip.append(tt[0] + tt[1] + tt[2] + tt[3])
+	var ot: Array = ln["trip"]
+	ln["times"] = times
+	ln["trip"] = trip
+	ln["cycle"] = float(ln["stay"]) * 2.0 + float(trip[0]) + float(trip[1])
+	ln["fmt"] = FMT
+	var stay := float(ln["stay"])
+	var k := int(old[0])
+	var into := float(old[1])
+	var tau := 0.0
+	match k:
+		0: tau = into
+		1: tau = stay + into / maxf(float(ot[0]), 1.0) * float(trip[0])
+		2: tau = stay + float(trip[0]) + into
+		_: tau = stay * 2.0 + float(trip[0]) + into / maxf(float(ot[1]), 1.0) * float(trip[1])
+	var cyc := float(ln["cycle"])
+	ln["phase"] = fposmod(tau - t, cyc)
+
+
+## A fishing boat made before its kind's speeds were: timed again (its way out and home at its new cruise), its phase
+## carrying on.
+static func retime_boat(bt: Dictionary, t: float) -> void:
+	if int(bt.get("fmt", 0)) == FMT:
+		return
+	var K: Dictionary = KINDS["fisher"]
+	var stay := float(bt["stay"])
+	var fish := float(bt["fish"])
+	var old_trip := float(bt["trip"])
+	var cyc0 := stay + old_trip * 2.0 + fish
+	var tau := fposmod(t + float(bt["phase"]), cyc0)
+	var trip := float((bt["track"] as Dictionary)["length"]) / float(K["cruise"]) * 1.5 + 4.0
+	var nt := tau
+	if tau >= stay:
+		var x := tau - stay
+		if x < old_trip:
+			nt = stay + x / old_trip * trip
+		elif x < old_trip + fish:
+			nt = stay + trip + (x - old_trip)
+		else:
+			nt = stay + trip + fish + (x - old_trip - fish) / old_trip * trip
+	bt["cruise"] = K["cruise"]
+	bt["trip"] = trip
+	bt["fmt"] = FMT
+	bt["phase"] = fposmod(nt - t, stay + trip * 2.0 + fish)
+
+
 ## How long each leg of a crossing takes (s): astern out of the berth (from rest to rest),
 ## ahead out to the mouth (from rest to its cruising speed), the sea, in (slowing to rest).
 static func leg_times(tr: Dictionary, cruise: float) -> Array:
+	if tr.has("tt"):
+		var mk0: Array = tr["marks"]
+		var tt: PackedFloat32Array = tr["tt"]
+		var T0 := tt[int(tr["i0"])]
+		var t1 := _t_at(tr, float(mk0[1]))
+		var t2 := _t_at(tr, float(mk0[2]))
+		return [T0 + PAUSE, maxf(t1 - T0, 0.01), maxf(t2 - t1, 0.01), maxf(tt[tt.size() - 1] - t2, 0.01)]
 	var mk: Array = tr["marks"]
 	var L := float(tr["length"])
 	return [1.5 * float(mk[0]) / V_MAN + 3.0, 2.0 * (float(mk[1]) - float(mk[0])) / cruise, (float(mk[2]) - float(mk[1])) / cruise, 2.0 * (L - float(mk[2])) / cruise]
@@ -209,6 +375,13 @@ static func leg_times(tr: Dictionary, cruise: float) -> Array:
 
 ## How far along its track a ship is `t` s into a crossing.
 static func along(tr: Dictionary, times: Array, t: float) -> float:
+	if tr.has("tt"):
+		var T0 := float(times[0]) - PAUSE
+		if t < T0:
+			return _s_at(tr, t)
+		if t < T0 + PAUSE:
+			return float((tr["marks"] as Array)[0])
+		return _s_at(tr, t - PAUSE)
 	var mk: Array = tr["marks"]
 	var L := float(tr["length"])
 	var t0 := float(times[0])
@@ -400,11 +573,11 @@ static func boats(shape: PlanetShape, ports: Array) -> Array:
 					L += pts[i - 1].distance_to(pts[i]) * R
 				cum.append(L)
 			var K: Dictionary = KINDS["fisher"]
-			var trip := L / float(K["cruise"]) * 1.5
+			var trip := L / float(K["cruise"]) * 1.5 + 4.0
 			out.append({"id": "p%db%d" % [pi, bi], "port": pi, "kind": "fisher", "empire": str(p["empire"]), "seed": seed,
 				"name": "%s's boat" % str(People.GIVEN[seed % People.GIVEN.size()]), "len": K["len"], "beam": K["beam"], "cruise": K["cruise"],
 				"track": {"pts": pts, "hull": hull, "cum": cum, "length": L}, "trip": trip, "stay": float(K["stay"]) + float(seed % 90),
-				"fish": 200.0 + float(seed % 120), "phase": float(seed % 7919)})
+				"fish": 200.0 + float(seed % 120), "phase": float(seed % 7919), "fmt": FMT})
 	return out
 
 

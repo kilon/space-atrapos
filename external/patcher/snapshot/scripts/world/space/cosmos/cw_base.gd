@@ -6,6 +6,12 @@ extends Node3D
 ## cw_base < cw_orbits < cw_frame < cw_foot < cw_ship < cw_caves < cw_talk < cw_life < cw_traffic < cosmos.gd - the class the scene runs. A function may call any in
 ## its own file or below; one defined higher up but called lower down is declared @abstract at the end of cw_base.
 
+## How far down a pad's lift takes you into its port (LIFT_DEPTH; a pad on a hall's floor - the Minoans' palace -
+## none: set down, you're in).
+static func lift_of(p: Dictionary) -> float:
+	return float(p.get("lift", LIFT_DEPTH))
+
+
 ## The way a ship on pad `xf` faces: its nose to the pad's top edge (toward
 ## the station), its engines to the bottom - square on it, every ship.
 static func pad_nose(xf: Transform3D) -> Vector3:

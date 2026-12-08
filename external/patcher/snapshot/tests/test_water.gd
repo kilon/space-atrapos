@@ -159,6 +159,8 @@ func test_nothing_grows_in_them_and_towns_keep_off() -> void:
 		var pts: PackedVector3Array = rd["pts"]
 		for i in pts.size():
 			var c := w.crossing(pts[i])
+			if c == 2 and w.lake_at(pts[i]) >= 0 and sh.height(pts[i]) > sh.water_level(pts[i]):
+				continue   # (a lake's lip, over its water: dry ground)
 			if c == 2:
 				deep += 1
 			elif c == 1:

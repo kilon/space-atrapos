@@ -29,6 +29,10 @@ const FIG_NEAR := 180.0         # m: its people out within this
 const MAX_FIGS := 26
 const REST_SCALE := 12.0        # resting aboard: time this much quicker
 const SEA_CLASS := "res://scripts/world/sea/cosmos_sea.gd"
+const VC := preload("res://scripts/world/life/vessel_crew.gd")
+const HOVER_LOOK := "res://scripts/world/looks/hover_ship_look.gd"   # (the ships' look since 2026-12-08)
+const RETIME_FAR := 700.0       # m: a ship this far from you (or at its berth) brought up to the new speeds, its look made again
+const CLIMB_V := 4.0            # m/s: a ship going slower than this you can climb aboard from the water
 
 static var _meshes := {}        # "empire|kind" -> {hull, sail, furled, lamps, oars, deck} (shared by every ship of them)
 static var _mesh_jobs := {}     # "empire|kind" -> [job, out]
@@ -199,6 +203,8 @@ func _process(delta: float) -> void:
 				s.pose_acc = 0.0
 		_cranes_swing(W, t)
 	_figures(t)
+	if check:
+		_pilots()
 	_walker(delta)
 
 
@@ -237,9 +243,20 @@ func _ships(pl: CosmosPlanet, W: Dictionary, fl: Vector3, near: bool, t: float) 
 				(ships[id] as Node).queue_free()
 				ships.erase(id)
 			continue
+		var s: SeaShip = ships.get(id)
+		# (made before the hover ships' speeds: timed again - out of your sight, or lying at its berth; never under you)
+		if int(ln.get("fmt", 0)) != SeaTraffic.FMT and (s == null or (s != aboard and (s.moored() or s.global_position.distance_to(cosmos.focus().global_position) > RETIME_FAR))):
+			if is_boat:
+				SeaTraffic.retime_boat(ln, t)
+			else:
+				SeaTraffic.retime(ln, pl.radius, t)
+		# (one of the sailing ships still: made again as a hover ship - the same, out of sight or at its berth)
+		if s != null and is_instance_valid(s) and not s.has_meta("hover") and s != aboard and (s.moored() or s.global_position.distance_to(cosmos.focus().global_position) > RETIME_FAR):
+			s.queue_free()
+			ships.erase(id)
+			s = null
 		var st := SeaTraffic.boat_state(ln, t) if is_boat else SeaTraffic.state(ln, t)
 		var d := fl.distance_to((st["dir"] as Vector3) * pl.radius)
-		var s: SeaShip = ships.get(id)
 		if s == null and near and d < NEAR_SHIP:
 			var m := meshes_for(str(ln["empire"]), str(ln["kind"]), int(ln.get("seed", 0)))
 			if m.is_empty():
@@ -254,6 +271,7 @@ func _ships(pl: CosmosPlanet, W: Dictionary, fl: Vector3, near: bool, t: float) 
 			s.queue_free()
 			ships.erase(id)
 		if s != null and is_instance_valid(s):   # (shadows only near)
+			_ship_crew(s)
 			var cast := d < 260.0
 			for c in s.get_children():
 				if c is MeshInstance3D:
@@ -262,12 +280,13 @@ func _ships(pl: CosmosPlanet, W: Dictionary, fl: Vector3, near: bool, t: float) 
 
 ## A kind's meshes (shared): made on a worker the first time - {} until they're in.
 static func meshes_for(empire: String, kind: String, _seed := 0) -> Dictionary:
-	var key := "%s|%s" % [empire, kind]
+	var key := "hover|%s|%s" % [empire, kind]   # (since 2026-12-08 the hover ships: hover_ship_look.gd - SeaShipLook's sailing ships before)
 	if _meshes.has(key):
 		return _meshes[key]
 	if not _mesh_jobs.has(key):
 		var out := {}
-		_mesh_jobs[key] = [Jobs.add(func(): out["d"] = SeaShipLook.make(kind, empire, absi(hash(key))), false, "sea ship"), out]
+		var look: GDScript = load(HOVER_LOOK)
+		_mesh_jobs[key] = [Jobs.add(func(): out["d"] = look.call("build", absi(hash(key)), {"kind": kind, "empire": empire}), false, "sea ship"), out]
 		return {}
 	var j: Array = _mesh_jobs[key]
 	if not Jobs.done(int(j[0])):
@@ -284,6 +303,8 @@ static func meshes_for(empire: String, kind: String, _seed := 0) -> Dictionary:
 	for o in d["oars"]:
 		oars.append(mk.call(o))
 	_meshes[key] = {"hull": mk.call(d["hull"]), "sail": mk.call(d["sail"]), "furled": mk.call(d["furled"]), "lamps": mk.call(d["lamps"]), "oars": oars, "deck": d["deck"]}
+	if d.has("glow"):
+		_meshes[key]["glow"] = mk.call(d["glow"])
 	return _meshes[key]
 
 
@@ -291,7 +312,7 @@ static func meshes_for(empire: String, kind: String, _seed := 0) -> Dictionary:
 static func meshes_now(empire: String, kind: String) -> Dictionary:
 	var m := meshes_for(empire, kind)
 	while m.is_empty():
-		var key := "%s|%s" % [empire, kind]
+		var key := "hover|%s|%s" % [empire, kind]
 		if _mesh_jobs.has(key):
 			Jobs.wait(int(_mesh_jobs[key][0]))
 			_mesh_jobs[key][0] = -999   # (done: Jobs.done of an unknown id is true)
@@ -475,10 +496,6 @@ func _ship_people(s: SeaShip, t: float, want: Dictionary) -> void:
 	var emp := str(s.ln["empire"])
 	var up := s.global_basis.y
 	var id := str(s.ln["id"])
-	var spots: Array = s.deck["crew"]
-	for k in spots.size():
-		var face := s.global_basis * Vector3(1 if k % 2 == 0 else -1, 0, -0.4 if k == 0 else 0.6)
-		want["cr:%s:%d" % [id, k]] = [s.to_global(spots[k]), up, face, "idle", emp, int(s.ln["seed"]) + k, s.planet]
 	if s.boat:
 		return
 	var seats: Array = s.deck["seats"]
@@ -597,6 +614,10 @@ func _walker(delta: float) -> void:
 		return
 	# Up a gangway from the pier: a ship you've passage on (its crew turn anyone else back).
 	var W := world(w.planet)
+	for id in W.get("ships", {}):   # (their hulls solid from outside)
+		var x: SeaShip = W["ships"][id]
+		if is_instance_valid(x) and x.global_position.distance_to(w.global_position) < float(x.deck["len"]) * 0.6 + 2.0:
+			_hull_out(w, x)
 	for id in W.get("ships", {}):
 		var x: SeaShip = W["ships"][id]
 		if not is_instance_valid(x) or not x.gang_down():
@@ -617,6 +638,92 @@ func _walker(delta: float) -> void:
 		w.set_deck(x)
 		cosmos.hud.flash("Up the gangway of the %s" % _title(x.ln))
 		return
+
+
+## The NPC ships flying near you: each its pilot in its cockpit's seat (vessel_crew.gd's "Crew" on its hull's holder,
+## seen through the canopy - its design's layout "pilot": his eyes) while it flies; none down on a pad (its crew are
+## inside then - ShipCrew), none on a hired ride (its pilot's the one who was hired) - nor far off.
+func _pilots() -> void:
+	var f: Node3D = cosmos.focus()
+	var list: Variant = cosmos.get("npc_ships")
+	if f == null or not list is Array:
+		return
+	for x in list:
+		if not is_instance_valid(x):
+			continue
+		var hold := (x as Node3D).get_node_or_null("Hull") as Node3D
+		if hold == null:
+			continue
+		var c := hold.get_node_or_null("Crew")
+		if x.global_position.distance_to(f.global_position) > 400.0:
+			if c:
+				hold.remove_child(c)
+				c.queue_free()
+			continue
+		var lay: Dictionary = ShipRig.layout(x)
+		if not lay.has("pilot"):
+			continue
+		var eye: Vector3 = lay["pilot"]
+		c = VC.ensure(x, [{"role": "pilot", "at": eye + Vector3(0, -1.2, -0.03), "face": Vector3(0, 0, -1), "clip": "sit", "title": "pilot"}],
+			str(x.get("faction")) if str(x.get("faction")) != "" else "minoa", x.get_instance_id() % 100000, hold)
+		var flying: bool = float(x.get("_gear_k")) < 0.05 and (x.get("hire") as Dictionary).is_empty()
+		c.set_meta("on", flying)
+
+
+## A ship's crew aboard (vessel_crew.gd - a child "Crew", made if missing): its helmsman at the helm aft, his hands
+## on the steering oars' tiller; its deckhands at their places (SeaShipLook's deck["crew"]).
+func _ship_crew(s: SeaShip) -> void:
+	var cr: Array = s.deck.get("crew", [])
+	var spots: Array = []
+	for k in cr.size():
+		if k == 0:
+			var helm := {"role": "helm", "at": cr[0], "face": Vector3(0, 0, -1), "clip": "console", "title": "helmsman"}
+			if not s.has_meta("hover"):
+				helm["prop"] = "tiller"   # (a sailing ship's steering oars: their tiller under his hands; a hover ship's console's its look's)
+			spots.append(helm)
+		else:
+			spots.append({"role": "hand", "at": cr[k], "face": Vector3(1 if k % 2 == 0 else -1, 0, 0.6), "clip": "idle", "title": "fisherman" if s.boat else "deckhand"})
+	VC.ensure(s, spots, str(s.ln["empire"]), int(s.ln.get("seed", 0)))
+
+
+## A ship's hull solid against you from outside (on a pier, in the water): put out of its box - not on its gangway, nor
+## at its rail over the boarding steps where it's let down.
+func _hull_out(w: Node3D, x: SeaShip) -> void:
+	var l := x.to_local(w.global_position)
+	var L := float(x.deck["len"])
+	var B := float(x.deck["beam"])
+	if l.y > x.rail_top() + 0.05 or l.y + 1.8 < -float(x.deck["draft"]):
+		return
+	if x._on_gang(l) or (x.gang_side != 0.0 and absf(l.z - float(x.deck["gang_z"])) < 0.9 and l.x * x.gang_side > 0.0):
+		return
+	var gx := B * 0.5 + CosmosWalker.BODY_R
+	var gz := L * 0.5 + CosmosWalker.BODY_R
+	if absf(l.x) >= gx or absf(l.z) >= gz:
+		return
+	if gx - absf(l.x) < gz - absf(l.z):
+		l.x = gx * (1.0 if l.x >= 0.0 else -1.0)
+	else:
+		l.z = gz * (1.0 if l.z >= 0.0 else -1.0)
+	w.global_position = x.to_global(l)
+
+
+## Where a ship is bound (its harbour's name): moored, the next; under way, the one it's making for.
+func dest_name(x: SeaShip) -> String:
+	var pi := int(x.st.get("from" if x.moored() else "port", -1))
+	return str(port_rec(x.planet, pi).get("name", "the next harbour")) if pi >= 0 else "the fishing grounds"
+
+
+## What one of a ship's people says.
+func _crew_line(x: SeaShip, k: int) -> Array:
+	var c := VC.of(x)
+	var spots: Array = c.get_meta("spots", []) if c else []
+	var role := str(spots[k].get("role", "")) if k < spots.size() else ""
+	var title := str(spots[k].get("title", "deckhand")) if k < spots.size() else "deckhand"
+	if x.boat:
+		return ["The " + title, "Out to the grounds and home with the catch - same as every day. The sea's kind today."]
+	if role == "helm":
+		return ["The " + title, "The %s, bound for %s. I keep her head to the wind - you keep off my tiller." % [_title(x.ln), dest_name(x)]]
+	return ["The " + title, "Bound for %s. Mind the lines on deck." % dest_name(x)]
 
 
 func _title(ln: Dictionary) -> String:
@@ -705,6 +812,9 @@ func prompt() -> Array:
 		if not w.seat.is_empty():
 			return ["Get up from the bench", "sea:stand"]
 		var l := s.to_local(w.global_position)
+		var who := VC.near(s, l)
+		if not who.is_empty():
+			return ["Talk to the %s" % str(who["title"]), "sea:crew:%s:%d" % [str(s.ln["id"]), int(who["k"])]]
 		var seats: Array = s.deck["seats"]
 		for i in range(seats.size() - 1, -1, -1):
 			var at: Vector3 = seats[i][0]
@@ -713,6 +823,14 @@ func prompt() -> Array:
 		return []
 	if w.deck != null or w.planet == null:
 		return []
+	for id in world(w.planet).get("ships", {}):   # (in the water by a ship's side: climb aboard)
+		var x: SeaShip = world(w.planet)["ships"][id]
+		if not is_instance_valid(x) or x.global_position.distance_to(w.global_position) > float(x.deck["len"]) * 0.6 + 3.0:
+			continue
+		var l := x.to_local(w.global_position)
+		if absf(l.x) < float(x.deck["beam"]) * 0.5 + 1.6 and absf(l.z) < float(x.deck["len"]) * 0.45 and l.y < float(x.deck["y"]) - 0.4 \
+				and absf(float(x.st.get("speed", 0.0))) < CLIMB_V:
+			return ["Climb aboard the %s" % _title(x.ln), "sea:climb:%s" % id]
 	for h in world(w.planet).get("harbours", []):
 		if h == null or not is_instance_valid(h) or not h.built:
 			continue
@@ -738,6 +856,19 @@ func use(id: String) -> void:
 		if s:
 			var seat: Array = s.deck["seats"][int(id.trim_prefix("sea:sit:"))]
 			w.sit({"kind": "sit", "face": seat[1], "who": null, "sea": true}, seat[0])
+	elif id.begins_with("sea:crew:"):
+		var parts := id.trim_prefix("sea:crew:").rsplit(":", true, 1)
+		var x: SeaShip = world(w.planet).get("ships", {}).get(parts[0]) if w.planet else null
+		if x != null and is_instance_valid(x) and parts.size() == 2:
+			cosmos.converse([_crew_line(x, int(parts[1]))], [])
+	elif id.begins_with("sea:climb:"):
+		var x: SeaShip = world(w.planet).get("ships", {}).get(id.trim_prefix("sea:climb:")) if w.planet else null
+		if x != null and is_instance_valid(x):
+			w.set_deck(null)
+			w.global_position = x.to_global(x.on_deck(x.to_local(w.global_position)))
+			w.set_deck(x)
+			w.velocity = Vector3.ZERO
+			cosmos.hud.flash("Up over the side of the %s" % _title(x.ln))
 	elif id.begins_with("sea:master:"):
 		talk_master(w.planet, int(id.trim_prefix("sea:master:")))
 

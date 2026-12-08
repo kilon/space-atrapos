@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const RING": {
-   "role": "The kit's sizes: the ring of sections, the ramp's slope, and the cargo hatch's numbers - its doorway (HATCH_W 4.2, HATCH_H 3.4), flat frame (width, how far it stands out), door leaf, boarding stair (width, slot under the sill, slope).",
-   "change": "The hatch fits a container end-on with the arm over it; a design's meta hatch_h overrides the height (tall holds). The frame, leaf and stair numbers match CargoHatch - change them together.",
-   "hash": "9da2648cec51"
+   "role": "The kit's sizes: the ring of sections, the ramp's slope, and the cargo hatch's numbers - its doorway (HATCH_W 4.2, HATCH_H 3.4), flat frame (width, how far it stands out), its surround's face (HATCH_FILL_IN back of the modules'), the leaves' gap off the frame, the boarding stair (width, slot in the sill, slope).",
+   "change": "The hatch fits a container end-on with the arm over it; a design's meta hatch_h overrides the height (tall holds). The frame, leaf gap and stair numbers match CargoHatch - change them together.",
+   "hash": "a581d94b7f15"
   },
   "class Hull": {
    "hash": "23669121dce3",
@@ -130,11 +130,11 @@
    "change": "`step` sets how dense the stations are (fraction of `S`, at most 10 per gap). Add a cut for any paint edge that must be crisp along the ship."
   },
   "func fuselage": {
-   "role": "The smooth hull skin through its sections - with its cockpit, painted zones, the stern doorway and the cargo hatch's hole and frame.",
-   "how": "Sections shaped and painted. The hatch comes from the Design's meta hatch, or hatch_at (its z) with the stern door's sill and a height - the design's hatch_h, else HATCH_H capped by the door's height. Stations are put at the hole's ends, `_hatch_planes` measures the skin there into lay[\"hatch\"], the skin faces over the hole are clipped at the sill and lintel by `_hatch_face`, `_hatch_frame` adds the flat frame, and the skin's triangle range is kept in a meta for `_hatch_clear`.",
+   "role": "The smooth hull skin through its sections - with its cockpit, painted zones, the stern doorway and the cargo hatch's square hole.",
+   "how": "Sections shaped and painted. The hatch comes from the Design's meta hatch, or hatch_at (its z) with the stern door's sill and a height - the design's hatch_h, else HATCH_H capped by the door's height. Stations are put at the hole's ends, `_hatch_planes` measures the skin there into lay[\"hatch\"], the skin faces over the hole are clipped at the sill and lintel by `_hatch_face`, and the skin's triangle range is kept in a meta - the frame and its surround come later, in finish (`_hatch_clear`), once what stands round it is known.",
    "why": "One fuselage function for every hull, and the hole is square and clean whatever the flank's curve.",
    "change": "Tall holds set hatch_h (EmpireHulls TALL_HATCH). A new fitting near the flank must keep clear of the hatch (finish drops what clashes).",
-   "hash": "cb880cef9717"
+   "hash": "54459bae74ee"
   },
   "func frame": {
    "hash": "62810bbb9fa9",
@@ -376,10 +376,10 @@
   },
   "func finish": {
    "role": "Turns a finished Design into what the game takes: the flying mesh, the body (cleared of what clashes with the hatch), glass, parts, landed solid (its cargo hatch's hole stopped up), bounds, shell, layout - and, when split, each part's own arrays and the joints.",
-   "how": "The body is `_hatch_clear`ed of pieces crossing the hatch's keep-clear volumes (when split, the parts joined as they are). Poses the moving parts at rest and with gear down; bakes visible parts into the flying mesh, and everything but legs into the landed solid. A design with a cargo hatch (lay \"hatch\") gets `_seal_box`'s triangles added to the solid.",
+   "how": "The body goes through `_hatch_clear` (taken off what crosses the hatch's way, filled where the flank's modules stood, the frame put on); when split, the frame is put on where it was cut and the parts joined as they are. Poses the moving parts at rest and with gear down; bakes visible parts into the flying mesh, and everything but legs into the landed solid. A design with a cargo hatch (lay \"hatch\") gets `_seal_box`'s triangles added to the solid.",
    "why": "A flying ship is one mesh (cheap); a landed one is body plus posed parts. The solid and box are what you walk on and around - and CosmosHullGrid floods the outside in, so a hole in the solid would let the outside into the hull. Clearing keeps the hatch's opening, doors, stair and loader's lane free of stray plates and lamps.",
    "change": "EmpireHulls, MinoanShip and Morpheas read these keys - rename none. Any new hole in the skin needs its seal in the solid too. Runs on workers: data only.",
-   "hash": "46202b818aee"
+   "hash": "c27a2c6a431a"
   },
   "Design.func use": {
    "hash": "aa839f44b781",
@@ -499,11 +499,11 @@
    "hash": "49ba1ad9c7a1"
   },
   "func hatch_clashes": {
-   "role": "Finds the connected pieces of a triangle list that cross the keep-clear volumes.",
-   "how": "Walks the triangles in order, grouping consecutive ones that share a vertex into a piece (cut at the skin's range, which is skipped); for each finished piece, a cheap box test then the exact triangle tests; returns [box, first triangle, count].",
-   "why": "Parts are meshes in sequence, so connected runs find a whole lamp, plate or wing without per-part bookkeeping.",
-   "change": "Pieces are by shared vertices; a part that is one welded mesh is one piece.",
-   "hash": "836b3d56005d"
+   "role": "The connected pieces of a mesh's triangles that cross a cargo hatch's keep-clear volumes - its skin, frame and surround (the ranges `skin`) left out.",
+   "how": "Walks the triangles, joining each to the current piece while it shares a corner with it; a piece ends at a break or a skin range (`_in_skin`). A piece whose box meets the keep-clear counts only if one of its own triangles does (`_tris_hit`).",
+   "why": "Whole pieces (a pod, a plate) are what's taken off or filled - never half a box; testing triangles keeps a long strake passing near from counting.",
+   "change": "The skin ranges come in pairs [from, to, ...] - lay hatch_skin holds the skin's and the frame's.",
+   "hash": "e5a13fb09e2c"
   },
   "func _big": {
    "role": "Whether a piece is large - over 4 m in any direction.",
@@ -555,11 +555,39 @@
    "hash": "aa4c118c6934"
   },
   "func _hatch_clear": {
-   "role": "Drops from the body what crosses the hatch's keep-clear volumes.",
-   "how": "Finds the pieces (outside the skin's own range) that clash; a small piece goes whole, a big one only its crossing triangles; the skin's range is shifted by what went before it; copies the arrays' surviving triangles. Records lay hatch_cleared, hatch_dropped (their boxes) and hatch_skin.",
-   "why": "Plates, lamps and bands built before the hatch was known must not block its doors, stair or the loader's lane.",
-   "change": "The tests read the lay keys. Only for the unsplit body.",
-   "hash": "caa998dfca8e"
+   "role": "The body with the cargo hatch fitted in: what crosses its way taken off, the flank's modules that stood there replaced by a flush surround, the frame moved out to its face and put on.",
+   "how": "Up to four rounds: the clashes against hatch_keep, their boxes kept (hatch_dropped), the modules among them (`_module`) merged into one fill box, the pieces taken off (`_hatch_drop`), the frame's face moved out to the fill's face - its doors' swing moving with it, so the next round clears that. Then the fill is stretched to the frame's head and foot, `_hatch_surround` and `_hatch_frame` built into a mesher and joined on; lay gets hatch_fill and hatch_skin [skin, frame ranges].",
+   "why": "No holes: a module crossing the doorway can't stay, but taking it off left black voids - a solid surround from the skin to the modules' face fills its place, the hatch at that face with a short tunnel in. Everything reading the hatch (leaves, stair, arm, loader, walker) reads lay x, so moving the frame out keeps them all agreed.",
+   "change": "A part that should be filled rather than just taken off: widen `_module`. The rounds' count bounds how often the frame may move out.",
+   "hash": "43b15753ce43"
+  },
+  "func _in_skin": {
+   "role": "Whether a triangle is in one of the ranges [from, to, from, to...].",
+   "how": "Checks each pair in turn.",
+   "why": "The skin and the frame with its surround are two ranges of the body's triangles, both left alone by the clearing.",
+   "change": "Any other protected range is another pair.",
+   "hash": "e406ab9790dc"
+  },
+  "func _module": {
+   "role": "Whether a piece taken off was one of the flank's modules (a pod or box standing out of the skin) - its place to be filled.",
+   "how": "Thick enough across, not wider than 3 m across (a hoop round the hull is), at least 0.3 m tall and long, standing out past the skin's outermost and sitting on the starboard flank.",
+   "why": "Lamps, fins and strakes go without a trace; boxes leave a hole and must be filled - and dropped whole, never sliced open.",
+   "change": "The limits are the numbers here.",
+   "hash": "fffcb22e7bf0"
+  },
+  "func _hatch_drop": {
+   "role": "The arrays without the pieces given - and the skin's range moved to suit.",
+   "how": "Marks each piece's triangles (a big one that isn't a module only its triangles across the keep-clear), counts those before and inside the skin's range, and copies the rest of every array.",
+   "why": "Several rounds of clearing each take pieces off the last round's arrays; the skin's range must stay right for the next.",
+   "change": "A new per-vertex array to keep: add it to the copied list.",
+   "hash": "2c411fac1559"
+  },
+  "func _hatch_surround": {
+   "role": "The solid block that fills the flank where modules were taken off: from the skin (or their inner face) out to their face, round the frame's outer rectangle.",
+   "how": "Up to four boxes - fore and aft of the frame the fill's whole height, under and over it along the frame - from the inner x to the fill's face less HATCH_FILL_IN; and where the modules sat deeper than the frame reaches in, the sill carried in under the floor to their inner face.",
+   "why": "A flush door surround - nothing open from outside or below, the frame the way through it; set back 1.5 cm so its face never shares a plane with the modules left beside it.",
+   "change": "Its paint is the hull's MAIN zone; its depth is the fill's.",
+   "hash": "1eb816f086db"
   }
  }
 }

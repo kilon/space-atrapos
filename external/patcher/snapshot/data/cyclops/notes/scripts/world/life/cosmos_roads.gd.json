@@ -65,9 +65,9 @@
    "change": "Keep empty results cached, or the map keeps replanning roadless worlds."
   },
   "func _process": {
-   "hash": "c8e769fb7d89",
-   "role": "The roads' heartbeat: finishes jobs, starts a world's planning as you approach it, clears plants, indexes bridges, builds and frees pieces near you, and lights bridge lamps.",
-   "how": "Polls jobs every frame but does the rest four times a second. Planning starts within 9 km of a world's surface; pieces are judged in planet-local space, since worlds turn.",
+   "hash": "47c7c6c37c0d",
+   "role": "The roads' heartbeat: finishes jobs, starts a world's planning as you approach it, makes it again when its water was made again, clears plants, indexes bridges, builds and frees pieces near you, and lights bridge lamps.",
+   "how": "Polls jobs every frame but does the rest four times a second. Planning starts within 9 km of a world's surface (its holder carries the water's id); a world whose roads are stale (`_water_stale`) gets `_remake_roads`; pieces are judged in planet-local space, since worlds turn.",
    "why": "Pacing by time keeps the per-frame cost tiny; starting early means the roads are ready by the time you land.",
    "change": "The 9 km and `NEAR * 2.0` reaches are here. Anything new that runs per world belongs in the slow part, not the per-frame poll."
   },
@@ -114,10 +114,10 @@
    "change": "Static and node-free (worker). Add any new per-world index here and pick it up in `_poll_jobs`."
   },
   "func _poll_jobs": {
-   "hash": "9fb09f14566b",
+   "hash": "de67b3b2e7cf",
    "role": "Collects finished planning jobs into the caches and clears plants off the new roads.",
-   "how": "For each done job: waits it, stores roads, hash and bridge index under the planet's key, then calls `_bare`.",
-   "why": "Only the main thread writes the shared caches; a planet freed meanwhile is skipped.",
+   "how": "For each done job: waits it, records the water it was made over (meta `roads_water`), and for a heal frees the world's old road pieces (made anew near you next tick) and has its rivers forded again (CosmosWaters `_forded` off); then stores roads, hash and bridge index under the planet's key and calls `_bare`.",
+   "why": "Only the main thread writes the shared caches; a planet freed meanwhile is skipped. Swapping everything in one step keeps the walker's floor (the bridges' hash) and the roads in step.",
    "change": "Also polls bridge jobs; keep it cheap - it runs every frame."
   },
   "func _bare": {
@@ -358,6 +358,20 @@
    "how": "Builds a two-triangle mesh with the same vertex attributes the real pieces have.",
    "why": "Without it the first road on screen would cause a shader-compile hitch.",
    "change": "If road pieces gain or lose an attribute, add it here too, or warming compiles the wrong variant."
+  },
+  "func _water_stale": {
+   "role": "Live: whether a world's roads were made over water it no longer has (its lakes and rivers made again - river_boats.gd's heal after a PlanetWater.VERSION bump).",
+   "how": "The node's meta `roads_water` maps each world's key to the instance id of the water its roads were made over; a different id (or none - roads made by the planet map or before this) is stale, but only once the world's water is the newest version (else its own heal comes first).",
+   "why": "Roads route round deep water and bridge the rivers they cross; after the rivers doubled (v5) cached roads ran into the widened water and their bridges fell short. A meta, not a member, so it hot-reloads into a running game.",
+   "change": "Instance ids can be negative: 0 means none.",
+   "hash": "4318c5abfba2"
+  },
+  "func _remake_roads": {
+   "role": "Live: makes a world's roads again on a worker over its water as it is now.",
+   "how": "Waits while its network, its bridges or any of its pieces are being made; then starts the network job with a holder marked `heal` and the water's id. The old roads stay in the caches - walked on, drawn, bridged - until `_poll_jobs` swaps the new ones in.",
+   "why": "Never drop the roads under the walker: the new network is swapped in whole, in one main-thread step.",
+   "change": "Same job as the first making (`_network_job`); only the holder's `heal` differs.",
+   "hash": "274dfb24df26"
   }
  }
 }

@@ -32,17 +32,20 @@ const A_MIN_M2 := 112000.0     # m2 draining through a cell for it to be a river
 const LAKE_MIN := 5            # cells a basin at least, for a lake
 const LAKES_MAX := 24
 const RIVERS_MAX := 36
-const BANK_MAX := 22.0         # m: the banks' widest (deep valleys: their sides cut back)
+const BANK_MAX := 30.0         # m: the banks' widest (deep valleys: their sides cut back) - was 22 (before the rivers doubled: v5)
 const FREEBOARD := 0.6         # m: a river's water under its banks
 const LIP := 0.5               # m: a lake's lip (and a river's banks) over its water
 const FORD := 0.9             # m: water this shallow a road fords
 const RAPID_SPEED := 2.2       # m/s: faster than this, rapids (white water, the walker carried off)
 const CUT_BANK := 2.5          # m past a cut's edge: the land its water stays under (past the ground dug for it)
 const CUT_FREEBOARD := 0.3     # m: a cut's water at least this under that land
-const VERSION := 3             # (3: the cuts' water kept under their banks - stepping down where the land falls; 2: the Minoan cities' cuts, the forks - deltas and braided islands -, the network's links: river_traffic.gd)
+const VERSION := 5             # (5: the rivers twice as wide and deep - the hover barges' room; their water under the land either side; 4: the cities' cuts from their deeper canals - TownPlaces.HEADROOM; 3: the cuts' water kept under their banks - stepping down where the land falls; 2: the Minoan cities' cuts, the forks - deltas and braided islands -, the network's links: river_traffic.gd)
 const WIDEN_KM := 0.3          # a river's width grown by this a km it has run (its gathered water widens it too)
-const WIDEST := 18.0           # m: the widest half width
-const FORK_MIN_HW := 4.0       # m: a river this wide (half) at least forks - a delta by its mouth, an island where it's calm
+const WIDEST := 36.0           # m: the widest half width (v5: twice the old 18 - WIDTH_K)
+const WIDTH_K := 2.0           # (v5) the rivers' widths and depths x this of the old (v4) formula's: room for the hover barges to pass and turn
+const CUT_WIDEN := 60.0        # m past a city's cut's straight run (out past its town's blend: TownCanal.OUT_CUT) over which it widens to WIDTH_K x its canal's width (its depth too)
+const TOWN_MARGIN := 125.0     # m round a town's levelled ground the rivers are kept out of (was 90: v5's wider rivers and banks)
+const FORK_MIN_HW := 8.0       # m: (v5: x WIDTH_K) a river this wide (half) at least forks - a delta by its mouth, an island where it's calm
 const DELTAS_MAX := 4
 const BRAIDS_MAX := 6
 const CUT_STEPS := 700         # cells a city's cut follows the land down at most
@@ -163,7 +166,7 @@ static func make(shape: PlanetShape, stop: Array = [false]) -> PlanetWater:
 	var AX := _axes()
 	var town_m := PackedFloat32Array()   # (cos of a town's reach and a margin)
 	for t in shape._fdir.size():
-		town_m.append(cos(acos(clampf(shape._fout[t], -1.0, 1.0)) + 90.0 / R))
+		town_m.append(cos(acos(clampf(shape._fout[t], -1.0, 1.0)) + TOWN_MARGIN / R))
 	# The ground: its heights (the towns' ground dear - the water kept round them).
 	for f in 6:
 		var A: Array = AX[f]
@@ -489,10 +492,30 @@ func _trace(shape: PlanetShape, line: PackedVector3Array, accs: PackedFloat32Arr
 		p += side * mean.get_noise_3dv(p) * CELL * 0.55 * taper
 		out.append(p.normalized() * R)
 		oa.append(lerpf(accs[j], accs[j + 1], t))
-	# The ground along it; the water stepping down from the spring (the lowest yet).
+	# Its half widths (wider downstream: by the water it gathers, and on with the way it's come - never narrower than
+	# above; a city's cut its canal's, widening once out past its straight run), and its depths' scale along it.
+	var wv := PackedFloat32Array()
+	var kd := PackedFloat32Array()
+	var w_run := 0.0
+	for i in out.size():
+		if P.has("w"):
+			wv.append(float(P["w"]) * lerpf(1.0, WIDTH_K, smoothstep(straight, straight + CUT_WIDEN, i * L / n)))
+			kd.append(WIDTH_K)   # (deeper all the way: its water out to its banks - the town's canal's dug bed under it)
+		else:
+			w_run = maxf(w_run, clampf(1.3 + 0.3 * sqrt(oa[i]), 2.2, 15.0) * WIDTH_K * minf(1.0 + WIDEN_KM * i * L / n / 1000.0, 1.8))
+			wv.append(minf(w_run, WIDEST))
+			kd.append(WIDTH_K)
+	# The ground along it - the lowest of its middle's and either side's out past its water (a wide river's water
+	# under the land on both its sides, not only its middle's); the water stepping down from the spring (the lowest yet).
 	var g := PackedFloat32Array()
-	for p in out:
-		g.append(_dry(shape, p / R))
+	for i in out.size():
+		var gi := _dry(shape, out[i] / R)
+		if not P.has("w"):
+			var fw := (out[mini(i + 1, out.size() - 1)] - out[maxi(i - 1, 0)]).normalized()
+			var side := fw.cross(out[i].normalized()).normalized()
+			for sg: float in [1.0, -1.0]:
+				gi = minf(gi, _dry(shape, (out[i] + side * sg * (wv[i] + 1.0)).normalized()))
+		g.append(gi)
 	var start := g[0] - FREEBOARD
 	if P.has("start"):
 		start = float(P["start"])
@@ -526,8 +549,8 @@ func _trace(shape: PlanetShape, line: PackedVector3Array, accs: PackedFloat32Arr
 	# rather than hanging over it)
 	var bank := PackedFloat32Array()
 	if P.has("start"):
-		var reach := float(P.get("w", 3.4)) + CUT_BANK
 		for i in out.size():
+			var reach := wv[i] + CUT_BANK
 			var fw := (out[mini(i + 1, out.size() - 1)] - out[maxi(i - 1, 0)]).normalized()
 			var side := fw.cross(out[i].normalized()).normalized()
 			bank.append(minf(_dry(shape, (out[i] + side * reach).normalized()), _dry(shape, (out[i] - side * reach).normalized())) - CUT_FREEBOARD)
@@ -569,13 +592,10 @@ func _trace(shape: PlanetShape, line: PackedVector3Array, accs: PackedFloat32Arr
 	var riff := FastNoiseLite.new()
 	riff.seed = ri * 31 + 7
 	riff.frequency = 1.0 / 140.0
-	var w_run := 0.0
 	for i in out.size():
 		var a := oa[i]
-		# (wider downstream: by the water it gathers, and on with the way it's come - never narrower than above)
-		w_run = maxf(w_run, clampf(1.3 + 0.3 * sqrt(a), 2.2, 15.0) * minf(1.0 + WIDEN_KM * i * L / n / 1000.0, 1.8))
-		var w := minf(w_run, WIDEST) if not P.has("w") else float(P["w"])
-		var d := clampf(0.45 + 0.05 * sqrt(a), 0.65, 2.8) if not P.has("d") else float(P["d"])
+		var w := wv[i]
+		var d := (clampf(0.45 + 0.05 * sqrt(a), 0.65, 2.8) if not P.has("d") else float(P["d"])) * kd[i]
 		var i0 := maxi(i - 3, 0)
 		var i1 := mini(i + 3, out.size() - 1)
 		var slope := (sm[i0] - sm[i1]) / maxf((i1 - i0) * L / n, 1.0)
@@ -677,6 +697,7 @@ func _delta_path(shape, ri: int, i0: int, sg: float) -> PackedVector3Array:
 	var out := PackedVector3Array([p])
 	var run := 0.0
 	var wet := -1
+	var off := 12.0 + hw[i0] * 2.6   # (m along before it's out clear of its own river: the wider, the further - v5)
 	while run < 640.0:
 		dir = (dir + fw * 0.05).normalized()
 		p = (p + dir * STEP).normalized() * R
@@ -685,11 +706,11 @@ func _delta_path(shape, ri: int, i0: int, sg: float) -> PackedVector3Array:
 		run += STEP
 		out.append(p)
 		var h: float = _dry(shape, u)
-		if h > lvl[i0] + 3.0 or _in_town(shape, u):
+		if h > lvl[i0] + 3.0 or _in_town(shape, u, 30.0 + hw[i0] * 0.62 + BANK_MAX * 0.5):   # (its water and banks off the town)
 			return PackedVector3Array()
-		if run > 30.0 and _crowded(p, ri, 14.0):
+		if run > off and _crowded(p, ri, 14.0):
 			return PackedVector3Array()
-		if run > 30.0:   # (clear of its own river: an island between)
+		if run > off:   # (clear of its own river: an island between)
 			var nr := _near(u, p)
 			for q in range(0, nr.size(), 2):
 				var i := int(nr[q])
@@ -739,7 +760,7 @@ func _braid_path(shape, ri: int, i0: int, i1: int, sg: float) -> PackedVector3Ar
 		var q := (p + fw.cross(u).normalized() * sg * off * pow(sin(PI * t), 0.6)).normalized() * R
 		if t > 0.0 and t < 1.0:
 			var qu := q.normalized()
-			if _dry(shape, qu) > lvl[j] + 7.0 or _in_town(shape, qu) or _crowded(q, ri, 14.0):
+			if _dry(shape, qu) > lvl[j] + 7.0 or _in_town(shape, qu, 30.0 + hw[i0] * 0.5 + BANK_MAX * 0.5) or _crowded(q, ri, 14.0):
 				return PackedVector3Array()
 		out.append(q)
 	return out
@@ -757,12 +778,16 @@ func _branch(ri: int, i0: int, i1: int, path: PackedVector3Array, kind: String) 
 	var L := cum[cum.size() - 1]
 	var lv1 := lvl[i1] if i1 >= 0 else 0.0
 	var hw1 := hw[i1] * 0.5 if i1 >= 0 else hw[i0] * 0.62
+	var d0 := dep[i0]
+	for q in range(i0 - 4, i0 + 5):   # (its river's depth there - not a riffle's, a ford's: v5)
+		if q >= 0 and q < pts.size() and rid[q] == rid[i0]:
+			d0 = maxf(d0, dep[q])
 	for j in path.size():
 		var t := cum[j] / maxf(L, 1.0)
 		pts.append(path[j])
 		lvl.append(lerpf(lvl[i0], lv1, t))
 		hw.append(lerpf(hw[i0] * 0.5, hw1, t))
-		dep.append(dep[i0] * 0.75)
+		dep.append(d0 * 0.75)
 		spd.append(maxf(spd[i0] * 0.8, 0.3))
 		along.append(cum[j])
 		rid.append(bri)
@@ -1201,8 +1226,8 @@ func carve(d: Vector3, h: float) -> float:
 			continue
 		touched = true
 		var v: float
-		if x < 1.0:   # (the channel: down to its bed - deeper pools left as they are)
-			v = minf(h, s + LIP - (dp + LIP) * smoothstep(1.0, 0.2, x))
+		if x < 1.0:   # (the channel: down to its bed - deeper pools left as they are; v5: its sides steeper, its water nearer its full width)
+			v = minf(h, s + LIP - (dp + LIP) * smoothstep(1.0, 0.4, x))
 		else:         # (its banks: shelving up to the land - raised to just over the water where it's lower, not out in a lake or the sea)
 			var tb := lerpf(s + LIP, h, smoothstep(1.0, 1.0 + bank / w, x))
 			v = tb if h > tb else lerpf(tb, h, smoothstep(s - 0.2, s - 1.5, h))
@@ -1365,10 +1390,11 @@ func ford(roads: Array, stop: Array = [false]) -> PackedVector3Array:
 			if not done.has(i):
 				done[i] = true
 				out.append(pts[i])
-			for q in range(i - 3, i + 5):
+			var ext := ceili(hw[i] / STEP)   # (a wide river: the road's way across it longer along it - forded all of it)
+			for q in range(i - 3 - ext, i + 5 + ext):
 				if q < 0 or q >= pts.size() or rid[q] != rid[i]:
 					continue
-				var k := clampf(1.6 - absf(q - i - 0.5) / 2.5, 0.0, 1.0)   # (full at the road, easing off along the river)
+				var k := clampf(1.6 - absf(q - i - 0.5) / (2.5 + ext), 0.0, 1.0)   # (full at the road, easing off along the river)
 				nd[q] = minf(nd[q], lerpf(nd[q], FORD - 0.35, k))
 				ns[q] = minf(ns[q], lerpf(ns[q], RAPID_SPEED * 0.8, k))
 	dep = nd

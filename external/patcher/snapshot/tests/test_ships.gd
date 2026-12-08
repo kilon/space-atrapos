@@ -667,3 +667,79 @@ func _overlap2(p: Array, q: Array, n: Vector3) -> bool:
 			if hi1 <= lo2 or hi2 <= lo1:
 				return false
 	return true
+
+
+## Every cargo hatch fitted in, not cut out: where the flank's modules were taken off for it, its surround fills their
+## place flush - from outside (a line in at any spot of it meets something within 0.3 m of their old face) and from
+## below (a line up meets its underside within 0.3 m) - no hole, no void left round its frame.
+func test_cargo_hatches_no_voids() -> void:
+	var seen := {}
+	var checked := 0
+	var filled: Array = []
+	var bad: Array = []
+	for id in ShipDesigns.ids():
+		var h := ShipDesigns.hull_of(id)
+		var key := "minoan"
+		if not h["minoan"]:
+			var big: bool = CosmosHull.DESIGN.get(h["kind"], h["kind"]) in EmpireHulls.BIG_KINDS
+			key = "%s|%d|%d|%.1f" % [EmpireHulls._emp(str(h["emp"])), int(big), int(h["variant"]), float(h["reach"])]
+		if seen.has(key):
+			continue
+		seen[key] = id
+		var d: Dictionary = MinoanShip.build() if h["minoan"] else EmpireHulls.design(EmpireHulls._emp(str(h["emp"])), CosmosHull.DESIGN.get(h["kind"], h["kind"]) in EmpireHulls.BIG_KINDS, int(h["variant"]), float(h["reach"]))
+		var lay: Dictionary = d["lay"]
+		if not lay.has("hatch"):
+			continue
+		checked += 1
+		if not lay.has("hatch_fill"):
+			continue
+		filled.append(id)
+		var hc: Dictionary = lay["hatch"]
+		var fill: AABB = lay["hatch_fill"]
+		var near: Array = []
+		var v: PackedVector3Array = (d["core"] as Array)[Mesh.ARRAY_VERTEX]
+		var zone := fill.grow(0.5)
+		zone.size.x += 2.0
+		for t in v.size() / 3:
+			if zone.intersects(AABB(v[t * 3], Vector3.ZERO).expand(v[t * 3 + 1]).expand(v[t * 3 + 2])):
+				near.append([v[t * 3], v[t * 3 + 1], v[t * 3 + 2]])
+		var g := ShipKit.HATCH_FRAME_W + 0.02
+		var holes := 0
+		var spots := 0
+		var y := fill.position.y + 0.1
+		while y < fill.end.y - 0.05:
+			var z := fill.position.z + 0.1
+			while z < fill.end.z - 0.05:
+				if not (z > float(hc["z0"]) - g and z < float(hc["z1"]) + g and y > float(hc["y0"]) - g and y < float(hc["y1"]) + g):
+					spots += 1
+					var hit := _first_hit(near, Vector3(fill.end.x + 1.0, y, z), Vector3.LEFT)
+					if hit == INF or hit - 1.0 > 0.3:
+						holes += 1
+				z += 0.25
+			y += 0.25
+		var x := fill.position.x + 0.1
+		while x < fill.end.x - 0.05:
+			var z := fill.position.z + 0.1
+			while z < fill.end.z - 0.05:
+				if z > float(hc["z0"]) - g and z < float(hc["z1"]) + g:
+					z += 0.25
+					continue   # (under the doorway: its sill's - the way in, not a hole)
+				spots += 1
+				var hit := _first_hit(near, Vector3(x, fill.position.y - 1.0, z), Vector3.UP)
+				if hit == INF or hit - 1.0 > 0.3:
+					holes += 1
+				z += 0.25
+			x += 0.25
+		if not check(holes == 0, "%s: its hatch's surround filled flush (%d of %d spots open, fill %s)" % [id, holes, spots, fill]):
+			bad.append(id)
+	print("cargo hatches, voids: %d designs checked, %d filled where modules stood (%s), %d with holes%s" % [checked, filled.size(), ", ".join(filled), bad.size(), (": " + ", ".join(bad)) if not bad.is_empty() else ""])
+
+
+## How far along `dir` from `from` the first of the triangles `tris` is (INF none).
+func _first_hit(tris: Array, from: Vector3, dir: Vector3) -> float:
+	var best := INF
+	for tr: Array in tris:
+		var p = Geometry3D.ray_intersects_triangle(from, dir, tr[0], tr[1], tr[2])
+		if p != null:
+			best = minf(best, from.distance_to(p))
+	return best

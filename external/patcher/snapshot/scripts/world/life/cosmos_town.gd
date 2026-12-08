@@ -512,6 +512,10 @@ func want(on: bool) -> void:
 			if not stop[0]:
 				out.merge(_make(kind, seed, empire, stop, cold, hot, river)), false, "town")
 	elif not on and built:
+		if has_meta("remake"):   # (a making again let go with it)
+			if (get_meta("remake") as Dictionary).has("task"):
+				Jobs.drop(int(get_meta("remake")["task"]))
+			remove_meta("remake")
 		for ch in get_children():
 			if not ch is OmniLight3D:
 				ch.queue_free()
@@ -522,6 +526,80 @@ func want(on: bool) -> void:
 		built = false
 
 
+## Made again in place (its canals changed - TownCanal.FLOOR_V): built anew on a worker while the old town stands -
+## its floors, walls and meshes kept till the new ones are in (`_remake_step`): nobody on it let fall.
+func remake() -> void:
+	if not built or has_meta("remake"):   # (built: no build of its own under way - `want` starts one only when not)
+		return
+	var seed: int = site["seed"]
+	var kind: String = site["kind"]
+	var empire: String = site["empire"]
+	var cold := planet != null and planet.shape != null and planet.shape.sea == 2
+	var hot := planet != null and planet.shape != null and planet.shape.sea == 3
+	var river := planet != null and planet.shape != null and planet.shape.sea == 1 and planet.shape.kind == "rocky"
+	var stop := _stop
+	var out := {}
+	set_meta("remake", {"out": out, "task": Jobs.add(func():
+		if not stop[0]:
+			out.merge(_make(kind, seed, empire, stop, cold, hot, river)), false, "town again")})
+
+
+## Is its world's ground under it dug as deep as its canals now want (TownPlaces.DIG - PlanetShape's flats: a world
+## made before has them set again by river_boats.gd's heals)? Its canals made again only then: no ground over their bed.
+func _dug_ready() -> bool:
+	if planet == null or planet.shape == null:
+		return true
+	var i := planet.towns.find(site)
+	var fd: Array = planet.shape._fdug
+	if i < 0 or i >= fd.size() or fd[i] == null:
+		return true
+	return float(fd[i][3]) >= TownPlaces.DIG - 0.01
+
+
+## (poll, while made again) The new town in once its worker's done - its solids and plan at once, its meshes a block a
+## frame beside the old ones, the old ones let go after the last.
+func _remake_step() -> void:
+	var R: Dictionary = get_meta("remake")
+	if R.has("task"):
+		if not Jobs.done(int(R["task"])):
+			return
+		Jobs.wait(int(R["task"]))
+		R.erase("task")
+		var out: Dictionary = R["out"]
+		if not out.has("solids"):
+			remove_meta("remake")
+			set_meta("canal_v", TownCanal.FLOOR_V)   # (stopped: not tried again)
+			return
+		R["old"] = get_children().filter(func(c): return c is MeshInstance3D)
+		_solids = out["solids"]
+		_grid = out["grid"]
+		SolidsEdit.installed(self)
+		spots = out["spots"]
+		port = out["port"]
+		doors = out["doors"]
+		lamps = out.get("lamps", [])
+		streets = out.get("streets", [])
+		haunts = out.get("haunts", [])
+		wet = out.get("wet", [])
+		ways = out.get("ways", [])
+		_pools = out.get("pools", [])
+		set_meta("civic_v", int(out.get("civic_v", 0)))
+		set_meta("canal_v", int(out.get("canal_v", 0)))
+		set_meta("canal_bed", float(out.get("canal_bed", -3.5)))
+		remove_meta("canal_mended")
+		remove_meta("canal_floors")
+		_blocks = (out["meshes"] as Array).duplicate()
+		lit = -1.0
+		return
+	if not _blocks.is_empty():
+		_add_block()
+		return
+	for c in R.get("old", []):
+		if is_instance_valid(c):
+			c.queue_free()
+	remove_meta("remake")
+
+
 ## Its name on the HUD: the palace's for a city.
 func title() -> String:
 	return ("Palace of %s" if str(site["kind"]) == "city" else "%s") % str(site["name"])
@@ -530,6 +608,10 @@ func title() -> String:
 ## Its meshes and solids in, once the worker's done (Cosmos checks).
 func poll() -> bool:
 	if built:
+		if has_meta("remake"):
+			_remake_step()
+		elif not wet.is_empty() and int(get_meta("canal_v", 0)) != TownCanal.FLOOR_V and _dug_ready():
+			remake()   # (built with older canals - TownCanal.FLOOR_V: made again, in place - once its world's ground is dug for them)
 		return true
 	if not _blocks.is_empty():
 		_add_block()   # (its blocks put in one a frame: each a GPU upload - all at once, a long frame in a browser)
@@ -555,6 +637,9 @@ func poll() -> bool:
 	ways = _out.get("ways", [])
 	_pools = _out.get("pools", [])
 	set_meta("civic_v", int(_out.get("civic_v", 0)))   # (built with its civic buildings - town_civic.gd: Cosmos rebuilds a town built before them)
+	set_meta("canal_v", int(_out.get("canal_v", 0)))   # (its canals as built - TownCanal.FLOOR_V: an older town's made again in place, `remake`)
+	set_meta("canal_bed", float(_out.get("canal_bed", -3.5)))
+	remove_meta("canal_mended")
 	_out = {}
 	if not _blocks.is_empty():
 		_add_block()
@@ -613,6 +698,9 @@ func _exit_tree() -> void:
 	if _task >= 0:    # behind the pool's others held a gate jump's frame 360 ms; Jobs collects it once done)
 		Jobs.drop(_task)
 		_task = -1
+	if has_meta("remake") and (get_meta("remake") as Dictionary).has("task"):   # (and a making again's)
+		Jobs.drop(int(get_meta("remake")["task"]))
+		remove_meta("remake")
 
 
 ## The building shader with an empire's palette (shared by its towns).
@@ -664,16 +752,74 @@ static func material(empire: String, kit := false) -> ShaderMaterial:
 
 # (Walking, the ship's and the camera's obstacles: CosmosSolids - floor_top, push, indoors, push_ball, cam_hit.)
 
-## The highest floor under local `p` (CosmosSolids') - over a canal's water what's down in it (its bed, its steps,
-## a bridge over it): no ground at the paving's height there.
+## The highest floor under local `p` (CosmosSolids') - over a canal's water (its stretches' and under the crossings'
+## vaults: `in_canal`) what's down in it (its bed, its steps, a bridge or a vault's deck over it): no ground at the
+## paving's height there; under its bed (fallen through a gap once) its bed - stood back on it.
 func floor_top(p: Vector3) -> float:
-	if not wet.is_empty() and is_wet(p):
+	if wet.is_empty():
+		return super(p)
+	if built and not has_meta("canal_mended"):
+		_canal_mend()
+	if in_canal(p):
+		var bed := float(get_meta("canal_bed", -3.5))   # (its bed as built: TownPlaces.BED_Y - an older town's -3.5)
 		var g := ground
-		ground = TownPlaces.BED_Y - 0.5
-		var t := super(p)
+		ground = minf(bed, TownPlaces.BED_Y) - 0.5
+		var t := super(Vector3(p.x, maxf(p.y, bed), p.z))
 		ground = g
 		return t
 	return super(p)
+
+
+## What a walker stands on at town-local feet `p` (Cosmos.town_floor): what's built under them (a step, a roof, the
+## quays; down in a canal its bed, its steps) - or -INF: the world's own ground (the town's levelled paving).
+func walk_floor(p: Vector3) -> float:
+	var bed := minf(float(get_meta("canal_bed", -3.5)), TownPlaces.BED_Y)
+	if p.y > 40.0 or p.y < bed - TownPlaces.DIG:
+		return -INF
+	var top := floor_top(p)
+	if top > 0.01 or (top > bed - 0.3 and not wet.is_empty() and in_canal(p)):
+		return top
+	return -INF
+
+
+## Is town-local `p` over its canals' water - a stretch's or under a crossing's vault (TownCanal.floors' pits)?
+func in_canal(p: Vector3) -> bool:
+	if wet.is_empty():
+		return false
+	for w: Rect2 in canal_floors()["pits"]:
+		if w.has_point(Vector2(p.x, p.z)):
+			return true
+	return false
+
+
+## Its canals' pits and vaults' decks (TownCanal.floors - its plan as built), made once (a meta).
+func canal_floors() -> Dictionary:
+	if has_meta("canal_floors"):
+		return get_meta("canal_floors")
+	if not site.has("kind"):   # (a town made bare - its water only)
+		return {"pits": wet, "decks": []}
+	var river := planet != null and planet.shape != null and planet.shape.sea == 1 and planet.shape.kind == "rocky"   # (as `want` builds it)
+	var f := TownCanal.floors(TownCanal.plan(str(site["kind"]), str(site.get("empire", "")), int(site["seed"]), river))
+	set_meta("canal_floors", f)
+	return f
+
+
+## A town built before its vaults' decks were solid: them put in its solids now, in place (till it's made again -
+## `remake`): nothing under your feet let go meanwhile.
+func _canal_mend() -> void:
+	set_meta("canal_mended", true)
+	for r: Rect2 in canal_floors()["decks"]:
+		var box := TownCanal.deck_solid(r)
+		if _solids.any(func(s): return s is AABB and (s as AABB).is_equal_approx(box)):
+			continue
+		_solids.append(box)
+		var i := _solids.size() - 1
+		for x in range(floori((box.position.x - 1.0) / GRID), floori((box.end.x + 1.0) / GRID) + 1):
+			for z in range(floori((box.position.z - 1.0) / GRID), floori((box.end.z + 1.0) / GRID) + 1):
+				var k := Vector2i(x, z)
+				var a: PackedInt32Array = _grid.get(k, PackedInt32Array())
+				a.append(i)
+				_grid[k] = a
 
 
 ## Is town-local `p` over its canals' water?
@@ -746,7 +892,7 @@ static func _make(kind: String, seed: int, empire: String, stop: Array = [false]
 	return {"meshes": b.meshes_by(CHUNK), "solids": b.solids, "grid": b.grid(), "spots": b.spots, "port": port, "doors": b.doors,
 		"lamps": lmp["lamps"], "pools": lmp["pools"], "streets": TownStreets.pieces(kind, empire), "plan": plan,
 		"haunts": b.plan.get("haunts", []), "wet": b.plan.get("water", []), "ways": b.canal_ways(), "places": b.plan,
-		"civic_v": TownPlaces.CIVIC.VERSION}
+		"civic_v": TownPlaces.CIVIC.VERSION, "canal_v": TownCanal.FLOOR_V, "canal_bed": TownPlaces.BED_Y}
 
 
 

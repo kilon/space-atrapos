@@ -437,14 +437,17 @@ class Port:
 			var px := 1.75 if columns else 1.35   # (as built: a column's plinth, or a pier and its band)
 			var pz := 1.75 if columns else 1.25
 			_blocks.append([at.x - px, at.z - pz, at.x + px, at.z + pz])
-		var nz := int(W * 2.0 / (16.0 * float(P.get("hall_pillars", 1.0))))
+		# (open: a port on a hall's floor - the Minoans' palace: no walls, pillars, roof or crane of its own; its pads'
+		# rings, the lines on its floor, its wall to the concourse and the rooms - CosmosStation.port_floor)
+		var open := float(P.get("open_hall", 0.0)) > 0.0
+		var nz := int(W * 2.0 / (16.0 * float(P.get("hall_pillars", 1.0)))) if not open else 0
 		for k in nz:
 			var z := -W + 8.0 + k * (W * 2.0 - 16.0) / maxf(nz - 1, 1)
 			pillar.call(Vector3(xi + 1.6, 0, z))
 			_obj("lamps", "strip", Vector3(xi + 3.0, 3.0, z))
 			m.boxat(Vector3(0.25, hall_h - 6.0, 0.2), Vector3(xi + 3.0, hall_h * 0.5, z), EmpireKit.LAMP)
 			_back()
-		for sz in [-1.0, 1.0]:
+		for sz in ([-1.0, 1.0] if not open else []):
 			var nx := int(H * 2.0 / (18.0 * float(P.get("hall_pillars", 1.0))))
 			for k in nx:
 				var x := xi + 12.0 + k * (H * 2.0 - 16.0) / maxf(nx, 1)
@@ -458,12 +461,13 @@ class Port:
 			for bx in [-H * 0.4, H * 0.4]:
 				_banner(m, Vector3(bx, hall_h * 0.62, sz * (W - 1.0)), Vector3(3.5, 0, 0), 7.5, Vector3(0, 0, -sz))
 		# (the inner wall's foot, its frieze and banners between the pillars)
-		var iw := _obj("port", "inner_wall", Vector3(xi + 0.3, 0, 0))
-		m.boxat(Vector3(0.6, 8.0, W * 2.0), Vector3(xi + 0.3, 4.0, 0), wall)
-		_back()
-		_obj("emblems", "frieze", Vector3(xi + 0.6, 8.3, 0), iw)
-		m.panel(Vector3(xi + 0.64, 9.0, 0), Vector3(0, 0, W), Vector3(0, -0.7, 0), EmpireKit.FRIEZE, Vector3(1, 0, 0), 1.0)
-		_back()
+		if not open:
+			var iw := _obj("port", "inner_wall", Vector3(xi + 0.3, 0, 0))
+			m.boxat(Vector3(0.6, 8.0, W * 2.0), Vector3(xi + 0.3, 4.0, 0), wall)
+			_back()
+			_obj("emblems", "frieze", Vector3(xi + 0.6, 8.3, 0), iw)
+			m.panel(Vector3(xi + 0.64, 9.0, 0), Vector3(0, 0, W), Vector3(0, -0.7, 0), EmpireKit.FRIEZE, Vector3(1, 0, 0), 1.0)
+			_back()
 		for k in range(1, nz, 3):
 			var z := -W + 16.0 + k * (W * 2.0 - 16.0) / maxf(nz - 1, 1)
 			_banner(m, Vector3(xi + 1.0, hall_h * 0.6, z), Vector3(0, 0, 3.0), 6.5, Vector3(1, 0, 0))
@@ -496,7 +500,7 @@ class Port:
 			_back()
 		# Lamp panels overhead (under the port's roof), round the shafts.
 		var lg := 30.0 * float(P.get("hall_lamps", 1.0))
-		for i in int(H * 2.0 / lg):
+		for i in (int(H * 2.0 / lg) if not open else 0):
 			for j in int(W * 2.0 / lg):
 				var at := Vector3(xi + lg * 0.5 + i * lg, hall_h - 0.3, -W + lg * 0.5 + j * lg)
 				var clear := true
@@ -549,7 +553,7 @@ class Port:
 		_spots["hall"] = hall_spots
 		_spots["pads"] = spots
 		# The gantry crane: a beam across the hall on rails, a crate on its hook.
-		var cranes: Array = [[-H * 0.55], [], [-H * 0.55, H * 0.2]][int(P.get("hall_crane", 0))]
+		var cranes: Array = [[-H * 0.55], [], [-H * 0.55, H * 0.2]][int(P.get("hall_crane", 0))] if not open else []
 		var rails: Array = []
 		for sx in ([-1.0, 1.0] if not cranes.is_empty() else []):
 			rails.append(_obj("port", "crane_rail", Vector3((xi + xa) * 0.5, hall_h - 3.3, sx * (W - 8.0))))

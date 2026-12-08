@@ -157,7 +157,7 @@ func _process(delta: float) -> void:
 		_tt("life, towns, lairs (2 Hz)")
 	for list in _towns.values():
 		for t in list:
-			if t != null and not t.built:
+			if t != null and (not t.built or t.has_meta("remake")):   # (and one made again in place: CosmosTown.remake)
 				t.poll()
 	_tt("towns poll")
 	_traffic_t += delta

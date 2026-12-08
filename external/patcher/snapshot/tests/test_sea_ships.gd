@@ -17,9 +17,13 @@ func setup() -> void:
 	if Galaxy.systems.is_empty():
 		Galaxy._new_game_begin(true, false)
 	Cosmos.arrive_from = ""
+	tree.paused = false
 
 
+## (The harbourmaster's words - Cosmos.converse - pause the game till they're read: a cosmos freed with them open
+## left the tree paused, and the next test's worlds never built - its waits all ran out, 30 s each.)
 func teardown() -> void:
+	tree.paused = false
 	Galaxy.current_system = _old_system
 	Cosmos.arrive_from = ""
 	CosmosGame.extra.erase("sea")

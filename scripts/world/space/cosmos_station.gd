@@ -461,7 +461,7 @@ func setup(st: Dictionary, staged := false) -> void:
 	var emp := str(st.get("empire", ""))
 	_mats = {"pad": _mat(PAD_LOOKS[int(_props.get("pads_look", 0))], 0.4, 0.7)}
 	_empire(rng, emp if EmpireKit.LOOKS.has(emp) else "")
-	if not _props.is_empty():
+	if not _props.is_empty() and not has_meta("palace"):
 		_shape_parts()
 	rotation.y = rng.randf() * TAU
 	if not staged:
@@ -513,6 +513,8 @@ func finish() -> void:
 	_bake()
 	set_process(true)   # (till the bake's in: _process - it may have stopped itself a frame ago, staged)
 	_merge()   # (the pads' lights, a mesh a pad)
+	_palace_kit()   # (the palace's colonnades, lamps, lights - if it's one)
+	palace_stairs()
 
 
 # --- Its parts (Morpheas) ---------------------------------------------------------------
@@ -932,6 +934,8 @@ func _empire(rng: RandomNumberGenerator, emp: String) -> void:
 	_frames["hub"] = [Vector3.ZERO, Vector3.UP, Vector3.BACK]
 	_at("hub")
 	var at := _layout(rng, emp)   # [the radius its platforms stand out from, their decks' height]
+	if has_meta("palace"):   # (the Minoans' palace: its pads on its hall's floor, its reach its own - _palace)
+		return
 	_ring_platforms(at[0], at[1])
 	reach = float(at[0]) + PAD_LARGE + 80.0
 
@@ -1099,11 +1103,218 @@ func _ring_platforms(r_out: float, y: float) -> void:
 		add_child(flood)
 
 
+const PALACE_LOOK := "res://scripts/world/looks/minoan_palace_station_look.gd"
+
+
+## The Minoans' palace (its look - minoan_palace_station_look.gd - lays it out): its solid parts (the bastions'
+## pyramids drawn, solid as boxes - "drawn"; the colonnades' "ghost" boxes solid, not drawn), what's drawn, its
+## lines of pads on the hall's floor - no lifts ("lift" 0: set down, you're in its port), each pad's way in by the
+## mouth ("gate", "inside") and out ("gate_out", "clear") - each line's platforms over their ports (their rooms in
+## the bays behind the pads: CosmosHangar), its guns on its bastions; its colonnades, lamps and lights (the meta
+## "palace_plan": _palace_kit, once it's finished). The meta "palace": the look's VERSION it was built by.
+func _palace(rng: RandomNumberGenerator) -> Array:
+	var L := load(PALACE_LOOK) as GDScript
+	var P = L.call("plan", rng.randi(), {})
+	set_meta("palace", int(L.get("VERSION")))
+	set_meta("palace_plan", {"columns": P.columns, "lamps": P.lamps, "guns": P.guns, "lights": P.lights})
+	for p in P.parts:
+		var xf: Transform3D = p[2]
+		var part := _piece([p[0], p[1], p[4]], str(p[3]), xf.origin)
+		part.basis = xf.basis
+		part.phase = float(p[5])
+		if not bool(p[6]):
+			part.name = "drawn"
+	for op in P.dress:
+		_dress.ops.append([op[0], op[1], _tag])
+	for pf: Dictionary in P.platforms:
+		var rec := pf.duplicate()
+		rec["pads"] = []
+		platforms.append(rec)
+	for pd: Dictionary in P.pads:
+		_pad(int(pd["id"]), pd["at"], float(pd["size"]), float(pd["yaw"]), 30.0, false)
+		var p: Dictionary = pads[pads.size() - 1]
+		for k in ["platform", "along", "gate", "inside", "gate_out", "clear", "lift"]:
+			p[k] = pd[k]
+		(platforms[int(pd["platform"])]["pads"] as Array).append(int(pd["id"]))
+	reach = P.reach
+	set_meta("cam_reach", P.reach * 2.5)
+	return [0.0, 0.0]
+
+
+## The palace's colonnades (one column mesh, a MultiMesh), its lamps (a MultiMesh a colour) and its hall's lights -
+## a node of their own ("PalaceKit"), made once it's finished.
+func _palace_kit() -> void:
+	var plan: Dictionary = get_meta("palace_plan", {})
+	if plan.is_empty() or get_node_or_null("PalaceKit") != null:
+		return
+	var L := load(PALACE_LOOK) as GDScript
+	var kit := Node3D.new()
+	kit.name = "PalaceKit"
+	add_child(kit)
+	var cols: Array = plan["columns"]
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = L.call("column_mesh")
+	mm.instance_count = cols.size()
+	for i in cols.size():
+		mm.set_instance_transform(i, cols[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.name = "Columns"
+	mi.multimesh = mm
+	mi.material_override = EmpireKit.mat("station", _emp)
+	kit.add_child(mi)
+	var tint := {"own": EmpireKit.look(_emp)["lamp"], "green": Color(0.3, 1.0, 0.45), "red": Color(1.0, 0.22, 0.15), "white": Color(1.0, 0.95, 0.85), "blue": Color(0.25, 0.85, 1.0)}
+	for key: String in plan["lamps"]:
+		var list: Array = plan["lamps"][key]
+		if list.is_empty():
+			continue
+		var lm := MultiMesh.new()
+		lm.transform_format = MultiMesh.TRANSFORM_3D
+		lm.mesh = L.call("lamp_mesh")
+		lm.instance_count = list.size()
+		for i in list.size():
+			lm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * float(list[i][1])), list[i][0]))
+		var li := MultiMeshInstance3D.new()
+		li.name = "Lamps_" + key
+		li.multimesh = lm
+		var c: Color = tint[key]
+		li.material_override = _mat(c, 0.0, 0.5, c * 3.5)
+		li.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		kit.add_child(li)
+	for l in plan["lights"]:
+		var o := OmniLight3D.new()
+		o.light_color = (EmpireKit.look(_emp)["lamp"] as Color).lerp(Color(1.0, 0.88, 0.62), 0.55)
+		o.light_energy = float(l[2])
+		o.omni_range = float(l[1])
+		o.omni_attenuation = 0.7
+		o.shadow_enabled = false
+		o.distance_fade_enabled = true   # (a palace's hall lights: off from across the system)
+		o.distance_fade_begin = HALL_PAD_RANGE + float(l[1])
+		o.distance_fade_length = 1000.0
+		o.position = l[0]
+		kit.add_child(o)
+
+
+## A palace's stairs up to its galleries (the look's stairs_mesh): made on a worker, a node of their own
+## ("PalaceStairs") - for a palace built before they were too. Call it again till it's in (cw_traffic does, each second).
+func palace_stairs() -> void:
+	if not has_meta("palace") or get_node_or_null("PalaceStairs") != null:
+		return
+	var job: Dictionary = get_meta("stairs_job", {})
+	if job.is_empty():
+		var L := load(PALACE_LOOK) as GDScript
+		job = {"mesh": []}
+		job["task"] = WorkerThreadPool.add_task(func() -> void: (job["mesh"] as Array).append(L.call("stairs_mesh")))
+		set_meta("stairs_job", job)
+		set_process(true)   # (polled in _process till it's in)
+		return
+	if not WorkerThreadPool.is_task_completed(int(job["task"])):
+		return
+	WorkerThreadPool.wait_for_task_completion(int(job["task"]))
+	remove_meta("stairs_job")
+	if (job["mesh"] as Array).is_empty():
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = "PalaceStairs"
+	mi.mesh = (job["mesh"] as Array)[0]
+	mi.material_override = EmpireKit.mat("station", _emp)
+	mi.visibility_range_end = 12000.0
+	add_child(mi)
+
+
+## The ways to stand in a palace's hall (the look's walks: station space) - asked once, kept in a meta.
+func palace_walks() -> Array:
+	var L := load(PALACE_LOOK) as GDScript
+	var v := int(L.get("VERSION")) * 1000 + int(L.get("WALKS_V"))
+	var w: Array = get_meta("palace_walks", [])
+	if w.size() != 2 or int(w[0]) != v:
+		w = [v, L.call("walks")]
+		set_meta("palace_walks", w)
+	return w[1]
+
+
+## A palace built by an older look (its meta "palace" not the look's VERSION) - or a Minoan station of the ring's
+## days: built again (rebuild).
+func palace_stale() -> bool:
+	if str(record.get("empire", "")) != "minoa" or has_meta("mega") or int(_props.get("palace", 1)) == 0 or get_script() != CosmosStation:
+		return false
+	return int(get_meta("palace", -1)) != int((load(PALACE_LOOK) as GDScript).get("VERSION"))
+
+
+## Built again in place, from its record (live: a newer look - never with you docked at it or in its port; the
+## ships on its pads sent off them first, to come back to its new ones).
+func rebuild() -> void:
+	if _bake_task >= 0:
+		Jobs.wait(_bake_task)
+		_bake_task = -1
+	for p in pads:
+		var o = p.get("owner")
+		if o is CosmosNpcShip and is_instance_valid(o):
+			(o as CosmosNpcShip)._leave_pad()
+		p["owner"] = null
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	_parts = []
+	_solids = []
+	_bound = 0.0
+	pads = []
+	platforms = []
+	turrets = []
+	joints = []
+	_frames = {}
+	_glass = []
+	_slat_n = 0
+	_edge_n = 0
+	_slats = null
+	_edges = null
+	_finished = false
+	_n_emb = 0
+	_tag = "hub"
+	_dress = null
+	_bake_out = []
+	for k in ["palace", "palace_plan"]:
+		if has_meta(k):
+			remove_meta(k)
+	var at := position
+	setup(record)
+	position = at
+
+
+## Where a ship at `p` (the world) heads next for `pad`'s way in: its "gate" - or, coming from behind or beside the
+## palace, round it first (out to a side, then forward of its front): never through it.
+func approach(p: Vector3, pad: Dictionary) -> Vector3:
+	var gate: Vector3 = to_global(pad["gate"])
+	if not has_meta("palace"):
+		return gate
+	var L := load(PALACE_LOOK) as GDScript
+	var ox: float = float(L.get("OX")) + 700.0
+	var front: float = -float(L.get("OZ")) - float(L.get("APRON")) - 150.0
+	var l := to_local(p)
+	if l.z < front:
+		return gate
+	var side := signf(l.x) if absf(l.x) > 1.0 else signf((pad["gate"] as Vector3).x)
+	if absf(l.x) < ox:
+		return to_global(Vector3(side * (ox + 200.0), l.y, l.z))   # (out to the side first)
+	return to_global(Vector3(l.x, (pad["gate"] as Vector3).y, front - 400.0))   # (then forward past its front)
+
+
+## A trader's ship down in a port on its pad (its lift all the way down - or a pad with none, set down on it): the
+## port's loaders and hands serve it. `frac`: how far down its lift counts.
+static func ship_down(o: Object, frac := 0.95) -> bool:
+	if o == null or not is_instance_valid(o) or int(o.get("_pad_phase")) != 3:
+		return false
+	var pd: Dictionary = o.get("pad") if o.get("pad") is Dictionary else {}
+	return float(o.get("_down")) >= float(pd.get("lift", Cosmos.LIFT_DEPTH)) * frac - 0.001
+
+
 ## The Minoans': a great ring of chamfered segments (cream, worn, red bands,
 ## the wave frieze along it, windows lit in rows) on spokes and bridges round
 ## a tower of stacked discs - a spire above, one hanging below - the bull's
 ## banners hung from the ring and the hub.
 func _minoan(rng: RandomNumberGenerator) -> Array:
+	if int(_props.get("palace", 1)) != 0:
+		return _palace(rng)
 	var ring_r := rng.randf_range(820.0, 920.0) * _k("ring_radius")
 	var W := 120.0 * _k("ring_width")    # (the ring's section: wide, tall)
 	var H := 110.0 * _k("ring_height")
@@ -1648,6 +1859,8 @@ func _bake() -> void:
 		"trim": EmpireKit.GOLD, "paint2": EmpireKit.ACCENT2, "steel": EmpireKit.STEEL}
 	var data: Array = []
 	for p: Part in _parts:   # (plain numbers for the worker)
+		if p.look == "ghost":
+			continue   # (solid, not drawn: a colonnade's, a pyramid's box - the palace's)
 		data.append([p.kind, p.size, Transform3D(p.basis, p.position), int(zone.get(p.look, EmpireKit.MAIN)), p.seg, p.tag, p.phase])
 	var ops: Array = _dress.ops if _dress else []
 	_dress = null
@@ -1746,6 +1959,8 @@ func _merge() -> void:
 			for p in pads:
 				if "pad%d" % int(p["id"]) == str(g[3]):
 					p["glows"] = [mi]
+					if (p["deck"] as GeometryInstance3D).visibility_range_end > 0.0:   # (a hall pad's rim: drawn as near as its deck)
+						mi.visibility_range_end = (p["deck"] as GeometryInstance3D).visibility_range_end
 
 
 ## The camera's line from `o` along `dir`: where it first meets a part (or INF).
@@ -1796,7 +2011,7 @@ func cam_hit(o: Vector3, dir: Vector3, limit: float) -> float:
 
 func _collect_solids() -> void:
 	for p: Part in _parts:
-		if p.look == "glow" or p.look == "lights" or p.kind == 2:
+		if p.look == "glow" or p.look == "lights" or p.kind == 2 or p.name == "drawn":
 			continue
 		var r := maxf(p.size.x, p.size.z)
 		var half := p.size * 0.5 if p.kind == 0 else Vector3(r, p.size.y * 0.5, r)
@@ -1929,11 +2144,35 @@ func _platform(centre: Vector3, yaw: float, pd: float, pw: float, holes: Array) 
 	_at(plat)
 
 
+## A hall pad's four rim strips as one mesh in the pad's own frame - made once a size (palace pads come in three),
+## kept for the run (the Engine's meta "station_hall_rims": no state on the script, live code).
+static func _hall_rim(size: float, rh: float, rw: float, length: float, gap: float) -> Mesh:
+	var cache: Dictionary = Engine.get_meta("station_hall_rims", {})
+	var key := "%.2f|%.2f|%.2f|%.3f|%.2f" % [size, rh, rw, length, gap]
+	if cache.has(key):
+		return cache[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var box := _box(Vector3(size * length, rh, rw))
+	for e in 4:
+		var a := e * PI * 0.5
+		var d := Vector3(cos(a), 0, -sin(a))
+		st.append_from(box, 0, Transform3D(Basis(Vector3.UP, a), d.cross(Vector3.UP) * (size * 0.5 + gap) + Vector3(0, rh * 0.5, 0)))
+	var m := st.commit()
+	cache[key] = m
+	Engine.set_meta("station_hall_rims", cache)
+	return m
+
+
+const HALL_PAD_RANGE := 4000.0    # m - a palace hall's pads drawn within (the hall 2.7 km deep, seen from its mouth)
+const HALL_LABEL_RANGE := 2500.0  # m - their numbers
+
+
 ## A landing pad: its deck (the lift), its rim lights, its number, and the
 ## shutters that close its shaft: slats stacked on the platform each side
 ## (`margin` deep), sliding out over the hole, one under another, to meet in
 ## the middle (set_hatch).
-func _pad(id: int, at: Vector3, size: float, yaw: float, margin := 30.0) -> void:
+func _pad(id: int, at: Vector3, size: float, yaw: float, margin := 30.0, shut := true) -> void:
 	var pid := "pads#%d" % id
 	_part(pid, _tag, at, Vector3.UP, Vector3(cos(yaw), 0, -sin(yaw)))
 	var th := 2.0 * _k("pads_deck")
@@ -1971,7 +2210,16 @@ func _pad(id: int, at: Vector3, size: float, yaw: float, margin := 30.0) -> void
 	var glows: Array = []
 	var rh := 0.6 * _k("pads_rim_height")
 	var rw := 2.0 * _k("pads_rim_width")
-	for e in 4:
+	if not shut and not _split:   # (a palace hall's pad: its four rim strips one mesh, shared by every pad its size - nothing to merge)
+		var rim := MeshInstance3D.new()
+		rim.mesh = _hall_rim(size, rh, rw, _v("pads_rim_length", 0.96), 1.6 * _k("pads_rim_gap"))
+		rim.material_override = _mats["glow"]
+		rim.position = at
+		rim.rotation.y = yaw
+		rim.set_meta("keep", true)
+		add_child(rim)
+		glows.append(rim)
+	for e in (4 if glows.is_empty() else 0):
 		var a := yaw + e * PI * 0.5
 		var d := Vector3(cos(a), 0, -sin(a))
 		var strip := _node(_box(Vector3(size * _v("pads_rim_length", 0.96), rh, rw)), _mats["glow"], at + d.cross(Vector3.UP) * (size * 0.5 + 1.6 * _k("pads_rim_gap")) + Vector3(0, rh * 0.5, 0))
@@ -1995,10 +2243,10 @@ func _pad(id: int, at: Vector3, size: float, yaw: float, margin := 30.0) -> void
 	# instances of one mesh for the whole station (_shutters), placed by set_hatch.
 	var slats: Array = []
 	var half := size * 0.5 + 0.5
-	var n := maxi(1, ceili(half / maxf(margin - 5.0, 8.0)))
-	if _k("pads_shutters") != 1.0:
+	var n := maxi(1, ceili(half / maxf(margin - 5.0, 8.0))) if shut else 0   # (none: a pad on a floor - no shaft to close)
+	if shut and _k("pads_shutters") != 1.0:
 		n = maxi(1, int(round(n * _k("pads_shutters"))))
-	var sl := half / n + 1.5
+	var sl := half / maxi(n, 1) + 1.5
 	var b := Basis(Vector3.UP, yaw)
 	for sx in [-1.0, 1.0]:
 		for j in n:
@@ -2011,6 +2259,10 @@ func _pad(id: int, at: Vector3, size: float, yaw: float, margin := 30.0) -> void
 				_edge_n += 1
 	var p := {"id": id, "at": at, "size": size, "owner": null, "glows": glows, "yaw": yaw, "deck": deck, "label": l, "slats": slats}
 	pads.append(p)
+	if not shut:   # (a palace hall's floor pads - 48 of them a palace: drawn only near, never from across the system)
+		for g: GeometryInstance3D in [deck] + deck.get_children().filter(func(c): return c is GeometryInstance3D) + glows:
+			g.visibility_range_end = HALL_PAD_RANGE
+		l.visibility_range_end = HALL_LABEL_RANGE
 
 
 ## Its guns: a heavy turret at each platform's outer corners - a drum on the
@@ -2078,7 +2330,22 @@ func _turrets() -> void:
 	var ms := gun_meshes(_props, _split)
 	var mat := EmpireKit.mat("station", _emp)
 	var inset := _v("turrets_inset", 9.0)
-	for pi in platforms.size():
+	for g in (get_meta("palace_plan", {}) as Dictionary).get("guns", []):   # (the palace's: on its bastions' crowns)
+		var t := Node3D.new()
+		t.name = "Gun%d" % turrets.size()
+		t.position = g[0]
+		add_child(t)
+		for k in 2:
+			var mi := MeshInstance3D.new()
+			mi.mesh = ms[k]
+			mi.material_override = mat
+			mi.visibility_range_end = 9000.0
+			if k == 1:
+				mi.position = Vector3(0, _v("turrets_head_lift", 5.0), 0)
+				mi.rotation.y = float(g[1])
+			t.add_child(mi)
+		turrets.append(t)
+	for pi in (platforms.size() if not has_meta("palace") else 0):
 		var pf: Dictionary = platforms[pi]
 		var b := Basis(Vector3.UP, float(pf["yaw"]))
 		for sz in [-1.0, 1.0]:
@@ -2176,7 +2443,7 @@ func lower_pad(p: Dictionary, depth: float) -> void:
 func free_pad(length: float, near := Vector3.ZERO) -> Dictionary:
 	var best := {}
 	for p in pads:
-		if p["owner"] != null and is_instance_valid(p["owner"]):
+		if p.get("owner") != null and is_instance_valid(p.get("owner")):
 			continue
 		if float(p["size"]) < length * 1.15:
 			continue
@@ -2194,6 +2461,8 @@ func port_transform(i: int) -> Transform3D:
 
 ## The ports' floor (platform space): PORT_FLOOR, or deeper / higher as the docks' headroom has it (Morpheas).
 func port_floor() -> float:
+	if has_meta("palace"):
+		return 12.4   # (the palace's: its ports' floors the hall's - the pads' tops)
 	var k := _k("dock_headroom")
 	return PORT_FLOOR if k == 1.0 else PORT_CEIL - (PORT_CEIL - PORT_FLOOR) * k
 
@@ -2214,6 +2483,9 @@ func light_pad(p: Dictionary, on: bool) -> void:
 func _process(_delta: float) -> void:
 	if _bake_task >= 0:
 		_bake_poll()
+	if has_meta("stairs_job"):
+		palace_stairs()
+		return
 	if _finished and _bake_task < 0:
 		set_process(false)   # (baked: nothing more to do)
 

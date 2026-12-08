@@ -29,6 +29,7 @@ const HATCH_FRAME_W := 0.25     # m: the cargo hatch's flat frame round its open
 const HATCH_FRAME_T := 0.12     # m: how far the frame's face stands out of the skin's outermost there (its doors hang on it)
 const HATCH_LEAF_T := 0.1       # m: a door leaf's thickness (cargo_hatch.gd: two leaves, folded back flat against the frame)
 const HATCH_STAIR_W := 0.85     # m: the boarding stair's width, along the opening's fore edge (the loader's lane clear beside it)
+const HATCH_FILL_IN := 0.015     # m: a hatch's surround's face back of the modules' it fills for (none on one plane)
 const HATCH_LEAF_GAP := 0.05     # m: its leaves off the frame's face (CargoHatch.LEAF_GAP: their rims and handles clear of it)
 const HATCH_STAIR_IN := 0.06     # m: its strip in from the opening's fore edge - the sill's slot it's stowed in that wide and more
 const HATCH_STAIR_SLOT := [0.21, 0.035]   # m: the slot's bottom and top under the sill (the stair stowed between: CargoHatch.STAIR_DROP)
@@ -326,8 +327,7 @@ static func fuselage(d: Design, secs: Array, zone_of: Callable, opts := {}) -> H
 				m.quad(a, b, c, e, zone, inner)
 			else:
 				m.quad_n(a, b, c, e, norms[i][j], norms[i][j1], norms[i + 1][j1], norms[i + 1][j], maxi(zone, 0))
-	if d.lay.has("hatch") and not hatch.is_empty():
-		_hatch_frame(d.core, d.lay["hatch"])
+	if d.lay.has("hatch") and not hatch.is_empty():   # (its frame and surround: finish's - _hatch_clear - once what's round it is known)
 		d.set_meta("hatch_skin", [d.core.get_instance_id(), skin0, d.core.n])
 	# The nose's tip closed; the stern's transom, its doorway.
 	var s0: Dictionary = h.st[0]
@@ -1294,6 +1294,8 @@ static func _port_face(d: Design, ports: Array, zm: float, t: float, q: Array, n
 ## "shell" - its fuselage's skin (its rooms are fitted in it), "lay" - its layout}.
 static func finish(d: Design) -> Dictionary:
 	var split := {}
+	if d.split and d.lay.has("hatch") and d.has_meta("hatch_skin"):   # (in parts: its frame where it was cut, no surround)
+		_hatch_frame(d.core, d.lay["hatch"])
 	if d.split:   # (each part's own arrays; the rest - the whole - as always)
 		d.meshers[d.cur] = d.core
 		for id in d.meshers:
@@ -1455,7 +1457,8 @@ static func hatch_keep(hc: Dictionary, ground: float) -> Array:
 
 
 ## The pieces of the arrays' triangles `v` (connected runs: a box, a plate, a pod) that cross a cargo hatch's
-## keep-clear (`keep` - hatch_keep's) - but its skin's and frame's, triangles `skin` [from, to): [[AABB, first, count]...].
+## keep-clear (`keep` - hatch_keep's) - but its skin's, frame's and surround's, triangles `skin` [from, to, ...): [[AABB,
+## first, count]...].
 static func hatch_clashes(v: PackedVector3Array, keep: Array, skin := [0, 0]) -> Array:
 	var out: Array = []
 	var seen := {}
@@ -1463,7 +1466,7 @@ static func hatch_clashes(v: PackedVector3Array, keep: Array, skin := [0, 0]) ->
 	var first := -1
 	var nt := v.size() / 3
 	for t in nt + 1:
-		var cut := t == nt or (t >= int(skin[0]) and t < int(skin[1]))
+		var cut := t == nt or _in_skin(t, skin)
 		if not cut and first >= 0:
 			cut = not (seen.has(v[t * 3]) or seen.has(v[t * 3 + 1]) or seen.has(v[t * 3 + 2]))
 		if cut or first < 0:
@@ -1471,7 +1474,7 @@ static func hatch_clashes(v: PackedVector3Array, keep: Array, skin := [0, 0]) ->
 				out.append([box, first, t - first])
 			first = -1
 			seen = {}
-			if t == nt or (t >= int(skin[0]) and t < int(skin[1])):
+			if t == nt or _in_skin(t, skin):
 				continue
 			first = t
 			box = AABB(v[t * 3], Vector3.ZERO)
@@ -1479,6 +1482,14 @@ static func hatch_clashes(v: PackedVector3Array, keep: Array, skin := [0, 0]) ->
 			seen[v[t * 3 + k]] = true
 			box = box.expand(v[t * 3 + k])
 	return out
+
+
+## Triangle `t` in one of the ranges `skin` ([from, to, from, to...]).
+static func _in_skin(t: int, skin: Array) -> bool:
+	for i in range(0, skin.size() - 1, 2):
+		if t >= int(skin[i]) and t < int(skin[i + 1]):
+			return true
+	return false
 
 
 ## A piece too big to drop whole (a hoop round the hull, a long strake): only its triangles across the way go.
@@ -1587,32 +1598,78 @@ static func _keep_hit(b: AABB, keep: Array) -> bool:
 	return false
 
 
-## (finish) The design's arrays `a` with what crosses its cargo hatch's way dropped - whole pieces, never its skin or
-## frame (the meta "hatch_skin"); how many went in its lay ("hatch_cleared").
+## (finish) The design's arrays `a` with what crosses its cargo hatch's way taken off - whole pieces, never its skin
+## (the meta "hatch_skin") - and the hatch made to fit where they were: the flank's modules taken off there filled
+## flush by a surround (a solid block from the skin out to their outer face, round a tunnel to the opening; under
+## them too - no hole left where they stood) and the frame moved out to that face (its lay "x"); then its frame. How
+## many went in its lay ("hatch_cleared", "hatch_dropped"), the block filled ("hatch_fill"), the skin's and the
+## frame's triangles ("hatch_skin": [skin from, to, frame from, to]).
 static func _hatch_clear(d: Design, a: Array) -> Array:
 	var sk: Array = d.get_meta("hatch_skin", [])
 	if a.is_empty() or sk.size() < 3 or int(sk[0]) != d.core.get_instance_id():
 		return a
+	var hc: Dictionary = d.lay["hatch"]
+	var ground := float(d.lay["ground"]) if d.lay.has("ground") else float(hc["y0"]) - 3.0
+	var skin := [int(sk[1]), int(sk[2])]
+	var fill := AABB()
+	var dropped: Array = []
+	for _round in 4:   # (the frame moved out: its doors' swing with it - what that crosses taken off too)
+		var keep := hatch_keep(hc, ground)
+		var hits := hatch_clashes(a[Mesh.ARRAY_VERTEX], keep, skin)
+		if hits.is_empty():
+			break
+		for hh: Array in hits:
+			var b: AABB = hh[0]
+			dropped.append(b)
+			if _module(b, hc):
+				fill = b if not fill.has_volume() else fill.merge(b)
+		var r := _hatch_drop(a, hits, keep, skin, hc)
+		a = r[0]
+		skin = r[1]
+		if fill.has_volume():
+			hc["x"] = maxf(float(hc["x"]), fill.end.x - HATCH_FILL_IN + HATCH_FRAME_T)
+	d.lay["hatch_cleared"] = dropped.size()
+	d.lay["hatch_dropped"] = dropped   # (what went: their boxes - the tests' to look over)
+	var m := EmpireKit.Mesher.new()
+	if fill.has_volume():   # (one slab: down to the frame's foot and up to its head, along it all - no frame hanging out under it)
+		var fg := HATCH_FRAME_W + 0.015
+		var lo := Vector3(fill.position.x, minf(fill.position.y, float(hc["y0"]) - fg), minf(fill.position.z, float(hc["z0"]) - fg))
+		var hi := Vector3(fill.end.x, maxf(fill.end.y, float(hc["y1"]) + fg), maxf(fill.end.z, float(hc["z1"]) + fg))
+		fill = AABB(lo, hi - lo)
+		d.lay["hatch_fill"] = fill
+		_hatch_surround(m, hc, fill)
+	_hatch_frame(m, hc)
+	var f0: int = a[Mesh.ARRAY_VERTEX].size() / 3
+	d.lay["hatch_skin"] = [skin[0], skin[1], f0, f0 + m.n]
+	return joined([a, _arr(m)])
+
+
+## (_hatch_clear) A piece taken off that was one of the flank's modules (a pod, a box on the skin standing out past
+## it): its place filled - not a hoop round the hull (only cut where it crosses), not a lamp or a fin.
+static func _module(b: AABB, hc: Dictionary) -> bool:
+	if b.size.x < 0.08 or b.size.x > 3.0 or minf(b.size.y, b.size.z) < 0.3:   # (a hoop round the hull reaches across it)
+		return false
+	return b.end.x > float(hc["xf"]) + 0.05 and b.position.x > float(hc["xs"]) - 0.6
+
+
+## (_hatch_clear) The arrays `a` without the pieces `hits` (small ones and the flank's modules whole, a big one - a hoop -
+## only its triangles across the keep-clear `keep`): [arrays, the skin's range `skin` moved to suit].
+static func _hatch_drop(a: Array, hits: Array, keep: Array, skin: Array, hc: Dictionary) -> Array:
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-	var keep := hatch_keep(d.lay["hatch"], float(d.lay["ground"]) if d.lay.has("ground") else float(d.lay["hatch"]["y0"]) - 3.0)
-	var hits := hatch_clashes(v, keep, [sk[1], sk[2]])
-	d.lay["hatch_cleared"] = hits.size()
-	d.lay["hatch_dropped"] = hits.map(func(hh: Array) -> AABB: return hh[0])   # (what went: their boxes - the tests' to look over)
-	if hits.is_empty():
-		d.lay["hatch_skin"] = [int(sk[1]), int(sk[2])]
-		return a
 	var drop := PackedByteArray()
 	drop.resize(v.size() / 3)
 	var before := 0
+	var inside := 0
 	for hh: Array in hits:
-		var big := _big(hh[0])
-		for t in range(int(hh[1]), int(hh[1]) + int(hh[2])):   # (a small part whole; a big one - a hoop round the hull - only where it crosses)
-			if big and not _tri_hit(v[t * 3], v[t * 3 + 1], v[t * 3 + 2], keep):
+		var big := _big(hh[0]) and not _module(hh[0], hc)
+		for t in range(int(hh[1]), int(hh[1]) + int(hh[2])):
+			if drop[t] == 1 or (big and not _tri_hit(v[t * 3], v[t * 3 + 1], v[t * 3 + 2], keep)):
 				continue
 			drop[t] = 1
-			if t < int(sk[1]):
+			if t < int(skin[0]):
 				before += 1
-	d.lay["hatch_skin"] = [int(sk[1]) - before, int(sk[2]) - before]
+			elif t < int(skin[1]):
+				inside += 1
 	var out := []
 	out.resize(Mesh.ARRAY_MAX)
 	for k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV]:
@@ -1627,7 +1684,48 @@ static func _hatch_clear(d: Design, a: Array) -> Array:
 				for i in 3 * per:
 					dst.append(src[(t * 3) * per + i])
 		out[k] = dst
-	return out
+	return [out, [int(skin[0]) - before, int(skin[1]) - before - inside]]
+
+
+## (_hatch_clear) The surround where the flank's modules were taken off (`fill`: their boxes together): a solid block
+## from the skin (or their own inner face) out to their outer face (HATCH_FILL_IN back of it - never in a plane with
+## the modules left beside it), round the frame's outer rectangle - fore, aft, over and under it: the frame (out at
+## that face) the way through it.
+static func _hatch_surround(m: EmpireKit.Mesher, hc: Dictionary, fill: AABB) -> void:
+	var g := 0.015
+	var fw := HATCH_FRAME_W
+	var fz0 := float(hc["z0"]) - g - fw
+	var fz1 := float(hc["z1"]) + g + fw
+	var fy0 := float(hc["y0"]) - g - fw
+	var fy1 := float(hc["y1"]) + g + fw
+	var xi := minf(fill.position.x, float(hc["xs"]) - 0.1)
+	var xo := fill.end.x - HATCH_FILL_IN
+	var zs := [fill.position.z, fill.end.z]
+	var ys := [fill.position.y, fill.end.y]
+	var boxes: Array = []
+	if zs[0] < fz0:
+		boxes.append([zs[0], fz0, ys[0], ys[1]])
+	if zs[1] > fz1:
+		boxes.append([fz1, zs[1], ys[0], ys[1]])
+	var za := maxf(zs[0], fz0)
+	var zb := minf(zs[1], fz1)
+	if zb > za:
+		if ys[0] < fy0:
+			boxes.append([za, zb, ys[0], fy0])
+		if ys[1] > fy1:
+			boxes.append([za, zb, fy1, ys[1]])
+	for b: Array in boxes:
+		var sz := Vector3(xo - xi, float(b[3]) - float(b[2]), float(b[1]) - float(b[0]))
+		if sz.x > 0.01 and sz.y > 0.01 and sz.z > 0.01:
+			m.boxat(sz, Vector3((xi + xo) * 0.5, (float(b[2]) + float(b[3])) * 0.5, (float(b[0]) + float(b[1])) * 0.5), EmpireKit.MAIN)
+	# (the modules sat deeper than the frame reaches in: the sill carried in under the floor to their inner face - no
+	# hole under it from below)
+	var xf := float(hc["xs"]) - 0.1
+	if zb > za and xi < xf - 0.01:
+		var yb := maxf(ys[0], fy0)
+		var yt := float(hc["y0"]) - 0.025
+		if yt - yb > 0.01:
+			m.boxat(Vector3(xf - xi, yt - yb, zb - za), Vector3((xi + xf) * 0.5, (yb + yt) * 0.5, (za + zb) * 0.5), EmpireKit.STEEL)
 
 
 ## A cargo hatch's hole (its lay "hatch" {z0, z1, y0, y1, x}) stopped up for the hull's solid (CosmosHullGrid): a box's

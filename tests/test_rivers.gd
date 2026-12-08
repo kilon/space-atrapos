@@ -312,7 +312,10 @@ func test_ride_a_barge_from_its_berth() -> void:
 			break
 		check(not b.moored(), "%.0f s on: under way" % k)
 		var want: Vector3 = RT.state(ln, Galaxy.time)["pos"]
-		check_lt(pl.to_local(b.global_position).distance_to(want), 0.5, "%.0f s on: the barge where its timetable has it" % k)
+		var dv: Vector3 = pl.to_local(b.global_position) - want
+		var upw := want.normalized()
+		check_lt((dv - upw * dv.dot(upw)).length(), 0.5, "%.0f s on: the barge where its timetable has it" % k)
+		check_lt(absf(dv.dot(upw)), 2.0, "%.0f s on: over its water (a hover barge: lifted to the highest water under its hull)" % k)
 		check_lt(w.global_position.distance_to(b.to_global(seats[0][0])), 0.8, "%.0f s on: you on its thwart, carried along" % k)
 		check(pl.to_local(w.global_position).length() > want.length() + dy - 0.15, "%.0f s on: on its deck, over the water (%.2f m over its way, pitch %.2f)" % [k, pl.to_local(w.global_position).length() - want.length() - dy, b.global_basis.z.dot((b.global_position - pl.global_position).normalized())])
 	var tr: PackedVector3Array = ln["tracks"][0]

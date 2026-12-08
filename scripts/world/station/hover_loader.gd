@@ -237,7 +237,7 @@ func _process(delta: float) -> void:
 ## off, clearing it). Then home to the warehouse, till the next ship down on its pad.
 func _serve_npc(delta: float) -> void:
 	var s := _ship()
-	var down: bool = s != null and float(s.get("_down")) > Cosmos.LIFT_DEPTH * 0.95 and int(s.get("_pad_phase")) == 3
+	var down: bool = s != null and CosmosStation.ship_down(s)   # (down its lift - or set down on a hall's floor: no lift)
 	if down and (not has_meta("served") or get_meta("served") != s) and _hold_known(s, delta):
 		set_meta("served", s)
 		var plan: Dictionary = s.get_meta("cargo_plan") if s.has_meta("cargo_plan") else {}
@@ -457,7 +457,7 @@ func step(delta: float) -> void:
 		"line_up":   # (square on, its deck up to the arm's pick point - or the hatch's sill - the hatch open)
 			var turned := _turn_to(hd["face"], delta)
 			var lifted := _lift_to(float(hd["lift"]), delta)
-			var arm: Node = hd.get("arm")
+			var arm: Node = _arm_of(hd)
 			_ship_call("set_cargo_open", [true])   # (its leaves swung back before it comes in: they sweep the deck in front of the hatch)
 			if turned and lifted and _open_k() >= 0.98 and (arm == null or not is_instance_valid(arm) or bool(arm.call("clear"))):
 				_phase = "in_to_pick"   # (the hatch open, the arm up and in out of its way)
@@ -475,7 +475,7 @@ func step(delta: float) -> void:
 			if _hand_over(hd, delta):
 				_phase = "back_out"
 		"back_out":
-			var arm0: Node = hd.get("arm")
+			var arm0: Node = _arm_of(hd)
 			if arm0 != null and is_instance_valid(arm0) and arm0.has_meta("deck_gy") and int(arm0.get_meta("deck_by", 0)) == get_instance_id():
 				arm0.remove_meta("deck_gy")   # (gone from the hatch: its deck no longer the arm's to reach)
 			if _drive_to(hd["stand"], hd["face"], delta, CREEP, true, true):
@@ -496,12 +496,19 @@ func step(delta: float) -> void:
 ## (At the hatch, its deck held up level with the sill) The arm told where its deck's top is - world y (its meta
 ## "deck_gy", "deck_by" this loader): the container set on it and taken off it there, no other height.
 func _tell_deck(hd: Dictionary) -> void:
-	var arm: Node = hd.get("arm")
+	var arm: Node = _arm_of(hd)
 	var holder := get_node_or_null("Holder") as Node3D
 	if arm == null or not is_instance_valid(arm) or holder == null:
 		return
 	arm.set_meta("deck_gy", (global_transform * Vector3(0, _h + float(_look["deck_h"]), 0)).y)
 	arm.set_meta("deck_by", get_instance_id())
+
+
+## The arm at the hatch `hd` serves - null when none, or when it's been freed under it (its ship gone, a reload): read
+## untyped first (a freed node put in a typed variable is an error every frame).
+func _arm_of(hd: Dictionary) -> Node:
+	var a = hd.get("arm")
+	return a if a != null and is_instance_valid(a) else null
 
 
 ## The trip done: home next (or the next trip).
@@ -528,7 +535,7 @@ func _home(wh: Node3D, delta: float) -> void:
 ## its deck, clamped), then it waits till the arm's up out of its way; without - slid through the hatch over its lip.
 ## True once done.
 func _hand_over(hd: Dictionary, delta: float) -> bool:
-	var arm: Node = hd.get("arm")
+	var arm: Node = _arm_of(hd)
 	if arm != null and is_instance_valid(arm):
 		if _trip == "in":
 			if _carry:
@@ -682,6 +689,9 @@ func _rank() -> int:
 		return 3
 	if busy():
 		return 2
+	var wh := _wh()
+	if wh and _park >= 0 and Vector2(position.x - (wh.call("park_at", _park) as Vector3).x, position.z - (wh.call("park_at", _park) as Vector3).z).length() > 1.0:
+		return 1   # (done, on its way home: it gives way - ranked as parked, the one going to the hatch eased off it forever)
 	return 5   # (parked: it stays put)
 
 

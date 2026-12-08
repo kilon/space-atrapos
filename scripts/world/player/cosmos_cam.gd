@@ -212,7 +212,7 @@ func _follow_eyes(delta: float, u: Vector3, h: Vector3, look: Vector3) -> void:
 	if not busy:
 		walker.facing = h
 		walker.global_basis = Basis.looking_at(h, u)
-	var pos: Vector3 = walker.global_position + off + h * 0.14
+	var pos: Vector3 = walker.global_position + off + h * 0.14 + u * float(get_meta("step_lag", 0.0))
 	global_position = pos
 	look_at(pos + look * 10.0, u if absf(look.dot(u)) < 0.98 else h)
 	load("res://scripts/world/player/fp_gun.gd").step(self, walker, asin(clampf(look.dot(u), -1.0, 1.0)), delta)   # (the weapon in your hands, in view)
@@ -275,12 +275,40 @@ func follow(delta: float) -> void:
 	fov = _fov
 
 
+## The walker's height eased for the camera: a stair's steps (each one a lift of the feet in one frame), a kerb, a
+## ledge pulled up onto - glided through instead of jolting the view. The rise is measured in the frame it stands in
+## (the planet's centre, the deck it's on), so the floating origin's shifts are never taken for a step; a jump of more
+## than 2 m (a teleport, boarding) is let through at once. Metres to add along the up (<= 0 going up); its state metas.
+func _step_lag(delta: float) -> float:
+	var frame: Node3D = walker.get("deck") if is_instance_valid(walker.get("deck")) else null
+	var ref: Node3D = frame if frame else walker.get("planet")
+	if ref == null or not is_instance_valid(ref):
+		set_meta("step_lag", 0.0)
+		return 0.0
+	var lp := ref.to_local(walker.global_position)
+	var hgt := lp.y if frame else lp.length()
+	var lag := float(get_meta("step_lag", 0.0))
+	if has_meta("step_ref") and get_meta("step_ref") == ref:
+		var dh := hgt - float(get_meta("step_h", hgt))
+		if absf(dh) > 2.0:
+			lag = 0.0
+		elif bool(walker.get("on_ground")):   # (on its feet: steps eased; a jump, a fall - followed as they are)
+			lag = clampf(lag - dh, -0.6, 0.6)
+	else:
+		lag = 0.0
+	lag *= exp(-delta * 9.0)   # (about a tenth of a second to catch up: smooth, never trailing behind)
+	set_meta("step_ref", ref)
+	set_meta("step_h", hgt)
+	set_meta("step_lag", lag)
+	return lag
+
+
 ## Behind the walker, over its shoulder, along the camera's heading on the ground.
 func _follow_walker(delta: float) -> void:
 	var u: Vector3 = walker.up()
 	var h: Vector3 = walker.heading
 	var right := h.cross(u).normalized()
-	var pivot: Vector3 = walker.global_position + u * 1.55
+	var pivot: Vector3 = walker.global_position + u * (1.55 + _step_lag(delta))
 	# Where it looks comes from the pitch itself (the sky too, when the ground
 	# holds the camera up behind you); it sits back along that line, over the shoulder.
 	var look := (h * cos(_pitch) - u * sin(_pitch)).normalized()

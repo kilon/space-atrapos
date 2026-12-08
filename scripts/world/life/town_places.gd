@@ -32,11 +32,19 @@ extends RefCounted
 
 const LOT := 15.0               # m: a lot (CosmosTown's LAYOUT lot_size, lot_gap - the plan's are the game's)
 const LOT_GAP := 2.0
-const WATER_Y := -2.5           # m: a canal's water, under the quays (deep enough under them for a river boat - and you standing on its deck - to pass under the crossings' vaults)
-const BED_Y := -3.5             # its bed (you wade: a metre of water)
-const DIG := 4.8                # m: the ground dug out under a canal (deeper than its bed: the far ground's coarse patches stay under it)
-const DIG_GROW := 1.6           # m: ...and this far out under its quays (the ground's finest quads are 1.4 m)
 const QUAY_Y := 0.075           # the streets' paving
+# A canal's depth is set by what passes under its crossings' vaults (TownCanal.build_vault: their soffit SOFFIT_Y):
+# the river barges (hover_barge_look.gd - its numbers here: tests/test_canal_ground.gd checks they agree) with
+# people standing on their decks, and a margin.
+const BOAT_HEAD := 3.0          # m over the water: the head of someone standing on a hover barge's deck (its tallest fixed part: 2.55)
+const HEADROOM_MARGIN := 0.8    # m more over that, clear
+const HEADROOM := BOAT_HEAD + HEADROOM_MARGIN   # m: the water to every vault's, bridge's underside at the least (3.8)
+const SOFFIT_Y := QUAY_Y - 0.32 - 0.08          # a vault's underside: its deck (TownCanal.DECK) and the lintel band under it
+const WATER_Y := SOFFIT_Y - HEADROOM - 0.025    # m: a canal's water, under the quays (-4.15: the barges and their people pass under the vaults)
+const WADE := 1.0               # m of water over its bed (you wade)
+const BED_Y := WATER_Y - WADE   # its bed
+const DIG := QUAY_Y - BED_Y + 1.35   # m: the ground dug out under a canal (1.2 m deeper than its bed's foot: the far ground's coarse patches stay under it)
+const DIG_GROW := 1.6           # m: ...and this far out under its quays (the ground's finest quads are 1.4 m)
 
 ## The squares' properties (the town's part "plazas").
 const PLAZAS := [

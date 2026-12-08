@@ -709,7 +709,7 @@ func _process(delta: float) -> void:
 		var fy: float = deck.floor_y(hl)
 		if cosmos:
 			fy = maxf(fy, cosmos.hull_deck_floor(deck, hl))   # (in a port: a ship's back, stood on)
-		if hl.y < fy or (hl.y <= fy + 0.02 and velocity.dot(u) <= 0.0) or (was_ground and hl.y < fy + 0.35 and velocity.dot(u) <= 0.0):   # (not while rising: a jump's first frames at a high frame rate are within the 2 cm; down a stair, a lift going down: kept on it)
+		if hl.y < fy or (hl.y <= fy + 0.02 and velocity.dot(u) <= 0.0) or (was_ground and hl.y < fy + 0.55 and velocity.dot(u) <= 0.0):   # (not while rising: a jump's first frames at a high frame rate are within the 2 cm; down a stair, a lift going down: kept on it)
 			hl.y = fy
 			if velocity.dot(u) < 0.0:
 				velocity -= u * velocity.dot(u)
@@ -736,7 +736,8 @@ func _process(delta: float) -> void:
 			diving = false   # (back up at swimming depth, or into the shallows: afloat again)
 			stand = planet.radius + floor_at(local)
 		if r < stand or (r <= stand + 0.02 and velocity.dot(u) <= 0.0) \
-				or (_steep != Vector3.ZERO and was_ground and r < stand + maxf(0.8, (velocity - u * velocity.dot(u)).length() * _steep.length() * delta * 1.5) and velocity.dot(u) <= 0.0):   # (not while rising: a jump's first frames at a high frame rate are within the 2 cm; climbing down a cliff: kept on it)
+				or (_steep != Vector3.ZERO and was_ground and r < stand + maxf(0.8, (velocity - u * velocity.dot(u)).length() * _steep.length() * delta * 1.5) and velocity.dot(u) <= 0.0) \
+				or (was_ground and r < stand + 0.55 and velocity.dot(u) <= 0.0 and not climbing):   # (down a stair, off a kerb: walked down it, feet on each step - never a drop through the air)   # (not while rising: a jump's first frames at a high frame rate are within the 2 cm; climbing down a cliff: kept on it)
 			global_position = planet.global_position + u * stand
 			if velocity.dot(u) < 0.0:
 				velocity -= u * velocity.dot(u)
@@ -1254,7 +1255,34 @@ func _thrust_step(delta: float, go: Vector3) -> void:
 		cur = lerpf(cur, lean, 1.0 - exp(-delta * 4.0))
 		_model.set_meta("lean", cur)
 		var b := Basis(Vector3.RIGHT, -cur) * Basis(Vector3.UP, PI)
-		_model.transform = Transform3D(b, Vector3(0, 1.0, 0) - b * Vector3(0, 1.0, 0))
+		_model.transform = Transform3D(b, Vector3(0, 1.0, 0) - b * Vector3(0, 1.0, 0) + Vector3(0, _step_ease(delta), 0))
+
+
+## The body eased over a stair's steps: the feet taken up (or down) a step in one frame, the model left a little behind
+## and caught up in about a tenth of a second - a smooth climb, not a hop a step. Measured in the frame it stands in (the
+## deck, else the planet's centre: the floating origin never read as a step); on the ground only - a jump, a fall as
+## they are; a move of over 2 m (a teleport, boarding) at once. Metres along the model's up; its state in metas.
+func _step_ease(delta: float) -> float:
+	var ref: Node3D = deck if deck != null and is_instance_valid(deck) else (planet if planet != null and is_instance_valid(planet) else null)
+	if ref == null:
+		set_meta("step_ease", 0.0)
+		return 0.0
+	var lp := ref.to_local(global_position)
+	var hgt := lp.y if ref == deck else lp.length()
+	var lag := float(get_meta("step_ease", 0.0))
+	if has_meta("step_ease_ref") and get_meta("step_ease_ref") == ref:
+		var dh := hgt - float(get_meta("step_ease_h", hgt))
+		if absf(dh) > 2.0 or not on_ground:
+			lag = 0.0 if absf(dh) > 2.0 else lag
+		else:
+			lag = clampf(lag - dh, -0.45, 0.45)
+	else:
+		lag = 0.0
+	lag *= exp(-delta * 12.0)
+	set_meta("step_ease_ref", ref)
+	set_meta("step_ease_h", hgt)
+	set_meta("step_ease", lag)
+	return lag
 
 
 ## The shield's bubble round the body: shown for a moment where a hit lands (walker_shield.gdshader -

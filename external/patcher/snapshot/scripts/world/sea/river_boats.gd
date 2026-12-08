@@ -13,7 +13,13 @@ extends Node
 
 const RT := preload("res://scripts/world/sea/river_traffic.gd")
 const BARGE := preload("res://scripts/world/sea/river_barge.gd")
-const DUG_V := 4                 # (TownPlaces.ground's: the canals' dug ground - with TownCivic 4, Minoa's wider)
+const BM := preload("res://scripts/world/sea/barge_meshes.gd")
+const VS := preload("res://scripts/world/sea/vessel_space.gd")
+const VC := preload("res://scripts/world/life/vessel_crew.gd")
+const LOOK := preload("res://scripts/world/looks/hover_barge_look.gd")
+const STOP_NEAR := 400.0         # m: a stop's sign made within this of you
+const CLIMB_V := 9.0             # m/s: a barge going slower than this you can climb aboard (a click by it)
+const DUG_V := 5                 # (TownPlaces.ground's: the canals' dug ground - with TownCivic 4, Minoa's wider; 5 deeper: TownPlaces.HEADROOM)
 const NEAR := 1300.0             # m: a boat there within this of you
 const GONE := 1600.0
 const NEAR_WORLD := 9000.0       # m over its ground: a world's river traffic worked out
@@ -52,7 +58,7 @@ func _exit_tree() -> void:
 
 
 static func _key(pl) -> String:
-	return "%s:%d:v%d" % [str(pl.rec.get("id", pl.rec.get("name", ""))), int(pl.rec.get("seed", 0)), PlanetWater.VERSION]
+	return "%s:%d:v%d:f%d" % [str(pl.rec.get("id", pl.rec.get("name", ""))), int(pl.rec.get("seed", 0)), PlanetWater.VERSION, RT.FMT]
 
 
 func _process(delta: float) -> void:
@@ -77,8 +83,9 @@ func _process(delta: float) -> void:
 		if not near and not _w.has(pl):
 			continue
 		if int(pl.shape.water.stats.get("v", 1)) < PlanetWater.VERSION:
-			_heal_water(pl)
-			continue
+			_heal_water(pl)   # (its water made again on a worker - the boats sail on meanwhile, on the old: never held up by it)
+		if _w.has(pl) and str(_w[pl]["key"]) != _key(pl):
+			_retire(pl)   # (its lines made another way since - the hover barges': the boats near carried onto the new)
 		var W := _world(pl)
 		if not W["ready"]:
 			if int(W["job"]) >= 0 and Jobs.done(int(W["job"])):
@@ -102,6 +109,10 @@ func _process(delta: float) -> void:
 				continue
 			b.set_meta("acc", 0.0)
 			b.pose(t)
+		_carry_step(pl, W, t)
+		_space(pl, W, t)
+		if check:
+			_stops(pl, W, fl)
 	_walker(delta)
 
 
@@ -131,11 +142,11 @@ func _boats(pl, W: Dictionary, fl: Vector3, near: bool, t: float) -> void:
 	var on := _aboard()
 	for ln: Dictionary in W["lines"]:
 		var id := str(ln["id"])
-		var st := RT.state(ln, t)
-		var d := fl.distance_to(st["pos"])
 		var b: Node3D = boats.get(id)
+		var st := RT.state(ln, t)
+		var d := fl.distance_to(pl.to_local(b.global_position) if b != null and is_instance_valid(b) else st["pos"])
 		if b == null and near and d < NEAR:
-			var m := CosmosSea.meshes_for(str(ln["empire"]), "barge")
+			var m := BM.barge(str(ln["empire"])) if ln.has("vel") else CosmosSea.meshes_for(str(ln["empire"]), "barge")
 			if m.is_empty():
 				continue   # (its meshes on a worker: next look)
 			b = BARGE.new()
@@ -208,7 +219,7 @@ func _walker(delta: float) -> void:
 		# Off its side onto a step, a quay, a pier about level with its deck (walking that way, at its rail).
 		var hw := SeaShipLook.deck_half(b.deck, l.z)
 		var side := signf(l.x)
-		if w.seat.is_empty() and absf(l.x) > hw - 0.5 and (w.velocity as Vector3).dot(b.global_basis.x * side) > 0.3:
+		if w.seat.is_empty() and absf(l.x) > hw - 0.5 and b.at_gate(l.z) and (w.velocity as Vector3).dot(b.global_basis.x * side) > 0.3:
 			var p: Vector3 = b.to_global(Vector3(side * (hw + 0.45), dy, l.z))
 			var lp: Vector3 = b.planet.to_local(p)
 			var deck_h: float = b.planet.to_local(b.to_global(Vector3(0, dy, l.z))).length() - b.planet.radius
@@ -223,6 +234,7 @@ func _walker(delta: float) -> void:
 			w.set_deck(b)   # (nothing to step onto there: still aboard)
 			w.global_position = b.to_global(l)
 			w.set_deck(b)
+		_say_stops(b)
 		if _say_t <= 0.0:
 			_say_t = SAY_EVERY
 			if b != _said:
@@ -243,13 +255,13 @@ func _walker(delta: float) -> void:
 			continue
 		var l: Vector3 = x.to_local(w.global_position)
 		var dy := float(x.deck["y"])
-		if x._inside(l, 0.05) and l.y > dy - 0.45 and l.y < dy + 2.6:
+		if x._inside(l, 0.05) and l.y > dy - 0.45 and l.y < dy + 2.6 and (x.at_gate(l.z) or l.y > x.rail_top() - 0.25):
 			w.set_deck(x)
 			sea.cosmos.hud.flash("Aboard %s - to %s" % [_title(x), dest_of(x)], 3.5)
 			_said = x
 			_say_t = SAY_EVERY
 			return
-		if x._inside(l, 0.7) and l.y > dy - 1.7 and l.y <= dy - 0.45 and (w.velocity as Vector3).dot(x.global_basis.x * -signf(l.x)) > 0.3:
+		if x._inside(l, 0.7) and l.y > dy - (2.6 if x.has_meta("hover") else 1.7) and l.y <= dy - 0.45 and (w.velocity as Vector3).dot(x.global_basis.x * -signf(l.x)) > 0.3:
 			w.set_deck(x)   # (out of the water over its side: hauled up)
 			w.global_position = x.to_global(x.on_deck(l))
 			w.set_deck(x)
@@ -257,6 +269,7 @@ func _walker(delta: float) -> void:
 			_said = x
 			_say_t = SAY_EVERY
 			return
+		_hull_out(w, x)
 		if _say_t <= 0.0 and x != _said and x.global_position.distance_to(w.global_position) < 9.0:
 			_said = x
 			_say_t = SAY_EVERY
@@ -269,17 +282,72 @@ func prompt() -> Array:
 	var sea := _sea()
 	var w: Variant = sea.cosmos.get("walker") if sea and sea.cosmos else null
 	var b := _aboard()
-	if b == null or w == null:
+	if w == null:
 		return []
+	if b == null:
+		return _prompt_ashore(w)
 	if not w.seat.is_empty():
-		return ["Get up from the thwart", "sea:river:stand"]
+		return ["Get up from the %s" % ("bench" if b.has_meta("hover") else "thwart"), "sea:river:stand"]
 	var l: Vector3 = b.to_local(w.global_position)
+	var who := VC.near(b, l)
+	if not who.is_empty():
+		return ["Talk to the %s" % str(who["title"]), "sea:river:talk:%s:%d" % [str(b.ln["id"]), int(who["k"])]]
 	var seats: Array = b.deck["seats"]
+	var taken: Array = b.get_meta("taken", [])
 	for i in seats.size():
 		var at: Vector3 = seats[i][0]
-		if Vector2(l.x - at.x, l.z - at.z).length() < 1.1:
-			return ["Sit on the thwart - %s, to %s" % [_title(b), dest_of(b)], "sea:river:sit:%d" % i]
+		if not taken.has(i) and Vector2(l.x - at.x, l.z - at.z).length() < 1.1:
+			return ["Sit on the %s - %s, to %s" % ["bench" if b.has_meta("hover") else "thwart", _title(b), dest_of(b)], "sea:river:sit:%d" % i]
 	return []
+
+
+## (Not aboard) By a barge - in the water at its side, on a quay by it: climb aboard (one going slower than CLIMB_V) - or a
+## word with its people from the landing.
+func _prompt_ashore(w: Node3D) -> Array:
+	if w.get("deck") != null or w.get("planet") == null or not _w.has(w.planet):
+		return []
+	for id in _w[w.planet]["boats"]:
+		var x: Node3D = _w[w.planet]["boats"][id]
+		if not is_instance_valid(x) or x.global_position.distance_to(w.global_position) > 10.0:
+			continue
+		var l: Vector3 = x.to_local(w.global_position)
+		var hb: AABB = x.hull_box()
+		var cz := hb.position.z + hb.size.z * 0.5
+		if absf(l.x) < hb.size.x * 0.5 + 1.6 and absf(l.z - cz) < hb.size.z * 0.5 + 1.2 and float(x.st.get("speed", 0.0)) < CLIMB_V:
+			var who := VC.near(x, l, 2.4)
+			if not who.is_empty() and absf(l.y - float(x.deck["y"])) < 0.6:
+				return ["Talk to the %s" % str(who["title"]), "sea:river:talk:%s:%d" % [str(x.ln["id"]), int(who["k"])]]
+			return ["Climb aboard %s - to %s" % [_title(x), dest_of(x)], "sea:river:climb:%s" % str(x.ln["id"])]
+	return []
+
+
+## A barge of yours (near you) by its line's id - or null.
+func _boat(id: String) -> Node3D:
+	for pl in _w:
+		var b: Node3D = (_w[pl]["boats"] as Dictionary).get(id)
+		if b != null and is_instance_valid(b):
+			return b
+	return null
+
+
+## What one of a barge's people says: the helmsman - where it's bound and when; the others - a word.
+func _crew_line(b: Node3D, k: int) -> Array:
+	var spots: Array = VC.of(b).get_meta("spots", []) if VC.of(b) else []
+	var role := str(spots[k].get("role", "")) if k < spots.size() else ""
+	var title := str(spots[k].get("title", "deckhand")) if k < spots.size() else "deckhand"
+	var dest := dest_of(b)
+	var line := ""
+	match role:
+		"helm":
+			if b.moored():
+				line = "%s - to %s. We leave in %d seconds: step aboard by the gate, a bench is yours." % [_title(b).capitalize(), dest, int(ceilf(float(b.st.get("left", 0.0))))]
+			else:
+				line = "%s - to %s. We're there in about %d seconds. Keep inside the rails." % [_title(b).capitalize(), dest, int(ceilf(float(b.st.get("eta", 0.0))))]
+		"hand":
+			line = "Bound for %s. Mind the cargo - the crates are lashed, but the river isn't always kind." % dest
+		_:
+			line = ["To %s - I've family there." % dest, "These barges fly. In my grandmother's day they rowed it - took all day.", "Quiet trip so far. I like the hum of the pads."][(k + int(b.ln.get("seed", 0))) % 3]
+	return ["The " + title, line]
 
 
 func use(id: String) -> void:
@@ -289,6 +357,25 @@ func use(id: String) -> void:
 		return
 	if id == "river:stand":
 		w.stand_up()
+	elif id.begins_with("river:talk:"):
+		var parts := id.trim_prefix("river:talk:").rsplit(":", true, 1)
+		var b := _boat(parts[0])
+		if b and parts.size() == 2:
+			_sea().cosmos.converse([_crew_line(b, int(parts[1]))], [])
+	elif id.begins_with("river:climb:"):
+		var b := _boat(id.trim_prefix("river:climb:"))
+		if b:
+			var l: Vector3 = b.to_local(w.global_position)
+			var g: Array = b.deck.get("gates", [])
+			if not g.is_empty():
+				l.z = clampf(l.z, float(g[0]), float(g[1]))
+			w.set_deck(null)
+			w.global_position = b.to_global(b.on_deck(l))
+			w.set_deck(b)
+			w.velocity = Vector3.ZERO
+			_said = b
+			_say_t = SAY_EVERY
+			_sea().cosmos.hud.flash("Aboard %s - to %s" % [_title(b), dest_of(b)], 3.5)
 	elif id.begins_with("river:sit:"):
 		var b := _aboard()
 		if b:
@@ -369,10 +456,7 @@ func _heal_water(pl) -> void:
 				s.queue_free()
 		sea._w.erase(pl)
 	if _w.has(pl):
-		for id in _w[pl]["boats"]:
-			if is_instance_valid(_w[pl]["boats"][id]):
-				_w[pl]["boats"][id].queue_free()
-		_w.erase(pl)
+		_retire(pl)   # (the boats near you - yours too - carried onto their new ways once they're worked out)
 	if pl.waters and is_instance_valid(pl.waters):
 		pl.waters.rebuild()
 	var f: Node3D = sea.cosmos.focus() if sea and sea.cosmos else null
@@ -393,7 +477,7 @@ func _heal_dug(pl, f: Node3D) -> void:
 	for i in mini(fl.size(), pl.shape._fdug.size()):
 		var g: Variant = fl[i][5] if fl[i].size() > 5 else null
 		var old: Variant = pl.shape._fdug[i]
-		if (g is Dictionary) != (old != null) or (g is Dictionary and g["dug"] != old[2]):
+		if (g is Dictionary) != (old != null) or (g is Dictionary and (g["dug"] != old[2] or absf(float(g["depth"]) - float(old[3])) > 0.01)):
 			same = false
 	if same:
 		return
@@ -403,3 +487,266 @@ func _heal_dug(pl, f: Node3D) -> void:
 	var fp: Vector3 = pl.to_local(f.global_position)
 	if fp.length() < pl.radius + 4000.0:
 		pl._rebuild_near(fp, 2500.0)
+
+
+# --- Hover barges: carried onto new ways, giving way, their stops' signs ------------------------------------------
+
+## (A world's lines made another way - or its water made again) Its boats near you kept to be carried onto their new
+## ways (_carry_step: each its line's barge put where its old one is - you with it), the rest let go; its lines made
+## again.
+func _retire(pl) -> void:
+	var W: Dictionary = _w[pl]
+	if int(W.get("job", -1)) >= 0:
+		Jobs.drop(int(W["job"]))
+	var carry: Array = get_meta("carry", [])
+	var on := _aboard()
+	var sea := _sea()
+	var f: Node3D = sea.cosmos.focus() if sea and sea.cosmos else null
+	for id in W["boats"]:
+		var b: Node3D = W["boats"][id]
+		if not is_instance_valid(b):
+			continue
+		if b == on or (f != null and b.global_position.distance_to(f.global_position) < 700.0):
+			carry.append(b)
+		else:
+			b.queue_free()
+	set_meta("carry", carry)
+	_w.erase(pl)
+
+
+## (Each frame) The boats being carried over: posed on their old ways till their world's new lines are in, then each
+## swapped for its line's new barge put where it is (its clock set so: the meta "late") - you aboard carried across.
+func _carry_step(pl, W: Dictionary, t: float) -> void:
+	var carry: Array = get_meta("carry", [])
+	if carry.is_empty():
+		return
+	var keep: Array = []
+	for b in carry:
+		if not is_instance_valid(b):
+			continue
+		if b.planet != pl:
+			keep.append(b)
+			continue
+		var ln: Dictionary = {}
+		if W["ready"]:
+			for l: Dictionary in W["lines"]:
+				if str(l["id"]) == str(b.ln["id"]):
+					ln = l
+		var m := {}
+		if not ln.is_empty():
+			m = BM.barge(str(ln["empire"])) if ln.has("vel") else CosmosSea.meshes_for(str(ln["empire"]), "barge")
+		if not W["ready"] or m.is_empty():
+			b.pose(t)
+			keep.append(b)
+			continue
+		if ln.is_empty():
+			if b == _aboard():
+				b.pose(t)
+				keep.append(b)
+			else:
+				b.queue_free()
+			continue
+		var id := str(ln["id"])
+		var was: Node3D = (W["boats"] as Dictionary).get(id)
+		if was != null and is_instance_valid(was) and was != b:
+			was.queue_free()
+		var nb: Node3D = BARGE.new()
+		nb.setup(pl, ln, m)
+		pl.add_child(nb)
+		var fw: Vector3 = pl.global_basis.inverse() * (-b.global_basis.z)
+		nb.set_meta("late", late_for(ln, pl.to_local(b.global_position), fw, t, b.moored()))
+		nb.pose(t)
+		W["boats"][id] = nb
+		_hand_over(b, nb)
+		b.queue_free()
+	set_meta("carry", keep)
+
+
+## How far behind its timetable line `ln`'s barge must run (s) to be at the point of its way nearest `p` (planet-local,
+## heading `fw`) now - `moored`: at its stop, a little while before it leaves.
+static func late_for(ln: Dictionary, p: Vector3, fw: Vector3, t: float, moored := false) -> float:
+	var best := INF
+	var et := 0.0
+	var stay := float(ln["stay"])
+	for leg in 2:
+		var tr: PackedVector3Array = ln["tracks"][leg]
+		var times: PackedFloat32Array = ln["times"][leg]
+		var base := stay if leg == 0 else stay * 2.0 + float(ln["trip"][0])
+		var n := tr.size()
+		for i in n:
+			var d := tr[i].distance_squared_to(p)
+			if d >= best:
+				continue
+			var tg := (tr[mini(i + 1, n - 1)] - tr[maxi(i - 1, 0)]).normalized()
+			if tg.dot(fw) < 0.2 and d > 36.0:
+				continue
+			best = d
+			et = base + times[i]
+			if i == 0 and moored:
+				et -= minf(10.0, stay * 0.5)
+	var cyc := float(ln["cycle"])
+	return fposmod(fposmod(t + float(ln["phase"]), cyc) - et, cyc)
+
+
+## You (aboard `old`) put aboard `nb` where you were on its deck.
+func _hand_over(old: Node3D, nb: Node3D) -> void:
+	var sea := _sea()
+	var w: Variant = sea.cosmos.get("walker") if sea and sea.cosmos else null
+	if w == null or not is_instance_valid(w) or w.deck != old:
+		return
+	var l: Vector3 = old.to_local(w.global_position)
+	if not w.seat.is_empty():
+		w.stand_up()
+	w.set_deck(null)
+	w.global_position = nb.to_global(nb.on_deck(l))
+	w.set_deck(nb)
+	w.velocity = Vector3.ZERO
+	_said = nb
+	sea.cosmos.hud.flash("Aboard %s - to %s" % [_title(nb), dest_of(nb)], 3.5)
+
+
+## (Each frame) The barges near you and the sea's ships near them: each barge giving way, none through another
+## (vessel_space.gd) - by the galaxy's clock (it fast-forwards with it).
+func _space(pl, W: Dictionary, t: float) -> void:
+	var dt := t - float(get_meta("gt", t))
+	set_meta("gt", t)
+	var sea := _sea()
+	var f: Node3D = sea.cosmos.focus() if sea and sea.cosmos else null
+	if f == null:
+		return
+	var barges: Array = []
+	for id in W["boats"]:
+		var b: Node3D = W["boats"][id]
+		if is_instance_valid(b) and b.global_position.distance_to(f.global_position) < 900.0:
+			barges.append(b)
+	if barges.is_empty():
+		return
+	var others: Array = []
+	var SW: Dictionary = sea._w.get(pl, {})
+	for id in SW.get("ships", {}):
+		var s: Node3D = SW["ships"][id]
+		if is_instance_valid(s) and s.global_position.distance_to(f.global_position) < 1000.0:
+			others.append(s)
+	VS.step(barges, others, t, dt)
+
+
+## The name of end `e` of a barge's way (["town", i] / ["port", i]).
+func end_name(pl, e: Array) -> String:
+	if str(e[0]) == "town":
+		return str(pl.towns[int(e[1])].get("name", "the city")) if int(e[1]) < pl.towns.size() else "the city"
+	var ports: Array = CosmosSea.ports_of(pl)
+	return str(ports[int(e[1])].get("name", "the harbour")) if int(e[1]) < ports.size() else "the harbour"
+
+
+## (Twice a second) The stops near you marked: a sign on the landing by each (hover_barge_look.gd's "stop" - a post, a
+## plate with the empire's roundel, a lamp lit bright while a barge is in), made once its landing is found (the quay
+## by its berth: the town's floor, the harbour's), let go far off.
+func _stops(pl, W: Dictionary, fl: Vector3) -> void:
+	var made: Dictionary = get_meta("stops", {})
+	var seen := {}
+	var lit := {}
+	for id in W["boats"]:
+		var b: Node3D = W["boats"][id]
+		if is_instance_valid(b) and b.moored() and (b.ln as Dictionary).has("ends"):
+			var e: Array = b.ln["ends"][0 if str(b.st.get("at", "a")) == "a" else 1]
+			lit["%s%s:%s" % [e[0], e[1], str(e[2])]] = true
+	for ln: Dictionary in W["lines"]:
+		if not ln.has("ends"):
+			continue
+		for e in 2:
+			var end: Array = ln["ends"][e]
+			var key := "%s%s:%s" % [end[0], end[1], str(end[2])]
+			var tr: PackedVector3Array = ln["tracks"][e]
+			var at: Vector3 = tr[0]
+			if fl.distance_to(at) > STOP_NEAR or seen.has(key):
+				continue
+			seen[key] = true
+			var n: Node3D = made.get(key)
+			if n == null or not is_instance_valid(n):
+				n = _make_stop(pl, ln, at, (ln["tan"][e] as PackedVector3Array)[0])
+				if n == null:
+					continue
+				made[key] = n
+			var g := n.get_node_or_null("Glow")
+			if g:
+				g.visible = lit.has(key)
+	for k in made.keys():
+		if not seen.has(k) or not is_instance_valid(made[k]):
+			if is_instance_valid(made[k]):
+				made[k].queue_free()
+			made.erase(k)
+	set_meta("stops", made)
+
+
+## A stop's sign by the berth at `at` (planet-local, on the water; `tan` its way there): on the landing beside it -
+## the side whose floor is a quay's (the town's, a harbour's) - or null (its town not in yet: the next look).
+func _make_stop(pl, ln: Dictionary, at: Vector3, tan: Vector3) -> Node3D:
+	var sea := _sea()
+	var parts := BM.stop(str(ln["empire"]))
+	if parts.is_empty() or sea == null or sea.cosmos == null:
+		return null
+	var up := at.normalized()
+	var right := tan.cross(up).normalized()
+	var R: float = pl.radius
+	var wl := at.length() - R
+	for sd: float in [1.0, -1.0]:
+		var q := at + right * sd * (LOOK.BEAM * 0.5 + 2.2)
+		var h := maxf(float(sea.cosmos.town_floor(pl, q)), CosmosSea.floor_at(pl, q))
+		if h > wl + 0.9 and h < wl + 4.0:
+			var n := Node3D.new()
+			n.name = "BargeStop"
+			var p := q.normalized() * (R + h)
+			n.transform = Transform3D(Basis.looking_at((-right * sd - up * (-right * sd).dot(up)).normalized(), up), p)
+			var mi := MeshInstance3D.new()
+			mi.mesh = parts["post"]
+			mi.material_override = EmpireKit.mat("hull", str(ln["empire"]))
+			mi.visibility_range_end = 600.0
+			n.add_child(mi)
+			var gl := MeshInstance3D.new()
+			gl.name = "Glow"
+			gl.mesh = parts["glow"]
+			gl.material_override = BM.glow_mat()
+			gl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			gl.visible = false
+			n.add_child(gl)
+			pl.add_child(n)
+			return n
+	return null
+
+
+## A barge's hull kept solid against you from outside (on a quay, in the water): you're put out of its box - by its
+## gate at its deck's level you aren't (that's the way aboard).
+func _hull_out(w: Node3D, x: Node3D) -> void:
+	if not x.has_method("hull_box"):
+		return
+	var l: Vector3 = x.to_local(w.global_position)
+	var hb: AABB = x.hull_box()
+	if l.y > hb.end.y + 0.05 or l.y + 1.8 < hb.position.y:
+		return
+	var dy := float(x.deck["y"])
+	if x.at_gate(l.z) and l.y > dy - 0.5:
+		return
+	var cz := hb.position.z + hb.size.z * 0.5
+	var gx := hb.size.x * 0.5 + CosmosWalker.BODY_R
+	var gz := hb.size.z * 0.5 + CosmosWalker.BODY_R
+	if absf(l.x) >= gx or absf(l.z - cz) >= gz:
+		return
+	if gx - absf(l.x) < gz - absf(l.z - cz):
+		l.x = gx * (1.0 if l.x >= 0.0 else -1.0)
+	else:
+		l.z = cz + gz * (1.0 if l.z >= cz else -1.0)
+	w.global_position = x.to_global(l)
+
+
+## (Aboard) Its arrivals and departures named in the log: "The barge Kephissa at Mochlos harbour", and on.
+func _say_stops(b: Node3D) -> void:
+	var sea := _sea()
+	var now := str(b.st.get("at", ""))
+	var was := str(b.get_meta("was_at", now))
+	b.set_meta("was_at", now)
+	if now == was:
+		return
+	if now != "":
+		sea.cosmos.hud.flash("%s at %s" % [_title(b).capitalize(), end_name(b.planet, b.ln[now])], 4.0)
+	else:
+		sea.cosmos.hud.flash("%s - next stop %s" % [_title(b).capitalize(), dest_of(b)], 4.0)
