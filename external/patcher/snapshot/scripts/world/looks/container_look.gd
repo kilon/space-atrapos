@@ -1,6 +1,9 @@
 extends RefCounted
 ## A cargo container's look (the station ports' hover loaders carry them - scripts/world/station/hover_loader.gd - the
-## ships' cargo arms lift them in and out of their holds, the ports' warehouses stack them): a corrugated steel box
+## ships' cargo arms lift them in and out of their holds, the ports' warehouses stack them). One look all the way: the
+## same mesh for its style and the same paint (material(): the common carriers', whatever the port or the ship) in the
+## rack, on a loader's deck, in an arm's grip and standing in a hold - its style kept with it (the node's meta "style",
+## the ship's "hold_styles" slot by slot, the rack's places' own). A corrugated steel box
 ## a dozen crates' worth, sci-fi - ribbed flanks between heavy corner posts, corner castings at its eight corners
 ## (the clamps and the arm's grabs lock on them), a pair of doors at its rear end with locking bars, four lifting
 ## eyes on its roof, a lit seal strip, its markings (the empire's emblem, a hazard band, an ID panel). One mesh in the
@@ -20,7 +23,65 @@ const RIB := 0.06                       # how far a rib stands out of its flank
 const RIB_STEP := 0.25                  # m between ribs
 const STYLES := 3                       # its paint's variants (by seed: main, accent, second accent)
 
+const PAINT := ""                       # the paint every container wears (EmpireKit's look: the common carriers' - grey, orange, slate)
+
 static var _meshes := {}                # (a mesh a style: shared)
+
+
+## The paint every container wears, wherever it is (one material: the rack's, a loader's, an arm's, a hold's).
+static func material() -> Material:
+	return EmpireKit.mat("hull", PAINT)
+
+
+## The style of the `k`th (a hold's slot, a rack's place) when nothing says otherwise.
+static func style_at(k: int) -> int:
+	return posmod(hash(k * 7919 + 13), STYLES)
+
+
+## The styles of the containers standing in `ship`'s hold, slot by slot (its meta "hold_styles" - the cargo arm's as it
+## sets them down - else each slot's own), `n` of them.
+static func hold_styles(ship: Object, n: int) -> Array:
+	var have: Array = ship.get_meta("hold_styles", []) if ship != null else []
+	var out: Array = []
+	for i in n:
+		out.append(int(have[i]) if i < have.size() and int(have[i]) >= 0 else style_at(i))
+	return out
+
+
+## Containers standing at `xfs` (Transform3D each; `styles` - their styles, the same order) drawn under `parent`: a
+## MultiMeshInstance3D a style ("<base>0".."<base>2", made if missing), in their own mesh and the one paint.
+static func draw(parent: Node3D, base: String, xfs: Array, styles: Array) -> void:
+	var by: Array = [[], [], []]
+	for i in xfs.size():
+		by[posmod(int(styles[i]) if i < styles.size() else style_at(i), STYLES)].append(xfs[i])
+	for st in STYLES:
+		var mmi := parent.get_node_or_null("%s%d" % [base, st]) as MultiMeshInstance3D
+		if mmi == null:
+			if (by[st] as Array).is_empty():
+				continue
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = mesh_of(st)
+			mmi = MultiMeshInstance3D.new()
+			mmi.name = "%s%d" % [base, st]
+			mmi.multimesh = mm
+			mmi.material_override = material()
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			parent.add_child(mmi)
+		var list: Array = by[st]
+		mmi.multimesh.instance_count = list.size()
+		for i in list.size():
+			mmi.multimesh.set_instance_transform(i, list[i])
+
+
+## How many containers `draw` has drawn under `parent` as `base` (all its paints).
+static func drawn(parent: Node3D, base: String) -> int:
+	var n := 0
+	for st in STYLES:
+		var mmi := parent.get_node_or_null("%s%d" % [base, st]) as MultiMeshInstance3D
+		if mmi:
+			n += mmi.multimesh.instance_count
+	return n
 
 
 ## {mesh (ArrayMesh), size (SIZE)}. `seed`: its paint (seed % STYLES - the empire's main colour, its accent, its second

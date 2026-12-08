@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const RING": {
-   "hash": "aed25aa55706",
-   "role": "The kit's sizes: the ring of sections, the ramp, the cargo hatch's width and height (HATCH_W 4.2, HATCH_H 3.4).",
-   "change": "The hatch fits a container end-on with the arm over it; a design's meta hatch_h overrides the height (tall holds)."
+   "role": "The kit's sizes: the ring of sections, the ramp's slope, and the cargo hatch's numbers - its doorway (HATCH_W 4.2, HATCH_H 3.4), flat frame (width, how far it stands out), door leaf, boarding stair (width, slot under the sill, slope).",
+   "change": "The hatch fits a container end-on with the arm over it; a design's meta hatch_h overrides the height (tall holds). The frame, leaf and stair numbers match CargoHatch - change them together.",
+   "hash": "9da2648cec51"
   },
   "class Hull": {
    "hash": "23669121dce3",
@@ -130,11 +130,11 @@
    "change": "`step` sets how dense the stations are (fraction of `S`, at most 10 per gap). Add a cut for any paint edge that must be crisp along the ship."
   },
   "func fuselage": {
-   "hash": "6ee1e8e2baa7",
-   "role": "The smooth hull skin through its sections - with its cockpit, painted zones, the stern doorway and the cargo hatch's hole.",
-   "how": "Sections shaped and painted; the hatch from the Design's meta hatch, or hatch_at (its z) with the stern door's sill and a height - the design's hatch_h, else HATCH_H capped by the door's height; the hole cut from the skin's zones there.",
-   "why": "One fuselage function for every hull.",
-   "change": "Tall holds set hatch_h (EmpireHulls TALL_HATCH)."
+   "role": "The smooth hull skin through its sections - with its cockpit, painted zones, the stern doorway and the cargo hatch's hole and frame.",
+   "how": "Sections shaped and painted. The hatch comes from the Design's meta hatch, or hatch_at (its z) with the stern door's sill and a height - the design's hatch_h, else HATCH_H capped by the door's height. Stations are put at the hole's ends, `_hatch_planes` measures the skin there into lay[\"hatch\"], the skin faces over the hole are clipped at the sill and lintel by `_hatch_face`, `_hatch_frame` adds the flat frame, and the skin's triangle range is kept in a meta for `_hatch_clear`.",
+   "why": "One fuselage function for every hull, and the hole is square and clean whatever the flank's curve.",
+   "change": "Tall holds set hatch_h (EmpireHulls TALL_HATCH). A new fitting near the flank must keep clear of the hatch (finish drops what clashes).",
+   "hash": "cb880cef9717"
   },
   "func frame": {
    "hash": "62810bbb9fa9",
@@ -319,11 +319,11 @@
    "change": "`at` is the first container's inner lower fore corner and `sx` the side; the size is in metres."
   },
   "func leg": {
-   "hash": "270cb767c57d",
    "role": "A landing leg that folds into a bay in the belly, with its bay door and a pad that stands on the ground.",
-   "how": "Its thickness scaled by `leg_size`. Finds the belly under it (a bisection with `hw_at`), makes a \"Leg\" part rotated up into the bay at rest and swung down by the \"gear\" channel, its length reaching `lay.ground`; the door on its `skin` is sized by `bay_size`, the dark bay rim drawn on the current part; records its foot in `lay.legs`.",
-   "why": "Ships land standing on their legs at the right height, which the landing code and the walkable deck depend on.",
-   "change": "Set `d.lay.ground` before calling it. `fwd` is which way it folds. The part name must start with \"Leg\" (`finish` relies on it). Call `use()` before it to put the leg in a part of its own (EmpireHulls uses \"fittings#legN\")."
+   "how": "Its thickness scaled by `leg_size`. Finds the belly under it (a bisection with `hw_at`), makes a \"Leg\" part rotated up into the bay at rest and swung down by the \"gear\" channel, its length reaching `lay.ground`; the door on its `skin` is sized by `bay_size`, the dark bay rim drawn on the current part; records its foot in `lay.legs`. On the starboard side, under a cargo hatch, the door is cut short of the hatch's sill and frame.",
+   "why": "Ships land standing on their legs at the right height, which the landing code and the walkable deck depend on - and a door hanging up the flank must not poke into the hatch above it.",
+   "change": "Set `d.lay.ground` and `d.lay.hatch` before calling it. `fwd` is which way it folds. The part name must start with \"Leg\" (`finish` relies on it). Call `use()` before it to put the leg in a part of its own.",
+   "hash": "2b2ee74921cf"
   },
   "func ramp": {
    "hash": "418dd382daab",
@@ -375,11 +375,11 @@
    "change": "Callers check for empty arrays; keep that contract."
   },
   "func finish": {
-   "hash": "84c1c10a5c00",
-   "role": "Turns a finished Design into what the game takes: the flying mesh, the body, glass, parts, landed solid (its cargo hatch's hole stopped up), its bounds, the shell, the layout - and, when split, each part's own arrays and the joints.",
-   "how": "When split, stores the current mesher and turns each part's mesher into arrays (`split`), the body being all of them joined. Poses the moving parts at rest and with gear down; bakes visible parts into the flying mesh, and everything but legs into the landed solid. A design with a cargo hatch (lay \"hatch\") gets `_seal_box`'s triangles added to the solid.",
-   "why": "A flying ship is one mesh (cheap); a landed one is body plus posed parts. The solid and box are what you walk on and around - and CosmosHullGrid floods the outside in from the grid's edges, so a hole in the solid would let the outside into the whole hull (it'd be a thin shell, walked into). The split arrays and joints are what Morpheas's parts are made from.",
-   "change": "EmpireHulls, MinoanShip and Morpheas read these keys - rename none without them. Any new hole in the skin needs its seal in the solid too (as the hatch's; the stern doorway's is MinoanShip.seal / the callers' door box). Runs on workers: data only."
+   "role": "Turns a finished Design into what the game takes: the flying mesh, the body (cleared of what clashes with the hatch), glass, parts, landed solid (its cargo hatch's hole stopped up), bounds, shell, layout - and, when split, each part's own arrays and the joints.",
+   "how": "The body is `_hatch_clear`ed of pieces crossing the hatch's keep-clear volumes (when split, the parts joined as they are). Poses the moving parts at rest and with gear down; bakes visible parts into the flying mesh, and everything but legs into the landed solid. A design with a cargo hatch (lay \"hatch\") gets `_seal_box`'s triangles added to the solid.",
+   "why": "A flying ship is one mesh (cheap); a landed one is body plus posed parts. The solid and box are what you walk on and around - and CosmosHullGrid floods the outside in, so a hole in the solid would let the outside into the hull. Clearing keeps the hatch's opening, doors, stair and loader's lane free of stray plates and lamps.",
+   "change": "EmpireHulls, MinoanShip and Morpheas read these keys - rename none. Any new hole in the skin needs its seal in the solid too. Runs on workers: data only.",
+   "hash": "46202b818aee"
   },
   "Design.func use": {
    "hash": "aa839f44b781",
@@ -432,10 +432,10 @@
   },
   "func _seal_box": {
    "role": "The triangles of a box over a cargo hatch's hole, for the landed solid only: the hatch shut, as far as walking round the hull goes.",
-   "how": "From the lay's hatch {z0, z1, y0, y1, x}: a box 0.3 m past the hole's rim all round, from 0.12 m outside the flank's face to 1.2 m in (through the skin's curve above and below the hole); its six faces as two triangles each.",
-   "why": "CosmosHullGrid marks the cells the solid's triangles pass through and floods the outside in: a box that overlaps the skin all round the hole closes it, whatever the flank's curve. The visible hull keeps its hole (the leaf - CargoHatch - fills it).",
-   "change": "Grow the margins if a bigger hatch or a sharper curve leaves a gap (test_hull_grid's own-ship and walker tests fail - the hull hollow). It's never drawn.",
-   "hash": "198f15841282"
+   "how": "From the lay's hatch {z0, z1, y0, y1, x, xs}: a box 0.3 m past the hole's rim all round, from 0.6 m inside the skin's innermost to the doors' leaf face; its six faces as two triangles each.",
+   "why": "CosmosHullGrid floods the outside in from the grid's edges: a box that overlaps the skin all round the hole closes it, whatever the flank's curve. The visible hull keeps its hole.",
+   "change": "Grow the margins if a bigger hatch or a sharper curve leaves a gap. It's never drawn.",
+   "hash": "1d034f0ebd4e"
   },
   "const PORT_FRAME": {
    "role": "The flank windows' frame (over and under the glass), their mullions' half width, a pane's longest, and where an empire ship's lounge windows go: `PORT_DECK` over the door's sill (TraderInteriorLook's first deck), `PORT_LEN` long, ending `PORT_AFT` forward of the stern.",
@@ -469,6 +469,97 @@
    "why": "Exact sills and heads on coarse rings - the glass mesh is solid in the hull grid like the bridge's.",
    "change": "Frame size PORT_FRAME; the glass's material is the canopy's.",
    "hash": "28b274802596"
+  },
+  "func _hatch_planes": {
+   "role": "Measures the skin round a cargo hatch and gives the planes its frame, opening and doors are built on.",
+   "how": "From the rings: xf is the skin's outermost x (+1 cm) over the hatch's levels and its doors' swing; xs the innermost x where the skin crosses the sill and lintel levels or ends at the hole's edges; x (the frame's face) is xf plus the frame's thickness. Returns {z0, z1, y0, y1, x, xf, xs}, stored as lay[\"hatch\"].",
+   "why": "The skin curves, but the frame is flat in one vertical plane, so it needs to stand clear of the skin's furthest point and reach in to its innermost one.",
+   "change": "Every hatch part (frame, keep-clear volumes, seal box, CargoHatch, rooms) reads these keys - add, never rename.",
+   "hash": "1d5e32f5edbb"
+  },
+  "func _hatch_face": {
+   "role": "Adds a skin quad over the hatch's hole, keeping only what lies above the lintel or below the sill.",
+   "how": "Clips the quad's polygon exactly at the lintel level (keeps the part over it) and at the sill level (keeps the part under it): corners kept, crossing points interpolated with their normals, then a fan from the first point as flat or smooth triangles.",
+   "why": "The hole's top and bottom edges come out dead level whatever the skin's rings were, so the flat frame meets them cleanly.",
+   "change": "Keep it a pure polygon clip; the zone and normals come from the caller.",
+   "hash": "383387bb7902"
+  },
+  "func _hatch_frame": {
+   "role": "Builds the cargo hatch's flat frame: a sill with a slot for the stowed boarding stair, a lintel and two jambs.",
+   "how": "All boxes in one vertical plane from the skin's inside (xs less 10 cm) to the frame's face, each 1.5 cm off the opening's planes. The sill is four boxes round the stair's slot; the lintel is steel, the jambs iron, and a hazard band runs along the sill aft of the slot.",
+   "why": "A flat frame gives the doors a true plane to hang on and the stair a place to stow.",
+   "change": "Sizes are HATCH_FRAME_W, HATCH_STAIR_*. The slot must match CargoHatch's stair.",
+   "hash": "5433b5a056f2"
+  },
+  "func hatch_keep": {
+   "role": "The volumes that must stay clear round a cargo hatch: [box, hinge or null] entries.",
+   "how": "The opening plus frame box; for each of the two leaves, the swing's half-disc round its hinge (set HATCH_LEAF_GAP off the frame) as a box with the hinge point; the boarding stair's strip down to the ground; the loader's lane out from the hatch.",
+   "why": "What it checks is the same for the body (`_hatch_clear`) and the moving parts (`hatch_part_clashes`), so one list says what the hatch needs.",
+   "change": "Add a volume here when the hatch gains something that swings or slides out.",
+   "hash": "49ba1ad9c7a1"
+  },
+  "func hatch_clashes": {
+   "role": "Finds the connected pieces of a triangle list that cross the keep-clear volumes.",
+   "how": "Walks the triangles in order, grouping consecutive ones that share a vertex into a piece (cut at the skin's range, which is skipped); for each finished piece, a cheap box test then the exact triangle tests; returns [box, first triangle, count].",
+   "why": "Parts are meshes in sequence, so connected runs find a whole lamp, plate or wing without per-part bookkeeping.",
+   "change": "Pieces are by shared vertices; a part that is one welded mesh is one piece.",
+   "hash": "836b3d56005d"
+  },
+  "func _big": {
+   "role": "Whether a piece is large - over 4 m in any direction.",
+   "how": "Compares the box's longest side with 4.",
+   "why": "A big piece (a hoop round the hull) must lose only its crossing triangles, not the whole.",
+   "change": "Change the 4.0 if hoops come in other sizes.",
+   "hash": "5b23a5d27d33"
+  },
+  "func hatch_part_clashes": {
+   "role": "Lists the moving parts that clash with a hatch: flying, only its opening; landed, everything.",
+   "how": "For the parts at rest and with gear down, poses each part's skin and runs `hatch_clashes` against the keep list (its first entry only when flying; legs skipped when flying); each result gets the part's name and \"flying\" or \"landed\".",
+   "why": "Wings fold down when landed, so they must be clear of the doors and stair then - EmpireHulls fits the hatch round them.",
+   "change": "Read by EmpireHulls.design and the tests.",
+   "hash": "c91947be27c3"
+  },
+  "func _tris_hit": {
+   "role": "Whether any triangle in a range crosses the keep-clear volumes.",
+   "how": "Loops the triangles from..to calling `_tri_hit`.",
+   "why": "Exact test for a whole piece.",
+   "change": "Plain loop.",
+   "hash": "2ba25f581a94"
+  },
+  "func _tri_hit": {
+   "role": "Whether one triangle crosses a keep-clear volume - exactly.",
+   "how": "A quick box reject; then for each volume (shrunk 2 cm) the triangle-box test; a door's volume also needs the triangle within the swing's radius of the hinge in plan.",
+   "why": "Boxes alone would call a lamp near a leaf's corner a clash; exact tests keep the hull's trim.",
+   "change": "Tolerance is 2 cm; see `_keep_hit`.",
+   "hash": "e0128478146f"
+  },
+  "func _tri_box": {
+   "role": "Triangle against box overlap by the separating axis test.",
+   "how": "Moves the triangle to the box's centre; tests the box's three axes, the triangle's normal and the nine edge-by-axis crosses; any axis that separates them says no.",
+   "why": "The standard exact test, so a long thin triangle passing near a corner isn't a false clash.",
+   "change": "Pure maths.",
+   "hash": "4000916307cf"
+  },
+  "func _tri_dist2": {
+   "role": "The distance from a point to a 2D triangle (0 inside).",
+   "how": "Signs of the three edge crosses say inside; else the least distance to the three edges.",
+   "why": "Gives the plan distance from a hinge to a triangle for the swing's half-disc.",
+   "change": "The 2 is for the plan (2D): it returns the plain distance. A door's swing compares it with its radius - keep it a distance.",
+   "hash": "cbf8e514f8cd"
+  },
+  "func _keep_hit": {
+   "role": "Whether a part's box meets a keep-clear volume.",
+   "how": "The box is shrunk 2 cm each side (a part touching within 2 cm is clear); for a door's volume the closest point of the box to the hinge in plan must lie within the swing's radius.",
+   "why": "A cheap first test before exact ones.",
+   "change": "Tolerance 2 cm.",
+   "hash": "aa4c118c6934"
+  },
+  "func _hatch_clear": {
+   "role": "Drops from the body what crosses the hatch's keep-clear volumes.",
+   "how": "Finds the pieces (outside the skin's own range) that clash; a small piece goes whole, a big one only its crossing triangles; the skin's range is shifted by what went before it; copies the arrays' surviving triangles. Records lay hatch_cleared, hatch_dropped (their boxes) and hatch_skin.",
+   "why": "Plates, lamps and bands built before the hatch was known must not block its doors, stair or the loader's lane.",
+   "change": "The tests read the lay keys. Only for the unsplit body.",
+   "hash": "caa998dfca8e"
   }
  }
 }

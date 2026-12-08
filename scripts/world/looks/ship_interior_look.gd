@@ -75,13 +75,13 @@ const BLOCKS := [[-3.4, 18.7, -2.86, 21.9, 0], [2.9, 18.9, 3.4, 21.5, 0], [-5.4,
 	[-3.85, -8.9, -1.95, -8.0, 1], [-3.2, -7.65, -2.6, -7.05, 1], [-5.0, -8.85, -4.6, -6.15, 1], [-5.0, -6.2, -4.25, -2.85, 1],
 	[-3.05, -4.65, -2.15, -3.75, 1], [-2.85, -5.2, -2.35, -4.65, 1], [-2.85, -3.75, -2.35, -3.2, 1], [-3.95, -0.45, -1.85, 1.95, 1],
 	[-4.6, 1.45, -4.0, 1.95, 1], [-1.75, 1.45, -1.2, 1.95, 1], [-5.0, -1.5, -4.35, -0.2, 1],
-	[3.9, -9.0, 5.0, -6.7, 1], [0.95, -9.0, 1.65, -8.25, 1], [3.9, -6.25, 5.0, -3.95, 1], [0.95, -6.25, 1.65, -5.5, 1],
-	[3.9, -3.5, 5.0, -1.2, 1], [0.95, -3.5, 1.65, -2.75, 1], [3.9, -0.75, 5.0, 1.55, 1], [0.95, -0.75, 1.65, 0.0, 1]]
+	[3.9, -9.0, 5.0, -6.7, 1], [1.2, -9.0, 1.9, -8.25, 1], [3.9, -6.25, 5.0, -3.95, 1], [1.2, -6.25, 1.9, -5.5, 1],
+	[3.9, -3.5, 5.0, -1.2, 1], [1.2, -3.5, 1.9, -2.75, 1], [3.9, -0.75, 5.0, 1.55, 1], [1.2, -0.75, 1.9, 0.0, 1]]
 ## The quarters' corridor (its half width) and the cabins off it: [whose, x from, z from, x to, z to, its doorway in the
 ## corridor's wall (z from, z to)] - the captain's (yours) to port, the largest; the crew's four to starboard (the
 ## helmsman's, the engineer's, the sensor officer's, the barman's - ShipCrew's beds); their walls (cabin_walls: the walker's
 ## blocks too), CABIN_WALL thick, their doorways CABIN_DOOR_H high; each crew's bunk along the hull at CABIN_BUNK_X.
-const HALL := 0.85
+const HALL := 1.1                         # (two abreast: 2 m clear between the doorways' frames)
 const CABINS := [["captain", -5.0, -9.0, -HALL, 2.0, -2.4, -1.4],
 	["helm", HALL, -9.0, 5.0, -6.25, -7.3, -6.4], ["engine", HALL, -6.25, 5.0, -3.5, -4.55, -3.65],
 	["sensors", HALL, -3.5, 5.0, -0.75, -1.8, -0.9], ["bar", HALL, -0.75, 5.0, 2.0, 0.95, 1.85]]

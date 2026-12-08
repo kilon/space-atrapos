@@ -13,9 +13,9 @@
    "change": "Connect anything that shows `keys_text`."
   },
   "const FILE": {
-   "hash": "f2e76de44dd4",
+   "hash": "d8fd3e224a60",
    "role": "The settings and the table of every control: `FILE` where the player's bindings are saved, `DEADZONE` the left stick's dead zone, `ACTIONS` each control as `[id, group, label, [key 1, key 2, pad]]` (among them the hyperdrive's jump, Shift + J, and the navigation list's [ and ]), `UI_MIRROR` the menu actions that also press Godot's `ui_accept`/`ui_cancel`, `STICK` the left stick always moving menus.",
-   "change": "A new control is a row in `ACTIONS` (it appears in Settings > Controls in this order); never rename an id or `FILE`, or players' saved bindings are lost. Same keys within a group (or across the in-game groups) show as clashes."
+   "change": "A new control is a row in `ACTIONS` (it appears in Settings > Controls in this order); never rename an id or `FILE`, or players' saved bindings are lost. Same keys within a group (or across the in-game groups) show as clashes. P is the quick pause (pause_game - quick_pause.gd); the builder's snapping is Shift+P."
   },
   "var binds": {
    "hash": "d8dc680607de",

@@ -25,8 +25,11 @@ extends Node3D
 ##   arm.bring_out()                     # then arm.delivered() - the container at the pick point
 ##   arm.free_slots() / arm.stocked()    # empty slots / containers in the hold
 ##   arm.clear() / arm.busy()
-## Metas read: the arm's "deck_h" (the loader's deck over its floor; 1.0) and "floor_gy" (that floor, world y - the
-## loader's word), the ship's "floor_y" (the floor in its space, if the port knows better than its legs).
+## The pick point is level with the hatch's sill: the loader hovers up to it (its deck's top the sill's height - the
+## loader's deck, the sill and the hold's floor one level), and the arm sets a container down on that deck's top as the
+## loader says it is ("deck_gy", world y - set while it's at the hatch, one source for that height), else on the sill's.
+## Metas read: the arm's "deck_gy" (the loader's deck's top, world y), "deck_h" and "floor_gy" (the loader's: its deck
+## over its floor, that floor), the ship's "floor_y" (the floor in its space, if the port knows better than its legs).
 ## Its own state beyond the first version's members (the live-code rule) in metas: "bz" (the bridge's z).
 ## No class name (the live-code rule: a new script loaded by path).
 
@@ -43,7 +46,7 @@ const MIN_MOVE := 0.6        # s a move takes at the least
 const SHUT_AFTER := 3.0      # s after its last move the hatch shuts
 const OPEN_K := 0.98         # the hatch this open before it reaches out
 const INSET := 0.6           # (the first version's)
-const LEAF_CLEAR := 0.25     # m: the pick point's load clear of the open leaf's edge
+const LEAF_CLEAR := 0.3      # m: the pick point's load clear of the hatch's face (the leaves folded back: the loader's nose clear of the frame)
 const HOUSE_OUT := 0.5       # m: the bridge's outer end in from the hull's face (and from the starboard wall: WALL_IN)
 const WALL_IN := 0.05        # m: the bridge's ends in from the hold's walls
 const END_CLEAR := 0.27      # m: the trolleys kept in from the bridge's inner end (its end beam: 0.15, a trolley's half 0.15)
@@ -187,7 +190,7 @@ func step(delta: float) -> void:
 		_run(delta)
 	else:
 		_idle += delta
-		if _opened and _idle > SHUT_AFTER and clear():
+		if _opened and _idle > SHUT_AFTER and clear() and not has_meta("deck_gy"):   # (never while a loader's at the hatch: its leaves would sweep its deck)
 			ship.call("set_cargo_open", false)
 			_opened = false
 	_pose()
@@ -286,16 +289,22 @@ func _grab() -> void:
 
 ## Let go in its slot: the hold's now - drawn there by its interior (the ship's "hold_count" one up), this node gone.
 func _set_down() -> void:
+	var i := stocked()
 	if is_instance_valid(_carry):
+		var hs: Array = (ship.get_meta("hold_styles", []) as Array).duplicate()   # (its style the slot's now: drawn there as it was carried)
+		while hs.size() <= i:
+			hs.append(-1)
+		hs[i] = int(_carry.get_meta("style", 0))
+		ship.set_meta("hold_styles", hs)
 		_carry.queue_free()
 		_carry = null
-	_set_count(stocked() + 1)
+	_set_count(i + 1)
 
 
 ## The last filled slot's container taken up: a node of its own where it stands, the hold's count one down.
 func _from_slot() -> void:
 	var slot: Vector3 = get_meta("slot", Vector3.ZERO)
-	var c := _new_container()
+	var c := _new_container(int((load(CONTAINER) as GDScript).call("hold_styles", ship, stocked())[stocked() - 1]) if stocked() > 0 else 0)
 	add_child(c)
 	c.transform = Transform3D(_basis(), slot)
 	_carry = c
@@ -328,21 +337,17 @@ func _adopt(n: Node3D, parent: Node) -> void:
 	n.global_transform = xf
 
 
-## A container (container_look's mesh in the ship's paint), its origin its bottom middle.
-func _new_container() -> Node3D:
+## A container of style `style` (container_look's mesh and its one paint - as it stood in the hold), its origin its
+## bottom middle.
+func _new_container(style := 0) -> Node3D:
 	var c := Node3D.new()
 	c.name = "Container"
 	c.set_meta("container", true)
+	c.set_meta("style", style)
 	var mi := MeshInstance3D.new()
 	mi.name = "Mesh"
-	if ResourceLoader.exists(CONTAINER):
-		mi.mesh = (load(CONTAINER) as GDScript).call("build", randi(), {})["mesh"]
-	else:
-		var bm := BoxMesh.new()
-		bm.size = _size()
-		mi.mesh = bm
-		mi.position.y = _size().y * 0.5
-	mi.material_override = _mat()
+	mi.mesh = (load(CONTAINER) as GDScript).call("mesh_of", style)
+	mi.material_override = (load(CONTAINER) as GDScript).call("material")
 	c.add_child(mi)
 	return c
 
@@ -445,12 +450,14 @@ func floor_y() -> float:
 	return -4.4
 
 
-## The pick point's height: the loader's deck "deck_h" over the floor. With a loader's floor (floor_gy) that's all -
-## its deck where it rides, the hoist reaching down to it; without, no higher than it carries through the hatch.
+## The pick point's height (ship y): the loader's deck's top as it says it is while it's at the hatch ("deck_gy" - the
+## one source for it: the container set on it, taken off it there), else the sill's - where the loader brings it: its
+## deck, the sill and the hold's floor at one level, nothing let down outside.
 func _pick_y() -> float:
-	if has_meta("floor_gy"):   # (a loader's word for its floor: its deck where it rides - it never climbs to the arm)
-		return floor_y() + float(get_meta("deck_h", 1.0))
-	return minf(floor_y() + float(get_meta("deck_h", 1.0)), float(_g["y0"]) + float(_g["carry"]))
+	if has_meta("deck_gy"):
+		var sp := ship.global_position
+		return ship.to_local(Vector3(sp.x, float(get_meta("deck_gy")), sp.z)).y
+	return float(_g["y0"])
 
 
 func _mat() -> Material:

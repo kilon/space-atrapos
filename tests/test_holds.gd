@@ -75,7 +75,7 @@ func test_your_cargo_stacked_in_the_hold() -> void:
 	inn.build(Color.WHITE)
 	inn.stack_cargo(24 * 3 + 7)
 	var mm: Array = inn._crates.map(func(x): return (x as MultiMeshInstance3D).multimesh.instance_count)
-	check_eq(mm[2], 3, "three containers")
+	check_eq(load("res://scripts/world/looks/container_look.gd").drawn(inn, "HoldContainers"), 3, "three containers (HoldContainers0..2, a paint each)")
 	check_eq(mm[0] + mm[1], 4, "and four boxes (7 units)")
 	var p := ShipInteriorLook.hold_plan()
 	var b0: Vector3 = p["bays"][0]
@@ -85,7 +85,7 @@ func test_your_cargo_stacked_in_the_hold() -> void:
 	check(_overlap([q.x, q.z, q.x, q.z], _bay_rect(b0), -0.3) == false, "walked round, not through (%s)" % str(q))
 	inn.stack_cargo(0)
 	mm = inn._crates.map(func(x): return (x as MultiMeshInstance3D).multimesh.instance_count)
-	check(mm == [0, 0, 0], "an empty hold: none (%s)" % str(mm))
+	check(mm == [0, 0, 0] and load("res://scripts/world/looks/container_look.gd").drawn(inn, "HoldContainers") == 0, "an empty hold: none (%s)" % str(mm))
 	var e := inn.confine(Vector3(b0.x, CosmosShipInterior.FLOOR, b0.z), 0.4)
 	check(e.distance_to(Vector3(b0.x, CosmosShipInterior.FLOOR, b0.z)) < 0.01, "an empty bay walked into")
 	inn.queue_free()

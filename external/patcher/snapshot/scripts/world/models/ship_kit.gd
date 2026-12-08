@@ -25,6 +25,14 @@ const RAMP_SLOPE := 0.44        # rad: a boarding ramp's slope at most
 const HATCH_W := 4.2            # m: a cargo hatch's doorway along the ship (CargoHatch: its leaf) - a container (3 m long, 2.2 wide)
 const HATCH_H := 3.4            # and its height over the hold's floor (at most: no higher than the hold's ceiling there) -
 #                                 a container (1.9 m) under the cargo arm's spreader and trolley with room to spare
+const HATCH_FRAME_W := 0.25     # m: the cargo hatch's flat frame round its opening (its jambs, sill and lintel)
+const HATCH_FRAME_T := 0.12     # m: how far the frame's face stands out of the skin's outermost there (its doors hang on it)
+const HATCH_LEAF_T := 0.1       # m: a door leaf's thickness (cargo_hatch.gd: two leaves, folded back flat against the frame)
+const HATCH_STAIR_W := 0.85     # m: the boarding stair's width, along the opening's fore edge (the loader's lane clear beside it)
+const HATCH_LEAF_GAP := 0.05     # m: its leaves off the frame's face (CargoHatch.LEAF_GAP: their rims and handles clear of it)
+const HATCH_STAIR_IN := 0.06     # m: its strip in from the opening's fore edge - the sill's slot it's stowed in that wide and more
+const HATCH_STAIR_SLOT := [0.21, 0.035]   # m: the slot's bottom and top under the sill (the stair stowed between: CargoHatch.STAIR_DROP)
+const HATCH_STAIR_SLOPE := 0.7  # rad: the stair's slope let down to the floor under the sill (at its design's ground)
 
 
 ## A fuselage's skin, asked where it is. Stations: {z, hw, top, bot, mid, et, eb} (m).
@@ -247,12 +255,7 @@ static func fuselage(d: Design, secs: Array, zone_of: Callable, opts := {}) -> H
 		var zc := lerpf(float(secs[0][0]), float(secs[secs.size() - 1][0]), float(d.get_meta("hatch_at"))) * d.S
 		var hh := float(d.get_meta("hatch_h", minf(HATCH_H, float(dr[1]))))   # (a tall hold's: its design's word - EmpireHulls)
 		hatch = [zc - HATCH_W * 0.5, zc + HATCH_W * 0.5, float(dr[2]), float(dr[2]) + hh]
-	if not hatch.is_empty():
-		var painted := zone_of
-		zone_of = func(z: float, t: float, y: float) -> int:
-			if t > 0.08 and t < 0.42 and z * d.S > float(hatch[0]) and z * d.S < float(hatch[1]) and y > float(hatch[2]) and y < float(hatch[3]):
-				return -1
-			return int(painted.call(z, t, y))
+	if not hatch.is_empty():   # (its hole cut square: stations at its ends; the faces across its sill and lintel clipped there - _hatch_face)
 		opts = opts.duplicate()
 		opts["cuts"] = (opts.get("cuts", []) as Array) + [float(hatch[0]) / d.S, float(hatch[1]) / d.S]
 	# (windows down both flanks - a lounge's view out: the Design's meta "ports" [[z from, z to, y from, y to]...] (m), or
@@ -292,26 +295,14 @@ static func fuselage(d: Design, secs: Array, zone_of: Callable, opts := {}) -> H
 				v = -v
 			nr.append(v)
 		norms.append(nr)
-	if not hatch.is_empty():   # (the hatch's outer face: the flank's x at its middle's height there)
-		var hz := (float(hatch[0]) + float(hatch[1])) * 0.5
-		var hy := (float(hatch[2]) + float(hatch[3])) * 0.5
-		var best: Dictionary = h.st[0]
-		for st: Dictionary in h.st:
-			if absf(float(st["z"]) - hz) < absf(float(best["z"]) - hz):
-				best = st
-		var xo := 0.0
-		var dy := INF
-		for k in 41:
-			var p := Hull.at(best, 0.08 + k * 0.34 / 40.0)
-			if absf(p.y - hy) < dy:
-				dy = absf(p.y - hy)
-				xo = p.x
-		d.lay["hatch"] = {"z0": float(hatch[0]), "z1": float(hatch[1]), "y0": float(hatch[2]), "y1": float(hatch[3]), "x": xo}
+	if not hatch.is_empty():   # (its flat frame's plane: the skin's outermost over the opening and its doors' swing - _hatch_planes)
+		d.lay["hatch"] = _hatch_planes(rings, h, hatch)
 	if not ports.is_empty():   # (each window's outer face: the flank's x at its middle)
 		var lp: Array = []
 		for pt: Array in ports:
 			lp.append({"z0": float(pt[0]), "z1": float(pt[1]), "y0": float(pt[2]), "y1": float(pt[3]), "x": _flank_at(h, (float(pt[0]) + float(pt[1])) * 0.5, (float(pt[2]) + float(pt[3])) * 0.5)})
 		d.lay["ports"] = lp
+	var skin0 := d.core.n   # (its skin's triangles from here, its hatch's frame - kept clear of: _hatch_clear)
 	for i in rings.size() - 1:
 		var zm: float = (float(h.st[i]["z"]) + float(h.st[i + 1]["z"])) * 0.5
 		var inner := Vector3(0, (float(h.st[i]["mid"]) + float(h.st[i + 1]["mid"])) * 0.5, zm)
@@ -324,6 +315,9 @@ static func fuselage(d: Design, secs: Array, zone_of: Callable, opts := {}) -> H
 			d.shell.append_array(PackedVector3Array([a, b, c, a, c, e]))
 			if not ports.is_empty() and _port_face(d, ports, zm, (j + 0.5) / n, [a, b, c, e], [norms[i][j], norms[i][j1], norms[i + 1][j1], norms[i + 1][j]], zone_of, flat, inner):
 				continue
+			if not hatch.is_empty() and zm > float(hatch[0]) and zm < float(hatch[1]) and (j + 0.5) / n > 0.0 and (j + 0.5) / n < 0.5:
+				_hatch_face(d.core, hatch, [a, b, c, e], [norms[i][j], norms[i][j1], norms[i + 1][j1], norms[i + 1][j]], int(zone_of.call(zm / d.S, (j + 0.5) / n, (a.y + b.y + c.y + e.y) * 0.25)), flat, inner)
+				continue
 			var zone: int = zone_of.call(zm / d.S, (j + 0.5) / n, (a.y + b.y + c.y + e.y) * 0.25)
 			if zone == -1:
 				continue
@@ -332,6 +326,9 @@ static func fuselage(d: Design, secs: Array, zone_of: Callable, opts := {}) -> H
 				m.quad(a, b, c, e, zone, inner)
 			else:
 				m.quad_n(a, b, c, e, norms[i][j], norms[i][j1], norms[i + 1][j1], norms[i + 1][j], maxi(zone, 0))
+	if d.lay.has("hatch") and not hatch.is_empty():
+		_hatch_frame(d.core, d.lay["hatch"])
+		d.set_meta("hatch_skin", [d.core.get_instance_id(), skin0, d.core.n])
 	# The nose's tip closed; the stern's transom, its doorway.
 	var s0: Dictionary = h.st[0]
 	var tip := Vector3(0, s0["mid"], s0["z"])
@@ -1015,7 +1012,13 @@ static func leg(d: Design, h: Hull, x: float, z: float, r: float, fwd := -1.0) -
 	var bay_w := r * 5.0 * float(d.p("bay_size"))
 	var sk: EmpireKit.Mesher = p["skin"]
 	var plate_z := -fwd * off
-	sk.boxat(Vector3(bay_w, length * 0.98, r * 0.3), Vector3(0, -length * 0.5, plate_z), EmpireKit.MAIN)
+	var top := length * 0.01   # (its top end under the hinge - down by a cargo hatch's sill, its frame, when it stands under one)
+	if d.lay.has("hatch") and x > 0.0:
+		var hc: Dictionary = d.lay["hatch"]
+		var m2 := HATCH_FRAME_W + 0.1
+		if z + plate_z > float(hc["z0"]) - m2 and z + plate_z < float(hc["z1"]) + m2:
+			top = clampf(hinge.y - (float(hc["y0"]) - m2), top, length * 0.5)
+	sk.boxat(Vector3(bay_w, length * 0.99 - top, r * 0.3), Vector3(0, -(top + length * 0.99) * 0.5, plate_z), EmpireKit.MAIN)
 	sk.boxat(Vector3(bay_w * 0.9, length * 0.1, r * 0.36), Vector3(0, -length * 0.5, plate_z), EmpireKit.IRON)
 	# (the bay: dark, a rim round it - on the belly)
 	d.core.boxat(Vector3(bay_w + r * 1.2 * float(d.p("bay_size")), r * 0.5, length + r * 1.2), Vector3(x, by + r * 0.1, z + fwd * length * 0.5), EmpireKit.IRON)
@@ -1295,7 +1298,7 @@ static func finish(d: Design) -> Dictionary:
 		d.meshers[d.cur] = d.core
 		for id in d.meshers:
 			split[id] = _arr(d.meshers[id])
-	var core := _arr(d.core) if not d.split else joined(split.values().filter(func(a): return not (a as Array).is_empty()))
+	var core := _hatch_clear(d, _arr(d.core)) if not d.split else joined(split.values().filter(func(a): return not (a as Array).is_empty()))
 	var parts: Array = []
 	var rest: Array = [core]
 	var landed: Array = [core]
@@ -1326,11 +1329,312 @@ static func finish(d: Design) -> Dictionary:
 		"split": split, "joints": d.joints}
 
 
+# --- The cargo hatch: its square hole, its flat frame, its way kept clear --------------------------------
+
+## (fuselage) The cargo hatch `hatch` ([z0, z1, y0, y1], m) laid out on the skin `rings` (of `h`'s stations): {z0, z1,
+## y0, y1, x - the frame's outer face (its doors hang on it: the skin's outermost over the opening and the doors' swing
+## fore and aft of it, out by HATCH_FRAME_T), xf - that outermost, xs - the skin's innermost round the opening's edges
+## (where its passage's lining starts)}.
+static func _hatch_planes(rings: Array, h: Hull, hatch: Array) -> Dictionary:
+	var z0 := float(hatch[0])
+	var z1 := float(hatch[1])
+	var y0 := float(hatch[2])
+	var y1 := float(hatch[3])
+	var hw := (z1 - z0) * 0.5 + HATCH_LEAF_T + 0.3
+	var xf := -INF
+	var xs := INF
+	for i in rings.size():
+		var z := float(h.st[i]["z"])
+		var r: PackedVector3Array = rings[i]
+		if z >= z0 - hw and z <= z1 + hw:
+			for p in r:
+				if p.x > 0.0 and p.y >= y0 - HATCH_FRAME_W and p.y <= y1 + HATCH_FRAME_W:
+					xf = maxf(xf, p.x)
+		if z < z0 - 0.001 or z > z1 + 0.001:
+			continue
+		var at_end := absf(z - z0) < 0.001 or absf(z - z1) < 0.001
+		for j in r.size():
+			var a: Vector3 = r[j]
+			var b: Vector3 = r[(j + 1) % r.size()]
+			if a.x <= 0.0 or b.x <= 0.0:
+				continue
+			for lim: float in [y0, y1]:
+				if (a.y - lim) * (b.y - lim) <= 0.0 and absf(a.y - b.y) > 1e-6:
+					xs = minf(xs, lerpf(a.x, b.x, (lim - a.y) / (b.y - a.y)))
+			if at_end and a.y >= y0 and a.y <= y1:
+				xs = minf(xs, a.x)
+	if xf == -INF:
+		xf = 0.0
+	if xs == INF:
+		xs = xf
+	return {"z0": z0, "z1": z1, "y0": y0, "y1": y1, "x": xf + 0.01 + HATCH_FRAME_T, "xf": xf + 0.01, "xs": xs}
+
+
+## (fuselage) A skin face `q` ([a, b, c, e]: a, b round its first ring, e, c its next; normals `nq`) where the cargo
+## hatch `hatch` ([z0, z1, y0, y1]) is cut: only what's over its lintel and under its sill drawn - the face clipped at
+## those levels (the hole's edges square: level and plumb).
+static func _hatch_face(m: EmpireKit.Mesher, hatch: Array, q: Array, nq: Array, zone: int, flat: bool, inner: Vector3) -> void:
+	for side: Array in [[float(hatch[3]), true], [float(hatch[2]), false]]:
+		# (the quad clipped by the level `lim` - kept over it or under it: its corners and normals, a fan from the first)
+		var pts: Array = []
+		var ns: Array = []
+		for k in 4:
+			var p: Vector3 = q[k]
+			var pn: Vector3 = q[(k + 1) % 4]
+			var pin := p.y >= float(side[0]) if side[1] else p.y <= float(side[0])
+			var nin := pn.y >= float(side[0]) if side[1] else pn.y <= float(side[0])
+			if pin:
+				pts.append(p)
+				ns.append(nq[k])
+			if pin != nin and absf(pn.y - p.y) > 1e-9:
+				var f := (float(side[0]) - p.y) / (pn.y - p.y)
+				pts.append(p.lerp(pn, f))
+				ns.append((nq[k] as Vector3).lerp(nq[(k + 1) % 4], f).normalized())
+		for k in range(1, pts.size() - 1):
+			if flat:
+				m.tri(pts[0], pts[k], pts[k + 1], zone, inner)
+			else:
+				m.tri_n(pts[0], pts[k], pts[k + 1], ns[0], ns[k], ns[k + 1], maxi(zone, 0))
+
+
+## (fuselage) The cargo hatch's flat frame (its lay `hc`): sill, lintel and jambs, their faces flat in one plane (x)
+## standing out of the skin, reaching in through it to the skin's innermost round the opening (xs) - the opening a
+## square way through, its sides the frame's, set a little back from the opening's own planes (no faces coplanar with
+## the rooms' passage: RECESS), a hazard band along the sill's face.
+static func _hatch_frame(m: EmpireKit.Mesher, hc: Dictionary) -> void:
+	var z0 := float(hc["z0"])
+	var z1 := float(hc["z1"])
+	var y0 := float(hc["y0"])
+	var y1 := float(hc["y1"])
+	var xo := float(hc["x"])
+	var xi := float(hc["xs"]) - 0.1
+	var fw := HATCH_FRAME_W
+	var g := 0.015   # (its sides this far out of the opening's planes)
+	var dx := xo - xi
+	var xm := (xi + xo) * 0.5
+	var zc := (z0 + z1) * 0.5
+	var wl := z1 - z0 + 2.0 * (fw + g)
+	# (the sill: round a slot through it at its fore end - the boarding stair stowed in it, sliding out of its mouth)
+	var za := z0 - g - fw
+	var zb := z1 + g + fw
+	var s0 := z0 + HATCH_STAIR_IN - 0.03
+	var s1 := z0 + HATCH_STAIR_IN + HATCH_STAIR_W + 0.03
+	var ya := y0 - g - fw
+	var yb := y0 - g
+	var sl := y0 - float(HATCH_STAIR_SLOT[0])
+	var sh := y0 - float(HATCH_STAIR_SLOT[1])
+	for b: Array in [[za, s0, ya, yb], [s1, zb, ya, yb], [s0, s1, ya, sl], [s0, s1, sh, yb]]:
+		m.boxat(Vector3(dx, float(b[3]) - float(b[2]), float(b[1]) - float(b[0])), Vector3(xm, (float(b[2]) + float(b[3])) * 0.5, (float(b[0]) + float(b[1])) * 0.5), EmpireKit.STEEL)
+	m.boxat(Vector3(dx, fw, wl), Vector3(xm, y1 + g + fw * 0.5, zc), EmpireKit.STEEL)
+	for e: float in [z0 - g - fw * 0.5, z1 + g + fw * 0.5]:
+		m.boxat(Vector3(dx, y1 - y0 + 2.0 * g, fw), Vector3(xm, (y0 + y1) * 0.5, e), EmpireKit.IRON)
+	m.boxat(Vector3(0.02, 0.1, z1 - s1), Vector3(xo + 0.01, y0 - g - 0.08, (s1 + z1) * 0.5), EmpireKit.HAZARD)   # (a band along the sill's face, aft of the slot)
+
+
+## A cargo hatch's keep-clear (its lay `hc`; `ground` the floor under it, ship y): [[AABB, hinge (Vector2: x, z) or
+## none]...] - its opening and frame, each door's swing (a half disc round its hinge: within its radius of it), the
+## boarding stair's way down at its fore edge, the loader's lane out in front of it to its deck's height and over.
+static func hatch_keep(hc: Dictionary, ground: float) -> Array:
+	var z0 := float(hc["z0"])
+	var z1 := float(hc["z1"])
+	var y0 := float(hc["y0"])
+	var y1 := float(hc["y1"])
+	var xo := float(hc["x"])
+	var fw := HATCH_FRAME_W + 0.06
+	var w := (z1 - z0) * 0.5 + HATCH_LEAF_T + 0.1
+	var zc := (z0 + z1) * 0.5
+	var run := maxf(y0 - ground, 0.0) / tan(HATCH_STAIR_SLOPE) + 0.4
+	var xi := float(hc["xs"]) - 0.15   # (in through the skin to the frame's inner end and a little more: past it the rooms' passage)
+	var hx := xo + HATCH_LEAF_GAP + HATCH_LEAF_T * 0.5   # (the leaves' hinges)
+	var out: Array = [[AABB(Vector3(xi, y0 - fw, z0 - fw), Vector3(hx + HATCH_LEAF_T * 0.5 + 0.06 - xi, y1 - y0 + 2.0 * fw, z1 - z0 + 2.0 * fw)), null]]
+	for zh: float in [z0, z1]:
+		out.append([AABB(Vector3(xo - 0.02, y0 - 0.06, zh - w), Vector3(hx + w - xo + 0.02, y1 - y0 + 0.12, 2.0 * w)), Vector2(hx, zh)])
+	out.append([AABB(Vector3(xo - 0.02, ground - 0.1, z0 - 0.05), Vector3(run + 0.02, y0 - ground + 2.1, HATCH_STAIR_W + 0.2)), null])
+	out.append([AABB(Vector3(xo - 0.02, ground + 0.15, zc - 1.35), Vector3(9.0, y0 - ground + 2.0, 2.7)), null])
+	return out
+
+
+## The pieces of the arrays' triangles `v` (connected runs: a box, a plate, a pod) that cross a cargo hatch's
+## keep-clear (`keep` - hatch_keep's) - but its skin's and frame's, triangles `skin` [from, to): [[AABB, first, count]...].
+static func hatch_clashes(v: PackedVector3Array, keep: Array, skin := [0, 0]) -> Array:
+	var out: Array = []
+	var seen := {}
+	var box := AABB()
+	var first := -1
+	var nt := v.size() / 3
+	for t in nt + 1:
+		var cut := t == nt or (t >= int(skin[0]) and t < int(skin[1]))
+		if not cut and first >= 0:
+			cut = not (seen.has(v[t * 3]) or seen.has(v[t * 3 + 1]) or seen.has(v[t * 3 + 2]))
+		if cut or first < 0:
+			if first >= 0 and _keep_hit(box, keep) and _tris_hit(v, first, t, keep):   # (the piece so far: done - across if any of its triangles is)
+				out.append([box, first, t - first])
+			first = -1
+			seen = {}
+			if t == nt or (t >= int(skin[0]) and t < int(skin[1])):
+				continue
+			first = t
+			box = AABB(v[t * 3], Vector3.ZERO)
+		for k in 3:
+			seen[v[t * 3 + k]] = true
+			box = box.expand(v[t * 3 + k])
+	return out
+
+
+## A piece too big to drop whole (a hoop round the hull, a long strake): only its triangles across the way go.
+static func _big(b: AABB) -> bool:
+	return maxf(b.size.x, maxf(b.size.y, b.size.z)) > 4.0
+
+
+## A finished design's (`out` - finish's) moving parts across its cargo hatch's way: at rest (flying: its doors shut -
+## only the opening and its frame) and landed (its doors' swing, its stair, the loader's lane too) - [[AABB, first,
+## count, part's name, "flying" / "landed"]...].
+static func hatch_part_clashes(out: Dictionary) -> Array:
+	var lay: Dictionary = out["lay"]
+	var found: Array = []
+	if not lay.has("hatch"):
+		return found
+	var hc: Dictionary = lay["hatch"]
+	var keep := hatch_keep(hc, float(lay["ground"]) if lay.has("ground") else float(hc["y0"]) - 3.0)
+	var parts: Array = out["parts"]
+	for state: Dictionary in [{}, {"gear": 1.0}]:
+		var fr := frames(parts, state)
+		for i in parts.size():
+			var sa: Array = parts[i]["skin_arrays"]
+			if sa.is_empty() or (state.is_empty() and str(parts[i]["name"]).begins_with("Leg")):
+				continue
+			for c: Array in hatch_clashes(placed(sa, fr[i])[Mesh.ARRAY_VERTEX], keep if not state.is_empty() else keep.slice(0, 1)):
+				found.append(c + [parts[i]["name"], "landed" if not state.is_empty() else "flying"])
+	return found
+
+
+## Any of the triangles [from, to) of `v` across the keep-clear `keep`.
+static func _tris_hit(v: PackedVector3Array, from: int, to: int, keep: Array) -> bool:
+	for t in range(from, to):
+		if _tri_hit(v[t * 3], v[t * 3 + 1], v[t * 3 + 2], keep):
+			return true
+	return false
+
+
+## The triangle a, b, c across the keep-clear `keep` - itself, not its box (a long strut's slant clears a corner):
+## by its box first, then the separating axes against each box it meets (2 cm in, touching is clear) - a door's
+## swing within its radius of the hinge too (the triangle seen from above).
+static func _tri_hit(a: Vector3, b: Vector3, c: Vector3, keep: Array) -> bool:
+	if not _keep_hit(AABB(a, Vector3.ZERO).expand(b).expand(c).grow(0.021), keep):
+		return false
+	for k: Array in keep:
+		var kb: AABB = (k[0] as AABB).grow(-0.02)
+		if kb.size.x <= 0.0 or kb.size.y <= 0.0 or kb.size.z <= 0.0 or not _tri_box(a, b, c, kb):
+			continue
+		if k[1] == null:
+			return true
+		var hg: Vector2 = k[1]
+		if _tri_dist2(Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z), hg) < (k[0] as AABB).end.x - hg.x - 0.02:
+			return true
+	return false
+
+
+## The triangle a, b, c and the box `box` meeting (the separating axes: the box's three, the triangle's face, the
+## nine of their edges crossed).
+static func _tri_box(a: Vector3, b: Vector3, c: Vector3, box: AABB) -> bool:
+	var h := box.size * 0.5
+	var o := box.position + h
+	var p := [a - o, b - o, c - o]
+	var e := [p[1] - p[0], p[2] - p[1], p[0] - p[2]]
+	var axes: Array = [Vector3.RIGHT, Vector3.UP, Vector3.BACK, (e[0] as Vector3).cross(e[1])]
+	for ed: Vector3 in e:
+		for ax: Vector3 in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
+			axes.append(ed.cross(ax))
+	for ax: Vector3 in axes:
+		if ax.length_squared() < 1e-12:
+			continue
+		var r := h.x * absf(ax.x) + h.y * absf(ax.y) + h.z * absf(ax.z)
+		var p0: float = (p[0] as Vector3).dot(ax)
+		var p1: float = (p[1] as Vector3).dot(ax)
+		var p2: float = (p[2] as Vector3).dot(ax)
+		if minf(p0, minf(p1, p2)) > r or maxf(p0, maxf(p1, p2)) < -r:
+			return false
+	return true
+
+
+## How far the point `q` is from the flat triangle a, b, c (0 inside it).
+static func _tri_dist2(a: Vector2, b: Vector2, c: Vector2, q: Vector2) -> float:
+	var d1 := (b - a).cross(q - a)
+	var d2 := (c - b).cross(q - b)
+	var d3 := (a - c).cross(q - c)
+	if (d1 >= 0.0 and d2 >= 0.0 and d3 >= 0.0) or (d1 <= 0.0 and d2 <= 0.0 and d3 <= 0.0):
+		return 0.0
+	var best := INF
+	for s: Array in [[a, b], [b, c], [c, a]]:
+		best = minf(best, q.distance_to(Geometry2D.get_closest_point_to_segment(q, s[0], s[1])))
+	return best
+
+
+static func _keep_hit(b: AABB, keep: Array) -> bool:
+	var sh := Vector3(minf(b.size.x, 0.04), minf(b.size.y, 0.04), minf(b.size.z, 0.04)) * 0.5   # (a part's box touching it within 2 cm: clear - its box is bigger than it anyway; a flat one's thin side kept)
+	b = AABB(b.position + sh, b.size - 2.0 * sh)
+	for k: Array in keep:
+		var kb: AABB = k[0]
+		if not b.intersects(kb):
+			continue
+		if k[1] == null:
+			return true
+		var hg: Vector2 = k[1]   # (a door's swing: its half disc round the hinge, out from the frame's face)
+		var px := clampf(hg.x, b.position.x, b.end.x)
+		var pz := clampf(hg.y, b.position.z, b.end.z)
+		if Vector2(px - hg.x, pz - hg.y).length() < kb.end.x - hg.x:   # (its radius: the box's reach out past the hinge)
+			return true
+	return false
+
+
+## (finish) The design's arrays `a` with what crosses its cargo hatch's way dropped - whole pieces, never its skin or
+## frame (the meta "hatch_skin"); how many went in its lay ("hatch_cleared").
+static func _hatch_clear(d: Design, a: Array) -> Array:
+	var sk: Array = d.get_meta("hatch_skin", [])
+	if a.is_empty() or sk.size() < 3 or int(sk[0]) != d.core.get_instance_id():
+		return a
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var keep := hatch_keep(d.lay["hatch"], float(d.lay["ground"]) if d.lay.has("ground") else float(d.lay["hatch"]["y0"]) - 3.0)
+	var hits := hatch_clashes(v, keep, [sk[1], sk[2]])
+	d.lay["hatch_cleared"] = hits.size()
+	d.lay["hatch_dropped"] = hits.map(func(hh: Array) -> AABB: return hh[0])   # (what went: their boxes - the tests' to look over)
+	if hits.is_empty():
+		d.lay["hatch_skin"] = [int(sk[1]), int(sk[2])]
+		return a
+	var drop := PackedByteArray()
+	drop.resize(v.size() / 3)
+	var before := 0
+	for hh: Array in hits:
+		var big := _big(hh[0])
+		for t in range(int(hh[1]), int(hh[1]) + int(hh[2])):   # (a small part whole; a big one - a hoop round the hull - only where it crosses)
+			if big and not _tri_hit(v[t * 3], v[t * 3 + 1], v[t * 3 + 2], keep):
+				continue
+			drop[t] = 1
+			if t < int(sk[1]):
+				before += 1
+	d.lay["hatch_skin"] = [int(sk[1]) - before, int(sk[2]) - before]
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	for k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV]:
+		var src = a[k]
+		if src == null:
+			continue
+		var per: int = (src.size() / v.size()) if v.size() > 0 else 1
+		var dst = src.duplicate()
+		dst.resize(0)
+		for t in drop.size():
+			if drop[t] == 0:
+				for i in 3 * per:
+					dst.append(src[(t * 3) * per + i])
+		out[k] = dst
+	return out
+
+
 ## A cargo hatch's hole (its lay "hatch" {z0, z1, y0, y1, x}) stopped up for the hull's solid (CosmosHullGrid): a box's
 ## triangles over it, a little out past its rim all round and in through the curve of the skin about it.
 static func _seal_box(hc: Dictionary) -> PackedVector3Array:
-	var lo := Vector3(float(hc["x"]) - 1.2, float(hc["y0"]) - 0.3, float(hc["z0"]) - 0.3)
-	var hi := Vector3(float(hc["x"]) + 0.12, float(hc["y1"]) + 0.3, float(hc["z1"]) + 0.3)
+	var lo := Vector3(float(hc.get("xs", float(hc["x"]) - 0.6)) - 0.6, float(hc["y0"]) - 0.3, float(hc["z0"]) - 0.3)
+	var hi := Vector3(float(hc["x"]) + HATCH_LEAF_T, float(hc["y1"]) + 0.3, float(hc["z1"]) + 0.3)
 	var c: Array = []
 	for i in 8:
 		c.append(Vector3(hi.x if i & 1 else lo.x, hi.y if i & 2 else lo.y, hi.z if i & 4 else lo.z))

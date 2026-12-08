@@ -404,6 +404,7 @@ func _walk_in(emp: String) -> void:
 			w.drive = {"move": Vector2(0, 1)}
 			w._process(DT)
 			c._npc_boarding()
+			inn.CABIN_DOORS.tick(inn, DT)   # (its crew rooms' doors: opened before you, a frame each step)
 		w.drive = {}
 		var reach := (seat - w.global_position).length()
 		check(was_aboard and w.deck == inn, "%s: up its ramp and in, aboard" % tag)
@@ -424,6 +425,7 @@ func _walk_in(emp: String) -> void:
 			w.drive = {"move": Vector2(0, 1)}
 			w._process(DT)
 			c._npc_boarding()
+			inn.CABIN_DOORS.tick(inn, DT)   # (its crew rooms' doors: opened before you, a frame each step)
 		w.drive = {}
 		check(w.deck == null and w.planet != null, "%s: down its ramp, back on the ground" % tag)
 		var p0 := w.global_position

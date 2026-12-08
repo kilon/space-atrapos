@@ -1,14 +1,14 @@
 {
  "file": {
-  "role": "A ship's cargo hatch: the door in its starboard flank into the hold, separate from the stern ramp. It works out the hatch's points (for the station's loader and for walking in), makes its leaf's mesh, and swings the leaf open (out and down, level - a lip for crates) or shut each frame. Your ship (CosmosShip) and the NPC ships (CosmosNpcShip) both use it, loaded by path.",
-  "principles": "- No class name: loaded by path, so it hot-reloads into a running game.\n- The hole in the hull is ShipKit.fuselage's (the design's lay \"hatch\": z0, z1, y0, y1, x) and the passage through the hold's wall is the insides' (ShipInteriorLook.hatch_passage); this file only reads that lay, so the hull, the insides and the leaf always agree.\n- Nothing new on the live ships: the leaf is a child node found by name (\"CargoHatch\", made if missing), its state the ship's metas (\"cargo_to\" the goal, \"cargo_k\" where it is).\n- Leaves are shared meshes, one per size; time-paced, not frame-paced.",
-  "change": "- To move or resize the hatch, change the hull design's lay \"hatch\" (MinoanShip, EmpireHulls), not this file.\n- Open or shut it through the ships' set_cargo_open (it sets \"cargo_to\"); read cargo_open_k for how far it is.\n- tests/test_ships.gd checks the door and the loader's walk in."
+  "role": "A big ship's cargo hatch: two leaves hinged at the fore and aft jambs that swing out and fold back flat against the frame, then a boarding stair that slides out of the sill's slot and lets down to the floor. It also makes the frame and leaves solid to someone on foot and lets them walk in through it. Your ship and the NPC ships both use it, loaded by path.",
+  "principles": "- No class name: loaded by path, so it hot-reloads into a running game.\n- The hole in the hull is ShipKit.fuselage's (the design's lay \"hatch\") and the passage through the hold's wall is the insides'; this file only reads that lay, so hull, insides and doors always agree.\n- Nothing new on the live ships: the doors are one child node \"CargoDoors\" (found by name, made when missing or when its signature changes; the old single \"CargoHatch\" leaf is removed), its state the ship's metas (\"cargo_to\" the goal, \"cargo_k\" where it is).\n- Leaves, stair and rails are shared meshes, one per size; time-paced, not frame-paced.",
+  "change": "- To move or resize the hatch, change the hull design's lay \"hatch\" (MinoanShip, EmpireHulls) and ShipKit's HATCH_ consts, not this file.\n- Open or shut it through the ships' set_cargo_open (it sets \"cargo_to\"); read cargo_open_k for how far it is.\n- The timing is OPEN_TIME, LEAVES_K and SLIDE_K at the top.\n- tests/test_ships.gd and tests/test_hatch_walk.gd check the doors and the walk in."
  },
  "blocks": {
   "const OPEN_TIME": {
-   "hash": "7b7409ab06ca",
-   "role": "How long the hatch takes to swing from shut to open (2.4 s) and how thick its leaf is.",
-   "change": "Raise `OPEN_TIME` for a slower door; the station's loader waits on cargo_open_k, so it adapts. `LEAF_T` also sets the lip's height above the sill in `door_of` - keep them together."
+   "hash": "057f7a0a449d",
+   "role": "The hatch's timing and sizes: 4 s from shut to open, the leaves done by half of it, the stair slid out by 0.72 and then let down; the leaf's thickness, how far it reaches over the frame, its gap off the frame's face, the stair's place in the sill, its section length, tread spacing and the height of someone on foot.",
+   "change": "Change the opening's pace with OPEN_TIME, LEAVES_K and SLIDE_K. LEAF_GAP, STAIR_IN and the slot are ShipKit's: change them there so the hull and these agree."
   },
   "var _meshes": {
    "hash": "d5d013a5794e",
@@ -16,32 +16,32 @@
    "change": "Leave it to `leaf_mesh`; empty it to see a changed leaf design on ships made afterwards (live leaves keep their mesh until rebuilt)."
   },
   "func door_of": {
-   "hash": "68da42cd1b2d",
-   "role": "The hatch's points in ship space: where its sill meets the hull, which way is out, its width and height, the lip (the open leaf's outer edge) and a spot just inside on the hold's floor.",
-   "how": "Takes the middle of the lay's z0..z1 at the sill's height y0 on the hull's face x, points out along +x (starboard), and puts the lip one leaf's height out from the sill (the leaf lies flat when open) and `inside` a metre in from the hold's wall `hold_x`. An empty lay gives an empty dictionary.",
-   "why": "The loader in the station and the walker need the same points the leaf swings to; computing them from the lay alone keeps them right for every hull without building anything.",
-   "change": "If the leaf opens a different way (e.g. upward), change `lip` and `out` here with `step`'s rotation. Callers check for an empty result - ships without a hatch."
+   "hash": "886eaab0f245",
+   "role": "The hatch's door for the loader and the cargo arm: where it is, which way it faces, its width and height, the lip a crate rolls over, and the point inside the hold.",
+   "how": "Reads the hatch's lay (x, y0, z0, z1, y1) and gives its sill point, its outward direction (+x), a lip set out by the leaf gap and thickness, a point a metre in from the hold's wall, and the frame's face xs.",
+   "why": "The loader's deck and the arm's pick point must meet the very sill the passage and the hold's floor use, so everything reads one description.",
+   "change": "Add a field here when the loader needs another point. The lip offset follows LEAF_GAP and LEAF_T."
   },
   "func leaf_mesh": {
-   "hash": "d76509359575",
-   "role": "Builds (once per size) the hatch's leaf: a plate in an iron frame, a coloured band outside, treads across its inside, hazard stripes along its edges and three hinge knuckles at its sill.",
-   "how": "An EmpireKit.Mesher draws boxes and cylinders with its colour slots (MAIN, IRON, ACCENT, STEEL, HAZARD) with the hinge line at the origin, the leaf rising +y and its outer face at x 0; the treads are spaced every 0.3 m. The result is cached under its size.",
-   "why": "With the hinge at the origin, swinging it open is a single rotation about z. Colour slots let the empire's hull material paint it like the rest of the ship. One shared mesh per size keeps the draw cheap.",
-   "change": "Keep the hinge at the origin and the outer face at x 0, or `step`'s rotation and `door_of`'s lip go wrong. Add detail with more `boxat` / `cyl` calls in the slots; the cache key is the size, so restart the cache (`_meshes`) to see edits."
+   "hash": "bea5b6b90cd7",
+   "role": "One leaf's mesh: a plate in a frame with ribs on its inside, a band and a hazard stripe on its outside, a low handle and the hinge knuckles.",
+   "how": "Boxes and cylinders from EmpireKit's Mesher in the empire's zones, cached by size and side. Its hinge edge is at the origin and it runs along z (sign by side).",
+   "why": "The hinge at the origin lets the leaf turn about its edge. The handle is low and the ribs inside so that folded back, the face to the hull is the plain side.",
+   "change": "Change the boxes for another look; keep the hinge at the origin."
   },
   "func step": {
-   "hash": "e00ecea57736",
-   "role": "Each frame: makes the ship's leaf if it's missing, places it at the hatch, moves it toward open or shut as the ship's \"cargo_to\" meta asks - and its floodlight with it.",
-   "how": "Finds \"CargoHatch\" under `holder` (else makes it, a little larger than the hole so it covers the edges, painted with the empire's hull material), sets its position at the sill, moves \"cargo_k\" toward \"cargo_to\" by delta / OPEN_TIME and rotates the leaf a quarter turn outward about its sill, eased with smoothstep; then `_lamp` with the same openness.",
-   "why": "Made-if-missing and state in metas obey the live-reload rule (no new member variables on live ships); repositioning every frame follows a rebuilt hull. Time-paced so it opens in the same time at any frame rate.",
-   "change": "Call it every frame from the ship's process with the same `holder` (the node the hull mesh hangs from). To change the swing, change the rotation and keep `door_of` in step."
+   "hash": "2fcc1038911d",
+   "role": "Each frame: moves the hatch toward where it is going, makes the doors if needed and poses them, and drives the floodlight.",
+   "how": "Drops the old single \"CargoHatch\" node if a ship still has one, moves \"cargo_k\" toward \"cargo_to\" by delta over OPEN_TIME, then calls _parts, _pose and _lamp.",
+   "why": "Time-paced so it takes the same seconds at any frame rate; the old leaf removed so a running game changes over without a restart.",
+   "change": "The work is in the three calls. Change the speed with OPEN_TIME."
   },
   "func _lamp": {
-   "role": "The cargo door's floodlight: a hooded lamp on the hull over the doorway, lighting the lip, the deck below and the loader at work while the hatch is open.",
-   "how": "Finds \"CargoLamp\" under `holder` (else makes it: the hood's mesh and a SpotLight3D \"Flood\" - warm, 14 m, 58 degrees, no shadows, faded out past 120 m - aimed down and out); places it 0.45 m over the hatch's top, turned so its -z faces off the starboard flank; the light shown once the hatch starts opening, its energy rising with the first third of its swing.",
-   "why": "A port's hall is dim at the ship's flank, under its hull; the loader's work should be seen. Shadowless and faded with distance: cheap, and never one of the few shadowed lights.",
-   "change": "Its aim is the Flood's x rotation; its brightness `light_energy` (4 open). Keep it shadowless (the frame-rate habits: shadows only near).",
-   "hash": "69411b8056e2"
+   "role": "The floodlight over the hatch: a hood and a spot light that lights the doorway and the stair while it is open.",
+   "how": "Made once as a child \"CargoLamp\" (a hood mesh and a SpotLight3D with distance fade, no shadow) and placed each call over the frame's top, facing outward. The light shows from k above 0.01 and its energy rises with k.",
+   "why": "The doorway is dark otherwise; a light with no shadows and a distance fade costs little.",
+   "change": "The light's colour, range and angle are set where it is made.",
+   "hash": "04f79e1a4762"
   },
   "var _hood": {
    "role": "The floodlight's hood mesh, made once and shared by every ship.",
@@ -54,6 +54,146 @@
    "why": "Zones of the hull's own material: painted like the ship, no new material to compile (CosmosWarm already draws the hull's).",
    "change": "Its -z is outward from the hull, +y up; keep the lit face under the housing where the Flood light shines from.",
    "hash": "91a847897848"
+  },
+  "func push": {
+   "role": "How far someone on foot is pushed out of the hatch's leaves and frame.",
+   "how": "Each leaf in its own frame (leaf_xf at the hatch's opening): inside it, out by the nearer face or past its free edge (always past the edge once it's closing on the hull); then the jambs and lintel as boxes, out by the nearest side. The sill is left to be stepped over (floor_at's).",
+   "why": "The leaves and frame are solid at every angle; no one is caught between a leaf and the ship.",
+   "change": "Cosmos's _hull_bumps calls it and cancels the velocity into it. frame_boxes' order (jambs, lintel, sill) is used here.",
+   "hash": "ffdb6a3eb1ee"
+  },
+  "func frame_boxes": {
+   "role": "The frame's members out past the skin, as boxes in ship space.",
+   "how": "From the hatch lay: two jambs, the lintel and the sill, from the skin's outermost to the frame's face, HATCH_FRAME_W thick.",
+   "why": "Collision with simple boxes is cheap and exact enough for a frame.",
+   "change": "Keep the order: push takes the first three (the sill is a floor).",
+   "hash": "9e4f419959bd"
+  },
+  "func passage": {
+   "role": "The way through the open hatch: from the hold's wall to the frame's face, the opening's width and height.",
+   "how": "From the ship's cargo_door - AABB() unless it's fully open.",
+   "why": "Every on-foot rule (floor, carve, boarding, keeping aboard) measures against one box.",
+   "change": "Widen it at hold_x if the hold's wall moves.",
+   "hash": "e46e88b4a9ac"
+  },
+  "func floor_at": {
+   "role": "The floor the open hatch gives someone on foot: the sill and its passage, or the let-down stair's slope.",
+   "how": "In the passage - the sill's height; over the stair - its treads' line from its top down to the ground (floor_y); else -INF.",
+   "why": "Cosmos's hull_top takes it as a floor within a step: walking up the stair onto the sill.",
+   "change": "The stair's shape is stair_of / stair_pose's; this follows them.",
+   "hash": "ea76b345ca7f"
+  },
+  "func way": {
+   "role": "The box the hull's grid is carved by near an open hatch.",
+   "how": "The passage, grown 1.5 m in past the hold's wall and out past the frame - returned only near it.",
+   "why": "The grid carves one box (its faces walls, under it a floor); grown inward, the hold's wall never stops you in the hatch.",
+   "change": "Cosmos's _hatch_way calls it.",
+   "hash": "1c1406ec6533"
+  },
+  "func passage_keep": {
+   "role": "Aboard: keeps you in the open hatch's passage instead of the rooms' walls.",
+   "how": "In the passage at the sill's height, at or past the hold's wall `wall_x` (inside its jambs): you're kept between the jambs, at most a step past the frame's face; else Vector3.INF (the rooms' own walls).",
+   "why": "Interiors' confine would hold you at the hold's wall; this lets you stand in the passage and reach the sill, where Cosmos hands you out.",
+   "change": "Both interiors' confine call it with their hold's wall.",
+   "hash": "a3c56eddb5fa"
+  },
+  "func walked_in": {
+   "role": "Whether someone on foot is in through the open hatch - aboard from here.",
+   "how": "At the sill's height, inside its jambs, past the passage's inner end and short of the skin (or the hold's wall, whichever is further out).",
+   "why": "The hand-over to the interior happens inside the hull, where its floor takes over.",
+   "change": "Cosmos asks it with the walker moving inward.",
+   "hash": "932ab8837076"
+  },
+  "func walked_out": {
+   "role": "Whether someone aboard is at the open hatch's threshold - off the ship from here.",
+   "how": "In the passage at the sill's height, within 0.2 m of the frame's face.",
+   "why": "The hand-over outward happens at the face, where the stair's floor begins.",
+   "change": "Cosmos asks it with the walker moving outward.",
+   "hash": "13aa4664f44f"
+  },
+  "func leaf_angle": {
+   "role": "How far a leaf has swung for an opening k: 0 shut, PI folded right round.",
+   "how": "Takes k over LEAVES_K, clamps it and eases it with smoothstep, times PI.",
+   "why": "The leaves finish before the stair starts, and the ease keeps them from jerking at either end.",
+   "change": "Change LEAVES_K for a quicker or slower swing. A different folded angle changes PI.",
+   "hash": "3c5b204f0c49"
+  },
+  "func leaf_size": {
+   "role": "A leaf's size: half the doorway wide plus the overlap on the jamb, the doorway's height plus the overlap above and below, and its thickness.",
+   "how": "Takes the hatch's z span and y span, halves the width, adds LEAF_OVER and takes a hair off so the two leaves don't touch.",
+   "why": "Shut, the two leaves together cover the doorway and sit over the frame's face, so no gap shows.",
+   "change": "Change LEAF_OVER or LEAF_T for a different overlap or thickness.",
+   "hash": "15ee0aaa471d"
+  },
+  "func leaf_xf": {
+   "role": "A leaf's transform at k: where its hinge is and how it is turned.",
+   "how": "The hinge stands at the fore jamb (or the aft one), LEAF_OVER outside it, off the frame's face by the gap. It turns about the vertical by leaf_angle, one way for the fore leaf and the other for the aft.",
+   "why": "Hinged at the jambs and folded right round, each leaf ends flat against the frame and nothing is left across the doorway. The gap keeps it clear of the frame's rim and handle.",
+   "change": "The pivot is the hinge position; a different hinge side changes the signs.",
+   "hash": "68b6d1c6b76b"
+  },
+  "func stair_of": {
+   "role": "The boarding stair for this hatch and the ground below it: its width, its length, how many nested sections, how long each is and its slope.",
+   "how": "The drop from the sill to the ground gives the length along the slope, with a quarter metre extra; the sections are no longer than STAIR_SECTION, each a little over its share so they nest. Its z puts its strip STAIR_IN from the fore edge.",
+   "why": "The stair has to reach the ground whatever the ship's height, and sit beside the loader's lane, not in it.",
+   "change": "Change the slope or width in ShipKit (HATCH_STAIR_SLOPE, HATCH_STAIR_W), the section length here.",
+   "hash": "6ddc2b5fa5bf"
+  },
+  "func stair_pose": {
+   "role": "Where the stair is at k: its origin, its direction, its angle, how far it is extended and whether it is down.",
+   "how": "From the leaves' end to SLIDE_K it slides out of the sill's slot (a smoothstep); after that it lets down, its angle easing to the one that puts its foot on the floor (clamped), and rises its drop out of the slot as it goes.",
+   "why": "It comes out level, then lowers, so nothing swings through the sill or the leaves. Its foot lands on the real floor under it.",
+   "change": "The two phases' bounds are LEAVES_K and SLIDE_K. The angle's limits are the clamp in want.",
+   "hash": "e84ca339843e"
+  },
+  "func _parts": {
+   "role": "Finds the ship's \"CargoDoors\" node or builds it: two leaves, the stair's sections and the top section's handrails.",
+   "how": "Makes a signature of the hatch, the stair and the empire; if the existing node's matches it is returned, else it is freed and made again. Leaves and stair sections are mesh instances in the empire's hull paint with visibility ranges; the first section carries a child \"Rails\" mesh.",
+   "why": "One node, rebuilt when the hatch changes, so a live edit takes effect without a restart. The rails belong to the top section so they move with it.",
+   "change": "Add a part here and pose it in _pose. Add to the signature anything that should rebuild it.",
+   "hash": "b0f0e5c5fa9b"
+  },
+  "func _pose": {
+   "role": "Poses the doors for k: the leaves, the stair's sections and how high the rails stand.",
+   "how": "Skips work when k and the floor height are the same as last time (a meta). Sets the leaves, hides the stair while stowed, and lays each section along the stair's direction with its reach, one a little lower than the last. The top section's rails are scaled in height by how far the stair is let down.",
+   "why": "The rails lie in the stringers while stowed and sliding, and rise as it lets down, so they never poke through the sill. Posing only on change keeps it cheap.",
+   "change": "The stair's motion is stair_pose's; the rails' rise is the scale here.",
+   "hash": "66df9326fbb5"
+  },
+  "func floor_y": {
+   "role": "The height of the floor the stair comes down to: the ship's own \"floor_y\" meta when it has one, else the ground.",
+   "how": "Reads the meta or falls back to _ground.",
+   "why": "The stair's foot lands on a deck or a pad instead of the ground when the ship stands on one.",
+   "change": "Set the meta where a ship knows its floor.",
+   "hash": "1e077a2c87ce"
+  },
+  "func _ground": {
+   "role": "The ground's height below the ship's origin.",
+   "how": "Takes the rig layout's \"ground\", else minus the ship's rest height, else -4.4.",
+   "why": "A ship without a layout (an old one) still gets a sensible stair.",
+   "change": "Change the fallback only for a ship with neither.",
+   "hash": "00bedece01b8"
+  },
+  "func hatch_of": {
+   "role": "A ship's hatch: its own _hatch if it has one, else the layout's \"hatch\".",
+   "how": "Asks the ship; if it can't answer, reads ShipRig's layout.",
+   "why": "Your ship and the NPC ships tell it differently; this gives one answer for both.",
+   "change": "Add another source here.",
+   "hash": "7f087cb34ffd"
+  },
+  "func stair_mesh": {
+   "role": "One section of the stair: two stringers and its treads.",
+   "how": "Boxes from the Mesher, cached by length, width and slope. Treads are tilted by the slope so they are level once let down; the first has a hazard edge.",
+   "why": "Sections of different widths nest into each other, stowed in the sill's slot.",
+   "change": "STEP sets the tread spacing; the boxes are the look.",
+   "hash": "5591081e7018"
+  },
+  "func rails_mesh": {
+   "role": "The handrails for the stair's top section: posts and a rail each side.",
+   "how": "Posts and a top bar from the Mesher, tilted with the slope, cached by size. Made as a separate mesh so it can be scaled in height.",
+   "why": "Separate, so the rails can lie down in the stringers and rise as the stair is let down.",
+   "change": "Change the post spacing or height here; the rise is in _pose.",
+   "hash": "9e5428fd51b9"
   }
  }
 }

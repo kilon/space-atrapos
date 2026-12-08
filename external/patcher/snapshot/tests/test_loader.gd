@@ -62,6 +62,15 @@ func test_the_looks() -> void:
 
 
 ## The ship's cargo arm (cargo_arm.gd - if it has one) stepped by hand with the loaders (simulated time).
+## Your ship's belly's height at `z` (its hull's sections - MinoanShip.HULL: under it is not in it).
+static func _belly(z: float) -> float:
+	var hl: Array = MinoanShip.HULL
+	for k in hl.size() - 1:
+		if z >= float(hl[k][0]) and z <= float(hl[k + 1][0]):
+			return lerpf(float(hl[k][3]), float(hl[k + 1][3]), (z - float(hl[k][0])) / (float(hl[k + 1][0]) - float(hl[k][0])))
+	return 0.0
+
+
 func _arm_step(s: Node) -> void:
 	var a := s.get_node_or_null("CargoArm") if s else null
 	if a and a.has_method("step"):
@@ -158,7 +167,8 @@ func test_containers_carried_to_your_ship() -> void:
 			top = maxf(top, float(h.get("_speed")))
 			for corner in [Vector3(-0.8, 0.8, -2.1), Vector3(0.8, 0.8, -2.1), Vector3(-1.0, 0.8, 2.6), Vector3(1.0, 0.8, 2.6), Vector3.ZERO]:
 				var l: Vector3 = c.ship.to_local(h.to_global(corner))
-				if absf(l.x) < side - 0.2 and l.z > -28.0 and l.z < 22.4:
+				var hg := CosmosHullGrid.of(c.ship)   # (its solid as shaped, when it's in: under its belly is not in it)
+				if (hg.hits(l, -0.05) if hg != null else (absf(l.x) < side - 0.2 and l.z > -28.0 and l.z < 22.4 and l.y > _belly(l.z))):
 					inside_hull = true
 			var lo := h.get_node_or_null("Holder/Load") as Node3D
 			if lo and lo.visible and not bool(h.get("_carry")) and ph != "hand":
@@ -366,6 +376,8 @@ func test_an_npc_trader_is_served_before_it_lifts_off() -> void:
 	var trips := 0
 	var outs := 0
 	var stayed := true
+	var deck_off := 0.0
+	var handed_on := 0
 	for k in int(500.0 / DT):
 		ld.call("_serve_npc", DT)
 		for h in crew:
@@ -375,6 +387,16 @@ func test_an_npc_trader_is_served_before_it_lifts_off() -> void:
 			wh.call("_process", DT)
 		_arm_step(s)
 		s._process(DT)
+		var arm := s.get_node_or_null("CargoArm")
+		var dv: Variant = arm.call("delivered") if arm and arm.has_method("delivered") else null
+		if dv is Node3D and is_instance_valid(dv) and not (dv as Node3D).has_meta("t_seen"):   # (set down on a loader's deck: its bottom on the deck's top)
+			(dv as Node3D).set_meta("t_seen", true)
+			for h in crew:
+				if str(h.get("_phase")) == "hand":
+					var top: float = (h.global_transform * Vector3(0, float(h.get("_h")) + float((h.get("_look") as Dictionary)["deck_h"]), 0)).y
+					var off := (dv as Node3D).global_position.y - top
+					deck_off = off if absf(off) > absf(deck_off) or off < 0.0 else deck_off
+					handed_on += 1
 		for h in crew:
 			var ph := str(h.get("_phase"))
 			if ph != str(h.get_meta("t_last", "")) and str(h.get_meta("t_last", "")) == "hand":
@@ -390,6 +412,7 @@ func test_an_npc_trader_is_served_before_it_lifts_off() -> void:
 	check(s.has_meta("cargo_plan") and not (s.get_meta("cargo_plan") as Dictionary).is_empty(), "its manifest read")
 	check(trips == 4 and outs == 2, "its two containers off and its two on (%d trips, %d out)" % [trips, outs])
 	check(stayed, "it stayed down its lift while the loaders worked")
+	check(handed_on >= 1 and deck_off >= -0.001 and deck_off < 0.03, "the arm set them down on a loader's deck's top (%d, %.3f off it at the most)" % [handed_on, deck_off])
 	for k in int(60.0 / DT):
 		s._process(DT)
 		if s._pad_phase != 3:

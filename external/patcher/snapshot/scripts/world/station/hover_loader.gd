@@ -101,7 +101,8 @@ static func look_of(_emp := "") -> Dictionary:
 
 
 ## A container (a Node3D: its mesh a child, its origin its bottom centre, meta "container") in style `style`
-## (ContainerLook's seed) and empire `emp`'s paint - the loaders', the arms', the holds'.
+## (ContainerLook's seed) in the containers' one paint (ContainerLook.material - `emp` kept for its callers) - the
+## loaders', the arms', the holds' look alike.
 static func make_container(style := 0, emp := "") -> Node3D:
 	var n := Node3D.new()
 	n.name = "Container"
@@ -110,7 +111,7 @@ static func make_container(style := 0, emp := "") -> Node3D:
 	var mi := MeshInstance3D.new()
 	mi.name = "Mesh"
 	mi.mesh = (load(BOX) as GDScript).call("mesh_of", style)
-	mi.material_override = EmpireKit.mat("hull", emp if EmpireKit.LOOKS.has(emp) else "minoa")
+	mi.material_override = (load(BOX) as GDScript).call("material")   # (the containers' one paint, wherever they are: `emp` not theirs)
 	n.add_child(mi)
 	return n
 
@@ -421,13 +422,16 @@ func step(delta: float) -> void:
 				if not _carry:
 					wh.call("set_slot", _slot, false)   # (off the beams: on its deck)
 					_carry = true
-					_set_load_style(int(wh.call("style_of", _slot)))
+					_set_load_style(int(wh.call("style_in", _slot)) if wh.has_method("style_in") else int(wh.call("style_of", _slot)))
 		"rack_lift":   # (in: lifted off the beams, clamped; out: unclamped, set down on them)
 			if _trip == "in":
 				_clamp_to(1.0, delta)
 				if _lift_to(over, delta) and _clamp >= 1.0:
 					_phase = "rack_out"
 			elif _clamp_to(0.0, delta) and _lift_to(under, delta):
+				var ld := get_node_or_null("Holder/Load") as Node3D
+				if ld and wh.has_method("set_style"):
+					wh.call("set_style", _slot, int(ld.get_meta("style", 0)))   # (its place shows it as it came: its own style)
 				wh.call("set_slot", _slot, true)   # (on the beams)
 				_carry = false
 				_phase = "rack_out"
@@ -454,9 +458,11 @@ func step(delta: float) -> void:
 			var turned := _turn_to(hd["face"], delta)
 			var lifted := _lift_to(float(hd["lift"]), delta)
 			var arm: Node = hd.get("arm")
-			if turned and lifted and (_open_k() >= 0.98 if arm == null else (not is_instance_valid(arm) or bool(arm.call("clear")))):
-				_phase = "in_to_pick"   # (the arm up and in, out of its way - or the hatch open)
+			_ship_call("set_cargo_open", [true])   # (its leaves swung back before it comes in: they sweep the deck in front of the hatch)
+			if turned and lifted and _open_k() >= 0.98 and (arm == null or not is_instance_valid(arm) or bool(arm.call("clear"))):
+				_phase = "in_to_pick"   # (the hatch open, the arm up and in out of its way)
 		"in_to_pick":
+			_tell_deck(hd)
 			if _drive_to(hd["at"], hd["face"], delta, CREEP, true):
 				_phase = "hand"
 				_t = 0.0
@@ -465,9 +471,13 @@ func step(delta: float) -> void:
 				if _trip == "out" and _hand.get("arm") == null:
 					_set_load_style(randi() % 3)
 		"hand":   # (the container across: to the arm or from it - or slid through the hatch)
+			_tell_deck(hd)
 			if _hand_over(hd, delta):
 				_phase = "back_out"
 		"back_out":
+			var arm0: Node = hd.get("arm")
+			if arm0 != null and is_instance_valid(arm0) and arm0.has_meta("deck_gy") and int(arm0.get_meta("deck_by", 0)) == get_instance_id():
+				arm0.remove_meta("deck_gy")   # (gone from the hatch: its deck no longer the arm's to reach)
 			if _drive_to(hd["stand"], hd["face"], delta, CREEP, true, true):
 				_phase = "lower"
 				if hd.get("arm") == null and not _crew_coming():
@@ -481,6 +491,17 @@ func step(delta: float) -> void:
 					_done()
 	_door_free()
 	_place(delta)
+
+
+## (At the hatch, its deck held up level with the sill) The arm told where its deck's top is - world y (its meta
+## "deck_gy", "deck_by" this loader): the container set on it and taken off it there, no other height.
+func _tell_deck(hd: Dictionary) -> void:
+	var arm: Node = hd.get("arm")
+	var holder := get_node_or_null("Holder") as Node3D
+	if arm == null or not is_instance_valid(arm) or holder == null:
+		return
+	arm.set_meta("deck_gy", (global_transform * Vector3(0, _h + float(_look["deck_h"]), 0)).y)
+	arm.set_meta("deck_by", get_instance_id())
 
 
 ## The trip done: home next (or the next trip).
@@ -536,7 +557,7 @@ func _hand_over(hd: Dictionary, delta: float) -> bool:
 					set_meta("asked", true)
 				return false
 			var got: Variant = arm.call("delivered")
-			if got is Node3D and is_instance_valid(got):
+			if is_instance_valid(got) and got is Node3D:
 				_adopt(got as Node3D)
 				_carry = true
 			return false
@@ -597,6 +618,7 @@ func _set_load_style(style: int) -> void:
 		var mi := ld.get_node_or_null("Mesh") as MeshInstance3D
 		if mi:
 			mi.mesh = (load(BOX) as GDScript).call("mesh_of", style)
+			mi.material_override = (load(BOX) as GDScript).call("material")
 
 
 ## The crew's turn at the ship: free, or this one's - taken; else another's.
@@ -1059,7 +1081,7 @@ func _hand_now() -> Dictionary:
 		var to_ship := Vector3(sc.x - P.origin.x, 0, sc.z - P.origin.z)
 		var fc := cz if cz.dot(to_ship) >= 0.0 else -cz
 		var at := Vector3(P.origin.x, 0, P.origin.z) + fc * dz
-		return {"face": fc, "at": at, "lift": P.origin.y - dh, "stand": at - fc * STAND_OFF, "arm": arm}
+		return {"face": fc, "at": at, "lift": P.origin.y - dh, "stand": _stand_out(at, -fc), "arm": arm}
 	var cd: Dictionary = {}
 	if s != null and s.has_method("cargo_door"):
 		cd = s.call("cargo_door")
@@ -1077,6 +1099,27 @@ func _hand_now() -> Dictionary:
 	var at := centre + out * -dz
 	return {"face": -out, "at": at, "lift": door.y - dh + 0.03, "stand": at + out * STAND_OFF, "arm": null,
 		"door": door, "lip": lip, "inside": inside, "out": out}
+
+
+## Where it lines up, out from `at` the way `out` (flat, the port's frame): STAND_OFF out, or further - out of the box
+## it keeps round its ship (_ship_box) by half a metre, so its ways to and from there never cut under the hull.
+func _stand_out(at: Vector3, out: Vector3) -> Vector3:
+	var t := STAND_OFF
+	var bx := _ship_box()
+	if bx.size() == 5:
+		var d := Vector3(at.x, 0, at.z) - (bx[0] as Vector3)
+		var need := INF
+		for k: Array in [[bx[1], bx[3]], [bx[2], bx[4]]]:
+			var f := out.dot(k[0])
+			var u := d.dot(k[0])
+			if absf(u + f * t) >= float(k[1]) + 0.5:
+				need = t
+				break
+			if absf(f) > 0.3 and signf(f) == signf(u):
+				need = minf(need, (float(k[1]) + 0.5 - absf(u)) / absf(f))
+		if need < INF:
+			t = maxf(t, need)
+	return at + out * t
 
 
 ## Its parts where they are: its hull hovering (its deck's lift, a gentle bob, leaning into its turns and its

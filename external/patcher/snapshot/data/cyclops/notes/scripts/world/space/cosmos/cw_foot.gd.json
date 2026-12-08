@@ -111,18 +111,18 @@
    "change": "Undo here anything `get_out` sets up."
   },
   "func _ramp_crossing": {
-   "role": "Walking on and off your ship by its ramp.",
-   "how": "Aboard: past the ramp's foot going away - onto the hangar or the ground. Outside: at the foot, its half width (ramp_half_w) and the ground's height (ramp_end_y), going in - aboard, cargo stacked.",
-   "why": "Which way you walk decides it - no flicker at the foot.",
-   "change": "Both interiors answer ramp_down, foot_z, ramp_half_w, ramp_end_y.",
-   "hash": "fbf233256fdf"
+   "role": "Walking on and off your ship by its ramp - or through its open cargo hatch.",
+   "how": "First the hatch: aboard, moving out along the ship's +x and at the sill's face (CargoHatch.walked_out) - onto the hangar or the ground; outside, moving in and in its passage past the skin (walked_in) - aboard, cargo stacked. Then the ramp: aboard, past its foot going away - off; outside, at its foot, its half width (ramp_half_w) and the ground's height (ramp_end_y), going in - aboard.",
+   "why": "Which way you walk decides each crossing, so nothing flickers at a threshold; the hatch's checks come from CargoHatch so the ship's opening and its floors agree.",
+   "change": "Both interiors answer ramp_down, foot_z, ramp_half_w, ramp_end_y; the hatch's thresholds live in CargoHatch (walked_in / walked_out).",
+   "hash": "fa4a900addb8"
   },
   "func _npc_boarding": {
-   "role": "Up a trader's ramp from a port or a field, and off it - and aboard it wherever it goes.",
-   "how": "Aboard another's ship (not your own fitted hull, which is a CosmosNpcInterior too): lost decks handled, ports opened under its pad, off at its foot onto the ground or the hangar; outside: every ship near with its ramp down - stepped aboard.",
-   "why": "Riding traders is its own system; your ship's ramp is _ramp_crossing's.",
-   "change": "Keep the `walker.deck != ship.interior` guard: your fitted hull's insides share the class.",
-   "hash": "b7c8d46846d5"
+   "role": "Up a trader's ramp or through its open cargo hatch from a port or a field, off it the same ways - and aboard it wherever it goes.",
+   "how": "Aboard another's ship (not your own fitted hull, which is a CosmosNpcInterior too): lost decks handled, ports opened under its pad; out at its cargo hatch's sill (CargoHatch.walked_out) or its ramp's foot onto the ground or the hangar. Outside: field and hired ships, and those on your port's pad with their ramp down or hatch open - in through the hatch (_hatch_in) or up the ramp's steps.",
+   "why": "Riding traders is its own system; your ship's ramp and hatch are _ramp_crossing's.",
+   "change": "Keep the `walker.deck != ship.interior` guard: your fitted hull's insides share the class. A port's ship boards by its hatch only while it's open - the ramp's steps want its ramp down.",
+   "hash": "42f7de544df8"
   },
   "func _field_open": {
    "hash": "b6b5c880c4f7",
@@ -153,18 +153,18 @@
    "hash": "de85f96bceab"
   },
   "func _hull_bumps": {
-   "hash": "48c7bfb3a13a",
-   "role": "Holds your body out of landed ships' hulls.",
-   "how": "In each ship's own space, pushes balls at `HULL_PROBES` heights out of the grid (the doorway cut out), moves you, and removes the velocity going into the skin.",
-   "why": "Stopping rather than bouncing makes walking along a hull feel solid but smooth.",
+   "hash": "aaf684a73fe9",
+   "role": "Holds your body out of landed ships' hulls - and out of their cargo hatches' leaves and frames.",
+   "how": "In each ship's own space, pushes balls at `HULL_PROBES` heights out of the grid (the stern doorway cut out - or, by an open cargo hatch, its passage), then out of the hatch's leaves and frame (CargoHatch.push) at any angle of their swing; moves you and removes the velocity going into the skin.",
+   "why": "Stopping rather than bouncing makes walking along a hull feel solid but smooth; a leaf swinging into you pushes you out of its way, never traps you.",
    "change": "Probe heights start above a step so you can still step onto low parts; change `HULL_PROBES` with `HULL_STEP`."
   },
   "func hull_top": {
-   "hash": "ab83b57c5830",
-   "role": "The top of a landed hull under a point, if no more than a step above it - for standing on wings and backs.",
-   "how": "Asks each near grid's `top_below` in its ship's space and keeps the highest.",
-   "why": "The walker's floor test uses it, so hulls become ground you can stand on.",
-   "change": "Returns `Vector3.INF` for none; callers test that."
+   "hash": "0a96bd48ec41",
+   "role": "The top of a landed hull under a point, if no more than a step above it - for standing on wings and backs, and on an open cargo hatch's stair and sill.",
+   "how": "Asks each near grid's `top_below` in its ship's space (the hatch's way carved near it) and keeps the highest; the hatch's floor (CargoHatch.floor_at) counts as a top if it's within a step.",
+   "why": "The walker's floor test uses it, so hulls and their stairs become ground you can stand on.",
+   "change": "Returns `Vector3.INF` for none; callers test that. Never a floor more than HULL_STEP up: a deck snaps you up to it."
   },
   "func hull_floor": {
    "hash": "afcde45deb26",
@@ -249,6 +249,25 @@
    "how": "The station and system it was left at, the pad it's docked on, or \"out there\".",
    "why": "Shared by `ship_note` and the HUD.",
    "change": "Reads `ship_at` from the save's extras; keep that key's shape."
+  },
+  "func _hatch_in": {
+   "role": "Whether you've just walked in through a trader's open cargo hatch.",
+   "how": "Moving inward (against its +x) and in its passage past the skin, in the ship's space (CargoHatch.walked_in).",
+   "why": "The field and the port boardings ask the same thing; one place says it.",
+   "change": "The threshold itself is CargoHatch.walked_in's.",
+   "hash": "a843d738b875"
+  },
+  "const HATCH": {
+   "role": "The cargo hatch's script, loaded by path (no class name: hot-reloads).",
+   "change": "Move the file, change the path.",
+   "hash": "3e1215c32eb8"
+  },
+  "func _hatch_way": {
+   "role": "The way through a ship's open cargo hatch near you - the box the hull's grid is carved by there.",
+   "how": "AABB() unless the ship has a cargo door and it's fully open; then CargoHatch.way: its passage grown into the hold and out past the frame, only while you're near it.",
+   "why": "The hull's grid carves one door box; by the hatch it's that, elsewhere the stern doorway's.",
+   "change": "Grow it in CargoHatch.way if the hold's wall still catches you.",
+   "hash": "e44585d110b6"
   }
  }
 }

@@ -27,6 +27,7 @@ const SMALL := 13.0            # the half length (m) Morpheas shows a small desi
 const BIG := 40.0
 const TALL_HATCH := 7.0        # m: the cargo hatch's height on the big ones (freighters, haulers: tall holds, containers three high)
 const TALL_HATCH_REACH := 40.0 # m: a half length from which a ship's that big
+const HATCH_LOW := 2.5         # m: the lowest a cargo hatch is made, under wings that cross a taller one (a container through, TraderInteriorLook.HATCH_PASS) - _hatch_fitted
 const HATCH_AT := 0.45         # a big ship's cargo hatch: this far from its nose to its stern (its hold's - TraderInteriorLook)
 const VARIANTS := 2
 const BIG_KINDS := ["trader", "freighter", "hauler"]
@@ -528,7 +529,11 @@ static func design(emp: String, big: bool, v: int, reach: float, props := {}, sp
 	d.v = v
 	if big:
 		d.set_meta("hatch_at", HATCH_AT)   # (a cargo hatch in its starboard flank, into its hold - ShipKit.fuselage, CargoHatch)
-		if reach >= TALL_HATCH_REACH:
+		if props.has("hatch_at"):
+			d.set_meta("hatch_at", float(props["hatch_at"]))   # (moved clear of its wings - _hatch_fitted)
+		if props.has("hatch_h"):
+			d.set_meta("hatch_h", float(props["hatch_h"]))   # (lowered under its wings - _hatch_fitted)
+		elif reach >= TALL_HATCH_REACH:
 			d.set_meta("hatch_h", TALL_HATCH)   # (a freighter's, a hauler's: into a tall hold - its containers stacked)
 		d.set_meta("ports_at", true)   # (windows down its flanks where its lounge is - ShipKit.fuselage, TraderInteriorLook)
 	match emp:
@@ -540,7 +545,42 @@ static func design(emp: String, big: bool, v: int, reach: float, props := {}, sp
 		"cyclades": _cyclades(d)
 		"pirates": _pirates(d)
 		_: _plain(d)
-	return ShipKit.finish(d)
+	var out := ShipKit.finish(d)
+	if big and not props.has("hatch_fit") and not ShipKit.hatch_part_clashes(out).is_empty():
+		return _hatch_fitted(emp, v, reach, props, split, out)
+	return out
+
+
+## (design) A big design whose cargo hatch the wings' roots or other moving parts cross - flying, or folded landed:
+## the design again with its hatch fitted clear - first its top lowered under the lowest of them (by its frame and a
+## hand's breadth; never under HATCH_LOW), else the hatch moved along the flank (fore, then aft) and lowered there if
+## it must. None clear: `out` as it was (tests/test_ships.gd names it).
+static func _hatch_fitted(emp: String, v: int, reach: float, props: Dictionary, split: bool, out: Dictionary) -> Dictionary:
+	var cands: Array = []
+	for at: float in [HATCH_AT, 0.38, 0.52, 0.32, 0.58, 0.26, 0.64, 0.2, 0.7]:
+		var p2 := props.duplicate()
+		p2["hatch_fit"] = true
+		p2["hatch_at"] = at
+		var o2 := out if at == HATCH_AT else design(emp, true, v, reach, p2, split)
+		var cl := ShipKit.hatch_part_clashes(o2)
+		if cl.is_empty():
+			return o2
+		var low := INF
+		for c: Array in cl:
+			low = minf(low, (c[0] as AABB).position.y)
+		var hc: Dictionary = o2["lay"]["hatch"]
+		var hh := low - ShipKit.HATCH_FRAME_W - 0.06 - 0.1 - float(hc["y0"])
+		if hh < HATCH_LOW or hh >= float(hc["y1"]) - float(hc["y0"]):
+			continue
+		p2["hatch_h"] = hh
+		o2 = design(emp, true, v, reach, p2, split)
+		if ShipKit.hatch_part_clashes(o2).is_empty():
+			return o2
+	var p3 := props.duplicate()   # (a row of ribs down the flank, no gap a hatch fits: the ones over it left off that side)
+	p3["hatch_fit"] = true
+	p3["hatch_ribs"] = true
+	var o3 := design(emp, true, v, reach, p3, split)
+	return o3 if ShipKit.hatch_part_clashes(o3).is_empty() else out
 
 
 # --- What every design shares -----------------------------------------------------------------------
@@ -1037,8 +1077,11 @@ static func _wings(d: ShipKit.Design, paths: Array, fold := 0.0, hinge := Vector
 			m = p["skin"]
 			back = Transform3D(Basis.IDENTITY, -at)
 		var m0 := m
+		var gone := _over_hatch(d, paths) if side > 0.0 else []
 		for wi in paths.size():
 			var w: Array = paths[wi]
+			if wi in gone:   # (a rib over the cargo hatch, the hatch fitted no other way: left off on that side - _hatch_fitted)
+				continue
 			if wi > 0:   # (another blade: a part of its own, folding with the first - in parts, a moving part of its own too)
 				var id2 := wid + str(wi)
 				var r1: Vector3 = w[0][0][0]
@@ -1061,9 +1104,33 @@ static func _wings(d: ShipKit.Design, paths: Array, fold := 0.0, hinge := Vector
 		var tip: Array = (paths[0][0] as Array)[-1]
 		var tp: Vector3 = tip[0]
 		d.use(wid)
-		if float(d.p("tip_light")) > 0.0 and int(d.p("running_lights", 0)) == 0:
+		if float(d.p("tip_light")) > 0.0 and int(d.p("running_lights", 0)) == 0 and not (0 in gone):
 			ShipKit.lamp(m0, back * Vector3(tp.x * side, tp.y, tp.z), clampf(d.S * 0.005, 0.06, 0.2) * float(d.p("tip_light")), EmpireKit.LAMP_GREEN if side > 0.0 else EmpireKit.LAMP_RED)
 	d.use(was)
+
+
+## (_wings) Which of the right wing's blades `paths` cross its cargo hatch's way - only when the design was asked to
+## (props "hatch_ribs": a row of ribs down the flank no hatch fits between - _hatch_fitted): along it, over its frame
+## and a hand's breadth, at its height.
+static func _over_hatch(d: ShipKit.Design, paths: Array) -> Array:
+	var out: Array = []
+	if not d.props.has("hatch_ribs") or not d.lay.has("hatch"):
+		return out
+	var hc: Dictionary = d.lay["hatch"]
+	var m := ShipKit.HATCH_FRAME_W + 0.5
+	for wi in paths.size():
+		var lo := INF
+		var z0 := INF
+		var z1 := -INF
+		for q: Array in paths[wi][0]:
+			var p: Vector3 = q[0]
+			var c: Vector3 = q[1]
+			lo = minf(lo, minf(p.y - absf(c.y), p.y - float(q[2])))
+			z0 = minf(z0, p.z - absf(c.z))
+			z1 = maxf(z1, p.z + absf(c.z))
+		if z1 > float(hc["z0"]) - m and z0 < float(hc["z1"]) + m and lo < float(hc["y1"]) + m:
+			out.append(wi)
+	return out
 
 
 ## The right wing's `paths` as the wings' properties have them: another type in its place (from the first

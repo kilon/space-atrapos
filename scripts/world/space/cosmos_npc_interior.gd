@@ -19,6 +19,7 @@ extends Node3D
 
 const SLICE := TraderInteriorLook.SLICE
 const CREW := preload("res://scripts/world/life/ship_crew.gd")
+const CABIN_DOORS := preload("res://scripts/world/space/cabin_doors.gd")   # (its crew rooms' doors: a child "CabinDoors")
 const DOOR_HW := TraderInteriorLook.DOOR_HW
 const DOOR_H := TraderInteriorLook.DOOR_H
 const MAX_HW := TraderInteriorLook.MAX_HW
@@ -116,6 +117,7 @@ func _process(delta: float) -> void:
 	_lift_process(delta)
 	_hold_redraw()
 	CREW.tick(self, emp, delta)   # (its crew: made as you come near, let go as you leave)
+	CABIN_DOORS.tick(self, delta)   # (its cabins' doors: made if missing, open before whoever comes up to them)
 	_light_t -= delta
 	if _light_t <= 0.0 and not _lights.is_empty():   # (its lamps lit only with you aboard - from outside, their strips glow through the door)
 		_light_t = 0.25
@@ -257,9 +259,8 @@ func _hold_contract() -> void:
 	ship.set_meta("hold_count", clampi(int(ship.get_meta("hold_count", hd.get("count", 0))), 0, slots.size()))
 	if ship.has_meta("container_drop"):
 		ship.remove_meta("container_drop")   # (the old single drop spot: the places now)
-	var mmi := get_node_or_null("HoldContainers") as MultiMeshInstance3D
-	if mmi:
-		mmi.set_meta("drawn", -1)
+	if has_meta("hold_drawn"):
+		remove_meta("hold_drawn")   # (its containers drawn again)
 	_hold_redraw()
 
 
@@ -268,43 +269,33 @@ func hold_changed() -> void:
 	_hold_redraw()
 
 
-## (Each frame - and hold_changed) The containers standing in its hold drawn as the ship's "hold_count" has it (a child "HoldContainers",
-## made if missing - redrawn only when it changes), the lowest level's in the walker's way (meta "hold_blocks").
+## (Each frame - and hold_changed) The containers standing in its hold drawn as the ship's "hold_count" has it, each in
+## its own style ("hold_styles") and the containers' one paint (ContainerLook.draw: "HoldContainers0".."2", made if
+## missing - redrawn only when that changes), the lowest level's in the walker's way (meta "hold_blocks").
 func _hold_redraw() -> void:
 	if ship == null or not ok:
 		return
 	var slots: Array = ship.get_meta("hold_slots", [])
 	var n := clampi(int(ship.get_meta("hold_count", 0)), 0, slots.size())
-	var mmi := get_node_or_null("HoldContainers") as MultiMeshInstance3D
-	if mmi and int(mmi.get_meta("drawn", -1)) == n:
+	var CL := load("res://scripts/world/looks/container_look.gd")
+	var styles: Array = CL.call("hold_styles", ship, n)
+	var key := "%d/%s" % [n, str(styles)]
+	if str(get_meta("hold_drawn", "")) == key:
 		return
-	if mmi == null:
-		if slots.is_empty():
-			return
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		var own: Variant = ShipInteriorLook._container_own()
-		if own is Mesh:
-			mm.mesh = own
-		else:
-			var mk := EmpireKit.Mesher.new()
-			ShipInteriorLook.container(mk, Vector3.ZERO)
-			mm.mesh = mk.commit()
-		mmi = MultiMeshInstance3D.new()
-		mmi.name = "HoldContainers"
-		mmi.multimesh = mm
-		mmi.material_override = EmpireKit.mat("inside", emp)
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mmi)
+	set_meta("hold_drawn", key)
+	var old := get_node_or_null("HoldContainers")   # (the one paint they all had before: drawn again as the port's own - ContainerLook.draw)
+	if old:
+		remove_child(old)
+		old.queue_free()
 	var c := ShipInteriorLook.CONTAINER
-	mmi.multimesh.instance_count = n
+	var xfs: Array = []
 	var hb: Array = []
 	for i in n:
 		var p: Vector3 = slots[i]
-		mmi.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, PI * 0.5), p))
+		xfs.append(Transform3D(Basis(Vector3.UP, PI * 0.5), p))
 		if absf(p.y - sill) < 0.1:
 			hb.append([p.x - c.z * 0.5 - 0.05, p.z - c.x * 0.5 - 0.05, p.x + c.z * 0.5 + 0.05, p.z + c.x * 0.5 + 0.05])
-	mmi.set_meta("drawn", n)
+	CL.call("draw", self, "HoldContainers", xfs, styles)   # (the port's containers, as they came off the arm: their own look and paint)
 	set_meta("hold_blocks", hb)
 
 
@@ -527,7 +518,7 @@ func _lift_process(delta: float) -> void:
 ## Someone of its own aboard (its pilot in his seat, its crew walking it - children of it)?
 func _crewed() -> bool:
 	for ch in get_children():
-		if not (ch is GeometryInstance3D or ch is OmniLight3D) and ch.name != "Crew":   # (its crew: let go with the rest)
+		if not (ch is GeometryInstance3D or ch is OmniLight3D) and ch.name != "Crew" and ch.name != "CabinDoors":   # (its crew: let go with the rest; its doors)
 			return true
 	return false
 
@@ -584,6 +575,10 @@ func _confine_up(p: Vector3, m: float, k := 1) -> Vector3:
 func confine(l: Vector3, m: float) -> Vector3:
 	if not ok:
 		return l
+	if ship and ship.has_method("cargo_door") and float(ship.get_meta("cargo_k", 0.0)) >= 0.999:   # (its cargo hatch open: its passage walked)
+		var hp: Vector3 = load("res://scripts/world/models/cargo_hatch.gd").passage_keep(ship, l, m, _hw_at(l.z))
+		if hp != Vector3.INF:
+			return hp
 	var up := _up()
 	if not up.is_empty() and not on_ramp(l):
 		if ShipInteriorLook.on_lift(lift_w(), l, lift_y()):
@@ -593,7 +588,7 @@ func confine(l: Vector3, m: float) -> Vector3:
 			return ShipInteriorLook.keep_on_stair(st, l, m)
 		var k := level_of(l)
 		if k >= 1:
-			return _confine_up(l, m, k)
+			return CABIN_DOORS.shut(self, _confine_up(l, m, k), l, m)   # (and through its crew rooms' doors only while they're open)
 	var p := l
 	if not ramp_open():
 		p.z = minf(p.z, z_aft - m)   # (its ramp up: the door shut behind you)
@@ -626,7 +621,7 @@ func confine(l: Vector3, m: float) -> Vector3:
 		if not ShipInteriorLook.lift_at(lift_y(), sill):
 			p = ShipInteriorLook.push_out_of([lf[0], lf[2], float(lf[1]) + 9.0, lf[3]], p, m)   # (out its open side or its ends - never out past the hull's wall it stands by)
 	p.x = clampf(p.x, -hw + m, hw - m)   # (never out through a wall, pushed off a thing)
-	return p
+	return CABIN_DOORS.shut(self, p, l, m)   # (through its crew rooms' doors only while they're open)
 
 
 ## The camera's ray (`o`, `dir`, world) stopped short of the walls across its

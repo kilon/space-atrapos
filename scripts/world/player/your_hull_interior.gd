@@ -145,9 +145,8 @@ func _hold_contract() -> void:
 	ship.set_meta("hold_aisle", hd.get("aisle", {}))
 	if ship.has_meta("container_drop"):
 		ship.remove_meta("container_drop")
-	var mmi := get_node_or_null("HoldContainers") as MultiMeshInstance3D
-	if mmi:
-		mmi.set_meta("drawn", -1)
+	if has_meta("hold_drawn"):
+		remove_meta("hold_drawn")   # (its containers drawn again)
 	var units := int(get_meta("hold_units", -1))
 	if units < 0:
 		var c: Node = ship.get("cosmos")

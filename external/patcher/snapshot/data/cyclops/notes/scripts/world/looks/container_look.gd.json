@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const SIZE": {
-   "hash": "61df4113f36a",
-   "role": "Its size, the units it and a hand box hold, its parts' sizes (posts, castings, ribs), its paint styles.",
-   "change": "UNITS changes how many containers a load is (hover_loader.split); SIZE is read by the arm and the loaders."
+   "hash": "d67865d3288f",
+   "role": "The container's sizes and counts: its size (2.2 across, 1.9 high, 3.0 long), the cargo units it holds, a hand-carried box's units, its posts, castings and ribs, how many paints it comes in, and the one paint everyone uses (the common carriers').",
+   "change": "SIZE must stay under the hatch. PAINT is the empire for the paint; STYLES is how many variants (main, accent, second accent) the meshes and draw() know."
   },
   "var _meshes": {
    "hash": "d5d013a5794e",
@@ -49,6 +49,41 @@
    "why": "One source for both the mesh (mesh_of) and the raw arrays (arrays_of).",
    "change": "Sizes from the consts at the top; keep it unindexed with zones in vertex colours (the holds copy it).",
    "hash": "b12ef92ecc5a"
+  },
+  "func material": {
+   "role": "The one paint every container wears, whatever the port or ship.",
+   "how": "EmpireKit's hull material for PAINT.",
+   "why": "The same box looks the same in the rack, on a loader, in the arm's grip and in a hold.",
+   "change": "Change PAINT.",
+   "hash": "6d199d1d6f74"
+  },
+  "func style_at": {
+   "role": "A default style for the place numbered k: 0, 1 or 2.",
+   "how": "A hash of k modulo STYLES.",
+   "why": "Places with no style kept still vary, the same each time.",
+   "change": "Change the hash for another spread.",
+   "hash": "21f39614471b"
+  },
+  "func hold_styles": {
+   "role": "The styles of a ship's first n hold places.",
+   "how": "Reads the ship's \"hold_styles\" meta for a place and falls back to style_at when it has none.",
+   "why": "A container keeps its style as it moves between rack, loader, arm and hold.",
+   "change": "The meta is written where a container is loaded.",
+   "hash": "81d025b94a23"
+  },
+  "func draw": {
+   "role": "Draws a set of containers under a node, one MultiMesh for each style.",
+   "how": "Sorts the transforms by style, then for each style finds or makes a MultiMeshInstance3D named <base>0..2 (made only if it has some), and sets its instances. No shadows.",
+   "why": "One draw call a style however many containers, and the names let it be updated in place.",
+   "change": "Call it with new transforms to redraw. A new style needs STYLES and mesh_of.",
+   "hash": "b0cf69c77c56"
+  },
+  "func drawn": {
+   "role": "How many containers are drawn under a node for a base name.",
+   "how": "Adds up the instance counts of the <base>0..2 multimeshes.",
+   "why": "Tests and checks can see what is shown without knowing the styles.",
+   "change": "Nothing to change.",
+   "hash": "c170aea0b965"
   }
  }
 }

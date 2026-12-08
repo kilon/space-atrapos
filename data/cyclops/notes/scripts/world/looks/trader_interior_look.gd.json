@@ -13,11 +13,11 @@
    "change": "Keep the signature; put new behaviour in `make`."
   },
   "func make": {
-   "hash": "b132054e5333",
-   "role": "(Worker) Measures the hull and lays out the decks and rooms: returns the layout (widths and ceilings per slice, walls, rooms, blocks, seats, the inner door, the decks over the lower one, the cargo hatch's passage, the windows, the crew's posts, the cabins, the holds' container places) with its meshes, or {} if there's no room to stand.",
-   "how": "Cuts the hull's triangles with a plane through each slice's middle, takes the nearest skin at standing height and the lowest skin above, picks the longest run of standable slices near the stern, runs a door-sized passage to the door and splits the length into rooms. Then asks `_decks` for up to 2/3/4 decks; with decks the lower one becomes the hold and the engine room - its ceiling under the first deck's floor, but forward of a tall hold's end (`tall_to`) under the top deck's floor or the skin (`_under_skin`). Fits the cargo hatch's opening (as tall as ShipKit.HATCH_H and the hull's hole, 0.1 m under the ceiling; the hole's top kept for the lintel), keeps the hull's windows (args[8], ShipKit's lay \"ports\") for the lounge, and builds the mesh (`preview`: the containers in it) and the inner door's leaf.",
-   "why": "Fitting to the real hull means any design, from any empire, gets rooms and decks that never poke through its skin; a big freighter's hold several storeys high stacks its containers.",
-   "change": "Keep the returned keys: CosmosNpcInterior and the tests read them. The args are CosmosNpcInterior.args_of's - the hatch and the windows optional at the end."
+   "hash": "3c02f3be1130",
+   "role": "Builds a trader's rooms from its hull: cross-sections, rooms, decks and the hatch's passage.",
+   "how": "Cuts the hull's triangles into slices, finds width and ceiling each, takes the longest standing stretch, divides it into rooms, adds decks and a lift, and for a cargo hatch cuts a passage through the starboard wall out to the skin's innermost (the hatch's xs).",
+   "why": "The doorway lines up with the hull's own hole and frame.",
+   "change": "A new room is a branch in the rooms division; a new hatch field is read where lay hatch is made."
   },
   "func _fill": {
    "hash": "eec3c34a6ced",
@@ -55,9 +55,9 @@
    "change": "Defaults are the original sizes."
   },
   "const PROPS_FROM": {
-   "role": "Its numbers: decks, rooms, the holds' container rules (LEVEL, RIG 0.4 - the arm's rig over a container, HATCH_PASS 2.30 - must equal cargo_arm.gd LEVEL_ROOM), PLAN (changed: interiors already built are rebuilt).",
-   "change": "Change PLAN whenever the layout rules change.",
-   "hash": "edec0c6b04f8"
+   "role": "Its numbers: decks, rooms, the holds' container rules (LEVEL, RIG 0.4 - the arm's rig over a container, HATCH_PASS 2.30 - must equal cargo_arm.gd LEVEL_ROOM), the cabins' corridor (HALL 1.05: two abreast - 2.04 m clear between the doorways' frames) and their doorways (CABIN_DOOR, CABIN_DOOR_H - the doors in them cabin_doors.gd's), PLAN (changed: interiors already built are rebuilt).",
+   "change": "Change PLAN whenever the layout rules change. Keep HALL at 1.03 or more (2 m clear less the frames' 0.03 m either side) - test_cabin_doors measures it.",
+   "hash": "de3af41cd162"
   },
   "func values": {
    "role": "The insides' own property values: every default, the given ones over them.",
@@ -89,10 +89,10 @@
   },
   "func _engine_room": {
    "role": "(A mesh) The engine room on the lower deck: a reactor drum along the starboard side with glowing rings, a core window, domed ends in cradles, pipes up into the deck over it, a hazard line and a grating - and two crew posts by it.",
-   "how": "Picks the stretch aft of the lift, sizes the drum by the room's narrowest width and lowest ceiling (leaving the way through clear), blocks it off for the walker, and adds an \"engine\" post at its window and a \"repair\" post at its pipes.",
+   "how": "Picks the stretch aft of the lift, sizes the drum by the room's narrowest width and lowest ceiling - leaving the way through beside it 2 m clear past the stair's foot (`sw`: the stair's width where there's a deck over it) - blocks it off for the walker, and adds an \"engine\" post at its window and a \"repair\" post at its pipes.",
    "why": "The lower deck is the works: it gives the engineer a place to stand and the ship a heart.",
-   "change": "Skipped when the room's too short or narrow; keep the walkway (`rr` limit) clear.",
-   "hash": "ef00b340188f"
+   "change": "Skipped when the room's too short or narrow; keep the walkway (`rr` limit) two abreast - test_cabin_doors.test_corridors_two_abreast checks the way past the stair.",
+   "hash": "05d445aa16bc"
   },
   "func _furnish": {
    "role": "(A mesh) Furnishes the rooms of one deck by name: the boarding bay, a cockpit, the bridge, the engine room, a lounge of its own, the crew's quarters (`_quarters`: cabins and the lounge), the workshop, the hold (`_cargo_hold`) - noting blocks and crew posts.",
@@ -173,10 +173,10 @@
   },
   "func _cabins": {
    "role": "(A mesh) The cabins either side of the corridor: the captain's first to port (the largest - `_captain`), then the crew's - as many as its crew (CREW by decks, a barman besides), two-high bunks where the cabins that fit are fewer, forward first; stores in what's left (`_stores`). Each cabin noted in the layout's \"cabins\" ([kind, x0, z0, x1, z1, deck]).",
-   "how": "Slots `bunk_pitch` long down each side (port after the captain's), kept where the hull leaves 1.3 m past the corridor and clear of the stairs and lift; sorted fore to aft; cut to the crew's number; `_cabin_walls` and `_bunk` for each; the upper bunk lower under a low ceiling.",
-   "why": "Every crewman has a bunk of his own to sleep in after his watch (ShipCrew's bed posts) - shared, two-high, on the smallest ships.",
-   "change": "The crew's number must follow ShipCrew.COUNT; the walls' blocks keep the walker in the corridor but for the doors.",
-   "hash": "ff15f9920ae4"
+   "how": "The captain's cabin slides aft from the quarters' fore end (0.5 m at a time) to where the hull leaves 1.6 m past the corridor; slots `bunk_pitch` long down each side (to port forward of the captain's and aft of it), kept where the hull leaves 1.3 m past the corridor and clear of the stairs and lift; sorted fore to aft; cut to the crew's number; `_cabin_walls` and `_bunk` for each; the upper bunk lower under a low ceiling.",
+   "why": "Every crewman has a bunk of his own to sleep in after his watch (ShipCrew's bed posts) - shared, two-high, on the smallest ships. The corridor's wide (HALL), so the captain's cabin moves aft to where a narrow hull's wide enough rather than being dropped.",
+   "change": "The crew's number must follow ShipCrew.COUNT; the walls' blocks keep the walker in the corridor but for the doorways (their doors: cabin_doors.gd reads each cabin's from lay \"cabins\" - keep the doorway's place, CABIN_DOOR + 0.25 forward of its aft wall, the same in both).",
+   "hash": "1dac923ded42"
   },
   "func _stores": {
    "role": "(A mesh) Crates along both walls between the cabins and the lounge, on a long deck.",

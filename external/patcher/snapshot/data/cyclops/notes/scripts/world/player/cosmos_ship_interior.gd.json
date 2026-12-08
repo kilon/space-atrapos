@@ -6,8 +6,8 @@
  },
  "blocks": {
   "const FLOOR": {
-   "hash": "a6634aed8440",
-   "role": "The interior's layout and timings: the lower deck's floor (FLOOR) and the upper's (UP), the ceiling, the rooms (each with its deck), the ramp, the door, the captain's seat, the terminals, the hologram, the inner door, the stair and the lift - all taken from ShipInteriorLook - plus how long the door swings and the ramp slides, and the crew's script (CREW, loaded by path: no class name).",
+   "hash": "78b23618a8d0",
+   "role": "The interior's layout and timings: the lower deck's floor (FLOOR) and the upper's (UP), the ceiling, the rooms (each with its deck), the ramp, the door, the captain's seat, the terminals, the hologram, the inner door, the stair and the lift - all taken from ShipInteriorLook - plus how long the door swings and the ramp slides, the crew's script (CREW) and the cabins' doors' (CABIN_DOORS) - loaded by path, no class names.",
    "change": "Change layout in ShipInteriorLook (one source for mesh and walking; `plan_sig` picks it up live). `DOOR_TIME` / `RAMP_TIME` set the door's speed."
   },
   "var ramp_down": {
@@ -98,9 +98,9 @@
    "change": "Nothing calls it any more; safe to remove."
   },
   "func _process": {
-   "hash": "91c11db3c7c5",
-   "role": "Each frame: remakes the rooms if the layout's code changed, moves the lift, ticks your crew, animates the door and ramp, turns the hologram, opens the inner door, and poses the parts.",
-   "how": "`_heal`, `_lift_process`, then ShipCrew's `tick` (\"minoa\" dress). Opening: the door swings first, then the ramp slides; closing in reverse. `ramp_down` only when fully out.",
+   "hash": "777edfce3b07",
+   "role": "Each frame: remakes the rooms if the layout's code changed, moves the lift, ticks your crew and the cabins' doors, animates the door and ramp, turns the hologram, opens the inner door, and poses the parts.",
+   "how": "`_heal`, `_lift_process`, then ShipCrew's `tick` (\"minoa\" dress) and cabin_doors.gd's (\"CabinDoors\" made if missing; each door open before whoever walks up to it). Opening: the door swings first, then the ramp slides; closing in reverse. `ramp_down` only when fully out.",
    "why": "Sequencing keeps the ramp from sliding out of a shut door; the crew and the lift are time-paced so they don't depend on the frame rate.",
    "change": "Timing is `DOOR_TIME` and `RAMP_TIME`; the crew's empire is the string passed to `tick`."
   },
@@ -133,11 +133,11 @@
    "change": "Follows `RAMP` and `ramp_end_y`."
   },
   "func stack_cargo": {
-   "hash": "19e7f32e4f8c",
-   "role": "Draws what you carry: containers in their slots, boxes on the racks.",
-   "how": "Splits the units into containers and boxes; tells the ship its slots and aisle; the count: in port (docked, a count already) the arm's, else as many as you carry (up to the slots); boxes for the rest, more containers than slots become boxes; the walker's blocks.",
-   "why": "In port the arm moves containers one at a time - the hold shows only what it set down.",
-   "change": "The in-port rule is what keeps instant refills from showing before the arm brings them."
+   "hash": "a5cbe1ccc567",
+   "role": "Stacks the hold for a number of cargo units: containers in the bays, boxes on the racks.",
+   "how": "Gives the ship the hold contract (slots, aisle, count - in port the count is the arm's to change), puts the boxes on the shelves in two MultiMeshes, and draws the containers through _draw_containers; blocks as the hold's.",
+   "why": "The containers' count follows the arm's in port.",
+   "change": "A new kind of cargo is another MultiMesh and plan list."
   },
   "func _rects": {
    "hash": "8cbe4763dc30",
@@ -168,9 +168,9 @@
    "change": "Part of the deck interface - a new walkable area needs its height here."
   },
   "func confine": {
-   "hash": "1aa02c7eb68c",
+   "hash": "048e2554f2e5",
    "role": "Keeps a point on the deck it's on: inside that deck's rooms and bays (and the ramp), a margin in from walls, through the doorways only - the inner door's, the cabins' - round the blocks, out of the stairwell and the space under the stair, out of the lift's shaft unless its platform stands at that deck - and held on the lift or the stair while on them.",
-   "how": "On the lift or the stair: ShipInteriorLook's keep_on_lift / keep_on_stair. Else clamps to the nearest rectangle of `deck_at`'s deck, then pushes out of the doorway's wall, the deck's blocks, the cabins' walls and the hold's racks and standing containers (ShipInteriorLook.BLOCKS + cabin_walls + the meta \"hold_blocks\"), the stair's well or underside and the closed shaft.",
+   "how": "First, its cargo hatch open and you in its passage (or at the hold's wall in front of it): CargoHatch.passage_keep holds you between its jambs, out to the sill - nothing else. On the lift or the stair: ShipInteriorLook's keep_on_lift / keep_on_stair. Else clamps to the nearest rectangle of `deck_at`'s deck, then pushes out of the doorway's wall, the deck's blocks, the cabins' walls and the hold's racks and standing containers (ShipInteriorLook.BLOCKS + cabin_walls + the meta \"hold_blocks\"), the stair's well or underside and the closed shaft. Last, held on its side of any cabin door that's shut (cabin_doors.gd's shut).",
    "why": "The interior has no physics; this is its collision - the camera's too (cw_frame reads the open air through it), so the cabin walls stop it as they stop you.",
    "change": "Furniture to walk round goes in ShipInteriorLook.BLOCKS with its deck; walls in cabin_walls; the hold's in hold_blocks (set by stack_cargo)."
   },
@@ -266,11 +266,11 @@
    "hash": "464cfe65e372"
   },
   "func hold_changed": {
-   "role": "Redraws the containers when the arm changes the count.",
-   "how": "The container MultiMesh set to the first hold_count slots; the walker's blocks again.",
-   "why": "Called by the arm at set-down and pick-up: drawn the same frame.",
-   "change": "Boxes aren't touched.",
-   "hash": "2d25dbb31e9b"
+   "hash": "bbe1b64bb469",
+   "role": "Redraws the hold's containers after the arm changed the count or the styles.",
+   "how": "Reads the count, clamps it, draws the containers and the blocks.",
+   "why": "Only the containers move.",
+   "change": "Another thing the arm changes is read here."
   },
   "func ramp_half_w": {
    "role": "The ramp's half width.",
@@ -285,6 +285,13 @@
    "why": "CosmosShip.seat_point asks either interior the same way.",
    "change": "Follows ShipInteriorLook.SEAT.",
    "hash": "ba7d1b6da5cc"
+  },
+  "func _draw_containers": {
+   "role": "Draws the first nc bays' containers as the look does.",
+   "how": "Empties the old crate MultiMesh, then ContainerLook.draw with a transform each and the styles kept for the ship.",
+   "why": "One look for containers in every hold.",
+   "change": "Another place a container may stand is another transform.",
+   "hash": "d3422a01bd96"
   }
  }
 }

@@ -247,6 +247,20 @@ func _ramp_crossing() -> void:
 		return
 	var inside := ship.interior
 	var l := inside.to_local(walker.global_position)
+	# (its cargo hatch open: in and out through it too - at its threshold, the way you're going)
+	var hs := ship.to_local(walker.global_position)
+	var outward := walker.velocity.dot(ship.global_basis.x)
+	if walker.deck == inside and outward > 0.2 and load(HATCH).walked_out(ship, hs):
+		if docked and hangar:
+			walker.set_deck(hangar)
+		else:
+			walker.planet = planet_below(walker.global_position, 50.0)
+			walker.set_deck(null)
+		return
+	if walker.deck != inside and outward < -0.2 and load(HATCH).walked_in(ship, hs):
+		walker.set_deck(inside)
+		inside.stack_cargo(_cargo_units())
+		return
 	# (which way you're going decides it: off the ramp walking away, onto it walking in)
 	var aft := walker.velocity.dot(ship.global_basis.z)
 	if walker.deck == inside:
@@ -287,6 +301,18 @@ func _npc_boarding() -> void:
 			if hangar == null or not is_instance_valid(hangar) or hangar.station != s.dest or hangar.platform != p:
 				_open_port(s.dest, s.pad)   # (going down into a port: it's there to walk out into)
 		var l := inn.to_local(walker.global_position)
+		if walker.velocity.dot(s.global_basis.x) > 0.2 and load(HATCH).walked_out(s, s.to_local(walker.global_position)):   # (out through its open cargo hatch, onto its stair)
+			if s.hire_open() or _field_open(s):
+				var gpl: CosmosPlanet = s.hire["pl"] if s.hire_open() else planet_below(walker.global_position, 50.0)
+				if gpl:
+					walker.set_deck(null)
+					walker.planet = gpl
+					hud.flash("Out through the cargo hatch onto %s" % gpl.rec.get("name", ""))
+				return
+			if s._pad_phase == 3 and hangar and is_instance_valid(hangar) and hangar.station == s.dest:
+				walker.set_deck(hangar)
+				hud.flash("Out through the cargo hatch into the port of %s" % label_of(hangar.station))
+			return
 		if (s.hire_open() or _field_open(s)) and l.z > inn.foot.z - 0.3 and walker.velocity.dot(inn.global_basis.z) > 0.2:   # (a hired ride, a town's field's ship, down on its pad: off onto the ground)
 			var hpl: CosmosPlanet = s.hire["pl"] if s.hire_open() else planet_below(walker.global_position, 50.0)
 			if hpl:
@@ -308,6 +334,10 @@ func _npc_boarding() -> void:
 			var inn: CosmosNpcInterior = x.make_interior()
 			if inn == null or not inn.ok:
 				continue
+			if _hatch_in(x):
+				walker.set_deck(inn)
+				hud.flash("In through the cargo hatch of the %s" % str(x.label).get_slice(" - ", 0))
+				return
 			if _steps_aboard(inn, x):
 				walker.set_deck(inn)
 				if x.hire_open():
@@ -320,18 +350,28 @@ func _npc_boarding() -> void:
 	if hangar == null or not is_instance_valid(hangar) or walker.deck != hangar:
 		return
 	for x in npc_ships:
-		if not is_instance_valid(x) or x._pad_phase != 3 or x._ramp_k < 0.99 or x.dest != hangar.station or int(x.pad.get("platform", -1)) != hangar.platform:
-			continue
+		if not is_instance_valid(x) or x._pad_phase != 3 or (x._ramp_k < 0.99 and float(x.get_meta("cargo_k", 0.0)) < 0.999) or x.dest != hangar.station or int(x.pad.get("platform", -1)) != hangar.platform:
+			continue   # (its ramp down - or its cargo hatch open)
 		if walker.global_position.distance_to(x.global_position) > x.reach * 2.5 + 20.0:
 			continue
 		var inn: CosmosNpcInterior = x.make_interior()   # (near it: its insides made, on a worker)
 		if inn == null or not inn.ok:
 			continue
-		if _steps_aboard(inn, x):
+		if _hatch_in(x):
+			walker.set_deck(inn)
+			var rh: Dictionary = Galaxy.traders.get(str(x.rec_id), {})
+			hud.flash("In through the cargo hatch of the %s - aboard, it takes you where it goes" % rh.get("name", "trader"))
+			return
+		if x._ramp_k >= 0.99 and _steps_aboard(inn, x):
 			walker.set_deck(inn)
 			var r: Dictionary = Galaxy.traders.get(str(x.rec_id), {})
 			hud.flash("Up the ramp of the %s - aboard, it takes you where it goes" % r.get("name", "trader"))
 			return
+
+
+## In through `x`'s open cargo hatch from its stair and sill: in its passage past the skin, walking in.
+func _hatch_in(x: CosmosNpcShip) -> bool:
+	return walker.velocity.dot(x.global_basis.x) < -0.2 and load(HATCH).walked_in(x, x.to_local(walker.global_position))
 
 
 ## A town's landing pad's ship (CosmosLandingField), down on its pad with its ramp down: walked into.
@@ -382,6 +422,16 @@ func _npc_bumps(w: CosmosWalker) -> void:
 # --- Landed ships' hulls: solid (CosmosHullGrid) ---------------------------------------------
 
 
+const HATCH := "res://scripts/world/models/cargo_hatch.gd"   # (a ship's cargo hatch: its leaves, its stair, its passage)
+
+
+## A ship's open cargo hatch's way through its hull's solid for someone at `l` (ship space) near it - AABB() none.
+func _hatch_way(x: Node3D, l: Vector3) -> AABB:
+	if not x.has_method("cargo_door") or float(x.get_meta("cargo_k", 0.0)) < 0.999:
+		return AABB()
+	return load(HATCH).way(x, l)
+
+
 ## The landed ships within HULL_NEAR of the walker whose hulls are in (and their grids
 ## started within HULL_MAKE) - not one you're aboard. Gone over five times a second.
 func _hulls_near(w: CosmosWalker) -> Array:
@@ -427,9 +477,14 @@ func _hull_bumps(w: CosmosWalker) -> void:
 		var l := inv * w.global_position
 		var up := (inv.basis * w.up()).normalized()
 		var door: AABB = x.door_box()
+		var hw: AABB = _hatch_way(x, l)
+		if hw.has_volume():
+			door = hw   # (by its open cargo hatch: its passage the way through - CargoHatch.way)
 		var moved := Vector3.ZERO
 		for h: float in HULL_PROBES:
 			moved += g.push(l + moved + up * h, CosmosWalker.BODY_R, up, door)
+		if x.has_method("cargo_door"):   # (its cargo hatch's leaves, wherever they are on their swing, and its frame)
+			moved += load(HATCH).push(x, l + moved, CosmosWalker.BODY_R)
 		if moved != Vector3.ZERO:
 			w.global_position = xf * (l + moved)
 			var into := w.velocity.dot((xf.basis * moved).normalized())
@@ -451,7 +506,12 @@ func hull_top(p: Vector3, up: Vector3) -> Vector3:
 		var g: CosmosHullGrid = e[1]
 		var inv := x.global_transform.affine_inverse()
 		var l := inv * p
-		var y := g.top_below(l, HULL_STEP, x.door_box())
+		var hw: AABB = _hatch_way(x, l)
+		var y := g.top_below(l, HULL_STEP, hw if hw.has_volume() else x.door_box())
+		if x.has_method("cargo_door"):   # (its cargo hatch open: its stair let down, its sill - stepped up onto)
+			var hy: float = load(HATCH).floor_at(x, l)
+			if hy > y and hy <= l.y + HULL_STEP:
+				y = hy
 		if y > -INF:
 			var top := x.global_transform * Vector3(l.x, y, l.z)
 			var hgt := (top - p).dot(up)

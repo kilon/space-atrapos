@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const SMALL": {
-   "hash": "889df079c5e4",
-   "role": "The empires' hull designs' numbers: kinds, sizes, the big ones' cargo hatch (HATCH_AT, TALL_HATCH on hulls of TALL_HATCH_REACH and over), the props.",
-   "change": "TALL_HATCH must cover the tall holds' levels (TraderInteriorLook HATCH_PASS + LEVEL steps)."
+   "role": "The empires' hull designs' numbers: kinds, sizes, the big ones' cargo hatch (HATCH_AT, TALL_HATCH on hulls of TALL_HATCH_REACH and over, HATCH_LOW the lowest it's lowered to under wings), the props.",
+   "change": "TALL_HATCH must cover the tall holds' levels (TraderInteriorLook HATCH_PASS + LEVEL steps); HATCH_LOW must still pass a container.",
+   "hash": "159038ca1113"
   },
   "var _cache": {
    "hash": "38f8da697dfe",
@@ -112,11 +112,11 @@
    "change": "Used by the editor. The game uses `place`."
   },
   "func design": {
-   "hash": "1c9f19a1bb35",
    "role": "An empire's hull design at a size and variant.",
-   "how": "A ShipKit Design; big ones get a cargo hatch (hatch_at; on freighters and haulers a tall one - hatch_h) and lounge ports; the empire's function shapes it.",
-   "why": "One entry for every empire.",
-   "change": "New empires: a function and a case."
+   "how": "A ShipKit Design; big ones get a cargo hatch (hatch_at, moved by the prop; hatch_h, the prop's or the tall one on freighters and haulers) and lounge ports; the empire's function shapes it. If a big design's moving parts cross the hatch (`hatch_part_clashes`) and it isn't already a fitting try, `_hatch_fitted` remakes it.",
+   "why": "One entry for every empire - and a hatch that the wings never block.",
+   "change": "New empires: a function and a case. The props hatch_fit/hatch_h/hatch_at/hatch_ribs are for `_hatch_fitted`.",
+   "hash": "e23d436f8ea5"
   },
   "func _tf": {
    "hash": "9421cdedf620",
@@ -182,11 +182,11 @@
    "change": "`y_t` sets how far down the flank. Closer spacing allows up to 60 lamps."
   },
   "func _wings": {
-   "hash": "2a2714d36e68",
    "role": "Puts a pair of wings on, mirrored, each blade a part of its own; folding ones become moving parts.",
-   "how": "Skipped for wing type \"none\"; the paths are reshaped by the wing properties (`_wings_shaped`) and the hinge moved by `wing_height` / `wing_position`. For each side it opens \"wings#<name>R\" or \"...L\", joined at the root, and if `fold` > 0 makes a part that rotates about the hinge as the landing gear goes down. Every blade after the first is a part of its own (\"wings#R1\"...) - built in parts, a moving part of its own with the same hinge (the game's build keeps one). Draws the blades (repeated for `wing_tiers`, the inlay scaled by `inlay`) and a red/green tip light on the first.",
-   "why": "Folding wings let big-winged ships land on pads and fields; one part a wing lets Morpheas move or reshape each side.",
-   "change": "Paths come from ShipKit.wing (straight) or ShipKit.arc (curved). Set `fold` 0 for fixed wings. `name` keeps a second set apart (Sparta's canards: \"wings#canardR\"). Keep the \"wings#\" ids stable."
+   "how": "Skipped for wing type \"none\"; the paths are reshaped by the wing properties and the hinge moved by wing_height / wing_position. For each side it opens \"wings#<name>R\" or \"...L\", joined at the root, and if `fold` > 0 makes a part rotating about the hinge with the gear. Blades after the first are parts too. Draws the blades (repeated for wing_tiers, the inlay scaled) and a tip light. On starboard, ribs `_over_hatch` names are left off, with their tip light.",
+   "why": "Folding wings let big-winged ships land; one part a wing lets Morpheas move each side; leaving off ribs over the hatch is the last way to fit it.",
+   "change": "Paths from ShipKit.wing or arc. `fold` 0 for fixed wings. Keep the \"wings#\" ids stable.",
+   "hash": "5571858d0525"
   },
   "func _athens": {
    "hash": "6927edbe2313",
@@ -334,6 +334,20 @@
    "why": "Every empire keeps its own canopy's place and proportions, only glazed further: the view ahead over the nose and down to the sides.",
    "change": "The 0.6 / 0.08 / 0.27 shares; ShipKit glazes the nose's tip itself when the paint reaches it.",
    "hash": "06da389e05fa"
+  },
+  "func _hatch_fitted": {
+   "role": "Remakes a big design so its wings clear the cargo hatch.",
+   "how": "Tries hatch positions along the flank (HATCH_AT, then others); at each, if parts clash it lowers the hatch's top under the lowest clash (never under HATCH_LOW); the first clean one is returned. Else tries the starboard ribs over the hatch left off (hatch_ribs); else the first design.",
+   "why": "Wings that fold or cross over the hatch would block the doors or loader; moving it or lowering it keeps the ship's looks.",
+   "change": "Positions are in the list; props hatch_fit marks the try so design doesn't recurse.",
+   "hash": "5536bc9bde1a"
+  },
+  "func _over_hatch": {
+   "role": "Which wing ribs cross over the cargo hatch.",
+   "how": "Only when the props say hatch_ribs: for each path, its lowest, front and rear extents compared with the hatch's box grown by the frame width and 0.5 m.",
+   "why": "`_wings` leaves these off the starboard side so the hatch has no blade over it.",
+   "change": "Only used as a last resort by `_hatch_fitted`.",
+   "hash": "4056e59b6a50"
   }
  }
 }

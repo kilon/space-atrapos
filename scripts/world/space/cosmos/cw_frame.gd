@@ -25,6 +25,11 @@ func _tt(k: String) -> void:
 func _process(delta: float) -> void:
 	if not built or get_tree().paused:
 		return
+	if not has_node("QuickPause"):   # (P: the quick pause - made if missing, live code)
+		var qp: Node = (load("res://scripts/world/player/quick_pause.gd") as GDScript).new()
+		qp.name = "QuickPause"
+		qp.set("cosmos", self)
+		add_child(qp)
 	if time_steps:
 		_tt_last = Time.get_ticks_usec()
 	if not _ship_parts and ship and CosmosGame.has_ship():

@@ -732,12 +732,7 @@ func _cargo_step(delta: float) -> void:
 	if h.is_empty():
 		return
 	var holder: Node3D = _hold if _hold else self
-	var fresh := holder.get_node_or_null("CargoHatch") == null
-	load("res://scripts/world/models/cargo_hatch.gd").step(self, holder, h, faction, delta)
-	if fresh:
-		var leaf := holder.get_node_or_null("CargoHatch") as GeometryInstance3D
-		if leaf:
-			leaf.visibility_range_end = 900.0   # (its hole in the hull too small to see past this)
+	load("res://scripts/world/models/cargo_hatch.gd").step(self, holder, h, faction, delta)   # (its leaves out of sight far off: their own)
 
 
 func make_interior() -> CosmosNpcInterior:

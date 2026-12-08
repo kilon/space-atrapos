@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const SELF": {
-   "hash": "ba8c674e3ed8",
-   "role": "Its paths and its numbers: speeds (along the bridge, the bridge along the ship - faster on long runs, BRIDGE_RUN - the hoist), the jaws' time, the clearances (the leaf, the walls, the bridge's inner end, a slot's carry height, the spreader's top under the hatch's top) and LEVEL_ROOM - the room a slot level needs under the hatch's top.",
-   "change": "LEVEL_ROOM must match TraderInteriorLook.HATCH_PASS (the holds' level rule) and frame()'s stack: SLOT_CARRY + a container + the spreader + the trolleys and rails. INSET, ROLL_TIME, DOOR_OUT are the first version's, kept (live-code rule) - unused."
+   "hash": "ba3c3db3a4a2",
+   "role": "The arm's paths, its speeds and times, and the clearances that keep its loads off the hatch, the hold's walls and the hatch's top. The hatch shuts SHUT_AFTER seconds after the last move, never while a loader's deck is told.",
+   "change": "A speed or a clearance is the number here; a new place it reaches for is a clearance const beside these."
   },
   "var ship": {
    "hash": "b1697c97f6d3",
@@ -79,11 +79,11 @@
    "change": "Nothing to change."
   },
   "func step": {
-   "hash": "e17b84d88c39",
-   "role": "Each frame: its moves, the hatch held open while it works and shut after, its parts posed.",
-   "how": "With a frame: busy - the hatch held open if it opened it, _run; idle - SHUT_AFTER seconds on and clear, the hatch shut. _pose last.",
-   "why": "One driver for the game (_process) and the tests (by hand).",
-   "change": "Nothing rolls or is stocked here any more: the hold's containers are the interior's, drawn by the count."
+   "hash": "f58515213e9a",
+   "role": "(Each frame) Runs the move it's busy with, keeps the hatch open while it works, and shuts it a few seconds after the last move - but never while a hover loader's deck height is told (deck_gy).",
+   "how": "If busy: reset the idle time, hold the hatch open, run the move. Else count idle time; past SHUT_AFTER with the arm clear and no deck_gy meta, shut the hatch. Then pose.",
+   "why": "A loader at the hatch has its deck in the leaves' sweep: shutting them would hit it.",
+   "change": "A new reason to keep the hatch open is another condition on the shut line."
   },
   "func _go": {
    "hash": "a705353018f7",
@@ -128,11 +128,11 @@
    "change": "Nothing to change."
   },
   "func _set_down": {
-   "hash": "81ff568f01ba",
-   "role": "Lets go in the slot: the hold's now.",
-   "how": "Its node freed, the count one up (_set_count - the interior draws it there the same frame).",
-   "why": "The hold shows exactly what the arm put there - no second copy.",
-   "change": "Changing the count is the only way containers appear in the hold in port."
+   "hash": "b7612ecd23ae",
+   "role": "Puts the carried container in the next free slot: the ship's hold count goes up by one and its style is kept.",
+   "how": "Takes the next slot index, writes the carried container's style into the ship's meta hold_styles at that index (padding with -1), frees the carried node, then raises the count.",
+   "why": "The interior draws the hold's containers from hold_styles, so each one shows as it was carried in.",
+   "change": "Another thing to remember about a placed container goes into that meta list beside the style."
   },
   "func _deliver": {
    "hash": "09086afe013d",
@@ -149,11 +149,11 @@
    "change": "Nothing to change."
   },
   "func _new_container": {
-   "hash": "bebc6b901132",
-   "role": "A container to bring out.",
-   "how": "A Node3D with a MeshInstance3D of container_look's mesh (a box of its size if the look is missing), in the ship's paint, tagged.",
-   "why": "Its origin its bottom middle, as the loader expects.",
-   "change": "Nothing to change."
+   "hash": "71601a34b409",
+   "role": "A container for the arm to carry, of a given style.",
+   "how": "A Node3D flagged container with its style in a meta, holding one mesh from ContainerLook's mesh_of(style) painted with ContainerLook's one material.",
+   "why": "Every container has one look wherever it is: hold, arm, loader, rack.",
+   "change": "A new style is ContainerLook's to add; this takes the number."
   },
   "func _frame": {
    "hash": "354b6c883949",
@@ -191,11 +191,11 @@
    "change": "Ports with raised pads should set floor_y; a loader sets floor_gy each time it lines up (hover_loader _hand_now)."
   },
   "func _pick_y": {
-   "hash": "afeda46aaf2e",
-   "role": "The pick point's height.",
-   "how": "The floor plus the meta deck_h. With a loader's floor (floor_gy) that's all - its deck where it rides, the hoist reaching down to it; without, no higher than a container rides through the hatch.",
-   "why": "A loader never climbs to meet the arm: lifted, its container hung in the air beside the hatch, out of line with it (the user's playtest, 2026-12-08).",
-   "change": "The hoist's reach is unbounded (_lower_to): a lower floor only lengthens its cables."
+   "hash": "d0ab1aefc15e",
+   "role": "The height, in the ship's own frame, where the arm picks up from or sets down on.",
+   "how": "If a loader has told its deck's global height (meta deck_gy), that height in the ship's frame; else the hatch's sill height from the layout.",
+   "why": "The container then goes onto the loader's deck, level with the hatch, not to a fixed height.",
+   "change": "Another source of height is another branch before the sill."
   },
   "func _mat": {
    "hash": "049a8153fc68",
@@ -268,11 +268,11 @@
    "hash": "00ec2ad697d8"
   },
   "func _from_slot": {
-   "role": "Takes up the last filled slot's container.",
-   "how": "A container node made at the slot (meta slot), the count one down (the interior stops drawing it the same frame).",
-   "why": "A node only while it's in the arm's hands.",
-   "change": "The slot is set by bring_out.",
-   "hash": "b6d0fd10e8cf"
+   "hash": "1b041df1dc4d",
+   "role": "Takes the last container out of its slot into the arm's hands.",
+   "how": "Reads the style kept for that slot (ContainerLook.hold_styles), makes a container of it at the slot's place, carries it, and lowers the count.",
+   "why": "The container the arm lifts out looks the same as the one that was drawn in the hold.",
+   "change": "A different pick-up order changes which slot index is read."
   },
   "func _set_count": {
    "role": "Sets the ship's hold_count and tells its interior.",

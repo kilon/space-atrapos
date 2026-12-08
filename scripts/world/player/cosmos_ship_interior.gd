@@ -27,6 +27,7 @@ const UP := ShipInteriorLook.UP          # (the upper deck's floor; FLOOR the lo
 const STAIR := ShipInteriorLook.STAIR
 const LIFT := ShipInteriorLook.LIFT
 const CREW := preload("res://scripts/world/life/ship_crew.gd")
+const CABIN_DOORS := preload("res://scripts/world/space/cabin_doors.gd")   # (the cabins' doors: a child "CabinDoors")
 
 var ramp_down := false                   # (open and out: walkable)
 var want_open := false
@@ -237,6 +238,7 @@ func _process(delta: float) -> void:
 	_heal()
 	_lift_process(delta)
 	CREW.tick(self, "minoa", delta)   # (your crew: aboard while you're near or in it)
+	CABIN_DOORS.tick(self, delta)   # (the cabins' doors: made if missing, open before whoever comes up to them)
 	if want_open:
 		if door_t < 1.0:
 			door_t = minf(1.0, door_t + delta / DOOR_TIME)
@@ -352,13 +354,12 @@ func stack_cargo(units: int) -> void:
 	for i in nb:
 		var p: Vector3 = shelves[i]
 		xfs[1 if (i * 7) % 5 == 0 else 0].append(Transform3D(Basis(Vector3.UP, sin(i * 1.7) * 0.06) * bs, p))
-	for i in nc:
-		xfs[2].append(Transform3D(Basis(Vector3.UP, PI * 0.5), bays[i]))
 	for k in 3:
 		var mm: MultiMesh = _crates[k].multimesh
 		mm.instance_count = xfs[k].size()
 		for i in xfs[k].size():
 			mm.set_instance_transform(i, xfs[k][i])
+	_draw_containers(bays, nc)
 	set_meta("hold_blocks", ShipInteriorLook.hold_blocks(nc, plan))
 
 
@@ -370,11 +371,21 @@ func hold_changed() -> void:
 	var bays: Array = plan["bays"]
 	var sh := get_parent() as Node3D
 	var nc := clampi(int(sh.get_meta("hold_count", 0)), 0, bays.size()) if sh else 0
-	var mm: MultiMesh = _crates[2].multimesh
-	mm.instance_count = nc
-	for i in nc:
-		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, PI * 0.5), bays[i]))
+	_draw_containers(bays, nc)
 	set_meta("hold_blocks", ShipInteriorLook.hold_blocks(nc, plan))
+
+
+## The first `nc` of the hold's bays `bays` with a container standing in them - each in its own style (the ship's
+## "hold_styles": as the cargo arm set it down) and the containers' one paint, the port's look (ContainerLook.draw:
+## "HoldContainers0".."2"); the third of its instances (the old single-paint ones) left empty.
+func _draw_containers(bays: Array, nc: int) -> void:
+	if _crates.size() > 2:
+		_crates[2].multimesh.instance_count = 0
+	var CL := load("res://scripts/world/looks/container_look.gd")
+	var xfs: Array = []
+	for i in nc:
+		xfs.append(Transform3D(Basis(Vector3.UP, PI * 0.5), bays[i]))
+	CL.call("draw", self, "HoldContainers", xfs, CL.call("hold_styles", get_parent(), nc))
 
 
 ## The containers' instances (a child "Containers": the port's container (container_look.gd) - else the holds' own).
@@ -469,6 +480,12 @@ func ceiling_y(l: Vector3) -> float:
 ## `l` kept within the rooms of its deck (and the ramp), `m` in from their walls; on the stair, on its treads; on the
 ## lift's platform, on it (off it through its gate while it stands at a deck).
 func confine(l: Vector3, m: float) -> Vector3:
+	var sh := get_parent() as Node3D
+	if sh and sh.has_method("cargo_door") and float(sh.get_meta("cargo_k", 0.0)) >= 0.999:   # (its cargo hatch open: its passage walked)
+		var cd: Dictionary = sh.call("cargo_door")
+		var hp: Vector3 = load("res://scripts/world/models/cargo_hatch.gd").passage_keep(sh, l, m, float(cd.get("hold_x", 0.0)))
+		if hp != Vector3.INF:
+			return hp
 	var lf := lift_w()
 	var py := lift_y()
 	if ShipInteriorLook.on_lift(lf, l, py):
@@ -512,7 +529,7 @@ func confine(l: Vector3, m: float) -> Vector3:
 		best = ShipInteriorLook.push_out_of([st[0], st[2], st[1], float(st[3]) - mm], best, m)
 	if not ShipInteriorLook.lift_at(py, UP if d == 1 else FLOOR):
 		best = ShipInteriorLook.push_out_of([lf[0], lf[2], lf[1], lf[3]], best, m)
-	return best
+	return CABIN_DOORS.shut(self, best, l, m)   # (through the cabins' doors only while they're open)
 
 
 ## The terminal within reach of ship-space `l` (on its deck): [label, Automaton tab or device, position] or [].

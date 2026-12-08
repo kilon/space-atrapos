@@ -80,7 +80,7 @@ func _ready() -> void:
 		var c := MeshInstance3D.new()
 		c.name = "C%d" % k
 		c.mesh = (load(BOX) as GDScript).call("mesh_of", style_of(k))
-		c.material_override = mat
+		c.material_override = (load(BOX) as GDScript).call("material")   # (the containers' one paint - not the port's)
 		c.position = WL.call("slot_local", k)
 		stock.add_child(c)
 	park_by.resize(int(WL.get("PARK_N")))
@@ -230,13 +230,35 @@ static func style_of(k: int) -> int:
 	return posmod(hash(k * 7919 + 13), 3)
 
 
+## The style of the container in place `k` now (as the last one set down there came - else the place's own).
+func style_in(k: int) -> int:
+	var st := get_node_or_null("Stock")
+	if st and k >= 0 and k < st.get_child_count():
+		return int(st.get_child(k).get_meta("style", style_of(k)))
+	return style_of(k)
+
+
+## Place `k`'s container shown in style `style` (a loader set one down there: as it came).
+func set_style(k: int, style: int) -> void:
+	var st := get_node_or_null("Stock")
+	if st == null or k < 0 or k >= st.get_child_count():
+		return
+	var c := st.get_child(k) as MeshInstance3D
+	c.set_meta("style", style)
+	c.mesh = (load(BOX) as GDScript).call("mesh_of", style)
+
+
 ## Its rack's containers shown as their places' states say.
 func show_stock() -> void:
 	var st := get_node_or_null("Stock")
 	if st == null:
 		return
+	var paint: Material = (load(BOX) as GDScript).call("material")
 	for k in mini(rack.size(), st.get_child_count()):
-		(st.get_child(k) as Node3D).visible = int(rack[k]) == 1 or int(rack[k]) == 2
+		var c := st.get_child(k) as MeshInstance3D
+		c.visible = int(rack[k]) == 1 or int(rack[k]) == 2
+		if c.material_override != paint:
+			c.material_override = paint   # (the containers' one paint: a rack made before it had the port's)
 
 
 # --- Places, in the port's frame --------------------------------------------------------------

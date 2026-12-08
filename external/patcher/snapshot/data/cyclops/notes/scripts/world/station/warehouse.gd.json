@@ -23,11 +23,11 @@
    "change": "Its site is site_of; its name \"Warehouse\" is the loaders' and the tests' contract."
   },
   "func _ready": {
-   "hash": "8663bc6a1a70",
-   "role": "Builds the warehouse: its meshes, its rack's stock, its lights, its solids, its doors, its office's seat.",
-   "how": "_dress for the meshes; a container node a rack place (shown as its state says), filled from the bottom by a seeded stock; the parking places' owners; the lamps (off till the camera's near); _solids, _place_doors, _seat_up; its plan as a meta.",
-   "why": "Made once a port when its loaders first need it.",
-   "change": "Something new built here must be made again by _remake too (bump PLAN) - live code."
+   "hash": "267f2110e51a",
+   "role": "Makes the warehouse: its look, its stock of containers (one place each, full from the bottom up), its parking, lamps, solids, doors and office, and notes its plan.",
+   "how": "Builds the look, then a \"Stock\" node with a container mesh for each place at its slot, in the containers' one paint and style. The rack's columns are filled by a seeded random up to a share of their height. Then the lamps (shown when the camera is near), solids, doors, the stock's visibility and the foreman's seat.",
+   "why": "The platform's seed keeps the stock the same each time. The plan meta lets it notice it is old and remake itself live.",
+   "change": "The stock is STOCK and the seed. The look sets the size and the places."
   },
   "func _exit_tree": {
    "hash": "2802b4886dd0",
@@ -65,11 +65,11 @@
    "change": "Static: the loaders ask it for a place's style."
   },
   "func show_stock": {
-   "hash": "3b7f5d7a616e",
-   "role": "The rack's container nodes shown as their places' states say (full or promised-full).",
-   "how": "Each place's node visible for states 1 and 2.",
-   "why": "A promised container is still in the rack till a loader lifts it.",
-   "change": "Call after any change of the rack."
+   "hash": "69f607543378",
+   "role": "Shows the stock as the rack's states say: a place is shown when it holds a container or one promised away.",
+   "how": "Goes through the places, setting each container's visibility, and puts the containers' one paint on any that has another.",
+   "why": "A rack made before the one paint existed changes over live.",
+   "change": "The states are 0 to 3; which show is the test here."
   },
   "func to_port": {
    "hash": "9699e4ae8010",
@@ -287,6 +287,20 @@
    "why": "A line from the game, not a table (cw_talk._port_line via CosmosHangar.staff_line).",
    "change": "More kinds of line: a branch here.",
    "hash": "93199a2a59b3"
+  },
+  "func style_in": {
+   "role": "The style of the container in rack place k.",
+   "how": "Reads the stock node's meta \"style\", else style_of(k).",
+   "why": "A container keeps its style when it is carried away and back.",
+   "change": "The meta is set by set_style.",
+   "hash": "5027fcce8403"
+  },
+  "func set_style": {
+   "role": "Gives the container in place k a style.",
+   "how": "Stores the meta and swaps the mesh to the style's.",
+   "why": "A container that comes back from a hold or a loader shows the style it had.",
+   "change": "Called where a container is put down.",
+   "hash": "29435f166e09"
   }
  }
 }

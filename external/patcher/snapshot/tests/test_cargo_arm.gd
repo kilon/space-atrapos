@@ -1,10 +1,11 @@
 extends TestCase
 ## A ship's cargo arm (scripts/world/station/cargo_arm.gd, its look cargo_arm_look.gd): every ship with a cargo hatch
-## gets one; its pick point beside the hatch outside, on a loader's deck over the floor the ship stands on; a container
+## gets one; its pick point beside the hatch outside, level with its sill (the loader's deck brought up to it); a container
 ## taken from there into the hold's first empty slot (the ship's "hold_count" one up) and the last one brought out to the
 ## pick point; none taken in with the hold full; the hatch opened before it reaches out and shut after; nothing of it
-## through the hull - only through the open hatch's doorway, clear of its leaf - nor through the container it goes for;
-## the container it carries never through the hold's walls, its ceiling or another container (swept every step).
+## through the hull - only through the open hatch's doorway - nor through its leaves, its frame or its boarding stair
+## outside, nor through the container it goes for; the container it carries never through the hold's walls, its ceiling
+## or another container (swept every step, in the hold and out); set down on a loader's deck exactly at its top.
 
 const ARM := "res://scripts/world/station/cargo_arm.gd"
 const LOOK := "res://scripts/world/looks/cargo_arm_look.gd"
@@ -55,10 +56,9 @@ func test_every_ship_with_a_hatch_gets_an_arm() -> void:
 			a.call("step", DT)
 			var at: Vector3 = cd["at"]
 			var pp: Transform3D = a.call("pick_point")
-			var fl := float(ShipRig.layout(s)["ground"])
-			check(pp.origin.x - 1.5 > (cd["lip"] as Vector3).x, "%s: the pick point outside, past the open leaf (%.2f, the leaf to %.2f)" % [tag, pp.origin.x - 1.5, (cd["lip"] as Vector3).x])
+			check(pp.origin.x - 1.5 > (cd["lip"] as Vector3).x, "%s: the pick point outside, past the hatch's face (%.2f, its face at %.2f)" % [tag, pp.origin.x - 1.5, (cd["lip"] as Vector3).x])
 			check(absf(pp.origin.z - at.z) < 0.01, "%s: beside the hatch" % tag)
-			check(absf(pp.origin.y - (fl + 1.0)) < 0.01, "%s: the deck 1 m over the floor (%.2f over it)" % [tag, pp.origin.y - fl])
+			check(absf(pp.origin.y - at.y) < 0.005, "%s: the deck level with the sill (%.3f off)" % [tag, pp.origin.y - at.y])
 			check(pp.basis.z.dot(Vector3.RIGHT) > 0.99, "%s: the container end-on to the hatch" % tag)
 			check(bool(a.call("clear")) and not bool(a.call("busy")), "%s: at rest - clear, idle" % tag)
 			var bx: Dictionary = a.call("boxes")
@@ -76,20 +76,45 @@ func test_every_ship_with_a_hatch_gets_an_arm() -> void:
 	await tree.process_frame
 
 
-## What's wrong with the arm's pose now (`at` the hatch's sill middle, `cd` its door), or "".
-func _crossing(a: Node3D, cd: Dictionary, free_box: AABB) -> String:
+## The hatch's parts outside (ship space): its leaves, its stair's sections - as they stand now.
+static func _hatch_parts(s: Node3D) -> Dictionary:
+	var out := {}
+	var doors := s.find_child("CargoDoors", true, false) as Node3D
+	if doors == null:
+		return out
+	for n in doors.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.is_visible_in_tree() and mi.mesh:
+			out[str(mi.name)] = (s.global_transform.affine_inverse() * mi.global_transform) * mi.get_aabb()
+	return out
+
+
+## What's wrong with the arm's pose now (`at` the hatch's sill middle at its face, `cd` its door), or "".
+## The box `b` in by `by` each way - a flat one's thin side kept (never a negative size).
+func _shrunk(b: AABB, by: float) -> AABB:
+	var sh := Vector3(minf(b.size.x * 0.5, by), minf(b.size.y * 0.5, by), minf(b.size.z * 0.5, by))
+	return AABB(b.position + sh, b.size - 2.0 * sh)
+
+
+func _crossing(a: Node3D, cd: Dictionary, free_box: AABB, s: Node3D = null) -> String:
 	var at: Vector3 = cd["at"]
 	var y1 := at.y + float(cd["h"])
 	var hw := float(cd["w"]) * 0.5
-	var lip := (cd["lip"] as Vector3).x
+	var xs := float(cd.get("xs", at.x - 1.0))
 	var bx: Dictionary = a.call("boxes")
+	var parts := _hatch_parts(s) if s else {}
+	var frame: Array = load("res://scripts/world/models/cargo_hatch.gd").frame_boxes(ShipRig.layout(s).get("hatch", {})) if s and ShipRig.layout(s).has("hatch") else []
 	for k in bx:
 		var b: AABB = bx[k]
-		if b.end.x > at.x - 1.0 and b.position.x < at.x + 0.4:   # (through the hull's skin: only in the doorway)
+		if b.end.x > xs - 0.2 and b.position.x < at.x + 0.02:   # (through the hull's skin and its frame: only in the doorway)
 			if b.position.y < at.y - 0.01 or b.end.y > y1 - 0.015 or absf(b.position.z - at.z) > hw - 0.02 or absf(b.end.z - at.z) > hw - 0.02:
 				return "%s across the hull outside the doorway (%s)" % [k, b]
-		if b.end.x > at.x + 0.05 and b.position.x < lip + 0.05 and b.position.y < at.y + 0.135:   # (over the open leaf)
-			return "%s through the open leaf (%.3f over the sill)" % [k, b.position.y - at.y]
+		for pk in parts:   # (outside: the leaves folded back, the stair let down)
+			if b.intersects(_shrunk(parts[pk], 0.005)):
+				return "%s through the hatch's %s (%s - %s)" % [k, pk, b, parts[pk]]
+		for fb: AABB in frame:
+			if b.intersects(_shrunk(fb, 0.005)):
+				return "%s through the hatch's frame (%s - %s)" % [k, b, fb]
 		var roof := free_box.position.y + 1.9   # (its roof - container_look's SIZE.y: its lifting eyes stand up between the spreader's bars and spine)
 		if free_box.has_volume() and str(k) == "Spreader" and b.position.y < roof - 0.002 and b.intersects(free_box.grow(0.05)):
 			return "the spreader into the container on the deck (%.3f)" % [b.position.y - roof]
@@ -114,7 +139,7 @@ func _run(s: CosmosNpcShip, a: Node3D, secs: float, free_box := AABB(), stop := 
 		if far > at.x - 0.3 and s.cargo_open_k() < 0.98:
 			r["shut_out"] = true
 		if str(r["bad"]) == "":
-			r["bad"] = _crossing(a, cd, free_box)
+			r["bad"] = _crossing(a, cd, free_box, s)
 		if str(r["bad"]) == "" and s.has_meta("hold_aisle") and not (s.get_meta("hold_aisle") as Dictionary).is_empty():
 			r["bad"] = _sweep(s, a, standing)
 		if stop.is_valid() and stop.call():
@@ -152,7 +177,7 @@ func _sweep(s: Node3D, a: Node3D, standing: Array) -> String:
 		var carried := str(k).begins_with("container")
 		if carried or str(k) in ["Spreader", "JawsP", "JawsN"] or str(k).begins_with("Trolley"):
 			for sb: AABB in standing:
-				if b.intersects(sb.grow(-0.02)):
+				if b.intersects(_shrunk(sb, 0.02)):
 					return "%s into a container standing in the hold (%s - %s)" % [k, b, sb]
 		if not carried:
 			continue
@@ -190,6 +215,9 @@ func test_a_container_in_and_one_out() -> void:
 		for i in cap - 1:
 			standing.append(_slot_box(slots[i], size))
 		var cd := s.cargo_door()
+		s.set_cargo_open(true)   # (the loader has it opened before it comes in: the leaves sweep the deck in front of it)
+		for k in int(6.0 / DT):
+			s._cargo_step(DT)
 		# In: a container on the loader's deck at the pick point.
 		var c := Node3D.new()
 		var mi := MeshInstance3D.new()
@@ -265,3 +293,60 @@ func test_your_holds_slots_and_aisle() -> void:
 	for rk: Array in plan["racks"]:
 		check(not (float(rk[1]) < float(way[3]) and float(rk[3]) > float(way[1])), "the bridge's way clear of the box racks")
 	check(float(way[1]) >= ShipInteriorLook.ROOMS[3][2] - 0.001 and float(way[3]) <= ShipInteriorLook.ROOMS[3][3], "the bridge's way inside the hold's length")
+
+
+## The loader's deck one height for the arm: what the loader says its deck's top is ("deck_gy" - world y, while it's at
+## the hatch) is where the arm sets a container down and takes one off - its bottom on the deck's top, never in it -
+## for a low sill and a tall hold's 7 m hatch; with no loader's word, the sill's height (the hold's floor's).
+func test_set_down_on_the_loaders_deck() -> void:
+	for spec in [["", "trader", "traced_drifter"], ["minoa", "trader", "traced_minoa_lily"]]:
+		var tag := str(spec[2])
+		var s := CosmosNpcShip.new()
+		tree.root.add_child(s)
+		s.setup("trader", null, 5, spec[0], spec[1], spec[2])
+		var a := _arm(s)
+		if not check(a != null, "%s: an arm" % tag) or not check(await _inside(s), "%s: its hold's slots told" % tag):
+			s.free()
+			continue
+		var cd := s.cargo_door()
+		var sill := (cd["at"] as Vector3).y
+		check(absf((a.call("pick_point") as Transform3D).origin.y - sill) < 0.005, "%s: no loader's word - the pick point at the sill's height" % tag)
+		var deck := s.global_transform * Vector3(0, sill + 0.04, 0)   # (a loader's deck a little high: its word is the truth)
+		a.set_meta("deck_gy", deck.y)
+		var cap := int(a.call("free_slots")) + int(a.call("stocked"))
+		if not check(cap > 0, "%s: room for containers" % tag):
+			s.free()
+			continue
+		s.set_meta("hold_count", 1)
+		check(bool(a.call("bring_out")), "%s: one out" % tag)
+		_run(s, a, 160.0, AABB(), func() -> bool: return not bool(a.call("busy")))
+		var dv: Node3D = a.call("delivered")
+		if check(dv != null, "%s: delivered" % tag):
+			var bottom := dv.global_position.y
+			check(bottom >= deck.y - 0.001 and bottom - deck.y < 0.03, "%s: set down on the deck's top (%.3f off it)" % [tag, bottom - deck.y])
+			dv.free()
+		_run(s, a, 8.0)
+		var c := Node3D.new()   # (one on the deck: taken from its top)
+		var mi := MeshInstance3D.new()
+		mi.mesh = load("res://scripts/world/looks/container_look.gd").mesh_of(0)
+		c.add_child(mi)
+		c.set_meta("container", true)
+		s.add_child(c)
+		s.set_cargo_open(true)
+		for k in int(6.0 / DT):
+			s._cargo_step(DT)
+		c.transform = a.call("pick_point")
+		check(absf(c.global_position.y - deck.y) < 0.005, "%s: the pick point at the deck's top" % tag)
+		check(bool(a.call("take_in", c)), "%s: taken in" % tag)
+		var lowest := INF
+		for k in int(40.0 / DT):
+			a.call("step", DT)
+			s._cargo_step(DT)
+			if is_instance_valid(c) and c.is_inside_tree() and float(a.get("jaw")) > 0.0 and float(a.get("jaw")) < 1.0:
+				lowest = minf(lowest, c.global_position.y)
+			if float(a.get("jaw")) >= 1.0 and float(a.get("lower")) < 0.01:
+				break
+		check(lowest == INF or (lowest >= deck.y - 0.001 and lowest - deck.y < 0.03), "%s: gripped where it stood on the deck (%.3f off it)" % [tag, lowest - deck.y])
+		s.free()
+	EmpireHulls.finish()
+	await tree.process_frame

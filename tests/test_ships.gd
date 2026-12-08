@@ -463,3 +463,207 @@ func test_a_crewman_to_bed_after_his_watch() -> void:
 	s.queue_free()
 	c.queue_free()
 	w.queue_free()
+
+
+## Every design with a cargo hatch (every ShipDesigns design's hull - each empire's, each kind's, the tall holds', your
+## own Atrapos): its opening cut square in its skin, a flat frame round it (one plane, outside the skin), and nothing
+## of the hull's outside - plates, pods, boxes, its moving parts at rest and landed - across the opening, its frame,
+## its doors' swing, its boarding stair's way down or the loader's lane in front of it (ShipKit.hatch_keep).
+func test_cargo_hatches_kept_clear() -> void:
+	var seen := {}
+	var checked := 0
+	var cleared := 0
+	var named: Array = []
+	for id in ShipDesigns.ids():
+		var h := ShipDesigns.hull_of(id)
+		var key := "minoan"
+		if not h["minoan"]:
+			var big: bool = CosmosHull.DESIGN.get(h["kind"], h["kind"]) in EmpireHulls.BIG_KINDS
+			key = "%s|%d|%d|%.1f" % [EmpireHulls._emp(str(h["emp"])), int(big), int(h["variant"]), float(h["reach"])]
+		if seen.has(key):
+			continue
+		seen[key] = id
+		var d: Dictionary
+		if h["minoan"]:
+			d = MinoanShip.build()
+		else:
+			d = EmpireHulls.design(EmpireHulls._emp(str(h["emp"])), CosmosHull.DESIGN.get(h["kind"], h["kind"]) in EmpireHulls.BIG_KINDS, int(h["variant"]), float(h["reach"]))
+		var lay: Dictionary = d["lay"]
+		if not lay.has("hatch"):
+			continue
+		checked += 1
+		var hc: Dictionary = lay["hatch"]
+		if int(lay.get("hatch_cleared", 0)) > 0:
+			cleared += 1
+		for b: AABB in lay.get("hatch_dropped", []):
+			if maxf(b.size.x, maxf(b.size.y, b.size.z)) > 3.0:
+				print("  %s dropped a big piece: %s" % [id, b])
+		check(float(hc["x"]) > float(hc["xf"]) and float(hc["xf"]) >= float(hc["xs"]), "%s: its frame's face out past the skin (%.2f, the skin %.2f..%.2f)" % [id, hc["x"], hc["xs"], hc["xf"]])
+		var keep := ShipKit.hatch_keep(hc, float(lay.get("ground", float(hc["y0"]) - 3.0)))
+		var left := ShipKit.hatch_clashes((d["core"] as Array)[Mesh.ARRAY_VERTEX], keep, lay.get("hatch_skin", [0, 0]))
+		var parts: Array = d["parts"]
+		for state: Dictionary in [{}, {"gear": 1.0}]:
+			var fr := ShipKit.frames(parts, state)
+			for i in parts.size():
+				var sa: Array = parts[i]["skin_arrays"]
+				if sa.is_empty() or (state.is_empty() and str(parts[i]["name"]).begins_with("Leg")):
+					continue
+				for c: Array in ShipKit.hatch_clashes(ShipKit.placed(sa, fr[i])[Mesh.ARRAY_VERTEX], keep if not state.is_empty() else keep.slice(0, 1)):   # (in flight: its doors shut - only the opening and its frame)
+					left.append(c + [parts[i]["name"], "landed" if not state.is_empty() else "flying"])
+		if not check(left.is_empty(), "%s: nothing across its hatch's way (%d: %s)" % [id, left.size(), str(left.slice(0, 3))]):
+			named.append(id)
+		# The cut square: no skin over the opening (its own triangles - the shell's - none inside the doorway's rectangle).
+		var sh: PackedVector3Array = d["shell"]
+		var through := 0
+		var core: PackedVector3Array = (d["core"] as Array)[Mesh.ARRAY_VERTEX]
+		var sk: Array = lay.get("hatch_skin", [0, 0])
+		for t in range(int(sk[0]), int(sk[1])):
+			var c: Vector3 = (core[t * 3] + core[t * 3 + 1] + core[t * 3 + 2]) / 3.0
+			if c.x > 0.0 and c.z > float(hc["z0"]) + 0.01 and c.z < float(hc["z1"]) - 0.01 and c.y > float(hc["y0"]) + 0.01 and c.y < float(hc["y1"]) - 0.01 and c.x > float(hc["xs"]) - 0.05:
+				through += 1
+		check(through == 0, "%s: its opening clear - no skin across it (%d faces)" % [id, through])
+	check(checked >= 40, "every hull with a cargo hatch looked at (%d)" % checked)
+	print("cargo hatches: %d designs checked, %d had parts across the way (cleared), %d left with any%s" % [checked, cleared, named.size(), (": " + ", ".join(named)) if not named.is_empty() else ""])
+
+
+## Every cargo hatch: no two faces on one plane facing one way and overlapping (they'd flicker - z-fighting) round its
+## doorway - its frame, the skin about it, its two leaves shut and folded back, its stair stowed in the sill's slot and
+## let down: everything 1 cm apart at least.
+func test_cargo_hatches_no_flicker() -> void:
+	var CH: GDScript = load("res://scripts/world/models/cargo_hatch.gd")
+	var seen := {}
+	var checked := 0
+	var bad: Array = []
+	for id in ShipDesigns.ids():
+		var h := ShipDesigns.hull_of(id)
+		var key := "minoan"
+		if not h["minoan"]:
+			var big: bool = CosmosHull.DESIGN.get(h["kind"], h["kind"]) in EmpireHulls.BIG_KINDS
+			key = "%s|%d|%d|%.1f" % [EmpireHulls._emp(str(h["emp"])), int(big), int(h["variant"]), float(h["reach"])]
+		if seen.has(key):
+			continue
+		seen[key] = id
+		var d: Dictionary = MinoanShip.build() if h["minoan"] else EmpireHulls.design(EmpireHulls._emp(str(h["emp"])), CosmosHull.DESIGN.get(h["kind"], h["kind"]) in EmpireHulls.BIG_KINDS, int(h["variant"]), float(h["reach"]))
+		var lay: Dictionary = d["lay"]
+		if not lay.has("hatch"):
+			continue
+		checked += 1
+		var hc: Dictionary = lay["hatch"]
+		var ground := float(lay.get("ground", float(hc["y0"]) - 3.0))
+		var near := AABB(Vector3(float(hc["xs"]) - 0.3, float(hc["y0"]) - 1.0, float(hc["z0"]) - 3.0), Vector3(float(hc["x"]) - float(hc["xs"]) + 1.0, float(hc["y1"]) - float(hc["y0"]) + 2.0, float(hc["z1"]) - float(hc["z0"]) + 6.0))
+		var body: Array = []
+		var v: PackedVector3Array = (d["core"] as Array)[Mesh.ARRAY_VERTEX]
+		for t in v.size() / 3:
+			if near.intersects(AABB(v[t * 3], Vector3.ZERO).expand(v[t * 3 + 1]).expand(v[t * 3 + 2]).grow(0.01)):
+				body.append([v[t * 3], v[t * 3 + 1], v[t * 3 + 2]])
+		var sets: Array = [["body", body]]
+		var ls: Vector3 = CH.leaf_size(hc)
+		for kk: float in [0.0, 1.0]:
+			var tris: Array = []
+			for fore in [true, false]:
+				tris.append_array(_tris_of(CH.leaf_mesh(ls.x, ls.y, 1.0 if fore else -1.0), CH.leaf_xf(hc, fore, kk)))
+			var st: Dictionary = CH.stair_of(hc, ground)
+			var sp: Dictionary = CH.stair_pose(hc, st, float(CH.get("SLIDE_K")) if kk == 0.0 else kk, ground)   # (shut it's out of sight: slid out of its slot, then)
+			var reach := (float(st["len"]) - float(st["sec"])) / maxf(int(st["n"]) - 1, 1)
+			for i in int(st["n"]):
+				var xf := Transform3D(Basis(Vector3.BACK, -float(sp["a"])), (sp["o"] as Vector3) + (sp["dir"] as Vector3) * reach * i * float(sp["ext"]) + Vector3(0, -0.012 * i, 0))
+				tris.append_array(_tris_of(CH.stair_mesh(float(st["sec"]), float(st["w"]) - 0.06 * i, float(st["slope"])), xf))
+			sets.append(["doors %s" % ("shut" if kk == 0.0 else "open"), tris])
+		var fw := ShipKit.HATCH_FRAME_W + 0.03
+		var frame := AABB(Vector3(float(hc["xs"]) - 0.12, float(hc["y0"]) - fw, float(hc["z0"]) - fw), Vector3(float(hc["x"]) - float(hc["xs"]) + 0.15, float(hc["y1"]) - float(hc["y0"]) + 2.0 * fw, float(hc["z1"]) - float(hc["z0"]) + 2.0 * fw))
+		var found := _flicker(sets, frame)
+		if not check(found.is_empty(), "%s: no faces flickering round its cargo hatch (%d: %s)" % [id, found.size(), str(found.slice(0, 2))]):
+			bad.append(id)
+	check(checked >= 40, "every hull with a cargo hatch looked at (%d)" % checked)
+	print("cargo hatches, flicker: %d designs checked, %d with faces on one plane%s" % [checked, bad.size(), (": " + ", ".join(bad)) if not bad.is_empty() else ""])
+
+
+func _tris_of(mesh: ArrayMesh, xf: Transform3D) -> Array:
+	var out: Array = []
+	for s in mesh.get_surface_count():
+		var a := mesh.surface_get_arrays(s)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var idx = a[Mesh.ARRAY_INDEX]
+		if idx is PackedInt32Array and (idx as PackedInt32Array).size() > 0:
+			for t in (idx as PackedInt32Array).size() / 3:
+				out.append([xf * v[idx[t * 3]], xf * v[idx[t * 3 + 1]], xf * v[idx[t * 3 + 2]]])
+		else:
+			for t in v.size() / 3:
+				out.append([xf * v[t * 3], xf * v[t * 3 + 1], xf * v[t * 3 + 2]])
+	return out
+
+
+## Pairs of triangles (the body's - one of them its hatch's frame's, in `frame` - with each other's and the doors' - shut,
+## open) facing one way on one plane (within 1 cm) and overlapping: [[set, set, centre, centre, normal]...].
+func _flicker(sets: Array, frame: AABB) -> Array:
+	var out: Array = []
+	var planes := {}
+	for si in sets.size():
+		for tr: Array in sets[si][1]:
+			var n: Vector3 = ((tr[1] as Vector3) - tr[0]).cross((tr[2] as Vector3) - tr[0])
+			if n.length() < 1e-5:
+				continue
+			n = n.normalized()
+			var k := Vector3i(roundi(n.x * 40.0), roundi(n.y * 40.0), roundi(n.z * 40.0))
+			if not planes.has(k):
+				planes[k] = []
+			planes[k].append([si, tr, n, n.dot(tr[0])])
+	for k in planes:
+		var l: Array = planes[k]
+		l.sort_custom(func(p, q): return float(p[3]) < float(q[3]))
+		for i in l.size():
+			for j in range(i + 1, l.size()):
+				if float(l[j][3]) - float(l[i][3]) > 0.01:
+					break
+				var a: Array = l[i]
+				var b: Array = l[j]
+				if int(a[0]) != 0 and int(a[0]) == int(b[0]):
+					continue   # (one door's own pose with itself: its own mesh - built clean)
+				if int(a[0]) != 0 and int(b[0]) != 0:
+					continue   # (shut with open: never at once)
+				if (a[2] as Vector3).dot(b[2]) < 0.999:
+					continue
+				if int(a[0]) == 0 and int(b[0]) == 0 and not (_framed(a, frame) or _framed(b, frame)):
+					continue   # (the hull's own details on one another: not the hatch's)
+				if _overlap2(a[1], b[1], a[2]):
+					out.append([sets[a[0]][0], sets[b[0]][0], ((a[1][0] as Vector3) + a[1][1] + a[1][2]) / 3.0, ((b[1][0] as Vector3) + b[1][1] + b[1][2]) / 3.0, a[2]])
+	return out
+
+
+func _framed(e: Array, frame: AABB) -> bool:
+	var n: Vector3 = e[2]
+	var c: Vector3 = ((e[1][0] as Vector3) + e[1][1] + e[1][2]) / 3.0
+	return maxf(absf(n.x), maxf(absf(n.y), absf(n.z))) > 0.9999 and frame.has_point(c)
+
+
+## Two triangles on (nearly) one plane, normal `n`, overlapping - by more than a hair (each shrunk 3 mm).
+func _overlap2(p: Array, q: Array, n: Vector3) -> bool:
+	var u := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized()
+	var w := n.cross(u)
+	var P: Array = []
+	var Q: Array = []
+	for pair: Array in [[p, P], [q, Q]]:
+		var c: Vector3 = ((pair[0][0] as Vector3) + pair[0][1] + pair[0][2]) / 3.0
+		for x: Vector3 in pair[0]:
+			var y := x + (c - x).normalized() * minf(0.003, (c - x).length() * 0.5)
+			(pair[1] as Array).append(Vector2(y.dot(u), y.dot(w)))
+	for poly: Array in [P, Q]:
+		for e in 3:
+			var a: Vector2 = poly[e]
+			var b: Vector2 = poly[(e + 1) % 3]
+			var ax := Vector2(-(b - a).y, (b - a).x)
+			if ax.length_squared() < 1e-14:
+				continue
+			var lo1 := INF
+			var hi1 := -INF
+			var lo2 := INF
+			var hi2 := -INF
+			for s: Vector2 in P:
+				lo1 = minf(lo1, s.dot(ax))
+				hi1 = maxf(hi1, s.dot(ax))
+			for s: Vector2 in Q:
+				lo2 = minf(lo2, s.dot(ax))
+				hi2 = maxf(hi2, s.dot(ax))
+			if hi1 <= lo2 or hi2 <= lo1:
+				return false
+	return true

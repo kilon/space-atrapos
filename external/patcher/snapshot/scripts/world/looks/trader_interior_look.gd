@@ -33,8 +33,8 @@ const STAIR_RUN := 4.4        # the stair's length along the ship (its foot aft,
 const STAIR_W := 1.1          # its width
 const LIFT_W := 1.4           # the lift's shaft across the ship
 const LIFT_D := 1.5           # and along it
-const PLAN := "tall holds, container slots 2"   # (what its insides are made by: changed, the ships' insides made already are made again - CosmosNpcInterior)
-const HALL := 0.6             # the corridor between the cabins (its half width)
+const PLAN := "tall holds, container slots 2, wide halls"   # (what its insides are made by: changed, the ships' insides made already are made again - CosmosNpcInterior)
+const HALL := 1.05            # the corridor between the cabins (its half width: two abreast - 2 m clear past the doorways' frames)
 const CABIN_DOOR := 0.45      # their doorways (half width) - near their aft ends
 const CABIN_DOOR_H := 2.1
 const CAP_MIN := 3.0          # the captain's cabin at the least (m along the ship)
@@ -290,7 +290,7 @@ static func make(args: Array, props := {}, preview := false) -> Dictionary:
 			var hw0: float = hws[clampi(int((hz - z_fore) / SLICE), 0, hws.size() - 1)]
 			var y0 := float(hatch["y0"])   # (its opening: as tall as ShipKit makes it - the hull's hole - under the ceiling there)
 			var hh := minf(minf(ShipKit.HATCH_H, float(hatch["y1"]) - y0), _c_min(ceils, z_fore, float(hatch["z0"]), float(hatch["z1"])) - y0 - 0.1)
-			lay["hatch"] = [float(hatch["z0"]), float(hatch["z1"]), y0, y0 + hh, hw0 + 0.2, float(hatch["x"])]
+			lay["hatch"] = [float(hatch["z0"]), float(hatch["z1"]), y0, y0 + hh, hw0 + 0.2, float(hatch.get("xs", float(hatch["x"]) + 0.05)) - 0.05]   # (its passage out to the skin's innermost round the hole: the hull's frame lines it from there - ShipKit._hatch_frame)
 			lay["hatch_hull"] = float(hatch["y1"])   # (the hull's hole's top: over the opening, a lintel up to it - _mesh)
 	lay["preview"] = preview
 	lay["mesh"] = _mesh(lay, sill, z_aft, rhw, door_h, v)
@@ -670,7 +670,8 @@ static func _engine_room(m: EmpireKit.Mesher, lay: Dictionary, ra: float, rb: fl
 	for i in range(clampi(int((za - z0) / SLICE), 0, n - 1), clampi(int(ceil((zb - z0) / SLICE)), 1, n)):
 		w = minf(w, float(hws[i]))
 		c = minf(c, float(ceils[i]))
-	var rr := minf(clampf(minf((c - sill) * 0.3, w * 0.32), 0.45, 0.8), (w - 0.85) * 0.5)   # (the way through beside it left clear)
+	var sw := 0.0 if up.is_empty() else STAIR_W + 0.05   # (the way through beside it left clear: two abreast - past the stair's foot)
+	var rr := minf(clampf(minf((c - sill) * 0.3, w * 0.32), 0.45, 0.8), (w * 2.0 - 2.4 - sw) * 0.5)
 	if rr < 0.3:
 		return
 	var x := w - rr - 0.25
@@ -1121,12 +1122,21 @@ static func _cabins(m: EmpireKit.Mesher, lay: Dictionary, za: float, zb: float, 
 		return
 	var cl := float(v["bunk_pitch"])
 	var cap := minf(maxf((zb - za) * 0.4, CAP_MIN), float(v["captain_cabin"]))
+	var cz := za   # (the captain's: as far forward as the hull's wide enough for it beside the corridor)
+	while cz + cap <= zb + 0.01 and _w_min(hws, z0, cz, cz + cap) - HALL < 1.6:
+		cz += 0.5
+	if cz + cap > zb + 0.01:
+		cz = za
 	var slots: Array = []   # ([side, from, to])
 	var zs := za
 	while zs + cl <= zb + 0.01:
 		slots.append([1.0, zs, zs + cl])
 		zs += cl
-	zs = za + cap
+	zs = za
+	while zs + cl <= cz + 0.01:   # (to port: forward of the captain's, then aft of it)
+		slots.append([-1.0, zs, zs + cl])
+		zs += cl
+	zs = cz + cap
 	while zs + cl <= zb + 0.01:
 		slots.append([-1.0, zs, zs + cl])
 		zs += cl
@@ -1137,13 +1147,13 @@ static func _cabins(m: EmpireKit.Mesher, lay: Dictionary, za: float, zb: float, 
 	var tiers := 2 if slots.size() < want and int(v["bunk_tiers"]) >= 2 else 1
 	slots = slots.slice(0, want if tiers == 1 else (want + 1) / 2)   # (as many as the crew need - forward first)
 	var done := {}   # (the walls across built already: side * 1000 + z)
-	var wc := _w_min(hws, z0, za, za + cap)
-	if wc - HALL >= 1.6 and _clear_of(lay, sill, -9.0, za, 0.0, za + cap):
-		_cabin_walls(m, lay, -1.0, za, za + cap, hws, ceils, z0, sill, blocks, v, done)
-		_captain(m, za, za + cap, wc, sill, blocks)
-		(lay["cabins"] as Array).append(["captain", -wc, za, -HALL, za + cap, int(lay.get("level", 0))])
+	var wc := _w_min(hws, z0, cz, cz + cap)
+	if wc - HALL >= 1.6 and _clear_of(lay, sill, -9.0, cz, 0.0, cz + cap):
+		_cabin_walls(m, lay, -1.0, cz, cz + cap, hws, ceils, z0, sill, blocks, v, done)
+		_captain(m, cz, cz + cap, wc, sill, blocks)
+		(lay["cabins"] as Array).append(["captain", -wc, cz, -HALL, cz + cap, int(lay.get("level", 0))])
 	var beds := 0
-	var end := za + cap
+	var end := cz + cap
 	for sl: Array in slots:
 		var side: float = sl[0]
 		var ca: float = sl[1]

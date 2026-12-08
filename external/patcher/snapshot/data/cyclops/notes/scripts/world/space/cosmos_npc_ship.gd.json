@@ -286,11 +286,11 @@
    "change": "Written by cargo_hatch.gd's `step`."
   },
   "func _cargo_step": {
-   "hash": "93e59403d85a",
-   "role": "Each frame: the cargo hatch's leaf made if missing (in the empire's hull paint) and swung toward where it's asked to be.",
-   "how": "Nothing for a hull without a hatch; else cargo_hatch.gd's `step` with the hull's holder (`_hold`, or the ship) as parent; the first time the leaf is made it gets a 900 m draw range.",
-   "why": "The leaf is a child of the hull's holder so it moves and poses with it; past 900 m its hole is too small to see, so it isn't drawn.",
-   "change": "The draw range is the 900 here; the leaf's look is cargo_hatch.gd's `leaf_mesh`."
+   "hash": "8f70642e12d2",
+   "role": "(Each frame) Steps the cargo hatch's leaves of this ship.",
+   "how": "Reads the hatch from the ship's layout; if there is one, calls cargo_hatch.gd's step with the holder, the faction and the delta.",
+   "why": "The hatch is one thing moved by one script, far off or near.",
+   "change": "A change to how it moves is cargo_hatch.gd's."
   },
   "const SIM_REF": {
    "role": "The scale from a design's numbers to 3D (the Atrapos's 100 hull, 100 shields, 420 speed stand for CosmosShip's MAX_HULL, MAX_SHIELD, MAX_SPEED), the share of hull and shields NPCs get, the Minoans' Atrapos id, and what each kind of ship flies (`FLIES`: classes drawn one at a time, or a civil role).",

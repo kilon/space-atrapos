@@ -30,11 +30,11 @@
    "change": "Keyed by \"\" - add the empire to the key if looks ever differ by empire."
   },
   "func make_container": {
-   "hash": "7e3440915335",
-   "role": "A container node: a Node3D with the container's mesh a child, its origin the container's bottom centre, the meta \"container\" (and \"style\").",
-   "how": "A MeshInstance3D \"Mesh\" of ContainerLook.mesh_of(style) in the empire's hull paint under a named Node3D.",
-   "why": "One shape the loaders, the arms and the holds all hand to one another.",
-   "change": "The metas are the contract with cargo_arm.gd; a style is ContainerLook's seed."
+   "hash": "3d0cdbc5223b",
+   "role": "A container for a loader's deck, of a style.",
+   "how": "A flagged Node3D with its style in a meta and one mesh from ContainerLook's mesh_of, painted with ContainerLook's one material.",
+   "why": "The same look as the hold's, the arm's and the rack's, whoever's port it is.",
+   "change": "A new look for containers is ContainerLook's; this follows it."
   },
   "func _ready": {
    "hash": "11e77980b0f1",
@@ -142,10 +142,10 @@
    "change": "Read by the ship's wait (meta loading), _blocked and the tests."
   },
   "func step": {
-   "hash": "5e0411b301af",
-   "role": "(Each frame, time-paced) Its trips. In: out of its place to the rack, deck under a container, lifted off its beams and clamped, back out, down; out through the doors round its ship to where it lines up (its turn there, else waiting out), deck up to the pick point, in once the arm is up and clear (or the hatch open), the container handed over, back out, down. Out: the same the other way, set down on the rack's beams. Idle: home.",
-   "how": "A match on _phase; the rack's places from the warehouse (slot_at, take_slot, set_slot); _follow for the ways, _drive_to for the creeps, _lift_to and _clamp_to for its deck and clamps; the ship part in _hand_over.",
-   "why": "Every container is somewhere all along: the rack's state flips only when the deck has it, the deck's only when the arm or the hatch has it.",
+   "hash": "2d2acab01dad",
+   "role": "(Each frame, time-paced) Its trips. In: out of its place to the rack, deck under a container, lifted and clamped, back out, down; out through the doors round its ship to a standing place, then lined up square with its deck at the hatch's level and the hatch open, in to the pick point, the container handed over, back out, down. Out: the same the other way. Idle: home.",
+   "how": "A match on _phase. line_up turns square, lifts the deck, opens the hatch and waits until the leaves are fully swung (_open_k) and the arm is clear. in_to_pick and hand tell the arm the deck's height (_tell_deck); back_out takes that back and shuts the hatch on the crew's last trip.",
+   "why": "The leaves sweep the ground in front of the hatch, so nothing drives in before they are back; the arm reaches the deck only while the loader is there.",
    "change": "A new phase goes in the match and in the phase lists of _door_free, _crew_coming and _place."
   },
   "func _done": {
@@ -163,11 +163,11 @@
    "change": "Its parking place is the warehouse's take_park."
   },
   "func _hand_over": {
-   "hash": "96e4afbeb429",
-   "role": "The hand-over at the ship: to the arm, from it, or slid through the hatch.",
-   "how": "In: the hold full and the arm idle - clamps shut, the trip turned 'out' (taken back to its rack place); else clamps open, take_in, wait till it's lifted, then till the arm's clear. Out: bring_out, wait for delivered, adopt it, clamp. No arm: the slide.",
-   "why": "A refused container never sits on the deck forever: it goes back to the rack.",
-   "change": "The arm decides; the loader follows."
+   "hash": "79d8a858eced",
+   "role": "The container across: from the loader's deck to the arm, or from the arm to the deck - or slid through the hatch where there's no arm. True when done.",
+   "how": "In: unclamp, offer the container to the arm (take_in), wait for it to be lifted off the deck, then wait for the arm to be clear; full hold sends it back out. Out: ask the arm (bring_out), adopt what it delivers, clamp. No arm: slide by time.",
+   "why": "The loader and the arm never hold it both: the flags flip only when the other has it.",
+   "change": "A new kind of hand-over is a branch on the arm's methods."
   },
   "func _adopt": {
    "hash": "e0e2bc1ef979",
@@ -184,11 +184,11 @@
    "change": "The node is make_container's."
   },
   "func _set_load_style": {
-   "hash": "6b5be6e6324e",
-   "role": "The container on its deck given a paint (the rack place's, or a new one's).",
-   "how": "Swaps the mesh by ContainerLook.mesh_of.",
-   "why": "A container from the rack looks like the one that was there.",
-   "change": "Styles are ContainerLook's seeds."
+   "hash": "666ee010844f",
+   "role": "Gives the container on its deck a style.",
+   "how": "If the load's style differs, sets its meta and swaps its mesh to ContainerLook's mesh_of(style) with the one material.",
+   "why": "A container out of the rack or a crew's new one shows its own look.",
+   "change": "Where a style is chosen is the callers'."
   },
   "func _door_mine": {
    "hash": "1c068827236f",
@@ -324,11 +324,11 @@
    "change": "The arm's interface is cargo_arm.gd's header."
   },
   "func _hand_now": {
-   "hash": "51b04b932b4e",
-   "role": "Where it meets its ship (the port's frame): with an arm, its pick point - its nose toward the ship, its container's bottom centre on the point, its deck lifted to it; without, the hatch - its container's near end over the lip's edge, its deck to the sill, with the slide's way.",
-   "how": "Transforms the pick point from ship space (first telling the arm its deck height, deck_h, and the floor it rides on, floor_gy - its hangar's y - so the point is its deck as it rides: no lift); the container's length chosen of its two ways toward the ship; the stand point STAND_OFF back.",
-   "why": "The arm owns where containers change hands; the loader only lines up.",
-   "change": "deck_h (the arm's meta) is the loader's resting deck height; floor_gy its floor - with both the lift comes out 0 at an arm."
+   "hash": "0d7ef3b2a374",
+   "role": "Where and how it stands to hand over at its ship: the face direction, the spot to drive to, its deck's lift, the standing-off place, and the arm if there is one.",
+   "how": "With an arm: the pick point in the hangar's frame, the face from its z axis towards the ship, lift to its height minus the deck; stand from _stand_out. Without: the cargo door's lip and inside from the ship, a sill-level lift.",
+   "why": "The loader lines up with the arm's reach or the hatch wherever the ship sits.",
+   "change": "Another way of handing over is another case that returns the same record."
   },
   "func _place": {
    "hash": "53ca8f00c3cf",
@@ -425,6 +425,20 @@
    "why": "The caps in carry must count what's already coming.",
    "change": "Phases after the hand-over don't count.",
    "hash": "9c22160721a7"
+  },
+  "func _tell_deck": {
+   "role": "Tells the ship's arm where the loader's deck is, in the world.",
+   "how": "Sets two metas on the arm: deck_gy, the deck top's global height, and deck_by, the loader's instance id.",
+   "why": "The arm picks and sets down at the deck, and keeps the hatch open while it's told; only the one who told it may take it back.",
+   "change": "Another thing the arm needs from the deck is another meta here, removed in back_out.",
+   "hash": "f3f3dbe61670"
+  },
+  "func _stand_out": {
+   "role": "The place it waits at before it comes in: out from the hand-over spot, clear of its ship's box.",
+   "how": "Starts STAND_OFF out; for each axis of the ship's box, if that spot is still inside the box (plus half a metre) it goes out far enough; takes the larger.",
+   "why": "It lines up out of the ship's hull, not under a wing.",
+   "change": "The margin is the 0.5 there.",
+   "hash": "1d6aeafb6eac"
   }
  }
 }
