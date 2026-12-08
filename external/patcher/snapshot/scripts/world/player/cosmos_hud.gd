@@ -375,7 +375,7 @@ func _draw_landing(vs: Vector2, xf: Transform3D, l: Vector3, id: int) -> void:
 	var pu := xf.basis.y.normalized()
 	var v := ship.velocity
 	var vl := xf.basis.inverse() * v
-	var h := maxf(l.y - CosmosShip.GEAR, 0.0)
+	var h := maxf(l.y - ship.gear_h(), 0.0)
 	var over := absf(l.x) <= half and absf(l.z) <= half
 	var lvl := ship.global_basis.y.dot(pu) >= 0.85
 	var slow := v.length() <= Cosmos.PAD_SPEED
@@ -1118,7 +1118,7 @@ static func _tag_mask(n: Node) -> void:
 	if n is GeometryInstance3D:
 		(n as GeometryInstance3D).layers |= MASK_LAYER
 	for k in n.get_children():
-		if not k is CosmosShipInterior:   # (its insides: not seen from out here)
+		if not (k is CosmosShipInterior or k is CosmosNpcInterior):   # (its insides: not seen from out here)
 			_tag_mask(k)
 
 

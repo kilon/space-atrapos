@@ -25,6 +25,8 @@ extends RefCounted
 
 const SMALL := 13.0            # the half length (m) Morpheas shows a small design at - a big one
 const BIG := 40.0
+const TALL_HATCH := 7.0        # m: the cargo hatch's height on the big ones (freighters, haulers: tall holds, containers three high)
+const TALL_HATCH_REACH := 40.0 # m: a half length from which a ship's that big
 const HATCH_AT := 0.45         # a big ship's cargo hatch: this far from its nose to its stern (its hold's - TraderInteriorLook)
 const VARIANTS := 2
 const BIG_KINDS := ["trader", "freighter", "hauler"]
@@ -291,18 +293,32 @@ static func _emp(empire: String) -> String:
 	return empire if EmpireKit.LOOKS.has(empire) else ""
 
 
-## Starts the builds of an empire's ships (and the raiders', the independents') on workers: the kinds
-## that fly most (its patrols, its traders) - the others when one's about to launch (`ready`).
+## Starts the builds of an empire's ships (and the raiders', the independents') on workers: the designs
+## that fly most - its warships (its patrols; the raiders'), its traders' (ShipDesigns.hull_of: each design
+## its own size and variant) - the others when one's about to launch (`ready`).
 static func warm(empires: Array) -> void:
 	for e in empires:
 		var emp := _emp(str(e))
-		for kind in (["pirate"] if emp == "pirates" else ["patrol", "trader"]):
-			for v in VARIANTS:
-				var reach := CosmosHull.size_of(kind, emp) * 11.0
-				if OS.has_feature("web"):
-					_later.append([emp, kind in BIG_KINDS, v, reach])   # (a browser: one at a time once the game's in - pump; a dozen at once held its main thread back)
-				else:
-					_start(emp, kind in BIG_KINDS, v, reach)
+		var keys := ["fighter", "interceptor", "gunship"] if str(e) == "pirates" else ["fighter", "interceptor", "gunship", "frigate", "trader"]
+		var seen := {}
+		for id in ShipDesigns.ids():
+			var t: Dictionary = ShipDesigns.types()[id]
+			if t.get("capital", false) or not (str(t.get("class", "")) in keys or str(t.get("role", "")) in keys):
+				continue
+			if ShipDesigns.owner_of(id) != str(e) and not (emp == "" and ShipDesigns.owner_of(id) == "independent"):
+				continue
+			var h := ShipDesigns.hull_of(id)
+			if h["minoan"]:
+				continue   # (MinoanShip's hull: made once, for you and for them - CosmosShip.start_hull)
+			var big: bool = CosmosHull.DESIGN.get(h["kind"], h["kind"]) in BIG_KINDS
+			var k := _key(_emp(str(h["emp"])), big, int(h["variant"]), float(h["reach"]))
+			if seen.has(k):
+				continue
+			seen[k] = true
+			if OS.has_feature("web"):
+				_later.append([_emp(str(h["emp"])), big, int(h["variant"]), float(h["reach"])])   # (a browser: one at a time once the game's in - pump; a dozen at once held its main thread back)
+			else:
+				_start(_emp(str(h["emp"])), big, int(h["variant"]), float(h["reach"]))
 
 
 static var _later: Array = []
@@ -423,14 +439,16 @@ static func _meshes(emp: String, big: bool, v: int, reach: float) -> Dictionary:
 
 ## True once every design a ship of `empire` and `kind` could wear is made
 ## (else their builds are started): a ship is launched when its hull is ready,
-## not waited for.
-static func ready(empire: String, kind: String, reach := -1.0) -> bool:
+## not waited for. `variant` (0 or more): only that one (a design id's - ShipDesigns.hull_of).
+static func ready(empire: String, kind: String, reach := -1.0, variant := -1) -> bool:
 	var emp := _emp(empire)
 	var big := kind in BIG_KINDS
 	if reach < 0.0:
 		reach = CosmosHull.size_of(kind, empire) * 11.0
 	var ok := true
 	for v in VARIANTS:
+		if variant >= 0 and v != variant % VARIANTS:
+			continue
 		var e := _start(emp, big, v, reach)
 		if int(e["task"]) >= 0 and not Jobs.done(int(e["task"])):
 			ok = false
@@ -510,6 +528,8 @@ static func design(emp: String, big: bool, v: int, reach: float, props := {}, sp
 	d.v = v
 	if big:
 		d.set_meta("hatch_at", HATCH_AT)   # (a cargo hatch in its starboard flank, into its hold - ShipKit.fuselage, CargoHatch)
+		if reach >= TALL_HATCH_REACH:
+			d.set_meta("hatch_h", TALL_HATCH)   # (a freighter's, a hauler's: into a tall hold - its containers stacked)
 		d.set_meta("ports_at", true)   # (windows down its flanks where its lounge is - ShipKit.fuselage, TraderInteriorLook)
 	match emp:
 		"athens": _athens(d)

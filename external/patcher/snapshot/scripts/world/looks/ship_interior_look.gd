@@ -382,11 +382,16 @@ static func cabin_walls() -> Array:
 
 ## The cargo hatch as the layout has it: [z from, z to, y from (the hold's floor), y to, x of the hold's wall, x of the
 ## hull's flank] - its hole in the hull MinoanShip's (CARGO), its leaf CargoHatch's.
+## The cargo hatch's height over the hold's floor: ShipKit's, no higher than the hold's ceiling less 0.1 m (2.5 m here).
+static func hatch_height() -> float:
+	return minf(ShipKit.HATCH_H, LOW - FLOOR - 0.1)
+
+
 static func hatch_cut(lay: Dictionary) -> Array:
 	var r: Array = lay["rooms"][LOWER[0]]
 	var zc := place(lay, Vector3(0, FLOOR, MinoanShip.CARGO)).z
 	var fl := float(lay["floor"])
-	return [zc - ShipKit.HATCH_W * 0.5, zc + ShipKit.HATCH_W * 0.5, fl, fl + ShipKit.HATCH_H, float(r[1]) + 0.2, MinoanShip.flank_x(zc)]
+	return [zc - ShipKit.HATCH_W * 0.5, zc + ShipKit.HATCH_W * 0.5, fl, fl + hatch_height(), float(r[1]) + 0.2, MinoanShip.flank_x(zc)]
 
 
 ## (A mesh) A box (`size`, centred at `at`) but for the doorway `cut` ([z from, z to, y from, y to...] - none: whole)
@@ -1595,7 +1600,14 @@ static func hold_plan(v := {}) -> Dictionary:
 			var n := int((float(rk[3]) - float(rk[1]) - 0.1) / SHELF_PITCH)
 			for j in n:
 				shelves.append(Vector3(float(rk[4]) * x, FLOOR + sh, float(rk[1]) + 0.05 + (j + 0.5) * (float(rk[3]) - float(rk[1]) - 0.1) / n))
-	return {"bays": bays, "lane": lane, "drop": Vector3(cx, FLOOR, hz), "area": [z0, zb], "racks": racks, "shelves": shelves}
+	# The cargo arm's contract (cargo_arm.gd): its aisle down the middle between the columns, clear floor to ceiling.
+	var zs := [hz]
+	for b: Vector3 in bays:
+		zs.append(b.z)
+	var aisle := {"x": 0.0, "x0": -(cx - CONTAINER.z * 0.5), "x1": cx - CONTAINER.z * 0.5, "z0": zs.min(), "z1": zs.max(),
+		"floor": FLOOR, "ceiling": LOW, "hatch_z": hz, "hatch_h": hatch_height(), "wall0": -hw, "wall1": hw}
+	return {"bays": bays, "lane": lane, "drop": Vector3(cx, FLOOR, hz), "area": [z0, zb], "racks": racks, "shelves": shelves,
+		"aisle": aisle}
 
 
 ## What the walker walks round in the hold (BLOCKS' form, deck 0): the box racks, and the containers standing -

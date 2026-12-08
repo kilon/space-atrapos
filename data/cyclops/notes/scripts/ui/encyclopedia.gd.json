@@ -11,9 +11,9 @@
    "change": "`ASTEROID_KINDS` ores must exist in Items.ITEMS; a new kind also needs a rarity word in `categories`. A celestial body's fourth field is both its Planets spec and its discovery key (no fourth field: the shared \"nebula\" key). SKY_WHALES' index is the discovery key, so keep it in step with GasGiants.SPECIES."
   },
   "func categories": {
-   "hash": "c2d47936376a",
+   "hash": "cc3ecd55bd38",
    "role": "Builds the whole encyclopedia: a list of {title, hint, entries} with only known entries.",
-   "how": "One block per category reads its data source and formats BBCode text; each entry goes through `_gated` with its discovery key. Your ship's entry is shown in 3D (kind \"ship\", \"player\"). Lore and the sea pages are always open (no main quest to unlock them); after the sea comes the Fishing Log (fish.gd encyclopedia - a page per species caught, your best and count); planets, storms, sky whales and Arachne use their own keys (\"planet:<id>\", \"weather:<id>\", \"creature:sky_whale:<i>\", \"creature:arachne\") - Arachne listed after the whales in Life of the Gas Giants. The ice asteroid's page says where: the ringed gas giants' rings.",
+   "how": "One block per category reads its data source and formats BBCode text; each entry goes through `_gated` with its discovery key. Your ship's entry is the design you fly (none yet: the Atrapos), its name, description and numbers from Shipyard, shown in 3D (kind \"ship\"). Lore and the sea pages are always open (no main quest to unlock them); after the sea comes the Fishing Log (fish.gd encyclopedia - a page per species caught, your best and count); planets, storms, sky whales and Arachne use their own keys (\"planet:<id>\", \"weather:<id>\", \"creature:sky_whale:<i>\", \"creature:arachne\") - Arachne listed after the whales in Life of the Gas Giants. The ice asteroid's page says where: the ringed gas giants' rings.",
    "why": "Generated text means numbers in entries never go stale.",
    "change": "Stations are read from the `stations` node group, which the 3D game doesn't fill, so that category stays empty. The lore's locked branch and `quest` are unused while the game is a sandbox. A new category needs a hint (or \"\") and a `kind` Preview can draw. Arachne's key is marked by CosmosArachne._discover - keep the two the same."
   },
@@ -46,11 +46,11 @@
    "change": "A new `kind` needs a branch in `_draw` (and maybe `show_entry`). Asteroids draw nothing now."
   },
   "Preview.func show_entry": {
-   "hash": "3d19b95c1414",
+   "hash": "64dc6d249729",
    "role": "Switches the box to an entry: loads its texture, makes its procedural planet, or its ship in 3D.",
    "how": "Frees old children, adds a Planets.make_planet node for planets (smaller for the ringed gas giant) or an AssetView filling the box for ships (its hull turning), then redraws.",
    "why": "Planets are shader-drawn nodes and ships 3D models, not plain drawings.",
-   "change": "Entries of kind texture need `texture` set (a Texture2D or path); kind ship needs `ship` (a class id, \"player\": yours)."
+   "change": "Entries of kind texture need `texture` set (a Texture2D or path); kind ship needs `ship` (a design id; \"\": the Atrapos)."
   },
   "Preview.func _draw": {
    "hash": "54a67e7650ba",

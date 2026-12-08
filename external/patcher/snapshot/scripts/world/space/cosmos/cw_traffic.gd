@@ -13,6 +13,9 @@ func _traffic() -> void:
 	for x in npc_ships:
 		if x.global_position.distance_to(f) > TRAFFIC_GONE and x != target and x.rec_id == "":
 			x.queue_free()   # (not the economy's own ships: they're its traders, wherever they are here)
+		elif not x.has_meta("design_id") and x != target and x != riding() and x.hire.is_empty() and x.traffic == null \
+				and x.global_position.distance_to(f) > 3000.0:
+			x.queue_free()   # (made before ships flew designs - live code: out of sight it goes, flown again as one)
 	_sync_traders()   # (docked or on foot too: ships keep coming and going)
 	if walker or ship.state != "fly" or docked:
 		return
@@ -27,26 +30,46 @@ func _traffic() -> void:
 	for st: CosmosStation in stations:
 		if st.global_position.distance_to(f) < 25000.0:
 			near_st = st
-	if near_st and count["patrol"] < 2 and owner != "pirates" and CosmosHull.ready("patrol", owner):
+	var pd := _next_designs("patrol", owner, 1) if near_st and count["patrol"] < 2 and owner != "pirates" else []
+	if not pd.is_empty():
 		var p := CosmosNpcShip.new()
-		p.setup("patrol", self, rng.randi(), owner)
+		p.setup("patrol", self, rng.randi(), owner, "", pd[0])
 		world.add_child(p)
 		p.global_position = near_st.global_position + Vector3(rng.randfn(), rng.randfn() * 0.2, rng.randfn()).normalized() * (near_st.reach + 1500.0)
 		p.home = near_st
 		npc_ships.append(p)
 	# Pirates: now and then, more in lawless systems.
-	if count["pirate"] == 0 and _pirate_cd <= 0.0 and CosmosHull.ready("pirate", "pirates"):
+	var raid := _next_designs("pirate", "pirates", rng.randi_range(1, 3)) if count["pirate"] == 0 and _pirate_cd <= 0.0 else []
+	if not raid.is_empty():
 		_pirate_cd = rng.randf_range(60.0, 140.0) / maxf(Galaxy.pirate_level(system_id), 0.2)
-		var n := rng.randi_range(1, 3)
+		var n := raid.size()
 		var dir := Vector3(rng.randfn(), rng.randfn() * 0.3, rng.randfn()).normalized()
 		for i in n:
 			var pz := CosmosNpcShip.new()
-			pz.setup("pirate", self, rng.randi(), "pirates")
+			pz.setup("pirate", self, rng.randi(), "pirates", "", raid[i])
 			world.add_child(pz)
 			pz.global_position = ship.global_position + dir * 7000.0 + Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * 300.0
 			pz.look_at(ship.global_position, Vector3.UP)
 			npc_ships.append(pz)
 		hud.flash("Pirates! %d raider%s closing in" % [n, "s" if n > 1 else ""], 4.0)
+
+
+## The designs the next `n` ships of kind `k` of `emp` fly (CosmosNpcShip.design_for) - drawn once and kept (a
+## meta) till all their hulls are made (their builds started), then given out; [] while they're still being made.
+func _next_designs(k: String, emp: String, n: int) -> Array:
+	var key := "next_ships_%s_%s" % [k, emp if emp != "" else "independent"]
+	var ds: Array = get_meta(key, [])
+	if ds.is_empty():
+		var dr := RandomNumberGenerator.new()
+		dr.seed = _life_rng.randi()
+		for i in n:
+			ds.append(CosmosNpcShip.design_for(k, emp, dr))
+		set_meta(key, ds)
+	for d in ds:
+		if not CosmosHull.ready_design(str(d)):
+			return []
+	remove_meta(key)
+	return ds
 
 
 ## Where the ship's lasers aim: a targeted ship ahead (led), else the sights' line.
@@ -144,11 +167,16 @@ func _sync_traders() -> void:
 			_traffic_t = 0.9   # (a few a frame: the rest a tenth of a second on - no frame spent building them all)
 			break
 		var emp := str(r.get("empire", ""))
-		if not CosmosHull.ready("trader", emp):
+		var design := str(r.get("type", ""))   # (its class: the ship its record flies - ShipDesigns's, as yours)
+		if not ShipDesigns.types().has(design):
+			var dr := RandomNumberGenerator.new()
+			dr.seed = hash(str(id))
+			design = CosmosNpcShip.design_for("trader", emp, dr)
+		if not CosmosHull.ready_design(design):
 			continue   # (its hull still being made: next time)
 		var s := CosmosNpcShip.new()
 		s.rec_id = str(id)
-		s.setup("trader", self, hash(str(id)), emp)
+		s.setup("trader", self, hash(str(id)), emp, "", design)
 		s.label = "%s - the %s" % [s.label, r["name"]]
 		world.add_child(s)
 		if r["state"] == "docked":
@@ -271,7 +299,7 @@ func bump_npc(s: Node3D) -> void:
 	# Never inside your ship: pushed off it (and it off them).
 	if ship and ship.state == "fly" and s != ship:
 		var dd := s.global_position - ship.global_position
-		var need: float = (s.get("reach") if s.get("reach") != null else 12.0) * 0.8 + CosmosShip.HULL_R
+		var need: float = (s.get("reach") if s.get("reach") != null else 12.0) * 0.8 + ship.hull_r()
 		if dd.length() < need and dd.length() > 0.01:
 			s.global_position = ship.global_position + dd.normalized() * need
 	var r: float = s.get("reach") if s.get("reach") != null else 12.0

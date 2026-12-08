@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const MINOA": {
-   "hash": "9368cda248d7",
-   "role": "The Minoan, pirate, Athenian and Spartan ship classes: each id with its name, role, price, sprite length and width, drawing style and colour palette.",
-   "change": "Keep keys the same across entries (`role` drives what ShipDesigns makes of it); a mining barge needs `civil: \"miner\"` or ShipDesigns' MINERS list."
+   "hash": "d1dbf7c8f10f",
+   "role": "The Minoans' ship classes - first the Atrapos, their light fighter and cheapest ship (MinoanShip's hand-made hull, `model: \"minoan\"`, with stats of its own, `fixed`) - each id with its name, role, price, sprite length and width, drawing style and colour palette.",
+   "change": "Keep keys the same across entries (`role` drives what ShipDesigns makes of it); a mining barge needs `civil: \"miner\"` or ShipDesigns' MINERS list. `fixed` (hull, shields, speed, cargo, slots, layout, fuel, jump, length) takes a design out of the graded stats and the price curve - Shipyard._raw reads it as is; `traced_minoa_atrapos` is Shipyard.STARTER: don't rename it."
   },
   "func sparta": {
    "hash": "f29cac94ff19",

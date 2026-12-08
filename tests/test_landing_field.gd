@@ -78,7 +78,7 @@ func _clock(c: Cosmos, time: float) -> void:
 
 func _hull_ready(sl: Dictionary) -> void:
 	var t0 := Time.get_ticks_msec()
-	while not CosmosHull.ready(str(sl["hull"]), str(sl["empire"])) and Time.get_ticks_msec() - t0 < patience(20000):
+	while not (CosmosHull.ready_design(str(sl["design"])) if sl.has("design") else CosmosHull.ready(str(sl["hull"]), str(sl["empire"]))) and Time.get_ticks_msec() - t0 < patience(20000):
 		await tree.process_frame
 
 

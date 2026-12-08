@@ -6,11 +6,11 @@
  },
  "blocks": {
   "func _traffic": {
-   "hash": "65541e590588",
    "role": "The once-a-second traffic pass: tidies dead and far ships, brings the economy's traders in, and while you fly, spawns patrols and pirates.",
-   "how": "Drops ships past `TRAFFIC_GONE` (not your target, not economy traders); syncs traders; then, if flying in space, adds up to two patrols round a station within 25 km and, on the pirate cooldown, 1-3 raiders 7 km away heading for you.",
-   "why": "Spawning only near you keeps the system alive at little cost; the cooldown divided by the pirate level makes lawless systems dangerous.",
-   "change": "Called from cw_frame.gd every second via `_traffic_t`. Pirates' cooldown: the 60-140 s range here and `_pirate_cd`'s start in cw_base."
+   "how": "Drops ships past `TRAFFIC_GONE` (not your target, not economy traders) and, out of sight, any made before ships flew designs; syncs traders; then, if flying in space, adds up to two patrols round a station within 25 km and, on the pirate cooldown, 1-3 raiders 7 km away heading for you - each with its design drawn ahead and launched once its hull is made (`_next_designs`).",
+   "why": "Spawning only near you keeps the system alive at little cost; the cooldown divided by the pirate level makes lawless systems dangerous. Old ships replaced out of sight keep a hot reload seamless.",
+   "change": "Called from cw_frame.gd every second via `_traffic_t`. Pirates' cooldown: the 60-140 s range here and `_pirate_cd`'s start in cw_base.",
+   "hash": "648fc8465b9e"
   },
   "func ship_aim": {
    "hash": "8c9e4842a0d8",
@@ -41,11 +41,11 @@
    "change": "The record keeps its state; the economy (Galaxy) moves it on."
   },
   "func _sync_traders": {
-   "hash": "be856eabdc89",
-   "role": "Flies, as ships, every economy trader that is in this system and not yet flown.",
-   "how": "Forgets ships that were freed; for each trader here whose hull is ready, makes a CosmosNpcShip tied to its record, parks it on a free station pad if docked, or puts it along its leg at its recorded fraction - with the hyperdrive's `npc_flash` if it has just come out of its jump at an exit; stops after 2 ms and resumes shortly after.",
-   "why": "Traders are records in Galaxy until you're near; making them visible on demand keeps the economy and the scene the same traders. The flash only once the system is built, so arrivals seen during loading don't flash.",
-   "change": "A trader not placed (no pad, no leg) is skipped and tried again next pass. `live` marks records the scene owns - Galaxy must not move those itself."
+   "role": "Flies, as ships, every economy trader that is in this system and not yet flown - each the design its record flies.",
+   "how": "Forgets ships that were freed; for each trader here whose design's hull is ready (its record's `type`, else one drawn from its id), makes a CosmosNpcShip of that design tied to its record, parks it on a free station pad if docked, or puts it along its leg at its recorded fraction - with the hyperdrive's `npc_flash` if it has just come out of its jump at an exit; stops after 2 ms and resumes shortly after.",
+   "why": "Traders are records in Galaxy until you're near; making them visible on demand keeps the economy and the scene the same traders, flying the ship class the economy gave them.",
+   "change": "A trader not placed (no pad, no leg) is skipped and tried again next pass. `live` marks records the scene owns - Galaxy must not move those itself.",
+   "hash": "fef2f5bff86b"
   },
   "func _station_by_id": {
    "hash": "5e197b9714e5",
@@ -90,7 +90,7 @@
    "change": "Any penalty for losing your ship would go here."
   },
   "func bump_npc": {
-   "hash": "f2dc9e4b6c9c",
+   "hash": "94e77c136d1a",
    "role": "Keeps other ships out of planets, out of your ship and out of stations' solid parts - and pirates out of a gas giant's air on its night side.",
    "how": "Pushes a ship out of each world's highest ground plus 300 m - in a gas giant, out of anything deeper than `GasGiants.NPC_DEPTH` of its radius; a pirate on the giant's night side (away from `sun_dir`) is kept above its haze altogether. Skips the rest while the ship is on a pad; pushes it off your hull; then asks nearby stations to push it out of their solids.",
    "why": "NPC ships fly simple steering, not physics; this stops them passing through things. In a gas giant they stay in the upper layer where the floating bases hang. The night side is Arachne's: no pirate dares it, so it's dark and empty, and a fight there is never one she would have to share.",
@@ -116,6 +116,13 @@
    "how": "Random among stations and non-gas planets other than `from`.",
    "why": "Keeps freelance traders moving.",
    "change": "Economy traders use `leg_end` instead."
+  },
+  "func _next_designs": {
+   "role": "The designs the next ships of a kind and empire will fly, given out only once all their hulls are made.",
+   "how": "Draws `n` designs with CosmosNpcShip.design_for and keeps them in a meta per kind and empire; each call asks CosmosHull.ready_design (starting builds); returns [] until all are ready, then clears the meta.",
+   "why": "Drawing once and waiting keeps a ship's look from changing while it builds and never blocks a frame on a hull.",
+   "change": "A meta on the Cosmos, so no new member variable (live code).",
+   "hash": "792066f8d1fa"
   }
  }
 }

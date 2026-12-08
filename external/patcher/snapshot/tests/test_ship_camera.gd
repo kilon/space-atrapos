@@ -180,7 +180,7 @@ func test_own_ship_stairs_corridors_and_ramp() -> void:
 	await tree.process_frame
 	var st: Array = CosmosShipInterior.stair_w()
 	var xs := (float(st[0]) + float(st[1])) * 0.5
-	var foot := inside.foot_z()
+	var foot: float = inside.foot_z()
 	# The bridge aft through the quarters, down the stair, along the hold and the engine room, through the bay, down the ramp.
 	var down := [Vector2(0, -14), Vector2(0, float(st[2]) - 0.2), Vector2(xs, float(st[2]) - 0.3), Vector2(xs, float(st[3]) + 0.8),
 		Vector2(0, 10.0), Vector2(0, 17.0), Vector2(0, 19.5), Vector2(0, 22.0), Vector2(0, foot + 2.5)]

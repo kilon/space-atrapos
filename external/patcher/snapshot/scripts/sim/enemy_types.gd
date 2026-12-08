@@ -123,10 +123,12 @@ const MONSTERS := {
 static var _all := {}
 
 
-## Every ship type: the traced classes plus the bosses.
+## Every ship type: the traced classes plus the bosses. (Made again when the designs change under it - a design
+## added and hot-reloaded: ShipDesigns' count no longer adds up.)
 static func types() -> Dictionary:
-	if _all.is_empty():
-		_all = ShipDesigns.types().duplicate()
+	var sd := ShipDesigns.types()
+	if _all.is_empty() or _all.size() != sd.size() + BOSSES.size() + MONSTERS.size():
+		_all = sd.duplicate()
 		_all.merge(BOSSES)
 		_all.merge(MONSTERS)
 	return _all

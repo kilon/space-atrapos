@@ -27,7 +27,7 @@ func test_ionian_fleet_and_stations() -> void:
 	# (and its capital ships, a big Ionian design)
 	for cls in ShipDesigns.CAPITAL_CLASSES:
 		var cap: String = "cap_ionia_" + cls
-		check(EnemyTypes.has_type(cap) and view.ModelSource.ship_spec(cap).slice(0, 2) == ["ionia", "trader"], "an Ionian %s, a big Ionian hull" % cls)
+		check(EnemyTypes.has_type(cap) and view.ModelSource.ship_spec(cap)[0] == "ionia" and str(view.ModelSource.ship_spec(cap)[1]) in EmpireHulls.BIG_KINDS, "an Ionian %s, a big Ionian hull (ShipDesigns.hull_of)" % cls)
 	for i in 10:
 		check(EnemyTypes.get_type(ShipDesigns.warship("ionia")).get("empire_style", "") in ["ionia", ""], "Ionian warship pick")
 	for role in ["trader", "miner", "explorer"]:

@@ -57,12 +57,15 @@ static func build(_seed := 0, params := {}) -> Dictionary:
 	var size: Vector3 = params.get("size", SIZE)
 	var lh := float(params.get("lh", 3.45))
 	var n := int(params.get("n", 3))
-	var key := "%.2f/%.2f/%s/%.2f/%d" % [h, w, str(size), lh, n]
+	var rw: Array = params.get("runway", [])
+	var key := "%.2f/%.2f/%s/%.2f/%d/%s" % [h, w, str(size), lh, n, str(rw)]
 	if _cache.has(key):
 		return _cache[key]
 	var f := frame(h, w, size)
 	var out := f.duplicate()
 	out["housing"] = _housing(f, size, lh)
+	if rw.size() >= 2 and float(rw[1]) > 0.03:
+		out["runway"] = _runway(f, float(rw[0]), float(rw[1]))
 	var st: Array = []
 	for k in n:
 		st.append(_stage(f, lh, k, k == n - 1))
@@ -76,9 +79,10 @@ static func build(_seed := 0, params := {}) -> Dictionary:
 	return out
 
 
-## The housing: its two rails (fixed under the lintel and on up into the hold), plates bolting them to the ceiling, the
-## yoke across their inner end (over a container set down in the hold), the hoist's drums and their motors on it, two
-## rams that run the stages out, a red warning lamp facing out, amber lamps at the rails' outer ends.
+## The housing (the bridge across the hold, riding along the ship under its runway rails): its two rails, plates on
+## their tops, an end beam across their inner end (up under the rails: nothing over a container's way), the hoist's
+## drums and their motors outside the rails beside it, two rams along the rails' outer faces that run the stages out, a
+## red warning lamp, amber lamps at the rails' outer ends. Nothing past its inner end (it stands against the hold's wall).
 static func _housing(f: Dictionary, size: Vector3, lh: float) -> ArrayMesh:
 	var m := EmpireKit.Mesher.new()
 	var rt: float = f["rail_top"]
@@ -87,8 +91,6 @@ static func _housing(f: Dictionary, size: Vector3, lh: float) -> ArrayMesh:
 	var zo: float = f["zo"]
 	var zm := (zi + zo) * 0.5
 	var rw := zo - zi
-	var yk0 := size.y + 0.14   # (the yoke over a container set down - its lifting eyes and all)
-	var yk1 := rt - 0.04
 	for sz in [-1.0, 1.0]:
 		m.boxat(Vector3(lh, rt - rb, rw), Vector3(-lh * 0.5, (rt + rb) * 0.5, sz * zm), EmpireKit.MAIN)
 		m.boxat(Vector3(lh - 0.1, 0.02, rw - 0.03), Vector3(-lh * 0.5, rb - 0.004, sz * zm), EmpireKit.STEEL)   # (the trolleys' track)
@@ -100,21 +102,24 @@ static func _housing(f: Dictionary, size: Vector3, lh: float) -> ArrayMesh:
 		m.tone = EmpireKit.LAMP_OWN
 		m.boxat(Vector3(0.08, 0.04, 0.006), Vector3(-0.4, rb + 0.035, sz * (zi - 0.007)), EmpireKit.LAMP)
 		m.tone = 0.0
-	# The yoke across the inner end, its drums and motors, the rams, the warning lamp.
-	m.boxat(Vector3(0.15, yk1 - yk0, zo * 2.0), Vector3(-lh + 0.075, (yk0 + yk1) * 0.5, 0), EmpireKit.IRON)
-	var dr := (yk1 - yk0) * 0.45
+	# The end beam across its inner end (up under the rails - never down over a container), the hoist's drums and their
+	# motors outside the rails beside it (the inner end deep in the hold, against its far wall: nothing past the beam), the
+	# rams that run the stages out along the rails' outer faces, the warning lamp.
+	var eb := rb - 0.08
+	m.boxat(Vector3(0.15, rt - eb, zo * 2.0), Vector3(-lh + 0.075, (rt + eb) * 0.5, 0), EmpireKit.IRON)
+	var dr := (rt - rb) * 0.42
+	var dy := (rt + rb) * 0.5
 	for sz in [-1.0, 1.0]:
-		m.cyl(Vector3(-lh - 0.12, (yk0 + yk1) * 0.5, sz * 0.15), Vector3(-lh - 0.12, (yk0 + yk1) * 0.5, sz * (zi - 0.2)), dr, dr, EmpireKit.STEEL, 14)
-		m.boxat(Vector3(0.2, yk1 - yk0, 0.18), Vector3(-lh - 0.12, (yk0 + yk1) * 0.5, sz * (zi - 0.1)), EmpireKit.ACCENT)   # (its motor)
-		m.boxat(Vector3(0.14, 0.02, 0.18), Vector3(-lh - 0.12, yk1 + 0.01, sz * (zi - 0.1)), EmpireKit.STEEL)
-		var ry := (yk0 + yk1) * 0.5
-		m.cyl(Vector3(-lh - 0.55, ry, sz * 0.5), Vector3(-lh - 0.15, ry, sz * 0.5), 0.04, 0.04, EmpireKit.IRON, 12)   # (a ram: its barrel)
-		m.cyl(Vector3(-lh - 0.15, ry, sz * 0.5), Vector3(-lh + 0.02, ry, sz * 0.5), 0.022, 0.022, EmpireKit.STEEL, 10)   # (its rod)
-		m.boxat(Vector3(0.08, yk1 - yk0, 0.1), Vector3(-lh - 0.58, ry, sz * 0.5), EmpireKit.IRON)   # (its anchor)
-	m.boxat(Vector3(0.04, yk1 - yk0, 0.3), Vector3(-lh - 0.58, (yk0 + yk1) * 0.5, 0), EmpireKit.IRON)   # (the rams' crosshead)
-	m.boxat(Vector3(0.02, 0.025, zo * 1.6), Vector3(-lh + 0.16, yk0 + 0.02, 0), EmpireKit.HAZARD)
+		var dz: float = sz * (zo + dr + 0.03)
+		m.cyl(Vector3(-lh + 0.05, dy, dz), Vector3(-lh + 0.6, dy, dz), dr, dr, EmpireKit.STEEL, 14)   # (a drum)
+		m.boxat(Vector3(0.22, (rt - rb) * 0.9, dr * 2.0 + 0.02), Vector3(-lh + 0.75, dy, dz), EmpireKit.ACCENT)   # (its motor)
+		m.boxat(Vector3(0.2, 0.02, dr * 2.0), Vector3(-lh + 0.75, rt + 0.01 - 0.02, dz), EmpireKit.STEEL)
+		var rz: float = sz * (zo + 0.035)
+		m.cyl(Vector3(-lh + 0.95, dy, rz), Vector3(-lh + 1.6, dy, rz), 0.03, 0.03, EmpireKit.IRON, 12)   # (a ram: its barrel)
+		m.cyl(Vector3(-lh + 1.6, dy, rz), Vector3(-lh + 2.1, dy, rz), 0.017, 0.017, EmpireKit.STEEL, 10)   # (its rod)
+	m.boxat(Vector3(0.02, 0.025, zo * 1.6), Vector3(-lh + 0.16, eb + 0.02, 0), EmpireKit.HAZARD)
 	m.tone = EmpireKit.LAMP_RED
-	m.boxat(Vector3(0.02, 0.04, 0.24), Vector3(-lh + 0.16, yk1 - 0.03, 0), EmpireKit.LAMP)
+	m.boxat(Vector3(0.02, 0.04, 0.24), Vector3(-lh + 0.16, eb + 0.06, 0), EmpireKit.LAMP)
 	m.tone = 0.0
 	return m.commit()
 
@@ -190,6 +195,22 @@ static func _jaws(f: Dictionary, size: Vector3, sz: float) -> ArrayMesh:
 		m.boxat(Vector3(0.14, JAW_DROP, 0.03), Vector3(sx * cx, -JAW_DROP * 0.5, sz * (zi + 0.015)), EmpireKit.STEEL)
 		m.boxat(Vector3(0.08, 0.05, 0.022), Vector3(sx * cx, -0.11, sz * (zi - 0.009)), EmpireKit.IRON)   # (its twist pin)
 		m.boxat(Vector3(0.1, 0.04, 0.004), Vector3(sx * cx, -JAW_DROP + 0.05, sz * (zi + 0.032)), EmpireKit.HAZARD)
+	return m.commit()
+
+
+## A runway rail (its origin at its middle, on the hatch's sill height - y as the frame's): a beam along the ship (z)
+## `length` long, fixed under the ceiling `gap` over the rails' top, a hanger every 1.5 m; the bridge rides under it.
+static func _runway(f: Dictionary, length: float, gap: float) -> ArrayMesh:
+	var m := EmpireKit.Mesher.new()
+	var rt: float = f["rail_top"]
+	var bt := minf(gap, 0.12)
+	m.boxat(Vector3(0.16, bt, length), Vector3(0, rt + bt * 0.5 + 0.002, 0), EmpireKit.IRON)
+	m.boxat(Vector3(0.08, 0.012, length - 0.02), Vector3(0, rt + 0.006, 0), EmpireKit.STEEL)   # (its running face)
+	if gap > bt + 0.02:
+		for k in int(length / 1.5) + 1:
+			m.boxat(Vector3(0.1, gap - bt, 0.1), Vector3(0, rt + bt + (gap - bt) * 0.5, -length * 0.5 + 0.1 + k * (length - 0.2) / maxf(int(length / 1.5), 1)), EmpireKit.STEEL)
+	for sz in [-1.0, 1.0]:   # (its end stops, hazard-striped)
+		m.boxat(Vector3(0.18, bt, 0.06), Vector3(0, rt + bt * 0.5, sz * (length * 0.5 - 0.03)), EmpireKit.HAZARD)
 	return m.commit()
 
 

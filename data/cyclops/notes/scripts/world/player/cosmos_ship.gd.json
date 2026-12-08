@@ -1,6 +1,6 @@
 {
  "file": {
-  "role": "Your own ship in the 3D game: its flight model (virtual-stick steering, throttle, thrusters, the Hyperion drive), its guns, shields and hull, its landing and take-off, and its look (the MinoanShip hull, engine glows, landing legs, the cargo hatch in its starboard flank - cargo_hatch.gd, state in metas - the walkable interior of two decks with its crew). Cosmos owns it as `ship` and drives docking, bumps, aiming and the HUD around it.",
+  "role": "Your own ship in the 3D game: its flight model (virtual-stick steering, throttle, thrusters, the Hyperion drive), its guns, shields and hull, its landing and take-off, and its look (the hull of the design you own - the Atrapos's MinoanShip, or another empire's EmpireHulls hull with its insides fitted to it (your_hull_interior.gd), rebuilt in place when you buy another - engine glows, landing legs, the cargo hatch in its starboard flank - cargo_hatch.gd, state in metas - the walkable interior of two decks with its crew). Cosmos owns it as `ship` and drives docking, bumps, aiming and the HUD around it.",
   "principles": "- State machine on `state`: only \"fly\" runs the flight model; \"landing\", \"takeoff\" and \"landed\" are scripted moves (`_ground_states`); Cosmos also sets \"remote\" and \"elsewhere\" for a called or left-behind ship.\n- Everything slow is off the frame: the hull's arrays are built once a run on a worker (`start_hull`), a plain box stands in until they're in (`parts_in`).\n- Stats are the 2D game's fittings scaled to 3D (`apply_upgrades`), so the shipyard, modules and weapons keep working.\n- Cosmos supplies the world: `clearance`, `steer`, `gravity`, `bump`, `ship_aim`; tests drive it through `drive` instead of the devices.",
   "change": "- Feel of flight: the consts at the top (`MAX_SPEED`, `ACCEL`, `RATES`, the `CRUISE_*` numbers).\n- Combat: `MAX_SHIELD` / `MAX_HULL`, `DAMAGE_K`, `KIND_COLOR`; regen is in `_process` (3 s wait, 12/s).\n- The hull's shape lives in MinoanShip; `HULL_R`, `GEAR` and the legs Cosmos pushes you off (cw_ship.gd `walker_bumps`) must follow it.\n- Test with tests/test_cosmos.gd and `fps_test.py 3d`; anything added per frame here runs every frame you fly."
  },
@@ -70,18 +70,18 @@
    "change": "A new weapon kind gets a colour here, or it fires the pulse-cannon blue."
   },
   "func apply_upgrades": {
-   "hash": "4cb8c4545a04",
-   "role": "Works out the ship's maxima, speed and guns from your class, modules, tech and weapons.",
-   "how": "Divides the class's stats (plus `PlayerData.mod` bonuses) by the starter's and multiplies the 3D baselines; notes the hull's mending rate (a `hull_regen` mod, never under HULL_REGEN) as the node's meta; then makes a gun entry per fitted weapon from Hardpoints, beams' damage scaled by their interval; with none, one pair of pulse lasers.",
-   "why": "Keeps the 2D game's shipyard and upgrade data the single source of truth.",
-   "change": "Called on load, after buying and refitting. A new stat: read its mod here and use it in `_process`."
+   "role": "Sets the ship's numbers from your real fittings: hull, shields, speed, hull regen and the guns on its hardpoints.",
+   "how": "Scales your design's Shipyard stats plus PlayerData's modifiers against the Atrapos's (Shipyard.STARTER) - the 3D game's MAX_HULL, MAX_SHIELD and MAX_SPEED are the Atrapos's; each weapon becomes a gun entry with its damage, rate, colour and ammo.",
+   "why": "The shipyard, modules and weapons of the 2D game keep working: a better design or fitting is stronger here by the same ratio.",
+   "change": "The base ship is Shipyard.STARTER; DAMAGE_K converts 2D damage. Missiles take ammo from the hold (`ammo`).",
+   "hash": "c8cc8f16c32e"
   },
   "func _fire_guns": {
-   "hash": "c2964dc4e02f",
-   "role": "Fires every ready gun (or the picked one) at what the sights are on.",
-   "how": "Counts each gun's cooldown down, skips switched-off kinds and guns out of ammo (a missile from the hold each), and fires a CosmosBolt from alternating wingtips, carried on the ship's own velocity.",
-   "why": "Adding your velocity keeps bolts ahead of you at speed.",
-   "change": "Muzzle offsets (17 m out, 8 m forward) follow the hull. Bolt speed and life come from CosmosBolt's PULSE_ consts."
+   "role": "Fires every gun that's ready (or the toolbar's pick) at what the sights are on.",
+   "how": "Each gun cools down by its own interval; a switched-off weapon kind is skipped; missiles spend one from the hold. Shots leave alternately from either side at the hull's muzzle offset (metas muzzle_x / muzzle_z - a fitted hull's from its width) and carry the ship's own velocity.",
+   "why": "Twin muzzles read as wing guns; the offsets follow whatever hull you fly so the bolts don't start inside a small one or far outside a big one.",
+   "change": "Bolt speed and life are CosmosBolt's PULSE_*; the muzzle offsets are set in `_fitted_body` (17 m / 8 m for the Atrapos).",
+   "hash": "8597dc7c9d83"
   },
   "func up": {
    "hash": "63c2ec9bd32b",
@@ -145,11 +145,11 @@
    "change": "Climb speed is the 4 + 14 t (max 26 m/s)."
   },
   "func _process": {
-   "hash": "45ade6480da9",
-   "role": "The landing gear and the cargo hatch moved along and the hull's slow mending, always; then the flight model, each frame you fly - unless you're held fast.",
-   "how": "Poses the gear (`_gear_step`) and swings the cargo hatch (`_cargo_step`) in any state; mends the hull at its rate (meta hull_regen) while it's whole. Flying: reads input; while `held` (Arachne's silk) counts it down and zeroes speed, turning, throttle, boost and cruise, then stops there (shields don't mend meanwhile). Otherwise regenerates shields, fires (or mines), eases turning toward the stick, lets the drive's assist turn the nose to the target, then sets a target velocity - normal, charging, or in cruise capped by distance left, clearance and gravity - and moves toward it; finally bumps and engines.",
-   "why": "The gear and the hatch move whether you fly or stand landed (a loader at a station opens the hatch while docked). Cruise speed as a share of distance makes it slow itself on arrival and drop out before hitting anything. Holding stops everything in the ship itself, so no input path (keys, a test's `drive`, the drive's assist) can wriggle out of the web. The hull's rate is a meta, not a member: a live reload keeps the ship it's set on.",
-   "change": "Delta is capped at 0.05. Cruise tuning is the `CRUISE_*` consts; the world queries are Cosmos's, so keep them cheap. Input is still read while held, so the stick is current the moment you're free."
+   "role": "The ship's frame: its hull kept as your design has it, gear and cargo hatch, hull regen, then the flight model while flying.",
+   "how": "`_hull_heal` first (parts put in, another design rebuilt in place), the legs and the hatch, the slow hull mend; off \"fly\" only the scripted ground states run. Flying: input, Arachne's hold, shields back after 3 s, mining or guns, stick to angular rate, the Hyperion drive's charge / assist / cap by clearance and gravity, else throttle and thrusters, then Cosmos.bump and the engines.",
+   "why": "One loop owns all of the ship's motion so tests can drive it by calling `_process` with `drive` set.",
+   "change": "Feel: the consts at the top; the drive: CRUISE_*; a new per-frame job goes before the state check if it must run landed too.",
+   "hash": "b50dce821f71"
   },
   "func _read_input": {
    "hash": "dac6d4026ce7",
@@ -190,16 +190,16 @@
    "change": "Skipped headless (the dummy renderer has no instance parameters). Levels are the numbers in the chain of ifs."
   },
   "var _hull": {
-   "hash": "aa64a7d765fe",
-   "role": "The node holding the hull's meshes, and the walkable interior.",
-   "change": "ShipRig keeps its rig in `_hull`'s meta; Cosmos reaches the inside as `ship.interior`."
+   "role": "The node holding the hull's meshes (\"Hull\") and the walkable inside - CosmosShipInterior for the Atrapos, your_hull_interior.gd's for a fitted hull (typed Node3D: either).",
+   "change": "ShipRig keeps its rig on the \"Hull\" node; Cosmos reaches the inside as `ship.interior` - use the methods both share (set_ramp, ramp_foot, foot_z, ramp_half_w, seat_at, at_seat, terminal_near, stack_cargo, set_lit).",
+   "hash": "4dc9122adefa"
   },
   "func _build": {
-   "hash": "b09a5a7326f0",
-   "role": "Builds the ship's look: hull (or a stand-in), engine glow and plume per nacelle, and the interior.",
-   "how": "If the worker's hull is ready it adds it, else a 52 m box; nozzles come from MinoanShip.NACELLES; the interior builds now if its dress is ready, else later in `parts_in`.",
-   "why": "The game never waits for the hull: you see a stand-in for a moment instead.",
-   "change": "Engine colour is in `_engine_mat`; plume size here. Keep nozzle positions tied to MinoanShip's consts."
+   "role": "Builds the ship as the design you own has it: the Atrapos's hand-made hull and rooms, or another design's (`_build_fitted`).",
+   "how": "Notes the hull spec and its plan signature in metas (hull_spec, hull_plan); for the Atrapos adds the MinoanShip hull if its worker's done (else a 52 m box), a glow and plume per nacelle (`_nozzles`) and CosmosShipInterior.",
+   "why": "The game never waits for the hull: a stand-in shows for a moment; the plan meta lets `_hull_heal` notice a different design later.",
+   "change": "The Atrapos's nozzles come from MinoanShip.NACELLES; another design's path is `_build_fitted`.",
+   "hash": "e667e919f25a"
   },
   "var _accent": {
    "hash": "25c923556733",
@@ -207,18 +207,18 @@
    "change": "`parts_in` swaps the stand-in out; nothing else should free it."
   },
   "func _body": {
-   "hash": "59d941a9c561",
-   "role": "Puts the real hull in: body, windows (the canopy's glass), legs.",
-   "how": "Adds MinoanShip's meshes - the body in the hull material, the windows in EmpireKit.canopy (tinted glass with a rim, invisible from inside) - binds the body to the LOD driver, attaches ShipRig for the moving parts and frees the stand-in.",
-   "why": "Called once the worker is done, so building meshes here is light.",
-   "change": "`_gear_shown = -1` forces the rig to repose; keep that if you rebuild."
+   "role": "Puts the hull's real mesh in place of the stand-in.",
+   "how": "A fitted hull goes to `_fitted_body`; the Atrapos's: its body (LodDriver-bound) and windows from MinoanShip.meshes, its rig attached (legs), the stand-in freed.",
+   "why": "Called once the worker's arrays are in - never waits on the main thread.",
+   "change": "The Atrapos's look is MinoanShip; ShipRig owns the legs' poses.",
+   "hash": "6673d2c69ad0"
   },
   "func parts_in": {
-   "hash": "290080350942",
-   "role": "Each frame until done: brings in the hull and rooms as their workers finish, or right now if `now`.",
-   "how": "Makes sure both builds have started, swaps the body in and builds the interior when ready (waiting if `now`), and returns true once both are in.",
+   "role": "Each frame until done: brings in the hull and the rooms as their workers finish, or right now if `now`.",
+   "how": "A fitted hull: its design placed once EmpireHulls has it, its insides finished now if asked (finish_now); the Atrapos: both builds started, body swapped in and rooms built when ready. True once both are in.",
    "why": "`now` is for boarding before the rooms were ready: you can't walk into an empty hull.",
-   "change": "Cosmos calls it from cw_frame.gd until it returns true; the walker calls it with `now`."
+   "change": "cw_frame.gd calls it till it returns true, `_hull_heal` after a rebuild, the walker with `now`.",
+   "hash": "bad147ea6d65"
   },
   "var _arrays": {
    "hash": "abfb3c7c7cf6",
@@ -226,11 +226,11 @@
    "change": "Static: survives scene changes. Don't clear it unless you want a rebuild (it takes a while)."
   },
   "func start_hull": {
-   "hash": "770054c57a51",
-   "role": "Starts building the hull's arrays on a worker, if not already.",
-   "how": "Queues `MinoanShip.build` with Jobs; `soon` puts it ahead of low-priority work.",
-   "why": "CosmosWarm starts it at the title so the ship is ready when you play.",
-   "change": "Pass `soon` when the ship is needed now."
+   "role": "Starts the Atrapos's hull build on a worker (once a run) - and the hull of the design you own, if it's another.",
+   "how": "Queues MinoanShip.build as a job (`soon` jumps the queue); for another design asks EmpireHulls.ready, which starts its build.",
+   "why": "Started from the title (CosmosWarm) so the ship is ready before the game shows it.",
+   "change": "Keep it idempotent: it's called from several places.",
+   "hash": "3102d54821ed"
   },
   "func hull_ready": {
    "hash": "248a1405243e",
@@ -266,18 +266,18 @@
    "change": "`_gear_shown` saves reposing every frame; set it to -1 to force a pose."
   },
   "func _gear_step": {
-   "hash": "e518e9ffc3f7",
-   "role": "Moves the legs toward their goal and poses the rig, and turns the radar while landed.",
-   "how": "Moves `_gear_k` at 0.5/s and calls ShipRig.pose only when it changed.",
-   "why": "Posing rebuilds part transforms; skipping unchanged frames keeps it free in flight.",
-   "change": "Speed is the 0.5 (two seconds)."
+   "role": "Moves the landing legs (and a fitted hull's ramp) toward where they're going and poses the rig.",
+   "how": "`_gear_k` eases to `_gear_to`; a fitted hull's door is a rig part too, so it poses (legs, the interior's door_t) whenever either changes (meta rig_shown); the Atrapos poses legs only (its door is CosmosShipInterior's). Landed, its radar turns.",
+   "why": "Posing only on change keeps the frame free of needless rig work.",
+   "change": "Leg speed is the 0.5/s here; a fitted ramp's speed is the interior's RAMP_SPEED.",
+   "hash": "1822df3823c5"
   },
   "func door_box": {
-   "hash": "cf8bdebf9029",
-   "role": "The tail doorway's box while the door is open, so the walker can pass through the hull's solid.",
-   "how": "Built from MinoanShip.DOOR and the interior's ramp, long enough to reach out over the ramp; empty when shut.",
-   "why": "The hull's collision grid would otherwise block the open door.",
-   "change": "Must match the door in MinoanShip and CosmosShipInterior.RAMP; cw_foot.gd uses it."
+   "role": "The doorway cut through the hull's solid while the door's open (ship space) - else none.",
+   "how": "A fitted hull: its insides' `door` once they're in and the ramp's half down; the Atrapos: a box over its tail door and ramp.",
+   "why": "Walkers, the camera and bolts pass through the open doorway, nowhere else (CosmosHullGrid).",
+   "change": "The Atrapos's box follows MinoanShip.DOOR and the interior's RAMP.",
+   "hash": "78083c278898"
   },
   "func _engine_mat": {
    "hash": "f06ad59e375b",
@@ -294,18 +294,18 @@
    "change": "Used by `_build` and `_body` only."
   },
   "func _hatch": {
-   "hash": "3064ce7dc976",
-   "role": "Where your ship's cargo hatch is: its doorway in the starboard flank as {z0, z1, y0, y1, x} in ship space.",
-   "how": "The hull's layout's \"hatch\" (ShipRig.layout - MinoanShip's design cuts it); until the hull is in, the same numbers worked out from MinoanShip.CARGO, ShipKit's hatch size and the interior's lower floor.",
-   "why": "The hatch's hole is the hull's; reading the layout keeps the leaf, the hole and the passage inside in one place.",
-   "change": "Move the hatch in MinoanShip (CARGO) or its size in ShipKit (HATCH_W / HATCH_H); keep the fallback in step."
+   "role": "The cargo hatch's place in the hull ({z0, z1, y0, y1, x}).",
+   "how": "A fitted hull: its design's lay hatch ({} on a small ship - none); the Atrapos: the rig's, else its constants.",
+   "why": "The hatch, the cargo arm and the hold must agree on one opening.",
+   "change": "The Atrapos's numbers are MinoanShip.CARGO / ShipKit.HATCH_W.",
+   "hash": "de21f2183243"
   },
   "func cargo_door": {
-   "hash": "4836f10a3c95",
-   "role": "Your cargo hatch's points in ship space - {at, out, w, h, lip, inside} - for whoever loads the ship (the station's loader, the crew, tests).",
-   "how": "cargo_hatch.gd's `door_of` from `_hatch` and the hold's half width (ShipInteriorLook's first lower room).",
-   "why": "One shape of answer on both your ship and the NPC ships, so the loader needs no special case.",
-   "change": "The points are worked out in cargo_hatch.gd's `door_of`."
+   "role": "The cargo hatch's points in ship space for the cargo arm ({at, out, w, h, lip, inside} - {} none).",
+   "how": "cargo_hatch.gd's door_of from `_hatch`, its inner side at the hold's wall: a fitted hull's from its rooms' width there (as an NPC's), the Atrapos's from its hold's room.",
+   "why": "The arm walks containers through this opening into the hold's places.",
+   "change": "A hull without a hatch returns {} - the arm then has nothing to serve.",
+   "hash": "043fbfe64878"
   },
   "func set_cargo_open": {
    "hash": "9c8db0bebcd6",
@@ -322,11 +322,163 @@
    "change": "Written by cargo_hatch.gd's `step`."
   },
   "func _cargo_step": {
-   "hash": "d7af2e259c27",
-   "role": "Each frame: the cargo hatch's leaf made if missing and swung toward where it's asked to be.",
-   "how": "cargo_hatch.gd's `step` with the hull as its holder and `_hatch`'s doorway - only once the real hull is in (no stand-in box).",
-   "why": "The leaf is a child of the hull so it moves with it; the stand-in has no hole to shut.",
-   "change": "Runs every frame from `_process`; it's cheap (one meta read and a rotation)."
+   "role": "Each frame: the cargo hatch's leaf moved toward open or shut.",
+   "how": "cargo_hatch.gd's step on the hull, once the real hull is in and it has a hatch - a fitted hull's leaf in its empire's colours.",
+   "why": "State lives in metas (cargo_to / cargo_k), so the hatch survives hot reloads.",
+   "change": "The leaf's look is cargo_hatch.gd's.",
+   "hash": "585c7701037b"
+  },
+  "const FITTED": {
+   "role": "The path of the fitted hull's insides (your_hull_interior.gd - no class name, loaded by path).",
+   "change": "Rename the file and this follows; tests compare an interior's script with it.",
+   "hash": "fd801f4ab4f5"
+  },
+  "func _nozzles": {
+   "role": "A glow quad and a plume cone at each engine nozzle, under the hull.",
+   "how": "Takes [x, y, z, radius] per nozzle (MinoanShip's nacelles or EmpireHulls.engines_of), sizes the glow and the plume by the radius, keeps them in `_glows` / `_plumes` for `_engines`.",
+   "why": "One maker for both kinds of hull: the same engine shader and instance parameter whichever you fly.",
+   "change": "Colour in `_engine_mat`; the plume's length scales with the radius (16 m at the Atrapos's).",
+   "hash": "e6a78cf19f31"
+  },
+  "func spec_of": {
+   "role": "The hull a design id is built as: {emp, kind, reach, variant, minoan}.",
+   "how": "Shipyard.design_id first (\"\" and the old \"player\" are the Atrapos), then ShipDesigns.hull_of; an id the catalogue doesn't know: the Atrapos's hand-made hull.",
+   "why": "One mapping from design to hull for you and NPCs alike (ShipDesigns), with a safe fallback while saves or catalogues change.",
+   "change": "Change the mapping in ShipDesigns.hull_of, not here.",
+   "hash": "22fab14ccedb"
+  },
+  "func _wanted_spec": {
+   "role": "The hull of the design you own now.",
+   "how": "spec_of(PlayerData's ship_class), the Atrapos's with no player data.",
+   "why": "`_hull_heal` compares it with what's built.",
+   "change": "Static: start_hull asks it too.",
+   "hash": "34fdba8440d1"
+  },
+  "func hull_spec": {
+   "role": "The hull it's built as now.",
+   "how": "The meta hull_spec, the Atrapos's if none (a ship built by older code).",
+   "why": "A meta, not a variable: live code.",
+   "change": "Set in `_build`.",
+   "hash": "fd9e9bd73ab6"
+  },
+  "func fitted": {
+   "role": "Whether it wears another design's hull than the Atrapos's.",
+   "how": "Not hull_spec's `minoan`.",
+   "why": "Every hull-dependent branch asks this.",
+   "change": "Keep the Atrapos's path the default.",
+   "hash": "02633380c2df"
+  },
+  "func _design_kind": {
+   "role": "The EmpireHulls design a hull kind wears (a shuttle wears its trader's).",
+   "how": "CosmosHull.DESIGN's map.",
+   "why": "The same as NPC ships of that kind.",
+   "change": "Change CosmosHull.DESIGN.",
+   "hash": "9247ac8886cd"
+  },
+  "func _fitted_ready": {
+   "role": "Whether a fitted hull's meshes are made (starts their build if not).",
+   "how": "EmpireHulls.ready with the spec's empire, design and size.",
+   "why": "The old hull is flown until the new one's made: no stand-in on a purchase.",
+   "change": "Cheap: safe each heal tick.",
+   "hash": "3dceef77ab2b"
+  },
+  "func gear_h": {
+   "role": "Its middle's height over the ground when landed.",
+   "how": "The meta gear_h (a fitted hull's design's lay.ground), else GEAR.",
+   "why": "Landing, docking and pads place the ship by it.",
+   "change": "Use it instead of GEAR everywhere a ship stands.",
+   "hash": "298912f2d2e5"
+  },
+  "func hull_r": {
+   "role": "Its bump radius.",
+   "how": "The meta hull_r (0.83 of a fitted hull's reach), else HULL_R.",
+   "why": "Bumps against the ground, rocks and stations follow its size.",
+   "change": "Use it instead of HULL_R for your ship.",
+   "hash": "1ac9a48a4a3f"
+  },
+  "func pad_need": {
+   "role": "How long a station pad it needs.",
+   "how": "The meta pad_need (reach x 1.7, as CosmosNpcShip asks), else the Atrapos's 62.4 m.",
+   "why": "A big freighter needs a large pad, a fighter any.",
+   "change": "Station pads: PAD_SMALL / PAD_LARGE in CosmosStation.",
+   "hash": "ef2fc01db954"
+  },
+  "func cam_scale": {
+   "role": "How far back the chase camera sits, by the hull's size (1: the Atrapos's).",
+   "how": "The meta cam_scale (reach / 29, clamped 0.55 - 3.5).",
+   "why": "A hauler fills the screen at the Atrapos's distance; a fighter is lost in it.",
+   "change": "CosmosCam multiplies OFFSET by it.",
+   "hash": "d653e1273a81"
+  },
+  "func pilot_eye": {
+   "role": "The pilot's eyes seated, in ship space (the cockpit view).",
+   "how": "The Atrapos: ShipInteriorLook.PILOT_EYE; a fitted hull: 1.25 m over its pilot's seat once its rooms are in, else a point up front in its box.",
+   "why": "First person looks out from where you sit, whatever the hull.",
+   "change": "CosmosCam.cockpit_eye asks it.",
+   "hash": "e053b2178293"
+  },
+  "func ramp_geom": {
+   "role": "The ramp's lay: [hinge z, deck height there, length, half width].",
+   "how": "A fitted hull's from its design's door (ramp_info); the Atrapos's from CosmosShipInterior.RAMP / FLOOR.",
+   "why": "cw_foot finds where the ramp meets uneven ground with it.",
+   "change": "Keep the four fields' order: cw_foot reads them by index.",
+   "hash": "e6577b0176b0"
+  },
+  "func leg_feet": {
+   "role": "Its landing legs' feet in ship space (solid to a walker outside).",
+   "how": "A fitted hull's from its design's lay legs; the Atrapos's three fixed points.",
+   "why": "cw_ship's walker_bumps pushes you off whichever legs it has.",
+   "change": "The Atrapos's follow MinoanShip's legs.",
+   "hash": "2982c3e7b68a"
+  },
+  "func ramp_info": {
+   "role": "The stern doorway and ramp of a fitted hull ({z, sill, hw, h, len, ang, foot, stair}) - {} the Atrapos.",
+   "how": "ShipRig's layout door, as CosmosNpcShip.ramp_info.",
+   "why": "CosmosNpcInterior fits rooms behind this doorway - the same call an NPC ship answers.",
+   "change": "Its shape is ShipKit.ramp's.",
+   "hash": "6cc5dd4d12ca"
+  },
+  "func _hull_box": {
+   "role": "The hull's bounds in its own space.",
+   "how": "The rig's box, else one from its reach.",
+   "why": "CosmosNpcInterior slices the fuselage within it.",
+   "change": "As CosmosNpcShip._hull_box.",
+   "hash": "6ba882e1ff07"
+  },
+  "func _build_fitted": {
+   "role": "Builds another design's hull: its insides' node, the hull placed if made, else a stand-in its size.",
+   "how": "Adds your_hull_interior.gd's node, then `_fitted_body` or a box of its reach (promoted by parts_in / _hull_heal), legs up.",
+   "why": "No frame waits on a hull build.",
+   "change": "The stand-in's size follows the spec's reach.",
+   "hash": "4e71f327288f"
+  },
+  "func _fitted_body": {
+   "role": "Puts a fitted hull on: the design placed as an NPC's is, its nozzles lit, its size's numbers, its insides fitted.",
+   "how": "Frees any old \"Hull\", EmpireHulls.place under the ship, `_nozzles` from engines_of, then metas: gear_h (lay.ground), hull_r, pad_need, cam_scale, cam_reach, muzzle_x / muzzle_z; the interior's setup starts its rooms on a worker.",
+   "why": "The same hull for you as for NPCs flying the design; everything size-dependent reads these metas.",
+   "change": "Add a size-dependent number here as a meta, and clear it in `rebuild`.",
+   "hash": "4f37a95628c6"
+  },
+  "func _hull_heal": {
+   "role": "Each frame: keeps the ship's hull as the design you own has it.",
+   "how": "Puts parts in while a stand-in or unbuilt rooms remain; twice a second compares the wanted spec with the meta hull_plan (a ship from older code: the Atrapos's) and, once the new hull is made, calls `rebuild`.",
+   "why": "Buying a ship, or a hull code change (hull_watch clears the plan), reaches the running game without a restart.",
+   "change": "The pace is the 0.5 s meta heal_t.",
+   "hash": "a2fffbdbbbd7"
+  },
+  "func rebuild": {
+   "role": "Makes the ship again in place as the design you own has it.",
+   "how": "Walks you off first if aboard and landed (onto the port's floor or the ground at its ramp's foot), clears a queued walker's deck, frees the old hull and insides, clears the hull metas and the cargo arm's contract, `_build`s anew; landed it stays on its legs (its middle moved by the gear's difference), its ramp as it was; your cargo restacked; in flight you're put aboard by the new pilot's seat.",
+   "why": "A purchase or a code change never strands you inside a freed node or under the ground.",
+   "change": "New hull-dependent metas go in the list it clears.",
+   "hash": "5fadc19bff1a"
+  },
+  "func seat_point": {
+   "role": "The pilot's seat in ship space (its deck's floor).",
+   "how": "The interior's seat_at, else CosmosShipInterior.SEAT.",
+   "why": "cw_foot puts you up from it and back into it, whatever the hull.",
+   "change": "Both insides answer seat_at.",
+   "hash": "db437426bc3e"
   }
  }
 }

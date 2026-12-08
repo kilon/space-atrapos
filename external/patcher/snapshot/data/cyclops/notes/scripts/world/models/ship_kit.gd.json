@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const RING": {
-   "hash": "519ea7d02b94",
-   "role": "`RING` is how many points go round a smooth fuselage; `RAMP_SLOPE` the steepest a boarding ramp may be (radians, about 25 degrees); `HATCH_W` / `HATCH_H` the cargo hatch's doorway (2.6 m along the ship, 2.2 m high over the hold's floor) when a design asks for one by `hatch_at`.",
-   "change": "More `RING` points mean rounder hulls and more triangles on every ship; EmpireHulls' paint functions are given `RING` too. `RAMP_SLOPE` is checked by tests/test_ships.gd - lower it and ramps grow a sliding extension sooner. The hatch's size also sizes its leaf (CargoHatch) and the passage the insides cut through the hold's wall, so a change reaches both by itself; the station's loader's crates must still fit through."
+   "hash": "aed25aa55706",
+   "role": "The kit's sizes: the ring of sections, the ramp, the cargo hatch's width and height (HATCH_W 4.2, HATCH_H 3.4).",
+   "change": "The hatch fits a container end-on with the arm over it; a design's meta hatch_h overrides the height (tall holds)."
   },
   "class Hull": {
    "hash": "23669121dce3",
@@ -130,11 +130,11 @@
    "change": "`step` sets how dense the stations are (fraction of `S`, at most 10 per gap). Add a cut for any paint edge that must be crisp along the ship."
   },
   "func fuselage": {
-   "hash": "cc71900c994a",
-   "role": "Makes the ship's main body: the lofted skin, painted by zone, the nose closed and the stern's transom with its doorway - and, on a body with a doorway whose design asks for them, the cargo hatch's hole in the starboard flank (lay \"hatch\") and the lounge's windows down both flanks (lay \"ports\").",
-   "how": "Reshapes the sections and paint by the properties; the hatch from the design's meta \"hatch\" / \"hatch_at\" (holes in the paint, its z ends added to the cuts). The windows from `_ports` (the meta \"ports\" or \"ports_at\"): their z ends and mullions added to the cuts; a flank face crossing one is split by `_port_face` into strips (glass, frame, skin). Rings of `RING` points, smooth normals, a quad per cell by `zone_of` (-1 a hole, -2 glass). Writes d.lay[\"hatch\"] and d.lay[\"ports\"] ({z0, z1, y0, y1, x}). Records the bare skin in `d.shell`.",
-   "why": "The one piece every design starts from. The hull's rings are coarse (a flank face can be metres tall), so a window's exact sill and head come from splitting the faces, not from the paint.",
-   "change": "Paint schemes are the caller's `zone_of`. Move a hatch or the windows by the design's meta, not here; the shell keeps the skin whole, so the rooms fitted inside still see the flank there."
+   "hash": "6ee1e8e2baa7",
+   "role": "The smooth hull skin through its sections - with its cockpit, painted zones, the stern doorway and the cargo hatch's hole.",
+   "how": "Sections shaped and painted; the hatch from the Design's meta hatch, or hatch_at (its z) with the stern door's sill and a height - the design's hatch_h, else HATCH_H capped by the door's height; the hole cut from the skin's zones there.",
+   "why": "One fuselage function for every hull.",
+   "change": "Tall holds set hatch_h (EmpireHulls TALL_HATCH)."
   },
   "func frame": {
    "hash": "62810bbb9fa9",

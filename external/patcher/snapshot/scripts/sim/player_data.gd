@@ -27,9 +27,8 @@ var upgrades: Dictionary = {}
 ## The ship's industry at work (Industry: the refinery's and fabricator's queue).
 var industry: Dictionary = {}
 var _ind_rng := RandomNumberGenerator.new()
-## The ship you fly ("player" = the Atrapos-class fighter; else a design id)
-## and its fitted modules [{id, rating}] (see Shipyard).
-var ship_class := "player"
+## The ship you fly (a design id - Shipyard; "" none yet) and its fitted modules [{id, rating}] (see Shipyard).
+var ship_class := Shipyard.STARTER
 ## What your ship is worth on a trade-in (Shipyard.trade_in): what you paid
 ## for it, or START_SHIP_VALUE for the one you started with.
 var ship_value := START_SHIP_VALUE
@@ -315,7 +314,8 @@ func load_save_data(data: Dictionary) -> void:
 			old_weapons.append(id)   # (an older save: weapon kinds owned, one of each)
 		else:
 			equipment[id] = true
-	ship_class = data.get("ship_class", "player")
+	var sc := str(data.get("ship_class", "player"))
+	ship_class = "" if sc == "" else Shipyard.design_id(sc)   # (an older save's "player": the Atrapos - a Minoan design now; "": no ship yet)
 	weapons_off = {}
 	for k in data.get("weapons_off", []):
 		weapons_off[str(k)] = true
@@ -325,7 +325,7 @@ func load_save_data(data: Dictionary) -> void:
 	else:
 		Hardpoints.from_equipment(self, old_weapons)
 	# Older saves: the starting ship at its trade-in value, a bought one at its price.
-	ship_value = int(data.get("ship_value", START_SHIP_VALUE if ship_class == "player" else Shipyard.stats(ship_class)["price"]))
+	ship_value = int(data.get("ship_value", START_SHIP_VALUE if ship_class == Shipyard.STARTER else Shipyard.stats(ship_class)["price"]))
 	ship_look = data.get("ship_look", {})
 	owned_parts = data.get("owned_parts", [])
 	modules = []

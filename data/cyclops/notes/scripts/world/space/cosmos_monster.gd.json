@@ -65,7 +65,7 @@
    "change": "The explosion size is 30% of its length."
   },
   "func _process": {
-   "hash": "c0e72ad78842",
+   "hash": "c5d60a4c55ee",
    "role": "Every frame: builds in when ready, regenerates shields, chooses to hunt or swim, turns and moves, rams, and updates the shader.",
    "how": "Angry when you're flying (not docked or on foot) within `SIGHT`: it holds a distance around its length, circling, and runs `_attack`; otherwise it swims a slow loop round its lair. It turns at most 0.5 rad/s and eases its velocity. Overlapping your ship hurts it (3x damage) and throws it off, at most once a second.",
    "why": "Keeping its distance and slow orbs make fights about dodging, not being swallowed; the turn limit makes huge bodies feel heavy.",

@@ -21,11 +21,11 @@
    "change": "Every property's default must leave the ship as the game makes it; keys are unique across the asset. Change `DOOR` with the interior's aft room and ramp; `CARGO` only where the hold's starboard wall is; `LOUNGE_PORTS` with the lounge (ShipInteriorLook.window_cut, nooks) - the side plates skip that stretch (`_plates`)."
   },
   "func build": {
-   "hash": "41ef96e5cbc9",
-   "role": "Builds the whole ship as data on a worker, shaped by its property values: hull (with its cargo hatch's hole and the lounge's windows), bridge windows, plates, spine and rigging, emblems, fittings, pods, nacelles, legs - in parts when `split`.",
-   "how": "Fills defaults (`_filled`), fits the hull and doorway (`_fit`), sets the design's metas \"hatch\" (CARGO stretched) and \"ports\" (`lounge_ports`) so ShipKit.fuselage cuts them and writes the layout, skins the hull through `paint`, then each themed helper draws into its own part; after `ShipKit.finish` folds part names and cuts pieces.",
-   "why": "One function serves the game and Morpheas so the preview is the game's ship; on a worker so nothing hitches.",
-   "change": "The `cuts` list must include every z where `paint` changes colour. Keep it free of nodes (worker thread)."
+   "hash": "0e9c5717761a",
+   "role": "Your ship's hull: ShipKit design from its consts and props.",
+   "how": "Sections, cuts, the cargo hatch (hatch_height() high - the hold's), windows, the fuselage, nacelles, legs, the ramp, details.",
+   "why": "The hatch's hole matches the interior's opening.",
+   "change": "Props in PROPS; the hatch's size in ShipKit / ShipInteriorLook."
   },
   "func _plates": {
    "hash": "87a628135bba",
@@ -229,6 +229,20 @@
    "why": "Shared by `build` (the hull's glass) and the insides (window_cut) so the bay meets the glass.",
    "change": "Change LOUNGE_PORTS, not here.",
    "hash": "ac1433dd0ab0"
+  },
+  "func npc_ready": {
+   "role": "Whether the Minoan hull is built for an NPC to fly it; starts its build if not.",
+   "how": "CosmosShip.start_hull, then CosmosShip.hull_ready - the same worker build your ship uses.",
+   "why": "One build a run, shared by you and every NPC Atrapos.",
+   "change": "Ask before place_npc, or meshes() waits for the build.",
+   "hash": "5ca6bbf65b85"
+  },
+  "func place_npc": {
+   "role": "Puts the Minoan hull into another ship's node, outside only: body, windows, rig.",
+   "how": "A \"Hull\" holder with the shared meshes() body (the hull material) and glass, ShipRig.attach for its legs; returns the engines' positions from its layout.",
+   "why": "Minoans fly the Atrapos too and it must look exactly like yours. No rooms: its mesh has no shell, so CosmosNpcInterior isn't made (no ramp door in its layout).",
+   "change": "Fitting it with rooms for NPCs would need a door in its layout and a shell on its mesh.",
+   "hash": "2a9180fdc922"
   }
  }
 }

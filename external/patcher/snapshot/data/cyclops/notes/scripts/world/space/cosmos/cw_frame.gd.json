@@ -97,11 +97,11 @@
    "change": "Called by CosmosShip; wording only. Names come from `label_of`."
   },
   "func bump": {
-   "hash": "d94ccb3541a1",
-   "role": "Keeps your flying ship out of the ground, trees, boulders, buildings, stations, asteroids and the star.",
-   "how": "Near a planet it lifts the ship onto the ground; low over it, five balls on the hull test rocks, towns and your builds; stations use their `push_out`; rock fields (only those whose middle is within their \"reach\" meta - a ring's sector: near it) and the star are spheres. Gas giants are skipped: they have no ground, you dive into their air.",
-   "why": "There is no physics engine for the ship: this is its whole collision, cheap enough to run every physics step.",
-   "change": "Hull ball points and `HULL_BALL` set the ship's solid shape. A new solid thing needs a `push_ball`-style test here; collisions cancel cruise. A gas giant's depth limit is CosmosGas's, not here."
+   "role": "Keeps your flying ship out of the ground, stations, rocks, buildings and the star.",
+   "how": "Over a planet: held its hull_r x 0.4 over the ground (skimming, the drive dropped), trees and boulders pushed off; stations' parts push it out along its length; rock fields and ring sectors near; the star burns.",
+   "why": "Collisions that slide you along rather than stop you dead.",
+   "change": "The radius is the hull's (CosmosShip.hull_r); the push lengths here.",
+   "hash": "47fd352e0b5b"
   },
   "func _ship_push": {
    "hash": "9077b28bfa89",

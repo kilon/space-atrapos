@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const SMALL": {
-   "hash": "99d97f400482",
-   "role": "The sizes and kinds, and what Morpheas can change: `SMALL` and `BIG` are the half lengths (m) Morpheas shows a design at, `HATCH_AT` where a big ship's cargo hatch sits (45% of the way from nose to stern - over its hold), `VARIANTS` how many shapes each empire has per size, `BIG_KINDS` the ship kinds that get the big (trader) hull. `PROPS` lists the whole ship's properties (the insides, mirror gap, paint, lights) and `PARTS` the kinds of part it is made of - hull, cockpit (canopy, seats, console), wings, engines, emblems, fittings, horns (the prow's horns, tusks, rams, spikes), fins (the small wings over the engines, tail fins) and plating (each run of raised plates and bands) - each with a label, a Parts browser category, its own properties and the names of its entities; each property is [key, default, min/max or choices, tooltip].",
-   "change": "A new variant: raise `VARIANTS` and give every empire function a `d.v == 2` branch. A new big kind of ship: add its name to `BIG_KINDS`. Moving `HATCH_AT` moves the hatch on every big hull and TraderInteriorLook's hold must still lie behind it (test_ships checks the door). A new property: add it to `PROPS` or the part's list in `PARTS` with a default that leaves the design as it is (the cockpit's: seat_position 0.52, console_position 0.2, tub_depth 1.45 - the seat forward under the wide glass, the console low before it)."
+   "hash": "889df079c5e4",
+   "role": "The empires' hull designs' numbers: kinds, sizes, the big ones' cargo hatch (HATCH_AT, TALL_HATCH on hulls of TALL_HATCH_REACH and over), the props.",
+   "change": "TALL_HATCH must cover the tall holds' levels (TraderInteriorLook HATCH_PASS + LEVEL steps)."
   },
   "var _cache": {
    "hash": "38f8da697dfe",
@@ -30,11 +30,11 @@
    "change": "A new empire gets its own ships once it has an entry in EmpireKit.LOOKS and a case in `design`."
   },
   "func warm": {
-   "hash": "ea7b74cfd56a",
-   "role": "Starts building, in the background, the ships an empire will fly most (patrols and traders; raiders for the pirates).",
-   "how": "For each kind and variant it works out the size and calls `_start`, which hands the build to a worker. In a browser it queues them in `_later` instead.",
+   "role": "Starts building, in the background, the hulls an empire's ships will fly most: its warships' and traders' designs (the pirates': their raiders').",
+   "how": "For each design of the empire (independents for \"\") of those classes or roles, takes ShipDesigns.hull_of (size and variant), skips MinoanShip's, and calls `_start` once per distinct build key. In a browser it queues them in `_later` instead.",
    "why": "Building a hull takes far longer than a frame. Starting early means ships are ready when they launch, and the frame rate never dips.",
-   "change": "Called when a system loads. Add a kind here if it should be ready from the start; others are built on demand by `ready`."
+   "change": "Called when a system loads. Widen the classes here if others should be ready from the start; the rest are built on demand by `ready`.",
+   "hash": "20b2bcbe590a"
   },
   "var _later": {
    "hash": "fee1bc7f1cf4",
@@ -77,11 +77,11 @@
    "change": "The metadata feeds other systems: `verts` the collision grid, `shell` the ship's interior. Keep those names if you change this."
   },
   "func ready": {
-   "hash": "843215482a19",
-   "role": "Answers \"can a ship of this empire and kind launch now?\" - and starts its builds if they haven't started.",
-   "how": "Calls `_start` for every variant and checks each task is done.",
+   "role": "Answers \"can a ship of this empire and kind (and size, and variant) launch now?\" - and starts its builds if they haven't started.",
+   "how": "Calls `_start` for every variant (or only `variant`) and checks each task is done.",
    "why": "The game launches a ship only when its hull is ready, instead of freezing to build it.",
-   "change": "Asked by the traffic code before spawning a ship."
+   "change": "Asked through CosmosHull.ready / ready_of before spawning a ship.",
+   "hash": "e85bc61475a5"
   },
   "func finish": {
    "hash": "8260b1a25026",
@@ -112,11 +112,11 @@
    "change": "Used by the editor. The game uses `place`."
   },
   "func design": {
-   "hash": "bea842cf49d7",
-   "role": "The heart of the file: makes one design by picking the empire's function, with the build's properties and, for Morpheas, split into parts. Big ships are given a cargo hatch and lounge windows.",
-   "how": "Fills a ShipKit.Design, marks big ones with \"hatch_at\" (`HATCH_AT`) and \"ports_at\" so ShipKit.fuselage cuts the hatch in their starboard flank and the windows down both flanks, calls the empire's function, then ShipKit.finish (a layout with \"hatch\", \"ports\" and \"pilot\").",
-   "why": "One switch point keeps every empire's code separate and the shared steps common.",
-   "change": "A new empire: add a case here and its function below. Small ships have neither: their insides have no hold or lounge behind them."
+   "hash": "1c9f19a1bb35",
+   "role": "An empire's hull design at a size and variant.",
+   "how": "A ShipKit Design; big ones get a cargo hatch (hatch_at; on freighters and haulers a tall one - hatch_h) and lounge ports; the empire's function shapes it.",
+   "why": "One entry for every empire.",
+   "change": "New empires: a function and a case."
   },
   "func _tf": {
    "hash": "9421cdedf620",

@@ -68,6 +68,18 @@
    "how": "Chooses the class by size and `pick`s it.",
    "why": "Big fleets get a leader.",
    "change": "Thresholds are the 6, 9 and 12 here."
+  },
+  "const HULL_BY_CLASS": {
+   "hash": "46e70843d2bd",
+   "role": "Which 3D hull each ship class is built as, and how big: a kind of EmpireHulls / CosmosHull hull and its size in the hull's units (metres are size x 11).",
+   "change": "A new class needs a row here, else it's built as a patrol hull of 1.5. Freighters are overridden by their price grade in `hull_of`."
+  },
+  "func hull_of": {
+   "hash": "4ee82424d862",
+   "role": "The one place a design id becomes a 3D hull - for your ship and for every NPC's: the empire whose look it wears, the hull kind, its reach in metres, a variant and whether it's the hand-made Minoan hull.",
+   "how": "- Designs whose type has `\"model\": \"minoan\"` (the Atrapos) get MinoanShip's hull.\n- Otherwise the class picks kind and size from HULL_BY_CLASS; a freighter goes by its price grade (cheap: trader hull, middling: freighter, dear: hauler).\n- Pirate fighters wear the pirate hull.\n- The variant is the id's hash, so the same design always looks the same.",
+   "why": "So you and the NPCs fly the same ships: buy a design and you get the hull the NPCs flying it have.",
+   "change": "Sizes: HULL_BY_CLASS. The grade thresholds for freighters: here. An empire with no look in EmpireKit.LOOKS gets emp \"\" (the neutral look). The marker is `model`, not `hull` (a type's `hull` is its hull points)."
   }
  }
 }

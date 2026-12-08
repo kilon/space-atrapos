@@ -31,11 +31,21 @@ func _ready() -> void:
 	add_to_group("player")   # (the missions look for "the player" to measure distances)
 	sprite = Sprite2D.new()
 	sprite.visible = false
-	sprite.texture = load("res://scripts/ui/asset_view.gd").icon("ship", "player", 256, "top")   # (your 3D hull seen from above, nose up: the HUD gauge's outline, the equipment screen's picture)
 	add_child(sprite)
+	_outline()
+
+
+## The sprite: your ship's 3D hull seen from above, nose up (the HUD gauge's outline, the equipment screen's picture) -
+## drawn again when you fly another design (its id in a meta: live reload).
+func _outline() -> void:
+	var cls := Shipyard.design_id(str(CosmosGame.data.ship_class) if is_instance_valid(CosmosGame.data) else "")
+	if sprite and str(get_meta("outline_of", "")) != cls:
+		set_meta("outline_of", cls)
+		sprite.texture = load("res://scripts/ui/asset_view.gd").icon("ship", cls, 256, "top")
 
 
 func _process(_delta: float) -> void:
+	_outline()
 	if cosmos and is_instance_valid(cosmos) and cosmos.ship:
 		var p: Vector3 = cosmos.system_position()
 		global_position = Vector2(p.x, p.z) / PlanetShape.PX_TO_M

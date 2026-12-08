@@ -6,17 +6,17 @@
  },
  "blocks": {
   "func build": {
-   "hash": "db765e346380",
-   "role": "Morpheas's entry point: the interior for the hull args it got, with the property values.",
-   "how": "Passes `params[\"args\"]` and `params[\"props\"]` to `make`.",
-   "why": "Every look has one `build(seed, params)` so Morpheas can preview it the same way the game builds it.",
+   "hash": "a8d219820e90",
+   "role": "Morpheas's entry point: the interior for the hull args it got, with the property values - its holds' containers drawn into the mesh for the preview.",
+   "how": "Passes `params[\"args\"]` and `params[\"props\"]` to `make`, `preview` on.",
+   "why": "Every look has one `build(seed, params)` so Morpheas can preview it the same way the game builds it; the game draws the containers apart (CosmosNpcInterior), as many as the ship holds, so the preview bakes the default share in.",
    "change": "Keep the signature; put new behaviour in `make`."
   },
   "func make": {
-   "hash": "462f0898187b",
-   "role": "(Worker) Measures the hull and lays out the decks and rooms: returns the layout (widths and ceilings per slice, walls, rooms, blocks, seats, the inner door, the decks over the lower one, the cargo hatch's passage, the windows, the crew's posts, the cabins) with its meshes, or {} if there's no room to stand.",
-   "how": "Cuts the hull's triangles with a plane through each slice's middle, takes the nearest skin at standing height and the lowest skin above, picks the longest run of standable slices near the stern, runs a door-sized passage to the door and splits the length into rooms. Then asks `_decks` for up to 2/3/4 decks; with decks the lower one becomes the hold and the engine room. Fits the cargo hatch's opening, keeps the hull's windows (args[8], ShipKit's lay \"ports\") for the lounge, and builds the mesh and the inner door's leaf.",
-   "why": "Fitting to the real hull means any design, from any empire, gets rooms and decks that never poke through its skin.",
+   "hash": "b132054e5333",
+   "role": "(Worker) Measures the hull and lays out the decks and rooms: returns the layout (widths and ceilings per slice, walls, rooms, blocks, seats, the inner door, the decks over the lower one, the cargo hatch's passage, the windows, the crew's posts, the cabins, the holds' container places) with its meshes, or {} if there's no room to stand.",
+   "how": "Cuts the hull's triangles with a plane through each slice's middle, takes the nearest skin at standing height and the lowest skin above, picks the longest run of standable slices near the stern, runs a door-sized passage to the door and splits the length into rooms. Then asks `_decks` for up to 2/3/4 decks; with decks the lower one becomes the hold and the engine room - its ceiling under the first deck's floor, but forward of a tall hold's end (`tall_to`) under the top deck's floor or the skin (`_under_skin`). Fits the cargo hatch's opening (as tall as ShipKit.HATCH_H and the hull's hole, 0.1 m under the ceiling; the hole's top kept for the lintel), keeps the hull's windows (args[8], ShipKit's lay \"ports\") for the lounge, and builds the mesh (`preview`: the containers in it) and the inner door's leaf.",
+   "why": "Fitting to the real hull means any design, from any empire, gets rooms and decks that never poke through its skin; a big freighter's hold several storeys high stacks its containers.",
    "change": "Keep the returned keys: CosmosNpcInterior and the tests read them. The args are CosmosNpcInterior.args_of's - the hatch and the windows optional at the end."
   },
   "func _fill": {
@@ -27,9 +27,9 @@
    "change": "Safe to remove if it stays unused."
   },
   "func _mesh": {
-   "hash": "1ff6d7c24453",
+   "hash": "c5fd0a97c4f7",
    "role": "The rooms' mesh: the lower deck's floors, ceilings, walls with their steps, rails, lamps, the walls across with doorways, the cargo hatch's passage, every upper deck's shell (with the lounge's windows), and each deck's furniture.",
-   "how": "Walks the lower deck's slices for the shell, adds the fore wall, the door wall and partitions; for each deck works out its lounge's windows (`lounge_window` into the deck's \"win\") before `_upper_shell` cuts its walls for them; then `_furnish` deck by deck, the deck's index in the layout's \"level\" meanwhile.",
+   "how": "Walks the lower deck's slices for the shell - a ceiling where no deck's slab is over it (`_slab_over`) - adds the cargo hatch's passage and, where the hull's hole is higher than the opening, a lintel filling it from the wall out to the skin; the fore wall, the door wall and partitions; for each deck works out its lounge's windows (`lounge_window` into the deck's \"win\") before `_upper_shell` cuts its walls for them; then `_furnish` deck by deck, the deck's index in the layout's \"level\" meanwhile (and the lounge's bar in \"bar\", for the cabins on another deck).",
    "why": "One mesh in the empire's inside material is cheap to draw; the blocks it notes are what the walker avoids.",
    "change": "Sizes are the originals times or plus their property, so the defaults stay exact. Furniture is in `_furnish`."
   },
@@ -55,9 +55,9 @@
    "change": "Defaults are the original sizes."
   },
   "const PROPS_FROM": {
-   "role": "The ship whose properties the insides share (`PROPS_FROM` - EmpireHulls), the fitting's knobs (slice length, the doorways between rooms, the widest room, the highest ceiling, the storey height `DECK`, the slab, the stair's and lift's sizes, the shortest upper deck), the quarters' (`HALL` the corridor between the cabins, their doors, the captain's cabin and the lounge at the least, `CREW` - the crew by decks, ShipCrew.COUNT's), the `PLAN` signature, and the insides' own properties (`PROPS`: layout, doors and shell, each room's furnishing - the cabins, the lounge, the hold's container area: its share, rows and how many bays are filled).",
-   "change": "CosmosNpcInterior reads the knobs too, so change them here only - and bump `PLAN` whenever the insides' mesh or layout changes, so ships already built remake theirs live. Keep `CREW` equal to ShipCrew.COUNT. Every property's default must leave the insides as the game makes them; their keys must not clash with EmpireHulls'.",
-   "hash": "ad6e96f6c036"
+   "role": "Its numbers: decks, rooms, the holds' container rules (LEVEL, RIG 0.4 - the arm's rig over a container, HATCH_PASS 2.30 - must equal cargo_arm.gd LEVEL_ROOM), PLAN (changed: interiors already built are rebuilt).",
+   "change": "Change PLAN whenever the layout rules change.",
+   "hash": "edec0c6b04f8"
   },
   "func values": {
    "role": "The insides' own property values: every default, the given ones over them.",
@@ -68,10 +68,10 @@
   },
   "func _decks": {
    "role": "(Worker) Fits the decks over the lower one: each a storey up, its slices as wide and high as the hull leaves, its stair, and one lift through them all; names their rooms.",
-   "how": "For each wanted level measures every slice at that height (narrowing a slice until there's standing room under the hull's curve). The first deck takes the longest good stretch, its stair at the aft end on the port side and the lift's shaft forward of it on the starboard side; each deck over it must hold its own stair (a little forward of the last), its landing and the lift, or the stacking stops. The lift is as narrow as the narrowest deck. The top deck is the bridge, the first the quarters, a third the workshop (with one deck over the lower, the bridge and quarters share it).",
+   "how": "For each wanted level measures every slice at that height (narrowing a slice until there's standing room under the hull's curve). The first deck takes the longest good stretch, its stair at the aft end on the port side and the lift's shaft forward of it on the starboard side; each deck over it must hold its own stair (a little forward of the last), its landing and the lift, or the stacking stops. The lift is as narrow as the narrowest deck. `_tall_hold` then cuts the decks between back over a tall hold. The top deck is the bridge, the first the quarters, a third the workshop (with one deck over the lower, the bridge and quarters share it); the first cut back too short for the quarters (QUARTERS_MIN) is the lounge, the cabins up beside the bridge.",
    "why": "Big ships should feel big and have places for a crew; measuring each level keeps the upper decks inside the hull's taper.",
-   "change": "Each deck's dictionary is read by CosmosNpcInterior (y, z0, z1, hws, ceils, walls, rooms, blocks, stair, lift) - keep the keys. The stair and lift arrays are ShipInteriorLook's forms.",
-   "hash": "b6cb8853c478"
+   "change": "Each deck's dictionary is read by CosmosNpcInterior (y, z0, z1, hws, ceils, walls, rooms, blocks, stair, lift; the first's tall_to) - keep the keys. The stair and lift arrays are ShipInteriorLook's forms.",
+   "hash": "c5a5a817d792"
   },
   "func _upper_shell": {
    "role": "(A mesh) One upper deck's shell: its floor slab cut round its stairwell and the lift's shaft, its walls (cut for the lounge's windows), ceiling, rails and lamps slice by slice, the windows' bays, its closed ends and partitions, the stair up to it with the railing round its well, and on the top deck the lift's shaft.",
@@ -81,11 +81,11 @@
    "hash": "b464142b4724"
   },
   "func _w_under": {
-   "role": "The half width of the room under deck `k` at z - 0 where there's none.",
-   "how": "Reads the lower deck's slices for the first deck, else the deck below's.",
+   "role": "The half width of the room under deck `k` at z - over a tall hold the hold's - 0 where there's none.",
+   "how": "Reads the lower deck's slices for the first deck and anywhere forward of a tall hold's end (`tall_to`), else the deck below's.",
    "why": "A slab must cover the ceiling of the room under it, which may be wider than the deck itself.",
    "change": "Slices are SLICE long from each deck's own z0.",
-   "hash": "383e28e1a600"
+   "hash": "8256d888ac92"
   },
   "func _engine_room": {
    "role": "(A mesh) The engine room on the lower deck: a reactor drum along the starboard side with glowing rings, a core window, domed ends in cradles, pipes up into the deck over it, a hazard line and a grating - and two crew posts by it.",
@@ -95,11 +95,11 @@
    "hash": "ef00b340188f"
   },
   "func _furnish": {
-   "role": "(A mesh) Furnishes the rooms of one deck by name: the boarding bay, a cockpit, the bridge, the engine room, the crew's quarters (`_quarters`: cabins and the lounge), the workshop, the hold (`_cargo_hold`) - noting blocks and crew posts.",
-   "how": "A `match` on each room's name; the bridge's consoles give the helm, sensors and comms posts; the quarters end forward of the lift and the stair on the first upper deck (`_quarters_end`); anything else - the hold, a small ship's cabin - is a hold.",
+   "role": "(A mesh) Furnishes the rooms of one deck by name: the boarding bay, a cockpit, the bridge, the engine room, a lounge of its own, the crew's quarters (`_quarters`: cabins and the lounge), the workshop, the hold (`_cargo_hold`) - noting blocks and crew posts.",
+   "how": "A `match` on each room's name; the bridge's consoles give the helm, sensors and comms posts; the quarters and a lounge end forward of the lift and the stair (`_quarters_end`); a lounge on a deck of its own notes whether it has its bar (lay \"bar\") for the cabins; anything else - the hold, a small ship's cabin - is a hold.",
    "why": "One function for every deck, since rooms of the same name look alike wherever they are.",
    "change": "A new room kind: a `match` branch here (and a name in `_decks` or `make`). Use `_clear_of` so furniture never blocks a stair or the lift.",
-   "hash": "7a81ab18e675"
+   "hash": "e8c3869312eb"
   },
   "func _post": {
    "role": "Records a crew station: its kind (helm, sensors, comms, engine, repair, hold, rest, bar, bed), where one stands, sits or lies, which way he faces, the clip he plays - and the way in to it, if it isn't straight.",
@@ -137,11 +137,11 @@
    "hash": "967af9c4d6ea"
   },
   "func _quarters_end": {
-   "role": "Where the crew's quarters end aft: on the first upper deck, forward of the lift (and the stair aft of it); else the room's end.",
-   "how": "The lift's fore end less 0.1 m when the rooms are the first upper deck's.",
+   "role": "Where the crew's quarters (or a lounge) end aft: on a deck over the lower one, forward of the lift (and the stair aft of it); else the room's end.",
+   "how": "The lift's fore end less 0.1 m when the rooms are one of the decks'.",
    "why": "The cabins, the lounge and their windows all need the same end - `_furnish` and `lounge_window` both ask here.",
    "change": "Change it with the lift's placement in `_decks`.",
-   "hash": "d7870a123f5c"
+   "hash": "2161bfe7a53f"
   },
   "func lounge_from": {
    "role": "Where the lounge starts in the quarters: aft, `lounge_length` long at the least, from a little forward of the hull's windows where they open on this deck - leaving room for the captain's cabin forward of it.",
@@ -152,17 +152,17 @@
   },
   "func lounge_window": {
    "role": "The lounge's windows on a deck, in ShipInteriorLook.window_bay's form: [z from, z to, y from, y to, the walls' inner x, the skin's x] - or [] where none open on its lounge.",
-   "how": "For the deck's crew quarters: each window whose sill is 0.4..1.6 m over this deck, clipped to the lounge's span (`lounge_from`, `_quarters_end`), its head kept 0.2 m under the lowest ceiling, the wall's x the narrowest slice's.",
+   "how": "For the deck's crew quarters or lounge: each window whose sill is 0.4..1.6 m over this deck, clipped to the lounge's span (`lounge_from` - a lounge of its own: all of it - `_quarters_end`), its head kept 0.2 m under the lowest ceiling, the wall's x the narrowest slice's.",
    "why": "Worked out before the shell so the walls can be cut where the glass is.",
    "change": "Its form is window_bay's and _cut_box's - keep the first four entries a cut.",
-   "hash": "5de252512224"
+   "hash": "a3a3120f40b8"
   },
   "func _quarters": {
-   "role": "(A mesh) The crew's quarters: the lounge aft (`_lounge`) and the cabins forward of it (`_cabins`).",
-   "how": "`lounge_from` splits the room; the lounge first, so the cabins know whether there's a barman to bunk.",
+   "role": "(A mesh) The crew's quarters: the lounge aft (`_lounge`) and the cabins forward of it (`_cabins`) - only the cabins where the lounge is a deck of its own.",
+   "how": "`lounge_from` splits the room; the lounge first, so the cabins know whether there's a barman to bunk (a lounge elsewhere: lay \"bar\" says).",
    "why": "Beds and sofas out of the way of the walk: the cabins sleep the crew, the lounge seats them.",
    "change": "The split is `lounge_from`'s.",
-   "hash": "1a2e23edfbf5"
+   "hash": "8e7d7cb4e5e3"
   },
   "func _lounge": {
    "role": "(A mesh) The lounge: the bar along the starboard wall forward (its counter, the back counter with its tap, shelves of bottles, stools before it, the barman's place behind with its way in), a sofa under the port windows, tables with a chair at either end down the port side, a plant. True when the bar's there.",
@@ -207,11 +207,39 @@
    "hash": "eb04f5810cf5"
   },
   "func _cargo_hold": {
-   "role": "(A mesh) A hold: forward its container area where the cargo hatch opens into it (bays painted out, containers standing in most, the hatch's way in kept clear - the arm's drop spot just in from it); aft by its way in the boxes' racks with boxes on them and the hold's hand before the port one. Too small, or no hatch into it: boxes only. Its plan noted in lay[\"holds\"].",
-   "how": "The boxes' area is (1 - container_share) of its length (1.6 - 4.2 m); the lane only where the hold is wide and high enough at the hatch; bays in rows along the ship, two columns where the width allows (an aisle between), else one to starboard with a way past to port; none in the lane, by the stairs or the lift. Racks along both walls, shortened clear of the hatch and the stairs; boxes on two or three shelves by the ceiling's height.",
-   "why": "Most of a hold is containers (moved by the ship's arm through the hatch); the few boxes go by hand through the ship - so they're by its way in.",
-   "change": "The tests (test_holds) check the lane's clear, the container area's the biggest and the racks are aft. Containers come from ShipInteriorLook.container, so a hold and a warehouse show the same.",
-   "hash": "69452d866d5a"
+   "role": "(A mesh) A hold: forward its container area where the cargo hatch opens into it (a tall hold's: under its high ceiling) - the containers' places (`_slots`), a bay painted out under each column, chevrons in the hatch's way in, a line to the boxes' area; aft by its way in the boxes' racks with boxes on them and the hold's hand before the port one. No places (too narrow or too low, or no hatch into it): boxes only, along it all. The containers themselves only in a preview. Its plan noted in lay[\"holds\"].",
+   "how": "The boxes' area is (1 - container_share) of its length (1.6 - 4.2 m) - a tall hold's from its end (`tall_to`) aft, under the deck over it; `_slots` lays the places out; racks along both walls from the container area aft, shortened clear of the hatch and the stairs; boxes on two or three shelves by the ceiling's height.",
+   "why": "Most of a hold is containers (moved by the ship's arm through the hatch: CosmosNpcInterior draws the ship's count of them); the few boxes go by hand through the ship - so they're by its way in.",
+   "change": "The tests (test_holds, test_freighter_holds) check the places are clear of everything, the container area's the biggest and the racks are aft.",
+   "hash": "c010f05a1dc0"
+  },
+  "func _under_skin": {
+   "role": "A tall hold's ceiling over one slice: the top deck's floor's underside, or lower where the hull's skin comes down over the room's width.",
+   "how": "The lowest point of the slice's cross-section within the width (0.2 m out) and over the floor, less 0.3 m - capped at `cap`.",
+   "why": "The hold rises through two or three storeys; a hull that curves in overhead must still close over it, never poke through.",
+   "change": "Keep the 0.3 m under the skin in step with the lower deck's own (make).",
+   "hash": "6fa638898c81"
+  },
+  "func _tall_hold": {
+   "role": "(Three decks or more) Lets the hold rise through the decks between the lower one and the top one - up to the top deck's floor: those decks cut back aft of it, the top one (the bridge) over it whole.",
+   "how": "The hold's end: a slice boundary 1 m forward of the top stair's top (so the deck under the top still holds that stair's footprint). Each deck between loses its slices forward of it; noted as the first deck's \"tall_to\". Too short a stretch forward of it (TALL_MIN): left as it was.",
+   "why": "The user's request: a big freighter's hold a lot higher than your own ship's - two or three storeys - its containers stacked. The stairs and the lift are already aft of there.",
+   "change": "make reads \"tall_to\" for the hold's ceilings, _cargo_hold for the container area, _w_under and _slab_over for the slabs; the decks' trimmed z0 and slices stay aligned to SLICE.",
+   "hash": "4069ac0e2bf9"
+  },
+  "func _slab_over": {
+   "role": "Whether a deck's floor slab closes the lower deck's slice at z (so no ceiling of its own is drawn there).",
+   "how": "Under the first deck anywhere; over a tall hold, under the top deck where the hold's ceiling is right under its slab.",
+   "why": "A ceiling drawn inside a slab would z-fight with its underside.",
+   "change": "Where a hold's ceiling is lower than the slab (the skin over it), its own ceiling is drawn.",
+   "hash": "f23136ccb35b"
+  },
+  "func _slots": {
+   "role": "(A hold's plan) Its containers' places - the cargo arm's: each a container's bottom middle, its length across the ship; the aisle the arm runs along, the hatch's lane; how many fill by default.",
+   "how": "Two columns against the walls with an AISLE-wide way between where the width at the hatch allows, else one to port with the aisle beside it to starboard, else none. The rows run along the stretch round the hatch that's that wide (0.15 m clear of the walls' steps), each column's places at the narrowest wall; none in the hatch's lane (starboard, its width), by a stair, the lift or a post. Each place stacks a level (LEVEL apart) while the hatch passes a container that high (HATCH_PASS) and the arm carries it under the ceiling over it (RIG). Sorted nearest the hatch first, starboard first, then listed level by level - so stacks fill from the bottom and empty from the top.",
+   "why": "The arm sets containers down by moving along the aisle and straight across to a place at its height - so every place is reachable, nothing stands in the way, and the hold never takes more than it holds.",
+   "change": "The shapes in plan (slots, bays, levels, count, aisle, lane) go to the ship (CosmosNpcInterior._hold_contract) - keep them. tests/test_freighter_holds.gd checks every rule here.",
+   "hash": "79255726206d"
   }
  }
 }

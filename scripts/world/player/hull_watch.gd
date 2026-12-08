@@ -48,6 +48,15 @@ static func step(ship: Node, holder: Object) -> void:
 static func _swap(ship: Node, out: Dictionary) -> void:
 	if not is_instance_valid(ship) or not out.has("hull"):
 		return
+	if ship.has_method("fitted") and ship.call("fitted"):   # (another design's hull: made again in place - CosmosShip.rebuild)
+		ship.set_meta("hull_plan", "")
+		for k in EmpireHulls._cache.keys():
+			var t := int(EmpireHulls._cache[k]["task"])
+			if t < 0 or Jobs.done(t):
+				if t >= 0:
+					Jobs.wait(t)
+				EmpireHulls._cache.erase(k)
+		return
 	CosmosShip._arrays = out["hull"]
 	MinoanShip._entry = {}
 	var ms := MinoanShip.meshes()

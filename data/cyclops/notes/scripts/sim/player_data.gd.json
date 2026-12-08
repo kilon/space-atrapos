@@ -18,8 +18,8 @@
    "change": "Change the start here; `START_SHIP_VALUE` is deliberately low (the ship was given to you). Add retired ids to `RETIRED_ITEMS` rather than deleting their entries from Items silently."
   },
   "var credits": {
-   "hash": "a24ac0ba446e",
-   "role": "Your possessions and progress, one field each: credits, items, equipment, hardpoint weapons and those switched off, upgrades, the industry queue, ship class, value, modules and look, owned parts, discoveries, lost things, stamina, skills, toolbars, inventory layouts and the automaton's loadout.",
+   "hash": "46733d1807bb",
+   "role": "Your possessions and progress, one field each: credits, items, equipment, hardpoint weapons and those switched off, upgrades, the industry queue, ship class (a design id - the Atrapos to begin with, \"\" none), value, modules and look, owned parts, discoveries, lost things, stamina, skills, toolbars, inventory layouts and the automaton's loadout.",
    "change": "Every field here is saved - keep `get_save_data` and `load_save_data` in step. `carried` and `layout_carried` are kept empty: the pack is merged into `items` now."
   },
   "func _process": {
@@ -176,10 +176,10 @@
   },
   "func load_save_data": {
    "role": "Restores you from a save, migrating old ones on the way.",
-   "how": "Reads each field with a default and cleans it: retired items, unknown recipes, upgrades, modules and loadout slots are dropped; an old pack merges into items; old weapon kinds are fitted to hardpoints; old saves get a trade-in value; the recipes made (recipes.gd clean - none in an older save); the fishing log (fish.gd clean - an empty log in an older save, unknown species dropped); discoveries are refilled.",
+   "how": "Reads each field with a default and cleans it: retired items, unknown recipes, upgrades, modules and loadout slots are dropped; an older save's ship \"player\" becomes the Atrapos (Shipyard.design_id; \"\" stays no ship); an old pack merges into items; old weapon kinds are fitted to hardpoints; old saves get a trade-in value (the Atrapos START_SHIP_VALUE); the recipes made (recipes.gd clean - none in an older save); the fishing log (fish.gd clean - an empty log in an older save, unknown species dropped); discoveries are refilled.",
    "why": "Saves from earlier versions must keep loading.",
    "change": "Keep the cleaning: an unknown id that survives will crash the code that looks it up. JSON numbers load as floats - cast them.",
-   "hash": "fd72f0ac6aa1"
+   "hash": "4ed5c65bd912"
   },
   "func _retired": {
    "hash": "452e5091d483",

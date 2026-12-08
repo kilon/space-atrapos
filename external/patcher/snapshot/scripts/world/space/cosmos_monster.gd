@@ -367,7 +367,7 @@ func _process(delta: float) -> void:
 	# Ramming: your ship in its body takes it, and is thrown off.
 	_ram_cd -= delta
 	if ship and built and ship.state == "fly" and _ram_cd <= 0.0:
-		var o := overlap(ship.global_position, CosmosShip.HULL_R)
+		var o := overlap(ship.global_position, float(ship.call("hull_r")))
 		if o > 0.0:
 			_ram_cd = 1.0
 			ship.hurt(damage * 3.0, global_position)

@@ -1,22 +1,28 @@
 {
  "command": "publish change",
- "start": 1796722868.025637,
+ "start": 1796730379.1254356,
  "phases": [
   {
-   "name": "status + draft",
-   "start": 1796722868.04546,
-   "end": 1796722877.519783,
+   "name": "merge change logs",
+   "start": 1796730379.1449149,
+   "end": 1796730381.7197273,
    "notes": []
   },
   {
-   "name": "polish summary",
-   "start": 1796722877.519783,
-   "end": 1796722877.5598512,
+   "name": "draft",
+   "start": 1796730381.7197273,
+   "end": 1796730389.955641,
    "notes": []
   },
   {
-   "name": "patch.py publish (review, baseline, commit, push)",
-   "start": 1796722877.5598512,
+   "name": "polish",
+   "start": 1796730389.955641,
+   "end": 1796730389.9939394,
+   "notes": []
+  },
+  {
+   "name": "publish",
+   "start": 1796730389.9939394,
    "end": null,
    "notes": []
   }

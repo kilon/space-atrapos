@@ -4,9 +4,14 @@ extends RefCounted
 ## strips, a front wall with a huge doorway and its two sliding leaves (they run in a track over it and a rail on the
 ## deck, out along the wall's face), hazard chevrons round the doorway, a warning lamp over it; inside, a high rack of
 ## containers along its back wall (three levels, each container on two beams under its side rails - a loader's deck
-## slips between them), the hover loaders' parking places either side of the doorway painted on its floor.
-## Meshes: the shell (walls, roof, floor marks), a door leaf, the rack - in the empire's look (EmpireKit zones, the
-## hull's paint: EmpireKit.mat("hull", emp)). Its frame: x along its wall, z from the hall (-, its doorway) to the
+## slips between them), the hover loaders' parking places either side of the doorway painted on its floor - on a
+## floor plate of its own (FLOOR_T: over the hall's floor marks under it, none showing through); in its back corner
+## beyond the rack's end the foreman's office: a glazed room (a solid base, glass, mullions, a roof), its doorway to
+## the floor, a desk with its screens and a chair, cabinets, a wall display of the rack.
+## The leaves run in two tracks (the left one's behind the right one's: never in one plane - EmpireKit's paint draws
+## both faces), every decal and band off the face under it (DECAL) - no two faces fight.
+## Meshes: the shell (walls, roof, floor, the office), a door leaf, the rack - in the empire's look (EmpireKit zones,
+## the hull's paint: EmpireKit.mat("hull", emp)); the office's glass (office_glass: the port's glass material). Its frame: x along its wall, z from the hall (-, its doorway) to the
 ## wall it stands against (+), y up; its origin on the floor at its middle.
 ## No class name (the live-code rule: a new script loaded by path) - load("res://scripts/world/looks/warehouse_look.gd").
 ## Edited live in Morpheas (Talos): this file is the "Cargo warehouse" entry's source.
@@ -30,6 +35,25 @@ const PARK_N := 10             # the loaders' parking places (half each side of 
 const PARK_X0 := 7.6           # the nearest to the doorway (x, each side)
 const PARK_STEP := 3.0
 const PARK_Z := -7.65          # a parked loader's middle (z: its tail to the front wall, its nose to the rack)
+const VERSION := 4             # (its build: a warehouse built from an older one remakes itself - warehouse.gd's plan)
+const FLOOR_T := 0.09          # its floor plate's top (over the hall's floor marks: theirs reach 0.06)
+const DECAL := 0.03            # a decal's (a panel's) gap off the face under it
+const JAMB_OUT := 0.25         # the doorway's jambs out from the wall's face
+const LEAF_HALF := 0.22        # a leaf's half depth, its ribs and frame in
+const TRACK_GAP := 0.06        # between the two leaves' tracks
+const SILL := 0.3              # the doorway's sill out from the wall's face (short of the leaves' tracks)
+# The foreman's office (its frame): in the back corner beyond the rack's end, clear of the loaders' parking places,
+# their turns out of them and their lines in to the rack.
+const OFF_X0 := 17.4           # its glazed side (to the rack's end); its other walls the warehouse's
+const OFF_Z0 := 3.5            # its glazed front (to the floor)
+const OFF_T := 0.12            # its partitions' thickness
+const OFF_H := 2.9             # their height (its roof's underside)
+const OFF_SILL := 1.0          # their solid base's top (the glass over it)
+const OFF_DOOR := Vector2(17.85, 19.45)   # its doorway in its front (x from, to)
+const OFF_DOOR_H := 2.3
+const DESK := Vector3(19.75, 0, 6.6)      # its desk's middle (on the floor), along z
+const DESK_SIZE := Vector3(0.9, 0.78, 1.9)
+const CHAIR := Vector3(20.7, 0, 6.6)      # the foreman's chair (facing -x: across the desk, out over the floor)
 
 static var _cache := {}
 
@@ -37,8 +61,8 @@ static var _cache := {}
 ## {shell, door (one leaf: its middle at x 0, its foot at y 0, its outer face toward -z), rack - ArrayMeshes; lamps
 ## (the lights' places, its frame)}. `params`: {empire} (the paint is the material's).
 static func build(_seed := 0, _params := {}) -> Dictionary:
-	if _cache.is_empty():
-		_cache = {"shell": _shell(), "door": _leaf(), "rack": _rack(), "lamps": lamps()}
+	if int(_cache.get("v", -1)) != VERSION:
+		_cache = {"shell": _shell(), "door": _leaf(), "rack": _rack(), "lamps": lamps(), "office_glass": _office_glass(), "v": VERSION}
 	return _cache
 
 
@@ -62,15 +86,67 @@ static func park_local(k: int) -> Vector3:
 	return Vector3(side * (PARK_X0 + (k / 2) * PARK_STEP), 0, PARK_Z)
 
 
-## A door leaf's middle (its frame) `open_k` open (0 shut .. 1 open): `side` -1 the left one, 1 the right.
+## A door leaf's middle (its frame) `open_k` open (0 shut .. 1 open): `side` -1 the left one (the back track: just
+## clear of the jambs' decals), 1 the right (the front track: clear of the left one) - shut, they overlap a little,
+## one in front of the other.
 static func leaf_at(side: float, open_k: float) -> Vector3:
 	var shut := DOOR_W * 0.25 + 0.1
 	var open := DOOR_W * 0.5 + LEAF_W * 0.5 + 0.3
-	return Vector3(side * lerpf(shut, open, smoothstep(0.0, 1.0, open_k)), 0, -DEEP * 0.5 - WALL * 0.5 - LEAF_T * 0.5 - 0.05)
+	return Vector3(side * lerpf(shut, open, smoothstep(0.0, 1.0, open_k)), 0, track_z(side))
 
 
-## Its solid parts for feet (its frame, flat rects [x0, z0, x1, z1]): the walls (the front's either side of the
-## doorway), the rack. The doors' are the warehouse's (they move).
+## The middle (z) of side `side`'s track (as leaf_at).
+static func track_z(side: float) -> float:
+	var back := -DEEP * 0.5 - JAMB_OUT - DECAL - 0.05 - LEAF_HALF
+	return back if side < 0.0 else back - LEAF_HALF * 2.0 - TRACK_GAP
+
+
+## Its floor's height at `l` (its frame): its plate's top inside and on the doorway's sill, else the hall's (0).
+static func floor_at(l: Vector3) -> float:
+	var hz := DEEP * 0.5
+	if absf(l.x) < LEN * 0.5 and l.z > -hz and l.z < hz:
+		return FLOOR_T
+	if absf(l.x) < DOOR_W * 0.5 and l.z > -hz - SILL and l.z <= -hz:
+		return FLOOR_T
+	return 0.0
+
+
+## Is `l` (its frame) in the office (its walls `m` in)?
+static func in_office(l: Vector3, m := 0.0) -> bool:
+	return l.x > OFF_X0 + m and l.x < LEN * 0.5 - WALL - m and l.z > OFF_Z0 + m and l.z < DEEP * 0.5 - WALL - m
+
+
+## The foreman's seat (its frame): [the floor under the chair's middle, the way the one in it faces].
+static func office_seat() -> Array:
+	return [Vector3(CHAIR.x, FLOOR_T, CHAIR.z), Vector3(-1, 0, 0)]
+
+
+## The office's solid parts (its frame): {feet: rects [x0, z0, x1, z1] - its partitions either side of its doorway,
+## the desk with the chair behind it, the cabinets; cam: [rect, y0, y1] - its partitions and its roof (the camera stays out)}.
+static func office_parts() -> Dictionary:
+	var x1 := LEN * 0.5 - WALL
+	var z1 := DEEP * 0.5 - WALL
+	var t := OFF_T * 0.5
+	var walls := [[OFF_X0 - t, OFF_Z0 - t, OFF_X0 + t, z1], [OFF_X0 - t, OFF_Z0 - t, OFF_DOOR.x, OFF_Z0 + t], [OFF_DOOR.y, OFF_Z0 - t, x1, OFF_Z0 + t]]
+	var feet: Array = walls.duplicate()
+	feet.append([DESK.x - DESK_SIZE.x * 0.5, DESK.z - DESK_SIZE.z * 0.5, CHAIR.x + 0.32, DESK.z + DESK_SIZE.z * 0.5])   # (the desk and the chair behind it: one - no squeezing between)
+	for cx: float in cabinets():
+		feet.append([cx - 0.45, z1 - 0.62, cx + 0.45, z1])
+	var cam: Array = []
+	for w: Array in walls:
+		cam.append([w, 0.0, OFF_H])
+	cam.append([[OFF_X0 - t, OFF_Z0 - t, x1, z1], OFF_H, OFF_H + 0.16])
+	return {"feet": feet, "cam": cam}
+
+
+## The cabinets along its back wall (their middles' x, its frame).
+static func cabinets() -> Array:
+	return [OFF_X0 + 0.75, OFF_X0 + 1.7, LEN * 0.5 - WALL - 0.6]
+
+
+## Its solid parts for feet and the camera (its frame, flat rects [x0, z0, x1, z1], its full height): the walls (the
+## front's either side of the doorway), the rack. The doors' are the warehouse's (they move), the office's
+## office_parts.
 static func walls() -> Array:
 	var hx := LEN * 0.5
 	var hz := DEEP * 0.5
@@ -103,14 +179,15 @@ static func _shell() -> ArrayMesh:
 	for sx in [-1.0, 1.0]:
 		ribs.call(Vector3(sx * hx, 0, -hz + 1.0), Vector3(sx * hx, 0, hz - 1.0), Vector3(sx, 0, 0), 0.6, H - 1.2)
 		ribs.call(Vector3(sx * (hd + 1.6), 0, -hz), Vector3(sx * (hx - 1.0), 0, -hz), Vector3(0, 0, -1), 0.6, H - 1.2)
-		m.boxat(Vector3(0.08, 0.7, DEEP - 0.6), Vector3(sx * (hx + 0.06), H - 0.85, 0), EmpireKit.ACCENT)
-		m.boxat(Vector3(hx - hd - 0.6, 0.7, 0.08), Vector3(sx * (hd + (hx - hd) * 0.5), H - 0.85, -hz - 0.06), EmpireKit.ACCENT)
+		# (the band over the ribs: their faces 3 cm inside it, none in one plane)
+		m.boxat(Vector3(0.08, 0.7, DEEP - 0.6), Vector3(sx * (hx + 0.09), H - 0.85, 0), EmpireKit.ACCENT)
+		m.boxat(Vector3(hx - hd - 0.6, 0.7, 0.08), Vector3(sx * (hd + (hx - hd) * 0.5), H - 0.85, -hz - 0.09), EmpireKit.ACCENT)
 		for z: float in [-hz, -hz + 7.0, -hz + 14.0, hz]:
 			m.boxat(Vector3(0.7, H + 0.3, 0.7), Vector3(sx * (hx - 0.1), (H + 0.3) * 0.5, clampf(z, -hz + 0.1, hz - 0.1)), EmpireKit.IRON)
 		for x: float in [hd + LEAF_W + 1.2, hd + LEAF_W + 7.5]:   # (clear of the leaves' way)
 			m.boxat(Vector3(0.7, H + 0.3, 0.7), Vector3(sx * x, (H + 0.3) * 0.5, -hz - 0.1), EmpireKit.IRON)
 		m.boxat(Vector3(0.14, 0.5, DEEP), Vector3(sx * (hx + 0.05), 0.25, 0), EmpireKit.IRON)
-		m.boxat(Vector3(hx - hd, 0.5, 0.14), Vector3(sx * (hd + (hx - hd) * 0.5), 0.25, -hz - 0.05), EmpireKit.IRON)
+		m.boxat(Vector3(hx - hd - 0.7, 0.5, 0.14), Vector3(sx * (hd + 0.7 + (hx - hd - 0.7) * 0.5), 0.25, -hz - 0.05), EmpireKit.IRON)   # (from the jamb out)
 	# The roof: a deck on deep beams across, a light strip down its middle (seen from in and out), a parapet.
 	m.boxat(Vector3(LEN, 0.3, DEEP), Vector3(0, H + 0.15, 0), EmpireKit.IRON)
 	for k in 7:
@@ -121,31 +198,151 @@ static func _shell() -> ArrayMesh:
 	m.tone = 0.0
 	for sz in [-1.0, 1.0]:
 		m.boxat(Vector3(LEN + 0.2, 0.5, 0.2), Vector3(0, H + 0.45, sz * (hz + 0.05)), EmpireKit.MAIN)
-	# The doorway: its frame (deep jambs, a lintel), hazard chevrons up the jambs, the door track over it and its rail
-	# along the deck, a warning lamp (amber, flashing) and the empire's emblem over it.
-	var dzf := -hz - 0.05
+	# The doorway: its frame (deep jambs, a lintel), hazard chevrons up the jambs, the leaves' two tracks over it (one
+	# box round both, on brackets back to the wall) and their rail along the deck, a warning lamp (amber, flashing) on
+	# the track and the empire's emblem over it.
+	var jf := -hz - JAMB_OUT   # (the jambs' and the lintel's face)
 	for sx in [-1.0, 1.0]:
-		m.boxat(Vector3(0.6, DOOR_H + 0.4, w + 0.5), Vector3(sx * (hd + 0.3), (DOOR_H + 0.4) * 0.5, -hz + w * 0.5), EmpireKit.STEEL)
+		m.boxat(Vector3(0.63, DOOR_H + 0.4, w + JAMB_OUT * 2.0), Vector3(sx * (hd + 0.285), (DOOR_H + 0.4) * 0.5, -hz + w * 0.5), EmpireKit.STEEL)   # (3 cm into the doorway: its face not in the wall's end's plane)
 		for k in 6:
-			m.panel(Vector3(sx * (hd + 0.3), 0.7 + k * 1.15, dzf - 0.22), Vector3(0.24, 0, 0), Vector3(0, 0.3, 0), EmpireKit.HAZARD, Vector3.FORWARD)
-	m.boxat(Vector3(DOOR_W + 1.2, 0.6, w + 0.5), Vector3(0, DOOR_H + 0.3, -hz + w * 0.5), EmpireKit.STEEL)
-	var track_z := leaf_at(1.0, 0.0).z
-	m.boxat(Vector3(DOOR_W * 2.0 + 2.0, 0.35, LEAF_T + 0.2), Vector3(0, DOOR_H + 0.37, track_z), EmpireKit.IRON)
-	m.boxat(Vector3(DOOR_W * 2.0 + 2.0, 0.05, LEAF_T + 0.1), Vector3(0, 0.025, track_z), EmpireKit.STEEL)
-	m.cyl(Vector3(0, DOOR_H + 0.75, dzf - 0.45), Vector3(0, DOOR_H + 0.95, dzf - 0.45), 0.16, 0.16, EmpireKit.IRON, 12)
+			m.panel(Vector3(sx * (hd + 0.3), 0.7 + k * 1.15, jf - DECAL), Vector3(0.24, 0, 0), Vector3(0, 0.3, 0), EmpireKit.HAZARD, Vector3.FORWARD)
+	m.boxat(Vector3(DOOR_W + 1.3, 0.65, w + JAMB_OUT * 2.0 + 0.04), Vector3(0, DOOR_H + 0.275, -hz + w * 0.5), EmpireKit.STEEL)   # (the lintel: its faces past the jambs' and under the wall's)
+	var tz0 := track_z(1.0) - LEAF_HALF - 0.08   # (the front track's front)
+	var tz1 := jf + 0.05                         # (into the lintel: no gap, no shared face)
+	var tw := DOOR_W * 2.0 + 2.0
+	m.boxat(Vector3(tw, 0.4, tz1 - tz0), Vector3(0, DOOR_H + 0.35, (tz0 + tz1) * 0.5), EmpireKit.IRON)
+	for x: float in [-tw * 0.5 + 0.6, -hd - 2.4, hd + 2.4, tw * 0.5 - 0.6]:   # (its brackets back to the wall)
+		m.boxat(Vector3(0.22, 0.28, -hz - tz1 + 0.16), Vector3(x, DOOR_H + 0.35, (tz1 - hz + 0.1) * 0.5), EmpireKit.STEEL)
+	var rz0 := track_z(1.0) - LEAF_HALF - 0.12
+	var rz1 := track_z(-1.0) + LEAF_HALF - 0.04  # (the rail: under both leaves, short of the sill)
+	m.boxat(Vector3(tw, 0.075, rz1 - rz0), Vector3(0, 0.0375, (rz0 + rz1) * 0.5), EmpireKit.STEEL)
+	var lz := (tz0 + tz1) * 0.5
+	var ly := DOOR_H + 0.55   # (the track's top)
+	m.cyl(Vector3(0, ly, lz), Vector3(0, ly + 0.2, lz), 0.16, 0.16, EmpireKit.IRON, 12)
 	for k in 4:
 		var d := Basis(Vector3.UP, k * PI * 0.5) * Vector3(0, 0, 0.12)
-		m.panel(Vector3(0, DOOR_H + 1.08, dzf - 0.45) + d, Basis(Vector3.UP, k * PI * 0.5) * Vector3(0.1, 0, 0), Vector3(0, 0.1, 0), EmpireKit.LAMP, d, 0.6)
-	m.disc(Vector3(0, DOOR_H + 1.9, -hz - 0.02), Vector3.FORWARD, Vector3.UP, 0.85, EmpireKit.ROUNDEL, 28)
-	# The floor inside: its plate, the parking places' lines, the aisle's edge in front of the rack (hazard paint).
-	m.boxat(Vector3(LEN - w * 2.0, 0.02, DEEP - w * 2.0), Vector3(0, 0.01, 0), EmpireKit.IRON)
+		m.panel(Vector3(0, ly + 0.33, lz) + d, Basis(Vector3.UP, k * PI * 0.5) * Vector3(0.1, 0, 0), Vector3(0, 0.1, 0), EmpireKit.LAMP, d, 0.6)
+	m.disc(Vector3(0, DOOR_H + 1.9, -hz - DECAL - 0.01), Vector3.FORWARD, Vector3.UP, 0.85, EmpireKit.ROUNDEL, 28)
+	# The floor inside: its plate (into the walls), the doorway's sill out toward the tracks, the parking places' lines,
+	# the aisle's edge in front of the rack (hazard paint) - the marks just proud of the plate.
+	var ft := FLOOR_T
+	m.boxat(Vector3(LEN - w * 2.0 + 0.1, ft, DEEP - w * 2.0 + 0.1), Vector3(0, ft * 0.5, 0), EmpireKit.IRON)
+	var pz := -hz + w - 0.05   # (the plate's front edge: the sill up to it, not over it)
+	m.boxat(Vector3(DOOR_W + 0.1, ft, pz + hz + SILL - 0.05), Vector3(0, ft * 0.5, (pz - hz - SILL + 0.05) * 0.5), EmpireKit.STEEL)
+	var mark := func(size: Vector3, at: Vector3) -> void:
+		m.boxat(Vector3(size.x, 0.016, size.z), Vector3(at.x, ft, at.z), EmpireKit.HAZARD)   # (8 mm proud of the plate)
+	mark.call(Vector3(DOOR_W - 0.4, 0, 0.1), Vector3(0, 0, -hz - SILL + 0.12))   # (the sill's nosing)
 	for k in PARK_N:
 		var p := park_local(k)
 		for sx in [-1.0, 1.0]:
-			m.boxat(Vector3(0.12, 0.02, 5.0), Vector3(p.x + sx * 1.45, 0.025, p.z + 0.2), EmpireKit.HAZARD)
-	m.boxat(Vector3(COLS * COL_W, 0.02, 0.14), Vector3(0, 0.025, RACK_FRONT - 0.5), EmpireKit.HAZARD)
-	m.boxat(Vector3(DOOR_W, 0.02, 0.14), Vector3(0, 0.025, -hz + w + 0.6), EmpireKit.HAZARD)
+			mark.call(Vector3(0.08, 0, 5.0), Vector3(p.x + sx * 1.45, 0, p.z + 0.2))   # (neighbours' lines 2 cm apart, not over each other)
+	mark.call(Vector3(COLS * COL_W, 0, 0.14), Vector3(0, 0, RACK_FRONT - 0.5))
+	mark.call(Vector3(DOOR_W, 0, 0.14), Vector3(0, 0, -hz + w + 0.6))
+	_office(m)
 	return m.commit()
+
+
+## The foreman's office in the back corner (its frame): partitions on its glazed side and front - a solid base, a
+## sill, the glass over it (office_glass), mullions, a band under its roof; its doorway; a desk (screens, keys) and a
+## chair facing out over the floor; cabinets along the back wall, a display of the rack over them; a light panel.
+static func _office(m: EmpireKit.Mesher) -> void:
+	var ft := FLOOR_T
+	var x1 := LEN * 0.5 - WALL
+	var z1 := DEEP * 0.5 - WALL
+	var t := OFF_T
+	var h := OFF_H
+	var run := func(a: Vector3, b: Vector3, gap: Vector2, lift: float) -> void:   # (a partition from a to b, along x or z; gap: its doorway's x [from, to]; lift: its sill's raised - two meeting at a corner not in one plane)
+		var along := (b - a).normalized()
+		var across := Vector3(absf(along.z), 0, absf(along.x))
+		var len := a.distance_to(b)
+		var segs: Array = [[0.0, len]]
+		if gap != Vector2.ZERO:
+			segs = [[0.0, gap.x - a.x], [gap.y - a.x, len]]
+		for sg: Array in segs:
+			var s0: float = sg[0]
+			var s1: float = sg[1]
+			var mid := a + along * (s0 + s1) * 0.5
+			var ln := Vector3(absf(along.x), 0, absf(along.z)) * (s1 - s0)
+			m.boxat(ln + across * t + Vector3(0, OFF_SILL, 0), Vector3(mid.x, OFF_SILL * 0.5, mid.z), EmpireKit.MAIN)   # (its base, into the plate)
+			m.boxat(ln + across * (t + 0.08) + Vector3(0, 0.08 + lift * 2.0, 0), Vector3(mid.x, OFF_SILL + 0.04, mid.z), EmpireKit.STEEL)   # (its sill)
+			m.boxat(ln + across * t + Vector3(0, 0.3, 0), Vector3(mid.x, h - 0.15, mid.z), EmpireKit.ACCENT)   # (the band under the roof)
+			var n := maxi(int((s1 - s0) / 1.3), 1)
+			for k in n + 1:   # (mullions: the glass's frame)
+				var p := a + along * lerpf(s0 + 0.04, s1 - 0.04, float(k) / n)
+				m.boxat(Vector3(0.08, 0, 0.08) * Vector3(absf(along.x), 0, absf(along.z)) + across * (t + 0.05) + Vector3(0, h - OFF_SILL - 0.36, 0), Vector3(p.x, (OFF_SILL + 0.08 + h - 0.3) * 0.5, p.z), EmpireKit.STEEL)
+	run.call(Vector3(OFF_X0, 0, z1 + 0.05), Vector3(OFF_X0, 0, OFF_Z0 - t * 0.5), Vector2.ZERO, 0.0)
+	run.call(Vector3(OFF_X0 + t * 0.5, 0, OFF_Z0), Vector3(x1 + 0.05, 0, OFF_Z0), OFF_DOOR, 0.01)
+	# Its doorway: a header over it, its posts, a hazard band on its threshold.
+	var dw := OFF_DOOR.y - OFF_DOOR.x
+	var dc := (OFF_DOOR.x + OFF_DOOR.y) * 0.5
+	m.boxat(Vector3(dw + 0.02, h - OFF_DOOR_H, t - 0.02), Vector3(dc, (OFF_DOOR_H + h) * 0.5, OFF_Z0), EmpireKit.MAIN)
+	for x: float in [OFF_DOOR.x, OFF_DOOR.y]:
+		m.boxat(Vector3(0.14, h - 0.02, t + 0.1), Vector3(x, (h - 0.02) * 0.5, OFF_Z0), EmpireKit.IRON)
+	m.boxat(Vector3(dw - 0.2, 0.016, 0.1), Vector3(dc, ft, OFF_Z0), EmpireKit.HAZARD)
+	# Its roof: a slab over it all (into the warehouse's walls), a lip round its open edges, a light panel under it.
+	var rx0 := OFF_X0 - t * 0.5 - 0.03
+	var rz0 := OFF_Z0 - t * 0.5 - 0.03
+	m.boxat(Vector3(x1 + 0.1 - rx0, 0.16, z1 + 0.1 - rz0), Vector3((rx0 + x1 + 0.1) * 0.5, h + 0.08, (rz0 + z1 + 0.1) * 0.5), EmpireKit.IRON)
+	m.boxat(Vector3(0.1, 0.3, z1 + 0.05 - rz0 + 0.1), Vector3(rx0 - 0.05, h + 0.13, (rz0 - 0.1 + z1 + 0.05) * 0.5), EmpireKit.MAIN)
+	m.boxat(Vector3(x1 + 0.05 - rx0, 0.3, 0.1), Vector3((rx0 + x1 + 0.05) * 0.5, h + 0.13, rz0 - 0.05), EmpireKit.MAIN)
+	m.tone = EmpireKit.LAMP_WHITE
+	m.boxat(Vector3(1.2, 0.04, 3.2), Vector3((OFF_X0 + x1) * 0.5, h - 0.02, (OFF_Z0 + z1) * 0.5), EmpireKit.LAMP)
+	m.tone = 0.0
+	# The desk: a top on two pedestals (drawers in one), a modesty panel to the room; its screens facing the chair, the
+	# keys before them.
+	var d := DESK + Vector3(0, ft, 0)
+	var ds := DESK_SIZE
+	m.boxat(Vector3(ds.x, 0.05, ds.z), d + Vector3(0, ds.y - 0.025, 0), EmpireKit.STEEL)
+	for sz in [-1.0, 1.0]:
+		m.boxat(Vector3(ds.x - 0.1, ds.y - 0.03, 0.42), d + Vector3(0, (ds.y - 0.03) * 0.5 - 0.02, sz * (ds.z * 0.5 - 0.26)), EmpireKit.MAIN)   # (its foot 2 cm into the plate)
+	for k in 3:
+		m.boxat(Vector3(0.03, 0.02, 0.16), d + Vector3(ds.x * 0.5 - 0.05 + 0.01, 0.18 + k * 0.2, ds.z * 0.5 - 0.26), EmpireKit.GOLD)
+	m.boxat(Vector3(0.04, 0.5, ds.z - 0.95), d + Vector3(-ds.x * 0.5 + 0.12, 0.4, 0), EmpireKit.MAIN)
+	for k in 2:
+		var at := d + Vector3(-0.2, ds.y + 0.38, (k - 0.5) * 0.62)
+		var bs := Basis(Vector3.UP, (k - 0.5) * -0.35)
+		m.box(Vector3(0.04, 0.36, 0.58), Transform3D(bs, at), EmpireKit.IRON)
+		m.panel(at + bs * Vector3(0.04, 0, 0), bs * Vector3(0, 0, 0.26), Vector3(0, -0.15, 0), EmpireKit.SCREEN, bs * Vector3(1, 0, 0), 0.25 + k * 0.25)
+		m.cyl(d + Vector3(-0.2, ds.y, (k - 0.5) * 0.62), d + Vector3(-0.2, ds.y + 0.21, (k - 0.5) * 0.62), 0.03, 0.03, EmpireKit.STEEL, 6)
+	m.boxat(Vector3(0.16, 0.02, 0.45), d + Vector3(0.15, ds.y + 0.01, 0), EmpireKit.IRON)
+	# The chair: a pedestal on five feet, a seat, a raked back (facing -x).
+	var c := CHAIR + Vector3(0, ft, 0)
+	for k in 5:
+		var a := TAU * k / 5.0
+		m.cyl(c + Vector3(0, 0.05, 0), c + Vector3(cos(a) * 0.3, 0.025, sin(a) * 0.3), 0.025, 0.02, EmpireKit.STEEL, 6)
+	m.cyl(c + Vector3(0, 0.04, 0), c + Vector3(0, 0.42, 0), 0.035, 0.035, EmpireKit.STEEL, 8)
+	m.boxat(Vector3(0.48, 0.08, 0.48), c + Vector3(0, 0.45, 0), EmpireKit.LEATHER)
+	m.box(Vector3(0.07, 0.55, 0.46), Transform3D(Basis(Vector3.BACK, -0.12), c + Vector3(0.25, 0.78, 0)), EmpireKit.LEATHER)
+	# The cabinets along the back wall (drawer pulls), the display of the rack over them.
+	for cx: float in cabinets():
+		m.boxat(Vector3(0.88, 1.3, 0.62), Vector3(cx, ft + 0.65 - 0.02, z1 - 0.31 + 0.02), EmpireKit.STEEL)
+		for k in 3:
+			m.boxat(Vector3(0.5, 0.03, 0.03), Vector3(cx, ft + 0.3 + k * 0.4, z1 - 0.61), EmpireKit.IRON)
+	m.boxat(Vector3(2.6, 1.3, 0.1), Vector3(19.35, 2.1, z1 - 0.03), EmpireKit.IRON)
+	m.panel(Vector3(19.35, 2.1, z1 - 0.08 - DECAL), Vector3(1.2, 0, 0), Vector3(0, -0.55, 0), EmpireKit.SCREEN, Vector3(0, 0, -1), 0.75)
+
+
+## The office's glass (its frame): a pane each between its partitions' sill and band, either side of its doorway -
+## drawn both sides in the port's glass material (warehouse.gd).
+static func _office_glass() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var x1 := LEN * 0.5 - WALL
+	var z1 := DEEP * 0.5 - WALL
+	var y0 := OFF_SILL + 0.08
+	var y1 := OFF_H - 0.3
+	var pane := func(a: Vector3, b: Vector3) -> void:   # (a, b: its foot's ends)
+		var n := (b - a).cross(Vector3.UP).normalized()
+		var q := [a + Vector3(0, y0, 0), b + Vector3(0, y0, 0), b + Vector3(0, y1, 0), a + Vector3(0, y1, 0)]
+		var uv := [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]
+		for i: int in [0, 1, 2, 0, 2, 3]:
+			st.set_normal(n)
+			st.set_uv(uv[i])
+			st.add_vertex(q[i])
+	pane.call(Vector3(OFF_X0, 0, z1), Vector3(OFF_X0, 0, OFF_Z0))
+	pane.call(Vector3(OFF_X0, 0, OFF_Z0), Vector3(OFF_DOOR.x, 0, OFF_Z0))
+	pane.call(Vector3(OFF_DOOR.y, 0, OFF_Z0), Vector3(x1, 0, OFF_Z0))
+	return st.commit()
 
 
 ## A door leaf: a heavy frame, ribbed panels, a dark band with a light strip under it, chevrons down its leading
@@ -155,21 +352,21 @@ static func _leaf() -> ArrayMesh:
 	var w := LEAF_W
 	var h := DOOR_H + 0.2
 	var t := LEAF_T
-	m.boxat(Vector3(w, h, t), Vector3(0, h * 0.5, 0), EmpireKit.MAIN)
+	m.boxat(Vector3(w - 0.04, h - 0.02, t), Vector3(0, h * 0.5, 0), EmpireKit.MAIN)   # (inside its frame's and its bars' faces)
 	for sx in [-1.0, 1.0]:
 		m.boxat(Vector3(0.3, h, t + 0.08), Vector3(sx * (w * 0.5 - 0.15), h * 0.5, 0), EmpireKit.IRON)
 		for k in 8:
-			m.panel(Vector3(sx * (w * 0.5 - 0.15), 0.5 + k * 0.92, -t * 0.5 - 0.045), Vector3(0.12, 0, 0), Vector3(0, 0.22, 0), EmpireKit.HAZARD, Vector3.FORWARD)
-	for y: float in [0.2, h * 0.5, h - 0.2]:
-		m.boxat(Vector3(w, 0.3, t + 0.08), Vector3(0, y, 0), EmpireKit.IRON)
+			m.panel(Vector3(sx * (w * 0.5 - 0.15), 0.5 + k * 0.92, -t * 0.5 - 0.06), Vector3(0.12, 0, 0), Vector3(0, 0.22, 0), EmpireKit.HAZARD, Vector3.FORWARD)   # (2 cm off its frame)
+	for y: float in [0.2, h * 0.5, h - 0.2]:   # (its bars: a little inside the frame - no face in a plane with its)
+		m.boxat(Vector3(w - 0.02, 0.3, t + 0.07), Vector3(0, y, 0), EmpireKit.IRON)
 	for side in [-1.0, 1.0]:   # (ribs both faces)
 		var n := 9
 		for k in n:
 			var x := -w * 0.5 + 0.5 + k * (w - 1.0) / (n - 1)
 			m.boxat(Vector3(0.12, h * 0.5 - 0.55, 0.06), Vector3(x, h * 0.25 + 0.1, side * (t * 0.5 + 0.03)), EmpireKit.STEEL)
-		m.panel(Vector3(0, h * 0.72, side * (t * 0.5 + 0.005)), Vector3(w * 0.5 - 0.6, 0, 0), Vector3(0, 0.35, 0), EmpireKit.IRON, Vector3(0, 0, side))
+		m.panel(Vector3(0, h * 0.72, side * (t * 0.5 + 0.02)), Vector3(w * 0.5 - 0.6, 0, 0), Vector3(0, 0.35, 0), EmpireKit.IRON, Vector3(0, 0, side))
 		m.tone = EmpireKit.LAMP_WHITE
-		m.panel(Vector3(0, h * 0.72 - 0.37, side * (t * 0.5 + 0.01)), Vector3(w * 0.5 - 0.6, 0, 0), Vector3(0, 0.025, 0), EmpireKit.LAMP, Vector3(0, 0, side))
+		m.panel(Vector3(0, h * 0.72 - 0.4, side * (t * 0.5 + 0.02)), Vector3(w * 0.5 - 0.6, 0, 0), Vector3(0, 0.025, 0), EmpireKit.LAMP, Vector3(0, 0, side))
 		m.tone = 0.0
 		m.boxat(Vector3(w - 0.6, 0.25, 0.04), Vector3(0, h * 0.72 + 0.6, side * (t * 0.5 + 0.02)), EmpireKit.ACCENT)
 	for sx in [-1.0, 1.0]:   # (its rollers)
@@ -190,7 +387,7 @@ static func _rack() -> ArrayMesh:
 		var x := x0 + c * COL_W
 		for z: float in [RACK_FRONT, RACK_BACK]:
 			m.boxat(Vector3(0.16, top, 0.16), Vector3(x, top * 0.5, z), EmpireKit.ACCENT)
-			m.boxat(Vector3(0.36, 0.03, 0.36), Vector3(x, 0.015, z), EmpireKit.IRON)
+			m.boxat(Vector3(0.36, 0.04, 0.36), Vector3(x, FLOOR_T + 0.01, z), EmpireKit.IRON)   # (into the floor plate)
 		m.boxat(Vector3(0.08, 0.08, dz), Vector3(x, top - 0.1, zc), EmpireKit.STEEL)
 		for k in 3:   # (its side's cross-bracing)
 			var y0 := 0.4 + k * (top - 0.8) / 3.0

@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const PREFIX": {
-   "hash": "7eb5f7991fa2",
+   "hash": "893c0fe0d62f",
    "role": "The weapon rules: the item prefix, the size names, the size Items.WEAPONS' numbers are for (S), how much each size step scales damage, interval, range, projectile speed and price, the sizes each kind is made in, the outfitter's order, your first ship's weapons, and every class's hardpoint sizes.",
-   "change": "Steps compound per size (`pow(step, size - BASE)`): a small change makes XXL very different. `START` must have one entry per `LAYOUT[\"player\"]` hardpoint."
+   "change": "Steps compound per size (`pow(step, size - BASE)`): a small change makes XXL very different. `START` must have one entry per hardpoint of the Atrapos (its `fixed.layout` in EmpireShips.MINOA)."
   },
   "func item_id": {
    "hash": "a3e3a7179dc9",
@@ -95,9 +95,9 @@
    "change": "Text size clamps to `Settings.MIN_FONT`."
   },
   "func layout": {
-   "hash": "685e02f1e5fd",
+   "hash": "ae58ca94cc5a",
    "role": "Gives a ship class's hardpoint sizes.",
-   "how": "\"player\" (or \"\") is your starting ship; anything else maps through EnemyTypes' class, defaulting to a fighter's.",
+   "how": "Through Shipyard.design_id (\"\" - no ship yet - and an old \"player\": the Atrapos); a design with stats of its own (`fixed`) has its own layout, anything else its class's from `LAYOUT`, defaulting to a fighter's.",
    "why": "Fitting, menus and refits all size the weapon list by it.",
    "change": "A design id whose class isn't in `LAYOUT` silently gets a fighter's hardpoints."
   },

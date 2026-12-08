@@ -173,11 +173,14 @@ static func ramp_of(h: Node3D, ship: Node3D) -> Dictionary:
 		var inn: Node3D = ship.get("interior")
 		if inn == null or not bool(inn.get("ramp_down")) or float(inn.get("ramp_t")) < 0.98:
 			return {}
-		var R: Array = CosmosShipInterior.RAMP
-		var fl := CosmosShipInterior.FLOOR
+		# (the ramp's lay by its hull: the Atrapos's rooms, or a fitted hull's door - ship space)
+		var g: Array = ship.call("ramp_geom") if ship.has_method("ramp_geom") else [float(CosmosShipInterior.RAMP[1]), CosmosShipInterior.FLOOR]
+		var sp: Node3D = ship if ship.has_method("fitted") and bool(ship.call("fitted")) else inn
+		var rz := float(g[0])
+		var fl := float(g[1])
 		foot = h.to_local(inn.to_global(Vector3(0, float(inn.get("ramp_end_y")), float(inn.call("foot_z")))))
-		top = h.to_local(inn.to_global(Vector3(0, fl, float(R[1]))))
-		inside = h.to_local(inn.to_global(Vector3(0, fl, float(R[1]) - DEEP)))
+		top = h.to_local(sp.to_global(Vector3(0, fl, rz)))
+		inside = h.to_local(sp.to_global(Vector3(0, fl, rz - DEEP)))
 	var out := Vector3(foot.x - top.x, 0, foot.z - top.z)
 	if out.length() < 0.1:
 		return {}

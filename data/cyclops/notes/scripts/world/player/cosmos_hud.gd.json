@@ -125,11 +125,11 @@
    "change": "The scope picks the smallest range that fits; keep the last range equal to `LAND_NEAR`."
   },
   "func _draw_landing": {
-   "hash": "f555b3237115",
-   "role": "The landing display: the pad outlined in the view with your drop line, and a panel with a top-down scope, height tape, level bubble, thrust and what still blocks touchdown.",
-   "how": "Works in the pad's frame: the scope turns with your nose, draws the pad and 2 s of drift; the bubble shows tilt against the 0.85 'level' threshold; the last line gives the first unmet condition.",
-   "why": "Docking is manual; each condition the game checks (over the pad, level, slow, heading, low) has its own indicator.",
-   "change": "Thresholds must match Cosmos's touchdown rules (`PAD_SPEED`, `PAD_ALIGN`, the 0.85 level, 6 m). Change them there and here together."
+   "role": "The touchdown guide over a pad: your height, drift and alignment, and what still stops a touchdown.",
+   "how": "Reads the pad's frame, the ship's velocity in it, the height over the deck less the ship's gear_h (its legs), whether it's over the square and level; draws the readouts and the reasons.",
+   "why": "Manual docking needs to show what's wrong, not just that it failed.",
+   "change": "Thresholds are Cosmos's PAD_SPEED / PAD_ALIGN; the gear is the hull's.",
+   "hash": "b4c57ed61a96"
   },
   "func _draw_prompt": {
    "hash": "2217d7a012ab",
@@ -328,11 +328,11 @@
    "change": "Copy any new camera property that affects projection, or the mask drifts."
   },
   "func _tag_mask": {
-   "hash": "a3fb411fd0d5",
-   "role": "Puts the ship's meshes on the mask's render layer.",
-   "how": "Recursively ORs the layer bit, skipping the interior.",
-   "why": "The interior can't be seen from outside and would spoil the silhouette.",
-   "change": "Static and recursive; cheap enough every 2 s."
+   "role": "Tags a node tree's geometry into the mask layer (the ship drawn over the world).",
+   "how": "Recurses through children, setting MASK_LAYER - but not into a ship's insides (CosmosShipInterior, or a fitted hull's CosmosNpcInterior).",
+   "why": "The rooms aren't seen from outside; masking them costs draws.",
+   "change": "MASK_LAYER is the mask camera's cull layer.",
+   "hash": "aa431be3167c"
   },
   "func _show_layer": {
    "hash": "61c055bb562d",

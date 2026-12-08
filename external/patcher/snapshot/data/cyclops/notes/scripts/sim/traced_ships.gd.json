@@ -37,11 +37,11 @@
    "change": "Fields read by callers (`civil`, `empire`, `palette`) must stay in the entries."
   },
   "func type_of": {
-   "hash": "c5b6932b7d7e",
+   "hash": "1d527fdcf821",
    "role": "A design as a ship type in the stats format (hull, shields, speed, guns...).",
-   "how": "Picks base hull / shields / speed by role, fills the rest with standard values and writes a description naming its empire, if any.",
+   "how": "Picks base hull / shields / speed by role, fills the rest with standard values and writes a description naming its empire, if any (or the design's own `desc`); passes `model` (its own hull - \"minoan\") and `fixed` (its own stats) through.",
    "why": "Lets designs from the sheets fly as ordinary ships without hand-written stats each.",
-   "change": "Balance per role lives in the `base` table; a new role needs a row or it gets the fallback."
+   "change": "Balance per role lives in the `base` table; a new role needs a row or it gets the fallback. Don't call a hull model `hull`: that key is the hull points."
   }
  }
 }

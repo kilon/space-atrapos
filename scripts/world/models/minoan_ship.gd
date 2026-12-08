@@ -318,7 +318,7 @@ static func build(props := {}, split := false) -> Dictionary:
 	for c in [ge, gl[0], gl[1], fb[0], fb[1], ab[0], ab[1]]:
 		cuts.append(_z(d, c) / S)
 	var hz := _z(d, CARGO)   # (the cargo hatch: a hole in the starboard flank - its leaf CargoHatch's)
-	d.set_meta("hatch", [hz - ShipKit.HATCH_W * 0.5, hz + ShipKit.HATCH_W * 0.5, float(door[1]), float(door[1]) + ShipKit.HATCH_H])
+	d.set_meta("hatch", [hz - ShipKit.HATCH_W * 0.5, hz + ShipKit.HATCH_W * 0.5, float(door[1]), float(door[1]) + ShipInteriorLook.hatch_height()])
 	d.set_meta("ports", [lounge_ports(d.props)])
 	var h := ShipKit.fuselage(d, f["base"], paint, {"door": [door[0], float(door[2]) - float(door[1]), door[1]], "step": 0.06, "cuts": cuts})
 	# (the windows' frames: ribs round the nose and along it; the bridge's lit windows down its flanks)
@@ -975,3 +975,38 @@ static func seal() -> PackedVector3Array:
 	var c := Vector3(x, DOOR[2], z)
 	var d := Vector3(-x, DOOR[2], z)
 	return PackedVector3Array([a, b, c, a, c, d])
+
+
+# --- Flown by others: a Minoan's own Atrapos (CosmosNpcShip - ShipDesigns.hull_of's `minoan`) ----------------------
+
+## Is the hull made (its build on a worker - CosmosShip.start_hull - started if not)? An NPC's is launched once it is.
+static func npc_ready() -> bool:
+	CosmosShip.start_hull()
+	return CosmosShip.hull_ready()
+
+
+## The hull into `root` as another's ship flies it: its holder ("Hull" - what banks, what ShipRig poses) with the body
+## and the windows, its legs rigged - the same meshes as yours (shared). Outside only: no rooms fitted (its mesh has no
+## "shell" - CosmosNpcInterior leaves it shut). Returns the engine nozzles' positions.
+static func place_npc(root: Node3D) -> Array:
+	var ms := meshes()
+	var holder := Node3D.new()
+	holder.name = "Hull"
+	root.add_child(holder)
+	var body := MeshInstance3D.new()
+	body.name = "Body"
+	body.mesh = ms["full"]
+	body.material_override = EmpireKit.mat("hull")
+	holder.add_child(body)
+	LodDriver.bind(body)
+	var gl := MeshInstance3D.new()
+	gl.name = "Glass"
+	gl.mesh = ms["glass"]
+	gl.material_override = EmpireKit.canopy()
+	gl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(gl)
+	ShipRig.attach(holder, body, ms)
+	var out: Array = []
+	for en: Array in ms["lay"]["engines"]:
+		out.append(Vector3(en[0], en[1], en[2]))
+	return out

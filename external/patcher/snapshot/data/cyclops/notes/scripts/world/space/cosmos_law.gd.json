@@ -205,11 +205,11 @@
    "change": "Turret nodes need the head as child 1. Damage, range and rate are the constants."
   },
   "func _sieges": {
-   "hash": "7ba75f4c76c4",
    "role": "Puts invasion fleets present in the system into space as ships circling the station they attack.",
-   "how": "For each arrived invading fleet, picks the weakest enemy station near you and spawns invaders until `min(fleet size, INVADERS)` are out, once the hull is ready.",
-   "why": "A fleet is just numbers in Fleets until you're there; only a few ships are shown at once.",
-   "change": "Spawn distance is `reach + 5000`; waits for CosmosHull so no build blocks a frame."
+   "how": "For each arrived invading fleet, picks the weakest enemy station near you and spawns invaders until `min(fleet size, INVADERS)` are out - each fleet's next warship design drawn once (meta `invader_designs`) and launched when its hull is made.",
+   "why": "A fleet is just numbers in Fleets until you're there; only a few ships are shown at once, each a real design of its empire.",
+   "change": "Spawn distance is `reach + 5000`; waits for CosmosHull.ready_design so no build blocks a frame.",
+   "hash": "133c263e79e3"
   },
   "func _hails": {
    "hash": "d3b3aed8e6fa",

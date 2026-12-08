@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const STEPS": {
-   "hash": "394a3f4752b0",
+   "hash": "f37fb3d1e5dd",
    "role": "The tutorial's steps in order: id, title, what to do, reward in drachmas, and its part (1 on foot, 2 with your ship).",
-   "change": "Ids are saved - don't rename them. Change texts and rewards freely; the totals shown follow. Order sets which step the panel shows first."
+   "change": "Ids are saved - don't rename them. Change texts and rewards freely; the totals shown follow. Order sets which step the panel shows first. The first-ship step names the Atrapos's price (about 13,800 dr): keep it with Shipyard's."
   },
   "var cosmos": {
    "hash": "51096fab7436",
@@ -100,11 +100,11 @@
    "change": "Cosmos calls it on the `tutor` keybind."
   },
   "func _show": {
-   "hash": "36ed54662fc5",
+   "hash": "5e410833acaa",
    "role": "Redraws the panel for the current step: title with progress, what to do, and the reward line.",
-   "how": "Hidden when inactive, hidden by F2, or all done; adds live progress for the ship's price and the raider kills; sums earned and total rewards.",
+   "how": "Hidden when inactive, hidden by F2, or all done; adds live progress toward the Atrapos's price (Shipyard.stats of Shipyard.STARTER) and the raider kills; sums earned and total rewards.",
    "why": "Live counters show how close you are without opening a menu.",
-   "change": "The 13,800 dr price is hard-coded here and in the step text; update both with the shipyard."
+   "change": "The price shown follows the shipyard; the step text's \"about 13,800 dr\" is written by hand."
   }
  }
 }

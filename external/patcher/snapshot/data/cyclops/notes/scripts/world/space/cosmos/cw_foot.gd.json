@@ -41,11 +41,11 @@
    "change": "Keep the fallback so a nose-down hover still gets a heading."
   },
   "func _spot_why": {
-   "hash": "c4e90b003d68",
-   "role": "Why a ship can't set down at a spot facing a way - \"\" if it can.",
-   "how": "Checks in turn: a bridge, water, lava, the height spread at four points 10 m round (the legs' reach), the ground under the ramp's foot (via `ramp_ground`), and rocks or trees bigger than 1 m within 24 m.",
-   "why": "A ship landed on a slope or with its ramp in the air would leave you unable to walk out.",
-   "change": "The 3.5 m spread and the ramp limits use CosmosShip.GEAR and CosmosShipInterior.FLOOR; change them together with the ship's legs and ramp."
+   "role": "Why the ship can't set down here (\"\" if it can): water, lava, steep ground, a bridge, the ramp's ground, trees or boulders.",
+   "how": "Samples the ground round the spot; tests the ramp's foot (ramp_ground) against the ship's gear_h and its ramp's deck height (ramp_geom); checks rocks near.",
+   "why": "Landing is refused with a reason, never into the sea or onto a slope the ramp can't reach.",
+   "change": "The 3.5 m level and 10 m reach; the ramp tolerances follow the hull you fly.",
+   "hash": "f4a11cfde7a6"
   },
   "func land_spot": {
    "hash": "2ded6da87bfd",
@@ -55,18 +55,18 @@
    "change": "More rings find spots in rough country but cost more on a miss. Keep the cache in planet-local space."
   },
   "func _spot_at": {
-   "hash": "4b8d30d09e39",
-   "role": "The transform a landed ship takes at a spot.",
-   "how": "Faces the heading laid flat, up along the planet's radius, raised by the landing gear's height.",
-   "why": "Shared by the check and the landing so they agree exactly.",
-   "change": "`CosmosShip.GEAR` must match the legs' length."
+   "role": "The landed transform at a direction: level with the ground, the ship's middle its gear_h over it.",
+   "how": "Basis looking along `fwd`, origin over the ground's height.",
+   "why": "Landing places the ship on its own legs' height.",
+   "change": "gear_h is the hull's.",
+   "hash": "84f8c6b5316a"
   },
   "func ramp_ground": {
-   "hash": "eb77af625a8a",
-   "role": "Where the ramp's foot meets the ground, as a height in the ship's space.",
-   "how": "Iterates four times: from a guessed foot height works out how far back the ramp reaches (its length fixed, so a deeper drop lands nearer), then samples the ground there.",
-   "why": "The ramp tilts to meet uneven ground; the interior uses `ramp_end_y` to slope it so you walk down onto the real surface.",
-   "change": "Uses CosmosShipInterior.RAMP and FLOOR; if the ramp's size changes, check `_spot_why`'s limits too."
+   "role": "Where the ramp's foot meets the ground for a ship set down at `spot` (ship-space height).",
+   "how": "Four rounds: from a height, the foot's z on a ramp of the hull's length from its hinge (ramp_geom), the ground's height there.",
+   "why": "The ramp ends on the ground, not in the air or under it - whatever the hull.",
+   "change": "ramp_geom's order: hinge z, deck, length, half width.",
+   "hash": "703ac6a2f5ca"
   },
   "func land": {
    "hash": "9f113ef52bb4",
@@ -76,25 +76,25 @@
    "change": "cw_ship.gd also recomputes `ramp_end_y` when needed; keep both in step."
   },
   "func get_out": {
-   "hash": "2bd7bf3ba80f",
-   "role": "Gets you up from the pilot's seat (E) - standing in the cockpit whether landed, docked or flying.",
-   "how": "Makes a CosmosWalker at the seat on the ship's interior deck, hands the camera to it, lets go of the controls, and stacks your cargo in the hold.",
-   "why": "The deck carries you as the ship flies, so you can walk round your ship in flight.",
-   "change": "Any per-walker setup belongs here (and is undone in `board`)."
+   "role": "Up from the pilot's seat: you on your feet aboard (landed, docked or flying).",
+   "how": "Makes the walker by the ship's seat_point, puts it on the ship's insides, camera to it, the ship's controls off, the cargo stacked in the hold.",
+   "why": "The seat is the hull's: the Atrapos's throne or a fitted hull's pilot's seat.",
+   "change": "The flash texts here.",
+   "hash": "ae27fe1bbc46"
   },
   "func disembark": {
-   "hash": "09f47d08bff0",
-   "role": "Puts you straight outside at the ramp's foot - for tests, shots and the fps tour.",
-   "how": "Gets out if needed, opens door and ramp at once, and places you 1.2 m past the foot on the hangar's deck or the ground.",
-   "why": "Tests need a known state without walking.",
-   "change": "Assumes a planet within 80 m when not docked; it fails if called in flight."
+   "role": "Straight out and down the ramp at once (tests, shots, the tour).",
+   "how": "Opens the door and ramp fully, puts you just past the ramp's foot on the hangar's floor or the ground.",
+   "why": "A shortcut for scripted moves, for either interior.",
+   "change": "The 1.2 m past the foot.",
+   "hash": "7addd464d035"
   },
   "func embark": {
-   "hash": "d50eb5a8e2da",
-   "role": "Puts you back in the pilot's seat at once - for tests, shots and the tour.",
-   "how": "Moves the walker to the seat on the interior and calls `board`.",
-   "why": "The counterpart of `disembark`.",
-   "change": "Goes through `board`, so its checks still apply."
+   "role": "Back aboard and in the seat at once (tests, shots, the tour).",
+   "how": "Puts the walker by the ship's seat_point on its insides, then board().",
+   "why": "A shortcut for scripted moves, any hull.",
+   "change": "The 0.5 m offset.",
+   "hash": "31b6eb165411"
   },
   "func _cargo_units": {
    "hash": "db2f09c653b0",
@@ -111,18 +111,18 @@
    "change": "Undo here anything `get_out` sets up."
   },
   "func _ramp_crossing": {
-   "hash": "ae97747278fd",
-   "role": "Moves you between your ship's deck and the ground (or the hangar) as you walk over its ramp's foot.",
-   "how": "On the deck, walking aft past the foot steps you off; off it, walking in at the foot within the ramp's width and height steps you on.",
-   "why": "The walking direction decides the crossing, so you don't flip between decks while standing at the foot. Called every frame by cw_frame.gd.",
-   "change": "The margins (0.2, 0.9, 0.5, 0.8 m) are the foot's catch zone; widen with care or you board from the side."
+   "role": "Walking on and off your ship by its ramp.",
+   "how": "Aboard: past the ramp's foot going away - onto the hangar or the ground. Outside: at the foot, its half width (ramp_half_w) and the ground's height (ramp_end_y), going in - aboard, cargo stacked.",
+   "why": "Which way you walk decides it - no flicker at the foot.",
+   "change": "Both interiors answer ramp_down, foot_z, ramp_half_w, ramp_end_y.",
+   "hash": "fbf233256fdf"
   },
   "func _npc_boarding": {
-   "hash": "20214dba8119",
-   "role": "Boarding traders and rides: up their ramps from a port or the ground, riding them anywhere, and off again at the destination.",
-   "how": "Handles a vanished deck, leaving the passenger view, opening the port a trader is landing in, stepping off a hired ride or a field's ship onto the ground, stepping off into a port, and stepping on any near ship whose ramp is down (its interior made on demand).",
-   "why": "One routine keeps every way on and off other ships consistent; you stay aboard through jumps because the deck moves you.",
-   "change": "Order matters: the vanished-deck check must come first. New ramp-down conditions go in `_field_open` or CosmosNpcShip.hire_open."
+   "role": "Up a trader's ramp from a port or a field, and off it - and aboard it wherever it goes.",
+   "how": "Aboard another's ship (not your own fitted hull, which is a CosmosNpcInterior too): lost decks handled, ports opened under its pad, off at its foot onto the ground or the hangar; outside: every ship near with its ramp down - stepped aboard.",
+   "why": "Riding traders is its own system; your ship's ramp is _ramp_crossing's.",
+   "change": "Keep the `walker.deck != ship.interior` guard: your fitted hull's insides share the class.",
+   "hash": "b7c8d46846d5"
   },
   "func _field_open": {
    "hash": "b6b5c880c4f7",
@@ -146,11 +146,11 @@
    "change": "Checked every frame for nearby ships only; keep it cheap. The ramp's height must be asked at sill level: the interior's floor_y is level-aware."
   },
   "func _hulls_near": {
-   "hash": "98c45165efe9",
-   "role": "The landed ships near you whose hulls must be solid, with their grids.",
-   "how": "Refreshed five times a second: asks for grids within `HULL_MAKE` (starting their builds) and keeps those within `HULL_NEAR`; skips ships in flight and the one you're aboard; includes your own ship when landed or docked.",
-   "why": "Asking early means the grid is ready by the time you walk up; refreshing rarely keeps the cost off most frames.",
-   "change": "`_hulls` is also read by `hull_top` and `hull_hit` between refreshes; check entries are valid."
+   "role": "The landed ships near you whose hull grids are in - five times a second.",
+   "how": "NPC ships in reach (not the one you're aboard) and your own landed ship (its hull_r), grids asked for within HULL_MAKE, used within HULL_NEAR.",
+   "why": "Hull collision only near, and only once a grid's made.",
+   "change": "HULL_NEAR / HULL_MAKE.",
+   "hash": "de85f96bceab"
   },
   "func _hull_bumps": {
    "hash": "48c7bfb3a13a",

@@ -68,11 +68,13 @@ const SKY_WHALES := [
 ## The categories: [{title, hint, entries: [entry...]}].
 static func categories(tree: SceneTree) -> Array:
 	var cats := []
-	cats.append({"title": "Your Ship", "hint": "", "entries": [{"id": "own", "title": "Atrapos-class Light Fighter", "kind": "ship",
-		"ship": "player",
-		"text": "Your ship: a fast, agile light fighter with twin pulse cannons and a regenerating shield.\n\n" +
-			"[b]Hull[/b] 100   [b]Shields[/b] 100   [b]Speed[/b] 420\n\n" +
-			"Hardpoints accept a Plasma Cannon and Missile Launcher; systems slots take an Afterburner and Shield Booster. " +
+	var mine := Shipyard.design_id(str(CosmosGame.data.ship_class) if is_instance_valid(CosmosGame.data) else "")   # (the ship you fly; none yet: the Atrapos)
+	var ms := Shipyard.stats(mine)
+	cats.append({"title": "Your Ship", "hint": "", "entries": [{"id": "own", "title": str(ms["name"]), "kind": "ship",
+		"ship": mine,
+		"text": "Your ship: %s\n\n" % str(EnemyTypes.get_type(mine).get("desc", "")) +
+			"[b]Hull[/b] %d   [b]Shields[/b] %d   [b]Speed[/b] %d\n\n" % [ms["hull"], ms["shields"], ms["speed"]] +
+			"Its hardpoints take weapons their size or smaller; its utility mounts an Afterburner and a Shield Booster. " +
 			"Upgrade every part of it at a station's workshop."}]})
 	var hostiles := []
 	for id in EnemyTypes.ids():
@@ -204,7 +206,7 @@ class Preview extends Control:
 			var v: SubViewportContainer = load("res://scripts/ui/asset_view.gd").new()
 			v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
 			add_child(v)
-			v.show_ship(str(e.get("ship", "player")))
+			v.show_ship(str(e.get("ship", "")))
 		queue_redraw()
 
 	func _draw() -> void:

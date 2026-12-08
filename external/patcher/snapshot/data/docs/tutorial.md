@@ -93,12 +93,12 @@ You answer to no empire. Your [b]reputation[/b] with each of them - and with the
 
 - It [b]rises[/b] with missions at their stations, trading there (every 10,000 dr bought or sold: +1 - reputation grows slowly) and hunting Sea Peoples raiders in their space.
 - It [b]falls[/b] when you attack their ships: a little for the first shot at one, more for each one destroyed. It takes several to make an enemy - and a bad name fades back toward Neutral with time.
-- [b]Hostile[/b]: their warships attack you and their stations refuse you. Better standing brings better missions (Trusted, Honoured), better prices and bigger bounties.
+- [b]Hostile[/b]: their warships attack you and their stations refuse you. Better standing brings better missions (Trusted, Honoured), better prices and bigger bounties - and their better ships: an empire's dearer designs need [b]Cordial[/b], [b]Friendly[/b] or [b]Allied[/b] standing.
 
 Most stations in a system belong to the empire holding it. The rest are [b]independent[/b] free ports (neutral with everyone, out of every war), an ally's [b]outpost[/b] (opened with the owner's leave) or a [b]forward base[/b] of an empire at war with the owner, wearing the system down to take it. When a system falls, its stations change hands.
 
 ## t-ships-outfitting | Ships & Outfitting
-The [b]Shipyard[/b] at each station sells its empire's designs - fighters, gunships, frigates, cruisers, dreadnoughts, freighters, mining barges and explorers. Your old ship is traded in.
+The [b]Shipyard[/b] at each station sells its empire's designs and the independents' - fighters, gunships, frigates, cruisers, dreadnoughts, freighters, mining barges and explorers. The cheapest is the Minoans' [b]Atrapos[/b]. A design shown locked needs a better standing with its empire first; once you're [b]Friendly[/b] with another empire, its designs are sold to you too. Your old ship is traded in.
 
 
 Each ship has [b]hardpoints[/b] (weapons), [b]internal slots[/b] and [b]utility mounts[/b]. [b]Outfitting[/b] sells modules rated [b]E[/b] (cheap) to [b]A[/b] (best): shield generators, hull reinforcement, cargo racks, thrusters, shield cell banks, gimballed mounts and shield amplifiers - plus the weapons and active systems.

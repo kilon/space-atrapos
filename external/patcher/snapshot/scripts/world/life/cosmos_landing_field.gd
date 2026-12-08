@@ -137,8 +137,20 @@ static func slot(key: String, p: Dictionary, c: int, town_emp: String) -> Dictio
 	var emp: String = town_emp if rng.randf() < 0.75 or not town_emp in EMPS else str(EMPS[rng.randi() % EMPS.size()])
 	var given: String = People.GIVEN[rng.randi() % People.GIVEN.size()]
 	var family: String = People.FAMILY[rng.randi() % People.FAMILY.size()]
-	return {"busy": busy, "c": c, "arrive": arrive, "land": land, "leave": leave, "gone": leave + LIFT, "kind": kind,
+	var out := {"busy": busy, "c": c, "arrive": arrive, "land": land, "leave": leave, "gone": leave + LIFT, "kind": kind,
 		"hull": "fighter" if kind == "courier" else "shuttle", "empire": emp, "seed": rng.randi(), "pilot": "%s %s" % [given, family]}
+	_fly_design(out, rng)
+	return out
+
+
+## A round's ship as a design (ShipDesigns - the one catalogue, yours and theirs): its empire's courier on a big pad (short
+## enough for it), its interceptor on a small one - "design", and its hull's kind ("hull": ShipDesigns.hull_of's).
+static func _fly_design(s: Dictionary, rng: RandomNumberGenerator) -> void:
+	var d := CosmosNpcShip.design_for("trader", str(s["empire"]), rng, str(s["hull"]))
+	if d == "":
+		return
+	s["design"] = d
+	s["hull"] = str(ShipDesigns.hull_of(d)["kind"])
 
 
 ## The round of pad `p` going on at galaxy time `time`.
@@ -183,6 +195,9 @@ func stage(t: CosmosTown, p: Dictionary, since: float, kind := "shuttle") -> Cos
 	s["busy"] = true
 	s["kind"] = kind if p["big"] else "courier"
 	s["hull"] = "fighter" if s["kind"] == "courier" else "shuttle"
+	var dr := RandomNumberGenerator.new()
+	dr.seed = int(s["seed"])
+	_fly_design(s, dr)
 	_launch(key, t, p, s, Galaxy.time)
 	return live[key]["ship"] if live.has(key) else null
 
@@ -212,7 +227,7 @@ func tick() -> void:
 			var s := slot_at(key, p, now, emp)
 			if not s["busy"] or now < float(s["arrive"]) or now >= float(s["gone"]):
 				continue
-			if not CosmosHull.ready(str(s["hull"]), str(s["empire"])):
+			if not (CosmosHull.ready_design(str(s["design"])) if s.has("design") else CosmosHull.ready(str(s["hull"]), str(s["empire"]))):
 				continue   # (its design still being made: next time)
 			if _blocked(town, p):
 				_take(key, int(s["c"]))   # (your ship's on it: this round it goes elsewhere)
@@ -261,7 +276,7 @@ func _take(key: String, c: int) -> void:
 ## A pad's ship flown: in the sky on its way down, down on it, or on its way up - where its round has it now.
 func _launch(key: String, t: CosmosTown, p: Dictionary, s: Dictionary, now: float) -> void:
 	var sh := CosmosNpcShip.new()
-	sh.setup("trader", cosmos, int(s["seed"]), str(s["empire"]), str(s["hull"]))
+	sh.setup("trader", cosmos, int(s["seed"]), str(s["empire"]), str(s["hull"]), str(s.get("design", "")))
 	var short := str(Galaxy.EMPIRES.get(str(s["empire"]), {}).get("short", "Independent"))
 	var what := str(s["kind"])
 	sh.label = "%s %s - %s" % [short, what, s["pilot"]]

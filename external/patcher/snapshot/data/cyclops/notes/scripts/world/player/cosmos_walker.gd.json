@@ -97,11 +97,11 @@
    "change": "Called many times a frame; keep it cheap."
   },
   "func set_deck": {
-   "hash": "47fc50db1d47",
-   "role": "Puts the walker on a deck (a hangar, a ship's inside) or back on the world.",
-   "how": "Makes sure a ship's rooms exist first, then stores the deck and the position in its space.",
-   "why": "Tracking position in the deck's space is what lets a moving ship carry you.",
-   "change": "Always use this, not `deck =`, or `_dl` is stale and you jump."
+   "role": "Puts you onto a deck (a ship's or hangar's inside) or off it (null).",
+   "how": "If it's your ship's insides and their rooms aren't built, the ship's parts are made now (parts_in(true)); then the deck and your place on it in its own space.",
+   "why": "You never walk into an empty hull, whichever hull your ship wears.",
+   "change": "Decks answer floor_y / ceiling_y / confine.",
+   "hash": "c5eccbc998a7"
   },
   "func floor_at": {
    "hash": "7827acc302e1",

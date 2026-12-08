@@ -372,7 +372,7 @@ func bump(s: CosmosShip) -> void:
 		if r > pl.radius + pl.shape.top() + 50.0 or pl.shape.kind == "gas":
 			continue   # (a gas giant: no ground - the ship dives into its air; CosmosGas: its pressure)
 		var up := (p - pl.global_position) / r
-		var ground := pl.radius + pl.ground_at(local) + CosmosShip.HULL_R * 0.4
+		var ground := pl.radius + pl.ground_at(local) + s.hull_r() * 0.4
 		if r < ground:
 			s.global_position = pl.global_position + up * ground
 			var vn := s.velocity.dot(up)
@@ -423,7 +423,7 @@ func bump(s: CosmosShip) -> void:
 		if lp.length() > float(f.get_meta("reach", CosmosRocks.SPREAD * 2.5)):   # (a ring's sector: only near it)
 			continue
 		for rk in f.rocks:
-			_push(s, f.global_position + rk[0], rk[1] * 0.9 + CosmosShip.HULL_R * 0.6)
+			_push(s, f.global_position + rk[0], rk[1] * 0.9 + s.hull_r() * 0.6)
 	if star:
 		_push(s, star.global_position, star.radius * 1.12)
 

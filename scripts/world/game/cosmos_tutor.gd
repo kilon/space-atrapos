@@ -25,7 +25,7 @@ const STEPS := [
 	["drop", "Set it down, pick it up", "H sets the package down; H (or a click on it) picks it up again.", 40, 1],
 	["ride", "A ride off-world", "The local pilot flies you there for a fee: their ship comes down on the field - walk up its ramp; the passenger seat is beside his, and down the ramp again when it's landed.", 60, 1],
 	["deliver", "Deliver it", "Hand the package over where it's going: the logistics house there, or a station's harbour officer.", 150, 1],
-	["ship", "Your first ship", "Couriering and ore pay; a station's shipyard (its services hall) sells ships - the cheapest about 13,800 dr.", 1500, 1],
+	["ship", "Your first ship", "Couriering and ore pay; a station's shipyard (its services hall) sells ships - the cheapest, the Minoans' Atrapos, about 13,800 dr.", 1500, 1],
 	["controls", "Take the controls", "Up your ship's ramp, forward to the cockpit, click the pilot's seat.", 100, 2],
 	["undock", "Undock", "L (or Space) at the controls: up the lift and out.", 100, 2],
 	["cruise", "The Hyperion drive", "J: the drive takes you across the system in moments; J again drops out.", 100, 2],
@@ -246,7 +246,7 @@ func _show() -> void:
 	_title.text = "Tutorial  ·  %d / %d  ·  %s" % [int(c[0]) + 1, STEPS.size(), st[1]]
 	var extra := ""
 	if st[0] == "ship":
-		extra = "  (%s / 13,800 dr)" % UI.money(int(CosmosGame.data.credits))
+		extra = "  (%s / %s dr)" % [UI.money(int(CosmosGame.data.credits)), UI.money(int(Shipyard.stats(Shipyard.STARTER)["price"]))]   # (the Atrapos's price)
 	elif st[0] == "fight":
 		extra = "  (%d / 2)" % int(s.get("kills", 0))
 	_text.text = "%s%s" % [st[2], extra]

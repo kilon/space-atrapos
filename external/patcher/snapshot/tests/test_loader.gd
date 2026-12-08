@@ -120,7 +120,7 @@ func test_containers_carried_to_your_ship() -> void:
 	check(c.hangar.confine(at_door, 0.3).distance_to(at_door) < 0.05, "through its open doors you walk in")
 	var aisle: Vector3 = wh.call("door_in", 0.0)
 	check(c.hangar.confine(aisle, 0.3).distance_to(aisle) < 0.05, "its aisle walkable")
-	var wall: Vector3 = wh.call("to_port", Vector3(-15.0, 0, leaf_z + 0.6))
+	var wall: Vector3 = wh.call("to_port", Vector3(-15.0, 0, -float((load(WLOOK) as GDScript).get("DEEP")) * 0.5 + float((load(WLOOK) as GDScript).get("WALL")) * 0.5))   # (in its front wall)
 	check(c.hangar.confine(wall, 0.3).distance_to(wall) > 0.2, "its walls stop you")
 	wh.set("door_k", 0.0)
 	wh.call("_place_doors")
@@ -324,7 +324,7 @@ func test_an_npc_trader_is_served_before_it_lifts_off() -> void:
 				break
 			await tree.process_frame
 		s = c._flown.get(r["id"])
-		if s and not s.cargo_door().is_empty():
+		if s and not s.cargo_door().is_empty() and s.hull_kind != "shuttle":   # (not an explorer's courier hull: its hold too small for four)
 			break
 		s = null
 	if not check(s != null, "a trader with a cargo hatch down a lift"):
@@ -356,6 +356,12 @@ func test_an_npc_trader_is_served_before_it_lifts_off() -> void:
 	var wh := c.hangar.get_node_or_null("Warehouse") as Node3D
 	if wh:
 		wh.process_mode = Node.PROCESS_MODE_DISABLED
+	var inn := s.make_interior()   # (its hold's slots: its insides built on a worker - the game's frames; here waited for)
+	var t0 := Time.get_ticks_msec()
+	while inn and not inn.built and Time.get_ticks_msec() - t0 < patience(15000):
+		await tree.process_frame
+	check(s.has_meta("hold_slots") and (s.get_meta("hold_slots") as Array).size() >= 4, "its hold's slots told (%d)" % (s.get_meta("hold_slots", []) as Array).size())
+	s.set_meta("hold_count", 2)   # (two containers in its hold to unload)
 	s._pad_t = s._pad_stay - Cosmos.LIFT_TIME - Cosmos.HATCH_TIME - 10.0   # (its time nearly up)
 	var trips := 0
 	var outs := 0

@@ -126,3 +126,36 @@ static func flagship(e: String, size: int) -> String:
 		return ""
 	var cls := "dreadnought" if size >= 12 else ("battleship" if size >= 9 else "cruiser")
 	return pick(e, [cls])
+
+
+## Each class's hull kind and size (CosmosHull's - its half length / 11 m) - hull_of.
+const HULL_BY_CLASS := {
+	"interceptor": ["fighter", 1.2], "fighter": ["fighter", 1.35], "gunship": ["patrol", 1.6], "courier": ["shuttle", 2.0],
+	"explorer": ["shuttle", 2.2], "frigate": ["trader", 2.6], "freighter": ["trader", 2.6],
+	"cruiser": ["freighter", 4.5], "battleship": ["freighter", 6.0], "dreadnought": ["hauler", 8.0],
+}
+
+
+## The 3D hull every design is built as - the same for whoever flies it (you or anyone): {emp (EmpireHulls' look - ""
+## the independents' plain one), kind (CosmosHull's: "fighter" / "pirate" / "patrol" / "shuttle" / "trader" /
+## "freighter" / "hauler" - its insides', its cargo hatch's), reach (its half length, m), variant (EmpireHulls'),
+## minoan (true: MinoanShip's hand-made hull - a design whose "model" is "minoan": the Atrapos)}. By its class, bigger up its grade:
+## the dearer freighters the bigger ones, the capitals the biggest.
+static func hull_of(id: String) -> Dictionary:
+	_ensure()
+	var t: Dictionary = _types.get(id, {})
+	var owner := owner_of(id) if not t.is_empty() else ""
+	var emp := owner if EmpireKit.LOOKS.has(owner) or owner == "pirates" else ""
+	if str(t.get("model", "")) == "minoan":   # (not "hull": a type's "hull" is its hull points)
+		return {"emp": "minoa", "kind": "trader", "reach": MinoanShip.LENGTH * 0.5, "variant": 0, "minoan": true}
+	var cls := str(t.get("class", "fighter"))
+	var hk: Array = HULL_BY_CLASS.get(cls, ["patrol", 1.5])
+	var kind := str(hk[0])
+	var size := float(hk[1])
+	if cls == "freighter":   # (a freighter's grade: a trader's hull, a freighter's, a hauler's)
+		var g := Shipyard.grade(id)
+		kind = "trader" if g < 0.34 else ("freighter" if g < 0.75 else "hauler")
+		size = float(CosmosHull.SIZE[kind])
+	if kind == "fighter" and emp == "pirates":
+		kind = "pirate"
+	return {"emp": emp, "kind": kind, "reach": size * 11.0, "variant": absi(hash(id)) % EmpireHulls.VARIANTS, "minoan": false}

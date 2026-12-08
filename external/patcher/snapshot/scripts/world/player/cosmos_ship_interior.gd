@@ -80,6 +80,11 @@ var _cargo_wait := -1   # (cargo stacked before the rooms were in)
 
 func _ready() -> void:
 	name = "Interior"
+	var sh := get_parent()
+	if sh and not sh.has_meta("hold_slots"):   # (the cargo arm's contract from the start: its slots, its aisle - stack_cargo keeps it)
+		var plan := ShipInteriorLook.hold_plan()
+		sh.set_meta("hold_slots", plan["bays"])
+		sh.set_meta("hold_aisle", plan["aisle"])
 
 
 func build(_accent: Color) -> void:
@@ -328,8 +333,20 @@ func stack_cargo(units: int) -> void:
 	var cb := ShipInteriorLook.split(units)
 	var bays: Array = plan["bays"]
 	var shelves: Array = plan["shelves"]
-	var nc := mini(int(cb[0]), bays.size())
-	var nb := mini(int(cb[1]) + (int(cb[0]) - nc) * 2, shelves.size())   # (more containers than bays: boxes on the racks too)
+	var want := mini(int(cb[0]), bays.size())
+	var sh := get_parent() as Node3D
+	var nc := want
+	if sh:   # (the cargo arm's contract: the slots, its aisle, how many stand - the arm's to change in port, one by one)
+		sh.set_meta("hold_slots", bays)
+		sh.set_meta("hold_aisle", plan["aisle"])
+		var cos: Node = sh.get("cosmos")
+		var in_port: bool = cos != null and bool(cos.get("docked")) and sh.has_meta("hold_count")
+		nc = clampi(int(sh.get_meta("hold_count", want)), 0, bays.size()) if in_port else want
+		sh.set_meta("hold_count", nc)
+		if sh.has_meta("container_drop"):
+			sh.remove_meta("container_drop")
+	set_meta("hold_units", units)
+	var nb := mini(int(cb[1]) + maxi(int(cb[0]) - bays.size(), 0) * 2, shelves.size())   # (more containers than bays: boxes on the racks too)
 	var xfs := [[], [], []]
 	var bs := Basis.from_scale(ShipInteriorLook.BOX_SCALE)
 	for i in nb:
@@ -343,8 +360,21 @@ func stack_cargo(units: int) -> void:
 		for i in xfs[k].size():
 			mm.set_instance_transform(i, xfs[k][i])
 	set_meta("hold_blocks", ShipInteriorLook.hold_blocks(nc, plan))
-	if get_parent():
-		get_parent().set_meta("container_drop", plan["drop"])   # (where the ship's cargo arm sets a container down: cargo_arm.gd)
+
+
+## The ship's "hold_count" changed (its cargo arm set one down in a slot, or took one out): the containers drawn again.
+func hold_changed() -> void:
+	if _crates.size() < 3:
+		return
+	var plan := ShipInteriorLook.hold_plan()
+	var bays: Array = plan["bays"]
+	var sh := get_parent() as Node3D
+	var nc := clampi(int(sh.get_meta("hold_count", 0)), 0, bays.size()) if sh else 0
+	var mm: MultiMesh = _crates[2].multimesh
+	mm.instance_count = nc
+	for i in nc:
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, PI * 0.5), bays[i]))
+	set_meta("hold_blocks", ShipInteriorLook.hold_blocks(nc, plan))
 
 
 ## The containers' instances (a child "Containers": the port's container (container_look.gd) - else the holds' own).
@@ -500,6 +530,16 @@ func at_seat(l: Vector3) -> bool:
 ## The end of the lowered ramp (ship space): stepping off it, you're outside.
 func ramp_foot() -> Vector3:
 	return Vector3(0, ramp_end_y, foot_z())
+
+
+## Its ramp's half width (as a fitted hull's insides answer: your_hull_interior.gd).
+func ramp_half_w() -> float:
+	return float(RAMP[0])
+
+
+## The pilot's seat (ship space, the deck's floor under it).
+func seat_at() -> Vector3:
+	return SEAT
 
 
 # --- The lift (its platform, its gates: nodes of their own; its state in metas) and new code taken in -------------

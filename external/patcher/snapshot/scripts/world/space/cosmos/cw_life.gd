@@ -429,7 +429,7 @@ func request_dock(auto := false) -> bool:
 	if no != "":
 		hud.flash(no, 4.0)
 		return false
-	var pad := st.free_pad(CosmosShip.HULL_R * 2.6, ship.global_position)
+	var pad := st.free_pad(ship.pad_need(), ship.global_position)
 	if pad.is_empty():
 		hud.flash("%s: no pad free - wait for one" % label_of(st))
 		return false
@@ -446,7 +446,7 @@ func request_dock(auto := false) -> bool:
 		ship.cruise = 0
 		var inv := st.global_transform.affine_inverse()   # (its path the station's: the floating origin moves under it)
 		_dock = {"phase": 0, "t": 0.0, "from": inv * ship.global_transform,
-			"to": inv * Transform3D(_level(pad_nose(xf), xf.basis.y), xf.origin + xf.basis.y * (CosmosShip.GEAR + 4.0))}
+			"to": inv * Transform3D(_level(pad_nose(xf), xf.basis.y), xf.origin + xf.basis.y * (ship.gear_h() + 4.0))}
 		if pad.has("gate"):   # (a megaship's bay: by way of its opening's mouth and over the pad - not through its hull)
 			var lv := _level(pad_nose(xf), xf.basis.y)
 			_dock["path"] = [inv * Transform3D(lv, st.to_global(pad["gate"])), inv * Transform3D(lv, st.to_global(pad["inside"]))]
@@ -484,13 +484,13 @@ func _pad_watch() -> void:
 	var xf := st.pad_transform(dock_pad)
 	var l := xf.affine_inverse() * ship.global_position
 	var half := float(dock_pad["size"]) * 0.5
-	if absf(l.x) > half or absf(l.z) > half or l.y < -1.0 or l.y > CosmosShip.GEAR + 6.0:
+	if absf(l.x) > half or absf(l.z) > half or l.y < -1.0 or l.y > ship.gear_h() + 6.0:
 		return
 	if ship.velocity.length() > PAD_SPEED or ship.global_basis.y.dot(xf.basis.y) < 0.85:
 		return
 	if pad_heading_off(xf, -ship.global_basis.z) > PAD_ALIGN:
 		return   # (square on the pad: the nose to its top)
-	ship.land_at(Transform3D(_level(pad_nose(xf), xf.basis.y), xf * Vector3(l.x, CosmosShip.GEAR, l.z)))
+	ship.land_at(Transform3D(_level(pad_nose(xf), xf.basis.y), xf * Vector3(l.x, ship.gear_h(), l.z)))
 	_dock = {"phase": 1, "t": 0.0}
 	hud.flash("Touchdown on pad %d" % int(dock_pad["id"]))
 
@@ -550,7 +550,7 @@ func _docking(delta: float) -> void:
 			var depth := LIFT_DEPTH * (1.0 - smoothstep(0.0, 1.0, k))
 			var xf := st.pad_transform(dock_pad)
 			st.lower_pad(dock_pad, depth)
-			ship.global_position = xf.origin + xf.basis.y * (CosmosShip.GEAR - depth)
+			ship.global_position = xf.origin + xf.basis.y * (ship.gear_h() - depth)
 			if k >= 1.0:
 				st.set_hatch(dock_pad, 0.0)
 				ship.take_off()
@@ -593,7 +593,7 @@ func _close_port() -> void:
 func _enter_hangar(st: CosmosStation) -> void:
 	dock_station = st
 	if dock_pad.is_empty() or not st.pads.has(dock_pad):
-		dock_pad = st.free_pad(CosmosShip.HULL_R * 2.6, ship.global_position)
+		dock_pad = st.free_pad(ship.pad_need(), ship.global_position)
 		if dock_pad.is_empty():
 			dock_pad = st.pads[0]
 		dock_pad["owner"] = ship
@@ -602,11 +602,11 @@ func _enter_hangar(st: CosmosStation) -> void:
 	st.lower_pad(dock_pad, LIFT_DEPTH)
 	st.set_hatch(dock_pad, 1.0)
 	var l := xf.affine_inverse() * ship.global_position
-	if absf(l.x) > float(dock_pad["size"]) * 0.5 or absf(l.z) > float(dock_pad["size"]) * 0.5 or absf(l.y + LIFT_DEPTH - CosmosShip.GEAR) > 3.0:
-		ship.global_transform = Transform3D(_level(pad_nose(xf), xf.basis.y), xf.origin + xf.basis.y * (CosmosShip.GEAR - LIFT_DEPTH))
+	if absf(l.x) > float(dock_pad["size"]) * 0.5 or absf(l.z) > float(dock_pad["size"]) * 0.5 or absf(l.y + LIFT_DEPTH - ship.gear_h()) > 3.0:
+		ship.global_transform = Transform3D(_level(pad_nose(xf), xf.basis.y), xf.origin + xf.basis.y * (ship.gear_h() - LIFT_DEPTH))
 	ship.state = "landed"
 	ship.set_legs(true)
-	ship.interior.ramp_end_y = -CosmosShip.GEAR
+	ship.interior.ramp_end_y = -ship.gear_h()
 	ship.velocity = Vector3.ZERO
 	ship.shield = ship.max_shield
 	docked = true
@@ -636,7 +636,7 @@ func _leave_hangar() -> void:
 	docked = false
 	note_event("undocked")
 	if dock_pad.is_empty() or (dock_pad.get("owner") != null and dock_pad.get("owner") != ship and is_instance_valid(dock_pad.get("owner"))):
-		dock_pad = st.free_pad(CosmosShip.HULL_R * 2.6, ship.global_position)
+		dock_pad = st.free_pad(ship.pad_need(), ship.global_position)
 		if dock_pad.is_empty():
 			dock_pad = st.pads[0]
 	dock_pad["owner"] = ship
@@ -646,10 +646,10 @@ func _leave_hangar() -> void:
 	st.set_hatch(dock_pad, 1.0)   # (shut over you, down the shaft)
 	var l := xf.affine_inverse() * ship.global_position
 	if absf(l.x) > float(dock_pad["size"]) * 0.5 or absf(l.z) > float(dock_pad["size"]) * 0.5:
-		ship.global_transform = Transform3D(b, xf.origin + xf.basis.y * (CosmosShip.GEAR - LIFT_DEPTH))
+		ship.global_transform = Transform3D(b, xf.origin + xf.basis.y * (ship.gear_h() - LIFT_DEPTH))
 	else:   # (the ship where it set down on the lift)
 		b = ship.global_basis
-		ship.global_position = xf.origin + xf.basis.y * (CosmosShip.GEAR - LIFT_DEPTH) + xf.basis * Vector3(l.x, 0, l.z)
+		ship.global_position = xf.origin + xf.basis.y * (ship.gear_h() - LIFT_DEPTH) + xf.basis * Vector3(l.x, 0, l.z)
 	ship._land_to = Transform3D(b, ship.global_position + xf.basis.y * LIFT_DEPTH)
 	ship.state = "landed"
 	ship.set_legs(true)
@@ -668,7 +668,7 @@ func terminal_here() -> Array:
 	if not cp.is_empty():
 		return cp
 	if walker.deck == ship.interior:
-		var t := ship.interior.terminal_near(ship.interior.to_local(walker.global_position))
+		var t: Array = ship.interior.terminal_near(ship.interior.to_local(walker.global_position))
 		if t.is_empty():
 			return []
 		return [t[0], ("device:%s" % t[1]) if t[1] is String else ("computer:%d" % int(t[1]))]

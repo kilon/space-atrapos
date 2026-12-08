@@ -85,9 +85,9 @@ func _spot_why(pl: CosmosPlanet, u: Vector3, fwd: Vector3) -> String:
 	if hi - lo > 3.5:
 		return "too steep here"
 	var f := (fwd - u * fwd.dot(u)).normalized()
-	var test_spot := Transform3D(Basis.looking_at(f, u), pl.global_position + u * (pl.radius + h + CosmosShip.GEAR))
+	var test_spot := Transform3D(Basis.looking_at(f, u), pl.global_position + u * (pl.radius + h + ship.gear_h()))
 	var ry := ramp_ground(pl, test_spot)
-	if ry < -CosmosShip.GEAR - 2.6 or ry > CosmosShipInterior.FLOOR - 0.25:
+	if ry < -ship.gear_h() - 2.6 or ry > float(ship.ramp_geom()[1]) - 0.25:
 		return "the ground under the tail is too uneven for the ramp"
 	for rk in pl.rocks_near(pl.dir_local(u) * pl.radius, 24.0):
 		if float(rk[2]) > 1.0:
@@ -125,18 +125,19 @@ func land_spot(pl: CosmosPlanet) -> Dictionary:
 
 func _spot_at(pl: CosmosPlanet, u: Vector3, fwd: Vector3) -> Transform3D:
 	var f := (fwd - u * fwd.dot(u)).normalized()
-	return Transform3D(Basis.looking_at(f, u), pl.global_position + u * (pl.radius + set_down_h(pl, pl.dir_local(u)) + CosmosShip.GEAR))
+	return Transform3D(Basis.looking_at(f, u), pl.global_position + u * (pl.radius + set_down_h(pl, pl.dir_local(u)) + ship.gear_h()))
 
 
 ## Where the ramp's foot meets the ground, for a ship set down at `spot`
 ## (ship-space height: the ramp's slope found by a few rounds - where it
 ## lands depends on how far it drops).
 func ramp_ground(pl: CosmosPlanet, spot: Transform3D) -> float:
-	var y := -CosmosShip.GEAR
+	var y := -ship.gear_h()
 	var inv := spot.affine_inverse()
+	var rg := ship.ramp_geom()   # (its hinge's z, the deck there, its length: your design's)
 	for i in 4:
-		var drop := CosmosShipInterior.FLOOR - y
-		var z := CosmosShipInterior.RAMP[1] + sqrt(maxf(pow(CosmosShipInterior.RAMP[2], 2.0) - drop * drop, 1.0))
+		var drop := float(rg[1]) - y
+		var z := float(rg[0]) + sqrt(maxf(pow(float(rg[2]), 2.0) - drop * drop, 1.0))
 		var w := spot * Vector3(0, y, z)
 		var d := (w - pl.global_position).normalized()
 		y = (inv * (pl.global_position + d * (pl.radius + pl.shape.surface(pl.dir_local(d))))).y
@@ -167,7 +168,7 @@ func get_out() -> void:
 	walker.cosmos = self
 	walker.planet = planet_below(ship.global_position, 300.0)
 	world.add_child(walker)
-	walker.global_position = ship.interior.to_global(CosmosShipInterior.SEAT + Vector3(0, 0, 1.6))
+	walker.global_position = ship.interior.to_global(ship.seat_point() + Vector3(0, 0, 1.6))
 	walker.set_deck(ship.interior)
 	walker.heading = ship.global_basis.z
 	walker.facing = ship.global_basis.z
@@ -194,7 +195,7 @@ func disembark() -> void:
 	inside.door_t = 1.0
 	inside.ramp_t = 1.0
 	inside._process(0.0)
-	var foot := inside.ramp_foot() + Vector3(0, 0, 1.2)
+	var foot: Vector3 = inside.ramp_foot() + Vector3(0, 0, 1.2)
 	walker.global_position = inside.to_global(foot)
 	if docked and hangar:
 		walker.set_deck(hangar)
@@ -209,7 +210,7 @@ func disembark() -> void:
 func embark() -> bool:
 	if walker == null:
 		return false
-	walker.global_position = ship.interior.to_global(CosmosShipInterior.SEAT + Vector3(0, 0, 0.5))
+	walker.global_position = ship.interior.to_global(ship.seat_point() + Vector3(0, 0, 0.5))
 	walker.set_deck(ship.interior)
 	return board()
 
@@ -255,7 +256,7 @@ func _ramp_crossing() -> void:
 			else:
 				walker.planet = planet_below(walker.global_position, 50.0)
 				walker.set_deck(null)
-	elif inside.ramp_down and aft < -0.2 and absf(l.x) < CosmosShipInterior.RAMP[0] and l.z > inside.foot_z() - 0.9 and l.z < inside.foot_z() + 0.5 and absf(l.y - inside.ramp_end_y) < 0.8:
+	elif inside.ramp_down and aft < -0.2 and absf(l.x) < float(inside.ramp_half_w()) and l.z > inside.foot_z() - 0.9 and l.z < inside.foot_z() + 0.5 and absf(l.y - inside.ramp_end_y) < 0.8:
 		walker.set_deck(inside)
 		inside.stack_cargo(_cargo_units())
 
@@ -274,7 +275,7 @@ func _npc_boarding() -> void:
 		return
 	if _passenger and (walker.seat.is_empty() or not walker.deck is CosmosNpcInterior):
 		passenger_view(false)   # (up from the seat: your own eyes again)
-	if walker.deck is CosmosNpcInterior:
+	if walker.deck is CosmosNpcInterior and walker.deck != ship.interior:   # (a trader's - your own ship's, a fitted hull's: _ramp_crossing)
 		var inn := walker.deck as CosmosNpcInterior
 		if not is_instance_valid(inn) or not is_instance_valid(inn.ship) or inn.ship.dead:
 			passenger_view(false)
@@ -404,7 +405,7 @@ func _hulls_near(w: CosmosWalker) -> Array:
 		if g != null and d < HULL_NEAR:
 			_hulls.append([x, g])
 	if ship and ship.visible and not ship_elsewhere and ship.state != "fly" and (aboard == null or aboard != ship.interior):
-		var d := at.distance_to(ship.global_position) - CosmosShip.HULL_R
+		var d := at.distance_to(ship.global_position) - ship.hull_r()
 		if d < HULL_MAKE:
 			var g := CosmosHullGrid.of(ship)
 			if g != null and d < HULL_NEAR:

@@ -16,11 +16,11 @@
    "change": "Worked out on first use and never cleared - after changing ship designs live (or by a mod), restart or reset them, or prices and grades stay stale."
   },
   "func grade": {
-   "hash": "ef0a0b61a72f",
+   "hash": "fe1083094a16",
    "role": "A design's place in its class, 0 (cheapest) to 1 (dearest), by its listed price.",
-   "how": "Groups every design by class, sorts by listed price and spreads 0..1 across each list; cached.",
-   "why": "Lets the dearer designs of a class be better without hand-tuning each one.",
-   "change": "Unknown ids (and your starting ship) grade 0. Driven by EnemyTypes' prices, not by `price_of`."
+   "how": "Groups every design by class (but the ones with stats of their own - `fixed`, the Atrapos), sorts by listed price and spreads 0..1 across each list; cached.",
+   "why": "Lets the dearer designs of a class be better without hand-tuning each one - and decides the standing a design needs (required_standing).",
+   "change": "Unknown ids and `fixed` designs grade 0. Driven by EnemyTypes' prices, not by `price_of`."
   },
   "func value": {
    "hash": "016f8cac863e",
@@ -30,32 +30,32 @@
    "change": "Re-weight here to change what buyers pay for; the curve readjusts itself."
   },
   "func price_of": {
-   "hash": "419d191f5c39",
+   "hash": "14d2e760662b",
    "role": "What a ship with these stats costs.",
-   "how": "On first use finds the value range over non-capital designs and the power that maps it onto `MIN_PRICE`..`TOP_PRICE`; then price = MIN x (value / weakest)^power, rounded to 100 or 5000.",
-   "why": "A steep curve makes each step up a real goal and the best ships a fortune.",
+   "how": "On first use finds the value range over the designs (not the capitals, not the `fixed` ones) and the power that maps it onto `MIN_PRICE`..`TOP_PRICE`; then price = MIN x (value / weakest)^power, rounded to 100 or 5000.",
+   "why": "A steep curve makes each step up a real goal and the best ships a fortune; the Atrapos, weaker than the weakest, comes in under MIN_PRICE (about 13,800 dr).",
    "change": "Change `MIN_PRICE` / `TOP_PRICE` to rescale; capital ships deliberately go past the top."
   },
   "func stats": {
-   "hash": "4f9e9873d4b7",
+   "hash": "1aff37e5e4ef",
    "role": "A flyable class's stats with its price - what the shipyard, your ship and the hold size read.",
-   "how": "`_raw` plus `price_of` with its hardpoint layout.",
+   "how": "design_id first (\"\" and an old \"player\": the Atrapos), then `_raw` plus `price_of` with its hardpoint layout.",
    "why": "One answer for everything that needs a ship's numbers.",
    "change": "Called often (cargo_capacity runs it); it's cheap after the first call but not cached itself."
   },
   "func _raw": {
-   "hash": "6b5cce11f86a",
+   "hash": "3b4bf01900fd",
    "role": "A class's stats without the price.",
-   "how": "Your starting Atrapos is fixed (100/100/420, 3/3/2 slots); any other design takes its class base, scaled by grade (up to `GRADE_HULL` / `GRADE_SPEED`) and empire taste, speed clamped 140-600, an extra internal slot in a class's top third, hardpoints from Hardpoints.LAYOUT.",
-   "why": "Keeps all classes consistent while each design still differs.",
-   "change": "The \"player\" class must stay in step with your ship's real look (MinoanShip)."
+   "how": "A design with stats of its own (`fixed` - the Atrapos: 100/100/420, 3/3/2 slots, its hold and length) has them as they are; any other takes its class base, scaled by grade (up to `GRADE_HULL` / `GRADE_SPEED`) and empire taste, speed clamped 140-600, an extra internal slot in a class's top third, hardpoints from Hardpoints.LAYOUT.",
+   "why": "Keeps all classes consistent while each design still differs; the Atrapos keeps the numbers it always had.",
+   "change": "`fixed` lives in the design's entry (EmpireShips); its `slots` and `layout` must agree in count."
   },
   "func for_sale": {
-   "hash": "0ab299f5a27b",
-   "role": "Which ships a station's shipyard sells: its empire's designs, plus independents everywhere (and the Atrapos at home).",
-   "how": "Sorts ShipDesigns by `empire_style`.",
-   "why": "Each empire's yards sell their own look.",
-   "change": "Empty `empire_style` means independent."
+   "hash": "b2378e5cd211",
+   "role": "Which ships a station's shipyard sells: its empire's designs and the independents' (Mycenae's adopted ones are Mycenae's).",
+   "how": "Sorts ShipDesigns by owner_of; the unique ones left out. Those you lack the standing for are still listed - the yard shows them locked (can_fly).",
+   "why": "Each empire's yards sell their own look; showing the locked ones tells you what standing would buy.",
+   "change": "Other empires' designs for their friends: `abroad`."
   },
   "func trade_in": {
    "hash": "00bf1a626eb9",
@@ -65,18 +65,18 @@
    "change": "PlayerData.ship_value must be set on every purchase."
   },
   "func fuel_capacity": {
-   "hash": "6fa1e604580d",
-   "role": "Your ship's tank size: its class's, plus Fuel Tank modules and upgrades.",
-   "how": "Class tank from `CLASS_FUEL` (the Atrapos: `STARTER_FUEL`) plus `module_effect` and Upgrades.",
+   "hash": "4074eec75438",
+   "role": "Your ship's tank size: its design's, plus Fuel Tank modules and upgrades.",
+   "how": "`class_fuel` of your design plus `module_effect` and Upgrades.",
    "why": "Bigger ships and tanks mean more jumps between refuels.",
    "change": "What a jump burns is `jump_fuel`'s business (by distance), not this."
   },
   "func jump_range": {
    "role": "How far your hyperdrive reaches in one jump, in light-years.",
-   "how": "Your first ship (or no ship data at all - a test, the title): `STARTER_JUMP`; otherwise its hull class's `CLASS_JUMP` (EnemyTypes gives the class), plus the engines' \"Hyperdrive range\" upgrade.",
+   "how": "No ship data at all (a test, the title): `STARTER_JUMP`; otherwise `class_jump` of your design, plus the engines' \"Hyperdrive range\" upgrade.",
    "why": "The range decides which stars you can reach in one hop and how many hops a route takes, so a courier or explorer opens the map faster than a warship.",
    "change": "A module that adds range would go in here as `module_effect(data, \"jump_range\")`, like `fuel_capacity` does.",
-   "hash": "7fa234a1c895"
+   "hash": "a2f23995693b"
   },
   "func jump_fuel": {
    "role": "The fuel one jump of so many light-years burns.",
@@ -166,6 +166,70 @@
    "how": "`stats` minus `used_slots`.",
    "why": "The old slot-based check.",
    "change": "Nothing calls it now - fitting goes by areas (`free_for`)."
+  },
+  "const STARTER": {
+   "role": "The Atrapos's design id: the Minoans' light fighter, the ship a new PlayerData flies and the numbers \"no ship yet\" stands for.",
+   "change": "Other parts of the game (your ship, NPC traffic, tests) name it - keep it in step with EmpireShips.MINOA's `minoa_atrapos`.",
+   "hash": "956c18f74e08"
+  },
+  "func design_id": {
+   "role": "A ship class as a design id.",
+   "how": "\"\" (no ship yet) and \"player\" (an older save's Atrapos, when it was a ship of its own) become STARTER; anything else is returned as it is.",
+   "why": "There's no \"player\" design any more: every ship is some empire's - old saves and callers still asking for it get the Atrapos.",
+   "change": "Don't put game rules here - it's only the old names' mapping.",
+   "hash": "b7c2e81d58d4"
+  },
+  "const ABROAD_REP": {
+   "role": "The reputation with another empire (Friendly) from which its designs are sold to you at any yard.",
+   "change": "Lower it and more foreign ships fill the yard's tabs; the designs still need their own standing (can_fly).",
+   "hash": "37dbcf94697e"
+  },
+  "func abroad": {
+   "role": "Other major empires' designs a yard sells you: theirs whose friend you are (ABROAD_REP) and that you may fly.",
+   "how": "Every design of a major empire other than the yard's, kept where Galaxy.reputation with it reaches ABROAD_REP and can_fly says yes. The Sea Peoples' never.",
+   "why": "With good standing you may fly any empire's ships - but only your friends' fill the list, not every design in the galaxy.",
+   "change": "The yard page shows them with its own (station_menu _page_shipyard).",
+   "hash": "99a9c445e33b"
+  },
+  "const STANDING_BY_GRADE": {
+   "role": "The standing a design needs by its grade in its class: under 0.3 none, under 0.6 Cordial, under 0.85 Friendly, the rest Allied.",
+   "change": "Tier names must be Galaxy.REP_TIERS' (their numbers come from there). Capitals are Allied whatever their grade (required_standing).",
+   "hash": "52ba955e1ddf"
+  },
+  "func required_standing": {
+   "role": "What a design needs of you before you may buy and fly it: [empire, tier name, reputation], or [] for nothing.",
+   "how": "Its owner (ShipDesigns.owner_of); independents need nothing; a capital Allied; else the first STANDING_BY_GRADE row its grade is under; the number from Galaxy.REP_TIERS.",
+   "why": "An empire keeps its best ships for its friends: standing is something to earn, and it buys better ships.",
+   "change": "The pirates' designs follow the same rule with the pirates (their reputation stays at the bottom).",
+   "hash": "f8209b5c37f6"
+  },
+  "func can_fly": {
+   "role": "May you buy and fly this design?",
+   "how": "Nothing required, or your Galaxy.reputation with its empire at the tier's number or above.",
+   "why": "One check for the yard's lock, its buy button and abroad's list.",
+   "change": "A design you already fly stays yours if your standing falls - this only gates buying.",
+   "hash": "66d73fd047e4"
+  },
+  "func standing_text": {
+   "role": "What a locked design needs, in words: \"Friendly with the Athenian League\" (\"\" for nothing).",
+   "how": "required_standing's tier and its empire's name from Galaxy.EMPIRES.",
+   "why": "The yard's locked cards and showcase say it the same way.",
+   "change": "Shown in red at 14-15 px: keep it short.",
+   "hash": "393369bc9c5e"
+  },
+  "func class_fuel": {
+   "role": "A design's own tank before Fuel Tanks.",
+   "how": "Its `fixed` fuel (the Atrapos: STARTER_FUEL) or its class's CLASS_FUEL (EnemyTypes gives the class).",
+   "why": "The yard's cards and your tank read the same number.",
+   "change": "Tank sizes by class: CLASS_FUEL.",
+   "hash": "d1e7acc8debd"
+  },
+  "func class_jump": {
+   "role": "A design's own hyperdrive reach before the engines' upgrades.",
+   "how": "Its `fixed` jump (the Atrapos: STARTER_JUMP) or its class's CLASS_JUMP.",
+   "why": "One place for it - jump_range and anything that shows a design's reach.",
+   "change": "Reach by class: CLASS_JUMP.",
+   "hash": "b4c58bbe115b"
   }
  }
 }

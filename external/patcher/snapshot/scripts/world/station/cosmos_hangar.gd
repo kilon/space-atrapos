@@ -30,7 +30,7 @@ const STAFF := [["dock", "hall", 3], ["carrier", "hall", 2], ["guard", "hall", 2
 	["patron", "bar", 2], ["officer", "offices", 2], ["traveller", "lounge", 2], ["traveller", "walk", 3]]
 const CREW := 20                # (STAFF's total)
 const ROLE_NAMES := {"dock": "Dock worker", "carrier": "Dock worker", "guard": "Port guard", "visitor": "Merchant", "bartender": "Bartender",
-	"patron": "Spacer", "officer": "Harbour officer", "traveller": "Traveller"}
+	"patron": "Spacer", "officer": "Harbour officer", "traveller": "Traveller", "foreman": "Warehouse foreman"}
 const GIVEN := ["Alkmene", "Ariston", "Damon", "Eudora", "Glaukos", "Hermione", "Iason", "Kallias", "Lysandra", "Melitta", "Nikias",
 	"Phaidra", "Philon", "Rhode", "Sostratos", "Thais", "Timon", "Xanthe", "Zenon", "Kleio", "Myron", "Ione", "Teukros", "Eirene"]
 
@@ -301,6 +301,12 @@ func _person(role: String, area: String, i: int, pid := "", tid := "", arriving 
 	# (the bar's spacers, the officers at their desks, the lounge's travellers: in a seat)
 	var room_kind: String = {"patron": "bar", "officer": "offices"}.get(role, "lounge" if role == "traveller" and area == "lounge" else "")
 	var seat: Dictionary = _free_seat(room_kind) if room_kind != "" else {}
+	if role == "foreman":   # (the warehouse's foreman: at the desk in its office - warehouse.gd)
+		var wh := get_node_or_null("Warehouse")
+		seat = wh.call("office_seat") if wh and wh.has_method("office_seat") else {}
+		if seat.is_empty() or _taken(seat):
+			holder.queue_free()
+			return
 	if not seat.is_empty():
 		seat["who"] = holder
 		p["seat"] = seat
@@ -335,6 +341,8 @@ func _person(role: String, area: String, i: int, pid := "", tid := "", arriving 
 			p["stand"] = stand
 	if area == "walk":
 		p["area"] = str(rooms[_rng.randi() % rooms.size()]["kind"])
+	if role == "foreman":
+		p["office"] = true   # (talked to from inside its office only: person_near)
 	people.append(p)
 	_crew.append([holder, anim, holder.position, 0.0, armed, stand, walk])
 
@@ -802,11 +810,29 @@ func person_near(p: Vector3, reach := 3.0) -> int:
 	for i in people.size():
 		if people[i].get("hidden", false):
 			continue   # (out of sight: in the warehouse, aboard a ship)
+		if people[i].get("office", false) and not _in_office(p):
+			continue   # (the warehouse's foreman: behind its office's glass - not through it)
 		var d := (people[i]["node"] as Node3D).position.distance_to(Vector3(p.x, 0, p.z))
 		if d < bd:
 			bd = d
 			best = i
 	return best
+
+
+## Is port-local `p` in the warehouse's office?
+func _in_office(p: Vector3) -> bool:
+	var wh := get_node_or_null("Warehouse")
+	return wh != null and wh.has_method("in_office") and bool(wh.call("in_office", p, 0.0))
+
+
+## A line of their own for one of its people (`kind` "hello" / "who"; the talk's - cw_talk._port_line): the warehouse's
+## foreman tells you its stock and its loaders' work; "" - the usual lines.
+func staff_line(kind: String, role: String) -> String:
+	if role == "foreman":
+		var wh := get_node_or_null("Warehouse")
+		if wh and wh.has_method("foreman_line"):
+			return str(wh.call("foreman_line", kind))
+	return ""
 
 
 ## Turns them to you while you talk (and back to their walk after).
@@ -849,7 +875,13 @@ func pad_spot(along: float) -> Vector3:
 
 # --- The walker's deck (as CosmosShipInterior's) ---------------------------------
 
-func floor_y(_l: Vector3) -> float:
+## The floor's height at port-local `l`: the hall's (0) - the warehouse's floor plate inside it.
+func floor_y(l: Vector3) -> float:
+	var wh := get_node_or_null("Warehouse")
+	if wh and wh.has_method("floor_at"):
+		var y: float = wh.call("floor_at", l)
+		if y > 0.0:
+			return y
 	return 0.0
 
 
@@ -863,7 +895,46 @@ func ceiling_y(l: Vector3) -> float:
 
 func confine(l: Vector3, m: float) -> Vector3:
 	var c := inside(l, m, false)   # (you: the ships down their lifts held off by their hulls' own shapes - Cosmos._hull_bumps - under one where it's high enough)
+	var o := _off_loaders(c, m)   # (its hover loaders solid: out of their footprints - then the walls again)
+	if o != c:
+		c = inside(o, m, false)
 	return Vector3(c.x, l.y, c.z)
+
+
+const LOADER_MARGIN := 0.3   # m kept round a hover loader's footprint (you on foot)
+
+
+## Port-local `p` (a margin `m` round it) out of its hover loaders' footprints (hover_loader.gd's _discs - circles
+## along its length): each a capsule through their middles, the widest's radius + LOADER_MARGIN - parked or moving
+## (one moving pushes you along).
+func _off_loaders(p: Vector3, m: float) -> Vector3:
+	if not built:
+		return p
+	for o in get_children():
+		if not (o is Node3D) or not o.has_method("_discs") or not str(o.name).begins_with("Loader"):
+			continue
+		var at: Vector3 = (o as Node3D).position
+		if absf(at.x - p.x) > 8.0 or absf(at.z - p.z) > 8.0:
+			continue
+		var d: Array = o.call("_discs")
+		if d.is_empty():
+			continue
+		var a := Vector2((d[0][0] as Vector3).x, (d[0][0] as Vector3).z)
+		var b := Vector2((d[d.size() - 1][0] as Vector3).x, (d[d.size() - 1][0] as Vector3).z)
+		var r := 0.0
+		for e in d:
+			r = maxf(r, float(e[1]))
+		r += LOADER_MARGIN + m
+		var ab := b - a
+		var t := clampf((Vector2(p.x, p.z) - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+		var q := a + ab * t
+		var dd := Vector2(p.x, p.z) - q
+		if dd.length() < r:
+			var dir := dd.normalized() if dd.length() > 0.001 else Vector2(-ab.y, ab.x).normalized()
+			if dir == Vector2.ZERO:
+				dir = Vector2(1, 0)
+			p = Vector3(q.x + dir.x * r, p.y, q.y + dir.y * r)
+	return p
 
 
 ## Keeps port-local `p` on its floor: in a room, the hall, the concourse or a

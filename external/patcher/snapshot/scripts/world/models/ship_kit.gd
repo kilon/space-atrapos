@@ -22,8 +22,9 @@ extends RefCounted
 
 const RING := 28                # points round a smooth fuselage
 const RAMP_SLOPE := 0.44        # rad: a boarding ramp's slope at most
-const HATCH_W := 2.6            # m: a cargo hatch's doorway along the ship (CargoHatch: its leaf)
-const HATCH_H := 2.2            # and its height over the hold's floor
+const HATCH_W := 4.2            # m: a cargo hatch's doorway along the ship (CargoHatch: its leaf) - a container (3 m long, 2.2 wide)
+const HATCH_H := 3.4            # and its height over the hold's floor (at most: no higher than the hold's ceiling there) -
+#                                 a container (1.9 m) under the cargo arm's spreader and trolley with room to spare
 
 
 ## A fuselage's skin, asked where it is. Stations: {z, hw, top, bot, mid, et, eb} (m).
@@ -244,7 +245,8 @@ static func fuselage(d: Design, secs: Array, zone_of: Callable, opts := {}) -> H
 	if hatch.is_empty() and d.has_meta("hatch_at") and opts.has("door"):
 		var dr: Array = opts["door"]
 		var zc := lerpf(float(secs[0][0]), float(secs[secs.size() - 1][0]), float(d.get_meta("hatch_at"))) * d.S
-		hatch = [zc - HATCH_W * 0.5, zc + HATCH_W * 0.5, float(dr[2]), float(dr[2]) + minf(HATCH_H, float(dr[1]))]
+		var hh := float(d.get_meta("hatch_h", minf(HATCH_H, float(dr[1]))))   # (a tall hold's: its design's word - EmpireHulls)
+		hatch = [zc - HATCH_W * 0.5, zc + HATCH_W * 0.5, float(dr[2]), float(dr[2]) + hh]
 	if not hatch.is_empty():
 		var painted := zone_of
 		zone_of = func(z: float, t: float, y: float) -> int:

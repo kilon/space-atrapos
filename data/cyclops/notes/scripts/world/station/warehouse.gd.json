@@ -1,14 +1,14 @@
 {
  "file": {
-  "role": "A station port's warehouse - one a port, against a wall of its hall: the port's store of containers (its rack), the hover loaders' home (their parking places inside), its massive sliding doors that open for them and shut after; solid to your feet and to the camera.",
+  "role": "A station port's warehouse: the store of containers its hover loaders work from - its rack, their parking places, its sliding doors (for them and for you on foot), its foreman's office.",
   "principles": "A child \"Warehouse\" of the CosmosHangar, made the first time a loader asks (of) - the old painted bay cleared away. Its look is warehouse_look.gd (its frame: x along its wall, z toward it). The rack's places have states (0 empty, 1 full, 2 full but promised, 3 empty but promised), shown as containers; loaders reserve places and flip them only when a container really moves. Its walls, rack and door leaves are added to the port's _blocks (feet) and _boxes (camera) and taken out when it goes; the leaves' entries are moved in place as they slide (the port's block cells redone). Its people's nav grid marked solid under it. No class name, loaded by path.",
   "change": "Door timing and the stock are consts at the top; the layout and sizes are warehouse_look.gd's; where it stands is site_of."
  },
  "blocks": {
   "const SELF": {
-   "hash": "2bc0b599b7a2",
-   "role": "Its paths and tunables: how long the doors take, how long they stay open after the last call, how full the rack starts, the apron kept clear before its doorway, the loaders' lanes either side of the doorway's middle.",
-   "change": "LINGER and OPEN_TIME set how the doors feel; APRON matters to site_of."
+   "hash": "217116bf4ac4",
+   "role": "Its scripts, the doors' timing, the rack's first stock, the apron and lanes; its build's PLAN; where you on foot call its doors open (CALL_OUT in front, CALL_IN inside, CALL_SIDE past the doorway's edges).",
+   "change": "PLAN: bump it when what _ready builds changes - running warehouses remake themselves (_remake). CALL_*: a bigger zone opens them sooner (they take OPEN_TIME)."
   },
   "var rack": {
    "hash": "a0a411ea9960",
@@ -23,25 +23,25 @@
    "change": "Its site is site_of; its name \"Warehouse\" is the loaders' and the tests' contract."
   },
   "func _ready": {
-   "hash": "23a94f5bf8b3",
-   "role": "Builds it: the shell and rack meshes, two door leaves, a container node for each rack place (stocked from the bottom up by a seed of its platform), the parking places, its lights; its solids added and the doors placed.",
-   "how": "warehouse_look.gd's build (shared, cached); ContainerLook.mesh_of by each place's style; lights off till the camera's near.",
-   "why": "The rack's containers are always there as nodes - only shown or hidden - so nothing pops into being when a loader takes one.",
-   "change": "New parts of its look go in here as children (found by name)."
+   "hash": "8663bc6a1a70",
+   "role": "Builds the warehouse: its meshes, its rack's stock, its lights, its solids, its doors, its office's seat.",
+   "how": "_dress for the meshes; a container node a rack place (shown as its state says), filled from the bottom by a seeded stock; the parking places' owners; the lamps (off till the camera's near); _solids, _place_doors, _seat_up; its plan as a meta.",
+   "why": "Made once a port when its loaders first need it.",
+   "change": "Something new built here must be made again by _remake too (bump PLAN) - live code."
   },
   "func _exit_tree": {
-   "hash": "f74de874e178",
-   "role": "Its blocks and boxes taken back out of the port's lists.",
-   "how": "Erases each of _mine; the port's block cells redone.",
-   "why": "A rebuilt warehouse (live) leaves no ghosts behind.",
-   "change": "Anything else it adds to the port goes into _mine."
+   "hash": "2802b4886dd0",
+   "role": "Gone: its solids out of the port's and its office's seat out of the port's seats.",
+   "how": "_unsolid; the seat erased from the port's seats.",
+   "why": "Nothing of it left behind in the port's arrays.",
+   "change": "Anything else it adds to the port's - taken out here."
   },
   "func _process": {
-   "hash": "dae08be3a14e",
-   "role": "Each frame: the doors toward open while called (want_open), toward shut LINGER s after; the lights on while the camera's within 70 m.",
-   "how": "move_toward on door_k; _place_doors only while they move.",
-   "why": "Doors that open as a loader comes and shut a few seconds after the last.",
-   "change": "OPEN_TIME and LINGER are the doors' timing."
+   "hash": "f8b6a6b1e201",
+   "role": "Each frame: remade if stale; its doors for you; its doors along; its lights near the camera; its foreman.",
+   "how": "A stale plan - _remake; _doors_for_you; door_k toward open while called (LINGER after the last), the leaves placed; twice a second the lamps on near the camera and _foreman.",
+   "why": "One place for its per-frame work (tests step it by hand).",
+   "change": "Keep the per-frame part cheap; slow checks in the twice-a-second tick."
   },
   "func want_open": {
    "hash": "07eef8dae545",
@@ -163,11 +163,11 @@
    "change": "Pure state."
   },
   "func _solids": {
-   "hash": "bff05d8cf7d1",
-   "role": "Its walls, rack, roof and door leaves made solid: blocks for your feet in the port's _blocks, boxes for the camera in its _boxes; its people's nav grid marked solid under it.",
-   "how": "Rects from warehouse_look's walls() turned into the port's frame; the leaves get empty entries moved by _place_doors; the port's cell cache reset (_cells_n).",
-   "why": "You walk in only through an open doorway; the camera never looks through its walls.",
-   "change": "The port's _blocks is the look's array: entries are kept in _mine to take them out again."
+   "hash": "e6abaed8c233",
+   "role": "Its solids into the port's: its walls, rack and office for your feet and the camera, the doors' (moved as they slide), the roof and over the doorway for the camera; its footprint solid on the people's grid.",
+   "how": "The look's walls (blocks and full-height boxes), its office_parts (feet rects; partitions and roof as boxes), two door blocks/boxes placed by _place_doors; all in _mine.",
+   "why": "You walk round them and the camera stops short; its people walk round it.",
+   "change": "A new solid: added here and to _mine (so _unsolid takes it out)."
   },
   "func _rect": {
    "hash": "233bd60bcfee",
@@ -196,6 +196,97 @@
    "how": "Walks each wall in 2 m steps; blocks and spots reject; lifts and ramp feet score heavily; falls back to the inner wall.",
    "why": "Ports differ in size and pads: the search fits each (tested for every platform).",
    "change": "Its size and apron are warehouse_look's LEN / DEEP and APRON."
+  },
+  "func _dress": {
+   "role": "Its meshes made if missing, else given the look's as it is now.",
+   "how": "Shell, Rack, the two leaves and the office's glass (the port's glass material, no shadow) - each a MeshInstance3D by name.",
+   "why": "_ready and _remake share it: a remake swaps the meshes in place.",
+   "change": "A new mesh of the look: a row here.",
+   "hash": "7469d2d6f0ef"
+  },
+  "func _plan": {
+   "role": "Its build's signature.",
+   "how": "PLAN and the look's VERSION.",
+   "why": "Stale (a meta from an older build) - _process remakes it.",
+   "change": "Bump PLAN (or the look's VERSION) when the build changes.",
+   "hash": "240f07721823"
+  },
+  "func _remake": {
+   "role": "An older warehouse made current: its meshes, its solids, its doors, its office's seat (and foreman) again.",
+   "how": "_unsolid, _dress, _solids, _place_doors, _seat_up; the plan stamped.",
+   "why": "Live code: a running game's warehouse gets its office and new doors without a restart.",
+   "change": "Anything new in _ready that a running one lacks belongs here too.",
+   "hash": "a9a7e5eb15a7"
+  },
+  "func _unsolid": {
+   "role": "Its blocks and boxes taken out of the port's.",
+   "how": "Erases each of _mine from the port's _blocks and _boxes, clears its own lists, the port's cells redone.",
+   "why": "_exit_tree and _remake.",
+   "change": "Everything _solids adds goes into _mine.",
+   "hash": "32581facbcdc"
+  },
+  "func _doors_for_you": {
+   "role": "You on foot near its doorway: its doors called open.",
+   "how": "Your place in its frame; in door_zone - want_open (held open while you're there, LINGER after).",
+   "why": "You walk in and out freely, as the loaders drive.",
+   "change": "The zone's size: CALL_* consts.",
+   "hash": "dad11bd6d4cd"
+  },
+  "func door_zone": {
+   "role": "Is a point (its frame) where you call its doors open?",
+   "how": "Within CALL_SIDE past the doorway's edges, CALL_OUT in front of its front wall to CALL_IN inside, about floor height.",
+   "why": "Either side - coming in or going out.",
+   "change": "CALL_* consts.",
+   "hash": "6f3ee3f90b09"
+  },
+  "func _walker": {
+   "role": "You on foot, or null.",
+   "how": "Up its parents to the Cosmos, its walker if it's in the tree.",
+   "why": "Tests add the Cosmos to the root: current_scene isn't it.",
+   "change": "-",
+   "hash": "0c066524bc85"
+  },
+  "func floor_at": {
+   "role": "The floor's height at a port-local point: its plate's top inside it, else -1.",
+   "how": "The look's floor_at in its frame.",
+   "why": "CosmosHangar.floor_y: you walk on its plate.",
+   "change": "The plate's height: the look's FLOOR_T.",
+   "hash": "88bf671e3036"
+  },
+  "func in_office": {
+   "role": "Is a port-local point in its office?",
+   "how": "The look's in_office in its frame.",
+   "why": "The port talks to its foreman only from inside.",
+   "change": "-",
+   "hash": "d18b59df233b"
+  },
+  "func _seat_up": {
+   "role": "Its office's seat made and added to the port's seats (the old one out; a foreman of it sent away).",
+   "how": "The look's office_seat in the port's frame as one of the port's seats ({at, yaw, face, kind sit, who, office}); kept in a meta; any foreman marked gone (the port frees him, _foreman brings a new one).",
+   "why": "The foreman sits like the port's own seated people (CosmosHangar's seats, sit_point).",
+   "change": "-",
+   "hash": "18c269837a8a"
+  },
+  "func office_seat": {
+   "role": "Its office's seat, or {}.",
+   "how": "Its meta.",
+   "why": "CosmosHangar._person seats the foreman there.",
+   "change": "-",
+   "hash": "50354fc82514"
+  },
+  "func _foreman": {
+   "role": "Its foreman at the desk: brought in when there's none, sent off if he isn't in its seat (twice a second).",
+   "how": "The port built, its own people in first; a foreman in its office seat - done; one elsewhere (made before the port's code knew the office) marked gone; none - CosmosHangar._person(\"foreman\", ...) seats one.",
+   "why": "Self-healing: there whether the warehouse is new, remade, hot-reloaded or he was sent off.",
+   "change": "-",
+   "hash": "d486276a0ee7"
+  },
+  "func foreman_line": {
+   "role": "What its foreman says: the rack's stock and the loaders' work as they are.",
+   "how": "Counts the rack's full places, the port's loaders and the busy ones; \"who\" - who he is and the numbers, else his greeting.",
+   "why": "A line from the game, not a table (cw_talk._port_line via CosmosHangar.staff_line).",
+   "change": "More kinds of line: a branch here.",
+   "hash": "93199a2a59b3"
   }
  }
 }

@@ -23,18 +23,18 @@
    "change": "Add a key here for any new anchor the driver needs rather than repeating the arithmetic there."
   },
   "func build": {
-   "hash": "6e84410eb867",
-   "role": "The look's entry point: every mesh the arm is posed from, plus frame()'s numbers.",
-   "how": "Reads the hatch, container size, housing length and stage count from params, builds the housing, each stage, the trolleys, spreader, both jaw pairs and a unit cable, and caches the result by those values.",
-   "why": "Morpheas and the game call the same function, so what you edit is what the ships carry.",
+   "hash": "0ed5c33adb75",
+   "role": "All its meshes and numbers for a hatch, a container, a bridge length and a stage count (cached).",
+   "how": "frame()'s numbers, the housing, n stages, the trolley, the spreader, its jaws, a cable; with params runway [length, depth] the runway rail too.",
+   "why": "Built once a size and shared.",
    "change": "New params go into the cache key."
   },
   "func _housing": {
-   "hash": "4292a0064ec0",
-   "role": "The fixed part in the hold: two rails, ceiling plates, the yoke with the hoist drums, motors, rams and the warning lamp.",
-   "how": "Boxes along x from -lh to 0 for the rails; the yoke and its gear behind the inner end, high enough (container height + 0.14) for a container to roll under it.",
-   "why": "Everything stays inside the hatch passage's section, so the housing fits ships whose passage runs metres through the hull.",
-   "change": "Keep new detail under the rails' top and outside the container's path (|z| under the rails' inner face is where the load goes)."
+   "hash": "898d93ecd2fb",
+   "role": "The bridge: its rails, top plates, the end beam at its inner end, drums and motors beside the rails, rams along their outer faces, lamps.",
+   "how": "Boxes and cylinders in the arm's frame, x from -lh to 0 (0 its outer end, by the hatch).",
+   "why": "Nothing hangs below the rails and nothing past the inner end: it crosses the hold over the stacks and stands against the far wall.",
+   "change": "Keep everything above rail_bot - 0.08 and within x -lh..0."
   },
   "func _stage": {
    "hash": "dcb93dd5ebfe",
@@ -70,6 +70,13 @@
    "how": "A thin six-sided cylinder.",
    "why": "The driver scales it in y to the drop, so one mesh serves every length.",
    "change": "Scale only y, so the radius stays."
+  },
+  "func _runway": {
+   "role": "A runway rail along the ship under the ceiling that the bridge rides under.",
+   "how": "A beam over the rails' top (up to 12 cm), its running face, hangers to the ceiling every 1.5 m where there's room, hazard-striped end stops.",
+   "why": "The bridge moves along the hold: it needs something to ride on.",
+   "change": "Its depth comes from the ceiling gap (cargo_arm _parts).",
+   "hash": "cb3c598b6b5d"
   }
  }
 }

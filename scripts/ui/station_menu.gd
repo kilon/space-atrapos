@@ -1046,7 +1046,7 @@ func _page_designer() -> void:
 	_preview = DesignPreview.new()
 	_preview.custom_minimum_size = Vector2(360, 380)
 	left.add_child(_preview)
-	_preview.show_ship("player")   # (the 3D game's hull is yours whatever its class - MinoanShip)
+	_preview.show_ship(Shipyard.design_id(data.ship_class))   # (your ship's hull, as the game builds it)
 	left.add_child(UI.label("Live preview  ·  %s" % Shipyard.stats(data.ship_class)["name"], 13, UI.TEXT_DIM))
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -1182,12 +1182,11 @@ func _page_shipyard() -> void:
 	var trade_in := Shipyard.trade_in(data)
 	# The ships by class: a tab for each class this yard sells.
 	var by_class := {}
-	for id in Shipyard.for_sale(e):
-		var cls: String = "fighter" if id == "player" else str(EnemyTypes.get_type(id).get("class", "fighter"))
-		by_class.get_or_add(cls, []).append(id)
+	for id in Shipyard.for_sale(e) + Shipyard.abroad(e):   # (and other empires' you're a friend of)
+		by_class.get_or_add(str(EnemyTypes.get_type(id).get("class", "fighter")), []).append(id)
 	var classes: Array = SHIP_CLASSES.filter(func(c): return by_class.has(c))
 	if _yard_tab < 0 or _yard_tab >= classes.size():
-		var mine: String = "fighter" if data.ship_class in ["", "player"] else str(EnemyTypes.get_type(data.ship_class).get("class", "fighter"))
+		var mine: String = str(EnemyTypes.get_type(Shipyard.design_id(data.ship_class)).get("class", "fighter"))
 		_yard_tab = maxi(0, classes.find(mine))
 	_content.add_child(UI.section("SHIPYARD  ·  %s DESIGNS" % Galaxy.EMPIRES.get(e, {"short": "local"})["short"].to_upper()))
 	if not CosmosGame.has_ship():
@@ -1220,7 +1219,8 @@ func _page_shipyard() -> void:
 		var panel := UI.light_panel(PanelContainer.new())
 		panel.custom_minimum_size = Vector2(400, 0)
 		panel.size_flags_horizontal = SIZE_EXPAND_FILL
-		var fuel := roundi(Shipyard.CLASS_FUEL.get(EnemyTypes.get_type(id).get("class", ""), Shipyard.STARTER_FUEL)) if id != "player" else roundi(Shipyard.STARTER_FUEL)
+		var fuel := roundi(Shipyard.class_fuel(id))
+		var lock := Shipyard.standing_text(id) if not Shipyard.can_fly(id) else ""   # (its empire won't sell it you yet)
 		panel.tooltip_text = "%s\nHull %d  ·  Shields %d  ·  Speed %d  ·  Cargo %d slots  ·  Fuel %d\nHardpoints %d  ·  Internal %d  ·  Utility %d  ·  Price %s dr" % [
 			st["name"], st["hull"], st["shields"], st["speed"], st["cargo"], fuel, st["hardpoints"], st["internal"], st["utility"], UI.money(st["price"])]
 		var row := HBoxContainer.new()
@@ -1266,6 +1266,14 @@ func _page_shipyard() -> void:
 		var pl := UI.label("%s dr" % UI.money(st["price"]), 14, UI.GOLD)
 		pl.size_flags_horizontal = SIZE_EXPAND_FILL
 		low.add_child(pl)
+		if lock != "":
+			var ll := UI.label(lock, 14, Color(1.0, 0.45, 0.4))
+			ll.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			low.add_child(ll)
+			info.add_child(low)
+			row.add_child(info)
+			grid.add_child(panel)
+			continue
 		var cost: int = st["price"] - trade_in
 		var b := EditorIcons.action(UI.button("", _buy_ship.bind(id, cost), 12), "buy", UI.money(cost), EditorIcons.tip("Buy the %s" % st["name"], "", "Price %s drachmas; your current ship is traded in, so you pay %s (a negative amount is paid to you).\nYou keep your cargo; modules and equipment with no room on the new ship are sold back." % [UI.money(st["price"]), UI.money(cost)]))
 		b.disabled = id == data.ship_class or data.credits < cost
@@ -1309,20 +1317,21 @@ func _yard_pick(id: String) -> void:
 	for c in (info as Node).get_children():
 		c.queue_free()
 	var st := Shipyard.stats(id)
-	var t := EnemyTypes.get_type(id) if id != "player" else {}
-	var cls: String = "fighter" if id == "player" else str(t.get("class", "fighter"))
-	var owner := Galaxy.HOME_EMPIRE if id == "player" else ShipDesigns.owner_of(id)
+	var t := EnemyTypes.get_type(id)
+	var cls: String = str(t.get("class", "fighter"))
+	var owner := ShipDesigns.owner_of(id)
 	var whose: String = Galaxy.EMPIRES[owner]["name"] if Galaxy.EMPIRES.has(owner) else ("the Sea Peoples" if owner == "pirates" else "independent yards")
 	info.add_child(UI.label(str(st["name"]) + ("  (yours)" if id == data.ship_class and CosmosGame.has_ship() else ""), 22, UI.GOLD))
 	info.add_child(UI.label("%s  ·  built by %s" % [cls.capitalize(), whose], 14, UI.TEXT_DIM))
-	var desc := str(t.get("desc", "Your own design: a fast, agile light fighter with room for a crew of one and a hold behind the bridge."))
-	info.add_child(UI.note(desc, 14, 440))
-	var fuel := roundi(Shipyard.CLASS_FUEL.get(cls, Shipyard.STARTER_FUEL)) if id != "player" else roundi(Shipyard.STARTER_FUEL)
+	info.add_child(UI.note(str(t.get("desc", "")), 14, 440))
+	var fuel := roundi(Shipyard.class_fuel(id))
 	for line in ["Hull %d  ·  Shields %d  ·  Speed %d" % [st["hull"], st["shields"], st["speed"]],
 			"Hold %d slots  ·  Fuel %d" % [st["cargo"], fuel],
 			"Hardpoints %s  ·  Modules %d + %d" % [Hardpoints.summary(Hardpoints.layout(id)), st["internal"], st["utility"]],
 			"Price %s dr" % UI.money(st["price"])]:
 		info.add_child(UI.label(line, 15))
+	if not Shipyard.can_fly(id):   # (locked: the standing its empire wants first)
+		info.add_child(UI.label(Shipyard.standing_text(id), 15, Color(1.0, 0.45, 0.4)))
 	var cards: Dictionary = get_meta("yard_cards", {})
 	for k in cards:
 		var p = cards[k]
@@ -1347,6 +1356,8 @@ func _yard_lit() -> StyleBox:
 
 
 func _buy_ship(id: String, cost: int) -> void:
+	if not Shipyard.can_fly(id):
+		return   # (its empire won't sell it you yet)
 	if cost > 0 and not data.spend(cost):
 		return
 	if cost < 0:

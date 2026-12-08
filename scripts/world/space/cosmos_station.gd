@@ -1945,14 +1945,14 @@ func _pad(id: int, at: Vector3, size: float, yaw: float, margin := 30.0) -> void
 	var mk := int(_props.get("pads_marking", 0))
 	var aw := 1.4 * _k("pads_axis_width")
 	var axis := MeshInstance3D.new()
-	axis.mesh = _box(Vector3(size * 0.7 * _k("pads_axis"), 0.06, aw))
+	axis.mesh = _box(Vector3(size * 0.7 * _k("pads_axis"), MARK_T, aw))
 	axis.material_override = _mats["glow"]
-	var lay := 1.03 if th == 2.0 else th * 0.5 + 0.03   # (the markings just over the deck)
+	var lay := th * 0.5 + MARK_T * 0.5   # (the markings painted on the deck: a skin over it, feet on them)
 	axis.position = Vector3(size * _v("pads_axis_offset", 0.05), lay, 0)
 	deck.add_child(axis)
 	if mk == 2:   # (a cross: a second line across the first)
 		var across := MeshInstance3D.new()
-		across.mesh = _box(Vector3(aw, 0.06, size * 0.7 * _k("pads_axis")))
+		across.mesh = _box(Vector3(aw, MARK_T, size * 0.7 * _k("pads_axis")))
 		across.material_override = _mats["glow"]
 		across.position = Vector3(size * _v("pads_axis_offset", 0.05), lay, 0)
 		deck.add_child(across)
@@ -1960,7 +1960,7 @@ func _pad(id: int, at: Vector3, size: float, yaw: float, margin := 30.0) -> void
 	var ca := deg_to_rad(_v("pads_chevron_angle", 45.0))
 	for sz in ([-1.0, 1.0] if mk == 0 else []):
 		var chev := MeshInstance3D.new()
-		chev.mesh = _box(Vector3(size * 0.16 * ck, 0.06, aw))
+		chev.mesh = _box(Vector3(size * 0.16 * ck, MARK_T, aw))
 		chev.material_override = _mats["glow"]
 		chev.position = Vector3(-size * 0.34 + size * 0.055 * ck, lay, sz * size * 0.055 * ck)
 		chev.rotation.y = sz * PI * 0.25 if _v("pads_chevron_angle", 45.0) == 45.0 else sz * ca
@@ -2163,7 +2163,8 @@ func set_hatch(p: Dictionary, k: float) -> void:
 
 
 ## The pad's lift: its deck (and the ship on it) `depth` metres down.
-const LABEL_UP := 0.07   # m a pad's number over its deck's top (its markings at 0.03)
+const LABEL_UP := 0.02   # m a pad's number over its deck's top: just over its markings (MARK_T) - flat under your feet
+const MARK_T := 0.012   # m the pads' painted markings (axis, chevrons) stand over the deck
 
 
 func lower_pad(p: Dictionary, depth: float) -> void:

@@ -16,10 +16,10 @@
    "change": "Static, so it lives for the whole run; empty it to rebuild after changing ShipDesigns or these tables."
   },
   "func types": {
-   "hash": "d90e7c54df47",
+   "hash": "ef98e961d698",
    "role": "Every ship type by id: ShipDesigns' classes with the bosses and monsters merged in.",
-   "how": "Builds `_all` on first use from a copy of ShipDesigns.types(), then returns the cache.",
-   "why": "Merging once avoids re-copying a big dictionary on every lookup.",
+   "how": "Builds `_all` from a copy of ShipDesigns.types() with the bosses and monsters merged in, then returns the cache - made again when its count no longer adds up (a design added and hot-reloaded under it).",
+   "why": "Merging once avoids re-copying a big dictionary on every lookup; the count check keeps a live game's catalogue whole after a reload.",
    "change": "Same ids in BOSSES/MONSTERS and ShipDesigns would be overwritten silently (merge keeps the existing one); keep them distinct."
   },
   "func has_type": {

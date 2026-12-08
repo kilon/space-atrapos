@@ -155,7 +155,7 @@ func has_cockpit() -> bool:
 
 ## The pilot's eyes, in the ship's own space (its insides' layout: ShipInteriorLook).
 func cockpit_eye() -> Vector3:
-	return ShipInteriorLook.PILOT_EYE
+	return target.call("pilot_eye") if target != null and target.has_method("pilot_eye") else ShipInteriorLook.PILOT_EYE   # (another design's hull: its own seat's)
 
 
 func _follow_cockpit(delta: float) -> void:
@@ -260,14 +260,15 @@ func follow(delta: float) -> void:
 	var at := target.global_position
 	var zs := lerpf(float(get_meta("zoom_s", zoom)), zoom, 1.0 - exp(-delta * 9.0))   # (the wheel's steps glided through)
 	set_meta("zoom_s", zs)
-	var pos := at + b * (OFFSET * zs)
+	var ks: float = target.call("cam_scale") if target.has_method("cam_scale") else 1.0   # (as far back as its hull's long: your design's)
+	var pos := at + b * (OFFSET * zs * ks)
 	if cosmos:
 		pos = cosmos.keep_above_ground(pos, 2.0)
-		pos = cosmos.camera_clear(at + b * Vector3(0, OFFSET.y * zs * 0.5, 0), pos, target)
+		pos = cosmos.camera_clear(at + b * Vector3(0, OFFSET.y * zs * ks * 0.5, 0), pos, target)
 	global_position = pos
 	var ahead := at + (Basis(_q) * Vector3.FORWARD) * LOOK_AHEAD * (1.0 if _look.length() < 0.05 else 0.0)
 	if ahead.distance_to(pos) > 0.01:
-		look_at(ahead + b * Vector3(0, OFFSET.y * zs * LOOK_UP, 0), b * Vector3.UP)
+		look_at(ahead + b * Vector3(0, OFFSET.y * zs * ks * LOOK_UP, 0), b * Vector3.UP)
 	var spd: float = target.speed() if target.has_method("speed") else 0.0
 	var want := 70.0 + clampf(spd / 400.0, 0.0, 1.0) * 6.0 + clampf(log(maxf(spd, 1.0)) / log(40000.0), 0.0, 1.0) * 10.0
 	_fov = lerpf(_fov, want, 1.0 - exp(-delta * 3.0))

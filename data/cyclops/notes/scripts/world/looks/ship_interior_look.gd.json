@@ -228,11 +228,11 @@
    "hash": "c84674ada935"
   },
   "func hatch_cut": {
-   "role": "The cargo hatch's doorway in your ship's layout: its z span, from the hold's floor up its height, the hold's starboard wall's x and the hull's flank's x.",
-   "how": "Places MinoanShip.CARGO through `place` (so it follows a stretched hull), spans ShipKit.HATCH_W along it and HATCH_H up from the lower deck's floor, and reads the flank's x from MinoanShip.flank_x.",
-   "why": "The hole in the hull, the leaf (CargoHatch) and the passage through the hold's wall all come from the same numbers, so they line up.",
-   "change": "Its form [z0, z1, y0, y1, wall x, flank x] is what `hatch_passage` and `_cut_box` take; TraderInteriorLook makes its own in the same form.",
-   "hash": "ca5a3a74d5f1"
+   "role": "The cargo hatch's opening in the hold's starboard wall: [z0, z1, y0, y1, x in, x out].",
+   "how": "Around MinoanShip.CARGO, HATCH_W wide, hatch_height() high from the floor.",
+   "why": "The rooms' mesh leaves this hole.",
+   "change": "Its size is ShipKit's.",
+   "hash": "90c3b1d67321"
   },
   "func _cut_box": {
    "role": "Draws a wall-like box with a doorway (`cut`) cut through it: the pieces fore and aft of it, and above and below it.",
@@ -469,11 +469,11 @@
    "hash": "9718b010fe2d"
   },
   "func hold_plan": {
-   "role": "Your hold's plan in the constants' frame: the containers' bays (filled from the hatch outward), the way in from the cargo hatch kept clear (a container wide, its length deep, nothing over it), the spot where the ship's arm sets one down, the container area's extent, the boxes' racks and each box's place on them.",
-   "how": "Bays two columns either side of an aisle, rows CONTAINER.x + BAY_GAP apart over `container_share` of the hold's length (or `container_rows`), none in the hatch's way, the stair's, the lift's or the hold's terminal's; sorted nearest the hatch first. Racks along the port wall between the area and the stair's foot and along the starboard wall aft of the lift; shelves' places lowest first.",
-   "why": "One plan for the look, the cargo's stacking (CosmosShipInterior.stack_cargo), the walker's blocks and the tests - they can't drift apart.",
-   "change": "The look maps it with `place` when the layout's stretched; the game uses the defaults. Keep the lane clear: the arm needs it.",
-   "hash": "4257703f92b0"
+   "role": "Your hold's plan: the container slots, the hatch's lane, the area, the box racks and shelves, and the cargo arm's aisle.",
+   "how": "Rows of slots in two columns against the walls (the lane by the hatch and the stair, the lift, the terminal kept clear), ordered from the hatch outward; racks aft; the aisle down the middle between the columns' inner faces - clear floor to ceiling - its run the slots' and the hatch's z.",
+   "why": "The arm reaches every slot across from the aisle; the walker walks round what stands.",
+   "change": "container_share / container_rows set the area; the aisle follows the columns.",
+   "hash": "c775d9dfb299"
   },
   "func hold_blocks": {
    "role": "What the walker walks round in the hold: the boxes' racks and the containers standing.",
@@ -516,6 +516,13 @@
    "why": "Holds are built on workers: reading a Mesh's arrays back (surface_get_arrays, SurfaceTool.append_from) there waits on the main thread, which deadlocked a test freeing the scene mid-build.",
    "change": "Needs unindexed triangles with zones in the vertex colours (EmpireKit's); never touch a Mesh resource's data here.",
    "hash": "eba9c138ee14"
+  },
+  "func hatch_height": {
+   "role": "Your hold's cargo hatch height.",
+   "how": "ShipKit.HATCH_H, no higher than the hold's ceiling less 0.1.",
+   "why": "The hatch, the hull's hole and the cargo arm all use the same height.",
+   "change": "Raise LOW (the hold's ceiling) to raise it.",
+   "hash": "80e53ff61f15"
   }
  }
 }

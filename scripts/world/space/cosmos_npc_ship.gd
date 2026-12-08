@@ -6,7 +6,9 @@ extends Node3D
 ## sky), a patrol of the system's empire circling a station, or a pirate who
 ## comes for you: closing in, circling, firing its lasers (CosmosBolt, space
 ## speed) when its nose is on you. Shields soak hits and come back; the hull
-## doesn't. At none it blows up (CosmosBoom).
+## doesn't. At none it blows up (CosmosBoom). Each flies a design of the one
+## catalogue (ShipDesigns - the ships you can buy too): its hull exactly as
+## yours of that design would be, its numbers that design's (setup).
 
 const TURN := 1.1               # rad/s
 const TURN_ACC := 0.9           # rad/s a second: how fast its turn builds and dies away
@@ -66,7 +68,10 @@ var traffic: Object = null      # (a town's landing pad's ship: CosmosLandingFie
 static var _glow_mats := {}
 
 
-func setup(k: String, c: Node, seed: int, empire: String, hull_as := "") -> void:
+## `design`: the ship class it flies (ShipDesigns - the one catalogue, yours and theirs; its meta "design_id"): its hull
+## (ShipDesigns.hull_of - exactly as yours would be of that design) and its numbers (Shipyard.stats). "" - one fitting its
+## kind and empire picked (design_for; `hull_as` the build asked for: a field's shuttle, a local pilot's small trader).
+func setup(k: String, c: Node, seed: int, empire: String, hull_as := "", design := "") -> void:
 	kind = k
 	add_to_group("cam_solid")   # (the camera stops short of its parts)
 	set_meta("cam_reach", 80.0)
@@ -74,36 +79,30 @@ func setup(k: String, c: Node, seed: int, empire: String, hull_as := "") -> void
 	_rng.seed = seed
 	faction = empire
 	hostile = k == "pirate" or (k == "invader" and Galaxy.is_hostile_to_player(empire))
-	var r := _rng.randf()
-	var hk: String = {"trader": "trader" if r < 0.6 else ("freighter" if r < 0.85 else "hauler"), "patrol": "patrol", "invader": "patrol", "pirate": "pirate"}.get(k, "fighter")
-	if hull_as != "":
-		hk = hull_as   # (a build asked for: a local pilot's ship is a small trader)
-	hull_kind = hk
+	if design == "" or not ShipDesigns.types().has(design):
+		design = design_for(k, empire, _rng, hull_as)
+	set_meta("design_id", design)
 	var whose := empire if k != "pirate" else "pirates"
-	var nozzles := CosmosHull.build(self, _rng, hk, whose)
-	reach = CosmosHull.size_of(hk, whose) * 11.0
+	var nozzles: Array = []
+	if design != "":
+		var h := ShipDesigns.hull_of(design)
+		hull_kind = str(h["kind"])
+		nozzles = CosmosHull.place_of(self, h)
+		reach = float(h["reach"])
+		_rate(design)
+	else:   # (no design of that build anywhere - a pirate's hauler: the kind's own hull, its old numbers)
+		hull_kind = hull_as if hull_as != "" else {"patrol": "patrol", "invader": "patrol", "pirate": "pirate"}.get(k, "trader")
+		nozzles = CosmosHull.build(self, _rng, hull_kind, whose)
+		reach = CosmosHull.size_of(hull_kind, whose) * 11.0
+		_rate_kind(k)
 	match k:
 		"trader":
-			max_shield = 80.0
-			max_hull = 160.0 * CosmosHull.SIZE.get(hk, 1.0) * 0.5
-			speed_max = 120.0
-			label = "%s %s" % [Galaxy.EMPIRES.get(empire, {}).get("short", "Independent"), "hauler" if hk == "hauler" else "trader"]
-			if hk == "hauler":
-				speed_max = 80.0
+			label = "%s %s" % [Galaxy.EMPIRES.get(empire, {}).get("short", "Independent"), "hauler" if hull_kind == "hauler" else "trader"]
 		"patrol":
-			max_shield = 120.0
-			max_hull = 140.0
-			speed_max = 200.0
 			label = "%s patrol" % Galaxy.EMPIRES.get(empire, {}).get("short", "System")
 		"pirate":
-			max_shield = 50.0
-			max_hull = 90.0
-			speed_max = 210.0
 			label = "Pirate raider"
 		"invader":   # (an invasion fleet's warship, at the station it besieges: CosmosLaw)
-			max_shield = 140.0
-			max_hull = 190.0
-			speed_max = 220.0
 			label = "%s warship" % Galaxy.EMPIRES.get(empire, {}).get("short", "Enemy")
 	shield = max_shield
 	hull = max_hull
@@ -143,6 +142,109 @@ func setup(k: String, c: Node, seed: int, empire: String, hull_as := "") -> void
 		(_hold if _hold else self).add_child(pl)
 		_plumes.append(pl)
 	_orbit = 1.0 if _rng.randf() < 0.5 else -1.0
+
+
+
+## The 3D game's measure of a design's numbers (Shipyard.stats), yours (CosmosShip.apply_upgrades): CosmosShip's
+## MAX_HULL, MAX_SHIELD and MAX_SPEED stand for these - the Atrapos's hull, shields and speed.
+const SIM_REF := Vector3(100.0, 100.0, 420.0)
+## Theirs against yours: the same scale, then their hull and shields cut to these shares - a raider of the commonest
+## designs about as tough as they always were (a few of your volleys), a frigate or a big hauler much tougher.
+const NPC_HULL_K := 0.25
+const NPC_SHIELD_K := 0.3
+## The Minoans' own Atrapos (MinoanShip's hull): flown by their patrols and escorts now and then, as by you.
+const ATRAPOS := "traced_minoa_atrapos"
+## What each kind of ship flies: hull classes (one drawn, then a design of it), or a civil role ("trader").
+const FLIES := {
+	"patrol": ["fighter", "fighter", "interceptor", "gunship", "frigate"],   # (ShipDesigns.warship's mix)
+	"invader": ["fighter", "fighter", "interceptor", "gunship", "frigate"],
+	"pirate": ["fighter", "fighter", "fighter", "interceptor", "interceptor", "gunship"],   # (raiders: light, a gunship now and then)
+	"trader": ["trader"],
+}
+
+
+## The design it flies (its meta "design_id"; "" none).
+func design_id() -> String:
+	return str(get_meta("design_id", ""))
+
+
+## Its hull, shields and speed from its design's numbers (Shipyard.stats), scaled into 3D as yours are.
+func _rate(design: String) -> void:
+	if not ShipDesigns.types().has(design):
+		return   # (no design at all: as it was made)
+	var st := Shipyard.stats(design)
+	max_hull = roundf(float(st["hull"]) * CosmosShip.MAX_HULL / SIM_REF.x * NPC_HULL_K)
+	max_shield = roundf(float(st["shields"]) * CosmosShip.MAX_SHIELD / SIM_REF.y * NPC_SHIELD_K)
+	speed_max = roundf(float(st["speed"]) * CosmosShip.MAX_SPEED / SIM_REF.z)
+
+
+## (No design) Its numbers by its kind, as they were before ships flew designs.
+func _rate_kind(k: String) -> void:
+	var v: Array = {"trader": [80.0, 160.0 * CosmosHull.SIZE.get(hull_kind, 1.0) * 0.5, 80.0 if hull_kind == "hauler" else 120.0],
+		"patrol": [120.0, 140.0, 200.0], "pirate": [50.0, 90.0, 210.0], "invader": [140.0, 190.0, 220.0]}.get(k, [60.0, 80.0, 160.0])
+	max_shield = v[0]
+	max_hull = v[1]
+	speed_max = v[2]
+
+
+## A design for a ship of kind `k` ("trader", "patrol", "pirate", "invader") of `empire` ("pirates": a raider's),
+## drawn with `rng` (the same seed, the same ship): its own empire's designs, else the independents' ("" none at all).
+## `hull_as`: the build asked for (CosmosHull's kinds) - a design built so (_of_hull): "shuttle" a field's big pad's (a
+## courier), "fighter" its small pad's (an interceptor), "trader" a local pilot's (a small trader).
+static func design_for(k: String, empire: String, rng: RandomNumberGenerator, hull_as := "") -> String:
+	var emp := "pirates" if k == "pirate" else empire
+	if hull_as != "":
+		return _of_hull(emp, hull_as, rng)
+	var keys: Array = FLIES.get(k, FLIES["patrol"])
+	if emp == "minoa" and k in ["patrol", "invader"] and ShipDesigns.types().has(ATRAPOS) and rng.randf() < 0.3:
+		return ATRAPOS   # (the Minoans' own light fighter - yours too)
+	return _pick(emp, [keys[rng.randi() % keys.size()]], rng, Callable(), keys)
+
+
+## One of `emp`'s designs (else the independents') built as CosmosHull's kind `hk` (ShipDesigns.hull_of) - those of
+## its very size first, even an independent's (a field's pad fits it), its own empire's next, civil ones before
+## warships; never MinoanShip's (no rooms fitted in it). "" none.
+static func _of_hull(emp: String, hk: String, rng: RandomNumberGenerator) -> String:
+	var want := CosmosHull.size_of(hk, emp) * 11.0
+	var best: Array = []
+	var top := -1
+	for id in ShipDesigns.ids():
+		var t: Dictionary = ShipDesigns.types()[id]
+		var o := ShipDesigns.owner_of(id)
+		if t.get("unique", false) or t.get("capital", false) or not (o == emp or o == "independent"):
+			continue
+		var h := ShipDesigns.hull_of(id)
+		if str(h["kind"]) != hk or h["minoan"]:
+			continue
+		var score := (4 if absf(float(h["reach"]) - want) < 0.5 else 0) + (2 if o == emp else 0) + (1 if str(t.get("role", "")) != "" else 0)
+		if score > top:
+			best = []
+			top = score
+		if score == top:
+			best.append(id)
+	return str(best[rng.randi() % best.size()]) if not best.is_empty() else ""
+
+
+## One of `emp`'s designs of a class or civil role in `keys` (never a capital, never a one-off; `ok` further
+## narrowing them), else the independents' (not if `own_only`) - else (none of either) one of `wider`'s. "" none.
+static func _pick(emp: String, keys: Array, rng: RandomNumberGenerator, ok := Callable(), wider: Array = [], own_only := false) -> String:
+	var own: Array = []
+	var any: Array = []
+	for id in ShipDesigns.ids():
+		var t: Dictionary = ShipDesigns.types()[id]
+		if t.get("unique", false) or t.get("capital", false) or not (str(t.get("class", "")) in keys or str(t.get("role", "")) in keys):
+			continue
+		if ok.is_valid() and not ok.call(id):
+			continue
+		var o := ShipDesigns.owner_of(id)
+		if o == emp:
+			own.append(id)
+		elif o == "independent" and not own_only:
+			any.append(id)
+	var from: Array = own if not own.is_empty() else any
+	if from.is_empty():
+		return _pick(emp, wider, rng, ok) if not wider.is_empty() and wider != keys else ""
+	return str(from[rng.randi() % from.size()])
 
 
 static var _glow_mesh: QuadMesh

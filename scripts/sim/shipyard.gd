@@ -60,7 +60,7 @@ const UTILITY_GEAR := ["afterburner", "shield_booster", "star_energizer", "salva
 ## (FUEL_FLIGHT a second under way).
 const CLASS_FUEL := {"interceptor": 60.0, "fighter": 80.0, "gunship": 90.0, "courier": 130.0,
 	"explorer": 170.0, "frigate": 140.0, "freighter": 120.0, "cruiser": 180.0, "battleship": 220.0, "dreadnought": 260.0}
-const STARTER_FUEL := 100.0
+const STARTER_FUEL := 100.0   # (no ship data - a test, the title: the Atrapos's)
 const FUEL_JUMP := 10.0
 const FUEL_FLIGHT := 0.05
 ## The hyperdrive's reach (light-years a jump) by hull class - the engines'
@@ -137,6 +137,8 @@ static func grade(class_id: String) -> float:
 		var by_class := {}
 		for id in ShipDesigns.ids():
 			var t: Dictionary = EnemyTypes.get_type(id)
+			if t.has("fixed"):
+				continue   # (a design with stats of its own - the Atrapos: not graded, none of the others moved by it)
 			by_class.get_or_add(str(t.get("class", "fighter")), []).append([float(t.get("price", 0.0)), id])
 		for c in by_class:
 			var l: Array = by_class[c]
@@ -165,8 +167,9 @@ static func price_of(hull: float, shields: float, speed: float, cargo: int, slot
 		var lo := INF
 		var hi := 0.0
 		for id in ShipDesigns.ids():
-			if EnemyTypes.get_type(id).get("capital", false):
-				continue   # (the capital ships go past TOP_PRICE: the curve carries on)
+			var ct := EnemyTypes.get_type(id)
+			if ct.get("capital", false) or ct.has("fixed"):
+				continue   # (the capital ships go past TOP_PRICE: the curve carries on; the Atrapos, below MIN_PRICE, under it)
 			var v := float(_raw(id)["value"])
 			lo = minf(lo, v)
 			hi = maxf(hi, v)
@@ -181,19 +184,32 @@ static func price_of(hull: float, shields: float, speed: float, cargo: int, slot
 ## Stats of a player-flyable class: {name, hull, shields, speed, cargo,
 ## hardpoints, internal, utility, price, length, empire, grade}.
 static func stats(class_id: String) -> Dictionary:
+	class_id = design_id(class_id)
 	var st := _raw(class_id)
 	st["price"] = price_of(st["hull"], st["shields"], st["speed"], st["cargo"], [st["hardpoints"], st["internal"], st["utility"]], Hardpoints.layout(class_id))
 	return st
 
 
-## stats() without the price.
+## The Atrapos - the Minoans' light fighter (EmpireShips.MINOA): the cheapest ship of theirs, a regular design.
+const STARTER := "traced_minoa_atrapos"
+
+
+## A ship class as a design id: "" (no ship yet - its numbers the Atrapos's) and an older save's "player" (the
+## Atrapos, when it was a ship of its own) become the Atrapos.
+static func design_id(class_id: String) -> String:
+	return STARTER if class_id == "" or class_id == "player" else class_id
+
+
+## stats() without the price. A design with stats of its own ("fixed": the Atrapos) has them as they are.
 static func _raw(class_id: String) -> Dictionary:
-	if class_id == "" or class_id == "player":
-		var s0 := [3, 3, 2]
-		return {"name": "Atrapos-class Light Fighter", "hull": 100.0, "shields": 100.0, "speed": 420.0, "cargo": STARTER_HOLD,
-			"hardpoints": 3, "internal": 3, "utility": 2, "value": value(100.0, 100.0, 420.0, STARTER_HOLD, s0),
-			"length": 132.0, "empire": Galaxy.HOME_EMPIRE, "grade": 0.0}
+	class_id = design_id(class_id)
 	var t: Dictionary = EnemyTypes.get_type(class_id)
+	if t.has("fixed"):
+		var f: Dictionary = t["fixed"]
+		var fs: Array = f["slots"]
+		return {"name": t["name"], "hull": float(f["hull"]), "shields": float(f["shields"]), "speed": float(f["speed"]), "cargo": int(f["cargo"]),
+			"hardpoints": int(fs[0]), "internal": int(fs[1]), "utility": int(fs[2]), "value": value(f["hull"], f["shields"], f["speed"], f["cargo"], fs, f["layout"]),
+			"length": float(f["length"]), "empire": t.get("empire_style", ""), "grade": 0.0}
 	var cls := str(t.get("class", "fighter"))
 	var base: Array = CLASS_BASE.get(cls, CLASS_BASE["fighter"])
 	var g := grade(class_id)
@@ -213,19 +229,79 @@ static func _raw(class_id: String) -> Dictionary:
 		"length": clampf(t["length"] * 0.9, 110.0, 520.0 if t.get("capital", false) else 300.0), "empire": t.get("empire_style", ""), "grade": g}
 
 
-## Ships a station's shipyard sells: its empire's designs.
+## Ships a station's shipyard sells: its empire's designs and the independents' (those you lack the standing for
+## shown locked - can_fly).
 static func for_sale(empire: String) -> Array:
 	var own := []
 	var indie := []
 	for id in ShipDesigns.ids():
-		var e: String = ShipDesigns.types()[id]["empire_style"]
+		if ShipDesigns.types()[id].get("unique", false):
+			continue
+		var e := ShipDesigns.owner_of(id)
 		if e == empire:
 			own.append(id)
-		elif e == "":
+		elif e == "independent":
 			indie.append(id)   # independent designs: sold at every shipyard
-	if empire == Galaxy.HOME_EMPIRE:
-		own.push_front("player")
 	return own + indie
+
+
+## Other empires' designs a yard will sell you too: theirs whose friend you are (Friendly or better - ABROAD_REP)
+## and that you have the standing to fly. (The Sea Peoples' are sold at their own yards only.)
+const ABROAD_REP := 40.0
+
+static func abroad(empire: String) -> Array:
+	var out := []
+	for id in ShipDesigns.ids():
+		var e := ShipDesigns.owner_of(id)
+		if e == empire or not e in Galaxy.MAJOR or ShipDesigns.types()[id].get("unique", false):
+			continue
+		if float(Galaxy.reputation.get(e, 0.0)) >= ABROAD_REP and can_fly(id):
+			out.append(id)
+	return out
+
+
+# --- Standing: who'll sell you what ----------------------------------------------------------
+
+## The standing a design's empire wants of you before you may fly it, by its grade in its class (the dearer, the
+## more): the cheapest third none, then Cordial, Friendly, and the top of a class and every capital ship Allied.
+## The independents' designs need none. [the tier's floor (Galaxy.REP_TIERS' name), grade under]
+const STANDING_BY_GRADE := [["", 0.3], ["Cordial", 0.6], ["Friendly", 0.85], ["Allied", 2.0]]
+
+
+## [empire, tier name, its reputation] a design needs, or [] for none.
+static func required_standing(id: String) -> Array:
+	id = design_id(id)
+	var e := ShipDesigns.owner_of(id)
+	if e == "" or e == "independent":
+		return []
+	var tier := "Allied"
+	if not EnemyTypes.get_type(id).get("capital", false):
+		var g := grade(id)
+		for s in STANDING_BY_GRADE:
+			if g < float(s[1]):
+				tier = str(s[0])
+				break
+	if tier == "":
+		return []
+	for t in Galaxy.REP_TIERS:
+		if t[0] == tier:
+			return [e, tier, float(t[1])]
+	return []
+
+
+## May you buy and fly this design? (Your reputation with its empire - Galaxy.reputation - at what it needs.)
+static func can_fly(id: String) -> bool:
+	var need := required_standing(id)
+	return need.is_empty() or float(Galaxy.reputation.get(str(need[0]), 0.0)) >= float(need[2])
+
+
+## What a locked design needs, in words: "Friendly with the Athenian League" ("" when nothing).
+static func standing_text(id: String) -> String:
+	var need := required_standing(id)
+	if need.is_empty():
+		return ""
+	var e := str(need[0])
+	return "%s with the %s" % [need[1], Galaxy.EMPIRES[e]["name"] if Galaxy.EMPIRES.has(e) else e.capitalize()]
 
 
 ## What the shipyard gives for your ship when you buy another: 80% of what
@@ -236,11 +312,7 @@ static func trade_in(data: Node) -> int:
 
 ## The ship's fuel tank: its class's, and Fuel Tanks'.
 static func fuel_capacity(data: Node) -> float:
-	var cls: String = data.ship_class
-	var base := STARTER_FUEL
-	if cls != "" and cls != "player":
-		base = float(CLASS_FUEL.get(EnemyTypes.get_type(cls).get("class", "fighter"), 80.0))
-	return base + module_effect(data, "fuel_capacity") + Upgrades.mod(data.get("upgrades"), "ship", "fuel_capacity")
+	return class_fuel(str(data.ship_class)) + module_effect(data, "fuel_capacity") + Upgrades.mod(data.get("upgrades"), "ship", "fuel_capacity")
 
 
 ## The hyperdrive's jump range (light-years): its hull class's, and the engines'
@@ -248,11 +320,23 @@ static func fuel_capacity(data: Node) -> float:
 static func jump_range(data: Node) -> float:
 	if data == null:
 		return STARTER_JUMP
-	var cls: String = data.ship_class
-	var base := STARTER_JUMP
-	if cls != "" and cls != "player":
-		base = float(CLASS_JUMP.get(EnemyTypes.get_type(cls).get("class", "fighter"), 24.0))
-	return base + Upgrades.mod(data.get("upgrades"), "ship", "jump_range")
+	return class_jump(str(data.ship_class)) + Upgrades.mod(data.get("upgrades"), "ship", "jump_range")
+
+
+## A design's own tank (before Fuel Tanks): its class's, or its own ("fixed").
+static func class_fuel(id: String) -> float:
+	var t := EnemyTypes.get_type(design_id(id))
+	if t.has("fixed"):
+		return float(t["fixed"].get("fuel", STARTER_FUEL))
+	return float(CLASS_FUEL.get(t.get("class", "fighter"), 80.0))
+
+
+## A design's own hyperdrive reach (before the engines' upgrades): its class's, or its own ("fixed").
+static func class_jump(id: String) -> float:
+	var t := EnemyTypes.get_type(design_id(id))
+	if t.has("fixed"):
+		return float(t["fixed"].get("jump", STARTER_JUMP))
+	return float(CLASS_JUMP.get(t.get("class", "fighter"), 24.0))
 
 
 ## The fuel a jump of `light_years` burns: FUEL_JUMP every JUMP_FUEL_LY, less the

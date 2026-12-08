@@ -31,9 +31,8 @@ const KINDS := ["laser", "plasma_cannon", "missile_launcher", "beam", "bouncer",
 ## What your first ship starts with: a Pulse Cannon S.
 const START := ["wpn:laser:1", "", ""]
 
-## Each class's hardpoints, biggest first ("player": the Atrapos you start in).
+## Each class's hardpoints, biggest first (a design with stats of its own - the Atrapos - has its own: "fixed").
 const LAYOUT := {
-	"player": [1, 0, 0],
 	"interceptor": [0, 0],
 	"fighter": [1, 1, 0],
 	"courier": [1, 0],
@@ -143,11 +142,12 @@ static func draw_icon(ci: CanvasItem, id: String, rect: Rect2, dim := false) -> 
 
 # --- A class's hardpoints ------------------------------------------------------------
 
-## The hardpoints' sizes of a ship class (a design id or "player").
+## The hardpoints' sizes of a ship class (a design id; "" - no ship yet - the Atrapos's).
 static func layout(ship_class: String) -> Array:
-	if ship_class == "" or ship_class == "player":
-		return LAYOUT["player"]
-	return LAYOUT.get(str(EnemyTypes.get_type(ship_class).get("class", "fighter")), LAYOUT["fighter"])
+	var t := EnemyTypes.get_type(Shipyard.design_id(ship_class))
+	if t.has("fixed"):
+		return t["fixed"]["layout"]
+	return LAYOUT.get(str(t.get("class", "fighter")), LAYOUT["fighter"])
 
 
 ## The hardpoints in words: "2×L 4×M 4×S".

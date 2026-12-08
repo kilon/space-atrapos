@@ -116,11 +116,11 @@
    "change": "Raise `DOCK_REACH` in cw_base.gd to allow requesting from farther away."
   },
   "func request_dock": {
-   "hash": "c9851c5fde58",
-   "role": "Asks a station for a landing pad (pressing again cancels); tests and tours can have the docking computer fly you there.",
-   "how": "Checks law refusals and finds a free pad big enough, lights it, starts building the hangar beneath, and for `auto` sets phase 0 with a path in the station's frame - through the pad's gate and inside point first when it's in a megaship's bay.",
-   "why": "Manual landing is the game's docking; giving the pad first lets the hangar build in the background before you arrive.",
-   "change": "Pad size needed is `HULL_R * 2.6`. The auto path ends 4 m above the gear; the rest is the touchdown in `_pad_watch`. A bay's pad needs its gate and inside points in the path, or the computer flies you through the hull."
+   "role": "Asks a station for a pad: refused if far, outlawed or full.",
+   "how": "Picks a free pad long enough for your hull (pad_need), lights it, opens its port; auto docking plans the path down to it at the hull's gear_h.",
+   "why": "A big freighter needs a big pad.",
+   "change": "DOCK_REACH and the law's refusals.",
+   "hash": "9760896ba255"
   },
   "func is_docking": {
    "hash": "7eb7852ad9af",
@@ -137,18 +137,18 @@
    "change": "Call it whenever a docking is abandoned."
   },
   "func _pad_watch": {
-   "hash": "b997627a4c4e",
-   "role": "Watches for touchdown on your pad: inside its square, low, slow, level and squared up.",
-   "how": "Converts your position to the pad's frame and checks bounds, height, `PAD_SPEED`, tilt and `PAD_ALIGN`; then lands the ship and starts phase 1. Cancels if you fly too far away.",
-   "why": "The checks make docking a skill, while the lands-at snap keeps the result tidy for the lift.",
-   "change": "The thresholds are in cw_base.gd. Height window is -1 to GEAR + 6 m above the pad."
+   "role": "Touchdown on your pad: inside its square, low, slow, level and square.",
+   "how": "In the pad's frame: within its half size, under gear_h + 6 m, under PAD_SPEED, aligned - then land_at on it at the hull's gear_h.",
+   "why": "Manual docking is a real landing.",
+   "change": "PAD_SPEED / PAD_ALIGN.",
+   "hash": "d87f5e0cfe4b"
   },
   "func _docking": {
-   "hash": "065beb66b868",
-   "role": "Every frame: makes sure the port's cargo loader is there while you're docked (_port_loader), then runs the docking state machine - computer approach, settling, the lift down with the shutters closing, then for undocking the shutters opening, the lift up and lift-off.",
-   "how": "A match on `_dock.phase` with eased timers: 0 flies the stored path a segment at a time (8 s to the gate, 6 s inside, 5 s down - or one 8 s leg to an open pad), 1 waits for landing, 2 lowers the pad and ship by `LIFT_DEPTH` and closes the hatch, 4-5 reverse it, 6 frees the pad once you're clear.",
-   "why": "Paths are kept relative to the station, so the floating origin can shift mid-sequence without a jump.",
-   "change": "Times are `LIFT_TIME` and `HATCH_TIME`. Phase 3 doesn't exist; add phases with distinct numbers and always end with `_dock = {}`."
+   "role": "The docking and undocking sequences: lift, shutters, hangar.",
+   "how": "Phases: settle, down the lift, hatch shut, in the port; undock: up the lift (the ship at its gear_h less the lift's depth), off.",
+   "why": "Scripted so the port's hall and lift work the same each time.",
+   "change": "HATCH_TIME, LIFT_TIME, LIFT_DEPTH.",
+   "hash": "a9ba19c915ed"
   },
   "func _open_port": {
    "hash": "b836f1f6be13",
@@ -165,11 +165,11 @@
    "change": "Never call while docked, or you'd stand in nothing."
   },
   "func _enter_hangar": {
-   "hash": "4d5cc39565f4",
-   "role": "Makes you docked: the ship in the hangar at the bottom of the lift, shields full, the visit recorded and the game saved.",
-   "how": "Finds a pad if none (tests), opens the port, lowers the lift and shuts the hatch, snaps the ship there if it's off, sets it landed, then tells Galaxy and missions, warns about fines and saves.",
-   "why": "Docking is the game's safe point: missions update and the save is made here.",
-   "change": "Also used by tests and loads to put you straight into a hangar. `dry_run` skips the save."
+   "role": "Down the lift into the port: docked.",
+   "how": "A pad of the hull's pad_need if none; the ship at its gear_h on the lowered lift, landed, the ramp ground at -gear_h; visits, missions, fines, the save.",
+   "why": "Docking ends in a walkable port with the ship beside you.",
+   "change": "The flashes and the save here.",
+   "hash": "611a520d4eaa"
   },
   "func undock": {
    "hash": "eb0c47a19e8e",
@@ -179,18 +179,18 @@
    "change": "Bound in cosmos.gd."
   },
   "func _leave_hangar": {
-   "hash": "aa6eff91d794",
-   "role": "Sets up leaving: undocked, a pad of your own, the ship on the lowered lift ready to rise.",
-   "how": "Takes a free pad if yours was given away, keeps the ship where it is on the lift (or snaps it onto it), sets its landing target at the top, and points the camera at the ship.",
-   "why": "Traders may have taken your pad while you were in; this finds another so you never rise into someone else's ship.",
-   "change": "Called at phase 4 of `_docking`."
+   "role": "Up from the port to the pad: undocking starts.",
+   "how": "A free pad of the hull's pad_need if needed; the ship placed at its gear_h on the lift, landed, the camera on it.",
+   "why": "Undocking always has a pad.",
+   "change": "LIFT_DEPTH.",
+   "hash": "ff8ad97469fc"
   },
   "func terminal_here": {
-   "hash": "ca0ce53a90f5",
-   "role": "Says what the E key would do where you stand: [prompt, id], or [] for nothing.",
-   "how": "Checks in order: a ship's crew and lift (ShipCrew.prompt - a word with a crewman, the lift to another deck), your ship's terminals, dungeon chests, a trader's passenger seat, fishing (cosmos_fishing.gd's prompt - with a rod, facing water: cast, strike, reel, keep), the sea's prompts (harbourmaster, a sea ship's benches - nothing else aboard one), cave chests, loot, packages, your builds, the towns' service people, their civic people (town_civic.gd's prompt) and residents, then the hangar's seats, terminals and staff. After fishing and before the harbour: a wreck's loot or chest within reach under the sea (Sea/Kraken/Wrecks prompt - sea_wrecks.gd).",
-   "why": "One function decides the prompt the HUD shows and the action, so they can never disagree; the order is the priority.",
-   "change": "Add a new interaction where its priority belongs and give it a unique id prefix; then handle that id in `use_terminal`. ShipCrew and the fishing node are loaded by path (no class name). The wreck prompt is looked up by node path (no class name: live code); keep it before the sea's own prompts so a diver at a wreck gets the loot."
+   "role": "What E does where you stand: a crewman, a terminal aboard your ship, a chest, a trader's seat, fishing, a wreck, a harbour, a cave chest, loot.",
+   "how": "In order of what's nearest at hand; aboard your own ship (either interior) its terminal_near - an Automaton tab or a device.",
+   "why": "One prompt at a time, the most specific first.",
+   "change": "Add a new interaction in its place in the order.",
+   "hash": "4f7d96446ebb"
   },
   "func use_terminal": {
    "hash": "a88602a610e9",

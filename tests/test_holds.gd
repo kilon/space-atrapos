@@ -1,6 +1,6 @@
 extends TestCase
-## The ships' holds (ShipInteriorLook.hold_plan, TraderInteriorLook._cargo_hold): most of a hold the container area
-## by the cargo hatch - each container's bay, the way in from the hatch kept clear for the ship's arm - and a much
+## The ships' holds (ShipInteriorLook.hold_plan, TraderInteriorLook._cargo_hold - its places: test_freighter_holds): most of
+## a hold the container area by the cargo hatch - each container's bay, the way in from the hatch kept clear for the ship's arm - and a much
 ## smaller area of racks for the boxes aft, by the way in from the rest of the ship (the boxes carried by hand); your
 ## cargo shown in them (CosmosShipInterior.stack_cargo: containers in the bays, the rest in boxes on the racks).
 
@@ -92,13 +92,14 @@ func test_your_cargo_stacked_in_the_hold() -> void:
 	await tree.process_frame
 
 
-## Every trader's hold: containers by the cargo hatch - the most of it - wherever it's wide and high enough, the way in
-## from the hatch clear; the boxes' racks aft; a small ship's (no hatch, too narrow): boxes only.
+## Every trader's hold: containers' places by the cargo hatch (TraderInteriorLook._slots - the most of it) wherever it's
+## wide and high enough for the arm to carry them in, the hatch's way in and the aisle clear; the boxes' racks aft; a
+## hold too low or narrow (or no hatch): boxes only, along it all. (The places' rules: test_freighter_holds.)
 func test_every_trader_hold() -> void:
 	var with := 0
 	var only_boxes: Array = []
 	for emp: String in EMPIRES:
-		for kind: String in ["shuttle", "trader", "freighter"]:
+		for kind: String in ["shuttle", "trader", "freighter", "hauler"]:
 			var dz := EmpireHulls.design(emp, true, 0, CosmosHull.size_of(kind, emp) * 11.0)
 			var door: Dictionary = dz["lay"]["door"]
 			var out := TraderInteriorLook.make([dz["shell"], Transform3D.IDENTITY, dz["box"], float(door["sill"]), float(door["z"]), float(door["hw"]), float(door["h"]), dz["lay"].get("hatch", {}), dz["lay"].get("ports", [])])
@@ -111,25 +112,27 @@ func test_every_trader_hold() -> void:
 				continue
 			var h: Dictionary = holds[0]
 			check(not (h["racks"] as Array).is_empty(), "%s: the boxes' racks" % tag)
-			if (h["bays"] as Array).is_empty():
+			if (h["slots"] as Array).is_empty():
 				only_boxes.append(tag)
 				continue
 			with += 1
 			var c := ShipInteriorLook.CONTAINER
 			var lane: Array = h["lane"]
-			check(float(lane[3]) - float(lane[1]) >= c.x and float(lane[2]) - float(lane[0]) >= c.z, "%s: the hatch's way in a container wide and long" % tag)
+			var a: Dictionary = h["aisle"]
+			var aisle := [float(a["x0"]), float(a["z0"]), float(a["x1"]), float(a["z1"])]
+			check(float(lane[3]) - float(lane[1]) >= c.x, "%s: the hatch's way in a container wide" % tag)
 			for b: Array in out["blocks"]:
-				check(not _overlap(b, lane), "%s: nothing in the hatch's way (%s)" % [tag, str(b)])
+				check(not _overlap(b, lane) and not _overlap(b, aisle), "%s: nothing in the hatch's way or the aisle (%s)" % [tag, str(b)])
 			var c_area := (h["bays"] as Array).size() * c.x * c.z
 			var b_area := 0.0
 			for rk: Array in h["racks"]:
 				b_area += (float(rk[2]) - float(rk[0])) * (float(rk[3]) - float(rk[1]))
 			check(c_area > b_area * 2.0, "%s: the containers' area the biggest (%.0f / %.1f m2)" % [tag, c_area, b_area])
-			check(not (h["filled"] as Array).is_empty(), "%s: containers standing in it" % tag)
+			check(int(h["count"]) > 0 and int(h["count"]) < (h["slots"] as Array).size(), "%s: containers standing in some of the places" % tag)
 			for bp: Vector3 in h["bays"]:
 				for rk: Array in h["racks"]:
 					check(float(rk[1]) > bp.z, "%s: the racks aft of the containers" % tag)
-	check(with >= 10, "most traders' holds take containers (%d; boxes only: %s)" % [with, str(only_boxes)])
+	check(with >= 10, "most big traders' holds take containers (%d; boxes only: %s)" % [with, str(only_boxes)])
 	print("  (holds of boxes only: %s)" % str(only_boxes))
 	EmpireHulls.finish()
 	await tree.process_frame

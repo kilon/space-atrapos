@@ -16,11 +16,11 @@
    "change": "Filled by `setup` and `_finish`. Cosmos and CosmosNpc read `seat`, `seat_pos`, `pilot_pos`, `ok`; CosmosNpcShip reads `door` - keep those names."
   },
   "func setup": {
-   "hash": "ebb6271d4910",
-   "role": "Starts fitting rooms into a ship: finds its hull and doorway, then builds the layout and mesh on a worker.",
-   "how": "Tags it for the Live Editor by empire, hull kind and seed, reads the ramp info, records the sill, door z and ramp width, and hands TraderInteriorLook to Jobs. A ship without a hull or ramp is marked built with no rooms.",
-   "why": "The fitting takes too long for a frame; starting as you approach means it's ready by the time you reach the ramp.",
-   "change": "The ship must provide `ramp_info` and `_hull_box`. The edit key format must stay as it is, or Live Editor edits are lost."
+   "role": "Starts a ship's insides: its hull and doorway read, its rooms made on a worker.",
+   "how": "Notes the ship and empire, an edit key for the Live Editor, the hull mesh carrying its shell, the ramp info; queues TraderInteriorLook.make (soon for your own ship - CosmosShip - else low priority).",
+   "why": "Interiors are made only when wanted, never in a frame.",
+   "change": "args_of lists what the look reads.",
+   "hash": "16dcc1b1acc4"
   },
   "func args_of": {
    "hash": "76d07a0883d3",
@@ -51,9 +51,9 @@
    "change": "Add any new background task here."
   },
   "func _process": {
-   "hash": "7676d2856302",
-   "role": "Collects the finished build, rebuilds insides made by older code, moves the lift, ticks the crew, lights the rooms only while you're aboard, and runs the inner door.",
-   "how": "When the job is done calls `_finish`. If its `plan` meta differs from TraderInteriorLook.PLAN and nobody is aboard or crewing it, `_remake`s. Then `_lift_process`, ShipCrew.tick (crew made near, let go far), and four times a second toggles the room lights by whether the walker's deck is this interior.",
+   "hash": "f90fd047a6de",
+   "role": "Collects the finished build, rebuilds insides made by older code, moves the lift, keeps the hold's containers drawn as the ship's count has them, ticks the crew, lights the rooms only while you're aboard, and runs the inner door.",
+   "how": "When the job is done calls `_finish`. If its `plan` meta differs from TraderInteriorLook.PLAN and nobody is aboard or crewing it, `_remake`s. Then `_lift_process`, `_hold_redraw` (a compare and out, unless the ship's \"hold_count\" changed), ShipCrew.tick (crew made near, let go far), and four times a second toggles the room lights by whether the walker's deck is this interior.",
    "why": "Lights cost even unseen; switching them off from outside keeps ports cheap. The plan check lets new code reach ships already in the world without a restart.",
    "change": "The 0.25 s check is paced by time; keep heavy work out of the per-frame part. Bump PLAN in TraderInteriorLook when the layout changes so built ships remake themselves."
   },
@@ -65,10 +65,10 @@
    "change": "Speed is the 1.6 rate; the leaves' travel is `DOOR_HW`."
   },
   "func _finish": {
-   "hash": "449878a3da9e",
-   "role": "Puts the worker's result into the scene: the room mesh, the rooms' lamps on every deck, a lamp at each of the lift's landings, the lift, the inner door's leaves and the doorway box.",
-   "how": "Marks it built with the current PLAN; stores the decks, the upper deck (`up`) and the crew posts as metas (and its hold's container drop spot on the ship, \"container_drop\" - for its cargo arm) and the lower deck's slices, walls, rooms and furniture as members; adds the Rooms mesh; lamps down every room of every deck - spaced by LAMP_PITCH, wider on the longest ships (LAMPS_MAX), bluish on the bridge - and one before the lift's gate on each deck it serves; `_lift_build` when there are decks, two mirrored-by-rotation leaves at the lock, and the door AABB from the stern tunnel out past the ramp. Joins `cam_solid`.",
-   "why": "Nodes can only be added on the main thread; everything heavy was done on the worker. A single lamp in a 50 m hold left most of it dark.",
+   "hash": "5f1da3f6fd2e",
+   "role": "Puts the worker's result into the scene: the room mesh, the rooms' lamps on every deck, a lamp at each of the lift's landings, the lift, the inner door's leaves, the doorway box - and tells the ship where its hold's containers go.",
+   "how": "Marks it built with the current PLAN; stores the decks, the upper deck (`up`) and the crew posts as metas and the lower deck's slices, walls, rooms and furniture as members; `_hold_contract` puts the hold's places, aisle and count on the ship (with no rooms too: none); adds the Rooms mesh; lamps down every room of every deck - spaced by LAMP_PITCH, wider on the longest ships (LAMPS_MAX), bluish on the bridge, reaching a tall hold's floor from its high ceiling - and one before the lift's gate on each deck it serves; `_lift_build` when there are decks, two mirrored-by-rotation leaves at the lock, and the door AABB from the stern tunnel out past the ramp. Joins `cam_solid`.",
+   "why": "Nodes can only be added on the main thread; everything heavy was done on the worker. A single lamp in a 50 m hold left most of it dark, and a 7 m hold's lamps up at its ceiling need the reach.",
    "change": "Lights start hidden (`_process` shows them aboard). New per-deck data belongs in the `decks` meta, not new members (live reload)."
   },
   "func _slice": {
@@ -128,9 +128,9 @@
    "change": "Keep it in step with `confine` and `cam_hit`: a well open here must be open in the slabs there."
   },
   "func confine": {
-   "hash": "2495cc5171c0",
+   "hash": "4c6dfdf1a45b",
    "role": "Keeps a point within the rooms (and on the ramp), m in from walls and furniture - on the lift, a stair or the deck it's on.",
-   "how": "With decks: on the lift keeps you on it, on a stair keeps you on it, on an upper deck `_confine_up`. Otherwise the lower deck: stops you at a shut door, keeps you on the ramp's width, then clamps to the bow, the aft wall, the partitions outside their doorways, the hull's width, out of the blocks, the space under the first stair and the lift's shaft while the platform's elsewhere (pushed away from the hull's side).",
+   "how": "With decks: on the lift keeps you on it, on a stair keeps you on it, on an upper deck `_confine_up`. Otherwise the lower deck: stops you at a shut door, keeps you on the ramp's width, then clamps to the bow, the aft wall, the partitions outside their doorways, the hull's width, out of the blocks and the containers standing on the hold's floor (meta \"hold_blocks\" - `_hold_redraw`), the space under the first stair and the lift's shaft while the platform's elsewhere (pushed away from the hull's side).",
    "why": "Walls without physics: cheap and exact for one walker in a narrow hull - and the camera's limits aboard (cw_frame reads through it).",
    "change": "Order matters - the last width clamp keeps a push off a crate from going through the hull."
   },
@@ -276,17 +276,17 @@
   },
   "func _crewed": {
    "role": "Whether someone of its own is aboard - its pilot, a passenger - so it mustn't be rebuilt now.",
-   "how": "Any child that isn't a mesh, a light, or the Crew node.",
+   "how": "Any child that isn't drawn geometry (a mesh, the containers' multimesh), a light, or the Crew node.",
    "why": "Remaking would free people mid-walk; the crew is let go with the rest anyway.",
    "change": "New kinds of child parts (not people) must be excluded here, or old insides never remake.",
-   "hash": "dc3c00414958"
+   "hash": "dc3c6c811d62"
   },
   "func _remake": {
    "role": "Drops everything inside and builds it again - for insides made by older code.",
-   "how": "Waits any job, frees the children, clears lights, leaves and the deck and lift metas, resets the members, stamps the current PLAN and calls `setup` again.",
+   "how": "Waits any job, frees the children (the containers' multimesh too), clears lights, leaves and the deck, lift and hold-blocks metas, resets the members, stamps the current PLAN and calls `setup` again - `_finish` tells the ship its hold anew, its count kept.",
    "why": "Live code: a ship already in the world gets the new layout without a restart.",
    "change": "Clear any new meta the build sets here too, or stale state carries over.",
-   "hash": "2d1e2083ce87"
+   "hash": "aba4765e7fe1"
   },
   "func _confine_up": {
    "role": "Keeps a point within deck `k`'s rooms, `m` in from walls and things (the cabins' walls among them).",
@@ -306,6 +306,27 @@
    "why": "One place for the rooms' and the lift landings' lamps alike; shadowless so as many as a long ship needs stay cheap.",
    "change": "Called from `_finish` only (its lights are made once with the rooms).",
    "hash": "9e3d12349363"
+  },
+  "func _hold_contract": {
+   "role": "The cargo arm's contract: puts on the ship (its own space) its hold's container places \"hold_slots\" (each container's bottom middle, length across the ship, in fill order), the arm's way \"hold_aisle\" ({x, x0, x1, z0, z1, floor, ceiling, hatch_z, hatch_h, wall0, wall1}) and \"hold_count\" (how many stand in the first places) - then draws them.",
+   "how": "Takes the first hold of the layout with places (TraderInteriorLook._slots); none: [] and {}. The count is the ship's own if it has one (the arm changed it, or an older build set it), clamped to the places, else the hold's default share. Drops the old \"container_drop\" spot and marks the multimesh stale so `_hold_redraw` redraws.",
+   "why": "The arm (cargo_arm.gd) works from the ship, not the interior: it must know the places and the aisle whichever ship it serves, and the count must survive the interior being rebuilt (a new PLAN) or let go.",
+   "change": "Keep the meta names and shapes - cargo_arm.gd and tests/test_freighter_holds.gd read them. Places are made by TraderInteriorLook._slots; change their rules there.",
+   "hash": "2073f5f76e02"
+  },
+  "func hold_changed": {
+   "role": "Called by the cargo arm when it changed the ship's \"hold_count\" (a container set down or taken out): the hold drawn as it is now.",
+   "how": "`_hold_redraw` - which redraws only if the count differs from what's drawn.",
+   "why": "The arm's change shows the same frame, not on the next _process.",
+   "change": "The arm calls it by name when the interior has it - keep the name.",
+   "hash": "f532703ac21f"
+  },
+  "func _hold_redraw": {
+   "role": "Draws the containers standing in the hold - exactly the ship's \"hold_count\" of its \"hold_slots\" - and keeps the walker out of those on the floor.",
+   "how": "Returns at once while the count matches the multimesh's \"drawn\" meta. Else makes the child \"HoldContainers\" if missing (the port's container mesh, ShipInteriorLook._container_own, else the holds' own; the empire's inside material, no shadows), sets one instance per occupied place turned a quarter round (length across the ship), and the bottom level's footprints (0.05 m round) into the \"hold_blocks\" meta `confine` reads.",
+   "why": "Containers come and go with the arm, so they can't be in the rooms' mesh; a multimesh redraws them in one go. Metas and a child found by name keep it live-reloadable (no new members).",
+   "change": "Only bottom-level containers block the walker (the ones above stand on them). The count is clamped to the places - more containers than places are never drawn.",
+   "hash": "4a1d8cf8b415"
   }
  }
 }

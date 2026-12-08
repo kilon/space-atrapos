@@ -56,7 +56,7 @@ func _place_ship_left() -> bool:
 		if int(p.get("id", -1)) == int(at.get("pad", -1)):
 			pd = p
 	if pd.is_empty():
-		pd = st.free_pad(CosmosShip.HULL_R * 2.6, st.global_position)
+		pd = st.free_pad(ship.pad_need(), st.global_position)
 	if pd.is_empty():
 		return false
 	dock_station = st
@@ -65,10 +65,10 @@ func _place_ship_left() -> bool:
 	var xf := st.pad_transform(pd)
 	st.lower_pad(pd, LIFT_DEPTH)
 	st.set_hatch(pd, 1.0)
-	ship.global_transform = Transform3D(_level(pad_nose(xf), xf.basis.y), xf.origin + xf.basis.y * (CosmosShip.GEAR - LIFT_DEPTH))
+	ship.global_transform = Transform3D(_level(pad_nose(xf), xf.basis.y), xf.origin + xf.basis.y * (ship.gear_h() - LIFT_DEPTH))
 	ship.state = "landed"
 	ship.set_legs(true)
-	ship.interior.ramp_end_y = -CosmosShip.GEAR
+	ship.interior.ramp_end_y = -ship.gear_h()
 	ship.velocity = Vector3.ZERO
 	docked = true
 	return true
@@ -105,7 +105,7 @@ func _recalling(delta: float) -> void:
 	var st := hangar.station
 	var pd: Dictionary = {}
 	for p in st.pads:
-		if int(p.get("platform", -1)) == hangar.platform and float(p["size"]) >= CosmosShip.HULL_R * 2.6 \
+		if int(p.get("platform", -1)) == hangar.platform and float(p["size"]) >= ship.pad_need() \
 				and (p.get("owner") == null or not is_instance_valid(p.get("owner")) or p.get("owner") == ship):
 			pd = p
 	if pd.is_empty():
@@ -126,7 +126,7 @@ func _recalling(delta: float) -> void:
 	dock_pad = pd
 	pd["owner"] = ship
 	var xf := st.pad_transform(pd)
-	ship.global_transform = Transform3D(_level(pad_nose(xf), xf.basis.y), xf.origin + xf.basis.y * CosmosShip.GEAR)
+	ship.global_transform = Transform3D(_level(pad_nose(xf), xf.basis.y), xf.origin + xf.basis.y * ship.gear_h())
 	ship.visible = true
 	ship.state = "landed"
 	ship.set_legs(true)
@@ -337,7 +337,7 @@ func walker_bumps(w: CosmosWalker) -> void:
 				x.push_walker(w, CosmosWalker.BODY_R)
 	if (ship.state == "landed" or ship.state == "landing") and ship.interior:
 		# (outside: the landing legs are solid; the hull itself - _hull_bumps)
-		for leg: Vector3 in [Vector3(0, 0, -18), Vector3(-5.5, 0, 13), Vector3(5.5, 0, 13)]:   # (CosmosShip._build's)
+		for leg: Vector3 in ship.leg_feet():   # (its design's legs)
 			var d := w.global_position - ship.to_global(leg)
 			d -= u * d.dot(u)
 			if d.length() < 1.6 and d.length() > 0.01:
@@ -469,7 +469,7 @@ func _landing_spot_near(pl: CosmosPlanet, at: Vector3) -> Transform3D:
 	if t:
 		var field: Vector3 = (pl.global_transform.affine_inverse() * t.global_transform) * t.port
 		var fu := field.normalized()
-		return Transform3D(_level(pl.dir_local(t.global_basis.x), fu), fu * (pl.radius + set_down_h(pl, fu) + CosmosShip.GEAR))
+		return Transform3D(_level(pl.dir_local(t.global_basis.x), fu), fu * (pl.radius + set_down_h(pl, fu) + ship.gear_h()))
 	var e := u.cross(Vector3.UP if absf(u.y) < 0.9 else Vector3.RIGHT).normalized()
 	for ring in [40.0, 70.0, 100.0, 140.0]:
 		for k in 10:

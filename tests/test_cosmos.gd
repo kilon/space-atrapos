@@ -967,15 +967,15 @@ func test_docking_hangar_and_terminals() -> void:
 	c._station_menu.close()
 	# The ship's numbers from your fittings: a sturdier class, more hull.
 	var h0: float = c.ship.max_hull
-	var best := "player"
+	var best := Shipyard.STARTER
 	for cls in ShipDesigns.ids():
 		if float(Shipyard.stats(cls)["hull"]) > float(Shipyard.stats(best)["hull"]):
 			best = cls
 	CosmosGame.data.ship_class = best
 	c.ship.apply_upgrades()
-	check(best == "player" or c.ship.max_hull > h0, "a bigger hull class: more hull (%.0f -> %.0f, %s)" % [h0, c.ship.max_hull, best])
+	check(best == Shipyard.STARTER or c.ship.max_hull > h0, "a bigger hull class: more hull (%.0f -> %.0f, %s)" % [h0, c.ship.max_hull, best])
 	check(not c.ship.guns.is_empty(), "the hardpoints' weapons are its guns (%d)" % c.ship.guns.size())
-	CosmosGame.data.ship_class = "player"
+	CosmosGame.data.ship_class = Shipyard.STARTER
 	c.ship.apply_upgrades()
 	# Aboard and out.
 	check(c.embark(), "aboard again, at the controls")

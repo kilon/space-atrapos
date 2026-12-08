@@ -401,10 +401,19 @@ func _sieges() -> void:
 		if target == null or target.global_position.distance_to(cosmos.ship.global_position) > 60000.0:
 			continue
 		var out: Array = cosmos.npc_ships.filter(func(x): return is_instance_valid(x) and x.kind == "invader" and str(x.get_meta("fleet", "")) == str(f["id"]))
-		if out.size() >= mini(int(f["size"]), INVADERS) or not CosmosHull.ready("patrol", emp):
+		if out.size() >= mini(int(f["size"]), INVADERS):
+			continue
+		var next: Dictionary = get_meta("invader_designs", {})   # (each fleet's next warship: drawn once, launched once it's made)
+		if not next.has(str(f["id"])):
+			var dr := RandomNumberGenerator.new()
+			dr.seed = _rng.randi()
+			next[str(f["id"])] = CosmosNpcShip.design_for("invader", emp, dr)
+			set_meta("invader_designs", next)
+		if not CosmosHull.ready_design(str(next[str(f["id"])])):
 			continue
 		var s := CosmosNpcShip.new()
-		s.setup("invader", cosmos, _rng.randi(), emp)
+		s.setup("invader", cosmos, _rng.randi(), emp, "", str(next[str(f["id"])]))
+		next.erase(str(f["id"]))
 		s.set_meta("fleet", str(f["id"]))
 		s.home = target
 		cosmos.world.add_child(s)

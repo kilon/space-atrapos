@@ -34,11 +34,11 @@
    "change": "Relies on `_talker` being valid."
   },
   "func _port_line": {
-   "hash": "f77cdf35dac8",
-   "role": "A crew line of one kind for one role, with the station's name filled in.",
-   "how": "Looks it up in `PORT_LINES` and fills `%s` if present.",
-   "why": "One line can be reused at every station.",
-   "change": "Add lines in `PORT_LINES`; a missing role gives an empty line."
+   "hash": "53a078f30ab4",
+   "role": "A crew line of one kind for one role, with the station's name filled in - or a person's own line (the warehouse's foreman).",
+   "how": "Asks the port first (CosmosHangar.staff_line: a line of their own, live data - the foreman's rack stock and loaders); none, it looks the role up in `PORT_LINES` and fills `%s` if present.",
+   "why": "One line can be reused at every station; the few with something real to say (counted from the game) say it.",
+   "change": "Add lines in `PORT_LINES`; a role whose lines come from the game: CosmosHangar.staff_line. A missing role gives an empty line."
   },
   "func _port_choices": {
    "hash": "f2999b5bd935",

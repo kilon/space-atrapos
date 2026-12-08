@@ -1,55 +1,72 @@
 extends Node3D
-## A ship's cargo arm (its look: cargo_arm_look.gd) - the gantry in its hold over the cargo hatch that moves the
-## port's containers between a hover loader parked beside the hatch and the hold: it opens the hatch, runs its stages
-## out through the top of the doorway, lowers its spreader onto the container on the loader's deck, locks its jaws on
-## the top corner castings, hoists it up to its carrying height (clear of the open leaf), runs it in, sets it down just
-## in from the hatch and lets go, back to its rest over it; or the other way, bringing one out and setting it at the
-## pick point for the loader to take. The hatch shut a few seconds after its last move; what it set down in the hold is
-## rolled on in out of the doorway's sight when the next one comes, and taken into the hold's stock (freed) once the
-## hatch is shut. Its motions eased, at a crane's speeds - a container moved in 8-12 s each way.
+## A ship's cargo arm (its look: cargo_arm_look.gd) - the gantry in its hold that moves the port's containers between a
+## hover loader beside the cargo hatch and the hold's slots. A bridge under the hatch's lintel height, across the hold
+## from wall to wall, rides along the ship on runway rails under the ceiling; a trolley pair runs along it (and out on
+## its telescoping stages through the open hatch), the spreader hung from them. A container comes in end-on through the
+## hatch at its carrying height (clear of the open leaf), is run into the hold's aisle, carried along the aisle to its
+## slot's row, let down to the slot's height there and slid sideways into its slot, set down and let go; the arm goes
+## back to its rest over the aisle by the hatch. Out: the last filled slot's container the same way back, to the pick
+## point for the loader. Every move in the clear: along the ship only over the aisle (clear floor to ceiling), across it
+## only at a slot's own height into its own (empty) slot, through the hull only in the hatch's opening.
+## The hold's slots are the ship's: its metas (ship space) "hold_slots" (each slot's bottom middle, a container's length
+## across the ship, in fill order: the bottom level first, the far end of a column before its near end), "hold_aisle"
+## ({x, x0, x1, z0, z1, floor, ceiling, hatch_z, hatch_h, wall0, wall1}) and "hold_count" (the first so many slots
+## filled) - set by its interior (CosmosShipInterior.stack_cargo / CosmosNpcInterior), which draws what stands there by
+## "hold_count". The arm is the only one that changes it while the ship is in port: +1 as it lets go in a slot, -1 as
+## it takes one out (the container a node of its own only while it's in the arm's hands). No free slot: no container
+## taken in (take_in false - the loaders don't bring one: free_slots()).
+## The hatch opened before it reaches out, shut a few seconds after its last move. Eased motions at a crane's speeds.
 ## A child "CargoArm" of the ship (made if missing - of(ship)), in the ship's own space; driven by its own _process or
 ## by step(delta) (the tests', by hand: its process_mode disabled).
 ##   var Arm := load("res://scripts/world/station/cargo_arm.gd")
 ##   var arm = Arm.of(ship)              # null: no cargo hatch
 ##   arm.pick_point()                    # where a container stands on the loader's deck for it (ship space)
-##   arm.take_in(container)              # false: busy
+##   arm.take_in(container)              # false: busy, or the hold full
 ##   arm.bring_out()                     # then arm.delivered() - the container at the pick point
+##   arm.free_slots() / arm.stocked()    # empty slots / containers in the hold
 ##   arm.clear() / arm.busy()
-## Metas read: the arm's "deck_h" (a container's bottom over the floor the ship stands on - the loader's deck; 1.0),
-## the ship's "floor_y" (that floor in its space, if the port knows better than its legs) and "container_drop" (where a
-## container is set down in the hold - its bottom middle, ship space - if the hold's layout says).
+## Metas read: the arm's "deck_h" (the loader's deck over its floor; 1.0) and "floor_gy" (that floor, world y - the
+## loader's word), the ship's "floor_y" (the floor in its space, if the port knows better than its legs).
+## Its own state beyond the first version's members (the live-code rule) in metas: "bz" (the bridge's z).
 ## No class name (the live-code rule: a new script loaded by path).
 
 const SELF := "res://scripts/world/station/cargo_arm.gd"
 const LOOK := "res://scripts/world/looks/cargo_arm_look.gd"
 const CONTAINER := "res://scripts/world/looks/container_look.gd"
 
-const TRAVERSE := 0.9        # m/s along the rails (eased in and out)
+const TRAVERSE := 0.9        # m/s along the bridge (eased in and out)
+const BRIDGE := 1.0          # m/s the bridge along the ship (on short runs)
+const BRIDGE_RUN := 20.0     # s at most a run along the ship takes (a long hold's far end)
 const HOIST := 0.7           # m/s up and down
 const CLAMP_TIME := 1.2      # s the jaws take to lock or let go
 const MIN_MOVE := 0.6        # s a move takes at the least
 const SHUT_AFTER := 3.0      # s after its last move the hatch shuts
 const OPEN_K := 0.98         # the hatch this open before it reaches out
-const INSET := 0.6           # m: a container set down inside - its outer end in from the hull's face
+const INSET := 0.6           # (the first version's)
 const LEAF_CLEAR := 0.25     # m: the pick point's load clear of the open leaf's edge
-const HOUSE_OUT := 0.5       # m: the housing's outer end in from the hull's face
-const ROLL_TIME := 3.5       # s a container takes rolling on into the hold (or out of it)
-const DOOR_OUT := 0.1        # m its doors' bars and handles stand out at its rear end (+z)
+const HOUSE_OUT := 0.5       # m: the bridge's outer end in from the hull's face (and from the starboard wall: WALL_IN)
+const WALL_IN := 0.05        # m: the bridge's ends in from the hold's walls
+const END_CLEAR := 0.27      # m: the trolleys kept in from the bridge's inner end (its end beam: 0.15, a trolley's half 0.15)
+const SLOT_CARRY := 0.08     # m: a container slid into its slot this far over its place
+const TOP_GAP := 0.31        # m: the spreader's bottom, all the way up, under the hatch's top (cables and trolleys over it)
+const LEVEL_ROOM := 2.30     # m: a slot level's bottom this far under the hatch's top at least (SLOT_CARRY + its height + the rig)
+const ROLL_TIME := 3.5       # (the first version's)
+const DOOR_OUT := 0.1        # (the first version's)
 
 var ship: Node3D = null
-var _g := {}                 # its frame (_frame): at, y0, zc, size, xr0, xr1, drop, pick_x, lh, n, the look's numbers
-var _sig := ""               # (what its frame was made from: rebuilt when that changes - a new hull, a new container)
+var _g := {}                 # its frame (_frame): at, y0, zc, size, xr0, xr1, pick_x, lh, n, aisle, slots, cap, the look's numbers
+var _sig := ""               # (what its frame was made from: rebuilt when that changes - a new hull, a new hold)
 var hx := 0.0                # the spreader's middle (x, ship space)
-var lower := 0.0             # how far the spreader's let down from its top
+var lower := 0.0             # how far the spreader's let down from its carrying height (negative: higher)
 var jaw := 0.0               # its jaws: 0 open .. 1 locked
-var _plan: Array = []        # its moves to make ({k: open / x / d / jaw / roll / call, to, ...})
+var _plan: Array = []        # its moves to make ({k: open / x / z / d / jaw / call, to, ...})
 var _mv := {}                # the move under way
 var _busy := false
 var _idle := 0.0             # s since its last move
 var _opened := false         # (it opened the hatch: it shuts it)
 var _carry: Node3D = null    # the container it's working
 var _out: Node3D = null      # the one it set at the pick point
-var _stowed: Array = []      # [container, rolled in?] set down in the hold
+var _stowed: Array = []      # (the first version's: unused)
 var _posed := ""
 
 
@@ -78,63 +95,50 @@ func _process(delta: float) -> void:
 # --- Its interface -----------------------------------------------------------------------------------------------
 
 ## Where a container's bottom middle stands on the loader's deck for it (ship space): beside the hatch, out past the
-## open leaf, its deck "deck_h" over the floor the ship stands on; its basis the container's (its length, z, outward:
-## end-on through the hatch).
+## open leaf, the loader's deck where it rides; its basis the container's (its length, z, outward: end-on through the
+## hatch).
 func pick_point() -> Transform3D:
 	if not _frame():
 		return Transform3D()
-	return Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(_g["pick_x"], _pick_y(), _g["zc"]))
+	return Transform3D(_basis(), Vector3(_g["pick_x"], _pick_y(), _g["zc"]))
 
 
-## Takes `container` (reparented to it, where it stands) and carries it into the hold, sets it down just in from the
-## hatch and lets go, back to its rest; false if busy.
+## Takes `container` (reparented to it, where it stands) into the hold - to the first empty slot - and lets go there,
+## back to its rest; false if busy or the hold's full (nothing taken).
 func take_in(container: Node3D) -> bool:
-	if _busy or container == null or not _frame():
+	if _busy or container == null or not _frame() or free_slots() <= 0:
 		return false
-	_roll_on()
 	_adopt(container, self)
 	_carry = container
+	var slot: Vector3 = (_g["slots"] as Array)[stocked()]
 	var p := container.position
-	var top := p.y + _size().y
-	_go([{"k": "open"}, {"k": "d", "to": 0.0}, {"k": "x", "to": p.x}, {"k": "d", "to": _lower_to(top)},
+	var ax := float(_g["ax"])
+	_go([{"k": "open"}, {"k": "d", "to": _up()}, {"k": "x", "to": ax}, {"k": "z", "to": _g["zc"]}, {"k": "d", "to": 0.0},
+		{"k": "x", "to": p.x}, {"k": "d", "to": _lower_to(p.y + _size().y)},
 		{"k": "jaw", "to": 1.0, "align": Transform3D(_basis(), Vector3(p.x, p.y, _g["zc"]))},
-		{"k": "call", "f": _grab}, {"k": "d", "to": 0.0}, {"k": "x", "to": _g["drop"]},
-		{"k": "d", "to": _lower_to(float(_g["drop_y"]) + _size().y)}, {"k": "jaw", "to": 0.0},
-		{"k": "call", "f": _set_down}, {"k": "d", "to": 0.0}, {"k": "x", "to": _g["drop"]}])
+		{"k": "call", "f": _grab}, {"k": "d", "to": 0.0}, {"k": "x", "to": ax},
+		{"k": "z", "to": slot.z}, {"k": "d", "to": _lower_to(slot.y + SLOT_CARRY + _size().y)}, {"k": "x", "to": slot.x},
+		{"k": "d", "to": _lower_to(slot.y + _size().y)}, {"k": "jaw", "to": 0.0}, {"k": "call", "f": _set_down},
+		{"k": "d", "to": _up()}, {"k": "x", "to": ax}, {"k": "z", "to": _g["zc"]}, {"k": "d", "to": 0.0}])
 	return true
 
 
-## Brings a container out of the hold and sets it at the pick point (then delivered() gives it); false if busy.
+## Brings the last filled slot's container out of the hold and sets it at the pick point (then delivered() gives it);
+## false if busy (or no hold).
 func bring_out() -> bool:
-	if _busy or not _frame():
+	if _busy or not _frame() or int(_g["cap"]) <= 0:
 		return false
-	var c: Node3D = null
-	var rolled := false
-	for k in range(_stowed.size() - 1, -1, -1):   # (one it set down, if there is: taken back out)
-		if is_instance_valid(_stowed[k][0]):
-			c = _stowed[k][0]
-			rolled = bool(_stowed[k][1])
-			_stowed.remove_at(k)
-			break
-	for e: Array in _stowed:   # (anything else at the doorway rolled on in)
-		if is_instance_valid(e[0]) and not bool(e[1]):
-			_roll(e)
-	var plan: Array = [{"k": "open"}]
-	if c == null:
-		c = _new_container()
-		add_child(c)
-		var shut := float(ship.call("cargo_open_k")) < 0.05   # (behind the shut leaf: there at once; else out of the hold)
-		rolled = not shut
-		c.transform = Transform3D(_basis(), _drop_at(rolled))
-		set_meta("held", maxi(0, int(get_meta("held", 0)) - 1))
-	if rolled:
-		plan.append({"k": "roll", "who": c, "from": c.position, "to": _drop_at(false)})
-	_carry = c
-	plan.append_array([{"k": "d", "to": 0.0}, {"k": "x", "to": _g["drop"]}, {"k": "d", "to": _lower_to(float(_g["drop_y"]) + _size().y)},
-		{"k": "jaw", "to": 1.0, "align": Transform3D(_basis(), _drop_at(false))}, {"k": "call", "f": _grab},
-		{"k": "d", "to": 0.0}, {"k": "x", "to": _g["pick_x"]}, {"k": "d", "to": _lower_to(_pick_y() + _size().y)},
-		{"k": "jaw", "to": 0.0}, {"k": "call", "f": _deliver}, {"k": "d", "to": 0.0}, {"k": "x", "to": _g["drop"]}])
-	_go(plan)
+	if stocked() <= 0:   # (asked for one it hasn't: the loaders count - one there all the same, not to leave them waiting)
+		_set_count(1)
+	var slot: Vector3 = (_g["slots"] as Array)[stocked() - 1]
+	var ax := float(_g["ax"])
+	set_meta("slot", slot)
+	_go([{"k": "open"}, {"k": "d", "to": _up()}, {"k": "x", "to": ax}, {"k": "z", "to": slot.z}, {"k": "x", "to": slot.x},
+		{"k": "d", "to": _lower_to(slot.y + _size().y)}, {"k": "call", "f": _from_slot},
+		{"k": "jaw", "to": 1.0, "align": Transform3D(_basis(), slot)}, {"k": "call", "f": _grab},
+		{"k": "d", "to": _lower_to(slot.y + SLOT_CARRY + _size().y)}, {"k": "x", "to": ax}, {"k": "d", "to": 0.0},
+		{"k": "z", "to": _g["zc"]}, {"k": "x", "to": _g["pick_x"]}, {"k": "d", "to": _lower_to(_pick_y() + _size().y)},
+		{"k": "jaw", "to": 0.0}, {"k": "call", "f": _deliver}, {"k": "d", "to": 0.0}, {"k": "x", "to": ax}])
 	return true
 
 
@@ -156,6 +160,20 @@ func busy() -> bool:
 	return _busy
 
 
+## How many containers stand in the hold's slots (the ship's "hold_count").
+func stocked() -> int:
+	if not _frame():
+		return 0
+	return clampi(int(ship.get_meta("hold_count", 0)), 0, int(_g["cap"]))
+
+
+## Empty slots it can fill (0: the hold full - or none).
+func free_slots() -> int:
+	if not _frame():
+		return 0
+	return maxi(0, int(_g["cap"]) - stocked())
+
+
 # --- Its moves ---------------------------------------------------------------------------------------------------
 
 ## (Each frame) Its moves made, the hatch kept open while it works and shut after; its parts posed.
@@ -172,9 +190,6 @@ func step(delta: float) -> void:
 		if _opened and _idle > SHUT_AFTER and clear():
 			ship.call("set_cargo_open", false)
 			_opened = false
-		if not _opened and float(ship.call("cargo_open_k")) < 0.01:
-			_stock()
-	_rolling(delta)
 	_pose()
 
 
@@ -209,15 +224,14 @@ func _run(delta: float) -> void:
 				match str(_mv["k"]):
 					"x":
 						hx = lerpf(float(_mv["from"]), float(_mv["to"]), k)
+					"z":
+						set_meta("bz", lerpf(float(_mv["from"]), float(_mv["to"]), k))
 					"d":
 						lower = lerpf(float(_mv["from"]), float(_mv["to"]), k)
 					"jaw":
 						jaw = lerpf(float(_mv["from"]), float(_mv["to"]), k)
-						if _mv.has("align") and is_instance_valid(_carry):   # (the jaws closing square it up on its deck)
+						if _mv.has("align") and is_instance_valid(_carry):   # (the jaws closing square it up)
 							_carry.transform = (_mv["xf0"] as Transform3D).interpolate_with(_mv["align"], k)
-					"roll":
-						if is_instance_valid(_mv["who"]):
-							(_mv["who"] as Node3D).position = (_mv["from"] as Vector3).lerp(_mv["to"], k)
 				if float(_mv["t"]) < float(_mv["dur"]):
 					return
 				_mv = {}
@@ -230,6 +244,10 @@ func _start(mv: Dictionary) -> void:
 		"x":
 			mv["from"] = hx
 			mv["dur"] = _dur(absf(float(mv["to"]) - hx), TRAVERSE)
+		"z":
+			mv["from"] = _bz()
+			var dz := absf(float(mv["to"]) - _bz())
+			mv["dur"] = _dur(dz, maxf(BRIDGE, dz / BRIDGE_RUN))   # (a long hold's far end: the bridge faster on a long run)
 		"d":
 			mv["from"] = lower
 			mv["dur"] = _dur(absf(float(mv["to"]) - lower), HOIST)
@@ -238,8 +256,6 @@ func _start(mv: Dictionary) -> void:
 			mv["dur"] = CLAMP_TIME
 			if mv.has("align") and is_instance_valid(_carry):
 				mv["xf0"] = _carry.transform
-		"roll":
-			mv["dur"] = ROLL_TIME
 
 
 ## How long a move of `dist` at `speed` takes (none: nothing to move).
@@ -247,9 +263,19 @@ func _dur(dist: float, speed: float) -> float:
 	return 0.0 if dist < 0.001 else maxf(MIN_MOVE, dist / speed)
 
 
-## The spreader let down so its bottom sits on a roof at `top` (ship y).
+## The bridge's z (ship space) - at rest over the hatch.
+func _bz() -> float:
+	return float(get_meta("bz", _g.get("zc", 0.0)))
+
+
+## The spreader let down so its bottom sits on a roof at `top` (ship y) - up to its highest (_up) at the most.
 func _lower_to(top: float) -> float:
-	return maxf(0.0, float(_g["y0"]) + float(_g["su"]) - (top + 0.01))
+	return maxf(_up(), float(_g["y0"]) + float(_g["su"]) - (top + 0.01))
+
+
+## The spreader all the way up (empty, crossing the hold's stacks: its jaws over the tallest).
+func _up() -> float:
+	return float(_g["su"]) - float(_g["su_max"])
 
 
 ## The load locked on: carried with the spreader.
@@ -258,12 +284,22 @@ func _grab() -> void:
 		_adopt(_carry, get_node("Spreader"))
 
 
-## Let go in the hold: it stays where it's set (the hold's - rolled on in when the next comes).
+## Let go in its slot: the hold's now - drawn there by its interior (the ship's "hold_count" one up), this node gone.
 func _set_down() -> void:
 	if is_instance_valid(_carry):
-		_adopt(_carry, get_node("Stowed"))
-		_stowed.append([_carry, false])
+		_carry.queue_free()
 		_carry = null
+	_set_count(stocked() + 1)
+
+
+## The last filled slot's container taken up: a node of its own where it stands, the hold's count one down.
+func _from_slot() -> void:
+	var slot: Vector3 = get_meta("slot", Vector3.ZERO)
+	var c := _new_container()
+	add_child(c)
+	c.transform = Transform3D(_basis(), slot)
+	_carry = c
+	_set_count(stocked() - 1)
 
 
 ## Let go at the pick point: there for the loader.
@@ -275,46 +311,12 @@ func _deliver() -> void:
 		_carry = null
 
 
-## Whatever it set down at the doorway rolled on in (out of the way of the next), anything rolled in before taken
-## into the hold's stock.
-func _roll_on() -> void:
-	for e: Array in _stowed.duplicate():
-		if not is_instance_valid(e[0]):
-			_stowed.erase(e)
-		elif bool(e[1]):
-			_stowed.erase(e)
-			(e[0] as Node3D).queue_free()
-			set_meta("held", int(get_meta("held", 0)) + 1)
-		else:
-			_roll(e)
-
-
-func _roll(e: Array) -> void:
-	e[1] = true
-	var c := e[0] as Node3D
-	c.set_meta("roll", [c.position, _drop_at(true), 0.0])
-
-
-## (Each frame) The containers rolling on into the hold (its floor's rollers).
-func _rolling(delta: float) -> void:
-	for e: Array in _stowed:
-		var c := e[0] as Node3D
-		if not is_instance_valid(c) or not c.has_meta("roll"):
-			continue
-		var r: Array = c.get_meta("roll")
-		r[2] = minf(1.0, float(r[2]) + delta / ROLL_TIME)
-		c.position = (r[0] as Vector3).lerp(r[1], smoothstep(0.0, 1.0, r[2]))
-		if float(r[2]) >= 1.0:
-			c.remove_meta("roll")
-
-
-## The hatch shut: what it set down taken into the hold's stock (freed; counted in its meta "held").
-func _stock() -> void:
-	for e: Array in _stowed:
-		if is_instance_valid(e[0]):
-			(e[0] as Node3D).queue_free()
-			set_meta("held", int(get_meta("held", 0)) + 1)
-	_stowed.clear()
+## The hold's count set (the ship's "hold_count") and its interior told (redrawn now: hold_changed, if it has one).
+func _set_count(n: int) -> void:
+	ship.set_meta("hold_count", clampi(n, 0, int(_g["cap"])))
+	var inside: Variant = ship.get("interior")
+	if inside is Object and is_instance_valid(inside) and (inside as Object).has_method("hold_changed"):
+		(inside as Object).call("hold_changed")
 
 
 ## `n` moved under `parent`, where it is.
@@ -347,8 +349,8 @@ func _new_container() -> Node3D:
 
 # --- Its frame and its parts -------------------------------------------------------------------------------------
 
-## Its numbers from the ship's hatch (cargo_door) and the container's size - worked out again (its parts made again)
-## when either changes; false: no hatch.
+## Its numbers from the ship's hatch (cargo_door), its hold (the metas) and the container's size - worked out again
+## (its parts made again) when any changes; false: no hatch.
 func _frame() -> bool:
 	if ship == null:
 		ship = get_parent() as Node3D
@@ -358,36 +360,53 @@ func _frame() -> bool:
 	if door.is_empty():
 		return false
 	var size := _container_size()
-	var drop: Vector3 = ship.get_meta("container_drop", Vector3.INF)
-	var sig := "%s/%s/%s/%s/%s" % [door["at"], door["w"], door["h"], size, drop]
+	var aisle: Dictionary = ship.get_meta("hold_aisle", {})
+	var slots: Array = ship.get_meta("hold_slots", [])
+	var sig := "%s/%s/%s/%s/%s/%d" % [door["at"], door["w"], door["h"], size, aisle, slots.size()]
 	if sig == _sig:
 		return true
 	var at: Vector3 = door["at"]
 	var L := size.z
-	var LL := (load(LOOK) as GDScript)
-	var f: Dictionary = LL.call("frame", float(door["h"]), float(door["w"]), size)
+	var h := float(door["h"])
+	if aisle.has("hatch_h"):
+		h = minf(h, float(aisle["hatch_h"]))   # (the opening into the hold - lower than the hull's, maybe)
+	var f: Dictionary = (load(LOOK) as GDScript).call("frame", h, float(door["w"]), size)
 	var g := f.duplicate()
 	g["at"] = at
 	g["y0"] = at.y
 	g["zc"] = at.z
 	g["size"] = size
-	g["h"] = float(door["h"])
+	g["h"] = h
 	g["w"] = float(door["w"])
-	g["drop"] = drop.x if drop != Vector3.INF else at.x - INSET - L * 0.5 - DOOR_OUT
-	g["drop_y"] = drop.y if drop != Vector3.INF else at.y + 0.02   # (on the passage's floor, its hazard strips)
+	g["su_max"] = maxf(float(f["su"]), h - TOP_GAP)
 	g["pick_x"] = float((door["lip"] as Vector3).x) + LEAF_CLEAR + L * 0.5
-	g["xr1"] = at.x - HOUSE_OUT
-	g["xr0"] = minf(float(g["drop"]) - float(f["cross"]) - 0.25, float(g["xr1"]) - L - 0.2)
+	var wall0 := float(aisle.get("wall0", at.x - 2.0 * L))
+	var wall1 := float(aisle.get("wall1", at.x))
+	g["xr1"] = minf(at.x - HOUSE_OUT, wall1 - WALL_IN)
+	g["xr0"] = minf(wall0 + WALL_IN, float(g["xr1"]) - L - 0.4)
 	g["lh"] = float(g["xr1"]) - float(g["xr0"])
+	g["ax"] = float(aisle.get("x", float(g["xr1"]) - float(f["cross"]) - 0.2))   # (its rest: over the aisle)
+	g["hx_min"] = float(g["xr0"]) + END_CLEAR + float(f["cross"])
 	var reach := float(g["pick_x"]) + float(f["cross"]) + 0.2 - float(g["xr1"])
-	g["n"] = maxi(2, ceili(reach / (float(g["lh"]) - 0.4)))
+	g["n"] = maxi(2, ceili(reach / maxf(float(g["lh"]) - 0.4, 0.5)))
+	g["aisle"] = aisle
+	# The slots it can work: in fill order, up to the first it can't (too high for its rig, out of its reach).
+	var ok: Array = []
+	for s: Vector3 in slots:
+		if aisle.is_empty() or s.y + LEVEL_ROOM > at.y + h + 0.001 or s.x < float(g["hx_min"]) - 0.001 \
+				or s.x + float(f["cross"]) > float(g["xr1"]) + 0.001:
+			break
+		ok.append(s)
+	g["slots"] = ok
+	g["cap"] = ok.size()
 	var first := _sig == ""
 	_g = g
 	_sig = sig
 	_parts()
-	if first:
-		hx = float(g["drop"])
+	if first or not _busy:
+		hx = float(g["ax"])
 		lower = 0.0
+		set_meta("bz", float(g["zc"]))
 	_posed = ""
 	return true
 
@@ -405,21 +424,17 @@ func _size() -> Vector3:
 	return _g.get("size", Vector3(2.2, 1.9, 3.0))
 
 
-## A container's basis here: its length (z) along the ship's x - end-on through the hatch, its doors outward.
+## A container's basis here: its length (z) along the ship's x - end-on through the hatch, across the ship in its slot.
 func _basis() -> Basis:
 	return Basis(Vector3.UP, PI * 0.5)
 
 
-## Where it sets a container down in the hold (its bottom middle); `rolled`: rolled on in, out of the doorway's sight.
-func _drop_at(rolled: bool) -> Vector3:
-	var p := Vector3(float(_g["drop"]), float(_g["drop_y"]), float(_g["zc"]))
-	if rolled:
-		p.x = maxf(p.x - _size().z - 0.6, minf(p.x, -float(_g["at"].x) + 0.5 + _size().z * 0.5))   # (no further than the far flank)
-	return p
-
-
-## The floor the ship stands on (ship y): the port's word for it, else its legs' (its design's ground), else its rest.
+## The floor the ship stands on (ship y): a loader's word for it (its floor, world y), else the port's, else its legs'
+## (its design's ground), else its rest.
 func floor_y() -> float:
+	if has_meta("floor_gy"):   # (the floor its loaders ride on, world y - what they stand over: the truth)
+		var sp := ship.global_position
+		return ship.to_local(Vector3(sp.x, float(get_meta("floor_gy")), sp.z)).y
 	if ship.has_meta("floor_y"):
 		return float(ship.get_meta("floor_y"))
 	var lay := ShipRig.layout(ship)
@@ -430,9 +445,11 @@ func floor_y() -> float:
 	return -4.4
 
 
-## The pick point's height: the loader's deck "deck_h" over the floor - no higher than it carries (under the hatch's
-## sill, a deck it reaches down to).
+## The pick point's height: the loader's deck "deck_h" over the floor. With a loader's floor (floor_gy) that's all -
+## its deck where it rides, the hoist reaching down to it; without, no higher than it carries through the hatch.
 func _pick_y() -> float:
+	if has_meta("floor_gy"):   # (a loader's word for its floor: its deck where it rides - it never climbs to the arm)
+		return floor_y() + float(get_meta("deck_h", 1.0))
 	return minf(floor_y() + float(get_meta("deck_h", 1.0)), float(_g["y0"]) + float(_g["carry"]))
 
 
@@ -441,21 +458,22 @@ func _mat() -> Material:
 	return EmpireKit.mat("hull", emp) if emp != "" else EmpireKit.mat("hull")
 
 
-## Its parts' nodes (made again for a new frame): the housing, the stages, the trolleys, the spreader with its jaws,
-## the cables; "Stowed" (what it set down in the hold).
+## Its parts' nodes (made again for a new frame): the runway (fixed to the ceiling), the bridge's housing, the stages,
+## the trolleys, the spreader with its jaws, the cables.
 func _parts() -> void:
-	var d: Dictionary = (load(LOOK) as GDScript).call("build", 0, {"h": _g["h"], "w": _g["w"], "size": _g["size"], "lh": _g["lh"], "n": _g["n"]})
+	var a: Dictionary = _g["aisle"]
+	var ceil_gap := float(a.get("ceiling", float(_g["y0"]) + float(_g["h"]) + 0.1)) - float(_g["y0"]) - float(_g["rail_top"])
+	var rz0 := minf(float(a.get("z0", _g["zc"])), float(_g["zc"])) - float(_g["zo"])
+	var rz1 := maxf(float(a.get("z1", _g["zc"])), float(_g["zc"])) + float(_g["zo"])
+	var d: Dictionary = (load(LOOK) as GDScript).call("build", 0, {"h": _g["h"], "w": _g["w"], "size": _g["size"], "lh": _g["lh"], "n": _g["n"],
+		"runway": [rz1 - rz0, clampf(ceil_gap, 0.0, 0.3)]})
 	var mat := _mat()
 	for k in get_children():
-		if k.name in ["Stowed", "Spreader"] or k == _out or k == _carry:
+		if k.name in ["Spreader"] or k == _out or k == _carry:
 			continue
-		if k is MeshInstance3D:
+		if k is MeshInstance3D or k.name == "Stowed":
 			remove_child(k)
 			k.queue_free()
-	if get_node_or_null("Stowed") == null:
-		var s := Node3D.new()
-		s.name = "Stowed"
-		add_child(s)
 	var sp := get_node_or_null("Spreader") as MeshInstance3D
 	if sp == null:
 		sp = MeshInstance3D.new()
@@ -473,6 +491,12 @@ func _parts() -> void:
 		var mi := _mi(d[j[1]], mat)
 		mi.name = j[0]
 		sp.add_child(mi)
+	if d.get("runway") is Mesh:
+		for e in [["Runway0", float(_g["xr0"]) + 0.35], ["Runway1", float(_g["xr1"]) - 0.35]]:
+			var r := _mi(d["runway"], mat)
+			r.name = e[0]
+			r.position = Vector3(float(e[1]), float(_g["y0"]), (rz0 + rz1) * 0.5)
+			add_child(r)
 	var h := _mi(d["housing"], mat)
 	h.name = "Housing"
 	add_child(h)
@@ -501,11 +525,11 @@ func _mi(mesh: Mesh, mat: Material) -> MeshInstance3D:
 
 ## Its parts where its state puts them (only when that changed).
 func _pose() -> void:
-	var key := "%.4f/%.4f/%.3f" % [hx, lower, jaw]
+	var key := "%.4f/%.4f/%.3f/%.4f" % [hx, lower, jaw, _bz()]
 	if key == _posed or get_node_or_null("Housing") == null:
 		return
 	_posed = key
-	var o := Vector3(0, float(_g["y0"]), float(_g["zc"]))
+	var o := Vector3(0, float(_g["y0"]), _bz())
 	var xr1 := float(_g["xr1"])
 	var cx := float(_g["cross"])
 	var e := maxf(0.0, hx + cx + 0.2 - xr1)   # (the stages out as far as the outer trolley needs)

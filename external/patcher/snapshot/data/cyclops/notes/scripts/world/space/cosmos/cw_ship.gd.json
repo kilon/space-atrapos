@@ -20,11 +20,11 @@
    "change": "Does nothing if already elsewhere, so the first record stands."
   },
   "func _place_ship_left": {
-   "hash": "386f284d4692",
-   "role": "On loading a system, puts your ship where the save left it; true if it did.",
-   "how": "In another system it hides it far below and marks it elsewhere; here it finds the station and pad (or a free one), lowers the pad into its lift and sets the ship on it, landed and docked.",
-   "why": "The ship waits in the lift shaft (`LIFT_DEPTH`) like a stored ship rather than sitting on the deck.",
-   "change": "Called from cw_orbits.gd while the system is built. Pad size needs `CosmosShip.HULL_R * 2.6`."
+   "role": "Puts your ship back where you left it (a saved pad in a port).",
+   "how": "Finds the station and pad (or a free one of the ship's pad_need), lowers it, sets the ship on it at its gear_h, landed, legs out, ramp ground at -gear_h.",
+   "why": "A saved game resumes with the ship docked where it was.",
+   "change": "LIFT_DEPTH is the lift's.",
+   "hash": "4fcd027cbd9a"
   },
   "func _recall_ship": {
    "hash": "46bf824fada8",
@@ -34,11 +34,11 @@
    "change": "The ETA numbers are here; pressing B again only reports time left."
   },
   "func _recalling": {
-   "hash": "34e12e2de48c",
-   "role": "Each frame: counts a recall down and, at zero, brings the ship to a free pad of the port you're in.",
-   "how": "Waits while you're not in a port or no pad is free; frees the old pad, puts the ship on the new pad and starts the docking script at phase 2 - down the lift.",
-   "why": "Reusing `_dock` means arrival looks like any docking.",
-   "change": "Retry waits are the 3 s and 5 s. The pad must belong to this hangar's platform."
+   "role": "Counts down your ship's recall and brings it down this port's lift.",
+   "how": "Waits till you're in a port; takes a pad of this platform big enough (pad_need), frees the old pad, places the ship landed at its gear_h.",
+   "why": "Your ship comes to you, not you to it.",
+   "change": "ETAs in _recall_ship.",
+   "hash": "1887161f68d2"
   },
   "func _ride_through": {
    "hash": "ee4fff2be73c",
@@ -90,11 +90,11 @@
    "change": "Called each frame from cw_frame.gd; keep it cheap."
   },
   "func walker_bumps": {
-   "hash": "4cc022c52199",
-   "role": "Keeps you out of solid things on foot: people, hulls, big creatures, the landed ship's legs, dungeon walls, towns, builds, bridges, harbours, deposits, dug ground and cave ceilings, boulders and the sea floor.",
-   "how": "Each test pushes your position out sideways along the ground; the total push is noted as a wall (for climbing). Aboard a ship or a preview deck it does nothing; a harbour's buildings and cargo come from `CosmosSea.push_walker`.",
-   "why": "Only the walker moves, so pushes are cheaper than physics bodies for every rock.",
-   "change": "The legs list copies MinoanShip.LEGS (its comment still says CosmosShip._build): keep the two in step. Called each step by CosmosWalker."
+   "role": "Keeps the walker out of the landed ship, other ships and solid things outside.",
+   "how": "Aboard: nothing (the deck's walls hold). Outside: NPC ships, hulls, creatures; your landed ship's legs (leg_feet - its design's) pushed off; dungeons, caves, towns, trees.",
+   "why": "One place for the outdoors' solids.",
+   "change": "Leg radius 1.6 m here.",
+   "hash": "c7f61ee1ef12"
   },
   "func ship_call": {
    "hash": "51ff7b196bd9",
@@ -104,11 +104,11 @@
    "change": "Each case sets `_call` with a kind (\"pick\", \"up\", \"down\") that `_ship_calling` plays."
   },
   "func _landing_spot_near": {
-   "hash": "d7e110d37083",
-   "role": "Finds a clear, level place for the ship 40-140 m from you, or a town's landing field if you're in one.",
-   "how": "Tries rings of 10 directions outward, skipping cleared town ground, and asks `_spot_why` until a spot passes; the ship faces away so its ramp points at you.",
-   "why": "Called ships mustn't land on houses or slopes.",
-   "change": "Rings are the four radii. Returns `Transform3D()` when none is found."
+   "role": "A clear, level spot for the ship near you (a town's field first), as its landed transform.",
+   "how": "A town: its landing field, at the ship's gear_h; else rings round you, the first spot _spot_why accepts, its tail toward you.",
+   "why": "A called ship lands where you can walk to its ramp.",
+   "change": "Ring radii here.",
+   "hash": "611f2ea40a31"
   },
   "func _ship_calling": {
    "hash": "ea04e826e57f",

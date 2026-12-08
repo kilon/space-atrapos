@@ -16,11 +16,11 @@
    "change": "`pad`, `traffic` and `hire` each take over flying when set; only one should be active. `rec_id` links to Galaxy.traders, so the economy sees its arrivals."
   },
   "func setup": {
-   "hash": "9e40a8249b8d",
-   "role": "Turns a fresh node into a ship of a kind and empire: its hull, strength, speed, label, and engine glows and plumes.",
-   "how": "Seeds its random generator, picks a hull kind (traders vary between trader, freighter and hauler), builds it with CosmosHull, sets stats per kind, and puts a glow quad (and, outside the web renderer, a plume cone) at each nozzle under the hull holder so they bank with it.",
-   "why": "The seed makes the same ship look the same each time it is spawned; parenting glows to the holder keeps them aligned when the hull leans.",
-   "change": "New kinds need a hull mapping and a `match` branch here and a brain in `_process`. Glow and plume materials are cached per empire; don't make one per ship."
+   "role": "Turns a fresh node into a ship of a kind and empire flying one design of the shared catalogue: its hull, strength, speed, label, and engine glows and plumes.",
+   "how": "Seeds its random generator; takes the design given, or draws one (`design_for`; `hull_as` asks for a build); keeps it in the meta `design_id`; builds ShipDesigns.hull_of(design) with CosmosHull.place_of (EmpireHulls' hull or MinoanShip's) and rates it from the design's numbers (`_rate`). With no design at all it falls back to the old kind hull and kind numbers (`_rate_kind`). Then a glow quad (and, outside the web renderer, a plume cone) at each nozzle under the hull holder so they bank with it.",
+   "why": "One catalogue for everyone: an NPC flying a design looks and fights like your ship of that design. The seed makes the same ship the same each time it is spawned; the design in a meta, not a variable, so the script hot-reloads.",
+   "change": "New kinds: a `FLIES` entry and a brain in `_process`. Spawn sites should pass the design (drawn ahead so its hull can be built first - CosmosHull.ready_design). Glow and plume materials are cached per empire; don't make one per ship.",
+   "hash": "9c72b76410cd"
   },
   "var _glow_mesh": {
    "hash": "0e5170057400",
@@ -291,6 +291,53 @@
    "how": "Nothing for a hull without a hatch; else cargo_hatch.gd's `step` with the hull's holder (`_hold`, or the ship) as parent; the first time the leaf is made it gets a 900 m draw range.",
    "why": "The leaf is a child of the hull's holder so it moves and poses with it; past 900 m its hole is too small to see, so it isn't drawn.",
    "change": "The draw range is the 900 here; the leaf's look is cargo_hatch.gd's `leaf_mesh`."
+  },
+  "const SIM_REF": {
+   "role": "The scale from a design's numbers to 3D (the Atrapos's 100 hull, 100 shields, 420 speed stand for CosmosShip's MAX_HULL, MAX_SHIELD, MAX_SPEED), the share of hull and shields NPCs get, the Minoans' Atrapos id, and what each kind of ship flies (`FLIES`: classes drawn one at a time, or a civil role).",
+   "change": "NPC_HULL_K / NPC_SHIELD_K are the balance knobs: raise them and every NPC is tougher (raiders ~100 hull + ~60 shields at 0.25 / 0.3). Repeat a class in `FLIES` to make it commoner. tests/test_npc_designs.gd checks the raiders' average.",
+   "hash": "ccf9f2ec3bb0"
+  },
+  "func design_id": {
+   "role": "The design this ship flies, or \"\".",
+   "how": "Reads the meta `design_id` set in setup.",
+   "why": "A meta, not a member variable: live ships keep working through a hot reload.",
+   "change": "Ships made before designs have none; cw_traffic lets them go out of sight and flies them again.",
+   "hash": "745a3b9c7dc6"
+  },
+  "func _rate": {
+   "role": "Sets its hull, shields and speed from its design's numbers.",
+   "how": "Shipyard.stats(design) scaled as CosmosShip.apply_upgrades scales yours (MAX_* over SIM_REF), hull and shields then times NPC_HULL_K / NPC_SHIELD_K; rounded.",
+   "why": "Better designs are tougher and faster for them as for you, while fights stay about as long as before.",
+   "change": "Unknown designs keep whatever numbers the ship has.",
+   "hash": "7a3eae6cef58"
+  },
+  "func _rate_kind": {
+   "role": "Its numbers by kind when it flies no design (the numbers ships had before designs).",
+   "how": "A table by kind: shields, hull (traders by their hull's size), speed.",
+   "why": "A fallback so an odd build with no matching design (a pirates' hauler in a test) still works.",
+   "change": "Only used when no design fits; normal spawns never reach it.",
+   "hash": "23e8e896343c"
+  },
+  "func design_for": {
+   "role": "Draws the design a ship of a kind and empire flies.",
+   "how": "Pirates fly the pirates'. A requested build (`hull_as`) goes to `_of_hull`. Otherwise a class is drawn from `FLIES[k]`, then a design of it (`_pick`: own empire's, else independents'). Minoan patrols and invaders take the Atrapos 30% of the time.",
+   "why": "Static and seeded by the caller's generator: the spawn sites can draw the design ahead, wait for its hull, and get the same ship for the same seed.",
+   "change": "Change the mix in `FLIES`; add special cases (an empire's flagship) here.",
+   "hash": "f65831e0d039"
+  },
+  "func _of_hull": {
+   "role": "A design built as a given CosmosHull kind - for spawns that need a size (a field's pad, a pilot's small trader).",
+   "how": "Scores every non-capital design of the empire or the independents whose hull_of kind matches: exactly the kind's size first, then its own empire's, then civil before warships; draws among the best. Never MinoanShip's.",
+   "why": "Pads have fixed lengths and boarding needs fitted rooms, so size and a boardable hull beat the empire's look.",
+   "change": "\"\" when nothing fits: setup then builds the old kind hull.",
+   "hash": "e33c9534fa88"
+  },
+  "func _pick": {
+   "role": "One design of the given classes or civil roles: the empire's own, else the independents'.",
+   "how": "Filters the catalogue (no capitals, no one-offs, an optional test), splits own and independent, draws with the generator; if none, tries the wider class list once.",
+   "why": "A ship looks like who it flies for when it can; the generator keeps it repeatable.",
+   "change": "`own_only` stops the fallback to independents.",
+   "hash": "78938569b16f"
   }
  }
 }

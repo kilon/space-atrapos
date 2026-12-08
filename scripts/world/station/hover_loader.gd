@@ -237,7 +237,7 @@ func _process(delta: float) -> void:
 func _serve_npc(delta: float) -> void:
 	var s := _ship()
 	var down: bool = s != null and float(s.get("_down")) > Cosmos.LIFT_DEPTH * 0.95 and int(s.get("_pad_phase")) == 3
-	if down and (not has_meta("served") or get_meta("served") != s):
+	if down and (not has_meta("served") or get_meta("served") != s) and _hold_known(s, delta):
 		set_meta("served", s)
 		var plan: Dictionary = s.get_meta("cargo_plan") if s.has_meta("cargo_plan") else {}
 		var rid := str(s.get("rec_id")) if s.get("rec_id") != null else ""
@@ -247,6 +247,10 @@ func _serve_npc(delta: float) -> void:
 		var takes := _takes_containers()
 		var off := int(split(_total(plan.get("unload", {})))[0]) if takes else 0
 		var on := int(split(_total(plan.get("load", {})))[0]) if takes else 0
+		var arm := _arm() if takes else null
+		if arm != null and arm.has_method("free_slots"):   # (out what its hold has; in what room it has then)
+			off = mini(off, int(arm.call("stocked")))
+			on = mini(on, int(arm.call("free_slots")) + off)
 		for k in off:
 			_give("out")
 		for k in on:
@@ -261,6 +265,18 @@ func _serve_npc(delta: float) -> void:
 	if down and any:
 		s.set_meta("loading", true)
 	step(delta)
+
+
+## Whether its ship's hold is known (its slots told - "hold_slots": its insides built, on a worker - asked for here; or
+## no containers for it at all); a ship whose insides don't come in 20 s served as it is.
+func _hold_known(s: Node3D, delta: float) -> bool:
+	if s.has_meta("hold_slots") or not _takes_containers() or not s.has_method("make_interior"):
+		remove_meta("hold_wait")
+		return true
+	s.call("make_interior")
+	var w := float(get_meta("hold_wait", 0.0)) + delta
+	set_meta("hold_wait", w)
+	return w > 20.0
 
 
 ## Units of a manifest's goods ({good: units}).
@@ -313,8 +329,25 @@ func _watch() -> void:
 func carry(n: int) -> void:
 	if not _takes_containers():
 		return
-	for k in mini(int(split(n)[0]), MAX_TRIPS * 3):
+	var k := mini(int(split(n)[0]), MAX_TRIPS * 3)
+	var arm := _arm()
+	if arm != null and arm.has_method("free_slots"):   # (no more in than the hold has room for, no more out than it holds)
+		if n > 0:
+			k = mini(k, int(arm.call("free_slots")) - _pending("in"))
+		else:
+			k = mini(k, int(arm.call("stocked")) - _pending("out"))
+	for i in maxi(k, 0):
 		_give("in" if n > 0 else "out")
+
+
+## The crew's trips of `kind` ("in" / "out") queued or under way, not yet handed over at the ship.
+func _pending(kind: String) -> int:
+	var n := 0
+	for h in crew():
+		n += (h.get("_queue") as Array).count(kind)
+		if str(h.get("_trip")) == kind and str(h.get("_phase")) not in ["hand", "back_out", "lower"]:
+			n += 1
+	return n
 
 
 ## Whether its ship takes containers: it has a cargo arm (cargo_arm.gd's of: null - no hatch - boxes only); or, that
@@ -478,6 +511,11 @@ func _hand_over(hd: Dictionary, delta: float) -> bool:
 	if arm != null and is_instance_valid(arm):
 		if _trip == "in":
 			if _carry:
+				if arm.has_method("free_slots") and int(arm.call("free_slots")) <= 0 and not bool(arm.call("busy")):
+					if _clamp_to(1.0, delta):
+						_trip = "out"   # (the hold full: no room for it - taken back to its place in the rack)
+						return true
+					return false
 				if not _clamp_to(0.0, delta):
 					return false
 				var ld := get_node_or_null("Holder/Load") as Node3D
@@ -577,6 +615,88 @@ func _door_mine() -> bool:
 	return true
 
 
+## Its footprint as circles in the port's floor plan, [centre, radius] (flat, y 0), along its length: the nose and the
+## carried container (3 m long, 2.2 m wide over its deck - 1.15 m circles; empty, its 2 m wide hull's), then the cab.
+func _discs(at := Vector3.INF) -> Array:
+	var p := position if at == Vector3.INF else at
+	var fz := Basis(Vector3.UP, _yaw) * Vector3(0, 0, 1)
+	var r := 1.15 if _carry else 1.0
+	return [[p + fz * -1.4, r], [p + fz * 0.0, r], [p + fz * 1.75, 1.0]]
+
+
+const APART := 1.0   # m kept clear between two loaders' footprints (their containers never touch)
+
+
+## How far two loaders' footprints are into the clear space kept between them (APART) - > 0: too close.
+func _overlap(o: Node3D, at := Vector3.INF) -> Array:
+	var worst := 0.0
+	var push := Vector3.ZERO
+	for a: Array in _discs(at):
+		for b: Array in o.call("_discs"):
+			var d := Vector3(a[0].x - b[0].x, 0, a[0].z - b[0].z)
+			var into: float = float(a[1]) + float(b[1]) + APART - d.length()
+			if into > worst:
+				worst = into
+				push = d.normalized() if d.length() > 0.01 else Vector3(1, 0, 0)
+	return [worst, push]
+
+
+## Would going `reach` m along `dir` bring it too close to `o`? (and closer than it is now).
+func _too_close_ahead(o: Node3D, dir: Vector3, reach: float) -> bool:
+	var now := float(_overlap(o)[0])
+	for f: float in [0.5, 1.0]:
+		var into := float(_overlap(o, position + dir * reach * f)[0])
+		if into > 0.0 and into > now + 0.01:
+			return true
+	return false
+
+
+## Its right of way among the port's loaders (higher keeps its line, lower steps aside): close work at the rack or the
+## ship first, then the turn at the hatch, then a trip under way; idle ones in their places are never moved.
+func _rank() -> int:
+	if _phase in ["rack_line", "rack_in", "rack_lift", "rack_out", "line_up", "in_to_pick", "hand", "back_out", "lower"]:
+		return 4
+	if _door_mine_now():
+		return 3
+	if busy():
+		return 2
+	return 5   # (parked: it stays put)
+
+
+## (Each frame) Out of another loader's clear space: the one of lower rank (ties: the newer) eases aside - never through.
+func _keep_apart() -> void:
+	var hangar := get_parent()
+	if hangar == null:
+		return
+	var mine := _rank()
+	if mine >= 4:
+		return
+	var wh := hangar.get_node_or_null("Warehouse")
+	if wh and bool(wh.call("contains", position, 0.0)):
+		return   # (inside: its lanes and places keep them apart)
+	for o in hangar.get_children():
+		if o == self or not (o is Node3D) or o.get_script() != get_script() or o.is_queued_for_deletion():
+			continue
+		if Vector2(o.position.x - position.x, o.position.z - position.z).length() > 9.0:
+			continue
+		if wh and bool(wh.call("contains", o.position, 0.0)):
+			continue
+		var r := _overlap(o)
+		if float(r[0]) <= 0.0:
+			continue
+		var theirs := int(o.call("_rank"))
+		if theirs < mine or (theirs == mine and o.get_instance_id() > get_instance_id()):
+			continue   # (it's the one to yield)
+		var step := minf(float(r[0]), 4.0 * get_process_delta_time() + 0.02)
+		position += (r[1] as Vector3) * step
+
+
+## (Holding the turn at the ship's hatch now? - asking, not taking it.)
+func _door_mine_now() -> bool:
+	var ld := _lead()
+	return ld != null and int(ld.get_meta("door_by", 0)) == get_instance_id()
+
+
 ## Its turn at the ship given up once it's done there and away.
 func _door_free() -> void:
 	var ld := _lead()
@@ -590,12 +710,44 @@ func _door_free() -> void:
 		ld.set_meta("door_by", 0)
 
 
-## Where it waits its turn at the ship: further out, to one side or the other.
+## Where it waits its turn at the ship: further out, to one side or the other - the side clear of the way the one at
+## the hatch is taking to it (a waiting place in its path deadlocked them: it stood still for one that waited for it).
 func _wait_at() -> Vector3:
 	var fc: Vector3 = _hand["face"]
 	var side := fc.cross(Vector3.UP)
 	var i := maxi(1, crew().find(self))
-	return Vector3(_hand["stand"]) - fc * WAIT_OUT + side * (3.6 * (1.0 if i % 2 == 1 else -1.0))
+	var stand := Vector3(_hand["stand"])
+	var pick := Vector3.INF
+	var best := -1.0
+	var holder := _door_holder()
+	for sg: float in ([1.0, -1.0] if i % 2 == 1 else [-1.0, 1.0]):
+		var q := stand - fc * WAIT_OUT + side * (3.6 * sg)
+		if holder == null:
+			return q
+		var d := _seg_dist(Vector2(q.x, q.z), Vector2(holder.position.x, holder.position.z), Vector2(stand.x, stand.z))
+		if d > 5.0:
+			return q
+		if d > best:
+			best = d
+			pick = q
+	return pick
+
+
+## The crew-mate holding the turn at the ship's hatch (not this one), or null.
+func _door_holder() -> Node3D:
+	var ld := _lead()
+	var by := int(ld.get_meta("door_by", 0)) if ld else 0
+	if by == 0 or by == get_instance_id() or not is_instance_id_valid(by):
+		return null
+	var o := instance_from_id(by) as Node3D
+	return o if o and o.get_parent() == get_parent() else null
+
+
+## The distance from `p` to the segment `a`-`b` (flat).
+static func _seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab := b - a
+	var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+	return p.distance_to(a + ab * t)
 
 
 ## Another of the crew with a trip to the ship still to make (the hatch kept open for it)?
@@ -724,6 +876,13 @@ func _round_ship(a: Vector3, b: Vector3) -> Vector3:
 		return Vector3.INF   # (already by it - at its door: straight)
 	if absf(lb.x) < hx - 0.5 and absf(lb.y) < hz - 0.5:
 		return Vector3.INF
+	if absf(lb.x) < hx and absf(lb.y) < hz:   # (it's in the margin round its ship: made for where that margin's edge is nearest it)
+		if hx - absf(lb.x) < hz - absf(lb.y):
+			lb.x = signf(lb.x) * (hx + 0.3)
+		else:
+			lb.y = signf(lb.y) * (hz + 0.3)
+		if not _seg_hits_box(la, lb, hx, hz):
+			return Vector3.INF   # (that edge in sight: straight on)
 	var best := Vector2.INF
 	var bl := INF
 	for cx in [-1.0, 1.0]:
@@ -838,7 +997,9 @@ func _blocked(dir: Vector3) -> bool:
 		if o == self or not (o is Node3D) or o.get_script() != get_script() or not o.busy():
 			continue   # (one parked, idle: not in the way of anything that matters)
 		var to := Vector3(o.position.x - position.x, 0, o.position.z - position.z)
-		if to.length() < minf(reach, 6.0) and to.normalized().dot(dir) > 0.5:
+		if _too_close_ahead(o, dir, reach) or (to.length() < minf(reach, 6.0) and to.normalized().dot(dir) > 0.5):
+			if _door_mine_now() and str(o.get("_phase")) == "to_door" and o.call("_door_holder") == self:
+				continue   # (one waiting its turn at the hatch - for this one: it never holds this one up, it moves aside)
 			if not o.has_meta("waiting") or o.get_instance_id() < get_instance_id():
 				return true
 	return false
@@ -888,6 +1049,7 @@ func _hand_now() -> Dictionary:
 	var arm := _arm()
 	if arm != null:
 		arm.set_meta("deck_h", dh)
+		arm.set_meta("floor_gy", hangar.global_position.y)   # (its floor: the arm reaches down to its deck there)
 		var pick: Transform3D = arm.call("pick_point")
 		var P := hangar.global_transform.affine_inverse() * s.global_transform * pick
 		var cz := P.basis.z
@@ -921,6 +1083,7 @@ func _hand_now() -> Dictionary:
 ## speeding up and slowing), its clamps, the plumes' beat, its container - on its deck, sliding through a hatch, or
 ## not there.
 func _place(delta := 0.0) -> void:
+	_keep_apart()
 	basis = Basis(Vector3.UP, _yaw)
 	var holder := get_node_or_null("Holder") as Node3D
 	if holder == null:

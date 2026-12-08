@@ -134,6 +134,9 @@ func _talker_name() -> String:
 
 
 func _port_line(kind: String, role: String) -> String:
+	var own := str(hangar.call("staff_line", kind, role)) if hangar and is_instance_valid(hangar) and hangar.has_method("staff_line") else ""
+	if own != "":
+		return own   # (a line of their own: the warehouse's foreman - CosmosHangar.staff_line)
 	var st_name := label_of(port_station()) if port_station() else "the station"
 	var t: String = PORT_LINES.get(kind, {}).get(role, "")
 	return t % st_name if t.contains("%s") else t

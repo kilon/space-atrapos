@@ -7,19 +7,19 @@ extends SubViewportContainer
 ## workers (nothing heavy in a frame): the view is empty till it's in. No class name (loaded by path - live reload):
 ##   const AssetView := preload("res://scripts/ui/asset_view.gd")
 ##   var v := AssetView.new(); v.custom_minimum_size = Vector2(420, 300); box.add_child(v)
-##   v.show_ship("traced_athens_dromeus")    # a ship class (Shipyard / EnemyTypes id; "player": yours)
+##   v.show_ship("traced_athens_dromeus")    # a ship class (a design id - Shipyard / EnemyTypes)
 ##   v.show_character("minoan")               # a character (an art id of Characters)
 ##   v.show_character("guard", "bust")         # head and shoulders (a comms portrait)
 ## Where a live view a row would be too much (a list's icons, the HUD gauge's outline), the model rendered once into
 ## a texture kept for the run (`icon`: handed out at once, filled in when it's drawn):
 ##   pic.texture = AssetView.icon("ship", "traced_athens_dromeus", 192)
-##   gauge.silhouette = AssetView.icon("ship", "player", 256, "top")    # seen from above, nose up
+##   gauge.silhouette = AssetView.icon("ship", "traced_minoa_atrapos", 256, "top")    # seen from above, nose up
 
 const SELF := "res://scripts/ui/asset_view.gd"
 const Characters := preload("res://scripts/world/models/android/characters.gd")
 
-## The ship classes' hulls in 3D: a class's empire flies its own designs (EmpireHulls) - the small ones as its
-## patrols, the big ones (BIG_CLASSES) as its traders - the variant picked by the class (the same one every time).
+## The ship classes' hulls in 3D: ShipDesigns.hull_of's (its empire's EmpireHulls design, or the Atrapos's
+## MinoanShip). (BIG_CLASSES: unused since hull_of - kept till a publish, live reload.)
 const BIG_CLASSES := ["freighter", "frigate", "cruiser", "battleship", "dreadnought"]
 const FOV := 30.0
 const TURN := 0.32                     # (rad a second: the slow turn)
@@ -50,7 +50,7 @@ func _init() -> void:
 	_cam = _vp.get_node("Camera")
 
 
-## A ship class's hull (a Shipyard / EnemyTypes id; "player" or "": your own ship).
+## A ship class's hull (a design id - Shipyard / EnemyTypes; "": the Atrapos).
 func show_ship(ship_id: String, how := "three_quarter") -> void:
 	_show("ship", ship_id, how)
 
@@ -334,19 +334,15 @@ static func _pump() -> void:
 class ModelSource:
 	static var _char_jobs := {}        # art id -> Jobs id (a character being made on a worker)
 
-	## A ship class's design: [empire (EmpireHulls'), hull kind (CosmosHull's), its half length (m), variant].
+	## A ship class's design: [empire (EmpireHulls'), hull kind (CosmosHull's), its half length (m), variant] -
+	## ShipDesigns.hull_of's, the one mapping of a design to its hull (for you and everyone).
 	static func ship_spec(ship_id: String) -> Array:
-		var t := EnemyTypes.get_type(ship_id) if EnemyTypes.has_type(ship_id) else {}
-		var cls := str(t.get("class", "fighter"))
-		var owner := ShipDesigns.owner_of(ship_id) if not t.is_empty() else ""
-		var emp := owner if EmpireKit.LOOKS.has(owner) or owner == "pirates" else ""
-		var big := cls in BIG_CLASSES
-		var hk := ("trader" if big else ("pirate" if emp == "pirates" else "patrol"))
-		var reach := CosmosHull.size_of(hk, emp) * 11.0
-		return [emp, hk, reach, absi(hash(ship_id)) % EmpireHulls.VARIANTS]
+		var h := ShipDesigns.hull_of(Shipyard.design_id(ship_id))
+		return [h["emp"], h["kind"], h["reach"], h["variant"]]
 
+	## Built as MinoanShip's hand-made hull (the Atrapos - hull_of's "minoan")?
 	static func _yours(ship_id: String) -> bool:
-		return ship_id == "" or ship_id == "player" or ship_id == "yours"
+		return bool(ShipDesigns.hull_of(Shipyard.design_id(ship_id)).get("minoan", false))
 
 	static func ready(k: String, i: String) -> bool:
 		if k == "ship":

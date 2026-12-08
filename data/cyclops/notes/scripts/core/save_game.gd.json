@@ -110,9 +110,9 @@
    "change": "Anything added to the wrapper in `save_game` must be added here too. Parts are copied over several frames, so the save mixes a few frames of state - fine for an autosave. Don't touch nodes in the task - it runs off the main thread."
   },
   "func summarize": {
-   "hash": "a63adb3a8ed3",
+   "hash": "f1f50fb8cade",
    "role": "The slot list's line for a save: system, planet (if landed), ship and credits.",
-   "how": "Reads the player part of the state, the current system from Galaxy, names from Planets and Shipyard.",
+   "how": "Reads the player part of the state, the current system from Galaxy, names from Planets and Shipyard (an older save's \"player\" ship, or none: the Atrapos - Shipyard.design_id).",
    "why": "Stored in the save so the lists show where you were without loading the game.",
    "change": "A new field here shows up only in new saves; the list UI must cope with it missing in older ones."
   },

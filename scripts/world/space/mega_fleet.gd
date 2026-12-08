@@ -292,7 +292,11 @@ func _escorts(m: Node3D, delta: float) -> void:
 	if cosmos.focus().global_position.distance_to(m.global_position) > ESCORT_NEAR:
 		return
 	var emp := str(m.record.get("empire", ""))
-	if not CosmosHull.ready("patrol", emp):
+	if str(s.get("esc_design", "")) == "":   # (the next escort's ship: one of its empire's warships - drawn once, launched once it's made)
+		var dr := RandomNumberGenerator.new()
+		dr.seed = randi()
+		s["esc_design"] = CosmosNpcShip.design_for("patrol", emp, dr)
+	if not CosmosHull.ready_design(str(s["esc_design"])):
 		return
 	var used := {}
 	for x in esc:
@@ -301,7 +305,8 @@ func _escorts(m: Node3D, delta: float) -> void:
 		if used.has(i):
 			continue
 		var x := CosmosNpcShip.new()
-		x.setup("patrol", cosmos, randi(), emp)
+		x.setup("patrol", cosmos, randi(), emp, "", str(s["esc_design"]))
+		s.erase("esc_design")
 		x.label = "%s escort - the %s" % [Galaxy.EMPIRES.get(emp, {}).get("short", "Fleet"), str(m.record.get("name", ""))]
 		x.set_meta("slot", i)
 		x.traffic = self

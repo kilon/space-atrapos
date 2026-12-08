@@ -30,6 +30,27 @@
    "how": "Asks EmpireHulls.ready for the design and size.",
    "why": "Traffic waits for it before launching, so building never stalls a frame.",
    "change": "Keep the kind mapping and size the same as `build`."
+  },
+  "func place_of": {
+   "role": "Builds a design's hull (ShipDesigns.hull_of's dictionary) into a node and returns its engine nozzles.",
+   "how": "MinoanShip.place_npc for the Minoan hull; else EmpireHulls.place with the empire, the kind's design (`DESIGN`), the size and the variant.",
+   "why": "The same hull for anyone flying a design - you or an NPC.",
+   "change": "Check `ready_of` first, or the build is waited for on the main thread.",
+   "hash": "320c9eeb5401"
+  },
+  "func ready_of": {
+   "role": "Whether a design's hull is built; starts the build if not.",
+   "how": "MinoanShip.npc_ready for the Minoan hull; else EmpireHulls.ready for that one variant and size.",
+   "why": "Spawn sites launch a ship only when its hull is made.",
+   "change": "Pair with place_of.",
+   "hash": "3af2b9c687a9"
+  },
+  "func ready_design": {
+   "role": "ready_of for a design id.",
+   "how": "Looks up ShipDesigns.hull_of(id).",
+   "why": "Spawn sites hold design ids.",
+   "change": "-",
+   "hash": "b85a57c3e68a"
   }
  }
 }

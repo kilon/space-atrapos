@@ -44,11 +44,11 @@
    "change": "Keep `follow` first: the shake turns the camera after it has been placed."
   },
   "func follow": {
-   "hash": "13d23411c867",
-   "role": "Places the camera: on foot, in the cockpit, or behind the ship.",
-   "how": "First the cockpit's fill light on or off (`_fill`). On foot `_follow_walker`; in the cockpit `_follow_cockpit`; else eases its turn towards the ship's, lets the look angles drift back, glides its zoom (\"zoom_s\") to `zoom`, puts it at `OFFSET * zoom` in that frame, pushes it clear of ground and solids, aims ahead and above, and widens the field of view with speed.",
-   "why": "The lag lets you see the ship bank and pitch; the glide makes the wheel's steps smooth; the wider view sells speed.",
-   "change": "Keep the two Cosmos clearance calls after any change to `pos`; they are what stops clipping."
+   "role": "Each frame: the camera on the walker, in the cockpit, or behind the ship.",
+   "how": "On foot: _follow_walker; in the cockpit: _follow_cockpit; else it slerps toward the ship's rotation, sits at OFFSET scaled by the wheel's zoom and the ship's cam_scale (its size), kept above ground and clear of solids, looks ahead, and widens its FOV with speed.",
+   "why": "One distance doesn't suit a fighter and a hauler: the ship tells how big it is.",
+   "change": "OFFSET, LOOK_AHEAD, LOOK_UP for the framing; CosmosShip.cam_scale for the size.",
+   "hash": "8f4e9ec24f97"
   },
   "func _follow_walker": {
    "hash": "a38b2ea354e4",
@@ -114,11 +114,11 @@
    "hash": "cf6ed4c7deee"
   },
   "func cockpit_eye": {
-   "role": "Where the pilot's eyes are in the ship's own space.",
-   "how": "ShipInteriorLook.PILOT_EYE: over the throne, forward under the bridge's glass.",
-   "why": "The look owns the seat; the camera just reads it.",
-   "change": "Move the seat in ShipInteriorLook (SEAT, DAIS, PILOT_EYE together).",
-   "hash": "1714ddc7d8f5"
+   "role": "The pilot's eyes in the ship's space.",
+   "how": "The target's pilot_eye (your ship: the Atrapos's or a fitted hull's seat), else ShipInteriorLook.PILOT_EYE.",
+   "why": "First person sits where the hull's seat is.",
+   "change": "CosmosShip.pilot_eye.",
+   "hash": "77cdd3a5dc72"
   },
   "func _follow_cockpit": {
    "role": "Places the camera at the pilot's eyes, turning with the ship.",

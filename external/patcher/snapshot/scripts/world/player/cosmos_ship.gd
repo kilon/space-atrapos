@@ -128,8 +128,8 @@ func apply_upgrades() -> void:
 	var data: Node = CosmosGame.data
 	if data == null:
 		return
-	var base := Shipyard.stats("player")
-	var cls := Shipyard.stats(str(data.ship_class))
+	var base := Shipyard.stats(Shipyard.STARTER)   # (the Atrapos's: the 3D game's numbers are its)
+	var cls := Shipyard.stats(Shipyard.design_id(str(data.ship_class)))
 	max_hull = MAX_HULL * (float(cls["hull"]) + data.mod("max_hull")) / float(base["hull"])
 	max_shield = MAX_SHIELD * (float(cls["shields"]) + data.mod("max_shields")) * maxf(0.1, 1.0 + data.mod("max_shields_mult")) / float(base["shields"])
 	speed_k = float(cls["speed"]) * (1.0 + data.mod("speed_mult")) / float(base["speed"])
@@ -165,7 +165,7 @@ func _fire_guns(delta: float) -> void:
 			continue
 		g["cool"] = g["interval"]
 		_side = -_side
-		var muzzle := global_position + global_basis.x * 17.0 * _side - global_basis.z * 8.0
+		var muzzle := global_position + global_basis.x * float(get_meta("muzzle_x", 17.0)) * _side - global_basis.z * float(get_meta("muzzle_z", 8.0))
 		var b := CosmosBolt.fire(cosmos, muzzle, at - muzzle, "player", float(g["damage"]), true)
 		b.velocity = (at - muzzle).normalized() * CosmosBolt.PULSE_SPEED + velocity   # (fast, and carried on your own speed)
 		b.life = CosmosBolt.PULSE_LIFE
@@ -264,6 +264,7 @@ func _ground_states(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
+	_hull_heal(delta)
 	_gear_step(delta)
 	_cargo_step(delta)
 	if hull > 0.0 and hull < max_hull:
@@ -448,14 +449,21 @@ func _engines(_delta: float) -> void:
 # --- The hull ------------------------------------------------------------------
 
 var _hull: Node3D
-var interior: CosmosShipInterior
+var interior: Node3D            # (its insides: CosmosShipInterior - the Atrapos's; a fitted hull's, your_hull_interior.gd)
+const FITTED := "res://scripts/world/player/your_hull_interior.gd"
 
 
 func _build() -> void:
+	var sp := _wanted_spec()
+	set_meta("hull_spec", sp)
+	set_meta("hull_plan", str(sp))
+	_accent = Galaxy.empire_color(Galaxy.HOME_EMPIRE)
+	if not bool(sp["minoan"]):
+		_build_fitted(sp)
+		return
 	_hull = Node3D.new()
 	_hull.name = "Hull"
 	add_child(_hull)
-	_accent = Galaxy.empire_color(Galaxy.HOME_EMPIRE)
 	# The hull: a Minoan armoured hauler (MinoanShip - one mesh, its windows apart) - made on a
 	# worker; till it's in, a plain stand-in its size (never waited for: the game comes in at once).
 	if hull_ready():
@@ -465,35 +473,10 @@ func _build() -> void:
 		box.size = Vector3(11.0, 7.0, 52.0)
 		_stand_in = _add(box, EmpireKit.mat("hull"))
 		_stand_in.name = "StandIn"
+	var nz: Array = []
 	for nc: Vector2 in MinoanShip.NACELLES:
-		# Glow and plume at each nozzle.
-		var g := MeshInstance3D.new()
-		var q := QuadMesh.new()
-		q.size = Vector2.ONE * MinoanShip.NACELLE_R * 2.4
-		g.mesh = q
-		g.material_override = _engine_mat(true)
-		g.position = Vector3(nc.x, nc.y, MinoanShip.NOZZLE_Z - 0.2)
-		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_hull.add_child(g)
-		_glows.append(g)
-		var c := CylinderMesh.new()
-		c.top_radius = MinoanShip.NACELLE_R * 0.75
-		c.bottom_radius = 0.1
-		c.height = 16.0
-		c.radial_segments = 12
-		c.rings = 1
-		var holder := Node3D.new()
-		holder.position = Vector3(nc.x, nc.y, MinoanShip.NOZZLE_Z - 0.3)
-		_hull.add_child(holder)
-		var p := MeshInstance3D.new()
-		p.mesh = c
-		p.material_override = _engine_mat(false)
-		p.rotation.x = -PI * 0.5
-		p.position = Vector3(0, 0, 8.0)
-		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		holder.add_child(p)
-		holder.set_meta("mesh", p)     # (the plume's instance parameter lives on the mesh)
-		_plumes.append(holder)
+		nz.append([nc.x, nc.y, MinoanShip.NOZZLE_Z, MinoanShip.NACELLE_R])
+	_nozzles(nz)
 	# The walkable inside (CosmosShipInterior); its landing legs are the hull's own parts (ShipRig).
 	interior = CosmosShipInterior.new()
 	add_child(interior)
@@ -503,12 +486,50 @@ func _build() -> void:
 	_gear_k = 0.0
 
 
+## A glow and a plume at each nozzle ([x, y, z, radius]... - ship space) on the hull.
+func _nozzles(nz: Array) -> void:
+	_glows = []
+	_plumes = []
+	for e: Array in nz:
+		var r := float(e[3])
+		var g := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2.ONE * r * 2.4
+		g.mesh = q
+		g.material_override = _engine_mat(true)
+		g.position = Vector3(float(e[0]), float(e[1]), float(e[2]) - 0.2)
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_hull.add_child(g)
+		_glows.append(g)
+		var c := CylinderMesh.new()
+		c.top_radius = r * 0.75
+		c.bottom_radius = 0.1
+		c.height = 16.0 * r / MinoanShip.NACELLE_R
+		c.radial_segments = 12
+		c.rings = 1
+		var holder := Node3D.new()
+		holder.position = Vector3(float(e[0]), float(e[1]), float(e[2]) - 0.3)
+		_hull.add_child(holder)
+		var p := MeshInstance3D.new()
+		p.mesh = c
+		p.material_override = _engine_mat(false)
+		p.rotation.x = -PI * 0.5
+		p.position = Vector3(0, 0, c.height * 0.5)
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(p)
+		holder.set_meta("mesh", p)     # (the plume's instance parameter lives on the mesh)
+		_plumes.append(holder)
+
+
 var _accent := Color.WHITE
 var _stand_in: MeshInstance3D = null
 
 
 ## The hull's real mesh (its arrays made on a worker).
 func _body() -> void:
+	if fitted():
+		_fitted_body()
+		return
 	var ms := MinoanShip.meshes()
 	var body := _add(ms["full"], EmpireKit.mat("hull"))
 	body.name = "Body"
@@ -527,6 +548,12 @@ func _body() -> void:
 ## or now, waited for (`now`: you're boarding, a save resumed aboard).
 func parts_in(now := false) -> bool:
 	start_hull(true)   # (not started yet - no ship till now: soon, then)
+	if fitted():
+		if _stand_in and (now or _fitted_ready(hull_spec())):
+			_fitted_body()
+		if interior != null and interior.has_method("finish_now") and not bool(interior.get("built")) and now and interior.get("ship") != null:
+			interior.call("finish_now")
+		return _stand_in == null and interior != null and bool(interior.get("built"))
 	CosmosShipInterior.start_dress(true)
 	if _stand_in and (now or hull_ready()):
 		_body()
@@ -544,6 +571,9 @@ static var _arrays_task := -1
 static func start_hull(soon := false) -> void:
 	if _arrays.is_empty() and _arrays_task < 0:
 		_arrays_task = Jobs.add(func(): _arrays = MinoanShip.build(), soon, "ship hull")   # (soon: your ship's here - not behind the low-priority queue)
+	var sp := _wanted_spec()
+	if not bool(sp["minoan"]):
+		_fitted_ready(sp)   # (another design's: its hull's build started too - EmpireHulls)
 
 
 static func hull_ready() -> bool:
@@ -579,7 +609,12 @@ var _gear_shown := -1.0
 
 func _gear_step(delta: float) -> void:
 	_gear_k = move_toward(_gear_k, _gear_to, delta * 0.5)
-	if _gear_k != _gear_shown and _hull != null and _hull.has_meta("rig"):
+	if fitted():   # (another design's hull: its door lets down as the ramp - a part of the hull's rig too)
+		var now := Vector2(_gear_k, float(interior.get("door_t")) if interior != null else 0.0)
+		if now != get_meta("rig_shown", Vector2(-1, -1)) and _hull != null and _hull.has_meta("rig"):
+			set_meta("rig_shown", now)
+			ShipRig.pose(_hull, now.x, now.y)
+	elif _gear_k != _gear_shown and _hull != null and _hull.has_meta("rig"):
 		_gear_shown = _gear_k
 		ShipRig.pose(_hull, _gear_k, 0.0)
 	if _gear_k > 0.0:
@@ -590,15 +625,24 @@ func _gear_step(delta: float) -> void:
 
 ## Its lay's hatch ({z0, z1, y0, y1, x} - the hull's, MinoanShip/ShipKit; its constants' till the hull's in).
 func _hatch() -> Dictionary:
+	if fitted():
+		return ShipRig.layout(self).get("hatch", {})   # (its design's - {} a small one: none)
 	var h: Dictionary = ShipRig.layout(_hull).get("hatch", {}) if _hull else {}
 	if h.is_empty():
 		var zc := MinoanShip.CARGO
-		h = {"z0": zc - ShipKit.HATCH_W * 0.5, "z1": zc + ShipKit.HATCH_W * 0.5, "y0": CosmosShipInterior.FLOOR, "y1": CosmosShipInterior.FLOOR + ShipKit.HATCH_H, "x": MinoanShip.flank_x(zc)}
+		h = {"z0": zc - ShipKit.HATCH_W * 0.5, "z1": zc + ShipKit.HATCH_W * 0.5, "y0": CosmosShipInterior.FLOOR, "y1": CosmosShipInterior.FLOOR + ShipInteriorLook.hatch_height(), "x": MinoanShip.flank_x(zc)}
 	return h
 
 
 ## Its cargo hatch's points (ship space): {at, out, w, h, lip, inside} - CargoHatch.door_of.
 func cargo_door() -> Dictionary:
+	if fitted():
+		var hh := _hatch()
+		if hh.is_empty():
+			return {}
+		var ok: bool = interior != null and bool(interior.get("ok"))
+		var hx: float = float(interior.call("_hw_at", (float(hh["z0"]) + float(hh["z1"])) * 0.5)) + 0.12 if ok else float(hh["x"]) - 1.4
+		return load("res://scripts/world/models/cargo_hatch.gd").door_of(hh, hx)
 	return load("res://scripts/world/models/cargo_hatch.gd").door_of(_hatch(), float(ShipInteriorLook.ROOMS[ShipInteriorLook.LOWER[0]][1]))
 
 
@@ -614,14 +658,18 @@ func cargo_open_k() -> float:
 
 func _cargo_step(delta: float) -> void:
 	if _hull and _stand_in == null:
-		load("res://scripts/world/models/cargo_hatch.gd").step(self, _hull, _hatch(), "", delta)
+		var h := _hatch()
+		if not h.is_empty():
+			load("res://scripts/world/models/cargo_hatch.gd").step(self, _hull, h, str(hull_spec().get("emp", "")) if fitted() else "", delta)
 
 
 ## The doorway through the tail (ship space) while the door's open - its hull's solid
 ## (CosmosHullGrid) cut there, as the inside's door is; else none.
 func door_box() -> AABB:
-	if interior == null or interior.door_t < 0.3:
+	if interior == null or float(interior.get("door_t")) < 0.3:
 		return AABB()
+	if fitted():
+		return interior.get("door") if bool(interior.get("ok")) and float(interior.get("door_t")) > 0.5 else AABB()
 	var lo := Vector3(-MinoanShip.DOOR[0], CosmosShipInterior.FLOOR - 0.4, float(CosmosShipInterior.RAMP[1]) - 1.5)
 	var hi := Vector3(MinoanShip.DOOR[0], float(MinoanShip.DOOR[2]) + 0.25, float(CosmosShipInterior.RAMP[1]) + 40.0)
 	return AABB(lo, hi - lo)
@@ -641,3 +689,257 @@ func _add(mesh: Mesh, mat: Material) -> MeshInstance3D:
 	mi.material_override = mat
 	(_hull if _hull else self).add_child(mi)
 	return mi
+
+
+# --- The hull you fly: your design's (ShipDesigns.hull_of) - made again in place when you buy another ------------------
+
+## The hull design `id` is built as (ShipDesigns.hull_of - the same as whoever else flies it): the Atrapos's hand-made
+## one (MinoanShip) for a design whose "hull" is "minoan", for no ship and for one the catalogue doesn't know; else its
+## empire's (EmpireHulls) at its class's size.
+static func spec_of(id: String) -> Dictionary:
+	var d := Shipyard.design_id(id)   # ("" and the old "player": the Atrapos)
+	if not ShipDesigns.types().has(d):
+		return {"emp": "minoa", "kind": "trader", "reach": MinoanShip.LENGTH * 0.5, "variant": 0, "minoan": true}
+	return ShipDesigns.hull_of(d)
+
+
+## The hull of the design you own now.
+static func _wanted_spec() -> Dictionary:
+	var d: Node = CosmosGame.data
+	return spec_of(str(d.get("ship_class")) if d != null else "")
+
+
+## The hull it's built as now ({emp, kind, reach, variant, minoan}).
+func hull_spec() -> Dictionary:
+	return get_meta("hull_spec", spec_of(""))
+
+
+## Another design's hull than the Atrapos's (its insides fitted to it: your_hull_interior.gd)?
+func fitted() -> bool:
+	return not bool(hull_spec().get("minoan", true))
+
+
+## (EmpireHulls' kind: a courier's, an explorer's "shuttle" wears its trader's design - CosmosHull.DESIGN.)
+static func _design_kind(sp: Dictionary) -> String:
+	return str(CosmosHull.DESIGN.get(str(sp["kind"]), str(sp["kind"])))
+
+
+## Is the hull of `sp` made (its build started on a worker if not)?
+static func _fitted_ready(sp: Dictionary) -> bool:
+	return EmpireHulls.ready(str(sp["emp"]), _design_kind(sp), float(sp["reach"]))
+
+
+## Its middle over the ground, landed (on its legs): the Atrapos's GEAR, another's by its design (ShipKit's lay.ground).
+func gear_h() -> float:
+	return float(get_meta("gear_h", GEAR))
+
+
+## Its bumps' radius (HULL_R: the Atrapos's).
+func hull_r() -> float:
+	return float(get_meta("hull_r", HULL_R))
+
+
+## How long a pad it needs (the Atrapos's 62 m; another's as long as an NPC of its size needs - CosmosNpcShip).
+func pad_need() -> float:
+	return float(get_meta("pad_need", HULL_R * 2.6))
+
+
+## The camera's distance behind it, by its size (CosmosCam: 1 the Atrapos's).
+func cam_scale() -> float:
+	return float(get_meta("cam_scale", 1.0))
+
+
+## The pilot's eyes, seated (ship space - CosmosCam's cockpit).
+func pilot_eye() -> Vector3:
+	if not fitted():
+		return ShipInteriorLook.PILOT_EYE
+	if interior != null and bool(interior.get("ok")):
+		return (interior.call("seat_at") as Vector3) + Vector3(0, 1.25, 0)
+	var b := _hull_box()
+	return Vector3(0, b.position.y + b.size.y * 0.7, b.position.z + b.size.z * 0.15)
+
+
+## The ramp's lay ([its hinge's z, the deck's height there, its length, its half width] - ship space): cw_foot's
+## where-it-meets-the-ground.
+func ramp_geom() -> Array:
+	if fitted():
+		var d := ramp_info()
+		if not d.is_empty():
+			return [float(d["z"]), float(d["sill"]), float(d["len"]), float(d["hw"])]
+	return [float(CosmosShipInterior.RAMP[1]), CosmosShipInterior.FLOOR, float(CosmosShipInterior.RAMP[2]), float(CosmosShipInterior.RAMP[0])]
+
+
+## Its landing legs' feet (ship space): solid to a walker outside.
+func leg_feet() -> Array:
+	if fitted():
+		var out: Array = []
+		for l: Array in ShipRig.layout(self).get("legs", []):
+			out.append(l[0])
+		return out
+	return [Vector3(0, 0, -18), Vector3(-5.5, 0, 13), Vector3(5.5, 0, 13)]
+
+
+## The stern's doorway and its ramp (a fitted hull's design: ShipKit.ramp - as CosmosNpcShip.ramp_info), {} the Atrapos.
+func ramp_info() -> Dictionary:
+	return ShipRig.layout(self).get("door", {}) if fitted() else {}
+
+
+## The hull's bounds in its own space (as CosmosNpcShip._hull_box).
+func _hull_box() -> AABB:
+	var rig := ShipRig.of(self)
+	if rig.has("box"):
+		return rig["box"]
+	var r := float(hull_spec().get("reach", 29.0))
+	return AABB(Vector3(-r * 0.3, -r * 0.15, -r), Vector3(r * 0.6, r * 0.3, r * 2.0))
+
+
+## A fitted hull: its design's, placed - else a stand-in its size till its build's in (parts_in, _hull_heal).
+func _build_fitted(sp: Dictionary) -> void:
+	interior = (load(FITTED) as GDScript).new()
+	interior.name = "Interior"
+	add_child(interior)
+	if _fitted_ready(sp):
+		_fitted_body()
+	else:
+		_hull = Node3D.new()
+		_hull.name = "Hull"
+		add_child(_hull)
+		var r := float(sp["reach"])
+		var box := BoxMesh.new()
+		box.size = Vector3(r * 0.35, r * 0.22, r * 1.8)
+		_stand_in = _add(box, EmpireKit.mat("hull", str(sp["emp"])))
+		_stand_in.name = "StandIn"
+	set_legs(false)
+	_gear_k = 0.0
+
+
+## The design's hull put on (EmpireHulls.place - as an NPC's is), its nozzles lit, its size's numbers set, its insides
+## fitted to it (on a worker).
+func _fitted_body() -> void:
+	var sp := hull_spec()
+	var old := get_node_or_null("Hull")
+	if old:
+		old.name = "HullGone"
+		remove_child(old)
+		old.queue_free()
+	_stand_in = null
+	var emp := str(sp["emp"])
+	EmpireHulls.place(self, emp, _design_kind(sp), float(sp["reach"]), int(sp["variant"]))
+	_hull = get_node("Hull")
+	_nozzles(EmpireHulls.engines_of(self))
+	reach = float(sp["reach"])
+	var lay := ShipRig.layout(self)
+	var box := _hull_box()
+	set_meta("gear_h", -float(lay["ground"]) if lay.has("ground") else -box.position.y + clampf(reach * 0.04, 1.2, 4.0))
+	set_meta("hull_r", reach * 0.83)
+	set_meta("pad_need", reach * 1.7)
+	set_meta("cam_scale", clampf(reach / (MinoanShip.LENGTH * 0.5), 0.55, 3.5))
+	set_meta("cam_reach", reach * 2.2)
+	set_meta("muzzle_x", maxf(box.size.x * 0.4, 1.5))
+	set_meta("muzzle_z", minf(8.0, reach * 0.3))
+	if has_meta("rig_shown"):
+		remove_meta("rig_shown")
+	if interior == null:
+		interior = (load(FITTED) as GDScript).new()
+		add_child(interior)
+	interior.call("setup", self, emp)
+
+
+## (Each frame) The hull of the design you own: its parts put in as their workers finish; another design bought (or the
+## hull's code changed - hull_watch.gd) - made again in place, once its hull's made (the old one flown till then).
+func _hull_heal(delta: float) -> void:
+	if _stand_in != null or (not fitted() and interior != null and not bool(interior.get("built"))):
+		parts_in()
+	var t := float(get_meta("heal_t", 0.0)) - delta
+	if t > 0.0:
+		set_meta("heal_t", t)
+		return
+	set_meta("heal_t", 0.5)
+	if CosmosGame.data == null:
+		return
+	if not has_meta("hull_plan"):   # (built by older code: the Atrapos's hull)
+		set_meta("hull_spec", spec_of(""))
+		set_meta("hull_plan", str(spec_of("")))
+	var sp := _wanted_spec()
+	if str(sp) == str(get_meta("hull_plan")):
+		return
+	if bool(sp["minoan"]):
+		start_hull(true)
+		if not hull_ready():
+			return
+	elif not _fitted_ready(sp):
+		return
+	rebuild()
+
+
+## Made again in place as the design you own now has it: the hull, its nozzles, its insides - landed or docked, it stays
+## so (on its legs, its ramp as it was, its middle at the new hull's height); you aboard are walked off first (landed:
+## onto the ground or the port's floor at the foot of its ramp; in flight: aboard the new one, by its pilot's seat).
+func rebuild() -> void:
+	var c: Node = cosmos
+	var w: Node3D = c.get("walker") if c else null
+	var aboard: bool = w != null and is_instance_valid(w) and interior != null and w.get("deck") == interior
+	var landed := state != "fly"
+	var old_gear := gear_h()
+	var was_open: bool = interior != null and bool(interior.get("want_open"))
+	var door: float = float(interior.get("door_t")) if interior != null else 0.0
+	if aboard and landed:
+		var at: Vector3 = interior.to_global(interior.call("ramp_foot") + Vector3(0, 0, 2.5))
+		w.global_position = at
+		var hg: Node3D = c.get("hangar")
+		if bool(c.get("docked")) and hg != null and is_instance_valid(hg):
+			w.call("set_deck", hg)
+		else:
+			var pl: Node3D = c.call("planet_below", at, 120.0)
+			w.set("planet", pl)
+			w.call("set_deck", null)
+			if pl != null:
+				var l := pl.to_local(at)
+				w.global_position = pl.to_global(l.normalized() * (float(pl.get("radius")) + float(w.call("floor_at", l)) + 0.05))
+	var wd: Node = c.get("world") if c else null
+	if wd != null and interior != null:
+		for x in wd.get_children():   # (one let go this frame - up into the seat - still on the old decks: off them)
+			if x is CosmosWalker and x != w and x.get("deck") == interior:
+				x.set("deck", null)
+	for n: Node in [interior, get_node_or_null("Hull")]:
+		if n != null and is_instance_valid(n):
+			n.name = str(n.name) + "Gone"
+			remove_child(n)
+			n.queue_free()
+	interior = null
+	_hull = null
+	_stand_in = null
+	_glows = []
+	_plumes = []
+	for k in ["hold_slots", "hold_aisle", "hold_count", "hold_units", "container_drop", "hull_grid", "hull_grid_key", "cargo_k", "cargo_to",
+			"rig_shown", "gear_h", "hull_r", "pad_need", "cam_scale", "muzzle_x", "muzzle_z"]:
+		if has_meta(k):
+			remove_meta(k)
+	reach = 18.0
+	set_meta("cam_reach", 60.0)
+	_build()
+	parts_in(aboard)
+	if landed:   # (on its legs as it was, its middle where the new hull's legs hold it)
+		var dy := gear_h() - old_gear
+		global_position += global_basis.y * dy
+		_land_to.origin += _land_to.basis.y * dy
+		_land_from.origin += _land_from.basis.y * dy
+		_gear_to = 1.0
+		_gear_k = 1.0
+		interior.set("ramp_end_y", -gear_h())
+	interior.call("set_ramp", was_open)
+	interior.set("door_t", door)
+	interior.set("ramp_t", door)
+	interior.set("ramp_down", door >= 0.99)
+	if c and c.has_method("_cargo_units") and CosmosGame.data != null:
+		interior.call("stack_cargo", int(c.call("_cargo_units")))
+	if aboard and not landed:
+		w.global_position = interior.to_global(seat_point() + Vector3(0, 0, 1.6))
+		w.call("set_deck", interior)
+
+
+## The pilot's seat (ship space, its deck's floor under it).
+func seat_point() -> Vector3:
+	if interior != null and interior.has_method("seat_at"):
+		return interior.call("seat_at")
+	return CosmosShipInterior.SEAT

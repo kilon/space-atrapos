@@ -86,11 +86,11 @@
    "change": "Your crew's life is tied to Cosmos.docked and Cosmos.hangar; an NPC crew's to its pad (CosmosHangar._npc_loaders)."
   },
   "func _serve_npc": {
-   "hash": "e91b2a969d97",
-   "role": "An NPC trader's crew at work: when its ship is down its lift, its manifest read once (the ship's meta cargo_plan, else Galaxy.plan_load by its rec_id) and a trip a container given - its sold goods out first, its next load in (none if it takes no containers); while they work the ship is held (meta loading).",
-   "how": "split() of each side's total units gives the containers; the queue is cleared once the ship is no longer down; the ship's meta loading set each frame they're busy.",
-   "why": "The economy decides what moves; the loaders only show it - an empty manifest means no trips.",
-   "change": "The boxes (split's second number) are the hands' - they read the same cargo_plan meta."
+   "hash": "7bb76487a3ca",
+   "role": "A trader on its pad: its manifest read once, trips given out, its stay held while they work.",
+   "how": "Once down (and its hold known - _hold_known), the plan's unload and load split into containers; out no more than its hold has, in no more than the room then; trips given; up again - queues cleared.",
+   "why": "Only what fits is fetched: no container loaded into a full hold.",
+   "change": "The caps come from the arm (stocked, free_slots)."
   },
   "func _total": {
    "hash": "eda7565edffa",
@@ -121,11 +121,11 @@
    "change": "What counts as cargo is Cosmos._cargo_units."
   },
   "func carry": {
-   "hash": "6f75802eb22b",
-   "role": "Trips for `n` units in (or out when negative): a container each (split), given out among the crew - none if its ship takes no containers.",
-   "how": "split's first number, capped, each through _give.",
-   "why": "The hook for loads not counted by the hold (tests, packages).",
-   "change": "MAX_TRIPS caps how many are queued."
+   "hash": "ecda2c7ef95c",
+   "role": "Trips for n units in or out.",
+   "how": "Containers from the units; capped by the arm: in by free slots less in-trips pending, out by stocked less out-trips pending; given to the least busy.",
+   "why": "No more fetched than the hold has room for.",
+   "change": "_pending counts queued and under-way trips."
   },
   "func _give": {
    "hash": "edbe40507df2",
@@ -163,11 +163,11 @@
    "change": "Its parking place is the warehouse's take_park."
   },
   "func _hand_over": {
-   "hash": "8739cbeb0c5d",
-   "role": "The container across at the ship. With an arm: in - clamps open, take_in, wait till the arm has lifted it off the deck and is clear; out - bring_out, wait for delivered, adopt it, clamp, wait till clear. Without: slid through the hatch over SLIDE s.",
-   "how": "The arm's interface (pick_point, take_in, bring_out, delivered, clear) called by has-method-free calls; the meta given remembers the handed container and its height; the meta asked that bring_out was accepted.",
-   "why": "It never leaves while the arm is over its deck, and never before the arm has the container off it.",
-   "change": "The arm's interface is fixed (cargo_arm.gd); the slide is the fallback for ships without one."
+   "hash": "96e4afbeb429",
+   "role": "The hand-over at the ship: to the arm, from it, or slid through the hatch.",
+   "how": "In: the hold full and the arm idle - clamps shut, the trip turned 'out' (taken back to its rack place); else clamps open, take_in, wait till it's lifted, then till the arm's clear. Out: bring_out, wait for delivered, adopt it, clamp. No arm: the slide.",
+   "why": "A refused container never sits on the deck forever: it goes back to the rack.",
+   "change": "The arm decides; the loader follows."
   },
   "func _adopt": {
    "hash": "e0e2bc1ef979",
@@ -205,11 +205,11 @@
    "change": "Add a new at-the-ship phase to its list."
   },
   "func _wait_at": {
-   "hash": "f3abf25467f0",
-   "role": "Where it waits its turn: further out from the ship, to one side or the other by its place in the crew.",
-   "how": "STAND_OFF's point moved WAIT_OUT further out and 3.6 m to one side, by the loader's place in its crew.",
-   "why": "Out of the way of the one at the ship.",
-   "change": "WAIT_OUT sets the distance."
+   "hash": "7ff66d01d615",
+   "role": "Where it waits its turn at the ship: further out from the stand, to one side - the side clear of the way the loader at the hatch is taking to it.",
+   "how": "Both sides tried (its crew index's first); with no holder or one clear by 5 m, that side; else the one furthest from the holder's line to the stand.",
+   "why": "A waiting place in the holder's path deadlocked them: the holder stopped for the waiter, the waiter waited for the holder.",
+   "change": "WAIT_OUT and the 3.6 m side offset set the spot."
   },
   "func _crew_coming": {
    "hash": "fee44c0f6697",
@@ -240,11 +240,11 @@
    "change": "HULL_MARGIN is the clearance."
   },
   "func _round_ship": {
-   "hash": "f9aeff32451c",
+   "hash": "e012bc8713f4",
    "role": "The corner to make for when the straight way from a to b crosses the ship's box (INF when clear, or when either end is already by it).",
-   "how": "Each of the box's four corners scored by the way through it.",
+   "how": "Each of the box's four corners scored by the way through it. A goal inside the margin round its ship (but not right by it) is aimed at the margin's nearest edge instead: if that's in sight, straight on; else the corners as usual.",
    "why": "Its way never crosses its ship's hull.",
-   "change": "One corner at a time - asked again each frame."
+   "change": "One corner at a time - asked again each frame. Without the margin-edge goal a stand point inside the margin made it pick the corner it stood on forever (a stalled crew)."
   },
   "func _seg_hits_box": {
    "hash": "2cdd26fc5a3f",
@@ -289,11 +289,11 @@
    "change": "Forward is -z (the look's)."
   },
   "func _blocked": {
-   "hash": "e729f670a8bf",
-   "role": "Whether you or another busy loader stand ahead within the distance it needs to stop (of two nose to nose, the later-made waits).",
-   "how": "Its reach grows with speed squared over BRAKE.",
-   "why": "At 16 m/s it must see far enough to stop short of you.",
-   "change": "The cone and the reach are here."
+   "hash": "88f468674ee2",
+   "role": "Whether something's in its way along `dir`: the walker close ahead, or a busy loader its footprint would come too close to.",
+   "how": "The walker: within reach (3.4 m plus braking) and ahead. Loaders: _too_close_ahead or the old close-ahead cone; one waiting its turn for the hatch this one holds never blocks; two waiting break the tie by id.",
+   "why": "Stops before contact without the waiter-and-holder deadlock.",
+   "change": "Reach grows with speed (braking distance)."
   },
   "func _open_k": {
    "hash": "8d1e7cb5be90",
@@ -324,16 +324,16 @@
    "change": "The arm's interface is cargo_arm.gd's header."
   },
   "func _hand_now": {
-   "hash": "dc2c5ec1eba3",
+   "hash": "51b04b932b4e",
    "role": "Where it meets its ship (the port's frame): with an arm, its pick point - its nose toward the ship, its container's bottom centre on the point, its deck lifted to it; without, the hatch - its container's near end over the lip's edge, its deck to the sill, with the slide's way.",
-   "how": "Transforms the pick point from ship space; the container's length chosen of its two ways toward the ship; the stand point STAND_OFF back.",
+   "how": "Transforms the pick point from ship space (first telling the arm its deck height, deck_h, and the floor it rides on, floor_gy - its hangar's y - so the point is its deck as it rides: no lift); the container's length chosen of its two ways toward the ship; the stand point STAND_OFF back.",
    "why": "The arm owns where containers change hands; the loader only lines up.",
-   "change": "deck_h (the arm's meta) is the loader's resting deck height."
+   "change": "deck_h (the arm's meta) is the loader's resting deck height; floor_gy its floor - with both the lift comes out 0 at an arm."
   },
   "func _place": {
-   "hash": "5c41cd3b4457",
+   "hash": "53ca8f00c3cf",
    "role": "Its parts where they are: the hull hovering (lift, a gentle bob, leaning into speeding up, slowing and turning - steady when docking), the clamps (open: down in their slots and out), the plumes' pulse, its container on the deck or sliding through a hatch.",
-   "how": "From its speed and heading changes over the frame's delta; the clamp offsets mirror front and rear.",
+   "how": "_keep_apart first, then From its speed and heading changes over the frame's delta; the clamp offsets mirror front and rear.",
    "why": "It reads as a hover sled, not a cart.",
    "change": "Lean gains and the bob are here."
   },
@@ -350,6 +350,81 @@
    "why": "A ship with no way to take a container in gets its whole load by hand.",
    "change": "The arm's of returns null without a hatch.",
    "hash": "1c97e88ba5a3"
+  },
+  "func _discs": {
+   "role": "Its footprint as three circles along its length, in the port's floor plan: nose, the carried container's middle, the cab.",
+   "how": "Centres from its position along its heading (its yaw); radius 1.15 m carrying a container (2.2 m wide), else 1.0 m.",
+   "why": "Circles make clearance checks cheap and turn-proof; three fit a long, narrow body far better than one.",
+   "change": "Keep the radii in step with loader_look.gd and container_look.gd; parked loaders 3 m apart must stay clear when empty.",
+   "hash": "6ce19916f16f"
+  },
+  "const APART": {
+   "role": "The clear space kept between two loaders' footprints: 1 m - their containers never touch.",
+   "change": "Bigger spaces them more, but loaders parked 3 m apart must still fit when empty.",
+   "hash": "eb36efd1398a"
+  },
+  "func _overlap": {
+   "role": "How far into the kept-clear space two loaders' footprints are, and the way to push this one out.",
+   "how": "Every pair of their circles: radii + APART minus the distance; the worst, with its direction.",
+   "why": "One measure for both the look-ahead (_too_close_ahead) and the push apart (_keep_apart).",
+   "change": "Pass `at` to test a position it isn't at yet.",
+   "hash": "0a1f3960d234"
+  },
+  "func _too_close_ahead": {
+   "role": "Whether driving `reach` m along `dir` would bring it closer to another loader than allowed (and closer than now).",
+   "how": "Its footprint tested half-way and at the full reach; only getting worse counts, so it can always back away.",
+   "why": "The old check measured centres 3.4 m apart - two 5 m long loaders with containers clipped.",
+   "change": "Used by _blocked for crew-mates; the walker keeps the old centre check.",
+   "hash": "67ab07d60dd6"
+  },
+  "func _rank": {
+   "role": "Its right of way among the port's loaders: close work at the rack or the ship (4), the turn at the hatch (3), a trip under way (2), parked (5 - never moved).",
+   "how": "From its phase, whether it holds the hatch, whether it's busy.",
+   "why": "The one of lower rank yields in _keep_apart, so precise moves are never knocked off their line.",
+   "change": "Add a phase to the close-work list if it needs its exact line.",
+   "hash": "9cd43023f3f4"
+  },
+  "func _keep_apart": {
+   "role": "(Each frame) Eases it out of another loader's kept-clear space, if it's the one to yield.",
+   "how": "For loaders within 9 m, outside the warehouse: the overlap; the lower rank (ties: the newer) moves out along the push, up to 4 m/s.",
+   "why": "The guarantee behind the look-ahead: whatever routes cross, footprints never stay inside each other.",
+   "change": "Inside the warehouse its lanes and parking places keep them apart (parked 3 m apart).",
+   "hash": "19a2d023fc5e"
+  },
+  "func _door_mine_now": {
+   "role": "Whether it holds the turn at its ship's hatch now - asking, never taking it.",
+   "how": "Its lead's meta door_by is its instance id.",
+   "why": "_door_mine takes the turn when free; the checks here must not.",
+   "change": "Read-only.",
+   "hash": "a49539cc13d0"
+  },
+  "func _door_holder": {
+   "role": "The crew-mate holding the turn at the hatch (not this one), or null.",
+   "how": "Its lead's meta door_by, if it's a live loader of the same port.",
+   "why": "_wait_at keeps out of its way; _blocked lets it through a waiter.",
+   "change": "Read-only.",
+   "hash": "3c251b7bf38a"
+  },
+  "func _seg_dist": {
+   "role": "The flat distance from a point to a segment.",
+   "how": "Projected onto the segment, clamped to its ends.",
+   "why": "_wait_at measures a waiting spot against the holder's way to the hatch.",
+   "change": "Plain geometry.",
+   "hash": "6912ac5485a2"
+  },
+  "func _hold_known": {
+   "role": "Whether a ship's hold slots are known - asking its insides to be built if not.",
+   "how": "hold_slots there (or it takes no containers): yes; else make_interior (built on a worker) and wait, up to 20 s, then serve it as it is.",
+   "why": "The slots come from its fitted interior: without them it would get no container trips.",
+   "change": "Raise the wait if interiors take longer.",
+   "hash": "a3eaa0bac01f"
+  },
+  "func _pending": {
+   "role": "Trips of a kind queued or under way, not yet handed over.",
+   "how": "Each crew member's queue count plus its current trip before the hand-over.",
+   "why": "The caps in carry must count what's already coming.",
+   "change": "Phases after the hand-over don't count.",
+   "hash": "9c22160721a7"
   }
  }
 }

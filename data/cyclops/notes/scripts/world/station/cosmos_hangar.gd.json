@@ -6,8 +6,8 @@
  },
  "blocks": {
   "const HALL_H": {
-   "hash": "50ea7edc8836",
-   "role": "The port's fixed facts: sizes and terminal/room tables re-exported from HangarLook, the default `STAFF` list (role, area, count), and the names shown when you meet someone.",
+   "hash": "308d5476916c",
+   "role": "The port's fixed facts: sizes and terminal/room tables re-exported from HangarLook, the default `STAFF` list (role, area, count), and the names shown when you meet someone (the warehouse's foreman too).",
    "change": "Sizes and terminals live in HangarLook - change them there. `CREW` must stay `STAFF`'s total; a new role needs a `ROLE_NAMES` entry and behaviour in `_step`."
   },
   "var station": {
@@ -94,11 +94,11 @@
    "change": "Change the tint here; Morpheas's hangar adapter and CosmosWarm use the same function."
   },
   "func _person": {
-   "hash": "96d2e4e9f50a",
+   "hash": "b5616918b53b",
    "role": "Brings one person into the port: their model, clothes, animations, name and starting place.",
-   "how": "Picks the look from their empire and a seed (the same face each time), dresses them (a rifle for armed guards, a box - the child \"Box\" - for carriers, shown while they carry one), chooses stand and walk clips, then puts them at their post or a free seat; arrivals start at their ship or the quarters and walk in.",
+   "how": "Picks the look from their empire and a seed (the same face each time), dresses them (a rifle for armed guards, a box - the child \"Box\" - for carriers, shown while they carry one), chooses stand and walk clips, then puts them at their post or a free seat - the warehouse's foreman in its office's seat (warehouse.gd office_seat; none free: no one), marked \"office\"; arrivals start at their ship or the quarters and walk in.",
    "why": "Seeding by person id keeps someone the same each visit; seats and terminals are claimed here so two never share one.",
-   "change": "A new role needs a post in `_take_spot` and behaviour in `_step`. Falls back to the player model, and gives up when no model exists."
+   "change": "A new role needs a post in `_take_spot` (or a seat here) and behaviour in `_step`. Falls back to the player model, and gives up when no model exists."
   },
   "func _take_spot": {
    "hash": "86d6011afa46",
@@ -263,10 +263,10 @@
    "change": "The room list and 70 m are the knobs; state names (\"using\", \"to_term\", \"leaving\") are also read by `_step`."
   },
   "func person_near": {
-   "hash": "b0936e5eb2c6",
-   "role": "The person you can talk to from where you stand - not one out of sight (a dock hand in the warehouse or aboard a ship).",
-   "how": "The nearest person within `reach` (3 m by default), skipping those marked \"hidden\".",
-   "why": "Cosmos shows a \"Talk to\" prompt for them.",
+   "hash": "0ae87b49d0cb",
+   "role": "The person you can talk to from where you stand - not one out of sight (a dock hand in the warehouse or aboard a ship), nor the warehouse's foreman from outside his office.",
+   "how": "The nearest person within `reach` (3 m by default), skipping those marked \"hidden\" and, unless `p` is in the warehouse's office (_in_office), those marked \"office\".",
+   "why": "Cosmos shows a \"Talk to\" prompt for them; the foreman sits behind glass - you go in to talk.",
    "change": "Called from cw_life.gd with 3.8 m to talk across counters."
   },
   "func face": {
@@ -298,11 +298,11 @@
    "change": "Keep it clear of the lift holes closed in `_make_nav`."
   },
   "func floor_y": {
-   "hash": "d3fb37d10881",
-   "role": "The floor height for the walker: always 0.",
-   "how": "Returns 0.",
-   "why": "Part of the deck interface CosmosWalker uses for ports and ship interiors alike.",
-   "change": "Keep the name and signature - it's duck-typed."
+   "hash": "dcf35cafe2da",
+   "role": "The floor height for the walker: 0 on the hall's floor, the warehouse's floor plate inside it.",
+   "how": "Asks the warehouse (floor_at: its plate's top inside and on its doorway's sill, else -1); otherwise 0.",
+   "why": "The warehouse's plate stands over the hall's floor marks (no faces fighting): you walk on it, not sunk into it.",
+   "change": "Keep the name and signature - it's duck-typed (CosmosWalker's deck interface)."
   },
   "func ceiling_y": {
    "hash": "e186a976f570",
@@ -312,10 +312,10 @@
    "change": "Part of the deck interface; the fifth value of each `_walk` rect is its ceiling."
   },
   "func confine": {
-   "hash": "5320ce7785aa",
-   "role": "The walker's deck rule: keep a point on the floor, keeping its height.",
-   "how": "Runs `inside` without the ships' round solids, and restores y.",
-   "why": "You walk under ships down in the port, held off their hulls by their own hull grids (Cosmos._hull_bumps) rather than a crude circle - which would keep you from their ramps and from under them.",
+   "hash": "f0252a04d1d4",
+   "role": "The walker's deck rule: keep a point on the floor, keeping its height - out of the hover loaders too.",
+   "how": "Runs `inside` without the ships' round solids, then pushes it out of the loaders' footprints (_off_loaders) and, if moved, runs `inside` again (the walls) - then restores y.",
+   "why": "You walk under ships down in the port, held off their hulls by their own hull grids (Cosmos._hull_bumps) rather than a crude circle; the loaders are solid to you, parked or moving.",
    "change": "Keep the signature in step with CosmosShipInterior and CosmosNpcInterior. Others (people) still call `inside` with the ships as circles."
   },
   "func inside": {
@@ -364,6 +364,32 @@
    "why": "Live code: a new script with no class name, found by name.",
    "change": "Its trips are all in box_carriers.gd.",
    "hash": "43ef1bac9e94"
+  },
+  "func _in_office": {
+   "role": "Is a port-local point in the warehouse's office?",
+   "how": "Asks the port's warehouse (in_office), if it has one.",
+   "why": "person_near: the foreman is talked to from inside.",
+   "change": "The office's bounds are warehouse_look.gd's (OFF_X0, OFF_Z0).",
+   "hash": "545a9e01550a"
+  },
+  "func staff_line": {
+   "role": "A line of their own for one of its people (\"hello\" / \"who\"), or \"\" for the usual ones.",
+   "how": "The foreman's from the warehouse (foreman_line: its rack's stock, its loaders' work).",
+   "why": "cw_talk._port_line asks it first: lines from the game's own state, not a table.",
+   "change": "Another role with live lines: a branch here.",
+   "hash": "0b43acbe0c86"
+  },
+  "const LOADER_MARGIN": {
+   "role": "The margin kept round a hover loader's footprint for you on foot.",
+   "change": "Bigger keeps you further off; the walker's own margin is added on top.",
+   "hash": "132a5c11e50f"
+  },
+  "func _off_loaders": {
+   "role": "A port-local point (with a margin) pushed out of the hover loaders' footprints.",
+   "how": "For each loader child near it (hover_loader.gd: has _discs, named Loader...), a capsule through its footprint's circles' middles, the widest's radius + LOADER_MARGIN + the margin; inside one, out along the line from the capsule's spine (sideways when on it).",
+   "why": "The loaders solid to you - parked in the warehouse or on a trip (one moving pushes you aside); a capsule rather than three circles: no slipping between them.",
+   "change": "The footprint is the loader's (_discs); only the walker's confine calls this - the camera and the people aren't held off.",
+   "hash": "23cd488c16e7"
   }
  }
 }

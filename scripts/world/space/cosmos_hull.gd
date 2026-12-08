@@ -5,6 +5,7 @@ extends RefCounted
 ## size. Built into `root` (its forward is -z); returns the engine nozzles'
 ## positions (for their glows).
 ##   var nozzles := CosmosHull.build(node, rng, "trader", "athens")
+## A ship of a design (ShipDesigns.hull_of - the one mapping of design ids to hulls): place_of / ready_of.
 
 const SIZE := {"fighter": 1.2, "pirate": 1.25, "patrol": 1.5, "shuttle": 2.0, "trader": 2.6, "freighter": 4.0, "hauler": 9.0}
 ## (a "shuttle" - a town's landing field's traffic, CosmosLandingField - wears its trader's design, smaller: tall
@@ -30,3 +31,25 @@ static func build(root: Node3D, rng: RandomNumberGenerator, kind: String, empire
 ## Is the hull such a ship would wear made? (Its build is started if not: launch it later.)
 static func ready(kind: String, empire: String) -> bool:
 	return EmpireHulls.ready(empire, DESIGN.get(kind, kind), size_of(kind, empire) * 11.0)
+
+
+## A design's hull (ShipDesigns.hull_of(id) - `h`) into `root`: the same as anyone flying that design wears, you
+## or them - EmpireHulls' at its size and variant, or MinoanShip's own. Returns the engine nozzles' positions.
+static func place_of(root: Node3D, h: Dictionary) -> Array:
+	if h.get("minoan", false):
+		return MinoanShip.place_npc(root)
+	var kind := str(h["kind"])
+	return EmpireHulls.place(root, str(h["emp"]), DESIGN.get(kind, kind), float(h["reach"]), int(h["variant"]))
+
+
+## Is a design's hull (hull_of's `h`) made? (Its build is started if not: launch it later.)
+static func ready_of(h: Dictionary) -> bool:
+	if h.get("minoan", false):
+		return MinoanShip.npc_ready()
+	var kind := str(h["kind"])
+	return EmpireHulls.ready(str(h["emp"]), DESIGN.get(kind, kind), float(h["reach"]), int(h["variant"]))
+
+
+## The same for a design id.
+static func ready_design(id: String) -> bool:
+	return ready_of(ShipDesigns.hull_of(id))

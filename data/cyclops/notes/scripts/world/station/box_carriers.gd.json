@@ -72,9 +72,9 @@
    "change": "-"
   },
   "func ramp_of": {
-   "hash": "e02cfb450779",
+   "hash": "3d218b582d7d",
    "role": "A ship's stern ramp while it's down, in the port's frame: where to line up before its foot, its foot, its top at the door's sill, and a point past the door out of sight.",
-   "how": "A trader: ramp_info (its foot and sill), its ramp fully down; yours: the interior's ramp (RAMP, foot_z, ramp_end_y) down and out. Each point turned into the port's space through the ship's transform.",
+   "how": "A trader: ramp_info (its foot and sill), its ramp fully down; yours: the interior's ramp down and out - its foot from foot_z and ramp_end_y, its top from the ship's ramp_geom (the Atrapos's rooms, or a fitted hull's door, whichever hull you fly). Each point turned into the port's space through the ship's (or its interior's) transform.",
    "why": "Both kinds of ship in one shape for the hands' trips.",
    "change": "Returns {} when the ramp's up - a trip waits or gives up."
   },

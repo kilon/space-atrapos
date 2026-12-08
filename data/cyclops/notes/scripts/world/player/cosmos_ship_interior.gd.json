@@ -49,11 +49,11 @@
    "change": "`stack_cargo` uses `_cargo_wait` to defer until `build`."
   },
   "func _ready": {
-   "hash": "df4b6158aa8b",
-   "role": "Names the node \"Interior\".",
-   "how": "Sets `name`.",
-   "why": "Other code finds it by that name.",
-   "change": "Keep the name if you rename the node elsewhere."
+   "hash": "4f75e12e2837",
+   "role": "Names it and tells the ship its hold's contract at once.",
+   "how": "hold_slots and hold_aisle from hold_plan (if not there yet).",
+   "why": "The cargo arm and the loaders know the hold before the rooms are built.",
+   "change": "stack_cargo keeps them current."
   },
   "func build": {
    "hash": "cf7f66ea957e",
@@ -133,11 +133,11 @@
    "change": "Follows `RAMP` and `ramp_end_y`."
   },
   "func stack_cargo": {
-   "hash": "deb5cae40560",
-   "role": "Shows your cargo in the hold: containers in their bays by the cargo hatch (filled from it outward), the rest in boxes on the racks aft, lowest shelves first; the walker's blocks for what stands.",
-   "how": "ShipInteriorLook.split the units; containers up to the bays (any more: two boxes each on the racks), boxes up to the shelves; three MultiMeshes filled; the meta \"hold_blocks\" set from hold_blocks. Waits for `build` if needed. The ship's meta \"container_drop\" set to the plan's drop spot (cargo_arm.gd sets containers down there).",
-   "why": "Instances of shared meshes: nothing made when the cargo changes; the plan is ShipInteriorLook's, the same the look and the tests use.",
-   "change": "Positions come from ShipInteriorLook.hold_plan - change them there."
+   "hash": "19e7f32e4f8c",
+   "role": "Draws what you carry: containers in their slots, boxes on the racks.",
+   "how": "Splits the units into containers and boxes; tells the ship its slots and aisle; the count: in port (docked, a count already) the arm's, else as many as you carry (up to the slots); boxes for the rest, more containers than slots become boxes; the walker's blocks.",
+   "why": "In port the arm moves containers one at a time - the hold shows only what it set down.",
+   "change": "The in-port rule is what keeps instant refills from showing before the arm brings them."
   },
   "func _rects": {
    "hash": "8cbe4763dc30",
@@ -264,6 +264,27 @@
    "why": "One mesh for all of them.",
    "change": "Called from build; _heal remakes it with everything else.",
    "hash": "464cfe65e372"
+  },
+  "func hold_changed": {
+   "role": "Redraws the containers when the arm changes the count.",
+   "how": "The container MultiMesh set to the first hold_count slots; the walker's blocks again.",
+   "why": "Called by the arm at set-down and pick-up: drawn the same frame.",
+   "change": "Boxes aren't touched.",
+   "hash": "2d25dbb31e9b"
+  },
+  "func ramp_half_w": {
+   "role": "The ramp's half width.",
+   "how": "RAMP[0].",
+   "why": "cw_foot's boarding check asks either interior the same way (a fitted hull's answers its own).",
+   "change": "Follows ShipInteriorLook.RAMP.",
+   "hash": "98ea903e3631"
+  },
+  "func seat_at": {
+   "role": "The pilot's seat (ship space, the deck's floor).",
+   "how": "SEAT.",
+   "why": "CosmosShip.seat_point asks either interior the same way.",
+   "change": "Follows ShipInteriorLook.SEAT.",
+   "hash": "ba7d1b6da5cc"
   }
  }
 }

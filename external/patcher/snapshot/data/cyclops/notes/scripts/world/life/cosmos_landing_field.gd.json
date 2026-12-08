@@ -51,11 +51,11 @@
    "change": "Never change its format lightly: old saves' hired rounds and every pad's timetable would shift."
   },
   "func slot": {
-   "hash": "b42027bc3a58",
-   "role": "Works out round `c` of a pad: whether a ship comes, when it arrives, lands, leaves and is gone, what kind it is, its empire and its pilot's name.",
-   "how": "A random generator seeded by the pad key and round number gives the same answer every time. The pad's phase offsets its rounds so pads don't move in step; a round hired off it (`pads_taken`) is forced empty.",
+   "role": "Works out round `c` of a pad: whether a ship comes, when it arrives, lands, leaves and is gone, what kind it is, its empire, its pilot's name and the design it flies.",
+   "how": "A random generator seeded by the pad key and round number gives the same answer every time. The pad's phase offsets its rounds so pads don't move in step; a round hired off it (`pads_taken`) is forced empty. The design is drawn last (`_fly_design`).",
    "why": "Being a pure function of time and key, the traffic needs no saving and can be asked about pads far away (the sandbox's ride board).",
-   "change": "Change the mix of kinds or the 75% home-empire chance here. Keep the order of `rng` calls: inserting one reshuffles every pad's ships and pilots."
+   "change": "Change the mix of kinds or the 75% home-empire chance here. Keep the order of `rng` calls: inserting one before the end reshuffles every pad's ships and pilots.",
+   "hash": "3770874d0085"
   },
   "func slot_at": {
    "hash": "ed7a016b8b97",
@@ -79,18 +79,18 @@
    "change": "Raise `SIM_HZ` only if something needs quicker reactions. Per-frame motion belongs in `fly`, not here."
   },
   "func stage": {
-   "hash": "1d1cf5d06d05",
    "role": "Puts a ship on a pad right now, a chosen number of seconds into its round - for the tests and tours.",
-   "how": "Takes the pad's current round, shifts its times so it began `since` seconds ago, forces it busy with the asked kind, and launches it.",
+   "how": "Takes the pad's current round, shifts its times so it began `since` seconds ago, forces it busy with the asked kind, draws its design for that kind (seeded by the round's seed), and launches it.",
    "why": "Waiting for a real round could take minutes; this makes a ship (and its pilot ashore) appear on demand.",
-   "change": "Used by tests/test_landing_field.gd. Keep it going through `_launch` so staged ships behave like real ones."
+   "change": "Used by tests/test_landing_field.gd. Keep it going through `_launch` so staged ships behave like real ones.",
+   "hash": "70757d4e7037"
   },
   "func tick": {
-   "hash": "7ffc6d5caaef",
    "role": "Decides which pads near you have a ship in the world: adds ships whose round is on, drops those of towns gone far, and keeps the saved hires tidy.",
-   "how": "For each town within `GONE`: live ships are watched (`_watch`); for pads within `NEAR` with a busy round in progress it launches a ship once its hull design is ready, unless your ship is on the pad. Unseen keys are dropped.",
-   "why": "This is the switch between numbers and real ships, so only a handful of pads cost anything at once. Waiting on CosmosHull.ready avoids a build hitch.",
-   "change": "A blocked pad marks the round taken so the ship never appears there this round. The `pads_taken` clean-up keeps the save small; keep live keys in it."
+   "how": "For each town within `GONE`: live ships are watched (`_watch`); for pads within `NEAR` with a busy round in progress it launches a ship once its design's hull is ready, unless your ship is on the pad. Unseen keys are dropped.",
+   "why": "This is the switch between numbers and real ships, so only a handful of pads cost anything at once. Waiting on CosmosHull.ready_design avoids a build hitch.",
+   "change": "A blocked pad marks the round taken so the ship never appears there this round. The `pads_taken` clean-up keeps the save small; keep live keys in it.",
+   "hash": "0a2075c9f73a"
   },
   "func _towns": {
    "hash": "8c910a9af6d9",
@@ -114,11 +114,11 @@
    "change": "Keep it in CosmosGame.extra so it rides along with the save."
   },
   "func _launch": {
-   "hash": "e610637ef80d",
    "role": "Brings a pad's ship into the world, at the point its round has reached: in the sky, down, or lifting.",
-   "how": "Makes a CosmosNpcShip as a trader of the round's empire and hull, labels it, tags it with the pad key and sets `traffic` to this node so the ship hands its motion to `fly`. If already landed it starts with legs and ramp down.",
+   "how": "Makes a CosmosNpcShip as a trader of the round's empire flying the round's design, labels it, tags it with the pad key and sets `traffic` to this node so the ship hands its motion to `fly`. If already landed it starts with legs and ramp down.",
    "why": "Starting mid-round means coming close to a town shows ships already parked, not all arriving at once.",
-   "change": "New fields in `live` records go in the `r` dictionary here. `ashore` after 12 s down puts the pilot straight into town."
+   "change": "New fields in `live` records go in the `r` dictionary here. `ashore` after 12 s down puts the pilot straight into town.",
+   "hash": "eb84288d1d5a"
   },
   "func _drop": {
    "hash": "862f390b291f",
@@ -330,6 +330,13 @@
    "how": "Calls LandingFieldLook.make.",
    "why": "Keeps the look in its own file, editable in Morpheas, while this class keeps placement and traffic.",
    "change": "Change the look in landing_field_look.gd; its output keys `deck`, `lamps`, `solids` must stay."
+  },
+  "func _fly_design": {
+   "role": "Gives a round's ship a design: its empire's courier on a big pad, an interceptor on a small one.",
+   "how": "CosmosNpcShip.design_for with the round's build as `hull_as`; sets `design` and the hull kind hull_of gives it.",
+   "why": "Field ships fly the same catalogue as everyone, sized to fit their pads.",
+   "change": "No design found: the round keeps its old hull kind and the ship is built the old way.",
+   "hash": "2b09768ef023"
   }
  }
 }

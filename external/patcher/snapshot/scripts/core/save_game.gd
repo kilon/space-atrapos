@@ -206,7 +206,7 @@ static func summarize(state: Dictionary) -> Dictionary:
 	var planet := ""
 	if state.has("landed"):
 		planet = str(Planets.get_planet(str(state["landed"].get("planet", ""))).get("name", ""))
-	var cls := str(pl.get("ship_class", "player"))
+	var cls := Shipyard.design_id(str(pl.get("ship_class", "")))   # (an older save's "player" or none: the Atrapos)
 	return {"system": str(Galaxy.system(Galaxy.current_system).get("name", "")), "planet": planet,
 		"ship": str(Shipyard.stats(cls).get("name", "")), "credits": int(pl.get("credits", 0))}
 

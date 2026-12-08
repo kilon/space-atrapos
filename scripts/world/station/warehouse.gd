@@ -3,9 +3,14 @@ extends Node3D
 ## made the first time its loaders ask for it: of), against a wall of the hall, clear of the lifts, the ramps' ways
 ## ashore and its people's places. The port's store of containers is its rack (a state a place: 0 empty, 1 a
 ## container, 2 one promised to a loader, 3 empty but promised); its hover loaders park inside (hover_loader.gd) -
-## nothing of theirs idles in the open. Its doors slide open as a loader comes to them (want_open) and shut again a
-## few seconds after the last has gone through. Solid: its walls, its rack and its shut doors are blocks for your feet
-## (the port's `_blocks`) and boxes for the camera (`_boxes`) - an open doorway you walk through.
+## nothing of theirs idles in the open. Its doors slide open as a loader comes to them (want_open) - or you, on foot
+## near its doorway either side (_doors_for_you) - and shut again a few seconds after the last has gone through.
+## Solid: its walls, its rack, its office's partitions and furniture and its shut doors are blocks for your feet (the
+## port's `_blocks`) and boxes for the camera (`_boxes`) - an open doorway you walk through; its floor plate the
+## port's floor under you there (floor_at). In its back corner its office: its foreman at the desk (one of the port's
+## people - CosmosHangar._person, role "foreman" - in its seat, talked to with E inside: foreman_line).
+## Live: a warehouse built by an older version of this file or its look remakes itself (its plan - PLAN and the look's
+## VERSION - in a meta: its meshes, its solids, its office's seat and foreman made again).
 ## No class name (the live-code rule): load("res://scripts/world/station/warehouse.gd").
 ## Its frame: warehouse_look's (x along its wall, z toward it, y up) - placed in the port's by its node's transform.
 
@@ -17,6 +22,10 @@ const LINGER := 4.0            # s they stay open after the last call
 const STOCK := 0.55            # of its rack's places full at first
 const APRON := 9.0             # m kept clear in front of its doorway
 const LANE := 2.6              # m either side of its doorway's middle: the loaders' lanes in and out
+const PLAN := "office-1"       # (its own build's: with the look's VERSION, the meta "plan" - stale, it remakes itself)
+const CALL_OUT := 9.0          # m out in front of its doorway you call its doors open (on foot)
+const CALL_IN := 7.0           # m in from it, inside
+const CALL_SIDE := 2.5         # m either side of the doorway's edges
 
 var rack: Array = []           # a state each place (above)
 var park_by: Array = []        # each parking place's loader's instance id (0 free)
@@ -53,18 +62,7 @@ func _ready() -> void:
 	var mat := EmpireKit.mat("hull", emp if EmpireKit.LOOKS.has(emp) else "minoa")
 	var WL := load(LOOK) as GDScript
 	var look: Dictionary = WL.call("build", 0, {})
-	for p: Array in [["Shell", "shell"], ["Rack", "rack"]]:
-		var mi := MeshInstance3D.new()
-		mi.name = p[0]
-		mi.mesh = look[p[1]]
-		mi.material_override = mat
-		add_child(mi)
-	for side in [-1.0, 1.0]:
-		var lf := MeshInstance3D.new()
-		lf.name = "LeafL" if side < 0.0 else "LeafR"
-		lf.mesh = look["door"]
-		lf.material_override = mat
-		add_child(lf)
+	_dress()
 	var stock := Node3D.new()   # (the rack's containers: one a place, shown as its state says)
 	stock.name = "Stock"
 	add_child(stock)
@@ -101,23 +99,79 @@ func _ready() -> void:
 	_solids(hangar)
 	_place_doors()
 	show_stock()
+	_seat_up(hangar)
+	set_meta("plan", _plan())
+
+
+## Its meshes (made if missing, else given the look's as it is now): the shell (with its office), the rack, the two
+## leaves, the office's glass.
+func _dress() -> void:
+	var hangar := get_parent() as Node3D
+	var emp := str(hangar.get("emp")) if hangar else ""
+	var mat := EmpireKit.mat("hull", emp if EmpireKit.LOOKS.has(emp) else "minoa")
+	var look: Dictionary = (load(LOOK) as GDScript).call("build", 0, {})
+	for p: Array in [["Shell", "shell"], ["Rack", "rack"], ["LeafL", "door"], ["LeafR", "door"], ["OfficeGlass", "office_glass"]]:
+		var mi := get_node_or_null(str(p[0])) as MeshInstance3D
+		if mi == null:
+			mi = MeshInstance3D.new()
+			mi.name = p[0]
+			add_child(mi)
+		mi.mesh = look[p[1]]
+		if p[0] == "OfficeGlass":
+			mi.material_override = CosmosHangar._glass_mat()   # (the port's own glass: drawn both sides)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else:
+			mi.material_override = mat
+
+
+## Its build's signature (its own PLAN, its look's VERSION).
+func _plan() -> String:
+	return "%s|%d" % [PLAN, int((load(LOOK) as GDScript).get("VERSION"))]
+
+
+## Built by an older version: its meshes, its solids, its doors, its office's seat made again (its foreman too - the
+## old one goes, a new one sits down).
+func _remake() -> void:
+	var hangar := get_parent() as Node3D
+	if hangar == null:
+		return
+	_unsolid(hangar)
+	_dress()
+	_solids(hangar)
+	_place_doors()
+	_seat_up(hangar)
+	set_meta("plan", _plan())
 
 
 func _exit_tree() -> void:
 	var hangar := get_parent()
 	if hangar == null:
 		return
+	_unsolid(hangar)
+	var seats: Array = hangar.get("seats") if hangar.get("seats") != null else []
+	if has_meta("office_seat"):
+		seats.erase(get_meta("office_seat"))
+
+
+## Its blocks and boxes taken out of the port's (its foreman gone too).
+func _unsolid(hangar: Node) -> void:
 	var bl: Array = hangar.get("_blocks") if hangar.get("_blocks") != null else []
 	var bx: Array = hangar.get("_boxes") if hangar.get("_boxes") != null else []
 	for e in _mine:
 		bl.erase(e)
 		bx.erase(e)
+	_mine.clear()
+	_door_blocks.clear()
+	_door_boxes.clear()
 	hangar.set("_cells_n", -1)
 
 
 ## (Each frame) Its doors along: opening while they're called (want_open), shut again LINGER s after; its lights on
 ## while the camera's near.
 func _process(delta: float) -> void:
+	if str(get_meta("plan", "")) != _plan():
+		_remake()
+	_doors_for_you()
 	_want = maxf(_want - delta, 0.0)
 	var to := 1.0 if _want > 0.0 else 0.0
 	if not is_equal_approx(door_k, to):
@@ -131,6 +185,34 @@ func _process(delta: float) -> void:
 		for o in get_children():
 			if o is OmniLight3D:
 				(o as OmniLight3D).visible = near
+		_foreman()
+
+
+## You on foot near its doorway (either side - CALL_OUT in front, CALL_IN inside, CALL_SIDE past its edges): its
+## doors called open, held open while you're there.
+func _doors_for_you() -> void:
+	var w := _walker()
+	if w == null:
+		return
+	var hangar := get_parent() as Node3D
+	if door_zone(transform.affine_inverse() * hangar.to_local(w.global_position)):
+		want_open()
+
+
+## Is `l` (its frame) where you call its doors open?
+static func door_zone(l: Vector3) -> bool:
+	var WL := load(LOOK) as GDScript
+	var fz := -float(WL.get("DEEP")) * 0.5
+	return absf(l.x) < float(WL.get("DOOR_W")) * 0.5 + CALL_SIDE and l.z > fz - CALL_OUT and l.z < fz + CALL_IN and l.y > -1.0 and l.y < 4.0
+
+
+## You on foot (the walker of the Cosmos it's in), or null.
+func _walker() -> Node3D:
+	var n := get_parent()
+	while n != null and not (n is Cosmos):
+		n = n.get_parent()
+	var w: Node3D = (n as Cosmos).walker if n else null
+	return w if w != null and is_instance_valid(w) and w.is_inside_tree() else null
 
 
 ## Its doors called open (a loader coming to them, either side): they open, and stay open LINGER s after the last call.
@@ -281,6 +363,77 @@ func set_slot(k: int, full: bool) -> void:
 		show_stock()
 
 
+# --- Its floor, its office, its foreman ----------------------------------------------------------
+
+## The floor's height at port-local `p`: its plate's top inside it (and on its doorway's sill), else -1 (not its).
+func floor_at(p: Vector3) -> float:
+	var y: float = (load(LOOK) as GDScript).call("floor_at", transform.affine_inverse() * p)
+	return y if y > 0.0 else -1.0
+
+
+## Is port-local `p` in its office (its walls `m` in)?
+func in_office(p: Vector3, m := 0.0) -> bool:
+	return bool((load(LOOK) as GDScript).call("in_office", transform.affine_inverse() * p, m))
+
+
+## Its office's seat - one of the port's seats ({at, yaw, face, kind, who}: CosmosHangar's) - made and added to the
+## port's if missing (the old one, a remake's, taken out).
+func _seat_up(hangar: Node) -> void:
+	var seats: Array = hangar.get("seats") if hangar.get("seats") != null else []
+	if has_meta("office_seat"):
+		seats.erase(get_meta("office_seat"))
+	var sl: Array = (load(LOOK) as GDScript).call("office_seat")
+	var f := dir_port(sl[1]).normalized()
+	var st := {"at": to_port(sl[0]), "yaw": atan2(-f.x, -f.z), "face": f, "kind": "sit", "who": null, "office": true}
+	seats.append(st)
+	set_meta("office_seat", st)
+	var people: Array = hangar.get("people") if hangar.get("people") != null else []
+	for p in people:   # (a foreman of the old seat's: goes - a new one sits down)
+		if str(p.get("role", "")) == "foreman":
+			p["gone"] = true
+
+
+## Its office's seat (CosmosHangar._person seats its foreman in it), or {}.
+func office_seat() -> Dictionary:
+	return get_meta("office_seat", {})
+
+
+## (Twice a second) Its foreman at the desk: brought in (one of the port's people) when there's none.
+func _foreman() -> void:
+	var hangar := get_parent()
+	if hangar == null or not bool(hangar.get("built")) or not has_meta("office_seat"):
+		return
+	if int(hangar.get("_spawned")) < (hangar.get("_staff") as Array).size():
+		return   # (the port's own people first)
+	var seat: Dictionary = get_meta("office_seat")
+	for p in hangar.get("people"):
+		if str(p.get("role", "")) == "foreman" and not p.get("gone", false):
+			if is_same(p.get("seat"), seat) or p.get("talking", false):
+				return
+			p["gone"] = true   # (one not in its seat - brought in before the port's code knew the office: sent off, one sat down next time)
+			return
+	hangar.call("_person", "foreman", "warehouse", 900)
+
+
+## What its foreman says (`kind`: "hello" / "who") - the rack's stock and the loaders' work as they are.
+func foreman_line(kind: String) -> String:
+	var full := 0
+	for v in rack:
+		if int(v) == 1 or int(v) == 2:
+			full += 1
+	var n := 0
+	var out := 0
+	for o in get_parent().get_children():
+		if str(o.name).begins_with("Loader") and o.has_method("busy"):
+			n += 1
+			if o.call("busy"):
+				out += 1
+	var crew := "no loaders on the floor today" if n == 0 else ("all %d loaders parked, waiting on a ship" % n if out == 0 else "%d of our %d loaders out on a job" % [out, n])
+	if kind == "who":
+		return "Foreman of this warehouse. Every container through the port goes across my board - what's racked, what's going out, which loader's carrying it. Right now: %d of %d places full, %s." % [full, rack.size(), crew]
+	return "Warehouse office. Mind the loaders on the floor - they'll stop for you, but they don't like it. %d containers in the rack, %d places free; %s." % [full, rack.size() - full, crew]
+
+
 # --- Solid: blocks for your feet, boxes for the camera ----------------------------------------
 
 func _solids(hangar: Node3D) -> void:
@@ -303,6 +456,15 @@ func _solids(hangar: Node3D) -> void:
 	var over := _box([-float(WL.get("DOOR_W")) * 0.5, -hd, float(WL.get("DOOR_W")) * 0.5, -hd + float(WL.get("WALL"))], float(WL.get("DOOR_H")), H)
 	bx.append(over)
 	_mine.append(over)
+	var op: Dictionary = WL.call("office_parts")   # (its office: its partitions, desk, chair, cabinets for feet; partitions and roof for the camera)
+	for r: Array in op["feet"]:
+		var e := _rect(r)
+		bl.append(e)
+		_mine.append(e)
+	for c: Array in op["cam"]:
+		var b := _box(c[0], float(c[1]), float(c[2]))
+		bx.append(b)
+		_mine.append(b)
 	for side in 2:
 		var e := [0.0, 0.0, 0.0, 0.0]
 		var b := [Vector3.ZERO, Vector3.ZERO]

@@ -13,7 +13,8 @@ extends Node3D
 ## else one, its rooms in a row - TraderInteriorLook. The doorway's the
 ## hull's own (its door lets down as the ramp: ShipKit, ShipRig). A deck for the walker as
 ## CosmosShipInterior's and CosmosHangar's are: floor_y, ceiling_y, confine - at the
-## level of the point asked about (its y).
+## level of the point asked about (its y). Its hold's containers: places the ship is told of (metas "hold_slots",
+## "hold_aisle", "hold_count" - the cargo arm's), drawn as many as it holds (a child "HoldContainers").
 ## In the ship's own space (a child of it, unmoved).
 
 const SLICE := TraderInteriorLook.SLICE
@@ -72,7 +73,7 @@ func setup(s: Node3D, e: String) -> void:
 	sill = args[3]
 	z_aft = args[4]
 	ramp_hw = args[5]
-	_task = Jobs.add(func(): _out = _make(args), false, "trader interior")
+	_task = Jobs.add(func(): _out = _make(args), s is CosmosShip, "trader interior")   # (your own ship's: soon)
 
 
 ## The look's inputs from a ship (its hull mesh `hull`, its doorway - CosmosNpcShip.ramp_info): [its
@@ -113,6 +114,7 @@ func _process(delta: float) -> void:
 		_remake()   # (made by older code: made again, while no one's aboard - live code)
 		return
 	_lift_process(delta)
+	_hold_redraw()
 	CREW.tick(self, emp, delta)   # (its crew: made as you come near, let go as you leave)
 	_light_t -= delta
 	if _light_t <= 0.0 and not _lights.is_empty():   # (its lamps lit only with you aboard - from outside, their strips glow through the door)
@@ -168,16 +170,15 @@ func _finish() -> void:
 	built = true
 	set_meta("plan", TraderInteriorLook.PLAN)
 	if _out.is_empty():
+		_hold_contract()   # (no rooms: no places for containers)
 		return
 	ok = true
 	set_meta("up", _out.get("up", {}))
 	set_meta("decks", _out.get("decks", []))
 	set_meta("posts", _out.get("posts", []))   # (its crew's stations: TraderInteriorLook._post - ShipCrew)
-	for hd: Dictionary in _out.get("holds", []):   # (where its cargo arm sets a container down: its hold's plan - cargo_arm.gd)
-		if hd.get("drop") != null and ship:
-			ship.set_meta("container_drop", hd["drop"])
 	for k in ["z_fore", "z0", "hws", "ceils", "walls", "rooms", "blocks"]:
 		set(k, _out[k])
+	_hold_contract()
 	SolidsEdit.installed(self)   # (its furniture as edited in the Live Editor, if it was)
 	seat_pos = _out.get("seat", Vector3.INF)
 	pilot_pos = _out.get("pilot", Vector3.INF)
@@ -202,7 +203,8 @@ func _finish() -> void:
 		var step := (float(r[2]) - float(r[1])) / n
 		for j in n:
 			var zm := float(r[1]) + (j + 0.5) * step
-			_lamp(Vector3(0, _deck_ceil(int(e[1]), zm) - 0.35, zm), maxf(step * 1.15, 6.0), 1.15, Color(1.0, 0.86, 0.68) if r[0] != "Bridge" else Color(0.85, 0.92, 1.0))
+			var ch := _deck_ceil(int(e[1]), zm) - deck_y(int(e[1]))   # (a tall hold's: reaching its floor)
+			_lamp(Vector3(0, _deck_ceil(int(e[1]), zm) - 0.35, zm), maxf(maxf(step * 1.15, 6.0), ch + 3.5), 1.15 if ch < 4.0 else 1.6, Color(1.0, 0.86, 0.68) if r[0] != "Bridge" else Color(0.85, 0.92, 1.0))
 	var lf: Array = up.get("lift", [])
 	if not lf.is_empty():   # (the lift's landings: a lamp before its gate on every deck)
 		var lv := ShipInteriorLook.lift_levels(lf)
@@ -233,6 +235,77 @@ func _finish() -> void:
 	door = AABB(lo, hi - lo)
 	add_to_group("cam_solid")   # (its walls between rooms stop the camera - aboard: cam_hit)
 	set_meta("cam_reach", 120.0)
+
+
+# --- Its hold's containers (the ship's metas: the cargo arm's contract - cargo_arm.gd) ---------------------------------
+
+## (Built) Its hold's containers' places on the ship (its own space): "hold_slots" (each container's bottom middle,
+## its length across the ship - Basis(UP, PI / 2) - in the order they fill: TraderInteriorLook._slots), "hold_aisle"
+## (the arm's way: {x, x0, x1, z0, z1, floor, ceiling, hatch_z, hatch_h, wall0, wall1}), "hold_count" (how many stand in
+## them - the first so many; kept if the ship has one, else its hold's own share) - none: [] / {} / 0.
+func _hold_contract() -> void:
+	if ship == null:
+		return
+	var hd := {}
+	for h: Dictionary in _out.get("holds", []):
+		if not (h.get("slots", []) as Array).is_empty():
+			hd = h
+			break
+	var slots: Array = hd.get("slots", [])
+	ship.set_meta("hold_slots", slots)
+	ship.set_meta("hold_aisle", hd.get("aisle", {}))
+	ship.set_meta("hold_count", clampi(int(ship.get_meta("hold_count", hd.get("count", 0))), 0, slots.size()))
+	if ship.has_meta("container_drop"):
+		ship.remove_meta("container_drop")   # (the old single drop spot: the places now)
+	var mmi := get_node_or_null("HoldContainers") as MultiMeshInstance3D
+	if mmi:
+		mmi.set_meta("drawn", -1)
+	_hold_redraw()
+
+
+## The ship's "hold_count" changed (the cargo arm's set a container down or taken one out): drawn as it is now.
+func hold_changed() -> void:
+	_hold_redraw()
+
+
+## (Each frame - and hold_changed) The containers standing in its hold drawn as the ship's "hold_count" has it (a child "HoldContainers",
+## made if missing - redrawn only when it changes), the lowest level's in the walker's way (meta "hold_blocks").
+func _hold_redraw() -> void:
+	if ship == null or not ok:
+		return
+	var slots: Array = ship.get_meta("hold_slots", [])
+	var n := clampi(int(ship.get_meta("hold_count", 0)), 0, slots.size())
+	var mmi := get_node_or_null("HoldContainers") as MultiMeshInstance3D
+	if mmi and int(mmi.get_meta("drawn", -1)) == n:
+		return
+	if mmi == null:
+		if slots.is_empty():
+			return
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		var own: Variant = ShipInteriorLook._container_own()
+		if own is Mesh:
+			mm.mesh = own
+		else:
+			var mk := EmpireKit.Mesher.new()
+			ShipInteriorLook.container(mk, Vector3.ZERO)
+			mm.mesh = mk.commit()
+		mmi = MultiMeshInstance3D.new()
+		mmi.name = "HoldContainers"
+		mmi.multimesh = mm
+		mmi.material_override = EmpireKit.mat("inside", emp)
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mmi)
+	var c := ShipInteriorLook.CONTAINER
+	mmi.multimesh.instance_count = n
+	var hb: Array = []
+	for i in n:
+		var p: Vector3 = slots[i]
+		mmi.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, PI * 0.5), p))
+		if absf(p.y - sill) < 0.1:
+			hb.append([p.x - c.z * 0.5 - 0.05, p.z - c.x * 0.5 - 0.05, p.x + c.z * 0.5 + 0.05, p.z + c.x * 0.5 + 0.05])
+	mmi.set_meta("drawn", n)
+	set_meta("hold_blocks", hb)
 
 
 # --- The walker's deck --------------------------------------------------------------------
@@ -454,7 +527,7 @@ func _lift_process(delta: float) -> void:
 ## Someone of its own aboard (its pilot in his seat, its crew walking it - children of it)?
 func _crewed() -> bool:
 	for ch in get_children():
-		if not (ch is MeshInstance3D or ch is OmniLight3D) and ch.name != "Crew":   # (its crew: let go with the rest)
+		if not (ch is GeometryInstance3D or ch is OmniLight3D) and ch.name != "Crew":   # (its crew: let go with the rest)
 			return true
 	return false
 
@@ -469,7 +542,7 @@ func _remake() -> void:
 		ch.queue_free()
 	_lights.clear()
 	_leaves.clear()
-	for k in ["up", "decks", "lift_y", "lift_to", "lift_from", "lift_t", "lift_wait", "lift_rode", "lift_dir", "lift_call"]:
+	for k in ["up", "decks", "lift_y", "lift_to", "lift_from", "lift_t", "lift_wait", "lift_rode", "lift_dir", "lift_call", "hold_blocks"]:
 		if has_meta(k):
 			remove_meta(k)
 	built = false
@@ -536,7 +609,7 @@ func confine(l: Vector3, m: float) -> Vector3:
 			p.z = wz + (m + 0.1) * (1.0 if p.z > wz else -1.0)
 	var hw := _hw_at(p.z, m)   # (its width where it ends up along the ship)
 	p.x = clampf(p.x, -hw + m, hw - m)
-	for b in blocks:
+	for b in blocks + (get_meta("hold_blocks", []) as Array):   # (its furniture; the containers standing in its hold)
 		var x0: float = b[0] - m
 		var zz0: float = b[1] - m
 		var x1: float = b[2] + m

@@ -73,8 +73,12 @@ static func type_of(id: String) -> Dictionary:
 	var base: Array = {"fighter": [60.0, 40.0, 300.0], "interceptor": [45.0, 30.0, 330.0], "gunship": [130.0, 60.0, 190.0],
 		"explorer": [80.0, 80.0, 240.0], "freighter": [170.0, 50.0, 150.0], "courier": [55.0, 45.0, 320.0], "frigate": [200.0, 100.0, 140.0]}.get(d["role"], [60.0, 40.0, 280.0])
 	var emp: String = d.get("empire", "")
-	return {"name": d["name"], "empire_style": emp, "class": d["role"], "traced": true, "price": d["price"],
-		"desc": ("An independent design: %s." % d["name"]) if emp == "" else ("%s of the %s." % [d["name"], Galaxy.EMPIRES[emp]["name"]]), "length": 150.0 if d["role"] in ["fighter", "interceptor", "courier"] else 190.0,
+	var t := {"name": d["name"], "empire_style": emp, "class": d["role"], "traced": true, "price": d["price"],
+		"desc": d.get("desc", ("An independent design: %s." % d["name"]) if emp == "" else ("%s of the %s." % [d["name"], Galaxy.EMPIRES[emp]["name"]])), "length": 150.0 if d["role"] in ["fighter", "interceptor", "courier"] else 190.0,
 		"hull": base[0], "shields": base[1], "speed": base[2], "fire_interval": 1.0, "damage": 8.0,
 		"bullet_speed": 700.0, "shots": 2 if d["role"] in ["gunship", "frigate"] else 1, "aggro": 600.0, "distance": 360.0,
 		"color": d["palette"]["glow"]}
+	for k in ["model", "fixed"]:   # (a hull of its own - "minoan": MinoanShip's; stats of its own - Shipyard)
+		if d.has(k):
+			t[k] = d[k]
+	return t

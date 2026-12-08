@@ -314,11 +314,11 @@
    "change": "Uses the `PORT_*` consts; keep them in step with CosmosHangar and HangarLook. It ends back on the platform's part."
   },
   "func _pad": {
-   "hash": "38bf0114e89f",
+   "hash": "fee65868d899",
    "role": "A landing pad: its lift deck, painted axis and chevron, rim lights, number and shaft shutters - shaped by the pads' properties.",
-   "how": "The deck is its own node (it moves); the axis, chevron and lights by the pads' properties; the deck and its markings tagged with the pad's part, each rim strip (split) a lamp of its own (`lamps#pad<id>_<k>`, kept out of the merge); slats for the shutters are only reserved here as indices for the shared MultiMesh. Its number lies on the deck's top (LABEL_UP over it, the pads' lift added) like the markings, not over it.",
+   "how": "The deck is its own node (it moves); the axis, chevron and lights by the pads' properties; the deck and its markings tagged with the pad's part, each rim strip (split) a lamp of its own (`lamps#pad<id>_<k>`, kept out of the merge); slats for the shutters are only reserved here as indices for the shared MultiMesh. The markings are painted skins MARK_T thick on the deck's top; its number lies just over them (LABEL_UP, the pads' lift added) - flat under the feet of whoever walks the deck.",
    "why": "The chevron shows where a ship's nose goes; the number lets you find your pad.",
-   "change": "The Label3D's font size is kept at 128: bigger ones caused a 15 ms frame at the first station. The number's height is LABEL_UP - lower_pad keeps it there as the deck goes down."
+   "change": "The Label3D's font size is kept at 128: bigger ones caused a 15 ms frame at the first station. The number's height is LABEL_UP - lower_pad keeps it there as the deck goes down. The markings' thickness is MARK_T: walkers stand on the deck's top, so anything thicker shows their feet sinking into it."
   },
   "var _gun_meshes": {
    "hash": "2272644065c6",
@@ -647,9 +647,9 @@
    "hash": "03abcaaf7d0a"
   },
   "const LABEL_UP": {
-   "role": "How high a pad's number lies over its deck's top.",
-   "change": "Keep it a few centimetres over the markings (0.03 m): higher and the number floats over the deck; lower and it flickers into it.",
-   "hash": "4d0d0fa537eb"
+   "hash": "2cdbf4fc4a64",
+   "role": "How high a pad's number lies over its deck's top (LABEL_UP), and how thick the pads' painted markings are (MARK_T).",
+   "change": "Walkers stand on the deck's top: keep both a centimetre or two (the number just over the markings) - higher and feet sink into them; zero and they flicker into the deck."
   }
  }
 }

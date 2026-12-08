@@ -391,9 +391,9 @@
    "change": "`_design_keep` stops a refresh after picking a skin from resetting the edits."
   },
   "func _page_designer": {
-   "hash": "c0d242b82b46",
+   "hash": "f75245201fea",
    "role": "The paint shop: sliders, a tint colour and ready-made skins, with a live 3D preview of your ship and the cost.",
-   "how": "Starts from the ship's look (unless keeping edits), shows your hull in the preview (DesignPreview.show_ship), builds sliders and a colour picker that update `_design` (the preview's material: the paint laid over its picture), and skin buttons; factory paint and Apply in the footer.",
+   "how": "Starts from the ship's look (unless keeping edits), shows your ship's design in the preview (DesignPreview.show_ship with Shipyard.design_id), builds sliders and a colour picker that update `_design` (the preview's material: the paint laid over its picture), and skin buttons; factory paint and Apply in the footer.",
    "why": "You see a paint job before paying for it.",
    "change": "Ranges sit in the slider list; looks, skins and cost rules in ShipParts."
   },
@@ -424,16 +424,16 @@
    "change": "Reset by being out of range."
   },
   "func _page_shipyard": {
-   "hash": "1a24555087be",
-   "role": "The shipyard: this empire's ships by class - the one picked in 3D above (the showcase), cards below with stats against yours and the price after trade-in.",
-   "how": "Groups Shipyard.for_sale by class, makes class tabs, picks the ship to show (meta \"yard_pick\" if it's in this class, else yours, else the cheapest), adds the showcase, then a card per ship (its 3D model drawn once as its picture - AssetView.icon; a click shows it above) with deltas and a buy button, and lights the pick.",
-   "why": "Comparisons make choosing a ship a decision; seeing its hull in 3D shows what you buy.",
-   "change": "Ships for sale and prices come from Shipyard and EnemyTypes; their 3D hulls from AssetView.ModelSource.ship_spec. State lives in metas (yard_pick, yard_view, yard_info, yard_cards): the menu is alive while you shop."
+   "hash": "33e9afdc7074",
+   "role": "The shipyard: this empire's ships and the independents' by class (and other empires' you're a friend of) - the one picked in 3D above (the showcase), cards below with stats against yours and the price after trade-in, or, locked, the standing it needs.",
+   "how": "Groups Shipyard.for_sale + Shipyard.abroad by class, makes class tabs, picks the ship to show (meta \"yard_pick\" if it's in this class, else yours, else the cheapest), adds the showcase, then a card per ship (its 3D model drawn once as its picture - AssetView.icon; a click shows it above) with deltas and a buy button - or, where Shipyard.can_fly says no, the standing it needs in red (Shipyard.standing_text) and no button - and lights the pick.",
+   "why": "Comparisons make choosing a ship a decision; seeing its hull in 3D shows what you buy; a locked card shows what to earn.",
+   "change": "Ships for sale, prices and gates come from Shipyard and EnemyTypes; their 3D hulls from AssetView.ModelSource.ship_spec (ShipDesigns.hull_of). State lives in metas (yard_pick, yard_view, yard_info, yard_cards): the menu is alive while you shop."
   },
   "func _buy_ship": {
-   "hash": "004f83aabd42",
+   "hash": "05930b11f0a5",
    "role": "Buys a new ship, trading in the old and moving what fits.",
-   "how": "Pays the difference, sets the class, refits weapons, keeps equipment and modules that fit each area, sells the rest at 80%, and repairs and recharges.",
+   "how": "Refuses a design you lack the standing for (Shipyard.can_fly), pays the difference, sets the class, refits weapons, keeps equipment and modules that fit each area, sells the rest at 80%, and repairs and recharges.",
    "why": "Nothing you own is silently lost.",
    "change": "Trade-in and refunds come from Shipyard and Hardpoints.refit. Your first ship is brought in by Cosmos `_bought_first_ship` when the menu closes."
   },
@@ -556,10 +556,10 @@
   },
   "func _yard_pick": {
    "role": "A ship picked in the shipyard: shown in the showcase, its card lit.",
-   "how": "Stores the pick, has the view show the ship, refills the column (name, class and builder, description, stats, price), and gives the picked card the lit frame (the others the light panel).",
+   "how": "Stores the pick, has the view show the ship, refills the column (name, class and builder, description, stats, price, and, locked, the standing it needs), and gives the picked card the lit frame (the others the light panel).",
    "why": "Clicking a card updates in place - no page rebuild, the view keeps turning.",
    "change": "Text sizes 14+ (Settings.MIN_FONT). The builder is ShipDesigns.owner_of (an adopted design: its adopter).",
-   "hash": "71c33440588d"
+   "hash": "232f37dc3137"
   },
   "func _yard_lit": {
    "role": "The picked card's frame: the light panel with its border lit.",

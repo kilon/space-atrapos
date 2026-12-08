@@ -104,7 +104,7 @@ func test_ship_another_way_ends_it_with_every_reward() -> void:
 
 func test_the_sandbox_pay() -> void:
 	check(CosmosSandbox.ore_price("iron_ore") > int(Items.info("iron_ore").get("value", 0)), "the ore buyer pays more than its market value")
-	var first_ship := int(Shipyard.stats("player")["price"])
+	var first_ship := int(Shipyard.stats(Shipyard.STARTER)["price"])
 	var tutor := _total()
 	check(tutor < first_ship, "the tutorial alone doesn't buy a ship (%d of %d)" % [tutor, first_ship])
 	var per := 280 + 60 + 30   # (a delivery's pay, middling)

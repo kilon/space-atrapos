@@ -224,7 +224,7 @@ func up() -> Vector3:
 ## sheet's top).
 ## Onto `d` (a deck) at its point `local`, or off it (null).
 func set_deck(d: Node3D) -> void:
-	if d is CosmosShipInterior and not (d as CosmosShipInterior).built and d.get_parent() is CosmosShip:
+	if d != null and d.get_parent() is CosmosShip and d == d.get_parent().get("interior") and not bool(d.get("built")):
 		(d.get_parent() as CosmosShip).parts_in(true)   # (aboard before its rooms were in: made now)
 	deck = d
 	if d:

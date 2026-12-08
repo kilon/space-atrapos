@@ -145,7 +145,7 @@ func _process(delta: float) -> void:
 	_last = global_position
 	# Solid: your ship pushed out of it - a charging bull rams it.
 	if built and ship and ship.state == "fly":
-		var hit := push_of(ship.global_position, CosmosShip.HULL_R * 0.7)
+		var hit := push_of(ship.global_position, float(ship.call("hull_r")) * 0.7)
 		if hit != Vector3.ZERO:
 			ship.global_position += hit
 			var n := hit.normalized()
